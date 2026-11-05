@@ -6,9 +6,9 @@
 // captura). A obra que recebe cada intervalo de trabalho é a APROPRIADA,
 // tratada fora da ARP, com auditoria - nunca alterando a marcação fiscal.
 // Aparelho, servidor e Postgres reais (PGlite, migrations 016 + 017 + 018).
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { enviarPendentes, sincronizarCadastro } from "./sincronizacao.js";
-import { identificar, vetorDoCadastro } from "./rosto.js";
+import { FACENET512, identificar, vetorDoCadastro } from "./rosto.js";
 import { DADOS_BASE, JPEG, criarAparelho, criarServidor } from "./cenario.test-helper.js";
 
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
@@ -20,7 +20,7 @@ const JOAO = { tipo: "funcionario", id: "e1", cpf: "12345678909" };   // "Zé Pe
 const CONSENTIMENTO = { termoVersao: "2026-10", aceitoEm: "2026-10-01T09:00:00.000Z", textoSha256: "x" };
 const cadastrarRosto = (ap, employeeId, i) => ap.api("ponto-cadastrar-biometria", {
   employeeId, modelo: "mobilefacenet-192-apache2", vetor: vetorDoCadastro([vetor(i), vetor(i, 0.04)]), fotos: [JPEG.toString("base64")],
-  consentimento: CONSENTIMENTO, responsavelId: "u-enc",
+  consentimento: CONSENTIMENTO, responsavelId: "u-enc",pinResponsavel:"2468",
 });
 
 let s, A, B;
@@ -39,7 +39,6 @@ beforeEach(async () => {
   await s.admin("ponto-responsavel-pin", { userId: "u-enc", pin: "2468", obras: ["obra-b"] });
   await sincronizar(A); await sincronizar(B);
 });
-afterEach(async () => { await s?.pg.close(); s = null; A = null; B = null; });
 
 describe("funcionário é global da empresa", () => {
   it("todo aparelho recebe todos os ativos: lotado na A aparece no B, lotado na X aparece no A, desligado não aparece", async () => {
@@ -49,7 +48,7 @@ describe("funcionário é global da empresa", () => {
     expect(noA.map(f => f.id)).toContain("e3");                                   // lotado na obra-b, no tablet A
     for (const lista of [noA, noB]) expect(lista.map(f => f.id)).not.toContain("e5");
     expect(noA.map(f => f.id)).toEqual(noB.map(f => f.id));                       // a mesma base em todo aparelho
-    expect(noA.find(f => f.id === "e4").lotacaoObraId).toBe("obra-x");            // lotação só como informação
+    expect(noA.find(f => f.id === "e4")).toMatchObject({ lotacaoObraId:"obra-x", lotacaoObraNome:"Outra empresa" }); // lotação só como informação
   });
 
   it("rosto cadastrado no Tablet B (responsável da obra B) de quem é lotado na A é reconhecido no Tablet A", async () => {
@@ -65,41 +64,12 @@ describe("funcionário é global da empresa", () => {
     s.dados.employees.find(e => e.id === "e1").obra = "obra-b";                   // RH muda a lotação
     await sincronizar(A); await sincronizar(B);
     for (const ap of [A, B]) expect((await ap.armazem.cadastro()).biometrias.map(b => b.employeeId)).toEqual(["e1"]);
-    s.dados.employees.find(e => e.id === "e1").endDate = "2026-10-01";             // desligado: sai de todos os aparelhos
+    s.dados.employees.find(e => e.id === "e1").endDate = "2026-10-01";
+    s.relogioServidor = Date.parse("2026-10-02T03:00:00.000Z");                  // depois do último dia em Recife: sai de todos os aparelhos
     await sincronizar(A);
     const cad = await A.armazem.cadastro();
     expect(cad.funcionarios.map(f => f.id)).not.toContain("e1");
     expect(cad.biometrias.map(b => b.employeeId)).not.toContain("e1");
-  });
-
-  it("coexiste MobileFaceNet legado com FaceNet-512 sem um sobrescrever o outro", async () => {
-    const vetor512=(i,ruido=0)=>{const v=Array.from({length:512},(_,k)=>(k===i?1:0)+(k===i+1?ruido:0));const n=Math.hypot(...v);return v.map(x=>x/n);};
-    expect((await cadastrarRosto(B,"e1",3)).ok).toBe(true);
-    expect((await B.api("ponto-cadastrar-biometria",{
-      employeeId:"e1",modelo:"facenet-512-mit-v1",vetor:vetorDoCadastro([vetor512(3),vetor512(3,0.04)]),
-      fotos:[JPEG.toString("base64")],consentimento:CONSENTIMENTO,responsavelId:"u-enc",
-    })).ok).toBe(true);
-
-    const legado=await s.tratar({
-      action:"ponto-sincronizar",body:{biometriasAssinatura:""},
-      headers:{authorization:`Bearer ${A.token}`},
-    });
-    expect(legado.status).toBe(200);
-    expect(legado.json.modeloFacial).toBe("mobilefacenet-192-apache2");
-    expect(legado.json.biometrias).toHaveLength(1);
-    expect(legado.json.biometrias[0]).toMatchObject({employeeId:"e1",modelo:"mobilefacenet-192-apache2"});
-    expect(legado.json.biometrias[0].vetor).toHaveLength(192);
-
-    const face=await s.tratar({
-      action:"ponto-sincronizar",body:{modeloFacial:"facenet-512-mit-v1",biometriasAssinatura:""},
-      headers:{authorization:`Bearer ${A.token}`},
-    });
-    expect(face.status).toBe(200);
-    expect(face.json.modeloFacial).toBe("facenet-512-mit-v1");
-    expect(face.json.biometrias).toHaveLength(1);
-    expect(face.json.biometrias[0]).toMatchObject({employeeId:"e1",modelo:"facenet-512-mit-v1"});
-    expect(face.json.biometrias[0].vetor).toHaveLength(512);
-    expect(face.json.biometriasAssinatura).not.toBe(legado.json.biometriasAssinatura);
   });
 
   it("vetores só descem quando o conjunto muda (assinatura) e o aparelho guarda os que já tem", async () => {
@@ -119,6 +89,37 @@ describe("funcionário é global da empresa", () => {
     // As fotos do cadastro nunca vão para os aparelhos - só o vetor.
     expect(JSON.stringify(cad.biometrias)).not.toMatch(/foto|base64|\/9j\//);
   });
+});
+
+it("FaceNet-512 também é global entre obras no piloto", async () => {
+  const vetor512=(i,ruido=0)=>{const v=Array.from({length:FACENET512.dimensao},(_,k)=>(k===i?1:0)+(k===i+1?ruido:0));const n=Math.hypot(...v);return v.map(x=>x/n);};
+  const cadastrar=()=>B.api("ponto-cadastrar-biometria",{
+    employeeId:"e1",modelo:FACENET512.modelo,vetor:vetorDoCadastro([vetor512(3),vetor512(3,0.04)]),fotos:[JPEG.toString("base64")],
+    consentimento:CONSENTIMENTO,responsavelId:"u-enc",pinResponsavel:"2468",
+  });
+  const syncFace=ap=>sincronizarCadastro({armazem:ap.armazem,api:ap.api,monotonico:ap.monotonico,corpo:{modeloFacial:FACENET512.modelo}});
+  expect((await cadastrar()).ok).toBe(true);
+  await syncFace(A);
+  const cad=await A.armazem.cadastro();
+  expect(cad.funcionarios.map(f=>f.id)).toContain("e1");
+  expect(cad.biometrias).toHaveLength(1);
+  expect(cad.biometrias[0]).toMatchObject({employeeId:"e1",modelo:FACENET512.modelo});
+  expect(cad.biometrias[0].vetor).toHaveLength(FACENET512.dimensao);
+  expect(identificar(vetor512(3,0.08),cad.biometrias)).toMatchObject({reconhecido:true,employeeId:"e1"});
+});
+
+it("piloto FaceNet bloqueia a ativação enquanto o servidor não confirma o motor", async () => {
+  const apiSemConfirmacao=async(action,corpo)=>{
+    const r=await A.api(action,corpo);
+    if(action!=="ponto-sincronizar"||!r.ok)return r;
+    const {modeloFacial:_omitido,...rest}=r;
+    return rest;
+  };
+  const resultado=await sincronizarCadastro({
+    armazem:A.armazem,api:apiSemConfirmacao,monotonico:A.monotonico,
+    corpo:{modeloFacial:FACENET512.modelo},
+  });
+  expect(resultado).toMatchObject({ok:false,status:409,codigo:"MODELO_FACIAL_NAO_CONFIRMADO"});
 });
 
 describe("João muda de obra no mesmo dia", () => {

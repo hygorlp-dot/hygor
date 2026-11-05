@@ -6,7 +6,7 @@
 // regressão do app. O antigo "realinhamento" (renumerar batidas) não existe
 // mais: os testes dele viraram testes de que NADA é renumerado.
 import { randomUUID } from "node:crypto";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { registrarBatida } from "./terminal.js";
 import {
   GPS_IDADE_MAXIMA_MS, enviarFotos, enviarPendentes, gpsRecente, montarCorpoSincronizacao,
@@ -24,15 +24,7 @@ import { IDADE_MAXIMA_REFERENCIA_MS } from "../../../../src/domains/ponto-eletro
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 let s, a;
-const encerrarCenario = async () => {
-  const pg = s?.pg;
-  s = undefined; a = undefined;
-  if (pg && !pg.closed) await pg.close();
-};
 beforeEach(async () => { ({ s, a } = await criarCenario()); });
-// Cada cenário abre seu próprio Postgres/WASM; liberar após cada teste evita
-// acumular dezenas de bancos em memória durante a suíte completa.
-afterEach(encerrarCenario);
 const sincronizar = () => sincronizarCadastro({ armazem: a.armazem, api: a.api, monotonico: a.monotonico });
 const enviar = () => enviarPendentes({ armazem: a.armazem, api: a.api });
 const rodada = (extra = {}) => rodadaDeSincronizacao({
@@ -40,7 +32,9 @@ const rodada = (extra = {}) => rodadaDeSincronizacao({
   lerFotoBase64: async () => JPEG.toString("base64"), aposEnviarFoto: async () => {}, ...extra,
 });
 const dispositivo = async () => (await s.sql("select * from public.ponto_dispositivos where id = $1", [a.dispositivoId]))[0];
-const vetor = (i, ruido = 0) => { const v = Array.from({ length: 192 }, (_, k) => (k === i ? 1 : 0) + (k === i + 1 ? ruido : 0)); const n = Math.hypot(...v); return v.map(x => x / n); };
+const vetorN = (dimensao, i, ruido = 0) => { const v = Array.from({ length: dimensao }, (_, k) => (k === i ? 1 : 0) + (k === i + 1 ? ruido : 0)); const n = Math.hypot(...v); return v.map(x => x / n); };
+const vetor = (i, ruido = 0) => vetorN(192, i, ruido);
+const vetorFaceNet = (i, ruido = 0) => vetorN(512, i, ruido);
 
 describe("pareamento", () => {
   it("válido: aparelho fica ativo, preso à obra e ao estabelecimento, e só o hash do token vai para o banco", async () => {
@@ -78,7 +72,6 @@ describe("primeira sincronização e situação do cadastro", () => {
   });
 
   it("cadastro sem responsáveis: a tela leva primeiro ao ARCD", async () => {
-    await encerrarCenario();
     ({ s, a } = await criarCenario({ comResponsavel: false }));
     await sincronizar();
     expect(resumoCadastro(await a.armazem.cadastro())).toMatchObject({ temResponsavel: false, semRostos: true, totalFuncionarios: 3, sincronizado: true });
@@ -98,7 +91,7 @@ describe("cadastro facial e ponto facial", () => {
   it("cadastra o rosto com consentimento, sincroniza e o ponto facial chega à ARP com NSR", async () => {
     const r = await a.api("ponto-cadastrar-biometria", {
       employeeId: "e1", modelo: "mobilefacenet-192-apache2", vetor: vetorDoCadastro([vetor(3), vetor(3, 0.05), vetor(3, -0.05)]),
-      fotos: [JPEG.toString("base64")], consentimento: { termoVersao: "2026-10", aceitoEm: "2026-10-01T10:00:00.000Z", textoSha256: "x" }, responsavelId: "u-enc",
+      fotos: [JPEG.toString("base64")], consentimento: { termoVersao: "2026-10", aceitoEm: "2026-10-01T10:00:00.000Z", textoSha256: "x" }, responsavelId: "u-enc",pinResponsavel:"2468",
     });
     expect(r.ok).toBe(true);
     await sincronizar();
@@ -112,6 +105,33 @@ describe("cadastro facial e ponto facial", () => {
     expect(e).toMatchObject({ employee_id: "e1", metodo: "facial" });
     expect(Number(e.confianca)).toBe(id.confianca);
     expect((await a.armazem.registroFiscal(b.eventId)).nsr).toBe(1);
+  });
+
+  it("mantém MobileFaceNet e FaceNet em paralelo durante a migração", async () => {
+    const comum = {
+      employeeId: "e1", fotos: [JPEG.toString("base64")],
+      consentimento: { termoVersao: "2026-10", aceitoEm: "2026-10-01T10:00:00.000Z", textoSha256: "x" },
+      responsavelId: "u-enc", pinResponsavel: "2468",
+    };
+    expect((await a.api("ponto-cadastrar-biometria", {
+      ...comum, modelo: "mobilefacenet-192-apache2", vetor: vetorDoCadastro([vetor(2), vetor(2, 0.03), vetor(2, -0.03)]),
+    })).ok).toBe(true);
+    expect((await a.api("ponto-cadastrar-biometria", {
+      ...comum, modelo: "facenet-512-mit-v1", vetor: vetorDoCadastro([vetorFaceNet(4), vetorFaceNet(4, 0.03), vetorFaceNet(4, -0.03)]),
+    })).ok).toBe(true);
+
+    const legado = await a.api("ponto-sincronizar", { biometriasAssinatura: "" });
+    expect(legado.modeloFacial).toBe("mobilefacenet-192-apache2");
+    expect(legado.biometrias).toHaveLength(1);
+    expect(legado.biometrias[0]).toMatchObject({ employeeId: "e1", modelo: "mobilefacenet-192-apache2" });
+    expect(legado.biometrias[0].vetor).toHaveLength(192);
+
+    const novo = await a.api("ponto-sincronizar", { modeloFacial: "facenet-512-mit-v1", biometriasAssinatura: "" });
+    expect(novo.modeloFacial).toBe("facenet-512-mit-v1");
+    expect(novo.biometrias).toHaveLength(1);
+    expect(novo.biometrias[0]).toMatchObject({ employeeId: "e1", modelo: "facenet-512-mit-v1" });
+    expect(novo.biometrias[0].vetor).toHaveLength(512);
+    expect(novo.biometriasAssinatura).not.toBe(legado.biometriasAssinatura);
   });
 
   it("ponto pelo encarregado registra quem identificou", async () => {
@@ -221,14 +241,14 @@ describe("fila de eventos e cadeia local", () => {
 });
 
 describe("hora: reboot e relógio do celular alterado", () => {
-  it("reboot: bate com a hora do celular sinalizada; depois de sincronizar volta a ser confiável", async () => {
+  it("reboot: bate com a hora do celular sinalizada; depois de sincronizar sem medição segue sinalizada", async () => {
     await sincronizar();
     a.bootId = "boot-2"; a.monotonicoMs = 1_000;
     const antes = await a.bater();
     expect(antes.horaConfiavel).toBe(false);
     await sincronizar();
     const depois = await a.bater();
-    expect(depois).toMatchObject({ horaConfiavel: true, fonteHora: "host", idadeReferenciaMs: 0 });
+    expect(depois).toMatchObject({ horaConfiavel: false, fonteHora: "host", idadeReferenciaMs: 0 });
     expect(depois.marcadoEm).toBe(new Date(s.relogioServidor).toISOString());
     expect((await a.armazem.eventosPendentes(5))[0]).toMatchObject({ eventId: antes.eventId, marcadoEm: antes.marcadoEm, localHash: antes.localHash });
   });
@@ -242,24 +262,24 @@ describe("hora: reboot e relógio do celular alterado", () => {
     const b2 = await a.bater();
     expect((await a.armazem.eventosPendentes(1))[0]).toEqual(guardado);
     expect(b2.marcadoEm).toBe(new Date(s.relogioServidor).toISOString());
-    expect(b2).toMatchObject({ horaConfiavel: true, relogioAlterado: true, idadeReferenciaMs: 60_000 });
+    expect(b2).toMatchObject({ horaConfiavel: false, relogioAlterado: true, idadeReferenciaMs: 60_000 });
     expect(b1.relogioAlterado).toBe(false);
   });
 
-  it("validade da referência: offline dentro da validade continua confiável; vencida marca sem confiar; renovação depois volta ao normal", async () => {
+  it("validade da referência: referência sem medição nunca se torna confiável, mesmo após renovação", async () => {
     await sincronizar();
     a.online = false;                                         // offline durante a renovação
     const sincronizacoesAntes = a.chamadas.filter(x => x.action === "ponto-sincronizar").length;
     expect(await sincronizar()).toMatchObject({ ok: false, semRede: true });
     a.passar(6 * 24 * 3_600_000);
-    expect(await a.bater()).toMatchObject({ horaConfiavel: true, idadeReferenciaMs: 6 * 24 * 3_600_000 });   // a falha não apagou a referência
+    expect(await a.bater()).toMatchObject({ horaConfiavel: false, idadeReferenciaMs: 6 * 24 * 3_600_000 });   // a referência existe, mas não há medição HLB válida
     a.passar(2 * 24 * 3_600_000);
     const vencida = await a.bater();
     expect(vencida).toMatchObject({ horaConfiavel: false });
     expect(vencida.idadeReferenciaMs).toBeGreaterThan(IDADE_MAXIMA_REFERENCIA_MS);
     a.online = true;                                          // renovação posterior
     expect(await sincronizar()).toMatchObject({ ok: true });
-    expect(await a.bater()).toMatchObject({ horaConfiavel: true, idadeReferenciaMs: 0 });
+    expect(await a.bater()).toMatchObject({ horaConfiavel: false, idadeReferenciaMs: 0 });
     expect(a.chamadas.filter(x => x.action === "ponto-sincronizar").length).toBe(sincronizacoesAntes + 2);
     expect((await a.armazem.eventosPendentes(10)).length).toBe(3);                                         // nenhuma batida impedida
   });

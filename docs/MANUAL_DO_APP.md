@@ -3268,6 +3268,10 @@ Balancete já encerrado não sustenta a DRE deste fluxo: use o arquivo anterior 
 
 ## Aparência, botões e navegação
 
+### Candidato Android 19 e registro fiscal
+
+O candidato 19 mantém o reconhecimento facial do APK18 e usa instalação separada, com novo pareamento. Não desinstale nem limpe o aplicativo antigo: confira sua fila de sincronização antes de qualquer troca. O relógio do novo candidato mostra horas, minutos e segundos. Novas capturas guardam o modo online/offline no conteúdo protegido e mantêm o instante mesmo durante a consulta da rede. Falta de comprovação da hora sinaliza a batida, sem impedir o registro. O candidato depende de compilação e ensaio físico; não significa liberação fiscal. Na exportação AEJ, duas batidas com intervalo da escala já conferido podem ser reaproveitadas, preservando entrada/saída como originais e identificando o intervalo como pré-assinalado. Divergências continuam exigindo tratamento explícito.
+
 ### Entender o modo de captura do ponto
 
 O novo código do coletor verifica uma conexão autenticada com o registrador, com espera limitada, e protege o indicador online/offline no hash da nova marcação. Falha de conexão mantém a batida local para sincronização posterior, sem deslocar seu instante pela espera da rede. Esse recurso depende de uma nova versão instalada e validada; não altera o APK18 ou registros antigos. O RH continua responsável pela conferência da jornada. O indicador de conexão não substitui a validação fiscal nem confirma pagamento.

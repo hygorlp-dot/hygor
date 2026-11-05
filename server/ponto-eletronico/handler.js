@@ -27,7 +27,7 @@ import { LIMITE_FOTO_BYTES } from "../../src/domains/ponto-eletronico/foto.js";
 import { validarEstabelecimento, pendenciasFiscais } from "../../src/domains/ponto-eletronico/estabelecimento.js";
 import { situacaoRepP } from "../../src/domains/ponto-eletronico/rep-p.js";
 import { proporApropriacoes, validarApropriacao } from "../../src/domains/ponto-eletronico/apropriacao.js";
-import { intervaloDoDia } from "../../src/domains/ponto-eletronico/painel.js";
+import { intervaloDoDia, dataLocal } from "../../src/domains/ponto-eletronico/painel.js";
 import { consultarBancoHoras } from "./consulta-banco-horas.js";
 import { consultarDocumentosFiscais } from "./fiscal/endpoint.js";
 import { ErroFiscal } from "./fiscal/campos.js";
@@ -616,7 +616,9 @@ export function criarTratadorPonto({ db, company, autenticarUsuario, lerDados, l
       const obraId = dispositivo.obra_id;
       // Funcionário é GLOBAL: o aparelho recebe TODOS os ativos da empresa, não
       // só os lotados nesta obra - quem muda de obra no dia bate em qualquer uma.
-      const funcionarios = funcionariosAtivos(dados?.employees);
+      const funcionarios = funcionariosAtivos(dados?.employees, dataLocal(agora())).map(f => ({ ...f,
+        lotacaoObraNome: String((dados?.obras || []).find(o => String(o.id) === f.lotacaoObraId)?.name || ""),
+      }));
       const ids = new Set(funcionarios.map(f => f.id));
       // Compatibilidade de motores: APKs novos declaram o motor facial que
       // conseguem usar. APKs antigos não enviam o campo e continuam recebendo
@@ -743,7 +745,7 @@ export function criarTratadorPonto({ db, company, autenticarUsuario, lerDados, l
       // Qualquer funcionário ATIVO da empresa pode ter o rosto cadastrado em
       // qualquer aparelho (a lotação dele não importa). O RESPONSÁVEL é que
       // precisa estar autorizado na obra deste aparelho (conferido abaixo).
-      const funcionario = funcionariosAtivos(dados?.employees).find(f => f.id === texto(body.employeeId));
+      const funcionario = funcionariosAtivos(dados?.employees, dataLocal(agora())).find(f => f.id === texto(body.employeeId));
       if (!funcionario) return erro(400, "Funcionário não está ativo no cadastro do ARCD.");
       const vetor = Array.isArray(body.vetor) ? body.vetor.map(Number) : [];
       if (vetor.length < 64 || vetor.length > 1024 || vetor.some(v => !Number.isFinite(v))) return erro(400, "Vetor facial inválido.");
