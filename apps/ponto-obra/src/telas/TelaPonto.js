@@ -330,7 +330,7 @@ function Painel({ tom, titulo, children }) {
 }
 
 const estilos = StyleSheet.create({
-  topo: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: ESPACO.md },
+  topo: { alignItems: "flex-start", gap: ESPACO.xs },
   obra: { flexShrink: 1, textTransform: "uppercase", letterSpacing: 0.6 },
   relogio: { alignItems: "center" },
   numeros: { fontVariant: ["tabular-nums"] },

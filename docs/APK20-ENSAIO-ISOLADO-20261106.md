@@ -1,4 +1,4 @@
-# APK20 — ensaio local em aparelho separado
+# APK20 → APK21 — ensaio local em aparelho separado
 
 ## Escopo e limites
 
@@ -9,7 +9,7 @@ fiscal nem comprova conformidade integral do REP-P.
 
 Base do checkout: `095a4a7e446dec45489c428d7dd097d012810df5`.
 Pacote exclusivo: `br.com.arcd.pontoobra.homologacao.repp20`.
-Nome: MARCELL Ponto · Testes USB. Versão 1.1.5, versionCode 20, arm64-v8a.
+Nome: MARCELL Ponto · Testes USB. Versão 1.1.5, versionCode final 21, arm64-v8a.
 
 ## Isolamento
 
@@ -52,7 +52,15 @@ relaxado. Modelos esperados, conferidos também pelo script de build:
 
 ## Verificações já executadas
 
-- Suíte app/domínio/servidor/migrations: 774 aprovados, zero falhas, 10 pendentes.
+- Suíte app/domínio/servidor/migrations: 774 aprovados, zero falhas; os dez casos
+  inicialmente pulados foram executados depois em PostgreSQL 17 local descartável:
+  10/10 aprovados, incluindo concorrência da ARP e do histórico fiscal. A primeira
+  execução adicional recusou o nome de banco incorreto, como exige seu guard;
+  criou-se o banco k110_isolado no mesmo container descartável, sem mudar o teste.
+  O container exclusivo foi parado após o ensaio; serviços existentes não foram tocados.
+- Após o ajuste visual: 60 testes de UI, apresentação e código-fonte aprovados;
+  detector Impeccable no arquivo alterado retornou lista vazia. Não foram
+  modificados testes de produto para aceitar a mudança.
 - Backend de ensaio: 3 testes aprovados, incluindo persistência após reinício,
   autenticação obrigatória, empregado de outra obra e reenvio idempotente com
   mesmo eventId/NSR; o payload do evento permanece igual.
@@ -81,10 +89,34 @@ população de trabalhadores. Ainda são necessários cenários de iluminação,
 
 Aparelho autorizado: Samsung SM-S938B, Android 17, arm64-v8a.
 Instalação no perfil principal: concluída com sucesso, ao lado dos três pacotes
-existentes. Pareamento HTTPS realizado; o Android apresentou as permissões de
-localização e câmera, negadas inicialmente para testar o caminho alternativo.
-O teste interativo foi interrompido porque o telefone alternava para outros
-aplicativos; não se declara concluído o checklist de câmera/offline/reinício.
+existentes. Pareamento HTTPS realizado. Fluxo observado:
+
+1. Registro pelo encarregado para ENSAIO LOCAL 02, lotado na outra obra.
+2. Indisponibilidade simulada removendo somente o encaminhamento USB ao backend;
+   uma batida e sua foto permaneceram pendentes após force-stop/reabertura.
+3. Restabelecimento da conexão e sincronização: ambas as filas chegaram a zero.
+4. Consentimento dado pelo próprio usuário no aparelho; três fotos e PIN de
+   ensaio; cadastro facial de ENSAIO LOCAL 01 concluído. O usuário confirmou
+   reconhecimento e registro de ponto, sem alteração do motor.
+5. Nova batida facial offline, confirmada pelo usuário como salva no aparelho.
+6. Atualização 20 → 21 com mesmo pacote/certificado, sem desinstalar nem limpar:
+   menu confirmou um cadastro facial e uma batida pendente. Diagnóstico mostrou
+   sequência local 3, último NSR recebido 2 e cadeia local ok.
+7. Após reconectar e sincronizar: batidas a enviar = 0, fotos a enviar = 0.
+8. No APK21, diagnóstico: reconhecimento carregado, BlazeFace e FaceNet com
+   SHA-256 conferidos, carga 594 ms. O usuário confirmou novo reconhecimento e
+   registro após a atualização.
+
+Na revisão visual, o aviso de hora era truncado ao disputar largura com a obra.
+No APK21 a obra e o aviso ocupam linhas separadas, com tokens existentes. A
+captura no S25 Ultra confirmou o texto completo “Hora não verificada”, relógio,
+instrução de recuperação e alternativa de registro pelo encarregado legíveis.
+Os metadados dos três pacotes anteriores continuaram idênticos após instalar o APK20.
+O único pacote passado ao comando de atualização foi o pacote de ensaio.
+
+Não se declara concluído o checklist completo: não houve reboot físico do
+telefone, vinte batidas offline, negação sistemática de permissões, tamanhos
+de fonte ampliados ou validação de todos os estados em outros aparelhos.
 
 ## Artefato e rastreabilidade
 
@@ -102,4 +134,16 @@ APK: `C:/Users/hygor/Downloads/MARCELL-Ponto-APK20-Isolado/ponto-obra-homologaca
   React Native 0.86.3; sem upgrade de major.
 - Verificação final do manifesto: allowBackup=false, usesCleartextTraffic=false,
   networkSecurityConfig presente. Arquivo APK sem entradas .key/.jks/.pfx/.p12.
-- A instalação inicial foi testada; atualização com fila pendente não foi testada.
+- Esse APK20 foi preservado como primeira etapa do ensaio.
+
+Artefato final: `C:/Users/hygor/Downloads/MARCELL-Ponto-APK20-Isolado/ponto-obra-homologacao-21.apk`.
+
+- SHA-256: `a473ba8f5f3dc29cf2b10a3c89352d8b870bcace6979011102de0d5bc3c3d628`.
+- Tamanho: 99.399.266 bytes; mesmo pacote e certificado do APK20; versionCode 21.
+- Snapshot Linux compilado: `419b6493ac966571e5a0c216731f2bea5e6b3f90`;
+  fingerprint `51c5a84b40c527e7a76bffbed71fcc604b5b7fb04e5f97498d0c7a3ac9391550`.
+- Delta de código móvel 20 → 21: somente estilo do cabeçalho de TelaPonto.js.
+  Assinatura, pacote, incremento de versão e hash verificados antes do install -r.
+- Scorecard automático: 9,7; nenhum gate bloqueante ou regressão crítica.
+  Isso é cobertura dos critérios automatizados, não nota pessimista de uso real.
+  Permanece um item não bloqueante de perfis EAS, fora do fluxo local autorizado.
