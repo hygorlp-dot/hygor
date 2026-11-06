@@ -1,3 +1,4 @@
+import { gerarAejDoSnapshot } from "./aej-snapshot.js";
 import { calcularHashLocal, canonicalizarEvento, validarEvento } from "../../../src/domains/ponto-eletronico/evento.js";
 import { verificarCadeiaFiscal } from "../../../src/domains/ponto-eletronico/registro-fiscal.js";
 import { sha256 } from "./campos.js";
@@ -23,7 +24,7 @@ export function registroFiscalDoBanco(r, e) {
     gravadoEm: r.gravado_em_texto, deviceId: r.dispositivo_id, localSequence: Number(r.local_sequence),
     localHash: e.local_hash, fiscalPreviousHash: r.fiscal_previous_hash, fiscalHash: r.fiscal_hash };
 }
-export async function auditarSnapshot(snapshot) {
+export async function auditarSnapshot(snapshot, periodoAej = {}) {
   const pendencias = [], add = (codigo, alvo, referencia = null, integridade = false) => pendencias.push({ codigo, alvo, referencia, integridade });
   if (snapshot?.versao !== 1 || !snapshot?.companyId || !snapshot?.estabelecimento?.id
     || !["eventos", "registros", "dispositivos", "legados"].every(k => Array.isArray(snapshot?.[k]))) add("SNAPSHOT_INVALIDO", ["afd", "aej", "comprovante"], null, true);
@@ -74,7 +75,8 @@ export async function auditarSnapshot(snapshot) {
   if (snapshot?.legados?.length) add("LEGADO_SEM_NSR_FISCAL_NAO_CONVERTER", ["afd", "aej", "comprovante"]);
   if (!snapshot?.config?.rep?.inpi) add("REGISTRO_INPI_PENDENTE", ["afd", "aej", "comprovante"]);
   if (!snapshot?.config?.rep?.desenvolvedor) add("DESENVOLVEDOR_REP_PENDENTE", ["afd"]);
-  if (!snapshot?.config?.tratamento) add("TRATAMENTO_AEJ_PENDENTE", ["aej"]);
+  try { gerarAejDoSnapshot(snapshot, periodoAej); }
+  catch (error) { add("TRATAMENTO_AEJ_PENDENTE", ["aej"], error.codigo || "TRATAMENTO_INVALIDO"); }
   // Não há NSR histórico para cadastros/ajustes/eventos sensíveis neste esquema.
   if (snapshot?.config?.historicoAdministrativoCompleto !== true) add("HISTORICO_ADMINISTRATIVO_NAO_COMPROVADO", ["afd", "comprovante"]);
   return { versao: 1, somenteLeitura: true, conforme: false,

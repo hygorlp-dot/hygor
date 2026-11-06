@@ -6,6 +6,7 @@ import { inspectDay, sourceSignature, recordSignature } from "../../../src/domai
 import { SCHEDULE_44 } from "../../../src/domains/rh/work-schedule.js";
 import { tratamentoDoPontoExistente } from "./tratamento.js";
 import { exportarSnapshot } from "./servico.js";
+import { auditarSnapshot } from "./auditoria.js";
 import { validarAej } from "./aej.js";
 
 async function fixture({ duas = false, field = "entrada", clock = "07:10" } = {}) {
@@ -30,6 +31,19 @@ async function fixture({ duas = false, field = "entrada", clock = "07:10" } = {}
 }
 
 describe("AEJ de correção explícita já aprovada pelo RH", () => {
+  it("prontidão valida a conferência real sem exigir config.tratamento", async () => {
+    const { s } = await fixture(), before = JSON.stringify(s);
+    expect((await exportarSnapshot(s, { tipo: "aej", ...opts })).arquivo.validacaoEstrutural.ok).toBe(true);
+    expect((await auditarSnapshot(s)).aptoParaGeracao.aej).toBe(true);
+    expect(JSON.stringify(s)).toBe(before);
+  });
+  it.each(["vazia", "referencia", "desatualizada"])("prontidão recusa tratamento inválido: %s", async mode => {
+    const { s, record } = await fixture();
+    if (mode === "vazia") s.config.tratamento = {};
+    if (mode === "referencia") s.config.ptrp = {};
+    if (mode === "desatualizada") record.pontoReview.sourceSignature = "antiga";
+    expect((await auditarSnapshot(s)).aptoParaGeracao.aej).toBe(false);
+  });
   it.each([false, true])("conserva todas as originais e cria D/O mais E/I para entrada corrigida (duas=%s)", async duas => {
     const { s, dados } = await fixture({ duas }), before = JSON.stringify({ s, dados });
     const result = tratamentoDoPontoExistente(s, dados, opts);

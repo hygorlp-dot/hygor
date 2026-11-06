@@ -1,6 +1,7 @@
 import { auditarSnapshot } from "./auditoria.js";
 import { gerarAfd, validarAfd } from "./afd.js";
-import { gerarAej, validarAej } from "./aej.js";
+import { validarAej } from "./aej.js";
+import { gerarAejDoSnapshot } from "./aej-snapshot.js";
 import { exigir, dh, periodo, identificacao, texto } from "./campos.js";
 import { tratamentoDoPontoExistente } from "./tratamento.js";
 
@@ -27,7 +28,7 @@ export async function exportarSnapshot(s, { tipo, de, ate, geradoEm, eventId }) 
   if (tipo === "aej" && !s.config?.tratamento && s.dadosPonto) {
     s = { ...s, config: { ...s.config, tratamento: tratamentoDoPontoExistente(s, s.dadosPonto, { de, ate }) } };
   }
-  const auditoria = await auditarSnapshot(s);
+  const auditoria = await auditarSnapshot(s, { de, ate, geradoEm });
   exigir(auditoria.integridadeValida, "INTEGRIDADE_REPROVADA");
   const empregador = empregadorDoSnapshot(s);
   if (tipo === "comprovante") {
@@ -42,9 +43,7 @@ export async function exportarSnapshot(s, { tipo, de, ate, geradoEm, eventId }) 
   }
   exigir(auditoria.aptoParaGeracao[tipo], "DADOS_FISCAIS_PENDENTES", tipo);
   if (tipo === "afd") return { auditoria, arquivo: conferirSaida(gerarAfd({ empregador, rep: s.config.rep, registros: registrosAfdDoSnapshot(s), de, ate, geradoEm }), tipo) };
-  const originais = s.eventos.filter(e => e.tipo_registro === "ponto" && dh(e.marcado_em_texto, empregador.timezone).slice(0, 10) >= de && dh(e.marcado_em_texto, empregador.timezone).slice(0, 10) <= ate)
-    .map(e => ({ eventId: e.event_id, employeeId: e.employee_id, cpf: e.cpf, marcadoEm: e.marcado_em_texto }));
-  return { auditoria, arquivo: conferirSaida(gerarAej({ ...s.config.tratamento, empregador, de, ate, geradoEm, originais }), tipo) };
+  return { auditoria, arquivo: gerarAejDoSnapshot(s, { de, ate, geradoEm }) };
 }
 export function prepararComprovante(s, eventId, { de, ate }) {
   const e = s.eventos.find(e => e.event_id === eventId && e.tipo_registro === "ponto");
