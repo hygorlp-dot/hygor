@@ -28,7 +28,7 @@ const python = process.env.PONTO_INTEGRACAO_PYTHON;
 const helper = fileURLToPath(new URL("../../../scripts/ponto-assinatura/worker-integracao.test-helper.py", import.meta.url));
 let child, services, workerUrl, token, closed;
 
-async function scenario({ multiobra = false, legacy = false } = {}) {
+async function scenario({ multiobra = false, legacy = false, aberta = false } = {}) {
   const dados = DADOS_BASE();
   dados.employees[0].name = "PESSOA SINTETICA - ENSAIO SEM VALIDADE OFICIAL";
   dados.employees[0].workSchedules = [{ code: SCHEDULE_44, effectiveFrom: "2026-11-01" }];
@@ -50,7 +50,7 @@ async function scenario({ multiobra = false, legacy = false } = {}) {
     });
   };
   const entrada = await capture(a, "2026-11-06T10:00:17.000Z", true);
-  const saida = await capture(b, "2026-11-06T19:00:23.000Z", true);
+  const saida = aberta ? null : await capture(b, "2026-11-06T19:00:23.000Z", true);
   const before = JSON.stringify([entrada, saida]);
   s.relogioServidor = Date.parse("2026-11-06T20:00:00.000Z");
   for (const ap of new Set([a, b])) { ap.online = true; await enviarPendentes({ armazem: ap.armazem, api: ap.api }); }
@@ -67,6 +67,7 @@ async function scenario({ multiobra = false, legacy = false } = {}) {
     hash_anterior: "0".repeat(64), batidas_anteriores: 0, legados_anteriores: 0, lacuna_anterior: false,
   } };
   snapshot.employees = dados.employees;
+  if (aberta) return { s, a, b, entrada, saida, capture, snapshot };
   const events = snapshot.eventos.map(e => ({ eventId: e.event_id, employeeId: e.employee_id, obraId: e.obra_id,
     marcadoEm: e.marcado_em_texto, tipoRegistro: e.tipo_registro, horaConfiavel: e.hora_confiavel, relogioAlterado: e.relogio_alterado, metodo: e.metodo }));
   const day = inspectDay(events, dados.employees[0], options.de);
@@ -148,17 +149,20 @@ describe.skipIf(!python)("REP-P integrado local: coletor lógico, ARP, RH, expor
   });
 
   it("entrada com jornada aberta chega ao assinador real, mas certificado sintético não libera recibo oficial", async () => {
-    const f = await scenario(), snapshot = f.snapshot;
-    snapshot.eventos = snapshot.eventos.slice(0, 1); snapshot.registros = snapshot.registros.slice(0, 1);
-    snapshot.contador = { ultimo_nsr: 1, ultimo_hash_fiscal: snapshot.registros[0].fiscal_hash };
-    Object.assign(snapshot.dispositivos[0], { ultima_sequencia_local: 1, ultimo_hash_local: snapshot.eventos[0].local_hash });
-    delete snapshot.dadosPonto; delete snapshot.config.tratamento;
+    // Registrar somente a entrada no banco real de teste. O snapshot ordena
+    // eventos por UUID e registros por NSR; cortar [0] de ambos não preserva vínculos.
+    const f = await scenario({ aberta: true }), snapshot = f.snapshot;
+    expect(snapshot.eventos).toHaveLength(1); expect(snapshot.registros).toHaveLength(1);
+    expect(snapshot.eventos[0].event_id).toBe(f.entrada.eventId);
+    expect(snapshot.registros[0].event_id).toBe(f.entrada.eventId);
     const evidence = { sha256: "a".repeat(64), responsavel: "FIXTURE APENAS", conferidoEm: options.geradoEm };
     snapshot.config.registroInpi = { ...evidence, numero: snapshot.config.rep.inpi };
     snapshot.config.atestadoTecnico = evidence;
     snapshot.config.evidencias = { acessoTrabalhador: evidence, horaLegal: evidence, armazenamento: evidence, coletor: evidence };
     const before = JSON.stringify(snapshot);
-    expect((await auditarSnapshot(snapshot)).aptoParaGeracao.aej).toBe(false);
+    const audit = await auditarSnapshot(snapshot);
+    expect(audit.integridadeValida, JSON.stringify(audit.pendencias)).toBe(true);
+    expect(audit.aptoParaGeracao.aej).toBe(false);
     await expect(emitirDocumentoFiscal(snapshot, { ...options, tipo: "comprovante", eventId: f.entrada.eventId }, services)).rejects.toThrow("ASSINATURA_NAO_VALIDADA");
     expect(await services.recibos("obter", { companyId: EMPRESA, eventId: f.entrada.eventId })).toEqual({ arquivo: null });
     expect(JSON.stringify(snapshot)).toBe(before);

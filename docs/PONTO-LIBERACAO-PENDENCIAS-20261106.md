@@ -57,3 +57,13 @@ O campo `comprovantes` é resultado calculado pelo servidor, não uma configura�
 
 - [MTE — perguntas e respostas REP](https://www.gov.br/trabalho-e-emprego/pt-br/assuntos/inspecao-do-trabalho/fiscalizacao-do-trabalho/Perguntas%20e%20Respostas%20REP), itens 12, 19, 40, 44 e 45: registro INPI, tratamento da jornada, comprovantes e assinaturas.
 - [INPI — guia básico de programas de computador](https://www.gov.br/inpi/pt-br/servicos/programas-de-computador/guia-basico): material, hash, DV e procedimento de registro.
+
+## Correção do ensaio de jornada aberta — 06/11/2026
+
+A reexecução independente de `f03048c9` pela coordenação encontrou 21/22 aprovados: o caso de entrada aberta falhou com `INTEGRIDADE_REPROVADA`, antes do assinador. O resultado anterior de 22/22 ocorreu, mas não demonstrava estabilidade desse ensaio.
+
+Causa reproduzida de forma determinística: eventos do snapshot são ordenados por UUID; registros fiscais, por NSR. O ensaio cortava o primeiro elemento de cada lista e reconstituía os topos. UUIDs aleatórios podiam selecionar a saída junto com o registro fiscal da entrada. Ordenar as saídas primeiro reproduziu a falha. O bloqueio de integridade estava correto.
+
+Correção exclusiva no teste: o cenário agora captura e sincroniza apenas uma entrada no banco real descartável, sem criar saída/conferência RH nem truncar o snapshot. Confere quantidade, identidade da entrada e integridade antes de chamar o assinador. Permanecem a recusa do certificado sintético e a ausência de recibo oficial no cofre. Não foi alterado código operacional ou de auditoria; ajuda/manual não precisam de nova orientação por esta correção de ensaio.
+
+Validação após correção: os 22 testes integrados/focados passaram; o caso antes instável foi reexecutado separadamente e passou novamente com novos identificadores. Relatório específico: `output/validacao-local/jornada-aberta-corrigida.json`. `git diff --check` passou. Nenhum pacote INPI, hash, serviço permanente ou configuração real foi modificado.
