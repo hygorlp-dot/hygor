@@ -41,6 +41,8 @@
     "ponto:fiscal:local": "node scripts/ponto-fiscal-local.mjs",
     "ponto:fiscal:assinado": "node scripts/ponto-fiscal-assinado.mjs",
     "ponto:inpi:preparar": "node scripts/preparar-registro-inpi.mjs",
+    "ponto:inpi:verificar": "node scripts/verificar-registro-inpi.mjs",
+    "ponto:teste:integrado": "node scripts/testar-ponto-integrado.mjs",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:coverage": "vitest run --coverage",
