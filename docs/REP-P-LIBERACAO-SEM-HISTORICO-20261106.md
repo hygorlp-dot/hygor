@@ -49,8 +49,8 @@ A sessão de desenvolvimento não possui privilégio de administrador. O usuári
 | Histórico e cadastros | Concluir transição prospectiva com migration 023 e validação no destino; conferir CPFs/empregador com documentos reais. Lacuna anterior não é corrigida inventando fatos ou recalculando hashes. |
 | Exceções AEJ | Completar o tratamento específico das exceções não suportadas, sem tornar AEJ do dia requisito para recibo por batida. |
 | Hora e indisponibilidade | Medir API/banco/coletor, implantar monitor autorizado e ensaiar falhas/retorno; não inferir retorno de energia de um reinício de processo. |
-| ARP | Demonstrar restauração/retenção da ARP PostgreSQL e redundância independente. O backup local do cofre não substitui isso. |
-| Coletor físico | Modelo informado anteriormente: Samsung SM-A057M, Android 15. Confirmar versão instalada e ensaiar captura, relógio com segundos, fila offline, reinício e sincronização em endpoint isolado. ADB não localizado; APK19 1.1.4(19) existente aponta à produção e não deve receber fixtures. A coordenação Android não localizou candidato atual comprovado com endpoint isolado. |
+| ARP | Restauração PostgreSQL sintética local demonstrada no complemento abaixo. Ainda faltam prova no destino oficial, retenção e redundância independente; não confundir com o backup do cofre de PDFs. |
+| Coletor físico | APK21 1.1.5(21), pacote separado de homologação, instalado no S25 Ultra SM-S938B/Android 17. Cadastro/reconhecimento, force-stop/reabertura, offline e atualização com fila preservada ensaiados localmente. Ainda faltam reboot físico, bateria ampliada de falhas/permissões e versão/configuração definitiva de produção. |
 | Acesso do trabalhador | Demonstrar acesso autenticado e individual após cada marcação e extração de no mínimo 48 horas sem depender do WhatsApp. Zero acessos no cofre real; testes locais não substituem o ensaio instalado. |
 | Atestado | Preparar versão efetiva/destinatário real e assinar pessoalmente com e-CPF A3 após fechar os ensaios, usando PIN somente na interface local. |
 | Publicação e liberação | Publicação consolidada autorizada, validação do destino e instalação conjunta do novo processador/política; registrar o corte efetivo e liberar só novas marcações. Nenhuma publicação nesta rodada. |
@@ -79,3 +79,47 @@ Após o usuário informar dificuldade para executar, foi aberta a confirmação 
 Após corrigir: W32Time em execução e automático, fonte `a.st1.ntp.br,0x8`, indicador de salto 0, estrato 2, última sincronização bem-sucedida registrada. Três amostras NTP independentes apresentaram desvios estimados de -1,13 ms, -2,14 ms e -0,56 ms. A configuração anterior, transcrições e evidência JSON estão em `C:/Users/hygor/.codex/private-config/repp-hora-windows/`.
 
 A pendência de execução administrativa inicial deste Windows foi resolvida. Ainda faltam prova após reinício/falha e correlação API/PostgreSQL/coletor; não marcar a evidência global HLB como aceita apenas com este resultado. Sem alteração de batidas, pacote INPI, certificado ou ativação/envio de comprovantes.
+
+## Complemento — APK21 e restauração PostgreSQL local
+
+Atualização de 06/11/2026, exclusivamente local e sem novos custos. O relatório
+físico está em `C:/dev/ponto-apk20-isolado/docs/APK20-ENSAIO-ISOLADO-20261106.md`,
+commits locais `1ec08f02` e `04f279cb`. O APK21 mantém o motor/modelos faciais;
+o usuário confirmou reconhecimento antes e depois da atualização. Uma batida
+e sua foto persistiram na atualização 20→21 e ambas as filas zeraram após
+restabelecer o endpoint USB isolado. O checklist completo não foi aprovado.
+
+O ensaio de restauração usou somente a imagem PostgreSQL 17 já disponível
+localmente, container exclusivo e dados sintéticos criados pelos dez testes de
+concorrência da ARP/histórico fiscal (10/10 aprovados). Nenhum acesso de banco
+ou credencial de produção foi usado.
+
+- Origem `k110_isolado`, destino novo `k110_restaurado`.
+- `pg_dump --format=custom --no-owner` e `pg_restore --exit-on-error`.
+- 20 tabelas, 269 linhas, incluindo 97 eventos e 97 registros fiscais.
+- Conteúdo de todas as tabelas comparado por quantidade e digest da ordenação
+  determinística das linhas; funções, triggers, políticas e configuração RLS
+  também idênticas antes/depois.
+- UPDATE, DELETE e TRUNCATE CASCADE de eventos recusados pelo trigger de
+  imutabilidade após a restauração; comparação final confirmou conteúdo intacto.
+  O primeiro TRUNCATE simples foi recusado pela chave estrangeira; o ensaio foi
+  reforçado com CASCADE para verificar o trigger, sem enfraquecer a assertiva.
+- SHA-256 do backup sintético:
+  `50c18d4585d248c4468ef85ed8f60288bd4eb75a1896f6f54ea1fea507a50360`.
+- Script, backup e resultado JSON em
+  `C:/Users/hygor/.codex/private-config/repp-restauro-20261106/`.
+  O container descartável foi parado após a execução.
+
+Limite: restauração no mesmo computador não demonstra backup da base oficial,
+retenção ao longo do tempo, recuperação em desastre ou redundância em outro
+volume/provedor. Esses itens permanecem pendentes; nenhum gate fiscal foi
+liberado ou assinado a partir deste ensaio.
+
+Consulta atual do Windows confirmou W32Time ainda sincronizado com
+`a.st1.ntp.br,0x8`, estrato 2, indicador de salto 0 e última sincronização
+bem-sucedida às 20:44:14 em America/Bahia. Isso não substitui a medição
+conjunta da API, PostgreSQL e coletor.
+
+Foi encaminhado ao chat RH o resultado do APK21 e a solicitação de conferir os
+documentos já disponíveis para CPFs/inscrição do empregador. O retorno informou
+que a conferência documental continua pendente; não houve alteração de registros.
