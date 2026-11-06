@@ -1,6 +1,7 @@
+import { verificarHistoricoMisto, avaliarTransicao } from "./historico.js";
+import { registroAfd } from "./afd.js";
 import { gerarAejDoSnapshot } from "./aej-snapshot.js";
 import { calcularHashLocal, canonicalizarEvento, validarEvento } from "../../../src/domains/ponto-eletronico/evento.js";
-import { verificarCadeiaFiscal } from "../../../src/domains/ponto-eletronico/registro-fiscal.js";
 import { sha256 } from "./campos.js";
 import { identificacao } from "./campos.js";
 import { cpfValido } from "../../../src/domains/ponto-eletronico/estabelecimento.js";
@@ -55,7 +56,6 @@ export async function auditarSnapshot(snapshot, periodoAej = {}) {
     }
     if (seq !== Number(d.ultima_sequencia_local) || previous !== d.ultimo_hash_local) add("TOPO_LOCAL_DIVERGENTE", ["afd", "aej", "comprovante"], d.id, true);
   }
-  const fiscais = [];
   for (const r of records) {
     const e = eventMap.get(r.event_id);
     if (nsrs.has(Number(r.nsr))) add("NSR_DUPLICADO", ["afd", "aej", "comprovante"], String(r.nsr), true);
@@ -63,13 +63,16 @@ export async function auditarSnapshot(snapshot, periodoAej = {}) {
     if (!e || e.tipo_registro !== "ponto" || r.company_id !== snapshot.companyId || r.estabelecimento_id !== estabId
       || e.dispositivo_id !== r.dispositivo_id || Number(e.local_sequence) !== Number(r.local_sequence)
       || Date.parse(r.gravado_em) !== Date.parse(r.gravado_em_texto)) { add("VINCULO_FISCAL_INVALIDO", ["afd", "aej", "comprovante"], r.event_id, true); continue; }
-    fiscais.push(registroFiscalDoBanco(r, e));
   }
-  const chain = await verificarCadeiaFiscal(fiscais, sha256);
-  if (!chain.ok) add("CADEIA_FISCAL_INVALIDA", ["afd", "aej", "comprovante"], null, true);
-  const sorted = [...records].sort((a, b) => Number(a.nsr) - Number(b.nsr)), last = sorted.at(-1);
-  if (Number(snapshot?.contador?.ultimo_nsr || 0) !== Number(last?.nsr || 0)
-    || (snapshot?.contador?.ultimo_hash_fiscal || "0".repeat(64)) !== (last?.fiscal_hash || "0".repeat(64))) add("TOPO_FISCAL_DIVERGENTE", ["afd", "aej", "comprovante"], null, true);
+  try {
+    const topo = verificarHistoricoMisto(records, snapshot?.historicoFiscal?.administrativos || [], registroFiscalDoBanco, events, snapshot.companyId, estabId);
+    if (Number(snapshot?.contador?.ultimo_nsr || 0) !== topo.ultimoNsr
+      || (snapshot?.contador?.ultimo_hash_fiscal || "0".repeat(64)) !== topo.ultimoHash) add("TOPO_FISCAL_DIVERGENTE", ["afd", "aej", "comprovante"], null, true);
+  } catch { add("CADEIA_FISCAL_INVALIDA", ["afd", "aej", "comprovante"], null, true); }
+  for (const r of snapshot?.historicoFiscal?.administrativos || []) {
+    try { registroAfd({ ...r.dados, tipo: r.tipo, nsr: Number(r.nsr), gravadoEm: r.gravado_em_texto }, snapshot.estabelecimento.timezone); }
+    catch { add("DADOS_ADMINISTRATIVOS_PENDENTES", ["afd", "comprovante"], r.event_id); }
+  }
   const fiscalEvents = new Set(records.map(r => r.event_id));
   for (const e of events) if (e.tipo_registro === "ponto" && !fiscalEvents.has(e.event_id)) add("BATIDA_SEM_NSR_FISCAL", ["afd", "aej", "comprovante"], e.event_id, true);
   if (snapshot?.legados?.length) add("LEGADO_SEM_NSR_FISCAL_NAO_CONVERTER", ["afd", "aej", "comprovante"]);
@@ -77,8 +80,11 @@ export async function auditarSnapshot(snapshot, periodoAej = {}) {
   if (!snapshot?.config?.rep?.desenvolvedor) add("DESENVOLVEDOR_REP_PENDENTE", ["afd"]);
   try { gerarAejDoSnapshot(snapshot, periodoAej); }
   catch (error) { add("TRATAMENTO_AEJ_PENDENTE", ["aej"], error.codigo || "TRATAMENTO_INVALIDO"); }
-  // Não há NSR histórico para cadastros/ajustes/eventos sensíveis neste esquema.
-  if (snapshot?.config?.historicoAdministrativoCompleto !== true) add("HISTORICO_ADMINISTRATIVO_NAO_COMPROVADO", ["afd", "comprovante"]);
+  try {
+    const transicao = avaliarTransicao(snapshot);
+    if (!transicao.completo) add(transicao.motivo, ["afd", "comprovante"]);
+  } catch { add("TRANSICAO_FISCAL_DIVERGENTE", ["afd", "aej", "comprovante"], null, true); }
+  if (records.length && snapshot?.historicoFiscal?.administrativos?.length) add("CADEIA_AFD_MISTA_REQUER_VALIDACAO", ["afd", "comprovante"]);
   return { versao: 1, somenteLeitura: true, conforme: false,
     integridadeValida: !pendencias.some(p => p.integridade),
     aptoParaGeracao: Object.fromEntries(["afd", "aej", "comprovante"].map(t => [t, !pendencias.some(p => p.alvo.includes(t))])),

@@ -27,6 +27,22 @@ try {
   await sql.unsafe(fs.readFileSync(new URL("../migrations/016_create_ponto_eletronico.up.sql", import.meta.url), "utf8"));
   await sql.unsafe(fs.readFileSync(new URL("../migrations/017_ponto_arp_estabelecimento_nsr.up.sql", import.meta.url), "utf8"));
   await sql.unsafe(fs.readFileSync(new URL("../migrations/018_ponto_apropriacoes.up.sql", import.meta.url), "utf8"));
+  await sql.unsafe(fs.readFileSync(new URL("../migrations/023_ponto_historico_fiscal.up.sql", import.meta.url), "utf8"));
+  const [historico] = await sql`
+    select count(*)::int as tabelas, bool_and(relrowsecurity) as rls_ok from pg_class
+    where relnamespace='public'::regnamespace and relname in
+      ('ponto_fiscal_instalacao','ponto_fiscal_ativacoes','ponto_fiscal_transicoes',
+       'ponto_fiscal_administrativos','ponto_fiscal_cadastros','ponto_fiscal_cadastros_estabelecimento')
+  `;
+  const [funcoesHistorico] = await sql`
+    select count(*)::int as n from pg_proc where pronamespace='public'::regnamespace and proname in
+      ('ponto_fiscal_ativar','ponto_fiscal_observar','ponto_fiscal_disponibilidade',
+       'ponto_fiscal_sincronizar_cadastro','ponto_fiscal_salvar_estabelecimento',
+       'ponto_company_save_with_audit','ponto_fiscal_vincular_obra')
+  `;
+  if(historico?.tabelas!==6 || !historico?.rls_ok || funcoesHistorico?.n!==7){
+    throw new Error("ponto-eletronico: a migration 023 não confirmou histórico protegido e funções de transição. Nenhuma ativação foi solicitada.");
+  }
   const [check] = await sql`
     select count(*)::int as tabelas, bool_and(relrowsecurity) as rls_ok
       from pg_class

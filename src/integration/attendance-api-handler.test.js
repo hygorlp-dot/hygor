@@ -81,7 +81,7 @@ const fakeDb=vi.hoisted(()=>({
   from:vi.fn(table=>queryFor(table)),
   rpc:vi.fn(async(name,args)=>{
     if(name.startsWith("auth_rate_limit_"))return{data:null,error:null};
-    if(name==="company_save_with_audit"){
+    if(["company_save_with_audit","ponto_company_save_with_audit"].includes(name)){
       testState.rpcCalls.push(args);
       const row=testState.rows[args.p_key];
       if(!row||row.updated_at!==args.p_expected_updated_at){

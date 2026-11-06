@@ -60,6 +60,8 @@ const valorJsonb=value=>value&&typeof value==="object"&&PG_JSON in value?value[P
 const comJson=tx=>Object.assign(tx,{json:value=>({[PG_JSON]:value})});
 const makeTransaction=()=>comJson(async(strings,...values)=>{
   const sql=strings.join("?");
+  // SQL do diario fiscal e validado com PostgreSQL real em historico*.test.js.
+  if(sql.includes("ponto_fiscal_sincronizar_cadastro"))return[];
   if(sql.includes("for update")){
     const [,key]=values;
     const row=testState.rows[key];

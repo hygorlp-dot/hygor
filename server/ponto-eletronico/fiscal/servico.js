@@ -11,11 +11,13 @@ export function empregadorDoSnapshot(s) {
 }
 export function registrosAfdDoSnapshot(s) {
   const events = new Map(s.eventos.map(e => [e.event_id, e]));
-  return s.registros.map(r => {
+  const pontos = s.registros.map(r => {
     const e = events.get(r.event_id);
     exigir(e, "EVENTO_FISCAL_AUSENTE");
     return { tipo: 7, nsr: Number(r.nsr), cpf: e.cpf, marcadoEm: e.marcado_em_texto, gravadoEm: r.gravado_em_texto, coletor: "01", offline: e.payload.offline };
   });
+  const administrativos = (s.historicoFiscal?.administrativos || []).map(r => ({ ...r.dados, tipo: r.tipo, nsr: Number(r.nsr), gravadoEm: r.gravado_em_texto }));
+  return [...pontos, ...administrativos].sort((a, b) => a.nsr - b.nsr);
 }
 function conferirSaida(arquivo, tipo) {
   const result = tipo === "afd" ? validarAfd(arquivo.bytes, { hashAnterior: arquivo.hashAnteriorAoPeriodo }) : validarAej(arquivo.bytes);

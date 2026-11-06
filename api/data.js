@@ -123,6 +123,7 @@ import { lerConfiguracaoFiscal } from "../server/ponto-eletronico/fiscal/config.
 import { criarServicosAssinaturaHttp } from "../server/ponto-eletronico/fiscal/servico-http.js";
 import { enviarUdpComDgram, verificarHora } from "../server/ponto-eletronico/tempo/ntp.js";
 import dgram from "node:dgram";
+import { atorFiscal, empregadosFiscais, sincronizarCadastroFiscal } from "../server/ponto-eletronico/fiscal/cadastro.js";
 
 const URL     = process.env.SUPABASE_URL;
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;   // sem REACT_APP_ — server-side
@@ -852,10 +853,12 @@ const lerIndicePerfis = async () => {
 const salvarComAuditoria = async ({ key=KEY, expectedUpdatedAt, value, rowVersions={}, keepDomain=null, actor, action, before, after }) => {
   const correlationId=crypto.randomUUID();
   const valorPersistido=key===KEY?coreFieldsOnly(value,rowVersions,keepDomain):value;
-  const {data,error}=await db.rpc("company_save_with_audit",{
+  const cadastroFiscal=empregadosFiscais(valorPersistido);
+  const {data,error}=await db.rpc(cadastroFiscal?"ponto_company_save_with_audit":"company_save_with_audit",{
     p_company_id:COMPANY,p_key:key,p_expected_updated_at:expectedUpdatedAt,p_value:encodeAppData(valorPersistido),
     p_actor_id:String(actor?.id||"system"),p_actor_name:String(actor?.nome||actor?.email||"Sistema"),
     p_correlation_id:correlationId,p_action:action,p_before:before||{},p_after:after||{},
+    ...(cadastroFiscal?{p_fiscal_ator:atorFiscal(actor),p_fiscal_empregados:cadastroFiscal}:{}),
   });
   if(error){
     if(/PGRST202|schema cache|Could not find the function|does not exist/i.test(`${error.code||""} ${error.message||""}`)){
@@ -1048,7 +1051,7 @@ const salvarFinanceiroComAuditoria = async ({ key=KEY, expectedUpdatedAt, value,
   }
   if(!process.env.POSTGRES_URL_NON_POOLING)throw new Error("A conexão transacional do motor financeiro não está configurada.");
   const correlationId=crypto.randomUUID();
-  return comSql(async sql=>{
+  return comSql(connection=>connection.begin(async sql=>{
     const snapshot=buildLegacyFinancialFacts(financialSnapshotData,{includeDreSnapshots:false});
     const valorPersistido=key===KEY?coreFieldsOnly(value,rowVersions,keepDomain):value;
     const [result]=await sql`
@@ -1059,11 +1062,12 @@ const salvarFinanceiroComAuditoria = async ({ key=KEY, expectedUpdatedAt, value,
         false
       )
     `;
+    if(result?.applied)await sincronizarCadastroFiscal(sql,COMPANY,actor,valorPersistido);
     return {
       applied:!!result?.applied,updatedAt:result?.updated_at||null,
       correlationId,syncResult:result?.sync_result||{},
     };
-  });
+  }));
 };
 
 const operationalCommandEntityId=command=>
@@ -1138,6 +1142,7 @@ const gravarMutacaoNaTransacao=async({
   // separada, `value` já chega recortado (pickDomainFields) e não precisa
   // de coreFieldsOnly; só a linha core precisa da poda.
   const valorPersistido=key===KEY?coreFieldsOnly(value,rowVersions,keepDomain):value;
+  await sincronizarCadastroFiscal(transaction,COMPANY,actor,valorPersistido);
   // basePayload só existe quando o chamador tem o dado completo de antes da
   // mutação em mãos (executarMutacaoEmpresaBloqueada); sem ele, o default
   // (true) preserva o comportamento de sempre - sincroniza incondicionalmente.
@@ -1605,6 +1610,7 @@ export const executarComandoPontoBloqueado=async({usuario,command,operationNow,l
       // de RH que foi lido antes do lock nem reatribuir pontos anteriores.
       if(applied.result.employeeAllocations?.length){
         const allocationValue={employees:applied.data.employees,changeLog:applied.data.changeLog};
+        await sincronizarCadastroFiscal(transaction,COMPANY,usuario,allocationValue);
         if(pontoKeyAlvo===KEY)Object.assign(pontoValue,allocationValue);
         else await transaction`
           update company_app_data

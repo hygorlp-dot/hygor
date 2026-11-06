@@ -3268,6 +3268,10 @@ Balancete já encerrado não sustenta a DRE deste fluxo: use o arquivo anterior 
 
 ## Aparência, botões e navegação
 
+### Histórico fiscal automático
+
+Depois da instalação e ativação da atualização pelo administrador, alterações do estabelecimento e do cadastro de trabalhadores passam a gerar registros fiscais automaticamente. O sistema conserva as batidas antigas e identifica quando começou o acompanhamento, incluindo possíveis lacunas anteriores. Telefone e salário não são copiados para esse histórico. Confira os dados do trabalhador e a lotação; dados ou identificação do responsável incompletos continuam pendentes. Uma medição de hora não representa ajuste do relógio. O histórico não libera sozinho o AFD, a assinatura ou o WhatsApp e não autoriza enviar comprovantes de dias anteriores.
+
 ### Candidato Android 19 e registro fiscal
 
 O candidato 19 mantém o reconhecimento facial do APK18 e usa instalação separada, com novo pareamento. Não desinstale nem limpe o aplicativo antigo: confira sua fila de sincronização antes de qualquer troca. O relógio do novo candidato mostra horas, minutos e segundos. Novas capturas guardam o modo online/offline no conteúdo protegido e mantêm o instante mesmo durante a consulta da rede. Falta de comprovação da hora sinaliza a batida, sem impedir o registro. O candidato depende de compilação e ensaio físico; não significa liberação fiscal. Na exportação AEJ, duas batidas com intervalo da escala já conferido podem ser reaproveitadas, preservando entrada/saída como originais e identificando o intervalo como pré-assinalado. Correções de horário conferidas pelo RH podem ser exportadas quando houver duas batidas com intervalo da escala ou quatro batidas identificadas. Informe uma justificativa de 5 a 150 caracteres. A exportação preserva o horário original como desconsiderado e inclui o horário corrigido, com responsável e data. Batidas ausentes, duplicidades e situações ambíguas continuam exigindo tratamento específico; não são completadas automaticamente.

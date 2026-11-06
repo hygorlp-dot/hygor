@@ -58,11 +58,14 @@ async function scenario({ multiobra = false, legacy = false } = {}) {
   const config = {
     rep: { inpi: "5120269999999", desenvolvedor: { tipo: "cnpj", numero: "11222333000181" } },
     ptrp: { nome: "PTRP SINTETICO", versao: "0.1.0", desenvolvedor: { tipo: "cnpj", numero: "11222333000181", nome: "DESENVOLVEDOR SINTETICO", email: "teste@example.invalid" } },
-    // Declaração exclusiva da fixture para testar o fluxo feliz; não usada em conta real.
-    historicoAdministrativoCompleto: true,
     locaisPorObra: { "obra-a": { endereco: "OBRA A SINTETICA" }, "obra-b": { endereco: "OBRA B SINTETICA" } },
   };
   const snapshot = await capturarSnapshotFiscal({ db: s.db, companyId: EMPRESA, estabelecimentoId: s.estabelecimentoA, config });
+  // This fixture exercises the pre-023 type-7 path. Real transitions are covered in historico.pglite.test.js.
+  snapshot.historicoFiscal = { disponivel: true, administrativos: [], transicao: {
+    company_id: EMPRESA, estabelecimento_id: s.estabelecimentoA, ultimo_nsr_anterior: 0,
+    hash_anterior: "0".repeat(64), batidas_anteriores: 0, legados_anteriores: 0, lacuna_anterior: false,
+  } };
   snapshot.employees = dados.employees;
   const events = snapshot.eventos.map(e => ({ eventId: e.event_id, employeeId: e.employee_id, obraId: e.obra_id,
     marcadoEm: e.marcado_em_texto, tipoRegistro: e.tipo_registro, horaConfiavel: e.hora_confiavel, relogioAlterado: e.relogio_alterado, metodo: e.metodo }));
@@ -183,6 +186,8 @@ describe.skipIf(!python)("REP-P integrado local: coletor lógico, ARP, RH, expor
     const restored = new PGlite({ loadDataDir: dump, extensions: { pgcrypto } });
     try {
       const snapshot = await capturarSnapshotFiscal({ db: camadaSupabase(restored), companyId: EMPRESA, estabelecimentoId: f.s.estabelecimentoA, config: f.snapshot.config });
+      // Mesmo estado inicial sintetico da fixture pre-023; nao e prova de transicao real.
+      snapshot.historicoFiscal = structuredClone(f.snapshot.historicoFiscal);
       expect(snapshot.eventos).toEqual(f.snapshot.eventos);
       expect(snapshot.registros).toEqual(f.snapshot.registros);
       expect((await auditarSnapshot(snapshot)).integridadeValida).toBe(true);

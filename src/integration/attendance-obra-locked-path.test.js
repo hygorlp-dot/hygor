@@ -104,6 +104,9 @@ const valorJsonb=value=>value&&typeof value==="object"&&PG_JSON in value?value[P
 const comJson=tx=>Object.assign(tx,{json:value=>({[PG_JSON]:value})});
 const makeTransaction=()=>comJson(async(strings,...values)=>{
   const sql=strings.join("?");
+  if(sql.includes("ponto_fiscal_sincronizar_cadastro")){
+    testState.transactionCalls.push("fiscal-cadastro");return[];
+  }
   testState.transactionCalls.push(sql.replace(/\s+/g," ").trim().slice(0,60));
   if(sql.includes("select key,value,updated_at")){
     const [company,core,meta,prefix]=values;
@@ -216,6 +219,7 @@ describe("/api/data · caminho travado do Ponto particiona attendance por obra",
     const result=await callApi(command);
     expect(result.status).toBe(200);
     expect(result.body.result.employeeAllocations).toEqual([expect.objectContaining({employeeId:'e-a',previousObraId:'obra-a',obraId:'obra-b',version:5})]);
+    expect(testState.transactionCalls.filter(q=>q==="fiscal-cadastro")).toHaveLength(1);
     const saved=testState.rows[CORE_KEY].value;
     expect(saved.employees[0]).toMatchObject({obra:'obra-b',version:5,cpf:'preservado',dailyRate:120});
     expect(saved.changeLog).toContainEqual(expect.objectContaining({type:'transfer',automatic:true,fromId:'obra-a',toId:'obra-b'}));

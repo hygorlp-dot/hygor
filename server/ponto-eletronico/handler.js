@@ -1,3 +1,4 @@
+import { atorFiscal, empregadosFiscais } from "./fiscal/cadastro.js";
 // Ações do app "Ponto de Obra" (REP-P) - despachadas por api/data.js para
 // toda action que começa com "ponto-" (sem criar uma rota nova na Vercel).
 //
@@ -425,6 +426,19 @@ export function criarTratadorPonto({ db, company, autenticarUsuario, lerDados, l
         nome: e.nome, tipo_inscricao: e.tipoInscricao, numero_inscricao: e.numeroInscricao,
         cno: e.cno, caepf: e.caepf, cei: e.cei, timezone: e.timezone, ativo: e.ativo,
       };
+      // Rolling upgrade: a 023 habilita o contexto fiscal na mesma transacao.
+      // Esquema anterior continua sem prova de historico e nunca e liberado pela flag antiga.
+      if (e.id) {
+        const { data: existente, error: leitura } = await db.from("ponto_estabelecimentos").select("id").eq("company_id", company).eq("id", e.id).maybeSingle();
+        if (leitura) throw leitura;
+        if (!existente) return erro(404, "Estabelecimento não encontrado.");
+      }
+      const fiscal = await db.rpc("ponto_fiscal_salvar_estabelecimento", {
+        p_company: company, p_id: e.id || crypto.randomUUID(), p_dados: linha,
+        p_ator: { ...atorFiscal(usuario), local: texto((await lerConfigFiscal())?.localPrestacao) },
+      });
+      if (!fiscal.error) return ok({ estabelecimento: linhaEstabelecimento(fiscal.data[0]) });
+      if (!/42883|PGRST202/.test(String(fiscal.error.code || ""))) throw fiscal.error;
       if (e.id) {
         const { data, error } = await db.from("ponto_estabelecimentos")
           .update({ ...linha, atualizado_por: String(usuario.id), atualizado_em: agora().toISOString() })
@@ -455,6 +469,11 @@ export function criarTratadorPonto({ db, company, autenticarUsuario, lerDados, l
       if ((fixos || []).some(d => d.estabelecimento_id && d.estabelecimento_id !== estabId)) {
         return erro(409, "Esta obra já tem aparelho com registros em outro estabelecimento. Pareie os aparelhos de novo antes de trocar.");
       }
+      const historico = await db.rpc("ponto_fiscal_vincular_obra", {
+        p_company: company, p_obra: obraId, p_estab: estabId, p_ator: atorFiscal(usuario),
+      });
+      if (!historico.error) return ok({ obraId, estabelecimentoId: estabId });
+      if (!/42883|PGRST202/.test(String(historico.error.code || ""))) throw historico.error;
       if (!estabId) {
         const { error } = await db.from("ponto_estabelecimento_obras").delete().eq("company_id", company).eq("obra_id", obraId);
         if (error) throw error;
@@ -538,6 +557,32 @@ export function criarTratadorPonto({ db, company, autenticarUsuario, lerDados, l
       return ok({ auditoria: (data || []).map(r => ({ acao: r.acao, antes: r.antes, depois: r.depois, responsavelId: r.responsavel_id, motivo: r.motivo, em: r.em })) });
     },
 
+    async "ponto-historico-fiscal-ativar"({ body }) {
+      const { usuario, falha } = await doUsuario(body, PAPEIS_FISCAL);
+      if (falha) return falha;
+      if (usuario.role !== "admin" || !podeAcessarAba(usuario, "ponto_app") || usuario.obraId) return erro(403, "Ativação restrita ao administrador global.");
+      const dados = await lerDadosPainel();
+      if (!Array.isArray(dados?.employees)) return erro(422, "Cadastro completo de trabalhadores indisponível.");
+      const { data, error } = await db.rpc("ponto_fiscal_ativar", { p_company: company, p_ator: atorFiscal(usuario), p_empregados: empregadosFiscais(dados) });
+      if (error) throw error;
+      return ok({ ativacao: data, envioLiberado: false, preservaHistoricoAnterior: true });
+    },
+
+    async "ponto-historico-fiscal-observar"({ body }) {
+      const { usuario, falha } = await doUsuario(body, PAPEIS_FISCAL);
+      if (falha) return falha;
+      if (usuario.role !== "admin" || usuario.obraId || !podeAcessarAba(usuario, "ponto_app")) return erro(403, "Operação restrita ao administrador do registrador.");
+      if (![4, 6].includes(body.tipoRegistro) || !/^[a-f0-9-]{36}$/i.test(texto(body.estabelecimentoId))
+        || !/^[a-f0-9-]{36}$/i.test(texto(body.operacaoId))) return erro(400, "Observação fiscal inválida.");
+      const { data, error } = await db.rpc("ponto_fiscal_observar", {
+        p_company: company, p_estab: body.estabelecimentoId, p_tipo: body.tipoRegistro,
+        p_dados: body.tipoRegistro === 4 ? { antes: body.antes, depois: body.depois } : { evento: body.evento },
+        p_chave: body.operacaoId, p_ator: atorFiscal(usuario),
+      });
+      if (error) return erro(422, "Não foi possível registrar a observação. Confira os dados e a identificação do responsável.");
+      return ok({ registroFiscal: data });
+    },
+
     // ---------------- fonte de hora ----------------
     async "ponto-tempo-status"({ body }) {
       const { falha } = await doUsuario(body, PAPEIS_CONSULTA);
@@ -572,6 +617,14 @@ export function criarTratadorPonto({ db, company, autenticarUsuario, lerDados, l
       const { dispositivo, falha } = await doAparelho(headers, body);
       if (falha) return falha;
       if (!/^[a-f0-9-]{36}$/i.test(texto(body.desafio))) return erro(400, "Desafio de conexão inválido.");
+      if (dispositivo.estabelecimento_id) {
+        const { error } = await db.rpc("ponto_fiscal_disponibilidade", {
+          p_company: company, p_estab: dispositivo.estabelecimento_id, p_disponivel: true,
+          p_ator: { id: "coletor:" + dispositivo.id }, p_chave: "conexao:" + body.desafio,
+        });
+        // A ausência da migration não altera uma batida nem finge histórico completo.
+        if (error && !/42883|PGRST202/.test(String(error.code || ""))) throw error;
+      }
       return ok({ conectado: true, desafio: body.desafio, dispositivoId: dispositivo.id });
     },
 
