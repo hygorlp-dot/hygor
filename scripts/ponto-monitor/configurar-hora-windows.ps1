@@ -19,8 +19,19 @@ $taskBefore = Get-ItemProperty -LiteralPath 'HKLM:/SYSTEM/CurrentControlSet/Serv
     DataUtc = [DateTime]::UtcNow.ToString('o')
 } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $taskEvidence.FullName "antes-$taskStamp.json") -Encoding UTF8
 
+# Em workgroup os gatilhos padrao podem encerrar W32Time mesmo com inicio
+# automatico. Guardar a configuracao e aplicar a orientacao da Microsoft:
+# https://learn.microsoft.com/en-us/troubleshoot/windows-client/active-directory/w32time-not-start-on-workgroup
+& sc.exe qtriggerinfo W32Time | Set-Content -LiteralPath (Join-Path $taskEvidence.FullName "gatilhos-antes-$taskStamp.txt") -Encoding UTF8
+if (Test-Path -LiteralPath 'HKLM:/SYSTEM/CurrentControlSet/Services/W32Time/TriggerInfo') {
+    & reg.exe export 'HKLM\SYSTEM\CurrentControlSet\Services\W32Time\TriggerInfo' (Join-Path $taskEvidence.FullName "gatilhos-antes-$taskStamp.reg") /y
+    if ($LASTEXITCODE -ne 0) { throw 'BACKUP_GATILHOS_NTP_FALHOU' }
+}
+& sc.exe triggerinfo W32Time delete
+if ($LASTEXITCODE -ne 0) { throw 'AJUSTE_GATILHOS_NTP_FALHOU' }
 Set-Service -Name W32Time -StartupType Automatic
 Start-Service -Name W32Time
+(Get-Service W32Time).WaitForStatus('Running', [TimeSpan]::FromSeconds(15))
 & w32tm /config '/manualpeerlist:a.st1.ntp.br,0x8 b.st1.ntp.br,0x8 c.st1.ntp.br,0x8' /syncfromflags:manual /update
 if ($LASTEXITCODE -ne 0) { throw 'CONFIGURACAO_NTP_RECUSADA' }
 & w32tm /resync /rediscover

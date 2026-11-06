@@ -71,3 +71,11 @@ A sessão de desenvolvimento não possui privilégio de administrador. O usuári
 - [MTE — modelo do atestado](https://www.gov.br/trabalho-e-emprego/pt-br/assuntos/inspecao-do-trabalho/fiscalizacao-do-trabalho/modelo-do-atestado-tecnico-e-termo-de-responsabilidade.pdf).
 - [NTP.br — Windows](https://www.ntp.br/guia/windows/).
 - [Microsoft — ferramentas do Windows Time](https://learn.microsoft.com/pt-br/windows-server/networking/windows-time-service/windows-time-service-tools-and-settings).
+
+## Complemento — sincronismo Windows executado com assistência
+
+Após o usuário informar dificuldade para executar, foi aberta a confirmação UAC e executado o script com privilégio administrativo. O PowerShell Windows antigo precisou de `RemoteSigned` somente para o processo elevado; a política permanente de execução não foi alterada. Um primeiro ensaio revelou parada do W32Time por gatilhos de workgroup, apesar de os eventos 35/37 confirmarem resposta válida do NTP.br. A correção conserva/exporta os gatilhos anteriores e remove os gatilhos de início/parada, mantendo início automático, conforme [orientação da Microsoft para workgroup](https://learn.microsoft.com/en-us/troubleshoot/windows-client/active-directory/w32time-not-start-on-workgroup).
+
+Após corrigir: W32Time em execução e automático, fonte `a.st1.ntp.br,0x8`, indicador de salto 0, estrato 2, última sincronização bem-sucedida registrada. Três amostras NTP independentes apresentaram desvios estimados de -1,13 ms, -2,14 ms e -0,56 ms. A configuração anterior, transcrições e evidência JSON estão em `C:/Users/hygor/.codex/private-config/repp-hora-windows/`.
+
+A pendência de execução administrativa inicial deste Windows foi resolvida. Ainda faltam prova após reinício/falha e correlação API/PostgreSQL/coletor; não marcar a evidência global HLB como aceita apenas com este resultado. Sem alteração de batidas, pacote INPI, certificado ou ativação/envio de comprovantes.
