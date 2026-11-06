@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.parse import urlencode, urlsplit, quote
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from comprovantes import Cofre
-from politica_envio import permitido, no_recorte, ler_politica, agora_utc
+from politica_envio import permitido, no_recorte, ler_politica, agora_utc, corte_liberacao
 
 
 class SemRedirect(HTTPRedirectHandler):
@@ -84,6 +84,10 @@ class Processador:
     def rodada(self):
         company=self.config['companyId']
         self.pronto_fiscal=False
+        # Política legada ou sem corte não consulta a API, não marca tarefas como
+        # históricas e não emite. A configuração precisa ser migrada explicitamente.
+        if corte_liberacao(self.politica()) is None:
+            return {**self.cofre.pendencias(company),'situacao':'politica_de_liberacao_pendente'}
         for estab in self.config['estabelecimentos']:
             cursor=self.cofre.cursor(company,estab)
             lote=self.api({'operacao':'listar','estabelecimentoId':estab,'aposNsr':cursor})

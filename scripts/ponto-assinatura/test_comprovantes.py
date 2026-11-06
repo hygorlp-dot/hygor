@@ -20,7 +20,8 @@ class CofreTests(unittest.TestCase):
             'marcadoEm':'2026-11-05T10:00:00Z','status':'assinado_validado','padrao':'PAdES',
             'sha256':hashlib.sha256(self.raw).hexdigest()}
         self.policy=Path(self.tmp.name)/'politica.json'
-        self.policy.write_text(json.dumps({'companyId':'teste','modo':'somente_pdf_oficial',
+        self.policy.write_text(json.dumps({'versaoRecorte':2,'liberarAPartirDe':'2026-11-05T03:00:00Z',
+            'companyId':'teste','modo':'somente_pdf_oficial',
             'envioHabilitado':True,'bloqueios':[],'escopoSolicitado':{'dataLocal':'2026-11-05',
             'normalDesde':'2026-11-06','normalNovasBatidas':True,'incluirDiasAnteriores':False,'fuso':'America/Bahia',
             'remetenteInformado':'5581888888888'}}))
@@ -99,6 +100,56 @@ class CofreTests(unittest.TestCase):
         p.rodada()
         self.assertEqual([c['eventId'] for c in calls if c['operacao']=='emitir'],['nova'])
         self.assertEqual(self.c.pendencias('teste')['emissao'],{'fora_do_escopo':2,'bloqueado':1})
+
+    def test_corte_no_mesmo_dia_impede_emissao_mas_preserva_novas_batidas(self):
+        policy=json.loads(self.policy.read_text());policy['liberarAPartirDe']='2026-11-05T12:00:00Z'
+        self.policy.write_text(json.dumps(policy));calls=[]
+        def api(body):
+            calls.append(body)
+            if body['operacao']=='listar':return {'eventos':[
+                {**self.m,'eventId':'antes','nsr':1,'marcadoEm':'2026-11-05T11:59:59Z','tipoEvento':'saida'},
+                {**self.m,'eventId':'depois','nsr':2,'marcadoEm':'2026-11-05T12:00:00Z','tipoEvento':'saida'}], 'proximoNsr':2}
+            return {'error':'ATESTADO_PENDENTE'}
+        p=Processador({'companyId':'teste','estabelecimentos':['estab'],
+            'politicaEnvioArquivo':str(self.policy)},self.c,api,
+            agora=lambda:datetime.fromisoformat('2026-11-05T22:00:00+00:00'))
+        p.rodada()
+        self.assertEqual([x['eventId'] for x in calls if x['operacao']=='emitir'],['depois'])
+        self.assertEqual(self.c.cursor('teste','estab'),2)
+        self.assertEqual(self.c.db.execute('SELECT count(*) FROM origens_entrega').fetchone()[0],2)
+
+    def test_politica_sem_corte_nao_emite_nao_envia_nem_descarta_fila(self):
+        self.salvar();self.c.contato('teste','pessoa-a','5581999999999','rh-teste');calls=[]
+        p=self.processador_envio(lambda *a:calls.append(a));p.api=lambda *a:calls.append(a)
+        policy=json.loads(self.policy.read_text());del policy['liberarAPartirDe']
+        self.policy.write_text(json.dumps(policy))
+        before=self.c.db.iterdump();before='\n'.join(before)
+        self.assertEqual(p.rodada()['situacao'],'politica_de_liberacao_pendente')
+        self.assertEqual(calls,[])
+        self.assertEqual('\n'.join(self.c.db.iterdump()),before)
+
+    def test_comprovante_antigo_continua_acessivel_sem_entrega_retroativa(self):
+        self.salvar();self.c.contato('teste','pessoa-a','5581999999999','rh-teste');calls=[]
+        p=self.processador_envio(lambda *a:calls.append(a))
+        policy=json.loads(self.policy.read_text());policy['liberarAPartirDe']='2026-11-05T12:00:00Z'
+        self.policy.write_text(json.dumps(policy))
+        token=self.c.acesso('teste','pessoa-a')['token'];p.rodada()
+        self.assertEqual(calls,[])
+        self.assertEqual(self.c.consultar('teste',token,'e1')['arquivo']['base64'],self.b64)
+        self.assertEqual(self.c.pendencias('teste')['envios'],{'pendente':1})
+
+    def test_alteracao_do_corte_durante_consulta_ao_provedor_cancela_envio(self):
+        self.salvar();self.c.contato('teste','pessoa-a','5581999999999','rh-teste');calls=[]
+        def waha(path,payload):
+            calls.append(path)
+            if path=='/api/sessions/isolada':return {'status':'WORKING','me':{'id':'5581888888888@c.us'}}
+            policy=json.loads(self.policy.read_text());policy['liberarAPartirDe']='2026-11-05T12:00:00Z'
+            self.policy.write_text(json.dumps(policy))
+            return {'numberExists':True,'chatId':'123456@lid'}
+        p=self.processador_envio(waha);p.rodada()
+        self.assertEqual(len(calls),2)
+        self.assertFalse(any('sendFile' in c for c in calls))
+        self.assertEqual(self.c.pendencias('teste')['envios'],{'pendente':1})
 
     def test_envio_pdf_somente_para_destinatario_confirmado(self):
         self.salvar();self.c.contato('teste','pessoa-a','5581999999999','rh-teste');calls=[]

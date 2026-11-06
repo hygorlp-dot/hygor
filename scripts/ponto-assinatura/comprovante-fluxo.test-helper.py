@@ -14,7 +14,8 @@ origem=payload['origem']; company='empresa-sintetica-local'; estab='estab-sintet
 now=datetime.fromisoformat('2026-11-04T14:00:00+00:00')
 with tempfile.TemporaryDirectory(prefix='ponto-comprovante-ensaio-') as tmp:
     policy=Path(tmp)/'politica.json'
-    policy.write_text(json.dumps({'companyId':company,'modo':'somente_pdf_oficial',
+    policy.write_text(json.dumps({'versaoRecorte':2,'liberarAPartirDe':'2026-11-04T03:00:00Z',
+        'companyId':company,'modo':'somente_pdf_oficial',
         'envioHabilitado':False,'bloqueios':[], 'escopoSolicitado':{
             'fuso':'America/Bahia','incluirDiasAnteriores':False,'dataLocal':'2026-11-03',
             'normalDesde':'2026-11-04','normalNovasBatidas':True}}))
