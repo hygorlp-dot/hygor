@@ -151,12 +151,14 @@ class CofreTests(unittest.TestCase):
                  'ACESSO_TRABALHADOR','HLB','ARP','COLETOR']
         resposta={'workerConectado':True,'prontidao':{'podePrepararEmissao':True,
             'requisitos':[{'codigo':c,'status':'evidencia_informada'} for c in codigos]}}
+        resposta['prontidao']['comprovantes']={'versao':1,'podeEmitir':True,
+            'requisitos':[r for r in resposta['prontidao']['requisitos'] if r['codigo']!='AEJ']}
         self.assertTrue(prontidao_liberada(resposta))
         resposta['workerConectado']=False;self.assertFalse(prontidao_liberada(resposta))
         resposta['workerConectado']=True
         resposta['prontidao']['requisitos'][0]['status']='pendente'
         self.assertFalse(prontidao_liberada(resposta))
-        resposta['prontidao']['requisitos']=[]
+        resposta['prontidao']['comprovantes']['requisitos']=[]
         self.assertFalse(prontidao_liberada(resposta))
         for value in ({},None,{'error':'indisponivel'}):self.assertFalse(prontidao_liberada(value))
 
@@ -170,6 +172,8 @@ class CofreTests(unittest.TestCase):
                  'ACESSO_TRABALHADOR','HLB','ARP','COLETOR']
         ready={'workerConectado':True,'prontidao':{'podePrepararEmissao':True,
             'requisitos':[{'codigo':c,'status':'evidencia_informada'} for c in codigos]}}
+        ready['prontidao']['comprovantes']={'versao':1,'podeEmitir':True,
+            'requisitos':[r for r in ready['prontidao']['requisitos'] if r['codigo']!='AEJ']}
         calls=[]
         def api(body):
             calls.append(body['operacao'])

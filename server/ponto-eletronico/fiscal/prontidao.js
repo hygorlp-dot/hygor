@@ -23,8 +23,14 @@ export function avaliarProntidaoFiscal(snapshot, auditoria, { assinadorDisponive
   add("HLB", "Sincronismo com a Hora Legal Brasileira", documento(config.evidencias?.horaLegal), "Registrar ensaio de sincronismo, falha de referência e limite de 30 segundos.");
   add("ARP", "Retenção, redundância e disponibilidade da ARP", documento(config.evidencias?.armazenamento), "Validar retenção imutável, restauração, redundância e disponibilidade da infraestrutura.");
   add("COLETOR", "Coletor, captura offline e sincronização", documento(config.evidencias?.coletor), "Validar relógio com segundos, identificação, fila offline e sincronização; preservar o APK18.");
+  // Prontidão do período AEJ não condiciona o recibo de uma marcação.
+  // A lista é calculada no servidor; nenhum campo do body libera evidências.
+  const requisitosComprovante = items.filter(i => i.codigo !== "AEJ");
+  const comprovantes = { versao: 1, requisitos: requisitosComprovante,
+    podeEmitir: auditoria.aptoParaGeracao.comprovante === true
+      && requisitosComprovante.every(i => i.status === "evidencia_informada") };
   return { conforme: false, estado: items.some(i => i.status === "pendente") ? "adequacao_pendente" : "aguarda_validacao_formal",
     observacao: "Evidência informada não é certificação. A validade das assinaturas é verificada em cada emissão.",
-    requisitos: items, evidenciasSha256: sha256(JSON.stringify({ rep: config.rep, registroInpi: config.registroInpi, atestadoTecnico: config.atestadoTecnico, evidencias: config.evidencias })),
+    requisitos: items, comprovantes, evidenciasSha256: sha256(JSON.stringify({ rep: config.rep, registroInpi: config.registroInpi, atestadoTecnico: config.atestadoTecnico, evidencias: config.evidencias })),
     podePrepararEmissao: registro && desenvolvedor && documento(config.atestadoTecnico) && auditoria.integridadeValida && auditoria.aptoParaGeracao.afd };
 }

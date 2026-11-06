@@ -12,6 +12,7 @@ async function fixture() {
   const s = await snapshotFixture();
   s.config.registroInpi = { ...evidencia, numero: s.config.rep.inpi };
   s.config.atestadoTecnico = evidencia;
+  s.config.evidencias = { acessoTrabalhador: evidencia, horaLegal: evidencia, armazenamento: evidencia, coletor: evidencia };
   s.config.locaisPorObra = { "obra-sintetica": { endereco: s.config.localPrestacao } };
   return s;
 }

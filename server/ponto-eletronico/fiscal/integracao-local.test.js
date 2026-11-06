@@ -134,6 +134,7 @@ describe.skipIf(!python)("REP-P integrado local: coletor lógico, ARP, RH, expor
     const evidence = { sha256: "a".repeat(64), responsavel: "SOMENTE FIXTURE", conferidoEm: options.geradoEm };
     f.snapshot.config.registroInpi = { ...evidence, numero: f.snapshot.config.rep.inpi };
     f.snapshot.config.atestadoTecnico = evidence;
+    f.snapshot.config.evidencias = { acessoTrabalhador: evidence, horaLegal: evidence, armazenamento: evidence, coletor: evidence };
     await expect(emitirDocumentoFiscal(f.snapshot, args, services)).rejects.toThrow("ASSINATURA_NAO_VALIDADA");
     const result = await exportarSnapshot(f.snapshot, args);
     const pdf = await services.renderizarPdf(result.comprovante);
@@ -144,6 +145,23 @@ describe.skipIf(!python)("REP-P integrado local: coletor lógico, ARP, RH, expor
     expect(await services.recibos("obter", { companyId: EMPRESA, eventId: f.entrada.eventId })).toEqual({ arquivo: null });
     const forbidden = await fetch(workerUrl + "/renderizar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fields: result.comprovante.fields }) });
     expect(forbidden.status).toBe(403);
+  });
+
+  it("entrada com jornada aberta chega ao assinador real, mas certificado sintético não libera recibo oficial", async () => {
+    const f = await scenario(), snapshot = f.snapshot;
+    snapshot.eventos = snapshot.eventos.slice(0, 1); snapshot.registros = snapshot.registros.slice(0, 1);
+    snapshot.contador = { ultimo_nsr: 1, ultimo_hash_fiscal: snapshot.registros[0].fiscal_hash };
+    Object.assign(snapshot.dispositivos[0], { ultima_sequencia_local: 1, ultimo_hash_local: snapshot.eventos[0].local_hash });
+    delete snapshot.dadosPonto; delete snapshot.config.tratamento;
+    const evidence = { sha256: "a".repeat(64), responsavel: "FIXTURE APENAS", conferidoEm: options.geradoEm };
+    snapshot.config.registroInpi = { ...evidence, numero: snapshot.config.rep.inpi };
+    snapshot.config.atestadoTecnico = evidence;
+    snapshot.config.evidencias = { acessoTrabalhador: evidence, horaLegal: evidence, armazenamento: evidence, coletor: evidence };
+    const before = JSON.stringify(snapshot);
+    expect((await auditarSnapshot(snapshot)).aptoParaGeracao.aej).toBe(false);
+    await expect(emitirDocumentoFiscal(snapshot, { ...options, tipo: "comprovante", eventId: f.entrada.eventId }, services)).rejects.toThrow("ASSINATURA_NAO_VALIDADA");
+    expect(await services.recibos("obter", { companyId: EMPRESA, eventId: f.entrada.eventId })).toEqual({ arquivo: null });
+    expect(JSON.stringify(snapshot)).toBe(before);
   });
 
   it("integração automática de duas batidas preserva eventIds, pagamentos e idempotência até o AEJ", async () => {

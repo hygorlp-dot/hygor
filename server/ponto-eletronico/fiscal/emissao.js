@@ -6,11 +6,12 @@ import { exigir, sha256 } from "./campos.js";
 // relatório incompleto bloqueiam a emissão; nunca retornar rascunho como assinado.
 export async function emitirDocumentoFiscal(snapshot, options, { renderizarPdf, assinarEValidar } = {}) {
   const result = await exportarSnapshot(snapshot, options);
-  const prontidao = avaliarProntidaoFiscal(snapshot, result.auditoria);
+  const prontidao = avaliarProntidaoFiscal(snapshot, result.auditoria, { assinadorDisponivel: typeof assinarEValidar === "function" });
   exigir(prontidao.podePrepararEmissao, "FORMALIZACAO_FISCAL_PENDENTE");
   exigir(typeof assinarEValidar === "function", "ASSINADOR_ICP_BRASIL_NAO_CONFIGURADO");
   let bytes, nome, padrao;
   if (options.tipo === "comprovante") {
+    exigir(prontidao.comprovantes.podeEmitir, "EVIDENCIAS_COMPROVANTE_PENDENTES");
     exigir(typeof renderizarPdf === "function", "RENDERIZADOR_PDF_NAO_CONFIGURADO");
     const event = snapshot.eventos.find(e => e.event_id === options.eventId);
     const local = snapshot.config.locaisPorObra?.[event?.obra_id];

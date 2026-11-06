@@ -47,3 +47,7 @@ test-results-*/
 
 # Cache local do monitor operacional (sem dados ou configuracoes privadas).
 /scripts/ponto-monitor/__pycache__/
+
+# Artefatos de build e verificação exclusivamente locais.
+/output/build-local/
+/output/validacao-local/
