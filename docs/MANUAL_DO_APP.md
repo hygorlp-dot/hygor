@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 05/11/2026.
+Revisão do conteúdo: 06/11/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -3270,7 +3270,7 @@ Balancete já encerrado não sustenta a DRE deste fluxo: use o arquivo anterior 
 
 ### Candidato Android 19 e registro fiscal
 
-O candidato 19 mantém o reconhecimento facial do APK18 e usa instalação separada, com novo pareamento. Não desinstale nem limpe o aplicativo antigo: confira sua fila de sincronização antes de qualquer troca. O relógio do novo candidato mostra horas, minutos e segundos. Novas capturas guardam o modo online/offline no conteúdo protegido e mantêm o instante mesmo durante a consulta da rede. Falta de comprovação da hora sinaliza a batida, sem impedir o registro. O candidato depende de compilação e ensaio físico; não significa liberação fiscal. Na exportação AEJ, duas batidas com intervalo da escala já conferido podem ser reaproveitadas, preservando entrada/saída como originais e identificando o intervalo como pré-assinalado. Divergências continuam exigindo tratamento explícito.
+O candidato 19 mantém o reconhecimento facial do APK18 e usa instalação separada, com novo pareamento. Não desinstale nem limpe o aplicativo antigo: confira sua fila de sincronização antes de qualquer troca. O relógio do novo candidato mostra horas, minutos e segundos. Novas capturas guardam o modo online/offline no conteúdo protegido e mantêm o instante mesmo durante a consulta da rede. Falta de comprovação da hora sinaliza a batida, sem impedir o registro. O candidato depende de compilação e ensaio físico; não significa liberação fiscal. Na exportação AEJ, duas batidas com intervalo da escala já conferido podem ser reaproveitadas, preservando entrada/saída como originais e identificando o intervalo como pré-assinalado. Correções de horário conferidas pelo RH podem ser exportadas quando houver duas batidas com intervalo da escala ou quatro batidas identificadas. Informe uma justificativa de 5 a 150 caracteres. A exportação preserva o horário original como desconsiderado e inclui o horário corrigido, com responsável e data. Batidas ausentes, duplicidades e situações ambíguas continuam exigindo tratamento específico; não são completadas automaticamente.
 
 ### Entender o modo de captura do ponto
 

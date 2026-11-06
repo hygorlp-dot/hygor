@@ -89,6 +89,8 @@ export function validarAfd(bytes, { hashAnterior = "" } = {}) {
   } catch { erros.push("DADOS_CABECALHO_INVALIDOS"); }
   if (signature !== ASSINATURA_EXTERNA) erros.push("MARCADOR_ASSINATURA_INVALIDO");
   const counts = Object.fromEntries([2, 3, 4, 5, 6, 7].map(t => [t, 0]));
+  // Mesmo limite do gerador: validar CRC/tamanho não prova a cadeia mista.
+  if (lines.some(l => l[9] === "7") && lines.some(l => l[9] !== "7")) erros.push("CADEIA_AFD_MISTA_REQUER_VALIDACAO");
   let nsr = 0, previousHash = hashAnterior;
   for (const line of lines) {
     const type = Number(line[9]), current = Number(line.slice(0, 9).trim());
@@ -97,6 +99,24 @@ export function validarAfd(bytes, { hashAnterior = "" } = {}) {
     const sizes = { 2: 331, 4: 73, 5: 118, 6: 36, 7: 137 };
     if (line.length !== sizes[type]) erros.push("TAMANHO_REGISTRO_INVALIDO");
     if ([2, 4, 5].includes(type) && crc16Kermit(line.slice(0, -4)) !== line.slice(-4)) erros.push("CRC_INVALIDO");
+    if ([2, 4, 5, 6].includes(type)) {
+      try {
+        validarDh(line.slice(10, 34));
+        if (type === 2) {
+          cpf(line.slice(34, 48).trim());
+          identificacao({ tipo: line[48] === "1" ? "cnpj" : line[48] === "2" ? "cpf" : "", numero: line.slice(49, 63).trim() });
+          const obra = line.slice(63, 77).trim();
+          exigir(!obra || /^(?:\d{12}|\d{14})$/.test(obra), "INSCRICAO_OBRA_INVALIDA");
+          texto(line.slice(77, 227).trim(), 150, "nomeEmpregador");
+          texto(line.slice(227, 327).trim(), 100, "local");
+        } else if (type === 4) {
+          validarDh(line.slice(34, 58)); cpf(line.slice(58, 69));
+        } else if (type === 5) {
+          exigir(["I", "A", "E"].includes(line[34]), "OPERACAO_EMPREGADO_INVALIDA");
+          cpf(line.slice(35, 47).trim()); texto(line.slice(47, 99).trim(), 52, "nomeEmpregado"); cpf(line.slice(103, 114));
+        } else exigir(["02", "07", "08"].includes(line.slice(34, 36)), "EVENTO_SENSIVEL_INVALIDO");
+      } catch { erros.push("DADOS_ADMINISTRATIVOS_INVALIDOS"); }
+    }
     if (type === 7) {
       try {
         validarDh(line.slice(10, 34)); cpf(line.slice(34, 46).trim()); validarDh(line.slice(46, 70));

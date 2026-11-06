@@ -1,9 +1,10 @@
 import { sourceSignature } from "../../../src/domains/ponto-eletronico/conferencia.js";
-import { exigir, dh, periodo } from "./campos.js";
-import { calculateScheduledBreak } from "../../../src/domains/ponto/timekeeping.js";
+import { exigir, dh, periodo, texto } from "./campos.js";
+import { calculateScheduledBreak, calculateTimekeeping } from "../../../src/domains/ponto/timekeeping.js";
 import { detectarDuplicidadesBatidas } from "../../../src/domains/ponto-eletronico/duplicidade-batidas.js";
 
-// Reaproveita somente conferência preservada do RH, sem ajuste das originais.
+// Reaproveita conferência preservada do RH. Correção explícita vira D/O + I
+// no AEJ; nunca altera a batida original, seu horário, CPF, NSR ou hash.
 // O intervalo pré-assinalado é tratamento (P), nunca uma nova batida (O).
 export function tratamentoDoPontoExistente(s, dados, { de, ate }) {
   periodo(de, ate);
@@ -31,7 +32,7 @@ export function tratamentoDoPontoExistente(s, dados, { de, ate }) {
   for (const group of [...groups.values()].sort((a, b) => (a.employeeId + a.day).localeCompare(b.employeeId + b.day))) {
     const record = dados?.attendance?.[group.employeeId]?.[group.day], review = record?.pontoReview;
     exigir(review?.reviewedBy && review?.reviewedAt, "DIA_NAO_CONFERIDO_PELO_RH");
-    exigir(record.status === "P" && review.adjusted === false, "AJUSTE_EXIGE_TRATAMENTO_EXPLICITO");
+    exigir(record.status === "P" && typeof review.adjusted === "boolean", "AJUSTE_EXIGE_TRATAMENTO_EXPLICITO");
     const events = [...group.events].sort((a, b) => Date.parse(a.marcado_em_texto) - Date.parse(b.marcado_em_texto));
     const source = events.map(e => ({ eventId: e.event_id, marcadoEm: e.marcado_em_texto, tipoRegistro: "ponto", obraId: e.obra_id, tipoEvento: e.payload?.tipoEvento }));
     exigir(review.sourceSignature === sourceSignature(source), "CONFERENCIA_DESATUALIZADA");
@@ -41,7 +42,19 @@ export function tratamentoDoPontoExistente(s, dados, { de, ate }) {
     const explicitFour = events.length === 4 && !review.scheduledBreak && events.every((e, i) => e.payload?.versaoJornada === 1 && e.payload.tipoEvento === ["entrada", "intervalo", "retorno", "saida"][i]);
     exigir(preassigned || explicitFour, "INTERVALO_OU_TIPOS_EXIGEM_TRATAMENTO_EXPLICITO");
     const fields = preassigned ? ["entrada", "saida"] : ["entrada", "intervaloSaida", "intervaloRetorno", "saida"];
-    exigir(events.every((e, i) => record[fields[i]] === dh(e.marcado_em_texto, timezone).slice(11, 16)), "GRADE_DIVERGE_DAS_ORIGINAIS");
+    const changed = events.map((e, i) => record[fields[i]] !== dh(e.marcado_em_texto, timezone).slice(11, 16));
+    if (!review.adjusted) exigir(changed.every(value => !value), "GRADE_DIVERGE_DAS_ORIGINAIS");
+    else {
+      exigir(changed.some(Boolean), "AJUSTE_SEM_DIFERENCA_IDENTIFICADA");
+      exigir(typeof review.reviewedBy === "string" && review.reviewedBy.trim() && Number.isFinite(Date.parse(review.reviewedAt)), "TRATAMENTO_SEM_RESPONSAVEL");
+      texto(review.reason, 150, "motivoAjuste");
+      exigir(review.reason.trim().length >= 5, "MOTIVO_AJUSTE_INSUFICIENTE");
+      exigir(Array.isArray(review.eventIds) && review.eventIds.length === events.length && events.every(e => review.eventIds.includes(String(e.event_id))), "CONFERENCIA_DESATUALIZADA");
+      exigir(fields.every((field, i) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(record[field]) && (!i || record[fields[i - 1]] < record[field])), "HORARIOS_TRATADOS_INVALIDOS");
+      const calculation = preassigned ? calculateScheduledBreak(record.entrada, record.saida, schedule)
+        : calculateTimekeeping({ ...record, jornadaInicio: schedule.entrada });
+      exigir(calculation.valid && calculation.workedMinutes === record.workedMinutes, "CALCULO_DIVERGE_DA_CONFERENCIA");
+    }
     if (preassigned) {
       const types = events.map(e => e.payload?.tipoEvento);
       exigir((types[0] === "entrada" && types[1] === "saida") || types.every(t => !t), "TIPOS_AMBIGUOS_EXIGEM_TRATAMENTO_EXPLICITO");
@@ -63,6 +76,7 @@ export function tratamentoDoPontoExistente(s, dados, { de, ate }) {
       ] });
     }
     const vinculoId = vinculos.find(w => w.employeeId === group.employeeId).id;
+    const groupStart = marcacoes.length;
     if (preassigned) {
       const stamp = dh(events[0].marcado_em_texto, timezone);
       const offset = stamp.slice(19, 22) + ":" + stamp.slice(22);
@@ -76,6 +90,18 @@ export function tratamentoDoPontoExistente(s, dados, { de, ate }) {
     } else for (let i = 0; i < events.length; i++) marcacoes.push({ eventId: events[i].event_id, vinculoId,
       repId: 1, marcadoEm: events[i].marcado_em_texto, tipo: i % 2 ? "S" : "E", fonte: "O", par: i < 2 ? 1 : 2,
       horarioCodigo: i === 0 ? codes.get(fingerprint) : "" });
+    if (review.adjusted) {
+      const stamp = dh(events[0].marcado_em_texto, timezone), offset = stamp.slice(19, 22) + ":" + stamp.slice(22);
+      const provenance = { motivo: review.reason, responsavel: review.reviewedBy, tratadoEm: review.reviewedAt };
+      const adjusted = marcacoes.splice(groupStart).flatMap(m => {
+        const index = events.findIndex(e => e.event_id === m.eventId);
+        if (index < 0 || !changed[index]) return [m];
+        const { eventId: _eventId, repId: _repId, ...treated } = m;
+        return [{ ...m, tipo: "D", horarioCodigo: "", ...provenance },
+          { ...treated, fonte: "I", marcadoEm: group.day + "T" + record[fields[index]] + ":00" + offset, ...provenance }];
+      });
+      marcacoes.push(...adjusted);
+    }
   }
   return { ptrp: s.config?.ptrp, reps: [{ id: 1, tipo: 3, inpi: s.config?.rep?.inpi }], vinculos, horarios, marcacoes, ausencias: [] };
 }
