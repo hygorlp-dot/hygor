@@ -84,7 +84,7 @@ export async function auditarSnapshot(snapshot, periodoAej = {}) {
     const transicao = avaliarTransicao(snapshot);
     if (!transicao.completo) add(transicao.motivo, ["afd", "comprovante"]);
   } catch { add("TRANSICAO_FISCAL_DIVERGENTE", ["afd", "aej", "comprovante"], null, true); }
-  if (records.length && snapshot?.historicoFiscal?.administrativos?.length) add("CADEIA_AFD_MISTA_REQUER_VALIDACAO", ["afd", "comprovante"]);
+  if (records.length && snapshot?.historicoFiscal?.administrativos?.length) add("INTERPRETACAO_AFD_MISTO_PENDENTE", ["afd", "comprovante"]);
   return { versao: 1, somenteLeitura: true, conforme: false,
     integridadeValida: !pendencias.some(p => p.integridade),
     aptoParaGeracao: Object.fromEntries(["afd", "aej", "comprovante"].map(t => [t, !pendencias.some(p => p.alvo.includes(t))])),

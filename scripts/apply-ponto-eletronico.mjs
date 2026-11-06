@@ -43,6 +43,11 @@ try {
   if(historico?.tabelas!==6 || !historico?.rls_ok || funcoesHistorico?.n!==7){
     throw new Error("ponto-eletronico: a migration 023 não confirmou histórico protegido e funções de transição. Nenhuma ativação foi solicitada.");
   }
+  const [operacao] = await sql`select count(*)::int as n, bool_and(relrowsecurity) as rls_ok from pg_class
+    where relnamespace='public'::regnamespace and relname in ('ponto_operacao_relogios','ponto_operacao_ajustes','ponto_operacao_provas')`;
+  const [funcoesOperacao] = await sql`select count(*)::int as n from pg_proc where pronamespace='public'::regnamespace
+    and proname in ('ponto_operacao_registrar_prova','ponto_operacao_ajustar_relogio','ponto_arp_registrar_operacional')`;
+  if(operacao?.n!==3 || !operacao?.rls_ok || funcoesOperacao?.n!==3) throw Error("OPERACAO_FISCAL_INCOMPLETA");
   const [check] = await sql`
     select count(*)::int as tabelas, bool_and(relrowsecurity) as rls_ok
       from pg_class

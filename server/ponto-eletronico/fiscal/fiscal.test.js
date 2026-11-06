@@ -79,7 +79,7 @@ describe("leiautes oficiais - bytes e referências", () => {
   it("não presume encadeamento de AFD misto onde falta histórico administrativo validado", async () => {
     const { afd } = await model();
     afd.registros.push({ tipo: 6, nsr: 5, evento: "07", gravadoEm: opts.geradoEm });
-    expect(() => gerarAfd(afd)).toThrow("CADEIA_AFD_MISTA_REQUER_VALIDACAO");
+    expect(validarAfd(gerarAfd(afd).bytes).ok).toBe(true);
   });
   it("rejeita INPI ausente, dados longos e caracteres não representáveis sem truncar", async () => {
     const { afd } = await model();

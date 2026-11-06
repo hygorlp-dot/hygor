@@ -20,7 +20,7 @@ export function registrosAfdDoSnapshot(s) {
   return [...pontos, ...administrativos].sort((a, b) => a.nsr - b.nsr);
 }
 function conferirSaida(arquivo, tipo) {
-  const result = tipo === "afd" ? validarAfd(arquivo.bytes, { hashAnterior: arquivo.hashAnteriorAoPeriodo }) : validarAej(arquivo.bytes);
+  const result = tipo === "afd" ? validarAfd(arquivo.bytes, { hashAnterior: arquivo.hashAnteriorAoPeriodo, ancorasPorNsr: arquivo.ancorasPorNsr }) : validarAej(arquivo.bytes);
   exigir(result.ok, "SAIDA_FISCAL_INVALIDA");
   return { ...arquivo, validacaoEstrutural: result };
 }

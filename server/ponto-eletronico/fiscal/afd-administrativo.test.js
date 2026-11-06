@@ -39,11 +39,11 @@ describe("validação independente dos registros administrativos AFD", () => {
   ])("rejeita dado inválido no registro %s mesmo com CRC recalculado", (row, start, end, value, crc) => {
     expect(validarAfd(change(file(), row, start, end, value, crc)).ok).toBe(false);
   });
-  it("não certifica estruturalmente cadeia mista que o gerador ainda não suporta", async () => {
+  it("valida estrutura mista sem afirmar verificacao de assinatura", async () => {
     const s = await snapshotFixture();
     const lines = gerarAfd({ empregador, rep, registros: registrosAfdDoSnapshot(s), ...opts }).bytes.toString("latin1").split("\r\n");
     lines.splice(5, 0, registroAfd({ tipo: 6, nsr: 5, evento: "07", gravadoEm: "2026-11-04T20:00:00Z" }, empregador.timezone).linha);
     lines[6] = "999999999" + [0, 0, 0, 0, 1, 4].map(n => String(n).padEnd(9, " ")).join("") + "9";
-    expect(validarAfd(Buffer.from(lines.join("\r\n"), "latin1")).erros).toContain("CADEIA_AFD_MISTA_REQUER_VALIDACAO");
+    expect(validarAfd(Buffer.from(lines.join("\r\n"), "latin1")).ok).toBe(true);
   });
 });

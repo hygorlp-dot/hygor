@@ -52,4 +52,31 @@ describe.skipIf(!url)('historico fiscal PostgreSQL isolado: concorrencia',()=>{
   const [count]=await sql`select count(*)::int n from ponto_fiscal_administrativos where company_id=${C} and tipo=5`;
   expect(count.n).toBe(1);
  });
+ it('ajuste concorrente e ingresso com revisao preservam batidas e geram um unico ajuste',async()=>{
+  const antes=await sql`select * from ponto_arp_registros where company_id=${C} order by nsr`;
+  const pedido=randomUUID(),medicao={medicao:{servidor:'a.st1.ntp.br',atrasoNtpMs:20,incertezaMs:30,estrato:1}};
+  const ajustar=()=>sql`select * from ponto_operacao_ajustar_relogio(${C},${pedido},'prova-sintetica',2000,1793977200000,${sql.json(medicao)}::jsonb,${sql.json(ator)}::jsonb,${sql.json([E])}::jsonb)`;
+  const ingresso=async()=>{
+   for(let i=0;i<5;i++){
+    const [r]=await sql`select revisao from ponto_operacao_relogios where company_id=${C}`;
+    try{return await sql`select * from ponto_arp_registrar_operacional(${C},${D1},${sql.json(eventos(D1,5).slice(4))}::jsonb,${sql.json({serverTime:'2026-11-06T15:00:02Z',revisaoRelogio:Number(r?.revisao||0)})}::jsonb)`;}
+    catch(e){if(!e.message.includes('REVISAO_RELOGIO_DESATUALIZADA'))throw e;}
+   }throw Error('CONFLITO_NAO_RESOLVIDO');
+  };
+  await Promise.all([...Array.from({length:8},ajustar),ingresso()]);
+  expect((await sql`select * from ponto_operacao_ajustes where company_id=${C}`).length).toBe(1);
+  const registros=await sql`select * from ponto_arp_registros where company_id=${C} order by nsr`;
+  expect(registros.slice(0,antes.length)).toEqual(antes);
+  const admins=await sql`select * from ponto_fiscal_administrativos where company_id=${C}`;
+  expect(admins.filter(r=>r.tipo===4).length).toBe(1);
+  const ev=await sql`select * from ponto_eventos where company_id=${C}`;
+  expect(verificarHistoricoMisto(registros,admins,registroFiscalDoBanco,ev,C,E).ultimoNsr).toBe(registros.length+admins.length);
+ });
+ it('oito retries de uma prova de disponibilidade consomem somente um NSR',async()=>{
+  const desafio=randomUUID(),p={desafio,sequencia:1,verificadoEm:new Date().toISOString(),disponivel:false,componentes:[{nome:'arp',disponivel:false}]};
+  const r=await Promise.all(Array.from({length:8},()=>sql`select * from ponto_operacao_registrar_prova(${C},'monitor-sintetico',${E},${sql.json(p)}::jsonb,'hash-sintetico',${sql.json(ator)}::jsonb)`));
+  expect(new Set(r.map(x=>x[0].event_id)).size).toBe(1);
+  expect((await sql`select * from ponto_operacao_provas where company_id=${C}`).length).toBe(1);
+ });
+
 });

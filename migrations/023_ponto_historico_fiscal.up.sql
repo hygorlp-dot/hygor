@@ -310,3 +310,102 @@ end $$;
 revoke all on function public.ponto_fiscal_vincular_obra(text,text,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.ponto_fiscal_vincular_obra(text,text,uuid,jsonb) to service_role;
 notify pgrst,'reload schema';
+
+-- Operacao prospectiva: estado logico de hora e provas assinadas de monitor.
+-- Nada muda ate configurar o monitor e ativar a empresa explicitamente.
+create table if not exists public.ponto_operacao_relogios (
+ company_id text primary key, correcao_ms integer not null default 0 check(abs(correcao_ms)<=300000),
+ revisao bigint not null default 0, atualizado_em timestamptz not null default clock_timestamp()
+);
+create table if not exists public.ponto_operacao_ajustes (
+ company_id text not null, pedido uuid not null, prova_hash text not null, dados jsonb not null,
+ revisao bigint not null, primary key(company_id,pedido)
+);
+create table if not exists public.ponto_operacao_provas (
+ company_id text not null, monitor_id text not null, estabelecimento_id uuid not null, desafio uuid not null,
+ sequencia bigint not null check(sequencia>0), observado_em timestamptz not null, gravado_em timestamptz not null default clock_timestamp(),
+ prova_hash text not null, dados jsonb not null, event_id uuid,
+ primary key(company_id,monitor_id,estabelecimento_id,desafio),unique(company_id,monitor_id,estabelecimento_id,sequencia)
+);
+create or replace function public.ponto_operacao_registrar_prova(p_company text,p_monitor text,p_estab uuid,p_prova jsonb,p_hash text,p_ator jsonb)
+returns public.ponto_operacao_provas language plpgsql security definer set search_path=public,pg_temp as $$
+declare anterior public.ponto_operacao_provas; r public.ponto_operacao_provas; admin public.ponto_fiscal_administrativos;
+ codigo text; seq bigint:=(p_prova->>'sequencia')::bigint; ident uuid:=(p_prova->>'desafio')::uuid;
+begin
+ if not exists(select 1 from public.ponto_fiscal_ativacoes where company_id=p_company) then raise exception 'HISTORICO_FISCAL_NAO_ATIVADO'; end if;
+ perform public.ponto_fiscal_iniciar(p_company,p_estab,p_ator->>'id');
+ select * into r from public.ponto_operacao_provas where company_id=p_company and monitor_id=p_monitor and estabelecimento_id=p_estab and desafio=ident;
+ if found then if r.prova_hash<>p_hash then raise exception 'PROVA_CONFLITANTE'; end if;return r;end if;
+ select * into anterior from public.ponto_operacao_provas where company_id=p_company and monitor_id=p_monitor and estabelecimento_id=p_estab order by sequencia desc limit 1;
+ if found and seq<=anterior.sequencia then raise exception 'PROVA_FORA_DE_ORDEM';end if;
+ codigo:=case when (p_prova->>'disponivel')::boolean then '07' else '08' end;
+ select * into admin from public.ponto_fiscal_administrativos where company_id=p_company and estabelecimento_id=p_estab
+  and tipo=6 and dados->>'evento' in('07','08') order by nsr desc limit 1;
+ if not found or admin.dados->>'evento'<>codigo then
+  select * into admin from public.ponto_fiscal_admin_registrar(p_company,p_estab,6,
+   jsonb_build_object('evento',codigo,'observadoEm',p_prova->>'verificadoEm','componentes',p_prova->'componentes','monitorId',p_monitor,'desafio',ident),
+   'monitor_assinado',ident::text,p_ator->>'id');
+ else admin:=null;end if;
+ insert into public.ponto_operacao_provas(company_id,monitor_id,estabelecimento_id,desafio,sequencia,observado_em,prova_hash,dados,event_id)
+ values(p_company,p_monitor,p_estab,ident,seq,(p_prova->>'verificadoEm')::timestamptz,p_hash,p_prova,admin.event_id) returning * into r;
+ return r;
+end $$;
+create or replace function public.ponto_operacao_ajustar_relogio(p_company text,p_pedido uuid,p_hash text,p_correcao integer,p_host_ms bigint,p_dados jsonb,p_ator jsonb,p_estabs jsonb)
+returns public.ponto_operacao_ajustes language plpgsql security definer set search_path=public,pg_temp as $$
+declare r public.ponto_operacao_ajustes; estado public.ponto_operacao_relogios; e record; antes text; depois text;
+begin
+ if p_correcao is null or p_host_ms is null or p_estabs is null or jsonb_typeof(p_estabs)<>'array' or coalesce(p_ator->>'id','')='' or abs(p_correcao)>300000 or coalesce(p_ator->>'cpf','')!~'^[0-9]{11}$' then raise exception 'AJUSTE_SEM_RESPONSAVEL_OU_FORA_DO_LIMITE';end if;
+ if not exists(select 1 from public.ponto_fiscal_ativacoes where company_id=p_company) then raise exception 'HISTORICO_FISCAL_NAO_ATIVADO';end if;
+ insert into public.ponto_operacao_relogios(company_id) values(p_company) on conflict do nothing;
+ select * into estado from public.ponto_operacao_relogios where company_id=p_company for update;
+ select * into r from public.ponto_operacao_ajustes where company_id=p_company and pedido=p_pedido;
+ if found then if r.prova_hash<>p_hash then raise exception 'AJUSTE_CONFLITANTE';end if;return r;end if;
+ if exists(select 1 from public.ponto_estabelecimentos where company_id=p_company and ativo
+  and not (p_estabs @> jsonb_build_array(id::text))) then raise exception 'MONITOR_SEM_ESCOPO_GLOBAL_DO_RELOGIO';end if;
+ -- Guardar medicao contra HLB nao significa aplicar ajuste.
+ insert into public.ponto_tempo_verificacoes(id,fonte,servidor,verificado_em,offset_ms,atraso_ms,incerteza_ms,estrato,ok)
+ values(p_pedido,'monitor_ntp:'||p_company,p_dados->'medicao'->>'servidor',to_timestamp(p_host_ms/1000.0),p_correcao,
+  (p_dados->'medicao'->>'atrasoNtpMs')::numeric,(p_dados->'medicao'->>'incertezaMs')::numeric,(p_dados->'medicao'->>'estrato')::integer,true);
+ if abs(estado.correcao_ms-p_correcao)<1000 then
+  insert into public.ponto_operacao_ajustes values(p_company,p_pedido,p_hash,p_dados||'{"aplicado":false}'::jsonb,estado.revisao) returning * into r;return r;
+ end if;
+ antes:=to_char(to_timestamp((p_host_ms+estado.correcao_ms)/1000.0) at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
+ depois:=to_char(to_timestamp((p_host_ms+p_correcao)/1000.0) at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
+ for e in select id from public.ponto_estabelecimentos where company_id=p_company and ativo order by id loop
+  perform public.ponto_fiscal_iniciar(p_company,e.id,p_ator->>'id');
+  perform public.ponto_fiscal_admin_registrar(p_company,e.id,4,jsonb_build_object('antes',antes,'depois',depois,
+   'responsavelCpf',p_ator->>'cpf','fonte','relogio_logico_repp','pedido',p_pedido,'evidencia',p_dados),
+   'ajuste_logico_repp',p_pedido::text,p_ator->>'id');
+ end loop;
+ update public.ponto_operacao_relogios set correcao_ms=p_correcao,revisao=revisao+1,atualizado_em=clock_timestamp() where company_id=p_company returning * into estado;
+ insert into public.ponto_operacao_ajustes values(p_company,p_pedido,p_hash,p_dados||'{"aplicado":true}'::jsonb,estado.revisao) returning * into r;return r;
+end $$;
+-- Serializa ajuste e ingresso; nunca altera o instante original do coletor.
+create or replace function public.ponto_arp_registrar_operacional(p_company_id text,p_dispositivo_id uuid,p_eventos jsonb,p_hora jsonb)
+returns table(event_id uuid,local_sequence bigint,status text,nsr bigint,fiscal_hash text,estabelecimento_id uuid,gravado_em text,motivo text)
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare v bigint;
+begin
+ insert into public.ponto_operacao_relogios(company_id) values(p_company_id) on conflict do nothing;
+ select revisao into v from public.ponto_operacao_relogios where company_id=p_company_id for update;
+ if v is distinct from (p_hora->>'revisaoRelogio')::bigint then raise exception 'REVISAO_RELOGIO_DESATUALIZADA';end if;
+ return query select * from public.ponto_arp_registrar(p_company_id,p_dispositivo_id,p_eventos,p_hora);
+end $$;
+do $$ declare t text;begin
+ foreach t in array array['ponto_operacao_relogios','ponto_operacao_ajustes','ponto_operacao_provas'] loop
+  execute format('alter table public.%I enable row level security',t);
+  execute format('revoke all on public.%I from public,anon,authenticated,service_role',t);
+  execute format('grant select on public.%I to service_role',t);
+  if t<>'ponto_operacao_relogios' then
+   execute format('create or replace trigger %I before update or delete on public.%I for each row execute function public.ponto_arp_imutavel()',t||'_imutavel',t);
+   execute format('create or replace trigger %I before truncate on public.%I for each statement execute function public.ponto_arp_imutavel()',t||'_no_truncate',t);
+  end if;
+ end loop;
+end $$;
+revoke all on function public.ponto_operacao_registrar_prova(text,text,uuid,jsonb,text,jsonb),
+ public.ponto_operacao_ajustar_relogio(text,uuid,text,integer,bigint,jsonb,jsonb,jsonb),
+ public.ponto_arp_registrar_operacional(text,uuid,jsonb,jsonb) from public,anon,authenticated;
+grant execute on function public.ponto_operacao_registrar_prova(text,text,uuid,jsonb,text,jsonb),
+ public.ponto_operacao_ajustar_relogio(text,uuid,text,integer,bigint,jsonb,jsonb,jsonb),
+ public.ponto_arp_registrar_operacional(text,uuid,jsonb,jsonb) to service_role;
+notify pgrst,'reload schema';

@@ -51,11 +51,11 @@ export function avaliarVerificacao(v, agoraMs, politica = POLITICA_PADRAO) {
 
 // relogioHost: () => ms do relógio da máquina (injetável nos testes).
 // ultimaVerificacao: async () => última verificação boa (ou null).
-export function criarFonteHora({ relogioHost = () => Date.now(), ultimaVerificacao = async () => null, politica = POLITICA_PADRAO, cacheMs = 60_000 } = {}) {
+export function criarFonteHora({ relogioHost = () => Date.now(), ultimaVerificacao = async () => null, politica = POLITICA_PADRAO, cacheMs = 60_000, lerAjuste } = {}) {
   let cache = null, cacheEm = -Infinity;
   const ler = async () => {
     const agora = relogioHost();
-    if (agora - cacheEm > cacheMs) {
+    if (agora < cacheEm || agora - cacheEm > cacheMs) {
       try { cache = await ultimaVerificacao(); } catch { cache = null; }
       cacheEm = agora;
     }
@@ -70,19 +70,31 @@ export function criarFonteHora({ relogioHost = () => Date.now(), ultimaVerificac
     // entregue aos aparelhos.
     async evidencia() {
       const v = await ler();
-      const serverTimeMs = relogioHost();
-      const a = avaliarVerificacao(v, serverTimeMs, politica);
+      const hostTimeMs = relogioHost();
+      let ajuste = null, falhaAjuste = false;
+      if (lerAjuste) {
+        try {
+          ajuste = await lerAjuste();
+          if (ajuste && (!Number.isSafeInteger(Number(ajuste.correcao_ms)) || Math.abs(Number(ajuste.correcao_ms)) > 300000
+            || !Number.isSafeInteger(Number(ajuste.revisao)) || Number(ajuste.revisao) < 0)) throw Error("ESTADO_RELOGIO_INVALIDO");
+        } catch { falhaAjuste = true; ajuste = null; }
+      }
+      const correcaoMs = Number(ajuste?.correcao_ms || 0);
+      const serverTimeMs = hostTimeMs + correcaoMs;
+      const a = falhaAjuste ? { status: "relogio_estado_indisponivel", confiavel: false }
+        : avaliarVerificacao(v ? { ...v, offsetMs: v.offsetMs == null ? null : Number(v.offsetMs) - correcaoMs } : v, hostTimeMs, politica);
       return {
         serverTimeMs,
         serverTime: iso(serverTimeMs),
         source: v?.ok ? `host+ntp:${v.servidor}` : "host",
         observedAt: iso(serverTimeMs),
-        offsetMs: v?.ok ? Number(v.offsetMs) : null,
+        offsetMs: v?.ok && v.offsetMs != null ? Number(v.offsetMs) - correcaoMs : null,
         uncertaintyMs: v?.ok && v.incertezaMs !== null && v.incertezaMs !== undefined ? Number(v.incertezaMs) : null,
         lastVerifiedAt: v?.ok ? v.verificadoEm : null,
         status: a.status,
         confiavel: a.confiavel,
         toleranciaMs: politica.toleranciaMs,
+        ...(lerAjuste && !falhaAjuste ? { hostTimeMs, revisaoRelogio: Number(ajuste?.revisao || 0), correcaoMs } : {}),
       };
     },
     limparCache() { cacheEm = -Infinity; },

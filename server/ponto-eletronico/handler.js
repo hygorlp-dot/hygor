@@ -1,3 +1,4 @@
+import { lerConfiguracaoOperacao, tratarOperacaoMonitor } from "./operacao/servico.js";
 import { atorFiscal, empregadosFiscais } from "./fiscal/cadastro.js";
 // Ações do app "Ponto de Obra" (REP-P) - despachadas por api/data.js para
 // toda action que começa com "ponto-" (sem criar uma rota nova na Vercel).
@@ -123,12 +124,16 @@ const caminhoFotoMarcacao = (obraId, marcadoEm, id) => `marcacoes/${obraId}/${St
 // existe para os testes fixarem o relógio do host.
 // verificarHoraNtp: async () => medição (tempo/ntp.js verificarHora), usada
 // pela ação ponto-tempo-verificar.
-export function criarTratadorPonto({ db, company, autenticarUsuario, lerDados, lerDadosPainel = lerDados, integrarJornadas, agora: agoraDoHost, fonteHora, verificarHoraNtp, politicaHora = POLITICA_PADRAO, lerConfigFiscal = async () => null, servicosAssinatura, lerServicosAssinatura = async () => servicosAssinatura, lerSegredoAutomacao = () => undefined }) {
+export function criarTratadorPonto({ db, company, autenticarUsuario, lerDados, lerDadosPainel = lerDados, integrarJornadas, agora: agoraDoHost, fonteHora, verificarHoraNtp, politicaHora = POLITICA_PADRAO, lerConfigFiscal = async () => null, servicosAssinatura, lerServicosAssinatura = async () => servicosAssinatura, lerSegredoAutomacao = () => undefined, lerConfigOperacao = () => lerConfiguracaoOperacao(), habilitarRelogioAuditavel = !!process.env.PONTO_OPERACAO_CONFIG_JSON }) {
   const fonte = fonteHora || criarFonteHora({
     relogioHost: agoraDoHost ? () => agoraDoHost().getTime() : () => Date.now(),
     politica: politicaHora,
+    ...(habilitarRelogioAuditavel ? { lerAjuste: async () => {
+      const {data,error}=await db.from("ponto_operacao_relogios").select("correcao_ms,revisao").eq("company_id",company).maybeSingle();
+      if(error)throw error;return data;
+    } } : {}),
     ultimaVerificacao: async () => {
-      const { data, error } = await db.from("ponto_tempo_verificacoes").select("*").eq("ok", true).order("verificado_em", { ascending: false }).limit(1);
+      const { data, error } = await db.from("ponto_tempo_verificacoes").select("*").eq("ok", true).in("fonte", ["ntp", `monitor_ntp:${company}`]).order("verificado_em", { ascending: false }).limit(1);
       if (error) throw error;
       const v = data?.[0];
       return v ? { ok: true, servidor: v.servidor, verificadoEm: v.verificado_em, offsetMs: Number(v.offset_ms), incertezaMs: v.incerteza_ms === null ? null : Number(v.incerteza_ms) } : null;
@@ -555,6 +560,15 @@ export function criarTratadorPonto({ db, company, autenticarUsuario, lerDados, l
         .order("em", { ascending: true });
       if (error) throw error;
       return ok({ auditoria: (data || []).map(r => ({ acao: r.acao, antes: r.antes, depois: r.depois, responsavelId: r.responsavel_id, motivo: r.motivo, em: r.em })) });
+    },
+
+    async "ponto-operacao-monitor"({ body, headers }) {
+      let config;
+      try { config = await lerConfigOperacao(); } catch { return erro(503, "Monitor operacional sem configuração válida."); }
+      const resultado=await tratarOperacaoMonitor({db,companyId:company,body,headers,config,
+        agoraMs:()=>agora().getTime(),lerServicos:lerServicosAssinatura});
+      if(body.operacao==="ajustar-relogio"&&resultado.status===200)fonte.limparCache();
+      return resultado;
     },
 
     async "ponto-historico-fiscal-ativar"({ body }) {
