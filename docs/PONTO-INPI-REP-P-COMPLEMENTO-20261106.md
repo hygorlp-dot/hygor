@@ -18,7 +18,7 @@ Infraestrutura real de hora legal, retenção/restauração, acesso do trabalhad
 
 ## Documentação
 
-A revisão documental permanece em `PONTO-INPI-REP-P-REVISAO-DOCUMENTAL-20261106.md`: pacote técnico e inventário precisam refletir a versão definitiva; cessão assinada, DV oficial, pagamento da GRU e assinaturas do atestado ainda precisam de conferência. A busca adicional relatada pela coordenação em `C:/dev` não localizou os três documentos, com limites de cobertura registrados por ela. Não emitir outra GRU com base nessa ausência.
+A revisão documental permanece em `PONTO-INPI-REP-P-REVISAO-DOCUMENTAL-20261106.md`: pacote técnico e inventário precisam refletir a versão definitiva; DV oficial e assinaturas do atestado ainda precisam de conferência. Atualização posterior da coordenação em 06/11: comprovante da GRU apresentado e conferido, com compensação ainda pendente no portal; não pagar novamente. O usuário informou não conhecer cessão existente. A necessidade de cessão depende de examinar o vínculo e os documentos de titularidade, sem pressupor obrigatoriedade. A busca anterior sem localizar comprovante foi superada por essa nova evidência.
 
 ## Referências
 

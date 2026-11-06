@@ -16,9 +16,9 @@ Também foram conferidos o relatório do candidato Android 19 (`04bcd0180414eb47
 | Ficha do pedido | Preparada para conferência | Datas de criação e publicação em aberto; material identificado antigo; sem hash final. Há campos locais vazios de GRU/DV apesar de o andamento relatar emissão/obtenção. Conciliar com os arquivos oficiais, sem presumir quitação ou assinatura. |
 | Inventário de código/dependências | Seleção anterior preservada | Não corresponde integralmente ao candidato atual. Escopo do dossiê é REP-P/PTRP; o congelamento amplo do checkout inclui outros módulos do ERP e não deve substituí-lo automaticamente. |
 | Material técnico/hash definitivo | Pacotes preparatórios verificáveis existem | Falta fechar seleção, versão, autoria/terceiros e material definitivo do pedido. Hash correto de um pacote preparatório não o torna automaticamente o objeto adequado do registro. |
-| Cessão de direitos | Existência informada pelo usuário | Arquivo assinado ainda não localizado/conferido no conjunto examinado. Não gerar outra cessão sem conferir a existente. |
+| Titularidade / eventual cessão | Esclarecimento posterior: sem cessão conhecida | Segundo atualização da coordenação em 06/11, o usuário desenvolve sozinho com IA desde o início para a MARCELL, é sócio-administrador autorizado e deseja o registro no CNPJ. Analisar o vínculo e a documentação de titularidade antes de concluir se uma cessão é necessária. Não presumir documento existente nem obrigação já estabelecida. |
 | Declaração de Veracidade — DV | Andamento informa obtenção, mas não localização no disco | Conferir o arquivo oficial e dados; assinatura qualificada ainda não comprovada. Não substituir a DV por PDF criado por esta sessão. |
-| GRU | Emissão registrada no andamento | Pagamento não confirmado. Não emitir guia duplicada nem pagar nesta autorização sem custos. |
+| GRU | Comprovante apresentado e conferido pela coordenação | Em 06/11/2026 às 12:03 (Bahia), comprovante Mercado Pago de R$ 210 ao INPI; a coordenação informa correspondência do beneficiário, CNPJ e linha digitável com a guia oficial. Portal ainda indica aguardando pagamento: compensação não confirmada. Não pagar novamente. |
 | Procuração | Aplicabilidade não demonstrada | Conferir se haverá representante e, se aplicável, instrumento e assinatura. Não tratar como obrigatória em qualquer modalidade de pedido. |
 | Protocolo/certificado INPI | Não confirmados; andamento marca pedido não protocolado e registro não concedido | Dependem de finalizar o pedido e do processamento do INPI. Guia ou protocolo não substituem certificado. |
 | Atestado Técnico e Termo de Responsabilidade | Modelo/requisitos referenciados | Documento da versão efetiva ainda sem conferência e assinaturas comprovadas dos responsáveis técnico e legal. Requisitos técnicos pendentes não podem ser declarados atendidos. |
@@ -27,8 +27,8 @@ Também foram conferidos o relatório do candidato Android 19 (`04bcd0180414eb47
 
 ## O que depende do usuário
 
-1. **Identificação/autoria:** confirmar as datas de criação e primeira publicação e conferir autor(es), titular e objeto da cessão existente. A data de um commit, do CNPJ ou do deploy não prova essas datas.
-2. **Arquivos existentes:** disponibilizar os caminhos da cessão assinada, da DV oficial e do comprovante da GRU já emitida, caso já existam. Não enviar senhas ou chaves pelo chat. Esta revisão não pediu novo pagamento.
+1. **Identificação/autoria:** confirmar as datas de criação e primeira publicação e conferir autor(es), titular e fundamento da titularidade da MARCELL, sem presumir cessão existente ou necessária. A data de um commit, do CNPJ ou do deploy não prova essas datas.
+2. **Arquivos existentes:** localizar a DV oficial e os documentos que sustentem a titularidade. O comprovante da GRU já foi apresentado à coordenação; não é necessário solicitá-lo novamente. A compensação no INPI permanece pendente. Não enviar senhas ou chaves pelo chat. Esta revisão não pediu novo pagamento.
 3. **Assinaturas:** identificar quem assume as responsabilidades técnica e legal e disponibilizar o procedimento de assinatura qualificada apropriado quando o documento estiver pronto. O e-CNPJ do assinador de comprovantes não substitui automaticamente as assinaturas pessoais do atestado.
 4. **Dados reais do empregador/trabalhadores:** o RH deve conferir as identificações apontadas no diagnóstico histórico. Esta sessão não acessou produção para atualizar contagens nem alterou CPF/CNPJ de batidas originais.
 5. **Ensaio físico:** disponibilizar o aparelho e a participação no ensaio de câmera, identificação, relógio, offline/reinício e atualização. O APK19 existente aponta para produção; não pode receber dados fictícios de homologação nesse endpoint.
@@ -49,3 +49,7 @@ O [guia do INPI](https://www.gov.br/inpi/pt-br/servicos/programas-de-computador/
 A [FAQ oficial do MTE, itens 40, 44 e 45](https://www.gov.br/trabalho-e-emprego/pt-br/assuntos/inspecao-do-trabalho/fiscalizacao-do-trabalho/Perguntas%20e%20Respostas%20REP) distingue acesso aos comprovantes, certificado da desenvolvedora e assinaturas pessoais dos responsáveis no atestado. A avaliação depende também dos requisitos técnicos e leiautes oficiais publicados na [página REP](https://www.gov.br/trabalho-e-emprego/pt-br/assuntos/inspecao-do-trabalho/fiscalizacao-do-trabalho/rep).
 
 Os arquivos examinados estão corretamente identificados como preparação. O problema é sua incompletude e divergência de versão; não seria correto apresentá-los como documentação final conforme.
+
+## Atualização recebida da coordenação — 06/11/2026
+
+As alterações sobre GRU e titularidade acima decorrem do relato da conversa de coordenação `01a17445-d58d-7451-b675-2f55ffceeb50`, posterior à revisão inicial. Esta sessão não reabriu o portal nem autenticou independentemente o comprovante. Evidência de pagamento mantida no armazenamento privado da coordenação, sem copiar dados bancários para o repositório. A atualização não altera o dossiê oficial, não comprova compensação, não formaliza titularidade e não libera requisitos fiscais.
