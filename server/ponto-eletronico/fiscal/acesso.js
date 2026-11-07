@@ -11,8 +11,8 @@ export function autorizarAutomacao(headers, segredo) {
 }
 
 export async function comprovantesIndividuais({ companyId, body, servicos }) {
-  if (!/^[A-Za-z0-9_-]{43}$/.test(body.prova || "") || !["listar", "baixar"].includes(body.operacao)
-    || (body.operacao === "baixar" && (typeof body.eventId !== "string" || body.eventId.length > 100))) {
+  if (typeof body.prova !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(body.prova) || !["listar", "baixar"].includes(body.operacao)
+    || (body.operacao === "baixar" && (typeof body.eventId !== "string" || body.eventId.length < 1 || body.eventId.length > 100))) {
     return { status: 403, json: { error: "Acesso individual inválido ou expirado. Solicite um novo acesso ao RH." } };
   }
   try {

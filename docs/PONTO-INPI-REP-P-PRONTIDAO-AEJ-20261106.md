@@ -12,13 +12,13 @@ Na exportação, o período solicitado limita a avaliação. No diagnóstico sem
 
 Não se alteraram flags privadas, INPI, atestado, integridade, assinatura, histórico administrativo, serviços ou produção.
 
-## Acoplamento comprovante / AEJ — ainda não resolvido
+## Acoplamento comprovante / AEJ — histórico e situação atual
 
-`scripts/ponto-assinatura/processador.py`, função `prontidao_liberada`, exige todos os itens, incluindo AEJ. Isso condiciona o comprovante individual à disponibilidade de tratamento da jornada; uma entrada sem saída ou revisão posterior pode impedir a emissão. A emissão JavaScript por documento não exige AEJ para comprovante, mas o processador global o exige.
+Na análise inicial, `scripts/ponto-assinatura/processador.py`, função `prontidao_liberada`, exigia todos os itens, incluindo AEJ. Isso condicionava o comprovante individual à disponibilidade de tratamento da jornada; uma entrada sem saída ou revisão posterior podia impedir a emissão.
 
 A [FAQ do MTE, item 40](https://www.gov.br/trabalho-e-emprego/pt-br/assuntos/inspecao-do-trabalho/fiscalizacao-do-trabalho/Perguntas%20e%20Respostas%20REP) exige disponibilização do comprovante após cada marcação e consulta às últimas 48 horas. Portanto, o fechamento posterior do AEJ não deve ser usado como evidência dessa disponibilidade.
 
-A solução requer separar a habilitação formal do produto, a aptidão de cada marcação para comprovante e a aptidão do período para AEJ. Deve preservar todos os controles de registro/atestado, integridade, hash AFD, hora, armazenamento, acesso, coletor, assinatura e isolamento. Também precisa de ensaio de entrada com jornada aberta, sem conferência RH, comprovante individual disponível e AEJ ainda pendente; adulteração e falta de evidências devem continuar bloqueadas. Não foi removido o requisito AEJ do processador nem criada uma flag substituta nesta rodada. Isso é pendência técnica, não documento a ser fornecido pelo usuário.
+A separação foi implementada posteriormente no contrato por documento: o servidor calcula `comprovantes.versao=1`, e o processador exige os dez requisitos específicos do comprovante, sem incluir AEJ. Registro/atestado, integridade, hash AFD, hora, armazenamento, acesso, coletor, assinatura e isolamento continuam exigidos. Os testes atuais de prontidão e de entrada com jornada aberta verificam essa separação, recusando certificado sintético como assinatura oficial. Não há liberação real de emissão com base nesse teste. A validação mais recente está em `PONTO-ACESSO-AFD-AEJ-VALIDACAO-20261106.md`.
 
 ## Validação
 

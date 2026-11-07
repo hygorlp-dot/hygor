@@ -123,3 +123,19 @@ conjunta da API, PostgreSQL e coletor.
 Foi encaminhado ao chat RH o resultado do APK21 e a solicitação de conferir os
 documentos já disponíveis para CPFs/inscrição do empregador. O retorno informou
 que a conferência documental continua pendente; não houve alteração de registros.
+
+## Complemento — acesso individual e validação AEJ
+
+O ensaio local de acesso com acervo populado confirmou PDF íntegro, isolamento
+por empresa/titular, disponibilidade das últimas 48 horas, paginação, rotação,
+revogação e expiração por HTTP real. Corrigiu download com identificador vazio
+que retornava a listagem do próprio titular. O validador AEJ passou a recusar
+oito adulterações que já eram recusadas pelo gerador. Foram 182 testes
+JavaScript e 50 Python aprovados, com cinco ensaios PostgreSQL não executados
+nesta rodada. Detalhes, fontes, limites e preservação dos ZIPs INPI em
+`PONTO-ACESSO-AFD-AEJ-VALIDACAO-20261106.md`.
+
+Mantidos o bloqueio da interpretação AFD misto e a pendência de ensaio do
+acesso instalado com comprovante oficialmente assinado. Não foram alteradas
+evidências privadas, assinaturas, processador permanente, produção ou política
+de corte. Nenhum comprovante ou histórico foi enviado.

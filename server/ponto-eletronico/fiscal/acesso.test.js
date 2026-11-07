@@ -3,6 +3,13 @@ import { autorizarAutomacao, comprovantesIndividuais } from "./acesso.js";
 import { criarTratadorPonto } from "../handler.js";
 
 describe("escopo individual e automação fiscal", () => {
+  it('download sem eventId valido nao consulta nem devolve a listagem do acervo',async()=>{
+    for(const eventId of ['',null,undefined,17]){
+      const recibos=vi.fn().mockResolvedValue({comprovantes:[]});
+      const r=await comprovantesIndividuais({companyId:'fixa',body:{operacao:'baixar',prova:'a'.repeat(43),eventId},servicos:{recibos}});
+      expect(r.status).toBe(403);expect(recibos).not.toHaveBeenCalled();
+    }
+  });
   it("não aceita papel, PIN ou segredo ausente como credencial de automação", () => {
     expect(autorizarAutomacao({ authorization: "Bearer undefined" })).toBe(false);
     expect(autorizarAutomacao({ authorization: "Bearer abc" },"abc")).toBe(false);

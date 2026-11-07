@@ -1,4 +1,5 @@
 import { act } from "react";
+import {createHash,webcrypto} from 'node:crypto';
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MeusComprovantes from "./MeusComprovantes.jsx";
@@ -10,6 +11,35 @@ beforeEach(()=>{globalThis.IS_REACT_ACT_ENVIRONMENT=true;container=document.crea
 afterEach(()=>{act(()=>root.unmount());container.remove();vi.unstubAllGlobals();window.history.replaceState(null,"","/");});
 const button=text=>[...container.querySelectorAll("button")].find(b=>b.textContent.trim()===text);
 describe("consulta pessoal sem cadastro do ERP",()=>{
+  it.each(['valido','hash adulterado','evento de outro comprovante'])('download confere evento e SHA-256 antes de abrir PDF: %s',async(caso)=>{
+    window.history.replaceState(null,'','/meu-ponto#'+'a'.repeat(43));
+    const bytes=Buffer.from('%PDF-1.7\nFIXTURE SINTETICA SEM VALIDADE FISCAL');
+    const arquivo={nome:'comprovante-1.pdf',mime:'application/pdf',base64:bytes.toString('base64'),
+      manifesto:{status:'assinado_validado',eventId:caso==='evento de outro comprovante'?'alheio':'e1',
+        sha256:caso==='hash adulterado'?'0'.repeat(64):createHash('sha256').update(bytes).digest('hex')}};
+    const fetch=vi.fn().mockResolvedValueOnce({ok:true,json:async()=>({comprovantes:[{eventId:'e1',nsr:1,marcadoEm:'2026-11-06T10:00:00Z'}]})})
+      .mockResolvedValueOnce({ok:true,json:async()=>({arquivo})});
+    vi.stubGlobal('fetch',fetch);vi.stubGlobal('crypto',webcrypto);
+    const createObjectURL=vi.fn(()=> 'blob:ensaio'),revokeObjectURL=vi.fn();
+    const BaseURL=globalThis.URL;
+    vi.stubGlobal('URL',class extends BaseURL {static createObjectURL=createObjectURL;static revokeObjectURL=revokeObjectURL;});
+    const click=vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(()=>{});
+    try{
+      act(()=>root.render(<MeusComprovantes/>));
+      await act(async()=>button('Consultar meus comprovantes').click());
+      vi.useFakeTimers();
+      await act(async()=>button('Baixar PDF · NSR 1').click());
+      expect(JSON.parse(fetch.mock.calls[1][1].body)).toMatchObject({operacao:'baixar',eventId:'e1'});
+      if(caso==='valido'){
+        expect(createObjectURL).toHaveBeenCalledTimes(1);expect(click).toHaveBeenCalledTimes(1);
+        expect(click.mock.instances[0].download).toBe('comprovante-1.pdf');
+        act(()=>vi.runOnlyPendingTimers());expect(revokeObjectURL).toHaveBeenCalledWith('blob:ensaio');
+      }else{
+        expect(createObjectURL).not.toHaveBeenCalled();expect(click).not.toHaveBeenCalled();
+        expect(container.querySelector('[role="alert"]')).not.toBeNull();
+      }
+    }finally{vi.useRealTimers();click.mockRestore();}
+  });
   it("remove segredo da URL, não consulta automaticamente e sair limpa o acesso",async()=>{
     window.history.replaceState(null,"","/meu-ponto#"+"a".repeat(43));
     const fetch=vi.fn().mockResolvedValue({ok:true,json:async()=>({comprovantes:[]})});vi.stubGlobal("fetch",fetch);
