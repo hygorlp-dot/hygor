@@ -43,6 +43,7 @@
     "ponto:inpi:preparar": "node scripts/preparar-registro-inpi.mjs",
     "ponto:inpi:verificar": "node scripts/verificar-registro-inpi.mjs",
     "ponto:teste:integrado": "node scripts/testar-ponto-integrado.mjs",
+    "rh:teste:integrado:local": "node scripts/testar-rh-postgres-local.mjs",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:coverage": "vitest run --coverage",

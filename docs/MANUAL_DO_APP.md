@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 06/11/2026.
+Revisão do conteúdo: 10/11/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -3267,6 +3267,10 @@ O sistema registra origem, período, contas, revisão, autor, data e comparaçã
 Balancete já encerrado não sustenta a DRE deste fluxo: use o arquivo anterior ao encerramento. A DRE usa movimentação do período; o balanço usa saldos finais. O PL dos índices soma as contas de patrimônio ao resultado acumulado em aberto, que pode incluir períodos anteriores. Saldo inicial e final são conferidos em centavos. Conferir a aritmética não comprova por si só a cobertura integral: o responsável precisa confirmar entidade, grupos, prazos e todas as contas. Não misture empresas ou períodos. Base inconsistente pode ser guardada como rascunho, mas não pode ser conferida. Bases conferidas não podem ser editadas ou apagadas pelo fluxo. Se o ERP mudar depois, aparece aviso e a comparação registrada é preservada; importe uma revisão se necessário. Administrador ou financeiro com restrição por obra não pode acessar as bases da empresa. O arquivo é lido e normalizado em contas na base do app; não é enviado a serviços externos para interpretação. Nada é publicado automaticamente.
 
 ## Aparência, botões e navegação
+
+### Adiantamentos e quinzena fechada
+
+Antes de criar ou cancelar um adiantamento, confira a data do pagamento e as datas de desconto das parcelas. Se uma parcela pertence a uma quinzena fechada, reabra essa quinzena antes de alterar. Uma competência financeira fechada também precisa ser reaberta. Folha com pagamento conciliado exige desfazer a conciliação antes da reabertura; isso deve ser conferido pelo responsável financeiro e não significa apagar ou refazer o pagamento bancário. O bloqueio preserva o desconto já conferido e não movimenta dinheiro.
 
 ### Histórico fiscal automático
 
