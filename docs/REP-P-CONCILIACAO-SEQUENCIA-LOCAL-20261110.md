@@ -71,4 +71,6 @@ Resultados quantitativos e hashes: `docs/evidencias/REP-P-CONCILIACAO-SEQUENCIA-
 
 Não houve ativação operacional, geração de marcação real, atualização da configuração do worker, emissão de PDF oficial ou retirada dos bloqueios de AFD misto, documentação e evidências da infraestrutura. Nenhum pagamento real foi lido ou alterado. Não houve push, deploy ou escrita de produção.
 
+**Continuação autorizada:** a [preparação e validação do corte de ativação](REP-P-ATIVACAO-CORTE-LOCAL-20261110.md) exercita filas pendentes e recebimento tardio em banco sintético separado. O plano real continua sem corte e sem inventário atual confirmado; o contador de preparação permanece inativo. A inatividade das referências cadastrais antigas não deve ser copiada para a ingestão operacional antes de tratar suas filas.
+
 Ajuda/manual revisados quanto ao escopo: o aplicativo não recebeu controle ou comportamento novo; a orientação vigente de conferir pendências fiscais permanece aplicável. Esta ferramenta de preparação está documentada aqui e não aparece como recurso instalado ao usuário.
