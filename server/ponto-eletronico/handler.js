@@ -293,7 +293,9 @@ export function criarTratadorPonto({ db, company, autenticarUsuario, lerDados, l
         db, companyId: company, usuario, body, tipo: texto(body.tipo),
         config: configFiscal, agora: agora().toISOString(),
         servicosAssinatura: servicosFiscais,
-        dadosPonto: { employees: dados?.employees || [], attendance: dados?.attendance || {} },
+        dadosPonto: { employees: dados?.employees || [], attendance: dados?.attendance || {},
+          attendanceLocks: dados?.attendanceLocks, changeLog: dados?.changeLog, obras: dados?.obras,
+          config: { paymentHolidays: dados?.config?.paymentHolidays } },
       });
     },
 

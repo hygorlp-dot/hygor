@@ -10,10 +10,17 @@ export function gerarAejDoSnapshot(s, options = {}) {
   for (const days of Object.values(s.dadosPonto?.attendance || {})) {
     for (const [day, record] of Object.entries(days || {})) if (record?.status) dias.push(day);
   }
+  for (const employee of s.dadosPonto?.employees || []) {
+    for (const draft of Object.values(employee.cltPayroll?.drafts || {})) {
+      for (const [day, choice] of Object.entries(draft?.attendanceSource?.options?.classifications || {})) {
+        if (choice?.ocorrenciasAej?.length) dias.push(day);
+      }
+    }
+  }
   dias.sort();
   const de = options.de ?? dias[0], ate = options.ate ?? dias.at(-1);
   periodo(de, ate);
-  const geradoEm = options.geradoEm ?? eventos.at(-1)?.marcado_em_texto;
+  const geradoEm = options.geradoEm ?? eventos.at(-1)?.marcado_em_texto ?? new Date().toISOString();
   const tratamento = s.config?.tratamento ?? (s.dadosPonto && tratamentoDoPontoExistente(s, s.dadosPonto, { de, ate }));
   exigir(tratamento, "TRATAMENTO_AEJ_PENDENTE");
   const originais = eventos.filter(event => {

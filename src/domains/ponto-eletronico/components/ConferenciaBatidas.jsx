@@ -1,4 +1,4 @@
-import {calculateScheduledBreak} from '../../ponto/timekeeping.js';
+import {calculateScheduledBreak, cruzaParteDoIntervalo} from '../../ponto/timekeeping.js';
 import { useMemo, useState } from "react";
 import {Badge, Btn, Inp, Modal, Sel} from "../../../legacy/ui.jsx";
 import {C} from "../../../legacy/palette.js";
@@ -13,22 +13,24 @@ function Review({ person, date, data, obraId, dispatchAttendanceCommand, onClose
   const current=data.attendance?.[person.id]?.[date];
   // Congela a versão exibida: atualizações em segundo plano exigem nova conferência.
   const [expectedRecord]=useState(()=>recordSignature(current));
-  const [clocks,setClocks]=useState(()=>Object.fromEntries(CLOCK_FIELDS.map(k=>[k,current?.[k] || day.clocks[k]])));
+  const parcial=day.batidas.length===2 && cruzaParteDoIntervalo(day.clocks.entrada,day.clocks.saida,day.schedule);
+  const [clocks,setClocks]=useState(()=>Object.fromEntries(CLOCK_FIELDS.map(k=>[k,(parcial && ['entrada','saida'].includes(k) ? day.clocks[k] : current?.[k] || day.clocks[k])])));
   const [reason,setReason]=useState("");
   const [status,setStatus]=useState(current?.status==="M"?"M":"P");
   const [selectedObraId,setObra]=useState(current?.obraId || obraId);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
-  const scheduledBreak=day.batidas.length<=2 && !current?.intervaloSaida && !current?.intervaloRetorno;
-  const fields=scheduledBreak?['entrada','saida']:CLOCK_FIELDS;
-  const calculation=scheduledBreak?calculateScheduledBreak(clocks.entrada,clocks.saida,day.schedule):calculateTimekeeping({...clocks,jornadaInicio:day.schedule?.entrada});
+  const [decisao,setDecisao]=useState(current?.pontoReview?.intervaloParcial || '');
+  const scheduledBreak=!parcial && day.batidas.length<=2 && !current?.intervaloSaida && !current?.intervaloRetorno;
+  const fields=(scheduledBreak || (parcial && decisao!=='usufruido'))?['entrada','saida']:CLOCK_FIELDS;
+  const calculation=scheduledBreak?calculateScheduledBreak(clocks.entrada,clocks.saida,day.schedule):calculateTimekeeping({...clocks,...(parcial&&decisao!=='usufruido'?{intervaloSaida:'',intervaloRetorno:''}:{}),jornadaInicio:day.schedule?.entrada});
   const ordered=fields.every((k,i)=>clocks[k] && (!i || clocks[k]>clocks[fields[i-1]]));
-  const needsReason=!!current || day.warnings.length>0 || CLOCK_FIELDS.some(k=>clocks[k]!==day.clocks[k]);
+  const needsReason=parcial || !!current || day.warnings.length>0 || CLOCK_FIELDS.some(k=>clocks[k]!==day.clocks[k]);
   const save=async()=>{
     setBusy(true);setError("");
     try {
       const result=await dispatchAttendanceCommand({action:"attendance-review-punches",operationId:pointOperationId(),
-        employeeId:person.id,date,selectedObraId,status,clocks,reason,expectedRecord,breakMode:scheduledBreak?'schedule':'recorded',
+        employeeId:person.id,date,selectedObraId,status,clocks,reason,expectedRecord,breakMode:parcial?decisao:scheduledBreak?'schedule':'recorded',
         sourceSignature:sourceSignature(day.batidas),scheduleSignature:JSON.stringify(day.schedule)});
       if(!result?.ok){setError(result?.reason || "Não foi possível integrar. Tente novamente.");return;}
       showToast?.("Conferência salva e integrada à Gestão do ponto.");onClose();
@@ -40,17 +42,18 @@ function Review({ person, date, data, obraId, dispatchAttendanceCommand, onClose
       <p>{date.split("-").reverse().join("/")} · A confirmação integra o dia à Gestão do ponto.</p>
       {day.warnings.length>0 && <Alert variant="warning"><AlertDescription><ul>{day.warnings.map(w=><li key={w}>{w}</li>)}</ul></AlertDescription></Alert>}
       <p><strong>Batidas originais recebidas:</strong> {day.batidas.map(b=>`${localClock(b.marcadoEm)} (${CLOCK_LABELS[EVENT_TYPES.indexOf(b.tipoEvento)] || "sem tipo"})`).join(" · ")}</p>
+      {parcial && <Sel label="Intervalo efetivamente usufruído" value={decisao} onChange={setDecisao} options={[{v:'',l:'Selecione após conferir'},{v:'usufruido',l:'Informar início e retorno'},{v:'semIntervalo',l:'Sem intervalo usufruído'}]}/>}
       <fieldset className="punch-review__clocks"><legend>Horários tratados pelo RH</legend>
-        {fields.map(k=><div key={k}><Inp label={CLOCK_LABELS[CLOCK_FIELDS.indexOf(k)]} type="time" value={clocks[k]} onChange={v=>setClocks(c=>({...c,[k]:v}))}/><p className="punch-caption">Previsto: {day.schedule?.[k] || "—"}</p></div>)}
+        {fields.map(k=><div key={k}><Inp label={CLOCK_LABELS[CLOCK_FIELDS.indexOf(k)]} type="time" value={clocks[k]} disabled={parcial && ['entrada','saida'].includes(k)} onChange={v=>setClocks(c=>({...c,[k]:v}))}/><p className="punch-caption">Previsto: {day.schedule?.[k] || "—"}</p></div>)}
       </fieldset>
       {scheduledBreak&&<p>Intervalo previsto: {day.schedule?.intervaloSaida}–{day.schedule?.intervaloRetorno}, descontado automaticamente. Não exige batida.</p>}
       <Sel label="Situação confirmada pelo RH" value={status} onChange={setStatus} options={[{v:"P",l:"Presença"},{v:"M",l:"Meio dia"}]}/>
       <Sel label="Obra do lançamento" value={selectedObraId} onChange={setObra} options={(data.obras||[]).map(o=>({v:String(o.id),l:o.name}))}/>
       {current && <Alert variant="warning"><AlertDescription>Ao confirmar, o lançamento existente será substituído e preservado na auditoria.</AlertDescription></Alert>}
-      <Inp label={needsReason?"Justificativa obrigatória":"Observação da conferência"} value={reason} onChange={setReason}/>
+      <Inp label={parcial?"Justificativa do intervalo (5 a 150 caracteres)":needsReason?"Justificativa obrigatória":"Observação da conferência"} value={reason} onChange={setReason}/>
       {ordered && calculation.valid && <p>Trabalhado: <strong>{formatMinutes(calculation.workedMinutes)}</strong> · Previsto: {formatMinutes(day.schedule?.minutes)} · Excedente: {formatMinutes(Math.max(0,calculation.workedMinutes-(day.schedule?.minutes||0)))} · Atraso de entrada: {formatMinutes(calculation.delayMinutes)}</p>}
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-      <Btn onClick={save} loading={busy} disabled={busy || !day.schedule?.working || !ordered || !calculation.valid || !selectedObraId || (needsReason&&reason.trim().length<5)}>Confirmar e integrar à Gestão do ponto</Btn>
+      <Btn onClick={save} loading={busy} disabled={busy || (parcial && (!decisao || reason.trim().length>150)) || !day.schedule?.working || !ordered || !calculation.valid || !selectedObraId || (needsReason&&reason.trim().length<5)}>Confirmar e integrar à Gestão do ponto</Btn>
     </div>
   </Modal>;
 }

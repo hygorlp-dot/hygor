@@ -139,6 +139,7 @@ export function validarAej(bytes) {
       if (t === "06") { exigir(workers.has(f[1]), "VINCULO_INEXISTENTE"); field(f[2], 30, "matricula"); }
       if (t === "07") {
         exigir(workers.has(f[1]) && ["1", "2", "3", "4"].includes(f[2]), "AUSENCIA_INVALIDA"); data(f[3]);
+        exigir(f[3] >= cabecalho[6] && f[3] <= cabecalho[7], "AUSENCIA_FORA_DO_PERIODO");
         if (f[2] === "3") { numero(f[4], 12, "minutos", 1); exigir(["1", "2"].includes(f[5]), "MOVIMENTO_INVALIDO"); }
         else exigir(!f[4] && !f[5], "MOVIMENTO_INDEVIDO");
       }

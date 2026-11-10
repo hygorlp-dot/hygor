@@ -34,9 +34,34 @@ export function monthlyAttendance(data,employee,competence,options={}) {
   const signature=JSON.stringify({employee:[employee.id,employee.startDate||'',employee.endDate||'',employee.obra||''],rows});
   return {rows,errors,signature};
 }
+// Valores persistidos na classificação diária confirmada pelo RH.
+export function ocorrenciaAej(movimento) {
+  if (movimento?.tipo === 'dsr' || movimento?.tipo === 'folgaFeriado') {
+    if (movimento.minutos != null) return null;
+    return { tipo: movimento.tipo === 'dsr' ? 1 : 4 };
+  }
+  if (!['credito','debito'].includes(movimento?.tipo) || !['number','string'].includes(typeof movimento.minutos) || !/^[1-9]\d{0,11}$/.test(String(movimento.minutos))) return null;
+  return { tipo: 3, minutos: Number(movimento.minutos), movimento: movimento.tipo === 'credito' ? 1 : 2 };
+}
+
 export function buildAttendanceImport(data,employee,competence,options={}) {
   const source=monthlyAttendance(data,employee,competence,options),errors=[...source.errors];
   const fields={workedDays:0,absenceDays:0,dsrLostDays:0,overtimeHours:0,extraordinaryHours:0,dsrWorkingDays:0,dsrRestDays:0};
+  for (const [date, choice] of Object.entries(options.classifications || {})) {
+    if (choice?.ocorrenciasAej == null) continue;
+    const items = choice.ocorrenciasAej;
+    if (Array.isArray(items) && !items.length) continue;
+    const row = source.rows.find(row => row.date === date);
+    if (!row?.approved || !row.obraId || !Array.isArray(items)) {
+      errors.push(date + ': confira a obra e o fechamento das ocorrências AEJ.');
+      continue;
+    }
+    const descanso = items.filter(item => ['dsr','folgaFeriado'].includes(item?.tipo));
+    if (items.some(item => !ocorrenciaAej(item)) || descanso.length > 1 ||
+        (descanso.length && row.record?.status && row.record.status !== 'FG')) {
+      errors.push(date + ': confira a classificação AEJ e os minutos inteiros positivos de cada movimento.');
+    }
+  }
   const lost=new Set();
   for(const row of source.rows){
     const r=row.record,choice=options.classifications?.[row.date]||{};

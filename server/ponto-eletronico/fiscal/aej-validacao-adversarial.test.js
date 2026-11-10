@@ -31,3 +31,14 @@ describe('AEJ 002: validacao dos bytes recebidos',()=>{
     expect(validarAej(await alterar(tipo,mutacao)).ok).toBe(false);
   });
 });
+
+it.each([[1], [2], [3, 1], [3, 2], [4]])('verifica a data do registro 07 em um AEJ com ocorrência %i', async (tipo, movimento) => {
+  const s = await snapshotFixture();
+  const ausencia = { vinculoId: 1, tipo, data: opts.de, responsavel: 'rh-teste', tratadoEm: opts.geradoEm };
+  if (tipo === 3) Object.assign(ausencia, { minutos: 60, movimento });
+  const { bytes } = gerarAej({ ...s.config.tratamento, empregador, ...opts, ausencias: [ausencia],
+    originais: s.eventos.map(e => ({ eventId: e.event_id, employeeId: e.employee_id, cpf: e.cpf, marcadoEm: e.marcado_em_texto })) });
+  expect(validarAej(bytes).ok).toBe(true);
+  const alterado = bytes.toString('latin1').replace('07|1|' + tipo + '|' + opts.de, '07|1|' + tipo + '|2026-11-05');
+  expect(validarAej(Buffer.from(alterado, 'latin1')).ok).toBe(false);
+});
