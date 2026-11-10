@@ -4,6 +4,8 @@
 
 Não liberado para emissão oficial. A consulta ao MTE foi enviada e a assinatura real foi validada em ensaio, mas permanecem requisitos de identificação, documentação e infraestrutura. As alterações deste candidato não estão instaladas em produção.
 
+Continuação: o usuário posteriormente autorizou corrigir os cadastros em cópia local. O resultado aplicado à base cadastral de preparação, com origem histórica preservada, está em [correção local da empregadora](REP-P-CADASTRO-MARCELL-LOCAL-20261110.md). A FAQ oficial, item 47, esclarece que CNO e CAEPF são opcionais; a falta deles não é bloqueio independente.
+
 ## Consulta técnica ao MTE
 
 Enviada pela conta conectada do usuário, mediante autorização explícita, para `normatizacao.sit@trabalho.gov.br`, Coordenação-Geral de Normatização e Registros. O contato foi conferido na [página oficial da SIT](https://www.gov.br/trabalho-e-emprego/pt-br/assuntos/inspecao-do-trabalho/sit). Envio em 10/11/2026, 15:20:21 (Bahia), mensagem Gmail `1a1c6b08ca4512ce`, rótulo `SENT`, destinatário e assunto conferidos após o envio. Isso não é comprovante de entrega nem protocolo MTE.
@@ -48,7 +50,7 @@ Esse resultado confirma a assinatura/custódia **no ensaio local**. Não prova r
 | Pendência | Próxima evidência necessária |
 | --- | --- |
 | AFD misto | Resposta ou referência técnica verificável que discrimine o encadeamento; confrontar com os vetores antes de retirar o bloqueio. |
-| Empregadora e inscrição das obras | Conferir ficha de registro e recibos CNO/CAEPF de B2-04 e P1-08; regularizar prospectivamente sem atribuir dados novos ao passado. |
+| Empregadora | Conferir vínculo e regularizar prospectivamente o cadastro fiscal, sem atribuir dados novos ao passado. A correção da cópia local não é instalação em produção. CNO/CAEPF são opcionais, conforme item 47 da FAQ, e não bloqueiam isoladamente. |
 | Identificações históricas | Documentação dos três trabalhadores já relacionados no checklist privado; não inventar CPF nem o modo de captura ausente em eventos antigos. |
 | INPI | Certificado de registro do MARCELL Ponto. O dossiê local ainda contém o protocolo, não o certificado; a pesquisa dirigida no e-mail não o localizou. Isso não afirma situação registral atual do processo. |
 | Atestado técnico | PDF PAdES dos responsáveis nas funções técnica e legal, após fechamento técnico e identificação da versão efetiva. Não foi assinado neste ensaio. |

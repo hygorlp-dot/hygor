@@ -7,6 +7,7 @@ import { describe, it, expect } from "vitest";
 import { snapshotFixture, opts } from "./fixtures.test-helper.js";
 import { auditarSnapshot } from "./auditoria.js";
 import { avaliarProntidaoFiscal } from "./prontidao.js";
+import { exportarSnapshot } from "./servico.js";
 const evidence = { sha256: "a".repeat(64), responsavel: "FIXTURE SEM VALIDADE OFICIAL", conferidoEm: opts.geradoEm };
 async function entrada() {
   const s = await snapshotFixture();
@@ -20,6 +21,15 @@ async function entrada() {
 }
 async function ready(s, signer = true) { return avaliarProntidaoFiscal(s, await auditarSnapshot(s), { assinadorDisponivel: signer }); }
 describe("contrato por documento: comprovante com jornada aberta", () => {
+  it.each(['ausente', 'nulo'])('CNO/CAEPF opcionais (%s) não impedem preparar o comprovante', async modo => {
+    const s = await entrada();
+    s.config.locaisPorObra = { 'obra-sintetica': { endereco: 'LOCAL SINTETICO DE TESTE', ...(modo === 'nulo' ? { cno: null, caepf: null } : {}) } };
+    const before = JSON.stringify(s);
+    expect((await ready(s)).comprovantes.podeEmitir).toBe(true);
+    const r = await exportarSnapshot(s, { tipo: 'comprovante', ...opts, eventId: s.eventos[0].event_id });
+    expect(new Map(r.comprovante.fields).get('CNO / CAEPF')).toBe('Não informado');
+    expect(JSON.stringify(s)).toBe(before);
+  });
   it("mantém AEJ pendente e habilita somente preparação do comprovante com evidências completas", async () => {
     const s = await entrada(), before = JSON.stringify(s), r = await ready(s);
     expect(r.requisitos.find(i => i.codigo === "AEJ").status).toBe("pendente");
