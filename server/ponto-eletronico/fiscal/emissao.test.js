@@ -57,6 +57,15 @@ describe("emissão fiscal bloqueada por padrão", () => {
       const result = await assinatura(args); delete result.verificacao[field]; return result;
     } })).rejects.toThrow("ASSINATURA_NAO_VALIDADA");
   });
+  it("liga os dados do PDF aos mesmos dados do manifesto antes de assinar",async()=>{
+    const s=await fixture(),renderizarPdf=vi.fn(renderer);
+    const result=await emitirDocumentoFiscal(s,options(s),{renderizarPdf,assinarEValidar:assinatura});
+    const {vinculo}=renderizarPdf.mock.calls[0][0];
+    expect(vinculo).toEqual({versao:1,companyId:s.companyId,employeeId:s.eventos[0].employee_id,
+      eventId:s.eventos[0].event_id,estabelecimentoId:s.estabelecimento.id,nsr:Number(s.registros[0].nsr),
+      marcadoEm:s.eventos[0].marcado_em,timezone:s.estabelecimento.timezone});
+    expect(Object.fromEntries(Object.keys(vinculo).map(k=>[k,result.manifesto[k]]))).toEqual(vinculo);
+  });
   it("não assina quando faltam local, nome, captura ou quando a origem foi adulterada", async () => {
     for (const mode of ["local", "nome", "captura", "integridade"]) {
       const s = await fixture(), signer = vi.fn(assinatura);

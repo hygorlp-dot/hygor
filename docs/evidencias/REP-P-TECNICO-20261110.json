@@ -1,0 +1,51 @@
+{
+  "date": "2026-11-10",
+  "base": "b2d0dd573490516ead459210c560e69d30728443",
+  "branch": "codex/repp-tecnico-20261110",
+  "productionMutations": false,
+  "originalPunchMutations": false,
+  "realPaymentMutations": false,
+  "apkChanges": false,
+  "push": false,
+  "deploy": false,
+  "tests": {
+    "javascriptPassed": 267,
+    "javascriptPgDeferred": 5,
+    "postgresPassed": 10,
+    "postgresSkipped": 0,
+    "pythonSigningStoragePassed": 55,
+    "pythonMonitorPassed": 7
+  },
+  "quality": {
+    "lint": true,
+    "manualCheck": true,
+    "typecheck": true,
+    "diffCheck": true
+  },
+  "fixes": [
+    "AEJ exclui grade explicitamente externa ao estabelecimento sem inferir origem",
+    "Vinculo de empresa/funcionario/evento/NSR protegido no PDF antes de assinatura",
+    "Worker antigo ou confirmacao de identidade divergente recusados"
+  ],
+  "keptPending": [
+    "AFD misto: interpretacao normativa",
+    "lacunas historicas sem completar por inferencia",
+    "certificado INPI e atestado",
+    "ensaio fisico integral e infraestrutura instalada"
+  ],
+  "preservation": {
+    "APK18_SHA256": "c44704a3be2cd3a98f82f9a09009ad68a7b3bc1251a9dde4bba113ac30a64e51",
+    "APK21_SHA256": "a473ba8f5f3dc29cf2b10a3c89352d8b870bcace6979011102de0d5bc3c3d628",
+    "sealedInpiZipsSha512Verified": [
+      "a5450643",
+      "a7ab5156"
+    ]
+  },
+  "sourceSha256": {
+    "scripts/ponto-assinatura/worker.py": "94057e89373d183ed2f220aac4c3281a495a9327c2dcb862ccf11ceb28b75cfd",
+    "scripts/ponto-assinatura/vinculo_pdf.py": "1c0c4b05980a83ee3d0f79854e47c387cbeebe12f1b1a670b481c653b27e538f",
+    "server/ponto-eletronico/fiscal/emissao.js": "560bde6188d518823eef22e08b10f42ba53fc347643db5d44007502f66dc632c",
+    "server/ponto-eletronico/fiscal/servico-http.js": "469f683e91edef7e097f0315995c67550d2032c6f3ad4d9234e645497d19dc23",
+    "server/ponto-eletronico/fiscal/tratamento.js": "8d6e46960fb5848777e606036af0dbbff161da3b306125a56330c627621f5b00"
+  }
+}

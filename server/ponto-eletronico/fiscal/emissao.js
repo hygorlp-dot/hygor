@@ -9,7 +9,7 @@ export async function emitirDocumentoFiscal(snapshot, options, { renderizarPdf, 
   const prontidao = avaliarProntidaoFiscal(snapshot, result.auditoria, { assinadorDisponivel: typeof assinarEValidar === "function" });
   exigir(prontidao.podePrepararEmissao, "FORMALIZACAO_FISCAL_PENDENTE");
   exigir(typeof assinarEValidar === "function", "ASSINADOR_ICP_BRASIL_NAO_CONFIGURADO");
-  let bytes, nome, padrao;
+  let bytes, nome, padrao, vinculo;
   if (options.tipo === "comprovante") {
     exigir(prontidao.comprovantes.podeEmitir, "EVIDENCIAS_COMPROVANTE_PENDENTES");
     exigir(typeof renderizarPdf === "function", "RENDERIZADOR_PDF_NAO_CONFIGURADO");
@@ -25,7 +25,11 @@ export async function emitirDocumentoFiscal(snapshot, options, { renderizarPdf, 
     exigir(/^[a-f0-9]{64}$/.test(fields.get("Hash da marcação no leiaute AFD")), "HASH_AFD_AUSENTE");
     // NSR já é um inteiro da ARP; não incluir identificadores arbitrários no nome.
     exigir(/^\d{1,9}$/.test(fields.get("NSR")), "NSR_INVALIDO");
-    bytes = Buffer.from(await renderizarPdf({ ...model, status: "preparado_para_assinatura", pendencias: [] }));
+    const registro=snapshot.registros.find(r=>r.event_id===event.event_id);
+    vinculo={versao:1,eventId:event.event_id,companyId:snapshot.companyId,employeeId:event.employee_id,
+      estabelecimentoId:snapshot.estabelecimento.id,nsr:Number(registro.nsr),marcadoEm:event.marcado_em,
+      timezone:snapshot.estabelecimento.timezone};
+    bytes = Buffer.from(await renderizarPdf({ ...model, vinculo, status: "preparado_para_assinatura", pendencias: [] }));
     exigir(bytes.subarray(0, 5).toString() === "%PDF-", "RENDERIZACAO_PDF_INVALIDA");
     nome = "comprovante-" + fields.get("NSR") + ".pdf"; padrao = "PAdES";
   } else {
@@ -45,12 +49,6 @@ export async function emitirDocumentoFiscal(snapshot, options, { renderizarPdf, 
     ...(padrao === "CAdES detached" ? { assinaturaDestacada: { nome: nome + ".p7s", bytes: output } } : {}),
     manifesto: { status: "assinado_validado", conformidadeGlobal: false, padrao,
       sha256: sha256(padrao === "PAdES" ? output : bytes), origemSha256: inputHash,
-      ...(options.eventId ? (() => {
-        const event = snapshot.eventos.find(e => e.event_id === options.eventId);
-        const registro = snapshot.registros.find(r => r.event_id === options.eventId);
-        return { eventId: event.event_id, companyId: snapshot.companyId, employeeId: event.employee_id,
-          estabelecimentoId: snapshot.estabelecimento.id, nsr: Number(registro.nsr), marcadoEm: event.marcado_em,
-          timezone: snapshot.estabelecimento.timezone };
-      })() : {}), certificadoSha256: report.certificadoSha256,
+      ...(vinculo||{}), certificadoSha256: report.certificadoSha256,
       validadoEm: report.validadoEm, somenteLeitura: true } };
 }

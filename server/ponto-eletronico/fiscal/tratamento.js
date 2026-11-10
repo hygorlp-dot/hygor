@@ -56,7 +56,10 @@ export function tratamentoDoPontoExistente(s, dados, { de, ate }) {
   for (const [employeeId, days] of Object.entries(dados?.attendance || {})) {
     for (const [day, record] of Object.entries(days || {})) if (day >= de && day <= ate && record?.status) {
       if (record.status === "FG" && folgasClassificadas.has(employeeId + "|" + day)) continue;
-      if (["F","FG"].includes(record.status) && record.obraId && obras.size && !obras.has(String(record.obraId)) && !groups.has(employeeId + "|" + day)) continue;
+      // A grade é da empresa inteira; o AEJ é deste estabelecimento. Só
+      // exclui uma linha explicitamente de outra obra e sem originais aqui.
+      // Sem obra comprovada, mantém a pendência em vez de inferir lotação.
+      if (record.obraId && obras.size && !obras.has(String(record.obraId)) && !groups.has(employeeId + "|" + day)) continue;
       if (record.status === "F" && obras.has(String(record.obraId))) {
         exigir(!groups.has(employeeId + "|" + day), "FALTA_COM_BATIDAS_EXIGE_TRATAMENTO_EXPLICITO");
         const employee = dados.employees?.find(e => String(e.id) === employeeId);

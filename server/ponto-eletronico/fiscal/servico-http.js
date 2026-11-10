@@ -37,11 +37,20 @@ export function criarServicosAssinaturaHttp({ ambiente = process.env, fetchImpl 
     return Buffer.from(result.base64, "base64");
   };
   return {
-    recibos: (operacao, payload) => {
+    recibos: async (operacao, payload) => {
       exigir(["salvar", "obter", "acesso", "revogar", "contato", "consultar", "situacao"].includes(operacao), "OPERACAO_COMPROVANTE_INVALIDA");
-      return chamar("/recibos/" + operacao, payload);
+      const result=await chamar("/recibos/" + operacao, payload);
+      if(operacao==='salvar'&&payload?.manifesto?.versao===1)exigir(result.vinculoVersao===1,'VINCULO_COMPROVANTE_NAO_CONFIRMADO');
+      return result;
     },
-    renderizarPdf: async model => bytes(await chamar("/renderizar", { fields: model.fields })),
+    renderizarPdf: async model => {
+      const result=await chamar("/renderizar", { fields: model.fields, vinculo: model.vinculo });
+      if(model.vinculo){
+        const fields=['versao','companyId','employeeId','eventId','estabelecimentoId','nsr','marcadoEm','timezone'];
+        exigir(model.vinculo.versao===1&&fields.every(key=>result.vinculo?.[key]===model.vinculo[key]),'VINCULO_PDF_NAO_CONFIRMADO');
+      }
+      return bytes(result);
+    },
     assinarEValidar: async ({ bytes: input, padrao, desenvolvedor }) => {
       const result = await chamar("/assinar", { base64: input.toString("base64"), padrao,
         desenvolvedor: { tipo: desenvolvedor.tipo, numero: desenvolvedor.numero } });
