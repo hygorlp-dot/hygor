@@ -49,6 +49,8 @@ O [item 41 da FAQ do MTE](https://www.gov.br/trabalho-e-emprego/pt-br/assuntos/i
 
 Antes de eventual aplicação operacional, conciliar a identidade do estabelecimento fiscal e o vínculo das duas obras com a sequência adequada. Não fundir ou renumerar cadeias antigas. Os aparelhos devem conservar sua fila e a identidade protegida dos eventos já capturados; nenhuma mudança de pareamento foi feita nesta tarefa. A cópia local não pode ser usada para emitir PDFs antigos como se as batidas tivessem outra origem.
 
+**Continuação posterior autorizada:** a [conciliação local da sequência](REP-P-CONCILIACAO-SEQUENCIA-LOCAL-20261110.md) foi aplicada à base de preparação. Agora há um único estabelecimento ativo para as duas obras e uma sequência comum inativa; as referências anteriores e suas cadeias permanecem preservadas. Os resultados abaixo registram o checkpoint da correção cadastral anterior, não a ativação de um REP-P operacional.
+
 ## Pendências dos PDFs oficiais
 
 - Continua pendente a referência técnica discriminante do AFD misto. A consulta já enviada ao MTE não apresentou resposta ou devolução na pesquisa dirigida desta rodada; não houve reenvio ou novo protocolo.
