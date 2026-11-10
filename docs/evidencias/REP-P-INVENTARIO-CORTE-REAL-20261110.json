@@ -1,0 +1,34 @@
+{
+  "consultas": [
+    "2026-11-10T19:49:55.316034+00:00",
+    "2026-11-10T20:00:51.306818+00:00"
+  ],
+  "modo": "SELECT remoto + preparação offline",
+  "cadastros": 4,
+  "ativos": 3,
+  "revogados": 1,
+  "filasLocais": "não conferidas pelo usuário",
+  "topoMarcellProducao": null,
+  "destinoMarcellInstalado": false,
+  "administrativosFiscaisInstalados": false,
+  "topos": {
+    "B204": {
+      "primeiraLeitura": 81,
+      "segundaLeitura": 86
+    },
+    "P108": 2
+  },
+  "batidasReaisRecebidasEntreConsultas": 5,
+  "alteracoesBatidas": 0,
+  "pagamentosConsultados": false,
+  "ativacaoProducao": false,
+  "push": false,
+  "deploy": false,
+  "apksAlterados": false,
+  "testes": {
+    "arquivos": 5,
+    "aprovados": 32
+  },
+  "lint": true,
+  "typecheck": true
+}

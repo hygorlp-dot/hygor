@@ -1,5 +1,7 @@
 # Preparação e ensaio local de ativação — MARCELL
 
+Atualização: o [inventário somente leitura de 10/11](REP-P-INVENTARIO-CORTE-REAL-20261110.md) registra quatro cadastros e novos topos recebidos. O plano histórico abaixo foi preservado; o novo plano condicional está em diretório privado separado, ainda sem corte efetivo.
+
 ## Resultado e limite
 
 Foi preparado o plano local da MARCELL e exercitada a ativação em banco descartável com dados sintéticos. O plano real continua **bloqueado**, sem corte efetivo definido, sem conferência atual das filas e sem confirmação do topo da sequência no destino. Não houve ativação de produção nem alteração do contador privado de preparação.

@@ -20,7 +20,8 @@ export async function executarAtivacaoEnsaioLocal(db,plano,executadoEm){
   exigir(Number(tip?.ultimo_nsr||0)===plano.topoDestino.ultimoNsr&&(tip?.ultimo_hash_fiscal||H)===plano.topoDestino.ultimoHash,'TOPO_DESTINO_FICOU_DESATUALIZADO');
   for(const d of plano.inventario){
    const device=(await tx.query('select estabelecimento_id,ultima_sequencia_local,ultimo_hash_local,status from ponto_dispositivos where company_id=$1 and id=$2 for update',[plano.companyId,d.deviceId])).rows[0];
-   exigir(device?.status==='ativo'&&device.estabelecimento_id===d.estabelecimentoId&&Number(device.ultima_sequencia_local)===d.ultimaSequenciaAceita&&device.ultimo_hash_local===d.hashAceito,'INVENTARIO_FICOU_DESATUALIZADO');
+   const statusPreservado=device?.status==='ativo'||(device?.status==='revogado'&&d.quantidadePendente===0&&d.conferidoNoAparelho===true);
+   exigir(statusPreservado&&device.estabelecimento_id===d.estabelecimentoId&&Number(device.ultima_sequencia_local)===d.ultimaSequenciaAceita&&device.ultimo_hash_local===d.hashAceito,'INVENTARIO_FICOU_DESATUALIZADO');
   }
   const links=(await tx.query('select obra_id from ponto_estabelecimento_obras where company_id=$1 and estabelecimento_id=any($2::uuid[])',[plano.companyId,plano.origens])).rows.map(x=>x.obra_id).sort();
   exigir(Array.isArray(plano.obras)&&JSON.stringify(links)===JSON.stringify([...plano.obras].sort()),'OBRAS_DE_CORTE_DIVERGENTES');

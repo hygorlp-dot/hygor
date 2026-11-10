@@ -12,6 +12,8 @@ export async function avaliarAtivacaoLocal(p){
  if(p?.versao!==1||typeof p?.companyId!=='string'||!p.companyId.trim()||!uuid(p?.destino)||!Array.isArray(p?.origens)||!p.origens.length||p.origens.some(id=>!uuid(id))||p.origens.includes(p.destino)||new Set(p.origens).size!==p.origens.length||!hex(p?.origemSha256))add('PLANO_LOCAL_INVALIDO');
  if(pendencias.length)return {versao:1,aptaParaEnsaio:false,podeAtivarProducao:false,pdfsOficiaisLiberados:false,pendencias};
  if(stamp(p?.corte)===null)add('CORTE_EFETIVO_NAO_DEFINIDO');
+ if(p.destinoPresenteNoServidor===false)add('ESTABELECIMENTO_DESTINO_AINDA_NAO_INSTALADO');
+ if(p.historicoAdministrativoInstalado===false)add('ATUALIZACAO_FISCAL_AINDA_NAO_INSTALADA');
  if(p?.inventarioAtualConferido!==true)add('INVENTARIO_ATUAL_DO_DESTINO_PENDENTE');
  if(!integer(p?.topoDestino?.ultimoNsr)||p?.topoDestino?.ultimoNsr>999999999||!hex(p?.topoDestino?.ultimoHash)||(p?.topoDestino?.ultimoNsr===0&&p?.topoDestino?.ultimoHash!=='0'.repeat(64)))add('TOPO_DA_SEQUENCIA_DESTINO_NAO_CONFERIDO');
  if(p?.preservarOrigensParaRecebimento!==true)add('ORIGENS_PRECISAM_RECEBER_PENDENTES');
@@ -20,6 +22,7 @@ export async function avaliarAtivacaoLocal(p){
  if(!Array.isArray(expected)||!expected.length||expected.some(d=>!uuid(d?.deviceId))||expectedMap.size!==expected.length||!Array.isArray(inventory)||inventory.length!==expected.length||new Set(inventory.map(d=>d?.deviceId)).size!==expected.length||inventory.some(d=>!expectedMap.has(d?.deviceId)))add('INVENTARIO_DE_APARELHOS_INCOMPLETO');
  for(const d of Array.isArray(inventory)?inventory:[]){
   if(!d||typeof d!=='object'){add('INVENTARIO_DE_APARELHOS_INCOMPLETO');continue;}
+  if(d.statusNoServidor==='revogado'&&(d.quantidadePendente!==0||d.conferidoNoAparelho!==true))add('FILA_DE_APARELHO_REVOGADO_NAO_ESCLARECIDA');
   if(!p.origens?.includes(d.estabelecimentoId)||expectedMap.get(d.deviceId)!==d.estabelecimentoId)add('ORIGEM_DE_APARELHO_DIVERGENTE');
   if(d.conferidoNoAparelho!==true||stamp(d.conferidoEm)===null||!integer(d.ultimaSequenciaLocal)||!integer(d.ultimaSequenciaAceita)||!hex(d.hashAceito)||!hex(d.hashLocal)||!integer(d.quantidadePendente)||!Array.isArray(d.eventosPendentes)){
    add('FILA_REAL_DO_APARELHO_NAO_CONFERIDA');continue;

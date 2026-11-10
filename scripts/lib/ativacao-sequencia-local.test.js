@@ -58,6 +58,21 @@ it('plano malformado e dispositivo sem identidade não liberam ensaio',async()=>
  const {p}=await fixture();p.dispositivosEsperados=[{}];p.inventario=[null];
  expect((await avaliarAtivacaoLocal(p)).aptaParaEnsaio).toBe(false);
 });
+it('destino explicitamente ausente e esquema não instalado não viram topo zero válido',async()=>{
+ for(const key of ['destinoPresenteNoServidor','historicoAdministrativoInstalado']){
+  const {p}=await fixture();p[key]=false;expect((await avaliarAtivacaoLocal(p)).aptaParaEnsaio).toBe(false);
+ }
+});
+it('aparelho revogado com fila pendente ou desconhecida exige resolução, sem reativação automática',async()=>{
+ const {p}=await fixture();p.inventario[0].statusNoServidor='revogado';
+ expect((await avaliarAtivacaoLocal(p)).aptaParaEnsaio).toBe(false);
+ p.inventario[0].quantidadePendente=null;expect((await avaliarAtivacaoLocal(p)).aptaParaEnsaio).toBe(false);
+});
+it('fila vazia conferida de aparelho revogado não exige mudar seu status',async()=>{
+ const {p}=await fixture(),d=p.inventario[0];
+ Object.assign(d,{statusNoServidor:'revogado',ultimaSequenciaLocal:0,hashLocal:H,quantidadePendente:0,eventosPendentes:[]});
+ expect((await avaliarAtivacaoLocal(p)).aptaParaEnsaio).toBe(true);expect(d.statusNoServidor).toBe('revogado');
+});
 it('pendente antiga sempre mantém a origem, inclusive recebida ou capturada após o corte',async()=>{
  const {p,e,binding}=await fixture(),before=JSON.stringify(e);
  expect(classificarBatidaNoCorte(p,e,binding)).toMatchObject({destino:A,fluxo:'origem_historica',depoisDoCorte:false});
