@@ -33,6 +33,22 @@ export async function auditarSnapshot(snapshot, periodoAej = {}) {
   const events = snapshot?.eventos || [], records = snapshot?.registros || [], estabId = snapshot?.estabelecimento?.id;
   try { identificacao({ tipo: snapshot?.estabelecimento?.tipo_inscricao, numero: snapshot?.estabelecimento?.numero_inscricao }); }
   catch { add("INSCRICAO_EMPREGADOR_AUSENTE_OU_INVALIDA", ["afd", "aej", "comprovante"]); }
+  // Conferência privada por estabelecimento, independente do desenvolvedor.
+  // Divergência bloqueia documentos; nunca substitui cadastro, payload ou hash.
+  const conferidos = snapshot?.config?.empregadoresConferidos;
+  if (conferidos !== undefined) {
+    if (!conferidos || typeof conferidos !== "object" || Array.isArray(conferidos)) {
+      add("CONFIGURACAO_EMPREGADOR_CONFERIDO_INVALIDA", ["afd", "aej", "comprovante"]);
+    } else if (Object.hasOwn(conferidos, estabId)) {
+      try {
+        const esperado = conferidos[estabId];
+        identificacao(esperado);
+        if (esperado.tipo !== snapshot.estabelecimento.tipo_inscricao || esperado.numero !== snapshot.estabelecimento.numero_inscricao) {
+          add("EMPREGADOR_DIVERGENTE_DO_CADASTRO_CONFERIDO", ["afd", "aej", "comprovante"]);
+        }
+      } catch { add("CONFIGURACAO_EMPREGADOR_CONFERIDO_INVALIDA", ["afd", "aej", "comprovante"]); }
+    }
+  }
   const eventMap = new Map(), nsrs = new Set(), deviceMap = new Map((snapshot?.dispositivos || []).map(d => [d.id, d]));
   for (const e of events) {
     if (eventMap.has(e.event_id)) add("EVENTO_DUPLICADO", ["afd", "aej", "comprovante"], e.event_id, true);

@@ -53,12 +53,12 @@ A execução fiscal teve 222 casos aprovados e cinco dependentes de PostgreSQL n
 
 ## Próximo critério objetivo
 
-A [consulta técnica delimitada](PONTO-AFD-CONSULTA-TECNICA-20261106.md) foi atualizada e permanece não enviada. É necessário obter orientação técnica documentada que discrimine os casos, com procedência e aplicabilidade verificáveis, preferencialmente com vetor oficial. O link Fale Conosco da página REP encaminha ao [Facilita do MTE](https://www.gov.br/trabalho-e-emprego/pt-br/servicos/facilita); não foi protocolada solicitação nem presumida resposta desse canal.
+A [consulta técnica delimitada](PONTO-AFD-CONSULTA-TECNICA-20261106.md) foi posteriormente enviada em 10/11/2026 para a Coordenação-Geral de Normatização e Registros, conforme autorização expressa do usuário. O envio está confirmado, mas não há confirmação de recebimento nem protocolo MTE. É necessário obter orientação técnica documentada que discrimine os casos, com procedência e aplicabilidade verificáveis, preferencialmente com vetor oficial. Não foi aberta solicitação adicional no [Facilita do MTE](https://www.gov.br/trabalho-e-emprego/pt-br/servicos/facilita).
 
 Depois da orientação: fixar os vetores normativos, confrontar arquivos completos, recortes e hashes dos comprovantes, verificar assinatura destacada e somente então reavaliar o bloqueio. Se houver mudança de regra, identificar nova versão sem reescrever ARP nem pacotes já preservados para INPI.
 
 ## Preservação e orientação ao usuário
 
-Somente testes e documentação foram alterados. Não houve acesso de escrita à produção, envio de mensagens, alteração de pagamentos ou batidas reais, edição de APK, assinatura real, push ou deploy. O PostgreSQL usado contém apenas fixtures sintéticas e seu contêiner é parado pelo executor após os testes. Os arquivos INPI selados não foram reempacotados.
+No checkpoint `681a958c`, somente testes e documentação foram alterados, sem mensagens ou assinatura real naquela rodada. A continuação autorizada incluiu a consulta ao MTE, assinatura de um documento explícito de ensaio e uma trava de conferência do empregador, descritas em [continuação e pendências](REP-P-ENVIOS-E-FECHAMENTO-20261110.md). Não houve acesso de escrita à produção, alteração de pagamentos ou batidas reais, edição de APK, push ou deploy. O PostgreSQL usado contém apenas fixtures sintéticas e seu contêiner é parado pelo executor após os testes. Os arquivos INPI selados não foram reempacotados.
 
 Ajuda e manual revisados quanto ao escopo: nenhuma tela, controle, regra operacional ou permissão mudou. A orientação vigente de consultar as pendências fiscais continua aplicável; não é necessário regenerar o manual por esta alteração de testes/documentação.

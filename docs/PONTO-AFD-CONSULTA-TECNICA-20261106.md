@@ -1,6 +1,6 @@
 # AFD misto — questão técnica para validação externa
 
-Rascunho local. Não enviado a terceiros e não constitui pedido de homologação.
+Consulta técnica preparada localmente e enviada ao MTE em 10/11/2026. Não constitui pedido de homologação. Envio confirmado no Gmail; recebimento e protocolo pelo destinatário ainda não confirmados.
 
 ## Dúvida delimitada
 
@@ -24,7 +24,9 @@ Não se solicita ao usuário escolher um algoritmo nem atestar sua correção. E
 
 O PDF foi novamente obtido diretamente do MTE: 205.070 bytes, SHA-256 `0e7d6c5a967c8e7b211b17e5930a25f26db4db3155a7ed36eac94561bf537cbd`, idêntico à referência de 06/11. A [página REP](https://www.gov.br/trabalho-e-emprego/pt-br/assuntos/inspecao-do-trabalho/fiscalizacao-do-trabalho/rep) identifica o link do leiaute com data de 31/07/2026. A [FAQ oficial](https://www.gov.br/trabalho-e-emprego/pt-br/assuntos/inspecao-do-trabalho/fiscalizacao-do-trabalho/Perguntas%20e%20Respostas%20REP), apresentada com atualização de 28/04/2025, também foi revisitada. Não foi localizado, nessas referências ou na pesquisa complementar, exemplo oficial que discrimine as hipóteses acima. Isso delimita o resultado da busca, sem afirmar inexistência de orientação não encontrada.
 
-A consulta continua como rascunho não enviado. O [Facilita do MTE](https://www.gov.br/trabalho-e-emprego/pt-br/servicos/facilita) é o destino atual do link Fale Conosco da página REP; não foi aberto protocolo nem presumido que esse canal já tenha emitido orientação técnica. Não usar respostas de fornecedores ou o resultado de nossos validadores como manifestação do Ministério.
+A consulta foi enviada em 10/11/2026, às 15h20 (Bahia), para `normatizacao.sit@trabalho.gov.br`, contato da Coordenação-Geral de Normatização e Registros na [página oficial da SIT](https://www.gov.br/trabalho-e-emprego/pt-br/assuntos/inspecao-do-trabalho/sit). Foi solicitado encaminhamento à unidade competente, se necessário, confirmação e referência para acompanhamento. Mensagem Gmail `1a1c6b08ca4512ce`, confirmada com rótulo `SENT`; ainda não há confirmação de recebimento nem número de protocolo MTE. Nenhuma batida, CPF, certificado, senha ou outro dado de trabalhador foi anexado. Texto integral e cabeçalhos de acompanhamento permanecem no arquivo privado `CONSULTA-MTE-ENVIADA.txt`.
+
+O [Facilita do MTE](https://www.gov.br/trabalho-e-emprego/pt-br/servicos/facilita) é o destino do link Fale Conosco da página REP; não foi aberto protocolo adicional nessa plataforma. Não usar respostas de fornecedores ou o resultado de nossos validadores como manifestação do Ministério. O envio não remove `INTERPRETACAO_AFD_MISTO_PENDENTE`.
 
 Os vetores locais agora separam as primeiras marcações após 2/4/5/6, as sequências 7/2/7, 7/4/7, 7/5/7, 7/6/7 e 2/7/5/7, recortes com contexto externo e a manutenção do bloqueio mesmo com histórico íntegro. Duas hipóteses alternativas produzem resultados distintos e são rejeitadas pelo perfil implementado; essa rejeição caracteriza o perfil, não demonstra qual interpretação foi pretendida pelo MTE. Evidências e comandos: [relatório da retomada](PONTO-AFD-REFERENCIA-OFICIAL-20261110.md).
 

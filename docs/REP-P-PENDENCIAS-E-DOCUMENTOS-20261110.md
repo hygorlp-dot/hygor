@@ -2,6 +2,8 @@
 
 Revisão de 10/11/2026. Candidato exclusivamente local, baseado em `b2d0dd573490516ead459210c560e69d30728443`.
 
+Este documento registra a rodada do checkpoint `7d673d43`. A continuação posterior, com consulta efetivamente enviada ao MTE, ensaio de assinatura real e conferência adicional da empregadora, está em [consulta enviada e fechamento local](REP-P-ENVIOS-E-FECHAMENTO-20261110.md). As afirmações abaixo sobre ausência de envio/assinatura referem-se àquela rodada anterior.
+
 **Não constitui atestado de conformidade ou liberação de emissão oficial.** Nenhum push, deploy, instalação de serviço, alteração de APK, assinatura com certificado real, envio de mensagem ou edição de batida/pagamento real foi executado.
 
 ## Correções concluídas nesta rodada
