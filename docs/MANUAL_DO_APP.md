@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 05/11/2026.
+Revisão do conteúdo: 12/11/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -140,6 +140,7 @@ Conteúdo gerado de `src/features/help/help-content.js`, a mesma fonte da ajuda 
 - [Planejamento · Linha de base aprovada e SPI](#guia-plan_baseline)
 - [Previsões · Indicadores contábeis](#guia-fin_previsoes_accounting)
 - [Previsões · Bases contábeis e conferência](#guia-fin_previsoes_accounting_base)
+- [Relatórios de batidas e banco de horas por obra](#guia-ponto_relatorios_obras)
 
 <a id="guia-fin_previsoes"></a>
 
@@ -1250,25 +1251,25 @@ Batidas do ponto eletrônico são imutáveis; não suponha que uma consulta alte
 
 ## Ponto eletrônico (app)
 
-Acompanhar a operação dos aparelhos que capturam o ponto.
+Conferir aparelhos, batidas e fotos.
 
 ### Antes de começar
 
-Identifique o aparelho e a obra em que ele opera.
+Confira obra e aparelho.
 
 ### Como fazer
 
-1. Consulte os aparelhos e a situação de sincronização.
-2. Confira os registros recebidos e as pendências apresentadas.
-3. Siga a ação de configuração ou conferência disponível ao seu perfil.
+1. Consulte aparelhos e sincronização.
+2. Confira batidas e fotos.
+3. Trate as pendências permitidas ao seu perfil.
 
 ### Como conferir se deu certo
 
-O aparelho e seus registros estão identificados para acompanhamento.
+Registros e pendências identificados.
 
 ### O que merece atenção
 
-Bata entrada e saída. Almoço 12h–13h descontado sem batidas; saída prevista seg–qui 17h, sex 16h, conforme escala vigente. Dias completos integram ao receber as batidas. Recupere pendências em Gestão do ponto > Sincronizar batidas do app. Duplicidades exigem justificativa do RH; originais e fechamentos são preservados. Em Documentos fiscais, consulte a prontidão, a auditoria de integridade e as exportações AFD/AEJ. Os comprovantes assinados dependem do serviço privado configurado e das evidências fiscais reais; pendências de INPI bloqueiam a emissão oficial. Em Entrega dos comprovantes, selecione o funcionário, confira o telefone sugerido e use Confirmar WhatsApp; preencher não ativa envios. Criar acesso individual entrega uma consulta privada, revogável, de 90 dias.
+Fotos novas de batidas e cadastro facial vão ao OneDrive, pasta Ponto de Obra; não mova, compartilhe nem apague essa pasta. As antigas ficam no Supabase. Se o envio falhar, mantenha os dados do aparelho e avise o administrador. O Supabase continua necessário. Bata entrada e saída. Almoço 12h–13h descontado sem batidas; saída prevista seg–qui 17h, sex 16h, conforme escala vigente. Dias completos integram ao receber as batidas. Recupere pendências em Gestão do ponto > Sincronizar batidas do app. Duplicidades exigem justificativa do RH; originais e fechamentos são preservados. Documentos fiscais reúne prontidão, auditoria de integridade e AFD/AEJ. Emissão oficial exige serviço privado, evidências fiscais reais e INPI sem pendências. Em Entrega dos comprovantes, escolha o funcionário, confira o telefone e use Confirmar WhatsApp; preencher não ativa envios. Criar acesso individual gera consulta privada e revogável por 90 dias.
 
 <a id="guia-equipe"></a>
 
@@ -1299,25 +1300,25 @@ O último dia é inclusivo. Ponto e pagamentos são preservados; outras ediçõe
 
 ## Equipe nas Obras
 
-Entender como a equipe está distribuída e o que precisa de conferência.
+Conferir a distribuição da equipe.
 
 ### Antes de começar
 
-Confira a data, a obra e a última sincronização.
+Confira obra, data e sincronização.
 
 ### Como fazer
 
 1. Consulte a distribuição por obra.
-2. Abra a pessoa ou situação para conferir lotação e captura do ponto.
-3. Verifique as divergências antes de encaminhar o tratamento ao responsável.
+2. Confira lotação e batidas.
+3. Encaminhe as divergências ao responsável.
 
 ### Como conferir se deu certo
 
-Você identificou a equipe e as situações que precisam de revisão.
+Conferência concluída.
 
 ### O que merece atenção
 
-Esta visão não cria nem encerra batidas. Ausência de registro não significa falta confirmada.
+Fotos novas vêm do OneDrive; antigas, do Supabase. Se a foto falhar, confira a conexão com o administrador; a consulta continua. Esta visão não cria nem encerra batidas. Ausência de registro não confirma falta.
 
 ### Exemplo ilustrativo
 
@@ -3265,6 +3266,32 @@ O sistema registra origem, período, contas, revisão, autor, data e comparaçã
 ### O que merece atenção
 
 Balancete já encerrado não sustenta a DRE deste fluxo: use o arquivo anterior ao encerramento. A DRE usa movimentação do período; o balanço usa saldos finais. O PL dos índices soma as contas de patrimônio ao resultado acumulado em aberto, que pode incluir períodos anteriores. Saldo inicial e final são conferidos em centavos. Conferir a aritmética não comprova por si só a cobertura integral: o responsável precisa confirmar entidade, grupos, prazos e todas as contas. Não misture empresas ou períodos. Base inconsistente pode ser guardada como rascunho, mas não pode ser conferida. Bases conferidas não podem ser editadas ou apagadas pelo fluxo. Se o ERP mudar depois, aparece aviso e a comparação registrada é preservada; importe uma revisão se necessário. Administrador ou financeiro com restrição por obra não pode acessar as bases da empresa. O arquivo é lido e normalizado em contas na base do app; não é enviado a serviços externos para interpretação. Nada é publicado automaticamente.
+
+<a id="guia-ponto_relatorios_obras"></a>
+
+## Relatórios de batidas e banco de horas por obra
+
+Consultar e exportar registros recebidos, sem alterar o ponto ou a folha.
+
+### Antes de começar
+
+Confira o período, as jornadas e as obras que seu perfil pode consultar.
+
+### Como fazer
+
+1. Em Ponto eletrônico, abra Relatórios por obra.
+2. Escolha obra, período (até 62 dias) e funcionário; use Gerar relatório.
+3. Confira Resumo do período, detalhamento diário por funcionário e Pendências e observações.
+4. Abra Auditoria das marcações e dos ajustes para conferir segundos e identificadores. Para incluí-la nos arquivos, marque Incluir anexo de auditoria na exportação.
+5. Use Exportar Excel ou Exportar PDF; na prévia, use Imprimir / salvar PDF.
+
+### Como conferir se deu certo
+
+O resumo é seguido das jornadas por funcionário. A exportação inclui todos os funcionários do filtro, mesmo os que estão em outra página da tela.
+
+### O que merece atenção
+
+Sem tipo não é transformado em entrada ou saída pela ordem: aparece Pendente de classificação, com horários originais, sem gerar horas ou débito. Períodos tratados pelo RH aparecem como Ajustado. O intervalo padrão de uma hora é identificado como presumido, sem batidas fictícias. Jornada e tolerância seguem a configuração existente. Jornadas noturnas pertencem à data de entrada e mostram as duas datas; a consulta inclui um dia de contexto de cada lado. Nos dias com várias obras, jornada e saldo não são rateados sem regra disponível. Ausência de saldo anterior e compensações aparece como Não disponível, sem saldo final consolidado. Resumo parcial soma somente jornadas válidas. O cálculo estrito deste relatório pode diferir da estimativa antiga por pares cronológicos; não altera a gestão do ponto ou a folha. Consulta incompleta, falha de atualização e datas ainda não consultadas bloqueiam exportar. Não altera pagamentos ou marcações.
 
 ## Aparência, botões e navegação
 
