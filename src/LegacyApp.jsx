@@ -1,6 +1,6 @@
 import {WorkspaceCommandBar,WorkspaceHeading} from './design-system/patterns/WorkspaceCommandBar.jsx';
 import {WorkContextStamp} from './features/workflow/WorkContextStamp.jsx';
-import {setWorkContextObra,useSyncedWorkObra} from './features/workflow/work-context.js';
+import {setWorkContextObra,useSyncedWorkObra,useWorkContextScreen} from './features/workflow/work-context.js';
 import {SaveRecoveryContext} from './features/workflow/SaveRecoveryContext.jsx';
 import {snapshotJournal,recoveryTab,snapshotChanges} from './domains/sync/snapshot-journal.js';
 import {SaveRecovery} from './domains/sync/SaveRecovery.jsx';
@@ -9361,6 +9361,8 @@ function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, update, show
   const { cols } = useBreakpoint();
   const ehAdmin=currentUser?.role==="admin";
   const obra = (data.obras||[]).find(o => o.id === obraId);
+  // Dentro da obra, o topo mostra o nome dela, sem escolha, em todas as abas.
+  useWorkContextScreen({mode:"locked",obraId,allowAll:false});
   const dadosObra=useMemo(()=>dadosDaObraIsolados(data,obraId),[data,obraId]);
   const atualizarDadosObra=useCallback(proximos=>{
     if(typeof proximos==="function"){
@@ -13355,22 +13357,26 @@ function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=20 }) {
 
 // Busca global estilo command palette (Ctrl/Cmd+K). Filtra o índice por texto,
 // agrupa por tipo, navega por teclado (setas + Enter) ou clique.
+function normalizarBusca(texto) {
+  return String(texto ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
 function BuscaGlobal({ indice, allowedTabs, onIr, onFechar }) {
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
   const inputRef = useRef(null);
   useEffect(() => { inputRef.current?.focus(); }, []);
 
-  const termo = q.trim().toLowerCase();
+  const termo = normalizarBusca(q.trim());
   const resultados = useMemo(() => {
     if (!termo) return [];
     return indice
       .filter(r => allowedTabs.includes(r.tabId))
-      .filter(r => r.rotulo.toLowerCase().includes(termo) || r.sub.toLowerCase().includes(termo))
+      .filter(r => normalizarBusca(r.rotulo).includes(termo) || normalizarBusca(r.sub).includes(termo))
       .sort((a,b) => {
         // Quem começa com o termo vem antes; telas por último.
-        const aStart = a.rotulo.toLowerCase().startsWith(termo) ? 0 : 1;
-        const bStart = b.rotulo.toLowerCase().startsWith(termo) ? 0 : 1;
+        const aStart = normalizarBusca(a.rotulo).startsWith(termo) ? 0 : 1;
+        const bStart = normalizarBusca(b.rotulo).startsWith(termo) ? 0 : 1;
         if (aStart !== bStart) return aStart - bStart;
         if ((a.tipo==="Tela") !== (b.tipo==="Tela")) return a.tipo==="Tela" ? 1 : -1;
         return a.rotulo.localeCompare(b.rotulo);
@@ -14420,7 +14426,7 @@ export default function App() {
             {/* Navegação: grupos colapsáveis. Clique no cabeçalho abre/fecha;
                 o grupo da aba atual já começa aberto. O trilho na cor do grupo
                 dá o senso de nível - filho pende do pai. */}
-            <nav style={{ flex:1, overflowY:"auto", padding:"10px 8px" }}>
+            <nav aria-label="Módulos do ERP" style={{ flex:1, overflowY:"auto", padding:"10px 8px" }}>
               {visibleGroups.map(group => {
                 const aberto = !!gruposAbertos[group.id];
                 const badge = groupBadge[group.id];
@@ -14602,7 +14608,7 @@ export default function App() {
                   </>
                 )}</>}
               </div>
-              <WorkContextStamp obras={obrasMenuEngenharia}/>
+              <WorkContextStamp obras={obrasMenuEngenharia} todasObras={data?.obras||[]}/>
             </div>
 
             {/* Usuário logado + ponto rápido */}
@@ -14668,6 +14674,21 @@ export default function App() {
           <PendingOperations key={currentUser.id} user={currentUser} data={data} dispatch={dispatchOperationalCommand}/>
           <WorkflowReturn/>
 
+          {tab === "home" && allowedTabs.some(id => id !== "home") && (
+            <nav className="erp-module-picker no-print" aria-label="Atalhos do painel">
+              <label htmlFor="erp-module-destination">Ir para uma tela</label>
+              <select id="erp-module-destination" defaultValue="" onChange={event => irPara(event.target.value)}>
+                <option value="" disabled>Selecione uma tela por módulo</option>
+                {visibleGroups.filter(group => group.tabs.some(id => id !== "home")).map(group => (
+                  <optgroup key={group.id} label={group.label}>
+                    {group.tabs.filter(id => id !== "home").map(id => (
+                      <option key={id} value={id}>{TAB_META[id]?.label || id}</option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </nav>
+          )}
           {tab === "home"   && (["engenheiro","engenheiro_auditor"].includes(currentUser?.role)
             ? <DashboardEngenheiro data={data} update={update} showToast={showToast} onTab={irPara} ultimaSync={ultimaSync} currentUser={currentUser} saveState={estadoSalvar}/>
             : <Dashboard data={data} update={update} showToast={showToast} onTab={irPara} onAbrirObra={obraId=>irPara("obras",obraId)} ultimaSync={ultimaSync} currentUser={currentUser}

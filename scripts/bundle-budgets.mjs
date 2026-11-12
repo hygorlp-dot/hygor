@@ -106,7 +106,16 @@ export const BUNDLE_BUDGETS = Object.freeze({
   // lista "em trânsito" no Estoque, linha da DRE). Medido local: +2,48 KiB
   // sobre a main da época. Somado ao teto dos comprovantes: +3 KiB.
   // Limites por chunk e de mídia permanecem iguais.
-  totalGzipBytes: 1_856 * 1024,
+  // Topo mostra a obra efetiva da tela e some onde o carimbo não vale (05/11):
+  // com a transferência e os comprovantes, o build local mediu 1.855,45 KiB,
+  // dentro do teto da main; sem acréscimo.
+  // 10/11/2026: Relatórios de batidas/banco por obra, sem novas dependências.
+  // A/B no mesmo ambiente: base 1.900.064; com relatório 1.903.849 bytes gzip
+  // (+3.785). Acréscimo limitado a 4 KiB; tetos individuais/mídia preservados.
+  // 10/11/2026: relatório compacto, classificação explícita e contexto noturno.
+  // Medido: 1.908.480 bytes gzip; +4 KiB de teto total.
+  // Sem dependências novas ou aumento dos tetos individuais e de mídia.
+  totalGzipBytes: 1_864 * 1024,
   genericJavaScriptGzipBytes: 200 * 1024,
   staticMediaTotalBytes: 4 * 1024 * 1024,
   genericStaticMediaBytes: 1 * 1024 * 1024,
