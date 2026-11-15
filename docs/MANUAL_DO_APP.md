@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 14/11/2026.
+Revisão do conteúdo: 15/11/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -2920,6 +2920,7 @@ Confira Obra dos arquivos e a pasta.
 2. Arraste um arquivo para Documentos da obra; confira título, pasta e revisão e use Salvar documento. No celular: Adicionar documento > Tipo de documento > Enviar arquivo > Selecionar arquivo. Para link, escolha Link da internet ou da nuvem.
 3. Abra o documento e use Visualizar. Nova revisão preserva as anteriores.
 4. Como administrador, use Permissões desta pasta: herde o acesso ou escolha Sem acesso, Leitura ou Leitura e edição por pessoa.
+5. Para vários documentos, abra a pasta e arraste até 20 arquivos juntos. No celular ou pelo teclado, use Adicionar arquivos e Selecionar arquivos. Confira Destino e Arquivos do lote e use Enviar arquivos uma vez. Os nomes dos arquivos viram os títulos, todos com revisão R01. Não é necessário cadastrar cada um.
 
 ### Como conferir se deu certo
 
@@ -2927,7 +2928,7 @@ Documento salvo na pasta, com histórico.
 
 ### O que merece atenção
 
-Um arquivo de até 3 MB; maiores, por link. Não arraste pastas. Só Salvar documento envia ao OneDrive; Cancelar não envia. Arrastar no formulário troca o arquivo. Subpastas herdam restrições; administradores mantêm acesso. Anexos dos módulos e links externos conservam as permissões da origem.
+Um arquivo de até 3 MB; maiores, por link. Não arraste pastas. Só Salvar documento envia ao OneDrive; Cancelar não envia. Arrastar no formulário troca o arquivo. Subpastas herdam restrições; administradores mantêm acesso. Anexos dos módulos e links externos conservam as permissões da origem. Cada arquivo continua limitado a 3 MB e aos formatos permitidos. Se algum for inválido, corrija a seleção antes de enviar. A lista mostra o andamento. O lote só aparece na pasta depois de concluir todos os envios e salvar a organização; falha mantém a lista para tentar novamente, reaproveitando envios confirmados. Documentos existentes não são substituídos: nomes iguais criam documentos separados. Cancelar não apaga arquivos já enviados ao OneDrive. Não feche nem recarregue durante uma tentativa: o lote e seu andamento ficam apenas nesta tela. Pastas somente leitura e vínculos dos módulos não aceitam envio.
 
 <a id="guia-arquivos_revisoes"></a>
 

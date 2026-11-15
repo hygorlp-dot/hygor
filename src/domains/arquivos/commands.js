@@ -1,6 +1,7 @@
-import { DEFAULT_FOLDERS, DEFAULT_PROJECT_FOLDERS, sameFolderName, fileUrl, FILE_MAX_BYTES, FILE_EXTENSIONS, folderPath } from './model.js';
+import { DEFAULT_FOLDERS, DEFAULT_PROJECT_FOLDERS, sameFolderName, fileUrl, FILE_MAX_BYTES, FILE_BATCH_MAX, FILE_EXTENSIONS, folderPath } from './model.js';
 import { folderAccess } from './access.js';
-export const FILE_COMMAND = Object.freeze({ FOLDER_SAVED:'ARQUIVOS_PASTA_SALVA', FOLDER_ACCESS_CHANGED:'ARQUIVOS_PERMISSAO_ALTERADA', TEMPLATE_APPLIED:'ARQUIVOS_MODELO_APLICADO', DOCUMENT_ADDED:'ARQUIVOS_DOCUMENTO_ADICIONADO', REVISION_ADDED:'ARQUIVOS_REVISAO_ADICIONADA', DOCUMENT_MOVED:'ARQUIVOS_DOCUMENTO_MOVIDO' });
+export const FILE_COMMAND = Object.freeze({ FOLDER_SAVED:'ARQUIVOS_PASTA_SALVA', FOLDER_ACCESS_CHANGED:'ARQUIVOS_PERMISSAO_ALTERADA', TEMPLATE_APPLIED:'ARQUIVOS_MODELO_APLICADO', DOCUMENT_ADDED:'ARQUIVOS_DOCUMENTO_ADICIONADO', DOCUMENTS_ADDED:'ARQUIVOS_LOTE_ADICIONADO', REVISION_ADDED:'ARQUIVOS_REVISAO_ADICIONADA', DOCUMENT_MOVED:'ARQUIVOS_DOCUMENTO_MOVIDO' });
+export const FILE_BATCH_COMMAND = FILE_COMMAND.DOCUMENTS_ADDED;
 export const FILE_COMMAND_TYPES = new Set(Object.values(FILE_COMMAND));
 export const FILE_ROLES = ['admin','engenheiro','engenheiro_auditor','compras','financeiro','rh','comercial'];
 const text = (value, max=200) => String(value || '').trim().slice(0,max);
@@ -22,7 +23,19 @@ export function applyFileCommand(data, command, now) {
   const parentId=text(p.parentId), folderId=text(p.folderId);
   const folderExists=id=>!id||cabinet.folders.some(item=>item.id===id);
   let detail='';
-  if (command.type===FILE_COMMAND.FOLDER_ACCESS_CHANGED) {
+  if (command.type===FILE_BATCH_COMMAND) {
+    const documents=p.documents;
+    if(!Array.isArray(documents)||!documents.length||documents.length>FILE_BATCH_MAX||documents.some(item=>!item||typeof item!=='object'||Array.isArray(item)))return fail('Envie de 1 a 20 arquivos.');
+    if(new Set(documents.map(item=>text(item.id))).size!==documents.length||new Set(documents.map(item=>text(item.revisionId))).size!==documents.length)return fail('Identificações repetidas no lote.');
+    let staged=data,version=cabinet.version;
+    for(const item of documents){
+      const result=applyFileCommand(staged,{...command,type:FILE_COMMAND.DOCUMENT_ADDED,expectedVersion:version++,idempotencyKey:`${command.idempotencyKey}:${version}`,payload:{...item,id:text(item.id),revisionId:text(item.revisionId),obraId:p.obraId,folderId,kind:'file'}},now);
+      if(!result.ok)return fail(result.reason);
+      staged=result.data;
+    }
+    cabinet.documents=staged.workFileCabinets.find(item=>item.obraId===p.obraId).documents;
+    detail=`Lote criado: ${documents.length} documentos`;
+  } else if (command.type===FILE_COMMAND.FOLDER_ACCESS_CHANGED) {
     if(command.actorRole!=='admin'||!existingFolder)return fail('Somente o administrador pode alterar permissões de uma pasta existente.');
     const access=p.access||{},readers=access.readers,editors=access.editors;
     if(typeof access.restricted!=='boolean'||!Array.isArray(readers)||!Array.isArray(editors)||new Set(readers).size!==readers.length||new Set(editors).size!==editors.length||editors.some(id=>!readers.includes(id)))return fail('Defina leitores e editores válidos; todo editor deve poder ler.');

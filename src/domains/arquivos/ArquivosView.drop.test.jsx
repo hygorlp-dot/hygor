@@ -24,10 +24,32 @@ it('soltar arquivo abre cadastro na pasta atual sem enviar ou gravar automaticam
   await act(async()=>{el.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await vi.waitFor(()=>expect(dispatch).toHaveBeenCalledTimes(1));});
   expect(enviarArquivoOneDrive).toHaveBeenCalledTimes(1);expect(dispatch.mock.calls[0][0].payload).toMatchObject({folderId:'contrato',name:'contrato.pdf',kind:'file',fileName:'contrato.pdf',obraId:'w'});
 });
-it('bloqueia vários arquivos, extensão inválida e arquivo grande sem perder o contexto',()=>{
-  mount();for(const files of [[new File(['x'],'a.pdf'),new File(['y'],'b.pdf')],[new File(['x'],'a.exe')],[new File([new Uint8Array(3*1024*1024+1)],'a.pdf')]]){drop(files);expect(el.querySelector('form')).toBeNull();expect(el.querySelector('[role="alert"]')).not.toBeNull();}expect(dispatch).not.toHaveBeenCalled();
+it('bloqueia extensão inválida e arquivo grande sem perder o contexto',()=>{
+  mount();for(const files of [[new File(['x'],'a.exe')],[new File([new Uint8Array(3*1024*1024+1)],'a.pdf')]]){drop(files);expect(el.querySelector('form')).toBeNull();expect(el.querySelector('[role="alert"]')).not.toBeNull();}expect(dispatch).not.toHaveBeenCalled();
 });
 it('respeita pasta somente leitura',()=>{
   data.workFileCabinets[0].folders[0].access={restricted:true,readers:['eng'],editors:[]};mount({id:'eng',role:'engenheiro',obraId:'w'});act(()=>find('CONTRATO').click());drop([new File(['x'],'a.pdf')]);expect(el.querySelector('form')).toBeNull();expect(dispatch).not.toHaveBeenCalled();expect(el.textContent).toContain('permissão');
 });
 it('cancelar após arrastar não faz upload',()=>{mount();drop([new File(['x'],'a.pdf')]);act(()=>find('Cancelar').click());expect(el.querySelector('form')).toBeNull();expect(enviarArquivoOneDrive).not.toHaveBeenCalled();});
+
+it('lote envia vários arquivos com uma confirmação e retoma sem repetir envios confirmados',async()=>{
+ mount();act(()=>find('CONTRATO').click());const files=[new File(['a'],'a.pdf'),new File(['b'],'b.pdf')];drop(files);
+ expect(el.textContent).toContain('Adicionar arquivos em lote');expect(dispatch).not.toHaveBeenCalled();
+ enviarArquivoOneDrive.mockResolvedValueOnce({ok:true,url:'https://example.org/a.pdf',item:{id:'a'}}).mockResolvedValueOnce({ok:false,error:'OneDrive indisponível'}).mockResolvedValueOnce({ok:true,url:'https://example.org/b.pdf',item:{id:'b'}});
+ await act(async()=>{find('Enviar arquivos').click();await vi.waitFor(()=>expect(enviarArquivoOneDrive).toHaveBeenCalledTimes(2));});
+ expect(dispatch).not.toHaveBeenCalled();expect(enviarArquivoOneDrive).toHaveBeenCalledTimes(2);
+ await act(async()=>{find('Enviar arquivos').click();await vi.waitFor(()=>expect(dispatch).toHaveBeenCalledTimes(1));});
+ expect(enviarArquivoOneDrive).toHaveBeenCalledTimes(3);expect(dispatch.mock.calls[0][0]).toMatchObject({type:'ARQUIVOS_LOTE_ADICIONADO',expectedVersion:0,payload:{obraId:'w',folderId:'contrato'}});
+ expect(dispatch.mock.calls[0][0].payload.documents.map(d=>d.name)).toEqual(['a.pdf','b.pdf']);
+});
+it('cancelar um lote antes de enviar não altera documentos',()=>{mount();drop([new File(['x'],'a.pdf'),new File(['y'],'b.pdf')]);act(()=>find('Cancelar').click());expect(dispatch).not.toHaveBeenCalled();expect(enviarArquivoOneDrive).not.toHaveBeenCalled();});
+
+it('resposta de gravação perdida permite repetir o mesmo lote após atualizar a versão',async()=>{
+ mount();drop([new File(['a'],'a.pdf'),new File(['b'],'b.pdf')]);
+ enviarArquivoOneDrive.mockResolvedValue({ok:true,url:'https://example.org/file.pdf',item:{id:'stored'}});
+ dispatch.mockResolvedValueOnce({ok:false,reason:'Resposta perdida'}).mockResolvedValueOnce({ok:true});
+ await act(async()=>{find('Enviar arquivos').click();await vi.waitFor(()=>expect(dispatch).toHaveBeenCalledTimes(1));});
+ const first=dispatch.mock.calls[0][0];data={...data,workFileCabinets:[{...data.workFileCabinets[0],version:1}]};mount();
+ await act(async()=>{find('Enviar arquivos').click();await vi.waitFor(()=>expect(dispatch).toHaveBeenCalledTimes(2));});
+ expect(enviarArquivoOneDrive).toHaveBeenCalledTimes(2);expect(dispatch.mock.calls[1][0].idempotencyKey).toBe(first.idempotencyKey);expect(dispatch.mock.calls[1][0].expectedVersion).toBe(1);expect(dispatch.mock.calls[1][0].payload.documents).toEqual(first.payload.documents);
+});

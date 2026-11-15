@@ -1,4 +1,5 @@
 export const FILE_MAX_BYTES = 3 * 1024 * 1024;
+export const FILE_BATCH_MAX = 20;
 export const FILE_EXTENSIONS = ['pdf','png','jpg','jpeg','webp','gif','txt','csv','doc','docx','xls','xlsx','ppt','pptx','dwg','dxf','rvt','rfa','ifc','zip'];
 export const FILE_ACCEPT = FILE_EXTENSIONS.map(ext => `.${ext}`).join(',');
 export const fileMime = name => ({pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif',txt:'text/plain',csv:'text/csv',zip:'application/zip'}[String(name).split('.').pop().toLowerCase()]||'application/octet-stream');
