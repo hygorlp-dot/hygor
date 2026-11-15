@@ -141,6 +141,7 @@ Conteúdo gerado de `src/features/help/help-content.js`, a mesma fonte da ajuda 
 - [Previsões · Indicadores contábeis](#guia-fin_previsoes_accounting)
 - [Previsões · Bases contábeis e conferência](#guia-fin_previsoes_accounting_base)
 - [Relatórios de batidas e banco de horas por obra](#guia-ponto_relatorios_obras)
+- [Arquivos · Exclusão e lixeira](#guia-arquivos_exclusao)
 
 <a id="guia-fin_previsoes"></a>
 
@@ -2921,6 +2922,7 @@ Confira Obra dos arquivos e a pasta.
 3. Abra o documento e use Visualizar. Nova revisão preserva as anteriores.
 4. Como administrador, use Permissões desta pasta: herde o acesso ou escolha Sem acesso, Leitura ou Leitura e edição por pessoa.
 5. Para vários documentos, abra a pasta e arraste até 20 arquivos juntos. No celular ou pelo teclado, use Adicionar arquivos e Selecionar arquivos. Confira Destino e Arquivos do lote e use Enviar arquivos uma vez. Os nomes dos arquivos viram os títulos, todos com revisão R01. Não é necessário cadastrar cada um.
+6. Para excluir, abra o documento da central e use Excluir documento. Confira o nome, a obra, a pasta e a quantidade de revisões. Cancelar fecha a confirmação sem iniciar a exclusão; Excluir documento confirma todas as revisões. Os arquivos vão para a lixeira do OneDrive, os links externos saem apenas da central e o histórico permanece.
 
 ### Como conferir se deu certo
 
@@ -2928,7 +2930,7 @@ Documento salvo na pasta, com histórico.
 
 ### O que merece atenção
 
-Um arquivo de até 3 MB; maiores, por link. Não arraste pastas. Só Salvar documento envia ao OneDrive; Cancelar não envia. Arrastar no formulário troca o arquivo. Subpastas herdam restrições; administradores mantêm acesso. Anexos dos módulos e links externos conservam as permissões da origem. Cada arquivo continua limitado a 3 MB e aos formatos permitidos. Se algum for inválido, corrija a seleção antes de enviar. A lista mostra o andamento. O lote só aparece na pasta depois de concluir todos os envios e salvar a organização; falha mantém a lista para tentar novamente, reaproveitando envios confirmados. Documentos existentes não são substituídos: nomes iguais criam documentos separados. Cancelar não apaga arquivos já enviados ao OneDrive. Não feche nem recarregue durante uma tentativa: o lote e seu andamento ficam apenas nesta tela. Pastas somente leitura e vínculos dos módulos não aceitam envio.
+Um arquivo de até 3 MB; maiores, por link. Não arraste pastas. Só Salvar documento envia ao OneDrive; Cancelar não envia. Arrastar no formulário troca o arquivo. Subpastas herdam restrições; administradores mantêm acesso. Anexos dos módulos e links externos conservam as permissões da origem. Cada arquivo continua limitado a 3 MB e aos formatos permitidos. Se algum for inválido, corrija a seleção antes de enviar. A lista mostra o andamento. O lote só aparece na pasta depois de concluir todos os envios e salvar a organização; falha mantém a lista para tentar novamente, reaproveitando envios confirmados. Documentos existentes não são substituídos: nomes iguais criam documentos separados. Cancelar não apaga arquivos já enviados ao OneDrive. Não feche nem recarregue durante uma tentativa: o lote e seu andamento ficam apenas nesta tela. Pastas somente leitura e vínculos dos módulos não aceitam envio. A exclusão exige a mesma permissão de edição da pasta. Vínculos dos módulos e documentos preservados em contratos comerciais não podem ser excluídos por aqui. Uma revisão compartilhada com outro documento ou módulo bloqueia o envio à lixeira. Arquivo antigo sem identificação segura precisa de conferência. Se houver falha, o documento fica com Exclusão pendente; algumas revisões podem já estar na lixeira. Use Concluir exclusão, inclusive após recarregar. Cancelar a confirmação de uma pendência apenas fecha a janela; não desfaz arquivos já enviados. O documento sai da lista somente após confirmar todas as revisões. A conexão com o OneDrive pode precisar ser renovada pelo administrador. Recuperar um arquivo na lixeira não restaura seu cadastro na central. A ação não altera contratos, despesas, estoque, custo no DRE ou pagamentos.
 
 <a id="guia-arquivos_revisoes"></a>
 
@@ -3289,6 +3291,31 @@ O resumo é seguido das jornadas por funcionário. A exportação inclui todos o
 ### O que merece atenção
 
 Sem tipo não é transformado em entrada ou saída pela ordem: aparece Pendente de classificação, com horários originais, sem gerar horas ou débito. Períodos tratados pelo RH aparecem como Ajustado. O intervalo padrão de uma hora é identificado como presumido, sem batidas fictícias. Jornada e tolerância seguem a configuração existente. Jornadas noturnas pertencem à data de entrada e mostram as duas datas; a consulta inclui um dia de contexto de cada lado. Nos dias com várias obras, jornada e saldo não são rateados sem regra disponível. Ausência de saldo anterior e compensações aparece como Não disponível, sem saldo final consolidado. Resumo parcial soma somente jornadas válidas. O cálculo estrito deste relatório pode diferir da estimativa antiga por pares cronológicos; não altera a gestão do ponto ou a folha. Consulta incompleta, falha de atualização e datas ainda não consultadas bloqueiam exportar. Não altera pagamentos ou marcações.
+
+<a id="guia-arquivos_exclusao"></a>
+
+## Arquivos · Exclusão e lixeira
+
+Excluir um documento da central e enviar todos os arquivos das suas revisões à lixeira do OneDrive, mantendo o histórico.
+
+### Antes de começar
+
+Confira a obra, a pasta, o documento e todas as revisões. É necessário ter permissão de edição. Documentos dos módulos e documentos preservados em contratos comerciais exigem tratar o vínculo na origem.
+
+### Como fazer
+
+1. Abra o documento da central e use Excluir documento.
+2. Na confirmação, confira o nome, a obra, a pasta e a quantidade de revisões. Cancelar fecha sem iniciar; Excluir documento confirma todas as revisões.
+3. Aguarde a confirmação. Se aparecer Exclusão pendente, use Concluir exclusão; essa ação também está disponível após recarregar.
+4. Consulte Histórico de organização da obra para verificar quem solicitou e concluiu a exclusão.
+
+### Como conferir se deu certo
+
+O documento sai da lista após a confirmação de todas as revisões. O histórico e os demais documentos permanecem.
+
+### O que merece atenção
+
+Falha pode deixar parte dos arquivos na lixeira. Cancelar uma confirmação pendente apenas fecha a janela. Links externos são removidos apenas da central. Revisão compartilhada ou sem identificação segura bloqueia a exclusão; confira a origem. Recuperar um arquivo na lixeira do OneDrive não restaura seu cadastro na central. A operação não altera contratos, despesas, estoque, custo reconhecido ou pagamentos.
 
 ## Aparência, botões e navegação
 

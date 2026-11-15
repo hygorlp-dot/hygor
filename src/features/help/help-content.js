@@ -300,6 +300,13 @@ HELP_GUIDES.push(guide('ponto_relatorios_obras','Relatórios de batidas e banco 
  'Em Ponto eletrônico, abra Relatórios por obra.|Escolha obra, período (até 62 dias) e funcionário; use Gerar relatório.|Confira Resumo do período, detalhamento diário por funcionário e Pendências e observações.|Abra Auditoria das marcações e dos ajustes para conferir segundos e identificadores. Para incluí-la nos arquivos, marque Incluir anexo de auditoria na exportação.|Use Exportar Excel ou Exportar PDF; na prévia, use Imprimir / salvar PDF.',
  'O resumo é seguido das jornadas por funcionário. A exportação inclui todos os funcionários do filtro, mesmo os que estão em outra página da tela.',
  'Sem tipo não é transformado em entrada ou saída pela ordem: aparece Pendente de classificação, com horários originais, sem gerar horas ou débito. Períodos tratados pelo RH aparecem como Ajustado. O intervalo padrão de uma hora é identificado como presumido, sem batidas fictícias. Jornada e tolerância seguem a configuração existente. Jornadas noturnas pertencem à data de entrada e mostram as duas datas; a consulta inclui um dia de contexto de cada lado. Nos dias com várias obras, jornada e saldo não são rateados sem regra disponível. Ausência de saldo anterior e compensações aparece como Não disponível, sem saldo final consolidado. Resumo parcial soma somente jornadas válidas. O cálculo estrito deste relatório pode diferir da estimativa antiga por pares cronológicos; não altera a gestão do ponto ou a folha. Consulta incompleta, falha de atualização e datas ainda não consultadas bloqueiam exportar. Não altera pagamentos ou marcações.'));
+HELP_GUIDES.push(guide('arquivos_exclusao','Arquivos · Exclusão e lixeira',
+ 'Excluir um documento da central e enviar todos os arquivos das suas revisões à lixeira do OneDrive, mantendo o histórico.',
+ 'Confira a obra, a pasta, o documento e todas as revisões. É necessário ter permissão de edição. Documentos dos módulos e documentos preservados em contratos comerciais exigem tratar o vínculo na origem.',
+ ['Abra o documento da central e use Excluir documento.','Na confirmação, confira o nome, a obra, a pasta e a quantidade de revisões. Cancelar fecha sem iniciar; Excluir documento confirma todas as revisões.','Aguarde a confirmação. Se aparecer Exclusão pendente, use Concluir exclusão; essa ação também está disponível após recarregar.','Consulte Histórico de organização da obra para verificar quem solicitou e concluiu a exclusão.'],
+ 'O documento sai da lista após a confirmação de todas as revisões. O histórico e os demais documentos permanecem.',
+ 'Falha pode deixar parte dos arquivos na lixeira. Cancelar uma confirmação pendente apenas fecha a janela. Links externos são removidos apenas da central. Revisão compartilhada ou sem identificação segura bloqueia a exclusão; confira a origem. Recuperar um arquivo na lixeira do OneDrive não restaura seu cadastro na central. A operação não altera contratos, despesas, estoque, custo reconhecido ou pagamentos.'));
+
 export const HELP_BY_ID = Object.fromEntries(HELP_GUIDES.map(item=>[item.id,item]));
 
 // Envio de arquivos em lote — 15/11/2026.
@@ -308,5 +315,14 @@ export const HELP_BY_ID = Object.fromEntries(HELP_GUIDES.map(item=>[item.id,item
  if(topic){
   topic.steps.push('Para vários documentos, abra a pasta e arraste até 20 arquivos juntos. No celular ou pelo teclado, use Adicionar arquivos e Selecionar arquivos. Confira Destino e Arquivos do lote e use Enviar arquivos uma vez. Os nomes dos arquivos viram os títulos, todos com revisão R01. Não é necessário cadastrar cada um.');
   topic.attention+=' Cada arquivo continua limitado a 3 MB e aos formatos permitidos. Se algum for inválido, corrija a seleção antes de enviar. A lista mostra o andamento. O lote só aparece na pasta depois de concluir todos os envios e salvar a organização; falha mantém a lista para tentar novamente, reaproveitando envios confirmados. Documentos existentes não são substituídos: nomes iguais criam documentos separados. Cancelar não apaga arquivos já enviados ao OneDrive. Não feche nem recarregue durante uma tentativa: o lote e seu andamento ficam apenas nesta tela. Pastas somente leitura e vínculos dos módulos não aceitam envio.';
+ }
+}
+
+// Exclusao com lixeira e retomada — 15/11/2026.
+{
+ const topic=HELP_GUIDES.find(item=>item.id==='arquivos');
+ if(topic){
+  topic.steps.push('Para excluir, abra o documento da central e use Excluir documento. Confira o nome, a obra, a pasta e a quantidade de revisões. Cancelar fecha a confirmação sem iniciar a exclusão; Excluir documento confirma todas as revisões. Os arquivos vão para a lixeira do OneDrive, os links externos saem apenas da central e o histórico permanece.');
+  topic.attention+=' A exclusão exige a mesma permissão de edição da pasta. Vínculos dos módulos e documentos preservados em contratos comerciais não podem ser excluídos por aqui. Uma revisão compartilhada com outro documento ou módulo bloqueia o envio à lixeira. Arquivo antigo sem identificação segura precisa de conferência. Se houver falha, o documento fica com Exclusão pendente; algumas revisões podem já estar na lixeira. Use Concluir exclusão, inclusive após recarregar. Cancelar a confirmação de uma pendência apenas fecha a janela; não desfaz arquivos já enviados. O documento sai da lista somente após confirmar todas as revisões. A conexão com o OneDrive pode precisar ser renovada pelo administrador. Recuperar um arquivo na lixeira não restaura seu cadastro na central. A ação não altera contratos, despesas, estoque, custo no DRE ou pagamentos.';
  }
 }

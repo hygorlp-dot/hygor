@@ -621,6 +621,7 @@ const chamarOneDrive = async (action, payload = {}) => {
   if(!json)return respostaInvalida(r);
   return { ok:r.ok, status:r.status, ...json };
 };
+export const excluirDocumentoOneDrive = payload => chamarOneDrive('trash-document',payload);
 export const statusOneDrive = () => chamarOneDrive("status");
 export const criarEstruturaOneDrive = obraName => chamarOneDrive("create-workspace", { obraName });
 export const sincronizarEstruturasOneDrive = obras => chamarOneDrive("sync-workspaces", { obras });

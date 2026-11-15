@@ -1,6 +1,7 @@
+import {documentTrashReferences,revisionReference,referenceKey,trashProofMatches,hasPreservedDocumentLink} from './trash.js';
 import { DEFAULT_FOLDERS, DEFAULT_PROJECT_FOLDERS, sameFolderName, fileUrl, FILE_MAX_BYTES, FILE_BATCH_MAX, FILE_EXTENSIONS, folderPath } from './model.js';
 import { folderAccess } from './access.js';
-export const FILE_COMMAND = Object.freeze({ FOLDER_SAVED:'ARQUIVOS_PASTA_SALVA', FOLDER_ACCESS_CHANGED:'ARQUIVOS_PERMISSAO_ALTERADA', TEMPLATE_APPLIED:'ARQUIVOS_MODELO_APLICADO', DOCUMENT_ADDED:'ARQUIVOS_DOCUMENTO_ADICIONADO', DOCUMENTS_ADDED:'ARQUIVOS_LOTE_ADICIONADO', REVISION_ADDED:'ARQUIVOS_REVISAO_ADICIONADA', DOCUMENT_MOVED:'ARQUIVOS_DOCUMENTO_MOVIDO' });
+export const FILE_COMMAND = Object.freeze({ FOLDER_SAVED:'ARQUIVOS_PASTA_SALVA', FOLDER_ACCESS_CHANGED:'ARQUIVOS_PERMISSAO_ALTERADA', TEMPLATE_APPLIED:'ARQUIVOS_MODELO_APLICADO', DOCUMENT_ADDED:'ARQUIVOS_DOCUMENTO_ADICIONADO', DOCUMENTS_ADDED:'ARQUIVOS_LOTE_ADICIONADO', REVISION_ADDED:'ARQUIVOS_REVISAO_ADICIONADA', DOCUMENT_MOVED:'ARQUIVOS_DOCUMENTO_MOVIDO', DOCUMENT_TRASH_REQUESTED:'ARQUIVOS_EXCLUSAO_SOLICITADA', DOCUMENT_TRASH_COMPLETED:'ARQUIVOS_EXCLUSAO_CONCLUIDA' });
 export const FILE_BATCH_COMMAND = FILE_COMMAND.DOCUMENTS_ADDED;
 export const FILE_COMMAND_TYPES = new Set(Object.values(FILE_COMMAND));
 export const FILE_ROLES = ['admin','engenheiro','engenheiro_auditor','compras','financeiro','rh','comercial'];
@@ -23,7 +24,21 @@ export function applyFileCommand(data, command, now) {
   const parentId=text(p.parentId), folderId=text(p.folderId);
   const folderExists=id=>!id||cabinet.folders.some(item=>item.id===id);
   let detail='';
-  if (command.type===FILE_BATCH_COMMAND) {
+  if(existingDocument?.deletedAt)return fail('Este documento já foi excluído. Atualize a tela.');
+  if(existingDocument?.trash&&![FILE_COMMAND.DOCUMENT_TRASH_REQUESTED,FILE_COMMAND.DOCUMENT_TRASH_COMPLETED].includes(command.type))return fail('Este documento tem uma exclusão pendente. Conclua a exclusão antes de alterar.');
+  if(command.type===FILE_COMMAND.DOCUMENT_TRASH_REQUESTED) {
+    if(hasPreservedDocumentLink(data,p.obraId,p.id))return fail('Este documento está preservado em um contrato comercial. Confira o vínculo no módulo de origem.');
+    if(!existingDocument)return fail('Documento não encontrado nesta central. Os vínculos dos módulos são somente leitura.');
+    if(!/^[a-zA-Z0-9_-]{16,200}$/.test(String(p.operationId||'')))return fail('Identificação da exclusão inválida.');
+    if(existingDocument.trash)return existingDocument.trash.operationId===p.operationId?{ok:true,idempotent:true,data,entityId:p.obraId}:fail('Já existe uma exclusão pendente para este documento. Atualize a tela.');
+    try{documentTrashReferences(existingDocument);}catch(error){return fail(error.message);}
+    cabinet.documents=cabinet.documents.map(item=>item.id===p.id?{...item,trash:{operationId:p.operationId,requestedAt:now,requestedBy:command.actorId},updatedAt:now}:item);
+    detail=`Exclusão solicitada: ${existingDocument.name} · ${existingDocument.revisions.length} ${existingDocument.revisions.length===1?'revisão':'revisões'}`;
+  } else if(command.type===FILE_COMMAND.DOCUMENT_TRASH_COMPLETED) {
+    if(!existingDocument?.trash||!trashProofMatches(command.fileTrashProof,existingDocument,p.obraId,command.actorId,now))return fail('O servidor não confirmou o envio de todas as revisões à lixeira. Tente concluir a exclusão novamente.');
+    cabinet.documents=cabinet.documents.map(item=>item.id===p.id?{...item,deletedAt:now,deletedBy:command.actorId,trash:{...item.trash,completedAt:now},updatedAt:now}:item);
+    detail=`Documento excluído: ${existingDocument.name} · ${existingDocument.revisions.length} ${existingDocument.revisions.length===1?'revisão':'revisões'} · arquivos enviados à lixeira do OneDrive; links externos preservados`;
+  } else if (command.type===FILE_BATCH_COMMAND) {
     const documents=p.documents;
     if(!Array.isArray(documents)||!documents.length||documents.length>FILE_BATCH_MAX||documents.some(item=>!item||typeof item!=='object'||Array.isArray(item)))return fail('Envie de 1 a 20 arquivos.');
     if(new Set(documents.map(item=>text(item.id))).size!==documents.length||new Set(documents.map(item=>text(item.revisionId))).size!==documents.length)return fail('Identificações repetidas no lote.');
@@ -78,6 +93,8 @@ export function applyFileCommand(data, command, now) {
       if (existing?.revisions.some(item=>item.label.toLowerCase()===label.toLowerCase())) return fail('Esta identificação de revisão já existe. Use uma nova revisão.');
       if (existing?.revisions.some(item=>item.id===p.revisionId)) return fail('Esta revisão já existe. Atualize a tela.');
       if (command.type===FILE_COMMAND.DOCUMENT_ADDED&&existing) return fail('Este documento já existe. Atualize a tela.');
+      const incoming=revisionReference(p);
+      if(incoming&&cabinets.some(c=>(c.documents||[]).some(doc=>doc.trash&&(doc.revisions||[]).some(rev=>{const ref=revisionReference(rev);return ref&&referenceKey(ref)===referenceKey(incoming);}))))return fail('Este arquivo pertence a um documento em exclusão. Envie um novo arquivo.');
       const revision={id:text(p.revisionId),label,note,url,kind,size:kind==='file'?p.size:0,fileName:kind==='file'?text(p.fileName):'',mime:text(p.mime),driveId:text(p.driveId),itemId:text(p.itemId),createdAt:now,createdById:command.actorId,createdByName:text(command.actorName)};
       const document=existing?{...existing,revisions:[...existing.revisions,revision],updatedAt:now}:{id:text(p.id),name,folderId,createdAt:now,updatedAt:now,revisions:[revision]};
       cabinet.documents=existing?cabinet.documents.map(item=>item.id===p.id?document:item):[...cabinet.documents,document]; detail=`${existing?'Nova revisão':'Documento criado'}: ${document.name} · ${label}`;
