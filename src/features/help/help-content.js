@@ -326,3 +326,18 @@ export const HELP_BY_ID = Object.fromEntries(HELP_GUIDES.map(item=>[item.id,item
   topic.attention+=' A exclusão exige a mesma permissão de edição da pasta. Vínculos dos módulos e documentos preservados em contratos comerciais não podem ser excluídos por aqui. Uma revisão compartilhada com outro documento ou módulo bloqueia o envio à lixeira. Arquivo antigo sem identificação segura precisa de conferência. Se houver falha, o documento fica com Exclusão pendente; algumas revisões podem já estar na lixeira. Use Concluir exclusão, inclusive após recarregar. Cancelar a confirmação de uma pendência apenas fecha a janela; não desfaz arquivos já enviados. O documento sai da lista somente após confirmar todas as revisões. A conexão com o OneDrive pode precisar ser renovada pelo administrador. Recuperar um arquivo na lixeira não restaura seu cadastro na central. A ação não altera contratos, despesas, estoque, custo no DRE ou pagamentos.';
  }
 }
+
+// Jornada do operador: contexto de obra e ações explícitas — 15/11/2026.
+for (const [id, step] of Object.entries({
+ obra_geral:'Nos atalhos da visão geral, Abrir Medições a faturar consulta cobranças do cliente. Em Obra → Medição física, acompanhe o avanço dos serviços. Ao escolher um grupo do menu, sua primeira tela abre imediatamente.',
+ med:'Use Buscar serviço da medição para localizar um serviço sem alterar os demais. Evolução por valor pondera o valor dos serviços; sem valores vinculados, mostra Sem base de valor. No Planejamento, a média pondera a duração. O avanço oficial depende dos boletins técnicos aprovados; informar percentuais não substitui essa aprovação.',
+ plan:'Evolução informada acompanha os percentuais do planejamento. O avanço oficial depende de boletins técnicos aprovados, disponíveis em Medição física. Abra Escala, calendário e colunas quando precisar ajustar a visualização.',
+ medicoes:'Confira Obra das medições no início. Abra Cobranças próximas e vencidas para consultar a fila geral. Registrar recebimento abre a conferência; só conclua após verificar a origem financeira e a data. Essa tela trata cobranças do cliente; avanço físico e medições de terceirizados são fluxos separados.',
+ arquivos:'A central acompanha a obra escolhida nas telas vinculadas, dentro das suas permissões. Pastas do OneDrive mostra a organização física; Abrir central de documentos retorna aos documentos com revisões e permissões. Marque as caixas para selecionar vários documentos; tocar no nome abre os detalhes.',
+ terc:'No celular, a consulta começa pela lista de contratos. Use os filtros de contratos também no Kanban. Abra Aprovações pendentes para revisar a fila. Saldo das etapas usa os valores das etapas cadastradas; se houver divergência com o contrato, confira a origem antes de corrigir o cadastro.',
+ equipe_obras:'A visão inicial oculta obras sem funcionários no recorte consultado. Abra Obras vazias neste filtro e use Mostrar obras vazias para incluí-las. Os funcionários sem registro continuam na consulta de ausências; ausência de batida não confirma falta.'
+})) {
+ const topic=HELP_GUIDES.find(item=>item.id===id);
+ if(topic)topic.steps.push(step);
+}
+HELP_INTERFACE_GUIDE.push(['Consultar cuidados da ajuda','Na ajuda da tela, abra Cuidados, permissões e recuperação para conferir restrições e como retomar uma tentativa. Abrir ou fechar essa orientação preserva a tela e não grava registros.']);

@@ -8,6 +8,7 @@ export default defineConfig(({mode})=>mergeConfig({
   plugins: [react(),sharedSinapiWorker()],
   // EvidÃªncias e builds locais nÃ£o sÃ£o fontes da aplicaÃ§Ã£o. ObservÃ¡-los
   // dispara recargas contÃ­nuas enquanto outras verificaÃ§Ãµes estÃ£o rodando.
+  optimizeDeps: {entries:["index.html"]},
   server: {
     watch: {ignored: ["**/artifacts/**", "**/analises/**", "**/.impeccable/**", "**/test-results*/**", "**/playwright-report/**", "**/output/**"]},
   },

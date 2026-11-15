@@ -1,3 +1,4 @@
+import {TaskDisclosure} from '../../../design-system/patterns/TaskDisclosure.jsx';
 import ApprovedBaselinePanel from './ApprovedBaselinePanel.jsx';
 import {ChoiceControl} from '../../../design-system/primitives/ChoiceControl.jsx';
 import {Input as StandardInput} from '../../../components/ui/input.jsx';
@@ -861,7 +862,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
         {!obraIdFixo&&<div style={{ flex: 1, minWidth: 180 }}>
           <Sel label="Obra" value={obraId} onChange={setObraId} options={obrasComOrc.map(obra=>({v:obra.id,l:obra.name}))}/>
         </div>}
-        <div role="group" aria-label="Escala e opções do cronograma" style={{ display: "flex", gap: "var(--arcd-space-1)", alignItems: "center", flexWrap:"wrap" }}>
+<TaskDisclosure summary="Escala, calendário e colunas">        <div role="group" aria-label="Escala e opções do cronograma" style={{ display: "flex", gap: "var(--arcd-space-1)", alignItems: "center", flexWrap:"wrap" }}>
           {["dia", "semana", "mes"].map(z => (
             <Button key={z} variant="secondary" aria-pressed={zoom===z} onClick={() => setZoom(z)}>{{dia:"Dia",semana:"Semana",mes:"Mês"}[z]}</Button>
           ))}
@@ -894,19 +895,21 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
             )}
           </div>
         </div>
+</TaskDisclosure>
       </div>
       {orc&&planejamentoOrcamento.source!=="baseline"&&<div style={{
         padding:"var(--arcd-space-2) var(--arcd-space-3)",borderRadius:8,border:"1px solid color-mix(in srgb, var(--arcd-warning-text) 33%, transparent)",
         background:"color-mix(in srgb, var(--arcd-warning-text) 5%, transparent)",color:"var(--arcd-text-primary)",fontSize:"var(--arcd-type-label)",lineHeight:"var(--arcd-line-height-normal)",
       }}>
         <b style={{color:"var(--arcd-warning-text)"}}>Planejamento sobre orçamento em rascunho.</b>{" "}
-        Etapas, custos e datas são preliminares. A aprovação financeira continua exigindo uma baseline explícita.
+        Etapas, custos e datas são preliminares. A aprovação financeira exige uma linha de base aprovada (a versão do orçamento aceita para controle).
       </div>}
 
+      <p>Evolução informada: média dos percentuais ponderada pela duração das tarefas. Na Medição física, o total pondera os valores dos serviços. O avanço oficial depende do boletim técnico aprovado.</p>
       <ApprovedBaselinePanel key={obraId} data={data} obraId={obraId} currentUser={currentUser} dispatchCommand={dispatchCommand}/>
       {/* Resumo financeiro: o elo com o orcamento */}
       <div className="planning-summary" style={{ display: "grid", gridTemplateColumns: cols(2, 4, 4), gap: "var(--arcd-space-2)" }}>
-        <MiniKpi label="Progresso" value={`${progresso.toFixed(0)}%`} cor={C.blue} />
+        <MiniKpi label="Evolução informada" value={`${progresso.toFixed(0)}%`} cor={C.blue} />
         <MiniKpi label="Planejado" value={fmt(resumo.planejado)} cor={C.yellow} />
         <MiniKpi label="Executado" value={fmt(resumo.executado)} cor={C.green} />
         <MiniKpi label="Cobertura do orçamento" value={`${resumo.coberto.toFixed(0)}%`}

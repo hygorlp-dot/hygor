@@ -616,6 +616,7 @@ Confira o nome da obra no cabeçalho.
 1. Leia o resumo e as ações disponíveis.
 2. Escolha a área da obra pelo menu ou seletor de telas.
 3. Consulte os detalhes na área escolhida e retorne à visão geral quando necessário.
+4. Nos atalhos da visão geral, Abrir Medições a faturar consulta cobranças do cliente. Em Obra → Medição física, acompanhe o avanço dos serviços. Ao escolher um grupo do menu, sua primeira tela abre imediatamente.
 
 ### Como conferir se deu certo
 
@@ -666,6 +667,7 @@ Confirme a obra e o orçamento usado no planejamento.
 2. Defina datas e duração no cronograma.
 3. Acompanhe o realizado e compare com a linha de base, quando houver.
 4. Para aprovação e versões preservadas, abra Linha de base aprovada e SPI. Prepare uma proposta, confira os itens e calendário e solicite aprovação ao administrador ou à diretoria. A Ajuda passa a mostrar o guia específico enquanto essa área estiver aberta. Fotografias legadas de datas não calculam SPI.
+5. Evolução informada acompanha os percentuais do planejamento. O avanço oficial depende de boletins técnicos aprovados, disponíveis em Medição física. Abra Escala, calendário e colunas quando precisar ajustar a visualização.
 
 ### Como conferir se deu certo
 
@@ -799,6 +801,7 @@ Confira a obra, o período e os serviços do orçamento.
 1. Abra os serviços a medir.
 2. Informe ou confira as quantidades executadas e as evidências.
 3. Revise os totais e salve a medição na competência correta.
+4. Use Buscar serviço da medição para localizar um serviço sem alterar os demais. Evolução por valor pondera o valor dos serviços; sem valores vinculados, mostra Sem base de valor. No Planejamento, a média pondera a duração. O avanço oficial depende dos boletins técnicos aprovados; informar percentuais não substitui essa aprovação.
 
 ### Como conferir se deu certo
 
@@ -1312,6 +1315,7 @@ Confira obra, data e sincronização.
 1. Consulte a distribuição por obra.
 2. Confira lotação e batidas.
 3. Encaminhe as divergências ao responsável.
+4. A visão inicial oculta obras sem funcionários no recorte consultado. Abra Obras vazias neste filtro e use Mostrar obras vazias para incluí-las. Os funcionários sem registro continuam na consulta de ausências; ausência de batida não confirma falta.
 
 ### Como conferir se deu certo
 
@@ -1340,6 +1344,7 @@ Confira a obra, o prestador e o contrato.
 1. Localize ou cadastre o contrato conforme sua permissão.
 2. Confira escopo, valores, itens e documentos.
 3. Acompanhe medições e saldos no contrato correto.
+4. No celular, a consulta começa pela lista de contratos. Use os filtros de contratos também no Kanban. Abra Aprovações pendentes para revisar a fila. Saldo das etapas usa os valores das etapas cadastradas; se houver divergência com o contrato, confira a origem antes de corrigir o cadastro.
 
 ### Como conferir se deu certo
 
@@ -1904,6 +1909,7 @@ Confira obra, contrato e competência.
 1. Localize ou registre a medição com os dados do contrato.
 2. Confira valor, vencimento e documentos.
 3. Acompanhe os recebimentos e consulte a origem financeira antes de confirmar uma baixa.
+4. Confira Obra das medições no início. Abra Cobranças próximas e vencidas para consultar a fila geral. Registrar recebimento abre a conferência; só conclua após verificar a origem financeira e a data. Essa tela trata cobranças do cliente; avanço físico e medições de terceirizados são fluxos separados.
 
 ### Como conferir se deu certo
 
@@ -2923,6 +2929,7 @@ Confira Obra dos arquivos e a pasta.
 4. Como administrador, use Permissões desta pasta: herde o acesso ou escolha Sem acesso, Leitura ou Leitura e edição por pessoa.
 5. Para vários documentos, abra a pasta e arraste até 20 arquivos juntos. No celular ou pelo teclado, use Adicionar arquivos e Selecionar arquivos. Confira Destino e Arquivos do lote e use Enviar arquivos uma vez. Os nomes dos arquivos viram os títulos, todos com revisão R01. Não é necessário cadastrar cada um.
 6. Para excluir, abra o documento da central e use Excluir documento. Confira o nome, a obra, a pasta e a quantidade de revisões. Cancelar fecha a confirmação sem iniciar a exclusão; Excluir documento confirma todas as revisões. Os arquivos vão para a lixeira do OneDrive, os links externos saem apenas da central e o histórico permanece.
+7. A central acompanha a obra escolhida nas telas vinculadas, dentro das suas permissões. Pastas do OneDrive mostra a organização física; Abrir central de documentos retorna aos documentos com revisões e permissões. Marque as caixas para selecionar vários documentos; tocar no nome abre os detalhes.
 
 ### Como conferir se deu certo
 
@@ -3405,6 +3412,10 @@ Após falha, use Resolver salvamento no aviso da página ou no formulário abert
 ### Gráficos operacionais
 
 Os gráficos mostram os dados completos assim que ficam disponíveis, sem aguardar animação de entrada. Valores, séries e rótulos continuam disponíveis.
+
+### Consultar cuidados da ajuda
+
+Na ajuda da tela, abra Cuidados, permissões e recuperação para conferir restrições e como retomar uma tentativa. Abrir ou fechar essa orientação preserva a tela e não grava registros.
 
 ## Celular, interrupções e recuperação
 

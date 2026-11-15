@@ -1,3 +1,4 @@
+import {useSyncedWorkObra,workContextObraId} from '../../features/workflow/work-context.js';
 import {useHelpTopic} from '../../features/help/HelpContext.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Folder, FolderPlus, FileText, Link as LinkIcon, Upload, RefreshCw, ArrowLeft, Eye, History } from 'lucide-react';
@@ -38,11 +39,12 @@ function defaultFoldersMissing(folders) {
 
 export default function ArquivosView({data,currentUser,dispatchCommand,onRefresh}) {
   const works=(data.obras||[]).filter(work=>currentUser.role==='admin'||!currentUser.obraId||work.id===currentUser.obraId);
-  const [workId,setWorkId]=useState(currentUser.obraId||works[0]?.id||'');
+  const [workId,setWorkId]=useState(currentUser.obraId||(works.some(w=>w.id===workContextObraId())?workContextObraId():works[0]?.id)||'');
   const [pending,setPending]=useState(false),[section,setSection]=useState('files');
+  useSyncedWorkObra(workId,setWorkId,{allowedIds:works.map(work=>work.id),fixed:pending?workId:currentUser.role!=='admin'?currentUser.obraId:''});
   const obraId=works.some(item=>item.id===workId)?workId:works[0]?.id||'';
   const work=works.find(item=>item.id===obraId);
-  return <div className="work-files"><PageHeader title="Arquivos" description="Toda a documentação da obra, organizada por pasta e revisão." />
+  return <div className="work-files"><PageHeader title="Arquivos" description="Central de documentos com revisões, permissões e vínculos dos módulos. As pastas físicas do OneDrive ficam em Obras → Recursos." />
     <FilterBar layout="grid" label="Contexto dos arquivos">
     <Select label="Obra dos arquivos" value={obraId} disabled={pending} onChange={event=>setWorkId(event.target.value)}>{works.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</Select>
     <Select label="Área da documentação" disabled={pending} value={section} onChange={event=>setSection(event.target.value)} options={[{value:'files',label:'Arquivos e pastas'},...(podeAcessarAba(currentUser,'licenca')?[{value:'dossier',label:'Dossiê de licenciamento'}]:[])]} />
@@ -183,7 +185,7 @@ function FileExplorer({data,currentUser,dispatchCommand,onRefresh,work,onBusyCha
           <div className="work-files-actions"><Checkbox label="Selecionar disponíveis" disabled={busy||!selectable.length} checked={selectable.length>0&&checked.length===selectable.length} onChange={event=>setCheckedIds(event.target.checked?selectable.map(item=>item.id):[])} /><span role="status">{checked.length===1?'1 selecionado':`${checked.length} selecionados`}</span></div>
           {checked.length>0&&<div className="work-files-actions"><Button variant="ghost" disabled={busy} onClick={clearSelection}>Limpar seleção</Button><Button variant="destructive" disabled={busy} onClick={openBatchDeletion}>Excluir selecionados ({checked.length})</Button></div>}
         </div>}
-        <p>{visible.length} documento(s){query?' encontrados em toda a obra':''}</p>
+        <p>Marque as caixas para excluir vários documentos. O nome abre os detalhes.</p><p>{visible.length} documento(s){query?' encontrados em toda a obra':''}</p>
         {visible.map(item=>{const revision=item.revisions.at(-1);return <article className="work-files-row" data-selected={checkedIds.includes(item.id)||selectedId===item.id} key={item.id}><div className="work-files-row-name">{FILE_ROLES.includes(currentUser.role)&&!item.readOnly&&<Checkbox aria-label={`Selecionar ${item.name}`} title={deletionBlock(data,cabinet,item,currentUser)||'Selecionar para excluir'} disabled={busy||Boolean(deletionBlock(data,cabinet,item,currentUser))} checked={checkedIds.includes(item.id)&&!deletionBlock(data,cabinet,item,currentUser)} onChange={event=>setCheckedIds(previous=>event.target.checked?[...previous,item.id]:previous.filter(id=>id!==item.id))} />}{revision?.kind==='file'?<FileText aria-hidden="true" />:<LinkIcon aria-hidden="true" />}<div><Button variant="link" aria-expanded={selectedId===item.id} disabled={busy} onClick={event=>{documentTrigger.current=event.currentTarget;setSelectedId(item.id);}}>{item.name}</Button><p>{item.source} · {item.readOnly?'Somente consulta · exclua no módulo de origem':folderPath(cabinet.folders,item.folderId).map(part=>part.name).join(' / ')||'Raiz da obra'}</p>{!item.readOnly&&deletionBlock(data,cabinet,item,currentUser)&&<p>{deletionBlock(data,cabinet,item,currentUser)}</p>}</div></div><div className="work-files-row-meta">{item.trash&&<span>Exclusão pendente</span>}<strong>{revision?.label}</strong><span>{fileSize(revision?.size)}</span><span>{item.revisions.length} revisão(ões)</span></div></article>;})}
         {!visible.length&&<EmptyState title={query?'Nenhum documento encontrado':'Esta pasta está pronta para receber documentos'} description={query?'Tente outro título, revisão ou origem.':'Adicione arquivos ou links, ou escolha Documentos dos módulos para consultar os vínculos existentes.'} />}
       </div></>}

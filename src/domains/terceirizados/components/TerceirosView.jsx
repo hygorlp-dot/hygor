@@ -1,3 +1,4 @@
+import {TaskDisclosure} from '../../../design-system/patterns/TaskDisclosure.jsx';
 import {Button as StandardButton} from '../../../components/ui/button.jsx';
 import {ChoiceControl} from '../../../design-system/primitives/ChoiceControl.jsx';
 // ===================================================================
@@ -54,7 +55,7 @@ import { enviarArquivoOneDrive } from "../../../api";
 import { ProgressPercentageField } from "../../medicoes/components/ProgressPercentageField.jsx";
 
 export default function Terceiros({ data, update, showToast, obraIdFixo="", currentUser=null, dispatchCommand=null, contratoInicial=null }) {
-  const { formGrid } = useBreakpoint();
+  const { formGrid,isMobile } = useBreakpoint();
   const perfil=currentUser?.role;
   const podeGerenciarContratos=["admin","rh","engenheiro","engenheiro_auditor","financeiro"].includes(perfil);
   const podeGerenciarMedicoes=["admin","engenheiro","engenheiro_auditor"].includes(perfil);
@@ -64,7 +65,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
     situacao:"andamento", endDate:"", tipoPessoa:"PJ", documento:"", razaoSocial:"", inscEstadual:"", inscMunicipal:"",
     email:"", responsavel:"", cep:"", endereco:"", cidade:"", ufEnd:"", tipoContrato:"medicao",
     banco:"", agencia:"", conta:"", retISS:"", retINSS:"", retISSQuem:"fonte", retINSSQuem:"fonte" };
-  const [view,        setView]        = useState(contratoInicial?.contratoId ? "medicoes" : "kanban");
+  const [view,        setView]        = useState(contratoInicial?.contratoId ? "medicoes" : isMobile?"cadastro":"kanban");
   const [weekOffset,  setWeekOffset]  = useState(0);
   const [modal,       setModal]       = useState(false);
   const [form,        setForm]        = useState(emptyT);
@@ -430,7 +431,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
   // interfere na organização contratual por obra.
   const kanbansPorObra = useMemo(() => {
     const grupos = {};
-    kanbanTerc.forEach(t => {
+    filteredTerc.forEach(t => {
       const chave = t.obraId || "__sem_obra__";
       (grupos[chave] = grupos[chave] || []).push(t);
     });
@@ -453,7 +454,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
         // Empate: mais no início da execução (menor avanço) primeiro.
         return a.avanco - b.avanco;
       });
-  }, [kanbanTerc, avancoContrato, obraName]);
+  }, [filteredTerc, avancoContrato, obraName]);
 
   // Distribui uma lista de terceiros nas 4 colunas de situação. Reutilizável:
   // cada quadro-por-obra chama com a sua própria lista.
@@ -1044,6 +1045,23 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
         <TabRow equal tabs={tabsTerceiros} active={view} onChange={setView}/>
       </div>
 
+      {["kanban","cadastro"].includes(view)&&<>
+        <section className="terceiros-registry-toolbar" aria-label="Filtros do cadastro">
+          <div className="terceiros-registry-toolbar__heading">
+            <div>
+              <h3>Prestadores e contratos</h3>
+              <p>{filteredTerc.length} contrato(s) encontrado(s)</p>
+            </div>
+          </div>
+          <div className="terceiros-registry-filters">
+          <Inp label="Buscar prestador ou documento" value={searchTerc} onChange={setSearchTerc} placeholder="Nome, razão social, CPF ou CNPJ"/>
+          <Sel label="Especialidade" value={filterSpec} onChange={setFilterSpec} options={[{v:"all",l:"Todas as especialidades"},...SPECIALTIES.map(s=>({v:s.v,l:s.l}))]}/>
+          {obraIdFixo
+            ? <Inp label="Obra" value={data.obras.find(o=>o.id===obraIdFixo)?.name||"Obra atual"} onChange={()=>{}} disabled/>
+            : <Sel label="Obra" value={filterObra} onChange={setFilterObra} options={[{v:"all",l:"Todas as obras"},...data.obras.map(o=>({v:o.id,l:o.name}))]}/>}
+          </div>
+        </section>
+</>}
       {/*  VIEW: KANBAN  */}
       {view === "kanban" && (<>
         <p className="terceiros-kanban-help">
@@ -1217,21 +1235,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
 
       {/*  VIEW: CADASTRO  */}
       {view === "cadastro" && (<>
-        <section className="terceiros-registry-toolbar" aria-label="Filtros do cadastro">
-          <div className="terceiros-registry-toolbar__heading">
-            <div>
-              <h3>Prestadores e contratos</h3>
-              <p>{filteredTerc.length} contrato(s) encontrado(s)</p>
-            </div>
-          </div>
-          <div className="terceiros-registry-filters">
-          <Inp label="Buscar prestador ou documento" value={searchTerc} onChange={setSearchTerc} placeholder="Nome, razão social, CPF ou CNPJ"/>
-          <Sel label="Especialidade" value={filterSpec} onChange={setFilterSpec} options={[{v:"all",l:"Todas as especialidades"},...SPECIALTIES.map(s=>({v:s.v,l:s.l}))]}/>
-          {obraIdFixo
-            ? <Inp label="Obra" value={data.obras.find(o=>o.id===obraIdFixo)?.name||"Obra atual"} onChange={()=>{}} disabled/>
-            : <Sel label="Obra" value={filterObra} onChange={setFilterObra} options={[{v:"all",l:"Todas as obras"},...data.obras.map(o=>({v:o.id,l:o.name}))]}/>}
-          </div>
-        </section>
+
 
         {filteredTerc.length === 0 && (
           <section className="terceiros-empty">
@@ -1395,6 +1399,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
         {/* Fila do financeiro, entre TODOS os contratos - antes só existia
             por contrato, dentro da tela de um contrato específico. */}
         {podeGerenciarPagamentos && medicoesAguardandoAprovacao.length>0 && (
+<TaskDisclosure summary={`Aprovações pendentes · ${medicoesAguardandoAprovacao.length}`}>
           <div style={{ background:"var(--arcd-surface-card)", border:"1px solid color-mix(in srgb, var(--arcd-warning-text) 40%, transparent)", borderRadius:4, padding:"var(--arcd-space-3) var(--arcd-space-4)" }}>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:"var(--arcd-space-2)", flexWrap:"wrap" }}>
               <p style={{ fontSize:"var(--arcd-type-body)", fontWeight:"var(--arcd-font-weight-semibold)", color:"var(--arcd-text-primary)", textTransform:"uppercase" }}>Medições aguardando aprovação</p>
@@ -1420,6 +1425,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
               })}
             </div>
           </div>
+</TaskDisclosure>
         )}
         <Sel label="Contrato" value={tercSel} onChange={setTercSel}
           options={[{v:"",l:"Selecione o terceirizado..."},
@@ -1514,7 +1520,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
             {[
               ["Contrato", fmt(tercAtual.contractValue), "neutral"],
               ["Medido", fmt(totalMedido), "success"],
-              ["A medir", fmt(somaEtapas - totalMedido), (somaEtapas - totalMedido) >= 0 ? "warning" : "danger"],
+              ["Saldo das etapas", fmt(somaEtapas - totalMedido), (somaEtapas - totalMedido) >= 0 ? "warning" : "danger"],
               ["Avanço físico", `${pctFisico.toFixed(1)}%`, "primary"],
             ].map(([l,v,tone]) => (
               <div className="terceiros-contract-metrics__item" data-tone={tone} key={l}>
@@ -1535,7 +1541,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
               <p style={{ fontSize:"var(--arcd-type-label)", color:"var(--arcd-warning-text)", lineHeight:"var(--arcd-line-height-normal)" }}>
                 As etapas somam <b>{fmt(somaEtapas)}</b> e o contrato é de <b>{fmt(tercAtual.contractValue)}</b> -
                 diferença de {fmt(Math.abs(somaEtapas - Number(tercAtual.contractValue||0)))}.
-                Ajuste os valores das etapas ou o valor do contrato no cadastro.
+                O saldo e o percentual exibidos usam as etapas cadastradas. Confira o contrato de origem antes de corrigir qualquer valor no cadastro.
               </p>
             </div>
           )}
