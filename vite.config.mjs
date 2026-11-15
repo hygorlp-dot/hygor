@@ -42,15 +42,19 @@ export default defineConfig(({mode})=>mergeConfig({
     assetsInlineLimit: (filePath) => filePath.includes(".worker.") ? false : undefined,
     rollupOptions: {
       output: {
+        assetFileNames: "assets/[hash][extname]",
         // Compacta apenas os prefixos dos arquivos; hashes e nomes com
         // orçamentos individuais permanecem intactos. O manifest mapeia a origem.
         chunkFileNames(chunk) {
           const name=chunk.name;
           const preserve=["LegacyApp","spreadsheet-tools","charts","vendor","ClientPortalApp"].includes(name)||/worker/i.test(name);
-          const prefix=preserve?name:name==="rolldown-runtime"?"r":name.slice(0,2);
-          return `assets/${prefix}-[hash].js`;
+          const prefix=preserve?name:name==="financial-domain"?"fi":"r";
+          return `assets/${preserve||name==="financial-domain"?prefix+"-":""}[hash].js`;
         },
         manualChunks(id) {
+          // Fluxo de arquivos e seu formulário compartilham uma única fronteira
+          // de carregamento; regras de negócio e leitor PDF mantêm suas fronteiras.
+          if(/\/src\/domains\/arquivos\/(ArquivosView\.jsx|FileForms\.jsx|file-drop\.js)$/.test(id))return 'work-files-ui';
           // Shared interface primitives are loaded by the application shell.
           // Keeping them together avoids repeated import paths and independent
           // compression overhead across small chunks, without changing UI code.

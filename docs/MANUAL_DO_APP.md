@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 12/11/2026.
+Revisão do conteúdo: 14/11/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -2908,30 +2908,26 @@ O cliente pede outro piso: proposta de R$ 12 mil e cinco dias. A execução come
 
 ## Arquivos e permissões
 
-Reunir documentos por obra, com pastas, links, uploads e controle de acesso.
+Organizar documentos e acessos da obra.
 
 ### Antes de começar
 
-Confirme a obra em Obra dos arquivos e escolha Arquivos e pastas em Área da documentação.
+Confira Obra dos arquivos e a pasta.
 
 ### Como fazer
 
-1. Abra ou crie a pasta e a subpasta de destino.
-2. Use Adicionar documento para enviar um arquivo de até 3 MB ou cadastrar um link; confira título e revisão antes de salvar.
-3. Selecione o documento e abra Visualizar para consultar o original no MARCELL ou adicionar uma nova revisão.
-4. Como administrador, entre na pasta e use Permissões desta pasta: herde o acesso ou escolha Sem acesso, Leitura ou Leitura e edição para cada pessoa.
+1. Criar pastas padrão completa Projetos com Projetos de Arquitetura e Projetos de Engenharia, preservando pastas e documentos.
+2. Arraste um arquivo para Documentos da obra; confira título, pasta e revisão e use Salvar documento. No celular: Adicionar documento > Tipo de documento > Enviar arquivo > Selecionar arquivo. Para link, escolha Link da internet ou da nuvem.
+3. Abra o documento e use Visualizar. Nova revisão preserva as anteriores.
+4. Como administrador, use Permissões desta pasta: herde o acesso ou escolha Sem acesso, Leitura ou Leitura e edição por pessoa.
 
 ### Como conferir se deu certo
 
-O documento aparece na pasta correta, com revisões e histórico; pessoas sem acesso não recebem os registros da pasta.
+Documento salvo na pasta, com histórico.
 
 ### O que merece atenção
 
-Subpastas acumulam restrições das pastas superiores; administradores mantêm acesso. Anexos dos módulos seguem o acesso de origem. As permissões da central não alteram o compartilhamento de links externos no provedor.
-
-### Exemplo ilustrativo
-
-Para atualizar uma planta, confira a pasta da obra e a revisão existente. Consulte o histórico para distinguir a planta atual da anterior.
+Um arquivo de até 3 MB; maiores, por link. Não arraste pastas. Só Salvar documento envia ao OneDrive; Cancelar não envia. Arrastar no formulário troca o arquivo. Subpastas herdam restrições; administradores mantêm acesso. Anexos dos módulos e links externos conservam as permissões da origem.
 
 <a id="guia-arquivos_revisoes"></a>
 

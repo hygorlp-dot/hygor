@@ -1,4 +1,4 @@
-import { DEFAULT_FOLDERS, fileUrl, FILE_MAX_BYTES, FILE_EXTENSIONS, folderPath } from './model.js';
+import { DEFAULT_FOLDERS, DEFAULT_PROJECT_FOLDERS, sameFolderName, fileUrl, FILE_MAX_BYTES, FILE_EXTENSIONS, folderPath } from './model.js';
 import { folderAccess } from './access.js';
 export const FILE_COMMAND = Object.freeze({ FOLDER_SAVED:'ARQUIVOS_PASTA_SALVA', FOLDER_ACCESS_CHANGED:'ARQUIVOS_PERMISSAO_ALTERADA', TEMPLATE_APPLIED:'ARQUIVOS_MODELO_APLICADO', DOCUMENT_ADDED:'ARQUIVOS_DOCUMENTO_ADICIONADO', REVISION_ADDED:'ARQUIVOS_REVISAO_ADICIONADA', DOCUMENT_MOVED:'ARQUIVOS_DOCUMENTO_MOVIDO' });
 export const FILE_COMMAND_TYPES = new Set(Object.values(FILE_COMMAND));
@@ -29,8 +29,18 @@ export function applyFileCommand(data, command, now) {
     if([...readers,...editors].some(id=>!(data.usuarios||[]).some(user=>user.id===id&&user.active!==false&&(!user.obraId||String(user.obraId)===String(p.obraId)))))return fail('Usuário não disponível para esta obra.');
     cabinet.folders=cabinet.folders.map(item=>item.id===p.id?{...item,access:{restricted:access.restricted,readers:[...readers],editors:[...editors]},updatedAt:now}:item);detail=`Permissões atualizadas: ${existingFolder.name}`;
   } else if (command.type===FILE_COMMAND.TEMPLATE_APPLIED) {
-    const additions=DEFAULT_FOLDERS.filter(name=>!cabinet.folders.some(item=>!item.parentId&&item.name===name)).map((name,index)=>({id:`${command.idempotencyKey}:${index}`,name,parentId:'',createdAt:now}));
-    cabinet.folders=[...cabinet.folders,...additions]; detail='Estrutura padrão de pastas aplicada';
+    const folders=[...cabinet.folders];
+    const ensure=(name,parentId,suffix)=>{
+      const matches=folders.filter(item=>(item.parentId||'')===parentId&&sameFolderName(item.name,name));
+      if(matches.length>1)return 'Há pastas padrão duplicadas. Confira antes de aplicar.';
+      if(matches.length)return;
+      if(parentId&&!folderAccess({...cabinet,folders},parentId,actor,'write'))return 'Você não tem permissão para completar a pasta Projetos.';
+      folders.push({id:`${command.idempotencyKey}:${suffix}`,name,parentId,createdAt:now});
+    };
+    for(const [index,name] of DEFAULT_FOLDERS.entries()){const error=ensure(name,'',index);if(error)return fail(error);}
+    const projects=folders.find(item=>!item.parentId&&sameFolderName(item.name,'Projetos'));
+    for(const [index,name] of DEFAULT_PROJECT_FOLDERS.entries()){const error=ensure(name,projects.id,`project:${index}`);if(error)return fail(error);}
+    cabinet.folders=folders;detail='Estrutura padrão de pastas aplicada';
   } else if (command.type===FILE_COMMAND.FOLDER_SAVED) {
     const id=text(p.id),name=text(p.name);
     if (!id || ['*','sources'].includes(id) || !name || !folderExists(parentId)) return fail('Informe o nome e uma pasta de destino válida.');

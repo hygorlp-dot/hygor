@@ -10,7 +10,8 @@ import { PageHeader } from '../../design-system/patterns/PageHeader.jsx';
 import { EmptyState } from '../../design-system/patterns/FeedbackState.jsx';
 import { enviarArquivoOneDrive } from '../../api.js';
 import { FILE_COMMAND as CMD, FILE_ROLES } from './commands.js';
-import { fileSize, fileValidation, folderPath } from './model.js';
+import {isFileDrag,droppedFile} from './file-drop.js';
+import { fileSize, fileValidation, folderPath, DEFAULT_FOLDERS, DEFAULT_PROJECT_FOLDERS, sameFolderName } from './model.js';
 import { sourceDocuments } from './source-documents.js';
 import { DocumentForm, FolderForm } from './FileForms.jsx';
 import FilePreview from './FilePreview.jsx';
@@ -23,6 +24,12 @@ import {podeAcessarAba} from '../administracao/abas-acesso.js';
 
 const dateLabel=value=>value&&Number.isFinite(Date.parse(value))?new Date(value).toLocaleString('pt-BR'):'Data não informada';
 const readDataUrl=file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Não foi possível ler o arquivo.'));reader.readAsDataURL(file);});
+
+function defaultFoldersMissing(folders) {
+  if(DEFAULT_FOLDERS.some(name=>!folders.some(f=>!f.parentId&&sameFolderName(f.name,name))))return true;
+  const projects=folders.filter(f=>!f.parentId&&sameFolderName(f.name,'Projetos'));
+  return projects.length!==1||DEFAULT_PROJECT_FOLDERS.some(name=>!folders.some(f=>f.parentId===projects[0].id&&sameFolderName(f.name,name)));
+}
 
 export default function ArquivosView({data,currentUser,dispatchCommand,onRefresh}) {
   const works=(data.obras||[]).filter(work=>currentUser.role==='admin'||!currentUser.obraId||work.id===currentUser.obraId);
@@ -41,7 +48,8 @@ export default function ArquivosView({data,currentUser,dispatchCommand,onRefresh
 function FileExplorer({data,currentUser,dispatchCommand,onRefresh,work,onBusyChange}) {
   const cabinet=(data.workFileCabinets||[]).find(item=>item.obraId===work.id)||{version:0,folders:[],documents:[],history:[]};
   const [folderId,setFolderId]=useState('*'),[selectedId,setSelectedId]=useState(''),[form,setForm]=useState(null),[search,setSearch]=useState(''),[source,setSource]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
-  const [preview,setPreview]=useState(null);
+  const [preview,setPreview]=useState(null),[dragging,setDragging]=useState(false);
+  useEffect(()=>{const prevent=event=>{if(isFileDrag(event.dataTransfer))event.preventDefault();};const types=['dragover','drop'];types.forEach(type=>window.addEventListener(type,prevent));return()=>types.forEach(type=>window.removeEventListener(type,prevent));},[]);
   useHelpTopic('arquivos',preview?'arquivos_revisoes':'arquivos');
   const pending=useRef(false),uploadCache=useRef(new Map()),retry=useRef(null),detailHeading=useRef(null),documentTrigger=useRef(null),searchInput=useRef(null),previewTrigger=useRef(null);
   const writable=FILE_ROLES.includes(currentUser.role)&&folderAccess(cabinet,folderId==='*'||folderId==='sources'||folderId.startsWith('source:')?'':folderId,currentUser,'write');
@@ -58,6 +66,15 @@ function FileExplorer({data,currentUser,dispatchCommand,onRefresh,work,onBusyCha
   const query=search.trim().toLocaleLowerCase('pt-BR');
   const visible=all.filter(item=>(!source||item.source===source)&&(query||folderId==='*'||(licensingFolder&&item.source==='Licenciamento')||(folderId.startsWith('source:')?item.area===folderId.slice(7):folderId==='sources'?item.readOnly:!item.readOnly&&item.folderId===folderId))).filter(item=>!query||`${item.name} ${item.source} ${item.areaLabel||''} ${item.stage||''} ${item.revisions.map(revision=>`${revision.label} ${revision.note}`).join(' ')}`.toLocaleLowerCase('pt-BR').includes(query));
   const destination=virtual?'':folderId;
+  function dropDocument(event){
+    if(!isFileDrag(event.dataTransfer))return;
+    event.preventDefault();setDragging(false);setNotice('');
+    if(pending.current||form){setError('Conclua ou cancele a edição antes de adicionar outro arquivo.');return;}
+    if(!writable){setError('Você não tem permissão para adicionar documentos nesta pasta.');return;}
+    if(folderId==='sources'||folderId.startsWith('source:')){setError('Escolha uma pasta da obra. Documentos dos módulos são somente leitura.');return;}
+    const result=droppedFile(event.dataTransfer);if(result.error){setError(result.error);return;}
+    setError('');setSelectedId('');setForm({type:'document',file:result.file});
+  }
   async function run(type,build) {
     if(pending.current)return false;
     pending.current=true;setBusy(true);onBusyChange(true);setError('');setNotice('');
@@ -93,14 +110,15 @@ function FileExplorer({data,currentUser,dispatchCommand,onRefresh,work,onBusyCha
   return <>
     {previewDocument&&<FilePreview key={preview.documentId} document={previewDocument} initialRevisionId={preview.revisionId} onClose={()=>setPreview(null)} />}
     <div className="work-files-explorer" hidden={Boolean(previewDocument)}>
-    <div className="work-files-toolbar"><div className="work-files-actions">{writable&&<><Button disabled={busy} onClick={()=>{setForm({type:'document'});setSelectedId('');}}><Upload data-icon="inline-start" />Adicionar documento</Button><Button variant="outline" disabled={busy} onClick={()=>{setForm({type:'folder'});setSelectedId('');}}><FolderPlus data-icon="inline-start" />Nova pasta</Button></>}<Button variant="outline" disabled={busy} onClick={refresh}><RefreshCw data-icon="inline-start" />Atualizar</Button></div><p>{cabinet.documents.length} documento(s) nesta central · {inherited.length} vínculo(s) dos módulos</p></div>
+    <div className="work-files-toolbar"><div className="work-files-actions">{writable&&<><Button disabled={busy} onClick={()=>{setForm({type:'document'});setSelectedId('');}}><Upload data-icon="inline-start" />Adicionar documento</Button><Button variant="outline" disabled={busy} onClick={()=>{setForm({type:'folder'});setSelectedId('');}}><FolderPlus data-icon="inline-start" />Nova pasta</Button></>}{writable&&defaultFoldersMissing(cabinet.folders)&&<Button variant="outline" disabled={busy} onClick={()=>run(CMD.TEMPLATE_APPLIED,{})}>Criar pastas padrão</Button>}<Button variant="outline" disabled={busy} onClick={refresh}><RefreshCw data-icon="inline-start" />Atualizar</Button></div><p>{cabinet.documents.length} documento(s) nesta central · {inherited.length} vínculo(s) dos módulos</p></div>
     {error&&<Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}<p className="work-files-status" role="status">{busy?'Salvando…':notice}</p>
-    <div className="work-files-mobile-folder"><Select label="Pasta atual" value={folderId} disabled={busy} onChange={event=>navigate(event.target.value)}><option value="*">Todos os documentos</option><option value="">Raiz da obra</option>{cabinet.folders.map(item=><option key={item.id} value={item.id}>{folderPath(cabinet.folders,item.id).map(part=>part.name).join(' / ')}</option>)}<option value="sources">Documentos dos módulos</option>{Object.entries(LICENSING_AREAS).map(([id,label])=><option key={id} value={`source:${id}`}>{label} · Licenciamento</option>)}</Select>{writable&&!cabinet.folders.length&&<Button variant="outline" disabled={busy} onClick={()=>run(CMD.TEMPLATE_APPLIED,{})}>Criar pastas padrão</Button>}</div>
-    <div className="work-files-layout"><aside className="work-files-sidebar" aria-label="Pastas da obra"><h2>Documentação</h2><Button variant={folderId==='*'?'secondary':'ghost'} disabled={busy} onClick={()=>navigate('*')}>Todos os documentos</Button><Button variant={folderId===''?'secondary':'ghost'} disabled={busy} onClick={()=>navigate('')}>Raiz da obra</Button>{folderButtons()}<h3>Anexos do licenciamento</h3>{Object.entries(LICENSING_AREAS).map(([id,label])=><Button key={id} variant={folderId===`source:${id}`?'secondary':'ghost'} disabled={busy} onClick={()=>navigate(`source:${id}`)}>{label} · {inherited.filter(item=>item.area===id).length}</Button>)}<Button variant={folderId==='sources'?'secondary':'ghost'} disabled={busy} onClick={()=>navigate('sources')}>Documentos dos módulos</Button>{writable&&!cabinet.folders.length&&<Button variant="outline" disabled={busy} onClick={()=>run(CMD.TEMPLATE_APPLIED,{})}>Criar pastas padrão</Button>}</aside>
-    <section className="work-files-content" aria-label="Documentos da obra"><nav aria-label="Caminho da pasta" className="work-files-breadcrumb"><Button variant="link" disabled={busy} onClick={()=>navigate('')}>{work.name}</Button>{path.map(item=><Button key={item.id} variant="link" disabled={busy} onClick={()=>navigate(item.id)}>{item.name}</Button>)}</nav>
+    <div className="work-files-mobile-folder"><Select label="Pasta atual" value={folderId} disabled={busy} onChange={event=>navigate(event.target.value)}><option value="*">Todos os documentos</option><option value="">Raiz da obra</option>{cabinet.folders.map(item=><option key={item.id} value={item.id}>{folderPath(cabinet.folders,item.id).map(part=>part.name).join(' / ')}</option>)}<option value="sources">Documentos dos módulos</option>{Object.entries(LICENSING_AREAS).map(([id,label])=><option key={id} value={`source:${id}`}>{label} · Licenciamento</option>)}</Select></div>
+    <div className="work-files-layout"><aside className="work-files-sidebar" aria-label="Pastas da obra"><h2>Documentação</h2><Button variant={folderId==='*'?'secondary':'ghost'} disabled={busy} onClick={()=>navigate('*')}>Todos os documentos</Button><Button variant={folderId===''?'secondary':'ghost'} disabled={busy} onClick={()=>navigate('')}>Raiz da obra</Button>{folderButtons()}<h3>Anexos do licenciamento</h3>{Object.entries(LICENSING_AREAS).map(([id,label])=><Button key={id} variant={folderId===`source:${id}`?'secondary':'ghost'} disabled={busy} onClick={()=>navigate(`source:${id}`)}>{label} · {inherited.filter(item=>item.area===id).length}</Button>)}<Button variant={folderId==='sources'?'secondary':'ghost'} disabled={busy} onClick={()=>navigate('sources')}>Documentos dos módulos</Button></aside>
+    <section className="work-files-content" aria-label="Documentos da obra" data-dragging={dragging||undefined} onDragOver={event=>{if(isFileDrag(event.dataTransfer)){event.preventDefault();event.dataTransfer.dropEffect=writable&&!busy?'copy':'none';if(!form&&!busy&&writable)setDragging(true);}}} onDragLeave={event=>{if(!event.currentTarget.contains(event.relatedTarget))setDragging(false);}} onDrop={dropDocument}><nav aria-label="Caminho da pasta" className="work-files-breadcrumb"><Button variant="link" disabled={busy} onClick={()=>navigate('')}>{work.name}</Button>{path.map(item=><Button key={item.id} variant="link" disabled={busy} onClick={()=>navigate(item.id)}>{item.name}</Button>)}</nav>
       {currentUser.role==='admin'&&cabinet.folders.some(item=>item.id===folderId)&&<Button variant="outline" disabled={busy} onClick={()=>setForm({type:'access',folder:cabinet.folders.find(item=>item.id===folderId)})}>Permissões desta pasta</Button>}
       {folderId.startsWith('source:')&&<h2>{LICENSING_AREAS[folderId.slice(7)]} · Licenciamento</h2>}
-      {form?.type==='access'?<FolderAccessForm folder={form.folder} users={(data.usuarios||[]).filter(user=>!user.obraId||user.obraId===work.id)} busy={busy} onCancel={()=>setForm(null)} onSave={payload=>run(CMD.FOLDER_ACCESS_CHANGED,payload)} />:form?.type==='folder'?<FolderForm key={form.folder?.id||'new'} folders={cabinet.folders} folder={form.folder} parentId={destination} busy={busy} onCancel={()=>setForm(null)} onSave={payload=>run(CMD.FOLDER_SAVED,payload)} />:form?.type==='document'||form?.type==='revision'?<DocumentForm key={form.document?.id||'new'} document={form.document} folders={cabinet.folders} folderId={destination} busy={busy} onCancel={()=>setForm(null)} onSave={saveDocument} />:<>
+      {writable&&!form&&<p>Arraste um arquivo (até 3 MB) ou use Adicionar documento.</p>}
+      {form?.type==='access'?<FolderAccessForm folder={form.folder} users={(data.usuarios||[]).filter(user=>!user.obraId||user.obraId===work.id)} busy={busy} onCancel={()=>setForm(null)} onSave={payload=>run(CMD.FOLDER_ACCESS_CHANGED,payload)} />:form?.type==='folder'?<FolderForm key={form.folder?.id||'new'} folders={cabinet.folders} folder={form.folder} parentId={destination} busy={busy} onCancel={()=>setForm(null)} onSave={payload=>run(CMD.FOLDER_SAVED,payload)} />:form?.type==='document'||form?.type==='revision'?<DocumentForm key={form.document?.id||'new'} document={form.document} initialFile={form.file} folders={cabinet.folders} folderId={destination} busy={busy} onCancel={()=>setForm(null)} onSave={saveDocument} />:<>
       <div className="work-files-filters"><Input ref={searchInput} label="Buscar documentos em toda a obra" type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Título, revisão ou descrição" /><Select label="Origem do documento" value={source} onChange={event=>setSource(event.target.value)}><option value="">Todas as origens</option>{[...new Set(all.map(item=>item.source))].sort().map(item=><option key={item}>{item}</option>)}</Select></div>
       <div className="work-files-list" aria-label="Conteúdo da pasta">
         {!query&&!virtual&&folders.map(folder=><div key={folder.id} className="work-files-folder-row"><Button variant="ghost" disabled={busy} onClick={()=>navigate(folder.id)}><Folder data-icon="inline-start" />{folder.name}</Button>{writable&&<Button variant="link" disabled={busy} aria-label={`Editar pasta ${folder.name}`} onClick={()=>setForm({type:'folder',folder})}>Editar pasta</Button>}</div>)}

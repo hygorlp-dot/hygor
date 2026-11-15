@@ -66,3 +66,5 @@
 
 .work-dossier-mobile { display:none; }
 @media(max-width:760px){.work-dossier-items { display:none; }.work-dossier-mobile { display:block; }}
+
+.work-files-content[data-dragging] { outline: var(--arcd-border-width-focus, 2px) solid var(--arcd-action-primary); outline-offset: var(--arcd-space-1); }
