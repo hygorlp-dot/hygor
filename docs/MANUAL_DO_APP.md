@@ -3296,7 +3296,7 @@ Sem tipo não é transformado em entrada ou saída pela ordem: aparece Pendente 
 
 ## Arquivos · Exclusão e lixeira
 
-Excluir um documento da central e enviar todos os arquivos das suas revisões à lixeira do OneDrive, mantendo o histórico.
+Excluir um ou vários documentos da central e enviar todas as revisões à lixeira do OneDrive, mantendo o histórico e as permissões.
 
 ### Antes de começar
 
@@ -3304,14 +3304,17 @@ Confira a obra, a pasta, o documento e todas as revisões. É necessário ter pe
 
 ### Como fazer
 
-1. Abra o documento da central e use Excluir documento.
-2. Na confirmação, confira o nome, a obra, a pasta e a quantidade de revisões. Cancelar fecha sem iniciar; Excluir documento confirma todas as revisões.
-3. Aguarde a confirmação. Se aparecer Exclusão pendente, use Concluir exclusão; essa ação também está disponível após recarregar.
-4. Consulte Histórico de organização da obra para verificar quem solicitou e concluiu a exclusão.
+1. Para excluir vários, marque a caixa ao lado de cada nome. Selecionar disponíveis marca somente os documentos exibidos com permissão de edição. O nome continua abrindo os detalhes; não marca a caixa. Ao trocar pasta, busca ou origem, a seleção é limpa para evitar excluir documentos ocultos.
+2. Use Excluir selecionados e confira os nomes, as pastas, a obra e o total de revisões. Cancelar não inicia a operação. Excluir documentos confirma o lote.
+3. Aguarde o Resultado da exclusão. A lista informa o resultado de cada documento. Se houver falha, use Tentar os não concluídos; os concluídos não são repetidos. Se os dados mudaram ou a conexão caiu, feche, use Atualizar e confira novamente.
+4. Para excluir apenas um, abra o documento da central e use Excluir documento.
+5. Na confirmação, confira o nome, a obra, a pasta e a quantidade de revisões. Cancelar fecha sem iniciar; Excluir documento confirma todas as revisões.
+6. Aguarde a confirmação. Se aparecer Exclusão pendente, use Concluir exclusão; essa ação também está disponível após recarregar.
+7. Consulte Histórico de organização da obra para verificar quem solicitou e concluiu a exclusão.
 
 ### Como conferir se deu certo
 
-O documento sai da lista após a confirmação de todas as revisões. O histórico e os demais documentos permanecem.
+Cada documento sai da lista somente após confirmar todas as suas revisões. O histórico, as permissões e os demais documentos permanecem. Um lote pode ter documentos concluídos e outros ainda pendentes.
 
 ### O que merece atenção
 

@@ -57,7 +57,7 @@ if(process.env.MARCELL_FILES_PREVIEW_FRESH!=='1'&&!demoLicense.itens?.taxa?.docu
 if(process.env.MARCELL_FILES_TRASH_DEMO==='1'){
   data.obras[0].oneDriveDriveId='demo-trash-drive';data.obras[0].oneDriveFolderId='demo-work-root';
   await mkdir(`${root}/trash`,{recursive:true});
-  for(const width of [390,1440]){
+  for(const width of (process.env.MARCELL_FILES_BATCH_TRASH_DEMO==='1'?[390,391,392,1440,1441,1442]:[390,1440])){
     const cabinet=data.workFileCabinets.find(item=>item.obraId===data.obras[0].id);
     if(cabinet.documents.some(item=>item.id===`demo-trash-${width}`))continue;
     const revisions=[];
@@ -67,6 +67,7 @@ if(process.env.MARCELL_FILES_TRASH_DEMO==='1'){
       revisions.push({id:`trash-r${number}-${width}`,itemId:id,driveId:'demo-trash-drive',kind:'file',label:`R0${number}`,url:`/api/local-files/${id}`,fileName:`projeto-${width}-R0${number}.pdf`,size:bytes.length,mime:'application/pdf'});
     }
     cabinet.documents.push({id:`demo-trash-${width}`,name:`Documento para excluir ${width}.pdf`,folderId:'',revisions});
+    if(process.env.MARCELL_FILES_BATCH_TRASH_DEMO==='1'&&[392,1442].includes(width)){data.commercialContractRecords=[...(data.commercialContractRecords||[]),{obraId:data.obras[0].id,anexos:[{documentId:`demo-trash-${width}`}]}];}
   }
 }
 await writeFile(statePath,JSON.stringify(data,null,2));
