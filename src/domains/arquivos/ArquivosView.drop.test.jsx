@@ -49,7 +49,7 @@ it('resposta de gravação perdida permite repetir o mesmo lote após atualizar 
  enviarArquivoOneDrive.mockResolvedValue({ok:true,url:'https://example.org/file.pdf',item:{id:'stored'}});
  dispatch.mockResolvedValueOnce({ok:false,reason:'Resposta perdida'}).mockResolvedValueOnce({ok:true});
  await act(async()=>{find('Enviar arquivos').click();await vi.waitFor(()=>expect(dispatch).toHaveBeenCalledTimes(1));});
- const first=dispatch.mock.calls[0][0];data={...data,workFileCabinets:[{...data.workFileCabinets[0],version:1}]};mount();
+ const first=dispatch.mock.calls[0][0];expect(first.idempotencyKey).toMatch(/^[a-zA-Z0-9_-]{16,200}$/);data={...data,workFileCabinets:[{...data.workFileCabinets[0],version:1}]};mount();
  await act(async()=>{find('Enviar arquivos').click();await vi.waitFor(()=>expect(dispatch).toHaveBeenCalledTimes(2));});
  expect(enviarArquivoOneDrive).toHaveBeenCalledTimes(2);expect(dispatch.mock.calls[1][0].idempotencyKey).toBe(first.idempotencyKey);expect(dispatch.mock.calls[1][0].expectedVersion).toBe(1);expect(dispatch.mock.calls[1][0].payload.documents).toEqual(first.payload.documents);
 });

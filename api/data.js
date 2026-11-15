@@ -73,7 +73,7 @@ import { ENGINEERING_COMMAND_TYPES, ENGINEERING_ROLES } from "../src/domains/pro
 import { FILE_COMMAND_TYPES, FILE_ROLES } from "../src/domains/arquivos/commands.js";
 import { DOSSIER_COMMAND_TYPES } from '../src/domains/licenciamento/dossier.js';
 import { applyOperationalCommand, OPERATIONAL_COMMAND } from "../src/domains/sync/operational-commands.js";
-import { validateOperationalCommandScope } from "../server/operational-command-policy.js";
+import { validateOperationalCommandScope, operationalIdempotencyKey } from "../server/operational-command-policy.js";
 import {
   avaliarAcessoAceite, chaveLinkAceite, comandoAceitePorLink, gerarTokenAceite, linkAceiteDisponivel,
   podeGerarLinkAceite, verificarTokenAceite, visaoPublicaPedido,
@@ -2871,6 +2871,7 @@ export default async function handler(req, res) {
       if(command.type===OPERATIONAL_COMMAND.CLOSING_SOURCE_CORRECTED){command.actorId=usuario.id;command.actorName=usuario.nome;}
       const authz=authorizeOperationalCommand(command.type,usuario.role);
       if(!authz.ok)return res.status(authz.status).json({error:authz.error});
+      command.idempotencyKey=operationalIdempotencyKey(command);
       if(!/^[a-zA-Z0-9_-]{16,200}$/.test(String(command.idempotencyKey||"")))return res.status(400).json({error:"Chave idempotente operacional inválida."});
       const scope=validateOperationalCommandScope({user:usuario,data:atual,command});
       if(!scope.ok)return res.status(scope.error.includes("vinculado")?400:403).json({error:scope.error});

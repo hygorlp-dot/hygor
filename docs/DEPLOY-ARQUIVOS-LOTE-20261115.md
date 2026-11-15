@@ -37,3 +37,11 @@ Os fluxos autenticados usam arquivos e armazenamento sinteticos localmente. Nao 
 Sem efeito no resultado realizado. O lote modifica a central documental e recibos de auditoria. Testes comparam os demais dados. Nao cria previsao, compromisso, estoque fisico, custo reconhecido ou pagamento e nao duplica custo ao anexar documentos.
 
 Evidencias no checkout: artifacts/final-tests.log, final-lint.log, final-types.log, final-cycles.log, final-browser.log, final-workers.log, release-cold-chunks.json, remote-build-events.json, production-check.json e files-batch-390.png / files-batch-1440.png. Manifesto e relatorio final de bundle ficam em artifacts do espelho publicado.
+
+## Validacao real e correcao complementar
+
+Dois TXT tecnicos (138 bytes cada) foram enviados pela sessao real do app para K1-10, pasta logica CONTRATO. Os dois apareceram fisicamente no OneDrive em App/K1-10/03 - Documentos/Central de arquivos. A central rejeitou inicialmente o registro com Chave idempotente operacional invalida: o prefixo files-batch: usava dois-pontos, recusado pelo contrato da API. Os testes anteriores de navegador usavam adaptador local que nao verificava esse contrato; essa lacuna foi reproduzida por teste vermelho e corrigida.
+
+A interface agora gera files-batch- seguido de UUID. A API normaliza somente o formato historico exato desse comando para a mesma chave canonica, preservando as permissoes, o validador e a retomada de sessoes antigas sem repetir uploads. Outros comandos ou chaves malformadas nao recebem compatibilidade. O navegador de teste agora verifica explicitamente o contrato real da chave; o adaptador local tambem aplica o validador. 92 testes de arquivos, permissoes, escopo e acesso OneDrive passaram; lint, tipos e auditoria de ciclos passaram. Build continua dentro do teto. Ajuda e manual revisados: correcao interna sem alteracao das instrucoes de uso ou impacto no DRE.
+
+O lote original permanece aberto para confirmar somente os registros, reaproveitando os arquivos ja enviados. Resultado da retomada real sera registrado apos a publicacao corretiva.

@@ -99,7 +99,7 @@ import {
 } from "../src/domains/estoque/commands.js";
 
 import { ENGINEERING_COMMAND_TYPES } from "../src/domains/projetos/commands.js";
-import { FILE_COMMAND_TYPES } from "../src/domains/arquivos/commands.js";
+import { FILE_COMMAND_TYPES, FILE_BATCH_COMMAND } from "../src/domains/arquivos/commands.js";
 import { podeAcessarAba } from '../src/domains/administracao/abas-acesso.js';
 import { validateFileCabinetScope } from "./work-file-cabinet-policy.js";
 import { validateEngineeringScope } from "./engineering-project-policy.js";
@@ -273,3 +273,11 @@ export const validateOperationalCommandScope=({user={},data={},command={}}={})=>
     : user?.role==="admin"||!user?.obraId||String(user.obraId)===obraId;
   return allowed?{ok:true,obraId}:{ok:false,error:"Esta obra não está disponível no seu escopo operacional."};
 };
+
+// Compatibility for batches already uploaded by an open pre-fix browser.
+// Only the exact historical UUID format is canonicalized; other keys retain validation.
+export function operationalIdempotencyKey(command){
+  const key=String(command?.idempotencyKey||'');
+  return command?.type===FILE_BATCH_COMMAND&&/^files-batch:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key)
+    ?key.replace('files-batch:','files-batch-'):key;
+}
