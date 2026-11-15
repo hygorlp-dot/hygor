@@ -45,3 +45,20 @@ Dois TXT tecnicos (138 bytes cada) foram enviados pela sessao real do app para K
 A interface agora gera files-batch- seguido de UUID. A API normaliza somente o formato historico exato desse comando para a mesma chave canonica, preservando as permissoes, o validador e a retomada de sessoes antigas sem repetir uploads. Outros comandos ou chaves malformadas nao recebem compatibilidade. O navegador de teste agora verifica explicitamente o contrato real da chave; o adaptador local tambem aplica o validador. 92 testes de arquivos, permissoes, escopo e acesso OneDrive passaram; lint, tipos e auditoria de ciclos passaram. Build continua dentro do teto. Ajuda e manual revisados: correcao interna sem alteracao das instrucoes de uso ou impacto no DRE.
 
 O lote original permanece aberto para confirmar somente os registros, reaproveitando os arquivos ja enviados. Resultado da retomada real sera registrado apos a publicacao corretiva.
+
+### Resultado real confirmado
+
+Correcao publicada em `dpl_E2zjXgo97vAbAHpPaJMsPCzpCoQd`, READY, https://mrc-vtc445vlh-hygor-s-projects1.vercel.app/, commit `edb6b3c69b413ffb2483e872d82d503b143408ce`. Foi necessario um deploy corretivo adicional apos a falha real; build remoto de 23 segundos e gate 1.852,94 KiB aprovado, sem aumentar limites. Somente API, politica operacional e tela de arquivos mudaram em relacao ao primeiro deploy do lote.
+
+A tentativa original foi repetida na mesma tela, preservando os uploads confirmados. Alteracao salva apareceu, com 2 documentos na central e 25 vinculos dos modulos. Apos recarregar e selecionar K1-10/CONTRATO, ambos os documentos permaneceram, cada um com R01 e uma revisao. Todos os documentos lista 27: os dois testes e os mesmos 25 vinculos anteriores, com nomes/tamanhos/revisoes apresentados preservados. O historico mostra uma unica entrada Lote criado: 2 documentos, em 15/11/2026 10:59:09 (Bahia), alem da criacao anterior de CONTRATO.
+
+No OneDrive, a pasta App/K1-10/03 - Documentos/Central de arquivos foi recarregada apos a retomada e manteve exatamente dois arquivos de 138 bytes, com os mesmos nomes remotos de antes da nova tentativa:
+
+- aecf4edc-ea9d-466b-8afa-ab6dea762192-VALIDACAO-LOTE-20261115-7c92-A.txt
+- 7a47df1a-bccd-4ca3-83d4-c1e7181dc641-VALIDACAO-LOTE-20261115-7c92-B.txt
+
+Ambos foram abertos pelo visualizador autenticado do app e o texto correto A/B foi lido de volta. Nenhuma duplicata foi observada na central, no historico ou nessa pasta do OneDrive. Nao foram excluidos arquivos, alteradas permissoes ou atualizados documentos antigos. Os dois TXT de teste foram mantidos como evidencia identificada. O teste nao representa prova universal de idempotencia para toda situacao de rede; a retomada real observada e os testes automatizados cobrem os casos descritos.
+
+Verificacao publica apos a correcao: desktop/celular HTTP 200, sem pageerror, JS/CSS ausente ou overflow; endpoints protegidos retornaram 401 sem sessao. Capturas e textos de evidencia: C:/dev/repositorio-mrc/artifacts/onedrive-lote-real-20261115 (central.jpg, onedrive.jpg, after-documents.txt, history.txt, readback-B.txt). A tentativa opcional de baixar o ZIP do OneDrive pela ferramenta expirou; nao se afirma checksum do download. A leitura autenticada dos dois TXT foi confirmada.
+
+A mesma correcao pontual foi aplicada ao checkout principal, preservando suas demais alteracoes locais. Nenhum novo build/deploy foi iniciado para isso. Ajuda e manual continuam sincronizados; o fluxo de uso nao mudou.
