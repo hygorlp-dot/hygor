@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 10/11/2026.
+Revisão do conteúdo: 17/11/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -3293,6 +3293,10 @@ Excel e PDF incluem as duas visões com todos os registros do filtro, inclusive 
 As batidas conservam horários e obras recebidos. A apuração usa o almoço padrão e a tolerância já existentes, sem gerar débitos por dias incompletos. Jornada e saldo são diários: quando há várias obras no mesmo dia, não existe rateio automático. O almoço sem horário não é atribuído a uma obra. Não apurado e saldo não rateado não significam zero. Consulta incompleta, falha de atualização ou datas ainda não consultadas impedem exportar. O relatório é estimado, não inclui saldo anterior ou compensações e não substitui comprovante oficial, AFD ou AEJ. Não altera pagamentos.
 
 ## Aparência, botões e navegação
+
+### Conferir a proteção do banco no coletor Android
+
+Nas versões que incluem esta verificação, entre como Encarregado com seu PIN e abra Diagnóstico. Na seção Aparelho, confira SQLCipher, Integridade do banco e Leitura sem chave. A consulta é local e somente de leitura: mostra a versão da biblioteca, verifica a integridade e testa se uma conexão separada sem chave consegue ler o banco. O resultado esperado é uma versão de SQLCipher, integridade verificada e leitura sem chave bloqueada. Não verificada significa que a consulta não comprovou aquele item; falha ou leitura permitida exige suporte. Não apague o banco nem limpe os dados do aplicativo. A consulta não mostra a chave ou os registros e não equivale à liberação fiscal do REP-P.
 
 ### Adiantamentos e quinzena fechada
 

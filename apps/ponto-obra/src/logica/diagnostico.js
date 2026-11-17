@@ -52,7 +52,7 @@ const duracao = ms => (ms === null || ms === undefined ? "-" : ms < 3_600_000 ? 
 // rep = { versao, situacao } do software REP (rep-p.js) - versão TÉCNICA,
 // não registrada; modelos = { estado, erro, detector, identidade, cargaMs };
 // desempenho = medições anônimas da sessão (ms). fuso = do estabelecimento.
-export function montarDiagnostico({ app = {}, rep = {}, aparelho = {}, sessao = null, contagem = {}, ultimaSincronizacao = null, modelos = {}, hora = null, gps = {}, fiscal = {}, referencia = null, desempenho = {}, fuso }) {
+export function montarDiagnostico({ banco = {}, app = {}, rep = {}, aparelho = {}, sessao = null, contagem = {}, ultimaSincronizacao = null, modelos = {}, hora = null, gps = {}, fiscal = {}, referencia = null, desempenho = {}, fuso }) {
   const sinc = ultimaSincronizacao;
   const fmt = ms => formatarDataHora(ms, fuso);
   const ms = v => (Number.isFinite(v) ? `${Math.round(v)} ms` : "-");
@@ -73,6 +73,9 @@ export function montarDiagnostico({ app = {}, rep = {}, aparelho = {}, sessao = 
     ["Aparelho no MARCELL", sessao?.nome || "não pareado"],
     ["Obra", sessao?.obra?.nome || "-"],
     ["GPS", gps.estado || "desconhecido"],
+    ["SQLCipher", banco.versao || "não verificado"],
+    ["Integridade do banco", banco.integridade === "ok" ? "verificada" : banco.integridade === "falha" ? "falha - chame o suporte" : "não verificada"],
+    ["Leitura sem chave", banco.semChave === "bloqueada" ? "bloqueada" : banco.semChave === "permitida" ? "permitida - chame o suporte" : "não verificada"],
     ["Última sincronização", sinc ? `${fmt(sinc.em)}${sinc.ok ? "" : ` (falhou: ${sinc.erro || "erro"})`}` : "nunca"],
     ["Último envio com sucesso", fmt(sinc?.ultimoOkEm)],
     ["Batidas a enviar", String(contagem.pendentes ?? 0)],
@@ -104,6 +107,7 @@ export function montarDiagnostico({ app = {}, rep = {}, aparelho = {}, sessao = 
 // Agrupa a lista fechada em seções (página de Ajustes, não dashboard). Item
 // sem seção conhecida cai em "Outros" - nada some da tela.
 const SECAO_DO_ITEM = {
+  "SQLCipher": "Aparelho", "Integridade do banco": "Aparelho", "Leitura sem chave": "Aparelho",
   "Versão do app": "Aplicativo", "Versão do software REP": "Aplicativo", "Build (versionCode)": "Aplicativo", "Commit": "Aplicativo", "Perfil do build": "Aplicativo", "Data do build": "Aplicativo",
   "Plataforma": "Aparelho", "Android": "Aparelho", "Aparelho": "Aparelho", "Aparelho no MARCELL": "Aparelho", "Obra": "Aparelho", "GPS": "Aparelho",
   "Última sincronização": "Sincronização", "Último envio com sucesso": "Sincronização", "Batidas a enviar": "Sincronização", "Fotos a enviar": "Sincronização", "Fotos com problema": "Sincronização",
@@ -117,7 +121,10 @@ export const ORDEM_SECOES_DIAGNOSTICO = Object.freeze(["Aplicativo", "Aparelho",
 const MONO = new Set(["Versão do app", "Versão do software REP", "Build (versionCode)", "Commit", "Android", "Sequência local (último registro)", "Último NSR recebido da ARP", "Batidas a enviar", "Fotos a enviar", "Fotos com problema", "Carga dos modelos", "Última identificação", "Última batida (total)"]);
 // Valores que pedem atenção (texto + ícone na tela, não só cor).
 const atencao = ({ rotulo, valor }) =>
-  (rotulo === "Cadeia local" && valor !== "ok")
+  (rotulo === "SQLCipher" && valor === "não verificado")
+  || (rotulo === "Integridade do banco" && valor !== "verificada")
+  || (rotulo === "Leitura sem chave" && valor !== "bloqueada")
+  || (rotulo === "Cadeia local" && valor !== "ok")
   || (rotulo === "Fotos com problema" && valor !== "0")
   || (rotulo === "Reconhecimento facial" && valor.startsWith("indisponível"))
   || (rotulo === "ARP" && /divergente|aguardando/.test(valor))

@@ -31,13 +31,15 @@ module.exports = ({ config }) => {
   if (ambiente === "homologacao" && (!Number.isSafeInteger(versionCode) || versionCode < 5)) throw new Error("PONTO_VERSION_CODE precisa ser inteiro, a partir de 5, para homologação.");
   if (variantePilotoProducao && (!Number.isSafeInteger(versionCode) || versionCode < 17)) throw new Error("PONTO_VERSION_CODE precisa ser inteiro, a partir de 17, para piloto de produção.");
   const pilotoProducao=ambiente==="producao"&&!!variantePilotoProducao;
+  const usbLocal=!!process.env.PONTO_USB_CA_FILE;
+  if(usbLocal&&(ambiente!=="homologacao"||!varianteHomologacao||new URL(apiUrl).hostname!=="homologacao.127.0.0.1.nip.io"))throw new Error("CA USB exige homologação separada e host local fixo.");
   return {
     ...config,
     ...(ambiente === "homologacao" ? {
-      name: `${config.name} (HOMOLOGAÇÃO${varianteHomologacao ? ` ${varianteHomologacao.toUpperCase()}` : ""})`,
-      version: "1.1.1",
+      name: varianteHomologacao==="repp20"?"MARCELL Ponto · Testes USB":`${config.name} (HOMOLOGAÇÃO${varianteHomologacao ? ` ${varianteHomologacao.toUpperCase()}` : ""})`,
+      version: varianteHomologacao==="repp20"?"1.1.5":"1.1.1",
       android: { ...config.android, package: `${config.android.package}${SUFIXO_PACOTE_HOMOLOGACAO}${varianteHomologacao ? `.${varianteHomologacao}` : ""}`, versionCode },
-      plugins: [...(config.plugins || []), "./plugins/with-homolog-signing"],
+      plugins: [...(config.plugins || []), "./plugins/with-homolog-signing",...(usbLocal?["./plugins/with-usb-local-ca"]:[])],
     } : pilotoProducao ? {
       name: variantePilotoProducao === "repp19" ? "MARCELL Ponto · Candidato 19" : variantePilotoProducao === "h204fix" ? "MARCELL Ponto · Câmera corrigida" : `${config.name} (PILOTO PRODUÇÃO ${variantePilotoProducao.toUpperCase()})`,
       version: variantePilotoProducao === "repp19" ? "1.1.4" : variantePilotoProducao === "h204fix" ? "1.1.3" : "1.1.2",

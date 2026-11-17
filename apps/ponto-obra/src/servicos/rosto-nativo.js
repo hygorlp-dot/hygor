@@ -14,6 +14,7 @@ import {
 } from "../logica/rosto.js";
 import { PARAMETROS_FACIAIS as P } from "../logica/calibracao.js";
 import { fotoDentroDoLimite } from "../logica/foto.js";
+import { carregamentoUnico } from "../logica/carregamento-unico.js";
 
 // SHA-256 dos arquivos de face_detection_tflite (Apache-2.0, ver NOTICE).
 // Modelo trocado = app recusa carregar (o reconhecimento é prova de ponto).
@@ -39,8 +40,14 @@ async function carregarConferido({ modulo, sha256 }) {
   return loadTensorflowModel({ url: asset.localUri }, []);
 }
 
+// A mudança de fonte recria a Activity e remonta App no mesmo runtime.
+// Recarregar aqui retinha várias cópias nativas do FaceNet de 47 MB.
+// Cache por modelo evita duplicar também o modelo que já carregou quando
+// o outro falha. A conferência SHA-256 continua obrigatória na primeira carga.
+const obterDetector = carregamentoUnico(() => carregarConferido(MODELOS.detector));
+const obterIdentidade = carregamentoUnico(() => carregarConferido(MODELOS.identidade));
 export async function carregarModelos() {
-  const [detector, identidade] = await Promise.all([carregarConferido(MODELOS.detector), carregarConferido(MODELOS.identidade)]);
+  const [detector, identidade] = await Promise.all([obterDetector(), obterIdentidade()]);
   return { detector, identidade, modelo: MODELO_FACIAL_ATIVO };
 }
 

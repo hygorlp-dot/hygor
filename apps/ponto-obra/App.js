@@ -263,6 +263,7 @@ export default function App() {
     const mono = relogio.monotonico();
     const referencia = estadoDaReferencia({ referencia: await armazem.referenciaHora().catch(() => null), monotonicoMs: mono.ms, bootId: mono.bootId });
     return montarDiagnostico({
+      banco: await armazem.diagnosticoSQLCipher?.().catch(() => ({})),
       referencia, fuso: fusoDoCadastro(cad), desempenho: desempenho.current,
       rep: { versao: REP_P.versao, situacao: situacaoRepP().rotulo },
       app: infoDoApp(), aparelho: infoDoAparelho(), sessao,
