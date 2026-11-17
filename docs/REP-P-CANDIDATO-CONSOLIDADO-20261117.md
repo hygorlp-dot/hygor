@@ -43,3 +43,16 @@ node node_modules/vitest/vitest.mjs run server/attendance-command.test.js server
 O runner PostgreSQL aceita somente contêiner novo com imagem local, porta loopback e credenciais efêmeras; não reutiliza URLs de produção. Não executar `npm run build`: o `prebuild` da raiz inclui migrações operacionais e não faz parte deste ensaio.
 
 Permanecem fora desta autorização: implantação, publicação, novas despesas, regularização de cadastros em produção, assinatura final dos atestados e liberação do AFD misto. O certificado INPI já recebido não foi alterado. O candidato consolidado e os artefatos de teste não substituem o acervo registrado no INPI.
+
+## Identificação congelada e APK24
+
+- Commit das fontes consolidadas: `05ddc31eeaa8245f861a9f70bab240980317de57`.
+- Manifesto dos 2.486 arquivos versionados: `artifacts/consolidacao-20261117/manifesto-fontes.json`; fingerprint `d3b2fe6ecda769ef6a3ccc9e7fd1eed0bdbd8d4b9fc840a7f8e4cd99476b632b`.
+- As 257 fontes selecionadas para o build Linux foram comparadas por SHA-256 com o candidato, sem divergência. O snapshot de compilação tem commit próprio `2f49712ad284d892d2aa8abb5adbebb68ca5e211`; não confundir esse subconjunto com o commit completo da API e do aplicativo.
+- [APK24 local](C:/Users/hygor/Downloads/MARCELL-Ponto-Consolidado-20261117/ponto-obra-homologacao-24.apk): 162.931.136 bytes, SHA-256 `bafc76ba2af092f630ddf279b591b5d4f354585f100e26b74cdb16bdbcb20933`.
+- Pacote `br.com.arcd.pontoobra.homologacao.repp20`, versionCode 24, versionName 1.1.5. Mesma chave de homologação do APK23; assinatura, modelos, permissões finais e compatibilidade estática de atualização conferidos pelo script de build.
+- Certificado de assinatura SHA-256 `19ceebef9fc4da9b210c6a1acb6a2feb097a27dc643f53ba47796c0db57e6ff0`.
+- Endpoint embutido `https://homologacao.127.0.0.1.nip.io/api/data`: somente o ensaio local USB. A consulta pública de ambiente confirmou homologação; isso não substitui os testes da API consolidada descritos acima nem representa instalação do backend definitivo.
+- Build Gradle concluído em 3m20s. Metadados completos em `artifacts/consolidacao-20261117/apk24.json` e no JSON junto ao APK.
+
+**APK24 não instalado e não ensaiado fisicamente nesta rodada.** A compatibilidade de pacote/chave não substitui testar atualização e funcionamento no aparelho. A revisão visual reutilizou a captura do diagnóstico do APK23 e a conferência de identidade dos arquivos móveis; apenas o documento da matriz de testes diferiu do checkout original. Não se atribuem os ensaios físicos anteriores automaticamente ao novo binário.
