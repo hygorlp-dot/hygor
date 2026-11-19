@@ -7,6 +7,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { criarTratadorPonto } from "../../../../server/ponto-eletronico/handler.js";
 import { camadaSupabase, novoPglite } from "../../../../server/ponto-eletronico/banco-pglite.test-helper.js";
+import { fotosEmMemoria } from "../../../../server/ponto-eletronico/fotos.test-helper.js";
 import { horaDaMarcacao } from "../../../../src/domains/ponto-eletronico/relogio.js";
 import { criarArmazemMemoria } from "./armazem-memoria.js";
 import { registrarBatida } from "./terminal.js";
@@ -32,6 +33,7 @@ export async function criarServidor({ dados = DADOS_BASE(), estabelecimento = tr
   s.db = camadaSupabase(s.pg);
   s.tratar = criarTratadorPonto({
     db: s.db, company: EMPRESA, lerDados: async () => s.dados, agora: () => new Date(s.relogioServidor),
+    armazenamentoFotos: fotosEmMemoria(s.db),
     // accessToken "admin" ou o id de qualquer usuário ativo do cadastro.
     autenticarUsuario: async b => (b.accessToken === "admin" ? s.dados.usuarios[0] : s.dados.usuarios.find(u => u.id === b.accessToken && u.active !== false) || null),
   });

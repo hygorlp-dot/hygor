@@ -13,7 +13,11 @@ vi.mock("../server/microsoft/graph.js",()=>({refresh:vi.fn(async()=>({accessToke
 import {graph} from "../server/microsoft/graph.js";
 import handler from "./client.js";
 let db;
-it('baixa PDF e e-mail com anexo e aplica sessão, vínculo, mês e revogação dos custos',async()=>{
+it('baixa PDF e e-mail com anexo e aplica sessão, vínculo, mês e revogação dos custos',async({onTestFinished})=>{
+ vi.useFakeTimers({toFake:['Date']});
+ // Na data da consulta, o aporte de 18/11 ainda não entrou no saldo.
+ vi.setSystemTime(new Date('2026-11-14T15:00:00Z'));
+ onTestFinished(()=>vi.useRealTimers());
  const source=portalAccountabilityFixture();await seedPortalSource(db,source);
  for(const operation of ['provision','publish'])await executeClientPortalAdmin({db,companyId:'arcd',data:source,actor,body:{operation,obraId:'obra-local',email:'cliente@example.com',password:'SenhaInicial1234',profile:'owner'}});
  expect((await request('projects/obra-local/statement')).code).toBe(401);
