@@ -261,8 +261,6 @@ textarea.budget-cell { display: block; resize: none; overflow: hidden; white-spa
 @media (hover: none) { .budget-more { opacity: 1; } }
 
 @media (max-width: 767px) {
-  .budget-sheet { overflow-x: auto; }
-  .budget-sheet__inner { min-width: 760px; }
   .budget-cols { position: static; }
   .budget-more { width: 44px; height: 44px; }
   .budget-tab { height: 44px; }
@@ -275,6 +273,75 @@ textarea.budget-cell { display: block; resize: none; overflow: hidden; white-spa
   font-weight: var(--arcd-font-weight-semibold) !important;
 }
 .budget-line-row, .budget-title-row { box-sizing: border-box; }
+
+/* ── Proposta 19/11/2026: leitura da planilha ─────────────────────────────
+   Indicadores numa faixa só, participação da etapa no total, uma barra de
+   ações com uma ação principal e, no celular, cada item vira um cartão. */
+.budget-kpis button.budget-kpi {
+  align-items: flex-start; height: auto; min-height: 38px; border: 0 !important; border-radius: 0 !important;
+  border-right: 1px solid var(--arcd-border-subtle) !important; box-shadow: none !important;
+  padding: var(--arcd-space-half) var(--arcd-space-3) !important;
+}
+.budget-kpi--total { background: color-mix(in srgb, var(--arcd-gold-400) 14%, transparent); }
+.budget-kpi--total strong { font-size: var(--arcd-font-size-md, 1rem); font-weight: var(--arcd-font-weight-bold, 700); }
+.budget-kpi__note { font-size: var(--arcd-type-caption, .75rem); color: var(--arcd-text-secondary); }
+.budget-bar__warn { color: var(--arcd-warning-text); font-weight: var(--arcd-font-weight-semibold); }
+
+.budget-stage__share {
+  display: inline-flex; align-items: center; gap: var(--arcd-space-1); white-space: nowrap;
+  font-size: var(--bs-fs-body); font-weight: var(--arcd-font-weight-regular); color: var(--bs-ink-2); font-variant-numeric: tabular-nums lining-nums;
+}
+.budget-stage__bar { display: inline-block; width: 72px; height: 6px; border-radius: 3px; overflow: hidden; background: var(--bs-line-strong); }
+.budget-stage__bar > span { display: block; height: 100%; background: var(--bs-ink-2); }
+.budget-stage__head .budget-drag-handle { opacity: 0; }
+.budget-stage__head:hover .budget-drag-handle, .budget-stage__head .budget-drag-handle:focus-visible { opacity: 1; }
+
+.budget-cols > .is-num { white-space: normal; line-height: 1.2; overflow: visible; }
+.budget-sheet-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--arcd-space-1); }
+.budget-sheet-toolbar__cols { position: relative; }
+.budget-sheet-toolbar__cols > div { left: 0; right: auto !important; }
+.budget-sheet-toolbar__spacer { flex: 1 1 0; }
+
+@media (hover: none) { .budget-stage__head .budget-drag-handle { opacity: 1; } }
+
+@media (max-width: 767px) {
+  .budget-cols { display: none; }
+  .budget-stage__head { flex-wrap: wrap; padding-block: var(--arcd-space-1); }
+  .budget-stage__bar, .budget-stage__head .budget-drag-handle { display: none; }
+  .budget-line-row {
+    display: flex !important; flex-wrap: wrap; align-items: flex-start !important;
+    gap: var(--arcd-space-1) var(--arcd-space-2) !important; padding: var(--arcd-space-2) var(--arcd-space-3) !important;
+  }
+  .budget-line-row > * { border-right: 0; }
+  .budget-line-row .budget-c-handle { display: none; }
+  .budget-line-row .budget-c-desc { order: 1; flex: 1 1 calc(100% - 56px); }
+  .budget-line-row > .budget-menu-wrap { order: 2; flex: 0 0 44px; padding-top: 0; }
+  .budget-line-row .budget-c-num { order: 3; background: transparent; padding-inline: 0; }
+  .budget-line-row .budget-c-src { order: 4; padding-inline: 0; }
+  .budget-line-row .budget-c-code { order: 5; flex: 0 1 110px; }
+  .budget-line-row .budget-c-unit { order: 6; flex: 0 0 64px; }
+  .budget-line-row :is(.budget-c-qtd, .budget-c-price, .budget-c-bdi, .budget-c-unitbdi) { order: 7; flex: 1 1 30%; }
+  .budget-line-row .budget-c-total { order: 8; flex: 1 1 100%; justify-content: flex-end; background: transparent; font-weight: var(--arcd-font-weight-semibold); }
+  .budget-line-row > .budget-search-pop { order: 9; flex: 1 1 100%; }
+  .budget-line-row :is(.budget-c-code, .budget-c-unit, .budget-c-qtd, .budget-c-price, .budget-c-bdi, .budget-c-unitbdi, .budget-c-total) {
+    flex-direction: column; align-items: stretch;
+  }
+  .budget-line-row :is(.budget-c-code, .budget-c-unit, .budget-c-qtd, .budget-c-price, .budget-c-bdi, .budget-c-unitbdi, .budget-c-total)::before {
+    font-size: var(--arcd-type-caption, .75rem); color: var(--bs-ink-2); padding: 0 6px;
+  }
+  .budget-line-row .budget-c-code::before { content: "Código"; }
+  .budget-line-row .budget-c-unit::before { content: "Un."; }
+  .budget-line-row .budget-c-qtd::before { content: "Qtd."; }
+  .budget-line-row .budget-c-price::before { content: "Unit. sem BDI"; }
+  .budget-line-row .budget-c-bdi::before { content: "BDI %"; }
+  .budget-line-row .budget-c-unitbdi::before { content: "Unit. com BDI"; }
+  .budget-line-row .budget-c-total::before { content: "Total com BDI"; text-align: right; font-weight: var(--arcd-font-weight-regular); }
+  .budget-line-row .budget-c-unitbdi { justify-content: flex-start; background: transparent; }
+  .budget-line-row .budget-c-total { align-items: flex-end; }
+  .arcd-main .budget-sheet .budget-line-row .budget-cell.is-num { text-align: left; }
+  .budget-sheet-toolbar__spacer { display: none; }
+  .budget-sheet-toolbar .budget-tool--primary { flex: 1 1 100%; min-height: 44px; }
+}
 
 /* Lista de orçamentos: com obra no carimbo, a obra em foco vem primeiro e os demais seguem abaixo. */
 .budget-list-group{display:flex;flex-direction:column;gap:var(--arcd-space-3);}
