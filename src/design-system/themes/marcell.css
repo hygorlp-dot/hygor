@@ -206,11 +206,11 @@ input,textarea {caret-color:#0d1b2e;}
     grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-content:start;
     overflow-x:hidden;overflow-y:auto;padding:env(safe-area-inset-top) 0 calc(24px + env(safe-area-inset-bottom));
   }
-  [data-theme] .mrc-login-brand {grid-column:1;grid-row:1;min-height:auto;align-items:center;gap:20px;padding:40px 24px 8px;text-align:center;}
+  [data-theme] .mrc-login-brand {grid-column:1;grid-row:1;min-height:auto;align-items:center;gap:14px;padding:28px 24px 4px;text-align:center;}
   .mrc-login-mark {padding:0;}
-  .mrc-login-mark::before,.mrc-login-mark::after,.mrc-login-rule,.mrc-login-pane,.mrc-login-scan {display:none;}
-  .mrc-login-signature {width:184px;}
-  .mrc-login-statement {max-width:18ch;font-size:24px;}
+  .mrc-login-mark::before,.mrc-login-mark::after,.mrc-login-rule,.mrc-login-pane,.mrc-login-scan,.mrc-login-orb--ice {display:none;}
+  .mrc-login-signature {width:140px;}
+  .mrc-login-statement {max-width:18ch;font-size:20px;}
   .mrc-login-emblem {width:680px;right:-300px;top:24px;}
   .mrc-login-orb--steel-xl {width:520px;height:520px;right:-220px;bottom:-160px;}
   .mrc-login-orb--gold-xl {width:380px;height:380px;}
