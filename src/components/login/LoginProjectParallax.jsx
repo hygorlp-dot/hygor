@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { BRAND } from "../../brand/identity.js";
+import { DraftCompass, DraftPencil, DraftPlan, DraftScaleRuler, DraftSetSquare } from "./LoginDraftingSet.jsx";
 
 // Cena "Planta em vidro" da tela de acesso. O parallax só escreve --px/--py
 // (de -0,5 a 0,5) no contêiner .login-tech-shell; as camadas e a inclinação do
@@ -52,15 +53,16 @@ export default function LoginBrandPanel(){
         <span className="mrc-login-orb mrc-login-orb--gold-xl"/>
       </div>
       <div className="mrc-login-layer mrc-login-layer--emblem">
-        <img src={BRAND.emblemOnDark} alt="" className="mrc-login-emblem" width="1180" height="1088"/>
+        <DraftPlan/>
         <span className="mrc-login-scan"/>
       </div>
+      <div className="mrc-login-layer mrc-login-layer--mid">
+        <DraftSetSquare/>
+        <DraftCompass/>
+      </div>
       <div className="mrc-login-layer mrc-login-layer--near">
-        <span className="mrc-login-pane mrc-login-pane--tall"/>
-        <span className="mrc-login-pane mrc-login-pane--wide"/>
-        <span className="mrc-login-orb mrc-login-orb--gold"/>
-        <span className="mrc-login-orb mrc-login-orb--ice"/>
-        <span className="mrc-login-orb mrc-login-orb--steel"/>
+        <DraftScaleRuler/>
+        <DraftPencil/>
       </div>
     </div>
     <section className="mrc-login-brand" aria-label="MARCELL Engenharia e construção">
