@@ -7,12 +7,12 @@ async function enter(page,tab,{rentalRevision=false}={}){
  const dates=['2026-10-31','2026-11-01','2026-11-02','2026-11-08','2026-11-09',''];
  data.notasFiscais=dates.map((vencimento,i)=>({id:`nf-p2-${i}`,obraId:a,numero:`NF-P2-${i}`,status:'aprovada',emissao:'2026-10-01',valorBruto:100,vencimento,pagamentos:i===0?[{id:'partial',data:'2026-10-20',valor:30}]:[]}));
  data.medicoes=dates.map((dataVencimento,i)=>({id:`med-p2-${i}`,obraId:a,descricao:`Cliente P2 ${i}`,dataEmissao:'2026-10-01',dataVencimento,valorPrevisto:200,recebimentos:[]}));
- if(rentalRevision)data.rentalInvoices=[{id:'rental-test',workId:a,number:'LOC-H02-TESTE',monthlyClose:true,status:'issued',
+ if(rentalRevision){data.transacoes=[];data.rentalInvoices=[{id:'rental-test',workId:a,number:'LOC-H02-TESTE',monthlyClose:true,status:'issued',
   issueDate:'2026-11-01',dueDate:'2026-11-06',netAmountCents:20300,discountAmountCents:7700,openAmountCents:20300,
-  discountRevisions:[{at:'2026-11-01T12:00:00Z',discountCents:0}]}];
+  discountRevisions:[{at:'2026-11-01T12:00:00Z',discountCents:0}]}];}
  for(const key of ['outrasDesp','despesasEmpresa','medicoesTerc','titulosFolha','payments','rescisoes','caixaObra'])data[key]=[];
  await page.clock.setFixedTime(new Date('2026-11-01T15:00:00Z'));await page.addInitScript(({id,tab})=>sessionStorage.setItem(`arcd-section:${id}`,tab),{id:profile.id,tab});
- page.on('pageerror',e=>errors.push(e.message));await page.route('https://**/*',r=>r.abort());await page.route('**/api/**',r=>r.fulfill({json:{ok:true,items:[],presencas:[],connected:false}}));await page.route('**/api/data',r=>{const body=r.request().postDataJSON()||{};if(body.action==='operational-command')writes.push(body.command);return r.fulfill({json:{ok:true,usuarios:[profile],usuario:profile,data,precisaSetup:false,accessToken:'local',refreshToken:'local',updatedAt:'2026-11-01T15:00:00Z'}});});
+ page.on('pageerror',e=>errors.push(e.message));await page.route('https://**/*',r=>r.abort());await page.route('**/api/**',r=>r.fulfill({json:{ok:true,items:[],presencas:[],connected:false}}));await page.route('**/api/data',r=>{const body=r.request().postDataJSON()||{};if(['operational-command','reconciliation-command'].includes(body.action))writes.push(body.command);return r.fulfill({json:{ok:true,usuarios:[profile],usuario:profile,data,precisaSetup:false,accessToken:'local',refreshToken:'local',updatedAt:'2026-11-01T15:00:00Z'}});});
  await page.goto('/');await page.locator('#login-email').fill(profile.email);await page.locator('#login-senha').fill('local');await page.getByRole('button',{name:'Acessar central MARCELL',exact:true}).click();
  return {a,b,check:()=>{expect(writes).toEqual([]);expect(errors).toEqual([]);}};
 }
@@ -28,6 +28,10 @@ test('Financeiro mostra o saldo revisado da locação em Contas a receber',async
  await expect(detail.getByText('R$ 203,00',{exact:true})).toBeVisible();
  await expect(detail.getByText('R$ 280,00',{exact:true})).toBeVisible();
  await detail.screenshot({path:info.outputPath('saldo-revisado.png')});
+ await detail.getByRole('button',{name:'Abrir conciliação',exact:true}).click();
+ const notice=page.getByRole('status').filter({hasText:'LOC-H02-TESTE'});
+ await expect(notice).toContainText('Saldo R$ 280,00');
+ await notice.screenshot({path:info.outputPath('saldo-revisado-conciliacao.png')});
  app.check();
 });
 test('Compras: tabela e quadro preservam obras, busca, etapa e registros ao navegar e lembram a visão após recarga',async({page},info)=>{

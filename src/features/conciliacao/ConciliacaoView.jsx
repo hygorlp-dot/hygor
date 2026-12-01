@@ -75,6 +75,7 @@ import { accountReviewSummary, reconciliationHistoryDetails } from "./review-con
 import CategoryCombobox from "./CategoryCombobox.jsx";
 import ReconciliationEditDialog from './ReconciliationEditDialog.jsx';
 import RentalReceiptDialog from './RentalReceiptDialog.jsx';
+import {hasOpenRentalInvoice,rentalInvoiceOpenCents} from '../../domains/equipamentos/rental-invoices.js';
 import {reconciliationEditableEntries} from '../../domains/conciliacao/classification-edit.js';
 import { confirmedClassificationContext } from "./classification-context.js";
 
@@ -100,7 +101,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
   const { formGrid } = useBreakpoint();
   const {intent,navigate}=useWorkflow();
   const rentalInvoiceFromFinance=intent?.tabId==='conc'&&intent.action==='reconcile-rental-invoice'
-    ?(data.rentalInvoices||[]).find(invoice=>invoice.id===intent.record?.invoiceId&&invoice.monthlyClose&&invoice.openAmountCents>0)
+    ?(data.rentalInvoices||[]).find(invoice=>invoice.id===intent.record?.invoiceId&&invoice.monthlyClose&&hasOpenRentalInvoice(invoice))
     :null;
   const useView=(key,initial)=>useWorkspaceState('conc',key,initial);
   useWorkspaceScroll('conc');
@@ -1016,7 +1017,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
     <div className="anim reconciliation-workspace">
       {rentalInvoiceFromFinance&&<p className="mrc-scope-note" role="status">
         <strong>{rentalInvoiceFromFinance.billingCustomer||'Locação'} · {rentalInvoiceFromFinance.number}</strong>
-        {" "}Saldo {fmt(rentalInvoiceFromFinance.openAmountCents/100)}. Na entrada do cliente, escolha Recebimento de locação.
+        {" "}Saldo {fmt(rentalInvoiceOpenCents(rentalInvoiceFromFinance)/100)}. Na entrada do cliente, escolha Recebimento de locação.
       </p>}
       {statementToLink&&canLinkStatement&&<BankStatementLink data={data} statement={statementToLink}
         onClose={()=>setStatementLinkId(null)}
