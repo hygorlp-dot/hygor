@@ -179,7 +179,7 @@ const keyForDomain = domain => SPLIT_ROW_KEYS[domain] || KEY;
 // migra sozinha para ela - sem exigir nenhuma ordem de deploy específica.
 const linhaEfetivaParaEscrita = (domain, rowVersions) =>
   (domain!==DOMAIN_ROW.CORE && rowVersions[domain]==null) ? DOMAIN_ROW.CORE : domain;
-const DRE_PROJECTION_VERSION = "2026-12-locadora-mrc-v16";
+const DRE_PROJECTION_VERSION = "2026-12-fechamento-locacoes-v17";
 const OPERATIONAL_RESPONSE_EXCLUDED_SECTIONS = [
   "operationalCommandReceipts",
   "changeLog",
@@ -1966,6 +1966,8 @@ async function handler(req, res) {
     // filtrada pelo papel para poder substituir o save legado gradualmente.
     if(action==="operational-command"){
       const rawCommand=verifiedFileTrashCommand(req.body?.command||{});
+      // O fechamento da locação usa a data de emissão do servidor.
+      if(rawCommand.type===OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_ISSUED&&rawCommand.payload?.monthlyClose===true)rawCommand.now=new Date().toISOString();
       // Engineering durations always use server time, never a supplied browser clock.
       const command=(rawCommand.type===OPERATIONAL_COMMAND.BANK_IMPORT_REVERSED||rawCommand.type===OPERATIONAL_COMMAND.BANK_STATEMENT_ACCOUNT_LINKED||ACCOUNTING_COMMAND_TYPES.has(rawCommand.type)||BASELINE_COMMAND_TYPES.has(rawCommand.type)||ENGINEERING_COMMAND_TYPES.has(rawCommand.type)||FILE_COMMAND_TYPES.has(rawCommand.type)||DOSSIER_COMMAND_TYPES.has(rawCommand.type)||rawCommand.type===OPERATIONAL_COMMAND.CLOSING_SOURCE_CORRECTED||rawCommand.type===OPERATIONAL_COMMAND.ORDER_PAYMENT_ALLOCATED)?{...rawCommand,now:new Date().toISOString()}:rawCommand;
       if(command.type===OPERATIONAL_COMMAND.CLOSING_SOURCE_CORRECTED){command.actorId=usuario.id;command.actorName=usuario.nome;}

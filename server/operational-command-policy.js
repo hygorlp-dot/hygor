@@ -159,6 +159,14 @@ const operationalCommandObraId=(data={},command={})=>{
 };
 
 export const validateOperationalCommandScope=({user={},data={},command={}}={})=>{
+  if(command.type===OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_ISSUED&&command.payload?.monthlyClose===true&&
+    (user.active===false||user.obraId||!["admin","financeiro"].includes(user.role)||!podeAcessarAba(user,"fin")||!podeAcessarAba(user,"conc")||!podeAcessarAba(user,"equip_fin"))){
+    return {ok:false,error:"O fechamento mensal exige acesso ao Financeiro e à Conciliação sem restrição de obra."};
+  }
+  if(command.type===OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_RECEIPT_LINKED&&
+    (data.rentalInvoices||[]).some(invoice=>invoice.id===command.payload?.invoiceId&&invoice.monthlyClose===true)){
+    return {ok:false,error:"Vincule esta fatura pela Conciliação bancária."};
+  }
   if(command.type===OPERATIONAL_COMMAND.THIRD_PARTY_INVOICE_LINKED){
     const work=thirdPartyInvoiceLinkWork(data,{medicaoTercId:command.payload?.measurementId,notaFiscalId:command.payload?.invoiceId});
     if(!work.ok)return work;

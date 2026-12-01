@@ -72,7 +72,7 @@ export const rentalRowActions = (row, user) => {
     add("medir", "Medir competência", "cobranca");
     add("cobranca", "Adicionar cobrança", "cobranca");
     if (row.hasItemsToInvoice) add("faturar", "Emitir fatura", "cobranca");
-    row.openInvoices.forEach(invoice => add("receber", `Vincular recebimento · ${invoice.number}`, "cobranca", { id: `receber:${invoice.id}`, invoiceId: invoice.id }));
+    row.openInvoices.filter(invoice => !invoice.monthlyClose).forEach(invoice => add("receber", `Vincular recebimento · ${invoice.number}`, "cobranca", { id: `receber:${invoice.id}`, invoiceId: invoice.id }));
     if (open && ["contracted", "delivered", "active", "pickup_requested"].includes(state)) add("aditivo", "Prorrogar / renovar", "contrato");
     if (open && (rental.equipmentUnitIds || []).length > 0 && ["separating", "ready_for_dispatch", "in_transport", "delivered", "active", "pickup_requested"].includes(state)) add("substituir", "Substituir unidade", "contrato");
     add("editar", "Editar locação", "contrato");

@@ -540,7 +540,7 @@ export const desfazerConciliacao = (data, transacaoId, operador, motivo = "") =>
     const receipt=(data.rentalInvoiceReceipts||[]).find(row=>row.id===tr.vinculo.receiptId&&row.status!=='cancelled');
     const invoice=(data.rentalInvoices||[]).find(row=>row.id===tr.vinculo.id);
     if(!receipt||!invoice||receipt.transactionId!==tr.id||receipt.invoiceId!==invoice.id||Number(invoice.receivedAmountCents)<receipt.amountCents)return {data,resumo:{ok:false,motivo:'O recebimento da locação mudou. Confira a origem antes de desfazer.'}};
-    if(isCompetenceInClosedPeriod(data,invoice.competence))return {data,resumo:{ok:false,motivo:'A competência da locação está fechada.'}};
+    if(!invoice.monthlyClose&&isCompetenceInClosedPeriod(data,invoice.competence))return {data,resumo:{ok:false,motivo:'A competência da locação está fechada.'}};
     rentalUndo={receipt,invoice};
   }
   if (tr.vinculo?.tipo === "transferencia_caixa_obra") {

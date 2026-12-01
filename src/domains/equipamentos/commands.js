@@ -14,6 +14,7 @@ import { validateRentalReplacement } from "./rental-replacements.js";
 import { buildRentalPeriodicCharge,validateRentalChargeItem } from "./rental-charges.js";
 import { normalizeBillingRule } from "./billing-cycles.js";
 import { validateRentalInvoice } from "./rental-invoices.js";
+import { rentalMonthBounds, rentalMonthlyPreview } from "./rental-monthly-close.js";
 import { validateRentalInvoiceReceipt } from "./rental-receipts.js";
 import { rentalCommercialOverrideStatus } from "./rental-commercial.js";
 import {rentalProjectOptions} from './company-rental-links.js';
@@ -510,6 +511,7 @@ export const applyEquipmentCommand=(data={},command={},now=new Date().toISOStrin
 
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_CHARGE_ITEM_SAVED){
     const input=payload.chargeItem||{},id=String(input.id||"");
+    if(list(data,"rentalInvoices").some(item=>item.rentalId===input.rentalId&&item.competence===input.competence&&item.monthlyClose&&item.status!=="cancelled"))return fail("A competência desta locação já foi fechada.");
     if(!id)return fail("Identifique a linha de cobrança.");
     const current=list(data,"rentalChargeItems").find(item=>String(item.id)===id);
     const stale=versionError(current,command.expectedVersion,"A linha de cobrança");if(stale)return fail(stale);
@@ -525,6 +527,7 @@ export const applyEquipmentCommand=(data={},command={},now=new Date().toISOStrin
 
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_CHARGE_MEASURED){
     const rentalId=String(payload.rentalId||""),competence=String(payload.competence||"");
+    if(list(data,"rentalInvoices").some(item=>item.rentalId===rentalId&&item.competence===competence&&item.monthlyClose&&item.status!=="cancelled"))return fail("A competência desta locação já foi fechada.");
     const rental=list(data,"locacoesEquip").find(item=>String(item.id)===rentalId);
     if(!rental)return fail("Locação não encontrada.");
     const stale=versionError(rental,command.expectedVersion,"A locação");if(stale)return fail(stale);
@@ -540,18 +543,39 @@ export const applyEquipmentCommand=(data={},command={},now=new Date().toISOStrin
   }
 
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_INVOICE_ISSUED){
-    const input=payload.invoice||{},id=String(input.id||"");
+    let input=payload.invoice||{};
+    const monthly=payload.monthlyClose===true;
+    const rental=list(data,"locacoesEquip").find(item=>String(item.id)===String(input.rentalId));
+    let chargeItems=list(data,"rentalChargeItems");
+    if(monthly){
+      const issueDate=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Bahia"}).format(new Date(now));
+      const bounds=rentalMonthBounds(input.competence);
+      if(!bounds||bounds.end>=issueDate)return fail("Feche a competência a partir do primeiro dia do mês seguinte.");
+      const preview=rentalMonthlyPreview(data,rental,input.competence);
+      if(!preview.ok)return fail(preview.reason);
+      if(command.expectedVersion!==versionOf(rental)||payload.expectedAmountCents!==preview.amountCents){
+        return fail("A locação ou o valor mudou. Atualize os dados e confira a prévia novamente.");
+      }
+      const id=`monthly-invoice:${rental.id}:${input.competence}`;
+      if(preview.source==="contract"){
+        if(chargeItems.some(item=>item.id===preview.items[0].id))return fail("Confira a linha de fechamento anterior.");
+        chargeItems=[...chargeItems,...preview.items.map(item=>({...item,version:0,createdAt:now,createdById:command.actorId||""}))];
+      }
+      input={...input,id,number:`LOC-${input.competence}-${rental.id}`,issueDate,workId:rental.obraId,chargeItemIds:preview.items.map(item=>item.id)};
+    }
+    const id=String(input.id||"");
     if(!id)return fail("Identifique a fatura.");
     if(list(data,"rentalInvoices").some(item=>String(item.id)===id))return fail("Esta fatura já foi emitida.");
     if(list(data,"rentalInvoices").some(item=>item.number===String(input.number||"").trim()&&item.status!=="cancelled"))return fail("Já existe uma fatura com este número.");
-    const rental=list(data,"locacoesEquip").find(item=>String(item.id)===String(input.rentalId));
     if(!rental||String(rental.obraId)!==String(input.workId))return fail("A locação e a obra da fatura são inválidas.");
-    const itemIds=[...new Set((input.chargeItemIds||[]).map(String))],items=itemIds.map(itemId=>list(data,"rentalChargeItems").find(item=>String(item.id)===itemId)).filter(Boolean);
+    if(!monthly&&list(data,"rentalInvoices").some(item=>item.rentalId===rental.id&&item.competence===input.competence&&item.monthlyClose&&item.status!=="cancelled"))return fail("A competência desta locação já foi fechada.");
+    const itemIds=[...new Set((input.chargeItemIds||[]).map(String))],items=itemIds.map(itemId=>chargeItems.find(item=>String(item.id)===itemId)).filter(Boolean);
     if(items.length!==itemIds.length)return fail("Uma linha de cobrança selecionada não existe.");
     const validation=validateRentalInvoice(input,items);if(!validation.ok)return fail(validation.reason);
-    const invoice={...validation.record,id,chargeItemIds:itemIds,version:1,createdAt:now,updatedAt:now,createdById:command.actorId||"",
+    const billingCustomer=monthly?rentalProjectOptions(data).find(work=>work.id===rental.obraId):null;
+    const invoice={...validation.record,...(monthly?{monthlyClose:true,billingCustomer:billingCustomer?.cliente||billingCustomer?.name||""}:{}),id,chargeItemIds:itemIds,version:1,createdAt:now,updatedAt:now,createdById:command.actorId||"",
       operationalHistory:audit(null,command,now,"EQUIPMENT_RENTAL_INVOICE_ISSUED")};
-    const billedItems=list(data,"rentalChargeItems").map(item=>itemIds.includes(String(item.id))?{...item,status:"billed",invoiceId:id,
+    const billedItems=chargeItems.map(item=>itemIds.includes(String(item.id))?{...item,status:"billed",invoiceId:id,
       billedAt:now,version:versionOf(item)+1,updatedAt:now,operationalHistory:audit(item,command,now,"EQUIPMENT_RENTAL_CHARGE_ITEM_BILLED",{invoiceId:id})}:item);
     return {ok:true,data:{...data,rentalChargeItems:billedItems,rentalInvoices:[...list(data,"rentalInvoices"),invoice]},entityId:id};
   }

@@ -173,6 +173,7 @@ Conteúdo gerado de `src/features/help/help-content.js`, a mesma fonte da ajuda 
 - [Apagar conciliação na simulação local](#guia-conc_apagar_local)
 - [Conciliação · Editar classificação](#guia-conc_editar_classificacao)
 - [Conciliação · Receitas de locação](#guia-conc_receitas_locacao)
+- [Locações · Fechamento mensal](#guia-equip_monthly_close)
 
 <a id="guia-fin_previsoes"></a>
 
@@ -1646,6 +1647,7 @@ Confira a obra e o período antes de trabalhar.
 1. Use Hoje, Caixa por conta, Documentos ou Pagamentos para a rotina. No computador, abra Mais áreas para análises, notas fiscais e fechamento; no celular, escolha pelo seletor Áreas do financeiro.
 2. Abra uma pendência e confira o documento ou lançamento de origem.
 3. Realize a ação autorizada e confira a confirmação e a situação atual.
+4. Em Hoje, o aviso de cobranças de locação pendentes aparece enquanto houver saldo em aberto. Use Ver contas a receber para abrir a fila. Quando o dinheiro entrar no banco, use Abrir conciliação na fatura e vincule o movimento em Recebimento de locação.
 
 ### Como conferir se deu certo
 
@@ -2189,6 +2191,7 @@ Tenha o equipamento, fornecedor, obra e período da locação.
 1. Em Frota, o nome abre o cadastro e Locar, Transferir e Manutenção ficam no cartão. No celular, abra Detalhes do equipamento para consultar a foto e os valores, quando disponíveis.
 2. Em Locações, confira contrato, período, devolução e documentos. No computador, role dentro da tabela para ver mais registros com os títulos das colunas no topo.
 3. Confira os pagamentos na origem financeira.
+4. Na Central de cobranças, escolha uma competência que terminou e use Fechar locação do mês. Revise a locação, o valor e o vencimento antes de confirmar a cobrança.
 
 ### Como conferir se deu certo
 
@@ -4308,6 +4311,32 @@ Fatura existente: registra somente caixa e baixa, preservando o faturamento da l
 ### O que merece atenção
 
 Não use receita nova quando o mesmo aluguel já estiver registrado. Movimentos revertidos, usados em outro recebimento ou protegidos por fechamento não podem ser reutilizados. Para corrigir valor ou emissão de fatura, use a origem na Central de locações.
+
+<a id="guia-equip_monthly_close"></a>
+
+## Locações · Fechamento mensal
+
+Gerar a fatura do mês de uma locação e encaminhá-la para a fila de cobrança do Financeiro.
+
+### Antes de começar
+
+Selecione MRC no cabeçalho e confira o contrato, a competência encerrada e o vencimento combinado.
+
+### Como fazer
+
+1. Em Locação de equipamentos, abra Cobrança por obra ou cliente.
+2. Escolha a competência e clique em Fechar locação do mês.
+3. Selecione a locação e confira os dias e o valor. Se já houver linhas de locação medidas, o fechamento reaproveita essas linhas.
+4. Informe o vencimento e use Confirmar e gerar cobrança.
+5. Em Financeiro → Hoje, acompanhe a fatura em A receber. Ao identificar o crédito no extrato, use Recebimento de locação na Conciliação e vincule a fatura.
+
+### Como conferir se deu certo
+
+A fatura aparece com saldo a receber e fica na fila até a baixa. Recebimentos parciais mantêm o saldo restante.
+
+### O que merece atenção
+
+O aviso é exibido no ERP para o financeiro acompanhar a cobrança com o cliente. Este fechamento não encerra o contrato e não reconhece a receita pela segunda vez.
 
 ## Aparência, botões e navegação
 

@@ -15,7 +15,7 @@ export function financialEntry(data,event){
   const transaction=(data.transacoes||[]).find(t=>t.id===(event.transactionId||record?.transacaoId));
   return {...event,sourceType:type,documentNumber:event.documentNumber||event.documento||record?.numero||record?.numeroParcela||record?.documento,counterparty,description:event.description||event.descricao||record?.descricao||record?.numero||'Lançamento',
     amountCents:event.amountCents??event.valorCents??0,date:event.date||event.data||record?.emissao||record?.dataEmissao||record?.data,competence:event.competence||event.competencia||record?.competencia,
-    obraId,obra:work?.name||obraId||'Empresa (sem obra)',record,invoices,
+    obraId,obra:work?.name||obraId||(type==='fatura_locacao'?'Locação de cliente':'Empresa (sem obra)'),record,invoices,
     metadata:{...event.metadata,...(transaction?{movimentoBancario:transaction}:{})},
     documents:(data.documentosMovimentacoes||[]).filter(d=>d.movimentoId===event.id).flatMap(d=>d.documentos||[])};
 }

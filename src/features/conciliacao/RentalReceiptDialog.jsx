@@ -6,10 +6,11 @@ import {useHelpTopic} from '../help/HelpContext.jsx';
 import {Dialog} from '../../design-system/primitives/Dialog.jsx';
 import {Button} from '../../components/ui/button.jsx';
 import {Sel} from '../../legacy/ui.jsx';
+import {rentalProjectOptions} from '../../domains/equipamentos/company-rental-links.js';
 
-export default function RentalReceiptDialog({data,transaction={},fmt,onSave,onClose,onNew}){
+export default function RentalReceiptDialog({data,transaction={},fmt,onSave,onClose,onNew,initialInvoiceId}){
   useHelpTopic('conc','conc_receitas_locacao',1);
-  const [invoiceId,setInvoiceId]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');const lock=useRef(false);
+  const [invoiceId,setInvoiceId]=useState(initialInvoiceId||''),[busy,setBusy]=useState(false),[error,setError]=useState('');const lock=useRef(false);
   const guard=useUnsavedChanges({invoiceId},onClose,{busy,identity:transaction.id});
   const existing=(data.rentalInvoiceReceipts||[]).find(receipt=>receipt.transactionId===transaction.id&&receipt.status!=='cancelled');
   const invoices=(data.rentalInvoices||[]).filter(invoice=>['issued','partially_paid'].includes(invoice.status)||invoice.id===existing?.invoiceId);
@@ -24,7 +25,7 @@ export default function RentalReceiptDialog({data,transaction={},fmt,onSave,onCl
     <fieldset disabled={busy} className="flex min-w-0 flex-col gap-3">
       <p>Entrada do banco: {fmt(Number(transaction.valor))} · {financialDateLabel(transaction.data)}</p>
       <p>A fatura e a locação cadastradas são a origem. A confirmação baixa o saldo da fatura e registra o caixa, sem reconhecer faturamento novamente no DRE.</p>
-      <Sel label="Fatura de locação" value={invoiceId} onChange={setInvoiceId} options={[{v:'',l:'Selecione a fatura'},...invoices.map(row=>({v:row.id,l:`${row.number||row.id} · ${row.competence||'Competência não informada'} · saldo ${fmt(Number(row.openAmountCents||0)/100)}`}))]}/>
+      <Sel label="Fatura de locação" value={invoiceId} onChange={setInvoiceId} options={[{v:'',l:'Selecione a fatura'},...invoices.map(row=>({v:row.id,l:`${row.billingCustomer||rentalProjectOptions(data).find(work=>work.id===row.workId)?.name||'Cliente'} · ${row.number||row.id} · ${row.competence||'Competência não informada'} · saldo ${fmt(Number(row.openAmountCents||0)/100)}`}))]}/>
       {invoice&&<p>Valor do recebimento: {fmt(amountCents/100)}. Saldo da fatura após o vínculo: {fmt(Math.max(0,Number(invoice.openAmountCents||0)-(existing?0:amountCents))/100)}.</p>}
       {!invoices.length&&<p>Nenhuma fatura recebível nesta empresa. Confira a emissão na Central de locações. Para aluguel ainda não registrado, use Receita nova de locação na conciliação.</p>}
       <p>O aluguel ainda não foi cadastrado nem reconhecido no DRE?</p>

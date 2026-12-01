@@ -241,6 +241,35 @@ export const buildFinancialLedger = (data = {}, options = {}) => {
     });
   });
 
+  // A locação já compõe a receita por competência. A fatura cria posição
+  // a receber, e o caixa continua vindo do pagamento gerado pela conciliação.
+  const rentalReceipts = new Map();
+  for (const receipt of data.rentalInvoiceReceipts || []) {
+    if (!active(receipt)) continue;
+    const receipts = rentalReceipts.get(receipt.invoiceId) || [];
+    receipts.push(receipt);
+    rentalReceipts.set(receipt.invoiceId, receipts);
+  }
+  for (const invoice of data.rentalInvoices || []) {
+    if (invoice.monthlyClose !== true || !active(invoice)) continue;
+    const base = {
+      sourceType: "fatura_locacao", sourceId: invoice.id, documentNumber: invoice.number,
+      amountCents: invoice.netAmountCents, date: invoice.issueDate, competence: competenceOf(invoice.issueDate),
+      category: "receita_locacoes", description: `Locação · ${invoice.number}`,
+      counterparty: obras.get(invoice.workId)?.cliente || invoice.billingCustomer || "Cliente de locação",
+      obraId: obras.has(invoice.workId) ? invoice.workId : "",
+      metadata: { dueDate: invoice.dueDate, rentalCompetence: invoice.competence },
+    };
+    add({ ...base, id: `fatura_locacao:${invoice.id}:receivable`, effect: "receivable_increase" });
+    for (const receipt of rentalReceipts.get(invoice.id) || []) {
+      add({ ...base, id: `fatura_locacao:${invoice.id}:${receipt.id}:settle`,
+        effect: "receivable_decrease", amountCents: receipt.amountCents,
+        date: receipt.paymentDate < invoice.issueDate ? invoice.issueDate : receipt.paymentDate,
+        sourceSubId: receipt.id, transactionId: receipt.transactionId,
+        settlesSourceType: base.sourceType, settlesSourceId: invoice.id });
+    }
+  }
+
   const recebimentosAvulsos = data.payments || [];
   recebimentosAvulsos.filter(active).forEach(receipt => {
     const id = sourceId(receipt, `${receipt.obraId}|${receipt.date}|${receipt.amount}|${receipt.description}`);

@@ -99,6 +99,9 @@ const effectLabels = {
 export default function Conciliacao({ data, update, showToast, currentUser, dispatchCommand=null }) {
   const { formGrid } = useBreakpoint();
   const {intent,navigate}=useWorkflow();
+  const rentalInvoiceFromFinance=intent?.tabId==='conc'&&intent.action==='reconcile-rental-invoice'
+    ?(data.rentalInvoices||[]).find(invoice=>invoice.id===intent.record?.invoiceId&&invoice.monthlyClose&&invoice.openAmountCents>0)
+    :null;
   const useView=(key,initial)=>useWorkspaceState('conc',key,initial);
   useWorkspaceScroll('conc');
   const [bankOrigin,setBankOrigin]=useView('bankOrigin',null);
@@ -1011,6 +1014,10 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
 
   return (
     <div className="anim reconciliation-workspace">
+      {rentalInvoiceFromFinance&&<p className="mrc-scope-note" role="status">
+        <strong>{rentalInvoiceFromFinance.billingCustomer||'Locação'} · {rentalInvoiceFromFinance.number}</strong>
+        {" "}Saldo {fmt(rentalInvoiceFromFinance.openAmountCents/100)}. Na entrada do cliente, escolha Recebimento de locação.
+      </p>}
       {statementToLink&&canLinkStatement&&<BankStatementLink data={data} statement={statementToLink}
         onClose={()=>setStatementLinkId(null)}
         onCreate={()=>{setStatementLinkId(null);setContaBancariaModal({nome:statementToLink.banco,banco:statementToLink.banco,conta:statementToLink.conta,tipo:"corrente",ativa:true,saldoInicial:0});}}
@@ -1343,7 +1350,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
 
       {editClassificationId&&<ReconciliationEditDialog key={editClassificationId} data={data} transaction={(data.transacoes||[]).find(row=>row.id===editClassificationId)} fmt={fmt}
         onClose={()=>setEditClassificationId('')} onSave={payload=>executarConciliacaoNoServidor({type:'EDIT_CLASSIFICATION',payload},'Não foi possível salvar a classificação.')}/>}
-      {rentalReceiptId&&<RentalReceiptDialog key={rentalReceiptId} data={data} transaction={(data.transacoes||[]).find(row=>row.id===rentalReceiptId)} fmt={fmt}
+      {rentalReceiptId&&<RentalReceiptDialog key={rentalReceiptId} data={data} transaction={(data.transacoes||[]).find(row=>row.id===rentalReceiptId)} fmt={fmt} initialInvoiceId={rentalInvoiceFromFinance?.id}
         onClose={()=>setRentalReceiptId('')} onNew={()=>{const transaction=(data.transacoes||[]).find(row=>row.id===rentalReceiptId);setRentalReceiptId('');if(transaction)abrirNovaReceitaLocacao(transaction);}}
         onSave={payload=>executarConciliacaoNoServidor({type:'CONFIRM_RENTAL_RECEIPT',payload},'Não foi possível vincular a locação.')}/>}
       {reviewTransaction&&(()=>{

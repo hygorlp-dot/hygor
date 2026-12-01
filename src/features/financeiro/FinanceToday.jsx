@@ -38,7 +38,16 @@ export default function FinanceToday({queues,today,work,scope=work,scopeControl,
   const date=item=><time dateTime={item.dueDate||undefined} data-late={late(item)||undefined}>{item.dueDate?item.dueDate.split('-').reverse().join('/'):'Sem vencimento'}{late(item)&&<span className="finance-today__late"> · vencido</span>}</time>;
   const actions=item=>{const action=onAction&&resolveAction?.(item);return <div className="finance-today__actions">{action?<><p>{action.reason}</p><Button variant="outline" onClick={()=>onAction(item)}>{action.label}</Button></>:<p>Consulta pelo nome do registro.</p>}</div>;};
   const renderItem=item=><div className="finance-today__row">{identity(item)}{date(item)}<strong>{money(item.amountCents)}</strong>{actions(item)}</div>;
+  const rentalBalances=queues.flatMap(group=>group.items).filter(item=>item.sourceType==="fatura_locacao");
+  const rentalDue=rentalBalances.filter(item=>item.dueDate&&item.dueDate<=today);
+  const showRentals=()=>{change({direction:"A receber"});setActive("all");};
   return <section ref={queueRef} className="finance-today mrc-command-workspace" aria-labelledby="finance-today-title">
+    {rentalBalances.length>0&&<div className="finance-today__attention" role="status">
+      <p><strong>{contar(rentalBalances.length,"cobrança de locação em aberto","cobranças de locação em aberto")}</strong>
+        {rentalDue.length>0 ? ` · ${contar(rentalDue.length,"cobrança para acompanhar hoje","cobranças para acompanhar hoje")}.` : ". Acompanhe os vencimentos."}
+        {" "}Confira o extrato ou cobre o cliente se o pagamento ainda não entrou.</p>
+      <Button variant="outline" onClick={showRentals}>Ver contas a receber</Button>
+    </div>}
     <WorkspaceCommandBar label="Comandos do Financeiro" scope={scopeControl}>
       <Select label="Movimentação" value={prefs.direction} onChange={event=>change({direction:event.target.value})} options={['A pagar','A receber'].map(value=>({value,label:value}))}/>
       <Select label="Visualização" value={prefs.layout} onChange={event=>change({layout:event.target.value})} options={[{value:'table',label:'Tabela'},{value:'kanban',label:'Kanban'}]}/>

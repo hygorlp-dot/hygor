@@ -1,7 +1,7 @@
 import {rentalProjectOptions} from './company-rental-links.js';
 import { contar } from "../../design-system/copy.js";
 import { DreIntegration, useRememberWorkflowScope, useWorkflow } from "../../features/workflow/WorkflowNavigation.jsx";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ChevronLeft, ChevronsUpDown, Info, RefreshCw, X } from "lucide-react";
 import { Button } from "../../design-system/primitives/Button.jsx";
 import { Checkbox } from "../../design-system/primitives/Checkbox.jsx";
@@ -16,6 +16,9 @@ import BillingTrendChart, { TREND_SERIES } from "./BillingTrendChart.jsx";
 import BillingOwnershipAnalysis from "./BillingOwnershipAnalysis.jsx";
 import { formatMoney } from "./rental-operations.js";
 import { physicalIdentityForRecord } from "./registry.js";
+import { podeAcessarAba } from "../administracao/abas-acesso.js";
+import { rentalMonthBounds } from "./rental-monthly-close.js";
+import RentalMonthlyCloseDialog from "./components/RentalMonthlyCloseDialog.jsx";
 import "./billing-center.css";
 
 const pct = value => (value == null ? "—" : `${value.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
@@ -61,7 +64,7 @@ function Term({ label, value, note, help, tone, children }) {
 // sem mudança - o painel e o documento têm arquiteturas diferentes.
 export default function EquipmentBillingReports({
   data, currentUser, obraIdFixo="", period, periodOptions, onPeriodChange, ownerName, hoje, formatDate, formatComposition,
-  onPrintManagement, onPrintWork, onExportManagement, onExportWork, onEditRental, onDeleteRental, onAddRentalToWork,
+  onPrintManagement, onPrintWork, onExportManagement, onExportWork, onEditRental, onDeleteRental, onAddRentalToWork, onCloseRentalMonth,
 }) {
   const {scopes}=useWorkflow();
   const [view, setView] = useState("geral");
@@ -75,6 +78,8 @@ export default function EquipmentBillingReports({
   const [equipmentQuery, setEquipmentQuery] = useState("");
   const [ownershipAnalysis, setOwnershipAnalysis] = useState(null);
   const [attempt, setAttempt] = useState(0);
+  const [closingOpen, setClosingOpen] = useState(false);
+  const closingTrigger = useRef(null);
   const today = hoje || new Date().toISOString().slice(0, 10);
 
   const computed = useMemo(() => {
@@ -111,6 +116,11 @@ export default function EquipmentBillingReports({
   const goToPending = type => { patch({ pendencia: type }); setWorkId(""); setView("obras"); if (type === PENDING_TYPE.NEGATIVE) setWorkSort({ key: "resultado", dir: "asc" }); };
   const mapWorks = model.works;
   const mapWork = mapWorks.find(work => work.id === mapWorkId) || mapWorks[0] || null;
+  const monthEnded = rentalMonthBounds(period)?.end < today;
+  const canClose = onCloseRentalMonth && currentUser?.active !== false && !currentUser?.obraId
+    && ["admin", "financeiro"].includes(currentUser?.role) && podeAcessarAba(currentUser, "fin")
+    && podeAcessarAba(currentUser, "conc") && podeAcessarAba(currentUser, "equip_fin")
+    && data.rentalCompanyTransfer?.role !== "source";
 
   const dreIntegration=externalRentalSite?<p>Esta cobrança pertence a um cliente. A receita da locadora fica no DRE da MRC; o custo da obra é consultado na empresa ARCD.</p>:<DreIntegration kind="rentals" currentUser={currentUser} obraId={dreObraId} year={Number(period?.slice(0,4))} month={Number(period?.slice(5,7))-1}>
     <p>O recorte do DRE usa obra e competência. Propriedade, situação da cobrança e busca são filtros operacionais desta tela.</p>
@@ -123,7 +133,9 @@ export default function EquipmentBillingReports({
         <p className="bc-lead">Fechamento, cobrança, custos e resultado das locações por obra.</p>
       </div>
       <div className="bc-header__actions">
-        <Button variant="primary" size="sm" disabled={!clientWork || !model.hasMonthData}
+        {canClose && <Button ref={closingTrigger} variant="secondary" size="sm" disabled={!monthEnded || !model.hasMonthData}
+          onClick={() => setClosingOpen(true)}>Fechar locação do mês</Button>}
+        <Button variant="secondary" size="sm" disabled={!clientWork || !model.hasMonthData}
           title={clientWork ? `Cobrança de ${clientWork.name} · ${model.label}` : "Selecione uma obra para gerar a cobrança ao cliente"}
           onClick={() => onPrintWork(clientWork)}>PDF de cobrança ao cliente</Button>
         <Button variant="secondary" size="sm" onClick={onExportManagement}>Exportar dados</Button>
@@ -170,6 +182,9 @@ export default function EquipmentBillingReports({
     <section className="bc" aria-label="Central de cobranças">
       {header}
       {filterBar}
+      {canClose && !monthEnded && <p className="bc-note">Para fechar uma locação, selecione uma competência que já terminou.</p>}
+      {closingOpen && canClose && <RentalMonthlyCloseDialog data={data} month={period} monthLabel={model.label}
+        today={today} workId={filters.obraId} triggerRef={closingTrigger} onClose={() => setClosingOpen(false)} onConfirm={onCloseRentalMonth}/>}
       {dreIntegration}
       {tabs}
 

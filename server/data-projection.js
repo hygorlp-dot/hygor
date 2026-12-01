@@ -101,6 +101,7 @@ export const projectDataForUser = (payload = {}, user = {}) => {
   const allowedSections = new Set(ROLE_SECTIONS[user.role] || []);
   if(allowedSections.has('locacoesEquip'))for(const field of ['equipmentRentalCostFacts','rentalClientSites','rentalCompanyTransfer'])allowedSections.add(field);
   if(user.role==='financeiro'&&!user.obraId&&podeAcessarAba(user,'conc'))for(const section of ['rentalInvoices','rentalInvoiceReceipts'])allowedSections.add(section);
+  if(user.role==='financeiro'&&!user.obraId&&podeAcessarAba(user,'equip_fin'))allowedSections.add('rentalChargeItems');
   if(podeAcessarAba(user,'plan')||podeAcessarAba(user,'fin'))for(const section of ['scheduleBaselines','planos','orcamentos','budgetBaselines'])allowedSections.add(section);
   if(user.role==='financeiro'&&podeAcessarAba(user,'fin'))allowedSections.add('rdos');
   if(user.role==='financeiro'&&podeAcessarAba(user,'fin'))for(const section of ['materiais','movEstoque','reservasEstoque'])allowedSections.add(section);

@@ -4277,7 +4277,7 @@ function FechamentoFinanceiroMensal({data,update,showToast,currentUser,onMemoria
 }
 
 function Financeiro({ data, update, showToast, currentUser, onOpenWork, dispatchCommand=async()=>({ok:false,reason:"Comandos financeiros indisponíveis."}), C=C_ARCD_SETOR }) {
-  const {intent,rememberScope}=useWorkflow();
+  const {intent,rememberScope,navigate}=useWorkflow();
   const useSessionState=(key,initial)=>useWorkspaceState("fin",key,initial);
   useWorkspaceScroll("fin");
   const [areaFinanceira,setAreaFinanceira]=useSessionState("areaFinanceira","hoje");
@@ -4413,6 +4413,7 @@ function Financeiro({ data, update, showToast, currentUser, onOpenWork, dispatch
   const memorialPanel=memorial?<FinancialMemorial detail={memorial} onClose={()=>setMemorial(null)} onOpenWork={onOpenWork} canOpenDocuments={findMemorialDocument} onDocuments={["admin","financeiro"].includes(currentUser?.role)?openMemorialDocuments:undefined}/>:null;
   const openTodayAction=item=>{
     const action=financeNextAction(data,item,currentUser);if(!action)return;
+    if(action.kind==='rental-reconciliation'){navigate?.('conc',{}, {action:'reconcile-rental-invoice',record:{invoiceId:action.id}});return;}
     if(action.kind==='purchase'){setTodayPurchase({pedidoId:action.id});return;}
     const row=action.kind==='document'?documentRegister(data).find(r=>r.type===action.type&&String(r.record.id)===String(action.id)):null;
     if(action.kind==='document'&&!row)return;

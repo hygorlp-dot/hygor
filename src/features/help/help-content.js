@@ -618,5 +618,15 @@ if(reconciliationDreHelp)reconciliationDreHelp.steps.push('Para aluguel ou loca�
 for(const id of ['conc_editar_classificacao','conc_receitas_locacao'])HELP_BY_ID[id]=HELP_GUIDES.find(item=>item.id===id);
 
 HELP_BY_ID.equip.steps.push('Depois da transferência, selecione a empresa MRC no cabeçalho para cadastrar equipamentos, consultar contratos, registrar manutenção ou cobrar locações. Em Obra ou cliente, as opções ARCD identificam locais de clientes: não são obras próprias da MRC. A receita e a manutenção da locadora ficam na MRC; o custo das obras ARCD continua na ARCD. Alterar período, quantidade, tarifa, desconto ou encerramento atualiza esse custo na mesma gravação. Se a competência da empresa recebedora estiver fechada, reabra o fechamento na empresa responsável antes de corrigir o contrato.');
+HELP_BY_ID.equip_fin.steps.push('Na Central de cobranças, escolha uma competência que terminou e use Fechar locação do mês. Revise a locação, o valor e o vencimento antes de confirmar a cobrança.');
+HELP_BY_ID.fin.steps.push('Em Hoje, o aviso de cobranças de locação pendentes aparece enquanto houver saldo em aberto. Use Ver contas a receber para abrir a fila. Quando o dinheiro entrar no banco, use Abrir conciliação na fatura e vincule o movimento em Recebimento de locação.');
+HELP_GUIDES.push(guide('equip_monthly_close','Locações · Fechamento mensal',
+ 'Gerar a fatura do mês de uma locação e encaminhá-la para a fila de cobrança do Financeiro.',
+ 'Selecione MRC no cabeçalho e confira o contrato, a competência encerrada e o vencimento combinado.',
+ 'Em Locação de equipamentos, abra Cobrança por obra ou cliente.|Escolha a competência e clique em Fechar locação do mês.|Selecione a locação e confira os dias e o valor. Se já houver linhas de locação medidas, o fechamento reaproveita essas linhas.|Informe o vencimento e use Confirmar e gerar cobrança.|Em Financeiro → Hoje, acompanhe a fatura em A receber. Ao identificar o crédito no extrato, use Recebimento de locação na Conciliação e vincule a fatura.',
+ 'A fatura aparece com saldo a receber e fica na fila até a baixa. Recebimentos parciais mantêm o saldo restante.',
+ 'O aviso é exibido no ERP para o financeiro acompanhar a cobrança com o cliente. Este fechamento não encerra o contrato e não reconhece a receita pela segunda vez.'
+));
+HELP_BY_ID.equip_monthly_close=HELP_GUIDES.at(-1);
 
 for(const stepGuide of HELP_GUIDES.filter(item=>item.tab==='equip'||item.id==='equip'))stepGuide.steps=stepGuide.steps.map(step=>step.replaceAll('Cobrança por obra','Cobrança por obra ou cliente'));

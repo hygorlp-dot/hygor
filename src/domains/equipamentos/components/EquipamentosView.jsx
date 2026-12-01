@@ -1302,6 +1302,13 @@ export default function Equipamentos({ data, update, showToast, currentUser, dis
           period={ym}
           periodOptions={mesesOpts}
           onPeriodChange={setYm}
+          onCloseRentalMonth={dispatchCommand ? async ({rentalId,competence,dueDate,amountCents,version}) => {
+            const result=await dispatchCommand(()=>({type:OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_ISSUED,
+              idempotencyKey:`locacao-mensal-${uid()}`,expectedVersion:version,
+              payload:{monthlyClose:true,expectedAmountCents:amountCents,invoice:{rentalId,competence,dueDate}}}));
+            if(result?.ok)showToast("Cobrança gerada. Confira o saldo em Financeiro → Hoje.");
+            return result;
+          } : undefined}
           ownerName={donoName}
           hoje={today()}
           formatDate={fmtDate}
