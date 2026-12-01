@@ -14,7 +14,7 @@ import { FlowTabs, useWorkflow } from "../../../features/workflow/WorkflowNaviga
 // docs/PLANO_REDUCAO_LEGACYAPP_SUPABASE.md.
 // ===================================================================
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useId, useMemo, useState } from "react";
 import { lazyWithCssRetry as lazy } from "../../../lib/lazy-with-css-retry.js";
 import { useBreakpoint } from "../../../hooks/useBreakpoint";
 import {TaskDisclosure} from "../../../design-system/patterns/TaskDisclosure.jsx";
@@ -46,6 +46,7 @@ import {
 } from "../rental-checkpoints";
 import { buildRentalPeriodicCharge } from "../rental-charges";
 import { CHECKPOINT_BY_STATE, CHECKPOINT_LABEL } from "../rental-actions";
+import { navigateRentalCalendar } from "../rental-calendar-navigation.js";
 import { rentalCalendarRow } from "../rental-calendar.js";
 import { rentalOperationalView } from "../rental-archive.js";
 import RentalHistoryConsultation from "./RentalHistoryConsultation.jsx";
@@ -107,6 +108,8 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
   // Data de término da locação - substitui window.prompt nativo (mesmo achado).
   const [encerrarLocModal,setEncerrarLocModal]=useState(null);
   const [busca, setBusca] = useState("");
+  const calendarHelpId = useId();
+  const [calendarFocus, setCalendarFocus] = useState("");
   const [filtroObraGestao, setFiltroObraGestao] = useState(obraIdFixo||"all");   // filtro da grade de gestao
   const [basesSinapiEquip,setBasesSinapiEquip]=useState([]);
   const [baseSinapiEquipId,setBaseSinapiEquipId]=useState("");
@@ -1058,6 +1061,21 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
             equipmentEvents: eventsByEquipment.get(String(eq.id)),
           }),
         })).filter(({ r }) => filtroObraEfetivo==="all" || r.obras.length || r.grade.some(day=>day.eventos.length));
+        const rentals = new Map((data.locacoesEquip || []).map(row => [row.id, row]));
+        const maintenance = new Map((data.manutencoesEquip || []).map(row => [row.id, row]));
+        const unavailability = new Map((data.equipmentUnavailability || []).map(row => [row.id, row]));
+        const calendarActions = new Map();
+        for (const {eq,r} of linhas) for (const day of r.grade) {
+          const event = day.eventos.find(item=>item.affectsCapacity!==false) || day.eventos[0];
+          if (!event) continue;
+          const target = event.rentalId ? rentals.get(event.rentalId)
+            : event.maintenanceId ? maintenance.get(event.maintenanceId) : unavailability.get(event.id);
+          if (!target) continue;
+          const open = event.rentalId ? setLocModal : event.maintenanceId ? setManutModal : setIndispModal;
+          calendarActions.set(`${eq.id}/${day.data}`, () => open(target));
+        }
+        for (const {eq} of linhas) calendarActions.set(eq.id, () => setEquipModal(eq));
+        const activeCalendarCell = calendarActions.has(calendarFocus) ? calendarFocus : calendarActions.keys().next().value;
         const tot = linhas.reduce((a,l)=>({
           receita:a.receita+l.r.receita, custo:a.custo+l.r.custo,
           locado:a.locado+l.r.diasLocado, ocioso:a.ocioso+l.r.diasOciosos,
@@ -1088,15 +1106,15 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                      cor={(tot.receita-tot.custo)>=0?C.green:C.red} sub="receita - custo de terceiro"/>
           </div>
 
-          <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",padding:"0 var(--arcd-space-half)",lineHeight:1.5}}>
-            Receita, ocupação e eventos seguem o filtro de obra. O número de unidades livres considera toda a frota.
-            Selecione uma célula com evento para abrir o registro.
+          <p id={calendarHelpId} style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",padding:"0 var(--arcd-space-half)",lineHeight:1.5}}>
+            Receita, ocupação e eventos seguem o filtro de obra. As unidades livres consideram toda a frota.
+            Use Tab para entrar na grade, as setas para navegar e Enter ou Espaço para abrir o registro.
           </p>
 
           {linhas.length===0
             ? <div style={{padding:"var(--arcd-space-6)",textAlign:"center",color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-body)"}}>Nenhum equipamento no filtro.</div>
             : <div tabIndex={0} role="region" aria-label="Demonstrativo financeiro dos equipamentos" style={{overflow:"auto",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",background:"var(--arcd-surface-card)",maxHeight:"70vh"}}>
-              <table className="arcd-data-table__table" data-table-layout="matrix">
+              <table className="arcd-data-table__table" data-table-layout="matrix" onKeyDown={navigateRentalCalendar}>
                 <thead className="arcd-sticky-table-header-cells">
                   <tr>
                     <th style={{left:0,zIndex:3,background:"var(--arcd-surface-card)",textAlign:"left",
@@ -1115,13 +1133,16 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                   </tr>
                 </thead>
                 <tbody>
-                  {linhas.map(({eq,r})=>(
+                  {linhas.map(({eq,r},rowIndex)=>(
                     <tr key={eq.id}>
-                      <td onClick={()=>setEquipModal(eq)} title="Abrir o equipamento"
+                      <td
                           style={{position:"sticky",left:0,zIndex:1,background:"var(--arcd-surface-card)",padding:"var(--arcd-space-1) var(--arcd-space-2)",
-                                  borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,borderRight:`var(--arcd-border-width) solid var(--arcd-border-default)`,cursor:"pointer"}}>
-                        <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-text-primary)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",maxWidth:150}}>{eq.nome}</p>
-                        <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",whiteSpace:"nowrap"}}>
+                                  borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,borderRight:`var(--arcd-border-width) solid var(--arcd-border-default)`}}>
+                        <RecordAction className="w-full text-left" data-rental-calendar-cell="" data-calendar-row={rowIndex} data-calendar-day="-1"
+                          tabIndex={eq.id===activeCalendarCell?0:-1} aria-label={`Abrir equipamento ${eq.nome}`}
+                          aria-describedby={calendarHelpId} onFocus={()=>setCalendarFocus(eq.id)} onClick={calendarActions.get(eq.id)}>
+                          <span style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-text-primary)",display:"block",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",maxWidth:150}}>{eq.nome}</span>
+                          <span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",display:"block",whiteSpace:"nowrap"}}>
                           {donoName(eq.proprietarioId)}
                           {Number(eq.quantidadeTotal||1)>1 && (()=>{
                             const pk = picoUsoNoPeriodo(data,eq,diasMes,eventsByEquipment.get(String(eq.id))||[]);
@@ -1130,9 +1151,10 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                             </span>;
                           })()}
                           {r.obras.length>1?` · ${contar(r.obras.length,"obra","obras")}`:""}
-                        </p>
+                        </span>
+                        </RecordAction>
                       </td>
-                      {r.grade.map(g=>{
+                      {r.grade.map((g,dayIndex)=>{
                         const eventos=g.eventos;
                         const disponibilidade=availabilityOnDate(data,eq,g.data,eventsByEquipment.get(String(eq.id))||[]);
                         const estourou=disponibilidade.livre===0&&disponibilidade.conflicts.reduce((sum,event)=>sum+Number(event.quantity||0),0)>disponibilidade.total;
@@ -1140,22 +1162,19 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                           .map(type=>{const qtd=eventos.filter(event=>event.type===type).reduce((sum,event)=>sum+Number(event.quantity||0),0);return qtd?`${siglaTipo[type]}${qtd}`:"";}).filter(Boolean);
                         const titulo=`${fmtDateFull(g.data)} · ${eventos.length?eventos.map(event=>`${EQUIPMENT_UNAVAILABILITY_LABEL[event.type]||event.type}: ${event.reason}`).join(" · ") :"Sem evento no recorte"} · ${disponibilidade.livre}/${disponibilidade.total} unidades livres na frota`;
                         const principal=eventos.find(event=>event.affectsCapacity!==false)||eventos[0];
+                        const cellKey = `${eq.id}/${g.data}`;
+                        const open = calendarActions.get(cellKey);
+                        const contents = <>
+                          <span style={{display:"block",fontSize:"var(--arcd-type-caption)",fontWeight:600,color:estourou?C.red:principal?(corTipo[principal.type]||C.text):"var(--arcd-text-secondary)"}}>{resumoTipos.join(" ")||"—"}</span>
+                          <span style={{display:"block",fontSize:"var(--arcd-type-caption)",color:disponibilidade.livre?C.green:C.red}}>{disponibilidade.livre}</span>
+                        </>;
                         return (
                           <td key={g.data} title={titulo}
-                              onClick={()=>{
-                                if(!principal)return;
-                                if(principal.rentalId){const rental=(data.locacoesEquip||[]).find(item=>item.id===principal.rentalId);if(rental)setLocModal(rental);return;}
-                                if(principal.maintenanceId){const maintenance=(data.manutencoesEquip||[]).find(item=>item.id===principal.maintenanceId);if(maintenance)setManutModal(maintenance);return;}
-                                const explicit=(data.equipmentUnavailability||[]).find(item=>item.id===principal.id);if(explicit)setIndispModal(explicit);
-                              }}
                               style={{textAlign:"center",padding:"var(--arcd-space-1) 0",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,
-                                      background:estourou?`${C.red}35`:principal?`${corTipo[principal.type]||C.muted}24`:ehFimSemana(g.data)?`${C.blue}08`:"transparent",
-                                      cursor:principal?"pointer":"default"}}>
-                            <span style={{display:"block",fontSize:"var(--arcd-type-caption)",fontWeight:600,color:estourou?C.red:principal?(corTipo[principal.type]||C.text):"var(--arcd-text-secondary)"}}>{resumoTipos.join(" ")||"—"}</span>
-                            {/* Só o número - "livre" repetido em 24+ células por linha era ruído
-                                puro (achado de auditoria de design); a cor e o tooltip já dizem
-                                o que o número significa. */}
-                            <span style={{display:"block",fontSize:"var(--arcd-type-caption)",color:disponibilidade.livre?C.green:C.red}}>{disponibilidade.livre}</span>
+                                      background:estourou?`${C.red}35`:principal?`${corTipo[principal.type]||C.muted}24`:ehFimSemana(g.data)?`${C.blue}08`:"transparent"}}>
+                            {open ? <RecordAction className="w-full" data-rental-calendar-cell="" data-calendar-row={rowIndex} data-calendar-day={dayIndex}
+                              tabIndex={cellKey===activeCalendarCell?0:-1} aria-label={`Abrir registro de ${eq.nome} · ${titulo}`}
+                              aria-describedby={calendarHelpId} onFocus={()=>setCalendarFocus(cellKey)} onClick={open}>{contents}</RecordAction> : contents}
                           </td>
                         );
                       })}
