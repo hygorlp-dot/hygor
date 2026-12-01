@@ -1,4 +1,5 @@
 import { cobrancaLocacao, diasLocacaoNoPeriodo } from "../src/domains/equipamentos/calculations.js";
+import {counterpartCostRecords,rentalProjectOptions} from '../src/domains/equipamentos/company-rental-links.js';
 
 const collections = {medicao:"medicoes",nota_fiscal:"notasFiscais",medicao_terceiro:"medicoesTerc",pagamento_terceiro_legado:"pagsTerceiros",outra_despesa:"outrasDesp",despesa_empresa:"despesasEmpresa",rescisao:"rescisoes",recebimento_avulso:"payments",caixa_obra:"caixaObra"};
 const cents=value=>Math.round(Number(value||0)*100);
@@ -8,7 +9,7 @@ const cents=value=>Math.round(Number(value||0)*100);
 export function buildDreMemorial(data,base,ym){
   const result={};
   const add=(source,item)=>{(result[source]??=[]).push(item);};
-  const workName=id=>(data.obras||[]).find(work=>work.id===id)?.name||id||"Empresa (sem obra)";
+  const workName=id=>rentalProjectOptions(data).find(work=>work.id===id)?.name||id||"Empresa (sem obra)";
   const fromEvent=event=>{
     const record=(data[collections[event.sourceType]]||[]).find(item=>String(item.id)===event.sourceId)||event.metadata?.titleDetails;
     const invoices=(data.notasFiscais||[]).filter(invoice=>
@@ -62,6 +63,12 @@ export function buildDreMemorial(data,base,ym){
     if(equipment?.proprietarioId)add("repasseEquipamentosTerceiros",{...item,amountCents:cents(charge.liquido)});
   }
   const equipmentIds=new Set([...(data.equipamentos||[]).map(item=>item.id),...(data.locacoesEquip||[]).map(item=>item.equipamentoId)].filter(Boolean));
+  for(const fact of counterpartCostRecords(data)){
+    if(fact.status==='cancelada')continue;
+    const days=diasLocacaoNoPeriodo(fact,start,end);if(!days)continue;
+    const workEquipment=result.outrasDiretas?.find(entry=>entry.sourceType==='equipamento'&&entry.obraId===fact.obraId);
+    if(workEquipment){workEquipment.record??={locacoes:[]};workEquipment.record.locacoes.push({...fact,descricao:fact.equipmentName,memoriaCalculo:{dias:days,...cobrancaLocacao(fact,null,days)}});}
+  }
   for(const record of data.manutencoesEquip||[]){
     if(!equipmentIds.has(record.equipamentoId)||record.status==="cancelada"||String(record.data||"").slice(0,7)!==ym||record.pagoPor==="proprietario")continue;
     add("manutencaoLocacoes",{id:`maintenance:${record.id}`,description:record.descricao||"Manutenção de equipamento",amountCents:cents(record.custo),obraId:record.obraId,obra:workName(record.obraId),date:record.data,competence:ym,sourceType:"manutencao",sourceId:record.id,record});

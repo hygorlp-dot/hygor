@@ -76,7 +76,7 @@ describe("Central de cobranças · estrutura", () => {
     expect(term(container, "Receita líquida")).toContain("R$ 6.100,00");
     expect(term(container, "Custo total")).toContain("R$ 1.750,00");
     expect(term(container, "Resultado")).toContain("R$ 4.350,00");
-    expect(norm(container.querySelector("#bc-result-title").parentElement.textContent)).toContain("Setembro 2026 · todas as obras");
+    expect(norm(container.querySelector("#bc-result-title").parentElement.textContent)).toContain("Setembro 2026 · todas as obras e clientes");
   });
 
   it("indicadores não óbvios têm explicação (dica e texto para leitor de tela)", () => {
@@ -116,7 +116,7 @@ describe("fechamento e atenção necessária", () => {
     const items = [...container.querySelectorAll(".bc-attention li")].map(item => norm(item.textContent));
     expect(items[0]).toContain("1 locação sem tarifa");
     click(container.querySelector('button[aria-label="Ver: 1 desconto elevado (≥ 20%)"]'));
-    expect(view(container, "Por obra").getAttribute("aria-selected")).toBe("true");
+    expect(view(container, "Por obra ou cliente").getAttribute("aria-selected")).toBe("true");
     const rows = [...container.querySelectorAll("tbody tr")];
     expect(rows).toHaveLength(1);
     expect(norm(rows[0].textContent)).toContain("Oásis Home Park");
@@ -125,7 +125,7 @@ describe("fechamento e atenção necessária", () => {
 
   it("sem pendências: mensagem positiva explícita", () => {
     const { container } = render();
-    choose(container, "Obra", "ob-a");
+    choose(container, "Obra ou cliente", "ob-a");
     type(container, "Buscar", "betoneira");
     expect(norm(container.querySelector(".bc-attention").textContent)).toContain("Nenhuma pendência crítica nesta competência.");
     expect(norm(container.querySelector(".bc-closing h3").textContent)).toBe("Pronto para conferência");
@@ -139,7 +139,7 @@ describe("filtros", () => {
     choose(container, "Propriedade", "terceiros");
     expect(term(container, "Resultado")).toContain("R$ 0,00");
     expect(term(container, "Resultado")).not.toContain("Resultado negativo no período");
-    choose(container, "Obra", "ob-a");
+    choose(container, "Obra ou cliente", "ob-a");
     expect(term(container, "Custo total")).toContain("só repasses");
     expect([...container.querySelectorAll(".bc-chip")].map(chip => norm(chip.textContent))).toEqual(["K1-04 — Terras Alpha", "Terceiros"]);
     click(byText(container, "button", "Limpar filtros"));
@@ -208,12 +208,12 @@ describe("visão por obra e memória", () => {
     const pdf = byText(container, "button", "PDF de cobrança ao cliente");
     expect(pdf).toBeTruthy();
     expect(pdf.disabled).toBe(true);
-    choose(container, "Obra", "ob-a");
+    choose(container, "Obra ou cliente", "ob-a");
     expect(pdf.disabled).toBe(false);
     click(pdf);
     expect(onPrintWork).toHaveBeenCalledWith(expect.objectContaining({ id: "ob-a", name: "Terras Alpha" }));
     expect(onPrintManagement).not.toHaveBeenCalled();
-    choose(container, "Obra", "ob-b");
+    choose(container, "Obra ou cliente", "ob-b");
     click(pdf);
     expect(onPrintWork).toHaveBeenLastCalledWith(expect.objectContaining({ id: "ob-b" }));
     click(byText(container, "button", "Limpar filtros"));
@@ -222,7 +222,7 @@ describe("visão por obra e memória", () => {
 
   it("ranking ordenável com aria-sort; a linha abre a memória e volta", () => {
     const { container } = render();
-    click(view(container, "Por obra"));
+    click(view(container, "Por obra ou cliente"));
     const names = () => [...container.querySelectorAll("tbody tr")].map(row => norm(row.querySelector("td").textContent));
     expect(names()[0]).toContain("Oásis Home Park");
     click(container.querySelector('button[aria-label="Ordenar por resultado"]'));
@@ -240,7 +240,7 @@ describe("visão por obra e memória", () => {
 
   it("ações da memória chamam o dono da tela (PDF, exportação, editar, excluir)", () => {
     const { container, onPrintWork, onExportWork, onEditRental, onDeleteRental, onAddRentalToWork } = render();
-    click(view(container, "Por obra"));
+    click(view(container, "Por obra ou cliente"));
     click(container.querySelector('button[aria-label="Abrir memória da obra Terras Alpha"]'));
     click(byText(container, "button", "PDF da obra"));
     click(byText(container, "button", "Exportar memória da obra"));
@@ -283,7 +283,7 @@ describe("erro e acessibilidade", () => {
 
   it("filtros rotulados, visões como abas e tabelas com legenda", () => {
     const { container } = render();
-    ["Competência", "Obra", "Propriedade", "Situação da cobrança", "Buscar"].forEach(label => expect(field(container, label), label).not.toBeNull());
+    ["Competência", "Obra ou cliente", "Propriedade", "Situação da cobrança", "Buscar"].forEach(label => expect(field(container, label), label).not.toBeNull());
     expect(container.querySelector('[role="tablist"]').getAttribute("aria-label")).toBe("Visões da central de cobranças");
     container.querySelectorAll("table").forEach(table => expect(table.querySelector("caption")).not.toBeNull());
   });
@@ -347,8 +347,8 @@ it("o atalho do DRE preserva a obra do painel mesmo com o filtro local em todas"
     <EquipmentBillingReports data={data} currentUser={{id:"admin",role:"admin"}} obraIdFixo={fixedId}
       period="2026-09" periodOptions={PERIODS} hoje={BILLING_HOJE} ownerName={()=>"Proprietário"}/>
   </WorkflowContext.Provider>));
-  expect(field(container,"Obra").value).toBe(fixedId);
-  choose(container,"Obra","all");
+  expect(field(container,"Obra ou cliente").value).toBe(fixedId);
+  choose(container,"Obra ou cliente","all");
   click(container.querySelector(".dre-integration summary"));
   click(byText(container,"button","Abrir DRE neste recorte"));
   expect(navigate).toHaveBeenCalledWith("dre",{obraId:fixedId,year:2026,month:8,period:"mes"});

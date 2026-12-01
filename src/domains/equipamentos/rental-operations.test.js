@@ -137,7 +137,7 @@ describe("filtros", () => {
   it("opções de filtro vêm dos dados: obra com código e nome, proprietários e categorias", () => {
     const { rows } = context(data, { preset: "tudo" });
     const options = buildFilterOptions(data, rows);
-    expect(options.obras.map(opt => opt.label)).toEqual(["Todas as obras", "K1-04 — Terras Alpha", "P1-08 — Oásis Home Park"]);
+    expect(options.obras.map(opt => opt.label)).toEqual(["Todas as obras e clientes", "K1-04 — Terras Alpha", "P1-08 — Oásis Home Park"]);
     expect(options.proprietarios.map(opt => opt.label)).toEqual(["Todos", "ARCD (próprio)", "Terceiros", "Locadora Norte"]);
     expect(options.categorias.map(opt => opt.label)).toEqual(["Todas", "Acesso", "Concreto", "Energia"]);
     expect(options.obras.some(opt => opt.value === NO_WORK)).toBe(false);
@@ -207,7 +207,7 @@ describe("agrupamento e resumo", () => {
 });
 
 describe("KPIs respondem ao período e aos filtros", () => {
-  it("setembro, todas as obras", () => {
+  it("setembro, todas as obras e clientes", () => {
     const data = buildRentalData();
     const { periodo, filtered } = context(data);
     const kpis = computeRentalKpis(data, filtered, periodo);
@@ -356,10 +356,10 @@ describe("modelo de tela (estado -> domínio -> view model)", () => {
   it("legenda de escopo: nomeia período, obra e situações; sem mês quando é 'Todo o período'", () => {
     const base = defaultRentalView({ hoje: HOJE });
     const mk = view => { const { periodo, options } = ctxFor(view); return rentalScopeLabel(view, { periodo, options }); };
-    expect(mk(base)).toBe("Setembro 2026 · todas as obras · todas as situações");
+    expect(mk(base)).toBe("Setembro 2026 · todas as obras e clientes · todas as situações");
     expect(mk({ ...base, filters: { ...base.filters, obraId: "ob-a" } })).toBe("Setembro 2026 · K1-04 — Terras Alpha · todas as situações");
     const all = mk({ ...base, periodState: { preset: "tudo" } });
-    expect(all).toBe("Todo o período · todas as obras · todas as situações");
+    expect(all).toBe("Todo o período · todas as obras e clientes · todas as situações");
     expect(all).not.toMatch(/Setembro|2026 ·/);
     expect(mk({ ...base, filters: { ...base.filters, cobranca: "pendente" } })).toMatch(/filtros ativos$/);
   });

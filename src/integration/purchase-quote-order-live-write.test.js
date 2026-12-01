@@ -88,6 +88,11 @@ const makeTransaction=()=>comJson(async(strings,...values)=>{
     return[{updated_at:updatedAt}];
   }
   if(sql.includes("insert into audit_events"))return[];
+  if(sql.includes("insert into company_app_data")){
+    const [companyId,key,value]=values;
+    testState.rows[key]={company_id:companyId,key,value:valorJsonb(value),updated_at:bumpUpdatedAt(testState.rows[key]?.updated_at||new Date(0).toISOString())};
+    return[];
+  }
   throw new Error(`Query inesperada no mock de postgres: ${sql.slice(0,80)}`);
 });
 
@@ -426,9 +431,35 @@ describe("/api/data · QUOTATION_SAVED e PURCHASE_ORDER_SAVED gravam ao vivo em 
     expect(testState.rows[CORE_KEY].value.pedidos[0].pagamentos).toHaveLength(1);
     testState.upsertCalls=[];
     const undo=await callApi({...request,command:{type:"REVERSE_RECONCILIATION",idempotencyKey:"reconcile-payment-undo-001",payload:{transactionId:"bank1",reason:"Vínculo incorreto"}}});
-    expect(undo.status).toBe(200);
+    expect(undo.status,JSON.stringify(undo.body)).toBe(200);
     expect(writes()).toHaveLength(1);
     expect(writes()[0].row.payload.pagamentos[0]).toMatchObject({valor:40,status:"estornado"});
+  });
+
+  it("recebe e estorna uma fatura sem perder a linha separada de locações nem duplicar o caixa",async()=>{
+    const core=testState.rows[CORE_KEY].value;
+    core.transacoes=[{id:'rental-bank',data:'2026-08-31',valor:50,status:'pendente'}];
+    core.payments=[];
+    const equipmentKey=CORE_KEY+'__equipamentos';
+    testState.rows[equipmentKey]={company_id:'arcd',key:equipmentKey,updated_at:'2026-08-31T10:00:00.000Z',value:{
+      equipamentos:[{id:'equipment',nome:'Equipamento',ativo:true,quantidadeTotal:1,tarifas:{dia:100}}],
+      locacoesEquip:[{id:'rental',equipamentoId:'equipment',obraId:'obra-1',inicio:'2026-08-01',fim:'2026-08-10',status:'encerrada',quantidade:1}],
+      rentalInvoices:[{id:'invoice',rentalId:'rental',workId:'obra-1',number:'LOC-1',competence:'2026-08',version:1,status:'issued',netAmountCents:100000,receivedAmountCents:0,openAmountCents:100000}],rentalInvoiceReceipts:[],
+    }};
+    const request={action:'reconciliation-command',accessToken:'valid-token',command:{type:'CONFIRM_RENTAL_RECEIPT',idempotencyKey:'rental-split-receipt-001',payload:{transactionId:'rental-bank',invoiceId:'invoice',expectedInvoiceVersion:1}}};
+    const received=await callApi(request);
+    expect(received.status,JSON.stringify(received.body)).toBe(200);
+    expect(testState.rows[equipmentKey].value.rentalInvoiceReceipts).toHaveLength(1);
+    expect(testState.rows[equipmentKey].value.rentalInvoices[0].receivedAmountCents).toBe(5000);
+    expect(testState.rows[CORE_KEY].value.payments).toHaveLength(1);
+    expect(testState.rows[CORE_KEY].value.transacoes[0].status).toBe('conciliado');
+    expect((await callApi(request)).body.idempotent).toBe(true);
+    expect(testState.rows[equipmentKey].value.rentalInvoiceReceipts).toHaveLength(1);
+    const reversed=await callApi({...request,command:{type:'REVERSE_RECONCILIATION',idempotencyKey:'rental-split-reverse-001',payload:{transactionId:'rental-bank',reason:'Correção de vínculo'}}});
+    expect(reversed.status,JSON.stringify(reversed.body)).toBe(200);
+    expect(testState.rows[equipmentKey].value.rentalInvoiceReceipts[0].status).toBe('cancelled');
+    expect(testState.rows[equipmentKey].value.rentalInvoices[0].receivedAmountCents).toBe(0);
+    expect(testState.rows[equipmentKey].value.locacoesEquip).toHaveLength(1);
   });
 
   it("recusa GET para gravações antes de alterar banco ou projeções",async()=>{

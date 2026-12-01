@@ -193,7 +193,7 @@ export default function RentalOperationsPanel({
             <Input label="De" type="date" value={periodo.inicio} max={periodo.fim} onChange={event => change({ periodState: { preset: PERIOD_PRESET.CUSTOM, inicio: event.target.value, fim: periodo.fim } })} />
             <Input label="Até" type="date" value={periodo.fim} min={periodo.inicio} onChange={event => change({ periodState: { preset: PERIOD_PRESET.CUSTOM, inicio: periodo.inicio, fim: event.target.value } })} />
           </>}
-          <Select label="Obra" value={view.filters.obraId} disabled={Boolean(obraIdFixo)} onChange={event => patchFilters({ obraId: event.target.value })} options={obraIdFixo ? options.obras.filter(item => item.value === obraIdFixo) : options.obras} />
+          <Select label="Obra ou cliente" value={view.filters.obraId} disabled={Boolean(obraIdFixo)} onChange={event => patchFilters({ obraId: event.target.value })} options={obraIdFixo ? options.obras.filter(item => item.value === obraIdFixo) : options.obras} />
           <Select label="Cobrança" value={view.filters.cobranca} onChange={event => patchFilters({ cobranca: event.target.value })} options={options.cobranca} />
           <div className="ro-search">
             <Input ref={searchRef} label="Buscar" type="search" value={view.filters.busca} placeholder="Buscar equipamento, código, obra ou proprietário" onChange={event => patchFilters({ busca: event.target.value })} />

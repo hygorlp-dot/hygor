@@ -119,7 +119,7 @@ describe("filtros", () => {
     const options = buildBillingFilterOptions(model);
     expect(buildBillingChips(model.filters, options).map(chip => chip.label)).toEqual(["P1-08 — Oásis Home Park", "Próprios", "Desconto elevado (≥ 20%)"]);
     expect(billingScopeLabel(model, options)).toBe("Setembro 2026 · P1-08 — Oásis Home Park · próprios · filtros ativos");
-    expect(billingScopeLabel(build(), buildBillingFilterOptions(build()))).toBe("Setembro 2026 · todas as obras");
+    expect(billingScopeLabel(build(), buildBillingFilterOptions(build()))).toBe("Setembro 2026 · todas as obras e clientes");
   });
 
   it("obra filtrada sem locação na competência continua nomeada no filtro", () => {

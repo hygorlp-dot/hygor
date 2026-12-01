@@ -1,3 +1,4 @@
+import {rentalProjectOptions} from './company-rental-links.js';
 // Central de cobranças (aba "Cobrança por obra"). Domínio puro, sem React.
 //
 // Esta camada NÃO cria regra financeira. Toda grandeza vem de uma autoridade
@@ -265,18 +266,18 @@ export const buildBillingDashboard = (data = {}, { ym, hoje, filters = DEFAULT_B
 
 // ------------------------------------------------------------ opções ----
 // A obra filtrada continua na lista mesmo sem locação na competência, para o
-// select e o chip não esconderem um filtro ativo ("Todas as obras" / id cru).
+// select e o chip não esconderem um filtro ativo ("Todas as obras e clientes" / id cru).
 export const buildBillingFilterOptions = (model, data = {}) => {
   const labels = new Map(model.allRows.map(row => [row.obra.id, row.obraRotulo]));
   const selected = model.filters.obraId;
   if (selected !== "all" && !labels.has(selected)) {
-    const obra = (data.obras || []).find(item => item.id === selected);
+    const obra = rentalProjectOptions(data).find(item => item.id === selected);
     labels.set(selected, obraLabel(obra) || "Obra sem locação na competência");
   }
   const obras = [...labels.entries()]
     .map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
   return {
-    obras: [{ value: "all", label: "Todas as obras" }, ...obras],
+    obras: [{ value: "all", label: "Todas as obras e clientes" }, ...obras],
     propriedade: [{ value: "all", label: "Próprios + terceiros" }, { value: "proprios", label: "Próprios" }, { value: "terceiros", label: "Terceiros" }],
     situacao: [{ value: "all", label: "Todas" }, ...["pendente", "parcial", "a_faturar", "sem_medicao", "em_dia", "encerrada"].map(value => ({ value, label: BILLING_LABEL[value] }))],
   };
@@ -294,10 +295,10 @@ export const buildBillingChips = (filters, options) => {
   return chips;
 };
 
-// Legenda de escopo de todo indicador ("Setembro 2026 · todas as obras").
+// Legenda de escopo de todo indicador ("Setembro 2026 · todas as obras e clientes").
 export const billingScopeLabel = (model, options) => {
   const f = model.filters;
-  const obra = f.obraId === "all" ? "todas as obras" : options.obras.find(item => item.value === f.obraId)?.label || "obra selecionada";
+  const obra = f.obraId === "all" ? "todas as obras e clientes" : options.obras.find(item => item.value === f.obraId)?.label || "obra selecionada";
   const parts = [model.label, obra];
   if (f.propriedade !== "all") parts.push(f.propriedade === "proprios" ? "próprios" : "terceiros");
   if (f.situacao !== "all" || f.pendencia !== "none" || normalizeText(f.busca)) parts.push("filtros ativos");

@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 26/11/2026.
+Revisão do conteúdo: 01/12/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -2164,6 +2164,7 @@ Confira o equipamento e a obra.
 2. Em Frota, use Pesquisar na frota para localizar um item em qualquer página. No celular, a lista mostra até seis equipamentos por página. Use Anterior e Próxima para percorrer a lista e Detalhes do equipamento para consultar tarifas, propriedade, foto quando disponível e valores do período. Abra Período de referência para mudar a competência. O nome abre o cadastro.
 3. Use Salvar equipamento para confirmar alterações ou Excluir equipamento, com confirmação.
 4. Locar, Transferir e Manutenção ficam no cartão. Confira os dados antes de confirmar.
+5. Depois da transferência, selecione a empresa MRC no cabeçalho para cadastrar equipamentos, consultar contratos, registrar manutenção ou cobrar locações. Em Obra ou cliente, as opções ARCD identificam locais de clientes: não são obras próprias da MRC. A receita e a manutenção da locadora ficam na MRC; o custo das obras ARCD continua na ARCD. Alterar período, quantidade, tarifa, desconto ou encerramento atualiza esse custo na mesma gravação. Se a competência da empresa recebedora estiver fechada, reabra o fechamento na empresa responsável antes de corrigir o contrato.
 
 ### Como conferir se deu certo
 

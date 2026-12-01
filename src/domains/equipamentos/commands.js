@@ -16,6 +16,7 @@ import { normalizeBillingRule } from "./billing-cycles.js";
 import { validateRentalInvoice } from "./rental-invoices.js";
 import { validateRentalInvoiceReceipt } from "./rental-receipts.js";
 import { rentalCommercialOverrideStatus } from "./rental-commercial.js";
+import {rentalProjectOptions} from './company-rental-links.js';
 
 const EQUIPMENT_STATUS=new Set(["disponivel","locado","manutencao","inativo","bloqueado","avariado","aguardando_inspecao"]);
 const RATE_KEYS=["dia","semana","quinzena","mes"];
@@ -37,7 +38,7 @@ const audit=(current,command,now,type,details={})=>[...(current?.operationalHist
   id:`${type.toLowerCase()}_${command.idempotencyKey}`,type,at:now,
   actorId:command.actorId||"",actorName:command.actorName||"",...details,
 }].slice(-200);
-const obraExists=(data,id)=>!id||list(data,"obras").some(item=>String(item.id)===String(id));
+const obraExists=(data,id)=>!id||rentalProjectOptions(data).some(item=>String(item.id)===String(id));
 const activeRental=rental=>rental?.status!=="cancelada"&&!rental?.fim;
 const hasOpenRental=(data,equipmentId,exceptId="")=>list(data,"locacoesEquip")
   .some(item=>String(item.equipamentoId)===String(equipmentId)&&String(item.id)!==String(exceptId)&&activeRental(item));
@@ -147,6 +148,7 @@ export const equipmentCommandObraId=(data={},command={})=>{
 };
 
 export const applyEquipmentCommand=(data={},command={},now=new Date().toISOString())=>{
+  if(data.rentalCompanyTransfer?.status==='active'&&data.rentalCompanyTransfer?.role==='source')return fail('A frota e as locações são administradas na empresa MRC.');
   const payload=command.payload||{};
 
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_REGISTRY_MIGRATED){

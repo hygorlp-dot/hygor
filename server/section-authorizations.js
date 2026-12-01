@@ -3,6 +3,7 @@ import {budgetHierarchyError} from '../src/domains/orcamentos/hierarchy.js';
 import {budgetScopeExclusion} from '../src/domains/orcamentos/budget-pending.js';
 import {podeAcessarAba} from '../src/domains/administracao/abas-acesso.js';
 import {buildSectionDelta} from '../src/domains/sync/section-delta.js';
+import {DOMAIN_FIELDS} from './domain-row-routing.js';
 // Política única para mutações do blob legado. A UI pode ocultar um botão,
 // mas a autorização definitiva ocorre antes de qualquer update no servidor.
 const SECTION_ROLES = Object.freeze({
@@ -63,6 +64,8 @@ const CATALOG_SECTIONS=new Set([
 
 export const authorizeSectionChanges = (user = {}, sections = {}, {before,after}={}) => {
   const keys=Object.keys(sections || {}).filter(key=>key&&!key.startsWith("__"));
+  if(before?.rentalCompanyTransfer?.status==='active'&&before.rentalCompanyTransfer.role==='source'&&keys.some(key=>DOMAIN_FIELDS.equipamentos.includes(key)&&key!=='operationalCommandReceipts'))return 'A frota e as locações são administradas na empresa MRC.';
+  for(const key of ['equipmentRentalCostFacts','rentalClientSites','rentalCompanyTransfer'])if(keys.includes(key)&&JSON.stringify(before?.[key])!==JSON.stringify(after?.[key]))return 'Os vínculos de locação entre empresas são controlados pelo servidor.';
   if(keys.some(key=>key==='dreBankSource'||key==='dreOfxEvidence'))return 'A consulta de saldo bancário é somente leitura.';
   if (user.role === "admin") return "";
   for (const key of keys) {

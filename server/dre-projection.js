@@ -199,7 +199,7 @@ const yearsInData = data => {
     medicoes:data?.medicoes,payments:data?.payments,pagsTerceiros:data?.pagsTerceiros,
     outrasDesp:data?.outrasDesp,pedidos:data?.pedidos,rescisoes:data?.rescisoes,
     attendance:Object.keys(data?.attendance||{}),archives:data?.archivedLaborCosts,
-    locacoes:data?.locacoesEquip,
+    locacoes:data?.locacoesEquip,custosLocacoesRecebidas:data?.equipmentRentalCostFacts,
   });
   const sorted=[...found].sort((a,b)=>a-b);
   const max=Math.max(...sorted),min=Math.max(max-9,Math.min(...sorted));

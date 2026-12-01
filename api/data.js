@@ -2,6 +2,7 @@ import { authorizeFinancialCommand, authorizeOperationalCommand } from "../serve
 import { canGenerateMissingDre, missingDrePlan, buildMissingDreRows } from "../server/missing-dre-projections.js";
 import {currentCompany, withCompanyContext, isolationEnabled, COMPANIES, runWithCompany, assertCompanyReady} from '../server/company-context.js';
 import {runCompanyBackupCron} from '../server/company-backup-cron.js';
+import {syncRentalCounterpartCosts} from '../server/rental-cost-bridge.js';
 import {parseCompanyFileReference} from '../src/domains/arquivos/company-file-reference.js';
 import {resolvePublishedCompanyFile} from '../server/company-files.js';
 import {verifiedFileTrashCommand} from '../server/work-file-trash.js';
@@ -178,7 +179,7 @@ const keyForDomain = domain => SPLIT_ROW_KEYS[domain] || KEY;
 // migra sozinha para ela - sem exigir nenhuma ordem de deploy específica.
 const linhaEfetivaParaEscrita = (domain, rowVersions) =>
   (domain!==DOMAIN_ROW.CORE && rowVersions[domain]==null) ? DOMAIN_ROW.CORE : domain;
-const DRE_PROJECTION_VERSION = "2026-11-conciliacao-locacoes-v15";
+const DRE_PROJECTION_VERSION = "2026-12-locadora-mrc-v16";
 const OPERATIONAL_RESPONSE_EXCLUDED_SECTIONS = [
   "operationalCommandReceipts",
   "changeLog",
@@ -508,6 +509,7 @@ export const executarMutacaoEmpresaBloqueada=async({actor,action,financial=false
       const current=mergeDomainRows(corePayload,rowPayloadsByDomain);
       const outcome=await mutate({payload:current,updatedAt:locked.updated_at,transaction});
       if(!outcome||outcome.kind!=="save")return outcome;
+      if(effectiveDomain===DOMAIN_ROW.EQUIPAMENTOS)await syncRentalCounterpartCosts({transaction,companyId:currentCompany(),data:outcome.data,trusted:freshSlice,actor});
       const valueToWrite=effectiveDomain===DOMAIN_ROW.CORE?outcome.data:pickDomainFields(outcome.data,effectiveDomain);
       // Achado secundário de 02/09/2026, investigado a fundo (ver
       // docs/BLUEPRINT_CONCORRENCIA_TRAVA.md): a linha "meta" de Ponto ainda
@@ -609,6 +611,7 @@ const executarMutacaoMultiLinha=async({
       });
       cronometro?.marcar("validacao");
       if(!outcome||outcome.kind!=="save")return outcome;
+      if(separadosGravaveis.has(DOMAIN_ROW.EQUIPAMENTOS)&&!igual(pickDomainFields(outcome.data,DOMAIN_ROW.EQUIPAMENTOS),fatias[DOMAIN_ROW.EQUIPAMENTOS]))await syncRentalCounterpartCosts({transaction,companyId:currentCompany(),data:outcome.data,trusted:fatias[DOMAIN_ROW.EQUIPAMENTOS],actor});
 
       // Linhas separadas: grava só a que mudou (ou cria a que faltava).
       for(const dominio of separados){
@@ -1256,6 +1259,7 @@ async function handler(req, res) {
     ]);
     cronometro.marcar("leitura");
     let { payload: atual, updatedAt, rowVersions, rowVersionsPontoObra } = linha;
+    if(atual?.rentalCompanyTransfer?.status==='active'&&!process.env.POSTGRES_URL_NON_POOLING&&['save','save-sections','operational-command','reconciliation-command'].includes(action))return res.status(503).json({error:'A integração de locações entre empresas exige persistência transacional.'});
     if(usaPin){
       limparFalhas(ip);
       limparFalhas(limiteUsuario);
@@ -1702,7 +1706,10 @@ async function handler(req, res) {
         return {data:{...result.data,reconciliationCommandLog:[...(result.data.reconciliationCommandLog||[]),auditEntry].slice(-1000)},resumo:result.resumo};
       };
       if(process.env.POSTGRES_URL_NON_POOLING){
-        const outcome=await executarMutacaoEmpresaBloqueada({
+        const lockedReconciliation=[RECONCILIATION_COMMAND.CONFIRM_RENTAL_RECEIPT,RECONCILIATION_COMMAND.REVERSE_RECONCILIATION].includes(command.type)
+          ?options=>executarMutacaoMultiLinha({...options,domains:[DOMAIN_ROW.CORE,DOMAIN_ROW.EQUIPAMENTOS],linha})
+          :executarMutacaoEmpresaBloqueada;
+        const outcome=await lockedReconciliation({
           actor:usuario,
           action:`reconciliation_${String(command.type).toLowerCase()}`,
           financial:true,
@@ -3068,6 +3075,7 @@ async function handler(req, res) {
 
     return res.status(400).json({ error: "Ação desconhecida." });
   } catch (err) {
+    if(err?.code==='COUNTERPART_PERIOD_CLOSED'||err?.code==='RENTAL_LINK_PROTECTED')return res.status(err.status||409).json({error:err.message,code:err.code,retryable:false});
     if(err?.code==="INVALID_SAVE_OPERATION"||err?.code==="P0409"){
       return res.status(err.code==="P0409"?409:400).json({
         error:err.message,code:err.code==="P0409"?"SAVE_OPERATION_REUSED":err.code,

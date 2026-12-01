@@ -60,7 +60,7 @@ describe("Central operacional de locações · contexto padrão", () => {
     expect(segment(container, "Em andamento").getAttribute("aria-pressed")).toBe("true");
     expect(rowIds(container)).toEqual(["L1", "L7", "L6"]);
     expect(kpiText(container, "Receita contratual no período")).toContain("R$ 8.380,00");
-    expect(kpiText(container, "Receita contratual no período")).toContain("Setembro 2026 · todas as obras · todas as situações");
+    expect(kpiText(container, "Receita contratual no período")).toContain("Setembro 2026 · todas as obras e clientes · todas as situações");
     expect(kpiText(container, "Taxa de ocupação")).toContain("28%");
     expect(kpiText(container, "Faturas a receber")).toContain("R$ 880,00");
     expect(norm(container.querySelector(".ro-summary").textContent)).toBe("3 locações em andamento 2 obras R$ 5.980,00 no período");
@@ -79,7 +79,7 @@ describe("período", () => {
   it("trocar o período atualiza lista, contagens e indicadores", () => {
     const { container } = render();
     choose(container, "Período", "mes_anterior");
-    expect(kpiText(container, "Receita contratual no período")).toContain("Agosto 2026 · todas as obras · todas as situações");
+    expect(kpiText(container, "Receita contratual no período")).toContain("Agosto 2026 · todas as obras e clientes · todas as situações");
     // L2 (10/08 a 05/09) está em agosto: 22 dias x 4 un. x R$ 10
     expect(kpiText(container, "Receita contratual no período")).toContain("R$ 880,00");
     expect(norm(segment(container, "Todas").textContent)).toBe("Todas 1");
@@ -120,7 +120,7 @@ describe("período", () => {
 describe("filtros, busca e chips", () => {
   it("filtra por obra com código e nome, e KPIs passam a refletir a obra", () => {
     const { container } = render();
-    choose(container, "Obra", "ob-b");
+    choose(container, "Obra ou cliente", "ob-b");
     expect(kpiText(container, "Receita contratual no período")).toContain("R$ 4.400,00");
     expect(kpiText(container, "Receita contratual no período")).toContain("Setembro 2026 · P1-08 — Oásis Home Park · todas as situações");
     expect(norm(segment(container, "Todas").textContent)).toBe("Todas 2");
@@ -164,14 +164,14 @@ describe("filtros, busca e chips", () => {
   it("combina filtros e 'Limpar filtros' devolve a visão padrão (e só aparece quando há filtro)", () => {
     const { container } = render();
     expect(byRole(container, "button", "Limpar filtros")).toBeUndefined();
-    choose(container, "Obra", "ob-a");
+    choose(container, "Obra ou cliente", "ob-a");
     typeInto(container, "Buscar", "andaime");
     click(segment(container, "Encerradas"));
     const labels = [...container.querySelectorAll(".ro-chip")].map(chip => norm(chip.textContent));
     expect(labels).toEqual(["K1-04 — Terras Alpha", "Busca: “andaime”", "Encerradas"]);
     click(byRole(container, "button", "Limpar filtros"));
     expect(container.querySelector(".ro-chips")).toBeNull();
-    expect(fieldFor(container, "Obra").value).toBe("all");
+    expect(fieldFor(container, "Obra ou cliente").value).toBe("all");
     expect(fieldFor(container, "Buscar").value).toBe("");
     expect(segment(container, "Em andamento").getAttribute("aria-pressed")).toBe("true");
   });
@@ -377,7 +377,7 @@ describe("permissões", () => {
 describe("obra fixa (Engenharia) e paginação", () => {
   it("dentro da obra o filtro de obra fica travado e só entram locações dela", () => {
     const { container } = render({ obraIdFixo: "ob-b" });
-    const select = fieldFor(container, "Obra");
+    const select = fieldFor(container, "Obra ou cliente");
     expect(select.disabled).toBe(true);
     expect(select.value).toBe("ob-b");
     expect(norm(segment(container, "Todas").textContent)).toBe("Todas 2");
@@ -504,7 +504,7 @@ describe("em andamento sem ação de ciclo", () => {
 describe("filtros combinados: indicadores, contagens e tabela falam do mesmo universo", () => {
   it("Setembro + Terras Alpha + cobrança pendente + 'andaime'", () => {
     const { container } = render();
-    choose(container, "Obra", "ob-a");
+    choose(container, "Obra ou cliente", "ob-a");
     choose(container, "Cobrança", "pendente");
     typeInto(container, "Buscar", "andaime");
     expect(norm(segment(container, "Todas").textContent)).toBe("Todas 1");
@@ -538,14 +538,14 @@ describe("'Todo o período' e persistência do contexto", () => {
     expect(rowIds(container)).toEqual(expect.arrayContaining(["OLD", "L1", "L2", "L3", "L5"]));
     expect(norm(container.querySelector('tr[data-row-id="L3"]').textContent)).toContain("inicia em 20/09/26");
     expect(norm(container.querySelector('tr[data-row-id="OLD"]').textContent)).toContain("R$ 1.500,00");
-    expect(kpiText(container, "Receita contratual no período")).toContain("Todo o período · todas as obras");
+    expect(kpiText(container, "Receita contratual no período")).toContain("Todo o período · todas as obras e clientes");
     expect(kpiText(container, "Receita contratual no período")).not.toMatch(/Setembro|Agosto/);
   });
 
   it("alterar outro filtro não devolve o período ao mês atual", () => {
     const { container } = render();
     choose(container, "Período", "tudo");
-    choose(container, "Obra", "ob-a");
+    choose(container, "Obra ou cliente", "ob-a");
     typeInto(container, "Buscar", "eq");
     click(segment(container, "Encerradas"));
     choose(container, "Cobrança", "pendente");
@@ -655,7 +655,7 @@ describe("menu de ações: posição, scroll e foco", () => {
 describe("acessibilidade e teclado", () => {
   it("todo filtro tem rótulo associado ao controle", () => {
     const { container } = render();
-    ["Período", "Obra", "Cobrança", "Buscar", "Agrupar por"].forEach(label => {
+    ["Período", "Obra ou cliente", "Cobrança", "Buscar", "Agrupar por"].forEach(label => {
       const field = fieldFor(container, label);
       expect(field, label).not.toBeNull();
       expect(field.id).toBeTruthy();

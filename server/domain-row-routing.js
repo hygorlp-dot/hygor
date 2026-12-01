@@ -113,7 +113,7 @@ export const DOMAIN_FIELDS = Object.freeze({
   [DOMAIN_ROW.EQUIPAMENTOS]: [
     "equipamentos", "equipmentLots", "equipmentModels", "equipmentUnits",
     "equipmentUnavailability", "locacoesEquip", "manutencoesEquip",
-    "proprietariosEquip", "rentalChargeItems", "rentalInvoices",
+    "proprietariosEquip", "rentalChargeItems", "rentalInvoices", "rentalClientSites", "rentalCompanyTransfer",
     "rentalInvoiceReceipts", "transferenciasEquip",
     "equipmentRegistryMigration", "equipmentRegistryRevision",
     "equipmentRegistryHistory", SHARED_RECEIPTS_FIELD,

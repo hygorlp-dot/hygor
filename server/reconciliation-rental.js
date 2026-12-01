@@ -1,3 +1,4 @@
+import {rentalProjectOptions} from '../src/domains/equipamentos/company-rental-links.js';
 import {applyEquipmentCommand,EQUIPMENT_COMMAND} from '../src/domains/equipamentos/commands.js';
 import {active} from '../src/domains/financeiro/facts.js';
 import {buildFinancialLedger} from '../src/domains/financeiro/ledger.js';
@@ -10,7 +11,7 @@ export function confirmRentalReceipt(data,transaction,payload,actor,key){
   const rental=(data.locacoesEquip||[]).find(row=>String(row.id)===String(invoice.rentalId));
   if(!rental||!active(rental)||['cancelada','cancelled'].includes(rental.status))return fail('A locação da fatura está indisponível.');
   if(String(rental.obraId||rental.workId||'')!==String(invoice.workId||'')||!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(invoice.competence||'')))return fail('Confira a obra e a competência da fatura na origem.');
-  if(invoice.workId&&!(data.obras||[]).some(work=>work.id===invoice.workId))return fail('A obra da fatura não pertence a esta empresa.');
+  if(invoice.workId&&!rentalProjectOptions(data).some(work=>work.id===invoice.workId))return fail('A obra da fatura não pertence a esta empresa.');
   if(payload.expectedInvoiceVersion!==Number(invoice.version||0))return fail('A fatura mudou. Atualize e revise seu saldo.');
   if(isDateInClosedPeriod(data,transaction.data)||isCompetenceInClosedPeriod(data,invoice.competence))return fail('O período bancário ou a competência da locação está fechado.');
   const amountCents=Math.round(Number(transaction.valor)*100);

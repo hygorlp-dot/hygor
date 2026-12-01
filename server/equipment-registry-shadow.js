@@ -59,10 +59,11 @@ const ownerRow = owner => withHash({
 // `active` é uma simplificação de consulta (== "ativa"); o estado completo
 // do ciclo de vida (lifecycleState, tarifas, descontos, checkpoints...)
 // fica preservado inteiro em `payload`.
-const allocationRow = allocation => withHash({
+const allocationRow = (allocation,sites) => withHash({
   id:text(allocation?.id),
   equipmentId:text(allocation?.equipamentoId),
-  projectId:text(allocation?.obraId),
+  projectId:sites.has(text(allocation?.obraId))?null:text(allocation?.obraId)||null,
+  externalSiteId:sites.has(text(allocation?.obraId))?text(allocation.obraId):null,
   startDate:date(allocation?.inicio),
   endDate:date(allocation?.fim),
   status:text(allocation?.status || "ativa"),
@@ -71,10 +72,11 @@ const allocationRow = allocation => withHash({
   payload:allocation || {},
 });
 
-const maintenanceEventRow = event => withHash({
+const maintenanceEventRow = (event,sites) => withHash({
   id:text(event?.id),
   equipmentId:text(event?.equipamentoId),
-  projectId:text(event?.obraId),
+  projectId:sites.has(text(event?.obraId))?null:text(event?.obraId)||null,
+  externalSiteId:sites.has(text(event?.obraId))?text(event.obraId):null,
   startDate:date(event?.inicio || event?.data),
   endDate:date(event?.fim || event?.dataConclusao),
   cost:Number(event?.custo) || 0,
@@ -87,14 +89,16 @@ export const buildEquipmentRegistrySnapshot = data => {
   const equipment=array(data?.equipamentos).map(equipmentRow).filter(row => row.id && row.name);
   const equipmentIds=new Set(equipment.map(row => row.id));
   const owners=array(data?.proprietariosEquip).map(ownerRow).filter(row => row.id && row.name);
-  const allocations=array(data?.locacoesEquip).map(allocationRow)
-    .filter(row => row.id && row.equipmentId && row.projectId && row.startDate && equipmentIds.has(row.equipmentId) && hasValidDateRange(row));
-  const maintenanceEvents=array(data?.manutencoesEquip).map(maintenanceEventRow)
-    .filter(row => row.id && row.equipmentId && row.projectId && row.startDate && equipmentIds.has(row.equipmentId) && hasValidDateRange(row));
+  const sites=new Set(array(data?.rentalClientSites).map(site=>text(site.id)));
+  const allocations=array(data?.locacoesEquip).map(row=>allocationRow(row,sites))
+    .filter(row => row.id && row.equipmentId && (row.projectId||row.externalSiteId) && row.startDate && equipmentIds.has(row.equipmentId) && hasValidDateRange(row));
+  const maintenanceEvents=array(data?.manutencoesEquip).map(row=>maintenanceEventRow(row,sites))
+    .filter(row => row.id && row.equipmentId && row.startDate && equipmentIds.has(row.equipmentId) && hasValidDateRange(row));
   const snapshot={
     schemaVersion:EQUIPMENT_REGISTRY_SCHEMA_VERSION,
     complete:true,
     equipment,owners,allocations,maintenanceEvents,
+    externalSites:array(data?.rentalClientSites).map(site=>withHash({...site,payload:site})),
   };
   return {
     ...snapshot,
@@ -107,6 +111,7 @@ export const buildEquipmentRegistrySnapshot = data => {
 };
 
 const keyFor = {
+  externalSites:row=>text(row.id),
   equipment:row => text(row.id),
   owners:row => text(row.id),
   allocations:row => text(row.id),

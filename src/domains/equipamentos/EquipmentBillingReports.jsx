@@ -1,3 +1,4 @@
+import {rentalProjectOptions} from './company-rental-links.js';
 import { contar } from "../../design-system/copy.js";
 import { DreIntegration, useRememberWorkflowScope, useWorkflow } from "../../features/workflow/WorkflowNavigation.jsx";
 import { useEffect, useMemo, useState } from "react";
@@ -19,7 +20,7 @@ import "./billing-center.css";
 
 const pct = value => (value == null ? "—" : `${value.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
 const signedMoney = value => `${value < 0 ? "−" : ""}${formatMoney(Math.abs(value))}`;
-const VIEWS = [{ value: "geral", label: "Visão geral" }, { value: "obras", label: "Por obra" }, { value: "mapa", label: "Mapa da frota" }];
+const VIEWS = [{ value: "geral", label: "Visão geral" }, { value: "obras", label: "Por obra ou cliente" }, { value: "mapa", label: "Mapa da frota" }];
 const WORK_COLUMNS = [
   { key: "nome", label: "Obra" }, { key: "equipamentos", label: "Equip.", num: true, sortable: false }, { key: "locacoes", label: "Locações", num: true },
   { key: "receita", label: "Receita líquida", num: true }, { key: "custo", label: "Repasses", num: true }, { key: "resultado", label: "Resultado", num: true },
@@ -52,7 +53,7 @@ function Term({ label, value, note, help, tone, children }) {
   );
 }
 
-// Central de cobranças (aba "Cobrança por obra"): CONTEXTO (competência e
+// Central de cobranças (aba "Cobrança por obra ou cliente"): CONTEXTO (competência e
 // filtros) -> FECHAMENTO e ATENÇÃO -> RESULTADO (equação financeira) ->
 // FATURAMENTO (ciclo de cobrança, fora do DRE) -> OPERAÇÃO -> comparações.
 // Todo número vem de ./billing-dashboard.js; o componente só desenha. O PDF e
@@ -65,7 +66,8 @@ export default function EquipmentBillingReports({
   const {scopes}=useWorkflow();
   const [view, setView] = useState("geral");
   const [filters, setFilters] = useState(()=>({...DEFAULT_BILLING_FILTERS,obraId:obraIdFixo||currentUser?.obraId||scopes.equip_fin?.obraId||"all"}));
-  const dreObraId=obraIdFixo||(filters.obraId==="all"?"":filters.obraId);
+  const externalRentalSite=(data.rentalClientSites||[]).some(site=>site.id===filters.obraId);
+  const dreObraId=obraIdFixo||(filters.obraId==="all"||externalRentalSite?"":filters.obraId);
   useRememberWorkflowScope("equip_fin",{obraId:dreObraId,year:Number(period?.slice(0,4)),month:Number(period?.slice(5,7))-1,period:"mes"});
   const [workSort, setWorkSort] = useState({ key: "receita", dir: "desc" });
   const [workId, setWorkId] = useState("");
@@ -101,7 +103,7 @@ export default function EquipmentBillingReports({
   const { finance, operation, billing, split, previous } = model;
   const works = sortWorks(model.works, workSort);
   const memory = workId ? buildWorkMemory(model, workId) : null;
-  const clientWork = memory?.work.obra || (data.obras || []).find(obra => String(obra.id) === String(filters.obraId));
+  const clientWork = memory?.work.obra || rentalProjectOptions(data).find(obra => String(obra.id) === String(filters.obraId));
   const trendPoints = model.trend.filter(point => !point.semDados).map(point => ({ ...point, short: `${point.label.slice(0, 3)}/${point.ym.slice(2, 4)}` }));
   const bars = workResultBars(model);
   const ownershipModel = ownershipAnalysis ? buildOwnershipAnalysis(model, ownershipAnalysis.ownership) : null;
@@ -110,7 +112,7 @@ export default function EquipmentBillingReports({
   const mapWorks = model.works;
   const mapWork = mapWorks.find(work => work.id === mapWorkId) || mapWorks[0] || null;
 
-  const dreIntegration=<DreIntegration kind="rentals" currentUser={currentUser} obraId={dreObraId} year={Number(period?.slice(0,4))} month={Number(period?.slice(5,7))-1}>
+  const dreIntegration=externalRentalSite?<p>Esta cobrança pertence a um cliente. A receita da locadora fica no DRE da MRC; o custo da obra é consultado na empresa ARCD.</p>:<DreIntegration kind="rentals" currentUser={currentUser} obraId={dreObraId} year={Number(period?.slice(0,4))} month={Number(period?.slice(5,7))-1}>
     <p>O recorte do DRE usa obra e competência. Propriedade, situação da cobrança e busca são filtros operacionais desta tela.</p>
   </DreIntegration>;
   const header = (
@@ -134,7 +136,7 @@ export default function EquipmentBillingReports({
     <section className="bc-filters" aria-label="Filtros da central de cobranças">
       <div className="bc-filters__row">
         <Select label="Competência" value={period} onChange={event => onPeriodChange(event.target.value)} options={periodOptions.map(option => ({ value: option.v, label: option.l }))} />
-        <Select label="Obra" value={filters.obraId} onChange={event => patch({ obraId: event.target.value })} options={options.obras} />
+        <Select label="Obra ou cliente" value={filters.obraId} onChange={event => patch({ obraId: event.target.value })} options={options.obras} />
         <Select label="Propriedade" value={filters.propriedade} onChange={event => patch({ propriedade: event.target.value })} options={options.propriedade} />
         <Select label="Situação da cobrança" value={filters.situacao} onChange={event => patch({ situacao: event.target.value })} options={options.situacao} />
         <Input label="Buscar" type="search" value={filters.busca} placeholder="Obra, equipamento, proprietário ou fatura" onChange={event => patch({ busca: event.target.value })} />

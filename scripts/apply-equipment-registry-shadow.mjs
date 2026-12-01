@@ -43,6 +43,7 @@ try {
     new URL("../migrations/009_create_equipment_registry_projection.up.sql", import.meta.url),
     "utf8",
   ));
+  await sql.unsafe(fs.readFileSync(new URL('../migrations/025_rental_external_sites.up.sql',import.meta.url),'utf8'));
   const [{ data:row, error:loadError }, { data:equipamentosRow, error:equipamentosError }]=await Promise.all([
     db.from("company_app_data").select("value")
       .eq("company_id", company).eq("key", key).maybeSingle(),
@@ -76,14 +77,15 @@ try {
       }
       return rows;
     };
-    const [equipment, owners, allocations, maintenanceEvents]=await Promise.all([
+    const [equipment, owners, allocations, maintenanceEvents, externalSites]=await Promise.all([
       all("core_equipment","id,source_hash,archived_at"),
       all("core_equipment_owners","id,source_hash,archived_at"),
       all("core_equipment_allocations","id,source_hash,archived_at"),
       all("core_equipment_maintenance_events","id,source_hash,archived_at"),
+      all("equipment_rental_client_sites","id,source_hash,archived_at"),
     ]);
     const divergences=compareEquipmentRegistrySnapshot(snapshot, {
-      equipment, owners, allocations, maintenanceEvents,
+      equipment, owners, allocations, maintenanceEvents, externalSites,
     });
     if (divergences.length) {
       process.stderr.write(`CORE-002 detalhes: ${JSON.stringify(divergences.slice(0, 30))}\n`);
