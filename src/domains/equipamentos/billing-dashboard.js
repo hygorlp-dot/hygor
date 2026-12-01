@@ -19,6 +19,7 @@ import {rentalProjectOptions} from './company-rental-links.js';
 //    dias da competência) - a mesma fórmula que esta tela já usava.
 //  - Faturamento: rentalInvoices/rentalChargeItems (ciclo de cobrança). Ainda
 //    NÃO alimenta o DRE - nunca é somado à receita.
+import { hasOpenRentalInvoice, rentalInvoiceOpenCents } from "./rental-invoices.js";
 import { calcEquipamentosMes, calcEquipamentosPorObra } from "./calculations.js";
 import { physicalIdentityForRecord } from "./registry.js";
 import { BILLING_LABEL, normalizeText, obraLabel, rentalBilling, rentalSituation } from "./rental-operations.js";
@@ -66,7 +67,7 @@ const buildRows = (data, matrix, hoje, ownerName) => {
     const rental = rentals.get(String(detail.locacaoId)) || {};
     const terceiro = Boolean(line.equip.proprietarioId);
     const invoices = invoicesByRental.get(String(detail.locacaoId)) || [];
-    const overdue = invoices.filter(item => ["issued", "partially_paid"].includes(item.status) && n(item.openAmountCents) > 0 && item.dueDate && item.dueDate < hoje);
+    const overdue = invoices.filter(item => hasOpenRentalInvoice(item) && item.dueDate && item.dueDate < hoje);
     const pendencias = [];
     if (detail.semTarifa) pendencias.push(PENDING_TYPE.NO_RATE);
     if (detail.descontoElevado) pendencias.push(PENDING_TYPE.HIGH_DISCOUNT);
@@ -181,12 +182,12 @@ export const buildBillingDashboard = (data = {}, { ym, hoje, filters = DEFAULT_B
   // Faturamento (ciclo de cobrança) da competência, das locações do recorte.
   const rentalIds = new Set(rows.map(row => String(row.locacaoId)));
   const invoices = (data.rentalInvoices || []).filter(item => item.status !== "cancelled" && item.competence === ym && (unfiltered || rentalIds.has(String(item.rentalId))));
-  const openInvoices = invoices.filter(item => ["issued", "partially_paid"].includes(item.status) && n(item.openAmountCents) > 0);
+  const openInvoices = invoices.filter(item => hasOpenRentalInvoice(item));
   const overdueInvoices = openInvoices.filter(item => item.dueDate && item.dueDate < hoje);
   const toInvoice = (data.rentalChargeItems || []).filter(item => item.competence === ym && ["open", "measured"].includes(item.status) && (unfiltered || rentalIds.has(String(item.rentalId))));
   const billing = {
     faturado: sum(invoices, item => item.netAmountCents) / 100, recebido: sum(invoices, item => item.receivedAmountCents) / 100,
-    emAberto: sum(openInvoices, item => item.openAmountCents) / 100, vencido: sum(overdueInvoices, item => item.openAmountCents) / 100,
+    emAberto: sum(openInvoices, rentalInvoiceOpenCents) / 100, vencido: sum(overdueInvoices, rentalInvoiceOpenCents) / 100,
     faturas: invoices.length, faturasEmAberto: openInvoices.length, faturasVencidas: overdueInvoices.length,
     medidoSemFatura: sum(toInvoice, item => item.netAmountCents) / 100, linhasSemFatura: toInvoice.length,
     temDados: invoices.length > 0 || toInvoice.length > 0,
@@ -324,14 +325,14 @@ export const buildWorkMemory = (model, workId) => {
   if (!work) return null;
   const fin = financials({ rows: work.rows, maintenance: null });
   const invoices = work.rows.flatMap(row => row.invoices).filter((item, index, list) => list.findIndex(other => other.id === item.id) === index);
-  const open = invoices.filter(item => ["issued", "partially_paid"].includes(item.status) && n(item.openAmountCents) > 0);
+  const open = invoices.filter(item => hasOpenRentalInvoice(item));
   const pendencias = work.rows.flatMap(row => row.pendencias.map(type => ({ type, label: PENDING_LABEL[type], equipamento: row.equipamento.nome, locacaoId: row.locacaoId })));
   if (work.negativa) pendencias.unshift({ type: PENDING_TYPE.NEGATIVE, label: PENDING_LABEL[PENDING_TYPE.NEGATIVE], equipamento: "", locacaoId: "" });
   return {
     work, finance: fin,
     billing: {
       faturado: sum(invoices, item => item.netAmountCents) / 100, recebido: sum(invoices, item => item.receivedAmountCents) / 100,
-      emAberto: sum(open, item => item.openAmountCents) / 100, faturas: invoices.length,
+      emAberto: sum(open, rentalInvoiceOpenCents) / 100, faturas: invoices.length,
     },
     rows: [...work.rows].sort((a, b) => String(a.equipamento.nome).localeCompare(String(b.equipamento.nome), "pt-BR") || String(a.inicio).localeCompare(String(b.inicio))),
     pendencias,

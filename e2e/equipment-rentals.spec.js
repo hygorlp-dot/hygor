@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { buildRentalData } from "../src/domains/equipamentos/rental-operations.fixture.js";
+import { applyOperationalCommand } from "../src/domains/sync/operational-commands.js";
 
 // Central operacional de locações (aba "Locações"): integração com a tela
 // real - filtros, menu, detalhe e os modais/confirmações que já existiam - e
@@ -29,9 +30,13 @@ const estado = () => {
   return { usuarios:[PROFILE], attendance:{}, attendanceLocks:{}, unlockRequests:[], dailyCheckDate:"", changeLog:[], config:{ paymentHolidays:[] }, ...data };
 };
 
-async function abrirCentral(page, {desconto=false} = {}) {
+async function abrirCentral(page, {desconto=false,revisao=false} = {}) {
   await page.clock.setFixedTime(new Date("2026-09-15T12:00:00-03:00"));
-  const state = estado();
+  let state = estado();
+  const profile = revisao ? {...PROFILE,role:"financeiro",nome:"Financeiro QA"} : PROFILE;
+  if (revisao) Object.assign(state.rentalInvoices.find(invoice => invoice.id === "inv-L7"), {
+    competence:"2026-09",grossAmountCents:28000,discountAmountCents:7700,netAmountCents:20300,openAmountCents:20300,version:1,
+  });
   if (desconto) {
     state.locacoesEquip.find(row => row.id === "L7").commercialSnapshot = {descontoValor:77,descontoPct:0};
     await page.addInitScript(id => sessionStorage.setItem(`arcd-section:${id}`, "equip_fin"), PROFILE.id);
@@ -39,9 +44,15 @@ async function abrirCentral(page, {desconto=false} = {}) {
   await page.route("**/api/**", route => route.fulfill({ json:{ ok:true, status:200, presencas:[], reply:"" } }));
   await page.route("**/api/data", async route => {
     const body = route.request().postDataJSON?.() || {};
-    if (body.action === "profiles") return route.fulfill({ json:{ usuarios:[PROFILE], precisaSetup:false } });
+    if (body.action === "profiles") return route.fulfill({ json:{ usuarios:[profile], precisaSetup:false } });
     if (body.action === "auth-refresh") return route.fulfill({ json:{ accessToken:"qa-access", refreshToken:"qa-refresh" } });
-    return route.fulfill({ json:{ ok:true, accessToken:"qa-access", refreshToken:"qa-refresh", usuario:PROFILE, data:state, updatedAt:"2026-09-01T00:00:00.000Z" } });
+    if (revisao && body.action === "operational-command") {
+      const result = applyOperationalCommand(state, {...body.command,actorId:profile.id,actorName:profile.nome,now:"2026-09-15T15:00:00Z"});
+      if (!result.ok) return route.fulfill({ status:409, json:result });
+      state = result.data;
+      return route.fulfill({ json:{ok:true, sections:{rentalInvoices:state.rentalInvoices}, updatedAt:"2026-09-15T15:00:00.000Z"} });
+    }
+    return route.fulfill({ json:{ ok:true, accessToken:"qa-access", refreshToken:"qa-refresh", usuario:profile, data:state, updatedAt:"2026-09-01T00:00:00.000Z" } });
   });
   await page.goto("/");
   await page.locator("#login-email").fill(PROFILE.email);
@@ -76,6 +87,30 @@ test("filtro de desconto identifica a locação e o valor aplicado", async ({pag
   await expect(page.locator('[data-row-id="L7"]')).toHaveCount(0);
   await page.getByRole("button",{name:"Remover filtro Sem desconto"}).click();
   await expect(page.locator('[data-row-id="L7"]')).toBeVisible();
+});
+
+test("Financeiro registra revisão de desconto e confere a fatura original", async ({page}, info) => {
+  await page.addInitScript(theme => localStorage.setItem("arcd-theme",theme), info.project.name.endsWith("noite")?"noite":"marcell");
+  await abrirCentral(page,{desconto:true,revisao:true});
+  const row = page.locator('[data-row-id="L7"]');
+  await row.getByRole("button",{name:/Mais ações/}).click();
+  await page.getByRole("menuitem",{name:"Revisar desconto · FAT-202609-003"}).click();
+  const dialog = page.getByRole("dialog",{name:"Revisar desconto da fatura"});
+  await expect(dialog.getByRole("region",{name:"Resumo da fatura"}).getByText("R$ 203,00",{exact:true})).toBeVisible();
+  await dialog.getByLabel("Novo desconto (R$)").fill("0");
+  await dialog.getByLabel("Motivo da revisão").fill("Desconto lançado indevidamente.");
+  await expect(dialog.getByText("R$ 280,00",{exact:true})).toHaveCount(2);
+  expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await dialog.screenshot({path:info.outputPath("revisar-desconto.png")});
+  await dialog.getByRole("button",{name:"Registrar revisão"}).click();
+  await expect(dialog).toBeHidden();
+  await row.getByRole("button",{name:/Abrir detalhes/}).click();
+  const history = page.getByRole("region",{name:"Faturas",exact:true});
+  await expect(history.getByText("Revisões de desconto · FAT-202609-003")).toBeVisible();
+  await expect(history.getByText("Financeiro QA · R$ 77,00 → R$ 0,00")).toBeVisible();
+  await expect(history.getByText("Desconto lançado indevidamente.")).toBeVisible();
+  await expect(history.getByText(/15\/09\/2026/)).toBeVisible();
+  await history.screenshot({path:info.outputPath("historico-revisao.png")});
 });
 
 test("central operacional: contexto, indicadores, situação e tabela", async ({ page }) => {

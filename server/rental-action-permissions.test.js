@@ -19,7 +19,7 @@ const payloadFor = (type, rental) => {
   if (type === OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_SAVED) return { rental: { id: rental.id, obraId: rental.obraId } };
   if (type === OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_CHARGE_ITEM_SAVED) return { chargeItem: { rentalId: rental.id } };
   if (type === OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_ISSUED) return { invoice: { rentalId: rental.id } };
-  if (type === OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_RECEIPT_LINKED) return { invoiceId: `inv-${rental.id}` };
+  if ([OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_RECEIPT_LINKED, OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_DISCOUNT_REVISED].includes(type)) return { invoiceId: `inv-${rental.id}` };
   return { rentalId: rental.id };
 };
 

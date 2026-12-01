@@ -11,6 +11,7 @@ import {rentalProjectOptions} from './company-rental-links.js';
 // rental-lifecycle.js. Qualquer regra ambígua fica como está e documentada
 // em docs/EQUIPAMENTOS_CENTRAL_OPERACIONAL_LOCACOES.md.
 import { cobrancaLocacao, diasLocacaoNoPeriodo, disponibilidadeNoDia, textoComposicao } from "./calculations.js";
+import { hasOpenRentalInvoice, rentalInvoiceOpenCents } from "./rental-invoices.js";
 import { normalizeRentalState, rentalStateLabel } from "./rental-lifecycle.js";
 import { daysBetween, formatDate, isIso, listDays, monthLabel, monthOf, PERIOD_PRESET } from "./rental-period.js";
 
@@ -55,7 +56,7 @@ export const rentalBilling = ({ cancelled, situation, chargeItems, invoices }) =
   const itemsAFaturar = chargeItems.filter(item => ["open", "measured"].includes(item.status));
   const medido = sum(chargeItems, item => item.netAmountCents);
   const faturado = sum(invoices, item => item.netAmountCents);
-  const aberto = sum(invoices.filter(item => ["issued", "partially_paid"].includes(item.status)), item => item.openAmountCents);
+  const aberto = sum(invoices.filter(hasOpenRentalInvoice), rentalInvoiceOpenCents);
   const recebido = sum(invoices, item => item.receivedAmountCents);
   const aFaturar = sum(itemsAFaturar, item => item.netAmountCents);
   let estado;
@@ -109,7 +110,7 @@ export const buildRentalRows = (data = {}, { periodo, hoje }) => {
     const lifecycleState = normalizeRentalState(rental.lifecycleState || rental.status);
     const chargeItems = itemsByRental.get(String(rental.id)) || [];
     const invoices = invoicesByRental.get(String(rental.id)) || [];
-    const openInvoices = invoices.filter(item => ["issued", "partially_paid"].includes(item.status) && Number(item.openAmountCents || 0) > 0);
+    const openInvoices = invoices.filter(hasOpenRentalInvoice);
     const quantidade = Math.max(1, Number(rental.quantidade || 1));
 
     // Dias dentro da janela, pela mesma função dos relatórios. Em "Todo o

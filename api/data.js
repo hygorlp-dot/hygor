@@ -1966,6 +1966,7 @@ async function handler(req, res) {
     // filtrada pelo papel para poder substituir o save legado gradualmente.
     if(action==="operational-command"){
       const rawCommand=verifiedFileTrashCommand(req.body?.command||{});
+      if(rawCommand.type===OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_DISCOUNT_REVISED)rawCommand.now=new Date().toISOString();
       // O fechamento da locação usa a data de emissão do servidor.
       if(rawCommand.type===OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_ISSUED&&rawCommand.payload?.monthlyClose===true)rawCommand.now=new Date().toISOString();
       // Engineering durations always use server time, never a supplied browser clock.

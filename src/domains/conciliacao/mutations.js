@@ -7,6 +7,7 @@
 // existir um segundo caminho que marque `transacoes` como conciliado sem
 // passar por aqui - é isso que garante que DRE, saldo e histórico nunca
 // duplicam o mesmo fato financeiro (requisito crítico da entrega).
+import { rentalInvoiceDiscountPosition } from "../equipamentos/rental-invoices.js";
 import { aplicarRecebimentoMedicao, removerRecebimentoMedicao, totalRecebidoMedicao } from "./calculations.js";
 import { active } from "../financeiro/ledger.js";
 import { saldoPagamentoPedido } from "../compras/calculations.js";
@@ -658,7 +659,7 @@ export const desfazerConciliacao = (data, transacaoId, operador, motivo = "") =>
   if(rentalUndo){
     const {receipt,invoice}=rentalUndo,receivedAmountCents=Number(invoice.receivedAmountCents)-receipt.amountCents;
     next={...next,rentalInvoiceReceipts:(next.rentalInvoiceReceipts||[]).map(row=>row.id!==receipt.id?row:{...row,status:'cancelled',cancelledAt:new Date().toISOString(),cancelledById:operador?.id}),
-      rentalInvoices:(next.rentalInvoices||[]).map(row=>row.id!==invoice.id?row:{...row,receivedAmountCents,openAmountCents:Number(invoice.netAmountCents)-receivedAmountCents,status:receivedAmountCents?'partially_paid':'issued',paidAt:'',version:Number(invoice.version||0)+1})};
+      rentalInvoices:(next.rentalInvoices||[]).map(row=>row.id!==invoice.id?row:{...row,receivedAmountCents,openAmountCents:rentalInvoiceDiscountPosition(invoice).netCents-receivedAmountCents,status:receivedAmountCents?'partially_paid':'issued',paidAt:'',version:Number(invoice.version||0)+1})};
   }
   const transacoes = marcarTransacao(next.transacoes, transacaoId, { status: "pendente", vinculo: null, gerados: [], automacaoConciliacao: null,valorVinculado:0,saldoNaoVinculado:Math.abs(Number(tr.valor)) });
   const historicoConc = registrarHistorico(next.historicoConc, {

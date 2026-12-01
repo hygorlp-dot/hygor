@@ -64,6 +64,15 @@ const CATALOG_SECTIONS=new Set([
 
 export const authorizeSectionChanges = (user = {}, sections = {}, {before,after}={}) => {
   const keys=Object.keys(sections || {}).filter(key=>key&&!key.startsWith("__"));
+  if(keys.includes('rentalInvoices')&&before&&after){
+    const revised=state=>Object.fromEntries((state.rentalInvoices||[]).filter(item=>item.discountRevisions?.length)
+      .map(item=>[item.id,[item.rentalId,item.workId,item.number,item.competence,item.issueDate,item.dueDate,item.chargeItemIds,
+        item.grossAmountCents,item.discountAmountCents,item.taxAmountCents,item.netAmountCents,item.discountRevisions]]));
+    const previous=revised(before),next=revised(after);
+    if([...new Set([...Object.keys(previous),...Object.keys(next)])].some(id=>JSON.stringify(previous[id])!==JSON.stringify(next[id]))){
+      return 'Use o comando de revisão de desconto para registrar o ajuste da fatura.';
+    }
+  }
   if(before?.rentalCompanyTransfer?.status==='active'&&before.rentalCompanyTransfer.role==='source'&&keys.some(key=>DOMAIN_FIELDS.equipamentos.includes(key)&&key!=='operationalCommandReceipts'))return 'A frota e as locações são administradas na empresa MRC.';
   for(const key of ['equipmentRentalCostFacts','rentalClientSites','rentalCompanyTransfer'])if(keys.includes(key)&&JSON.stringify(before?.[key])!==JSON.stringify(after?.[key]))return 'Os vínculos de locação entre empresas são controlados pelo servidor.';
   for(const key of ['rentalArchivedIds','rentalHistoryConsultation'])if(keys.includes(key)&&JSON.stringify(before?.[key])!==JSON.stringify(after?.[key]))return 'O arquivo de locações é somente leitura.';

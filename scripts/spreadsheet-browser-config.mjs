@@ -7,7 +7,7 @@ import {readFileSync} from "node:fs";
 import {createHash} from "node:crypto";
 
 const require=createRequire(import.meta.url);
-const browserAdapterFiles=["spreadsheet-zip.js","zip-reader.js","spreadsheet-csv.js","exceljs-encryptor.cjs"].map(name=>fileURLToPath(new URL(`../src/lib/${name}`,import.meta.url)));
+const browserAdapterFiles=["spreadsheet-zip.js","zip-reader.js","exceljs-encryptor.cjs"].map(name=>fileURLToPath(new URL(`../src/lib/${name}`,import.meta.url)));
 const adapterRevision=createHash("sha256").update([fileURLToPath(import.meta.url),...browserAdapterFiles].map(path=>readFileSync(path,"utf8")).join("\n")).digest("hex").slice(0,16);
 const bufferInject={Buffer:[require.resolve("buffer/"),"Buffer"]};
 // Usar os módulos do ExcelJS permite compartilhar streams e utilitários.
@@ -33,9 +33,15 @@ const encryptorPlugin=()=>({
     if(path.endsWith("/exceljs/lib/xlsx/xlsx.js")||path.endsWith("/exceljs/lib/utils/zip-stream.js")){
       const adapter=fileURLToPath(new URL("../src/lib/spreadsheet-zip.js",import.meta.url));
       before="const JSZip = require('jszip');";after=`const {default: JSZip} = require(${JSON.stringify(adapter)});`;
-    }else if(path.endsWith("/exceljs/lib/csv/csv.js")){
-      const adapter=fileURLToPath(new URL("../src/lib/spreadsheet-csv.js",import.meta.url));
-      before="const fastCsv = require('fast-csv');";after=`const fastCsv = require(${JSON.stringify(adapter)});`;
+    }else if(path.endsWith("/exceljs/lib/doc/workbook.js")){
+      // O ERP usa apenas o Workbook XLSX no navegador. A API CSV do ExcelJS
+      // carrega fast-csv e dayjs mesmo sem nenhuma chamada a workbook.csv.
+      const code=new MagicString(source);
+      const csvImport=/^const CSV = require\('\.\.\/csv\/csv'\);\r?\n/m.exec(source);
+      const csvGetter=/^  get csv\(\) \{\r?\n    if \(!this\._csv\) this\._csv = new CSV\(this\);\r?\n    return this\._csv;\r?\n  \}\r?\n/m.exec(source);
+      if(!csvImport||!csvGetter)throw new Error("Contrato CSV do ExcelJS mudou. Confira o adaptador de planilhas.");
+      for(const match of [csvImport,csvGetter])code.remove(match.index,match.index+match[0].length);
+      return {code:code.toString(),map:code.generateMap({hires:true,source:id,includeContent:true})};
     }else if(path.endsWith("/exceljs/lib/xlsx/xform/sheet/cf-ext/cf-rule-ext-xform.js")){
       const uuid=resolve(dirname(require.resolve("uuid/package.json")),"dist/esm-browser/v4.js");
       before="const {v4: uuidv4} = require('uuid');";after=`const {default: uuidv4} = require(${JSON.stringify(uuid)});`;

@@ -8,6 +8,8 @@ import { RENTAL_COMMAND_ROLES } from "./rental-command-roles.js";
 import { RENTAL_CHECKPOINT_TYPE, rentalDeliveryBalance, rentalDispatchBalance, rentalReturnBalance } from "./rental-checkpoints.js";
 import { availableRentalTransitions, rentalStateLabel } from "./rental-lifecycle.js";
 import { formatDateFull } from "./rental-period.js";
+import { isIssuedRentalInvoice } from "./rental-invoices.js";
+import { podeAcessarAba } from "../administracao/abas-acesso.js";
 
 // ------------------------------------------------------- ações e permissões ----
 export const CHECKPOINT_BY_STATE = Object.freeze({
@@ -31,12 +33,14 @@ export const RENTAL_ACTION_COMMAND = Object.freeze({
   devolucao_parcial: C.EQUIPMENT_RENTAL_CHECKPOINT_RECORDED, encerrar: C.EQUIPMENT_RENTAL_CLOSED,
   medir: C.EQUIPMENT_RENTAL_CHARGE_MEASURED, cobranca: C.EQUIPMENT_RENTAL_CHARGE_ITEM_SAVED,
   faturar: C.EQUIPMENT_RENTAL_INVOICE_ISSUED, receber: C.EQUIPMENT_RENTAL_INVOICE_RECEIPT_LINKED,
+  revisar_desconto: C.EQUIPMENT_RENTAL_INVOICE_DISCOUNT_REVISED,
   aditivo: C.EQUIPMENT_RENTAL_AMENDED, substituir: C.EQUIPMENT_RENTAL_UNIT_REPLACED,
   editar: C.EQUIPMENT_RENTAL_SAVED, excluir: C.EQUIPMENT_RENTAL_CANCELLED,
 });
 
 export const canRunRentalCommand = (user, rental, commandType) => {
   if (!user?.role || !RENTAL_COMMAND_ROLES[commandType]?.includes(user.role)) return false;
+  if (commandType === C.EQUIPMENT_RENTAL_INVOICE_DISCOUNT_REVISED && (user.active === false || !podeAcessarAba(user, "equip_fin"))) return false;
   return user.role === "admin" || !user.obraId || String(user.obraId) === String(rental?.obraId || "");
 };
 
@@ -72,7 +76,9 @@ export const rentalRowActions = (row, user) => {
     add("medir", "Medir competência", "cobranca");
     add("cobranca", "Adicionar cobrança", "cobranca");
     if (row.hasItemsToInvoice) add("faturar", "Emitir fatura", "cobranca");
-    row.openInvoices.filter(invoice => !invoice.monthlyClose).forEach(invoice => add("receber", `Vincular recebimento · ${invoice.number}`, "cobranca", { id: `receber:${invoice.id}`, invoiceId: invoice.id }));
+    row.openInvoices.forEach(invoice => add("receber", `Vincular recebimento · ${invoice.number}`, "cobranca", { id: `receber:${invoice.id}`, invoiceId: invoice.id }));
+    (row.invoices || []).filter(invoice => isIssuedRentalInvoice(invoice) && invoice.workId && String(invoice.workId) === String(rental.obraId)).forEach(invoice =>
+      add("revisar_desconto", `Revisar desconto · ${invoice.number}`, "cobranca", { id: `revisar_desconto:${invoice.id}`, invoiceId: invoice.id }));
     if (open && ["contracted", "delivered", "active", "pickup_requested"].includes(state)) add("aditivo", "Prorrogar / renovar", "contrato");
     if (open && (rental.equipmentUnitIds || []).length > 0 && ["separating", "ready_for_dispatch", "in_transport", "delivered", "active", "pickup_requested"].includes(state)) add("substituir", "Substituir unidade", "contrato");
     add("editar", "Editar locação", "contrato");

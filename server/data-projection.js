@@ -107,6 +107,7 @@ export const projectDataForUser = (payload = {}, user = {}) => {
   if(podeAcessarAba(user,'plan')||podeAcessarAba(user,'fin'))for(const section of ['scheduleBaselines','planos','orcamentos','budgetBaselines'])allowedSections.add(section);
   if(user.role==='financeiro'&&podeAcessarAba(user,'fin'))allowedSections.add('rdos');
   if(user.role==='financeiro'&&podeAcessarAba(user,'fin'))for(const section of ['materiais','movEstoque','reservasEstoque'])allowedSections.add(section);
+  if(user.role==='financeiro'&&podeAcessarAba(user,'equip_fin'))allowedSections.add('rentalInvoices');
   const allowedObras = new Set(user.obraId ? [String(user.obraId)] : []);
   const out = {};
   if(canReadBank){
@@ -147,6 +148,7 @@ export const projectDataForUser = (payload = {}, user = {}) => {
   for (const key of allowedSections) {
     const value = payload[key];
     if (value === undefined) continue;
+    if(key==="rentalInvoices"&&allowedObras.size){out.rentalInvoices=(value||[]).filter(invoice=>allowedObras.has(String(invoice.workId||"")));continue;}
     if (key === "obras") { out.obras = (value || []).filter(item => hasObra({ obraId:item.id }, allowedObras)).map(sanitizeObra); continue; }
     // Catálogo comum permite resolver código e unidade também no financeiro
     // restrito à obra. Movimentos e reservas continuam recortados abaixo.

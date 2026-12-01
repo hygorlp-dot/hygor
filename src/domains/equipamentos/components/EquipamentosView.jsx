@@ -51,6 +51,8 @@ import { rentalCalendarRow } from "../rental-calendar.js";
 import { rentalOperationalView } from "../rental-archive.js";
 import RentalHistoryConsultation from "./RentalHistoryConsultation.jsx";
 import RentalOperationsPanel from "./RentalOperationsPanel";
+import RentalDiscountRevisionDialog from "./RentalDiscountRevisionDialog.jsx";
+import { rentalInvoiceOpenCents } from "../rental-invoices.js";
 import { RecordAction } from "../../../design-system/primitives/RecordAction.jsx";
 
 const formatCalendarPercent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 0 });
@@ -98,6 +100,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
   const [rentalChargeModal,setRentalChargeModal]=useState(null);
   const [rentalMeasurementModal,setRentalMeasurementModal]=useState(null);
   const [rentalInvoiceModal,setRentalInvoiceModal]=useState(null);
+  const [rentalRevision,setRentalRevision]=useState(null);
   const [rentalReceiptModal,setRentalReceiptModal]=useState(null);
   const [rentalCommercialModal,setRentalCommercialModal]=useState(null);
   // Confirmação de ações destrutivas/irreversíveis - substitui window.confirm
@@ -671,7 +674,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
   // é feita pelo próprio comando) ao saldo em aberto de uma fatura.
   const prepararRecebimentoFatura=invoice=>{
     setRentalReceiptModal({invoiceId:invoice.id,rentalId:invoice.rentalId,workId:invoice.workId,
-      transactionId:"",amount:String((Number(invoice.openAmountCents||0)/100).toFixed(2)).replace(".",","),
+      transactionId:"",amount:(rentalInvoiceOpenCents(invoice)/100).toFixed(2).replace(".",","),
       paymentDate:today(),notes:""});
   };
   const salvarRecebimentoFatura=async form=>{
@@ -703,6 +706,11 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
     if(kind==="medir")return prepararMedicaoLocacao(l);
     if(kind==="cobranca")return setRentalChargeModal({rentalId:l.id,workId:l.obraId,type:"freight",description:"",quantity:"1",unit:"un",unitPrice:"",discountAmount:"0",taxAmount:"0",competence:competence||ym});
     if(kind==="faturar")return prepararFaturaLocacao(l);
+    if(kind==="revisar_desconto"){
+      const invoice=row.invoices.find(item=>item.id===action.invoiceId);
+      if(invoice)setRentalRevision({invoice});
+      return;
+    }
     if(kind==="receber"){
       const invoice=row.openInvoices.find(item=>item.id===action.invoiceId);
       return invoice&&prepararRecebimentoFatura(invoice);
@@ -1444,9 +1452,21 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
         </div>
       </Modal>;})()}
 
+      {rentalRevision&&<RentalDiscountRevisionDialog invoice={rentalRevision.invoice} onClose={()=>setRentalRevision(null)}
+        onSave={async (revision, key)=>{
+          const result=await dispatchCommand?.(()=>({
+            type:OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_DISCOUNT_REVISED,
+            idempotencyKey:key,
+            expectedVersion:Number(rentalRevision.invoice.version||0),
+            actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
+            payload:{invoiceId:rentalRevision.invoice.id,...revision},
+          }));
+          if(result?.ok)showToast("Revisão registrada. Consulte os valores e o motivo em Faturas.");
+          return result;
+        }}/>}
       {rentalReceiptModal&&(()=>{const invoice=(data.rentalInvoices||[]).find(item=>item.id===rentalReceiptModal.invoiceId);const rental=(data.locacoesEquip||[]).find(item=>item.id===rentalReceiptModal.rentalId);const candidates=(data.transacoes||[]).filter(t=>Number(t.valor)>0).slice().sort((a,b)=>(b.data||"").localeCompare(a.data||"")).slice(0,80);return <Modal title={`Vincular recebimento · ${invoice?.number||""}`} onClose={()=>setRentalReceiptModal(null)}>
         <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
-          <div style={{gridColumn:"1/-1",padding:"var(--arcd-space-2) var(--arcd-space-3)",border:`var(--arcd-border-width) solid ${C.green}44`,borderRadius:"var(--arcd-box-radius)",background:`${C.green}08`}}><p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:C.green}}>RECEBIMENTO · CONCILIAÇÃO BANCÁRIA</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{equipName(rental?.equipamentoId)} · saldo em aberto {fmt(Number(invoice?.openAmountCents||0)/100)}</p></div>
+          <div style={{gridColumn:"1/-1",padding:"var(--arcd-space-2) var(--arcd-space-3)",border:`var(--arcd-border-width) solid ${C.green}44`,borderRadius:"var(--arcd-box-radius)",background:`${C.green}08`}}><p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:C.green}}>RECEBIMENTO · CONCILIAÇÃO BANCÁRIA</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{equipName(rental?.equipamentoId)} · saldo em aberto {fmt(rentalInvoiceOpenCents(invoice)/100)}</p></div>
           <div style={{gridColumn:"1/-1"}}><Sel label="Transação bancária recebida *" value={rentalReceiptModal.transactionId} onChange={v=>setRentalReceiptModal(form=>({...form,transactionId:v}))}
             options={[{v:"",l:"Selecione..."},...candidates.map(t=>({v:t.id,l:`${fmtDate(t.data)} · ${fmt(Number(t.valor||0))} · ${t.descricao||"Entrada bancária"}`}))]}/></div>
           <Inp label="Valor recebido (R$) *" value={rentalReceiptModal.amount} onChange={v=>setRentalReceiptModal(form=>({...form,amount:v}))}/>
@@ -1642,6 +1662,8 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                           {locModal.commercialSnapshot.negociadoPor?` · definidas por ${locModal.commercialSnapshot.negociadoPor}`:""}. Alterações no cadastro do equipamento não modificam esta locação.
                         </p>
                         <p>{!commercialEligibility.allowed?commercialEligibility.reason:currentUser?.role==="admin"?"Para retirar o desconto, abra Editar condições comerciais e zere os dois campos.":"A edição das condições comerciais exige um administrador."}</p>
+                        {commercialEligibility.invoices?.length>0&&["financeiro","admin"].includes(currentUser?.role)&&
+                          <p>Para corrigir o saldo de uma fatura, use Revisar desconto no menu da locação.</p>}
                       </div>
                       {currentUser?.role==="admin"&&<Btn v="ghost" disabled={!commercialEligibility.allowed} onClick={()=>abrirEdicaoCondicoesComerciais(locModal)}>Editar condições comerciais</Btn>}
                     </div> : usaProprias ? (

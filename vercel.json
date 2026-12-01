@@ -1,6 +1,7 @@
 {
   "git": {
     "deploymentEnabled": {
+      "codex/revisao-descontos-locacoes-20261201": false,
       "codex/filtro-descontos-locacoes-20261201": false,
       "codex/own-compositions-release-20261126": false,
       "codex/modo-tv-plataforma-release-20261123": false,

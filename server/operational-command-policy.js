@@ -205,6 +205,11 @@ export const validateOperationalCommandScope=({user={},data={},command={}}={})=>
   if(ENGINEERING_COMMAND_TYPES.has(command.type))return validateEngineeringScope({user,data,command});
   if(FILE_COMMAND_TYPES.has(command.type))return validateFileCabinetScope({user,data,command});
   const obraId=operationalCommandObraId(data,command);
+  if(command.type===OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_DISCOUNT_REVISED){
+    return user.active!==false&&['admin','financeiro'].includes(user.role)&&podeAcessarAba(user,'equip_fin')&&Boolean(obraId)
+      &&(user.role==='admin'||!user.obraId||String(user.obraId)===obraId)
+      ?{ok:true,obraId,scope:'work'}:{ok:false,error:'Seu perfil não pode revisar o desconto desta fatura.'};
+  }
   if(command.type===OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_RECEIPTS_CHANGED&&user.obraId&&user.role!=="admin"){
     const ids=new Set((data.medicoes||[]).filter(item=>String(item.obraId)===String(user.obraId)).map(item=>item.id));
     const changes=command.payload?.changes;
