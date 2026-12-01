@@ -67,7 +67,7 @@
     "src/domains/compras/components/MaterialPriceHistory.jsx": 1,
     "src/domains/compras/components/QuotePriceReference.jsx": 1,
     "src/domains/controladoria/executive-summary.js": 1,
-    "src/domains/equipamentos/components/EquipamentosView.jsx": 10,
+    "src/domains/equipamentos/components/EquipamentosView.jsx": 8,
     "src/domains/equipamentos/components/RentalOperationsPanel.jsx": 1,
     "src/domains/estoque/components/EstoqueView.jsx": 1,
     "src/domains/licenciamento/components/LicenciamentoView.jsx": 2,

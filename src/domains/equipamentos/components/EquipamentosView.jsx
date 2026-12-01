@@ -34,7 +34,7 @@ import {
   picoUsoNoPeriodo, tarifasDaLocacao, textoComposicao,
 } from "../calculations";
 import {
-  availabilityOnDate, buildEquipmentUnavailability, EQUIPMENT_UNAVAILABILITY_LABEL,
+  availabilityOnDate, EQUIPMENT_UNAVAILABILITY_LABEL,
   indexEquipmentUnavailability, isActiveUnavailability, rentalAvailability,
 } from "../availability";
 import { EQUIPMENT_IMAGE_OPTIONS, equipmentImageFor } from "../images";
@@ -46,72 +46,14 @@ import {
 } from "../rental-checkpoints";
 import { buildRentalPeriodicCharge } from "../rental-charges";
 import { CHECKPOINT_BY_STATE, CHECKPOINT_LABEL } from "../rental-actions";
+import { rentalCalendarRow } from "../rental-calendar.js";
 import { rentalOperationalView } from "../rental-archive.js";
 import RentalHistoryConsultation from "./RentalHistoryConsultation.jsx";
 import RentalOperationsPanel from "./RentalOperationsPanel";
 import { RecordAction } from "../../../design-system/primitives/RecordAction.jsx";
 
+const formatCalendarPercent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 0 });
 const LazyEquipmentBillingReports = lazy(() => import("../EquipmentBillingReports"));
-
-// Linha da grade de um equipamento: um registro por dia do periodo, so para
-// enxergar ONDE ele estava. O dinheiro NAO sai daqui: como a tarifa pode ser
-// semanal/quinzenal/mensal, o valor do dia isolado nao existe - o total vem
-// do contrato inteiro (ver resumoLocacaoEquip).
-const gradeLocacaoEquip = (data, equipId, days) => {
-  const locacoes = (data.locacoesEquip || []).filter(l => l.equipamentoId === equipId);
-  return (days || []).map(iso => {
-    // Item de lote pode estar em VARIAS obras no mesmo dia - pegamos todas.
-    const doDia = locacoes.filter(l => l.inicio && l.inicio <= iso && (!l.fim || l.fim >= iso));
-    if (!doDia.length) {
-      return { data: iso, locado: false, obraId: "", locId: "", unidades: 0, obras: [] };
-    }
-    const unidades = doDia.reduce((s, l) => s + Math.max(1, Number(l.quantidade || 1)), 0);
-    const obras = [...new Set(doDia.map(l => l.obraId).filter(Boolean))];
-    return {
-      data: iso, locado: true,
-      // obraId/locId apontam para a principal (maior quantidade), so para a cor
-      // e o clique; a lista completa fica em `obras`.
-      obraId: doDia.slice().sort((a,b)=>Number(b.quantidade||1)-Number(a.quantidade||1))[0].obraId,
-      locId:  doDia.slice().sort((a,b)=>Number(b.quantidade||1)-Number(a.quantidade||1))[0].id,
-      unidades, obras, varias: obras.length > 1,
-    };
-  });
-};
-
-// Resumo do periodo: dias locado/ocioso, ocupacao e o resultado financeiro.
-// A receita e apurada POR CONTRATO (dias dele dentro do periodo), usando a
-// combinacao de tarifas mais barata - nunca somando "diarias".
-const resumoLocacaoEquip = (data, equipId, days) => {
-  const grade = gradeLocacaoEquip(data, equipId, days);
-  const diasLocado = grade.filter(g => g.locado).length;
-  const obras = [...new Set(grade.flatMap(g => g.obras || []))];
-
-  const equip = (data.equipamentos || []).find(e => e.id === equipId);
-  const pi = days?.[0] || "";
-  const pf = days?.[days.length - 1] || "";
-  let receita = 0, custo = 0, desconto = 0;
-  const porContrato = [];
-  if (pi && pf) {
-    (data.locacoesEquip || []).filter(l => l.equipamentoId === equipId).forEach(l => {
-      const dias = diasLocacaoNoPeriodo(l, pi, pf);
-      if (!dias) return;
-      const cob = cobrancaLocacao(l, equip, dias);
-      const cst = equip?.proprietarioId ? cob.liquido : 0;
-      receita += cob.liquido; custo += cst; desconto += cob.desconto;
-      porContrato.push({ locId: l.id, obraId: l.obraId, dias, ...cob, custo: cst });
-    });
-  }
-
-  return {
-    grade, diasLocado,
-    diasOciosos: grade.length - diasLocado,
-    ocupacaoPct: grade.length ? (diasLocado / grade.length) * 100 : 0,
-    receita, custo, desconto, resultado: receita - custo,
-    porContrato,
-    obras,                       // obras por onde passou no periodo
-    transferencias: Math.max(0, obras.length - 1),   // trocou de obra no periodo
-  };
-};
 
 function EquipmentImage({equipment,preview=false}) {
   const visual=equipmentImageFor(equipment);
@@ -1106,25 +1048,21 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
       {aba==="gestao" && (()=>{
         const [ano,mes] = ym.split("-").map(Number);
         const diasMes = getDays(ano, mes-1);
-        const calendarEvents=buildEquipmentUnavailability(data).filter(isActiveUnavailability);
-        const eventosNoDia=(equipmentId,iso)=>calendarEvents.filter(event=>
-          event.equipmentId===equipmentId&&event.startDate<=iso&&(!event.endDate||event.endDate>=iso));
         const siglaTipo={rental:"L",reservation:"R",maintenance:"M",inspection:"I",transport:"T",damage:"A",administrative_block:"B",quarantine:"Q"};
         const corTipo={rental:C.blue,reservation:C.purple,maintenance:C.orange,inspection:C.yellowD,transport:C.green,damage:C.red,administrative_block:C.red,quarantine:C.muted};
         const filtroObraEfetivo = obraIdFixo || filtroObraGestao;
-        const linhas = equipamentos.map(e => ({ eq:e, r:resumoLocacaoEquip(data, e.id, diasMes) }))
-          .filter(l => filtroObraEfetivo==="all" || l.r.obras.includes(filtroObraEfetivo));
+        const linhas = equipamentos.map(eq => ({
+          eq,
+          r: rentalCalendarRow({
+            rentals: data.locacoesEquip, equipment: eq, days: diasMes, workId: filtroObraEfetivo,
+            equipmentEvents: eventsByEquipment.get(String(eq.id)),
+          }),
+        })).filter(({ r }) => filtroObraEfetivo==="all" || r.obras.length || r.grade.some(day=>day.eventos.length));
         const tot = linhas.reduce((a,l)=>({
           receita:a.receita+l.r.receita, custo:a.custo+l.r.custo,
           locado:a.locado+l.r.diasLocado, ocioso:a.ocioso+l.r.diasOciosos,
         }),{receita:0,custo:0,locado:0,ocioso:0});
         const ocupGeral = (tot.locado+tot.ocioso)>0 ? (tot.locado/(tot.locado+tot.ocioso))*100 : 0;
-        // Uma cor por obra, para bater o olho e ver o equipamento trocando de obra.
-        const CORES_OBRA = [C.blue,C.green,C.purple,C.orange,C.yellowD,C.red];
-        const corDaObra = id => {
-          const idx = rentalProjectOptions(data).findIndex(o=>o.id===id);
-          return idx<0 ? C.muted : CORES_OBRA[idx % CORES_OBRA.length];
-        };
         const diaCurto = iso => iso.slice(8,10);
         const ehFimSemana = iso => { const d=new Date(iso+"T00:00:00").getDay(); return d===0||d===6; };
 
@@ -1140,19 +1078,19 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
           </div>
 
           <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
-            <MiniKpi label="Ocupação da frota" value={`${ocupGeral.toFixed(0)}%`}
+            <MiniKpi label="Ocupação no recorte" value={formatCalendarPercent.format(ocupGeral / 100)}
                      cor={ocupGeral>=70?C.green:ocupGeral>=40?C.orange:C.red}
-                     sub={`${contar(tot.locado,"dia locado","dias locados")}`}/>
-            <MiniKpi label="Dias ociosos" value={String(tot.ocioso)} cor={tot.ocioso>0?C.orange:C.green}
-                     sub="equipamento parado"/>
+                     sub={contar(tot.locado,"dia com locação","dias com locação")}/>
+            <MiniKpi label="Dias sem locação" value={String(tot.ocioso)} cor={tot.ocioso>0?C.orange:C.green}
+                     sub="no recorte"/>
             <MiniKpi label="Receita do período" value={fmt(tot.receita)} cor={C.green}/>
             <MiniKpi label="Resultado" value={fmt(tot.receita-tot.custo)}
                      cor={(tot.receita-tot.custo)>=0?C.green:C.red} sub="receita - custo de terceiro"/>
           </div>
 
           <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",padding:"0 var(--arcd-space-half)",lineHeight:1.5}}>
-            Cada linha é um equipamento e cada coluna um dia. A cor indica em qual obra ele estava;
-            <b> · </b> é dia parado. Toque num equipamento para abrir a locação.
+            Receita, ocupação e eventos seguem o filtro de obra. O número de unidades livres considera toda a frota.
+            Selecione uma célula com evento para abrir o registro.
           </p>
 
           {linhas.length===0
@@ -1188,19 +1126,19 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                           {Number(eq.quantidadeTotal||1)>1 && (()=>{
                             const pk = picoUsoNoPeriodo(data,eq,diasMes,eventsByEquipment.get(String(eq.id))||[]);
                             return <span style={{color:pk.excedido?C.red:"var(--arcd-text-secondary)"}}>
-                              {" · "}pico {pk.pico}/{pk.total}{pk.excedido?" (estourou)":""}
+                              {" · "}pico geral {pk.pico}/{pk.total}{pk.excedido?" (estourou)":""}
                             </span>;
                           })()}
-                          {r.transferencias>0?` · ${contar(r.transferencias,"obra","obras")}`:""}
+                          {r.obras.length>1?` · ${contar(r.obras.length,"obra","obras")}`:""}
                         </p>
                       </td>
                       {r.grade.map(g=>{
-                        const eventos=eventosNoDia(eq.id,g.data);
+                        const eventos=g.eventos;
                         const disponibilidade=availabilityOnDate(data,eq,g.data,eventsByEquipment.get(String(eq.id))||[]);
-                        const estourou=disponibilidade.livre===0&&eventos.reduce((sum,event)=>sum+Number(event.quantity||0),0)>disponibilidade.total;
+                        const estourou=disponibilidade.livre===0&&disponibilidade.conflicts.reduce((sum,event)=>sum+Number(event.quantity||0),0)>disponibilidade.total;
                         const resumoTipos=["rental","reservation","maintenance","inspection","transport","damage","administrative_block","quarantine"]
                           .map(type=>{const qtd=eventos.filter(event=>event.type===type).reduce((sum,event)=>sum+Number(event.quantity||0),0);return qtd?`${siglaTipo[type]}${qtd}`:"";}).filter(Boolean);
-                        const titulo=`${fmtDateFull(g.data)} · ${eventos.length?eventos.map(event=>`${EQUIPMENT_UNAVAILABILITY_LABEL[event.type]||event.type}: ${event.reason}`).join(" · "):"Livre"} · ${disponibilidade.livre}/${contar(disponibilidade.total,"livre","livres")}`;
+                        const titulo=`${fmtDateFull(g.data)} · ${eventos.length?eventos.map(event=>`${EQUIPMENT_UNAVAILABILITY_LABEL[event.type]||event.type}: ${event.reason}`).join(" · ") :"Sem evento no recorte"} · ${disponibilidade.livre}/${disponibilidade.total} unidades livres na frota`;
                         const principal=eventos.find(event=>event.affectsCapacity!==false)||eventos[0];
                         return (
                           <td key={g.data} title={titulo}
@@ -1223,7 +1161,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                       })}
                       <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"center",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,borderLeft:`var(--arcd-border-width) solid var(--arcd-border-default)`,fontWeight:600,color:"var(--arcd-text-primary)"}}>{r.diasLocado}</td>
                       <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"center",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,
-                                  color:r.ocupacaoPct>=70?C.green:r.ocupacaoPct>=40?C.orange:C.red,fontWeight:600}}>{r.ocupacaoPct.toFixed(0)}%</td>
+                                  color:r.ocupacaoPct>=70?C.green:r.ocupacaoPct>=40?C.orange:C.red,fontWeight:600}}>{formatCalendarPercent.format(r.ocupacaoPct / 100)}</td>
                       <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,color:C.green,fontWeight:600,whiteSpace:"nowrap"}}>{fmt(r.receita)}</td>
                       <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,
                                   color:r.resultado>=0?"var(--arcd-text-primary)":C.red,fontWeight:600,whiteSpace:"nowrap"}}>{fmt(r.resultado)}</td>
@@ -1233,16 +1171,6 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
               </table>
             </div>}
 
-          {/* Legenda das obras */}
-          {rentalProjectOptions(data).length>0 && (
-            <div style={{display:"flex",gap:"var(--arcd-space-2)",flexWrap:"wrap",padding:"0 var(--arcd-space-half)"}}>
-              {rentalProjectOptions(data).filter(o=>linhas.some(l=>l.r.obras.includes(o.id))).map(o=>(
-                <span key={o.id} style={{display:"inline-flex",alignItems:"center",gap:"var(--arcd-space-1)",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>
-                  <span style={{width:9,height:9,borderRadius:"var(--arcd-radius-control)",background:corDaObra(o.id)}}/>{o.name}
-                </span>
-              ))}
-            </div>
-          )}
           <div style={{display:"flex",gap:"var(--arcd-space-2)",flexWrap:"wrap",padding:"0 var(--arcd-space-half)"}}>
             {Object.entries(siglaTipo).map(([type,sigla])=><span key={type} style={{fontSize:"var(--arcd-type-caption)",color:corTipo[type]||C.muted,fontWeight:600}}>{sigla} = {EQUIPMENT_UNAVAILABILITY_LABEL[type]}</span>)}
             <span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:600}}>Número abaixo da sigla = unidades livres no dia</span>

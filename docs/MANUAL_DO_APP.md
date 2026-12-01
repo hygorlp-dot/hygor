@@ -2192,8 +2192,9 @@ Tenha o equipamento, fornecedor, obra e período da locação.
 1. Em Frota, o nome abre o cadastro e Locar, Transferir e Manutenção ficam no cartão. No celular, abra Detalhes do equipamento para consultar a foto e os valores, quando disponíveis.
 2. Em Locações, confira contrato, período, devolução e documentos. No computador, role dentro da tabela para ver mais registros com os títulos das colunas no topo.
 3. Confira os pagamentos na origem financeira.
-4. Na Central de cobranças, escolha uma competência que terminou e use Fechar locação do mês. Revise a locação, o valor e o vencimento antes de confirmar a cobrança.
-5. Na ARCD, em Locação de equipamentos, abra Histórico de locações até outubro para localizar contratos arquivados por obra, equipamento ou código. Os contratos que atravessam novembro ficam na operação da MRC e o arquivo é somente para consulta.
+4. Na grade de locações, escolha Mês e Obra ou cliente. A receita estimada pelos contratos e os eventos acompanham o filtro. A ocupação mede os dias com alguma locação em cada linha, considerando o recorte. O pico geral e as unidades livres consideram todas as obras, para evitar reservar equipamento que já está em uso. Confira as faturas e os pagamentos em Cobrança por obra ou cliente.
+5. Na Central de cobranças, escolha uma competência que terminou e use Fechar locação do mês. Revise a locação, o valor e o vencimento antes de confirmar a cobrança.
+6. Na ARCD, em Locação de equipamentos, abra Histórico de locações até outubro para localizar contratos arquivados por obra, equipamento ou código. Os contratos que atravessam novembro ficam na operação da MRC e o arquivo é somente para consulta.
 
 ### Como conferir se deu certo
 
