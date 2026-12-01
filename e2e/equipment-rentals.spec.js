@@ -29,9 +29,13 @@ const estado = () => {
   return { usuarios:[PROFILE], attendance:{}, attendanceLocks:{}, unlockRequests:[], dailyCheckDate:"", changeLog:[], config:{ paymentHolidays:[] }, ...data };
 };
 
-async function abrirCentral(page) {
+async function abrirCentral(page, {desconto=false} = {}) {
   await page.clock.setFixedTime(new Date("2026-09-15T12:00:00-03:00"));
   const state = estado();
+  if (desconto) {
+    state.locacoesEquip.find(row => row.id === "L7").commercialSnapshot = {descontoValor:77,descontoPct:0};
+    await page.addInitScript(id => sessionStorage.setItem(`arcd-section:${id}`, "equip_fin"), PROFILE.id);
+  }
   await page.route("**/api/**", route => route.fulfill({ json:{ ok:true, status:200, presencas:[], reply:"" } }));
   await page.route("**/api/data", async route => {
     const body = route.request().postDataJSON?.() || {};
@@ -43,15 +47,36 @@ async function abrirCentral(page) {
   await page.locator("#login-email").fill(PROFILE.email);
   await page.locator("#login-senha").fill("senha-isolada");
   await page.getByRole("button", { name:"Acessar central MARCELL" }).click();
-  await expect(page.getByText("Administrador QA").first()).toBeVisible();
-  const sidebar = page.locator(".arcd-sidebar");
-  const group = sidebar.locator(".nav-grp-hd").filter({ hasText:/^Equipamentos e locações/ });
-  const body = group.locator("xpath=following-sibling::*[contains(@class,'nav-body')][1]");
-  if (!await body.isVisible()) await group.click();
-  await body.locator(".nav-item").filter({ hasText:/^Locação de equipamentos$/ }).click();
-  await page.getByRole("button", { name:/^Locações/ }).click();
+  if (!desconto) {
+    await expect(page.getByText("Administrador QA").first()).toBeVisible();
+    const sidebar = page.locator(".arcd-sidebar");
+    const group = sidebar.locator(".nav-grp-hd").filter({ hasText:/^Equipamentos e locações/ });
+    const body = group.locator("xpath=following-sibling::*[contains(@class,'nav-body')][1]");
+    if (!await body.isVisible()) await group.click();
+    await body.locator(".nav-item").filter({ hasText:/^Locação de equipamentos$/ }).click();
+  }
+  if (page.viewportSize().width < 700) {
+    await page.getByRole("combobox",{name:"Fluxo de equipamentos e locações",exact:true}).selectOption("locacoes");
+  } else {
+    await page.getByRole("button", { name:/^Locações/ }).click();
+  }
   await expect(page.getByRole("region", { name:"Contexto da consulta" })).toBeVisible();
 }
+
+test("filtro de desconto identifica a locação e o valor aplicado", async ({page}, info) => {
+  await page.addInitScript(theme => localStorage.setItem("arcd-theme",theme), info.project.name.endsWith("noite")?"noite":"marcell");
+  await abrirCentral(page,{desconto:true});
+  await page.getByRole("button",{name:/^Mais filtros/}).click();
+  const filter=page.getByRole("combobox",{name:"Desconto do contrato",exact:true});
+  await filter.selectOption("com");
+  await expect(page.locator("tr[data-row-id]")).toHaveCount(1);
+  await expect(page.locator('[data-row-id="L7"]')).toContainText("Desconto R$ 77,00");
+  await page.locator(".ro").screenshot({path:info.outputPath("locacoes-com-desconto.png")});
+  await filter.selectOption("sem");
+  await expect(page.locator('[data-row-id="L7"]')).toHaveCount(0);
+  await page.getByRole("button",{name:"Remover filtro Sem desconto"}).click();
+  await expect(page.locator('[data-row-id="L7"]')).toBeVisible();
+});
 
 test("central operacional: contexto, indicadores, situação e tabela", async ({ page }) => {
   const pageErrors = [];

@@ -9,7 +9,7 @@ import { SummaryCard } from "../../../design-system/patterns/SummaryCard.jsx";
 import { rentalCycleNote, rentalRowActions, primaryRowAction } from "../rental-actions.js";
 import {
   applyRentalFilters, billingNote, buildActiveFilterChips, buildFilterOptions, buildRentalResults, buildRentalRows, clearFilterChip,
-  clearRentalView, computeRentalKpis, defaultRentalView, formatMoney, GROUP_OPTIONS, nextRentalSort, rentalPeriodText,
+  clearRentalView, computeRentalKpis, defaultRentalView, DISCOUNT_FILTERS, formatMoney, GROUP_OPTIONS, nextRentalSort, rentalPeriodText,
   rentalScopeLabel, rentalValueCell, SITUATION_SEGMENTS, vencimentoText,
 } from "../rental-operations.js";
 import {
@@ -36,7 +36,6 @@ const localToday = () => {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 };
-const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
 function SortHeader({ column, effectiveSort, onSort }) {
   const keys = column.key === "periodo" ? [{ key: "inicio", label: "Início" }, { key: "fim", label: "Fim" }] : column.sort ? [{ key: column.sort, label: column.label }] : [];
@@ -126,7 +125,7 @@ export default function RentalOperationsPanel({
   const kpis = computeRentalKpis(data, context, periodo, view.filters);
   const scope = rentalScopeLabel(view, { periodo, options });
   const chips = buildActiveFilterChips(view, { periodo, options, ...ctx });
-  const secondaryActive = ["proprietario", "categoria"].filter(key => view.filters[key] !== "all").length;
+  const secondaryActive = ["proprietario", "categoria", "desconto"].filter(key => view.filters[key] !== "all").length;
   const segment = SITUATION_SEGMENTS.find(item => item.value === view.situation);
   const detailRow = all.find(row => row.id === detailId) || null;
   const clearAll = () => { setView(current => clearRentalView(current, ctx)); setMoreOpen(false); };
@@ -161,6 +160,7 @@ export default function RentalOperationsPanel({
           {value.kind === "sem_tarifa" && <AlertFlag>Sem tarifa</AlertFlag>}
           {(value.kind === "cancelada" || value.kind === "fora") && <span className="ro-sub">—</span>}
           {value.note && <span className="ro-sub">{value.note}</span>}
+          {row.comDesconto && <span className="ro-sub">{row.descontoPeriodo>0 ? `Desconto ${formatMoney(row.descontoPeriodo)}` : "Desconto no contrato"}</span>}
         </td>
         <td>
           <BillingPill cobranca={row.cobranca} />
@@ -205,6 +205,7 @@ export default function RentalOperationsPanel({
           </Button>
         </div>
         {moreOpen && <div id="ro-more-filters" className="ro-context__row ro-context__row--more">
+          <Select label="Desconto do contrato" value={view.filters.desconto} onChange={event => patchFilters({ desconto: event.target.value })} options={DISCOUNT_FILTERS} />
           <Select label="Proprietário" value={view.filters.proprietario} onChange={event => patchFilters({ proprietario: event.target.value })} options={options.proprietarios} />
           <Select label="Categoria" value={view.filters.categoria} onChange={event => patchFilters({ categoria: event.target.value })} options={options.categorias} />
         </div>}
@@ -226,13 +227,13 @@ export default function RentalOperationsPanel({
         </SummaryCard>
         <SummaryCard label={<span title="Calculada pela tarifa e pelos dias de cada locação dentro do período (a mesma conta dos relatórios de locação). Não depende de medição nem de fatura.">Receita contratual no período</span>}
           icon={<Banknote />} value={formatMoney(kpis.receita.valor)} detail={<span title={scope}>{scope}</span>}>
-          <div className="ro-kpi-note">Conforme tarifas das locações · {plural(kpis.receita.locacoes, "locação", "locações")}</div>
+          <div className="ro-kpi-note">Conforme tarifas das locações · {contar(kpis.receita.locacoes, "locação", "locações")}</div>
         </SummaryCard>
         <SummaryCard label={<span title="Soma do saldo em aberto das faturas emitidas para as locações deste recorte. Vem das faturas, não do contrato, e ainda não alimenta o DRE.">Faturas a receber</span>}
           icon={<ReceiptText />} tone={kpis.aReceber.abertoCents > 0 ? "warning" : "neutral"} value={formatMoney(kpis.aReceber.abertoCents / 100)}
           detail={<span title={scope}>{scope}</span>}>
           <div className="ro-kpi-note">
-            {kpis.aReceber.faturasComSaldo > 0 ? `${plural(kpis.aReceber.faturasComSaldo, "fatura pendente", "faturas pendentes")} · ${plural(kpis.aReceber.locacoesComSaldo, "locação", "locações")}` : "Nenhuma fatura com saldo"}
+            {kpis.aReceber.faturasComSaldo > 0 ? `${contar(kpis.aReceber.faturasComSaldo, "fatura pendente", "faturas pendentes")} · ${contar(kpis.aReceber.locacoesComSaldo, "locação", "locações")}` : "Nenhuma fatura com saldo"}
             {kpis.aReceber.aFaturarCents > 0 ? ` · ${formatMoney(kpis.aReceber.aFaturarCents / 100)} medidos, ainda sem fatura` : ""}
           </div>
           <div className="ro-kpi-note">Controle interno, ainda fora do DRE</div>
@@ -265,8 +266,8 @@ export default function RentalOperationsPanel({
 
       {/* 4. RESULTADOS - só a situação selecionada; os indicadores acima cobrem todas */}
       <p className="ro-summary" role="status" aria-live="polite">
-        <strong>{plural(results.summary.locacoes, "locação", "locações")}{segment?.noun ? ` ${segment.noun}` : ""}</strong>{" "}
-        <span>{plural(results.summary.obras, "obra", "obras")}</span>{" "}
+        <strong>{contar(results.summary.locacoes, "locação", "locações")}{segment?.noun ? ` ${segment.noun}` : ""}</strong>{" "}
+        <span>{contar(results.summary.obras, "obra", "obras")}</span>{" "}
         <span className="ro-mono">{formatMoney(results.summary.valor)} no período</span>
       </p>
 
@@ -284,7 +285,7 @@ export default function RentalOperationsPanel({
                 ? <tr key={`group-${entry.group.key}`} className="ro-group-row">
                   <th scope="rowgroup" colSpan={COLUMNS.length}>
                     <span className="ro-group-name">{entry.group.label}</span>{" "}
-                    <span className="ro-mono">{plural(entry.group.count, "locação", "locações")} · {formatMoney(entry.group.valor)} no período</span>
+                    <span className="ro-mono">{contar(entry.group.count, "locação", "locações")} · {formatMoney(entry.group.valor)} no período</span>
                   </th>
                 </tr>
                 : renderRow(entry.row))}</tbody>

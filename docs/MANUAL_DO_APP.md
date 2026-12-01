@@ -2190,7 +2190,7 @@ Tenha o equipamento, fornecedor, obra e período da locação.
 ### Como fazer
 
 1. Em Frota, o nome abre o cadastro e Locar, Transferir e Manutenção ficam no cartão. No celular, abra Detalhes do equipamento para consultar a foto e os valores, quando disponíveis.
-2. Em Locações, confira contrato, período, devolução e documentos. No computador, role dentro da tabela para ver mais registros com os títulos das colunas no topo.
+2. Em Locações, use Mais filtros, Desconto do contrato e Com desconto. Confira o valor na lista. Para retirar, zere o desconto percentual e o fixo nas condições comerciais. Em contrato já salvo, a edição exige administrador. Se houver medição, fatura ou recebimento, confira a origem com o Financeiro.
 3. Confira os pagamentos na origem financeira.
 4. Na grade de locações, escolha Mês e Obra ou cliente. A receita estimada pelos contratos e os eventos acompanham o filtro. A ocupação mede os dias com alguma locação em cada linha, considerando o recorte. O pico geral e as unidades livres consideram todas as obras, para evitar reservar equipamento que já está em uso. Use Tab para chegar aos eventos da grade, as setas para mudar de célula e Enter ou Espaço para abrir o registro. Feche o registro para voltar à célula. Confira as faturas e os pagamentos em Cobrança por obra ou cliente.
 5. Na Central de cobranças, escolha uma competência que terminou e use Fechar locação do mês. Revise a locação, o valor e o vencimento antes de confirmar a cobrança.

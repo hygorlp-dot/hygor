@@ -1641,7 +1641,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                           Condições comerciais vigentes desde {locModal.commercialSnapshot.negociadoEm?fmtDate(String(locModal.commercialSnapshot.negociadoEm).slice(0,10)):"data não registrada"}
                           {locModal.commercialSnapshot.negociadoPor?` · definidas por ${locModal.commercialSnapshot.negociadoPor}`:""}. Alterações no cadastro do equipamento não modificam esta locação.
                         </p>
-                        {currentUser?.role==="admin"&&!commercialEligibility.allowed&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",lineHeight:1.45,marginTop:"var(--arcd-space-1)"}}>{commercialEligibility.reason}</p>}
+                        <p>{!commercialEligibility.allowed?commercialEligibility.reason:currentUser?.role==="admin"?"Para retirar o desconto, abra Editar condições comerciais e zere os dois campos.":"A edição das condições comerciais exige um administrador."}</p>
                       </div>
                       {currentUser?.role==="admin"&&<Btn v="ghost" disabled={!commercialEligibility.allowed} onClick={()=>abrirEdicaoCondicoesComerciais(locModal)}>Editar condições comerciais</Btn>}
                     </div> : usaProprias ? (
