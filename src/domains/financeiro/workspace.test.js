@@ -1,11 +1,32 @@
 import {describe,it,expect} from 'vitest';
-import {buildFinancialLedger,selectCashFlow} from './ledger.js';
+import {buildFinancialLedger,selectAccountsReceivable,selectCashFlow,selectDRE} from './ledger.js';
 import {todayQueues,overviewEntries,financialEntry} from './workspace.js';
 
 const data={obras:[{id:'a',name:'Obra A'},{id:'b',name:'Obra B'}],
   notasFiscais:[{id:'nf',obraId:'a',numero:'123',status:'aprovada',emissao:'2026-01-02',vencimento:'2026-01-20',valorBruto:100,documentos:[{nome:'NF',url:'https://example.com/nf.pdf'}],pagamentos:[{id:'pg',data:'2026-01-10',valor:30}]}],
   medicoes:[{id:'m',obraId:'a',competencia:'2026-01',dataEmissao:'2026-01-01',dataVencimento:'2026-01-19',valorPrevisto:200,recebimentos:[{id:'r',data:'2026-01-05',valor:50}]},{id:'other',obraId:'b',competencia:'2026-01',dataEmissao:'2026-01-01',dataVencimento:'2026-01-20',valorPrevisto:999}]};
 describe('workspace financeiro',()=>{
+  it('aplica a revisão da H-02 só ao saldo operacional e respeita a data de corte e as baixas',()=>{
+    const source={id:'invoice',workId:'h-02',number:'LOC-TESTE',issueDate:'2026-11-30',dueDate:'2026-12-05',monthlyClose:true,
+      status:'issued',discountAmountCents:7700,netAmountCents:20300,openAmountCents:20300};
+    const revision={at:'2026-12-01T02:00:00Z',discountCents:0,reason:'Retirada autorizada',actorName:'Financeiro'};
+    const invoice={...source,discountRevisions:[revision,{at:'2026-12-02T15:00:00Z',discountCents:3000}]};
+    const before={obras:[{id:'h-02',name:'H-02'}],rentalInvoices:[source]};
+    const after={...before,rentalInvoices:[invoice]};
+    const ledger=buildFinancialLedger(after);
+    const queue=(data,date,work='h-02')=>todayQueues(data,buildFinancialLedger(data),work,date).find(row=>row.id==='nextWeek');
+
+    expect(queue(after,'2026-11-30')).toMatchObject({amountCents:28000,items:[{sourceId:'invoice',amountCents:28000,metadata:{valorOriginal:203,liquidado:0}}]});
+    expect(queue(after,'2026-12-02').amountCents).toBe(25000);
+    expect(queue(after,'2026-12-01','foreign').items).toEqual([]);
+    const withReceipt={...after,rentalInvoiceReceipts:[{id:'receipt',invoiceId:'invoice',paymentDate:'2026-12-01',amountCents:10000}]};
+    expect(queue(withReceipt,'2026-11-30').amountCents).toBe(28000);
+    expect(queue(withReceipt,'2026-12-01').amountCents).toBe(18000);
+    expect(queue({...after,rentalInvoiceReceipts:[{id:'full',invoiceId:'invoice',paymentDate:'2026-12-01',amountCents:28000}]},'2026-12-01').items).toEqual([]);
+    expect(selectAccountsReceivable(ledger).balanceCents).toBe(20300);
+    expect(selectDRE(ledger)).toEqual(selectDRE(buildFinancialLedger(before)));
+    expect(invoice).toMatchObject({netAmountCents:20300,openAmountCents:20300,discountRevisions:[revision,{discountCents:3000}]});
+  });
   it('enriquece a ficha documental da medição com cliente da obra e número da parcela',()=>{
     const d={obras:[{id:'o',name:'Obra A',cliente:'Cliente da obra'}],medicoes:[{id:'m',obraId:'o',numeroParcela:'PAR-12',descricao:'Medição de fundação'}]};
     expect(financialEntry(d,{sourceType:'medicao',sourceId:'m'})).toMatchObject({counterparty:'Cliente da obra',documentNumber:'PAR-12'});

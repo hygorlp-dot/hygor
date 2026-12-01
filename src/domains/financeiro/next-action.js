@@ -1,5 +1,6 @@
 import {active} from './ledger.js';
 import {podeAcessarAba} from '../administracao/abas-acesso.js';
+import {hasOpenRentalInvoice} from '../equipamentos/rental-invoices.js';
 const collections={nota_fiscal:'notasFiscais',pedido:'pedidos',medicao:'medicoes'};
 /** Resolve from the current source, never from a description or cached row alone. */
 export function financeNextAction(data,item,user){
@@ -7,7 +8,7 @@ export function financeNextAction(data,item,user){
  if(!['admin','financeiro'].includes(user?.role)||!podeAcessarAba(user,'fin'))return null;
  const type=item.sourceType,collection=collections[type];
  if(type==='fatura_locacao'){
-  const invoice=(data.rentalInvoices||[]).find(row=>row.id===item.sourceId&&row.monthlyClose&&active(row)&&row.openAmountCents>0);
+  const invoice=(data.rentalInvoices||[]).find(row=>row.id===item.sourceId&&row.monthlyClose&&active(row)&&hasOpenRentalInvoice(row));
   return invoice&&!user.obraId&&podeAcessarAba(user,'conc')?{kind:'rental-reconciliation',id:invoice.id,
    label:'Abrir conciliação',reason:'Cobre o cliente até receber. Quando a entrada aparecer no extrato, vincule a fatura em Recebimento de locação.'}:null;
  }

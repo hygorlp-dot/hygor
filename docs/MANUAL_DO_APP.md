@@ -1670,7 +1670,7 @@ Confira data e obra. Saldo em aberto não é saldo de caixa.
 
 ### Como fazer
 
-1. Em Movimentação, escolha A pagar ou A receber.
+1. Em Movimentação, escolha A pagar ou A receber. Para faturas de locação revisadas, a fila mostra o saldo após o ajuste de desconto. Abra a ficha para conferir o valor original.
 2. Escolha o prazo: Vencidos, Hoje, Próximos 7 dias, Depois ou Sem vencimento. Todos os prazos reúne o recorte. No celular, use Fila de vencimentos.
 3. Em Visualização, alterne Tabela e Kanban; os registros e valores do recorte são preservados. A direção e a visão ficam salvas por usuário neste navegador; filtros de prazo são da sessão. No quadro, as colunas apenas representam as datas.
 4. Use a ação do registro para revisar a origem ou registrar a operação permitida. Clique no nome para abrir a ficha rápida; Consultar detalhamento mostra a origem e os documentos. Feche a consulta para retomar a fila.

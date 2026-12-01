@@ -1,5 +1,8 @@
 import {selectDRE,selectCashFlow,selectAccountsPayable,selectAccountsReceivable,selectCommitments} from './ledger.js';
 import {isFinancialDate} from './dates.js';
+import {rentalInvoiceDiscountPosition} from '../equipamentos/rental-invoices.js';
+
+const rentalRevisionDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Bahia'});
 
 const collections={medicao:'medicoes',nota_fiscal:'notasFiscais',pagamento_nota:'notasFiscais',pedido:'pedidos',medicao_terceiro:'medicoesTerc',garantia_terceiro:'medicoesTerc',pagamento_garantia_terceiro:'medicoesTerc',pagamento_terceiro:'medicoesTerc',pagamento_terceiro_legado:'pagsTerceiros',outra_despesa:'outrasDesp',despesa_empresa:'despesasEmpresa',rescisao:'rescisoes',recebimento_avulso:'payments',caixa_obra:'caixaObra',titulo_folha:'titulosFolha',pagamento_folha:'titulosFolha'};
 export function financialEntry(data,event){
@@ -30,7 +33,20 @@ export function positionEntries(data,position){
 export function todayQueues(data,ledger,obraId,today){
   const filters={...(obraId==='all'?{}:{obraId}),asOfDate:today};
   const payable=positionEntries(data,selectAccountsPayable(ledger,filters)).map(item=>({...item,metadata:{...item.metadata,pagamentoPedidoNaoAlocado:item.record?.obraId===item.obraId&&hasUnallocatedOrderPayment(ledger,item.record,today)}}));
-  const receivable=positionEntries(data,selectAccountsReceivable(ledger,filters));
+  const receivablePosition=selectAccountsReceivable(ledger,filters);
+  const revisedRentals=new Map((data.rentalInvoices||[]).filter(invoice=>invoice.discountRevisions?.length).map(invoice=>[invoice.id,invoice]));
+  // Ajuste de cobrança da fila. Mantém o razão e o valor emitido intactos e
+  // considera apenas revisões e recebimentos até a data de corte da consulta.
+  const receivable=positionEntries(data,{items:receivablePosition.items.map(item=>{
+    const invoice=item.sourceType==='fatura_locacao'?revisedRentals.get(item.sourceId):null;
+    const revision=invoice?.discountRevisions.findLast(record=>{
+      const date=new Date(record.at);
+      return Number.isFinite(date.getTime())&&rentalRevisionDate.format(date)<=today;
+    });
+    if(!revision)return item;
+    const {openCents}=rentalInvoiceDiscountPosition({...invoice,discountRevisions:[revision],receivedAmountCents:item.decreaseCents});
+    return {...item,balanceCents:openCents};
+  })});
   const end=new Date(`${today}T12:00:00`);end.setDate(end.getDate()+7);
   const until=`${end.getFullYear()}-${String(end.getMonth()+1).padStart(2,'0')}-${String(end.getDate()).padStart(2,'0')}`;
   const all=[...payable.map(p=>({...p,direction:'A pagar'})),...receivable.map(p=>({...p,direction:'A receber'}))];

@@ -1,12 +1,15 @@
 import {test,expect} from '@playwright/test';
 import {data as fixture,profile} from '../scripts/fixtures/workflow-priorities-data.mjs';
-async function enter(page,tab){
+async function enter(page,tab,{rentalRevision=false}={}){
  const data=structuredClone(fixture),writes=[],errors=[];data.condominios=[];data.orcamentos=[];
  const a=data.obras[0].id,b=data.obras[1].id;data.obras[0].name='Obra Alfa P2';data.obras[1].name='Obra Beta P2';
  const request=data.solicitacoesCompra[0];data.solicitacoesCompra=[{...request,id:'req-a',numero:'SC-A',obraId:a,status:'enviada',necessidade:'2026-10-30',itens:[{...request.itens[0],descricaoRef:'Cimento Alfa'}]},{...request,id:'req-b',numero:'SC-B',obraId:b,status:'enviada',necessidade:'2026-11-04',itens:[{...request.itens[0],descricaoRef:'Cimento Beta'}]}];data.cotacoes=[];data.pedidos=[{...data.pedidos[0],id:'order-a',numero:'PC-A',obraId:a,status:'enviado'}];
  const dates=['2026-10-31','2026-11-01','2026-11-02','2026-11-08','2026-11-09',''];
  data.notasFiscais=dates.map((vencimento,i)=>({id:`nf-p2-${i}`,obraId:a,numero:`NF-P2-${i}`,status:'aprovada',emissao:'2026-10-01',valorBruto:100,vencimento,pagamentos:i===0?[{id:'partial',data:'2026-10-20',valor:30}]:[]}));
  data.medicoes=dates.map((dataVencimento,i)=>({id:`med-p2-${i}`,obraId:a,descricao:`Cliente P2 ${i}`,dataEmissao:'2026-10-01',dataVencimento,valorPrevisto:200,recebimentos:[]}));
+ if(rentalRevision)data.rentalInvoices=[{id:'rental-test',workId:a,number:'LOC-H02-TESTE',monthlyClose:true,status:'issued',
+  issueDate:'2026-11-01',dueDate:'2026-11-06',netAmountCents:20300,discountAmountCents:7700,openAmountCents:20300,
+  discountRevisions:[{at:'2026-11-01T12:00:00Z',discountCents:0}]}];
  for(const key of ['outrasDesp','despesasEmpresa','medicoesTerc','titulosFolha','payments','rescisoes','caixaObra'])data[key]=[];
  await page.clock.setFixedTime(new Date('2026-11-01T15:00:00Z'));await page.addInitScript(({id,tab})=>sessionStorage.setItem(`arcd-section:${id}`,tab),{id:profile.id,tab});
  page.on('pageerror',e=>errors.push(e.message));await page.route('https://**/*',r=>r.abort());await page.route('**/api/**',r=>r.fulfill({json:{ok:true,items:[],presencas:[],connected:false}}));await page.route('**/api/data',r=>{const body=r.request().postDataJSON()||{};if(body.action==='operational-command')writes.push(body.command);return r.fulfill({json:{ok:true,usuarios:[profile],usuario:profile,data,precisaSetup:false,accessToken:'local',refreshToken:'local',updatedAt:'2026-11-01T15:00:00Z'}});});
@@ -14,6 +17,19 @@ async function enter(page,tab){
  return {a,b,check:()=>{expect(writes).toEqual([]);expect(errors).toEqual([]);}};
 }
 const ids=locator=>locator.evaluateAll(nodes=>nodes.map(n=>n.dataset.record).sort());
+test('Financeiro mostra o saldo revisado da locação em Contas a receber',async({page},info)=>{
+ await page.addInitScript(theme=>localStorage.setItem('arcd-theme',theme),info.project.name.endsWith('noite')?'noite':'marcell');
+ const app=await enter(page,'fin',{rentalRevision:true});
+ await page.getByLabel('Movimentação',{exact:true}).selectOption('A receber');
+ const row=page.getByRole('row',{name:/LOC-H02-TESTE/});
+ await expect(row.getByText('R$ 280,00',{exact:true})).toBeVisible();
+ await row.getByRole('button',{name:/Consultar Locação/}).click();
+ const detail=page.getByRole('dialog',{name:'Ficha financeira'});
+ await expect(detail.getByText('R$ 203,00',{exact:true})).toBeVisible();
+ await expect(detail.getByText('R$ 280,00',{exact:true})).toBeVisible();
+ await detail.screenshot({path:info.outputPath('saldo-revisado.png')});
+ app.check();
+});
 test('Compras: tabela e quadro preservam obras, busca, etapa e registros ao navegar e lembram a visão após recarga',async({page},info)=>{
  const app=await enter(page,'cmp'),view=page.getByLabel('Visualização',{exact:true});await expect(page.locator('.purchase-queue-table')).toBeVisible();const original=await ids(page.locator('.purchase-queue-table tbody tr[data-record]'));expect(original).toHaveLength(3);
  await view.selectOption('kanban');const board=page.getByRole('region',{name:'Fila de compras por etapa',exact:true});await expect(board).toBeVisible();expect(await ids(board.locator('li[data-record]'))).toEqual(original);

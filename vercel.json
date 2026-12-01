@@ -1,6 +1,7 @@
 {
   "git": {
     "deploymentEnabled": {
+      "codex/saldo-revisado-contas-receber-20261201": false,
       "codex/revisao-descontos-locacoes-20261201": false,
       "codex/filtro-descontos-locacoes-20261201": false,
       "codex/own-compositions-release-20261126": false,
