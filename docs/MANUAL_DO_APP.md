@@ -1648,6 +1648,7 @@ Confira a obra e o período antes de trabalhar.
 2. Abra uma pendência e confira o documento ou lançamento de origem.
 3. Realize a ação autorizada e confira a confirmação e a situação atual.
 4. Em Hoje, o aviso de cobranças de locação pendentes aparece enquanto houver saldo em aberto. Use Ver contas a receber para abrir a fila. Quando o dinheiro entrar no banco, use Abrir conciliação na fatura e vincule o movimento em Recebimento de locação.
+5. Na MRC, em Hoje, use Revisar fechamento de locações para conferir os contratos do último mês encerrado que ainda não têm fatura. Gere a cobrança na Central de cobranças. Depois acompanhe o saldo na fila A receber.
 
 ### Como conferir se deu certo
 
@@ -2192,6 +2193,7 @@ Tenha o equipamento, fornecedor, obra e período da locação.
 2. Em Locações, confira contrato, período, devolução e documentos. No computador, role dentro da tabela para ver mais registros com os títulos das colunas no topo.
 3. Confira os pagamentos na origem financeira.
 4. Na Central de cobranças, escolha uma competência que terminou e use Fechar locação do mês. Revise a locação, o valor e o vencimento antes de confirmar a cobrança.
+5. Na ARCD, em Locação de equipamentos, abra Histórico de locações até outubro para localizar contratos arquivados por obra, equipamento ou código. Os contratos que atravessam novembro ficam na operação da MRC e o arquivo é somente para consulta.
 
 ### Como conferir se deu certo
 

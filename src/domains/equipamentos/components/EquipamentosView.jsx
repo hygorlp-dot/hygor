@@ -46,6 +46,8 @@ import {
 } from "../rental-checkpoints";
 import { buildRentalPeriodicCharge } from "../rental-charges";
 import { CHECKPOINT_BY_STATE, CHECKPOINT_LABEL } from "../rental-actions";
+import { rentalOperationalView } from "../rental-archive.js";
+import RentalHistoryConsultation from "./RentalHistoryConsultation.jsx";
 import RentalOperationsPanel from "./RentalOperationsPanel";
 import { RecordAction } from "../../../design-system/primitives/RecordAction.jsx";
 
@@ -129,13 +131,15 @@ function EquipmentImage({equipment,preview=false}) {
   </figure>;
 }
 
-export default function Equipamentos({ data, update, showToast, currentUser, dispatchCommand, obraIdFixo="", contexto="engenharia" }) {
+export default function Equipamentos({ data: sourceData, update, showToast, currentUser, dispatchCommand, obraIdFixo="", contexto="engenharia" }) {
+  const data=useMemo(()=>rentalOperationalView(sourceData),[sourceData]);
   const fleetTransferred=data.rentalCompanyTransfer?.status==='active'&&data.rentalCompanyTransfer?.role==='source';
-  const {scopes}=useWorkflow();
-  const savedScope=scopes.equip_fin;
+  const {scopes,intent}=useWorkflow();
+  const openingRentalClose=contexto==="financeiro"&&intent?.tabId==="equip_fin"&&intent.action==="review-rental-close";
+  const savedScope=openingRentalClose?intent.scope:scopes.equip_fin;
   const { formGrid, isDesktop, isMobile } = useBreakpoint();
   const now = new Date();
-  const [aba, setAba] = useState(contexto==="financeiro"?"gestao":"frota");   // frota | gestao | locacoes | manutencao | relatorio
+  const [aba, setAba] = useState(openingRentalClose?"relatorio":contexto==="financeiro"?"gestao":"frota");
   const [ym, setYm]   = useState(savedScope?.year!=null&&savedScope?.month!=null?`${savedScope.year}-${String(savedScope.month+1).padStart(2,"0")}`:`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`);
 
   const [equipModal, setEquipModal] = useState(null);
@@ -931,7 +935,9 @@ export default function Equipamentos({ data, update, showToast, currentUser, dis
           <Btn size="sm" disabled={fleetTransferred} v="ghost" onClick={()=>setDonoModal(donoVazio)}><Ic n="user"/> Proprietários</Btn>
         </>}
       />
-      {fleetTransferred&&<ScopeNote title="Locações na MRC">A frota e o histórico de locações foram transferidos. Selecione a empresa MRC no cabeçalho para administrar equipamentos e cobranças. Sem acesso à MRC, solicite a liberação ao administrador. Os custos das obras da ARCD continuam no DRE da ARCD.</ScopeNote>}
+      {fleetTransferred&&<ScopeNote title="Locações na MRC">Selecione MRC para administrar equipamentos e cobranças. Os custos das obras da ARCD continuam no DRE da ARCD.</ScopeNote>}
+      {fleetTransferred&&contexto==="financeiro"&&!currentUser?.obraId&&data.rentalHistoryConsultation?.length>0&&
+        <RentalHistoryConsultation records={data.rentalHistoryConsultation}/>}
       {!fleetTransferred&&data.rentalClientSites?.length>0&&<ScopeNote title="Obras próprias e clientes">Os locais com prefixo ARCD são clientes da locadora. As obras próprias da MRC permanecem separadas.</ScopeNote>}
       {obraIdFixo&&<ScopeNote title="Obra de referência">{rentalProjectOptions(data).find(obra=>obra.id===obraIdFixo)?.name||"Obra atual"}. As novas locações desta tela já vêm com a obra preenchida.</ScopeNote>}
 

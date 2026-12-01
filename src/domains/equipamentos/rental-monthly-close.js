@@ -6,10 +6,30 @@ export function rentalMonthBounds(month) {
   return { start: month + "-01", end: new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10) };
 }
 
+export function previousRentalCompetence(today) {
+  const bounds = rentalMonthBounds(String(today || "").slice(0, 7));
+  if (!bounds) return "";
+  return new Date(Date.parse(bounds.start + "T00:00:00Z") - 86400000).toISOString().slice(0, 7);
+}
+
+export function rentalClosingBacklog(data, today, workId = "all") {
+  const competence = previousRentalCompetence(today);
+  const bounds = rentalMonthBounds(competence);
+  if (!bounds || data.rentalCompanyTransfer?.role !== "destination") return null;
+  const invoiced = new Set((data.rentalInvoices || [])
+    .filter(row => row.competence === competence && row.status !== "cancelled").map(row => row.rentalId));
+  const count = (data.locacoesEquip || []).filter(row => row.obraId
+    && (workId === "all" || row.obraId === workId)
+    && !["cancelada", "cancelled", "programada", "scheduled"].includes(row.status)
+    && !invoiced.has(row.id) && diasLocacaoNoPeriodo(row, bounds.start, bounds.end) > 0).length;
+  return count ? { competence, count } : null;
+}
+
 export function rentalMonthlyPreview(data, rental, month) {
   const failure = reason => ({ ok: false, reason });
   const bounds = rentalMonthBounds(month);
-  if (!rental || !bounds || !rental.obraId || ["cancelada", "cancelled", "programada", "scheduled"].includes(rental.status)) {
+  if (!rental || !bounds || !rental.obraId || (data.rentalArchivedIds || []).includes(rental.id) ||
+    ["cancelada", "cancelled", "programada", "scheduled"].includes(rental.status)) {
     return failure("Escolha uma locação válida para a competência.");
   }
   const days = diasLocacaoNoPeriodo(rental, bounds.start, bounds.end);

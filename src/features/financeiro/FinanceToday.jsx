@@ -15,7 +15,7 @@ import {Select} from '../../design-system/primitives/Select.jsx';
 import './financial-overview.css';
 const tableFields=[{key:'record',header:'Registro / obra',hideable:false},{key:'date',header:'Vencimento'},{key:'amount',header:'Saldo em aberto'},{key:'actions',header:'Próxima ação',hideable:false}];
 const money=v=>(v/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-export default function FinanceToday({queues,today,work,scope=work,scopeControl,onOpen,onAllocate,resolveAction,onAction,active:controlledActive,onActiveChange,preferences={},onPreferencesChange,user,config}){
+export default function FinanceToday({queues,today,work,scope=work,scopeControl,onOpen,onAllocate,resolveAction,onAction,rentalBacklog,onOpenRentalClose,active:controlledActive,onActiveChange,preferences={},onPreferencesChange,user,config}){
   const columns=useTableColumns(tableFields,tableColumnsKey(user,config,'fin-today'));
   const [localActive,setLocalActive]=useState('all');
   const active=controlledActive??localActive;
@@ -42,6 +42,11 @@ export default function FinanceToday({queues,today,work,scope=work,scopeControl,
   const rentalDue=rentalBalances.filter(item=>item.dueDate&&item.dueDate<=today);
   const showRentals=()=>{change({direction:"A receber"});setActive("all");};
   return <section ref={queueRef} className="finance-today mrc-command-workspace" aria-labelledby="finance-today-title">
+    {rentalBacklog&&<div className="finance-today__attention" role="status">
+      <p><strong>{contar(rentalBacklog.count,"locação sem fechamento","locações sem fechamento")} em {rentalBacklog.competence.split("-").reverse().join("/")}</strong>
+        {" "}Revise os contratos e gere as faturas para cobrar.</p>
+      {onOpenRentalClose&&<Button variant="outline" onClick={onOpenRentalClose}>Revisar fechamento de locações</Button>}
+    </div>}
     {rentalBalances.length>0&&<div className="finance-today__attention" role="status">
       <p><strong>{contar(rentalBalances.length,"cobrança de locação em aberto","cobranças de locação em aberto")}</strong>
         {rentalDue.length>0 ? ` · ${contar(rentalDue.length,"cobrança para acompanhar hoje","cobranças para acompanhar hoje")}.` : ". Acompanhe os vencimentos."}

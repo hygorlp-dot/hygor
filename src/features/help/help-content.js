@@ -619,7 +619,9 @@ for(const id of ['conc_editar_classificacao','conc_receitas_locacao'])HELP_BY_ID
 
 HELP_BY_ID.equip.steps.push('Depois da transferência, selecione a empresa MRC no cabeçalho para cadastrar equipamentos, consultar contratos, registrar manutenção ou cobrar locações. Em Obra ou cliente, as opções ARCD identificam locais de clientes: não são obras próprias da MRC. A receita e a manutenção da locadora ficam na MRC; o custo das obras ARCD continua na ARCD. Alterar período, quantidade, tarifa, desconto ou encerramento atualiza esse custo na mesma gravação. Se a competência da empresa recebedora estiver fechada, reabra o fechamento na empresa responsável antes de corrigir o contrato.');
 HELP_BY_ID.equip_fin.steps.push('Na Central de cobranças, escolha uma competência que terminou e use Fechar locação do mês. Revise a locação, o valor e o vencimento antes de confirmar a cobrança.');
+HELP_BY_ID.equip_fin.steps.push('Na ARCD, em Locação de equipamentos, abra Histórico de locações até outubro para localizar contratos arquivados por obra, equipamento ou código. Os contratos que atravessam novembro ficam na operação da MRC e o arquivo é somente para consulta.');
 HELP_BY_ID.fin.steps.push('Em Hoje, o aviso de cobranças de locação pendentes aparece enquanto houver saldo em aberto. Use Ver contas a receber para abrir a fila. Quando o dinheiro entrar no banco, use Abrir conciliação na fatura e vincule o movimento em Recebimento de locação.');
+HELP_BY_ID.fin.steps.push('Na MRC, em Hoje, use Revisar fechamento de locações para conferir os contratos do último mês encerrado que ainda não têm fatura. Gere a cobrança na Central de cobranças. Depois acompanhe o saldo na fila A receber.');
 HELP_GUIDES.push(guide('equip_monthly_close','Locações · Fechamento mensal',
  'Gerar a fatura do mês de uma locação e encaminhá-la para a fila de cobrança do Financeiro.',
  'Selecione MRC no cabeçalho e confira o contrato, a competência encerrada e o vencimento combinado.',
