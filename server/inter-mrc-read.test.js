@@ -54,4 +54,17 @@ describe("consulta Inter da MRC",()=>{
     await expect(readInterMrc(config,{start:"2026-01-01",end:"2026-02-28"},send)).rejects.toMatchObject({status:400});
     expect(send).not.toHaveBeenCalled();
   });
+
+  it("entrega o atalho para o movimento pendente, sem expor a referência bancária",async()=>{
+    const bankRow={date:period.start,amountCents:2500,title:"Pix",description:"Pagamento",bankId:"fixture-reference",endToEndId:"fixture-end",name:"Nome da contraparte"};
+    const result=await interMrcReadAction({companyId:"mrc",user:admin,body:period,settings:()=>config,
+      accounts:[{id:"inter",banco:"Inter",conta:"987654"}],
+      transactions:[{id:"erp-row",fitid:"fixture-reference",contaBancariaId:"inter",data:period.start,valor:25,status:"pendente"}],
+      read:vi.fn().mockResolvedValue({rows:[bankRow]})});
+    expect(result.rows).toMatchObject([{date:period.start,amountCents:2500,title:"Pix",description:"Pagamento",
+      link:{state:"linked",transactionId:"erp-row",accountId:"inter",status:"pendente"},
+      comparison:{totalCandidates:1,candidates:[{id:"erp-row",amountCents:2500,sharedReference:"eference"}]}}]);
+    expect(JSON.stringify(result)).not.toContain("fixture-reference");
+    expect(JSON.stringify(result)).not.toContain("fixture-end");
+  });
 });

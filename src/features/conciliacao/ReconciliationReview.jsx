@@ -1,6 +1,6 @@
 import { contar } from "../../design-system/copy.js";
 import "./reconciliation-review.css";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Alert, AlertDescription } from "../../components/ui/alert";
@@ -13,7 +13,7 @@ import ReconciliationDocuments from "./ReconciliationDocuments.jsx";
 import {financialDateLabel} from '../../domains/financeiro/dates.js';
 import {isDateInClosedPeriod} from '../../domains/financeiro/workflows.js';
 
-export default function ReconciliationReview({ data, transaction, analysis, reason, fmt, busy, canOperate, onLink, onSaving, onCandidate, onCreate, onTransfer }) {
+export default function ReconciliationReview({ data, transaction, analysis, reason, fmt, busy, canOperate, onLink, onSaving, onCandidate, onCreate, onTransfer, onDraftChange, confirmationFormId, onConfirmationChange }) {
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState({ ...emptyReviewFilters });
   const [documents, setDocuments] = useState(null);
@@ -30,6 +30,8 @@ export default function ReconciliationReview({ data, transaction, analysis, reas
   const available = report.entries.filter(item => item.remainingCents > 0 && !item.transactionId && item.effect === (Number(transaction.valor) > 0 ? "cash_in" : "cash_out"));
   const entries = filterReviewEntries(available, data, search, filters);
   const chosen = available.filter(item => selected[item.id]);
+  const hasDraft=chosen.length>0;
+  useEffect(()=>{onDraftChange?.(hasDraft);},[hasDraft,onDraftChange]);
   const total = chosen.reduce((sum, item) => sum + Math.round(Number(selected[item.id]) * 100), 0);
   const difference = bankKnown?bank.remainingCents-total:null;
   const valid = chosen.length > 0 && difference >= 0 && chosen.every(item => {
@@ -37,6 +39,9 @@ export default function ReconciliationReview({ data, transaction, analysis, reas
     return Number.isFinite(value) && Math.abs(value - Math.round(value)) < 0.000001 && value > 0 && Math.round(value) <= item.remainingCents;
   });
   const disabled = busy || saving || !canOperate || Boolean(bank?.hold) || !bankKnown || closed;
+  useEffect(()=>{
+    onConfirmationChange?.({disabled:disabled||!valid,saving,total});
+  },[disabled,valid,saving,total,onConfirmationChange]);
   const save = async () => {
     if (lock.current || disabled || !valid) return;
     lock.current = true; setSaving(true); onSaving(true); setMessage("");
@@ -89,11 +94,11 @@ export default function ReconciliationReview({ data, transaction, analysis, reas
       <p>Use para pagamentos ou recebimentos já registrados. Não cria uma nova despesa ou receita. Títulos ainda em aberto são tratados nas sugestões acima.</p>
       <Input aria-label="Buscar lançamentos existentes" placeholder="Descrição, pessoa, data ou obra" value={search} onChange={event=>setSearch(event.target.value)}/>
       <ReviewSearchFilters data={data} available={available} filters={filters} onChange={setFilters} disabled={disabled}/>
-      <p role="status">{entries.length} de {contar(available.length,"registro","registros")} disponível(is)</p>
+      <p role="status">{entries.length} de {contar(available.length,"registro disponível","registros disponíveis")}</p>
       {chosen.filter(item=>!entries.some(entry=>entry.id===item.id)).map(item=><p key={item.id}>Selecionado fora dos filtros: {item.description} · {fmt(Number(selected[item.id]))} <Button variant="ghost" size="sm" disabled={disabled} onClick={()=>setSelected(current=>{const next={...current};delete next[item.id];return next;})}>Remover seleção de {item.description}</Button></p>)}
       <div className="reconciliation-review__entries flex flex-col gap-2">
         {entries.map(entry=><div key={entry.id} className="flex flex-wrap items-center gap-2 rounded-md border p-3">
-          <label className="flex min-w-0 flex-1 items-center gap-2"><input type="checkbox" disabled={disabled} checked={selected[entry.id]!==undefined} onChange={event=>setSelected(current=>{const next={...current};if(event.target.checked)next[entry.id]=String(Math.min(entry.remainingCents,Math.max(0,difference))/100);else delete next[entry.id];return next;})}/><span className="break-words">{entry.description || "Registro de caixa"} · {entry.counterparty} · {entry.date} · disponível {fmt(entry.remainingCents/100)}</span></label>
+          <label className="flex min-w-0 flex-1 items-center gap-2"><input type="checkbox" disabled={disabled} checked={selected[entry.id]!==undefined} onChange={event=>setSelected(current=>{const next={...current};if(event.target.checked)next[entry.id]=String(Math.min(entry.remainingCents,Math.max(0,difference))/100);else delete next[entry.id];return next;})}/><span className="break-words">{entry.description || "Registro de caixa"}{entry.counterparty&&` · ${entry.counterparty}`} · {financialDateLabel(entry.date)} · disponível {fmt(entry.remainingCents/100)}</span></label>
           {selected[entry.id]!==undefined&&<Input widthClassName="w-32" aria-label={`Valor a vincular: ${entry.description}`} type="number" step="0.01" min="0.01" disabled={disabled} value={selected[entry.id]} onChange={event=>setSelected(current=>({...current,[entry.id]:event.target.value}))}/>}
           <Button variant="ghost" size="sm" onClick={()=>setDocuments({event:entry})} aria-label={`Documentos de ${entry.description}`}>Ver documentos</Button>
         </div>)}
@@ -105,7 +110,10 @@ export default function ReconciliationReview({ data, transaction, analysis, reas
       <Button variant="outline" disabled={disabled || transaction.status!=="pendente"} onClick={onCreate}>{Number(transaction.valor)>0?"Classificar nova entrada":"Classificar nova saída"}</Button>
       <Button variant="outline" disabled={disabled || transaction.status!=="pendente"} onClick={onTransfer}>Identificar transferência</Button>
     </div>
-      <div className="reconciliation-review__totals" aria-label="Resumo dos vínculos"><Alert><AlertDescription><p>Selecionado: {fmt(total/100)} · {contar(chosen.length,"registro","registros")} de caixa.</p><p>{bankKnown?`Restante após confirmar: ${fmt(difference/100)}.`:'Saldo bancário indisponível para confirmação.'}</p>{message&&<p role="status">{message}</p>}</AlertDescription></Alert>
-      <Button disabled={disabled || !valid} onClick={save}>{saving?"Vinculando…":"Confirmar vínculos selecionados"}</Button></div>
+      <form id={confirmationFormId} onSubmit={event=>{event.preventDefault();void save();}}
+        className="reconciliation-review__totals" aria-label="Resumo dos vínculos">
+        <Alert><AlertDescription><p>Selecionado: {fmt(total/100)} · {contar(chosen.length,"registro","registros")} de caixa.</p><p>{bankKnown?`Restante após confirmar: ${fmt(difference/100)}.`:'Saldo bancário indisponível para confirmação.'}</p>{message&&<p role="status">{message}</p>}</AlertDescription></Alert>
+        {!confirmationFormId&&<Button type="submit" disabled={disabled||!valid}>{saving?"Vinculando…":"Confirmar vínculos selecionados"}</Button>}
+      </form>
   </div>;
 }

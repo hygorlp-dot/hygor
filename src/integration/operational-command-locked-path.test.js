@@ -1,4 +1,5 @@
 import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from "vitest";
+import {interMovementKey} from "../../server/inter-mrc-sync.js";
 
 // Achado de 21/08/2026: o caminho travado (executarMutacaoEmpresaBloqueada/
 // gravarMutacaoNaTransacao, ativo em produção sempre que
@@ -120,6 +121,7 @@ const makeTransaction=()=>comJson(async(strings,...values)=>{
   if(sql.includes("insert into audit_events")){
     return[];
   }
+  if(sql.includes("financial_guard_source_reconciliation"))return [];
   throw new Error(`Query inesperada no mock de postgres: ${sql.slice(0,80)}`);
 });
 
@@ -134,7 +136,10 @@ vi.mock("../../server/inter-mrc-read.js",async importOriginal=>{
   const original=await importOriginal();
   return {...original,interMrcReadAction:context=>original.interMrcReadAction({...context,
     settings:()=>({account:"987654"}),
-    read:async()=>({rows:[{date:"2026-08-20",bankId:"bank-reference",amountCents:236800,title:"Pix"}],balanceCents:9500}),
+    read:async()=>({rows:context.body?.date==="2026-08-21"?
+      [{date:"2026-08-21",bankId:"selected-bank-reference",amountCents:12500,title:"Pix recebido"},
+        {date:"2026-08-21",bankId:"other-bank-reference",amountCents:12500,title:"Outro Pix"}]:
+      [{date:"2026-08-20",bankId:"bank-reference",amountCents:236800,title:"Pix"}],balanceCents:9500}),
   })};
 });
 
@@ -215,6 +220,61 @@ describe("/api/data · caminho travado (executarMutacaoEmpresaBloqueada) roteia 
     }finally{
       if(previousCompany===undefined)delete process.env.COMPANY_ID;
       else process.env.COMPANY_ID=previousCompany;
+    }
+  });
+
+  it("confirma a correspondência sob bloqueio uma vez e impede o mesmo comando na ARCD",async()=>{
+    const account={id:"bank-inter",conta:"987654",banco:"Banco Intermedium",ativa:true};
+    const bank={date:"2026-08-20",bankId:"bank-reference",amountCents:236800};
+    const row={id:"imported-ofx",contaBancariaId:account.id,data:bank.date,valor:2368,fitid:bank.bankId,status:"conciliado"};
+    const request={action:"inter-mrc-match",accessToken:"valid-token",date:bank.date,amountCents:bank.amountCents,
+      movementKey:interMovementKey(bank),reference:bank.bankId,transactionId:row.id};
+    const previousCompany=process.env.COMPANY_ID;
+    try{
+      for(const company of ["mrc","arcd"]){
+        process.env.COMPANY_ID=company;
+        const initial={...initialData(),contasBancarias:[account],transacoes:[row]};
+        testState.rows={[CORE_KEY]:{company_id:company,key:CORE_KEY,value:initial,updated_at:"2026-08-21T10:00:00Z"}};
+        testState.transactionCalls.length=0;
+        const first=await callApi(request);
+        if(company==="mrc"){
+          expect(first.status).toBe(200);
+          expect(first.body.match).toMatchObject({transactionId:row.id,confirmed:true,status:"conciliado"});
+          expect(first.body.sections.transacoes[0].metadadosImportacao.interMatch.evidence).toBe("shared-reference");
+          expect((await callApi(request)).status).toBe(200);
+          expect(testState.transactionCalls.filter(sql=>sql.includes("update company_app_data"))).toHaveLength(1);
+          expect(testState.transactionCalls.filter(sql=>sql.includes("insert into audit_events"))).toHaveLength(1);
+        }else{
+          expect(first.status).toBe(403);
+          expect(testState.transactionCalls).toHaveLength(0);
+        }
+      }
+    }finally{
+      if(previousCompany===undefined)delete process.env.COMPANY_ID;
+      else process.env.COMPANY_ID=previousCompany;
+    }
+  });
+
+  it("importa só o movimento selecionado como pendente e reaproveita o mesmo registro no reenvio",async()=>{
+    const company=process.env.COMPANY_ID;
+    try{
+      process.env.COMPANY_ID="mrc";
+      const bank={date:"2026-08-21",bankId:"selected-bank-reference",amountCents:12500};
+      const initial={...initialData(),contasBancarias:[{id:"inter",conta:"987654",banco:"Banco Intermedium",ativa:true}],transacoes:[]};
+      testState.rows={[CORE_KEY]:{company_id:"mrc",key:CORE_KEY,value:initial,updated_at:"2026-08-21T10:00:00Z"}};
+      const request={action:"inter-mrc-import-one",accessToken:"valid-token",date:bank.date,movementKey:interMovementKey(bank)};
+      const first=await callApi(request);
+      expect(first).toMatchObject({status:200,body:{ok:true,idempotent:false,link:{status:"pendente"}}});
+      expect(first.body.sections.transacoes).toMatchObject([{status:"pendente",fitid:bank.bankId,valor:125,vinculo:null}]);
+      const second=await callApi(request);
+      expect(second).toMatchObject({status:200,body:{ok:true,idempotent:true,link:{transactionId:first.body.link.transactionId}}});
+      expect(testState.transactionCalls.filter(sql=>sql.includes("update company_app_data"))).toHaveLength(1);
+      process.env.COMPANY_ID="arcd";
+      testState.rows={[CORE_KEY]:{company_id:"arcd",key:CORE_KEY,value:initial,updated_at:"2026-08-21T10:00:00Z"}};
+      expect((await callApi(request)).status).toBe(403);
+    }finally{
+      if(company===undefined)delete process.env.COMPANY_ID;
+      else process.env.COMPANY_ID=company;
     }
   });
 

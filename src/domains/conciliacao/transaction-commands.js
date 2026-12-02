@@ -164,7 +164,7 @@ export const prepareBankImport=(data,payload={})=>{
     .find(account=>rawStatement.conta && accountNumber(rawStatement.conta)===accountNumber(account.conta)
       && /inter|077/i.test(String(rawStatement.banco||"")) && /inter/i.test(String(account.banco||"")))?.id;
   const interRows=rawStatement.origem==="inter-api"||!linkedAccount?[]:transactions(data)
-    .filter(row=>row.contaBancariaId===linkedAccount&&row.metadadosImportacao?.origem==="inter-api");
+    .filter(row=>row.contaBancariaId===linkedAccount&&(row.metadadosImportacao?.origem==="inter-api"||row.metadadosImportacao?.interMatch));
   const interAmounts=new Set();
   const interReferences=new Map();
   for(const row of interRows){
@@ -206,8 +206,10 @@ export const prepareBankImport=(data,payload={})=>{
     }
     if(interAmounts.has(amount))return fail("Há possíveis duplicidades com movimentos já trazidos pelo Inter. Confira o extrato na conta antes de importar este arquivo.");
     incomingKeys.add(key);
+    const {interMatch:ignoredProof,...importMetadata}=raw.metadadosImportacao||{};
     imported.push({
       ...raw,id,extratoId:statementId,data:date,descricao:description,
+      ...(ignoredProof!==undefined?{metadadosImportacao:importMetadata}:{}),
       descricaoOriginal:safeText(raw.descricaoOriginal||description,1000),
       valor:value,chave:key,
     });

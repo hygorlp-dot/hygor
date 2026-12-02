@@ -1,6 +1,7 @@
 import { DreReconciliationMirror } from "../financeiro/DreReconciliationManager.jsx";
 import InterMrcStatement from "./InterMrcStatement.jsx";
 import {activeCompany} from "../../lib/company-scope.js";
+import {isDateInClosedPeriod} from "../../domains/financeiro/workflows.js";
 import {useHelpTopic} from "../help/HelpContext.jsx";
 import { contar, contarDecimal } from "../../design-system/copy.js";
 import {Input as FilterInput} from '../../design-system/primitives/Input.jsx';
@@ -72,7 +73,7 @@ import {
 import { createExactPixLaborCandidate, findRegisteredEmployeePix, hasEmployeePixNameEvidence, isExactPixLaborMatch } from "../../domains/conciliacao/pix-card";
 import { criarFilaAutomatica } from "../../domains/conciliacao/automation.js";
 import { Alert, AlertDescription } from "../../components/ui/alert";
-import { conciliarInterMrc, executarComandoConciliacao } from "../../api";
+import { conciliarInterMrc, confirmarCorrespondenciaInter, executarComandoConciliacao, importarMovimentoInter } from "../../api";
 import { activeCashAllocations, reconciliationHold } from "../../domains/conciliacao/cash-allocations.js";
 import { reconciliationCategories, findReconciliationCategory, normalizeCategorySearch } from "../../domains/conciliacao/categories.js";
 import ReconciliationReview from "./ReconciliationReview.jsx";
@@ -212,7 +213,9 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
     ["admin","financeiro"].includes(currentUser.role) && podeAcessarAba(currentUser,"conc") && !data.localCompanySimulation?.enabled;
   useHelpTopic("conc",interAvailable?"conc_inter":"conc",1);
   const [interSyncing,setInterSyncing]=useState(false);
+  const [interSaving,setInterSaving]=useState(false);
   const interSyncRef=useRef(false);
+  const interSaveRef=useRef(false);
   const [interReport,setInterReport]=useState(null);
   const modoConciliacaoRh=currentUser?.role==="rh";
   const podeElevado=podeDesfazerConciliacao(currentUser?.role);
@@ -356,7 +359,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
   })();
   const transacoesVisiveis=filteredTransactions.slice(0,limiteVisivel);
   const reviewTransaction = filaPendente && !modoConciliacaoRh ? filteredTransactions.find(tr=>tr.id===reviewId) : null;
-  const reviewLocked = conciliando || reviewSaving || transacaoCommandPending || interSyncing;
+  const reviewLocked = conciliando || reviewSaving || transacaoCommandPending || interSyncing || interSaving;
   const openReview = id => { if (!reviewLocked) {reviewAdvance.current=null;setReviewNotice("");setReviewId(id);} };
   useEffect(()=>{
     const advance=reviewAdvance.current;
@@ -1106,6 +1109,42 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
   const rotuloAcao={importacao_revertida:"Importação revertida",extrato_vinculado_conta:"Extrato vinculado à conta",extrato_importado:"Extrato importado",extrato_arquivado:"Extrato arquivado",conciliada:"Conciliação confirmada",conciliacao_desfeita:"Conciliação desfeita",ignorada:"Transação ignorada",ignorada_em_lote:"Ignorada em lote",reaberta:"Transação reaberta",reaberta_em_lote:"Reaberta em lote",conciliacao_legada:"Conciliação anterior",ignorado_legado:"Ignorada anteriormente"};
   const corAcao=acao=>acao==="conciliada"||acao==="extrato_importado"?C.green:acao.includes("desfeita")||acao.includes("reaberta")?C.blue:acao.includes("ignorada")?C.orange:acao.includes("excluido")?C.red:C.muted;
 
+  const renderTransactionReview=(tr,controls)=><ReconciliationReview key={tr.id} data={data} transaction={tr}
+    analysis={analisesPorTransacao.get(tr.id)} reason={falhasAutomaticas[tr.id]||automacaoPorTransacao.get(tr.id)?.motivo}
+    fmt={fmt} busy={conciliando} canOperate={podeOperarConc}
+    onLink={(eventId,amount)=>executarConciliacaoNoServidor({type:"LINK_PARTIAL_CASH",payload:{transactionId:tr.id,eventId,amount}},"Não foi possível vincular o lançamento.")}
+    onSaving={setReviewSaving}
+    {...controls}
+    onCandidate={candidate=>{
+      const index=(candidatosPorTransacao.get(tr.id)||[]).findIndex(item=>item.tipo===candidate.tipo&&item.entidadeId===candidate.entidadeId&&item.pagamentoId===candidate.pagamentoId);
+      if(index>=0)abrirCandidato(tr,index);
+      else showToast("A sugestão mudou. Feche e abra a revisão novamente.","warn");
+    }}
+    onCreate={()=>{Number(tr.valor)>0?abrirValidarEntrada(tr):abrirApropriacao(tr);}}
+    onTransfer={()=>setTransferModal({trId:tr.id})}/>;
+  const resolveInterLink=({link,date,amountCents})=>{
+    if(link?.state!=="linked")return link||{state:"not-imported"};
+    const tr=(data.transacoes||[]).find(item=>item.id===link.transactionId&&item.contaBancariaId===link.accountId);
+    if(!tr||tr.data!==date||Math.round(Number(tr.valor)*100)!==amountCents||tr.importReversal||
+      (data.extratos||[]).some(item=>item.id===tr.extratoId&&item.status==="arquivado"))return {state:"ambiguous"};
+    return {...link,status:tr.status};
+  };
+  const saveInterMovement=async (action,payload)=>{
+    if(reviewLocked||interSaveRef.current||activeCompany()!=="mrc")return {ok:false,error:"Aguarde a operação atual."};
+    interSaveRef.current=true;
+    setInterSaving(true);
+    setAutomacaoAtiva(false);
+    try{
+      const synced=await update({__aguardarFila:true});
+      if(!synced?.ok)return {ok:false,error:"Conclua o salvamento pendente e tente novamente."};
+      const result=await action(payload);
+      if(result.ok&&result.sections)await update({__adotarServidorPatch:true,sections:result.sections,updatedAt:result.updatedAt});
+      return result;
+    }finally{
+      interSaveRef.current=false;
+      setInterSaving(false);
+    }
+  };
   if(pilotOpen)return <Suspense fallback={<LoadingState label="piloto"/>}><OperationalPilot data={data} mode="conciliacao" scope={{accountId:accountFilter}} automationRows={filaAutomatica} notes={pilotNotes} onNotes={setPilotNotes} onClose={()=>setPilotOpen(false)}/></Suspense>;
 
   return (
@@ -1122,7 +1161,19 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
       {cleanupScope!==null&&<BankAccountCleanup scope={cleanupScope} user={currentUser} update={update} showToast={showToast} onClose={()=>setCleanupScope(null)}/>}
 
       {importPreview&&<Modal title="Prévia da importação do extrato" wide onClose={()=>!confirmingImport&&setImportPreview(null)}><BankImportPreview data={data} prepared={importPreview} pending={confirmingImport} onCancel={()=>setImportPreview(null)} onConfirm={confirmarImportacao}/></Modal>}
-      {interAvailable&&interOpen&&<InterMrcStatement today={today()} onClose={()=>setInterOpen(false)}/>}
+      {interAvailable&&interOpen&&<InterMrcStatement today={today()} onClose={()=>setInterOpen(false)}
+        resolveLink={resolveInterLink} reviewBusy={reviewLocked}
+        onConfirmMatch={evidence=>saveInterMovement(confirmarCorrespondenciaInter,evidence)}
+        onImportMovement={movement=>saveInterMovement(importarMovimentoInter,movement)}
+        renderReview={(id,controls)=>{
+          const tr=(data.transacoes||[]).find(item=>item.id===id);
+          if(!tr)return null;
+          return <>
+            {tr.status==="pendente"&&Number(tr.valor)>0&&<div><Button variant="outline" disabled={reviewLocked||!podeOperarConc||!!reconciliationHold(tr)||isDateInClosedPeriod(data,tr.data)}
+              onClick={()=>setRentalReceiptId(tr.id)}>Recebimento de locação</Button></div>}
+            {renderTransactionReview(tr,controls)}
+          </>;
+        }}/>}
       <PageHero
         title={modoConciliacaoRh?"Conciliação da folha":"Conciliação Bancária"}
         description={modoConciliacaoRh?"Confira os PIX com cadastro, ponto e obra.":"Correspondências seguras são automáticas. Revise as divergências."}
@@ -1486,12 +1537,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
         const tr=reviewTransaction;
         return <section ref={reviewPanelRef} id="reconciliation-inspector" className="reconciliation-inspector" aria-label="Comparar e resolver movimento">
           <header><h2 tabIndex={-1}>Comparar e resolver movimento</h2><Button variant="ghost" size="sm" disabled={reviewLocked} onClick={()=>setReviewId("")}>Fechar comparação</Button></header>
-          <ReconciliationReview key={tr.id} data={data} transaction={tr} analysis={analisesPorTransacao.get(tr.id)} reason={falhasAutomaticas[tr.id]||automacaoPorTransacao.get(tr.id)?.motivo} fmt={fmt} busy={conciliando} canOperate={podeOperarConc}
-            onLink={async(eventId,amount)=>executarConciliacaoNoServidor({type:"LINK_PARTIAL_CASH",payload:{transactionId:tr.id,eventId,amount}},"Não foi possível vincular o lançamento.")}
-            onSaving={setReviewSaving}
-            onCandidate={candidate=>{const index=(candidatosPorTransacao.get(tr.id)||[]).findIndex(item=>item.tipo===candidate.tipo&&item.entidadeId===candidate.entidadeId&&item.pagamentoId===candidate.pagamentoId);if(index>=0){abrirCandidato(tr,index);}else showToast("A sugestão mudou. Feche e abra a revisão novamente.","warn");}}
-            onCreate={()=>{Number(tr.valor)>0?abrirValidarEntrada(tr):abrirApropriacao(tr);}}
-            onTransfer={()=>{setTransferModal({trId:tr.id});}}/>
+          {renderTransactionReview(tr)}
         </section>;
       })()}
       </div>

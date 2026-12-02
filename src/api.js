@@ -295,6 +295,10 @@ export const executarComandoOperacional = command => chamar({ action:"operationa
 export const consultarModeloContrato = () => chamar({action:'commercial-contract-model',...credenciais()});
 export const consultarInterMrc = ({start,end}) => chamar({action:"inter-mrc-read",...credenciais(),start,end});
 export const conciliarInterMrc = () => chamar({action:"inter-mrc-sync",...credenciais()});
+export const confirmarCorrespondenciaInter = ({date,amountCents,transactionId,reference,movementKey}) =>
+  chamar({action:"inter-mrc-match",...credenciais(),date,amountCents,transactionId,reference,movementKey});
+export const importarMovimentoInter = ({date,movementKey}) =>
+  chamar({action:"inter-mrc-import-one",...credenciais(),date,movementKey});
 export const executarComandoConciliacao = command => chamar({ action:"reconciliation-command", ...credenciais(), command });
 export const preverLimpezaConciliacaoLocal = scope => chamar({action:'local-bank-cleanup-preview',...credenciais(),scope});
 export const apagarConciliacaoLocal = command => chamar({action:'local-bank-cleanup-apply',...credenciais(),command});

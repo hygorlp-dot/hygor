@@ -43,6 +43,14 @@
   }
 }
 .arcd-data-table__sort { display: inline-flex; align-items: center; gap: var(--arcd-space-1); border: 0; padding: 0; background: transparent; color: inherit; font: inherit; font-weight: inherit; cursor: pointer; }
+.arcd-data-table__table[data-table-density="compact"] { font-size: var(--arcd-type-table); }
+@media (max-width: 480px) {
+  .arcd-data-table__table[data-table-density="compact"] :is(th, td) {
+    padding-inline: var(--arcd-space-2);
+  }
+}
+.arcd-data-table__table :is(th, td)[data-align="end"],
+.arcd-record-card__value[data-align="end"] { text-align: end; font-variant-numeric: tabular-nums; }
 .arcd-data-table__row--clickable { cursor: pointer; }
 .arcd-data-table__row--clickable:hover { background: var(--arcd-surface-muted); }
 .arcd-data-table__row--clickable:focus-visible { outline: 3px solid color-mix(in srgb, var(--arcd-focus-ring) 62%, transparent); outline-offset: -3px; }

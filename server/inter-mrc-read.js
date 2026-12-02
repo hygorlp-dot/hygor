@@ -2,6 +2,7 @@ import { request } from "node:https";
 import { createSecureContext } from "node:tls";
 import { validBankDate, validInterStatementPeriod } from "../src/domains/conciliacao/import-preview.js";
 import { podeAcessarAba } from "../src/domains/administracao/abas-acesso.js";
+import { interMovementKey, interStatementLinks } from "./inter-mrc-sync.js";
 
 const bankHost = "https://cdpj.partners.bancointer.com.br";
 const bankScope = "extrato.read";
@@ -17,6 +18,7 @@ const currency = value => {
 const safeLabel = value => String(value || "")
   .replace(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b|\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b|\b(?:\d{11}|\d{14})\b/g, "[documento omitido]").slice(0, 240);
 const problem = (status, message) => Object.assign(new Error(message), { status });
+const referenceEnding=value=>value?String(value).slice(-8):"";
 const interToday = () => new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Bahia"}).format(new Date());
 export function interSyncPeriod(end = interToday()) {
   return {start:new Date(Date.parse(end) - 30 * 86400000).toISOString().slice(0,10),end};
@@ -123,7 +125,7 @@ export async function readInterMrc(settings, {start,end}, send = interJson) {
   return { balanceCents,rows,queriedAt:new Date().toISOString() };
 }
 
-export async function interMrcReadAction({companyId,user,accounts,body,forSync=false,settings=interMrcSettings,read=readInterMrc}) {
+export async function interMrcReadAction({companyId,user,accounts,transactions,statements,body,forSync=false,forMatch=false,settings=interMrcSettings,read=readInterMrc}) {
   if (companyId!=="mrc" || !["admin","financeiro"].includes(user?.role) || user.obraId || !podeAcessarAba(user,"conc")) {
     return { status:403,error:"A consulta exige acesso à Conciliação da MRC sem restrição de obra." };
   }
@@ -132,11 +134,26 @@ export async function interMrcReadAction({companyId,user,accounts,body,forSync=f
     if (!config) throw problem(503,"A conexão com o Inter ainda não está configurada.");
     const matches = (accounts || []).filter(row=>row.ativa!==false && digits(row.conta)===digits(config.account) && /inter/i.test(row.banco||""));
     if (matches.length!==1) throw problem(409,"Confira o cadastro da conta do Inter na MRC.");
-    const period = forSync ? interSyncPeriod() : {start:body?.start,end:body?.end};
+    const internal=forSync||forMatch;
+    const period = forSync ? interSyncPeriod() : forMatch ? {start:body?.date,end:body?.date} : {start:body?.start,end:body?.end};
     const result = await read(config,period);
-    const rows = forSync ? result.rows : result.rows.map(({date,amountCents,title,description})=>({date,amountCents,title,description}));
+    const links=internal?null:interStatementLinks(result.rows,{accountId:matches[0].id,transactions,statements,comparison:true});
+    const rows = internal ? result.rows : result.rows.map((row,index)=>{
+      const {date,amountCents,title,description}=row;
+      const {candidates=[],totalCandidates=0,...link}=links[index];
+      return {date,amountCents,title,description,link,comparison:{
+        name:safeLabel(row.name),reference:referenceEnding(row.endToEndId||row.bankId),movementKey:interMovementKey(row),
+        totalCandidates,
+        candidates:candidates.map(({transaction,statement,sharedReference})=>({
+          id:transaction.id,date:transaction.data,amountCents:Math.round(Number(transaction.valor)*100),
+          name:safeLabel(transaction.contraparteNome),description:safeLabel(transaction.descricaoOriginal||transaction.descricao),
+          reference:referenceEnding(transaction.endToEndId||transaction.fitid),
+          source:safeLabel(statement?.arquivo),status:transaction.status,sharedReference:referenceEnding(sharedReference),
+        })),
+      }};
+    });
     return { status:200,ok:true,accountSuffix:config.account.slice(-4), ...result, rows,
-      ...(forSync ? {account:matches[0],period} : {}) };
+      ...(internal ? {account:matches[0],period} : {}) };
   } catch (error) {
     return { status:error.status || 502,error:error.status?error.message:"Não foi possível consultar o Inter. Confira a conexão e tente novamente." };
   }

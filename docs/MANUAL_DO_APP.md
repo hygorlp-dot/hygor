@@ -4107,16 +4107,20 @@ Selecione MRC e entre com uma conta de administrador ou financeiro sem restriç�
 ### Como fazer
 
 1. Em Financeiro, abra Conciliação e clique em Conciliar pelo Inter. O ERP busca os últimos 31 dias até hoje, descarta os movimentos já identificados e concilia os que correspondem com segurança a registros financeiros.
-2. Confira o resumo do processamento e abra Pendentes para tratar os movimentos novos que ficaram para revisão. Quando o resumo indicar possíveis duplicidades, compare com os extratos já importados antes de lançar qualquer valor.
-3. Para ver o saldo atual e consultar outro período, abra Consultar Inter. Escolha Início e Fim, com até 31 dias, e clique em Consultar saldo e extrato. Para importar um arquivo, use Importar extrato.
+2. Confira o resumo do processamento e abra Pendentes para tratar os movimentos novos que ficaram para revisão.
+3. Para consultar o banco, abra Consultar Inter. Escolha Início e Fim, com até 31 dias, e clique em Consultar saldo e extrato. Use Situação dos movimentos para localizar pendentes, possíveis duplicidades ou conciliados.
+4. Use Comparar extratos para conferir os dados lado a lado. Se houver mais de um registro, selecione o que deseja examinar em Registro importado. Confira a data, o valor, a contraparte e a referência junto do comprovante.
+5. Use Revisar e conciliar para abrir um movimento pendente ou parcial já vinculado ao extrato importado. Na caixa, confira os valores, selecione os registros existentes e confirme o vínculo. Para locação, use Recebimento de locação e confira a fatura. Use Voltar ao extrato para manter o período e a situação consultados.
+6. Quando a situação for A importar, abra Importar e revisar. Confira data e valor e confirme em Importar e revisar no rodapé. O ERP traz somente esse movimento e abre a revisão com o status Pendente. Selecione os registros existentes e use Confirmar vínculos no rodapé, que exibe o valor selecionado e permanece visível ao rolar a tela no celular.
+7. Se os extratos representam o mesmo movimento, informe a Referência do comprovante do Inter e use Confirmar correspondência. O aviso Correspondência registrada no ERP confirma o resultado.
 
 ### Como conferir se deu certo
 
-O resumo da conta informa o período, quantos movimentos foram conferidos, quantos foram conciliados e o que exige revisão.
+A importação individual deixa o movimento pendente. A revisão mantém o saldo restante visível até a confirmação dos vínculos.
 
 ### O que merece atenção
 
-Consultar Inter é somente leitura. Conciliar pelo Inter importa no ERP e aplica as regras de conciliação existentes. Possíveis duplicidades e competências fechadas exigem conferência. Nenhum dos botões executa pagamentos no banco.
+Consultar saldo e extrato é somente leitura. Confirmar correspondência registra somente a origem do movimento e preserva seu estado financeiro. Para ligá-lo a um lançamento pendente, use Revisar e conciliar. Conferências em caso de duplicidade ou competência fechada continuam necessárias.
 
 <a id="guia-conc_vincular_ofx"></a>
 

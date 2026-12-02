@@ -6,7 +6,7 @@ import { X } from "lucide-react";
 import { Button } from "./Button.jsx";
 import "./styles.css";
 
-export function DialogSurface({ id, open, onOpenChange, title, children, triggerRef, closeLabel = "Fechar", className = "", drawer = false, size, protectEdits = true, legacy = false, footer = null }) {
+export function DialogSurface({ id, open, onOpenChange, title, children, triggerRef, closeLabel = "Fechar", closeDisabled = false, className = "", drawer = false, size, protectEdits = true, legacy = false, footer = null }) {
   const dialogRef = useRef(null);
   const titleId = useId();
   const overlayRef=useRef(null);
@@ -18,7 +18,7 @@ export function DialogSurface({ id, open, onOpenChange, title, children, trigger
   const content=<>
     <header className={legacy?"arcd-dialog__header arcd-modal-header":"arcd-dialog__header"}>
       <h2 id={titleId} className="arcd-dialog__title">{title}</h2>
-      <Button variant="ghost" size="icon" aria-label={closeLabel} title={closeLabel} onClick={() => onOpenChange?.(false)}>
+      <Button variant="ghost" size="icon" aria-label={closeLabel} title={closeLabel} disabled={closeDisabled} onClick={() => onOpenChange?.(false)}>
         <X size={16} aria-hidden="true"/>
       </Button>
     </header>

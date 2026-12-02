@@ -1,5 +1,16 @@
 import { describe,expect,it } from "vitest";
 import { authorizeSectionChanges,validateBankReconciliationPolicy,validateBudgetBaselinePolicy,validateNoPhysicalDeletes,validatePlanningBaselinePolicy } from "./section-authorizations.js";
+
+it("reserva a evidência do Inter ao comando auditado, inclusive para administrador",()=>{
+  const row={id:"t",status:"pendente"};
+  const confirmed={...row,metadadosImportacao:{interMatch:{
+    references:["sha256:synthetic-reference"],confirmedBy:"admin",confirmedAt:"2026-12-02",evidence:"shared-reference",
+  }}};
+  const draft={transacoes:[row]},saved={transacoes:[confirmed]};
+  expect(validateBankReconciliationPolicy(draft,saved,{role:"admin"})).toMatch(/comando de confirmação/);
+  expect(validateBankReconciliationPolicy(saved,draft,{role:"admin"})).toMatch(/comando de confirmação/);
+  expect(validateBankReconciliationPolicy(saved,{transacoes:[{...confirmed,status:"conciliado"}]},{role:"admin"})).toBe("");
+});
 import {changeBudgetScopeExclusion} from '../src/domains/orcamentos/budget-pending.js';
 
 it('confere a autoria das novas exclusões de escopo e preserva as decisões nas revisões',()=>{

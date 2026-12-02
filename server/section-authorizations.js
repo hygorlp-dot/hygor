@@ -370,6 +370,16 @@ export const validatePlanningBaselinePolicy=(previous={},next={},user={})=>{
 // duas mexem na mesma seção - por isso essa checagem por transição,
 // mesmo padrão de validateBudgetBaselinePolicy/validatePlanningBaselinePolicy.
 export const validateBankReconciliationPolicy=(previous={},next={},user={})=>{
+  if(Object.prototype.hasOwnProperty.call(next,"transacoes")){
+    const proofs=rows=>new Map([...byRecordId(rows)].flatMap(([id,row])=>{
+      const proof=row.metadadosImportacao?.interMatch;
+      return proof?[[id,[proof.references,proof.confirmedAt,proof.confirmedBy,proof.evidence]]]:[];
+    }));
+    const before=proofs(previous.transacoes),after=proofs(next.transacoes);
+    if(before.size!==after.size||[...before].some(([id,proof])=>!sameJson(proof,after.get(id)))){
+      return "A correspondência com o Inter só pode ser registrada pelo comando de confirmação.";
+    }
+  }
   if(user.role==="admin")return "";
   if(Object.prototype.hasOwnProperty.call(next,"fechamentosBancarios")){
     const before=byRecordId(previous.fechamentosBancarios),after=byRecordId(next.fechamentosBancarios);
