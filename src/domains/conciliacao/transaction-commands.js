@@ -160,6 +160,21 @@ export const prepareBankImport=(data,payload={})=>{
 
   const existingIds=new Map(transactions(data).map(item=>[String(item.id),item]));
   const knownKeys=new Set(transactions(data).map(item=>String(item.chave||"")).filter(Boolean));
+  const linkedAccount = rawStatement.contaBancariaId || (data.contasBancarias||[])
+    .find(account=>rawStatement.conta && accountNumber(rawStatement.conta)===accountNumber(account.conta)
+      && /inter|077/i.test(String(rawStatement.banco||"")) && /inter/i.test(String(account.banco||"")))?.id;
+  const interRows=rawStatement.origem==="inter-api"||!linkedAccount?[]:transactions(data)
+    .filter(row=>row.contaBancariaId===linkedAccount&&row.metadadosImportacao?.origem==="inter-api");
+  const interAmounts=new Set();
+  const interReferences=new Map();
+  for(const row of interRows){
+    const amount=`${row.data}:${Math.round(Number(row.valor)*100)}`;
+    interAmounts.add(amount);
+    for(const id of [row.fitid,row.endToEndId].filter(Boolean)){
+      if(!interReferences.has(id))interReferences.set(id,new Set());
+      interReferences.get(id).add(amount);
+    }
+  }
   const incomingIds=new Set(),incomingKeys=new Set();
   const imported=[];
   let duplicates=0;
@@ -182,6 +197,14 @@ export const prepareBankImport=(data,payload={})=>{
     if(!validDate(date)||!Number.isFinite(value)||value===0||!description){
       return fail("O arquivo contém data, descrição ou valor bancário inválido.");
     }
+    const identifiers=[raw.fitid,raw.endToEndId].filter(Boolean);
+    const amount=`${date}:${Math.round(value*100)}`;
+    const matchedAmounts=identifiers.flatMap(id=>[...(interReferences.get(id)||[])]);
+    if(matchedAmounts.some(existing=>existing!==amount))return fail("Um movimento do arquivo tem a mesma referência do Inter com data ou valor diferente. Confira o extrato antes de importar.");
+    if(matchedAmounts.length){
+      duplicates+=1;continue;
+    }
+    if(interAmounts.has(amount))return fail("Há possíveis duplicidades com movimentos já trazidos pelo Inter. Confira o extrato na conta antes de importar este arquivo.");
     incomingKeys.add(key);
     imported.push({
       ...raw,id,extratoId:statementId,data:date,descricao:description,

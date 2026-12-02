@@ -1,4 +1,7 @@
 import { DreReconciliationMirror } from "../financeiro/DreReconciliationManager.jsx";
+import InterMrcStatement from "./InterMrcStatement.jsx";
+import {activeCompany} from "../../lib/company-scope.js";
+import {useHelpTopic} from "../help/HelpContext.jsx";
 import { contar, contarDecimal } from "../../design-system/copy.js";
 import {Input as FilterInput} from '../../design-system/primitives/Input.jsx';
 import {Select as FilterSelect} from '../../design-system/primitives/Select.jsx';
@@ -67,7 +70,7 @@ import {
 import { createExactPixLaborCandidate, findRegisteredEmployeePix, hasEmployeePixNameEvidence, isExactPixLaborMatch } from "../../domains/conciliacao/pix-card";
 import { criarFilaAutomatica } from "../../domains/conciliacao/automation.js";
 import { Alert, AlertDescription } from "../../components/ui/alert";
-import { executarComandoConciliacao } from "../../api";
+import { conciliarInterMrc, executarComandoConciliacao } from "../../api";
 import { activeCashAllocations, reconciliationHold } from "../../domains/conciliacao/cash-allocations.js";
 import { reconciliationCategories, findReconciliationCategory, normalizeCategorySearch } from "../../domains/conciliacao/categories.js";
 import ReconciliationReview from "./ReconciliationReview.jsx";
@@ -198,6 +201,13 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
   const unassignedStatements=(data.extratos||[]).filter(row=>!row.contaBancariaId&&row.status==="ativo"&&/\.(ofx|qfx)$/i.test(row.arquivo||"")&&!row.importReversals?.length);
   const statementToLink=unassignedStatements.find(row=>row.id===statementLinkId);
   const podeOperarConcTrabalhista=podeOperarConciliacaoTrabalhista(currentUser?.role);
+  const [interOpen,setInterOpen]=useState(false);
+  const interAvailable=activeCompany()==="mrc" && currentUser && !currentUser.obraId &&
+    ["admin","financeiro"].includes(currentUser.role) && podeAcessarAba(currentUser,"conc") && !data.localCompanySimulation?.enabled;
+  useHelpTopic("conc",interAvailable?"conc_inter":"conc",1);
+  const [interSyncing,setInterSyncing]=useState(false);
+  const interSyncRef=useRef(false);
+  const [interReport,setInterReport]=useState(null);
   const modoConciliacaoRh=currentUser?.role==="rh";
   const podeElevado=podeDesfazerConciliacao(currentUser?.role);
 
@@ -300,7 +310,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
   const filteredTransactions=filaPendente&&divergence!=="all"?transacoes.filter(t=>reconciliationDivergences(t,analisesPorTransacao.get(t.id)).includes(divergence)):transacoes;
   const transacoesVisiveis=filteredTransactions.slice(0,limiteVisivel);
   const reviewTransaction = filaPendente && !modoConciliacaoRh ? filteredTransactions.find(tr=>tr.id===reviewId) : null;
-  const reviewLocked = conciliando || reviewSaving || transacaoCommandPending;
+  const reviewLocked = conciliando || reviewSaving || transacaoCommandPending || interSyncing;
   const openReview = id => { if (!reviewLocked) {reviewAdvance.current=null;setReviewNotice("");setReviewId(id);} };
   useEffect(()=>{
     const advance=reviewAdvance.current;
@@ -355,7 +365,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
   useEffect(()=>{setSelecionadas([]);setLimiteVisivel(30);},[aba,buscaConc,tipoMovimento,filtroCategoria,accountFilter,divergence]);
   const eventoHistorico=(acao,tr,statusAnterior,statusNovo,detalhes="",extra={})=>({id:uid(),transacaoId:tr?.id||"",extratoId:tr?.extratoId||extra.extratoId||"",acao,statusAnterior,statusNovo,descricao:tr?.descricao||extra.descricao||"",valor:Number(tr?.valor||extra.valor||0),detalhes,operadorId:currentUser?.id||"",operador:currentUser?.nome||currentUser?.email||"Operador",criadoEm:new Date().toISOString(),loteId:extra.loteId||""});
   const executarComandoBancario=async commandOrFactory=>{
-    if(!dispatchCommand||transacaoCommandPendingRef.current||transacaoCommandPending)return {ok:false};
+    if(!dispatchCommand||transacaoCommandPendingRef.current||transacaoCommandPending||interSyncRef.current)return {ok:false};
     transacaoCommandPendingRef.current=true;
     setTransacaoCommandPending(true);
     try{
@@ -399,7 +409,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
   });
 
   const executarConciliacaoNoServidor = async (command, erroPadrao) => {
-    if(execucaoConcRef.current)return false;
+    if(execucaoConcRef.current||interSyncRef.current)return false;
     const advancesReview=reviewId===command.payload?.transactionId&&["LINK_PARTIAL_CASH","LINK_EXISTING_PAYMENT","CONFIRM_PAYMENT","CONFIRM_RECEIPT","CONFIRM_ALLOCATION","CONFIRM_TRANSFER","CONFIRM_REVERSAL"].includes(command.type);
     if(advancesReview){
       const ids=filteredTransactions.map(tr=>tr.id),index=ids.indexOf(reviewId);
@@ -436,17 +446,17 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
   };
 
   useEffect(() => {
-    if (data.localCompanySimulation?.enabled || cleanupScope!==null || pilotOpen || reviewId || !automacaoAtiva || !podeOperarConc || modoConciliacaoRh || conciliando || confirmandoLote || transacaoCommandPending || importando || candidatoModal || apropModal || entradaModal || loteProntoModal || transferModal || estornoModal || ignorarModal || fecharModal) return;
+    if (data.localCompanySimulation?.enabled || cleanupScope!==null || pilotOpen || reviewId || !automacaoAtiva || !podeOperarConc || modoConciliacaoRh || conciliando || confirmandoLote || transacaoCommandPending || importando || interSyncing || candidatoModal || apropModal || entradaModal || loteProntoModal || transferModal || estornoModal || ignorarModal || fecharModal) return;
     const next = filaAutomatica.find(row => row.automatica && !tentativasAutomaticas.current.has(String(row.tr.id)));
     if (!next) return;
     const timer = window.setTimeout(async () => {
-      if (execucaoConcRef.current) return;
+      if (execucaoConcRef.current || interSyncRef.current) return;
       tentativasAutomaticas.current.add(String(next.tr.id));
       const ok = await executarConciliacaoNoServidor({type:"AUTO_MATCH", payload:{transactionId:next.tr.id}}, "A conciliação automática não foi confirmada; revise este movimento.");
       if (!ok) setFalhasAutomaticas(current => ({...current, [next.tr.id]:"O servidor não confirmou a baixa automática. Revise a sugestão ou tente novamente."}));
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [data.localCompanySimulation?.enabled, cleanupScope, pilotOpen, reviewId, automacaoAtiva, podeOperarConc, modoConciliacaoRh, conciliando, confirmandoLote, transacaoCommandPending, importando, candidatoModal, apropModal, entradaModal, loteProntoModal, transferModal, estornoModal, ignorarModal, fecharModal, filaAutomatica, falhasAutomaticas]);
+  }, [data.localCompanySimulation?.enabled, cleanupScope, pilotOpen, reviewId, automacaoAtiva, podeOperarConc, modoConciliacaoRh, conciliando, confirmandoLote, transacaoCommandPending, importando, interSyncing, candidatoModal, apropModal, entradaModal, loteProntoModal, transferModal, estornoModal, ignorarModal, fecharModal, filaAutomatica, falhasAutomaticas]);
 
   // Confirma sequencialmente cada transação selecionada no lote - uma por
   // vez, aguardando o servidor confirmar cada uma antes da próxima. O
@@ -769,6 +779,36 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
     }finally{setConfirmingImport(false);}
   };
 
+  const conciliarPeloInter = async () => {
+    if (interSyncRef.current || execucaoConcRef.current || activeCompany()!=="mrc") return;
+    interSyncRef.current=true;
+    setInterSyncing(true);
+    setInterReport(null);
+    try {
+      const synced=await update({__aguardarFila:true});
+      if(!synced?.ok){showToast("Conclua o salvamento pendente e tente novamente.","error");return;}
+      if(activeCompany()!=="mrc")return;
+      const response=await conciliarInterMrc();
+      if(activeCompany()!=="mrc")return;
+      if(!response?.ok){showToast(response?.error||"O Inter não confirmou a conciliação. Tente novamente.","error");return;}
+      if(response.sections)await update({__adotarServidorPatch:true,sections:response.sections,updatedAt:response.updatedAt});
+      setInterReport({...response.inter,...response.summary});
+      setReviewId("");
+      setBankOrigin(null);
+      setAccountFilter(response.inter.accountId);
+      setBuscaConc("");
+      setTipoMovimento("todos");
+      setFiltroCategoria("");
+      setDivergence("all");
+      setAba(response.summary?.automaticallyReconciled && !response.summary?.pendingReview ? "conciliadas" : "pendentes");
+    } catch {
+      showToast("Não foi possível concluir a consulta ao Inter. Tente novamente.","error");
+    } finally {
+      interSyncRef.current=false;
+      setInterSyncing(false);
+    }
+  };
+
   //  Apropriar
   const abrirApropriacao = (tr) => {
     const analise=analisesPorTransacao.get(tr.id);
@@ -1028,15 +1068,31 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
       {cleanupScope!==null&&<BankAccountCleanup scope={cleanupScope} user={currentUser} update={update} showToast={showToast} onClose={()=>setCleanupScope(null)}/>}
 
       {importPreview&&<Modal title="Prévia da importação do extrato" wide onClose={()=>!confirmingImport&&setImportPreview(null)}><BankImportPreview data={data} prepared={importPreview} pending={confirmingImport} onCancel={()=>setImportPreview(null)} onConfirm={confirmarImportacao}/></Modal>}
+      {interAvailable&&interOpen&&<InterMrcStatement today={today()} onClose={()=>setInterOpen(false)}/>}
       <PageHero
         title={modoConciliacaoRh?"Conciliação da folha":"Conciliação Bancária"}
         description={modoConciliacaoRh?"Confira os PIX com cadastro, ponto e obra.":"Correspondências seguras são automáticas. Revise as divergências."}
-        actions={modoConciliacaoRh?null:<><input ref={importFileRef} type="file" accept=".ofx,.qfx,.csv,.xlsx,.xls" onChange={e=>{const file=e.target.files?.[0];e.target.value="";importar(file);}} hidden/><Button disabled={importando} onClick={()=>importFileRef.current?.click()}><Ic n="download" s={12} color="currentColor"/>{importando?"Lendo extrato...":"Importar extrato"}</Button></>}
+        actions={modoConciliacaoRh?null:<>
+          {interAvailable&&<Button aria-describedby="inter-sync-help" disabled={reviewLocked||importando||confirmingImport||confirmandoLote} onClick={conciliarPeloInter}>
+            {interSyncing?"Conciliando pelo Inter…":"Conciliar pelo Inter"}
+          </Button>}
+          {interAvailable&&<Button variant="outline" disabled={conciliando||interSyncing} onClick={()=>{setAutomacaoAtiva(false);setInterOpen(true);}}>Consultar Inter</Button>}
+          <input ref={importFileRef} type="file" accept=".ofx,.qfx,.csv,.xlsx,.xls" onChange={e=>{const file=e.target.files?.[0];e.target.value="";importar(file);}} hidden/>
+          <Button variant={interAvailable?"outline":undefined} disabled={importando||interSyncing} onClick={()=>importFileRef.current?.click()}>
+            <Ic n="download" s={12} color="currentColor"/>{importando?"Lendo extrato...":"Importar extrato"}
+          </Button>
+        </>}
       />
+      {interAvailable&&<p id="inter-sync-help">Busca os últimos 31 dias e concilia os movimentos com correspondência segura no ERP.</p>}
+      {interAvailable&&interReport&&<div role="status" className="flex flex-col gap-1">
+        <p>Inter final {interReport.accountSuffix} · {fmtDate(interReport.period.start)} a {fmtDate(interReport.period.end)}</p>
+        <p>{contar(interReport.checked,"movimento conferido","movimentos conferidos")} · {contar(interReport.automaticallyReconciled||0,"conciliado","conciliados")} · {contar(interReport.pendingReview||0,"novo para revisar","novos para revisar")} · {contar(interReport.duplicates||0,"já registrado","já registrados")}</p>
+        {!!interReport.possibleDuplicates&&<p>{contar(interReport.possibleDuplicates,"possível duplicidade","possíveis duplicidades")} fora da importação. Compare em Consultar Inter com o extrato já importado.</p>}
+      </div>}
 
       <DreReconciliationMirror currentUser={currentUser} update={update}/>
       {bankOrigin&&<section className="financial-bank-origin" aria-label="Origem da revisão bancária"><details><summary>Origem: {bankOrigin.label||"Registro financeiro"} · {automacaoAtiva?"Automação ativa":"Automação pausada"}</summary><p>{bankOrigin.start?"A fila mostra os movimentos da conta e do período do DRE, conforme a situação selecionada.":bankOrigin.unavailable?"Há referência bancária indisponível neste recorte. Confira o vínculo na origem antes de prosseguir.":bankOrigin.transactionIds?.length?"Movimentos vinculados por identidade. A situação selecionada continua sendo respeitada.":"Sem movimento bancário vinculado. Localize o extrato e compare com o pagamento já registrado antes de confirmar qualquer vínculo."}</p><p>A abertura desta consulta pausa a automação; nenhuma conciliação é confirmada pelo atalho.</p><Button variant="outline" onClick={()=>setBankOrigin(null)}>Mostrar outros movimentos</Button></details></section>}
-      {!modoConciliacaoRh&&<div><Button variant="outline" disabled={conciliando||reviewSaving||transacaoCommandPending||importando} onClick={()=>setPilotOpen(true)}>Abrir piloto de conferência</Button></div>}
+      {!modoConciliacaoRh&&<div><Button variant="outline" disabled={reviewLocked||importando} onClick={()=>setPilotOpen(true)}>Abrir piloto de conferência</Button></div>}
       <section className="reconciliation-summary" aria-label="Resumo da conciliação">
         {[
           ["Pendentes",calc.pendentes,"warning"],

@@ -6,6 +6,11 @@ export function validBankDate(value) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10) === value;
 }
 
+export function validInterStatementPeriod(start, end, today) {
+  return validBankDate(start) && validBankDate(end) && start <= end && end <= today
+    && Date.parse(end) - Date.parse(start) < 31 * 86400000;
+}
+
 export function previewBankImport(data, prepared) {
   const known = new Set((data.transacoes || []).map(item => item.chave).filter(Boolean));
   const seen = new Set();

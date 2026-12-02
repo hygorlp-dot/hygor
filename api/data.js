@@ -67,6 +67,8 @@ import { authorizeSectionChanges, validateTechnicalRetentionPolicy, validateBank
 import { buildLegacyFinancialFacts } from "../server/financial-shadow.js";
 import { buildAccumulatedWorkCosts, buildRequestedDreProjectionRows, dreSourceRevision } from "../server/dre-projection.js";
 import { readAnnualLayout, saveAnnualLayout } from "../src/domains/dre/annual-statement.js";
+import { interMrcReadAction } from "../server/inter-mrc-read.js";
+import { buildInterImportCommand, reviewInterBankImport } from "../server/inter-mrc-sync.js";
 import { applyReconciliationCommand, RECONCILIATION_COMMAND } from "../server/reconciliation-command.js";
 import { authorizeReconciliationCommand } from "../server/reconciliation-policy.js";
 import { executeReconciliationWithRetry } from "../server/reconciliation-execution.js";
@@ -691,18 +693,23 @@ const validarImutabilidadeDreFechadoLeitura=({before,after})=>
 // Uma alteração real na mesma entidade continua sendo recusada por
 // `expectedVersion`; concorrência em outro módulo apenas aguarda o bloqueio.
 const executarComandoOperacionalBloqueado=async({
-  command,usuario,financial,protectClosedDre=false,linha,
+  command:requestedCommand,usuario,financial,protectClosedDre=false,linha,interSync=false,
 })=>{
   return executarMutacaoEmpresaBloqueada({
     actor:usuario,
-    action:`operational_${command.type.toLowerCase()}`,
+    action:`operational_${requestedCommand.type.toLowerCase()}`,
     financial,
     protectClosedDre,
-    domain:rowForOperationalCommand(command.type),
+    domain:rowForOperationalCommand(requestedCommand.type),
     linha,
     mutate:async({payload:current,updatedAt,transaction})=>{
+      const interReview=interSync?reviewInterBankImport(current,requestedCommand):null;
+      if(interReview?.error)return {kind:"error",status:409,error:interReview.error};
+      const command=interReview?.command||requestedCommand;
       const scope=validateOperationalCommandScope({user:usuario,data:current,command});
       if(!scope.ok)return {kind:"error",status:scope.error.includes("vinculado")?400:403,error:scope.error};
+      if(interReview&&!command.payload.transactions.length)return {kind:"idempotent",data:current,updatedAt,
+        summary:{imported:0,duplicates:interReview.duplicates,possibleDuplicates:interReview.review}};
       let executed=applyOperationalCommand(current,{
         ...command,actorId:usuario.id,actorRole:usuario.role||"",
         actorName:usuario.nome||usuario.email||"Usuário autenticado",
@@ -722,6 +729,10 @@ const executarComandoOperacionalBloqueado=async({
         if(blocker)return {kind:"error",status:blocker.status,error:blocker.error};
       }
       executed=await reconcileImportedStatement(executed,command,usuario,validarImportacaoAutomatica);
+      if(interReview){
+        executed.summary={...executed.summary,duplicates:(executed.summary?.duplicates||0)+interReview.duplicates,
+          possibleDuplicates:interReview.review};
+      }
       if(protectClosedDre){
         const closedGuard=await validarImutabilidadeDreFechado({
           before:current,after:executed.data,
@@ -1263,6 +1274,13 @@ async function handler(req, res) {
     ]);
     cronometro.marcar("leitura");
     let { payload: atual, updatedAt, rowVersions, rowVersionsPontoObra } = linha;
+    if(action==="inter-mrc-read"){
+      if(usaPin)return res.status(403).json({error:"Entre com sua conta para consultar o Inter."});
+      res.setHeader("Cache-Control","no-store");
+      const {status,...result}=await interMrcReadAction({companyId:currentCompany(),user:usuario,
+        accounts:atual.contasBancarias,body:req.body});
+      return res.status(status).json(result);
+    }
     if(atual?.rentalCompanyTransfer?.status==='active'&&!process.env.POSTGRES_URL_NON_POOLING&&['save','save-sections','operational-command','reconciliation-command'].includes(action))return res.status(503).json({error:'A integração de locações entre empresas exige persistência transacional.'});
     if(usaPin){
       limparFalhas(ip);
@@ -1968,8 +1986,18 @@ async function handler(req, res) {
     // Comandos operacionais usam versão da própria entidade, não a semântica
     // insegura de "último snapshot vence". A rota ainda devolve a projeção
     // filtrada pelo papel para poder substituir o save legado gradualmente.
-    if(action==="operational-command"){
-      const rawCommand=verifiedFileTrashCommand(req.body?.command||{});
+    if(action==="operational-command"||action==="inter-mrc-sync"){
+      const interSync=action==="inter-mrc-sync";
+      let interResult=null;
+      if(interSync){
+        res.setHeader("Cache-Control","no-store");
+        if(usaPin)return res.status(403).json({error:"Entre com sua conta para conciliar pelo Inter."});
+        if(!process.env.POSTGRES_URL_NON_POOLING)return res.status(503).json({error:"A conciliação pelo Inter exige a conexão transacional do ERP."});
+        interResult=await interMrcReadAction({companyId:currentCompany(),user:usuario,accounts:atual.contasBancarias,forSync:true});
+        if(!interResult.ok)return res.status(interResult.status).json({error:interResult.error});
+      }
+      const rawCommand=interResult?buildInterImportCommand(interResult):verifiedFileTrashCommand(req.body?.command||{});
+      if(!interSync&&rawCommand.payload?.statement?.origem==="inter-api")return res.status(400).json({error:"Use Conciliar pelo Inter para importar pela API bancária."});
       if(rawCommand.type===OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_DISCOUNT_REVISED)rawCommand.now=new Date().toISOString();
       // O fechamento da locação usa a data de emissão do servidor.
       if(rawCommand.type===OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_ISSUED&&rawCommand.payload?.monthlyClose===true)rawCommand.now=new Date().toISOString();
@@ -1991,7 +2019,7 @@ async function handler(req, res) {
       // entre si pela linha global da empresa.
       if(process.env.POSTGRES_URL_NON_POOLING){
         const outcome=await executarComandoOperacionalBloqueado({
-          command,usuario,financial:persistenciaFinanceira,
+          command,usuario,financial:persistenciaFinanceira,interSync,
           // FINANCIAL_OPERATIONAL_COMMANDS inclui também equipamentos cujo
           // sync é audit-only, mas que alteram a projeção gerencial do DRE.
           protectClosedDre:FINANCIAL_OPERATIONAL_COMMANDS.has(command.type),
@@ -2008,7 +2036,7 @@ async function handler(req, res) {
         if(outcome.kind==="save"){
           await sincronizarComprasAlteradas(outcome.basePayload,outcome.data,usuario);
         }
-        if(outcome.kind==="idempotent"){
+        if(outcome.kind==="idempotent"&&!interSync){
           const payload=command.payload||{};
           const orderIds=new Set([payload.order?.id,payload.orderId,payload.pedidoId,
             payload.targetType==="pedido"?payload.targetId:null,
@@ -2031,7 +2059,7 @@ async function handler(req, res) {
         return res.status(200).json({
           ok:true,idempotent:outcome.kind==="idempotent",
           ...(outcome.kind==="idempotent"
-            ?{data:projectDataForUser(outcome.data,usuario)}
+            ?(interSync?{}:{data:projectDataForUser(outcome.data,usuario)})
             :{sections:projectChangedSectionsPatch(
               outcome.basePayload,outcome.data,usuario,
               {exclude:OPERATIONAL_RESPONSE_EXCLUDED_SECTIONS},
@@ -2039,6 +2067,8 @@ async function handler(req, res) {
           updatedAt:outcome.updatedAt,
           ...(outcome.copied!=null?{copied:outcome.copied}:{}),
           ...(outcome.summary!=null?{summary:outcome.summary}:{}),
+          ...(interSync?{inter:{accountId:interResult.account.id,accountSuffix:interResult.accountSuffix,
+            period:interResult.period,checked:interResult.rows.length}}:{}),
         });
       }
       if(FINANCIAL_OPERATIONAL_COMMANDS.has(command.type)&&closedCompanyDreEntries(atual).length){

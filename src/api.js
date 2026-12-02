@@ -293,6 +293,8 @@ export const consultarPreviaFechamentoFinanceiro = ({startsOn,endsOn}) =>
 export const gerarLinkAceitePedido = orderId => chamar({ action:"pedido-aceite-link", ...credenciais(), orderId });
 export const executarComandoOperacional = command => chamar({ action:"operational-command", ...credenciais(), command });
 export const consultarModeloContrato = () => chamar({action:'commercial-contract-model',...credenciais()});
+export const consultarInterMrc = ({start,end}) => chamar({action:"inter-mrc-read",...credenciais(),start,end});
+export const conciliarInterMrc = () => chamar({action:"inter-mrc-sync",...credenciais()});
 export const executarComandoConciliacao = command => chamar({ action:"reconciliation-command", ...credenciais(), command });
 export const preverLimpezaConciliacaoLocal = scope => chamar({action:'local-bank-cleanup-preview',...credenciais(),scope});
 export const apagarConciliacaoLocal = command => chamar({action:'local-bank-cleanup-apply',...credenciais(),command});

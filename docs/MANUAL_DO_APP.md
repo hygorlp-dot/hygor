@@ -163,6 +163,7 @@ Conteúdo gerado de `src/features/help/help-content.js`, a mesma fonte da ajuda 
 - [Cliente · Consulta de transparência](#guia-cliente_transparencia)
 - [Cliente · Alterar senha e sair](#guia-cliente_conta)
 - [Administrador · Login e senha dos clientes](#guia-cliente_acessos)
+- [Conciliação · Conciliar pelo Inter](#guia-conc_inter)
 - [Conciliação · Vincular extrato à conta](#guia-conc_vincular_ofx)
 - [Conciliação · Reversão de importações bancárias](#guia-conc_reverter)
 - [Orçamento · Hierarquia de seis níveis](#guia-orc_estrutura)
@@ -4063,6 +4064,30 @@ O cliente entra pelo endereço do portal e consulta somente as obras vinculadas 
 ### O que merece atenção
 
 Não há envio automático de convite nem criação de usuário interno do ERP. O mesmo e-mail usa uma conta entre obras; redefinir a senha vale para todas elas e encerra as sessões. A senha do convite é transitória e é apagada da tela após copiar ou mudar a obra. Criar acesso não publica dados. Para liberar conteúdo, use Portal do cliente dentro da obra.
+
+<a id="guia-conc_inter"></a>
+
+## Conciliação · Conciliar pelo Inter
+
+Trazer os movimentos do Banco Inter da MRC para a Conciliação e baixar os que têm correspondência segura no ERP.
+
+### Antes de começar
+
+Selecione MRC e entre com uma conta de administrador ou financeiro sem restrição de obra. A conexão precisa estar configurada no servidor.
+
+### Como fazer
+
+1. Em Financeiro, abra Conciliação e clique em Conciliar pelo Inter. O ERP busca os últimos 31 dias até hoje, descarta os movimentos já identificados e concilia os que correspondem com segurança a registros financeiros.
+2. Confira o resumo do processamento e abra Pendentes para tratar os movimentos novos que ficaram para revisão. Quando o resumo indicar possíveis duplicidades, compare com os extratos já importados antes de lançar qualquer valor.
+3. Para ver o saldo atual e consultar outro período, abra Consultar Inter. Escolha Início e Fim, com até 31 dias, e clique em Consultar saldo e extrato. Para importar um arquivo, use Importar extrato.
+
+### Como conferir se deu certo
+
+O resumo da conta informa o período, quantos movimentos foram conferidos, quantos foram conciliados e o que exige revisão.
+
+### O que merece atenção
+
+Consultar Inter é somente leitura. Conciliar pelo Inter importa no ERP e aplica as regras de conciliação existentes. Possíveis duplicidades e competências fechadas exigem conferência. Nenhum dos botões executa pagamentos no banco.
 
 <a id="guia-conc_vincular_ofx"></a>
 

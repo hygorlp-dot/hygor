@@ -379,6 +379,13 @@ Object.assign(HELP_GUIDES.find(item=>item.id==='obra_portal'),{
  attention:'Resumo e documentos avulsos dependem da publicação da equipe. Diários, caixa, gastos, orçamento por etapa, contrato, compras e notas consultam os registros atuais após a liberação. As fotos vêm de diários concluídos; anexos fiscais vêm das notas vinculadas por ID ao pedido. Publicar não cria custo, previsão, estoque, pagamento ou lançamento no DRE. Visualizar legado e Revogar link anterior se referem ao link compartilhado antigo, que tem controles próprios. O domínio público depende da configuração posterior de DNS e hospedagem.'
 });
 
+HELP_GUIDES.push(guide('conc_inter','Conciliação · Conciliar pelo Inter',
+ 'Trazer os movimentos do Banco Inter da MRC para a Conciliação e baixar os que têm correspondência segura no ERP.',
+ 'Selecione MRC e entre com uma conta de administrador ou financeiro sem restrição de obra. A conexão precisa estar configurada no servidor.',
+ 'Em Financeiro, abra Conciliação e clique em Conciliar pelo Inter. O ERP busca os últimos 31 dias até hoje, descarta os movimentos já identificados e concilia os que correspondem com segurança a registros financeiros.|Confira o resumo do processamento e abra Pendentes para tratar os movimentos novos que ficaram para revisão. Quando o resumo indicar possíveis duplicidades, compare com os extratos já importados antes de lançar qualquer valor.|Para ver o saldo atual e consultar outro período, abra Consultar Inter. Escolha Início e Fim, com até 31 dias, e clique em Consultar saldo e extrato. Para importar um arquivo, use Importar extrato.',
+ 'O resumo da conta informa o período, quantos movimentos foram conferidos, quantos foram conciliados e o que exige revisão.',
+ 'Consultar Inter é somente leitura. Conciliar pelo Inter importa no ERP e aplica as regras de conciliação existentes. Possíveis duplicidades e competências fechadas exigem conferência. Nenhum dos botões executa pagamentos no banco.'));
+
 HELP_GUIDES.push(guide('conc_vincular_ofx','Conciliação · Vincular extrato à conta',
  'Associar um extrato OFX ou QFX já importado à conta bancária da empresa.',
  'Use um perfil de administrador sem restrição de obra. Confira o banco e o número da conta no extrato.',

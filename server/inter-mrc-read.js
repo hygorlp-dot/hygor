@@ -1,0 +1,143 @@
+import { request } from "node:https";
+import { createSecureContext } from "node:tls";
+import { validBankDate, validInterStatementPeriod } from "../src/domains/conciliacao/import-preview.js";
+import { podeAcessarAba } from "../src/domains/administracao/abas-acesso.js";
+
+const bankHost = "https://cdpj.partners.bancointer.com.br";
+const bankScope = "extrato.read";
+const pageSize = 100;
+const maxPages = 10;
+const maxBytes = 2 * 1024 * 1024;
+const digits = value => String(value || "").replace(/\D/g, "").replace(/^0+/, "");
+const currency = value => {
+  if (!["string","number"].includes(typeof value) || !/^-?\d+(\.\d{1,2})?$/.test(String(value))) return null;
+  const amount = Math.round(Number(value) * 100);
+  return Number.isSafeInteger(amount) ? amount : null;
+};
+const safeLabel = value => String(value || "")
+  .replace(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b|\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b|\b(?:\d{11}|\d{14})\b/g, "[documento omitido]").slice(0, 240);
+const problem = (status, message) => Object.assign(new Error(message), { status });
+const interToday = () => new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Bahia"}).format(new Date());
+export function interSyncPeriod(end = interToday()) {
+  return {start:new Date(Date.parse(end) - 30 * 86400000).toISOString().slice(0,10),end};
+}
+
+export function interMrcSettings(env = process.env) {
+  const {MRC_INTER_CLIENT_ID:clientId,MRC_INTER_CLIENT_SECRET:clientSecret,
+    MRC_INTER_CERT_B64:certificate,MRC_INTER_KEY_B64:privateKey,MRC_INTER_ACCOUNT:account} = env;
+  if (![clientId,clientSecret,certificate,privateKey,account].every(Boolean)) return null;
+  if (!/^\d{5,12}$/.test(account)) throw problem(503,"A conta configurada do Inter é inválida.");
+  let secureContext;
+  try {
+    secureContext = createSecureContext({ cert:Buffer.from(certificate,"base64"), key:Buffer.from(privateKey,"base64"), minVersion:"TLSv1.2" });
+  } catch {
+    throw problem(503,"Confira o certificado e a chave privada da integração Inter.");
+  }
+  return { clientId,clientSecret,account,secureContext };
+}
+
+function interJson(path, {method="GET",headers={},body,secureContext,signal}) {
+  return new Promise((resolve,reject) => {
+    const req = request(new URL(path,bankHost), {method,headers,secureContext,signal}, res => {
+      if (res.statusCode !== 200) {
+        res.resume();
+        const status = res.statusCode;
+        reject(problem(status===429?429:502, status===429?"O Inter limitou as consultas. Tente novamente em instantes."
+          : [400,401,403].includes(status)?"O Inter recusou a operação. Confira a conta, as credenciais e a permissão de extrato."
+          :"O Inter retornou um erro ao consultar a conta."));
+        return;
+      }
+      const chunks = [];
+      let size = 0;
+      res.on("data", chunk => {
+        size += chunk.length;
+        if (size > maxBytes) req.destroy(problem(502,"Resposta do Inter acima do limite."));
+        else chunks.push(chunk);
+      });
+      res.on("error",reject);
+      res.on("end", () => {
+        try { resolve(JSON.parse(Buffer.concat(chunks).toString("utf8"))); }
+        catch { reject(problem(502,"Resposta do Inter em formato inesperado.")); }
+      });
+    });
+    req.on("error",reject);
+    req.end(body);
+  });
+}
+
+let tokenCache;
+async function getToken(settings, send, signal) {
+  const key = settings.clientId;
+  if (send === interJson && tokenCache?.key === key && tokenCache.validUntil > Date.now()) return tokenCache.access;
+  const body = new URLSearchParams({client_id:settings.clientId,client_secret:settings.clientSecret,grant_type:"client_credentials",scope:bankScope}).toString();
+  const token = await send("/oauth/v2/token",{
+    method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded","Content-Length":Buffer.byteLength(body)},
+    body,secureContext:settings.secureContext,signal,
+  });
+  if (typeof token.access_token !== "string" || !token.access_token || /[\r\n]/.test(token.access_token)) {
+    throw problem(502,"O Inter não retornou uma autorização de leitura válida.");
+  }
+  if (send === interJson && Number(token.expires_in)>30) {
+    tokenCache={key,access:token.access_token,validUntil:Date.now()+(Number(token.expires_in)-30)*1000};
+  }
+  return token.access_token;
+}
+
+function projectMovement(item) {
+  const date = String(item?.dataTransacao || "").slice(0,10);
+  const operation = String(item?.tipoOperacao || "").normalize("NFD").replace(/\p{Diacritic}/gu,"").toUpperCase();
+  const amount = currency(item?.valor);
+  if (!validBankDate(date) || amount === null || !["C","D","CREDITO","DEBITO"].includes(operation)) {
+    throw problem(502,"O Inter retornou um movimento em formato inesperado.");
+  }
+  const debit = operation.startsWith("D");
+  const details = item.detalhes || {};
+  const id = value => /^[a-zA-Z0-9_-]{1,128}$/.test(String(value||"")) ? String(value) : "";
+  const document = String((debit ? details.cpfCnpjRecebedor : details.cpfCnpjPagador) || "").replace(/[.\/-]/g,"");
+  return { date, amountCents: (debit?-1:1)*Math.abs(amount), title:safeLabel(item.titulo || item.tipoTransacao),
+    description:safeLabel(item.descricao), bankId:id(item.idTransacao), endToEndId:id(details.endToEndId),
+    txid:id(details.txId), name:safeLabel(debit ? details.nomeRecebedor : details.nomePagador),
+    companyDocument:/^\d{14}$/.test(document)?document:"" };
+}
+
+export async function readInterMrc(settings, {start,end}, send = interJson) {
+  const today = interToday();
+  if (!validInterStatementPeriod(start,end,today)) {
+    throw problem(400,"Escolha um período de até 31 dias, até a data de hoje.");
+  }
+  const signal = AbortSignal.timeout(19000);
+  const token = await getToken(settings,send,signal);
+  const options = {headers:{Authorization:`Bearer ${token}`,"x-conta-corrente":settings.account},secureContext:settings.secureContext,signal};
+  const fetchPage = page => send("/banking/v2/extrato/completo?"+new URLSearchParams({
+    dataInicio:start,dataFim:end,pagina:String(page),tamanhoPagina:String(pageSize),
+  }),options);
+  const [balance,first] = await Promise.all([send("/banking/v2/saldo",options),fetchPage(0)]);
+  const balanceCents = currency(balance.disponivel);
+  const pages = first.totalPaginas;
+  if (balanceCents === null || !Number.isInteger(pages) || pages < 0) throw problem(502,"Saldo ou extrato do Inter em formato inesperado.");
+  if (pages > maxPages) throw problem(422,"O extrato tem muitos movimentos. Consulte um período menor.");
+  const result = [first];
+  for (let page=1;page<pages;page++) result.push(await fetchPage(page));
+  if (result.some(page=>!Array.isArray(page.transacoes)||page.totalPaginas!==pages)) throw problem(502,"O extrato mudou durante a consulta. Tente novamente.");
+  const rows = result.flatMap(page=>page.transacoes).map(projectMovement);
+  return { balanceCents,rows,queriedAt:new Date().toISOString() };
+}
+
+export async function interMrcReadAction({companyId,user,accounts,body,forSync=false,settings=interMrcSettings,read=readInterMrc}) {
+  if (companyId!=="mrc" || !["admin","financeiro"].includes(user?.role) || user.obraId || !podeAcessarAba(user,"conc")) {
+    return { status:403,error:"A consulta exige acesso à Conciliação da MRC sem restrição de obra." };
+  }
+  try {
+    const config = settings();
+    if (!config) throw problem(503,"A conexão com o Inter ainda não está configurada.");
+    const matches = (accounts || []).filter(row=>row.ativa!==false && digits(row.conta)===digits(config.account) && /inter/i.test(row.banco||""));
+    if (matches.length!==1) throw problem(409,"Confira o cadastro da conta do Inter na MRC.");
+    const period = forSync ? interSyncPeriod() : {start:body?.start,end:body?.end};
+    const result = await read(config,period);
+    const rows = forSync ? result.rows : result.rows.map(({date,amountCents,title,description})=>({date,amountCents,title,description}));
+    return { status:200,ok:true,accountSuffix:config.account.slice(-4), ...result, rows,
+      ...(forSync ? {account:matches[0],period} : {}) };
+  } catch (error) {
+    return { status:error.status || 502,error:error.status?error.message:"Não foi possível consultar o Inter. Confira a conexão e tente novamente." };
+  }
+}
