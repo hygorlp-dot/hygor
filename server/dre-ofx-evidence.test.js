@@ -33,6 +33,55 @@ it('recusa saldos de moeda diferente, sem valor, sem data correspondente, com li
  }
 });
 
+function overlappingStatements(){
+ const account={id:'account',banco:'Banco QA',conta:'TEST',ativa:true};
+ const entries=[
+  {id:'seen',date:'20261201',amount:'200.00'},
+  {id:'credit',date:'20261201',amount:'2174.00'},
+  {id:'debit',date:'20261201',amount:'-2977.43'},
+ ];
+ const make=(id,end,balance,rows)=>{
+  const body=rows.map(row=>`<STMTTRN><DTPOSTED>${row.date}<TRNAMT>${row.amount}<FITID>${row.id}<MEMO>QA</STMTTRN>`).join('');
+  const original=Buffer.from(`<OFX><STMTRS><CURDEF>BRL<BANKACCTFROM><BANKID>777<ACCTID>TEST</BANKACCTFROM><BANKTRANLIST><DTSTART>20261201<DTEND>${end}${body}</BANKTRANLIST><LEDGERBAL><BALAMT>${balance}<DTASOF>${end}</LEDGERBAL></STMTRS></OFX>`);
+  return {id,arquivo:'test.ofx',banco:account.banco,conta:account.conta,contaBancariaId:account.id,status:'ativo',
+   originalFile:{size:original.length,dataUrl:`data:application/octet-stream;base64,${original.toString('base64')}`}};
+ };
+ return {contasBancarias:[account],extratos:[make('old','20261201','3644.88',entries.slice(0,1)),
+  {...make('new','20261202','2841.45',entries),qtdDuplicadas:1}],transacoes:entries.map(({id,amount},index)=>({
+   id,fitid:id,chave:`fit:${id}`,extratoId:index===0?'old':'new',contaBancariaId:account.id,
+   data:'2026-12-01',valor:Number(amount),status:'conciliado',
+  }))};
+}
+
+it('reconhece na mesma conta o FITID deduplicado e calcula sem duplicar caixa ou mudar o DRE',()=>{
+ const data=overlappingStatements(),before=structuredClone(data);
+ const ledger=buildFinancialLedger(data);
+ const evidence=verifiedOfxEvidence(data);
+ expect(evidence.find(row=>row.id==='new')).toMatchObject({count:3,sharedMovementIds:['seen']});
+ expect(dreAccountPosition(data,'account',{start:'2026-12-01',end:'2026-12-02'},evidence)).toMatchObject({
+  opening:344488,ending:284145,incoming:237400,outgoing:297743,movements:3,state:'statement',asOf:'2026-12-02',
+ });
+ expect(projectReconciliationPatch({...data,transacoes:data.transacoes.slice(1)},data,{role:'admin'}).dreOfxEvidence).toEqual(evidence);
+ expect(buildFinancialLedger(data)).toEqual(ledger);
+ expect(data).toEqual(before);
+});
+
+it('recusa o OFX sobreposto quando a origem, identidade, data ou valor não conferem',()=>{
+ for(const mutate of [
+  data=>{data.transacoes[0].contaBancariaId='other';},
+  data=>{data.transacoes[0].fitid='other';},
+  data=>{data.transacoes[0].data='2026-12-02';},
+  data=>{data.transacoes[0].valor=201;},
+  data=>{data.transacoes[0].importReversal='reversed';},
+  data=>{data.extratos[0].conta='OUTRA';},
+  data=>{data.extratos[1].qtdDuplicadas=0;},
+  data=>{data.transacoes.push({...data.transacoes[0],id:'ambiguous'});},
+ ]){
+  const data=overlappingStatements();mutate(data);
+  expect(verifiedOfxEvidence(data).some(row=>row.id==='new')).toBe(false);
+ }
+});
+
 it('projeta somente a evidência mínima para perfis autorizados e impede gravá-la',()=>{
  const data=fixture();
  for(const role of ['admin','financeiro']){

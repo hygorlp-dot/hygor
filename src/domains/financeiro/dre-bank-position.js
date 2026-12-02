@@ -103,12 +103,15 @@ export function dreBankPosition(data,accountId,{start,end}){
     state:balanceAtEnd.size&&openingDate===previousDay(start)?'checked':'estimated'};
 }
 
+const belongsToOfx=(item,evidence,shared)=>String(item.extratoId)===evidence.id||shared.has(String(item.id));
+
 export function dreOfxPosition(data,evidence,{start,end}){
   const reference=end<evidence.end?end:evidence.end;
-  const statementRows=(data.transacoes||[]).filter(item=>String(item.extratoId)===evidence.id&&String(item.contaBancariaId||'')===String(evidence.accountId||'')&&!item.importReversal);
+  const shared=new Set(evidence.sharedMovementIds||[]);
+  const statementRows=(data.transacoes||[]).filter(item=>belongsToOfx(item,evidence,shared)&&String(item.contaBancariaId||'')===String(evidence.accountId||'')&&!item.importReversal);
   const transacoes=statementRows.map(item=>({...item,contaBancariaId:'unassigned'}));
   const result=dreBankPosition({...data,transacoes,fechamentosBancarios:[]},'unassigned',{start,end:reference});
-  if(statementRows.length!==evidence.count)return {...result,state:'invalid'};
+  if(statementRows.length!==evidence.count||[...shared].some(id=>!statementRows.some(item=>String(item.id)===id)))return {...result,state:'invalid'};
   if(result.state!=='missing')return result;
   const after=reference===evidence.end?null:bankFigures({transacoes},'unassigned',nextDay(reference),evidence.end);
   const ending=evidence.balanceCents-(after?.balanceCents??0);
@@ -124,8 +127,9 @@ export function dreAccountPosition(data,accountId,period,evidence=[]){
     .sort((a,b)=>b.end.localeCompare(a.end));
   for(const row of candidates){
     const reference=period.end<row.end?period.end:row.end;
+    const shared=new Set(row.sharedMovementIds||[]);
     const overlap=(data.transacoes||[]).some(t=>sameAccount(t,accountId)&&active(t)&&!t.importReversal
-      &&t.data>=period.start&&t.data<=row.end&&String(t.extratoId)!==row.id);
+      &&t.data>=period.start&&t.data<=row.end&&!belongsToOfx(t,row,shared));
     if(overlap)continue;
     if(row.end<period.end&&(data.transacoes||[]).some(t=>sameAccount(t,accountId)&&active(t)&&!t.importReversal&&t.data>row.end&&t.data<=period.end))continue;
     const proof=dreOfxPosition(data,row,{...period,end:reference});
