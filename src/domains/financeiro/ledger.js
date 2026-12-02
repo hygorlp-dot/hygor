@@ -530,7 +530,7 @@ export const buildFinancialLedger = (data = {}, options = {}) => {
       const base={
         amountCents:allocation.amountCents,date:title.vencimento||title.periodoFim||`${title.competencia}-01`,
         competence:title.competencia,obraId:allocation.obraId,category:"mao_obra",
-        description:`Folha ${title.funcionarioNome||title.employeeId||id}`,
+        description:`${title.complementoAtestadoDatas?.length?"Complemento de folha":"Folha"} ${title.funcionarioNome||title.employeeId||id}`,
         sourceType:"titulo_folha",sourceId:id,sourceSubId:`rateio-${index}`,
         metadata:{dueDate:isoDate(title.vencimento),payrollCostRecognizedByAttendance:true},
       };

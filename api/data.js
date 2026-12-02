@@ -184,7 +184,7 @@ const keyForDomain = domain => SPLIT_ROW_KEYS[domain] || KEY;
 // migra sozinha para ela - sem exigir nenhuma ordem de deploy específica.
 const linhaEfetivaParaEscrita = (domain, rowVersions) =>
   (domain!==DOMAIN_ROW.CORE && rowVersions[domain]==null) ? DOMAIN_ROW.CORE : domain;
-const DRE_PROJECTION_VERSION = "2026-12-lotacao-desvinculada-v23";
+const DRE_PROJECTION_VERSION = "2026-12-lotacao-arquivada-v24";
 const OPERATIONAL_RESPONSE_EXCLUDED_SECTIONS = [
   "operationalCommandReceipts",
   "changeLog",
@@ -693,6 +693,18 @@ const validarImutabilidadeDreFechadoLeitura=({before,after})=>
 
 // Uma alteração real na mesma entidade continua sendo recusada por
 // `expectedVersion`; concorrência em outro módulo apenas aguarda o bloqueio.
+const isPayrollCertificateComplement=command=>command.type===OPERATIONAL_COMMAND.PAYROLL_CERTIFICATE_COMPLEMENTED;
+const needsPayrollPointCheck=command=>command.type===OPERATIONAL_COMMAND.PAYROLL_FORTNIGHT_CLOSED||isPayrollCertificateComplement(command);
+const payrollPointBlocker=async({command,data,company,transaction,db})=>{
+  const complement=isPayrollCertificateComplement(command);
+  const check=await checkPayrollCertificates({data,periodKey:command.payload.periodKey,company,transaction,db,
+    checkMissingDays:!complement,targetCertificate:complement?command.payload:null});
+  if(complement&&check.ok&&check.missing.length){
+    return {status:409,error:"Anexe o atestado no ponto antes de gerar o complemento."};
+  }
+  return payrollCertificateBlocker(check);
+};
+
 const executarComandoOperacionalBloqueado=async({
   command:requestedCommand,usuario,financial,protectClosedDre=false,linha,interSync=false,interSingle=null,
 })=>{
@@ -713,7 +725,10 @@ const executarComandoOperacionalBloqueado=async({
       if(!scope.ok)return {kind:"error",status:scope.error.includes("vinculado")?400:403,error:scope.error};
       if(interReview&&!command.payload.transactions.length)return {kind:"idempotent",data:current,updatedAt,
         summary:{imported:0,duplicates:interReview.duplicates,possibleDuplicates:interReview.review}};
-      let executed=applyOperationalCommand(current,{
+      const company=currentCompany();
+      const payrollData=needsPayrollPointCheck(command)
+        ?{...current,...await readFreshAttendance(transaction,company,current)}:current;
+      let executed=applyOperationalCommand(isPayrollCertificateComplement(command)?payrollData:current,{
         ...command,actorId:usuario.id,actorRole:usuario.role||"",
         actorName:usuario.nome||usuario.email||"Usuário autenticado",
       });
@@ -724,12 +739,13 @@ const executarComandoOperacionalBloqueado=async({
       if(executed.idempotent)return {
         kind:"idempotent",data:current,updatedAt,
       };
-      if(command.type===OPERATIONAL_COMMAND.PAYROLL_FORTNIGHT_CLOSED){
-        const company=currentCompany();
-        const freshAttendance=await readFreshAttendance(transaction,company,current);
-        const check=await checkPayrollCertificates({data:freshAttendance,periodKey:command.payload.periodKey,company,transaction});
-        const blocker=payrollCertificateBlocker(check);
+      if(needsPayrollPointCheck(command)){
+        const blocker=await payrollPointBlocker({command,data:payrollData,company,transaction});
         if(blocker)return {kind:"error",status:blocker.status,error:blocker.error};
+        if(isPayrollCertificateComplement(command)){
+          executed={...executed,data:{...current,titulosFolha:executed.data.titulosFolha,
+            operationalCommandReceipts:executed.data.operationalCommandReceipts}};
+        }
       }
       if(interSingle&&executed.summary?.imported!==1)return {kind:"error",status:409,error:"Atualize o extrato antes de tentar importar novamente."};
       if(!interSingle)executed=await reconcileImportedStatement(executed,command,usuario,validarImportacaoAutomatica);
@@ -2085,6 +2101,7 @@ async function handler(req, res) {
       if(command.type===OPERATIONAL_COMMAND.CLOSING_SOURCE_CORRECTED){command.actorId=usuario.id;command.actorName=usuario.nome;}
       const authz=authorizeOperationalCommand(command.type,usuario.role);
       if(!authz.ok)return res.status(authz.status).json({error:authz.error});
+      if(isPayrollCertificateComplement(command))command.now=new Date().toISOString();
       command.idempotencyKey=operationalIdempotencyKey(command);
       if(!/^[a-zA-Z0-9_-]{16,200}$/.test(String(command.idempotencyKey||"")))return res.status(400).json({error:"Chave idempotente operacional inválida."});
       const scope=validateOperationalCommandScope({user:usuario,data:atual,command});
@@ -2198,9 +2215,8 @@ async function handler(req, res) {
         const result=await reconcileImportedStatement(applyOperationalCommand(base.payload,{...command,actorId:usuario.id,actorRole:usuario.role||"",actorObraId:usuario.obraId||"",actorName:usuario.nome||usuario.email||"Usuário autenticado"}),command,usuario,validarImportacaoAutomatica);
         if(!result.ok)return res.status(409).json({conflict:true,reason:result.reason,currentUpdatedAt:base.updatedAt});
         if(result.idempotent)return res.status(200).json({ok:true,idempotent:true,data:projectDataForUser(base.payload,usuario),updatedAt:base.updatedAt});
-        if(command.type===OPERATIONAL_COMMAND.PAYROLL_FORTNIGHT_CLOSED){
-          const check=await checkPayrollCertificates({data:base.payload,periodKey:command.payload.periodKey,db,company:currentCompany()});
-          const blocker=payrollCertificateBlocker(check);
+        if(needsPayrollPointCheck(command)){
+          const blocker=await payrollPointBlocker({command,data:base.payload,db,company:currentCompany()});
           if(blocker)return res.status(blocker.status).json({error:blocker.error,reason:blocker.error});
         }
         const gravacao=await persistir(base,result.data);
@@ -3027,7 +3043,7 @@ async function handler(req, res) {
       const employeesSnapshot = (atual?.employees || [])
         .filter(e => idsEnvolvidos.has(String(e.id)))
         .map(e => ({
-          id: e.id, name: e.name, role: e.role || "", obra: e.obra || "",
+          id: e.id, name: e.name, role: e.role || "", obra: e.obra || "", lastObra:e.lastObra||"",
           dailyRate: Number(e.dailyRate || 0),
           monthlySalary: Number(e.monthlySalary || 0),
           remunerationMode: ["clt", "mei"].includes(e.remunerationMode) ? e.remunerationMode : "daily",
@@ -3063,12 +3079,16 @@ async function handler(req, res) {
       // Autoritativo: o cliente informa apenas qual quinzena será arquivada.
       // Valores são calculados exclusivamente pelo servidor com a fotografia
       // de ponto, lotação, diária e benefícios que acabou de ler do banco.
+      const transfers=(atual.changeLog||[]).filter(event=>event.type==="transfer"&&idsEnvolvidos.has(String(event.empId)))
+        .map(({type,empId,date,fromId,toId,from,to})=>({type,empId,date,fromId,toId,from,to}));
+      const archiveSnapshot={meta,attendance:fatia,employeesSnapshot,transfers};
       const resumoFinanceiro = normalizeArchivedCosts(
         summarizeArchivedCosts(
-          { attendance: fatia, employeesSnapshot },
+          archiveSnapshot,
           atual?.config,
           atual?.employees||[],
           atual?.titulosFolha||[],
+          {obras:atual.obras},
         )
       );
 
@@ -3081,7 +3101,7 @@ async function handler(req, res) {
         },
         quinzenasArquivadas: { ...(atual?.quinzenasArquivadas || {}), [quinzenaId]: meta },
       };
-      const archiveValue={meta,attendance:fatia,employeesSnapshot,financialSnapshot:resumoFinanceiro};
+      const archiveValue={...archiveSnapshot,financialSnapshot:resumoFinanceiro};
       const closedArchive=await validarImutabilidadeDreFechadoLeitura({
         before:atual,after:novoPrincipal,
       });

@@ -148,7 +148,7 @@ export const createLaborCostEngine = ({
           const archived=archivedCltAllocation(data,employee.id,date);
           const obraId = feriado
             ? salaryHolidayObraId(data,employee,date)
-            : String(archived?.obraId||resolveEmployeeAttendanceObraId({ data, employee, date }));
+            : archived ? archived.obraId : resolveEmployeeAttendanceObraId({ data, employee, date });
           const item = bucket(obraId);
           addLabor(item, employee, date, salario / diasUteisDoMes(date));
           if (!feriado&&!archived&&remunerationModeOnDate(employee, date) !== "mei") {

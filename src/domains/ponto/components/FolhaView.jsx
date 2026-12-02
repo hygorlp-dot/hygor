@@ -33,12 +33,12 @@ import {
   prIsWeekdayIso, prUniqueDates,
 } from "../attendance-engine";
 import { calculateAttendanceDayCost, hasWaivedDelayDeduction } from "../payroll";
-import { ATTENDANCE_STATUS, ATTENDANCE_STATUS_LABEL, isValidAttendanceStatus } from "../attendance-status";
+import { ATTENDANCE_STATUS, ATTENDANCE_STATUS_LABEL } from "../attendance-status";
 import { canManageCompanyPayroll, resolveHistoricalEmployeeObraId, resolveHolidayObraId } from "../permissions";
 import { payrollPayerForWork, splitPayrollResponsibility } from "../payroll-responsibility";
 import {
-  activePayrollTitlesForPeriod, buildPayrollTitles, delayWaiverBlocker, payrollClosingBlockers,
-  payrollClosingDivergences, payrollPeriodKey, PAYROLL_CLOSING_COMMAND,
+  activePayrollTitlesForPeriod, buildPayrollTitles, delayWaiverBlocker, payrollClosingBlockers, payrollExpectedDates, payrollMissingDates,
+  payrollCertificateComplements, payrollClosingDivergences, payrollPeriodKey, PAYROLL_CLOSING_COMMAND,
 } from "../payroll-closing";
 import {
   buildUnionDuePeriodKey, calculatePayrollSettlement, calculateUnionDue,
@@ -147,6 +147,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
   const [expandedId, setExpandedId] = useState(entryScope?.employeeId||null);
   const [relatorioPendente, setRelatorioPendente] = useState("");
   const [closingModal,setClosingModal]=useState("");
+  const [certificateComplement,setCertificateComplement]=useState(null);
   const [reopenReason,setReopenReason]=useState("");
   const [savingClosing,setSavingClosing]=useState(false);
   const [delayWaiverPeriod,setDelayWaiverPeriod]=useState("");
@@ -208,7 +209,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
   const reportScope = `${laborAreaLabel(laborGroup)} · ${filterObra==="all"?"Todas as obras":obraName(filterObra)}`;
   const periodLabel = `${q === "1" ? "1ª" : "2ª"} Quinzena de ${fullMonth(month)} ${year}`;
   const closingPeriodKey=payrollPeriodKey(year,month,q);
-  const closedTitles=activePayrollTitlesForPeriod(data,closingPeriodKey);
+  const closedTitles=useMemo(()=>activePayrollTitlesForPeriod(data,closingPeriodKey),[data.titulosFolha,closingPeriodKey]);
   const delayWaiverUnavailable=canReview?delayWaiverBlocker(data,closingPeriodKey):"";
   const waiveDelayDeduction=closedTitles.length>0
     ? closedTitles.some(hasWaivedDelayDeduction)
@@ -291,13 +292,12 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
 
   const hojeConferencia = today();
   const pendenciasRelatorio = useMemo(() => funcionariosParaConferencia.map(e => {
-    const datasEsperadas = days.filter(d => {
-      if (d > hojeConferencia || !isEmployeeEmployedOnDate(e, d) || holidaysInPeriod.includes(d)||remunerationModeOnDate(e,d)!=="daily") return false;
+    const datasEsperadas = payrollExpectedDates(e,days,holidaysInPeriod,hojeConferencia).filter(d => {
       if (filterObra === "all") return true;
       const a = getAtt(data, e.id, d);
       return (a?.obraId || getEmpObraIdOnDate(e, d)) === filterObra;
     });
-    const semRegistro = datasEsperadas.filter(d => !isValidAttendanceStatus(getAtt(data, e.id, d)?.status));
+    const semRegistro = payrollMissingDates(data,e,datasEsperadas);
     const temObraNoPeriodo = datasEsperadas.some(d => {
       const a = getAtt(data, e.id, d);
       return !!(a?.obraId || getEmpObraIdOnDate(e, d));
@@ -398,6 +398,9 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
     ...payrollClosingBlockers({pendencias:pendenciasRelatorio,rows}),...(certificateIssue?[certificateIssue]:[]),
   ]:["Selecione Todos e Todas as obras para fechar a quinzena da empresa inteira."];
   const closingDivergences=isCompanyScope&&closedTitles.length?payrollClosingDivergences(closedTitles,rows):[];
+  const certificateComplements=useMemo(()=>canManageClosing&&isCompanyScope&&closedTitles.length
+    ?payrollCertificateComplements(data,closingPeriodKey,closedTitles):[],
+    [data,closingPeriodKey,closedTitles,canManageClosing,isCompanyScope]);
   const closedTotal=closedTitles.reduce((sum,title)=>sum+Number(title.liquido||0),0);
   const buildClosingTitles=closingId=>buildPayrollTitles({
     rows,closingId,periodKey:closingPeriodKey,
@@ -406,7 +409,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
   });
   const closeFortnight=async()=>{
     if(!isCompanyScope){showToast('Selecione Todos e Todas as obras para fechar a quinzena da empresa inteira.','error');return;}
-    if(certificateIssue){setClosingModal("");return;}
+    if(closingBlockers.length){setClosingModal(missingCertificates.length?"certificates":"");return;}
     setSavingClosing(true);
     try{
       const closingId=`folha-${closingPeriodKey}-${uid()}`;
@@ -422,6 +425,23 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
     }catch(error){showToast(error?.message||"Não foi possível fechar a quinzena.","error");}
     finally{setSavingClosing(false);}
   };
+  const issueCertificateComplement=async()=>{
+    if(!certificateComplement||!isCompanyScope||!canManageClosing||savingClosing)return;
+    const {employeeId,dates}=certificateComplement;
+    setSavingClosing(true);
+    try{
+      const result=await dispatchCommand(()=>({
+        type:PAYROLL_CLOSING_COMMAND.PAYROLL_CERTIFICATE_COMPLEMENTED,
+        idempotencyKey:`folha-atestado-${closedTitles[0].closingId}-${employeeId}-${dates.join("-")}`,
+        payload:{periodKey:closingPeriodKey,employeeId,dates},
+      }));
+      if(!result?.ok)throw new Error(result?.reason||"O servidor não confirmou o complemento.");
+      setCertificateComplement(null);
+      showToast("Complemento lançado em Contas a pagar.");
+    }catch(error){showToast(error?.message||"Não foi possível gerar o complemento.","error");}
+    finally{setSavingClosing(false);}
+  };
+
   const reopenFortnight=async()=>{
     if(!isCompanyScope){showToast('Selecione Todos e Todas as obras para reabrir a quinzena da empresa.','error');return;}
     if(!reopenReason.trim()){showToast("Informe o motivo da reabertura.","error");return;}
@@ -866,7 +886,9 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
           {label:"Funcionários",value:rows.length,detail:filterObra==="all"?"Todas as obras":obraName(filterObra)},
           {label:"Pagamento",value:paymentDateLabel,detail:paymentObs,color:paymentInfo.adjusted?C.orange:undefined},
         ]}
-        actions={<>{/* O fechamento é a ação que encerra a tela: o topo leva até ele e diz o que falta. */}{canManageClosing&&!closedTitles.length&&<Btn v="primary" onClick={()=>document.getElementById('folha-fechamento')?.scrollIntoView({behavior:'smooth',block:'start'})}>{closingBlockers.length?`Ir ao fechamento · ${contar(closingBlockers.length,"bloqueio","bloqueios")}`:"Ir ao fechamento"}</Btn>}{canReview&&<Btn v="secondary" onClick={()=>changePayrollView('readiness')}>Organizar pendências do RH</Btn>}{canOpenPoint&&pendenciasRelatorio.length>0&&<Btn v="secondary" onClick={openPointForPayroll}>Revisar ponto</Btn>}</>}
+        actions={<>{/* O fechamento é a ação que encerra a tela: o topo leva até ele e diz o que falta. */}{canManageClosing&&!closedTitles.length&&<Btn v="primary" onClick={()=>missingCertificates.length&&shouldCheckCertificates
+          ?setClosingModal("certificates")
+          :document.getElementById('folha-fechamento')?.scrollIntoView({behavior:'smooth',block:'start'})}>{closingBlockers.length?`Ir ao fechamento · ${contar(closingBlockers.length,"bloqueio","bloqueios")}`:"Ir ao fechamento"}</Btn>}{canReview&&<Btn v="secondary" onClick={()=>changePayrollView('readiness')}>Organizar pendências do RH</Btn>}{canOpenPoint&&pendenciasRelatorio.length>0&&<Btn v="secondary" onClick={openPointForPayroll}>Revisar ponto</Btn>}</>}
       />
       <TaskDisclosure enabled={!isDesktop} summary={`Competência e escopo · ${periodLabel} · ${reportScope}`}>
       <section className="payroll-controls" aria-label="Competência e escopo da folha">
@@ -962,7 +984,13 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
             <p>{contar(closedTitles.length,"pagamento","pagamentos")} · {fmt(closedTotal)} · vencimento {fmtDateFull(closedTitles[0].vencimento)} · fechada por {closedTitles[0].fechadoFolhaPor||"—"} em {fmtDate(String(closedTitles[0].fechadoFolhaEm||"").slice(0,10))}.</p>
             <p>Os pagamentos estão em contas a pagar e são baixados pela conciliação do extrato.</p>
             {waiveDelayDeduction&&<p>Quinzena fechada sem desconto por atraso para diaristas.</p>}
-            {closingDivergences.length>0&&<p role="alert" style={{color:"var(--arcd-danger-text)"}}><Ic n="alert"/> O ponto mudou depois do fechamento para {contar(closingDivergences.length,"funcionário","funcionários")}. Reabra a quinzena para refazer os pagamentos.</p>}
+            {closingDivergences.length>0&&<p role="alert" style={{color:"var(--arcd-danger-text)"}}><Ic n="alert"/> O ponto mudou depois do fechamento para {contar(closingDivergences.length,"funcionário","funcionários")}. Confira os ajustes antes de gerar novos pagamentos.</p>}
+            {certificateComplements.length>0&&<TaskDisclosure summary="Atestados com diferença a pagar">
+              <ul>{certificateComplements.map(item=><li key={item.employeeId}>
+                <span>{item.name} · {item.dates.map(fmtDate).join(", ")} · {fmt(item.value)}</span>{" "}
+                <Btn v="secondary" disabled={savingClosing} onClick={()=>setCertificateComplement(item)}>Gerar complemento</Btn>
+              </li>)}</ul>
+            </TaskDisclosure>}
             {canManageClosing&&waiveDelayDeduction&&delayWaiverUnavailable&&<p>{delayWaiverUnavailable}</p>}
             {canManageClosing&&<Btn v="ghost" disabled={!isCompanyScope||(waiveDelayDeduction&&Boolean(delayWaiverUnavailable))} onClick={()=>setClosingModal("reopen")}>Reabrir quinzena</Btn>}
           </>:<>
@@ -970,10 +998,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
             <p>Fechamento da empresa (Todos). Inclui os dois grupos; exige Todos e Todas as obras.</p>
             <p>Fechar transforma o líquido de cada funcionário em um pagamento a fazer, dividido por obra, com vencimento em {paymentDateLabel}.</p>
             {closingBlockers.map(reason=><p key={reason} style={{color:"var(--arcd-danger-text)"}}><Ic n="alert"/> {reason}</p>)}
-            {!!missingCertificates.length&&shouldCheckCertificates&&<TaskDisclosure summary="Ver atestados pendentes">
-              <ul>{missingCertificates.map(item=><li key={`${item.employeeId}:${item.date}`}>{item.name} · {fmtDateFull(item.date)}</li>)}</ul>
-              {canOpenPoint&&<Btn v="secondary" onClick={openPointForPayroll}>Revisar ponto</Btn>}
-            </TaskDisclosure>}
+            {missingCertificates.length>0&&shouldCheckCertificates&&<Btn v="secondary" onClick={()=>setClosingModal("certificates")}>Ver atestados pendentes</Btn>}
             {shouldCheckCertificates&&certificateResult&&certificateIssue&&<Btn v="secondary" onClick={()=>setCertificateRefresh(value=>value+1)}>Conferir anexos novamente</Btn>}
             {canManageClosing&&<Btn v="primary" disabled={closingBlockers.length>0||!rows.some(r=>r.net>0)} onClick={()=>setClosingModal("close")}><Ic n="check"/> Fechar quinzena</Btn>}
           </>}
@@ -1154,15 +1179,35 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
           </div>
         </Modal>
       )}
+      {closingModal==="certificates"&&shouldCheckCertificates&&<Modal title="Atestados sem anexo" onClose={()=>setClosingModal("")}>
+        <div className="payroll-review">
+          <p>Antes de fechar, anexe os atestados recebidos. Para cada atestado que ainda não chegou, registre Falta na Gestão do ponto.</p>
+          <ul>{missingCertificates.map(item=><li key={`${item.employeeId}:${item.date}`}>{item.name} · {fmtDateFull(item.date)}</li>)}</ul>
+          <div className="payroll-review__actions">
+            {canOpenPoint&&<Btn v="primary" onClick={()=>{setClosingModal("");openPointForPayroll();}}>Revisar ponto</Btn>}
+            <Btn v="secondary" onClick={()=>setClosingModal("")}>Voltar à Folha</Btn>
+          </div>
+        </div>
+      </Modal>}
+      {certificateComplement&&isCompanyScope&&canManageClosing&&<Modal title="Gerar complemento de atestado" onClose={()=>{if(!savingClosing)setCertificateComplement(null);}}>
+        <div className="payroll-review">
+          <p><strong>{certificateComplement.name}</strong> · {certificateComplement.dates.map(date=>fmtDateFull(date)).join(", ")}</p>
+          <p>Diferença prevista de <strong>{fmt(certificateComplement.value)}</strong>. O ERP recalcula o valor antes de criar o título em Contas a pagar.</p>
+          <div className="payroll-review__actions">
+            <Btn v="primary" disabled={savingClosing} onClick={issueCertificateComplement}>{savingClosing?"Gerando…":"Gerar complemento"}</Btn>
+            <Btn v="secondary" disabled={savingClosing} onClick={()=>setCertificateComplement(null)}>Cancelar</Btn>
+          </div>
+        </div>
+      </Modal>}
       {closingModal==="close"&&(
         <Modal title={`Fechar ${periodLabel}`} onClose={()=>setClosingModal("")}>
           <div className="payroll-review">
             <p>Serão criados <b>{contar(rows.filter(r=>r.net>0).length,"pagamento","pagamentos")}</b>, total de <b>{fmt(T.net)}</b>, com vencimento em <b>{paymentDateLabel}</b>.</p>
             <p>Construtora: {fmt(responsabilidadeFolha.totals.builder)} · Obras por administração: {fmt(responsabilidadeFolha.totals.administrationWorks)}.</p>
             <p>{waiveDelayDeduction?"Os atrasos dos diaristas não serão descontados nesta quinzena.":"Os descontos por atraso dos diaristas serão aplicados nesta quinzena."}</p>
-            <p className="payroll-review__help">Depois de fechada, a quinzena só muda reabrindo, com motivo, e só enquanto nenhum pagamento tiver sido conciliado.</p>
+            <p className="payroll-review__help">Para refazer a quinzena inteira, informe um motivo na reabertura. Um atestado recebido depois do fechamento pode gerar somente a diferença a pagar.</p>
             <div className="payroll-review__actions">
-              <Btn v="primary" disabled={savingClosing||Boolean(certificateIssue)} onClick={closeFortnight}><Ic n="check"/>{savingClosing?" Fechando…":" Confirmar fechamento"}</Btn>
+              <Btn v="primary" disabled={savingClosing||closingBlockers.length>0} onClick={closeFortnight}><Ic n="check"/>{savingClosing?" Fechando…":" Confirmar fechamento"}</Btn>
               <Btn v="ghost" onClick={()=>setClosingModal("")}>Cancelar</Btn>
             </div>
           </div>

@@ -60,6 +60,22 @@ describe("FIN 9.6 — custo e rateio do ponto arquivado",()=>{
     expect(summary.byDate["2026-07-10"].o2).toBeUndefined();
   });
 
+  it("preserva a data do desvínculo ao reconstruir um arquivo antigo",()=>{
+    const before="2026-11-06",after="2026-11-09";
+    const employee={id:"e1",obra:"",lastObra:"ultima",dailyRate:100};
+    const snapshot={id:"e1",obra:"",obraHistory:[],dailyRate:100};
+    const archive={meta:{archivedAt:"2026-11-30T14:00:00Z"},
+      employeesSnapshot:[snapshot],attendance:{e1:{[before]:{status:"P"},[after]:{status:"P"}}}};
+    const transfer={type:"transfer",empId:"e1",date:after,fromId:"anterior",toId:"",to:"Sem obra"};
+    for(const [source,options] of [[archive,{changeLog:[transfer]}],[{...archive,transfers:[transfer]},{}]]){
+      const cost=normalizeArchivedCosts(summarizeArchivedCosts(source,{},[employee],[],options));
+      expect(cost.byDate).toEqual({
+        [before]:{anterior:{laborCost:100,benefitCost:0}},
+        [after]:{"":{laborCost:100,benefitCost:0}},
+      });
+    }
+  });
+
   it("normalização preserva somente alocações válidas",()=>{
     expect(normalizeArchivedCosts({
       byDate:{"2026-07-10":{o1:{laborCost:0,benefitCost:10}}},
@@ -72,7 +88,7 @@ describe("FIN 9.6 — custo e rateio do ponto arquivado",()=>{
       },
     })).toEqual({
       byDate:{"2026-07-10":{o1:{laborCost:0,benefitCost:10}}},
-      cltAllocationByDate:{"2026-07-10":{e1:{obraId:"o1",status:"P"}}},
+      cltAllocationByDate:{"2026-07-10":{e1:{obraId:"o1",status:"P"},e2:{obraId:"",status:"P"}}},
     });
   });
 });

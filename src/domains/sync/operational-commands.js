@@ -447,7 +447,7 @@ export const applyOperationalCommand=(data,command)=>{
   }
   const payrollClosingResult=applyPayrollClosingCommand(data,command,now);
   if(payrollClosingResult){
-    if(!payrollClosingResult.ok)return payrollClosingResult;
+    if(!payrollClosingResult.ok||payrollClosingResult.idempotent)return payrollClosingResult;
     return {ok:true,data:appendReceipt(payrollClosingResult.data,command,payrollClosingResult.entityId,now)};
   }
   const amendmentResult=applyAmendmentCommand(data,command,now);

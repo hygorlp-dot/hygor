@@ -1,9 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { unlinkedPayrollScenario } from "../src/fixtures/payroll-unlinked-work.js";
+import { unlinkedArchiveScenario, unlinkedPayrollScenario } from "../src/fixtures/payroll-unlinked-work.js";
 import { buildRequestedDreProjectionRows } from "./dre-projection.js";
 import { rebuildArchivedLaborCosts } from "./financial-archived-costs-source.js";
 import { archivedCltScenario } from "../src/fixtures/archived-clt.js";
 import { payrollDelayWaiverScenario, waivedDelayPayrollTitle } from "../src/fixtures/payroll-delay-waiver.js";
+
+it("mantém R$ 200 no DRE após arquivar um ponto com desvínculo",()=>{
+  const {live,archived,archiveRows}=unlinkedArchiveScenario();
+  for(const data of [live,rebuildArchivedLaborCosts({data:archived,archiveRows}).data]){
+    const [old,base,company]=buildRequestedDreProjectionRows(data,
+      ["old","base","empresa"].map(scope=>({year:2026,month:10,period:"q1",scope})));
+    expect(old.payload.moData.laborCost).toBe(100);
+    expect(base.payload.moData.laborCost).toBe(0);
+    expect(company.payload.laborCost).toBe(200);
+  }
+});
 
 it("preserva R$ 200 de mão de obra sem lotação no consolidado e no DRE empresarial",()=>{
   const data=unlinkedPayrollScenario();

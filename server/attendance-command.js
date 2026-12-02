@@ -146,6 +146,11 @@ const validatePatch=({data,user,patch,now})=>{
   if(!unlocked.ok)return unlocked;
   const normalized=normalizeSubmittedRecord({input:patch.record,current:currentRecord,obraId});
   if(!normalized.ok)return normalized;
+  if(normalized.record){
+    const previous=normalizeAttendanceRecord(currentRecord);
+    if(normalized.record.status==="AT"&&previous?.status==="F")normalized.record.certificateCorrectionAt=now;
+    if(normalized.record.status!=="AT")delete normalized.record.certificateCorrectionAt;
+  }
   return {ok:true,employeeId,date,employee,obraId,currentRecord,record:normalized.record};
 };
 

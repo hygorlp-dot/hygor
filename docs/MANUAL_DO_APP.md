@@ -467,9 +467,10 @@ Escolha o grupo, a competência e a obra. A aba Administrativo inclui engenheiro
 3. Em Holerites CLT, escolha uma pessoa do grupo. Confirme o descarte se houver edição não salva antes de trocar de grupo.
 4. Para fechar ou reabrir a quinzena da empresa inteira, escolha Todos e Todas as obras e revise as pendências.
 5. Depois que um funcionário fica sem obra em Equipes, os dias sem ponto aparecem em Todas as obras. Confira essas pendências nesse recorte antes do fechamento.
-6. Em Fechamento da quinzena, abra Ver atestados pendentes para conferir os nomes e as datas. Anexe as imagens no ponto e use Conferir anexos novamente. O ERP libera o fechamento quando todos os atestados tiverem imagem e as demais pendências forem resolvidas.
-7. Use Revisar ponto para abrir Gestão do ponto com a mesma obra, o mesmo mês, ciclo e grupo. Use Voltar a Folha para voltar com a consulta preservada.
-8. No celular, Buscar funcionário na folha consulta todo o recorte em páginas de até seis pessoas. Abra Indicadores da área para consultar os totais e Pendências para conferir para ver a lista de alertas da quinzena, quando houver.
+6. Em Fechamento da quinzena, use Ver atestados pendentes para abrir o aviso com os nomes e as datas. Na Gestão do ponto, anexe os atestados recebidos ou registre Falta (F) quando o atestado ainda não chegou. Volte à Folha e use Conferir anexos novamente. Resolva também os dias sem ponto antes de fechar.
+7. Se o atestado chegar depois do fechamento, troque Falta (F) por Atestado (AT) na data correta e anexe a imagem. Na Folha fechada, selecione Todos e Todas as obras, abra Atestados com diferença a pagar e use Gerar complemento. Confira o funcionário, as datas e o valor. O novo título registra somente a diferença em Contas a pagar e preserva as conciliações anteriores.
+8. Use Revisar ponto para abrir Gestão do ponto com a mesma obra, o mesmo mês, ciclo e grupo. Use Voltar a Folha para voltar com a consulta preservada.
+9. No celular, Buscar funcionário na folha consulta todo o recorte em páginas de até seis pessoas. Abra Indicadores da área para consultar os totais e Pendências para conferir para ver a lista de alertas da quinzena, quando houver.
 
 ### Como conferir se deu certo
 
@@ -496,9 +497,10 @@ Escolha o grupo, a competência e a obra. A aba Administrativo inclui engenheiro
 3. Em Holerites CLT, escolha uma pessoa do grupo. Confirme o descarte se houver edição não salva antes de trocar de grupo.
 4. Para fechar ou reabrir a quinzena da empresa inteira, escolha Todos e Todas as obras e revise as pendências.
 5. Depois que um funcionário fica sem obra em Equipes, os dias sem ponto aparecem em Todas as obras. Confira essas pendências nesse recorte antes do fechamento.
-6. Em Fechamento da quinzena, abra Ver atestados pendentes para conferir os nomes e as datas. Anexe as imagens no ponto e use Conferir anexos novamente. O ERP libera o fechamento quando todos os atestados tiverem imagem e as demais pendências forem resolvidas.
-7. Use Revisar ponto para abrir Gestão do ponto com a mesma obra, o mesmo mês, ciclo e grupo. Use Voltar a Folha para voltar com a consulta preservada.
-8. No celular, Buscar funcionário na folha consulta todo o recorte em páginas de até seis pessoas. Abra Indicadores da área para consultar os totais e Pendências para conferir para ver a lista de alertas da quinzena, quando houver.
+6. Em Fechamento da quinzena, use Ver atestados pendentes para abrir o aviso com os nomes e as datas. Na Gestão do ponto, anexe os atestados recebidos ou registre Falta (F) quando o atestado ainda não chegou. Volte à Folha e use Conferir anexos novamente. Resolva também os dias sem ponto antes de fechar.
+7. Se o atestado chegar depois do fechamento, troque Falta (F) por Atestado (AT) na data correta e anexe a imagem. Na Folha fechada, selecione Todos e Todas as obras, abra Atestados com diferença a pagar e use Gerar complemento. Confira o funcionário, as datas e o valor. O novo título registra somente a diferença em Contas a pagar e preserva as conciliações anteriores.
+8. Use Revisar ponto para abrir Gestão do ponto com a mesma obra, o mesmo mês, ciclo e grupo. Use Voltar a Folha para voltar com a consulta preservada.
+9. No celular, Buscar funcionário na folha consulta todo o recorte em páginas de até seis pessoas. Abra Indicadores da área para consultar os totais e Pendências para conferir para ver a lista de alertas da quinzena, quando houver.
 
 ### Como conferir se deu certo
 
@@ -1520,9 +1522,10 @@ Escolha Pessoal de obra, Administrativo ou Todos e selecione a competência, ist
 5. Use Gerar PDF para consultar a seção Composição do valor bruto ou Exportar Excel para abrir a aba Composição do bruto. Os dois mostram as datas dos atestados e os valores no recorte escolhido.
 6. Confira o líquido em Composição do pagamento. Selecione Todos e Todas as obras, abra Fechamento da quinzena, use Fechar quinzena e revise os valores em Confirmar fechamento.
 7. Depois que um funcionário fica sem obra em Equipes, os dias sem ponto aparecem em Todas as obras. Confira essas pendências nesse recorte antes do fechamento.
-8. Em Fechamento da quinzena, abra Ver atestados pendentes para conferir os nomes e as datas. Anexe as imagens no ponto e use Conferir anexos novamente. O ERP libera o fechamento quando todos os atestados tiverem imagem e as demais pendências forem resolvidas.
-9. Use Revisar ponto para abrir Gestão do ponto com a mesma obra, o mesmo mês, ciclo e grupo. Use Voltar a Folha para voltar com a consulta preservada.
-10. No celular, Buscar funcionário na folha consulta todo o recorte em páginas de até seis pessoas. Abra Indicadores da área para consultar os totais e Pendências para conferir para ver a lista de alertas da quinzena, quando houver.
+8. Em Fechamento da quinzena, use Ver atestados pendentes para abrir o aviso com os nomes e as datas. Na Gestão do ponto, anexe os atestados recebidos ou registre Falta (F) quando o atestado ainda não chegou. Volte à Folha e use Conferir anexos novamente. Resolva também os dias sem ponto antes de fechar.
+9. Se o atestado chegar depois do fechamento, troque Falta (F) por Atestado (AT) na data correta e anexe a imagem. Na Folha fechada, selecione Todos e Todas as obras, abra Atestados com diferença a pagar e use Gerar complemento. Confira o funcionário, as datas e o valor. O novo título registra somente a diferença em Contas a pagar e preserva as conciliações anteriores.
+10. Use Revisar ponto para abrir Gestão do ponto com a mesma obra, o mesmo mês, ciclo e grupo. Use Voltar a Folha para voltar com a consulta preservada.
+11. No celular, Buscar funcionário na folha consulta todo o recorte em páginas de até seis pessoas. Abra Indicadores da área para consultar os totais e Pendências para conferir para ver a lista de alertas da quinzena, quando houver.
 
 ### Como conferir se deu certo
 

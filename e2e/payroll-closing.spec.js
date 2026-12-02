@@ -89,9 +89,11 @@ test("Folha bloqueia o fechamento até a conferência do atestado pendente",asyn
   const close=closing.getByRole("button",{name:"Fechar quinzena"});
   await expect(close).toBeDisabled();
   await closing.getByText("Ver atestados pendentes",{exact:true}).click();
-  await expect(closing.getByText("Operário QA · 18/09/2026",{exact:true})).toBeVisible();
+  const warning=page.getByRole("dialog",{name:"Atestados sem anexo"});
+  await expect(warning.getByText(/QA .*18\/09\/2026/)).toBeVisible();
   expect(commands).toEqual([]);
-  await closing.screenshot({path:info.outputPath("folha-atestado-pendente.png")});
+  await warning.screenshot({path:info.outputPath("folha-atestado-pendente.png")});
+  await warning.getByRole("button",{name:/Voltar/}).click();
   attachCertificate();
   await closing.getByRole("button",{name:"Conferir anexos novamente"}).click();
   await expect(close).toBeEnabled();

@@ -29,7 +29,8 @@ export const rebuildArchivedLaborCosts=({
       continue;
     }
     archivedLaborCosts[item.quinzenaId]=normalizeArchivedCosts(
-      summarizeArchivedCosts(decodeAppData(row.value),data?.config,data?.employees,data?.titulosFolha),
+      summarizeArchivedCosts(decodeAppData(row.value),data?.config,data?.employees,data?.titulosFolha,
+        {changeLog:data?.changeLog,obras:data?.obras}),
     );
   }
 

@@ -137,6 +137,7 @@ export const OPERATIONAL_COMMAND_ROLES = {
   [OPERATIONAL_COMMAND.PAYROLL_ADVANCE_CANCELLED]:["admin","rh"],
   [OPERATIONAL_COMMAND.PAYROLL_FORTNIGHT_CLOSED]:["admin","rh"],
   [OPERATIONAL_COMMAND.PAYROLL_FORTNIGHT_REOPENED]:["admin","rh"],
+  [OPERATIONAL_COMMAND.PAYROLL_CERTIFICATE_COMPLEMENTED]:["admin","rh"],
   // Aditivo muda a receita do contrato: registra quem cuida do contrato;
   // registrar a decisão do cliente é do administrador.
   [OPERATIONAL_COMMAND.CONTRACT_AMENDMENT_SAVED]:["admin","engenheiro","financeiro"],

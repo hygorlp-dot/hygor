@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { unlinkedPayrollScenario } from "../../../fixtures/payroll-unlinked-work.js";
+import { unlinkedArchiveScenario, unlinkedPayrollScenario } from "../../../fixtures/payroll-unlinked-work.js";
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import Folha from './FolhaView';
@@ -28,6 +28,20 @@ it("mantém na conferência geral os dez dias sem ponto após desvínculo e remu
   expect(total()).toMatch(/200,00/);
   act(()=>{work.value="base";work.dispatchEvent(new Event("change",{bubbles:true}));});
   expect(checklist()).toContain("0 dias sem registro");
+  expect(total()).toMatch(/0,00/);
+});
+
+it("rateia os mesmos R$ 200 antes e depois do desvínculo no ponto restaurado",()=>{
+  vi.useFakeTimers();vi.setSystemTime(new Date(2026,10,20,12));
+  const {live}=unlinkedArchiveScenario();
+  container=document.createElement("div");document.body.append(container);root=createRoot(container);
+  act(()=>root.render(<Folha data={live} showToast={()=>{}}/>));
+  const total=()=>container.querySelector(".payroll-summary-strip__net strong").textContent;
+  expect(total()).toMatch(/200,00/);
+  const work=[...container.querySelectorAll("select")].find(select=>select.querySelector('option[value="old"]'));
+  act(()=>{work.value="old";work.dispatchEvent(new Event("change",{bubbles:true}));});
+  expect(total()).toMatch(/100,00/);
+  act(()=>{work.value="base";work.dispatchEvent(new Event("change",{bubbles:true}));});
   expect(total()).toMatch(/0,00/);
 });
 
@@ -97,10 +111,13 @@ it('lista atestados pendentes e só libera o fechamento depois de conferir as im
   container=document.createElement('div');document.body.append(container);root=createRoot(container);
   await act(async()=>root.render(<Folha data={data} currentUser={{id:'rh',role:'rh'}} showToast={()=>{}} dispatchCommand={dispatchCommand}/>));
   const button=name=>[...document.querySelectorAll('button')].find(item=>item.textContent.trim()===name);
-  act(()=>[...container.querySelectorAll("summary")].find(item=>item.textContent.includes("Ver atestados pendentes")).click());
-  expect([...container.querySelectorAll("li")].some(item=>item.textContent.includes(employee.name)&&item.textContent.includes("20/11/2026"))).toBe(true);
+  act(()=>[...container.querySelectorAll("button")].find(item=>item.textContent.includes("Ir ao fechamento")).click());
+  const warning=document.querySelector('[role="dialog"]');
+  expect(warning.textContent).toContain("Atestados sem anexo");
+  expect([...warning.querySelectorAll("li")].some(item=>item.textContent.includes(employee.name)&&item.textContent.includes("20/11/2026"))).toBe(true);
   expect(button('Fechar quinzena').disabled).toBe(true);
   expect(dispatchCommand).not.toHaveBeenCalled();
+  act(()=>button('Voltar à Folha').click());
   await act(async()=>button('Conferir anexos novamente').click());
   expect(button('Fechar quinzena').disabled).toBe(false);
 });

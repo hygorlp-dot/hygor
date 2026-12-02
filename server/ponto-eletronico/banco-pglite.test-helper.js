@@ -43,6 +43,11 @@ const ehJson = v => v !== null && typeof v === "object" && !(v instanceof Date);
 const comoPostgrest = linha => Object.fromEntries(Object.entries(linha).map(([k, v]) => [k, v instanceof Date ? v.toISOString() : v]));
 const ident = c => `"${String(c).replace(/"/g, "")}"`;
 
+const colunaFiltro = coluna => {
+  const jsonText = /^([a-z_]+)->>([a-zA-Z_]+)$/.exec(coluna);
+  return jsonText ? `${ident(jsonText[1])}->>'${jsonText[2]}'` : ident(coluna);
+};
+
 export function camadaSupabase(pg) {
   const arquivos = new Map();
   const consulta = tabela => {
@@ -89,7 +94,7 @@ export function camadaSupabase(pg) {
       gte(k, v) { filtros.push(`${ident(k)} >= ${p(v)}`); return b; },
       lte(k, v) { filtros.push(`${ident(k)} <= ${p(v)}`); return b; },
       is(k, v) { filtros.push(`${ident(k)} is ${v === null ? "null" : v ? "true" : "false"}`); return b; },
-      in(k, lista) { filtros.push(lista.length ? `${ident(k)} in (${lista.map(p).join(",")})` : "false"); return b; },
+      in(k, lista) { filtros.push(lista.length ? `${colunaFiltro(k)} in (${lista.map(p).join(",")})` : "false"); return b; },
       like(k, padrao) { filtros.push(`${ident(k)} like ${p(padrao)}`); return b; },
       range(de, ate) { limite = ate - de + 1; deslocamento = de; return b; },
       order(k, o = {}) { ordem.push(`${ident(k)} ${o.ascending === false ? "desc" : "asc"}`); return b; },

@@ -35,7 +35,9 @@ const employeeSnapshot=(stored,current={})=>({
 // - guarda também uma trilha mínima funcionário+data+obra+status, usada pelo
 //   motor mensal para manter o rateio histórico por obra depois que o ponto
 //   bruto sai do dataset principal.
-export const summarizeArchivedCosts = (archive, config = {}, currentEmployees = [], payrollTitles = []) => {
+export const summarizeArchivedCosts = (archive, config = {}, currentEmployees = [], payrollTitles = [], { changeLog=[], obras=[] } = {}) => {
+  const cutoff = String(archive?.meta?.archivedAt||"").slice(0,10);
+  const transfers = archive?.transfers ?? (changeLog||[]).filter(event=>!cutoff || event.date<=cutoff);
   const currentById=new Map((currentEmployees||[]).map(employee=>[String(employee?.id||""),employee]));
   const snapshots = new Map((archive?.employeesSnapshot || []).map(stored => {
     const id=String(stored?.id||"");
@@ -56,29 +58,18 @@ export const summarizeArchivedCosts = (archive, config = {}, currentEmployees = 
       if (!employedOn(employee, date)) continue;
       const record = typeof raw === "string" ? {status: raw} : (raw || {});
       const mode=remunerationModeOnDate(employee,date);
-      const workId = String(
-        record.obraId
-        ||record.obra
-        ||resolveHistoricalEmployeeObraId({employee,date})
-        ||employee.obra
-        ||employee.obraId
-        ||""
-      );
+      const workId = String(record.obraId || record.obra
+        || resolveHistoricalEmployeeObraId({employee,date,transferEvents:transfers,obras}));
 
       if(mode==="clt"&&Number(employee.monthlySalary||0)>0){
-        if(workId){
-          cltAllocationByDate[date]={
-            ...(cltAllocationByDate[date]||{}),
-            [String(employeeId)]:{
-              obraId:workId,
-              status:String(record.status||""),
-            },
-          };
-        }
+        cltAllocationByDate[date]={
+          ...(cltAllocationByDate[date]||{}),
+          [String(employeeId)]:{obraId:workId,status:String(record.status||"")},
+        };
         // O salário mensal não entra novamente aqui, mas VT/VR dependem do
         // ponto daquele dia e desapareceriam se o arquivo não os preservasse.
         const cost=calculateAttendanceDayCost({employee,record,config});
-        if(cost.benefitCost>0&&workId){
+        if(cost.benefitCost>0){
           const previous=byDate[date]?.[workId]||{laborCost:0,benefitCost:0};
           byDate[date]={
             ...(byDate[date]||{}),
@@ -95,7 +86,7 @@ export const summarizeArchivedCosts = (archive, config = {}, currentEmployees = 
         employee,record,config,waiveDelayDeduction:mode==="daily" && datesWithoutDelayDeduction.has(date),
       });
       const factor = cost.factor;
-      if (!factor || !workId) continue;
+      if (!factor) continue;
       const charges = cost.laborCost * laborChargeFactor(mode, config);
       const previous = byDate[date]?.[workId] || {laborCost: 0, benefitCost: 0};
       byDate[date] = {
@@ -115,7 +106,6 @@ export const normalizeArchivedCosts = summary => {
   for (const [date, works] of Object.entries(summary?.byDate || {})) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
     for (const [workId, cost] of Object.entries(works || {})) {
-      if (!workId) continue;
       byDate[date] = {
         ...(byDate[date] || {}),
         [String(workId)]: {
@@ -131,7 +121,7 @@ export const normalizeArchivedCosts = summary => {
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date))continue;
     for(const [employeeId,allocation] of Object.entries(employees||{})){
       const obraId=String(allocation?.obraId||"");
-      if(!employeeId||!obraId)continue;
+      if(!employeeId||typeof allocation?.obraId!=="string")continue;
       cltAllocationByDate[date]={
         ...(cltAllocationByDate[date]||{}),
         [String(employeeId)]:{

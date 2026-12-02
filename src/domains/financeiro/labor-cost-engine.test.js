@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { unlinkedPayrollScenario } from "../../fixtures/payroll-unlinked-work.js";
+import { unlinkedArchiveScenario, unlinkedPayrollScenario } from "../../fixtures/payroll-unlinked-work.js";
 import { createLaborCostEngine } from "./labor-cost-engine.js";
 import { archivedCltScenario } from "../../fixtures/archived-clt.js";
 import { payrollDelayWaiverScenario, waivedDelayPayrollTitle } from "../../fixtures/payroll-delay-waiver.js";
@@ -16,6 +16,19 @@ const dependencies = overrides => ({
 });
 
 describe("motor financeiro de mão de obra", () => {
+  it("preserva os mesmos R$ 200 no arquivo, com a parte posterior ao desvínculo sem obra",()=>{
+    const {live,archived,archiveRows}=unlinkedArchiveScenario();
+    const historical=rebuildArchivedLaborCosts({data:archived,archiveRows}).data;
+    const engine=createLaborCostEngine({getPayrollHolidays,getHolidayPayRule,getAttendance:getAtt,
+      isEmployeeEmployedOnDate,isWeekdayIso:prIsWeekdayIso});
+    const days=getQ(2026,10).q1;
+    for(const data of [live,historical]){
+      expect(engine.calculateWorkLaborCost(data,"old",days).laborCost).toBe(100);
+      expect(engine.calculateWorkLaborCost(data,"",days).laborCost).toBe(100);
+      expect(engine.calculateWorkLaborCost(data,"base",days).laborCost).toBe(0);
+    }
+  });
+
   it("mantém os R$ 200 do feriado sem obra quando a última obra ficou no cadastro após o desvínculo",()=>{
     const data=unlinkedPayrollScenario();
     const engine=createLaborCostEngine({getPayrollHolidays,getHolidayPayRule,getAttendance:getAtt,

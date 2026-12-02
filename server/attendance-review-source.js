@@ -18,6 +18,7 @@ export async function readFreshAttendance(transaction, company, fallback) {
     sources.push(withAttendanceSyncedAt(value.attendance,value.attendanceSyncedAt));
   }
   return {employees:core.employees || fallback.employees, obras:core.obras || fallback.obras,
+    changeLog:core.changeLog || fallback.changeLog,
     quinzenasArquivadas:core.quinzenasArquivadas || {}, attendance:mergeAttendanceObjects(...sources)};
 }
 

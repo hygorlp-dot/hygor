@@ -10,12 +10,18 @@
 // reconhecido pelo ponto (payrollCostRecognizedByAttendance no ledger).
 import { isCompetenceInClosedPeriod, isDateInClosedPeriod } from "../financeiro/workflows.js";
 import { totalLiquidadoFolha } from "../conciliacao/payroll.js";
-import { getQ } from "./attendance-engine.js";
+import { getAtt, getPayrollHolidays, getQ, isEmployeeEmployedOnDate, prIsWeekdayIso } from "./attendance-engine.js";
+import { isValidAttendanceStatus } from "./attendance-status.js";
+import { remunerationModeOnDate } from "../rh/remuneration-mode.js";
 import { hasWaivedDelayDeduction } from "./payroll.js";
+import { payrollRowCalculator } from "./payroll-rows.js";
+import { resolveHistoricalEmployeeObraId } from "./permissions.js";
+import { payrollPayerForWork } from "./payroll-responsibility.js";
 
 export const PAYROLL_CLOSING_COMMAND = Object.freeze({
   PAYROLL_FORTNIGHT_CLOSED:"QUINZENA_FOLHA_FECHADA",
   PAYROLL_FORTNIGHT_REOPENED:"QUINZENA_FOLHA_REABERTA",
+  PAYROLL_CERTIFICATE_COMPLEMENTED:"FOLHA_ATESTADO_COMPLEMENTADO",
 });
 
 export const PAYROLL_CLOSING_COMMAND_TYPES = new Set(Object.values(PAYROLL_CLOSING_COMMAND));
@@ -79,7 +85,11 @@ export const buildPayrollTitles=({
 // adiantamento ou feriado alterados depois do fechamento).
 export const payrollClosingDivergences=(titles=[],rows=[])=>{
   const current=new Map(rows.map(row=>[String(row.id),toCents(row.net)]));
-  const closed=new Map(titles.map(title=>[String(title.employeeId),toCents(title.liquido)]));
+  const closed=new Map();
+  for(const title of titles){
+    const id=String(title.employeeId);
+    closed.set(id,(closed.get(id)||0)+toCents(title.liquido));
+  }
   const ids=new Set([...current.keys(),...closed.keys()]);
   return [...ids].map(employeeId=>({
     employeeId,fechadoCents:closed.get(employeeId)||0,atualCents:current.get(employeeId)||0,
@@ -97,6 +107,26 @@ export const payrollClosingBlockers=({pendencias=[],rows=[]}={})=>{
   if(semPix.length)blockers.push(`${semPix.length} ${semPix.length===1?"funcionário":"funcionários"} com valor a receber e sem chave PIX.`);
   return blockers;
 };
+
+export const payrollExpectedDates = (employee, days, holidays, today) =>
+  days.filter(date=>date<=today && isEmployeeEmployedOnDate(employee,date)
+    && !holidays.includes(date) && remunerationModeOnDate(employee,date)==="daily");
+
+export const payrollMissingDates = (data, employee, expected) =>
+  expected.filter(date=>!isValidAttendanceStatus(getAtt(data,employee.id,date)?.status));
+
+export function payrollMissingEmployees(data, days, today) {
+  const holidays = [...new Set(days.map(date=>Number(date.slice(0,4))))]
+    .flatMap(year=>getPayrollHolidays(data,year));
+  const weekdays = days.filter(prIsWeekdayIso);
+  return (data.employees||[]).filter(employee=>employee.active!==false
+    || (employee.endDate && employee.endDate>=weekdays[0])
+    || weekdays.some(date=>{
+      const record=getAtt(data,employee.id,date);
+      return record?.status || record?.ot || record?.note;
+    })).filter(employee=>payrollMissingDates(data,employee,
+      payrollExpectedDates(employee,weekdays,holidays,today)).length>0).length;
+}
 
 export const payrollClosingCommandObraId=()=>"";
 
@@ -155,6 +185,91 @@ const closeFortnight=(data,command,now)=>{
   return {ok:true,entityId:closingId,data:{...data,titulosFolha:[...(data.titulosFolha||[]),...normalized]}};
 };
 
+const datesForPeriod = periodKey => {
+  if(!isPayrollPeriodKey(periodKey))return [];
+  const [year,month,cycle]=periodKey.split("-");
+  return getQ(Number(year),Number(month)-1)[cycle.toLowerCase()];
+};
+
+function calculateCertificateDifference(data, employee, periodKey, titles, selectedDates, candidates) {
+  const period=datesForPeriod(periodKey);
+  const days=period.filter(prIsWeekdayIso);
+  const holidays=[...new Set(period.map(date=>Number(date.slice(0,4))))].flatMap(year=>getPayrollHolidays(data,year));
+  const options={days,diasCiclo:period,holidaysInPeriod:days.filter(date=>holidays.includes(date)),paymentHolidays:holidays,
+    waiveDelayDeduction:titles.some(hasWaivedDelayDeduction),q:periodKey.at(-1),unionPeriodKey:periodKey,
+    getEmpObraIdOnDate:(person,date)=>resolveHistoricalEmployeeObraId({employee:person,date,
+      transferEvents:data.changeLog,obras:data.obras})};
+  const previousAttendance={...data.attendance?.[employee.id]};
+  for(const date of candidates)previousAttendance[date]={...getAtt(data,employee.id,date),status:"F"};
+  const calc=records=>payrollRowCalculator({...data,attendance:{...data.attendance,[employee.id]:records}},options)(employee);
+  const before=calc(previousAttendance);
+  const after=calc({...previousAttendance,...Object.fromEntries(selectedDates.map(date=>[date,getAtt(data,employee.id,date)]))});
+  const booked=titles.filter(title=>String(title.employeeId)===String(employee.id))
+    .reduce((sum,title)=>sum+toCents(title.liquido),0);
+  const cents=Math.max(0,Math.min(toCents(after.net)-toCents(before.net),toCents(after.net)-booked));
+  const previousWorks=new Map(before.obrasPorDia.map(work=>[work.obraId,toCents(work.netObra)]));
+  return {cents, row:{...after,net:cents/100,gross:Math.max(0,after.gross-before.gross),
+    vt:Math.max(0,after.vt-before.vt),vr:Math.max(0,after.vr-before.vr),advances:0,
+    unionDue:Math.max(0,after.unionDue-before.unionDue),
+    obrasPorDia:after.obrasPorDia.map(work=>({...work,
+      netObra:Math.max(0,toCents(work.netObra)-(previousWorks.get(work.obraId)||0))/100,
+    })).filter(work=>work.netObra>0),
+  }};
+}
+
+function uncreditedCertificateDates(data,employee,period,titles) {
+  const closedAt=titles.find(title=>!title.complementoAtestadoDatas)?.fechadoFolhaEm;
+  if(!closedAt)return [];
+  return period.filter(date=>{
+    const record=getAtt(data,employee.id,date);
+    return record?.status==="AT"&&record.certificateCorrectionAt>closedAt
+      && !titles.some(title=>String(title.employeeId)===String(employee.id)&&title.complementoAtestadoDatas?.includes(date));
+  });
+}
+
+export function payrollCertificateComplements(data,periodKey,titles) {
+  if(!titles.length||data.quinzenasArquivadas?.[periodKey])return [];
+  const period=datesForPeriod(periodKey);
+  return (data.employees||[]).flatMap(employee=>{
+    const pending=uncreditedCertificateDates(data,employee,period,titles);
+    if(!pending.length)return [];
+    const {cents}=calculateCertificateDifference(data,employee,periodKey,titles,pending,pending);
+    return cents>0?[{employeeId:String(employee.id),name:employee.name,dates:pending,value:cents/100}]:[];
+  });
+}
+
+const complementCertificate=(data,command,now)=>{
+  const {periodKey,dates,employeeId}=command.payload||{};
+  const period=datesForPeriod(periodKey);
+  if(!Array.isArray(dates)||!dates.length||new Set(dates).size!==dates.length||dates.some(date=>!period.includes(date))){
+    return fail("Confira as datas dos atestados da quinzena.");
+  }
+  if(data.quinzenasArquivadas?.[periodKey])return fail("Restaure o ponto arquivado antes de gerar o complemento.");
+  const titles=activePayrollTitlesForPeriod(data,periodKey);
+  if(!titles.length)return fail("A quinzena precisa estar fechada para gerar um complemento.");
+  const origin=titles.find(title=>!title.complementoAtestadoDatas)?.closingId;
+  if(!origin)return fail("O fechamento original da quinzena está indisponível.");
+  const id=`folha-atestado:${origin}:${employeeId}:${[...dates].sort().join(",")}`;
+  if(titles.some(title=>title.id===id))return {ok:true,idempotent:true,data,entityId:id};
+  const employee=(data.employees||[]).find(item=>String(item.id)===String(employeeId));
+  if(!employee)return fail("Funcionário não encontrado.");
+  const pending=uncreditedCertificateDates(data,employee,period,titles);
+  if(dates.some(date=>!pending.includes(date)))return fail("Confira as correções de falta para atestado no ponto antes de gerar o complemento.");
+  if(!String(employee.pixKey||"").trim())return fail("Cadastre a chave PIX do funcionário antes de gerar o complemento.");
+  const {cents,row}=calculateCertificateDifference(data,employee,periodKey,titles,dates,pending);
+  if(cents<=0||!row.obrasPorDia.length)return fail("O atestado não tem diferença líquida a pagar.");
+  const due=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Bahia",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(now));
+  if(isDateInClosedPeriod(data,due))return fail("O vencimento do complemento cai em período financeiro fechado.");
+  const [title]=buildPayrollTitles({rows:[row],closingId:id,periodKey,periodoInicio:period[0],
+    periodoFim:period.at(-1),vencimento:due,payerForWork:obraId=>
+      payrollPayerForWork((data.obras||[]).find(work=>work.id===obraId))});
+  return {ok:true,entityId:id,data:{...data,titulosFolha:[...(data.titulosFolha||[]),{
+    ...title,id,complementoAtestadoDatas:[...dates].sort(),waiveDelayDeduction:titles.some(hasWaivedDelayDeduction),
+    status:"em_aberto",liquidacoes:[],valorPago:0,saldo:cents/100,version:1,
+    fechadoFolhaEm:now,fechadoFolhaPorId:String(command.actorId||""),fechadoFolhaPor:String(command.actorName||""),
+  }]}};
+};
+
 const reopenFortnight=(data,command,now)=>{
   const payload=command.payload||{};
   const periodKey=String(payload.periodKey||"");
@@ -187,6 +302,7 @@ const reopenFortnight=(data,command,now)=>{
 
 export const applyPayrollClosingCommand=(data={},command={},now=new Date().toISOString())=>{
   if(!PAYROLL_CLOSING_COMMAND_TYPES.has(command.type))return null;
+  if(command.type===PAYROLL_CLOSING_COMMAND.PAYROLL_CERTIFICATE_COMPLEMENTED)return complementCertificate(data,command,now);
   return command.type===PAYROLL_CLOSING_COMMAND.PAYROLL_FORTNIGHT_CLOSED
     ? closeFortnight(data,command,now)
     : reopenFortnight(data,command,now);

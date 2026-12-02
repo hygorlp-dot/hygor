@@ -6,6 +6,7 @@ import {checkPayrollCertificates,payrollCertificateBlocker} from "./payroll-cert
 import {camadaSupabase,lerMigration,PAPEIS_SUPABASE} from "./ponto-eletronico/banco-pglite.test-helper.js";
 import {decodeAppData} from "./data-codec.js";
 import {PAYROLL_CLOSING_COMMAND} from "../src/domains/ponto/payroll-closing.js";
+import {buildFinancialLedger} from "../src/domains/financeiro/ledger.js";
 
 const fixture=vi.hoisted(()=>({db:null}));
 vi.mock("@supabase/supabase-js",()=>({createClient:()=>new Proxy({},{
@@ -96,6 +97,8 @@ it("confere também as datas de um arquivamento legado fora do calendário canô
 
 it("a API restringe as operações corporativas de Folha e arquivo do Ponto",async()=>{
   const pg=new PGlite({extensions:{pgcrypto}});
+  vi.useFakeTimers({toFake:["Date"]});
+  vi.setSystemTime(new Date("2026-12-02T15:00:00Z"));
   vi.stubEnv("SUPABASE_URL","https://fixture.invalid");
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY","fixture-service");
   vi.stubEnv("COMPANY_ID","arcd");
@@ -159,8 +162,13 @@ it("a API restringe as operações corporativas de Folha e arquivo do Ponto",asy
         }],
       },
     }};
-    for(const role of ["rh","admin"]){
-      await seed({role},{employees:[employee],obras:[{id:"obra",name:"Obra fictícia"}],attendance:{e:{[date]:{status:"P",obraId:"obra"}}}});
+    const oneDay={...employee,obra:"",lastObra:"obra",startDate:date,endDate:date};
+    await seed({role:"rh"},{employees:[oneDay],obras:[{id:"obra"}]});
+    const missingBefore=await snapshot();
+    expect(await requestApi(request)).toMatchObject({status:409,body:{error:expect.stringContaining("dia sem registro")}});
+    expect(await snapshot()).toEqual(missingBefore);
+    for(const [role,status] of [["rh","P"],["admin","F"]]){
+      await seed({role},{employees:[oneDay],obras:[{id:"obra",name:"Obra fictícia"}],attendance:{e:{[date]:{status,obraId:"obra"}}}});
       const before=await snapshot();
       expect(await requestApi(request)).toMatchObject({status:200,body:{ok:true}});
       const after=await snapshot();
@@ -169,8 +177,36 @@ it("a API restringe as operações corporativas de Folha e arquivo do Ponto",asy
       expect(await requestApi(request)).toMatchObject({status:200,body:{ok:true,idempotent:true}});
       expect(await snapshot()).toEqual(after);
     }
+
+    const paid={id:"pagamento-original",periodKey,closingId,employeeId:"e",liquido:100,
+      fechadoFolhaEm:"2026-11-30T15:00:00.000Z",status:"pago",valorPago:100,
+      liquidacoes:[{id:"liquidacao",valor:100,status:"ativo",data:"2026-12-01"}]};
+    await seed({role:"rh"},{employees:[{...employee,pixKey:"pix-teste",dailyRate:100,startDate:"2026-11-30",endDate:date}],
+      obras:[{id:"obra",name:"Obra de teste"}],titulosFolha:[paid],attendance:{e:{
+        "2026-11-30":{status:"P",obraId:"obra"},
+        [date]:{status:"AT",obraId:"obra",certificateCorrectionAt:"2026-12-02T14:00:00.000Z"},
+      }}});
+    const complement={action:"operational-command",command:{type:PAYROLL_CLOSING_COMMAND.PAYROLL_CERTIFICATE_COMPLEMENTED,
+      idempotencyKey:"folha-complemento-testado",payload:{periodKey,employeeId:"e",dates:[date]}}};
+    const withoutAttachment=await snapshot();
+    expect(await requestApi(complement)).toMatchObject({status:409,body:{error:expect.stringContaining("Anexe o atestado")}});
+    expect(await snapshot()).toEqual(withoutAttachment);
+    await pg.query("insert into company_app_data(company_id,key,value,updated_at) values ('arcd','rh_doc_teste',$1,now())",[
+      JSON.stringify({employeeId:"e",category:"leave",mime:"image/png",path:"teste.png",attendanceDate:date,attendanceWorkId:"obra"}),
+    ]);
+    expect(await requestApi(complement)).toMatchObject({status:200,body:{ok:true}});
+    const afterComplement=await snapshot();
+    const amended=decodeAppData(afterComplement.records.find(row=>row.key==="arced_ponto_v1").value);
+    expect(amended.titulosFolha).toMatchObject([paid,{liquido:100,saldo:100,status:"em_aberto",
+      complementoAtestadoDatas:[date],rateiosPorObra:[{obraId:"obra",valor:100}]}]);
+    const paymentEvent=buildFinancialLedger(amended).events.filter(event=>event.sourceId===amended.titulosFolha[1].id);
+    expect(paymentEvent.map(event=>[event.effect,event.amountCents])).toEqual([["payable_increase",10000]]);
+    expect(await requestApi({...complement,command:{...complement.command,idempotencyKey:"folha-complemento-outra-tentativa"}}))
+      .toMatchObject({status:200,body:{ok:true,idempotent:true}});
+    expect(await snapshot()).toEqual(afterComplement);
   }finally{
     await pg.close();
+    vi.useRealTimers();
     vi.unstubAllEnvs();
   }
 },30000);

@@ -1,5 +1,5 @@
 import {getQ} from "../src/domains/ponto/attendance-engine.js";
-import {isPayrollPeriodKey} from "../src/domains/ponto/payroll-closing.js";
+import {isPayrollPeriodKey,payrollMissingEmployees} from "../src/domains/ponto/payroll-closing.js";
 import {normalizeAttendanceRecord} from "../src/domains/ponto/records.js";
 import {resolveEmployeeAttendanceObraId} from "../src/domains/ponto/permissions.js";
 import {decodeAppData} from "./data-codec.js";
@@ -33,7 +33,7 @@ export function missingPayrollCertificates(data,days,documents){
   return missing.sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name,"pt-BR"));
 }
 
-export async function checkPayrollCertificates({data,periodKey,archiveDates=[],company,db,transaction}){
+export async function checkPayrollCertificates({data,periodKey,archiveDates=[],company,db,transaction,checkMissingDays=false,targetCertificate=null,now=new Date()}){
   const days=payrollCertificateDays(periodKey);
   if(!days.length)return {ok:false,status:400,error:"Quinzena inválida."};
   try{
@@ -54,8 +54,17 @@ export async function checkPayrollCertificates({data,periodKey,archiveDates=[],c
       }
       source={...data,attendance:mergeAttendanceObjects(data.attendance,archived.attendance)};
     }
+    if(checkMissingDays){
+      const today=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Bahia",year:"numeric",month:"2-digit",day:"2-digit"}).format(now);
+      const count=payrollMissingEmployees(source,days,today);
+      if(count)return {ok:false,status:409,error:count===1
+        ?"Há 1 funcionário com dia sem registro de ponto. Revise o ponto antes de fechar."
+        :`Há ${count} funcionários com dia sem registro de ponto. Revise o ponto antes de fechar.`};
+    }
     const checkedDays=[...new Set([...days,...archiveDates.filter(date=>typeof date==="string")])];
-    const missing=missingPayrollCertificates(source,checkedDays,[]);
+    const relevant=(missing)=>targetCertificate ? missing.filter(item=>
+      String(item.employeeId)===String(targetCertificate.employeeId)&&targetCertificate.dates?.includes(item.date)) : missing;
+    const missing=relevant(missingPayrollCertificates(source,checkedDays,[]));
     if(!missing.length)return {ok:true,missing};
     const dates=[...new Set(missing.map(item=>item.date))];
     const documents=[];
@@ -79,7 +88,7 @@ export async function checkPayrollCertificates({data,periodKey,archiveDates=[],c
         if(rows.length<pageSize)break;
       }
     }
-    return {ok:true,missing:missingPayrollCertificates(source,checkedDays,documents)};
+    return {ok:true,missing:relevant(missingPayrollCertificates(source,checkedDays,documents))};
   }catch{
     return {ok:false,status:503,error:"Não foi possível conferir os anexos dos atestados. Tente novamente."};
   }
