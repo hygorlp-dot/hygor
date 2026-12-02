@@ -1405,8 +1405,9 @@ Localize a pessoa. Acesso de RH ou administrador.
 2. Informe Último dia trabalhado e Tipo de desligamento. Use Confirmar desligamento; Cancelar não grava.
 3. Rever saída altera agendamentos; Ver saída consulta uma saída registrada.
 4. O nome abre a ficha. Confira Vínculo e desligamento no início. Ficha em PDF abre o documento; salve outras edições pelo cadastro.
-5. Na lista, confira o intervalo de resultados. Anterior e Próxima mostram até 12 registros por página; a busca considera toda a lista disponível, não só a página atual. Alterar o recorte volta à primeira página. Totais e relatórios continuam usando o conjunto completo.
-6. Use Pesquisar na equipe ou abra Filtros para escolher Pendências da equipe e Filtrar por lotação. As contagens por situação acompanham a busca e os filtros. Escolha Ativos, Agendados, Desligados, Arquivados ou Todas as situações para abrir a lista correspondente.
+5. Se o ERP já protegeu uma alteração pendente que afeta somente Equipamentos, confirme o desligamento na mesma sessão. A pendência pode ser consultada em Resolver salvamento. Se a pendência também afetar o cadastro ou o ponto, resolva-a antes de confirmar.
+6. Na lista, confira o intervalo de resultados. Anterior e Próxima mostram até 12 registros por página; a busca considera toda a lista disponível, não só a página atual. Alterar o recorte volta à primeira página. Totais e relatórios continuam usando o conjunto completo.
+7. Use Pesquisar na equipe ou abra Filtros para escolher Pendências da equipe e Filtrar por lotação. As contagens por situação acompanham a busca e os filtros. Escolha Ativos, Agendados, Desligados, Arquivados ou Todas as situações para abrir a lista correspondente.
 
 ### Como conferir se deu certo
 

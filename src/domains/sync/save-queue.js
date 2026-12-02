@@ -168,8 +168,26 @@ export const createSaveQueue = ({ save, capture, protect, release, onStorageErro
   };
 
   const canRetry=()=>!destroyed&&!inFlight&&!!pending&&state===SAVE_QUEUE_STATE.FAILED&&transientStatus(Number(lastFailure?.status||0));
+  const discard=({keepJournal=false}={})=>{
+    const abandoned=pending;
+    if(!keepJournal&&release&&abandoned?.protection)abandoned.protection.then(release).catch(onStorageError);
+    pending=null;attempts=0;lastFailure=null;retryScheduled=false;
+    if(retryTimer!=null){cancelSchedule(retryTimer);retryTimer=null;}
+    transition(SAVE_QUEUE_STATE.IDLE);settleWaiters();
+  };
   return {
     canRetry,
+    /** @param {(snapshot:Snapshot)=>boolean} canPark */
+    async parkProtectedFailure(canPark){
+      const entry=pending;
+      if(destroyed||inFlight||retryScheduled||state!==SAVE_QUEUE_STATE.FAILED||
+        !entry?.protection||!canPark(entry.snapshot))return false;
+      const receipt=await entry.protection.catch(()=>null);
+      if(!receipt||pending!==entry||state!==SAVE_QUEUE_STATE.FAILED||!canPark(entry.snapshot))return false;
+      discard({keepJournal:true});
+      return true;
+    },
+
     async protectPending(){if(!pending||inFlight||!protect)return false;pending.protection=remember(pending.snapshot);await pending.protection;return true;},
     /** @param {Snapshot} snapshot */
     enqueue(snapshot){
@@ -188,13 +206,7 @@ export const createSaveQueue = ({ save, capture, protect, release, onStorageErro
       transition(SAVE_QUEUE_STATE.IDLE);
       void flush();
     },
-    discard({keepJournal=false}={}){
-      const abandoned=pending;
-      if(!keepJournal&&release&&abandoned?.protection)abandoned.protection.then(release).catch(onStorageError);
-      pending=null;attempts=0;lastFailure=null;retryScheduled=false;
-      if(retryTimer!=null){cancelSchedule(retryTimer);retryTimer=null;}
-      transition(SAVE_QUEUE_STATE.IDLE);settleWaiters();
-    },
+    discard,
     destroy(){
       destroyed=true;pending=null;attempts=0;retryScheduled=false;
       if(retryTimer!=null){cancelSchedule(retryTimer);retryTimer=null;}
