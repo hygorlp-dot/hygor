@@ -1,3 +1,4 @@
+import {canReadMovementDocument,canDocumentMovement,movementDocumentTransaction} from '../src/domains/conciliacao/movement-documents.js';
 import {canApprovePayableInvoice,canRecordPayable} from '../src/domains/financeiro/payable-access.js';
 import {canManageCompanyPayroll} from '../src/domains/ponto/permissions.js';
 import {contractCommandScope,RECORD_COMMAND_TYPES} from '../src/domains/comercial/contracts/record-commands.js';
@@ -159,6 +160,12 @@ const operationalCommandObraId=(data={},command={})=>{
 };
 
 export const validateOperationalCommandScope=({user={},data={},command={}}={})=>{
+  if(command.type===OPERATIONAL_COMMAND.MOVEMENT_DOCUMENT_REGISTERED){
+    const transaction=movementDocumentTransaction(data,command.payload?.transactionId);
+    const profile=data.usuarios?.find(item=>item.id===user.id)||user;
+    const allowed=canReadMovementDocument({...user,d4ActionRestrictions:profile.d4ActionRestrictions},command.payload?.kind)&&canDocumentMovement(transaction);
+    return allowed?{ok:true}:{ok:false,error:'Seu perfil não pode registrar documentos neste movimento.'};
+  }
   if(command.type===OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_ISSUED&&command.payload?.monthlyClose===true&&
     (user.active===false||user.obraId||!["admin","financeiro"].includes(user.role)||!podeAcessarAba(user,"fin")||!podeAcessarAba(user,"conc")||!podeAcessarAba(user,"equip_fin"))){
     return {ok:false,error:"O fechamento mensal exige acesso ao Financeiro e à Conciliação sem restrição de obra."};

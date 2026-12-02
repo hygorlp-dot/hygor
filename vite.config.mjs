@@ -42,6 +42,8 @@ export default defineConfig(({mode})=>mergeConfig({
   // navegador (raiz do "não lê as tabelas" do ORSE em produção).
   worker: { format: "es" },
   build: {
+    // Reutiliza as regras equivalentes entre as telas e reduz o CSS total.
+    cssCodeSplit: false,
     // O navegador de produção não precisa receber 10+ MB de mapas contendo o
     // código-fonte completo. Previews e builds locais preservam os mapas para
     // diagnóstico; produção publica somente os artefatos executáveis.

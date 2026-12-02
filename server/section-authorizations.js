@@ -64,6 +64,7 @@ const CATALOG_SECTIONS=new Set([
 
 export const authorizeSectionChanges = (user = {}, sections = {}, {before,after}={}) => {
   const keys=Object.keys(sections || {}).filter(key=>key&&!key.startsWith("__"));
+  if(keys.includes('reconciliationDocuments'))return 'Registre documentos bancários pelo comando da Conciliação.';
   if(keys.includes('rentalInvoices')&&before&&after){
     const revised=state=>Object.fromEntries((state.rentalInvoices||[]).filter(item=>item.discountRevisions?.length)
       .map(item=>[item.id,[item.rentalId,item.workId,item.number,item.competence,item.issueDate,item.dueDate,item.chargeItemIds,

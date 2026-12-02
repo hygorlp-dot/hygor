@@ -667,3 +667,11 @@ HELP_GUIDES.push(guide('equip_monthly_close','Locações · Fechamento mensal',
 HELP_BY_ID.equip_monthly_close=HELP_GUIDES.at(-1);
 
 for(const stepGuide of HELP_GUIDES.filter(item=>item.tab==='equip'||item.id==='equip'))stepGuide.steps=stepGuide.steps.map(step=>step.replaceAll('Cobrança por obra','Cobrança por obra ou cliente'));
+
+HELP_GUIDES.push(guide('conc_documentos_movimento','Conciliação · Documentos do movimento',
+  'Guardar evidências e registrar a conferência de um movimento bancário.',
+  'Tenha o comprovante, o arquivo da nota ou o número da nota já cadastrada. O acesso segue o perfil do Financeiro.',
+  'Na linha do extrato, clique em Documentos do movimento.|Em O que registrar, escolha Comprovante ou Arquivo de nota fiscal. Selecione um PDF, JPEG ou PNG de até 3 MB e use Anexar arquivo.|Para usar um cadastro existente, escolha Nota fiscal vinculada, procure pelo número ou fornecedor e use Vincular nota fiscal.|Escolha Rubrica de conferência, escreva uma observação se desejar e use Rubricar conferência.|Confira seu nome, data e hora no Histórico de documentos e rubricas. Para anexos, use Preparar arquivo para abrir e depois Abrir arquivo protegido.',
+  'As evidências e as rubricas ficam no histórico do movimento. Uma alteração posterior no movimento fica indicada ao lado da rubrica.',
+  'O registro documental preserva a classificação, as baixas e o DRE.'));
+HELP_BY_ID.conc_documentos_movimento=HELP_GUIDES.find(item=>item.id==='conc_documentos_movimento');

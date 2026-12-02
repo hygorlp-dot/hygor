@@ -1,3 +1,4 @@
+import {handleMovementDocumentFile,verifyMovementFileProof} from '../server/reconciliation-document-files.js';
 import { authorizeFinancialCommand, authorizeOperationalCommand } from "../server/command-role-policy.js";
 import { resolveOperatorProfile } from "../server/operator-profile.js";
 import { canGenerateMissingDre, missingDrePlan, buildMissingDreRows } from "../server/missing-dre-projections.js";
@@ -1930,6 +1931,12 @@ async function handler(req, res) {
       });
       return res.status(result.status).json(result.body);
     }
+    if(action==='reconciliation-document-file'){
+      res.setHeader('Cache-Control','private, no-store');
+      const result=await handleMovementDocumentFile({data:atual,user:usuario,body:req.body,
+        company:currentCompany(),storage:db.storage,secret:SERVICE});
+      return res.status(result.status).json(result.body);
+    }
     if(action==='attendance-preview-punches'){
       if(!['admin','rh'].includes(usuario.role))return res.status(403).json({ok:false,error:'Somente RH e administrador podem sincronizar batidas.'});
       if(!validSyncRange(req.body))return res.status(400).json({ok:false,error:'Escolha um período válido de até 32 dias.'});
@@ -2076,6 +2083,12 @@ async function handler(req, res) {
       const scope=validateOperationalCommandScope({user:usuario,data:atual,command});
       if(!scope.ok)return res.status(scope.error.includes("vinculado")?400:403).json({error:scope.error});
 
+      if(command.type===OPERATIONAL_COMMAND.MOVEMENT_DOCUMENT_REGISTERED){
+        command.now=new Date().toISOString();
+        if(!verifyMovementFileProof({payload:command.payload,user:usuario,company:currentCompany(),secret:SERVICE})){
+          return res.status(400).json({ok:false,error:'O arquivo precisa ser enviado para este movimento.'});
+        }
+      }
       const persistenciaFinanceira=requiresFinancialOperationalPersistence(
         command.type,FINANCIAL_OPERATIONAL_COMMANDS,
       );
@@ -2596,7 +2609,7 @@ async function handler(req, res) {
       const input=prepareSectionSave(req.body||{},atual);
       if(!input.ok)return reply(400,{error:input.error});
       const {sections,baseSections,expectedUpdatedAt,keys:chaves}=input;
-      const commandOnlySections=["commercialContractRecords","commercialContractCompany","workFileCabinets","engineeringProjects","attendance","attendanceLocks","unlockRequests","dailyCheckDate","attendanceOperationReceipts","changeLog"];
+      const commandOnlySections=["commercialContractRecords","commercialContractCompany","workFileCabinets","engineeringProjects","attendance","attendanceLocks","unlockRequests","dailyCheckDate","attendanceOperationReceipts","changeLog","reconciliationDocuments"];
       const legacyPointWrite=chaves.find(key=>commandOnlySections.includes(key));
       if(legacyPointWrite)return reply(409,{
         error:`A seção ${legacyPointWrite} exige o comando granular do servidor.`,
@@ -2830,9 +2843,9 @@ async function handler(req, res) {
         error:"Há competência financeira fechada. Recarregue a página e salve pela operação granular do módulo.",
         code:"CLOSED_DRE_GRANULAR_REQUIRED",
       });
-      const commandOnlySections=["commercialContractRecords","commercialContractCompany","workFileCabinets","engineeringProjects","attendance","attendanceLocks","unlockRequests","dailyCheckDate","attendanceOperationReceipts","changeLog"];
+      const commandOnlySections=["commercialContractRecords","commercialContractCompany","workFileCabinets","engineeringProjects","attendance","attendanceLocks","unlockRequests","dailyCheckDate","attendanceOperationReceipts","changeLog","reconciliationDocuments"];
       const attemptedCommandOnly=commandOnlySections.find(key=>
-        Object.prototype.hasOwnProperty.call(payload,key)&&!igual(payload?.[key],atual?.[key]));
+        Object.prototype.hasOwnProperty.call(payload,key)&&!igual(payload?.[key],key==="reconciliationDocuments"?projectDataForUser(atual,usuario)[key]:atual?.[key]));
       if(attemptedCommandOnly)return reply(409,{
         error:`A seção ${attemptedCommandOnly} exige o comando granular do servidor.`,
         code:"ATTENDANCE_GRANULAR_REQUIRED",

@@ -1,3 +1,4 @@
+import {canReadMovementDocuments,movementDocumentTransaction} from '../../domains/conciliacao/movement-documents.js';
 import { DreReconciliationMirror } from "../financeiro/DreReconciliationManager.jsx";
 import InterMrcStatement from "./InterMrcStatement.jsx";
 import {activeCompany} from "../../lib/company-scope.js";
@@ -109,6 +110,8 @@ const effectLabels = {
   loan: "Empréstimo em caixa · sem efeito no resultado do DRE",
 };
 
+const MovementDocumentsDialog=lazy(()=>import('./MovementDocumentsDialog.jsx'));
+
 export default function Conciliacao({ data, update, showToast, currentUser, dispatchCommand=null }) {
   const { formGrid } = useBreakpoint();
   const {intent,navigate}=useWorkflow();
@@ -119,6 +122,8 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
   useWorkspaceScroll('conc');
   const [bankOrigin,setBankOrigin]=useView('bankOrigin',null);
   const [reviewId,setReviewId]=useState("");
+  const [movementDocumentsId,setMovementDocumentsId]=useState('');
+  const movementDocsAllowed=canReadMovementDocuments(currentUser);
   const [editClassificationId,setEditClassificationId]=useState('');
   const [descriptionDraft,setDescriptionDraft]=useState(null);
   const descriptionNext=useRef(null);
@@ -531,7 +536,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
   };
 
   useEffect(() => {
-    if (data.localCompanySimulation?.enabled || cleanupScope!==null || pilotOpen || reviewId || !automacaoAtiva || !podeOperarConc || modoConciliacaoRh || conciliando || confirmandoLote || transacaoCommandPending || importando || interSyncing || candidatoModal || apropModal || entradaModal || loteProntoModal || transferModal || estornoModal || ignorarModal || fecharModal) return;
+    if (data.localCompanySimulation?.enabled || cleanupScope!==null || pilotOpen || reviewId || movementDocumentsId || !automacaoAtiva || !podeOperarConc || modoConciliacaoRh || conciliando || confirmandoLote || transacaoCommandPending || importando || interSyncing || candidatoModal || apropModal || entradaModal || loteProntoModal || transferModal || estornoModal || ignorarModal || fecharModal) return;
     const next = filaAutomatica.find(row => row.automatica && !tentativasAutomaticas.current.has(String(row.tr.id)));
     if (!next) return;
     const timer = window.setTimeout(async () => {
@@ -541,7 +546,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
       if (!ok) setFalhasAutomaticas(current => ({...current, [next.tr.id]:"O servidor não confirmou a baixa automática. Revise a sugestão ou tente novamente."}));
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [data.localCompanySimulation?.enabled, cleanupScope, pilotOpen, reviewId, automacaoAtiva, podeOperarConc, modoConciliacaoRh, conciliando, confirmandoLote, transacaoCommandPending, importando, interSyncing, candidatoModal, apropModal, entradaModal, loteProntoModal, transferModal, estornoModal, ignorarModal, fecharModal, filaAutomatica, falhasAutomaticas]);
+  }, [data.localCompanySimulation?.enabled, cleanupScope, pilotOpen, reviewId, movementDocumentsId, automacaoAtiva, podeOperarConc, modoConciliacaoRh, conciliando, confirmandoLote, transacaoCommandPending, importando, interSyncing, candidatoModal, apropModal, entradaModal, loteProntoModal, transferModal, estornoModal, ignorarModal, fecharModal, filaAutomatica, falhasAutomaticas]);
 
   // Confirma sequencialmente cada transação selecionada no lote - uma por
   // vez, aguardando o servidor confirmar cada uma antes da próxima. O
@@ -1555,6 +1560,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
                       })}>Ver no Caixa da obra</Button>}
                     {tr.status==="conciliado"&&!hasPartialLinks&&!modoConciliacaoRh&&["admin","financeiro"].includes(currentUser?.role)&&!currentUser?.obraId&&reconciliationEditableEntries(data,tr).length>0&&<Button variant="outline" size="sm" onClick={()=>setEditClassificationId(tr.id)}>Editar classificação</Button>}
                     {tr.status==="pendente"&&Number(tr.valor)>0&&!modoConciliacaoRh&&!currentUser?.obraId&&<Button variant="outline" size="sm" onClick={()=>setRentalReceiptId(tr.id)}>Recebimento de locação</Button>}
+                    {movementDocsAllowed&&<Button variant="outline" size="sm" onClick={()=>setMovementDocumentsId(tr.id)}>Documentos do movimento</Button>}
                     {tr.status==="conciliado"&&!hasPartialLinks&&!modoConciliacaoRh&&<Btn size="sm" v="ghost" onClick={()=>desfazer(tr)}>Desfazer</Btn>}
                     {tr.status==="ignorado"&&!modoConciliacaoRh&&<><Btn size="sm" onClick={()=>abrirApropriacao(tr)}>Reclassificar</Btn> <Btn size="sm" v="ghost" onClick={()=>reabrir([tr])}>Reabrir</Btn></>}
                   </td>
@@ -1584,6 +1590,10 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
       {rentalReceiptId&&<RentalReceiptDialog key={rentalReceiptId} data={data} transaction={(data.transacoes||[]).find(row=>row.id===rentalReceiptId)} fmt={fmt} initialInvoiceId={rentalInvoiceFromFinance?.id}
         onClose={()=>setRentalReceiptId('')} onNew={()=>{const transaction=(data.transacoes||[]).find(row=>row.id===rentalReceiptId);setRentalReceiptId('');if(transaction)abrirNovaReceitaLocacao(transaction);}}
         onSave={payload=>executarConciliacaoNoServidor({type:'CONFIRM_RENTAL_RECEIPT',payload},'Não foi possível vincular a locação.')}/>}
+      {movementDocsAllowed&&movementDocumentsId&&<Suspense fallback={<LoadingState label="documentos do movimento"/>}>
+        <MovementDocumentsDialog key={movementDocumentsId} data={data} transaction={movementDocumentTransaction(data,movementDocumentsId)}
+          user={currentUser} dispatchCommand={dispatchCommand} onClose={()=>setMovementDocumentsId('')}/>
+      </Suspense>}
       {reviewTransaction&&(()=>{
         const tr=reviewTransaction;
         return <section ref={reviewPanelRef} id="reconciliation-inspector" className="reconciliation-inspector" aria-label="Comparar e resolver movimento">

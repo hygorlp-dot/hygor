@@ -1,3 +1,4 @@
+import {canReadMovementDocuments,canReadMovementDocument} from '../src/domains/conciliacao/movement-documents.js';
 import {provisionalPayroll} from '../src/domains/financeiro/provisional-payroll.js';
 import {mayReadContractDocuments} from '../src/domains/comercial/contracts/record-commands.js';
 import {canUseCompanyAccounting} from '../src/domains/financeiro/accounting-indicators.js';
@@ -93,6 +94,11 @@ const isRhLaborTransaction=(transaction,employees)=>{
 };
 
 export const projectDataForUser = (payload = {}, user = {}) => {
+  if(Object.hasOwn(payload,'reconciliationDocuments')){
+    const {reconciliationDocuments,...rest}=payload;
+    payload=canReadMovementDocuments(user)?{...rest,
+      reconciliationDocuments:(reconciliationDocuments||[]).filter(item=>canReadMovementDocument(user,item.kind))}:rest;
+  }
   const canReadBank=canUseCompanyAccounting(user)&&podeAcessarAba(user,'dre_emp')&&podeAcessarAba(user,'conc');
   if(user.role==='admin'){
     if(canReadBank)return {...payload,dreOfxEvidence:verifiedOfxEvidence(payload)};
@@ -100,6 +106,7 @@ export const projectDataForUser = (payload = {}, user = {}) => {
     const {accountingBases:_companyAccounting,...safe}=payload;return safe;
   }
   const allowedSections = new Set(ROLE_SECTIONS[user.role] || []);
+  if(canReadMovementDocuments(user))allowedSections.add('reconciliationDocuments');
   if(user.role==='compras'&&podeAcessarAba(user,'dre')){
     allowedSections.add('outrasDesp');
     allowedSections.add('categoriasDesp');

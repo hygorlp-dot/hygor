@@ -176,6 +176,7 @@ Conteúdo gerado de `src/features/help/help-content.js`, a mesma fonte da ajuda 
 - [Conciliação · Editar classificação](#guia-conc_editar_classificacao)
 - [Conciliação · Receitas de locação](#guia-conc_receitas_locacao)
 - [Locações · Fechamento mensal](#guia-equip_monthly_close)
+- [Conciliação · Documentos do movimento](#guia-conc_documentos_movimento)
 
 <a id="guia-fin_previsoes"></a>
 
@@ -4414,6 +4415,32 @@ A fatura aparece com saldo a receber e fica na fila até a baixa. Recebimentos p
 ### O que merece atenção
 
 O aviso é exibido no ERP para o financeiro acompanhar a cobrança com o cliente. Este fechamento não encerra o contrato. No DRE aberto, o valor de locação é reconhecido na competência da fatura após confirmar cada recebimento.
+
+<a id="guia-conc_documentos_movimento"></a>
+
+## Conciliação · Documentos do movimento
+
+Guardar evidências e registrar a conferência de um movimento bancário.
+
+### Antes de começar
+
+Tenha o comprovante, o arquivo da nota ou o número da nota já cadastrada. O acesso segue o perfil do Financeiro.
+
+### Como fazer
+
+1. Na linha do extrato, clique em Documentos do movimento.
+2. Em O que registrar, escolha Comprovante ou Arquivo de nota fiscal. Selecione um PDF, JPEG ou PNG de até 3 MB e use Anexar arquivo.
+3. Para usar um cadastro existente, escolha Nota fiscal vinculada, procure pelo número ou fornecedor e use Vincular nota fiscal.
+4. Escolha Rubrica de conferência, escreva uma observação se desejar e use Rubricar conferência.
+5. Confira seu nome, data e hora no Histórico de documentos e rubricas. Para anexos, use Preparar arquivo para abrir e depois Abrir arquivo protegido.
+
+### Como conferir se deu certo
+
+As evidências e as rubricas ficam no histórico do movimento. Uma alteração posterior no movimento fica indicada ao lado da rubrica.
+
+### O que merece atenção
+
+O registro documental preserva a classificação, as baixas e o DRE.
 
 ## Aparência, botões e navegação
 

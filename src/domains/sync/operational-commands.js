@@ -1,3 +1,4 @@
+import {applyMovementDocument,MOVEMENT_DOCUMENT_COMMAND} from '../conciliacao/movement-documents.js';
 import {applyAccountingCommand,ACCOUNTING_COMMAND} from '../financeiro/accounting-indicators.js';
 import {applyContractRecordCommand,RECORD_COMMANDS} from '../comercial/contracts/record-commands.js';
 import {applyBaselineCommand,BASELINE_COMMAND} from '../planejamento/approved-baseline.js';
@@ -119,6 +120,7 @@ import {
 import { applyEngineeringCommand, ENGINEERING_COMMAND } from "../projetos/commands.js";
 import { applyFileCommand, FILE_COMMAND } from "../arquivos/commands.js";
 export const OPERATIONAL_COMMAND = Object.freeze({
+  MOVEMENT_DOCUMENT_REGISTERED:MOVEMENT_DOCUMENT_COMMAND,
   ...RECORD_COMMANDS,
   ...ACCOUNTING_COMMAND,
   ...BASELINE_COMMAND,
@@ -340,6 +342,11 @@ export const applyOperationalCommand=(data,command)=>{
         purchaseCancellationResult.data,command,purchaseCancellationResult.entityId,now,
       ),
     };
+  }
+  if(command.type===MOVEMENT_DOCUMENT_COMMAND){
+    const result=applyMovementDocument(data,command,now);
+    if(!result.ok)return result;
+    return {ok:true,data:appendReceipt(result.data,command,result.entityId,now)};
   }
   const bankTransactionResult=applyBankTransactionCommand(data,command,now);
   if(bankTransactionResult){

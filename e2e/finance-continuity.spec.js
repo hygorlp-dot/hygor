@@ -1,6 +1,8 @@
 import {test,expect} from '@playwright/test';
 import {openFinanceModule,selectFinanceArea} from '../scripts/finance-browser-navigation.mjs';
 import {applyOperationalCommand} from '../src/domains/sync/operational-commands.js';
+import {createHash} from 'node:crypto';
+import {movementDocumentFilePath} from '../src/domains/conciliacao/movement-documents.js';
 import {createMonthlyClosingSnapshot} from '../src/domains/financeiro/workflows.js';
 const user={id:'finance-wf',nome:'Financeiro local',email:'finance-wf@local.test',role:'admin',active:true};
 async function enter(page,{failInvoice=false,failClosing=false,prepare,mode='',reference='2026-10-31T15:00:00Z'}={}){
@@ -9,7 +11,7 @@ async function enter(page,{failInvoice=false,failClosing=false,prepare,mode='',r
    {id:'other',tipo:'nfe',numero:'999',obraId:'a',status:'aprovada',emissao:'2026-09-20',competencia:'2026-09',vencimento:'2026-10-10',valorBruto:200,valorLiquido:200,categoria:'material',documentos:[{url:'https://files.example.test/other.xml'}],pagamentos:[]}],
   transacoes:[{id:'tx',data:'2026-09-25',descricao:'PIX do fornecedor',valor:-250,status:'parcial',contaBancariaId:'bank'},{id:'unrelated',data:'2026-09-25',descricao:'Outro pagamento',valor:-200,status:'pendente',contaBancariaId:'bank'}]};
  prepare?.(state);
- const commands=[],closing=[],errors=[],writes=[];let rejectInvoice=failInvoice,triggered=false,expired=false;
+ const commands=[],closing=[],errors=[],writes=[],documentCalls=[];let rejectInvoice=failInvoice,triggered=false,expired=false;
  page.on('pageerror',e=>errors.push(e.message));await page.clock.setFixedTime(new Date(reference));
  await page.route('https://**/*',route=>route.abort());await page.route('**/api/**',route=>route.fulfill({json:{ok:true,items:[],bases:[],presencas:[]}}));
  await page.route('**/api/data',async route=>{
@@ -18,6 +20,13 @@ async function enter(page,{failInvoice=false,failClosing=false,prepare,mode='',r
   if(body.action==='auth-login'&&expired){if(body.password!=='renovar-local')return route.fulfill({status:401,json:{error:'Senha inválida.'}});expired=false;}
   if(['save','save-sections'].includes(body.action))writes.push(body.action);
   if(body.action==='profiles')return route.fulfill({json:{usuarios:[user],precisaSetup:false}});
+  if(body.action==='reconciliation-document-file'){
+   documentCalls.push(body.operation);
+   if(body.operation==='open')return route.fulfill({json:{ok:true,url:'https://files.example.test/evidencia.pdf'}});
+   const digest=createHash('sha256').update(body.dataUrl).digest('hex');
+   return route.fulfill({json:{ok:true,proof:'local-test',file:{name:body.fileName,digest,
+     mime:'application/pdf',path:movementDocumentFilePath(body.transactionId,digest,'pdf'),size:14}}});
+  }
   if(body.action==='financial-command'){
    if(!triggered&&mode==='expired-closing'){triggered=true;expired=true;closing.push(body.command);return route.fulfill({status:401,json:{ok:false,error:'Sessão expirada ao confirmar o período.'}});}
    closing.push(body.command);if(failClosing)return route.fulfill({json:{ok:false,error:'Falha simulada ao confirmar o fechamento.'}});
@@ -32,14 +41,16 @@ async function enter(page,{failInvoice=false,failClosing=false,prepare,mode='',r
    if(!triggered&&mode==='expired'){triggered=true;expired=true;commands.push(body.command);return route.fulfill({status:401,json:{ok:false,error:'Sessão expirada. Renove o acesso.'}});}
    commands.push(body.command);if(rejectInvoice){rejectInvoice=false;return route.fulfill({json:{ok:false,reason:'Conflito simulado. O preenchimento foi mantido.'}});}
    if(!triggered&&mode==='lost-before'){triggered=true;return route.abort('failed');}
-   const result=applyOperationalCommand(state,body.command,'2026-10-31T15:00:00Z');if(result.ok)state=result.data;
+   const command=body.command.type==='DOCUMENTO_MOVIMENTO_REGISTRADO'?
+     {...body.command,actorId:user.id,actorName:user.nome,now:'2026-10-31T15:00:00Z'}:body.command;
+   const result=applyOperationalCommand(state,command);if(result.ok)state=result.data;
    if(!triggered&&mode==='lost-response'){triggered=true;return route.abort('failed');}
    return route.fulfill({status:result.ok?200:409,json:{...result,updatedAt:'2026-10-31T15:00:01Z'}});
   }
   return route.fulfill({json:{ok:true,accessToken:'isolated-qa',refreshToken:'isolated-qa',usuario:user,data:state,updatedAt:'2026-10-31T15:00:00Z'}});
  });
  await page.goto('/',{waitUntil:'domcontentloaded'});await page.locator('#login-email').fill(user.email);await page.locator('#login-senha').fill('isolated');await page.getByRole('button',{name:'Acessar central MARCELL',exact:true}).click();await openFinanceModule(page);
- return {state:()=>state,commands,closing,errors,writes};
+ return {state:()=>state,commands,closing,errors,writes,documentCalls};
 }
 
 test('WF05 documento, obrigação e banco preservam a origem sem gravar',async({page})=>{
@@ -190,4 +201,61 @@ test('carteira unificada leva Betufrio, locação revisada e folha provisória a
  await choose('A receber');
  await expect(page.getByText('Lembretes para conferir',{exact:true})).toBeVisible();
  expect(app.errors).toEqual([]);expect(app.writes).toEqual([]);
+});
+
+test('Documentos do movimento registra comprovante, nota e rubrica sem editar o banco',async({page},info)=>{
+ const app=await enter(page,{failInvoice:true,prepare:state=>{
+  state.transacoes=[{id:'tx',data:'2026-09-25',descricao:'PIX do fornecedor',valor:-250,status:'conciliado',contaBancariaId:'bank',obraId:'a',version:2}];
+ }});
+ const before=structuredClone(app.state().transacoes);
+ await page.keyboard.press('Control+k');
+ const search=page.getByPlaceholder('Buscar obra, lead, pedido, funcionário, tela...');
+ await search.fill('Conciliação');
+ await search.locator('xpath=../..').getByRole('button').filter({hasText:'Conciliação'}).first().click();
+ await expect(page.getByRole('heading',{name:'Conciliação Bancária'})).toBeVisible();
+ const tab=page.getByRole('combobox',{name:'Selecionar visão',exact:true});
+ if(await tab.isVisible())await tab.selectOption({label:'Conciliados · 1'});
+ else await page.getByRole('button',{name:/^Conciliados/}).click();
+ await page.getByRole('button',{name:'Documentos do movimento',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Documentos do movimento'});
+ await expect(dialog).toContainText('PIX do fornecedor');
+ await dialog.locator('input[type=file]').setInputFiles({name:'comprovante.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\nlocal')});
+ const attach=dialog.getByRole('button',{name:'Anexar arquivo',exact:true});
+ await attach.click();
+ await expect(dialog.getByRole('alert')).toContainText('Conflito simulado');
+ await attach.click();
+ await expect(dialog.getByRole('status')).toHaveText('Documento registrado.');
+ expect(app.documentCalls).toEqual(['upload']);
+ expect(app.commands[0].idempotencyKey).toBe(app.commands[1].idempotencyKey);
+ await dialog.getByRole('button',{name:'Preparar arquivo para abrir'}).click();
+ await expect(dialog.getByRole('link',{name:'Abrir arquivo protegido (nova aba)'})).toHaveAttribute('href','https://files.example.test/evidencia.pdf');
+
+ const kind=dialog.getByLabel('O que registrar');
+ await kind.selectOption('invoiceFile');
+ await dialog.locator('input[type=file]').setInputFiles({name:'nota.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\nnota')});
+ await attach.click();
+ await expect(dialog.getByText('nota.pdf',{exact:true})).toBeVisible();
+ await kind.selectOption('invoiceLink');
+ await dialog.getByLabel('Buscar nota por número ou fornecedor').fill('123');
+ await dialog.getByLabel('Nota fiscal existente').selectOption('nf');
+ await dialog.getByRole('button',{name:'Vincular nota fiscal'}).click();
+ await expect(dialog.getByRole('button',{name:'Consultar nota vinculada'})).toBeVisible();
+ await kind.selectOption('review');
+ await dialog.getByLabel('Observação da conferência (opcional)').fill('Conferi os documentos originais.');
+ await dialog.getByRole('button',{name:'Rubricar conferência'}).click();
+ await expect(dialog.getByRole('status')).toHaveText('Rubrica registrada.');
+ await expect(dialog.getByText('Conferi os documentos originais.',{exact:true})).toBeVisible();
+ expect(app.state().reconciliationDocuments.map(item=>item.kind)).toEqual(['receipt','invoiceFile','invoiceLink','review']);
+ expect(app.state().transacoes).toEqual(before);
+ expect(app.writes).toEqual([]);expect(app.errors).toEqual([]);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ await page.screenshot({path:info.outputPath('documentos-preciso.png'),animations:'disabled'});
+ await dialog.getByRole('button',{name:'Fechar',exact:true}).click();
+ await page.getByRole('button',{name:'Alterar aparência',exact:true}).click();
+ await page.locator('.theme-menu').getByLabel('Tema',{exact:true}).selectOption('noite');
+ await page.keyboard.press('Escape');
+ await expect(page.locator('html')).toHaveAttribute('data-theme','noite');
+ await page.getByRole('button',{name:'Documentos do movimento',exact:true}).click();
+ await expect(dialog.getByText('Conferi os documentos originais.',{exact:true})).toBeVisible();
+ await page.screenshot({path:info.outputPath('documentos-noite.png'),animations:'disabled'});
 });
