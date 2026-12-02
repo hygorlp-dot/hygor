@@ -1,6 +1,7 @@
 {
   "git": {
     "deploymentEnabled": {
+      "codex/dre-conciliacao-release-20261202": false,
       "codex/saldo-revisado-aviso-conciliacao-20261201": false,
       "codex/saldo-revisado-contas-receber-20261201": false,
       "codex/revisao-descontos-locacoes-20261201": false,

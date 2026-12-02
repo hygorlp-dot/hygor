@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 01/12/2026.
+Revisão do conteúdo: 02/12/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -1595,6 +1595,8 @@ Escolha o período e confira a abrangência da análise. Se o DRE mensal estiver
 4. Abra o detalhamento ou memorial do valor que deseja conferir.
 5. Compare com os registros de origem e use a visão anual quando necessário.
 6. Na manutenção de equipamentos, confira o registro e a situação: manutenções canceladas não compõem o custo nem o memorial da competência. O registro cancelado permanece na origem para consulta.
+7. Clique no valor de uma linha para abrir o memorial. Se houver vínculo com o extrato e seu perfil permitir, use Ver na Conciliação para conferir o movimento bancário.
+8. Na evolução mensal, confira o período parcial e os meses sem dados disponíveis. O demonstrativo usa a versão preservada para competências com fechamento formal.
 
 ### Como conferir se deu certo
 
@@ -2060,7 +2062,8 @@ Confira banco, conta e período do extrato.
 7. Confirme o vínculo apenas após a conferência e acompanhe o saldo e as pendências.
 8. Em Mais opções · extratos, regras e histórico, escolha Extratos. Em Extratos sem conta vinculada, use Vincular à conta. Confira as datas dos movimentos, a cobertura do OFX quando disponível e o saldo informado pelo banco. Escolha uma conta ativa com mesmo banco e número ou use Cadastrar conta do extrato. Volte ao lote e confirme o vínculo; os movimentos já importados são preservados. Se a posição estiver indisponível, compare com o extrato oficial.
 9. Em Mais opções · extratos, regras e histórico, abra Histórico para conferir as operações e as referências dos lançamentos. Você pode buscar pelo identificador do registro.
-10. Em Contas a receber, use Abrir conciliação na fatura de locação para consultar o saldo em aberto, incluindo revisões de desconto. Na entrada pendente, use Recebimento de locação para vincular a fatura já cadastrada ou escolha Registrar receita nova de locação. Em Conciliados, Editar classificação atualiza o mesmo lançamento do DRE, preservando valor, data bancária e identificadores.
+10. Abra Espelho do DRE e escolha a competência. Use Conferência do extrato e do fechamento para comparar os movimentos importados e o resultado. Aportes e transferências aparecem na conferência bancária, sem compor o resultado. Clique nos valores para conferir os lançamentos.
+11. Em Contas a receber, use Abrir conciliação na fatura de locação para consultar o saldo em aberto, incluindo revisões de desconto. Na entrada pendente, use Recebimento de locação para vincular a fatura já cadastrada ou escolha Registrar receita nova de locação. Em Conciliados, Editar classificação atualiza o mesmo lançamento do DRE, preservando valor, data bancária e identificadores.
 
 ### Como conferir se deu certo
 
@@ -4309,7 +4312,7 @@ Confira empresa, data e valor da entrada bancária. Para locação de equipament
 
 ### Como conferir se deu certo
 
-Fatura existente: registra somente caixa e baixa, preservando o faturamento da locação já apurado no DRE. Receita nova: reconhece Receita de locação / aluguel na competência informada, e o caixa na data original do banco.
+Fatura existente: a baixa confirma o valor recebido. No DRE aberto, o valor entra na competência da fatura após confirmar o recebimento. O saldo restante continua em aberto. Receita nova: reconhece Receita de locação / aluguel na competência informada, e o caixa na data original do banco.
 
 ### O que merece atenção
 
@@ -4339,7 +4342,7 @@ A fatura aparece com saldo a receber e fica na fila até a baixa. Recebimentos p
 
 ### O que merece atenção
 
-O aviso é exibido no ERP para o financeiro acompanhar a cobrança com o cliente. Este fechamento não encerra o contrato e não reconhece a receita pela segunda vez.
+O aviso é exibido no ERP para o financeiro acompanhar a cobrança com o cliente. Este fechamento não encerra o contrato. No DRE aberto, o valor de locação é reconhecido na competência da fatura após confirmar cada recebimento.
 
 ## Aparência, botões e navegação
 

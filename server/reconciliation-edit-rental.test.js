@@ -5,6 +5,7 @@ import {reconciliationEditableEntries,reconciliationClassificationFingerprint} f
 import {buildFinancialLedger,selectCashFlow,selectDRE} from '../src/domains/financeiro/ledger.js';
 import {buildLegacyFinancialFacts} from './financial-shadow.js';
 import {buildRequestedDreProjectionRows} from './dre-projection.js';
+import {buildDreBankAudit} from './dre-bank-audit.js';
 import {reconciliationCategories} from '../src/domains/conciliacao/categories.js';
 
 const actor={id:'finance',role:'financeiro'},bank={id:'bank',data:'2026-11-10',valor:500,descricao:'Aluguel recebido',status:'pendente'};
@@ -69,14 +70,23 @@ describe('classificação única da conciliação e DRE',()=>{
 });
 
 describe('vínculo de locação existente',()=>{
- it('baixa a fatura e reconhece apenas caixa, sem repetir receita de competência',()=>{
+ it('reconhece a parcela recebida na competência da fatura e o caixa na data bancária, uma única vez',()=>{
    const before=rental(),originalRevenue=companyDre(before).faturamentoTotal;
-   expect(originalRevenue).toBe(1000);
+   before.transacoes[0].data='2026-12-02';
+   expect(originalRevenue).toBe(0);
    const result=applyReconciliationCommand(before,command('CONFIRM_RENTAL_RECEIPT',{invoiceId:'invoice',expectedInvoiceVersion:1}),actor);
    expect(result.resumo.ok).toBe(true);expect(result.data.rentalInvoices[0]).toMatchObject({receivedAmountCents:50000,openAmountCents:50000,status:'partially_paid'});
    expect(result.data.rentalInvoiceReceipts).toHaveLength(1);expect(result.data.payments).toHaveLength(1);
-   expect(result.data.transacoes[0]).toMatchObject({status:'conciliado',valor:500,data:bank.data,vinculo:{tipo:'rentalInvoice',id:'invoice'}});
-   expect(companyDre(result.data)).toMatchObject({faturamentoTotal:originalRevenue,receitaLocacoes:1000,entradasCaixa:500});
+   expect(result.data.transacoes[0]).toMatchObject({status:'conciliado',valor:500,data:'2026-12-02',vinculo:{tipo:'rentalInvoice',id:'invoice'}});
+   const november=companyDre(result.data);
+   expect(november).toMatchObject({faturamentoTotal:500,receitaLocacoes:500,repasseEquipamentosTerceiros:0,entradasCaixa:0});
+   expect(companyDre(result.data,11)).toMatchObject({faturamentoTotal:0,receitaLocacoes:0,entradasCaixa:500});
+   const audit=buildDreBankAudit(result.data,{events:[]},2026,[november]);
+   expect(audit.summary[11]).toMatchObject({explained:1,otherPeriodNetCents:50000,pendingNetCents:0});
+   const receipt=result.data.rentalInvoiceReceipts[0];
+   expect(audit.traces[JSON.stringify(['rental_receipt',receipt.id])]).toEqual([
+     expect.objectContaining({id:'bank',date:'2026-12-02',cents:50000}),
+   ]);
    const fact=buildLegacyFinancialFacts(result.data,{includeDreSnapshots:false}).facts.find(f=>f.legacyType==='recebimento_avulso');
    expect(fact).toMatchObject({recognizedAmount:0,settlements:[{amount:500}]});
    expect(applyReconciliationCommand(result.data,command('CONFIRM_RENTAL_RECEIPT',{invoiceId:'invoice',expectedInvoiceVersion:2}),actor).resumo.ok).toBe(false);

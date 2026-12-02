@@ -230,10 +230,16 @@ describe("SEC-001 · projeção de leitura por obra",()=>{
   });
 });
 
-it('entrega faturas de locação só ao financeiro autorizado à conciliação sem restrição de obra',()=>{
- const data={rentalInvoices:[{id:'i'}],rentalInvoiceReceipts:[{id:'r'}]},finance={id:'f',role:'financeiro'};
+it('recorta faturas por obra e limita baixas de locação ao financeiro autorizado à conciliação da empresa',()=>{
+ const data={rentalInvoices:[{id:'i',workId:'work'},{id:'j',workId:'other'}],rentalInvoiceReceipts:[{id:'r'}]},finance={id:'f',role:'financeiro'};
  expect(projectDataForUser(data,finance)).toMatchObject(data);
- for(const user of [{...finance,obraId:'work'},{...finance,accessTabs:['dre_emp']},{role:'rh'}]){
-  expect(projectDataForUser(data,user).rentalInvoices).toBeUndefined();expect(projectDataForUser(data,user).rentalInvoiceReceipts).toBeUndefined();
- }
+ const scoped=projectDataForUser(data,{...finance,obraId:'work'});
+ expect(scoped.rentalInvoices).toEqual([data.rentalInvoices[0]]);
+ expect(scoped.rentalInvoiceReceipts).toBeUndefined();
+ const billing=projectDataForUser(data,{...finance,accessTabs:['dre_emp']});
+ expect(billing.rentalInvoices).toEqual(data.rentalInvoices);
+ expect(billing.rentalInvoiceReceipts).toBeUndefined();
+ const rh=projectDataForUser(data,{role:'rh'});
+ expect(rh.rentalInvoices).toBeUndefined();
+ expect(rh.rentalInvoiceReceipts).toBeUndefined();
 });

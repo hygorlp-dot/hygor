@@ -30,7 +30,7 @@ function Value({value}){
   if(/^\d{4}-\d{2}-\d{2}$/.test(String(value)))return String(value).split("-").reverse().join("/");
   return String(value);
 }
-export default function DreMemorial({row,month,onOpenWork}){
+export default function DreMemorial({row,month,onOpenWork,onOpenBank,bankTraces}){
   const values=annualSourceValues(month);
   return <div className="dre-memorial"><p>Memorial dos lançamentos por competência. Expanda um lançamento para consultar todos os seus dados e documentos.</p>
     {!month.memorial&&<p role="status">Este demonstrativo foi salvo sem o memorial dos lançamentos. O total histórico foi preservado; os documentos de origem não estão disponíveis neste fechamento.</p>}
@@ -44,6 +44,11 @@ export default function DreMemorial({row,month,onOpenWork}){
         {rate!=null?<p>Provisão calculada: {money(Math.round(base*100))} × {rate.toLocaleString("pt-BR")}% = {money(total)}. Não corresponde a uma nota fiscal.</p>:<>
           {items.map((item,index)=><details key={`${item.id}:${index}`} className="dre-memorial__entry">
             <summary><span>{item.description||"Lançamento"}<small>{item.obra} · <Value value={item.date}/></small></span><strong>{money(item.amountCents)}</strong></summary>
+            {bankTraces&&<div className="dre-memorial__documents"><h5>Vínculos com o extrato</h5>
+              {bankTraces[JSON.stringify([item.sourceType,item.sourceId])]?.length
+                ? <ul>{bankTraces[JSON.stringify([item.sourceType,item.sourceId])].map((link,index)=><li key={`${link.id}:${index}`}><Value value={link.date}/> · {link.direction==="cash_in"?"Entrada":"Saída"} de {money(link.cents)} · {link.status==="parcial"?"Vínculo parcial":"Conciliado"} · {onOpenBank?<Button variant="outline" size="sm" onClick={()=>onOpenBank(link.id)}>Ver na Conciliação</Button>:`Referência ${link.id}`}</li>)}</ul>
+                : <p>Sem vínculo bancário confirmado para esta origem.</p>}
+            </div>}
             <FinancialEntryDetails item={item} onOpenWork={onOpenWork}/>
           </details>)}
           {!items.length&&<p>{total===0?"Sem lançamentos nesta competência.":"Não há lançamentos individualizados disponíveis para esta fonte."}</p>}

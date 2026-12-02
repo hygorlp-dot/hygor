@@ -43,10 +43,17 @@ describe("memorial do DRE",()=>{
     const report=project({},canonicalDreEvents({titles:[title]}).events);
     expect(report.memorial.receitaCorporativa[0].record).toEqual(title);
   });
-  it("detalha locações, descontos, repasses e manutenção usando o motor de tarifas",()=>{
-    const report=project({equipamentos:[{id:"e1",nome:"Betoneira",proprietarioId:"p1",tarifas:{dia:10}}],locacoesEquip:[{id:"l1",equipamentoId:"e1",inicio:"2026-07-01",fim:"2026-07-03",descontoPct:10}],manutencoesEquip:[{id:"mt",equipamentoId:"e1",data:"2026-07-02",custo:5}]});
+  it("rastreia a baixa, o repasse calculado e a manutenção, excluindo valor ainda a receber",()=>{
+    const paid={id:"rc1",invoiceId:"f1",rentalId:"l1",workId:"o1",transactionId:"bank",status:"confirmed",amountCents:1200,paymentDate:"2026-08-01"};
+    const report=project({equipamentos:[{id:"e1",nome:"Betoneira",proprietarioId:"p1",tarifas:{dia:10}}],
+      locacoesEquip:[{id:"l1",equipamentoId:"e1",obraId:"o1",inicio:"2026-07-01",fim:"2026-07-03",descontoPct:10}],
+      rentalInvoices:[{id:"f1",number:"FAT-1",rentalId:"l1",workId:"o1",competence:"2026-07",status:"partially_paid",netAmountCents:2700,discountAmountCents:300}],
+      rentalInvoiceReceipts:[paid,paid,{...paid,id:"estornado",status:"cancelled"},{...paid,id:"sem-vinculo",transactionId:""}],
+      manutencoesEquip:[{id:"mt",equipamentoId:"e1",data:"2026-07-02",custo:5}]});
     const values=annualSourceValues(report);
-    for(const source of ["receitaLocacoes","descontoLocacoes","repasseEquipamentosTerceiros","manutencaoLocacoes"]){
+    expect(report).toMatchObject({receitaLocacoes:12,descontoLocacoes:0,repasseEquipamentosTerceiros:12,manutencaoLocacoes:5});
+    expect(report.memorial.receitaLocacoes).toEqual([expect.objectContaining({documentNumber:"FAT-1",amountCents:1200,date:"2026-08-01",competence:"2026-07"})]);
+    for(const source of ["receitaLocacoes","repasseEquipamentosTerceiros","manutencaoLocacoes"]){
       expect(report.memorial[source].reduce((sum,item)=>sum+item.amountCents,0)).toBe(values[source]);
     }
   });

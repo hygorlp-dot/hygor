@@ -73,6 +73,7 @@ import { projectReconciliationPatch } from "../server/reconciliation-response.js
 import { cashAllocations } from "../src/domains/conciliacao/cash-allocations.js";
 import { buildIntegratedDreManagement, canonicalDreEvents, loadCanonicalDre, validateNativeDreCommand } from "../server/financial-dre-integration.js";
 import { monthlyClosingPeriodFromCommand, prepareMonthlyFinancialClosing, previewMonthlyFinancialClosing } from "../server/financial-closing.js";
+import { buildDreBankAudit } from "../server/dre-bank-audit.js";
 import { closedCompanyDreBySourceId, closedCompanyDreEntries, closedCompanyDreFor, overlayClosedCompanyDreYear } from "../server/financial-closing-read.js";
 import {
   validateClosedCompanyDreMutation,
@@ -179,7 +180,7 @@ const keyForDomain = domain => SPLIT_ROW_KEYS[domain] || KEY;
 // migra sozinha para ela - sem exigir nenhuma ordem de deploy específica.
 const linhaEfetivaParaEscrita = (domain, rowVersions) =>
   (domain!==DOMAIN_ROW.CORE && rowVersions[domain]==null) ? DOMAIN_ROW.CORE : domain;
-const DRE_PROJECTION_VERSION = "2026-12-baixa-conjunta-locacoes-v18";
+const DRE_PROJECTION_VERSION = "2026-12-locacoes-dre-por-baixa-v19";
 const OPERATIONAL_RESPONSE_EXCLUDED_SECTIONS = [
   "operationalCommandReceipts",
   "changeLog",
@@ -2304,6 +2305,10 @@ async function handler(req, res) {
         source:closedMonths.length?"canonical_ledger_with_closed_snapshots":"canonical_ledger",
         sourceRevision:`${dreSourceRevision({updatedAt,rowVersions,rowVersionsPontoObra})}|canonical:${canonical.revision}`,
         closedCompetences:closedMonths.map(item=>item.competencia),
+        ...(req.body?.includeBankAudit===true&&podeAcessarAba(usuario,"conc")&&{
+          bankAudit:buildDreBankAudit(fonteFinanceira,canonical,year,months),
+          closings:closedMonths.map(item=>({competence:item.competencia,id:item.closingId,date:item.closedAt})),
+        }),
         issues:canonical.issues});
     }
 
@@ -2373,10 +2378,10 @@ async function handler(req, res) {
         event.source_id===currentId&&event.payload?.active!==false);
       const canonical=await loadCanonicalDre(db,currentCompany());
       const sourceRevision=`${dreSourceRevision({updatedAt,rowVersions,rowVersionsPontoObra})}|canonical:${canonical.revision}`;
+      const projectionIsCurrent=payload=>payload?.sourceRevision===sourceRevision&&payload?.projectionVersion===DRE_PROJECTION_VERSION;
       if(!frozenCurrent&&(
         !currentEvent
-        ||String(currentEvent.payload?.sourceRevision||"")!==sourceRevision
-        ||String(currentEvent.payload?.projectionVersion||"")!==DRE_PROJECTION_VERSION
+        ||!projectionIsCurrent(currentEvent.payload)
         ||(companyStatement&&!currentEvent.payload?.memorial)
       )){
         const fonteFinanceira=await exigirCustosArquivados(atual);
@@ -2417,7 +2422,15 @@ async function handler(req, res) {
       const activeEvents=(events||[]).filter(event=>event.payload?.active!==false);
       const byId=new Map(activeEvents.map(event=>[event.source_id,event.payload]));
       const currentPayload=frozenCurrent?.payload||byId.get(currentId)||null;
-      const history=historyIds.map(sourceId=>frozenById.get(sourceId)?.payload||byId.get(sourceId)||null);
+      const history=historyIds.map(sourceId=>{
+        const frozen=frozenById.get(sourceId);
+        if(frozen)return frozen.payload;
+        const payload=byId.get(sourceId);
+        return (!companyStatement||projectionIsCurrent(payload))?payload||null:null;
+      });
+      const bankTraces=companyStatement&&currentPayload&&req.body?.includeBankAudit===true&&
+        !usuario.obraId&&["admin","financeiro"].includes(usuario.role)&&podeAcessarAba(usuario,"conc")
+        ? buildDreBankAudit(atual,canonical,year,[currentPayload]).traces : null;
       return res.status(200).json({
         ok:true,engineEnforced:FINANCIAL_ENGINE_ENFORCE,
         source:frozenCurrent?"closed_snapshot":"canonical_ledger",
@@ -2433,6 +2446,8 @@ async function handler(req, res) {
         issues:frozenCurrent?[]:canonical.issues.filter(issue=>!usuario.obraId||issue.obraId===String(usuario.obraId)),
         current:currentPayload,
         history,
+        ...(bankTraces&&{bankTraces}),
+        ...(companyStatement?{closedHistory:historyIds.filter(id=>frozenById.has(id)).map(id=>id.slice(0,7))}:{}),
       });
     }
 

@@ -15,7 +15,7 @@ describe("FIN 9.6 — arquivos de ponto são fonte financeira autoritativa",()=>
   it("bump da projeção invalida snapshots antigos gerados com cache arquivado",()=>{
     const version=api.match(/const DRE_PROJECTION_VERSION\s*=\s*"[^"]+-v(\d+)"/);
     expect(Number(version?.[1])).toBeGreaterThanOrEqual(13);
-    expect(api).toContain('String(currentEvent.payload?.projectionVersion||"")!==DRE_PROJECTION_VERSION');
+    expect(api).toContain('payload?.projectionVersion===DRE_PROJECTION_VERSION');
     expect(api).toContain("period:row.period,sourceRevision,projectionVersion:DRE_PROJECTION_VERSION");
   });
 

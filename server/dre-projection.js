@@ -1,5 +1,6 @@
 import { createDreCalculations } from "../src/domains/dre/calculations.js";
 import { buildDreMemorial } from "./dre-memorial.js";
+import { companyDreRentalReceipts } from "./company-dre-rental-receipts.js";
 import {
   COMPANY_EXPENSE_CATEGORIES,
   COMPANY_EXPENSE_GROUPS,
@@ -111,8 +112,10 @@ const companyDre = (data,year,month,engine=calculations,includeMemorial=false) =
   const faturamentoObras=workRevenue;
   const receitaCorporativa=(base.ledger?.events||[]).filter(event=>!event.obraId&&event.competence===ym&&event.effect==="revenue"&&event.category!=="receita_locacoes")
     .reduce((sum,event)=>sum+Number(event.amountCents||0)/100,0);
-  const receitaLocacoes=Number(base.equipReceitaBruta??base.equipReceita??0)+(base.ledger?.events||[]).filter(event=>!event.obraId&&event.competence===ym&&event.effect==="revenue"&&event.category==="receita_locacoes").reduce((sum,event)=>sum+Number(event.amountCents||0)/100,0);
-  const descontoLocacoes=Number(base.equipDescontos||0);
+  const rentalReceipts=companyDreRentalReceipts(data,ym);
+  const confirmedRentalCents=rentalReceipts.reduce((sum,row)=>sum+row.receipt.amountCents,0);
+  const receitaLocacoes=confirmedRentalCents/100+(base.ledger?.events||[]).filter(event=>!event.obraId&&event.competence===ym&&event.effect==="revenue"&&event.category==="receita_locacoes").reduce((sum,event)=>sum+Number(event.amountCents||0)/100,0);
+  const descontoLocacoes=0; // A baixa já traz o valor líquido do desconto da fatura.
   const faturamentoTotal=faturamentoObras+receitaLocacoes+receitaCorporativa;
   const recebidoObras=base.entradasCaixa;
   const baseTributavel=Math.max(0,faturamentoTotal-descontoLocacoes);
@@ -124,7 +127,8 @@ const companyDre = (data,year,month,engine=calculations,includeMemorial=false) =
   const laborTotal=base.laborCost,benefTotal=base.benefitCost,tercTotal=base.tercCost;
   const rescTotal=base.rescTotal;
   const outrasDiretas=base.outrasTotal+base.comprasCost+base.equipCostObras;
-  const repasseEquipamentosTerceiros=Number(base.equipRepasseTerceiros||0);
+  const repasseEquipamentosTerceiros=rentalReceipts.reduce((sum,row)=>
+    sum+(row.equipment?.proprietarioId?row.receipt.amountCents:0),0)/100;
   const manutencaoLocacoes=Number(base.equipManutencao||0);
   const custoLocacoes=repasseEquipamentosTerceiros+manutencaoLocacoes;
   const totalCSP=workCosts+custoLocacoes;
@@ -164,7 +168,8 @@ const companyDre = (data,year,month,engine=calculations,includeMemorial=false) =
       despesa:round(despesa),resultado:round(resultado),margemPct:receita?round(resultado/receita*100):null};
   }).filter(item=>item.receita||item.despesa).sort((a,b)=>b.resultado-a.resultado);
   return Object.fromEntries(Object.entries({
-    ...(includeMemorial?{memorial:buildDreMemorial(data,base,ym)}:{}),
+    ...(includeMemorial?{memorial:buildDreMemorial(data,base,ym,rentalReceipts)}:{}),
+    rentalRevenueBasis:"confirmed_receipts_by_competence",
     ...(includeMemorial?{memorialRates:{deducaoISS:Number(cfg.aliquotaISS||0),deducaoPIS:Number(cfg.aliquotaPIS||0),deducaoCOFINS:Number(cfg.aliquotaCOFINS||0),provisaoIR:Number(cfg.aliquotaIR||0),provisaoCSLL:Number(cfg.aliquotaCSLL||0)}}:{}),
     ym,faturamentoObras,receitaLocacoes,receitaCorporativa,faturamentoTotal,recebidoObras,descontoLocacoes,deducoesTributarias,
     deducaoISS,deducaoPIS,deducaoCOFINS,totalDeducoes,receitaLiquida,

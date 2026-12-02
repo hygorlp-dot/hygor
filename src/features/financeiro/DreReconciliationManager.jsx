@@ -1,3 +1,5 @@
+import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
+import AnnualDre from "./AnnualDre.jsx";
 import {Button as StandardButton} from '../../components/ui/button.jsx';
 import {Input as StandardInput} from '../../components/ui/input.jsx';
 import {SelectControl} from '../../design-system/primitives/Select.jsx';
@@ -126,5 +128,17 @@ export default function DreReconciliationManager({ data, currentUser, update }) 
         {(report.issues||[]).filter(item=>item.code==="NATIVE_TITLE_WITHOUT_DRE_CLASSIFICATION").map(item=><p key={item.sourceId} className="dre-reconciliation__hold">{item.description} Referência: {item.sourceId}</p>)}
       </>}
     </div>}
+  </section>;
+}
+
+export function DreReconciliationMirror({currentUser,update}) {
+  const [mirrorOpen, setMirrorOpen] = useState(false);
+  const id = useId();
+  if (!["admin","financeiro"].includes(currentUser?.role) || currentUser?.obraId || !podeAcessarAba(currentUser,"dre_emp")) return null;
+  return <section className="dre-reconciliation" aria-label="Consulta ao demonstrativo">
+    <StandardButton variant="secondary" type="button" className="dre-reconciliation__toggle" onClick={()=>setMirrorOpen(value=>!value)} aria-expanded={mirrorOpen} aria-controls={`${id}-mirror`}>
+      <span><strong>Espelho do DRE</strong><small>Confira todas as linhas do DRE da empresa por mês.</small></span>
+    </StandardButton>
+    <div id={`${id}-mirror`} hidden={!mirrorOpen}>{mirrorOpen&&<AnnualDre mirror currentUser={currentUser} update={update}/>}</div>
   </section>;
 }

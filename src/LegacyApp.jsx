@@ -1,3 +1,4 @@
+import { companyDreHistory } from "./domains/dre/company-dre-history.js";
 import {invoiceFiscalPending} from "./domains/financeiro/payables.js";
 import {isDateInClosedPeriod,isCompetenceInClosedPeriod} from "./domains/financeiro/workflows.js";
 import {hasWorkspaceEditor} from './features/workflow/editing-scope.js';
@@ -9210,10 +9211,15 @@ const emptyCompanyExpenseForm = competencia => ({
 
 function DREEmpresa(props) {
   const [annual,setAnnual]=useWorkspaceState("dre_emp","annual",false);
-  return <><div className="annual-dre__view-switch" aria-label="Visão do DRE"><button type="button" aria-pressed={!annual} onClick={()=>setAnnual(false)}>DRE mensal e lançamentos</button><button type="button" aria-pressed={annual} onClick={()=>setAnnual(true)}>DRE anual ajustável</button></div>{annual?<AnnualDre update={props.update} onOpenWork={props.onOpenWork}/>:<DREEmpresaMensal {...props}/>}</>;
+  const {navigate}=useWorkflow();
+  const user=props.currentUser;
+  const openBank=["admin","financeiro"].includes(user?.role)&&!user?.obraId&&podeAcessarAba(user,"conc")
+    ? id=>navigate("conc",{},{action:"review-financial-origin",record:{transactionIds:[id],label:"Memorial do DRE"}})
+    : undefined;
+  return <><div className="annual-dre__view-switch" aria-label="Visão do DRE"><button type="button" aria-pressed={!annual} onClick={()=>setAnnual(false)}>DRE mensal e lançamentos</button><button type="button" aria-pressed={annual} onClick={()=>setAnnual(true)}>DRE anual ajustável</button></div>{annual?<AnnualDre update={props.update} onOpenWork={props.onOpenWork} onOpenBank={openBank}/>:<DREEmpresaMensal {...props} onOpenBank={openBank}/>}</>;
 }
 
-function DREEmpresaMensal({ data, showToast, currentUser=null, dispatchCommand=null, onOpenWork }) {
+function DREEmpresaMensal({ data, showToast, currentUser=null, dispatchCommand=null, onOpenWork, onOpenBank }) {
   const {intent,navigate}=useWorkflow();
   const useSessionState=(key,initial)=>useWorkspaceState("dre_emp",key,initial);
   useWorkspaceScroll("dre_emp");
@@ -9241,7 +9247,7 @@ function DREEmpresaMensal({ data, showToast, currentUser=null, dispatchCommand=n
   const [expenseGroupFilter,setExpenseGroupFilter]=useState("all");
   const [expenseSearch,setExpenseSearch]=useState("");
   const [novaConsulta,setNovaConsulta]=useState(0);
-  const consulta=useMemo(()=>({year,month}),[data,year,month,novaConsulta]);
+  const consulta=useMemo(()=>({year,month,includeBankAudit:seeBankPosition}),[data,year,month,novaConsulta,seeBankPosition]);
   const [respostaRazao,setRespostaRazao]=useState(null);
   const respostaAtual=respostaRazao?.consulta===consulta?respostaRazao:null;
   const razaoEmpresa=respostaAtual?.report||null;
@@ -9329,12 +9335,10 @@ function DREEmpresaMensal({ data, showToast, currentUser=null, dispatchCommand=n
   const fmt2    = n => Number(n||0).toFixed(2).replace(".",",");
 
   // Histórico de DREs para gráfico
-  const historico = useMemo(() => Array.from({length:6},(_,i)=>{
-    const d=new Date(year,month-5+i,1);
-    const dr=razaoEmpresa?.source==="canonical_ledger"&&razaoEmpresa.history?.[i]
-      ? {...dreVazio,...razaoEmpresa.history[i]} : dreVazio;
-    return { mes:`${monthName(d.getMonth())}/${String(d.getFullYear()).slice(2)}`, ...dr };
-  }), [year,month,razaoEmpresa,dreVazio]);
+  const currentMonth = today().slice(0,7);
+  const historico = useMemo(() => companyDreHistory({
+    year, month, report:razaoEmpresa, currentMonth,
+  }), [year,month,razaoEmpresa,currentMonth]);
 
   const diagnosticoGerencial = useMemo(() => {
     const alertas = [];
@@ -9564,7 +9568,7 @@ td.val{text-align:right;font-weight:700;min-width:110px}
 <table><tbody>
   <tr class="sec"><td>RECEITA BRUTA DA EMPRESA</td><td class="val">R$ ${fmt2(d.faturamentoTotal)}</td></tr>
   ${row("Faturamento de obras (medições emitidas)",d.faturamentoObras,"sub")}
-  ${row("Locação de equipamentos da empresa",d.receitaLocacoes,"sub")}
+  ${row(d.rentalRevenueBasis?"Receitas de locação após recebimento":"Locação de equipamentos da empresa",d.receitaLocacoes,"sub")}
   ${d.receitaCorporativa>0?row("Outras receitas reconhecidas",d.receitaCorporativa,"sub"):""}
   <tr class="sec"><td>(-) DEDUÇÕES DA RECEITA</td><td class="val neg">(R$ ${fmt2(d.totalDeducoes)})</td></tr>
   ${d.descontoLocacoes>0?row("(-) Descontos comerciais das locações",-d.descontoLocacoes,"sub"):""}
@@ -9636,7 +9640,7 @@ td.val{text-align:right;font-weight:700;min-width:110px}
 
   return (
     <div className="anim dre-company" data-view={abaDRE} style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
-      {razaoEmpresa&&memorialDetail&&<MonthlyDreMemorial detail={memorialDetail} onClose={()=>setMemorialDetail(null)} onOpenWork={onOpenWork}/>}
+      {razaoEmpresa&&memorialDetail&&<MonthlyDreMemorial detail={memorialDetail} bankTraces={onOpenBank?razaoEmpresa.bankTraces:undefined} onClose={()=>setMemorialDetail(null)} onOpenWork={onOpenWork} onOpenBank={onOpenBank}/>}
 
       <PageHero
         eyebrow="Controladoria · Resultado da empresa"
@@ -9783,7 +9787,7 @@ td.val{text-align:right;font-weight:700;min-width:110px}
 
           <DSec title="Receita Bruta da Empresa" color={C.green} value={dre.faturamentoTotal}/>
           <DRow label="Faturamento de obras (medições emitidas)" sources={["faturamentoObras"]} value={dre.faturamentoObras} indent={1}/>
-          <DRow label="Locação de equipamentos da empresa" sources={["receitaLocacoes"]} value={dre.receitaLocacoes} color={C.green} indent={1}/>
+          <DRow label={dre.rentalRevenueBasis?"Receitas de locação após recebimento":"Locação de equipamentos da empresa"} sources={["receitaLocacoes"]} value={dre.receitaLocacoes} color={C.green} indent={1}/>
           {dre.receitaCorporativa>0&&<DRow label="Outras receitas reconhecidas" sources={["receitaCorporativa"]} value={dre.receitaCorporativa} color={C.green} indent={1}/>}
           <DRow label="Recebido em caixa (referência)" value={dre.recebidoObras} color={C.muted} indent={1}/>
 

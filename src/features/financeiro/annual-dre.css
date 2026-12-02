@@ -28,3 +28,16 @@
 @media(max-width:700px){.dre-memorial__fields{grid-template-columns:1fr}.dre-memorial__entry>summary{align-items:flex-start;flex-wrap:wrap;min-height:44px}.dre-memorial__body{padding-inline:0}}
 
 .dre-monthly-memorial-trigger { color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; min-height: 36px; }
+.annual-dre[data-mirror]{border:0;border-radius:0;padding:var(--arcd-space-4)}
+.annual-dre[data-mirror] .annual-dre__scroll{scroll-padding-inline-start:0}
+.annual-dre[data-mirror] table{min-width:0}
+.annual-dre[data-mirror] tr>th:first-child{position:static;width:auto;min-width:0;max-width:none;border-right:0}
+.annual-dre[data-mirror] tr>:last-child:not(:first-child){min-width:0;width:38%}
+.annual-dre[data-mirror] td button{min-height:var(--arcd-button-height-sm)}
+@media(max-width:700px){.annual-dre[data-mirror] td button{min-height:var(--arcd-touch-target)}}
+.dre-bank-audit{margin-block:var(--arcd-space-3);border-block:var(--arcd-border-width) solid var(--arcd-border-default)}
+.dre-bank-audit>summary{padding-block:var(--arcd-space-3);font-weight:var(--arcd-font-weight-semibold);cursor:pointer}
+.dre-bank-audit .dre-memorial__fields{margin-block:var(--arcd-space-3)}
+.dre-bank-audit__revision{display:grid;gap:var(--arcd-space-2);padding-block:var(--arcd-space-3);border-block-start:var(--arcd-border-width) solid var(--arcd-border-default);overflow-wrap:anywhere}
+.dre-bank-audit__revision p{margin:0}
+.dre-bank-audit__revision button{justify-self:start}

@@ -1,3 +1,4 @@
+import { DreReconciliationMirror } from "../financeiro/DreReconciliationManager.jsx";
 import { contar, contarDecimal } from "../../design-system/copy.js";
 import {Input as FilterInput} from '../../design-system/primitives/Input.jsx';
 import {Select as FilterSelect} from '../../design-system/primitives/Select.jsx';
@@ -1033,6 +1034,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
         actions={modoConciliacaoRh?null:<><input ref={importFileRef} type="file" accept=".ofx,.qfx,.csv,.xlsx,.xls" onChange={e=>{const file=e.target.files?.[0];e.target.value="";importar(file);}} hidden/><Button disabled={importando} onClick={()=>importFileRef.current?.click()}><Ic n="download" s={12} color="currentColor"/>{importando?"Lendo extrato...":"Importar extrato"}</Button></>}
       />
 
+      <DreReconciliationMirror currentUser={currentUser} update={update}/>
       {bankOrigin&&<section className="financial-bank-origin" aria-label="Origem da revisão bancária"><details><summary>Origem: {bankOrigin.label||"Registro financeiro"} · {automacaoAtiva?"Automação ativa":"Automação pausada"}</summary><p>{bankOrigin.start?"A fila mostra os movimentos da conta e do período do DRE, conforme a situação selecionada.":bankOrigin.unavailable?"Há referência bancária indisponível neste recorte. Confira o vínculo na origem antes de prosseguir.":bankOrigin.transactionIds?.length?"Movimentos vinculados por identidade. A situação selecionada continua sendo respeitada.":"Sem movimento bancário vinculado. Localize o extrato e compare com o pagamento já registrado antes de confirmar qualquer vínculo."}</p><p>A abertura desta consulta pausa a automação; nenhuma conciliação é confirmada pelo atalho.</p><Button variant="outline" onClick={()=>setBankOrigin(null)}>Mostrar outros movimentos</Button></details></section>}
       {!modoConciliacaoRh&&<div><Button variant="outline" disabled={conciliando||reviewSaving||transacaoCommandPending||importando} onClick={()=>setPilotOpen(true)}>Abrir piloto de conferência</Button></div>}
       <section className="reconciliation-summary" aria-label="Resumo da conciliação">

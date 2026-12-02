@@ -4,11 +4,11 @@ import { cva } from "class-variance-authority";
 import { cn } from "../../lib/utils";
 
 const alertVariants = cva(
-  "relative w-full rounded-(--arcd-radius-md) border border-(--arcd-border-default) bg-(--arcd-surface-card) p-4 text-(--arcd-text-primary) [&>svg~*]:pl-7 [&>svg+div]:translate-y-[-3px] [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4 [&>svg]:text-(--arcd-text-primary)",
+  "relative w-full rounded-(--arcd-radius-md) border p-4 [&>svg~*]:pl-7 [&>svg+div]:translate-y-[-3px] [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4",
   {
     variants: {
       variant: {
-        default: "",
+        default: "border-(--arcd-border-default) bg-(--arcd-surface-card) text-(--arcd-text-primary) [&>svg]:text-(--arcd-text-primary)",
         destructive:
           "border-(--arcd-danger-border) bg-(--arcd-danger-surface) text-(--arcd-danger-text) [&>svg]:text-(--arcd-danger-text)",
         warning:

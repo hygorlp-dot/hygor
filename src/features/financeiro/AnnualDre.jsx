@@ -3,32 +3,37 @@ import {RecordAction} from '../../design-system/primitives/RecordAction.jsx';
 import {Input as StandardInput} from '../../components/ui/input.jsx';
 import {Button as StandardButton} from '../../components/ui/button.jsx';
 import {ChoiceControl} from '../../design-system/primitives/ChoiceControl.jsx';
+import {Select} from '../../design-system/primitives/Select.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { consultarDreAnual, salvarLayoutDreAnual } from "../../api.js";
 import { ANNUAL_GROUPS, ANNUAL_SOURCES, buildAnnualStatement } from "../../domains/dre/annual-statement.js";
 import DreMemorial from "./DreMemorial.jsx";
+import DreBankAuditSummary from "./DreBankAuditSummary.jsx";
 import "./annual-dre.css";
 
 const MONTHS=["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
+const monthName=new Intl.DateTimeFormat("pt-BR",{month:"long",timeZone:"UTC"});
 const money=value=>(value/100).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 const percentage=value=>value==null?"—":`${value.toLocaleString("pt-BR",{maximumFractionDigits:1})}%`;
 
-export default function AnnualDre({update,onOpenWork}){
+export default function AnnualDre({update,onOpenWork,onOpenBank,mirror=false,currentUser}){
   const [year,setYear]=useState(new Date().getFullYear());
+  const [month,setMonth]=useState(()=>new Date().getMonth());
   const [report,setReport]=useState(null),[loading,setLoading]=useState(false),[error,setError]=useState("");
   const [draft,setDraft]=useState(null),[selected,setSelected]=useState(""),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
   const [hideZero,setHideZero]=useState(true),[detail,setDetail]=useState(null);
   const dialog=useRef(null),request=useRef(0),saving=useRef(false);
+  const includeBankAudit=mirror||Boolean(onOpenBank);
   const load=useCallback(async()=>{
     const token=++request.current;setLoading(true);setError("");setReport(null);
     try{
-      const result=await consultarDreAnual(year);
+      const result=await consultarDreAnual(year,includeBankAudit);
       if(token!==request.current)return;
       if(!result.ok)throw new Error(result.error||"Não foi possível consultar o DRE anual.");
       setReport(result);
     }catch(cause){if(token===request.current)setError(cause.message);}
     finally{if(token===request.current)setLoading(false);}
-  },[year]);
+  },[year,includeBankAudit]);
   useEffect(()=>{load();return()=>{request.current+=1;};},[load]);
   useEffect(()=>{if((draft||detail)&&!dialog.current?.open)dialog.current?.showModal();},[draft,detail]);
   const matrix=useMemo(()=>report?buildAnnualStatement(report.months,report.layout):[],[report]);
@@ -63,26 +68,31 @@ export default function AnnualDre({update,onOpenWork}){
     link.href=url;link.download=`DRE-${year}.csv`;link.click();URL.revokeObjectURL(url);
   };
   const net=matrix.find(row=>row.id==="netProfit"),revenue=matrix.find(row=>row.id==="netRevenue"),margin=matrix.find(row=>row.id==="netMargin");
-  return <section className="annual-dre" aria-label="DRE anual ajustável">
-    <header className="annual-dre__header"><div><h2>DRE mês a mês</h2><p>Obras, locações e despesas da empresa em uma visão anual. Valores em reais.</p></div><div className="annual-dre__tools">
+  const columns=mirror?[month]:MONTHS.map((_,index)=>index);
+  const visibleRows=mirror||!hideZero?matrix:matrix.filter(row=>row.kind!=="line"||row.values.some(value=>value!==0));
+  const title=mirror?"Espelho do DRE":"DRE mês a mês";
+  return <section className="annual-dre" data-mirror={mirror||undefined} aria-label={mirror?title:"DRE anual ajustável"}>
+    <header className="annual-dre__header"><div><h2>{title}</h2><p>{mirror?"Valores por competência, com a estrutura do DRE da empresa. Abra uma linha para consultar sua composição.":"Obras, locações e despesas da empresa em uma visão anual. Valores em reais."}</p></div><div className="annual-dre__tools">
       <label>Ano<StandardInput type="number" min="2000" max="2100" value={year} disabled={!!draft} onChange={event=>setYear(event.target.value)}/></label>
+      {mirror&&<Select label="Mês" value={month} onChange={event=>setMonth(Number(event.target.value))} options={MONTHS.map((_,index)=>({value:index,label:monthName.format(new Date(Date.UTC(2000,index,1)))}))}/>}
       <StandardButton variant="secondary" type="button" disabled={loading||!!draft} onClick={load}>Atualizar</StandardButton>
-      <StandardButton variant="secondary" type="button" disabled={!report||loading} onClick={exportCsv}>Exportar CSV</StandardButton>
-      <StandardButton variant="primary" type="button" className="annual-dre__primary" disabled={!report||loading} onClick={openEditor}>Ajustar linhas</StandardButton>
+      {!mirror&&<><StandardButton variant="secondary" type="button" disabled={!report||loading} onClick={exportCsv}>Exportar CSV</StandardButton>
+      <StandardButton variant="primary" type="button" className="annual-dre__primary" disabled={!report||loading} onClick={openEditor}>Ajustar linhas</StandardButton></>}
     </div></header>
     <div role="status" className="annual-dre__status">{loading?"Consultando os 12 meses…":status}</div>
     {error&&!draft&&<p role="alert" className="annual-dre__error">{error}</p>}
     {report&&<>
-      <div className="annual-dre__summary mrc-kpi-strip mrc-kpi-strip--summary"><div className="mrc-kpi-strip__item"><span className="mrc-kpi__label">Receita líquida no ano</span><strong className="mrc-kpi__value">R$ {money(revenue.total)}</strong></div><div className="mrc-kpi-strip__item" data-tone={net.total<0?"danger":undefined}><span className="mrc-kpi__label">Lucro líquido no ano</span><strong className="mrc-kpi__value">R$ {money(net.total)}</strong></div><div className="mrc-kpi-strip__item"><span className="mrc-kpi__label">Margem líquida anual</span><strong className="mrc-kpi__value">{percentage(margin.total)}</strong></div></div>
-      <div className="annual-dre__table-tools"><label><ChoiceControl type="checkbox" checked={hideZero} onChange={event=>setHideZero(event.target.checked)}/> Ocultar linhas sem movimento</label><span>Clique em um valor para consultar lançamentos, obras e documentos.</span></div>
+      {mirror&&<DreBankAuditSummary report={report} month={month} year={year} netResult={net.values[month]} currentUser={currentUser}/>}
+      {!mirror&&<><div className="annual-dre__summary mrc-kpi-strip mrc-kpi-strip--summary"><div className="mrc-kpi-strip__item"><span className="mrc-kpi__label">Receita líquida no ano</span><strong className="mrc-kpi__value">R$ {money(revenue.total)}</strong></div><div className="mrc-kpi-strip__item" data-tone={net.total<0?"danger":undefined}><span className="mrc-kpi__label">Lucro líquido no ano</span><strong className="mrc-kpi__value">R$ {money(net.total)}</strong></div><div className="mrc-kpi-strip__item"><span className="mrc-kpi__label">Margem líquida anual</span><strong className="mrc-kpi__value">{percentage(margin.total)}</strong></div></div>
+      <div className="annual-dre__table-tools"><label><ChoiceControl type="checkbox" checked={hideZero} onChange={event=>setHideZero(event.target.checked)}/> Ocultar linhas sem movimento</label><span>Clique em um valor para consultar lançamentos, obras e documentos.</span></div></>}
       {report.issues?.length>0&&<p className="annual-dre__error" role="alert">Há {contar(report.issues.length,"registro","registros")} com classificação pendente no razão. Confira a gestão financeira antes de concluir a análise.</p>}
-      <div className="annual-dre__scroll mrc-box mrc-box--scroll" role="region" aria-label="Tabela mensal do DRE; role horizontalmente para consultar os meses" tabIndex={0}>
-        <table className="arcd-data-table__table" data-table-layout="fixed-matrix"><caption>DRE {year} · regime de competência · R$</caption><thead className="arcd-sticky-table-header-cells"><tr><th scope="col">Conta de resultado</th>{MONTHS.map(month=><th key={month} scope="col">{month}</th>)}<th scope="col">Total do ano</th></tr></thead><tbody>
-          {matrix.filter(row=>!hideZero||row.kind!=="line"||row.values.some(value=>value!==0)).map(row=><tr key={row.id} className={`annual-dre__${row.kind}`}>
-            <th scope="row">{row.label}</th>{row.kind==="group"?<td colSpan={13}/>:<>{row.values.map((value,index)=><td key={index} data-negative={value<0}>{row.kind==="line"?<RecordAction type="button" aria-label={`${row.label}, ${MONTHS[index]}: R$ ${money(value)}`} onClick={()=>setDetail({row,index})}>{value===0?"—":money(value)}</RecordAction>:row.kind==="margin"?percentage(value):money(value)}</td>)}<td data-negative={row.total<0}>{row.kind==="margin"?percentage(row.total):money(row.total)}</td></>}
+      <div className="annual-dre__scroll mrc-box mrc-box--scroll" role="region" aria-label={mirror?"Linhas do DRE da competência":"Tabela mensal do DRE; role horizontalmente para consultar os meses"} tabIndex={0}>
+        <table className="arcd-data-table__table" data-table-layout="fixed-matrix"><caption>DRE {year} · regime de competência · R$</caption><thead className="arcd-sticky-table-header-cells"><tr><th scope="col">Conta de resultado</th>{columns.map(index=><th key={index} scope="col">{MONTHS[index]}</th>)}{!mirror&&<th scope="col">Total do ano</th>}</tr></thead><tbody>
+          {visibleRows.map(row=><tr key={row.id} className={`annual-dre__${row.kind}`}>
+            <th scope="row">{row.label}</th>{row.kind==="group"?<td colSpan={mirror?1:13}/>:<>{columns.map(index=>{const value=row.values[index];return <td key={index} data-negative={value<0}>{row.kind==="line"?<RecordAction type="button" aria-label={`${row.label}, ${MONTHS[index]}: R$ ${money(value)}`} onClick={()=>setDetail({row,index})}>{value===0&&!mirror?"—":money(value)}</RecordAction>:row.kind==="margin"?percentage(value):money(value)}</td>;})}{!mirror&&<td data-negative={row.total<0}>{row.kind==="margin"?percentage(row.total):money(row.total)}</td>}</>}
           </tr>)}
         </tbody></table>
-      </div><p className="annual-dre__note">Os subtotais seguem o razão do DRE da empresa. Aportes e transferências não compõem receita. A margem anual usa o resultado e a receita do ano inteiro. Provisões seguem as alíquotas configuradas; valores futuros podem conter registros já programados.</p>
+      </div><p className="annual-dre__note">{mirror?"A competência é o mês do reconhecimento no DRE. Pagamentos e recebimentos são consultados no extrato pela data bancária. Linhas calculadas, como provisões e arredondamentos, podem não ter movimento próprio.":"Os subtotais seguem o razão do DRE da empresa. Aportes e transferências não compõem receita. A margem anual usa o resultado e a receita do ano inteiro. Provisões seguem as alíquotas configuradas; valores futuros podem conter registros já programados."}</p>
     </>}
     <dialog ref={dialog} className="annual-dre__dialog" aria-labelledby="annual-dialog-title" onCancel={event=>{event.preventDefault();close();}}>
       {draft&&<><header><div><h3 id="annual-dialog-title">Ajustar estrutura do DRE</h3><p>Personalize nomes e ordem. Cada fonte pertence a uma única linha.</p></div><StandardButton variant="secondary" type="button" onClick={close} disabled={busy} aria-label="Fechar ajustes">×</StandardButton></header>
@@ -96,7 +106,7 @@ export default function AnnualDre({update,onOpenWork}){
             <StandardButton variant="secondary" type="button" onClick={()=>{const row={id:`custom_${crypto.randomUUID()}`,label:"Nova linha",group:edited.group,sources:[]};setDraft(rows=>[...rows,row]);setSelected(row.id);}}>+ Adicionar linha neste grupo</StandardButton>
           </fieldset>}
         </div><footer><span role="status">{busy?"Salvando…":"A estrutura é compartilhada entre todos os anos."}</span><StandardButton variant="secondary" type="button" disabled={busy} onClick={close}>Cancelar</StandardButton><StandardButton variant="primary" type="button" disabled={busy} className="annual-dre__primary" onClick={save}>Salvar estrutura</StandardButton></footer></>}
-      {detail&&<><header><h3 id="annual-dialog-title">{detail.row.label} · {MONTHS[detail.index]} / {year}</h3><StandardButton variant="secondary" type="button" onClick={close} aria-label="Fechar memorial">×</StandardButton></header><DreMemorial row={detail.row} month={report.months[detail.index]} onOpenWork={onOpenWork?obraId=>{close();onOpenWork(obraId);}:undefined}/><p>Total: <strong>R$ {money(detail.row.values[detail.index])}</strong></p><footer><StandardButton variant="secondary" type="button" onClick={close}>Fechar</StandardButton></footer></>}
+      {detail&&<><header><h3 id="annual-dialog-title">{detail.row.label} · {MONTHS[detail.index]} / {year}</h3><StandardButton variant="secondary" type="button" onClick={close} aria-label="Fechar memorial">×</StandardButton></header><DreMemorial row={detail.row} month={report.months[detail.index]} bankTraces={includeBankAudit?report.bankAudit?.traces:undefined} onOpenBank={onOpenBank?id=>{close();onOpenBank(id);}:undefined} onOpenWork={onOpenWork?obraId=>{close();onOpenWork(obraId);}:undefined}/><p>Total: <strong>R$ {money(detail.row.values[detail.index])}</strong></p><footer><StandardButton variant="secondary" type="button" onClick={close}>Fechar</StandardButton></footer></>}
     </dialog>
   </section>;
 }

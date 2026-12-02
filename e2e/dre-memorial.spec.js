@@ -8,6 +8,9 @@ for(const view of ["anual","mensal","mensal fechado"])test(`abre o memorial, doc
   const data={usuarios:[user],config:{paymentHolidays:[]},obras:[{id:"o1",name:"Obra Memorial QA",status:"active"}],employees:[],attendance:{},
     medicoes:[{id:"m1",obraId:"o1",competencia:"2026-01",dataEmissao:"2026-01-12",valorPrevisto:142130,descricao:"Medição de janeiro",documentos:[{nome:"Nota fiscal 123",url:"https://example.com/nota-123.pdf"},{nome:'Arquivo protegido QA',url:'/api/microsoft/onedrive?action=file&driveId=a&itemId=b&sig=c'}],observacao:"Referência isolada para teste"}]};
   data.equipamentos=[{id:"equipment",nome:"Equipamento de conferência"}];
+  data.transacoes=[{id:"bank-linked-qa",status:"conciliado",descricao:"Crédito do memorial QA",data:"2026-01-21",valor:500},
+    {id:"bank-other-qa",status:"conciliado",descricao:"Crédito alheio QA",data:"2026-01-21",valor:170}];
+  const traces={'["medicao","m1"]':[{id:"bank-linked-qa",date:"2026-01-21",cents:50000,direction:"cash_in",status:"conciliado"}]};
   data.manutencoesEquip=[
     {id:"cancelled",equipamentoId:"equipment",descricao:"Manutenção cancelada QA",data:"2026-01-02",custo:70,status:"cancelada",pagoPor:"empresa"},
     {id:"active",equipamentoId:"equipment",descricao:"Manutenção válida QA",data:"2026-01-03",custo:100,status:"programada",pagoPor:"empresa"},
@@ -20,8 +23,8 @@ for(const view of ["anual","mensal","mensal fechado"])test(`abre o memorial, doc
     const body=route.request().postDataJSON()||{};
     if(/command|save|delete|update|close/.test(body.action||''))writes.push(body.action);
     if(body.action==="profiles")return route.fulfill({json:{usuarios:[user],precisaSetup:false}});
-    if(body.action==="financial-annual-dre-report")return route.fulfill({json:{ok:true,year:2026,months,layout:defaultAnnualLayout(),issues:[]}});
-    if(["financial-dre-report","financial-company-dre-report"].includes(body.action))return route.fulfill({json:{ok:true,source:view==="mensal fechado"?"closed_snapshot":"canonical_ledger",current:months[Number(body.month)||0],history:[]}});
+    if(body.action==="financial-annual-dre-report")return route.fulfill({json:{ok:true,year:2026,months,layout:defaultAnnualLayout(),issues:[],bankAudit:body.includeBankAudit?{traces}:undefined}});
+    if(["financial-dre-report","financial-company-dre-report"].includes(body.action))return route.fulfill({json:{ok:true,source:view==="mensal fechado"?"closed_snapshot":"canonical_ledger",current:months[Number(body.month)||0],history:[],bankTraces:body.includeBankAudit?traces:undefined}});
     return route.fulfill({json:{ok:true,accessToken:"isolated-access",refreshToken:"isolated-refresh",usuario:user,data,updatedAt:"2026-10-28T12:00:00Z"}});
   });
   await page.goto("/");
@@ -67,11 +70,23 @@ for(const view of ["anual","mensal","mensal fechado"])test(`abre o memorial, doc
   await expect(dialog.locator('a[href="/api/microsoft/onedrive?action=file&driveId=a&itemId=b&sig=c"]').first()).toBeVisible();
   await dialog.getByText('Dados completos do lançamento',{exact:true}).click();
   await expect(dialog.getByText("Referência isolada para teste")).toBeVisible();
+  await expect(dialog.getByRole('heading',{name:'Vínculos com o extrato'})).toBeVisible();
+  await expect(dialog.getByText(/21\/01\/2026.*Entrada de R\$.*500,00/)).toBeVisible();
   const bounds=await dialog.boundingBox();expect(bounds.x).toBeGreaterThanOrEqual(0);expect(bounds.x+bounds.width).toBeLessThanOrEqual(page.viewportSize().width);
-  await page.screenshot({path:testInfo.outputPath("memorial.png"),fullPage:true});
+  await dialog.getByRole('button',{name:'Ver na Conciliação'}).scrollIntoViewIfNeeded();
+  await dialog.screenshot({path:testInfo.outputPath("memorial.png")});
   await page.keyboard.press("Escape");await expect(dialog).not.toBeVisible();
   await entry.click();
   await dialog.locator("summary").filter({hasText:"Medição de janeiro"}).click();
+  if(view==="mensal fechado"){
+    await dialog.getByRole('button',{name:'Ver na Conciliação'}).click();
+    await expect(page.getByRole('heading',{name:'Conciliação Bancária'})).toBeVisible();
+    await expect(page.getByText('Crédito do memorial QA',{exact:true})).toBeVisible();
+    await expect(page.getByText('Crédito alheio QA',{exact:true})).toHaveCount(0);
+    await expect(page.getByText('Origem: Memorial do DRE · Automação pausada',{exact:true})).toBeVisible();
+    expect(writes).toEqual([]);
+    return;
+  }
   await dialog.getByRole("button",{name:"Abrir obra"}).click();
   await expect(dialog).not.toBeVisible();
   await expect(page.getByRole('heading',{name:'Obra Memorial QA',exact:true,level:1})).toBeVisible();

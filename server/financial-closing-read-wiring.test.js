@@ -21,7 +21,7 @@ describe("FIN 9.6 — DRE fechado usa fotografia imutável",()=>{
     expect(block).toContain("frozenCurrent");
     expect(block).toContain("!frozenCurrent&&(");
     expect(block).toContain('source:frozenCurrent?"closed_snapshot":"canonical_ledger"');
-    expect(block).toContain("frozenById.get(sourceId)?.payload");
+    expect(block).toContain("if(frozen)return frozen.payload;");
   });
 
   it("histórico fechado substitui evento vivo sem afetar meses abertos",()=>{
@@ -29,7 +29,8 @@ describe("FIN 9.6 — DRE fechado usa fotografia imutável",()=>{
     const end=api.indexOf('if(action==="backup-status")',start);
     const block=api.slice(start,end);
     expect(block).toContain("return !frozenById.has(sourceId)");
-    expect(block).toContain("frozenById.get(sourceId)?.payload||byId.get(sourceId)||null");
+    expect(block).toContain("if(frozen)return frozen.payload;");
+    expect(block).toContain("(!companyStatement||projectionIsCurrent(payload))?payload||null:null");
   });
 
   it("escopo por obra não usa snapshot consolidado da empresa",()=>{

@@ -67,12 +67,20 @@ describe("projeção canônica do DRE", () => {
         {id:"l2",equipamentoId:"e2",obraId:"o1",inicio:"2026-07-01",fim:"2026-07-01",quantidade:1,valorDiaria:80,status:"encerrada"},
       ],
       manutencoesEquip:[],
+      rentalInvoices:[
+        {id:"i1",rentalId:"l1",workId:"o1",competence:"2026-07",status:"issued"},
+        {id:"i2",rentalId:"l2",workId:"o1",competence:"2026-07",status:"issued"},
+      ],
+      rentalInvoiceReceipts:[
+        {id:"r1",invoiceId:"i1",rentalId:"l1",workId:"o1",status:"confirmed",transactionId:"t1",paymentDate:"2026-08-01",amountCents:9000},
+        {id:"r2",invoiceId:"i2",rentalId:"l2",workId:"o1",status:"confirmed",transactionId:"t2",paymentDate:"2026-08-01",amountCents:8000},
+      ],
     };
     const statement=buildDreProjectionRows(data)
       .find(row=>row.sourceId==="2026-07:mes:company_dre")?.payload;
     expect(statement).toMatchObject({
-      faturamentoObras:1000,receitaLocacoes:180,faturamentoTotal:1180,
-      descontoLocacoes:10,totalDeducoes:10,receitaLiquida:1170,
+      faturamentoObras:1000,receitaLocacoes:170,faturamentoTotal:1170,
+      descontoLocacoes:0,totalDeducoes:0,receitaLiquida:1170,
       repasseEquipamentosTerceiros:80,manutencaoLocacoes:0,custoLocacoes:80,
     });
     // A tarifa de custo do equipamento próprio não vira repasse.

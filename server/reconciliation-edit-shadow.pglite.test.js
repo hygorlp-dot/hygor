@@ -104,5 +104,5 @@ it('baixa fatura existente e nova locação geram um caixa cada, com receita nov
   expect(allocated.data.rentalInvoiceReceipts).toHaveLength(1);
   expect(allocated.data.rentalInvoices[0].receivedAmountCents).toBe(50000);
   const dre=buildRequestedDreProjectionRows(allocated.data,[{year:2026,month:10,period:'mes',scope:'company_dre'}])[0].payload;
-  expect(dre).toMatchObject({receitaLocacoes:1600,faturamentoTotal:1600,entradasCaixa:1100});
+  expect(dre).toMatchObject({receitaLocacoes:1100,faturamentoTotal:1100,entradasCaixa:1100});
 });

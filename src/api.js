@@ -313,10 +313,10 @@ export const consultarDreCanonico = ({year,month,period="mes",obraId=""}) =>
   chamar({ action:"financial-dre-report", ...credenciais(), year, month, period, obraId });
 export const consultarCustoAcumuladoObras = ({year,month}) =>
   chamar({ action:"obras-custo-acumulado", ...credenciais(), year, month });
-export const consultarDreEmpresaCanonico = ({year,month}) =>
-  chamar({ action:"financial-company-dre-report", ...credenciais(), year, month, period:"mes" });
-export const consultarDreAnual = year =>
-  chamar({ action:"financial-annual-dre-report", ...credenciais(), year });
+export const consultarDreEmpresaCanonico = ({year,month,includeBankAudit=false}) =>
+  chamar({ action:"financial-company-dre-report", ...credenciais(), year, month, period:"mes", ...(includeBankAudit&&{includeBankAudit:true}) });
+export const consultarDreAnual = (year, includeBankAudit=false) =>
+  chamar({ action:"financial-annual-dre-report", ...credenciais(), year, ...(includeBankAudit&&{includeBankAudit:true}) });
 export const obterProjecaoMaoObra = (filters = {}) =>
   chamar({ action:"labor-projection-report", ...credenciais(), filters });
 export const salvarLayoutDreAnual = ({rows,expectedVersion}) =>

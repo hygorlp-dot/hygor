@@ -120,8 +120,8 @@ describe("contrato de autoria do DRE", () => {
 
   it("declara as ações do formulário corporativo dentro do DRE da empresa", () => {
     const workspace=source.split("function DREEmpresa(")[1]?.split("function ")[0]||"";
-    expect(workspace).toContain("<AnnualDre update={props.update} onOpenWork={props.onOpenWork}/>");
-    expect(workspace).toContain("<DREEmpresaMensal {...props}/>");
+    expect(workspace).toContain("<AnnualDre update={props.update} onOpenWork={props.onOpenWork} onOpenBank={openBank}/>");
+    expect(workspace).toContain("<DREEmpresaMensal {...props} onOpenBank={openBank}/>");
     const companyDre=source.split("function DREEmpresaMensal(")[1]?.split("function ")[0]||"";
     const workFinance=source.split("function FinanceiroObraPainel(")[1]?.split("function ")[0]||"";
     expect(companyDre).toContain("const openNewCompanyExpense=");
@@ -131,7 +131,7 @@ describe("contrato de autoria do DRE", () => {
   });
 
   it("reconstrói no servidor uma projeção ausente ou desatualizada", () => {
-    expect(api).toContain('String(currentEvent.payload?.sourceRevision||"")!==sourceRevision');
+    expect(api).toContain('!projectionIsCurrent(currentEvent.payload)');
     expect(api).toContain("buildRequestedDreProjectionRows(fonteFinanceira,projectionRequests,canonical.events)");
     expect(api).toContain('code:"DRE_PROJECTION_SYNC_FAILED"');
   });

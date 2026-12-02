@@ -22,7 +22,8 @@ describe("runtime ESM das APIs", () => {
   it("invalida projeções antigas do DRE quando a regra de cálculo evolui", () => {
     const source = readFileSync(resolve(process.cwd(), "api/data.js"), "utf8");
     expect(source).toContain("const DRE_PROJECTION_VERSION =");
-    expect(source).toContain("currentEvent.payload?.projectionVersion");
+    expect(source).toContain("payload?.projectionVersion===DRE_PROJECTION_VERSION");
+    expect(source).toContain("!projectionIsCurrent(currentEvent.payload)");
     expect(source).toContain("projectionVersion:DRE_PROJECTION_VERSION");
   });
 
