@@ -2,7 +2,7 @@
 import {createHash} from 'node:crypto';
 import {expect,it,vi} from 'vitest';
 import {createInterDailyHandler} from '../api/inter-daily.js';
-import {interDailyProof,interDailyRange,readOnlyInterDatabaseFetch} from './inter-daily-review.js';
+import {interDailyProof,interDailyProofs,interDailyRange,readOnlyInterDatabaseFetch} from './inter-daily-review.js';
 import {readInterMrcReviewStatement} from './inter-mrc-read.js';
 import {interStatementLinks} from './inter-mrc-sync.js';
 
@@ -68,4 +68,17 @@ it('na rotina diária uma sobreposição sem identidade compartilhada exige conf
     statements:[{id:'ofx',originalFile:{size:original.length,dataUrl:'data:application/octet-stream;base64,'+original.toString('base64')}}]};
   expect(interStatementLinks([bank],snapshot)[0].state).toBe('linked');
   expect(interStatementLinks([bank],{...snapshot,exactOnly:true})[0].state).toBe('ambiguous');
+});
+
+it('carrega somente os dois selos autorizados, com datas, quantidades e conta distintas de outras evidências',()=>{
+  const sealed=(date,count,accountId='inter')=>{
+    const bytes=Buffer.from(JSON.stringify({date,accountId,company:'mrc',version:1,pairs:Array.from({length:count},
+      (_,index)=>Array(4).fill(String(index).repeat(64)))}));
+    return createHash('sha256').update(bytes).digest('hex')+'.'+bytes.toString('base64url');
+  };
+  const env={MRC_INTER_OVERLAP_PROOF:sealed('2026-12-01',3),MRC_INTER_NOV30_OVERLAP_PROOF:sealed('2026-11-30',5)};
+  expect(interDailyProofs(env).map(proof=>[proof.date,proof.pairs.length])).toEqual([['2026-11-30',5],['2026-12-01',3]]);
+  for(const invalid of [undefined,sealed('2026-12-01',5),sealed('2026-11-30',4),sealed('2026-11-30',5,'other')]){
+    expect(()=>interDailyProofs({...env,MRC_INTER_NOV30_OVERLAP_PROOF:invalid})).toThrow();
+  }
 });

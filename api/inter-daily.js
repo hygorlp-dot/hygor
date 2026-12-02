@@ -17,7 +17,7 @@ export function createInterDailyHandler({run=runInterDailyReview,env=process.env
       const result=await run({start,end},{env});
       console.info('[INTER_DAILY_REVIEW]',JSON.stringify({status:result.status,range:result.range,
         checked:result.checked,alreadyRegistered:result.alreadyRegistered,new:result.new,blocked:result.blocked,
-        created:result.created,dreUnchanged:result.dreUnchanged}));
+        created:result.created,dreUnchanged:result.dreUnchanged,attestedByDay:result.attestedByDay}));
       return res.status(result.status==='bloqueado'?409:200).json(result);
     }catch(error){
       const status=[400,409,429,502,503].includes(error?.status)?error.status:503;

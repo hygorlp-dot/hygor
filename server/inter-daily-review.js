@@ -9,7 +9,7 @@ import {loadCanonicalDre} from './financial-dre-integration.js';
 import {buildRequestedDreProjectionRows} from './dre-projection.js';
 import {interMrcAccount,interMrcSettings,readInterMrcBalance,readInterMrcReviewStatement} from './inter-mrc-read.js';
 import {interStatementLinks} from './inter-mrc-sync.js';
-import {readAttestedInterOfxDay} from './inter-ofx-overlap-proof.js';
+import {readAttestedInterOfxDays} from './inter-ofx-overlap-proof.js';
 import {accountMoneyCents} from '../src/domains/financeiro/account-cash.js';
 import {isFinancialDate} from '../src/domains/financeiro/dates.js';
 
@@ -52,7 +52,17 @@ export function interDailyProof(value){
   throw problem(503,'A evidência canônica do Inter está ausente ou inválida.');
 }
 
-function reviewStatement(data,account,range,proof,raw){
+export function interDailyProofs(env){
+  const december=interDailyProof(env.MRC_INTER_OVERLAP_PROOF);
+  const november=interDailyProof(env.MRC_INTER_NOV30_OVERLAP_PROOF);
+  if(december.accountId!==november.accountId||december.date!=='2026-12-01'||november.date!=='2026-11-30'||
+    december.pairs.length!==3||november.pairs.length!==5){
+    throw problem(503,'As evidências canônicas do Inter divergem da conta ou dos dias autorizados.');
+  }
+  return [november,december];
+}
+
+function reviewStatement(data,account,range,proofs,raw){
   const identity=value=>typeof value==='string'&&/^[a-zA-Z0-9_./:+=-]{1,200}$/.test(value)?value:'';
   const rows=raw.map(item=>{
     const date=item?.dataTransacao;
@@ -68,7 +78,7 @@ function reviewStatement(data,account,range,proof,raw){
   });
   let attested;
   try{
-    attested=new Set(readAttestedInterOfxDay(proof,{...range,company,accountId:String(account.id),data,transactions:rows}));
+    attested=new Set(readAttestedInterOfxDays(proofs,{...range,company,accountId:String(account.id),data,transactions:rows}));
   }catch{
     return {checked:rows.length,alreadyRegistered:0,new:0,blocked:rows.length,reason:'A evidência canônica do dia confirmado divergiu.'};
   }
@@ -79,7 +89,9 @@ function reviewStatement(data,account,range,proof,raw){
     else if(links[index].state==='not-imported')observed.new++;
     else observed.blocked++;
   });
-  return observed;
+  const attestedByDay=proofs.filter(proof=>range.start<=proof.date&&proof.date<=range.end)
+    .map(proof=>({date:proof.date,alreadyRegistered:[...attested].filter(row=>row.date===proof.date).length}));
+  return {...observed,attestedByDay};
 }
 
 async function readSources(db){
@@ -108,7 +120,7 @@ function monthsOf(range){
 export async function runInterDailyReview(query,{env=process.env,
   settings=interMrcSettings,statement=readInterMrcReviewStatement,balance=readInterMrcBalance,fetchImpl=fetch}={}){
   const range=interDailyRange(query);
-  const proof=interDailyProof(env.MRC_INTER_OVERLAP_PROOF);
+  const proofs=interDailyProofs(env);
   const config=settings(env);
   if(!config)throw problem(503,'A conexão de leitura com o Inter está indisponível.');
   const origin=new URL(env.SUPABASE_URL).origin;
@@ -119,7 +131,7 @@ export async function runInterDailyReview(query,{env=process.env,
     await assertCompanyReady(company,db);
     const data=await readSources(db),original=fingerprint(data);
     const account=interMrcAccount(data.contasBancarias,config);
-    if(!account||String(account.id)!==proof.accountId)throw problem(409,'A conta do Inter diverge da evidência canônica.');
+    if(!account||String(account.id)!==proofs[0].accountId)throw problem(409,'A conta do Inter diverge da evidência canônica.');
     const months=monthsOf(range);
     const closed=months.map(({year,month})=>closedCompanyDreFor(data,year,month));
     const open=months.filter((_,index)=>!closed[index]);
@@ -138,7 +150,7 @@ export async function runInterDailyReview(query,{env=process.env,
       });
     };
     const before=project();
-    const checked=reviewStatement(data,account,range,proof,raw);
+    const checked=reviewStatement(data,account,range,proofs,raw);
     const after=project();
     if(original!==fingerprint(data)||fingerprint(before)!==fingerprint(after))throw problem(503,'A fotografia de revisão sofreu uma alteração.');
     return {status:checked.reason||checked.blocked?'bloqueado':checked.new?'revisar':'ok',range,...checked,
