@@ -152,7 +152,7 @@ export const equipmentCommandObraId=(data={},command={})=>{
 };
 
 export const applyEquipmentCommand=(data={},command={},now=new Date().toISOString())=>{
-  if(data.rentalCompanyTransfer?.status==='active'&&data.rentalCompanyTransfer?.role==='source')return fail('A frota e as locações são administradas na empresa MRC.');
+  if(EQUIPMENT_COMMAND_TYPES.has(command.type)&&data.rentalCompanyTransfer?.status==='active'&&data.rentalCompanyTransfer?.role==='source')return fail('A frota e as locações são administradas na empresa MRC.');
   const payload=command.payload||{};
   const rentalIds=[payload.rentalId,payload.rental?.id,payload.chargeItem?.rentalId,payload.invoice?.rentalId].filter(Boolean);
   if(EQUIPMENT_COMMAND_TYPES.has(command.type)&&rentalIds.some(id=>(data.rentalArchivedIds||[]).includes(id)))return fail("O contrato está arquivado para consulta.");
