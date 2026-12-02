@@ -264,7 +264,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
           terminationRegisteredAt:new Date().toISOString(),
         }},
       };
-    });
+    },{isolateEquipmentFailure:true});
     setPendingAction("");
     if(!result?.ok){showToast(result?.reason||"O desligamento não foi confirmado pelo servidor.","error");return;}
     setDismissalModal(null);
