@@ -130,7 +130,9 @@ const companyDre = (data,year,month,engine=calculations,includeMemorial=false) =
   const repasseEquipamentosTerceiros=rentalRecognition.receipts.reduce((sum,row)=>sum+row.repasseCents,0)/100;
   const manutencaoLocacoes=Number(base.equipManutencao||0);
   const custoLocacoes=repasseEquipamentosTerceiros+manutencaoLocacoes;
-  const totalCSP=workCosts+custoLocacoes;
+  const unassignedLaborCost=corporateCosts.filter(event=>event.sourceType==="ponto")
+    .reduce((sum,event)=>sum+signedAmount(event),0);
+  const totalCSP=workCosts+custoLocacoes+unassignedLaborCost;
   const lucroBruto=receitaLiquida-totalCSP,margemBruta=receitaLiquida?lucroBruto/receitaLiquida*100:0;
   const despPorCat=Object.fromEntries(expenseCategories.map(([category])=>[
     category,round(corporateCosts.filter(event=>["despesa_empresa","canonical_title"].includes(event.sourceType)&&event.category===category)

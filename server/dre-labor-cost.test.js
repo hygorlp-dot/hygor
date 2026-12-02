@@ -1,8 +1,22 @@
 import { describe, expect, it } from "vitest";
+import { unlinkedPayrollScenario } from "../src/fixtures/payroll-unlinked-work.js";
 import { buildRequestedDreProjectionRows } from "./dre-projection.js";
 import { rebuildArchivedLaborCosts } from "./financial-archived-costs-source.js";
 import { archivedCltScenario } from "../src/fixtures/archived-clt.js";
 import { payrollDelayWaiverScenario, waivedDelayPayrollTitle } from "../src/fixtures/payroll-delay-waiver.js";
+
+it("preserva R$ 200 de mão de obra sem lotação no consolidado e no DRE empresarial",()=>{
+  const data=unlinkedPayrollScenario();
+  const [work,company,companyDre]=buildRequestedDreProjectionRows(data,[
+    {year:2026,month:10,period:"q1",scope:"base"},
+    {year:2026,month:10,period:"q1",scope:"empresa"},
+    {year:2026,month:10,period:"mes",scope:"company_dre"},
+  ]);
+  expect(work.payload.moData.laborCost).toBe(0);
+  expect(company.payload).toMatchObject({laborCost:200,totalCustos:200});
+  // Em novembro, a projeção mensal também inclui o feriado de 02/11.
+  expect(companyDre.payload).toMatchObject({laborTotal:400,totalCSP:400});
+});
 
 it("DRE reconhece os mesmos R$ 100 da folha fechada sem desconto, inclusive após arquivar",()=>{
   const data=payrollDelayWaiverScenario();

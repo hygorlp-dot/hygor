@@ -1,4 +1,5 @@
 import { act } from 'react';
+import { unlinkedPayrollScenario } from "../../../fixtures/payroll-unlinked-work.js";
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import Folha from './FolhaView';
@@ -14,6 +15,21 @@ vi.mock('../../../api.js',async importOriginal=>({
 
 let root, container;
 afterEach(() => { if(root) act(()=>root.unmount()); container?.remove(); checkPayrollCertificates.mockClear(); vi.useRealTimers(); });
+
+it("mantém na conferência geral os dez dias sem ponto após desvínculo e remunera o feriado sem obra",()=>{
+  vi.useFakeTimers();vi.setSystemTime(new Date(2026,10,20,12));
+  const data=unlinkedPayrollScenario();
+  container=document.createElement("div");document.body.append(container);root=createRoot(container);
+  act(()=>root.render(<Folha data={data} showToast={()=>{}}/>));
+  const total=()=>container.querySelector(".payroll-summary-strip__net strong").textContent;
+  const checklist=()=>container.querySelector('[aria-label="Conferência da folha"]').textContent;
+  const work=[...container.querySelectorAll("select")].find(select=>select.querySelector('option[value="base"]'));
+  expect(checklist()).toContain("10 dias sem registro");
+  expect(total()).toMatch(/200,00/);
+  act(()=>{work.value="base";work.dispatchEvent(new Event("change",{bubbles:true}));});
+  expect(checklist()).toContain("0 dias sem registro");
+  expect(total()).toMatch(/0,00/);
+});
 
 it("expõe o atestado no bruto e respeita a obra do apontamento",()=>{
   vi.useFakeTimers();vi.setSystemTime(new Date(2026,10,19,12));
