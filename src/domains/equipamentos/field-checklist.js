@@ -75,7 +75,7 @@ export function buildFieldEquipmentRows(data, rentals, obraId, periodo, hoje) {
   return [...rows.values()].sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { numeric: true }) || a.reference.localeCompare(b.reference, "pt-BR", { numeric: true }));
 }
 
-const WORKS_PER_PRINT_GROUP = 5;
+const WORKS_PER_PRINT_GROUP = 7;
 
 function checklistTable(works) {
   const equipmentByKey = new Map();
