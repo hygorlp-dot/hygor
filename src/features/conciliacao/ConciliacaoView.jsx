@@ -3,6 +3,7 @@ import { contar, contarDecimal } from "../../design-system/copy.js";
 import {Input as FilterInput} from '../../design-system/primitives/Input.jsx';
 import {Select as FilterSelect} from '../../design-system/primitives/Select.jsx';
 import {Dialog} from '../../design-system/primitives/Dialog.jsx';
+import {Checkbox} from '../../design-system/primitives/Checkbox.jsx';
 import BankImportPreview from "../financeiro/BankImportPreview.jsx";
 import BankImportReversal from './BankImportReversal.jsx';
 import BankStatementLink from './BankStatementLink.jsx';
@@ -15,6 +16,7 @@ import {podeAcessarAba} from '../../domains/administracao/abas-acesso.js';
 import {useWorkspaceState,useWorkspaceScroll} from '../workflow/workspace-session.jsx';
 import {validBankDate} from "../../domains/conciliacao/import-preview.js";
 import {reconciliationDivergences,divergenceLabels} from "../../domains/conciliacao/divergence-queues.js";
+import {companyExpenseDuplicateImpact,inspectCompanyExpenseDuplicates} from '../../domains/conciliacao/company-expense-duplicates.js';
 // ===================================================================
 // ConciliacaoView — tela de Conciliação extraída de LegacyApp.jsx
 //
@@ -75,6 +77,7 @@ import { Button } from "../../components/ui/button";
 import { accountReviewSummary, reconciliationHistoryDetails } from "./review-context.js";
 import CategoryCombobox from "./CategoryCombobox.jsx";
 import ReconciliationEditDialog from './ReconciliationEditDialog.jsx';
+import ReconciliationDuplicateDialog from './ReconciliationDuplicateDialog.jsx';
 import RentalReceiptDialog from './RentalReceiptDialog.jsx';
 import {hasOpenRentalInvoice,rentalInvoiceOpenCents} from '../../domains/equipamentos/rental-invoices.js';
 import {reconciliationEditableEntries} from '../../domains/conciliacao/classification-edit.js';
@@ -109,6 +112,9 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
   const [bankOrigin,setBankOrigin]=useView('bankOrigin',null);
   const [reviewId,setReviewId]=useState("");
   const [editClassificationId,setEditClassificationId]=useState('');
+  const [duplicateReviewContext,setDuplicateReviewContext]=useState(null);
+  const [comparedDuplicateKey,setComparedDuplicateKey]=useState('');
+  const [reviewedDuplicateKey,setReviewedDuplicateKey]=useState('');
   const [rentalReceiptId,setRentalReceiptId]=useState('');
   const [pilotOpen,setPilotOpen]=useState(false);
   const [pilotNotes,setPilotNotes]=useState({});
@@ -296,8 +302,48 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
       return termos.every(term=>haystack.includes(term));
     });
   }, [data, bankOrigin, accountFilter, aba, buscaConc, tipoMovimento, filtroCategoria, categoriasFila, analisesPorTransacao, automacaoPorTransacao, falhasAutomaticas, filaPendente, modoConciliacaoRh]);
-  const divergenceCounts=Object.fromEntries(Object.keys(divergenceLabels).map(key=>[key,transacoes.filter(t=>key==="all"||reconciliationDivergences(t,analisesPorTransacao.get(t.id)).includes(key)).length]));
-  const filteredTransactions=filaPendente&&divergence!=="all"?transacoes.filter(t=>reconciliationDivergences(t,analisesPorTransacao.get(t.id)).includes(divergence)):transacoes;
+  const reviewCompanyExpenses=!modoConciliacaoRh&&!currentUser?.obraId;
+  const historicReview=aba==="conciliadas"&&reviewCompanyExpenses;
+  const companyDuplicateById=useMemo(()=>new Map(reviewCompanyExpenses
+    ? transacoes.map(tr=>[tr.id,inspectCompanyExpenseDuplicates(data,tr)])
+    : []),[data,reviewCompanyExpenses,transacoes]);
+  const hasDivergence=(tr,key)=>{
+    if(key==="all")return true;
+    const hasExpense=Boolean(companyDuplicateById.get(tr.id)?.candidates.length);
+    if(hasExpense&&key==="duplicate")return true;
+    if(hasExpense&&key==="missing")return false;
+    return reconciliationDivergences(tr,analisesPorTransacao.get(tr.id)).includes(key);
+  };
+  const divergenceOptions=historicReview
+    ? Object.entries(divergenceLabels).filter(([key])=>key==="all"||key==="duplicate")
+    : Object.entries(divergenceLabels);
+  const visibleDivergence=historicReview&&divergence!=="duplicate"?"all":divergence;
+  const filteredTransactions=filaPendente||historicReview?transacoes.filter(tr=>hasDivergence(tr,visibleDivergence)):transacoes;
+  const duplicateTransaction=duplicateReviewContext?(data.transacoes||[]).find(tr=>tr.id===duplicateReviewContext.id):null;
+  const duplicateReview=useMemo(()=>duplicateTransaction?inspectCompanyExpenseDuplicates(data,duplicateTransaction):null,[data,duplicateTransaction]);
+  const duplicateImpact=useMemo(()=>duplicateReview?.generated?companyExpenseDuplicateImpact(data,duplicateReview.generated):null,[data,duplicateReview]);
+  const openDuplicateReview=(tr,allocationKey='')=>{
+    setDuplicateReviewContext({id:tr.id,allocationKey});
+    if(allocationKey)setApropModal(null);
+  };
+  const closeDuplicateReview=(confirmed=false)=>{
+    if(!confirmed&&duplicateReviewContext?.allocationKey&&duplicateTransaction?.status==='pendente'){
+      setComparedDuplicateKey(duplicateReviewContext.allocationKey);
+      setApropModal(duplicateTransaction);
+    }
+    setDuplicateReviewContext(null);
+  };
+  const duplicateRestriction=(()=>{
+    if(!duplicateReview)return '';
+    if(duplicateReview.generated){
+      return currentUser?.role==='admin'&&currentUser.active!==false&&!currentUser.obraId
+        ? '' : 'Um administrador com acesso à conciliação da empresa pode corrigir esta duplicidade.';
+    }
+    if(analisesPorTransacao.get(duplicateTransaction.id)?.identidadeProvavel?.conflito){
+      return 'Corrija o conflito de identidade antes de vincular o pagamento.';
+    }
+    return podeOperarConciliacao(currentUser?.role)?'':'Seu perfil pode consultar os registros. Peça a confirmação ao responsável pela conciliação.';
+  })();
   const transacoesVisiveis=filteredTransactions.slice(0,limiteVisivel);
   const reviewTransaction = filaPendente && !modoConciliacaoRh ? filteredTransactions.find(tr=>tr.id===reviewId) : null;
   const reviewLocked = conciliando || reviewSaving || transacaoCommandPending;
@@ -776,6 +822,8 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
       showToast("A confirmação está bloqueada enquanto houver conflito de identidade.","error");
       return;
     }
+    setComparedDuplicateKey('');
+    setReviewedDuplicateKey('');
     const sug = sugerirRateio(tr, data.regrasConc, data.aprendizadoConc);
     setRateios(
       (tr.rateios && tr.rateios.length)
@@ -882,6 +930,11 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
   const temDivergenciaRecebedor=Math.abs(Number(recebedorSelecionado?.divergencia||0))>=.01;
   const rateioMaoObraPreparado=!!(recebedorSelecionado?.emp?.obra&&rateios.length===1&&rateios[0]?.destino==="obra"&&rateios[0]?.obraId===recebedorSelecionado.emp.obra&&rateios[0]?.categoria==="mao_obra"&&Math.abs(Number(rateios[0]?.valor||0)-alvo)<.01);
   const rateioPixAutomatico=!!(rateioMaoObraPreparado&&correspondenciaPixExata?.emp.id===recebedorSelecionado?.emp.id);
+  const allocationDuplicateReview=apropModal&&reviewCompanyExpenses&&!rateioMaoObraPreparado&&categoriasRateio.some(category=>category?.effect==="cost")
+    ? inspectCompanyExpenseDuplicates(data,apropModal):null;
+  const allocationDuplicateIds=(allocationDuplicateReview?.candidates||[]).map(item=>String(item.expense.id)).sort();
+  const allocationDuplicateKey=allocationDuplicateIds.length?JSON.stringify(allocationDuplicateIds):'';
+  const allocationDuplicateUnreviewed=Boolean(allocationDuplicateKey&&reviewedDuplicateKey!==allocationDuplicateKey);
 
   const prepararRateioMaoObra = (s) => {
     if(!s?.emp?.obra)return false;
@@ -910,6 +963,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
     if(!rs.length||rs.some(item=>!(item.value>0))||Math.abs(diferenca)>=0.01){showToast("Confira os destinos: o rateio precisa fechar exatamente o valor do extrato.","error");return false;}
     if(!categoriasRateioValidas){showToast("Selecione uma categoria válida para cada destino.","error");return false;}
     if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(competenciaApropriacao)){showToast("Informe a competência do novo lançamento.","error");return false;}
+    if(allocationDuplicateReview?.blocked||allocationDuplicateUnreviewed)return false;
     const worker=recebedorSelecionado?{employeeId:recebedorSelecionado.emp.id,employeeName:recebedorSelecionado.emp.name,pixHolder:recebedorSelecionado.emp.pixHolder||""}:null;
     const tituloExistente=worker?sugestoesExistentesApropriacao.find(item=>(item.tipo==="tituloFolha"&&(item.metadados?.payroll?.employeeId===worker.employeeId||(data.titulosFolha||[]).some(title=>title.id===item.entidadeId&&title.employeeId===worker.employeeId)))||(item.tipo==="funcionario"&&item.podeVincular&&item.entidadeId===worker.employeeId)):null;
     if(tituloExistente){
@@ -926,7 +980,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
     // D-E: avisa (sem bloquear) quando já há nota ou pedido de mesmo valor na obra.
     const duplicidades=possiveisDuplicidades(data,apropModal,rs);
     if(duplicidades.length&&!window.confirm(textoAvisoDuplicidade(duplicidades)))return false;
-    const ok=await executarConciliacaoNoServidor({type:"CONFIRM_ALLOCATION",payload:{transactionId:apropModal.id,allocations:rs,competence:competenciaApropriacao,measurementId:medAlvo?.m?.id||"",worker,autoRule}},"O servidor não confirmou o rateio.");
+    const ok=await executarConciliacaoNoServidor({type:"CONFIRM_ALLOCATION",payload:{transactionId:apropModal.id,allocations:rs,competence:competenciaApropriacao,measurementId:medAlvo?.m?.id||"",worker,autoRule,...(allocationDuplicateIds.length?{duplicateReviewIds:allocationDuplicateIds}:{})}},"O servidor não confirmou o rateio.");
     if(!ok)return false;
     const compraMaterial=Number(apropModal.valor)<0&&rs.some(item=>item.destination==="obra"&&item.category==="material");
     setApropModal(null);setRateios([]);setMedAlvo(null);setRecebedorMaoObraId("");
@@ -1054,7 +1108,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
           <Sel label="Conta da fila" value={accountFilter} onChange={setAccountFilter} options={[{v:"",l:"Todas as contas"},...accountsReview.map(account=>({v:account.id,l:`${account.nome} · ${contar(account.pending,"pendente","pendentes")}`}))]}/>
           <p>Última importação: {(()=>{const dates=accountsReview.filter(account=>!accountFilter||account.id===accountFilter).map(account=>account.lastImport).filter(Boolean).sort();return dates.length?new Date(dates.at(-1)).toLocaleString("pt-BR"):"Sem importação registrada";})()}</p>
         </section>}
-        {filaPendente&&<section aria-label="Filas por divergência"><Sel label="Motivo da revisão" value={divergence} onChange={v=>{setDivergence(v);setLimiteVisivel(30);setSelecionadas([]);}} options={Object.entries(divergenceLabels).map(([v,l])=>({v,l:`${l} · ${divergenceCounts[v]}`}))}/></section>}
+        {(filaPendente||historicReview)&&<section aria-label="Filas por divergência"><Sel label="Motivo da revisão" value={visibleDivergence} onChange={v=>{setDivergence(v);setLimiteVisivel(30);setSelecionadas([]);}} options={divergenceOptions.map(([v,l])=>({v,l:`${l} · ${transacoes.filter(tr=>hasDivergence(tr,v)).length}`}))}/></section>}
       </div>
 
       <TabRow tabs={modoConciliacaoRh
@@ -1266,17 +1320,20 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
                 const tituloFolhaIndex=candidatas.findIndex((item,index)=>item.tipo==="tituloFolha"&&(index===0||(pixFuncionario&&(data.titulosFolha||[]).some(title=>title.id===item.entidadeId&&title.employeeId===pixFuncionario.employee.id))));
                 const principal=tituloFolhaIndex>=0?candidatas[tituloFolhaIndex]:melhor;
                 const classificacaoConfirmada=tr.status==="conciliado"?confirmedClassificationContext(data,tr):null;
+                const companyDuplicate=companyDuplicateById.get(tr.id);
+                const reviewExisting=tr.status==="pendente"&&Boolean(companyDuplicate?.candidates.length);
                 const corMovimento=entrada?C.green:pixFuncionario?C.yellow:C.red;
                 const acoesAbertas=acoesTransacaoAberta===tr.id;
                 const abrirAcaoPrincipal=()=>{
                   if(tituloFolhaIndex>=0){abrirCandidato(tr,tituloFolhaIndex);return;}
+                  if(reviewExisting){openDuplicateReview(tr);return;}
                   if(melhor?.podeVincular){abrirCandidato(tr);return;}
                   if(modoConciliacaoRh){melhor&&melhor.tipo==="tituloFolha"?abrirCandidato(tr):abrirApropriacao(tr);return;}
                   if(pixFuncionario&&!entrada){abrirApropriacao(tr);return;}
                   if(melhor){melhorEhPixMaoDeObra?abrirApropriacao(tr):abrirCandidato(tr);return;}
                   entrada?abrirValidarEntrada(tr):abrirApropriacao(tr);
                 };
-                const rotuloPrincipal=principal?.podeVincular?"Vincular existente":tituloFolhaIndex>=0?"Revisar folha":modoConciliacaoRh?"Confirmar funcionário":pixFuncionario&&!entrada?"Confirmar PIX":melhorEhPixMaoDeObra?"Confirmar PIX":melhor?"Revisar sugestão":entrada?"Validar entrada":"Classificar saída";
+                const rotuloPrincipal=reviewExisting&&tituloFolhaIndex<0?"Conferir pagamentos existentes":principal?.podeVincular?"Vincular existente":tituloFolhaIndex>=0?"Revisar folha":modoConciliacaoRh?"Confirmar funcionário":pixFuncionario&&!entrada?"Confirmar PIX":melhorEhPixMaoDeObra?"Confirmar PIX":melhor?"Revisar sugestão":entrada?"Validar entrada":"Classificar saída";
                 return <tr key={tr.id} className="reconciliation-row" data-selected={selecionadas.includes(tr.id)} data-reviewing={reviewId===tr.id} data-pix={Boolean(pixFuncionario)} data-direction={entrada?"in":"out"}>
                   <td className="reconciliation-cell reconciliation-cell--select">{!modoConciliacaoRh&&["pendentes","ignoradas"].includes(aba)&&<input aria-label={`Selecionar ${tr.descricao}`} type="checkbox" disabled={Boolean(hold)||tr.status==="parcial"} checked={selecionadas.includes(tr.id)} onChange={()=>alternarSelecao(tr.id)}/>}</td>
                   <td className="reconciliation-cell reconciliation-cell--date">{fmtDate(tr.data)}</td>
@@ -1290,7 +1347,9 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
                         <p className="reconciliation-candidate__title">{analise?.identidadeProvavel?.nome || "Contraparte não identificada"}</p>
                         <p className="reconciliation-movement__source">{analise?.identidadeProvavel?.evidencias?.join(" · ")}</p>
                         <p className="reconciliation-movement__source">{falhasAutomaticas[tr.id] || automacaoPorTransacao.get(tr.id)?.motivo}</p>
-                        {hold?<span className="reconciliation-candidate__blocked">{hold}</span>:melhor
+                        {hold?<span className="reconciliation-candidate__blocked">{hold}</span>:reviewExisting&&tituloFolhaIndex<0
+                          ? <span className="reconciliation-candidate__rule">Possível duplicidade · confira os pagamentos existentes</span>
+                          : melhor
                           ? <div className="reconciliation-candidate">
                               <p className="reconciliation-candidate__title">{melhor.titulo}</p>
                               <div className="reconciliation-candidate__meta">
@@ -1336,6 +1395,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
                       </div>}
                     </>}
                     {tr.status==="conciliado"&&hasPartialLinks&&<span>Gerencie os vínculos no DRE acima.</span>}
+                    {companyDuplicate?.generated&&companyDuplicate.candidates.length>0&&<Button variant="outline" size="sm" disabled={reviewLocked} onClick={()=>openDuplicateReview(tr)}>Revisar duplicidade</Button>}
                     {tr.status==="conciliado"&&tr.vinculo?.tipo==="transferencia_caixa_obra"&&navigate&&podeAcessarAba(currentUser,"caixa")&&
                       (!currentUser.obraId||currentUser.obraId===tr.vinculo.obraId)&&<Button variant="outline" onClick={()=>navigate("caixa",{obraId:tr.vinculo.obraId},{
                         action:"review-work-cash",record:{movementId:tr.vinculo.id},
@@ -1353,6 +1413,16 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
 
       {editClassificationId&&<ReconciliationEditDialog key={editClassificationId} data={data} transaction={(data.transacoes||[]).find(row=>row.id===editClassificationId)} fmt={fmt}
         onClose={()=>setEditClassificationId('')} onSave={payload=>executarConciliacaoNoServidor({type:'EDIT_CLASSIFICATION',payload},'Não foi possível salvar a classificação.')}/>}
+      {duplicateTransaction&&duplicateReview&&<ReconciliationDuplicateDialog key={duplicateTransaction.id} transaction={duplicateTransaction} review={duplicateReview} impact={duplicateImpact}
+        restriction={duplicateRestriction} onClose={confirmed=>closeDuplicateReview(confirmed===true)} onSave={async payload=>{
+          const repair=Boolean(duplicateReview.generated);
+          const command=repair?{type:'REPAIR_COMPANY_EXPENSE_DUPLICATE',payload}:{
+            type:'LINK_EXISTING_PAYMENT',payload:{transactionId:payload.transactionId,targetType:'despesasEmpresa',targetId:payload.targetId,paymentId:payload.targetId},
+          };
+          const ok=await executarConciliacaoNoServidor(command,'O servidor não confirmou a revisão.');
+          if(ok)showToast(repair?'Duplicidade corrigida. O pagamento original está vinculado ao extrato.':'Vínculo confirmado e transação conciliada.');
+          return ok;
+        }}/>}
       {rentalReceiptId&&<RentalReceiptDialog key={rentalReceiptId} data={data} transaction={(data.transacoes||[]).find(row=>row.id===rentalReceiptId)} fmt={fmt} initialInvoiceId={rentalInvoiceFromFinance?.id}
         onClose={()=>setRentalReceiptId('')} onNew={()=>{const transaction=(data.transacoes||[]).find(row=>row.id===rentalReceiptId);setRentalReceiptId('');if(transaction)abrirNovaReceitaLocacao(transaction);}}
         onSave={payload=>executarConciliacaoNoServidor({type:'CONFIRM_RENTAL_RECEIPT',payload},'Não foi possível vincular a locação.')}/>}
@@ -1469,6 +1539,15 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
                 setApropModal(null);abrirCandidato(apropModal,(candidatosPorTransacao.get(apropModal.id)||[]).indexOf(candidate));
               }}>{candidate.podeVincular?"Vincular":"Revisar"} · {candidate.titulo}</Btn>)}</div>
             </div>}
+            {allocationDuplicateIds.length>0&&<Alert variant="warning">
+              <AlertDescription className="flex flex-col gap-2">
+                <p>{allocationDuplicateReview.blocked?'O identificador bancário já consta em uma despesa paga. Confira o vínculo existente.':'Há pagamentos que coincidem com o valor e a data do movimento. Confira os registros antes de criar uma despesa.'}</p>
+                <Button variant="outline" disabled={conciliando} onClick={()=>openDuplicateReview(apropModal,allocationDuplicateKey)}>Conferir pagamentos existentes</Button>
+                {!allocationDuplicateReview.blocked&&<Checkbox checked={!allocationDuplicateUnreviewed} disabled={comparedDuplicateKey!==allocationDuplicateKey}
+                  label="Conferi os registros e este movimento se refere a outro pagamento."
+                  onChange={event=>setReviewedDuplicateKey(event.target.checked?allocationDuplicateKey:'')}/>}
+              </AlertDescription>
+            </Alert>}
 
             <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
               <Inp label={rateioMaoObraPreparado?"Referência do pagamento":"Competência do novo lançamento"} type="month" value={competenciaApropriacao} onChange={setCompetenciaApropriacao} disabled={Boolean(medAlvo)||rateioMaoObraPreparado}/>
@@ -1680,7 +1759,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
 
             <div style={{display:"flex",gap:"var(--arcd-space-2)"}}>
               <Btn v="ghost" onClick={()=>{setApropModal(null);setRateios([]);setMedAlvo(null);}} full>Cancelar</Btn>
-              <Btn onClick={confirmarApropriacao} full loading={conciliando} disabled={Math.abs(diferenca) >= 0.01||!categoriasRateioValidas}>
+              <Btn onClick={confirmarApropriacao} full loading={conciliando} disabled={Math.abs(diferenca) >= 0.01||!categoriasRateioValidas||allocationDuplicateReview?.blocked||allocationDuplicateUnreviewed}>
                 <Ic n="check"/> {conciliando?"Conciliando no servidor...":"Confirmar conciliação"}
               </Btn>
             </div>
