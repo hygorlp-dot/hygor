@@ -1,3 +1,4 @@
+import { INCOME_RECONCILIATION_CATEGORIES } from "./domains/dre/receipt-classification.js";
 import { companyDreHistory } from "./domains/dre/company-dre-history.js";
 import {invoiceFiscalPending} from "./domains/financeiro/payables.js";
 import {isDateInClosedPeriod,isCompetenceInClosedPeriod} from "./domains/financeiro/workflows.js";
@@ -201,6 +202,7 @@ const LazyFinanceiroCharts = lazy(() => import("./components/charts/FinanceiroCh
 const LazyDreEmpresaHistoricoChart = lazy(() => import("./components/charts/DreEmpresaHistoricoChart.jsx"));
 const LazyDreFaturamentoResultadoChart = lazy(() => import("./components/charts/DreFaturamentoResultadoChart.jsx"));
 const LazyDreDistribuicaoCustosChart = lazy(() => import("./components/charts/DreDistribuicaoCustosChart.jsx"));
+const LazyDreMovementDetails = lazy(() => import("./domains/dre/components/DreMovementDetails.jsx"));
 const LazyDreWorkPortfolio = lazy(() => import("./components/charts/DreWorkPortfolio.jsx"));
 const LazyDreMargemChart = lazy(() => import("./components/charts/DreMargemChart.jsx"));
 import {
@@ -2863,7 +2865,7 @@ const categoriasDesp = workExpenseCategories;
 
 // Rotulo de uma categoria por chave (cai na propria chave se nao achar).
 const rotuloCategoria = (data, v) =>
-  (categoriasDesp(data).find(c => c.v === v)?.l) || v;
+  (categoriasDesp(data).find(c => c.v === v)?.l) || INCOME_RECONCILIATION_CATEGORIES.find(c => c.id === v)?.label || v;
 
 function FinanceiroObraPainel({data,showToast,currentUser=null,obraId,dispatchCommand=null}){
   const podeLancarDespesa=Boolean(dispatchCommand)&&PROJECT_EXPENSE_ROLES.includes(currentUser?.role)&&podeAcessarAba(currentUser,"dre")&&(!currentUser?.obraId||currentUser.obraId===obraId);
@@ -3722,38 +3724,28 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
             <div className="dre-detail-context">
               <div>
                 <p>{period}</p>
-                <span>{view==="obra" ? dreObra.obra?.name : "Todas as obras"} · movimentos em ordem cronológica</span>
+                <span>{view==="obra" ? dreObra.obra?.name : "Todas as obras"} · total dos movimentos exibidos</span>
               </div>
               <strong>{fmt(movimentosDetalhe.reduce((s,x)=>s+x.valorExibido,0))}</strong>
             </div>
-            {notasDaCompra?<p>Notas vinculadas à compra, na obra e competência selecionadas. O detalhamento usa a base carregada.</p>:<div className="dre-detail-filters">
-              <label className="dre-detail-search">
-                <span>Buscar</span>
-                <input value={filtroDetalhe.busca} onChange={e=>setFiltroDetalhe(f=>({...f,busca:e.target.value}))} placeholder="Descrição, obra ou documento"/>
-              </label>
-              <Sel label="Categoria" value={filtroDetalhe.categoria} onChange={v=>setFiltroDetalhe(f=>({...f,categoria:v}))}
-                options={[{v:"todos",l:"Todas"},...Array.from(new Set(movimentosDRE.map(x=>x.categoria))).sort().map(x=>({v:x,l:x}))]}/>
-              {!obraIdFixo&&view!=="obra"&&<Sel label="Obra" value={filtroDetalhe.obra} onChange={v=>setFiltroDetalhe(f=>({...f,obra:v}))}
-                options={[{v:"todas",l:"Todas as obras"},...data.obras.map(o=>({v:o.id,l:o.name}))]}/>}
-              <Sel label="Ordenar" value={filtroDetalhe.ordem} onChange={v=>setFiltroDetalhe(f=>({...f,ordem:v}))} options={[
-                {v:"data_desc",l:"Mais recentes"},{v:"data_asc",l:"Mais antigos"},
-                {v:"valor_desc",l:"Maior valor"},{v:"valor_asc",l:"Menor valor"},
-              ]}/>
-            </div>}
-            <div className="dre-detail-list" role="table" aria-label="Movimentos financeiros">
-              <div className="dre-detail-row dre-detail-head arcd-sticky-table-header" role="row">
-                <span>Data</span><span>Movimento</span><span>Obra</span><span>Categoria</span><span>Valor</span>
-              </div>
-              {movimentosDetalhe.length ? movimentosDetalhe.map(x=>(
-                <div className="dre-detail-row" role="row" key={x.id}>
-                  <span data-label="Data">{fmtDate(x.data)}</span>
-                  <span data-label="Movimento"><b>{x.descricao}</b>{x.documento&&<small>{x.documento}</small>}</span>
-                  <span data-label="Obra">{x.obra}</span>
-                  <span data-label="Categoria"><em>{x.categoria}</em></span>
-                  <span data-label="Valor" className={x.valorExibido<0?"is-negative":"is-positive"}>{fmt(x.valorExibido)}</span>
-                </div>
-              )):<div className="dre-detail-empty"><Ic n="search" s={20}/><p>Nenhum movimento encontrado com estes filtros.</p></div>}
-            </div>
+            <Suspense fallback={<LoadingState label="movimentos"/>}>
+              <LazyDreMovementDetails rows={movimentosDetalhe} transactions={data.transacoes||[]}>
+                {notasDaCompra?<p>Notas vinculadas à compra, na obra e competência selecionadas. O detalhamento usa a base carregada.</p>:<div className="dre-detail-filters">
+                  <label className="dre-detail-search">
+                    <span>Buscar</span>
+                    <input value={filtroDetalhe.busca} onChange={e=>setFiltroDetalhe(f=>({...f,busca:e.target.value}))} placeholder="Descrição, obra ou documento"/>
+                  </label>
+                  <Sel label="Categoria" value={filtroDetalhe.categoria} onChange={v=>setFiltroDetalhe(f=>({...f,categoria:v}))}
+                    options={[{v:"todos",l:"Todas"},...Array.from(new Set(movimentosDRE.map(x=>x.categoria))).sort().map(x=>({v:x,l:x}))]}/>
+                  {!obraIdFixo&&view!=="obra"&&<Sel label="Obra" value={filtroDetalhe.obra} onChange={v=>setFiltroDetalhe(f=>({...f,obra:v}))}
+                    options={[{v:"todas",l:"Todas as obras"},...data.obras.map(o=>({v:o.id,l:o.name}))]}/>}
+                  <Sel label="Ordenar" value={filtroDetalhe.ordem} onChange={v=>setFiltroDetalhe(f=>({...f,ordem:v}))} options={[
+                    {v:"data_desc",l:"Mais recentes"},{v:"data_asc",l:"Mais antigos"},
+                    {v:"valor_desc",l:"Maior valor"},{v:"valor_asc",l:"Menor valor"},
+                  ]}/>
+                </div>}
+              </LazyDreMovementDetails>
+            </Suspense>
           </div>
         </Modal>
       )}
