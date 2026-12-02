@@ -10006,7 +10006,7 @@ td.val{text-align:right;font-weight:700;min-width:110px}
             <Sel label="Categoria *" value={despForm.categoria} onChange={DF("categoria")}
               options={companyExpenseCategoryOptions()}/>
             <div style={{gridColumn:"1/-1"}}><Inp label="Descrição *" value={despForm.descricao} onChange={DF("descricao")} placeholder="Ex.: Internet do escritório, passagem Recife–São Paulo..."/></div>
-            <Inp label="Valor (R$) *" inputMode="decimal" value={despForm.valor} onChange={DF("valor")} placeholder="0,00"/>
+            <DesignSystemInput label="Valor (R$)" required inputMode="decimal" value={despForm.valor} onChange={event=>DF("valor")(event.target.value)} placeholder="0,00"/>
             <Inp label="Fornecedor / favorecido" value={despForm.fornecedor} onChange={DF("fornecedor")} placeholder="Nome ou razão social"/>
             <Sel label="Centro de custo" value={despForm.centroCusto} onChange={DF("centroCusto")} options={[
               {v:"escritorio",l:"Escritório / geral"},{v:"diretoria",l:"Diretoria"},
