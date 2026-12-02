@@ -103,11 +103,18 @@ const PG_JSON=Symbol("pg-json");
 const valorJsonb=value=>value&&typeof value==="object"&&PG_JSON in value?value[PG_JSON]:value;
 const comJson=tx=>Object.assign(tx,{json:value=>({[PG_JSON]:value})});
 const makeTransaction=()=>comJson(async(strings,...values)=>{
+  if(!strings.raw)return strings;
   const sql=strings.join("?");
   testState.transactionCalls.push(sql.replace(/\s+/g," ").trim().slice(0,60));
   if(sql.includes("select key,value,updated_at")){
     const [company,core,meta,prefix]=values;
     return Object.values(testState.rows).filter(row=>row.company_id===company&&(row.key===core||row.key===meta||row.key.startsWith(prefix)));
+  }
+  if(sql.includes("starts_with(key, 'rh_doc_')")){
+    const [company,dates]=values;
+    const includedDates=await dates;
+    return Object.values(testState.rows).filter(row=>row.company_id===company&&row.key.startsWith("rh_doc_")
+      &&includedDates.includes(row.value.attendanceDate));
   }
   if(sql.includes("for update")){
     const [,key]=values;
@@ -205,6 +212,31 @@ describe("/api/data · caminho travado do Ponto particiona attendance por obra",
     fakeDb.from.mockClear();
   });
   afterAll(()=>vi.useRealTimers());
+
+  it("marca falta só no atestado sem anexo e preserva a obra gravada no dia",async()=>{
+    const core=testState.rows[CORE_KEY].value;
+    const date="2026-08-21",periodKey="2026-08-Q2";
+    core.attendance={"e-a":{[date]:{status:"AT",obraId:"obra-b"}, "2026-08-22":{status:"AT",obraId:"obra-a"}}};
+    const command={action:"attendance-upsert",accessToken:"valid-token",operationId:"20000000-0000-4000-8000-000000000093",
+      employeeId:"e-a",date,payrollCertificatePeriodKey:periodKey,selectedObraId:"obra-a",record:{status:"P"}};
+    const docKey="rh_doc_certificate";
+    testState.rows[docKey]={company_id:"arcd",key:docKey,value:{category:"leave",mime:"image/png",path:"fixture.png",
+      employeeId:"e-a",attendanceDate:date,attendanceWorkId:"obra-b"}};
+    const before=JSON.stringify(testState.rows);
+    expect(await callApi(command)).toMatchObject({status:409,body:{error:expect.stringContaining("tem anexo")}});
+    expect(JSON.stringify(testState.rows)).toBe(before);
+    delete testState.rows[docKey];
+    core.titulosFolha=[{periodKey,status:"em_aberto"}];
+    expect(await callApi(command)).toMatchObject({status:409,body:{error:expect.stringContaining("precisa estar aberta")}});
+    core.titulosFolha=[];
+    expect(await callApi(command)).toMatchObject({status:200,body:{result:{attendance:[
+      {employeeId:"e-a",date,obraId:"obra-b",record:{status:"F",obraId:"obra-b"}},
+    ]}}});
+    expect((await callApi(command)).body.idempotent).toBe(true);
+    expect(testState.rows[pontoObraKey("obra-b")].value.attendance["e-a"][date].status).toBe("F");
+    expect(testState.rows[CORE_KEY].value.attendance["e-a"]["2026-08-22"].status).toBe("AT");
+    expect(testState.rows[CORE_KEY].value.titulosFolha).toEqual([]);
+  });
 
   it('terceiro dia na nova obra atualiza CORE e ponto juntos sem alterar pagamentos ou dados do funcionário',async()=>{
     const core=testState.rows[CORE_KEY].value;

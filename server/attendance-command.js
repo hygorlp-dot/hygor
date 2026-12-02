@@ -4,9 +4,10 @@ import { prepareAttendanceReview } from "./attendance-review.js";
 import { planBiometricSync, validSyncRange } from './attendance-biometric-sync.js';
 import { podeAcessarAba } from '../src/domains/administracao/abas-acesso.js';
 import { pointCycleForDate } from '../src/domains/rh/rh-step-target.js';
-import { payrollPeriodKey } from '../src/domains/ponto/payroll-closing.js';
+import { getQ } from "../src/domains/ponto/attendance-engine.js";
+import { activePayrollTitlesForPeriod, isPayrollPeriodKey, payrollPeriodKey } from '../src/domains/ponto/payroll-closing.js';
 import {
-  resolveEmployeeAttendanceObraId,
+  canManageCompanyPayroll, resolveEmployeeAttendanceObraId,
 } from "../src/domains/ponto/permissions.js";
 
 export const ATTENDANCE_COMMAND = Object.freeze({
@@ -195,16 +196,35 @@ const attendanceResult=validated=>({
   ...(validated.currentRecord?.obraId!=null?{previousObraId:validated.currentRecord.obraId}:{}),
 });
 
+export const isPayrollCertificateAbsence = command =>
+  command?.action===ATTENDANCE_COMMAND.UPSERT&&Object.hasOwn(command,"payrollCertificatePeriodKey");
+
 const applyUpsert=({data,user,command,now})=>{
-  const validated=validatePatch({data,user,patch:command,now});
+  const certificateAbsence=isPayrollCertificateAbsence(command);
+  if(certificateAbsence){
+    const {payrollCertificatePeriodKey:periodKey,date,employeeId}=command;
+    if(!isPayrollPeriodKey(periodKey))return fail("Quinzena inválida.");
+    const [year,month,cycle]=periodKey.split("-");
+    const days=getQ(Number(year),Number(month)-1)[cycle.toLowerCase()];
+    if(!days.includes(date)||date>currentDateForNow(now))return fail("A data está fora da quinzena.");
+    if(data.quinzenasArquivadas?.[periodKey]||activePayrollTitlesForPeriod(data,periodKey).length){
+      return fail("A quinzena precisa estar aberta para marcar falta pela Folha.",409);
+    }
+    if(normalizeAttendanceRecord(data.attendance?.[employeeId]?.[date])?.status!=="AT"){
+      return fail("O lançamento mudou. Confira novamente os atestados pendentes.",409);
+    }
+  }
+  const patch=certificateAbsence?{employeeId:command.employeeId,date:command.date,record:{status:"F"}}:command;
+  const validated=validatePatch({data,user,patch,now});
   if(!validated.ok)return validated;
   let next=applyValidatedPatch(data,validated);
-  if(command.confirmDailyCheck&&validated.date===currentDateForNow(now))next={...next,dailyCheckDate:validated.date};
+  if(!certificateAbsence&&command.confirmDailyCheck&&validated.date===currentDateForNow(now))next={...next,dailyCheckDate:validated.date};
   const result={attendance:[attendanceResult(validated)],dailyCheckDate:next.dailyCheckDate||""};
   next=appendReceipt(next,{operationId:command.operationId,action:command.action,result,user,now});
   return {ok:true,data:next,result,audit:{
     action:"attendance_upsert",before:{attendance:attendanceResult({...validated,record:validated.currentRecord})},
-    after:{attendance:attendanceResult(validated),operationId:command.operationId},
+    after:{attendance:attendanceResult(validated),operationId:command.operationId,
+      ...(certificateAbsence?{reason:"payroll_certificate_without_attachment"}:{})},
   }};
 };
 
@@ -329,6 +349,9 @@ const applyUnlockDecision=({data,user,command,now,approved})=>{
 
 export const applyAttendanceCommand=(data={},user={},command={},now=new Date().toISOString(),sourceEvents)=>{
   // A autorização precede inclusive o retorno idempotente.
+  if(isPayrollCertificateAbsence(command)&&!canManageCompanyPayroll(user)){
+    return fail("Marcar falta pela Folha exige acesso à folha da empresa inteira.",403);
+  }
   if([ATTENDANCE_COMMAND.REVIEW,ATTENDANCE_COMMAND.SYNC].includes(command.action) && !["admin","rh"].includes(user.role))return fail("Somente RH e administrador podem conferir batidas.",403);
   const base=ensureCommandBase({data,user,command});
   if(!base.ok||base.idempotent)return base;

@@ -117,7 +117,7 @@ function ComposicaoBruto({partes, bruto, headingId}) {
   </section>;
 }
 
-function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
+function Folha({ data, showToast, onTab, currentUser, dispatchCommand, dispatchAttendanceCommand }) {
   const {isDesktop,isMobile}=useBreakpoint();
   const [payrollSearch,setPayrollSearch]=useWorkspaceState('folha','peopleSearch','');
   const {scopes,navigate}=useWorkflow();
@@ -148,6 +148,9 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
   const [relatorioPendente, setRelatorioPendente] = useState("");
   const [closingModal,setClosingModal]=useState("");
   const [certificateComplement,setCertificateComplement]=useState(null);
+  const [certificateAbsence,setCertificateAbsence]=useState(null);
+  const [certificateAbsenceError,setCertificateAbsenceError]=useState("");
+  const [savingCertificateAbsence,setSavingCertificateAbsence]=useState(false);
   const [reopenReason,setReopenReason]=useState("");
   const [savingClosing,setSavingClosing]=useState(false);
   const [delayWaiverPeriod,setDelayWaiverPeriod]=useState("");
@@ -425,6 +428,26 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
     }catch(error){showToast(error?.message||"Não foi possível fechar a quinzena.","error");}
     finally{setSavingClosing(false);}
   };
+  const markCertificateAbsence=async()=>{
+    if(!certificateAbsence||!shouldCheckCertificates||!dispatchAttendanceCommand||savingCertificateAbsence)return;
+    const {employeeId,date}=certificateAbsence;
+    setSavingCertificateAbsence(true);
+    setCertificateAbsenceError("");
+    try{
+      const result=await dispatchAttendanceCommand({action:"attendance-upsert",employeeId,date,
+        payrollCertificatePeriodKey:closingPeriodKey});
+      if(!result?.ok)throw new Error(result?.reason||"Não foi possível salvar a falta.");
+      setCertificateAbsence(null);
+      setCertificateRefresh(value=>value+1);
+      showToast("Falta registrada no ponto.");
+    }catch(error){
+      setCertificateAbsenceError(error.message||"Não foi possível salvar a falta.");
+      setCertificateRefresh(value=>value+1);
+    }finally{
+      setSavingCertificateAbsence(false);
+    }
+  };
+
   const issueCertificateComplement=async()=>{
     if(!certificateComplement||!isCompanyScope||!canManageClosing||savingClosing)return;
     const {employeeId,dates}=certificateComplement;
@@ -1179,14 +1202,36 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
           </div>
         </Modal>
       )}
-      {closingModal==="certificates"&&shouldCheckCertificates&&<Modal title="Atestados sem anexo" onClose={()=>setClosingModal("")}>
+      {closingModal==="certificates"&&shouldCheckCertificates&&<Modal
+        title={certificateAbsence?"Confirmar falta":"Atestados sem anexo"}
+        onClose={()=>{if(!savingCertificateAbsence){setCertificateAbsence(null);setClosingModal("");}}}>
         <div className="payroll-review">
-          <p>Antes de fechar, anexe os atestados recebidos. Para cada atestado que ainda não chegou, registre Falta na Gestão do ponto.</p>
-          <ul>{missingCertificates.map(item=><li key={`${item.employeeId}:${item.date}`}>{item.name} · {fmtDateFull(item.date)}</li>)}</ul>
-          <div className="payroll-review__actions">
-            {canOpenPoint&&<Btn v="primary" onClick={()=>{setClosingModal("");openPointForPayroll();}}>Revisar ponto</Btn>}
-            <Btn v="secondary" onClick={()=>setClosingModal("")}>Voltar à Folha</Btn>
-          </div>
+          {certificateAbsence?<>
+            <p><strong>{certificateAbsence.name}</strong> · {fmtDateFull(certificateAbsence.date)}</p>
+            <p>O lançamento desta data passará de Atestado para Falta. Se o documento chegar depois, o RH poderá corrigir o ponto.</p>
+            {certificateAbsenceError&&<p role="alert">{certificateAbsenceError}</p>}
+            <div className="payroll-review__actions">
+              <Btn v="warning" disabled={savingCertificateAbsence} onClick={markCertificateAbsence}>
+                {savingCertificateAbsence?"Salvando…":"Confirmar falta"}
+              </Btn>
+              <Btn v="secondary" disabled={savingCertificateAbsence} onClick={()=>setCertificateAbsence(null)}>Cancelar</Btn>
+            </div>
+          </>:<>
+            <p>Se o documento ainda não chegou, use Marcar falta na linha do funcionário. Para anexar um atestado recebido, use Revisar ponto.</p>
+            {!certificateResult?<p role="status">Conferindo anexos…</p>:certificateIssue&&!missingCertificates.length
+              ?<p role="alert">{certificateIssue}</p>
+              :missingCertificates.length? <ul className="payroll-review__list">
+                {missingCertificates.map(item=><li className="payroll-review__item flex flex-wrap items-center justify-between gap-[var(--arcd-space-2)]" key={`${item.employeeId}:${item.date}`}>
+                  <span>{item.name} · {fmtDateFull(item.date)}</span>
+                  {dispatchAttendanceCommand&&<Btn v="secondary" aria-label={`Marcar falta para ${item.name} em ${fmtDateFull(item.date)}`}
+                    onClick={()=>{setCertificateAbsenceError("");setCertificateAbsence(item);}}>Marcar falta</Btn>}
+                </li>)}
+              </ul>:<p role="status">Nenhum atestado sem anexo nesta quinzena.</p>}
+            <div className="payroll-review__actions">
+              {canOpenPoint&&<Btn v="primary" onClick={()=>{setClosingModal("");openPointForPayroll();}}>Revisar ponto</Btn>}
+              <Btn v="secondary" onClick={()=>setClosingModal("")}>Voltar à Folha</Btn>
+            </div>
+          </>}
         </div>
       </Modal>}
       {certificateComplement&&isCompanyScope&&canManageClosing&&<Modal title="Gerar complemento de atestado" onClose={()=>{if(!savingClosing)setCertificateComplement(null);}}>

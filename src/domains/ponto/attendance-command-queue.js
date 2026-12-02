@@ -1,5 +1,6 @@
 const UPSERT_ACTION="attendance-upsert";
 const BATCH_ACTION="attendance-batch-upsert";
+const canBatch=command=>command?.action===UPSERT_ACTION&&!Object.hasOwn(command,"payrollCertificatePeriodKey");
 
 const asPatch=command=>({
   employeeId:command.employeeId,
@@ -24,13 +25,13 @@ export const createAttendanceCommandQueue=({execute,createOperationId})=>{
   const takeNext=()=>{
     const first=waiting.shift();
     if(!first)return null;
-    if(first.command?.action!==UPSERT_ACTION)return {
+    if(!canBatch(first.command))return {
       command:first.command,
       entries:[first],
     };
 
     const entries=[first];
-    while(waiting[0]?.command?.action===UPSERT_ACTION)entries.push(waiting.shift());
+    while(canBatch(waiting[0]?.command))entries.push(waiting.shift());
     if(entries.length===1)return {command:first.command,entries};
 
     return {

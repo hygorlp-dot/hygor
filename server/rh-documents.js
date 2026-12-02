@@ -6,7 +6,7 @@ export const RH_BUCKET='rh-prontuarios';
 const types={'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png'};
 const validDate=v=>{if(!v)return true;if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const date=new Date(v+'T12:00:00Z');return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===v;};
 const failed=(status,error)=>({status,body:{ok:false,error}});
-export async function handleRhDocuments({db,user,body,company,attendance,now=new Date().toISOString()}){
+export async function handleRhDocuments({db,user,body,company,attendance,persistAttendanceDocument,now=new Date().toISOString()}){
   if(!attendance&&!['admin','rh'].includes(user?.role))return failed(403,'Prontuário restrito ao RH e administradores.');
   const employeeId=String(body.employeeId||'');
   if(!employeeId||employeeId.length>150)return failed(400,'Funcionário inválido.');
@@ -76,7 +76,13 @@ export async function handleRhDocuments({db,user,body,company,attendance,now=new
   if(uploadError)return failed(503,'Falha no envio do arquivo. Atualize a lista antes de repetir.');
   const document={id,employeeId,name,path,mime,size:buffer.length,sha256:crypto.createHash('sha256').update(buffer).digest('hex'),category,issuedAt,expiresAt,notes:attendance?'':String(body.notes||'').slice(0,1000),createdAt:now,createdBy:user.id,createdByName:user.nome||user.id,
     ...(attendance?{attendanceDate:attendance.date,attendanceWorkId:attendance.obraId}:{})};
-  const {error:writeError}=await db.from('company_app_data').insert({company_id:company,key,value:document,updated_at:now});
-  if(writeError){await db.storage.from(RH_BUCKET).remove([path]);return failed(503,'Falha ao registrar o documento. O envio não foi concluído.');}
+  const row={company_id:company,key,value:document,updated_at:now};
+  try{
+    if(attendance&&persistAttendanceDocument)await persistAttendanceDocument(row);
+    else{
+      const {error}=await db.from('company_app_data').insert(row);
+      if(error)throw error;
+    }
+  }catch{await db.storage.from(RH_BUCKET).remove([path]);return failed(503,'Falha ao registrar o documento. O envio não foi concluído.');}
   return {status:200,body:attendance?{ok:true}:{ok:true,document}};
 }

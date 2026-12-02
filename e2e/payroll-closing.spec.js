@@ -91,6 +91,13 @@ test("Folha bloqueia o fechamento até a conferência do atestado pendente",asyn
   await closing.getByText("Ver atestados pendentes",{exact:true}).click();
   const warning=page.getByRole("dialog",{name:"Atestados sem anexo"});
   await expect(warning.getByText(/QA .*18\/09\/2026/)).toBeVisible();
+  const mark=warning.getByRole("button",{name:/Marcar falta para Oper.rio QA/});
+  await mark.click();
+  const confirmation=page.getByRole("dialog",{name:"Confirmar falta"});
+  await expect(confirmation.getByText(/QA .*18\/09\/2026/)).toBeVisible();
+  await expect(confirmation.getByRole("button",{name:"Confirmar falta"})).toBeEnabled();
+  await confirmation.getByRole("button",{name:"Cancelar"}).click();
+  await expect(warning).toBeVisible();
   expect(commands).toEqual([]);
   await warning.screenshot({path:info.outputPath("folha-atestado-pendente.png")});
   await warning.getByRole("button",{name:/Voltar/}).click();

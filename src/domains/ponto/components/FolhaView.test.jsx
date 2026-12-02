@@ -122,6 +122,35 @@ it('lista atestados pendentes e só libera o fechamento depois de conferir as im
   expect(button('Fechar quinzena').disabled).toBe(false);
 });
 
+it("confirma uma falta individual e atualiza a lista sem fechar a folha",async()=>{
+  vi.useFakeTimers();vi.setSystemTime(new Date(2026,10,20,12));
+  const data=payrollDelayWaiverScenario();
+  const first={employeeId:"e1",name:"Pessoa teste",date:"2026-11-06"};
+  const other={employeeId:"e2",name:"Outra pessoa",date:"2026-11-09"};
+  checkPayrollCertificates.mockResolvedValueOnce({ok:true,missing:[first,other]})
+    .mockResolvedValueOnce({ok:true,missing:[other]});
+  const dispatchAttendanceCommand=vi.fn(async()=>({ok:true}));
+  const dispatchCommand=vi.fn();
+  container=document.createElement("div");document.body.append(container);root=createRoot(container);
+  await act(async()=>root.render(<Folha data={data} currentUser={{id:"rh",role:"rh"}} showToast={()=>{}}
+    dispatchCommand={dispatchCommand} dispatchAttendanceCommand={dispatchAttendanceCommand}/>));
+  const button=(name)=>[...document.querySelectorAll("button")].find(item=>item.textContent.trim()===name);
+  const choose=()=>document.querySelector('button[aria-label^="Marcar falta para Pessoa teste"]');
+  act(()=>button("Ver atestados pendentes").click());
+  act(()=>choose().click());
+  expect(document.querySelector('[role="dialog"]').textContent).toContain("Pessoa teste");
+  expect(dispatchAttendanceCommand).not.toHaveBeenCalled();
+  act(()=>button("Cancelar").click());
+  expect(dispatchAttendanceCommand).not.toHaveBeenCalled();
+  act(()=>choose().click());
+  await act(async()=>button("Confirmar falta").click());
+  expect(dispatchAttendanceCommand).toHaveBeenCalledExactlyOnceWith({action:"attendance-upsert",employeeId:"e1",
+    date:"2026-11-06",payrollCertificatePeriodKey:"2026-11-Q1"});
+  expect(document.querySelector('[role="dialog"]').textContent).toContain("Outra pessoa");
+  expect(choose()).toBeNull();
+  expect(dispatchCommand).not.toHaveBeenCalled();
+});
+
 it('separa pessoal de obra e administrativo e impede fechamento parcial da empresa',()=>{
   vi.useFakeTimers();vi.setSystemTime(new Date(2026,9,23,12));
   const employees=[{id:'p',name:'Pedreiro de campo',role:'Pedreiro',dailyRate:100,obra:'o',active:true},{id:'m',name:'Mestre da equipe',role:'Mestre de obras',dailyRate:200,obra:'o',active:true},{id:'a',name:'Assistente central',workArea:'administrativo',dailyRate:150,active:true}];

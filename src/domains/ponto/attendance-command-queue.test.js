@@ -54,6 +54,19 @@ describe("fila de comandos do ponto",()=>{
     expect(queue.hasPending()).toBe(false);
   });
 
+  it("envia a falta por atestado separadamente, preservando a quinzena",async()=>{
+    const first=deferred();
+    const execute=vi.fn().mockImplementationOnce(()=>first.promise).mockResolvedValue({ok:true});
+    const queue=createAttendanceCommandQueue({execute,createOperationId:()=>"batch-1"});
+    const regular=upsert("e1","2026-07-30","op-1");
+    const absence={...upsert("e2","2026-07-30","op-2"),payrollCertificatePeriodKey:"2026-07-Q2"};
+    const last=upsert("e3","2026-07-30","op-3");
+    const pending=[queue.enqueue(regular),queue.enqueue(absence),queue.enqueue(last)];
+    first.resolve({ok:true});
+    await Promise.all(pending);
+    expect(execute.mock.calls.map(([command])=>command)).toEqual([regular,absence,last]);
+  });
+
   it("preserva a ordem ao encontrar um comando que não pode ser agrupado",async()=>{
     const first=deferred();
     const execute=vi.fn()

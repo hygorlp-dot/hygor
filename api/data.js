@@ -108,7 +108,7 @@ import {
 import {checkPayrollCertificates,payrollCertificateBlocker} from "../server/payroll-certificate-check.js";
 import { readFreshAttendance, readReviewEvents, readSyncEvents } from "../server/attendance-review-source.js";
 import { planBiometricSync, validSyncRange, biometricSyncPreview } from '../server/attendance-biometric-sync.js';
-import { applyAttendanceCommand, ATTENDANCE_COMMAND, validateAttendanceCertificate } from "../server/attendance-command.js";
+import { applyAttendanceCommand, ATTENDANCE_COMMAND, isPayrollCertificateAbsence, validateAttendanceCertificate } from "../server/attendance-command.js";
 import {handleRhDocuments} from "../server/rh-documents.js";
 import {canAccessCompanyAttendanceArchive,canManageCompanyPayroll} from "../src/domains/ponto/permissions.js";
 import {enrichAttendanceWithAutomaticAllocation} from '../server/attendance-auto-allocation.js';
@@ -830,6 +830,12 @@ export const executarComandoPontoBloqueado=async({usuario,command,operationNow,l
       );
       if(!applied.ok)return {kind:"error",status:applied.status||400,error:applied.error};
       if(applied.idempotent)return {kind:"idempotent",result:applied.result,updatedAt:lockedPonto.updated_at};
+      if(isPayrollCertificateAbsence(command)){
+        const check=await checkPayrollCertificates({data:current,periodKey:command.payrollCertificatePeriodKey,
+          company:currentCompany(),transaction,targetCertificate:{employeeId:command.employeeId,dates:[command.date]}});
+        if(!check.ok)return {kind:"error",status:check.status,error:check.error};
+        if(!check.missing.length)return {kind:"error",status:409,error:"O atestado já tem anexo. Confira novamente a lista."};
+      }
       const closedPoint=validarPontoEmCompetenciaAberta(current,command);
       if(!closedPoint.ok)return {
         kind:"error",status:409,error:closedPoint.error,code:closedPoint.code,
@@ -1951,6 +1957,11 @@ async function handler(req, res) {
       }
       const result=await handleRhDocuments({
         db,user:usuario,body:{...req.body,employeeId:proof.employeeId},company:currentCompany(),attendance:proof,
+        ...(process.env.POSTGRES_URL_NON_POOLING?{persistAttendanceDocument:row=>comSql(connection=>connection.begin(async transaction=>{
+          if(!await travarCoreEmpresa(transaction))throw new Error("Base da empresa indisponível.");
+          await transaction`insert into public.company_app_data (company_id,key,value,updated_at)
+            values (${row.company_id},${row.key},${transaction.json(row.value)}::jsonb,${row.updated_at})`;
+        }))}:{}),
       });
       return res.status(result.status).json(result.body);
     }
@@ -1969,6 +1980,10 @@ async function handler(req, res) {
     }
     if(ATTENDANCE_COMMANDS.has(action)){
       const command={...req.body,action};
+      if(isPayrollCertificateAbsence(command)){
+        if(!canManageCompanyPayroll(usuario))return res.status(403).json({ok:false,error:"Marcar falta pela Folha exige acesso à folha da empresa inteira."});
+        if(!process.env.POSTGRES_URL_NON_POOLING)return res.status(503).json({ok:false,error:"Não foi possível conferir o anexo e salvar a falta juntos."});
+      }
       const operationNow=new Date().toISOString();
       // upsert/batch-upsert e conferência RH tocam `attendance`
       // (agora particionado por obra - ver executarComandoPontoBloqueado);

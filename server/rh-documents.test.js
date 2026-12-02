@@ -27,10 +27,12 @@ describe('prontuário privado RH',()=>{
     expect(validateAttendanceCertificate({...data,attendanceLocks:{'2026-10-23__a':{locked:true}}},user,body,now).status).toBe(409);
     const attendance=validateAttendanceCertificate(data,user,body,now);
     expect(attendance.ok).toBe(true);
-    const request={db:f.db,user,body,company:'arcd',attendance};
+    const persistAttendanceDocument=vi.fn(async row=>{f.store.set(row.key,row);});
+    const request={db:f.db,user,body,company:'arcd',attendance,persistAttendanceDocument};
     expect((await handleRhDocuments(request)).body).toEqual({ok:true});
     expect((await handleRhDocuments(request)).body).toEqual({ok:true});
     expect(f.storage.upload).toHaveBeenCalledTimes(1);
+    expect(persistAttendanceDocument).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({value:expect.objectContaining({attendanceDate:body.date,attendanceWorkId:body.obraId})}));
     expect((await handleRhDocuments({...request,attendance:undefined,body:{...body,documentAction:'open'}})).status).toBe(403);
     expect((await f.invoke({documentAction:'list'})).body.documents[0]).toMatchObject({
       category:'leave',createdBy:'eng',attendanceDate:'2026-10-23',attendanceWorkId:'a',
