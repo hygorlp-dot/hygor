@@ -57,4 +57,63 @@ describe("memorial do DRE",()=>{
       expect(report.memorial[source].reduce((sum,item)=>sum+item.amountCents,0)).toBe(values[source]);
     }
   });
+
+  it("mantém um único crédito rateado e não trata o vínculo antigo de Hygor como terceiro na MRC",()=>{
+    const invoice=(id,competence="2026-07")=>({id,rentalId:id,workId:"p1",competence,status:"paid"});
+    const receipt=(id,invoiceId,amountCents,transactionId="pix")=>({id,invoiceId,rentalId:invoiceId,workId:"p1",transactionId,
+      status:"confirmed",amountCents,paymentDate:"2026-07-30"});
+    const rentalPayment=(id,transacaoId,amount,competencia="2026-07")=>({id,transacaoId,amount,competencia,date:"2026-07-30",
+      categoria:"receita_locacoes",efeitoDRE:"receita",conciliado:true});
+    const data={
+      rentalCompanyTransfer:{sourceCompanyId:"arcd",destinationCompanyId:"mrc",role:"destination",status:"active"},
+      equipamentos:[{id:"serra",proprietarioId:"e9jbl0l6ybsa"},{id:"andaime",proprietarioId:""},{id:"furadeira",proprietarioId:"gustavo"}],
+      locacoesEquip:["serra","andaime","furadeira"].map(id=>({id,equipamentoId:id,obraId:"p1"})),
+      rentalInvoices:[invoice("serra"),invoice("andaime"),invoice("furadeira")],
+      rentalInvoiceReceipts:[receipt("a","serra",18000),receipt("a-copia","serra",18000),
+        receipt("b","andaime",218800),receipt("c","furadeira",5000,"pix-gustavo")],
+      transacoes:[{id:"pix",valor:2368,status:"conciliado"},{id:"pix-gustavo",valor:50,status:"conciliado"},
+        {id:"pix-avulso",valor:400,status:"conciliado"}],
+      payments:[rentalPayment("espelho","pix",2368),rentalPayment("avulso","pix-avulso",400),
+        rentalPayment("espelho-outra-competencia","pix","2368","2026-08")],
+    };
+    const original=structuredClone(data);
+    const report=project(data);
+    expect(report).toMatchObject({receitaLocacoes:2818,repasseEquipamentosTerceiros:50});
+    expect(report.memorial.receitaLocacoes.map(row=>row.amountCents).sort((a,b)=>a-b)).toEqual([5000,18000,40000,218800]);
+    expect(report.memorial.repasseEquipamentosTerceiros.map(row=>row.sourceId)).toEqual(["c"]);
+    const august=buildRequestedDreProjectionRows(data,[{year:2026,month:7,scope:"company_dre",includeMemorial:true}])[0].payload;
+    expect(august.receitaLocacoes).toBe(0);
+    expect(data).toEqual(original);
+  });
+
+  it("preserva pagamentos parciais distintos e trata um rateio acima do crédito como divergente",()=>{
+    const f={id:"f",rentalId:"l",workId:"p1",competence:"2026-07",status:"paid"};
+    const r={invoiceId:"f",rentalId:"l",workId:"p1",status:"confirmed",paymentDate:"2026-07-30"};
+    const report=project({
+      rentalInvoices:[f,{...f,id:"g",rentalId:"g"}],
+      rentalInvoiceReceipts:[{...r,id:"a",transactionId:"pix-1",amountCents:4000},
+        {...r,id:"b",transactionId:"pix-2",amountCents:6000},
+        {...r,id:"c",invoiceId:"g",rentalId:"g",transactionId:"pix-2",amountCents:1000}],
+      transacoes:[{id:"pix-1",valor:40,status:"conciliado"},{id:"pix-2",valor:60,status:"conciliado"}],
+    });
+    expect(report.receitaLocacoes).toBe(40);
+    expect(report.memorial.receitaLocacoes.map(row=>row.sourceId)).toEqual(["a"]);
+  });
+
+
+  it("aceita o saldo avulso do crédito e mantém pagamentos parciais de Pix distintos",()=>{
+    const invoice={id:"f",rentalId:"l",workId:"p1",competence:"2026-07",status:"paid"};
+    const receipt={invoiceId:"f",rentalId:"l",workId:"p1",status:"confirmed",paymentDate:"2026-07-30"};
+    const data={
+      rentalInvoices:[invoice],
+      rentalInvoiceReceipts:[{...receipt,id:"a",transactionId:"pix-1",amountCents:2000},
+        {...receipt,id:"b",transactionId:"pix-2",amountCents:6000}],
+      transacoes:[{id:"pix-1",valor:40,status:"conciliado"},{id:"pix-2",valor:60,status:"conciliado"}],
+      payments:[{id:"saldo",transacaoId:"pix-1",amount:20,date:"2026-07-30",categoria:"receita_locacoes",efeitoDRE:"receita"}],
+    };
+    expect(project(data).receitaLocacoes).toBe(100);
+    const replay={...data,payments:[{...data.payments[0],amount:40}]};
+    expect(project(replay).receitaLocacoes).toBe(80);
+  });
+
 });

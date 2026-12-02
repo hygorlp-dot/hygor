@@ -1595,8 +1595,9 @@ Escolha o período e confira a abrangência da análise. Se o DRE mensal estiver
 4. Abra o detalhamento ou memorial do valor que deseja conferir.
 5. Compare com os registros de origem e use a visão anual quando necessário.
 6. Na manutenção de equipamentos, confira o registro e a situação: manutenções canceladas não compõem o custo nem o memorial da competência. O registro cancelado permanece na origem para consulta.
-7. Clique no valor de uma linha para abrir o memorial. Se houver vínculo com o extrato e seu perfil permitir, use Ver na Conciliação para conferir o movimento bancário.
-8. Na evolução mensal, confira o período parcial e os meses sem dados disponíveis. O demonstrativo usa a versão preservada para competências com fechamento formal.
+7. Para conferir receitas de locações, compare a referência do extrato no memorial. Uma entrada pode quitar várias faturas. O DRE considera uma baixa por fatura e pelo mesmo Pix, e não soma receita avulsa acima do saldo do crédito já rateado. Se as baixas excederem o valor do extrato, confira as faturas e o rateio na origem.
+8. Clique no valor de uma linha para abrir o memorial. Se houver vínculo com o extrato e seu perfil permitir, use Ver na Conciliação para conferir o movimento bancário.
+9. Na evolução mensal, confira o período parcial e os meses sem dados disponíveis. O demonstrativo usa a versão preservada para competências com fechamento formal.
 
 ### Como conferir se deu certo
 
