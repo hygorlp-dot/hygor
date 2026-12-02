@@ -64,3 +64,7 @@
 
 .arcd-main[data-workspace] .mrc-work-board .finance-today__row{display:block;padding:0;border:0}
 .mrc-work-board .finance-today__row>*{display:block;margin-bottom:var(--arcd-space-2)}
+
+@media(max-width:767px){
+  [data-theme] .arcd-main .finance-today[data-unified] .finance-today__filters{display:none!important}
+}

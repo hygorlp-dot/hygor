@@ -2063,7 +2063,7 @@ async function handler(req, res) {
       }
       const rawCommand=interResult?buildInterImportCommand(interResult):verifiedFileTrashCommand(req.body?.command||{});
       if(!interSync&&rawCommand.payload?.statement?.origem==="inter-api")return res.status(400).json({error:"Use Conciliar pelo Inter para importar pela API bancária."});
-      if(rawCommand.type===OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_DISCOUNT_REVISED)rawCommand.now=new Date().toISOString();
+      if([OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_DISCOUNT_REVISED,OPERATIONAL_COMMAND.PROJECT_EXPENSE_DUE_DATE_SET].includes(rawCommand.type))rawCommand.now=new Date().toISOString();
       // O fechamento da locação usa a data de emissão do servidor.
       if(rawCommand.type===OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_ISSUED&&rawCommand.payload?.monthlyClose===true)rawCommand.now=new Date().toISOString();
       // Engineering durations always use server time, never a supplied browser clock.

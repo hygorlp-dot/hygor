@@ -17,6 +17,7 @@ export const projectChangedSectionsPatch = (
   const excluded = new Set(exclude);
   const projected = projectDataForUser(after, user);
   const changed=changedTopLevelSections(before,after);
+  if(projected.financePayrollEstimate&&changed.some(key=>["attendance","employees","advances","config","titulosFolha","quinzenasArquivadas","changeLog","obras"].includes(key)))changed.push("financePayrollEstimate");
   if(projected.dreBankSource&&changed.some(key=>['contasBancarias','fechamentosBancarios','extratos'].includes(key)))changed.push('dreBankSource');
   if (
     projected.dreOfxEvidence &&

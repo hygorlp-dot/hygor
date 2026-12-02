@@ -1,3 +1,4 @@
+import {provisionalPayroll} from '../src/domains/financeiro/provisional-payroll.js';
 import {mayReadContractDocuments} from '../src/domains/comercial/contracts/record-commands.js';
 import {canUseCompanyAccounting} from '../src/domains/financeiro/accounting-indicators.js';
 import {verifiedOfxEvidence} from './dre-ofx-evidence.js';
@@ -111,6 +112,7 @@ export const projectDataForUser = (payload = {}, user = {}) => {
   if(podeAcessarAba(user,'plan')||podeAcessarAba(user,'fin'))for(const section of ['scheduleBaselines','planos','orcamentos','budgetBaselines'])allowedSections.add(section);
   if(user.role==='financeiro'&&podeAcessarAba(user,'fin'))allowedSections.add('rdos');
   if(user.role==='financeiro'&&podeAcessarAba(user,'fin'))for(const section of ['materiais','movEstoque','reservasEstoque'])allowedSections.add(section);
+  if(user.role==='financeiro'&&podeAcessarAba(user,'fin'))allowedSections.add('rentalInvoices');
   if(user.role==='financeiro'&&podeAcessarAba(user,'equip_fin'))allowedSections.add('rentalInvoices');
   const allowedObras = new Set(user.obraId ? [String(user.obraId)] : []);
   const out = {};
@@ -152,7 +154,18 @@ export const projectDataForUser = (payload = {}, user = {}) => {
   for (const key of allowedSections) {
     const value = payload[key];
     if (value === undefined) continue;
-    if(key==="rentalInvoices"&&allowedObras.size){out.rentalInvoices=(value||[]).filter(invoice=>allowedObras.has(String(invoice.workId||"")));continue;}
+    if(key==='rentalInvoices'){
+      const invoices=(value||[]).filter(invoice=>!allowedObras.size||allowedObras.has(String(invoice.workId||'')));
+      const full=podeAcessarAba(user,'equip_fin')||(!allowedObras.size&&podeAcessarAba(user,'conc'));
+      out.rentalInvoices=user.role!=='financeiro'||full?invoices:invoices.map(({
+        id,workId,workName,number,competence,status,monthlyClose,billingCustomer,issueDate,dueDate,paidAt,
+        netAmountCents,openAmountCents,receivedAmountCents,discountAmountCents,discountRevisions,
+      })=>({id,workId,workName,number,competence,status,monthlyClose,billingCustomer,issueDate,dueDate,paidAt,
+        netAmountCents,openAmountCents,receivedAmountCents,discountAmountCents,
+        discountRevisions:discountRevisions?.map(({at,discountCents})=>({at,discountCents})),
+      }));
+      continue;
+    }
     if (key === "obras") { out.obras = (value || []).filter(item => hasObra({ obraId:item.id }, allowedObras)).map(sanitizeObra); continue; }
     // Catálogo comum permite resolver código e unidade também no financeiro
     // restrito à obra. Movimentos e reservas continuam recortados abaixo.
@@ -229,9 +242,13 @@ export const projectDataForUser = (payload = {}, user = {}) => {
   // Recovery needs proof of this user's own confirmed edit after a lost response.
   // Return only opaque receipt fields for a record still visible in the current scope.
   if(user.role==='financeiro'&&podeAcessarAba(user,'fin')){
+    const asOf=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Bahia'}).format(new Date());
+    out.financePayrollEstimate={asOf,rows:provisionalPayroll(payload,asOf).filter(row=>!allowedObras.size||allowedObras.has(String(row.obraId)))};
+    const expenseIds=new Set((out.outrasDesp||[]).map(row=>String(row.id)));
     const invoiceIds=new Set((out.notasFiscais||[]).map(row=>String(row.id)));
     const originIds=new Set([['pedidos','cmp'],['medicoes','medicoes'],['outrasDesp','dre'],['despesasEmpresa','dre_emp']].flatMap(([key,tab])=>podeAcessarAba(user,tab)?(out[key]||[]).map(row=>String(row.id)):[]));
     out.operationalCommandReceipts=(payload.operationalCommandReceipts||[]).filter(receipt=>receipt.actorId===user.id&&(
+      receipt.type==='DESPESA_OBRA_VENCIMENTO_DEFINIDO'&&expenseIds.has(String(receipt.entityId))||
       receipt.type==='NOTA_FISCAL_SALVA'&&invoiceIds.has(String(receipt.entityId))||receipt.type==='ORIGEM_FECHAMENTO_CORRIGIDA'&&originIds.has(String(receipt.entityId))
     )).map(({idempotencyKey,type,entityId,appliedAt,actorId})=>({idempotencyKey,type,entityId,appliedAt,actorId}));
   }

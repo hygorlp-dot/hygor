@@ -4,7 +4,7 @@ import {workStageCosts} from './work-stage-costs.js';
 import {calcLedgerAcumulado} from './legacy-calculations.js';
 import {safeReportText} from './report-export.js';
 
-export const FORECAST_VERSION='2026-11-13.1';
+export const FORECAST_VERSION='2026-12-02.1';
 const sum=(rows,key)=>rows.reduce((total,row)=>total+(row[key]||0),0);
 export function weeksFrom(start){
   if(!isFinancialDate(start))throw new Error('Informe uma data de referência válida.');

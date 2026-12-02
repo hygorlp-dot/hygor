@@ -13,7 +13,9 @@ export function minifyVendorChunks() {
         // Selecione pelo módulo para manter o worker separado e intacto.
         const pdfReader = chunk.moduleIds.some(id =>
           id.replaceAll("\\", "/").endsWith("/node_modules/pdfjs-dist/build/pdf.mjs"));
-        if (!selectedChunks.has(chunk.name) && !pdfReader) return;
+        const largeApplicationChunk = code.length >= 90_000 && chunk.moduleIds.some(id =>
+          id.replaceAll("\\", "/").includes("/src/"));
+        if (!selectedChunks.has(chunk.name) && !pdfReader && !largeApplicationChunk) return;
 
         // A compressão adicional reduz estes chunks no gzip do CI.
         // O restante do build continua com a minificação padrão do Vite.

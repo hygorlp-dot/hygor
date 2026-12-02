@@ -275,7 +275,7 @@ Consultar entradas e saídas previstas em treze intervalos consecutivos de sete 
 
 ### Antes de começar
 
-Confira a obra, a data de referência e a conta prevista dos títulos.
+Confira a obra, a data de referência e a conta prevista. Na carteira financeira, obra e data ficam em Obra, data e outras previsões.
 
 ### Como fazer
 
@@ -291,7 +291,7 @@ A tabela cobre 91 dias e informa os títulos que compõem cada semana. Saldo e n
 
 ### O que merece atenção
 
-A conta é a destinação prevista no título, não uma inferência do pagamento anterior. Mudar obra, conta ou referência exige conferir novamente o saldo inicial. A projeção inclui apenas títulos existentes; folha futura, tributos, pedidos e serviços sem obrigação cadastrada não são estimados automaticamente. Recebimentos não são garantidos; datas não são ajustadas ao calendário bancário.
+A conta é a destinação prevista no título, não uma inferência do pagamento anterior. Mudar obra, conta ou referência exige conferir novamente o saldo inicial. A projeção usa os mesmos saldos de A pagar e A receber, incluindo locações revisadas. Na data de hoje, também inclui a Folha provisória calculada sobre o ponto das quinzenas elegíveis ainda abertas. Ponto futuro, tributos, pedidos e serviços sem obrigação cadastrada ficam fora. Recebimentos não são garantidos; datas não são ajustadas ao calendário bancário.
 
 <a id="guia-fin_previsoes_cost"></a>
 
@@ -1681,11 +1681,13 @@ Confira data e obra. Saldo em aberto não é saldo de caixa.
 
 ### Como fazer
 
-1. Em Movimentação, escolha A pagar ou A receber. Despesas vinculadas ao Contas a Pagar mantêm o lançamento original. Abra a ficha para conferir a obra, o valor e o vencimento. Para faturas de locação revisadas, a fila mostra o saldo após o ajuste de desconto. Abra a ficha para conferir o valor original.
-2. Escolha o prazo: Vencidos, Hoje, Próximos 7 dias, Depois ou Sem vencimento. Todos os prazos reúne o recorte. No celular, use Fila de vencimentos.
-3. Em Visualização, alterne Tabela e Kanban; os registros e valores do recorte são preservados. A direção e a visão ficam salvas por usuário neste navegador; filtros de prazo são da sessão. No quadro, as colunas apenas representam as datas.
-4. Use a ação do registro para revisar a origem ou registrar a operação permitida. Clique no nome para abrir a ficha rápida; Consultar detalhamento mostra a origem e os documentos. Feche a consulta para retomar a fila.
-5. Use Colunas na tabela para mostrar ou ocultar campos opcionais. Em custos, use Colunas dos custos por etapa. Restaurar colunas padrão recupera a apresentação inicial; fichas, valores e exportações não mudam.
+1. Abra Financeiro e escolha A pagar, A receber ou Caixa de 13 semanas. Os saldos partem da mesma carteira.
+2. Escolha o prazo: Vencidos, Hoje, Próximos 7 dias, Depois ou Sem vencimento. Todos os prazos reúne o recorte. No celular, use Fila de vencimentos. Em Buscar compromisso, digite o nome da obra, do fornecedor ou o número do documento.
+3. Abra Filtros e, em Visualização, alterne Tabela e Kanban; os registros e valores do recorte são preservados. A direção e a visão ficam salvas por usuário neste navegador; filtros de prazo são da sessão. No quadro, as colunas apenas representam as datas.
+4. Use a ação do registro para revisar a origem ou registrar a operação permitida. Clique no nome para abrir a ficha rápida; Consultar detalhamento mostra a origem e os documentos. Em uma despesa da obra sem baixa, use Informar vencimento e Salvar vencimento para levá-la ao Caixa de 13 semanas. A despesa mantém o valor e a competência originais.
+5. Em A receber, abra Ver cobrança para consultar o total das locações da obra. Confira cada fatura e seu vencimento antes de cobrar. A previsão de caixa usa as datas das faturas. Cobrar pelo WhatsApp prepara o texto para você conferir e enviar.
+6. Use Criar lembrete, escolha a data e salve. O aviso aparece na fila do seu usuário, neste navegador. Feche a ficha para retomar a fila.
+7. Use Colunas na tabela para mostrar ou ocultar campos opcionais. Em custos, use Colunas dos custos por etapa. Restaurar colunas padrão recupera a apresentação inicial; fichas, valores e exportações não mudam.
 
 ### Como conferir se deu certo
 

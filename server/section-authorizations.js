@@ -81,6 +81,7 @@ export const authorizeSectionChanges = (user = {}, sections = {}, {before,after}
     const take=data=>(data?.locacoesEquip||[]).filter(row=>archived.has(row.id));
     if(JSON.stringify(take(before))!==JSON.stringify(take(after)))return 'Os contratos arquivados não podem ser alterados.';
   }
+  if(keys.includes('financePayrollEstimate'))return 'A folha provisória é somente leitura.';
   if(keys.some(key=>key==='dreBankSource'||key==='dreOfxEvidence'))return 'A consulta de saldo bancário é somente leitura.';
   if (user.role === "admin") return "";
   for (const key of keys) {
