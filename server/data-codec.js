@@ -30,6 +30,7 @@ export const compactProfiles = payload => ({
     pin:u.pin||"",
     obraId:u.obraId||"",
     active:u.active!==false,
+    ...(u.financeAccess===true?{financeAccess:true}:{}),
   })),
   // O escopo de upload do OneDrive (server/onedrive-scope.js) resolve a obra
   // a partir deste índice compacto, não do blob completo. Sem isso, toda

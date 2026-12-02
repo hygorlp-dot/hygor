@@ -76,7 +76,7 @@ function CompanyApp({onCompanyChanged}) {
   />;
   return <Suspense fallback={<RouteLoading/>}>
     <HelpProvider>
-      <LegacyApp session={session} onCompanyChanged={onCompanyChanged} onSessionEnded={()=>setSession(null)}/>
+      <LegacyApp key={session.usuario?.role} session={session} onProfileChanged={setSession} onCompanyChanged={onCompanyChanged} onSessionEnded={()=>setSession(null)}/>
     </HelpProvider>
   </Suspense>;
 }

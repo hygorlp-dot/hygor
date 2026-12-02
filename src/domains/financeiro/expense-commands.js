@@ -14,6 +14,8 @@ export const EXPENSE_COMMAND=Object.freeze({
   COMPANY_RECURRING_EXPENSES_REPLICATED:"DESPESAS_EMPRESA_RECORRENTES_REPLICADAS",
 });
 
+export const PROJECT_EXPENSE_ROLES = Object.freeze(["admin","financeiro","compras"]);
+
 export const EXPENSE_COMMAND_TYPES=new Set(Object.values(EXPENSE_COMMAND));
 export const COMPANY_EXPENSE_COMMAND_TYPES=new Set([
   EXPENSE_COMMAND.COMPANY_EXPENSE_SAVED,

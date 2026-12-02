@@ -76,6 +76,27 @@ describe("escopo servidor de comandos operacionais",()=>{
     expect(validateOperationalCommandScope({user,data,command:{type:OPERATIONAL_COMMAND.COMMERCIAL_CONTRACT_ACTIVATED,payload:{obraId:"obra-a"}}})).toMatchObject({ok:true,obraId:"obra-a"});
     expect(validateOperationalCommandScope({user,data,command:{type:OPERATIONAL_COMMAND.COMMERCIAL_CONTRACT_ACTIVATED,payload:{obraId:"obra-b"}}})).toMatchObject({ok:false});
   });
+  it("autoriza Suprimentos a lançar e cancelar despesas manuais dentro do seu escopo",()=>{
+    const buyer={role:"compras",obraId:"obra-a"};
+    const expenseData={...data,obras:[{id:"obra-a"},{id:"obra-b"}],outrasDesp:[{id:"d-a",obraId:"obra-a"}]};
+    const commands=[
+      {type:OPERATIONAL_COMMAND.PROJECT_EXPENSE_CREATED,payload:{expense:{obraId:"obra-a"}}},
+      {type:OPERATIONAL_COMMAND.PROJECT_EXPENSE_CANCELLED,payload:{expenseId:"d-a"}},
+    ];
+    for(const command of commands){
+      const {type}=command;
+      expect(authorizeOperationalCommand(type,"compras")).toEqual({ok:true});
+      expect(authorizeOperationalCommand(type,"financeiro")).toEqual({ok:true});
+      expect(authorizeOperationalCommand(type,"admin")).toEqual({ok:true});
+      expect(authorizeOperationalCommand(type,"engenheiro")).toMatchObject({ok:false,status:403});
+      expect(validateOperationalCommandScope({user:buyer,data:expenseData,command})).toMatchObject({ok:true,obraId:"obra-a"});
+      for(const blocked of [{...buyer,obraId:"obra-b"},{...buyer,accessTabs:["cmp"]},{...buyer,active:false}]){
+        expect(validateOperationalCommandScope({user:blocked,data:expenseData,command})).toMatchObject({ok:false});
+      }
+    }
+    expect(authorizeOperationalCommand(OPERATIONAL_COMMAND.COMPANY_EXPENSE_SAVED,"compras")).toMatchObject({ok:false,status:403});
+    expect(authorizeOperationalCommand(OPERATIONAL_COMMAND.PURCHASE_ORDER_SAVED,"compras")).toEqual({ok:true});
+  });
   it("protege despesas por obra e reserva despesas corporativas ao financeiro",()=>{
     expect(validateOperationalCommandScope({user,data,command:{
       type:OPERATIONAL_COMMAND.PROJECT_EXPENSE_CREATED,

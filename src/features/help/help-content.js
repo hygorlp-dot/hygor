@@ -422,6 +422,8 @@ export const HELP_BY_ID = Object.fromEntries(HELP_GUIDES.map(item=>[item.id,item
 
 HELP_BY_ID.tv.steps.push('No Panorama executivo, use Pausar rotação para manter a página e as fotos atuais. Use Página anterior e Próxima página para navegar. Retomar rotação volta a alternar as obras e as fotos. As atualizações de dados continuam durante a pausa.');
 HELP_BY_ID.tv.steps.push('No computador, leia os totais na faixa superior. Em cada obra, compare o avanço executado com o planejado e confira o diário, os atrasos, a qualidade e as compras. A primeira pendência e o prazo aparecem no rodapé do quadro da obra.');
+HELP_BY_ID.obras.steps.push('No Financeiro da obra, use Nova despesa para gastos manuais. Suprimentos precisa de acesso ao DRE Obras. Confira se o gasto já está vinculado a um pedido antes de lançar.');
+HELP_BY_ID.config_membros.steps.push('Em Permissões de acesso de um membro de Compras, marque Permitir perfil Financeiro completo e salve. No cabeçalho, o membro usa Entrar em Financeiro ou Voltar a Compras. A restrição por obra vale nos dois perfis. Para revogar, desmarque e salve.');
 HELP_BY_ID.obras.steps.push('No computador, abra Painel e use Buscar obras no mesmo quadro dos filtros de situação. O total de resultados acompanha a busca.');
 
 // Prestação de contas e opções contratuais: revisão de 14/11/2026.

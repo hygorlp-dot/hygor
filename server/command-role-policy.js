@@ -1,6 +1,7 @@
 // @ts-check
 import { RECORD_COMMANDS } from "../src/domains/comercial/contracts/record-commands.js";
 import { RENTAL_COMMAND_ROLES } from "../src/domains/equipamentos/rental-command-roles.js";
+import { PROJECT_EXPENSE_ROLES } from "../src/domains/financeiro/expense-commands.js";
 import { ACCOUNTING_COMMAND_TYPES } from "../src/domains/financeiro/accounting-indicators.js";
 import { DOSSIER_COMMAND_TYPES } from "../src/domains/licenciamento/dossier.js";
 import { BASELINE_COMMAND } from "../src/domains/planejamento/approved-baseline.js";
@@ -68,8 +69,8 @@ export const OPERATIONAL_COMMAND_ROLES = {
   [OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_ADMIN_CLOSED]:["admin","financeiro"],
   [OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_BILLED]:["admin","financeiro","engenheiro","engenheiro_auditor"],
   [OPERATIONAL_COMMAND.COMMERCIAL_CONTRACT_ACTIVATED]:["admin","comercial"],
-  [OPERATIONAL_COMMAND.PROJECT_EXPENSE_CREATED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.PROJECT_EXPENSE_CANCELLED]:["admin","financeiro"],
+  [OPERATIONAL_COMMAND.PROJECT_EXPENSE_CREATED]:PROJECT_EXPENSE_ROLES,
+  [OPERATIONAL_COMMAND.PROJECT_EXPENSE_CANCELLED]:PROJECT_EXPENSE_ROLES,
   [OPERATIONAL_COMMAND.COMPANY_EXPENSE_SAVED]:["admin","financeiro"],
   [OPERATIONAL_COMMAND.COMPANY_EXPENSE_CANCELLED]:["admin","financeiro"],
   [OPERATIONAL_COMMAND.COMPANY_RECURRING_EXPENSES_REPLICATED]:["admin","financeiro"],

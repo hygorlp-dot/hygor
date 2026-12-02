@@ -47,7 +47,7 @@ if (typeof window !== "undefined") {
 // Guardado só em memória (não em localStorage): fechou a aba, tem que
 // digitar o PIN de novo. Se ficasse no disco, quem pegasse o celular
 // destravado entrava sem PIN.
-let sessao = { userId: null, pin: null, accessToken: null, refreshToken: null, sessionId: null, remembered:false };
+let sessao = { userId: null, pin: null, accessToken: null, refreshToken: null, sessionId: null, remembered:false, operatorProfile:undefined };
 try { sessao={...sessao,...JSON.parse(sessionStorage.getItem("arcd_auth_session")||"{}")}; } catch (_) {}
 let ultimoUpdatedAt = null;
 let renovacaoEmCurso = null;
@@ -62,7 +62,7 @@ const novaSessaoId = () => {
 
 export const abrirSessao = (userId, pin) => {
   sessionEpoch++;renovacaoEmCurso=null;
-  sessao = { userId, pin, accessToken:null,refreshToken:null,sessionId: novaSessaoId(),remembered:false };
+  sessao = { userId, pin, accessToken:null,refreshToken:null,sessionId: novaSessaoId(),remembered:false,operatorProfile:undefined };
   presenceAuthBlocked=false;
 };
 
@@ -83,14 +83,15 @@ const persistirSessaoEmail=()=>{
   }catch{}
 };
 
-const abrirSessaoEmail=(userId,accessToken,refreshToken,remembered=false)=>{
+const abrirSessaoEmail=(userId,accessToken,refreshToken,remembered=false,operatorProfile=undefined)=>{
   sessionEpoch++;renovacaoEmCurso=null;
-  sessao={userId,pin:null,accessToken,refreshToken:remembered?null:refreshToken,sessionId:novaSessaoId(),remembered};
+  sessao={userId,pin:null,accessToken,refreshToken:remembered?null:refreshToken,sessionId:novaSessaoId(),remembered,operatorProfile};
   presenceAuthBlocked=false;
   persistirSessaoEmail();
 };
 
-const credenciais=()=>({companyId:activeCompany(),userId:sessao.userId,pin:sessao.pin,accessToken:sessao.accessToken});
+const credenciais=()=>({companyId:activeCompany(),userId:sessao.userId,pin:sessao.pin,accessToken:sessao.accessToken,operatorProfile:sessao.operatorProfile});
+const usuarioDaSessao=r=>({...r.usuario,companyId:r.companyId||activeCompany(),companyIsolationEnabled:!!r.companyIsolationEnabled});
 
 // O conteúdo do JWT é usado somente para saber se vale a pena renová-lo antes
 // de baixar o dataset. A autorização real continua sendo feita pelo Supabase
@@ -141,7 +142,7 @@ const renovarSessaoEmail = async () => {
 const fecharSessao = () => {
   const forget = sessao.remembered||temLembrete();
   sessionEpoch++;renovacaoEmCurso=null;
-  sessao = { userId: null, pin: null, accessToken:null,refreshToken:null,sessionId:null,remembered:false };
+  sessao = { userId: null, pin: null, accessToken:null,refreshToken:null,sessionId:null,remembered:false,operatorProfile:undefined };
   presenceAuthBlocked=false;
   try{sessionStorage.removeItem("arcd_auth_session");}catch(_){}
   limparLembrete();
@@ -355,7 +356,7 @@ export const entrarComPin = async (identificador, pin) => {
   if(sessao.remembered||temLembrete())await fecharSessao();
   abrirSessao(r.usuario.id, pin);
   ultimoUpdatedAt = r.updatedAt || null;
-  return { ok: true, data: r.data, usuario: {...r.usuario,companyId:r.companyId||activeCompany(),companyIsolationEnabled:!!r.companyIsolationEnabled} };
+  return { ok: true, data: r.data, usuario: usuarioDaSessao(r) };
 };
 
 export const entrarComEmail = async (email,password,{rememberMe=false}={}) => {
@@ -368,7 +369,7 @@ export const entrarComEmail = async (email,password,{rememberMe=false}={}) => {
   if(!r.remembered)limparLembrete();
   abrirSessaoEmail(r.usuario.id,r.accessToken,r.refreshToken,r.remembered===true);
   ultimoUpdatedAt=r.updatedAt||null;
-  return{ok:true,data:r.data,usuario:{...r.usuario,companyId:r.companyId||activeCompany(),companyIsolationEnabled:!!r.companyIsolationEnabled}};
+  return{ok:true,data:r.data,usuario:usuarioDaSessao(r)};
 };
 
 export const alterarMinhaSenha=async(email,password,newPassword)=>{
@@ -383,13 +384,25 @@ export const alterarMinhaSenha=async(email,password,newPassword)=>{
 export const renewEditingSession=async({email,password,userId})=>{
  const r=await chamar({action:'auth-login',email,password});
  if(r.status!==200||!r.accessToken||!r.data||String(r.usuario?.id)!==String(userId))return {ok:false,error:r.error||'Renove o acesso com a mesma conta que iniciou a edição.'};
- abrirSessaoEmail(r.usuario.id,r.accessToken,r.refreshToken,sessao.remembered);
- return {ok:true,usuario:{...r.usuario,companyId:r.companyId||activeCompany(),companyIsolationEnabled:!!r.companyIsolationEnabled}};
+ abrirSessaoEmail(r.usuario.id,r.accessToken,r.refreshToken,sessao.remembered,sessao.operatorProfile);
+ return {ok:true,usuario:usuarioDaSessao(r)};
 };
 export const readRecoveryData=async()=>{
  const r=await chamar({action:'load',...credenciais()});
  return r.status===200&&r.data?{ok:true,data:r.data,usuario:r.usuario,updatedAt:r.updatedAt}:{ok:false,status:r.status,error:r.error||'Não foi possível consultar a versão atual.'};
 };
+
+export async function trocarPerfilOperacional(operatorProfile){
+  const r=await chamar({action:"load",...credenciais(),operatorProfile});
+  if(r.status!==200||!r.data||r.usuario?.role!==operatorProfile)
+    return {ok:false,error:r.error||"Não foi possível trocar de perfil."};
+  sessionEpoch++;
+  renovacaoEmCurso=null;
+  sessao={...sessao,operatorProfile:operatorProfile==="financeiro"?operatorProfile:undefined};
+  if(sessao.accessToken)persistirSessaoEmail();
+  ultimoUpdatedAt=r.updatedAt||null;
+  return {ok:true,data:r.data,usuario:usuarioDaSessao(r)};
+}
 
 export const restaurarSessaoEmail=async()=>{
   if(!temSessao()){
@@ -397,11 +410,16 @@ export const restaurarSessaoEmail=async()=>{
     sessao={...sessao,remembered:true};
     if(!await renovarSessaoEmail())return{ok:false};
   }else if(sessao.accessToken&&tokenExpiraEmBreve(sessao.accessToken)&&!await renovarSessaoEmail())return{ok:false};
-  const r=await chamar({action:"load",...credenciais()});
+  let r=await chamar({action:"load",...credenciais()});
+  if(r.code==="OPERATOR_PROFILE_FORBIDDEN"&&sessao.operatorProfile){
+    sessao={...sessao,operatorProfile:undefined};
+    if(sessao.accessToken)persistirSessaoEmail();
+    r=await chamar({action:"load",...credenciais()});
+  }
   if(r.status!==200)return{ok:false};
   setCompanyIsolation(r.companyIsolationEnabled);
   ultimoUpdatedAt=r.updatedAt||null;
-  return{ok:true,data:r.data,usuario:{...r.usuario,companyId:r.companyId||activeCompany(),companyIsolationEnabled:!!r.companyIsolationEnabled}};
+  return{ok:true,data:r.data,usuario:usuarioDaSessao(r)};
 };
 
 // ── Recarregar ─────────────────────────────────────────────────────

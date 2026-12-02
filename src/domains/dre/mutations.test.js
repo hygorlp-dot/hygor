@@ -106,3 +106,17 @@ describe("cancelamento auditável de despesa no DRE", () => {
     expect(result.despesasEmpresa.at(-1)).toMatchObject({id:"new-c",categoria:"internet",status:"ativo"});
   });
 });
+
+describe("valores das despesas",()=>{
+  const entry={descricao:"Energia",competencia:"2026-11",obraId:"obra-1"};
+  const input={data:{},actor:{id:"qa"},id:"despesa"};
+  it.each([["480,50",480.50],["1.234,56",1234.56],["480.50",480.50],["480",480]])("interpreta %s em ambos os cadastros",(valor,expected)=>{
+    const expense={...entry,valor};
+    expect(saveCompanyExpense({...input,expense}).despesasEmpresa[0].valor).toBe(expected);
+    expect(createDreExpense({...input,expense}).outrasDesp[0].valor).toBe(expected);
+  });
+
+  it.each(["1.2,34","480,","12,345","1,234.56","480,50x","0,00"])("rejeita valor inválido %s",valor=>{
+    expect(()=>saveCompanyExpense({...input,expense:{...entry,valor}})).toThrow(/valor positivo/);
+  });
+});

@@ -99,6 +99,10 @@ export const projectDataForUser = (payload = {}, user = {}) => {
     const {accountingBases:_companyAccounting,...safe}=payload;return safe;
   }
   const allowedSections = new Set(ROLE_SECTIONS[user.role] || []);
+  if(user.role==='compras'&&podeAcessarAba(user,'dre')){
+    allowedSections.add('outrasDesp');
+    allowedSections.add('categoriasDesp');
+  }
   if(allowedSections.has('locacoesEquip'))for(const field of ['equipmentRentalCostFacts','rentalClientSites','rentalCompanyTransfer'])allowedSections.add(field);
   if(allowedSections.has('locacoesEquip'))allowedSections.add('rentalArchivedIds');
   if(user.role==='financeiro'&&!user.obraId&&podeAcessarAba(user,'equip_fin'))allowedSections.add('rentalHistoryConsultation');
@@ -236,6 +240,7 @@ export const projectDataForUser = (payload = {}, user = {}) => {
 
 export const publicUser = user => ({
   id:user.id, nome:user.nome, role:user.role, email:user.email || "", obraId:user.obraId || "",
+  ...(user.financeAccess===true ? {financeAccess:true}:{}),
   accessTabs:Array.isArray(user.accessTabs)
     ? user.accessTabs.filter(tab=>user.role!=="engenheiro_auditor"||!["ponto","ponto_geral"].includes(tab))
     : null,

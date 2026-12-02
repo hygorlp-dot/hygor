@@ -78,6 +78,18 @@ const payload={
 };
 
 describe("SEC-001 · projeção de leitura por obra",()=>{
+  it("entrega a Suprimentos somente as despesas manuais da obra autorizada",()=>{
+    const expense={id:"d-a",obraId:"obra-a",valor:100};
+    const data={...payload,outrasDesp:[expense,{id:"d-b",obraId:"obra-b",valor:200}],
+      despesasEmpresa:[{id:"corporativa"}],categoriasDesp:[{v:"sondagem",l:"Sondagem"}]};
+    const buyer={id:"compras",role:"compras",obraId:"obra-a"};
+    const projection=projectDataForUser(data,buyer);
+    expect(projection.outrasDesp).toEqual([expense]);
+    expect(projection.categoriasDesp).toEqual(data.categoriasDesp);
+    expect(projection.despesasEmpresa).toBeUndefined();
+    expect(projection.transacoes).toBeUndefined();
+    expect(projectDataForUser(data,{...buyer,accessTabs:["cmp"]}).outrasDesp).toBeUndefined();
+  });
   it("o Financeiro consulta o mesmo catálogo personalizado de categorias do DRE, inclusive por obra",()=>{
     const data={...payload,categoriasDesp:[{v:"sondagem",l:"Sondagem do solo"}]};
     for(const obraId of ["","obra-a"]){

@@ -23,6 +23,7 @@ import { podeGerenciarDelegacoes } from "../aprovacoes/index.js";
 import UserDirectory from "./components/UserDirectory.jsx";
 import {Tabs,TabsList,TabsTrigger,TabsContent} from "../../components/ui/tabs.jsx";
 import { moduleForTab } from "../../navigation/erp-navigation.js";
+import { Checkbox } from "../../design-system/primitives/Checkbox.jsx";
 
 
 //
@@ -43,24 +44,24 @@ export const ROLES = [
 
 
 export const ACCESS_SECTORS=[
-  {id:"engenharia",label:"Engenharia",color:"#1565C0",tabs:[
+  {id:"engenharia",label:"Engenharia",tabs:[
     ["obras","Obras"],["orc","Orçamento"],["plan","Planejamento"],["plan_suprimentos","Marcos e Curva A"],["rdo","Diário de obra"],["conferencia","Conferência"],["med","Avanço físico"],
     ["equip","Equipamentos"],["licenca","Licenciamento"],["obsoletos","Obsoletos"],
   ]},
-  {id:"compras",label:"Compras",color:"#D97706",tabs:[
+  {id:"compras",label:"Compras",tabs:[
     ["cmp","Compras e solicitações"],["fornecedores","Fornecedores e ranking"],["est","Estoque"],
   ]},
-  {id:"financeiro",label:"Financeiro",color:"#6A1B9A",tabs:[
+  {id:"financeiro",label:"Financeiro",tabs:[
     ["dre_emp","DRE Empresa"],["dre","DRE Obras"],["fin","Gestão financeira"],["conc","Conciliação"],
     ["equip_fin","Locação de equipamentos"],["medicoes","Medições a faturar"],["caixa","Caixa da obra"],["relat","Relatórios"],
   ]},
-  {id:"rh",label:"Recursos Humanos",color:"#0F766E",tabs:[
+  {id:"rh",label:"Recursos Humanos",tabs:[
     ["equipe","Equipes"],["equipe_obras","Equipe nas Obras"],["ponto","Ponto por obra"],["ponto_geral","Gestão geral do ponto"],["ponto_app","Ponto eletrônico (app)"],["terc","Terceirizados"],["folha","Folha de pagamento"],["resc","Rescisões"],["rh_indic","Indicadores"],["conc","Conciliação da folha"],
   ]},
-  {id:"comercial",label:"Comercial",color:"#2E7D32",tabs:[
+  {id:"comercial",label:"Comercial",tabs:[
     ["com_workspace","Comercial da empresa"],["com_real_estate","Venda de imóveis"],["com_pipeline","Pipeline"],["com_relationships","Relacionamentos"],["com_deals","Propostas e contratos"],["com_management","Gestão comercial"],
   ]},
-  {id:"geral",label:"Recursos gerais",color:"#6B6459",tabs:[
+  {id:"geral",label:"Recursos gerais",tabs:[
     ["patrimonio","Patrimônio da empresa"],["ia","Inteligência artificial"],["cad","Cadastros gerais"],
   ]},
 ];
@@ -86,14 +87,18 @@ export function GestaoUsuarios({ data, update, showToast, currentUser, pageId="c
   const [presencaErro,setPresencaErro] = useState("");
   const F = k => v => setForm(f=>({...f,[k]:v}));
   const mudarPerfil=role=>setForm(f=>({...f,role,accessTabs:[...(ROLE_TABS[role]||["home"])]}));
-  const toggleTela=tab=>setForm(f=>{const atual=new Set(f.accessTabs||[]);atual.has(tab)?atual.delete(tab):atual.add(tab);return{...f,accessTabs:[...atual]};});
-  const toggleSetor=setor=>setForm(f=>{const atual=new Set(f.accessTabs||[]);const ids=setor.tabs.map(([id])=>id);const todos=ids.every(id=>atual.has(id));ids.forEach(id=>todos?atual.delete(id):atual.add(id));return{...f,accessTabs:[...atual]};});
+  const toggleTelas=ids=>setForm(f=>{
+    const atual=new Set(f.accessTabs);
+    const todas=ids.every(id=>atual.has(id));
+    ids.forEach(id=>todas?atual.delete(id):atual.add(id));
+    return {...f,accessTabs:[...atual]};
+  });
 
   const saveUser = async () => {
     if (!form.nome.trim()) { showToast("Nome obrigatório.","error"); return; }
     if(form.id===currentUser?.id&&form.role!=="admin"){showToast("O administrador logado não pode retirar o próprio acesso administrativo.","error");return;}
     const accessTabs=form.role==="admin"?[...ROLE_TABS.admin]:[...new Set(["home",...(form.accessTabs||[])])].filter(tab=>ROLE_TABS.admin.includes(tab)&&tab!=="config");
-    const payload = { ...form,accessTabs,maxDesconto:Math.max(0,Math.min(100,Number(form.maxDesconto||0))), id: form.id||uid(), createdAt: form.createdAt||new Date().toISOString() };
+    const payload = { ...form,accessTabs,financeAccess:form.role==="compras"&&form.financeAccess===true,maxDesconto:Math.max(0,Math.min(100,Number(form.maxDesconto||0))), id: form.id||uid(), createdAt: form.createdAt||new Date().toISOString() };
     // PIN só é definido via modal separado
     if (!form.id) payload.pin = ""; // novo usuário sem PIN → admin define depois
     const usuarios = form.id
@@ -192,17 +197,22 @@ export function GestaoUsuarios({ data, update, showToast, currentUser, pageId="c
             <Inp label="Limite de desconto comercial (%)" type="number" value={form.maxDesconto??10} onChange={F("maxDesconto")} placeholder="10"/>
             <Sel label="Restringir a obra (opcional)" value={form.obraId} onChange={F("obraId")}
               options={[{v:"",l:"Todas as obras"},...data.obras.map(o=>({v:o.id,l:o.name}))]}/>
-            </div></TabsContent><TabsContent value="permissoes"><div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}><div style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
-              <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>
-                O perfil preenche uma seleção inicial de telas. Confira também a restrição por obra em Dados do membro.
-              </p>
-            </div>
-            {form.role==="admin"?<div style={{background:`${C.yellow}10`,border:`var(--arcd-border-width) solid ${C.yellow}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}><p style={{fontSize:"var(--arcd-type-label)",color:C.yellowD,fontWeight:600}}>ADMINISTRADOR · ACESSO TOTAL</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>O administrador sempre acessa todos os setores, usuários e configurações.</p></div>:<div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
-              <div><p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-text-primary)"}}>ACESSOS DESTE USUÁRIO</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Marque o setor inteiro ou escolha telas individualmente. Dashboard é liberado automaticamente.</p></div>
-              {ACCESS_SECTORS.map(setor=>{const selecionadas=setor.tabs.filter(([id])=>(form.accessTabs||[]).includes(id)).length;const todas=selecionadas===setor.tabs.length;return <div key={setor.id} style={{border:`var(--arcd-border-width) solid ${todas?setor.color:C.border}`,borderLeft:`var(--arcd-border-width) solid ${setor.color}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-2)",background:todas?`${setor.color}08`:"var(--arcd-surface-card)"}}>
-                <button onClick={()=>toggleSetor(setor)} style={{display:"flex",width:"100%",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",border:0,background:"transparent",cursor:"pointer",padding:0,textAlign:"left"}}><span style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:setor.color}}>{setor.label.toUpperCase()}</span><span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{selecionadas}/{setor.tabs.length} · {todas?"DESMARCAR SETOR":"MARCAR SETOR"}</span></button>
-                <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}>{setor.tabs.map(([id,label])=>{const marcado=(form.accessTabs||[]).includes(id);return <label key={id} style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",border:`var(--arcd-border-width) solid ${marcado?setor.color:C.border}`,background:marcado?`${setor.color}0B`:"var(--arcd-surface-page)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-1) var(--arcd-space-2)",cursor:"pointer"}}><input type="checkbox" checked={marcado} onChange={()=>toggleTela(id)}/><span style={{fontSize:"var(--arcd-type-label)",color:marcado?"var(--arcd-text-primary)":"var(--arcd-text-secondary)",fontWeight:marcado?600:500}}>{label}</span></label>;})}</div>
-              </div>;})}
+            </div></TabsContent><TabsContent value="permissoes"><div style={{display:"grid",gap:"var(--arcd-space-3)"}}>
+            <p>Confira a restrição por obra em Dados do membro.</p>
+            {currentUser?.role==="admin"&&form.role==="compras"&&<Checkbox label="Permitir perfil Financeiro completo"
+              checked={form.financeAccess===true} onChange={event=>F("financeAccess")(event.target.checked)}/>}
+            {form.role==="admin"?<p>Administradores têm acesso a todos os setores e configurações.</p>:<div style={{display:"grid",gap:"var(--arcd-space-2)"}}>
+              {ACCESS_SECTORS.map(setor=>{
+                const selecionadas=setor.tabs.filter(([id])=>form.accessTabs.includes(id)).length;
+                return <div key={setor.id} className="mrc-box mrc-box--padded">
+                  <Checkbox label={`${setor.label} · ${selecionadas}/${setor.tabs.length}`}
+                    checked={selecionadas===setor.tabs.length} onChange={()=>toggleTelas(setor.tabs.map(([id])=>id))}/>
+                  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:"var(--arcd-space-1)"}}>
+                    {setor.tabs.map(([id,label])=><Checkbox key={id} label={label}
+                      checked={form.accessTabs.includes(id)} onChange={()=>toggleTelas([id])}/>)}
+                  </div>
+                </div>;
+              })}
             </div>}
             </div></TabsContent></Tabs><div style={{display:"flex",gap:"var(--arcd-space-2)"}}>
               <Btn v="ghost" onClick={()=>setModal(false)} full>Cancelar</Btn>

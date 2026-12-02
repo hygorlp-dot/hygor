@@ -7,7 +7,7 @@ import {CompanyAssetImage,CompanyAssetLink,CompanyAssetBackground} from './compo
 import {CompanySelector} from './features/company/CompanySelector.jsx';
 import './features/company/company-selector.css';
 import {activeCompany,companyStorageKey,companyIsolationActive} from './lib/company-scope.js';
-import {trocarEmpresa} from './api.js';
+import {trocarEmpresa,trocarPerfilOperacional} from './api.js';
 import {workNavigationGroups,workNavigationTarget} from './domains/obras/work-navigation.js';
 import {DesktopTVWork} from './domains/dashboard/components/DesktopTVWork.jsx';
 import {DISTANCE_VIEW_COLORS} from './design-system/themes/themeRegistry.js';
@@ -213,6 +213,7 @@ import { casarItensNota, divergenciasDoItem, fornecedorPorDocumento, lerXmlNfe, 
 import { pedidosComItensAtrasados } from "./domains/compras/delivery-schedule";
 import { supplierOrderEvidence, supplierQuoteSamples } from "./domains/compras/supplier-ranking-evidence.js";
 import { calculateContractProjection } from "./domains/dre/calculations";
+import { PROJECT_EXPENSE_ROLES } from "./domains/financeiro/expense-commands.js";
 import { DEFAULT_WORK_EXPENSE_CATEGORIES, workExpenseCategories } from "./domains/dre/work-expense-categories.js";
 import { suggestClassificationRule } from "./domains/conciliacao/classification-rules.js";
 import { reconciliationCategories } from "./domains/conciliacao/categories.js";
@@ -2864,6 +2865,8 @@ const rotuloCategoria = (data, v) =>
   (categoriasDesp(data).find(c => c.v === v)?.l) || v;
 
 function FinanceiroObraPainel({data,showToast,currentUser=null,obraId,dispatchCommand=null}){
+  const podeLancarDespesa=Boolean(dispatchCommand)&&PROJECT_EXPENSE_ROLES.includes(currentUser?.role)&&podeAcessarAba(currentUser,"dre")&&(!currentUser?.obraId||currentUser.obraId===obraId);
+  const textoFinanceiro=currentUser?.role==="compras"?"Valores conforme os dados disponíveis ao seu perfil.":"Recebimentos, compromissos e pagamentos em uma única visão.";
   const agora=new Date();
   const [aba,setAba]=useState("resumo");
   const [periodo,setPeriodo]=useState(`${agora.getFullYear()}-${String(agora.getMonth()+1).padStart(2,"0")}`);
@@ -2902,7 +2905,7 @@ function FinanceiroObraPainel({data,showToast,currentUser=null,obraId,dispatchCo
     :aba==="caixa"?filtrar(movimentos).filter(m=>["entrada","saida"].includes(m.tipo))
     :filtrar(movimentos);
   const salvarDespesa=async()=>{
-    if(!dispatchCommand||expenseCommandPending)return;
+    if(!podeLancarDespesa||expenseCommandPending)return;
     setExpenseCommandPending(true);
     try {
       const id=uid();
@@ -2925,7 +2928,7 @@ function FinanceiroObraPainel({data,showToast,currentUser=null,obraId,dispatchCo
   const Tabela=({lista})=><div className="obra-fin-table-wrap"><table className="arcd-data-table__table obra-fin-table"><thead><tr><th>Movimentação</th><th>Origem</th><th>Data</th><th>Natureza</th><th>Valor</th></tr></thead><tbody>{lista.map(m=><tr key={m.id}><td data-label="Movimentação"><b>{m.descricao}</b><small>{m.documento||m.grupo}</small></td><td data-label="Origem">{m.origem}</td><td data-label="Data">{m.data?fmtDate(m.data):"—"}</td><td data-label="Natureza"><span className={`obra-fin-status ${m.status}`}>{m.tipo==="receita"?"Receita reconhecida":m.tipo==="custo"?"Custo incorrido":m.tipo==="entrada"?"Entrada de caixa":"Saída de caixa"}</span></td><td data-label="Valor" className={["custo","saida"].includes(m.tipo)?"despesa":"receita"}>{["custo","saida"].includes(m.tipo)?"− ":"+ "}{fmt(m.valor)}</td></tr>)}</tbody></table>{!lista.length&&<div className="obra-fin-empty">Nenhuma movimentação encontrada neste filtro.</div>}</div>;
 
   return <div className="obra-financeiro">
-    <header className="obra-fin-header"><div><p>CONTROLE FINANCEIRO DA OBRA</p><h2>{obra?.name||"Obra"}</h2><span>Recebimentos, compromissos e pagamentos em uma única visão.</span></div><DesignSystemButton onClick={()=>{setDespForm({obraId,competencia:periodo,categoria:"material",descricao:"",valor:""});setDespModal(true);}}><Ic n="plus"/> Nova despesa</DesignSystemButton></header>
+    <header className="obra-fin-header"><div><p>CONTROLE FINANCEIRO DA OBRA</p><h2>{obra?.name||"Obra"}</h2><span>{textoFinanceiro}</span></div>{podeLancarDespesa&&<DesignSystemButton onClick={()=>{setDespForm({obraId,competencia:periodo,categoria:"material",descricao:"",valor:""});setDespModal(true);}}><Ic n="plus"/> Nova despesa</DesignSystemButton>}</header>
     <TabRow tabs={[["resumo","Resumo"],["dre","DRE por competência"],["caixa","Entradas e saídas"],["posicoes","Contas em aberto"],["movimentos","Rastreabilidade"],["orcado","Orçado × comprometido"]]} active={aba} onChange={setAba}/>
     <div className="obra-fin-controls"><label><span>Competência</span><StandardInput type="month" value={periodo} onChange={e=>setPeriodo(e.target.value)}/></label>{aba!=="resumo"&&aba!=="orcado"&&<label className="obra-fin-search"><span>Pesquisar</span><StandardInput value={busca} onChange={e=>setBusca(e.target.value)} placeholder="Descrição, fornecedor ou categoria"/></label>}</div>
     {aba==="resumo"&&<><section className="obra-fin-summary">
@@ -2936,7 +2939,7 @@ function FinanceiroObraPainel({data,showToast,currentUser=null,obraId,dispatchCo
     {["dre","caixa","movimentos"].includes(aba)&&<Tabela lista={listaAba}/>}
     {aba==="posicoes"&&<section className="obra-fin-summary"><div className="obra-fin-column"><h3>Contas a receber</h3><Metric label="Saldo" value={dre.contasReceber} detail="Medições menos recebimentos vinculados"/><Metric label="Recebimentos não alocados" value={dre.recebimentosNaoAlocados} detail="Entraram no caixa sem baixar documento"/></div><div className="obra-fin-column"><h3>Contas a pagar</h3><Metric label="Saldo" value={dre.contasPagar} detail="NFs e medições de terceiros menos pagamentos"/><Metric label="Pagamentos não alocados" value={dre.pagamentosNaoAlocados} detail="Saíram do caixa sem obrigação reconhecida"/></div><div className="obra-fin-column"><h3>Compromissos</h3><Metric label="Pedidos comprometidos" value={dre.comprometido} detail="Pedido aprovado menos documentos reconhecidos"/></div></section>}
     {aba==="orcado"&&<section className="obra-fin-budget"><div className="obra-fin-budget-kpis"><Metric label="Custo orçado" value={orcado} detail="Orçamento aprovado"/><Metric label="Custo realizado" value={realizadoCustos} detail={`${orcado?(realizadoCustos/orcado*100).toFixed(1):"0,0"}% consumido`} tone={realizadoCustos>orcado?"danger":"negative"}/><Metric label="Saldo do orçamento" value={orcado-realizadoCustos} detail="Disponível para executar" tone={orcado-realizadoCustos>=0?"positive":"danger"}/></div><div className="obra-fin-budget-progress"><div><span>Execução financeira</span><b>{orcado?Math.round(realizadoCustos/orcado*100):0}%</b></div><i><b style={{width:`${Math.min(100,orcado?realizadoCustos/orcado*100:0)}%`}}/></i></div><div className="obra-fin-categories"><h3>Custos realizados por categoria</h3>{categorias.map(([l,v])=><div key={l}><span>{l}</span><i><b style={{width:`${realizadoCustos?v/realizadoCustos*100:0}%`}}/></i><strong>{fmt(v)}</strong></div>)}{!categorias.length&&<em>Sem custos realizados nesta competência.</em>}</div></section>}
-    <DesignSystemDialog open={despModal} onOpenChange={setDespModal} title="Nova despesa da obra"><div style={{display:"grid",gap:"var(--arcd-space-2)"}}><DesignSystemInput label="Obra" value={obra?.name||""} onChange={()=>{}} disabled/><DesignSystemInput label="Descrição" required value={despForm.descricao} onChange={e=>setDespForm(f=>({...f,descricao:e.target.value}))}/><DesignSystemSelect label="Categoria" value={despForm.categoria} onChange={e=>setDespForm(f=>({...f,categoria:e.target.value}))} options={categoriasDesp(data).map(c=>({value:c.v,label:c.l}))}/><DesignSystemInput label="Competência" type="month" value={despForm.competencia} onChange={e=>setDespForm(f=>({...f,competencia:e.target.value}))}/><DesignSystemInput label="Valor" required type="number" value={despForm.valor} onChange={e=>setDespForm(f=>({...f,valor:e.target.value}))}/>
+    <DesignSystemDialog open={podeLancarDespesa&&despModal} onOpenChange={setDespModal} title="Nova despesa da obra"><div style={{display:"grid",gap:"var(--arcd-space-2)"}}><DesignSystemInput label="Obra" value={obra?.name||""} onChange={()=>{}} disabled/><DesignSystemInput label="Descrição" required value={despForm.descricao} onChange={e=>setDespForm(f=>({...f,descricao:e.target.value}))}/><DesignSystemSelect label="Categoria" value={despForm.categoria} onChange={e=>setDespForm(f=>({...f,categoria:e.target.value}))} options={categoriasDesp(data).map(c=>({value:c.v,label:c.l}))}/><DesignSystemInput label="Competência" type="month" value={despForm.competencia} onChange={e=>setDespForm(f=>({...f,competencia:e.target.value}))}/><DesignSystemInput label="Valor" required inputMode="decimal" value={despForm.valor} onChange={e=>setDespForm(f=>({...f,valor:e.target.value}))}/>
       {despForm.categoria==="material" && ["admin_only","fixed_labor_admin"].includes(obra?.contractType) && (
         <div>
           <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-muted)",textTransform:"uppercase",marginBottom:"var(--arcd-space-1)"}}>Este material entra na taxa de administração?</p>
@@ -2955,6 +2958,7 @@ function DRE({data,showToast,currentUser=null,obraIdFixo="",dispatchCommand=null
 }
 
 function DRELegado({ data, showToast, currentUser=null, obraIdFixo="", dispatchCommand=null }) {
+  const podeLancarDespesa=Boolean(dispatchCommand)&&PROJECT_EXPENSE_ROLES.includes(currentUser?.role);
   const {isDesktop}=useBreakpoint();
   const dreControls=useRef(null);
   const {intent}=useWorkflow();
@@ -3143,7 +3147,7 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
   },[movimentosDRE,detalheKpi,filtroDetalhe,notasDaCompra]);
 
   const saveDesp = async() => {
-    if(!dispatchCommand||expenseCommandPending)return;
+    if(!podeLancarDespesa||expenseCommandPending)return;
     setExpenseCommandPending(true);
     try {
       const id=uid();
@@ -3166,9 +3170,9 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
   };
 
   const delDesp = async id => {
+    if(!podeLancarDespesa||expenseCommandPending)return;
     const motivo=window.prompt("Motivo do cancelamento da despesa:");
     if(!String(motivo||"").trim())return;
-    if(!dispatchCommand||expenseCommandPending)return;
     setExpenseCommandPending(true);
     try {
       const result=await dispatchCommand(atual=>{
@@ -3660,13 +3664,13 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
       )}
 
       {/* Botão: lançar outras despesas */}
-      <button onClick={()=>{setDespForm({obraId:obraFinanceiraId||data.obras[0]?.id||"",competencia:`${year}-${String(month+1).padStart(2,"0")}`,categoria:"material",descricao:"",valor:""});setDespModal(true);}} style={{
+      {podeLancarDespesa&&<button onClick={()=>{setDespForm({obraId:obraFinanceiraId||data.obras[0]?.id||"",competencia:`${year}-${String(month+1).padStart(2,"0")}`,categoria:"material",descricao:"",valor:""});setDespModal(true);}} style={{
         background:`${C.orange}10`,border:`var(--arcd-border-width) dashed ${C.orange}66`,borderRadius:"var(--arcd-box-radius)",
         color:C.orange,padding:"var(--arcd-space-2) var(--arcd-space-3)",cursor:"pointer",fontFamily:"var(--arcd-font-sans)",
         fontWeight:600,fontSize:"var(--arcd-type-control)",letterSpacing:.5,textAlign:"left",display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",
       }}>
         <Ic n="plus" color={C.orange}/> Lançar outras despesas (materiais, equipamentos, taxas...)
-      </button>
+      </button>}
 
       {/* Outras despesas do mês */}
       {!carregandoObra&&despesasVisiveis.length>0&&(
@@ -3682,7 +3686,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
               </div>
               <div style={{display:"flex",gap:"var(--arcd-space-2)",alignItems:"center"}}>
                 <p style={{color:C.orange,fontWeight:600}}>{fmt(d.valor)}</p>
-                <Btn size="sm" v="danger" disabled={expenseCommandPending} onClick={()=>delDesp(d.id)}><Ic n="trash"/></Btn>
+                {podeLancarDespesa&&<Btn size="sm" v="danger" disabled={expenseCommandPending} onClick={()=>delDesp(d.id)}><Ic n="trash"/></Btn>}
               </div>
             </div>
           ))}
@@ -3741,7 +3745,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
       )}
 
       {/* Modal: outras despesas */}
-      <DesignSystemDialog open={despModal} onOpenChange={setDespModal} title="Lançar Outras Despesas">
+      <DesignSystemDialog open={podeLancarDespesa&&despModal} onOpenChange={setDespModal} title="Lançar Outras Despesas">
         <div style={{display:"grid",gap:"var(--arcd-space-2)"}}>
           {obraIdFixo
             ? <DesignSystemInput label="Obra" value={data.obras.find(o=>o.id===obraIdFixo)?.name||"Obra atual"} onChange={()=>{}} disabled/>
@@ -3750,7 +3754,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
           <DesignSystemInput label="Competência (mês/ano)" required type="month" value={despForm.competencia} onChange={e=>DF("competencia")(e.target.value)}/>
           <DesignSystemSelect label="Categoria" required value={despForm.categoria} onChange={e=>DF("categoria")(e.target.value)} options={categoriasDesp(data).map(c=>({value:c.v,label:c.l}))}/>
           <DesignSystemInput label="Descrição" value={despForm.descricao} onChange={e=>DF("descricao")(e.target.value)} placeholder="Ex.: Concreto fck 25 - 20m, Andaime locado..."/>
-          <DesignSystemInput label="Valor (R$)" required type="number" value={despForm.valor} onChange={e=>DF("valor")(e.target.value)} placeholder="0,00"/>
+          <DesignSystemInput label="Valor (R$)" required inputMode="decimal" value={despForm.valor} onChange={e=>DF("valor")(e.target.value)} placeholder="0,00"/>
           {despForm.categoria==="material" && ["admin_only","fixed_labor_admin"].includes(
             (data.obras.find(o=>o.id===(obraIdFixo||despForm.obraId))||{}).contractType
           ) && (
@@ -10002,7 +10006,7 @@ td.val{text-align:right;font-weight:700;min-width:110px}
             <Sel label="Categoria *" value={despForm.categoria} onChange={DF("categoria")}
               options={companyExpenseCategoryOptions()}/>
             <div style={{gridColumn:"1/-1"}}><Inp label="Descrição *" value={despForm.descricao} onChange={DF("descricao")} placeholder="Ex.: Internet do escritório, passagem Recife–São Paulo..."/></div>
-            <Inp label="Valor (R$) *" type="number" value={despForm.valor} onChange={DF("valor")} placeholder="0,00"/>
+            <Inp label="Valor (R$) *" inputMode="decimal" value={despForm.valor} onChange={DF("valor")} placeholder="0,00"/>
             <Inp label="Fornecedor / favorecido" value={despForm.fornecedor} onChange={DF("fornecedor")} placeholder="Nome ou razão social"/>
             <Sel label="Centro de custo" value={despForm.centroCusto} onChange={DF("centroCusto")} options={[
               {v:"escritorio",l:"Escritório / geral"},{v:"diretoria",l:"Diretoria"},
@@ -10395,11 +10399,12 @@ export default function App({portal,...workspace}){
   return <CompanyWorkspace {...workspace}/>;
 }
 
-function CompanyWorkspace({session,onCompanyChanged,onSessionEnded}) {
+function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEnded}) {
   const [initial] = useState(() => {
     const data = normalizeData(session.data || DEFAULT());
     const cadastro = data.usuarios.find(usuario=>usuario.id===session.usuario?.id);
-    return {data,user:{...session.usuario,...cadastro,pin:undefined}};
+    const perfilFinanceiro=session.usuario?.financeAccess&&session.usuario.role==="financeiro";
+    return {data,user:{...session.usuario,...cadastro,...(perfilFinanceiro?{role:"financeiro",accessTabs:null}:{}),pin:undefined}};
   });
   const [currentUser,setCurrentUser] = useState(initial.user);
   const [data,setData] = useState(initial.data);
@@ -10819,22 +10824,33 @@ function CompanyWorkspace({session,onCompanyChanged,onSessionEnded}) {
     attendanceQueueRef.current?.destroy();attendanceQueueRef.current=null;
     return true;
   };
-  const escolherEmpresa=async companyId=>{
-    if(companyId===activeCompany()||switchingCompany)return;
-    if(currentUser?.role!=='admin'||!currentUser.companyIsolationEnabled)return;
+  const podeTrocarContexto=()=>{
     if(hasWorkspaceEditor()||document.querySelector('.arcd-modal-panel,[role="dialog"]')||saveQueueRef.current?.hasPending()||isProtectingEdits()||hasMemoryEdits()||operationalInFlightRef.current||attendanceCommandInFlightRef.current||attendanceQueueRef.current?.hasPending()||recoveryAvailable){
-      showToast('Conclua ou descarte a edição e resolva os envios pendentes antes de trocar de empresa.','error');return;
+      showToast('Conclua a edição e resolva os envios pendentes antes de continuar.','error');return false;
     }
+    return true;
+  };
+  const trocarContexto=async (request,apply)=>{
+    if(switchingCompany||!podeTrocarContexto())return;
     setSwitchingCompany(true);leavingSessionRef.current=true;
     try{
-      await encerrarPresenca();
-      const result=await trocarEmpresa(companyId);
+      const result=await request();
       if(!result.ok){leavingSessionRef.current=false;showToast(result.error,'error');return;}
       saveQueueRef.current?.destroy();attendanceQueueRef.current?.destroy();
       campoOfflineStoreRef.current?.close();
-      onCompanyChanged(companyId);
+      apply(result);
     }finally{setSwitchingCompany(false);}
   };
+  const escolherEmpresa=companyId=>{
+    if(companyId===activeCompany()||currentUser?.role!=='admin'||!currentUser.companyIsolationEnabled)return;
+    return trocarContexto(async()=>{
+      await encerrarPresenca();
+      return trocarEmpresa(companyId);
+    },()=>onCompanyChanged(companyId));
+  };
+  const trocarPerfil=()=>trocarContexto(
+    ()=>trocarPerfilOperacional(currentUser.role==="financeiro"?"compras":"financeiro"),onProfileChanged
+  );
   const sairDoSistema = async () => {
     if (!window.confirm("Sair do sistema?")) return;
     if(!prepararTrocaDeConta())return;
@@ -10903,6 +10919,9 @@ function CompanyWorkspace({session,onCompanyChanged,onSessionEnded}) {
                 )}
               </div>}
               {currentUser.companyIsolationEnabled&&<CompanySelector companyId={activeCompany()} canSwitch={currentUser.role==='admin'} busy={switchingCompany} onChange={escolherEmpresa}/>}
+              {currentUser.financeAccess===true&&<StandardButton variant="secondary" size="sm" onClick={trocarPerfil} disabled={switchingCompany}>
+                {currentUser.role==="financeiro"?"Voltar a Compras":"Entrar em Financeiro"}
+              </StandardButton>}
               <WorkContextStamp obras={obrasMenuEngenharia}/>
             </div>
 

@@ -1,4 +1,5 @@
 import { authorizeFinancialCommand, authorizeOperationalCommand } from "../server/command-role-policy.js";
+import { resolveOperatorProfile } from "../server/operator-profile.js";
 import { canGenerateMissingDre, missingDrePlan, buildMissingDreRows } from "../server/missing-dre-projections.js";
 import {currentCompany, withCompanyContext, isolationEnabled, COMPANIES, runWithCompany, assertCompanyReady} from '../server/company-context.js';
 import {runCompanyBackupCron} from '../server/company-backup-cron.js';
@@ -1238,9 +1239,9 @@ async function handler(req, res) {
     }
     cronometro.marcar("auth");
     const pinAuth=usaPin?conferirPin(nucleo.payload,pinUserId,pin):{usuario:null,upgradeHash:""};
-    const usuario = (!tokenAuth.error&&tokenAuth.data?.user?encontrarUsuarioAuth(nucleo.payload,tokenAuth.data.user):null) || pinAuth.usuario;
+    const authenticatedUser = (!tokenAuth.error&&tokenAuth.data?.user?encontrarUsuarioAuth(nucleo.payload,tokenAuth.data.user):null) || pinAuth.usuario;
 
-    if (!usuario) {
+    if (!authenticatedUser) {
       if(usaPin){
         registrarFalha(ip);
         registrarFalha(limiteUsuario);
@@ -1251,6 +1252,8 @@ async function handler(req, res) {
       }
       return res.status(401).json({ error: "Sessão inválida ou PIN incorreto." });
     }
+    const usuario=resolveOperatorProfile(authenticatedUser,req.body?.operatorProfile);
+    if(!usuario)return res.status(403).json({code:"OPERATOR_PROFILE_FORBIDDEN",error:"Este perfil não está liberado para sua conta nesta empresa."});
     // Sessão aceita: completa a leitura do dataset. O contador de tentativas
     // do PIN é uma chamada de rede independente e segue em paralelo.
     const [linha] = await Promise.all([

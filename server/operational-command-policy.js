@@ -254,6 +254,10 @@ export const validateOperationalCommandScope=({user={},data={},command={}}={})=>
       ?{ok:true,obraId:"",scope:"company"}
       :{ok:false,error:"Seu perfil não pode alterar despesas corporativas."};
   }
+  if(EXPENSE_COMMAND_TYPES.has(command.type)&&user?.role==="compras"&&
+    (user.active===false||!podeAcessarAba(user,"dre")||!(data.obras||[]).some(work=>String(work.id)===obraId))){
+    return {ok:false,error:"Suprimentos precisa de acesso ao DRE por obra para alterar esta despesa."};
+  }
   if(COMPANY_CONFIG_COMMAND_TYPES.has(command.type)){
     return user?.role==="admin"
       ?{ok:true,obraId:"",scope:"company"}
