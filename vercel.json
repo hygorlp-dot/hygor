@@ -1,6 +1,7 @@
 {
   "git": {
     "deploymentEnabled": {
+      "codex/mrc-revisao-duplicidades-integrada-20261202": false,
       "codex/suprimentos-perfil-financeiro-20261202": false,
       "codex/mrc-saldo-ofx-20261202": false,
       "codex/protecao-duplicidade-dre-20261202": false,
