@@ -1,6 +1,26 @@
 import {describe,expect,it} from "vitest";
 import {buildDreProjectionRows,buildRequestedDreProjectionRows} from "./dre-projection.js";
 
+it("separa a locação calculada da MRC no corte de novembro sem mover o caixa",()=>{
+  const transfer={status:"active",role:"destination",sourceCompanyId:"arcd",destinationCompanyId:"mrc"};
+  const data={
+    obras:[],
+    rentalCompanyTransfer:transfer,
+    equipamentos:[{id:"fleet",nome:"Equipamento",tarifas:{dia:100}}],
+    locacoesEquip:[{id:"spanning",equipamentoId:"fleet",inicio:"2026-10-31",fim:"2026-11-01",quantidade:1,status:"ativa"}],
+    manutencoesEquip:[{id:"maintenance",equipamentoId:"fleet",data:"2026-10-31",custo:30}],
+    payments:[{id:"registered",date:"2026-10-31",competencia:"2026-10",amount:50,categoria:"receita_locacoes",efeitoDRE:"vinculado"}],
+  };
+  const requests=[9,10].map(month=>({year:2026,month,scope:"empresa"}));
+  const [october,november]=buildRequestedDreProjectionRows(data,requests).map(row=>row.payload);
+  expect(october).toMatchObject({equipReceita:0,equipRepasseTerceiros:0,equipCustoEmpresa:30,faturamento:0,recebido:50,lucroBruto:-30});
+  expect(november).toMatchObject({equipReceita:100,faturamento:100,recebido:0});
+  const [arcdOctober]=buildRequestedDreProjectionRows({...data,rentalCompanyTransfer:{...transfer,role:"source"}},requests);
+  expect(arcdOctober.payload).toMatchObject({equipReceita:100,faturamento:100,recebido:50});
+  const [companyOctober]=buildRequestedDreProjectionRows(data,[{year:2026,month:9,scope:"company_dre"}]);
+  expect(companyOctober.payload).toMatchObject({manutencaoLocacoes:30,entradasCaixa:50});
+});
+
 // Regressão: `yearsInData` usava uma regex com barra invertida duplicada
 // (`/^(20\\d{2})-\\d{2}/`), que nunca casa com uma data real. Isso fazia a
 // materialização integral do DRE (usada na sincronização/homologação da
