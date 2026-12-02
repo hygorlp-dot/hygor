@@ -11,7 +11,7 @@ import { SummaryCard } from "../../../design-system/patterns/SummaryCard.jsx";
 import { rentalCycleNote, rentalRowActions, primaryRowAction } from "../rental-actions.js";
 import {
   applyRentalFilters, billingNote, buildActiveFilterChips, buildFilterOptions, buildRentalResults, buildRentalRows, clearFilterChip,
-  clearRentalView, computeRentalKpis, defaultRentalView, DISCOUNT_FILTERS, formatMoney, GROUP_OPTIONS, nextRentalSort, rentalPeriodText,
+  clearRentalView, computeRentalKpis, defaultRentalView, DISCOUNT_FILTERS, formatMoney, GROUP_OPTIONS, nextRentalSort, NO_WORK, rentalPeriodText,
   rentalScopeLabel, rentalValueCell, SITUATION_SEGMENTS, vencimentoText,
 } from "../rental-operations.js";
 import {
@@ -119,20 +119,20 @@ export default function RentalOperationsPanel({
   if (error || computed.failure) {
     return <div className="ro"><ErrorState title="Não foi possível carregar as locações." description={error || "Os dados das locações vieram incompletos. Nada foi alterado."} action={<Button variant="secondary" onClick={retry}><RefreshCw size={14} aria-hidden="true" /> Tentar novamente</Button>} /></div>;
   }
+  const { periodo, all, context, options } = computed;
+  const works = options.obras.filter(({ value }) => value !== "all" && value !== NO_WORK);
   const hasRentals = Boolean(data?.locacoesEquip?.length);
-  if (!hasRentals && !(data?.obras || []).length) {
+  if (!hasRentals && !works.length) {
     return <div className="ro"><EmptyState title="Nenhuma locação cadastrada." description="Escolha um equipamento e uma obra para iniciar o controle de ocupação e cobrança." action={<Button onClick={onNovaLocacao}><Plus size={14} aria-hidden="true" /> Nova locação</Button>} /></div>;
   }
 
-  const { periodo, all, context, options } = computed;
-  const checklistWork = (data?.obras || []).find(obra => String(obra.id) === view.filters.obraId);
+  const checklistWork = works.find(option => option.value === view.filters.obraId);
   const printChecklist = () => {
     if (!checklistWork) { setChecklistError("Selecione uma obra para preparar o checklist."); return; }
     setChecklistError("");
     try {
-      const obra = options.obras.find(option => option.value === view.filters.obraId).label;
-      const rows = buildFieldEquipmentRows(data, all, view.filters.obraId, periodo, hoje);
-      openReportPreview(fieldEquipmentChecklistHtml({ obra, periodo, rows }));
+      const rows = buildFieldEquipmentRows(data, all, checklistWork.value, periodo, hoje);
+      openReportPreview(fieldEquipmentChecklistHtml({ obra: checklistWork.label, periodo, rows }));
     } catch (failure) {
       setChecklistError(failure.message || "Não foi possível preparar o checklist.");
     }

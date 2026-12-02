@@ -35,7 +35,8 @@ async function abrirCentral(page, {desconto=false,revisao=false,checklist=false}
   let state = estado();
   const profile = revisao ? {...PROFILE,role:"financeiro",nome:"Financeiro QA"} : PROFILE;
   if (checklist) {
-    state.obras.find(obra => obra.id === "ob-a").name = "Obra de exemplo";
+    state.obras = state.obras.filter(obra => obra.id !== "ob-a");
+    state.rentalClientSites = [{id:"ob-a",label:"Obra de exemplo",sourceCompanyId:"test",active:true}];
     state.equipamentos.push({id:"eq-furo",nome:"Perfuratriz hidráulica",patrimonio:"EQ-FURO",quantidadeTotal:1,ativo:true});
     state.locacoesEquip.push({id:"FURO",equipamentoId:"eq-furo",obraId:"ob-a",inicio:"2026-09-01",status:"ativa",quantidade:1});
   }
@@ -79,7 +80,7 @@ async function abrirCentral(page, {desconto=false,revisao=false,checklist=false}
   await expect(page.getByRole("region", { name:"Contexto da consulta" })).toBeVisible();
 }
 
-test("imprime checklist de uma obra com medidas e campos manuais", async ({page}, info) => {
+test("imprime checklist de obra externa com medidas e campos manuais", async ({page}, info) => {
   const theme = info.project.name.endsWith("noite") ? "noite" : "marcell";
   await page.addInitScript(value => localStorage.setItem("arcd-theme",value), theme);
   await abrirCentral(page,{desconto:true,checklist:true});
@@ -102,6 +103,7 @@ test("imprime checklist de uma obra com medidas e campos manuais", async ({page}
   await generate.click();
   const report=await opened;
   await expect(report.getByRole("heading",{name:"Checklist de equipamentos em obra"})).toBeVisible();
+  await expect(report.getByText("TEST · Obra de exemplo", {exact:false})).toBeVisible();
   const table=report.getByRole("table",{name:"Controle manual de equipamentos"});
   await expect(table.getByText("Furos executados")).toBeVisible();
   await expect(table.getByText("Quantidade de andaimes")).toBeVisible();
