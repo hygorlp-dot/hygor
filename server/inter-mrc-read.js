@@ -41,6 +41,10 @@ export function interMrcSettings(env = process.env) {
 
 const interAccounts=(accounts,config)=> (accounts||[]).filter(row=>row.ativa!==false&&row.tipo!=="caixa"&&
   digits(row.conta)===digits(config.account)&&/inter/i.test(row.banco||""));
+export function interMrcAccount(accounts,config){
+  const matches=interAccounts(accounts,config);
+  return matches.length===1?matches[0]:null;
+}
 
 function interJson(path, {method="GET",headers={},body,secureContext,signal}) {
   return new Promise((resolve,reject) => {
@@ -102,6 +106,30 @@ export async function readInterMrcBalance(config,{start,end},send=interJson){
   };
   const [opening,ending]=await Promise.all([balance(previousDay),balance(end)]);
   return {opening,ending};
+}
+
+// The daily review needs the bank's original identities to compare the
+// sealed evidence. This response is kept in the server, never sent to the UI.
+export async function readInterMrcReviewStatement(config,{start,end},send=interJson){
+  if(!validInterStatementPeriod(start,end,interToday()))throw problem(400,"Período do extrato inválido.");
+  const signal=AbortSignal.timeout(19000);
+  const token=await getToken(config,send,signal);
+  const options={headers:{Authorization:`Bearer ${token}`,"x-conta-corrente":config.account},secureContext:config.secureContext,signal};
+  const rows=[];
+  let total;
+  for(let page=0;page<maxPages;page++){
+    const query=new URLSearchParams({dataInicio:start,dataFim:end,pagina:String(page),tamanhoPagina:String(pageSize)});
+    const result=await send("/banking/v2/extrato/completo?"+query,options);
+    total??=result.totalElementos;
+    if(!Number.isInteger(total)||total<0||result.totalElementos!==total||!Array.isArray(result.transacoes)||
+      result.transacoes.length!==result.numeroDeElementos||typeof result.ultimaPagina!=="boolean"){
+      throw problem(502,"O Inter não confirmou um extrato completo.");
+    }
+    rows.push(...result.transacoes);
+    if(result.ultimaPagina&&rows.length===total)return rows;
+    if(result.ultimaPagina||!result.transacoes.length||rows.length>=total)break;
+  }
+  throw problem(502,"O Inter não confirmou um extrato completo. Confira a paginação.");
 }
 
 export async function interMrcBalanceAction({companyId,user,accounts,body,settings=interMrcSettings,

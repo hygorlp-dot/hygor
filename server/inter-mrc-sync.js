@@ -50,7 +50,7 @@ function groupBy(rows, getKeys) {
   return groups;
 }
 
-export function interStatementLinks(rows, {accountId, transactions=[], statements=[], comparison=false}) {
+export function interStatementLinks(rows, {accountId, transactions=[], statements=[], comparison=false, exactOnly=false}) {
   if(!accountId) return rows.map(()=>({state:"not-imported"}));
   const lots=new Map(statements.map(statement=>[statement.id,statement]));
   const accountRows=transactions.filter(row=>row.contaBancariaId===accountId);
@@ -85,7 +85,7 @@ export function interStatementLinks(rows, {accountId, transactions=[], statement
     const name=counterparty(row.name);
     // Older OFX imports carry a different bank identifier. Offer navigation
     // only with a single row on each side and the full bank counterparty.
-    if(related.length===1&&bankByAmount.get(amount).length===1&&name.includes(" ")&&
+    if(!exactOnly&&related.length===1&&bankByAmount.get(amount).length===1&&name.includes(" ")&&
       name===counterparty(legacy.contraparteNome)&&hasOriginal(legacy.extratoId)){
       return {...linked(legacy),...evidence};
     }

@@ -442,6 +442,7 @@ HELP_GUIDES.push(guide('arquivos_exclusao','Arquivos · Exclusão e lixeira',
  'Falha pode deixar parte dos arquivos na lixeira. Cancelar uma confirmação pendente apenas fecha a janela. Links externos são removidos apenas da central. Revisão compartilhada ou sem identificação segura bloqueia a exclusão; confira a origem. Recuperar um arquivo na lixeira do OneDrive não restaura seu cadastro na central. A operação não altera contratos, despesas, estoque, custo reconhecido ou pagamentos.'));
 
 HELP_GUIDES.find(item=>item.id==='dre_emp').attention+=' Na MRC, o quadro Saldo em conta prioriza os saldos disponíveis confirmados diretamente pelo Banco Inter para as datas escolhidas. Entradas e saídas mostram os movimentos registrados no ERP. Se a consulta ficar indisponível, confira a fonte e as datas do OFX verificado ou do fechamento exibido.';
+HELP_GUIDES.find(item=>item.id==='conc').attention+=' Na MRC, a conferência diária do Banco Inter consulta os dois últimos dias completos. Ela usa a evidência bancária já confirmada e verifica o DRE. Movimentos novos ou com divergência exigem revisão no fluxo da Conciliação.';
 export const HELP_BY_ID = Object.fromEntries(HELP_GUIDES.map(item=>[item.id,item]));
 
 HELP_BY_ID.tv.steps.push('No Panorama executivo, use Pausar rotação para manter a página e as fotos atuais. Use Página anterior e Próxima página para navegar. Retomar rotação volta a alternar as obras e as fotos. As atualizações de dados continuam durante a pausa.');
