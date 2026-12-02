@@ -1,5 +1,7 @@
 import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from "vitest";
 import {interMovementKey} from "../../server/inter-mrc-sync.js";
+import {buildFinancialLedger} from "../domains/financeiro/ledger.js";
+import {buildRequestedDreProjectionRows} from "../../server/dre-projection.js";
 
 // Achado de 21/08/2026: o caminho travado (executarMutacaoEmpresaBloqueada/
 // gravarMutacaoNaTransacao, ativo em produção sempre que
@@ -276,6 +278,25 @@ describe("/api/data · caminho travado (executarMutacaoEmpresaBloqueada) roteia 
       if(company===undefined)delete process.env.COMPANY_ID;
       else process.env.COMPANY_ID=company;
     }
+  });
+
+  it("edita apenas a descrição de conciliação e registra o histórico sem mudar o caixa ou o DRE",async()=>{
+    const transaction={id:"bank-row",status:"conciliado",data:"2026-08-21",valor:125,descricao:"Pix original",descricaoOriginal:"Pix original",fitid:"bank-reference",vinculo:{tipo:"pagamento",id:"existing"}};
+    const initial={...initialData(),transacoes:[transaction],payments:[{id:"existing",date:transaction.data,amount:125,transacaoId:transaction.id}]};
+    testState.rows[CORE_KEY].value=initial;
+    const type="DESCRICAO_CONCILIACAO_EDITADA";
+    const payload={id:transaction.id,description:"Locação de equipamento",expectedDescription:transaction.descricao};
+    const edited=await callApi(opCommand(type,payload));
+    expect(edited).toMatchObject({status:200,body:{ok:true,sections:{transacoes:[{...transaction,descricaoLancamento:payload.description}],
+      historicoConc:[{acao:"descricao_editada",detalhes:"Pix original → Locação de equipamento"}]}}});
+    const result={...initial,...edited.body.sections};
+    expect(buildFinancialLedger(result).events).toEqual(buildFinancialLedger(initial).events);
+    const request=[{year:2026,month:7,scope:"company_dre"}];
+    expect(buildRequestedDreProjectionRows(result,request)).toEqual(buildRequestedDreProjectionRows(initial,request));
+    const stale=await callApi(opCommand(type,{...payload,description:"Edição concorrente"},{idempotencyKey:"stale-bank-description-edit"}));
+    expect(stale.status).toBe(409);
+    testState.rows[CORE_KEY].value={...initial,usuarios:[{...initial.usuarios[0],obraId:"work"}]};
+    expect((await callApi(opCommand(type,payload))).status).toBe(403);
   });
 
   it("persiste projeto e cronômetro com identidade e horário do servidor, deduplicando reenvio",async()=>{

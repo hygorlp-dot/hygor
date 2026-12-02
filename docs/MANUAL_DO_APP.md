@@ -2058,18 +2058,19 @@ Confira banco, conta e período do extrato.
 ### Como fazer
 
 1. Importe ou abra o extrato e confira as linhas.
-2. Use Buscar na conciliação, Tipo de movimento e Filtrar categoria para localizar as linhas; Selecionar todas marca as linhas elegíveis e não confirma vínculos.
-3. Analise cada sugestão comparando valor, data, contraparte e documento. Uma pessoa identificada não comprova qual título foi pago.
-4. Quando o mesmo prestador tiver contratos em várias obras, confira a obra, o contrato e a obrigação de cada pagamento. O vínculo existente do prestador identifica a pessoa quando seus dados concordam; não escolhe o contrato nem junta pagamentos. Dados de identidade divergentes exigem conferência.
-5. Confira também pendências de extratos arquivados antes de reabrir ou reimportar: arquivar não significa conciliar nem autoriza repetir um pagamento.
-6. Para uma saída da conta da empresa enviada ao caixa da obra, abra outras ações e escolha Transferência, depois Transferir para o caixa da obra. Para uma entrada que devolve dinheiro do caixa à empresa, use Registrar devolução do caixa da obra. Selecione o caixa e use Vincular ao caixa. Consulte a outra ponta em Ver no Caixa da obra.
-7. Confirme o vínculo apenas após a conferência e acompanhe o saldo e as pendências.
-8. Em Mais opções · extratos, regras e histórico, escolha Extratos. Em Extratos sem conta vinculada, use Vincular à conta. Confira as datas dos movimentos, a cobertura do OFX quando disponível e o saldo informado pelo banco. Escolha uma conta ativa com mesmo banco e número ou use Cadastrar conta do extrato. Volte ao lote e confirme o vínculo; os movimentos já importados são preservados. Se a posição estiver indisponível, compare com o extrato oficial.
-9. Em Mais opções · extratos, regras e histórico, abra Histórico para conferir as operações e as referências dos lançamentos. Você pode buscar pelo identificador do registro.
-10. Em Revisar, filtre Possível duplicidade em Motivo da revisão. Abra Conferir pagamentos existentes para comparar a saída com despesas pagas antes de criar outra.
-11. Em Conciliados, use o mesmo filtro e abra Revisar duplicidade para comparar a classificação do extrato com a despesa original e conferir o efeito da correção no DRE e no caixa.
-12. Abra Espelho do DRE e escolha a competência. Use Conferência do extrato e do fechamento para comparar os movimentos importados e o resultado. Aportes e transferências aparecem na conferência bancária, sem compor o resultado. Clique nos valores para conferir os lançamentos.
-13. Em Contas a receber, use Abrir conciliação na fatura de locação para consultar o saldo em aberto, incluindo revisões de desconto. Na entrada pendente, use Recebimento de locação para vincular a fatura já cadastrada ou escolha Registrar receita nova de locação. Em Conciliados, Editar classificação atualiza o mesmo lançamento do DRE, preservando valor, data bancária e identificadores.
+2. Na coluna Descrição, use Editar descrição na linha, escreva a identificação e selecione Salvar. No celular, Descrição aparece no cartão do movimento. O texto é usado na busca da conciliação. O original do banco, a classificação e os valores permanecem no registro.
+3. Use Buscar na conciliação, Tipo de movimento e Filtrar categoria para localizar as linhas; Selecionar todas marca as linhas elegíveis e não confirma vínculos.
+4. Analise cada sugestão comparando valor, data, contraparte e documento. Uma pessoa identificada não comprova qual título foi pago.
+5. Quando o mesmo prestador tiver contratos em várias obras, confira a obra, o contrato e a obrigação de cada pagamento. O vínculo existente do prestador identifica a pessoa quando seus dados concordam; não escolhe o contrato nem junta pagamentos. Dados de identidade divergentes exigem conferência.
+6. Confira também pendências de extratos arquivados antes de reabrir ou reimportar: arquivar não significa conciliar nem autoriza repetir um pagamento.
+7. Para uma saída da conta da empresa enviada ao caixa da obra, abra outras ações e escolha Transferência, depois Transferir para o caixa da obra. Para uma entrada que devolve dinheiro do caixa à empresa, use Registrar devolução do caixa da obra. Selecione o caixa e use Vincular ao caixa. Consulte a outra ponta em Ver no Caixa da obra.
+8. Confirme o vínculo apenas após a conferência e acompanhe o saldo e as pendências.
+9. Em Mais opções · extratos, regras e histórico, escolha Extratos. Em Extratos sem conta vinculada, use Vincular à conta. Confira as datas dos movimentos, a cobertura do OFX quando disponível e o saldo informado pelo banco. Escolha uma conta ativa com mesmo banco e número ou use Cadastrar conta do extrato. Volte ao lote e confirme o vínculo; os movimentos já importados são preservados. Se a posição estiver indisponível, compare com o extrato oficial.
+10. Em Mais opções · extratos, regras e histórico, abra Histórico para conferir as operações e as referências dos lançamentos. Você pode buscar pelo identificador do registro.
+11. Em Revisar, filtre Possível duplicidade em Motivo da revisão. Abra Conferir pagamentos existentes para comparar a saída com despesas pagas antes de criar outra.
+12. Em Conciliados, use o mesmo filtro e abra Revisar duplicidade para comparar a classificação do extrato com a despesa original e conferir o efeito da correção no DRE e no caixa.
+13. Abra Espelho do DRE e escolha a competência. Use Conferência do extrato e do fechamento para comparar os movimentos importados e o resultado. Aportes e transferências aparecem na conferência bancária, sem compor o resultado. Clique nos valores para conferir os lançamentos.
+14. Em Contas a receber, use Abrir conciliação na fatura de locação para consultar o saldo em aberto, incluindo revisões de desconto. Na entrada pendente, use Recebimento de locação para vincular a fatura já cadastrada ou escolha Registrar receita nova de locação. Em Conciliados, Editar classificação atualiza o mesmo lançamento do DRE, preservando valor, data bancária e identificadores.
 
 ### Como conferir se deu certo
 

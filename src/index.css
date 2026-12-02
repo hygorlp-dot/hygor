@@ -2479,10 +2479,12 @@ canvas {
 }
 
 .reconciliation-table th:nth-child(2) { width: 72px; }
-.reconciliation-table th:nth-child(3) { width: 28%; }
-.reconciliation-table th:nth-child(4) { width: 25%; }
-.reconciliation-table th:nth-child(5) { width: 124px; }
-.reconciliation-table th:nth-child(6) { width: 250px; }
+.reconciliation-table th:nth-child(3) { width: 16%; }
+.reconciliation-table th:nth-child(4) { width: 24%; }
+.reconciliation-table th:nth-child(6) { width: 124px; }
+.reconciliation-table th:nth-child(7) { width: 250px; }
+
+.reconciliation-description__label { display: none; }
 
 .reconciliation-row {
   background: var(--arcd-surface-card);
@@ -2798,6 +2800,7 @@ canvas {
     grid-template-areas:
       "select date value"
       "movement movement movement"
+      "description description description"
       "candidate candidate candidate"
       "actions actions actions";
     grid-template-columns: 24px minmax(0, 1fr) auto;
@@ -2839,6 +2842,17 @@ canvas {
     grid-area: movement;
     padding-top: var(--arcd-space-half);
     border-top: var(--arcd-border-width) solid var(--arcd-border-subtle);
+  }
+
+  .reconciliation-cell--description {
+    grid-area: description;
+    min-width: 0;
+  }
+
+  .reconciliation-description__label {
+    display: block;
+    color: var(--arcd-text-secondary);
+    font-size: var(--arcd-type-label);
   }
 
   .reconciliation-cell--candidate,

@@ -9,6 +9,7 @@ export const BANK_TRANSACTION_COMMAND=Object.freeze({
   BANK_TRANSACTIONS_IMPORTED:"TRANSACOES_BANCARIAS_IMPORTADAS",
   BANK_TRANSACTIONS_IGNORED:"TRANSACOES_BANCARIAS_IGNORADAS",
   BANK_TRANSACTIONS_REOPENED:"TRANSACOES_BANCARIAS_REABERTAS",
+  BANK_TRANSACTION_DESCRIPTION_EDITED:"DESCRICAO_CONCILIACAO_EDITADA",
 });
 
 export const BANK_TRANSACTION_COMMAND_TYPES=new Set(
@@ -33,6 +34,8 @@ const targetList=payload=>Array.isArray(payload?.targets)?payload.targets:[];
 const transactionById=(data,id)=>transactions(data)
   .find(item=>String(item.id)===String(id));
 const safeText=(value,max)=>String(value||"").trim().slice(0,max);
+export const RECONCILIATION_DESCRIPTION_LIMIT=240;
+export const reconciliationDescription=transaction=>transaction?.descricaoLancamento??transaction?.descricao??"";
 
 const accountNumber=value=>String(value||"").trim().replace(/[.\s-]/g,"");
 const bankName=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
@@ -310,6 +313,24 @@ export const applyBankTransactionCommand=(data={},command={},now=new Date().toIS
   }
   if(command.type===BANK_TRANSACTION_COMMAND.BANK_TRANSACTIONS_IMPORTED){
     return applyBankImport(data,command,now,actor);
+  }
+  if(command.type===BANK_TRANSACTION_COMMAND.BANK_TRANSACTION_DESCRIPTION_EDITED){
+    const {id,description,expectedDescription}=command.payload||{};
+    const current=transactionById(data,id);
+    if(!current||!active(current)||current.importReversal||statements(data).some(row=>row.id===current.extratoId&&row.status==="arquivado")){
+      return fail("O movimento está indisponível para edição.");
+    }
+    const next=typeof description==="string"?description.trim():"";
+    if(!next||next.length>RECONCILIATION_DESCRIPTION_LIMIT)return fail("Informe uma descrição de até 240 caracteres.");
+    const previous=reconciliationDescription(current);
+    if(next===previous)return {ok:true,idempotent:true,data};
+    if(expectedDescription!==previous)return fail("A descrição mudou. Atualize a conciliação antes de editar novamente.");
+    const event=historyEvent({id:`hist_${command.idempotencyKey}`,transaction:current,action:"descricao_editada",
+      previousStatus:current.status,nextStatus:current.status,details:`${previous||"Sem descrição"} → ${next}`,actor,now});
+    return {ok:true,entityId:current.id,data:{...data,
+      transacoes:transactions(data).map(row=>row===current?{...row,descricaoLancamento:next}:row),
+      historicoConc:[...history(data),event],
+    }};
   }
   if(command.type===BANK_TRANSACTION_COMMAND.BANK_TRANSACTIONS_IGNORED){
     return applyStatusChange(data,command,now,actor,{

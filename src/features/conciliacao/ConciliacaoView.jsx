@@ -86,6 +86,10 @@ import RentalReceiptDialog from './RentalReceiptDialog.jsx';
 import {hasOpenRentalInvoice,rentalInvoiceOpenCents} from '../../domains/equipamentos/rental-invoices.js';
 import {reconciliationEditableEntries} from '../../domains/conciliacao/classification-edit.js';
 import { confirmedClassificationContext } from "./classification-context.js";
+import { reconciliationDescription } from "../../domains/conciliacao/transaction-commands.js";
+import ReconciliationDescriptionCell from "./ReconciliationDescriptionCell.jsx";
+import { useUnsavedChanges } from "../workflow/useUnsavedChanges.js";
+import UnsavedChangesPrompt from "../workflow/UnsavedChangesPrompt.jsx";
 
 const OperationalPilot = lazy(()=>import("../pilot/OperationalPilot.jsx"));
 
@@ -116,6 +120,11 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
   const [bankOrigin,setBankOrigin]=useView('bankOrigin',null);
   const [reviewId,setReviewId]=useState("");
   const [editClassificationId,setEditClassificationId]=useState('');
+  const [descriptionDraft,setDescriptionDraft]=useState(null);
+  const descriptionNext=useRef(null);
+  const descriptionSearch=useRef(null);
+  const descriptionInput=useRef(null);
+  const descriptionEditingId=descriptionDraft?.id;
   const [duplicateReviewContext,setDuplicateReviewContext]=useState(null);
   const [comparedDuplicateKey,setComparedDuplicateKey]=useState('');
   const [reviewedDuplicateKey,setReviewedDuplicateKey]=useState('');
@@ -311,7 +320,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
       }).join(" ");
       const workIds=[...(x.rateios||[]).map(item=>item.obraId),...confirmed.works,...candidates.map(item=>item.obraId),suggestion?.obraId];
       const works=(data.obras||[]).filter(work=>workIds.includes(work.id)).map(work=>work.name).join(" ");
-      const haystack=normalizeCategorySearch(`${x.descricao} ${x.data} ${x.ignoradoMotivo||""} ${analysis?.identidadeProvavel?.nome||""} ${works} ${categoryText} ${confirmed.text} ${candidates.map(item=>`${item.titulo} ${item.contraparte||""}`).join(" ")}`);
+      const haystack=normalizeCategorySearch(`${reconciliationDescription(x)} ${x.descricao} ${x.data} ${x.ignoradoMotivo||""} ${analysis?.identidadeProvavel?.nome||""} ${works} ${categoryText} ${confirmed.text} ${candidates.map(item=>`${item.titulo} ${item.contraparte||""}`).join(" ")}`);
       return termos.every(term=>haystack.includes(term));
     });
   }, [data, bankOrigin, accountFilter, aba, buscaConc, tipoMovimento, filtroCategoria, categoriasFila, analisesPorTransacao, automacaoPorTransacao, falhasAutomaticas, filaPendente, modoConciliacaoRh]);
@@ -404,7 +413,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
   }, [filaPendente, filteredTransactions, limiteVisivel, data, indicesFinanceiros, rejeitadasSet]);
   const historicoConc=useMemo(()=>{
     const registrados=[...(data.historicoConc||[])];
-    const comRegistro=new Set(registrados.map(item=>item.transacaoId).filter(Boolean));
+    const comRegistro=new Set(registrados.filter(item=>item.acao!=="descricao_editada").map(item=>item.transacaoId).filter(Boolean));
     const legados=(data.transacoes||[]).filter(t=>t.status!=="pendente"&&!comRegistro.has(t.id)).map(t=>({id:`legado-${t.id}`,transacaoId:t.id,extratoId:t.extratoId||"",acao:t.status==="conciliado"?"conciliacao_legada":"ignorado_legado",statusAnterior:"",statusNovo:t.status,descricao:t.descricao,valor:t.valor,detalhes:"Registro anterior à implantação do histórico auditável.",operador:"Não registrado",criadoEm:t.statusAtualizadoEm||`${t.data||today()}T12:00:00`,legado:true}));
     const termo=semAcentoConc(buscaConc.trim());
     return [...registrados,...legados].map(item=>({...item,detailsText:reconciliationHistoryDetails(item.detalhes)}))
@@ -429,6 +438,29 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
       transacaoCommandPendingRef.current=false;
       setTransacaoCommandPending(false);
     }
+  };
+
+  const descriptionGuard=useUnsavedChanges(descriptionDraft,()=>{
+    setDescriptionDraft(null);
+    descriptionNext.current?.();
+    descriptionNext.current=null;
+  },{busy:transacaoCommandPending});
+  const changeDescriptionScope=action=>{
+    if(!descriptionEditingId){action();return;}
+    descriptionNext.current=action;
+    descriptionGuard.requestClose();
+  };
+  const saveDescription=async payload=>{
+    const result=await executarComandoBancario({type:OPERATIONAL_COMMAND.BANK_TRANSACTION_DESCRIPTION_EDITED,payload});
+    if(result.ok){
+      setDescriptionDraft(null);
+      descriptionNext.current=null;
+      showToast("Descrição da conciliação atualizada.","ok");
+      requestAnimationFrame(()=>{
+        if(document.activeElement===document.body)descriptionSearch.current?.focus();
+      });
+    }
+    return result;
   };
 
   //  Motor de candidatos - Fila inteligente
@@ -1106,7 +1138,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
   const nomeObra = (id) => (data.obras.find(o=>o.id===id)?.name) || "-";
   const alternarSelecao=id=>setSelecionadas(lista=>lista.includes(id)?lista.filter(item=>item!==id):[...lista,id]);
   const alternarTodas=()=>setSelecionadas(todosSelecionados?[]:selecionaveis.map(t=>t.id));
-  const rotuloAcao={importacao_revertida:"Importação revertida",extrato_vinculado_conta:"Extrato vinculado à conta",extrato_importado:"Extrato importado",extrato_arquivado:"Extrato arquivado",conciliada:"Conciliação confirmada",conciliacao_desfeita:"Conciliação desfeita",ignorada:"Transação ignorada",ignorada_em_lote:"Ignorada em lote",reaberta:"Transação reaberta",reaberta_em_lote:"Reaberta em lote",conciliacao_legada:"Conciliação anterior",ignorado_legado:"Ignorada anteriormente"};
+  const rotuloAcao={descricao_editada:"Descrição editada",importacao_revertida:"Importação revertida",extrato_vinculado_conta:"Extrato vinculado à conta",extrato_importado:"Extrato importado",extrato_arquivado:"Extrato arquivado",conciliada:"Conciliação confirmada",conciliacao_desfeita:"Conciliação desfeita",ignorada:"Transação ignorada",ignorada_em_lote:"Ignorada em lote",reaberta:"Transação reaberta",reaberta_em_lote:"Reaberta em lote",conciliacao_legada:"Conciliação anterior",ignorado_legado:"Ignorada anteriormente"};
   const corAcao=acao=>acao==="conciliada"||acao==="extrato_importado"?C.green:acao.includes("desfeita")||acao.includes("reaberta")?C.blue:acao.includes("ignorada")?C.orange:acao.includes("excluido")?C.red:C.muted;
 
   const renderTransactionReview=(tr,controls)=><ReconciliationReview key={tr.id} data={data} transaction={tr}
@@ -1212,16 +1244,16 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
 
       <div className="reconciliation-context">
         {!modoConciliacaoRh&&accountsReview.length>0&&<section aria-label="Pendências por conta">
-          <Sel label="Conta da fila" value={accountFilter} onChange={setAccountFilter} options={[{v:"",l:"Todas as contas"},...accountsReview.map(account=>({v:account.id,l:`${account.nome} · ${contar(account.pending,"pendente","pendentes")}`}))]}/>
+          <Sel label="Conta da fila" value={accountFilter} onChange={value=>changeDescriptionScope(()=>setAccountFilter(value))} options={[{v:"",l:"Todas as contas"},...accountsReview.map(account=>({v:account.id,l:`${account.nome} · ${contar(account.pending,"pendente","pendentes")}`}))]}/>
           <p>Última importação: {(()=>{const dates=accountsReview.filter(account=>!accountFilter||account.id===accountFilter).map(account=>account.lastImport).filter(Boolean).sort();return dates.length?new Date(dates.at(-1)).toLocaleString("pt-BR"):"Sem importação registrada";})()}</p>
         </section>}
-        {(filaPendente||historicReview)&&<section aria-label="Filas por divergência"><Sel label="Motivo da revisão" value={visibleDivergence} onChange={v=>{setDivergence(v);setLimiteVisivel(30);setSelecionadas([]);}} options={divergenceOptions.map(([v,l])=>({v,l:`${l} · ${transacoes.filter(tr=>hasDivergence(tr,v)).length}`}))}/></section>}
+        {(filaPendente||historicReview)&&<section aria-label="Filas por divergência"><Sel label="Motivo da revisão" value={visibleDivergence} onChange={v=>changeDescriptionScope(()=>{setDivergence(v);setLimiteVisivel(30);setSelecionadas([]);})} options={divergenceOptions.map(([v,l])=>({v,l:`${l} · ${transacoes.filter(tr=>hasDivergence(tr,v)).length}`}))}/></section>}
       </div>
 
       <TabRow tabs={modoConciliacaoRh
         ?[["pendentes",`PIX a confirmar · ${calc.pendentes}`],["quinzena","Quinzena"],["conciliadas",`Confirmados · ${calc.conciliadas}`],["historico","Histórico"]]
-        :[["pendentes",`Revisar · ${revisar.length + parciais.length}`],["identificados",`Identificados · ${identificados.length + automaticasConcluidas.length}`],["conciliadas",`Conciliados · ${calc.conciliadas}`]]} active={aba} onChange={setAba}/>
-      {!modoConciliacaoRh&&<details className="reconciliation-support"><summary>Mais opções · extratos, regras e histórico</summary><TabRow tabs={[["quinzena","Quinzena"],["ignoradas",`Ignoradas · ${calc.ignoradas}`],["extratos",`Extratos · ${(data.extratos||[]).length}`],["regras","Regras"],["fechamentos","Fechamentos"],["historico","Histórico"]]} active={aba} onChange={setAba}/></details>}
+        :[["pendentes",`Revisar · ${revisar.length + parciais.length}`],["identificados",`Identificados · ${identificados.length + automaticasConcluidas.length}`],["conciliadas",`Conciliados · ${calc.conciliadas}`]]} active={aba} onChange={value=>changeDescriptionScope(()=>setAba(value))}/>
+      {!modoConciliacaoRh&&<details className="reconciliation-support"><summary>Mais opções · extratos, regras e histórico</summary><TabRow tabs={[["quinzena","Quinzena"],["ignoradas",`Ignoradas · ${calc.ignoradas}`],["extratos",`Extratos · ${(data.extratos||[]).length}`],["regras","Regras"],["fechamentos","Fechamentos"],["historico","Histórico"]]} active={aba} onChange={value=>changeDescriptionScope(()=>setAba(value))}/></details>}
 
       {!modoConciliacaoRh && <section className="reconciliation-automation" aria-label="Estado da automação">
         <div><strong>{conciliando ? "Conferindo e conciliando movimento…" : automacaoAtiva ? "Identificação e conciliação automáticas ativas" : "Conciliação automática pausada"}</strong>
@@ -1234,9 +1266,9 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
       </section>}
 
       {!["extratos","regras","fechamentos"].includes(aba)&&<div className="reconciliation-toolbar">
-        <FilterInput fieldClassName="reconciliation-search" label="Buscar na conciliação" value={buscaConc} onChange={e=>setBuscaConc(e.target.value)} placeholder={aba==="historico"?"Buscar ação, operador ou transação...":"Buscar categoria, obra, fornecedor, funcionário ou data..."}/>
-        {aba!=="historico"&&!modoConciliacaoRh&&<FilterSelect fieldClassName="reconciliation-type" label="Tipo de movimento" value={tipoMovimento} onChange={e=>{setTipoMovimento(e.target.value);setFiltroCategoria("");}} options={[{value:'todos',label:'Entradas e saídas'},{value:'entradas',label:'Somente entradas'},{value:'saidas',label:'Somente saídas'}]}/>}
-        {["pendentes","identificados","conciliadas","ignoradas"].includes(aba)&&!modoConciliacaoRh&&<CategoryCombobox label="Filtrar categoria" options={categoriasFila} value={filtroCategoria} onChange={setFiltroCategoria} clearable/>}
+        <FilterInput ref={descriptionSearch} fieldClassName="reconciliation-search" label="Buscar na conciliação" value={buscaConc} onChange={e=>{const value=e.target.value;changeDescriptionScope(()=>setBuscaConc(value));}} placeholder={aba==="historico"?"Buscar ação, operador ou transação...":"Buscar categoria, obra, fornecedor, funcionário ou data..."}/>
+        {aba!=="historico"&&!modoConciliacaoRh&&<FilterSelect fieldClassName="reconciliation-type" label="Tipo de movimento" value={tipoMovimento} onChange={e=>{const value=e.target.value;changeDescriptionScope(()=>{setTipoMovimento(value);setFiltroCategoria("");});}} options={[{value:'todos',label:'Entradas e saídas'},{value:'entradas',label:'Somente entradas'},{value:'saidas',label:'Somente saídas'}]}/>}
+        {["pendentes","identificados","conciliadas","ignoradas"].includes(aba)&&!modoConciliacaoRh&&<CategoryCombobox label="Filtrar categoria" options={categoriasFila} value={filtroCategoria} onChange={value=>changeDescriptionScope(()=>setFiltroCategoria(value))} clearable/>}
         {!modoConciliacaoRh&&["pendentes","ignoradas"].includes(aba)&&<Button type="button" variant="outline" className="reconciliation-toolbar__select-all" onClick={alternarTodas}>{todosSelecionados?"Desmarcar todas":"Selecionar todas"}</Button>}
         {!modoConciliacaoRh&&aba==="pendentes"&&transacoesElegiveisLote.length>0&&<Btn size="sm" onClick={()=>setLoteProntoModal({excluidas:new Set()})}><Ic n="check"/> Revisar e confirmar em lote · {transacoesElegiveisLote.length}</Btn>}
         {!modoConciliacaoRh&&aba==="pendentes"&&selecionadas.length>0&&<Btn size="sm" v="ghost" onClick={()=>abrirIgnorar(selecionadas,"Ignorar selecionadas")}>Ignorar selecionadas · {selecionadas.length}</Btn>}
@@ -1413,7 +1445,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
             <table className="arcd-data-table__table reconciliation-table">
               <thead><tr>
                 <th className="reconciliation-table__select">{!modoConciliacaoRh&&["pendentes","ignoradas"].includes(aba)&&<input aria-label="Selecionar todas as transações" type="checkbox" checked={todosSelecionados} onChange={alternarTodas}/>}</th>
-                {["Data","Movimento",...(filaPendente?["Identificação e correspondência"]:["Classificação"]),"Valor","Ações"].map(h=><th key={h} className={h==="Valor"||h==="Ações"?"is-right":""}>{h}</th>)}
+                {["Data","Movimento","Descrição",...(filaPendente?["Identificação e correspondência"]:["Classificação"]),"Valor","Ações"].map(h=><th key={h} scope="col" className={h==="Valor"||h==="Ações"?"is-right":""}>{h}</th>)}
               </tr></thead>
               <tbody>{transacoesVisiveis.map(tr=>{
                 const entrada=Number(tr.valor)>0,sug=tr.status==="pendente"?sugerirRateio(tr,data.regrasConc,data.aprendizadoConc):null;
@@ -1445,10 +1477,20 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
                   <td className="reconciliation-cell reconciliation-cell--select">{!modoConciliacaoRh&&["pendentes","ignoradas"].includes(aba)&&<input aria-label={`Selecionar ${tr.descricao}`} type="checkbox" disabled={Boolean(hold)||tr.status==="parcial"} checked={selecionadas.includes(tr.id)} onChange={()=>alternarSelecao(tr.id)}/>}</td>
                   <td className="reconciliation-cell reconciliation-cell--date">{fmtDate(tr.data)}</td>
                   <td className="reconciliation-cell reconciliation-cell--movement" title={tr.descricao}>
-                    <div className="reconciliation-movement__title"><span className="reconciliation-movement__marker" style={{background:corMovimento}} aria-hidden="true"/><p>{tr.descricao}</p></div>
-                    <p className="reconciliation-movement__source">{entrada?"Entrada":"Saída"}{tr.extratoId?` · ${data.extratos?.find(e=>e.id===tr.extratoId)?.arquivo||"Extrato"}`:""}</p>
+                    <div className="reconciliation-movement__title"><span className="reconciliation-movement__marker" style={{background:corMovimento}} aria-hidden="true"/><p>{entrada?"Entrada":"Saída"}</p></div>
+                    {tr.extratoId&&<p className="reconciliation-movement__source">{data.extratos?.find(e=>e.id===tr.extratoId)?.arquivo||"Extrato"}</p>}
+                    {tr.descricaoLancamento&&<p className="reconciliation-movement__source break-words">{tr.descricao}</p>}
                     {pixFuncionario&&<p className="reconciliation-pix-evidence"><Ic n="check" s={10}/> PIX cadastrado · possível pagamento para {pixFuncionario.employee.name||pixFuncionario.employee.nome}</p>}
                   </td>
+                  <ReconciliationDescriptionCell transaction={tr}
+                    canEdit={Boolean(dispatchCommand)&&!tr.importReversal&&!data.extratos?.some(row=>row.id===tr.extratoId&&row.status==="arquivado")&&["admin","financeiro"].includes(currentUser?.role)&&!currentUser?.obraId&&podeAcessarAba(currentUser,"conc")}
+                    busy={transacaoCommandPending||conciliando||interSyncing||interSaving}
+                    draft={descriptionEditingId===tr.id?descriptionDraft:null}
+                    inputRef={descriptionInput}
+                    onEdit={draft=>changeDescriptionScope(()=>{setAutomacaoAtiva(false);setDescriptionDraft(draft);})}
+                    onChange={value=>setDescriptionDraft(current=>({...current,value}))}
+                    onClose={()=>{descriptionNext.current=null;descriptionGuard.requestClose();}}
+                    onSave={saveDescription}/>
                   {filaPendente && tr.status==="pendente"
                     ? <td className="reconciliation-cell reconciliation-cell--candidate">
                         <p className="reconciliation-candidate__title">{analise?.identidadeProvavel?.nome || "Contraparte não identificada"}</p>
@@ -1518,6 +1560,11 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
             {filteredTransactions.length>limiteVisivel&&<button className="reconciliation-load-more" onClick={()=>setLimiteVisivel(v=>v+50)}>Mostrar mais · {contar(filteredTransactions.length-limiteVisivel,"restante","restantes")}</button>}
           </div>)}
 
+      <UnsavedChangesPrompt guard={{...descriptionGuard,continueEditing:()=>{
+        descriptionNext.current=null;
+        descriptionGuard.continueEditing();
+        requestAnimationFrame(()=>descriptionInput.current?.focus());
+      }}}/>
       {editClassificationId&&<ReconciliationEditDialog key={editClassificationId} data={data} transaction={(data.transacoes||[]).find(row=>row.id===editClassificationId)} fmt={fmt}
         onClose={()=>setEditClassificationId('')} onSave={payload=>executarConciliacaoNoServidor({type:'EDIT_CLASSIFICATION',payload},'Não foi possível salvar a classificação.')}/>}
       {duplicateTransaction&&duplicateReview&&<ReconciliationDuplicateDialog key={duplicateTransaction.id} transaction={duplicateTransaction} review={duplicateReview} impact={duplicateImpact}

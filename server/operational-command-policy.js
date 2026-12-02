@@ -244,6 +244,11 @@ export const validateOperationalCommandScope=({user={},data={},command={}}={})=>
       ?{ok:true,obraId:"",scope:"company"}
       :{ok:false,error:"Seu perfil não pode associar extratos a contas da empresa."};
   }
+  if(command.type===OPERATIONAL_COMMAND.BANK_TRANSACTION_DESCRIPTION_EDITED){
+    return ["admin","financeiro"].includes(user?.role)&&!user.obraId&&user.active!==false&&podeAcessarAba(user,"conc")
+      ?{ok:true,obraId:"",scope:"company"}
+      :{ok:false,error:"Seu perfil não pode editar descrições da conciliação."};
+  }
   if(BANK_TRANSACTION_COMMAND_TYPES.has(command.type)){
     return ["admin","financeiro"].includes(user?.role)
       ?{ok:true,obraId:"",scope:"company"}
