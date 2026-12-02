@@ -120,11 +120,34 @@ export function dreOfxPosition(data,evidence,{start,end}){
   return {...result,opening,ending,reference,asOf:evidence.end,state:after?'statement-calculated':'statement'};
 }
 
-export function dreAccountPosition(data,accountId,period,evidence=[]){
+export function dreAccountPosition(data,accountId,period,evidence=[],{preferBankStatement=false,interPosition}={}){
   const position=dreBankPosition(data,accountId,period);
-  if(!['missing','estimated','checked'].includes(position.state))return position;
+  if(position.state!=='future'&&interPosition?.source==='inter'&&interPosition.balanceKind==='available'&&
+    interPosition.accountId===accountId&&interPosition.start===period.start&&interPosition.end===period.end&&
+    Number.isSafeInteger(interPosition.opening)&&Number.isSafeInteger(interPosition.ending)){
+    return {...position,opening:interPosition.opening,ending:interPosition.ending,
+      asOf:period.end,reference:period.end,state:'inter'};
+  }
+  if(position.state==='future'||(!preferBankStatement&&!['missing','estimated','checked'].includes(position.state)))return position;
   const candidates=evidence.filter(row=>row.accountId===accountId&&row.start<=period.start&&row.end>=period.start)
     .sort((a,b)=>b.end.localeCompare(a.end));
+  if(preferBankStatement){
+    const proofs=candidates.map(row=>({row,proof:dreOfxPosition(data,row,period)}))
+      .filter(({proof})=>proof.ending!==null);
+    const selected=proofs[0];
+    if(!selected)return position;
+    const {row,proof}=selected;
+    if(position.state==='checked'&&proof.reference<period.end)return position;
+    if(proofs.some(other=>other.row.end===row.end&&
+      (other.proof.opening!==proof.opening||other.proof.ending!==proof.ending))){
+      return {...position,state:'divergent',opening:null,ending:null};
+    }
+    const shared=new Set(row.sharedMovementIds||[]);
+    const outsideStatement=(data.transacoes||[]).filter(item=>sameAccount(item,accountId)&&active(item)&&
+      !item.importReversal&&item.data>=period.start&&item.data<=period.end&&
+      (item.data>proof.reference||!belongsToOfx(item,row,shared))).length;
+    return {...proof,outsideStatement};
+  }
   for(const row of candidates){
     const reference=period.end<row.end?period.end:row.end;
     const shared=new Set(row.sharedMovementIds||[]);

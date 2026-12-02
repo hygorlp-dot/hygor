@@ -3,6 +3,7 @@ import { createSecureContext } from "node:tls";
 import { validBankDate, validInterStatementPeriod } from "../src/domains/conciliacao/import-preview.js";
 import { podeAcessarAba } from "../src/domains/administracao/abas-acesso.js";
 import { interMovementKey, interStatementLinks } from "./inter-mrc-sync.js";
+import { dreBankPeriod } from "../src/domains/financeiro/dre-bank-position.js";
 
 const bankHost = "https://cdpj.partners.bancointer.com.br";
 const bankScope = "extrato.read";
@@ -37,6 +38,9 @@ export function interMrcSettings(env = process.env) {
   }
   return { clientId,clientSecret,account,secureContext };
 }
+
+const interAccounts=(accounts,config)=> (accounts||[]).filter(row=>row.ativa!==false&&row.tipo!=="caixa"&&
+  digits(row.conta)===digits(config.account)&&/inter/i.test(row.banco||""));
 
 function interJson(path, {method="GET",headers={},body,secureContext,signal}) {
   return new Promise((resolve,reject) => {
@@ -83,6 +87,41 @@ async function getToken(settings, send, signal) {
     tokenCache={key,access:token.access_token,validUntil:Date.now()+(Number(token.expires_in)-30)*1000};
   }
   return token.access_token;
+}
+
+export async function readInterMrcBalance(config,{start,end},send=interJson){
+  const signal=AbortSignal.timeout(10000);
+  const token=await getToken(config,send,signal);
+  const options={headers:{Authorization:`Bearer ${token}`,"x-conta-corrente":config.account},secureContext:config.secureContext,signal};
+  const previousDay=new Date(Date.parse(start)-86400000).toISOString().slice(0,10);
+  const balance=async date=>{
+    const response=await send("/banking/v2/saldo?"+new URLSearchParams({dataSaldo:date}),options);
+    const cents=currency(response.disponivel);
+    if(cents===null)throw problem(502,"Saldo disponível do Inter em formato inesperado.");
+    return cents;
+  };
+  const [opening,ending]=await Promise.all([balance(previousDay),balance(end)]);
+  return {opening,ending};
+}
+
+export async function interMrcBalanceAction({companyId,user,accounts,body,settings=interMrcSettings,
+  read=readInterMrcBalance,today=interToday}){
+  if(companyId!=="mrc"||!["admin","financeiro"].includes(user?.role)||user.active===false||user.obraId||
+    !podeAcessarAba(user,"dre_emp")||!podeAcessarAba(user,"conc"))return {status:403,position:null};
+  const {accountId,year,month}=body||{};
+  if(typeof accountId!=="string"||!accountId||!Number.isInteger(year)||year<2000||year>2100||
+    !Number.isInteger(month)||month<0||month>11)return {status:400,position:null};
+  const {start,end}=dreBankPeriod(year,month,today());
+  if(start>end)return {status:200,position:null};
+  try{
+    const config=settings();
+    const matches=config?interAccounts(accounts,config):[];
+    if(matches.length!==1||String(matches[0].id)!==accountId)return {status:200,position:null};
+    const {opening,ending}=await read(config,{start,end});
+    return {status:200,position:{source:"inter",balanceKind:"available",accountId,start,end,opening,ending}};
+  }catch{
+    return {status:200,position:null,unavailable:true};
+  }
 }
 
 function projectMovement(item) {
@@ -132,7 +171,7 @@ export async function interMrcReadAction({companyId,user,accounts,transactions,s
   try {
     const config = settings();
     if (!config) throw problem(503,"A conexão com o Inter ainda não está configurada.");
-    const matches = (accounts || []).filter(row=>row.ativa!==false && digits(row.conta)===digits(config.account) && /inter/i.test(row.banco||""));
+    const matches = interAccounts(accounts,config);
     if (matches.length!==1) throw problem(409,"Confira o cadastro da conta do Inter na MRC.");
     const internal=forSync||forMatch;
     const period = forSync ? interSyncPeriod() : forMatch ? {start:body?.date,end:body?.date} : {start:body?.start,end:body?.end};

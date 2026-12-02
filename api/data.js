@@ -68,7 +68,7 @@ import { authorizeSectionChanges, validateTechnicalRetentionPolicy, validateBank
 import { buildLegacyFinancialFacts } from "../server/financial-shadow.js";
 import { buildAccumulatedWorkCosts, buildRequestedDreProjectionRows, dreSourceRevision } from "../server/dre-projection.js";
 import { readAnnualLayout, saveAnnualLayout } from "../src/domains/dre/annual-statement.js";
-import { interMrcReadAction } from "../server/inter-mrc-read.js";
+import { interMrcBalanceAction, interMrcReadAction } from "../server/inter-mrc-read.js";
 import { buildInterImportCommand, confirmInterStatementMatch, prepareInterSingleImport, reviewInterBankImport, selectInterMovement } from "../server/inter-mrc-sync.js";
 import { applyReconciliationCommand, RECONCILIATION_COMMAND } from "../server/reconciliation-command.js";
 import { authorizeReconciliationCommand } from "../server/reconciliation-policy.js";
@@ -1280,6 +1280,13 @@ async function handler(req, res) {
     ]);
     cronometro.marcar("leitura");
     let { payload: atual, updatedAt, rowVersions, rowVersionsPontoObra } = linha;
+    if(action==="financial-inter-bank-balance"){
+      if(usaPin)return res.status(403).json({position:null});
+      res.setHeader("Cache-Control","no-store");
+      const {status,...result}=await interMrcBalanceAction({companyId:currentCompany(),user:usuario,
+        accounts:atual.contasBancarias,body:req.body});
+      return res.status(status).json(result);
+    }
     if(action==="inter-mrc-read"){
       if(usaPin)return res.status(403).json({error:"Entre com sua conta para consultar o Inter."});
       res.setHeader("Cache-Control","no-store");

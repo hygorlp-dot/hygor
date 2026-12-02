@@ -441,6 +441,7 @@ HELP_GUIDES.push(guide('arquivos_exclusao','Arquivos · Exclusão e lixeira',
  'Cada documento sai da lista somente após confirmar todas as suas revisões. O histórico, as permissões e os demais documentos permanecem. Um lote pode ter documentos concluídos e outros ainda pendentes.',
  'Falha pode deixar parte dos arquivos na lixeira. Cancelar uma confirmação pendente apenas fecha a janela. Links externos são removidos apenas da central. Revisão compartilhada ou sem identificação segura bloqueia a exclusão; confira a origem. Recuperar um arquivo na lixeira do OneDrive não restaura seu cadastro na central. A operação não altera contratos, despesas, estoque, custo reconhecido ou pagamentos.'));
 
+HELP_GUIDES.find(item=>item.id==='dre_emp').attention+=' Na MRC, o quadro Saldo em conta prioriza os saldos disponíveis confirmados diretamente pelo Banco Inter para as datas escolhidas. Entradas e saídas mostram os movimentos registrados no ERP. Se a consulta ficar indisponível, confira a fonte e as datas do OFX verificado ou do fechamento exibido.';
 export const HELP_BY_ID = Object.fromEntries(HELP_GUIDES.map(item=>[item.id,item]));
 
 HELP_BY_ID.tv.steps.push('No Panorama executivo, use Pausar rotação para manter a página e as fotos atuais. Use Página anterior e Próxima página para navegar. Retomar rotação volta a alternar as obras e as fotos. As atualizações de dados continuam durante a pausa.');

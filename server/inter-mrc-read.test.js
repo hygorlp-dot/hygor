@@ -1,9 +1,53 @@
 import { describe, expect, it, vi } from "vitest";
-import { interMrcReadAction, readInterMrc } from "./inter-mrc-read.js";
+import { interMrcBalanceAction, interMrcReadAction, readInterMrc, readInterMrcBalance } from "./inter-mrc-read.js";
+import { dreAccountPosition } from "../src/domains/financeiro/dre-bank-position.js";
 
 const admin={role:"admin"};
 const config={account:"000987654",clientId:"fixture-id",clientSecret:"fixture-secret"};
 const period={start:"2026-01-01",end:"2026-01-02"};
+
+describe("saldo Inter do DRE da MRC",()=>{
+  const input={companyId:"mrc",user:admin,accounts:[{id:"inter",banco:"Banco Inter",conta:"987654"}],
+    body:{accountId:"inter",year:2026,month:0},settings:()=>config,today:()=>period.end};
+  it("consulta a abertura e o fim do recorte por mTLS e entrega somente a posição",async()=>{
+    const send=vi.fn(async (path,options)=>{
+      if(path==="/oauth/v2/token"){
+        expect(new URLSearchParams(options.body).get("scope")).toBe("extrato.read");
+        return {access_token:"fixture-token"};
+      }
+      expect(options.method).toBeUndefined();
+      expect(options.headers["x-conta-corrente"]).toBe(config.account);
+      return {disponivel:path.endsWith("2025-12-31")?"3444.88":"4627.74",bloqueadoJudicialmente:200};
+    });
+    const query={...input,read:(settings,range)=>readInterMrcBalance(settings,range,send)};
+    const result=await interMrcBalanceAction(query);
+    expect(result).toEqual({status:200,position:{...period,accountId:"inter",source:"inter",
+      balanceKind:"available",opening:344488,ending:462774}});
+    expect(send.mock.calls.map(([path])=>path)).toEqual([
+      "/oauth/v2/token","/banking/v2/saldo?dataSaldo=2025-12-31","/banking/v2/saldo?dataSaldo=2026-01-02",
+    ]);
+    const data={transacoes:[{id:"reused",data:period.end,valor:11,contaBancariaId:"inter"}]};
+    const before=structuredClone(data);
+    expect(dreAccountPosition(data,"inter",period,[],{interPosition:result.position}))
+      .toMatchObject({state:"inter",opening:344488,ending:462774,incoming:1100});
+    expect(dreAccountPosition(data,"outra",period,[],{interPosition:result.position}).state).toBe("missing");
+    expect(data).toEqual(before);
+  });
+  it("recusa outra empresa, outros perfis, outra conta e mantém a fonte anterior quando o banco falha",async()=>{
+    const read=vi.fn().mockRejectedValue(new Error("Inter fora do ar"));
+    expect((await interMrcBalanceAction({...input,companyId:"arcd",read})).status).toBe(403);
+    expect((await interMrcBalanceAction({...input,user:{role:"rh"},read})).status).toBe(403);
+    expect((await interMrcBalanceAction({...input,user:{role:"financeiro",obraId:"x"},read})).status).toBe(403);
+    expect((await interMrcBalanceAction({...input,body:{...input.body,accountId:"outra"},read})).position).toBeNull();
+    expect(read).not.toHaveBeenCalled();
+    expect(await interMrcBalanceAction({...input,read})).toEqual({status:200,position:null,unavailable:true});
+    const data={transacoes:[{id:"ofx",extratoId:"ex",data:period.start,valor:10,contaBancariaId:"inter"},
+      {id:"outro",data:period.end,valor:5,contaBancariaId:"inter"}]};
+    const evidence=[{id:"ex",accountId:"inter",...period,balanceCents:1500,count:1}];
+    expect(dreAccountPosition(data,"inter",period,evidence,{preferBankStatement:true}))
+      .toMatchObject({state:"statement",opening:500,ending:1500,outsideStatement:1});
+  });
+});
 
 describe("consulta Inter da MRC",()=>{
   it("bloqueia ARCD, função sem permissão e perfil restrito antes de acessar o conector",async()=>{

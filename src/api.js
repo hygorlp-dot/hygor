@@ -295,6 +295,8 @@ export const gerarLinkAceitePedido = orderId => chamar({ action:"pedido-aceite-l
 export const executarComandoOperacional = command => chamar({ action:"operational-command", ...credenciais(), command });
 export const consultarModeloContrato = () => chamar({action:'commercial-contract-model',...credenciais()});
 export const consultarInterMrc = ({start,end}) => chamar({action:"inter-mrc-read",...credenciais(),start,end});
+export const consultarSaldoInter = ({accountId,year,month}) =>
+  chamar({action:"financial-inter-bank-balance",...credenciais(),accountId,year,month});
 export const conciliarInterMrc = () => chamar({action:"inter-mrc-sync",...credenciais()});
 export const confirmarCorrespondenciaInter = ({date,amountCents,transactionId,reference,movementKey}) =>
   chamar({action:"inter-mrc-match",...credenciais(),date,amountCents,transactionId,reference,movementKey});
