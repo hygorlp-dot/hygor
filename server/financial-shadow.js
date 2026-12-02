@@ -36,7 +36,7 @@ export const buildLegacyFinancialFacts = (data, { includeDreSnapshots = true } =
       titleAmount:amount(fact.titleAmount),
       recognizedAmount:amount(fact.recognizedAmount),
       date:isoDate(fact.date),
-      dueDate:isoDate(fact.dueDate || fact.date),
+      dueDate:fact.dueDate === null ? null : isoDate(fact.dueDate || fact.date),
       settlements:(fact.settlements || []).filter(item => item.amount > 0),
     });
   };
@@ -83,12 +83,27 @@ export const buildLegacyFinancialFacts = (data, { includeDreSnapshots = true } =
     });
   }
 
+  const expensePayment = (type, item) => {
+    const registered = item.contasPagarRegistrado === true;
+    const paid = item.pago === true || item.dataPagamento || item.pagamentoId ||
+      item.transacaoId || (type === "despesa_obra" && item.caixaObraId);
+    const bankDate = registered && item.transacaoId
+      ? (data.transacoes || []).find(transaction => transaction.id === item.transacaoId)?.data
+      : "";
+    return {
+      ...(registered && { dueDate:item.vencimento || null }),
+      settlements:!registered || paid
+        ? [settlement(type, item.id, item.valor, item.dataPagamento || item.data || bankDate || item.competencia, item.transacaoId)]
+        : [],
+    };
+  };
+
   for (const item of (data?.outrasDesp || []).filter(active)) {
     push({
       legacyType:"despesa_obra", legacyId:String(item.id), category:"expenses", direction:"payable",
       obraId:String(item.obraId || ""), titleAmount:item.valor, recognizedAmount:item.valor,
       recognitionType:"cost_recognized", date:item.data || item.competencia,
-      settlements:[settlement("despesa_obra", item.id, item.valor, item.dataPagamento || item.data || item.competencia, item.transacaoId)],
+      ...expensePayment("despesa_obra", item),
       metadata:{ categoria:item.categoria || "", descricao:item.descricao || "", competencia:item.competencia || "" },
     });
   }
@@ -98,7 +113,7 @@ export const buildLegacyFinancialFacts = (data, { includeDreSnapshots = true } =
       legacyType:"despesa_empresa", legacyId:String(item.id), category:"companyExpenses", direction:"payable",
       titleAmount:item.valor, recognizedAmount:item.valor, recognitionType:"cost_recognized",
       date:item.data || item.competencia,
-      settlements:[settlement("despesa_empresa", item.id, item.valor, item.dataPagamento || item.data || item.competencia, item.transacaoId)],
+      ...expensePayment("despesa_empresa", item),
       metadata:{ categoria:item.categoria || "", descricao:item.descricao || "", competencia:item.competencia || "" },
     });
   }

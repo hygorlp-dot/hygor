@@ -149,6 +149,7 @@ export const replicateCompanyRecurringExpenses = ({ data, fromCompetence, toComp
   const novos=fontes.map(({source:item,dueDate,series},index)=>({
     ...item,id:ids[index],competencia:toCompetence,status:"ativo",
     origem:"recorrencia_dre_empresa",
+    ...(item.contasPagarRegistrado === true && { contasPagarRegistrado:false }),
     recurrenceSeriesId:series,vencimento:dueDate,documento:'',documentos:[],comprovantes:[],
     // A recorrência cria uma nova obrigação, nunca reaproveita a baixa ou o
     // vínculo bancário do mês anterior.

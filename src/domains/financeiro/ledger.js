@@ -455,6 +455,14 @@ export const buildFinancialLedger = (data = {}, options = {}) => {
     issue("THIRD_PARTY_PAYMENT_WITHOUT_MEASUREMENT", "pagamento_terceiro_legado", payment, "Custo reconhecido pelo pagamento por falta de medição.", { severity: "warning" });
   });
 
+  const addExpensePayable = (expense, base, paymentDate) => {
+    if (expense.contasPagarRegistrado !== true || !base.amountCents) return;
+    const id = `${base.sourceType}:${base.sourceId}`;
+    add({ ...base, id:`${id}:payable`, effect:"payable_increase",
+      metadata:{ ...base.metadata, dueDate:isoDate(expense.vencimento) } });
+    if (paymentDate) add({ ...base, id:`${id}:settle`, effect:"payable_decrease", date:paymentDate });
+  };
+
   (data.outrasDesp || []).filter(active).forEach(expense => {
     const id = sourceId(expense, `${expense.obraId}|${expense.competencia}|${expense.descricao}|${expense.valor}`);
     const date = isoDate(expense.data) || (competenceOf(expense.competencia) ? `${expense.competencia}-01` : "");
@@ -467,7 +475,9 @@ export const buildFinancialLedger = (data = {}, options = {}) => {
     };
     add({ ...base, id: `outra_despesa:${id}:cost`, effect: "cost" });
     const paid = expense.pago === true || expense.dataPagamento || expense.pagamentoId || expense.transacaoId || expense.caixaObraId;
-    if (paid) add({ ...base, id: `outra_despesa:${id}:cash`, effect: "cash_out", date: expense.dataPagamento || expense.data || transactions.get(expense.transacaoId)?.data, transactionId: expense.transacaoId || "" });
+    const paymentDate = paid && (expense.dataPagamento || expense.data || transactions.get(expense.transacaoId)?.data);
+    if (paid) add({ ...base, id: `outra_despesa:${id}:cash`, effect: "cash_out", date: paymentDate, transactionId: expense.transacaoId || "" });
+    addExpensePayable(expense, base, paymentDate || (paid ? date : ""));
   });
 
   (data.despesasEmpresa || []).filter(active).forEach(expense => {
@@ -493,7 +503,9 @@ export const buildFinancialLedger = (data = {}, options = {}) => {
     };
     add({ ...base, id: `despesa_empresa:${id}:${rawCents < 0 ? "reversal" : "cost"}`, effect: rawCents < 0 ? "cost_reversal" : "cost" });
     const paid = expense.pago === true || expense.dataPagamento || expense.pagamentoId || expense.transacaoId;
-    if (paid) add({ ...base, id: `despesa_empresa:${id}:cash`, effect: rawCents < 0 ? "cash_in" : "cash_out", date: expense.dataPagamento || expense.data || transactions.get(expense.transacaoId)?.data, transactionId: expense.transacaoId || "" });
+    const paymentDate = paid && (expense.dataPagamento || expense.data || transactions.get(expense.transacaoId)?.data);
+    if (paid) add({ ...base, id: `despesa_empresa:${id}:cash`, effect: rawCents < 0 ? "cash_in" : "cash_out", date: paymentDate, transactionId: expense.transacaoId || "" });
+    if (rawCents > 0) addExpensePayable(expense, base, paymentDate || (paid ? date : ""));
   });
 
   const payrollSettlementTransactions = new Set();
