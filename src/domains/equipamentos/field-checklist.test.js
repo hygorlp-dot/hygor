@@ -39,7 +39,30 @@ test("mantém até sete obras na mesma tabela com todos os campos para preencher
   }));
   const seven = fieldEquipmentChecklistHtml({ works: works.slice(0, 7), periodo });
   expect(seven.match(/<thead>/g)).toHaveLength(1);
-  expect(seven.match(/<th scope="col">/g)).toHaveLength(8);
-  expect(seven.match(/<td[^>]*><\/td>/g)).toHaveLength(28);
+  expect(seven.match(/<th scope="col"/g)).toHaveLength(9);
+  expect(seven.match(/<td(?: class="no-assignment"[^>]*)?><\/td>/g)).toHaveLength(28);
   expect(fieldEquipmentChecklistHtml({ works, periodo }).match(/<thead>/g)).toHaveLength(2);
+});
+
+test("agrupa ferramentas equivalentes e inclui a frota ativa sem vínculos", () => {
+  const works = [
+    { label: "Obra A", rows: [{ name: "RISCADEIRA", measure: "Dias trabalhados" }] },
+    { label: "Obra B", rows: [{ name: "RISCADEIRA REVESTIMENTO", measure: "Dias trabalhados" }] },
+  ];
+  const catalog = [
+    { nome: "RISCADEIRA", quantidadeTotal: 4 },
+    { nome: "RISCADEIRA REVESTIMENTO", quantidadeTotal: 1 },
+    { nome: "RISCADEIRA", quantidadeTotal: 40, ativo: false },
+    { nome: "Vibrador de concreto" },
+    { nome: "VIBRADOR DE CONCRETO" },
+    { nome: "Compactador a percussão" },
+    { nome: "Equipamento inativo", ativo: false },
+  ];
+  const html = fieldEquipmentChecklistHtml({ works, periodo, catalog });
+  expect(html.match(/Riscadeira<small>/g)).toHaveLength(1);
+  expect(html.match(/Vibrador<small>/g)).toHaveLength(1);
+  expect(html).toContain("Compactador<small>");
+  expect(html).not.toContain("Equipamento inativo");
+  expect(html).toMatch(/Riscadeira<small>Dias trabalhados<\/small><\/th>\s*<td class="fleet-total">5<\/td><td><\/td><td><\/td>/);
+  expect(html.match(/class="no-assignment"/g)).toHaveLength(4);
 });

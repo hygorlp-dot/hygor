@@ -77,55 +77,104 @@ export function buildFieldEquipmentRows(data, rentals, obraId, periodo, hoje) {
 
 const WORKS_PER_PRINT_GROUP = 7;
 
-function checklistTable(works) {
-  const equipmentByKey = new Map();
-  for (const work of works) {
-    for (const equipment of work.rows) {
-      if (!equipmentByKey.has(equipment.key)) equipmentByKey.set(equipment.key, equipment);
-    }
+const CHECKLIST_NAMES = new Map([
+  ["andaimes 1,50m prensado chapa", "Andaime"],
+  ["betoneira, capacidade nominal 400 l, capacidade de mistura 280 l, motor eletrico trifasico 220/380 v, potencia 2 cv, sem carregador", "Betoneira"],
+  ["bomba submersivel", "Bomba submersível"],
+  ["compactador a percussao", "Compactador"],
+  ["lixadeira angular", "Lixadeira"],
+  ["martelete 11kg", "Martelete 11 kg"],
+  ["martelo rompedor 11kg 11316- profissional 1500w azul 220v 50/60", "Martelete 11 kg"],
+  ["martelete rompedor 3kg 24mm makita azul 220v", "Martelete 3 kg"],
+  ["misturador de argamassa", "Misturador"],
+  ["perfuratriz de concreto", "Perfuratriz"],
+  ["plataforma de andaime", "Plataforma de andaime"],
+  ["plataformas de andaime", "Plataforma de andaime"],
+  ["riscadeira", "Riscadeira"],
+  ["riscadeira revestimento", "Riscadeira"],
+  ["serra circular bosch 71/4 para madeira 220v", "Serra circular"],
+  ["serra marmore 220v makita", "Serra mármore"],
+  ["serramarmore", "Serra mármore"],
+  ["vibrador de concreto", "Vibrador"],
+]);
+
+function checklistName(value) {
+  const name = String(value ?? "").trim().replace(/\s+/g, " ");
+  return CHECKLIST_NAMES.get(normalizeText(name)) || name;
+}
+
+function checklistTable(works, catalog) {
+  const equipmentByName = new Map();
+  const add = (value, measure) => {
+    const name = checklistName(value);
+    const key = normalizeText(name);
+    if (key && !equipmentByName.has(key)) equipmentByName.set(key, { key, name, measure, total: 0 });
+    return key;
+  };
+  const keysByWork = works.map(work => new Set(work.rows.map(({ name, measure }) => add(name, measure))));
+  for (const item of catalog) {
+    if (item.ativo === false) continue;
+    const key = add(item.nome, measureFor(item, item.nome));
+    const quantity = Number(item.quantidadeTotal || 1);
+    if (key && Number.isFinite(quantity)) equipmentByName.get(key).total += Math.max(1, quantity);
   }
-  const keysByWork = works.map(work => new Set(work.rows.map(row => row.key)));
-  const equipment = [...equipmentByKey.values()].sort((a, b) =>
-    a.name.localeCompare(b.name, "pt-BR", { numeric: true }) || a.reference.localeCompare(b.reference, "pt-BR", { numeric: true }),
-  );
-  const line = row => `<tr><th scope="row">${row ? `${escapeHtml(row.name)}<small>${escapeHtml([row.reference, row.measure].filter(Boolean).join(" · "))}</small>` : ""}</th>${
+  const equipment = [...equipmentByName.values()].sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { numeric: true }));
+  const line = row => `<tr><th scope="row">${row ? `${escapeHtml(row.name)}<small>${escapeHtml(row.measure)}</small>` : ""}</th>
+    <td class="fleet-total">${row ? row.total.toLocaleString("pt-BR") : ""}</td>${
     keysByWork.map(keys => row && !keys.has(row.key) ? '<td class="no-assignment" aria-label="Sem vínculo no período"></td>' : "<td></td>").join("")
   }</tr>`;
   const headings = works.map(work => `<th scope="col">${escapeHtml(work.label)}</th>`).join("");
-  return `<table aria-label="Controle manual de equipamentos"><colgroup><col class="equipment-col">${works.map(() => "<col>").join("")}</colgroup>
-    <thead><tr><th scope="col">Equipamento</th>${headings}</tr></thead>
+  return `<table aria-label="Controle manual de equipamentos"><colgroup><col class="equipment-col"><col class="total-col">${works.map(() => "<col>").join("")}</colgroup>
+    <thead><tr><th scope="col">Equipamento</th><th scope="col" class="fleet-total">Total na frota</th>${headings}</tr></thead>
     <tbody>${equipment.map(line).join("")}${Array.from({ length: 3 }, () => line()).join("")}</tbody></table>
-    <div class="signoff"><span>Observações</span><span>Mestre de obras</span><span>Assinatura</span><span>Data</span></div>`;
+    <div class="checklist-footer">
+      <div class="maintenance"><strong>Manutenção</strong><span aria-hidden="true"></span></div>
+      <div class="signoff"><span>Observações</span><span>Mestre de obras</span><span>Assinatura</span><span>Data</span></div>
+    </div>`;
 }
 
-export function fieldEquipmentChecklistHtml({ works, periodo }) {
+export function fieldEquipmentChecklistHtml({ works, periodo, catalog = [] }) {
   const sections = [];
   for (let index = 0; index < works.length; index += WORKS_PER_PRINT_GROUP) {
     sections.push(`<section>
       <h1>Checklist de equipamentos em obra</h1>
       <p><strong>Período</strong> ${formatDateFull(periodo.inicio)} a ${formatDateFull(periodo.fim)}</p>
-      <p>Preencha o total apurado por obra. Use 0 se não houve uso ou execução. Células cinzas indicam equipamento sem vínculo no período.</p>
-      ${checklistTable(works.slice(index, index + WORKS_PER_PRINT_GROUP))}</section>`);
+      <p>Preencha o total por obra, inclusive nas células cinzas se houve uso. Cinza indica ausência de vínculo registrado no período.</p>
+      ${checklistTable(works.slice(index, index + WORKS_PER_PRINT_GROUP), catalog)}</section>`);
   }
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Checklist de equipamentos em obra</title>
     <style>
-      @page{size:A4 landscape;margin:12mm 10mm 14mm}
+      @page{size:A4 landscape;margin:8mm 8mm 10mm}
       body.field-checklist[data-marcell-report]{margin:auto;max-width:277mm;padding:4mm;color:CanvasText;color-scheme:light}
       .field-checklist .mrc-report-watermark{display:none}
       .field-checklist table{width:100%;table-layout:fixed;border-collapse:collapse;margin-block:4mm}
-      .field-checklist .equipment-col{width:36%}
+      .field-checklist .equipment-col{width:30%}
+      .field-checklist .total-col{width:6%}
       body.field-checklist[data-marcell-report] :is(th,td){border:1px solid currentColor!important;text-align:start;padding:2mm;overflow-wrap:anywhere;font-size:11.5px!important}
+      body.field-checklist[data-marcell-report] .fleet-total{text-align:end;font-variant-numeric:tabular-nums}
       body.field-checklist[data-marcell-report] tbody th{background:Canvas!important;color:CanvasText!important;font-weight:400!important}
       .field-checklist tbody :is(th,td){height:11mm;vertical-align:middle}
-      .field-checklist th small{display:block;margin-block-start:1mm}
+      .field-checklist th small{margin-inline-start:2mm}
       .field-checklist .no-assignment{background:color-mix(in srgb, Canvas 93%, CanvasText)}
       .field-checklist h1{margin-block:0 2mm}
       .field-checklist p{margin-block:2mm}
-      .field-checklist .signoff{break-inside:avoid;display:grid;grid-template-columns:3fr 2fr 2fr 1fr;gap:6mm;padding-block-start:7mm}
+      .field-checklist .checklist-footer{break-inside:avoid}
+      .field-checklist .maintenance{display:flex;align-items:end;gap:3mm;min-height:7mm;padding-block-end:1mm}
+      .field-checklist .maintenance span{flex:1;border-block-end:1px solid currentColor;margin-block-end:1mm}
+      .field-checklist .signoff{display:grid;grid-template-columns:3fr 2fr 2fr 1fr;gap:6mm;padding-block-start:7mm}
       .field-checklist .signoff span{border-block-start:1px solid currentColor;padding-block-start:2mm}
       @media print{
         body.field-checklist[data-marcell-report]{max-width:none;margin:0;padding:0}
+        body.field-checklist[data-marcell-report] .mrc-report-brand{margin-block-end:2mm}
+        body.field-checklist[data-marcell-report] .mrc-report-logo{width:25mm!important}
+        .field-checklist p{margin-block:1mm}
+        .field-checklist table{margin-block:1mm}
+        body.field-checklist[data-marcell-report] :is(th,td){padding:1mm 1.5mm;line-height:1.18;font-size:10.5px!important}
+        .field-checklist tbody :is(th,td){height:8mm;box-sizing:border-box}
         body.field-checklist[data-marcell-report] thead th{background:Canvas!important}
+        .field-checklist .maintenance{min-height:6mm;padding-block-end:0}
+        .field-checklist .signoff{padding-block-start:2mm}
+        .field-checklist .signoff span{padding-block-start:1mm}
         .field-checklist section+section{break-before:page}
       }
     </style></head><body class="field-checklist">

@@ -106,13 +106,15 @@ test("imprime checklist de obra externa com medidas e campos manuais", async ({p
   const table=report.getByRole("table",{name:"Controle manual de equipamentos"});
   await expect(table.getByRole("columnheader",{name:/Obra de exemplo/})).toBeVisible();
   await expect(table.getByRole("columnheader",{name:/Oásis Home Park/})).toBeVisible();
-  await expect(table.getByRole("columnheader")).toHaveCount(3);
+  await expect(table.getByRole("columnheader",{name:"Total na frota"})).toBeVisible();
+  await expect(table.getByRole("columnheader")).toHaveCount(4);
   await expect(table.getByText("Furos executados",{exact:false})).toBeVisible();
   await expect(table.getByText("Quantidade de andaimes",{exact:false}).first()).toBeVisible();
   await expect(table.getByText("Dias trabalhados",{exact:false}).first()).toBeVisible();
-  await expect(table.getByText("PLATAFORMA ELEVATÓRIA",{exact:false})).toHaveCount(0);
+  await expect(table.getByRole("row",{name:/PLATAFORMA ELEVATÓRIA/}).locator("td.no-assignment")).toHaveCount(2);
   await expect(table.getByRole("row",{name:/Perfuratriz/}).locator("td.no-assignment")).toHaveCount(1);
-  expect((await table.locator("tbody td").allTextContents()).every(value => value === "")).toBe(true);
+  expect((await table.locator("tbody td:not(.fleet-total)").allTextContents()).every(value => value === "")).toBe(true);
+  await expect(report.getByText("Manutenção",{exact:true})).toBeVisible();
   await report.evaluate(() => window.__marcellReportReady);
   await report.pdf({path:info.outputPath("checklist-equipamentos.pdf"),preferCSSPageSize:true});
 });

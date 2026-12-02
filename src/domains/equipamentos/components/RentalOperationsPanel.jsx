@@ -143,7 +143,7 @@ export default function RentalOperationsPanel({
         label,
         rows: buildFieldEquipmentRows(data, all, value, periodo, hoje),
       }));
-      openReportPreview(fieldEquipmentChecklistHtml({ works: workColumns, periodo }));
+      openReportPreview(fieldEquipmentChecklistHtml({ works: workColumns, periodo, catalog: data.equipamentos || [] }));
       setChecklistOpen(false);
     } catch (failure) {
       setChecklistError(failure.message || "Não foi possível preparar o checklist.");
