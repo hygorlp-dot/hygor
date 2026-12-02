@@ -29,7 +29,7 @@ describe("serialização sistêmica das mutações da empresa",()=>{
   });
 
   it("desvia todos os comandos operacionais para a fila do banco antes do fallback CAS",()=>{
-    const route=api.slice(api.indexOf('if(action==="operational-command")'));
+    const route=api.slice(api.indexOf('if(action==="operational-command"||action==="inter-mrc-sync")'));
     expect(route.indexOf("if(process.env.POSTGRES_URL_NON_POOLING)")).toBeLessThan(
       route.indexOf("const persistir=async"),
     );
@@ -84,7 +84,7 @@ describe("serialização sistêmica das mutações da empresa",()=>{
 
   it("executarComandoOperacionalBloqueado e o handler de ponto passam o domínio correto",()=>{
     const opCommand=api.slice(api.indexOf("const executarComandoOperacionalBloqueado="));
-    expect(opCommand).toContain("domain:rowForOperationalCommand(command.type)");
+    expect(opCommand).toContain("domain:rowForOperationalCommand(requestedCommand.type)");
     const attendance=api.slice(api.indexOf("if(ATTENDANCE_COMMANDS.has(action))"));
     expect(attendance).toContain("domain:rowForAttendanceCommand()");
   });

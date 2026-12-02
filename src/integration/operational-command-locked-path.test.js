@@ -130,12 +130,21 @@ vi.mock("postgres",()=>({
   })),
 }));
 
+vi.mock("../../server/inter-mrc-read.js",async importOriginal=>{
+  const original=await importOriginal();
+  return {...original,interMrcReadAction:context=>original.interMrcReadAction({...context,
+    settings:()=>({account:"987654"}),
+    read:async()=>({rows:[{date:"2026-08-20",bankId:"bank-reference",amountCents:236800,title:"Pix"}],balanceCents:9500}),
+  })};
+});
+
 let handler;
 const callApi=async body=>{
   let statusCode=200;
   let payload;
   const req={body,query:{},headers:{"x-forwarded-for":"127.0.0.1"}};
   const res={
+    setHeader(){},
     status(code){statusCode=code;return res;},
     json(value){payload=value;return value;},
   };
@@ -179,6 +188,35 @@ describe("/api/data · caminho travado (executarMutacaoEmpresaBloqueada) roteia 
     fakeDb.from.mockClear();
   });
   afterAll(()=>vi.useRealTimers());
+
+  it("protege o Pix já pago na MRC e bloqueia conciliação Inter na ARCD",async()=>{
+    const account={id:"bank-inter",conta:"987654",banco:"Banco Intermedium",ativa:true};
+    const row={id:"imported-ofx",contaBancariaId:account.id,data:"2026-08-20",valor:2368,
+      fitid:"old-ofx-reference",status:"conciliado"};
+    const previousCompany=process.env.COMPANY_ID;
+    try{
+      for(const company of ["mrc","arcd"]){
+        process.env.COMPANY_ID=company;
+        const initial={...initialData(),contasBancarias:[account],transacoes:[row]};
+        testState.rows={[CORE_KEY]:{company_id:company,key:CORE_KEY,value:initial,updated_at:"2026-08-21T10:00:00Z"}};
+        testState.transactionCalls.length=0;
+        const response=await callApi({accessToken:"valid-token",action:"inter-mrc-sync"});
+        if(company==="mrc"){
+          expect(response.status).toBe(200);
+          expect(response.body).toMatchObject({ok:true,summary:{imported:0,possibleDuplicates:1},inter:{checked:1}});
+          expect(testState.transactionCalls.some(sql=>sql.includes("select value"))).toBe(true);
+        }else{
+          expect(response.status).toBe(403);
+          expect(testState.transactionCalls).toHaveLength(0);
+        }
+        expect(testState.rows[CORE_KEY].value).toEqual(initial);
+        expect(testState.transactionCalls.some(sql=>sql.includes("update company_app_data"))).toBe(false);
+      }
+    }finally{
+      if(previousCompany===undefined)delete process.env.COMPANY_ID;
+      else process.env.COMPANY_ID=previousCompany;
+    }
+  });
 
   it("persiste projeto e cronômetro com identidade e horário do servidor, deduplicando reenvio",async()=>{
     const form={name:"Projeto de arquitetura",obraId:"",responsibleId:"admin-a",discipline:"Arquitetura",stage:"Executivo",status:"ativo",plannedHours:20,deadline:"2026-11-30"};
