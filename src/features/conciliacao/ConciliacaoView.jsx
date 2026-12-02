@@ -451,7 +451,11 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
     descriptionGuard.requestClose();
   };
   const saveDescription=async payload=>{
-    const result=await executarComandoBancario({type:OPERATIONAL_COMMAND.BANK_TRANSACTION_DESCRIPTION_EDITED,payload});
+    const result=await executarComandoBancario({
+      type:OPERATIONAL_COMMAND.BANK_TRANSACTION_DESCRIPTION_EDITED,
+      idempotencyKey:`bank-description-${crypto.randomUUID()}`,
+      payload,
+    });
     if(result.ok){
       setDescriptionDraft(null);
       descriptionNext.current=null;

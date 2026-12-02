@@ -51,9 +51,9 @@ const base = () => ({ obras: [{ id: "obra", name: "Obra Oásis" }], transacoes: 
 });
 const transaction = (overrides = {}) => ({ id: "bank", valor: -300, data: "2026-10-15", descricao: "MOVIMENTO TESTE", status: "pendente", ...overrides });
 const candidate = (overrides = {}) => ({ tipo: "outrasDesp", entidadeId: "expense", titulo: "Conta já cadastrada", contraparte: "Fornecedor", categoria: "energia", score: 80, motivos: [], bloqueios: [], alertas: [], saldoCentavos: 30000, podeVincular: true, ...overrides });
-const mount = (data, role = "admin") => {
+const mount = (data, role = "admin", dispatchCommand) => {
   if (!root) { container = document.createElement("div"); document.body.append(container); root = createRoot(container); }
-  act(() => root.render(<Conciliacao data={data} update={update} showToast={toast} currentUser={{ id: "operator", role }}/>));
+  act(() => root.render(<Conciliacao data={data} update={update} showToast={toast} currentUser={{ id: "operator", role }} dispatchCommand={dispatchCommand}/>));
 };
 const button = (text, scope = container) => [...scope.querySelectorAll("button")].find(item => item.textContent.trim() === text);
 const field = (text, scope = container) => {
@@ -78,6 +78,20 @@ beforeEach(() => {
   update = vi.fn().mockResolvedValue({ ok: true }); toast = vi.fn();
 });
 afterEach(() => { if (root) act(() => root.unmount()); container?.remove(); root = null; });
+
+it("envia a descrição da própria linha com a chave exigida pela API",async()=>{
+  const row=transaction();
+  const dispatch=vi.fn().mockResolvedValue({ok:true});
+  mount({...base(),transacoes:[row]},"admin",dispatch);
+  act(()=>button("Editar descrição").click());
+  change(container.querySelector('input[aria-label="Descrição na conciliação"]'),"Locação de equipamento");
+  await act(async()=>button("Salvar").click());
+  expect(dispatch).toHaveBeenCalledExactlyOnceWith({
+    type:"DESCRICAO_CONCILIACAO_EDITADA",
+    idempotencyKey:expect.stringMatching(/^bank-description-[a-f0-9-]{36}$/),
+    payload:{id:row.id,description:"Locação de equipamento",expectedDescription:row.descricao},
+  });
+});
 
 it("mantém a fila ao trocar a comparação, limpa a seleção anterior e fecha ao filtrar o movimento",()=>{
   mount({...base(),transacoes:[transaction({id:"first",descricao:"Primeiro PIX"}),transaction({id:"second",descricao:"Segundo PIX"})]});
