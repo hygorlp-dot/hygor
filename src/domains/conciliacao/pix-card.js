@@ -1,21 +1,25 @@
 import { candidata, FAIXA_CONFIANCA } from "./matching.js";
 import {transactionPixKey} from './pix-evidence.js';
+import {extrairContraparteDescricaoPix} from "./calculations.js";
 
 const fold=value=>String(value??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const digits=value=>String(value??"").replace(/\D/g,"");
-const words=value=>fold(value).split(/[^a-z0-9]+/).filter(word=>word.length>=3);
+const nameParticles=new Set(["da","das","de","do","dos","e"]);
+const nameTokens=value=>(fold(value).match(/[a-z]+/g)||[]).filter(word=>!nameParticles.has(word));
 const hasPersonNameEvidence=(bankText,personName)=>{
-  const normalizedName=fold(personName).trim();
-  if(!normalizedName)return false;
-  if(normalizedName.length>=5&&bankText.includes(normalizedName))return true;
-  const nameWords=words(personName), bankWords=new Set(words(bankText));
-  // Um primeiro nome isolado é comum demais para conciliar dinheiro. Exigimos
-  // pelo menos dois termos significativos (ex.: "Iveson" + "Alves").
-  return nameWords.length>=2&&nameWords.filter(word=>bankWords.has(word)).length>=2;
+  const personWords=nameTokens(personName);
+  if(personWords.length<2)return false;
+  const bankWords=nameTokens(bankText);
+  if(` ${bankWords.join(" ")} `.includes(` ${personWords.join(" ")} `))return true;
+  const [firstName,...surnames]=personWords;
+  const firstNameIndex=bankWords.indexOf(firstName);
+  // O primeiro nome e outro termo posterior precisam coincidir com o cadastro.
+  return firstNameIndex>=0&&surnames.some(word=>word.length>=2&&word!==firstName&&bankWords.indexOf(word,firstNameIndex+1)>=0);
 };
 
 export const hasEmployeePixNameEvidence=(transaction,employee)=>{
-  const bankText=fold([transactionPixKey(transaction),transaction?.descricao].filter(Boolean).join(" "));
+  const original=transaction?.descricaoOriginal||transaction?.descricao||"";
+  const bankText=extrairContraparteDescricaoPix(original)||String(transaction?.contraparteNome||transaction?.nomeContraparte||"").trim()||original;
   return hasPersonNameEvidence(bankText,employee?.name||employee?.nome)
     ||hasPersonNameEvidence(bankText,employee?.pixHolder);
 };

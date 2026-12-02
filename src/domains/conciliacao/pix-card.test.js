@@ -26,6 +26,20 @@ describe("cartão PIX de mão de obra",()=>{
     expect(isExactPixLaborMatch({valor:-1000,descricao:"PIX Antônio Lourenço"},candidate)).toBe(false);
     expect(isExactPixLaborMatch({valor:-1000,data:"2026-07-20",descricao:"PIX 123e4567-e89b"},candidate)).toBe(false);
   });
+  it("não sugere outro operário por partículas ou sobrenomes em comum",()=>{
+    const transaction={valor:-991,data:"2026-11-18",descricaoOriginal:'Pix enviado: "Cp :12345678-Neliene Barbosa dos Santos Silva"',
+      descricao:"Anotação sobre Daniel dos Santos",descricaoLancamento:"Daniel dos Santos"};
+    const differentPerson={id:"e-other",name:"Daniel dos Santos Sobral Filho",pixKey:"12345678",obra:"obra-1"};
+    expect(hasEmployeePixNameEvidence(transaction,differentPerson)).toBe(false);
+    expect(findRegisteredEmployeePix(transaction,[differentPerson])).toBeNull();
+    expect(createExactPixLaborCandidate(transaction,{emp:differentPerson,divergencia:0})).toBeNull();
+    expect(hasEmployeePixNameEvidence(transaction,{...differentPerson,pixHolder:"Neliene Barbosa dos Santos Silva"})).toBe(true);
+  });
+  it("aceita nome abreviado com o primeiro nome inteiro e outro termo significativo",()=>{
+    const person={name:"Ana Paula da Silva"};
+    expect(hasEmployeePixNameEvidence({contraparteNome:"Ana P. Silva",descricao:"Pix enviado"},person)).toBe(true);
+    expect(hasEmployeePixNameEvidence({descricao:"Pix enviado Mariana Paula"},person)).toBe(false);
+  });
   it("promove a correspondência inequívoca para candidata da fila, sem baixá-la",()=>{
     const result=createExactPixLaborCandidate(
       {id:"t1",valor:-1000,data:"2026-07-20",descricao:"PIX Maria da Silva"},

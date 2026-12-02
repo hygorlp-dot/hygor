@@ -2060,7 +2060,7 @@ Confira banco, conta e período do extrato.
 1. Importe ou abra o extrato e confira as linhas.
 2. Na coluna Descrição, use Editar descrição na linha, escreva a identificação e selecione Salvar. No celular, Descrição aparece no cartão do movimento. O texto é usado na busca da conciliação. O original do banco, a classificação e os valores permanecem no registro.
 3. Use Buscar na conciliação, Tipo de movimento e Filtrar categoria para localizar as linhas; Selecionar todas marca as linhas elegíveis e não confirma vínculos.
-4. Analise cada sugestão comparando valor, data, contraparte e documento. Uma pessoa identificada não comprova qual título foi pago.
+4. Analise cada sugestão comparando valor, data, contraparte e documento. Uma pessoa identificada não comprova qual título foi pago. No cartão PIX, confira o nome do favorecido no extrato. Para sugerir um funcionário ou titular cadastrado, o ERP exige que o primeiro nome e outro termo do nome coincidam.
 5. Quando o mesmo prestador tiver contratos em várias obras, confira a obra, o contrato e a obrigação de cada pagamento. O vínculo existente do prestador identifica a pessoa quando seus dados concordam; não escolhe o contrato nem junta pagamentos. Dados de identidade divergentes exigem conferência.
 6. Confira também pendências de extratos arquivados antes de reabrir ou reimportar: arquivar não significa conciliar nem autoriza repetir um pagamento.
 7. Para uma saída da conta da empresa enviada ao caixa da obra, abra outras ações e escolha Transferência, depois Transferir para o caixa da obra. Para uma entrada que devolve dinheiro do caixa à empresa, use Registrar devolução do caixa da obra. Selecione o caixa e use Vincular ao caixa. Consulte a outra ponta em Ver no Caixa da obra.
