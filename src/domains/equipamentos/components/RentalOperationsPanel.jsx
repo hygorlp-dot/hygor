@@ -1,6 +1,8 @@
 import { contar } from "../../../design-system/copy.js";
+import { openReportPreview } from "../../../reports/report-preview.js";
+import { buildFieldEquipmentRows, fieldEquipmentChecklistHtml } from "../field-checklist.js";
 import { useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Banknote, ChevronLeft, ChevronRight, ChevronsUpDown, Gauge, Info, Plus, ReceiptText, RefreshCw, Search, SlidersHorizontal, Truck, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Banknote, ChevronLeft, ChevronRight, ChevronsUpDown, Gauge, Info, Plus, Printer, ReceiptText, RefreshCw, Search, SlidersHorizontal, Truck, X } from "lucide-react";
 import { Button } from "../../../design-system/primitives/Button.jsx";
 import { Input } from "../../../design-system/primitives/Input.jsx";
 import { Select } from "../../../design-system/primitives/Select.jsx";
@@ -85,6 +87,7 @@ export default function RentalOperationsPanel({
   const [menuRowId, setMenuRowId] = useState("");
   const [detailId, setDetailId] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [checklistError, setChecklistError] = useState("");
   const searchRef = useRef(null);
   const detailReturnRef = useRef(null);
   const ctx = { hoje, obraIdFixo };
@@ -116,11 +119,24 @@ export default function RentalOperationsPanel({
   if (error || computed.failure) {
     return <div className="ro"><ErrorState title="Não foi possível carregar as locações." description={error || "Os dados das locações vieram incompletos. Nada foi alterado."} action={<Button variant="secondary" onClick={retry}><RefreshCw size={14} aria-hidden="true" /> Tentar novamente</Button>} /></div>;
   }
-  if (!(data?.locacoesEquip || []).length) {
+  const hasRentals = Boolean(data?.locacoesEquip?.length);
+  if (!hasRentals && !(data?.obras || []).length) {
     return <div className="ro"><EmptyState title="Nenhuma locação cadastrada." description="Escolha um equipamento e uma obra para iniciar o controle de ocupação e cobrança." action={<Button onClick={onNovaLocacao}><Plus size={14} aria-hidden="true" /> Nova locação</Button>} /></div>;
   }
 
   const { periodo, all, context, options } = computed;
+  const checklistWork = (data?.obras || []).find(obra => String(obra.id) === view.filters.obraId);
+  const printChecklist = () => {
+    if (!checklistWork) { setChecklistError("Selecione uma obra para preparar o checklist."); return; }
+    setChecklistError("");
+    try {
+      const obra = options.obras.find(option => option.value === view.filters.obraId).label;
+      const rows = buildFieldEquipmentRows(data, all, view.filters.obraId, periodo, hoje);
+      openReportPreview(fieldEquipmentChecklistHtml({ obra, periodo, rows }));
+    } catch (failure) {
+      setChecklistError(failure.message || "Não foi possível preparar o checklist.");
+    }
+  };
   const results = buildRentalResults(context, view, PAGE_SIZE);
   const kpis = computeRentalKpis(data, context, periodo, view.filters);
   const scope = rentalScopeLabel(view, { periodo, options });
@@ -193,7 +209,7 @@ export default function RentalOperationsPanel({
             <Input label="De" type="date" value={periodo.inicio} max={periodo.fim} onChange={event => change({ periodState: { preset: PERIOD_PRESET.CUSTOM, inicio: event.target.value, fim: periodo.fim } })} />
             <Input label="Até" type="date" value={periodo.fim} min={periodo.inicio} onChange={event => change({ periodState: { preset: PERIOD_PRESET.CUSTOM, inicio: periodo.inicio, fim: event.target.value } })} />
           </>}
-          <Select label="Obra ou cliente" value={view.filters.obraId} disabled={Boolean(obraIdFixo)} onChange={event => patchFilters({ obraId: event.target.value })} options={obraIdFixo ? options.obras.filter(item => item.value === obraIdFixo) : options.obras} />
+          <Select label="Obra ou cliente" value={view.filters.obraId} disabled={Boolean(obraIdFixo)} onChange={event => { setChecklistError(""); patchFilters({ obraId: event.target.value }); }} options={obraIdFixo ? options.obras.filter(item => item.value === obraIdFixo) : options.obras} />
           <Select label="Cobrança" value={view.filters.cobranca} onChange={event => patchFilters({ cobranca: event.target.value })} options={options.cobranca} />
           <div className="ro-search">
             <Input ref={searchRef} label="Buscar" type="search" value={view.filters.busca} placeholder="Buscar equipamento, código, obra ou proprietário" onChange={event => patchFilters({ busca: event.target.value })} />
@@ -213,6 +229,10 @@ export default function RentalOperationsPanel({
           {chips.map(chip => <button key={chip.id} type="button" className="ro-chip" onClick={() => setView(current => clearFilterChip(current, chip.id, ctx))} aria-label={`Remover filtro ${chip.label}`}>{chip.label}<X size={12} aria-hidden="true" /></button>)}
           <Button variant="link" onClick={clearAll}>Limpar filtros</Button>
         </div>}
+        <div className="ro-actions">
+          <Button variant="secondary" onClick={printChecklist}><Printer size={14} aria-hidden="true" /> Imprimir checklist da obra</Button>
+        </div>
+        {checklistError && <p role="alert" className="arcd-dialog__error">{checklistError}</p>}
       </section>
 
       {/* 2. INDICADORES - do recorte (período + filtros), em todas as situações */}
@@ -273,9 +293,9 @@ export default function RentalOperationsPanel({
 
       {results.sorted.length === 0
         ? <EmptyState
-            title="Nenhuma locação encontrada para estes filtros."
-            description={nothingInContext ? "Ajuste o período ou limpe os filtros para ver outras locações." : `Há ${context.length} locação(ões) neste contexto em outras situações. Troque a aba acima ou limpe os filtros.`}
-            action={<Button variant="secondary" onClick={clearAll}>Limpar filtros</Button>} />
+            title={hasRentals ? "Nenhuma locação encontrada para estes filtros." : "Nenhuma locação cadastrada."}
+            description={!hasRentals ? "Escolha um equipamento e uma obra para iniciar o controle de ocupação e cobrança." : nothingInContext ? "Ajuste o período ou limpe os filtros para ver outras locações." : `Há ${context.length} locação(ões) neste contexto em outras situações. Troque a aba acima ou limpe os filtros.`}
+            action={hasRentals ? <Button variant="secondary" onClick={clearAll}>Limpar filtros</Button> : <Button onClick={onNovaLocacao}><Plus size={14} aria-hidden="true" /> Nova locação</Button>} />
         : <>
           <div className="ro-table-wrap" role="region" aria-label="Tabela de locações de equipamentos" tabIndex={0}>
             <table className="arcd-data-table__table ro-table">
