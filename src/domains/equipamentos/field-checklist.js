@@ -121,12 +121,12 @@ function checklistTable(works, catalog) {
     if (key && Number.isFinite(quantity)) equipmentByName.get(key).total += Math.max(1, quantity);
   }
   const equipment = [...equipmentByName.values()].sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { numeric: true }));
-  const workCells = "<td></td>".repeat(works.length);
+  const workCells = "<td></td>".repeat(works.length + 1);
   const line = row => `<tr><th scope="row">${row ? `${escapeHtml(row.name)}<small>${escapeHtml(row.measure)}</small>` : ""}</th>
     <td class="fleet-total">${row ? row.total.toLocaleString("pt-BR") : ""}</td>${workCells}</tr>`;
   const headings = works.map(work => `<th scope="col">${escapeHtml(work.label)}</th>`).join("");
-  return `<table aria-label="Controle manual de equipamentos"><colgroup><col class="equipment-col"><col class="total-col">${works.map(() => "<col>").join("")}</colgroup>
-    <thead><tr><th scope="col">Equipamento</th><th scope="col" class="fleet-total">Total na frota</th>${headings}</tr></thead>
+  return `<table aria-label="Controle manual de equipamentos"><colgroup><col class="equipment-col"><col class="total-col">${"<col>".repeat(works.length + 1)}</colgroup>
+    <thead><tr><th scope="col">Equipamento</th><th scope="col" class="fleet-total">Total na frota</th>${headings}<th scope="col">Outra obra<span class="extra-work-name" aria-hidden="true"></span></th></tr></thead>
     <tbody>${equipment.map(line).join("")}${Array.from({ length: 3 }, () => line()).join("")}</tbody></table>
     <div class="checklist-footer">
       <div class="maintenance"><strong>Manutenção</strong><span aria-hidden="true"></span></div>
@@ -151,6 +151,7 @@ export function fieldEquipmentChecklistHtml({ works, periodo, catalog = [] }) {
       .field-checklist table{width:calc(100% - 1px);table-layout:fixed;border-collapse:collapse;margin-block:4mm}
       .field-checklist .equipment-col{width:30%}
       .field-checklist .total-col{width:6%}
+      .field-checklist .extra-work-name{display:block;min-height:2mm;border-block-end:1px solid currentColor}
       body.field-checklist[data-marcell-report] :is(th,td){border:1px solid currentColor!important;text-align:start;padding:2mm;overflow-wrap:anywhere;font-size:11.5px!important}
       body.field-checklist[data-marcell-report] .fleet-total{text-align:end;font-variant-numeric:tabular-nums}
       body.field-checklist[data-marcell-report] tbody th{background:Canvas!important;color:CanvasText!important;font-weight:400!important}

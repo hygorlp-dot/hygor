@@ -39,8 +39,8 @@ test("mantém até sete obras na mesma tabela com todos os campos para preencher
   }));
   const seven = fieldEquipmentChecklistHtml({ works: works.slice(0, 7), periodo });
   expect(seven.match(/<thead>/g)).toHaveLength(1);
-  expect(seven.match(/<th scope="col"/g)).toHaveLength(9);
-  expect(seven.match(/<td><\/td>/g)).toHaveLength(28);
+  expect(seven.match(/<th scope="col"/g)).toHaveLength(10);
+  expect(seven.match(/<td><\/td>/g)).toHaveLength(32);
   expect(fieldEquipmentChecklistHtml({ works, periodo }).match(/<thead>/g)).toHaveLength(2);
 });
 
@@ -63,6 +63,6 @@ test("agrupa ferramentas equivalentes e inclui a frota ativa sem vínculos", () 
   expect(html.match(/Vibrador<small>/g)).toHaveLength(1);
   expect(html).toContain("Compactador<small>");
   expect(html).not.toContain("Equipamento inativo");
-  expect(html).toMatch(/Riscadeira<small>Dias trabalhados<\/small><\/th>\s*<td class="fleet-total">5<\/td><td><\/td><td><\/td>/);
-  expect(html.match(/<td><\/td>/g)).toHaveLength(12);
+  expect(html).toMatch(/Riscadeira<small>Dias trabalhados<\/small><\/th>\s*<td class="fleet-total">5<\/td><td><\/td><td><\/td><td><\/td>/);
+  expect(html.match(/<td><\/td>/g)).toHaveLength(18);
 });

@@ -107,7 +107,8 @@ test("imprime checklist de obra externa com medidas e campos manuais", async ({p
   await expect(table.getByRole("columnheader",{name:/Obra de exemplo/})).toBeVisible();
   await expect(table.getByRole("columnheader",{name:/Oásis Home Park/})).toBeVisible();
   await expect(table.getByRole("columnheader",{name:"Total na frota"})).toBeVisible();
-  await expect(table.getByRole("columnheader")).toHaveCount(4);
+  await expect(table.getByRole("columnheader",{name:"Outra obra"})).toBeVisible();
+  await expect(table.getByRole("columnheader")).toHaveCount(5);
   await expect(table.getByText("Furos executados",{exact:false})).toBeVisible();
   await expect(table.getByText("Quantidade de andaimes",{exact:false}).first()).toBeVisible();
   await expect(table.getByText("Dias trabalhados",{exact:false}).first()).toBeVisible();
