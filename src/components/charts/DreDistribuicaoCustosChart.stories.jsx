@@ -1,11 +1,13 @@
 import DreDistribuicaoCustosChart from "./DreDistribuicaoCustosChart.jsx";
 
 const dre = {
-  laborCost: 340000,
-  benefitCost: 95000,
-  tercCost: 210000,
-  rescTotal: 18000,
-  outrasTotal: 42000,
+  totalCustos: 15737.43,
+  costCompositionCents: {
+    labor: 540000,
+    company: 737743,
+    maintenance: 20000,
+    otherWork: 276000,
+  },
 };
 
 export default { title: "Gráficos/DreDistribuicaoCustosChart", component: DreDistribuicaoCustosChart, tags: ["autodocs"], args: { dre } };

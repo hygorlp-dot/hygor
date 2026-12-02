@@ -17,7 +17,7 @@ exports[`regressão visual leve (estrutura DOM) das telas de gráfico > DreDistr
   "circles": 0,
   "hasSvg": true,
   "lines": 0,
-  "paths": 5,
+  "paths": 4,
   "rects": 1,
   "svgCount": 1,
   "texts": 0,
@@ -38,10 +38,10 @@ exports[`regressão visual leve (estrutura DOM) das telas de gráfico > DreEmpre
 
 exports[`regressão visual leve (estrutura DOM) das telas de gráfico > DreFaturamentoResultadoChart 1`] = `
 {
-  "circles": 0,
+  "circles": 6,
   "hasSvg": true,
-  "lines": 2,
-  "paths": 18,
+  "lines": 3,
+  "paths": 13,
   "rects": 1,
   "svgCount": 1,
   "texts": 2,

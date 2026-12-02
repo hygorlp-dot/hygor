@@ -1,25 +1,65 @@
-// Extraído de src/LegacyApp.jsx (26/08/2026, Onda 4 do raio-X, item 12)
-// para virar seu próprio chunk lazy - ver LazyDreFaturamentoResultadoChart
-// no ponto de uso em LegacyApp.jsx.
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useState } from "react";
+import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ArcdChartTooltip, ChartPanel } from "../../legacy/ui.jsx";
-import { C } from "../../legacy/palette.js";
 import { compactNumber, fmt } from "../../legacy/format.js";
+import { Select } from "../../design-system/primitives/Select.jsx";
+import { DataTable } from "../../design-system/data/DataTable.jsx";
+import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
 
-export default function DreFaturamentoResultadoChart({ hist }) {
+const modes = {
+  competence:{
+    title:"Evolução do resultado",
+    description:"Faturamento, custos e lucro por competência.",
+    series:[
+      {key:"faturamento",label:"Faturamento apurado",color:"var(--arcd-chart-1)"},
+      {key:"totalCustos",label:"Custos",color:"var(--arcd-chart-2)"},
+      {key:"lucroBruto",label:"Lucro bruto",color:"var(--arcd-chart-3)"},
+    ],
+  },
+  cash:{
+    title:"Fluxo de caixa por mês",
+    description:"Entradas, saídas e saldo do mês, pela data da movimentação.",
+    series:[
+      {key:"entradasCaixa",label:"Entradas de caixa",color:"var(--arcd-chart-1)"},
+      {key:"saidasCaixa",label:"Saídas de caixa",color:"var(--arcd-chart-2)"},
+      {key:"saldoCaixa",label:"Saldo do mês",color:"var(--arcd-chart-3)"},
+    ],
+  },
+};
+const options=[{value:"competence",label:"Competência"},{value:"cash",label:"Caixa"}];
+const amount = value => Number.isFinite(value)?fmt(value):"—";
+
+export default function DreFaturamentoResultadoChart({ hist, comparisonScope="consolidado" }) {
+  const [mode,setMode]=useState("competence");
+  const {title,description,series}=modes[mode];
+  const [first,second,result]=series;
+  const rentalNote=mode==="competence"&&comparisonScope==="consolidado"
+    ? " O faturamento do consolidado inclui valores apurados dos contratos de locação." : "";
+  const columns=[{key:"mes",header:"Mês",sortable:false,hideable:false},
+    ...series.map(item=>({key:item.key,header:item.label,align:"end",sortable:false,hideable:false,
+      render:row=>amount(row[item.key])}))];
+  const hasData=hist.some(row=>series.some(item=>Number.isFinite(row[item.key])&&row[item.key]!==0));
   return (
-    <ChartPanel eyebrow="Desempenho financeiro" title="Evolução de faturamento e resultado" subtitle="Comparativo móvel dos últimos seis meses." height={220} legend={[{label:"Faturamento",color:"var(--arcd-chart-1)"},{label:"Recebido",color:"var(--arcd-chart-2)"},{label:"Lucro bruto",color:"var(--arcd-chart-3)"}]}>
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={hist} barSize={15} barGap={3}>
-          <CartesianGrid stroke={C.line} strokeDasharray="3 5" vertical={false}/>
-          <XAxis dataKey="mes" axisLine={false} tickLine={false} tick={{fill:C.muted,fontSize:"var(--arcd-type-caption)"}}/>
-          <YAxis axisLine={false} tickLine={false} tick={{fill:C.muted,fontSize:"var(--arcd-type-caption)"}} tickFormatter={compactNumber}/>
-          <Tooltip cursor={{fill:`${C.yellow}0A`}} content={<ArcdChartTooltip formatter={v=>fmt(v)}/>}/>
-          <Bar dataKey="faturamento" name="Faturamento" className="arcd-serie-1" fill="var(--arcd-chart-1)" radius={[5,5,1,1]} isAnimationActive={false}/>
-          <Bar dataKey="recebido" name="Recebido" className="arcd-serie-2" fill="var(--arcd-chart-2)" radius={[5,5,1,1]} isAnimationActive={false}/>
-          <Bar dataKey="lucroBruto" name="Lucro bruto" className="arcd-serie-3" fill="var(--arcd-chart-3)" radius={[5,5,1,1]} isAnimationActive={false}/>
-        </BarChart>
-      </ResponsiveContainer>
-    </ChartPanel>
+    <div className="grid min-w-0 gap-2">
+      <ChartPanel title={title} subtitle={`${description}${rentalNote} Seis meses civis até ${hist.at(-1)?.mes||"o mês selecionado"}.`}
+        height={hasData?245:"auto"}
+        action={<Select label="Leitura do gráfico" options={options} value={mode} onChange={event=>setMode(event.target.value)}/>}
+        legend={hasData?series:[]}>
+        {hasData?<ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={hist} margin={{left:4,right:12,bottom:4,top:8}} accessibilityLayer barGap={4} maxBarSize={26}>
+            <CartesianGrid stroke="var(--arcd-border-subtle)" strokeDasharray="3 5" vertical={false}/>
+            <XAxis dataKey="mes" axisLine={false} tickLine={false} tick={{fill:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-caption)"}}/>
+            <YAxis width={55} axisLine={false} tickLine={false} tick={{fill:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-caption)"}} tickFormatter={compactNumber}/>
+            <ReferenceLine y={0} stroke="var(--arcd-border-strong)"/>
+            <Tooltip content={<ArcdChartTooltip formatter={amount}/>}/>
+            {[first,second].map(item=><Bar key={item.key} dataKey={item.key} name={item.label} fill={item.color} radius={[4,4,0,0]} isAnimationActive={false}/>)}
+            <Line dataKey={result.key} name={result.label} stroke={result.color} strokeWidth={2} dot={{r:3}} isAnimationActive={false}/>
+          </ComposedChart>
+        </ResponsiveContainer>:<p role="status">Sem valores nesta leitura do período.</p>}
+      </ChartPanel>
+      {hist.length>0&&<TaskDisclosure summary="Ver valores mês a mês">
+        <DataTable data={hist} columns={columns} rowKey="mes" pagination={{pageSize:6}}/>
+      </TaskDisclosure>}
+    </div>
   );
 }

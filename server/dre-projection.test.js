@@ -1,6 +1,22 @@
 import {describe,expect,it} from "vitest";
 import {buildDreProjectionRows,buildRequestedDreProjectionRows} from "./dre-projection.js";
 
+it("projeta as despesas da empresa e a manutenção em centavos, sem duplicar custos da obra",()=>{
+  const data={
+    obras:[{id:"work",name:"Obra"}],
+    equipamentos:[{id:"fleet",nome:"Equipamento",tarifas:{dia:100},proprietarioId:"owner"}],
+    locacoesEquip:[{id:"rental",equipamentoId:"fleet",inicio:"2026-12-01",fim:"2026-12-01",quantidade:1,status:"ativa"}],
+    manutencoesEquip:[{id:"maintenance",equipamentoId:"fleet",data:"2026-12-01",custo:200.11}],
+    despesasEmpresa:[{id:"expense",categoria:"contabilidade",competencia:"2026-12",valor:7377.43},
+      {id:"reversal",categoria:"contabilidade",competencia:"2026-12",valor:-30}],
+    outrasDesp:[{id:"work-expense",obraId:"work",competencia:"2026-12",valor:160.07}],
+  };
+  const [result]=buildRequestedDreProjectionRows(data,[{year:2026,month:11,scope:"empresa"}]);
+  expect(result.payload.costCompositionCents).toMatchObject({company:734743,maintenance:20011,rentalOwners:10000,otherWork:16007});
+  expect(Object.values(result.payload.costCompositionCents).reduce((total,cents)=>total+cents,0)).toBe(780761);
+  expect(result.payload).toMatchObject({totalCustos:7807.61,entradasCaixa:0,saidasCaixa:0});
+});
+
 it("separa a locação calculada da MRC no corte de novembro sem mover o caixa",()=>{
   const transfer={status:"active",role:"destination",sourceCompanyId:"arcd",destinationCompanyId:"mrc"};
   const data={

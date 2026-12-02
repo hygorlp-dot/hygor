@@ -1629,7 +1629,10 @@ Selecione a obra e a competência desejada.
 5. Confira Recorte deste DRE para identificar a obra, o mês e a apuração exibidos. Em Resumo por obra, use Pesquisar obra no resumo do DRE. A busca e a página não mudam os indicadores consolidados nem o relatório exportado.
 6. Se aparecer Cálculo local da obra, os valores foram calculados com os dados disponíveis no app. Use Tentar novamente. DRE PDF fica indisponível até o razão financeiro retornar o demonstrativo da obra e do período selecionados.
 7. Em Gráficos do consolidado da MRC, os valores calculados pelos contratos de locação começam em novembro de 2026. Para consultar os contratos anteriores, selecione ARCD e abra o histórico de locações em Equipamentos e locações. O recorte preserva os lançamentos e recebimentos registrados no ERP.
-8. No celular, abra Demonstrativo consolidado completo para consultar todas as linhas do resultado. Os indicadores permanecem disponíveis; recolher o demonstrativo apenas organiza a leitura.
+8. Em Gráficos do consolidado, consulte Distribuição de custos. O valor no cabeçalho é o Total custos do demonstrativo e a legenda mostra cada grupo em reais e centavos, incluindo Despesas da empresa, Manutenção de equipamentos e Repasses de locação. Se um grupo tiver saldo negativo por estorno, confira os valores na legenda.
+9. No gráfico do consolidado ou da obra, use Leitura do gráfico para alternar entre Competência e Caixa. Em Competência, confira faturamento apurado, custos e lucro bruto. Em Caixa, confira entradas, saídas e saldo pela data dos movimentos. O gráfico mostra seis meses civis até o mês selecionado. Use Ver valores mês a mês para ler os valores exatos.
+10. Em Resultado por obra, comece pelas obras com menor lucro bruto no período. Confira Custos, A receber e Avanço físico atual. O avanço mostra a posição acumulada mais recente da obra, mesmo ao consultar um período anterior. Sem medição indica que não há avanço disponível. Abra o nome da obra para ver o demonstrativo e os gráficos dela. Use Detalhes das obras para consultar a lista com busca.
+11. No celular, abra Demonstrativo consolidado completo para consultar todas as linhas do resultado. Os indicadores permanecem disponíveis; recolher o demonstrativo apenas organiza a leitura.
 
 ### Como conferir se deu certo
 

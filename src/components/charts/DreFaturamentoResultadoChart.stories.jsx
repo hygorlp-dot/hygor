@@ -7,7 +7,7 @@ const hist = [
   { mes: "Jun", faturamento: 910000, recebido: 880000, lucroBruto: 244000 },
   { mes: "Jul", faturamento: 940000, recebido: 902000, lucroBruto: 258000 },
   { mes: "Ago", faturamento: 972000, recebido: 915000, lucroBruto: 271000 },
-];
+].map(row=>({...row,totalCustos:row.faturamento-row.lucroBruto,entradasCaixa:row.recebido,saidasCaixa:725000,saldoCaixa:row.recebido-725000}));
 
 export default { title: "Gráficos/DreFaturamentoResultadoChart", component: DreFaturamentoResultadoChart, tags: ["autodocs"], args: { hist } };
 export const Default = {};

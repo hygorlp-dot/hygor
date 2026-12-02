@@ -15,6 +15,11 @@ import {
   fromCents,
 } from "../financeiro/ledger.js";
 
+const workCostGroup = {
+  mao_obra:"labor", beneficios:"benefits", terceirizado:"thirdParty",
+  rescisao:"severance", equipamento:"equipment",
+};
+
 export const calculateContractProjection = (work, laborCost, extraCosts = {}) => {
   const contractType = work?.contractType || "fixed_labor";
   // Contrato vigente = original + aditivos aprovados (Onda 4.1).
@@ -257,6 +262,21 @@ export const createDreCalculations = ({
     const resultadoConsolidado = resultadoObras + resultadoCorporativo + resultadoEquipamentosExternos - eliminacoesInternas;
     const faturamento = sum("faturamento") + fromCents(corporateRevenueCents) + equipmentRevenue;
     const totalCustos = sum("totalCustos") + fromCents(corporateCostCents) + equipmentCost;
+    const costCompositionCents = {
+      company:corporateCostCents,
+      maintenance:toCents(equipment.manut),
+      rentalOwners:toCents(equipment.custoDono),
+      equipment:toCents(equipmentCost)-toCents(equipment.manut)-toCents(equipment.custoDono),
+    };
+    for(const {dreEvents} of rows){
+      for(const event of dreEvents){
+        if(event.effect!=="cost"&&event.effect!=="cost_reversal")continue;
+        const group=event.sourceType==="nota_fiscal"?"materials":
+          Object.hasOwn(workCostGroup,event.category)?workCostGroup[event.category]:"otherWork";
+        const amount=event.effect==="cost"?event.amountCents:-event.amountCents;
+        costCompositionCents[group]=(costCompositionCents[group]||0)+amount;
+      }
+    }
     const cash = selectCashFlow(ledger, { startDate:ctx.per0, endDate:ctx.perF, includeCorporate:true });
     const cashAccumulated = selectCashFlow(ledger, { endDate:ctx.perF, includeCorporate:true });
     const receivable = selectAccountsReceivable(ledger, { asOfDate:ctx.perF, includeCorporate:true });
@@ -288,7 +308,7 @@ export const createDreCalculations = ({
       equipRepasseTerceiros:Number(equipment.custoDono||0),
       equipManutencao:Number(equipment.manut||0),
       equipCustoEmpresa:equipmentCost, equipLucro:resultadoEquipamentosExternos,
-      totalCustos, lucroBruto:resultadoConsolidado, saldoCaixa:entradasCaixa-saidasCaixa,
+      totalCustos, costCompositionCents, lucroBruto:resultadoConsolidado, saldoCaixa:entradasCaixa-saidasCaixa,
       faturadoAcum:sum("faturadoAcum"), recebidoAcum:cashAccumulated.cashIn, backlog:sum("backlog"),
       margemBruta:faturamento?resultadoConsolidado/faturamento*100:0,
       margemCaixa:entradasCaixa?(entradasCaixa-saidasCaixa)/entradasCaixa*100:0,

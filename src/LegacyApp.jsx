@@ -201,6 +201,7 @@ const LazyFinanceiroCharts = lazy(() => import("./components/charts/FinanceiroCh
 const LazyDreEmpresaHistoricoChart = lazy(() => import("./components/charts/DreEmpresaHistoricoChart.jsx"));
 const LazyDreFaturamentoResultadoChart = lazy(() => import("./components/charts/DreFaturamentoResultadoChart.jsx"));
 const LazyDreDistribuicaoCustosChart = lazy(() => import("./components/charts/DreDistribuicaoCustosChart.jsx"));
+const LazyDreWorkPortfolio = lazy(() => import("./components/charts/DreWorkPortfolio.jsx"));
 const LazyDreMargemChart = lazy(() => import("./components/charts/DreMargemChart.jsx"));
 import {
   STATUS_PEDIDO, statusPedido, totalPedido, recebidoPedido,
@@ -212,7 +213,7 @@ import { mapaDaCotacao } from "./domains/compras/quote-map";
 import { casarItensNota, divergenciasDoItem, fornecedorPorDocumento, lerXmlNfe, sugerirPedidosParaNota } from "./domains/compras/nfe-xml";
 import { pedidosComItensAtrasados } from "./domains/compras/delivery-schedule";
 import { supplierOrderEvidence, supplierQuoteSamples } from "./domains/compras/supplier-ranking-evidence.js";
-import { calculateContractProjection } from "./domains/dre/calculations";
+import { avancoFisicoOficial, calculateContractProjection } from "./domains/dre/calculations";
 import { PROJECT_EXPENSE_ROLES } from "./domains/financeiro/expense-commands.js";
 import { DEFAULT_WORK_EXPENSE_CATEGORIES, workExpenseCategories } from "./domains/dre/work-expense-categories.js";
 import { suggestClassificationRule } from "./domains/conciliacao/classification-rules.js";
@@ -3037,6 +3038,9 @@ function DRELegado({ data, showToast, currentUser=null, obraIdFixo="", dispatchC
   const dre = useMemo(()=>aplicarRazao(dreLegado,razaoDRE.consolidado),[dreLegado,razaoDRE.consolidado]);
   const [dreWorkSearch,setDreWorkSearch]=useSessionState('workSearch','');
   const dreWorksPage=useRecordPage('dre',dre.obras.filter(o=>String(o.obra?.name||'').toLocaleLowerCase('pt-BR').includes(dreWorkSearch.trim().toLocaleLowerCase('pt-BR'))),JSON.stringify([year,month,periodoDRE,dreWorkSearch]));
+  const drePortfolio=useMemo(()=>dre.obras.map(row=>({
+    ...row,physicalProgress:row.obra?.id?avancoFisicoOficial(data,row.obra.id):null,
+  })),[data,dre.obras]);
   const dreObra = useMemo(()=>razaoObraDisponivel
     ? {...dreObraLegado,...relatorioObra.current,fonteFinanceira:"razao_canonico"}
     : dreObraLegado,[dreObraLegado,relatorioObra,razaoObraDisponivel]);
@@ -3054,6 +3058,8 @@ function DRELegado({ data, showToast, currentUser=null, obraIdFixo="", dispatchC
     const linha=razaoDRE.obra?.source==="canonical_ledger"&&razaoDRE.obra.history?.[i]
       ? {...base,...razaoDRE.obra.history[i]} : base;
     return {mes:`${monthName(d.getMonth())}/${String(d.getFullYear()).slice(2)}`,faturamento:linha.faturamento,
+      totalCustos:linha.totalCustos,lucroBruto:linha.lucroBruto,
+      entradasCaixa:linha.entradasCaixa,saidasCaixa:linha.saidasCaixa,saldoCaixa:linha.saldoCaixa,
       recebido:linha.recebido,custos:linha.totalCustos,maoDeObra:linha.moData.laborCost+linha.moData.benefitCost,
       lucro:linha.lucroBruto,margem:linha.margemBruta};
   }),[data,obraFinanceiraId,year,month,razaoDRE.obra]);
@@ -3462,12 +3468,17 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
     setView(proximaVisao);
     if (proximaVisao === "historico") setPeriodoDRE("mes");
   };
+  const abrirDreDaObra = id => {
+    setSelObra(id);
+    mudarVisaoDRE("obra");
+    requestAnimationFrame(()=>dreControls.current?.querySelector('select[aria-label="Obra em análise"]')?.focus());
+  };
   const dreViews=[
     ["consolidado","Consolidado","Visão geral de todas as obras"],
     ["obra","Por obra","Detalhamento individual"],
     ["historico","Evolução mensal","Comparativo dos últimos meses"],
   ];
-  const dreWorkSelector=<Sel label="Obra em análise" value={selObra} onChange={setSelObra} options={data.obras.map(o=>({v:o.id,l:o.name}))}/>;
+  const dreWorkSelector=<Sel label="Obra em análise" aria-label="Obra em análise" value={selObra} onChange={setSelObra} options={data.obras.map(o=>({v:o.id,l:o.name}))}/>;
   const despesasVisiveis=(data.outrasDesp||[]).filter(d=>
     d.competencia===`${year}-${String(month+1).padStart(2,"0")}`&&
     (!(obraIdFixo||view==="obra")||d.obraId===obraFinanceiraId));
@@ -3528,7 +3539,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
         {[
           ["faturamento","Faturamento",  dreResumo.faturamento,  `${period}`],
           ["recebido","Recebido",     dreResumo.recebido,     `a receber: ${fmt(dreResumo.aReceber)}`],
-          ["custos","Total de custos", dreResumo.totalCustos,  `MO + terceiros + outros`],
+          ["custos","Total de custos", dreResumo.totalCustos,  "Custos por competência"],
           ["lucro","Lucro bruto",  dreResumo.lucroBruto,   `margem ${dreMargin(dreResumo.faturamento,dreResumo.margemBruta)}`],
         ].map(([k,l,v,s])=>(
           <button type="button" className="dre-kpi-card" key={l} onClick={()=>{setDetalheKpi(k);setFiltroDetalhe({busca:"",categoria:"todos",obra:"todas",ordem:"data_desc"});}}>
@@ -3542,7 +3553,16 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
       {/*  VIEW: CONSOLIDADO  */}
       {view==="consolidado"&&(
         <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)"}}>
-          <TaskDisclosure summary="Demonstrativo consolidado completo" defaultOpen={isDesktop}><div style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",overflow:"hidden"}}>
+          <TaskDisclosure summary="Gráficos do consolidado" defaultOpen>
+            <Suspense fallback={<LoadingState label="gráficos"/>}>
+              <LazyDreFaturamentoResultadoChart hist={hist}/>
+              <LazyDreDistribuicaoCustosChart dre={dre}/>
+            </Suspense>
+          </TaskDisclosure>
+          <Suspense fallback={<LoadingState label="resultado por obra"/>}>
+            <LazyDreWorkPortfolio works={drePortfolio} period={period} onOpenWork={abrirDreDaObra}/>
+          </Suspense>
+          <TaskDisclosure summary="Demonstrativo consolidado completo"><div style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",overflow:"hidden"}}>
             <div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",background:`${C.green}10`,borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`}}>
               <p style={{fontFamily:"var(--arcd-font-sans)",fontWeight:600,fontSize:"var(--arcd-type-card-title)",color:C.green,textTransform:"uppercase"}}>DRE Consolidado - {period}</p>
             </div>
@@ -3569,39 +3589,30 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
           </div>
 
           </TaskDisclosure>
-          <TaskDisclosure summary="Gráficos do consolidado" defaultOpen={isDesktop}>
-          {/* Gráfico: Faturamento vs Lucro 6 meses */}
-          <Suspense fallback={<LoadingState label="gráfico"/>}>
-            <LazyDreFaturamentoResultadoChart hist={hist}/>
-          </Suspense>
-
-          {/* Distribuição de custos */}
-          <Suspense fallback={<LoadingState label="gráfico"/>}>
-            <LazyDreDistribuicaoCustosChart dre={dre}/>
-          </Suspense>
-
-          </TaskDisclosure>
-          {/* Por obra compact */}
+          <TaskDisclosure summary="Detalhes das obras">
           <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-text-secondary)",textTransform:"uppercase",letterSpacing:1}}>Resumo por obra</p>
           <Inp label="Pesquisar obra no resumo do DRE" value={dreWorkSearch} onChange={setDreWorkSearch}/>
           <ScopeNote title="Resumo por obra">A busca e a paginação não alteram os totais consolidados nem o relatório exportado.</ScopeNote>
           <RecordListPagination pagination={dreWorksPage} label="obras no DRE"/>
           {dreWorksPage.rows.map(o=>isDesktop?renderObraDRE(o,true):o.obra&&
-            <RecordAction key={o.obra.id} className="w-full" aria-label={`Abrir DRE de ${o.obra.name}`} onClick={()=>{
-              setSelObra(o.obra.id);mudarVisaoDRE("obra");
-              requestAnimationFrame(()=>dreControls.current?.querySelector("select")?.focus());
-            }}>
+            <RecordAction key={o.obra.id} className="w-full" aria-label={`Abrir DRE de ${o.obra.name}`} onClick={()=>abrirDreDaObra(o.obra.id)}>
               <span className="grid gap-1">
                 <strong>{o.obra.name}</strong>
                 <span>Lucro bruto {fmt(o.lucroBruto)} · Margem {dreMargin(o.faturamento,o.margemBruta)}</span>
               </span>
             </RecordAction>)}
+          </TaskDisclosure>
         </div>
       )}
 
       {/*  VIEW: POR OBRA  */}
       {view==="obra"&&(
         <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
+          <TaskDisclosure summary="Gráficos da obra" defaultOpen>
+            <Suspense fallback={<LoadingState label="gráficos da obra"/>}>
+              <LazyDreFaturamentoResultadoChart key={obraFinanceiraId} hist={histObra} comparisonScope="obra"/>
+            </Suspense>
+          </TaskDisclosure>
           {!isDesktop&&<TaskDisclosure summary="Demonstrativo da obra">{renderObraDRE(dreObra,false)}</TaskDisclosure>}
           <TaskDisclosure enabled={!isDesktop} summary="Avaliação do CFO">
           <section className="dre-ai-full-report" style={{marginTop:0}}>
@@ -3636,6 +3647,9 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
       {/*  VIEW: HISTÓRICO  */}
       {view==="historico"&&(
         <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
+          <Suspense fallback={<LoadingState label="gráfico mensal"/>}>
+            <LazyDreFaturamentoResultadoChart hist={hist}/>
+          </Suspense>
           <div style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",overflow:"hidden"}}>
             <div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr 1fr",gap:"var(--arcd-space-1)"}}>
               {["Mês","Faturamento","Recebido","Lucro","Margem"].map(h=>(

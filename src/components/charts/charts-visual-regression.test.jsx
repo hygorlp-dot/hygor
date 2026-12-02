@@ -117,11 +117,34 @@ describe("regressão visual leve (estrutura DOM) das telas de gráfico", () => {
   it("DreDistribuicaoCustosChart", async () => {
     const container = await renderSettled(<DreDistribuicaoCustosChart {...dreDistribuicaoMeta.args} />);
     expect(summarizeChart(container)).toMatchSnapshot();
+    expect(container.textContent).toMatch(/Despesas da empresa · R\$\s*7\.377,43/);
+    expect(container.textContent).toMatch(/Manutenção de equipamentos · R\$\s*200,00/);
+    expect(container.textContent).toMatch(/Total de custos do consolidado · R\$\s*15\.737,43/);
+  });
+
+  it("mostra os estornos com sinal na composição de custos",async()=>{
+    const container=await renderSettled(<DreDistribuicaoCustosChart dre={{
+      totalCustos:120.55,costCompositionCents:{company:14055,maintenance:-2000},
+    }}/>);
+    expect(summarizeChart(container).hasSvg).toBe(false);
+    expect(container.textContent).toMatch(/incluem estornos/);
+    expect(container.textContent).toMatch(/Manutenção de equipamentos · -R\$\s*20,00/);
   });
 
   it("DreFaturamentoResultadoChart", async () => {
     const container = await renderSettled(<DreFaturamentoResultadoChart {...dreFaturamentoMeta.args} />);
     expect(summarizeChart(container)).toMatchSnapshot();
+    expect(container.textContent).toContain("Faturamento apurado");
+    expect(container.textContent).not.toContain("Saídas de caixa");
+    const select=container.querySelector("select");
+    await act(async()=>{
+      select.value="cash";
+      select.dispatchEvent(new Event("change",{bubbles:true}));
+    });
+    expect(container.textContent).toContain("Entradas de caixa");
+    expect(container.textContent).toContain("Saídas de caixa");
+    expect(container.textContent).toContain("Ver valores mês a mês");
+    expect(container.textContent).not.toContain("Faturamento apurado");
   });
 
   it("DreMargemChart", async () => {

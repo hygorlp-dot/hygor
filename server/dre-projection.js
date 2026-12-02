@@ -183,7 +183,7 @@ const companyDre = (data,year,month,engine=calculations,includeMemorial=false) =
 };
 
 const numericProjection = value => Object.fromEntries(Object.entries(value)
-  .filter(([key,item])=>typeof item==="number"||["ym","periodo","per0","perF","moData"].includes(key))
+  .filter(([key,item])=>typeof item==="number"||["ym","periodo","per0","perF","moData","costCompositionCents"].includes(key))
   .map(([key,item])=>[
     key,
     key==="moData"
