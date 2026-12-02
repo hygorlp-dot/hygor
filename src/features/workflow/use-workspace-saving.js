@@ -6,6 +6,7 @@ import { createSaveQueue, SAVE_QUEUE_STATE } from "../../domains/sync/save-queue
 import { snapshotJournal, recoveryTab, snapshotChanges } from "../../domains/sync/snapshot-journal.js";
 import { reconcileOptimisticSnapshot } from "../../domains/sync/optimistic-merge.js";
 import { isServerRejection, rejectedSections } from "../../domains/sync/rejected-save.js";
+import { EQUIPMENT_PERSISTENCE_FIELDS } from "../../domains/equipamentos/persistence-fields.js";
 
 /** @typedef {import("../../domains/sync/snapshot-journal.js").Snapshot} Snapshot */
 /** @typedef {import("../../domains/sync/snapshot-journal.js").RecoveryUser} RecoveryUser */
@@ -117,8 +118,9 @@ export function useWorkspaceSaving({initialData,data,setData,currentUser,showToa
           const confirmado=baseServidorRef.current;
           const secoes=rejectedSections(confirmado,pending);
           setTimeout(()=>{
+            if(saveQueueRef.current?.getFailure()!==result)return;
             saveQueueRef.current?.discard({keepJournal:true});
-            replaceLocalSnapshot(confirmado);
+            replaceLocalSnapshot(baseServidorRef.current);
             setEdicaoRecusada({motivo:result?.reason||/** @type {string|Error|undefined} */ (result?.error)||"O servidor recusou a alteração.",secoes,em:new Date()});
           },0);
           showToast(`Alteração não salva e desfeita: ${result?.reason||"recusada pelo servidor"}`,"error");
@@ -328,6 +330,21 @@ export function useWorkspaceSaving({initialData,data,setData,currentUser,showToa
 
   const isProtectingEdits = () => protectingEditsRef.current > 0;
   const hasMemoryEdits = () => memoryEditsRef.current.size > 0;
+  const parkEquipmentFailure = useCallback(async () => {
+    const queue=saveQueueRef.current;
+    const base=baseServidorRef.current;
+    if(!queue||!base)return false;
+    const parked=await queue.parkProtectedFailure(snapshot=>{
+      if(leavingSessionRef.current||saveQueueRef.current!==queue||baseServidorRef.current!==base)return false;
+      const sections=rejectedSections(base,snapshot);
+      return sections.length>0&&sections.every(section=>EQUIPMENT_PERSISTENCE_FIELDS.includes(section));
+    });
+    if(!parked)return false;
+    replaceLocalSnapshot(base);
+    setRecoveryAvailable(true);
+    setRecoveryRevision(version=>version+1);
+    return true;
+  },[replaceLocalSnapshot]);
   const resetSaveSession = () => {
     saveQueueRef.current?.destroy();
     saveQueueRef.current = null;
@@ -342,7 +359,7 @@ export function useWorkspaceSaving({initialData,data,setData,currentUser,showToa
     leavingSessionRef,recoveryUserRef,recoveryAvailable,conflito,
     ultimaSync,setUltimaSync,estadoSalvar,setEstadoSalvar,edicaoRecusada,setEdicaoRecusada,
     baseServidorRef,dataAtualRef,ultimoDataRef,saveQueueRef,update,
-    isProtectingEdits,hasMemoryEdits,resetSaveSession,
+    isProtectingEdits,hasMemoryEdits,resetSaveSession,parkEquipmentFailure,
     abrirRecuperacao,descartarMinhaVersao,atualizarPainelTV,
     recoveryContext:{
       visible:recoveryAvailable&&!recoveryOpen&&estadoSalvar!==SAVE_QUEUE_STATE.SAVING&&estadoSalvar!==SAVE_QUEUE_STATE.RETRY_SCHEDULED,
