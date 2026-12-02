@@ -53,9 +53,10 @@ export default function DreMovementDetails({rows,transactions,children}) {
     {selected&&<section className="dre-movement-fields" aria-label="Detalhes do movimento">
       <Button ref={back} variant="secondary" size="sm" onClick={close}>Voltar aos movimentos</Button>
       <h3>{selected.descricao}</h3>
+      {selected.nota&&<p>{selected.nota}</p>}
       <dl>
         <div><dt>Valor</dt><dd>{amount(selected)}</dd></div>
-        <div><dt>Data</dt><dd>{fmtDateFull(selected.data)}</dd></div>
+        {selected.data&&<div><dt>Data</dt><dd>{fmtDateFull(selected.data)}</dd></div>}
         {selected.competencia&&<div><dt>Competência</dt><dd>{selected.competencia.split("-").reverse().join("/")}</dd></div>}
         <div><dt>Obra</dt><dd>{selected.obra}</dd></div>
         <div><dt>Categoria</dt><dd>{selected.categoria||"Sem categoria"}</dd></div>

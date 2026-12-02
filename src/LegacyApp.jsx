@@ -215,6 +215,7 @@ import { mapaDaCotacao } from "./domains/compras/quote-map";
 import { casarItensNota, divergenciasDoItem, fornecedorPorDocumento, lerXmlNfe, sugerirPedidosParaNota } from "./domains/compras/nfe-xml";
 import { pedidosComItensAtrasados } from "./domains/compras/delivery-schedule";
 import { supplierOrderEvidence, supplierQuoteSamples } from "./domains/compras/supplier-ranking-evidence.js";
+import { dreEquipmentDetailRows } from "./domains/dre/equipment-detail.js";
 import { avancoFisicoOficial, calculateContractProjection } from "./domains/dre/calculations";
 import { PROJECT_EXPENSE_ROLES } from "./domains/financeiro/expense-commands.js";
 import { DEFAULT_WORK_EXPENSE_CATEGORIES, workExpenseCategories } from "./domains/dre/work-expense-categories.js";
@@ -3125,15 +3126,18 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
       startDate:dreResumo.per0,endDate:dreResumo.perF,
       ...(periodoDRE==="mes"?{competence:dreResumo.ym}:{}),
     };
-    return selectFinancialMovements(dreResumo.ledger,filters)
-      .filter(item=>["revenue","cost","cash_in"].includes(item.natureza)||notasDaCompra&&item.natureza==="cost_reversal")
+    const movements=selectFinancialMovements(dreResumo.ledger,filters)
+      .filter(item=>["revenue","revenue_reversal","cost","cost_reversal","cash_in"].includes(item.natureza))
       .map(item=>({
         ...item,obra:porId.get(item.obraId)||"Empresa",
         categoria:rotuloCategoria(data,item.categoria),
-        natureza:item.natureza==="revenue"?"faturamento":item.natureza==="cash_in"?"recebido":"custo",
-        valor:item.natureza==="cost_reversal"?-item.valor:item.valor,
+        natureza:item.natureza.startsWith("revenue")?"faturamento":item.natureza==="cash_in"?"recebido":"custo",
+        valor:item.natureza.endsWith("_reversal")?-item.valor:item.valor,
       }));
-  }, [data,periodoDRE,obraIdFixo,view,obraFinanceiraId,dreResumo,notasDaCompra]);
+    return obraIdFixo||view==="obra"||notasDaCompra||detalheKpi==="recebido"
+      ? movements
+      : [...movements,...dreEquipmentDetailRows(dreResumo)];
+  }, [data,periodoDRE,obraIdFixo,view,obraFinanceiraId,dreResumo,notasDaCompra,detalheKpi]);
 
   const movimentosDetalhe = useMemo(() => {
     const permitidos = detalheKpi==="faturamento" ? ["faturamento"]
@@ -3718,7 +3722,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
       {detalheKpi&&!carregandoObra&&(
         <Modal title={notasDaCompra?"Custos da compra no DRE":{
           faturamento:"Detalhamento do faturamento",recebido:"Recebimentos do período",
-          custos:"Pagamentos e custos do período",lucro:"Composição do lucro bruto",
+          custos:"Custos do período",lucro:"Composição do lucro bruto",
         }[detalheKpi]} onClose={()=>{setDetalheKpi("");setOrigemCompra(null);}} wide>
           <div className="dre-detail">
             <div className="dre-detail-context">
