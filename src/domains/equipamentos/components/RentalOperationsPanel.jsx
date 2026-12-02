@@ -4,6 +4,8 @@ import { buildFieldEquipmentRows, fieldEquipmentChecklistHtml } from "../field-c
 import { useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Banknote, ChevronLeft, ChevronRight, ChevronsUpDown, Gauge, Info, Plus, Printer, ReceiptText, RefreshCw, Search, SlidersHorizontal, Truck, X } from "lucide-react";
 import { Button } from "../../../design-system/primitives/Button.jsx";
+import { Checkbox } from "../../../design-system/primitives/Checkbox.jsx";
+import { Dialog } from "../../../design-system/primitives/Dialog.jsx";
 import { Input } from "../../../design-system/primitives/Input.jsx";
 import { Select } from "../../../design-system/primitives/Select.jsx";
 import { EmptyState, ErrorState } from "../../../design-system/patterns/FeedbackState.jsx";
@@ -88,6 +90,9 @@ export default function RentalOperationsPanel({
   const [detailId, setDetailId] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [checklistError, setChecklistError] = useState("");
+  const [checklistOpen, setChecklistOpen] = useState(false);
+  const [selectedWorkIds, setSelectedWorkIds] = useState([]);
+  const checklistTrigger = useRef(null);
   const searchRef = useRef(null);
   const detailReturnRef = useRef(null);
   const ctx = { hoje, obraIdFixo };
@@ -120,19 +125,26 @@ export default function RentalOperationsPanel({
     return <div className="ro"><ErrorState title="Não foi possível carregar as locações." description={error || "Os dados das locações vieram incompletos. Nada foi alterado."} action={<Button variant="secondary" onClick={retry}><RefreshCw size={14} aria-hidden="true" /> Tentar novamente</Button>} /></div>;
   }
   const { periodo, all, context, options } = computed;
-  const works = options.obras.filter(({ value }) => value !== "all" && value !== NO_WORK);
+  const works = options.obras.filter(({ value }) => value !== "all" && value !== NO_WORK && (!obraIdFixo || value === obraIdFixo));
   const hasRentals = Boolean(data?.locacoesEquip?.length);
   if (!hasRentals && !works.length) {
     return <div className="ro"><EmptyState title="Nenhuma locação cadastrada." description="Escolha um equipamento e uma obra para iniciar o controle de ocupação e cobrança." action={<Button onClick={onNovaLocacao}><Plus size={14} aria-hidden="true" /> Nova locação</Button>} /></div>;
   }
 
-  const checklistWork = works.find(option => option.value === view.filters.obraId);
-  const printChecklist = () => {
-    if (!checklistWork) { setChecklistError("Selecione uma obra para preparar o checklist."); return; }
+  const selectedWorks = works.filter(work => selectedWorkIds.includes(work.value));
+  const chooseChecklistWorks = () => {
+    setSelectedWorkIds(works.some(work => work.value === view.filters.obraId) ? [view.filters.obraId] : []);
     setChecklistError("");
+    setChecklistOpen(true);
+  };
+  const printChecklist = () => {
     try {
-      const rows = buildFieldEquipmentRows(data, all, checklistWork.value, periodo, hoje);
-      openReportPreview(fieldEquipmentChecklistHtml({ obra: checklistWork.label, periodo, rows }));
+      const workColumns = selectedWorks.map(({ value, label }) => ({
+        label,
+        rows: buildFieldEquipmentRows(data, all, value, periodo, hoje),
+      }));
+      openReportPreview(fieldEquipmentChecklistHtml({ works: workColumns, periodo }));
+      setChecklistOpen(false);
     } catch (failure) {
       setChecklistError(failure.message || "Não foi possível preparar o checklist.");
     }
@@ -209,7 +221,7 @@ export default function RentalOperationsPanel({
             <Input label="De" type="date" value={periodo.inicio} max={periodo.fim} onChange={event => change({ periodState: { preset: PERIOD_PRESET.CUSTOM, inicio: event.target.value, fim: periodo.fim } })} />
             <Input label="Até" type="date" value={periodo.fim} min={periodo.inicio} onChange={event => change({ periodState: { preset: PERIOD_PRESET.CUSTOM, inicio: periodo.inicio, fim: event.target.value } })} />
           </>}
-          <Select label="Obra ou cliente" value={view.filters.obraId} disabled={Boolean(obraIdFixo)} onChange={event => { setChecklistError(""); patchFilters({ obraId: event.target.value }); }} options={obraIdFixo ? options.obras.filter(item => item.value === obraIdFixo) : options.obras} />
+          <Select label="Obra ou cliente" value={view.filters.obraId} disabled={Boolean(obraIdFixo)} onChange={event => patchFilters({ obraId: event.target.value })} options={obraIdFixo ? options.obras.filter(item => item.value === obraIdFixo) : options.obras} />
           <Select label="Cobrança" value={view.filters.cobranca} onChange={event => patchFilters({ cobranca: event.target.value })} options={options.cobranca} />
           <div className="ro-search">
             <Input ref={searchRef} label="Buscar" type="search" value={view.filters.busca} placeholder="Buscar equipamento, código, obra ou proprietário" onChange={event => patchFilters({ busca: event.target.value })} />
@@ -230,9 +242,8 @@ export default function RentalOperationsPanel({
           <Button variant="link" onClick={clearAll}>Limpar filtros</Button>
         </div>}
         <div className="ro-actions">
-          <Button variant="secondary" onClick={printChecklist}><Printer size={14} aria-hidden="true" /> Imprimir checklist da obra</Button>
+          <Button ref={checklistTrigger} variant="secondary" onClick={chooseChecklistWorks} disabled={!works.length}><Printer size={14} aria-hidden="true" /> Imprimir checklist de equipamentos</Button>
         </div>
-        {checklistError && <p role="alert" className="arcd-dialog__error">{checklistError}</p>}
       </section>
 
       {/* 2. INDICADORES - do recorte (período + filtros), em todas as situações */}
@@ -318,6 +329,21 @@ export default function RentalOperationsPanel({
             <Button size="sm" variant="secondary" disabled={results.page.page >= results.page.pageCount - 1} onClick={() => setView(current => ({ ...current, page: results.page.page + 1 }))}>Próxima</Button>
           </nav>
         </>}
+
+      <Dialog open={checklistOpen} onOpenChange={setChecklistOpen} title="Obras do checklist"
+        triggerRef={checklistTrigger} protectEdits={false}
+        footer={<><Button variant="secondary" onClick={() => setChecklistOpen(false)}>Cancelar</Button>
+          <Button disabled={!selectedWorks.length} onClick={printChecklist}>Preparar checklist</Button></>}>
+        <p>Marque as obras que devem aparecer nas colunas. A ficha usa o período {periodo.label}.</p>
+        <ul className="list-none space-y-2 p-0">
+          {works.map(work => <li key={work.value}>
+            <Checkbox label={work.label} checked={selectedWorkIds.includes(work.value)}
+              onChange={event => setSelectedWorkIds(current => event.target.checked
+                ? [...current, work.value] : current.filter(id => id !== work.value))} />
+          </li>)}
+        </ul>
+        {checklistError && <p role="alert" className="arcd-dialog__error">{checklistError}</p>}
+      </Dialog>
 
       <RentalDetailDrawer row={detailRow} data={data} user={user} periodoLabel={periodo.label} busy={busy} returnFocusRef={detailReturnRef}
         onClose={() => setDetailId("")} onAction={act} />

@@ -29,5 +29,5 @@ test("inclui unidade fisicamente vinculada que saiu antes do fim do período", (
     { equipmentUnitId: gerador.id, data: "2026-09-08", deObraId: "ob-a", paraObraId: "ob-b", physicalRegistryMovement: true },
   ];
 
-  expect(checklist(data)).toEqual([{ name: "Gerador 5 kVA", reference: "EQ-051", measure: "Dias trabalhados" }]);
+  expect(checklist(data)).toEqual([{ key: `unit:${gerador.id}`, name: "Gerador 5 kVA", reference: "EQ-051", measure: "Dias trabalhados" }]);
 });
