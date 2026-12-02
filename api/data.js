@@ -1688,6 +1688,14 @@ async function handler(req, res) {
     if(action==="reconciliation-command"){
       const command=req.body?.command||{};
       if(!RECONCILIATION_COMMANDS.has(command.type))return res.status(400).json({error:"Comando de conciliação inválido."});
+      if(command.type===RECONCILIATION_COMMAND.REPAIR_COMPANY_EXPENSE_DUPLICATE){
+        const authorization=authorizeReconciliationCommand(atual,command,usuario);
+        if(!authorization.ok)return res.status(403).json({error:authorization.error});
+        if(!process.env.POSTGRES_URL_NON_POOLING)return res.status(503).json({
+          error:"A correção de duplicidade exige a conexão transacional do servidor.",
+          code:"RECONCILIATION_TRANSACTION_REQUIRED",
+        });
+      }
       if([RECONCILIATION_COMMAND.LINK_PARTIAL_CASH,RECONCILIATION_COMMAND.REVERSE_PARTIAL_CASH].includes(command.type)&&!process.env.POSTGRES_URL_NON_POOLING)return res.status(503).json({error:"Vínculos parciais exigem a conexão transacional do servidor. Nenhum vínculo foi salvo."});
       if(command.type===RECONCILIATION_COMMAND.REVERSE_RECONCILIATION&&usuario.role!=="admin")return res.status(403).json({error:"Somente administrador pode desfazer uma conciliação."});
       if(!/^[a-zA-Z0-9_-]{16,200}$/.test(String(command.idempotencyKey||"")))return res.status(400).json({error:"Chave idempotente de conciliação inválida."});

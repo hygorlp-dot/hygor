@@ -19,6 +19,7 @@ import {editReconciliationClassification} from '../src/domains/conciliacao/class
 import {confirmRentalReceipt} from './reconciliation-rental.js';
 import { isCompetenceInClosedPeriod, isDateInClosedPeriod } from "../src/domains/financeiro/workflows.js";
 import { saldoTituloFolha } from "../src/domains/conciliacao/payroll.js";
+import { inspectCompanyExpenseDuplicates } from "../src/domains/conciliacao/company-expense-duplicates.js";
 
 export const RECONCILIATION_COMMAND = Object.freeze({
   EDIT_CLASSIFICATION: 'EDIT_CLASSIFICATION',
@@ -32,6 +33,7 @@ export const RECONCILIATION_COMMAND = Object.freeze({
   CONFIRM_REVERSAL: "CONFIRM_REVERSAL",
   CONFIRM_ALLOCATION: "CONFIRM_ALLOCATION",
   REVERSE_RECONCILIATION: "REVERSE_RECONCILIATION",
+  REPAIR_COMPANY_EXPENSE_DUPLICATE: "REPAIR_COMPANY_EXPENSE_DUPLICATE",
   LINK_PARTIAL_CASH: "LINK_PARTIAL_CASH",
   REVERSE_PARTIAL_CASH: "REVERSE_PARTIAL_CASH",
 });
@@ -99,6 +101,21 @@ const allocateTransaction = (data, transaction, payload, actor) => {
     }:item)}};
   }
   if(categories.some(category=>["cost","revenue"].includes(category.effect))&&isCompetenceInClosedPeriod(data,competence))return invalid(data,"A competência do lançamento está fechada. Reabra o período antes de conciliar.");
+  let reviewedExpenseIds=[];
+  if(!isIncome&&categories.some(category=>category.effect==="cost")){
+    const {blocked,candidates}=inspectCompanyExpenseDuplicates(data,transaction);
+    if(candidates.length&&actor.obraId){
+      return invalid(data,"Este movimento exige conferência pela equipe financeira com acesso geral à empresa.");
+    }
+    if(blocked)return invalid(data,"Este pagamento já está identificado em uma despesa da empresa. Confira o lançamento existente antes de conciliar.");
+    if(candidates.length){
+      const reviewed=new Set(Array.isArray(payload.duplicateReviewIds)?payload.duplicateReviewIds:[]);
+      if(reviewed.size!==candidates.length||candidates.some(({expense})=>!reviewed.has(expense.id))){
+        return invalid(data,"Confira os pagamentos existentes antes de registrar outra despesa. Vincule o original ou confirme que são pagamentos diferentes.");
+      }
+      reviewedExpenseIds=candidates.map(({expense})=>expense.id);
+    }
+  }
 
   const measurementId=String(payload.measurementId||"");
   const measurement=measurementId?(data.medicoes||[]).find(item=>String(item.id)===measurementId):null;
@@ -151,8 +168,40 @@ const allocateTransaction = (data, transaction, payload, actor) => {
     statusAtualizadoEm:new Date().toISOString(),statusAtualizadoPorId:actor?.id||"",statusAtualizadoPor:actor?.nome||actor?.email||"Operador",
   }:item);
   const historico=[...(data.historicoConc||[]),{id:commandId("hist"),criadoEm:new Date().toISOString(),transacaoId:transaction.id,extratoId:transaction.extratoId,acao:"conciliada",statusAnterior:transaction.status,statusNovo:"conciliado",descricao:measurement?`Medição ${measurement.descricao||measurement.id} conciliada`:`${normalized.length} rateio(s) confirmado(s)`,valor:transaction.valor,operadorId:actor?.id||"",operador:actor?.nome||actor?.email||"Operador"}];
-  return {data:{...data,transacoes:transactions,medicoes,outrasDesp:[...(data.outrasDesp||[]),...newOtherExpenses],despesasEmpresa:[...(data.despesasEmpresa||[]),...newCompanyExpenses],payments:[...(data.payments||[]),...newReceipts],regrasConc:automaticRule?[...(data.regrasConc||[]),automaticRule]:(data.regrasConc||[]),historicoConc:historico},resumo:{ok:true,criados:generated,vinculo:measurement?{tipo:"medicao",id:measurement.id}:null}};
+  return {data:{...data,transacoes:transactions,medicoes,outrasDesp:[...(data.outrasDesp||[]),...newOtherExpenses],despesasEmpresa:[...(data.despesasEmpresa||[]),...newCompanyExpenses],payments:[...(data.payments||[]),...newReceipts],regrasConc:automaticRule?[...(data.regrasConc||[]),automaticRule]:(data.regrasConc||[]),historicoConc:historico},resumo:{ok:true,criados:generated,vinculo:measurement?{tipo:"medicao",id:measurement.id}:null,
+    ...(reviewedExpenseIds.length?{reviewedExpenseIds}:{}),
+  }};
 };
+
+function repairCompanyExpenseDuplicate(data, transaction, payload, actor) {
+  if(actor.role!=="admin"||actor.active===false||actor.obraId){
+    return invalid(data,"Somente administrador com acesso geral à empresa pode corrigir a duplicidade.");
+  }
+  const reason=text(payload.reason);
+  if(!reason)return invalid(data,"Informe o motivo da correção.");
+  const {generated,candidates,closed}=inspectCompanyExpenseDuplicates(data,transaction);
+  const target=candidates.find(({expense})=>expense.id===payload.targetId);
+  if(!generated||generated.id!==payload.generatedId||!target){
+    return invalid(data,"Os lançamentos mudaram ou não podem ser corrigidos por esta revisão. Confira novamente.");
+  }
+  if(closed||target.closed)return invalid(data,"A competência está fechada. Reabra o período antes de corrigir.");
+  const expenseIds=new Set([generated.id,target.expense.id]);
+  if(activeCashAllocations(data).some(link=>expenseIds.has(link.sourceId)||expenseIds.has(link.sourceSubId))){
+    return invalid(data,"Há vínculos parciais nesses lançamentos. Confira os vínculos no DRE antes de corrigir.");
+  }
+  const reversed=desfazerConciliacao(data,transaction.id,actor,reason);
+  if(!reversed.resumo.ok)return reversed;
+  const linked=vincularPagamentoExistente(reversed.data,{
+    transacaoId:transaction.id,tipo:"despesasEmpresa",entidadeId:target.expense.id,
+    pagamentoId:target.expense.id,operador:actor,observacao:reason,
+  });
+  if(!linked.resumo.ok)return invalid(data,linked.resumo.motivo);
+  return {
+    data:{...linked.data,transacoes:linked.data.transacoes.map(item=>
+      item.id===transaction.id?{...item,rateios:[]}:item)},
+    resumo:{...linked.resumo,generatedId:generated.id,targetId:target.expense.id},
+  };
+}
 
 export const applyReconciliationCommand = (data, command = {}, actor = {}) => {
   const payload=command.payload || {};
@@ -265,6 +314,10 @@ export const applyReconciliationCommand = (data, command = {}, actor = {}) => {
     const checked=mustBePending(data,transactionId);
     if(checked.error)return invalid(data,checked.error);
     return allocateTransaction(data,checked.transaction,payload,actor);
+  }
+
+  if(command.type===RECONCILIATION_COMMAND.REPAIR_COMPANY_EXPENSE_DUPLICATE){
+    return repairCompanyExpenseDuplicate(data,findTransaction(data,transactionId),payload,actor);
   }
 
   if(command.type===RECONCILIATION_COMMAND.REVERSE_RECONCILIATION){

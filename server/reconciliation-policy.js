@@ -44,6 +44,12 @@ const rhAllocationError=(data,payload,actor)=>{
 // estreita: confirmar somente saídas de folha/mão de obra. Entradas,
 // fornecedores, transferências, estornos e reversões continuam financeiras.
 export const authorizeReconciliationCommand=(data,command={},actor={})=>{
+  if(command.type===RECONCILIATION_COMMAND.REPAIR_COMPANY_EXPENSE_DUPLICATE){
+    const currentProfile=data.usuarios?.find(item=>item.id===actor.id);
+    if(!currentProfile||[actor,currentProfile].some(user=>user.role!=="admin"||user.active===false||user.obraId||!podeAcessarAba(user,"conc"))){
+      return {ok:false,error:"Somente o administrador com acesso geral na empresa pode corrigir duplicidades de despesas."};
+    }
+  }
   if([RECONCILIATION_COMMAND.EDIT_CLASSIFICATION,RECONCILIATION_COMMAND.CONFIRM_RENTAL_RECEIPT].includes(command.type)&&
     (actor.active===false||actor.obraId||!podeAcessarAba(actor,'conc')||!['admin','financeiro'].includes(actor.role)))return {ok:false,error:'Esta operação exige perfil financeiro sem restrição de obra.'};
   if(command.type===RECONCILIATION_COMMAND.CONFIRM_TRANSFER&&command.payload?.workCashObraId){

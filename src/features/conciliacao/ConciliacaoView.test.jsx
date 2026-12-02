@@ -204,3 +204,55 @@ it("o RH vincula pagamento legado do funcionário sem abrir o cartão de nova ap
   await act(async () => button("Confirmar vínculo").click());
   expect(mocks.command).toHaveBeenCalledWith(expect.objectContaining({ type: "LINK_EXISTING_PAYMENT", payload: expect.objectContaining({ targetType: "funcionario", paymentId: "legacy-paid" }) }));
 });
+
+it("filtra uma duplicidade histórica e pede conferência e motivo antes da correção", async () => {
+  const paid = { categoria:"pessoal_admin", valor:980, pago:true, competencia:"2026-11", dataPagamento:"2026-11-17" };
+  mount({ ...base(), despesasEmpresa:[
+    { ...paid, id:"salary", descricao:"Salário de teste", fornecedor:"Pessoa Sintética" },
+    { ...paid, id:"bank-expense", descricao:"Despesa gerada pelo extrato", transacaoId:"bank" },
+  ], transacoes:[
+    transaction({ status:"conciliado", valor:-980, data:"2026-11-17", descricao:"Pix para Pessoa Sintética",
+      gerados:[{tipo:"despesasEmpresa",id:"bank-expense"}] }),
+    transaction({ id:"another-payment", status:"conciliado", valor:-500, data:"2026-11-27" }),
+  ]});
+  act(() => [...container.querySelectorAll("nav button")].find(item => item.textContent.startsWith("Conciliados")).click());
+  change(field("Motivo da revisão"),"duplicate");
+  expect(container.querySelectorAll("tr.reconciliation-row")).toHaveLength(1);
+  act(() => button("Revisar duplicidade").click());
+  const dialog = document.querySelector('[role="dialog"][aria-modal="true"]');
+  expect(dialog.textContent).toContain("Impacto da correção");
+  expect(dialog.textContent).toContain("Salário de teste");
+  expect(button("Corrigir duplicidade",dialog).disabled).toBe(true);
+  act(() => dialog.querySelector('input[type="checkbox"]').click());
+  expect(button("Corrigir duplicidade",dialog).disabled).toBe(true);
+  change(field("Motivo da correção",dialog),"Comprovante conferido");
+  await act(async () => button("Corrigir duplicidade",dialog).click());
+  expect(mocks.command).toHaveBeenCalledWith(expect.objectContaining({
+    type:"REPAIR_COMPANY_EXPENSE_DUPLICATE", payload:{transactionId:"bank",targetId:"salary",generatedId:"bank-expense",reason:"Comprovante conferido"},
+  }));
+});
+
+it("exige revisão explícita de valor e data coincidentes antes de classificar outra despesa", async () => {
+  mount({ ...base(),
+    despesasEmpresa:[{id:"salary", descricao:"Salário de teste", categoria:"pessoal_admin", valor:300, pago:true, competencia:"2026-10", dataPagamento:"2026-10-15"}],
+    transacoes:[transaction()],
+  });
+  expect(button("Conferir pagamentos existentes")).toBeTruthy();
+  act(() => container.querySelector('button[aria-label="Mostrar outras ações de MOVIMENTO TESTE"]').click());
+  act(() => button("Rateio manual").click());
+  const allocationDialog = () => container.querySelector('[role="dialog"][aria-label="Apropriar transação"]');
+  let dialog = allocationDialog();
+  expect(button("Confirmar conciliação",dialog).disabled).toBe(true);
+  expect(dialog.querySelector('input[type="checkbox"]').disabled).toBe(true);
+  act(() => button("Conferir pagamentos existentes",dialog).click());
+  const comparison = document.querySelector('[role="dialog"][aria-modal="true"]');
+  expect(comparison.textContent).toContain("Salário de teste");
+  act(() => button("Cancelar",comparison).click());
+  dialog = allocationDialog();
+  act(() => dialog.querySelector('input[type="checkbox"]').click());
+  expect(button("Confirmar conciliação",dialog).disabled).toBe(false);
+  await act(async () => button("Confirmar conciliação",dialog).click());
+  expect(mocks.command).toHaveBeenCalledWith(expect.objectContaining({
+    type:"CONFIRM_ALLOCATION", payload:expect.objectContaining({transactionId:"bank",duplicateReviewIds:["salary"]}),
+  }));
+});

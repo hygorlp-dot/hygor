@@ -142,6 +142,7 @@ Conteúdo gerado de `src/features/help/help-content.js`, a mesma fonte da ajuda 
 - [Previsões · Indicadores contábeis](#guia-fin_previsoes_accounting)
 - [Previsões · Bases contábeis e conferência](#guia-fin_previsoes_accounting_base)
 - [Relatórios · Identidade do documento](#guia-report_identity)
+- [Conciliação · Revisão de duplicidades](#guia-conc_revisar_duplicidade)
 - [Comercial · Preenchimento e revisão de contratos](#guia-com_contratos_editor)
 - [Comercial · Modelos e contratada](#guia-com_contratos_modelos)
 - [Financeiro · Cobertura do estoque](#guia-fin_estoque)
@@ -2064,8 +2065,10 @@ Confira banco, conta e período do extrato.
 7. Confirme o vínculo apenas após a conferência e acompanhe o saldo e as pendências.
 8. Em Mais opções · extratos, regras e histórico, escolha Extratos. Em Extratos sem conta vinculada, use Vincular à conta. Confira as datas dos movimentos, a cobertura do OFX quando disponível e o saldo informado pelo banco. Escolha uma conta ativa com mesmo banco e número ou use Cadastrar conta do extrato. Volte ao lote e confirme o vínculo; os movimentos já importados são preservados. Se a posição estiver indisponível, compare com o extrato oficial.
 9. Em Mais opções · extratos, regras e histórico, abra Histórico para conferir as operações e as referências dos lançamentos. Você pode buscar pelo identificador do registro.
-10. Abra Espelho do DRE e escolha a competência. Use Conferência do extrato e do fechamento para comparar os movimentos importados e o resultado. Aportes e transferências aparecem na conferência bancária, sem compor o resultado. Clique nos valores para conferir os lançamentos.
-11. Em Contas a receber, use Abrir conciliação na fatura de locação para consultar o saldo em aberto, incluindo revisões de desconto. Na entrada pendente, use Recebimento de locação para vincular a fatura já cadastrada ou escolha Registrar receita nova de locação. Em Conciliados, Editar classificação atualiza o mesmo lançamento do DRE, preservando valor, data bancária e identificadores.
+10. Em Revisar, filtre Possível duplicidade em Motivo da revisão. Abra Conferir pagamentos existentes para comparar a saída com despesas pagas antes de criar outra.
+11. Em Conciliados, use o mesmo filtro e abra Revisar duplicidade para comparar a classificação do extrato com a despesa original e conferir o efeito da correção no DRE e no caixa.
+12. Abra Espelho do DRE e escolha a competência. Use Conferência do extrato e do fechamento para comparar os movimentos importados e o resultado. Aportes e transferências aparecem na conferência bancária, sem compor o resultado. Clique nos valores para conferir os lançamentos.
+13. Em Contas a receber, use Abrir conciliação na fatura de locação para consultar o saldo em aberto, incluindo revisões de desconto. Na entrada pendente, use Recebimento de locação para vincular a fatura já cadastrada ou escolha Registrar receita nova de locação. Em Conciliados, Editar classificação atualiza o mesmo lançamento do DRE, preservando valor, data bancária e identificadores.
 
 ### Como conferir se deu certo
 
@@ -3527,6 +3530,32 @@ A logomarca MARCELL aparece no cabeçalho e na marca-d’água.
 ### O que merece atenção
 
 Gerar o relatório não grava operações. CSV, planilhas, anexos e ZIP não usam esta janela.
+
+<a id="guia-conc_revisar_duplicidade"></a>
+
+## Conciliação · Revisão de duplicidades
+
+Conferir se uma saída do banco já foi registrada como despesa e corrigir classificações que repetiram o pagamento.
+
+### Antes de começar
+
+Tenha o comprovante, a identificação do beneficiário e o lançamento original pago.
+
+### Como fazer
+
+1. Em Revisar, escolha Possível duplicidade em Motivo da revisão e abra Conferir pagamentos existentes. Compare a saída e a despesa e use Confirmar vínculo se forem o mesmo pagamento.
+2. Se forem pagamentos diferentes, registre essa confirmação antes de concluir o rateio. Um pagamento com identificador bancário já registrado exige conferência e não pode virar nova despesa.
+3. Em Conciliados, use Possível duplicidade e abra Revisar duplicidade. Confira a saída do banco, a despesa gerada, a despesa original e a variação no DRE e no caixa do ERP.
+4. Se os documentos comprovarem que é o mesmo pagamento, o administrador confirma a conferência, preenche Motivo da correção e usa Corrigir duplicidade. Se a competência estiver fechada, siga o fluxo autorizado de reabertura antes de corrigir.
+5. Confira o lançamento original e a correção em Histórico.
+
+### Como conferir se deu certo
+
+A correção estorna a despesa gerada pelo extrato e vincula o mesmo débito ao lançamento original. O débito bancário e o histórico ficam preservados.
+
+### O que merece atenção
+
+Valor e data iguais indicam uma possível duplicidade. Confirme o beneficiário e o comprovante antes de vincular ou corrigir. Esta revisão cobre saídas comparadas com despesas pagas da empresa.
 
 <a id="guia-com_contratos_editor"></a>
 
