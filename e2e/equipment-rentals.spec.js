@@ -111,8 +111,8 @@ test("imprime checklist de obra externa com medidas e campos manuais", async ({p
   await expect(table.getByText("Furos executados",{exact:false})).toBeVisible();
   await expect(table.getByText("Quantidade de andaimes",{exact:false}).first()).toBeVisible();
   await expect(table.getByText("Dias trabalhados",{exact:false}).first()).toBeVisible();
-  await expect(table.getByRole("row",{name:/PLATAFORMA ELEVATÓRIA/}).locator("td.no-assignment")).toHaveCount(2);
-  await expect(table.getByRole("row",{name:/Perfuratriz/}).locator("td.no-assignment")).toHaveCount(1);
+  await expect(table.getByRole("row",{name:/PLATAFORMA ELEVATÓRIA/})).toBeVisible();
+  await expect(table.getByRole("row",{name:/Perfuratriz/}).locator("td:not(.fleet-total)").first()).toHaveCSS("background-color","rgb(255, 255, 255)");
   expect((await table.locator("tbody td:not(.fleet-total)").allTextContents()).every(value => value === "")).toBe(true);
   await expect(report.getByText("Manutenção",{exact:true})).toBeVisible();
   await report.evaluate(() => window.__marcellReportReady);

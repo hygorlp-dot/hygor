@@ -111,7 +111,9 @@ function checklistTable(works, catalog) {
     if (key && !equipmentByName.has(key)) equipmentByName.set(key, { key, name, measure, total: 0 });
     return key;
   };
-  const keysByWork = works.map(work => new Set(work.rows.map(({ name, measure }) => add(name, measure))));
+  for (const work of works) {
+    for (const { name, measure } of work.rows) add(name, measure);
+  }
   for (const item of catalog) {
     if (item.ativo === false) continue;
     const key = add(item.nome, measureFor(item, item.nome));
@@ -119,10 +121,9 @@ function checklistTable(works, catalog) {
     if (key && Number.isFinite(quantity)) equipmentByName.get(key).total += Math.max(1, quantity);
   }
   const equipment = [...equipmentByName.values()].sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { numeric: true }));
+  const workCells = "<td></td>".repeat(works.length);
   const line = row => `<tr><th scope="row">${row ? `${escapeHtml(row.name)}<small>${escapeHtml(row.measure)}</small>` : ""}</th>
-    <td class="fleet-total">${row ? row.total.toLocaleString("pt-BR") : ""}</td>${
-    keysByWork.map(keys => row && !keys.has(row.key) ? '<td class="no-assignment" aria-label="Sem vínculo no período"></td>' : "<td></td>").join("")
-  }</tr>`;
+    <td class="fleet-total">${row ? row.total.toLocaleString("pt-BR") : ""}</td>${workCells}</tr>`;
   const headings = works.map(work => `<th scope="col">${escapeHtml(work.label)}</th>`).join("");
   return `<table aria-label="Controle manual de equipamentos"><colgroup><col class="equipment-col"><col class="total-col">${works.map(() => "<col>").join("")}</colgroup>
     <thead><tr><th scope="col">Equipamento</th><th scope="col" class="fleet-total">Total na frota</th>${headings}</tr></thead>
@@ -139,7 +140,7 @@ export function fieldEquipmentChecklistHtml({ works, periodo, catalog = [] }) {
     sections.push(`<section>
       <h1>Checklist de equipamentos em obra</h1>
       <p><strong>Período</strong> ${formatDateFull(periodo.inicio)} a ${formatDateFull(periodo.fim)}</p>
-      <p>Preencha o total por obra, inclusive nas células cinzas se houve uso. Cinza indica ausência de vínculo registrado no período.</p>
+      <p>Preencha as colunas das obras conforme o uso no período. Total na frota mostra as unidades cadastradas.</p>
       ${checklistTable(works.slice(index, index + WORKS_PER_PRINT_GROUP), catalog)}</section>`);
   }
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Checklist de equipamentos em obra</title>
@@ -147,7 +148,7 @@ export function fieldEquipmentChecklistHtml({ works, periodo, catalog = [] }) {
       @page{size:A4 landscape;margin:8mm 8mm 10mm}
       body.field-checklist[data-marcell-report]{margin:auto;max-width:277mm;padding:4mm;color:CanvasText;color-scheme:light}
       .field-checklist .mrc-report-watermark{display:none}
-      .field-checklist table{width:100%;table-layout:fixed;border-collapse:collapse;margin-block:4mm}
+      .field-checklist table{width:calc(100% - 1px);table-layout:fixed;border-collapse:collapse;margin-block:4mm}
       .field-checklist .equipment-col{width:30%}
       .field-checklist .total-col{width:6%}
       body.field-checklist[data-marcell-report] :is(th,td){border:1px solid currentColor!important;text-align:start;padding:2mm;overflow-wrap:anywhere;font-size:11.5px!important}
@@ -155,7 +156,7 @@ export function fieldEquipmentChecklistHtml({ works, periodo, catalog = [] }) {
       body.field-checklist[data-marcell-report] tbody th{background:Canvas!important;color:CanvasText!important;font-weight:400!important}
       .field-checklist tbody :is(th,td){height:11mm;vertical-align:middle}
       .field-checklist th small{margin-inline-start:2mm}
-      .field-checklist .no-assignment{background:color-mix(in srgb, Canvas 93%, CanvasText)}
+      body.field-checklist[data-marcell-report] tbody td{background:Canvas}
       .field-checklist h1{margin-block:0 2mm}
       .field-checklist p{margin-block:2mm}
       .field-checklist .checklist-footer{break-inside:avoid}
