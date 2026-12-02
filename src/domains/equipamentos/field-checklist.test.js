@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { buildFieldEquipmentRows } from "./field-checklist.js";
+import { buildFieldEquipmentRows, fieldEquipmentChecklistHtml } from "./field-checklist.js";
 import { buildEquipmentRegistry } from "./registry.js";
 import { buildRentalRows } from "./rental-operations.js";
 import { buildRentalData, HOJE } from "./rental-operations.fixture.js";
@@ -30,4 +30,16 @@ test("inclui unidade fisicamente vinculada que saiu antes do fim do período", (
   ];
 
   expect(checklist(data)).toEqual([{ key: `unit:${gerador.id}`, name: "Gerador 5 kVA", reference: "EQ-051", measure: "Dias trabalhados" }]);
+});
+
+test("mantém até sete obras na mesma tabela com todos os campos para preencher vazios", () => {
+  const works = Array.from({ length: 8 }, (_, index) => ({
+    label: `Obra ${index + 1}`,
+    rows: index === 0 ? [{ key: "andaime", name: "Andaime", reference: "", measure: "Quantidade de andaimes" }] : [],
+  }));
+  const seven = fieldEquipmentChecklistHtml({ works: works.slice(0, 7), periodo });
+  expect(seven.match(/<thead>/g)).toHaveLength(1);
+  expect(seven.match(/<th scope="col">/g)).toHaveLength(8);
+  expect(seven.match(/<td[^>]*><\/td>/g)).toHaveLength(28);
+  expect(fieldEquipmentChecklistHtml({ works, periodo }).match(/<thead>/g)).toHaveLength(2);
 });
