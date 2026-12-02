@@ -4868,7 +4868,7 @@ function WorkerMovementModal({ data, showToast, employee, initialMode = "transfe
           lastObra:vigente?.obra||vigente?.lastObra||"",
         }},
       };
-    });
+    },{isolateEquipmentFailure:true});
     if(!saved?.ok){showToast(saved?.reason||"A demissão não foi confirmada pelo servidor.","error");return;}
     const checked=await dispatchAttendanceCommand({
       action:"attendance-daily-check",operationId:pointOperationId(),date:today(),
@@ -10507,7 +10507,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
     leavingSessionRef,recoveryUserRef,recoveryAvailable,conflito,
     ultimaSync,setUltimaSync,estadoSalvar,setEstadoSalvar,edicaoRecusada,setEdicaoRecusada,
     baseServidorRef,dataAtualRef,ultimoDataRef,saveQueueRef,update,
-    isProtectingEdits,hasMemoryEdits,resetSaveSession,
+    isProtectingEdits,hasMemoryEdits,resetSaveSession,parkEquipmentFailure,
     abrirRecuperacao,descartarMinhaVersao,atualizarPainelTV,recoveryContext,recoveryProps,
   } = useWorkspaceSaving({
     initialData:initial.data,data,setData,currentUser,showToast,normalizeData,defaultData:DEFAULT,
@@ -10523,7 +10523,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
   // disputem a mesma versão da entidade entre si.
   const commandTailRef=useRef(Promise.resolve());
   const operationalInFlightRef=useRef(0);
-  const dispatchOperationalCommand=useCallback(commandOrFactory=>{
+  const dispatchOperationalCommand=useCallback((commandOrFactory,{isolateEquipmentFailure=false}={})=>{
     if(leavingSessionRef.current||currentUser?.id!==recoveryUserRef.current?.id)return Promise.resolve({ok:false,status:0,reason:"A conta da operação mudou. Confira com a conta original."});
     const executar=async()=>{
       if(leavingSessionRef.current||currentUser?.id!==recoveryUserRef.current?.id)return {ok:false,status:0,reason:"A conta da operação mudou. Confira com a conta original."};
@@ -10532,7 +10532,14 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
       // mais seguro que executar o comando sobre uma base desconhecida.
       if(saveQueueRef.current?.hasPending()){
         const drained=await saveQueueRef.current.waitForIdle();
-        if(!drained.ok||saveQueueRef.current?.hasPending())return {ok:false,state:drained.state,reason:drained.reason||"Há alterações locais aguardando sincronização. Use o indicador de salvamento para resolver a pendência e tente novamente."};
+        if(!drained.ok||saveQueueRef.current?.hasPending()){
+          if(isolateEquipmentFailure&&!leavingSessionRef.current&&currentUser?.id===recoveryUserRef.current?.id){
+            await parkEquipmentFailure();
+          }
+          if(!isolateEquipmentFailure||saveQueueRef.current?.hasPending()){
+            return {ok:false,state:drained.state,reason:drained.reason||"Há alterações locais aguardando sincronização. Use o indicador de salvamento para resolver a pendência e tente novamente."};
+          }
+        }
       }
       const atual=dataAtualRef.current||DEFAULT();
       const command=typeof commandOrFactory==="function"?await commandOrFactory(atual):commandOrFactory;
@@ -10580,7 +10587,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
     const pendente=commandTailRef.current.then(executar,executar).finally(()=>{operationalInFlightRef.current=Math.max(0,operationalInFlightRef.current-1);});
     commandTailRef.current=pendente.catch(()=>undefined);
     return pendente;
-  },[update,showToast,currentUser?.id]);
+  },[update,showToast,currentUser?.id,parkEquipmentFailure]);
 
   // Ao reconectar, reenvia os comandos guardados offline (Fase 3 do roadmap
   // de arquitetura) reusando a mesma idempotencyKey gerada no momento do
