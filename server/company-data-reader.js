@@ -1,3 +1,4 @@
+import { createVersionedRowReader } from "./versioned-row-reader.js";
 import { currentCompany } from "./company-context.js";
 import { decodeAppData, encodeAppData, isEncodedAppData } from "./data-codec.js";
 import { DOMAIN_ROW, mergeDomainRows } from "./domain-row-routing.js";
@@ -33,6 +34,19 @@ export function createCompanyDataReader({
       .eq("company_id", currentCompany()).like("key", `${PONTO_OBRA_KEY_PREFIX}%`)
       .order("updated_at", { ascending: true }),
   ]);
+
+  const selectRows = (company, columns) => db.from("company_app_data").select(columns).eq("company_id", company);
+  const cachedRows = filter => createVersionedRowReader({
+    full: company => filter(selectRows(company, "key, value, updated_at")),
+    versions: company => filter(selectRows(company, "key, updated_at")),
+    changed: (company, keys) => selectRows(company, "key, value, updated_at").in("key", keys),
+  });
+  const readSplit = cachedRows(query => query.in("key", splitEntries.map(([, key]) => key)));
+  const readAttendance = cachedRows(query => query.like("key", PONTO_OBRA_KEY_PREFIX + "%").order("updated_at", { ascending: true }));
+  const consultarLinhasParaLeitura = () => {
+    const company = currentCompany();
+    return Promise.all([readSplit(company), readAttendance(company)]);
+  };
 
   const decodificarNucleo = async data => {
     const payload = decodeAppData(data.value);
@@ -106,9 +120,9 @@ export function createCompanyDataReader({
     if (!data) return { data: null, payload: null, updatedAt: null };
     return { data, payload: await decodificarNucleo(data), updatedAt: data.updated_at || null };
   };
-  const completarLinha = async nucleo => {
+  const completarLinha = async (nucleo, { readOnly = false } = {}) => {
     if (!nucleo.data) return { payload: null, updatedAt: null, rowVersions: {}, rowVersionsPontoObra: {} };
-    const [{ data: splitRows, error: splitError }, { data: pontoObraRows, error: pontoObraError }] = await consultarLinhasAuxiliares();
+    const [{ data: splitRows, error: splitError }, { data: pontoObraRows, error: pontoObraError }] = await (readOnly ? consultarLinhasParaLeitura() : consultarLinhasAuxiliares());
     if (splitError) throw splitError;
     if (pontoObraError) throw pontoObraError;
     return montarLinha({ data: nucleo.data, payload: nucleo.payload, splitRows, pontoObraRows });
