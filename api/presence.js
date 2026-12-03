@@ -1,3 +1,4 @@
+import { createVersionedRowReader } from "../server/versioned-row-reader.js";
 import {currentCompany, withCompanyContext} from '../server/company-context.js';
 // Presenca de usuarios, chat em grupo e ajustes manuais do ranking de
 // engenheiros de campo - tres recursos pequenos, pouco acessados, dividindo
@@ -37,6 +38,15 @@ const ADJ_PREFIX = "arced_rank_adj__";
 const ONLINE_WINDOW_MS = 90 * 1000;
 const MAX_MSG_LEN = 2000;
 const CHAT_LIST_LIMIT = 300;
+
+const chatRows = filter => createVersionedRowReader({
+  full: company => filter(db.from("company_app_data").select("key,value,updated_at").eq("company_id", company)),
+  versions: company => filter(db.from("company_app_data").select("key,updated_at").eq("company_id", company)),
+  changed: (company, keys) => db.from("company_app_data").select("key,value,updated_at").eq("company_id", company).in("key", keys),
+});
+const readChatHistory = chatRows(query => query.like("key", MSG_PREFIX + "%")
+  .order("updated_at", { ascending: false }).order("key", { ascending: true }).limit(CHAT_LIST_LIMIT));
+const readChatMutes = chatRows(query => query.like("key", MUTE_PREFIX + "%").order("key", { ascending: true }));
 
 const db = createClient(URL, SERVICE, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -168,12 +178,10 @@ async function handler(req, res) {
     }
 
     if (action === "chat-list") {
+      const company = currentCompany();
       const [{ data: msgRows, error: msgErr }, { data: muteRows, error: muteErr }] = await Promise.all([
-        db.from("company_app_data").select("value")
-          .eq("company_id", currentCompany()).like("key", `${MSG_PREFIX}%`)
-          .order("updated_at", { ascending: false }).limit(CHAT_LIST_LIMIT),
-        db.from("company_app_data").select("key,value")
-          .eq("company_id", currentCompany()).like("key", `${MUTE_PREFIX}%`),
+        readChatHistory(company),
+        readChatMutes(company),
       ]);
       if (msgErr) throw msgErr;
       if (muteErr) throw muteErr;

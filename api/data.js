@@ -1273,7 +1273,7 @@ async function handler(req, res) {
     // Sessão aceita: completa a leitura do dataset. O contador de tentativas
     // do PIN é uma chamada de rede independente e segue em paralelo.
     const [linha] = await Promise.all([
-      completarLinha(nucleo),
+      completarLinha(nucleo, { readOnly: action === "load" && !pinAuth.upgradeHash }),
       usaPin ? rateLimitCentral(ip,"success") : null,
       usaPin ? rateLimitCentral(limiteUsuario,"success") : null,
     ]);
