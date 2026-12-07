@@ -76,6 +76,7 @@
     "ponto-eletronico:migrate": "node scripts/apply-ponto-eletronico.mjs",
     "manutencao-banco:migrate": "node scripts/apply-manutencao-banco.mjs",
     "acesso-publico:migrate": "node scripts/apply-acesso-publico.mjs",
+    "deploy:producao": "node scripts/deploy-production.mjs",
     "financial:activation-check": "node scripts/check-financial-activation-evidence.mjs",
     "company-cutover:migrate": "node scripts/apply-company-cutover-infrastructure.mjs"
   },

@@ -43,3 +43,7 @@ PRODUCT.md
 test-results-*/
 # PDFs e imagens locais de conferência visual
 /output/pdf/
+# Evidências locais de auditoria e publicação (capturas, logs, fontes de prévia)
+/artifacts/
+/output/
+/.codex-attachments/
