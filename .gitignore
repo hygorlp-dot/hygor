@@ -47,3 +47,7 @@ test-results-*/
 /artifacts/
 /output/
 /.codex-attachments/
+/output/ponto-fiscal/
+/tmp/ponto-fiscal/
+/tmp/pdfs/
+/scripts/ponto-assinatura/__pycache__/

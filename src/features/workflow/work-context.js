@@ -1,4 +1,4 @@
-import {useEffect,useRef,useSyncExternalStore} from 'react';
+import {useEffect,useId,useRef,useSyncExternalStore} from 'react';
 import {sessionContext} from '../../lib/session-context.js';
 import {companyStorageKey} from '../../lib/company-scope.js';
 
@@ -27,6 +27,39 @@ export function setWorkContextObra(obraId){
 const subscribe=listener=>{listeners.add(listener);return()=>listeners.delete(listener);};
 export const useWorkContextObra=()=>useSyncExternalStore(subscribe,workContextObraId,workContextObraId);
 
+// Tela em uso: o topo mostra a obra que a tela usa de fato e some onde nenhuma
+// tela o segue. Cada tela que segue o carimbo se registra:
+// - follow: segue o carimbo; obraId é a obra da tela ('' = "Todas as obras") e
+//   allowAll diz se a tela aceita "Todas".
+// - locked: obra fixa (detalhe da obra, usuário vinculado); o topo só mostra o nome.
+// - paused: segue, mas está travada agora (ação em curso); o topo mostra a obra
+//   da tela sem deixar trocar.
+// - passthrough: a tela lê o carimbo à sua maneira; o topo mostra o carimbo.
+// Vale a última tela aberta. O detalhe da obra se registra depois das abas
+// filhas (os efeitos dos filhos rodam antes) e manda nelas.
+const screens=new Map();
+const screenListeners=new Set();
+let activeScreen=null;
+function publishScreens(){
+  activeScreen=[...screens.values()].at(-1)||null;
+  for(const listener of screenListeners)listener();
+}
+const subscribeScreens=listener=>{screenListeners.add(listener);return()=>screenListeners.delete(listener);};
+const readActiveScreen=()=>activeScreen;
+export const useActiveWorkContextScreen=()=>useSyncExternalStore(subscribeScreens,readActiveScreen,readActiveScreen);
+
+export function useWorkContextScreen({mode='passthrough',obraId='',allowAll=true}={}){
+  const id=useId();
+  useEffect(()=>()=>{screens.delete(id);publishScreens();},[id]);
+  useEffect(()=>{
+    const previous=screens.get(id);
+    if(previous&&previous.mode===mode&&previous.obraId===obraId&&previous.allowAll===allowAll)return;
+    // Atualizar sem reordenar: só abrir ou fechar telas muda qual manda.
+    screens.set(id,{mode,obraId:String(obraId||''),allowAll});
+    publishScreens();
+  },[id,mode,obraId,allowAll]);
+}
+
 // Liga a obra local de uma tela ao carimbo, nos dois sentidos.
 // - Telas de várias obras passam allValue (por exemplo "all"): carimbo vazio
 //   é "Todas as obras" e escolher "Todas" na tela limpa o carimbo.
@@ -40,11 +73,18 @@ export const useWorkContextObra=()=>useSyncExternalStore(subscribe,workContextOb
 /**
  * @param {string} obraId
  * @param {(id:string)=>void} setObraId
- * @param {{allowedIds?:string[], fixed?:string, allValue?:string|null}} [options]
+ * fixedShows: com `fixed` que não é uma obra (pausa), o topo mostra o carimbo
+ * ('carimbo', padrão) ou a obra da tela sem deixar trocar ('local').
+ * @param {{allowedIds?:string[], fixed?:string, allValue?:string|null, fixedShows?:'carimbo'|'local'}} [options]
  */
-export function useSyncedWorkObra(obraId,setObraId,{allowedIds=[],fixed='',allValue=null}={}){
+export function useSyncedWorkObra(obraId,setObraId,{allowedIds=[],fixed='',allValue=null,fixedShows='carimbo'}={}){
   const stamped=useWorkContextObra();
   const allowed=allowedIds.join('|');
+  const fixedObra=Boolean(fixed)&&allowedIds.includes(fixed);
+  const local=allValue!==null&&obraId===allValue?'':obraId;
+  useWorkContextScreen(fixedObra?{mode:'locked',obraId:fixed,allowAll:false}
+    :fixed?(fixedShows==='local'?{mode:'paused',obraId:local,allowAll:allValue!==null}:{mode:'passthrough'})
+    :{mode:'follow',obraId:local,allowAll:allValue!==null});
   const previous=useRef(obraId);
   useEffect(()=>{
     if(fixed||stamped===obraId)return;

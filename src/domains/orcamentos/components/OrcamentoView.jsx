@@ -20,7 +20,7 @@ import {TextareaControl} from '../../../design-system/primitives/Textarea.jsx';
 import {useWorkspaceState,useWorkspaceScroll} from "../../../features/workflow/workspace-session.jsx";
 import {useRememberWorkflowScope,useWorkflow} from "../../../features/workflow/WorkflowNavigation.jsx";
 import {podeAcessarAba} from "../../administracao/abas-acesso.js";
-import {setWorkContextObra,useWorkContextObra} from "../../../features/workflow/work-context.js";
+import {setWorkContextObra,useWorkContextObra,useWorkContextScreen} from "../../../features/workflow/work-context.js";
 import { WorkspaceNavigation } from "../../../design-system/patterns/WorkspaceNavigation";
 import { copiedFloorRecoveries, recoverCopiedFloor } from '../copied-floor-recovery';
 import ItemMemoryPanel from './ItemMemoryPanel';
@@ -631,6 +631,8 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
   const {orcamentos,gruposOrcamento,orc}=selectBudgetWorkContext(todosOrcamentos,data.obras||[],{
     fixedWorkId:obraIdFixo,focusedWorkId:carimboObra,selectedBudgetId:selOrc,
   });
+  // A lista só lê o carimbo (destaca a obra em foco): o topo mostra o carimbo como está.
+  useWorkContextScreen(obraIdFixo?{mode:"locked",obraId:obraIdFixo,allowAll:false}:{mode:"passthrough"});
   const [addFloorOpen, setAddFloorOpen] = useState(false);
   const floors = memoryFloors(orc?.memoriaCalculo);
   const floorPairs = floors.map(f => [f.id, f.nome]);

@@ -45,7 +45,7 @@ const projectHasDependencies = (data, projectId) => {
   const id = String(projectId || "");
   // Referências são independentes: a lotação atual não oculta a anterior,
   // e um rateio ou lançamento de ponto pode estar aninhado em outra origem.
-  const referenceKeys=new Set(['obraId','obra','lastObra','workId','obraAtualId','fromObraId','toObraId','origemObraId','destinoObraId']);
+  const referenceKeys=new Set(['obraId','obra','lastObra','workId','obraAtualId','fromObraId','toObraId','origemObraId','destinoObraId','obraOrigemId','obraDestinoId']);
   const referenceLists=new Set(['obraIds','workIds','projectIds']);
   const metadata=new Set(['obras','changeLog','operationalCommandReceipts','attendanceOperationReceipts']);
   const seen=new WeakSet();
