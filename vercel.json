@@ -3,6 +3,11 @@
   "outputDirectory": "dist",
   "framework": "vite",
   "ignoreCommand": "node scripts/vercel-ignore-build.mjs",
+  "git": {
+    "deploymentEnabled": {
+      "main": false
+    }
+  },
   "regions": [
     "pdx1"
   ],
