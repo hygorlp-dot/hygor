@@ -145,6 +145,8 @@ export const projectDataForUser = (payload = {}, user = {}) => {
   if(podeAcessarAba(user,'plan')||podeAcessarAba(user,'fin'))for(const section of ['scheduleBaselines','planos','orcamentos','budgetBaselines'])allowedSections.add(section);
   if(user.role==='financeiro'&&podeAcessarAba(user,'fin'))allowedSections.add('rdos');
   if(user.role==='financeiro'&&podeAcessarAba(user,'fin'))for(const section of ['materiais','movEstoque','reservasEstoque'])allowedSections.add(section);
+  // E1.1: a transferência entre obras é custo na DRE; sem movEstoque a DRE da tela diverge da do servidor.
+  if(user.role==='financeiro'&&(podeAcessarAba(user,'dre')||podeAcessarAba(user,'dre_emp')))allowedSections.add('movEstoque');
   const allowedObras = new Set(user.obraId ? [String(user.obraId)] : []);
   const out = {};
   if(user.role==='financeiro'&&!user.obraId&&podeAcessarAba(user,'conc')){

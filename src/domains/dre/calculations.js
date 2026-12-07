@@ -415,7 +415,7 @@ export const createDreCalculations = ({
         tercCost:dre.tercCost,
         comprasCost:dre.comprasCost,
         transferCost:dre.transferCost,
-        // Mesma regra de material de calcProjecaoContratoObra: NF + transferência.
+        // Material da Visão Financeira: NF + transferência (a projeção do contrato usa a categoria material inteira).
         materialCost:dre.comprasCost + dre.transferCost,
         equipCost:dre.equipCost,
         outrasTotal:dre.outrasTotal,

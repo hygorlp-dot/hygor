@@ -4,7 +4,8 @@ import { resolveEmployeeAttendanceObraId } from "../ponto/permissions.js";
 /**
  * @typedef {{
  *   id?: string, obraId?: string, obra?: string, obraAtualId?: string,
- *   paraObraId?: string, deObraId?: string, employeeId?: string,
+ *   paraObraId?: string, deObraId?: string, obraOrigemId?: string,
+ *   obraDestinoId?: string, employeeId?: string,
  *   funcionarioId?: string, tercId?: string, terceirizadoId?: string
  * }} WorkRecord
  *
@@ -35,6 +36,9 @@ const CHAVES_ISOLADAS_OBRA=[
  */
 const registroPertenceObra=(registro,obraId,idsFuncionarios=new Set(),idsTerceiros=new Set())=>{
   if(!registro||typeof registro!=="object")return false;
+  // E1.1: as duas pontas da transferência entre obras vão para as duas obras,
+  // como em hasObra do servidor; o razão só reconhece o par saída + chegada.
+  if(registro.obraOrigemId===obraId||registro.obraDestinoId===obraId)return true;
   if(registro.obraId!==undefined)return registro.obraId===obraId;
   if(registro.obra!==undefined)return registro.obra===obraId;
   if(registro.paraObraId!==undefined||registro.deObraId!==undefined)

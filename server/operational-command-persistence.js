@@ -135,6 +135,7 @@ const AUDIT_ONLY_EQUIPMENT_COMMANDS=new Set([
 // movimento alteram a DRE gerencial (custo sai de uma obra e entra na outra),
 // por isso passam pela proteção de competência fechada; mas não criam título,
 // pagamento nem lançamento bancário no motor financeiro.
+/** @type {ReadonlySet<string>} */
 const AUDIT_ONLY_STOCK_COMMANDS=new Set([
   OPERATIONAL_COMMAND.TRANSFER_RECEIVED,
   OPERATIONAL_COMMAND.MATERIAL_MOVEMENT_REVERSED,

@@ -304,4 +304,10 @@ describe("transferência de material entre obras na projeção por obra", () => 
     expect(ids({ id: "u-a", role: "engenheiro", obraId: "obra-a" })).toEqual(["e1", "t1", "t1c"]);
     expect(ids({ id: "u-c", role: "engenheiro", obraId: "obra-c" })).toEqual(["x"]);
   });
+
+  it("financeiro com DRE e sem a aba fin recebe movEstoque; sem DRE, não", () => {
+    const payload = { obras: [{ id: "obra-a" }], movEstoque: [{ id: "t1", obraId: "obra-a", tipo: "transferencia_saida" }] };
+    expect(projectDataForUser(payload, { id: "f1", role: "financeiro", accessTabs: ["dre"] }).movEstoque).toHaveLength(1);
+    expect(projectDataForUser(payload, { id: "f2", role: "financeiro", accessTabs: ["conc"] }).movEstoque).toBeUndefined();
+  });
 });
