@@ -109,9 +109,9 @@ Regras originalmente mantidas no `CLAUDE.md`, agora válidas para todos os clien
 
 ## 5. Git, PR e deploy
 
-- `main` publica em produção pela Vercel. Merge = deploy.
+- Desde 07/12/2026 a `main` não publica sozinha: `git.deploymentEnabled.main=false` no `vercel.json` da `main`, porque a produção está à frente dela (linha `local/estado-producao-20261204`). Publicação só com pedido explícito e só por `npm run deploy:producao`, que recusa pasta com alterações ou commit não enviado ao GitHub. Nunca rode `vercel deploy --prod` direto: a CLI envia a pasta, não o commit.
 - Nunca reutilize nem resete a branch de um PR aberto para outro trabalho: crie branch nova a partir de `origin/main`. Force push só com autorização explícita.
-- Antes de abrir PR: `npm run lint`, `npm run architecture:check`, `npm run typecheck`, `npm test` e `npx vite build`, todos verdes. Teste novo precisa falhar sem a correção.
+- Antes de abrir PR: `npm run lint`, `npm run architecture:check`, `npm run typecheck`, `npm test` e `npx vite build`, todos verdes. Teste novo precisa falhar sem a correção. Teste novo verifica comportamento (função, comando ou tela renderizada), não o texto do código-fonte com `readFileSync` e regex; quando um teste desse tipo quebrar por refatoração, troque-o por um de comportamento em vez de só reapontar a regex.
 - Depois do merge: confirmar o status da Vercel no commit de merge e, quando houver dado envolvido, conferir no banco (leitura) que o efeito apareceu.
 - Falhas pré-existentes na `main` (hoje: `npm audit` e `expo-doctor` do app) são explicadas uma vez no PR, nunca escondidas.
 
