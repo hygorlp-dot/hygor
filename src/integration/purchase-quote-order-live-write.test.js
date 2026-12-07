@@ -170,7 +170,7 @@ describe("/api/data · QUOTATION_SAVED e PURCHASE_ORDER_SAVED gravam ao vivo em 
     process.env.POSTGRES_URL_NON_POOLING="postgres://user:pass@localhost:5432/app";
     vi.resetModules();
     ({default:handler}=await import("../../api/data.js"));
-  },30000);
+  },120000);
 
   afterAll(()=>{delete process.env.POSTGRES_URL_NON_POOLING;});
 

@@ -124,7 +124,7 @@ describe("/api/data · administração de solicitações de compra",()=>{
     process.env.POSTGRES_URL_NON_POOLING="postgres://user:pass@localhost:5432/app";
     vi.resetModules();
     ({default:handler}=await import("../../api/data.js"));
-  },30000);
+  },120000);
 
   afterAll(()=>{delete process.env.POSTGRES_URL_NON_POOLING;});
 

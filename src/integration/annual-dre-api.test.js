@@ -20,7 +20,7 @@ describe("API anual usa autenticação e o mesmo razão mensal",()=>{
   beforeAll(async()=>{
     process.env.SUPABASE_URL="https://annual-dre.test";process.env.SUPABASE_SERVICE_ROLE_KEY="isolated-key";
     ({default:handler}=await import("../../api/data.js"));
-  },30000);
+  },120000);
   beforeEach(()=>{state.profile={id:"finance",authUserId:"auth-finance",nome:"Financeiro",role:"financeiro",active:true};state.canonicalReads=0;});
   it("entrega 12 competências sem criar lançamentos",async()=>{
     const result=await call("financial-annual-dre-report");

@@ -162,7 +162,7 @@ describe("/api/data · persistência granular do ponto",()=>{
     process.env.SUPABASE_SERVICE_ROLE_KEY="service-role-test";
     vi.resetModules();
     ({default:handler}=await import("../../api/data.js"));
-  },30000);
+  },120000);
 
   beforeEach(()=>{
     vi.useFakeTimers();

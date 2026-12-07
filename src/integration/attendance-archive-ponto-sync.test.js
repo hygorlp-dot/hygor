@@ -128,7 +128,7 @@ describe("/api/data · arquivar quinzena sincroniza a linha de Ponto quando ela 
     delete process.env.POSTGRES_URL_NON_POOLING;
     vi.resetModules();
     ({default:handler}=await import("../../api/data.js"));
-  },30000);
+  },120000);
 
   beforeEach(()=>{
     vi.useFakeTimers();

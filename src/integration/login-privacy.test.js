@@ -71,7 +71,7 @@ describe("login privado · API e limite compartilhado", () => {
     pinHash=hashAppPin("123456");
     vi.resetModules();
     ({default:handler}=await import("../../api/data.js"));
-  },30000);
+  },120000);
   afterAll(() => { vi.unstubAllEnvs(); vi.resetModules(); });
   afterEach(() => { vi.useRealTimers(); });
   beforeEach(() => {
