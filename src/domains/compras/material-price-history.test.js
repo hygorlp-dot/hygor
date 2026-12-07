@@ -24,7 +24,20 @@ it("preserva legado e conversão ausente na lista, fora da média de custo final
  const data=fixture();delete data.pedidos[0].custoFinal;delete data.pedidos[0].itens[0].precoUnitCotado;
  expect(materialPriceHistory(data,options)[0].issue).toBe("Custo final não documentado");expect(priceHistorySummary(materialPriceHistory(data,options))).toBeNull();expect(materialPriceHistory(data,{...options,price:"raw"})[0].price).toBe(11);
  delete data.pedidos[0].itens[0].fatorConversao;expect(materialPriceHistory(data,{...options,price:"raw"})[0].issue).toContain("Conversão");
+ expect(materialPriceHistory(data,{...options,referenceUnit:"UN"})).toEqual([]);
+ expect(materialPriceHistory(data,{...options,referenceUnit:"CX"})[0]).toMatchObject({referenceUnit:"CX",referenceQuantity:null,price:null});
 });
 it("filtra por data do recebimento ou do pedido sem duplicar entregas",()=>{
  const data=fixture();data.pedidos[0].itens[0].recebimentos.push({data:"2026-10-03",qtd:1});expect(materialPriceHistory(data,{...options,start:"2026-10-02",end:"2026-10-04"})).toHaveLength(1);expect(materialPriceHistory(data,{...options,basis:"orders"})).toHaveLength(1);expect(materialPriceHistory(data,{...options,supplierId:"outro"})).toHaveLength(0);
+});
+
+it("exclui pedidos arquivados e entradas desativadas e trata datas inválidas fora da média",()=>{
+ const data=fixture();
+ data.pedidos[0].itens[0].recebimentos.push({data:"2026-02-30",qtd:1},{data:"2026-11-01",qtd:3,ativo:false});
+ data.pedidos.push({...order,id:"archived",status:"arquivado"},{...order,id:"deleted",deletedAt:"2026-10-03"});
+ const rows=materialPriceHistory(data,options);
+ expect(rows).toHaveLength(2);
+ expect(rows.find(row=>row.date==="2026-02-30")).toMatchObject({issue:"Data a conferir",price:null});
+ expect(priceHistorySummary(rows)).toMatchObject({count:1,weighted:11});
+ expect(materialPriceHistory(data,{...options,start:"2026-01-01"})).toHaveLength(1);
 });

@@ -31,7 +31,12 @@ export function serviceContractPositions(data,{workIds=[],includeInactive=false,
   const invoices=(data.notasFiscais||[]).filter(n=>same(n.obraId,contract.obraId)&&(ids.has(String(n.medicaoTercId))||measurements.some(m=>same(m.notaFiscalId,n.id))));
   return {contract,measurements,invoices,events,issues,unallocated,canMeasure:isActiveThirdPartyContract(contract),contractCents,approvedCents,paidCents,balanceCents,overpaidCents,pendingCents,
    measuredCents:approvedCents+pendingCents,remainingCents:Math.max(0,contractCents-approvedCents),progress:progress?.avancoAprovado??null,
-   measurementsDetail:measurements.map(m=>({measurement:m,position:amounts.find(p=>same(p.sourceId,m.id))||null})),
+   measurementsDetail:measurements.map(measurement=>{
+    const payable=amounts.filter(position=>same(position.sourceId,measurement.id));
+    return {measurement,position:payable.find(item=>item.sourceType==='medicao_terceiro')||null,
+     guarantee:payable.find(item=>item.sourceType==='garantia_terceiro')||null,
+     cost:events.find(event=>event.effect==='cost'&&event.sourceType==='medicao_terceiro'&&same(event.sourceId,measurement.id))||null};
+   }),
    counts:{pending:pending.length,toPay:new Set(amounts.filter(p=>p.balanceCents>1).map(p=>p.sourceId)).size,rejected:measurements.filter(m=>m.status==="rejeitada").length}};
  }).sort((a,b)=>b.counts.pending-a.counts.pending||b.balanceCents-a.balanceCents||String(a.contract.name).localeCompare(String(b.contract.name)));
 }

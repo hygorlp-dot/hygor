@@ -1,4 +1,4 @@
-import {activeCompany,setActiveCompany,setCompanyIsolation} from './lib/company-scope.js';
+import {activeCompany,companyIsolationActive,setActiveCompany,setCompanyIsolation,REMEMBERED_COMPANY_KEY} from './lib/company-scope.js';
 import {parseCompanyFileReference} from './domains/arquivos/company-file-reference.js';
 // ═══════════════════════════════════════════════════════════════════
 // src/api.js — substitui o supabase.js no frontend
@@ -47,7 +47,7 @@ if (typeof window !== "undefined") {
 // Guardado só em memória (não em localStorage): fechou a aba, tem que
 // digitar o PIN de novo. Se ficasse no disco, quem pegasse o celular
 // destravado entrava sem PIN.
-let sessao = { userId: null, pin: null, accessToken: null, refreshToken: null, sessionId: null };
+let sessao = { userId: null, pin: null, accessToken: null, refreshToken: null, sessionId: null, remembered:false, operatorProfile:undefined };
 try { sessao={...sessao,...JSON.parse(sessionStorage.getItem("arcd_auth_session")||"{}")}; } catch (_) {}
 let ultimoUpdatedAt = null;
 let renovacaoEmCurso = null;
@@ -62,18 +62,36 @@ const novaSessaoId = () => {
 
 export const abrirSessao = (userId, pin) => {
   sessionEpoch++;renovacaoEmCurso=null;
-  sessao = { userId, pin, accessToken:null,refreshToken:null,sessionId: novaSessaoId() };
+  sessao = { userId, pin, accessToken:null,refreshToken:null,sessionId: novaSessaoId(),remembered:false,operatorProfile:undefined };
   presenceAuthBlocked=false;
 };
 
-const abrirSessaoEmail=(userId,accessToken,refreshToken)=>{
+const temLembrete=()=>{
+  try{return Boolean(localStorage.getItem(REMEMBERED_COMPANY_KEY));}catch{return false;}
+};
+
+const limparLembrete=()=>{try{localStorage.removeItem(REMEMBERED_COMPANY_KEY);}catch{}};
+
+const persistirSessaoEmail=()=>{
+  try{
+    if(sessao.remembered){
+      sessionStorage.removeItem("arcd_auth_session");
+      localStorage.setItem(REMEMBERED_COMPANY_KEY,activeCompany());
+    }else{
+      sessionStorage.setItem("arcd_auth_session",JSON.stringify({...sessao,companyId:activeCompany()}));
+    }
+  }catch{}
+};
+
+const abrirSessaoEmail=(userId,accessToken,refreshToken,remembered=false,operatorProfile=undefined)=>{
   sessionEpoch++;renovacaoEmCurso=null;
-  sessao={userId,pin:null,accessToken,refreshToken,sessionId:novaSessaoId()};
+  sessao={userId,pin:null,accessToken,refreshToken:remembered?null:refreshToken,sessionId:novaSessaoId(),remembered,operatorProfile};
   presenceAuthBlocked=false;
-  try{sessionStorage.setItem("arcd_auth_session",JSON.stringify({...sessao,companyId:activeCompany()}));}catch(_){}
+  persistirSessaoEmail();
 };
 
-const credenciais=()=>({companyId:activeCompany(),userId:sessao.userId,pin:sessao.pin,accessToken:sessao.accessToken});
+const credenciais=()=>({companyId:activeCompany(),userId:sessao.userId,pin:sessao.pin,accessToken:sessao.accessToken,operatorProfile:sessao.operatorProfile});
+const usuarioDaSessao=r=>({...r.usuario,companyId:r.companyId||activeCompany(),companyIsolationEnabled:!!r.companyIsolationEnabled});
 
 // O conteúdo do JWT é usado somente para saber se vale a pena renová-lo antes
 // de baixar o dataset. A autorização real continua sendo feita pelo Supabase
@@ -89,9 +107,9 @@ const tokenExpiraEmBreve = (token, margemSegundos=30) => {
 };
 
 const renovarSessaoEmail = async () => {
-  if(!sessao.refreshToken)return false;
+  if(!sessao.refreshToken&&!sessao.remembered)return false;
   if(renovacaoEmCurso)return renovacaoEmCurso;
-  const epoch=sessionEpoch,refreshToken=sessao.refreshToken;
+  const {refreshToken,remembered,userId}=sessao,epoch=sessionEpoch;
   const task=(async()=>{
     const controller=new AbortController();
     const timer=window.setTimeout(()=>controller.abort(),15000);
@@ -99,13 +117,19 @@ const renovarSessaoEmail = async () => {
       const response=await fetch(ROTA,{
         method:"POST",signal:controller.signal,
         headers:{"content-type":"application/json"},
-        body:JSON.stringify({action:"auth-refresh",companyId:activeCompany(),refreshToken}),
+        body:JSON.stringify({action:"auth-refresh",companyId:activeCompany(),...(remembered?{remembered:true}:{refreshToken})}),
       });
       const refreshed=await response.json().catch(()=>({}));
-      if(epoch!==sessionEpoch||!response.ok||!refreshed.accessToken)return false;
-      sessao={...sessao,accessToken:refreshed.accessToken,refreshToken:refreshed.refreshToken||sessao.refreshToken};
+      if(epoch!==sessionEpoch)return false;
+      if(!response.ok||!refreshed.accessToken){
+        if(remembered&&(response.status===401||response.status===403))limparLembrete();
+        return false;
+      }
+      if(remembered&&(!refreshed.userId||(userId&&String(refreshed.userId)!==String(userId))))return false;
+      sessao={...sessao,userId:userId||refreshed.userId,sessionId:sessao.sessionId||novaSessaoId(),
+        accessToken:refreshed.accessToken,refreshToken:remembered?null:refreshed.refreshToken||sessao.refreshToken};
       presenceAuthBlocked=false;
-      try{sessionStorage.setItem("arcd_auth_session",JSON.stringify({...sessao,companyId:activeCompany()}));}catch(_){}
+      persistirSessaoEmail();
       return true;
     }catch{return false;}
     finally{window.clearTimeout(timer);}
@@ -116,11 +140,14 @@ const renovarSessaoEmail = async () => {
 };
 
 const fecharSessao = () => {
+  const forget = sessao.remembered||temLembrete();
   sessionEpoch++;renovacaoEmCurso=null;
-  sessao = { userId: null, pin: null, accessToken:null,refreshToken:null,sessionId:null };
+  sessao = { userId: null, pin: null, accessToken:null,refreshToken:null,sessionId:null,remembered:false,operatorProfile:undefined };
   presenceAuthBlocked=false;
   try{sessionStorage.removeItem("arcd_auth_session");}catch(_){}
+  limparLembrete();
   ultimoUpdatedAt = null;
+  return forget?chamar({action:"auth-forget"}):undefined;
 };
 
 export const temSessao = () => {
@@ -150,7 +177,7 @@ const chamar = async (body) => {
       : "Não foi possível conectar ao servidor." };
   }
   if(epoch!==sessionEpoch)return sessionChanged();
-  if(r.status===401&&sessao.refreshToken&&!String(body.action||"").startsWith("auth-")){
+  if(r.status===401&&(sessao.refreshToken||sessao.remembered)&&!String(body.action||"").startsWith("auth-")){
     if(await renovarSessaoEmail()) {
       if(epoch!==sessionEpoch)return sessionChanged();
       try { r=await requisitar({...body,accessToken:sessao.accessToken}); }
@@ -175,7 +202,7 @@ const chamar = async (body) => {
 const chamarRotaAutenticada = async (rota, payload = {}) => {
   const epoch=sessionEpoch;
   if (!temSessao()) return { ok:false, status:401, error:"Sessão encerrada." };
-  if(sessao.accessToken&&sessao.refreshToken&&tokenExpiraEmBreve(sessao.accessToken)){
+  if(sessao.accessToken&&(sessao.refreshToken||sessao.remembered)&&tokenExpiraEmBreve(sessao.accessToken)){
     await renovarSessaoEmail();
   }
   if(epoch!==sessionEpoch)return sessionChanged();
@@ -199,7 +226,7 @@ const chamarRotaAutenticada = async (rota, payload = {}) => {
   if(epoch!==sessionEpoch)return sessionChanged();
   if(!tentativa.response)return {ok:false,status:0,error:tentativa.error};
   let response=tentativa.response;
-  if (response.status === 401 && sessao.refreshToken) {
+  if (response.status === 401 && (sessao.refreshToken||sessao.remembered)) {
     if(await renovarSessaoEmail()){
       if(epoch!==sessionEpoch)return sessionChanged();
       tentativa=await executar();
@@ -226,6 +253,9 @@ export const extrairNotaPatrimonioIA = ({dataUrl,fileName}) => chamarRotaAutenti
 });
 export const consultarCNPJReceita = cnpj => chamarRotaAutenticada("/api/cnpj", { cnpj });
 export const employeeDocumentsRequest = payload => chamarRotaAutenticada('/api/upload',{...payload,folder:'rh'});
+export const reconciliationDocumentFile = payload => chamarRotaAutenticada('/api/data',{...payload,action:'reconciliation-document-file'});
+export const uploadAttendanceCertificate = payload => chamarRotaAutenticada('/api/data',{...payload,action:'attendance-certificate'});
+export const checkPayrollCertificates = periodKey => chamarRotaAutenticada('/api/data',{action:'payroll-certificate-check',periodKey});
 
 export const assetAuthorizationKey=()=>`${activeCompany()}:${sessionEpoch}`;
 export const protectedCompanyAsset=value=>typeof value==='string'&&(value.startsWith('company-file:')||value.startsWith('/api/microsoft/onedrive?'));
@@ -241,23 +271,43 @@ export async function resolveCompanyAssetUrl(value){
     if(url.searchParams.get('action')!=='file')return {ok:false,error:'Arquivo indisponível.'};
     const company=url.searchParams.get('companyId');
     if(company&&company!==activeCompany())return {ok:false,error:'Arquivo indisponível nesta empresa.'};
-    return chamarRotaAutenticada('/api/microsoft/onedrive',{action:'file-link',driveId:url.searchParams.get('driveId'),itemId:url.searchParams.get('itemId')});
+    const reference={driveId:url.searchParams.get('driveId'),itemId:url.searchParams.get('itemId')};
+    if(!companyIsolationActive())return chamarRotaAutenticada('/api/microsoft/onedrive',{action:'file-link',...reference});
+    try{
+      const identity=assetAuthorizationKey();
+      const response=await lerArquivoOneDrive(reference);
+      if(!response.ok)return {ok:false,error:(await lerObjetoJson(response))?.error||'Não foi possível abrir o arquivo.'};
+      const blob=await response.blob();
+      if(identity!==assetAuthorizationKey())return {ok:false,error:'A empresa ou sessão mudou durante a leitura.'};
+      const inert=/^(?:text\/html|(?:image\/svg|(?:text|application)\/(?:xhtml|xml|javascript)))/i.test(blob.type)?new Blob([blob],{type:'application/octet-stream'}):blob;
+      return {ok:true,url:URL.createObjectURL(inert),temporaryObjectUrl:true};
+    }catch{return {ok:false,error:'Não foi possível abrir o arquivo.'};}
   }
   if(!/^(?:https?:\/\/|\/[^/]|data:image\/|blob:)/i.test(value))return {ok:false,error:'Referência de arquivo inválida.'};
   return {ok:true,url:value};
 }
 export const buscarResumoDiario = () => chamarRotaAutenticada("/api/ai-agent", { action:"daily-brief" });
 export const executarComandoFinanceiro = command => chamar({ action:"financial-command", ...credenciais(), command });
+export const reabrirFechamentoFinanceiro = ({closingId,reason,password}) =>
+  chamar({action:"financial-reopen-period",...credenciais(),closingId,reason,password});
 export const consultarPreviaFechamentoFinanceiro = ({startsOn,endsOn}) =>
   chamar({ action:"financial-closing-preview", ...credenciais(), startsOn, endsOn });
 export const gerarLinkAceitePedido = orderId => chamar({ action:"pedido-aceite-link", ...credenciais(), orderId });
 export const executarComandoOperacional = command => chamar({ action:"operational-command", ...credenciais(), command });
+export const consultarRestricoesD4 = targetUserId => chamar({action:'d4-profile-read',...credenciais(),targetUserId});
+export const consultarAplicacaoComposicao = (budgetId,itemId) =>
+  chamar({action:'budget-composition-preview',...credenciais(),budgetId,itemId});
+export const aplicarVersaoComposicao = ({budgetId,itemId,compositionId,compositionVersion,itemVersion}) =>
+  chamar({action:'budget-composition-apply',...credenciais(),budgetId,itemId,compositionId,compositionVersion,itemVersion});
+export const salvarRestricoesD4 = (targetUserId,expected,restrictions,reason) =>
+  chamar({action:'d4-profile-save',...credenciais(),targetUserId,expected,restrictions,reason});
 export const consultarModeloContrato = () => chamar({action:'commercial-contract-model',...credenciais()});
 export const executarComandoConciliacao = command => chamar({ action:"reconciliation-command", ...credenciais(), command });
 export const preverLimpezaConciliacaoLocal = scope => chamar({action:'local-bank-cleanup-preview',...credenciais(),scope});
 export const apagarConciliacaoLocal = command => chamar({action:'local-bank-cleanup-apply',...credenciais(),command});
 export const executarComandoPonto = command => chamar({ ...credenciais(), ...command });
 export const consultarSombraFinanceira = () => chamar({ action:"financial-shadow-report", ...credenciais() });
+export const gerarProjecoesDreAusentes = sourceIds => chamar({action:"financial-dre-generate-missing",...credenciais(),sourceIds});
 export const consultarGestaoDre = () => chamar({ action:"financial-management-report", ...credenciais() });
 // CORE-001/002/003 (Fase 2, domínios em modo sombra) - até 01/09/2026 estas
 // ações só eram consultadas por scripts/check-*-shadow-status.mjs; ver
@@ -271,12 +321,26 @@ export const prepararSombraFinanceira = () => chamar({ action:"financial-shadow-
 export const sincronizarSombraFinanceira = () => chamar({ action:"financial-shadow-sync", ...credenciais() });
 export const consultarDreCanonico = ({year,month,period="mes",obraId=""}) =>
   chamar({ action:"financial-dre-report", ...credenciais(), year, month, period, obraId });
+export const consultarConferenciaCustosObra = ({obraId,year,month,sourceType,sourceIds}) =>
+  chamar({ action:"financial-work-cost-evidence", ...credenciais(), obraId, year, month, sourceType, sourceIds });
 export const consultarCustoAcumuladoObras = ({year,month}) =>
   chamar({ action:"obras-custo-acumulado", ...credenciais(), year, month });
-export const consultarDreEmpresaCanonico = ({year,month}) =>
-  chamar({ action:"financial-company-dre-report", ...credenciais(), year, month, period:"mes" });
-export const consultarDreAnual = year =>
-  chamar({ action:"financial-annual-dre-report", ...credenciais(), year });
+export const consultarDreEmpresaCanonico = ({year,month,includeBankAudit=false}) =>
+  chamar({ action:"financial-company-dre-report", ...credenciais(), year, month, period:"mes", ...(includeBankAudit&&{includeBankAudit:true}) });
+export const consultarSaldoInter = ({accountId,year,month}) =>
+  chamar({action:"financial-inter-bank-balance",...credenciais(),accountId,year,month});
+export const consultarInterMrc = ({start,end}) => chamar({action:"inter-mrc-read",...credenciais(),start,end});
+export const conciliarInterMrc = () => chamar({action:"inter-mrc-sync",...credenciais()});
+export const confirmarCorrespondenciaInter = ({date,amountCents,transactionId,reference,movementKey}) =>
+  chamar({action:"inter-mrc-match",...credenciais(),date,amountCents,transactionId,reference,movementKey});
+export const importarMovimentoInter = ({date,movementKey}) =>
+  chamar({action:"inter-mrc-import-one",...credenciais(),date,movementKey});
+export const consultarExtratoInter = ({accountId,start,end}) =>
+  chamar({action:"financial-inter-statement-preview",...credenciais(),accountId,start,end});
+export const importarExtratoInter = ({accountId,start,end,fingerprint}) =>
+  chamar({action:"financial-inter-statement-import",...credenciais(),accountId,start,end,fingerprint});
+export const consultarDreAnual = (year, includeBankAudit=false) =>
+  chamar({ action:"financial-annual-dre-report", ...credenciais(), year, ...(includeBankAudit&&{includeBankAudit:true}) });
 export const obterProjecaoMaoObra = (filters = {}) =>
   chamar({ action:"labor-projection-report", ...credenciais(), filters });
 export const salvarLayoutDreAnual = ({rows,expectedVersion}) =>
@@ -312,43 +376,73 @@ export const entrarComPin = async (identificador, pin) => {
   }
 
   setCompanyIsolation(r.companyIsolationEnabled);
+  if(sessao.remembered||temLembrete())await fecharSessao();
   abrirSessao(r.usuario.id, pin);
   ultimoUpdatedAt = r.updatedAt || null;
-  return { ok: true, data: r.data, usuario: {...r.usuario,companyId:r.companyId||activeCompany(),companyIsolationEnabled:!!r.companyIsolationEnabled} };
+  return { ok: true, data: r.data, usuario: usuarioDaSessao(r) };
 };
 
-export const entrarComEmail = async (email,password) => {
-  const r=await chamar({action:"auth-login",email,password});
+export const entrarComEmail = async (email,password,{rememberMe=false}={}) => {
+  const r=await chamar({action:"auth-login",email,password,rememberMe});
   if(r.status!==200)return{ok:false,erro:r.error||"E-mail ou senha inválidos."};
   if(!r.data||!r.usuario?.id||!r.accessToken){
     return{ok:false,erro:"O servidor devolveu uma resposta de autenticação inválida. Tente novamente."};
   }
   setCompanyIsolation(r.companyIsolationEnabled);
-  abrirSessaoEmail(r.usuario.id,r.accessToken,r.refreshToken);
+  if(!r.remembered)limparLembrete();
+  abrirSessaoEmail(r.usuario.id,r.accessToken,r.refreshToken,r.remembered===true);
   ultimoUpdatedAt=r.updatedAt||null;
-  return{ok:true,data:r.data,usuario:{...r.usuario,companyId:r.companyId||activeCompany(),companyIsolationEnabled:!!r.companyIsolationEnabled}};
+  return{ok:true,data:r.data,usuario:usuarioDaSessao(r)};
+};
+
+export const alterarMinhaSenha=async(email,password,newPassword)=>{
+  const r=await chamar({action:"auth-change-password",email,password,newPassword});
+  if(r.status!==200||!r.ok)return{ok:false,erro:r.error||"Não foi possível alterar a senha."};
+  limparLembrete();
+  fecharSessao();
+  return{ok:true};
 };
 
 // Reauthenticate the same operator without unmounting an in-progress editor.
 export const renewEditingSession=async({email,password,userId})=>{
  const r=await chamar({action:'auth-login',email,password});
  if(r.status!==200||!r.accessToken||!r.data||String(r.usuario?.id)!==String(userId))return {ok:false,error:r.error||'Renove o acesso com a mesma conta que iniciou a edição.'};
- abrirSessaoEmail(r.usuario.id,r.accessToken,r.refreshToken);
- return {ok:true,usuario:{...r.usuario,companyId:r.companyId||activeCompany(),companyIsolationEnabled:!!r.companyIsolationEnabled}};
+ abrirSessaoEmail(r.usuario.id,r.accessToken,r.refreshToken,sessao.remembered,sessao.operatorProfile);
+ return {ok:true,usuario:usuarioDaSessao(r)};
 };
 export const readRecoveryData=async()=>{
  const r=await chamar({action:'load',...credenciais()});
  return r.status===200&&r.data?{ok:true,data:r.data,usuario:r.usuario,updatedAt:r.updatedAt}:{ok:false,status:r.status,error:r.error||'Não foi possível consultar a versão atual.'};
 };
 
+export async function trocarPerfilOperacional(operatorProfile){
+  const r=await chamar({action:"load",...credenciais(),operatorProfile});
+  if(r.status!==200||!r.data||r.usuario?.role!==operatorProfile)
+    return {ok:false,error:r.error||"Não foi possível trocar de perfil."};
+  sessionEpoch++;
+  renovacaoEmCurso=null;
+  sessao={...sessao,operatorProfile:operatorProfile==="financeiro"?operatorProfile:undefined};
+  if(sessao.accessToken)persistirSessaoEmail();
+  ultimoUpdatedAt=r.updatedAt||null;
+  return {ok:true,data:r.data,usuario:usuarioDaSessao(r)};
+}
+
 export const restaurarSessaoEmail=async()=>{
-  if(!temSessao())return{ok:false};
-  if(sessao.accessToken&&tokenExpiraEmBreve(sessao.accessToken)&&!await renovarSessaoEmail())return{ok:false};
-  const r=await chamar({action:"load",...credenciais()});
+  if(!temSessao()){
+    if(!temLembrete())return{ok:false};
+    sessao={...sessao,remembered:true};
+    if(!await renovarSessaoEmail())return{ok:false};
+  }else if(sessao.accessToken&&tokenExpiraEmBreve(sessao.accessToken)&&!await renovarSessaoEmail())return{ok:false};
+  let r=await chamar({action:"load",...credenciais()});
+  if(r.code==="OPERATOR_PROFILE_FORBIDDEN"&&sessao.operatorProfile){
+    sessao={...sessao,operatorProfile:undefined};
+    if(sessao.accessToken)persistirSessaoEmail();
+    r=await chamar({action:"load",...credenciais()});
+  }
   if(r.status!==200)return{ok:false};
   setCompanyIsolation(r.companyIsolationEnabled);
   ultimoUpdatedAt=r.updatedAt||null;
-  return{ok:true,data:r.data,usuario:{...r.usuario,companyId:r.companyId||activeCompany(),companyIsolationEnabled:!!r.companyIsolationEnabled}};
+  return{ok:true,data:r.data,usuario:usuarioDaSessao(r)};
 };
 
 // ── Recarregar ─────────────────────────────────────────────────────
@@ -361,13 +455,21 @@ const loadData = async () => {
 };
 
 // ── Salvar ─────────────────────────────────────────────────────────
-export const saveDataDetailed = async (payload,basePayload=null) => {
+/**
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, unknown>|null} [basePayload]
+ * @param {{operationId?:string, basePayload?:Record<string, unknown>|null, expectedUpdatedAt?:string|null}} [attempt]
+ */
+export const saveDataDetailed = async (payload,basePayload=null,attempt={}) => {
   if (!temSessao()) return { ok: false, conflict: false, reason: "Sessão encerrada." };
+  if(!attempt.operationId)Object.assign(attempt,{operationId:novaOperacaoId(),basePayload,expectedUpdatedAt:ultimoUpdatedAt});
+  basePayload=attempt.basePayload;
   // Ponto e auditoria possuem comandos autoritativos próprios. Excluí-los
   // daqui impede que um snapshot antigo substitua lançamentos ou histórico.
   const commandOnlyKeys=new Set([
     "attendance","attendanceLocks","unlockRequests","dailyCheckDate",
     "attendanceOperationReceipts","operationalCommandReceipts","changeLog",
+    "dreBankSource","dreOfxEvidence","employeeBankReceiptLimitedIds",
   ]);
   const safePayload=Object.fromEntries(Object.entries(payload||{}).filter(([key])=>!commandOnlyKeys.has(key)));
   const safeBase=basePayload
@@ -393,14 +495,12 @@ export const saveDataDetailed = async (payload,basePayload=null) => {
     else { sections[k] = safePayload[k]; baseSections[k] = safeBase[k]; }
   });
 
-  const r = await chamar(porSecoes ? {
-    action:"save-sections",...credenciais(),sections,baseSections,
+  const r = await chamar({...credenciais(),operationId:attempt.operationId,expectedUpdatedAt:attempt.expectedUpdatedAt,...(porSecoes ? {
+    action:"save-sections",sections,baseSections,
     ...(Object.keys(sectionDeltas).length ? { sectionDeltas } : {}),
-    expectedUpdatedAt:ultimoUpdatedAt,
   } : {
-    action:"save",...credenciais(),payload:safePayload,basePayload:safeBase,
-    expectedUpdatedAt:ultimoUpdatedAt,
-  });
+    action:"save",payload:safePayload,basePayload:safeBase,
+  })});
 
   if (r.status === 409 && r.conflict) {
     const detalhe = {
@@ -513,6 +613,10 @@ export const listarPresencas = async () => {
 // Serverless Functions por deployment.
 const novaOperacaoId=()=>globalThis.crypto?.randomUUID?.()
   || `op-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+/**
+ * @param {string} texto
+ * @param {{mentions?: import("./domains/chat/contracts").ChatMention[], attachment?: import("./domains/chat/contracts").ChatAttachment | null}} [options]
+ */
 export const enviarMensagemChat = (texto, { mentions = [], attachment = null } = {}) => chamarRotaAutenticada("/api/presence", {
   action:"chat-send",text:texto,mentions,attachment,operationId:novaOperacaoId(),
 });
@@ -723,6 +827,6 @@ export async function trocarEmpresa(companyId){
   sessionEpoch++;renovacaoEmCurso=null;ultimoUpdatedAt=null;presenceAuthBlocked=false;
   setActiveCompany(companyId);setCompanyIsolation(true);
   sessao={...sessao,sessionId:novaSessaoId()};
-  if(sessao.accessToken)try{sessionStorage.setItem('arcd_auth_session',JSON.stringify({...sessao,companyId}));}catch{}
+  if(sessao.accessToken)persistirSessaoEmail();
   return {ok:true,companyId};
 }

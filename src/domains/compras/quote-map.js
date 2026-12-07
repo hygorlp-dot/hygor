@@ -17,7 +17,7 @@ export const itensDaCotacao=quote=>{
     id:ITEM_COTACAO_LEGADO,materialId:quote.materialId,qtd:Number(quote.qtd||0),
     unidadeRef:quote.unidadeRef||"",unidadeCompra:quote.unidadeCompra||"",
     fatorConversao:Number(quote.fatorConversao||1),precoRef:Number(quote.precoRef||0),
-    orcItemId:quote.orcItemId||"",orcNivel1Id:quote.orcNivel1Id||"",
+    orcItemId:quote.orcItemId||"",orcNivel1Id:quote.orcNivel1Id||"",solicitacaoItemId:quote.solicitacaoItemId||"",
   }];
 };
 
@@ -61,7 +61,10 @@ export const mapaDaCotacao=quote=>{
   });
   const totaisPorProposta=Object.fromEntries(propostas.map(proposta=>[proposta.id,
     custos.get(proposta.id).total??linhas.reduce((sum,linha)=>sum+precoDaProposta(quote,proposta,linha.item.id)*linha.qtd,0)]));
-  return {linhas,totaisPorProposta};
+  const pendentes=linhas.filter(linha=>!linha.decisao);
+  const coberturaPorProposta=Object.fromEntries(propostas.map(proposta=>[proposta.id,
+    pendentes.filter(linha=>linha.ofertas.some(oferta=>oferta.proposta.id===proposta.id)).length]));
+  return {linhas,totaisPorProposta,totalPendente:pendentes.length,coberturaPorProposta};
 };
 
 export const itensPendentesDaCotacao=quote=>mapaDaCotacao(quote).linhas.filter(linha=>!linha.decisao);
@@ -108,6 +111,10 @@ export const avaliarEscolhasCotacao=(quote,escolhas={},justificativas={})=>{
       warnings.push({code:'QUOTE_JUSTIFICATION_MISSING',stage:'compra',owner:'Compras',blocking:false,message:linha.ofertas.length<2?'Compra com uma única proposta e sem justificativa.':'Proposta mais cara escolhida sem justificativa.',resolution:'Registre a justificativa da decisão para manter a rastreabilidade da negociação.'});
     }
     const fornecedorId=String(oferta.proposta.fornecedorId);
+    const grupoExistente=grupos.get(fornecedorId);
+    if(grupoExistente&&grupoExistente.propostaId!==oferta.proposta.id){
+      return {erro:"Use uma única proposta por fornecedor em cada decisão. Confira as condições antes de gerar o pedido."};
+    }
     if(!grupos.has(fornecedorId)){
       grupos.set(fornecedorId,{fornecedorId,propostaId:oferta.proposta.id,
         prazoDias:Number(oferta.proposta.prazoDias||0),itens:[]});

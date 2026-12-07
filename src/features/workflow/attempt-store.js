@@ -1,7 +1,10 @@
 import {PAYABLE_PAYMENT_COMMAND_TYPES} from '../../domains/financeiro/payable-payment-commands.js';
 import {createLocalDatabase,createStore,idbResult} from '../../lib/local-indexed-db.js';
-const targetKey=command=>{
+import {findRepeatedMessageRequest,LOCAL_MESSAGE_MODE} from '../../domains/compras/message-request.js';
+const targetKey=(command,context)=>{
  const p=command?.payload||{},financial=PAYABLE_PAYMENT_COMMAND_TYPES.has(command?.type);
+ if(p.quoteId)return JSON.stringify([command.type,'quote',context?.companyId||'',String(p.quoteId)]);
+ if(p.request?.id)return JSON.stringify([command.type,'request',context?.companyId||'',String(p.request.id)]);
  return JSON.stringify([financial?'financial':command?.type,financial?p.targetType||'pedido':null,String(p.targetId??p.pedidoId)]);
 };
 export function createAttemptStore(name='marcell-confirmations-v1'){
@@ -27,10 +30,19 @@ export function createAttemptStore(name='marcell-confirmations-v1'){
   async pending(owner){return (await list(owner)).filter(r=>r.kind==='pending');},
   async protect(owner,command,context={}){
    if(command.actorId!==owner)throw Error('A operação não pertence ao usuário atual.');
-   const resource=targetKey(command);let key=JSON.stringify(['pending',owner,resource]);
+   const resource=targetKey(command,context);let key=JSON.stringify(['pending',owner,resource]);
    await db.run('operations','readwrite',async tx=>{
-    const records=tx.objectStore('operations'),old=(await readOwner(records,owner)).find(r=>r.kind==='pending'&&targetKey(r.command)===resource);
+    const records=tx.objectStore('operations'),pending=(await readOwner(records,owner)).filter(row=>row.kind==='pending');
+    const old=pending.find(row=>targetKey(row.command,row.context)===resource);
     if(old&&old.command.idempotencyKey!==command.idempotencyKey)throw Error('Já existe uma confirmação pendente neste registro. Use Retomar trabalho salvo.');
+    const request=command.payload?.request;
+    if(request?.origemMensagem?.modo===LOCAL_MESSAGE_MODE){
+     const requests=pending.filter(row=>row.context?.companyId===context.companyId&&row.command.payload?.request)
+      .map(row=>row.command.payload.request);
+     if(findRepeatedMessageRequest(requests,request.obraId,request.origemMensagem.texto,request.id)){
+      throw Error('Já existe um envio pendente para este texto e obra. Use Retomar trabalho salvo.');
+     }
+    }
     if(old)key=old.key;
     await idbResult(records.put({key,owner,kind:'pending',command,context,createdAt:old?.createdAt||new Date().toISOString()}));
    }).finally(changed);return key;

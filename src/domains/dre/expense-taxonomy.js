@@ -56,6 +56,14 @@ export const COMPANY_EXPENSE_CATEGORIES = Object.freeze([
   { id:"outros", label:"Outras despesas operacionais", group:"outros" },
 ]);
 
+export const COMPANY_COST_CENTERS=Object.freeze([
+  {id:'escritorio',label:'Escritório / geral'}, {id:'diretoria',label:'Diretoria'},
+  {id:'financeiro',label:'Financeiro'}, {id:'rh',label:'Recursos humanos'},
+  {id:'comercial',label:'Comercial'}, {id:'engenharia',label:'Engenharia / apoio'},
+]);
+
+export const companyCostCenterLabel=id=>COMPANY_COST_CENTERS.find(center=>center.id===id)?.label||(id?`Centro de custo a conferir (${id})`:'Centro de custo não informado');
+
 export const COMPANY_PAYMENT_METHODS = Object.freeze([
   { id:"", label:"Não informado" },
   { id:"pix", label:"PIX" },

@@ -4,6 +4,7 @@ import {applyOperationalCommand,OPERATIONAL_COMMAND} from '../sync/operational-c
 import {buildFinancialLedger,selectAccountsPayable,selectCashFlow} from './ledger.js';
 import {buildProcurementFinancialFacts} from '../../../server/procurement-financial-facts.js';
 import {availableOrderPayments} from './order-payment-links.js';
+import {saldoPagamentoNota,statusPagamentoNota} from './payables.js';
 const fixture=()=>({obras:[{id:'a'},{id:'b'}],pedidos:[{id:'p',obraId:'a',status:'enviado',version:1,data:'2026-11-01',itens:[{qtd:10,precoUnit:100}],pagamentos:[{id:'advance',valor:300,data:'2026-11-01',origem:'empresa',status:'ativo'}]}],notasFiscais:[{id:'n',numero:'N1',pedidoId:'p',obraId:'a',status:'aprovada',version:1,emissao:'2026-11-01',valorBruto:200},{id:'n2',numero:'N2',pedidoId:'p',obraId:'a',status:'aprovada',version:1,emissao:'2026-11-01',valorBruto:400}]});
 const command=(patch={})=>({type:OPERATIONAL_COMMAND.ORDER_PAYMENT_ALLOCATED,idempotencyKey:'allocation-test-0001',actorId:'u',actorRole:'financeiro',expectedVersion:1,now:'2026-11-02T12:00:00Z',payload:{targetType:'nota',targetId:'n',paymentId:'advance',orderVersion:1,allocationId:'allocation-1',valor:100,data:'2026-11-02',...patch}});
 it('aloca parcialmente em duas notas sem duplicar caixa, preservando saldo e data do pagamento original',()=>{
@@ -12,6 +13,35 @@ it('aloca parcialmente em duas notas sem duplicar caixa, preservando saldo e dat
  const cash=ledger.events.find(e=>e.effect==='cash_out'&&e.unallocated);expect(cash.amountCents).toBe(20000);expect(cash.date).toBe('2026-11-01');
  expect(applyOperationalCommand(first.data,command()).idempotent).toBe(true);
  const second=applyOperationalCommand(first.data,{...command({targetId:'n2',valor:200,orderVersion:2,allocationId:'allocation-2'}),idempotencyKey:'allocation-test-0002'});expect(second.ok).toBe(true);expect(selectCashFlow(buildFinancialLedger(second.data)).cashOutCents).toBe(30000);expect(availableOrderPayments(second.data,second.data.notasFiscais[0])).toHaveLength(0);
+});
+it('adiantamento não consome o último centavo da nota sem alocação explícita',()=>{
+ const data=fixture();
+ Object.assign(data.notasFiscais[0],{valorBruto:100,valorLiquido:95,retencoes:{iss:5}});
+ expect(applyOperationalCommand(data,command({valor:95.01})).ok).toBe(false);
+ const partial=applyOperationalCommand(data,command({valor:94.99}));
+ expect(partial.ok).toBe(true);
+ const note=partial.data.notasFiscais[0];
+ expect(note.status).toBe('aprovada');
+ expect(statusPagamentoNota(note)).toBe('parcial');
+ expect(saldoPagamentoNota(note)).toBe(0.01);
+ const settled=applyOperationalCommand(partial.data,{
+  ...command({valor:0.01,orderVersion:2,allocationId:'allocation-cent'}),
+  idempotencyKey:'allocation-test-cent',expectedVersion:2,
+ });
+ expect(settled.ok).toBe(true);
+ expect(settled.data.notasFiscais[0].status).toBe('paga');
+ expect(selectCashFlow(buildFinancialLedger(settled.data)).cashOutCents).toBe(30000);
+});
+it('espera a virada do dia na Bahia para alocar um adiantamento datado do dia seguinte',()=>{
+ const data=fixture();
+ data.pedidos[0].pagamentos[0].data='2026-11-02';
+ const cmd=command();
+ const blocked=applyOperationalCommand(data,{...cmd,now:'2026-11-02T02:59:59Z'});
+ expect(blocked).toMatchObject({ok:false,reason:'Confira as datas do pagamento original e da emissão da nota.'});
+ expect(data.notasFiscais[0].pagamentos).toBeUndefined();
+ const accepted=applyOperationalCommand(data,{...cmd,now:'2026-11-02T03:00:00Z'});
+ expect(accepted.data.notasFiscais[0].pagamentos[0]).toMatchObject({data:'2026-11-02',dataAlocacao:'2026-11-02'});
+ expect(selectCashFlow(buildFinancialLedger(accepted.data)).cashOutCents).toBe(30000);
 });
 it('rejeita saldo excessivo, versão concorrente, obra diferente, rateio entre obras e período fechado',()=>{
  expect(applyOperationalCommand(fixture(),command({valor:301})).ok).toBe(false);

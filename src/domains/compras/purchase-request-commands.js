@@ -2,6 +2,8 @@ import { validatePurchaseRequest } from "./purchase-request-workflow.js";
 import { hasValidUnitConversion } from "./unit-conversion.js";
 import { proximoNumeroSolicitacao } from "./calculations.js";
 import { iniciarAprovacaoSolicitacao } from "./purchase-approval.js";
+import { validateBudgetRequestOrigin } from "./budget-request-origin.js";
+import {findRepeatedMessageRequest,LOCAL_MESSAGE_MODE,MESSAGE_MAX_TEXT,normalizeMessageSource} from "./message-request.js";
 
 export const PURCHASE_REQUEST_COMMAND=Object.freeze({
   PURCHASE_REQUEST_SAVED:"SOLICITACAO_COMPRA_SALVA",
@@ -66,11 +68,21 @@ const saveRequest=(data,command,now)=>{
     return fail("A solicitação foi alterada por outra pessoa. Atualize a tela e tente novamente.");
   }
   if(!current&&Number(command.expectedVersion)!==0)return fail("A criação da solicitação exige versão inicial zero.");
+  if(raw.origemMensagem?.modo===LOCAL_MESSAGE_MODE){
+    const source=raw.origemMensagem;
+    if(!normalizeMessageSource(source.texto)||source.texto.length>MESSAGE_MAX_TEXT||source.imagem){
+      return fail("A entrada local exige o texto original válido da solicitação.");
+    }
+    const duplicate=findRepeatedMessageRequest(data.solicitacoesCompra,obraId,source.texto,id);
+    if(duplicate)return fail(`Este texto já consta na solicitação ${duplicate.numero} desta obra. Abra o registro existente.`);
+  }
   const validation=validatePurchaseRequest(raw);
   if(!validation.valid)return fail("Revise os campos e materiais da solicitação antes de formalizar.");
   if((raw.itens||[]).some(item=>!item?.id||!hasValidUnitConversion(item))){
     return fail("A solicitação contém item sem identificação ou conversão de unidade válida.");
   }
+  const budgetSource=validateBudgetRequestOrigin(data,raw,current);
+  if(budgetSource.error)return fail(budgetSource.error);
   if((data.solicitacoesCompra||[]).some(item=>String(item.id)!==id&&String(item.numero||"")===String(raw.numero||""))){
     return fail("Já existe uma solicitação com este número.");
   }
@@ -80,11 +92,17 @@ const saveRequest=(data,command,now)=>{
   if((raw.itens||[]).some(item=>!validMaterialIds.has(String(item.materialId||"")))){
     return fail("Todos os itens precisam estar vinculados a insumos persistidos no catálogo.");
   }
+  const activeMaterials=new Set((data.materiais||[]).filter(item=>item.ativo!==false&&!item.deletedAt).map(item=>String(item.id)));
+  if(raw.origemMensagem?.modo===LOCAL_MESSAGE_MODE&&(raw.itens||[]).some(item=>
+    item.entradaAssistida==='catalogo'&&!activeMaterials.has(String(item.materialId)))){
+    return fail("Um insumo selecionado na leitura local saiu do catálogo ativo. Revise o vínculo antes de formalizar.");
+  }
   const actorName=String(command.actorName||"").trim()||"Usuário autenticado";
   // O status inicial é decidido aqui, nunca pelo navegador. Tem de ser
   // "enviada": é o único valor que a aba Solicitações, o KPI do mapa, o SLA
   // e os botões Cotar/Gerar pedido reconhecem (achado S1 do pathfinder).
   const saved={...current,...raw,id,obraId,status:current?.status||"enviada",
+    ...(budgetSource.origin||current?.budgetOrigin||raw.budgetOrigin?{budgetOrigin:budgetSource.origin}:{}),
     version:versionOf(current)+1,atualizadoEm:now,updatedAt:now,
     atualizadoPor:actorName,updatedBy:actorName,updatedById:String(command.actorId||""),
     ...(!current?{criadoEm:raw.criadoEm||now,criadoPor:raw.criadoPor||actorName,

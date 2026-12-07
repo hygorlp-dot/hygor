@@ -12,7 +12,14 @@ import {useHelpTopic} from '../../features/help/HelpContext.jsx';
 import {completeProtectedReview,protectedEditAreas} from './review-completion.js';
 
 const names={eventosEmpresa:'Eventos da empresa',tipo:'Categoria',criadoPor:'Registrado por',status:'Situação',titulo:'Título',nome:'Nome',descricao:'Descrição',data:'Data',valor:'Valor',obraId:'Obra',config:'Configurações',pedidos:'Pedidos',fornecedores:'Fornecedores',orcamentos:'Orçamentos'};
-const label=value=>value===undefined?'Registro removido':typeof value==='object'?Object.entries(value).filter(([key])=>!['id','criadoPorId','criadoEm'].includes(key)&&value[key]!=='').map(([key,v])=>`${names[key]||key}: ${typeof v==='object'?JSON.stringify(v):v}`).join(' · '):String(value??'Não informado');
+function label(value){
+ if(value===null)return 'Não informado';
+ if(typeof value!=='object')return String(value);
+ return Object.entries(value)
+  .filter(([key,field])=>!['id','criadoPorId','criadoEm'].includes(key)&&field!=='')
+  .map(([key,field])=>`${names[key]||key}: ${typeof field==='object'?JSON.stringify(field):field}`)
+  .join(' · ');
+}
 const pathLabel=(path,data,expanded)=>path.map((key,index)=>{
  if(index===1){const record=[...(Array.isArray(expanded?.intended[path[0]])?expanded.intended[path[0]]:[]),...(Array.isArray(data[path[0]])?data[path[0]]:[])].find(r=>String(r?.id)===key);return record?.titulo||record?.nome||record?.numero||names[key]||key;}
  return names[key]||key;

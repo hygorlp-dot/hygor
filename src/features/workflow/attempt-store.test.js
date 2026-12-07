@@ -4,8 +4,39 @@ import {indexedDB,IDBKeyRange,IDBObjectStore} from 'fake-indexeddb';
 import {it,expect,afterEach,vi} from 'vitest';
 import {createAttemptStore} from './attempt-store.js';
 import {dispatchConfirmedAttempt} from './command-attempt.js';
+import {PURCHASE_ORDER_COMMAND} from '../../domains/compras/purchase-order-commands.js';
 Dexie.dependencies.indexedDB=indexedDB;Dexie.dependencies.IDBKeyRange=IDBKeyRange;
 const stores=[];const store=name=>{const s=createAttemptStore(name);stores.push(s);return s;};afterEach(async()=>{for(const s of stores.splice(0)){s.db.close();await s.db.delete();}});
+
+it('protege o mesmo texto pendente entre duas abas sem cruzar obra ou empresa',async()=>{
+ const name=`assisted-${crypto.randomUUID()}`,first=store(name),second=store(name);
+ const command=(id,obraId,texto)=>({type:'SOLICITACAO_COMPRA_SALVA',actorId:'user',idempotencyKey:id,
+  payload:{request:{id,obraId,origemMensagem:{modo:'texto-local',texto}}}});
+ const text='Cimento; 7; UN';
+ const context={companyId:'mrc'};
+ const results=await Promise.allSettled([
+  first.protect('user',command('a','obra-a',text),context),
+  second.protect('user',command('b','obra-a',` ${text}\r\n`),context),
+ ]);
+ expect(results.filter(result=>result.status==='fulfilled')).toHaveLength(1);
+ expect(results.find(result=>result.status==='rejected').reason.message).toMatch(/envio pendente/);
+ await second.protect('user',command('c','obra-b',text),context);
+ await first.protect('user',command('d','obra-a',text),{companyId:'outra'});
+ expect(await first.pending('user')).toHaveLength(3);
+});
+
+it('bloqueia outra geração na mesma cotação e permite uma cotação diferente ou de outra empresa',async()=>{
+ const s=store(`quote-${crypto.randomUUID()}`);
+ const command={type:PURCHASE_ORDER_COMMAND.QUOTE_MAP_DECIDED,actorId:'user',idempotencyKey:'quote-command-one',payload:{quoteId:'quote-a'}};
+ const first=await s.protect('user',command,{companyId:'arcd'});
+ const other={...command,idempotencyKey:'quote-command-two'};
+ await expect(s.protect('user',other,{companyId:'arcd'})).rejects.toThrow('confirmação pendente');
+ const otherCompany=await s.protect('user',other,{companyId:'mrc'});
+ const otherQuote=await s.protect('user',{...other,payload:{quoteId:'quote-b'}},{companyId:'arcd'});
+ expect(new Set([first,otherCompany,otherQuote]).size).toBe(3);
+ await s.resolve(first,true);
+ expect(await s.pending('user')).toHaveLength(2);
+});
 const cmd={type:'PAGAMENTO_OBRIGACAO_REGISTRADO',idempotencyKey:'payment-durable-0001',actorId:'u',expectedVersion:2,payload:{targetType:'pedido',targetId:'p',payment:{id:'pg',valor:100}}};
 it('persiste antes do envio, reabre a mesma identidade após recarga e isola usuários',async()=>{
  const name=`recovery-${crypto.randomUUID()}`,s=store(name),attempt={owner:'u',store:s};let sent;await s.draft('u','pedido','p',{valor:'100'});

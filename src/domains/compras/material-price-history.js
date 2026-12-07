@@ -1,11 +1,14 @@
+import {active,statusOf} from "../financeiro/facts.js";
+import {isFinancialDate} from "../financeiro/dates.js";
+import {pedidoVivo} from "./purchase-position.js";
+
 const unit=v=>String(v||"").trim().toUpperCase().replace(/^UND?$/, "UN");
 const positive=v=>Number.isFinite(Number(v))&&Number(v)>0;
-const date=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||"")&&Number.isFinite(Date.parse(v));
 export function materialPriceHistory(data,{workIds=[],basis="received",materialId="",supplierId="",start="",end="",price="final",referenceUnit=""}={}){
  const works=new Set(workIds.map(String)),materials=new Map((data.materiais||[]).map(m=>[String(m.id),m]));
  const rows=[];
  for(const order of data.pedidos||[]){
-  if(!works.has(String(order.obraId))||["cancelado","rascunho"].includes(order.status))continue;
+  if(!works.has(String(order.obraId))||!pedidoVivo(order)||!active(order)||["arquivado","arquivada"].includes(statusOf(order)))continue;
   if(supplierId&&String(order.fornecedorId)!==String(supplierId))continue;
   for(const [itemIndex,item] of (order.itens||[]).entries()){
    if(!item.materialId||(materialId&&String(item.materialId)!==String(materialId)))continue;
@@ -13,17 +16,18 @@ export function materialPriceHistory(data,{workIds=[],basis="received",materialI
    const ref=unit(item.unidadeRef||material?.unidade),purchase=unit(item.unidadeCompra||ref);
    const factor=ref&&purchase===ref?1:Number(item.fatorConversao);
    const conversion=Boolean(ref&&purchase&&positive(factor));
+   const reference=conversion?ref:purchase||ref||"Não informada";
    const finalKnown=Boolean(order.custoFinal&&["frete","desconto","impostos","despesas"].every(k=>order.custoFinal[k]!=null&&order.custoFinal[k]!==""&&Number.isFinite(Number(order.custoFinal[k]))&&Number(order.custoFinal[k])>=0)&&positive(item.precoUnitCotado));
    const raw=Number(item.precoUnitCotado??(order.custoFinal?NaN:item.precoUnit)),final=finalKnown?Number(item.precoUnit):null;
-   const receipts=(item.recebimentos||[]).filter(r=>!r.cancelado&&!['cancelado','cancelada','estornado','estornada'].includes(r.status));
+   const receipts=(item.recebimentos||[]).filter(r=>r&&!r.cancelado&&active(r));
    const events=basis==="orders"?[{data:order.data,qtd:item.qtd}]:(item.recebimentos||[]).length?receipts.map(r=>({data:r.data,qtd:r.qtd??r.quantidade})):positive(item.qtdRecebida)?[{data:item.dataRecebimento||order.data,qtd:item.qtdRecebida,estimated:!item.dataRecebimento}]:[];
    for(const [index,event] of events.entries()){
     if(!positive(event.qtd))continue;
-    if((start||end)&&(!date(event.data)||(start&&event.data<start)||(end&&event.data>end)))continue;
-    if(referenceUnit&&ref!==referenceUnit)continue;
+    if((start||end)&&(!isFinancialDate(event.data)||(start&&event.data<start)||(end&&event.data>end)))continue;
+    if(referenceUnit&&reference!==referenceUnit)continue;
     const value=price==="final"?final:raw;
-    const issue=!conversion?"Conversão de unidade não informada":!positive(value)?(price==="final"?"Custo final não documentado":"Preço não informado"):!date(event.data)?"Data não informada":null;
-    rows.push({id:`${order.id}:${item.id||itemIndex}:${index}`,orderId:order.id,orderNumber:order.numero||order.id,workId:order.obraId,supplierId:order.fornecedorId,materialId:item.materialId,description:material?.descricao||item.descricaoRef||"Material",referenceUnit:ref||"Não informada",purchaseUnit:purchase||"Não informada",quantity:Number(event.qtd),referenceQuantity:conversion?Number(event.qtd)*factor:null,date:event.data||"",estimatedDate:Boolean(event.estimated),rawPrice:conversion&&positive(raw)?raw/factor:null,finalPrice:conversion&&positive(final)?final/factor:null,price:!issue?value/factor:null,issue});
+    const issue=!conversion?"Conversão de unidade não informada":!positive(value)?(price==="final"?"Custo final não documentado":"Preço não informado"):!isFinancialDate(event.data)?"Data a conferir":null;
+    rows.push({id:`${order.id}:${item.id||itemIndex}:${index}`,orderId:order.id,orderNumber:order.numero||order.id,workId:order.obraId,supplierId:order.fornecedorId,materialId:item.materialId,description:material?.descricao||item.descricaoRef||"Material",referenceUnit:reference,purchaseUnit:purchase||"Não informada",quantity:Number(event.qtd),referenceQuantity:conversion?Number(event.qtd)*factor:null,date:event.data||"",estimatedDate:Boolean(event.estimated),rawPrice:conversion&&positive(raw)?raw/factor:null,finalPrice:conversion&&positive(final)?final/factor:null,price:!issue?value/factor:null,issue});
    }
   }
  }

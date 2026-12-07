@@ -1,12 +1,12 @@
 import {availableOrderPayments,orderPaymentLinks} from './order-payment-links.js';
-import {isFinancialDate} from './dates.js';
+import {FUTURE_PAYMENT_DATE_ERROR,isFinancialDate,isFuturePaymentDate,paymentBusinessDate} from './dates.js';
 import {
   saldoPagamentoPedido,
   totalPedido,
 } from "../compras/calculations.js";
 import { vincularPagamentoExistente } from "../conciliacao/mutations.js";
-import { active } from "./ledger.js";
-import { saldoPagamentoNota } from "./payables.js";
+import { active, toCents } from "./facts.js";
+import { saldoPagamentoNotaCentavos } from "./payables.js";
 import {
   applyWorkCashCommand,
   cancelWorkCashMovementFromPayment,
@@ -14,6 +14,7 @@ import {
 } from "./work-cash-commands.js";
 import { isDateInClosedPeriod } from "./workflows.js";
 import { validatePurchasePayment } from "./purchase-payment-validation.js";
+import {pixIds, pixRecords} from "./fiscal-payment-identities.js";
 
 export const PAYABLE_PAYMENT_COMMAND=Object.freeze({
   PAYABLE_PAYMENT_RECORDED:"PAGAMENTO_OBRIGACAO_REGISTRADO",
@@ -22,6 +23,10 @@ export const PAYABLE_PAYMENT_COMMAND=Object.freeze({
   PAYABLE_PAYMENT_REVERSED:"PAGAMENTO_OBRIGACAO_ESTORNADO",
 });
 export const PAYABLE_PAYMENT_COMMAND_TYPES=new Set(Object.values(PAYABLE_PAYMENT_COMMAND));
+
+export const paymentBankDebitAvailable=transaction=>
+ Boolean(transaction&&active(transaction)&&!transaction.importReversal
+  &&!['conciliado','ignorado'].includes(transaction.status)&&Number(transaction.valor)<0);
 
 const fail=reason=>({ok:false,reason});
 const versionOf=item=>Number(item?.version||0);
@@ -32,9 +37,8 @@ const targetBy=(data,type,id)=>(data?.[collections[type]]||[]).find(item=>String
 const paymentBy=(target,id)=>(target?.pagamentos||[]).find(item=>String(item.id)===String(id));
 const replace=(items,id,value)=>(items||[]).map(item=>String(item.id)===String(id)?value:item);
 const activePayments=target=>(target?.pagamentos||[]).filter(active);
-const totalOf=(type,target)=>type==="nota"
-  ?Number(target?.valorLiquido||target?.valorBruto||0):totalPedido(target);
-const balanceOf=(type,target)=>type==="nota"?saldoPagamentoNota(target):saldoPagamentoPedido(target);
+const noteStatusAfterPayment=(note,payments)=>saldoPagamentoNotaCentavos({...note,pagamentos:payments})===0
+  ?"paga":note.status==="paga"?(note.conferenciaFiscalPendente?"recebida":"aprovada"):note.status;
 const actorOf=command=>({id:String(command.actorId||""),nome:String(command.actorName||"")});
 const actorName=actor=>actor.nome||"Usuário autenticado";
 const paymentIdUsed=(data,id)=>
@@ -78,7 +82,7 @@ const appendAdjustment=(target,{id,reason,summary,actor,now})=>({
   ...target,
   ajustes:[...(target.ajustes||[]),{
     id,motivo:reason,usuarioId:actor.id,usuario:actorName(actor),criadoEm:now,
-    totalAnterior:totalOf("pedido",target),totalNovo:totalOf("pedido",target),resumo:summary,
+    totalAnterior:totalPedido(target),totalNovo:totalPedido(target),resumo:summary,
   }],
 });
 
@@ -95,19 +99,32 @@ const buildPayment=(raw,actor,now)=>({
   updatedAt:now,updatedById:actor.id,updatedBy:actorName(actor),
 });
 
+export function checkPaymentPix(data,raw) {
+  const offered=pixIds(raw);
+  if(String(raw.e2eId||raw.endToEndId||"").trim()&&!offered.length)
+    return {error:"Informe o ID de ponta a ponta do Pix com 32 caracteres."};
+  const transactionId=String(raw.transacaoId||"");
+  const transaction=transactionId?(data.transacoes||[]).find(item=>String(item.id)===transactionId):null;
+  const ids=[...new Set([...offered,...pixIds(transaction)])];
+  if(ids.length>1)return {error:"O ID Pix informado diverge do identificador da saída bancária."};
+  const existing=pixRecords(data,ids[0]);
+  if(existing.payments.length)return {error:"Este ID Pix já consta de um pagamento. Consulte o registro ou aloque o adiantamento existente."};
+  if(existing.transactions.length>1)return {error:"Há mais de um movimento com este ID Pix. Confira a Conciliação."};
+  if(existing.transactions.length&&String(existing.transactions[0].id)!==transactionId)
+    return {error:"Este ID Pix já consta do extrato. Confira e selecione a saída bancária correspondente."};
+  return {id:ids[0],transaction,transactionId};
+}
+
 const updatePaidTarget=(type,target,payment,actor,now)=>{
   const payments=[...(target.pagamentos||[]),payment];
-  const paid=type==="nota"
-    ?payments.filter(active).reduce((sum,item)=>sum+Number(item.valor||0),0)
-    :payments.filter(active).reduce((sum,item)=>sum+Number(item.valor||0),0);
-  const settled=paid>=totalOf(type,target)-0.01;
   if(type==="nota")return {
-    ...target,pagamentos:payments,status:settled?"paga":target.status,
+    ...target,pagamentos:payments,status:noteStatusAfterPayment(target,payments),
     conferenciaFiscalPendente:Boolean(target.conferenciaFiscalPendente||payment.conferenciaFiscalPendente),
     transacaoId:payment.transacaoId||target.transacaoId||"",
     atualizadoEm:now,version:versionOf(target)+1,
     updatedAt:now,updatedById:actor.id,updatedBy:actorName(actor),
   };
+  const settled=payments.filter(active).reduce((sum,item)=>sum+Number(item.valor||0),0)>=totalPedido(target)-0.01;
   return {
     ...target,pagamentos:payments,origemPagamento:payment.origem,
     liberadoEntregaEm:settled?now:target.liberadoEntregaEm||"",
@@ -135,7 +152,11 @@ const recordPayment=(data,command,now)=>{
   const raw=payload.payment||{},id=String(raw.id||""),value=Number(raw.valor);
   if(!id)return fail("Pagamento sem identificação.");
   if(paymentIdUsed(data,id))return fail("Já existe um pagamento com esta identificação.");
+  const pix=checkPaymentPix(data,raw);
+  if(pix.error)return fail(pix.error);
+  const {transaction,transactionId}=pix;
   if(!validDate(raw.data))return fail("Informe uma data válida para o pagamento.");
+  if(isFuturePaymentDate(raw.data,now))return fail(FUTURE_PAYMENT_DATE_ERROR);
   if(isDateInClosedPeriod(data,raw.data))return fail("O período financeiro deste pagamento está fechado.");
   if(!(value>0)||!Number.isFinite(value))return fail("Informe um valor positivo para o pagamento.");
   const purchaseCheck=validatePurchasePayment(data,{type,target,value,adiantamento:payload.adiantamento,
@@ -143,15 +164,14 @@ const recordPayment=(data,command,now)=>{
   if(purchaseCheck.error)return fail(purchaseCheck.error);
   if(!validOrigin(raw.origem))return fail("Origem do pagamento inválida.");
 
-  const transactionId=String(raw.transacaoId||"");
   if(transactionId){
     if(raw.origem!=="empresa")return fail("Somente pagamentos da conta da empresa podem usar uma transação bancária.");
-    const transaction=(data.transacoes||[]).find(item=>String(item.id)===transactionId);
     if(!transaction)return fail("A transação bancária selecionada não existe.");
     if(transaction.status==="conciliado"||transactionUsed(data,transactionId)){
       return fail("A transação bancária já está conciliada.");
     }
     if(Number(transaction.valor)>=0)return fail("O pagamento precisa ser vinculado a uma saída bancária.");
+    if(!paymentBankDebitAvailable(transaction))return fail("A saída bancária está indisponível para vínculo.");
     if(Math.abs(Math.abs(Number(transaction.valor||0))-value)>0.02){
       return fail("O valor da transação bancária diverge do pagamento.");
     }
@@ -165,7 +185,8 @@ const recordPayment=(data,command,now)=>{
   // C1.4: pedido só é pago até o conferido (recebido e com nota); acima
   // disso é adiantamento, com motivo e liberado pelo Financeiro/Admin.
   const conference=purchaseCheck.campos||{};
-  const payment={...buildPayment(raw,actor,now),tipo:"",motivoAdiantamento:"",...conference};
+  const payment={...buildPayment(raw,actor,now),...(pix.id?{e2eId:pix.id}:{}),...(type==="nota"?{valor:toCents(value)/100}:{}),
+    tipo:"",motivoAdiantamento:"",...conference};
   let next=updateWorkspace(data,target.obraId,payload.workspace);
   const current=targetBy(next,type,target.id);
   if(type==='pedido'&&current.status==='rascunho')next=updateTarget(next,type,target.id,{...current,status:'enviado',pedidoNaoEnviadoNoPagamento:true});
@@ -174,7 +195,7 @@ const recordPayment=(data,command,now)=>{
   if(type==="nota"&&target.pedidoId){
     const order=targetBy(next,"pedido",target.pedidoId);
     if(order&&active(order)){
-      const orderValue=Math.min(value,balanceOf("pedido",order));
+      const orderValue=Math.min(payment.valor,saldoPagamentoPedido(order));
       if(orderValue>0.001){
         const orderPayment={...payment,valor:orderValue,notaFiscalId:target.id};
         next=updateTarget(next,"pedido",order.id,updatePaidTarget("pedido",order,orderPayment,actor,now));
@@ -235,6 +256,7 @@ const reclassifyPayment=(data,command,now)=>{
   const newOrigin=String(payload.newOrigin||'');
   if(!validOrigin(newOrigin))return fail("Nova origem do pagamento inválida.");
   if(payment.origem===newOrigin)return {ok:true,data,entityId:payment.id};
+  if(isFuturePaymentDate(payment.data,now))return fail(FUTURE_PAYMENT_DATE_ERROR);
   const transactionError=blockLinkedTransaction(data,payment);
   if(transactionError&&newOrigin!=="empresa")return fail(transactionError);
   const obra=(data.obras||[]).find(item=>String(item.id)===String(target.obraId));
@@ -330,7 +352,8 @@ const reversePayment=(data,command,now)=>{
   const current=targetBy(next,type,target.id);
   const projectedPayments=replace(current.pagamentos,payment.id,reversed);
   const projectedPaid=projectedPayments.filter(active).reduce((sum,item)=>sum+Number(item.valor||0),0);
-  const settled=projectedPaid>=totalOf(type,current)-0.01;
+  const settled=type==="nota"?saldoPagamentoNotaCentavos({...current,pagamentos:projectedPayments})===0
+    :projectedPaid>=totalPedido(current)-0.01;
   let changed={
     ...current,pagamentos:projectedPayments,version:versionOf(current)+1,
     updatedAt:now,updatedById:actor.id,updatedBy:actorName(actor),
@@ -383,13 +406,15 @@ const allocateOrderPayment=(data,command,now)=>{
  if(Number(p.orderVersion)!==versionOf(source.order))return fail('O pedido mudou. Revise o saldo do adiantamento antes de confirmar.');
  if((note.rateios||[]).some(r=>active(r)&&r.obraId&&r.obraId!==note.obraId))return fail('A nota tem rateio entre obras. Revise a distribuição antes de alocar.');
  const value=Number(p.valor),cents=Math.round(value*100),date=String(source.payment.data||'');
- if(!Number.isFinite(value)||cents<=0||Math.abs(value-cents/100)>.000001||cents>source.availableCents||value>saldoPagamentoNota(note)+.001)return fail('A alocação deve ser positiva e respeitar os saldos do pagamento e da nota.');
- if(!isFinancialDate(date)||date>now.slice(0,10)||(note.emissao||'')>now.slice(0,10))return fail('Confira as datas do pagamento original e da emissão da nota.');
+ if(!Number.isFinite(value)||cents<=0||Math.abs(value-cents/100)>.000001||cents>source.availableCents||cents>saldoPagamentoNotaCentavos(note))return fail('A alocação deve ser positiva e respeitar os saldos do pagamento e da nota.');
+ const today=paymentBusinessDate(now);
+ if(!isFinancialDate(date)||date>today||(note.emissao||'')>today)return fail('Confira as datas do pagamento original e da emissão da nota.');
  if([date,source.payment.data,note.emissao].filter(Boolean).some(d=>isDateInClosedPeriod(data,d)))return fail('Há período fechado na origem ou na alocação. Revise o fechamento antes de continuar.');
  const id=String(p.allocationId||'');if(!id||paymentIdUsed(data,id))return fail('Identificação da alocação inválida ou repetida.');
- const allocation={id,valor:cents/100,data:date,status:'ativo',version:1,tipo:'alocacao_adiantamento',pedidoPagamentoId:source.payment.id,pedidoId:source.order.id,origem:source.payment.origem||source.order.origemPagamento||"empresa",transacaoId:source.payment.transacaoId||"",conciliado:!!source.payment.conciliado,dataAlocacao:now.slice(0,10),dataPagamentoOriginal:source.payment.data,referencia:source.payment.referencia||'',observacao:'Alocação de pagamento existente, sem nova saída de caixa.',registradoPorId:actor.id,registradoPor:actorName(actor),registradoEm:now};
- const paid=activePayments(note).reduce((sum,pay)=>sum+Number(pay.valor),0)+allocation.valor;
- const changedNote={...note,pagamentos:[...(note.pagamentos||[]),allocation],status:paid>=totalOf('nota',note)-.01?'paga':note.status,version:versionOf(note)+1,updatedAt:now};
+ const allocation={id,valor:cents/100,data:date,status:'ativo',version:1,tipo:'alocacao_adiantamento',pedidoPagamentoId:source.payment.id,pedidoId:source.order.id,origem:source.payment.origem||source.order.origemPagamento||"empresa",transacaoId:source.payment.transacaoId||"",conciliado:!!source.payment.conciliado,dataAlocacao:today,dataPagamentoOriginal:source.payment.data,referencia:source.payment.referencia||'',observacao:'Alocação de pagamento existente, sem nova saída de caixa.',registradoPorId:actor.id,registradoPor:actorName(actor),registradoEm:now};
+ const payments=[...(note.pagamentos||[]),allocation];
+ const status=noteStatusAfterPayment(note,payments);
+ const changedNote={...note,pagamentos:payments,status,version:versionOf(note)+1,updatedAt:now};
  const order={...source.order,version:versionOf(source.order)+1,updatedAt:now,ajustes:[...(source.order.ajustes||[]),{id,usuarioId:actor.id,usuario:actorName(actor),criadoEm:now,motivo:'Vínculo de pagamento existente à nota',totalAnterior:totalPedido(source.order),totalNovo:totalPedido(source.order),resumo:`Alocação de ${allocation.valor} à nota ${note.numero||note.id}`} ]};
  return {ok:true,data:{...data,notasFiscais:replace(data.notasFiscais,note.id,changedNote),pedidos:replace(data.pedidos,order.id,order)},entityId:id};
 };

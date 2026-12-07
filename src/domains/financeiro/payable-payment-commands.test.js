@@ -4,9 +4,12 @@ import {
   PAYABLE_PAYMENT_COMMAND,
   payablePaymentCommandObraId,
 } from "./payable-payment-commands.js";
-import { saldoPagamentoNota } from "./payables.js";
+import { saldoPagamentoNota, statusPagamentoNota } from "./payables.js";
 import { saldoPagamentoPedido } from "../compras/calculations.js";
 import { calculateWorkCash } from "./work-cash.js";
+import {buildFinancialLedger,selectAccountsPayable,selectCashFlow,selectDRE} from "./ledger.js";
+import {awaitingBankReconciliation} from "./payment-evidence.js";
+import {payableOriginSuggestion} from './payable-origin.js';
 
 const now="2026-07-28T14:00:00.000Z";
 const order={
@@ -30,7 +33,88 @@ const payment=(patch={})=>({
   referencia:"PIX",observacao:"",comprovantes:[],...patch,
 });
 
+it('sugere a previsão documentada do pedido para a primeira baixa da nota com vínculo na mesma obra',()=>{
+ const note={...conferredInvoice,pagamentos:[]};
+ const data={pedidos:[{...order,origemPagamento:'empresa',pagamentos:[payment()],
+  historicoCondicoesPedido:[{condicoes:{origemPagamento:'cliente_direto'}}]}]};
+ expect(payableOriginSuggestion(data,'nota',note)).toEqual({value:'cliente_direto',orderLabel:'PC-001'});
+ expect(payableOriginSuggestion(data,'nota',{...note,obraId:'other'})).toEqual({value:'empresa'});
+ expect(payableOriginSuggestion(data,'nota',{...note,pagamentos:[payment({origem:'cliente_direto'})]})).toEqual({value:'empresa'});
+ expect(payableOriginSuggestion(data,'nota',{...note,origemPagamento:'caixa_obra'})).toEqual({value:'caixa_obra'});
+});
+
 describe("comandos transacionais de pagamentos de obrigações",()=>{
+  it("mantém um centavo em aberto, recusa excedente, quita pelo valor exato e reabre no estorno",()=>{
+    const data={...base(),notasFiscais:[{
+      ...conferredInvoice,emissao:"2026-07-10",valorLiquido:95,retencoes:{iss:5},version:1,
+    }]};
+    const register=(source,value,id,version)=>applyPayablePaymentCommand(source,command(
+      PAYABLE_PAYMENT_COMMAND.PAYABLE_PAYMENT_RECORDED,
+      {targetType:"nota",targetId:"nf-conf",payment:payment({id,valor:value})},version,
+    ),now);
+    expect(register(data,95.01,"over",1)).toMatchObject({ok:false,reason:"O pagamento supera o saldo da obrigação."});
+    expect(register(data,94.995,"fraction",1)).toMatchObject({ok:false,reason:"Informe o valor do pagamento em reais e centavos."});
+    const partial=register(data,94.99,"partial",1);
+    expect(partial.ok).toBe(true);
+    const note=partial.data.notasFiscais[0];
+    expect(note.status).toBe("aprovada");
+    expect(statusPagamentoNota({...note,status:"paga"})).toBe("parcial");
+    expect(saldoPagamentoNota(note)).toBe(0.01);
+    expect(selectAccountsPayable(buildFinancialLedger(partial.data)).items).toMatchObject([
+      {sourceType:"nota_fiscal",balanceCents:1,status:"parcial"},
+      {sourceType:"retencao_nota",balanceCents:500,status:"aberto"},
+    ]);
+    const settled=register(partial.data,0.01,"centavo",2);
+    expect(settled.ok).toBe(true);
+    expect(settled.data.notasFiscais[0].status).toBe("paga");
+    const reversed=applyPayablePaymentCommand(settled.data,command(PAYABLE_PAYMENT_COMMAND.PAYABLE_PAYMENT_REVERSED,
+      {targetType:"nota",targetId:"nf-conf",paymentId:"centavo",reason:"Estorno de teste"},3),now);
+    expect(reversed.ok).toBe(true);
+    expect(reversed.data.notasFiscais[0].status).toBe("aprovada");
+    expect(saldoPagamentoNota(reversed.data.notasFiscais[0])).toBe(0.01);
+  });
+
+  it.each([
+    { linked: false, obligationDate: "2026-08-10", sourceType: "nota_fiscal" },
+    { linked: true, obligationDate: "2026-08-04", sourceType: "medicao_terceiro" },
+  ])("preserva a data do caixa e baixa a obrigação na sua origem · $sourceType", ({linked,obligationDate,sourceType})=>{
+    const data={
+      ...base(),
+      notasFiscais:[{
+        id:"nf-adv",obraId:"o-1",status:"aprovada",emissao:"2026-08-10",competencia:"2026-08",
+        valorBruto:100,valorLiquido:100,pagamentos:[],version:1,
+        ...(linked?{medicaoTercId:"m-adv"}:{}),
+      }],
+      medicoesTerc:linked?[{id:"m-adv",obraId:"o-1",status:"aprovada",
+        data:"2026-08-04",competencia:"2026-08",total:100}]:[],
+    };
+    const result=applyPayablePaymentCommand(data,command(
+      PAYABLE_PAYMENT_COMMAND.PAYABLE_PAYMENT_RECORDED,
+      {targetType:"nota",targetId:"nf-adv",payment:payment({valor:100})},
+    ),"2026-08-11T10:00:00.000Z");
+    expect(result.ok).toBe(true);
+    expect(result.data.notasFiscais[0].pagamentos[0].data).toBe("2026-07-28");
+    const ledger=buildFinancialLedger(result.data);
+    expect(selectCashFlow(ledger,{startDate:"2026-07-01",endDate:"2026-07-31"}).cashOutCents).toBe(10000);
+    expect(selectAccountsPayable(ledger,{asOfDate:"2026-07-31"})).toMatchObject({balanceCents:0,overpaidCents:0});
+    expect(selectAccountsPayable(ledger,{asOfDate:obligationDate})).toMatchObject({balanceCents:0,overpaidCents:0});
+    expect(ledger.events.filter(item=>item.effect==="payable_decrease")).toMatchObject([
+      {date:obligationDate,amountCents:10000,settlesSourceType:sourceType},
+    ]);
+  });
+
+  it("recusa qualquer pagamento positivo de nota com líquido zero vinculada a pedido",()=>{
+    const data=base();
+    data.notasFiscais=[{...conferredInvoice,valorLiquido:0,retencoes:{iss:100},version:1}];
+    const result=applyPayablePaymentCommand(data,command(
+      PAYABLE_PAYMENT_COMMAND.PAYABLE_PAYMENT_RECORDED,
+      {targetType:"nota",targetId:"nf-conf",payment:payment({valor:0.01})},
+    ),now);
+    expect(result).toMatchObject({ok:false,reason:"O pagamento supera o saldo da obrigação."});
+    expect(saldoPagamentoNota(data.notasFiscais[0])).toBe(0);
+    expect(data.pedidos[0].pagamentos).toEqual([]);
+  });
+
   it("registra pagamento parcial no pedido com autoria e versão",()=>{
     const result=applyPayablePaymentCommand(base(),command(
       PAYABLE_PAYMENT_COMMAND.PAYABLE_PAYMENT_RECORDED,
@@ -105,6 +189,32 @@ describe("comandos transacionais de pagamentos de obrigações",()=>{
       targetType:"pedido",targetId:"p-1",payment:payment({transacaoId:"t-2"}),
     }),now);
     expect(mismatch.reason).toMatch(/diverge/);
+  });
+
+  it("preserva comprovante, vincula a saída e recusa reaproveitar a identidade",()=>{
+    const data={...base(),notasFiscais:[{...conferredInvoice,emissao:"2026-07-28",categoria:"material"}],
+      transacoes:[{id:"tx",data:"2026-07-28",valor:-40,status:"pendente"}]};
+    const proof={id:"proof",driveId:"qa-drive",url:"https://example.test/proof.pdf"};
+    const request=command(PAYABLE_PAYMENT_COMMAND.PAYABLE_PAYMENT_RECORDED,{
+      targetType:"nota",targetId:"nf-conf",payment:payment({valor:40,transacaoId:"tx",comprovantes:[proof]}),
+    },0);
+    const result=applyPayablePaymentCommand(data,request,now);
+    expect(result.ok).toBe(true);
+    const note=result.data.notasFiscais[0];
+    expect(saldoPagamentoNota(note)).toBe(60);
+    const cost=state=>selectDRE(buildFinancialLedger(state),{competence:"2026-07"}).costCents;
+    expect(cost(data)).toBe(10000);
+    expect(cost(result.data)).toBe(cost(data));
+    expect(awaitingBankReconciliation({origem:"cliente_direto",status:"ativo"})).toBe(false);
+    expect(awaitingBankReconciliation({origem:"caixa_obra",status:"ativo"})).toBe(false);
+    expect(note.pagamentos[0]).toMatchObject({comprovantes:[proof],registradoPor:"Ana",registradoEm:now,transacaoId:"tx"});
+    const before=structuredClone(result.data);
+    const retry={...request,expectedVersion:note.version};
+    expect(applyPayablePaymentCommand(result.data,retry,now).reason).toMatch(/identificação/);
+    expect(applyPayablePaymentCommand(result.data,{...retry,payload:{...retry.payload,payment:{...retry.payload.payment,id:"new"}}},now).reason).toMatch(/já está conciliada/);
+    const ignored={...data,transacoes:[{...data.transacoes[0],status:"ignorado"}]};
+    expect(applyPayablePaymentCommand(ignored,request,now).reason).toMatch(/indisponível/);
+    expect(result.data).toEqual(before);
   });
 
   it("reclassifica a origem preservando o movimento anterior como estornado",()=>{
