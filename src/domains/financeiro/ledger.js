@@ -179,6 +179,8 @@ export const buildFinancialLedger = (data = {}, options = {}) => {
   const eventIds = new Set();
   const cashTransactions = new Map();
   const cashLinks = new Map();
+  // Pagamentos de pedido cujo caixa já sai pelo pedido (saldo) e pelas notas (alocações).
+  const orderPaymentCashIds = new Set();
   const obras = new Map((data.obras || []).map(item => [item.id, item]));
   const fornecedores = new Map((data.fornecedores || []).map(item => [item.id, item]));
   const transactions = new Map((data.transacoes || []).map(item => [item.id, item]));
@@ -364,6 +366,7 @@ export const buildFinancialLedger = (data = {}, options = {}) => {
       if ((payment.id && invoicePaymentIds.has(payment.id))
         || (payment.transacaoId && invoicePaymentTransactions.has(payment.transacaoId))) return;
       const paymentId = sourceId(payment, `${id}|${payment.data}|${payment.valor}|${payment.transacaoId}`);
+      if (!paidByClient(payment.origem || order.origemPagamento)) orderPaymentCashIds.add(String(paymentId));
       const links=orderPaymentLinks(data,order,payment);
       const remainder=Math.max(0,positiveCents(payment.valor,payment.amount)-links.filter(l=>l.modern).reduce((sum,l)=>sum+l.valorCents,0));
       if(remainder>0)add({
@@ -692,7 +695,12 @@ export const buildFinancialLedger = (data = {}, options = {}) => {
       sourceId:id, transactionId:entry.transacaoId || "", unallocated:!linked && !internalTransfer,
       metadata:{efeitoDRE:entry.efeitoDRE||"sem_efeito", ...(internalTransfer ? {internalTransfer:true} : {})},
     };
-    add({
+    // Espelho de pagamento de pedido: depois de alocado, o valor cheio não casa mais
+    // com o saldo do pedido nem com as alocações, então a chave por valor não pega.
+    if (effect === "cash_out" && orderPaymentCashIds.has(String(entry.pagamentoId || ""))) {
+      issue("DUPLICATE_TRANSACTION_EFFECT", "caixa_obra", { id, obraId: base.obraId },
+        `O pagamento/recebimento ${entry.pagamentoId} já produziu efeito de caixa.`);
+    } else add({
       ...base, id:`caixa_obra:${id}:${effect}`, effect, amountCents:positiveCents(entry.valor,entry.amount),
       sourceSubId:entry.pagamentoId || entry.recebimentoId || "",
     });

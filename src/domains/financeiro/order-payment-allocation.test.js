@@ -76,4 +76,16 @@ it('desfaz vínculo conciliado sem alterar o banco e respeita fechamento da comp
  const undone=applyOperationalCommand(first.data,reverse);expect(undone.ok).toBe(true);expect(undone.data.transacoes).toEqual(data.transacoes);expect(selectCashFlow(buildFinancialLedger(undone.data)).cashOutCents).toBe(30000);
  const closed={...first.data,fechamentosFinanceiros:[{status:'fechado',dataInicio:'2026-11-02',dataFim:'2026-11-02'}]};expect(applyOperationalCommand(closed,reverse).ok).toBe(false);
 });
+it('adiantamento pago pelo caixa da obra não sai duas vezes do caixa depois de alocado',()=>{
+ const data=fixture();
+ data.pedidos[0].pagamentos[0].origem='caixa_obra';
+ data.caixaObra=[{id:'cx-advance',obraId:'a',data:'2026-11-01',tipo:'despesa',valor:300,pedidoId:'p',pagamentoId:'advance'}];
+ expect(selectCashFlow(buildFinancialLedger(data)).cashOutCents).toBe(30000);
+ const partial=applyOperationalCommand(data,command());expect(partial.ok).toBe(true);
+ expect(selectCashFlow(buildFinancialLedger(partial.data)).cashOutCents).toBe(30000);
+ const full=applyOperationalCommand(partial.data,{...command({targetId:'n2',valor:200,orderVersion:2,allocationId:'allocation-2'}),idempotencyKey:'allocation-test-0002'});expect(full.ok).toBe(true);
+ expect(selectCashFlow(buildFinancialLedger(full.data)).cashOutCents).toBe(30000);
+ const undone=applyOperationalCommand(partial.data,{type:OPERATIONAL_COMMAND.PAYABLE_PAYMENT_REVERSED,idempotencyKey:'reverse-allocation-cash',actorId:'u',expectedVersion:2,payload:{targetType:'nota',targetId:'n',paymentId:'allocation-1',reason:'Revisão'}});expect(undone.ok).toBe(true);
+ expect(selectCashFlow(buildFinancialLedger(undone.data)).cashOutCents).toBe(30000);
+});
 it('preserva origem herdada do pedido em pagamento antigo do cliente',()=>{const data=fixture();delete data.pedidos[0].pagamentos[0].origem;data.pedidos[0].origemPagamento='cliente_direto';const result=applyOperationalCommand(data,command());expect(result.ok).toBe(true);expect(selectCashFlow(buildFinancialLedger(result.data)).cashOutCents).toBe(0);});
