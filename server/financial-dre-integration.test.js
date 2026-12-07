@@ -3,10 +3,53 @@ import { canonicalDreEvents, buildIntegratedDreManagement, validateNativeDreComm
 import { buildRequestedDreProjectionRows } from "./dre-projection.js";
 import { applyReconciliationCommand, RECONCILIATION_COMMAND } from "./reconciliation-command.js";
 import { authorizeReconciliationCommand } from "./reconciliation-policy.js";
+import { totalRecebidoMedicao } from "../src/domains/conciliacao/calculations.js";
+import { buildClientContractPosition } from "./client-portal-contract.js";
 
 const title={id:"native",direction:"receivable",status:"settled",original_amount:100,competence:"2026-10-01",obra_id:"work",metadata:{financialKind:"revenue"}};
 const paid={id:"real-settlement",title_id:"native",status:"active",amount:40,settlement_date:"2026-10-02"};
 describe("API nativa e DRE usam os mesmos fatos",()=>{
+  it("preserva a receita da medição e reabre o recebível quando a baixa explícita foi estornada",()=>{
+    const measurement={id:"m",obraId:"work",competencia:"2026-02",dataEmissao:"2026-02-20",
+      valorPrevisto:1000,valorRecebido:400,dataPagamento:"2026-03-09",
+      recebimentos:[{id:"r",data:"2026-03-09",valor:400,status:"estornado"}]};
+    const obras=[{id:"work"}];
+    const readDre=record=>buildRequestedDreProjectionRows({obras,medicoes:[record]},[
+      {year:2026,month:1,scope:"company_dre",includeMemorial:true},
+      {year:2026,month:2,scope:"company_dre"},
+    ]);
+    const [,before]=readDre({...measurement,recebimentos:[{...measurement.recebimentos[0],status:"ativo"}]});
+    expect(before.payload).toMatchObject({faturamentoTotal:0,contasReceber:600,entradasCaixa:400});
+    const [feb,mar]=readDre(measurement);
+    expect(feb.payload).toMatchObject({faturamentoTotal:1000,contasReceber:1000,entradasCaixa:0});
+    expect(feb.payload.memorial.faturamentoObras).toMatchObject([{sourceId:"m",amountCents:100000}]);
+    expect(mar.payload).toMatchObject({faturamentoTotal:0,contasReceber:1000,entradasCaixa:0});
+    expect(totalRecebidoMedicao(measurement)).toBe(0);
+    const portal=buildClientContractPosition({data:{obras,medicoes:[measurement]},projectId:"work",asOf:"2026-03-31"});
+    expect(portal.payload.openInstallments).toMatchObject([{id:"m",paid:0,balance:1000}]);
+    expect(measurement.recebimentos[0].status).toBe("estornado");
+  });
+
+  it("distingue o recurso antecipado dos valores informados como receita de cada obra",()=>{
+    const data={
+      obras:[{id:"obra-p"},{id:"obra-a"}],
+      medicoes:[
+        {id:"entrega",obraId:"obra-p",competencia:"2026-02",valorPrevisto:1000},
+        {id:"honorarios",obraId:"obra-a",competencia:"2026-02",valorPrevisto:100},
+      ],
+      payments:[{id:"adiantamento",obraId:"obra-a",date:"2026-01-15",amount:900,categoria:"aporte_cliente",efeitoDRE:"sem_efeito"}],
+    };
+    const [jan,feb]=buildRequestedDreProjectionRows(data,[
+      {year:2026,month:0,scope:"company_dre"},
+      {year:2026,month:1,scope:"company_dre",includeMemorial:true},
+    ]);
+    expect(jan.payload).toMatchObject({faturamentoTotal:0,entradasCaixa:900,contasReceber:0});
+    expect(feb.payload).toMatchObject({faturamentoTotal:1100,entradasCaixa:0,contasReceber:1100});
+    expect(feb.payload.memorial.faturamentoObras).toEqual(expect.arrayContaining([
+      expect.objectContaining({sourceId:"entrega",amountCents:100000}),
+      expect.objectContaining({sourceId:"honorarios",amountCents:10000}),
+    ]));
+  });
   it("valida centavos, natureza, direção e referências antes de acessar o banco",()=>{
     const payload={amount:100,direction:"payable",financialKind:"cost"};
     const validate=fields=>validateNativeDreCommand({type:"CREATE_FINANCIAL_TITLE",payload:{...payload,...fields}});

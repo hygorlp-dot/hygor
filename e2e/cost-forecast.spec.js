@@ -1,4 +1,5 @@
 import {expect,test} from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 import {applyOperationalCommand} from '../src/domains/sync/operational-commands.js';
 import {selectWorkspaceArea} from './helpers/workspace-navigation.js';
 import {readFile} from 'node:fs/promises';
@@ -71,13 +72,65 @@ async function bankArea(page,app){
  if(page.viewportSize().width<768)await support.getByRole('combobox').selectOption('extratos');
  else await support.getByRole('button',{name:/^Extratos/}).click();
 }
+test('prévia preserva o mesmo FITID em contas distintas e bloqueia repetição e conflito na mesma conta',async({page},info)=>{
+ await page.addInitScript(theme=>localStorage.setItem('arcd-theme',theme),info.project.metadata.theme||'marcell');
+ const app=await enter(page,{withBank:true});
+ app.state().contasBancarias.push({id:'second-bank',nome:'Segunda conta local',ativa:true});
+ await page.reload();
+ await bankArea(page,app);
+ const account=page.getByText('Importar para a conta:',{exact:true}).locator('..').getByRole('combobox');
+ const fileInput=page.locator('.reconciliation-workspace input[type="file"]');
+ const dialog=page.getByRole('dialog');
+ const preview=async(accountId,accountNumber,value='-30.00')=>{
+  await account.selectOption(accountId);
+  const ofx=`<OFX><BANKID>001</BANKID><ACCTID>${accountNumber}</ACCTID><BANKTRANLIST><STMTTRN><TRNTYPE>DEBIT</TRNTYPE><DTPOSTED>20261110</DTPOSTED><TRNAMT>${value}</TRNAMT><FITID>same-id<MEMO>Movimento de teste</MEMO></STMTTRN></BANKTRANLIST></OFX>`;
+  await fileInput.setInputFiles({name:`conta-${accountNumber}.ofx`,mimeType:'application/x-ofx',buffer:Buffer.from(ofx)});
+  await expect(dialog).toContainText('Prévia da importação do extrato');
+ };
+ const count=()=>app.state().transacoes.filter(row=>row.fitid==='same-id').length;
+ for(const [accountId,number,expected] of [['bank','123',1],['second-bank','456',2]]){
+  await preview(accountId,number);
+  await expect(dialog.getByRole('row').filter({hasText:'Movimento de teste'})).toContainText('Novo movimento bancário');
+  await dialog.getByRole('button',{name:'Importar 1 novo movimento',exact:true}).click();
+  await expect.poll(count).toBe(expected);
+  await expect(dialog).toHaveCount(0);
+ }
+ await page.reload();
+ await bankArea(page,app);
+ await preview('second-bank','456');
+ await expect(dialog.getByRole('row').filter({hasText:'Movimento de teste'})).toContainText('Já existente ou repetida');
+ await expect(dialog.getByRole('button',{name:'Importar 0 novos movimentos',exact:true})).toBeDisabled();
+ await dialog.screenshot({path:info.outputPath('reimportacao-na-mesma-conta.png')});
+ await dialog.getByRole('button',{name:'Cancelar prévia'}).click();
+ await preview('second-bank','456','-40.00');
+ await expect(dialog.getByRole('alert')).toContainText('identificador bancário repetido com dados conflitantes');
+ await expect(dialog.getByRole('row').filter({hasText:'Movimento de teste'})).toContainText('Importação bloqueada');
+ await expect(dialog.getByRole('button',{name:'Importar 0 novos movimentos',exact:true})).toBeDisabled();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width+1);
+ const axe=await new AxeBuilder({page}).include('[role="dialog"]')
+  .withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze();
+ await info.attach('axe da prévia bloqueada',{body:JSON.stringify({violations:axe.violations,incomplete:axe.incomplete}),contentType:'application/json'});
+ expect(axe.violations.map(issue=>issue.id)).toEqual([]);
+ await dialog.screenshot({path:info.outputPath('conflito-na-mesma-conta.png')});
+ await page.keyboard.press('Escape');
+ await expect(dialog).toHaveCount(0);
+ await preview('bank','456');
+ await expect(dialog.getByRole('alert')).toContainText(/outra conta|conta diferente/i);
+ await expect(dialog.getByRole('button',{name:'Importar 0 novos movimentos',exact:true})).toBeDisabled();
+ await page.keyboard.press('Escape');
+ await expect(dialog).toHaveCount(0);
+ expect(app.state().transacoes.filter(row=>row.fitid==='same-id').map(row=>row.contaBancariaId).sort())
+  .toEqual(['bank','second-bank']);
+ expect(app.commands.filter(command=>command.type==='TRANSACOES_BANCARIAS_IMPORTADAS')).toHaveLength(2);
+ expect(app.errors).toEqual([]);
+});
 test('reversão bancária conserva original e DRE, protege pagamento, recupera falha e persiste',async({page},info)=>{
  const app=await enter(page,{withBank:true});await bankArea(page,app);
  await page.getByText('Importar para a conta:',{exact:true}).locator('..').getByRole('combobox').selectOption('bank');
  const ofx='<OFX><BANKID>001</BANKID><ACCTID>123</ACCTID><BANKTRANLIST>'+[1,2].map(n=>`<STMTTRN><TRNTYPE>DEBIT</TRNTYPE><DTPOSTED>20261110</DTPOSTED><TRNAMT>-${n*100}.00</TRNAMT><FITID>local-${n}</FITID><MEMO>Movimento ${n}</MEMO></STMTTRN>`).join('')+'</BANKTRANLIST></OFX>';
  await page.locator('.reconciliation-workspace input[type="file"]').setInputFiles({name:'local.ofx',mimeType:'application/x-ofx',buffer:Buffer.from(ofx)});
  const dialog=page.getByRole('dialog');await expect(dialog).toContainText('Prévia da importação do extrato');
- await dialog.getByRole('button',{name:'Importar 2 novo(s) movimento(s)',exact:true}).click();await expect.poll(()=>app.state().extratos.length).toBe(2);await expect(dialog).toHaveCount(0);
+ await dialog.getByRole('button',{name:'Importar 2 novos movimentos',exact:true}).click();await expect.poll(()=>app.state().extratos.length).toBe(2);await expect(dialog).toHaveCount(0);
  const statement=app.state().extratos.find(s=>s.id!=='legacy'),paid=app.state().transacoes.find(t=>t.extratoId===statement.id);
  app.state().outrasDesp.push({id:'paid-origin',obraId:'work',data:'2026-11-10',valor:100,pago:true,transacaoId:paid.id});
  const dre=selectDRE(buildFinancialLedger(app.state()));await page.reload();await bankArea(page,app);

@@ -1,5 +1,15 @@
 import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from "vitest";
 
+const equipmentBlock=vi.hoisted(()=>({enabled:false,attempts:0}));
+vi.mock("../domains/equipamentos/commands.js",async importOriginal=>{
+  const actual=await importOriginal();
+  return {...actual,applyEquipmentCommand(...args){
+    if(!equipmentBlock.enabled)return actual.applyEquipmentCommand(...args);
+    equipmentBlock.attempts+=1;
+    return {ok:false,reason:"A frota e as locações são administradas na empresa MRC."};
+  }};
+});
+
 // Achado de 21/08/2026: o caminho travado (executarMutacaoEmpresaBloqueada/
 // gravarMutacaoNaTransacao, ativo em produção sempre que
 // POSTGRES_URL_NON_POOLING está configurado) travava e gravava SEMPRE a
@@ -229,6 +239,27 @@ describe("/api/data · caminho travado (executarMutacaoEmpresaBloqueada) roteia 
     expect(loaded.body.data.engineeringProjects[0].history.at(-1).type).toBe("PROJETO_ATIVIDADE_MOVIDA");
   });
 
+  it("persiste a redistribuição das posições do Kanban de projetos na mesma gravação do movimento",async()=>{
+    const project={stage:"Executivo",status:"ativo",version:1,boardOrder:1024};
+    const first={...project,id:"primeiro"};
+    const target={...project,id:"segundo"};
+    const moving={...project,id:"movel",stage:"Anteprojeto"};
+    testState.rows[CORE_KEY].value.engineeringProjects=[first,target,moving];
+    const request=opCommand("PROJETO_CARTAO_MOVIDO",{
+      projectId:moving.id,stage:"Executivo",beforeId:target.id,
+    },{expectedVersion:1});
+
+    const result=await callApi(request);
+    expect(result.status).toBe(200);
+    const saved=testState.rows[CORE_KEY].value.engineeringProjects;
+    expect(saved[0]).toEqual(first);
+    expect(saved[1]).toEqual({...target,boardOrder:3072});
+    expect(saved[2]).toMatchObject({stage:"Executivo",boardOrder:2048,version:2,
+      history:[{type:"PROJETO_CARTAO_MOVIDO"}]});
+    expect((await callApi(request)).body.idempotent).toBe(true);
+    expect(testState.rows[CORE_KEY].value.engineeringProjects).toEqual(saved);
+  });
+
   it("persiste pastas e revisões pela API com horário do servidor, idempotência e proteção de snapshot",async()=>{
     testState.rows[CORE_KEY].value.obras=[{id:'files-work',name:'Obra de teste'}];
     const folder=await callApi(opCommand('ARQUIVOS_PASTA_SALVA',{obraId:'files-work',id:'folder',name:'Projetos'},{expectedVersion:0,now:'1900-01-01T00:00:00Z'}));
@@ -293,6 +324,45 @@ describe("/api/data · caminho travado (executarMutacaoEmpresaBloqueada) roteia 
     expect(result.status).toBe(200);
     expect(result.body.ok).toBe(true);
     expect(testState.rows[CORE_KEY].value.employees).toHaveLength(1);
+  });
+
+  it("isola o desligamento de RH de bloqueios no módulo de Equipamentos",async()=>{
+    const core=testState.rows[CORE_KEY].value;
+    core.usuarios[0].role="rh";
+    core.obras=[{id:"obra-teste",name:"Obra de teste"}];
+    const employee={
+      id:"rh-equipment-qa",name:"Funcionário de teste",role:"Servente",
+      workArea:"campo",obra:"obra-teste",dailyRate:120,remunerationMode:"daily",
+      startDate:"2026-01-02",active:true,status:"ativo",version:1,
+    };
+    core.employees=[employee];
+    core.pagamentosFolha=[{id:"folha-teste",employeeId:employee.id,valor:600,data:"2026-08-10"}];
+    core.changeLog=[{id:"hist-teste",type:"created",empId:employee.id,date:"2026-01-02"}];
+    const ponto=testState.rows[PONTO_KEY];
+    ponto.value.attendance={[employee.id]:{"2026-08-20":{status:"P",obraId:"obra-teste"}}};
+    const fleet=testState.rows[EQUIPAMENTOS_KEY];
+    fleet.value.rentalCompanyTransfer={status:"active",role:"source",destinationCompanyId:"mrc"};
+    const before=structuredClone({ponto,fleet,history:core.changeLog,payments:core.pagamentosFolha});
+
+    // Simula o bloqueio antes da checagem do tipo de comando.
+    equipmentBlock.attempts=0;
+    equipmentBlock.enabled=true;
+    try{
+      const result=await callApi(opCommand("FUNCIONARIO_SALVO",{employee:{
+        ...employee,endDate:"2026-08-21",active:false,status:"desligado",
+        terminationType:"sem_justa_causa",terminationReason:"Desligamento de teste",
+      }},{expectedVersion:1}));
+      expect(result).toMatchObject({status:200,body:{ok:true}});
+      expect(equipmentBlock.attempts).toBe(0);
+      const after=testState.rows[CORE_KEY].value;
+      expect(after.employees[0]).toMatchObject({status:"desligado",endDate:"2026-08-21",version:2});
+      expect(after.changeLog).toEqual([...before.history,expect.objectContaining({type:"dismissal",date:"2026-08-21"})]);
+      expect(after.pagamentosFolha).toEqual(before.payments);
+      expect(testState.rows[PONTO_KEY]).toEqual(before.ponto);
+      expect(testState.rows[EQUIPAMENTOS_KEY]).toEqual(before.fleet);
+    }finally{
+      equipmentBlock.enabled=false;
+    }
   });
   it('edita cadastro legado por diária sem exigir dados CLT e preserva ponto e pagamentos',async()=>{
     const core=testState.rows[CORE_KEY].value;

@@ -1,15 +1,19 @@
 import { contar } from "../../../design-system/copy.js";
 import { useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Banknote, ChevronLeft, ChevronRight, ChevronsUpDown, Gauge, Info, Plus, ReceiptText, RefreshCw, Search, SlidersHorizontal, Truck, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Banknote, ChevronLeft, ChevronRight, ChevronsUpDown, Gauge, Info, Plus, Printer, ReceiptText, RefreshCw, Search, SlidersHorizontal, Truck, X } from "lucide-react";
 import { Button } from "../../../design-system/primitives/Button.jsx";
+import { Checkbox } from "../../../design-system/primitives/Checkbox.jsx";
+import { Dialog } from "../../../design-system/primitives/Dialog.jsx";
 import { Input } from "../../../design-system/primitives/Input.jsx";
 import { Select } from "../../../design-system/primitives/Select.jsx";
 import { EmptyState, ErrorState } from "../../../design-system/patterns/FeedbackState.jsx";
 import { SummaryCard } from "../../../design-system/patterns/SummaryCard.jsx";
+import { openReportPreview } from "../../../reports/report-preview.js";
+import { buildFieldEquipmentRows, fieldEquipmentChecklistHtml } from "../field-checklist.js";
 import { rentalCycleNote, rentalRowActions, primaryRowAction } from "../rental-actions.js";
 import {
   applyRentalFilters, billingNote, buildActiveFilterChips, buildFilterOptions, buildRentalResults, buildRentalRows, clearFilterChip,
-  clearRentalView, computeRentalKpis, defaultRentalView, formatMoney, GROUP_OPTIONS, nextRentalSort, rentalPeriodText,
+  clearRentalView, computeRentalKpis, defaultRentalView, DISCOUNT_FILTERS, formatMoney, GROUP_OPTIONS, nextRentalSort, NO_WORK, rentalPeriodText,
   rentalScopeLabel, rentalValueCell, SITUATION_SEGMENTS, vencimentoText,
 } from "../rental-operations.js";
 import {
@@ -86,6 +90,10 @@ export default function RentalOperationsPanel({
   const [menuRowId, setMenuRowId] = useState("");
   const [detailId, setDetailId] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [checklistError, setChecklistError] = useState("");
+  const [checklistOpen, setChecklistOpen] = useState(false);
+  const [selectedWorkIds, setSelectedWorkIds] = useState([]);
+  const checklistTrigger = useRef(null);
   const searchRef = useRef(null);
   const detailReturnRef = useRef(null);
   const ctx = { hoje, obraIdFixo };
@@ -117,16 +125,36 @@ export default function RentalOperationsPanel({
   if (error || computed.failure) {
     return <div className="ro"><ErrorState title="Não foi possível carregar as locações." description={error || "Os dados das locações vieram incompletos. Nada foi alterado."} action={<Button variant="secondary" onClick={retry}><RefreshCw size={14} aria-hidden="true" /> Tentar novamente</Button>} /></div>;
   }
-  if (!(data?.locacoesEquip || []).length) {
+  const { periodo, all, context, options } = computed;
+  const works = options.obras.filter(({ value }) => value !== "all" && value !== NO_WORK && (!obraIdFixo || value === obraIdFixo));
+  const hasRentals = Boolean(data?.locacoesEquip?.length);
+  if (!hasRentals && !works.length) {
     return <div className="ro"><EmptyState title="Nenhuma locação cadastrada." description="Escolha um equipamento e uma obra para iniciar o controle de ocupação e cobrança." action={<Button onClick={onNovaLocacao}><Plus size={14} aria-hidden="true" /> Nova locação</Button>} /></div>;
   }
 
-  const { periodo, all, context, options } = computed;
+  const selectedWorks = works.filter(work => selectedWorkIds.includes(work.value));
+  const chooseChecklistWorks = () => {
+    setSelectedWorkIds(works.some(work => work.value === view.filters.obraId) ? [view.filters.obraId] : []);
+    setChecklistError("");
+    setChecklistOpen(true);
+  };
+  const printChecklist = () => {
+    try {
+      const workColumns = selectedWorks.map(({ value, label }) => ({
+        label,
+        rows: buildFieldEquipmentRows(data, all, value, periodo, hoje),
+      }));
+      openReportPreview(fieldEquipmentChecklistHtml({ works: workColumns, periodo, catalog: data.equipamentos || [] }));
+      setChecklistOpen(false);
+    } catch (failure) {
+      setChecklistError(failure.message || "Não foi possível preparar o checklist.");
+    }
+  };
   const results = buildRentalResults(context, view, PAGE_SIZE);
   const kpis = computeRentalKpis(data, context, periodo, view.filters);
   const scope = rentalScopeLabel(view, { periodo, options });
   const chips = buildActiveFilterChips(view, { periodo, options, ...ctx });
-  const secondaryActive = ["proprietario", "categoria"].filter(key => view.filters[key] !== "all").length;
+  const secondaryActive = ["proprietario", "categoria", "desconto"].filter(key => view.filters[key] !== "all").length;
   const segment = SITUATION_SEGMENTS.find(item => item.value === view.situation);
   const detailRow = all.find(row => row.id === detailId) || null;
   const clearAll = () => { setView(current => clearRentalView(current, ctx)); setMoreOpen(false); };
@@ -161,6 +189,7 @@ export default function RentalOperationsPanel({
           {value.kind === "sem_tarifa" && <AlertFlag>Sem tarifa</AlertFlag>}
           {(value.kind === "cancelada" || value.kind === "fora") && <span className="ro-sub">—</span>}
           {value.note && <span className="ro-sub">{value.note}</span>}
+          {row.comDesconto && <span className="ro-sub">{row.descontoPeriodo>0 ? `Desconto ${formatMoney(row.descontoPeriodo)}` : "Desconto no contrato"}</span>}
         </td>
         <td>
           <BillingPill cobranca={row.cobranca} />
@@ -205,6 +234,7 @@ export default function RentalOperationsPanel({
           </Button>
         </div>
         {moreOpen && <div id="ro-more-filters" className="ro-context__row ro-context__row--more">
+          <Select label="Desconto do contrato" value={view.filters.desconto} onChange={event => patchFilters({ desconto: event.target.value })} options={DISCOUNT_FILTERS} />
           <Select label="Proprietário" value={view.filters.proprietario} onChange={event => patchFilters({ proprietario: event.target.value })} options={options.proprietarios} />
           <Select label="Categoria" value={view.filters.categoria} onChange={event => patchFilters({ categoria: event.target.value })} options={options.categorias} />
         </div>}
@@ -212,13 +242,16 @@ export default function RentalOperationsPanel({
           {chips.map(chip => <button key={chip.id} type="button" className="ro-chip" onClick={() => setView(current => clearFilterChip(current, chip.id, ctx))} aria-label={`Remover filtro ${chip.label}`}>{chip.label}<X size={12} aria-hidden="true" /></button>)}
           <Button variant="link" onClick={clearAll}>Limpar filtros</Button>
         </div>}
+        <div className="ro-actions">
+          <Button ref={checklistTrigger} variant="secondary" onClick={chooseChecklistWorks} disabled={!works.length}><Printer size={14} aria-hidden="true" /> Imprimir checklist de equipamentos</Button>
+        </div>
       </section>
 
       {/* 2. INDICADORES - do recorte (período + filtros), em todas as situações */}
       <section className="ro-kpis" aria-label="Indicadores do recorte">
         <SummaryCard label="Equipamentos locados" icon={<Truck />} value={`${kpis.equipamentosLocados.unidadesNoPico} un.`}
           detail={<span title={scope}>{scope}</span>}>
-          <div className="ro-kpi-note">Pico de unidades simultâneas · {contar(kpis.equipamentosLocados.equipamentos,"equipamento","equipamentos")} · {kpis.equipamentosLocados.locacoes} locação(ões)</div>
+          <div className="ro-kpi-note">Pico de unidades simultâneas · {contar(kpis.equipamentosLocados.equipamentos,"equipamento","equipamentos")} · {contar(kpis.equipamentosLocados.locacoes,"locação","locações")}</div>
         </SummaryCard>
         <SummaryCard label="Taxa de ocupação" icon={<Gauge />} value={kpis.ocupacao.pct == null ? "—" : `${kpis.ocupacao.pct.toFixed(0)}%`}
           detail={<span title={scope}>{scope}</span>}>
@@ -272,14 +305,14 @@ export default function RentalOperationsPanel({
 
       {results.sorted.length === 0
         ? <EmptyState
-            title="Nenhuma locação encontrada para estes filtros."
-            description={nothingInContext ? "Ajuste o período ou limpe os filtros para ver outras locações." : `Há ${context.length} locação(ões) neste contexto em outras situações. Troque a aba acima ou limpe os filtros.`}
-            action={<Button variant="secondary" onClick={clearAll}>Limpar filtros</Button>} />
+            title={hasRentals ? "Nenhuma locação encontrada para estes filtros." : "Nenhuma locação cadastrada."}
+            description={!hasRentals ? "Escolha um equipamento e uma obra para iniciar o controle de ocupação e cobrança." : nothingInContext ? "Ajuste o período ou limpe os filtros para ver outras locações." : `Há ${context.length} locação(ões) neste contexto em outras situações. Troque a aba acima ou limpe os filtros.`}
+            action={hasRentals ? <Button variant="secondary" onClick={clearAll}>Limpar filtros</Button> : <Button onClick={onNovaLocacao}><Plus size={14} aria-hidden="true" /> Nova locação</Button>} />
         : <>
-          <div className="ro-table-wrap">
-            <table className="ro-table">
+          <div className="ro-table-wrap" role="region" aria-label="Tabela de locações de equipamentos" tabIndex={0}>
+            <table className="arcd-data-table__table ro-table">
               <caption className="ro-sr-only">Locações de equipamentos</caption>
-              <thead><tr>{COLUMNS.map(column => <SortHeader key={column.key} column={column} effectiveSort={results.effectiveSort} onSort={key => change({ sort: nextRentalSort(view.sort || results.effectiveSort, key) })} />)}</tr></thead>
+              <thead className="arcd-sticky-table-header-cells"><tr>{COLUMNS.map(column => <SortHeader key={column.key} column={column} effectiveSort={results.effectiveSort} onSort={key => change({ sort: nextRentalSort(view.sort || results.effectiveSort, key) })} />)}</tr></thead>
               <tbody>{results.entries.map(entry => entry.type === "group"
                 ? <tr key={`group-${entry.group.key}`} className="ro-group-row">
                   <th scope="rowgroup" colSpan={COLUMNS.length}>
@@ -297,6 +330,21 @@ export default function RentalOperationsPanel({
             <Button size="sm" variant="secondary" disabled={results.page.page >= results.page.pageCount - 1} onClick={() => setView(current => ({ ...current, page: results.page.page + 1 }))}>Próxima</Button>
           </nav>
         </>}
+
+      <Dialog open={checklistOpen} onOpenChange={setChecklistOpen} title="Obras do checklist"
+        triggerRef={checklistTrigger} protectEdits={false}
+        footer={<><Button variant="secondary" onClick={() => setChecklistOpen(false)}>Cancelar</Button>
+          <Button disabled={!selectedWorks.length} onClick={printChecklist}>Preparar checklist</Button></>}>
+        <p>Marque as obras que devem aparecer nas colunas. A ficha usa o período {periodo.label}.</p>
+        <ul className="list-none space-y-2 p-0">
+          {works.map(work => <li key={work.value}>
+            <Checkbox label={work.label} checked={selectedWorkIds.includes(work.value)}
+              onChange={event => setSelectedWorkIds(current => event.target.checked
+                ? [...current, work.value] : current.filter(id => id !== work.value))} />
+          </li>)}
+        </ul>
+        {checklistError && <p role="alert" className="arcd-dialog__error">{checklistError}</p>}
+      </Dialog>
 
       <RentalDetailDrawer row={detailRow} data={data} user={user} periodoLabel={periodo.label} busy={busy} returnFocusRef={detailReturnRef}
         onClose={() => setDetailId("")} onAction={act} />

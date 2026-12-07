@@ -96,7 +96,7 @@ export const createDreCalculations = ({
     return { ym, days, per0: days[0] || "", perF: days[days.length - 1] || "" };
   };
 
-  const supplementalForWork = (data, obraId, ctx) => {
+  const supplementalLabor = (data, obraId, ctx) => {
     const events = [];
     const labor = calcObraLaborCost(data, obraId, ctx.days) || {};
     const laborCents = toCents(labor.laborCost);
@@ -111,6 +111,11 @@ export const createDreCalculations = ({
       date:ctx.perF, competence:ctx.ym, obraId, category:"beneficios",
       description:"Benefícios da equipe", sourceType:"ponto", sourceId:`${obraId}:${ctx.per0}:${ctx.perF}`,
     });
+    return { events, labor };
+  };
+
+  const supplementalForWork = (data, obraId, ctx) => {
+    const {events,labor} = supplementalLabor(data, obraId, ctx);
     const equipmentCents = toCents(calcEquipCustoObra(data, obraId, ctx.ym, ctx.per0, ctx.perF));
     if (equipmentCents > 0) events.push({
       id:`equipamento:${obraId}:${ctx.per0}:${ctx.perF}:cost`, effect:"cost", amountCents:equipmentCents,
@@ -121,12 +126,9 @@ export const createDreCalculations = ({
     return { events, labor, equipmentCents };
   };
 
-  const buildPeriodLedger = (data, ctx, onlyWorkId = "") => {
-    const works = onlyWorkId
-      ? (data.obras || []).filter(work => work.id === onlyWorkId)
-      : (data.obras || []);
-    const supplemental = works.flatMap(work => supplementalForWork(data, work.id, ctx).events);
-    return buildFinancialLedger(data, { supplementalEvents: [...supplemental,...canonicalEvents] });
+  const buildPeriodLedger = (data, ctx, corporateEvents) => {
+    const supplemental = (data.obras || []).flatMap(work => supplementalForWork(data, work.id, ctx).events);
+    return buildFinancialLedger(data, { supplementalEvents: [...supplemental,...corporateEvents,...canonicalEvents] });
   };
 
   const calcDREObra = (data, obraId, year, month, periodo = "mes") => {
@@ -234,7 +236,8 @@ export const createDreCalculations = ({
     const ctx = context(year, month, periodo);
     const rows = (data.obras || []).map(work => calcDREObra(data, work.id, year, month, periodo));
     const sum = (key, sub) => rows.reduce((total,row)=>total+Number(sub ? row[sub]?.[key] : row[key] || 0),0);
-    const ledger = buildPeriodLedger(data, ctx);
+    const {events:unassignedLaborEvents} = supplementalLabor(data, "", ctx);
+    const ledger = buildPeriodLedger(data, ctx, unassignedLaborEvents);
     const corporateEvents = ledger.events.filter(event =>
       !event.obraId && event.competence >= ctx.per0.slice(0,7) && event.competence <= ctx.perF.slice(0,7)
       && ["revenue","revenue_reversal","cost","cost_reversal"].includes(event.effect));
@@ -242,6 +245,8 @@ export const createDreCalculations = ({
       total + (event.effect==="revenue"?event.amountCents:event.effect==="revenue_reversal"?-event.amountCents:0),0);
     const corporateCostCents = corporateEvents.reduce((total,event)=>
       total + (event.effect==="cost"?event.amountCents:event.effect==="cost_reversal"?-event.amountCents:0),0);
+    const unassignedCost = category => fromCents(unassignedLaborEvents
+      .filter(event=>event.category===category).reduce((total,event)=>total+event.amountCents,0));
     const equipment = calcEquipFaturamentoEmpresa(data, ctx.ym) || {receita:0,lucro:0};
     const equipmentRevenue = Number(equipment.receita || 0);
     const equipmentCost = Number.isFinite(Number(equipment.custoDono)) || Number.isFinite(Number(equipment.manut))
@@ -276,7 +281,8 @@ export const createDreCalculations = ({
     return {
       obras:rows, periodo, days:ctx.days, per0:ctx.per0, perF:ctx.perF,
       faturamento, recebido, aReceber:fromCents(receivable.balanceCents),
-      laborCost:sum("laborCost","moData"), benefitCost:sum("benefitCost","moData"),
+      laborCost:sum("laborCost","moData")+unassignedCost("mao_obra"),
+      benefitCost:sum("benefitCost","moData")+unassignedCost("beneficios"),
       tercCost:sum("tercCost"), tercEmpresa:sum("tercEmpresaObra"), tercEmpresaObras:sum("tercEmpresaObra"),
       rescTotal:sum("rescTotal"), outrasTotal:sum("outrasTotal"), comprasCost:sum("comprasCost"),
       equipCostObras:sum("equipCost"), equipReceita:equipmentRevenue,

@@ -1,8 +1,16 @@
 import {active,statusOf} from "../src/domains/financeiro/facts.js";
+import {contractAdvanceBillingDate,isContractAdvance} from "../src/domains/financeiro/contract-advance.js";
 import {valorContratoVigente} from "../src/domains/obras/contract-amendments.js";
 import {uniquePortalRecords} from './client-portal-records.js';
 const amount=value=>Math.round((Number(value)||0)*100)/100;
-export const clientContractMeasurements=(data,projectId,asOf)=>uniquePortalRecords((data.medicoes||[]).filter(item=>String(item.obraId)===projectId&&active(item)&&statusOf(item)!=="preparacao"&&(!item.dataEmissao||item.dataEmissao<=asOf)&&Boolean(item.dataEmissao||!item.competencia||item.competencia<=asOf.slice(0,7))));
+export const clientContractMeasurements=(data,projectId,asOf)=>uniquePortalRecords((data.medicoes||[]).filter(item=>{
+  if(String(item.obraId)!==projectId||!active(item)||statusOf(item)==="preparacao")return false;
+  if(isContractAdvance(item)){
+    const billedAt=contractAdvanceBillingDate(item);
+    return Boolean(billedAt&&billedAt<=asOf);
+  }
+  return (!item.dataEmissao||item.dataEmissao<=asOf)&&Boolean(item.dataEmissao||!item.competencia||item.competencia<=asOf.slice(0,7));
+}));
 export function clientMeasurementReceipts(measurement,asOf){
   if(measurement.recebimentos?.length)return uniquePortalRecords(measurement.recebimentos.filter(receipt=>active(receipt)&&receipt.data&&receipt.data<=asOf));
   const value=Number(measurement.valorRecebido||0);

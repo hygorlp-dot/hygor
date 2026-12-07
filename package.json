@@ -29,17 +29,18 @@
     "recharts": "^2.12.7",
     "setimmediate": "1.0.5",
     "sha.js": "2.4.12",
-    "tailwind-merge": "^3.6.0"
+    "tailwind-merge": "^3.6.0",
+    "fzstd": "0.1.1"
   },
   "scripts": {
-    "prebuild": "node scripts/check-financial-enforcement-readiness.mjs && node scripts/audit-catalog-integrity.mjs && npm run financial:migrate-shadow && npm run registry:migrate-shadow && npm run equipment-registry:migrate-shadow && npm run purchase-requests:migrate && npm run financial-engine:rls && npm run procurement-registry:migrate-shadow && npm run attendance-registry:migrate-shadow && npm run ponto-eletronico:migrate && npm run manutencao-banco:migrate && node scripts/ensure-rh-storage.mjs && npm run company-cutover:migrate && npm run acesso-publico:migrate",
+    "prebuild": "node scripts/check-financial-enforcement-readiness.mjs && node scripts/audit-catalog-integrity.mjs && npm run financial:migrate-shadow && npm run registry:migrate-shadow && npm run equipment-registry:migrate-shadow && npm run purchase-requests:migrate && npm run financial-engine:rls && npm run procurement-registry:migrate-shadow && npm run attendance-registry:migrate-shadow && npm run ponto-eletronico:migrate && npm run manutencao-banco:migrate && node scripts/ensure-rh-storage.mjs && npm run company-cutover:migrate && node scripts/apply-legacy-save-receipts.mjs && npm run acesso-publico:migrate",
     "start": "vite",
     "dev": "vite",
     "build": "vite build",
     "build:local": "node node_modules/vite/bin/vite.js build",
     "validate:local": "npm run lint && npm run architecture:check && npm run typecheck && npm run build:local",
     "lint": "node scripts/check-financial-boundaries.mjs && node scripts/check-undeclared-names.mjs && node scripts/check-ui-pitfalls.mjs && node scripts/check-ux-rules.mjs && npm run design:check && npm run manual:check",
-    "design:check": "node scripts/check-design-system.mjs",
+    "design:check": "node scripts/check-design-system.mjs && node scripts/check-submenus.mjs && node scripts/check-ui-contracts.mjs",
     "manual:generate": "node scripts/generate-app-manual.mjs",
     "manual:check": "node scripts/generate-app-manual.mjs --check",
     "test": "vitest run",
@@ -88,10 +89,12 @@
     ]
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@electric-sql/pglite": "^0.5.7",
     "@playwright/test": "^1.62.0",
     "@storybook/react-vite": "^10.6.3",
     "@tailwindcss/postcss": "^4.3.3",
+    "@types/react": "^18.3.32",
     "@vitejs/plugin-react": "^6.0.4",
     "@vitest/coverage-v8": "^4.1.12",
     "dependency-cruiser": "^18.1.0",
@@ -104,6 +107,7 @@
     "sharp": "^0.35.3",
     "storybook": "^10.6.3",
     "tailwindcss": "^4.3.3",
+    "terser": "5.49.0",
     "typescript": "^5.9.3",
     "vite": "^8.3.5",
     "vite-plugin-node-polyfills": "0.28.0",

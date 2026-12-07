@@ -1,6 +1,26 @@
 import { describe,expect,it } from "vitest";
 import { projectDataForUser, publicUser } from "./data-projection.js";
 
+it('projeta somente o nome da empresa para o PDF do orçamento',()=>{
+  const data={config:{companyName:'Empresa sintética',cnpj:'somente administração',approverEmail:'privado'}};
+  const engineer={id:'e',role:'engenheiro',obraId:'a'};
+  expect(projectDataForUser(data,engineer).config).toEqual({companyName:'Empresa sintética'});
+  expect(projectDataForUser(data,{...engineer,accessTabs:[]}).config).toBeUndefined();
+  expect(projectDataForUser({},engineer).config).toEqual({companyName:''});
+});
+
+it('entrega ao financeiro autorizado apenas os metadados bancários necessários ao DRE',()=>{
+ const data={contasBancarias:[{id:'a',nome:'Corrente',pixKey:'privado',conta:'000'}],extratos:[{id:'x',status:'arquivado',conta:'000'}],fechamentosBancarios:[{contaBancariaId:'a',saldoBancoCentavos:0,fechadoPor:'privado'}]};
+ const finance={id:'f',role:'financeiro'};
+ const source=projectDataForUser(data,finance).dreBankSource;
+ expect(source.contasBancarias).toEqual([{id:'a',nome:'Corrente',ativa:undefined}]);
+ expect(source.extratos[0]).not.toHaveProperty('conta');
+ expect(source.fechamentosBancarios[0]).not.toHaveProperty('fechadoPor');
+ expect(projectDataForUser(data,{...finance,obraId:'obra'}).dreBankSource).toBeUndefined();
+ expect(projectDataForUser(data,{...finance,accessTabs:['dre_emp']}).dreBankSource).toBeUndefined();
+ expect(projectDataForUser(data,{role:'rh'}).dreBankSource).toBeUndefined();
+});
+
 it('financeiro consulta cobertura com catálogo comum e movimentos/reservas somente da sua obra',()=>{
  const data={materiais:[{id:'m',codigo:'M',descricao:'Bloco',unidade:'UN',precoMedio:10,notaInterna:'privada'}],movEstoque:[{id:'a',obraId:'a'},{id:'b',obraId:'b'}],reservasEstoque:[{id:'ra',obraId:'a'},{id:'rb',obraId:'b'}]};
  const projected=projectDataForUser(data,{id:'f',role:'financeiro',obraId:'a'});
@@ -48,7 +68,7 @@ const payload={
   ],
   pagsTerceiros:[{id:"pg-a",obraId:"obra-a",tercId:"t-a",amount:100}],
   transacoes:[
-    {id:"pix-a",data:"2026-07-01",valor:-1000,status:"pendente",descricao:"Pix enviado para Equipe A"},
+    {id:"pix-a",obraId:"obra-a",data:"2026-07-01",valor:-1000,status:"pendente",descricao:"Pix enviado para Equipe A"},
     {id:"pix-b",data:"2026-07-01",valor:-900,status:"pendente",descricao:"Pix enviado para Fornecedor B"},
     {id:"entrada",data:"2026-07-01",valor:3000,status:"pendente",descricao:"Pix recebido do Cliente"},
   ],
@@ -66,6 +86,18 @@ const payload={
 };
 
 describe("SEC-001 · projeção de leitura por obra",()=>{
+  it("entrega a Suprimentos somente as despesas manuais da obra autorizada",()=>{
+    const expense={id:"d-a",obraId:"obra-a",valor:100};
+    const data={...payload,outrasDesp:[expense,{id:"d-b",obraId:"obra-b",valor:200}],
+      despesasEmpresa:[{id:"corporativa"}],categoriasDesp:[{v:"sondagem",l:"Sondagem"}]};
+    const buyer={id:"compras",role:"compras",obraId:"obra-a"};
+    const projection=projectDataForUser(data,buyer);
+    expect(projection.outrasDesp).toEqual([expense]);
+    expect(projection.categoriasDesp).toEqual(data.categoriasDesp);
+    expect(projection.despesasEmpresa).toBeUndefined();
+    expect(projection.transacoes).toBeUndefined();
+    expect(projectDataForUser(data,{...buyer,accessTabs:["cmp"]}).outrasDesp).toBeUndefined();
+  });
   it("o Financeiro consulta o mesmo catálogo personalizado de categorias do DRE, inclusive por obra",()=>{
     const data={...payload,categoriasDesp:[{v:"sondagem",l:"Sondagem do solo"}]};
     for(const obraId of ["","obra-a"]){
@@ -216,4 +248,40 @@ describe("SEC-001 · projeção de leitura por obra",()=>{
     expect(projected.manutencoesEquip.map(item=>item.id)).toEqual(["man-a"]);
     expect(projected.transferenciasEquip.map(item=>item.id)).toEqual(["tr-a"]);
   });
+});
+
+describe('projeção de faturas e recebimentos de locação',()=>{
+ const invoiceA={id:'invoice-a',workId:'work-a'};
+ const invoiceB={id:'invoice-b',workId:'work-b'};
+ const data={
+  rentalInvoices:[invoiceA,invoiceB],
+  rentalInvoiceReceipts:[{id:'receipt-a',invoiceId:invoiceA.id},{id:'receipt-b',invoiceId:invoiceB.id}],
+ };
+ const finance={id:'f',role:'financeiro'};
+
+ it('entrega faturas e recebimentos ao Financeiro geral com Conciliação',()=>{
+  expect(projectDataForUser(data,finance)).toMatchObject(data);
+ });
+
+ it('mantém a consulta às faturas pela aba de Locações herdada sem fornecer recebimentos',()=>{
+  const projected=projectDataForUser(data,{...finance,accessTabs:['dre_emp']});
+  expect(projected.rentalInvoices).toEqual(data.rentalInvoices);
+  expect(projected.rentalInvoiceReceipts).toBeUndefined();
+ });
+
+ it.each([
+  ['work-a',[invoiceA]],
+  ['work-b',[invoiceB]],
+  ['work-without-invoice',[]],
+ ])('limita faturas à obra %s e omite recebimentos bancários', (obraId,invoices)=>{
+  const projected=projectDataForUser(data,{...finance,obraId});
+  expect(projected.rentalInvoices).toEqual(invoices);
+  expect(projected.rentalInvoiceReceipts).toBeUndefined();
+ });
+
+ it.each(['rh','engenheiro'])('omite faturas e recebimentos para %s',role=>{
+  const projected=projectDataForUser(data,{role});
+  expect(projected.rentalInvoices).toBeUndefined();
+  expect(projected.rentalInvoiceReceipts).toBeUndefined();
+ });
 });

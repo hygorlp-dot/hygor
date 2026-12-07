@@ -67,9 +67,10 @@ describe("busca e prazo compreensíveis", () => {
   });
   it("distingue ausência, atraso e proximidade sem depender do fuso do navegador", () => {
     expect(purchaseDeadline("", "2026-10-23")).toMatchObject({tone:"neutral"});
-    expect(purchaseDeadline("2026-10-22", "2026-10-23")).toMatchObject({tone:"danger",rank:0});
+    expect(purchaseDeadline("2026-10-22", "2026-10-23")).toMatchObject({label:"1 dia de atraso",tone:"danger",rank:0});
     expect(purchaseDeadline("2026-10-23", "2026-10-23")).toMatchObject({label:"Vence hoje"});
-    expect(purchaseDeadline("2026-10-26", "2026-10-23")).toMatchObject({tone:"warning"});
+    expect(purchaseDeadline("2026-10-24", "2026-10-23")).toMatchObject({label:"Em 1 dia",tone:"warning"});
+    expect(purchaseDeadline("2026-10-26", "2026-10-23")).toMatchObject({label:"Em 3 dias",tone:"warning"});
     expect(purchaseDeadline("2026-10-27", "2026-10-23")).toMatchObject({tone:"success"});
   });
 });

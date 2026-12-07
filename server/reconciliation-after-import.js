@@ -5,7 +5,7 @@ import { authorizeReconciliationCommand } from "./reconciliation-policy.js";
 
 // Runs before the import is committed, under its company lock (or CAS retry).
 // Freeze eligible IDs first: resolving one row must not disambiguate another.
-export async function reconcileImportedStatement(result, command, actor, validate = async () => ({ok:true})) {
+export async function reconcileImportedStatement(result, command, actor, validate = async () => ({ok:true}), {allowRentalSettlement = true} = {}) {
   if (!result.ok || result.idempotent || Number(result.summary?.imported || 0) === 0 || command.type !== BANK_TRANSACTION_COMMAND.BANK_TRANSACTIONS_IMPORTED) return result;
   const previous = result.data;
   const statementId = String(command.payload?.statement?.id || "");
@@ -13,6 +13,7 @@ export async function reconcileImportedStatement(result, command, actor, validat
   let data = previous;
   let matched = 0;
   for (const row of rows) {
+    if (!allowRentalSettlement && row.analise.melhorCandidata?.tipo === "rentalInvoice") continue;
     const automatic = {type:"AUTO_MATCH", payload:{transactionId:row.tr.id}};
     if (!authorizeReconciliationCommand(data, automatic, actor).ok) continue;
     const applied = applyReconciliationCommand(data, automatic, actor);

@@ -16,6 +16,14 @@
 
 ## Alterações de interface
 
+Use a skill de projeto [MARCELL UI/UX Guardian](.agents/skills/marcell-ui-ux-guardian/SKILL.md) para alterações e auditorias da interface. Ela reúne o roteiro de verificação com UI/UX Pro Max, Impeccable, Web Design Guidelines, shadcn, Playwright e axe. Revalide os estados e os consumidores afetados nos tamanhos indicados em [Padrão de interface](docs/PADRAO-INTERFACE.md#verificação-no-navegador).
+
+Em fluxos que gravam dados, a validação inclui confirmação, reabertura e efeito nos módulos consumidores. Se a resposta do servidor se perder, verifique que a retomada usa o comando original ou bloqueia uma nova operação até a conferência. Em formulários com campos lado a lado, teste a receita compartilhada com rótulo longo, erro em um único campo e empilhamento no celular.
+
+Ao alterar tabelas editáveis, confira com teclado a rolagem local, a identificação de cada campo, o acesso à última coluna e o retorno de foco após fechar o diálogo. Meça os controles equivalentes no celular e no desktop, seguindo a tolerância do [Padrão de interface](docs/PADRAO-INTERFACE.md#verificação-no-navegador).
+
+Ao abrir um diálogo a partir de um item de menu que será desmontado, preserve o botão do menu como referência de retorno ao fechar. A [matriz de diálogos](docs/ui-ux/dialogos-pendentes.md) registra os estados exercitados e as evidências locais.
+
 Antes de qualquer alteração na interface, consulte e aplique em conjunto as skills **impeccable** e **shadcn**, respeitando os padrões existentes do projeto.
 
 - Leia as instruções da skill `impeccable` antes de planejar ou implementar a alteração.

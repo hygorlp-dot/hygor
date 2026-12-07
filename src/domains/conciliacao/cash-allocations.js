@@ -46,6 +46,9 @@ export const applyCashAllocation = (data, payload, actor, reverse = false) => {
   if (isDateInClosedPeriod(data,transaction.data)) return fail("O período financeiro do movimento está fechado.");
   const report = buildDreCashManagement(data);
   const bank = report.banks.find(item => item.id === String(transaction.id));
+  if (!bank) return fail("Transação indisponível para vínculo.");
+  const workScope=String(payload.workScopeId||"");
+  const sameScope=obraId=>!workScope||String(obraId||"")===workScope;
   const now = new Date().toISOString();
   let links = cashAllocations(data);
   let eventId;
@@ -54,11 +57,13 @@ export const applyCashAllocation = (data, payload, actor, reverse = false) => {
   const previous=reverse?null:links.find(link=>link.id===`cashlink_${payload.idempotencyKey}`);
   if(previous){
     if(previous.transactionId!==bank.id||previous.eventId!==payload.eventId||previous.amountCents!==toCents(payload.amount))return fail("A chave deste vínculo já foi utilizada com outros dados.");
+    if(!sameScope(previous.obraId))return fail("O vínculo pertence a outra obra.");
     return {data,resumo:{ok:true,idempotent:true,preservedPayments:true,status:bank.status,remainingCents:bank.remainingCents,eventId:previous.eventId}};
   }
   if (reverse) {
     const link = links.find(item => item.id === payload.allocationId && item.transactionId === bank.id && item.status === "active");
     if (!link) return fail("Vínculo ativo não encontrado.");
+    if (!sameScope(link.obraId)) return fail("O vínculo pertence a outra obra.");
     if (!String(payload.reason || "").trim()) return fail("Informe o motivo para desfazer o vínculo.");
     eventId = link.eventId;
     links = links.map(item => item.id === link.id ? { ...item, status: "reversed", reversedAt: now, reversedBy: actor.id, reason: String(payload.reason).trim().slice(0, 500) } : item);
@@ -66,6 +71,7 @@ export const applyCashAllocation = (data, payload, actor, reverse = false) => {
     if (!["pendente", "parcial"].includes(bank.status)) return fail("A transação não está disponível para vínculo parcial.");
     const entry = report.entries.find(item => item.id === payload.eventId);
     if (!entry) return fail("O registro de caixa não existe mais no DRE.");
+    if (!sameScope(entry.obraId) || bank.obraId&&!sameScope(bank.obraId)) return fail("O movimento e o registro precisam respeitar a obra selecionada.");
     if (entry.transactionId) return fail("O registro já possui associação bancária direta.");
     if (bank.direction !== (entry.effect === "cash_in" ? "in" : "out")) return fail("Entrada e saída não podem ser vinculadas entre si.");
     const value = Number(payload.amount), amountCents = toCents(value);

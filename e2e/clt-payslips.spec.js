@@ -1,11 +1,23 @@
 import {confirmReportIdentity} from './report-identity-helper.js';
 import {expect,test} from "@playwright/test";
 import {selectWorkspaceArea} from './helpers/workspace-navigation.js';
+import {samplePdf} from './helpers/sample-pdf.js';
 import {applyOperationalCommand} from "../src/domains/sync/operational-commands.js";
+import {cltPayrollExpected,cltPayrollTitleScenario} from '../src/fixtures/clt-payroll-title.js';
 const profile={id:"qa-rh",nome:"RH QA",email:"rh@qa.test",role:"rh",active:true};
-async function enter(page,{point=false,complete=false,legacy=false,profileOnly=false}={}){
+async function openCltPayslip(page,employeeId){
+  if(!await page.getByRole('region',{name:'Áreas da folha'}).isVisible()){
+    await page.getByRole('button',{name:'Buscar no sistema',exact:true}).filter({visible:true}).first().click();
+    const search=page.getByPlaceholder("Buscar obra, lead, pedido, funcionário, tela...");
+    await search.fill("Folha");
+    await search.locator("xpath=../..").getByRole("button").filter({hasText:"Folha"}).click();
+  }
+  await selectWorkspaceArea(page,'Áreas da folha','Holerites CLT');
+  await page.getByRole("combobox",{name:"Funcionário do holerite",exact:true}).selectOption(employeeId);
+}
+async function enter(page,{point=false,complete=false,legacy=false,profileOnly=false,titleFixture=false}={}){
   await page.context().addInitScript(()=>{window.print=()=>{};});
-  await page.clock.setFixedTime(new Date("2026-09-25T12:00:00-03:00"));
+  await page.clock.setFixedTime(new Date(titleFixture?"2026-07-31T12:00:00-03:00":"2026-09-25T12:00:00-03:00"));
   let state={usuarios:[profile],obras:[{id:"obra",name:"Obra QA",status:"active"}],employees:[{id:"emp",name:"Operário QA",cpf:"000.000.000-00",role:"Pedreiro",obra:"obra",dailyRate:120,monthlySalary:2406.8,remunerationMode:"clt",startDate:"2026-05-01",active:true,version:1}],advances:[{id:"adv",empId:"emp",date:"2026-09-20",amount:600,description:"Adiantamento 1ª quinzena",status:"ativo",version:1,installments:[{id:"i",dueDate:"2026-09-30",amount:600,status:"programada"}]}],attendance:{},attendanceLocks:{},unlockRequests:[],changeLog:[],config:{companyName:"Empresa QA",cnpj:"00.000.000/0001-00",paymentHolidays:[]},financialSettlements:[{id:"preservar",amount:600}]};
   if(legacy)Object.assign(state.employees[0],{remunerationMode:"daily",monthlySalary:0,vtDaily:0,vrDaily:0,startDate:"2026-03-20",phone:"81977772299",cltPayroll:profileOnly?{profile:{salary:2600,registration:"007",cbo:"715210",category:"helper"}}:null});
   if(complete)Object.assign(state.employees[0],{cpf:"529.982.247-25",phone:"81999999999",workArea:"campo",workdayHours:8,workStart:"07:00",pixType:"CPF",pixKey:"52998224725",pixHolder:"Operário QA",examExpiresAt:"2027-05-01",remunerationMode:"daily",cltPayroll:{profile:{registration:"001",cbo:"715210",category:"professional"}}});
@@ -15,6 +27,7 @@ async function enter(page,{point=false,complete=false,legacy=false,profileOnly=f
       if(weekday>0&&weekday<6&&day!==7){state.attendance.emp??={};state.attendance.emp[date]={status:day===2?"F":"P",obraId:"obra",ot:0};state.attendanceLocks[`${date}__obra`]={locked:true};}
     }
   }
+  if(titleFixture)state={...cltPayrollTitleScenario(),usuarios:[profile]};
   const commands=[];
   await page.route("**/api/**",r=>r.fulfill({json:{ok:true,presencas:[],items:[]}}));
   await page.route("**/api/data",async r=>{
@@ -32,14 +45,30 @@ async function enter(page,{point=false,complete=false,legacy=false,profileOnly=f
   await page.goto("/");await page.locator("#login-email").fill(profile.email);await page.locator("#login-senha").fill("teste");
   await page.getByRole("button",{name:"Acessar central MARCELL"}).click();
   await expect(page.locator("#login-email")).toHaveCount(0);
-  await page.keyboard.press("Control+k");
-  const search=page.getByPlaceholder("Buscar obra, lead, pedido, funcionário, tela...");
-  await search.fill("Folha");
-  await search.locator("xpath=../..").getByRole("button").filter({hasText:"Folha"}).click();
-  await selectWorkspaceArea(page,'Áreas da folha','Holerites CLT');
-  await page.getByRole("combobox",{name:"Funcionário do holerite",exact:true}).selectOption("emp");
+  await openCltPayslip(page,titleFixture?'employee-qa':'emp');
   return {commands,getState:()=>state};
 }
+
+test('CLT gera título pelo líquido e reabre a folha com o mesmo saldo',async({page},info)=>{
+  const {commands,getState}=await enter(page,{titleFixture:true});
+  const create=page.getByRole('button',{name:'Gerar título a pagar',exact:true});
+  await expect(create).toBeEnabled();
+  await create.focus();
+  await page.keyboard.press('Enter');
+  const position=page.getByRole('group',{name:'Título a pagar'});
+  await expect(position).toContainText(/saldo a pagar R\$\s*5\.500,00/);
+  expect(getState().titulosFolha).toMatchObject([{origem:'holerite_clt',liquido:cltPayrollExpected.net,saldo:cltPayrollExpected.net,liquidacoes:[]}]);
+  const id=getState().titulosFolha[0].id;
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(page.getByRole('button',{name:'Ajuda',exact:true})).toBeVisible();
+  await openCltPayslip(page,'employee-qa');
+  await expect(position).toContainText(/saldo a pagar R\$\s*5\.500,00/);
+  await expect(create).toHaveCount(0);
+  expect(getState().titulosFolha.map(item=>item.id)).toEqual([id]);
+  expect(commands.map(item=>item.type)).toEqual(['TITULO_FOLHA_CLT_CRIADO']);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await position.screenshot({path:info.outputPath('titulo-clt.png')});
+});
 test("RH: mensal CLT, vínculo de adiantamento, persistência, recibos e PDF sem baixa financeira",async({page})=>{
   const errors=[];page.on("pageerror",e=>errors.push(e.message));
   const {commands,getState}=await enter(page);
@@ -245,6 +274,67 @@ test('preparação em lote cria rascunhos sem aprovar, pagar ou sobrescrever',as
   expect(saved.confirmed).toBe(false);expect(saved.salary).toBe(2406.8);expect(saved.advanceIds).toEqual(['adv']);
   expect(commands).toHaveLength(1);expect(getState().financialSettlements).toEqual([{id:'preservar',amount:600}]);
   await expect(page.getByRole('button',{name:'Imprimir holerites aprovados em lote',exact:true})).toBeDisabled();
+});
+
+test('prontuário privado: prévia de imagem e PDF no funcionário selecionado',async({page},info)=>{
+  const theme=info.project.name.includes('mobile')?'noite':'marcell';
+  await page.addInitScript(value=>localStorage.setItem('arcd-theme',value),theme);
+  const {commands}=await enter(page);
+  const documents=[{id:'image',name:'Atestado QA.png',category:'leave',attendanceDate:'2026-09-24'},
+    {id:'pdf',name:'Atestado QA.pdf',category:'leave',attendanceDate:'2026-09-25'}];
+  const image=await page.evaluate(()=>{
+    const canvas=document.createElement('canvas');canvas.width=500;canvas.height=350;
+    const context=canvas.getContext('2d');context.fillStyle='white';context.fillRect(0,0,500,350);
+    context.fillStyle='black';context.font='24px sans-serif';context.fillText('Documento de teste',32,70);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  await page.route('https://private.test/*',route=>{
+    const pdf=route.request().url().endsWith('.pdf');
+    return route.fulfill({headers:{'access-control-allow-origin':'*'},contentType:pdf?'application/pdf':'image/png',body:pdf?samplePdf('ATESTADO QA'):Buffer.from(image,'base64')});
+  });
+  const readActions=[];
+  let allowImage=false;
+  await page.route('**/api/upload',route=>{
+    const body=route.request().postDataJSON();
+    expect(body.employeeId).toBe('emp');
+    expect(body.folder).toBe('rh');
+    readActions.push([body.documentAction,body.documentId]);
+    if(body.documentAction==='list')return route.fulfill({json:{ok:true,documents}});
+    expect(body.documentAction).toBe('preview');
+    if(body.documentId==='image'&&!allowImage)return route.fulfill({status:503,json:{ok:false,error:'Prévia temporariamente indisponível.'}});
+    const pdf=body.documentId==='pdf';
+    return route.fulfill({json:{ok:true,url:`https://private.test/atestado.${pdf?'pdf':'png'}`,mime:pdf?'application/pdf':'image/png'}});
+  });
+  await selectWorkspaceArea(page,'Áreas da folha','Prontuário documental');
+  const employee=page.getByRole('combobox',{name:'Funcionário do prontuário',exact:true});
+  await employee.selectOption('emp');
+  const showImage=page.getByRole('button',{name:'Visualizar Atestado QA.png',exact:true});
+  await showImage.focus();await page.keyboard.press('Enter');
+  const imagePreview=page.getByRole('region',{name:'Prévia de Atestado QA.png'});
+  await expect(imagePreview.getByRole('status')).toHaveText('Prévia temporariamente indisponível.');
+  allowImage=true;
+  await imagePreview.getByRole('button',{name:'Tentar novamente'}).click();
+  await expect(imagePreview.getByRole('img',{name:'Atestado QA.png'})).toHaveJSProperty('naturalWidth',500);
+  await imagePreview.screenshot({path:info.outputPath('previa-imagem.png')});
+  await imagePreview.getByRole('button',{name:'Fechar prévia'}).click();
+  await expect(showImage).toBeFocused();
+  await expect(imagePreview).toHaveCount(0);
+
+  await page.getByRole('button',{name:'Visualizar Atestado QA.pdf',exact:true}).click();
+  const pdfPreview=page.getByRole('region',{name:'Prévia de Atestado QA.pdf'});
+  await expect(pdfPreview.getByText('Página 1 de 1')).toBeVisible();
+  await expect(pdfPreview.getByRole('img',{name:'Atestado QA.pdf, página 1'})).toHaveJSProperty('width',520);
+  if(process.env.MARCELL_TEST_AXE_FILE){
+    await page.addScriptTag({path:process.env.MARCELL_TEST_AXE_FILE});
+    const violations=await pdfPreview.evaluate(async element=>(await globalThis.axe.run(element,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}})).violations.map(({id})=>id));
+    expect(violations).toEqual([]);
+  }
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await pdfPreview.screenshot({path:info.outputPath('previa-pdf.png')});
+  await employee.selectOption('');
+  await expect(pdfPreview).toHaveCount(0);
+  expect(readActions).toEqual([['list',undefined],['preview','image'],['preview','image'],['preview','pdf']]);
+  expect(commands).toEqual([]);
 });
 
 test("prontuário privado: envia, lista e arquiva preservando o histórico",async({page})=>{

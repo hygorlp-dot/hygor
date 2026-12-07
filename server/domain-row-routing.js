@@ -1,5 +1,6 @@
 import { OPERATIONAL_COMMAND } from "../src/domains/sync/operational-commands.js";
 import { EQUIPMENT_COMMAND_TYPES } from "../src/domains/equipamentos/commands.js";
+import { EQUIPMENT_PERSISTENCE_FIELDS } from "../src/domains/equipamentos/persistence-fields.js";
 import { PATRIMONY_COMMAND_TYPES } from "../src/domains/patrimonio/commands.js";
 import { COMPANY_CONFIG_COMMAND_TYPES } from "../src/domains/config/company-config-commands.js";
 
@@ -110,14 +111,7 @@ export const DOMAIN_FIELDS = Object.freeze({
   ],
   [DOMAIN_ROW.LOOKAHEAD]: ["lookaheadWindows", SHARED_RECEIPTS_FIELD],
   [DOMAIN_ROW.CONFIG]: ["config", SHARED_RECEIPTS_FIELD],
-  [DOMAIN_ROW.EQUIPAMENTOS]: [
-    "equipamentos", "equipmentLots", "equipmentModels", "equipmentUnits",
-    "equipmentUnavailability", "locacoesEquip", "manutencoesEquip",
-    "proprietariosEquip", "rentalChargeItems", "rentalInvoices",
-    "rentalInvoiceReceipts", "transferenciasEquip",
-    "equipmentRegistryMigration", "equipmentRegistryRevision",
-    "equipmentRegistryHistory", SHARED_RECEIPTS_FIELD,
-  ],
+  [DOMAIN_ROW.EQUIPAMENTOS]: [...EQUIPMENT_PERSISTENCE_FIELDS, SHARED_RECEIPTS_FIELD],
   [DOMAIN_ROW.PATRIMONIO]: ["companyAssets", SHARED_RECEIPTS_FIELD],
   [DOMAIN_ROW.RDO]: ["rdos", SHARED_RECEIPTS_FIELD],
   // Orçamentos (21/10/2026): só a tela grava (save-sections), nenhum comando
@@ -207,6 +201,7 @@ export const coreFieldsOnly = (data, rowVersions = {}, keepDomain = null) => {
       .filter(field => field !== SHARED_RECEIPTS_FIELD),
   );
   if (keepDomain !== DOMAIN_ROW.PONTO) excludedFields.add(ATTENDANCE_FIELD);
+  for(const field of rowVersions.legacyRentalCoreFields||[])excludedFields.delete(field);
   const result = {};
   Object.keys(data || {}).forEach(key => {
     if (excludedFields.has(key)) return;

@@ -1,8 +1,11 @@
+import {payrollRowCalculator} from "../payroll-rows.js";
 import {openReportPreview} from '../../../reports/report-preview.js';
 import {ChoiceControl} from '../../../design-system/primitives/ChoiceControl.jsx';
+import {Checkbox} from '../../../design-system/primitives/Checkbox.jsx';
 import {SelectControl} from '../../../design-system/primitives/Select.jsx';
 import {RecordAction} from '../../../design-system/primitives/RecordAction.jsx';
 import {TaskDisclosure} from '../../../design-system/patterns/TaskDisclosure.jsx';
+import {podeAcessarAba} from '../../administracao/abas-acesso.js';
 import {RecordListPagination} from '../../../design-system/data/RecordListPagination.jsx';
 import {useRecordPage} from '../../../design-system/data/useRecordPage.js';
 import {useBreakpoint} from '../../../hooks/useBreakpoint.js';
@@ -25,28 +28,25 @@ import { XLSX, carregarXLSX } from "../../../legacy/files.js";
 import { escapeHtml, fmt, fmtDate, fmtDateFull, fullMonth, today, uid } from "../../../legacy/format.js";
 import { OPERATIONAL_COMMAND } from "../../sync/operational-commands";
 import {
-  getAtt, getHolidayPayRule, getPayrollHolidays,
+  getAtt, getPayrollHolidays,
   getPayrollPaymentCalendar, getQ, isEmployeeEmployedOnDate,
   prIsWeekdayIso, prUniqueDates,
 } from "../attendance-engine";
-import { calculateAttendanceDayCost } from "../payroll";
-import { ATTENDANCE_STATUS_LABEL, isLeaveStatus, isValidAttendanceStatus } from "../attendance-status";
-import { resolveHistoricalEmployeeObraId, resolveHolidayObraId } from "../permissions";
-import { allocateAdvancesByWork } from "../advance-allocation";
+import { calculateAttendanceDayCost, hasWaivedDelayDeduction } from "../payroll";
+import { ATTENDANCE_STATUS, ATTENDANCE_STATUS_LABEL, isValidAttendanceStatus } from "../attendance-status";
+import { canManageCompanyPayroll, resolveHistoricalEmployeeObraId, resolveHolidayObraId } from "../permissions";
 import { payrollPayerForWork, splitPayrollResponsibility } from "../payroll-responsibility";
 import {
-  activePayrollTitlesForPeriod, buildPayrollTitles, payrollClosingBlockers,
+  activePayrollTitlesForPeriod, buildPayrollTitles, delayWaiverBlocker, payrollClosingBlockers,
   payrollClosingDivergences, payrollPeriodKey, PAYROLL_CLOSING_COMMAND,
 } from "../payroll-closing";
 import {
-  allocateUnionDueByWork, buildUnionDuePeriodKey, calculatePayrollSettlement, calculateUnionDue,
+  buildUnionDuePeriodKey, calculatePayrollSettlement, calculateUnionDue,
   normalizeRoleKey, normalizeUnionDuesConfig, summarizeUnionDues, toggleUnionDueExemption,
   unionDueGroupForEmployee, UNION_DUE_GROUP,
 } from "../union-dues";
-import { advanceDeductionForPeriod } from "../../rh/advance-commands";
 import { CltPayslips } from "./CltPayslips.jsx";
 import { remunerationModeOnDate } from "../../rh/remuneration-mode.js";
-import { meiFortnightAllocation } from "../mei-payroll.js";
 import { LaborProvisions } from "./LaborProvisions.jsx";
 import { LaborChargesSettings } from "./LaborChargesSettings.jsx";
 import { PayModeSimulation } from "./PayModeSimulation.jsx";
@@ -55,11 +55,67 @@ import {EmployeeDossier} from '../../rh/components/EmployeeDossier.jsx';
 import {PayrollReadiness} from '../../rh/components/PayrollReadiness.jsx';
 import {readPayrollHandoff,PAYROLL_HANDOFF_KEY} from '../../rh/payroll-handoff.js';
 import LaborProjectionReport from "./LaborProjectionReport.jsx";
-import { obterProjecaoMaoObra } from "../../../api.js";
+import { checkPayrollCertificates, obterProjecaoMaoObra } from "../../../api.js";
 import {LaborAreaTabs} from '../../rh/components/LaborAreaTabs.jsx';
 import {laborArea,laborAreaLabel,matchesLaborArea} from '../../rh/labor-area.js';
 import {useWorkspaceState} from '../../../features/workflow/workspace-session.jsx';
 import {useHelpTopic} from '../../../features/help/HelpContext.jsx';
+import '../../../design-system/data/styles.css';
+
+const LABELS_COMPOSICAO = {
+  trabalho: "Dias trabalhados", atestados: "Atestados", feriados: "Feriados pagos",
+  afastamentos: "Férias e folgas", horas: "Horas extras", mei: "Contrato MEI",
+};
+
+function composicaoBruto(obras, obraId) {
+  const partes = {
+    trabalho: {dias:0, valor:0}, atestados: {dias:0, valor:0, datas:[]},
+    feriados: {dias:0, valor:0}, afastamentos: {dias:0, valor:0},
+    horas: {valor:0}, mei: {dias:0, valor:0},
+  };
+  for (const obra of obras) {
+    if (obraId !== "all" && obra.obraId !== obraId) continue;
+    partes.trabalho.dias += obra.diasTrabalhados;
+    partes.trabalho.valor += obra.valorTrabalho;
+    partes.atestados.dias += obra.atestados.length;
+    partes.atestados.valor += obra.valorAtestados;
+    partes.atestados.datas.push(...obra.atestados);
+    partes.feriados.dias += obra.feriadosPagos;
+    partes.feriados.valor += obra.valorFeriados;
+    partes.afastamentos.dias += obra.afastamentos - obra.atestados.length;
+    partes.afastamentos.valor += obra.valorOutrosAfastamentos;
+    partes.horas.valor += obra.overtimePay;
+    partes.mei.dias += obra.diasMei;
+    partes.mei.valor += obra.valorMei;
+  }
+  partes.atestados.datas.sort();
+  return partes;
+}
+
+const linhasExtrasBruto = ["afastamentos", "horas", "mei"];
+const diasDaParcela = dias => dias == null ? "—" : contarDecimal(dias,"dia","dias");
+const datasDosAtestados = (datas, formatar) => datas.map(formatar).join(", ");
+
+function ComposicaoBruto({partes, bruto, headingId}) {
+  const chaves = ["trabalho","atestados","feriados",...linhasExtrasBruto.filter(chave=>partes[chave].valor>0)];
+  return <section className="payroll-detail-section" aria-labelledby={headingId}>
+    <h4 id={headingId}>Composição do valor bruto</h4>
+    <div className="arcd-data-table">
+      <table className="arcd-data-table__table payroll-breakdown" aria-labelledby={headingId}>
+        <thead><tr><th scope="col">Parcela</th><th scope="col" data-align="end">Dias</th><th scope="col" data-align="end">Valor</th></tr></thead>
+        <tbody>{chaves.map(chave=>{
+          const {dias,valor,datas}=partes[chave];
+          return <tr key={chave}>
+            <th scope="row">{LABELS_COMPOSICAO[chave]}{datas?.length>0&&<small>{datasDosAtestados(datas,fmtDate)}</small>}</th>
+            <td data-align="end">{diasDaParcela(dias)}</td>
+            <td data-align="end">{fmt(valor)}</td>
+          </tr>;
+        })}</tbody>
+        <tfoot><tr><th scope="row" colSpan={2}>Bruto</th><td data-align="end"><strong>{fmt(bruto)}</strong></td></tr></tfoot>
+      </table>
+    </div>
+  </section>;
+}
 
 function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
   const {isDesktop,isMobile}=useBreakpoint();
@@ -81,16 +137,24 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
   const [q, setQ] = useState(savedScope?.cycle||(now.getDate() >= 6 && now.getDate() <= 20 ? "1" : "2"));
   const [filterObra, setFilterObra] = useState(currentUser?.obraId||savedScope?.obraId||"all");
   useRememberWorkflowScope("folha",{obraId:filterObra==="all"?"":filterObra,year,month,period:"mes",cycle:q});
+  const canOpenPoint = podeAcessarAba(currentUser, "ponto_geral");
+  const openPointForPayroll = () => {
+    const scope = {obraId: filterObra === "all" ? "" : filterObra, year, month};
+    const options = {action: "payroll-point-review", record: {cycle: q, laborGroup}};
+    if (navigate) navigate("ponto_geral", scope, options);
+    else onTab?.("ponto_geral", "", {...options, scope});
+  };
   const [expandedId, setExpandedId] = useState(entryScope?.employeeId||null);
   const [relatorioPendente, setRelatorioPendente] = useState("");
   const [closingModal,setClosingModal]=useState("");
   const [reopenReason,setReopenReason]=useState("");
   const [savingClosing,setSavingClosing]=useState(false);
+  const [delayWaiverPeriod,setDelayWaiverPeriod]=useState("");
   const [payrollView,setPayrollView]=useWorkspaceState('folha','view',entryScope?.mode==='clt'?'clt':'payroll');
   useEffect(()=>{if(entryScope)setPayrollView(entryScope.mode==='clt'?'clt':'payroll');},[entryScope]);
   const canReview=['admin','rh'].includes(currentUser?.role);
   const [selection,setSelection]=useState(null);
-  useHelpTopic('folha',payrollView==='readiness'&&canReview?'folha_pendencias':laborGroup==='all'?'folha':`folha_${laborGroup}`);
+  useHelpTopic('folha',payrollView==='dossier'?'folha_prontuario':payrollView==='readiness'&&canReview?'folha_pendencias':laborGroup==='all'?'folha':`folha_${laborGroup}`);
   const changePayrollView=value=>{
     if(cltDirty&&!window.confirm('Há alterações não salvas. Deseja descartá-las para trocar de área?'))return;
     setCltDirty(false);setPayrollView(value);
@@ -143,6 +207,12 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
   const obraName = id => data.obras.find(o => o.id === id)?.name || "-";
   const reportScope = `${laborAreaLabel(laborGroup)} · ${filterObra==="all"?"Todas as obras":obraName(filterObra)}`;
   const periodLabel = `${q === "1" ? "1ª" : "2ª"} Quinzena de ${fullMonth(month)} ${year}`;
+  const closingPeriodKey=payrollPeriodKey(year,month,q);
+  const closedTitles=activePayrollTitlesForPeriod(data,closingPeriodKey);
+  const delayWaiverUnavailable=canReview?delayWaiverBlocker(data,closingPeriodKey):"";
+  const waiveDelayDeduction=closedTitles.length>0
+    ? closedTitles.some(hasWaivedDelayDeduction)
+    : canReview&&!delayWaiverUnavailable&&delayWaiverPeriod===closingPeriodKey;
 
   // Obra do operário numa data (sem obra carimbada no ponto): o MESMO
   // resolvedor da DRE e do servidor - transferências do changeLog e o
@@ -152,165 +222,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
     employee, date: dateIso, transferEvents: data.changeLog || [], obras: data.obras || [],
   });
 
-  const calcRow = employee => {
-    let gross = 0;
-    let presentes = 0;
-    let meiodia = 0;
-    let faltas = 0;
-    let semRegistro = 0;
-    let afastamentos = 0;
-    let ot = 0;
-    let overtimePay = 0;
-    let vt = 0;
-    let vr = 0;
-    // Mapa por obra efetivamente registrada no ponto. Alem dos dias, guarda
-    // os valores que podem ser atribuidos com seguranca a cada canteiro.
-    const obrasPorDia = {};
-
-    const addToObra = (obraId, tipo, valores = {}) => {
-      const chave = obraId || "__sem_obra__";
-      if (!obrasPorDia[chave]) obrasPorDia[chave] = {
-        obraId: obraId || "", presentes: 0, meiodia: 0, faltas: 0,
-        semRegistro: 0, afastamentos: 0, feriadosPagos: 0, feriadosPerdidos: 0,
-        valorDias: 0, valorFeriados: 0, overtimePay:0, vt: 0, vr: 0, ot: 0,
-      };
-      const o = obrasPorDia[chave];
-      if (tipo === "P") o.presentes++;
-      else if (tipo === "M") o.meiodia++;
-      else if (tipo === "F") o.faltas++;
-      else if (tipo === "S") o.semRegistro++;
-      else if (tipo === "L") o.afastamentos++;
-      else if (tipo === "HP") o.feriadosPagos++;
-      else if (tipo === "HD") o.feriadosPerdidos++;
-      o.valorDias += Number(valores.valorDias || 0);
-      o.valorFeriados += Number(valores.valorFeriados || 0);
-      o.overtimePay += Number(valores.overtimePay || 0);
-      o.vt += Number(valores.vt || 0);
-      o.vr += Number(valores.vr || 0);
-      o.ot += Number(valores.ot || 0);
-    };
-
-    days.forEach(d => {
-      if (!isEmployeeEmployedOnDate(employee, d)) return;
-      if (remunerationModeOnDate(employee,d)!=="daily") return;
-      if (holidaysInPeriod.includes(d)) return;
-
-      const a = getAtt(data, employee.id, d);
-      const st = a?.status;
-      const extra = Number(a?.ot || 0);
-      // Registro novo: usa a obra carimbada no proprio ponto. Registro antigo:
-      // reconstrucao por lotacao/transferencia preserva o historico.
-      const obraId = a?.obraId || getEmpObraIdOnDate(employee, d);
-
-      if (st === "P") {
-        const custo=calculateAttendanceDayCost({employee,record:a,config:data.config});
-        gross += custo.laborCost;
-        overtimePay += custo.overtimePay;
-        presentes++;
-        ot += extra;
-        vt += Number(employee.vtDaily || 0);
-        vr += Number(employee.vrDaily || 0);
-        addToObra(obraId, "P", { valorDias:custo.basePay-custo.delayDeduction, overtimePay:custo.overtimePay,
-          vt:Number(employee.vtDaily||0), vr:Number(employee.vrDaily||0), ot:extra });
-      } else if (st === "M") {
-        const custo=calculateAttendanceDayCost({employee,record:a,config:data.config});
-        gross += custo.laborCost;
-        overtimePay += custo.overtimePay;
-        meiodia++;
-        ot += extra;
-        vt += Number(employee.vtDaily || 0) * 0.5;
-        vr += Number(employee.vrDaily || 0) * 0.5;
-        addToObra(obraId, "M", { valorDias:custo.basePay-custo.delayDeduction, overtimePay:custo.overtimePay,
-          vt:Number(employee.vtDaily||0)*0.5, vr:Number(employee.vrDaily||0)*0.5, ot:extra });
-      } else if (st === "F") {
-        faltas++;
-        addToObra(obraId, "F");
-      } else if (isLeaveStatus(st)) {
-        // Férias/atestado/folga: paga a diária pelo fator do afastamento,
-        // sem VT/VR e sem hora extra (calculateAttendanceDayCost).
-        const custo=calculateAttendanceDayCost({employee,record:a,config:data.config});
-        gross += custo.laborCost;
-        afastamentos++;
-        addToObra(obraId, "L", { valorDias:custo.laborCost });
-      } else {
-        semRegistro++;
-        addToObra(obraId, "S");
-      }
-    });
-
-    // MEI: metade do valor mensal por quinzena, rateada pela lotação de cada dia.
-    const mei=meiFortnightAllocation({employee,cycleDays:diasCiclo,isEmployed:isEmployeeEmployedOnDate,obraOf:getEmpObraIdOnDate});
-    mei.byObra.forEach(item=>addToObra(item.obraId,"MEI",{valorDias:item.amount}));
-    gross += mei.total;
-
-    const employeeHolidays = holidaysInPeriod.filter(h => isEmployeeEmployedOnDate(employee, h)&&remunerationModeOnDate(employee,h)==="daily");
-    const holidayRules = employeeHolidays.map(h => getHolidayPayRule(data, employee, h, paymentHolidays));
-    const feriadosPagos = holidayRules.filter(h => !h.losesHoliday).length;
-    const feriadosPerdidos = holidayRules.filter(h => h.losesHoliday).length;
-    const holidayPay = holidayRules.reduce((s, h) => s + h.amount, 0);
-    gross += holidayPay;
-    holidayRules.forEach(h => {
-      // Feriado é pago pela obra do último dia trabalhado antes dele.
-      const obraId = resolveHolidayObraId({ data, employee, holidayIso: h.holidayIso });
-      addToObra(obraId, h.losesHoliday ? "HD" : "HP", {
-        valorFeriados: Number(h.amount || 0),
-      });
-    });
-
-    const periIni = diasCiclo.length > 0 ? diasCiclo[0] : "";
-    const periFim = diasCiclo.length > 0 ? diasCiclo[diasCiclo.length - 1] : "";
-    const dailyDates=diasCiclo.filter(d=>remunerationModeOnDate(employee,d)!=="clt");
-    const advTotal = (data.advances||[])
-      .filter(a => a.empId === employee.id)
-      .reduce((sum,advance)=>sum+(dailyDates.length===diasCiclo.length?advanceDeductionForPeriod(advance,periIni,periFim):dailyDates.reduce((total,d)=>total+advanceDeductionForPeriod(advance,d,d),0)),0);
-    const unionResult=calculateUnionDue({employee,config:data.config?.unionDues,payrollCycle:q,periodEnd:periFim,periodKey:unionPeriodKey,hasPayrollMovement:(gross-mei.total>0||advTotal>0)&&diasCiclo.some(d=>remunerationModeOnDate(employee,d)==="daily")});
-
-    // Converte mapa para array ordenado por dias trabalhados desc
-    const obrasPorDiaArr = Object.values(obrasPorDia)
-      .map(v => ({
-        ...v,
-        obraName: data.obras.find(o => o.id === v.obraId)?.name || "Sem obra identificada",
-        // Dia trabalhado equivalente: meio periodo vale 0,5; falta nao conta.
-        diasTrabalhados: v.presentes + (v.meiodia * 0.5),
-        totalRegistros: v.presentes + v.meiodia + v.faltas,
-        bruto: v.valorDias + v.valorFeriados + v.overtimePay,
-        custoDireto: v.valorDias + v.valorFeriados + v.overtimePay + v.vt + v.vr,
-      }))
-      .sort((a, b) => b.diasTrabalhados - a.diasTrabalhados || a.obraName.localeCompare(b.obraName));
-
-    const obrasComAdiantamentos=allocateAdvancesByWork(obrasPorDiaArr,advTotal);
-    const settlement=calculatePayrollSettlement({gross,benefits:vt+vr,advances:advTotal,unionDue:unionResult.amount});
-    const netBeforeUnion = settlement.netBeforeUnion;
-    const obrasLiquidas=allocateUnionDueByWork(obrasComAdiantamentos,settlement.appliedUnionDue);
-
-    return {
-      ...employee,
-      gross,
-      meiTotal:mei.total,
-      meiDays:mei.days,
-      presentes,
-      meiodia,
-      faltas,
-      semRegistro,
-      afastamentos,
-      ot,
-      overtimePay,
-      vt,
-      vr,
-      feriadosPagos,
-      feriadosPerdidos,
-      holidayPay,
-      holidayRules,
-      advances: advTotal,
-      unionDue:settlement.appliedUnionDue,
-      requestedUnionDue:settlement.requestedUnionDue,
-      unionDueGroup:unionResult.exempted?UNION_DUE_GROUP.EXEMPT:unionResult.group,
-      netBeforeUnion,
-      net: settlement.netPayable,
-      days: days.length,
-      obrasPorDia: obrasLiquidas,
-    };
-  };
+  const calcRow=payrollRowCalculator(data,{days,diasCiclo,holidaysInPeriod,paymentHolidays,waiveDelayDeduction,q,unionPeriodKey,getEmpObraIdOnDate});
 
   const hasAttendanceInPeriod = e => days.some(d => {
     const a = getAtt(data, e.id, d);
@@ -334,7 +246,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
     .filter(belongsToSelectedObra)
     .filter(r => r.presentes > 0 || r.meiodia > 0 || r.faltas > 0 || r.feriadosPagos > 0 || r.feriadosPerdidos > 0 || r.advances > 0 || r.gross > 0)
     .sort((a, b) => a.name.localeCompare(b.name)),
-    [data.employees, data.attendance, data.changeLog, data.obras, data.advances, data.config?.unionDues, days, holidaysInPeriod, filterObra, q,laborGroup]);
+    [data.employees, data.attendance, data.changeLog, data.obras, data.advances, data.config, days, holidaysInPeriod, filterObra, q,laborGroup,waiveDelayDeduction]);
   const payrollQuery=payrollSearch.trim().toLocaleLowerCase('pt-BR');
   const payrollPageSize=isMobile?6:12;
   const payrollPage=useRecordPage('folha',rows.filter(row=>row.name.toLocaleLowerCase('pt-BR').includes(payrollQuery)),
@@ -461,11 +373,30 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
   // Fechamento da quinzena: congela o líquido de cada funcionário em um título
   // a pagar rateado por obra (ver payroll-closing.js). Só fecha pela visão
   // consolidada, para que nenhum funcionário de outra obra fique de fora.
-  const canManageClosing=["admin","rh"].includes(currentUser?.role);
-  const closingPeriodKey=payrollPeriodKey(year,month,q);
-  const closedTitles=activePayrollTitlesForPeriod(data,closingPeriodKey);
+  const canManageClosing=canManageCompanyPayroll(currentUser);
   const isCompanyScope=laborGroup==='all'&&filterObra==='all';
-  const closingBlockers=isCompanyScope?payrollClosingBlockers({pendencias:pendenciasRelatorio,rows}):["Selecione Todos e Todas as obras para fechar a quinzena da empresa inteira."];
+  const [certificateCheck,setCertificateCheck]=useState(null);
+  const [certificateRefresh,setCertificateRefresh]=useState(0);
+  const shouldCheckCertificates=canManageClosing&&isCompanyScope&&!closedTitles.length&&payrollView==="payroll";
+  const certificateScope=useMemo(()=>({periodKey:closingPeriodKey}),[closingPeriodKey,currentUser?.id,data.attendance,certificateRefresh]);
+  useEffect(()=>{
+    if(!shouldCheckCertificates)return;
+    let cancelled=false;
+    checkPayrollCertificates(certificateScope.periodKey).then(result=>{
+      if(!cancelled)setCertificateCheck({scope:certificateScope,result});
+    }).catch(()=>{
+      if(!cancelled)setCertificateCheck({scope:certificateScope,result:{ok:false}});
+    });
+    return ()=>{cancelled=true;};
+  },[shouldCheckCertificates,certificateScope]);
+  const certificateResult=certificateCheck?.scope===certificateScope?certificateCheck.result:null;
+  const missingCertificates=certificateResult?.missing||[];
+  const certificateIssue=!shouldCheckCertificates?"":!certificateResult?"Conferindo anexos dos atestados…":
+    !certificateResult.ok||!Array.isArray(certificateResult.missing)?certificateResult.error||"Falha ao conferir os anexos dos atestados.":
+    missingCertificates.length?`Anexe os documentos de ${contar(missingCertificates.length,"atestado pendente","atestados pendentes")} antes de fechar.`:"";
+  const closingBlockers=!canManageClosing?["O fechamento exige acesso à Folha da empresa inteira."]:isCompanyScope?[
+    ...payrollClosingBlockers({pendencias:pendenciasRelatorio,rows}),...(certificateIssue?[certificateIssue]:[]),
+  ]:["Selecione Todos e Todas as obras para fechar a quinzena da empresa inteira."];
   const closingDivergences=isCompanyScope&&closedTitles.length?payrollClosingDivergences(closedTitles,rows):[];
   const closedTotal=closedTitles.reduce((sum,title)=>sum+Number(title.liquido||0),0);
   const buildClosingTitles=closingId=>buildPayrollTitles({
@@ -475,15 +406,17 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
   });
   const closeFortnight=async()=>{
     if(!isCompanyScope){showToast('Selecione Todos e Todas as obras para fechar a quinzena da empresa inteira.','error');return;}
+    if(certificateIssue){setClosingModal("");return;}
     setSavingClosing(true);
     try{
       const closingId=`folha-${closingPeriodKey}-${uid()}`;
       const result=await dispatchCommand(()=>({
         type:PAYROLL_CLOSING_COMMAND.PAYROLL_FORTNIGHT_CLOSED,
         idempotencyKey:`fechar-${closingId}`,
-        payload:{periodKey:closingPeriodKey,closingId,titles:buildClosingTitles(closingId)},
+        payload:{periodKey:closingPeriodKey,closingId,titles:buildClosingTitles(closingId),waiveDelayDeduction},
       }));
       if(!result?.ok)throw new Error(result?.reason||"O servidor não confirmou o fechamento.");
+      setDelayWaiverPeriod("");
       setClosingModal("");
       showToast("Quinzena fechada. Os pagamentos já aparecem em contas a pagar.");
     }catch(error){showToast(error?.message||"Não foi possível fechar a quinzena.","error");}
@@ -563,7 +496,10 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
       : a?.status === "P" ? "Presente" : a?.status === "M" ? "Meio período"
       : a?.status === "F" ? "Falta" : ATTENDANCE_STATUS_LABEL[a?.status] || "Sem registro";
     const equivalente = a?.status === "P" ? 1 : a?.status === "M" ? 0.5 : 0;
-    const custoDia=feriado?null:calculateAttendanceDayCost({employee:r,record:a,config:data.config});
+    const custoDia=feriado?null:calculateAttendanceDayCost({
+      employee:r,record:a,config:data.config,
+      waiveDelayDeduction:waiveDelayDeduction&&remunerationModeOnDate(r,d)==="daily",
+    });
     const valorDia = feriado ? Number(regraFer?.amount || 0) : Number(custoDia?.laborCost || 0);
     const valorVT = feriado ? 0 : Number(r.vtDaily || 0) * equivalente;
     const valorVR = feriado ? 0 : Number(r.vrDaily || 0) * equivalente;
@@ -601,6 +537,21 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
       <td class="num">${escapeHtml(fmt(l.bruto))}</td><td class="num">${escapeHtml(fmt(l.vt+l.vr))}</td>
       <td class="num">${escapeHtml(fmt(l.advancesObra))}</td><td class="num">${escapeHtml(fmt(l.unionDueObra||0))}</td><td class="num"><b>${escapeHtml(fmt(l.netObra))}</b></td>
     </tr>`).join("");
+
+    const linhasComposicao = rows.map(r => {
+      const partes = composicaoBruto(r.obrasPorDia,filterObra);
+      const datas = datasDosAtestados(partes.atestados.datas,fmtDateFull);
+      const extras = linhasExtrasBruto.filter(chave=>partes[chave].valor>0)
+        .map(chave=>escapeHtml(`${LABELS_COMPOSICAO[chave]} · ${fmt(partes[chave].valor)}`)).join("<br>") || "—";
+      return `<tr>
+        <td>${escapeHtml(r.name)}</td>
+        ${["trabalho","atestados","feriados"].map(chave=>{
+          const {dias,valor}=partes[chave];
+          return `<td>${escapeHtml(diasDaParcela(dias))} · ${escapeHtml(fmt(valor))}${chave==="atestados"&&datas?`<br>${escapeHtml(datas)}`:""}</td>`;
+        }).join("")}
+        <td>${extras}</td><td class="num">${escapeHtml(fmt(valEfetivos(r).gross))}</td>
+      </tr>`;
+    }).join("");
 
     const html = `<!doctype html>
       <html lang="pt-BR">
@@ -656,6 +607,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
             <div class="kpi"><span>Construtora</span><b>${escapeHtml(fmt(responsabilidadeFolha.totals.builder))}</b></div>
           </div>
           <p class="legenda">P = presença integral · M = meio período · F = falta · S/R = sem registro · FP = feriado pago · FD = feriado perdido</p>
+          <p>Consulte atestados, datas e valores em <strong>Composição do valor bruto</strong>.</p>
 
           <!-- Tabela principal -->
           <table data-report-table-name="Folha principal">
@@ -671,6 +623,14 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
               <tr class="total"><td colspan="13">TOTAL - ${contar(rows.length,"funcionário","funcionários")}</td><td class="num">${escapeHtml(fmt(T.gross))}</td><td class="num">${escapeHtml(fmt(T.vt))}</td><td class="num">${escapeHtml(fmt(T.vr))}</td><td class="num">${escapeHtml(fmt(T.advances))}</td><td class="num">${escapeHtml(fmt(T.unionDue))}</td><td class="num">${escapeHtml(fmt(T.net))}</td></tr>
             </tfoot>
           </table>
+
+          <div class="section">
+            <h3>Composição do valor bruto</h3>
+            <table data-report-table-name="Composição do valor bruto">
+              <thead><tr><th>Funcionário</th><th>Dias trabalhados</th><th>Atestados</th><th>Feriados pagos</th><th>Outras parcelas</th><th>Bruto</th></tr></thead>
+              <tbody>${linhasComposicao||`<tr><td colspan="6" class="vazio">Nenhum lançamento encontrado para o período selecionado.</td></tr>`}</tbody>
+            </table>
+          </div>
 
           <div class="section">
             <h3>Valores a pagar pelas obras de administração</h3>
@@ -824,8 +784,23 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
     if(unionBody.length)wsUnion["!autofilter"]={ref:`A5:F${5+unionBody.length}`};
     XLSX.utils.book_append_sheet(wb,wsUnion,"Sindicato");
 
+    const composicaoExcel = rows.map(r => {
+      const {trabalho,atestados,feriados,afastamentos,horas,mei}=composicaoBruto(r.obrasPorDia,filterObra);
+      return [r.name,trabalho.dias,trabalho.valor,atestados.dias,atestados.valor,datasDosAtestados(atestados.datas,fmtDateFull),
+        feriados.dias,feriados.valor,afastamentos.valor,horas.valor,mei.valor,valEfetivos(r).gross];
+    });
+    const wsComposicao = XLSX.utils.aoa_to_sheet([
+      ["Composição do valor bruto",periodLabel], ["Grupo e obra",reportScope], [],
+      ["Funcionário","Dias trabalhados","Valor trabalhado","Dias de atestado","Valor dos atestados","Datas dos atestados",
+        "Feriados pagos","Valor dos feriados","Férias e folgas","Horas extras","Contrato MEI","Bruto"],
+      ...composicaoExcel,
+    ]);
+    wsComposicao["!cols"] = [30,17,17,17,20,30,16,19,17,16,16,16].map(w=>({wch:w}));
+    if(composicaoExcel.length)wsComposicao["!autofilter"]={ref:`A4:L${4+composicaoExcel.length}`};
+    XLSX.utils.book_append_sheet(wb,wsComposicao,"Composição do bruto");
+
     await XLSX.writeFile(wb, `arcd-folha-${year}-${String(month+1).padStart(2,"0")}-Q${q}.xlsx`);
-    showToast("Excel gerado com 6 abas, incluindo responsabilidade e sindicato.");
+    showToast("Excel gerado com a composição do bruto, responsabilidade e sindicato.");
   };
 
   const executarRelatorio = tipo => {
@@ -875,7 +850,6 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
     <div className="anim payroll-workspace">
       {payrollView==='clt'&&<LaborAreaTabs value={laborGroup} onChange={changeLaborGroup}/>}
       {(payrollView==="payroll"||payrollView==="union")&&<>      <PageHero
-        eyebrow="Recursos humanos"
         title="Folha de Pagamento"
         description={isMobile?undefined:"Conferência quinzenal da equipe, dos apontamentos e do valor líquido por obra."}
         statsDisclosure={isMobile}
@@ -892,7 +866,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
           {label:"Funcionários",value:rows.length,detail:filterObra==="all"?"Todas as obras":obraName(filterObra)},
           {label:"Pagamento",value:paymentDateLabel,detail:paymentObs,color:paymentInfo.adjusted?C.orange:undefined},
         ]}
-        actions={<>{/* O fechamento é a ação que encerra a tela: o topo leva até ele e diz o que falta. */}{canManageClosing&&!closedTitles.length&&<Btn v="primary" onClick={()=>document.getElementById('folha-fechamento')?.scrollIntoView({behavior:'smooth',block:'start'})}>{closingBlockers.length?`Ir ao fechamento · ${contar(closingBlockers.length,"bloqueio","bloqueios")}`:"Ir ao fechamento"}</Btn>}{canReview&&<Btn v="secondary" onClick={()=>changePayrollView('readiness')}>Organizar pendências do RH</Btn>}{pendenciasRelatorio.length>0&&<Btn v="warning" onClick={()=>onTab?.("ponto_geral")}><Ic n="alert"/> Revisar ponto</Btn>}</>}
+        actions={<>{/* O fechamento é a ação que encerra a tela: o topo leva até ele e diz o que falta. */}{canManageClosing&&!closedTitles.length&&<Btn v="primary" onClick={()=>document.getElementById('folha-fechamento')?.scrollIntoView({behavior:'smooth',block:'start'})}>{closingBlockers.length?`Ir ao fechamento · ${contar(closingBlockers.length,"bloqueio","bloqueios")}`:"Ir ao fechamento"}</Btn>}{canReview&&<Btn v="secondary" onClick={()=>changePayrollView('readiness')}>Organizar pendências do RH</Btn>}{canOpenPoint&&pendenciasRelatorio.length>0&&<Btn v="secondary" onClick={openPointForPayroll}>Revisar ponto</Btn>}</>}
       />
       <TaskDisclosure enabled={!isDesktop} summary={`Competência e escopo · ${periodLabel} · ${reportScope}`}>
       <section className="payroll-controls" aria-label="Competência e escopo da folha">
@@ -973,6 +947,13 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
       {payrollView==="payroll"&&<>
 
       <div id="folha-fechamento">
+      {canManageClosing&&closedTitles.length===0&&<section className="payroll-checklist" aria-label="Descontos por atraso">
+        <Checkbox label="Não descontar atrasos nesta quinzena" checked={waiveDelayDeduction}
+          disabled={Boolean(delayWaiverUnavailable)||savingClosing} aria-describedby="folha-desconto-atraso-ajuda"
+          onChange={event=>setDelayWaiverPeriod(event.target.checked?closingPeriodKey:"")}/>
+        <p id="folha-desconto-atraso-ajuda">{delayWaiverUnavailable||
+          "Recalcula a folha dos diaristas de todas as obras. A escolha é registrada ao fechar a quinzena."}</p>
+      </section>}
       <TaskDisclosure enabled={!isDesktop} summary={closedTitles.length?"Quinzena fechada":"Fechamento da quinzena"}>
           <section className="payroll-checklist payroll-closing" aria-label="Fechamento da quinzena">
           {closedTitles.length?<>
@@ -980,14 +961,25 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
             <p>Fechamento da empresa (Todos). Inclui os dois grupos; exige Todos e Todas as obras.</p>
             <p>{contar(closedTitles.length,"pagamento","pagamentos")} · {fmt(closedTotal)} · vencimento {fmtDateFull(closedTitles[0].vencimento)} · fechada por {closedTitles[0].fechadoFolhaPor||"—"} em {fmtDate(String(closedTitles[0].fechadoFolhaEm||"").slice(0,10))}.</p>
             <p>Os pagamentos estão em contas a pagar e são baixados pela conciliação do extrato.</p>
+            {waiveDelayDeduction&&<p>Quinzena fechada sem desconto por atraso para diaristas.</p>}
             {closingDivergences.length>0&&<p role="alert" style={{color:"var(--arcd-danger-text)"}}><Ic n="alert"/> O ponto mudou depois do fechamento para {contar(closingDivergences.length,"funcionário","funcionários")}. Reabra a quinzena para refazer os pagamentos.</p>}
-            {canManageClosing&&<Btn v="ghost" disabled={!isCompanyScope} onClick={()=>setClosingModal("reopen")}>Reabrir quinzena</Btn>}
+            {canManageClosing&&waiveDelayDeduction&&delayWaiverUnavailable&&<p>{delayWaiverUnavailable}</p>}
+            {canManageClosing&&<Btn v="ghost" disabled={!isCompanyScope||(waiveDelayDeduction&&Boolean(delayWaiverUnavailable))} onClick={()=>setClosingModal("reopen")}>Reabrir quinzena</Btn>}
           </>:<>
             <h3>Fechamento da quinzena</h3>
             <p>Fechamento da empresa (Todos). Inclui os dois grupos; exige Todos e Todas as obras.</p>
             <p>Fechar transforma o líquido de cada funcionário em um pagamento a fazer, dividido por obra, com vencimento em {paymentDateLabel}.</p>
             {closingBlockers.map(reason=><p key={reason} style={{color:"var(--arcd-danger-text)"}}><Ic n="alert"/> {reason}</p>)}
-            {canManageClosing&&<Btn v="primary" disabled={closingBlockers.length>0||!rows.some(r=>r.net>0)} onClick={()=>setClosingModal("close")}><Ic n="check"/> Fechar quinzena</Btn>}
+            {!!missingCertificates.length&&shouldCheckCertificates&&<TaskDisclosure summary="Ver atestados pendentes">
+              <ul>{missingCertificates.map(item=><li key={`${item.employeeId}:${item.date}`}>{item.name} · {fmtDateFull(item.date)}</li>)}</ul>
+              {canOpenPoint&&<Btn v="secondary" onClick={openPointForPayroll}>Revisar ponto</Btn>}
+            </TaskDisclosure>}
+            {(canManageClosing || (shouldCheckCertificates && certificateResult && certificateIssue)) && (
+              <div className="payroll-actions">
+                {shouldCheckCertificates&&certificateResult&&certificateIssue&&<Btn v="secondary" onClick={()=>setCertificateRefresh(value=>value+1)}>Conferir anexos novamente</Btn>}
+                {canManageClosing&&<Btn v="primary" disabled={closingBlockers.length>0||!rows.some(r=>r.net>0)} onClick={()=>setClosingModal("close")}><Ic n="check"/> Fechar quinzena</Btn>}
+              </div>
+            )}
           </>}
         </section>
       </TaskDisclosure>
@@ -1010,7 +1002,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
         <h3>{pendenciasRelatorio.length?"Pendências para conferir":"Conferência da quinzena"}</h3>
         <p>{contar(pendenciasRelatorio.length,"funcionário com pendência","funcionários com pendência")} · {contar(totalDiasSemRegistro,"dia sem registro","dias sem registro")} · {contar(totalSemPix,"PIX ausente","PIX ausentes")}.</p>
         <p>Abra cada funcionário abaixo para conferir a composição. Gerar o relatório não registra um pagamento.</p>
-        {pendenciasRelatorio.length>0&&<Btn v="ghost" onClick={()=>onTab?.("ponto_geral")}>Abrir gestão do ponto</Btn>}
+        {canOpenPoint&&pendenciasRelatorio.length>0&&<Btn v="ghost" onClick={openPointForPayroll}>Abrir gestão do ponto</Btn>}
       </section>
       </TaskDisclosure>
       <div className="payroll-list-heading">
@@ -1018,7 +1010,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
         <span>{contar(rows.length,"registro","registros")}</span>
       </div>
 
-      {rows.length === 0 && <div className="payroll-empty"><Ic n="users" s={22}/><strong>Nenhuma movimentação nesta quinzena</strong><p>Revise a competência ou abra a gestão do ponto para lançar as presenças.</p><Btn v="ghost" onClick={()=>onTab?.("ponto_geral")}>Abrir gestão do ponto</Btn></div>}
+      {rows.length === 0 && <div className="payroll-empty"><Ic n="users" s={22}/><strong>Nenhuma movimentação nesta quinzena</strong><p>Confira a competência, o grupo e a obra.</p>{canOpenPoint&&<Btn v="ghost" onClick={openPointForPayroll}>Abrir gestão do ponto</Btn>}</div>}
 
       {!isDesktop&&rows.length>0&&<div className="grid gap-2">
         {!isMobile&&<Inp label="Buscar funcionário na folha" value={payrollSearch} onChange={setPayrollSearch}/>}
@@ -1066,9 +1058,10 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
                   Valores referentes apenas a <b>{obraName(filterObra)}</b>. Este funcionário também trabalhou em outras obras na quinzena; o líquido total dele é {fmt(r.net)}.
                 </p>
               )}
+              <ComposicaoBruto partes={composicaoBruto(r.obrasPorDia,filterObra)} bruto={v.gross} headingId={`folha-composicao-${r.id}`}/>
               <div className="payroll-detail-metrics">
                 {[
-                  r.meiTotal>0?["MEI na quinzena", fmt(r.meiTotal)]:["Diária", fmt(r.dailyRate)], ["Bruto", fmt(v.gross)], ["VT+VR", fmt(v.vt + v.vr)], ["Adiant.", fmt(v.advances), C.red], ["Antes do sindicato", fmt(v.netBeforeUnion)], ["Sindicato", `− ${fmt(v.unionDue)}`, C.red], ["Líquido a pagar", fmt(v.net), C.yellowD], ["HE", `${r.ot}h · ${fmt(v.overtimePay)}`, C.purple], ["Feriados pagos", v.feriadosPagos], ["Feriados perdidos", v.feriadosPerdidos, C.red], ["Valor feriado", fmt(v.holidayPay), C.green],
+                  r.meiTotal>0?["MEI na quinzena", fmt(r.meiTotal)]:["Diária", fmt(r.dailyRate)], ["VT+VR", fmt(v.vt + v.vr)], ["Adiant.", fmt(v.advances), C.red], ["Antes do sindicato", fmt(v.netBeforeUnion)], ["Sindicato", `− ${fmt(v.unionDue)}`, C.red], ["Líquido a pagar", fmt(v.net), C.yellowD], ["HE", `${r.ot}h · ${fmt(v.overtimePay)}`, C.purple], ["Feriados perdidos", v.feriadosPerdidos, C.red],
                 ].map(([label, value, color]) => (
                   <div key={label} className="payroll-detail-metric">
                     <p>{label}</p>
@@ -1158,7 +1151,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
 
             <p className="payroll-review__help">Corrija as informações agora ou gere o arquivo mantendo as pendências claramente identificadas.</p>
             <div className="payroll-review__actions">
-              <Btn v="primary" onClick={() => { setRelatorioPendente(""); onTab?.("ponto_geral"); }}>Corrigir ponto</Btn>
+              {canOpenPoint&&<Btn v="primary" onClick={() => { setRelatorioPendente(""); openPointForPayroll(); }}>Corrigir ponto</Btn>}
               <Btn v="ghost" onClick={() => { setRelatorioPendente(""); onTab?.("equipe"); }}>Preencher PIX / cadastro</Btn>
               <Btn v="warning" onClick={continuarComPendencias}>Gerar com pendências</Btn>
             </div>
@@ -1170,9 +1163,10 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
           <div className="payroll-review">
             <p>Serão criados <b>{contar(rows.filter(r=>r.net>0).length,"pagamento","pagamentos")}</b>, total de <b>{fmt(T.net)}</b>, com vencimento em <b>{paymentDateLabel}</b>.</p>
             <p>Construtora: {fmt(responsabilidadeFolha.totals.builder)} · Obras por administração: {fmt(responsabilidadeFolha.totals.administrationWorks)}.</p>
+            <p>{waiveDelayDeduction?"Os atrasos dos diaristas não serão descontados nesta quinzena.":"Os descontos por atraso dos diaristas serão aplicados nesta quinzena."}</p>
             <p className="payroll-review__help">Depois de fechada, a quinzena só muda reabrindo, com motivo, e só enquanto nenhum pagamento tiver sido conciliado.</p>
             <div className="payroll-review__actions">
-              <Btn v="primary" disabled={savingClosing} onClick={closeFortnight}><Ic n="check"/>{savingClosing?" Fechando…":" Confirmar fechamento"}</Btn>
+              <Btn v="primary" disabled={savingClosing||Boolean(certificateIssue)} onClick={closeFortnight}><Ic n="check"/>{savingClosing?" Fechando…":" Confirmar fechamento"}</Btn>
               <Btn v="ghost" onClick={()=>setClosingModal("")}>Cancelar</Btn>
             </div>
           </div>

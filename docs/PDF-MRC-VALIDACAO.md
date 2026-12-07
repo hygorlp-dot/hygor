@@ -9,7 +9,9 @@ Ajuste do padrão compartilhado `src/reports/marcell-report.js`.
 - Detector impeccable: aviso de imagem quebrada corresponde ao literal de expressão regular que reconhece tags img, não a uma imagem do documento. Imagens reais terminaram de carregar nos testes. Avisos de tipografia e raio pertencem ao padrão de impressão preexistente, já descrito em DESIGN.md, e foram preservados nesta alteração de identidade. Nenhum desses avisos foi convertido em regra nova ou motivo para mudar a diagramação.
 - A divergência preexistente do arquivo auxiliar de design do impeccable não foi reparada fora do escopo.
 
-Reproduzir as amostras: `npx playwright test e2e/pdf-mrc.spec.js --project=pdf-mrc`. Arquivos locais com dados fictícios em `output/pdf/`, excluídos de Git e do pacote de publicação.
+Execute `npx playwright test e2e/pdf-mrc.spec.js --project=pdf-mrc` para reproduzir as amostras. Com a prévia já em execução, defina `PLAYWRIGHT_PORT` para a porta local da prévia. A prova A4 serve a fixture e os módulos de relatório pelo Playwright. A prova de Folha abre o ERP e intercepta a API com dados fictícios. Os PDFs ficam no diretório de saída do Playwright, que pode ser definido com `--output`.
+
+Na rodada de aceite de 02/12/2026, a Folha com 41 funcionários gerou quatro páginas A3 em paisagem. O relatório de teste gerou duas páginas A4 em retrato. O número de páginas acima descreve a rodada inicial. [Execução de aceite](../artifacts/auditoria-ui-20261202/aceite-ampliado-regressao-report.json)
 
 ## Colunas e linhas ajustáveis na folha
 

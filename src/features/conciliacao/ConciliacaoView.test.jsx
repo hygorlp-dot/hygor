@@ -25,7 +25,7 @@ vi.mock("../../legacy/ui.jsx", async () => {
     Btn: ({ children, onClick, disabled, loading }) => <button type="button" onClick={onClick} disabled={disabled || loading}>{children}</button>,
     C: new Proxy({}, { get: () => "#336699" }), Ic: () => null,
     Inp: ({ label, value, onChange, type = "text", disabled, placeholder }) => <label>{label}<input type={type} value={value} disabled={disabled} placeholder={placeholder} onChange={event => onChange?.(event.target.value)}/></label>,
-    Sel: ({ label, value, onChange, options }) => <label>{label}<select value={value} onChange={event => onChange(event.target.value)}>{options.map(option => <option key={option.v} value={option.v}>{option.l}</option>)}</select></label>,
+    Sel: ({ label, value, onChange, options, description }) => <label>{label}<select value={value} onChange={event => onChange(event.target.value)}>{options.map(option => <option key={option.v} value={option.v}>{option.l}</option>)}</select>{description && <span>{description}</span>}</label>,
     Modal: ({ title, children }) => <section role="dialog" aria-label={title}><h2>{title}</h2>{children}</section>,
     PageHero: ({ title }) => <h1>{title}</h1>,
     TabRow: ({ tabs, onChange }) => <nav>{tabs.map(([id, label]) => <button key={id} onClick={() => onChange(id)}>{label}</button>)}</nav>,
@@ -42,6 +42,7 @@ vi.mock('../../domains/conciliacao/legacy-suggestions.js',async importOriginal=>
 }));
 
 import Conciliacao from "./ConciliacaoView.jsx";
+import {WorkflowContext} from '../workflow/WorkflowNavigation.jsx';
 
 let root, container, update, toast;
 const base = () => ({ obras: [{ id: "obra", name: "Obra Oásis" }], transacoes: [], employees: [],
@@ -51,9 +52,10 @@ const base = () => ({ obras: [{ id: "obra", name: "Obra Oásis" }], transacoes: 
 });
 const transaction = (overrides = {}) => ({ id: "bank", valor: -300, data: "2026-10-15", descricao: "MOVIMENTO TESTE", status: "pendente", ...overrides });
 const candidate = (overrides = {}) => ({ tipo: "outrasDesp", entidadeId: "expense", titulo: "Conta já cadastrada", contraparte: "Fornecedor", categoria: "energia", score: 80, motivos: [], bloqueios: [], alertas: [], saldoCentavos: 30000, podeVincular: true, ...overrides });
-const mount = (data, role = "admin") => {
+const mount = (data, role = "admin", workflow = null) => {
   if (!root) { container = document.createElement("div"); document.body.append(container); root = createRoot(container); }
-  act(() => root.render(<Conciliacao data={data} update={update} showToast={toast} currentUser={{ id: "operator", role }}/>));
+  const screen=<Conciliacao data={data} update={update} showToast={toast} currentUser={{ id: "operator", role }}/>;
+  act(() => root.render(workflow?<WorkflowContext.Provider value={workflow}>{screen}</WorkflowContext.Provider>:screen));
 };
 const button = (text, scope = container) => [...scope.querySelectorAll("button")].find(item => item.textContent.trim() === text);
 const field = (text, scope = container) => {
@@ -78,6 +80,23 @@ beforeEach(() => {
   update = vi.fn().mockResolvedValue({ ok: true }); toast = vi.fn();
 });
 afterEach(() => { if (root) act(() => root.unmount()); container?.remove(); root = null; });
+
+it.each(['admin','rh'])('atalho de origem para %s isola o movimento conciliado sem gravar',role=>{
+ const bank={...transaction({id:'exact',descricao:'Pagamento confirmado da pessoa'}),status:'conciliado'};
+ const data={...base(),transacoes:[bank,{...bank,id:'other',descricao:'Outro pagamento'}]};
+ mount(data,role,{views:new Map(),intent:{tabId:'conc',action:'review-financial-origin',sequence:1,record:{transactionIds:['exact'],label:'Pagamento da equipe'}}});
+ const rows=container.querySelectorAll('.reconciliation-table tbody tr');
+ expect(rows).toHaveLength(1);expect(rows[0].textContent).toContain('Pagamento confirmado da pessoa');
+ expect(container.querySelector('[aria-label="Origem da revisão bancária"]').textContent).toContain('Automação pausada');
+ expect(mocks.command).not.toHaveBeenCalled();expect(update).not.toHaveBeenCalled();
+});
+it('origem indisponível mantém o recorte vazio e oferece recuperação explícita',()=>{
+ mount({...base(),transacoes:[transaction({id:'other'})]},'rh',{views:new Map(),intent:{tabId:'conc',action:'review-financial-origin',sequence:2,record:{transactionIds:['removed']}}});
+ const notice=container.querySelector('[aria-label="Origem da revisão bancária"]>[role="status"]');
+ expect(notice?.textContent).toContain('Movimento de origem indisponível');
+ expect(container.querySelectorAll('.reconciliation-table tbody tr')).toHaveLength(0);
+ expect(mocks.command).not.toHaveBeenCalled();expect(update).not.toHaveBeenCalled();
+});
 
 it("mantém a fila ao trocar a comparação, limpa a seleção anterior e fecha ao filtrar o movimento",()=>{
   mount({...base(),transacoes:[transaction({id:"first",descricao:"Primeiro PIX"}),transaction({id:"second",descricao:"Segundo PIX"})]});
@@ -115,6 +134,36 @@ it.each(["conciliado","parcial","falha"])("só avança para a próxima revisão 
   expect(mocks.command).toHaveBeenCalledTimes(1);
 });
 
+it("expõe o saldo integral da parcela selecionada na descrição do seletor", () => {
+  mount({ ...base(), medicoes: [{ id: "med", obraId: "obra", descricao: "Parcela de faturamento com descrição muito longa", valorPrevisto: 1000, recebimentos: [{ id: "r", valor: 400 }] }],
+    transacoes: [transaction({ valor: 600 })],
+  });
+  act(() => button("Validar entrada").click());
+  const dialog = container.querySelector('[role="dialog"]');
+  change(field("Origem da entrada", dialog), "medicao");
+  change(field("Obra", dialog), "obra");
+  const select = field("Parcela ou medição", dialog);
+  change(select, "med");
+  expect(select.selectedOptions[0].textContent).toBe("Parcela de faturamento com descrição muito longa");
+  expect(select.parentElement.querySelector("span").textContent).toMatch(/^Saldo da parcela: R\$\s*600,00$/);
+  change(select, "");
+  expect(select.parentElement.querySelector("span")).toBeNull();
+});
+
+it("mostra a medição como recebida e preserva a categoria da entrada ainda sem vínculo de origem", () => {
+  mount({ ...base(), medicoes: [{ id: "med", obraId: "obra", valorPrevisto: 1000 }],
+    transacoes: [
+      transaction({ id: "linked", descricao: "CRÉDITO DA MEDIÇÃO", valor: 600, status: "conciliado", vinculo: { tipo: "medicao", id: "med" } }),
+      transaction({ id: "unallocated", descricao: "CRÉDITO SEM ORIGEM", valor: 400, status: "conciliado", rateios: [{ destino: "obra", obraId: "obra", categoria: "receita", valor: 400 }] }),
+    ],
+  });
+  act(() => [...container.querySelectorAll("nav button")].find(item => item.textContent.startsWith("Conciliados")).click());
+  const classification = name => [...container.querySelectorAll("tr.reconciliation-row")].find(row => row.textContent.includes(name)).querySelector(".reconciliation-cell--classification");
+  expect(classification("CRÉDITO DA MEDIÇÃO").textContent).toContain("Recebimento de medição");
+  expect(classification("CRÉDITO DA MEDIÇÃO").textContent).not.toContain("a vincular");
+  expect(classification("CRÉDITO SEM ORIGEM").textContent).toContain("Recebimento de cliente a vincular");
+});
+
 it("classifica receita com busca de entrada e envia competência independente da data do extrato", async () => {
   mount({ ...base(), transacoes: [transaction({ valor: 300 })] });
   act(() => button("Validar entrada").click());
@@ -139,7 +188,7 @@ it("busca categoria personalizada da obra e limpa a seleção ao mudar para a em
   const dialog = container.querySelector('[role="dialog"]');
   change(field("Vai para", dialog), "obra"); change(field("Obra", dialog), "obra");
   chooseCategory(field("Categoria de saída", dialog), "ESTRUTURAL", "Concreto estrutural especial");
-  expect(dialog.textContent).toContain("Custos da obra no DRE");
+  expect(dialog.textContent).toContain("Compras, equipamentos e outras despesas das obras · Concreto estrutural especial");
   change(field("Vai para", dialog), "empresa");
   expect(field("Categoria de saída", dialog).value).toBe("");
   expect(button("Confirmar conciliação").disabled).toBe(true);
@@ -203,4 +252,69 @@ it("o RH vincula pagamento legado do funcionário sem abrir o cartão de nova ap
   act(() => button("Vincular existente").click());
   await act(async () => button("Confirmar vínculo").click());
   expect(mocks.command).toHaveBeenCalledWith(expect.objectContaining({ type: "LINK_EXISTING_PAYMENT", payload: expect.objectContaining({ targetType: "funcionario", paymentId: "legacy-paid" }) }));
+});
+
+it("filtra uma duplicidade histórica e pede conferência e motivo antes da correção", async () => {
+  const paid = { categoria:"pessoal_admin", valor:980, pago:true, competencia:"2026-11", dataPagamento:"2026-11-17" };
+  mount({ ...base(), despesasEmpresa:[
+    { ...paid, id:"salary", descricao:"Salário de teste", fornecedor:"Pessoa Sintética" },
+    { ...paid, id:"bank-expense", descricao:"Despesa gerada pelo extrato", transacaoId:"bank" },
+  ], transacoes:[
+    transaction({ status:"conciliado", valor:-980, data:"2026-11-17", descricao:"Pix para Pessoa Sintética",
+      gerados:[{tipo:"despesasEmpresa",id:"bank-expense"}] }),
+    transaction({ id:"another-payment", status:"conciliado", valor:-500, data:"2026-11-27" }),
+  ]});
+  act(() => [...container.querySelectorAll("nav button")].find(item => item.textContent.startsWith("Conciliados")).click());
+  change(field("Motivo da revisão"),"duplicate");
+  expect(container.querySelectorAll("tr.reconciliation-row")).toHaveLength(1);
+  act(() => button("Revisar duplicidade").click());
+  const dialog = document.querySelector('[role="dialog"][aria-modal="true"]');
+  expect(dialog.textContent).toContain("Impacto da correção");
+  expect(dialog.textContent).toContain("Salário de teste");
+  expect(button("Corrigir duplicidade",dialog).disabled).toBe(true);
+  act(() => dialog.querySelector('input[type="checkbox"]').click());
+  expect(button("Corrigir duplicidade",dialog).disabled).toBe(true);
+  change(field("Motivo da correção",dialog),"Comprovante conferido");
+  await act(async () => button("Corrigir duplicidade",dialog).click());
+  expect(mocks.command).toHaveBeenCalledWith(expect.objectContaining({
+    type:"REPAIR_COMPANY_EXPENSE_DUPLICATE", payload:{transactionId:"bank",targetId:"salary",generatedId:"bank-expense",reason:"Comprovante conferido"},
+  }));
+});
+
+it("exige revisão explícita de valor e data coincidentes antes de classificar outra despesa", async () => {
+  mount({ ...base(),
+    despesasEmpresa:[{id:"salary", descricao:"Salário de teste", categoria:"pessoal_admin", valor:300, pago:true, competencia:"2026-10", dataPagamento:"2026-10-15"}],
+    transacoes:[transaction()],
+  });
+  expect(button("Conferir pagamentos existentes")).toBeTruthy();
+  act(() => container.querySelector('button[aria-label="Mostrar outras ações de MOVIMENTO TESTE"]').click());
+  act(() => button("Rateio manual").click());
+  const allocationDialog = () => container.querySelector('[role="dialog"][aria-label="Apropriar transação"]');
+  let dialog = allocationDialog();
+  expect(button("Confirmar conciliação",dialog).disabled).toBe(true);
+  expect(dialog.querySelector('input[type="checkbox"]').disabled).toBe(true);
+  act(() => button("Conferir pagamentos existentes",dialog).click());
+  const comparison = document.querySelector('[role="dialog"][aria-modal="true"]');
+  expect(comparison.textContent).toContain("Salário de teste");
+  act(() => button("Cancelar",comparison).click());
+  dialog = allocationDialog();
+  act(() => dialog.querySelector('input[type="checkbox"]').click());
+  expect(button("Confirmar conciliação",dialog).disabled).toBe(false);
+  await act(async () => button("Confirmar conciliação",dialog).click());
+  expect(mocks.command).toHaveBeenCalledWith(expect.objectContaining({
+    type:"CONFIRM_ALLOCATION", payload:expect.objectContaining({transactionId:"bank",duplicateReviewIds:["salary"]}),
+  }));
+});
+
+it("prioriza a ação do movimento e reúne consultas auxiliares sem gravar",()=>{
+ mount({...base(),transacoes:[transaction()]});
+ const commands=container.querySelector('[aria-label="Comandos da conciliação"]');
+ expect(commands.querySelector('button[aria-controls]')?.textContent).toContain('Filtros');
+ const tools=[...container.querySelectorAll('details')].find(node=>node.querySelector('summary')?.textContent.startsWith('Consultas e automação'));
+ expect(tools.open).toBe(false);
+ expect(tools.textContent).toContain('Abrir piloto de conferência');
+ const actions=container.querySelector('.reconciliation-actions__primary');
+ expect(actions.firstElementChild.textContent).toContain('Classificar saída');
+ expect(actions.children[1].textContent).toContain('Comparar e buscar');
+ expect(mocks.command).not.toHaveBeenCalled();expect(update).not.toHaveBeenCalled();
 });

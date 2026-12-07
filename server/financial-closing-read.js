@@ -34,6 +34,20 @@ export const closedCompanyDreFor=(data,year,month)=>{
 export const closedCompanyDreBySourceId=data=>
   new Map(closedCompanyDreEntries(data).map(item=>[item.sourceId,item]));
 
+export function readCompanyDreRevisions(data, year) {
+  const records=data?.fechamentosFinanceiros||[];
+  return records.filter(item=>item.status==="reaberto"&&item.revision&&item.competencia.startsWith(`${year}-`))
+    .map(item=>{
+      const next=records.find(record=>record.competencia===item.competencia&&record.revisesClosingId===item.id);
+      return {
+        id:item.id,competence:item.competencia,author:item.revision.author,date:item.revision.date,reason:item.revision.reason,
+        previousResult:item.snapshot?.canonicalDre?.payload?.lucroLiquido??null,
+        ...(next?{closedBy:next.fechadoPor,closedAt:next.fechadoEm,
+          revisedResult:next.snapshot?.canonicalDre?.payload?.lucroLiquido??null}:{}),
+      };
+    }).sort((a,b)=>b.date.localeCompare(a.date));
+}
+
 export const overlayClosedCompanyDreYear=(data,year,months=[])=>{
   const closed=new Map(closedCompanyDreEntries(data)
     .filter(item=>item.competencia.startsWith(`${Number(year)}-`))

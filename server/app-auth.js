@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import { compactProfiles, decodeAppData, encodeAppData } from "./data-codec.js";
 import { applyPersistentAuthRateLimit, hashAppPin, verifyAppPin } from "./app-auth-security.js";
 import { criarValidadorDeToken } from "./token-auth.js";
+import { resolveOperatorProfile } from "./operator-profile.js";
 
 const URL = process.env.SUPABASE_URL;
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -40,7 +41,7 @@ const failure = key => {
 // Autenticação comum às rotas auxiliares. Assim, consultas externas e IA
 // ficam disponíveis para todo operador autenticado, sem transformar a função
 // serverless em um endpoint público que possa consumir a cota da empresa.
-export const authenticateAppContext = async ({ userId, pin, accessToken } = {}, {scope="api"} = {}) => {
+export const authenticateAppContext = async ({ userId, pin, accessToken, operatorProfile } = {}, {scope="api"} = {}) => {
   if (!URL || !SERVICE) return null;
   const key=attemptKey({userId},scope);
   if(!accessToken&&blocked(key))return null;
@@ -68,7 +69,7 @@ export const authenticateAppContext = async ({ userId, pin, accessToken } = {}, 
   // e regeneramos o índice; autenticações seguintes permanecem leves e não
   // descompactam toda a empresa.
   const indexedUser=(payload?.usuarios||[]).find(u=>u.id===userId);
-  const needsFullPayload=!payload||!Array.isArray(payload?.obras)||(!accessToken&&userId&&pin&&!indexedUser?.pin);
+  const needsFullPayload=operatorProfile==="financeiro"||!payload||!Array.isArray(payload?.obras)||(!accessToken&&userId&&pin&&!indexedUser?.pin);
   if(needsFullPayload){
     const {data,error}=await db.from("company_app_data")
       .select("value")
@@ -78,11 +79,17 @@ export const authenticateAppContext = async ({ userId, pin, accessToken } = {}, 
     if(error||!data)return null;
     const fullPayload=decodeAppData(data.value);
     payload=compactProfiles(fullPayload);
-    const {error:indexError}=await db.from("company_app_data").upsert({
-      company_id:currentCompany(),key:PROFILE_KEY,value:payload,updated_at:new Date().toISOString(),
-    },{onConflict:"company_id,key"});
-    if(indexError)console.error("Não foi possível atualizar o índice de autenticação:",indexError.message);
+    if(operatorProfile!=="financeiro"){
+      const {error:indexError}=await db.from("company_app_data").upsert({
+        company_id:currentCompany(),key:PROFILE_KEY,value:payload,updated_at:new Date().toISOString(),
+      },{onConflict:"company_id,key"});
+      if(indexError)console.error("Não foi possível atualizar o índice de autenticação:",indexError.message);
+    }
   }
+  const contextFor=user=>{
+    const actor=resolveOperatorProfile(user,operatorProfile);
+    return actor?{user:actor,payload}:null;
+  };
   if (accessToken) {
     const { data: auth, error: authError } = await validarToken(accessToken);
     if (!authError && auth?.user) {
@@ -97,7 +104,7 @@ export const authenticateAppContext = async ({ userId, pin, accessToken } = {}, 
       const linked = (payload?.usuarios || []).find(u =>
         u.active !== false &&
         (u.authUserId === auth.user.id || (email && String(u.email || "").toLowerCase() === email)));
-      if (linked){attempts.delete(key);return {user:linked,payload};}
+      if (linked){attempts.delete(key);return contextFor(linked);}
     }
   }
 
@@ -133,7 +140,7 @@ export const authenticateAppContext = async ({ userId, pin, accessToken } = {}, 
       }
     }
   }
-  return {user,payload};
+  return contextFor(user);
 };
 
 export const authenticateAppUser = async (credentials = {}, options = {}) =>

@@ -63,7 +63,11 @@ export function RentalRowMenu({ row, actions, cycleNote = "", busy, open, onOpen
     };
   }, [open, place]);
 
-  const run = callback => { onOpenChange(false); callback(); };
+  const run = callback => {
+    triggerRef.current?.focus({ preventScroll: true });
+    onOpenChange(false);
+    callback();
+  };
   const item = (action, extra = "") => (
     <button key={action.id} type="button" role="menuitem" className={`ro-menu__item${extra}`} disabled={busy} onClick={() => run(() => onAction(action, row))}>
       {action.label}

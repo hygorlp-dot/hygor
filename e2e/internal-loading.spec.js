@@ -19,6 +19,24 @@ test('menu Mais lento tem indicador, fecha por Escape e não reabre sozinho',asy
  test.skip(page.viewportSize().width>=768,'Menu de celular');const pending=await gate(page,'mobile/MobileMoreMenu.jsx'),app=await enter(page,'cmp');await expect(page.getByRole('heading',{name:'Compras',exact:true})).toBeVisible();const more=page.getByRole('button',{name:'Abrir mais módulos',exact:true});await more.click();await pending.requested;const dialog=page.getByRole('dialog',{name:'Mais módulos',exact:true});await expect(dialog.getByRole('status',{name:'Carregando módulos…',exact:true})).toBeVisible();await page.screenshot({path:info.outputPath('menu-pendente.png'),animations:'disabled'});await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);pending.release();await expect(more).toBeFocused();await more.click();await expect(dialog).toBeVisible();await expect(dialog.getByRole('button',{name:'Fechar menu',exact:true})).toBeVisible();await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await app.check();
 });
 
-test('recebimento lento abre uma confirmação cancelável e preserva a obra',async({page},info)=>{
- const pending=await gate(page,'domains/compras/components/ReceiptModal.jsx'),app=await enter(page,'obras');await page.getByRole('heading',{name:fixture.obras[0].name,exact:true}).first().click();await expect(page.locator('.work-detail-workspace')).toBeVisible();const arrived=page.getByRole('button',{name:'Chegou',exact:true}).first();await expect(arrived).toBeVisible();await arrived.click();await pending.requested;const dialog=page.getByRole('dialog',{name:/^Confirmar chegada - pedido/});await expect(dialog.getByRole('status',{name:'Carregando recebimento…',exact:true})).toBeVisible();await page.screenshot({path:info.outputPath('recebimento-pendente.png'),animations:'disabled'});await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);pending.release();await expect(arrived).toBeFocused();await arrived.click();await expect(dialog).toBeVisible();await expect(dialog.locator('.mrc-loading-state')).toHaveCount(0);await dialog.getByRole('button',{name:'Fechar',exact:true}).click();await expect(page.getByRole('heading',{name:fixture.obras[0].name,exact:true})).toBeVisible();await app.check();
+test('recebimento na obra é cancelável, devolve o foco e preserva o contexto',async({page},info)=>{
+ const app=await enter(page,'obras');
+ const workName=fixture.obras[0].name;
+ await page.getByRole('heading',{name:workName,exact:true}).first().click();
+ const work=page.locator('.work-detail-workspace');
+ await expect(work).toBeVisible();
+ const arrived=work.getByRole('button',{name:'Chegou',exact:true}).first();
+ const dialog=page.getByRole('dialog',{name:/^Confirmar chegada - pedido/});
+ await arrived.click();
+ await expect(dialog.getByRole('button',{name:'Fechar',exact:true})).toBeVisible();
+ await expect(dialog.locator('.mrc-loading-state')).toHaveCount(0);
+ await page.screenshot({path:info.outputPath('recebimento-na-obra.png'),animations:'disabled'});
+ await page.keyboard.press('Escape');
+ await expect(dialog).toHaveCount(0);
+ await expect(arrived).toBeFocused();
+ await arrived.press('Enter');
+ await dialog.getByRole('button',{name:'Fechar',exact:true}).click();
+ await expect(dialog).toHaveCount(0);
+ await expect(work.getByRole('heading',{name:workName,exact:true}).first()).toBeVisible();
+ await app.check();
 });

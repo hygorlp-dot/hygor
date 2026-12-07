@@ -22,3 +22,9 @@ Um administrador pode executar `POST /api/data` com `action: "backup-verify"`. A
 ## Recuperação
 
 Não aplique um backup diretamente em produção. Primeiro restaure em ambiente separado, compare contagens e hashes e só então execute um item de recuperação aprovado, com janela de manutenção e registro de auditoria.
+
+### Verificação local de 02–03/12/2026
+
+O backup coleta as linhas da empresa em ordem de chave. Cada página começa depois da última chave da página anterior. O ensaio com uma exclusão concorrente já capturada manteve os 1.005 registros esperados. No destino de teste, os mesmos registros foram recuperados do artefato criptografado e comparados com a origem. O OneDrive foi simulado. [Prova do backup da empresa](../server/company-backup.test.js)
+
+As páginas ainda correspondem a leituras separadas. Para restaurar uma fotografia coerente de tabelas e arquivos, combine a captura transacional do banco com janela e manifesto de objetos. A exportação descrita acima inclui `company_app_data`, com a exclusão da chave de autenticação do OneDrive. Outras tabelas e arquivos têm procedimentos de recuperação próprios. O ensaio SQL adicional restaurou 10.000 registros fictícios no PostgreSQL 17.12 e verificou contagem, valores e hash por empresa. Para cumprir as metas de continuidade, a operação precisa confirmar tempos e completude com uma massa representativa e as dependências de homologação. [Procedimento de recuperação](PLANO-RECUPERACAO-INTEGRAL-20261102.md) · [Evidência PostgreSQL](../artifacts/auditoria-integrada-20261202/resiliencia/postgres-restore.json)

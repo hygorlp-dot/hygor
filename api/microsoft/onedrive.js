@@ -74,7 +74,7 @@ async function handler(req,res){
   try{
     const action=req.query.action||req.body?.action||"status";
     if(req.method&&req.method!=="POST"&&!(req.method==="GET"&&action==="file"))return res.status(405).json({error:"Método não permitido."});
-    const appContext=action==="file"?null:await verifyAppUser(req.body?.userId,req.body?.pin,req.body?.accessToken);
+    const appContext=action==="file"?null:await verifyAppUser(req.body?.userId,req.body?.pin,req.body?.accessToken,req.body?.operatorProfile);
     const appUser=appContext?.user;
     if(action!=="file"&&!appContext)return res.status(401).json({error:"Sessão do aplicativo inválida."});
     if(WORK_FILE_WRITE_ACTIONS.has(action)&&!canWriteWorkFiles(appUser))return res.status(403).json({error:"Seu perfil não possui permissão para alterar arquivos da obra."});

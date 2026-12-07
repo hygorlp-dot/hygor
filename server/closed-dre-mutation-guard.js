@@ -1,4 +1,4 @@
-import {buildRequestedDreProjectionRows} from "./dre-projection.js";
+import {buildMonthlyClosingLedger,buildRequestedDreProjectionRows} from "./dre-projection.js";
 import {closedCompanyDreEntries} from "./financial-closing-read.js";
 import {buildFinancialLedger} from "../src/domains/financeiro/ledger.js";
 import {createMonthlyClosingSnapshot} from "../src/domains/financeiro/workflows.js";
@@ -310,6 +310,7 @@ const derivedFinancialSnapshot=(data,competence)=>{
   const closing=createMonthlyClosingSnapshot(removeCompetenceClosing(data,competence),{
     competencia:competence,
     canonicalDreSnapshot:{payload:dreRow?.payload||{}},
+    closingLedger:buildMonthlyClosingLedger(data,competence),
   });
   if(!closing?.ok)return{ok:false,error:closing?.error||"Falha ao recomputar a competência."};
   const snapshot=closing.closing.snapshot||{};

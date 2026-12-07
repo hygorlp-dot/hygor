@@ -1,8 +1,9 @@
-import { active, toCents } from "./ledger.js";
+import { active, INVOICE_RETENTION_KEYS, invoiceAllocationCents, toCents } from "./facts.js";
 import { analyzePurchaseThreeWayMatch, isDateInClosedPeriod } from "./workflows.js";
 import { divergenciasDoItem, validarItensNota } from "../compras/nfe-xml.js";
 import {invoiceImportConflicts} from './invoice-import-preview.js';
 import {isFinancialDate} from './dates.js';
+import {invoiceAccessKeys} from './fiscal-payment-identities.js';
 
 export const INVOICE_COMMAND=Object.freeze({
   INVOICE_SAVED:"NOTA_FISCAL_SALVA",
@@ -25,7 +26,6 @@ const projectExists=(data,id)=>(data.obras||[])
 const validDate=value=>!value||isFinancialDate(value);
 const sameVersion=(item,expected)=>
   expected!=null&&versionOf(item)===Number(expected);
-const retentionKeys=["iss","inss","irrf","pis","cofins","csll","outros"];
 const inactiveStatus=status=>
   ["cancelada","cancelado","estornada","estornado","rejeitada","rejeitado"]
     .includes(String(status||"").toLowerCase());
@@ -35,7 +35,7 @@ const invoicePayments=invoice=>(invoice?.pagamentos||[])
 const normalizeRetentions=(raw,grossCents)=>{
   const retencoes={};
   let totalCents=0;
-  for(const key of retentionKeys){
+  for(const key of INVOICE_RETENTION_KEYS){
     const value=Number(raw?.[key]||0),cents=toCents(value);
     if(!Number.isFinite(value)||cents<0)return {error:"As retenções da nota precisam ser valores positivos."};
     retencoes[key]=cents/100;
@@ -65,7 +65,7 @@ const normalizeAllocations=(raw,obraId,grossCents)=>{
       percentual:grossCents?valueCents/grossCents*100:0,valor:valueCents/100,
     });
   }
-  if(Math.abs(totalCents-grossCents)>1)return {
+  if(totalCents!==grossCents)return {
     error:"A soma dos rateios precisa conferir com o valor bruto da nota.",
   };
   return {rateios};
@@ -94,7 +94,8 @@ const normalizeInvoice=(data,raw,current)=>{
   if(pedido&&String(pedido.obraId)!==obraId)return {error:"A nota e o pedido precisam pertencer à mesma obra."};
   const supplierId=String(raw.fornecedorId||current?.fornecedorId||pedido?.fornecedorId||'');
   const {duplicate}=invoiceImportConflicts(data,{...current,...raw,fornecedorId:supplierId},id);
-  if(duplicate)return {error:raw.chave&&String(duplicate.chave||'').trim()===String(raw.chave).trim()
+  if(duplicate)return {error:invoiceAccessKeys(duplicate).some(key=>invoiceAccessKeys(raw).includes(key))
+    ||raw.chave&&String(duplicate.chave||'').trim()===String(raw.chave).trim()
     ?'Já existe uma nota ativa com esta chave de acesso.'
     :'Já existe uma nota ativa para o mesmo emissor, tipo, série, número e ano. Confira o documento cadastrado antes de lançar outra nota.'};
   // C3.1: itens lidos do XML, ligados (ou não) aos itens do pedido.
@@ -206,6 +207,11 @@ const approveInvoice=(data,command,now)=>{
   }
   if(invoice.status==="aprovada"||invoice.status==="paga"&&!invoice.conferenciaFiscalPendente)return fail("A nota fiscal já foi aprovada.");
   if(isDateInClosedPeriod(data,invoice.emissao))return fail("O período financeiro desta nota está fechado.");
+  if(invoice.rateios?.length){
+    const grossCents=toCents(invoice.valorBruto??invoice.valorTotal??invoice.total??invoice.valor);
+    const totalCents=invoice.rateios.filter(active).reduce((sum,item)=>sum+Math.max(0,invoiceAllocationCents(item,grossCents)),0);
+    if(totalCents!==grossCents)return fail("A soma dos rateios precisa conferir com o valor bruto da nota.");
+  }
   const actor=actorOf(command);
   const approved={
     ...invoice,status:invoice.status==='paga'?'paga':'aprovada',conferenciaFiscalPendente:false,aprovadoPorId:actor.id,aprovadoPor:actor.nome,

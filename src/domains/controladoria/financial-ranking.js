@@ -21,7 +21,7 @@ export const createFinancialRankingEngine = ({ calculateWorkDre } = {}) => {
         && !notaSemEfeito(invoice)
         && String(invoice.emissao || invoice.criadoEm || endDate).slice(0, 10) <= endDate);
       const overdueInvoices = invoices.filter(invoice =>
-        saldoPagamentoNota(invoice) > 0.01
+        saldoPagamentoNota(invoice) > 0
         && invoice.vencimento
         && invoice.vencimento <= endDate).length;
       const orders = (data?.pedidos || []).filter(order =>

@@ -23,3 +23,19 @@ it.each(['recusa','falha'])('bloqueia dois cliques no mesmo evento e permite ten
  act(()=>button().click());expect(onReceber).toHaveBeenCalledTimes(2);
  await act(async()=>settle());
 });
+
+it('exibe a unidade protegida e recupera o comando original mesmo quando o pedido mudou', async () => {
+ const updated = {...pedido,itens:[{...pedido.itens[0],unidadeCompra:'KG',fatorConversao:0,precoUnit:99}]};
+ const attempt = {command:{payload:{receivedQuantities:{line:3},stockEntries:[{id:'entry',materialId:'cement',unidadeCompra:'SC',qtdCompra:3}]}}};
+ const onReceber = vi.fn().mockResolvedValue({ok:true});
+ container=document.createElement('div');document.body.append(container);root=createRoot(container);
+ act(()=>root.render(<ModalRecebimento pedido={updated} attempt={attempt} onClose={()=>{}} onReceber={onReceber} nomeMat={()=>'Cimento'} nomeForn={()=>'Fornecedor'}/>));
+ const quantity=document.querySelector('input[type="number"]');
+ expect(quantity.disabled).toBe(true);
+ expect(quantity.value).toBe('3');
+ expect(quantity.labels[0].textContent).toContain('(SC)');
+ expect(document.body.textContent).not.toContain('Valor dos materiais desta entrada');
+ expect(button().disabled).toBe(false);
+ await act(async()=>button().click());
+ expect(onReceber).toHaveBeenCalledWith(updated,{line:'3'});
+});

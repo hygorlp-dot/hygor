@@ -1,4 +1,5 @@
 import { adjustableTablesScript } from "./adjustable-tables.js";
+import { budgetPrintSettingsScript } from "./budget-print-settings.js";
 import { MARCELL_LOGO } from "../brand/identity.js";
 import {readReportFonts} from './report-fonts.js';
 
@@ -13,7 +14,7 @@ function atualizarAssinatura(html) {
 
 // Presentation only: the existing report remains responsible for its data,
 // totals, columns, paper size, signatures and legal company identification.
-export function marcellReportHtml(html, { adjustableTables = false, requireFonts = false } = {}) {
+export function marcellReportHtml(html, { adjustableTables = false, requireFonts = false, printPreferenceScope = '' } = {}) {
   // Builders may prepare a template before the identity dialog has finished
   // loading. The only window-writing boundary requires real embedded fonts;
   // this pass also completes an already branded template without duplicating it.
@@ -37,6 +38,10 @@ export function marcellReportHtml(html, { adjustableTables = false, requireFonts
   const format = a2 ? "a2" : wide ? "wide" : dense ? "dense" : "standard";
   const logo = `<img class="mrc-report-logo" src="${MARCELL_LOGO}" alt="${logoAlt}">`;
   const brand = `<div class="mrc-report-brand">${logo}</div>`;
+  const fullTableControls = adjustableTables === true;
+  const tableControlsScript = fullTableControls
+    ? adjustableTablesScript()
+    : adjustableTables === "budget" ? budgetPrintSettingsScript(printPreferenceScope) : "";
   let branded = false;
   let result = atualizarAssinatura(html).replace(/<div class="(?:logo|logo-box)">(?:MARCELL|ArcD)<\/div>/g, () => {
     branded = true;
@@ -98,21 +103,40 @@ body[data-adjustable-tables][data-annex-new-page="true"] .section{break-before:p
 body[data-adjustable-tables] .section :is(h3,p){break-after:avoid}
 .mrc-report-controls{background:#f3f0e9;border:1px solid #7a8591;padding:16px;margin-bottom:20px}
 .mrc-report-controls__fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;margin:12px 0}
+.mrc-report-dialog{box-sizing:border-box;width:min(44rem,calc(100% - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:0;overflow:hidden;color:inherit}
+.mrc-report-dialog form{display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-height:calc(100dvh - 26px)}
+.mrc-report-dialog h2{margin:0;padding:16px 16px 10px}
+.mrc-report-dialog__fields{overflow:auto;overscroll-behavior:contain;padding:0 16px}
+.mrc-report-dialog__footer{padding:12px 16px;border-top:1px solid}
+.mrc-report-dialog__footer [role="status"]{margin:4px 0 0}
+.mrc-report-dialog__footer [role="status"]:empty{margin:0}
+.mrc-report-dialog::backdrop{background:rgb(13 27 46 / 55%)}
+.mrc-report-dialog fieldset{margin:12px 0;padding:8px}
+.mrc-report-dialog__checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr))}
+.mrc-report-dialog .mrc-report-controls__check{margin:4px 0}
+body[data-marcell-report] .mrc-report-dialog button:not([value="print"]){background:transparent!important;color:#0d1b2e!important}
+body[data-marcell-report] .planilha-detalhada td{font-size:var(--mrc-budget-table-font,10px)!important}
+body[data-marcell-report] :is([data-budget-section],.planilha-detalhada td,.planilha-detalhada th)[hidden]{display:none!important}
 .mrc-report-controls label{display:flex;flex-direction:column;gap:6px;font-size:12px}
 .mrc-report-controls select{padding:8px;background:white;color:#0d1b2e;border:1px solid #7a8591;font:inherit;min-height:36px;max-width:100%}
 .mrc-report-controls input[type=range]{width:100%;accent-color:#0d1b2e}
 .mrc-report-controls .mrc-report-controls__check{flex-direction:row;align-items:center;margin:12px 0}
 .mrc-report-controls__actions{display:flex;gap:8px;flex-wrap:wrap}
 .mrc-report-controls :is(input,select,button):focus-visible{outline:2px solid #7b6030;outline-offset:2px}
+@media screen and (max-width:600px){
+  .mrc-report-dialog .mrc-report-controls__actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mrc-report-dialog .mrc-report-controls__actions button{min-height:44px;padding-inline:6px}
+  .mrc-report-dialog .mrc-report-controls__actions button[value="print"]{grid-column:1 / -1}
+}
 @media print{.mrc-report-controls{display:none!important}body[data-marcell-report]{-webkit-print-color-adjust:exact;print-color-adjust:exact}body[data-marcell-report] :is(button,.acoes,.toolbar,.print-btn,.btn-print,.print){display:none!important}body[data-marcell-report] .mrc-report-brand{break-after:avoid}}
 @media screen{body[data-marcell-report]{max-width:1400px;margin-inline:auto}body[data-marcell-report] button{font-size:12px!important;font-weight:400!important;background:#0d1b2e!important;color:white!important;border:1px solid #0d1b2e;padding:9px 14px;border-radius:4px}body[data-marcell-report] :is(td,th){overflow-wrap:break-word}}
 </style>`;
   result = result.replace(/<\/head>/i, `${css}</head>`);
   const watermark = `<div class="mrc-report-watermark" aria-hidden="true"><img src="${MARCELL_LOGO}" alt=""></div>`;
-  result = result.replace(/<body\b([^>]*)>/i, `<body$1 data-report-identity="marcell" data-marcell-report="true" data-marcell-format="${format}"${adjustableTables ? ' data-adjustable-tables="true"' : ""}>${watermark}${branded || a2 ? "" : brand}`);
+  result = result.replace(/<body\b([^>]*)>/i, `<body$1 data-report-identity="marcell" data-marcell-report="true" data-marcell-format="${format}"${fullTableControls ? ' data-adjustable-tables="true"' : ""}>${watermark}${branded || a2 ? "" : brand}`);
   if (a2) result = result.replace(/<section class="page">/g, `<section class="page">${brand}`);
   // Printing from any existing button/automatic path waits for the actual
   // fonts and embedded brand. No totals or report content are recomputed.
-  const readyScript = `<script>(()=>{const original=window.print.bind(window);const ready=Promise.resolve().then(async()=>{if(document.fonts){await Promise.all([document.fonts.load('400 11px "Nimbus Sans"'),document.fonts.load('600 11px "Nimbus Sans"')]);await document.fonts.ready;}await Promise.all([...document.querySelectorAll('.mrc-report-logo, .mrc-report-watermark img, .patrimony-report .photo')].map(img=>img.decode?img.decode():Promise.resolve()));${adjustableTables ? adjustableTablesScript() : ""}});ready.catch(()=>{});window.__marcellReportReady=ready;let printing=false;window.print=async()=>{if(printing)return;printing=true;try{await ready;original();}catch{window.alert('Não foi possível carregar a identidade do relatório. Verifique a conexão e reabra o documento antes de imprimir.');}finally{printing=false;}};})();</script>`;
+  const readyScript = `<script>(()=>{const original=window.print.bind(window);const ready=Promise.resolve().then(async()=>{if(document.fonts){await Promise.all([document.fonts.load('400 11px "Nimbus Sans"'),document.fonts.load('600 11px "Nimbus Sans"')]);await document.fonts.ready;}await Promise.all([...document.querySelectorAll('.mrc-report-logo, .mrc-report-watermark img, .patrimony-report .photo')].map(img=>img.decode?img.decode():Promise.resolve()));${tableControlsScript}});ready.catch(()=>{});window.__marcellReportReady=ready;let printing=false;window.print=async()=>{if(printing)return;printing=true;try{await ready;original();}catch{window.alert('Não foi possível carregar a identidade do relatório. Verifique a conexão e reabra o documento antes de imprimir.');}finally{printing=false;}};})();</script>`;
   return result.replace(/<\/body>/i, `${readyScript}</body>`);
 }

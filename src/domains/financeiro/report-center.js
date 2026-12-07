@@ -11,7 +11,7 @@ export const REPORT_TYPES={
 };
 export const GROUP_LABELS={work:'Obra',category:'Categoria',counterparty:'Cliente / fornecedor'};
 const categoryNames=new Map(COMPANY_EXPENSE_CATEGORIES.map(item=>[item.id,item.label]));
-export const reportCategoryLabel=value=>categoryNames.get(value)||({material:'Materiais',mao_obra:'Mão de obra',beneficio:'Benefícios',beneficios:'Benefícios',terceirizado:'Terceirizados',equipamento:'Equipamentos',receita:'Receitas',equipamentos:'Equipamentos',faturamento:'Faturamento',compras:'Compras',aporte:'Aportes'})[value]||value||'Sem categoria';
+export const reportCategoryLabel=value=>categoryNames.get(value)||({material:'Materiais',mao_obra:'Mão de obra',beneficio:'Benefícios',beneficios:'Benefícios',terceirizado:'Terceirizados',equipamento:'Equipamentos',receita:'Receitas',equipamentos:'Equipamentos',faturamento:'Faturamento',compras:'Compras',aporte:'Aportes',retencao_nota:'Retenções de notas fiscais'})[value]||value||'Sem categoria';
 export function reportFilterError(filters) {
  if(!REPORT_TYPES[filters.kind]||!GROUP_LABELS[filters.group])return 'Selecione um relatório e um agrupamento válidos.';
  if(!dateValid(filters.start)||!dateValid(filters.end)||filters.start>filters.end)return 'Informe um intervalo válido, com início anterior ou igual ao fim.';

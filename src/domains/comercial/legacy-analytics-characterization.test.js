@@ -413,7 +413,7 @@ describe("momentosIndicacao", () => {
       obras: [{ id: "o1", name: "Residência Alfa", status: "done", cliente: "Cliente Alfa" }],
       comercial: {
         clientes: [{ id: "cli-1", nome: "Cliente Alfa", obraId: "o1" }],
-        pesquisas: [{ obraId: "o1", nota: 10, pediuIndicacao: false }],
+        pesquisas: [{ obraId: "o1", clienteId: "cli-1", nota: 10, pediuIndicacao: false }],
       },
     };
     const acoes = mod.momentosIndicacao(data);
@@ -494,21 +494,51 @@ describe("momentosIndicacao", () => {
     expect(acoes.map(a => a.tipo).sort()).toEqual(["marco", "nps"]);
   });
 
-  test("cliente é resolvido por obraId OU por nome da obra (cliente.nome === obra.cliente)", () => {
+  test("nome da obra pode ser exibido sem criar um vínculo cadastral por coincidência", () => {
     const data = {
       obras: [{ id: "o1", name: "Casa X", status: "done", cliente: "João da Silva" }],
       comercial: {
-        clientes: [{ id: "cli-9", nome: "João da Silva" }], // sem obraId, casa pelo nome
+        clientes: [{ id: "cli-9", nome: "João da Silva" }],
         pesquisas: [],
       },
     };
     const acoes = mod.momentosIndicacao(data);
-    expect(acoes[0].clienteId).toBe("cli-9");
+    expect(acoes[0].clienteId).toBe("");
     expect(acoes[0].clienteNome).toBe("João da Silva");
+  });
+
+  test("prioriza o cliente vinculado no cadastro da obra e deixa vínculos concorrentes para conferência", () => {
+    const obras = [
+      { id: "o1", status: "done", clienteId: "cli-1" },
+      { id: "o2", status: "done" },
+    ];
+    const clientes = [
+      { id: "cli-1", nome: "Cliente explícito" },
+      { id: "cli-2", obraId: "o1" },
+      { id: "cli-3", obraId: "o2" },
+      { id: "cli-4", obraId: "o2" },
+    ];
+    expect(mod.momentosIndicacao({ obras, comercial: { clientes } }).map(acao => acao.clienteId)).toEqual(["cli-1", ""]);
+  });
+
+  test("mantém a nota com o respondente após trocar o contratante e deixa pesquisas sem respondente sem nome", () => {
+    const obras = [
+      { id: "o1", status: "done", clienteId: "novo", cliente: "Contratante atual" },
+      { id: "o2", status: "done", clienteId: "novo", cliente: "Contratante atual" },
+    ];
+    const comercial = {
+      clientes: [{ id: "antigo", nome: "Cliente respondente" }, { id: "novo", nome: "Contratante atual" }],
+      pesquisas: [{ obraId: "o1", clienteId: "antigo", nota: 4 }, { obraId: "o2", nota: 10 }],
+    };
+    expect(mod.momentosIndicacao({ obras, comercial })).toMatchObject([
+      { tipo: "recuperar", clienteId: "antigo", clienteNome: "Cliente respondente" },
+      { tipo: "pedir", clienteId: "", clienteNome: "" },
+    ]);
   });
 
   test("sem obras/comercial não quebra e devolve lista vazia", () => {
     expect(mod.momentosIndicacao({})).toEqual([]);
     expect(mod.momentosIndicacao(undefined)).toEqual([]);
+    expect(mod.momentosIndicacao({ obras: [{ id: "o1", status: "done" }], comercial: { clientes: null } })).toMatchObject([{ clienteId: "" }]);
   });
 });

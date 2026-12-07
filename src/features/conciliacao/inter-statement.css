@@ -1,0 +1,57 @@
+.inter-mrc-comparison .arcd-data-table__table {
+  table-layout: fixed;
+}
+
+.inter-mrc-comparison .arcd-data-table__table :is(th, td) {
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+.inter-mrc-comparison thead th:first-child {
+  inline-size: 26%;
+}
+
+.inter-mrc-comparison tbody th {
+  font-weight: var(--arcd-font-weight-semibold);
+}
+
+.inter-mrc-statement__movement {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.inter-mrc-statement__movement p {
+  color: var(--arcd-text-secondary);
+}
+
+.inter-mrc-statement__filter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--arcd-space-3);
+  align-items: end;
+}
+
+.inter-mrc-statement__filter > p {
+  align-self: center;
+  color: var(--arcd-text-secondary);
+}
+
+.inter-mrc-statement [data-negative],
+.inter-mrc-comparison [data-negative] {
+  color: var(--arcd-danger-text);
+}
+
+@media (max-width: 480px) {
+  .inter-mrc-comparison thead th:first-child {
+    inline-size: 30%;
+  }
+
+  .inter-mrc-comparison tbody th {
+    overflow-wrap: normal;
+  }
+
+  .inter-mrc-statement__filter {
+    grid-template-columns: 1fr;
+    gap: var(--arcd-space-1);
+  }
+}

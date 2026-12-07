@@ -1,3 +1,4 @@
+import {applyMovementDocument,MOVEMENT_DOCUMENT_COMMAND} from '../conciliacao/movement-documents.js';
 import {applyAccountingCommand,ACCOUNTING_COMMAND} from '../financeiro/accounting-indicators.js';
 import {applyContractRecordCommand,RECORD_COMMANDS} from '../comercial/contracts/record-commands.js';
 import {applyBaselineCommand,BASELINE_COMMAND} from '../planejamento/approved-baseline.js';
@@ -20,7 +21,7 @@ import { cancelProgressRecord, completeWeeklyCommitment, createProgressRecord, c
 import { buildQualityProjection, canReleaseForMeasurement } from "../qualidade/calculations.js";
 import { validateActivitySafety } from "../seguranca/calculations.js";
 import { addConstraint, commitWorkPackage, createLookahead, releaseConstraint } from "../lookahead/commands.js";
-import { applyEquipmentCommand, EQUIPMENT_COMMAND } from "../equipamentos/commands.js";
+import { applyEquipmentCommand, EQUIPMENT_COMMAND, EQUIPMENT_COMMAND_TYPES } from "../equipamentos/commands.js";
 import { applyPatrimonyCommand, PATRIMONY_COMMAND } from "../patrimonio/commands.js";
 import { createManualReceipt, reverseManualReceipt } from "../dre/mutations.js";
 import {
@@ -95,6 +96,7 @@ import {
   PROJECT_COMMAND,
 } from "../obras/project-commands.js";
 import { fieldReportCompletion } from "../obras/field-report-workflow.js";
+import { appendFieldReportSuggestion } from "../obras/field-report-suggestion.js";
 import {
   applyLicensingCommand,
   LICENSING_COMMAND,
@@ -143,6 +145,7 @@ export const OPERATIONAL_COMMAND = Object.freeze({
   ...APPROVAL_COMMAND,
   ...SUPPLY_CONTRACT_COMMAND,
   ...BANK_TRANSACTION_COMMAND,
+  MOVEMENT_DOCUMENT_REGISTERED:MOVEMENT_DOCUMENT_COMMAND,
   ...THIRD_PARTY_COMMAND,
   ...INVOICE_COMMAND,
   ...PURCHASE_ORDER_COMMAND,
@@ -283,7 +286,9 @@ export const applyOperationalCommand=(data,command)=>{
     if(!costControlResult.ok)return costControlResult;
     return {...costControlResult,data:appendReceipt(costControlResult.data,command,costControlResult.entityId,now,costControlResult.summary)};
   }
-  const equipmentResult=applyEquipmentCommand(data,command,now);
+  const equipmentResult=EQUIPMENT_COMMAND_TYPES.has(command.type)
+    ?applyEquipmentCommand(data,command,now)
+    :null;
   if(equipmentResult){
     if(!equipmentResult.ok)return equipmentResult;
     return {ok:true,data:appendReceipt(equipmentResult.data,command,equipmentResult.entityId,now)};
@@ -341,10 +346,15 @@ export const applyOperationalCommand=(data,command)=>{
       ),
     };
   }
+  if(command.type===MOVEMENT_DOCUMENT_COMMAND){
+    const result=applyMovementDocument(data,command,now);
+    if(!result.ok)return result;
+    return {ok:true,data:appendReceipt(result.data,command,result.entityId,now)};
+  }
   const bankTransactionResult=applyBankTransactionCommand(data,command,now);
   if(bankTransactionResult){
     if(!bankTransactionResult.ok)return bankTransactionResult;
-    if(bankTransactionResult.summary?.idempotent)return bankTransactionResult;
+    if(bankTransactionResult.idempotent||bankTransactionResult.summary?.idempotent)return bankTransactionResult;
     return {
       ok:true,summary:bankTransactionResult.summary,
       data:appendReceipt(
@@ -715,7 +725,18 @@ export const applyOperationalCommand=(data,command)=>{
     if(!report?.id)return fail("Diário de obra sem identificação.");
     const current=(data?.rdos||[]).find(item=>item.id===report.id);
     if(current&&["concluido","cancelado"].includes(current.status))return fail("O diário está encerrado. Somente uma reabertura administrativa permite novas alterações.");
-    const effective=current?{...current,...report}:report;
+    let effective=current?{...current,...report}:report;
+    if(Object.hasOwn(command.payload,"pendingSuggestion")){
+      if(!Number.isInteger(command.expectedVersion)||command.expectedVersion<0){
+        return fail("A versão do diário é obrigatória para aplicar a sugestão.");
+      }
+      if(!current||String(current.obraId)!==String(report.obraId)||(current.status||"preparacao")!=="preparacao"){
+        return fail("Abra o mesmo diário em preparação para aplicar a sugestão.");
+      }
+      const pendencias=appendFieldReportSuggestion(current,command.payload.pendingSuggestion);
+      if(pendencias===null)return fail("Confira a evidência e a lista de pendências antes de aplicar.");
+      effective={...current,pendencias};
+    }
     const productionChanged=current&&report.servicos&&productionSignature(current.servicos)!==productionSignature(report.servicos);
     if(productionChanged)effective.revisaoEngenheiro={aprovado:false,engenheiroId:'',engenheiro:'',revisadoEm:'',observacao:''};
     if(!String(effective.obraId||"").trim()||!/^\d{4}-\d{2}-\d{2}$/.test(String(effective.data||"")))return fail("Diário de obra exige obra e data válida.");

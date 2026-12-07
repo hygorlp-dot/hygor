@@ -1,0 +1,65 @@
+/* Composição da lista. Controles, cores, fonte e caixas vêm da base MARCELL. */
+.employee-directory{min-width:0;border:var(--arcd-border-width) solid var(--arcd-border-default);border-radius:var(--arcd-box-radius);background:var(--arcd-surface-card)}
+.employee-directory__heading,.employee-directory-detail__heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--arcd-space-3)}
+.employee-directory__heading{padding:var(--arcd-box-padding);border-bottom:var(--arcd-border-width) solid var(--arcd-border-default)}
+.employee-directory__heading h2,.employee-directory__heading h3{font-size:var(--arcd-type-section-title);margin:0}
+.employee-directory__heading p,.employee-directory__secondary{font-size:var(--arcd-type-caption);color:var(--arcd-text-secondary);margin:0}
+.employee-directory__table table{width:100%;border-collapse:collapse;table-layout:fixed}
+.employee-directory__table th,.employee-directory__table td{padding:var(--arcd-space-3);text-align:left;vertical-align:middle;border-bottom:var(--arcd-border-width) solid var(--arcd-border-default);font-size:var(--arcd-type-body);overflow-wrap:anywhere}
+.employee-directory__table thead th{font-weight:var(--arcd-font-weight-medium);background:var(--arcd-surface-muted);color:var(--arcd-text-secondary)}
+.employee-directory__table th:first-child{width:23%;padding-inline-start:var(--arcd-box-padding)}
+.employee-directory__table th:nth-child(2){width:15%}
+.employee-directory__table th:nth-child(3){width:15%}
+.employee-directory__table th:nth-child(4){width:9%}
+.employee-directory__table th:nth-child(5){width:14%}
+.employee-directory__table th:nth-child(6){width:8%}
+.employee-directory__table th:last-child{width:16%}
+.employee-directory__table td:last-child{padding-inline-end:var(--arcd-box-padding)}
+.employee-directory__table tr:last-child :is(th,td){border-bottom:0}
+.employee-directory__table .employee-directory__row{background:transparent;border:0;border-radius:0;margin:0}
+.employee-directory__identity{display:flex;align-items:center;gap:var(--arcd-space-2);min-width:0;font-weight:var(--arcd-font-weight-regular)}
+.employee-directory__identity>div{min-width:0}
+.employee-directory__identity :is(.mrc-record-action,p){display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.employee-directory__initials{display:grid;place-items:center;flex-shrink:0;width:var(--arcd-control-height);height:var(--arcd-control-height);border-radius:var(--arcd-radius-control);background:var(--arcd-surface-muted);font-size:var(--arcd-type-caption);color:var(--arcd-text-secondary)}
+.employee-directory__table small{display:block;margin-top:var(--arcd-space-1);font-variant-numeric:tabular-nums}
+.employee-directory__warning{color:var(--arcd-warning-text)}
+.employee-directory__actions{display:flex;align-items:center;justify-content:flex-end;gap:var(--arcd-space-2);flex-wrap:wrap}
+.employee-directory__pagination{padding:var(--arcd-space-3) var(--arcd-box-padding);border-top:var(--arcd-border-width) solid var(--arcd-border-default)}
+.employee-directory__pagination>section{display:flex;align-items:center;justify-content:space-between;gap:var(--arcd-space-3);flex-wrap:wrap}
+.employee-directory-detail,.employee-directory-detail__section{display:grid;gap:var(--arcd-space-3)}
+.employee-directory-detail__section,.employee-directory-detail__management{border-top:var(--arcd-border-width) solid var(--arcd-border-default);padding-top:var(--arcd-space-4)}
+.employee-directory-detail__heading h3,.employee-directory-detail__heading h4{margin:0}
+.employee-directory-detail ul{padding-inline-start:var(--arcd-space-4);margin:0;color:var(--arcd-warning-text)}
+.employee-directory-detail__advance{display:flex;align-items:start;justify-content:space-between;gap:var(--arcd-space-3);padding-block:var(--arcd-space-3);border-bottom:var(--arcd-border-width) solid var(--arcd-border-default);font-variant-numeric:tabular-nums}
+.employee-directory-detail__advance>div{display:grid;gap:var(--arcd-space-1)}
+.employee-directory-detail__management{display:flex;justify-content:space-between;gap:var(--arcd-space-3)}
+.employee-directory-detail__receipt{border:var(--arcd-border-width) solid var(--arcd-border-default);border-radius:var(--arcd-box-radius);padding:var(--arcd-space-3);font-variant-numeric:tabular-nums}
+.employee-directory-detail__receipt summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:var(--arcd-space-3);min-height:var(--arcd-control-height)}
+.employee-directory-detail__receipt summary::before{content:'›';color:var(--arcd-text-secondary)}
+.employee-directory-detail__receipt[open] summary::before{content:'⌄'}
+.employee-directory-detail__receipt summary>span{flex:1}
+.employee-directory-detail__receipt small{display:block;color:var(--arcd-text-secondary);font-size:var(--arcd-type-caption)}
+.employee-directory-detail__payment{display:grid;gap:var(--arcd-space-3)}
+.employee-directory-detail__receipt dl{margin-top:var(--arcd-space-3);padding-top:var(--arcd-space-3);border-top:var(--arcd-border-width) solid var(--arcd-border-default);overflow-wrap:anywhere}
+@media(max-width:1199px){
+ .employee-directory__table :is(th,td){padding:var(--arcd-space-2)}
+ .employee-directory__initials{display:none}
+}
+@media(max-width:899px){
+ .employee-directory__table :is(table,tbody){display:block;width:100%}
+ .employee-directory__table thead{display:none}
+ .employee-directory__table .employee-directory__row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--arcd-space-3);padding:var(--arcd-box-padding);border-bottom:var(--arcd-border-width) solid var(--arcd-border-default)}
+ .employee-directory__table :is(th,td){display:block;width:auto!important;padding:0!important;border:0;min-width:0}
+ .employee-directory__table tbody th,.employee-directory__table td:last-child{grid-column:1/-1}
+ .employee-directory__table td::before{content:attr(data-label);display:block;margin-bottom:var(--arcd-space-1);font-size:var(--arcd-type-caption);color:var(--arcd-text-secondary)}
+ .employee-directory__table td:last-child::before{display:none}
+ .employee-directory__identity :is(.mrc-record-action,p){white-space:normal;overflow-wrap:anywhere}
+ .employee-directory__actions{justify-content:stretch}
+ .employee-directory__actions>*{flex:1}
+ .employee-directory__heading{align-items:flex-start}
+}
+@media(max-width:479px){
+ .employee-directory-detail .mrc-record-panel__facts{grid-template-columns:minmax(0,1fr)}
+ .employee-directory-detail__heading{align-items:flex-start}
+ .employee-directory-detail__advance{flex-wrap:wrap}
+}

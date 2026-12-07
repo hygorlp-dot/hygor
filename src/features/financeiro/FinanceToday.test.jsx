@@ -37,6 +37,9 @@ it('abre a revisão contextual sem substituir a consulta do memorial',()=>{
  render(<FinanceToday today="2026-10-31" work="Obra A" queues={[{id:'payToday',label:'Pagar hoje',items:[item],amountCents:7000}]} onOpen={onOpen} onAction={onAction} resolveAction={()=>({label:'Conferir documento',reason:'Confira a origem antes de prosseguir.'})}/>);
  act(()=>[...document.body.querySelectorAll('button')].find(b=>b.textContent==='Conferir documento').click());
  expect(onAction).toHaveBeenCalledWith(item);expect(onOpen).not.toHaveBeenCalled();
+ const actionCell=container.querySelector('td[data-label="Próxima ação"] .finance-today__actions');
+ expect(actionCell.firstElementChild.tagName).toBe('BUTTON');
+ expect(actionCell.lastElementChild.textContent).toBe('Confira a origem antes de prosseguir.');
  act(()=>[...document.body.querySelectorAll('button')].find(b=>b.textContent==='NF parcial').click());
  act(()=>[...document.body.querySelectorAll('button')].find(b=>b.textContent==='Consultar detalhamento').click());
  expect(onOpen.mock.calls[0][0].items).toEqual([item]);

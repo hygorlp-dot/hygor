@@ -1,5 +1,8 @@
 import {selectDRE,selectCashFlow,selectAccountsPayable,selectAccountsReceivable,selectCommitments} from './ledger.js';
+import {expenseOperatingRows,rentalOperatingRows,rentalCollectionByWork} from './operating-positions.js';
+import {provisionalPayroll} from './provisional-payroll.js';
 import {isFinancialDate} from './dates.js';
+import {openCompanyReceivables} from './company-receivables.js';
 
 const collections={medicao:'medicoes',nota_fiscal:'notasFiscais',pagamento_nota:'notasFiscais',pedido:'pedidos',medicao_terceiro:'medicoesTerc',garantia_terceiro:'medicoesTerc',pagamento_garantia_terceiro:'medicoesTerc',pagamento_terceiro:'medicoesTerc',pagamento_terceiro_legado:'pagsTerceiros',outra_despesa:'outrasDesp',despesa_empresa:'despesasEmpresa',rescisao:'rescisoes',recebimento_avulso:'payments',caixa_obra:'caixaObra',titulo_folha:'titulosFolha',pagamento_folha:'titulosFolha'};
 export function financialEntry(data,event){
@@ -11,7 +14,8 @@ export function financialEntry(data,event){
   const supplier=record?.fornecedorId?(data.fornecedores||[]).find(f=>String(f.id)===String(record.fornecedorId)):null;
   const customerSource=['medicao','recebimento_avulso'].includes(type);
   const counterparty=partyName(event.counterparty)||partyName(record?.fornecedorNome)||partyName(record?.fornecedor)||partyName(supplier)||partyName(record?.cliente)||(customerSource?partyName(work?.cliente):'');
-  const invoices=(data.notasFiscais||[]).filter(n=>(record?.notaFiscalId&&n.id===record.notaFiscalId)||(type==='pedido'&&n.pedidoId===event.sourceId)||(type==='medicao_terceiro'&&n.medicaoTercId===event.sourceId));
+  const invoices=(data.notasFiscais||[]).filter(n=>(record?.notaFiscalId&&n.id===record.notaFiscalId)||(type==='pedido'&&n.pedidoId===event.sourceId)||(type==='medicao_terceiro'&&n.medicaoTercId===event.sourceId)
+    ||(type==='retencao_nota'&&String(n.id)===String(event.sourceId)));
   const transaction=(data.transacoes||[]).find(t=>t.id===(event.transactionId||record?.transacaoId));
   return {...event,sourceType:type,documentNumber:event.documentNumber||event.documento||record?.numero||record?.numeroParcela||record?.documento,counterparty,description:event.description||event.descricao||record?.descricao||record?.numero||'Lançamento',
     amountCents:event.amountCents??event.valorCents??0,date:event.date||event.data||record?.emissao||record?.dataEmissao||record?.data,competence:event.competence||event.competencia||record?.competencia,
@@ -22,15 +26,32 @@ export function financialEntry(data,event){
 export function positionEntries(data,position){
   return position.items.filter(p=>p.balanceCents>0).map(p=>{
     const entry=financialEntry(data,{...p.events[0],...p,id:p.key,amountCents:p.balanceCents});
-    const originalDueDate=p.sourceType==='garantia_terceiro'?(p.dueDate||''):p.dueDate||entry.record?.dataVencimento||entry.record?.vencimento||entry.record?.previsao||'';
+    const originalDueDate=p.sourceType==='garantia_terceiro'?(p.dueDate||''):(p.sourceType==='outra_despesa'?entry.record?.vencimento||p.dueDate:p.dueDate)||entry.record?.dataVencimento||entry.record?.vencimento||entry.record?.previsao||'';
     const dueDate=isFinancialDate(originalDueDate)?originalDueDate:'';
     return {...entry,dueDate,metadata:{...entry.metadata,vencimento:originalDueDate,...(originalDueDate&&!dueDate?{vencimentoInvalido:true}:{}),valorOriginal:p.increaseCents/100,liquidado:p.decreaseCents/100,saldo:p.balanceCents/100,historico:p.events.map(e=>({data:e.date,descricao:e.description,valor:e.amountCents/100,tipo:e.effect,origem:e.sourceType,documento:e.documentNumber,transacaoId:e.transactionId}))}};
   });
 }
-export function todayQueues(data,ledger,obraId,today){
+export function operatingPositions(data,ledger,obraId,today,{includeProvisional=false}={}){
   const filters={...(obraId==='all'?{}:{obraId}),asOfDate:today};
-  const payable=positionEntries(data,selectAccountsPayable(ledger,filters)).map(item=>({...item,metadata:{...item.metadata,pagamentoPedidoNaoAlocado:item.record?.obraId===item.obraId&&hasUnallocatedOrderPayment(ledger,item.record,today)}}));
+  const payablePosition=selectAccountsPayable(ledger,filters);
+  const payable=positionEntries(data,payablePosition);
   const receivable=positionEntries(data,selectAccountsReceivable(ledger,filters));
+  const invoiceIds=new Set((data.rentalInvoices||[]).map(invoice=>String(invoice.id)));
+  const toEntry=event=>financialEntry(data,event);
+  const payroll=includeProvisional?(data.financePayrollEstimate
+    ?data.financePayrollEstimate.asOf===today?data.financePayrollEstimate.rows:[]
+    :provisionalPayroll(data,today)):[];
+  return {payable:[...payable,...expenseOperatingRows(data,payablePosition.items,obraId,today,toEntry),
+      ...payroll.filter(item=>obraId==='all'||item.obraId===obraId)],
+    receivable:[...receivable.filter(item=>item.sourceType!=='fatura_locacao'||!invoiceIds.has(String(item.sourceId))),
+      ...rentalOperatingRows(data,obraId,today,toEntry),...(obraId==='all'?openCompanyReceivables(data,today):[])]};
+}
+export function todayQueues(data,ledger,obraId,today,options){
+  const positions=operatingPositions(data,ledger,obraId,today,options);
+  const range=options?.dueRange;
+  const inPeriod=item=>!range||(item.dueDate>=range.start&&item.dueDate<=range.end);
+  const payable=positions.payable.filter(inPeriod).map(item=>({...item,metadata:{...item.metadata,pagamentoPedidoNaoAlocado:item.record?.obraId===item.obraId&&hasUnallocatedOrderPayment(ledger,item.record,today)}}));
+  const receivable=rentalCollectionByWork(positions.receivable.filter(inPeriod));
   const end=new Date(`${today}T12:00:00`);end.setDate(end.getDate()+7);
   const until=`${end.getFullYear()}-${String(end.getMonth()+1).padStart(2,'0')}-${String(end.getDate()).padStart(2,'0')}`;
   const all=[...payable.map(p=>({...p,direction:'A pagar'})),...receivable.map(p=>({...p,direction:'A receber'}))];

@@ -6,6 +6,7 @@ import {costPlanningFingerprint} from './cost-control.js';
 import {openPurchaseCommitments,remainingChangeImpacts} from './cost-forecast.js';
 import {serviceForecast} from './service-forecast.js';
 import {stockForecast} from './stock-forecast.js';
+import {readCostAppropriation} from './cost-appropriation.js';
 
 export function workStageCosts(data,ledger,obraId,asOf){
  const tracking=calcOrcadoComprado(data,obraId),budget=tracking.orc;
@@ -28,6 +29,13 @@ export function workStageCosts(data,ledger,obraId,asOf){
  const cash=selectCashFlow(ledger,scoped);
  const allocate=(event,metric)=>{
    const entry=financialEntry(data,event),record=entry.record;
+   const detailed=metric==='incurred'?readCostAppropriation(record,event,budget):null;
+   if(detailed){
+     const sign=event.effect.endsWith('_reversal')?-1:1;
+     for(const part of detailed.parts){const target=rowFor(root(part.stageId)),amount=sign*part.amountCents;target.incurred+=amount;target.entries.incurred.push({...entry,amountCents:amount,appropriation:part});}
+     if(detailed.unassignedCents){const amount=sign*detailed.unassignedCents;unassigned.incurred+=amount;unassigned.entries.incurred.push({...entry,amountCents:amount,appropriationIssues:detailed.issues});}
+     return;
+   }
    const allocation=record?.rateios?.find(r=>String(r.id)===event.sourceSubId&&r.obraId===obraId);
    const explicit=allocation?.etapaId||event.metadata?.etapaId||record?.etapaId||record?.orcNivel1Id;
    const invoice=event.sourceType==='pagamento_nota'?record:null;
@@ -37,7 +45,7 @@ export function workStageCosts(data,ledger,obraId,asOf){
    // Pagamentos não carregam o identificador de rateio da nota. Não atribuir
    // uma etapa por inferência quando a nota cruza etapas ou obras.
    const target=invoice&&record.rateios?.length>1?unassigned:row;
-   target[metric]+=amount;target.entries[metric].push({...entry,amountCents:amount});
+   target[metric]+=amount;target.entries[metric].push({...entry,amountCents:amount,...(metric==='incurred'&&mapped?{appropriationStageId:stages.has(explicit)?explicit:mapped}:{})});
  };
  costs.filter(e=>e.effect==='cost'||e.effect==='cost_reversal').forEach(e=>allocate(e,'incurred'));
  cash.events.filter(e=>e.effect==='cash_out').forEach(e=>allocate(e,'paid'));

@@ -16,6 +16,7 @@ for(const role of ['engenheiro','rh','admin'])test(`equipe: ações de gestão c
   await page.goto('/');
   await page.locator('#login-email').fill(user.email);await page.locator('#login-senha').fill('isolated');
   await page.getByRole('button',{name:'Acessar central MARCELL'}).click();
+  await expect(page.locator('.arcd-main')).toBeVisible();
   await page.keyboard.press('Control+k');
   const search=page.getByPlaceholder('Buscar obra, lead, pedido, funcionário, tela...');
   await search.fill('Equipes');await search.locator('xpath=../..').getByRole('button').filter({hasText:'Equipes'}).click();
@@ -29,9 +30,12 @@ for(const role of ['engenheiro','rh','admin'])test(`equipe: ações de gestão c
   }
   await expect(page.getByRole('button',{name:'Registrar desligamento',exact:true})).toHaveCount(manager?1:0);
   if(manager)await page.getByRole('dialog').getByRole('button',{name:'Cancelar',exact:true}).click();
-  await page.getByRole('button',{name:'Detalhes',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Arquivar cadastro',exact:true})).toHaveCount(manager?1:0);
-  if(!manager)await expect(page.locator('.team-row')).toContainText('Dados trabalhistas restritos');
+  await page.getByRole('button',{name:'Consultar Equipe de auditoria',exact:true}).click();
+  const details=page.getByRole('region',{name:'Resumo do funcionário',exact:true});
+  await expect(details).toBeVisible();
+  await expect(details.getByText('Remuneração cadastrada',{exact:true})).toHaveCount(manager?1:0);
+  if(manager)await details.locator('summary[aria-label="Outras ações do cadastro"]').click();
+  await expect(details.getByRole('button',{name:'Arquivar cadastro',exact:true})).toHaveCount(manager?1:0);
   expect(mutations).toEqual([]);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   await page.screenshot({path:testInfo.outputPath('permissions.png'),fullPage:true});

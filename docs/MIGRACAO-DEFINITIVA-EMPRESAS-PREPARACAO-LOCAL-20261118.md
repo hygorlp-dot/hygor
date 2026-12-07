@@ -94,3 +94,13 @@ node scripts/rehearse-company-cutover.mjs --package C:/dev/marcell-local-review/
 O diretório de saída precisa ser novo. Divergência no código, dados, cópias, manifesto ou SQL exige nova preparação; o comando não busca dados na nuvem nem aceita URL de conexão.
 
 Referências consultadas: [restrições adiáveis no PostgreSQL](https://www.postgresql.org/docs/current/sql-set-constraints.html), [bloqueios transacionais](https://www.postgresql.org/docs/current/sql-lock.html) e [RLS do Supabase](https://supabase.com/docs/guides/database/postgres/row-level-security). O changelog atual foi conferido; esta implementação não depende de comandos novos da CLI Supabase.
+
+## Conclusão conferida em 19/11/2026
+
+A separação foi aplicada e ativada em produção. Esta atualização substitui os estados históricos de preparação/pendência acima: MRC com I-8 e K1-10, demais obras na ARCD, limpeza 3/2 preservada, Microsoft conectado separadamente e PDFs reais abertos pelo ERP nas duas empresas.
+
+A CND da BASE DE DADOS foi transferida para a I-8/MRC após confirmação do titular, mantendo conteúdo, identidade e acesso privado. O inventário suplementar tem 249 arquivos na ARCD e 37 na MRC. Nenhum lançamento financeiro foi alterado nessa transferência.
+
+O backup atualizado de 15:08:21 foi restaurado e validado: 121 tabelas, 154 objetos Storage e 2.016 projeções DRE iguais ao estado atual. Inclui as conciliações novas da MRC posteriores ao corte; não voltar à expectativa antiga de MRC zerada. Os recibos originais de migração permanecem imutáveis e não devem ser reaplicados.
+
+Consulte o [registro final e plano de recuperação](RECUPERACAO-SEPARACAO-EMPRESAS-20261119.md) para publicações efetivas, evidências, limites do backup e as duas revisões antigas de documentos da K1-10 ausentes na origem. Nenhuma publicação adicional foi feita nesta conferência de PDFs.

@@ -39,6 +39,16 @@ export function PurchaseWorkspace({ model, area, filters, onFiltersChange, onOpe
   const [selection,setSelection]=useWorkspaceState("cmp","quickRecord",null,scopeKey);
   const selected=model.rows.find(row=>`${row.type}:${row.id}`===selection);
   const inspect=row=>setSelection(`${row.type}:${row.id}`);
+  const openSelectedAction = () => {
+    const origin = selection;
+    onOpen(selected, {
+      openOverlay(action) {
+        setSelection(null);
+        requestAnimationFrame(() => requestAnimationFrame(action));
+      },
+      onCancel: () => setSelection(origin),
+    });
+  };
   const patch = next => { setPage(0); onFiltersChange({...filters, ...next}); };
   const source = model.rows.filter(row => area === "fila" || row.stage === area);
   const rows = source.filter(row => (area !== "fila" || !filters.stage || row.stage === filters.stage) &&
@@ -97,7 +107,7 @@ export function PurchaseWorkspace({ model, area, filters, onFiltersChange, onOpe
           <span className="purchase-deadline" data-tone={row.deadline.tone}>{row.deadline.label}</span><small>{dateLabel(row.date)}</small><p>{row.responsible}</p>
           {row.total!=null&&<strong>{money(row.total)}</strong>}{canAct(row)?<Button variant="secondary" size="sm" onClick={()=>onOpen(row)} aria-label={`${row.action} · ${row.code}`}>{row.action}<ArrowRight size={14} aria-hidden="true"/></Button>:<p>Seu perfil permite somente consultar esta etapa.</p>}
         </>}/>
-      </>:<div className="purchase-table-scroll" tabIndex={0} role="region" aria-label="Registros da fila de compras"><table className="purchase-queue-table">
+      </>:<div className="purchase-table-scroll" tabIndex={0} role="region" aria-label="Registros da fila de compras"><table className="arcd-data-table__table purchase-queue-table">
         <caption className="purchase-sr-only">Compras em andamento com obra, prazo e próxima ação</caption>
         <thead><tr><th scope="col">Registro / obra</th><th scope="col">Material e situação</th><th scope="col">Prazo</th><th scope="col">Contato / solicitante</th><th scope="col">Próxima ação</th></tr></thead>
         {groups.length ? groups.map(group => {
@@ -118,13 +128,13 @@ export function PurchaseWorkspace({ model, area, filters, onFiltersChange, onOpe
         {filtered && <Button variant="secondary" onClick={clear}>Mostrar todos os registros</Button>}</div>}
       {layout!=='kanban' && !groups.length && rows.length > 20 && <div className="purchase-pagination"><Button variant="secondary" size="sm" disabled={!currentPage} onClick={() => setPage(currentPage - 1)}>Anterior</Button><span>Página {currentPage + 1} de {Math.ceil(rows.length / 20)}</span><Button variant="secondary" size="sm" disabled={(currentPage + 1) * 20 >= rows.length} onClick={() => setPage(currentPage + 1)}>Próxima</Button></div>}
     </div>
-    {selection&&<RecordPanel key={`${scopeKey}:${selection}`} recordKey={selection} title={selected?`Compra · ${selected.code}`:'Compra indisponível'} pageId="cmp" onClose={()=>setSelection(null)}>
+    {selection&&<RecordPanel key={`${scopeKey}:${selection}`} recordKey={selection} positionKey={`cmp:${scopeKey}:${selection}`} title={selected?`Compra · ${selected.code}`:'Compra indisponível'} pageId="cmp" onClose={()=>setSelection(null)}>
       {selected?<>
         <h4>{selected.title}</h4><p>{selected.detail}</p>
         <dl className="mrc-record-panel__facts">{[['Registro',selected.code],['Obra',selected.obra],['Etapa',stageLabels[selected.stage]],['Prazo',`${selected.deadline.label} · ${dateLabel(selected.date)}`],['Responsável / contato',selected.responsible],['Valor do pedido',selected.total==null?'Não informado':money(selected.total)],...(selected.type==='order'?[['Pago',money(selected.paid)],['Saldo a pagar',money(selected.balance)]]:[])].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
         {selected.advances>0&&<p role="status">{contar(selected.advances,"adiantamento registrado","adiantamentos registrados")}. Confira o histórico antes de registrar outro pagamento. A chegada da nota não quita nem paga novamente o pedido.</p>}
         <section><h4>Próxima ação</h4><p>Entrega e pagamento são acompanhados separadamente. Confira os dados antes de confirmar a operação.</p></section>
-        <div className="mrc-record-panel__actions">{canAct(selected)?<Button onClick={()=>{setSelection(null);requestAnimationFrame(()=>requestAnimationFrame(()=>onOpen(selected)));}}>{selected.action}</Button>:<p>Seu perfil permite somente consultar esta etapa.</p>}<Button variant="secondary" onClick={()=>setSelection(null)}>Voltar à fila</Button></div>
+        <div className="mrc-record-panel__actions">{canAct(selected)?<Button aria-label={selected.action} onClick={openSelectedAction}>{selected.action}</Button>:<p>Seu perfil permite somente consultar esta etapa.</p>}<Button variant="secondary" onClick={()=>setSelection(null)}>Voltar à fila</Button></div>
       </>:<p role="status">O registro saiu desta fila ou não está disponível para a obra selecionada. Volte à fila para consultar os registros atuais.</p>}
     </RecordPanel>}
     {area === "fila" && afterMetrics && <details className="workspace-disclosure"><summary>Comparar compras por obra</summary>{afterMetrics}</details>}

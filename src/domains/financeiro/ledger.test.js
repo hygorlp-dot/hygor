@@ -233,6 +233,126 @@ describe("compatibilidade e pendências financeiras", () => {
   });
 });
 
+describe("posição da nota fiscal rateada entre obras", () => {
+  const input = pagamentos => ({
+    obras: [{ id: "a" }, { id: "b" }],
+    notasFiscais: [{
+      id: "rateada", obraId: "a", status: "aprovada", emissao: "2026-01-10",
+      valorBruto: 100.01,
+      rateios: [
+        { id: "a-estrutura", obraId: "a", valor: 30 },
+        { id: "a-acabamento", obraId: "a", valor: 20.01 },
+        { id: "b-estrutura", obraId: "b", valor: 50 },
+      ],
+      pagamentos,
+    }],
+  });
+
+  test("baixas parciais e integral respeitam os rateios, o corte e o centavo residual", () => {
+    const data = input([
+      { id: "final", valor: 50, data: "2026-03-12", origem: "cliente_direto" },
+      { id: "parcial", valor: 50.01, data: "2026-02-12", origem: "empresa", transacaoId: "debito" },
+    ]);
+    const ledger = buildFinancialLedger(data);
+    const asOfDate = "2026-02-28";
+    expect(selectDRE(ledger, { obraId: "a", competence: "2026-01" }).costCents).toBe(5001);
+    expect(selectDRE(ledger, { obraId: "b", competence: "2026-01" }).costCents).toBe(5000);
+    expect(selectAccountsPayable(ledger, { obraId: "a", asOfDate }).balanceCents).toBe(2500);
+    expect(selectAccountsPayable(ledger, { obraId: "b", asOfDate }).balanceCents).toBe(2500);
+    expect(selectAccountsPayable(ledger, { asOfDate }).balanceCents).toBe(5000);
+    expect(selectAccountsPayable(ledger)).toMatchObject({ balanceCents: 0, overpaidCents: 0 });
+    expect(ledger.events.filter(item => item.sourceSubId === "parcial").map(item =>
+      [item.effect, item.obraId, item.amountCents, item.transactionId])).toEqual([
+      ["cash_out", "a", 5001, "debito"],
+      ["payable_decrease", "a", 2501, "debito"],
+      ["payable_decrease", "b", 2500, "debito"],
+    ]);
+    expect(selectCashFlow(ledger)).toMatchObject({ cashOutCents: 5001, thirdPartyPaidCents: 5000 });
+    expect(ledger.issues.filter(item => item.code === "PAYABLE_OVERPAID")).toHaveLength(0);
+  });
+
+  test("preserva a baixa com obra explícita e desconsidera o estorno ao recompor saldos", () => {
+    const ledger = buildFinancialLedger(input([
+      { id: "b-explicita", obraId: "b", valor: 50, data: "2026-02-01", origem: "empresa" },
+      { id: "estornada", valor: 50.01, data: "2026-02-01", origem: "empresa", status: "estornado" },
+    ]));
+    expect(selectAccountsPayable(ledger, { obraId: "a" }).balanceCents).toBe(5001);
+    expect(selectAccountsPayable(ledger, { obraId: "b" }).balanceCents).toBe(0);
+    expect(ledger.events.filter(item => item.sourceSubId === "b-explicita").map(item =>
+      [item.effect, item.obraId, item.amountCents])).toEqual([
+      ["cash_out", "b", 5000], ["payable_decrease", "b", 5000],
+    ]);
+    expect(ledger.events.some(item => item.sourceSubId === "estornada")).toBe(false);
+  });
+
+  test.each([false, true])("prioriza a obra explícita para baixas no mesmo dia · ordem inversa %s", reverse => {
+    const payments = [
+      { id: "generica", valor: 50.01, data: "2026-02-01", origem: "empresa" },
+      { id: "b-explicita", obraId: "b", valor: 50, data: "2026-02-01", origem: "cliente_direto" },
+    ];
+    const ledger = buildFinancialLedger(input(reverse ? [...payments].reverse() : payments));
+    expect(selectAccountsPayable(ledger)).toMatchObject({ balanceCents: 0, overpaidCents: 0 });
+    expect(ledger.events.filter(item => item.effect === "payable_decrease")
+      .map(item => [item.sourceSubId, item.obraId, item.amountCents]).sort()).toEqual([
+      ["b-explicita", "b", 5000], ["generica", "a", 5001],
+    ]);
+    expect(selectCashFlow(ledger)).toMatchObject({ cashOutCents: 5001, thirdPartyPaidCents: 5000 });
+  });
+
+  test("baixa no único rateio mesmo quando a obra principal identifica outro contexto", () => {
+    const data = input([{ id: "pg", valor: 100.01, data: "2026-02-01", origem: "empresa" }]);
+    data.notasFiscais[0].rateios = [{ id: "b-estrutura", obraId: "b", valor: 100.01 }];
+    const ledger = buildFinancialLedger(data);
+    expect(selectAccountsPayable(ledger)).toMatchObject({ balanceCents: 0, overpaidCents: 0 });
+    expect(ledger.events.filter(item => item.sourceSubId === "pg").map(item =>
+      [item.effect, item.obraId, item.amountCents])).toEqual([
+      ["cash_out", "a", 10001], ["payable_decrease", "b", 10001],
+    ]);
+  });
+});
+
+describe("retenções explicitamente registradas na nota fiscal", () => {
+  const nota = {
+    id:"nf-iss",obraId:"a",status:"aprovada",emissao:"2026-07-01",vencimento:"2026-07-20",
+    fornecedorNome:"Fornecedor fictício",valorBruto:100,valorLiquido:95,retencoes:{iss:5},
+  };
+
+  test("reconhece o bruto e separa o fornecedor da retenção sem duplicar caixa ou custo",()=>{
+    const ledger=buildFinancialLedger({notasFiscais:[{
+      ...nota,pagamentos:[{id:"fornecedor",valor:95,data:"2026-07-15",origem:"empresa"}],
+    }]});
+    expect(selectDRE(ledger,{competence:"2026-07"}).costCents).toBe(10000);
+    expect(selectCashFlow(ledger).cashOutCents).toBe(9500);
+    const {items,balanceCents,overpaidCents}=selectAccountsPayable(ledger);
+    expect({balanceCents,overpaidCents}).toEqual({balanceCents:500,overpaidCents:0});
+    expect(items).toMatchObject([
+      {sourceType:"nota_fiscal",sourceId:"nf-iss",increaseCents:9500,decreaseCents:9500,balanceCents:0},
+      {sourceType:"retencao_nota",sourceId:"nf-iss",increaseCents:500,decreaseCents:0,balanceCents:500,dueDate:"",
+        events:[{counterparty:"",description:"Retenções da NF nf-iss",metadata:{retentionTypes:["iss"]}}]},
+    ]);
+  });
+
+  test("preserva o centavo de retenção em rateio com resto e aceita líquido zero",()=>{
+    let ledger=buildFinancialLedger({notasFiscais:[{
+      ...nota,valorLiquido:99.99,retencoes:{iss:0.01},
+      rateios:[{id:"r-a",obraId:"a",valor:50},{id:"r-b",obraId:"b",valor:50}],
+      pagamentos:[{id:"parcial",valor:99.99,data:"2026-07-15",origem:"empresa"}],
+    }]});
+    expect(selectAccountsPayable(ledger,{obraId:"a"}).balanceCents).toBe(1);
+    expect(selectAccountsPayable(ledger,{obraId:"b"}).balanceCents).toBe(0);
+    expect(selectAccountsPayable(ledger)).toMatchObject({balanceCents:1,overpaidCents:0});
+    ledger=buildFinancialLedger({notasFiscais:[{...nota,valorLiquido:0,retencoes:{iss:100}}]});
+    expect(selectAccountsPayable(ledger).items).toMatchObject([{sourceType:"retencao_nota",balanceCents:10000}]);
+    expect(ledger.issues).toEqual([]);
+  });
+
+  test("preserva valor legado inconsistente e sinaliza a retenção sem inferir um título",()=>{
+    const ledger=buildFinancialLedger({notasFiscais:[{...nota,retencoes:{iss:4}}]});
+    expect(selectAccountsPayable(ledger).items).toMatchObject([{sourceType:"nota_fiscal",balanceCents:10000}]);
+    expect(ledger.issues).toMatchObject([{code:"NF_RETENTION_UNRECONCILED",retainedCents:400,netCents:9500}]);
+  });
+});
+
 describe("pagamento direto do cliente ao fornecedor (D-C)", () => {
   const compra = origem => ({
     obras:[{id:"o",name:"Obra"}],

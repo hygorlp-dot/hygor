@@ -11,6 +11,7 @@ const columnName = index => {
 
 const encodeCell = ({r, c}) => `${columnName(c)}${r + 1}`;
 
+/** @returns {{__rows:unknown[][], "!cols"?:{wch:number}[]} & Record<string, unknown>} */
 const sheetFromRows = (rows,formatos) => {
   const sheet = {__rows: rows.map(row => Array.isArray(row) ? [...row] : [])};
   sheet.__rows.forEach((row, r) => row.forEach((value, c) => {
@@ -109,6 +110,7 @@ export const workbookFromTables = tables => {
 };
 
 export const writeTables = (tables, fileName) => download(workbookFromTables(tables), fileName);
+export const writeWorkbook = (workbook, fileName) => download(workbook, fileName);
 
 const writeFile = async (book, fileName) => {
   const workbook = new ExcelJS.Workbook();

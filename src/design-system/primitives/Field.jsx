@@ -1,14 +1,14 @@
 import { useId } from "react";
 import "./styles.css";
 
-export function useFieldIds({ id, description, error }) {
+export function useFieldIds({ id, description, error, additionalDescription }) {
   const generatedId = useId();
   const fieldId = id || `arcd-field-${generatedId}`;
   const descriptionId = description ? `${fieldId}-description` : undefined;
   const errorId = error ? `${fieldId}-error` : undefined;
   return {
     fieldId,
-    describedBy: [descriptionId, errorId].filter(Boolean).join(" ") || undefined,
+    describedBy: [descriptionId, errorId, additionalDescription].filter(Boolean).join(" ") || undefined,
     descriptionId,
     errorId,
   };

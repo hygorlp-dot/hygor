@@ -11,7 +11,7 @@
       "codex/operacao-mobile-refinada-20261118": false
     }
   },
-  "buildCommand": "node scripts/audit-import-cycles.mjs && npx vite build && node scripts/bundle-metrics.mjs",
+  "buildCommand": "node scripts/check-financial-release.mjs && node scripts/audit-import-cycles.mjs && npm run acesso-publico:migrate && npx vite build && node scripts/bundle-metrics.mjs",
   "outputDirectory": "dist",
   "framework": "vite",
   "ignoreCommand": "node scripts/vercel-ignore-build.mjs",
@@ -62,11 +62,13 @@
     }
   ],
   "functions": {
+    "api/inter-daily.js": { "maxDuration": 60 },
     "api/data.js": {
       "includeFiles": "migrations/*.up.sql"
     }
   },
   "crons": [
+    { "path": "/api/inter-daily", "schedule": "0 11 * * *" },
     {
       "path": "/api/data?action=backup-create",
       "schedule": "0 3 * * *"

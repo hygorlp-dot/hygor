@@ -1,4 +1,5 @@
 import { validDate } from "./date-validation.js";
+import { active as financialActive, toCents } from "../financeiro/facts.js";
 
 export const ADVANCE_COMMAND = Object.freeze({
   PAYROLL_ADVANCE_CREATED:"ADIANTAMENTO_FOLHA_CRIADO",
@@ -72,6 +73,13 @@ export const advanceDeductionForPeriod=(advance,startDate,endDate)=>
   advanceInstallmentsForPeriod(advance,startDate,endDate)
     .reduce((sum,item)=>sum+Number(item.amount||0),0);
 
+export function eligiblePayrollAdvancesForDebit(data,employeeId,transaction){
+  if(!employeeId||!(Number(transaction?.valor)<0)||!validDate(transaction.data))return [];
+  const paidIds=new Set((data.pagamentosFolha||[]).filter(financialActive).map(item=>item.adiantamentoId).filter(Boolean));
+  return (data.advances||[]).filter(item=>active(item)&&String(item.empId)===String(employeeId)&&
+    item.date===transaction.data&&toCents(item.amount)===Math.abs(toCents(transaction.valor))&&!paidIds.has(item.id));
+}
+
 export const advanceCommandObraId=(data={},command={})=>{
   const employeeId=command.type===ADVANCE_COMMAND.PAYROLL_ADVANCE_CREATED
     ?command.payload?.advance?.empId
@@ -113,6 +121,12 @@ export const applyAdvanceCommand=(data={},command={},now=new Date().toISOString(
   if(!current)return fail("Adiantamento não encontrado.");
   if(versionOf(current)!==Number(command.expectedVersion||0))return fail("O adiantamento foi alterado por outra pessoa. Atualize a tela.");
   if(!active(current))return fail("O adiantamento já está cancelado.");
+  if((data.pagamentosFolha||[]).some(item=>financialActive(item)&&item.adiantamentoId===current.id)){
+    return fail("Desfaça a conciliação do adiantamento antes de cancelar o registro.");
+  }
+  if((data.titulosFolha||[]).some(title=>financialActive(title)&&title.adiantamentoIds?.includes(current.id))){
+    return fail("O adiantamento foi compensado em um título CLT ativo. Confira o título antes de cancelar.");
+  }
   const reason=String(command.payload?.reason||"").trim();
   if(!reason)return fail("Informe o motivo do cancelamento do adiantamento.");
   const cancelled={

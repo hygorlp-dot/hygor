@@ -1,0 +1,2 @@
+import {defineConfig} from '@playwright/test';
+export default defineConfig({testDir:'./e2e',testMatch:'plataforma-theme.spec.js',timeout:120000,workers:1,outputDir:'artifacts/tema-plataforma',reporter:'list',use:{baseURL:'http://127.0.0.1:4267',actionTimeout:15000,serviceWorkers:'block',screenshot:'only-on-failure'},projects:[{name:'desktop',use:{viewport:{width:1440,height:1000}}},{name:'mobile',use:{viewport:{width:390,height:844},isMobile:true,hasTouch:true}}]});

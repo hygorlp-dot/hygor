@@ -1,11 +1,15 @@
 import {openReportPreview} from '../../../reports/report-preview.js';
 import {CompanyAssetImage} from '../../../components/CompanyAsset.jsx';
 import {assetAuthorizationKey,resolveCompanyAssetUrl} from '../../../api.js';
-import {contar} from '../../../design-system/copy.js';
+import {contar,UI_TEXT} from '../../../design-system/copy.js';
 import {dailyProductionReportLines} from '../production-report.js';
 import {DailyProductionFields} from './DailyProductionFields.jsx';
 import {dailyWorkforce,productionBudget,suggestedBudgetItem,validateProduction} from '../../diario-obra/production.js';
 import {FilePicker} from '../../../design-system/patterns/FilePicker.jsx';
+import {EmptyState} from '../../../design-system/patterns/FeedbackState.jsx';
+import {FormSection} from '../../../design-system/patterns/FormSection.jsx';
+import {ScopeNote} from '../../../design-system/patterns/ScopeNote.jsx';
+import {Textarea} from '../../../design-system/primitives/Textarea.jsx';
 import {TaskDisclosure} from '../../../design-system/patterns/TaskDisclosure.jsx';
 import {Button as StandardButton} from '../../../components/ui/button.jsx';
 import {TextareaControl} from '../../../design-system/primitives/Textarea.jsx';
@@ -14,7 +18,8 @@ import {RecordAction} from '../../../design-system/primitives/RecordAction.jsx';
 import {Input as StandardInput} from '../../../components/ui/input.jsx';
 import {ChoiceControl} from '../../../design-system/primitives/ChoiceControl.jsx';
 import { sessionContext } from "../../../lib/session-context.js";
-import { setWorkContextObra, useSyncedWorkObra, useWorkContextObra } from "../../../features/workflow/work-context.js";
+import { setWorkContextObra, useSyncedWorkObra, useWorkContextObra, workContextObraId } from "../../../features/workflow/work-context.js";
+import { useWorkflow } from "../../../features/workflow/WorkflowNavigation.jsx";
 // ===================================================================
 // DiarioObraView — tela do Diário de Obra (RDO), extraída de
 // src/LegacyApp.jsx em 2026-08-26 (Onda 7 do raio-X). Mesmo padrão já
@@ -33,7 +38,8 @@ import { C } from "../../../legacy/palette.js";
 import { comprimirImagem } from "../../../legacy/files.js";
 import { escapeHtml, fmt, fmtDate, obraContextoSalvo, today, uid } from "../../../legacy/format.js";
 import { OPERATIONAL_COMMAND } from "../../sync/operational-commands";
-import { fieldReportCompletion, fieldReportIsReadOnly } from "../field-report-workflow";
+import { fieldReportCompletion, fieldReportDayTarget, fieldReportIsReadOnly, findFieldReportForDay } from "../field-report-workflow.js";
+import { reviewableFieldReportSuggestion } from "../field-report-suggestion.js";
 import { aplicarRollup, montarTarefas, orcamentoDaObra } from "../../planejamento/legacy-engine";
 import { thirdPartySpecialty as specInfo } from "../../terceirizados/catalog";
 
@@ -46,13 +52,16 @@ const CLIMA_OPC = [
 
 export default function DiarioObra({ data, showToast, currentUser, obraIdFixo="", dispatchCommand=null }) {
   const { cols, isDesktop } = useBreakpoint();
+  const { intent } = useWorkflow();
 
   const obras = useMemo(() => (data.obras || []).filter(o => o.status !== "done"), [data.obras]);
-  const [obraId, setObraId] = useState(()=>obraIdFixo||(obras.some(o=>o.id===obraContextoSalvo())?obraContextoSalvo():(obras[0]?.id||"")));
-  const [dataRDO, setDataRDO] = useState(today());
-  const [modoRdo, setModoRdo] = useState("lista");
+  const [atalho] = useState(()=>obraIdFixo?null:fieldReportDayTarget(intent,obras,currentUser?.obraId));
+  const [obraId, setObraId] = useState(()=>atalho?.obraId||obraIdFixo||(obras.some(o=>o.id===obraContextoSalvo())?obraContextoSalvo():(obras[0]?.id||"")));
+  const [dataRDO, setDataRDO] = useState(()=>atalho?.date||today());
+  const [relatorioId,setRelatorioId]=useState(atalho?.reportId||"");
+  const [modoRdo, setModoRdo] = useState(atalho?"editor":"lista");
   const [buscaRdo, setBuscaRdo] = useState("");
-  const [filtroObraRdo, setFiltroObraRdo] = useState("all");
+  const [filtroObraRdo, setFiltroObraRdo] = useState(atalho?.obraId||"all");
   const [filtroStatusRdo, setFiltroStatusRdo] = useState("all");
   const [filtroClimaRdo, setFiltroClimaRdo] = useState("all");
   const [inicioRdo, setInicioRdo] = useState("");
@@ -85,7 +94,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
     [plano, orc]);
 
   // RDO do dia/obra selecionado (ou um novo em branco).
-  const rdoExistente = useMemo(() => (data.rdos || []).find(r => r.obraId === obraId && r.data === dataRDO), [data.rdos, obraId, dataRDO]);
+  const rdoExistente = useMemo(() => findFieldReportForDay(data.rdos||[],obraId,dataRDO,relatorioId), [data.rdos, obraId, dataRDO, relatorioId]);
   const proximoCodigoRdo = useMemo(() => Math.max(0, ...(data.rdos||[]).map(x=>Number(x.codigo||0)))+1, [data.rdos]);
   const rdo = rdoExistente || {
     id: "", obraId, data: dataRDO,
@@ -99,8 +108,20 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
   };
 
   const [subindo, setSubindo] = useState(false);
+  const [falhaFoto,setFalhaFoto]=useState("");
+  const envioFotoRef=useRef(null);
+  const escopoFoto=JSON.stringify([assetAuthorizationKey(),obraId,dataRDO,relatorioId]);
+  const escopoFotoRef=useRef(escopoFoto);
+  escopoFotoRef.current=escopoFoto;
+  useEffect(()=>{
+    setFalhaFoto("");setSubindo(false);
+    return ()=>{envioFotoRef.current=null;};
+  },[escopoFoto]);
   const [subindoAnexo, setSubindoAnexo] = useState(false);
   const [refletindo, setRefletindo] = useState(false);
+  const [propostaRdo,setPropostaRdo]=useState(null);
+  const [respostaProposta,setRespostaProposta]=useState(null);
+  const propostaEmCurso=useRef(false);
   const [gravandoVoz,setGravandoVoz]=useState(false);
   const [enviandoAudio,setEnviandoAudio]=useState(false);
   const mediaRecorderRdoRef=useRef(null);
@@ -109,10 +130,11 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
   const [servicoModal, setServicoModal] = useState(null);
   const atividadesPrevistas=tarefas.filter(task=>task.inicio&&task.fim&&task.inicio<=dataRDO&&task.fim>=dataRDO);
   const filaSalvamentoRdoRef=useRef(Promise.resolve({ok:true}));
-  useEffect(()=>{const id=sessionContext.getItem("arcd_rdo_obra");if(id&&(data.obras||[]).some(o=>o.id===id)){setObraId(id);setFiltroObraRdo(id);}sessionContext.removeItem("arcd_rdo_obra");},[data.obras]);
+  useEffect(()=>{const id=sessionContext.getItem("arcd_rdo_obra");if(!atalho&&id&&(data.obras||[]).some(o=>o.id===id)){setObraId(id);setFiltroObraRdo(id);}sessionContext.removeItem("arcd_rdo_obra");},[data.obras,atalho]);
 
   // ---- Persistencia do RDO ----
-  const executarSalvarRDO = async (mut) => {
+  const executarSalvarRDO = async (mut,envioFoto) => {
+    if(envioFoto&&envioFotoRef.current!==envioFoto)return {ok:false};
     if(fieldReportIsReadOnly(rdo)){
       showToast?.("Este diário está encerrado e disponível somente para consulta.","error");
       return {ok:false,reason:"read_only"};
@@ -124,10 +146,11 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
       return {ok:false,reason:message};
     }
     setSalvamentoRdo({status:"saving",at:"",message:"Salvando alterações..."});
-    ultimoSalvamentoFalhoRdoRef.current=mut;
-    const idempotencyKey=`rdo-${uid()}-${Date.now()}`;
+    ultimoSalvamentoFalhoRdoRef.current=envioFoto?null:mut;
+    const idempotencyKey=envioFoto?`rdo-foto-${envioFoto.id}`:`rdo-${uid()}-${Date.now()}`;
     const result=await dispatchCommand(atual=>{
-      const existente=(atual.rdos||[]).find(item=>item.obraId===obraId&&item.data===dataRDO);
+      if(envioFoto&&envioFotoRef.current!==envioFoto)return null;
+      const existente=findFieldReportForDay(atual.rdos||[],obraId,dataRDO,relatorioId);
       const base=existente
         ? {...existente,responsavel:existente.responsavel||responsavelAutomatico?.nome||"",responsavelId:existente.responsavelId||responsavelAutomatico?.id||"",registradoPor:existente.registradoPor||currentUser?.nome||"",registradoPorId:existente.registradoPorId||currentUser?.id||""}
         : {...rdo,id:uid(),criadoEm:new Date().toISOString(),atualizadoEm:new Date().toISOString()};
@@ -139,7 +162,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
     setSalvamentoRdo({status:"saved",at:new Date().toISOString(),message:"Alterações confirmadas pelo servidor."});
     return result;
   };
-  const salvarRDO=mut=>{const operacao=filaSalvamentoRdoRef.current.catch(()=>({ok:false})).then(()=>executarSalvarRDO(mut));filaSalvamentoRdoRef.current=operacao;return operacao;};
+  const salvarRDO=(mut,envioFoto)=>{const operacao=filaSalvamentoRdoRef.current.catch(()=>({ok:false})).then(()=>executarSalvarRDO(mut,envioFoto));filaSalvamentoRdoRef.current=operacao;return operacao;};
 
   const setClima = (periodo, valor) => salvarRDO(r => {
     r.clima = { ...r.clima, [periodo]: valor };
@@ -148,14 +171,23 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
   const aplicarClimaTodos=valor=>salvarRDO(r=>({...r,clima:{manha:valor,tarde:valor,noite:valor},atualizadoEm:new Date().toISOString()}));
 
   const setCampoRdo = (campo, valor) => salvarRDO(r => ({...r,[campo]:valor,atualizadoEm:new Date().toISOString()}));
-  const valorCampoRdo=campo=>Object.prototype.hasOwnProperty.call(camposRdoLocais,campo)?camposRdoLocais[campo]:(rdo[campo]||"");
-  const salvarCampoRdoPendente=async(campo,valor)=>{timersCamposRdoRef.current.delete(campo);const result=await setCampoRdo(campo,valor);if(result?.ok&&camposRdoLocaisRef.current[campo]===valor){const next={...camposRdoLocaisRef.current};delete next[campo];camposRdoLocaisRef.current=next;setCamposRdoLocais(next);}return result;};
+  const valorCampoRdo=(campo,original=rdo[campo])=>Object.prototype.hasOwnProperty.call(camposRdoLocais,campo)?camposRdoLocais[campo]:(original||"");
+  const salvarCampoRdoPendente=async(campo,valor)=>{
+    timersCamposRdoRef.current.delete(campo);
+    const result=await (campo.startsWith("legenda:")?setLegenda(campo.slice("legenda:".length),valor):setCampoRdo(campo,valor));
+    if(result?.ok&&camposRdoLocaisRef.current[campo]===valor){
+      const next={...camposRdoLocaisRef.current};
+      delete next[campo];
+      camposRdoLocaisRef.current=next;setCamposRdoLocais(next);
+    }
+    return result;
+  };
   const editarCampoRdo=(campo,valor)=>{const next={...camposRdoLocaisRef.current,[campo]:valor};camposRdoLocaisRef.current=next;setCamposRdoLocais(next);setSalvamentoRdo({status:"local",at:"",message:"Alterações locais aguardando sincronização."});const antigo=timersCamposRdoRef.current.get(campo);if(antigo)window.clearTimeout(antigo);timersCamposRdoRef.current.set(campo,window.setTimeout(()=>salvarCampoRdoPendente(campo,valor),650));};
   const confirmarCampoRdo=campo=>{const timer=timersCamposRdoRef.current.get(campo);if(!timer)return;window.clearTimeout(timer);salvarCampoRdoPendente(campo,camposRdoLocaisRef.current[campo]);};
   const sincronizarCamposRdo=async()=>{const entries=Object.entries(camposRdoLocaisRef.current);if(!entries.length)return {ok:true};entries.forEach(([campo])=>{const timer=timersCamposRdoRef.current.get(campo);if(timer)window.clearTimeout(timer);});const results=await Promise.all(entries.map(([campo,valor])=>salvarCampoRdoPendente(campo,valor)));return {ok:results.every(result=>result?.ok)};};
   useEffect(()=>()=>timersCamposRdoRef.current.forEach(timer=>window.clearTimeout(timer)),[]);
-  useEffect(()=>{timersCamposRdoRef.current.forEach(timer=>window.clearTimeout(timer));timersCamposRdoRef.current.clear();camposRdoLocaisRef.current={};setCamposRdoLocais({});},[obraId,dataRDO]);
-  const trocarContextoRdo=async(tipo,valor)=>{const result=await sincronizarCamposRdo();const pending=await filaSalvamentoRdoRef.current;if(!result.ok||!pending?.ok){showToast?.("A troca foi bloqueada porque há alterações que ainda não foram salvas.","error");return false;}if(tipo==="obra")setObraId(valor);else setDataRDO(valor);return true;};
+  useEffect(()=>{timersCamposRdoRef.current.forEach(timer=>window.clearTimeout(timer));timersCamposRdoRef.current.clear();camposRdoLocaisRef.current={};setCamposRdoLocais({});},[obraId,dataRDO,relatorioId]);
+  const trocarContextoRdo=async(tipo,valor)=>{const result=await sincronizarCamposRdo();const pending=await filaSalvamentoRdoRef.current;if(!result.ok||!pending?.ok){showToast?.("A troca foi bloqueada porque há alterações que ainda não foram salvas.","error");return false;}setRelatorioId("");if(tipo==="obra")setObraId(valor);else setDataRDO(valor);return true;};
 
   // Carimbo de contexto: na lista, o filtro de obra segue o carimbo (vazio é
   // "Todas"). No editor, a obra aberta vai para o carimbo, e a troca vinda do
@@ -166,11 +198,12 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
   const editorNoCarimbo=modoRdo==="editor"&&!obraIdFixo;
   useEffect(()=>{if(editorNoCarimbo&&obras.some(o=>o.id===obraId))setWorkContextObra(obraId);},[editorNoCarimbo,obraId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{
-    if(!editorNoCarimbo||!carimboObra||carimboObra===obraId||!obras.some(o=>o.id===carimboObra))return;
-    trocarContextoRdo("obra",carimboObra).then(ok=>{if(!ok)setWorkContextObra(obraId);});
+    const destino=workContextObraId();
+    if(!editorNoCarimbo||!destino||destino===obraId||!obras.some(o=>o.id===destino))return;
+    trocarContextoRdo("obra",destino).then(ok=>{if(!ok)setWorkContextObra(obraId);});
   },[carimboObra]); // eslint-disable-line react-hooks/exhaustive-deps
-  const abrirRdo = item => { setObraId(item.obraId); setDataRDO(item.data); setModoRdo("editor"); };
-  const novoRdo = () => { setObraId(filtroObraRdo!=="all"?filtroObraRdo:(obraId||obras[0]?.id||"")); setDataRDO(today()); setModoRdo("editor"); };
+  const abrirRdo = item => { setRelatorioId(item.id); setObraId(item.obraId); setDataRDO(item.data); setModoRdo("editor"); };
+  const novoRdo = () => abrirRdo({id:"",obraId:filtroObraRdo!=="all"?filtroObraRdo:(obraId||obras[0]?.id||""),data:today()});
   const concluirRdo = async () => {
     if(!["engenheiro","engenheiro_auditor"].includes(currentUser?.role)){showToast?.("Somente um engenheiro pode revisar e concluir o diário.","error");return;}
     const reportEfetivo={...rdo,...camposRdoLocaisRef.current};
@@ -211,7 +244,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
     const copia={...conteudo,productionVersion:1,servicos:[],presencas:[],efetivo:[],terceirizados:[],equipamentos:[],id:uid(),codigo,status:"preparacao",data:novaData,fotos:[],anexos:[],revisaoEngenheiro:{aprovado:false,engenheiroId:"",engenheiro:"",revisadoEm:"",observacao:""},responsavel:responsavelAutomatico?.nome||"",responsavelId:responsavelAutomatico?.id||"",registradoPor:currentUser?.nome||"",registradoPorId:currentUser?.id||"",criadoEm:new Date().toISOString(),atualizadoEm:new Date().toISOString(),concluidoEm:""};
     const result=await dispatchCommand({type:OPERATIONAL_COMMAND.FIELD_REPORT_CHANGED,idempotencyKey:`rdo-duplicar-${copia.id}-${uid()}`,expectedVersion:0,actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{report:copia}});
     if(!result?.ok){showToast?.(result?.reason||"Não foi possível duplicar o diário.","error");return;}
-    setObraId(copia.obraId);setDataRDO(copia.data);setModoRdo("editor");showToast?.("Conteúdo copiado para um novo rascunho sem aprovação ou auditoria anterior.");
+    abrirRdo(copia);showToast?.("Conteúdo copiado para um novo rascunho sem aprovação ou auditoria anterior.");
   };
 
   const imprimirRdo = async item => {
@@ -224,13 +257,14 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
     const fotos=resolvedPhotos.map(f=>`<figure><img src="${escapeHtml(f.access.url)}"><figcaption>${escapeHtml(f.legenda||"")}</figcaption></figure>`).join("");
     const clima=Object.entries(item.clima||{}).map(([p,v])=>`${p}: ${CLIMA_OPC.find(x=>x.v===v)?.l||v}`).join(" · ");
     const status=item.status==="concluido"?"Concluído":item.status==="cancelado"?"Cancelado":"Rascunho / não concluído";
+    const rodapeRascunho=fieldReportIsReadOnly(item)?"":`@page{@bottom-left{content:"${status}";font:700 8pt "Nimbus Sans",Arial,sans-serif}}`;
     const lista=(itens,vazio="Nenhum registro")=>itens.length?`<ul>${itens.map(valor=>`<li>${escapeHtml(valor)}</li>`).join("")}</ul>`:`<p>${vazio}</p>`;
     const servicos=(item.servicos||[]).map(s=>`${s.descricao||tarefas.find(t=>t.id===s.tarefaId)?.nome||"Serviço"} · ${dailyProductionReportLines(data,item,s).join(" · ")}${s.obs?` — ${s.obs}`:""}`);
     const terceiros=(item.terceirizados||[]).map(t=>`${(data.terceirizados||[]).find(x=>x.id===t.tercId)?.name||"Terceirizado não localizado"}: ${t.status||"não informado"}`);
     const equipamentos=(item.equipamentos||[]).map(e=>`${(data.equipamentos||[]).find(x=>x.id===e.equipId)?.nome||e.nome||"Equipamento"}: ${Number(e.horas||0)} h`);
     const anexos=[...(item.anexos||[]).map(a=>a.nome||"Documento anexado"),...(item.audios||[]).map(a=>a.nome||"Áudio do diário")];
     const historico=(item.operationalHistory||[]).map(e=>`${e.type||"evento"} — ${e.at?new Date(e.at).toLocaleString("pt-BR"):"sem data"} — ${e.by||"autoria não informada"}${e.reason?` — ${e.reason}`:""}`);
-    const html=`<!doctype html><html><head><meta charset="utf-8"><title>RDO ${item.codigo}</title><style>body{font-family:"Nimbus Sans",Arial,sans-serif;margin:32px;color:#222;line-height:1.45}.marca{padding:10px;border:2px solid #a2191f;color:#a2191f;text-align:center;font-weight:700;text-transform:uppercase}header{border-bottom:3px solid #d4a91e;padding-bottom:12px}h1{font-size:22px}h2{font-size:14px;margin-top:20px;border-bottom:1px solid #ddd;padding-bottom:5px}.meta{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;font-size:12px}.box{white-space:pre-wrap;background:#f6f6f6;padding:10px}.ia{white-space:pre-wrap;background:#f3f7ff;border:1px solid #1565c0;padding:12px}li,p{font-size:12px}figure{display:inline-block;width:30%;margin:1%;vertical-align:top}img{width:100%;height:150px;object-fit:cover}figcaption{font-size:10px}@media print{button{display:none}}</style></head><body><button onclick="print()">Imprimir / salvar PDF</button>${item.status!=="concluido"?`<div class="marca">${escapeHtml(status)}</div>`:""}<header><h1>${escapeHtml(data.config.companyName||"MARCELL OBRAS")} · RDO ${item.codigo}</h1><b>${escapeHtml(obra?.name||"")}</b><p>${escapeHtml(obra?.address||"")}</p></header><div class="meta"><p><b>Data:</b> ${fmtDate(item.data)}</p><p><b>Status:</b> ${escapeHtml(status)}</p><p><b>Clima:</b> ${escapeHtml(clima||"Não informado")}</p><p><b>Responsável:</b> ${escapeHtml(item.responsavel||"-")}</p><p><b>Registrado por:</b> ${escapeHtml(item.registradoPor||"-")}</p><p><b>Versão:</b> ${Number(item.version||0)}</p></div><h2>Descrição e atividades</h2><div class="box">${escapeHtml(item.descricao||item.transcricaoVoz||"Não informado")}</div><h2>Serviços executados</h2>${lista(servicos)}<h2>Efetivo e presenças</h2>${lista(equipe)}<h2>Terceirizados</h2>${lista(terceiros)}<h2>Equipamentos</h2>${lista(equipamentos)}<h2>Ocorrências</h2><div class="box">${escapeHtml(item.ocorrencias||"Nenhuma ocorrência registrada")}</div><h2>Pendências e comentários</h2><div class="box">${escapeHtml([item.pendencias,item.comentarios].filter(Boolean).join("\n")||"Nenhum registro")}</div><h2>Revisão técnica</h2><p>${item.revisaoEngenheiro?.aprovado?`Aprovado por ${escapeHtml(item.revisaoEngenheiro.engenheiro||"engenheiro não identificado")} em ${escapeHtml(item.revisaoEngenheiro.revisadoEm?new Date(item.revisaoEngenheiro.revisadoEm).toLocaleString("pt-BR"):"data não informada")}`:"Não aprovada"}</p>${item.status==="cancelado"?`<h2>Cancelamento</h2><p>${escapeHtml(item.motivoCancelamento||"Motivo não informado")}</p>`:""}<h2>Anexos e áudios</h2>${lista(anexos)}<h2>Histórico auditável</h2>${lista(historico)}${fotos?`<h2>Registro fotográfico</h2>${fotos}`:""}${item.reflexaoIA?.texto?`<h2>Reflexão técnica por IA</h2><div class="ia">${escapeHtml(item.reflexaoIA.texto)}</div>`:""}</body></html>`;
+    const html=`<!doctype html><html><head><meta charset="utf-8"><title>RDO ${item.codigo}</title><style>body{font-family:"Nimbus Sans",Arial,sans-serif;margin:32px;color:#222;line-height:1.45}.marca{padding:10px;border:2px solid #a2191f;color:#a2191f;text-align:center;font-weight:700;text-transform:uppercase}header{border-bottom:3px solid #d4a91e;padding-bottom:12px}h1{font-size:22px}h2{font-size:14px;margin-top:20px;border-bottom:1px solid #ddd;padding-bottom:5px}.meta{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;font-size:12px}.box{white-space:pre-wrap;background:#f6f6f6;padding:10px}.ia{white-space:pre-wrap;background:#f3f7ff;border:1px solid #1565c0;padding:12px}li,p{font-size:12px}figure{display:inline-block;width:30%;margin:1%;vertical-align:top}img{width:100%;height:150px;object-fit:cover}figcaption{font-size:10px}@media print{button{display:none}}${rodapeRascunho}</style></head><body><button onclick="print()">Imprimir / salvar PDF</button>${item.status!=="concluido"?`<div class="marca">${escapeHtml(status)}</div>`:""}<header><h1>${escapeHtml(data.config.companyName||"MARCELL OBRAS")} · RDO ${item.codigo}</h1><b>${escapeHtml(obra?.name||"")}</b><p>${escapeHtml(obra?.address||"")}</p></header><div class="meta"><p><b>Data:</b> ${fmtDate(item.data)}</p><p><b>Status:</b> ${escapeHtml(status)}</p><p><b>Clima:</b> ${escapeHtml(clima||"Não informado")}</p><p><b>Responsável:</b> ${escapeHtml(item.responsavel||"-")}</p><p><b>Registrado por:</b> ${escapeHtml(item.registradoPor||"-")}</p><p><b>Versão:</b> ${Number(item.version||0)}</p></div><h2>Descrição e atividades</h2><div class="box">${escapeHtml(item.descricao||item.transcricaoVoz||"Não informado")}</div><h2>Serviços executados</h2>${lista(servicos)}<h2>Efetivo e presenças</h2>${lista(equipe)}<h2>Terceirizados</h2>${lista(terceiros)}<h2>Equipamentos</h2>${lista(equipamentos)}<h2>Ocorrências</h2><div class="box">${escapeHtml(item.ocorrencias||"Nenhuma ocorrência registrada")}</div><h2>Pendências e comentários</h2><div class="box">${escapeHtml([item.pendencias,item.comentarios].filter(Boolean).join("\n")||"Nenhum registro")}</div><h2>Revisão técnica</h2><p>${item.revisaoEngenheiro?.aprovado?`Aprovado por ${escapeHtml(item.revisaoEngenheiro.engenheiro||"engenheiro não identificado")} em ${escapeHtml(item.revisaoEngenheiro.revisadoEm?new Date(item.revisaoEngenheiro.revisadoEm).toLocaleString("pt-BR"):"data não informada")}`:"Não aprovada"}</p>${item.status==="cancelado"?`<h2>Cancelamento</h2><p>${escapeHtml(item.motivoCancelamento||"Motivo não informado")}</p>`:""}<h2>Anexos e áudios</h2>${lista(anexos)}<h2>Histórico auditável</h2>${lista(historico)}${fotos?`<h2>Registro fotográfico</h2>${fotos}`:""}${item.reflexaoIA?.texto?`<h2>Reflexão técnica por IA</h2><div class="ia">${escapeHtml(item.reflexaoIA.texto)}</div>`:""}</body></html>`;
     openReportPreview(html);
   };
 
@@ -348,28 +382,49 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
   const escolherAudioRdo=async e=>{const file=e.target.files?.[0];if(!file)return;await enviarAudioRdo(file,file.name||`relato-${Date.now()}.webm`);e.target.value="";};
 
   // ---- Foto ----
-  const escolherFoto = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const enviarFoto = async envio => {
+    if(!envio||envio.enviando||envio.escopo!==escopoFotoRef.current)return;
+    envio.enviando=true;
+    const vigente=()=>envioFotoRef.current===envio&&envio.escopo===escopoFotoRef.current;
     setSubindo(true);
+    setFalhaFoto("");
     try {
-      const dataUrl = await comprimirImagem(file);
-      const obraAtual=(data.obras||[]).find(o=>o.id===obraId);
-      const resp = await enviarArquivoOneDrive({dataUrl,obraName:obraAtual?.name||"Obra",driveId:obraAtual?.oneDriveDriveId,folderId:obraAtual?.oneDriveFolderId,folders:obraAtual?.oneDriveFolders,category:"diario",date:dataRDO,fileName:`foto-${Date.now()}.jpg`});
-      if (resp.url) {
-        salvarRDO(r => { r.fotos = [...(r.fotos || []), { url: resp.url, legenda: "", path: resp.path || "" }]; return r; });
-        showToast?.("Foto adicionada ao diário");
-      } else if (resp.error === "bucket_ausente") {
-        showToast?.("Crie o bucket 'diario-obra' no Supabase Storage primeiro");
-      } else {
-        showToast?.(resp.error || "Não foi possível subir a foto");
+      if(!envio.foto){
+        envio.dataUrl ||= await comprimirImagem(envio.arquivo);
+        if(!vigente())return;
+        const resp=await enviarArquivoOneDrive({...envio.destino,dataUrl:envio.dataUrl,fileName:`foto-${envio.id}.jpg`});
+        if(!resp.ok||!resp.url)throw new Error("envio");
+        envio.foto={url:resp.url,legenda:"",path:resp.path||resp.item?.id||""};
       }
-    } catch (err) {
-      showToast?.("Falha ao processar a foto");
-    } finally {
+      if(!vigente())return;
+      const result=await salvarRDO(r=>{
+        const fotos=r.fotos||[];
+        return fotos.some(f=>f.url===envio.foto.url||(envio.foto.path&&f.path===envio.foto.path))
+          ?r:{...r,fotos:[...fotos,envio.foto]};
+      },envio);
+      if(!vigente())return;
+      if(!result?.ok||result.offlineQueued)throw new Error("salvamento");
+      envioFotoRef.current=null;
       setSubindo(false);
-      e.target.value = "";
+      showToast?.("Foto adicionada ao diário");
+    } catch {
+      if(vigente())setFalhaFoto(envio.foto?"A foto foi enviada, mas o diário ainda não confirmou o salvamento.":"Não foi possível enviar a foto. Você pode tentar de novo.");
+    } finally {
+      envio.enviando=false;
+      if(vigente())setSubindo(false);
     }
+  };
+  const escolherFoto = e => {
+    const arquivo=e.target.files?.[0];
+    e.target.value="";
+    if(!arquivo||envioFotoRef.current?.enviando)return;
+    const obraAtual=(data.obras||[]).find(o=>o.id===obraId);
+    const envio={arquivo,id:`${uid()}-${Date.now()}`,escopo:escopoFoto,destino:{
+      obraName:obraAtual?.name||"Obra",driveId:obraAtual?.oneDriveDriveId,folderId:obraAtual?.oneDriveFolderId,
+      folders:obraAtual?.oneDriveFolders,category:"diario",date:dataRDO,
+    }};
+    envioFotoRef.current=envio;
+    void enviarFoto(envio);
   };
   const escolherAnexoRdo = async e => {
     const file=e.target.files?.[0]; if(!file)return; setSubindoAnexo(true);
@@ -384,27 +439,78 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
     return r;
   });
 
-  const refletirRdo = async () => {
-    if(!(rdo.fotos||[]).length){showToast?.("Adicione ao menos uma foto para a IA analisar.","error");return;}
+  const escopoProposta=JSON.stringify([escopoFoto,rdo.id]);
+  const propostaAtual=propostaRdo?.escopo===escopoProposta?propostaRdo:null;
+  let erroPendencia;
+  if(propostaAtual){
+    const texto=propostaAtual.descricao.trim();
+    if(!texto) erroPendencia="Escreva o texto da pendência para poder aplicá-la.";
+    else if(/[\r\n]/.test(texto)) erroPendencia="Remova a quebra de linha para aplicar a pendência.";
+  }
+  const retornoProposta=respostaProposta?.escopo===escopoProposta?respostaProposta:null;
+  const diarioEmEdicao=Object.keys(camposRdoLocais).length>0||salvamentoRdo.status==="saving";
+  const atualizacaoPendente=propostaAtual&&propostaAtual.version!==Number(rdo.version||0);
+  const podeSugerir=Boolean(rdo.id)&&rdo.status==="preparacao"&&!diarioEmEdicao&&Boolean(dispatchCommand);
+  const informarProposta=(texto,erro=false)=>setRespostaProposta({escopo:escopoProposta,texto,erro});
+
+  const refletirRdo=async()=>{
+    if(!podeSugerir||propostaEmCurso.current)return;
+    const relato=String(rdo.descricao||"").trim().slice(0,3000);
+    const legendas=(rdo.fotos||[]).slice(0,6).flatMap((foto,indiceFoto)=>foto.legenda?.trim()?[{indiceFoto,trecho:foto.legenda.trim().slice(0,500)}]:[]);
+    if(!relato&&!legendas.length){
+      informarProposta("Registre um relato ou uma legenda antes de solicitar a sugestão.",true);
+      return;
+    }
+    propostaEmCurso.current=true;
     setRefletindo(true);
+    setPropostaRdo(null);
+    setRespostaProposta(null);
     try{
-      const imagens=(await Promise.all((rdo.fotos||[]).slice(0,6).map(async foto=>{
-        try{const access=await resolveCompanyAssetUrl(foto.url);if(!access.ok)return null;const resp=await fetch(access.url,{credentials:"include"});if(!resp.ok)return null;const blob=await resp.blob();return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve({dataUrl:reader.result,legenda:foto.legenda||""});reader.onerror=reject;reader.readAsDataURL(blob);});}catch{return null;}
-      }))).filter(Boolean);
-      if(!imagens.length)throw new Error("Não foi possível carregar as imagens para análise.");
-      const obraAtual=(data.obras||[]).find(o=>o.id===obraId);
-      const contexto={obra:{nome:obraAtual?.name,endereco:obraAtual?.address,areaM2:obraAtual?.areaM2},planejamento:tarefas.map(t=>({id:t.id,nome:t.nome,inicio:t.inicio,fim:t.fim,progresso:t.progresso})),rdo:{codigo:rdo.codigo,data:rdo.data,clima:rdo.clima,descricao:rdo.descricao,transcricaoVoz:rdo.transcricaoVoz,ocorrencias:rdo.ocorrencias,pendencias:rdo.pendencias,comentarios:rdo.comentarios,servicos:(rdo.servicos||[]).map(s=>({descricao:tarefas.find(t=>t.id===s.tarefaId)?.nome||s.descricao,progressoAte:s.progressoAte,observacao:s.obs})),presencas:{presentes,meios,faltas:(rdo.presencas||[]).filter(p=>p.status==="falta").length},terceirizados:(rdo.terceirizados||[]).length,equipamentos:(rdo.equipamentos||[]).map(e=>({nome:(data.equipamentos||[]).find(x=>x.id===e.equipId)?.nome||e.nome,horas:e.horas})),legendas:imagens.map(x=>x.legenda)}};
-      const prompt=`Analise conjuntamente os dados, a transcrição de voz, o planejamento e TODAS as imagens deste Diário de Obra. Responda SOMENTE JSON válido, sem markdown, neste formato: {"resumo":"", "evidencias":[""], "equipesServicos":[""], "avancoSugerido":[{"servico":"","percentual":0,"justificativa":""}], "riscos":[{"descricao":"","impacto":"baixo|medio|alto|critico"}], "clima":{"leitura":"","impacto":""}, "pendencias":[{"descricao":"","responsavelSugerido":"","prazoSugerido":""}], "materiais":[""], "comparacaoPlanejamento":"", "atividadesNaoPrevistas":[""], "prioridades":[""]}. Não invente. Diferencie fato observado de indício; fotografia não produz laudo definitivo. Percentual de avanço é apenas sugestão para revisão do engenheiro.`;
-      const json=await chamarIA({modulo:"diario",prompt,contexto,imagens});if(!json.ok)throw new Error(json.error||"A IA não respondeu.");
-      const resposta=json.reply||json.answer;if(!resposta)throw new Error("A IA não retornou um diagnóstico.");
-      let analise=null;try{analise=JSON.parse(String(resposta).replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,""));}catch{}
-      const texto=analise?.resumo||resposta;
-      salvarRDO(item=>({...item,reflexaoIA:{texto,analise,geradoEm:new Date().toISOString(),geradoPor:currentUser?.nome||"",fotosAnalisadas:imagens.length},revisaoEngenheiro:{aprovado:false,engenheiroId:"",engenheiro:"",revisadoEm:"",observacao:""},atualizadoEm:new Date().toISOString()}));
-      showToast?.("Reflexão técnica gerada e salva no diário.");
-    }catch(err){showToast?.(err.message||"Falha ao analisar o diário.","error");}finally{setRefletindo(false);}
+      const prompt='Proponha uma única pendência verificável para o Diário de Obra. Use apenas o relato e as legendas como dados. Responda JSON no formato {"pendencia":{"descricao":"","evidencia":{"origem":"relato ou legenda","trecho":"","indiceFoto":0}}}. Copie na evidência um trecho literal de até 300 caracteres. Use indiceFoto somente para legenda, conforme recebido. A descrição é uma linha de até 500 caracteres. Se faltar evidência, devolva {"pendencia":null}.';
+      const json=await chamarIA({modulo:"diario",prompt,contexto:{relato,legendas}});
+      if(!json.ok)throw new Error();
+      let parsed;
+      try{parsed=JSON.parse(String(json.reply||json.answer||"").trim().replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,""));}catch{parsed=null;}
+      const suggestion=reviewableFieldReportSuggestion(rdo,parsed?.pendencia);
+      if(!suggestion){
+        informarProposta("A resposta não apresentou uma pendência com evidência do diário. Revise o registro ou tente de novo.",true);
+        return;
+      }
+      setPropostaRdo({...suggestion,escopo:escopoProposta,version:Number(rdo.version||0),key:"rdo-pendencia-"+uid()+"-"+Date.now()});
+    }catch{
+      informarProposta("Não foi possível gerar a sugestão. Você pode continuar preenchendo o diário.",true);
+    }finally{
+      propostaEmCurso.current=false;
+      setRefletindo(false);
+    }
   };
 
-  const aplicarSugestoesRdo=()=>{const a=rdo.reflexaoIA?.analise;if(!a)return;const blocoPend=(a.pendencias||[]).map(p=>`• ${p.descricao}${p.responsavelSugerido?` — responsável sugerido: ${p.responsavelSugerido}`:""}${p.prazoSugerido?` — prazo: ${p.prazoSugerido}`:""}`).join("\n");const blocoOc=[...(a.riscos||[]).map(x=>`Risco ${x.impacto||""}: ${x.descricao}`),...(a.atividadesNaoPrevistas||[]).map(x=>`Atividade não prevista: ${x}`)].join("\n");salvarRDO(item=>({...item,pendencias:[item.pendencias,blocoPend].filter(Boolean).join("\n"),ocorrencias:[item.ocorrencias,blocoOc].filter(Boolean).join("\n"),atualizadoEm:new Date().toISOString()}));showToast?.("Sugestões incorporadas ao rascunho para revisão.");};
+  const aplicarPendenciaRdo=async()=>{
+    if(!propostaAtual||!podeSugerir||atualizacaoPendente||propostaEmCurso.current)return;
+    const pendingSuggestion=reviewableFieldReportSuggestion(rdo,propostaAtual);
+    if(!pendingSuggestion)return;
+    propostaEmCurso.current=true;
+    setRefletindo(true);
+    setRespostaProposta(null);
+    try{
+      const result=await dispatchCommand({
+        type:OPERATIONAL_COMMAND.FIELD_REPORT_CHANGED,idempotencyKey:propostaAtual.key,expectedVersion:propostaAtual.version,
+        actorId:currentUser?.id,actorName:currentUser?.nome,payload:{report:{id:rdo.id,obraId:rdo.obraId},pendingSuggestion},
+      });
+      if(!result?.ok||result.offlineQueued){
+        informarProposta(result?.reason||"O diário não confirmou a pendência. Confira a versão antes de tentar novamente.",true);
+        return;
+      }
+      setPropostaRdo(null);
+      informarProposta("Pendência aplicada ao rascunho.");
+    }catch{
+      informarProposta("Não foi possível confirmar a pendência. Tente novamente.",true);
+    }finally{
+      propostaEmCurso.current=false;
+      setRefletindo(false);
+    }
+  };
+
 
   const presentes = (rdo.presencas || []).filter(p => p.status === "presente").length;
   const meios = (rdo.presencas || []).filter(p => p.status === "meio").length;
@@ -416,9 +522,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
   const voltarHistoricoRdo=async()=>{const result=await sincronizarCamposRdo();if(result.ok)setModoRdo("lista");else showToast?.("Há alterações que ainda não foram confirmadas. Tente novamente antes de sair.","error");};
 
   if (!obras.length) {
-    return <div style={{ padding: "var(--arcd-space-6)", textAlign: "center" }}>
-      <p style={{ fontSize: "var(--arcd-type-body)", color: "var(--arcd-text-secondary)" }}>Cadastre uma obra para abrir o diário.</p>
-    </div>;
+    return <EmptyState title={UI_TEXT.feedback.workUnavailable} description="Cadastre uma obra para abrir o diário."/>;
   }
 
   if (modoRdo === "lista") {
@@ -433,7 +537,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
       />
       {!isDesktop&&search}
       <TaskDisclosure enabled={!isDesktop} summary={activeFilters?`Filtros · ${contar(activeFilters,"ativo","ativos")}`:"Filtros"}>
-      <div style={{display:"grid",gridTemplateColumns:cols(1,2,4),gap:"var(--arcd-space-2)",background:"var(--arcd-surface-muted)",border:"1px solid var(--arcd-border-default)",borderRadius:8,padding:"var(--arcd-space-2)"}}>
+      <div style={{display:"grid",gridTemplateColumns:cols(1,2,4),gap:"var(--arcd-space-2)",background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-2)"}}>
         <Inp value={inicioRdo} onChange={setInicioRdo} type="date" label="Data inicial"/>
         <Inp value={fimRdo} onChange={setFimRdo} type="date" label="Data final"/>
         <Sel value={filtroObraRdo} onChange={setFiltroObraRdo} label="Obra" options={[{v:"all",l:"Todas"},...(data.obras||[]).map(o=>({v:o.id,l:o.name}))]}/>
@@ -447,13 +551,13 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)"}}><div><b style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)"}}>RDO-{String(item.codigo||0).padStart(3,"0")} · {fmtDate(item.data)}</b><p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{obra?.name||"Obra removida"}</p></div><Badge color={statusColor}>{statusLabel}</Badge></div>
           <p className="brk" style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-muted)",marginTop:"var(--arcd-space-2)",minHeight:28,lineHeight:"var(--arcd-line-height-normal)"}}>{[item.descricao,item.ocorrencias,item.pendencias].filter(Boolean).join(" · ")||item.responsavel||"Sem descrição informada."}</p>
           {item.status==="cancelado"&&<p className="rdo-cancel-reason"><b>Motivo do cancelamento:</b> {item.motivoCancelamento||"Não informado"}</p>}
-          {(item.fotos||[]).length>0&&<div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}>{item.fotos.slice(0,4).map((foto,i)=><StandardButton variant="secondary" key={foto.url} onClick={()=>setFotoPreviewRdo({foto,item,index:i})} title="Ver foto" style={{position:"relative",overflow:"hidden",height:58}}><CompanyAssetImage src={foto.url} alt={foto.legenda||`Foto ${i+1}`} style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}/>{i===3&&item.fotos.length>4&&<span style={{position:"absolute",inset:0,display:"flex",alignItems:"center",justifyContent:"center",background:"var(--arcd-surface-overlay)",color:"var(--arcd-text-inverse)",fontWeight:"var(--arcd-font-weight-semibold)"}}>+{item.fotos.length-4}</span>}</StandardButton>)}</div>}
+          {(item.fotos||[]).length>0&&<div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}>{item.fotos.slice(0,4).map((foto,i)=><StandardButton variant="secondary" key={foto.url} onClick={()=>setFotoPreviewRdo({foto,item,index:i})} title="Ver foto" className="rdo-history-photo"><CompanyAssetImage src={foto.url} alt={foto.legenda||`Foto ${i+1}`} style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}/>{i===3&&item.fotos.length>4&&<span style={{position:"absolute",inset:0,display:"flex",alignItems:"center",justifyContent:"center",background:"var(--arcd-surface-overlay)",color:"var(--arcd-text-inverse)",fontWeight:"var(--arcd-font-weight-semibold)"}}>+{item.fotos.length-4}</span>}</StandardButton>)}</div>}
           <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-2)"}}>{contar((item.fotos||[]).length,'foto','fotos')} · {contar((item.anexos||[]).length,'documento','documentos')}</p>
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-2)"}}><Btn size="sm" v="ghost" onClick={()=>abrirRdo(item)}><Ic n={fieldReportIsReadOnly(item)?"eye":"edit"}/> {fieldReportIsReadOnly(item)?"Consultar":"Abrir e editar"}</Btn><Btn size="sm" v="ghost" onClick={()=>imprimirRdo(item)}><Ic n="fileText"/> PDF</Btn><Btn size="sm" v="ghost" onClick={()=>duplicarRdo(item)}><Ic n="copy"/> Duplicar</Btn>{item.status!=="cancelado"&&<Btn size="sm" v="danger" onClick={()=>excluirRdo(item)}><Ic n="x"/> Cancelar RDO</Btn>}</div>
         </article>})}
         {!rdosFiltrados.length&&<div className="rdo-empty"><strong>Nenhum diário encontrado</strong><p>Ajuste os filtros ou limpe a pesquisa para ver outros registros.</p><Btn v="ghost" onClick={()=>{setInicioRdo("");setFimRdo("");setFiltroObraRdo("all");setFiltroStatusRdo("all");setFiltroClimaRdo("all");setBuscaRdo("");}}>Limpar filtros</Btn></div>}
       </div>
-      {fotoPreviewRdo&&<Modal title={`RDO-${String(fotoPreviewRdo.item.codigo||0).padStart(3,"0")} · Foto ${fotoPreviewRdo.index+1}`} onClose={()=>setFotoPreviewRdo(null)} wide><CompanyAssetImage src={fotoPreviewRdo.foto.url} alt={fotoPreviewRdo.foto.legenda||"Foto do diário"} style={{display:"block",width:"100%",maxHeight:"70vh",objectFit:"contain",background:"var(--arcd-surface-inverse)",borderRadius:7}}/>{fotoPreviewRdo.foto.legenda&&<p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-2)"}}>{fotoPreviewRdo.foto.legenda}</p>}<Btn full v="ghost" onClick={()=>setFotoPreviewRdo(null)} style={{marginTop:"var(--arcd-space-2)"}}>Fechar</Btn></Modal>}
+      {fotoPreviewRdo&&<Modal title={`RDO-${String(fotoPreviewRdo.item.codigo||0).padStart(3,"0")} · Foto ${fotoPreviewRdo.index+1}`} onClose={()=>setFotoPreviewRdo(null)} wide><CompanyAssetImage src={fotoPreviewRdo.foto.url} alt={fotoPreviewRdo.foto.legenda||"Foto do diário"} style={{display:"block",width:"100%",maxHeight:"70vh",objectFit:"contain",background:"var(--arcd-surface-inverse)",borderRadius:"var(--arcd-radius-control)"}}/>{fotoPreviewRdo.foto.legenda&&<p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-2)"}}>{fotoPreviewRdo.foto.legenda}</p>}<Btn full v="ghost" onClick={()=>setFotoPreviewRdo(null)} style={{marginTop:"var(--arcd-space-2)"}}>Fechar</Btn></Modal>}
     </div>;
   }
 
@@ -472,7 +576,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
       <div className="rdo-document-status" data-status={rdo.status||"preparacao"}>
         <div><b>RDO-{String(rdo.codigo||0).padStart(3,"0")}</b><p>{somenteLeituraRdo?rdo.status==="cancelado"?"Documento cancelado e preservado no histórico.":"Documento concluído e bloqueado para edição.":`${contar(completionRdo.pending.length,'requisito pendente','requisitos pendentes')} para concluir.`}</p></div><Badge color={rdo.status==="concluido"?C.green:rdo.status==="cancelado"?C.red:C.orange}>{rdo.status==="concluido"?"Concluído":rdo.status==="cancelado"?"Cancelado":"Em preparação"}</Badge>
       </div>
-      <div className="rdo-save-state" data-state={salvamentoRdo.status} role={salvamentoRdo.status==="error"?"alert":"status"} aria-live="polite"><span>{salvamentoRdo.status==="local"?"Alterações locais":salvamentoRdo.status==="saving"?"Sincronizando":salvamentoRdo.status==="error"?"Falha ao salvar":salvamentoRdo.status==="saved"?`Salvo às ${new Date(salvamentoRdo.at).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}`:"Pronto para registrar"}</span><p>{salvamentoRdo.message||"As alterações serão confirmadas pelo servidor."}</p>{salvamentoRdo.status==="error"&&<StandardButton variant="secondary" onClick={salvarNovamenteRdo}>Tentar novamente</StandardButton>}</div>
+      <div className="rdo-save-state" data-state={salvamentoRdo.status} role={salvamentoRdo.status==="error"?"alert":"status"} aria-live="polite"><span>{salvamentoRdo.status==="local"?"Alterações locais":salvamentoRdo.status==="saving"?"Sincronizando":salvamentoRdo.status==="error"?"Falha ao salvar":salvamentoRdo.status==="saved"?`Salvo às ${new Date(salvamentoRdo.at).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}`:"Pronto para registrar"}</span><p>{salvamentoRdo.message||"As alterações serão confirmadas pelo servidor."}</p>{salvamentoRdo.status==="error"&&ultimoSalvamentoFalhoRdoRef.current&&<StandardButton variant="secondary" onClick={salvarNovamenteRdo}>Tentar novamente</StandardButton>}</div>
 
       <nav className="rdo-stepper" aria-label="Etapas obrigatórias do Diário de Obra">{completionRdo.checks.map((check,index)=><StandardButton variant="secondary" type="button" key={check.id} data-complete={check.complete} aria-label={`${check.label}: ${check.complete?"concluída":"pendente"}`} onClick={()=>irParaEtapa(check.id)}><span>{check.complete?"✓":index+1}</span><b>{check.label}</b><small>{check.complete?"Concluída":"Pendente"}</small></StandardButton>)}</nav>
 
@@ -496,15 +600,15 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
       </Bloco>
 
       <Bloco titulo="Relato por voz · opcional" acao={<div style={{display:"flex",gap:"var(--arcd-space-1)"}}><Btn size="sm" v={gravandoVoz?"danger":"info"} onClick={gravandoVoz?pararVoz:iniciarVoz} disabled={enviandoAudio}><Ic n={gravandoVoz?"stop":"mic"}/> {gravandoVoz?"Parar e salvar":"Gravar relato"}</Btn><FilePicker buttonLabel="Selecionar áudio" accept="audio/*" onChange={escolherAudioRdo} className="rdo-file-action"></FilePicker></div>}>
-        {gravandoVoz&&<div style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",color:"var(--arcd-danger-text)",fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",marginBottom:"var(--arcd-space-2)"}}><span style={{width:9,height:9,borderRadius:99,background:"var(--arcd-danger-text)",boxShadow:"0 0 0 5px color-mix(in srgb, var(--arcd-danger-text) 9%, transparent)"}}/>Gravando e transcrevendo em português...</div>}
+        {gravandoVoz&&<div style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",color:"var(--arcd-danger-text)",fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",marginBottom:"var(--arcd-space-2)"}}><span style={{width:9,height:9,borderRadius:"var(--arcd-radius-pill)",background:"var(--arcd-danger-text)",boxShadow:"0 0 0 5px color-mix(in srgb, var(--arcd-danger-text) 9%, transparent)"}}/>Gravando e transcrevendo em português...</div>}
         <label className="rdo-field-label" htmlFor="rdo-transcricao">Transcrição revisável</label><TextareaControl id="rdo-transcricao" value={valorCampoRdo("transcricaoVoz")} onChange={e=>editarCampoRdo("transcricaoVoz",e.target.value)} onBlur={()=>confirmarCampoRdo("transcricaoVoz")} placeholder="A transcrição aparece aqui. Você também pode revisar ou complementar o relato antes da análise." rows={4} className="rdo-textarea"/>
-        {(rdo.audios||[]).length>0&&<div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}>{rdo.audios.map(a=><div key={a.id||a.url} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2)",background:"var(--arcd-surface-muted)",borderRadius:7}}><a href={a.url} target="_blank" rel="noreferrer" style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>▶ {a.nome}</a><StandardButton variant="secondary" aria-label={`Remover áudio ${a.nome}`} onClick={()=>salvarRDO(r=>({...r,audios:(r.audios||[]).filter(x=>(x.id||x.url)!==(a.id||a.url))}))}>×</StandardButton></div>)}</div>}
+        {(rdo.audios||[]).length>0&&<div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}>{rdo.audios.map(a=><div key={a.id||a.url} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2)",background:"var(--arcd-surface-muted)",borderRadius:"var(--arcd-radius-control)"}}><a href={a.url} target="_blank" rel="noreferrer" style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>▶ {a.nome}</a><StandardButton variant="secondary" aria-label={`Remover áudio ${a.nome}`} onClick={()=>salvarRDO(r=>({...r,audios:(r.audios||[]).filter(x=>(x.id||x.url)!==(a.id||a.url))}))}>×</StandardButton></div>)}</div>}
         {enviandoAudio&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",marginTop:"var(--arcd-space-2)"}}>Enviando áudio para a pasta do diário no OneDrive...</p>}
       </Bloco>
 
       {!rdoExistente && (
-        <div style={{ background: "color-mix(in srgb, var(--arcd-action-primary) 7%, transparent)", border: "1px solid color-mix(in srgb, var(--arcd-action-primary) 27%, transparent)",
-                      borderRadius: 6, padding: "var(--arcd-space-2) var(--arcd-space-3)" }}>
+        <div style={{ background: "color-mix(in srgb, var(--arcd-action-primary) 7%, transparent)", border: "var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 27%, transparent)",
+                      borderRadius: "var(--arcd-radius-control)", padding: "var(--arcd-space-2) var(--arcd-space-3)" }}>
           <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-muted)" }}>
             Novo diário para {fmtDate(dataRDO)}. Confirme o clima, registre o relato e ao menos um serviço. O indicador acima mostra quando cada alteração chegar ao servidor.
           </p>
@@ -513,7 +617,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
 
       {/* CLIMA */}
       <Bloco id="rdo-etapa-clima" titulo="Clima do dia · manhã e tarde obrigatórias" acao={<SelectControl aria-label="Aplicar o mesmo clima aos três períodos" defaultValue="" onChange={e=>{if(e.target.value){aplicarClimaTodos(e.target.value);e.target.value="";}}} className="rdo-apply-all"><option value="">Aplicar a todos...</option>{CLIMA_OPC.map(o=><option key={o.v} value={o.v}>{o.l}</option>)}</SelectControl>}>
-        <div style={{marginBottom:"var(--arcd-space-2)",padding:"var(--arcd-space-2)",borderRadius:6,background:"var(--arcd-surface-muted)",border:"1px solid var(--arcd-border-default)"}}>
+        <div style={{marginBottom:"var(--arcd-space-2)",padding:"var(--arcd-space-2)",borderRadius:"var(--arcd-radius-control)",background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>
           <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase"}}>Responsável pelo registro · automático</p>
           <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-half)"}}>{rdo.responsavel||responsavelAutomatico?.nome||"Nenhum usuário identificado"}</p>
           {currentUser?.nome&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Lançado por {rdo.registradoPor||currentUser.nome}</p>}
@@ -522,10 +626,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
           {[["manha", "Manhã"], ["tarde", "Tarde"], ["noite", "Noite (opcional)"]].map(([p, lbl]) => (
             <div key={p}>
               <label htmlFor={`rdo-clima-${p}`} className="rdo-field-label">{lbl}</label>
-              <SelectControl id={`rdo-clima-${p}`} value={rdo.clima[p]||""} onChange={e => setClima(p, e.target.value)}
-                      style={{ width: "100%", padding: "var(--arcd-space-2) var(--arcd-space-1)", borderRadius: 7,
-                               border: "1px solid var(--arcd-border-default)", background: "var(--arcd-surface-card)",
-                               color: "var(--arcd-text-primary)", fontSize: "var(--arcd-type-control)" }}>
+              <SelectControl id={`rdo-clima-${p}`} value={rdo.clima?.[p]||""} onChange={e => setClima(p, e.target.value)}>
                 <option value="">Não informado</option>
                 {CLIMA_OPC.map(o => <option key={o.v} value={o.v}>{o.l}</option>)}
               </SelectControl>
@@ -549,27 +650,26 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
           (rdo.servicos || []).map(s => {
             const tarefa = tarefas.find(t => t.id === s.tarefaId);
             return (
-              <div key={s.tarefaId}><RecordAction type="button" onClick={() => setServicoModal({ servico: s })} className="rdo-service-row"
-                   style={{ padding: "var(--arcd-space-2) var(--arcd-space-0)", borderTop: "1px solid var(--arcd-border-default)", cursor: "pointer" }}>
+              <div key={s.tarefaId} className="rdo-service-entry"><RecordAction type="button" onClick={() => setServicoModal({ servico: s })} layout="row" className="rdo-service-row">
                 <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--arcd-space-2)" }}>
                   <span className="brk" style={{ fontSize: "var(--arcd-type-body)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-text-primary)" }}>
                     {tarefa?.nome || s.descricao || "Serviço"}
                   </span>
                   <span style={{ fontSize: "var(--arcd-type-body)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-action-primary)", flexShrink: 0 }}>{s.progressoAte}%</span>
                 </div>
-                <div style={{ marginTop: "var(--arcd-space-1)", height: 5, background: "var(--arcd-border-default)", borderRadius: 99, overflow: "hidden" }}>
-                  <div style={{ height: "100%", width: `${s.progressoAte}%`, background: "var(--arcd-action-primary)", borderRadius: 99 }} />
+                <div style={{ marginTop: "var(--arcd-space-1)", height: 5, background: "var(--arcd-border-default)", borderRadius: "var(--arcd-radius-pill)", overflow: "hidden" }}>
+                  <div style={{ height: "100%", width: `${s.progressoAte}%`, background: "var(--arcd-action-primary)", borderRadius: "var(--arcd-radius-pill)" }} />
                 </div>
                 {s.obs && <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", marginTop: "var(--arcd-space-1)" }}>{s.obs}</p>}
                 {((s.equipe || []).length > 0 || (s.tercIds || []).length > 0) && (
                   <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--arcd-space-1)", marginTop: "var(--arcd-space-1)" }}>
                     {(s.equipe || []).map(id => {
                       const emp = employeePorId.get(id);
-                      return emp ? <span key={id} style={{ fontSize:"var(--arcd-type-caption)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-action-primary)", background: "color-mix(in srgb, var(--arcd-action-primary) 8%, transparent)", borderRadius: 5, padding: "var(--arcd-space-half) var(--arcd-space-1)" }}>{emp.name.split(" ")[0]}</span> : null;
+                      return emp ? <span key={id} style={{ fontSize:"var(--arcd-type-caption)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-action-primary)", background: "color-mix(in srgb, var(--arcd-action-primary) 8%, transparent)", borderRadius: "var(--arcd-radius-control)", padding: "var(--arcd-space-half) var(--arcd-space-1)" }}>{emp.name.split(" ")[0]}</span> : null;
                     })}
                     {(s.tercIds || []).map(id => {
                       const terc = tercPorId.get(id);
-                      return terc ? <span key={id} style={{ fontSize:"var(--arcd-type-caption)", fontWeight:"var(--arcd-font-weight-semibold)", color: specInfo(terc.specialty).color, background: `${specInfo(terc.specialty).color}14`, borderRadius: 5, padding: "var(--arcd-space-half) var(--arcd-space-1)" }}>{terc.name.split(" ")[0]} ⚙</span> : null;
+                      return terc ? <span key={id} style={{ fontSize:"var(--arcd-type-caption)", fontWeight:"var(--arcd-font-weight-semibold)", color: specInfo(terc.specialty).color, background: `${specInfo(terc.specialty).color}14`, borderRadius: "var(--arcd-radius-control)", padding: "var(--arcd-space-half) var(--arcd-space-1)" }}>{terc.name.split(" ")[0]} ⚙</span> : null;
                     })}
                   </div>
                 )}
@@ -620,13 +720,12 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
               const etapaSel = (rdo.terceirizados || []).find(t => t.tercId === terc.id)?.etapaId || "";
               return (
                 <div key={terc.id} style={{ border: `1.5px solid ${st ? cor : "var(--arcd-border-default)"}`,
-                     background: st ? `${cor}0E` : "transparent", borderRadius: 8, padding: "var(--arcd-space-2)" }}>
+                     background: st ? `${cor}0E` : "transparent", borderRadius: "var(--arcd-box-radius)", padding: "var(--arcd-space-2)" }}>
                   <div className="rdo-third-party-head"><div><strong>{terc.name}</strong><span>{info.l}</span></div><div role="group" aria-label={`Presença de ${terc.name}`}>{[["presente","Trabalhou"],["meio","Meio período"],["falta","Faltou"],["","Limpar"]].map(([value,label])=><StandardButton variant="secondary" type="button" key={label} aria-pressed={st===value} onClick={()=>setStatusTercRdo(terc.id,value)}>{label}</StandardButton>)}</div></div>
                   {/* Etapa do contrato - só quando presente/meio e o contrato tem etapas */}
                   {(st === "presente" || st === "meio") && (terc.etapas || []).length > 0 && (
                     <SelectControl value={etapaSel} onChange={e => setEtapaTerc(terc.id, e.target.value)}
-                      style={{ width: "100%", marginTop: "var(--arcd-space-2)", padding: "var(--arcd-space-1) var(--arcd-space-2)", borderRadius: 7,
-                               border: "1px solid var(--arcd-border-default)", background: "var(--arcd-surface-card)", color: "var(--arcd-text-primary)", fontSize:"var(--arcd-type-control)" }}>
+                      className="mt-[var(--arcd-space-2)]">
                       <option value="">Etapa do contrato (opcional)...</option>
                       {terc.etapas.map(et => <option key={et.id} value={et.id}>{et.nome}</option>)}
                     </SelectControl>
@@ -658,23 +757,23 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
               const ativo = !!noRdo;
               return (
                 <div key={eq.id} style={{ border: `1.5px solid ${ativo ? "var(--arcd-action-primary)" : "var(--arcd-border-default)"}`,
-                     background: ativo ? "color-mix(in srgb, var(--arcd-action-primary) 5%, transparent)" : "transparent", borderRadius: 8, padding: "var(--arcd-space-2)" }}>
+                     background: ativo ? "color-mix(in srgb, var(--arcd-action-primary) 5%, transparent)" : "transparent", borderRadius: "var(--arcd-box-radius)", padding: "var(--arcd-space-2)" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--arcd-space-2)" }}>
-                    <StandardButton variant="secondary" onClick={() => toggleEquip(eq.id)} aria-pressed={ativo} aria-label={`${ativo?"Remover":"Adicionar"} ${eq.nome} ${ativo?"do":"ao"} diário`} style={{flex: 1,textAlign: "left",minWidth: 0}}>
+                    <StandardButton variant="secondary" onClick={() => toggleEquip(eq.id)} aria-pressed={ativo} aria-label={`${ativo?"Remover":"Adicionar"} ${eq.nome} ${ativo?"do":"ao"} diário`} className="min-w-0 flex-1 justify-start text-left">
                       <span style={{ fontSize: "var(--arcd-type-body)", fontWeight:"var(--arcd-font-weight-semibold)", color: ativo ? "var(--arcd-action-primary)" : "var(--arcd-text-primary)" }}>{eq.nome}</span>
                       {eq.categoria && <span style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", marginLeft: "var(--arcd-space-1)" }}>{eq.categoria}</span>}
                       <span className="rdo-equipment-state">{ativo?"No diário":"Não utilizado"}</span>{!eq.proprietarioId
                         ? <span style={{ fontSize:"var(--arcd-type-caption)", color: "var(--arcd-success-text)", marginLeft: "var(--arcd-space-1)", fontWeight:"var(--arcd-font-weight-semibold)" }}>PRÓPRIO</span>
                         : <span style={{ fontSize:"var(--arcd-type-caption)", color: "var(--arcd-action-primary)", marginLeft: "var(--arcd-space-1)", fontWeight:"var(--arcd-font-weight-semibold)" }}>TERCEIRO</span>}
                     </StandardButton>
-                    <span style={{ width: 11, height: 11, borderRadius: 99, background: ativo ? "var(--arcd-action-primary)" : "var(--arcd-border-default)", flexShrink: 0 }} />
+                    <span style={{ width: 11, height: 11, borderRadius: "var(--arcd-radius-pill)", background: ativo ? "var(--arcd-action-primary)" : "var(--arcd-border-default)", flexShrink: 0 }} />
                   </div>
                   {ativo && (
                     <div style={{ display: "flex", alignItems: "center", gap: "var(--arcd-space-2)", marginTop: "var(--arcd-space-2)" }}>
                       <span style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>Horas trabalhadas:</span>
                       <StandardInput type="number" value={noRdo.horas || ""} onChange={e => setEquipHoras(eq.id, e.target.value)}
-                        placeholder="0" style={{ width: 80, padding: "var(--arcd-space-1) var(--arcd-space-2)", borderRadius: 6,
-                          border: "1px solid var(--arcd-border-default)", background: "var(--arcd-surface-card)", color: "var(--arcd-text-primary)", fontSize:"var(--arcd-type-control)" }} />
+                        placeholder="0" style={{ width: 80, padding: "var(--arcd-space-1) var(--arcd-space-2)", borderRadius: "var(--arcd-radius-control)",
+                          border: "var(--arcd-border-width) solid var(--arcd-border-default)", background: "var(--arcd-surface-card)", color: "var(--arcd-text-primary)", fontSize:"var(--arcd-type-control)" }} />
                     </div>
                   )}
                 </div>
@@ -688,8 +787,8 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
       <Bloco titulo="Ocorrências e observações · opcional">
         <label className="rdo-field-label" htmlFor="rdo-ocorrencias">Fatos relevantes, impedimentos e decisões</label><TextareaControl id="rdo-ocorrencias" value={valorCampoRdo("ocorrencias")} onChange={e=>editarCampoRdo("ocorrencias",e.target.value)} onBlur={()=>confirmarCampoRdo("ocorrencias")}
                   placeholder="Atrasos, impedimentos, visitas, acidentes, decisoes tomadas..."
-                  rows={3} style={{ width: "100%", padding: "var(--arcd-space-2) var(--arcd-space-3)", borderRadius: 6,
-                           border: "1px solid var(--arcd-border-default)", background: "var(--arcd-surface-card)", color: "var(--arcd-text-primary)",
+                  rows={3} style={{ width: "100%", padding: "var(--arcd-space-2) var(--arcd-space-3)", borderRadius: "var(--arcd-radius-control)",
+                           border: "var(--arcd-border-width) solid var(--arcd-border-default)", background: "var(--arcd-surface-card)", color: "var(--arcd-text-primary)",
                            fontSize: "var(--arcd-type-control)", fontFamily: "var(--arcd-font-sans)", resize: "vertical" }} />
       </Bloco>
 
@@ -702,38 +801,66 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
       </Bloco>
 
       <Bloco titulo={`Documentos e anexos${(rdo.anexos||[]).length?` (${rdo.anexos.length})`:""}`}>
-        {(rdo.anexos||[]).map(a=><div key={a.id||a.url} style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-0)",borderBottom:"1px solid var(--arcd-border-default)"}}><a href={a.url} target="_blank" rel="noreferrer" style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{a.nome} ↗</a><StandardButton variant="secondary" aria-label={`Remover documento ${a.nome}`} onClick={()=>salvarRDO(r=>({...r,anexos:(r.anexos||[]).filter(x=>(x.id||x.url)!==(a.id||a.url))}))}>×</StandardButton></div>)}
-        <FilePicker buttonLabel="Selecionar anexo" onChange={escolherAnexoRdo} disabled={subindoAnexo} style={{display:"inline-flex",alignItems:"center",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)",padding:"var(--arcd-space-2)",border:"1px dashed var(--arcd-action-primary)",borderRadius:6,color:"var(--arcd-action-primary)",fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",cursor:subindoAnexo?"wait":"pointer"}}></FilePicker>
+        {(rdo.anexos||[]).map(a=><div key={a.id||a.url} style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-0)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}><a href={a.url} target="_blank" rel="noreferrer" style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{a.nome} ↗</a><StandardButton variant="secondary" aria-label={`Remover documento ${a.nome}`} onClick={()=>salvarRDO(r=>({...r,anexos:(r.anexos||[]).filter(x=>(x.id||x.url)!==(a.id||a.url))}))}>×</StandardButton></div>)}
+        <FilePicker buttonLabel="Selecionar anexo" onChange={escolherAnexoRdo} disabled={subindoAnexo} style={{display:"inline-flex",alignItems:"center",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)",padding:"var(--arcd-space-2)",border:"var(--arcd-border-width) dashed var(--arcd-action-primary)",borderRadius:"var(--arcd-radius-control)",color:"var(--arcd-action-primary)",fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",cursor:subindoAnexo?"wait":"pointer"}}></FilePicker>
       </Bloco>
 
       {/* FOTOS */}
       <Bloco titulo={`Fotos${(rdo.fotos || []).length ? ` (${rdo.fotos.length})` : ""}`}>
-        <div style={{ display: "grid", gridTemplateColumns: cols(2, 3, 4), gap: "var(--arcd-space-2)" }}>
+        <div style={{ display: "grid", gridTemplateColumns: cols(1, 3, 4), gap: "var(--arcd-space-2)" }}>
           {(rdo.fotos || []).map(f => (
-            <div key={f.url} style={{ position: "relative", borderRadius: 6, overflow: "hidden",
-                                      border: "1px solid var(--arcd-border-default)" }}>
+            <div key={f.url} style={{ position: "relative", borderRadius: "var(--arcd-radius-control)", overflow: "hidden",
+                                      border: "var(--arcd-border-width) solid var(--arcd-border-default)" }}>
               <CompanyAssetImage src={f.url} alt={f.legenda || "Foto"} style={{ width: "100%", height: 100,
                    objectFit: "cover", display: "block" }} />
               <StandardButton variant="secondary" onClick={() => removerFoto(f.url)} aria-label={`Remover foto ${f.legenda||"sem legenda"}`} className="rdo-photo-remove">×</StandardButton>
-              <StandardInput value={f.legenda} onChange={e => setLegenda(f.url, e.target.value)} aria-label="Legenda da foto"
-                     placeholder="Legenda" style={{ width: "100%", padding: "var(--arcd-space-1) var(--arcd-space-2)", border: 0,
-                     borderTop: "1px solid var(--arcd-border-default)", fontSize:"var(--arcd-type-control)", color: "var(--arcd-text-primary)", background: "var(--arcd-surface-muted)" }} />
+              <div className="rdo-photo-caption">
+                <TextareaControl className="arcd-textarea-autosize" rows={3} value={valorCampoRdo(`legenda:${f.url}`,f.legenda)}
+                  onChange={e=>editarCampoRdo(`legenda:${f.url}`,e.target.value)} onBlur={()=>confirmarCampoRdo(`legenda:${f.url}`)}
+                  aria-label="Legenda da foto" placeholder="Legenda" />
+              </div>
             </div>
           ))}
           {/* Botao de adicionar */}
-          <FilePicker buttonLabel="Usar câmera" accept="image/*" onChange={escolherFoto} disabled={subindo} inputProps={{"capture":"environment"}} style={{ height: 100, borderRadius: 6, border: "2px dashed var(--arcd-border-default)",
+          <FilePicker buttonLabel="Usar câmera" accept="image/*" onChange={escolherFoto} disabled={subindo} inputProps={{"capture":"environment"}} style={{ height: 100, borderRadius: "var(--arcd-radius-control)", border: "2px dashed var(--arcd-border-default)",
                           display: "flex", flexDirection: "column", alignItems: "center",
                           justifyContent: "center", cursor: subindo ? "wait" : "pointer",
                           color: "var(--arcd-text-secondary)", background: "var(--arcd-surface-muted)" }}></FilePicker>
         </div>
+        {subindo&&<p role="status">Enviando e salvando a foto…</p>}
+        {falhaFoto&&<div className="rdo-save-state" data-state="error">
+          <p role="alert">{falhaFoto}</p>
+          <StandardButton variant="secondary" type="button" onClick={()=>enviarFoto(envioFotoRef.current)}>Tentar enviar foto novamente</StandardButton>
+        </div>}
       </Bloco>
 
-      <Bloco titulo="Reflexão técnica por IA · opcional" acao={<Btn v="info" size="sm" onClick={refletirRdo} disabled={refletindo||!(rdo.fotos||[]).length}><Ic n="brain"/> {refletindo?"Analisando imagens...":rdo.reflexaoIA?.texto?"Refletir novamente":"Refletir"}</Btn>}>
-        {!rdo.reflexaoIA?.texto?<div style={{padding:"var(--arcd-space-3)",border:"1px dashed color-mix(in srgb, var(--arcd-action-primary) 33%, transparent)",borderRadius:10,background:"color-mix(in srgb, var(--arcd-action-primary) 3%, transparent)"}}><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-muted)",lineHeight:"var(--arcd-line-height-normal)"}}>A IA cruza fotos, voz, clima, serviços, efetivo, materiais e planejamento. Ela sugere avanço, identifica riscos, atividades não previstas e pendências, mas nada é concluído sem revisão do engenheiro.</p></div>:<div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}><div style={{background:"color-mix(in srgb, var(--arcd-action-primary) 3%, transparent)",border:"1px solid color-mix(in srgb, var(--arcd-action-primary) 21%, transparent)",borderRadius:10,padding:"var(--arcd-space-3)"}}><div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",marginBottom:"var(--arcd-space-2)",flexWrap:"wrap"}}><b style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)"}}>PANORAMA DO DIA</b><span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{contar(rdo.reflexaoIA.fotosAnalisadas,'foto','fotos')} · {rdo.reflexaoIA.geradoEm?new Date(rdo.reflexaoIA.geradoEm).toLocaleString("pt-BR"):""}</span></div><div style={{whiteSpace:"pre-wrap",fontSize:"var(--arcd-type-label)",lineHeight:"var(--arcd-line-height-normal)",color:"var(--arcd-text-primary)"}}>{rdo.reflexaoIA.texto}</div></div>{rdo.reflexaoIA.analise&&<><div style={{display:"grid",gridTemplateColumns:cols(1,2,3),gap:"var(--arcd-space-2)"}}>{[["Riscos",rdo.reflexaoIA.analise.riscos,C.red],["Pendências",rdo.reflexaoIA.analise.pendencias,C.orange],["Materiais sugeridos",rdo.reflexaoIA.analise.materiais,C.purple]].map(([titulo,lista,cor])=><div key={titulo} style={{border:`1px solid ${cor}44`,borderTop:`3px solid ${cor}`,borderRadius:9,padding:"var(--arcd-space-2)",background:"var(--arcd-surface-card)"}}><b style={{fontSize:"var(--arcd-type-caption)",color:cor,textTransform:"uppercase"}}>{titulo} · {(lista||[]).length}</b>{(lista||[]).slice(0,4).map((x,i)=><p key={i} style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-muted)",lineHeight:"var(--arcd-line-height-normal)",marginTop:"var(--arcd-space-1)"}}>• {typeof x==="string"?x:x.descricao}</p>)}{!(lista||[]).length&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>Nada indicado.</p>}</div>)}</div><div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",border:"1px solid var(--arcd-border-default)",borderRadius:9,background:"var(--arcd-surface-muted)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase"}}>Comparação com o planejamento</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",lineHeight:"var(--arcd-line-height-normal)",marginTop:"var(--arcd-space-1)"}}>{rdo.reflexaoIA.analise.comparacaoPlanejamento||"Sem comparação conclusiva."}</p>{(rdo.reflexaoIA.analise.atividadesNaoPrevistas||[]).map((x,i)=><p key={i} style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-warning-text)",marginTop:"var(--arcd-space-1)"}}>⚠ Atividade não prevista: {x}</p>)}</div><Btn v="ghost" onClick={aplicarSugestoesRdo}><Ic n="check"/> Incorporar riscos e pendências ao rascunho</Btn></>}</div>}
+      <Bloco titulo="Reflexão técnica por IA · opcional">
+        {rdo.reflexaoIA?.texto&&<ScopeNote title="Reflexão anterior">{rdo.reflexaoIA.texto}</ScopeNote>}
+        <FormSection title="Sugestão de pendência">
+          {!propostaAtual&&<p>Revise uma pendência com base no relato ou nas legendas deste diário.</p>}
+          {!propostaAtual&&<StandardButton variant="secondary" type="button" disabled={!podeSugerir||refletindo}
+            onClick={refletirRdo}>{refletindo?"Buscando sugestão…":"Sugerir pendência"}</StandardButton>}
+          {propostaAtual&&<>
+            <ScopeNote title={propostaAtual.evidencia.origem==="relato"?"Evidência no relato":"Evidência na legenda da foto "+(propostaAtual.evidencia.indiceFoto+1)}>{propostaAtual.evidencia.trecho}</ScopeNote>
+            <Textarea label="Pendência sugerida" rows={3} maxLength={500} disabled={refletindo}
+              description="Escreva uma única pendência, sem pressionar Enter."
+              error={erroPendencia}
+              value={propostaAtual.descricao} onChange={event=>{const descricao=event.target.value;setPropostaRdo(proposta=>({...proposta,descricao}));}}/>
+            {atualizacaoPendente&&<p role="status">O diário mudou. Rejeite a proposta e solicite outra com a versão atual.</p>}
+            <div className="arcd-page-header__actions">
+              <StandardButton variant="secondary" type="button" disabled={refletindo} onClick={()=>{
+                setPropostaRdo(null);informarProposta("Sugestão rejeitada.");
+              }}>Rejeitar sugestão</StandardButton>
+              <StandardButton type="button" disabled={!podeSugerir||refletindo||atualizacaoPendente||!reviewableFieldReportSuggestion(rdo,propostaAtual)}
+                onClick={aplicarPendenciaRdo}>{refletindo?"Aplicando…":"Aplicar pendência ao rascunho"}</StandardButton>
+            </div>
+          </>}
+          {retornoProposta&&<p role={retornoProposta.erro?"alert":"status"}>{retornoProposta.texto}</p>}
+        </FormSection>
       </Bloco>
 
       <Bloco id="rdo-etapa-revisao" titulo="Revisão obrigatória do engenheiro">
-        <div style={{padding:"var(--arcd-space-3)",border:`1px solid ${rdo.revisaoEngenheiro?.aprovado?"var(--arcd-success-text)":"var(--arcd-warning-text)"}55`,borderRadius:10,background:rdo.revisaoEngenheiro?.aprovado?"color-mix(in srgb, var(--arcd-success-text) 4%, transparent)":"color-mix(in srgb, var(--arcd-warning-text) 4%, transparent)"}}><label style={{display:"flex",alignItems:"flex-start",gap:"var(--arcd-space-2)",cursor:["engenheiro","engenheiro_auditor"].includes(currentUser?.role)&&requisitosAntesRevisaoOk?"pointer":"not-allowed"}}><ChoiceControl type="checkbox" checked={!!rdo.revisaoEngenheiro?.aprovado} disabled={!['engenheiro','engenheiro_auditor'].includes(currentUser?.role)||!requisitosAntesRevisaoOk} onChange={e=>{const aprovado=e.target.checked;salvarRDO(r=>({...r,revisaoEngenheiro:{...r.revisaoEngenheiro,aprovado,engenheiroId:aprovado?currentUser.id:"",engenheiro:aprovado?currentUser.nome:"",revisadoEm:aprovado?new Date().toISOString():""},atualizadoEm:new Date().toISOString()}));}} style={{width:22,height:22,accentColor:"var(--arcd-success-text)",marginTop:"var(--arcd-space-0)"}}/><span><b style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)"}}>Revisei o relato, o clima, os serviços e todas as evidências disponíveis.</b><p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)",marginTop:"var(--arcd-space-1)"}}>Fotos, áudio e reflexão por IA são opcionais. O avanço físico e as pendências permanecem sob responsabilidade técnica do engenheiro.</p></span></label>{!requisitosAntesRevisaoOk&&<p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-warning-text)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-2)"}}>Complete primeiro: {completionRdo.pending.filter(item=>item.id!=="revisao").map(item=>item.label).join(", ")}.</p>}{rdo.revisaoEngenheiro?.aprovado&&<p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-success-text)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-2)"}}>Revisado por {rdo.revisaoEngenheiro.engenheiro} em {new Date(rdo.revisaoEngenheiro.revisadoEm).toLocaleString("pt-BR")}</p>}{!["engenheiro","engenheiro_auditor"].includes(currentUser?.role)&&<p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-warning-text)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-2)"}}>Aguardando revisão do engenheiro responsável.</p>}</div>
+        <div style={{padding:"var(--arcd-space-3)",border:`var(--arcd-border-width) solid ${rdo.revisaoEngenheiro?.aprovado?"var(--arcd-success-text)":"var(--arcd-warning-text)"}55`,borderRadius:"var(--arcd-box-radius)",background:rdo.revisaoEngenheiro?.aprovado?"color-mix(in srgb, var(--arcd-success-text) 4%, transparent)":"color-mix(in srgb, var(--arcd-warning-text) 4%, transparent)"}}><label style={{display:"flex",alignItems:"flex-start",gap:"var(--arcd-space-2)",cursor:["engenheiro","engenheiro_auditor"].includes(currentUser?.role)&&requisitosAntesRevisaoOk?"pointer":"not-allowed"}}><ChoiceControl type="checkbox" checked={!!rdo.revisaoEngenheiro?.aprovado} disabled={!['engenheiro','engenheiro_auditor'].includes(currentUser?.role)||!requisitosAntesRevisaoOk} onChange={e=>{const aprovado=e.target.checked;salvarRDO(r=>({...r,revisaoEngenheiro:{...r.revisaoEngenheiro,aprovado,engenheiroId:aprovado?currentUser.id:"",engenheiro:aprovado?currentUser.nome:"",revisadoEm:aprovado?new Date().toISOString():""},atualizadoEm:new Date().toISOString()}));}}/><span><b style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)"}}>Revisei o relato, o clima, os serviços e todas as evidências disponíveis.</b><p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)",marginTop:"var(--arcd-space-1)"}}>Fotos, áudio e reflexão por IA são opcionais. O avanço físico e as pendências permanecem sob responsabilidade técnica do engenheiro.</p></span></label>{!requisitosAntesRevisaoOk&&<p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-warning-text)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-2)"}}>Complete primeiro: {completionRdo.pending.filter(item=>item.id!=="revisao").map(item=>item.label).join(", ")}.</p>}{rdo.revisaoEngenheiro?.aprovado&&<p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-success-text)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-2)"}}>Revisado por {rdo.revisaoEngenheiro.engenheiro} em {new Date(rdo.revisaoEngenheiro.revisadoEm).toLocaleString("pt-BR")}</p>}{!["engenheiro","engenheiro_auditor"].includes(currentUser?.role)&&<p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-warning-text)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-2)"}}>Aguardando revisão do engenheiro responsável.</p>}</div>
       </Bloco>
 
       </fieldset>
@@ -804,8 +931,8 @@ function ModalServicoRDO({ data, report, initialTaskId="", servico, tarefas, jaL
         <Sel label="Serviço (do planejamento)" value={tarefaId} onChange={selectTask}
              options={[{ v: "", l: "Escolha..." }, ...disponiveis.map(t => ({ v: t.id, l: t.nome }))]} />
         {tarefa && (tarefa.etapaNome || tarefa.custo > 0) && (
-          <div style={{ background: "color-mix(in srgb, var(--arcd-action-primary) 7%, transparent)", border: "1px solid color-mix(in srgb, var(--arcd-action-primary) 27%, transparent)",
-                        borderRadius: 6, padding: "var(--arcd-space-2) var(--arcd-space-3)", display: "flex", justifyContent: "space-between", gap: "var(--arcd-space-2)", flexWrap: "wrap" }}>
+          <div style={{ background: "color-mix(in srgb, var(--arcd-action-primary) 7%, transparent)", border: "var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 27%, transparent)",
+                        borderRadius: "var(--arcd-radius-control)", padding: "var(--arcd-space-2) var(--arcd-space-3)", display: "flex", justifyContent: "space-between", gap: "var(--arcd-space-2)", flexWrap: "wrap" }}>
             {tarefa.etapaNome && <div><p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", fontWeight:"var(--arcd-font-weight-semibold)" }}>ETAPA</p><p style={{ fontSize: "var(--arcd-type-body)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-text-primary)" }}>{tarefa.etapaNome}</p></div>}
             {tarefa.custo > 0 && <div style={{ textAlign: "right" }}><p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", fontWeight:"var(--arcd-font-weight-semibold)" }}>CUSTO PREVISTO</p><p style={{ fontSize: "var(--arcd-type-body)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-action-primary)" }}>{fmt(tarefa.custo)}</p></div>}
           </div>

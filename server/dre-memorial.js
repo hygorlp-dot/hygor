@@ -5,7 +5,7 @@ const cents=value=>Math.round(Number(value||0)*100);
 
 // Store the evidence with the projection, so future closed periods retain it.
 // Only operational source records are copied; never users or configuration.
-export function buildDreMemorial(data,base,ym){
+export function buildDreMemorial(data,base,ym,rentalRecognition){
   const result={};
   const add=(source,item)=>{(result[source]??=[]).push(item);};
   const workName=id=>(data.obras||[]).find(work=>work.id===id)?.name||id||"Empresa (sem obra)";
@@ -41,9 +41,11 @@ export function buildDreMemorial(data,base,ym){
   }
   for(const event of base.ledger?.events||[]){
     if(event.obraId||event.competence!==ym)continue;
-    if(event.effect==="revenue")add("receitaCorporativa",fromEvent(event));
+    if(event.effect==="cost"&&event.sourceType==="ponto")add(event.category==="beneficios"?"benefTotal":"laborTotal",fromEvent(event));
+    if(event.effect==="revenue"&&event.category!=="receita_locacoes")add("receitaCorporativa",fromEvent(event));
     if(["cost","cost_reversal"].includes(event.effect)&&["despesa_empresa","canonical_title"].includes(event.sourceType))add(`category:${event.category}`,fromEvent(event));
   }
+  for(const event of rentalRecognition.standalone)add("receitaLocacoes",fromEvent(event));
   const [year,month]=ym.split("-").map(Number),start=`${ym}-01`,end=`${ym}-${new Date(year,month,0).getDate()}`;
   for(const rental of data.locacoesEquip||[]){
     if(rental.status==="cancelada")continue;
@@ -51,15 +53,19 @@ export function buildDreMemorial(data,base,ym){
     if(!days)continue;
     const equipment=(data.equipamentos||[]).find(item=>item.id===rental.equipamentoId);
     const charge=cobrancaLocacao(rental,equipment,days);
-    const item={id:`rental:${rental.id}`,description:equipment?.nome||equipment?.name||"Locação de equipamento",obraId:rental.obraId,obra:workName(rental.obraId),date:rental.inicio,competence:ym,sourceType:"locacao",sourceId:rental.id,record:rental,calculation:{dias:days,...charge}};
     const workEquipment=result.outrasDiretas?.find(entry=>entry.sourceType==="equipamento"&&entry.obraId===rental.obraId);
     if(workEquipment){
       workEquipment.record??={locacoes:[]};
       workEquipment.record.locacoes.push({...rental,memoriaCalculo:{dias:days,...charge}});
     }
-    add("receitaLocacoes",{...item,amountCents:cents(charge.bruto)});
-    if(charge.desconto)add("descontoLocacoes",{...item,amountCents:cents(charge.desconto)});
-    if(equipment?.proprietarioId)add("repasseEquipamentosTerceiros",{...item,amountCents:cents(charge.liquido)});
+  }
+  for(const {invoice,receipt,equipment,repasseCents} of rentalRecognition.receipts){
+    const item={id:`rentalReceipt:${receipt.id}`,description:equipment?.nome||equipment?.name||"Locação de equipamento",
+      amountCents:receipt.amountCents,obraId:invoice.workId,obra:workName(invoice.workId),date:receipt.paymentDate,
+      competence:ym,sourceType:"rental_receipt",sourceId:receipt.id,documentNumber:invoice.number,
+      record:{invoiceId:invoice.id,rentalId:invoice.rentalId,transactionId:receipt.transactionId,status:receipt.status}};
+    add("receitaLocacoes",item);
+    if(repasseCents)add("repasseEquipamentosTerceiros",{...item,amountCents:repasseCents,note:"Repasse calculado sobre a baixa. Consulte a origem para conferir se foi pago ao proprietário."});
   }
   const equipmentIds=new Set([...(data.equipamentos||[]).map(item=>item.id),...(data.locacoesEquip||[]).map(item=>item.equipamentoId)].filter(Boolean));
   for(const record of data.manutencoesEquip||[]){

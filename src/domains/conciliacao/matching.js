@@ -1,5 +1,6 @@
 import { contraparteDoFato } from "./counterparty.js";
 import {transactionPixKey,normalizePixKey} from './pix-evidence.js';
+import {isBankMovementInClosedPeriod} from '../financeiro/dates.js';
 // Motor de candidatos da conciliação. Sem React, DOM ou persistência.
 //
 // Dado um movimento bancário (transação) e os índices já montados
@@ -110,11 +111,6 @@ const pontuarIdentificadorBancario = (transacao, item) => {
   const origem=[item?.fitid,item?.endToEndId,item?.txid,item?.identificadorBancario].filter(Boolean).map(String);
   return id.some(value=>origem.includes(value))?{pts:60,motivo:"Identificador bancário único já vinculado ao fato"}:{pts:0,motivo:null};
 };
-
-const periodoFechado = (data, transacao) => (data.fechamentosBancarios||[]).some(item =>
-  item.status==="fechado" && (!item.contaBancariaId || !transacao?.contaBancariaId || String(item.contaBancariaId)===String(transacao.contaBancariaId)) &&
-  String(transacao?.data||"")>=String(item.dataInicio||"") && String(transacao?.data||"")<=String(item.dataFim||"")
-);
 
 const pontuarObra = (obraTransacao, obraCandidato) => {
   if (!obraTransacao || !obraCandidato) return { pts: 0, motivo: null };
@@ -307,7 +303,7 @@ export const gerarCandidatosConciliacao = (transacao, data, indices, config = {}
     if (item.status === "cancelado" || item.status === "cancelada") {
       bloqueios.push("O fato financeiro está cancelado");
     }
-    if (periodoFechado(data, transacao)) bloqueios.push("A transação pertence a um período financeiro fechado");
+    if (isBankMovementInClosedPeriod(data, transacao)) bloqueios.push("A transação pertence a um período financeiro fechado");
     if (saldoCentavos > 0) {
       const v = pontuarValor(valorCentavos, saldoCentavos);
       score += v.pts; if (v.motivo) motivos.push(v.motivo);

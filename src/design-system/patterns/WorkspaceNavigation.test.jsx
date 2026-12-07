@@ -4,6 +4,16 @@ import { afterEach, expect, it, vi } from "vitest";
 import { WorkspaceNavigation, WorkspaceFilters } from "./WorkspaceNavigation.jsx";
 
 let root, container;
+it('variante móvel mantém o estado controlado, resumo e campos ao recolher',()=>{
+  function Screen(){const [expanded,setExpanded]=React.useState(false);return <WorkspaceFilters mobileOnly expanded={expanded} onExpandedChange={setExpanded} activeCount={2} summary="CLT mensal · A conferir"><input aria-label="Regime" defaultValue="clt"/></WorkspaceFilters>;}
+  render(<Screen/>);
+  const toggle=container.querySelector('button'),input=container.querySelector('input');
+  expect(container.querySelector('[data-mobile-only=true]')).not.toBeNull();
+  expect(container.querySelector('[aria-label="Filtros aplicados"]').textContent).toBe('CLT mensal · A conferir');
+  act(()=>toggle.click());expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  act(()=>toggle.click());expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  expect(container.querySelector('input')).toBe(input);expect(input.value).toBe('clt');
+});
 afterEach(() => { if (root) act(() => root.unmount()); container?.remove(); });
 function render(element) {
   container = document.createElement("div"); document.body.append(container);

@@ -3,7 +3,8 @@ import {SelectControl} from '../../design-system/primitives/Select.jsx';
 import {useEffect, useRef, useState} from 'react';
 import {getDocument, GlobalWorkerOptions} from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import {Button} from '../../components/ui/button.jsx';
+import {Button} from '../ui/button.jsx';
+import './pdf-document-preview.css';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -25,7 +26,7 @@ export default function PdfDocumentPreview({url, name, onError}) {
     setPdf(null);
     (async () => {
       try {
-        const response = await fetch(url, {signal: controller.signal});
+        const response = await fetch(url, {signal: controller.signal, referrerPolicy:'no-referrer', cache:'no-store'});
         if (!response.ok) throw new Error('Não foi possível carregar o PDF.');
         const bytes = await response.arrayBuffer();
         if (cancelled) return;
@@ -63,15 +64,15 @@ export default function PdfDocumentPreview({url, name, onError}) {
   }, [pdf, page, zoom, onError]);
 
   return <>
-    <div className="invoice-original__toolbar" aria-label="Navegar no PDF">
+    <div className="pdf-document-preview__toolbar" aria-label="Navegar no PDF">
       <Button variant="outline" size="sm" disabled={!pdf || page === 1} onClick={() => setPage(value => value - 1)}>Anterior</Button>
       <span aria-live="polite">Página {page} de {pdf?.numPages || '…'}</span>
       <Button variant="outline" size="sm" disabled={!pdf || page >= pdf.numPages} onClick={() => setPage(value => value + 1)}>Próxima</Button>
       <label>Zoom do PDF<SelectControl aria-label="Zoom do PDF" value={zoom} onChange={event => setZoom(Number(event.target.value))}>{[0.75,1,1.5,2].map(value => <option value={value} key={value}>{value * 100}%</option>)}</SelectControl></label>
     </div>
     {rendering && <LoadingState label="página do PDF"/>}
-    <div className="invoice-original__surface" tabIndex={0} aria-label="Página do documento original">
-      <canvas ref={canvas} style={{width:`${zoom * 100}%`,maxWidth:'none'}} role="img" aria-label={`${name}, página ${page}`} />
+    <div className="pdf-document-preview__surface" tabIndex={0} aria-label="Página do documento original">
+      <canvas ref={canvas} data-zoom={zoom} role="img" aria-label={`${name}, página ${page}`} />
     </div>
   </>;
 }

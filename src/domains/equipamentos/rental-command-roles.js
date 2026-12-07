@@ -1,5 +1,5 @@
 // Papéis autorizados a cada comando de LOCAÇÃO de equipamento: fonte única.
-// api/data.js monta OPERATIONAL_COMMAND_ROLES a partir daqui e a Central de
+// server/command-role-policy.js monta OPERATIONAL_COMMAND_ROLES a partir daqui e a Central de
 // locações (rental-actions.js) decide, pelos mesmos papéis, quais botões
 // oferecer - a tela nunca mantém uma cópia própria da política. Os valores são
 // exatamente os que já valiam no servidor.
@@ -20,5 +20,6 @@ export const RENTAL_COMMAND_ROLES = Object.freeze({
   [OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_CHARGE_ITEM_SAVED]: BILLING_ROLES,
   [OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_CHARGE_MEASURED]: BILLING_ROLES,
   [OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_ISSUED]: BILLING_ROLES,
+  [OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_DISCOUNT_REVISED]: BILLING_ROLES,
   [OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_RECEIPT_LINKED]: BILLING_ROLES,
 });

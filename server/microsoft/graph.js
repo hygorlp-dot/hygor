@@ -42,7 +42,7 @@ const loadCentralSession = async () => {
   const session=unseal(data?.value?.sealed);
   return !isolationEnabled()||session?.companyId===currentCompany()?session:null;
 };
-export const verifyAppUser = async (userId,pin,accessToken) => !db ? null : authenticateAppContext({userId,pin,accessToken},{scope:"onedrive"});
+export const verifyAppUser = async (userId,pin,accessToken,operatorProfile) => !db ? null : authenticateAppContext({userId,pin,accessToken,operatorProfile},{scope:"onedrive"});
 export const loadFileAccessData = async () => {
   if(!db)throw Object.assign(new Error('Armazenamento indisponível.'),{status:503});
   const {data,error}=await db.from('company_app_data').select('value').eq('company_id',currentCompany()).eq('key','arced_ponto_v1').maybeSingle();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { criarFilaAutomatica } from "./automation.js";
+import { classificarAutomacao, criarFilaAutomatica } from "./automation.js";
 import { applyReconciliationCommand } from "../../../server/reconciliation-command.js";
 import { authorizeReconciliationCommand } from "../../../server/reconciliation-policy.js";
 
@@ -13,6 +13,31 @@ const fixture = () => ({
 });
 
 describe("conciliação autônoma", () => {
+  it.each(["sem referência","referência parcial","outra fatura","duas referências","duas faturas com o mesmo número","valor parcial","Pix repetido"])("requer conferência da locação quando há %s",reason=>{
+    const data=fixture(),number="LOC-2026-11-EXEMPLO123";
+    const tr={...data.transacoes[0],valor:300,descricao:number};
+    data.transacoes=[tr];
+    data.rentalInvoices=[{id:"f1",number,status:"issued",openAmountCents:30000,competence:"2026-10"}];
+    if(reason==="sem referência")tr.descricao="Pix recebido";
+    if(reason==="referência parcial")tr.descricao=number.slice(0,-2);
+    if(reason==="outra fatura")tr.descricao=number+"0";
+    if(reason==="duas referências")tr.descricao+=" / LOC-2026-11-OUTRA";
+    if(reason==="duas faturas com o mesmo número")data.rentalInvoices.push({...data.rentalInvoices[0],id:"f2"});
+    if(reason==="valor parcial")tr.valor=299;
+    if(reason==="Pix repetido")data.transacoes.push({...tr,id:"tr2"});
+    expect(criarFilaAutomatica(data).every(row=>!row.automatica)).toBe(true);
+  });
+  it("deixa baixa de folha para revisão quando o mesmo funcionário tem adiantamento compatível",()=>{
+    const data=fixture(),tr=data.transacoes[0];
+    const candidata={tipo:"tituloFolha",entidadeId:"titulo",podeRegistrarPagamento:true,
+      metadados:{payroll:{employeeId:"func"}},evidenciaAutomatica:{valorExato:true,referenciaExata:true}};
+    const analysis={melhorCandidata:candidata,identidadeProvavel:{id:"func"}};
+    data.advances=[{id:"adiantamento",empId:"func",date:tr.data,amount:300}];
+    expect(classificarAutomacao(tr,analysis,data)).toMatchObject({automatica:false,motivo:expect.stringContaining("adiantamento")});
+    data.advances[0].empId="outra-pessoa";
+    expect(classificarAutomacao(tr,analysis,data).automatica).toBe(true);
+    expect(data.transacoes).toEqual([tr]);
+  });
   it("cruza fornecedor pelo vínculo, executa no servidor e grava evidências", () => {
     const data = fixture();
     expect(criarFilaAutomatica(data)[0]).toMatchObject({ automatica: true, identificada: true });

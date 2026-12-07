@@ -167,7 +167,7 @@ export const isCompetenceInClosedPeriod = (data = {}, competence = "") =>
  * mesma transação PostgreSQL; chamadas puras continuam úteis para prévia/teste.
  */
 export const createMonthlyClosingSnapshot = (data = {}, {
-  competencia, actor = {}, closedAt = "", supplementalEvents = [], canonicalDreSnapshot = null,
+  competencia, actor = {}, closedAt = "", supplementalEvents = [], canonicalDreSnapshot = null, closingLedger = null,
 } = {}) => {
   if(!/^\d{4}-\d{2}$/.test(String(competencia||"")))return {ok:false,error:"Competência inválida."};
   if((data.fechamentosFinanceiros||[]).some(item=>item.competencia===competencia&&item.status==="fechado")){
@@ -176,14 +176,14 @@ export const createMonthlyClosingSnapshot = (data = {}, {
   const startDate=`${competencia}-01`;
   const endDate=new Date(Number(competencia.slice(0,4)),Number(competencia.slice(5,7)),0)
     .toISOString().slice(0,10);
-  const ledger=buildFinancialLedger(data,{supplementalEvents});
+  const ledger=closingLedger||buildFinancialLedger(data,{supplementalEvents});
   const filters={startDate,endDate,competence:competencia};
   const dre=selectDRE(ledger,filters);
   const cash=selectCashFlow(ledger,{startDate,endDate});
   const receivable=selectAccountsReceivable(ledger,{asOfDate:endDate});
   const payable=selectAccountsPayable(ledger,{asOfDate:endDate});
   const commitments=selectCommitments(ledger,{asOfDate:endDate});
-  const conference=validateFinancialReconciliation(ledger,filters);
+  const conference=validateFinancialReconciliation(ledger,{...filters,closingThrough:endDate});
   if(!conference.ok)return {ok:false,error:"Existem pendências financeiras que impedem o fechamento.",conference};
   // A evidência do fechamento lista os eventos datados até o último dia da
   // competência (caixa e saldos "as of"). A DRE do mês é por competência e pode

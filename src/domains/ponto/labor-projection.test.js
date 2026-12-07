@@ -561,8 +561,54 @@ describe("feriados e qualidade visível",()=>{
 });
 
 describe("revisão 29/10: obra do dia sem ponto, início do histórico e diaristas parados",()=>{
+  it("retira oito reservas de uma obra sem equipe no corte e preserva as pendências e a lotação anterior",()=>{
+    const employee=baseEmployee({startDate:"2026-11-23",obra:"o2",dailyRate:100});
+    const data=fixture(employee);
+    data.changeLog=[{type:"transfer",empId:"e1",date:"2026-12-03",fromId:"o1",toId:"o2"}];
+    const before=buildLaborProjection(data,{asOf:"2026-12-02",filters:{obraId:"o1"}});
+    expect(before.totals).toMatchObject({pendingDays:8,pendingCost:800});
+    const after=buildLaborProjection(deepFreeze(data),{asOf:"2026-12-03",filters:{obraId:"o1"},includeCashBasis:true});
+    expect(after.totals).toMatchObject({pendingDays:8,actualCost:0,pendingCost:0,projectedCost:0,fullAttendanceReserve:0});
+    expect(after.people[0].days).toHaveLength(8);
+    expect(after.people[0].days.every(day=>day.status===null&&day.workedDaysWeight===0&&day.reserveWorkedDaysWeight===0)).toBe(true);
+    expect(after._cashBasis.people[0].days.filter(day=>day.obraId==="o1").every(day=>day.totalCost===0)).toBe(true);
+    const destination=buildLaborProjection(data,{asOf:"2026-12-03",filters:{obraId:"o2"}});
+    expect(destination.totals).toMatchObject({pendingDays:1,pendingCost:100});
+  });
+
+  it("mantém ponto, atestado e custo fixo na obra desmobilizada e exclui só a presença presumida",()=>{
+    const data=fixture(baseEmployee({startDate:"2026-11-23",obra:"o2",dailyRate:100}));
+    data.changeLog=[{type:"transfer",empId:"e1",date:"2026-12-03",fromId:"o1",toId:"o2"}];
+    data.attendance.e1={"2026-11-23":{status:"P",obraId:"o1"},"2026-11-24":{status:"AT",obraId:"o1"}};
+    data.employees.push(baseEmployee({id:"clt",obra:"o2",obraHistory:[{date:"2026-12-03",fromObraId:"o1",toObraId:"o2"}],remunerationMode:"clt",monthlySalary:3000,vtDaily:10}));
+    const report=buildLaborProjection(data,{asOf:"2026-12-03",filters:{obraId:"o1"}});
+    expect(report.people.find(p=>p.id==="e1")).toMatchObject({actualCost:200,pendingCost:0});
+    const clt=report.people.find(p=>p.id==="clt");
+    expect(clt.actualCost).toBeGreaterThan(0);
+    expect(clt.pendingCost).toBe(0);
+  });
+
+  it("confere a equipe inteira antes do filtro e só conta admissão futura a partir da vigência",()=>{
+    const data=fixture(baseEmployee({startDate:"2026-11-23",obra:"o2",dailyRate:100}));
+    data.changeLog=[{type:"transfer",empId:"e1",date:"2026-12-03",fromId:"o1",toId:"o2"}];
+    data.employees.push(baseEmployee({id:"sem-obra",obra:"",lastObra:"o1"}),baseEmployee({id:"outra",obra:"o1",startDate:"2026-12-04"}));
+    const filters={obraId:"o1",employeeId:"e1"};
+    expect(buildLaborProjection(data,{asOf:"2026-12-03",filters}).totals.pendingCost).toBe(0);
+    data.employees[2].startDate="2026-12-03";
+    expect(buildLaborProjection(data,{asOf:"2026-12-03",filters}).totals.pendingCost).toBe(800);
+  });
+
+  it("usa a lotação do dia quando o último ponto foi em outra obra que está sem equipe",()=>{
+    const data=fixture();
+    data.attendance.e1={"2026-12-01":{status:"P",obraId:"o2"}};
+    const report=buildLaborProjection(data,{asOf:"2026-12-02"});
+    expect(report.people[0].days.find(day=>day.date==="2026-12-01")).toMatchObject({obraId:"o2",partition:"actual",totalCost:150});
+    expect(report.people[0].days.find(day=>day.date==="2026-12-02")).toMatchObject({obraId:"o1",partition:"pending",totalCost:150});
+  });
+
   it("dia sem ponto vai para a obra do último dia trabalhado, não para a lotação desatualizada",()=>{
     const data=fixture(baseEmployee({obra:"o1"}));
+    data.employees.push(baseEmployee({id:"e2",obra:"o2"}));
     fillHistory(data,"2026-02-13","e1",()=>({status:"P",obraId:"o2"}));
     for(const date of ["2026-02-06","2026-02-09","2026-02-10","2026-02-11","2026-02-12"])data.attendance.e1[date]={status:"P",obraId:"o2"};
     const report=buildLaborProjection(data,{asOf:"2026-02-13"});

@@ -1,5 +1,11 @@
+import {canReadMovementDocuments,canReadMovementDocument} from '../src/domains/conciliacao/movement-documents.js';
+import {canUseCompanyReceivables} from '../src/domains/financeiro/company-receivables.js';
+import {CASH_ALLOCATION_KIND} from '../src/domains/conciliacao/cash-allocations.js';
+import {toCents} from '../src/domains/financeiro/facts.js';
+import {provisionalPayroll} from '../src/domains/financeiro/provisional-payroll.js';
 import {mayReadContractDocuments} from '../src/domains/comercial/contracts/record-commands.js';
 import {canUseCompanyAccounting} from '../src/domains/financeiro/accounting-indicators.js';
+import {verifiedOfxEvidence} from './dre-ofx-evidence.js';
 import {
   resolveEmployeeAttendanceObraId,
 } from "../src/domains/ponto/permissions.js";
@@ -9,6 +15,7 @@ import {
 } from "../src/domains/conciliacao/pix-card.js";
 
 import { podeAcessarAba } from "../src/domains/administracao/abas-acesso.js";
+import { D4_ACTION, d4RestrictionsFor, isD4Restricted } from "../src/domains/administracao/d4-action-restrictions.js";
 import { projectFileCabinet } from '../src/domains/arquivos/access.js';
 
 // Projeção de leitura do blob legado. Enquanto os domínios ainda compartilham
@@ -30,8 +37,9 @@ const sanitizeObra = obra => {
   return safe;
 };
 const sanitizeUser = (user, self = false) => {
-  const { pin, authUserId, email, maxDesconto, ...safe } = user || {};
-  return self ? { ...safe, email: email || "", maxDesconto:Number(maxDesconto || 0) } : safe;
+  const { pin, authUserId, email, maxDesconto, d4ActionRestrictions, ...safe } = user || {};
+  return self ? { ...safe, email: email || "", maxDesconto:Number(maxDesconto || 0),
+    ...(d4ActionRestrictions ? {d4ActionRestrictions:d4RestrictionsFor(user)} : {}) } : safe;
 };
 const sanitizeEmployee = (employee, role = "") => {
   if(role === "rh") return employee;
@@ -81,23 +89,79 @@ const employeeHasScopedAttendance=(payload,employee,allowedObras)=>{
   return Object.entries(payload?.attendance?.[employee?.id]||{}).some(([date,record])=>
     allowedObras.has(resolvedRecordObraId(payload,employee,date,record)));
 };
-const isRhLaborTransaction=(transaction,employees)=>{
+const isRhLaborTransaction=(transaction,employees,titleIds)=>{
   if(Number(transaction?.valor||0)>=0)return false;
+  if(transaction?.vinculo?.tipo==='funcionario')return employees.some(employee=>String(employee.id)===String(transaction.vinculo.id));
+  if(transaction?.vinculo?.tipo==='tituloFolha')return titleIds.has(String(transaction.vinculo.id));
   const selectedEmployeeId=String(transaction?.recebedorMaoObra?.employeeId||"");
   if(selectedEmployeeId&&employees.some(employee=>String(employee.id)===selectedEmployeeId))return true;
-  if(["funcionario","tituloFolha"].includes(transaction?.vinculo?.tipo))return true;
   return Boolean(findRegisteredEmployeePix(transaction,employees))
     ||employees.some(employee=>hasEmployeePixNameEvidence(transaction,employee));
 };
 
 export const projectDataForUser = (payload = {}, user = {}) => {
-  if(user.role==='admin'){if(canUseCompanyAccounting(user))return payload;const {accountingBases:_companyAccounting,...safe}=payload;return safe;}
+  if(Object.hasOwn(payload,'budgetCompositionHistory')){
+    const {budgetCompositionHistory:_history,...publicPayload}=payload;
+    payload=publicPayload;
+  }
+  const hiddenSections=[
+    ...(isD4Restricted(user,D4_ACTION.READ_MEASUREMENT)?['medicoes']:[]),
+    ...(isD4Restricted(user,D4_ACTION.READ_INVOICE)?['notasFiscais']:[]),
+  ];
+  if(hiddenSections.length){
+    payload={...payload};
+    for(const section of hiddenSections)if(Object.hasOwn(payload,section))payload[section]=[];
+  }
+  if(Object.hasOwn(payload,'reconciliationDocuments')){
+    const {reconciliationDocuments,...rest}=payload;
+    payload=canReadMovementDocuments(user)?{...rest,
+      reconciliationDocuments:(reconciliationDocuments||[]).filter(item=>canReadMovementDocument(user,item.kind))}:rest;
+  }
+  const canReadTitles=['fin','conc'].some(tab=>canUseCompanyReceivables(user,tab));
+  if(!canReadTitles&&Object.hasOwn(payload,'companyReceivables')){
+    payload={...payload};
+    delete payload.companyReceivables;
+  }
+  const canReadBank=canUseCompanyAccounting(user)&&podeAcessarAba(user,'dre_emp')&&podeAcessarAba(user,'conc');
+  if(user.role==='admin'){
+    if(canReadBank)return {...payload,dreOfxEvidence:verifiedOfxEvidence(payload)};
+    if(canUseCompanyAccounting(user))return payload;
+    const {accountingBases:_companyAccounting,...safe}=payload;return safe;
+  }
   const allowedSections = new Set(ROLE_SECTIONS[user.role] || []);
+  if(canReadTitles)allowedSections.add('companyReceivables');
+  if(canReadMovementDocuments(user))allowedSections.add('reconciliationDocuments');
+  if(user.role==='compras'&&podeAcessarAba(user,'dre')){
+    allowedSections.add('outrasDesp');
+    allowedSections.add('categoriasDesp');
+  }
+  if(user.role==='financeiro'&&!user.obraId&&podeAcessarAba(user,'conc'))for(const section of ['rentalInvoices','rentalInvoiceReceipts'])allowedSections.add(section);
+  if(user.role==='financeiro'&&podeAcessarAba(user,'fin'))allowedSections.add('rentalInvoices');
+  if(user.role==='financeiro'&&podeAcessarAba(user,'equip_fin'))allowedSections.add('rentalInvoices');
   if(podeAcessarAba(user,'plan')||podeAcessarAba(user,'fin'))for(const section of ['scheduleBaselines','planos','orcamentos','budgetBaselines'])allowedSections.add(section);
   if(user.role==='financeiro'&&podeAcessarAba(user,'fin'))allowedSections.add('rdos');
   if(user.role==='financeiro'&&podeAcessarAba(user,'fin'))for(const section of ['materiais','movEstoque','reservasEstoque'])allowedSections.add(section);
   const allowedObras = new Set(user.obraId ? [String(user.obraId)] : []);
   const out = {};
+  if(user.role==='financeiro'&&!user.obraId&&podeAcessarAba(user,'conc')){
+    out.advances=(payload.advances||[]).map(({id,empId,date,amount,status})=>({id,empId,date,amount,status}));
+    if(payload.rentalClientSites)out.rentalClientSites=payload.rentalClientSites.filter(site=>site.active!==false&&!site.deletedAt&&site.ativo!==false)
+      .map(({id,label})=>({id,label}));
+  }
+  if(podeAcessarAba(user,'orc')){
+    out.config={companyName:typeof payload.config?.companyName==='string'?payload.config.companyName:''};
+  }
+  if(user.role==='financeiro'&&!user.obraId&&podeAcessarAba(user,'conc')&&podeAcessarAba(user,'dre_emp')&&payload.config?.dreAnnualLayout){
+    out.config={...out.config,dreAnnualLayout:payload.config.dreAnnualLayout};
+  }
+  if(canReadBank){
+    out.dreOfxEvidence=verifiedOfxEvidence(payload);
+    out.dreBankSource={
+      contasBancarias:(payload.contasBancarias||[]).map(({id,nome,ativa})=>({id,nome,ativa})),
+      fechamentosBancarios:(payload.fechamentosBancarios||[]).map(({contaBancariaId,dataInicio,dataFim,status,saldoInicialCentavos,creditosCentavos,debitosCentavos,saldoBancoCentavos,saldoCalculadoCentavos})=>({contaBancariaId,dataInicio,dataFim,status,saldoInicialCentavos,creditosCentavos,debitosCentavos,saldoBancoCentavos,saldoCalculadoCentavos})),
+      extratos:(payload.extratos||[]).map(({id,status,contaBancariaId,importadoEm})=>({id,status,contaBancariaId,importadoEm})),
+    };
+  }
   if(user.role==='comercial'&&(podeAcessarAba(user,'com_deals')||podeAcessarAba(user,'com_contratos'))){
     out.commercialContractRecords=(payload.commercialContractRecords||[]).filter(r=>mayReadContractDocuments(r,payload,user));
     if(payload.commercialContractCompany){const {history:_history,...company}=payload.commercialContractCompany;out.commercialContractCompany=company;}
@@ -111,9 +175,37 @@ export const projectDataForUser = (payload = {}, user = {}) => {
   }
   const scopedEmployees=(payload.employees||[])
     .filter(item=>employeeHasScopedAttendance(payload,item,allowedObras));
+  const rhEmployeeIds=new Set(scopedEmployees.map(item=>String(item.id)));
+  const rhEmployeeTitles=(payload.titulosFolha||[]).filter(item=>rhEmployeeIds.has(String(item.employeeId)));
+  const rhEmployeePayments=(payload.pagamentosFolha||[]).filter(item=>rhEmployeeIds.has(String(item.employeeId||item.funcionarioId)));
+  const rhTitleInScope=title=>{
+    if(!allowedObras.size)return true;
+    // Preserve a ordem dos rateios: índices integram os IDs do razão.
+    const allocations=(title.rateiosPorObra||[]).filter(item=>toCents(item.valor)>0);
+    return allocations.length?allocations.every(item=>allowedObras.has(String(item.obraId))):allowedObras.has(String(title.obraId));
+  };
+  const rhTitles=rhEmployeeTitles.filter(rhTitleInScope);
+  const rhTitleIds=new Set(rhTitles.map(title=>String(title.id)));
+  const rhPayments=rhEmployeePayments.filter(item=>!allowedObras.size||allowedObras.has(String(item.obraId)));
+  const rhSourceIds=new Set([...rhTitles,...rhPayments].map(item=>String(item.id)));
+  const rhCashLinks=user.role==='rh'?(payload.reconciliationLinks||[]).filter(link=>link.kind===CASH_ALLOCATION_KIND&&link.sourceType==='pagamento_folha'&&rhSourceIds.has(String(link.sourceId))):[];
   const rhTransactionIds=user.role==="rh"
-    ?new Set((payload.transacoes||[]).filter(item=>isRhLaborTransaction(item,scopedEmployees)).map(item=>String(item.id)))
+    ?new Set([...(payload.transacoes||[]).filter(item=>(!allowedObras.size||(item.status==='pendente'&&allowedObras.has(String(item.obraId))))&&isRhLaborTransaction(item,scopedEmployees,rhTitleIds)).map(item=>String(item.id)),
+      ...rhPayments.map(item=>String(item.transacaoId||'')),...rhTitles.flatMap(item=>(item.liquidacoes||[]).map(payment=>String(payment.transacaoId||''))),
+      ...rhCashLinks.map(link=>String(link.transactionId))].filter(Boolean))
     :null;
+  if(rhTransactionIds){
+    for(const transaction of payload.transacoes||[]){
+      if(transaction.vinculo?.tipo==='estorno'&&rhTransactionIds.has(String(transaction.vinculo.id)))rhTransactionIds.add(String(transaction.id));
+    }
+    // Apenas associações de folha dos funcionários no escopo, sem auditoria
+    // livre nem vínculos de fornecedores/receitas de outros módulos.
+    out.reconciliationLinks=rhCashLinks.map(({id,kind,eventId,transactionId,amountCents,status,obraId,sourceType,sourceId,sourceSubId})=>({id,kind,eventId,transactionId,amountCents,status,obraId,sourceType,sourceId,sourceSubId}));
+    out.employeeBankReceiptLimitedIds=[...new Set([
+      ...rhEmployeeTitles.filter(item=>!rhTitleInScope(item)).map(item=>String(item.employeeId)),
+      ...rhEmployeePayments.filter(item=>allowedObras.size&&!allowedObras.has(String(item.obraId))).map(item=>String(item.employeeId||item.funcionarioId)),
+    ])];
+  }
 
   // Apenas o perfil atual traz preferências de acesso; hashes, e-mails de
   // terceiros e identificadores de autenticação nunca atravessam a API.
@@ -129,6 +221,18 @@ export const projectDataForUser = (payload = {}, user = {}) => {
     const value = payload[key];
     if (value === undefined) continue;
     if (key === "obras") { out.obras = (value || []).filter(item => hasObra({ obraId:item.id }, allowedObras)).map(sanitizeObra); continue; }
+    if(key==='rentalInvoices'){
+      const invoices=(value||[]).filter(invoice=>!allowedObras.size||allowedObras.has(String(invoice.workId||'')));
+      const full=podeAcessarAba(user,'equip_fin')||(!allowedObras.size&&podeAcessarAba(user,'conc'));
+      out.rentalInvoices=user.role!=='financeiro'||full?invoices:invoices.map(({
+        id,workId,workName,number,competence,status,monthlyClose,billingCustomer,issueDate,dueDate,paidAt,
+        netAmountCents,openAmountCents,receivedAmountCents,discountAmountCents,discountRevisions,
+      })=>({id,workId,workName,number,competence,status,monthlyClose,billingCustomer,issueDate,dueDate,paidAt,
+        netAmountCents,openAmountCents,receivedAmountCents,discountAmountCents,
+        discountRevisions:discountRevisions?.map(({at,discountCents})=>({at,discountCents})),
+      }));
+      continue;
+    }
     // Catálogo comum permite resolver código e unidade também no financeiro
     // restrito à obra. Movimentos e reservas continuam recortados abaixo.
     if(key==='materiais'&&user.role==='financeiro'){
@@ -170,6 +274,8 @@ export const projectDataForUser = (payload = {}, user = {}) => {
       out.attendanceLocks=Object.fromEntries(Object.entries(value||{}).filter(([,lock])=>hasObra(lock,allowedObras)));
       continue;
     }
+    if(user.role==='rh'&&key==='titulosFolha'){out.titulosFolha=rhTitles;continue;}
+    if(user.role==='rh'&&key==='pagamentosFolha'){out.pagamentosFolha=rhPayments;continue;}
     if(key==="rescisoes"){
       out.rescisoes=filterByObra(value,allowedObras).map(item=>sanitizeRescission(item,user.role));
       continue;
@@ -204,9 +310,13 @@ export const projectDataForUser = (payload = {}, user = {}) => {
   // Recovery needs proof of this user's own confirmed edit after a lost response.
   // Return only opaque receipt fields for a record still visible in the current scope.
   if(user.role==='financeiro'&&podeAcessarAba(user,'fin')){
+    const asOf=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Bahia'}).format(new Date());
+    out.financePayrollEstimate={asOf,rows:provisionalPayroll(payload,asOf).filter(row=>!allowedObras.size||allowedObras.has(String(row.obraId)))};
+    const expenseIds=new Set((out.outrasDesp||[]).map(row=>String(row.id)));
     const invoiceIds=new Set((out.notasFiscais||[]).map(row=>String(row.id)));
     const originIds=new Set([['pedidos','cmp'],['medicoes','medicoes'],['outrasDesp','dre'],['despesasEmpresa','dre_emp']].flatMap(([key,tab])=>podeAcessarAba(user,tab)?(out[key]||[]).map(row=>String(row.id)):[]));
     out.operationalCommandReceipts=(payload.operationalCommandReceipts||[]).filter(receipt=>receipt.actorId===user.id&&(
+      receipt.type==='DESPESA_OBRA_VENCIMENTO_DEFINIDO'&&expenseIds.has(String(receipt.entityId))||
       receipt.type==='NOTA_FISCAL_SALVA'&&invoiceIds.has(String(receipt.entityId))||receipt.type==='ORIGEM_FECHAMENTO_CORRIGIDA'&&originIds.has(String(receipt.entityId))
     )).map(({idempotencyKey,type,entityId,appliedAt,actorId})=>({idempotencyKey,type,entityId,appliedAt,actorId}));
   }
@@ -215,7 +325,9 @@ export const projectDataForUser = (payload = {}, user = {}) => {
 
 export const publicUser = user => ({
   id:user.id, nome:user.nome, role:user.role, email:user.email || "", obraId:user.obraId || "",
+  ...(user.financeAccess===true ? {financeAccess:true}:{}),
   accessTabs:Array.isArray(user.accessTabs)
     ? user.accessTabs.filter(tab=>user.role!=="engenheiro_auditor"||!["ponto","ponto_geral"].includes(tab))
     : null,
+  ...(user.d4ActionRestrictions ? {d4ActionRestrictions:d4RestrictionsFor(user)} : {}),
 });

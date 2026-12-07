@@ -94,7 +94,7 @@ export default function ReconciliationReview({ data, transaction, analysis, reas
       <div className="reconciliation-review__entries flex flex-col gap-2">
         {entries.map(entry=><div key={entry.id} className="flex flex-wrap items-center gap-2 rounded-md border p-3">
           <label className="flex min-w-0 flex-1 items-center gap-2"><input type="checkbox" disabled={disabled} checked={selected[entry.id]!==undefined} onChange={event=>setSelected(current=>{const next={...current};if(event.target.checked)next[entry.id]=String(Math.min(entry.remainingCents,Math.max(0,difference))/100);else delete next[entry.id];return next;})}/><span className="break-words">{entry.description || "Registro de caixa"} · {entry.counterparty} · {entry.date} · disponível {fmt(entry.remainingCents/100)}</span></label>
-          {selected[entry.id]!==undefined&&<Input className="w-32" aria-label={`Valor a vincular: ${entry.description}`} type="number" step="0.01" min="0.01" disabled={disabled} value={selected[entry.id]} onChange={event=>setSelected(current=>({...current,[entry.id]:event.target.value}))}/>}
+          {selected[entry.id]!==undefined&&<Input widthClassName="w-32" aria-label={`Valor a vincular: ${entry.description}`} type="number" step="0.01" min="0.01" disabled={disabled} value={selected[entry.id]} onChange={event=>setSelected(current=>({...current,[entry.id]:event.target.value}))}/>}
           <Button variant="ghost" size="sm" onClick={()=>setDocuments({event:entry})} aria-label={`Documentos de ${entry.description}`}>Ver documentos</Button>
         </div>)}
         {!entries.length&&<p>Nenhum registro de caixa disponível para esta busca.</p>}

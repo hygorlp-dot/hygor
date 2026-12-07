@@ -4,9 +4,132 @@ import { afterEach, expect, it, vi } from 'vitest';
 import Folha from './FolhaView';
 import { archivedCltScenario } from '../../../fixtures/archived-clt.js';
 import { rebuildArchivedLaborCosts } from '../../../../server/financial-archived-costs-source.js';
+import { payrollDelayWaiverScenario, waivedDelayPayrollTitle } from '../../../fixtures/payroll-delay-waiver.js';
+import { unlinkedPayrollScenario } from '../../../fixtures/payroll-unlinked-work.js';
+import { checkPayrollCertificates } from '../../../api.js';
+import { cltPayrollExpected,cltPayrollTitleScenario } from '../../../fixtures/clt-payroll-title.js';
+import { applyOperationalCommand,OPERATIONAL_COMMAND } from '../../sync/operational-commands.js';
+
+vi.mock('../../../api.js',async importOriginal=>({
+  ...await importOriginal(),
+  checkPayrollCertificates:vi.fn(async()=>({ok:true,missing:[]})),
+}));
 
 let root, container;
-afterEach(() => { if(root) act(()=>root.unmount()); container?.remove(); vi.useRealTimers(); });
+afterEach(() => { if(root) act(()=>root.unmount()); container?.remove(); checkPayrollCertificates.mockClear(); vi.useRealTimers(); });
+
+it('desconta o adiantamento da quinzena e rateia o desconto sindical entre as obras trabalhadas',()=>{
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026,1,12,12));
+  const data={
+    config:{unionDues:{enabled:true,frequency:"every_payroll",professionalValue:20,roleGroups:{pedreiro:"professional"}}},
+    employees:[{id:"e",name:"Pedreiro de teste",role:"Pedreiro",obra:"obra-a",active:true,dailyRate:150}],
+    obras:[{id:"obra-a",name:"Obra A"},{id:"obra-b",name:"Obra B"}],
+    attendance:{e:{"2026-02-10":{status:"P",obraId:"obra-a"},"2026-02-11":{status:"P",obraId:"obra-b"}}},
+    advances:[
+      {id:"adiantamento-no-ciclo",empId:"e",date:"2026-02-10",amount:40},
+      {id:"adiantamento-fora-do-ciclo",empId:"e",date:"2026-01-10",amount:50},
+    ],
+  };
+  container=document.createElement("div");document.body.append(container);root=createRoot(container);
+  act(()=>root.render(<Folha data={data} showToast={()=>{}}/>));
+  const net=()=>container.querySelector(".payroll-summary-strip__net strong").textContent;
+  expect(net()).toMatch(/240,00/);
+  const work=[...container.querySelectorAll("select")].find(select=>select.querySelector('option[value="obra-a"]'));
+  for(const id of ["obra-a","obra-b"]){
+    act(()=>{work.value=id;work.dispatchEvent(new Event("change",{bubbles:true}));});
+    expect(net()).toMatch(/120,00/);
+  }
+});
+
+it("mantém na conferência geral os dez dias sem ponto após desvínculo e remunera o feriado sem obra",()=>{
+  vi.useFakeTimers();vi.setSystemTime(new Date(2026,10,20,12));
+  const data=unlinkedPayrollScenario();
+  container=document.createElement("div");document.body.append(container);root=createRoot(container);
+  act(()=>root.render(<Folha data={data} showToast={()=>{}}/>));
+  const total=()=>container.querySelector(".payroll-summary-strip__net strong").textContent;
+  const checklist=()=>container.querySelector('[aria-label="Conferência da folha"]').textContent;
+  const work=[...container.querySelectorAll("select")].find(select=>select.querySelector('option[value="base"]'));
+  expect(checklist()).toContain("10 dias sem registro");
+  expect(total()).toMatch(/200,00/);
+  act(()=>{work.value="base";work.dispatchEvent(new Event("change",{bubbles:true}));});
+  expect(checklist()).toContain("0 dias sem registro");
+  expect(total()).toMatch(/0,00/);
+});
+
+it("expõe o atestado no bruto e respeita a obra do apontamento",()=>{
+  vi.useFakeTimers();vi.setSystemTime(new Date(2026,10,19,12));
+  const attendance=Object.fromEntries([6,9,10,11,12,13,16,17,18,19].map(day=>[
+    `2026-11-${String(day).padStart(2,"0")}`,{status:day===6?"AT":"P",obraId:day===6?"a":"b"},
+  ]));
+  const data={config:{},employees:[{id:"e",name:"Diarista de teste",obra:"b",active:true,dailyRate:160}],
+    obras:[{id:"a",name:"Obra do atestado"},{id:"b",name:"Obra trabalhada"}],attendance:{e:attendance},advances:[],changeLog:[]};
+  container=document.createElement("div");document.body.append(container);root=createRoot(container);
+  act(()=>root.render(<Folha data={data} showToast={()=>{}}/>));
+  act(()=>container.querySelector(".payroll-person__trigger").click());
+  const table=()=>container.querySelector(".payroll-breakdown");
+  const parts=()=>[...table().querySelectorAll("tbody tr")].map(row=>[...row.cells].map(cell=>cell.textContent.trim()));
+  expect(parts()).toEqual([
+    ["Dias trabalhados","9 dias",expect.stringMatching(/1\.440,00/)],
+    ["Atestados06/11","1 dia",expect.stringMatching(/160,00/)],
+    ["Feriados pagos","1 dia",expect.stringMatching(/160,00/)],
+  ]);
+  expect(table().tFoot.textContent).toMatch(/1\.760,00/);
+  const obra=[...container.querySelectorAll("select")].find(select=>[...select.options].some(option=>option.value==="a"));
+  act(()=>{obra.value="a";obra.dispatchEvent(new Event("change",{bubbles:true}));});
+  expect(parts()).toEqual([
+    ["Dias trabalhados","0 dias",expect.stringMatching(/0,00/)],
+    ["Atestados06/11","1 dia",expect.stringMatching(/160,00/)],
+    ["Feriados pagos","0 dias",expect.stringMatching(/0,00/)],
+  ]);
+  expect(table().tFoot.textContent).toMatch(/160,00/);
+});
+
+it('recalcula a prévia e fecha a quinzena sem desconto por atraso quando o RH escolhe',async()=>{
+  vi.useFakeTimers();vi.setSystemTime(new Date(2026,10,20,12));
+  const data=payrollDelayWaiverScenario();
+  const dispatchCommand=vi.fn(async()=>({ok:true}));
+  container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  const render=(value,user={id:'rh',role:'rh'})=>act(()=>root.render(<Folha data={value} currentUser={user} showToast={()=>{}} dispatchCommand={dispatchCommand}/>));
+  const button=name=>[...document.querySelectorAll('button')].find(item=>item.textContent.trim()===name);
+  const total=()=>container.querySelector('.payroll-summary-strip__net strong').textContent;
+  render(data,{id:'viewer',role:'financeiro'});
+  expect(container.querySelector('[id="folha-desconto-atraso-ajuda"]')).toBeNull();
+  await act(async()=>render(data));
+  expect(total()).toMatch(/90,00/);
+  const checkbox=container.querySelector('[aria-describedby="folha-desconto-atraso-ajuda"]');
+  expect(checkbox.checked).toBe(false);
+  act(()=>checkbox.click());
+  expect(total()).toMatch(/100,00/);
+  expect(dispatchCommand).not.toHaveBeenCalled();
+  act(()=>button('Fechar quinzena').click());
+  expect(document.body.textContent).toContain('Os atrasos dos diaristas não serão descontados');
+  await act(async()=>button('Confirmar fechamento').click());
+  expect(dispatchCommand.mock.calls[0][0](data).payload).toMatchObject({
+    waiveDelayDeduction:true,titles:[{liquido:100,bruto:100,rateiosPorObra:[{obraId:'obra',valor:100}]}],
+  });
+  render({...data,titulosFolha:[waivedDelayPayrollTitle]});
+  expect(total()).toMatch(/100,00/);
+  expect(container.textContent).toContain('Quinzena fechada sem desconto por atraso');
+  expect(container.textContent).not.toContain('O ponto mudou depois do fechamento');
+});
+
+it('lista atestados pendentes e só libera o fechamento depois de conferir as imagens',async()=>{
+  vi.useFakeTimers();vi.setSystemTime(new Date(2026,10,20,12));
+  const data=payrollDelayWaiverScenario();
+  const employee=data.employees[0];
+  checkPayrollCertificates.mockResolvedValueOnce({ok:true,missing:[{employeeId:employee.id,name:employee.name,date:"2026-11-20"}]});
+  const dispatchCommand=vi.fn(async()=>({ok:true}));
+  container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  await act(async()=>root.render(<Folha data={data} currentUser={{id:'rh',role:'rh'}} showToast={()=>{}} dispatchCommand={dispatchCommand}/>));
+  const button=name=>[...document.querySelectorAll('button')].find(item=>item.textContent.trim()===name);
+  act(()=>[...container.querySelectorAll("summary")].find(item=>item.textContent.includes("Ver atestados pendentes")).click());
+  expect([...container.querySelectorAll("li")].some(item=>item.textContent.includes(employee.name)&&item.textContent.includes("20/11/2026"))).toBe(true);
+  expect(button('Fechar quinzena').disabled).toBe(true);
+  expect(dispatchCommand).not.toHaveBeenCalled();
+  await act(async()=>button('Conferir anexos novamente').click());
+  expect(button('Fechar quinzena').disabled).toBe(false);
+});
 
 it('separa pessoal de obra e administrativo e impede fechamento parcial da empresa',()=>{
   vi.useFakeTimers();vi.setSystemTime(new Date(2026,9,23,12));
@@ -40,6 +163,31 @@ it('Folha mantém salário CLT de R$ 2.300 depois do arquivo sem voltar a pagar 
   const salary=[...container.querySelectorAll('label')].find(label=>label.textContent==='Salário contratual mensal (R$)');
   expect(salary.parentElement.querySelector('input').value).toBe('2300');
   expect(container.querySelector('.clt-totals div:first-child strong').textContent).toMatch(/2\.300,00/);
+});
+
+it('Folha cria título de R$ 5.500 pelo holerite salvo e mostra o saldo ao reabrir',async()=>{
+  vi.useFakeTimers();vi.setSystemTime(new Date(2026,6,31,12));
+  let data=cltPayrollTitleScenario();
+  const actor={id:'rh-qa',role:'rh'};
+  container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  const button=name=>[...container.querySelectorAll('button')].find(item=>item.textContent.trim()===name);
+  const dispatch=vi.fn(async build=>{
+    const command=build(data);
+    expect(command.type).toBe(OPERATIONAL_COMMAND.CLT_PAYROLL_TITLE_CREATED);
+    const result=applyOperationalCommand(data,{...command,actorId:actor.id});
+    if(result.ok){data=result.data;render();}
+    return result;
+  });
+  const render=()=>root.render(<Folha data={data} currentUser={actor} showToast={()=>{}} dispatchCommand={dispatch}/>);
+  act(render);
+  act(()=>button('Holerites CLT').click());
+  const select=[...container.querySelectorAll('select')].find(item=>[...item.options].some(option=>option.value==='employee-qa'));
+  act(()=>{select.value='employee-qa';select.dispatchEvent(new Event('change',{bubbles:true}));});
+  expect(button('Gerar título a pagar').disabled).toBe(false);
+  await act(async()=>button('Gerar título a pagar').click());
+  expect(data.titulosFolha[0].liquido).toBe(cltPayrollExpected.net);
+  expect(container.textContent).toMatch(/saldo a pagar R\$\s*5\.500,00/i);
+  expect(button('Gerar título a pagar')).toBeUndefined();
 });
 
 // Feriado é pago pela obra do último dia trabalhado antes dele (decisão de

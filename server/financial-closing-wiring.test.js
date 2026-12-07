@@ -35,6 +35,19 @@ describe("FIN 9.6 — wiring atômico do fechamento mensal",()=>{
     expect(block).toContain("mergeAttendanceObjects");
   });
 
+  it("exige recibo canônico antes de validar com a RPC as duas saídas de reenvio",()=>{
+    const start=api.indexOf('if(command.type==="CLOSE_ACCOUNTING_PERIOD")');
+    const end=api.indexOf('const {data:resultado,error}=await db.rpc("financial_execute_command"',start);
+    const block=api.slice(start,end);
+    const replay=block.slice(block.indexOf("const validateClosingReplay"),block.indexOf("const replayProbe"));
+    expect(block.indexOf("pg_advisory_xact_lock")).toBeLessThan(block.indexOf("from idempotency_records"));
+    expect(replay).toMatch(/where company_id=\$\{currentCompany\(\)\} and command_key=\$\{command\.idempotencyKey\}/);
+    expect(replay).toMatch(/if\(!receipt\)return[\s\S]*await executeCanonicalClosing\(\)/);
+    expect(replay).toContain("result?.idempotent!==true");
+    expect(block).toContain("if(replayProbe?.ok&&replayProbe.idempotent)return validateClosingReplay(replayProbe.closing)");
+    expect(block).toContain("if(prepared.idempotent)return validateClosingReplay(prepared.closing)");
+  });
+
   it("o helper distingue domínio travado de domínio gravado sem mudar o default",()=>{
     expect(api).toContain("writeDomains=domains");
     expect(api).toContain("separadosGravaveis");

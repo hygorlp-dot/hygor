@@ -11,7 +11,7 @@ import {documentReadError,documentEvidenceInfo} from '../../domains/financeiro/d
 import FinancialDocumentLink from './FinancialDocumentLink.jsx';
 import './invoice-conference.css';
 
-const PdfDocumentPreview = lazy(() => import('./PdfDocumentPreview.jsx'));
+const PdfDocumentPreview = lazy(() => import('../../components/documents/PdfDocumentPreview.jsx'));
 
 function XmlOriginal({url, onError}) {
   const [text, setText] = useState(null);

@@ -50,6 +50,24 @@ const rowIds = root => [...root.querySelectorAll("tbody tr[data-row-id]")].map(r
 const kpiText = (root, label) => norm([...root.querySelectorAll(".arcd-summary-card")].find(card => card.textContent.includes(label))?.textContent);
 
 describe("Central operacional de locações · contexto padrão", () => {
+  it("filtra pelo desconto contratual vigente e mostra o valor aplicado no período", () => {
+    const data=buildRentalData();
+    data.locacoesEquip.find(row=>row.id==="L1").descontoValor=77;
+    Object.assign(data.locacoesEquip.find(row=>row.id==="L6"), {
+      descontoPct:25, descontoValor:77, commercialSnapshot:{descontoPct:0,descontoValor:0},
+    });
+    data.locacoesEquip.find(row=>row.id==="L7").commercialSnapshot={descontoPct:10,descontoValor:0};
+    const { container }=render({data});
+    click(byRole(container,"button","Mais filtros"));
+    choose(container,"Desconto do contrato","com");
+    expect(rowIds(container)).toEqual(["L1","L7"]);
+    expect(norm(container.querySelector('[data-row-id="L1"]').textContent)).toContain("Desconto R$ 77,00");
+    choose(container,"Desconto do contrato","sem");
+    expect(rowIds(container)).toEqual(["L6"]);
+    click(container.querySelector('button[aria-label="Remover filtro Sem desconto"]'));
+    expect(rowIds(container)).toEqual(["L1","L7","L6"]);
+  });
+
   it("abre no mês atual, em andamento, com indicadores do contexto e contagem por situação", () => {
     const { container } = render();
     expect(norm(segment(container, "Em andamento").textContent)).toBe("Em andamento 3");
@@ -513,7 +531,7 @@ describe("filtros combinados: indicadores, contagens e tabela falam do mesmo uni
     expect(kpiText(container, "Receita contratual no período")).toContain("R$ 280,00");
     expect(kpiText(container, "Faturas a receber")).toContain("R$ 280,00");
     expect(kpiText(container, "Faturas a receber")).toContain("1 fatura pendente");
-    expect(kpiText(container, "Equipamentos locados")).toContain("1 locação(ões)");
+    expect(kpiText(container, "Equipamentos locados")).toMatch(/· 1 locação$/);
     expect(norm(container.querySelector(".ro-summary").textContent)).toContain("1 locação em andamento");
     expect(kpiText(container, "Receita contratual no período")).toContain("Setembro 2026 · K1-04 — Terras Alpha · todas as situações · filtros ativos");
   });

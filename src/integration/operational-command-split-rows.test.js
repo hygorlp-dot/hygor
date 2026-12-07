@@ -128,6 +128,27 @@ const opCommand=(type,payload,extra={})=>({
 });
 
 describe("/api/data · roteamento de OPERATIONAL_COMMAND por linha separada",()=>{
+  it('desvincula a capa pelo handler sem alterar arquivos, outra obra ou campos da obra',async()=>{
+    const core=testState.rows[CORE_KEY].value;
+    const project={id:'i-8',name:'I-8',capaUrl:'capa-confirmada',oneDriveFolderId:'pasta-existente',contractValue:125000};
+    const other={id:'outra',name:'Outra obra',capaUrl:'outra-capa'};
+    const documents=[{id:'arquivo-existente',obraId:project.id}];
+    core.obras=[project,other];
+    core.documentos=documents;
+    const request=opCommand('CAPA_OBRA_REMOVIDA',{projectId:project.id,expectedCover:project.capaUrl});
+    core.usuarios[0].role='engenheiro';
+    expect((await callApi(request)).status).toBe(403);
+    core.usuarios[0].role='admin';
+    expect((await callApi(opCommand('CAPA_OBRA_REMOVIDA',{projectId:project.id,expectedCover:'capa-antiga'}))).status).toBe(409);
+    expect(testState.rpcCalls).toHaveLength(0);
+    const result=await callApi(request);
+    expect(result.status,JSON.stringify(result.body)).toBe(200);
+    const saved=decodeAppData(testState.rows[CORE_KEY].value);
+    expect(saved.obras).toEqual([{...project,capaUrl:''},other]);
+    expect(saved.documentos).toEqual(documents);
+    expect((await callApi(request)).body.idempotent).toBe(true);
+    expect(testState.rpcCalls).toHaveLength(1);
+  });
   it('reverte lote bancário pelo handler autenticado, persiste original e autoria, rejeita snapshot e versão antiga',async()=>{
     const originalFile={size:1,dataUrl:'data:application/octet-stream;base64,YQ=='};
     const imported=await callApi(opCommand('TRANSACOES_BANCARIAS_IMPORTADAS',{statement:{id:'bank-batch',arquivo:'original.ofx',originalFile},transactions:[{id:'bank-tx',data:'2026-08-19',descricao:'Movimento sem uso',valor:-321,chave:'bank-key'}]}));
@@ -182,7 +203,8 @@ describe("/api/data · roteamento de OPERATIONAL_COMMAND por linha separada",()=
   it('gravação completa sem os campos comerciais preserva contratos; tentativa explícita de mudar é recusada',async()=>{
     await callApi(opCommand('COMERCIAL_INSTRUMENTO_SALVO',{id:'preserved-contract',record:{titulo:'Preservado',dados:{}}}));
     const loaded=await callApi({action:'load',accessToken:'valid-token'});
-    const data=loaded.body.data;
+    // A gravação pelo navegador exclui as consultas derivadas do saldo.
+    const {dreOfxEvidence:_ofx,dreBankSource:_bank,...data}=loaded.body.data;
     const omitted={...data};delete omitted.commercialContractRecords;
     const response=await callApi({action:'save',accessToken:'valid-token',payload:omitted});
     expect(response.status,JSON.stringify(response.body)).toBe(200);
@@ -287,6 +309,23 @@ describe("/api/data · roteamento de OPERATIONAL_COMMAND por linha separada",()=
     const stale=structuredClone(request);stale.command.idempotencyKey='another-version-attempt';
     expect((await callApi(stale)).status).toBe(409);
     expect(decodeAppData(testState.rows[CORE_KEY].value).obras[0].costPlanning.serviceLinkHistory).toHaveLength(1);
+  });
+
+  it("retorna 403 antes de gravar uma aprovação ou baixa sem acesso ao Financeiro",async()=>{
+    const data=testState.rows[CORE_KEY].value;
+    data.obras=[{id:"work",name:"Obra"}];
+    data.notasFiscais=[{id:"invoice",obraId:"work",status:"recebida",valorBruto:100}];
+    Object.assign(data.usuarios[0],{role:"financeiro",obraId:"work",accessTabs:["cmp"]});
+    const before=JSON.stringify(data);
+    for(const request of [
+      opCommand("NOTA_FISCAL_APROVADA",{invoiceId:"invoice"},{actorRole:"admin"}),
+      opCommand("PAGAMENTO_OBRIGACAO_REGISTRADO",{targetType:"nota",targetId:"invoice",
+        payment:{id:"duplicate-attempt",origem:"empresa",data:"2026-08-20",valor:10}},{actorRole:"admin"}),
+    ]){
+      expect((await callApi(request)).status).toBe(403);
+    }
+    expect(testState.rpcCalls).toHaveLength(0);
+    expect(JSON.stringify(data)).toBe(before);
   });
 
   it("grava EQUIPMENT_SAVED na linha de equipamentos, sem tocar a linha core",async()=>{

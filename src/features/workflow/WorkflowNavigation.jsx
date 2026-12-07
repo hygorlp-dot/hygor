@@ -1,5 +1,6 @@
 import { Select } from "../../design-system/primitives/Select.jsx";
 import {Button} from '../../design-system/primitives/Button.jsx';
+import { ChevronDown } from "lucide-react";
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { consultarDreCanonico, consultarDreEmpresaCanonico } from "../../api.js";
 import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
@@ -21,7 +22,12 @@ export function FlowTabs({label,steps,tools=[],active,onChange,toolsLabel="Consu
     <nav aria-label={label}>{steps.map(item=><Button variant="ghost" key={item.id} type="button" aria-current={active===item.id?"page":undefined} onClick={()=>onChange(item.id)} aria-label={item.count!=null?`${item.label} ${item.count}`:item.label}>
       <span>{item.label}</span>{item.count!=null&&<small>{' '}{item.count}</small>}
     </Button>)}</nav>
-    {tools.length>0&&<details className="workflow-tools" key={active} open={tools.some(item=>item.id===active)}><summary>{toolsLabel}{tools.some(item=>item.id===active)?` · ${selected.label}`:""}</summary><div>{tools.map(item=><Button variant="secondary" key={item.id} type="button" aria-current={active===item.id?"page":undefined} onClick={()=>onChange(item.id)}>{item.label}{item.count!=null?` · ${item.count}`:""}</Button>)}</div></details>}
+    {tools.length>0&&<details className="workflow-tools" key={active} open={tools.some(item=>item.id===active)}>
+      <summary><span>{toolsLabel}{tools.some(item=>item.id===active)?` · ${selected.label}`:""}</span><ChevronDown aria-hidden="true" /></summary>
+      <nav aria-label={toolsLabel}>{tools.map(item=><Button variant="ghost" key={item.id} type="button" aria-current={active===item.id?"page":undefined} onClick={()=>onChange(item.id)}>
+        <span>{item.label}</span>{item.count!=null&&<small>{' '}{item.count}</small>}
+      </Button>)}</nav>
+    </details>}
     {selected?.description&&<p className="workflow-description">{selected.description}</p>}
   </section>;
 }
@@ -41,6 +47,7 @@ export function ModuleWorkflow({moduleId,allowedTabs,active,meta,onNavigate}){
 const notes={
   purchases:"Pedido representa compromisso. O custo segue os documentos reconhecidos no razão; pagar ou receber material não cria esse custo novamente.",
   payroll:"O custo da mão de obra segue a competência dos apontamentos. O pagamento é uma saída de caixa e não deve duplicar o custo reconhecido.",
+  planning:"Consulte o custo reconhecido no mês. O valor do avanço é uma estimativa do cronograma.",
   rentals:"Receita, repasses e manutenção seguem o razão por competência. Cobrança e recebimento são acompanhados separadamente.",
 };
 

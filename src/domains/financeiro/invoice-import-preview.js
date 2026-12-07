@@ -1,4 +1,5 @@
-const active=invoice=>invoice.deletedAt==null&&invoice.ativo!==false&&!['cancelado','cancelada','estornado','estornada','rejeitada','rejeitado'].includes(String(invoice.status||'').trim().toLowerCase());
+import {invoiceAccessKeys, invoiceIdentityActive} from "./fiscal-payment-identities.js";
+
 const digits=value=>String(value||'').replace(/\D/g,'');
 const code=value=>{const text=String(value||'').trim().toUpperCase();return /^\d+$/.test(text)?text.replace(/^0+(?=\d)/,''):text;};
 const documentIdentity=(data,invoice)=>{
@@ -11,9 +12,11 @@ const documentIdentity=(data,invoice)=>{
 };
 
 export function invoiceImportConflicts(data, imported, currentId='') {
-  const candidates=(data.notasFiscais||[]).filter(invoice=>invoice.id!==currentId&&active(invoice));
+  const candidates=(data.notasFiscais||[]).filter(invoice=>invoiceIdentityActive(invoice)&&invoice.id!==currentId);
   const identity=documentIdentity(data,imported);
-  const duplicate=candidates.find(invoice=>(imported.chave&&String(invoice.chave||'').trim()===String(imported.chave).trim())
+  const keys=invoiceAccessKeys(imported);
+  const duplicate=candidates.find(invoice=>invoiceAccessKeys(invoice).some(key=>keys.includes(key))
+    ||(imported.chave&&String(invoice.chave||'').trim()===String(imported.chave).trim())
     ||(identity&&documentIdentity(data,invoice)===identity));
   const similar=candidates.filter(invoice=>digits(imported.documentoFornecedor)&&digits(invoice.documentoFornecedor)===digits(imported.documentoFornecedor)&&String(invoice.numero||'')===String(imported.numero||'')&&String(invoice.serie||'')===String(imported.serie||''));
   return {duplicate,similar:similar.filter(invoice=>invoice.id!==duplicate?.id)};

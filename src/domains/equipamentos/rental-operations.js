@@ -10,6 +10,7 @@
 // rental-lifecycle.js. Qualquer regra ambígua fica como está e documentada
 // em docs/EQUIPAMENTOS_CENTRAL_OPERACIONAL_LOCACOES.md.
 import { cobrancaLocacao, diasLocacaoNoPeriodo, disponibilidadeNoDia, textoComposicao } from "./calculations.js";
+import { hasOpenRentalInvoice, rentalInvoiceOpenCents } from "./rental-invoices.js";
 import { normalizeRentalState, rentalStateLabel } from "./rental-lifecycle.js";
 import { daysBetween, formatDate, isIso, listDays, monthLabel, monthOf, PERIOD_PRESET } from "./rental-period.js";
 
@@ -53,7 +54,7 @@ export const rentalBilling = ({ cancelled, situation, chargeItems, invoices }) =
   const itemsAFaturar = chargeItems.filter(item => ["open", "measured"].includes(item.status));
   const medido = sum(chargeItems, item => item.netAmountCents);
   const faturado = sum(invoices, item => item.netAmountCents);
-  const aberto = sum(invoices.filter(item => ["issued", "partially_paid"].includes(item.status)), item => item.openAmountCents);
+  const aberto = sum(invoices.filter(hasOpenRentalInvoice), rentalInvoiceOpenCents);
   const recebido = sum(invoices, item => item.receivedAmountCents);
   const aFaturar = sum(itemsAFaturar, item => item.netAmountCents);
   let estado;
@@ -107,7 +108,7 @@ export const buildRentalRows = (data = {}, { periodo, hoje }) => {
     const lifecycleState = normalizeRentalState(rental.lifecycleState || rental.status);
     const chargeItems = itemsByRental.get(String(rental.id)) || [];
     const invoices = invoicesByRental.get(String(rental.id)) || [];
-    const openInvoices = invoices.filter(item => ["issued", "partially_paid"].includes(item.status) && Number(item.openAmountCents || 0) > 0);
+    const openInvoices = invoices.filter(hasOpenRentalInvoice);
     const quantidade = Math.max(1, Number(rental.quantidade || 1));
 
     // Dias dentro da janela, pela mesma função dos relatórios. Em "Todo o
@@ -142,6 +143,8 @@ export const buildRentalRows = (data = {}, { periodo, hoje }) => {
       inicio: String(rental.inicio || ""), fim: String(rental.fim || ""), plannedEnd: String(plannedEnd || ""),
       diasNoPeriodo, vencimento,
       valorPeriodo: cobPeriodo?.liquido || 0, descontoPeriodo: cobPeriodo?.desconto || 0,
+      comDesconto: Number(rental.commercialSnapshot?.descontoPct ?? rental.descontoPct) > 0
+        || Number(rental.commercialSnapshot?.descontoValor ?? rental.descontoValor) > 0,
       semTarifa: Boolean(cobPeriodo?.semTarifa), composicao: cobPeriodo && !cobPeriodo.semTarifa ? textoComposicao(cobPeriodo.composicao) : "",
       valorAcumulado: cobContrato?.liquido || 0, diasContrato, semTarifaContrato: Boolean(cobContrato?.semTarifa),
       cobranca: rentalBilling({ cancelled: cancelada, situation: situacao, chargeItems, invoices }),
@@ -158,8 +161,11 @@ export const buildRentalRows = (data = {}, { periodo, hoje }) => {
 
 // --------------------------------------------------------------- filtros ----
 export const DEFAULT_FILTERS = Object.freeze({
-  obraId: "all", cobranca: "all", proprietario: "all", categoria: "all", busca: "",
+  obraId: "all", cobranca: "all", desconto: "all", proprietario: "all", categoria: "all", busca: "",
 });
+export const DISCOUNT_FILTERS = [
+  {value:"all",label:"Todos"}, {value:"com",label:"Com desconto"}, {value:"sem",label:"Sem desconto"},
+];
 
 // Período + obra + cobrança + proprietário + categoria + busca. A situação
 // fica de fora de propósito: ela é a navegação (abas internas) e as contagens
@@ -171,6 +177,7 @@ export const applyRentalFilters = (rows, filters = DEFAULT_FILTERS, periodo) => 
     if (periodo?.preset !== PERIOD_PRESET.ALL && !(row.diasNoPeriodo > 0)) return false;
     if (f.obraId !== "all" && (f.obraId === NO_WORK ? row.obraId !== "" : row.obraId !== f.obraId)) return false;
     if (f.cobranca !== "all" && row.cobranca.estado !== f.cobranca) return false;
+    if (f.desconto !== "all" && row.comDesconto !== (f.desconto === "com")) return false;
     if (f.proprietario === "proprio" && !row.proprio) return false;
     if (f.proprietario === "terceiros" && row.proprio) return false;
     if (!["all", "proprio", "terceiros"].includes(f.proprietario) && row.proprietarioId !== f.proprietario) return false;
@@ -191,7 +198,7 @@ export const filterBySituation = (rows, situation) => situation === "todas" ? ro
 
 export const activeFilterCount = (filters = DEFAULT_FILTERS) => {
   const f = { ...DEFAULT_FILTERS, ...filters };
-  return ["obraId", "cobranca", "proprietario", "categoria"].filter(key => f[key] !== "all").length + (normalizeText(f.busca) ? 1 : 0);
+  return Object.keys(DEFAULT_FILTERS).filter(key => key !== "busca" && f[key] !== "all").length + (normalizeText(f.busca) ? 1 : 0);
 };
 
 // ------------------------------------------------------------- ordenação ----
@@ -385,6 +392,7 @@ export const buildActiveFilterChips = (view, { periodo, options, hoje, obraIdFix
   if (!isDefaultPeriod(periodState, hoje)) chips.push({ id: "periodo", label: periodo.label });
   if (!obraIdFixo && filters.obraId !== "all") chips.push({ id: "obra", label: labelOf(options.obras, filters.obraId) });
   if (filters.cobranca !== "all") chips.push({ id: "cobranca", label: `Cobrança: ${labelOf(options.cobranca, filters.cobranca)}` });
+  if (filters.desconto !== "all") chips.push({ id: "desconto", label: labelOf(DISCOUNT_FILTERS, filters.desconto) });
   if (filters.proprietario !== "all") chips.push({ id: "proprietario", label: `Proprietário: ${labelOf(options.proprietarios, filters.proprietario)}` });
   if (filters.categoria !== "all") chips.push({ id: "categoria", label: `Categoria: ${filters.categoria}` });
   if (normalizeText(filters.busca)) chips.push({ id: "busca", label: `Busca: “${filters.busca.trim()}”` });
@@ -396,7 +404,7 @@ export const clearFilterChip = (view, id, { hoje, obraIdFixo = "" }) => {
   const base = defaultRentalView({ hoje, obraIdFixo });
   if (id === "periodo") return { ...view, periodState: base.periodState, page: 0 };
   if (id === "situacao") return { ...view, situation: base.situation, sort: null, page: 0 };
-  const field = { obra: "obraId", cobranca: "cobranca", proprietario: "proprietario", categoria: "categoria", busca: "busca" }[id];
+  const field = id === "obra" ? "obraId" : Object.hasOwn(DEFAULT_FILTERS,id) ? id : "";
   return field ? { ...view, filters: { ...view.filters, [field]: base.filters[field] }, page: 0 } : view;
 };
 

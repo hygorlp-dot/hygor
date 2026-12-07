@@ -1,7 +1,11 @@
 import {expandSectionDelta} from '../src/domains/sync/section-delta.js';
 import {applyOperationalCommand} from '../src/domains/sync/operational-commands.js';
 import {test,expect} from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 import {data as fixture,profile} from '../scripts/fixtures/workflow-priorities-data.mjs';
+import {companyStorageKey} from '../src/lib/company-scope.js';
+
+const journalName=companyStorageKey('workspace-edits-v1');
 async function enter(page,tab,{many=false,readonly=false,reject=0,legacyDraft=false,saveFailure=0,loadFailure=false,reapplyFailure=false,storageUnavailable=false}={}){
  const account={...profile,...(readonly?{role:"visualizador",accessTabs:["home","cmp","fin"]}:{})};
  let updatedAt='2026-11-01T15:00:00Z';
@@ -15,7 +19,10 @@ async function enter(page,tab,{many=false,readonly=false,reject=0,legacyDraft=fa
  data.notasFiscais[0].pedidoId='order-a';data.pedidos[0].pagamentos=[{id:'old',valor:80,tipo:'adiantamento',data:'2026-10-20',origem:'empresa',transacaoId:'advance-bank',conciliado:true}];data.transacoes=[{id:'advance-bank',data:'2026-10-20',valor:-80,status:'conciliado'},{id:'ignored-bank',data:'2026-10-20',valor:-10,status:'ignorado',descricao:'Movimento ignorado'},{id:'used-bank',data:'2026-10-20',valor:-10,descricao:'Movimento já vinculado'},{id:'free-bank',data:'2026-10-20',valor:-10,descricao:'Movimento disponível'}];data.notasFiscais[1].pagamentos=[{id:'linked',data:'2026-10-20',valor:10,transacaoId:'used-bank'}];
  data.medicoes=dates.map((dataVencimento,i)=>({id:`med-p2-${i}`,obraId:a,descricao:`Cliente P2 ${i}`,dataEmissao:'2026-10-01',dataVencimento,valorPrevisto:200,recebimentos:[]}));
  for(const key of ['outrasDesp','despesasEmpresa','medicoesTerc','titulosFolha','payments','rescisoes','caixaObra'])data[key]=[];
- await page.clock.setFixedTime(new Date('2026-11-01T15:00:00Z'));await page.addInitScript(({id,tab})=>sessionStorage.setItem(`arcd-section:${id}`,tab),{id:profile.id,tab});
+ await page.clock.setFixedTime(new Date('2026-11-01T15:00:00Z'));await page.addInitScript(({id,tab,theme})=>{
+  sessionStorage.setItem(`arcd-section:${id}`,tab);
+  if(theme)localStorage.setItem('arcd-theme',theme);
+ },{id:profile.id,tab,theme:process.env.MARCELL_TEST_THEME});
  page.on('pageerror',e=>errors.push(e.message));await page.route('https://**/*',r=>r.abort());await page.route('**/api/**',r=>r.fulfill({json:{ok:true,items:[],presencas:[],connected:false}}));await page.route('**/api/data',async r=>{const body=r.request().postDataJSON()||{};
  if(body.action==='auth-login'&&saves.length&&saveFailure===401)saveFailure=0;
  if(body.action==='auth-refresh'&&saveFailure===401)return r.fulfill({status:401,json:{ok:false,error:'Sessão expirada no ensaio.'}});
@@ -42,7 +49,7 @@ async function enter(page,tab,{many=false,readonly=false,reject=0,legacyDraft=fa
  return r.fulfill({json:{ok:true,usuarios:[account],usuario:account,data,precisaSetup:false,accessToken:'local',refreshToken:'local',updatedAt}});
  });
  if(process.env.MARCELL_P3_STRESS){await page.route('**/fonts/**',r=>r.abort());await page.addInitScript(()=>window.addEventListener('DOMContentLoaded',()=>{if(innerWidth>1000)document.documentElement.style.fontSize='200%';}));}
- if(storageUnavailable)await page.addInitScript(()=>{const nativeOpen=IDBFactory.prototype.open;IDBFactory.prototype.open=function(name,...args){if(name==='marcell-workspace-edits-v1'&&!window.__allowWorkspaceStorage)throw new DOMException('Armazenamento bloqueado','SecurityError');return nativeOpen.call(this,name,...args);};});
+ if(storageUnavailable)await page.addInitScript(journal=>{const nativeOpen=IDBFactory.prototype.open;IDBFactory.prototype.open=function(name,...args){if(name===journal&&!window.__allowWorkspaceStorage)throw new DOMException('Armazenamento bloqueado','SecurityError');return nativeOpen.call(this,name,...args);};},journalName);
  await page.goto('/');if(legacyDraft)await page.evaluate(async({owner,obraId})=>{await new Promise((resolve,reject)=>{const request=indexedDB.open('marcell-confirmations-v1',10);request.onupgradeneeded=()=>{const table=request.result.createObjectStore('records',{keyPath:'key'});table.createIndex('owner','owner');table.createIndex('kind','kind');};request.onerror=()=>reject(request.error);request.onsuccess=()=>{const db=request.result,tx=db.transaction('records','readwrite');tx.objectStore('records').put({key:JSON.stringify(['draft',owner,'nota','nf-p2-0']),owner,kind:'draft',type:'nota',id:'nf-p2-0',createdAt:'2026-11-01T15:00:00Z',context:{pageId:'fin',obraId,label:'Pagamento · NF-P2-0'},value:{valor:'12.34',data:'2026-11-01',origem:'empresa',referencia:'Versão anterior',observacao:'Conferir documento',comprovanteFile:new File(['%PDF-1.4 preservado'],'legado.pdf',{type:'application/pdf'})}});tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>reject(tx.error);};});},{owner:profile.id,obraId:a});await page.locator('#login-email').fill(profile.email);await page.locator('#login-senha').fill('local');await page.getByRole('button',{name:'Acessar central MARCELL',exact:true}).click();
  return {a,b,writes,saves,allowLoads:()=>{blockLoads=false;},account,getData:()=>data,check:()=>{expect(errors).toEqual([]);}};
 }
@@ -61,6 +68,64 @@ test('P5 resposta perdida é retomada depois de recarregar com o mesmo comando',
 test('P5 aloca parcialmente e desfaz sem gerar nova saída de caixa',async({page},info)=>{
  const app=await enter(page,'fin');await page.locator('.finance-today__table tbody tr').first().getByRole('button',{name:/^Consultar/}).click();await page.locator('.mrc-record-panel').getByRole('button',{name:'Alocar adiantamento',exact:true}).click();let modal=page.getByRole('dialog').last();await modal.getByLabel('Valor a alocar',{exact:true}).fill('20');await modal.getByRole('button',{name:'Alocar adiantamento',exact:true}).click();await expect(page.locator('.mrc-payment-dialog')).toHaveCount(0);expect(app.getData().notasFiscais[0].pagamentos).toHaveLength(2);expect(app.getData().pedidos[0].pagamentos).toHaveLength(1);expect(app.getData().notasFiscais[0].pagamentos.at(-1)).toMatchObject({pedidoPagamentoId:'old',valor:20});
  await page.locator('.mrc-record-panel').getByRole('button',{name:'Alocar adiantamento',exact:true}).click();modal=page.getByRole('dialog').last();await modal.getByRole('button',{name:'Desfazer alocação',exact:true}).click();await modal.getByLabel('Motivo para desfazer a alocação',{exact:true}).fill('Revisar a nota de destino');await modal.getByRole('button',{name:'Confirmar desfazer alocação',exact:true}).click();await expect(page.locator('.mrc-payment-dialog')).toHaveCount(0);expect(app.getData().notasFiscais[0].pagamentos.at(-1).status).toBe('estornado');expect(app.getData().pedidos[0].pagamentos[0].status).not.toBe('estornado');app.check();await page.screenshot({animations:'disabled',path:info.outputPath('alocacao-desfeita.png')});
+});
+
+test('P5 retoma a alocação na mesma ficha sem liberar um novo pagamento',async({page},info)=>{
+ const app=await enter(page,'fin',{reject:503});
+ await financePayments(page);
+ const modal=page.locator('.mrc-payment-dialog');
+ await modal.getByLabel('Valor a alocar',{exact:true}).fill('20');
+ await modal.getByRole('button',{name:'Alocar adiantamento',exact:true}).click();
+ await expect(modal).toContainText('Sem confirmação do servidor');
+ await expect(modal.getByRole('button',{name:'Registrar pagamento',exact:true})).toBeDisabled();
+ await expect(modal.getByLabel('Valor a alocar',{exact:true})).toBeDisabled();
+ const retry=modal.getByRole('button',{name:'Reenviar alocação',exact:true});
+ await expect(retry).toBeEnabled();
+ const [valueBounds,retryBounds,sectionLayout]=await Promise.all([
+  modal.getByLabel('Valor a alocar',{exact:true}).boundingBox(),retry.boundingBox(),
+  modal.getByRole('region',{name:'Alocação de adiantamentos'}).evaluate(node=>{
+   const style=getComputedStyle(node);
+   return {className:node.className,display:style.display,gap:style.rowGap,spacing:style.getPropertyValue('--arcd-space-2').trim()};
+  }),
+ ]);
+ expect(parseFloat(sectionLayout.gap),JSON.stringify(sectionLayout)).toBeGreaterThan(0);
+ expect(retryBounds.y-valueBounds.y-valueBounds.height).toBeGreaterThanOrEqual(parseFloat(sectionLayout.gap)-1);
+ const accessibility=await new AxeBuilder({page}).include('section[aria-label="Alocação de adiantamentos"]')
+  .withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze();
+ expect(accessibility.violations).toEqual([]);
+ expect(await modal.evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true);
+ await page.screenshot({animations:'disabled',path:info.outputPath('reenvio-na-ficha.png')});
+ await retry.click();
+ await expect(modal).toHaveCount(0);
+ expect(app.writes).toHaveLength(2);
+ expect(app.writes[1]).toEqual(app.writes[0]);
+ expect(app.getData().notasFiscais[0].pagamentos.filter(p=>p.pedidoPagamentoId)).toHaveLength(1);
+ expect(app.getData().pedidos[0].pagamentos).toHaveLength(1);
+ app.check();
+});
+
+test('P5 cancela o desfazimento na ficha e mantém a alocação confirmada',async({page})=>{
+ const app=await enter(page,'fin');
+ const openAllocation=()=>page.locator('.mrc-record-panel').getByRole('button',{name:'Alocar adiantamento',exact:true}).click();
+ await page.locator('.finance-today__table tbody tr').first().getByRole('button',{name:/^Consultar/}).click();
+ await openAllocation();
+ const modal=page.locator('.mrc-payment-dialog');
+ await modal.getByLabel('Valor a alocar',{exact:true}).fill('20');
+ await modal.getByRole('button',{name:'Alocar adiantamento',exact:true}).click();
+ await expect(modal).toHaveCount(0);
+ await openAllocation();
+ const undo=modal.getByRole('button',{name:'Desfazer alocação',exact:true});
+ await undo.click();
+ const reason=modal.getByLabel('Motivo para desfazer a alocação',{exact:true});
+ await expect(reason).toBeFocused();
+ await reason.fill('Revisar a nota');
+ await modal.getByRole('button',{name:'Cancelar desfazimento',exact:true}).click();
+ await expect(undo).toBeFocused();
+ await expect(reason).toHaveCount(0);
+ await expect(modal.getByRole('button',{name:'Alocar adiantamento',exact:true})).toBeEnabled();
+ expect(app.writes).toHaveLength(1);
+ expect(app.getData().notasFiscais[0].pagamentos.at(-1)).toMatchObject({pedidoPagamentoId:'old',valor:20});
+ app.check();
 });
 
 test('P5 recebimento sem resposta sobrevive à recarga com uma única entrada no estoque',async({page})=>{
@@ -184,8 +249,18 @@ test('Recuperação integral: acesso alterado bloqueia revisão e conserva inten
 test('Recuperação integral: segunda edição fica protegida enquanto a primeira aguarda revisão',async({page})=>{
  const app=await failCalendarSave(page,503);await page.getByRole('button',{name:'Novo evento',exact:true}).click();const editor=page.getByRole('dialog').first();
  await editor.getByLabel('Título *',{exact:true}).fill('Segundo trabalho protegido');await editor.getByRole('button',{name:'Salvar',exact:true}).click();
- const count=await page.evaluate(()=>new Promise((resolve,reject)=>{const request=indexedDB.open('marcell-workspace-edits-v1');request.onerror=()=>reject(request.error);request.onsuccess=()=>{const db=request.result,r=db.transaction('edits').objectStore('edits').getAll();r.onsuccess=()=>{db.close();resolve(r.result.length);};};}));
- expect(count).toBeGreaterThanOrEqual(2);expect(app.saves).toHaveLength(4);
+ await expect.poll(()=>page.evaluate(journal=>new Promise((resolve,reject)=>{
+  const request=indexedDB.open(journal);
+  request.onerror=()=>reject(request.error);
+  request.onsuccess=()=>{
+   const db=request.result;
+   const tx=db.transaction('edits');
+   const rows=tx.objectStore('edits').getAll();
+   tx.oncomplete=()=>{db.close();resolve(rows.result.length);};
+   tx.onerror=()=>{db.close();reject(tx.error);};
+  };
+ }),journalName)).toBeGreaterThanOrEqual(2);
+ expect(app.saves).toHaveLength(4);
  const first=page.getByRole('dialog').last();await first.getByRole('button',{name:'Consultar versão atual',exact:true}).click();await first.getByRole('button',{name:'Salvar alterações revisadas',exact:true}).click();
  await expect(page.getByRole('dialog')).toHaveCount(1);await editor.getByRole('button',{name:'Fechar',exact:true}).click();
  const second=await reviewGeneral(page);await expect(second).toContainText('Segundo trabalho protegido');await second.getByRole('button',{name:'Salvar alterações revisadas',exact:true}).click();
@@ -204,9 +279,11 @@ test('Recuperação integral: troca de conta não expõe nem reenvia a edição 
 
 test('Recuperação integral: falha ao proteger segunda edição bloqueia confirmação até recuperar armazenamento',async({page})=>{
  const app=await failCalendarSave(page,503);
- await page.evaluate(()=>{const put=IDBObjectStore.prototype.put;window.__blockRecoveryWrites=true;IDBObjectStore.prototype.put=function(...args){if(this.transaction.db.name==='marcell-workspace-edits-v1'&&window.__blockRecoveryWrites)throw new DOMException('Sem espaço no ensaio','QuotaExceededError');return put.apply(this,args);};});
+ await page.evaluate(journal=>{const put=IDBObjectStore.prototype.put;window.__blockRecoveryWrites=true;IDBObjectStore.prototype.put=function(...args){if(this.transaction.db.name===journal&&window.__blockRecoveryWrites)throw new DOMException('Sem espaço no ensaio','QuotaExceededError');return put.apply(this,args);};},journalName);
  await page.getByRole('button',{name:'Novo evento',exact:true}).click();const editor=page.getByRole('dialog').last();await editor.getByLabel('Título *',{exact:true}).fill('Segunda edição sem espaço');await editor.getByRole('button',{name:'Salvar',exact:true}).click();
  const recovery=page.getByRole('dialog').last();await expect(recovery).toContainText('1 preenchimento ainda está');await recovery.getByRole('button',{name:'Consultar versão atual',exact:true}).click();await expect(recovery.getByRole('button',{name:'Salvar alterações revisadas',exact:true})).toBeDisabled();expect(app.saves).toHaveLength(4);
- await recovery.getByRole('button',{name:'Proteger preenchimentos',exact:true}).click();await expect(recovery).toContainText('1 preenchimento ainda está');expect(app.saves).toHaveLength(4);
+ await recovery.getByRole('button',{name:'Proteger preenchimentos',exact:true}).click();
+ await expect(recovery).toContainText('Não foi possível proteger todos os preenchimentos.');
+ await expect(recovery).toContainText('1 preenchimento ainda está');expect(app.saves).toHaveLength(4);
  await page.evaluate(()=>{window.__blockRecoveryWrites=false;});await recovery.getByRole('button',{name:'Proteger preenchimentos',exact:true}).click();await expect(recovery.getByRole('button',{name:'Proteger preenchimentos',exact:true})).toHaveCount(0);await expect(recovery.getByRole('button',{name:'Salvar alterações revisadas',exact:true})).toBeEnabled();expect(app.saves).toHaveLength(4);app.check();
 });

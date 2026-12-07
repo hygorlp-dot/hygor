@@ -84,7 +84,8 @@ describe("serialização sistêmica das mutações da empresa",()=>{
 
   it("executarComandoOperacionalBloqueado e o handler de ponto passam o domínio correto",()=>{
     const opCommand=api.slice(api.indexOf("const executarComandoOperacionalBloqueado="));
-    expect(opCommand).toContain("domain:rowForOperationalCommand(command.type)");
+    expect(opCommand).toContain("command:requestedCommand");
+    expect(opCommand).toContain("domain:rowForOperationalCommand(requestedCommand.type)");
     const attendance=api.slice(api.indexOf("if(ATTENDANCE_COMMANDS.has(action))"));
     expect(attendance).toContain("domain:rowForAttendanceCommand()");
   });

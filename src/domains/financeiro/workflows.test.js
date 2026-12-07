@@ -171,4 +171,48 @@ describe("fechamento mensal imutável",()=>{
       {competencia:"2026-07"},
     ).ok).toBe(false);
   });
+
+  test("rateio inválido comprovadamente posterior não impede fechar a competência anterior",()=>{
+    const notasFiscais=[{
+      id:"nf-agosto",obraId:"o1",status:"aprovada",emissao:"2026-08-10",competencia:"2026-08",
+      valorBruto:100,rateios:[{id:"r1",obraId:"o1",valor:90}],
+    }];
+    const data={obras:[{id:"o1"}],notasFiscais};
+    const july=createMonthlyClosingSnapshot(data,{competencia:"2026-07"});
+    expect(july.ok).toBe(true);
+    expect(july.closing.snapshot).toMatchObject({costCents:0,payableCents:0,eventCount:0});
+    const august=createMonthlyClosingSnapshot(data,{competencia:"2026-08"});
+    expect(august.ok).toBe(false);
+    expect(august.conference.errors).toMatchObject([{code:"NF_ALLOCATION_MISMATCH",sourceId:"nf-agosto"}]);
+  });
+
+  test.each([
+    {emissao:"2026-08-10",competencia:"2026-07"},
+    {emissao:"2026-07-20",competencia:"2026-08"},
+    {competencia:"2026-08"},
+    {},
+  ])("mantém bloqueio quando a nota pode afetar a posição do fechamento · %j", dates => {
+    const data={notasFiscais:[{
+      id:"nf",obraId:"o1",status:"aprovada",valorBruto:100,rateios:[{id:"r1",obraId:"o1",valor:90}],
+      ...dates,
+    }]};
+    const result=createMonthlyClosingSnapshot(data,{competencia:"2026-07"});
+    expect(result.ok).toBe(false);
+    expect(result.conference.errors).toMatchObject([{code:"NF_ALLOCATION_MISMATCH",sourceId:"nf"}]);
+  });
+
+  test.each([
+    [{pedidoId:"p1"},{pedidos:[{id:"p1",obraId:"o1",status:"enviado",data:"2026-07-10",valorTotal:100}]}],
+    [{medicaoTercId:"m1"},{medicoesTerc:[{id:"m1",obraId:"o1",status:"aprovada",data:"2026-07-10",total:100}]}],
+    [{pagamentos:[{id:"baixa",data:"2026-07-10",valor:90,origem:"empresa"}]},{}],
+  ])("nota posterior com dependência anterior continua em conferência · %j",(link, source)=>{
+    const result=createMonthlyClosingSnapshot({
+      ...source,notasFiscais:[{
+        id:"nf",obraId:"o1",status:"aprovada",valorBruto:100,emissao:"2026-08-10",competencia:"2026-08",
+        rateios:[{id:"r1",obraId:"o1",valor:90}],...link,
+      }],
+    },{competencia:"2026-07"});
+    expect(result.ok).toBe(false);
+    expect(result.conference.errors.some(issue=>issue.code==="NF_ALLOCATION_MISMATCH")).toBe(true);
+  });
 });

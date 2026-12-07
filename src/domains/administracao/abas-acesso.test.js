@@ -12,10 +12,13 @@ describe("abas de acesso (tela e servidor)", () => {
     expect(podeAcessarAba(undefined, "dre")).toBe(false);
   });
 
-  it("DRE: admin e financeiro sim; engenheiro, compras e visualizador não", () => {
+  it("libera o DRE por obra para Compras e exige autorização própria para o DRE da empresa", () => {
     expect(podeAcessarAba({ role: "admin" }, "dre_emp")).toBe(true);
     expect(podeAcessarAba({ role: "financeiro" }, "dre")).toBe(true);
-    ["engenheiro", "engenheiro_auditor", "compras", "rh", "comercial", "visualizador"].forEach(role => {
+    expect(podeAcessarAba({ role: "compras" }, "dre")).toBe(true);
+    expect(podeAcessarAba({ role: "compras" }, "dre_emp")).toBe(false);
+    expect(podeAcessarAba({ role: "compras", accessTabs: ["cmp"] }, "dre")).toBe(false);
+    ["engenheiro", "engenheiro_auditor", "rh", "comercial", "visualizador"].forEach(role => {
       expect(podeAcessarAba({ role }, "dre")).toBe(false);
       expect(podeAcessarAba({ role }, "dre_emp")).toBe(false);
     });

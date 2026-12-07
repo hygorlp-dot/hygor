@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {afterEach,it,expect,vi} from 'vitest';
 const engine=vi.hoisted(()=>({getDocument:vi.fn()}));
 vi.mock('pdfjs-dist',()=>({getDocument:engine.getDocument,GlobalWorkerOptions:{}}));
+vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url',()=>({default:'/pdf-worker-qa.mjs'}));
 import PdfDocumentPreview from './PdfDocumentPreview.jsx';
 let root,container;
 afterEach(()=>{container?.remove();vi.unstubAllGlobals();engine.getDocument.mockReset();});

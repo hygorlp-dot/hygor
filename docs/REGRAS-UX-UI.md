@@ -64,9 +64,8 @@ diz como usá-los; o `DESIGN.md` guarda o histórico das decisões visuais.
 
 ## 6. Layout e tipografia
 
-1. **Fonte Geist** (`--arcd-font-sans`; Geist Mono em `--arcd-font-mono`), servida do próprio projeto. **Escala compacta de `foundations.js`**
-   (direção Plataforma, 19/11/2026): título 22 px, indicador 18 px, corpo e tabela 13 px. Nada abaixo de 12 px (`--arcd-type-caption`);
-   nada de tamanho em px solto.
+1. **Fonte Inter** (`--arcd-font-sans`; Geist Mono em `--arcd-font-mono`), servida do próprio projeto. **Escala em `tokens/typography.css` e densidade em `tokens/density.css`**
+   (direção Plataforma, 19/11/2026): título 22 px, indicador 18 px, corpo e tabela 13 px. No ERP web móvel com densidade Compacta, todos os temas usam título de 18 px, indicador de 15 px, corpo, tabela e botões de 12 px, seletores de 13 px e campos de digitação de 16 px. Nada abaixo de 12 px (`--arcd-type-caption`), nada de tamanho em px solto.
 2. **Texto corrido com até ~72 caracteres por linha.**
 3. **Abas numa linha só**, com rolagem lateral e borda esmaecida; nunca quebrando em duas linhas.
    No máximo dois níveis de navegação por tela (ex.: abas de fluxo + filtros do escopo).
@@ -90,10 +89,10 @@ Toda tela é feita de caixas iguais, alinhadas pela mesma régua. Tokens em `fou
 `src/design-system/themes/box-contract.css` (vale para todos os temas, depois de `vidro-erp.css`).
 
 1. **Dois raios só.** Controle (botão, campo, selo, chip) usa `--arcd-radius-control`; caixa (cartão, painel, faixa de
-   indicadores, bloco de filtros, tabela) usa `--arcd-box-radius`. Pílula e círculo usam `--arcd-radius-pill` / `50%`.
-   Nada de raio em px. Raios em px do legado são convertidos para esses dois níveis pelo contrato até a tela ser migrada.
+   indicadores, bloco de filtros, tabela) usa `--arcd-box-radius`. Pílulas e elementos circulares usam `--arcd-radius-pill`.
+   Aplique esses tokens na origem do estilo.
 2. **Caixa padrão:** superfície `--arcd-surface-card` (ou o vidro do tema), borda de 1 px `--arcd-border-default`,
-   raio `--arcd-box-radius` e recuo interno `--arcd-box-padding`, que acompanha a densidade. Sombra vem do tema, nunca da tela.
+   raio `--arcd-box-radius` e recuo interno `--arcd-box-padding`, que acompanha a densidade. Use `--arcd-border-width` em divisórias e bordas comuns. Sombra vem do tema, nunca da tela.
    Caixa com campos (filtros, comandos) sempre tem recuo: rótulo e campo nunca encostam na borda.
 3. **Caixa com tabela não tem recuo:** a tabela encosta na borda e só a primeira e a última coluna recuam
    `--arcd-box-padding`. Assim o texto da tabela fica na mesma vertical do texto da caixa de filtros acima.

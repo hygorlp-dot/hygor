@@ -1,5 +1,6 @@
 import {active} from '../financeiro/ledger.js';
 import {isFinancialDate} from '../financeiro/dates.js';
+import { contar } from '../../design-system/copy.js';
 import { statusPedido, statusPagamentoPedido, totalPedido, totalPagoPedido, saldoPagamentoPedido } from "./calculations";
 import { cotacaoMultiItens, itensDaCotacao, itensPendentesDaCotacao } from "./quote-map";
 import { atrasoDoItem } from "./delivery-schedule";
@@ -16,9 +17,9 @@ export const purchaseDeadline = (date, today) => {
   if (!isFinancialDate(date)) return { label:"Sem prazo", tone:"neutral", rank:3 };
   const days = Math.round((Date.parse(`${date}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86400000);
   if (!Number.isFinite(days)) return { label:"Sem prazo", tone:"neutral", rank:3 };
-  return days < 0 ? { label:`${Math.abs(days)} ${Math.abs(days)===1?"dia":"dias"} de atraso`, tone:"danger", rank:0 }
+  return days < 0 ? { label:`${contar(Math.abs(days), "dia", "dias")} de atraso`, tone:"danger", rank:0 }
     : days === 0 ? { label:"Vence hoje", tone:"warning", rank:1 }
-      : days <= 3 ? { label:`Em ${days} dia(s)`, tone:"warning", rank:1 }
+      : days <= 3 ? { label:`Em ${contar(days, "dia", "dias")}`, tone:"warning", rank:1 }
         : { label:"No prazo", tone:"success", rank:2 };
 };
 

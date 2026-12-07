@@ -1,10 +1,40 @@
-import { active } from "./ledger.js";
+import { fromCents, recebimentosDaMedicao } from "./ledger.js";
 import { isClientMeasurementMutable } from "./measurement-lifecycle.js";
+import { isFinancialDate } from "./dates.js";
+import { toCents } from "./facts.js";
+import { contractAdvanceBillingDate, isContractAdvance } from "./contract-advance.js";
 
 const inactive = item => !isClientMeasurementMutable(item);
-const activeReceipts = measurement => (Array.isArray(measurement?.recebimentos) ? measurement.recebimentos : [])
-  .filter(active);
+const hasReceipts = measurement => recebimentosDaMedicao(measurement).length > 0;
 const userName = actor => actor?.nome || actor?.email || "Usuário autenticado";
+
+export function saveClientBillingDetails({data, measurement, current, actor, now}) {
+  if (!current || !isClientMeasurementMutable(current)) throw new Error("A parcela não está disponível para alteração.");
+  const { documento = "", emissao = "", vencimento = "", retencao = "" } = measurement.billingDetails;
+  const number = String(documento).trim();
+  const amount = Number(retencao);
+  if (number.length > 120) throw new Error("Use até 120 caracteres na referência do documento.");
+  if ((emissao && !isFinancialDate(emissao)) || (vencimento && !isFinancialDate(vencimento))) {
+    throw new Error("Confira as datas da cobrança.");
+  }
+  if (!Number.isFinite(amount) || amount < 0 || toCents(amount) > toCents(current.valorPrevisto)) {
+    throw new Error("A retenção deve ficar entre zero e o valor da parcela.");
+  }
+  const updated = {
+    ...current, dataVencimento: vencimento,
+    billingDetails: { documento: number, emissao, vencimento, retencao: fromCents(toCents(amount)) },
+    updatedAt: now, updatedById: actor.id, updatedBy: userName(actor), version: Number(current.version || 0) + 1,
+  };
+  if (isContractAdvance(current)) {
+    const issuedAt = contractAdvanceBillingDate(current);
+    const nextIssuedAt = contractAdvanceBillingDate(updated);
+    if (issuedAt && !nextIssuedAt) {
+      throw new Error("Cancele a cobrança antecipada com justificativa antes de remover os dados de emissão.");
+    }
+    updated.status = nextIssuedAt ? "emitida" : "preparacao";
+  }
+  return {...data, medicoes: data.medicoes.map(item => item.id === current.id ? updated : item)};
+}
 
 export const saveClientMeasurement = ({ data, measurement, actor, id, receiptId, now = new Date().toISOString() }) => {
   if (!actor?.id) throw new Error("Sessão do usuário indisponível para salvar a medição.");
@@ -18,16 +48,18 @@ export const saveClientMeasurement = ({ data, measurement, actor, id, receiptId,
   const medicoes=Array.isArray(data?.medicoes) ? data.medicoes : [];
   const anterior=medicoes.find(item=>item.id===id);
   if (anterior && inactive(anterior)) throw new Error("Não é permitido editar uma medição cancelada.");
-  const recebimentosAtivos=activeReceipts(anterior);
-  const possuiEspelhoLegado=!recebimentosAtivos.length && Number(anterior?.valorRecebido || 0) > 0;
+  const possuiRecebimento=hasReceipts(anterior);
   const alterouFatoFinanceiro=anterior && [
     ["obraId",obraId], ["competencia",competencia], ["tipo",String(measurement?.tipo || "livre")],
     ["valorPrevisto",valorPrevisto], ["percentualAcumulado",Number(measurement?.percentualAcumulado || 0)],
   ].some(([campo,valor])=>String(anterior[campo] ?? "") !== String(valor));
-  if ((recebimentosAtivos.length || possuiEspelhoLegado) && alterouFatoFinanceiro) {
+  if (isContractAdvance(anterior) && contractAdvanceBillingDate(anterior) && alterouFatoFinanceiro) {
+    throw new Error("Confira e cancele a cobrança antecipada antes de alterar o valor, a obra ou a competência.");
+  }
+  if (possuiRecebimento && alterouFatoFinanceiro) {
     throw new Error("Esta medição já possui recebimento. Estorne o recebimento antes de alterar valor, obra ou competência.");
   }
-  if ((recebimentosAtivos.length || possuiEspelhoLegado) && measurement?.recebido === false) {
+  if (possuiRecebimento && measurement?.recebido === false) {
     throw new Error("Use o estorno auditável para desfazer um recebimento.");
   }
   const recebidoInicial=!!measurement?.recebido && !anterior;
@@ -62,7 +94,7 @@ export const cancelClientMeasurement = ({ data, measurementId, reason, actor, no
   const medicao=medicoes.find(item=>item.id===measurementId);
   if (!medicao) throw new Error("Medição não encontrada.");
   if (inactive(medicao)) throw new Error("Esta medição já está cancelada.");
-  if (activeReceipts(medicao).length || (!Array.isArray(medicao.recebimentos) && Number(medicao.valorRecebido || 0) > 0)) {
+  if (hasReceipts(medicao)) {
     throw new Error("Estorne os recebimentos antes de cancelar a medição.");
   }
   return {...data,medicoes:medicoes.map(item=>item.id!==measurementId?item:{
@@ -85,8 +117,16 @@ export const saveGeneratedClientMeasurements = ({ data, obraId, measurements, ov
   const substituiveis=overwrite ? medicoes.filter(item=>item.obraId===obraId&&!inactive(item)&&(
     item.origem==="geracao_contrato" || chavesNovas.has(`${item.numeroParcela || ""}|${item.dataVencimento || ""}`)
   )) : [];
-  if (substituiveis.some(item=>activeReceipts(item).length || (!Array.isArray(item.recebimentos) && Number(item.valorRecebido || 0) > 0))) {
+  if (substituiveis.some(hasReceipts)) {
     throw new Error("Não é possível regenerar parcelas que já possuem recebimento. Estorne ou ajuste a parcela antes.");
+  }
+  if (substituiveis.some(item=>isContractAdvance(item)&&contractAdvanceBillingDate(item))) {
+    throw new Error("Cancele a cobrança antecipada com justificativa antes de regenerar as parcelas.");
+  }
+  const novasEntradas=novas.filter(item=>String(item.numeroParcela)==="E");
+  if (novasEntradas.length>1 || (novasEntradas.length && !overwrite && medicoes.some(item=>
+    item.obraId===obraId&&!inactive(item)&&item.origem==="geracao_contrato"&&String(item.numeroParcela)==="E"))) {
+    throw new Error("Já existe uma parcela de entrada gerada para esta obra. Atualize e confira as parcelas.");
   }
   const nome=userName(actor);
   const canceladas=new Set(substituiveis.map(item=>item.id));
@@ -94,10 +134,15 @@ export const saveGeneratedClientMeasurements = ({ data, obraId, measurements, ov
     ...item,status:"cancelada",motivoCancelamento:"Parcelas regeneradas a partir da configuração contratual",canceladoEm:now,
     canceladoPorId:actor.id,canceladoPor:nome,updatedAt:now,updatedById:actor.id,updatedBy:nome,version:Number(item.version || 0)+1,
   });
-  const geradas=novas.map(item=>({
-    ...item,obraId,status:"emitida",origem:"geracao_contrato",recebimentos:Array.isArray(item.recebimentos)?item.recebimentos:[],
-    valorRecebido:Number(item.valorRecebido || 0),dataPagamento:item.dataPagamento || "",recebido:!!item.recebido,
-    createdAt:now,createdById:actor.id,createdBy:nome,updatedAt:now,updatedById:actor.id,updatedBy:nome,version:1,
-  }));
+  const geradas=novas.map(({naturezaReceita:_natureza,...item})=>{
+    const entrada=String(item.numeroParcela)==="E";
+    return {
+      ...item,obraId,status:entrada?"preparacao":"emitida",origem:"geracao_contrato",
+      ...(entrada?{naturezaReceita:"contraprestacao_antecipada",billingDetails:null,dataEmissao:""}:{}),
+      recebimentos:!entrada&&Array.isArray(item.recebimentos)?item.recebimentos:[],
+      valorRecebido:entrada?0:Number(item.valorRecebido || 0),dataPagamento:entrada?"":item.dataPagamento || "",recebido:!entrada&&!!item.recebido,
+      createdAt:now,createdById:actor.id,createdBy:nome,updatedAt:now,updatedById:actor.id,updatedBy:nome,version:1,
+    };
+  });
   return {...data,medicoes:[...anteriores,...geradas].sort((a,b)=>String(a.dataVencimento||a.competencia).localeCompare(String(b.dataVencimento||b.competencia)))};
 };
