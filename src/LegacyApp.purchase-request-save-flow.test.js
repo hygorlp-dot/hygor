@@ -13,7 +13,7 @@ describe("persistência formal da solicitação de materiais",()=>{
   it("aguarda a confirmação remota antes de fechar o formulário",()=>{
     expect(saveFlow).toMatch(/const result=await dispatchCommand\(/);
     expect(saveFlow).toMatch(/PURCHASE_REQUEST_SAVED/);
-    expect(saveFlow).toMatch(/const result=await dispatchCommand\(atual[\s\S]*?return finishRequestSave\(result/);
+    expect(saveFlow).toMatch(/await dispatchCommand\(buildCommand\);[\s\S]*?return finishRequestSave\(result/);
     expect(saveFlow).not.toContain("setSolModal(null)");
     expect(completion).toMatch(/if\(!result\?\.ok\)[\s\S]*?return false;[\s\S]*?setSolModal\(null\)/);
   });

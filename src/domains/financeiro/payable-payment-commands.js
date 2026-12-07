@@ -6,6 +6,7 @@ import {
 } from "../compras/calculations.js";
 import { vincularPagamentoExistente } from "../conciliacao/mutations.js";
 import { active, toCents } from "./facts.js";
+import { isPayableOrigin } from "./payable-origin.js";
 import { saldoPagamentoNotaCentavos } from "./payables.js";
 import {
   applyWorkCashCommand,
@@ -31,7 +32,7 @@ export const paymentBankDebitAvailable=transaction=>
 const fail=reason=>({ok:false,reason});
 const versionOf=item=>Number(item?.version||0);
 const validDate=isFinancialDate;
-const validOrigin=value=>["empresa","caixa_obra","cliente_direto"].includes(value);
+const validOrigin=isPayableOrigin;
 const collections={pedido:"pedidos",nota:"notasFiscais"};
 const targetBy=(data,type,id)=>(data?.[collections[type]]||[]).find(item=>String(item.id)===String(id));
 const paymentBy=(target,id)=>(target?.pagamentos||[]).find(item=>String(item.id)===String(id));

@@ -95,7 +95,7 @@ Regras originalmente mantidas no `CLAUDE.md`, agora válidas para todos os clien
 ## 3. Segurança e permissões
 
 - O navegador fala só com `/api`. O servidor usa `service_role` ou a conexão postgres direta. **Nenhuma tabela, sequência ou função SECURITY DEFINER do schema `public` pode ficar acessível a `anon` ou `authenticated`.** A migration 019 roda por último em todo deploy e o build falha se sobrar algo aberto.
-- Migration nova: idempotente (`if not exists` / `create or replace` / `drop ... if exists`), com `.down.sql`, com teste PGlite que executa o SQL de verdade, e aplicada pelo `prebuild` **antes** de `acesso-publico:migrate`. Função SECURITY DEFINER sempre com `set search_path` e `grant execute ... to service_role`.
+- Migration nova: idempotente (`if not exists` / `create or replace` / `drop ... if exists`), com `.down.sql`, com teste PGlite que executa o SQL de verdade, registrada no `prebuild` **antes** de `acesso-publico:migrate` e aplicada antes do deploy pelo script `npm run <domínio>:migrate` correspondente. O deploy da Vercel não roda o `prebuild`: o `buildCommand` do `vercel.json` só aplica `acesso-publico:migrate` (019). Código que depende da migration só sobe depois de ela estar aplicada e conferida. Função SECURITY DEFINER sempre com `set search_path` e `grant execute ... to service_role`.
 - Esconder menu não é permissão. Toda ação da API que devolve dado sensível confere o perfil no servidor (`podeAcessarAba` em `src/domains/administracao/abas-acesso.js`, `PAPEIS_*` no ponto) e tem teste de 403.
 - Ação que aceita código, PIN ou senha tem limite de tentativas (`rateLimitCentral`).
 

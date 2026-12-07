@@ -15,7 +15,7 @@ const trecho=(source,inicio,fim)=>source.slice(source.indexOf(inicio),source.ind
 
 describe("correções do fluxo de compras (auditoria de 22/10/2026)",()=>{
   it("mostra o motivo do servidor quando a solicitação é recusada",()=>{
-    const salvar=trecho(compras,"const salvarSolicitacao=async","// Instância de aprovação vinculada");
+    const salvar=trecho(compras,"const finishRequestSave=","const salvarSolicitacao=async");
     expect(salvar).toMatch(/:result\?\.reason\|\|"O servidor não confirmou a solicitação/);
   });
 
