@@ -2980,6 +2980,8 @@ function DRELegado({ data, showToast, currentUser=null, obraIdFixo="", dispatchC
   const {intent}=useWorkflow();
   const useSessionState=(key,initial)=>useWorkspaceState("dre",key,initial,obraIdFixo);
   useWorkspaceScroll("dre",obraIdFixo);
+  // O DRE escolhe a obra na própria tela: o topo mostra o carimbo como está, sem segui-lo.
+  useWorkContextScreen(obraIdFixo?{mode:"locked",obraId:obraIdFixo,allowAll:false}:{mode:"passthrough"});
   const now   = new Date();
   const [year,  setYear]   = useSessionState("year",now.getFullYear());
   const [month, setMonth]  = useSessionState("month",now.getMonth());
