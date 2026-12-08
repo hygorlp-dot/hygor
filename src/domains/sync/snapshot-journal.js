@@ -10,7 +10,7 @@ import {buildSectionDelta,expandSectionDelta} from './section-delta.js';
 /** @typedef {{delta?:ChangeDelta, base?:unknown, intended?:unknown}} SnapshotChange */
 /** @typedef {JournalReceipt & {scope:string, changes:Record<string,SnapshotChange>, createdAt:string}} JournalRow */
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const excluded=new Set(['financePayrollEstimate','attendance','attendanceLocks','unlockRequests','dailyCheckDate','attendanceOperationReceipts','operationalCommandReceipts','changeLog']);
+const excluded=new Set(['financePayrollEstimate','rentalClientWorks','attendance','attendanceLocks','unlockRequests','dailyCheckDate','attendanceOperationReceipts','operationalCommandReceipts','changeLog']);
 export const recoveryScope=user=>JSON.stringify([user.companyId||activeCompany(),user.id,user.role,user.obraId||'',user.active!==false,[...(user.accessTabs||[])].sort()]);
 export function recoveryTab(){let id=sessionStorage.getItem('marcell-recovery-tab');if(!id){id=crypto.randomUUID();sessionStorage.setItem('marcell-recovery-tab',id);}return id;}
 /** @param {Snapshot} base @param {Snapshot} intended @returns {Record<string, SnapshotChange>} */

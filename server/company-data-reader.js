@@ -1,6 +1,7 @@
 import { currentCompany } from "./company-context.js";
 import { decodeAppData, encodeAppData, isEncodedAppData } from "./data-codec.js";
 import { DOMAIN_ROW, mergeDomainRows } from "./domain-row-routing.js";
+import { clientWorksFrom } from "../src/domains/equipamentos/company-rental-links.js";
 import {
   attendanceObraKeyPrefix, mergeAttendanceObjects, obraBucketFromKey, withAttendanceSyncedAt,
 } from "./attendance-obra-routing.js";
@@ -33,6 +34,18 @@ export function createCompanyDataReader({
       .eq("company_id", currentCompany()).like("key", `${PONTO_OBRA_KEY_PREFIX}%`)
       .order("updated_at", { ascending: true }),
   ]);
+
+  // A locadora (MRC) atende obras da ARCD. A lista sai do cadastro vivo da ARCD
+  // a cada leitura e nunca é gravada (coreFieldsOnly a remove); a ponte de custo
+  // confere a obra de novo, sob trava, antes de lançar o custo.
+  const lerObrasCliente = async () => {
+    if (currentCompany() !== "mrc") return null;
+    const { data, error } = await db.from("company_app_data").select("value")
+      .eq("company_id", "arcd").eq("key", KEY).maybeSingle();
+    if (error) throw error;
+    return data ? clientWorksFrom("arcd", decodeAppData(data.value)?.obras || []) : null;
+  };
+  const comObrasCliente = (linha, obras) => (obras && linha.payload ? { ...linha, payload: { ...linha.payload, rentalClientWorks: obras } } : linha);
 
   const decodificarNucleo = async data => {
     const payload = decodeAppData(data.value);
@@ -94,14 +107,14 @@ export function createCompanyDataReader({
     // domínio fixo, linhas de Ponto por obra) são independentes - não há motivo
     // para uma esperar a outra terminar. Rodá-las em paralelo tira round-trips
     // inteiros de rede do caminho crítico de toda gravação.
-    const [{ data, error }, [{ data: splitRows, error: splitError }, { data: pontoObraRows, error: pontoObraError }]] = await Promise.all([
-      consultarNucleo(), consultarLinhasAuxiliares(),
+    const [{ data, error }, [{ data: splitRows, error: splitError }, { data: pontoObraRows, error: pontoObraError }], obrasCliente] = await Promise.all([
+      consultarNucleo(), consultarLinhasAuxiliares(), lerObrasCliente(),
     ]);
     if (error) throw error;
     if (!data) return { payload: null, updatedAt: null, rowVersions: {}, rowVersionsPontoObra: {} };
     if (splitError) throw splitError;
     if (pontoObraError) throw pontoObraError;
-    return montarLinha({ data, payload: await decodificarNucleo(data), splitRows, pontoObraRows });
+    return comObrasCliente(montarLinha({ data, payload: await decodificarNucleo(data), splitRows, pontoObraRows }), obrasCliente);
   };
 
   // Leitura em duas etapas, para autenticar antes de baixar o resto: lerNucleo()
@@ -116,10 +129,12 @@ export function createCompanyDataReader({
   };
   const completarLinha = async nucleo => {
     if (!nucleo.data) return { payload: null, updatedAt: null, rowVersions: {}, rowVersionsPontoObra: {} };
-    const [{ data: splitRows, error: splitError }, { data: pontoObraRows, error: pontoObraError }] = await consultarLinhasAuxiliares();
+    const [[{ data: splitRows, error: splitError }, { data: pontoObraRows, error: pontoObraError }], obrasCliente] = await Promise.all([
+      consultarLinhasAuxiliares(), lerObrasCliente(),
+    ]);
     if (splitError) throw splitError;
     if (pontoObraError) throw pontoObraError;
-    return montarLinha({ data: nucleo.data, payload: nucleo.payload, splitRows, pontoObraRows });
+    return comObrasCliente(montarLinha({ data: nucleo.data, payload: nucleo.payload, splitRows, pontoObraRows }), obrasCliente);
   };
 
   return { lerNucleo, completarLinha, lerLinha };

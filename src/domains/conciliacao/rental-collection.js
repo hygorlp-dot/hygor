@@ -16,7 +16,7 @@ export function existingRentalCredit(data, movement) {
 export function suggestRentalCollections(data, movement) {
   const cash=toCents(movement?.valor);
   if(!cash||!movement?.data)return [];
-  const sites=new Map([...(data.obras||[]),...(data.rentalClientSites||[]).filter(site=>site.active!==false&&active(site))].map(site=>[site.id,site.name||site.label]));
+  const sites=new Map([...(data.obras||[]),...[...(data.rentalClientSites||[]),...(data.rentalClientWorks||[])].filter(site=>site.active!==false&&active(site))].map(site=>[site.id,site.name||site.label]));
   const groups=new Map();
   for(const invoice of data.rentalInvoices||[]){
     const workId=rentalWorkId(invoice);

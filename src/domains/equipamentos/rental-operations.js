@@ -1,3 +1,4 @@
+import { rentalProjectOptions } from "./company-rental-links.js";
 // Central operacional de locações (aba "Locações" da Central de locação de
 // equipamentos). Domínio puro: não depende de React, DOM ou API.
 //
@@ -92,7 +93,7 @@ const groupBy = (items, pick) => {
 // precisam. `periodo` só decide o recorte de valor/dias; nada aqui grava.
 export const buildRentalRows = (data = {}, { periodo, hoje }) => {
   const equipamentos = new Map((data.equipamentos || []).map(item => [String(item.id), item]));
-  const obras = new Map((data.obras || []).map(item => [String(item.id), item]));
+  const obras = new Map(rentalProjectOptions(data).map(item => [String(item.id), item]));
   const donos = new Map((data.proprietariosEquip || []).map(item => [String(item.id), item]));
   const units = new Map((data.equipmentUnits || []).map(item => [String(item.id), item]));
   const itemsByRental = groupBy((data.rentalChargeItems || []).filter(item => item.status !== "cancelled"), item => item.rentalId);
@@ -279,7 +280,7 @@ export const paginate = (items, page, pageSize) => {
 
 // -------------------------------------------------------------- opções ----
 export const buildFilterOptions = (data = {}, rows = []) => {
-  const obrasById = new Map((data.obras || []).map(obra => [String(obra.id), obra]));
+  const obrasById = new Map(rentalProjectOptions(data).map(obra => [String(obra.id), obra]));
   const obraOptions = [...obrasById.values()].map(obra => ({ value: String(obra.id), label: obraLabel(obra) || "Obra sem nome" }));
   rows.forEach(row => { if (row.obraId && !obrasById.has(row.obraId) && !obraOptions.some(opt => opt.value === row.obraId)) obraOptions.push({ value: row.obraId, label: row.obraRotulo }); });
   obraOptions.sort((a, b) => collator.compare(a.label, b.label));
@@ -288,7 +289,7 @@ export const buildFilterOptions = (data = {}, rows = []) => {
     .map(([value, label]) => ({ value, label })).sort((a, b) => collator.compare(a.label, b.label));
   const categories = [...new Set(rows.map(row => row.categoria).filter(Boolean))].sort(collator.compare).map(value => ({ value, label: value }));
   return {
-    obras: [{ value: "all", label: "Todas as obras" }, ...obraOptions, ...(hasNoWork ? [{ value: NO_WORK, label: "Sem obra" }] : [])],
+    obras: [{ value: "all", label: "Todas as obras e clientes" }, ...obraOptions, ...(hasNoWork ? [{ value: NO_WORK, label: "Sem obra" }] : [])],
     cobranca: [{ value: "all", label: "Todas" }, ...BILLING_ORDER.map(value => ({ value, label: BILLING_LABEL[value] }))],
     proprietarios: [{ value: "all", label: "Todos" }, { value: "proprio", label: "ARCD (próprio)" }, { value: "terceiros", label: "Terceiros" }, ...owners],
     categorias: [{ value: "all", label: "Todas" }, ...categories],
@@ -414,7 +415,7 @@ export const clearRentalView = (view, ctx) => ({ ...defaultRentalView(ctx), grou
 // Legenda de escopo dos indicadores. Eles valem para o recorte (período + filtros)
 // em TODAS as situações - a situação é só navegação; por isso a legenda diz isso.
 export const rentalScopeLabel = (view, { periodo, options }) => {
-  const obra = view.filters.obraId === "all" ? "todas as obras" : options.obras.find(item => item.value === view.filters.obraId)?.label || "obra selecionada";
+  const obra = view.filters.obraId === "all" ? "todas as obras e clientes" : options.obras.find(item => item.value === view.filters.obraId)?.label || "obra selecionada";
   const others = activeFilterCount({ ...view.filters, obraId: "all" }) > 0;
   return [periodo.label, obra, "todas as situações", others ? "filtros ativos" : ""].filter(Boolean).join(" · ");
 };

@@ -1,6 +1,7 @@
 // Domínio puro de equipamentos. Não depende de React, DOM, API ou estilos.
 // Pode ser testado e reutilizado por Engenharia, Financeiro e Compras.
 import { availabilityOnDate } from "./availability.js";
+import {counterpartCostRecords,rentalProjectOptions} from "./company-rental-links.js";
 
 export const PACOTES_TARIFA = [
   { id:"mes", label:"mês", dias:30 },
@@ -225,7 +226,7 @@ export const calcEquipamentosPorObra=(data,ym)=>{
   const equipamentos=(data?.equipamentos||[]).filter(equipamento=>
     equipamento?.ativo!==false||locacoes.some(locacao=>locacao.equipamentoId===equipamento.id));
   const obraIdsMovimentadas=new Set(locacoes.map(locacao=>locacao.obraId).filter(Boolean));
-  const obras=(data?.obras||[])
+  const obras=rentalProjectOptions(data)
     .filter(obra=>obra?.status==="active"||obraIdsMovimentadas.has(obra.id))
     .sort((a,b)=>{
       const movimento=Number(obraIdsMovimentadas.has(b.id))-Number(obraIdsMovimentadas.has(a.id));
@@ -333,7 +334,7 @@ export const calcEquipCustoObra = (data,obraId,ym,periodStart="",periodEnd="") =
   const [year,month]=ym.split("-").map(Number);
   const start=periodStart||`${ym}-01`;
   const end=periodEnd||`${ym}-${String(new Date(year,month,0).getDate()).padStart(2,"0")}`;
-  return (data?.locacoesEquip||[])
+  return [...(data?.locacoesEquip||[]),...counterpartCostRecords(data)]
     .filter(locacao=>locacao?.obraId===obraId&&locacao?.status!=="cancelada")
     .reduce((total,locacao)=>{
       const days=diasLocacaoNoPeriodo(locacao,start,end);

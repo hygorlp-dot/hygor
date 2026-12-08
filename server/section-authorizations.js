@@ -2,6 +2,7 @@ import { orcamentoAprovado } from "../src/domains/orcamentos/budget-approval.js"
 import {budgetHierarchyError} from '../src/domains/orcamentos/hierarchy.js';
 import {budgetScopeExclusion} from '../src/domains/orcamentos/budget-pending.js';
 import {podeAcessarAba} from '../src/domains/administracao/abas-acesso.js';
+import {DOMAIN_FIELDS} from './domain-row-routing.js';
 import {buildSectionDelta} from '../src/domains/sync/section-delta.js';
 import { D4_ACTION, isD4BankUnlinkRestricted, isD4Restricted } from '../src/domains/administracao/d4-action-restrictions.js';
 // Política única para mutações do blob legado. A UI pode ocultar um botão,
@@ -84,6 +85,9 @@ export const authorizeSectionChanges = (user = {}, sections = {}, {before,after}
   }
   if(keys.includes('reconciliationDocuments'))return 'Registre documentos bancários pelo comando da Conciliação.';
   if(keys.includes('financePayrollEstimate'))return 'A folha provisória é somente leitura.';
+  if(keys.includes('rentalClientWorks'))return 'A lista de obras da ARCD é somente leitura.';
+  if(before?.rentalCompanyTransfer?.status==='active'&&before.rentalCompanyTransfer.role==='source'&&keys.some(key=>DOMAIN_FIELDS.equipamentos.includes(key)&&key!=='operationalCommandReceipts'))return 'A frota e as locações são administradas na empresa MRC.';
+  for(const key of ['equipmentRentalCostFacts','rentalClientSites','rentalCompanyTransfer'])if(keys.includes(key)&&JSON.stringify(before?.[key])!==JSON.stringify(after?.[key]))return 'Os vínculos de locação entre empresas são controlados pelo servidor.';
   if(keys.includes('employeeBankReceiptLimitedIds'))return 'O escopo da consulta de recebidos é somente leitura.';
   if(keys.some(key=>key==='dreBankSource'||key==='dreOfxEvidence'))return 'A consulta de saldo bancário é somente leitura.';
   if(keys.includes('rentalInvoices')&&before&&after&&d4SnapshotChanges(before,after,'rentalInvoices',item=>item.discountRevisions?.length

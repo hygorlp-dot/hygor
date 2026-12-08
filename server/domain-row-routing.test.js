@@ -247,3 +247,7 @@ describe("coreFieldsOnly", () => {
     expect(coreFieldsOnly(merged, withRdoRowMissing).rdos).toEqual(merged.rdos);
   });
 });
+
+it("nunca grava a lista derivada de obras da ARCD na linha principal", () => {
+  expect(coreFieldsOnly({obras: [], rentalClientWorks: [{id: "rental-site:arcd:a"}]})).toEqual({obras: []});
+});

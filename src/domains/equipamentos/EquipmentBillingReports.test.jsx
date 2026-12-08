@@ -76,7 +76,7 @@ describe("Central de cobranças · estrutura", () => {
     expect(term(container, "Receita líquida")).toContain("R$ 6.100,00");
     expect(term(container, "Custo total")).toContain("R$ 1.750,00");
     expect(term(container, "Resultado")).toContain("R$ 4.350,00");
-    expect(norm(container.querySelector("#bc-result-title").parentElement.textContent)).toContain("Setembro 2026 · todas as obras");
+    expect(norm(container.querySelector("#bc-result-title").parentElement.textContent)).toContain("Setembro 2026 · todas as obras e clientes");
   });
 
   it("indicadores não óbvios têm explicação (dica e texto para leitor de tela)", () => {
