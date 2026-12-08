@@ -25,11 +25,14 @@ export const fromCents = value => Number(value || 0) / 100;
 // via purchase-cancellation-command.js) — sem ele aqui, nenhum pedido nunca
 // aparecia como comprometido, pois "aprovado"/"emitido" nunca são gravados.
 const APPROVED_ORDER = new Set(["enviado", "enviada", "aprovado", "aprovada", "emitido", "emitida", "comprado", "recebido", "entregue", "pago", "parcial", "arquivado", "arquivada", "archived"]);
-const isoDate = value => /^\d{4}-\d{2}-\d{2}$/.test(String(value || "").slice(0, 10))
+// Exportados para as colunas derivadas das tabelas core_* (mesma regra do razão, sem cópia).
+export const ledgerIsoDate = value => /^\d{4}-\d{2}-\d{2}$/.test(String(value || "").slice(0, 10))
   ? String(value).slice(0, 10) : "";
-const competenceOf = value => /^\d{4}-\d{2}$/.test(String(value || "").slice(0, 7))
+export const ledgerCompetenceOf = value => /^\d{4}-\d{2}$/.test(String(value || "").slice(0, 7))
   ? String(value).slice(0, 7) : "";
-const positiveCents = (...values) => {
+const isoDate = ledgerIsoDate;
+const competenceOf = ledgerCompetenceOf;
+export const positiveCents = (...values) => {
   for (const value of values) {
     const cents = toCents(value);
     if (cents > 0) return cents;
@@ -46,7 +49,7 @@ const stableToken = value => {
   return (hash >>> 0).toString(36);
 };
 const sourceId = (item, fallback) => String(item?.id || stableToken(fallback));
-const sumOrder = order => {
+export const sumOrder = order => {
   const explicit = positiveCents(order?.valorTotal, order?.total, order?.valor);
   if (explicit) return explicit;
   return (order?.itens || []).reduce((sum, item) =>

@@ -1,11 +1,15 @@
 import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from "vitest";
+import {assemblePurchaseOrders} from "../../server/procurement-registry-shadow.js";
 
 // Escrita ao vivo de cotação/pedido (31/08/2026, ver
 // docs/BLUEPRINT_CONCORRENCIA_TRAVA.md): QUOTATION_SAVED e
 // PURCHASE_ORDER_SAVED, além de gravar o blob como sempre (o caminho
 // existente, inalterado), também gravam ao vivo em core_quotations/
 // core_purchase_orders (migration 014, CORE-003) como efeito colateral de
-// melhor esforço. Mesmo padrão de mock de
+// melhor esforço. Desde a migration 026 o pedido vai pela RPC
+// core_purchase_orders_apply; o mock registra a linha que ela gravaria
+// (pedido montado de volta com os pagamentos) em upsertCalls, para as
+// asserções de conteúdo continuarem as mesmas. Mesmo padrão de mock de
 // src/integration/purchase-request-live-write.test.js.
 
 const CORE_KEY="arced_ponto_v1";
@@ -50,8 +54,22 @@ const queryFor=table=>{
 const fakeDb=vi.hoisted(()=>({
   auth:{getUser:vi.fn(async token=>({data:{user:{id:token==="valid-second-token"?"auth-compras-b":"auth-compras"}},error:null}))},
   from:vi.fn(table=>queryFor(table)),
-  rpc:vi.fn(async name=>{
+  rpc:vi.fn(async(name,args)=>{
     if(name.startsWith("auth_rate_limit_"))return{data:null,error:null};
+    if(name==="core_purchase_orders_apply"){
+      args.p_orders.forEach(order=>testState.upsertCalls.push({
+        table:"core_purchase_orders",
+        options:{rpc:name,complete:args.p_complete},
+        row:{
+          company_id:args.p_company_id,id:order.id,project_id:order.projectId,supplier_id:order.supplierId,
+          quote_id:order.quoteId,request_id:order.requestId,numero:order.numero,status:order.status,
+          active:order.active,source_version:order.sourceVersion,source_hash:order.sourceHash,
+          position:order.position,
+          payload:assemblePurchaseOrders([{...order,has_payments:order.hasPayments}],args.p_payments)[0],
+        },
+      }));
+      return testState.upsertShouldFail?{data:null,error:{message:"rpc falhou (simulado)"}}:{data:{},error:null};
+    }
     return{data:null,error:{code:"PGRST202",message:`Unexpected RPC ${name}`}};
   }),
 }));
@@ -209,7 +227,7 @@ describe("/api/data · QUOTATION_SAVED e PURCHASE_ORDER_SAVED gravam ao vivo em 
     expect(testState.upsertCalls).toHaveLength(1);
     const [{table,row,options}]=testState.upsertCalls;
     expect(table).toBe("core_purchase_orders");
-    expect(options).toEqual({onConflict:"company_id,id"});
+    expect(options).toEqual({rpc:"core_purchase_orders_apply",complete:false});
     expect(row).toMatchObject({
       company_id:"arcd",id:"ped-1",project_id:"obra-1",supplier_id:"forn-1",
       numero:"PED-001",status:"enviado",active:true,source_version:1,

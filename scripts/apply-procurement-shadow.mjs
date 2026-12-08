@@ -3,9 +3,11 @@ import postgres from "postgres";
 import { createClient } from "@supabase/supabase-js";
 import { decodeAppData } from "../server/data-codec.js";
 import {
+  assemblePurchaseOrders,
   buildProcurementRegistrySnapshot,
   compareProcurementRegistrySnapshot,
 } from "../server/procurement-registry-shadow.js";
+import { compareCoreRelationalEquivalence } from "../server/core-relational-equivalence.js";
 
 if (process.env.VERCEL_ENV !== "production") {
   process.stdout.write("CORE-003: ambiente não produtivo; migration automática ignorada.\n");
@@ -29,10 +31,14 @@ const db=createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROL
 });
 
 try {
-  await sql.unsafe(fs.readFileSync(
-    new URL("../migrations/014_create_procurement_projection.up.sql", import.meta.url),
-    "utf8",
-  ));
+  // A 014 recria a função de sincronização da versão antiga; a 026 vem logo
+  // depois e a substitui (pedidos relacionais com pagamentos).
+  for (const migration of [
+    "014_create_procurement_projection.up.sql",
+    "026_core_purchase_orders_relational.up.sql",
+  ]) {
+    await sql.unsafe(fs.readFileSync(new URL(`../migrations/${migration}`, import.meta.url), "utf8"));
+  }
   // cotacoes/pedidos nunca saíram da linha core (server/domain-row-
   // routing.js, DOMAIN_FIELDS) - diferente do CORE-002 (equipamentos), não
   // precisa mesclar uma segunda linha antes de projetar.
@@ -47,7 +53,8 @@ try {
     process.stdout.write("CORE-003: migration aplicada; não há dataset legado para projetar.\n");
     process.exitCode=0;
   } else {
-    const snapshot=buildProcurementRegistrySnapshot(decodeAppData(row.value));
+    const legacyData=decodeAppData(row.value);
+    const snapshot=buildProcurementRegistrySnapshot(legacyData);
     const [syncRow]=await sql`
       select public.procurement_registry_sync_legacy(
         ${company}, ${actor}, ${sql.json(snapshot)}
@@ -69,6 +76,17 @@ try {
       all("core_purchase_orders","id,source_hash,archived_at"),
     ]);
     const divergences=compareProcurementRegistrySnapshot(snapshot, { quotations, purchaseOrders });
+    // Gate da F1: o blob montado de volta das tabelas tem de dar o mesmo
+    // texto, o mesmo razão e os mesmos fatos financeiros (plano, seção 2.6).
+    const orderRows=await sql`select id, position, has_payments, payload::text as payload, archived_at
+      from public.core_purchase_orders where company_id=${company}`;
+    const paymentRows=await sql`select order_id, position, payload::text as payload, archived_at
+      from public.core_purchase_order_payments where company_id=${company}`;
+    // Seção ausente no blob e sem linhas continua ausente (ausente ≠ []).
+    const sections=Object.prototype.hasOwnProperty.call(legacyData, "pedidos") || orderRows.length
+      ? { pedidos:assemblePurchaseOrders(orderRows, paymentRows) } : {};
+    compareCoreRelationalEquivalence(legacyData, sections)
+      .forEach(item => divergences.push({ section:"equivalencia", key:item.check, reason:item.section || "diverge" }));
     if (divergences.length) {
       process.stderr.write(`CORE-003 detalhes: ${JSON.stringify(divergences.slice(0, 30))}\n`);
       throw new Error(`CORE-003: gate recusado; ${divergences.length} divergência(s) de compras.`);
