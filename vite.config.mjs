@@ -118,8 +118,6 @@ export default defineConfig(({mode})=>mergeConfig({
       provider: "v8",
       reporter: ["text", "json-summary"],
       include: ["src/domains/**/*.js"],
-      // Telas .jsx importadas pelos testes de domínio entravam na conta e derrubavam o mínimo.
-      exclude: ["**/*.jsx"],
       thresholds: {
         statements: 75,
         branches: 55,
