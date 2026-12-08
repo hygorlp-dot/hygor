@@ -565,3 +565,27 @@ Nenhum registro sem id, com id repetido, que não seja objeto ou com `\u0000`.
 O volume é pequeno: a carga da F1 em produção é de um pedido. A F3 (notas)
 não tem dado a migrar hoje, e a F2 (caixa) tem 2 lançamentos na `mrc`.
 Os passos 2 e 3 continuam dependendo de pedido explícito.
+
+### 8.2 Migration 026 aplicada em produção (08/12/2026)
+
+Aplicada a pedido do responsável com `apply-procurement-shadow.mjs`
+(`VERCEL_ENV=production`), para `arcd` e `mrc`. As duas cargas fecharam com
+0 divergências (texto, razão e fatos financeiros).
+
+| Item | Antes | Depois |
+|---|---|---|
+| `core_purchase_orders` | 0 linhas, `payload` jsonb, 3 FKs | 1 linha (arcd), `payload` text, 0 FKs |
+| `core_purchase_order_payments` | não existia | 1 linha (arcd) |
+| `core_relational_revisions` | não existia | arcd na revisão 1 |
+| `procurement_registry_shadow_runs` | 0 | 2 |
+
+Conferido por leitura: RLS ligado, nenhuma permissão para `anon`,
+`authenticated` ou `public` nas tabelas novas e na RPC
+`core_purchase_orders_apply`.
+
+**Janela até a publicação do código.** O código em produção ainda usa a
+escrita ao vivo antiga. Sem as FKs, ela passa a conseguir gravar: grava o
+pedido inteiro no `payload`, mas não atualiza `position`, `has_payments` nem a
+tabela de pagamentos. É só sombra, porque nada no app lê essas tabelas. A
+próxima carga em lote, ou o código novo publicado, corrige a linha. Publicar o
+código da F1 depende de pedido explícito.
