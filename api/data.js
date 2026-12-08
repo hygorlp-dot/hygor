@@ -114,7 +114,8 @@ import {
   ATTENDANCE_REGISTRY_TABLES, summarizeAttendanceRegistryShadowStatus,
 } from "../server/attendance-registry-shadow-status.js";
 import { buildPurchaseRequestLiveRow } from "../server/purchase-request-live-write.js";
-import { buildPurchaseOrderLiveRow, buildQuotationLiveRow } from "../server/purchase-quote-order-live-write.js";
+import { buildQuotationLiveRow } from "../server/purchase-quote-order-live-write.js";
+import { corePurchaseOrdersApplyArgs } from "../server/procurement-registry-shadow.js";
 import { financialActivationEvidenceGate, financialPersistenceMode, hasLegacyFinancialWrite, validateFinancialWritePath, validateProjectFinancialSnapshotPolicy } from "../server/financial-write-policy.js";
 import { getOrCreateFolder, graph, refresh, rootItem } from "../server/microsoft/graph.js";
 import { executeClientPortalAdmin } from "../server/client-portal-admin.js";
@@ -984,9 +985,10 @@ const sincronizarPedidoAoVivo=async({companyId,orderId,mergedData,actor})=>{
   const record=(mergedData?.pedidos||[]).find(item=>String(item?.id)===String(orderId));
   if(!record)return;
   try{
-    const { error }=await db
-      .from("core_purchase_orders")
-      .upsert(buildPurchaseOrderLiveRow(companyId,record),{onConflict:"company_id,id"});
+    // Mesma função do lote (migration 026): pedido e pagamentos juntos, com a
+    // posição do array inteiro; escrita parcial nunca arquiva outros pedidos.
+    const { error }=await db.rpc("core_purchase_orders_apply",
+      corePurchaseOrdersApplyArgs(companyId,mergedData.pedidos,{ids:[orderId]}));
     if(error)throw error;
   }catch(err){
     console.error(`Falha ao sincronizar pedido ${orderId} em core_purchase_orders (ator=${actor?.id||"desconhecido"}):`,err.message);
