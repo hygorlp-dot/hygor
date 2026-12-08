@@ -589,3 +589,28 @@ pedido inteiro no `payload`, mas não atualiza `position`, `has_payments` nem a
 tabela de pagamentos. É só sombra, porque nada no app lê essas tabelas. A
 próxima carga em lote, ou o código novo publicado, corrige a linha. Publicar o
 código da F1 depende de pedido explícito.
+
+### 8.3 Código publicado em produção (08/12/2026)
+
+Publicado a pedido do responsável o commit `175808fd` desta branch, que inclui
+o wip de 04/12 e a correção do adiantamento do caixa da obra
+(`DRE_PROJECTION_VERSION` v26 → v27). A base `8181189b` sozinha não foi
+publicada porque o `api/data.js` dela não carrega no Node
+(`isBankMovementInClosedPeriod` ausente em `dates.js`).
+
+- `npm run deploy:producao` gerou `dpl_GJNrwdZHPRmAKdJEWQHbdMad2tZ5`. O
+  projeto não troca domínios sozinho num deploy pela CLI, então ele foi
+  promovido com `vercel promote`. Agora erp, pontos, cliente e
+  portaldocliente apontam para `mrc-7gapl8k9c`.
+- Como volta: promover `mrc-d58draiqm` (dpl_4acAwfq6anNLecNHEjS9B2Q7jvQZ).
+- O `buildCommand` aplica só a 019. A única migration nova em relação a
+  `8181189b` é a 026, aplicada antes. As RPCs chamadas pelo código novo
+  (`core_purchase_orders_apply`, `company_save_with_audit`,
+  `attendance_archive_transaction`) existem em produção com os parâmetros
+  usados.
+- Nas horas seguintes: nenhum 5xx; uso real no erp com 200. Os 400 de um
+  cliente `Python-urllib` em `marcellapp.vercel.app` já ocorriam antes da
+  promoção (95 no intervalo anterior) e não vêm desta publicação.
+- Ainda não comprovado no banco: DRE em v27 (recalcula quando alguém abre a
+  DRE ou o fechamento) e escrita ao vivo de pedido (só ocorre ao salvar um
+  pedido na arcd; a mrc não tem pedidos).
