@@ -503,3 +503,50 @@ Notas (F3) são o maior ganho de auditoria, mas também o maior risco de custo
 duplicado. Com "nenhuma nota em produção" (dado da auditoria, a confirmar), a
 F3 tem pouca carga histórica e pode vir logo depois, desde que a
 infraestrutura da F0/F1 já esteja provada.
+
+## 8. Andamento (07/12/2026, à tarde)
+
+**F0 e F1 implementadas localmente**, sem migration aplicada, push ou deploy.
+
+| Peça | Arquivo |
+|---|---|
+| Migration (sombra de pedidos e pagamentos) | `migrations/026_core_purchase_orders_relational.up.sql` / `.down.sql` |
+| Desmontar / montar pedidos | `server/procurement-registry-shadow.js` (`splitPurchaseOrders`, `assemblePurchaseOrders`, `corePurchaseOrdersApplyArgs`) |
+| Equivalência (texto, razão, fatos) e diagnóstico | `server/core-relational-equivalence.js` |
+| Lote + gate de equivalência | `scripts/apply-procurement-shadow.mjs` (aplica 014 e depois 026) |
+| Conferência só de leitura (F0) | `scripts/check-core-relational-equivalence.mjs` (`npm run core-relational:check`) |
+| Escrita ao vivo pela mesma RPC | `server/procurement-live-sync.js` |
+| Testes | `server/core-purchase-orders-relational.test.js`, `server/core-purchase-orders-relational.pglite.test.js` |
+
+**Decisões tomadas na implementação, que corrigem o texto acima:**
+
+1. **`payload` é `text`, não `json`.** Teste PGlite: `json` e `jsonb` recusam o
+   escape `\u0000`, e o blob em gzip aceita. Com `text`, nenhum registro fica
+   de fora. Para consultar, usar `payload::json`, que falha só nas linhas com
+   `\u0000` (o `core-relational:check` conta quantas são). As colunas de
+   consulta (`transaction_id`, `origem`, `status`, valores e datas) são
+   calculadas pelo desmontador, não geradas pelo banco.
+2. **Payload trafega como texto dentro do `jsonb` da RPC.** A ordem das chaves
+   sobrevive ao PostgREST e ao driver.
+3. **Sem chave estrangeira para `core_projects` / `core_suppliers` /
+   `core_quotations`, e obra/fornecedor aceitam nulo.** Em produção essas
+   tabelas existem (arcd: 18 obras e 35 fornecedores; mrc: 3 e 35), mas nada
+   as atualiza: o lote nunca roda (§1.3). Pedido de obra ou fornecedor
+   cadastrado depois da última carga era recusado pela FK. É a **causa provável**
+   de `core_purchase_orders` estar vazia. Não foi possível confirmar nos logs,
+   porque o plano Hobby da Vercel guarda só 1 hora.
+4. **O lote não descarta pedido.** Antes, pedido sem obra, sem fornecedor ou com
+   cotação fora da carga era filtrado em silêncio. Agora entra. Id ausente ou
+   repetido **interrompe** a carga com mensagem, sem perder dado.
+5. **Item 3 da prova (linhas da DRE) fica para a F5.** Na F1 a DRE não lê as
+   tabelas. O gate compara texto, razão (eventos e pendências) e fatos.
+
+**Antes de aplicar em produção (precisa de pedido explícito):**
+
+1. rodar `npm run core-relational:check` (só leitura) para cada empresa e ver as
+   contagens;
+2. aplicar `npm run procurement-registry:migrate-shadow` com
+   `VERCEL_ENV=production`. Ele aplica 014 e 026, carrega os pedidos e recusa
+   se houver divergência;
+3. só então publicar o código da escrita ao vivo. Antes da 026 aplicada, a RPC
+   não existe e a escrita ao vivo só registraria erro em log.

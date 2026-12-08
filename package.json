@@ -53,6 +53,7 @@
     "registry:migrate-shadow": "node scripts/apply-core-registry-shadow.mjs",
     "equipment-registry:migrate-shadow": "node scripts/apply-equipment-registry-shadow.mjs",
     "procurement-registry:migrate-shadow": "node scripts/apply-procurement-shadow.mjs",
+    "core-relational:check": "node scripts/check-core-relational-equivalence.mjs",
     "attendance-registry:migrate-shadow": "node scripts/apply-attendance-registry-shadow.mjs",
     "purchase-requests:migrate": "node scripts/apply-purchase-requests-live.mjs",
     "financial-engine:rls": "node scripts/apply-financial-engine-rls.mjs",

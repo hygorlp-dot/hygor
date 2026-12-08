@@ -1,6 +1,7 @@
 import { currentCompany } from "./company-context.js";
 import { buildPurchaseRequestLiveRow } from "./purchase-request-live-write.js";
-import { buildPurchaseOrderLiveRow, buildQuotationLiveRow } from "./purchase-quote-order-live-write.js";
+import { buildQuotationLiveRow } from "./purchase-quote-order-live-write.js";
+import { corePurchaseOrdersApplyArgs } from "./procurement-registry-shadow.js";
 
 export function createProcurementLiveSync(db) {
   // As projeções são sincronizadas depois da gravação principal. Falhas
@@ -38,9 +39,10 @@ export function createProcurementLiveSync(db) {
     const record=(mergedData?.pedidos||[]).find(item=>String(item?.id)===String(orderId));
     if(!record)return;
     try{
-      const { error }=await db
-        .from("core_purchase_orders")
-        .upsert(buildPurchaseOrderLiveRow(companyId,record),{onConflict:"company_id,id"});
+      // Mesma função do lote (migration 026): pedido e pagamentos juntos, com a
+      // posição do array inteiro; escrita parcial nunca arquiva outros pedidos.
+      const { error }=await db.rpc("core_purchase_orders_apply",
+        corePurchaseOrdersApplyArgs(companyId,mergedData.pedidos,{ids:[orderId]}));
       if(error)throw error;
     }catch(err){
       console.error(`Falha ao sincronizar pedido ${orderId} em core_purchase_orders (ator=${actor?.id||"desconhecido"}):`,err.message);
