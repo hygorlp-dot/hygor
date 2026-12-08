@@ -550,3 +550,18 @@ infraestrutura da F0/F1 já esteja provada.
    se houver divergência;
 3. só então publicar o código da escrita ao vivo. Antes da 026 aplicada, a RPC
    não existe e a escrita ao vivo só registraria erro em log.
+
+### 8.1 Conferência em produção (08/12/2026, só leitura)
+
+Passo 1 acima executado com `core-relational:check` contra o projeto MARCELL.
+Só `select`, nada gravado. Existem duas linhas core (`arcd` e `mrc`).
+
+| Empresa | Pedidos | Pagamentos | Itens | Notas fiscais | Caixa da obra | Ida e volta |
+|---|---|---|---|---|---|---|
+| arcd | 1 | 1 | 47 | 0 | 0 | equivalente |
+| mrc | 0 | 0 | 0 | 0 | 2 | equivalente |
+
+Nenhum registro sem id, com id repetido, que não seja objeto ou com `\u0000`.
+O volume é pequeno: a carga da F1 em produção é de um pedido. A F3 (notas)
+não tem dado a migrar hoje, e a F2 (caixa) tem 2 lançamentos na `mrc`.
+Os passos 2 e 3 continuam dependendo de pedido explícito.
