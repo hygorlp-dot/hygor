@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {deployBlockers} from './deploy-production.mjs';
+import {deployBlockers, deploymentUrlFrom} from './deploy-production.mjs';
 
 describe('publicação só a partir do commit da main no GitHub', () => {
   it('libera pasta limpa no commit atual da main', () => {
@@ -14,5 +14,16 @@ describe('publicação só a partir do commit da main no GitHub', () => {
   it('bloqueia commit enviado de outra branch ou main local à frente do GitHub', () => {
     expect(deployBlockers({status: '', head: 'b1', upstream: 'b1', main: 'a1'})).toHaveLength(1);
     expect(deployBlockers({status: '', head: 'a1', upstream: 'a1', main: ''})).toHaveLength(1);
+  });
+});
+
+describe('URL do deploy para colocar no ar', () => {
+  it('pega a URL da última linha da CLI', () => {
+    expect(deploymentUrlFrom('Vercel CLI 50\nhttps://mrc-abc123-team.vercel.app\n')).toBe('https://mrc-abc123-team.vercel.app');
+    expect(deploymentUrlFrom('aviso\r\nhttps://mrc-x-team.vercel.app\r\n')).toBe('https://mrc-x-team.vercel.app');
+  });
+  it('não devolve nada quando a CLI não imprimiu URL', () => {
+    expect(deploymentUrlFrom('Error: build failed\n')).toBe('');
+    expect(deploymentUrlFrom('')).toBe('');
   });
 });

@@ -1,1 +1,20 @@
-{}
+{
+  "permissions": {
+    "deny": [
+      "Bash(vercel deploy:*)",
+      "Bash(npx vercel deploy:*)",
+      "Bash(vercel --prod:*)",
+      "Bash(npx vercel --prod:*)",
+      "Bash(vercel promote:*)",
+      "Bash(npx vercel promote:*)",
+      "Bash(vercel rollback:*)",
+      "Bash(npx vercel rollback:*)",
+      "PowerShell(vercel deploy:*)",
+      "PowerShell(npx vercel deploy:*)",
+      "PowerShell(vercel promote:*)",
+      "PowerShell(npx vercel promote:*)",
+      "PowerShell(vercel rollback:*)",
+      "PowerShell(npx vercel rollback:*)"
+    ]
+  }
+}

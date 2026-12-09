@@ -2,8 +2,8 @@
 // A CLI da Vercel envia a pasta, não o commit: com alterações locais, o que
 // vai ao ar não existe em nenhum commit (incidente de 04/12/2026). Publicar de
 // outra branch deixa a produção fora da main: em 08/12/2026 duas branches
-// publicadas em sequência desfizeram uma a outra. Para voltar uma versão,
-// promova um deploy anterior na Vercel; isso não passa por este script.
+// publicadas em sequência desfizeram uma a outra. Para voltar uma versão, use
+// Instant Rollback no painel da Vercel; isso não passa por este script.
 import {execFileSync, spawnSync} from 'node:child_process';
 
 export function deployBlockers({status, head, upstream, main}) {
@@ -13,6 +13,12 @@ export function deployBlockers({status, head, upstream, main}) {
   else if (head !== upstream) blockers.push('O commit atual não está no GitHub. Rode git push antes de publicar.');
   if (head !== main) blockers.push('Só se publica o commit atual da main do GitHub. Faça o merge do PR e rode a partir da main atualizada.');
   return blockers;
+}
+
+// A CLI imprime a URL do deploy como última linha do stdout.
+export function deploymentUrlFrom(stdout) {
+  return String(stdout || '').split(/\r?\n/).map(line => line.trim()).reverse()
+    .find(line => /^https:\/\/\S+\.vercel\.app$/.test(line)) || '';
 }
 
 if (process.argv[1]?.endsWith('deploy-production.mjs')) {
@@ -29,6 +35,18 @@ if (process.argv[1]?.endsWith('deploy-production.mjs')) {
     process.exit(1);
   }
   console.log(`Publicando o commit ${git(['rev-parse', '--short', 'HEAD'])} (${git(['branch', '--show-current'])}).`);
-  const result = spawnSync('npx', ['vercel', 'deploy', '--prod', ...process.argv.slice(2)], {stdio: 'inherit', shell: true});
-  process.exit(result.status ?? 1);
+  const args = process.argv.slice(2);
+  // O projeto não atribui os domínios a deploys da CLI: o script promove em
+  // seguida, para que publicar nunca dependa de um vercel promote manual.
+  const deploy = spawnSync('npx', ['vercel', 'deploy', '--prod', ...args], {stdio: ['inherit', 'pipe', 'inherit'], shell: true, encoding: 'utf8'});
+  process.stdout.write(deploy.stdout || '');
+  const url = deploymentUrlFrom(deploy.stdout);
+  if (deploy.status !== 0 || !url) {
+    console.error('O deploy não terminou; nada foi colocado no ar.');
+    process.exit(deploy.status || 1);
+  }
+  const scope = args.filter((arg, i) => arg === '--scope' || args[i - 1] === '--scope');
+  const promote = spawnSync('npx', ['vercel', 'promote', url, '--yes', ...scope], {stdio: 'inherit', shell: true});
+  if (promote.status !== 0) console.error(`O deploy ${url} foi criado, mas não foi colocado no ar. Rode o script de novo ou promova esse deploy no painel da Vercel.`);
+  process.exit(promote.status ?? 1);
 }
