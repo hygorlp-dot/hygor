@@ -533,16 +533,19 @@ for (const [area, selector, checkPadding] of [
   expect(errors).toEqual([]);
 });
 
-for(const [id,selector] of [['equipe','.workspace-command-bar[aria-label="Pesquisar e filtrar equipe"]'],['ponto_geral','.ponto-geral-filters'],['patrimonio','.patrimony-filters'],['conc','.reconciliation-toolbar']])test(`Alinhamento global · ${id}`,async({page})=>{
+for(const [id,selector] of [['equipe','.workspace-command-bar[aria-label="Pesquisar e filtrar equipe"]'],['ponto_geral','.ponto-geral-filters'],['patrimonio','.patrimony-filters'],['conc','.workspace-command-bar[aria-label="Comandos da conciliação"]']])test(`Alinhamento global · ${id}`,async({page})=>{
  const errors=await enter(page,id);
- if(id==='equipe'){
+ if(id==='equipe'||id==='conc'){
    const filters=page.locator('.workspace-filters__toggle[aria-expanded="false"]').filter({hasText:'Filtros'});
    if(await filters.isVisible())await filters.click();
  }
  const controls=await page.locator(`${selector} [data-mrc-control]`).evaluateAll(elements=>elements.filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();return {top:r.top,height:r.height};}));
  expect(controls.length).toBeGreaterThanOrEqual(2);
  expect(Math.max(...controls.map(r=>r.height))-Math.min(...controls.map(r=>r.height))).toBeLessThanOrEqual(1);
- if(page.viewportSize().width>=1100)expect(Math.max(...controls.map(r=>r.top))-Math.min(...controls.map(r=>r.top))).toBeLessThanOrEqual(1);
+ // Na conciliação os filtros abrem numa linha própria abaixo da busca: o
+ // alinhamento horizontal vale entre os filtros dessa linha.
+ const row=id==='conc'?await page.locator(`${selector} .workspace-filters__fields [data-mrc-control]`).evaluateAll(elements=>elements.filter(e=>e.getClientRects().length).map(e=>({top:e.getBoundingClientRect().top}))):controls;
+ if(page.viewportSize().width>=1100)expect(Math.max(...row.map(r=>r.top))-Math.min(...row.map(r=>r.top))).toBeLessThanOrEqual(1);
  else expect(Math.min(...controls.map(r=>r.height))).toBeGreaterThanOrEqual(44);
  expect(errors).toEqual([]);
 });
