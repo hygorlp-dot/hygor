@@ -589,3 +589,78 @@ pedido inteiro no `payload`, mas não atualiza `position`, `has_payments` nem a
 tabela de pagamentos. É só sombra, porque nada no app lê essas tabelas. A
 próxima carga em lote, ou o código novo publicado, corrige a linha. Publicar o
 código da F1 depende de pedido explícito.
+
+### 8.3 Código publicado em produção (08/12/2026)
+
+Publicado a pedido do responsável o commit `175808fd` desta branch, que inclui
+o wip de 04/12 e a correção do adiantamento do caixa da obra
+(`DRE_PROJECTION_VERSION` v26 → v27). A base `8181189b` sozinha não foi
+publicada porque o `api/data.js` dela não carrega no Node
+(`isBankMovementInClosedPeriod` ausente em `dates.js`).
+
+- `npm run deploy:producao` gerou `dpl_GJNrwdZHPRmAKdJEWQHbdMad2tZ5`. O
+  projeto não troca domínios sozinho num deploy pela CLI, então ele foi
+  promovido com `vercel promote`. Agora erp, pontos, cliente e
+  portaldocliente apontam para `mrc-7gapl8k9c`.
+- Como volta: promover `mrc-d58draiqm` (dpl_4acAwfq6anNLecNHEjS9B2Q7jvQZ).
+- O `buildCommand` aplica só a 019. A única migration nova em relação a
+  `8181189b` é a 026, aplicada antes. As RPCs chamadas pelo código novo
+  (`core_purchase_orders_apply`, `company_save_with_audit`,
+  `attendance_archive_transaction`) existem em produção com os parâmetros
+  usados.
+- Nas horas seguintes: nenhum 5xx; uso real no erp com 200. Os 400 de um
+  cliente `Python-urllib` em `marcellapp.vercel.app` já ocorriam antes da
+  promoção (95 no intervalo anterior) e não vêm desta publicação.
+- Ainda não comprovado no banco: DRE em v27 (recalcula quando alguém abre a
+  DRE ou o fechamento) e escrita ao vivo de pedido (só ocorre ao salvar um
+  pedido na arcd; a mrc não tem pedidos).
+
+### 8.4 Verificação ECC depois da publicação (08/12/2026)
+
+Roteiro `verification-loop` do ECC, adaptado ao projeto (`build:local` no lugar
+de `npm run build`), mais os revisores `database-reviewer`, `security-reviewer`
+e `code-reviewer` sobre a 026 e o código da F1.
+
+| Fase | Resultado |
+| --- | --- |
+| `npm run validate:local` (lint, arquitetura, tipos, build) | PASS, antes e depois das correções |
+| Suíte completa (`vitest --maxWorkers=4`) | PASS: 799 arquivos, 6114 testes, 27 pulados |
+| Testes da sincronização e da 026 | PASS: 26 (o novo falha em 4 de 8 sem a correção) |
+| Segurança (isolamento por empresa, permissões, logs, DRE) | Sem achado crítico ou alto |
+| Produção | Sem 5xx desde a promoção; uso real com 200 |
+
+`isD4ReconciliationRestricted` existe no código publicado. A falta dele era só
+do commit `8181189b`, que não representa o que foi publicado (risco para
+`git bisect`, não para produção).
+
+**Corrigido agora (só código, sem migration):**
+
+- A escrita ao vivo faz uma desmontagem e uma RPC por salvamento, em vez de
+  uma por pedido alterado. Antes, o custo era quadrático e saía em série antes
+  da resposta.
+- Pedido removido ou fora da posição anterior envia a lista completa
+  (`p_complete=true`), que arquiva o removido e corrige `position`. Uma lista
+  nova vazia com pedidos antes não dispara arquivamento pela escrita ao vivo.
+- Ids com espaço não são mais pulados em silêncio.
+- `apply-procurement-shadow.mjs` aplica 014 e 026 numa transação só.
+
+**Pré-requisitos da F5 (migration 027, não aplicada):**
+
+1. Ordem das gravações: hoje a última sincronização vence, mesmo que traga uma
+   versão mais velha do blob. Também o lote do deploy pode arquivar um pedido
+   criado entre a leitura e a RPC. A guarda deve usar uma marca do blob
+   (`updated_at` da linha), não `pedido.version`, que nem todo caminho garante.
+2. Trocar os `exists` correlacionados sobre `jsonb_array_elements` por arrays
+   de ids (anti-join por hash) e filtrar por `order_id` na escrita ao vivo.
+3. Incluir `total_cents`, `competence` e `order_date` no `is distinct from`.
+4. `set search_path = public, pg_temp`.
+5. `.down.sql` em transação, com a checagem de `\u0000` antes dos `drop`.
+   Reverter a 026 exige tirá-la de `apply-procurement-shadow.mjs`, senão o
+   deploy seguinte a reaplica.
+6. Pedido malformado (id repetido ou ausente) faz o split lançar erro. Ao vivo
+   isso só gera log; no lote, derruba o `prebuild`. Rodar
+   `core-relational:check` (só leitura) antes do próximo deploy que aplique a
+   sombra.
+
+Sem impacto no DRE: as tabelas continuam sombra e nada as lê. Ajuda e manual
+não mudam, porque não há alteração visível ao usuário.

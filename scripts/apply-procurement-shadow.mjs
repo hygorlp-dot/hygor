@@ -33,12 +33,15 @@ const db=createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROL
 try {
   // A 014 recria a função de sincronização da versão antiga; a 026 vem logo
   // depois e a substitui (pedidos relacionais com pagamentos).
-  for (const migration of [
-    "014_create_procurement_projection.up.sql",
-    "026_core_purchase_orders_relational.up.sql",
-  ]) {
-    await sql.unsafe(fs.readFileSync(new URL(`../migrations/${migration}`, import.meta.url), "utf8"));
-  }
+  // Numa transação só: se a 026 falhar, a 014 não fica valendo sozinha.
+  await sql.begin(async tx => {
+    for (const migration of [
+      "014_create_procurement_projection.up.sql",
+      "026_core_purchase_orders_relational.up.sql",
+    ]) {
+      await tx.unsafe(fs.readFileSync(new URL(`../migrations/${migration}`, import.meta.url), "utf8"));
+    }
+  });
   // cotacoes/pedidos nunca saíram da linha core (server/domain-row-
   // routing.js, DOMAIN_FIELDS) - diferente do CORE-002 (equipamentos), não
   // precisa mesclar uma segunda linha antes de projetar.
