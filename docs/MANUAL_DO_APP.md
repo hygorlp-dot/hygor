@@ -1415,7 +1415,7 @@ Registros e pendências identificados.
 
 ### O que merece atenção
 
-Fotos novas de batidas e cadastro facial vão ao OneDrive, pasta Ponto de Obra; não mova, compartilhe nem apague essa pasta. As antigas ficam no Supabase. Se o envio falhar, mantenha os dados do aparelho e avise o administrador. O Supabase continua necessário.
+Fotos novas de batidas e cadastro facial vão ao OneDrive, pasta Ponto de Obra; não mova, compartilhe nem apague essa pasta. As antigas ficam no Supabase. Se o envio falhar, mantenha os dados do aparelho e avise o administrador. O Supabase continua necessário. Bata entrada e saída. Almoço 12h–13h descontado sem batidas; saída prevista seg–qui 17h, sex 16h, conforme escala vigente. Dias completos integram ao receber as batidas. Recupere pendências em Gestão do ponto > Sincronizar batidas do app. Duplicidades exigem justificativa do RH; originais e fechamentos são preservados. Em Documentos fiscais, consulte a prontidão, a auditoria de integridade e as exportações AFD/AEJ. Os comprovantes assinados dependem do serviço privado configurado e das evidências fiscais reais; pendências de INPI bloqueiam a emissão oficial. Em Entrega dos comprovantes, selecione o funcionário, confira o telefone sugerido e use Confirmar WhatsApp; preencher não ativa envios. Criar acesso individual entrega uma consulta privada, revogável, de 90 dias.
 
 <a id="guia-equipe"></a>
 
@@ -4678,6 +4678,14 @@ Após a separação ser ativada e conferida neste ambiente, o cabeçalho mostra 
 ### Conferir a logomarca dos relatórios
 
 Em Identidade do relatório, confira a prévia da logomarca MARCELL e use Gerar relatório. Cancelar mantém os filtros.
+
+### Entender o modo de captura do ponto
+
+O novo código do coletor verifica uma conexão autenticada com o registrador, com espera limitada, e protege o indicador online/offline no hash da nova marcação. Falha de conexão mantém a batida local para sincronização posterior, sem deslocar seu instante pela espera da rede. Esse recurso depende de uma nova versão instalada e validada; não altera o APK18 ou registros antigos. O RH continua responsável pela conferência da jornada. O indicador de conexão não substitui a validação fiscal nem confirma pagamento.
+
+### Comprovantes individuais do ponto
+
+Em Ponto eletrônico, abra a área fiscal e Entrega dos comprovantes. Selecione o funcionário e use Criar acesso individual; entregue o endereço privado apenas a ele. O acesso expira em 90 dias e um novo acesso revoga o anterior. Revogar acesso cancela a consulta. Ao selecionar o funcionário, o campo WhatsApp sugere o Telefone do cadastro, acrescentando 55 aos números com DDD. Confira ou corrija com o funcionário e use Confirmar WhatsApp. O preenchimento não confirma o contato nem habilita o envio; não aproveite números antigos sem confirmação. Editar esse campo não altera o Telefone do cadastro. Consultar processamento mostra emissão e envios registrados. Envio aceito pelo provedor não confirma leitura. Resultado incerto exige conferir o histórico do WhatsApp antes de qualquer reenvio. O trabalhador abre /meu-ponto, usa Consultar meus comprovantes e Baixar PDF; Sair deste acesso remove o código da tela. A assinatura oficial depende do INPI, da integridade e das evidências fiscais reais. A configuração do serviço privado e do processador é feita pelo administrador; estas ações não alteram batidas, folha ou pagamentos.
 
 ### Ajustar o menu lateral
 

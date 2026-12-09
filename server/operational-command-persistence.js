@@ -28,6 +28,9 @@ export const FINANCIAL_OPERATIONAL_COMMANDS = new Set([
   OPERATIONAL_COMMAND.PURCHASE_PAYMENT_RECLASSIFIED,
   OPERATIONAL_COMMAND.PAYABLE_PAYMENT_REVERSED,
   OPERATIONAL_COMMAND.PURCHASE_CANCELLED,
+  // E1.1: a chegada da transferência (e o estorno dela) move custo entre obras.
+  OPERATIONAL_COMMAND.TRANSFER_RECEIVED,
+  OPERATIONAL_COMMAND.MATERIAL_MOVEMENT_REVERSED,
   OPERATIONAL_COMMAND.BANK_TRANSACTIONS_IMPORTED,
   OPERATIONAL_COMMAND.BANK_IMPORT_REVERSED,
   OPERATIONAL_COMMAND.BANK_TRANSACTIONS_IGNORED,
@@ -128,12 +131,23 @@ const AUDIT_ONLY_EQUIPMENT_COMMANDS=new Set([
   OPERATIONAL_COMMAND.EQUIPMENT_TRANSFERRED,
 ]);
 
+// Estoque (E1.1): a chegada de uma transferência entre obras e o estorno de
+// movimento alteram a DRE gerencial (custo sai de uma obra e entra na outra),
+// por isso passam pela proteção de competência fechada; mas não criam título,
+// pagamento nem lançamento bancário no motor financeiro.
+/** @type {ReadonlySet<string>} */
+const AUDIT_ONLY_STOCK_COMMANDS=new Set([
+  OPERATIONAL_COMMAND.TRANSFER_RECEIVED,
+  OPERATIONAL_COMMAND.MATERIAL_MOVEMENT_REVERSED,
+]);
+
 /**
  * @param {string} commandType
  * @param {ReadonlySet<string>} financialCommands
  */
 export const requiresFinancialOperationalPersistence=(commandType,financialCommands)=>
-  financialCommands.has(commandType)&&!AUDIT_ONLY_EQUIPMENT_COMMANDS.has(commandType);
+  financialCommands.has(commandType)&&!AUDIT_ONLY_EQUIPMENT_COMMANDS.has(commandType)
+    &&!AUDIT_ONLY_STOCK_COMMANDS.has(commandType);
 
 // Só estes 7 campos alimentam financial_titles/settlements/bank_transactions
 // (buildLegacyFinancialFacts, server/financial-shadow.js:33-114) - dreSnapshots

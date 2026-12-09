@@ -79,6 +79,10 @@ const sanitizeRescission = (rescission, role) => {
 };
 const hasObra = (item, allowed) => !allowed.size || [
   item?.obraId,item?.obra,item?.obraAtualId,item?.paraObraId,item?.deObraId,
+  // E1.1: as duas pontas da transferência de material entre obras. Sem isso, o
+  // engenheiro do destino não vê a saída e não consegue confirmar a chegada, e
+  // o razão da tela descarta a transferência (precisa do par saída + chegada).
+  item?.obraDestinoId,item?.obraOrigemId,
 ].some(value=>value!=null&&value!==""&&allowed.has(String(value)));
 const filterByObra = (value, allowed) => Array.isArray(value) ? value.filter(item => hasObra(item, allowed)) : value;
 const resolvedRecordObraId=(payload,employee,date,record)=>resolveEmployeeAttendanceObraId({
@@ -142,6 +146,8 @@ export const projectDataForUser = (payload = {}, user = {}) => {
   if(podeAcessarAba(user,'plan')||podeAcessarAba(user,'fin'))for(const section of ['scheduleBaselines','planos','orcamentos','budgetBaselines'])allowedSections.add(section);
   if(user.role==='financeiro'&&podeAcessarAba(user,'fin'))allowedSections.add('rdos');
   if(user.role==='financeiro'&&podeAcessarAba(user,'fin'))for(const section of ['materiais','movEstoque','reservasEstoque'])allowedSections.add(section);
+  // E1.1: a transferência entre obras é custo na DRE; sem movEstoque a DRE da tela diverge da do servidor.
+  if(user.role==='financeiro'&&(podeAcessarAba(user,'dre')||podeAcessarAba(user,'dre_emp')))allowedSections.add('movEstoque');
   const allowedObras = new Set(user.obraId ? [String(user.obraId)] : []);
   const out = {};
   if(user.role==='financeiro'&&!user.obraId&&podeAcessarAba(user,'conc')){

@@ -189,13 +189,21 @@ Cada etapa é um PR pequeno, sem mudar cálculo, permissão ou regra de negócio
 layout (`e2e/erp-layout-review.spec.js`) como prova antes/depois.
 
 ### Etapa 0 — Travar a regressão (antes de redesenhar)
-1. **Catraca de estilos inline**: script no `npm run lint` que conta `style={{` e cores hex em JSX por
-   arquivo e falha se algum número **subir** (hoje 5.772 / 319). Mesmo modelo do
-   `check-undeclared-names`.
+1. **Catraca de estilos inline** — *feita em 02/11/2026.* A `main` já tinha `npm run design:check`
+   (fonte, espaçamento e cor fixos em `style`); ele passou a contar também `inline-style` (qualquer
+   `style={{…}}`, exceto objeto só com variáveis CSS) e `plural-parenthesis` (“crítica(s)”). Teto
+   registrado em `scripts/design-system-baseline.json`: 5.880 estilos inline e 529 plurais. O número
+   por arquivo só pode cair.
 2. **Um tema só**: decidir qual (recomendo MARCELL Preciso, o padrão atual) e congelar os outros.
-   *Decisão sua.* Preferências salvas caem no escolhido.
-3. Corrigir **acentos** e trocar os 560 “(s)” por um helper de plural em `design-system/copy.js`.
-4. Mover o chat do botão flutuante para o topo; “Salvo às…” vira texto.
+   *Decisão sua — pendente.* Preferências salvas caem no escolhido.
+3. **Acentos e plurais** — *feito em 02/11/2026 para o que aparece na tela*: menu (“Diário de obra”,
+   “Medição”), Medição, Diário, Planejamento, Orçamento, Folha e avisos do motor de planejamento.
+   Ficaram de fora, de propósito: prompts de IA, cabeçalhos de exportação, parsers SINAPI/ORSE e
+   mensagens enviadas a fornecedores. Helper `contar()` em `design-system/copy.js`, aplicado ao
+   Dashboard, Suas obras hoje, fila de Compras, Financeiro Hoje, Diário e Orçamentos.
+4. **Chat e salvamento** — *feito em 02/11/2026.* O chat vai para o topo, ao lado de Ajuda, em todos
+   os tamanhos (no celular ele estava escondido por uma regra de `operating-contract.css` e não
+   aparecia em lugar nenhum). “Salvo às…” virou texto com ponto de estado.
 
 ### Etapa 1 — Esqueleto
 5. **Cabeçalho único** usando o `PageHeader` existente em todas as telas; o teste de layout passa a

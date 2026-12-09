@@ -285,3 +285,29 @@ describe('projeção de faturas e recebimentos de locação',()=>{
   expect(projected.rentalInvoiceReceipts).toBeUndefined();
  });
 });
+
+// E1.1: engenheiro restrito a uma obra recebe as duas pontas da transferência,
+// para confirmar a chegada e para a DRE da tela bater com a do servidor.
+describe("transferência de material entre obras na projeção por obra", () => {
+  it("o engenheiro do destino vê a saída da origem e o da origem vê a chegada no destino", () => {
+    const payload = {
+      obras: [{ id: "obra-a" }, { id: "obra-b" }, { id: "obra-c" }],
+      movEstoque: [
+        { id: "e1", obraId: "obra-a", tipo: "entrada", qtd: 20 },
+        { id: "t1", obraId: "obra-a", obraDestinoId: "obra-b", tipo: "transferencia_saida", qtd: 10 },
+        { id: "t1c", obraId: "obra-b", obraOrigemId: "obra-a", transferenciaSaidaId: "t1", tipo: "transferencia_entrada", qtd: 10 },
+        { id: "x", obraId: "obra-c", tipo: "entrada", qtd: 5 },
+      ],
+    };
+    const ids = user => projectDataForUser(payload, user).movEstoque.map(m => m.id);
+    expect(ids({ id: "u-b", role: "engenheiro", obraId: "obra-b" })).toEqual(["t1", "t1c"]);
+    expect(ids({ id: "u-a", role: "engenheiro", obraId: "obra-a" })).toEqual(["e1", "t1", "t1c"]);
+    expect(ids({ id: "u-c", role: "engenheiro", obraId: "obra-c" })).toEqual(["x"]);
+  });
+
+  it("financeiro com DRE e sem a aba fin recebe movEstoque; sem DRE, não", () => {
+    const payload = { obras: [{ id: "obra-a" }], movEstoque: [{ id: "t1", obraId: "obra-a", tipo: "transferencia_saida" }] };
+    expect(projectDataForUser(payload, { id: "f1", role: "financeiro", accessTabs: ["dre"] }).movEstoque).toHaveLength(1);
+    expect(projectDataForUser(payload, { id: "f2", role: "financeiro", accessTabs: ["conc"] }).movEstoque).toBeUndefined();
+  });
+});
