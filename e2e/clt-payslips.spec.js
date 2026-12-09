@@ -108,16 +108,16 @@ test("RH: mensal CLT, vínculo de adiantamento, persistência, recibos e PDF sem
 
 test("RH escolhe diária ou CLT no cadastro, com salário mensal e vigência",async({page})=>{
   const {commands,getState}=await enter(page);
-  await page.keyboard.press("Control+k");
+  await expect(page.locator(".arcd-app-shell")).toBeVisible();await page.keyboard.press("Control+k");
   const search=page.getByPlaceholder("Buscar obra, lead, pedido, funcionário, tela...");
   await search.fill("Equipes");await search.locator("xpath=../..").getByRole("button").filter({hasText:"Equipes"}).click();
-  await page.locator(".team-row__employee").first().click();
+  await page.getByRole("button",{name:/^Abrir ficha de /}).first().click();
   const dialog=page.getByRole("dialog");
   await dialog.getByRole("combobox",{name:"Modalidade de remuneração",exact:true}).selectOption("daily");
   await dialog.getByLabel("Modalidade válida a partir de",{exact:true}).fill("2026-09-25");
   await dialog.getByRole("button",{name:"Salvar",exact:true}).click();await expect(dialog).toHaveCount(0);
   expect(getState().employees[0].remunerationMode).toBe("daily");
-  await page.locator(".team-row__employee").first().click();
+  await page.getByRole("button",{name:/^Abrir ficha de /}).first().click();
   await dialog.getByRole("combobox",{name:"Modalidade de remuneração",exact:true}).selectOption("clt");
   await dialog.getByLabel("Modalidade válida a partir de",{exact:true}).fill("2026-10-01");
   await dialog.getByLabel("Salário contratual mensal *",{exact:true}).fill("2600");
@@ -130,10 +130,10 @@ test("RH escolhe diária ou CLT no cadastro, com salário mensal e vigência",as
 test("RH cadastra MEI com valor fixo e a folha da quinzena paga metade, sem ponto",async({page})=>{
   const errors=[];page.on("pageerror",e=>errors.push(e.message));
   const {commands,getState}=await enter(page);
-  await page.keyboard.press("Control+k");
+  await expect(page.locator(".arcd-app-shell")).toBeVisible();await page.keyboard.press("Control+k");
   const search=page.getByPlaceholder("Buscar obra, lead, pedido, funcionário, tela...");
   await search.fill("Equipes");await search.locator("xpath=../..").getByRole("button").filter({hasText:"Equipes"}).click();
-  await page.locator(".team-row__employee").first().click();
+  await page.getByRole("button",{name:/^Abrir ficha de /}).first().click();
   const dialog=page.getByRole("dialog");
   await dialog.getByRole("combobox",{name:"Modalidade de remuneração",exact:true}).selectOption("mei");
   // MEI não usa diária, VT, VR nem os campos do holerite CLT.
@@ -149,7 +149,7 @@ test("RH cadastra MEI com valor fixo e a folha da quinzena paga metade, sem pont
   await dialog.getByRole("button",{name:"Salvar",exact:true}).click();await expect(dialog).toHaveCount(0);
   expect(getState().employees[0]).toMatchObject({remunerationMode:"mei",meiMonthlyValue:3000,meiCnpj:"12345678000195"});
   expect(getState().employees[0].remunerationHistory.at(-1)).toMatchObject({date:"2026-09-21",mode:"mei"});
-  await page.keyboard.press("Control+k");
+  await expect(page.locator(".arcd-app-shell")).toBeVisible();await page.keyboard.press("Control+k");
   await search.fill("Folha");await search.locator("xpath=../..").getByRole("button").filter({hasText:"Folha"}).click();
   await selectWorkspaceArea(page,'Áreas da folha','Folha da quinzena');
   const person=page.locator(".payroll-person").filter({hasText:"Operário QA"});
@@ -333,7 +333,14 @@ test('prontuário privado: prévia de imagem e PDF no funcionário selecionado',
   await pdfPreview.screenshot({path:info.outputPath('previa-pdf.png')});
   await employee.selectOption('');
   await expect(pdfPreview).toHaveCount(0);
-  expect(readActions).toEqual([['list',undefined],['preview','image'],['preview','image'],['preview','pdf']]);
+  // O StrictMode do servidor de desenvolvimento monta cada prévia duas vezes;
+  // conferimos o comportamento (só lista e prévias, nova tentativa da imagem,
+  // PDF depois), não a contagem exata de pedidos.
+  expect(readActions[0]).toEqual(['list',undefined]);
+  const previews=readActions.slice(1);
+  expect(previews.every(([action,id])=>action==='preview'&&['image','pdf'].includes(id))).toBe(true);
+  expect(previews.filter(([,id])=>id==='image').length).toBeGreaterThanOrEqual(2);
+  expect(previews.findIndex(([,id])=>id==='pdf')).toBeGreaterThan(previews.findLastIndex(([,id])=>id==='image'));
   expect(commands).toEqual([]);
 });
 
@@ -361,7 +368,7 @@ test("prontuário privado: envia, lista e arquiva preservando o histórico",asyn
 
 
 async function openAttendancePayMode(page){
-  await page.keyboard.press("Control+k");const search=page.getByPlaceholder("Buscar obra, lead, pedido, funcionário, tela...");await search.fill("ponto");await search.locator("xpath=../..").getByRole("button").filter({hasText:"Gestão do ponto"}).click();
+  await expect(page.locator(".arcd-app-shell")).toBeVisible();await page.keyboard.press("Control+k");const search=page.getByPlaceholder("Buscar obra, lead, pedido, funcionário, tela...");await search.fill("ponto");await search.locator("xpath=../..").getByRole("button").filter({hasText:"Gestão do ponto"}).click();
   await page.getByRole("button",{name:"Definir diária ou CLT pelo ponto",exact:true}).click();
   await page.getByRole("combobox",{name:"Funcionário para definir pagamento",exact:true}).selectOption("emp");
 }
@@ -390,7 +397,7 @@ test("pelo ponto: escolhe CLT com cadastro completo e abre o holerite correto",a
 
 
 async function openEmployeeEditor(page){
-  await page.keyboard.press("Control+k");const search=page.getByPlaceholder("Buscar obra, lead, pedido, funcionário, tela...");await search.fill("Equipes");await search.locator("xpath=../..").getByRole("button").filter({hasText:"Equipes"}).click();await page.locator(".team-row__employee").first().click();return page.getByRole("dialog");
+  await expect(page.locator(".arcd-app-shell")).toBeVisible();await page.keyboard.press("Control+k");const search=page.getByPlaceholder("Buscar obra, lead, pedido, funcionário, tela...");await search.fill("Equipes");await search.locator("xpath=../..").getByRole("button").filter({hasText:"Equipes"}).click();await page.getByRole("button",{name:/^Abrir ficha de /}).first().click();return page.getByRole("dialog");
 }
 
 test("editar legado: Salvar sempre visível, zeros mantidos e cadastro sem exigir CLT",async({page})=>{
@@ -402,7 +409,7 @@ test("editar legado: Salvar sempre visível, zeros mantidos e cadastro sem exigi
   await dialog.getByLabel("Telefone",{exact:true}).fill("81988887777");
   await save.click();await expect(dialog).toHaveCount(0);
   expect(getState().employees[0]).toMatchObject({dailyRate:120,vtDaily:0,vrDaily:0,monthlySalary:0});expect(getState().employees[0].phone.replace(/\D/g,"")).toBe("81988887777");expect(getState().financialSettlements).toEqual([{id:"preservar",amount:600}]);
-  await page.locator(".team-row__employee").first().click();await page.getByRole("dialog").screenshot({path:test.info().outputPath("editar-legado-footer.png")});
+  await page.getByRole("button",{name:/^Abrir ficha de /}).first().click();await page.getByRole("dialog").screenshot({path:test.info().outputPath("editar-legado-footer.png")});
 });
 
 test("editar funcionário reaproveita o perfil salvo e mantém o formulário após falha",async({page})=>{

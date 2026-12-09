@@ -14,7 +14,7 @@ test('banco de horas desconta almoço uma vez e usa a escala diária sem regrava
   return r.fulfill({json:{ok:true,accessToken:'qa',refreshToken:'qa',usuario:user,data,updatedAt:'2026-10-31T12:00:00Z'}});
  });
  await page.goto('/',{waitUntil:'domcontentloaded'});await page.locator('#login-email').fill(user.email);await page.locator('#login-senha').fill('isolated');await page.getByRole('button',{name:'Acessar central MARCELL'}).click();await expect(page.locator('#login-email')).toHaveCount(0);
- await page.keyboard.press('Control+k');const search=page.getByPlaceholder('Buscar obra, lead, pedido, funcionário, tela...');await search.fill('Ponto eletrônico');await search.locator('xpath=../..').getByRole('button').filter({hasText:'Ponto eletrônico'}).click();
+ await expect(page.locator('.arcd-app-shell')).toBeVisible();await page.keyboard.press('Control+k');const search=page.getByPlaceholder('Buscar obra, lead, pedido, funcionário, tela...');await search.fill('Ponto eletrônico');await search.locator('xpath=../..').getByRole('button').filter({hasText:'Ponto eletrônico'}).click();
  await page.getByRole('tab',{name:'Banco de horas',exact:true}).click();
  const row=page.getByRole('row').filter({has:page.getByRole('button',{name:'Ver extrato de Equipe QA',exact:true})});
  await expect(row).toContainText('9h00 / 8h00');await expect(row).toContainText('17h00');await expect(row).toContainText('almoço padrão aplicado');
