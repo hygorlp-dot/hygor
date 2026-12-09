@@ -169,7 +169,7 @@ export const splitPurchaseOrders = pedidos => {
 // aos pedidos alterados; a posição continua sendo a do array inteiro.
 export const corePurchaseOrdersApplyArgs = (companyId, pedidos, { ids = null } = {}) => {
   const { orders, payments } = splitPurchaseOrders(pedidos);
-  const wanted = ids ? new Set([...ids].map(String)) : null;
+  const wanted = ids ? new Set([...ids].map(id => String(id ?? "").trim())) : null;
   return {
     p_company_id: String(companyId || ""),
     p_orders: wanted ? orders.filter(row => wanted.has(row.id)) : orders,

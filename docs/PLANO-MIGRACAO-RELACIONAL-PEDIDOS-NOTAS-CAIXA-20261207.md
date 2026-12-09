@@ -614,3 +614,53 @@ publicada porque o `api/data.js` dela não carrega no Node
 - Ainda não comprovado no banco: DRE em v27 (recalcula quando alguém abre a
   DRE ou o fechamento) e escrita ao vivo de pedido (só ocorre ao salvar um
   pedido na arcd; a mrc não tem pedidos).
+
+### 8.4 Verificação ECC depois da publicação (08/12/2026)
+
+Roteiro `verification-loop` do ECC, adaptado ao projeto (`build:local` no lugar
+de `npm run build`), mais os revisores `database-reviewer`, `security-reviewer`
+e `code-reviewer` sobre a 026 e o código da F1.
+
+| Fase | Resultado |
+| --- | --- |
+| `npm run validate:local` (lint, arquitetura, tipos, build) | PASS, antes e depois das correções |
+| Suíte completa (`vitest --maxWorkers=4`) | PASS: 799 arquivos, 6114 testes, 27 pulados |
+| Testes da sincronização e da 026 | PASS: 26 (o novo falha em 4 de 8 sem a correção) |
+| Segurança (isolamento por empresa, permissões, logs, DRE) | Sem achado crítico ou alto |
+| Produção | Sem 5xx desde a promoção; uso real com 200 |
+
+`isD4ReconciliationRestricted` existe no código publicado. A falta dele era só
+do commit `8181189b`, que não representa o que foi publicado (risco para
+`git bisect`, não para produção).
+
+**Corrigido agora (só código, sem migration):**
+
+- A escrita ao vivo faz uma desmontagem e uma RPC por salvamento, em vez de
+  uma por pedido alterado. Antes, o custo era quadrático e saía em série antes
+  da resposta.
+- Pedido removido ou fora da posição anterior envia a lista completa
+  (`p_complete=true`), que arquiva o removido e corrige `position`. Uma lista
+  nova vazia com pedidos antes não dispara arquivamento pela escrita ao vivo.
+- Ids com espaço não são mais pulados em silêncio.
+- `apply-procurement-shadow.mjs` aplica 014 e 026 numa transação só.
+
+**Pré-requisitos da F5 (migration 027, não aplicada):**
+
+1. Ordem das gravações: hoje a última sincronização vence, mesmo que traga uma
+   versão mais velha do blob. Também o lote do deploy pode arquivar um pedido
+   criado entre a leitura e a RPC. A guarda deve usar uma marca do blob
+   (`updated_at` da linha), não `pedido.version`, que nem todo caminho garante.
+2. Trocar os `exists` correlacionados sobre `jsonb_array_elements` por arrays
+   de ids (anti-join por hash) e filtrar por `order_id` na escrita ao vivo.
+3. Incluir `total_cents`, `competence` e `order_date` no `is distinct from`.
+4. `set search_path = public, pg_temp`.
+5. `.down.sql` em transação, com a checagem de `\u0000` antes dos `drop`.
+   Reverter a 026 exige tirá-la de `apply-procurement-shadow.mjs`, senão o
+   deploy seguinte a reaplica.
+6. Pedido malformado (id repetido ou ausente) faz o split lançar erro. Ao vivo
+   isso só gera log; no lote, derruba o `prebuild`. Rodar
+   `core-relational:check` (só leitura) antes do próximo deploy que aplique a
+   sombra.
+
+Sem impacto no DRE: as tabelas continuam sombra e nada as lê. Ajuda e manual
+não mudam, porque não há alteração visível ao usuário.
