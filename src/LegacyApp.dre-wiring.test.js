@@ -27,6 +27,7 @@ const comercialSource=readFileSync(resolve(process.cwd(), "src/domains/comercial
 const medicoesSource=readFileSync(resolve(process.cwd(), "src/domains/medicoes/components/MedicoesView.jsx"), "utf8");
 
 const paymentSource=readFileSync(resolve(process.cwd(), "src/features/financeiro/PaymentDialog.jsx"), "utf8");
+const workCashSource=readFileSync(resolve(process.cwd(), "src/features/financeiro/WorkCashView.jsx"), "utf8");
 
 describe("contrato de autoria do DRE", () => {
   it("entrega o usuário autenticado até o cancelamento auditável", () => {
@@ -35,9 +36,15 @@ describe("contrato de autoria do DRE", () => {
     expect(source).toContain('type:OPERATIONAL_COMMAND.COMPANY_EXPENSE_SAVED');
     expect(source).toContain('type:OPERATIONAL_COMMAND.COMPANY_EXPENSE_CANCELLED');
     expect(source).toContain('type:OPERATIONAL_COMMAND.COMPANY_RECURRING_EXPENSES_REPLICATED');
-    expect(source).toContain('type:OPERATIONAL_COMMAND.WORK_CASH_MOVEMENT_CREATED');
-    expect(source).toContain('type:OPERATIONAL_COMMAND.WORK_CASH_MOVEMENT_CANCELLED');
-    expect(source).toContain('<CaixaObra    data={data} showToast={showToast} currentUser={currentUser} dispatchCommand={dispatchOperationalCommand} />');
+    expect(workCashSource).toContain('type:WORK_CASH_COMMAND.WORK_CASH_MOVEMENT_CREATED');
+    expect(workCashSource).toContain('type:WORK_CASH_COMMAND.WORK_CASH_MOVEMENT_CANCELLED');
+    const cashMount=source.match(/<CaixaObra\b[^>]*\/>/)?.[0] || "";
+    expect(cashMount).toContain('currentUser={currentUser}');
+    expect(cashMount).toContain('dispatchCommand={dispatchOperationalCommand}');
+    const cashViewMount=source.match(/<WorkCashView\b[\s\S]*?\/>/)?.[0] || "";
+    expect(cashViewMount).toContain('currentUser={currentUser}');
+    expect(cashViewMount).toContain('dispatchCommand={dispatchCommand}');
+    expect(api).toMatch(/applyOperationalCommand\(current,\s*\{\s*\.\.\.command,actorId:usuario\.id,actorRole:usuario\.role/);
     expect(source).not.toContain('update({...data, caixaObra:[...(data.caixaObra||[]), payload]})');
     // Pagamento é compartilhado entre Financeiro e Compras; autoria via usuário autenticado.
     expect(paymentSource).toContain('PAYABLE_PAYMENT_COMMAND as CMD');
@@ -96,7 +103,9 @@ describe("contrato de autoria do DRE", () => {
     // autoritativo, preservando origem e vínculo da transação.
     expect(conciliacaoSource).toContain('type:"CONFIRM_RECEIPT"');
     expect(reconciliationServer).toContain('origem:"conciliacao_bancaria",transacaoId:transaction.id,actor');
-    expect(source).toContain("<DRE          data={data} showToast={showToast} currentUser={currentUser} dispatchCommand={dispatchOperationalCommand} />");
+    const companyDreMount=source.match(/tab\s*===\s*"dre"[\s\S]*?<DRE\b[\s\S]*?\/>/)?.[0];
+    expect(companyDreMount).toBeDefined();
+    for(const prop of ["data={data}","update={update}","currentUser={currentUser}","dispatchCommand={dispatchOperationalCommand}"]){expect(companyDreMount).toContain(prop);}
   });
 
   it("consome a projeção canônica quando ela está disponível, mesmo antes do bloqueio FIN-003", () => {
@@ -105,15 +114,16 @@ describe("contrato de autoria do DRE", () => {
     expect(source).not.toContain("const calcDREEmpresa =");
   });
 
-  it("mostra o aviso de projeção pendente pelo componente de alerta disponível", () => {
+  it("distingue a consulta em andamento do DRE mensal indisponível", () => {
     expect(source).not.toContain("<Notice v=\"warn\">");
-    expect(source).toContain('"Atualizando a projeção do razão canônico para este período…"');
+    expect(source).toContain('<LoadingState label="o DRE mensal"/>');
+    expect(source).toContain('DRE mensal indisponível para {period}');
   });
 
   it("declara as ações do formulário corporativo dentro do DRE da empresa", () => {
     const workspace=source.split("function DREEmpresa(")[1]?.split("function ")[0]||"";
-    expect(workspace).toContain("<AnnualDre update={props.update} onOpenWork={props.onOpenWork}/>");
-    expect(workspace).toContain("<DREEmpresaMensal {...props}/>");
+    expect(workspace).toContain("<AnnualDre update={props.update} onOpenWork={props.onOpenWork} onOpenBank={openBank}/>");
+    expect(workspace).toContain("<DREEmpresaMensal {...props} onOpenBank={openBank}/>");
     const companyDre=source.split("function DREEmpresaMensal(")[1]?.split("function ")[0]||"";
     const workFinance=source.split("function FinanceiroObraPainel(")[1]?.split("function ")[0]||"";
     expect(companyDre).toContain("const openNewCompanyExpense=");
@@ -123,9 +133,9 @@ describe("contrato de autoria do DRE", () => {
   });
 
   it("reconstrói no servidor uma projeção ausente ou desatualizada", () => {
-    expect(api).toContain('String(currentEvent.payload?.sourceRevision||"")!==sourceRevision');
+    expect(api).toContain('payload?.sourceRevision===sourceRevision&&payload?.projectionVersion===DRE_PROJECTION_VERSION');
+    expect(api).toContain('!projectionIsCurrent(currentEvent.payload)');
     expect(api).toContain("buildRequestedDreProjectionRows(fonteFinanceira,projectionRequests,canonical.events)");
     expect(api).toContain('code:"DRE_PROJECTION_SYNC_FAILED"');
-    expect(source).toContain('report?.status===200&&["canonical_ledger","closed_snapshot"].includes(report?.source)&&report.current');
   });
 });

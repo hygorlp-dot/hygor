@@ -156,14 +156,23 @@ export const cicloMedioVenda = (com) => {
 };
 
 
+export function clienteVinculadoAObra(obra, clientes = []) {
+  if (!obra?.id) return undefined;
+  if (obra.clienteId) return clientes.find(cliente => cliente.id === obra.clienteId);
+  const vinculados = clientes.filter(cliente => cliente.obraId === obra.id);
+  return vinculados.length === 1 ? vinculados[0] : undefined;
+}
+
 // Momentos de pedir indicacao. Sao os tres picos de propensao: a entrega,
 // o marco visivel da obra e o pos-obra. Devolve as acoes pendentes.
 export const momentosIndicacao = (data) => {
   const com = data?.comercial || {};
+  const clientes = com.clientes || [];
   const acoes = [];
   (data?.obras || []).forEach(o => {
-    const cliente = (com.clientes || []).find(c => c.obraId === o.id || c.nome === o.cliente);
+    const cliente = clienteVinculadoAObra(o, clientes);
     const pesquisa = (com.pesquisas || []).find(p => p.obraId === o.id);
+    const respondente = pesquisa?.clienteId ? clientes.find(item => item.id === pesquisa.clienteId) : undefined;
     // 1) Obra entregue sem pesquisa de satisfacao
     if (o.status === "done" && !pesquisa) {
       acoes.push({ tipo:"nps", obraId:o.id, obraNome:o.name, clienteId:cliente?.id||"",
@@ -172,14 +181,14 @@ export const momentosIndicacao = (data) => {
     }
     // 2) Promotor que ainda nao foi convidado a indicar
     if (pesquisa && pesquisa.nota >= 9 && !pesquisa.pediuIndicacao) {
-      acoes.push({ tipo:"pedir", obraId:o.id, obraNome:o.name, clienteId:cliente?.id||"",
-        clienteNome:cliente?.nome||o.cliente||"", titulo:"Pedir indicação ao cliente",
+      acoes.push({ tipo:"pedir", obraId:o.id, obraNome:o.name, clienteId:respondente?.id||"",
+        clienteNome:respondente?.razaoSocial||respondente?.nome||"", titulo:"Pedir indicação ao cliente",
         motivo:`Deu nota ${pesquisa.nota} - é promotor e ainda não foi convidado a indicar.` });
     }
     // 3) Detrator: agir antes que ele fale mal
     if (pesquisa && pesquisa.nota <= 6) {
-      acoes.push({ tipo:"recuperar", obraId:o.id, obraNome:o.name, clienteId:cliente?.id||"",
-        clienteNome:cliente?.nome||o.cliente||"", titulo:"Recuperar cliente insatisfeito",
+      acoes.push({ tipo:"recuperar", obraId:o.id, obraNome:o.name, clienteId:respondente?.id||"",
+        clienteNome:respondente?.razaoSocial||respondente?.nome||"", titulo:"Recuperar cliente insatisfeito",
         motivo:`Deu nota ${pesquisa.nota}. Trate antes que vire indicação negativa.` });
     }
     // 4) Obra em andamento com progresso alto = marco visivel

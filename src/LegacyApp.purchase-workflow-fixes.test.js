@@ -15,7 +15,7 @@ const trecho=(source,inicio,fim)=>source.slice(source.indexOf(inicio),source.ind
 
 describe("correções do fluxo de compras (auditoria de 22/10/2026)",()=>{
   it("mostra o motivo do servidor quando a solicitação é recusada",()=>{
-    const salvar=trecho(compras,"const salvarSolicitacao=async","// Instância de aprovação vinculada");
+    const salvar=trecho(compras,"const finishRequestSave=","const salvarSolicitacao=async");
     expect(salvar).toMatch(/:result\?\.reason\|\|"O servidor não confirmou a solicitação/);
   });
 
@@ -64,18 +64,17 @@ describe("correções do fluxo de compras (auditoria de 22/10/2026)",()=>{
     expect(legacy).toMatch(/const notasAbertas=notas\.filter\(n=>n\.status!=="paga"&&!notaSemEfeito\(n\)\);/);
   });
 
-  it("C8: confirmação de chegada mostra a unidade de compra e bloqueia clique duplo",()=>{
+  it("C8: chegada da obra usa o modal compartilhado na unidade de compra e protege a tentativa",()=>{
     const modal=trecho(legacy,"{chegadaModal && (","{/* ==== SECOES EM ACORDEAO");
     // R6: o "Chegou" abre o mesmo modal de recebimento de Compras.
     expect(modal).toMatch(/<ModalRecebimentoCompras pedido=\{chegadaModal\}/);
     expect(modal).toMatch(/onReceber=\{confirmarChegada\}/);
     // a quantidade do pedido está na embalagem comprada (SC), não na unidade do cadastro (KG)
     expect(modalRecebimento).toMatch(/label=\{`Chegou agora \(\$\{purchaseUnitOf\(l\)\}\)`\}/);
-    // o modal trava o segundo clique enquanto confirma
-    expect(modalRecebimento).toMatch(/const confirmar=async\(\)=>\{if\(lock\.current\)return;lock\.current=true;setSalvando\(true\)/);
+    expect(modal).toMatch(/attempt=\{tentativaChegada\(chegadaModal\)\}/);
     const chegada=trecho(legacy,"const confirmarChegada = async","const atividade = useMemo");
-    expect(chegada).toMatch(/if \(chegadaEnviando\) return;/);
-    expect(chegada).toMatch(/setChegadaEnviando\(true\);[\s\S]*finally\{\s*setChegadaEnviando\(false\);/);
+    expect(chegada).toContain('dispatchConfirmedAttempt(attempt,dispatchCommand');
+    expect(chegada).toContain('expectedVersion:Number(pedido.version||0)');
   });
 
   it("C1.4: pagamento mostra o conferido e manda adiantamento com motivo ao servidor",()=>{

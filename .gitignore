@@ -5,7 +5,10 @@ coverage/
 storybook-static/
 .tools/
 .mcp.json
-.agents/
+/.agents/*
+!/.agents/skills/
+/.agents/skills/*
+!/.agents/skills/marcell-ui-ux-guardian/
 
 # PoC local de WhatsApp: não integra o app nem o deploy e pode conter
 # credenciais de sessão e números reais usados em testes.
@@ -40,6 +43,10 @@ PRODUCT.md
 test-results-*/
 # PDFs e imagens locais de conferência visual
 /output/pdf/
+# Evidências locais de auditoria e publicação (capturas, logs, fontes de prévia)
+/artifacts/
+/output/
+/.codex-attachments/
 /output/ponto-fiscal/
 /tmp/ponto-fiscal/
 /tmp/pdfs/

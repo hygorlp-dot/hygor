@@ -1,6 +1,12 @@
 import { expect, test } from "./helpers/workflow-test.js";
 import {samplePdf} from './helpers/sample-pdf.js';
 import { applyOperationalCommand, OPERATIONAL_COMMAND } from "../src/domains/sync/operational-commands.js";
+import {readFileSync} from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
+import ExcelJS from "exceljs";
+import {openFinanceModule,selectFinanceArea} from '../scripts/finance-browser-navigation.mjs';
+import {buildWorkDreCostEvidence} from '../server/work-dre-cost-evidence.js';
+import {buildRequestedDreProjectionRows} from '../server/dre-projection.js';
 
 const PROFILE={id:"qa-admin",nome:"Administrador QA",email:"qa-admin@arcd.test",role:"admin",active:true};
 const item=(id,materialId,qtd=10,precoUnit=25,qtdRecebida=0)=>({id,materialId,qtd,precoUnit,qtdRecebida,unidadeRef:"UN",unidadeCompra:"UN",fatorConversao:1,orcNivel1Id:"foundation"});
@@ -23,7 +29,7 @@ const fixture=()=>({
 
 async function openPurchases(page){
   const shell=page.locator(".arcd-app-shell");
-  await expect(shell).toBeVisible();
+  await expect(shell).toBeVisible({timeout:15000});
   // A recarga restaura Compras. Não procurar um item de navegação de uma
   // seção já aberta (nem desfazer o contexto que o teste quer conferir).
   if(await shell.getAttribute("data-tab")==="cmp"){
@@ -31,7 +37,7 @@ async function openPurchases(page){
     return;
   }
   if(page.viewportSize().width<1100){
-    await page.getByRole("button",{name:"Abrir Compras e suprimentos",exact:true}).click();
+    await page.getByRole("button",{name:"Abrir Compras e suprimentos · Compras",exact:true}).click();
   }else{
     const sidebar=page.locator(".arcd-sidebar");
     const group=sidebar.locator(".nav-grp-hd").filter({hasText:/^Compras/});
@@ -42,22 +48,34 @@ async function openPurchases(page){
   await expect(page.locator(".compras-view .workspace-heading")).toBeVisible({timeout:15000});
 }
 
-async function enter(page,{role="admin",failFirstRequest=false,prepare=null}={}) {
-  let state=fixture();state.usuarios=[{...PROFILE,role}];prepare?.(state);
+async function enter(page,{role="admin",workId,failFirstRequest=false,loseRequestReply=false,loseQuoteReply=false,losePaymentReply=false,initialTab="cmp",prepare=null,costEvidence,companyDre}={}) {
+  let state=fixture();state.usuarios=[{...PROFILE,role,...(workId&&{obraId:workId})}];prepare?.(state);
   let fail=failFirstRequest;const commands=[];
+  let lostCommand;
+  if(initialTab!=="cmp")await page.addInitScript(({id,tab})=>sessionStorage.setItem(`arcd-section:${id}`,tab),{id:PROFILE.id,tab:initialTab});
   await page.clock.setFixedTime(new Date("2026-10-23T12:00:00-03:00"));
   await page.route("**/api/**",route=>route.fulfill({json:{ok:true,bases:[],items:[],components:[],presencas:[],reply:""}}));
   await page.route("**/api/data",async route=>{
     const body=route.request().postDataJSON()||{};
     if(body.action==="profiles")return route.fulfill({json:{usuarios:state.usuarios,precisaSetup:false}});
     if(body.action==="auth-refresh")return route.fulfill({json:{accessToken:"qa-access",refreshToken:"qa-refresh"}});
+    if(body.action==="financial-work-cost-evidence"&&costEvidence)return costEvidence(body,route,state);
+    if(body.action==="financial-company-dre-report"&&companyDre)return route.fulfill({json:companyDre});
     if(body.action==="cotacao-fornecedor-link")return route.fulfill({json:{ok:true,token:"isolated-quotation-link",expiraEm:"2026-10-30T15:00:00.000Z"}});
     if(body.action==="operational-command"){
       commands.push(body.command);
       await new Promise(resolve=>setTimeout(resolve,150));
       if(fail&&body.command.type===OPERATIONAL_COMMAND.PURCHASE_REQUEST_SAVED){fail=false;return route.fulfill({json:{ok:false,reason:"Falha simulada: tente novamente."}});}
+      if(lostCommand&&lostCommand.idempotencyKey===body.command.idempotencyKey){
+        expect(body.command).toEqual(lostCommand);
+        return route.fulfill({json:{ok:true,idempotent:true,data:state,updatedAt:"2026-10-23T15:00:00Z"}});
+      }
       const result=applyOperationalCommand(state,body.command);
       if(result.ok)state=result.data;
+      if(!lostCommand&&result.ok&&(loseRequestReply&&body.command.type===OPERATIONAL_COMMAND.PURCHASE_REQUEST_SAVED||
+        loseQuoteReply&&body.command.type===OPERATIONAL_COMMAND.QUOTE_MAP_DECIDED||losePaymentReply&&body.command.type===OPERATIONAL_COMMAND.PAYABLE_PAYMENT_RECORDED)){
+        lostCommand=body.command;return route.abort();
+      }
       return route.fulfill({json:{...result,updatedAt:"2026-10-23T15:00:00Z"}});
     }
     return route.fulfill({json:{ok:true,accessToken:"qa-access",refreshToken:"qa-refresh",usuario:state.usuarios[0],data:state,updatedAt:"2026-10-23T12:00:00Z"}});
@@ -65,7 +83,8 @@ async function enter(page,{role="admin",failFirstRequest=false,prepare=null}={})
   const errors=[];page.on("pageerror",error=>errors.push(error.message));
   await page.goto("/",{waitUntil:"domcontentloaded"});await page.locator("#login-email").fill(PROFILE.email);await page.locator("#login-senha").fill("senha-isolada");
   await page.getByRole("button",{name:"Acessar central MARCELL"}).click();
-  await openPurchases(page);
+  if(initialTab==="cmp")await openPurchases(page);
+  else await expect(page.locator(".arcd-app-shell")).toHaveAttribute("data-tab",initialTab);
   return {state:()=>state,commands,errors};
 }
 const navigate=async(page,name)=>{
@@ -76,6 +95,539 @@ const navigate=async(page,name)=>{
   }else await page.getByRole("navigation",{name:"Fluxo de compras"}).getByRole("button",{name:new RegExp(`^${name}`)}).click();
 };
 const selectWork=page=>page.locator(".purchase-context-bar").getByLabel("Obra",{exact:true}).selectOption("a");
+
+for(const [width,theme] of [[390,'marcell'],[390,'noite'],[768,'noite'],[1440,'marcell'],[1440,'noite']]){
+ test(`C9 acompanha a mesma compra até o extrato e o DRE em ${width}px · ${theme}`,async({page},info)=>{
+  test.setTimeout(90000);
+  await page.setViewportSize({width,height:width===390?844:900});
+  await page.addInitScript(value=>localStorage.setItem('arcd-theme',value),theme);
+  await page.route('https://**/*',route=>route.abort());
+  const app=await enter(page,{losePaymentReply:theme==='noite',prepare:state=>{
+   state.solicitacoesCompra=[];state.cotacoes=[];state.pedidos=[];
+   state.transacoes=[{id:'tx-c9',status:'pendente',data:'2026-11-04',descricao:'Débito C9 do fornecedor',valor:-80}];
+   state.notasFiscais=[{id:'nf-b',numero:'NF-OUTRA-OBRA',obraId:'b',status:'aprovada',emissao:'2026-10-20',valorBruto:90}];
+  },costEvidence:(body,route,state)=>route.fulfill({json:{ok:true,...buildWorkDreCostEvidence(state,body)}})});
+  const scopes=['a','b'].flatMap(scope=>[9,10].map(month=>({scope,year:2026,month})));
+  const dre=()=>buildRequestedDreProjectionRows(app.state(),scopes).map(row=>row.payload.totalCustos);
+  const noOverflow=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await selectWork(page);
+  await page.getByRole('button',{name:'Nova solicitação',exact:true}).click();
+  const requestForm=page.getByRole('dialog',{name:'Solicitar materiais para Compras'});
+  await requestForm.getByLabel('Data necessária na obra *').fill('2026-10-31');
+  await requestForm.getByRole('button',{name:'Entrada assistida'}).click();
+  await requestForm.getByLabel('Texto do pedido ou print colado').fill('CIMENTO CP II; 10; UN');
+  await requestForm.getByRole('button',{name:'Ler texto localmente'}).click();
+  await requestForm.getByRole('button',{name:'Usar linhas no rascunho'}).click();
+  await requestForm.getByRole('button',{name:'Formalizar e enviar para Compras'}).click();
+  await expect(requestForm).toHaveCount(0);
+  const [request]=app.state().solicitacoesCompra;
+  expect(dre()).toEqual([0,0,90,0]);
+  const requestRow=page.locator(`[id="purchase-record-${request.id}"]`);
+  await requestRow.getByRole('button',{name:'Cotar',exact:true}).click();
+  const quoteForm=page.getByRole('dialog');
+  await quoteForm.getByRole('combobox',{name:'Fornecedor 1',exact:true}).selectOption('central');
+  await quoteForm.getByRole('combobox',{name:'Fornecedor 2',exact:true}).selectOption('norte');
+  await quoteForm.getByLabel('Preço unit. (R$)',{exact:true}).nth(0).fill('20');
+  await quoteForm.getByLabel('Preço unit. (R$)',{exact:true}).nth(1).fill('25');
+  for(const label of ['Frete (R$)','Desconto (R$)','Impostos adicionais (R$)','Outras despesas (R$)']){
+   for(const field of await quoteForm.getByLabel(label,{exact:true}).all())await field.fill('0');
+  }
+  await quoteForm.getByRole('button',{name:'Salvar cotação',exact:true}).click();
+  await expect(quoteForm).toHaveCount(0);
+  const [quote]=app.state().cotacoes;
+  await navigate(page,'Cotar');
+  const quoteRow=page.locator(`[id="purchase-record-${quote.id}"]`);
+  await quoteRow.getByRole('button',{name:/^Comparar propostas/}).click();
+  await quoteRow.getByRole('button',{name:'Decidir e gerar pedidos'}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Gerar pedidos',exact:true}).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const [order]=app.state().pedidos;
+  expect(order).toMatchObject({obraId:'a',solicitacaoId:request.id,cotacaoId:quote.id});
+  await navigate(page,'Receber');
+  await page.getByRole('button',{name:`Receber materiais · ${order.numero}`,exact:true}).click();
+  const receipt=page.getByRole('dialog');
+  await receipt.getByLabel('Chegou agora (UN)').fill('6');
+  await receipt.getByRole('button',{name:'Dar entrada no estoque'}).click();
+  await expect(receipt).toHaveCount(0);
+  expect(app.state().movEstoque).toMatchObject([{pedidoId:order.id,obraId:'a',qtd:6}]);
+  expect(dre()).toEqual([0,0,90,0]);
+  await openFinanceModule(page);
+  await selectFinanceArea(page,'Documentos');
+  await page.getByRole('button',{name:'Receber documento fiscal',exact:true}).click();
+  const invoice=page.getByRole('dialog');
+  if(width<901)await invoice.getByRole('tab',{name:'Dados da nota'}).click();
+  await invoice.getByLabel('Obra *',{exact:true}).selectOption('a');
+  await invoice.getByLabel('Pedido relacionado').selectOption(order.id);
+  await invoice.getByLabel('Número *',{exact:true}).fill('NF-C9-A');
+  await invoice.getByLabel('Valor bruto *',{exact:true}).fill('120');
+  await invoice.getByLabel('Vencimento',{exact:true}).fill('2026-11-15');
+  await invoice.getByRole('button',{name:'Salvar e conferir',exact:true}).click();
+  await expect(invoice).toHaveCount(0);
+  const note=app.state().notasFiscais.find(item=>item.numero==='NF-C9-A');
+  expect(note).toMatchObject({obraId:'a',pedidoId:order.id,valorBruto:120});
+  expect(dre()).toEqual([120,0,90,0]);
+  await page.getByRole('button',{name:'Concluir conferência fiscal',exact:true}).click();
+  await expect.poll(()=>app.state().notasFiscais.find(record=>record.id===note.id).status).toBe('aprovada');
+  await page.clock.setFixedTime(new Date('2026-11-04T02:59:59Z'));
+  await selectFinanceArea(page,'Pagamentos');
+  const obligation=page.locator('.payment-obligation').filter({hasText:'NF-C9-A'});
+  await obligation.getByRole('button',{name:'Registrar pagamento'}).click();
+  const payment=page.getByRole('dialog',{name:/Pagamento · NF-C9-A/});
+  const paymentDate=payment.getByLabel('Data do pagamento *');
+  const paymentAmount=payment.getByLabel('Valor pago *');
+  await expect(paymentDate).toHaveAttribute('max','2026-11-03');
+  await expect(paymentDate).toHaveValue('2026-11-03');
+  await paymentDate.fill('2026-11-04');
+  await paymentAmount.fill('80');
+  await expect(paymentDate).toHaveAccessibleDescription(/Datas futuras ficam na previsão de caixa/);
+  await expect(paymentDate).toHaveAttribute('aria-invalid','true');
+  await expect(paymentAmount).toHaveAttribute('aria-invalid','false');
+  const amountBounds=await paymentAmount.boundingBox();
+  const dateBounds=await paymentDate.boundingBox();
+  if(width<768)expect(dateBounds.y).toBeGreaterThanOrEqual(amountBounds.y+amountBounds.height);
+  else expect(Math.abs(dateBounds.y-amountBounds.y)).toBeLessThanOrEqual(1);
+  const beforeFuture=app.commands.length;
+  await payment.getByRole('button',{name:'Registrar pagamento'}).press('Enter');
+  await expect(paymentDate).toBeFocused();
+  await expect(paymentAmount).toHaveValue('80');
+  expect(app.commands).toHaveLength(beforeFuture);
+  expect(app.state().notasFiscais.find(item=>item.id===note.id).pagamentos||[]).toEqual([]);
+  expect(dre()).toEqual([120,0,90,0]);
+  expect((await new AxeBuilder({page}).include('.mrc-payment-dialog').analyze()).violations).toEqual([]);
+  await expect(payment.getByRole('heading',{name:'Pagamento · NF-C9-A',exact:true})).toHaveCount(1);
+  await expect(payment.getByRole('banner')).toHaveCount(0);
+  await expect(payment.getByRole('contentinfo')).toHaveCount(0);
+  await noOverflow();
+  await payment.screenshot({path:info.outputPath('baixa-futura-bloqueada.png'),animations:'disabled'});
+  if(width===1440&&theme==='marcell'){
+   const helpButton=payment.getByRole('button',{name:'Ajuda',exact:true});
+   await helpButton.click();
+   const help=page.getByRole('complementary',{name:'Central de ajuda'});
+   await expect(help).toContainText('O formulário aceita até a data de hoje no horário da Bahia.');
+   await help.getByRole('button',{name:'Fechar ajuda'}).click();
+   await expect(helpButton).toBeFocused();
+   await expect(paymentDate).toHaveValue('2026-11-04');
+   await expect(paymentAmount).toHaveValue('80');
+   expect(app.commands).toHaveLength(beforeFuture);
+  }
+  await page.clock.setFixedTime(new Date('2026-11-04T03:00:00Z'));
+  await paymentDate.fill('2026-11-03');
+  await paymentDate.fill('2026-11-04');
+  await expect(paymentDate).toHaveAttribute('max','2026-11-04');
+  await expect(paymentDate).toHaveAttribute('aria-invalid','false');
+  if(width===1440&&theme==='marcell'){
+   // O navegador pode estar adiantado em relação à data oficial do ERP.
+   const rejectByServer=route=>{
+    if(route.request().postDataJSON()?.command?.type!==OPERATIONAL_COMMAND.PAYABLE_PAYMENT_RECORDED)return route.fallback();
+    return route.fulfill({status:409,json:{reason:'Informe a data em que o pagamento foi realizado. Datas futuras ficam na previsão de caixa.'}});
+   };
+   await page.route('**/api/data',rejectByServer);
+   await payment.getByRole('button',{name:'Registrar pagamento'}).click();
+   await expect(paymentDate).toHaveAccessibleDescription(/Datas futuras ficam na previsão de caixa/);
+   await expect(paymentAmount).toHaveValue('80');
+   await expect(paymentDate).toBeEnabled();
+   await page.unroute('**/api/data',rejectByServer);
+   await paymentDate.fill('2026-11-03');
+   await paymentDate.fill('2026-11-04');
+  }
+  await payment.getByLabel('Vincular à transação bancária (opcional)').selectOption('tx-c9');
+  await payment.getByRole('button',{name:'Registrar pagamento'}).click();
+  if(theme==='noite'){
+   await expect(payment.getByRole('alert')).toContainText(/confirmação/i);
+   await payment.getByRole('button',{name:'Registrar pagamento'}).click();
+   await expect.poll(()=>app.commands.filter(command=>command.type===OPERATIONAL_COMMAND.PAYABLE_PAYMENT_RECORDED).length).toBe(2);
+   const [first,second]=app.commands.filter(command=>command.type===OPERATIONAL_COMMAND.PAYABLE_PAYMENT_RECORDED);
+   expect(second).toEqual(first);
+  }
+  await expect(payment).toHaveCount(0);
+  await expect(obligation.getByText(/R\$\s*40,00/)).toBeVisible();
+  expect(app.state().transacoes[0]).toMatchObject({id:'tx-c9',status:'conciliado'});
+  expect(app.state().notasFiscais.find(item=>item.id===note.id).pagamentos).toMatchObject([{valor:80,transacaoId:'tx-c9'}]);
+  await obligation.getByRole('button',{name:'Revisar conciliação'}).click();
+  await expect(page.getByRole('region',{name:'Origem da revisão bancária'})).toContainText('Automação pausada');
+  await expect(page.getByText('Débito C9 do fornecedor',{exact:true})).toBeVisible();
+  await openPurchases(page);await selectWork(page);await navigate(page,'Pedidos');
+  await page.getByRole('article',{name:`Pedido ${order.numero}`,exact:true}).getByRole('button',{name:'Ficha completa · notas e anexos'}).click();
+  const dossier=page.getByRole('dialog',{name:'Ficha completa da compra conjunta'});
+  await dossier.getByRole('button',{name:'Pagamentos',exact:true}).click();
+  const trace=dossier.locator('[data-section="payments"]');
+  await expect(trace).toContainText(/R\$\s*40,00/);
+  await expect(trace).toContainText(/R\$\s*80,00/);
+  await dossier.getByRole('button',{name:'DRE e caixa',exact:true}).press('Enter');
+  const evidence=dossier.locator('[data-section="dre"]');
+  await expect(evidence).toContainText(/R\$\s*120,00/);
+  await expect(evidence).toContainText(/R\$\s*80,00/);
+  await expect(evidence).toContainText('Residencial Alameda · 10/2026');
+  expect((await new AxeBuilder({page}).include('[data-section="dre"]').analyze()).violations).toEqual([]);
+  await noOverflow();
+  await page.screenshot({path:info.outputPath('compra-dre-caixa.png'),animations:'disabled'});
+  await evidence.getByRole('button',{name:'Abrir DRE desta competência'}).click();
+  const memorial=page.getByRole('dialog',{name:'Custos da compra no DRE'});
+  await expect(memorial).toContainText('NF-C9-A');
+  await expect(memorial).not.toContainText('NF-OUTRA-OBRA');
+  await memorial.getByRole('button',{name:'Conferir notas e medições com o fechamento'}).click();
+  await expect(memorial.getByRole('region',{name:'Resultado da conferência de custos'})).toContainText(/R\$\s*120,00/);
+  expect(dre()).toEqual([120,0,90,0]);expect(app.errors).toEqual([]);
+ });
+}
+
+const prepareNegotiation=state=>{
+  const req=state.solicitacoesCompra[0];
+  const other={...req,id:'req-b',numero:'SC-003',obraId:'b',itens:[{...req.itens[0],id:'ri-b',quantidade:20}]};
+  state.solicitacoesCompra.push(other,{...other,id:'unlinked',numero:'SC-IGN',itens:[{...other.itens[0],materialId:''}]});
+  state.cotacoes=[req,other].map((request,index)=>({id:`neg-quote-${index}`,numero:`COT-C7-${index}`,obraId:request.obraId,
+    solicitacaoId:request.id,status:'aberta',version:1,data:'2026-10-22',
+    itens:request.itens.map(line=>({...line,id:`q-${line.id}`,qtd:line.quantidade,solicitacaoItemId:line.id})),
+    propostas:[{id:`neg-proposal-${index}`,fornecedorId:'central',prazoDias:2,precos:{[`q-${request.itens[0].id}`]:300},
+      custoFinal:{frete:index===0?0.02:0,desconto:index===0?0.01:0,impostos:0,despesas:0}}]}));
+};
+
+for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440,'noite']]){
+ test(`C7 compara obras e volta à cotação de origem em ${width}px · ${theme}`,async({page},info)=>{
+  await page.setViewportSize({width,height:width===390?844:900});
+  await page.addInitScript(value=>localStorage.setItem('arcd-theme',value),theme);
+  await page.route('https://**/*',route=>route.abort());
+  const app=await enter(page,{role:'compras',prepare:prepareNegotiation,loseQuoteReply:theme==='noite'});
+  await page.locator('.purchase-context-bar').getByLabel('Obra',{exact:true}).selectOption('all');
+  await navigate(page,'Solicitar');
+  const negotiation=page.locator('[id="purchase-record-negotiation-cement"]');
+  await expect(negotiation.getByText(/30 UN · 2 obras/)).toBeVisible();
+  await expect(negotiation.getByText(/Depósito Central · R\$\s*9\.000,01/)).toBeVisible();
+  await expect(negotiation.getByText(/SC-IGN/)).toHaveCount(0);
+  await expect(negotiation.getByText(/Encaminhe a cotação ao Administrador/)).toHaveCount(1);
+  expect((await new AxeBuilder({page}).include('[id="purchase-record-negotiation-cement"]').analyze()).violations).toEqual([]);
+  await negotiation.scrollIntoViewIfNeeded();
+  await page.screenshot({path:info.outputPath('negociacao-entre-obras.png'),animations:'disabled'});
+  const open=negotiation.getByRole('button',{name:'Abrir cotação · COT-C7-0'});
+  await open.focus();await open.press('Enter');
+  const quote=page.locator('[id="purchase-record-neg-quote-0"]');
+  await expect(quote).toBeFocused();
+  await expect(quote.getByRole('button',{name:'Decidir e gerar pedidos'})).toBeVisible();
+  await page.getByRole('navigation',{name:'Retorno à origem da compra'}).getByRole('button').click();
+  await expect(negotiation).toBeFocused();
+  expect(app.commands).toHaveLength(0);
+  await open.click();
+  await quote.getByRole('button',{name:'Decidir e gerar pedidos'}).click();
+  const dialog=page.getByRole('dialog',{name:/Decis/});
+  await dialog.getByRole('button',{name:'Gerar pedidos',exact:true}).click();
+  if(theme==='noite'){
+   await dialog.getByRole('button',{name:'Conferir envio anterior'}).click();
+   await expect.poll(()=>app.commands[1]).toEqual(app.commands[0]);
+  }
+  await expect(dialog).toHaveCount(0);
+  expect(app.state().pedidos.filter(order=>order.cotacaoId?.startsWith('neg-quote'))).toMatchObject([{obraId:'a',cotacaoId:'neg-quote-0'}]);
+  expect(app.state().cotacoes.find(item=>item.id==='neg-quote-1').status).toBe('aberta');
+  await page.getByRole('navigation',{name:'Retorno à origem da compra'}).getByRole('button').click();
+  await expect(negotiation).toHaveCount(0);
+  expect(app.errors).toEqual([]);
+ });
+}
+
+test('C7 oculta a negociação e os dados da outra obra de um perfil restrito',async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.route('https://**/*',route=>route.abort());
+ const app=await enter(page,{role:'compras',workId:'a',prepare:prepareNegotiation});
+ await navigate(page,'Solicitar');
+ await expect(page.getByText('Negociação entre obras',{exact:true})).toHaveCount(0);
+ await expect(page.getByText(/SC-003/)).toHaveCount(0);
+ expect(app.commands).toHaveLength(0);
+});
+
+for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440,'noite']]){
+ test(`C6 confirma pagador antes da baixa e abre a classificação administrativa em ${width}px · ${theme}`,async({page},info)=>{
+  await page.setViewportSize({width,height:width===390?844:900});
+  await page.addInitScript(value=>localStorage.setItem('arcd-theme',value),theme);
+  await page.route('https://**/*',route=>route.abort());
+  const app=await enter(page,{losePaymentReply:theme==='noite',companyDre:{ok:true,source:'canonical_ledger',
+   current:{faturamentoTotal:0,receitaLiquida:0,ebitda:-80,lucroLiquido:-80,totalDespOp:80,
+    despEmp:[{id:'admin-expense',descricao:'Suprimentos do escritório QA',categoria:'material_adm',centroCusto:'engenharia',valor:80}]}},
+   prepare:state=>{state.pedidos[0].origemPagamento='cliente_direto';state.obras[0].hasCaixa=true;}});
+  await selectWork(page);await navigate(page,'Pagamentos');
+  const card=page.locator('.compras-payment-card').filter({hasText:'PC-001'});
+  await card.getByRole('button',{name:'Registrar pagamento',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:/Pagamento · PC-001/});
+  const origin=dialog.getByLabel(/Origem real do pagamento/);
+  await expect(origin).toHaveValue('cliente_direto');
+  await origin.selectOption('caixa_obra');
+  await expect(dialog.getByText(/registra uma saída no caixa desta obra/)).toBeVisible();
+  await origin.selectOption('empresa');
+  await expect(dialog.getByText(/Vincule o débito quando ele estiver disponível/)).toBeVisible();
+  await origin.selectOption('cliente_direto');
+  await dialog.getByLabel(/Valor pago/).fill('100');
+  const impact=dialog.getByText(/sem saída no caixa da empresa ou da obra/);
+  await expect(impact).toBeVisible();
+  await expect(dialog.getByText(/Saldo após esta baixa/)).toContainText(/R\$\s*150,00/);
+  expect((await new AxeBuilder({page}).include('[aria-label="Efeito da baixa"], [aria-label="Dados do pagamento"]').analyze()).violations).toEqual([]);
+  await impact.scrollIntoViewIfNeeded();
+  await page.screenshot({path:info.outputPath('pagador-antes-da-baixa.png'),animations:'disabled'});
+  const submit=dialog.getByRole('button',{name:'Registrar pagamento',exact:true});
+  await submit.focus();await submit.press('Enter');
+  if(theme==='noite'){
+   await expect(dialog.getByRole('alert')).toContainText(/confirmação/i);
+   await expect(origin).toBeDisabled();
+   await submit.click();
+   await expect.poll(()=>app.commands[1]).toEqual(app.commands[0]);
+  }
+  await expect(dialog).toHaveCount(0);
+  expect(app.state().pedidos[0].pagamentos).toMatchObject([{origem:'cliente_direto',valor:100}]);
+  expect(app.state().caixaObra).toEqual([]);
+  await expect(card.getByText(/saldo R\$\s*150,00/)).toBeVisible();
+  await card.getByRole('button',{name:'Registrar pagamento',exact:true}).click();
+  await expect(dialog.getByText(/Saldo a pagar/)).toContainText(/R\$\s*150,00/);
+  await dialog.getByRole('button',{name:'Cancelar',exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('button',{name:'Conferir despesas administrativas'}).click();
+  const center=page.getByLabel('Centro de custo da consulta');
+  await expect(center).toBeVisible();
+  const group=page.getByLabel('Grupo da despesa',{exact:true});
+  const search=page.getByLabel('Buscar despesa',{exact:true});
+  const [searchBox,groupBox,centerBox]=await Promise.all([search.boundingBox(),group.boundingBox(),center.boundingBox()]);
+  expect(Math.abs(groupBox.width-centerBox.width)).toBeLessThanOrEqual(2);
+  if(width===390)expect(centerBox.y).toBeGreaterThan(groupBox.y);
+  else expect(Math.abs(searchBox.y-centerBox.y)).toBeLessThanOrEqual(2);
+  await center.selectOption('financeiro');
+  await expect(page.getByText('Suprimentos do escritório QA',{exact:true})).toHaveCount(0);
+  await center.selectOption('engenharia');
+  await expect(page.getByText('Suprimentos do escritório QA',{exact:true})).toBeVisible();
+  await expect(page.getByRole('paragraph').filter({hasText:/^Engenharia \/ apoio$/})).toBeVisible();
+  expect((await new AxeBuilder({page}).include('.dre-company-expenses').analyze()).violations).toEqual([]);
+  await center.scrollIntoViewIfNeeded();
+  await page.screenshot({path:info.outputPath('classificacao-administrativa.png'),animations:'disabled'});
+  const edit=page.locator('.dre-company-expenses').getByRole('button',{name:'Editar',exact:true});
+  await edit.scrollIntoViewIfNeeded();
+  await expect(edit).toBeInViewport();
+  await edit.click();
+  const expense=page.getByRole('dialog',{name:'Editar despesa'});
+  await expect(expense.getByLabel('Centro de custo',{exact:true})).toHaveValue('engenharia');
+  await expense.getByRole('button',{name:'Cancelar',exact:true}).click();
+  await expect(expense).toHaveCount(0);
+  await page.getByRole('navigation',{name:'Retornar ao contexto anterior'}).getByRole('button').click();
+  await expect(card.getByText(/saldo R\$\s*150,00/)).toBeVisible();
+  expect(app.commands).toHaveLength(theme==='noite'?2:1);
+  expect(app.errors).toEqual([]);
+ });
+}
+
+for(const [width,theme] of [[390,"marcell"],[390,"noite"],[1440,"marcell"],[1440,"noite"]]){
+  test(`C2 confere cobertura e retoma a geração dos pedidos · ${width}px · ${theme}`,async({page},info)=>{
+    await page.setViewportSize({width,height:width===390?844:900});
+    await page.addInitScript(value=>localStorage.setItem("arcd-theme",value),theme);
+    await page.route("https://**/*",route=>route.abort());
+    const app=await enter(page,{loseQuoteReply:true,prepare(state){
+      const quote=state.cotacoes[0];
+      quote.itens=[{id:"cement-line",materialId:"cement",qtd:10,unidadeRef:"UN",orcNivel1Id:"foundation"},
+        {id:"steel-line",materialId:"steel",qtd:5,unidadeRef:"KG",orcNivel1Id:"foundation"}];
+      quote.propostas[0].precos={"cement-line":25,"steel-line":20};
+      quote.propostas[1].precos={"cement-line":30};
+    }});
+    await selectWork(page);
+    await page.getByRole("button",{name:"Comparar propostas · COT-001",exact:true}).click();
+    const comparison=page.getByRole("region",{name:"Mapa de propostas por item"});
+    await expect(comparison.getByText("2 de 2 itens pendentes cotados")).toBeVisible();
+    await expect(comparison.getByText("1 de 2 itens pendentes cotados")).toBeVisible();
+    await comparison.focus();
+    await expect(comparison).toBeFocused();
+    if(width===390){
+      await comparison.press("End");
+      await comparison.press("ArrowRight");
+      await expect.poll(()=>comparison.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
+    }
+    const trigger=page.getByRole("button",{name:"Decidir e gerar pedidos",exact:true});
+    await trigger.click();
+    const dialog=page.getByRole("dialog",{name:"Decisão do mapa de cotação"});
+    await dialog.getByRole("button",{name:"Cancelar",exact:true}).click();
+    await expect(trigger).toBeFocused();
+    await trigger.press("Enter");
+    const steel=dialog.getByRole("combobox",{name:/Fornecedor · AÇO CA 50/});
+    await steel.selectOption("");
+    await expect(dialog.getByRole("region",{name:"Resumo dos pedidos"})).toContainText("1 item pendente");
+    await expect(dialog.getByRole("region",{name:"Resumo dos pedidos"})).toContainText(/250,00/);
+    expect((await new AxeBuilder({page}).include(".quote-decision").analyze()).violations).toEqual([]);
+    await dialog.screenshot({path:info.outputPath("decisao-cotacao.png"),animations:"disabled"});
+    await dialog.getByRole("button",{name:"Gerar pedidos",exact:true}).click();
+    await expect(dialog.getByRole("button",{name:"Conferir envio anterior"})).toBeVisible();
+    await expect(steel).toBeDisabled();
+    if(theme==="noite"){
+      await dialog.getByRole("button",{name:"Fechar",exact:true}).last().click();
+      await page.reload({waitUntil:"domcontentloaded"});
+      await openPurchases(page);
+      await page.getByRole("button",{name:"Retomar trabalho salvo",exact:true}).click();
+      const recovery=page.getByRole("dialog",{name:"Rascunhos e confirmações"});
+      await expect(recovery.getByRole("heading",{name:"Pedidos da cotação COT-001"})).toBeVisible();
+      await recovery.getByRole("button",{name:"Retomar confirmação"}).click();
+      await expect(recovery.getByText("Operação confirmada.")).toBeVisible();
+    }else{
+      await dialog.getByRole("button",{name:"Conferir envio anterior"}).click();
+      await expect(dialog).toHaveCount(0);
+    }
+    const commands=app.commands.filter(command=>command.type===OPERATIONAL_COMMAND.QUOTE_MAP_DECIDED);
+    expect(commands).toHaveLength(2);
+    expect(commands[1]).toEqual(commands[0]);
+    const orders=app.state().pedidos.filter(order=>order.cotacaoId==="quote");
+    expect(orders).toHaveLength(1);
+    expect(orders[0]).toMatchObject({fornecedorId:"central",itens:[{materialId:"cement",qtd:10,precoUnit:25}]});
+    expect(app.state().cotacoes[0]).toMatchObject({status:"aberta",decisoes:{"cement-line":{pedidoId:orders[0].id}}});
+    expect(app.state().cotacoes[0].decisoes).not.toHaveProperty("steel-line");
+    expect(app.errors).toEqual([]);
+  });
+}
+
+for(const [width,theme] of [[390,"marcell"],[390,"noite"],[1440,"marcell"],[1440,"noite"]]){
+  test(`C1 origem no Orçamento preserva vínculo e retoma o envio · ${width}px · ${theme}`,async({page},info)=>{
+    await page.setViewportSize({width,height:width===390?844:900});
+    await page.addInitScript(value=>localStorage.setItem("arcd-theme",value),theme);
+    await page.route("https://**/*",route=>route.abort());
+    const context=await enter(page,{initialTab:"orc",loseRequestReply:true,prepare(state){
+      state.orcamentos[0].versionId="budget-version";
+      state.orcamentos[0].itens=[{id:"budget-cement",etapaId:"foundation",codigoItem:"1.1",materialId:"cement",
+        descricao:"Cimento da fundação",unidade:"UN",quantidade:100,precoUnit:10}];
+    }});
+    const open=page.getByRole("button",{name:"Abrir",exact:true}).first();
+    await open.click();
+    const trigger=page.locator("#budget-menu-item-budget-cement");
+    await trigger.focus();await trigger.press("Enter");
+    await page.getByRole("menuitem",{name:"Preparar solicitação em Compras"}).click();
+    const dialog=page.getByRole("dialog",{name:"Solicitar materiais para Compras"});
+    await expect(dialog.getByText("Quantidade no orçamento: 100 UN.")).toBeVisible();
+    await expect(dialog.getByLabel("Quantidade de compra *",{exact:true})).toHaveValue("");
+    await dialog.getByLabel("Data necessária na obra *",{exact:true}).fill("2026-10-30");
+    await dialog.getByLabel("Quantidade de compra *",{exact:true}).fill("60");
+    await dialog.getByRole("region",{name:"Origem no orçamento"}).scrollIntoViewIfNeeded();
+    await page.screenshot({path:info.outputPath("c1-solicitacao.png"),animations:"disabled"});
+    const axe=await new AxeBuilder({page}).include(".purchase-request-origin").analyze();
+    expect(axe.violations).toEqual([]);
+    await dialog.getByRole("button",{name:"Formalizar e enviar para Compras"}).click();
+    await expect(dialog.getByRole("button",{name:"Conferir envio anterior"})).toBeVisible();
+    await expect(dialog.getByLabel("Quantidade de compra *",{exact:true})).toBeDisabled();
+    await dialog.getByRole("button",{name:"Conferir envio anterior"}).click();
+    await expect(dialog).toHaveCount(0);
+    const saved=context.state().solicitacoesCompra.filter(request=>request.budgetOrigin);
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({obraId:"a",budgetOrigin:{budgetId:"budget",budgetVersionId:"budget-version",itemId:"budget-cement"},
+      itens:[{materialId:"cement",quantidade:60,budgetReferenceQuantity:100}]});
+    await page.reload({waitUntil:"domcontentloaded"});
+    await openPurchases(page);
+    await navigate(page,"Solicitar");
+    await page.getByRole("button",{name:"Conferir origem da solicitação"}).click();
+    const dossier=page.getByRole("dialog",{name:"Ficha completa da compra conjunta"});
+    await expect(dossier.getByText(/Orçamento de teste.*Cimento da fundação/)).toBeVisible();
+    const openBudget=dossier.getByRole("button",{name:"Abrir item no Orçamento"});
+    await openBudget.scrollIntoViewIfNeeded();
+    await page.screenshot({path:info.outputPath("c1-ficha.png"),animations:"disabled"});
+    await dossier.getByText("CIMENTO CP II",{exact:true}).first().click();
+    await expect(dossier.getByText("Quantidade no orçamento: 100 UN",{exact:true})).toBeVisible();
+    await openBudget.click();
+    await expect(trigger).toBeFocused();
+    expect(context.errors).toEqual([]);
+  });
+}
+
+for(const [width,theme] of [[390,"marcell"],[390,"noite"],[1440,"marcell"],[1440,"noite"]]){
+  test(`dossiê OC01865 distingue pagamento, nota e entrega em ${width}px · ${theme}`,async({page},info)=>{
+    await page.setViewportSize({width,height:width===390?844:900});
+    await page.addInitScript(value=>localStorage.setItem("arcd-theme",value),theme);
+    const snapshot=process.env.ARCD_PURCHASE_DOSSIER_SNAPSHOT;
+    const source=snapshot?JSON.parse(readFileSync(snapshot,"utf8")).data.pedidos.find(order=>order.numero==="OC01865"):null;
+    if(snapshot){
+      expect(source?.itens).toHaveLength(47);
+      expect(source.pagamentos).toHaveLength(1);
+      expect(source.pagamentos[0].e2eId).toHaveLength(32);
+    }
+    const pix="E12345678202608131500AbCdEf12345";
+    const app=await enter(page,{prepare:state=>{
+      state.obras[0].name="B2-04";
+      const order=state.pedidos[0];
+      order.numero="OC01865";
+      order.origemPagamento="cliente_direto";
+      order.itens=source
+        ?source.itens.map((line,index)=>({...item(`b2-${index}`,"cement",line.qtd,line.precoUnit,line.qtdRecebida),recebimentos:line.recebimentos}))
+        :Array.from({length:47},(_,index)=>item(`b2-${index}`,"cement",1,index===46?184.35:145));
+      order.pagamentos=source
+        ?source.pagamentos.map(({data,status,valor,origem,tipo})=>({id:"client-paid",data,status,valor,origem,tipo,e2eId:pix}))
+        :[{id:"client-paid",data:"2026-08-13",status:"ativo",valor:6854.35,origem:"cliente_direto",tipo:"adiantamento",e2eId:pix}];
+      order.documentos=[{id:"dav",nome:"Documento Auxiliar de Venda",url:"https://example.test/dav.pdf"}];
+    }});
+    const initial=structuredClone(app.state());
+    await selectWork(page);
+    await navigate(page,"Pedidos");
+    const entry=page.getByRole("article",{name:"Pedido OC01865",exact:true}).getByRole("button",{name:"Ficha completa · notas e anexos"});
+    for(let visit=0;visit<2;visit++){
+      await entry.click();
+      const dialog=page.getByRole("dialog",{name:"Ficha completa da compra conjunta"});
+      const evidence=dialog.getByRole("region",{name:"Situação do pedido"});
+      await expect(evidence.getByText("47 itens a receber",{exact:true})).toBeVisible();
+      await expect(evidence.getByText("Sem comprovante de entrega vinculado.",{exact:true})).toBeVisible();
+      await expect(evidence.getByText("Sem nota vinculada",{exact:true})).toBeVisible();
+      await expect(evidence.getByText(/R\$\s*6\.854,35/)).toHaveCount(1);
+      await expect(evidence.getByText("Pagamento direto pelo cliente",{exact:true})).toBeVisible();
+      if(visit===0){
+        expect(await evidence.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+        const axe=await new AxeBuilder({page}).include(".purchase-order-evidence").analyze();
+        expect(axe.violations).toEqual([]);
+        await evidence.screenshot({path:info.outputPath("dossie-oc01865.png"),animations:"disabled"});
+        const identity=dialog.locator("details").filter({hasText:"Conferir chave da NF-e e ID do Pix"});
+        await expect(identity).toHaveCount(1);
+        await identity.locator("summary").press("Enter");
+        await identity.getByLabel("ID do Pix",{exact:true}).fill(pix);
+        await expect(identity.getByText("Pix já registrado nesta compra. Consulte o pagamento existente.")).toBeVisible();
+        await identity.getByLabel("Chave de acesso da NF-e").fill("29260812345678000199550010000000011000000018");
+        await expect(identity.getByText("Chave ausente nas notas ativas disponíveis.")).toBeVisible();
+        expect((await new AxeBuilder({page}).include("details[open] .purchase-conference__selectors").analyze()).violations).toEqual([]);
+      }
+      await evidence.getByRole("button",{name:"Ver recebimentos do pedido"}).press("Enter");
+      await expect(dialog.locator("[data-dossier-order]")).toBeFocused();
+      await evidence.getByRole("button",{name:"Ver notas fiscais da compra"}).click();
+      await expect(dialog.locator('[data-section="invoices"]')).toBeFocused();
+      await evidence.getByRole("button",{name:"Ver pagamentos da compra"}).click();
+      const payments=dialog.locator('[data-section="payments"]');
+      await expect(payments).toBeFocused();
+      await expect(payments.getByRole("heading",{name:/Pedido OC01865 · R\$\s*6\.854,35/})).toHaveCount(1);
+      await dialog.getByRole("button",{name:"Anexos (1)",exact:true}).click();
+      await expect(dialog.locator('[data-section="documents"]')).toContainText("Anexo · Pedido OC01865 · Documento Auxiliar de Venda");
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+    }
+    if(width===1440&&theme==="marcell"){
+      const exported=page.waitForEvent("download",{timeout:15000});
+      await page.getByRole("button",{name:/Exportar para Excel os.*pedidos? da lista/}).click();
+      const book=new ExcelJS.Workbook();
+      await book.xlsx.readFile(await (await exported).path());
+      expect(book.getWorksheet("Itens dos pedidos").getColumn(1).values.filter(value=>value==="OC01865")).toHaveLength(47);
+      expect(book.getWorksheet("Pagamentos").getColumn(8).values.filter(value=>value===pix)).toHaveLength(1);
+      expect(book.getWorksheet("Recebimentos").rowCount).toBe(1);
+      expect(book.getWorksheet("Notas fiscais").rowCount).toBe(1);
+    }
+    await openTool(page,"Orçado x comprado");
+    const panorama=page.getByRole("region",{name:"Panorama por insumo"});
+    await expect(panorama.getByText("Sem orçamento de controle aprovado. As quantidades de Compras continuam disponíveis.")).toBeVisible();
+    await panorama.getByLabel("Buscar insumo").fill("CIMENTO");
+    await expect(panorama.getByText(/^CIMENTO CP II/).first()).toBeVisible();
+    expect(await panorama.evaluate(element=>element.scrollWidth<=element.clientWidth+1)).toBe(true);
+    await panorama.screenshot({path:info.outputPath("panorama-oc01865.png"),animations:"disabled"});
+    if(width===1440&&theme==="marcell"){
+      const exported=page.waitForEvent("download",{timeout:15000});
+      await page.getByRole("button",{name:"Exportar para Excel o orçado e o panorama por insumo da obra"}).click();
+      const book=new ExcelJS.Workbook();
+      await book.xlsx.readFile(await (await exported).path());
+      const sheet=book.getWorksheet("Panorama por insumo");
+      const rowIndex=sheet.getColumn(2).values.findIndex(value=>value==="CIMENTO CP II");
+      expect(rowIndex).toBeGreaterThan(1);
+      expect(sheet.getCell(`A${rowIndex}`).value).toBe("B2-04");
+      expect(sheet.getCell(`J${rowIndex}`).value).toBe(0);
+    }
+    expect(app.state().pedidos).toEqual(initial.pedidos);
+    expect(app.state().movEstoque).toEqual(initial.movEstoque);
+    expect(app.state().notasFiscais).toEqual(initial.notasFiscais);
+    expect(app.commands).toEqual([]);
+    expect(app.errors).toEqual([]);
+  });
+}
+const openSuppliers=async page=>{
+  const mobile=page.getByRole("combobox",{name:"Telas de Compras e suprimentos",exact:true});
+  if(page.viewportSize().width<1100)await mobile.selectOption({label:"Fornecedores"});
+  else await page.locator(".arcd-sidebar .nav-item").filter({hasText:/^Fornecedores$/}).click();
+  await expect(page.getByRole("heading",{name:"Ranking geral",exact:true})).toBeVisible();
+};
 const openTool=async(page,name)=>{
   const selector=page.getByRole('combobox',{name:'Fluxo de compras',exact:true});
   if(await selector.isVisible())return navigate(page,name);
@@ -93,11 +645,67 @@ function prepareLinkedPurchase(state){
  order.cotacaoId=quote.id;order.solicitacaoId=request.id;order.itens[0].qtdRecebida=4;
 }
 
+for(const [width,theme] of [[390,"marcell"],[390,"noite"],[1440,"marcell"],[1440,"noite"]]){
+  test(`ranking de fornecedores abre a evidência e o pedido exato em ${width}px · ${theme}`,async({page},info)=>{
+    await page.setViewportSize({width,height:900});
+    await page.addInitScript(value=>localStorage.setItem("arcd-theme",value),theme);
+    const scoped=width===390&&theme==="noite";
+    const app=await enter(page,{role:scoped?"engenheiro":width===390?"compras":"admin",workId:scoped?"a":null,prepare:state=>{
+      prepareLinkedPurchase(state);
+      state.cotacoes[0].propostas[0].precoUnit=0;
+      state.cotacoes[0].propostas[1].precoUnit=0;
+      state.pedidos[0].itens[0].qtdRecebida=10;
+      state.pedidos[0].itens[0].recebimentos=[{qtd:10,data:"2026-10-25"}];
+      state.pedidos.push({...state.pedidos[0],id:"old",numero:"PC-ANTIGO",data:"2025-01-05"});
+      state.fornecedores.push({id:"empty",nome:"Fornecedor sem amostra",ativo:true});
+    }});
+    await openSuppliers(page);
+    if(width<1100)await page.getByText("Obra e período",{exact:true}).click();
+    const work=page.getByLabel("Obra",{exact:true}).last();
+    if(scoped) await expect(work).toBeDisabled();
+    else await work.selectOption("a");
+    await page.getByLabel("Período",{exact:true}).selectOption("6");
+    await expect(page.getByText("Residencial Alameda · Últimos 6 meses",{exact:true})).toBeVisible();
+    await page.getByRole("button",{name:"Ver detalhes de Fornecedor sem amostra",exact:true}).click();
+    let detail=page.getByRole("dialog",{name:"Fornecedor sem amostra",exact:true});
+    await expect(detail.getByText("Nenhum pedido no período selecionado.")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button",{name:"Ver detalhes de Fornecedor sem amostra",exact:true})).toBeFocused();
+    await page.getByRole("button",{name:"Ver detalhes de Depósito Central",exact:true}).click();
+    detail=page.getByRole("dialog",{name:"Depósito Central",exact:true});
+    await expect(detail.getByText("1 pedido no período",{exact:true})).toBeVisible();
+    await expect(detail).toContainText("1 proposta · 1 proposta escolhida");
+    await expect(detail).toContainText("Cotação COT-001 · 2 dias cotados");
+    await expect(detail).toContainText("1 dia de atraso");
+    await expect(detail).not.toContainText(/PC-003|PC-ANTIGO/);
+    const contrast=await detail.locator(".supplier-detail-score .arcd-badge").evaluate(node=>{
+      const luminance=color=>color.match(/\d+/g).slice(0,3).reduce((sum,value,index)=>{
+        const channel=Number(value)/255;
+        return sum+[0.2126,0.7152,0.0722][index]*(channel<=0.04045?channel/12.92:((channel+0.055)/1.055)**2.4);
+      },0);
+      const style=getComputedStyle(node);
+      const levels=[luminance(style.color),luminance(style.backgroundColor)].sort((a,b)=>b-a);
+      return (levels[0]+0.05)/(levels[1]+0.05);
+    });
+    expect(contrast).toBeGreaterThanOrEqual(4.5);
+    const action=detail.getByRole("button",{name:"Abrir pedido PC-001",exact:true});
+    expect(await detail.evaluate(node=>node.scrollWidth)).toBeLessThanOrEqual(width);
+    await action.scrollIntoViewIfNeeded();
+    const screenshot=await page.screenshot({path:`test-results/compras-etapa6-capturas/fornecedores-${width}-${theme}.png`});
+    await info.attach("fornecedores-amostra",{body:screenshot,contentType:"image/png"});
+    await action.click();
+    const dossier=page.getByRole("dialog",{name:"Ficha completa da compra conjunta",exact:true});
+    await expect(dossier).toContainText("PC-001");
+    await expect(dossier).not.toContainText("PC-003");
+    expect(app.commands).toEqual([]);expect(app.errors).toEqual([]);
+  });
+}
+
 for(const width of [390,1440])test(`WF03/WF04 vínculos, recorte e recebimento parcial em ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:1000});
  const app=await enter(page,{role:width===390?'compras':'admin',prepare:prepareLinkedPurchase});await selectWork(page);await navigate(page,'Cotar');
  if(width<768)await expect(page.getByRole('combobox',{name:'Fluxo de compras',exact:true}).getByRole('option',{name:'Pedidos (2)',exact:true})).toHaveCount(1);
- else await expect(page.getByRole('navigation',{name:'Fluxo de compras',exact:true}).getByRole('button',{name:'Pedidos',exact:true}).locator('small')).toHaveText('2');
+ else await expect(page.getByRole('navigation',{name:'Fluxo de compras',exact:true}).getByRole('button',{name:/^Pedidos(?: \d+)?$/}).locator('small')).toHaveText('2');
  await page.getByLabel('Buscar',{exact:true}).fill('SC-001');
  await page.getByLabel('Situação da cotação',{exact:true}).selectOption('aberta');
  if(!await page.getByLabel('Data inicial',{exact:true}).isVisible())await page.getByRole('button',{name:/^Filtros/}).click();
@@ -130,18 +738,39 @@ for(const width of [390,1440])test(`WF03/WF04 vínculos, recorte e recebimento p
  await page.screenshot({path:test.info().outputPath(`wf03-cotacao-${width}.png`)});
 });
 
-test('WF04 cancelamento conserva histórico e impede cancelar entrega já recebida',async({page})=>{
- const app=await enter(page,{prepare:state=>{state.pedidos[0].itens[0].qtdRecebida=4;}});await selectWork(page);await navigate(page,'Pedidos');
- const partial=page.getByRole('article',{name:'Pedido PC-001',exact:true});
- await partial.getByRole('button',{name:'Mais ações do pedido PC-001',exact:true}).click();await partial.getByRole('menuitem',{name:/^Cancelar pedido/}).click();
- await expect(page.getByText('Pedido já tem material recebido. Estorne pelo Estoque antes.',{exact:true})).toBeVisible();expect(app.commands).toHaveLength(0);
- const draft=page.getByRole('article',{name:'Pedido PC-002',exact:true});
- await draft.getByRole('button',{name:'Mais ações do pedido PC-002',exact:true}).click();page.once('dialog',dialog=>dialog.accept('Fornecedor não atende à necessidade da obra'));
- await draft.getByRole('menuitem',{name:/^Cancelar pedido/}).click();
- await expect(draft.getByRole('region',{name:'Andamento de PC-002',exact:true})).toContainText('Pedido cancelado');
- await expect(draft.getByRole('button',{name:'Revisar pedido',exact:true})).toHaveCount(0);
- await draft.getByRole('button',{name:'Ficha completa · notas e anexos',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();
- expect(app.state().pedidos.find(p=>p.id==='draft').status).toBe('cancelado');expect(app.state().pedidos).toHaveLength(3);expect(app.commands).toHaveLength(1);expect(app.errors).toEqual([]);
+for(const width of [390,1440])test.describe(`Pedidos em ${width} px`,()=>{
+ const mobile=width===390;
+ test.use({viewport:{width,height:mobile?844:1000},isMobile:mobile,hasTouch:mobile});
+
+ for(const theme of ['marcell','noite'])test(`WF04 cancelamento conserva histórico e impede cancelar entrega já recebida · ${theme}`,async({page},testInfo)=>{
+  await page.addInitScript(value=>localStorage.setItem('arcd-theme',value),theme);
+  const app=await enter(page,{prepare:state=>{state.pedidos[0].itens[0].qtdRecebida=4;}});
+  await selectWork(page);await navigate(page,'Pedidos');
+  await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
+  const press=control=>mobile?control.tap():control.click();
+  const partial=page.getByRole('article',{name:'Pedido PC-001',exact:true});
+  await press(partial.getByRole('button',{name:'Mais ações do pedido PC-001',exact:true}));
+  const cancel=partial.getByRole('menuitem',{name:/^Cancelar pedido/});
+  await cancel.scrollIntoViewIfNeeded();
+  await page.screenshot({path:testInfo.outputPath('menu-pedido.png')});
+  await press(cancel);
+  await expect(page.getByText('Pedido já tem material recebido. Estorne pelo Estoque antes.',{exact:true})).toBeVisible();
+  expect(app.commands).toHaveLength(0);
+
+  const draft=page.getByRole('article',{name:'Pedido PC-002',exact:true});
+  await press(draft.getByRole('button',{name:'Mais ações do pedido PC-002',exact:true}));
+  const reason='Fornecedor não atende à necessidade da obra';
+  page.once('dialog',dialog=>dialog.accept(reason));
+  await press(draft.getByRole('menuitem',{name:/^Cancelar pedido/}));
+  await expect(draft.getByRole('region',{name:'Andamento de PC-002',exact:true})).toContainText('Pedido cancelado');
+  await expect(draft.getByRole('button',{name:'Revisar pedido',exact:true})).toHaveCount(0);
+  await press(draft.getByRole('button',{name:'Ficha completa · notas e anexos',exact:true}));
+  await expect(page.getByRole('dialog')).toBeVisible();
+  expect(app.state().pedidos.find(p=>p.id==='draft')).toMatchObject({status:'cancelado',motivoCancelamento:reason});
+  expect(app.state().pedidos).toHaveLength(3);
+  expect(app.commands).toHaveLength(1);
+  expect(app.errors).toEqual([]);
+ });
 });
 
 for(const width of [390,1440])test(`condições do pedido preservam o legado e as revisões em ${width}px`,async({page})=>{
@@ -211,14 +840,45 @@ async function openContracts(page){
  if(await selector.isVisible())await selector.selectOption({label:"Contratos e medições"});
  else {await page.locator(".purchase-tools summary").click();await page.getByRole("button",{name:"Contratos e medições",exact:true}).click();}
 }
-for(const width of [390,1440])test(`contratos e medições: origem única e operação existente em ${width}px`,async({page})=>{
- await page.setViewportSize({width,height:1000});const app=await enter(page,{prepare:contractsFixture});await selectWork(page);await openContracts(page);
+for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440,'noite']])test(`contratos e medições: origem única e operação existente em ${width}px · ${theme}`,async({page},info)=>{
+ await page.setViewportSize({width,height:width===390?844:900});
+ await page.addInitScript(value=>localStorage.setItem('arcd-theme',value),theme);
+ const app=await enter(page,{prepare:state=>{
+  contractsFixture(state);
+  if(width===1440&&theme==='noite')state.terceirizados[0].contractValue=450;
+  Object.assign(state.medicoesTerc[0],{competencia:'2026-09',technicalRetention:{amountCents:5000,condition:'Aceite técnico'}});
+  Object.assign(state.medicoesTerc[0].itens[0],{pctAnterior:0,valor:500});
+  state.terceirizados.push({...state.terceirizados[0],id:'different-service',name:'Outro serviço na mesma obra'});
+  state.medicoesTerc.push({id:'different-measurement',tercId:'different-service',obraId:'a',numero:2,data:'2026-09-20',status:'aprovada',total:90,descricao:'Outra medição na mesma competência',itens:[]});
+  state.notasFiscais.push({id:'other-cost',numero:'OUTRA-C5',obraId:'a',status:'aprovada',emissao:'2026-09-20',valorBruto:90});
+ }});await selectWork(page);await openContracts(page);
  const hub=page.getByRole("region",{name:"Contratos e medições",exact:true});await expect(hub).toContainText("CF-QA");await hub.getByRole("button",{name:"Ficha da compra PC-001",exact:true}).click();await expect(page.getByRole("dialog")).toBeVisible();await page.keyboard.press("Escape");
  await hub.getByRole("tab",{name:"Serviços e medições",exact:true}).click();const table=hub.getByRole("region",{name:"Contratos de serviços",exact:true});await expect(table).not.toContainText("Serviço de outra obra");
  const row=table.locator("tbody tr").first();await expect(row.locator('td[data-label="Baixado"]')).toContainText("200,00");await expect(row.locator('td[data-label="A pagar"]')).toContainText("300,00");
  await row.getByRole("button",{name:"Ficha do contrato Serviço elétrico QA",exact:true}).click();await hub.getByRole("tab",{name:"Documentos (1)",exact:true}).click();await expect(hub.getByRole("link",{name:"Nota de serviço QA",exact:true})).toHaveAttribute("href","https://example.test/service.pdf");
+ await hub.getByRole('tab',{name:'Medições (1)',exact:true}).click();
+ if(width===1440&&theme==='noite')await expect(hub.getByRole('alert').filter({hasText:'Medições aprovadas acima do contratado'})).toContainText(/R\$\s*50,00/);
+ await hub.getByText('Consultar títulos da medição 1',{exact:true}).press('Enter');
+ const titles=hub.locator('details[open]').filter({hasText:'Consultar títulos da medição 1'});
+ await expect(titles).toContainText(/Principal.*A pagar R\$\s*250,00/);
+ await expect(titles).toContainText(/Garantia técnica.*A pagar R\$\s*50,00/);
+ expect((await new AxeBuilder({page}).include('.service-contract-detail .mrc-task-disclosure').analyze()).violations).toEqual([]);
+ await titles.scrollIntoViewIfNeeded();
+ await expect(titles.getByText('Garantia técnica',{exact:true})).toBeInViewport();
+ await page.screenshot({path:info.outputPath('titulos-da-medicao.png'),animations:'disabled'});
+ await hub.getByRole('button',{name:'Abrir medição 1 em Terceiros'}).click();
+ await expect(page.getByRole('heading',{name:/^Medição 1 ·/})).toBeFocused();
+ await page.getByRole('button',{name:'Voltar a Contratos e medições'}).click();
+ await hub.getByRole('button',{name:'Conferir medição 1 no DRE'}).click();
+ const memorial=page.getByRole('dialog',{name:'Custo da medição no DRE'});
+ await expect(memorial).toContainText(/R\$\s*500,00/);await expect(memorial).not.toContainText('OUTRA-C5');
+ await expect(memorial).not.toContainText('Outra medição na mesma competência');
+ await page.screenshot({path:info.outputPath('medicao-no-dre.png'),animations:'disabled'});
+ await page.keyboard.press('Escape');
+ await page.getByRole('navigation',{name:'Retornar ao contexto anterior'}).getByRole('button').click();
+ await expect(hub.getByRole('heading',{name:'Serviço elétrico QA'})).toBeFocused();
  await hub.getByRole("tab",{name:"Movimentos financeiros",exact:true}).click();await expect(hub).toContainText("Custo reconhecido");expect(app.commands).toEqual([]);
- await hub.getByRole("button",{name:"Registrar medição neste contrato",exact:true}).click();await expect(page.getByRole("heading",{name:"Terceirizados",exact:true})).toBeVisible();await expect(page.getByRole("dialog")).toBeVisible();await expect(page.getByRole("dialog").getByLabel("Data da medição",{exact:true})).toBeVisible();expect(app.state().medicoesTerc).toHaveLength(1);expect(app.state().pagsTerceiros).toHaveLength(1);expect(app.commands).toEqual([]);await page.keyboard.press("Escape");
+ await hub.getByRole("button",{name:"Registrar medição neste contrato",exact:true}).click();await expect(page.getByRole("heading",{name:"Terceirizados",exact:true})).toBeVisible();await expect(page.getByRole("dialog")).toBeVisible();await expect(page.getByRole("dialog").getByLabel("Data da medição",{exact:true})).toBeVisible();expect(app.state().medicoesTerc).toHaveLength(2);expect(app.state().pagsTerceiros).toHaveLength(1);expect(app.commands).toEqual([]);await page.keyboard.press("Escape");
  await page.getByRole("button",{name:"Voltar a Contratos e medições",exact:true}).click();await expect(hub).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);expect(app.errors).toEqual([]);
  await hub.scrollIntoViewIfNeeded();await page.screenshot({path:`artifacts/compras/contracts-${width}.png`});
  await page.locator(".purchase-context-bar").getByLabel("Obra",{exact:true}).selectOption("b");await hub.getByRole("tab",{name:"Serviços e medições",exact:true}).click();await expect(hub).toContainText("Serviço de outra obra");await expect(hub).not.toContainText("Serviço elétrico QA");expect(app.commands).toEqual([]);
@@ -280,15 +940,90 @@ test("fila por obra, múltiplas palavras, aprovação e retorno preservam o cont
   await expect(page.locator(".purchase-queue-table tbody tr")).toHaveCount(1);
   await navigate(page,"Aprovações");
   await page.getByRole("button",{name:"Ver aprovação · SC-002"}).click();
-  await expect(page.locator("#purchase-record-req-approval")).toBeFocused();
-  await expect(page.getByText("Aguardando configuração",{exact:true})).toBeVisible();
+  const approval=page.getByRole("dialog",{name:"Aprovação · SC-002"});
+  await expect(approval.getByText("Aguardando configuração",{exact:true})).toBeVisible();
+  await approval.getByRole("button",{name:"Voltar à fila",exact:true}).click();
+  await expect(page.getByRole("button",{name:"Consultar SC-002",exact:true})).toBeFocused();
+  await expect(page.locator('.purchase-context-bar').getByLabel('Obra',{exact:true})).toHaveValue('a');
+  expect(app.commands).toEqual([]);
   expect(app.errors).toEqual([]);
 });
+
+for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440,'noite']]){
+ test(`Ver aprovação abre a etapa e preserva o recorte em ${width}px · ${theme}`,async({page},info)=>{
+  await page.setViewportSize({width,height:844});
+  await page.addInitScript(value=>localStorage.setItem('arcd-theme',value),theme);
+  const app=await enter(page,{prepare:state=>{
+   const pending=state.solicitacoesCompra[1];
+   pending.numero='SC-0005';
+   const configured={...pending,id:'configured',numero:'SC-0006',aprovacaoInstanciaId:'configured-approval'};
+   const other={...configured,id:'other-request',numero:'SC-0007',aprovacaoInstanciaId:'other-approval'};
+   state.solicitacoesCompra.push(configured,other);
+   const stage={id:'compra',nome:'Aprovação de materiais',ordem:1,modoQuorum:'qualquer'};
+   const formal={id:'configured-approval',entidadeTipo:'solicitacaoCompra',entidadeId:configured.id,status:'em_andamento',
+    ordemAtual:1,snapshotPolitica:{etapas:[stage]},resultadosEtapas:[{etapaId:stage.id,status:'em_andamento',
+     vencimentoEm:'2026-10-27T15:00:00Z',aprovadoresElegiveis:[PROFILE]}]};
+   state.instanciasAprovacao=[
+    {id:'apr',entidadeTipo:'solicitacaoCompra',entidadeId:pending.id,status:'em_andamento',
+     resultadosEtapas:[{etapaId:'fila_administrativa',status:'em_andamento',aprovadoresElegiveis:[PROFILE]}]},
+    formal,{...formal,id:'other-approval',entidadeId:other.id,
+     resultadosEtapas:[{...formal.resultadosEtapas[0],aprovadoresElegiveis:[{id:'other',nome:'Outro aprovador'}]}]},
+   ];
+  }});
+  await selectWork(page);
+  const search=page.getByLabel('Buscar na fila');
+  await search.fill('SC-0005');
+  await page.getByRole('button',{name:'Ver aprovação · SC-0005'}).click();
+  const panel=page.getByRole('dialog');
+  await expect(panel).toHaveAccessibleName('Aprovação · SC-0005');
+  await expect(panel.getByText(/Peça à Administração/)).toBeVisible();
+  await expect(panel.getByRole('region',{name:'Fila administrativa'})).toBeVisible();
+  await expect(panel.getByRole('button',{name:'Aprovar',exact:true})).toHaveCount(0);
+  await panel.screenshot({path:info.outputPath('aprovacao-sem-configuracao.png')});
+  await panel.getByRole('button',{name:'Voltar à fila'}).click();
+  await expect(search).toHaveValue('SC-0005');
+  await search.fill('SC-0007');
+  await page.getByRole('button',{name:'Consultar SC-0007',exact:true}).click();
+  await page.getByRole('dialog',{name:'Compra · SC-0007'}).getByRole('button',{name:'Ver aprovação',exact:true}).click();
+  await expect(panel).toHaveAccessibleName('Aprovação · SC-0007');
+  await expect(panel.getByText(/Outro aprovador/)).toBeVisible();
+  await expect(panel.getByRole('button',{name:'Aprovar',exact:true})).toHaveCount(0);
+  await panel.getByRole('button',{name:'Voltar à fila'}).click();
+  await search.fill('SC-0006');
+  await page.getByRole('button',{name:'Ver aprovação · SC-0006'}).click();
+  await expect(panel.getByRole('region',{name:'Aprovação de materiais'})).toContainText('27/10/2026');
+  await expect(panel.getByRole('button',{name:'Reprovar',exact:true})).toBeDisabled();
+  const rejectionReason=panel.getByLabel('Motivo da reprovação');
+  await rejectionReason.fill('Conferir quantidade solicitada.');
+  await expect.poll(()=>rejectionReason.evaluate(field=>{
+   const style=getComputedStyle(field);
+   const luminance=color=>color.match(/\d+(?:\.\d+)?/g).slice(0,3).map(Number)
+    .map(value=>value/255).map(channel=>channel<=0.04045?channel/12.92:((channel+0.055)/1.055)**2.4)
+    .reduce((sum,channel,index)=>sum+channel*[0.2126,0.7152,0.0722][index],0);
+   const values=[luminance(style.color),luminance(style.backgroundColor)];
+   return (Math.max(...values)+0.05)/(Math.min(...values)+0.05);
+  })).toBeGreaterThanOrEqual(4.5);
+  await expect(panel.getByRole('button',{name:'Reprovar',exact:true})).toBeEnabled();
+  expect(app.commands).toEqual([]);
+  await panel.screenshot({path:info.outputPath('aprovacao-etapa-ativa.png')});
+  await panel.getByRole('button',{name:'Aprovar',exact:true}).click();
+  await expect(panel.getByText('Aprovada',{exact:true})).toBeVisible();
+  await panel.getByText('Histórico de decisões',{exact:true}).click();
+  await expect(panel.getByText(/Administrador QA · Aprovação/)).toBeVisible();
+  expect(app.commands).toHaveLength(1);
+  expect(app.commands[0].payload).toMatchObject({instanciaId:'configured-approval',etapaId:'compra',decisao:'aprovado'});
+  await panel.getByRole('button',{name:'Voltar à fila'}).click();
+  await expect(search).toHaveValue('SC-0006');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  expect(app.errors).toEqual([]);
+ });
+}
 
 test("receber parcialmente a prazo atualiza estoque e saldo sem registrar pagamento",async({page})=>{
   const app=await enter(page);await selectWork(page);await navigate(page,"Receber");
   await page.getByRole("button",{name:"Receber materiais · PC-001"}).click();
   const dialog=page.getByRole("dialog");
+  await expect(dialog.getByRole("note").filter({hasText:"Obra que recebe o material"})).toBeVisible();
   await expect(dialog).not.toContainText("Pagamento já verificado");
   await dialog.getByLabel("Chegou agora (UN)").fill("11");
   await expect(dialog).toContainText("Quantidade acima do saldo. Confira a diferença com o fornecedor");
@@ -305,6 +1040,39 @@ test("receber parcialmente a prazo atualiza estoque e saldo sem registrar pagame
   await page.reload({waitUntil:"domcontentloaded"});await expect(page.locator(".compras-view .workspace-heading")).toBeVisible();await selectWork(page);await navigate(page,"Receber");
   await page.getByRole("button",{name:"Receber materiais · PC-001"}).click();
   await expect(page.getByRole("dialog").getByLabel("Chegou agora (UN)")).toHaveValue("6");
+  expect(app.errors).toEqual([]);
+});
+
+for (const width of [390, 1440]) for (const theme of ["marcell", "noite"]) test(`recebimento sem conversão mantém erro e quantidade na ficha em ${width}px · ${theme}`, async ({ page }, testInfo) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.addInitScript(value => localStorage.setItem("arcd-theme", value), theme);
+  const app = await enter(page, { prepare(state) {
+    Object.assign(state.pedidos.find(order => order.id === "delivery").itens[0], { unidadeCompra: "SC", unidadeRef: "KG", fatorConversao: -1 });
+  } });
+  await selectWork(page);
+  await navigate(page, "Receber");
+  const origin = page.getByRole("button", { name: "Consultar PC-001", exact: true });
+  await origin.click();
+  const quickRecord = page.getByRole("dialog", { name: "Compra · PC-001" });
+  await quickRecord.getByRole("button", { name: "Receber materiais", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Receber - PC-001" });
+  const quantity = dialog.getByLabel("Chegou agora (SC)");
+  await quantity.fill("4.5");
+  expect(await quantity.evaluate(input => input.validity.valid)).toBe(true);
+  await dialog.getByRole("button", { name: "Dar entrada no estoque" }).click();
+  const feedback = dialog.getByRole("alert");
+  await expect(feedback).toContainText("Confira a unidade de compra e o conteúdo de cada embalagem");
+  await expect(feedback).toContainText("CIMENTO CP II");
+  await expect(quantity).toHaveValue("4.5");
+  await expect(quantity).toHaveAccessibleDescription(/Confira a unidade de compra/);
+  await expect(dialog.getByText(/equivalem a 0 KG/)).toHaveCount(0);
+  await expect(dialog).toContainText("saldo após esta entrada: 5,5 SC");
+  expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+  expect(app.commands).toEqual([]);
+  expect(app.state().movEstoque).toEqual([]);
+  await dialog.screenshot({ path: testInfo.outputPath("recebimento-conversao-invalida.png") });
+  await dialog.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await expect(quickRecord).toBeVisible();
   expect(app.errors).toEqual([]);
 });
 
@@ -391,9 +1159,9 @@ test("solicitação vira cotação e pedido com material, quantidade e apropria�
   dialog=page.getByRole("dialog");
   const chosenProposal=quote.propostas.find(proposal=>proposal.fornecedorId==="central");
   expect(chosenProposal).toBeDefined();
-  await dialog.getByRole("combobox",{name:"Fornecedor",exact:true}).selectOption(chosenProposal.id);
-  await expect(dialog.getByRole("button",{name:"Aprovar e gerar pedido(s)"})).toBeEnabled();
-  await dialog.getByRole("button",{name:"Aprovar e gerar pedido(s)"}).click();
+  await dialog.getByRole("combobox",{name:"Fornecedor · CIMENTO CP II",exact:true}).selectOption(chosenProposal.id);
+  await expect(dialog.getByRole("button",{name:"Gerar pedidos",exact:true})).toBeEnabled();
+  await dialog.getByRole("button",{name:"Gerar pedidos",exact:true}).click();
   await expect(dialog).not.toBeVisible();
   const order=app.state().pedidos.find(order=>order.cotacaoId===quote.id);
   expect(order).toMatchObject({obraId:"a",fornecedorId:"central"});
@@ -480,7 +1248,7 @@ test("comparativo por obra ordena por risco, abre a obra escolhida e explica a f
   await expect(table).toBeVisible();
   await expect(table.locator("tbody tr")).toHaveCount(2);
   await expect(table.locator("tfoot")).toContainText("Todas as obras (2)");
-  await expect(page.getByText("2 de 2 obra(s) sem orçamento de controle")).toBeVisible();
+  await expect(page.getByText("2 de 2 obras sem orçamento de controle")).toBeVisible();
 
   await page.getByRole("button",{name:"Abrir compras de Residencial Horizonte",exact:true}).click();
   await expect(page.locator(".purchase-context-bar").getByLabel("Obra",{exact:true})).toHaveValue("b");
@@ -715,7 +1483,7 @@ test("fila agrupada por fornecedor cobra três entregas atrasadas numa só visã
   const grupos=fila.locator("tbody.purchase-group");
   const central=grupos.first();
   await expect(central).toHaveAttribute("data-group","Depósito Central");
-  await expect(central.locator(".purchase-group-row")).toContainText("3 atrasado(s)");
+  await expect(central.locator(".purchase-group-row")).toContainText("3 atrasados");
   await expect(central.locator("tr:not(.purchase-group-row)")).toHaveCount(4);
   const cobrar=central.getByRole("link",{name:"Cobrar as 3 entregas atrasadas"});
   await expect(cobrar).toBeVisible();
@@ -809,11 +1577,21 @@ test("painel separa Resumo de Análises, sem ação destrutiva, e cada exceção
 });
 
 
-test("ficha conjunta mostra custo final, pedidos e notas com anexos no celular",async({page})=>{
+for(const theme of ['marcell','noite'])test(`ficha conjunta mostra custo final, pedidos e notas com anexos no celular · ${theme}`,async({page},info)=>{
+  await page.addInitScript(value=>localStorage.setItem('arcd-theme',value),theme);
   const app=await enter(page,{prepare:state=>{
     state.cotacoes[0].propostas.forEach((p,index)=>{p.custoFinal={frete:index?0:100,desconto:0,impostos:0,despesas:0};p.condicoesPagamento="30 dias";});
+    state.cotacoes[0].solicitacaoId="req";
+    state.cotacoes[0].solicitacaoItemId="ri";
+    state.cotacoes[0].orcNivel1Id="foundation";
     state.pedidos[0].cotacaoId="quote";state.pedidos[1].cotacaoId="quote";
-    state.notasFiscais=[{id:"nf-dossier",pedidoId:"delivery",obraId:"a",fornecedorId:"central",numero:"NF-TESTE-123",status:"aprovada",emissao:"2026-10-20",vencimento:"2026-11-20",valorBruto:250,valorLiquido:250,documentos:[{id:"doc",nome:"nota.pdf",legenda:"DANFE de teste",url:"https://example.test/nota.pdf"}]}];
+    state.pedidos[0].itens[0].solicitacaoItemId="ri";
+    state.pedidos[1].itens[0].solicitacaoItemId="ri";
+    state.budgetBaselines=[{obraId:"a",tipo:"controle",ativo:true,budgetId:"budget"}];
+    state.orcamentos[0].itens=[{id:"budget-item",codigo:"MAT-1",etapaId:"foundation",quantidade:10,precoUnit:100}];
+    state.notasFiscais=[{id:"nf-dossier",pedidoId:"delivery",obraId:"a",fornecedorId:"central",numero:"NF-TESTE-123",status:"aprovada",emissao:"2026-10-20",vencimento:"2026-11-20",valorBruto:250,valorLiquido:250,
+      itensNota:[{nItem:1,pedidoItemId:"di",descricao:"CIMENTO CP II",qtd:8,unidade:"UN",precoUnit:25}],
+      documentos:[{id:"doc",nome:"nota.pdf",legenda:"DANFE de teste",url:"https://example.test/nota.pdf"}]}];
   }});
   await page.route("https://example.test/**",route=>route.fulfill({contentType:"application/pdf",body:samplePdf(),headers:{'access-control-allow-origin':'*'}}));
   await selectWork(page);await navigate(page,"Pedidos");
@@ -831,6 +1609,22 @@ test("ficha conjunta mostra custo final, pedidos e notas com anexos no celular",
   await page.setViewportSize({width:390,height:844});
   await expect(dialog).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await dialog.getByRole("button",{name:"Conferência",exact:true}).click();
+  const quantities=dialog.getByRole("region",{name:"Quantidades e divergências da compra"});
+  await expect(quantities.getByRole("heading",{name:"Quantidades por item"})).toBeInViewport();
+  await expect(quantities.locator("dt").filter({hasText:/^Faturado vinculado$/}).locator("+ dd")).toHaveText("8 UN");
+  await expect(quantities).toContainText("quantidade faturada acima da recebida em NF NF-TESTE-123");
+  await page.screenshot({path:info.outputPath("recebimento-fiscal-mobile.png"),animations:"disabled"});
+  await dialog.getByRole("button",{name:"Itens e orçamento",exact:true}).click();
+  const trace=dialog.locator('[data-section="trace"]');
+  await expect(trace).toBeFocused();
+  await trace.getByText("CIMENTO CP II",{exact:true}).click();
+  await expect(trace.getByText("Solicitação SC-001 · 10 UN · FUNDAÇÕES",{exact:true})).toBeVisible();
+  await expect(trace.getByText("Cotação COT-001 · 10 UN · FUNDAÇÕES",{exact:true})).toBeVisible();
+  await expect(trace.getByText(/Pedido PC-001 · 10 UN/)).toBeVisible();
+  await expect(trace.getByText(/Pedido PC-002 · 5 UN.*Rascunho/)).toBeVisible();
+  await expect(trace.getByText(/Nesta compra R\$\s*250,00 · Comprometido na etapa R\$\s*250,00 de R\$\s*1\.000,00/)).toBeVisible();
+  await page.screenshot({path:info.outputPath("itens-e-orcamento-mobile.png"),animations:"disabled"});
   await dialog.getByRole("button",{name:"Custos",exact:true}).click();
   await expect(dialog.locator('[data-section="cost"]')).toBeFocused();
   const comparison=dialog.getByRole("region",{name:"Valores das propostas"});
@@ -841,6 +1635,148 @@ test("ficha conjunta mostra custo final, pedidos e notas com anexos no celular",
   await expect(dialog.getByRole("button",{name:"Visualizar",exact:true})).toBeInViewport();
   await page.screenshot({path:"test-results/compras-anexos-mobile.png"});
   expect(app.commands).toEqual([]);expect(app.errors).toEqual([]);
+});
+
+for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440,'noite']]){
+ test(`rastreio financeiro da compra abre a obrigação e o movimento em ${width}px · ${theme}`,async({page},info)=>{
+  await page.setViewportSize({width,height:width===390?844:900});
+  await page.addInitScript(value=>localStorage.setItem('arcd-theme',value),theme);
+  const app=await enter(page,{prepare:state=>{
+   state.pedidos[0].itens[0]={...item('di','cement',10,25,6),unidadeCompra:'CX',fatorConversao:10,
+    recebimentos:[{id:'receipt-qa',data:'2026-10-19',qtd:6}]};
+   state.movEstoque=[{id:'receipt-stock',receiptId:'receipt-qa',pedidoId:'delivery',pedidoItemId:'di',obraId:'a',
+    materialId:'cement',tipo:'entrada',qtd:60,qtdCompra:6,unidadeRef:'UN',unidadeCompra:'CX',fatorConversao:10,data:'2026-10-19'}];
+   const payment={id:'partial',valor:100,data:'2026-10-20',origem:'empresa',transacaoId:'bank-order',conciliado:true,
+    comprovantes:[{id:'proof-qa',nome:'Comprovante QA',url:'https://example.test/comprovante.pdf'}]};
+   state.notasFiscais=[{id:'purchase-invoice',numero:'NF-901',obraId:'a',pedidoId:'delivery',fornecedorId:'central',status:'aprovada',
+    emissao:'2026-10-20',vencimento:'2026-10-30',valorBruto:250,valorLiquido:250,aprovadoPor:'Financeiro QA',pagamentos:[payment],
+    itensNota:[{nItem:1,pedidoItemId:'di',descricao:'CIMENTO CP II',qtd:40,unidade:'UN',precoUnit:2.5},
+     {nItem:2,descricao:'Item fiscal sem vínculo de origem',qtd:60,unidade:'UN'}]},
+    {id:'other-invoice',numero:'NF-FORA',obraId:'a',status:'aprovada',emissao:'2026-10-20',valorBruto:95}];
+   state.transacoes=[{id:'bank-order',data:'2026-10-20',descricao:'Saída do pedido em teste',valor:-100,status:'conciliado'},
+    {id:'unlinked',data:'2026-10-20',descricao:'Saída de outro registro',valor:-100,status:'conciliado'}];
+  }});
+  await page.route('https://example.test/comprovante.pdf',route=>route.fulfill({contentType:'application/pdf',body:samplePdf(),headers:{'access-control-allow-origin':'*'}}));
+  await selectWork(page);await navigate(page,'Pedidos');
+  await page.getByRole('article',{name:'Pedido PC-001',exact:true}).getByRole('button',{name:'Ficha completa · notas e anexos'}).click();
+  const dialog=page.getByRole('dialog');
+  await dialog.getByRole('button',{name:'Conferência',exact:true}).click();
+  const quantities=dialog.getByRole('region',{name:'Quantidades e divergências da compra'});
+  await expect(quantities.getByText('4 CX · conferência parcial',{exact:true})).toBeVisible();
+  await expect(quantities.getByText('Recebido sem faturamento vinculado')).toHaveCount(0);
+  await expect(quantities).toContainText('sem vínculo confirmado com um item do pedido');
+  expect((await new AxeBuilder({page}).include('.purchase-conference').analyze()).violations).toEqual([]);
+  await page.screenshot({path:info.outputPath('quantidade-fiscal-parcial.png'),animations:'disabled'});
+  const history=dialog.getByRole('button',{name:'Ver histórico de recebimentos'});
+  await history.focus();
+  await history.press('Enter');
+  const selectedOrder=dialog.locator('[data-dossier-order="delivery"]');
+  await expect(selectedOrder).toBeFocused();
+  await expect(selectedOrder.getByText(/6 CX · Entrada no estoque: 60 UN/)).toBeVisible();
+  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  await dialog.getByRole('button',{name:'Pagamentos',exact:true}).click();
+  const trace=dialog.locator('[data-section="payments"]');
+  await expect(trace.getByRole('heading',{name:'NF NF-901 · Parcial'})).toBeVisible();
+  await expect(trace.getByText(/R\$\s*150,00/)).toBeVisible();
+  await expect(trace.getByText('Aprovação fiscal por Financeiro QA',{exact:false})).toBeVisible();
+  await expect(trace.getByText('Vencimento 30/10/2026',{exact:false})).toBeVisible();
+  await trace.getByRole('button',{name:'Comprovantes desta baixa'}).click();
+  await expect(trace.getByRole('region',{name:'Comprovantes da baixa'}).getByRole('link',{name:'Abrir original em nova aba'})).toHaveAttribute('href','https://example.test/comprovante.pdf');
+  await page.screenshot({path:info.outputPath('pagamento-compra.png'),animations:'disabled'});
+  await trace.getByRole('button',{name:'Consultar em Pagamentos'}).click();
+  await expect(page.getByText(/Mostrando somente a obrigação do documento selecionado/)).toBeVisible();
+  await page.getByRole('button',{name:'Abrir compra de origem',exact:true}).click();
+  await expect(dialog.getByRole('heading',{name:'Ficha completa da compra conjunta',exact:true})).toBeVisible();
+  await dialog.getByRole('button',{name:'Pagamentos',exact:true}).click();
+  await trace.getByRole('button',{name:'Abrir movimento na Conciliação'}).click();
+  await expect(page.getByText('Saída do pedido em teste',{exact:true})).toBeVisible();
+  await expect(page.getByText('Saída de outro registro',{exact:true})).toHaveCount(0);
+  await expect(page.getByRole('region',{name:'Origem da revisão bancária'})).toContainText('Automação pausada');
+  expect(app.commands).toEqual([]);
+  expect(app.errors).toEqual([]);
+ });
+}
+
+for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440,'noite']]){
+ test(`memorial da compra abre somente suas notas no DRE em ${width}px · ${theme}`,async({page},info)=>{
+  await page.setViewportSize({width,height:width===390?844:900});
+  await page.addInitScript(value=>localStorage.setItem('arcd-theme',value),theme);
+  let attempts=0;
+  const app=await enter(page,{costEvidence:(body,route)=>{
+   expect(body).toMatchObject({obraId:'a',year:2026,month:8,sourceType:'nota_fiscal',sourceIds:['note-dre']});
+   if(++attempts===1&&theme==='noite')return route.fulfill({status:503,json:{error:'Falha simulada'}});
+   return route.fulfill({json:{ok:true,obraId:'a',competence:'2026-09',closedAt:'2026-10-01T12:00:00Z',isClosed:true,hasFrozenEvidence:true,
+    closedCents:12000,currentCents:15000,rows:[{id:'note-dre',description:'NF-DRE',date:'2026-10-20',closedCents:12000,currentCents:15000,stage:{label:'Rateio por etapa a conferir',pending:true}}],
+    issues:[{id:'rateio',label:'NF-DRE',reason:'Soma dos rateios difere do valor reconhecido.'}]}});
+  },prepare:state=>{
+   state.notasFiscais=[
+    {id:'note-dre',numero:'NF-DRE',obraId:'a',pedidoId:'delivery',status:'aprovada',emissao:'2026-10-20',competencia:'2026-09',valorBruto:150,
+     pagamentos:[{id:'paid-dre',origem:'empresa',data:'2026-10-21',valor:40}]},
+    {id:'unrelated-dre',numero:'NF-FORA',obraId:'a',status:'aprovada',emissao:'2026-09-20',valorBruto:95},
+   ];
+  }});
+  await selectWork(page);await navigate(page,'Pedidos');
+  await page.getByRole('article',{name:'Pedido PC-001',exact:true}).getByRole('button',{name:'Ficha completa · notas e anexos'}).click();
+  const dossier=page.getByRole('dialog',{name:'Ficha completa da compra conjunta'});
+  await dossier.getByRole('button',{name:'DRE e caixa',exact:true}).click();
+  const evidence=dossier.locator('[data-section="dre"]');
+  await expect(evidence.locator('dl')).toContainText(/R\$\s*250,00/);
+  await expect(evidence.locator('dl')).toContainText(/R\$\s*150,00/);
+  await expect(evidence.locator('dl')).toContainText(/R\$\s*40,00/);
+  await expect(evidence.getByRole('heading',{name:'Residencial Alameda · 09/2026'})).toBeVisible();
+  await page.screenshot({path:info.outputPath('dre-e-caixa-na-compra.png'),animations:'disabled'});
+  await evidence.getByRole('button',{name:'Consultar memorial da compra'}).click();
+  const memorial=page.getByRole('dialog',{name:'Memorial do custo da compra'});
+  await expect(memorial).toContainText('NF-DRE');
+  await expect(memorial).not.toContainText('NF-FORA');
+  await memorial.getByRole('button',{name:'Fechar memorial'}).click();
+  await evidence.getByRole('button',{name:'Abrir DRE desta competência'}).click();
+  const drill=page.getByRole('dialog',{name:'Custos da compra no DRE'});
+  await expect(drill).toContainText('NF-DRE');
+  await expect(drill).not.toContainText('NF-FORA');
+  await expect(drill).toContainText(/setembro/i);
+  const button=drill.getByRole('button',{name:'Conferir notas e medições com o fechamento'});
+  await button.focus();await button.press('Enter');
+  if(theme==='noite')await drill.getByRole('button',{name:'Tentar novamente'}).click();
+  const reconciliation=drill.getByRole('region',{name:'Resultado da conferência de custos'});
+  await expect(reconciliation).toContainText(/Fechamento salvo em 01\/10\/2026 · R\$\s*120,00/);
+  await expect(reconciliation).toContainText('1 evento divergente');
+  await expect(reconciliation).toContainText(/R\$\s*30,00/);
+  await expect(reconciliation).toContainText('Rateio por etapa a conferir');
+  await reconciliation.getByText('1 pendência de origem ou rateio',{exact:true}).press('Enter');
+  await expect(reconciliation.getByText('Soma dos rateios difere do valor reconhecido.',{exact:false})).toBeVisible();
+  expect((await new AxeBuilder({page}).include('.work-dre-cost-evidence').analyze()).violations).toEqual([]);
+  await reconciliation.getByText('Rateio por etapa a conferir',{exact:true}).scrollIntoViewIfNeeded();
+  await page.screenshot({path:info.outputPath('conferencia-fechamento.png'),animations:'disabled'});
+  expect(app.commands).toEqual([]);
+  expect(app.errors).toEqual([]);
+ });
+}
+
+for(const theme of ['marcell','noite'])test(`Curva e preços explica vínculos ausentes e abre o Planejamento da obra no celular · ${theme}`,async({page},info)=>{
+  await page.addInitScript(value=>localStorage.setItem('arcd-theme',value),theme);
+  await page.setViewportSize({width:390,height:844});
+  const app=await enter(page,{prepare:state=>{
+    state.obras.push({id:'c',name:'Obra sem orçamento',status:'active'});
+    state.orcamentos.push({id:'draft-b',obraId:'b',nome:'Rascunho Horizonte',status:'rascunho',etapas:[],itens:[]});
+  }});
+  await page.getByRole('combobox',{name:'Telas de Compras e suprimentos'}).selectOption({label:'Curva e preços'});
+  await expect(page.getByText('Vínculos do orçamento e planejamento por obra',{exact:true})).toBeInViewport();
+  const work=page.getByRole('listitem').filter({hasText:'Residencial Horizonte'});
+  const withoutBudget=page.getByRole('listitem').filter({hasText:'Obra sem orçamento'});
+  await expect(work.getByText('Sem orçamento de controle disponível · Sem planejamento da obra')).toBeVisible();
+  await expect(work.getByRole('button',{name:'Abrir Orçamento',exact:true})).toBeVisible();
+  await expect(withoutBudget.getByRole('button',{name:'Abrir Planejamento',exact:true})).toHaveCount(0);
+  await page.screenshot({path:info.outputPath('vinculos-curva.png')});
+  await withoutBudget.getByRole('button',{name:'Abrir Orçamento',exact:true}).click();
+  await expect(page.locator('.arcd-app-shell')).toHaveAttribute('data-tab','orc');
+  await expect(page.getByRole('combobox',{name:'Obra em foco'}).locator('option:checked')).toHaveText('Obra sem orçamento');
+  await page.getByRole('navigation',{name:'Retornar ao contexto anterior'}).getByRole('button').click();
+  await work.getByRole('button',{name:'Abrir Planejamento',exact:true}).click();
+  await expect(page.locator('.arcd-app-shell')).toHaveAttribute('data-tab','plan');
+  await expect(page.getByRole('combobox',{name:'Obra',exact:true}).locator('option:checked')).toHaveText('Residencial Horizonte');
+  expect(app.commands).toEqual([]);
+  expect(app.errors).toEqual([]);
 });
 
 
@@ -922,7 +1858,7 @@ for(const atrasoDownload of [0,1500])test(`exportar para Excel baixa só o que a
   };
   const app=await enter(page,{prepare:state=>{state.pedidos[0].previsao="2026-10-20";}});await selectWork(page);
 
-  // Pedidos filtrados por "só atrasadas": a planilha traz só o PC-001, com itens e notas.
+  // Pedidos filtrados por "só atrasadas": todas as abas mantêm o recorte do PC-001.
   await navigate(page,"Pedidos");
   const orderFilters=page.getByRole('group',{name:'Filtros de pedidos'});
   if(!await page.locator(".purchase-order-filters__toggle input").isVisible())await orderFilters.getByRole('button',{name:/^Filtros/}).click();
@@ -930,7 +1866,14 @@ for(const atrasoDownload of [0,1500])test(`exportar para Excel baixa só o que a
   await expect(page.locator(".purchase-order-count")).toContainText("1 de 2 pedidos");
   const pedidos=await lerDownload(()=>page.getByRole("button",{name:/Exportar para Excel os 1 pedido/}).click());
   expect(pedidos.nome).toMatch(/^compras-pedidos-\d{4}-\d{2}-\d{2}\.xlsx$/);
-  expect(pedidos.livro.worksheets.map(aba=>aba.name)).toEqual(["Pedidos","Itens dos pedidos","Notas fiscais"]);
+  expect(pedidos.livro.worksheets.map(aba=>aba.name)).toEqual([
+    "Conferência","Pedidos","Itens dos pedidos","Notas fiscais","Recebimentos","Índice de anexos","Pagamentos",
+  ]);
+  const conference=pedidos.livro.getWorksheet("Conferência");
+  expect(conference.getRow(2).values.slice(1)).toEqual(["Pedidos",1,250,"Residencial Alameda"]);
+  for(const sheet of ["Notas fiscais","Recebimentos","Índice de anexos","Pagamentos"]){
+    expect(pedidos.livro.getWorksheet(sheet).rowCount).toBe(1);
+  }
   const aba=pedidos.livro.getWorksheet("Pedidos");
   expect(aba.rowCount).toBe(2);
   expect(aba.getCell("A2").value).toBe("PC-001");
@@ -968,6 +1911,150 @@ test("histórico por material normaliza unidades, distingue custo final e abre a
  expect(app.commands).toEqual([]);expect(app.errors).toEqual([]);
 });
 
+for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440,'noite']]){
+ test(`panorama C4 confere as origens, filtra o Excel e retorna do histórico em ${width}px · ${theme}`,async({page},info)=>{
+  await page.setViewportSize({width,height:width===390?844:900});
+  await page.addInitScript(value=>localStorage.setItem('arcd-theme',value),theme);
+  const app=await enter(page,{prepare:state=>{
+   state.materiais[0].descricao='Cimento para fundações com resistência especificada para as estruturas da obra';
+   const order=state.pedidos[0];
+   order.custoFinal={frete:20,desconto:0,impostos:0,despesas:0};
+   order.itens=[{...item('di','cement',2,110,1),unidadeCompra:'CX',fatorConversao:10,precoUnitCotado:100,
+    recebimentos:[{id:'rc',data:'2026-10-22',qtd:1}]},
+   {...item('steel-i','steel',5,8),unidadeRef:'KG',unidadeCompra:'KG'}];
+   state.orcamentos=[{...state.orcamentos[0],versionStatus:'aprovado',status:'aprovado',nome:'Orçamento de controle',
+    itens:[{id:'cement-budget',descricao:'Concreto das fundações',etapaId:'foundation',quantidade:4,precoUnit:200,
+     insumos:[{materialId:'cement',unidade:'UN',coef:5}]}]}];
+   state.budgetBaselines=[{id:'control',obraId:'a',tipo:'controle',ativo:true,budgetId:'budget'}];
+   state.notasFiscais=[{id:'partial-c4',numero:'PARCIAL-C4',pedidoId:'delivery',obraId:'a',status:'aprovada',emissao:'2026-10-22',
+    valorBruto:110,itensNota:[{pedidoItemId:'di',descricao:'Cimento',unidade:'UN',qtd:10,precoUnit:11}]}];
+  }});
+  await selectWork(page);await openTool(page,'Orçado x comprado');
+  const panorama=page.getByRole('region',{name:'Panorama por insumo',exact:true});
+  const search=panorama.getByLabel('Buscar insumo');
+  await search.fill('MAT-1');
+  await expect(panorama.getByText('AÇO CA 50',{exact:true})).toHaveCount(0);
+  const sourceButton=panorama.getByRole('button',{name:/Conferir origens de Cimento.* em UN/});
+  await sourceButton.focus();await sourceButton.press('Enter');
+  const heading=panorama.getByRole('heading',{name:/^Origens de Cimento/});
+  await expect(heading).toBeFocused();
+  const detail=panorama.getByRole('region',{name:/^Origens de Cimento/});
+  await expect(detail).toContainText('Concreto das fundações');
+  await expect(detail).toContainText(/Pedido PC-001 · 20 UN/);
+  await expect(detail).toContainText(/Recebido 10 · A receber 10 UN · Preço do pedido R\$\s*11,00/);
+  await expect(detail).not.toContainText('PC-003');
+  expect((await new AxeBuilder({page}).include('.purchase-material-panorama').analyze()).violations).toEqual([]);
+  expect(await panorama.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  await page.screenshot({path:info.outputPath('panorama-e-origens.png'),animations:'disabled'});
+  if(width===1440&&theme==='marcell'){
+   const download=page.waitForEvent('download');
+   await page.getByRole('button',{name:'Exportar para Excel o orçado e o panorama por insumo da obra'}).click();
+   const book=new ExcelJS.Workbook();await book.xlsx.readFile(await (await download).path());
+   expect(book.getWorksheet('Panorama por insumo').rowCount).toBe(2);
+   const origins=book.getWorksheet('Origens por insumo');
+   const orderRow=origins.getColumn(6).values.findIndex(value=>value==='delivery');
+   expect(origins.getCell(`I${orderRow}`).value).toBe(20);
+   expect(origins.getCell(`J${orderRow}`).value).toBe(10);
+   expect(origins.getCell(`L${orderRow}`).value).toBe(11);
+   for(const [name,document] of [['Abrir solicitação SC-001','SC-001'],['Abrir cotação COT-001','COT-001']]){
+    await detail.getByRole('button',{name,exact:true}).click();
+    await expect(page.getByRole('dialog')).toContainText(document);
+    await page.keyboard.press('Escape');await expect(page.getByRole('dialog')).toHaveCount(0);
+   }
+  }
+  await detail.getByRole('button',{name:'Abrir pedido PC-001'}).click();
+  const dialog=page.getByRole('dialog');await expect(dialog).toContainText('PARCIAL-C4');
+  await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);
+  await detail.getByRole('button',{name:'Ver histórico de preços deste insumo'}).click();
+  const history=page.getByRole('region',{name:'Histórico de preços por material'});
+  await expect(history.getByLabel('Material do histórico')).toHaveValue('cement');
+  await expect(history.getByLabel('Obra do histórico')).toHaveValue('a');
+  await expect(history).toContainText(/R\$\s*11,00/);
+  await history.getByLabel('Data inicial').fill('2026-10-23');
+  await expect(history).toContainText('Nenhuma compra neste recorte.');
+  await expect(history.getByRole('button',{name:'Exportar histórico filtrado para Excel'})).toBeDisabled();
+  await history.getByRole('button',{name:'Voltar ao panorama por insumo'}).click();
+  await expect(search).toHaveValue('MAT-1');await expect(heading).toBeFocused();
+  if(width===1440&&theme==='marcell'){
+   await detail.getByRole('button',{name:'Abrir item no Orçamento'}).click();
+   await expect(page.locator('#budget-menu-item-cement-budget')).toBeFocused();
+  }
+  expect(app.commands).toEqual([]);expect(app.errors).toEqual([]);
+ });
+}
+
+for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440,'noite']]){
+ test(`C8 revisa e recupera entrada local em ${width}px · ${theme}`,async({page},info)=>{
+  await page.setViewportSize({width,height:width===390?844:900});
+  await page.addInitScript(value=>localStorage.setItem('arcd-theme',value),theme);
+  await page.route('https://**/*',route=>route.abort());
+  const app=await enter(page,{loseRequestReply:theme==='noite',prepare:state=>{
+   state.materiais.push({...state.materiais[0],id:'cement-alt',codigo:'MAT-ALT'});
+  }});
+  const external=[];
+  await page.route(/\/api\/(?:ai-agent|microsoft\/onedrive)$/,route=>{external.push(route.request().url());return route.abort();});
+  await selectWork(page);
+  const openForm=page.getByRole('button',{name:'Nova solicitação',exact:true});
+  const dialog=page.getByRole('dialog',{name:'Solicitar materiais para Compras',exact:true});
+  const source='Cimento CP II; 7; UN\nEntregar ao almoxarifado';
+  const openImport=async()=>{
+   await openForm.click();
+   await dialog.getByRole('button',{name:'Entrada assistida'}).click();
+  };
+  await openImport();
+  await dialog.getByLabel('Data necessária na obra *').fill('2026-10-29');
+  const field=dialog.getByLabel('Texto do pedido ou print colado');
+  if(width===1440)await dialog.locator('input[aria-label="Arquivo TXT da solicitação"]').setInputFiles({name:'lista-obra.txt',mimeType:'text/plain',buffer:Buffer.from(source)});
+  else await field.fill(source);
+  await expect(field).toHaveValue(source);
+  const read=dialog.getByRole('button',{name:'Ler texto localmente'});
+  await read.focus();await read.press('Enter');
+  const review=dialog.getByRole('region',{name:'Revisar leitura local'});
+  await expect(review.getByRole('heading')).toBeFocused();
+  await expect(review.getByText(/Fora da seleção/)).toBeVisible();
+  const confirm=review.getByRole('button',{name:'Usar linhas no rascunho'});
+  await expect(confirm).toBeDisabled();
+  await review.getByRole('button',{name:'Descartar leitura'}).click();
+  await expect(review).toHaveCount(0);
+  await expect(field).toHaveValue(source);
+  expect(app.commands).toHaveLength(0);
+  await read.click();
+  await review.getByLabel('Insumo da linha 1').selectOption('cement-alt');
+  expect((await new AxeBuilder({page}).include('[aria-labelledby="purchase-local-message-heading"]').analyze()).violations).toEqual([]);
+  await review.getByRole('heading').scrollIntoViewIfNeeded();
+  await page.screenshot({path:info.outputPath('revisao-entrada-local.png'),animations:'disabled'});
+  await confirm.click();
+  await expect(dialog.getByLabel('Quantidade de compra *')).toHaveValue('7');
+  expect(app.commands).toHaveLength(0);
+  await dialog.getByRole('button',{name:'Formalizar e enviar para Compras'}).click();
+  if(theme==='noite'){
+   await expect(dialog.getByRole('button',{name:'Conferir envio anterior'})).toBeVisible();
+   if(width===390){
+    await page.reload();await openPurchases(page);
+    await page.getByRole('button',{name:'Retomar trabalho salvo'}).click();
+    const pending=page.getByRole('dialog',{name:'Rascunhos e confirmações'});
+    await pending.getByRole('button',{name:'Retomar confirmação'}).click();
+    await expect(pending.getByText('Operação confirmada.')).toBeVisible();
+    await pending.getByRole('button',{name:'Fechar',exact:true}).last().click();
+   }else await dialog.getByRole('button',{name:'Conferir envio anterior'}).click();
+   await expect.poll(()=>app.commands[1]).toEqual(app.commands[0]);
+  }
+  await expect(dialog).toHaveCount(0);
+  const [saved]=app.state().solicitacoesCompra.filter(record=>record.origemMensagem?.modo==='texto-local');
+  expect(saved).toMatchObject({obraId:'a',itens:[{materialId:'cement-alt',quantidade:7}],origemMensagem:{texto:source,linhasIncluidas:[1]}});
+  await navigate(page,'Solicitar');
+  const original=page.locator(`[id="purchase-record-${saved.id}"]`);
+  await expect(original.getByText('Texto original da entrada assistida')).toBeVisible();
+  await openImport();await field.fill(source);await read.click();
+  await expect(review.getByText(new RegExp(saved.numero))).toBeVisible();
+  await review.getByRole('button',{name:'Abrir solicitação existente'}).click();
+  await page.getByRole('dialog',{name:'Abrir solicitação existente?'}).getByRole('button',{name:'Descartar rascunho e abrir'}).click();
+  await expect(original).toBeFocused();
+  expect(app.state().solicitacoesCompra.filter(record=>record.origemMensagem?.modo==='texto-local')).toHaveLength(1);
+  expect(external).toEqual([]);expect(app.errors).toEqual([]);
+ });
+}
+
 for(const width of [390,1440])test(`pedido colado: texto, print, revisão e recuperação sem anexos duplicados em ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:1000});
  const app=await enter(page,{failFirstRequest:true});await selectWork(page);
@@ -976,7 +2063,7 @@ for(const width of [390,1440])test(`pedido colado: texto, print, revisão e recu
  await page.route('**/api/microsoft/onedrive',route=>{uploads++;return route.fulfill({status:uploads===1?503:200,json:uploads===1?{error:'Drive indisponível'}:{url:'https://example.test/print.png',item:{id:'qa-print'},path:'Compras/print.png'}});});
  await page.getByRole('button',{name:'Nova solicitação',exact:true}).click();const dialog=page.getByRole('dialog');
  await dialog.getByLabel('Data necessária na obra *').fill('2026-10-29');
- await dialog.getByRole('button',{name:'Colar pedido do WhatsApp',exact:true}).click();
+ await dialog.getByRole('button',{name:'Entrada assistida',exact:true}).click();
  const text=dialog.getByLabel('Texto do pedido ou print colado');
  await text.fill('Bom dia, preciso de 7 UN de CIMENTO CP II. Entregar no almoxarifado.');
  await text.evaluate(element=>{
@@ -993,7 +2080,7 @@ for(const width of [390,1440])test(`pedido colado: texto, print, revisão e recu
  await expect(dialog.getByLabel('Data necessária na obra *')).toHaveValue('2026-10-29');
  await expect(dialog.getByRole('combobox',{name:'Obra *',exact:true})).toHaveValue('a');
  await expect(dialog.getByLabel('Quantidade de compra *')).toHaveValue('7');
- await expect(dialog.getByRole('button',{name:'Colar pedido do WhatsApp',exact:true})).toHaveCount(0);
+ await expect(dialog.getByRole('button',{name:'Entrada assistida',exact:true})).toHaveCount(0);
  await dialog.getByText('Pedido original da conversa',{exact:true}).click();
  await expect(dialog).toContainText('Bom dia, preciso de 7 UN de CIMENTO CP II. Entregar no almoxarifado.');
  await expect(dialog.getByLabel('Texto do pedido ou print colado')).toHaveCount(0);
@@ -1015,7 +2102,7 @@ test('pedido colado: falha de IA mantém texto e dados ausentes impedem formaliz
  await page.route('**/api/ai-agent',route=>{attempts++;return route.fulfill({status:attempts===1?503:200,json:attempts===1?{error:'IA temporariamente indisponível'}:{reply:JSON.stringify({itens:[{descricao:'AREIA',quantidade:null,unidade:''}],alertas:['Conferir quantidade e unidade']})}});});
  await page.getByRole('button',{name:'Nova solicitação',exact:true}).click();const dialog=page.getByRole('dialog');
  await dialog.getByLabel('Data necessária na obra *').fill('2026-10-29');
- await dialog.getByRole('button',{name:'Colar pedido do WhatsApp',exact:true}).click();
+ await dialog.getByRole('button',{name:'Entrada assistida',exact:true}).click();
  const text=dialog.getByLabel('Texto do pedido ou print colado');await text.fill('Preciso de areia');
  const analyze=dialog.getByRole('button',{name:'Analisar pedido',exact:true});await analyze.click();
  await expect(dialog.getByRole('alert')).toContainText('IA temporariamente indisponível');await expect(text).toHaveValue('Preciso de areia');

@@ -53,7 +53,7 @@ describe("projeção canônica do DRE", () => {
     });
   });
 
-  it("apresenta a receita e o custo das locações separadamente no DRE empresarial", () => {
+  it("reconhece no DRE empresarial a receita líquida das locações baixadas e o repasse a terceiros", () => {
     const data={
       config:{paymentHolidays:[]},obras:[{id:"o1",name:"Obra 1"}],employees:[],attendance:{},
       medicoes:[{id:"m1",obraId:"o1",competencia:"2026-07",valorPrevisto:1000}],
@@ -67,17 +67,28 @@ describe("projeção canônica do DRE", () => {
         {id:"l2",equipamentoId:"e2",obraId:"o1",inicio:"2026-07-01",fim:"2026-07-01",quantidade:1,valorDiaria:80,status:"encerrada"},
       ],
       manutencoesEquip:[],
+      rentalInvoices:[
+        {id:"f1",rentalId:"l1",workId:"o1",competence:"2026-07",status:"issued",netAmountCents:9000,discountAmountCents:1000},
+        {id:"f2",rentalId:"l2",workId:"o1",competence:"2026-07",status:"issued",netAmountCents:8000},
+      ],
     };
-    const statement=buildDreProjectionRows(data)
+    const project=source=>buildDreProjectionRows(source)
       .find(row=>row.sourceId==="2026-07:mes:company_dre")?.payload;
+    expect(project(data)).toMatchObject({faturamentoObras:1000,receitaLocacoes:0,repasseEquipamentosTerceiros:0});
+    const statement=project({
+      ...data,
+      rentalInvoices:data.rentalInvoices.map(invoice=>({...invoice,status:"paid"})),
+      rentalInvoiceReceipts:[
+        {id:"r1",invoiceId:"f1",rentalId:"l1",workId:"o1",transactionId:"t1",status:"confirmed",amountCents:9000,paymentDate:"2026-07-31"},
+        {id:"r2",invoiceId:"f2",rentalId:"l2",workId:"o1",transactionId:"t2",status:"confirmed",amountCents:8000,paymentDate:"2026-07-31"},
+      ],
+      transacoes:[{id:"t1",valor:90,status:"conciliado"},{id:"t2",valor:80,status:"conciliado"}],
+    });
     expect(statement).toMatchObject({
-      faturamentoObras:1000,receitaLocacoes:180,faturamentoTotal:1180,
-      descontoLocacoes:10,totalDeducoes:10,receitaLiquida:1170,
+      faturamentoObras:1000,receitaLocacoes:170,faturamentoTotal:1170,
+      descontoLocacoes:0,totalDeducoes:0,receitaLiquida:1170,
       repasseEquipamentosTerceiros:80,manutencaoLocacoes:0,custoLocacoes:80,
     });
-    // A tarifa de custo do equipamento próprio não vira repasse.
-    expect(statement.repasseEquipamentosTerceiros).toBe(80);
-    expect(statement.custoLocacoes).toBeGreaterThanOrEqual(0);
     expect(statement.receitaLiquida-statement.totalCSP-statement.totalDespOp).toBe(statement.ebitda);
   });
 

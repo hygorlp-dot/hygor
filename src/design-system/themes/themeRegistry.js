@@ -1,12 +1,20 @@
 import {foundationTokens} from '../foundations.js';
 export const DEFAULT_THEME = "marcell";
+// The distance-reading display has a dark surface in every operational theme.
+export const DISTANCE_VIEW_COLORS = Object.freeze({
+  yellow:'#E6C36A', yellowD:'#E6C36A', green:'#8DD5AE', red:'#FFB4AB',
+  blue:'#B1C9EF', orange:'#F4BE89', purple:'#C5C0FF', muted:'#CED2D5',
+  subtle:'#AEBAC4', text:'#F5F3EE', surface:'#FFFFFF',
+});
 
 // Themes change semantic roles. Components never need to know a theme's ID.
 const shared = Object.freeze({
   ...foundationTokens,
-  "--arcd-font-sans":"'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif",
   "--arcd-nav-focus":"#235bb0",
   "--arcd-surface-card":"#ffffff", "--arcd-surface-elevated":"#ffffff",
+  "--arcd-tv-canvas":"#101a28", "--arcd-tv-panel":"#1a2636", "--arcd-tv-border":"#405064",
+  "--arcd-tv-text":DISTANCE_VIEW_COLORS.text, "--arcd-tv-secondary":DISTANCE_VIEW_COLORS.muted,
+  "--arcd-tv-warning":DISTANCE_VIEW_COLORS.orange, "--arcd-tv-critical":DISTANCE_VIEW_COLORS.red,
   "--arcd-action-primary-text":"#ffffff", "--arcd-text-inverse":"#ffffff",
   "--arcd-success-text":"#24634b", "--arcd-success-surface":"#edf7f1", "--arcd-success-border":"#8cbba0",
   "--arcd-warning-text":"#805517", "--arcd-warning-surface":"#fff7e8", "--arcd-warning-border":"#d8b36f",
@@ -25,9 +33,72 @@ const shared = Object.freeze({
   "--arcd-purchase-mobile-metrics-columns":"repeat(3,minmax(0,1fr))", "--arcd-purchase-fourth-metric-display":"none",
   "--arcd-toolbar-surface":"transparent", "--arcd-toolbar-padding":"0",
   "--arcd-mini-kpi-border-width":"3px",
+  "--arcd-chart-1":"#7B6030", "--arcd-chart-2":"#78818B", "--arcd-chart-3":"#0D1B2E",
+  "--arcd-canvas-image":"none", "--arcd-canvas-veil":"transparent", "--arcd-canvas-content":"var(--arcd-surface-page)",
+  "--arcd-material-blur":"0px", "--arcd-material-fallback":"var(--arcd-surface-card)", "--arcd-material-panel-surface":"var(--arcd-surface-card)",
 });
 const theme = (id,label,description,tokens) => Object.freeze({id,label,description,enabled:true,tokens:Object.freeze({...shared,...tokens})});
+const preciseTokens = Object.freeze({
+    "--arcd-surface-page":"#e9edf1", "--arcd-surface-card":"rgb(255 255 255 / 86%)", "--arcd-surface-muted":"#e6ebf0", "--arcd-surface-subtle":"#f1f4f7",
+    "--arcd-surface-inverse":"#0d1b2e", "--arcd-surface-overlay":"rgb(13 27 46 / 56%)",
+    "--arcd-text-primary":"#0d1b2e", "--arcd-text-secondary":"#4a5868", "--arcd-text-muted":"#4f5d6d",
+    "--arcd-border-subtle":"rgb(13 27 46 / 8%)", "--arcd-border-default":"rgb(13 27 46 / 13%)", "--arcd-border-strong":"#7f8b9a",
+    "--arcd-action-primary":"#0d1b2e", "--arcd-action-primary-hover":"#1b2c42", "--arcd-action-primary-active":"#060e1a",
+    "--arcd-action-primary-subtle":"#e4e9f0", "--arcd-focus-ring":"#235bb0", "--arcd-nav-focus":"#9cc4ff",
+    "--arcd-nav-surface":"#0d1b2e", "--arcd-nav-text":"#c4cfda", "--arcd-nav-active-text":"#ffffff",
+    "--arcd-nav-active-surface":"#1e3150", "--arcd-nav-hover-surface":"#16263c", "--arcd-nav-hover-text":"#ffffff",
+    "--arcd-nav-border":"#2a3a50", "--arcd-nav-brand-text":"#ffffff", "--arcd-radius-lg":".75rem",
+    "--arcd-table-stripe-surface":"rgb(13 27 46 / 3%)",
+    "--arcd-material-blur":"20px", "--arcd-material-fallback":"#f1f4f7", "--arcd-material-panel-surface":"rgb(255 255 255 / 62%)",
+});
 export const themeRegistry = Object.freeze({
+  vidro:theme("vidro","MARCELL Vidro","Superfícies claras e translúcidas, com tons de pedra e azul-marinho.",{
+    "--arcd-surface-page":"#eef2f4", "--arcd-surface-card":"rgb(248 251 253 / 76%)", "--arcd-surface-elevated":"#f8fbfd",
+    "--arcd-surface-muted":"#e1e9ed", "--arcd-surface-subtle":"#f1f5f7", "--arcd-surface-inverse":"#142b3a", "--arcd-surface-overlay":"rgb(14 31 43 / 62%)",
+    "--arcd-text-primary":"#142b3a", "--arcd-text-secondary":"#2c414e", "--arcd-text-muted":"#2c414e",
+    "--arcd-border-subtle":"#dce5ea", "--arcd-border-default":"rgb(255 255 255 / 78%)", "--arcd-border-strong":"#748895",
+    "--arcd-action-primary":"#214f64", "--arcd-action-primary-hover":"#173c4d", "--arcd-action-primary-active":"#102e3d",
+    "--arcd-action-primary-subtle":"#dae8ee", "--arcd-focus-ring":"#215d79", "--arcd-nav-focus":"#b4deef",
+    "--arcd-nav-surface":"#142b3a", "--arcd-nav-text":"#d9e7ed", "--arcd-nav-active-text":"#ffffff",
+    "--arcd-nav-active-surface":"#315b70", "--arcd-nav-hover-surface":"#234455", "--arcd-nav-hover-text":"#ffffff",
+    "--arcd-nav-border":"#527181", "--arcd-nav-brand-text":"#ffffff", "--arcd-radius-lg":".875rem",
+    "--arcd-table-stripe-surface":"#edf3f6", "--arcd-material-blur":"18px", "--arcd-material-fallback":"#f1f5f7", "--arcd-material-panel-surface":"rgb(248 251 253 / 68%)",
+    "--arcd-canvas-image":"url('/brand/marcell/portal-residencia.webp')", "--arcd-canvas-veil":"rgb(14 30 43 / 22%)", "--arcd-canvas-content":"transparent",
+  }),
+  noite:theme("noite","MARCELL Noite","Fundo azul-noite com leve gradiente da marca, caixas de vidro e ações em dourado.",{
+    "--arcd-surface-page":"#070d18", "--arcd-surface-card":"rgb(15 24 40 / 94%)", "--arcd-surface-elevated":"#111c2e",
+    "--arcd-surface-muted":"#17243a", "--arcd-surface-subtle":"#0f1a2c", "--arcd-surface-inverse":"#f3efe6", "--arcd-surface-overlay":"rgb(3 7 14 / 72%)",
+    "--arcd-text-primary":"#e8ecf2", "--arcd-text-secondary":"#b9c3cf", "--arcd-text-muted":"#9ba7b6", "--arcd-text-inverse":"#0d1b2e",
+    "--arcd-border-subtle":"rgb(255 255 255 / 8%)", "--arcd-border-default":"rgb(255 255 255 / 14%)", "--arcd-border-strong":"#6f7d90",
+    "--arcd-action-primary":"#e2c58f", "--arcd-action-primary-hover":"#efd9ad", "--arcd-action-primary-active":"#c9a46a",
+    "--arcd-action-primary-text":"#0d1b2e", "--arcd-action-primary-subtle":"#1d2d48", "--arcd-focus-ring":"#e2c58f", "--arcd-nav-focus":"#e2c58f",
+    "--arcd-nav-surface":"rgb(9 16 29 / 90%)", "--arcd-nav-text":"#c9c3b6", "--arcd-nav-active-text":"#f3efe6",
+    "--arcd-nav-active-surface":"#1d2d48", "--arcd-nav-hover-surface":"#16223a", "--arcd-nav-hover-text":"#ffffff",
+    "--arcd-nav-border":"rgb(255 255 255 / 12%)", "--arcd-nav-brand-text":"#f3efe6",
+    "--arcd-success-text":"#8dd5ae", "--arcd-success-surface":"#10291f", "--arcd-success-border":"#2f6b4f",
+    "--arcd-warning-text":"#ff8c42", "--arcd-warning-surface":"#361a08", "--arcd-warning-border":"#a24d1a",
+    "--arcd-danger-text":"#ffb4ab", "--arcd-danger-surface":"#321619", "--arcd-danger-border":"#7c3a3f",
+    "--arcd-info-text":"#b1c9ef", "--arcd-info-surface":"#13233a", "--arcd-info-border":"#3b5b88",
+    "--arcd-neutral-text":"#c3ccd7", "--arcd-neutral-surface":"#172234", "--arcd-neutral-border":"#2c3a50",
+    "--arcd-radius-lg":".875rem", "--arcd-table-stripe-surface":"#0d1727",
+    "--arcd-secondary-button-text":"#e8ecf2", "--arcd-secondary-button-border":"rgb(226 197 143 / 55%)",
+    "--arcd-shell-toolbar-surface":"rgb(9 16 29 / 70%)",
+    "--arcd-chart-1":"#b1c9ef", "--arcd-chart-2":"#7d8a9c", "--arcd-chart-3":"#e8ecf2",
+    "--arcd-material-blur":"20px", "--arcd-material-fallback":"#0f1a2c", "--arcd-material-panel-surface":"rgb(15 24 40 / 94%)",
+  }),
+  cristal:theme("cristal","MARCELL Cristal","Fundo claro com leve gradiente da marca e caixas de vidro translúcidas.",{
+    "--arcd-surface-page":"#eef1f4", "--arcd-surface-card":"rgb(255 255 255 / 82%)", "--arcd-surface-elevated":"#ffffff",
+    "--arcd-surface-muted":"#e3e9ee", "--arcd-surface-subtle":"#f3f6f8", "--arcd-surface-inverse":"#142b3a", "--arcd-surface-overlay":"rgb(14 31 43 / 55%)",
+    "--arcd-text-primary":"#142b3a", "--arcd-text-secondary":"#33495a", "--arcd-text-muted":"#33495a",
+    "--arcd-border-subtle":"rgb(20 43 58 / 8%)", "--arcd-border-default":"rgb(20 43 58 / 14%)", "--arcd-border-strong":"#748895",
+    "--arcd-action-primary":"#1d4a63", "--arcd-action-primary-hover":"#163a4f", "--arcd-action-primary-active":"#102d3d",
+    "--arcd-action-primary-subtle":"#dbe8ef", "--arcd-focus-ring":"#1d5d7c", "--arcd-nav-focus":"#1d5d7c",
+    "--arcd-nav-surface":"#f7f9fb", "--arcd-nav-text":"#2c414e", "--arcd-nav-active-text":"#102d3d",
+    "--arcd-nav-active-surface":"#dbe8ef", "--arcd-nav-hover-surface":"#e9f0f4", "--arcd-nav-hover-text":"#142b3a",
+    "--arcd-nav-border":"rgb(20 43 58 / 12%)", "--arcd-nav-brand-text":"#142b3a",
+    "--arcd-radius-lg":".875rem", "--arcd-table-stripe-surface":"rgb(255 255 255 / 45%)",
+    "--arcd-material-blur":"18px", "--arcd-material-fallback":"#f3f6f8", "--arcd-material-panel-surface":"rgb(255 255 255 / 72%)",
+  }),
   operacional:theme("operacional","MARCELL Operacional","Faixas claras, hierarquia de trabalho e ações em azul, com referência SAP.",{
     "--arcd-surface-page":"#f5f6f7", "--arcd-surface-muted":"#eaecee", "--arcd-surface-subtle":"#f5f6f7",
     "--arcd-surface-inverse":"#223548", "--arcd-surface-overlay":"rgb(34 53 72 / 44%)",
@@ -62,16 +133,20 @@ export const themeRegistry = Object.freeze({
     "--arcd-nav-active-surface":"#edf3fc", "--arcd-nav-hover-surface":"#f0f2f5", "--arcd-nav-hover-text":"#202c3d",
     "--arcd-nav-border":"#e4e8ee", "--arcd-nav-brand-text":"#0d1b2e",
   }),
-  marcell:theme("marcell","MARCELL Preciso","Menu azul-marinho e ações em azul.",{
-    "--arcd-surface-page":"#f5f6f8", "--arcd-surface-muted":"#edf0f4", "--arcd-surface-subtle":"#f5f6f8",
-    "--arcd-surface-inverse":"#0d1b2e", "--arcd-surface-overlay":"rgb(13 27 46 / 56%)",
-    "--arcd-text-primary":"#0d1b2e", "--arcd-text-secondary":"#536171", "--arcd-text-muted":"#637081",
-    "--arcd-border-subtle":"#e8ebef", "--arcd-border-default":"#d9dde2", "--arcd-border-strong":"#8a96a5",
-    "--arcd-action-primary":"#235bb0", "--arcd-action-primary-hover":"#19498e", "--arcd-action-primary-active":"#143b74",
-    "--arcd-action-primary-subtle":"#edf3fc", "--arcd-focus-ring":"#235bb0", "--arcd-nav-focus":"#9cc4ff",
-    "--arcd-nav-surface":"#0d1b2e", "--arcd-nav-text":"#c4cfda", "--arcd-nav-active-text":"#ffffff",
-    "--arcd-nav-active-surface":"#244b7d", "--arcd-nav-hover-surface":"#1b2c42", "--arcd-nav-hover-text":"#ffffff",
-    "--arcd-nav-border":"#304056", "--arcd-nav-brand-text":"#ffffff",
+  // 19/11/2026 (direção Plataforma): caixas de vidro sobre o emblema claro (vidro-erp.css), ação principal em azul-marinho.
+  marcell:theme("marcell","MARCELL Preciso","Menu azul-marinho, caixas de vidro sobre o emblema e ações em azul-marinho.",preciseTokens),
+  plataforma:theme("plataforma","MARCELL Plataforma","Menu azul-ardósia, malha de projeto e caixas de vidro claro sobre a marca MARCELL.",{
+    ...preciseTokens,
+    "--arcd-page-padding":"var(--arcd-space-4)", "--arcd-page-padding-mobile":"var(--arcd-space-3)",
+    "--arcd-surface-page":"#e5e9ee", "--arcd-surface-card":"rgb(248 250 252 / 86%)",
+    "--arcd-surface-muted":"#e5eaf0", "--arcd-surface-subtle":"#eff2f6",
+    "--arcd-text-secondary":"#4d5e74", "--arcd-text-muted":"#526278",
+    "--arcd-nav-surface":"#222f40", "--arcd-nav-text":"#c4cedb",
+    "--arcd-nav-active-surface":"#344153", "--arcd-nav-hover-surface":"#2c3b4f",
+    "--arcd-nav-border":"#405064", "--arcd-radius-control":".5rem", "--arcd-radius-lg":"1rem",
+    "--arcd-workspace-tab-surface":"transparent", "--arcd-workspace-tab-border":"transparent",
+    "--arcd-workspace-tab-active-surface":"transparent", "--arcd-workspace-tab-active-border":"transparent",
+    "--arcd-material-panel-surface":"rgb(248 250 252 / 64%)",
   }),
 });
 export const enabledThemeIds = Object.freeze(Object.values(themeRegistry).filter(theme=>theme.enabled).map(theme=>theme.id));

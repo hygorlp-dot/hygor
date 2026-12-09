@@ -102,6 +102,27 @@ describe("terceiro → medição → NF",()=>{
 });
 
 describe("fechamento mensal imutável",()=>{
+  test("confere caixa pela data do pagamento mesmo quando a competência é anterior",()=>{
+    const data={
+      obras:[{id:"o1"}],
+      medicoes:[{id:"m1",obraId:"o1",competencia:"2026-06",valorPrevisto:500,
+        recebimentos:[{id:"r1",valor:500,data:"2026-07-24"}]}],
+      pedidos:[{id:"p1",obraId:"o1",data:"2026-06-25",status:"enviado",
+        itens:[{qtd:1,precoUnit:275}],
+        pagamentos:[{id:"pg1",valor:275,data:"2026-07-24",origem:"empresa"}]}],
+    };
+    const june=createMonthlyClosingSnapshot(data,{competencia:"2026-06"});
+    const july=createMonthlyClosingSnapshot(data,{competencia:"2026-07"});
+    expect(june.ok).toBe(true);expect(july.ok).toBe(true);
+    expect(june.closing.snapshot).toMatchObject({revenueCents:50000,cashInCents:0,cashOutCents:0});
+    expect(july.closing.snapshot).toMatchObject({revenueCents:0,cashInCents:50000,cashOutCents:27500,cashBalanceCents:22500});
+    expect(july.closing.conference.checks).toEqual(expect.arrayContaining([
+      expect.objectContaining({code:"CASH_IN_DETAIL_MATCH",expectedCents:50000,actualCents:50000,ok:true}),
+      expect.objectContaining({code:"CASH_OUT_DETAIL_MATCH",expectedCents:27500,actualCents:27500,ok:true}),
+      expect.objectContaining({code:"CASH_BALANCE_EQUATION",expectedCents:22500,actualCents:22500,ok:true}),
+    ]));
+  });
+
   test("eventIds respeitam a data de corte e não carregam fatos futuros",()=>{
     const supplementalEvents=[
       {
@@ -149,5 +170,49 @@ describe("fechamento mensal imutável",()=>{
       {...data,fechamentosFinanceiros:[result.closing]},
       {competencia:"2026-07"},
     ).ok).toBe(false);
+  });
+
+  test("rateio inválido comprovadamente posterior não impede fechar a competência anterior",()=>{
+    const notasFiscais=[{
+      id:"nf-agosto",obraId:"o1",status:"aprovada",emissao:"2026-08-10",competencia:"2026-08",
+      valorBruto:100,rateios:[{id:"r1",obraId:"o1",valor:90}],
+    }];
+    const data={obras:[{id:"o1"}],notasFiscais};
+    const july=createMonthlyClosingSnapshot(data,{competencia:"2026-07"});
+    expect(july.ok).toBe(true);
+    expect(july.closing.snapshot).toMatchObject({costCents:0,payableCents:0,eventCount:0});
+    const august=createMonthlyClosingSnapshot(data,{competencia:"2026-08"});
+    expect(august.ok).toBe(false);
+    expect(august.conference.errors).toMatchObject([{code:"NF_ALLOCATION_MISMATCH",sourceId:"nf-agosto"}]);
+  });
+
+  test.each([
+    {emissao:"2026-08-10",competencia:"2026-07"},
+    {emissao:"2026-07-20",competencia:"2026-08"},
+    {competencia:"2026-08"},
+    {},
+  ])("mantém bloqueio quando a nota pode afetar a posição do fechamento · %j", dates => {
+    const data={notasFiscais:[{
+      id:"nf",obraId:"o1",status:"aprovada",valorBruto:100,rateios:[{id:"r1",obraId:"o1",valor:90}],
+      ...dates,
+    }]};
+    const result=createMonthlyClosingSnapshot(data,{competencia:"2026-07"});
+    expect(result.ok).toBe(false);
+    expect(result.conference.errors).toMatchObject([{code:"NF_ALLOCATION_MISMATCH",sourceId:"nf"}]);
+  });
+
+  test.each([
+    [{pedidoId:"p1"},{pedidos:[{id:"p1",obraId:"o1",status:"enviado",data:"2026-07-10",valorTotal:100}]}],
+    [{medicaoTercId:"m1"},{medicoesTerc:[{id:"m1",obraId:"o1",status:"aprovada",data:"2026-07-10",total:100}]}],
+    [{pagamentos:[{id:"baixa",data:"2026-07-10",valor:90,origem:"empresa"}]},{}],
+  ])("nota posterior com dependência anterior continua em conferência · %j",(link, source)=>{
+    const result=createMonthlyClosingSnapshot({
+      ...source,notasFiscais:[{
+        id:"nf",obraId:"o1",status:"aprovada",valorBruto:100,emissao:"2026-08-10",competencia:"2026-08",
+        rateios:[{id:"r1",obraId:"o1",valor:90}],...link,
+      }],
+    },{competencia:"2026-07"});
+    expect(result.ok).toBe(false);
+    expect(result.conference.errors.some(issue=>issue.code==="NF_ALLOCATION_MISMATCH")).toBe(true);
   });
 });

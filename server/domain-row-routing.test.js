@@ -81,7 +81,7 @@ describe("pickDomainFields", () => {
     expect(pickDomainFields(data, DOMAIN_ROW.CONFIG)).toEqual({});
   });
 
-  it("extrai os 16 campos de equipamentos (inclui o razão de idempotência compartilhado), e nada de obras/transacoes (referências externas)", () => {
+  it("extrai equipamentos, locais de clientes e razão de idempotência sem copiar obras ou transações", () => {
     const data = {
       obras: [{ id: "o1" }],
       transacoes: [{ id: "t1" }],
@@ -89,6 +89,7 @@ describe("pickDomainFields", () => {
       equipmentLots: [], equipmentModels: [], equipmentUnits: [],
       equipmentUnavailability: [], locacoesEquip: [], manutencoesEquip: [],
       proprietariosEquip: [], rentalChargeItems: [], rentalInvoices: [],
+      rentalClientSites:[{id:'cliente-a',label:'Obra do cliente'}],rentalCompanyTransfer:{status:'active'},
       rentalInvoiceReceipts: [], transferenciasEquip: [],
       equipmentRegistryMigration: { version: 1 }, equipmentRegistryRevision: 2,
       equipmentRegistryHistory: [], operationalCommandReceipts: [],

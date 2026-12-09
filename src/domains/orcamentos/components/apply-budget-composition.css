@@ -1,0 +1,11 @@
+.apply-budget-composition {
+  display: grid;
+  gap: var(--arcd-space-3);
+  overflow-wrap: anywhere;
+}
+
+.apply-budget-composition__components {
+  display: grid;
+  gap: var(--arcd-space-1);
+  margin-block-start: var(--arcd-space-2);
+}

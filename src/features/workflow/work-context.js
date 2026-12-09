@@ -1,5 +1,6 @@
 import {useEffect,useId,useRef,useSyncExternalStore} from 'react';
 import {sessionContext} from '../../lib/session-context.js';
+import {companyStorageKey} from '../../lib/company-scope.js';
 
 // Carimbo de contexto (Etapa 1 do redesign): a obra escolhida uma vez no topo
 // vale para as telas que o seguem. Mesma chave de obraContextoSalvo(), para
@@ -7,8 +8,13 @@ import {sessionContext} from '../../lib/session-context.js';
 const KEY='arcd_obra_contexto';
 const listeners=new Set();
 let current=null;
+let contextKey='';
 
-export const workContextObraId=()=>current??(current=sessionContext.getItem(KEY)||'');
+export const workContextObraId=()=>{
+  const key=companyStorageKey(KEY);
+  if(contextKey!==key){contextKey=key;current=null;}
+  return current??(current=sessionContext.getItem(KEY)||'');
+};
 
 export function setWorkContextObra(obraId){
   const next=String(obraId||'');
@@ -64,8 +70,13 @@ export function useWorkContextScreen({mode='passthrough',obraId='',allowAll=true
 // tiraria o Financeiro de "Todas as obras", e abrir o Financeiro em "Todas"
 // apagaria o carimbo antes de a tela segui-lo.
 // No detalhe de uma obra (fixed) nada muda: a obra fixa manda.
-// fixedShows: com `fixed` que não é uma obra (pausa), o topo mostra o carimbo
-// ('carimbo', padrão) ou a obra da tela sem deixar trocar ('local').
+/**
+ * @param {string} obraId
+ * @param {(id:string)=>void} setObraId
+ * fixedShows: com `fixed` que não é uma obra (pausa), o topo mostra o carimbo
+ * ('carimbo', padrão) ou a obra da tela sem deixar trocar ('local').
+ * @param {{allowedIds?:string[], fixed?:string, allValue?:string|null, fixedShows?:'carimbo'|'local'}} [options]
+ */
 export function useSyncedWorkObra(obraId,setObraId,{allowedIds=[],fixed='',allValue=null,fixedShows='carimbo'}={}){
   const stamped=useWorkContextObra();
   const allowed=allowedIds.join('|');

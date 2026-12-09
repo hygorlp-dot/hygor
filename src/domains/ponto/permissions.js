@@ -1,3 +1,11 @@
+import {podeAcessarAba} from "../administracao/abas-acesso.js";
+
+const canManageCompanyRecords=(user,tab)=>
+  user?.active!==false&&["admin","rh"].includes(user?.role)&&!user?.obraId&&podeAcessarAba(user,tab);
+
+export const canManageCompanyPayroll=user=>canManageCompanyRecords(user,"folha");
+export const canAccessCompanyAttendanceArchive=user=>canManageCompanyRecords(user,"ponto_geral");
+
 const validSelectedObra = value => value && value !== "all";
 
 // Transferências de cada funcionário, já filtradas e em ordem decrescente de
@@ -23,11 +31,13 @@ const transfersOf = (employee, transferEvents) => {
   const fromLog = byEmployee.get(String(employee.id || "")) || [];
   const storedHistory = (employee.obraHistory || []).map(event => ({
     type:"transfer",empId:employee.id,date:event.date,
-    fromId:event.fromObraId||event.fromId,toId:event.toObraId||event.toId,
+    fromId:event.fromObraId??event.fromId,toId:event.toObraId??event.toId,
   })).filter(event => event.date);
-  return [...fromLog, ...storedHistory]
+  return [...fromLog.slice().reverse(), ...storedHistory.reverse()]
     .sort((left,right)=>String(right.date).localeCompare(String(left.date)));
 };
+
+const explicitlyUnassigned = (id, name) => id === "" || (id == null && name === "Sem obra");
 
 export const resolveHistoricalEmployeeObraId = ({
   employee,
@@ -42,11 +52,15 @@ export const resolveHistoricalEmployeeObraId = ({
   let byName=null;
   for(const transfer of transfers){
     if(String(transfer.date)>String(date)){
+      if(explicitlyUnassigned(transfer.fromId,transfer.from)){obraId="";continue;}
       if(transfer.fromId){obraId=String(transfer.fromId);continue;}
       byName??=new Map((obras||[]).map(obra=>[String(obra?.name||""),String(obra?.id||"")]));
       obraId=String(byName.get(String(transfer.from||""))||obraId);
       continue;
     }
+    // Um destino vazio registrado encerra a lotação. Em dados antigos, a
+    // última obra ainda pode estar preenchida mesmo após o desvínculo.
+    if(explicitlyUnassigned(transfer.toId,transfer.to))return "";
     break;
   }
   return obraId;
@@ -54,7 +68,7 @@ export const resolveHistoricalEmployeeObraId = ({
 
 // Uma única prioridade atende tela, servidor, folha e relatórios. A seleção
 // explícita representa a decisão do operador para aquele lançamento; depois
-// vêm o fato já persistido, a lotação histórica e, por último, a lotação atual.
+// vêm o fato já persistido e a lotação histórica.
 export const resolveAttendanceObraId = ({
   selectedObraId,
   record,
@@ -67,6 +81,9 @@ export const resolveAttendanceObraId = ({
   return String(employeeObraId||"");
 };
 
+/**
+ * @param {{data?: object, employee?: object, date?: string, selectedObraId?: string, record?: unknown}} [params]
+ */
 export const resolveEmployeeAttendanceObraId=({
   data={},employee,date,selectedObraId,record,
 }={})=>resolveAttendanceObraId({
@@ -75,7 +92,6 @@ export const resolveEmployeeAttendanceObraId=({
   historicalObraId:resolveHistoricalEmployeeObraId({
     employee,date,transferEvents:data?.changeLog||[],obras:data?.obras||[],
   }),
-  employeeObraId:employee?.obra||employee?.obraId||employee?.lastObra||"",
 });
 
 export const canManageAttendanceWorkforce = role =>
@@ -96,6 +112,7 @@ const previousIsoDate = value => {
   return date.toISOString().slice(0, 10);
 };
 
+/** @param {{data?:object, employee?:{id?:string, obra?:string}, holidayIso?:string, lookbackDays?:number}} [options] */
 export const resolveHolidayObraId = ({
   data = {}, employee, holidayIso, lookbackDays = HOLIDAY_OBRA_LOOKBACK_DAYS,
 } = {}) => {
@@ -109,5 +126,7 @@ export const resolveHolidayObraId = ({
       data, employee, date, record: typeof record === "string" ? { status: record } : record,
     });
   }
-  return resolveEmployeeAttendanceObraId({ data, employee, date: holidayIso, record: null });
+  return resolveHistoricalEmployeeObraId({
+    employee,date:holidayIso,transferEvents:data.changeLog||[],obras:data.obras||[],
+  });
 };

@@ -1,9 +1,12 @@
+import {linkExistingRentalCollection} from './reconciliation-rental-collection.js';
+import {reverseRentalCollection} from './reconciliation-rental-batch-reversal.js';
 import { criarFilaAutomatica, comandoAutomaticoSeguro, REGRA_AUTOMATICA } from "../src/domains/conciliacao/automation.js";
 // Comandos de conciliação executados exclusivamente sobre a fotografia
 // autoritativa do servidor. O navegador informa a intenção e os IDs; ele não
 // envia nem recompõe o blob financeiro inteiro.
 import {
   criarLancamentoPelaTransacao,
+  conciliarTransferenciaCaixaObra,
   desfazerConciliacao,
   marcarEstorno,
   marcarTransferenciaInterna,
@@ -14,10 +17,24 @@ import { aplicarRecebimentoMedicao, totalRecebidoMedicao } from "../src/domains/
 import { active } from "../src/domains/financeiro/ledger.js";
 import { activeCashAllocations, applyCashAllocation, reconciliationHold } from "../src/domains/conciliacao/cash-allocations.js";
 import { findReconciliationCategory } from "../src/domains/conciliacao/categories.js";
+import {editReconciliationClassification} from '../src/domains/conciliacao/classification-edit.js';
+import {confirmRentalReceipt} from './reconciliation-rental.js';
 import { isCompetenceInClosedPeriod, isDateInClosedPeriod } from "../src/domains/financeiro/workflows.js";
 import { saldoTituloFolha } from "../src/domains/conciliacao/payroll.js";
+import { EXISTING_MEASUREMENT_RECEIPT, needsMeasurementReceiptReview } from "../src/domains/financeiro/client-measurement-bank.js";
+import { D4_ACTION, isD4BankUnlinkRestricted, isD4Restricted } from "../src/domains/administracao/d4-action-restrictions.js";
+import { inspectCompanyExpenseDuplicates } from "../src/domains/conciliacao/company-expense-duplicates.js";
+import { eligiblePayrollAdvancesForDebit } from "../src/domains/rh/advance-commands.js";
+import {FUTURE_PAYMENT_DATE_ERROR,isFuturePaymentDate} from '../src/domains/financeiro/dates.js';
+
+import {createCompanyReceivable,settleCompanyReceivable} from './company-receivables.js';
 
 export const RECONCILIATION_COMMAND = Object.freeze({
+  CREATE_COMPANY_RECEIVABLE: 'CREATE_COMPANY_RECEIVABLE',
+  SETTLE_COMPANY_RECEIVABLE: 'SETTLE_COMPANY_RECEIVABLE',
+  EDIT_CLASSIFICATION: 'EDIT_CLASSIFICATION',
+  CONFIRM_RENTAL_RECEIPT: 'CONFIRM_RENTAL_RECEIPT',
+  LINK_RENTAL_COLLECTION: 'LINK_RENTAL_COLLECTION',
   AUTO_MATCH: "AUTO_MATCH",
   CONFIRM_RECEIPT: "CONFIRM_RECEIPT",
   CONFIRM_MANUAL_ENTRY: "CONFIRM_MANUAL_ENTRY",
@@ -27,6 +44,7 @@ export const RECONCILIATION_COMMAND = Object.freeze({
   CONFIRM_REVERSAL: "CONFIRM_REVERSAL",
   CONFIRM_ALLOCATION: "CONFIRM_ALLOCATION",
   REVERSE_RECONCILIATION: "REVERSE_RECONCILIATION",
+  REPAIR_COMPANY_EXPENSE_DUPLICATE: "REPAIR_COMPANY_EXPENSE_DUPLICATE",
   LINK_PARTIAL_CASH: "LINK_PARTIAL_CASH",
   REVERSE_PARTIAL_CASH: "REVERSE_PARTIAL_CASH",
 });
@@ -36,6 +54,29 @@ const positiveId = value => typeof value === "string" && value.trim().length > 0
 const text = value => String(value || "").trim().slice(0, 500);
 
 const invalid = (data, motivo) => ({ data, resumo: { ok:false, motivo } });
+
+export function isD4ReconciliationRestricted(data, command, actor) {
+  const {type,payload={}}=command;
+  const cmd=RECONCILIATION_COMMAND;
+  if(type===cmd.SETTLE_COMPANY_RECEIVABLE)return isD4Restricted(actor,D4_ACTION.REGISTER_RECEIPT);
+  if(type===cmd.CONFIRM_RECEIPT&&payload.targetType==='medicao')return isD4Restricted(actor,D4_ACTION.REGISTER_RECEIPT);
+  if(type===cmd.CONFIRM_PAYMENT&&payload.targetType==='nota')return isD4Restricted(actor,D4_ACTION.REGISTER_PAYMENT);
+  if(type===cmd.REVERSE_PARTIAL_CASH){
+    const link=activeCashAllocations(data).find(item=>item.id===payload.allocationId&&item.transactionId===payload.transactionId);
+    return isD4Restricted(actor,link?.sourceType==='medicao'?D4_ACTION.UNLINK_RECEIPT:
+      link?.sourceType==='nota_fiscal'?D4_ACTION.UNLINK_PAYMENT:undefined);
+  }
+  if([cmd.REVERSE_RECONCILIATION,cmd.REPAIR_COMPANY_EXPENSE_DUPLICATE].includes(type)){
+    return isD4BankUnlinkRestricted(actor,findTransaction(data,payload.transactionId));
+  }
+  if(type===cmd.AUTO_MATCH&&(
+    isD4Restricted(actor,D4_ACTION.REGISTER_RECEIPT)||isD4Restricted(actor,D4_ACTION.REGISTER_PAYMENT))){
+    const row=criarFilaAutomatica(data).find(item=>String(item.tr.id)===String(payload.transactionId));
+    const automatic=comandoAutomaticoSeguro(row);
+    return Boolean(automatic&&automatic.type!==cmd.AUTO_MATCH&&isD4ReconciliationRestricted(data,automatic,actor));
+  }
+  return false;
+}
 
 const mustBePending = (data, transactionId, sign) => {
   const transaction=findTransaction(data, transactionId);
@@ -79,13 +120,17 @@ const allocateTransaction = (data, transaction, payload, actor) => {
     const employee=(data.employees||[]).find(item=>String(item.id)===String(payload.worker.employeeId));
     if(!employee||!active(employee)||employee.active===false)return invalid(data,"Selecione um funcionário cadastrado e ativo para confirmar o pagamento.");
     if(isIncome||normalized.length!==1||normalized[0].destination!=="obra"||normalized[0].category!=="mao_obra")return invalid(data,"Para um funcionário, use um único pagamento de mão de obra ou vincule o título da folha com seu rateio original.");
+    const advanceId=String(payload.worker.advanceId||"");
+    const advance=advanceId&&eligiblePayrollAdvancesForDebit(data,employee.id,transaction).find(item=>item.id===advanceId);
+    if(advanceId&&!advance)return invalid(data,"O adiantamento não corresponde ao funcionário, à data e ao valor do débito ou já foi conciliado.");
     const relatedTitle=(data.titulosFolha||[]).find(title=>String(title.employeeId)===String(employee.id)&&active(title)
       &&(saldoTituloFolha(title)>0.01||String(title.competencia||title.periodoFim?.slice(0,7)||"")===competence));
-    if(relatedTitle)return invalid(data,"Já existe título de folha para este funcionário no período ou com saldo em aberto. Vincule o pagamento ao título da folha para não duplicar o custo no DRE.");
+    if(relatedTitle&&!advance)return invalid(data,"Já existe título de folha para este funcionário no período ou com saldo em aberto. Vincule o pagamento ao título da folha para não duplicar o custo no DRE.");
     // O ponto já reconheceu o salário. O cartão PIX registra apenas o caixa,
     // reutilizando a mutação de folha, inclusive antes do fechamento do título.
     const result=registrarPagamentoEConciliar(data,{transacaoId:transaction.id,tipo:"funcionario",entidadeId:employee.id,
-      valor:transactionAmount(transaction),dataPagamento:transaction.data,obraId:normalized[0].obraId,operador:actor});
+      valor:transactionAmount(transaction),dataPagamento:transaction.data,obraId:normalized[0].obraId,operador:actor,
+      ...(advance?{adiantamentoId:advance.id}:{})});
     if(!result.resumo.ok)return result;
     return {...result,data:{...result.data,transacoes:result.data.transacoes.map(item=>item.id===transaction.id?{...item,
       rateios:[{destino:"obra",obraId:normalized[0].obraId,categoria:"mao_obra",valor:transactionAmount(transaction),competencia:competence}],
@@ -94,6 +139,21 @@ const allocateTransaction = (data, transaction, payload, actor) => {
     }:item)}};
   }
   if(categories.some(category=>["cost","revenue"].includes(category.effect))&&isCompetenceInClosedPeriod(data,competence))return invalid(data,"A competência do lançamento está fechada. Reabra o período antes de conciliar.");
+  let reviewedExpenseIds=[];
+  if(!isIncome&&categories.some(category=>category.effect==="cost")){
+    const {blocked,candidates}=inspectCompanyExpenseDuplicates(data,transaction);
+    if(candidates.length&&actor.obraId){
+      return invalid(data,"Este movimento exige conferência pela equipe financeira com acesso geral à empresa.");
+    }
+    if(blocked)return invalid(data,"Este pagamento já está identificado em uma despesa da empresa. Confira o lançamento existente antes de conciliar.");
+    if(candidates.length){
+      const reviewed=new Set(Array.isArray(payload.duplicateReviewIds)?payload.duplicateReviewIds:[]);
+      if(reviewed.size!==candidates.length||candidates.some(({expense})=>!reviewed.has(expense.id))){
+        return invalid(data,"Confira os pagamentos existentes antes de registrar outra despesa. Vincule o original ou confirme que são pagamentos diferentes.");
+      }
+      reviewedExpenseIds=candidates.map(({expense})=>expense.id);
+    }
+  }
 
   const measurementId=String(payload.measurementId||"");
   const measurement=measurementId?(data.medicoes||[]).find(item=>String(item.id)===measurementId):null;
@@ -102,6 +162,7 @@ const allocateTransaction = (data, transaction, payload, actor) => {
   const measurementAmount=measurement?normalized.filter(item=>item.destination==="obra"&&item.obraId===String(measurement.obraId)).reduce((sum,item)=>sum+item.value,0):0;
   if(measurement&&(!isIncome||!active(measurement)))return invalid(data,"A medição deve estar ativa e receber uma entrada bancária.");
   if(measurement&&normalized.some(item=>item.destination==="obra"&&item.obraId===String(measurement.obraId)&&item.category!=="receita"))return invalid(data,"Use a categoria Recebimento de cliente a vincular para liquidar a medição existente sem reconhecer nova receita.");
+  if(measurement&&needsMeasurementReceiptReview(data,measurement,transaction.id))return invalid(data,EXISTING_MEASUREMENT_RECEIPT);
   if(measurement&&measurementAmount>Number(measurement.valorPrevisto||0)-totalRecebidoMedicao(measurement)+0.01)return invalid(data,"O recebimento supera o saldo da medição.");
 
   const newOtherExpenses=[];const newCompanyExpenses=[];const newReceipts=[];const generated=[];
@@ -146,13 +207,52 @@ const allocateTransaction = (data, transaction, payload, actor) => {
     statusAtualizadoEm:new Date().toISOString(),statusAtualizadoPorId:actor?.id||"",statusAtualizadoPor:actor?.nome||actor?.email||"Operador",
   }:item);
   const historico=[...(data.historicoConc||[]),{id:commandId("hist"),criadoEm:new Date().toISOString(),transacaoId:transaction.id,extratoId:transaction.extratoId,acao:"conciliada",statusAnterior:transaction.status,statusNovo:"conciliado",descricao:measurement?`Medição ${measurement.descricao||measurement.id} conciliada`:`${normalized.length} rateio(s) confirmado(s)`,valor:transaction.valor,operadorId:actor?.id||"",operador:actor?.nome||actor?.email||"Operador"}];
-  return {data:{...data,transacoes:transactions,medicoes,outrasDesp:[...(data.outrasDesp||[]),...newOtherExpenses],despesasEmpresa:[...(data.despesasEmpresa||[]),...newCompanyExpenses],payments:[...(data.payments||[]),...newReceipts],regrasConc:automaticRule?[...(data.regrasConc||[]),automaticRule]:(data.regrasConc||[]),historicoConc:historico},resumo:{ok:true,criados:generated,vinculo:measurement?{tipo:"medicao",id:measurement.id}:null}};
+  return {data:{...data,transacoes:transactions,medicoes,outrasDesp:[...(data.outrasDesp||[]),...newOtherExpenses],despesasEmpresa:[...(data.despesasEmpresa||[]),...newCompanyExpenses],payments:[...(data.payments||[]),...newReceipts],regrasConc:automaticRule?[...(data.regrasConc||[]),automaticRule]:(data.regrasConc||[]),historicoConc:historico},resumo:{ok:true,criados:generated,vinculo:measurement?{tipo:"medicao",id:measurement.id}:null,
+    ...(reviewedExpenseIds.length?{reviewedExpenseIds}:{}),
+  }};
 };
+
+function repairCompanyExpenseDuplicate(data, transaction, payload, actor) {
+  if(actor.role!=="admin"||actor.active===false||actor.obraId){
+    return invalid(data,"Somente administrador com acesso geral à empresa pode corrigir a duplicidade.");
+  }
+  const reason=text(payload.reason);
+  if(!reason)return invalid(data,"Informe o motivo da correção.");
+  const {generated,candidates,closed}=inspectCompanyExpenseDuplicates(data,transaction);
+  const target=candidates.find(({expense})=>expense.id===payload.targetId);
+  if(!generated||generated.id!==payload.generatedId||!target){
+    return invalid(data,"Os lançamentos mudaram ou não podem ser corrigidos por esta revisão. Confira novamente.");
+  }
+  if(closed||target.closed)return invalid(data,"A competência está fechada. Reabra o período antes de corrigir.");
+  const expenseIds=new Set([generated.id,target.expense.id]);
+  if(activeCashAllocations(data).some(link=>expenseIds.has(link.sourceId)||expenseIds.has(link.sourceSubId))){
+    return invalid(data,"Há vínculos parciais nesses lançamentos. Confira os vínculos no DRE antes de corrigir.");
+  }
+  const reversed=desfazerConciliacao(data,transaction.id,actor,reason);
+  if(!reversed.resumo.ok)return reversed;
+  const linked=vincularPagamentoExistente(reversed.data,{
+    transacaoId:transaction.id,tipo:"despesasEmpresa",entidadeId:target.expense.id,
+    pagamentoId:target.expense.id,operador:actor,observacao:reason,
+  });
+  if(!linked.resumo.ok)return invalid(data,linked.resumo.motivo);
+  return {
+    data:{...linked.data,transacoes:linked.data.transacoes.map(item=>
+      item.id===transaction.id?{...item,rateios:[]}:item)},
+    resumo:{...linked.resumo,generatedId:generated.id,targetId:target.expense.id},
+  };
+}
 
 export const applyReconciliationCommand = (data, command = {}, actor = {}) => {
   const payload=command.payload || {};
+  if(command.type===RECONCILIATION_COMMAND.CREATE_COMPANY_RECEIVABLE)return createCompanyReceivable(data,command,actor);
   const transactionId=String(payload.transactionId || "");
+  if((data.transacoes||[]).some(t=>t.importReversal&&[transactionId,payload.originalTransactionId,payload.counterpartyTransactionId].includes(String(t.id))))return invalid(data,'Movimento de importação revertida: somente consulta e auditoria.');
   if(!positiveId(transactionId))return invalid(data,"Identificador da transação inválido.");
+  const rentalUsesBank=id=>(data.rentalInvoiceReceipts||[]).some(receipt=>String(receipt.transactionId)===String(id)&&receipt.status!=='cancelled');
+  const rentalBridge=command.type===RECONCILIATION_COMMAND.CONFIRM_RENTAL_RECEIPT;
+  const rentalUndo=command.type===RECONCILIATION_COMMAND.REVERSE_RECONCILIATION&&['rentalInvoice','rentalInvoiceBatch'].includes(findTransaction(data,transactionId)?.vinculo?.tipo);
+  if((rentalUsesBank(transactionId)&&!rentalBridge&&!rentalUndo)||
+    [payload.originalTransactionId,payload.counterpartyTransactionId].filter(Boolean).some(rentalUsesBank))return invalid(data,'Este movimento já está registrado em uma locação. Vincule a fatura existente para não duplicar a receita.');
   const hold = reconciliationHold(findTransaction(data, transactionId));
   if(hold)return invalid(data,hold);
   if([RECONCILIATION_COMMAND.LINK_PARTIAL_CASH,RECONCILIATION_COMMAND.REVERSE_PARTIAL_CASH].includes(command.type)){
@@ -160,6 +260,19 @@ export const applyReconciliationCommand = (data, command = {}, actor = {}) => {
   }
   const partialLinks=activeCashAllocations(data);
   if(partialLinks.some(link=>link.transactionId===transactionId))return invalid(data,"Este movimento possui vínculos parciais. Desfaça os vínculos pelo gestor do DRE antes de reclassificá-lo.");
+  if(command.type===RECONCILIATION_COMMAND.SETTLE_COMPANY_RECEIVABLE){
+    const checked=mustBePending(data,transactionId,1);
+    return checked.error?invalid(data,checked.error):settleCompanyReceivable(data,checked.transaction,payload.titleId,actor,allocateTransaction);
+  }
+  if(command.type===RECONCILIATION_COMMAND.EDIT_CLASSIFICATION)return editReconciliationClassification(data,findTransaction(data,transactionId),payload,actor);
+  if(command.type===RECONCILIATION_COMMAND.LINK_RENTAL_COLLECTION){
+    return linkExistingRentalCollection(data,findTransaction(data,transactionId),payload,actor);
+  }
+  if(command.type===RECONCILIATION_COMMAND.CONFIRM_RENTAL_RECEIPT){
+    const checked=mustBePending(data,transactionId,1);
+    if(checked.error)return invalid(data,checked.error);
+    return confirmRentalReceipt(data,checked.transaction,payload,actor,command.idempotencyKey);
+  }
   if(command.type===RECONCILIATION_COMMAND.LINK_EXISTING_PAYMENT&&partialLinks.some(link=>[link.sourceId,link.sourceSubId].filter(Boolean).includes(String(payload.paymentId||payload.targetId))))return invalid(data,"O pagamento já possui vínculos parciais no DRE.");
   if(command.type===RECONCILIATION_COMMAND.CONFIRM_TRANSFER&&reconciliationHold(findTransaction(data,payload.counterpartyTransactionId)))return invalid(data,"A outra ponta está bloqueada para conferência da composição do aporte.");
   if(command.type===RECONCILIATION_COMMAND.CONFIRM_TRANSFER&&partialLinks.some(link=>link.transactionId===payload.counterpartyTransactionId))return invalid(data,"A outra ponta possui vínculos parciais no DRE.");
@@ -169,7 +282,8 @@ export const applyReconciliationCommand = (data, command = {}, actor = {}) => {
     const row=criarFilaAutomatica(data).find(item=>String(item.tr.id)===transactionId);
     const automatic=comandoAutomaticoSeguro(row);
     if(!automatic)return invalid(data,row?.motivo||"Movimento indisponível para conciliação automática.");
-    const result=applyReconciliationCommand(data,automatic,actor);
+    if(automatic.type===RECONCILIATION_COMMAND.CONFIRM_RENTAL_RECEIPT&&actor.obraId)return invalid(data,"O recebimento de locação exige acesso financeiro geral.");
+    const result=applyReconciliationCommand(data,{...automatic,idempotencyKey:command.idempotencyKey},actor);
     if(!result.resumo.ok)return result;
     const auditoria={regra:REGRA_AUTOMATICA,evidencias:row.analise.melhorCandidata.motivos,contraparte:row.analise.identidadeProvavel,executadaEm:new Date().toISOString()};
     return {...result,data:{...result.data,transacoes:result.data.transacoes.map(tr=>String(tr.id)===transactionId?{...tr,automacaoConciliacao:auditoria}:tr)},resumo:{...result.resumo,automatica:true,regra:REGRA_AUTOMATICA}};
@@ -204,6 +318,7 @@ export const applyReconciliationCommand = (data, command = {}, actor = {}) => {
     if(checked.error)return invalid(data,checked.error);
     if(!["nota","pedido","medicaoTerc","terceiro","funcionario","tituloFolha"].includes(payload.targetType))return invalid(data,"Origem de pagamento inválida.");
     if(!positiveId(payload.targetId))return invalid(data,"Selecione a obrigação a pagar.");
+    if(['nota','pedido'].includes(payload.targetType)&&isFuturePaymentDate(checked.transaction.data))return invalid(data,FUTURE_PAYMENT_DATE_ERROR);
     // Só usada por tipo==="terceiro" (o único destino sem obra própria já
     // cadastrada) - achado de 25/08/2026: sem isso, pagamento direto a
     // terceiro sem medição sempre caía como custo da empresa no DRE, mesmo
@@ -230,6 +345,10 @@ export const applyReconciliationCommand = (data, command = {}, actor = {}) => {
   if(command.type===RECONCILIATION_COMMAND.CONFIRM_TRANSFER){
     const origin=mustBePending(data,transactionId);
     if(origin.error)return invalid(data,origin.error);
+    if(payload.workCashObraId){
+      if(payload.counterpartyTransactionId||!positiveId(payload.workCashObraId))return invalid(data,"Selecione somente o caixa de destino ou origem.");
+      return conciliarTransferenciaCaixaObra(data,{transacaoId:transactionId,obraId:String(payload.workCashObraId),operador:actor});
+    }
     if(!positiveId(payload.counterpartyTransactionId))return invalid(data,"Selecione a outra ponta da transferência.");
     return marcarTransferenciaInterna(data,{transacaoOrigemId:transactionId,transacaoDestinoId:payload.counterpartyTransactionId,operador:actor});
   }
@@ -246,11 +365,17 @@ export const applyReconciliationCommand = (data, command = {}, actor = {}) => {
     return allocateTransaction(data,checked.transaction,payload,actor);
   }
 
+  if(command.type===RECONCILIATION_COMMAND.REPAIR_COMPANY_EXPENSE_DUPLICATE){
+    return repairCompanyExpenseDuplicate(data,findTransaction(data,transactionId),payload,actor);
+  }
+
   if(command.type===RECONCILIATION_COMMAND.REVERSE_RECONCILIATION){
     const transaction=findTransaction(data,transactionId);
     if(!transaction)return invalid(data,"Transação não encontrada.");
     const reason=text(payload.reason);
     if(!reason)return invalid(data,"Informe o motivo do estorno da conciliação.");
+    if(transaction.vinculo?.tipo==='rentalInvoiceBatch')return reverseRentalCollection(data,transaction,{...payload,reason},actor);
+    if(payload.expectedBatchVersion!==undefined)return invalid(data,'O vínculo das faturas mudou. Atualize a Conciliação.');
     return desfazerConciliacao(data,transactionId,actor,reason);
   }
 

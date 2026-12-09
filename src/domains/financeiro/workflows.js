@@ -118,12 +118,29 @@ export const createBillingFromTechnicalMeasurement = (data = {}, params = {}) =>
   };
 };
 
+// Conferir as duas origens antes de autorizar ou alterar qualquer vínculo.
+// A obra ausente exige correção na origem, sem atribuição implícita.
+export const thirdPartyInvoiceLinkWork = (data = {}, {medicaoTercId,notaFiscalId} = {}) => {
+  const measurement=(data.medicoesTerc||[]).find(item=>item.id===medicaoTercId);
+  const invoice=(data.notasFiscais||[]).find(item=>item.id===notaFiscalId);
+  const obraId=String(measurement?.obraId||'');
+  if(!measurement||!invoice)return {ok:false,error:'Medição ou nota fiscal não encontrada.'};
+  if(!obraId||String(invoice.obraId||'')!==obraId
+    ||(invoice.rateios||[]).some(row=>String(row.obraId||invoice.obraId)!==obraId)){
+    return {ok:false,error:'A nota fiscal e a medição precisam pertencer à mesma obra. Confira a obra e os rateios nos documentos de origem.'};
+  }
+  return {ok:true,obraId};
+};
+
 /** Vincula uma NF de terceiro à obrigação já reconhecida pela medição. */
 export const linkThirdPartyInvoice = (data = {}, { medicaoTercId, notaFiscalId } = {}) => {
+  const work=thirdPartyInvoiceLinkWork(data,{medicaoTercId,notaFiscalId});
+  if(!work.ok)return work;
   const measurement=(data.medicoesTerc||[]).find(item=>item.id===medicaoTercId&&!inactive(item));
   const invoice=(data.notasFiscais||[]).find(item=>item.id===notaFiscalId&&!inactive(item));
   if(!measurement||!invoice)return {ok:false,error:"Medição ou nota fiscal não encontrada."};
   if(invoice.medicaoTercId&&invoice.medicaoTercId!==measurement.id)return {ok:false,error:"A nota já está vinculada a outra medição."};
+  if(measurement.technicalRetention?.amountCents>0&&(invoice.pagamentos||[]).some(active))return {ok:false,error:'A nota já tem baixas. Concilie os pagamentos antes de vinculá-la à medição com garantia.'};
   if(Math.abs(toCents(measurement.total)-invoiceTotalCents(invoice))>1)return {
     ok:false,error:"O valor da nota não confere com a medição.",
     differenceCents:invoiceTotalCents(invoice)-toCents(measurement.total),
@@ -150,7 +167,7 @@ export const isCompetenceInClosedPeriod = (data = {}, competence = "") =>
  * mesma transação PostgreSQL; chamadas puras continuam úteis para prévia/teste.
  */
 export const createMonthlyClosingSnapshot = (data = {}, {
-  competencia, actor = {}, closedAt = "", supplementalEvents = [], canonicalDreSnapshot = null,
+  competencia, actor = {}, closedAt = "", supplementalEvents = [], canonicalDreSnapshot = null, closingLedger = null,
 } = {}) => {
   if(!/^\d{4}-\d{2}$/.test(String(competencia||"")))return {ok:false,error:"Competência inválida."};
   if((data.fechamentosFinanceiros||[]).some(item=>item.competencia===competencia&&item.status==="fechado")){
@@ -159,14 +176,14 @@ export const createMonthlyClosingSnapshot = (data = {}, {
   const startDate=`${competencia}-01`;
   const endDate=new Date(Number(competencia.slice(0,4)),Number(competencia.slice(5,7)),0)
     .toISOString().slice(0,10);
-  const ledger=buildFinancialLedger(data,{supplementalEvents});
+  const ledger=closingLedger||buildFinancialLedger(data,{supplementalEvents});
   const filters={startDate,endDate,competence:competencia};
   const dre=selectDRE(ledger,filters);
   const cash=selectCashFlow(ledger,{startDate,endDate});
   const receivable=selectAccountsReceivable(ledger,{asOfDate:endDate});
   const payable=selectAccountsPayable(ledger,{asOfDate:endDate});
   const commitments=selectCommitments(ledger,{asOfDate:endDate});
-  const conference=validateFinancialReconciliation(ledger,filters);
+  const conference=validateFinancialReconciliation(ledger,{...filters,closingThrough:endDate});
   if(!conference.ok)return {ok:false,error:"Existem pendências financeiras que impedem o fechamento.",conference};
   // A evidência do fechamento lista os eventos datados até o último dia da
   // competência (caixa e saldos "as of"). A DRE do mês é por competência e pode

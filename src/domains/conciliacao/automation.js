@@ -3,11 +3,32 @@ import { reconciliationHold, activeCashAllocations } from "./cash-allocations.js
 import { analisarMovimentoConciliacao, comandoConciliacaoAutomatica } from "./engine.js";
 import { criarIndicesFinanceiros } from "./selectors.js";
 import { criarRegistroIdentidades } from "./identity.js";
+import { eligiblePayrollAdvancesForDebit } from "../rh/advance-commands.js";
+import {hasOpenRentalInvoice,rentalInvoiceOpenCents} from "../equipamentos/rental-invoices.js";
 
 export const REGRA_AUTOMATICA = "pix-identidade-valor-referencia-v1";
-const tipos = new Set(["nota", "pedido", "medicaoTerc", "tituloFolha", "medicao", "entradaContrato", "pagamentoNota", "pagamentoPedido"]);
+const tipos = new Set(["nota", "pedido", "medicaoTerc", "tituloFolha", "medicao", "entradaContrato", "pagamentoNota", "pagamentoPedido","rentalInvoice"]);
 const targetKey = c => `${c.tipo}:${c.entidadeId}:${c.pagamentoId || ""}`;
 const bankIds = tr => ["fitid", "endToEndId", "txid"].filter(key => tr[key]).map(key => `${key}:${tr[key]}`);
+
+// A referência impressa na fatura pode vir no histórico do Pix. O CNPJ da
+// conta recebedora identifica a empresa e não distingue suas obras.
+function rentalAnalysis(data,tr,analysis){
+  if(!(tr.valor>0))return analysis;
+  const references=String(tr.descricao||'').toUpperCase().match(/[\p{L}\p{N}_-]+/gu)||[];
+  const numbers=new Set(references.filter(value=>/^LOC-\d{4}-(?:0[1-9]|1[0-2])-[A-Z0-9]+$/.test(value)));
+  if(!numbers.size)return analysis;
+  const invoices=(data.rentalInvoices||[]).filter(row=>numbers.has(String(row.number||'').toUpperCase()));
+  const invoice=invoices[0];
+  const competing=[analysis.melhorCandidata,...analysis.alternativas||[]].some(c=>c&&(c.podeVincular||c.podeRegistrarPagamento));
+  if(numbers.size!==1||invoices.length!==1||!hasOpenRentalInvoice(invoice)||competing||tr.obraId||
+    !invoice.competence||invoice.competence>String(tr.data||'').slice(0,7)||invoice.issueDate>tr.data){
+    return {...analysis,rentalReview:true};
+  }
+  return {...analysis,melhorCandidata:{tipo:'rentalInvoice',entidadeId:invoice.id,version:Number(invoice.version||0),
+    motivos:['Número completo da fatura no Pix'],podeRegistrarPagamento:true,
+    evidenciaAutomatica:{referenciaExata:true,valorExato:rentalInvoiceOpenCents(invoice)===Math.round(Number(tr.valor)*100)}}};
+}
 
 // Compartilhado pela tela e pelo servidor. Pontuação/nome isolados não autorizam baixa.
 export const classificarAutomacao = (tr, analysis, data) => {
@@ -18,7 +39,11 @@ export const classificarAutomacao = (tr, analysis, data) => {
   if (reconciliationHold(tr)) return result(reconciliationHold(tr));
   if (activeCashAllocations(data).some(link => String(link.transactionId) === String(tr.id))) return result("Movimento com vínculos parciais; complete a revisão no gestor de caixa.");
   if (identity.conflito) return result("Mais de um cadastro corresponde aos dados do extrato.");
+  if (analysis.rentalReview) return result("Confira a referência da locação e os títulos compatíveis.");
   if (!c || !tipos.has(c.tipo)) return result(identified ? "Pessoa identificada; falta um lançamento financeiro compatível." : "Não foi encontrada uma correspondência segura nos cadastros.");
+  if (c.tipo === "tituloFolha" && eligiblePayrollAdvancesForDebit(data,c.metadados?.payroll?.employeeId,tr).length) {
+    return result("O débito também pode corresponder a um adiantamento. Confira o comprovante e selecione a origem.");
+  }
   if (c.bloqueios?.length || c.alertas?.length) return result([...(c.bloqueios || []), ...(c.alertas || [])].join(" "));
   if ((data.rejeicoesConc || []).some(r => String(r.transacaoId) === String(tr.id) && r.candidatoTipo === c.tipo && String(r.candidatoId) === String(c.entidadeId))) return result("Esta sugestão já foi rejeitada; exige revisão.");
   if ((data.historicoConc || []).some(h => String(h.transacaoId) === String(tr.id) && /desfeit|desfeito|reabert/.test(h.acao))) return result("Movimento reaberto ou desfeito; exige revisão para não repetir a baixa.");
@@ -45,7 +70,7 @@ export const criarFilaAutomatica = (data, analyses) => {
   const registry = analyses ? null : criarRegistroIdentidades(data);
   const archived = new Set((data.extratos || []).filter(e => e.status === "arquivado").map(e => String(e.id)));
   const rows = (data.transacoes || []).filter(tr => tr.status === "pendente" && !archived.has(String(tr.extratoId || ""))).map(tr => {
-    const analise = analyses?.get(tr.id) || analisarMovimentoConciliacao(tr, data, { indices, registry });
+    const analise = rentalAnalysis(data,tr,analyses?.get(tr.id) || analisarMovimentoConciliacao(tr, data, { indices, registry }));
     return { tr, analise, ...classificarAutomacao(tr, analise, data) };
   });
   // Duas linhas disputando a mesma obrigação são ambas enviadas à revisão.
@@ -57,6 +82,9 @@ export const criarFilaAutomatica = (data, analyses) => {
 
 export const comandoAutomaticoSeguro = row => {
   if (!row?.automatica) return null;
+  const candidate=row.analise.melhorCandidata;
+  if(candidate?.tipo==='rentalInvoice')return {type:'CONFIRM_RENTAL_RECEIPT',payload:{
+    transactionId:row.tr.id,invoiceId:candidate.entidadeId,expectedInvoiceVersion:candidate.version}};
   const command = comandoConciliacaoAutomatica(row.analise);
   return command ? { ...command, payload: { ...command.payload, observacao: `Automática · ${REGRA_AUTOMATICA} · ${row.analise.melhorCandidata.motivos.join("; ")}` } } : null;
 };

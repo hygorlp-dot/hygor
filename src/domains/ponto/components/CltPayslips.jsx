@@ -1,6 +1,7 @@
+import {openReportPreview} from '../../../reports/report-preview.js';
 import {ChoiceControl} from '../../../design-system/primitives/ChoiceControl.jsx';
 import { sessionContext } from "../../../lib/session-context.js";
-import { useEffect,useState } from "react";
+import { useEffect,useRef,useState } from "react";
 import { Btn, Inp, Sel } from "../../../legacy/ui.jsx";
 import { fmt, uid } from "../../../legacy/format.js";
 import { OPERATIONAL_COMMAND } from "../../sync/operational-commands";
@@ -14,6 +15,11 @@ import {CltAttendanceImport} from './CltAttendanceImport.jsx';
 import {prepareMonthlyPayslip} from '../clt-preparation.js';
 import {CltClosingSummary} from './CltClosingSummary.jsx';
 import {readPayrollHandoff,PAYROLL_HANDOFF_KEY} from '../../rh/payroll-handoff.js';
+import { Button } from '../../../design-system/primitives/Button.jsx';
+import { ConfirmDialog } from '../../../design-system/patterns/ConfirmDialog.jsx';
+import { activeCltPayrollTitle } from '../payroll-closing.js';
+import { canManageCompanyPayroll } from '../permissions.js';
+import { saldoTituloFolha, totalLiquidadoFolha } from '../../conciliacao/payroll.js';
 
 export function CltPayslips({data,employees=data.employees||[],onDirtyChange,currentUser,dispatchCommand,showToast,year,month,initialSelection}) {
   const [entry]=useState(()=>{const handoff=initialSelection?{...initialSelection,mode:'clt'}:readPayrollHandoff();return handoff?.mode==='clt'&&employees.some(e=>String(e.id)===handoff.employeeId)?handoff:null;});
@@ -26,11 +32,16 @@ export function CltPayslips({data,employees=data.employees||[],onDirtyChange,cur
   const [status,setStatus]=useState(initialEmployee?.cltPayroll?.drafts?.[initialCompetence]?'Salvo':'Novo demonstrativo');
   useEffect(()=>{if(entry)sessionContext.removeItem(PAYROLL_HANDOFF_KEY);},[entry]);
   const [saving,setSaving]=useState(false);
+  const [cancelTitle,setCancelTitle]=useState(false);
+  const pendingTitle=useRef(new Map());
+  const runningTitle=useRef(false);
   const [dirty,setDirty]=useState(false);
   useEffect(()=>{onDirtyChange?.(dirty);},[dirty,onDirtyChange]);
   const [prepareTransport,setPrepareTransport]=useState(false);
   const [prepareAdvances,setPrepareAdvances]=useState(true);
   const employee=(data.employees||[]).find(e=>String(e.id)===employeeId);
+  const title=activeCltPayrollTitle(data,employeeId,competence);
+  const canManageTitle=canManageCompanyPayroll(currentUser)&&Boolean(dispatchCommand);
   const canEdit=["admin","rh"].includes(currentUser?.role);
   const load=(id,period)=>{
     if(dirty&&!window.confirm("Há alterações não salvas. Deseja descartá-las?"))return;
@@ -66,7 +77,34 @@ export function CltPayslips({data,employees=data.employees||[],onDirtyChange,cur
       setRevision(v=>v+1);setDraft(d=>({...d,advances:selected.map(a=>({id:a.id,amount:a.amount,date:a.date}))}));setDirty(false);setStatus("Salvo");showToast("Demonstrativo salvo. Pagamentos e DRE preservados.");
     }catch(error){setStatus("Falha ao salvar");showToast(error.message,"error");}finally{setSaving(false);}
   };
-  const print=html=>{const popup=window.open("","_blank");if(!popup){showToast("Permita abrir a janela do relatório.","error");return;}popup.document.write(html);popup.document.close();};
+  const print=html=>{try{openReportPreview(html);}catch(error){showToast(error.message,"error");}};
+  const sendTitleCommand=async(reason)=>{
+    if(!canManageTitle||runningTitle.current||dirty)return;
+    const cancelling=typeof reason==='string';
+    const scope=cancelling?title?.id:`${employeeId}:${competence}`;
+    if(!scope)return;
+    let command=pendingTitle.current.get(scope);
+    if(!command){
+      const key=uid();
+      command={
+        type:cancelling?OPERATIONAL_COMMAND.CLT_PAYROLL_TITLE_CANCELLED:OPERATIONAL_COMMAND.CLT_PAYROLL_TITLE_CREATED,
+        expectedVersion:Number((cancelling?title:employee)?.version||0),idempotencyKey:`holerite-titulo-${key}`,
+        payload:cancelling?{id:title.id,reason}:{id:`titulo-clt-${key}`,employeeId,competence},
+      };
+      pendingTitle.current.set(scope,command);
+    }
+    runningTitle.current=true;setSaving(true);
+    try{
+      const result=await dispatchCommand(()=>command);
+      if(!result?.ok){
+        if([400,403,409].includes(result?.status))pendingTitle.current.delete(scope);
+        throw Error(result?.reason||"O servidor não confirmou. Confira a folha antes de tentar novamente.");
+      }
+      pendingTitle.current.delete(scope);
+      showToast(cancelling?"Título CLT cancelado.":"Título CLT disponível no Financeiro.");
+    }catch(error){showToast(error.message,"error");}
+    finally{runningTitle.current=false;setSaving(false);}
+  };
   const number=(key,label)=><Inp key={key} label={label} type="number" disabled={!!draft.attendanceSource&&!draft.attendanceSource.manualReason&&ATTENDANCE_FIELDS.includes(key)} value={String(draft[key]??"")} onChange={v=>update(key,v)}/>;
   const toggle=(key,label)=><label className="clt-check"><ChoiceControl type="checkbox" checked={!!draft[key]} onChange={e=>update(key,e.target.checked)}/>{label}</label>;
   return <section className="clt-payslips" aria-label="Holerites CLT">
@@ -118,6 +156,16 @@ export function CltPayslips({data,employees=data.employees||[],onDirtyChange,cur
       <div className="clt-totals" aria-live="polite"><div>Proventos<strong>{fmt(calculation.gross)}</strong></div><div>Descontos<strong>{fmt(calculation.deductions)}</strong></div><div>Líquido a pagar<strong>{fmt(calculation.net)}</strong></div><div>FGTS do empregador<strong>{fmt(calculation.fgts)}</strong></div></div>
       {errors.length>0&&<div className="clt-issues" role="status"><p>Antes de exportar:</p><ul>{errors.map(error=><li key={error}>{error}</li>)}</ul></div>}
       <div className="clt-actions"><span role="status">{status}</span><Btn v="secondary" disabled={!canEdit||saving||!dirty} onClick={save}>{saving?"Salvando…":"Salvar demonstrativo"}</Btn><Btn disabled={errors.length>0||dirty||saving} onClick={()=>print(cltPayslipHtml({company:data.config,employee,draft,result:calculation}))}>Exportar holerite PDF</Btn></div>
+      <fieldset><legend>Título a pagar</legend>
+        {title?<p role="status">Líquido {fmt(title.liquido)} · saldo a pagar {fmt(saldoTituloFolha(title))}</p>
+          :<p>Depois de confirmar e salvar o demonstrativo, gere o título pelo líquido. A baixa é feita na Conciliação.</p>}
+        {canManageTitle&&(title
+          ? <Button variant="outline" disabled={saving||dirty||totalLiquidadoFolha(title)>0} onClick={()=>setCancelTitle(true)}>Cancelar título CLT</Button>
+          : <Button variant="outline" disabled={saving||dirty||errors.length>0||!(calculation.net>0)} onClick={()=>sendTitleCommand()}>Gerar título a pagar</Button>)}
+      </fieldset>
+      {cancelTitle&&<ConfirmDialog open onOpenChange={setCancelTitle} title="Cancelar título CLT"
+        description="O título sai de Contas a pagar e permanece no histórico da folha." confirmLabel="Confirmar cancelamento"
+        requireReason tone="danger" onConfirm={sendTitleCommand}/>}
       <details><summary>Recibos dos adiantamentos quinzenais registrados</summary><p>Gerar recibo não confirma pagamento. A declaração depende de assinatura ou comprovante bancário.</p>{advances.length?advances.map(a=><div className="clt-receipt" key={a.id}><span>{a.date} · {a.description} · {fmt(a.amount)}</span><Btn v="secondary" disabled={!data.config?.cnpj||!employee.cpf} onClick={()=>print(cltAdvanceHtml({company:data.config,employee,advance:a}))}>Recibo {a.date}</Btn></div>):<p>Nenhum adiantamento registrado.</p>}</details>
     </>}
   </section>;

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyOperationalCommand, OPERATIONAL_COMMAND } from "../sync/operational-commands.js";
 import { buildFinancialLedger, selectCashFlow, selectCommitments, selectDRE } from "../financeiro/ledger.js";
 import { statusPedido } from "./calculations.js";
+import { purchaseStockReceipts } from "./purchase-dossier-status.js";
 
 // Fluxo de uma compra de obra executado de ponta a ponta pelos redutores reais
 // (os mesmos do navegador e de api/data.js), sem mock de regra de negócio.
@@ -82,6 +83,20 @@ describe("fluxo de uma compra de obra: pedido -> recebimento -> nota -> DRE", ()
     const before = buildFinancialLedger(withOrder());
     const after = buildFinancialLedger(must(receive(withOrder(), 60, "b")));
     expect(after.events.map(event => event.id)).toEqual(before.events.map(event => event.id));
+  });
+
+  it("a ficha encontra a entrada canônica do recebimento pela origem e rejeita vínculos ambíguos", () => {
+    const data=must(receive(withOrder(),60,"conference"));
+    const [order]=data.pedidos;
+    const [item]=order.itens;
+    const [receipt]=item.recebimentos;
+    const [movement]=data.movEstoque;
+    const foreign={...movement,id:"foreign",obraId:"o-2"};
+    const reversed={...movement,id:"reversed",status:"estornado"};
+    const resolve=entries=>purchaseStockReceipts(entries,[order])(order,item,receipt);
+    expect(resolve([movement,foreign,reversed])).toMatchObject({id:"mv-conference",qtd:60,unidadeRef:"SC"});
+    expect(resolve([foreign,reversed])).toBeNull();
+    expect(resolve([movement,{...movement,id:"duplicate"}])).toBeNull();
   });
 
   it("pedido recebido por inteiro continua gravado como enviado; o status é derivado", () => {

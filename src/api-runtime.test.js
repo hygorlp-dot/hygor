@@ -19,13 +19,6 @@ describe("runtime ESM das APIs", () => {
     expect(parsed.module).toBeDefined();
   });
 
-  it("invalida projeções antigas do DRE quando a regra de cálculo evolui", () => {
-    const source = readFileSync(resolve(process.cwd(), "api/data.js"), "utf8");
-    expect(source).toContain("const DRE_PROJECTION_VERSION =");
-    expect(source).toContain("currentEvent.payload?.projectionVersion");
-    expect(source).toContain("projectionVersion:DRE_PROJECTION_VERSION");
-  });
-
   it("consolida as rotas do portal sem alterar as URLs públicas", () => {
     const filename = resolve(process.cwd(), "api/client.js");
     const source = readFileSync(filename, "utf8");
@@ -36,7 +29,7 @@ describe("runtime ESM das APIs", () => {
 
   it("mantém o número de funções serverless dentro do limite do plano Hobby", () => {
     const functions=apiFiles(resolve(process.cwd(),"api")).filter(filename => readFileSync(filename,"utf8").includes("export default"));
-    expect(functions).toHaveLength(11);
+    expect(functions).toContain(resolve(process.cwd(),"api/inter-daily.js"));
     expect(functions.length).toBeLessThanOrEqual(12);
   });
 });

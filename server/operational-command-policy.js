@@ -1,3 +1,9 @@
+import {canReadMovementDocument,canDocumentMovement,movementDocumentTransaction} from '../src/domains/conciliacao/movement-documents.js';
+import {canApprovePayableInvoice,canRecordPayable} from '../src/domains/financeiro/payable-access.js';
+import {canManageCompanyPayroll} from '../src/domains/ponto/permissions.js';
+import {contractCommandScope,RECORD_COMMAND_TYPES} from '../src/domains/comercial/contracts/record-commands.js';
+import {thirdPartyInvoiceLinkWork} from '../src/domains/financeiro/workflows.js';
+import {folderAccess} from '../src/domains/arquivos/access.js';
 import {ACCOUNTING_COMMAND_TYPES,canUseCompanyAccounting} from '../src/domains/financeiro/accounting-indicators.js';
 import {BASELINE_COMMAND,BASELINE_COMMAND_TYPES} from '../src/domains/planejamento/approved-baseline.js';
 import {closingCorrectionScope} from "../src/domains/financeiro/closing-correction.js";
@@ -99,8 +105,9 @@ import {
 } from "../src/domains/estoque/commands.js";
 
 import { ENGINEERING_COMMAND_TYPES } from "../src/domains/projetos/commands.js";
-import { FILE_COMMAND_TYPES } from "../src/domains/arquivos/commands.js";
+import { FILE_COMMAND_TYPES, FILE_BATCH_COMMAND } from "../src/domains/arquivos/commands.js";
 import { podeAcessarAba } from '../src/domains/administracao/abas-acesso.js';
+import { D4_ACTION, isD4Restricted } from '../src/domains/administracao/d4-action-restrictions.js';
 import { validateFileCabinetScope } from "./work-file-cabinet-policy.js";
 import { validateEngineeringScope } from "./engineering-project-policy.js";
 
@@ -154,6 +161,46 @@ const operationalCommandObraId=(data={},command={})=>{
 };
 
 export const validateOperationalCommandScope=({user={},data={},command={}}={})=>{
+  const payload=command.payload;
+  const profile=data.usuarios?.find(item=>item.id===user.id)||user;
+  if(command.type===OPERATIONAL_COMMAND.MOVEMENT_DOCUMENT_REGISTERED){
+    const transaction=movementDocumentTransaction(data,payload?.transactionId);
+    const allowed=canReadMovementDocument({...user,d4ActionRestrictions:profile.d4ActionRestrictions},payload?.kind)&&canDocumentMovement(transaction);
+    return allowed?{ok:true,obraId:'',scope:'company'}:{ok:false,error:'Seu perfil não pode registrar documentos neste movimento.'};
+  }
+  if(command.type===OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_RECEIPTS_CHANGED&&Array.isArray(payload?.changes)&&
+    payload.changes.some(change=>isD4Restricted(profile,change?.action==='receive'?D4_ACTION.REGISTER_RECEIPT:
+      change?.action==='reverse_all'?D4_ACTION.REVERSE_RECEIPT:undefined))){
+    return {ok:false,error:'Seu perfil possui restrição para alterar este recebimento.'};
+  }
+  const invoiceAction=command.type===OPERATIONAL_COMMAND.INVOICE_APPROVED?D4_ACTION.APPROVE_INVOICE:
+    payload?.targetType==='nota'&&command.type===OPERATIONAL_COMMAND.PAYABLE_PAYMENT_RECORDED?D4_ACTION.REGISTER_PAYMENT:
+    payload?.targetType==='nota'&&command.type===OPERATIONAL_COMMAND.PAYABLE_PAYMENT_REVERSED?D4_ACTION.REVERSE_PAYMENT:undefined;
+  if(isD4Restricted(profile,invoiceAction))return {ok:false,error:'Seu perfil possui restrição para esta ação na nota fiscal.'};
+  if(command.type===OPERATIONAL_COMMAND.THIRD_PARTY_INVOICE_LINKED){
+    const work=thirdPartyInvoiceLinkWork(data,{medicaoTercId:command.payload?.measurementId,notaFiscalId:command.payload?.invoiceId});
+    if(!work.ok)return work;
+    if(user.active===false||(user.obraId&&String(user.obraId)!==work.obraId))return {ok:false,error:'Esta obra não está disponível no seu escopo operacional.'};
+  }
+  if(command.type===OPERATIONAL_COMMAND.BANK_IMPORT_REVERSED)return user.active!==false&&user.role==='admin'&&!user.obraId&&podeAcessarAba(user,'conc')?{ok:true,obraId:'',scope:'company'}:{ok:false,error:'A reversão bancária exige administrador sem restrição de obra e acesso à Conciliação.'};
+  if(['GARANTIA_TERCEIRO_DEFINIDA','GARANTIA_TERCEIRO_LIBERADA','GARANTIA_TERCEIRO_PAGA'].includes(command.type)){
+    const obraId=thirdPartyCommandObraId(data,command);
+    return user.active!==false&&['admin','financeiro'].includes(user.role)&&(podeAcessarAba(user,'fin')||podeAcessarAba(user,'terc'))&&Boolean(obraId)&&(!user.obraId||String(user.obraId)===obraId)?{ok:true,obraId,scope:'work'}:{ok:false,error:'Seu perfil não pode operar a garantia desta obra.'};
+  }
+  if(RECORD_COMMAND_TYPES.has(command.type)){
+    if(!podeAcessarAba(user,'com_deals')&&!podeAcessarAba(user,'com_contratos'))return {ok:false,error:'Seu perfil não possui acesso aos contratos comerciais.'};
+    const access=contractCommandScope(data,command,user);
+    if(!access.ok)return {ok:false,error:access.reason};
+    const current=(data.commercialContractRecords||[]).find(r=>r.id===command.payload?.id);
+    const workId=command.payload?.record?.obraId||current?.obraId||'';
+    const refs=[...(command.payload?.files||[]),...(command.payload?.signed?[command.payload.signed]:[])];
+    for(const ref of refs){
+      const cabinet=(data.workFileCabinets||[]).find(c=>c.obraId===workId&&(c.documents||[]).some(d=>d.id===ref.documentId&&(d.revisions||[]).some(r=>r.id===ref.revisionId)));
+      const document=cabinet?.documents.find(d=>d.id===ref.documentId);
+      if(!cabinet||document.deletedAt||document.trash||!folderAccess(cabinet,document.folderId,user))return {ok:false,error:'Documento indisponível ou fora do seu acesso nos Arquivos da obra.'};
+    }
+    return access;
+  }
   if(ACCOUNTING_COMMAND_TYPES.has(command.type))return canUseCompanyAccounting(user)&&podeAcessarAba(user,'fin')?{ok:true,scope:'company',obraId:''}:{ok:false,error:'A base contábil da empresa exige administrador ou financeiro com acesso geral, sem vínculo restrito a uma obra.'};
   if(BASELINE_COMMAND_TYPES.has(command.type)){
     const obraId=String(command.payload?.obraId||'');
@@ -167,8 +214,38 @@ export const validateOperationalCommandScope=({user={},data={},command={}}={})=>
   }
   if(ENGINEERING_COMMAND_TYPES.has(command.type))return validateEngineeringScope({user,data,command});
   if(FILE_COMMAND_TYPES.has(command.type))return validateFileCabinetScope({user,data,command});
+  if(command.type===OPERATIONAL_COMMAND.FIELD_REPORT_CHANGED&&Object.hasOwn(command.payload||{},"pendingSuggestion")&&!podeAcessarAba(user,"rdo")){
+    return {ok:false,error:"Seu perfil não possui acesso ao Diário de Obra."};
+  }
+  if(command.type===OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_RECEIPTS_CHANGED&&!podeAcessarAba(user,"medicoes")){
+    return {ok:false,error:"Seu perfil não tem acesso a Medições a faturar."};
+  }
   const obraId=operationalCommandObraId(data,command);
+  if(command.type===OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_DISCOUNT_REVISED){
+    return user.active!==false&&['admin','financeiro'].includes(user.role)&&podeAcessarAba(user,'equip_fin')&&Boolean(obraId)
+      &&(user.role==='admin'||!user.obraId||String(user.obraId)===obraId)
+      ?{ok:true,obraId,scope:'work'}:{ok:false,error:'Seu perfil não pode revisar o desconto desta fatura.'};
+  }
+  if(command.type===OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_RECEIPTS_CHANGED&&user.obraId&&user.role!=="admin"){
+    const ids=new Set((data.medicoes||[]).filter(item=>String(item.obraId)===String(user.obraId)).map(item=>item.id));
+    const changes=command.payload?.changes;
+    if(!Array.isArray(changes)||changes.some(change=>!ids.has(change?.measurementId))){
+      return {ok:false,error:"Há parcelas fora do seu escopo de obra."};
+    }
+  }
+  if(command.type===OPERATIONAL_COMMAND.PAYABLE_PAYMENT_RECORDED&&
+    !canRecordPayable(user,command.payload?.targetType,obraId)){
+    return {ok:false,error:"Seu perfil não pode registrar pagamentos desta obrigação."};
+  }
+  if(command.type===OPERATIONAL_COMMAND.PAYABLE_PAYMENT_REVERSED&&command.payload?.targetType==="nota"&&
+    !canRecordPayable(user,"nota",obraId)){
+    return {ok:false,error:"Seu perfil não pode estornar pagamentos desta nota."};
+  }
+  if(command.type===OPERATIONAL_COMMAND.INVOICE_APPROVED&&!canApprovePayableInvoice(user,obraId)){
+    return {ok:false,error:"Seu perfil não pode aprovar esta nota fiscal."};
+  }
   if(COST_CONTROL_COMMAND_TYPES.has(command.type)){
+    if(command.type===OPERATIONAL_COMMAND.SERVICE_COMMITMENT_LINK_SAVED&&(user.active===false||!podeAcessarAba(user,'fin')))return {ok:false,error:'Seu perfil não pode vincular compromissos à previsão.'};
     const allowed=['admin','financeiro'].includes(user.role)&&(user.role==='admin'||!user.obraId||String(user.obraId)===obraId);
     return allowed&&Boolean(obraId)&&Boolean((data.obras||[]).find(w=>w.id===obraId))?{ok:true,obraId,scope:'work'}:{ok:false,error:'Seu perfil não pode revisar custos desta obra.'};
   }
@@ -182,15 +259,29 @@ export const validateOperationalCommandScope=({user={},data={},command={}}={})=>
       ?{ok:true,obraId:"",scope:"company"}
       :{ok:false,error:"Somente o administrador pode iniciar a migração do cadastro físico de equipamentos."};
   }
+  if(command.type===OPERATIONAL_COMMAND.BANK_STATEMENT_ACCOUNT_LINKED){
+    return user?.role==="admin"&&!user.obraId&&user.active!==false&&podeAcessarAba(user,"conc")
+      ?{ok:true,obraId:"",scope:"company"}
+      :{ok:false,error:"Seu perfil não pode associar extratos a contas da empresa."};
+  }
   if(BANK_TRANSACTION_COMMAND_TYPES.has(command.type)){
     return ["admin","financeiro"].includes(user?.role)
       ?{ok:true,obraId:"",scope:"company"}
       :{ok:false,error:"Seu perfil não pode alterar transações bancárias da empresa."};
   }
+  if(command.type===OPERATIONAL_COMMAND.PROJECT_EXPENSE_DUE_DATE_SET){
+    const allowed=user.active!==false&&["admin","financeiro"].includes(user.role)&&podeAcessarAba(user,"fin")&&
+      (!user.obraId||String(user.obraId)===obraId)&&(data.obras||[]).some(work=>String(work.id)===obraId);
+    return allowed?{ok:true,obraId,scope:"work"}:{ok:false,error:"Seu perfil não pode alterar o vencimento desta despesa."};
+  }
   if(COMPANY_EXPENSE_COMMAND_TYPES.has(command.type)){
     return ["admin","financeiro"].includes(user?.role)
       ?{ok:true,obraId:"",scope:"company"}
       :{ok:false,error:"Seu perfil não pode alterar despesas corporativas."};
+  }
+  if(EXPENSE_COMMAND_TYPES.has(command.type)&&user?.role==="compras"&&
+    (user.active===false||!podeAcessarAba(user,"dre")||!(data.obras||[]).some(work=>String(work.id)===obraId))){
+    return {ok:false,error:"Suprimentos precisa de acesso ao DRE por obra para alterar esta despesa."};
   }
   if(COMPANY_CONFIG_COMMAND_TYPES.has(command.type)){
     return user?.role==="admin"
@@ -245,9 +336,9 @@ export const validateOperationalCommandScope=({user={},data={},command={}}={})=>
   // Fechar/reabrir a quinzena cria e cancela obrigações de toda a empresa
   // (um título por funcionário, rateado entre obras): escopo corporativo.
   if(PAYROLL_CLOSING_COMMAND_TYPES.has(command.type)){
-    return ["admin","rh"].includes(user?.role)
+    return canManageCompanyPayroll(user)
       ?{ok:true,obraId:"",scope:"company"}
-      :{ok:false,error:"Somente administrador ou RH pode fechar ou reabrir a quinzena da folha."};
+      :{ok:false,error:"Para alterar títulos da folha, é preciso acesso à Folha da empresa inteira."};
   }
   if(PATRIMONY_COMMAND_TYPES.has(command.type)){
     const roleAllowed=["admin","financeiro","compras"].includes(user?.role);
@@ -273,3 +364,11 @@ export const validateOperationalCommandScope=({user={},data={},command={}}={})=>
     : user?.role==="admin"||!user?.obraId||String(user.obraId)===obraId;
   return allowed?{ok:true,obraId}:{ok:false,error:"Esta obra não está disponível no seu escopo operacional."};
 };
+
+// Compatibility for batches already uploaded by an open pre-fix browser.
+// Only the exact historical UUID format is canonicalized; other keys retain validation.
+export function operationalIdempotencyKey(command){
+  const key=String(command?.idempotencyKey||'');
+  return command?.type===FILE_BATCH_COMMAND&&/^files-batch:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key)
+    ?key.replace('files-batch:','files-batch-'):key;
+}

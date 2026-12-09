@@ -41,11 +41,13 @@ test("concilia casos únicos e mantém dúvidas visíveis, inclusive no mobile",
   await sidebar.locator(".nav-item").filter({ hasText: /^Conciliação$/ }).click();
   await expect(page.getByText("Pix sem identificação", { exact: true })).toBeVisible();
   await expect.poll(() => state.transacoes[0].status).toBe("conciliado");
+  await page.getByText("Consultas e automação",{exact:true}).click();
   await expect(page.getByRole("button", {name:"Tentar novamente as falhas"})).toBeVisible();
   expect(commands).toHaveLength(2);
   await page.getByRole("button", {name:"Tentar novamente as falhas"}).click();
   await expect.poll(() => state.transacoes[2].status).toBe("conciliado");
   expect(commands).toHaveLength(3);
+  await page.getByText("Consultas e automação",{exact:true}).click();
   expect(commands[0].type).toBe("AUTO_MATCH");
   expect(state.transacoes[1].status).toBe("pendente");
   await page.getByRole("button",{name:"Comparar e buscar",exact:true}).click();
@@ -58,6 +60,7 @@ test("concilia casos únicos e mantém dúvidas visíveis, inclusive no mobile",
   await page.getByRole("button",{name:"Fechar comparação",exact:true}).click();
   await page.getByRole("button", { name: /^Identificados/ }).click();
   await expect(page.getByText("Conciliada automaticamente", { exact: true })).toHaveCount(2);
+  await page.getByText("Consultas e automação",{exact:true}).click();
   await page.getByRole("button", { name: "Pausar automação" }).click();
   await expect(page.getByText("Conciliação automática pausada", { exact: true })).toBeVisible();
   await page.screenshot({ path: "test-results/conciliacao-desktop.png", fullPage: true });
@@ -156,11 +159,15 @@ test("filtros preservam seleção e a revisão só avança após vínculo integr
     return route.fulfill({json:{ok:true,accessToken:"qa",refreshToken:"qa",usuario:profile,data:state,updatedAt:new Date().toISOString()}});
   });
   await page.goto("/",{waitUntil:"domcontentloaded"});await page.locator("#login-email").fill(profile.email);await page.locator("#login-senha").fill("isolated");await page.getByRole("button",{name:/Acessar central/}).click();
-  const sidebar=page.locator(".arcd-sidebar");await sidebar.locator(".nav-grp-hd").filter({hasText:/^Financeiro/}).click();await sidebar.locator(".nav-item").filter({hasText:/^Conciliação$/}).click();
+  await expect(page.getByRole("button",{name:"Ajuda",exact:true})).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await page.getByRole("textbox",{name:"Buscar no ERP",exact:true}).fill("Conciliação");
+  await page.getByRole("button",{name:"Tela Conciliação abrir tela",exact:true}).click();
   await page.locator(".reconciliation-row").filter({hasText:"Primeiro depósito para revisar"}).getByRole("button",{name:"Comparar e buscar",exact:true}).click();
   const panel=page.getByRole("region",{name:"Comparar e resolver movimento",exact:true});
   const search=panel.getByRole("region",{name:"Buscar lançamentos existentes",exact:true});
   await search.getByText("Filtrar lançamentos existentes",{exact:true}).click();
+  await expect(search.getByRole("combobox",{name:"Obra",exact:true})).toHaveAttribute("data-mrc-control","true");
   await search.getByLabel("Obra",{exact:true}).selectOption("a");await search.getByLabel("Data inicial",{exact:true}).fill("2026-10-19");
   await search.getByRole("checkbox").check();
   await search.getByLabel("Obra",{exact:true}).selectOption("b");

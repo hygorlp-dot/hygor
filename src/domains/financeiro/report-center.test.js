@@ -43,6 +43,23 @@ it('posição usa pagamentos até a referência; vencidos incluem saldos parciai
  expect(report({kind:'due',includeUndated:true,direction:'out'}).summary.outgoing).toBe(8500);
  expect(report({kind:'due',direction:'out'}).undated).toBe(1);
 });
+it('exporta retenção pela nota de origem sem atribuir fornecedor, vencimento ou conta',()=>{
+ const source={...data,medicoes:[],notasFiscais:[{
+  ...data.notasFiscais[0],valorLiquido:95,retencoes:{iss:5},
+  pagamentos:[{id:'quitacao',valor:95,data:'2026-10-20',transacaoId:'tx'}],transacaoId:'tx',
+ }]};
+ const ledger=buildFinancialLedger(source);
+ const result=buildFinancialReport(source,{ledger,extra:[]},{...filters,kind:'due',includeUndated:true});
+ expect(result.summary.outgoing).toBe(500);
+ expect(result.entries).toMatchObject([{
+  sourceType:'retencao_nota',sourceId:'nf',documentNumber:'123',description:'Retenções da NF 123',
+  categoryLabel:'Retenções de notas fiscais',counterparty:'',dueDate:'',accountId:'',
+  invoices:[{id:'nf'}],
+ }]);
+ const csv=reportCsv(result);
+ expect(csv).toContain('Retenções da NF 123');
+ expect(csv).not.toContain('Loja Alfa');
+});
 it('exporta resumo e todos os detalhes do mesmo recorte, com base e busca explícitas',()=>{
  const selected=report({query:'Loja Alfa',group:'category'}),sheets=financialReportSheets(selected);
  expect(sheets.Lançamentos).toHaveLength(selected.entries.length+1);

@@ -1,10 +1,13 @@
 // Somente linguagem compartilhada. Textos de negócio pertencem ao módulo.
 // Preserve chaves; ao mudar um rótulo operacional, revise ajuda e manual.
 export const UI_TEXT = Object.freeze({
+  navigation:Object.freeze({skipToContent:"Ir para o conteúdo principal"}),
+  companyScope:Object.freeze({label:"Empresa",switching:"Trocando empresa…"}),
   actions:Object.freeze({retrySave:"Tentar salvar novamente",confirm:"Confirmar",cancel:"Cancelar",previous:"Anterior",next:"Próxima"}),
-  feedback:Object.freeze({recordUnavailable:"Registro indisponível",loading:"Carregando",loadingDescription:"Aguarde enquanto os dados são preparados."}),
+  columns:Object.freeze({title:'Colunas',fields:'Campos visíveis',description:'Campos obrigatórios permanecem marcados. Ocultar não altera registros nem totais.',session:'Sem gravação neste navegador. As escolhas valem apenas nesta sessão.',reset:'Restaurar colunas padrão',done:'Concluir'}),
+  feedback:Object.freeze({refreshFailure:({offline=false,protectedEdit=false}={})=>`${offline?"Sem conexão. Reconecte-se e tente atualizar novamente.":"Não foi possível atualizar. Tente novamente."} ${protectedEdit?"A edição protegida foi mantida.":"Os dados exibidos foram mantidos."}`,recordUnavailable:"Registro indisponível",workUnavailable:"Nenhuma obra disponível",loading:"Carregando"}),
   confirmation:Object.freeze({reason:"Motivo",reasonRequired:"Informe o motivo para continuar."}),
-  pagination:Object.freeze({label:"Paginação",page:(current,total)=>`Página ${current} de ${total}`}),
+  pagination:Object.freeze({label:"Paginação",page:(current,total)=>`Página ${current} de ${total}`,results:label=>`Resultados de ${label}`,range:(start,end,count,label)=>`${start}–${end} de ${count} ${label}`,empty:label=>`Nenhum resultado em ${label}`}),
 });
 
 const inteiro = new Intl.NumberFormat("pt-BR", {maximumFractionDigits:0});
@@ -14,4 +17,13 @@ const inteiro = new Intl.NumberFormat("pt-BR", {maximumFractionDigits:0});
 export const contar = (quantidade, singular, plural) => {
   const n = Number(quantidade) || 0;
   return `${inteiro.format(n)} ${Math.abs(n) === 1 ? singular : plural}`;
+};
+
+const umaCasa = new Intl.NumberFormat("pt-BR", {maximumFractionDigits:1});
+
+// Para quantidades fracionadas (dias com meio período): "10,5 dias", "1 dia", "0,5 dia".
+// Recebe o NÚMERO, nunca um texto já formatado ("10,5" vira NaN). Singular só para 0,5 e 1.
+export const contarDecimal = (quantidade, singular, plural) => {
+  const n = Number(quantidade) || 0;
+  return `${umaCasa.format(n)} ${Math.abs(n) > 0 && Math.abs(n) <= 1 ? singular : plural}`;
 };

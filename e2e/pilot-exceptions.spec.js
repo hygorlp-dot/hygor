@@ -1,16 +1,23 @@
 import {applyOperationalCommand} from '../src/domains/sync/operational-commands.js';
 import {test,expect} from '@playwright/test';
 import {data as fixture,profile} from '../scripts/fixtures/workflow-priorities-data.mjs';
-async function enter(page,tab,{many=false,readonly=false,reject=0}={}){
+async function enter(page,tab,{many=false,readonly=false,reject=0,withheldCent=false}={}){
  const account={...profile,...(readonly?{role:"visualizador",accessTabs:["home","cmp","fin"]}:{})};
  let data=structuredClone(fixture),writes=[],errors=[];data.usuarios=[account];data.condominios=[];data.orcamentos=[];
  const a=data.obras[0].id,b=data.obras[1].id;data.obras[0].name='Obra Alfa P2';data.obras[1].name='Obra Beta P2';
  const request=data.solicitacoesCompra[0];data.solicitacoesCompra=[{...request,id:'req-a',numero:'SC-A',obraId:a,status:'enviada',necessidade:'2026-10-30',itens:[{...request.itens[0],descricaoRef:'Cimento Alfa'}]},{...request,id:'req-b',numero:'SC-B',obraId:b,status:'enviada',necessidade:'2026-11-04',itens:[{...request.itens[0],descricaoRef:'Cimento Beta'}]}];data.cotacoes=[];data.pedidos=[{...data.pedidos[0],id:'order-a',numero:'PC-A',obraId:a,status:'enviado'}];
  if(many)for(let i=3;i<30;i++)data.solicitacoesCompra.push({...data.solicitacoesCompra[0],id:`req-${i}`,numero:`SC-${i}`});
- data.pedidos[0].itens[0]={...data.pedidos[0].itens[0],qtd:10,qtdRecebida:2,precoUnit:25};data.pedidos[0].pagamentos=[{id:'old',valor:20,tipo:'adiantamento',data:'2026-10-20',origem:'empresa'}];
+ const receiptItem=data.pedidos[0].itens[0];
+ const receiptUnit=data.materiais.find(material=>material.id===receiptItem.materialId).unidade;
+ Object.assign(receiptItem,{qtd:10,qtdRecebida:2,precoUnit:25,unidadeRef:receiptUnit,unidadeCompra:receiptUnit,fatorConversao:1});
+ data.pedidos[0].pagamentos=[{id:'old',valor:20,tipo:'adiantamento',data:'2026-10-20',origem:'empresa'}];
  const dates=['2026-10-31','2026-11-01','2026-11-02','2026-11-08','2026-11-09',''];
  data.notasFiscais=dates.map((vencimento,i)=>({id:`nf-p2-${i}`,obraId:a,numero:`NF-P2-${i}`,status:'aprovada',emissao:'2026-10-01',valorBruto:100,vencimento,pagamentos:i===0?[{id:'partial',data:'2026-10-20',valor:30}]:[]}));
  data.notasFiscais[0].pedidoId='order-a';
+ if(withheldCent)Object.assign(data.notasFiscais[0],{
+  status:'paga',valorLiquido:95,retencoes:{iss:5},
+  pagamentos:[{id:'partial-withholding',data:'2026-10-20',valor:94.99,origem:'empresa'}],
+ });
  data.medicoes=dates.map((dataVencimento,i)=>({id:`med-p2-${i}`,obraId:a,descricao:`Cliente P2 ${i}`,dataEmissao:'2026-10-01',dataVencimento,valorPrevisto:200,recebimentos:[]}));
  for(const key of ['outrasDesp','despesasEmpresa','medicoesTerc','titulosFolha','payments','rescisoes','caixaObra'])data[key]=[];
  await page.clock.setFixedTime(new Date('2026-11-01T15:00:00Z'));await page.addInitScript(({id,tab})=>sessionStorage.setItem(`arcd-section:${id}`,tab),{id:profile.id,tab});
@@ -42,8 +49,32 @@ test('Parciais: pedido, pagamento antecipado e saldo financeiro ficam explícito
 test('Recebimento: resposta perdida e nova tentativa geram uma única entrada parcial',async({page},info)=>{
  const app=await enter(page,'cmp',{reject:503});await page.getByRole('button',{name:'Receber materiais · PC-A',exact:true}).click();const modal=page.getByRole('dialog').last(),input=modal.getByLabel(/Chegou agora/).first();await input.fill('3');await modal.getByRole('button',{name:'Dar entrada no estoque',exact:true}).click();await expect(modal).toContainText('Sem confirmação do servidor');await expect(input).toBeDisabled();await capture(page,info,'recebimento-sem-confirmacao.png');await modal.getByRole('button',{name:'Dar entrada no estoque',exact:true}).click();await expect(modal).toHaveCount(0);expect(app.writes).toHaveLength(2);expect(app.writes[1]).toEqual(app.writes[0]);expect(app.getData().pedidos[0].itens[0].qtdRecebida).toBe(5);expect(app.getData().movEstoque.filter(x=>x.pedidoId==='order-a')).toHaveLength(1);app.check();
 });
+test('Obras: Chegou reaproveita o recebimento confirmado quando a resposta se perde', async ({ page }) => {
+ const app = await enter(page, 'obras', { reject: 503 });
+ await page.getByRole('heading', { name: 'Obra Alfa P2', exact: true }).first().click();
+ const work = page.locator('.work-detail-workspace');
+ await work.getByRole('button', { name: 'Chegou', exact: true }).first().click();
+ const dialog = page.getByRole('dialog', { name: 'Confirmar chegada - pedido PC-A' });
+ const quantity = dialog.getByRole('spinbutton', { name: /Chegou agora/ });
+ const submit = dialog.getByRole('button', { name: 'Dar entrada no estoque' });
+ await quantity.fill('3');
+ await submit.click();
+ await expect(dialog.getByRole('alert')).toContainText(/resposta se perdeu|Sem confirmação/);
+ await expect(quantity).toHaveValue('3');
+ await expect(quantity).toBeDisabled();
+ await submit.click();
+ await expect(dialog).toBeHidden();
+ expect(app.writes).toHaveLength(2);
+ expect(app.writes[1]).toEqual(app.writes[0]);
+ const state = app.getData();
+ expect(state.pedidos.find(order => order.id === 'order-a').itens[0].qtdRecebida).toBe(5);
+ expect(state.movEstoque.filter(entry => entry.pedidoId === 'order-a')).toHaveLength(1);
+ await expect(work).toBeVisible();
+ app.check();
+});
+
 test('Pagamento: adiantamento e recuperação da resposta não duplicam a baixa',async({page},info)=>{
- const app=await enter(page,'cmp',{reject:503});if(page.viewportSize().width<768)await page.getByRole('combobox',{name:'Fluxo de compras',exact:true}).selectOption('financeiro');else await page.getByRole('button',{name:'Pagamentos',exact:true}).click();await page.getByRole('button',{name:'Registrar pagamento',exact:true}).first().click();const modal=page.getByRole('dialog').last();await modal.getByRole('button',{name:'Ajuda',exact:true}).click();await expect(page.getByRole('complementary',{name:'Central de ajuda'})).toContainText('Compras · Registrar pagamento');await page.keyboard.press('Escape');await modal.getByLabel('Valor pago *',{exact:true}).fill('100');await expect(modal).toContainText('Este valor será registrado como adiantamento');await modal.getByLabel('Motivo do adiantamento (recomendado)',{exact:true}).fill('Sinal para reservar material');await modal.getByRole('button',{name:'Registrar pagamento',exact:true}).click();await page.keyboard.press('Escape');await expect(modal).toBeVisible();await expect(modal).toContainText('Sem confirmação do servidor');await expect(modal.getByLabel('Valor pago *',{exact:true})).toBeDisabled();await capture(page,info,'pagamento-sem-confirmacao.png');await modal.getByRole('button',{name:'Registrar pagamento',exact:true}).click();await expect(modal).toHaveCount(0);expect(app.writes).toHaveLength(2);expect(app.writes[1]).toEqual(app.writes[0]);expect(app.getData().pedidos[0].pagamentos).toHaveLength(2);expect(app.getData().pedidos[0].pagamentos.at(-1).tipo).toBe('adiantamento');app.check();
+ const app=await enter(page,'cmp',{reject:503});if(page.viewportSize().width<768)await page.getByRole('combobox',{name:'Fluxo de compras',exact:true}).selectOption('financeiro');else await page.getByRole('button',{name:/^Pagamentos(?: \d+)?$/}).click();await page.getByRole('button',{name:'Registrar pagamento',exact:true}).first().click();const modal=page.getByRole('dialog').last();await modal.getByRole('button',{name:'Ajuda',exact:true}).click();await expect(page.getByRole('complementary',{name:'Central de ajuda'})).toContainText('Compras · Registrar pagamento');await page.keyboard.press('Escape');await modal.getByLabel('Valor pago *',{exact:true}).fill('100');await expect(modal).toContainText('Este valor será registrado como adiantamento');await modal.getByLabel('Motivo do adiantamento (recomendado)',{exact:true}).fill('Sinal para reservar material');await modal.getByRole('button',{name:'Registrar pagamento',exact:true}).click();await page.keyboard.press('Escape');await expect(modal).toBeVisible();await expect(modal).toContainText('Sem confirmação do servidor');await expect(modal.getByLabel('Valor pago *',{exact:true})).toBeDisabled();await capture(page,info,'pagamento-sem-confirmacao.png');await modal.getByRole('button',{name:'Registrar pagamento',exact:true}).click();await expect(modal).toHaveCount(0);expect(app.writes).toHaveLength(2);expect(app.writes[1]).toEqual(app.writes[0]);expect(app.getData().pedidos[0].pagamentos).toHaveLength(2);expect(app.getData().pedidos[0].pagamentos.at(-1).tipo).toBe('adiantamento');app.check();
 });
 for(const status of [401,403,409])test(`Rejeição ${status}: mantém quantidades e permite revisão`,async({page})=>{
  const app=await enter(page,'cmp',{reject:status});await page.getByRole('button',{name:'Receber materiais · PC-A',exact:true}).click();const modal=page.getByRole('dialog').last(),input=modal.getByLabel(/Chegou agora/).first();await input.fill('3');await modal.getByRole('button',{name:'Dar entrada no estoque',exact:true}).click();await expect(modal).toContainText(status===401?'Sua sessão expirou':status===409?'O pedido foi alterado':'Seu acesso foi revogado');await expect(input).toHaveValue('3');await expect(input).toBeEnabled();expect(app.getData().pedidos[0].itens[0].qtdRecebida).toBe(2);app.check();
@@ -57,6 +88,38 @@ test('Financeiro restrito: valor original, liquidado e saldo sem ação operacio
 });
 
 test('Financeiro: resposta perdida preserva a operação e a próxima confirmação não duplica pagamento',async({page},info)=>{
- const app=await enter(page,'fin',{reject:503});if(page.viewportSize().width<768)await page.getByRole('combobox',{name:'Áreas do financeiro',exact:true}).selectOption('pagamentos');else await page.getByRole('navigation',{name:'Áreas do financeiro'}).getByRole('button',{name:'Pagamentos',exact:true}).click();
+ const app=await enter(page,'fin',{reject:503});if(page.viewportSize().width<768)await page.getByRole('combobox',{name:'Áreas do financeiro',exact:true}).selectOption('pagamentos');else await page.getByRole('navigation',{name:'Áreas do financeiro'}).getByRole('button',{name:/^Pagamentos(?: \d+)?$/}).click();
  await page.getByLabel('Pesquisar pagamentos',{exact:true}).fill('NF-P2-0');await page.locator('.payment-workspace article').getByRole('button',{name:'Registrar pagamento',exact:true}).click();const modal=page.getByRole('dialog').last();await expect(modal).toContainText('Há pagamento no pedido ainda sem vínculo');await modal.getByLabel('Valor pago *',{exact:true}).fill('10');await modal.getByRole('button',{name:'Registrar pagamento',exact:true}).click();await page.keyboard.press('Escape');await expect(modal).toBeVisible();await expect(modal).toContainText('Sem confirmação do servidor');await expect(modal.getByLabel('Valor pago *',{exact:true})).toBeDisabled();await capture(page,info,'financeiro-reenvio.png');await modal.getByRole('button',{name:'Registrar pagamento',exact:true}).click();await expect(modal).toHaveCount(0);expect(app.writes).toHaveLength(2);expect(app.writes[1]).toEqual(app.writes[0]);expect(app.getData().notasFiscais[0].pagamentos).toHaveLength(2);app.check();
+});
+
+test('Financeiro: último centavo de nota retida permanece na fila e pode ser pago',async({page})=>{
+ const app=await enter(page,'fin',{withheldCent:true});
+ const openPayments=async()=>{
+  if(page.viewportSize().width<768)await page.getByRole('combobox',{name:'Áreas do financeiro',exact:true}).selectOption('pagamentos');
+  else await page.getByRole('navigation',{name:'Áreas do financeiro'}).getByRole('button',{name:/^Pagamentos(?: \d+)?$/}).click();
+  await page.getByLabel('Pesquisar pagamentos',{exact:true}).fill('NF-P2-0');
+ };
+ await openPayments();
+ const card=page.locator('.payment-workspace article').filter({hasText:'NF-P2-0'});
+ await expect(card).toContainText('R$ 0,01');
+ await card.getByRole('button',{name:'Registrar pagamento',exact:true}).click();
+ const modal=page.getByRole('dialog').last(),value=modal.getByLabel('Valor pago *',{exact:true});
+ await expect(value).toHaveValue('0.01');
+ await value.fill('0.02');
+ await modal.getByRole('button',{name:'Registrar pagamento',exact:true}).click();
+ await expect(modal.getByRole('alert')).toContainText('O pagamento supera o saldo da obrigação.');
+ expect(app.writes).toHaveLength(0);
+ await value.fill('0.01');
+ await modal.getByRole('button',{name:'Registrar pagamento',exact:true}).click();
+ await expect(modal).toHaveCount(0);
+ const note=app.getData().notasFiscais[0];
+ expect(note.status).toBe('paga');
+ expect(note.pagamentos.at(-1).valor).toBe(0.01);
+ expect(app.writes).toHaveLength(1);
+ await page.reload();
+ await openPayments();
+ await expect(card.getByText('Paga',{exact:true})).toBeVisible();
+ await expect(card.getByRole('button',{name:'Registrar pagamento',exact:true})).toHaveCount(0);
+ expect(app.writes).toHaveLength(1);
+ app.check();
 });

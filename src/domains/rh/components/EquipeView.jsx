@@ -1,8 +1,12 @@
+import {buildEmployeeDirectory,EMPLOYEE_STATUS_LABELS as lifecycleLabel} from '../employee-directory.js';
+import {EmployeeDirectory,EmployeeDirectoryDetails} from './EmployeeDirectory.jsx';
+import { contar } from "../../../design-system/copy.js";
 import {Badge as StatusBadge} from '../../../design-system/primitives/Badge.jsx';
 import {sessionContext} from '../../../lib/session-context.js';
-import {SelectControl} from '../../../design-system/primitives/Select.jsx';
-import {Button as StandardButton} from '../../../components/ui/button.jsx';
-import {RecordAction} from '../../../design-system/primitives/RecordAction.jsx';
+import {useRecordPage} from '../../../design-system/data/useRecordPage.js';
+import {useWorkspaceState,useWorkspaceScroll} from '../../../features/workflow/workspace-session.jsx';
+import {useWorkflow} from '../../../features/workflow/WorkflowNavigation.jsx';
+import {podeAcessarAba} from '../../administracao/abas-acesso.js';
 import { PageHeader } from "../../../design-system/patterns/PageHeader";
 import { laborArea } from "../labor-area.js";
 import WorkScheduleFields from "./WorkScheduleFields.jsx";
@@ -16,13 +20,12 @@ import "../../ponto-eletronico/components/conferencia-batidas.css";
 
 import { useEffect, useRef, useState } from "react";
 import { useBreakpoint } from "../../../hooks/useBreakpoint";
-import {Badge, Btn, Divider, Ic, Inp, Modal, Sel} from "../../../legacy/ui.jsx";
+import {Badge, Btn, Ic, Inp, Modal, Sel} from "../../../legacy/ui.jsx";
 import {C, TYPO} from "../../../legacy/palette.js";
 import {fmt, fmtDate, fmtDateFull, today, uid} from "../../../legacy/format.js";
 import {gerarFichaFuncionarioPDF} from "../../../reports/legacy-standard.js";
 import { overdue } from "../../seguranca/calculations";
 import { WORKER_TRAINING_TYPES } from "../../seguranca/constants";
-import { employeeComplianceStatus } from "../compliance";
 import { OPERATIONAL_COMMAND } from "../../sync/operational-commands";
 import { buildAdvanceInstallments } from "../advance-commands";
 import {employeeEditDraft} from '../employee-edit-draft.js';
@@ -78,6 +81,8 @@ const RESCISSION_TYPE_TO_DISMISSAL = {
 };
 
 function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, currentUser=null, onTab=null }) {
+  const {navigate}=useWorkflow();
+  useWorkspaceScroll('equipe',obraIdFixo);
   const { formGrid } = useBreakpoint();
   const podeGerenciarEquipe=["admin","rh"].includes(currentUser?.role);
   const emptyEmp = {
@@ -113,10 +118,12 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
   const [modal, setModal] = useState(false);
   const [advModal, setAdvModal] = useState(null);
   const [form, setForm] = useState(emptyEmp);
-  const [search, setSearch] = useState("");
-  const [filterObra, setFilterObra] = useState(obraIdFixo||"all");
-  const [statusFilter, setStatusFilter] = useState("ativo");
-  const [expandedId, setExpandedId] = useState(null);
+  const [search, setSearch] = useWorkspaceState('equipe','search','',obraIdFixo);
+  const [filterObra, setFilterObra] = useWorkspaceState('equipe','work',obraIdFixo||'all',obraIdFixo);
+  const [statusFilter, setStatusFilter] = useWorkspaceState('equipe','status','ativo',obraIdFixo);
+  const [pendingFilter,setPendingFilter]=useWorkspaceState('equipe','pending','all',obraIdFixo);
+  const [modeFilter,setModeFilter]=useWorkspaceState('equipe','mode','all',obraIdFixo);
+  const [expandedId, setExpandedId] = useWorkspaceState('equipe','selectedEmployee',null,obraIdFixo);
   const [dismissalModal, setDismissalModal] = useState(null);
   const [dismissalForm, setDismissalForm] = useState({ endDate:today(), reason:"demissao_sem_justa_causa", notes:"" });
   const [archiveModal, setArchiveModal] = useState(null);
@@ -258,7 +265,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
           terminationRegisteredAt:new Date().toISOString(),
         }},
       };
-    });
+    },{isolateEquipmentFailure:true});
     setPendingAction("");
     if(!result?.ok){showToast(result?.reason||"O desligamento não foi confirmado pelo servidor.","error");return;}
     setDismissalModal(null);
@@ -357,7 +364,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
     }
     setAdvModal(null);
     setAdvForm({amount:"",description:"",date:today(),installmentCount:"1",frequency:"quinzenal",firstDueDate:today()});
-    showToast(`Adiantamento registrado em ${installmentCount} parcela(s).`);
+    showToast(`Adiantamento registrado em ${contar(installmentCount,"parcela","parcelas")}.`);
   };
 
   const removeAdv = advance => { setAdvCancelModal(advance); setAdvCancelReason(""); };
@@ -382,128 +389,29 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
     showToast("Adiantamento cancelado e preservado para auditoria.");
   };
 
-  const lifecycleOf=e=>employeeLifecycleStatus(e,today());
-  const list = data.employees
-    .filter(e => statusFilter === "todos" || lifecycleOf(e) === statusFilter)
-    .filter(e => filterObra === "all"
-      || (filterObra==="__administrativo__"&&laborArea(e)==="central")
-      || (filterObra==="__sem_obra__"&&!e.obra&&laborArea(e)!=="central")
-      || e.obra === filterObra || e.lastObra === filterObra)
-    .filter(e => [e.name, e.role, e.cpf, e.phone].join(" ").toLowerCase().includes(search.toLowerCase()))
-    .sort((a, b) => a.name.localeCompare(b.name));
-  const ativos = data.employees.filter(e=>lifecycleOf(e)==="ativo");
-  const semObra = ativos.filter(e=>!e.obra&&laborArea(e)!=="central").length;
-  const lifecycleCounts=(data.employees||[]).reduce((acc,e)=>({...acc,[lifecycleOf(e)]:(acc[lifecycleOf(e)]||0)+1}),{});
-  const clearFilters=()=>{setSearch("");setFilterObra(obraIdFixo||"all");setStatusFilter("ativo");};
-  const lifecycleLabel={ativo:"Ativo",desligamento_agendado:"Desligamento agendado",desligado:"Desligado",arquivado:"Arquivado"};
-  const lifecycleColor={ativo:C.green,desligamento_agendado:C.orange,desligado:C.muted,arquivado:C.red};
+  const directory=buildEmployeeDirectory(data,{asOf:today(),canReadPay:podeGerenciarEquipe,search,work:filterObra,status:statusFilter,pending:pendingFilter,mode:modeFilter});
+  const teamPage=useRecordPage('equipe',directory.rows,JSON.stringify([search,filterObra,statusFilter,pendingFilter,modeFilter]),obraIdFixo);
+  const clearFilters=()=>{setSearch("");setFilterObra(obraIdFixo||"all");setStatusFilter("ativo");setPendingFilter('all');setModeFilter('all');};
+  const directoryFilter=(key,value)=>({search:setSearch,work:setFilterObra,status:setStatusFilter,pending:setPendingFilter,mode:setModeFilter}[key]?.(value));
+  const directoryEmployee=directory.all.find(row=>row.employee.id===expandedId);
 
   return (
     <div className="anim people-workspace" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
       <PageHeader headingLevel={obraIdFixo?2:1} className="workspace-header"
         title="Equipes"
-        description="Pessoas, lotação e dados trabalhistas em uma visão única."
+        description="Confira vínculos, remuneração, lotação e pendências antes de agir."
         primaryAction={podeGerenciarEquipe?<Btn onClick={() => { setForm({ ...emptyEmp, obra: obraIdFixo||data.obras[0]?.id || "" }); setFormErrors({}); setModal(true); }}><Ic n="plus" /> Cadastrar funcionário</Btn>:null}
       />
 
-      <label className="team-status-select">Situação da equipe<SelectControl value={statusFilter} onChange={event=>setStatusFilter(event.target.value)}>{[["ativo","Ativos"],["desligamento_agendado","Agendados"],["desligado","Desligados"],["arquivado","Arquivados"],["todos","Todas as situações"]].map(([v,l])=><option key={v} value={v}>{l} · {v==="todos"?(data.employees||[]).length:lifecycleCounts[v]||0}</option>)}</SelectControl></label>
-      <div className="team-summary" aria-label="Resumo e filtros por situação">
-        {[
-          ["ativo","Ativos",lifecycleCounts.ativo||0],
-          ["desligamento_agendado","Agendados",lifecycleCounts.desligamento_agendado||0],
-          ["desligado","Desligados",lifecycleCounts.desligado||0],
-          ["arquivado","Arquivados",lifecycleCounts.arquivado||0],
-          ["todos","Todas as situações",(data.employees||[]).length],
-        ].map(([value,label,count])=><StandardButton variant="secondary" key={value} type="button" className={`team-summary__item${statusFilter===value?" is-active":""}`} onClick={()=>setStatusFilter(value)} aria-pressed={statusFilter===value}><span>{label}</span><strong>{count}</strong></StandardButton>)}
-        <StandardButton variant="secondary" type="button" className={`team-summary__item${filterObra==="__sem_obra__"?" is-active":""}`} onClick={()=>{setFilterObra("__sem_obra__");setStatusFilter("ativo");}} aria-pressed={filterObra==="__sem_obra__"}><span>Sem lotação</span><strong>{semObra}</strong></StandardButton>
-      </div>
-
-      <div className="team-toolbar">
-        <Inp label="Pesquisar na equipe" value={search} onChange={setSearch} placeholder="Nome, função, CPF ou telefone" />
-        {obraIdFixo?<Inp label="Lotação" value={data.obras.find(o=>o.id===obraIdFixo)?.name||"Obra atual"} onChange={()=>{}} disabled/>:<Sel label="Filtrar por lotação" value={filterObra} onChange={setFilterObra} options={[{v:"all",l:"Todas as lotações"},{v:"__administrativo__",l:"Administração Central"},{v:"__sem_obra__",l:"Sem lotação"},...data.obras.map(o=>({v:o.id,l:o.name}))]} />}
-      </div>
-
-      <div className="team-list-head" aria-hidden="true"><span>Funcionário</span><span>Função</span><span>Lotação</span><span>Pendências</span><span>Situação</span><span>Ações</span></div>
-      {list.length === 0 && <div className="team-empty"><strong>{(data.employees||[]).length?"Nenhum resultado com estes filtros.":"Nenhum funcionário cadastrado."}</strong><p>{(data.employees||[]).length?"Limpe os filtros ou selecione outra situação.":podeGerenciarEquipe?"Cadastre o primeiro funcionário para iniciar a gestão da equipe.":"O RH pode cadastrar a equipe desta obra."}</p>{(data.employees||[]).length?<Btn v="ghost" onClick={clearFilters}>Limpar filtros</Btn>:podeGerenciarEquipe&&<Btn onClick={()=>{setForm({...emptyEmp,obra:obraIdFixo||data.obras[0]?.id||""});setModal(true);}}>Cadastrar funcionário</Btn>}</div>}
-
-      {list.map(e => {
-        const advs = empAdvances(e.id);
-        const totalAdv = advs.filter(advanceActive).reduce((s, a) => s + Number(a.amount || 0), 0);
-        const compliance = employeeComplianceStatus(e, today());
-        const exp = expandedId === e.id;
-        const lifecycle=lifecycleOf(e);
-        const detailId=`employee-detail-${e.id}`;
-        return (
-          <article key={e.id} className={`team-row team-row--${lifecycle}`}>
-            <div className="team-row__main">
-              <RecordAction type="button" className="team-row__employee" onClick={()=>podeGerenciarEquipe?openEmployee(e):gerarFichaFuncionarioPDF(data,e,showToast)} aria-label={`Abrir ficha de ${e.name}`}>
-                <span className="team-row__initials">{e.name.split(/\s+/).slice(0,2).map(n=>n[0]).join("").toUpperCase()}</span><span><strong>{e.name}</strong><small>{podeGerenciarEquipe?`${fmt(e.dailyRate)}/dia`:"Dados trabalhistas restritos"}</small></span>
-              </RecordAction>
-              <span className="team-row__cell" data-label="Função">{e.role||"Não informada"}</span>
-              <span className="team-row__cell" data-label="Lotação">{laborArea(e)==="central"?"Administração Central":(e.obra?obraName(e.obra):"Sem lotação")}</span>
-              <span className="team-row__cell" data-label="Pendências">
-                <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)",alignItems:"flex-start"}}>
-                  {totalAdv>0&&<Badge color={C.red}>Adiant. {fmt(totalAdv)}</Badge>}
-                  {compliance.expired.length>0&&<Badge color={C.orange}>{compliance.expired.length===1?"1 doc. vencido":`${compliance.expired.length} docs. vencidos`}</Badge>}
-                  {totalAdv<=0&&compliance.expired.length===0&&<span className="team-row__none">Nenhuma</span>}
-                </div>
-              </span>
-              <span className="team-row__cell" data-label="Situação"><Badge color={lifecycleColor[lifecycle]}>{lifecycleLabel[lifecycle]}</Badge></span>
-              <div className="team-row__actions">
-                {podeGerenciarEquipe&&lifecycle==='ativo'&&<Btn v="danger" size="sm" disabled={!!pendingAction} onClick={()=>archiveEmp(e.id)}>Desligar</Btn>}
-                {podeGerenciarEquipe&&lifecycle==='desligamento_agendado'&&<Btn v="warning" size="sm" disabled={!!pendingAction} onClick={()=>archiveEmp(e.id)}>Rever saída</Btn>}
-                {podeGerenciarEquipe&&lifecycle==='desligado'&&<Btn v="secondary" size="sm" onClick={()=>openEmployee(e)}>Ver saída</Btn>}
-                <Btn v="ghost" size="sm" onClick={()=>setExpandedId(exp?null:e.id)} aria-expanded={exp} aria-controls={detailId}>Detalhes <Ic n={exp?'chevUp':'chevron'} s={13}/></Btn>
-              </div>
-            </div>
-
-            {exp && (
-              <div id={detailId} className="team-row__detail">
-                <div className="team-detail-grid">
-                  <p style={{ color: "var(--arcd-text-muted)", fontSize: "var(--arcd-type-body)" }}>CPF: {e.cpf || "-"}</p>
-                  <p style={{ color: "var(--arcd-text-muted)", fontSize: "var(--arcd-type-body)" }}>Telefone: {e.phone || "-"}</p>
-                  <p style={{ color: "var(--arcd-text-muted)", fontSize: "var(--arcd-type-body)" }}>PIX: {e.pixKey || "-"}</p>
-                  <p style={{ color: "var(--arcd-text-muted)", fontSize: "var(--arcd-type-body)" }}>Admissão: {fmtDateFull(e.startDate)}</p>
-                  {e.endDate && <p style={{ color: lifecycle==="desligamento_agendado"?"var(--arcd-warning-text)":"var(--arcd-danger-text)", fontSize: "var(--arcd-type-body)" }}>Último dia trabalhado: {fmtDateFull(e.endDate)}</p>}
-                  {e.terminationReason&&<p style={{color:"var(--arcd-text-muted)",fontSize:"var(--arcd-type-body)"}}>Tipo: {e.terminationReason}</p>}
-                  {e.terminationNotes&&<p style={{color:"var(--arcd-text-muted)",fontSize:"var(--arcd-type-body)"}}>Observações: {e.terminationNotes}</p>}
-                  {e.terminationRegisteredBy&&<p style={{color:"var(--arcd-text-muted)",fontSize:"var(--arcd-type-body)"}}>Registrado por: {e.terminationRegisteredBy}</p>}
-                  {e.examExpiresAt&&<p style={{color:overdue(e.examExpiresAt,today())?"var(--arcd-danger-text)":"var(--arcd-text-muted)",fontSize:"var(--arcd-type-body)"}}>ASO (exame ocupacional): {fmtDateFull(e.examExpiresAt)}{overdue(e.examExpiresAt,today())?" · vencido":""}</p>}
-                  {WORKER_TRAINING_TYPES.filter(t=>e.trainings?.[t.key]?.expiresAt).map(t=>(
-                    <p key={t.key} style={{color:overdue(e.trainings[t.key].expiresAt,today())?"var(--arcd-danger-text)":"var(--arcd-text-muted)",fontSize:"var(--arcd-type-body)"}}>{t.label}: {fmtDateFull(e.trainings[t.key].expiresAt)}{overdue(e.trainings[t.key].expiresAt,today())?" · vencido":""}</p>
-                  ))}
-                </div>
-
-                {podeGerenciarEquipe&&<div className="team-detail-actions">
-                  {e.obra && lifecycle==="ativo" && <Btn v="ghost" size="sm" onClick={() => setUnlinkModal(e)}><Ic n="x" /> Desvincular da obra</Btn>}
-                  {["desligado","desligamento_agendado"].includes(lifecycle)&&<Btn v="success" size="sm" loading={pendingAction===`reactivate-${e.id}`} onClick={()=>reactivateEmp(e)}><Ic n="refresh"/> Reativar</Btn>}
-                  {lifecycle!=="arquivado"&&<Btn v="danger" size="sm" onClick={() => {setArchiveModal(e);setArchiveReason("");}}><Ic n="trash" /> Arquivar cadastro</Btn>}
-                </div>}
-
-                <Divider />
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "var(--arcd-space-2)" }}>
-                  <p style={{ color: "var(--arcd-action-primary)", fontFamily:"var(--arcd-font-sans)", fontWeight:"var(--arcd-font-weight-semibold)", textTransform: "uppercase" }}>Adiantamentos</p>
-                  {podeGerenciarEquipe&&<Btn v="warning" size="sm" onClick={() => setAdvModal(e.id)}><Ic n="plus" /> Novo</Btn>}
-                </div>
-                {advs.length === 0 && <p style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)" }}>Nenhum adiantamento.</p>}
-                {advs.map(a => (
-                  <div key={a.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid var(--arcd-border-default)", padding: "var(--arcd-space-2) var(--arcd-space-0)",opacity:advanceActive(a)?1:.55 }}>
-                    <div>
-                      <p style={{ fontWeight:"var(--arcd-font-weight-semibold)", fontSize: "var(--arcd-type-body)" }}>{a.description}</p>
-                      <p style={{ color: "var(--arcd-text-secondary)", fontSize:"var(--arcd-type-label)" }}>{fmtDateFull(a.date)} · {a.installmentCount||1}x {a.frequency==="mensal"?"mensal":"quinzenal"}{!advanceActive(a)?" · cancelado":""}</p>
-                      {advanceActive(a)&&(a.installments||[]).length>0&&<p style={{color:"var(--arcd-text-muted)",fontSize:"var(--arcd-type-label)",marginTop:"var(--arcd-space-half)"}}>{a.installments.map(item=>`${item.number}ª ${fmt(item.amount)} em ${fmtDate(item.dueDate)}`).join(" · ")}</p>}
-                    </div>
-                    <div style={{ display: "flex", gap: "var(--arcd-space-2)", alignItems: "center" }}>
-                      <span style={{ color: "var(--arcd-danger-text)", fontWeight:"var(--arcd-font-weight-semibold)" }}>{fmt(a.amount)}</span>
-                      {podeGerenciarEquipe&&advanceActive(a)&&<Btn v="danger" size="sm" ariaLabel={`Cancelar adiantamento ${a.description}`} title={`Cancelar adiantamento ${a.description}`} onClick={() => removeAdv(a)}><Ic n="trash" /></Btn>}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </article>
-        );
-      })}
+      <EmployeeDirectory directory={directory} pagination={teamPage} works={data.obras||[]}
+        filters={{search,work:filterObra,status:statusFilter,pending:pendingFilter,mode:modeFilter}} onFilter={directoryFilter} onClear={clearFilters}
+        canManage={podeGerenciarEquipe} workLocked={obraIdFixo} pendingAction={pendingAction} headingLevel={obraIdFixo?3:2}
+        onOpen={employee=>podeGerenciarEquipe?openEmployee(employee):gerarFichaFuncionarioPDF(data,employee,showToast)}
+        onDismiss={archiveEmp} selectedId={expandedId} onDetails={setExpandedId}/>
+      {expandedId&&<EmployeeDirectoryDetails row={directoryEmployee} data={data} advances={podeGerenciarEquipe?empAdvances(expandedId):[]} canManage={podeGerenciarEquipe} pendingAction={pendingAction}
+        onBank={navigate&&podeAcessarAba(currentUser,'conc')?payment=>navigate('conc',{}, {action:'review-financial-origin',record:{transactionIds:[payment.transactionId],accountId:(data.transacoes||[]).find(item=>String(item.id)===String(payment.transactionId))?.contaBancariaId||'',label:`Pagamento de ${directoryEmployee?.employee.name||'funcionário'}`}}):undefined}
+        onClose={()=>setExpandedId(null)} onOpen={openEmployee} onPdf={employee=>gerarFichaFuncionarioPDF(data,employee,showToast)} onDismiss={archiveEmp}
+        onArchive={employee=>{setArchiveModal(employee);setArchiveReason("");}} onReactivate={reactivateEmp} onUnlink={setUnlinkModal} onAdvance={setAdvModal} onCancelAdvance={removeAdv}/>}
 
       {modal && (
         <Modal title={form.id ? "Editar funcionário" : "Novo funcionário"} onClose={() => {if(!savingEmployee)setModal(false);}} wide panelClass="employee-edit-modal" footer={<><p className="employee-edit-feedback" role={employeeSaveError?'alert':'status'}>{employeeSaveError||(savingEmployee?'Salvando funcionário…':'')}</p><div className="employee-edit-actions"><Btn v="ghost" disabled={savingEmployee} onClick={()=>setModal(false)}>Cancelar</Btn><Btn disabled={savingEmployee} onClick={saveEmp}><Ic n="check"/> {savingEmployee?'Salvando…':'Salvar'}</Btn></div></>}>
@@ -587,7 +495,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
         const openAdvanceTotal=openAdvances.reduce((sum,item)=>sum+Number(item.amount||0),0);
         return <Modal title={dismissalModal.status==="desligamento_agendado"?"Corrigir desligamento":"Registrar desligamento"} onClose={()=>setDismissalModal(null)}>
           <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
-            <div style={{border:"1px solid color-mix(in srgb, var(--arcd-danger-text) 33%, transparent)",background:"color-mix(in srgb, var(--arcd-danger-text) 4%, transparent)",padding:"var(--arcd-space-3)",borderRadius:8}}>
+            <div style={{border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-danger-text) 33%, transparent)",background:"color-mix(in srgb, var(--arcd-danger-text) 4%, transparent)",padding:"var(--arcd-space-3)",borderRadius:"var(--arcd-box-radius)"}}>
               <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{dismissalModal.name}</p>
               <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{dismissalModal.role||"Função não informada"} · {dismissalModal.workArea==="administrativo"?"Administração Central":obraName(dismissalModal.obra)}</p>
             </div>
@@ -601,8 +509,8 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
               {v:"outro",l:"Outro motivo"},
             ]}/>
             <Inp label={dismissalForm.reason==="outro"?"Observações *":"Observações"} value={dismissalForm.notes} onChange={value=>setDismissalForm(form=>({...form,notes:value}))} multiline placeholder="Aviso-prévio, documentos pendentes ou referência interna"/>
-            {openAdvanceTotal>0&&<div style={{border:"1px solid color-mix(in srgb, var(--arcd-warning-text) 40%, transparent)",background:"color-mix(in srgb, var(--arcd-warning-text) 4%, transparent)",padding:"var(--arcd-space-2)",borderRadius:7}}>
-              <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-warning-text)"}}>Atenção: existem {openAdvances.length} adiantamento(s), totalizando {fmt(openAdvanceTotal)}.</p>
+            {openAdvanceTotal>0&&<div style={{border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-warning-text) 40%, transparent)",background:"color-mix(in srgb, var(--arcd-warning-text) 4%, transparent)",padding:"var(--arcd-space-2)",borderRadius:"var(--arcd-radius-control)"}}>
+              <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-warning-text)"}}>Atenção: existem {contar(openAdvances.length,"adiantamento","adiantamentos")}, totalizando {fmt(openAdvanceTotal)}.</p>
               <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Os lançamentos serão preservados para conferência no acerto da rescisão.</p>{onTab&&<Btn v="ghost" size="sm" onClick={()=>{setDismissalModal(null);onTab("resc");}}>Ir para Rescisões</Btn>}
             </div>}
             <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)"}}>A data informada é inclusiva. O funcionário permanece na folha e no ponto até o último dia trabalhado e sai a partir do dia seguinte. Datas futuras ficam agendadas. Todo o histórico é preservado.</p>
@@ -628,7 +536,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
               <Sel label="Frequência do desconto" value={advForm.frequency} onChange={v=>setAdvForm(f=>({...f,frequency:v}))} options={[{v:"quinzenal",l:"A cada quinzena"},{v:"mensal",l:"Uma vez por mês"}]}/>
               <Inp label="Primeiro desconto na folha" type="date" value={advForm.firstDueDate} onChange={v=>setAdvForm(f=>({...f,firstDueDate:v}))}/>
             </div>
-            {Number(advForm.amount)>0&&Number(advForm.installmentCount)>0&&<div style={{padding:"var(--arcd-space-2)",background:"var(--arcd-surface-muted)",border:"1px solid var(--arcd-border-default)",borderRadius:6}}>
+            {Number(advForm.amount)>0&&Number(advForm.installmentCount)>0&&<div style={{padding:"var(--arcd-space-2)",background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)"}}>
               <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase"}}>Programação dos descontos</p>
               <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-1)",lineHeight:"var(--arcd-line-height-normal)"}}>{buildAdvanceInstallments({
                 advanceId:"previa",amount:Number(advForm.amount),installmentCount:Number(advForm.installmentCount),

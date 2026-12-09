@@ -2,8 +2,16 @@ import { describe, expect, test } from "vitest";
 import { reconciliationCategories, normalizeCategorySearch } from "./categories.js";
 import { suggestClassificationRule } from "./classification-rules.js";
 import { classifyReceiptForDre } from "../dre/receipt-classification.js";
+import {defaultAnnualLayout} from "../dre/annual-statement.js";
 
 describe("catálogo único entre DRE e conciliação", () => {
+  test("usa a linha da locação configurada no DRE e mantém o código de lançamento",()=>{
+    const layout=defaultAnnualLayout();
+    layout.rows.find(row=>row.sources.includes("receitaLocacoes")).label="Aluguel de equipamentos";
+    const rows=reconciliationCategories({config:{dreAnnualLayout:layout}},{direction:"entrada",destination:"empresa"});
+    expect(rows.find(row=>row.id==="receita_locacoes")).toMatchObject({groupLabel:"Aluguel de equipamentos",effect:"revenue"});
+    expect(rows.find(row=>row.id==="capital_socio").groupLabel).toBe("Entradas sem efeito no DRE");
+  });
   test("inclui despesas personalizadas da obra e mantém categorias da empresa separadas", () => {
     const data = { categoriasDesp:[{ v:"sondagem", l:"Sondagem do solo" }] };
     expect(reconciliationCategories(data, { direction:"saida", destination:"obra" })).toEqual(expect.arrayContaining([

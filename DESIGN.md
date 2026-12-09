@@ -3,6 +3,9 @@ name: MARCELL
 description: Gestão de obras com temas consistentes e leitura operacional clara; direção SAP disponível em MARCELL Operacional.
 operational-reference: SAP
 local-pilot: MARCELL Preciso — 01/11/2026
+reviewed-at: 2026-11-19
+default-theme: marcell
+default-density: compact
 colors:
   operational-primary: "#0057D2"
   operational-canvas: "#F5F6F7"
@@ -13,43 +16,44 @@ colors:
   slate: "#78818B"
   white: "#FFFFFF"
   secondary-text: "#536171"
-  muted-surface: "#E8E5DF"
+  muted-surface: "#EDF0F4"
   border: "#D9DDE2"
-  control-border: "#7A8591"
-  focus: "#7B6030"
-  selected-surface: "#EEE5D5"
-  action-hover: "#18304C"
+  control-border: "#8A96A5"
+  focus: "#235BB0"
+  selected-surface: "#EDF3FC"
+  action-primary: "#0D1B2E"
+  action-hover: "#19498E"
   sidebar-hover: "#1B2C42"
-  sidebar-active: "#243348"
+  sidebar-active: "#244B7D"
   sidebar-text: "#C4CFDA"
-  success: "#2E6652"
-  warning: "#855A24"
-  danger: "#A63B3B"
-  info: "#355874"
+  success: "#24634B"
+  warning: "#805517"
+  danger: "#A2323B"
+  info: "#285C91"
   dashboard-news-header: "#EDF3F7"
   dashboard-actions-header: "#F8F3E9"
-  operational-canvas: "#F5F6F8"
+  precise-canvas: "#E9EDF1"
   operational-muted: "#EDF0F4"
   operational-control-border: "#8A96A5"
 typography:
   saas-body:
-    fontFamily: 'IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
-    fontSize: '0.875rem'
+    fontFamily: 'Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
+    fontSize: '0.8125rem'
     lineHeight: 1.5
   print-document:
     fontFamily: 'Nimbus Sans, Helvetica Neue, Arial, sans-serif'
     fontSize: '11px'
     lineHeight: 1.4
   pilot-metric:
-    fontFamily: 'IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
-    fontSize: '1.375rem'
+    fontFamily: 'Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
+    fontSize: '1.125rem'
     lineHeight: 1.35
   pilot-metric-compact:
-    fontFamily: 'IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
-    fontSize: '1.25rem'
+    fontFamily: 'Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
+    fontSize: '1rem'
     lineHeight: 1.35
   pilot-touch-control:
-    fontFamily: 'IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
+    fontFamily: 'Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
     fontSize: '1rem'
     lineHeight: 1.5
   display:
@@ -58,50 +62,55 @@ typography:
     fontWeight: 400
     lineHeight: 1.2
   navigation:
-    fontFamily: 'IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
+    fontFamily: 'Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
     fontSize: '0.75rem'
     fontWeight: 400
   dashboard-title:
-    fontFamily: 'IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
-    fontSize: '1.5rem'
-    fontWeight: 600
+    fontFamily: 'Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
+    fontSize: '1.375rem'
+    fontWeight: 500
   headline:
-    fontFamily: 'IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
-    fontSize: '1.5rem'
+    fontFamily: 'Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
+    fontSize: '1.375rem'
     fontWeight: 600
     lineHeight: 1.35
     letterSpacing: '-0.02em'
   title:
-    fontFamily: 'IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
-    fontSize: '1.125rem'
+    fontFamily: 'Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
+    fontSize: '0.9375rem'
     fontWeight: 600
     lineHeight: 1.35
   card-title:
-    fontFamily: 'IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
+    fontFamily: 'Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
     fontSize: '0.875rem'
     fontWeight: 600
     lineHeight: 1.35
   body:
-    fontFamily: 'IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
-    fontSize: '0.9375rem'
+    fontFamily: 'Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
+    fontSize: '0.8125rem'
     fontWeight: 400
     lineHeight: 1.5
     letterSpacing: '0.01rem'
   label:
-    fontFamily: 'IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
-    fontSize: '0.875rem'
+    fontFamily: 'Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
+    fontSize: '0.8125rem'
     fontWeight: 400
     letterSpacing: '0.01rem'
   caption:
-    fontFamily: 'IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
-    fontSize: '0.8125rem'
+    fontFamily: 'Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
+    fontSize: '0.75rem'
   kpi:
-    fontFamily: 'IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
-    fontSize: '1.5rem'
+    fontFamily: 'Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
+    fontSize: '1.125rem'
     fontWeight: 600
+  data-mono:
+    fontFamily: 'Geist Mono, IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace'
+    fontSize: '0.8125rem'
+    fontWeight: 400
 rounded:
   sm: '0.375rem'
   md: '0.375rem'
+  control: '0.375rem'
   lg: '0.5rem'
   control: '0.5rem'
   pill: '9999px'
@@ -117,11 +126,11 @@ spacing:
   '12': '3rem'
 components:
   button-primary:
-    backgroundColor: '{colors.navy}'
+    backgroundColor: '{colors.action-primary}'
     textColor: '{colors.white}'
     rounded: '{rounded.md}'
     padding: '0 1rem'
-    height: '2.75rem'
+    height: 'var(--arcd-control-height)'
   button-primary-hover:
     backgroundColor: '{colors.action-hover}'
     textColor: '{colors.white}'
@@ -130,7 +139,7 @@ components:
     textColor: '{colors.navy}'
     rounded: '{rounded.md}'
     padding: '0 1rem'
-    height: '2.75rem'
+    height: 'var(--arcd-control-height)'
   button-ghost:
     backgroundColor: 'transparent'
     textColor: '{colors.navy}'
@@ -143,7 +152,7 @@ components:
     padding: '0.5rem 0.75rem'
   navigation-active:
     backgroundColor: '{colors.sidebar-active}'
-    textColor: '{colors.gold}'
+    textColor: '{colors.white}'
   badge-neutral:
     backgroundColor: '{colors.muted-surface}'
     textColor: '{colors.secondary-text}'
@@ -158,19 +167,35 @@ components:
 
 # Design System: MARCELL
 
-## Direção SAP — MARCELL Operacional, 01/11/2026
+## Fonte e escala unificadas — 24/11/2026
 
-O usuário escolheu a referência SAP do awesome-design-md. A opção MARCELL Operacional usa fonte 72 local, azul funcional, faixas claras de cabeçalho e navegação e hierarquia de tabelas e ações. Os papéis de cores e geometria ficam no registro de temas, compartilhados por todos os componentes. Referências, licenças, adaptações para ERP e revisão visual: `docs/DESIGN-SAP-MARCELL-20261101.md`. Os temas Claro e Institucional permanecem disponíveis, assim como as preferências já salvas. Esta etapa é local, sem novo deploy.
+Inter é a fonte de interface em todos os temas do ERP e no Modo TV. A família e os tamanhos de referência vêm de `src/design-system/tokens/typography.css`. A densidade vem de `tokens/density.css`. Impressão e PDFs usam Nimbus Sans.
 
-## Direção vigente — temas SaaS, 31/10/2026
+## Contrato vigente — conferido em 15/11/2026
+
+Este documento descreve a implementação atual; as notas históricas abaixo não a substituem. Novas interfaces usam os componentes compartilhados, os tokens e `docs/PADRAO-INTERFACE.md`. Esta revisão alinha a documentação, sem migrar fontes, temas, dados, regras ou permissões.
+
+- Tema padrão: **MARCELL Preciso** (`marcell`), com lateral azul-marinho, caixas de vidro claro sobre o emblema MARCELL e ações em azul-marinho (direção Plataforma, 19/11/2026). Densidade inicial: **Compacta**. Preferências salvas continuam sendo respeitadas.
+- Os temas disponíveis são os registrados em `themeRegistry.js`. A fonte operacional é **Inter**, definida em `tokens/typography.css`. As aliases legadas `--type-body` e `--type-display` consomem `--arcd-font-sans` e `--type-data` consome `--arcd-font-mono`. Vidro é aplicado ao portal sem substituir a preferência do ERP.
+- Fonte única da escala: `src/design-system/foundations.js`; cores, família e diferenças de tema: `src/design-system/themes/themeRegistry.js`; alturas e espaçamento: `src/design-system/tokens/density.css` e `spacing.css`. `src/design-system/theme/themeValidation.js` define a densidade inicial.
+- A base semântica de botões é `src/design-system/primitives/button-contract.css`; cabeçalhos compartilhados seguem `module-standard.css` e `--arcd-heading-weight`. A camada `marcell-clean.css` ainda aplica peso 500 a títulos legados e de diálogos. Essa diferença de cascata não autoriza novos estilos por módulo: novas telas devem consumir o cabeçalho compartilhado.
+- O modo TV tem superfície escura e paleta central própria para leitura à distância (`DISTANCE_VIEW_COLORS`), sem alterar cores do tema operacional. Relatórios e PDFs usam Nimbus Sans incorporada. A mensagem institucional no acesso desktop mantém P052.
+- Os relatórios reaproveitam os arquivos públicos WOFF2 de Nimbus Sans, sem outra cópia base64 no JavaScript inicial. `report-fonts.js` prepara e guarda as fontes no navegador quando o armazenamento permite; a confirmação aguarda a logomarca e as fontes. Os construtores podem montar um modelo antes desse preparo, mas a abertura em `report-preview.js` exige as duas fontes incorporadas ao HTML final. O documento salvo continua independente de URLs de fonte. Falha no preparo deve conservar a escolha e oferecer nova tentativa, sem abrir uma janela incompleta.
+- Texto, tema, ajuda e carregamento não criam fatos financeiros. Divisão de código e mudanças de apresentação devem preservar contexto, filtros, competência, origem e valores do DRE.
+
+## Histórico — direção SAP, 01/11/2026
+
+O usuário escolheu a referência SAP do awesome-design-md. A versão inicial de MARCELL Operacional usava fonte 72; a implementação atual usa IBM Plex Sans, preservando azul funcional, faixas claras e hierarquia de trabalho. O registro de temas é a fonte dos papéis e da geometria. Referências e decisões daquela etapa: `docs/DESIGN-SAP-MARCELL-20261101.md`. Os nomes e valores históricos não devem ser copiados para novas interfaces.
+
+## Histórico — temas SaaS, 31/10/2026
 
 Revisão de consistência de 01/11/2026: áreas de trabalho usam botões delimitados, contagem separada e seleção com fundo/borda, além de hover e foco. Ações e campos de cabeçalho se alinham pela base dos controles; o status de salvamento é informativo e acompanha a altura das ações. Mais módulos no celular usa o Dialog compartilhado, fora da navegação inferior, com bloqueio de fundo e foco por teclado. Evidências e limites estão em `docs/REVISAO-GERAL-ERP-20261101.md`.
 
-O usuário rejeitou a direção visual anterior e pediu simplicidade de fluxo e temas consistentes. O contrato atual está em `src/design-system/themes/themeRegistry.js`: MARCELL Claro (padrão sem preferência salva, Inter, navegação branca, ações azuis) e MARCELL Institucional (Source Sans 3, navegação marinho, seleção ouro). Uma preferência existente é respeitada. Valores de cor e tipografia do contrato prevalecem sobre as receitas históricas documentadas abaixo.
+O usuário rejeitou a direção visual anterior e pediu simplicidade de fluxo e temas consistentes. Naquela etapa foram usados Inter no tema Claro e Source Sans 3 no Institucional. Esses valores foram substituídos pelo contrato atual: IBM Plex Sans em todos os temas operacionais e MARCELL Preciso como padrão. As preferências são normalizadas pelo registro e pela validação de temas; receitas históricas não prevalecem sobre essa base.
 
 As receitas compartilhadas usam tokens semânticos, com ponte comum para shadcn, controles legados e primitivos. Densidade é independente do tema; o toque preserva 44 px. Não fixar cores de tema em páginas. No Financeiro, quatro entradas de rotina antecedem Mais áreas; em Compras, busca visível, filtros adicionais sob demanda e registros móveis compactos. Marca, documentos impressos e modo TV preservam seus requisitos. Pesquisa, limites e critérios: `docs/DESIGN-SAAS-TEMAS-20261031.md`.
 
-## Piloto operacional aprovado — 30/10/2026
+## Histórico — piloto operacional aprovado, 30/10/2026
 
 Dashboard, Compras e Financeiro adotam a direção **gestão com precisão** em
 `src/design-system/themes/marcell-pilot.css`. Na primeira versão, a marca, o monograma, Nimbus Sans
@@ -200,7 +225,7 @@ Evidências e instruções de revisão estão em `docs/PILOTO-VISUAL-MARCELL.md`
 
 **Creative North Star: "Ambiente operacional MARCELL"**
 
-A identidade oficial situa a equipe na MARCELL: navegação azul-marinho, marca em ouro e áreas de trabalho claras em areia e branco. A operação mantém leitura direta, densidade controlada e padrões familiares para consultar obras, comparar valores e concluir ações.
+A identidade oficial situa a equipe na MARCELL: no padrão Preciso, navegação azul-marinho, marca em ouro e áreas de trabalho em cinza claro e branco. A operação mantém leitura direta, densidade controlada e padrões familiares para consultar obras, comparar valores e concluir ações.
 
 A assinatura completa apresenta a empresa no acesso; o monograma atende espaços compactos. Os vetores oficiais preservam desenho, proporção e cores. A mensagem institucional do acesso recebe a serifada editorial; telas de trabalho mantêm a família operacional.
 
@@ -215,51 +240,53 @@ A assinatura completa apresenta a empresa no acesso; o monograma atende espaços
 O azul-marinho ancora marca, texto e ações; ouro assina a identidade sobre azul, e os neutros mantêm a leitura do trabalho.
 
 ### Primary
-- **Azul-marinho:** navegação lateral, painel institucional do acesso, texto principal e ação primária.
-- **Ouro:** assinatura oficial e item ativo sobre navegação azul; o foco operacional usa a derivação escura `focus`.
+- **Azul-marinho:** navegação lateral, painel institucional do acesso e texto principal no padrão Preciso. A ação primária usa o azul funcional do tema.
+- **Ouro:** assinatura oficial e identidade. Seleção e foco operacional usam os papéis semânticos do tema; no Preciso, a seleção da lateral é azul com texto branco, e o foco usa azul.
 
 ### Neutral
-- **Areia:** fundo principal do aplicativo e do formulário de acesso.
+- **Cinza claro:** fundo principal no padrão Preciso. Areia permanece na identidade e em composições históricas; não substitui `--arcd-surface-page`.
 - **Branco:** cartões, campos e texto sobre a ação primária.
 - **Ardósia:** elementos gráficos secundários; textos auxiliares usam `secondary-text`, mais escuro.
 - **Superfície neutra e divisores:** agrupamento, cabeçalhos de tabela e limites entre informações.
 
 Sucesso, atenção, erro e informação usam seus próprios tokens semânticos. Texto e ícone acompanham estados quando apropriado; ausência de dado não significa zero.
 
-**The Functional Color Rule.** Ouro identifica a marca e a seleção; sucesso, atenção e erro mantêm sua semântica própria.
+**The Functional Color Rule.** Ouro identifica a marca; seleção, sucesso, atenção e erro seguem seus papéis semânticos. Cada tema define os valores, sem versões locais por módulo.
 
 ## Typography
 
 **Display Font:** P052, com Georgia e serif de reserva.
-**Body Font:** Source Sans 3, com Helvetica Neue, Arial e sans-serif de reserva.
-**Label/Mono Font:** IBM Plex Mono e fontes monoespaçadas de sistema para identificadores técnicos.
+**Body Font:** Geist (variável, `public/fonts/geist`, OFL) desde 19/11/2026, com Inter, IBM Plex Sans, Helvetica Neue e Arial de reserva.
+**Label/Mono Font:** Geist Mono, com IBM Plex Mono e fontes monoespaçadas de sistema de reserva, para identificadores técnicos.
 
-Source Sans 3 sustenta títulos, corpo, controles e números financeiros na operação web. P052 aparece na mensagem institucional do acesso desktop. As fontes MARCELL são servidas localmente por WOFF2; a procedência e as licenças da Source Sans 3 acompanham `public/fonts/source-sans-3`; a distribuição URW Base 35 / Artifex continua em `public/fonts/marcell` para a identidade institucional e os impressos.
+O parágrafo abaixo registra o contrato anterior com IBM Plex Sans; a seção "Direção Plataforma — 19/11/2026" prevalece sobre ele.
+
+IBM Plex Sans é a fonte operacional de títulos, corpo, controles e números financeiros no registro dos temas. Os pesos 400, 500 e 600 são servidos localmente em `public/fonts/ibm-plex`, com `font-display:swap`; suas declarações ficam em `tokens/typography.css`, junto da base de compatibilidade. Em 15/11/2026, as aliases do CSS legado passaram a consumir os tokens compartilhados. A revisão conferiu estilos computados e carregamento da fonte em Dashboard, Financeiro e Planejamento, nos quatro temas e em desktop/celular. Novas interfaces consomem os componentes e tokens compartilhados. P052 permanece na mensagem institucional do acesso desktop. Os arquivos históricos Source Sans 3 não definem o contrato operacional. Nimbus Sans permanece incorporada aos relatórios; as fontes URW/Artifex continuam nos diretórios de identidade e impressão. Os pesos e a escala existentes não foram alterados nesta consolidação.
 
 ### Hierarchy
 - **Display:** mensagem institucional do acesso, com tamanho fluido definido no frontmatter.
 - **Headline:** título de página (24 px); o acesso reduz o título para 24 px no celular.
 - **Title:** seção e título de modal (18 px).
-- **Card title:** título de cartão (14 px).
+- **Card title:** token de título de cartão (15 px); composições históricas do dashboard têm escala própria de 14 px.
 - **Body:** corpo, tabela e controle operacional (14 px).
-- **Label:** rótulo (13 px); **caption:** apoio (12 px).
+- **Label:** rótulo (14 px); **caption:** apoio (13 px). Não repetir escalas históricas menores em novas interfaces.
 - **KPI:** valor principal (24 px), com algarismos tabulares.
 
-**The Operational Type Rule.** Valores financeiros usam Source Sans 3 e algarismos tabulares; monoespaçada identifica códigos, PIX, CPF, patrimônio e NSR.
+**The Operational Type Rule.** Valores financeiros usam a família operacional IBM Plex Sans e algarismos tabulares; monoespaçada pode identificar códigos, PIX, CPF, patrimônio e NSR. `FONT_DISPLAY` do legado também aponta para `--arcd-font-sans` nas telas operacionais.
 
 Campos usam 16 px em telas até 767 px. O modo TV admite títulos maiores para leitura à distância. Não reduzir texto para fazê-lo caber nem cortar valores monetários.
 
 ## Layout
 
-O ritmo usa múltiplos de 4 px. A densidade confortável define controles de 44 px, linhas de tabela de 42 px, preenchimento de painel de 16 px e intervalo de 14 px. Compacta e espaçosa são variantes existentes; contexto de campo amplia controles para 52 px. No celular, alvos de toque preservam pelo menos 44 px.
+O ritmo usa os tokens de espaçamento. A densidade padrão Compacta define controles de 36 px, linhas de 34 px, painel de 12 px e intervalo de 10 px. Confortável usa 44/42/16/14 px; Espaçosa usa 48/48/20/18 px, nessa mesma ordem. O contexto de campo usa controles de 52 px e linhas de 50 px. No celular, os contratos de toque preservam pelo menos 44 px, independentemente da densidade salva.
 
-O acesso desktop usa duas colunas: painel de marca e formulário com largura máxima de 430 px. Até 900 px, passa a uma coluna, com assinatura oficial no topo e sem a frase editorial. No sistema autenticado, a navegação lateral azul atende desktop e a navegação inferior compacta atende celular. Tabelas extensas mantêm rolagem interna; cartões de registro adaptam dados à largura disponível.
+O acesso desktop usa duas colunas, com imagem arquitetônica estática, assinatura oficial e título institucional em P052. O formulário tem largura máxima de 430 px e usa Inter. Até 900 px, o painel de marca vira uma faixa acima do formulário e oculta o título institucional. No sistema autenticado, a navegação lateral azul atende desktop e a navegação inferior compacta atende celular. Tabelas extensas mantêm rolagem interna; cartões de registro adaptam dados à largura disponível.
 
 O sistema declara marcos de 480, 768, 1024 e 1280 px; o acesso tem sua transição específica de 900 px. Modais ocupam a tela no celular, com corpo rolável e respeito às áreas seguras. O aplicativo de ponto em campo conserva sua documentação específica.
 
 ## Elevation & Depth
 
-Superfícies operacionais são planas, diferenciadas por fundo, bordas e proximidade. Sombras médias pertencem a sobreposições e sombras maiores a modais e gavetas. O acesso MARCELL usa painel sólido e formulário sem sombra, filtro de fundo ou animação de entrada.
+Superfícies operacionais são planas, diferenciadas por fundo, bordas e proximidade. Sombras médias pertencem a sobreposições e sombras maiores a modais e gavetas. O acesso MARCELL usa formulário em superfície sólida e uma imagem estática com tratamento de contraste para a assinatura e o título.
 
 ### Shadow Vocabulary
 - **Overlay:** `0 8px 20px rgb(22 22 22 / 12%)`.
@@ -269,13 +296,13 @@ Superfícies operacionais são planas, diferenciadas por fundo, bordas e proximi
 
 ## Shapes
 
-Bordas finas (1 px), cantos discretos de 6 px em botões e cartões compactos e 8 px em campos, tabelas e diálogos. Badges e interruptores usam forma de cápsula. No celular, diálogos de tela inteira perdem borda e arredondamento.
+Bordas finas (1 px). No padrão Preciso, `--arcd-radius-control` define 6 px para controles e `--arcd-radius-lg` define 8 px para painéis maiores; outros temas têm valores próprios no registro. Não fixar raios locais para contornar a base. Badges e interruptores usam seus componentes compartilhados. No celular, diálogos de tela inteira perdem borda e arredondamento conforme o contrato do diálogo.
 
 ## Components
 
 ### Buttons
 
-Ações diretas, com altura ligada à densidade e rótulo regular; seleção e ações destrutivas usam peso 500. O primário usa azul-marinho e branco; secundário usa branco e borda de controle; ghost usa fundo transparente. O hover escurece a ação primária ou aplica superfície neutra. A família legada de botões do tema usa um hover azul próprio (`#1E3552`); os primitivos usam `action-hover`. Desabilitados reduzem opacidade e retiram o cursor de ação. Foco visível usa contorno de 3 px e afastamento de 2 px. Transições de estado usam 120 ms; movimento reduzido usa 1 ms.
+Ações diretas, com altura ligada à densidade. O contrato compartilhado usa peso 500, enquanto a camada legada `marcell-clean.css` mantém rótulos regulares em algumas superfícies. O primário usa `--arcd-action-primary` e texto branco; no Preciso, azul-marinho `#0D1B2E` desde 19/11/2026 (antes azul `#235BB0`, que continua no foco). Secundário e ghost seguem seus papéis, sem cores próprias do módulo. Hover usa `--arcd-action-primary-hover`; desabilitados conservam a indicação de indisponibilidade. Foco visível usa contorno de 3 px e afastamento de 3 px no contrato compartilhado. O título explicativo não substitui o texto de uma ação visível; botões só com ícone precisam de nome acessível.
 
 ### Chips
 
@@ -287,11 +314,11 @@ Fundo branco, borda de divisor e cantos discretos. Cartões de registro no celul
 
 ### Inputs / Fields
 
-Campos claros, borda de controle e cantos de 8 px; descrição e erro permanecem junto ao campo. Hover reforça a borda; foco visível mantém contorno. Erro combina borda e superfície semânticas. Somente leitura e desabilitado usam superfícies neutras e texto secundário. Alertas de modal ocupam espaço no fluxo para não cobrir campos editáveis.
+Campos usam superfície, borda, raio e altura dos tokens do tema/densidade; descrição e erro permanecem junto ao campo. Hover reforça a borda; foco visível mantém contorno. Erro combina borda e superfície semânticas. Somente leitura e desabilitado usam os estados compartilhados. Alertas de modal ocupam espaço no fluxo para não cobrir campos editáveis.
 
 ### Navigation
 
-A lateral usa azul-marinho, texto claro e separadores discretos. Hover altera a superfície e o texto; ativo recebe superfície azul e texto/borda em ouro. A marca usa o monograma oficial. A navegação inferior usa areia no celular. Uma navegação por nível e alvos claros preservam reconhecimento e acesso por teclado.
+No padrão Preciso, a lateral usa azul-marinho e texto claro; o ativo recebe superfície azul e texto branco. Claro e Operacional têm lateral clara. O monograma oficial é preservado. A navegação inferior do celular usa os papéis do tema. Contadores fazem parte do nome acessível do destino, sem alterar seu ID. Uma navegação por nível e alvos claros preservam reconhecimento e acesso por teclado.
 
 ### Dashboard executivo
 
@@ -301,7 +328,7 @@ Cabeçalhos em azul suave (#EDF3F7) para notícias e areia dourada (#F8F3E9) par
 
 ### Telas internas
 
-O mesmo refinamento se estende aos módulos por `marcell-clean.css`, carregado depois da base. Títulos de página 24/500, seções 18/500, cartões 14/500 e diálogos 18/500; botões e rótulos regulares. Tabelas usam corpo de 13 px no computador e 14 px no celular, cabeçalhos de 12/500 e linhas em azul suave. Totais e alertas mantêm destaque e cor semântica. Os valores existentes nunca são abreviados por esta camada.
+O refinamento se estende aos módulos por `marcell-clean.css`. A camada aplica peso 500 aos títulos legados e diálogos; cabeçalhos compartilhados de maior especificidade usam `--arcd-heading-weight`, atualmente 600. Tamanhos novos seguem `foundations.js`: página 24 px, seção/diálogo 18 px, cartão 15 px, corpo/controle/rótulo 14 px e apoio 13 px. Existem composições históricas menores; sua existência não autoriza repeti-las. Totais e alertas mantêm destaque e cor semântica. Os valores existentes nunca são abreviados por esta camada.
 
 Formulários preservam os estados de erro, foco, desabilitado e somente leitura. Campos no celular têm 16 px e altura mínima de 44 px; descrições e metadados não ficam abaixo de 12 px. Cabeçalhos dos modais usam #EDF3F7, título com quebra e botão de fechar sem compressão. Escala em rem, botões com quebra de rótulo e adaptação existente das tabelas preservam o uso com texto ampliado. TV e impressão mantêm suas escalas próprias. Esta camada altera apresentação, sem alterar dados, cálculos, vínculos ou permissões.
 
@@ -319,7 +346,7 @@ Identificação legal cadastrada, conteúdos, valores, assinaturas e colunas nã
 - **Do** usar a assinatura e o monograma oficiais em suas versões adequadas ao fundo.
 - **Do** preservar contraste, foco visível, estados textuais e alvos de toque.
 - **Do** manter valores completos, algarismos tabulares e informações de relatório legíveis.
-- **Do** usar Source Sans 3 na operação e P052 na mensagem institucional do acesso.
+- **Do** usar Geist (via `--arcd-font-sans`) na operação e P052 somente na mensagem institucional do acesso.
 
 ### Don't:
 - **Don't** redesenhar, distorcer ou aplicar filtros aos vetores oficiais.
@@ -332,11 +359,11 @@ Identificação legal cadastrada, conteúdos, valores, assinaturas e colunas nã
 A folha usa larguras proporcionais ao conteúdo; funcionário, cargo e obra recebem o espaço remanescente, e contagens e valores recebem a largura necessária aos seus dados. Fonte padrão de 10 px, entrelinha 1,2 e espaçamento vertical de 2 px mantêm a densidade sem truncar valores. A prévia oferece controles por tabela e coluna, fonte, linhas e separação de anexos. O padrão pode ser salvo no navegador; controles são excluídos da impressão. A marca MRC permanece em todas as páginas.
 
 
-## Expansão operacional — 31/10/2026
+## Histórico — expansão operacional, 31/10/2026
 
 A direção aprovada passou a todos os módulos da operação web. `marcell-workspaces.css`, carregado após o piloto, define a composição e a nova tipografia. TV e documentos impressos mantêm sua escala específica.
 
-- **Fonte:** Source Sans 3 variável, servida localmente, pesos reais 400/500/600. Origem Adobe; OFL e procedência em `public/fonts/source-sans-3`. Sem requisição ao Google Fonts. Títulos 24 px/600; seções 18 px/600; corpo 15 px; rótulos e controles 14 px; legendas 13 px. Controles de edição no celular usam pelo menos 16 px.
+- **Fonte naquela etapa:** Source Sans 3 variável, servida localmente. A família foi substituída por IBM Plex Sans; novos tamanhos e controles seguem a escala vigente de `foundations.js` e os papéis do registro. A documentação e as licenças antigas não determinam a aparência atual.
 - **Layout:** conteúdo ocupa a largura disponível depois da navegação lateral. Padding de 24 px no desktop e 14 px no celular; agrupamentos com 8–12 px. O espaçamento separa tarefas e preserva proximidade entre campos relacionados.
 - **Controles:** 40 px no desktop, 36 px no modo compacto, 48 px no espaçoso, 44 px de toque no celular. Planilhas mantêm densidade própria no desktop e rolagem interna.
 - **Fluxo:** identidade e ação principal → contexto e filtros → lista/planilha/cronograma → análises complementares. Não colocar sequências de indicadores ou configurações antes da área de trabalho.
@@ -491,3 +518,37 @@ Direção aprovada na entrevista: lateral azul-marinho ajustável, conteúdo cla
 ## Composição de listas operacionais — 02/11/2026
 
 Compras e Financeiro adotam WorkspaceHeading e WorkspaceCommandBar: título e navegação juntos, uma barra com escopo/consulta/ações e resumo compacto antes da lista. A composição vem da base compartilhada, preserva IBM Plex Sans e tokens semânticos, mantém lateral azul-marinho MARCELL e se reorganiza para toque no celular. Valores, alertas, permissões e ações do registro permanecem explícitos. Nenhuma transição financeira muda por efeito de layout.
+
+
+## MARCELL Vidro — portal do cliente, 14/11/2026
+
+Tema aprovado pelo usuário para o portal: vidro fosco claro e residência contemporânea fictícia ao fundo. Tokens de cor/material em themeRegistry.js; receita compartilhada em themes/material.css. Painel principal com opacidade de 68%, cartões e campos com 76%, desfoque de 18 px e texto azul-marinho de alto contraste. A escala, os controles e as abas permanecem MARCELL. Fotografias dos diários continuam inteiras, independentes do fundo ilustrativo. O portal aplica o tema sem gravar outra preferência de aparência do ERP. Superfície sólida quando não há desfoque ou quando o usuário reduz transparência. Procedência do asset e prompt em docs/TEMA-PORTAL-VIDRO-LOCAL.md.
+
+## Direção Plataforma — 19/11/2026
+
+Aprovada pelo usuário a partir do canvas "ERP MARCELL — Direções visuais" (direção D, após pedir algo mais tecnológico e maduro, com fontes menores). Prevalece sobre as descrições anteriores de fonte, escala e ação do Preciso.
+
+- **Fonte:** Geist e Geist Mono variáveis, servidas localmente em `public/fonts/geist` (pacote oficial `geist` 1.9.2, OFL). `--arcd-font-sans` começa por Geist em `tokens/typography.css`, `themeRegistry.js` e `marcell-workspaces.css`; Inter e IBM Plex ficam de reserva. Relatórios, impressão e Modo TV mantêm Nimbus Sans.
+- **Escala compacta** (`foundations.js`, espelhada em `tokens/typography.css`): título de página 22 px, indicador 18 px, título de seção 15 px, título de cartão 14 px, corpo, rótulo, controle e tabela 13 px, legenda 12 px, título de diálogo 16 px. Controles de toque continuam em 16 px e alvos em 44 px.
+
+Em 23/11/2026, a densidade Compacta passou a aplicar a escala reduzida no ERP web em todos os temas e larguras. No desktop, a escala usa título de página de 20 px e indicador de 16 px. No celular, usa 18 px e 15 px. Corpo, rótulos, botões e tabelas usam 12 px, títulos de seção usam 14 px e o recuo de painéis e a distância entre caixas usam 8 px. A escala de referência acima atende às outras densidades. O contrato fica em `themes/operating-contract.css` e é aplicado à área de trabalho. Modo TV e impressão têm regras próprias.
+- **Vidro:** no Preciso, cartões, faixas de indicadores, filtros e painéis usam as caixas translúcidas de `vidro-erp.css` (o mesmo mecanismo do Noite e do Cristal), com o cabeçalho em vidro claro. A lateral continua azul-marinho sólida, para leitura; o item ativo recebe filete dourado. Sem desfoque disponível, com "reduzir transparência" ou na impressão, as caixas voltam a ser sólidas.
+- **Marca d'água:** o emblema oficial aparece bem claro ao fundo do Preciso (6 %) e do Noite (4,5 %), a partir de `public/brand/marcell/emblem-marca-dagua-clara.svg` e `emblem-marca-dagua-noite.svg`: cópias do emblema oficial com a transparência embutida, sem alteração de desenho. A impressão não leva a marca d'água.
+- **Cor:** ação primária do Preciso em azul-marinho `#0D1B2E` (hover `#1B2C42`); foco permanece azul `#235BB0`. Fundo `#E9EDF1` com luzes suaves de ouro e azul da marca, cartões em branco 86 %. Cor de estado só para desvio.
+- **Limite conhecido:** planilhas densas (Orçamento) ficam sobre superfície quase opaca; o vidro não deve atravessar números.
+- **Caixas e alinhamento (19/11/2026):** contrato em `src/design-system/themes/box-contract.css`, regras em `docs/REGRAS-UX-UI.md` §8 e tokens `--arcd-box-*` em `foundations.js`. Dois raios (controle e caixa), recuo interno pela densidade em caixas com campos, tabela encostada com primeira e última coluna recuadas na mesma vertical dos filtros, 16 px entre caixas irmãs e números à direita com algarismos tabulares. As telas usam diretamente os tokens de raio e a borda comum usa `--arcd-border-width`; o lint (`check-ux-rules.mjs`) barra raio em px e espaçamento fora da escala novos.
+
+
+### Opção MARCELL Plataforma — 19/11/2026
+
+A revisão Unslop de 23/11/2026 manteve a Inter e atenuou a malha de projeto e o acabamento dos painéis para dar prioridade à leitura das tabelas. Os diálogos dos temas usam superfície elevada sólida. A interface de operação usa recuos por densidade, rótulos de tabela em caixa de frase e uma barra móvel com ícones de dimensão comum. A Dashboard preserva a representação do clima estática e usa movimento para comunicar interação e espera.
+
+O tema `plataforma` é uma opção adicional inspirada na referência visual aprovada: menu azul-ardósia, grade discreta de projeto, emblema oficial claro e painéis translúcidos. `marcell` (MARCELL Preciso) continua como padrão; a composição e os fluxos existentes da ERP são preservados, sem promessa de reprodução idêntica da referência.
+
+A opção usa Inter local e herda a escala e os controles da base compartilhada. Na densidade Compacta, o recuo dos painéis e a distância entre grupos passam para 8 px. Cabeçalho e conteúdo seguem a mesma margem lateral. Em Obras, contrato, recebido e resultado ocupam uma faixa com divisórias. As diferenças efetivas de cor e raio vêm de `src/design-system/themes/themeRegistry.js`; o material, a grade e o afastamento da lateral e do cabeçalho vêm de `themes/plataforma.css`. As caixas continuam no contrato de `vidro-erp.css` e `box-contract.css`, com transparência sem duplicação entre caixas e seus filhos. A extensão `themeVariants.plataforma` em `.impeccable/design.json` registra essa receita sem substituir os tokens das outras opções.
+
+Sem suporte a desfoque ou com preferência de transparência reduzida, o painel usa superfície sólida. Impressão permanece clara e o Modo TV conserva sua apresentação própria. A troca de tema muda a aparência, sem alterar dados, permissões ou reconhecimento de custos na DRE.
+
+### Revisão desktop de cabeçalhos, filtros e Modo TV — 23/11/2026
+
+A partir de 1100 px, as telas operacionais usam o mesmo recuo superior no cabeçalho. A barra de comandos, os filtros de Obras e as ações da planilha usam o recuo de caixas da densidade ativa. O Modo TV usa a fonte do tema, Inter no Plataforma, e o título de leitura à distância de 24 a 32 px. A faixa de totais e os quadros usam fundo azul-marinho sólido, com âmbar e vermelho para desvios. As fotos de obra ficam no cabeçalho do quadro, separadas dos indicadores.

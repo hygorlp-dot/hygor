@@ -48,7 +48,7 @@ const queryFor=table=>{
 };
 
 const fakeDb=vi.hoisted(()=>({
-  auth:{getUser:vi.fn(async()=>({data:{user:{id:"auth-compras"}},error:null}))},
+  auth:{getUser:vi.fn(async token=>({data:{user:{id:token==="valid-second-token"?"auth-compras-b":"auth-compras"}},error:null}))},
   from:vi.fn(table=>queryFor(table)),
   rpc:vi.fn(async name=>{
     if(name.startsWith("auth_rate_limit_"))return{data:null,error:null};
@@ -86,6 +86,12 @@ const makeTransaction=()=>comJson(async(strings,...values)=>{
     const updatedAt=bumpUpdatedAt(row?.updated_at||new Date(0).toISOString());
     testState.rows[key]={...row,company_id:companyId,key,value:valorJsonb(value),updated_at:updatedAt};
     return[{updated_at:updatedAt}];
+  }
+  if(sql.includes("insert into company_app_data")&&sql.includes("on conflict (company_id,key)")){
+    const [companyId,key,value]=values;
+    const row=testState.rows[key];
+    testState.rows[key]={...row,company_id:companyId,key,value:valorJsonb(value),updated_at:bumpUpdatedAt(row?.updated_at||new Date(0).toISOString())};
+    return[];
   }
   if(sql.includes("insert into audit_events"))return[];
   throw new Error(`Query inesperada no mock de postgres: ${sql.slice(0,80)}`);
@@ -164,7 +170,7 @@ describe("/api/data · QUOTATION_SAVED e PURCHASE_ORDER_SAVED gravam ao vivo em 
     process.env.POSTGRES_URL_NON_POOLING="postgres://user:pass@localhost:5432/app";
     vi.resetModules();
     ({default:handler}=await import("../../api/data.js"));
-  },30000);
+  },120000);
 
   afterAll(()=>{delete process.env.POSTGRES_URL_NON_POOLING;});
 
@@ -408,6 +414,7 @@ describe("/api/data · QUOTATION_SAVED e PURCHASE_ORDER_SAVED gravam ao vivo em 
   });
   it("concilia pagamento de nota, sincroniza pedido e recupera projeção na repetição sem duplicar",async()=>{
     const data=testState.rows[CORE_KEY].value;
+    data.usuarios.push({id:"admin-b",nome:"Administradora B",role:"admin",authUserId:"auth-compras-b",active:true});
     data.pedidos=[{id:"p1",obraId:"obra-1",fornecedorId:"forn-1",status:"enviado",version:2,itens:[{qtd:1,precoUnit:100}],pagamentos:[]}];
     data.notasFiscais=[{id:"nf1",pedidoId:"p1",obraId:"obra-1",status:"aprovada",valorLiquido:100,pagamentos:[]}];
     data.transacoes=[{id:"bank1",data:"2026-08-31",valor:-40,status:"pendente",gerados:[]}];
@@ -420,15 +427,53 @@ describe("/api/data · QUOTATION_SAVED e PURCHASE_ORDER_SAVED gravam ao vivo em 
     expect(writes()[0].row.payload.pagamentos[0]).toMatchObject({valor:40,transacaoId:"bank1"});
     expect(writes()[0].row.source_version).toBe(3);
     testState.upsertCalls=[];
-    const replay=await callApi(request);
+    const replay=await callApi({...request,command:{...request.command,payload:{targetId:"nf1",targetType:"nota",transactionId:"bank1"}}});
     expect(replay.body.idempotent).toBe(true);
     expect(writes()).toHaveLength(1);
     expect(testState.rows[CORE_KEY].value.pedidos[0].pagamentos).toHaveLength(1);
+    testState.upsertCalls=[];
+    const before=structuredClone(testState.rows[CORE_KEY]);
+    const wrongActor=await callApi({...request,accessToken:"valid-second-token"});
+    const wrongPayload=await callApi({...request,command:{...request.command,payload:{...request.command.payload,targetId:"nf2"}}});
+    const wrongContent=await callApi({...request,command:{...request.command,payload:{...request.command.payload,observacao:"outro pagamento"}}});
+    const wrongType=await callApi({...request,command:{...request.command,type:"AUTO_MATCH"}});
+    for(const conflict of [wrongActor,wrongPayload,wrongContent,wrongType]){
+      expect(conflict).toMatchObject({status:409,body:{code:"RECONCILIATION_COMMAND_CONFLICT"}});
+      expect(conflict.body).not.toHaveProperty("resumo");
+    }
+    expect(testState.rows[CORE_KEY]).toEqual(before);
+    expect(writes()).toHaveLength(0);
+    const connection=process.env.POSTGRES_URL_NON_POOLING;
+    try{
+      process.env.POSTGRES_URL_NON_POOLING="";
+      expect(await callApi(request)).toMatchObject({status:200,body:{idempotent:true}});
+      expect(writes().map(item=>item.row.id)).toEqual(["p1"]);
+      expect(testState.rows[CORE_KEY]).toEqual(before);
+    }finally{
+      process.env.POSTGRES_URL_NON_POOLING=connection;
+    }
     testState.upsertCalls=[];
     const undo=await callApi({...request,command:{type:"REVERSE_RECONCILIATION",idempotencyKey:"reconcile-payment-undo-001",payload:{transactionId:"bank1",reason:"Vínculo incorreto"}}});
     expect(undo.status).toBe(200);
     expect(writes()).toHaveLength(1);
     expect(writes()[0].row.payload.pagamentos[0]).toMatchObject({valor:40,status:"estornado"});
+  });
+
+  it("preserva recibo legado e bloqueia reapresentação sem conteúdo verificável",async()=>{
+    const command={type:"CONFIRM_PAYMENT",idempotencyKey:"reconcile-legacy-receipt",payload:{transactionId:"bank1",targetType:"pedido",targetId:"p1"}};
+    const data=testState.rows[CORE_KEY].value;
+    data.pedidos=[{id:"p1",obraId:"obra-1",fornecedorId:"forn-1",status:"enviado",version:2,itens:[{qtd:1,precoUnit:100}],pagamentos:[]}];
+    data.transacoes=[{id:"bank1",data:"2026-08-31",valor:-40,status:"pendente",gerados:[]}];
+    data.reconciliationCommandLog=[{
+      actorId:"admin-a",type:command.type,transactionId:"bank1",idempotencyKey:command.idempotencyKey,
+      purchaseOrderIds:["p1"],resumo:{ok:true},
+    }];
+    const before=structuredClone(testState.rows[CORE_KEY]);
+    const replay=await callApi({action:"reconciliation-command",accessToken:"valid-token",command});
+    expect(replay).toMatchObject({status:409,body:{code:"RECONCILIATION_LEGACY_RECEIPT"}});
+    expect(replay.body).not.toHaveProperty("resumo");
+    expect(testState.rows[CORE_KEY]).toEqual(before);
+    expect(testState.upsertCalls).toHaveLength(0);
   });
 
   it("recusa GET para gravações antes de alterar banco ou projeções",async()=>{

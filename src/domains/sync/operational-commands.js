@@ -1,4 +1,6 @@
+import {applyMovementDocument,MOVEMENT_DOCUMENT_COMMAND} from '../conciliacao/movement-documents.js';
 import {applyAccountingCommand,ACCOUNTING_COMMAND} from '../financeiro/accounting-indicators.js';
+import {applyContractRecordCommand,RECORD_COMMANDS} from '../comercial/contracts/record-commands.js';
 import {applyBaselineCommand,BASELINE_COMMAND} from '../planejamento/approved-baseline.js';
 import {validateProduction,productionSignature} from '../diario-obra/production.js';
 // Comandos operacionais são a fronteira transitória entre o LegacyApp e uma
@@ -19,7 +21,7 @@ import { cancelProgressRecord, completeWeeklyCommitment, createProgressRecord, c
 import { buildQualityProjection, canReleaseForMeasurement } from "../qualidade/calculations.js";
 import { validateActivitySafety } from "../seguranca/calculations.js";
 import { addConstraint, commitWorkPackage, createLookahead, releaseConstraint } from "../lookahead/commands.js";
-import { applyEquipmentCommand, EQUIPMENT_COMMAND } from "../equipamentos/commands.js";
+import { applyEquipmentCommand, EQUIPMENT_COMMAND, EQUIPMENT_COMMAND_TYPES } from "../equipamentos/commands.js";
 import { applyPatrimonyCommand, PATRIMONY_COMMAND } from "../patrimonio/commands.js";
 import { createManualReceipt, reverseManualReceipt } from "../dre/mutations.js";
 import {
@@ -39,6 +41,7 @@ import {
 } from "../compras/purchase-cancellation-command.js";
 import {
   conversionFactorOf,
+  purchaseUnitOf,
   referencePricePerPurchaseUnit,
   referenceUnitCostOf,
 } from "../compras/unit-conversion.js";
@@ -93,6 +96,7 @@ import {
   PROJECT_COMMAND,
 } from "../obras/project-commands.js";
 import { fieldReportCompletion } from "../obras/field-report-workflow.js";
+import { appendFieldReportSuggestion } from "../obras/field-report-suggestion.js";
 import {
   applyLicensingCommand,
   LICENSING_COMMAND,
@@ -117,6 +121,7 @@ import {
 import { applyEngineeringCommand, ENGINEERING_COMMAND } from "../projetos/commands.js";
 import { applyFileCommand, FILE_COMMAND } from "../arquivos/commands.js";
 export const OPERATIONAL_COMMAND = Object.freeze({
+  ...RECORD_COMMANDS,
   ...ACCOUNTING_COMMAND,
   ...BASELINE_COMMAND,
   ...CLOSING_CORRECTION_COMMAND,
@@ -140,6 +145,7 @@ export const OPERATIONAL_COMMAND = Object.freeze({
   ...APPROVAL_COMMAND,
   ...SUPPLY_CONTRACT_COMMAND,
   ...BANK_TRANSACTION_COMMAND,
+  MOVEMENT_DOCUMENT_REGISTERED:MOVEMENT_DOCUMENT_COMMAND,
   ...THIRD_PARTY_COMMAND,
   ...INVOICE_COMMAND,
   ...PURCHASE_ORDER_COMMAND,
@@ -246,11 +252,13 @@ const replaceLookahead=(data,id,record)=>({...data,lookaheadWindows:lookaheads(d
 
 export const applyOperationalCommand=(data,command)=>{
   if(!commandIsValid(command))return fail("Comando operacional sem chave idempotente válida.");
-  if(duplicate(data,command.idempotencyKey)){
+  if(command.type!==OPERATIONAL_COMMAND.BANK_IMPORT_REVERSED&&duplicate(data,command.idempotencyKey)){
     const receipt=receipts(data).find(item=>item.idempotencyKey===command.idempotencyKey);
     return {ok:true,idempotent:true,data,...(receipt?.summary?{summary:receipt.summary}:{})};
   }
   const now=command.now||new Date().toISOString();
+  const contractRecordResult=applyContractRecordCommand(data,command,now);
+  if(contractRecordResult){if(!contractRecordResult.ok)return contractRecordResult;return {...contractRecordResult,data:appendReceipt(contractRecordResult.data,command,contractRecordResult.entityId,now)};}
   const accountingResult=applyAccountingCommand(data,command,now);
   if(accountingResult){if(!accountingResult.ok)return accountingResult;return {...accountingResult,data:appendReceipt(accountingResult.data,command,accountingResult.entityId,now)};}
   const baselineResult=applyBaselineCommand(data,command,now);
@@ -278,7 +286,9 @@ export const applyOperationalCommand=(data,command)=>{
     if(!costControlResult.ok)return costControlResult;
     return {...costControlResult,data:appendReceipt(costControlResult.data,command,costControlResult.entityId,now,costControlResult.summary)};
   }
-  const equipmentResult=applyEquipmentCommand(data,command,now);
+  const equipmentResult=EQUIPMENT_COMMAND_TYPES.has(command.type)
+    ?applyEquipmentCommand(data,command,now)
+    :null;
   if(equipmentResult){
     if(!equipmentResult.ok)return equipmentResult;
     return {ok:true,data:appendReceipt(equipmentResult.data,command,equipmentResult.entityId,now)};
@@ -336,9 +346,15 @@ export const applyOperationalCommand=(data,command)=>{
       ),
     };
   }
+  if(command.type===MOVEMENT_DOCUMENT_COMMAND){
+    const result=applyMovementDocument(data,command,now);
+    if(!result.ok)return result;
+    return {ok:true,data:appendReceipt(result.data,command,result.entityId,now)};
+  }
   const bankTransactionResult=applyBankTransactionCommand(data,command,now);
   if(bankTransactionResult){
     if(!bankTransactionResult.ok)return bankTransactionResult;
+    if(bankTransactionResult.idempotent||bankTransactionResult.summary?.idempotent)return bankTransactionResult;
     return {
       ok:true,summary:bankTransactionResult.summary,
       data:appendReceipt(
@@ -709,7 +725,18 @@ export const applyOperationalCommand=(data,command)=>{
     if(!report?.id)return fail("Diário de obra sem identificação.");
     const current=(data?.rdos||[]).find(item=>item.id===report.id);
     if(current&&["concluido","cancelado"].includes(current.status))return fail("O diário está encerrado. Somente uma reabertura administrativa permite novas alterações.");
-    const effective=current?{...current,...report}:report;
+    let effective=current?{...current,...report}:report;
+    if(Object.hasOwn(command.payload,"pendingSuggestion")){
+      if(!Number.isInteger(command.expectedVersion)||command.expectedVersion<0){
+        return fail("A versão do diário é obrigatória para aplicar a sugestão.");
+      }
+      if(!current||String(current.obraId)!==String(report.obraId)||(current.status||"preparacao")!=="preparacao"){
+        return fail("Abra o mesmo diário em preparação para aplicar a sugestão.");
+      }
+      const pendencias=appendFieldReportSuggestion(current,command.payload.pendingSuggestion);
+      if(pendencias===null)return fail("Confira a evidência e a lista de pendências antes de aplicar.");
+      effective={...current,pendencias};
+    }
     const productionChanged=current&&report.servicos&&productionSignature(current.servicos)!==productionSignature(report.servicos);
     if(productionChanged)effective.revisaoEngenheiro={aprovado:false,engenheiroId:'',engenheiro:'',revisadoEm:'',observacao:''};
     if(!String(effective.obraId||"").trim()||!/^\d{4}-\d{2}-\d{2}$/.test(String(effective.data||"")))return fail("Diário de obra exige obra e data válida.");
@@ -875,24 +902,38 @@ export const applyOperationalCommand=(data,command)=>{
       ?command.payload.stockEntries.map(entry=>entry&&typeof entry==="object"?{...entry,tipo:"entrada"}:entry):[];
     if(!quantities||!entries.length)return fail("Recebimento de pedido incompleto.");
     const ids=new Set((data?.movEstoque||[]).map(item=>item.id));
-    if(entries.some(item=>!item?.id||ids.has(item.id)))return fail("Há uma entrada de estoque duplicada neste recebimento.");
+    if(entries.some(item=>{if(!item?.id||ids.has(item.id))return true;ids.add(item.id);return false;}))return fail("Há uma entrada de estoque duplicada neste recebimento.");
     const byItem=new Map((current.itens||[]).map(item=>[item.id,item]));
+    if(Object.values(quantities).some(value=>!Number.isFinite(Number(value))||Number(value)<0))return fail('Quantidade de recebimento inválida.');
+    const materialById=new Map((data.materiais||[]).map(item=>[item.id,item]));
+    const canonicalItems=new Map();
     const requested=Object.entries(quantities).filter(([,value])=>Number(value)>0);
     if(!requested.length)return fail("Informe ao menos uma quantidade recebida.");
     for(const [itemId,value] of requested){
       const item=byItem.get(itemId),quantity=Number(value);
       if(!item||!Number.isFinite(quantity)||quantity<=0)return fail("Item de recebimento inválido.");
+      const material=materialById.get(item.materialId),catalogUnit=String(material?.unidade||'').trim().toUpperCase(),referenceUnit=String(item.unidadeRef||catalogUnit||item.unidadeCompra||'UN').trim().toUpperCase();
+      if(catalogUnit&&referenceUnit!==catalogUnit)return fail('A unidade de referência do pedido difere da unidade do catálogo. Confira o vínculo e a conversão antes de receber.');
+      const canonicalItem={...item,unidadeRef:referenceUnit,unidadeCompra:item.unidadeCompra||referenceUnit};
+      if(!(conversionFactorOf(canonicalItem)>0))return fail('Informe uma conversão válida entre a unidade de compra e a unidade do estoque.');
+      if(!Number.isFinite(quantity*conversionFactorOf(canonicalItem))||!Number.isFinite(Number(item.precoUnit||0))||Number(item.precoUnit||0)<0||!Number.isFinite(referenceUnitCostOf(canonicalItem))||!Number.isFinite(quantity*Number(item.precoUnit||0))||!Number.isFinite(Number(item.qtdRecebida||0)+quantity))return fail('Quantidade convertida ou preço do recebimento inválidos.');
+      canonicalItems.set(itemId,canonicalItem);
     }
+    const receivedItems=new Set();
     if(entries.length!==requested.length||entries.some(entry=>{
-      const item=byItem.get(entry?.pedidoItemId||"");
+      const item=canonicalItems.get(entry?.pedidoItemId||"");
       if(!item||entry.pedidoId!==current.id||entry.obraId!==current.obraId||entry.materialId!==item.materialId)return true;
+      if(receivedItems.has(item.id))return true;
+      receivedItems.add(item.id);
       const quantity=Number(quantities[item.id]||0),factor=conversionFactorOf(item);
-      if(Math.abs(Number(entry.qtdCompra??entry.qtd??0)-quantity)>=1e-6)return true;
+      if(!Number.isFinite(Number(entry.qtdCompra??entry.qtd??0))||Math.abs(Number(entry.qtdCompra??entry.qtd??0)-quantity)>=1e-6)return true;
       // A quantidade e o custo que entram no estoque vêm do pedido, não do
       // navegador: unidade canônica = quantidade comprada × fator.
-      if(entry.qtd!=null&&Math.abs(Number(entry.qtd)-quantity*(factor||1))>=1e-6)return true;
-      return entry.valorUnit!=null&&Math.abs(Number(entry.valorUnit)-referenceUnitCostOf(item))>=1e-6;
+      if(entry.qtd!=null&&(!Number.isFinite(Number(entry.qtd))||Math.abs(Number(entry.qtd)-quantity*factor)>=1e-6))return true;
+      return entry.valorUnit!=null&&(!Number.isFinite(Number(entry.valorUnit))||Math.abs(Number(entry.valorUnit)-referenceUnitCostOf(item))>=1e-6);
     }))return fail("Entradas de estoque não correspondem ao recebimento informado.");
+    // Persist the order's canonical physical basis, never client-calculated units/costs.
+    entries.forEach(entry=>{const item=canonicalItems.get(entry.pedidoItemId),quantity=Number(quantities[item.id]);Object.assign(entry,{qtd:quantity*conversionFactorOf(item),qtdCompra:quantity,valorUnit:referenceUnitCostOf(item),unidadeRef:item.unidadeRef,unidadeCompra:purchaseUnitOf(item),fatorConversao:conversionFactorOf(item)});});
     const updated={...current,...(current.status==='rascunho'?{status:'parcial',pedidoNaoEnviadoNoRecebimento:true}:{}),itens:(current.itens||[]).map(item=>{
       const quantity=Number(quantities[item.id]||0);
       return quantity>0?{...item,qtdRecebida:Number(item.qtdRecebida||0)+quantity,recebimentos:[...(item.recebimentos||[]),{id:entries.find(entry=>entry.pedidoItemId===item.id)?.receiptId||`${command.idempotencyKey}:${item.id}`,data:entries.find(entry=>entry.pedidoItemId===item.id)?.data||now.slice(0,10),qtd:quantity,precoUnit:Number(item.precoUnit||0),responsavelId:command.actorId||"",responsavel:command.actorName||"",registradoEm:now}]}:item;
@@ -900,7 +941,8 @@ export const applyOperationalCommand=(data,command)=>{
     const receivedMaterialIds=new Set(requested.map(([itemId])=>byItem.get(itemId).materialId));
     const materials=(data?.materiais||[]).map(material=>{
       if(!receivedMaterialIds.has(material.id))return material;
-      const item=(current.itens||[]).find(entry=>entry.materialId===material.id&&Number(quantities[entry.id]||0)>0);
+      const sourceItem=(current.itens||[]).find(entry=>entry.materialId===material.id&&Number(quantities[entry.id]||0)>0);
+      const item=canonicalItems.get(sourceItem?.id)||sourceItem;
       const factor=conversionFactorOf(item);
       const canonicalPrice=factor>0?Number(item?.precoUnit||0)/factor:Number(item?.precoUnit||0);
       const average=custoMedioPonderado([...(data?.movEstoque||[]),...entries],material.id);

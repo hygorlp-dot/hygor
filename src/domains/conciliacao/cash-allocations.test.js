@@ -37,6 +37,21 @@ describe("vínculos parciais entre caixa existente e banco",()=>{
     expect(retry.data).toBe(first.data);expect(retry.resumo.idempotent).toBe(true);
     expect(link(first.data,10).resumo.ok).toBe(false);
   });
+  it("aceita movimento sem obra, rejeita vínculos fora do recorte e preserva o DRE e o estoque",()=>{
+    const data=fixture();
+    data.movEstoque=[];
+    data.transacoes[1].obraId="other";
+    const options={amount:60,transactionId:"in",eventId:"caixa_obra:fund:cash_in",idempotencyKey:"scoped-key"};
+    expect(applyCashAllocation(data,{...options,workScopeId:"other"},actor).resumo.ok).toBe(false);
+    expect(applyCashAllocation(data,{...options,transactionId:"in2",workScopeId:"work"},actor).resumo.ok).toBe(false);
+    const saved=applyCashAllocation(data,{...options,workScopeId:"work"},actor);
+    expect(saved.resumo.ok).toBe(true);
+    expect(applyCashAllocation(saved.data,{...options,workScopeId:"work"},actor).resumo.idempotent).toBe(true);
+    expect(applyCashAllocation(saved.data,{transactionId:"in",allocationId:saved.data.reconciliationLinks[0].id,
+      reason:"Conferência de teste",workScopeId:"other"},actor,true).resumo.ok).toBe(false);
+    expect(buildFinancialLedger(saved.data).events).toEqual(buildFinancialLedger(data).events);
+    expect(saved.data.movEstoque).toBe(data.movEstoque);
+  });
   it.each([0,-1,100.001,Infinity,"abc",101])("rejeita valor inválido/excedente %s",value=>{
     const source=fixture(),result=link(source,value);
     expect(result.resumo.ok).toBe(false);expect(result.data).toBe(source);

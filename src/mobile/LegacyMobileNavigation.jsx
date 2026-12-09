@@ -2,6 +2,7 @@ import {Button} from '../design-system/primitives/Button.jsx';
 import {LoadingState} from '../design-system/patterns/LoadingState.jsx';
 import {Dialog} from '../design-system/primitives/Dialog.jsx';
 import { Suspense, useMemo, useState } from "react";
+import { Ellipsis } from "lucide-react";
 import { lazyWithCssRetry as lazy } from "../lib/lazy-with-css-retry.js";
 import "./styles.css";
 
@@ -65,15 +66,17 @@ export function LegacyMobileNavigation({
           type="button"
           data-active={active}
           aria-current={active ? "page" : undefined}
-          aria-label={`Abrir ${group.label}`}
+          aria-label={`Abrir ${group.label}${group.shortLabel&&group.shortLabel!==group.label?` · ${group.shortLabel}`:''}`}
           onClick={() => onSelectGroup?.(group)}
           style={{
             "--ic-color": active ? group.color : undefined,
             "--mobile-group-color": group.color,
           }}
         >
-          {renderIcon?.(group.icon, active ? 20 : 18)}
-          <span className="mobile-primary-nav__label">{group.shortLabel||group.label}</span>
+          {renderIcon?.(group.icon, 20)}
+          <span className="mobile-primary-nav__label">
+            {group.id==="fin_grp"?<><span className="mobile-primary-nav__full-label">Financeiro</span><span className="mobile-primary-nav__compact-label">Finanças</span></>:group.shortLabel||group.label}
+          </span>
           {badge && <span className="mobile-primary-nav__badge" aria-label="Há pendências" />}
         </button>;
       })}
@@ -85,13 +88,13 @@ export function LegacyMobileNavigation({
         aria-controls={moreMenuId}
         onClick={() => setMoreOpen(true)}
       >
-        <span className="mobile-primary-nav__dots" aria-hidden="true">•••</span>
+        <Ellipsis aria-hidden="true" />
         <span className="mobile-primary-nav__label">Mais</span>
         {overflow.some(group => badges[group.id]) &&
           <span className="mobile-primary-nav__badge" aria-label="Há pendências" />}
       </button>}
     </div>
-    {moreOpen && <Suspense fallback={<Dialog id={moreMenuId} open onOpenChange={setMoreOpen} title="Mais módulos" closeLabel="Fechar menu"><LoadingState label="módulos"/></Dialog>}><LazyMobileMoreMenu
+    {moreOpen && <Suspense fallback={<Dialog id={moreMenuId} open onOpenChange={setMoreOpen} title="Mais módulos" protectEdits={false} closeLabel="Fechar menu"><LoadingState label="módulos"/></Dialog>}><LazyMobileMoreMenu
         id={moreMenuId}
         open={moreOpen}
         onOpenChange={setMoreOpen}
@@ -100,7 +103,7 @@ export function LegacyMobileNavigation({
         items={overflow.map(group => ({
           id: group.id,
           label: group.label,
-          icon: renderIcon?.(group.icon, 19),
+          icon: renderIcon?.(group.icon, 20),
           active: group.id === activeGroupId,
         }))}
       /></Suspense>}

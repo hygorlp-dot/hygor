@@ -4,4 +4,5 @@
 }
 .arcd-choice-control:focus-visible {outline:2px solid var(--arcd-focus-ring);outline-offset:3px;}
 .arcd-choice-control:disabled {cursor:not-allowed;opacity:.56;}
+label:has(>.arcd-choice-control){min-height:var(--arcd-space-6);}
 @media(max-width:767px){label:has(>.arcd-choice-control){min-height:var(--arcd-touch-target);}}

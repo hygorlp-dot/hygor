@@ -1,25 +1,63 @@
+import {confirmReportIdentity} from './report-identity-helper.js';
 import { test, expect } from "@playwright/test";
-import { mkdirSync } from "node:fs";
-import { resolve } from "node:path";
+import { readFile } from "node:fs/promises";
 
-const output = resolve("output/pdf");
-test.beforeAll(() => mkdirSync(output, { recursive: true }));
+async function openReportFixture(page, baseURL) {
+  const prefix = "/__qa-pdf/";
+  const root = new URL("../", import.meta.url);
+  const modules = [
+    "src/reports/marcell-report.js", "src/reports/report-fonts.js",
+    "src/reports/adjustable-tables.js", "src/reports/budget-print-settings.js",
+    "src/brand/identity.js",
+  ];
+  const responses = new Map();
+  responses.set("", {
+    contentType: "text/html",
+    body: await readFile(new URL("e2e/fixtures/report-runtime.html", root)),
+  });
+  for (const path of modules) {
+    const source = await readFile(new URL(path, root), "utf8");
+    responses.set(path, {
+      contentType: "text/javascript",
+      body: source.replace("import.meta.env.BASE_URL", JSON.stringify(prefix)),
+    });
+  }
+  const monogram = "public/brand/marcell/monogram-azul.svg";
+  responses.set(monogram, {
+    contentType: "text/javascript",
+    body: `export default ${JSON.stringify(await readFile(new URL(monogram, root), "utf8"))};`,
+  });
+  for (const name of ["NimbusSans-Regular.woff2", "NimbusSans-Bold.woff2"]) {
+    const path = `fonts/marcell/${name}`;
+    responses.set(path, {
+      contentType: "font/woff2",
+      body: await readFile(new URL(`public/${path}`, root)),
+    });
+  }
+  const url = new URL(prefix, baseURL).href;
+  await page.route(`${url}**`, route => {
+    const path = new URL(route.request().url()).pathname.slice(prefix.length);
+    return route.fulfill(responses.get(path) || { status: 404 });
+  });
+  await page.goto(url, { waitUntil: "domcontentloaded" });
+}
 
-test("relatório A4 repete a marca d'água MRC sem alterar o conteúdo", async ({ page }) => {
-  await page.route("**/api/**", r => r.fulfill({ json: {} }));
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+test("relatório A4 repete a marca d'água MRC sem alterar o conteúdo", async ({ page, baseURL }, testInfo) => {
+  await openReportFixture(page, baseURL);
   const html = await page.evaluate(async () => {
-    const { marcellReportHtml } = await import("/src/reports/marcell-report.js");
+    const { marcellReportHtml } = await import("./src/reports/marcell-report.js");
+    const { loadReportFonts } = await import("./src/reports/report-fonts.js");
+    await loadReportFonts();
     return marcellReportHtml(`<!doctype html><html lang="pt-BR"><head><title>Relatório de verificação MRC</title><style>@page{size:A4 portrait;margin:15mm}section+section{break-before:page}td,th{padding:12px}</style></head><body><h1>ArcD Construtech</h1><section><h2>Relatório de verificação - dados fictícios</h2><p>CNPJ: 00.000.000/0001-00</p><table><tr><th>Descrição</th><th>Valor</th></tr><tr><td>Serviço de teste</td><td>R$ 1.234,56</td></tr></table></section><section><h2>Segunda página - dados fictícios</h2><p>Conferência do monograma em todas as páginas.</p><footer>Gerado por ArcD Obras</footer></section></body></html>`);
   });
   await page.setContent(html);
   await page.evaluate(() => window.__marcellReportReady);
   await expect(page.locator("body")).not.toContainText(/ArcD Construtech|ArcD Obras/i);
   await expect(page.locator(".mrc-report-watermark img")).toBeVisible();
-  await page.pdf({ path: resolve(output, "mrc-relatorio-a4-teste.pdf"), preferCSSPageSize: true, printBackground: true });
+  await page.pdf({ path: testInfo.outputPath("mrc-relatorio-a4-teste.pdf"), preferCSSPageSize: true, printBackground: true });
 });
 
-test("exportação real da folha remove a assinatura antiga salva na configuração", async ({ page, context }) => {
+test("exportação real da folha remove a assinatura antiga salva na configuração", async ({ page, context }, testInfo) => {
   const user = { id: "pdf-admin", nome: "QA", email: "pdf@teste.local", role: "admin", active: true };
   const employees = Array.from({ length: 41 }, (_, i) => ({ id: `p${i}`, name: `FUNCIONÁRIO DE TESTE COM NOME COMPLETO EXTENSO ${String(i + 1).padStart(2, "0")}`, role: i % 2 ? "AJUDANTE DE PEDREIRO" : "PEDREIRO", dailyRate: i % 2 ? 100 : 160 }))
     .map(e => ({ ...e, obra: "o1", active: true, startDate: "2026-01-01", pixKey: "teste", remunerationMode: "daily" }));
@@ -37,14 +75,14 @@ test("exportação real da folha remove a assinatura antiga salva na configuraç
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await page.locator("#login-email").fill(user.email); await page.locator("#login-senha").fill("teste");
   await page.getByRole("button", { name: "Acessar central MARCELL" }).click();
-  await expect(page.locator("#login-email")).toHaveCount(0);
+  await expect(page.locator(".arcd-main")).toBeVisible();
   await page.keyboard.press("Control+k");
   const busca = page.getByPlaceholder("Buscar obra, lead, pedido, funcionário, tela...");
   await busca.fill("Folha");
   await busca.locator("xpath=../..").getByRole("button").filter({ hasText: "Folha" }).click();
   const popup = page.waitForEvent("popup");
   await page.getByRole("button", { name: "Gerar PDF", exact: true }).click();
-  const report = await popup;
+  await confirmReportIdentity(page);const report = await popup;
   await report.evaluate(() => window.__marcellReportReady);
   await expect(report.locator("body")).not.toContainText(/ArcD Construtech|ArcD Obras/i);
   await expect(report.locator("body")).toContainText("Folha de Pagamento");
@@ -83,7 +121,7 @@ test("exportação real da folha remove a assinatura antiga salva na configuraç
   expect(await report.evaluate(() => window.__printCount)).toBe(0);
   await report.close();
   const reopen = page.waitForEvent("popup"); await page.getByRole("button", { name: "Gerar PDF", exact: true }).click();
-  const adjusted = await reopen; await adjusted.evaluate(() => window.__marcellReportReady);
+  await confirmReportIdentity(page);const adjusted = await reopen; await adjusted.evaluate(() => window.__marcellReportReady);
   expect(await adjusted.locator("table col").first().evaluate(c => c.style.width)).toBe(savedWidth);
   await adjusted.getByRole("button", { name: "Restaurar automático", exact: true }).click();
   expect(await adjusted.locator("td").allTextContents()).toEqual(values);
@@ -92,6 +130,6 @@ test("exportação real da folha remove a assinatura antiga salva na configuraç
   await adjusted.emulateMedia({ media: "print" });
   await expect(adjusted.locator(".mrc-report-controls")).toBeHidden();
   expect(config.companyName).toBe("ArcD Construtech");
-  await adjusted.pdf({ path: resolve(output, "mrc-folha-a3-teste.pdf"), preferCSSPageSize: true, printBackground: true });
+  await adjusted.pdf({ path: testInfo.outputPath("mrc-folha-a3-teste.pdf"), preferCSSPageSize: true, printBackground: true });
   await adjusted.close();
 });

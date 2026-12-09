@@ -1,3 +1,4 @@
+import {openReportPreview} from './report-preview.js';
 // Declarações extraídas literalmente da entrada legada; não importar LegacyApp aqui.
 import { monthName, fmtDateFull, fmt, escapeHtml } from "../legacy/format.js";
 import { MARCELL_LOGO } from "../brand/identity.js";
@@ -6,7 +7,6 @@ import { prIsWeekdayIso } from "../domains/ponto/attendance-engine";
 import { isEmployeeEmployedOnDate } from "../domains/ponto/attendance-engine";
 import { attStatus } from "../domains/ponto/attendance-engine";
 import { isLeaveStatus } from "../domains/ponto/attendance-status";
-import { marcellReportHtml } from "./marcell-report.js";
 
 
 // Resolvedores concretos do motor de aprovação para o app ARCD: como este
@@ -194,6 +194,11 @@ export function gerarFichaFuncionarioPDF(data, employee, showToast) {
 // seu HTML a partir daqui em vez de inventar CSS próprio; os textos das
 // células já devem chegar formatados/escapados pelo chamador (mesma
 // convenção usada nos templates existentes).
+/** @typedef {{config?:{companyImageUrl?:string, logoUrl?:string, companyName?:string, cnpj?:string}}} ReportBrandData */
+/** @typedef {(message:string, type?:string)=>void} ReportToast */
+/** @typedef {{label:string, value:string|number}} ReportLabel */
+/** @typedef {{titulo?:string, descricao?:string, headers:(string|{label:string, num?:boolean})[], rows:string[][], totalRow?:string[], vazio?:string}} ReportTable */
+/** @param {{data:ReportBrandData, titulo:string, subtitulo?:string, meta?:ReportLabel[], kpis?:ReportLabel[], tabelas?:ReportTable[], legenda?:string, assinaturas?:string[], paisagem?:boolean}} options */
 export function montarRelatorioPadraoHtml({
   data, titulo, subtitulo = "", meta = [], kpis = [], tabelas = [], legenda = "",
   assinaturas = [], paisagem = true,
@@ -266,9 +271,8 @@ ${assinaturasHtml}
 
 // Abre o HTML do relatório numa aba nova e já dispara a impressão - mesmo
 // comportamento (e mesmo aviso de pop-up bloqueado) usado pela Folha.
+/** @param {string} html @param {ReportToast} [showToast] */
 export function abrirRelatorioPadrao(html, showToast) {
-  const w = window.open("", "_blank");
-  if (!w) { showToast?.("Não foi possível abrir a impressão. Permita pop-ups para este aplicativo e tente novamente.", "error"); return; }
-  w.document.open(); w.document.write(marcellReportHtml(html)); w.document.close(); w.focus();
-  window.setTimeout(() => w.print(), 300);
+  try{return openReportPreview(html,{autoPrint:true});}
+  catch(error){showToast?.(error.message,"error");return null;}
 }

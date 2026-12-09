@@ -27,6 +27,8 @@ export default defineConfig({
     video: "retain-on-failure",
   },
   projects: [
+    {name:"work-cash-flow",testMatch:/work-cash-flow\.spec\.js/,use:{browserName:"chromium"}},
+    {name:"client-billing",testMatch:/client-billing\.spec\.js/,use:{browserName:"chromium"}},
     {name:"queue-views-desktop",testMatch:/queue-views\.spec\.js/,use:{browserName:"chromium",viewport:{width:1440,height:1000}}},
     {name:"queue-views-mobile",testMatch:/queue-views\.spec\.js/,use:{browserName:"chromium",viewport:{width:390,height:844},isMobile:true,hasTouch:true}},
     {name:"precise-foundation-desktop",testMatch:/precise-foundation\.spec\.js/,use:{browserName:"chromium",viewport:{width:1440,height:1000}}},
@@ -71,6 +73,8 @@ export default defineConfig({
     {name:"reconciliation-categories-mobile",testMatch:/reconciliation-categories\.spec\.js/,use:{browserName:"chromium",viewport:{width:390,height:844},isMobile:true,hasTouch:true}},
     { name:"pilot-recovery-desktop",testMatch:/pilot-recovery\.spec\.js/,use:{browserName:"chromium",viewport:{width:1440,height:1000}} },
     { name:"pilot-recovery-mobile",testMatch:/pilot-recovery\.spec\.js/,use:{browserName:"chromium",viewport:{width:390,height:844},isMobile:true,hasTouch:true} },
+    { name:"company-isolation-desktop",testMatch:/company-isolation\.spec\.js/,use:{browserName:"chromium",viewport:{width:1440,height:1000}} },
+    { name:"company-isolation-mobile",testMatch:/company-isolation\.spec\.js/,use:{browserName:"chromium",viewport:{width:390,height:844},isMobile:true,hasTouch:true} },
     { name:"pilot-exceptions-desktop",testMatch:/pilot-exceptions\.spec\.js/,use:{browserName:"chromium",viewport:{width:1440,height:1000}} },
     { name:"pilot-exceptions-mobile",testMatch:/pilot-exceptions\.spec\.js/,use:{browserName:"chromium",viewport:{width:390,height:844},isMobile:true,hasTouch:true} },
     { name:"record-panel-desktop", testMatch:/record-panel\.spec\.js/, use:{browserName:"chromium",viewport:{width:1440,height:1000}} },

@@ -1,11 +1,14 @@
 import { avancoFisicoOficial, createDreCalculations } from "./calculations";
 
 const dias = ["2026-07-06", "2026-07-20"];
+const laborForWork = (_data, obraId) => obraId === "obra-1"
+  ? { laborCost:600, benefitCost:100 }
+  : { laborCost:0, benefitCost:0 };
 const regras = createDreCalculations({
   getDays: () => dias,
   getQ: () => ({ q1: dias, q2: dias }),
   monthName: () => "Jul",
-  calcObraLaborCost: () => ({ laborCost: 600, benefitCost: 100 }),
+  calcObraLaborCost: laborForWork,
   calcObraTercCost: () => 200,
   calcTercEmpresaCost: () => 0,
   calcObraTercEmpresaCost: () => 0,
@@ -160,7 +163,7 @@ describe("domínio do DRE", () => {
       getDays: () => dias,
       getQ: () => ({ q1: dias, q2: dias }),
       monthName: () => "Jul",
-      calcObraLaborCost: () => ({ laborCost:600, benefitCost:100 }),
+      calcObraLaborCost: laborForWork,
       calcObraTercCost: () => 0,
       calcTercEmpresaCost: () => 0,
       calcObraTercEmpresaCost: () => 0,

@@ -1,3 +1,4 @@
+import { contar } from "../../../design-system/copy.js";
 import { useEffect, useRef } from "react";
 import { ETAPAS_ADOCAO } from "../adoption.js";
 import "./adoption-panel.css";
@@ -34,7 +35,7 @@ export function AdoptionPanel({ model, nomeObra = id => id }) {
       <header><h4 id="adocao-semanas">Lançamentos por semana</h4>
         <p>Semanas de segunda a domingo; a última é a atual, até hoje.</p></header>
       <div ref={rolagem} className="purchase-table-scroll" tabIndex={0} role="region" aria-label="Lançamentos por semana: tabela">
-        <table className="purchase-adoption__table">
+        <table className="arcd-data-table__table purchase-adoption__table">
           <thead><tr><th scope="col">Etapa</th>
             {semanas.map((s, i) => <th key={s.inicio} scope="col" className="purchase-num" aria-label={`Semana de ${dataCurta(s.inicio)}`}>{i === ultima ? "Atual" : dataCurta(s.inicio)}</th>)}
             <th scope="col" className="purchase-num">Total</th></tr></thead>
@@ -50,7 +51,7 @@ export function AdoptionPanel({ model, nomeObra = id => id }) {
     <div className="purchase-adoption__grid">
       <section className="purchase-adoption__card" aria-labelledby="adocao-obras">
         <header><h4 id="adocao-obras">Por obra</h4>
-          <p>{obrasSemUso.length ? `${obrasSemUso.length} obra(s) sem nenhum lançamento no período.` : "Todas as obras lançaram algo no período."}</p></header>
+          <p>{obrasSemUso.length ? `${contar(obrasSemUso.length,"obra","obras")} sem nenhum lançamento no período.` : "Todas as obras lançaram algo no período."}</p></header>
         <ul className="purchase-adoption__list">{porObra.map(obra => <li key={obra.obraId} data-empty={!obra.total || undefined}>
           <div><b>{obra.nome}</b><small>{obra.total
             ? resumoEtapas(obra.etapas)

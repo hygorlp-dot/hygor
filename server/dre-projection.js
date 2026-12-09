@@ -1,5 +1,6 @@
 import { createDreCalculations } from "../src/domains/dre/calculations.js";
 import { buildDreMemorial } from "./dre-memorial.js";
+import { companyDreRentalRecognition } from "./company-dre-rental-receipts.js";
 import {
   COMPANY_EXPENSE_CATEGORIES,
   COMPANY_EXPENSE_GROUPS,
@@ -81,15 +82,24 @@ const equipmentCompany = (data,ym) => {
     receitaBruta:total.receita+total.descontos,receitaProprios:0,receitaTerceiros:0};
 };
 
-const makeCalculations=(canonicalEvents=[])=>createDreCalculations({
+const makeCalculations=(canonicalEvents=[],asOf="")=>createDreCalculations({
   canonicalEvents,
-  getDays,getQ,monthName:month=>String(month+1),
+  getDays:asOf?(year,month)=>getDays(year,month).filter(day=>day<=asOf):getDays,getQ,monthName:month=>String(month+1),
   calcObraLaborCost:laborCost,calcObraTercCost:thirdWork,
   calcTercEmpresaCost:thirdCompany,calcObraTercEmpresaCost:thirdCompanyWork,
   calcObraComprasCost:purchases,calcEquipCustoObra,
   calcEquipFaturamentoEmpresa:equipmentCompany,
 });
 const calculations=makeCalculations();
+
+export function buildMonthlyClosingLedger(data, competence, canonicalEvents=[]) {
+  const [year,month]=competence.split("-").map(Number);
+  const engine=canonicalEvents.length?makeCalculations(canonicalEvents):calculations;
+  return engine.calcDREConsolidado(data,year,month-1,"mes").ledger;
+}
+// Consulta gerencial: usa a mesma base administrativa do DRE, sem emitir medição.
+export const readWorkAdministrationProjection=(data,obraId,year,month,canonicalEvents=[],asOf='')=>
+  makeCalculations(canonicalEvents,asOf).calcProjecaoContratoObra(data,obraId,year,month);
 
 const expenseCategories=COMPANY_EXPENSE_CATEGORIES.map(category=>[
   category.id,category.group,
@@ -106,10 +116,12 @@ const companyDre = (data,year,month,engine=calculations,includeMemorial=false) =
     !event.obraId&&event.competence===ym&&["cost","cost_reversal"].includes(event.effect));
   const signedAmount=event=>(event.effect==="cost_reversal"?-1:1)*Number(event.amountCents||0)/100;
   const faturamentoObras=workRevenue;
-  const receitaCorporativa=(base.ledger?.events||[]).filter(event=>!event.obraId&&event.competence===ym&&event.effect==="revenue")
+  const receitaCorporativa=(base.ledger?.events||[]).filter(event=>!event.obraId&&event.competence===ym&&event.effect==="revenue"&&event.category!=="receita_locacoes")
     .reduce((sum,event)=>sum+Number(event.amountCents||0)/100,0);
-  const receitaLocacoes=Number(base.equipReceitaBruta??base.equipReceita??0);
-  const descontoLocacoes=Number(base.equipDescontos||0);
+  const rentalRecognition=companyDreRentalRecognition(data,ym,base.ledger?.events);
+  const confirmedRentalCents=rentalRecognition.receipts.reduce((sum,row)=>sum+row.receipt.amountCents,0);
+  const receitaLocacoes=(confirmedRentalCents+rentalRecognition.standalone.reduce((sum,event)=>sum+Number(event.amountCents||0),0))/100;
+  const descontoLocacoes=0; // A baixa já traz o valor líquido do desconto da fatura.
   const faturamentoTotal=faturamentoObras+receitaLocacoes+receitaCorporativa;
   const recebidoObras=base.entradasCaixa;
   const baseTributavel=Math.max(0,faturamentoTotal-descontoLocacoes);
@@ -121,10 +133,12 @@ const companyDre = (data,year,month,engine=calculations,includeMemorial=false) =
   const laborTotal=base.laborCost,benefTotal=base.benefitCost,tercTotal=base.tercCost;
   const rescTotal=base.rescTotal;
   const outrasDiretas=base.outrasTotal+base.comprasCost+Number(base.transferCost||0)+base.equipCostObras;
-  const repasseEquipamentosTerceiros=Number(base.equipRepasseTerceiros||0);
+  const repasseEquipamentosTerceiros=rentalRecognition.receipts.reduce((sum,row)=>sum+row.repasseCents,0)/100;
   const manutencaoLocacoes=Number(base.equipManutencao||0);
   const custoLocacoes=repasseEquipamentosTerceiros+manutencaoLocacoes;
-  const totalCSP=workCosts+custoLocacoes;
+  const unassignedLaborCost=corporateCosts.filter(event=>event.sourceType==="ponto")
+    .reduce((sum,event)=>sum+signedAmount(event),0);
+  const totalCSP=workCosts+custoLocacoes+unassignedLaborCost;
   const lucroBruto=receitaLiquida-totalCSP,margemBruta=receitaLiquida?lucroBruto/receitaLiquida*100:0;
   const despPorCat=Object.fromEntries(expenseCategories.map(([category])=>[
     category,round(corporateCosts.filter(event=>["despesa_empresa","canonical_title"].includes(event.sourceType)&&event.category===category)
@@ -161,7 +175,8 @@ const companyDre = (data,year,month,engine=calculations,includeMemorial=false) =
       despesa:round(despesa),resultado:round(resultado),margemPct:receita?round(resultado/receita*100):null};
   }).filter(item=>item.receita||item.despesa).sort((a,b)=>b.resultado-a.resultado);
   return Object.fromEntries(Object.entries({
-    ...(includeMemorial?{memorial:buildDreMemorial(data,base,ym)}:{}),
+    ...(includeMemorial?{memorial:buildDreMemorial(data,base,ym,rentalRecognition)}:{}),
+    rentalRevenueBasis:"confirmed_receipts_by_competence",
     ...(includeMemorial?{memorialRates:{deducaoISS:Number(cfg.aliquotaISS||0),deducaoPIS:Number(cfg.aliquotaPIS||0),deducaoCOFINS:Number(cfg.aliquotaCOFINS||0),provisaoIR:Number(cfg.aliquotaIR||0),provisaoCSLL:Number(cfg.aliquotaCSLL||0)}}:{}),
     ym,faturamentoObras,receitaLocacoes,receitaCorporativa,faturamentoTotal,recebidoObras,descontoLocacoes,deducoesTributarias,
     deducaoISS,deducaoPIS,deducaoCOFINS,totalDeducoes,receitaLiquida,
@@ -235,15 +250,17 @@ export const buildRequestedDreProjectionRows = (data,requests=[],canonicalEvents
   return [...unique.values()].map(request=>buildProjectionRow(data,request,engine));
 };
 
-export const buildDreProjectionRows = data => {
+export const dreProjectionRequests = data => {
   const requests=[];
   for(const year of yearsInData(data))for(let month=0;month<12;month++)for(const period of ["mes","q1","q2"]){
     for(const work of data?.obras||[])requests.push({year,month,period,scope:String(work.id)});
     requests.push({year,month,period,scope:"empresa"});
     if(period==="mes")requests.push({year,month,period,scope:"company_dre"});
   }
-  return buildRequestedDreProjectionRows(data,requests);
+  return requests;
 };
+
+export const buildDreProjectionRows = data => buildRequestedDreProjectionRows(data,dreProjectionRequests(data));
 
 // Revisão dos dados que alimentam a DRE materializada (financial-dre-report).
 // Achado de 20/10/2026: a revisão era só o updated_at da linha core, mas o
@@ -264,3 +281,7 @@ export const buildAccumulatedWorkCosts = (data,{year,month,obraIds=[]},canonical
   const engine=canonicalEvents.length?makeCalculations(canonicalEvents):calculations;
   return engine.calcCustoAcumuladoObras(data,obraIds,year,month);
 };
+
+// Mesma origem do DRE e da consulta interna de custos por etapa; só servidor.
+export const buildAccumulatedWorkLedger = (data,{year,month,obraIds=[],asOf=""},canonicalEvents=[]) =>
+  (canonicalEvents.length||asOf?makeCalculations(canonicalEvents,asOf):calculations).calcLedgerAcumulado(data,obraIds,year,month);

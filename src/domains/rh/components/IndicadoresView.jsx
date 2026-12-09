@@ -1,3 +1,4 @@
+import { contar } from "../../../design-system/copy.js";
 // ===================================================================
 // IndicadoresView — painel de indicadores do RH (achado "RH analytics"
 // de docs/AUDITORIA_RH.md: o módulo não tinha nenhuma visão consolidada).
@@ -19,8 +20,12 @@ import {
 } from "../analytics";
 import { employeeComplianceStatus } from "../compliance";
 import { employeeLifecycleStatus } from "../employee-commands";
+import {useWorkflow} from '../../../features/workflow/WorkflowNavigation.jsx';
+import {podeAcessarAba} from '../../administracao/abas-acesso.js';
+import {Button} from '../../../design-system/primitives/Button.jsx';
 
-function Indicadores({ data }) {
+function Indicadores({ data,currentUser }) {
+  const {navigate}=useWorkflow();
   const { cols } = useBreakpoint();
   const asOf = today();
   const monthStr = asOf.slice(0, 7);
@@ -50,17 +55,17 @@ function Indicadores({ data }) {
         <MiniKpi label="Desligamento agendado" value={headcount.desligamento_agendado} cor={headcount.desligamento_agendado ? C.orange : C.muted} />
         <MiniKpi label="Admissões no mês" value={turnover.admissions} cor={turnover.admissions ? C.green : C.muted} />
         <MiniKpi label="Desligamentos no mês" value={turnover.terminations} cor={turnover.terminations ? C.orange : C.muted} />
-        <MiniKpi label="Adiantamentos em aberto" value={fmt(advances.total)} cor={advances.total ? C.red : C.muted} sub={`${advances.count} lançamento(s)`} />
+        <MiniKpi label="Adiantamentos em aberto" value={fmt(advances.total)} cor={advances.total ? C.red : C.muted} sub={`${contar(advances.count,"lançamento","lançamentos")}`} />
         <MiniKpi label="Documentação vencida" value={compliance.withExpiredCount} cor={compliance.withExpiredCount ? C.red : C.green} sub={`de ${compliance.activeCount} ativos`} />
       </div>
 
-      <div style={{ background: "var(--arcd-surface-card)", border: "1px solid var(--arcd-border-default)", borderRadius: 8, padding: "var(--arcd-space-3)" }}>
+      <div style={{ background: "var(--arcd-surface-card)", border: "var(--arcd-border-width) solid var(--arcd-border-default)", borderRadius: "var(--arcd-box-radius)", padding: "var(--arcd-space-3)" }}>
         <p style={TYPO.eyebrow}>Documentos e certificações vencidos</p>
         {pendentes.length === 0 && <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", marginTop: "var(--arcd-space-2)" }}>Nenhum funcionário ativo com ASO ou treinamento (NR) vencido.</p>}
         {pendentes.length > 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-1)", marginTop: "var(--arcd-space-2)" }}>
             {pendentes.map(({ employee, expired }) => (
-              <div key={employee.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--arcd-space-2)", padding: "var(--arcd-space-2) var(--arcd-space-0)", borderBottom: "1px solid var(--arcd-border-default)" }}>
+              <div key={employee.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--arcd-space-2)", padding: "var(--arcd-space-2) var(--arcd-space-0)", borderBottom: "var(--arcd-border-width) solid var(--arcd-border-default)" }}>
                 <span style={{ fontSize: "var(--arcd-type-body)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-text-primary)" }}>{employee.name}</span>
                 <div style={{ display: "flex", gap: "var(--arcd-space-1)", flexWrap: "wrap", justifyContent: "flex-end" }}>
                   {expired.map(label => <Badge key={label} color={C.red}>{label}</Badge>)}
@@ -71,7 +76,8 @@ function Indicadores({ data }) {
         )}
       </div>
 
-      <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>Indicadores calculados em {fmtDateFull(asOf)}. Custo de folha por obra ainda não entra neste painel - depende do motor de custo de mão de obra por competência (src/domains/financeiro/labor-cost-engine.js), que exige seleção de obra e período; fica para uma próxima rodada.</p>
+      <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>Indicadores calculados em {fmtDateFull(asOf)}. Este painel reúne equipe e documentação. Para conferir a folha, abra Folha e selecione a obra e o período. O custo reconhecido por competência é consultado no DRE, conforme seu acesso; pagamento e custo são informações diferentes.</p>
+      {navigate&&podeAcessarAba(currentUser,'folha')&&<Button variant="secondary" onClick={()=>navigate('folha',{obraId:currentUser.obraId||'',year:Number(asOf.slice(0,4)),month:Number(asOf.slice(5,7))-1})}>Consultar Folha</Button>}
     </div>
   );
 }

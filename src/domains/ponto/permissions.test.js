@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canManageAttendanceWorkforce, resolveAttendanceObraId, resolveHistoricalEmployeeObraId } from "./permissions";
+import { canManageAttendanceWorkforce, resolveAttendanceObraId, resolveEmployeeAttendanceObraId, resolveHistoricalEmployeeObraId, resolveHolidayObraId } from "./permissions";
 
 describe("escopo operacional do ponto", () => {
   it("usa a obra selecionada quando o trabalhador está emprestado", () => {
@@ -41,6 +41,34 @@ describe("escopo operacional do ponto", () => {
       selectedObraId: "all",
       employeeObraId: "obra-lotacao",
     })).toBe("obra-lotacao");
+  });
+
+  it("preserva a lotação anterior, o intervalo sem obra e a nova lotação", () => {
+    const employee={
+      id:"e",obra:"nova",lastObra:"base",
+      obraHistory:[
+        {date:"2026-11-01",fromObraId:"antiga",toObraId:""},
+        {date:"2026-11-09",fromObraId:"",toObraId:"nova"},
+      ],
+    };
+    const obra=date=>resolveEmployeeAttendanceObraId({employee,date});
+    expect(obra("2026-10-30")).toBe("antiga");
+    expect(obra("2026-11-01")).toBe("");
+    expect(obra("2026-11-06")).toBe("");
+    expect(obra("2026-11-09")).toBe("nova");
+  });
+
+  it("usa a obra do último dia trabalhado mesmo após o desvínculo", () => {
+    const employee={id:"e",obra:"",lastObra:"base"};
+    const transfer={type:"transfer",empId:"e",date:"2026-11-01",fromId:"antiga",toId:"",to:"Sem obra"};
+    const data={changeLog:[transfer],attendance:{e:{"2026-11-19":{status:"P",obraId:"emprestada"}}}};
+    expect(resolveHolidayObraId({data,employee,holidayIso:"2026-11-20"})).toBe("emprestada");
+    expect(resolveHolidayObraId({data:{...data,attendance:{e:{"2026-11-20":{status:"P",obraId:"emprestada"}}}},employee,holidayIso:"2026-11-20"})).toBe("");
+  });
+
+  it("preserva a última obra em cadastro antigo sem evento de desvínculo", () => {
+    const employee={id:"e",obra:"",lastObra:"base"};
+    expect(resolveEmployeeAttendanceObraId({employee,date:"2026-11-06"})).toBe("base");
   });
 
   it("não oferece movimentação cadastral ao engenheiro de campo", () => {

@@ -24,7 +24,7 @@ describe("serialização sistêmica das mutações da empresa",()=>{
     const end=api.indexOf("// Todos os escritores",start);
     const implementation=api.slice(start,end);
     expect(implementation).toContain("select updated_at");
-    expect(implementation).toContain("where company_id=${COMPANY} and key=${key}");
+    expect(implementation).toContain("where company_id=${currentCompany()} and key=${key}");
     expect(implementation).not.toContain("${locked.updated_at}");
   });
 
@@ -84,7 +84,8 @@ describe("serialização sistêmica das mutações da empresa",()=>{
 
   it("executarComandoOperacionalBloqueado e o handler de ponto passam o domínio correto",()=>{
     const opCommand=api.slice(api.indexOf("const executarComandoOperacionalBloqueado="));
-    expect(opCommand).toContain("domain:rowForOperationalCommand(command.type)");
+    expect(opCommand).toContain("command:requestedCommand");
+    expect(opCommand).toContain("domain:rowForOperationalCommand(requestedCommand.type)");
     const attendance=api.slice(api.indexOf("if(ATTENDANCE_COMMANDS.has(action))"));
     expect(attendance).toContain("domain:rowForAttendanceCommand()");
   });

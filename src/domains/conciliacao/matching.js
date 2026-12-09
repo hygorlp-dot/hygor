@@ -1,4 +1,6 @@
 import { contraparteDoFato } from "./counterparty.js";
+import {transactionPixKey,normalizePixKey} from './pix-evidence.js';
+import {isBankMovementInClosedPeriod} from '../financeiro/dates.js';
 // Motor de candidatos da conciliação. Sem React, DOM ou persistência.
 //
 // Dado um movimento bancário (transação) e os índices já montados
@@ -94,12 +96,12 @@ const pontuarData = (dataTransacao, dataPrevista) => {
   return { pts: 0, motivo: null };
 };
 
-const normalizarChavePix = value => String(value || "").trim().toLocaleLowerCase("pt-BR").replace(/\s+/g, "");
+const normalizarChavePix = normalizePixKey;
 const pontuarPix = (transacao, pixKeyCandidato) => {
   if (!pixKeyCandidato) return { pts: 0, motivo: null };
   // Só considera chave quando ela veio estruturada do extrato. Trechos da
   // descrição são evidência fraca e jamais uma confirmação conclusiva.
-  const chave = normalizarChavePix(transacao.chavePix || transacao.pixKey || transacao.chave || "");
+  const chave = normalizarChavePix(transactionPixKey(transacao));
   if (chave && chave === normalizarChavePix(pixKeyCandidato)) return { pts: 35, motivo: "Chave PIX exata e exclusiva" };
   return { pts: 0, motivo: null };
 };
@@ -109,11 +111,6 @@ const pontuarIdentificadorBancario = (transacao, item) => {
   const origem=[item?.fitid,item?.endToEndId,item?.txid,item?.identificadorBancario].filter(Boolean).map(String);
   return id.some(value=>origem.includes(value))?{pts:60,motivo:"Identificador bancário único já vinculado ao fato"}:{pts:0,motivo:null};
 };
-
-const periodoFechado = (data, transacao) => (data.fechamentosBancarios||[]).some(item =>
-  item.status==="fechado" && (!item.contaBancariaId || !transacao?.contaBancariaId || String(item.contaBancariaId)===String(transacao.contaBancariaId)) &&
-  String(transacao?.data||"")>=String(item.dataInicio||"") && String(transacao?.data||"")<=String(item.dataFim||"")
-);
 
 const pontuarObra = (obraTransacao, obraCandidato) => {
   if (!obraTransacao || !obraCandidato) return { pts: 0, motivo: null };
@@ -156,8 +153,8 @@ export const gerarCandidatosConciliacao = (transacao, data, indices, config = {}
     if (pontuarContraparte(nomeTransacao, entry.contraparte).pts) relevantes.set(`${entry.tipo}:${entry.item.id}`, entry);
   }));
   [transacao.fitid, transacao.endToEndId, transacao.txid].filter(Boolean).forEach(id => coletar(String(id), indices.porIdentificadorBancario));
-  // `chave` é o campo estruturado legado do importador; não é a descrição.
-  if (transacao.chavePix || transacao.pixKey || transacao.chave) coletar(normalizarChavePix(transacao.chavePix || transacao.pixKey || transacao.chave), indices.porPixChave);
+  const bankPix = transactionPixKey(transacao);
+  if (bankPix) coletar(normalizarChavePix(bankPix), indices.porPixChave);
 
   const candidatas = [];
 
@@ -248,6 +245,12 @@ export const gerarCandidatosConciliacao = (transacao, data, indices, config = {}
       // A tela usa estes dados para exibir o cálculo/rateio antes de qualquer
       // confirmação. Não cria despesa no DRE: só liquida o título.
       entidadeId = title.id;
+    } else if (tipo === 'pagsTerceiros') {
+      if(isEntrada)return;
+      saldoCentavos=valorIndexado;
+      dataPrevista=item.date||item.data;
+      titulo='Pagamento da medição já registrado · '+contraparte;
+      pagamentoId=item.id;podeVincular=true;
     } else if (tipo === "pagamentoFolha") {
       if (isEntrada) return;
       tipoCandidata = "funcionario";
@@ -300,7 +303,7 @@ export const gerarCandidatosConciliacao = (transacao, data, indices, config = {}
     if (item.status === "cancelado" || item.status === "cancelada") {
       bloqueios.push("O fato financeiro está cancelado");
     }
-    if (periodoFechado(data, transacao)) bloqueios.push("A transação pertence a um período financeiro fechado");
+    if (isBankMovementInClosedPeriod(data, transacao)) bloqueios.push("A transação pertence a um período financeiro fechado");
     if (saldoCentavos > 0) {
       const v = pontuarValor(valorCentavos, saldoCentavos);
       score += v.pts; if (v.motivo) motivos.push(v.motivo);
@@ -356,7 +359,7 @@ export const gerarCandidatosConciliacao = (transacao, data, indices, config = {}
       valorExato: saldoCentavos > 0 && Math.abs(valorCentavos) === saldoCentavos,
       dataProxima: Boolean(transacao.data && dataPrevista && diasEntre(transacao.data, dataPrevista) <= 2),
     };
-    if ((transacao.chavePix || transacao.pixKey || transacao.chave) && pixKey && !px.pts) {
+    if (bankPix && pixKey && !px.pts) {
       bloqueios.push("Chave PIX incompatível com o fato financeiro");
       last.podeVincular = false;
       last.podeRegistrarPagamento = false;
@@ -370,7 +373,7 @@ export const gerarCandidatosConciliacao = (transacao, data, indices, config = {}
   // pedida explicitamente: mesmo sem nota/pedido em aberto, a contraparte já
   // é conhecida, e isso é informação relevante para classificar a transação.
   const pixRegistrado = buscarPixRegistrado(indices,
-    transacao.chavePix || transacao.pixKey || transacao.chave
+    bankPix
     || transacao.contraparteDocumento || transacao.descricao);
   if (pixRegistrado && !candidatas.some(c => c.tipo === "pixRegistrado")) {
     const rotulos = { empresa: "conta da própria empresa", funcionario: "funcionário", terceiro: "terceirizado", fornecedor: "fornecedor", proprietarioEquip: "proprietário de equipamento" };

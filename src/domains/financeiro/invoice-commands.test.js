@@ -1,6 +1,6 @@
 import { describe,expect,it } from "vitest";
 import { applyInvoiceCommand,INVOICE_COMMAND } from "./invoice-commands.js";
-import { buildFinancialLedger,selectDRE } from "./ledger.js";
+import { buildFinancialLedger,selectDRE,validateFinancialReconciliation } from "./ledger.js";
 
 const base=()=>({
   obras:[{id:"o-1"},{id:"o-2"}],
@@ -22,6 +22,18 @@ const invoice=(overrides={})=>({
 });
 
 describe("comandos de notas fiscais",()=>{
+  it("recusa rateio de nota que difere um centavo na gravação, aprovação e conferência",()=>{
+    const note=invoice({retencoes:{iss:5},rateios:[{id:"r",obraId:"o-1",valor:99.99}]});
+    const saved=applyInvoiceCommand(base(),command(INVOICE_COMMAND.INVOICE_SAVED,{invoice:note}));
+    expect(saved).toMatchObject({ok:false,reason:"A soma dos rateios precisa conferir com o valor bruto da nota."});
+    const legacy={...base(),notasFiscais:[{...note,status:"recebida",version:1}]};
+    const approved=applyInvoiceCommand(legacy,command(INVOICE_COMMAND.INVOICE_APPROVED,{invoiceId:note.id},1));
+    expect(approved).toMatchObject({ok:false,reason:"A soma dos rateios precisa conferir com o valor bruto da nota."});
+    const conference=validateFinancialReconciliation(buildFinancialLedger(legacy));
+    expect(conference.ok).toBe(false);
+    expect(conference.errors).toContainEqual(expect.objectContaining({code:"NF_ALLOCATION_MISMATCH",differenceCents:-1}));
+  });
+
   it("a nota sem fornecedor herda o do pedido, sem sobrescrever o que já existe",()=>{
     const data={...base(),pedidos:[{...base().pedidos[0],fornecedorId:"f-9"}]};
     const inherited=applyInvoiceCommand(data,command(INVOICE_COMMAND.INVOICE_SAVED,{invoice:invoice({fornecedorId:""})}));

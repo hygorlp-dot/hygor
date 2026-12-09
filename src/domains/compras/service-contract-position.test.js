@@ -15,6 +15,19 @@ it("a mesma baixa espelhada na nota e em Terceiros conta uma vez",()=>{
  expect(row(d)).toMatchObject({approvedCents:50000,paidCents:20000,balanceCents:30000});
  expect(selectDRE(buildFinancialLedger(d),{obraId:"a"}).costCents).toBe(50000);expect(selectCashFlow(buildFinancialLedger(d),{obraId:"a"}).cashOutCents).toBe(20000);
 });
+it("expõe principal e garantia da mesma medição com um único custo na competência",()=>{
+ const d=fixture(),m=d.medicoesTerc[0];
+ Object.assign(m,{competencia:"2026-09",technicalRetention:{amountCents:5000,condition:"Aceite técnico"}});
+ d.pagsTerceiros=[{id:"partial",tercId:"t",medicaoTercId:"m",obraId:"a",date:"2026-10-12",amount:200,status:"ativo"}];
+ const result=row(d);
+ expect(result).toMatchObject({approvedCents:50000,paidCents:20000,balanceCents:30000});
+ expect(result.measurementsDetail[0]).toMatchObject({cost:{sourceId:"m",obraId:"a",competence:"2026-09",amountCents:50000},
+  position:{increaseCents:45000,decreaseCents:20000,balanceCents:25000},guarantee:{increaseCents:5000,decreaseCents:0,balanceCents:5000}});
+ const ledger=buildFinancialLedger(d);
+ expect(selectDRE(ledger,{obraId:"a",competence:"2026-09"}).costCents).toBe(50000);
+ expect(selectDRE(ledger,{obraId:"a",competence:"2026-10"}).costCents).toBe(0);
+ expect(selectCashFlow(ledger,{obraId:"a"}).cashOutCents).toBe(20000);
+});
 it("rascunhos ficam em revisão e rejeitados não viram obrigação",()=>{
  const d=fixture();d.medicoesTerc.push({...d.medicoesTerc[0],id:"pending",status:"rascunho",total:100},{...d.medicoesTerc[0],id:"rejected",status:"rejeitada",total:999});
  expect(row(d)).toMatchObject({measuredCents:60000,pendingCents:10000,approvedCents:50000,counts:{pending:1,rejected:1,toPay:1}});

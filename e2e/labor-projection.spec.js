@@ -1,3 +1,4 @@
+import {confirmReportIdentity} from './report-identity-helper.js';
 import { expect, test } from "@playwright/test";
 import {selectWorkspaceArea} from './helpers/workspace-navigation.js';
 import ExcelJS from "exceljs";
@@ -78,11 +79,15 @@ async function navigate(page, label) {
 
 test("Obras e Administração Central separam Folha e Gestão do ponto sem alterar a lotação", async ({ page }, testInfo) => {
   const app = await enter(page, "rh", { localAdministration: true });
-  const group = () => page.getByRole("navigation", { name: "Grupo da equipe", exact: true });
   for (const [screen, selector] of [["Folha", ".payroll-workspace"], ["Gestão do ponto", ".ponto-geral"], ["Ponto por obra", ".obra-attendance"]]) {
     await navigate(page, screen);
-    await page.locator('.labor-area-tabs').getByRole('button',{name:'Administrativo',exact:true}).click();
     const content = page.locator(selector);
+    await expect(content).toBeVisible();
+    if(screen==="Folha"){
+      const scope=content.locator(".payroll-controls");
+      if(!await scope.isVisible())await scope.locator("xpath=ancestor::details[1]/summary").click();
+    }
+    await content.locator('.labor-area-tabs').getByRole('button',{name:'Administrativo',exact:true}).click();
     for (const name of ["Pessoa administrativa QA", "Engenheira local QA", "Mestre local QA"]) await expect(content).toContainText(name);
     await expect(content).not.toContainText("Pessoa de campo QA");
     await page.locator('.labor-area-tabs').getByRole('button',{name:'Pessoal de obra',exact:true}).click();
@@ -94,10 +99,11 @@ test("Obras e Administração Central separam Folha e Gestão do ponto sem alter
   }
   await page.screenshot({ path: testInfo.outputPath("grupos-do-ponto.png"), fullPage: true });
   await navigate(page, "Equipes");
+  await page.getByRole("button", { name: "Filtros", exact: true }).click();
   await page.getByRole("combobox", { name: "Filtrar por lotação", exact: true }).selectOption("__administrativo__");
   const engineer = page.locator(".team-row").filter({ hasText: "Engenheira local QA" });
   await expect(engineer).toBeVisible();
-  await engineer.locator(".team-row__employee").click();
+  await engineer.getByRole("button", { name: "Abrir ficha de Engenheira local QA", exact: true }).click();
   await expect(page.getByRole("dialog").getByRole("combobox", { name: "Obra", exact: true })).toHaveValue("work");
   if (process.env.MRC_PR229_COMPAT === "1") {
     const schedule = page.getByRole("group", { name: "Escala de trabalho definida pelo RH" });
@@ -138,7 +144,7 @@ test("RH consulta a quinzena, filtra e exporta a mesma fotografia em PDF e Excel
   const callsBeforeExport = app.requests.length;
   const popupEvent = context.waitForEvent("page");
   await report.getByRole("button", { name: "PDF", exact: true }).click();
-  const popup = await popupEvent;
+  await confirmReportIdentity(page);const popup = await popupEvent;
   await expect(popup.locator("body")).toContainText("Pessoa de campo QA");
   await expect(popup.locator("body")).toContainText(money(app.snapshot().totals.projectedCost));
   await expect(popup.locator("body")).toContainText("fonte-sintetica-verificada");
@@ -191,7 +197,7 @@ test("Financeiro acessa Relatórios e exporta só agregados sem abrir a Folha", 
   await page.keyboard.press("Escape");
   const popupEvent = context.waitForEvent("page");
   await report.getByRole("button", { name: "PDF", exact: true }).click();
-  const popup = await popupEvent;
+  await confirmReportIdentity(page);const popup = await popupEvent;
   await expect(popup.locator("body")).toContainText("detalhe individual e a memória diária são restritos");
   await expect(popup.locator("body")).not.toContainText("Pessoa de campo QA");
   await popup.close();

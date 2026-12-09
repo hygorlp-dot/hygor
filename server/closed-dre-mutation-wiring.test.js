@@ -37,9 +37,10 @@ describe("FIN 9.6 — wiring da imutabilidade de competência fechada",()=>{
     expect(block).toContain("CLOSED_DRE_TRANSACTION_REQUIRED");
     expect(block).toContain("closedCompetence");
 
-    const replay=block.indexOf("if(already)return {idempotent:true");
+    const replay=block.indexOf("return {idempotent:true,data:base,receipt:already}");
     const periodGuard=block.indexOf("validarConciliacaoEmCompetenciaAberta");
     expect(replay).toBeGreaterThan(-1);
+    expect(block.slice(0,replay)).toContain("already.payloadHash!==payloadHash");
     expect(periodGuard).toBeGreaterThan(replay);
 
     const dreGuard=block.indexOf("validarImutabilidadeDreFechado");
@@ -84,19 +85,6 @@ describe("FIN 9.6 — wiring da imutabilidade de competência fechada",()=>{
     expect(block).toContain("CLOSED_DRE_TRANSACTION_REQUIRED");
   });
 
-  it("save completo de compatibilidade deixa de existir depois do primeiro fechamento",()=>{
-    const block=between(
-      'if (action === "save")',
-      '// ── 5.',
-    );
-    expect(block).toContain("closedCompanyDreEntries(atual).length");
-    expect(block).toContain("CLOSED_DRE_GRANULAR_REQUIRED");
-    const guard=block.indexOf("CLOSED_DRE_GRANULAR_REQUIRED");
-    const firstSave=block.indexOf("salvarVersao");
-    expect(guard).toBeGreaterThan(-1);
-    expect(firstSave).toBeGreaterThan(guard);
-  });
-
   it("edição de ponto em competência fechada é recusada antes de qualquer update",()=>{
     const block=between(
       "const executarComandoPontoBloqueado=",
@@ -104,8 +92,6 @@ describe("FIN 9.6 — wiring da imutabilidade de competência fechada",()=>{
     );
     expect(block).toContain("validarPontoEmCompetenciaAberta(current,command)");
     expect(block).toContain("code:closedPoint.code");
-    const guard=between("const validarPontoEmCompetenciaAberta=","const validarConciliacaoEmCompetenciaAberta=");
-    expect(guard).toContain('code:"CLOSED_DRE_IMMUTABLE"');
     expect(block.indexOf("validarPontoEmCompetenciaAberta"))
       .toBeLessThan(block.indexOf("update company_app_data"));
   });

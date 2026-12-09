@@ -7,15 +7,19 @@
 // existir um segundo caminho que marque `transacoes` como conciliado sem
 // passar por aqui - é isso que garante que DRE, saldo e histórico nunca
 // duplicam o mesmo fato financeiro (requisito crítico da entrega).
+import { rentalInvoiceDiscountPosition } from "../equipamentos/rental-invoices.js";
 import { aplicarRecebimentoMedicao, removerRecebimentoMedicao, totalRecebidoMedicao } from "./calculations.js";
 import { active } from "../financeiro/ledger.js";
 import { saldoPagamentoPedido } from "../compras/calculations.js";
 import { validatePurchasePayment } from "../financeiro/purchase-payment-validation.js";
 import { validateExistingPaymentLink, updatePaymentAssociation, stampChangedPurchaseParents } from "./existing-payment-link.js";
-import { situacaoTituloFolha, validarLiquidacaoFolha } from "./payroll.js";
+import { situacaoTituloFolha, totalLiquidadoFolha, validarLiquidacaoFolha } from "./payroll.js";
 import { isDateInClosedPeriod, isCompetenceInClosedPeriod } from "../financeiro/workflows.js";
 import { classifyReceiptForDre } from "../dre/receipt-classification.js";
 import { orderPaymentLinks } from "../financeiro/order-payment-links.js";
+import { calculateWorkCash, workCashInternalTransfer, workCashNature } from "../financeiro/work-cash.js";
+import { isFinancialDate } from "../financeiro/dates.js";
+import { EXISTING_MEASUREMENT_RECEIPT, needsMeasurementReceiptReview } from "../financeiro/client-measurement-bank.js";
 
 // Nenhuma conciliação pode alterar um fato datado dentro de um período já
 // fechado sem reabertura formal (§ integridade financeira não é opcional).
@@ -27,6 +31,44 @@ export const gerarIdConc = (prefixo = "c") =>
   `${prefixo}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 
 const nomeOperador = operador => operador?.name || operador?.nome || operador?.email || "sistema";
+
+export function conciliarTransferenciaCaixaObra(data, {transacaoId, obraId, operador}) {
+  const tr = transacaoPorId(data, transacaoId);
+  const obra = (data.obras || []).find(item => String(item.id) === obraId && item.hasCaixa && active(item));
+  if (!obra) return {data,resumo:{ok:false,motivo:"Selecione uma obra com caixa ativado."}};
+  if (!tr || tr.status !== "pendente" || tr.importReversal || !isFinancialDate(tr.data) ||
+    !Number.isFinite(Number(tr.valor)) || Number(tr.valor) === 0) {
+    return {data,resumo:{ok:false,motivo:"Selecione um movimento bancário pendente com data e valor válidos."}};
+  }
+  if ((data.caixaObra || []).some(item => active(item) && item.transacaoId === transacaoId)) {
+    return {data,resumo:{ok:false,motivo:"Este movimento bancário já está vinculado ao caixa. Confira o registro existente."}};
+  }
+  const blocked = motivoPeriodoFechado(data,tr.data);
+  if (blocked) return {data,resumo:{ok:false,motivo:blocked}};
+  const isFunding = Number(tr.valor) < 0;
+  const valor = Math.abs(Number(tr.valor));
+  if (!isFunding && valor > calculateWorkCash(data,obraId).saldo + 0.001) {
+    return {data,resumo:{ok:false,motivo:"O valor devolvido supera o saldo do caixa da obra."}};
+  }
+  const id = gerarIdConc("caixa");
+  const now = new Date().toISOString();
+  const movement = {
+    id, obraId, transacaoId, valor, data:tr.data,
+    tipo:isFunding ? "aporte" : "devolucao",
+    naturezaEntrada:isFunding ? "transferencia_empresa" : "devolucao_empresa",
+    categoria:"transferencia", efeitoDRE:"sem_efeito", conciliado:true, status:"ativo",
+    descricao:String(tr.descricao || "").trim(),
+    registradoEm:now, registradoPor:nomeOperador(operador), registradoPorId:operador?.id || "",
+  };
+  const vinculo = {tipo:"transferencia_caixa_obra",id,obraId};
+  const gerados = [{tipo:"caixaObra",id,entidadeId:id}];
+  const transacoes = marcarTransacao(data.transacoes,transacaoId,{status:"conciliado",vinculo,gerados});
+  const historicoConc = registrarHistorico(data.historicoConc,{
+    transacaoId,extratoId:tr.extratoId,acao:"transferencia_caixa_obra",statusAnterior:tr.status,
+    statusNovo:"conciliado",descricao:workCashNature(movement),valor:tr.valor,operadorId:operador?.id,operador:nomeOperador(operador),
+  });
+  return {data:{...data,caixaObra:[...(data.caixaObra || []),movement],transacoes,historicoConc},resumo:{ok:true,criados:gerados,vinculo}};
+}
 
 const registrarHistorico = (historico, entrada) => [
   ...(historico || []),
@@ -114,8 +156,12 @@ export const registrarPagamentoEConciliar = (data, params) => {
     if(check.error)return {data,resumo:{ok:false,motivo:check.error}};
     conference=check.campos||{};
   }
-  if(tipo==="medicao"&&value>Number(target.valorPrevisto||0)-totalRecebidoMedicao(target)+0.01)return {data,resumo:{ok:false,motivo:"O recebimento supera o saldo da medição. Classifique o excedente separadamente."}};
+  if(tipo==="medicao"){
+    if(needsMeasurementReceiptReview(data,target,transacaoId))return {data,resumo:{ok:false,motivo:EXISTING_MEASUREMENT_RECEIPT}};
+    if(value>Number(target.valorPrevisto||0)-totalRecebidoMedicao(target)+0.01)return {data,resumo:{ok:false,motivo:"O recebimento supera o saldo da medição. Classifique o excedente separadamente."}};
+  }
   if(tipo==="medicaoTerc"){
+    if(target.technicalRetention?.amountCents>0)return {data,resumo:{ok:false,motivo:'Registre o principal ou a garantia pela medição e concilie o pagamento existente.'}};
     const paid=(data.pagsTerceiros||[]).filter(active).filter(item=>item.medicaoTercId===entidadeId).reduce((sum,item)=>sum+Number(item.amount||item.valor||0),0);
     if(value>Number(target.total||target.valorBruto||target.valor||0)-paid+0.01)return {data,resumo:{ok:false,motivo:"O pagamento supera o saldo da medição de terceiro."}};
   }
@@ -239,6 +285,7 @@ export const registrarPagamentoEConciliar = (data, params) => {
     const novoPagamentoFolha = {
       id: pagamentoId, employeeId: entidadeId, data: dataPagamento || tr.data, obraId, conciliado:true,
       valor: Math.abs(Number(valor ?? tr.valor)), transacaoId,
+      ...(params.adiantamentoId?{adiantamentoId:params.adiantamentoId}:{}),
       pixHolder: emp?.pixHolder || "", alertaTitularDivergente: !!(emp?.pixHolder && emp?.pixHolder !== (emp?.name || emp?.nome)),
       registradoPorId: operador?.id, registradoPor, registradoEm: new Date().toISOString(),
     };
@@ -258,8 +305,9 @@ export const registrarPagamentoEConciliar = (data, params) => {
     const titulosFolha = (next.titulosFolha || []).map(item => {
       if (item.id !== entidadeId) return item;
       const liquidacoes = [...(item.liquidacoes || []), liquidacao];
-      const valorPago = liquidacoes.reduce((sum, current) => sum + Number(current.valor || 0), 0);
-      const atualizado = { ...item, liquidacoes, valorPago, saldo: Math.max(0, Number(item.liquido || 0) - valorPago) };
+      const valorPago = totalLiquidadoFolha({liquidacoes});
+      const atualizado = { ...item, liquidacoes, valorPago, saldo: Math.max(0, Number(item.liquido || 0) - valorPago),
+        ...(item.origem==="holerite_clt"?{version:Number(item.version||0)+1}:{}) };
       return { ...atualizado, status: situacaoTituloFolha(atualizado), fechadoEm: situacaoTituloFolha(atualizado) === "pago" ? new Date().toISOString() : item.fechadoEm || "" };
     });
     const reconciliacaoLink = {
@@ -489,10 +537,31 @@ export const desfazerConciliacao = (data, transacaoId, operador, motivo = "") =>
   const tr = transacaoPorId(data, transacaoId);
   if (!tr) return { data, resumo: { ok: false, motivo: "Transação não encontrada" } };
   if (tr.status !== "conciliado") return { data, resumo: { ok: false, motivo: "Transação não está conciliada" } };
+  const linkedRentalReceipts=(data.rentalInvoiceReceipts||[]).filter(r=>active(r)&&r.transactionId===tr.id);
+  if (tr.vinculo?.tipo==='rentalInvoiceBatch'||(data.payments||[]).some(p=>active(p)&&p.rentalBatchTransactionId===tr.id)||
+      linkedRentalReceipts.length>1||(linkedRentalReceipts.length&&tr.vinculo?.tipo!=='rentalInvoice')) {
+    return {data,resumo:{ok:false,motivo:'Confira o lote de faturas e confirme o estorno pela Conciliação.'}};
+  }
   const bloqueioPeriodo = motivoPeriodoFechado(data, tr.data);
   if (bloqueioPeriodo) return { data, resumo: { ok: false, motivo: bloqueioPeriodo } };
 
   const gerados = tr.gerados || [];
+  let rentalUndo=null;
+  if(tr.vinculo?.tipo==='rentalInvoice'){
+    if(!tr.vinculo.receiptCreated)return {data,resumo:{ok:false,motivo:'O recebimento de locação já existia. Corrija o vínculo no módulo de origem para preservar esse recebimento.'}};
+    const receipt=(data.rentalInvoiceReceipts||[]).find(row=>row.id===tr.vinculo.receiptId&&row.status!=='cancelled');
+    const invoice=(data.rentalInvoices||[]).find(row=>row.id===tr.vinculo.id);
+    if(!receipt||!invoice||receipt.transactionId!==tr.id||receipt.invoiceId!==invoice.id||Number(invoice.receivedAmountCents)<receipt.amountCents)return {data,resumo:{ok:false,motivo:'O recebimento da locação mudou. Confira a origem antes de desfazer.'}};
+    if(isCompetenceInClosedPeriod(data,invoice.competence))return {data,resumo:{ok:false,motivo:'A competência da locação está fechada.'}};
+    rentalUndo={receipt,invoice};
+  }
+  if (tr.vinculo?.tipo === "transferencia_caixa_obra") {
+    const movement = (data.caixaObra || []).find(item => item.id === tr.vinculo.id && active(item));
+    if (movement && workCashInternalTransfer(movement) && movement.tipo === "aporte" &&
+      calculateWorkCash(data,movement.obraId).saldo + 0.001 < movement.valor) {
+      return {data,resumo:{ok:false,motivo:"O caixa ficaria negativo ao desfazer esta transferência. Confira os gastos e as devoluções vinculados ao saldo."}};
+    }
+  }
   // A conciliação pode criar receita/despesa com competência anterior ao
   // crédito/débito. Reverter não pode reabrir esse resultado implicitamente.
   for(const generated of gerados){
@@ -510,11 +579,14 @@ export const desfazerConciliacao = (data, transacaoId, operador, motivo = "") =>
     if(payment&&orderPaymentLinks(data,order,payment).some(link=>link.modern))return {data,resumo:{ok:false,motivo:"Desfaça as alocações deste pagamento nas notas antes de desfazer a conciliação."}};
   }
   // Existing payments survive unmatching. Only undo their bank association.
+  let preservouBaixa=false;
   if(!gerados.length||gerados.every(item=>typeof item==="string")){
     const nested=[...(data.pedidos||[]).flatMap(p=>p.pagamentos||[]),...(data.notasFiscais||[]).flatMap(p=>p.pagamentos||[]),
       ...(data.medicoes||[]).flatMap(p=>p.recebimentos||[]),...(data.titulosFolha||[]).flatMap(p=>p.liquidacoes||[]),
       ...(data.pagsTerceiros||[]),...(data.pagamentosFolha||[]),...(data.caixaObra||[]),...(data.outrasDesp||[]),...(data.despesasEmpresa||[]),...(data.payments||[])];
     const ids=new Set(nested.filter(p=>p.transacaoId===transacaoId).map(p=>p.id));
+    const paymentId=tr.vinculo?.pagamentoId;
+    preservouBaixa=Boolean(paymentId)&&nested.some(p=>p.id===paymentId&&p.transacaoId===transacaoId&&active(p));
     for(const paymentId of ids)data=updatePaymentAssociation(data,{paymentId,transactionId:transacaoId,linked:false,actor:operador});
   }
   let next = { ...data };
@@ -562,7 +634,8 @@ export const desfazerConciliacao = (data, transacaoId, operador, motivo = "") =>
           if (title.id !== g.entidadeId) return title;
           const liquidacoes = (title.liquidacoes || []).map(item => item.id === g.id ? estornar(item) : item);
           const valorPago = liquidacoes.filter(item=>item.status!=="estornado").reduce((sum, item) => sum + Number(item.valor || 0), 0);
-          const atualizado = { ...title, liquidacoes, valorPago, saldo: Math.max(0, Number(title.liquido || 0) - valorPago) };
+          const atualizado = { ...title, liquidacoes, valorPago, saldo: Math.max(0, Number(title.liquido || 0) - valorPago),
+            ...(title.origem==="holerite_clt"?{version:Number(title.version||0)+1}:{}) };
           return { ...atualizado, status: situacaoTituloFolha(atualizado), fechadoEm: "" };
         }),
         reconciliationLinks: (next.reconciliationLinks || []).map(link => link.id === g.reconciliationLinkId
@@ -598,7 +671,14 @@ export const desfazerConciliacao = (data, transacaoId, operador, motivo = "") =>
       : c) };
   }
 
-  const transacoes = marcarTransacao(next.transacoes, transacaoId, { status: "pendente", vinculo: null, gerados: [], automacaoConciliacao: null,valorVinculado:0,saldoNaoVinculado:Math.abs(Number(tr.valor)) });
+  if(rentalUndo){
+    const {receipt,invoice}=rentalUndo,receivedAmountCents=Number(invoice.receivedAmountCents)-receipt.amountCents;
+    next={...next,rentalInvoiceReceipts:(next.rentalInvoiceReceipts||[]).map(row=>row.id!==receipt.id?row:{...row,status:'cancelled',cancelledAt:new Date().toISOString(),cancelledById:operador?.id}),
+      rentalInvoices:(next.rentalInvoices||[]).map(row=>row.id!==invoice.id?row:{...row,receivedAmountCents,openAmountCents:rentalInvoiceDiscountPosition(invoice).netCents-receivedAmountCents,status:receivedAmountCents?'partially_paid':'issued',paidAt:'',version:Number(invoice.version||0)+1})};
+  }
+  const transacoes = marcarTransacao(next.transacoes, transacaoId, { status: "pendente", vinculo: null, gerados: [], automacaoConciliacao: null,valorVinculado:0,saldoNaoVinculado:Math.abs(Number(tr.valor)),
+    ...(tr.vinculo?.tipo==='companyReceivable'?{rateios:[]}:{}),
+  });
   const historicoConc = registrarHistorico(next.historicoConc, {
     transacaoId, extratoId: tr.extratoId, acao: "desfeito",
     statusAnterior: "conciliado", statusNovo: "pendente",
@@ -606,5 +686,5 @@ export const desfazerConciliacao = (data, transacaoId, operador, motivo = "") =>
     valor: tr.valor, operadorId: operador?.id, operador: nomeOperador(operador),
   });
 
-  return { data: stampChangedPurchaseParents(data,{ ...next, transacoes, historicoConc },operador), resumo: { ok: true, revertidos: gerados } };
+  return { data: stampChangedPurchaseParents(data,{ ...next, transacoes, historicoConc },operador), resumo: { ok: true, revertidos: gerados, preservouBaixa } };
 };

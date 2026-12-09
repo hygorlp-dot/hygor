@@ -1,7 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi, beforeAll, afterAll } from "vitest";
 import { marcellReportHtml } from "./marcell-report.js";
+import {loadReportFonts} from './report-fonts.js';
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+
+beforeAll(async()=>{
+ vi.stubGlobal('fetch',async url=>({ok:true,arrayBuffer:async()=>Uint8Array.from(readFileSync(resolve('public'+url))).buffer}));
+ await loadReportFonts();
+});
+afterAll(()=>vi.unstubAllGlobals());
 
 const parse = html => new DOMParser().parseFromString(html, "text/html");
 const sample = `<!doctype html><html><head><title>Cobrança</title><style>@page{size:A4 landscape;margin:10mm}</style></head><body><h1>Empresa legal cadastrada</h1><p>CNPJ 12.345.678/0001-90 · Obra B2-04</p><table><thead><tr><th>Descrição</th><th>Total</th></tr></thead><tbody><tr><td>Locação com desconto</td><td>R$ 1.234,56</td></tr><tr><td>Saldo negativo</td><td>-R$ 17,90</td></tr><tr><td>Sem lançamento</td><td>R$ 0,00</td></tr></tbody><tfoot><tr><td>Total</td><td>R$ 1.216,66</td></tr></tfoot></table><footer>Assinatura do responsável</footer></body></html>`;
@@ -81,4 +88,20 @@ describe("identidade dos relatórios MARCELL", () => {
     }
     expect(marcellReportHtml(sample)).toContain("data:font/woff2;base64,");
   });
+});
+
+
+it('substitui ARCD no cabeçalho e na marca d’água de um relatório já preparado',()=>{
+ const prepared=marcellReportHtml(sample);
+ const originalBrand=parse(prepared).querySelector('.mrc-report-logo').src;
+ const legacy=prepared.replaceAll(originalBrand,'data:image/png;base64,YXJjZA==')
+  .replace('data-report-identity="marcell"','data-report-identity="arcd"')
+  .replace('alt="MARCELL - Engenharia e construção"','alt="ARCD"');
+ const result=marcellReportHtml(legacy),doc=parse(result);
+ expect(doc.body.dataset.reportIdentity).toBe('marcell');expect(doc.querySelector('.mrc-report-logo').src).toBe(originalBrand);expect(doc.querySelector('.mrc-report-watermark img').src).toBe(originalBrand);
+ expect([...doc.querySelectorAll('td,th')].map(n=>n.textContent)).toEqual([...parse(sample).querySelectorAll('td,th')].map(n=>n.textContent));
+ expect(doc.querySelector('p').textContent).toContain('CNPJ 12.345.678/0001-90');expect(marcellReportHtml(result)).toBe(result);
+});
+it('não aceita URL arbitrária como identidade e conserva a marca padrão',()=>{
+ const doc=parse(marcellReportHtml(sample,{identity:{id:'arcd',logo:'x\" onerror=alert(1)'}}));expect(doc.body.dataset.reportIdentity).toBe('marcell');expect(doc.querySelector('.mrc-report-logo').getAttribute('onerror')).toBeNull();
 });

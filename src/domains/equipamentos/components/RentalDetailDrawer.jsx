@@ -1,3 +1,4 @@
+import { contar } from "../../../design-system/copy.js";
 import { useCallback, useRef } from "react";
 import { Button } from "../../../design-system/primitives/Button.jsx";
 import { Drawer } from "../../../design-system/primitives/Drawer.jsx";
@@ -5,10 +6,12 @@ import { PACOTES_TARIFA, tarifasDaLocacao } from "../calculations.js";
 import { isReadOnlyFor, rentalCycleNote, rentalRowActions, rentalTimeline } from "../rental-actions.js";
 import { billingNote, formatMoney, rentalValueCell, RENTAL_SITUATION_LABEL, vencimentoText } from "../rental-operations.js";
 import { formatDate, formatDateFull } from "../rental-period.js";
+import { rentalInvoiceDiscountPosition } from "../rental-invoices.js";
 import { BillingPill, SituationPill } from "./RentalPills.jsx";
 
 const ITEM_STATUS = { open: "Aberta", measured: "Medida", billed: "Faturada" };
 const INVOICE_STATUS = { issued: "Emitida", partially_paid: "Recebida em parte", paid: "Quitada" };
+const revisionDate = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Bahia" });
 const GROUPS = [
   { id: "ciclo", title: "Próximo passo do ciclo" },
   { id: "cobranca", title: "Cobrança" },
@@ -76,7 +79,7 @@ export function RentalDetailDrawer({ row, data, user, periodoLabel, busy, return
             <Field label="Início" mono>{formatDateFull(row.inicio)}</Field>
             <Field label="Fim" mono>{row.fim ? formatDateFull(row.fim) : row.cancelada ? "Excluída" : "Em andamento"}</Field>
             {row.plannedEnd && <Field label="Término planejado" mono>{formatDateFull(row.plannedEnd)}</Field>}
-            <Field label="Duração" mono>{row.diasContrato} dia(s){row.fim ? "" : " até hoje"}</Field>
+            <Field label="Duração" mono>{contar(row.diasContrato,"dia","dias")}{row.fim ? "" : " até hoje"}</Field>
           </dl>
         </section>
 
@@ -105,7 +108,7 @@ export function RentalDetailDrawer({ row, data, user, periodoLabel, busy, return
           <h3 id="ro-detail-cobrancas">Cobranças</h3>
           {row.chargeItems.length === 0
             ? <p className="ro-detail__empty">Nenhuma linha de cobrança ou medição registrada para esta locação.</p>
-            : <table className="ro-detail__table">
+            : <table className="arcd-data-table__table ro-detail__table">
               <caption className="ro-sr-only">Linhas de cobrança</caption>
               <thead><tr><th scope="col">Competência</th><th scope="col">Descrição</th><th scope="col">Situação</th><th scope="col" className="ro-num">Líquido</th></tr></thead>
               <tbody>{row.chargeItems.map(item => (
@@ -118,13 +121,27 @@ export function RentalDetailDrawer({ row, data, user, periodoLabel, busy, return
           <h3 id="ro-detail-faturas">Faturas</h3>
           {row.invoices.length === 0
             ? <p className="ro-detail__empty">Nenhuma fatura emitida para esta locação.</p>
-            : <table className="ro-detail__table">
+            : <table className="arcd-data-table__table ro-detail__table">
               <caption className="ro-sr-only">Faturas</caption>
               <thead><tr><th scope="col">Fatura</th><th scope="col">Vencimento</th><th scope="col">Situação</th><th scope="col" className="ro-num">Saldo</th></tr></thead>
-              <tbody>{row.invoices.map(invoice => (
-                <tr key={invoice.id}><td className="ro-mono">{invoice.number}</td><td className="ro-mono">{formatDate(invoice.dueDate)}</td><td>{INVOICE_STATUS[invoice.status] || invoice.status}</td><td className="ro-num ro-mono">{formatMoney(Number(invoice.openAmountCents || 0) / 100)}</td></tr>
-              ))}</tbody>
+              <tbody>{row.invoices.map(invoice => {
+                const { openCents } = rentalInvoiceDiscountPosition(invoice);
+                const status = invoice.discountRevisions?.length ? (openCents > 0 ? "Saldo revisado" : "Sem saldo após revisão") : INVOICE_STATUS[invoice.status] || invoice.status;
+                return <tr key={invoice.id}><td className="ro-mono">{invoice.number}</td><td className="ro-mono">{formatDate(invoice.dueDate)}</td><td>{status}</td><td className="ro-num ro-mono">{formatMoney(openCents / 100)}</td></tr>;
+              })}</tbody>
             </table>}
+          {row.invoices.filter(invoice => invoice.discountRevisions?.length).map(invoice => {
+            const { originalNetCents, netCents } = rentalInvoiceDiscountPosition(invoice);
+            return <div key={invoice.id}>
+              <h4>Revisões de desconto · {invoice.number}</h4>
+              <p>Fatura original {formatMoney(originalNetCents / 100)} · Valor revisado {formatMoney(netCents / 100)}</p>
+              <ol className="ro-timeline">{invoice.discountRevisions.slice().reverse().map(revision => <li key={revision.id}>
+                <time dateTime={revision.at}>{revisionDate.format(new Date(revision.at))}</time>
+                <strong>{revision.actorName} · {formatMoney(revision.previousDiscountCents / 100)} → {formatMoney(revision.discountCents / 100)}</strong>
+                <small>{revision.reason}</small>
+              </li>)}</ol>
+            </div>;
+          })}
         </section>
 
         <section aria-labelledby="ro-detail-historico">

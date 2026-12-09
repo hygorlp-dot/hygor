@@ -13,6 +13,53 @@ const fixture=()=>({
 });
 
 describe("reconciliation command server boundary",()=>{
+  test.each(["baixa direta","rateio"])("recusa criar outro recebimento com baixa sem vínculo via %s",mode=>{
+    const data={...fixture(),obras:[{id:"obra"}]};
+    data.medicoes[0]={id:"m1",obraId:"obra",competencia:"2026-07",valorPrevisto:1200,
+      recebimentos:[{id:"manual",data:"2026-07-25",valor:500,origem:"manual"}]};
+    const payload={transactionId:"credit"};
+    const command=mode==="rateio"
+      ?{type:RECONCILIATION_COMMAND.CONFIRM_ALLOCATION,payload:{...payload,measurementId:"m1",allocations:[{destination:"obra",obraId:"obra",category:"receita",value:500}]}}
+      :{type:RECONCILIATION_COMMAND.CONFIRM_RECEIPT,payload:{...payload,targetType:"medicao",targetId:"m1"}};
+    const result=applyReconciliationCommand(data,command,actor);
+    expect(result.resumo).toMatchObject({ok:false,motivo:expect.stringContaining("baixa existente")});
+    expect(result.data).toBe(data);
+  });
+
+  test("uma baixa parcialmente vinculada continua em conferência até cobrir o valor registrado",()=>{
+    const data=fixture();
+    data.medicoes[0]={id:"m1",obraId:"obra",competencia:"2026-07",valorPrevisto:1200,
+      recebimentos:[{id:"manual",data:"2026-07-25",valor:500}]};
+    data.transacoes.push({id:"bank-a",valor:200,data:"2026-07-25",status:"pendente"},
+      {id:"bank-b",valor:300,data:"2026-07-27",status:"pendente"});
+    const link=(snapshot,transactionId,amount)=>applyReconciliationCommand(snapshot,{
+      type:RECONCILIATION_COMMAND.LINK_PARTIAL_CASH,idempotencyKey:`test-link-${transactionId}`,
+      payload:{transactionId,eventId:"medicao:m1:receipt:manual:cash",amount},
+    },actor);
+    const nextCredit={type:RECONCILIATION_COMMAND.CONFIRM_RECEIPT,payload:{transactionId:"credit",targetType:"medicao",targetId:"m1"}};
+    const first=link(data,"bank-a",200);
+    expect(first.resumo.ok).toBe(true);
+    const blocked=applyReconciliationCommand(first.data,nextCredit,actor);
+    expect(blocked.resumo.ok).toBe(false);
+    expect(blocked.data).toBe(first.data);
+    const complete=link(first.data,"bank-b",300);
+    expect(complete.resumo.ok).toBe(true);
+    expect(complete.data.medicoes[0].recebimentos).toHaveLength(1);
+    const distinct=applyReconciliationCommand(complete.data,nextCredit,actor);
+    expect(distinct.resumo.ok).toBe(true);
+    expect(distinct.data.medicoes[0].recebimentos.map(item=>item.valor)).toEqual([500,500]);
+  });
+
+  test("exige conferir baixa legada sem vínculo mesmo com valor e data diferentes",()=>{
+    const data=fixture();
+    data.medicoes[0]={id:"m1",obraId:"obra",competencia:"2026-07",valorPrevisto:1200,
+      valorRecebido:200,dataPagamento:"2026-07-12"};
+    const result=applyReconciliationCommand(data,{type:RECONCILIATION_COMMAND.CONFIRM_RECEIPT,
+      payload:{transactionId:"credit",targetType:"medicao",targetId:"m1"}},actor);
+    expect(result.resumo).toMatchObject({ok:false,motivo:expect.stringContaining("baixa existente")});
+    expect(result.data).toBe(data);
+  });
+
   test("rateia somente a parcela destinada à medição sem duplicar o restante",()=>{
     const data={...fixture(),obras:[{id:"obra"}]};
     const result=applyReconciliationCommand(data,{type:RECONCILIATION_COMMAND.CONFIRM_ALLOCATION,payload:{transactionId:"credit",measurementId:"m1",allocations:[{destination:"obra",obraId:"obra",value:300},{destination:"empresa",value:200}]}},actor);

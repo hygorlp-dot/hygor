@@ -2,6 +2,7 @@ import { describe,expect,it } from "vitest";
 import { applyPurchaseOrderCommand,PURCHASE_ORDER_COMMAND } from "./purchase-order-commands.js";
 import { applyPurchaseCancellationCommand,PURCHASE_CANCELLATION_COMMAND } from "./purchase-cancellation-command.js";
 import { mapaDaCotacao,sugestaoDeEscolhas } from "./quote-map.js";
+import {buildFinancialLedger,selectCashFlow,selectDRE} from "../financeiro/ledger.js";
 
 const now="2026-07-28T12:00:00.000Z";
 const ITENS=20;
@@ -36,6 +37,30 @@ const decide=(data,choices,extra={},version=1,patch={})=>applyPurchaseOrderComma
 ),now);
 
 describe("mapa de cotação com vários itens (C1.3)",()=>{
+  it("compara apenas o saldo com propostas revisadas e gera compromisso sem custo ou caixa",()=>{
+    const data=saveQuote().data;
+    const quote=data.cotacoes[0];
+    delete quote.propostas[1].precos["ci-0"];
+    quote.respostasFornecedor=[{proposalId:"pr-3",status:"pendente"}];
+    expect(mapaDaCotacao(quote)).toMatchObject({totalPendente:20,coberturaPorProposta:{"pr-1":20,"pr-2":19}});
+    expect(mapaDaCotacao(quote).coberturaPorProposta).not.toHaveProperty("pr-3");
+    const result=decide(data,{"ci-0":"pr-1","ci-1":"pr-2"});
+    expect(result.ok).toBe(true);
+    expect(mapaDaCotacao(result.data.cotacoes[0])).toMatchObject({totalPendente:18,coberturaPorProposta:{"pr-1":18,"pr-2":18}});
+    expect(decide(result.data,{"ci-2":"pr-1"}).reason).toMatch(/outra pessoa/);
+    const ledger=buildFinancialLedger(result.data);
+    expect(ledger.events.filter(event=>event.effect==="commitment_increase").map(event=>event.amountCents)).toEqual([2000,2000]);
+    expect(selectDRE(ledger,{obraId:"o-1",competence:"2026-07"}).costs).toBe(0);
+    expect(selectCashFlow(ledger).cashOut).toBe(0);
+  });
+
+  it("preserva as condições ao rejeitar duas propostas do mesmo fornecedor no mesmo pedido",()=>{
+    const data=saveQuote().data;
+    data.cotacoes[0].propostas[1].fornecedorId="f-1";
+    const result=decide(data,{"ci-0":"pr-1","ci-1":"pr-2"});
+    expect(result).toMatchObject({ok:false,reason:expect.stringContaining("única proposta por fornecedor")});
+    expect(data.pedidos).toEqual([]);
+  });
   it("solicitação de 20 itens vira 1 cotação e um pedido por fornecedor vencedor",()=>{
     const saved=saveQuote();
     expect(saved.ok).toBe(true);

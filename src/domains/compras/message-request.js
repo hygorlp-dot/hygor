@@ -2,6 +2,35 @@ const text=(value,max=1000)=>typeof value==='string'?value.trim().slice(0,max):'
 const key=value=>text(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s+/g,' ');
 export const MESSAGE_MAX_TEXT=6000;
 export const MESSAGE_MAX_IMAGE=2*1024*1024;
+export const LOCAL_MESSAGE_MODE='texto-local';
+export const LOCAL_MESSAGE_NEW_MATERIAL='novo-insumo';
+export const normalizeMessageSource=value=>typeof value==='string'?value.normalize('NFC').replace(/\r\n?/g,'\n').trim():'';
+export function findRepeatedMessageRequest(requests,obraId,sourceText,exceptId){
+ const source=normalizeMessageSource(sourceText);
+ if(!obraId||!source)return null;
+ return (requests||[]).find(item=>item.id!==exceptId&&item.obraId===obraId&&item.status!=='cancelada'&&
+  item.ativo!==false&&!item.deletedAt&&normalizeMessageSource(item.origemMensagem?.texto)===source)||null;
+}
+
+export const matchingMessageMaterials=(item,materials)=>materials.filter(material=>material.id&&material.ativo!==false&&
+ key(material.descricao)===key(item.descricao)&&key(material.unidade)===key(item.unidade));
+
+export function readLocalMessage(source){
+ const original=normalizeMessageSource(source);
+ if(!original||original.length>MESSAGE_MAX_TEXT)throw new Error('Informe um texto com até 6.000 caracteres.');
+ const lines=original.split('\n').map((value,index)=>({value:value.trim(),line:index+1})).filter(row=>row.value);
+ if(lines.length>30)throw new Error('Use até 30 linhas preenchidas por leitura.');
+ return lines.map(({value,line})=>{
+  const columns=value.split(value.includes('\t')?'\t':';').map(part=>part.trim());
+  const [descricao,quantity,rawUnit]=columns;
+  const quantidade=Number(quantity?.replace(',','.'));
+  if(columns.length!==3||!descricao||descricao.length>500||!/^[0-9]+(?:[.,][0-9]+)?$/.test(quantity||'')||
+    !(quantidade>0&&quantidade<=1e9)||!rawUnit||rawUnit.length>20){
+   return {line,value,item:null};
+  }
+  return {line,value,item:{descricao,quantidade:String(quantidade),unidade:rawUnit.toUpperCase(),observacao:''}};
+ });
+}
 export const messageImageError=file=>!/^image\/(png|jpeg|webp)$/.test(file?.type||'')?'Selecione uma imagem PNG, JPG ou WEBP.':file.size>MESSAGE_MAX_IMAGE?'O print deve ter no máximo 2 MB. Recorte a conversa ou reduza a imagem.':'';
 const date=value=>{
  const s=text(value,10);
@@ -25,8 +54,8 @@ export function messageAnalysisPayload(texto,imagem,obras){
 }
 export function messageDraftItems(suggestion,materials,makeId){
  return suggestion.itens.map(item=>{
-  const matches=materials.filter(m=>m.ativo!==false&&key(m.descricao)===key(item.descricao)&&key(m.unidade)===key(item.unidade));
-  const material=matches.length===1?matches[0]:null;
+  const matches=matchingMessageMaterials(item,materials);
+  const material=item.catalogChoice?matches.find(match=>match.id===item.catalogChoice):matches.length===1?matches[0]:null;
   return {id:makeId(),materialId:material?.id||'',referenciaId:material?.referenciaId||'',fonteRef:material?.fonteRef||'PRÓPRIO',codigoRef:material?.codigo||'',descricaoRef:item.descricao,unidadeRef:item.unidade,unidadeCompra:item.unidade,fatorConversao:1,quantidade:item.quantidade,precoRef:Number(material?.precoMedio||0),dataBaseRef:material?.dataBaseRef||'',ufRef:material?.ufRef||'',orcItemId:'',orcNivel1Id:'',observacao:item.observacao};
  });
 }

@@ -2,6 +2,78 @@ import { describe, expect, it } from "vitest";
 import { buildRequestedDreProjectionRows } from "./dre-projection.js";
 import { rebuildArchivedLaborCosts } from "./financial-archived-costs-source.js";
 import { archivedCltScenario } from "../src/fixtures/archived-clt.js";
+import { payrollDelayWaiverScenario, waivedDelayPayrollTitle } from "../src/fixtures/payroll-delay-waiver.js";
+import { unlinkedPayrollScenario } from "../src/fixtures/payroll-unlinked-work.js";
+import { cltPayrollExpected,cltPayrollTitleArgs,cltPayrollTitleScenario } from "../src/fixtures/clt-payroll-title.js";
+import { applyOperationalCommand,OPERATIONAL_COMMAND } from "../src/domains/sync/operational-commands.js";
+import { applyReconciliationCommand } from "./reconciliation-command.js";
+import { buildFinancialLedger,selectAccountsPayable,selectCashFlow } from "../src/domains/financeiro/ledger.js";
+
+it("CLT mantém custo de R$ 12.000 quando gera e baixa R$ 5.500 de líquido e concilia R$ 3.000 de adiantamento",()=>{
+  const data=cltPayrollTitleScenario();
+  const created=applyOperationalCommand(data,{type:OPERATIONAL_COMMAND.CLT_PAYROLL_TITLE_CREATED,
+    actorId:"rh",expectedVersion:1,idempotencyKey:"clt-proof-title-created",payload:cltPayrollTitleArgs});
+  expect(created.ok,created.reason).toBe(true);
+  const actor={id:"finance",role:"financeiro"};
+  const advanceCommand={type:"CONFIRM_ALLOCATION",payload:{transactionId:"bank-advance",worker:{employeeId:"employee-qa",advanceId:"advance-qa"},
+    allocations:[{destination:"obra",obraId:"work-qa",category:"mao_obra",value:3000}]}};
+  const advanced=applyReconciliationCommand(created.data,advanceCommand,actor);
+  expect(advanced.resumo.ok,advanced.resumo.motivo).toBe(true);
+  expect(applyReconciliationCommand(advanced.data,advanceCommand,actor).resumo.ok).toBe(false);
+  const alternate={...advanced.data,transacoes:[...advanced.data.transacoes,{...data.transacoes[0],id:"bank-other"}]};
+  expect(applyReconciliationCommand(alternate,{...advanceCommand,payload:{...advanceCommand.payload,transactionId:"bank-other"}},actor).resumo.ok).toBe(false);
+  expect(advanced.data.pagamentosFolha).toMatchObject([{adiantamentoId:"advance-qa",valor:cltPayrollExpected.advance}]);
+  const paid=applyReconciliationCommand(advanced.data,{type:"CONFIRM_PAYMENT",payload:{transactionId:"bank-salary",
+    targetType:"tituloFolha",targetId:cltPayrollTitleArgs.id}},actor);
+  expect(paid.resumo.ok,paid.resumo.motivo).toBe(true);
+  expect(paid.data.titulosFolha[0]).toMatchObject({status:"pago",saldo:0,valorPago:cltPayrollExpected.net});
+  const ledger=buildFinancialLedger(paid.data);
+  expect(selectAccountsPayable(ledger).balanceCents).toBe(0);
+  expect(selectCashFlow(ledger,{startDate:"2026-07-01",endDate:"2026-07-31"}).cashOutCents).toBe(300000);
+  expect(selectCashFlow(ledger,{startDate:"2026-08-01",endDate:"2026-08-31"}).cashOutCents).toBe(550000);
+  expect(ledger.issues.some(issue=>issue.code==="PAYROLL_PAYMENT_WITHOUT_TITLE")).toBe(false);
+  const result=source=>buildRequestedDreProjectionRows(source,[{year:2026,month:6,scope:"company_dre"},
+    {year:2026,month:7,scope:"company_dre"}]).map(item=>item.payload.totalCSP);
+  expect(result(data)).toEqual([cltPayrollExpected.cost,0]);
+  expect(result(paid.data)).toEqual([cltPayrollExpected.cost,0]);
+  const undone=applyReconciliationCommand(paid.data,{type:"REVERSE_RECONCILIATION",payload:{transactionId:"bank-salary",reason:"Revisar a baixa original"}},actor);
+  expect(undone.resumo.ok,undone.resumo.motivo).toBe(true);
+  expect(undone.data.titulosFolha[0].liquidacoes[0].status).toBe("estornado");
+  const otherDebit={id:"bank-partial",data:"2026-08-08",valor:-2000,descricao:"Parcela do líquido QA",status:"pendente"};
+  const partial=applyReconciliationCommand({...undone.data,transacoes:[...undone.data.transacoes,otherDebit]},
+    {type:"CONFIRM_PAYMENT",payload:{transactionId:otherDebit.id,targetType:"tituloFolha",targetId:cltPayrollTitleArgs.id}},actor);
+  expect(partial.resumo.ok,partial.resumo.motivo).toBe(true);
+  expect(partial.data.titulosFolha[0]).toMatchObject({status:"parcial",saldo:3500,valorPago:2000});
+  expect(result(partial.data)).toEqual([cltPayrollExpected.cost,0]);
+});
+
+it("preserva R$ 200 de mão de obra sem lotação no consolidado e no DRE empresarial",()=>{
+  const data=unlinkedPayrollScenario();
+  const [work,company,companyDre]=buildRequestedDreProjectionRows(data,[
+    {year:2026,month:10,period:"q1",scope:"base"},
+    {year:2026,month:10,period:"q1",scope:"empresa"},
+    {year:2026,month:10,period:"mes",scope:"company_dre"},
+  ]);
+  expect(work.payload.moData.laborCost).toBe(0);
+  expect(company.payload).toMatchObject({laborCost:200,totalCustos:200});
+  // Em novembro, a projeção mensal também inclui o feriado de 02/11.
+  expect(companyDre.payload).toMatchObject({laborTotal:400,totalCSP:400});
+});
+
+it("DRE reconhece os mesmos R$ 100 da folha fechada sem desconto, inclusive após arquivar",()=>{
+  const data=payrollDelayWaiverScenario();
+  const closed={...data,titulosFolha:[waivedDelayPayrollTitle]};
+  const archived=rebuildArchivedLaborCosts({
+    data:{...closed,attendance:{},quinzenasArquivadas:{"2026-11-Q1":{}}},
+    archiveRows:[{key:"arced_ponto_v1__arq__2026-11-Q1",value:{
+      attendance:data.attendance,employeesSnapshot:data.employees,
+    }}],
+  }).data;
+  const cost=source=>buildRequestedDreProjectionRows(source,[{year:2026,month:10,period:"mes",scope:"obra"}])[0].payload.moData.laborCost;
+  expect(cost(data)).toBe(90);
+  expect(cost(closed)).toBe(100);
+  expect(cost(archived)).toBe(100);
+});
 
 it("DRE preserva R$ 2.300 de salário CLT e R$ 25 de benefícios históricos por obra",()=>{
   const {data,archiveRows,live}=archivedCltScenario();

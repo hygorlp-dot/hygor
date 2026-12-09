@@ -59,10 +59,17 @@ describe("mutações auditáveis de medições financeiras", () => {
     const measurement={
       ...input,id:"m-1",status:"emitida",recebimentos:[
         {id:"r-1",valor:1000,data:"2026-07-10",status:"ESTORNADA"},
-      ],valorRecebido:0,
+      ],valorRecebido:1000,
     };
     expect(()=>cancelClientMeasurement({
       data:{medicoes:[measurement]},measurementId:"m-1",reason:"Duplicidade",actor,
     })).not.toThrow();
+  });
+
+  it("protege a parcela legada com recebimento no espelho e lista vazia",()=>{
+    const measurement={...input,id:"m-legacy",status:"emitida",recebimentos:[],valorRecebido:400};
+    expect(()=>cancelClientMeasurement({
+      data:{medicoes:[measurement]},measurementId:measurement.id,reason:"Duplicidade",actor,
+    })).toThrow("Estorne os recebimentos");
   });
 });

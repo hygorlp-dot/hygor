@@ -1,0 +1,102 @@
+/* Caixas translúcidas (vidro fosco) para os temas MARCELL Noite e MARCELL Cristal.
+   Fundo: um leve gradiente nas cores da marca (azul-marinho e areia), sem formas.
+   Caixas: cartões, faixas de indicadores, painéis e blocos de filtro ficam translúcidos, com borda clara,
+   brilho no topo e desfoque. O texto continua sobre uma base com contraste conferido pelo contrato dos temas.
+   Sem suporte a desfoque, ou com "reduzir transparência", as caixas voltam a ser sólidas. Impressão: sólido. */
+
+@media screen {
+  /* ---------- Fundo: gradiente leve da marca ---------- */
+  /* Emblema oficial como marca d'água: arquivos com a transparência embutida (public/brand/marcell/emblem-marca-dagua-*.svg),
+     camada fixa, sem pseudoelemento — não interfere no empilhamento nem no clique.
+     html + :not([data-tab="tv"]) supera o fundo sólido de marcell-workspaces.css; o Modo TV fica fora. */
+  html[data-theme="noite"] .arcd-app-shell:not([data-tab="tv"]) {
+    background:
+      url("/brand/marcell/emblem-marca-dagua-noite.svg") no-repeat right -6vw top 14vh / min(64vw, 1100px) auto,
+      linear-gradient(150deg, #10223a 0%, #0a1526 38%, #070d18 70%, #0d1420 100%) !important;
+    background-attachment: fixed !important;
+  }
+  html:is([data-theme="marcell"],[data-theme="plataforma"]) .arcd-app-shell:not([data-tab="tv"]) {
+    background:
+      url("/brand/marcell/emblem-marca-dagua-clara.svg") no-repeat right -6vw top 14vh / min(64vw, 1100px) auto,
+      radial-gradient(70vmax 50vmax at 88% 12%, rgb(185 152 91 / 12%), transparent 60%),
+      radial-gradient(60vmax 50vmax at 8% 92%, rgb(58 90 133 / 14%), transparent 60%),
+      #e9edf1 !important;
+    background-attachment: fixed !important;
+  }
+  [data-theme="cristal"] .arcd-app-shell {
+    background: linear-gradient(150deg, #f7f3ea 0%, #eef1f4 42%, #e4eaf2 75%, #dde5ef 100%) !important;
+    background-attachment: fixed !important;
+  }
+  :is([data-theme="noite"],[data-theme="cristal"],[data-theme="marcell"],[data-theme="plataforma"]) .arcd-main { background: transparent !important; }
+
+  /* ---------- Caixas de vidro ---------- */
+  :is([data-theme="noite"],[data-theme="cristal"],[data-theme="marcell"],[data-theme="plataforma"]) .arcd-main :is(
+    .page-hero__stats, .dre-kpi-grid, .dashboard-executive-grid, .finance-today__filters, .purchase-queue-metrics, .mrc-kpi-strip,
+    .gav, .dashboard-mission-queue, .works-card, .works-filter-bar, .payroll-controls, .payroll-checklist,
+    .payroll-summary-strip, .workspace-disclosure, .finance-today__table-scroll, .dre-toolbar,
+    .purchase-queue-table, .purchase-by-work, .workspace-command-bar, .mrc-box,
+    [style*="background: var(--arcd-surface-card)"], [style*="background-color: var(--arcd-surface-card)"]
+  ):not(.arcd-chart-panel) {
+    background: var(--vidro-fundo) !important;
+    border: var(--arcd-border-width) solid var(--vidro-borda) !important;
+    box-shadow: var(--vidro-sombra) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(140%);
+  }
+  /* Dentro de uma caixa de vidro, os filhos não repetem o vidro (evita vidro sobre vidro). */
+  :is([data-theme="noite"],[data-theme="cristal"],[data-theme="marcell"],[data-theme="plataforma"]) .arcd-main :is(.page-hero__stats,.dre-kpi-grid,.dashboard-executive-grid,.finance-today__filters,.purchase-queue-metrics,.mrc-kpi-strip) > * {
+    background: transparent !important; -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+
+  [data-theme="noite"] {
+    --vidro-fundo: linear-gradient(135deg, rgb(255 255 255 / 9%), rgb(255 255 255 / 3%) 55%, rgb(255 255 255 / 6%));
+    --vidro-borda: rgb(255 255 255 / 14%);
+    --vidro-sombra: 0 18px 48px rgb(0 0 0 / 28%), inset 0 1px 0 rgb(255 255 255 / 14%);
+  }
+  [data-theme="cristal"] {
+    --vidro-fundo: linear-gradient(135deg, rgb(255 255 255 / 72%), rgb(255 255 255 / 52%) 55%, rgb(255 255 255 / 64%));
+    --vidro-borda: rgb(255 255 255 / 80%);
+    --vidro-sombra: 0 14px 40px rgb(20 43 58 / 10%), inset 0 1px 0 rgb(255 255 255 / 90%);
+  }
+
+  :is([data-theme="marcell"],[data-theme="plataforma"]) {
+    --vidro-fundo: linear-gradient(135deg, rgb(255 255 255 / 66%), rgb(255 255 255 / 50%) 55%, rgb(255 255 255 / 60%));
+    --vidro-borda: rgb(255 255 255 / 78%);
+    --vidro-sombra: 0 18px 40px -24px rgb(13 27 46 / 32%), inset 0 1px 0 rgb(255 255 255 / 85%);
+  }
+  /* Preciso: menu lateral azul-marinho sólido (leitura) com item ativo marcado em dourado; cabeçalho em vidro claro. */
+  :is([data-theme="marcell"],[data-theme="plataforma"]) .arcd-topbar {
+    background: rgb(255 255 255 / 55%) !important;
+    border-color: rgb(255 255 255 / 75%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    backdrop-filter: blur(20px) saturate(140%);
+  }
+  :is([data-theme="marcell"],[data-theme="plataforma"]) .arcd-sidebar [aria-current="page"] { box-shadow: inset 2px 0 0 #b9985b !important; }
+  /* Barra inferior do celular: opaca. O cartão é translúcido nestes temas e o operating-contract.css proíbe desfoque nela;
+     sem isto, o texto da lista aparece por baixo dos destinos. */
+  html:is(:is([data-theme="marcell"],[data-theme="plataforma"]),[data-theme="noite"]) .arcd-mobile-nav { background: var(--arcd-surface-elevated) !important; }
+
+  /* Cabeçalho e menu lateral do tema claro também em vidro. */
+  [data-theme="cristal"] :is(.arcd-topbar,.arcd-sidebar) {
+    background: rgb(255 255 255 / 58%) !important;
+    border-color: rgb(255 255 255 / 80%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    backdrop-filter: blur(20px) saturate(140%);
+  }
+}
+
+/* Sem desfoque disponível ou com "reduzir transparência": caixas sólidas, legíveis. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-theme="noite"] { --vidro-fundo: #111c2e; }
+  :is([data-theme="cristal"],[data-theme="marcell"],[data-theme="plataforma"]) { --vidro-fundo: #f8fafc; }
+  :is([data-theme="marcell"],[data-theme="plataforma"]) .arcd-topbar { background: #ffffff !important; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  [data-theme="noite"] { --vidro-fundo: #111c2e; }
+  :is([data-theme="cristal"],[data-theme="marcell"],[data-theme="plataforma"]) { --vidro-fundo: #f8fafc; }
+  :is([data-theme="marcell"],[data-theme="plataforma"]) .arcd-topbar { background: #ffffff !important; backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+/* Impressão e PDF: sem marca d'água nem vidro. */
+@media print {
+  html:is([data-theme="noite"],[data-theme="marcell"],[data-theme="plataforma"]) .arcd-app-shell:not([data-tab="tv"]) { background: #ffffff !important; }
+}

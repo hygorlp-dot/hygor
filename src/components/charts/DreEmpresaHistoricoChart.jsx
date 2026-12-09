@@ -7,17 +7,24 @@ import { C } from "../../legacy/palette.js";
 import { compactNumber, fmt } from "../../legacy/format.js";
 
 export default function DreEmpresaHistoricoChart({ historico }) {
+  const missing=historico.filter(row=>row.available===false).map(row=>row.mes);
+  const partial=historico.find(row=>row.partial);
+  const subtitle=[
+    "Faturamento, lucro bruto e lucro líquido no mesmo comparativo.",
+    partial && `${partial.mes} parcial (mês em andamento).`,
+    missing.length>0 && `Sem dados em ${missing.join(", ")}.`,
+  ].filter(Boolean).join(" ");
   return (
-    <ChartPanel eyebrow="Resultado empresarial" title="Evolução dos últimos seis meses" subtitle="Faturamento, lucro bruto e lucro líquido no mesmo comparativo." height={220} legend={[{label:"Faturamento",color:C.yellow},{label:"Lucro bruto",color:C.cinza},{label:"Lucro líquido",color:C.text}]}>
+    <ChartPanel title="Evolução dos últimos seis meses" subtitle={subtitle} height={220} legend={[{label:"Faturamento",color:"var(--arcd-chart-1)"},{label:"Lucro bruto",color:"var(--arcd-chart-2)"},{label:"Lucro líquido",color:"var(--arcd-chart-3)"}]}>
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={historico} barSize={16}>
+        <BarChart data={historico} barSize={16} accessibilityLayer>
           <CartesianGrid stroke={C.line} strokeDasharray="3 5" vertical={false}/>
           <XAxis dataKey="mes" axisLine={false} tickLine={false} tick={{fill:C.muted,fontSize:"var(--arcd-type-caption)"}}/>
           <YAxis axisLine={false} tickLine={false} tick={{fill:C.muted,fontSize:"var(--arcd-type-caption)"}} tickFormatter={compactNumber}/>
-          <Tooltip cursor={{fill:`${C.yellow}0A`}} content={<ArcdChartTooltip formatter={v=>fmt(v)}/>}/>
-          <Bar dataKey="faturamentoTotal" name="Faturamento" fill={C.yellow} radius={[5,5,1,1]} isAnimationActive={false}/>
-          <Bar dataKey="lucroBruto" name="Lucro bruto" fill={C.cinza} radius={[5,5,1,1]} isAnimationActive={false}/>
-          <Bar dataKey="lucroLiquido" name="Lucro líquido" fill={C.text} radius={[5,5,1,1]} isAnimationActive={false}/>
+          <Tooltip cursor={{fill:`${C.yellow}0A`}} content={props=><ArcdChartTooltip {...props} label={partial?.mes===props.label?`${props.label} parcial`:props.label} formatter={fmt}/>}/>
+          <Bar dataKey="faturamentoTotal" name="Faturamento" className="arcd-serie-1" fill="var(--arcd-chart-1)" radius={[5,5,1,1]} isAnimationActive={false}/>
+          <Bar dataKey="lucroBruto" name="Lucro bruto" className="arcd-serie-2" fill="var(--arcd-chart-2)" radius={[5,5,1,1]} isAnimationActive={false}/>
+          <Bar dataKey="lucroLiquido" name="Lucro líquido" className="arcd-serie-3" fill="var(--arcd-chart-3)" radius={[5,5,1,1]} isAnimationActive={false}/>
         </BarChart>
       </ResponsiveContainer>
     </ChartPanel>

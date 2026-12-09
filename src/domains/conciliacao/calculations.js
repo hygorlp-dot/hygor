@@ -2,7 +2,7 @@
 // persistência. Extraído de LegacyApp.jsx (funções que já existiam soltas
 // no arquivo, usadas pelo componente Conciliacao) para o mesmo padrão dos
 // domínios já migrados (compras, dre, equipamentos).
-import { active } from "../financeiro/ledger.js";
+import { active, recebimentosDaMedicao } from "../financeiro/ledger.js";
 
 // Normaliza texto para comparação (remove acento, caixa) - usado em toda
 // comparação de nome/descrição do motor de conciliação.
@@ -33,7 +33,7 @@ const dataOFXParaISO = (s) => {
 // que o texto não bater com o padrão esperado - nunca inventa um nome a
 // partir de um código numérico ou texto sem cara de nome (mínimo de duas
 // palavras alfabéticas).
-export const extrairContraparteDescricaoPix = (descricao) => {
+export const extrairContraparteDescricaoPix = (descricao, { aceitarNomeAlfanumerico = false } = {}) => {
   const bruto = String(descricao || "");
   const match = bruto.match(/^Pix\s+(?:enviado|recebido)\s*:\s*"(.+)"\s*$/i);
   const conteudo = match ? match[1].trim() : "";
@@ -42,9 +42,12 @@ export const extrairContraparteDescricaoPix = (descricao) => {
     .replace(/^Cp\s*:\s*\d+\s*-\s*/i, "")
     .replace(/^\d+\s+\d+\s+/, "")
     .trim();
-  if (!/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'.\s-]*$/.test(semPrefixo)) return "";
   const palavras = semPrefixo.split(/\s+/).filter(Boolean);
   if (palavras.length < 2) return "";
+  if (aceitarNomeAlfanumerico) {
+    // A exibição pode incluir nomes como M4 Serviços, sem mostrar códigos isolados.
+    if (!palavras.every(palavra => /^[\p{L}\d'.-]+$/u.test(palavra) && /\p{L}/u.test(palavra))) return "";
+  } else if (!/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'.\s-]*$/.test(semPrefixo)) return "";
   return semPrefixo;
 };
 
@@ -76,7 +79,9 @@ export const parseOFX = (texto) => {
       valor: Number(String(tag(b, "TRNAMT")).replace(",", ".")),
       fitid: tag(b, "FITID"),
       endToEndId: tag(b, "ENDTOENDID") || tag(b, "E2EID"),
-      txid: tag(b, "TXID") || tag(b, "REFNUM"),
+      // REFNUM is an OFX reference, not a Pix TXID. Keep it
+      // in the import evidence; it does not prove a shared Pix transaction.
+      txid: tag(b, "TXID"),
       tipoOperacao: tag(b, "TRNTYPE"),
       contraparteNome,
       contraparteDocumento: tag(b, "CPF") || tag(b, "CNPJ") || tag(b, "DOCUMENTO"),
@@ -128,7 +133,7 @@ export const calcConciliacao = (data) => {
     .filter(statement => statement?.status === "arquivado")
     .map(statement => String(statement.id)));
   const trans = (data?.transacoes || []).filter(transaction =>
-    !archivedStatements.has(String(transaction?.extratoId || "")));
+    !transaction.importReversal&&!archivedStatements.has(String(transaction?.extratoId || "")));
   const pend = trans.filter(t => ["pendente","parcial"].includes(t.status));
   const conc = trans.filter(t => t.status === "conciliado");
   const ign = trans.filter(t => t.status === "ignorado");
@@ -166,9 +171,7 @@ export const igualCentavos = (a, b, toleranciaCentavos = 1) =>
 // antigos (`recebido`, `valorRecebido`, `dataPagamento`) continuam sendo
 // escritos como espelho do total, para não quebrar quem ainda os lê.
 export const totalRecebidoMedicao = medicao =>
-  Array.isArray(medicao.recebimentos) && medicao.recebimentos.length
-    ? medicao.recebimentos.filter(active).reduce((s, r) => s + Number(r.valor || 0), 0)
-    : Number(medicao.valorRecebido || 0);
+  recebimentosDaMedicao(medicao).reduce((sum, receipt) => sum + Number(receipt.valor || receipt.amount || 0), 0);
 
 export const statusRecebimentoMedicao = medicao => {
   const previsto = Number(medicao.valorPrevisto || 0);
@@ -183,8 +186,13 @@ export const statusRecebimentoMedicao = medicao => {
 // medição atualizada. `valor` pode ser menor que o saldo (parcial) - nesse
 // caso `recebido` só vira true quando o acumulado fechar com o previsto.
 export const aplicarRecebimentoMedicao = (medicao, { id, valor, data, origem = "", transacaoId = "", actor = null, now = new Date().toISOString() }) => {
+  const existentes = Array.isArray(medicao.recebimentos) ? medicao.recebimentos : [];
+  const legado = existentes.length === 0 && Number(medicao.valorRecebido || 0) > 0 ? [{
+    id: `legacy-${medicao.id}`, valor: Number(medicao.valorRecebido), data: medicao.dataPagamento || "",
+    origem: "legado", transacaoId: medicao.transacaoId || "", legacy: true,
+  }] : [];
   const recebimentos = [
-    ...(Array.isArray(medicao.recebimentos) ? medicao.recebimentos : []),
+    ...existentes, ...legado,
     {
       id: id || undefined, valor: Number(valor || 0), data: data || "", origem, transacaoId,
       ...(actor?.id ? { createdAt:now, createdById:actor.id, createdBy:actor.nome || actor.email || "Usuário autenticado" } : {}),

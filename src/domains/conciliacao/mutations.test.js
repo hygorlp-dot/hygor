@@ -296,7 +296,7 @@ describe("desfazer - nunca apaga registro pré-existente, só reverte o que a co
     const data = dataBase();
     const { data: vinculado } = vincularPagamentoExistente(data, { transacaoId: "t1", tipo: "nota", entidadeId: "n2", operador });
     const { data: revertido, resumo } = desfazerConciliacao(vinculado, "t1", operador, "teste");
-    expect(resumo.ok).toBe(true);
+    expect(resumo).toMatchObject({ok:true,preservouBaixa:true});
     expect(revertido.transacoes.find(t => t.id === "t1").status).toBe("pendente");
     expect(revertido.notasFiscais.find(n => n.id === "n2").pagamentos).toEqual([{...data.notasFiscais[1].pagamentos[0],conciliado:false,transacaoId:null}]);
   });
@@ -306,7 +306,8 @@ describe("desfazer - nunca apaga registro pré-existente, só reverte o que a co
     const { data: pago } = registrarPagamentoEConciliar(data, {
       transacaoId: "t1", tipo: "nota", entidadeId: "n1", valor: 500, dataPagamento: "2026-01-10", operador,
     });
-    const { data: revertido } = desfazerConciliacao(pago, "t1", operador, "estorno de teste");
+    const { data: revertido, resumo } = desfazerConciliacao(pago, "t1", operador, "estorno de teste");
+    expect(resumo).toMatchObject({ok:true,preservouBaixa:false});
     expect(revertido.transacoes.find(t => t.id === "t1").status).toBe("pendente");
     expect(revertido.notasFiscais.find(n => n.id === "n1").pagamentos).toHaveLength(1);
     expect(revertido.notasFiscais.find(n => n.id === "n1").pagamentos[0].status).toBe("estornado");

@@ -30,8 +30,8 @@ export const validatePurchaseRequest=form=>{
 };
 
 export const changePurchaseRequestProject=(form,obraId)=>({
-  ...form,obraId,planningOrigin:null,
-  itens:(form?.itens||[]).map(item=>({...item,orcItemId:"",orcNivel1Id:""})),
+  ...form,obraId,planningOrigin:null,budgetOrigin:null,
+  itens:(form?.itens||[]).map(({budgetReferenceQuantity,...item})=>({...item,orcItemId:"",orcNivel1Id:""})),
 });
 
 export const purchaseRequestSummary=form=>({

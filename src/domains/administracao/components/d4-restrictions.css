@@ -1,0 +1,16 @@
+.d4-restrictions {
+  display: grid;
+  gap: var(--arcd-space-3);
+  overflow-wrap: anywhere;
+}
+
+.d4-restrictions__actions {
+  display: grid;
+  gap: var(--arcd-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+}
+
+.d4-restrictions__history {
+  display: grid;
+  gap: var(--arcd-space-3);
+}

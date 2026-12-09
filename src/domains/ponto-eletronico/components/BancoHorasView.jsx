@@ -1,3 +1,4 @@
+import { contar } from "../../../design-system/copy.js";
 import {SelectControl} from '../../../design-system/primitives/Select.jsx';
 import {Button as StandardButton} from '../../../components/ui/button.jsx';
 import {Input as StandardInput} from '../../../components/ui/input.jsx';
@@ -143,7 +144,7 @@ function ExtratoFuncionario({ linha, nomeObra, voltar }) {
       <option value="registros">Com registros</option><option value="pendentes">A conferir</option><option value="todos">Todos os dias</option>
     </SelectControl></label></div>
     <div className="bh-table-scroll" tabIndex={0} role="region" aria-label="Tabela de dias do banco de horas">
-      <table className="bh-table"><caption>Extrato diário de {linha.nome}. Horários de Recife.</caption><thead><tr>
+      <table className="arcd-data-table__table bh-table"><caption>Extrato diário de {linha.nome}. Horários de Recife.</caption><thead><tr>
         <th scope="col">Dia</th><th scope="col">Horas apuradas</th><th scope="col">Jornada</th><th scope="col">Variação</th><th scope="col">Acumulado</th><th scope="col">Situação</th>
       </tr></thead><tbody>{diasVisiveis.map(d => <tr key={d.data} data-selected={d.data === diaSelecionado ? "true" : undefined}>
         <th scope="row"><StandardButton variant="secondary" className="bh-text-button" type="button" aria-label={`Conferir dia ${diaLegivel(d.data)} de ${linha.nome}`} aria-pressed={d.data === diaSelecionado}
@@ -241,19 +242,19 @@ export default function BancoHorasView({ data, obraId, currentUser, dia }) {
         </div>
         <p className="bh-nota">{abrangencia === "obra" ? "Equipe atual e funcionários com registros nesta obra no período. " : "Funcionários de todas as obras. "}O saldo de cada pessoa inclui seus registros nas demais obras.</p>
         <TotaisBanco resumo={resumo} individual={Boolean(selecionado)} />
-        <p className="bh-cobertura" role="status">{resumo.diasConsiderados} dia(s) considerado(s) · {resumo.diasPendentes} a conferir · {resumo.diasSemRegistro} sem registro, sem débito.
+        <p className="bh-cobertura" role="status">{contar(resumo.diasConsiderados,"dia considerado","dias considerados")} · {resumo.diasPendentes} a conferir · {resumo.diasSemRegistro} sem registro, sem débito.
           {recurso.lastUpdated && <span> Consulta concluída em {new Intl.DateTimeFormat("pt-BR", { timeZone: FUSO_OBRA, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(recurso.lastUpdated))}.</span>}
         </p>
         {selecionado ? <ExtratoFuncionario key={`${selecionado.employeeId}:${periodo.de}:${periodo.ate}`} linha={selecionado} nomeObra={nomeObra} voltar={() => selecionarFuncionario("")} /> : <section className="bh-equipe" aria-labelledby="bh-equipe-titulo">
           <div className="bh-section-heading"><h3 id="bh-equipe-titulo">Saldo por funcionário</h3><label className="bh-campo bh-busca"><span>Buscar funcionário</span><StandardInput type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Nome ou função" /></label></div>
           <div className="bh-table-scroll" tabIndex={0} role="region" aria-label="Tabela de saldo por funcionário">
-            <table className="bh-table bh-table-equipe"><caption>Saldo estimado por funcionário de {diaLegivel(periodo.de)} a {diaLegivel(periodo.ate)}.</caption><thead><tr>
+            <table className="arcd-data-table__table bh-table bh-table-equipe"><caption>Saldo estimado por funcionário de {diaLegivel(periodo.de)} a {diaLegivel(periodo.ate)}.</caption><thead><tr>
               <th scope="col">Funcionário</th><th scope="col">Jornada diária</th><th scope="col">Horas apuradas</th><th scope="col">Saldo estimado</th><th scope="col">Cobertura</th>
             </tr></thead><tbody>{linhasVisiveis.map(l => <tr key={l.employeeId}>
               <th scope="row"><StandardButton variant="secondary" className="bh-text-button" type="button" onClick={() => selecionarFuncionario(l.employeeId)} aria-label={`Ver extrato de ${l.nome}`}>{l.nome}</StandardButton><span className="bh-funcao">{l.funcao}</span></th>
               <td data-label="Jornada diária">{jornadaLegivel(l)}{l.fonteJornada==='escala'&&<span className="bh-funcao">Escala vigente por dia</span>}</td><td data-label="Horas apuradas">{l.diasConsiderados ? minutosLegiveis(l.trabalhadosMinutos) : "—"}</td>
               <td data-label="Saldo estimado" data-tone={tomSaldo(l.saldoMinutos)}>{formatarSaldoMinutos(l.saldoMinutos)}</td>
-              <td data-label="Cobertura">{l.diasConsiderados} dia(s){l.diasPendentes > 0 ? ` · ${l.diasPendentes} a conferir` : ""}{!l.diasComRegistro ? " · sem registros" : ""}{l.jornadaMinutos==null&&!l.jornadasMinutos?.length ? " · jornada não cadastrada" : ""}{l.dias.some(d=>d.intervaloPadraoMinutos>0)?' · almoço padrão aplicado':''}{l.dias.some(d=>d.tolerancia?.status==='aplicada')?' · tolerância aplicada':''}</td>
+              <td data-label="Cobertura">{contar(l.diasConsiderados,"dia","dias")}{l.diasPendentes > 0 ? ` · ${l.diasPendentes} a conferir` : ""}{!l.diasComRegistro ? " · sem registros" : ""}{l.jornadaMinutos==null&&!l.jornadasMinutos?.length ? " · jornada não cadastrada" : ""}{l.dias.some(d=>d.intervaloPadraoMinutos>0)?' · almoço padrão aplicado':''}{l.dias.some(d=>d.tolerancia?.status==='aplicada')?' · tolerância aplicada':''}</td>
             </tr>)}</tbody></table>
           </div>
           {!linhasVisiveis.length && <p className="bh-vazio">{equipe.length ? "Nenhum funcionário corresponde aos filtros. Ajuste a busca ou a situação do saldo." : "Nenhum funcionário ou registro encontrado para esta obra no período. Confira a obra ou consulte todas as obras."}</p>}

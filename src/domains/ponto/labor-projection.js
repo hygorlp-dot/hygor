@@ -10,14 +10,15 @@ import { normalizeAttendanceRecord } from "./records.js";
 import { resolveEmployeeAttendanceObraId, resolveHistoricalEmployeeObraId, resolveHolidayObraId } from "./permissions.js";
 
 export const LABOR_PROJECTION_POLICY=Object.freeze({minimumObservedDays:20,minimumCoverage:0.8,staleWorkDays:30});
-export const LABOR_PROJECTION_METHODOLOGY_VERSION="2026-10-29.2";
+export const LABOR_PROJECTION_METHODOLOGY_VERSION="2026-12-03.1";
 export const LABOR_PROJECTION_ASSUMPTIONS=Object.freeze({
   calendar:"O calendário é o da Folha: segunda a sexta, com feriados tratados separadamente; jornada em horas não cria uma escala semanal.",
   history:"A janela contém os três meses de calendário anteriores à abertura da quinzena e não muda na virada do mês.",
   coverage:"Cobertura = dias P, M ou F divididos pelos dias previstos menos FE, AT e FG. Vazio, conflito e classificação pendente são dados ausentes.",
   probability:"F e M têm probabilidades próprias, ponderadas pelos dias observados; meio período não é falta injustificada.",
   reserve:"A reserva preserva parcelas apuradas e eventos confirmados; presença integral é aplicada somente às parcelas ordinárias ainda não apuradas. Não é teto de despesa.",
-  pending:"Ponto pendente usa presença integral apenas como reserva provisória; essa parcela não está apurada.",
+  pending:"Com equipe, o dia pendente pode gerar reserva de presença integral.",
+  emptyWork:"Obra sem equipe no corte: dias em branco ficam pendentes, com reserva zero. Em datas futuras, vale a equipe do dia.",
   unavailable:"Sem amostra suficiente, a taxa e a estimativa de presença ficam indisponíveis; o valor com presença integral continua como referência de reserva.",
   salary:"Salário CLT de competência e encargos permanecem no motor canônico. A frequência ajusta somente benefícios dependentes de presença, sem criar desconto em folha.",
   limited:"F histórico pode incluir férias, atestado ou folga na classificação antiga. A estimativa é provisória e não comprova falta injustificada.",
@@ -28,7 +29,7 @@ export const LABOR_PROJECTION_ASSUMPTIONS=Object.freeze({
   overtime:"Somente horas extras explicitamente registradas neste dia entram na simulação; extras de outros dias não são repetidas.",
   mei:"MEI recebe valor fixo mensal (metade por quinzena), sem ponto, encargos ou benefícios; o valor é rateado pelos dias úteis do mês na obra de lotação.",
   trackingStart:"O sistema só tem ponto registrado a partir do primeiro lançamento da empresa; dias anteriores não contam como dado ausente na cobertura.",
-  allocation:"Dia sem ponto (futuro ou pendente) é atribuído à obra do último dia trabalhado até o corte, como no feriado; a lotação do cadastro vale apenas sem trabalho nos 31 dias anteriores.",
+  allocation:"Dia sem ponto usa a obra do último P/M em até 31 dias se houver equipe. Com transferência posterior ou sem equipe, vale a lotação do dia.",
   stale:"Diarista ativo sem nenhum ponto nos últimos 30 dias fica fora do subtotal e da reserva; confirme desligamento ou afastamento no cadastro.",
   rounding:"Cada parcela diária de mão de obra e benefícios é arredondada em centavos; totais somam esses centavos. Encargos já integram mão de obra.",
 });
@@ -257,16 +258,33 @@ export function buildLaborProjection(data={},options={}) {
   // Antes do primeiro ponto lançado na empresa não existe fonte: esses dias não
   // são "dado ausente" e não podem derrubar a cobertura de todos.
   const trackingStart=Object.values(data.attendance||{}).flatMap(records=>Object.keys(records||{})).filter(isoDate).sort()[0]||null;
-  // Obra de um dia sem ponto: a do último P/M até o corte (regra do feriado),
-  // salvo transferência registrada no cadastro depois desse dia.
   const lotationAt=(employee,date)=>resolveHistoricalEmployeeObraId({employee,date,transferEvents:data.changeLog||[],obras:data.obras||[]});
+  const staffedByDate=new Map();
+  const hasTeam=(obraId,date)=>{
+    const reference=date>asOf?date:asOf;
+    if(!staffedByDate.has(reference)){
+      const works=new Set();
+      for(const current of employees){
+        if(current._laborProjectionHistoricalOnly||current.workArea==="administrativo")continue;
+        const relation=employed(current,current,reference,null);
+        if(relation.value===false||(current.active===false&&relation.value!==true))continue;
+        // A última obra guardada após desvincular não integra a equipe.
+        const registered=lotationAt({...current,lastObra:""},reference);
+        if(registered)works.add(registered);
+      }
+      staffedByDate.set(reference,works);
+    }
+    return staffedByDate.get(reference).has(obraId);
+  };
   const projectedObraId=(employee,date,record)=>{
     if(record?.obraId||date<=asOf&&record?.status)return resolveEmployeeAttendanceObraId({data:cleanData,employee,date,record});
     const records=cleanData.attendance?.[String(employee.id)]||{};
     for(let cursor=addDays(date>asOf?addDays(asOf,1):date,-1),index=0;index<31;cursor=addDays(cursor,-1),index++){
       if(!["P","M"].includes(rawStatus(records[cursor])))continue;
       if(lotationAt(employee,cursor)!==lotationAt(employee,date))break;
-      return resolveEmployeeAttendanceObraId({data:cleanData,employee,date:cursor,record:records[cursor]});
+      const lastWork=resolveEmployeeAttendanceObraId({data:cleanData,employee,date:cursor,record:records[cursor]});
+      if(!lastWork||hasTeam(lastWork,date))return lastWork;
+      break;
     }
     return resolveEmployeeAttendanceObraId({data:cleanData,employee,date,record:null});
   };
@@ -332,6 +350,7 @@ export function buildLaborProjection(data={},options={}) {
   };
   for(const current of employees){
     const id=String(current.id),actualRecords=recordsByEmployee.get(id)||{},reserveRecords={...actualRecords};
+    const daysWithoutTeam=new Set();
     if(staleEmployee(current)){
       const employee=employeeAt(current,asOf),group=groupFor(data,employee,projectedObraId(employee,addDays(asOf,1),null));
       if(allowedGroup(group,options.access)&&matchesFilters({...group,employeeId:id,role:employee.role||"",mode:"daily",partition:"pending",issueCodes:["NO_RECENT_ATTENDANCE"]},filters)){
@@ -344,7 +363,14 @@ export function buildLaborProjection(data={},options={}) {
       const employee=employeeAt(current,date),classified=classification(data.attendance?.[id]?.[date],sourceAt(id,date));
       if(employed(current,employee,date,classified.status).value!==true)continue;
       if((date>asOf&&!isLeaveStatus(classified.status)&&classified.status!=="F")||!classified.status){
-        reserveRecords[date]={status:"P",ot:0,obraId:projectedObraId(employee,date,classified.record)};
+        const obraId=projectedObraId(employee,date,classified.record);
+        const record=classified.record;
+        const empty=!record?.status&&!record?.entrada&&!record?.saida&&!record?.ot;
+        if(empty&&obraId&&employee.workArea!=="administrativo"&&!hasTeam(obraId,date)&&!["missing","conflict"].includes(sourceAt(id,date).kind)){
+          daysWithoutTeam.add(date);
+        }else{
+          reserveRecords[date]={status:"P",ot:0,obraId};
+        }
       }
     }
     const makeData=(employee,records)=>({...data,employees:[employee],attendance:{[id]:records},archivedLaborCosts:{}});
@@ -419,7 +445,9 @@ export function buildLaborProjection(data={},options={}) {
       const invalidBenefits=[baseRecord.archivedVtDaily??employee.vtDaily,baseRecord.archivedVrDaily??employee.vrDaily].some(value=>value!=null&&value!==""&&(number(value)===null||Number(value)<0));
       if(invalidBenefits)codes.push("INVALID_BENEFITS");
       const validPrice=relation.value===true&&["daily","clt","mei"].includes(mode)&&remunerated&&!invalidBenefits;
-      const regularEstimate=partition==="estimated"&&!holiday;
+      const withoutTeam=daysWithoutTeam.has(date)&&!mei;
+      if(withoutTeam)assumptions.push(LABOR_PROJECTION_ASSUMPTIONS.emptyWork);
+      const regularEstimate=partition==="estimated"&&!holiday&&!withoutTeam;
       if(regularEstimate&&rate.source==="unavailable"){codes.push("HISTORY_INSUFFICIENT");assumptions.push(LABOR_PROJECTION_ASSUMPTIONS.unavailable);}
       if(regularEstimate&&rate.source==="group")codes.push("HISTORY_GROUP_FALLBACK");
       if(regularEstimate&&rate.limitedClassification){codes.push("HISTORICAL_CLASSIFICATION_LIMITED");assumptions.push(LABOR_PROJECTION_ASSUMPTIONS.limited);}
@@ -435,6 +463,11 @@ export function buildLaborProjection(data={},options={}) {
       const weight=holiday?0:partition==="actual"||partition==="confirmedFuture"?actualWeight:partition==="pending"?1:expectedWeight;
       const reserveWeight=holiday?0:partition==="actual"||partition==="confirmedFuture"?actualWeight:1;
       const emit=(component,part,cost,reserve,extra={})=>{
+        if(withoutTeam&&(part==="pending"||part==="estimated")){
+          cost={laborCost:0,chargesCost:0,benefitCost:0};
+          reserve=cost;
+          extra={...extra,workedDaysWeight:0,reserveWorkedDaysWeight:0};
+        }
         const finalCost=cleanMoney(cost),reserveCost=cleanMoney(reserve).totalCost;
         const issueCodes=[...new Set(codes)];
         for(const code of issueCodes)addIssue(code,{employeeId:id,date,obraId:group.obraId,groupId:group.id},code==="PLANNED_OVERTIME"||code==="HISTORY_GROUP_FALLBACK"?"info":"warning");

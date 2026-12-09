@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { OPERATIONAL_COMMAND } from "../src/domains/sync/operational-commands.js";
-import { validateOperationalCommandScope } from "./operational-command-policy.js";
+import { validateOperationalCommandScope, operationalIdempotencyKey } from "./operational-command-policy.js";
+import { authorizeOperationalCommand } from "./command-role-policy.js";
 
 describe("escopo servidor de comandos operacionais",()=>{
   const data={
@@ -68,11 +69,49 @@ describe("escopo servidor de comandos operacionais",()=>{
     expect(validateOperationalCommandScope({user,data,command:{type:OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_SAVED,payload:{measurement:{obraId:"obra-a"}}}})).toMatchObject({ok:true,obraId:"obra-a"});
     expect(validateOperationalCommandScope({user,data,command:{type:OPERATIONAL_COMMAND.CLIENT_MEASUREMENTS_GENERATED,payload:{obraId:"obra-b"}}})).toMatchObject({ok:false});
     expect(validateOperationalCommandScope({user,data,command:{type:OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_CANCELLED,payload:{measurementId:"med-a"}}})).toMatchObject({ok:true,obraId:"obra-a"});
-    expect(validateOperationalCommandScope({user,data,command:{type:OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_RECEIPTS_CHANGED,payload:{changes:[{measurementId:"med-a"}]}}})).toMatchObject({ok:true,obraId:"obra-a"});
+    expect(validateOperationalCommandScope({user:{...user,role:"financeiro"},data,command:{type:OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_RECEIPTS_CHANGED,payload:{changes:[{measurementId:"med-a"}]}}})).toMatchObject({ok:true,obraId:"obra-a"});
+  });
+  it("exige acesso a Medições a faturar para alterar os recebimentos de uma parcela da própria obra",()=>{
+    const finance={role:"financeiro",obraId:"obra-a"};
+    const command={type:OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_RECEIPTS_CHANGED,payload:{changes:[{measurementId:"med-a"}]}};
+    expect(validateOperationalCommandScope({user:{...finance,accessTabs:["fin","dre"]},data,command})).toMatchObject({ok:false,error:"Seu perfil não tem acesso a Medições a faturar."});
+    expect(validateOperationalCommandScope({user:{...finance,accessTabs:["medicoes"]},data,command})).toMatchObject({ok:true,obraId:"obra-a"});
+  });
+  it("protege o estorno da nota com o mesmo acesso da baixa e mantém o estorno de pedido em Compras",()=>{
+    const note={type:OPERATIONAL_COMMAND.PAYABLE_PAYMENT_REVERSED,payload:{targetType:"nota",targetId:"nf-a"}};
+    const order={...note,payload:{targetType:"pedido",targetId:"p-a"}};
+    const finance={role:"financeiro",obraId:"obra-a"};
+    const buyer={role:"compras",obraId:"obra-a"};
+    expect(validateOperationalCommandScope({user:finance,data,command:note})).toMatchObject({ok:true,obraId:"obra-a"});
+    for(const forbidden of [{...finance,accessTabs:["dre"]},{...finance,obraId:"obra-b"},buyer]){
+      expect(validateOperationalCommandScope({user:forbidden,data,command:note})).toMatchObject({ok:false});
+    }
+    expect(validateOperationalCommandScope({user:buyer,data,command:order})).toMatchObject({ok:true,obraId:"obra-a"});
   });
   it("vincula a ativação comercial à obra informada no comando",()=>{
     expect(validateOperationalCommandScope({user,data,command:{type:OPERATIONAL_COMMAND.COMMERCIAL_CONTRACT_ACTIVATED,payload:{obraId:"obra-a"}}})).toMatchObject({ok:true,obraId:"obra-a"});
     expect(validateOperationalCommandScope({user,data,command:{type:OPERATIONAL_COMMAND.COMMERCIAL_CONTRACT_ACTIVATED,payload:{obraId:"obra-b"}}})).toMatchObject({ok:false});
+  });
+  it("autoriza Suprimentos a lançar e cancelar despesas manuais dentro do seu escopo",()=>{
+    const buyer={role:"compras",obraId:"obra-a"};
+    const expenseData={...data,obras:[{id:"obra-a"},{id:"obra-b"}],outrasDesp:[{id:"d-a",obraId:"obra-a"}]};
+    const commands=[
+      {type:OPERATIONAL_COMMAND.PROJECT_EXPENSE_CREATED,payload:{expense:{obraId:"obra-a"}}},
+      {type:OPERATIONAL_COMMAND.PROJECT_EXPENSE_CANCELLED,payload:{expenseId:"d-a"}},
+    ];
+    for(const command of commands){
+      const {type}=command;
+      expect(authorizeOperationalCommand(type,"compras")).toEqual({ok:true});
+      expect(authorizeOperationalCommand(type,"financeiro")).toEqual({ok:true});
+      expect(authorizeOperationalCommand(type,"admin")).toEqual({ok:true});
+      expect(authorizeOperationalCommand(type,"engenheiro")).toMatchObject({ok:false,status:403});
+      expect(validateOperationalCommandScope({user:buyer,data:expenseData,command})).toMatchObject({ok:true,obraId:"obra-a"});
+      for(const blocked of [{...buyer,obraId:"obra-b"},{...buyer,accessTabs:["cmp"]},{...buyer,active:false}]){
+        expect(validateOperationalCommandScope({user:blocked,data:expenseData,command})).toMatchObject({ok:false});
+      }
+    }
+    expect(authorizeOperationalCommand(OPERATIONAL_COMMAND.COMPANY_EXPENSE_SAVED,"compras")).toMatchObject({ok:false,status:403});
+    expect(authorizeOperationalCommand(OPERATIONAL_COMMAND.PURCHASE_ORDER_SAVED,"compras")).toEqual({ok:true});
   });
   it("protege despesas por obra e reserva despesas corporativas ao financeiro",()=>{
     expect(validateOperationalCommandScope({user,data,command:{
@@ -107,14 +146,30 @@ describe("escopo servidor de comandos operacionais",()=>{
     }})).toMatchObject({ok:true,obraId:"obra-a"});
   });
   it("protege pagamentos de obrigações pelo vínculo autoritativo da obra",()=>{
-    expect(validateOperationalCommandScope({user,data,command:{
+    const finance={...user,role:'financeiro'};
+    expect(validateOperationalCommandScope({user:finance,data,command:{
       type:OPERATIONAL_COMMAND.PAYABLE_PAYMENT_RECORDED,
       payload:{targetType:"pedido",targetId:"p-a"},
     }})).toMatchObject({ok:true,obraId:"obra-a"});
-    expect(validateOperationalCommandScope({user,data:{...data,pedidos:[{id:"p-b",obraId:"obra-b"}]},command:{
+    expect(validateOperationalCommandScope({user:finance,data:{...data,pedidos:[{id:"p-b",obraId:"obra-b"}]},command:{
       type:OPERATIONAL_COMMAND.PAYABLE_PAYMENT_REVERSED,
       payload:{targetType:"pedido",targetId:"p-b",paymentId:"pg-1"},
     }})).toMatchObject({ok:false});
+  });
+  it("separa aprovação fiscal e baixa pelas abas, perfil e obra",()=>{
+    const approve={type:OPERATIONAL_COMMAND.INVOICE_APPROVED,payload:{invoiceId:"nf-a"}};
+    const pay={type:OPERATIONAL_COMMAND.PAYABLE_PAYMENT_RECORDED,payload:{targetType:"nota",targetId:"nf-a"}};
+    const buy={...pay,payload:{targetType:"pedido",targetId:"p-a"}};
+    const finance={...user,role:"financeiro"};
+    const purchasing={...user,role:"compras"};
+    for(const command of [approve,pay]){
+      expect(validateOperationalCommandScope({user:finance,data,command}).ok).toBe(true);
+      expect(validateOperationalCommandScope({user:purchasing,data,command}).ok).toBe(false);
+      expect(validateOperationalCommandScope({user:{...finance,accessTabs:["cmp"]},data,command}).ok).toBe(false);
+      expect(validateOperationalCommandScope({user:{...finance,obraId:"obra-b"},data,command}).ok).toBe(false);
+    }
+    expect(validateOperationalCommandScope({user:purchasing,data,command:buy}).ok).toBe(true);
+    expect(validateOperationalCommandScope({user:{...purchasing,accessTabs:[]},data,command:buy}).ok).toBe(false);
   });
   it("protege o cancelamento integral da compra pelo pedido autoritativo",()=>{
     expect(validateOperationalCommandScope({user,data,command:{
@@ -159,15 +214,16 @@ describe("escopo servidor de comandos operacionais",()=>{
     }})).toMatchObject({ok:true,obraId:"obra-a"});
   });
   it("protege criação, edição e aprovação fiscal pela obra autoritativa",()=>{
-    expect(validateOperationalCommandScope({user,data,command:{
+    const finance={...user,role:'financeiro'};
+    expect(validateOperationalCommandScope({user:finance,data,command:{
       type:OPERATIONAL_COMMAND.INVOICE_SAVED,
       payload:{invoice:{id:"nf-new",obraId:"obra-a"}},
     }})).toMatchObject({ok:true,obraId:"obra-a"});
-    expect(validateOperationalCommandScope({user,data,command:{
+    expect(validateOperationalCommandScope({user:finance,data,command:{
       type:OPERATIONAL_COMMAND.INVOICE_SAVED,
       payload:{invoice:{id:"nf-new",obraId:"obra-b"}},
     }})).toMatchObject({ok:false});
-    expect(validateOperationalCommandScope({user,data,command:{
+    expect(validateOperationalCommandScope({user:finance,data,command:{
       type:OPERATIONAL_COMMAND.INVOICE_APPROVED,
       payload:{invoiceId:"nf-a"},
     }})).toMatchObject({ok:true,obraId:"obra-a"});
@@ -266,6 +322,14 @@ describe("escopo servidor de comandos operacionais",()=>{
     expect(validateOperationalCommandScope({user,data,command:{type:OPERATIONAL_COMMAND.PROGRESS_RECORD_SAVED,payload:{record:{obraId:"obra-a"}}}})).toMatchObject({ok:true,obraId:"obra-a"});
     expect(validateOperationalCommandScope({user,data,command:{type:OPERATIONAL_COMMAND.PROGRESS_RECORD_SAVED,payload:{record:{obraId:"obra-b"}}}})).toMatchObject({ok:false});
     expect(validateOperationalCommandScope({user,data,command:{type:OPERATIONAL_COMMAND.PROGRESS_RECORD_CANCELLED,payload:{recordId:"av-a"}}})).toMatchObject({ok:true});
+  });
+  it("reserva a remoção da capa ao mesmo perfil que edita a obra",()=>{
+    const type=OPERATIONAL_COMMAND.PROJECT_COVER_REMOVED;
+    const command={type,payload:{projectId:"obra-a",expectedCover:"capa-confirmada"}};
+    expect(authorizeOperationalCommand(type,"engenheiro")).toMatchObject({ok:false,status:403});
+    expect(validateOperationalCommandScope({user,data,command})).toMatchObject({ok:false});
+    expect(authorizeOperationalCommand(type,"admin")).toEqual({ok:true});
+    expect(validateOperationalCommandScope({user:{role:"admin"},data,command})).toMatchObject({ok:true,obraId:"obra-a"});
   });
   it("mantém a conclusão do compromisso dentro da obra atribuída",()=>{
     expect(validateOperationalCommandScope({user,data,command:{type:OPERATIONAL_COMMAND.WEEKLY_COMMITMENT_COMPLETED,payload:{commitmentId:"c-a"}}})).toMatchObject({ok:true,obraId:"obra-a"});
@@ -380,4 +444,15 @@ describe("escopo servidor de comandos operacionais",()=>{
     });
     expect(semRegra).toEqual([]);
   });
+});
+
+it('canonicaliza somente a chave historica do lote e conserva a identidade em novas tentativas',()=>{
+ const id='6cbef30a-7d96-4105-b6e5-fe4bd703cf58';
+ const legacy={type:'ARQUIVOS_LOTE_ADICIONADO',idempotencyKey:`files-batch:${id}`};
+ const canonical=operationalIdempotencyKey(legacy);
+ expect(canonical).toBe(`files-batch-${id}`);
+ expect(canonical).toMatch(/^[a-zA-Z0-9_-]{16,200}$/);
+ expect(operationalIdempotencyKey({...legacy,idempotencyKey:canonical})).toBe(canonical);
+ expect(legacy.idempotencyKey).toBe(`files-batch:${id}`);
+ for(const command of [{...legacy,type:'ARQUIVOS_DOCUMENTO_ADICIONADO'},{...legacy,idempotencyKey:'files-batch:invalid'},{...legacy,idempotencyKey:`files-batch:${id}:extra`}])expect(operationalIdempotencyKey(command)).toBe(command.idempotencyKey);
 });

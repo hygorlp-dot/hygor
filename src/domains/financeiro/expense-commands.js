@@ -1,3 +1,5 @@
+import {isFinancialDate} from './dates.js';
+import {isUnpaidExpense} from './operating-positions.js';
 import {
   cancelCompanyExpense,
   cancelDreExpense,
@@ -8,11 +10,14 @@ import {
 
 export const EXPENSE_COMMAND=Object.freeze({
   PROJECT_EXPENSE_CREATED:"DESPESA_OBRA_CRIADA",
+  PROJECT_EXPENSE_DUE_DATE_SET:"DESPESA_OBRA_VENCIMENTO_DEFINIDO",
   PROJECT_EXPENSE_CANCELLED:"DESPESA_OBRA_CANCELADA",
   COMPANY_EXPENSE_SAVED:"DESPESA_EMPRESA_SALVA",
   COMPANY_EXPENSE_CANCELLED:"DESPESA_EMPRESA_CANCELADA",
   COMPANY_RECURRING_EXPENSES_REPLICATED:"DESPESAS_EMPRESA_RECORRENTES_REPLICADAS",
 });
+
+export const PROJECT_EXPENSE_ROLES = Object.freeze(["admin","financeiro","compras"]);
 
 export const EXPENSE_COMMAND_TYPES=new Set(Object.values(EXPENSE_COMMAND));
 export const COMPANY_EXPENSE_COMMAND_TYPES=new Set([
@@ -36,7 +41,7 @@ const companyExpenseById=(data,id)=>(data?.despesasEmpresa||[]).find(item=>item.
 export const expenseCommandObraId=(data={},command={})=>{
   const payload=command.payload||{};
   if(command.type===EXPENSE_COMMAND.PROJECT_EXPENSE_CREATED)return String(payload.expense?.obraId||"");
-  if(command.type===EXPENSE_COMMAND.PROJECT_EXPENSE_CANCELLED){
+  if([EXPENSE_COMMAND.PROJECT_EXPENSE_CANCELLED,EXPENSE_COMMAND.PROJECT_EXPENSE_DUE_DATE_SET].includes(command.type)){
     return String(projectExpenseById(data,payload.expenseId)?.obraId||"");
   }
   return "";
@@ -61,6 +66,18 @@ export const applyExpenseCommand=(data={},command={},now=new Date().toISOString(
     }catch(error){
       return fail(error?.message||"Não foi possível registrar a despesa.");
     }
+  }
+
+  if(command.type===EXPENSE_COMMAND.PROJECT_EXPENSE_DUE_DATE_SET){
+    const id=String(payload.expenseId||"");
+    const current=projectExpenseById(data,id);
+    if(!current||!isUnpaidExpense(current))return fail("A despesa precisa estar ativa e sem baixa ou vínculo com outro título.");
+    if(!Number.isSafeInteger(command.expectedVersion))return fail("Atualize a despesa antes de informar o vencimento.");
+    const stale=versionError(current,command.expectedVersion,"A despesa");
+    if(stale)return fail(stale);
+    if(!isFinancialDate(payload.dueDate))return fail("Informe uma data de vencimento válida.");
+    const updated={...current,vencimento:payload.dueDate,updatedAt:now,updatedById:actor.id,updatedBy:actor.nome,version:versionOf(current)+1};
+    return {ok:true,data:{...data,outrasDesp:data.outrasDesp.map(item=>item.id===id?updated:item)},entityId:id};
   }
 
   if(command.type===EXPENSE_COMMAND.PROJECT_EXPENSE_CANCELLED){

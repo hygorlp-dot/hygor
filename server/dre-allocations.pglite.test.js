@@ -5,6 +5,7 @@ import {PGlite} from "@electric-sql/pglite";
 import {pgcrypto} from "@electric-sql/pglite/contrib/pgcrypto";
 import {buildLegacyFinancialFacts} from "./financial-shadow.js";
 import {applyCashAllocation} from "../src/domains/conciliacao/cash-allocations.js";
+import {applyClientMeasurementCommand,CLIENT_MEASUREMENT_COMMAND} from "../src/domains/financeiro/measurement-commands.js";
 const migration=name=>fs.readFileSync(new URL(`../migrations/${name}`,import.meta.url),"utf8");
 describe("vínculos parciais transacionais no PostgreSQL",()=>{
   let db;
@@ -34,6 +35,31 @@ describe("vínculos parciais transacionais no PostgreSQL",()=>{
     await sync("preserve",reversed);
     expect((await db.query("select status from bank_transactions where company_id='preserve'")).rows[0].status).toBe("pending");
     expect((await db.query("select id,title_id,amount,settlement_date,status from settlements where company_id='preserve'")).rows).toEqual(before);
+  });
+  it("preserva o vínculo revertido quando a baixa de medição sai do caixa",async()=>{
+    const actor={id:"tester",nome:"Financeiro QA"};
+    const data={transacoes:[{id:"bank",valor:400,data:"2026-10-20",status:"pendente"}],
+      medicoes:[{id:"measurement",obraId:"work",competencia:"2026-10",valorPrevisto:1000,version:1,
+        recebimentos:[{id:"receipt",valor:400,data:"2026-10-20",origem:"manual"}]}]};
+    const linked=applyCashAllocation(data,{transactionId:"bank",eventId:"medicao:measurement:receipt:receipt:cash",amount:400,idempotencyKey:"measurement"},actor);
+    expect(linked.resumo.ok).toBe(true);
+    await sync("measurement-reversal",linked.data);
+    const original=linked.data.reconciliationLinks[0];
+    const unlinked=applyCashAllocation(linked.data,{transactionId:"bank",allocationId:original.id,reason:"Conferência bancária"},actor,true);
+    expect(unlinked.resumo.ok).toBe(true);
+    await sync("measurement-reversal",unlinked.data);
+    const reversed=applyClientMeasurementCommand(unlinked.data,{
+      type:CLIENT_MEASUREMENT_COMMAND.CLIENT_MEASUREMENT_RECEIPTS_CHANGED,actorId:actor.id,actorName:actor.nome,
+      payload:{changes:[{measurementId:"measurement",expectedVersion:1,action:"reverse_all",reason:"Corrigir baixa"}]},
+    });
+    expect(reversed.ok).toBe(true);
+    const history=unlinked.data.reconciliationLinks[0];
+    const after=snapshot(reversed.data);
+    expect(after.cashEntries).toHaveLength(0);
+    await sync("measurement-reversal",reversed.data);
+    expect(after.cashAllocations).toEqual([history]);
+    const {rows}=await db.query("select id,event_id,amount_cents::int,status,payload from financial_dre_allocations where company_id='measurement-reversal'");
+    expect(rows).toEqual([{id:original.id,event_id:original.eventId,amount_cents:40000,status:"reversed",payload:history}]);
   });
   it("rejeita payload adulterado, excesso no banco, exclusão do histórico e alteração do valor pago",async()=>{
     const linked=associate(source());await sync("capacity",linked);

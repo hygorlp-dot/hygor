@@ -4,6 +4,35 @@ import { createSaveQueue, SAVE_QUEUE_STATE } from "./save-queue";
 const deferred=()=>{let resolve,reject;const promise=new Promise((r,j)=>{resolve=r;reject=j;});return{promise,resolve,reject};};
 
 describe("fila serializada de salvamento", () => {
+  it("retira uma falha isolada da fila sem apagar o rascunho protegido", async () => {
+    const released=[];
+    const equipment={equipamentos:[{id:"synthetic"}]};
+    const journal={revision:"r1",snapshot:equipment};
+    const queue=createSaveQueue({
+      save:async()=>({ok:false,status:403,reason:"Frota administrada em outra empresa."}),
+      protect:async snapshot=>{expect(snapshot).toEqual(equipment);return journal;},
+      release:async receipt=>{released.push(receipt);},
+    });
+    expect((await queue.enqueue(equipment)).ok).toBe(false);
+    expect(await queue.parkProtectedFailure(snapshot=>Object.keys(snapshot).every(key=>key==="equipamentos"))).toBe(true);
+    expect(await queue.waitForIdle()).toMatchObject({ok:true,state:SAVE_QUEUE_STATE.IDLE});
+    expect(queue.hasPending()).toBe(false);
+    expect(released).toEqual([]);
+  });
+
+  it("mantém na fila uma edição mista ou ainda sem cópia protegida", async () => {
+    const save=async()=>({ok:false,status:403});
+    const canPark=snapshot=>Object.keys(snapshot).every(key=>key==="equipamentos");
+    const mixed=createSaveQueue({save,protect:async()=>({revision:"r1"})});
+    await mixed.enqueue({equipamentos:[],employees:[]});
+    expect(await mixed.parkProtectedFailure(canPark)).toBe(false);
+    expect(mixed.hasPending()).toBe(true);
+    const unprotected=createSaveQueue({save,protect:async()=>{throw new Error("storage unavailable");}});
+    await unprotected.enqueue({equipamentos:[]});
+    expect(await unprotected.parkProtectedFailure(canPark)).toBe(false);
+    expect(unprotected.hasPending()).toBe(true);
+  });
+
   it("preserva o snapshot mais recente chegado durante um salvamento", async () => {
     const first=deferred();const calls=[];
     const queue=createSaveQueue({save:async item=>{calls.push(item);return calls.length===1?first.promise:{ok:true};}});
