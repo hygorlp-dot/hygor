@@ -232,6 +232,13 @@ for (const [id, selector, item, value] of [
     if (await disclosure.isVisible()) await disclosure.click();
   }
   const strip = page.locator(selector);
+  // No celular o Financeiro troca a faixa de filas pelo seletor "Fila de vencimentos".
+  if (id === 'fin' && page.viewportSize().width < 768) {
+    await expect(page.getByRole('combobox', {name: 'Fila de vencimentos', exact: true})).toBeVisible();
+    await expect(strip).toBeHidden();
+    expect(errors).toEqual([]);
+    return;
+  }
   await expect(strip).toBeVisible();
   await page.screenshot({path:info.outputPath('caixas-indicadores.png'), animations:'disabled'});
   await strip.screenshot({path:info.outputPath('faixa.png'), animations:'disabled'});
@@ -254,7 +261,8 @@ for (const [id, selector, item, value] of [
     }
   }
   if (id === 'dre') {
-    const loss = strip.getByText(/-R\$\s*800,00/);
+    // Prejuízo do cenário: 800 de mão de obra da obra + 260 da equipe administrativa (DRE da empresa).
+    const loss = strip.getByText(/-R\$\s*1\.060,00/);
     await expect(loss).toHaveAttribute('data-tone', 'danger');
     const dangerColor = await loss.evaluate(element => {
       const probe = document.createElement('span');
