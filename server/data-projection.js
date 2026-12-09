@@ -133,7 +133,7 @@ export const projectDataForUser = (payload = {}, user = {}) => {
     const {accountingBases:_companyAccounting,...safe}=payload;return safe;
   }
   const allowedSections = new Set(ROLE_SECTIONS[user.role] || []);
-  if(allowedSections.has('locacoesEquip'))for(const field of ['equipmentRentalCostFacts','rentalClientSites','rentalClientWorks','rentalCompanyTransfer'])allowedSections.add(field);
+  if(allowedSections.has('locacoesEquip'))for(const field of ['equipmentRentalCostFacts','rentalClientSites','rentalClientWorks','rentalExternalClients','rentalCompanyTransfer'])allowedSections.add(field);
   if(canReadTitles)allowedSections.add('companyReceivables');
   if(canReadMovementDocuments(user))allowedSections.add('reconciliationDocuments');
   if(user.role==='compras'&&podeAcessarAba(user,'dre')){
@@ -152,7 +152,7 @@ export const projectDataForUser = (payload = {}, user = {}) => {
   const out = {};
   if(user.role==='financeiro'&&!user.obraId&&podeAcessarAba(user,'conc')){
     out.advances=(payload.advances||[]).map(({id,empId,date,amount,status})=>({id,empId,date,amount,status}));
-    if(payload.rentalClientSites)out.rentalClientSites=payload.rentalClientSites.filter(site=>site.active!==false&&!site.deletedAt&&site.ativo!==false)
+    for(const field of ['rentalClientSites','rentalExternalClients'])if(payload[field])out[field]=payload[field].filter(site=>site.active!==false&&!site.deletedAt&&site.ativo!==false)
       .map(({id,label})=>({id,label}));
   }
   if(podeAcessarAba(user,'orc')){

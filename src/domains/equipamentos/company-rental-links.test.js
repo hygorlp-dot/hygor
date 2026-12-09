@@ -17,10 +17,13 @@ describe("obras da ARCD como clientes da locadora", () => {
       obras: [{ id: "own", name: "K1-10" }],
       rentalClientSites: [{ id: "rental-site:arcd:a", label: "P1-08", sourceCompanyId: "arcd", sourceProjectId: "a" }],
       rentalClientWorks: clientWorksFrom("arcd", [{ id: "a", name: "P1-08 renomeada" }, { id: "b", name: "Nova" }]),
+      rentalExternalClients: [{ id: "rental-client:c1", label: "Construtora Alfa" }, { id: "rental-client:c2", label: "Inativo", active: false }],
     });
     expect(options.map(option => [option.id, option.name])).toEqual([
       ["own", "K1-10"], ["rental-site:arcd:a", "ARCD · P1-08"], ["rental-site:arcd:b", "ARCD · Nova"],
+      ["rental-client:c1", "Cliente · Construtora Alfa"],
     ]);
+    expect(parseRentalSiteId("rental-client:c1")).toBeNull();
   });
 
   it("conta cada projeção de custo uma única vez", () => {

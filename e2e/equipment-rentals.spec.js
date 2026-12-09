@@ -31,7 +31,7 @@ const estado = () => {
   return { usuarios:[PROFILE], attendance:{}, attendanceLocks:{}, unlockRequests:[], dailyCheckDate:"", changeLog:[], config:{ paymentHolidays:[] }, ...data };
 };
 
-async function abrirCentral(page, {desconto=false,revisao=false,checklist=false} = {}) {
+async function abrirCentral(page, {desconto=false,revisao=false,checklist=false,comandos=false,direto=false} = {}) {
   await page.clock.setFixedTime(new Date("2026-09-15T12:00:00-03:00"));
   let state = estado();
   const profile = revisao ? {...PROFILE,role:"financeiro",nome:"Financeiro QA"} : PROFILE;
@@ -43,20 +43,18 @@ async function abrirCentral(page, {desconto=false,revisao=false,checklist=false}
   if (revisao) Object.assign(state.rentalInvoices.find(invoice => invoice.id === "inv-L7"), {
     competence:"2026-09",grossAmountCents:28000,discountAmountCents:7700,netAmountCents:20300,openAmountCents:20300,version:1,
   });
-  if (desconto) {
-    state.locacoesEquip.find(row => row.id === "L7").commercialSnapshot = {descontoValor:77,descontoPct:0};
-    await page.addInitScript(id => sessionStorage.setItem(`arcd-section:${id}`, "equip_fin"), PROFILE.id);
-  }
+  if (desconto) state.locacoesEquip.find(row => row.id === "L7").commercialSnapshot = {descontoValor:77,descontoPct:0};
+  if (desconto || direto) await page.addInitScript(id => sessionStorage.setItem(`arcd-section:${id}`, "equip_fin"), PROFILE.id);
   await page.route("**/api/**", route => route.fulfill({ json:{ ok:true, status:200, presencas:[], reply:"" } }));
   await page.route("**/api/data", async route => {
     const body = route.request().postDataJSON?.() || {};
     if (body.action === "profiles") return route.fulfill({ json:{ usuarios:[profile], precisaSetup:false } });
     if (body.action === "auth-refresh") return route.fulfill({ json:{ accessToken:"qa-access", refreshToken:"qa-refresh" } });
-    if (revisao && body.action === "operational-command") {
+    if ((revisao || comandos) && body.action === "operational-command") {
       const result = applyOperationalCommand(state, {...body.command,actorId:profile.id,actorName:profile.nome,now:"2026-09-15T15:00:00Z"});
       if (!result.ok) return route.fulfill({ status:409, json:result });
       state = result.data;
-      return route.fulfill({ json:{ok:true, sections:{rentalInvoices:state.rentalInvoices}, updatedAt:"2026-09-15T15:00:00.000Z"} });
+      return route.fulfill({ json:{ok:true, sections:revisao?{rentalInvoices:state.rentalInvoices}:{rentalExternalClients:state.rentalExternalClients}, updatedAt:"2026-09-15T15:00:00.000Z"} });
     }
     return route.fulfill({ json:{ ok:true, accessToken:"qa-access", refreshToken:"qa-refresh", usuario:profile, data:state, updatedAt:"2026-09-01T00:00:00.000Z" } });
   });
@@ -64,7 +62,7 @@ async function abrirCentral(page, {desconto=false,revisao=false,checklist=false}
   await page.locator("#login-email").fill(PROFILE.email);
   await page.locator("#login-senha").fill("senha-isolada");
   await page.getByRole("button", { name:"Acessar central MARCELL" }).click();
-  if (!desconto) {
+  if (!desconto && !direto) {
     await expect(page.getByText("Administrador QA").first()).toBeVisible();
     const sidebar = page.locator(".arcd-sidebar");
     const group = sidebar.locator(".nav-grp-hd").filter({ hasText:/^Equipamentos e locações/ });
@@ -345,5 +343,29 @@ for (const [width, height] of [[1440, 900], [1280, 800], [1024, 768]]) {
       await page.waitForTimeout(500); // animação de entrada do painel
       await page.screenshot({ path:`${SHOTS}/detalhe-${width}.png` });
     }
+  });
+}
+
+for (const [width,height,theme] of [[1440,900,"marcell"],[1440,900,"noite"],[390,844,"marcell"],[390,844,"noite"]]) {
+  test(`cadastra cliente externo e ele aparece em Obra ou cliente (${width} px, ${theme})`, async ({page}, info) => {
+    await page.setViewportSize({width,height});
+    await page.addInitScript(value => localStorage.setItem("arcd-theme",value), theme);
+    await abrirCentral(page,{comandos:true,direto:width<700});
+    const open=page.getByRole("button",{name:"Novo cliente"});
+    await open.click();
+    const dialog=page.getByRole("dialog",{name:"Novo cliente da locadora"});
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button",{name:"Salvar cliente"}).click();
+    await expect(page.getByText("Informe o nome do cliente.").first()).toBeVisible();
+    await dialog.getByLabel("Nome do cliente *").fill("Construtora Alfa Empreendimentos e Participações Ltda");
+    await dialog.getByLabel("Endereço da obra").fill("Rua das Palmeiras, 120");
+    expect((await new AxeBuilder({page}).include('[role="dialog"]').analyze()).violations.map(v=>v.id)).toEqual([]);
+    await dialog.screenshot({path:info.outputPath(`novo-cliente-${width}-${theme}.png`)});
+    await dialog.getByRole("button",{name:"Salvar cliente"}).click();
+    await expect(dialog).toBeHidden();
+    await expect(open).toBeFocused();
+    await page.getByRole("button",{name:/^Nova locação/}).first().click();
+    const rental=page.getByRole("dialog").last();
+    await expect(rental.getByRole("combobox",{name:/Obra ou cliente/}).locator("option",{hasText:"Cliente · Construtora Alfa Empreendimentos e Participações Ltda"})).toHaveCount(1);
   });
 }

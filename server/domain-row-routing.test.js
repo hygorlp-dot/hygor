@@ -89,7 +89,7 @@ describe("pickDomainFields", () => {
       equipmentLots: [], equipmentModels: [], equipmentUnits: [],
       equipmentUnavailability: [], locacoesEquip: [], manutencoesEquip: [],
       proprietariosEquip: [], rentalChargeItems: [], rentalInvoices: [],
-      rentalClientSites:[{id:'cliente-a',label:'Obra do cliente'}],rentalCompanyTransfer:{status:'active'},
+      rentalClientSites:[{id:'cliente-a',label:'Obra do cliente'}],rentalExternalClients:[{id:'rental-client:c1',label:'Construtora Alfa'}],rentalCompanyTransfer:{status:'active'},
       rentalInvoiceReceipts: [], transferenciasEquip: [],
       equipmentRegistryMigration: { version: 1 }, equipmentRegistryRevision: 2,
       equipmentRegistryHistory: [], operationalCommandReceipts: [],
