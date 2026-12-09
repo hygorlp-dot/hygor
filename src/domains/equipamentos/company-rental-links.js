@@ -3,6 +3,10 @@
 // e a guarda de escopo entre empresas continua recusando IDs crus estrangeiros.
 const SITE_PREFIX = "rental-site:";
 
+// Clientes de fora (nem obra própria nem obra da ARCD): prefixo próprio, que
+// parseRentalSiteId não reconhece, para a ponte de custo nunca projetá-los.
+export const RENTAL_CLIENT_PREFIX = "rental-client:";
+
 export const rentalSiteId = (companyId, projectId) => `${SITE_PREFIX}${companyId}:${projectId}`;
 
 export const parseRentalSiteId = id => {
@@ -25,11 +29,12 @@ const asOption = site => ({
 });
 
 // Obras próprias, depois os locais já usados em contratos (rentalClientSites,
-// inclusive obras que deixaram de estar ativas) e as obras ativas do cliente.
+// inclusive obras que deixaram de estar ativas), as obras ativas do cliente
+// e os clientes externos da locadora (rentalExternalClients).
 export const rentalProjectOptions = data => {
   const seen = new Set((data?.obras || []).map(work => String(work.id)));
   const sites = [];
-  for (const site of [...(data?.rentalClientSites || []), ...(data?.rentalClientWorks || [])]) {
+  for (const site of [...(data?.rentalClientSites || []), ...(data?.rentalClientWorks || []), ...(data?.rentalExternalClients || [])]) {
     if (site.active === false || seen.has(String(site.id))) continue;
     seen.add(String(site.id));
     sites.push(asOption(site));

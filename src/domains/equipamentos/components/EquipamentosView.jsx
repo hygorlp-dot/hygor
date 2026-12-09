@@ -1,4 +1,4 @@
-import {rentalProjectOptions} from "../company-rental-links.js";
+import {RENTAL_CLIENT_PREFIX,rentalProjectOptions} from "../company-rental-links.js";
 import {RecordListPagination} from '../../../design-system/data/RecordListPagination.jsx';
 import {useRecordPage} from '../../../design-system/data/useRecordPage.js';
 import { contar } from "../../../design-system/copy.js";
@@ -142,6 +142,7 @@ export default function Equipamentos({ data, update, showToast, currentUser, dis
 
   const [equipModal, setEquipModal] = useState(null);
   const [donoModal,  setDonoModal]  = useState(null);
+  const [clienteModal, setClienteModal] = useState(null);
   const [locModal,   setLocModal]   = useState(null);
   const [manutModal, setManutModal] = useState(null);
   const [indispModal,setIndispModal]=useState(null);
@@ -428,6 +429,22 @@ export default function Equipamentos({ data, update, showToast, currentUser, dis
       setDonoModal(null); showToast(isEdit?"Proprietário atualizado.":"Proprietário salvo.");
     }catch(error){
       showToast(error?.message||"O servidor não respondeu ao salvar o proprietário.","error");
+    }finally{
+      setSalvandoEquipamento("");
+    }
+  };
+
+  const salvarCliente = async(f) => {
+    if(!f.label?.trim()){ showToast("Informe o nome do cliente.","error"); return; }
+    const id=f.id; // criado ao abrir: repetir após resposta perdida reenvia o mesmo comando
+    setSalvandoEquipamento("cliente");
+    try{
+      const result=await dispatchCommand?.(()=>({type:OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_CLIENT_SAVED,idempotencyKey:`cliente-locacao-salvar-${id}`,
+        expectedVersion:0,actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{client:{...f,id}}}));
+      if(!result?.ok){showToast(result?.reason||"Não foi possível salvar o cliente.","error");return;}
+      setClienteModal(null); showToast(`Cliente salvo. Ele já aparece em Obra ou cliente como Cliente · ${f.label.trim()}.`);
+    }catch(error){
+      showToast(error?.message||"O servidor não respondeu ao salvar o cliente. Confira a lista de clientes antes de tentar de novo.","error");
     }finally{
       setSalvandoEquipamento("");
     }
@@ -934,6 +951,7 @@ export default function Equipamentos({ data, update, showToast, currentUser, dis
             title={equipamentosAtivos.length?"Criar uma nova locação":"Cadastre um equipamento antes de criar a locação"}>
             <Ic n="plus"/> Nova locação
           </Btn>}
+          {(contexto==="financeiro"||aba==="locacoes")&&<Btn size="sm" v="ghost" disabled={fleetTransferred} onClick={()=>setClienteModal({id:`${RENTAL_CLIENT_PREFIX}${uid()}`,label:"",documento:"",endereco:"",telefone:"",email:""})}><Ic n="user"/> Novo cliente</Btn>}
           {contexto==="financeiro"&&<Btn size="sm" v="ghost" disabled={!equipamentosAtivos.length} onClick={()=>setIndispModal(indispVazio)}><Ic n="calendar"/> Reservar / bloquear</Btn>}
           <Btn size="sm" disabled={fleetTransferred} v={contexto==="financeiro"||aba==="locacoes"?"ghost":"primary"} onClick={()=>setEquipModal(equipVazio)}><Ic n="wrench"/> Novo equipamento</Btn>
           <Btn size="sm" disabled={fleetTransferred} v="ghost" onClick={()=>setDonoModal(donoVazio)}><Ic n="user"/> Proprietários</Btn>
@@ -1467,6 +1485,22 @@ export default function Equipamentos({ data, update, showToast, currentUser, dis
             <Inp label="Observações" value={donoModal.obs} onChange={v=>setDonoModal(f=>({...f,obs:v}))} multiline/>
             <Btn full loading={salvandoEquipamento==="proprietario"} disabled={!!salvandoEquipamento}
               onClick={()=>salvarDono(donoModal)}>{salvandoEquipamento==="proprietario"?"Salvando proprietário...":"Salvar proprietário"}</Btn>
+          </div>
+        </Modal>
+      )}
+
+      {clienteModal && (
+        <Modal title="Novo cliente da locadora" onClose={()=>setClienteModal(null)}>
+          <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
+            <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",margin:0}}>Para alugar a quem não é obra da empresa nem da ARCD. O cliente aparece em Obra ou cliente; a locação entra como receita da empresa e não lança custo em obra.</p>
+            <Inp label="Nome do cliente *" value={clienteModal.label} onChange={v=>setClienteModal(f=>({...f,label:v}))}/>
+            <CampoCNPJ label="CNPJ (busca) / CPF" value={clienteModal.documento} onChange={v=>setClienteModal(f=>({...f,documento:v}))}
+              onEncontrado={d=>setClienteModal(f=>({...f, label:f.label||d.nome, telefone:f.telefone||d.telefone, email:f.email||d.email }))}/>
+            <Inp label="Endereço da obra" value={clienteModal.endereco} onChange={v=>setClienteModal(f=>({...f,endereco:v}))}/>
+            <Inp label="Telefone" value={clienteModal.telefone} onChange={v=>setClienteModal(f=>({...f,telefone:v}))}/>
+            <Inp label="E-mail" value={clienteModal.email} onChange={v=>setClienteModal(f=>({...f,email:v}))}/>
+            <Btn full loading={salvandoEquipamento==="cliente"} disabled={!!salvandoEquipamento}
+              onClick={()=>salvarCliente(clienteModal)}>{salvandoEquipamento==="cliente"?"Salvando cliente...":"Salvar cliente"}</Btn>
           </div>
         </Modal>
       )}

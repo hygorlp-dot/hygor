@@ -16,7 +16,7 @@ import { normalizeBillingRule } from "./billing-cycles.js";
 import { rentalInvoiceDiscountPosition, validateRentalDiscountRevision, validateRentalInvoice } from "./rental-invoices.js";
 import { validateRentalInvoiceReceipt } from "./rental-receipts.js";
 import { rentalCommercialOverrideStatus } from "./rental-commercial.js";
-import { rentalProjectOptions } from "./company-rental-links.js";
+import { RENTAL_CLIENT_PREFIX,rentalProjectOptions } from "./company-rental-links.js";
 
 const EQUIPMENT_STATUS=new Set(["disponivel","locado","manutencao","inativo","bloqueado","avariado","aguardando_inspecao"]);
 const RATE_KEYS=["dia","semana","quinzena","mes"];
@@ -93,6 +93,7 @@ export const EQUIPMENT_COMMAND=Object.freeze({
   EQUIPMENT_SAVED:"EQUIPAMENTO_SALVO",
   EQUIPMENT_DEACTIVATED:"EQUIPAMENTO_INATIVADO",
   EQUIPMENT_OWNER_SAVED:"PROPRIETARIO_EQUIPAMENTO_SALVO",
+  EQUIPMENT_RENTAL_CLIENT_SAVED:"CLIENTE_LOCACAO_SALVO",
   EQUIPMENT_RENTAL_SAVED:"LOCACAO_EQUIPAMENTO_SALVA",
   EQUIPMENT_RENTAL_COMMERCIAL_OVERRIDDEN:"LOCACAO_EQUIPAMENTO_CONDICOES_COMERCIAIS_SUBSTITUIDAS",
   EQUIPMENT_RENTAL_CLOSED:"LOCACAO_EQUIPAMENTO_ENCERRADA",
@@ -124,6 +125,7 @@ export const equipmentCommandObraId=(data={},command={})=>{
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_SAVED)return String(payload.equipment?.obraAtualId||"");
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_DEACTIVATED)return String(list(data,"equipamentos").find(item=>item.id===payload.equipmentId)?.obraAtualId||"");
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_OWNER_SAVED)return "";
+  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_CLIENT_SAVED)return "";
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_SAVED)return String(payload.rental?.obraId||"");
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_COMMERCIAL_OVERRIDDEN)return String(list(data,"locacoesEquip").find(item=>item.id===payload.rentalId)?.obraId||"");
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_CLOSED)return String(list(data,"locacoesEquip").find(item=>item.id===payload.rentalId)?.obraId||"");
@@ -246,6 +248,30 @@ export const applyEquipmentCommand=(data={},command={},now=new Date().toISOStrin
     record.operationalHistory=audit(current,command,now,current?"EQUIPMENT_OWNER_UPDATED":"EQUIPMENT_OWNER_CREATED");
     const next=current?replace(data,"proprietariosEquip",record.id,record):{...data,proprietariosEquip:[...list(data,"proprietariosEquip"),record]};
     return {ok:true,data:next,entityId:record.id};
+  }
+
+  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_CLIENT_SAVED){
+    const input=payload.client||{};
+    const id=String(input.id||"");
+    const label=String(input.label||"").trim();
+    if(!id.startsWith(RENTAL_CLIENT_PREFIX)||!label)return fail("Informe o nome do cliente.");
+    const current=list(data,"rentalExternalClients").find(item=>String(item.id)===id);
+    const stale=versionError(current,command.expectedVersion,"O cliente");
+    if(stale)return fail(stale);
+    if(!current&&command.expectedVersion!=null&&Number(command.expectedVersion)!==0)return fail("O cliente ainda não existe na versão esperada.");
+    const documento=String(input.documento||"").replace(/\D/g,"");
+    const twin=list(data,"rentalExternalClients").find(item=>item.id!==id&&item.active!==false&&
+      (String(item.label||"").trim().toLowerCase()===label.toLowerCase()||(documento&&String(item.documento||"").replace(/\D/g,"")===documento)));
+    if(twin)return fail(`Já existe o cliente ${twin.label} com esse nome ou documento.`);
+    const record={
+      ...(current||{}),id,label,documento:String(input.documento||"").trim(),
+      endereco:String(input.endereco||"").trim(),telefone:String(input.telefone||"").trim(),email:String(input.email||"").trim(),
+      active:current?.active!==false,version:versionOf(current)+1,updatedAt:now,
+      ...(!current?{createdAt:now,createdById:command.actorId||""}:{}),
+    };
+    record.operationalHistory=audit(current,command,now,current?"EQUIPMENT_RENTAL_CLIENT_UPDATED":"EQUIPMENT_RENTAL_CLIENT_CREATED");
+    const next=current?replace(data,"rentalExternalClients",id,record):{...data,rentalExternalClients:[...list(data,"rentalExternalClients"),record]};
+    return {ok:true,data:next,entityId:id};
   }
 
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_DEACTIVATED){

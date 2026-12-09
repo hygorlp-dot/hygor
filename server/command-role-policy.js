@@ -187,6 +187,7 @@ export const OPERATIONAL_COMMAND_ROLES = {
   [OPERATIONAL_COMMAND.ASSET_STATUS_CHANGED]:["admin","financeiro","compras"],
   [OPERATIONAL_COMMAND.EQUIPMENT_DEACTIVATED]:["admin","engenheiro","engenheiro_auditor","compras","financeiro"],
   [OPERATIONAL_COMMAND.EQUIPMENT_OWNER_SAVED]:["admin","engenheiro","engenheiro_auditor","compras","financeiro"],
+  [OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_CLIENT_SAVED]:["admin","engenheiro","engenheiro_auditor","financeiro"],
   // Papéis dos comandos de locação: fonte única compartilhada com a Central de locações.
   ...RENTAL_COMMAND_ROLES,
   [OPERATIONAL_COMMAND.EQUIPMENT_MAINTENANCE_SAVED]:["admin","engenheiro","engenheiro_auditor","financeiro"],

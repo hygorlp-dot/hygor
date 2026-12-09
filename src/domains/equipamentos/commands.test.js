@@ -336,6 +336,23 @@ describe("comandos transacionais de equipamentos",()=>{
     expect(result.reason).toMatch(/nome do proprietário/);
   });
 
+  it("cadastra cliente externo da locadora, recusa duplicado e aceita locação para ele",()=>{
+    const client={id:"rental-client:c1",label:"Construtora Alfa",documento:"12.345.678/0001-90"};
+    const created=applyOperationalCommand(base(),command(OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_CLIENT_SAVED,"rental-client-0001",{client},0));
+    expect(created.data.rentalExternalClients[0]).toMatchObject({...client,active:true,version:1});
+    for(const [key,twin] of [["rental-client-0002",{label:" construtora alfa "}],["rental-client-0003",{label:"Outra",documento:"12345678000190"}]]){
+      const duplicate=applyOperationalCommand(created.data,command(OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_CLIENT_SAVED,key,{client:{id:"rental-client:c2",...twin}},0));
+      expect(duplicate.reason).toMatch(/Já existe o cliente Construtora Alfa/);
+    }
+    // sem o prefixo a ponte de custo poderia ler o ID como obra de outra empresa
+    expect(applyOperationalCommand(base(),command(OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_CLIENT_SAVED,"rental-client-0004",{client:{id:"rental-site:x:1",label:"X"}},0)).ok).toBe(false);
+    const rental=applyOperationalCommand({...created.data,equipamentos:[equipment({version:1})]},command(OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_SAVED,"rental-client-rental-0001",{rental:{
+      id:"r1",equipamentoId:"eq-1",obraId:client.id,inicio:"2026-08-01",fim:"2026-08-10",quantidade:1,
+    }},0));
+    expect(rental.reason).toBeUndefined();
+    expect(rental.data.locacoesEquip[0].obraId).toBe(client.id);
+  });
+
   it("controla a capacidade por período e libera a frota ao encerrar",()=>{
     const initial={...base(),equipamentos:[equipment({version:1,obraAtualId:""})]};
     const first=applyOperationalCommand(initial,command(OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_SAVED,"equipment-rental-0001",{rental:{

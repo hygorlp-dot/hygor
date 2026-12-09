@@ -40,6 +40,12 @@ it('sincroniza término e tarifa na mesma transação, mantendo caixa e demais d
  expect(workDre.equipCost).toBe(125);
  expect(calcEquipFaturamentoEmpresa(next,'2026-12').receita).toBe(0);
 });
+it('cliente externo da locadora: só receita na MRC, sem custo de obra nem projeção para a ARCD',()=>{
+ const mrc={...source(),rentalExternalClients:[{id:'rental-client:c1',label:'Construtora Alfa',active:true}]};
+ mrc.locacoesEquip=[{...mrc.locacoesEquip[0],obraId:'rental-client:c1'}];
+ expect(buildRentalCounterpartCosts(mrc,'mrc')).toEqual([]);
+ expect(buildRequestedDreProjectionRows(mrc,[{year:2026,month:11,period:'mes',scope:'empresa'}])[0].payload).toMatchObject({faturamento:3100,totalCustos:0});
+});
 it('fechamento recém-lido bloqueia mudança e reverte toda a transação',async()=>{
  const mrc=source(),arcd=replaceCounterpartCosts(recipient(),buildRentalCounterpartCosts(mrc,'mrc'),'mrc');
  arcd.fechamentosFinanceiros=[{competencia:'2026-12',status:'fechado',snapshot:{canonicalDre:{payload:{}}}}];
