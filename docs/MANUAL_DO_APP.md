@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 07/12/2026.
+Revisão do conteúdo: 08/12/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -2309,10 +2309,11 @@ Tenha o equipamento, fornecedor, obra e período da locação.
 
 ### Como fazer
 
-1. Em Frota, o nome abre o cadastro e Locar, Transferir e Manutenção ficam no cartão. No celular, abra Detalhes do equipamento para consultar a foto e os valores, quando disponíveis.
-2. Em Locações, use Mais filtros, Desconto do contrato e Com desconto. Confira o valor na lista. Para retirar, zere o desconto percentual e o fixo nas condições comerciais. Em contrato já salvo, a edição exige administrador. Se já houver fatura, use Mais ações da locação e escolha Revisar desconto da fatura pelo número. Financeiro ou administrador informa o novo desconto total em reais, digita o motivo e confirma em Registrar revisão. Use zero para retirar.
-3. Para a conferência em campo, escolha o Período em Locações e clique em Imprimir checklist de equipamentos. Marque as obras, escolha Preparar checklist e depois Gerar relatório. Na prévia, use Imprimir checklist. Cada coluna é uma obra e cada linha é um tipo de equipamento. A ficha reúne a frota ativa e os equipamentos vinculados às obras no período, com uma linha por tipo. Total na frota soma as unidades cadastradas na frota ativa de cada tipo. Preencha somente as colunas das obras. Se precisar acrescentar uma obra à mão, use a coluna Outra obra e escreva seu nome no cabeçalho. A ficha sai em A4 na horizontal. Se a lista ocupar mais de uma página, os cabeçalhos se repetem. Preencha à mão os dias trabalhados, a quantidade de andaimes ou os furos executados. Registre o uso em qualquer obra, inclusive quando ele ainda não estiver cadastrado na ERP. Use as linhas livres para outros equipamentos e o campo Manutenção para anotar o equipamento e o serviço necessário. A impressão não grava medições nem muda faturamento ou DRE.
-4. Em Detalhes da locação, consulte Faturas para ver valor original, saldo revisado, autor, data e motivo. A revisão atualiza o saldo a receber na Conciliação. A fatura emitida, o que já foi recebido e o cálculo do DRE são preservados.
+1. Na empresa MRC, clique em Nova locação e escolha o local em Obra ou cliente. As opções com prefixo ARCD são as obras ativas da ARCD, lidas do cadastro dela; obra concluída ou pausada não aparece para contrato novo. Salve a locação: o custo passa a contar no DRE daquela obra na ARCD, sem novo lançamento. Se a obra mudar de situação antes de salvar, o ERP avisa e pede outra escolha.
+2. Em Frota, o nome abre o cadastro e Locar, Transferir e Manutenção ficam no cartão. No celular, abra Detalhes do equipamento para consultar a foto e os valores, quando disponíveis.
+3. Em Locações, use Mais filtros, Desconto do contrato e Com desconto. Confira o valor na lista. Para retirar, zere o desconto percentual e o fixo nas condições comerciais. Em contrato já salvo, a edição exige administrador. Se já houver fatura, use Mais ações da locação e escolha Revisar desconto da fatura pelo número. Financeiro ou administrador informa o novo desconto total em reais, digita o motivo e confirma em Registrar revisão. Use zero para retirar.
+4. Para a conferência em campo, escolha o Período em Locações e clique em Imprimir checklist de equipamentos. Marque as obras, escolha Preparar checklist e depois Gerar relatório. Na prévia, use Imprimir checklist. Cada coluna é uma obra e cada linha é um tipo de equipamento. A ficha reúne a frota ativa e os equipamentos vinculados às obras no período, com uma linha por tipo. Total na frota soma as unidades cadastradas na frota ativa de cada tipo. Preencha somente as colunas das obras. Se precisar acrescentar uma obra à mão, use a coluna Outra obra e escreva seu nome no cabeçalho. A ficha sai em A4 na horizontal. Se a lista ocupar mais de uma página, os cabeçalhos se repetem. Preencha à mão os dias trabalhados, a quantidade de andaimes ou os furos executados. Registre o uso em qualquer obra, inclusive quando ele ainda não estiver cadastrado na ERP. Use as linhas livres para outros equipamentos e o campo Manutenção para anotar o equipamento e o serviço necessário. A impressão não grava medições nem muda faturamento ou DRE.
+5. Em Detalhes da locação, consulte Faturas para ver valor original, saldo revisado, autor, data e motivo. A revisão atualiza o saldo a receber na Conciliação. A fatura emitida, o que já foi recebido e o cálculo do DRE são preservados.
 
 ### Como conferir se deu certo
 
@@ -2320,7 +2321,7 @@ A locação apresenta o período e os valores conferidos.
 
 ### O que merece atenção
 
-Devolver um equipamento não comprova quitação dos valores da locação.
+Devolver um equipamento não comprova quitação dos valores da locação. Na ARCD, frota e locações ficam somente para consulta: cadastre e altere tudo na MRC. Se a competência da obra estiver fechada na ARCD, a alteração que muda o custo dela é recusada até a reabertura.
 
 <a id="guia-patrimonio"></a>
 

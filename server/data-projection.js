@@ -133,6 +133,7 @@ export const projectDataForUser = (payload = {}, user = {}) => {
     const {accountingBases:_companyAccounting,...safe}=payload;return safe;
   }
   const allowedSections = new Set(ROLE_SECTIONS[user.role] || []);
+  if(allowedSections.has('locacoesEquip'))for(const field of ['equipmentRentalCostFacts','rentalClientSites','rentalClientWorks','rentalCompanyTransfer'])allowedSections.add(field);
   if(canReadTitles)allowedSections.add('companyReceivables');
   if(canReadMovementDocuments(user))allowedSections.add('reconciliationDocuments');
   if(user.role==='compras'&&podeAcessarAba(user,'dre')){

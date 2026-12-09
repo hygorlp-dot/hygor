@@ -469,7 +469,7 @@ export const saveDataDetailed = async (payload,basePayload=null,attempt={}) => {
   const commandOnlyKeys=new Set([
     "attendance","attendanceLocks","unlockRequests","dailyCheckDate",
     "attendanceOperationReceipts","operationalCommandReceipts","changeLog",
-    "dreBankSource","dreOfxEvidence","employeeBankReceiptLimitedIds",
+    "dreBankSource","dreOfxEvidence","employeeBankReceiptLimitedIds","rentalClientWorks",
   ]);
   const safePayload=Object.fromEntries(Object.entries(payload||{}).filter(([key])=>!commandOnlyKeys.has(key)));
   const safeBase=basePayload

@@ -167,7 +167,7 @@ test("central operacional: contexto, indicadores, situação e tabela", async ({
   await expect(page.getByLabel("Período", { exact:true })).toHaveValue("mes");
   await expect(page.getByLabel("Obra", { exact:true })).toHaveValue("all");
   await expect(page.getByRole("button", { name:/^Em andamento/ })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".arcd-summary-card").filter({ hasText:"Receita contratual no período" })).toContainText("Setembro 2026 · todas as obras · todas as situações");
+  await expect(page.locator(".arcd-summary-card").filter({ hasText:"Receita contratual no período" })).toContainText("Setembro 2026 · todas as obras e clientes · todas as situações");
   await expect(page.getByText("Cobrança por ciclo ainda não está integrada ao DRE.")).toBeVisible();
   await expect(page.locator("tr[data-row-id]").first()).toBeVisible();
 

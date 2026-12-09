@@ -18,7 +18,7 @@ export function rentalTransferCostView(data){
   if(seen.has(key))throw Error('Projeção de custo duplicada.');seen.add(key);
   return !local.some(row=>row.id===fact.sourceRentalId&&row.sourceCompanyId===fact.sourceCompanyId);
  });
- return {...data,locacoesEquip:[...local,...rows]};
+ return {...data,equipmentRentalCostFacts:[],locacoesEquip:[...local,...rows]};
 }
 
 export function prepareRentalCompanyTransfer({source,target,expectedSourceDigest,expectedTargetDigest}){

@@ -17,7 +17,7 @@ export default function RentalReceiptDialog({data,transaction={},fmt,onSave,onCl
   const invoices=(data.rentalInvoices||[]).filter(invoice=>hasOpenRentalInvoice(invoice)||invoice.id===existing?.invoiceId);
   const invoice=invoices.find(row=>row.id===invoiceId),amountCents=Math.round(Number(transaction.valor)*100);
   const valid=invoice&&amountCents>0&&(existing?existing.invoiceId===invoice.id&&existing.amountCents===amountCents:amountCents<=rentalInvoiceOpenCents(invoice));
-  const workNames=new Map([...(data.obras||[]),...(data.rentalClientSites||[])].map(work=>[work.id,work.name||work.label]));
+  const workNames=new Map([...(data.obras||[]),...(data.rentalClientSites||[]),...(data.rentalClientWorks||[])].map(work=>[work.id,work.name||work.label]));
   const save=async()=>{if(lock.current||!valid)return;lock.current=true;setBusy(true);setError('');try{
     if(await onSave({transactionId:transaction.id,invoiceId,expectedInvoiceVersion:Number(invoice.version||0)}))onClose();
     else setError('O recebimento não foi confirmado. Confira o saldo e os avisos antes de tentar novamente.');

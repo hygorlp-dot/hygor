@@ -8,7 +8,6 @@ import {activeCompany,companyStorageKey,companyIsolationActive} from './lib/comp
 import {trocarEmpresa,trocarPerfilOperacional} from './api.js';
 import {workNavigationGroups,workNavigationTarget} from './domains/obras/work-navigation.js';
 import {DesktopTVWork} from './domains/dashboard/components/DesktopTVWork.jsx';
-import {DISTANCE_VIEW_COLORS} from './design-system/themes/themeRegistry.js';
 import {openConferenceFindings} from './domains/qualidade/conference-workflow.js';
 import {portalLoginUrl} from "./client-portal/routes.js";
 import {PublicationReview} from "./client-portal/components/PublicationReview.jsx";
@@ -49,10 +48,10 @@ import {Button as StandardButton} from './components/ui/button.jsx';
 import {FilterBar} from "./design-system/patterns/FilterBar.jsx";
 import { C, C_ARCD_SETOR, FONT_DISPLAY, TYPO, KB, semanticToneFromLegacyColor } from "./legacy/palette.js";
 export { C, C_ARCD_SETOR, TYPO, KB } from "./legacy/palette.js";
-import { uid, today, fmt, fmtCompact, fmtDate, fmtDateFull, pct1, monthName, MONTHS, fullMonth, fmtMesAno, escapeHtml, compactNumber, maiusculoOrcamento, proximoCodigoArcd, obraContextoSalvo, compLabel, rotuloRamo, numeroCodigoArcd, formatarCodigoArcd } from "./legacy/format.js";
+import { uid, today, fmt, fmtCompact, fmtDate, fmtDateFull, pct1, monthName, MONTHS, fullMonth, fmtMesAno, escapeHtml, compactNumber, maiusculoOrcamento, proximoCodigoArcd, obraContextoSalvo, compLabel, rotuloRamo, formatarCodigoArcd } from "./legacy/format.js";
 export { uid, today, fmt, fmtCompact, fmtDate, fmtDateFull, monthName, MONTHS, fullMonth, fmtMesAno, escapeHtml, compactNumber, maiusculoOrcamento, proximoCodigoArcd, obraContextoSalvo, compLabel, rotuloRamo } from "./legacy/format.js";
 import { prazoObra } from "./domains/obras/legacy-deadline.js";
-import { LoadingState, Ic, Btn, Inp, Sel, SelBtn, Badge, ArcdChartTooltip, ChartPanel, PageHero, TabRow, Divider, Modal, MiniKpi, Bloco, CampoCNPJ, textoUi, conteudoUi, ChartLegend, buscarCNPJ, SIGLAS_UI } from "./legacy/ui.jsx";
+import { LoadingState, Ic, Btn, Inp, Sel, SelBtn, Badge, ArcdChartTooltip, ChartPanel, PageHero, TabRow, Divider, Modal, MiniKpi, Bloco, CampoCNPJ } from "./legacy/ui.jsx";
 export { Ic, Btn, Inp, Sel, SelBtn, Badge, ArcdChartTooltip, ChartPanel, PageHero, TabRow, Divider, Modal, MiniKpi, Bloco, CampoCNPJ } from "./legacy/ui.jsx";
 import { XLSX, carregarXLSX, lerSinapiEmSegundoPlano, arquivoComoDataUrl, comprimirImagem } from "./legacy/files.js";
 export { XLSX, carregarXLSX, lerSinapiEmSegundoPlano, arquivoComoDataUrl, comprimirImagem } from "./legacy/files.js";
@@ -60,21 +59,21 @@ import { COM_ETAPAS, COM_IMOBILIARIO_SECTIONS, COM_JORNADA, COM_PERDAS, COM_ROUT
 export { COM_ETAPAS, COM_IMOBILIARIO_SECTIONS, COM_JORNADA, COM_PERDAS, COM_ROUTE_SECTION, COM_TEMPERATURA, cicloMedioVenda, comDateTime, comDias, comEtapaLabel, comFaseDaEtapa, conversaoPorFase, momentosIndicacao, npsResumo, rankingIndicadores, taxaIndicacao } from "./domains/comercial/legacy-model.js";
 import { LazyRealEstateCommercial } from "./domains/comercial/LegacyRealEstate.jsx";
 export { LazyRealEstateCommercial } from "./domains/comercial/LegacyRealEstate.jsx";
-import { GestaoAprovacoes, GestaoUsuarios, ROLES, SETORES_APROVACAO, novaPoliticaAprovacao, MOTORES_APROVACAO_POR_ENTIDADE, MODELOS_PORTE_APROVACAO, novaCondicaoAprovacao, EditorCondicaoAprovacao, novaEtapaAprovacao, EditorEtapaAprovacao, ROTULOS_AUTOAPROVACAO, ACCESS_SECTORS, TAB_META, etapaModelo, CAMPOS_CONTEXTO_APROVACAO, ROTULOS_OPERADOR_APROVACAO, TIPOS_APROVADOR_APROVACAO, ROTULOS_MODO_QUORUM, ROTULOS_SEM_APROVADOR, ROTULOS_ACAO_VENCIMENTO, TAB_META_BASE } from "./domains/administracao/LegacySettings.jsx";
+import { GestaoAprovacoes, GestaoUsuarios, ROLES, SETORES_APROVACAO, MOTORES_APROVACAO_POR_ENTIDADE, TAB_META } from "./domains/administracao/LegacySettings.jsx";
 export { GestaoAprovacoes, GestaoUsuarios, ROLES, SETORES_APROVACAO, MOTORES_APROVACAO_POR_ENTIDADE } from "./domains/administracao/LegacySettings.jsx";
-import { FornecedorEditorPilot, ModalCotacaoWhatsApp, fornecedoresParaMateriais, guardaPreco, linkWhatsApp, melhorPrecoHist, mensagemWhatsAppCobranca, mensagemWhatsAppCompra, oportunidadesConsolidacao, pedidosEmAtraso, slaSolicitacao, UNIDADES_PADRAO, CATS_MATERIAL, ModalFornecedor, LazySupplierEditor, normDesc, SLA_DIAS, ramosDosCnaes, CampoCEP, CNAE_RAMOS, PALAVRAS_RAMO } from "./domains/compras/LegacySupport.jsx";
+import { FornecedorEditorPilot, ModalCotacaoWhatsApp, fornecedoresParaMateriais, guardaPreco, linkWhatsApp, melhorPrecoHist, mensagemWhatsAppCobranca, mensagemWhatsAppCompra, oportunidadesConsolidacao, pedidosEmAtraso, slaSolicitacao, UNIDADES_PADRAO, CATS_MATERIAL } from "./domains/compras/LegacySupport.jsx";
 export { FornecedorEditorPilot, ModalCotacaoWhatsApp, fornecedoresParaMateriais, guardaPreco, linkWhatsApp, melhorPrecoHist, mensagemWhatsAppCobranca, mensagemWhatsAppCompra, oportunidadesConsolidacao, pedidosEmAtraso, slaSolicitacao, UNIDADES_PADRAO, CATS_MATERIAL } from "./domains/compras/LegacySupport.jsx";
-import { LinksDocumentosAuditaveis, ModalLegendaDocumento, ModoIADocumento, jsonDaRespostaIA, C_MODO_IA, destinosDocumentoIA, identificarObraPeloNomeArquivo, sugerirDestinoDocumento, normalizarIdentificacaoObra } from "./features/financeiro/LegacyDocumentTools.jsx";
+import { LinksDocumentosAuditaveis, ModalLegendaDocumento, ModoIADocumento, jsonDaRespostaIA, normalizarIdentificacaoObra } from "./features/financeiro/LegacyDocumentTools.jsx";
 export { LinksDocumentosAuditaveis, ModalLegendaDocumento, ModoIADocumento, jsonDaRespostaIA } from "./features/financeiro/LegacyDocumentTools.jsx";
-import { LICENCAS, LIC_STATUS, LIC_TERRAS_ALPHA_VERIFICACAO, licStatusInfo, licencaPorId, preRequisitosOk, progressoChecklist, CONTRACT_LABELS, DIA_VENC_1_PADRAO, DIA_VENC_2_PADRAO, clampDiaNoMes, LIC_SIMPLIFICADA_PRE, LIC_SIMPLIFICADA_DOCS, LIC_TERRAS_ALPHA_PRE, LIC_TERRAS_ALPHA_DOCS } from "./domains/licenciamento/legacy-checklists.js";
+import { LICENCAS, LIC_STATUS, LIC_TERRAS_ALPHA_VERIFICACAO, licStatusInfo, licencaPorId, preRequisitosOk, progressoChecklist, CONTRACT_LABELS, DIA_VENC_1_PADRAO, DIA_VENC_2_PADRAO, clampDiaNoMes } from "./domains/licenciamento/legacy-checklists.js";
 export { LICENCAS, LIC_STATUS, LIC_TERRAS_ALPHA_VERIFICACAO, licStatusInfo, licencaPorId, preRequisitosOk, progressoChecklist, CONTRACT_LABELS, DIA_VENC_1_PADRAO, DIA_VENC_2_PADRAO, clampDiaNoMes } from "./domains/licenciamento/legacy-checklists.js";
 import { ETAPAS_PADRAO, MAX_NIVEL, CLASSE_ABC, SINAPI_UFS, calcControleCustosOrcamento } from "./domains/orcamentos/legacy-reference.js";
 export { ETAPAS_PADRAO, MAX_NIVEL, CLASSE_ABC, SINAPI_UFS, calcControleCustosOrcamento } from "./domains/orcamentos/legacy-reference.js";
 import { ModalComposicao, ModalMaterial } from "./domains/estoque/LegacyEditors.jsx";
 export { ModalComposicao, ModalMaterial } from "./domains/estoque/LegacyEditors.jsx";
-import { semAcentoConc, parseBRConc, chaveTransacao, somaRateios, sugerirRateio, diasEntre, sugerirMedicoes, sugerirPagamentoMaoObra, periodoPontoDaTransacao, valorEsperadoPonto } from "./domains/conciliacao/legacy-suggestions.js";
+import { semAcentoConc, parseBRConc, chaveTransacao, somaRateios, sugerirRateio, diasEntre, sugerirMedicoes, sugerirPagamentoMaoObra, periodoPontoDaTransacao } from "./domains/conciliacao/legacy-suggestions.js";
 export { semAcentoConc, parseBRConc, chaveTransacao, somaRateios, sugerirRateio, diasEntre, sugerirMedicoes, sugerirPagamentoMaoObra, periodoPontoDaTransacao } from "./domains/conciliacao/legacy-suggestions.js";
-import { montarRelatorioPadraoHtml, abrirRelatorioPadrao, gerarFichaFuncionarioPDF, ARCD_LOGO, calcFrequenciaMensalFuncionario, calcRankingFrequencia, FICHA_TIPO_LABEL } from "./reports/legacy-standard.js";
+import { montarRelatorioPadraoHtml, abrirRelatorioPadrao, gerarFichaFuncionarioPDF, ARCD_LOGO } from "./reports/legacy-standard.js";
 export { montarRelatorioPadraoHtml, abrirRelatorioPadrao, gerarFichaFuncionarioPDF, ARCD_LOGO } from "./reports/legacy-standard.js";
 import { calcObraLaborCost, calcDREObra, calcDREConsolidado, calcDREHistorico, calcVisaoFinanceira, calcLedgerAcumulado, calcProjecaoContratoObra, calcularRankingFinanceiro } from "./domains/financeiro/legacy-calculations.js";
 import {useVisualViewportBounds} from "./lib/useVisualViewportBounds.js";
@@ -82,15 +81,11 @@ import {useUnsavedChanges} from "./features/workflow/useUnsavedChanges.js";
 import UnsavedChangesPrompt from "./features/workflow/UnsavedChangesPrompt.jsx";
 import {workStageCosts} from "./domains/financeiro/work-stage-costs.js";
 import {AditivosContrato} from "./domains/obras/components/AditivosContrato.jsx";
-import {WorkflowWarnings} from './domains/compras/components/ProcurementProcessStatus.jsx';
-import {validatePurchasePayment} from './domains/financeiro/purchase-payment-validation.js';
 import { sessionContext } from "./lib/session-context.js";
 import {HelpButton} from './features/help/HelpButton.jsx';
 import {useHelpTopic} from './features/help/HelpContext.jsx';
 import {FINANCE_HELP, WORK_HELP} from './features/help/help-topics.js';
 import {Textarea as SharedTextarea} from "./design-system/primitives/Textarea.jsx";
-import {Button as SharedUiButton} from "./components/ui/button.jsx";
-import {legacyButtonRole} from "./design-system/primitives/button-contract.js";
 import PaymentOverview from "./features/financeiro/PaymentOverview.jsx";
 import WorkStageCosts from "./features/financeiro/WorkStageCosts.jsx";
 import DocumentCenter from "./features/financeiro/DocumentCenter.jsx";
@@ -120,19 +115,21 @@ import {captureFinancePosition,restoreFinancePosition} from "./features/financei
 import {todayQueues,overviewEntries,financialEntry,positionEntries} from "./domains/financeiro/workspace.js";
 import {AttendancePayMode} from "./domains/rh/components/AttendancePayMode.jsx";
 import { createPortal } from "react-dom";
-import { BRAND, MARCELL_LOGO } from "./brand/identity.js";
+import { BRAND } from "./brand/identity.js";
+import { CONDOMINIOS_PADRAO } from "./domains/licenciamento/catalog.js";
+import {DISTANCE_VIEW_COLORS} from './design-system/themes/themeRegistry.js';
 import { FinancialOverviewMetrics } from "./features/financeiro/FinancialOverviewMetrics.jsx";
 import { PageHeader } from "./design-system/patterns/PageHeader.jsx";
 import { contar, UI_TEXT } from "./design-system/copy.js";
 import { WorkspaceNavigation } from "./design-system/patterns/WorkspaceNavigation.jsx";
-import { Children, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { lazyWithCssRetry as lazy } from "./lib/lazy-with-css-retry.js";
 import DreReconciliationManager from "./features/financeiro/DreReconciliationManager.jsx";
 import { useWorkspaceNavigation } from "./navigation/use-workspace-navigation.js";
 import { buildGlobalSearchIndex } from "./navigation/global-search.js";
 import { BuscaGlobal } from "./navigation/BuscaGlobal.jsx";
 import { Obsoletos, VazioObs } from "./domains/administracao/components/Obsoletos.jsx";
-import { FlowTabs, WorkflowContext, useWorkflow, useRememberWorkflowScope } from "./features/workflow/WorkflowNavigation.jsx";
+import { WorkflowContext, useWorkflow, useRememberWorkflowScope } from "./features/workflow/WorkflowNavigation.jsx";
 import {useWorkspaceState,useWorkspaceScroll,WorkflowReturn} from "./features/workflow/workspace-session.jsx";
 import {LaborAreaTabs} from './domains/rh/components/LaborAreaTabs.jsx';
 import {laborArea,matchesLaborArea} from './domains/rh/labor-area.js';
@@ -143,18 +140,38 @@ import {AttendanceCertificateDialog} from "./domains/ponto/components/Attendance
 
 // O navegador não conversa mais com o banco. Fala com /api/data, que roda no
 // servidor e é quem guarda a chave. Sem chave de banco neste bundle.
-import { provisionarContaEmail, definirPinOperador,
-         logout as encerrarSessao,
-         registrarPresenca, encerrarPresenca, listarPresencas,
-         loadDataWithMeta, adoptServerVersion,renewEditingSession,
-         criarEstruturaOneDrive, criarPastaOneDrive, listarPastaOneDrive, enviarArquivoOneDrive, obterLinkArquivoOneDrive,
-         arquivarQuinzena, restaurarQuinzena,
-         carregarQuinzenaArquivada, chamarIA, verificarStatusIA, configurarGemini,
-         removerConfiguracaoIA, consultarCNPJReceita, buscarResumoDiario,
-         consultarSombraFinanceira, prepararSombraFinanceira, sincronizarSombraFinanceira, gerarProjecoesDreAusentes,
-         consultarDreCanonico, consultarDreEmpresaCanonico, consultarCustoAcumuladoObras, executarComandoFinanceiro,
-         executarComandoOperacional, executarComandoPonto,
-         gerenciarAcessoPortalCliente } from "./api";
+import {
+  logout as encerrarSessao,
+  registrarPresenca,
+  encerrarPresenca,
+  loadDataWithMeta,
+  adoptServerVersion,
+  renewEditingSession,
+  criarEstruturaOneDrive,
+  criarPastaOneDrive,
+  listarPastaOneDrive,
+  enviarArquivoOneDrive,
+  obterLinkArquivoOneDrive,
+  arquivarQuinzena,
+  restaurarQuinzena,
+  carregarQuinzenaArquivada,
+  chamarIA,
+  verificarStatusIA,
+  configurarGemini,
+  removerConfiguracaoIA,
+  buscarResumoDiario,
+  consultarSombraFinanceira,
+  prepararSombraFinanceira,
+  sincronizarSombraFinanceira,
+  gerarProjecoesDreAusentes,
+  consultarDreCanonico,
+  consultarDreEmpresaCanonico,
+  consultarCustoAcumuladoObras,
+  executarComandoFinanceiro,
+  executarComandoOperacional,
+  executarComandoPonto,
+  gerenciarAcessoPortalCliente,
+} from "./api";
 import { Button } from "./components/ui/button";
 import { Input } from "./components/ui/input";
 import { Card } from "./components/ui/card";
@@ -202,20 +219,21 @@ const LazyDreFaturamentoResultadoChart = lazy(() => import("./components/charts/
 const LazyDreDistribuicaoCustosChart = lazy(() => import("./components/charts/DreDistribuicaoCustosChart.jsx"));
 const LazyDreMargemChart = lazy(() => import("./components/charts/DreMargemChart.jsx"));
 import {
-  STATUS_PEDIDO, statusPedido, totalPedido, recebidoPedido,
-  totalPagoPedido, saldoPagamentoPedido,
-  situacaoCaixaObra,
+  STATUS_PEDIDO,
+  statusPedido,
+  totalPedido,
+  recebidoPedido,
+  totalPagoPedido,
+  saldoPagamentoPedido,
 } from "./domains/compras/calculations";
 import { calcOrcadoComprado, niveisUmOrcamento } from "./domains/compras/budget-tracking";
 import { mapaDaCotacao } from "./domains/compras/quote-map";
 import { casarItensNota, divergenciasDoItem, fornecedorPorDocumento, lerXmlNfe, sugerirPedidosParaNota } from "./domains/compras/nfe-xml";
-import { pedidosComItensAtrasados } from "./domains/compras/delivery-schedule";
 import { supplierOrderEvidence, supplierQuoteSamples } from "./domains/compras/supplier-ranking-evidence.js";
 import { calculateContractProjection } from "./domains/dre/calculations";
 import { companyDreHistory } from "./domains/dre/company-dre-history.js";
 import { PROJECT_EXPENSE_ROLES } from "./domains/financeiro/expense-commands.js";
 import { DEFAULT_WORK_EXPENSE_CATEGORIES, workExpenseCategories } from "./domains/dre/work-expense-categories.js";
-import { suggestClassificationRule } from "./domains/conciliacao/classification-rules.js";
 import { reconciliationCategories } from "./domains/conciliacao/categories.js";
 import {
   COMPANY_EXPENSE_CATEGORIES,
@@ -238,7 +256,6 @@ import {
   selectFinancialMovements,
   toCents,
 } from "./domains/financeiro/ledger";
-import { createFinancialCalculationEngine } from "./domains/financeiro/calculation-engine";
 import { duePeriodRange, isFinancialDate } from "./domains/financeiro/dates";
 import { gerarRelatorioCaixaObraPDF } from "./reports/work-cash-report.js";
 import { pedidoVivo } from "./domains/compras/purchase-position";
@@ -269,7 +286,7 @@ export { MedicaoEvolucao, TerceirosNaMedicao } from "./domains/medicoes/componen
 import { calcSaldos } from "./domains/estoque/calculations";
 import { dadosDaObraIsolados, recomporDadosDaObra } from "./domains/obras/work-data-snapshot.js";
 import WorkDreCostEvidence from "./features/financeiro/WorkDreCostEvidence.jsx";
-import { canAccessCompanyAttendanceArchive, canManageAttendanceWorkforce, resolveEmployeeAttendanceObraId, resolveHolidayObraId } from "./domains/ponto/permissions";
+import { canAccessCompanyAttendanceArchive, canManageAttendanceWorkforce, resolveEmployeeAttendanceObraId } from "./domains/ponto/permissions";
 import { dashboardActiveWorks, resumoGestaoAVista, ultimoMesFechado } from "./domains/dashboard/gestao-a-vista.js";
 import GestaoAVistaObras, {WORK_SCORE_SEARCH_ID} from "./domains/dashboard/components/GestaoAVistaObras.jsx";
 import { applyAttendanceServerResult, applyAttendanceStatus, applyAttendanceStatusBatch } from "./domains/ponto/attendance-mutations";
@@ -286,7 +303,6 @@ import {
   getAtt,
   getAttendanceCompletionMessage,
   getDays,
-  getHolidayPayRule,
   getObraAttendanceSummary,
   getPayrollHolidays,
   getPayrollPaymentCalendar,
@@ -297,7 +313,6 @@ import {
   prIsWeekdayIso,
   prParseIso,
   prUniqueDates,
-  toLocalISODate,
 } from "./domains/ponto/attendance-engine";
 import { calculateTimekeeping, formatMinutes } from "./domains/ponto/timekeeping";
 // DISMISSAL_TO_RESCISSION_TYPE/RESCISSION_TYPE_TO_DISMISSAL,
@@ -310,9 +325,6 @@ import {
 const Orcamento = lazy(() => import("./domains/orcamentos/components/OrcamentoView"));
 const Planejamento = lazy(() => import("./domains/planejamento/components/PlanejamentoView"));
 import { migrateSupplyData } from "./domains/suprimentos/migration";
-import {
-  referenceTotalOf,
-} from "./domains/compras/unit-conversion";
 import { montarRecebimento } from "./domains/compras/receipt";
 import { dispatchConfirmedAttempt } from "./features/workflow/command-attempt.js";
 const Compras = lazy(() => import("./domains/compras/components/ComprasView"));
@@ -320,9 +332,6 @@ const Compras = lazy(() => import("./domains/compras/components/ComprasView"));
 const ModalRecebimentoCompras = lazy(() => import("./domains/compras/components/ReceiptModal").then(m => ({ default: m.ModalRecebimento })));
 import { normalizeRealEstateCommercial } from "./domains/comercial/real-estate";
 import { APP_SCHEMA_VERSION, finalizeNormalizedData } from "./domains/data/record-schema";
-import {
-  digitsOnly as soDigitos,
-} from "./domains/data/brazilian-documents";
 import {
 } from "./domains/terceirizados/catalog";
 import {
@@ -334,16 +343,13 @@ const LazyMarcosCurvaASuprimentos = lazy(() => import("./domains/suprimentos/com
 import {
   statusRecebimentoMedicao,
 } from "./domains/conciliacao/index.js";
-import { hasEmployeePixNameEvidence } from "./domains/conciliacao/pix-card";
 const Conciliacao = lazy(() => import("./features/conciliacao/ConciliacaoView"));
 const MedicoesView = lazy(() => import("./domains/medicoes/components/MedicoesView"));
 const Folha = lazy(() => import("./domains/ponto/components/FolhaView"));
 import {
-  validarPolitica,
-  normalizeApprovalInstances, podeAdministrarPoliticas, podeGerenciarDelegacoes, OPERADORES,
+  normalizeApprovalInstances,
 } from "./domains/aprovacoes/index.js";
-import { arcdApprovalEngine as motorAprovacaoGenerico } from "./domains/aprovacoes/arcd-engine.js";
-import { ROLE_TABS, allowedTabsForUser, podeAcessarAba } from "./domains/administracao/abas-acesso.js";
+import { allowedTabsForUser, podeAcessarAba } from "./domains/administracao/abas-acesso.js";
 import { construirFilaOperador, obrasDoDiarioNoDashboard } from "./domains/dashboard/operator-priorities.js";
 
 const G = `
@@ -713,13 +719,6 @@ const FASES_PADRAO = [
   { nome: "Concluída",              cor: "#3D3530" },
 ];
 
-const CONDOMINIOS_PADRAO = [{
-  id:"cond-terras-alpha-caruaru", nome:"Terras Alpha Caruaru", cidade:"Caruaru", uf:"PE",
-  cep:"55038-215", endereco:"Rua Quitéria Luiza da Silva Nova, 35 - Universitário, Empresarial Ethos, sala 810",
-  contato:"Departamento Técnico", telefone:"", email:"", checklistTipo:"terras_alpha_caruaru", ativo:true,
-  atendimento:"Segunda a sexta, das 08:00 às 12:00. Análises iniciadas na segunda e na quarta-feira após a entrega.",
-  observacoes:"A entrega do projeto é presencial. A aprovação do condomínio antecede o protocolo na Prefeitura.",
-}];
 
 const DEFAULT = () => ({
   schemaVersion: APP_SCHEMA_VERSION,
@@ -3819,7 +3818,6 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
 // FINANCEIRO - KPIs por obra, receitas e contratos
 //
 
-const lerXmlFiscal=texto=>{try{const doc=new DOMParser().parseFromString(texto,"application/xml");const val=(...tags)=>{for(const tag of tags){const el=doc.getElementsByTagName(tag)[0]||doc.getElementsByTagNameNS("*",tag)[0];if(el?.textContent)return el.textContent.trim();}return"";};return{numero:val("nNF","numero"),serie:val("serie"),chave:val("chNFe","chave"),emissao:String(val("dhEmi","dEmi","dataEmissao")).slice(0,10),fornecedorNome:val("xNome","razaoSocial"),documentoFornecedor:val("CNPJ","CPF"),valorBruto:Number(String(val("vNF","valorNota","valorServicos")||0).replace(",",".")),retencoes:{iss:Number(String(val("vISSQN","valorISS")||0).replace(",",".")),inss:Number(String(val("vRetPrev","valorINSS")||0).replace(",",".")),irrf:Number(String(val("vIRRF","valorIR")||0).replace(",",".")),pis:Number(String(val("vPIS","valorPIS")||0).replace(",",".")),cofins:Number(String(val("vCOFINS","valorCOFINS")||0).replace(",",".")),csll:Number(String(val("valorCSLL")||0).replace(",",".")),outros:0}};}catch{return null;}};
 
 const novaNotaFiscal=()=>({id:"",tipo:"nfe",numero:"",serie:"",chave:"",emissao:today(),vencimento:"",fornecedorId:"",fornecedorNome:"",documentoFornecedor:"",obraId:"",pedidoId:"",valorBruto:"",valorLiquido:"",retencoes:{iss:0,inss:0,irrf:0,pis:0,cofins:0,csll:0,outros:0},rateios:[],documentos:[],pagamentos:[],status:"recebida",divergencias:[],analiseIA:null});
 
@@ -6797,9 +6795,14 @@ const IndicadoresView = lazy(() => import("./domains/rh/components/IndicadoresVi
 // Reexportado abaixo para que nada que já importava estes nomes daqui
 // (PlanejamentoView.jsx, testes de caracterização) precise mudar.
 import {
-  orcamentoDaObra, diasCorridos, somaDias,
-  montarTarefas, janelaPlano, aplicarRollup,
-  desvioAutomatico, desvioTarefaAuto, fundirEvolucao,
+  orcamentoDaObra,
+  somaDias,
+  montarTarefas,
+  janelaPlano,
+  aplicarRollup,
+  desvioAutomatico,
+  desvioTarefaAuto,
+  fundirEvolucao,
 } from "./domains/planejamento/legacy-engine.js";
 export * from "./domains/planejamento/legacy-engine.js";
 

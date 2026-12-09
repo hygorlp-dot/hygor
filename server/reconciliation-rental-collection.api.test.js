@@ -148,7 +148,7 @@ describe("API da baixa de cobrança de locação com crédito conciliado", () =>
     expect(await request("reconciliation-command",command)).toMatchObject({status:200,body:{idempotent:true}});
     expect(await stored()).toEqual(committed);
     const data=(await request("load")).body.data;
-    expect(data.rentalClientSites).toEqual([{id:"a",label:"Obra do cliente"}]);
+    expect(data.rentalClientSites).toEqual([{id:"a",label:"Obra do cliente",active:true}]);
     expect(committed[equipmentKey].value.rentalClientSites).toEqual([{id:"a",label:"Obra do cliente",active:true}]);
     expect(dre(data,10).receitaLocacoes).toBe(pending.valor);
     expect(dre(data,11).entradasCaixa).toBe(pending.valor);

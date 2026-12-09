@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { ledgerCompetenceOf, ledgerIsoDate, positiveCents, sumOrder } from "../src/domains/financeiro/ledger.js";
 
 export const PROCUREMENT_REGISTRY_SCHEMA_VERSION = 1;
 
@@ -60,19 +61,13 @@ export const purchaseOrderRow = order => withHash({
 export const buildProcurementRegistrySnapshot = data => {
   const quotations=array(data?.cotacoes).map(quotationRow)
     .filter(row => row.id && row.projectId && row.materialId);
-  const quotationIds=new Set(quotations.map(row => row.id));
-  // Mesma checagem de auto-consistência que allocations já faz contra
-  // equipmentIds (equipment-registry-shadow.js) - purchase_orders.quote_id
-  // é FK para core_quotations POPULADA NESTA MESMA CHAMADA da RPC; um
-  // pedido cujo cotacaoId não está no snapshot de cotações quebraria a FK
-  // sem essa filtragem prévia.
-  const purchaseOrders=array(data?.pedidos).map(purchaseOrderRow)
-    .filter(row => row.id && row.projectId && row.supplierId)
-    .filter(row => !row.quoteId || quotationIds.has(row.quoteId));
+  // Migration 026: pedidos não dependem mais de cotação, obra ou fornecedor
+  // projetados - TODO pedido entra (com pagamentos), na ordem do blob.
+  const { orders:purchaseOrders, payments:purchaseOrderPayments }=splitPurchaseOrders(data?.pedidos);
   const snapshot={
     schemaVersion:PROCUREMENT_REGISTRY_SCHEMA_VERSION,
     complete:true,
-    quotations,purchaseOrders,
+    quotations,purchaseOrders,purchaseOrderPayments,
   };
   return {
     ...snapshot,
@@ -105,3 +100,104 @@ export const compareProcurementRegistrySnapshot = (snapshot, canonical = {}) => 
   });
   return divergences;
 };
+
+// F1 do plano relacional (docs/PLANO-MIGRACAO-RELACIONAL-PEDIDOS-NOTAS-CAIXA-20261207.md):
+// desmonta data.pedidos em linhas de core_purchase_orders + core_purchase_order_payments
+// (migration 026) e monta de volta exatamente o mesmo array.
+//
+// Regras que mantêm o razão igual (seção 2.1 do plano):
+//  - `payload` viaja e é gravado como TEXTO JSON (coluna text): preserva a ordem
+//    das chaves, que a mesclagem por seção compara com JSON.stringify, e o
+//    escape \u0000, que json/jsonb recusam;
+//  - `pagamentos` fica no pai como marcador null NA MESMA POSIÇÃO da chave e
+//    volta da tabela filha na ordem de `position`;
+//  - nada recebe `id` que não tinha; a chave da filha é (pedido, position);
+//  - nenhum pedido é descartado: entrada inválida interrompe a carga.
+
+const isObject = value => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+// Colunas de consulta viajam cruas no jsonb da RPC, que recusa \u0000; o
+// payload (fonte do razão) continua íntegro, só a coluna perde o caractere.
+const columnText = value => value == null ? null : String(value).replaceAll("\u0000", "");
+// Data no formato certo mas inexistente (2026-02-30) quebraria o ::date da RPC
+// e a carga inteira; vira nula só na coluna de consulta.
+const columnDate = value => {
+  const iso = ledgerIsoDate(value);
+  if (!iso) return null;
+  const parsed = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === iso ? iso : null;
+};
+
+export const splitPurchaseOrders = pedidos => {
+  if (pedidos != null && !Array.isArray(pedidos)) throw new Error("data.pedidos não é uma lista.");
+  const orders = [], payments = [], seen = new Set();
+  (pedidos || []).forEach((order, position) => {
+    if (!isObject(order)) throw new Error(`Pedido na posição ${position} não é um objeto.`);
+    const row = purchaseOrderRow(order);
+    if (!row.id) throw new Error(`Pedido na posição ${position} não tem id.`);
+    if (row.id.includes("\u0000")) throw new Error(`Pedido na posição ${position} tem id com caractere nulo.`);
+    if (seen.has(row.id)) throw new Error(`Pedido ${row.id} aparece mais de uma vez.`);
+    seen.add(row.id);
+    const hasPayments = Array.isArray(order.pagamentos);
+    // Sobrescrever uma chave existente mantém a posição dela no objeto.
+    const payload = hasPayments ? { ...order, pagamentos: null } : order;
+    orders.push({
+      id: row.id, position,
+      projectId: columnText(row.projectId || null), supplierId: columnText(row.supplierId || null),
+      quoteId: columnText(row.quoteId || null), requestId: columnText(row.requestId || null),
+      numero: columnText(row.numero), status: columnText(row.status), active: row.active,
+      sourceVersion: row.sourceVersion, sourceHash: row.sourceHash,
+      orderDate: columnDate(order.data || order.emissao),
+      competence: columnText(ledgerCompetenceOf(order.competencia || order.data) || null),
+      totalCents: sumOrder(order), hasPayments,
+      payload: JSON.stringify(payload),
+    });
+    if (hasPayments) order.pagamentos.forEach((payment, index) => payments.push({
+      orderId: row.id, position: index,
+      legacyId: isObject(payment) && payment.id != null && payment.id !== "" ? columnText(payment.id) : null,
+      amountCents: isObject(payment) ? positiveCents(payment.valor, payment.amount) : 0,
+      paidOn: isObject(payment) ? columnDate(payment.data) : null,
+      transactionId: isObject(payment) && payment.transacaoId ? columnText(payment.transacaoId) : null,
+      origem: isObject(payment) && payment.origem ? columnText(payment.origem) : null,
+      status: isObject(payment) && payment.status ? columnText(payment.status) : null,
+      payload: JSON.stringify(payment),
+    }));
+  });
+  return { orders, payments };
+};
+
+// Argumentos da RPC core_purchase_orders_apply. `ids` limita a escrita ao vivo
+// aos pedidos alterados; a posição continua sendo a do array inteiro.
+export const corePurchaseOrdersApplyArgs = (companyId, pedidos, { ids = null } = {}) => {
+  const { orders, payments } = splitPurchaseOrders(pedidos);
+  const wanted = ids ? new Set([...ids].map(id => String(id ?? "").trim())) : null;
+  return {
+    p_company_id: String(companyId || ""),
+    p_orders: wanted ? orders.filter(row => wanted.has(row.id)) : orders,
+    p_payments: wanted ? payments.filter(row => wanted.has(row.orderId)) : payments,
+    p_complete: !wanted,
+  };
+};
+
+const parse = value => typeof value === "string" ? JSON.parse(value) : value;
+
+// Inverso de splitPurchaseOrders a partir das linhas gravadas (archived_at
+// marca lápide). Linhas aceitam snake_case (banco) ou camelCase.
+export const assemblePurchaseOrders = (orderRows = [], paymentRows = []) => {
+  const byOrder = new Map();
+  paymentRows.filter(row => !row.archived_at).forEach(row => {
+    const orderId = row.order_id ?? row.orderId;
+    if (!byOrder.has(orderId)) byOrder.set(orderId, []);
+    byOrder.get(orderId).push(row);
+  });
+  return orderRows.filter(row => !row.archived_at)
+    .sort((a, b) => a.position - b.position)
+    .map(row => {
+      const order = parse(row.payload);
+      if (row.has_payments ?? row.hasPayments) {
+        order.pagamentos = (byOrder.get(row.id) || [])
+          .sort((a, b) => a.position - b.position).map(item => parse(item.payload));
+      }
+      return order;
+    });
+};
+

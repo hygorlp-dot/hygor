@@ -1,3 +1,4 @@
+import { rentalProjectOptions } from "./company-rental-links.js";
 import { contar } from "../../design-system/copy.js";
 import { DreIntegration, useRememberWorkflowScope, useWorkflow } from "../../features/workflow/WorkflowNavigation.jsx";
 import { useEffect, useMemo, useState } from "react";
@@ -101,7 +102,7 @@ export default function EquipmentBillingReports({
   const { finance, operation, billing, split, previous } = model;
   const works = sortWorks(model.works, workSort);
   const memory = workId ? buildWorkMemory(model, workId) : null;
-  const clientWork = memory?.work.obra || (data.obras || []).find(obra => String(obra.id) === String(filters.obraId));
+  const clientWork = memory?.work.obra || rentalProjectOptions(data).find(obra => String(obra.id) === String(filters.obraId));
   const trendPoints = model.trend.filter(point => !point.semDados).map(point => ({ ...point, short: `${point.label.slice(0, 3)}/${point.ym.slice(2, 4)}` }));
   const bars = workResultBars(model);
   const ownershipModel = ownershipAnalysis ? buildOwnershipAnalysis(model, ownershipAnalysis.ownership) : null;

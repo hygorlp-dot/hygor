@@ -78,7 +78,7 @@ describe("Central operacional de locações · contexto padrão", () => {
     expect(segment(container, "Em andamento").getAttribute("aria-pressed")).toBe("true");
     expect(rowIds(container)).toEqual(["L1", "L7", "L6"]);
     expect(kpiText(container, "Receita contratual no período")).toContain("R$ 8.380,00");
-    expect(kpiText(container, "Receita contratual no período")).toContain("Setembro 2026 · todas as obras · todas as situações");
+    expect(kpiText(container, "Receita contratual no período")).toContain("Setembro 2026 · todas as obras e clientes · todas as situações");
     expect(kpiText(container, "Taxa de ocupação")).toContain("28%");
     expect(kpiText(container, "Faturas a receber")).toContain("R$ 880,00");
     expect(norm(container.querySelector(".ro-summary").textContent)).toBe("3 locações em andamento 2 obras R$ 5.980,00 no período");
@@ -97,7 +97,7 @@ describe("período", () => {
   it("trocar o período atualiza lista, contagens e indicadores", () => {
     const { container } = render();
     choose(container, "Período", "mes_anterior");
-    expect(kpiText(container, "Receita contratual no período")).toContain("Agosto 2026 · todas as obras · todas as situações");
+    expect(kpiText(container, "Receita contratual no período")).toContain("Agosto 2026 · todas as obras e clientes · todas as situações");
     // L2 (10/08 a 05/09) está em agosto: 22 dias x 4 un. x R$ 10
     expect(kpiText(container, "Receita contratual no período")).toContain("R$ 880,00");
     expect(norm(segment(container, "Todas").textContent)).toBe("Todas 1");
@@ -556,7 +556,7 @@ describe("'Todo o período' e persistência do contexto", () => {
     expect(rowIds(container)).toEqual(expect.arrayContaining(["OLD", "L1", "L2", "L3", "L5"]));
     expect(norm(container.querySelector('tr[data-row-id="L3"]').textContent)).toContain("inicia em 20/09/26");
     expect(norm(container.querySelector('tr[data-row-id="OLD"]').textContent)).toContain("R$ 1.500,00");
-    expect(kpiText(container, "Receita contratual no período")).toContain("Todo o período · todas as obras");
+    expect(kpiText(container, "Receita contratual no período")).toContain("Todo o período · todas as obras e clientes");
     expect(kpiText(container, "Receita contratual no período")).not.toMatch(/Setembro|Agosto/);
   });
 

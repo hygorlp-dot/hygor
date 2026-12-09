@@ -3,6 +3,7 @@ import { authorizeFinancialCommand, authorizeOperationalCommand } from "../serve
 import { resolveOperatorProfile } from "../server/operator-profile.js";
 import { canGenerateMissingDre, missingDrePlan, buildMissingDreRows } from "../server/missing-dre-projections.js";
 import {currentCompany, withCompanyContext} from '../server/company-context.js';
+import {syncRentalCounterpartCosts} from '../server/rental-cost-bridge.js';
 import {applyD4ProfileRestrictions,d4ProfileAccess,D4_PROFILE_AUDIT} from '../server/d4-profile-admin.js';
 import {applyBudgetComposition,previewBudgetComposition,retainBudgetCompositionHistory} from '../server/budget-composition-application.js';
 import {canManageD4Profiles} from '../src/domains/administracao/d4-action-restrictions.js';
@@ -100,7 +101,6 @@ import {
   avaliarAcessoAceite, chaveLinkAceite, comandoAceitePorLink, gerarTokenAceite, linkAceiteDisponivel,
   podeGerarLinkAceite, verificarTokenAceite, visaoPublicaPedido,
 } from "../server/supplier-acceptance-link.js";
-import { RENTAL_COMMAND_ROLES } from "../src/domains/equipamentos/rental-command-roles.js";
 import { stockTransferSectionViolation } from "../server/stock-transfer-section-guard.js";
 import {
   FINANCIAL_OPERATIONAL_COMMANDS, legacyFinancialFactsChanged, requiresFinancialOperationalPersistence,
@@ -190,7 +190,8 @@ const keyForDomain = domain => SPLIT_ROW_KEYS[domain] || KEY;
 // migra sozinha para ela - sem exigir nenhuma ordem de deploy específica.
 const linhaEfetivaParaEscrita = (domain, rowVersions) =>
   (domain!==DOMAIN_ROW.CORE && rowVersions[domain]==null) ? DOMAIN_ROW.CORE : domain;
-const DRE_PROJECTION_VERSION = "2026-12-transferencia-estoque-sobre-caixa-obra-v28";
+// v29 = locações MRC×ARCD (linha de produção) + transferência de estoque entre obras (main, #247).
+const DRE_PROJECTION_VERSION = "2026-12-locacoes-e-transferencia-estoque-v29";
 const OPERATIONAL_RESPONSE_EXCLUDED_SECTIONS = [
   "operationalCommandReceipts",
   "changeLog",
@@ -534,8 +535,11 @@ export const executarMutacaoEmpresaBloqueada=async({actor,action,financial=false
       const corePayload=effectiveDomain===DOMAIN_ROW.CORE?freshSlice
         :coreFieldsOnly(lockedCore?decodeAppData(lockedCore.value):linha.payload,linha.rowVersions);
       const current=mergeDomainRows(corePayload,rowPayloadsByDomain);
+      // Lista derivada da leitura (obras ativas da ARCD); nunca é gravada.
+      if(linha.payload?.rentalClientWorks)current.rentalClientWorks=linha.payload.rentalClientWorks;
       const outcome=await mutate({payload:current,updatedAt:locked.updated_at,transaction});
       if(!outcome||outcome.kind!=="save")return outcome;
+      if(effectiveDomain===DOMAIN_ROW.EQUIPAMENTOS)await syncRentalCounterpartCosts({transaction,companyId:currentCompany(),data:outcome.data,trusted:freshSlice,actor});
       const valueToWrite=effectiveDomain===DOMAIN_ROW.CORE?outcome.data:pickDomainFields(outcome.data,effectiveDomain);
       // Achado secundário de 02/09/2026, investigado a fundo (ver
       // docs/BLUEPRINT_CONCORRENCIA_TRAVA.md): a linha "meta" de Ponto ainda
@@ -631,12 +635,14 @@ const executarMutacaoMultiLinha=async({
         dominio,fatias[dominio]||pickDomainFields(linha.payload,dominio),
       ]));
       const current=mergeDomainRows(coreFieldsOnly(coreFresca,linha.rowVersions),rowPayloadsByDomain);
+      if(linha.payload?.rentalClientWorks)current.rentalClientWorks=linha.payload.rentalClientWorks;
       cronometro?.marcar("locks");
       const outcome=await mutate({
         payload:current,updatedAt:coreTravada.updated_at,transaction,rowVersions:versoes,
       });
       cronometro?.marcar("validacao");
       if(!outcome||outcome.kind!=="save")return outcome;
+      if(separadosGravaveis.has(DOMAIN_ROW.EQUIPAMENTOS)&&!igual(pickDomainFields(outcome.data,DOMAIN_ROW.EQUIPAMENTOS),fatias[DOMAIN_ROW.EQUIPAMENTOS]))await syncRentalCounterpartCosts({transaction,companyId:currentCompany(),data:outcome.data,trusted:fatias[DOMAIN_ROW.EQUIPAMENTOS],actor});
 
       // Linhas separadas: grava só a que mudou (ou cria a que faltava).
       for(const dominio of separados){
@@ -1308,6 +1314,7 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
     ]);
     cronometro.marcar("leitura");
     let { payload: atual, updatedAt, rowVersions, rowVersionsPontoObra } = linha;
+    if(atual?.rentalCompanyTransfer?.status==='active'&&!process.env.POSTGRES_URL_NON_POOLING&&['save','save-sections','operational-command','reconciliation-command'].includes(action))return res.status(503).json({error:'A integração de locações entre empresas exige persistência transacional.'});
     if(usaPin){
       limparFalhas(ip);
       limparFalhas(limiteUsuario);
@@ -3105,7 +3112,7 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
         else delete incomingPayload[key];
       });
       const secoesAlteradas=Object.fromEntries([...new Set([...Object.keys(incomingPayload||{}),...Object.keys(atual||{})])]
-        .filter(key=>key!=="budgetCompositionHistory"&&!igual(incomingPayload?.[key],atual?.[key])).map(key=>[key,incomingPayload?.[key]]));
+        .filter(key=>key!=="budgetCompositionHistory"&&key!=="rentalClientWorks"&&!igual(incomingPayload?.[key],atual?.[key])).map(key=>[key,incomingPayload?.[key]]));
       const legacyPointWrite=Object.keys(secoesAlteradas).find(key=>
         commandOnlySections.includes(key));
       if(legacyPointWrite)return reply(409,{

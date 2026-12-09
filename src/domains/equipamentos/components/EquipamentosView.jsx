@@ -1,3 +1,4 @@
+import {rentalProjectOptions} from "../company-rental-links.js";
 import {RecordListPagination} from '../../../design-system/data/RecordListPagination.jsx';
 import {useRecordPage} from '../../../design-system/data/useRecordPage.js';
 import { contar } from "../../../design-system/copy.js";
@@ -131,6 +132,7 @@ function EquipmentImage({equipment,preview=false}) {
 }
 
 export default function Equipamentos({ data, update, showToast, currentUser, dispatchCommand, obraIdFixo="", contexto="engenharia" }) {
+  const fleetTransferred=data.rentalCompanyTransfer?.status==="active"&&data.rentalCompanyTransfer?.role==="source";
   const {scopes}=useWorkflow();
   const savedScope=scopes.equip_fin;
   const { formGrid, isDesktop, isMobile } = useBreakpoint();
@@ -171,7 +173,7 @@ export default function Equipamentos({ data, update, showToast, currentUser, dis
   const [avisoSinapiEquip,setAvisoSinapiEquip]=useState("");
   const [salvandoEquipamento,setSalvandoEquipamento]=useState("");
 
-  const obraName = id => (data.obras||[]).find(o=>o.id===id)?.name || "—";
+  const obraName = id => rentalProjectOptions(data).find(o=>o.id===id)?.name || "—";
   const donoName = id => id ? ((data.proprietariosEquip||[]).find(p=>p.id===id)?.nome || "Terceiro") : "Empresa";
   const equipName = id => (data.equipamentos||[]).find(e=>e.id===id)?.nome || "—";
 
@@ -576,7 +578,7 @@ export default function Equipamentos({ data, update, showToast, currentUser, dis
     const type=CHECKPOINT_BY_STATE[nextState];
     const recorded=(rental.rentalCheckpoints||[]).some(item=>item.type===type&&item.status!=="cancelled");
     if(!type||recorded){transicionarLocacao(rental,nextState);return;}
-    const work=(data.obras||[]).find(item=>item.id===rental.obraId);
+    const work=rentalProjectOptions(data).find(item=>item.id===rental.obraId);
     const balance=type===RENTAL_CHECKPOINT_TYPE.DISPATCH?rentalDispatchBalance(rental,rental.rentalCheckpoints||[])
       :type===RENTAL_CHECKPOINT_TYPE.DELIVERY?rentalDeliveryBalance(rental,rental.rentalCheckpoints||[])
       :type===RENTAL_CHECKPOINT_TYPE.RETURN?rentalReturnBalance(rental,rental.rentalCheckpoints||[]):null;
@@ -590,7 +592,7 @@ export default function Equipamentos({ data, update, showToast, currentUser, dis
   const prepararDevolucaoParcial=rental=>{
     const balance=rentalReturnBalance(rental,rental.rentalCheckpoints||[]);
     const availableUnitIds=(rental.equipmentUnitIds||[]).filter(id=>!balance.returnedUnitIds.includes(String(id)));
-    const work=(data.obras||[]).find(item=>item.id===rental.obraId);
+    const work=rentalProjectOptions(data).find(item=>item.id===rental.obraId);
     setRentalCheckpointModal({rentalId:rental.id,nextState:"pickup_requested",type:RENTAL_CHECKPOINT_TYPE.PARTIAL_RETURN,
       date:today(),quantity:1,equipmentUnitIds:availableUnitIds.length?[availableUnitIds[0]]:[],accessories:"",hourMeter:"",
       fuel:"",condition:"",photos:"",responsible:currentUser?.nome||"",receivedBy:"",address:work?.address||work?.endereco||"",
@@ -600,7 +602,7 @@ export default function Equipamentos({ data, update, showToast, currentUser, dis
     const balance=type===RENTAL_CHECKPOINT_TYPE.PARTIAL_DISPATCH?rentalDispatchBalance(rental,rental.rentalCheckpoints||[])
       :rentalDeliveryBalance(rental,rental.rentalCheckpoints||[]);
     const availableUnitIds=(rental.equipmentUnitIds||[]).filter(id=>!balance.movedUnitIds.includes(String(id)));
-    const work=(data.obras||[]).find(item=>item.id===rental.obraId);
+    const work=rentalProjectOptions(data).find(item=>item.id===rental.obraId);
     setRentalCheckpointModal({rentalId:rental.id,nextState:rental.lifecycleState,type,date:today(),quantity:1,
       equipmentUnitIds:availableUnitIds.length?[availableUnitIds[0]]:[],accessories:"",hourMeter:"",fuel:"",condition:"",
       photos:"",responsible:currentUser?.nome||"",receivedBy:"",address:work?.address||work?.endereco||"",
@@ -902,7 +904,7 @@ export default function Equipamentos({ data, update, showToast, currentUser, dis
   const indispVazio={equipmentId:"",equipmentUnitId:"",quantity:1,type:"reservation",startDate:today(),endDate:today(),reason:"",status:"ativa",workId:""};
   const transfVazio= { equipamentoId:"",equipmentLotId:"",equipmentUnitIds:[],quantidade:1,deLocationId:"depot",paraObraId:"", data:today(), responsavel:"", obs:"" };
 
-  const obraOpts  = [{v:"",l:"Selecione a obra"}, ...(data.obras||[]).map(o=>({v:o.id,l:o.name}))];
+  const obraOpts  = [{v:"",l:"Selecione a obra ou cliente"}, ...rentalProjectOptions(data).map(o=>({v:o.id,l:o.name}))];
   const equipOpts = [{v:"",l:"Selecione o equipamento"}, ...(data.equipamentos||[]).filter(e=>e.ativo!==false).map(e=>({
     v:e.id,l:[e.nome,e.patrimonio||e.categoria||"sem patrimônio",donoName(e.proprietarioId)].join(" · "),
   }))];
@@ -928,16 +930,18 @@ export default function Equipamentos({ data, update, showToast, currentUser, dis
           {label:"Receita no mês",value:fmt(rel.total.receita),detail:mesLabel,color:C.green},
         ]:undefined}
         actions={<>
-          {(contexto==="financeiro"||aba==="locacoes")&&<Btn size="sm" disabled={!equipamentosAtivos.length} onClick={()=>setLocModal(locVazio)}
+          {(contexto==="financeiro"||aba==="locacoes")&&<Btn size="sm" disabled={fleetTransferred||!equipamentosAtivos.length} onClick={()=>setLocModal(locVazio)}
             title={equipamentosAtivos.length?"Criar uma nova locação":"Cadastre um equipamento antes de criar a locação"}>
             <Ic n="plus"/> Nova locação
           </Btn>}
           {contexto==="financeiro"&&<Btn size="sm" v="ghost" disabled={!equipamentosAtivos.length} onClick={()=>setIndispModal(indispVazio)}><Ic n="calendar"/> Reservar / bloquear</Btn>}
-          <Btn size="sm" v={contexto==="financeiro"||aba==="locacoes"?"ghost":"primary"} onClick={()=>setEquipModal(equipVazio)}><Ic n="wrench"/> Novo equipamento</Btn>
-          <Btn size="sm" v="ghost" onClick={()=>setDonoModal(donoVazio)}><Ic n="user"/> Proprietários</Btn>
+          <Btn size="sm" disabled={fleetTransferred} v={contexto==="financeiro"||aba==="locacoes"?"ghost":"primary"} onClick={()=>setEquipModal(equipVazio)}><Ic n="wrench"/> Novo equipamento</Btn>
+          <Btn size="sm" disabled={fleetTransferred} v="ghost" onClick={()=>setDonoModal(donoVazio)}><Ic n="user"/> Proprietários</Btn>
         </>}
       />
-      {obraIdFixo&&<ScopeNote title="Obra de referência">{(data.obras||[]).find(obra=>obra.id===obraIdFixo)?.name||"Obra atual"}. As novas locações desta tela já vêm com a obra preenchida.</ScopeNote>}
+      {fleetTransferred&&<ScopeNote title="Locações na MRC">A frota e as locações ficam na empresa MRC. Selecione MRC no cabeçalho para administrar equipamentos e cobranças; sem acesso à MRC, peça a liberação ao administrador. O custo das locações continua no DRE de cada obra da ARCD.</ScopeNote>}
+      {!fleetTransferred&&(data.rentalClientWorks?.length>0||data.rentalClientSites?.length>0)&&<ScopeNote title="Obras próprias e clientes">As opções com prefixo ARCD são obras ativas da ARCD atendidas como clientes da locadora. O custo de cada locação entra no DRE da obra na ARCD.</ScopeNote>}
+      {obraIdFixo&&<ScopeNote title="Obra de referência">{rentalProjectOptions(data).find(obra=>obra.id===obraIdFixo)?.name||"Obra atual"}. As novas locações desta tela já vêm com a obra preenchida.</ScopeNote>}
 
       {/* Abas internas */}
       <TaskDisclosure enabled={isMobile&&aba==="frota"} summary={`Período de referência · ${mesLabel}`}>
@@ -1120,7 +1124,7 @@ export default function Equipamentos({ data, update, showToast, currentUser, dis
         // Uma cor por obra, para bater o olho e ver o equipamento trocando de obra.
         const CORES_OBRA = [C.blue,C.green,C.purple,C.orange,C.yellowD,C.red];
         const corDaObra = id => {
-          const idx = (data.obras||[]).findIndex(o=>o.id===id);
+          const idx = rentalProjectOptions(data).findIndex(o=>o.id===id);
           return idx<0 ? C.muted : CORES_OBRA[idx % CORES_OBRA.length];
         };
         const diaCurto = iso => iso.slice(8,10);
@@ -1130,9 +1134,9 @@ export default function Equipamentos({ data, update, showToast, currentUser, dis
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:"var(--arcd-space-2)"}}>
             <Sel label="Mês" value={ym} onChange={setYm} options={mesesOpts}/>
             {obraIdFixo
-              ? <Inp label="Obra" value={(data.obras||[]).find(o=>o.id===obraIdFixo)?.name||"Obra atual"} onChange={()=>{}} disabled/>
+              ? <Inp label="Obra" value={rentalProjectOptions(data).find(o=>o.id===obraIdFixo)?.name||"Obra atual"} onChange={()=>{}} disabled/>
               : <Sel label="Obra" value={filtroObraGestao} onChange={setFiltroObraGestao}
-                   options={[{v:"all",l:"Todas as obras"},...(data.obras||[]).map(o=>({v:o.id,l:o.name}))]}/>
+                   options={[{v:"all",l:"Todas as obras e clientes"},...rentalProjectOptions(data).map(o=>({v:o.id,l:o.name}))]}/>
             }
             <Inp label="Buscar" value={busca} onChange={setBusca} placeholder="Nome, categoria, patrimônio..."/>
           </div>
@@ -1232,9 +1236,9 @@ export default function Equipamentos({ data, update, showToast, currentUser, dis
             </div>}
 
           {/* Legenda das obras */}
-          {(data.obras||[]).length>0 && (
+          {rentalProjectOptions(data).length>0 && (
             <div style={{display:"flex",gap:"var(--arcd-space-2)",flexWrap:"wrap",padding:"0 var(--arcd-space-half)"}}>
-              {(data.obras||[]).filter(o=>linhas.some(l=>l.r.obras.includes(o.id))).map(o=>(
+              {rentalProjectOptions(data).filter(o=>linhas.some(l=>l.r.obras.includes(o.id))).map(o=>(
                 <span key={o.id} style={{display:"inline-flex",alignItems:"center",gap:"var(--arcd-space-1)",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>
                   <span style={{width:9,height:9,borderRadius:"var(--arcd-radius-control)",background:corDaObra(o.id)}}/>{o.name}
                 </span>
@@ -1600,7 +1604,7 @@ export default function Equipamentos({ data, update, showToast, currentUser, dis
               setLocModal(f=>({...f,equipamentoId:v,equipmentLotId:lot?.id||"",equipmentUnitIds:[],quantidade:1,
                 valorDiaria:f.valorDiaria||e?.valorDiaria||"",custoDiaria:f.custoDiaria||e?.custoDiaria||""}));
             }} options={equipOpts}/>
-            <Sel label="Obra *" value={locModal.obraId} onChange={v=>setLocModal(f=>({...f,obraId:v}))} options={obraOpts}/>
+            <Sel label="Obra ou cliente *" value={locModal.obraId} onChange={v=>setLocModal(f=>({...f,obraId:v}))} options={obraOpts}/>
             <Inp label="Início *" type="date" value={locModal.inicio} onChange={v=>setLocModal(f=>({...f,inicio:v}))}/>
             <Inp label="Término (vazio = em andamento)" type="date" value={locModal.fim} onChange={v=>setLocModal(f=>({...f,fim:v}))}/>
 

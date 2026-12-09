@@ -201,6 +201,7 @@ export const coreFieldsOnly = (data, rowVersions = {}, keepDomain = null) => {
       .filter(field => field !== SHARED_RECEIPTS_FIELD),
   );
   if (keepDomain !== DOMAIN_ROW.PONTO) excludedFields.add(ATTENDANCE_FIELD);
+  excludedFields.add("rentalClientWorks"); // derivado da leitura (obras da ARCD), nunca persistido
   for(const field of rowVersions.legacyRentalCoreFields||[])excludedFields.delete(field);
   const result = {};
   Object.keys(data || {}).forEach(key => {

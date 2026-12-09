@@ -26,7 +26,7 @@ const legacy = () => ({
       id:"p-2", obraId:"obra-1", fornecedorId:"f-1", cotacaoId:"", solicitacaoId:"",
       numero:"PC-0002", status:"cancelado", version:1,
     },
-    // Referencia uma cotação que não existe na lista acima - não deve virar linha órfã.
+    // Referencia uma cotação que não existe na lista acima - desde a 026 o pedido entra mesmo assim.
     { id:"p-x", obraId:"obra-1", fornecedorId:"f-1", cotacaoId:"c-inexistente", numero:"PC-0003" },
   ],
 });
@@ -49,7 +49,7 @@ describe("procurement registry shadow", () => {
   it("projeta cotações e pedidos", () => {
     const snapshot=buildProcurementRegistrySnapshot(legacy());
     expect(snapshot.schemaVersion).toBe(PROCUREMENT_REGISTRY_SCHEMA_VERSION);
-    expect(snapshot.counts).toEqual({ quotations:2, purchaseOrders:2 });
+    expect(snapshot.counts).toEqual({ quotations:2, purchaseOrders:3, purchaseOrderPayments:0 });
     expect(snapshot.quotations[0].active).toBe(true);
     expect(snapshot.quotations[1].active).toBe(false);
     expect(snapshot.purchaseOrders[0].active).toBe(true);
@@ -57,9 +57,12 @@ describe("procurement registry shadow", () => {
     expect(snapshot.quotations[0].payload.id).toBe("c-1");
   });
 
-  it("não cria pedido órfão quando a cotação vinculada não existe no snapshot", () => {
-    const snapshot=buildProcurementRegistrySnapshot(legacy());
-    expect(snapshot.purchaseOrders.some(row => row.id === "p-x")).toBe(false);
+  it("mantém pedido cuja cotação, obra ou fornecedor não estão projetados (026: sem FK)", () => {
+    const data=legacy();
+    data.pedidos.push({ id:"p-sem-cadastro", numero:"PC-0004" });
+    const snapshot=buildProcurementRegistrySnapshot(data);
+    expect(snapshot.purchaseOrders.map(row => [row.id, row.position, row.supplierId]))
+      .toEqual([["p-1",0,"f-1"],["p-2",1,"f-1"],["p-x",2,"f-1"],["p-sem-cadastro",3,null]]);
   });
 
   it("é determinístico e idempotente para o mesmo legado", () => {

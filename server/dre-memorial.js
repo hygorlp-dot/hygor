@@ -1,4 +1,5 @@
 import { cobrancaLocacao, diasLocacaoNoPeriodo } from "../src/domains/equipamentos/calculations.js";
+import {counterpartCostRecords,rentalProjectOptions} from "../src/domains/equipamentos/company-rental-links.js";
 
 const collections = {medicao:"medicoes",nota_fiscal:"notasFiscais",medicao_terceiro:"medicoesTerc",pagamento_terceiro_legado:"pagsTerceiros",outra_despesa:"outrasDesp",despesa_empresa:"despesasEmpresa",rescisao:"rescisoes",recebimento_avulso:"payments",caixa_obra:"caixaObra",transferencia_estoque:"movEstoque"};
 const cents=value=>Math.round(Number(value||0)*100);
@@ -8,7 +9,7 @@ const cents=value=>Math.round(Number(value||0)*100);
 export function buildDreMemorial(data,base,ym,rentalRecognition){
   const result={};
   const add=(source,item)=>{(result[source]??=[]).push(item);};
-  const workName=id=>(data.obras||[]).find(work=>work.id===id)?.name||id||"Empresa (sem obra)";
+  const workName=id=>rentalProjectOptions(data).find(work=>work.id===id)?.name||id||"Empresa (sem obra)";
   const fromEvent=event=>{
     // Transferência entre obras (E1.1): cada ponta aponta para o próprio movimento (saída ou chegada).
     const recordId=event.sourceType==="transferencia_estoque"&&event.sourceSubId?event.sourceSubId:event.sourceId;
@@ -70,6 +71,13 @@ export function buildDreMemorial(data,base,ym,rentalRecognition){
     if(repasseCents)add("repasseEquipamentosTerceiros",{...item,amountCents:repasseCents,note:"Repasse calculado sobre a baixa. Consulte a origem para conferir se foi pago ao proprietário."});
   }
   const equipmentIds=new Set([...(data.equipamentos||[]).map(item=>item.id),...(data.locacoesEquip||[]).map(item=>item.equipamentoId)].filter(Boolean));
+  // Custo das locações da MRC nas obras da ARCD: detalha o valor que já está no DRE da obra.
+  for(const fact of counterpartCostRecords(data)){
+    if(fact.status==='cancelada')continue;
+    const days=diasLocacaoNoPeriodo(fact,start,end);if(!days)continue;
+    const workEquipment=result.outrasDiretas?.find(entry=>entry.sourceType==='equipamento'&&entry.obraId===fact.obraId);
+    if(workEquipment){workEquipment.record??={locacoes:[]};workEquipment.record.locacoes.push({...fact,descricao:fact.equipmentName,memoriaCalculo:{dias:days,...cobrancaLocacao(fact,null,days)}});}
+  }
   for(const record of data.manutencoesEquip||[]){
     if(!equipmentIds.has(record.equipamentoId)||record.status==="cancelada"||String(record.data||"").slice(0,7)!==ym||record.pagoPor==="proprietario")continue;
     add("manutencaoLocacoes",{id:`maintenance:${record.id}`,description:record.descricao||"Manutenção de equipamento",amountCents:cents(record.custo),obraId:record.obraId,obra:workName(record.obraId),date:record.data,competence:ym,sourceType:"manutencao",sourceId:record.id,record});

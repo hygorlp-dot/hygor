@@ -1,5 +1,6 @@
 import {applyEquipmentCommand,EQUIPMENT_COMMAND} from '../src/domains/equipamentos/commands.js';
 import {rentalWorkId} from '../src/domains/equipamentos/rental-invoices.js';
+import {parseRentalSiteId} from '../src/domains/equipamentos/company-rental-links.js';
 import {active} from '../src/domains/financeiro/facts.js';
 import {buildFinancialLedger} from '../src/domains/financeiro/ledger.js';
 import {isFinancialDate} from '../src/domains/financeiro/dates.js';
@@ -13,7 +14,8 @@ export function confirmRentalReceipt(data,transaction,payload,actor,key){
   const workId=rentalWorkId(invoice);
   if(!workId||rentalWorkId(rental)!==workId||!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(invoice.competence||'')))return fail('Confira a obra e a competência da fatura na origem.');
   if(!(data.obras||[]).some(work=>String(work.id)===workId)&&
-    !(data.rentalClientSites||[]).some(site=>String(site.id)===workId&&site.active!==false&&active(site)))return fail('A obra da fatura não pertence a esta empresa.');
+    !(data.rentalClientSites||[]).some(site=>String(site.id)===workId&&site.active!==false&&active(site))&&
+    parseRentalSiteId(workId)?.sourceCompanyId!=='arcd')return fail('A obra da fatura não pertence a esta empresa.');
   if(payload.expectedInvoiceVersion!==Number(invoice.version||0))return fail('A fatura mudou. Atualize e revise seu saldo.');
   if(isDateInClosedPeriod(data,transaction.data)||isCompetenceInClosedPeriod(data,invoice.competence))return fail('O período bancário ou a competência da locação está fechado.');
   const amountCents=Math.round(Number(transaction.valor)*100);

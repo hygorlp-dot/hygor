@@ -1,4 +1,6 @@
-// Escrita ao vivo de cotação/pedido em core_quotations/core_purchase_orders
+// Escrita ao vivo de cotação em core_quotations. Pedidos passaram (migration
+// 026) a usar a RPC core_purchase_orders_apply, a mesma do lote
+// (server/procurement-live-sync.js). Histórico: cotação/pedido em core_quotations/core_purchase_orders
 // (migration 014, CORE-003) - mesmo espírito de purchase-request-live-write.js
 // (24/08/2026): lógica pura (sem I/O), chamada por api/data.js como efeito
 // colateral de melhor esforço depois que o comando operacional já foi
@@ -23,7 +25,7 @@
 // sincronização em lote (próximo deploy) - reservado para uma rodada
 // futura, não é uma lacuna esquecida.
 
-import { purchaseOrderRow, quotationRow } from "./procurement-registry-shadow.js";
+import { quotationRow } from "./procurement-registry-shadow.js";
 
 const text = value => String(value ?? "").trim();
 
@@ -45,21 +47,3 @@ export const buildQuotationLiveRow = (companyId, quote) => {
   };
 };
 
-export const buildPurchaseOrderLiveRow = (companyId, order) => {
-  const row = purchaseOrderRow(order);
-  return {
-    company_id: text(companyId),
-    id: row.id,
-    project_id: row.projectId,
-    supplier_id: row.supplierId,
-    quote_id: row.quoteId || null,
-    request_id: row.requestId || null,
-    numero: row.numero,
-    status: row.status,
-    active: row.active,
-    source_version: row.sourceVersion,
-    source_hash: row.sourceHash,
-    payload: row.payload,
-    synced_at: new Date().toISOString(),
-  };
-};
