@@ -95,13 +95,13 @@ test("equipe na TV pagina, pausa, atualiza e protege registros do APK atual", as
   await page.screenshot({ path: info.outputPath("equipe-tv.png"), fullPage: true });
   if (info.project.name.endsWith("desktop")) {
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.getByRole("button", { name: "Alternar tela cheia" }).click();
+    await page.getByRole("button", { name: /^(Abrir em|Sair da) tela cheia$/ }).click();
     await expect.poll(() => page.evaluate(() => document.fullscreenElement?.classList.contains("arcd-tv"))).toBe(true);
     await expect(painel.locator(".equipe-tv__pessoa")).toHaveCount(3);
     const controles = await painel.locator(".equipe-tv__controles").boundingBox();
     expect(controles.y + controles.height).toBeLessThanOrEqual(720);
     await page.screenshot({ path: info.outputPath("equipe-tv-720p.png") });
-    await page.getByRole("button", { name: "Alternar tela cheia" }).click();
+    await page.getByRole("button", { name: /^(Abrir em|Sair da) tela cheia$/ }).click();
     await page.setViewportSize({ width: 1440, height: 1000 });
   }
   await page.context().setOffline(true);
