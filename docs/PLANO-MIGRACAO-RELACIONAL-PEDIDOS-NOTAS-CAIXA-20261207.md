@@ -664,3 +664,53 @@ do commit `8181189b`, que não representa o que foi publicado (risco para
 
 Sem impacto no DRE: as tabelas continuam sombra e nada as lê. Ajuda e manual
 não mudam, porque não há alteração visível ao usuário.
+
+### 8.5 F2 da coordenação: leitura comparada de pedidos (09/12/2026)
+
+Na numeração da seção 4, isto é o estágio S3 (conferência contínua) aplicado
+à leitura de pedidos. Não é a fatia "F2 Caixa da obra".
+
+- **Chave:** `CORE_RELACIONAL_LEITURA_CONFERIR=pedidos`, desligada por padrão.
+  Desligada, a ação `load` não faz nenhuma leitura a mais.
+- **Ligada:** depois de montar a resposta, `load` lê `core_purchase_orders` e
+  `core_purchase_order_payments` da empresa e monta os pedidos com
+  `assemblePurchaseOrders`. Depois compara com `data.pedidos` do blob
+  (`server/core-relational-read-compare.js`).
+  - Texto igual encerra a conferência, porque texto igual implica razão e fatos
+    iguais.
+  - Na divergência, roda `compareCoreRelationalEquivalence` e grava em
+    `procurement_registry_shadow_runs` (`actor_id = system:leitura-comparada`,
+    `result.kind = leitura_comparada_pedidos`) só ids (faltando, sobrando,
+    diferentes, até 50 de cada), as contagens e os nomes das checagens.
+    Nunca grava conteúdo de pedido.
+  - Cada registro leva uma `assinatura` (sha256 dos dois textos). Se a
+    divergência for igual à última registrada, o `load` não recalcula o razão
+    nem grava outra linha. Uma divergência persistente gera um registro, não
+    um por abertura do app.
+- **Sem migration:** a tabela de registro já existe (014), com RLS e `insert`
+  só para `service_role`.
+- **DRE:** nenhum efeito. A resposta, o razão e a projeção continuam no blob, e
+  `DRE_PROJECTION_VERSION` não muda.
+- **Custo com a chave ligada:** duas leituras paginadas por `load`, mais uma
+  consulta da última execução quando há divergência. É aceitável hoje
+  (1 pedido); reavaliar antes de ligar com muitos pedidos.
+- **Revisão `dre-integration-guardian` (09/12):** seguro para o DRE. Nenhum
+  vazamento para a resposta, `financial_events`, blob ou projeção. "Equivalente"
+  prova a fidelidade do espelho, não a correção do razão. Os pré-requisitos do
+  corte de leitura são: uma única porta de leitura para tela, razão, projeção
+  e comandos; escrita transacional; subir `DRE_PROJECTION_VERSION` no corte;
+  teste com o mesmo cenário pelos dois caminhos, com status reais; e chave de
+  volta.
+
+**Para ligar a chave:**
+
+1. Ligar em produção primeiro para a `mrc`, que não tem pedidos, ou em preview,
+   e conferir que não aparecem registros falsos.
+2. Antes, comprovar uma gravação ao vivo real (salvar um pedido na `arcd`) e
+   rodar `core-relational:check`. Sem a gravação ao vivo, a primeira alteração
+   de pedido diverge até o próximo lote.
+3. Acompanhar por SQL de leitura: `select created_at, result from
+   procurement_registry_shadow_runs where actor_id = 'system:leitura-comparada'`.
+   O critério S2 → S4 (14 dias sem divergência) passa a ser medido por aí.
+4. Os pré-requisitos da F5 da seção 8.4 (ordem das gravações e lote x escrita
+   ao vivo) continuam valendo antes de trocar a fonte de leitura.
