@@ -22,6 +22,10 @@ describe('URL do deploy para colocar no ar', () => {
     expect(deploymentUrlFrom('Vercel CLI 50\nhttps://mrc-abc123-team.vercel.app\n')).toBe('https://mrc-abc123-team.vercel.app');
     expect(deploymentUrlFrom('aviso\r\nhttps://mrc-x-team.vercel.app\r\n')).toBe('https://mrc-x-team.vercel.app');
   });
+  it('pega a URL do deploy no JSON da CLI nova, não a do painel', () => {
+    const out = '  Inspect  https://vercel.com/team/mrc/abc\n  Production  https://mrc-83k-team.vercel.app\n{\n  "status": "ok",\n  "deployment": {\n    "id": "dpl_x",\n    "url": "https://mrc-83k-team.vercel.app",\n    "productionUrl": null,\n    "inspectorUrl": "https://vercel.com/team/mrc/abc"\n  },\n  "next": [{"command": "vercel curl https://mrc-83k-team.vercel.app"}]\n}\n';
+    expect(deploymentUrlFrom(out)).toBe('https://mrc-83k-team.vercel.app');
+  });
   it('não devolve nada quando a CLI não imprimiu URL', () => {
     expect(deploymentUrlFrom('Error: build failed\n')).toBe('');
     expect(deploymentUrlFrom('')).toBe('');
