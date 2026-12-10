@@ -14,8 +14,9 @@ import {BASELINE_COMMAND_TYPES} from '../src/domains/planejamento/approved-basel
 import {quoteLinkKey,issueQuoteLink} from "../server/supplier-quote-link.js";
 import {createSupplierPortalHandler,SUPPLIER_PORTAL_ACTIONS} from "../server/supplier-portal-actions.js";
 import { reconcileImportedStatement } from "../server/reconciliation-after-import.js";
-import { interMrcBalanceAction, interMrcReadAction } from "../server/inter-mrc-read.js";
-import { buildInterImportCommand, confirmInterStatementMatch, prepareInterSingleImport, reviewInterBankImport, selectInterMovement } from "../server/inter-mrc-sync.js";
+import { interMrcBalanceAction } from "../server/inter-mrc-read.js";
+import { prepareInterSingleImport, reviewInterBankImport } from "../server/inter-mrc-sync.js";
+import { createInterMrcHandler, INTER_MRC_ACTIONS } from "../server/inter-mrc-actions.js";
 import { prepareInterStatement } from "../server/inter-bank-statement.js";
 import {clearRememberedLogin, createRememberedLoginKey, readRememberedLogin, writeRememberedLogin} from '../server/remembered-login.js';
 // ═══════════════════════════════════════════════════════════════════
@@ -356,6 +357,11 @@ const {
 const tratarPortalFornecedor = createSupplierPortalHandler({
   lerLinha, rateLimitCentral, sincronizarCotacaoAoVivo, sincronizarPedidoAoVivo, currentCompany,
   executarMutacaoEmpresaBloqueada: (...args) => executarMutacaoEmpresaBloqueada(...args),
+});
+const tratarInterMrc = createInterMrcHandler({
+  currentCompany, rateLimitCentral,
+  executarMutacaoEmpresaBloqueada: (...args) => executarMutacaoEmpresaBloqueada(...args),
+  executarComandoOperacionalBloqueado: (...args) => executarComandoOperacionalBloqueado(...args),
 });
 
 // `financialSnapshotData` é o `data` COMPLETO mesclado (todos os domínios),
@@ -2109,73 +2115,11 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
     // Comandos operacionais usam versão da própria entidade, não a semântica
     // insegura de "último snapshot vence". A rota ainda devolve a projeção
     // filtrada pelo papel para poder substituir o save legado gradualmente.
-    if(action==="inter-mrc-read"){
-      if(usaPin)return res.status(403).json({error:"Entre com sua conta para consultar o Inter."});
-      res.setHeader("Cache-Control","no-store");
-      const {status,...result}=await interMrcReadAction({companyId:currentCompany(),user:usuario,
-        accounts:atual.contasBancarias,transactions:atual.transacoes,statements:atual.extratos,body:req.body});
-      return res.status(status).json(result);
-    }
-    if(["inter-mrc-match","inter-mrc-import-one","inter-mrc-sync"].includes(action)&&readOnlyReview)return res.status(403).json({error:"Revisão somente para leitura."});
-    if(action==="inter-mrc-match"){
-      res.setHeader("Cache-Control","no-store");
-      if(usaPin||currentCompany()!=="mrc"||!["admin","financeiro"].includes(usuario.role)||usuario.obraId||!podeAcessarAba(usuario,"conc")){
-        return res.status(403).json({error:"A confirmação exige acesso à Conciliação da MRC sem restrição de obra."});
-      }
-      if(!process.env.POSTGRES_URL_NON_POOLING)return res.status(503).json({error:"A confirmação exige a conexão transacional do ERP."});
-      const {date,amountCents,transactionId,movementKey}=req.body;
-      const reference=String(req.body.reference||"").trim();
-      if(!/^[a-zA-Z0-9_-]{8,128}$/.test(reference)||!Number.isSafeInteger(amountCents)||
-        typeof transactionId!=="string"||!transactionId||transactionId.length>120||
-        typeof movementKey!=="string"||!/[a-f0-9]{64}/.test(movementKey)||movementKey.length!==64){
-        return res.status(400).json({error:"Informe a referência completa do comprovante do Inter."});
-      }
-      const subject=`inter-match|${usuario.id}|${ip}`;
-      if((await rateLimitCentral(subject,"status"))?.blocked)return res.status(429).json({error:"Aguarde alguns minutos para tentar confirmar novamente."});
-      const inter=await interMrcReadAction({companyId:currentCompany(),user:usuario,accounts:atual.contasBancarias,body:{date},forMatch:true});
-      if(!inter.ok)return res.status(inter.status).json({error:inter.error});
-      const outcome=await executarMutacaoEmpresaBloqueada({actor:usuario,action:"inter_statement_match_confirmed",
-        linha:{payload:atual,rowVersions},mutate:({payload:current,updatedAt:lockedUpdatedAt})=>{
-          const confirmed=confirmInterStatementMatch(current,{account:inter.account,rows:inter.rows,date,amountCents,transactionId,reference,movementKey},usuario);
-          if(confirmed.error)return {kind:"error",error:confirmed.error};
-          if(confirmed.idempotent)return {kind:"idempotent",match:confirmed.match,data:current,updatedAt:lockedUpdatedAt};
-          return {kind:"save",data:confirmed.data,match:confirmed.match,updatedAt:lockedUpdatedAt,
-            before:{transactionId,confirmed:false},after:{transactionId,accountId:inter.account.id,evidence:confirmed.proof.evidence}};
-        }});
-      await rateLimitCentral(subject,outcome.kind==="error"?"failure":"success");
-      if(outcome.kind==="error")return res.status(409).json({error:outcome.error});
-      const projected=projectDataForUser(outcome.data,usuario);
-      return res.status(200).json({ok:true,match:outcome.match,updatedAt:outcome.updatedAt,sections:{transacoes:projected.transacoes}});
-    }
-    if(action==="inter-mrc-import-one"){
-      res.setHeader("Cache-Control","no-store");
-      if(usaPin||currentCompany()!=="mrc"||!["admin","financeiro"].includes(usuario.role)||usuario.obraId||!podeAcessarAba(usuario,"conc")){
-        return res.status(403).json({error:"A importação exige acesso à Conciliação da MRC sem restrição de obra."});
-      }
-      if(!process.env.POSTGRES_URL_NON_POOLING)return res.status(503).json({error:"A importação exige a conexão transacional do ERP."});
-      const {date,movementKey}=req.body;
-      if(typeof movementKey!=="string"||!(/^[a-f0-9]{64}$/).test(movementKey)){
-        return res.status(400).json({error:"Atualize o extrato e selecione o movimento novamente."});
-      }
-      const inter=await interMrcReadAction({companyId:currentCompany(),user:usuario,accounts:atual.contasBancarias,body:{date},forMatch:true});
-      if(!inter.ok)return res.status(inter.status).json({error:inter.error});
-      const bank=selectInterMovement(inter.rows,date,movementKey);
-      if(!bank)return res.status(409).json({error:"O Inter não retornou uma referência única para este movimento. Atualize a consulta."});
-      const command=buildInterImportCommand({...inter,rows:[bank]});
-      const outcome=await executarComandoOperacionalBloqueado({command,usuario,financial:true,protectClosedDre:true,
-        interSingle:bank,linha:{payload:atual,rowVersions}});
-      if(outcome.kind==="error")return res.status(outcome.status||409).json({error:outcome.error});
-      const projected=projectDataForUser(outcome.data,usuario);
-      return res.status(200).json({ok:true,link:outcome.link,idempotent:outcome.kind==="idempotent",
-        updatedAt:outcome.updatedAt,sections:{transacoes:projected.transacoes,extratos:projected.extratos,historicoConc:projected.historicoConc}});
-    }
-    if(action==="inter-mrc-sync"){
-      res.setHeader("Cache-Control","no-store");
-      if(usaPin)return res.status(403).json({error:"Entre com sua conta para conciliar pelo Inter."});
-      if(!process.env.POSTGRES_URL_NON_POOLING)return res.status(503).json({error:"A conciliação pelo Inter exige a conexão transacional do ERP."});
-      const bank=await interMrcReadAction({companyId:currentCompany(),user:usuario,accounts:atual.contasBancarias,forSync:true});
-      if(!bank.ok)return res.status(bank.status).json({error:bank.error});
-      return await runOperationalCommand(buildInterImportCommand(bank),bank);
+    if(INTER_MRC_ACTIONS.has(action)){
+      const resposta=await tratarInterMrc({action,body:req.body||{},usuario,atual,rowVersions,usaPin,readOnlyReview,ip});
+      for(const [name,value] of Object.entries(resposta.headers||{}))res.setHeader(name,value);
+      if(resposta.run)return await runOperationalCommand(resposta.run.command,resposta.run.bank);
+      return res.status(resposta.status).json(resposta.json);
     }
     if(action==="financial-inter-statement-preview"||action==="financial-inter-statement-import"){
       const importing=action==="financial-inter-statement-import";
