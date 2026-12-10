@@ -16,8 +16,12 @@ export function deployBlockers({status, head, upstream, main}) {
 }
 
 // A CLI imprime a URL do deploy como última linha do stdout.
+// A CLI imprimia só a URL na última linha; desde a v50 imprime um JSON com deployment.url.
 export function deploymentUrlFrom(stdout) {
-  return String(stdout || '').split(/\r?\n/).map(line => line.trim()).reverse()
+  const text = String(stdout || '');
+  const fromJson = text.match(/"url":\s*"(https:\/\/[^"\s]+\.vercel\.app)"/);
+  if (fromJson) return fromJson[1];
+  return text.split(/\r?\n/).map(line => line.trim()).reverse()
     .find(line => /^https:\/\/\S+\.vercel\.app$/.test(line)) || '';
 }
 
