@@ -26,13 +26,8 @@ describe("FIN 9.6 — arquivos de ponto são fonte financeira autoritativa",()=>
     expect(report.indexOf("exigirCustosArquivados"))
       .toBeLessThan(report.indexOf("buildLegacyFinancialFacts(fonteFinanceira)"));
     expect(report).toContain("compareProcurementDreRecognition(fonteFinanceira,events)");
-
-    const sync=between(
-      'if(action==="financial-shadow-sync")',
-      "if(isRegistryShadowReport(action))",
-    );
-    expect(sync).toContain("fonteFinanceira=await exigirCustosArquivados(atual)");
-    expect(sync).toContain("buildLegacyFinancialFacts(fonteFinanceira)");
+    // A carga em sombra recompõe os arquivos antes do snapshot: coberto por
+    // comportamento em server/financial-shadow-actions.test.js.
   });
 
   it("DRE anual, gestão e DRE mensal usam fonte recomposta",()=>{

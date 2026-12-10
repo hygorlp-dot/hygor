@@ -33,7 +33,7 @@ describe("FIN 9.6 — wiring da imutabilidade de competência fechada",()=>{
   it("fallback operacional sem PostgreSQL direto falha fechado após o primeiro fechamento",()=>{
     const block=between(
       'if(action==="operational-command")',
-      '// FIN-002: fotografia em sombra',
+      'if(FINANCIAL_SHADOW_ACTIONS.has(action))', // o bloco operational-command vai até a rota seguinte
     );
     expect(block).toContain("FINANCIAL_OPERATIONAL_COMMANDS.has(command.type)");
     expect(block).toContain("closedCompanyDreEntries(atual).length");

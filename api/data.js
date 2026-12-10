@@ -1,7 +1,6 @@
 import {handleMovementDocumentFile,verifyMovementFileProof} from '../server/reconciliation-document-files.js';
 import { authorizeFinancialCommand, authorizeOperationalCommand } from "../server/command-role-policy.js";
 import { resolveOperatorProfile } from "../server/operator-profile.js";
-import { canGenerateMissingDre, missingDrePlan, buildMissingDreRows } from "../server/missing-dre-projections.js";
 import {currentCompany, withCompanyContext} from '../server/company-context.js';
 import {syncRentalCounterpartCosts} from '../server/rental-cost-bridge.js';
 import {applyD4ProfileRestrictions,d4ProfileAccess,D4_PROFILE_AUDIT} from '../server/d4-profile-admin.js';
@@ -17,6 +16,7 @@ import { reconcileImportedStatement } from "../server/reconciliation-after-impor
 import { interMrcBalanceAction } from "../server/inter-mrc-read.js";
 import { prepareInterSingleImport, reviewInterBankImport } from "../server/inter-mrc-sync.js";
 import { createInterMrcHandler, INTER_MRC_ACTIONS } from "../server/inter-mrc-actions.js";
+import { createFinancialShadowHandler, FINANCIAL_SHADOW_ACTIONS } from "../server/financial-shadow-actions.js";
 import { prepareInterStatement } from "../server/inter-bank-statement.js";
 import {clearRememberedLogin, createRememberedLoginKey, readRememberedLogin, writeRememberedLogin} from '../server/remembered-login.js';
 // ═══════════════════════════════════════════════════════════════════
@@ -41,9 +41,6 @@ import {clearRememberedLogin, createRememberedLoginKey, readRememberedLogin, wri
 
 import { createClient } from "@supabase/supabase-js";
 import crypto from "crypto";
-import fs from "node:fs";
-import path from "node:path";
-import postgres from "postgres";
 import { comSql } from "../server/pg-conexao.js";
 import { mesmoCarimboExato } from "../server/row-version.js";
 import { anexarCronometro, criarCronometro } from "../server/server-timing.js";
@@ -357,6 +354,10 @@ const tratarPortalFornecedor = createSupplierPortalHandler({
   executarMutacaoEmpresaBloqueada: (...args) => executarMutacaoEmpresaBloqueada(...args),
 });
 // As travas e a gravação auditada são definidas mais abaixo: os envelopes adiam a leitura.
+const tratarSombraFinanceira = createFinancialShadowHandler({
+  db, currentCompany, relatorioSombraFinanceira, exigirCustosArquivados,
+  projectionVersion: DRE_PROJECTION_VERSION,
+});
 const tratarConciliacao = createReconciliationRoute({
   lerLinha, sincronizarPedidosConciliacao, sincronizarComprasAlteradas,
   executarMutacaoMultiLinha: (...args) => executarMutacaoMultiLinha(...args),
@@ -2144,116 +2145,10 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
       });
     }
 
-    // FIN-002: fotografia em sombra do legado versus motor canônico. Não
-    // grava nem altera o legado; serve como portão objetivo antes de FIN-003.
-    if(action==="financial-shadow-report"){
-      if(usuario.role!=="admin")return res.status(403).json({error:"Apenas administradores homologam o motor financeiro."});
-      try{
-        const report=await relatorioSombraFinanceira(atual);
-        return res.status(200).json({...report,canGenerateMissingDre:canGenerateMissingDre(currentCompany(),usuario)});
-      }
-      catch(error){
-        if(/financial_shadow_runs|does not exist|schema cache/i.test(String(error?.message||""))){
-          return res.status(409).json({error:"A migration FIN-002 ainda não foi aplicada. Execute migrations/001_sync_legacy_financial.up.sql."});
-        }
-        throw error;
-      }
-    }
-
-    if(action==="financial-shadow-migrate"){
-      if(usuario.role!=="admin")return res.status(403).json({error:"Apenas administradores preparam o motor financeiro."});
-      if(!process.env.POSTGRES_URL_NON_POOLING)return res.status(503).json({error:"A conexão direta do Supabase não está configurada na produção."});
-      const migrationPaths=[
-        path.join(process.cwd(),"migrations","001_sync_legacy_financial.up.sql"),
-        path.join(process.cwd(),"migrations","002_financial_transactional_projection.up.sql"),
-        path.join(process.cwd(),"migrations","003_accounting_period_enforcement.up.sql"),
-        path.join(process.cwd(),"migrations","20261023144434_api_reconciliation_integrity.up.sql"),
-        path.join(process.cwd(),"migrations","021_financial_reversal_status_integrity.up.sql"),
-        path.join(process.cwd(),"migrations","008_skip_dre_snapshot_sync_on_write.up.sql"),
-        path.join(process.cwd(),"migrations","20261023154632_dre_cash_allocations.up.sql"),
-        path.join(process.cwd(),"migrations","022_closed_period_legacy_source_guard.up.sql"),
-      ];
-      if(migrationPaths.some(file=>!fs.existsSync(file)))return res.status(500).json({error:"As migrations financeiras versionadas não foram incluídas no deploy."});
-      const sql=postgres(process.env.POSTGRES_URL_NON_POOLING,{ssl:"require",max:1,connect_timeout:20,idle_timeout:5});
-      try{
-        for(const migrationPath of migrationPaths)await sql.unsafe(fs.readFileSync(migrationPath,"utf8"));
-        const [check]=await sql`
-          select
-            to_regclass('public.financial_shadow_runs') is not null as table_ok,
-            exists(
-              select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
-              where n.nspname='public' and p.proname='financial_sync_legacy_facts'
-            ) as function_ok,
-            exists(
-              select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
-              where n.nspname='public' and p.proname='financial_save_with_sync'
-            ) as projection_ok
-        `;
-        if(!check?.table_ok||!check?.function_ok||!check?.projection_ok)throw new Error("A validação pós-migração não encontrou os objetos esperados.");
-        return res.status(200).json({ok:true,migration:"001-003_financial_engine",...check});
-      }catch(error){
-        console.error("Falha na migration FIN-002:",error.message);
-        return res.status(409).json({error:"A migration FIN-002 foi revertida pela transação. Consulte os logs do servidor antes de repetir."});
-      }finally{await sql.end({timeout:2});}
-    }
-
-    if(action==="financial-dre-generate-missing"){
-      const company=currentCompany();
-      if(!canGenerateMissingDre(company,usuario))return res.status(403).json({error:"A geração de projeções exige administrador da MRC sem restrição de obra."});
-      const fonte=await exigirCustosArquivados(atual);
-      const plan=missingDrePlan(fonte,req.body?.sourceIds);
-      if(!plan)return res.status(400).json({error:"A lista de projeções é inválida. Atualize o relatório."});
-      const existing=new Set();
-      for(let offset=0;offset<plan.length;offset+=40){
-        const {data,error}=await db.from("financial_events").select("source_id")
-          .eq("company_id",company).eq("event_type","dre_snapshot").eq("source_type","dre_projection")
-          .in("source_id",plan.slice(offset,offset+40).map(row=>row.sourceId));
-        if(error)throw error;
-        for(const row of data||[])existing.add(row.source_id);
-      }
-      const missing=plan.filter(row=>!existing.has(row.sourceId));
-      if(!missing.length)return res.status(200).json({ok:true,requested:plan.length,generated:0});
-      const canonical=await loadCanonicalDre(db,company);
-      const sourceRevision=`${dreSourceRevision({updatedAt,rowVersions,rowVersionsPontoObra})}|canonical:${canonical.revision}`;
-      const rows=buildMissingDreRows({
-        data:fonte,requests:missing,canonicalEvents:canonical.events,company,actor:usuario.id,
-        sourceRevision,projectionVersion:DRE_PROJECTION_VERSION,
-      });
-      const {data:created,error}=await db.from("financial_events")
-        .upsert(rows,{onConflict:"company_id,event_type,source_type,source_id",ignoreDuplicates:true}).select("source_id");
-      if(error)throw error;
-      return res.status(200).json({ok:true,requested:plan.length,generated:(created||[]).length});
-    }
-
-    if(action==="financial-shadow-sync"){
-      if(usuario.role!=="admin")return res.status(403).json({error:"Apenas administradores executam a carga financeira em sombra."});
-      const fonteFinanceira=await exigirCustosArquivados(atual);
-      const snapshot=buildLegacyFinancialFacts(fonteFinanceira);
-      if(!process.env.POSTGRES_URL_NON_POOLING)return res.status(503).json({error:"A conexão direta do Supabase não está configurada."});
-      const sql=postgres(process.env.POSTGRES_URL_NON_POOLING,{ssl:"require",max:1,connect_timeout:20,idle_timeout:5});
-      let sync;
-      try{
-        const [row]=await sql`select financial_sync_legacy_facts(${currentCompany()},${usuario.id},${sql.json(snapshot)}) as result`;
-        sync=row.result;
-      }catch(error){
-        console.error("Falha na carga financeira em sombra:",error.message);
-        return res.status(409).json({error:/financial_sync_legacy_facts|does not exist/i.test(error.message)
-          ?"A migration FIN-002 ainda não foi aplicada. Prepare o banco antes da carga."
-          :"A carga foi recusada pelo banco e nenhuma ativação foi realizada."});
-      }finally{await sql.end({timeout:2});}
-      const report=await relatorioSombraFinanceira(atual);
-      await db.from("data_quality_cases").update({status:"resolved",resolved_at:new Date().toISOString()})
-        .eq("company_id",currentCompany()).eq("category","financial_shadow_divergence").eq("status","open");
-      if(report.divergencias.length){
-        const cases=report.divergencias.map(item=>({
-          company_id:currentCompany(),category:"financial_shadow_divergence",
-          severity:Math.abs(item.difference)>=100?"high":"medium",entity_type:item.scope==="empresa"?"company":"obra",
-          entity_id:item.scope,details:item,status:"open",
-        }));
-        const {error:caseError}=await db.from("data_quality_cases").insert(cases);
-        if(caseError)console.error("Falha ao registrar divergências da sombra:",caseError.message);
-      }
-      return res.status(200).json({...report,sync});
+    // FIN-002 e projeções de DRE faltantes: server/financial-shadow-actions.js.
+    if(FINANCIAL_SHADOW_ACTIONS.has(action)){
+      const resposta=await tratarSombraFinanceira({action,usuario,atual,body:req.body||{},updatedAt,rowVersions,rowVersionsPontoObra});
+      return res.status(resposta.status).json(resposta.json);
     }
 
     if(isRegistryShadowReport(action)){
