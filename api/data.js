@@ -120,6 +120,7 @@ import {
 } from "../server/attendance-obra-routing.js";
 import { handleRegistryShadowReport, isRegistryShadowReport } from "../server/registry-shadow-report.js";
 import { createProcurementLiveSync } from "../server/procurement-live-sync.js";
+import { createPurchaseOrdersReadCompare } from "../server/core-relational-read-compare.js";
 import { handlePurchaseRequestsReport, handlePurchaseRequestTestCleanup } from "../server/purchase-request-admin.js";
 import { financialPersistenceMode, hasLegacyFinancialWrite, validateFinancialWritePath, validateProjectFinancialSnapshotPolicy } from "../server/financial-write-policy.js";
 import { executeClientPortalAdmin } from "../server/client-portal-admin.js";
@@ -349,6 +350,7 @@ const {
   sincronizarComprasAlteradas,
   sincronizarPedidosConciliacao,
 } = createProcurementLiveSync(db);
+const conferirLeituraPedidos=createPurchaseOrdersReadCompare(db);
 // executarMutacaoEmpresaBloqueada é definida mais abaixo: o envelope adia a leitura.
 const tratarPortalFornecedor = createSupplierPortalHandler({
   lerLinha, rateLimitCentral, sincronizarCotacaoAoVivo, sincronizarPedidoAoVivo, currentCompany,
@@ -2536,6 +2538,8 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
     }
     if (action === "load") {
       const workspace = await loadCompanyWorkspace({ data: atual, updatedAt, user: usuario });
+      // F2: só observa; com a chave desligada não lê nada e não muda o retorno.
+      await conferirLeituraPedidos({ companyId: currentCompany(), data: atual });
       return res.status(200).json(workspace);
     }
 
