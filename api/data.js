@@ -1,4 +1,4 @@
-import {handleMovementDocumentFile,verifyMovementFileProof} from '../server/reconciliation-document-files.js';
+import {handleMovementDocumentFile} from '../server/reconciliation-document-files.js';
 import { authorizeFinancialCommand, authorizeOperationalCommand } from "../server/command-role-policy.js";
 import { resolveOperatorProfile } from "../server/operator-profile.js";
 import {currentCompany, withCompanyContext} from '../server/company-context.js';
@@ -8,8 +8,7 @@ import {applyBudgetComposition,previewBudgetComposition,retainBudgetCompositionH
 import {canManageD4Profiles} from '../src/domains/administracao/d4-action-restrictions.js';
 import {verifiedFileTrashCommand} from '../server/work-file-trash.js';
 import contractSourceModel from '../src/domains/comercial/contracts/administration-template.json' with {type:'json'};
-import {ACCOUNTING_COMMAND_TYPES,validateAccountingSnapshotPolicy} from '../src/domains/financeiro/accounting-indicators.js';
-import {BASELINE_COMMAND_TYPES} from '../src/domains/planejamento/approved-baseline.js';
+import {validateAccountingSnapshotPolicy} from '../src/domains/financeiro/accounting-indicators.js';
 import {quoteLinkKey,issueQuoteLink} from "../server/supplier-quote-link.js";
 import {createSupplierPortalHandler,SUPPLIER_PORTAL_ACTIONS} from "../server/supplier-portal-actions.js";
 import { reconcileImportedStatement } from "../server/reconciliation-after-import.js";
@@ -17,6 +16,7 @@ import { interMrcBalanceAction } from "../server/inter-mrc-read.js";
 import { prepareInterSingleImport, reviewInterBankImport } from "../server/inter-mrc-sync.js";
 import { createInterMrcHandler, INTER_MRC_ACTIONS } from "../server/inter-mrc-actions.js";
 import { createFinancialShadowHandler, FINANCIAL_SHADOW_ACTIONS } from "../server/financial-shadow-actions.js";
+import { createOperationalCommandRoute } from "../server/operational-command-route.js";
 import { prepareInterStatement } from "../server/inter-bank-statement.js";
 import {clearRememberedLogin, createRememberedLoginKey, readRememberedLogin, writeRememberedLogin} from '../server/remembered-login.js';
 // ═══════════════════════════════════════════════════════════════════
@@ -83,11 +83,8 @@ import {
 } from "../server/closed-dre-mutation-guard.js";
 import { validarPontoEmCompetenciaAberta, validarConciliacaoEmCompetenciaAberta } from "../server/closed-dre-command-period.js";
 import { projectChangedSectionsPatch } from "../server/section-patch.js";
-import { ENGINEERING_COMMAND_TYPES } from "../src/domains/projetos/commands.js";
-import { FILE_COMMAND_TYPES } from "../src/domains/arquivos/commands.js";
-import { DOSSIER_COMMAND_TYPES } from '../src/domains/licenciamento/dossier.js';
 import { applyOperationalCommand, OPERATIONAL_COMMAND } from "../src/domains/sync/operational-commands.js";
-import { validateOperationalCommandScope, operationalIdempotencyKey } from "../server/operational-command-policy.js";
+import { validateOperationalCommandScope } from "../server/operational-command-policy.js";
 import { buildOperationalCommandAudit } from "../server/operational-command-audit.js";
 import { createCompanyDataReader } from "../server/company-data-reader.js";
 import { createCompanyProfileIndex } from "../server/company-profile-index.js";
@@ -97,7 +94,7 @@ import {
 } from "../server/supplier-acceptance-link.js";
 import { stockTransferSectionViolation } from "../server/stock-transfer-section-guard.js";
 import {
-  FINANCIAL_OPERATIONAL_COMMANDS, legacyFinancialFactsChanged, requiresFinancialOperationalPersistence,
+  legacyFinancialFactsChanged,
 } from "../server/operational-command-persistence.js";
 import {
   coreFieldsOnly, DOMAIN_ROW, domainForField, mergeDomainRows, pickDomainFields, rowForAttendanceCommand,
@@ -354,6 +351,13 @@ const tratarPortalFornecedor = createSupplierPortalHandler({
   executarMutacaoEmpresaBloqueada: (...args) => executarMutacaoEmpresaBloqueada(...args),
 });
 // As travas e a gravação auditada são definidas mais abaixo: os envelopes adiam a leitura.
+const executarComandoOperacional = createOperationalCommandRoute({
+  db, secret: SERVICE, salvarComAuditoria, lerLinha, keyForDomain, linhaEfetivaParaEscrita, validarImportacaoAutomatica,
+  indicePerfisMudou, atualizarIndicePerfisSeguro, excludedSections: OPERATIONAL_RESPONSE_EXCLUDED_SECTIONS,
+  sincronizarComprasAlteradas, sincronizarSolicitacaoCompraAoVivo, sincronizarCotacaoAoVivo, sincronizarPedidoAoVivo,
+  executarComandoOperacionalBloqueado: (...args) => executarComandoOperacionalBloqueado(...args),
+  salvarFinanceiroComAuditoria: (...args) => salvarFinanceiroComAuditoria(...args),
+});
 const tratarSombraFinanceira = createFinancialShadowHandler({
   db, currentCompany, relatorioSombraFinanceira, exigirCustosArquivados,
   projectionVersion: DRE_PROJECTION_VERSION,
@@ -1990,159 +1994,8 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
       return await runOperationalCommand(rawCommand);
     }
     async function runOperationalCommand(rawCommand,interResult=null){
-      if([
-        OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_DISCOUNT_REVISED,
-        OPERATIONAL_COMMAND.PROJECT_EXPENSE_DUE_DATE_SET,
-        OPERATIONAL_COMMAND.PAYABLE_PAYMENT_RECORDED,
-        OPERATIONAL_COMMAND.PURCHASE_PAYMENT_RECLASSIFIED,
-      ].includes(rawCommand.type)){
-        rawCommand.now=new Date().toISOString();
-      }
-      // Engineering durations always use server time, never a supplied browser clock.
-      const command=(rawCommand.type===OPERATIONAL_COMMAND.BANK_IMPORT_REVERSED||rawCommand.type===OPERATIONAL_COMMAND.BANK_STATEMENT_ACCOUNT_LINKED||ACCOUNTING_COMMAND_TYPES.has(rawCommand.type)||BASELINE_COMMAND_TYPES.has(rawCommand.type)||ENGINEERING_COMMAND_TYPES.has(rawCommand.type)||FILE_COMMAND_TYPES.has(rawCommand.type)||DOSSIER_COMMAND_TYPES.has(rawCommand.type)||rawCommand.type===OPERATIONAL_COMMAND.CLOSING_SOURCE_CORRECTED||rawCommand.type===OPERATIONAL_COMMAND.ORDER_PAYMENT_ALLOCATED)?{...rawCommand,now:new Date().toISOString()}:rawCommand;
-      if(command.type===OPERATIONAL_COMMAND.CLOSING_SOURCE_CORRECTED){command.actorId=usuario.id;command.actorName=usuario.nome;}
-      const authz=authorizeOperationalCommand(command.type,usuario.role);
-      if(!authz.ok)return res.status(authz.status).json({error:authz.error});
-      command.idempotencyKey=operationalIdempotencyKey(command);
-      if(!/^[a-zA-Z0-9_-]{16,200}$/.test(String(command.idempotencyKey||"")))return res.status(400).json({error:"Chave idempotente operacional inválida."});
-      const scope=validateOperationalCommandScope({user:usuario,data:atual,command});
-      if(!scope.ok)return res.status(scope.error.includes("vinculado")?400:403).json({error:scope.error});
-
-      if(command.type===OPERATIONAL_COMMAND.MOVEMENT_DOCUMENT_REGISTERED){
-        command.now=new Date().toISOString();
-        if(!verifyMovementFileProof({payload:command.payload,user:usuario,company:currentCompany(),secret:SERVICE})){
-          return res.status(400).json({ok:false,error:'O arquivo precisa ser enviado para este movimento.'});
-        }
-      }
-      const persistenciaFinanceira=requiresFinancialOperationalPersistence(
-        command.type,FINANCIAL_OPERATIONAL_COMMANDS,
-      );
-      // A conexão direta permite serializar TODOS os comandos, não somente os
-      // financeiros. Cadastro, RH, compras e engenharia deixam de concorrer
-      // entre si pela linha global da empresa.
-      if(process.env.POSTGRES_URL_NON_POOLING){
-        const outcome=await executarComandoOperacionalBloqueado({
-          command,usuario,financial:persistenciaFinanceira,interSync:!!interResult,
-          // FINANCIAL_OPERATIONAL_COMMANDS inclui também equipamentos cujo
-          // sync é audit-only, mas que alteram a projeção gerencial do DRE.
-          protectClosedDre:FINANCIAL_OPERATIONAL_COMMANDS.has(command.type),
-          linha:{payload:atual,rowVersions},
-        });
-        if(outcome.kind==="error")return res.status(outcome.status||409).json({
-          error:outcome.error,reason:outcome.error,
-          ...(outcome.code?{code:outcome.code}:{}),
-          ...(outcome.closedDreChanges?.length?{closedDreChanges:outcome.closedDreChanges}:{}),
-          ...(outcome.conflict?{conflict:true,currentUpdatedAt:outcome.currentUpdatedAt}:{}),
-        });
-        // Project every record changed by the committed command, including
-        // indirect request/quote changes when generating or cancelling orders.
-        if(outcome.kind==="save"){
-          await sincronizarComprasAlteradas(outcome.basePayload,outcome.data,usuario);
-        }
-        if(outcome.kind==="idempotent"&&!interResult){
-          const payload=command.payload||{};
-          const orderIds=new Set([payload.order?.id,payload.orderId,payload.pedidoId,
-            payload.targetType==="pedido"?payload.targetId:null,
-            ...Object.values(payload.orders||{}).map(entry=>entry?.orderId)].filter(Boolean));
-          const orders=(outcome.data?.pedidos||[]).filter(order=>orderIds.has(order.id));
-          const quoteIds=new Set([payload.quote?.id,payload.quoteId,...orders.map(order=>order.cotacaoId)].filter(Boolean));
-          const quotes=(outcome.data?.cotacoes||[]).filter(quote=>quoteIds.has(quote.id));
-          const requestIds=new Set([payload.request?.id,payload.requestId,
-            ...orders.map(order=>order.solicitacaoId),...quotes.map(quote=>quote.solicitacaoId)].filter(Boolean));
-          for(const requestId of requestIds){
-            await sincronizarSolicitacaoCompraAoVivo({companyId:currentCompany(),requestId,mergedData:outcome.data,actor:usuario});
-          }
-          for(const quoteId of quoteIds){
-            await sincronizarCotacaoAoVivo({companyId:currentCompany(),quoteId,mergedData:outcome.data,actor:usuario});
-          }
-          for(const orderId of orderIds){
-            await sincronizarPedidoAoVivo({companyId:currentCompany(),orderId,mergedData:outcome.data,actor:usuario});
-          }
-        }
-        return res.status(200).json({
-          ok:true,idempotent:outcome.kind==="idempotent",
-          ...(outcome.kind==="idempotent"
-            ?(interResult?{}:{data:projectDataForUser(outcome.data,usuario)})
-            :{sections:projectChangedSectionsPatch(
-              outcome.basePayload,outcome.data,usuario,
-              {exclude:OPERATIONAL_RESPONSE_EXCLUDED_SECTIONS},
-            )}),
-          updatedAt:outcome.updatedAt,
-          ...(interResult?{inter:{accountId:interResult.account.id,accountSuffix:interResult.accountSuffix,period:interResult.period,checked:interResult.rows.length}}:{}),
-          ...(outcome.copied!=null?{copied:outcome.copied}:{}),
-          ...(outcome.summary!=null?{summary:outcome.summary}:{}),
-        });
-      }
-      if(FINANCIAL_OPERATIONAL_COMMANDS.has(command.type)&&closedCompanyDreEntries(atual).length){
-        return res.status(503).json({
-          error:"Há competência financeira fechada. Este comando financeiro exige a conexão transacional do servidor.",
-          code:"CLOSED_DRE_TRANSACTION_REQUIRED",
-        });
-      }
-
-      // Lookahead/Config/Equipamentos gravam na própria linha assim que ela
-      // existir (achado de 20/08/2026 - ver server/domain-row-routing.js);
-      // qualquer outro tipo de comando (RH, RDO, Financeiro, Compras...)
-      // continua indo para a linha core, exatamente como antes desta
-      // separação. Antes de scripts/seed-split-domain-rows.mjs rodar, cai
-      // de volta a gravar a linha core inteira - ver linhaEfetivaParaEscrita.
-      const domainAlvo=rowForOperationalCommand(command.type);
-
-      const persistir=async(base,resultData)=>{
-        // `financialSnapshotData` sempre recebe o `data` COMPLETO mesclado -
-        // buildLegacyFinancialFacts precisa de medicoes/pedidos/notasFiscais
-        // etc., que não existem em `valorLinha` quando o domínio é uma linha
-        // separada (ex.: Equipamentos, que é financeiro).
-        const valorLinha=base.domain===DOMAIN_ROW.CORE?resultData:pickDomainFields(resultData,base.domain);
-        const save=persistenciaFinanceira
-          ?salvarFinanceiroComAuditoria
-          :salvarComAuditoria;
-        return save({key:keyForDomain(base.domain),expectedUpdatedAt:base.updatedAt,value:valorLinha,
-        financialSnapshotData:resultData,rowVersions:base.rowVersions,keepDomain:domainAlvo,actor:usuario,
-        action:`operational_${command.type.toLowerCase()}`,
-        ...buildOperationalCommandAudit(command)});
-      };
-
-      // Um único reenvio não bastava sob concorrência real: qualquer gravação
-      // em qualquer outra tela que divida a MESMA linha já derrubava a
-      // segunda tentativa. Reexecuta o comando sobre a fotografia mais nova,
-      // no mesmo padrão de tentativas limitadas usado acima para o ponto.
-      const dominioInicial=linhaEfetivaParaEscrita(domainAlvo,rowVersions);
-      let base={payload:atual,domain:dominioInicial,rowVersions,updatedAt:dominioInicial===DOMAIN_ROW.CORE?updatedAt:rowVersions[domainAlvo]};
-      for(let attempt=0;attempt<6;attempt+=1){
-        const retryScope=validateOperationalCommandScope({user:usuario,data:base.payload,command});
-        if(!retryScope.ok)return res.status(403).json({error:retryScope.error});
-        const result=await reconcileImportedStatement(applyOperationalCommand(base.payload,{...command,actorId:usuario.id,actorRole:usuario.role||"",actorObraId:usuario.obraId||"",actorName:usuario.nome||usuario.email||"Usuário autenticado"}),command,usuario,validarImportacaoAutomatica,{allowRentalSettlement:false});
-        if(!result.ok)return res.status(409).json({conflict:true,reason:result.reason,currentUpdatedAt:base.updatedAt});
-        if(result.idempotent)return res.status(200).json({ok:true,idempotent:true,data:projectDataForUser(base.payload,usuario),updatedAt:base.updatedAt,summary:result.summary});
-        if(command.type===OPERATIONAL_COMMAND.PAYROLL_FORTNIGHT_CLOSED){
-          const check=await checkPayrollCertificates({data:base.payload,periodKey:command.payload.periodKey,db,company:currentCompany()});
-          const blocker=payrollCertificateBlocker(check);
-          if(blocker)return res.status(blocker.status).json({error:blocker.error,reason:blocker.error});
-        }
-        const gravacao=await persistir(base,result.data);
-        if(gravacao.applied){
-          if(command.type===OPERATIONAL_COMMAND.BANK_TRANSACTIONS_IMPORTED)await sincronizarComprasAlteradas(base.payload,result.data,usuario);
-          if(indicePerfisMudou(base.payload,result.data))await atualizarIndicePerfisSeguro(result.data);
-          return res.status(200).json({
-            ok:true,
-            sections:projectChangedSectionsPatch(
-              base.payload,result.data,usuario,
-              {exclude:OPERATIONAL_RESPONSE_EXCLUDED_SECTIONS},
-            ),
-            updatedAt:gravacao.updatedAt||new Date().toISOString(),
-            ...(result.copied!=null?{copied:result.copied}:{}),
-            ...(result.summary!=null?{summary:result.summary}:{}),
-          });
-        }
-        const recarregado=await lerLinha();
-        const domain=linhaEfetivaParaEscrita(domainAlvo,recarregado.rowVersions);
-        base={payload:recarregado.payload,domain,rowVersions:recarregado.rowVersions,updatedAt:domain===DOMAIN_ROW.CORE?recarregado.updatedAt:recarregado.rowVersions[domainAlvo]};
-      }
-      return res.status(503).json({
-        ok:false,code:"OPERATIONAL_COMMAND_CONCURRENCY_BUSY",
-        error:"Há muitas atualizações ao mesmo tempo. O servidor preservou os dados; tente novamente em instantes.",
-      });
+      const resposta=await executarComandoOperacional({rawCommand,interResult,usuario,atual,updatedAt,rowVersions});
+      return res.status(resposta.status).json(resposta.json);
     }
 
     // FIN-002 e projeções de DRE faltantes: server/financial-shadow-actions.js.

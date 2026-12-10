@@ -28,15 +28,8 @@ describe("serialização sistêmica das mutações da empresa",()=>{
     expect(implementation).not.toContain("${locked.updated_at}");
   });
 
-  it("desvia todos os comandos operacionais para a fila do banco antes do fallback CAS",()=>{
-    const route=api.slice(api.indexOf('if(action==="operational-command")'));
-    expect(route.indexOf("if(process.env.POSTGRES_URL_NON_POOLING)")).toBeLessThan(
-      route.indexOf("const persistir=async"),
-    );
-    expect(route).toContain("executarComandoOperacionalBloqueado({");
-    expect(route).toContain("projectChangedSectionsPatch(");
-    expect(route).toContain("outcome.basePayload,outcome.data");
-  });
+  // A fila do banco antes do fallback CAS no comando operacional: coberto por
+  // comportamento em server/operational-command-route.test.js.
 
   // A conciliação usa a mesma trava: coberto em reconciliation-route.test.js.
   it("aplica a mesma serialização ao ponto e cadastros legados",()=>{
