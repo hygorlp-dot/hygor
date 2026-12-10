@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 08/12/2026.
+Revisão do conteúdo: 10/12/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -3702,7 +3702,7 @@ Selecione MRC e entre com uma conta de administrador ou financeiro sem restriç�
 3. Para consultar o banco, abra Consultar Inter. Escolha Início e Fim, com até 31 dias, e clique em Consultar saldo e extrato. Use Situação dos movimentos para localizar pendentes, possíveis duplicidades ou conciliados.
 4. Use Comparar extratos para conferir os dados lado a lado. Se houver mais de um registro, selecione o que deseja examinar em Registro importado. Confira a data, o valor, a contraparte e a referência junto do comprovante.
 5. Use Revisar e conciliar para abrir um movimento pendente ou parcial já vinculado ao extrato importado. Na caixa, confira os valores, selecione os registros existentes e confirme o vínculo. Para locação, use Recebimento de locação e confira a fatura. Use Voltar ao extrato para manter o período e a situação consultados.
-6. Quando a situação for A importar, abra Importar e revisar. Confira data e valor e confirme em Importar e revisar no rodapé. O ERP traz somente esse movimento e abre a revisão com o status Pendente. Selecione os registros existentes e use Confirmar vínculos no rodapé, que exibe o valor selecionado e permanece visível ao rolar a tela no celular.
+6. Quando a situação for A importar, abra Importar e revisar; isso vale para Pix e também para pagamentos de boleto (Pagamento de Título). Confira data e valor e confirme em Importar e revisar no rodapé. O ERP traz somente esse movimento e abre a revisão com o status Pendente. Selecione os registros existentes e use Confirmar vínculos no rodapé, que exibe o valor selecionado e permanece visível ao rolar a tela no celular.
 7. Se os extratos representam o mesmo movimento, informe a Referência do comprovante do Inter e use Confirmar correspondência. O aviso Correspondência registrada no ERP confirma o resultado.
 
 ### Como conferir se deu certo

@@ -2,6 +2,7 @@ import { request } from "node:https";
 import { createSecureContext } from "node:tls";
 import { validBankDate, validInterStatementPeriod } from "../src/domains/conciliacao/import-preview.js";
 import { podeAcessarAba } from "../src/domains/administracao/abas-acesso.js";
+import { identity } from "./inter-bank-statement.js";
 import { interMovementKey, interStatementLinks } from "./inter-mrc-sync.js";
 import { dreBankPeriod } from "../src/domains/financeiro/dre-bank-position.js";
 
@@ -161,25 +162,14 @@ function projectMovement(item) {
   }
   const debit = operation.startsWith("D");
   const details = item.detalhes || {};
-  const id = value => /^[a-zA-Z0-9_-]{1,128}$/.test(String(value||"")) ? String(value) : "";
   const document = String((debit ? details.cpfCnpjRecebedor : details.cpfCnpjPagador) || "").replace(/[.\/-]/g,"");
   return { date, amountCents: (debit?-1:1)*Math.abs(amount), title:safeLabel(item.titulo || item.tipoTransacao),
-    description:safeLabel(item.descricao), bankId:id(item.idTransacao), endToEndId:id(details.endToEndId),
-    txid:id(details.txId), name:safeLabel(debit ? details.nomeRecebedor : details.nomePagador),
+    description:safeLabel(item.descricao), bankId:identity(item.idTransacao), endToEndId:identity(details.endToEndId),
+    txid:identity(details.txId), name:safeLabel(debit ? details.nomeRecebedor : details.nomePagador),
     companyDocument:/^\d{14}$/.test(document)?document:"" };
 }
 
-// shortcut: diagnóstico temporário do "Pagamento de Título" sem referência; remover após definir a chave.
-// Registra só nomes de campos e o formato do idTransacao, nunca valores.
-function missingReferenceShape(item) {
-  const raw=item?.idTransacao;
-  const idTransacao=raw==null?null:{tipo:typeof raw,tamanho:String(raw).length,
-    foraDoPadrao:[...new Set(String(raw).replace(/[a-zA-Z0-9_-]/g,""))].slice(0,10).map(c=>c===" "?"espaço":c).join("")};
-  return {tipoTransacao:safeLabel(item?.tipoTransacao),campos:Object.keys(item||{}).sort(),
-    detalhes:Object.keys(item?.detalhes||{}).sort(),idTransacao};
-}
-
-export async function readInterMrc(settings, {start,end}, send = interJson, log = console.warn) {
+export async function readInterMrc(settings, {start,end}, send = interJson) {
   const today = interToday();
   if (!validInterStatementPeriod(start,end,today)) {
     throw problem(400,"Escolha um período de até 31 dias, até a data de hoje.");
@@ -199,11 +189,7 @@ export async function readInterMrc(settings, {start,end}, send = interJson, log 
   for (let page=1;page<pages;page++) result.push(await fetchPage(page));
   if (result.some(page=>!Array.isArray(page.transacoes)||page.totalPaginas!==pages)) throw problem(502,"O extrato mudou durante a consulta. Tente novamente.");
   const items = result.flatMap(page=>page.transacoes);
-  const rows = items.map(projectMovement);
-  const shapes = new Set(items.filter((item,index)=>!rows[index].bankId&&!rows[index].endToEndId)
-    .map(item=>JSON.stringify(missingReferenceShape(item))));
-  if (shapes.size) log(`[inter-diagnostico] movimentos sem referência: [${[...shapes].slice(0,5).join(",")}]`);
-  return { balanceCents,rows,queriedAt:new Date().toISOString() };
+  return { balanceCents,rows:items.map(projectMovement),queriedAt:new Date().toISOString() };
 }
 
 export async function interMrcReadAction({companyId,user,accounts,transactions,statements,body,forSync=false,forMatch=false,settings=interMrcSettings,read=readInterMrc}) {

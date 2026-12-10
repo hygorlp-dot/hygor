@@ -6,7 +6,7 @@ import {readAttestedInterOfxDays} from './inter-ofx-overlap-proof.js';
 
 const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const short=(value,max)=>typeof value==='string'?value.trim().slice(0,max):'';
-const identity=value=>typeof value==='string'&&/^[a-zA-Z0-9_./:+=-]{1,200}$/.test(value)?value:'';
+export const identity=value=>typeof value==='string'&&/^[a-zA-Z0-9_./:+=-]{1,200}$/.test(value)?value:'';
 const pixKey=value=>{
   const key=short(value,160);
   return /^(?:[^\s@]+@[^\s@]+|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})$/i.test(key)?key:'';
