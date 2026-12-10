@@ -74,10 +74,7 @@ import { buildLegacyFinancialFacts } from "../server/financial-shadow.js";
 import { buildAccumulatedWorkCosts, buildRequestedDreProjectionRows, dreSourceRevision } from "../server/dre-projection.js";
 import { buildWorkDreCostEvidence } from "../server/work-dre-cost-evidence.js";
 import { readAnnualLayout, saveAnnualLayout } from "../src/domains/dre/annual-statement.js";
-import { applyReconciliationCommand, RECONCILIATION_COMMAND } from "../server/reconciliation-command.js";
-import { authorizeReconciliationCommand } from "../server/reconciliation-policy.js";
-import { executeReconciliationWithRetry } from "../server/reconciliation-execution.js";
-import { projectReconciliationPatch } from "../server/reconciliation-response.js";
+import { createReconciliationRoute } from "../server/reconciliation-route.js";
 import { cashAllocations } from "../src/domains/conciliacao/cash-allocations.js";
 import { buildIntegratedDreManagement, canonicalDreEvents, loadCanonicalDre, validateNativeDreCommand } from "../server/financial-dre-integration.js";
 import { canReopenMonthlyClosing, monthlyClosingPeriodFromCommand, prepareMonthlyClosingRevision, prepareMonthlyFinancialClosing, previewMonthlyFinancialClosing } from "../server/financial-closing.js";
@@ -199,7 +196,6 @@ const OPERATIONAL_RESPONSE_EXCLUDED_SECTIONS = [
 // Ativação somente após executar a migração canônica e concluir a comparação
 // em sombra. Evita quebrar instalações legadas durante a transição.
 const FINANCIAL_ENGINE_ENFORCE = process.env.FINANCIAL_ENGINE_ENFORCE === "true";
-const RECONCILIATION_COMMANDS=new Set(Object.values(RECONCILIATION_COMMAND));
 const ATTENDANCE_COMMANDS=new Set(Object.values(ATTENDANCE_COMMAND));
 const cronAutorizado=req=>!!process.env.CRON_SECRET&&req.headers.authorization===`Bearer ${process.env.CRON_SECRET}`;
 
@@ -357,6 +353,14 @@ const {
 const tratarPortalFornecedor = createSupplierPortalHandler({
   lerLinha, rateLimitCentral, sincronizarCotacaoAoVivo, sincronizarPedidoAoVivo, currentCompany,
   executarMutacaoEmpresaBloqueada: (...args) => executarMutacaoEmpresaBloqueada(...args),
+});
+// As travas e a gravação auditada são definidas mais abaixo: os envelopes adiam a leitura.
+const tratarConciliacao = createReconciliationRoute({
+  lerLinha, sincronizarPedidosConciliacao, sincronizarComprasAlteradas,
+  executarMutacaoMultiLinha: (...args) => executarMutacaoMultiLinha(...args),
+  executarMutacaoEmpresaBloqueada: (...args) => executarMutacaoEmpresaBloqueada(...args),
+  validarImutabilidadeDreFechado: (...args) => validarImutabilidadeDreFechado(...args),
+  salvarFinanceiroComAuditoria: (...args) => salvarFinanceiroComAuditoria(...args),
 });
 const tratarInterMrc = createInterMrcHandler({
   currentCompany, rateLimitCentral,
@@ -1796,172 +1800,8 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
     // no navegador. O servidor relê a transação, aplica a regra pura e salva
     // blob, auditoria e projeção financeira canônica na mesma transação.
     if(action==="reconciliation-command"){
-      const command=req.body?.command||{};
-      if(!RECONCILIATION_COMMANDS.has(command.type))return res.status(400).json({error:"Comando de conciliação inválido."});
-      if(command.type===RECONCILIATION_COMMAND.REPAIR_COMPANY_EXPENSE_DUPLICATE){
-        const authorization=authorizeReconciliationCommand(atual,command,usuario);
-        if(!authorization.ok)return res.status(403).json({error:authorization.error});
-        if(!process.env.POSTGRES_URL_NON_POOLING)return res.status(503).json({
-          error:"A correção de duplicidade exige a conexão transacional do servidor.",
-          code:"RECONCILIATION_TRANSACTION_REQUIRED",
-        });
-      }
-      if([RECONCILIATION_COMMAND.LINK_PARTIAL_CASH,RECONCILIATION_COMMAND.REVERSE_PARTIAL_CASH].includes(command.type)&&!process.env.POSTGRES_URL_NON_POOLING)return res.status(503).json({error:"Vínculos parciais exigem a conexão transacional do servidor. Nenhum vínculo foi salvo."});
-      if(command.type===RECONCILIATION_COMMAND.REVERSE_RECONCILIATION&&usuario.role!=="admin")return res.status(403).json({error:"Somente administrador pode desfazer uma conciliação."});
-      if(!/^[a-zA-Z0-9_-]{16,200}$/.test(String(command.idempotencyKey||"")))return res.status(400).json({error:"Chave idempotente de conciliação inválida."});
-
-      const transactionId=String(command.payload?.transactionId||"");
-      const canonicalPayload=JSON.stringify(command.payload||{},(_,value)=>
-        value&&typeof value==="object"&&!Array.isArray(value)
-          ?Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]]))
-          :value);
-      const payloadHash=crypto.createHash("sha256").update(canonicalPayload).digest("hex");
-      const rentalWrite=[RECONCILIATION_COMMAND.LINK_RENTAL_COLLECTION,RECONCILIATION_COMMAND.CONFIRM_RENTAL_RECEIPT].includes(command.type)
-        ||(command.type===RECONCILIATION_COMMAND.REVERSE_RECONCILIATION&&
-          (command.payload?.expectedBatchVersion!==undefined||['rentalInvoice','rentalInvoiceBatch'].includes(atual.transacoes?.find(tr=>tr.id===transactionId)?.vinculo?.tipo)));
-      const automaticIncome=command.type===RECONCILIATION_COMMAND.AUTO_MATCH&&atual.transacoes?.some(tr=>tr.id===transactionId&&tr.valor>0);
-      if(rentalWrite&&!process.env.POSTGRES_URL_NON_POOLING){
-        return res.status(503).json({error:"A baixa de locação exige gravação transacional. Nenhuma fatura foi alterada."});
-      }
-      const execute=base=>{
-        const authorization=authorizeReconciliationCommand(base,command,usuario);
-        if(!authorization.ok)return {forbidden:true,error:authorization.error};
-        const already=(base.reconciliationCommandLog||[]).find(item=>item.idempotencyKey===command.idempotencyKey);
-        if(already){
-          if(already.actorId!==usuario.id||already.type!==command.type||already.transactionId!==transactionId||
-            (already.payloadHash&&already.payloadHash!==payloadHash)){
-            return {code:"RECONCILIATION_COMMAND_CONFLICT",error:"A chave de conciliação já foi usada. Atualize e confira o movimento antes de tentar novamente."};
-          }
-          if(!already.payloadHash)return {
-            code:"RECONCILIATION_LEGACY_RECEIPT",
-            error:"Existe um registro anterior desta conciliação. Atualize e confira o movimento e o histórico antes de tentar novamente.",
-          };
-          return {idempotent:true,data:base,receipt:already};
-        }
-        const closedReconciliation=validarConciliacaoEmCompetenciaAberta(base,command);
-        if(!closedReconciliation.ok)return {
-          error:closedReconciliation.error,code:closedReconciliation.code,
-          closedCompetence:closedReconciliation.competence,
-          transactionId:closedReconciliation.transactionId,
-        };
-        const result=applyReconciliationCommand(base,command,usuario);
-        if(!result?.resumo?.ok)return {error:result?.resumo?.motivo||"Não foi possível conciliar a transação."};
-        if(command.type===RECONCILIATION_COMMAND.AUTO_MATCH&&result.resumo.vinculo?.tipo==='rentalInvoice'&&
-          (!automaticIncome||!process.env.POSTGRES_URL_NON_POOLING))return {error:"Atualize a fila e confira a conexão transacional para baixar a locação."};
-        const purchaseOrderIds=(result.data.pedidos||[]).filter(order=>JSON.stringify(order)!==JSON.stringify((base.pedidos||[]).find(item=>item.id===order.id))).map(order=>order.id);
-        const auditEntry={id:crypto.randomUUID(),idempotencyKey:command.idempotencyKey,type:command.type,transactionId,actorId:usuario.id,payloadHash,createdAt:new Date().toISOString(),resumo:result.resumo,purchaseOrderIds};
-        return {data:{...result.data,reconciliationCommandLog:[...(result.data.reconciliationCommandLog||[]),auditEntry].slice(-1000)},resumo:result.resumo};
-      };
-      if(process.env.POSTGRES_URL_NON_POOLING){
-        const executeLocked=rentalWrite||automaticIncome||command.type===RECONCILIATION_COMMAND.REVERSE_RECONCILIATION
-          ?options=>executarMutacaoMultiLinha({...options,domains:[DOMAIN_ROW.CORE,DOMAIN_ROW.EQUIPAMENTOS],linha})
-          :executarMutacaoEmpresaBloqueada;
-        const outcome=await executeLocked({
-          actor:usuario,
-          action:`reconciliation_${String(command.type).toLowerCase()}`,
-          financial:true,
-          linha:{payload:atual,rowVersions},
-          mutate:async({payload:current,updatedAt:lockedUpdatedAt,transaction})=>{
-            const executed=execute(current);
-            if(executed.forbidden)return {kind:"error",status:403,error:executed.error};
-            if(executed.error)return {
-              kind:"error",status:409,error:executed.error,
-              code:executed.code,closedCompetence:executed.closedCompetence,
-              currentUpdatedAt:lockedUpdatedAt,
-            };
-            if(executed.idempotent)return {
-              kind:"idempotent",data:current,updatedAt:lockedUpdatedAt,receipt:executed.receipt,
-            };
-            const closedGuard=await validarImutabilidadeDreFechado({
-              before:current,after:executed.data,
-            });
-            if(!closedGuard.ok)return {
-              kind:"error",status:409,error:closedGuard.error,code:closedGuard.code,
-              closedDreChanges:closedGuard.changes||[],
-                  };
-            const beforeTransaction=(current.transacoes||[]).find(item=>String(item.id)===transactionId)||null;
-            const afterTransaction=(executed.data?.transacoes||[]).find(item=>String(item.id)===transactionId)||null;
-            return {
-              kind:"save",data:executed.data,resumo:executed.resumo,basePayload:current,
-              before:{transaction:beforeTransaction},
-              after:{transaction:afterTransaction,command:{type:command.type,idempotencyKey:command.idempotencyKey}},
-            };
-          },
-        });
-        if(outcome.kind==="error")return res.status(outcome.status||409).json({
-          error:outcome.error,
-          ...(outcome.code?{code:outcome.code}:{}),
-          ...(outcome.closedCompetence?{closedCompetence:outcome.closedCompetence}:{}),
-          ...(outcome.closedDreChanges?.length?{closedDreChanges:outcome.closedDreChanges}:{}),
-          ...(outcome.currentUpdatedAt?{currentUpdatedAt:outcome.currentUpdatedAt}:{}),
-        });
-        if(outcome.kind==="idempotent"){
-          await sincronizarPedidosConciliacao(outcome.data,outcome.receipt,usuario);
-          return res.status(200).json({
-          ok:true,idempotent:true,resumo:outcome.receipt.resumo||{ok:true},
-          data:projectDataForUser(outcome.data,usuario),updatedAt:outcome.updatedAt,
-          });
-        }
-        await sincronizarComprasAlteradas(outcome.basePayload,outcome.data,usuario);
-        return res.status(200).json({
-          ok:true,resumo:outcome.resumo,updatedAt:outcome.updatedAt,
-          sections:projectReconciliationPatch(outcome.basePayload,outcome.data,usuario),
-        });
-      }
-      if(closedCompanyDreEntries(atual).length)return res.status(503).json({
-        error:"Há competência financeira fechada. A conciliação exige a conexão transacional do servidor.",
-        code:"CLOSED_DRE_TRANSACTION_REQUIRED",
-      });
-      const persist=async(base,executed)=>{
-        const beforeTransaction=(base.payload?.transacoes||[]).find(item=>String(item.id)===transactionId)||null;
-        const afterTransaction=(executed.data?.transacoes||[]).find(item=>String(item.id)===transactionId)||null;
-        return salvarFinanceiroComAuditoria({
-          expectedUpdatedAt:base.updatedAt,
-          value:executed.data,
-          rowVersions,
-          actor:usuario,
-          action:`reconciliation_${String(command.type).toLowerCase()}`,
-          before:{transaction:beforeTransaction},
-          after:{transaction:afterTransaction,command:{type:command.type,idempotencyKey:command.idempotencyKey}},
-        });
-      };
-      const outcome=await executeReconciliationWithRetry({
-        initial:{payload:atual,updatedAt},execute,persist,reload:lerLinha,maxAttempts:6,
-      });
-      if(outcome.kind==="error"){
-        return res.status(outcome.forbidden?403:409).json({
-          error:outcome.error,
-          ...(outcome.code?{code:outcome.code}:{}),
-          ...(outcome.closedCompetence?{closedCompetence:outcome.closedCompetence}:{}),
-          ...(outcome.forbidden?{}:{conflict:outcome.attempts>1,currentUpdatedAt:outcome.base?.updatedAt}),
-        });
-      }
-      if(outcome.kind==="idempotent"){
-        await sincronizarPedidosConciliacao(outcome.base.payload,outcome.receipt,usuario);
-        return res.status(200).json({
-        ok:true,idempotent:true,resumo:outcome.receipt.resumo||{ok:true},
-        data:projectDataForUser(outcome.base.payload,usuario),updatedAt:outcome.base.updatedAt,
-        });
-      }
-      if(outcome.kind==="busy")return res.status(503).json({
-        error:"O servidor está processando outras alterações. A conciliação não foi perdida; tente confirmar novamente.",
-        code:"RECONCILIATION_CONCURRENCY_BUSY",retryable:true,currentUpdatedAt:outcome.base?.updatedAt,
-      });
-      // Sem concorrência, devolvemos somente as seções confirmadas pelo
-      // comando. Se foi preciso reexecutar sobre uma versão mais nova, a
-      // fotografia completa continua sendo enviada para incorporar também as
-      // mudanças do outro operador.
-      await sincronizarComprasAlteradas(outcome.base.payload,outcome.executed.data,usuario);
-      const resposta={
-        ok:true,resumo:outcome.executed.resumo,
-        updatedAt:outcome.saved.updatedAt||new Date().toISOString(),
-      };
-      if(outcome.attempts===1){
-        resposta.sections=projectReconciliationPatch(outcome.base.payload,outcome.executed.data,usuario);
-      }else{
-        resposta.data=projectDataForUser(outcome.executed.data,usuario);
-      }
-      return res.status(200).json(resposta);
+      const resposta=await tratarConciliacao({body:req.body||{},usuario,atual,updatedAt,rowVersions,linha});
+      return res.status(resposta.status).json(resposta.json);
     }
 
     if(action==="payroll-certificate-check"){

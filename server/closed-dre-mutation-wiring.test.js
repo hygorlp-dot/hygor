@@ -27,27 +27,8 @@ describe("FIN 9.6 — wiring da imutabilidade de competência fechada",()=>{
     expect(api).not.toContain("carregarDreCanonicoNaTransacao");
   });
 
-  it("conciliação preserva replay idempotente e bloqueia movimento de competência fechada",()=>{
-    const block=between(
-      'if(action==="reconciliation-command")',
-      '// Ponto é persistido por fato',
-    );
-    expect(block).toContain("validarConciliacaoEmCompetenciaAberta");
-    expect(block).toContain("validarImutabilidadeDreFechado");
-    expect(block).toContain("CLOSED_DRE_TRANSACTION_REQUIRED");
-    expect(block).toContain("closedCompetence");
-
-    const replay=block.indexOf("return {idempotent:true,data:base,receipt:already}");
-    const periodGuard=block.indexOf("validarConciliacaoEmCompetenciaAberta");
-    expect(replay).toBeGreaterThan(-1);
-    expect(block.slice(0,replay)).toContain("already.payloadHash!==payloadHash");
-    expect(periodGuard).toBeGreaterThan(replay);
-
-    const dreGuard=block.indexOf("validarImutabilidadeDreFechado");
-    const save=block.indexOf('kind:"save",data:executed.data');
-    expect(dreGuard).toBeGreaterThan(-1);
-    expect(save).toBeGreaterThan(dreGuard);
-  });
+  // Conciliação: replay antes da trava de competência, DRE fechado e falha fechada sem
+  // conexão transacional são testados por comportamento em reconciliation-route.test.js.
 
   it("fallback operacional sem PostgreSQL direto falha fechado após o primeiro fechamento",()=>{
     const block=between(
