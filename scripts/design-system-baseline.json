@@ -13,8 +13,8 @@
       "literal-typography": 263,
       "native-control": 62,
       "literal-color": 79,
-      "inline-style": 1365,
-      "plural-parenthesis": 90
+      "inline-style": 1329,
+      "plural-parenthesis": 89
     },
     "src/domains/administracao/components/Obsoletos.jsx": {
       "inline-style": 25,
@@ -36,6 +36,9 @@
       "inline-style": 33,
       "literal-typography": 11,
       "native-control": 1
+    },
+    "src/features/obra/QualidadeSeguranca.jsx": {
+      "inline-style": 36
     },
     "src/features/relatorios/RelatoriosView.jsx": {
       "inline-style": 128,
