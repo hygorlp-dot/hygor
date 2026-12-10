@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { interMrcBalanceAction, interMrcReadAction, readInterMrc, readInterMrcBalance } from "./inter-mrc-read.js";
 import { dreAccountPosition } from "../src/domains/financeiro/dre-bank-position.js";
+import { interMovementKey, selectInterMovement } from "./inter-mrc-sync.js";
 
 const admin={role:"admin"};
 const config={account:"000987654",clientId:"fixture-id",clientSecret:"fixture-secret"};
@@ -93,26 +94,19 @@ describe("consulta Inter da MRC",()=>{
     expect(send).toHaveBeenCalledTimes(4);
   });
 
-  it("registra só o formato dos movimentos sem referência, sem valores",async()=>{
+  it("pagamento de título com idTransacao em base64 ganha referência e pode ser importado sozinho",async()=>{
+    // Formato visto em produção em 10/12/2026: 56 caracteres com "=" no fim.
+    const idTransacao="QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2w+/w==";
     const titulo={dataTransacao:"2026-01-02",tipoOperacao:"D",valor:"160.00",tipoTransacao:"PAGAMENTO",
-      titulo:"Pagamento de Título",idTransacao:"segredo.123=",detalhes:{codBarras:"23790000000000000",nomeBeneficiario:"Fulano"}};
-    const pix={...titulo,tipoTransacao:"PIX",idTransacao:"pix-1",detalhes:{endToEndId:"E123"}};
+      titulo:"Pagamento de Título",descricao:"PJBANK PAGAMENTOS S A",idTransacao,detalhes:{codBarras:"23790000000000000"}};
     const send=vi.fn(async path=>path==="/oauth/v2/token"?{access_token:"t"}:path==="/banking/v2/saldo"?
-      {disponivel:"1.00"}:{totalPaginas:1,transacoes:[titulo,{...titulo},pix]});
-    const log=vi.fn();
-    const result=await readInterMrc(config,period,send,log);
-    expect(result.rows[0]).toMatchObject({bankId:"",endToEndId:""});
-    expect(log).toHaveBeenCalledOnce();
-    const message=log.mock.calls[0][0];
-    expect(JSON.parse(message.slice(message.indexOf("[",1)))).toEqual([{tipoTransacao:"PAGAMENTO",
-      campos:["dataTransacao","detalhes","idTransacao","tipoOperacao","tipoTransacao","titulo","valor"],
-      detalhes:["codBarras","nomeBeneficiario"],idTransacao:{tipo:"string",tamanho:12,foraDoPadrao:".="}}]);
-    expect(message).not.toMatch(/segredo|2379|Fulano|160/);
-    log.mockClear();
-    send.mockImplementation(async path=>path==="/oauth/v2/token"?{access_token:"t"}:path==="/banking/v2/saldo"?
-      {disponivel:"1.00"}:{totalPaginas:1,transacoes:[pix]});
-    await readInterMrc(config,period,send,log);
-    expect(log).not.toHaveBeenCalled();
+      {disponivel:"1.00"}:{totalPaginas:1,transacoes:[titulo,{...titulo,idTransacao:"id inválido!"}]});
+    const {rows}=await readInterMrc(config,period,send);
+    expect(rows[0]).toMatchObject({bankId:idTransacao,amountCents:-16000});
+    expect(rows[1].bankId).toBe("");
+    const key=interMovementKey(rows[0]);
+    expect(key).toMatch(/^[a-f0-9]{64}$/);
+    expect(selectInterMovement(rows,"2026-01-02",key)).toBe(rows[0]);
   });
 
   it("recusa intervalo inválido antes de solicitar OAuth",async()=>{

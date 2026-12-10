@@ -8,6 +8,7 @@ import {closedCompanyDreFor} from './financial-closing-read.js';
 import {loadCanonicalDre} from './financial-dre-integration.js';
 import {buildRequestedDreProjectionRows} from './dre-projection.js';
 import {interMrcAccount,interMrcSettings,readInterMrcBalance,readInterMrcReviewStatement} from './inter-mrc-read.js';
+import {identity} from './inter-bank-statement.js';
 import {interStatementLinks} from './inter-mrc-sync.js';
 import {readAttestedInterOfxDays} from './inter-ofx-overlap-proof.js';
 import {accountMoneyCents} from '../src/domains/financeiro/account-cash.js';
@@ -63,7 +64,6 @@ export function interDailyProofs(env){
 }
 
 function reviewStatement(data,account,range,proofs,raw){
-  const identity=value=>typeof value==='string'&&/^[a-zA-Z0-9_./:+=-]{1,200}$/.test(value)?value:'';
   const rows=raw.map(item=>{
     const date=item?.dataTransacao;
     const cents=accountMoneyCents(item?.valor);

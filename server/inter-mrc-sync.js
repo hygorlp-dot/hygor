@@ -6,7 +6,7 @@ import { isDateInClosedPeriod } from "../src/domains/financeiro/workflows.js";
 
 const digest = value => createHash("sha256").update(value).digest("hex");
 const dayAmount = (date, cents) => `${date}:${cents}`;
-const bankIds = row => [row.fitid,row.endToEndId,String(row.chave||"").match(/^fit:(.+)$/)?.[1]].filter(Boolean);
+const bankIds = row => [row.fitid,row.interTransactionId,row.endToEndId,String(row.chave||"").match(/^fit:(.+)$/)?.[1]].filter(Boolean);
 const movementAmount = row => dayAmount(row.data,Math.round(Number(row.valor)*100));
 const statementAmount = row => dayAmount(row.date,row.amountCents);
 const interReferences = row => [...new Set([row.bankId,row.endToEndId].filter(Boolean))];

@@ -22,6 +22,14 @@ describe("importação Inter da MRC",()=>{
     expect(imported.data.transacoes[2].metadadosImportacao.origem).toBe("inter-api");
   });
 
+  it("boleto já importado pelo período é reconhecido pelo interTransactionId e não entra de novo",()=>{
+    const boletoId="QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2w+/w==";
+    const porPeriodo=old({id:"periodo",fitid:undefined,chave:"inter:hash",interTransactionId:boletoId,valor:-160,status:"pendente",vinculo:undefined});
+    const plan=reviewInterBankImport(base([porPeriodo]),draft([{...movement(boletoId,-16000),title:"Pagamento de Título"}]));
+    expect(plan).toMatchObject({duplicates:1,review:0});
+    expect(plan.command.payload.transactions).toHaveLength(0);
+  });
+
   it("repete sem duplicar e diferencia dois Pix do mesmo valor e dia com IDs independentes",()=>{
     const rows=[movement("a",8000,"e2e-a"),movement("b",8000,"e2e-b"),movement("alias",8000,"e2e-a")];
     const plan=reviewInterBankImport(base(),draft(rows));
