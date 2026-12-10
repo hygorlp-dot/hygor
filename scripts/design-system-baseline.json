@@ -9,12 +9,12 @@
       "inline-style": 9
     },
     "src/LegacyApp.jsx": {
-      "literal-spacing": 775,
-      "literal-typography": 263,
-      "native-control": 62,
+      "literal-spacing": 772,
+      "literal-typography": 246,
+      "native-control": 61,
       "literal-color": 79,
-      "inline-style": 1365,
-      "plural-parenthesis": 90
+      "inline-style": 1267,
+      "plural-parenthesis": 87
     },
     "src/domains/administracao/components/Obsoletos.jsx": {
       "inline-style": 25,
@@ -37,6 +37,9 @@
       "literal-typography": 11,
       "native-control": 1
     },
+    "src/features/obra/QualidadeSeguranca.jsx": {
+      "inline-style": 36
+    },
     "src/features/relatorios/RelatoriosView.jsx": {
       "inline-style": 128,
       "literal-typography": 47,
@@ -51,6 +54,12 @@
     "src/features/workflow/Comunicacao.jsx": {
       "inline-style": 27,
       "literal-typography": 6
+    },
+    "src/features/suprimentos/CotacoesMaterial.jsx": {
+      "inline-style": 62,
+      "literal-typography": 17,
+      "native-control": 1,
+      "literal-spacing": 3
     },
     "src/navigation/BuscaGlobal.jsx": {
       "literal-spacing": 1,

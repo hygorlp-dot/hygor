@@ -50,7 +50,7 @@
     "src/features/financeiro/FinancialReportCenter.jsx": 1,
     "src/features/financeiro/LegacyDocumentTools.jsx": 1,
     "src/features/relatorios/RelatoriosView.jsx": 1,
-    "src/LegacyApp.jsx": 5,
+    "src/LegacyApp.jsx": 3,
     "src/reports/labor-projection.js": 4,
     "src/reports/legacy-standard.js": 1
   },
@@ -77,7 +77,7 @@
     "src/features/conciliacao/ConciliacaoView.jsx": 1,
     "src/features/pilot/OperationalPilot.jsx": 1,
     "src/features/relatorios/RelatoriosView.jsx": 3,
-    "src/LegacyApp.jsx": 20,
+    "src/LegacyApp.jsx": 19,
     "src/reports/adjustable-tables.js": 2,
     "src/reports/legacy-standard.js": 2
   },
