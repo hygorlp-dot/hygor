@@ -6,8 +6,11 @@ import {applyOperationalCommand} from "../src/domains/sync/operational-commands.
 import {cltPayrollExpected,cltPayrollTitleScenario} from '../src/fixtures/clt-payroll-title.js';
 const profile={id:"qa-rh",nome:"RH QA",email:"rh@qa.test",role:"rh",active:true};
 async function openCltPayslip(page,employeeId){
-  if(!await page.getByRole('region',{name:'Áreas da folha'}).isVisible()){
-    await page.getByRole('button',{name:'Buscar no sistema',exact:true}).filter({visible:true}).first().click();
+  const areas=page.getByRole('region',{name:'Áreas da folha'}),busca=page.getByRole('button',{name:'Buscar no sistema',exact:true}).filter({visible:true}).first();
+  // Depois de recarregar, o app ainda pode estar carregando: espera a folha ou a busca aparecer antes de decidir.
+  await expect(areas.or(busca).first()).toBeVisible();
+  if(!await areas.isVisible()){
+    await busca.click();
     const search=page.getByPlaceholder("Buscar obra, lead, pedido, funcionário, tela...");
     await search.fill("Folha");
     await search.locator("xpath=../..").getByRole("button").filter({hasText:"Folha"}).click();
