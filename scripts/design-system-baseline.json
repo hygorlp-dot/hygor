@@ -11,7 +11,7 @@
     "src/LegacyApp.jsx": {
       "literal-spacing": 775,
       "literal-typography": 263,
-      "native-control": 63,
+      "native-control": 62,
       "literal-color": 79,
       "inline-style": 1365,
       "plural-parenthesis": 90
@@ -28,6 +28,9 @@
     "src/domains/obras/components/ObrasCarteira.jsx": {
       "inline-style": 162,
       "plural-parenthesis": 2
+    },
+    "src/features/fornecedores/RankingFornecedores.jsx": {
+      "native-control": 1
     },
     "src/features/ia/AgenteIA.jsx": {
       "inline-style": 33,
