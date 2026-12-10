@@ -38,12 +38,11 @@ describe("serialização sistêmica das mutações da empresa",()=>{
     expect(route).toContain("outcome.basePayload,outcome.data");
   });
 
-  it("aplica a mesma serialização ao ponto, conciliação e cadastros legados",()=>{
+  // A conciliação usa a mesma trava: coberto em reconciliation-route.test.js.
+  it("aplica a mesma serialização ao ponto e cadastros legados",()=>{
     const attendance=api.slice(api.indexOf("if(ATTENDANCE_COMMANDS.has(action))"));
-    const reconciliation=api.slice(api.indexOf('if(action==="reconciliation-command")'));
     const sections=api.slice(api.indexOf('if (action === "save-sections")'));
     expect(attendance).toContain("executarMutacaoEmpresaBloqueada({");
-    expect(reconciliation).toContain("executarMutacaoEmpresaBloqueada({");
     // save-sections pode tocar mais de uma linha (core + orçamentos): usa a
     // variante que trava todas elas na mesma transação.
     expect(sections).toContain("executarMutacaoMultiLinha({");
