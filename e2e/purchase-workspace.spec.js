@@ -1701,10 +1701,11 @@ for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440
  test(`memorial da compra abre somente suas notas no DRE em ${width}px · ${theme}`,async({page},info)=>{
   await page.setViewportSize({width,height:width===390?844:900});
   await page.addInitScript(value=>localStorage.setItem('arcd-theme',value),theme);
-  let attempts=0;
+  let attempts=0,retried=false;
   const app=await enter(page,{costEvidence:(body,route)=>{
    expect(body).toMatchObject({obraId:'a',year:2026,month:8,sourceType:'nota_fiscal',sourceIds:['note-dre']});
-   if(++attempts===1&&theme==='noite')return route.fulfill({status:503,json:{error:'Falha simulada'}});
+   // Falha até o usuário pedir nova tentativa: o StrictMode faz duas leituras ao abrir.
+   if(++attempts&&theme==='noite'&&!retried)return route.fulfill({status:503,json:{error:'Falha simulada'}});
    return route.fulfill({json:{ok:true,obraId:'a',competence:'2026-09',closedAt:'2026-10-01T12:00:00Z',isClosed:true,hasFrozenEvidence:true,
     closedCents:12000,currentCents:15000,rows:[{id:'note-dre',description:'NF-DRE',date:'2026-10-20',closedCents:12000,currentCents:15000,stage:{label:'Rateio por etapa a conferir',pending:true}}],
     issues:[{id:'rateio',label:'NF-DRE',reason:'Soma dos rateios difere do valor reconhecido.'}]}});
@@ -1737,7 +1738,7 @@ for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440
   await expect(drill).toContainText(/setembro/i);
   const button=drill.getByRole('button',{name:'Conferir notas e medições com o fechamento'});
   await button.focus();await button.press('Enter');
-  if(theme==='noite')await drill.getByRole('button',{name:'Tentar novamente'}).click();
+  if(theme==='noite'){retried=true;await drill.getByRole('button',{name:'Tentar novamente'}).click();}
   const reconciliation=drill.getByRole('region',{name:'Resultado da conferência de custos'});
   await expect(reconciliation).toContainText(/Fechamento salvo em 01\/10\/2026 · R\$\s*120,00/);
   await expect(reconciliation).toContainText('1 evento divergente');

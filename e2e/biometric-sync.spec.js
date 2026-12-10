@@ -31,7 +31,7 @@ async function enter(page,{fail=false,role='rh'}={}){
  });
  await page.goto('/',{waitUntil:'domcontentloaded'});await page.locator('#login-email').fill(user.email);await page.locator('#login-senha').fill('isolated');
  await page.getByRole('button',{name:'Acessar central MARCELL'}).click();await expect(page.locator('#login-email')).toHaveCount(0);
- await page.keyboard.press('Control+k');const search=page.getByPlaceholder('Buscar obra, lead, pedido, funcionário, tela...');await search.fill('Gestão do ponto');
+ await expect(page.locator('.arcd-app-shell')).toBeVisible();await page.keyboard.press('Control+k');const search=page.getByPlaceholder('Buscar obra, lead, pedido, funcionário, tela...');await search.fill('Gestão do ponto');
  await search.locator('xpath=../..').getByRole('button').filter({hasText:'Gestão do ponto'}).click();
  return {commands,denied,getData:()=>data,checkPayments:()=>expect(JSON.stringify(data.payments)).toBe(originalPayments)};
 }

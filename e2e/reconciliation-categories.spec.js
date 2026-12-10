@@ -217,6 +217,9 @@ test("categoria de entrada preserva competência distinta e classificação apó
   if(page.viewportSize().width<768)await page.getByRole('combobox',{name:'Selecionar visão',exact:true}).first().selectOption('conciliadas');
   else await page.getByRole("button",{name:/^Conciliados/}).click();
   const filter=page.getByRole("combobox",{name:"Filtrar categoria",exact:true});
+  // Os filtros da conciliação ficam recolhidos atrás de "Filtros".
+  await expect(page.getByRole("searchbox",{name:"Buscar na conciliação"}).or(page.getByLabel("Buscar na conciliação")).first()).toBeVisible();
+  if(!await filter.isVisible())await page.locator(".workspace-filters__toggle").first().click();
   await filter.fill("servicos"); await page.getByRole("option",{name:/Receita de serviços/}).click();
   await expect(page.locator(".reconciliation-row")).toHaveCount(1);
   await page.locator(".reconciliation-row summary").click();

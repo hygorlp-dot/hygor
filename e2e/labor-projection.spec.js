@@ -71,7 +71,7 @@ async function enter(page, role, { localAdministration = false } = {}) {
 }
 
 async function navigate(page, label) {
-  await page.keyboard.press("Control+k");
+  await expect(page.locator(".arcd-app-shell")).toBeVisible();await page.keyboard.press("Control+k");
   const search = page.getByPlaceholder("Buscar obra, lead, pedido, funcionário, tela...");
   await search.fill(label);
   await search.locator("xpath=../..").getByRole("button").filter({ hasText: label }).first().click();
@@ -99,9 +99,12 @@ test("Obras e Administração Central separam Folha e Gestão do ponto sem alter
   }
   await page.screenshot({ path: testInfo.outputPath("grupos-do-ponto.png"), fullPage: true });
   await navigate(page, "Equipes");
-  await page.getByRole("button", { name: "Filtros", exact: true }).click();
-  await page.getByRole("combobox", { name: "Filtrar por lotação", exact: true }).selectOption("__administrativo__");
-  const engineer = page.locator(".team-row").filter({ hasText: "Engenheira local QA" });
+  // No celular os filtros ficam atrás do botão "Filtros"; no desktop já aparecem.
+  const workFilter = page.getByRole("combobox", { name: "Filtrar por lotação", exact: true });
+  await expect(page.getByRole("searchbox", { name: "Pesquisar na equipe", exact: true })).toBeVisible();
+  if (!await workFilter.isVisible()) await page.getByRole("button", { name: /^Filtros/ }).first().click();
+  await workFilter.selectOption("__administrativo__");
+  const engineer = page.getByRole("row").filter({ hasText: "Engenheira local QA" });
   await expect(engineer).toBeVisible();
   await engineer.getByRole("button", { name: "Abrir ficha de Engenheira local QA", exact: true }).click();
   await expect(page.getByRole("dialog").getByRole("combobox", { name: "Obra", exact: true })).toHaveValue("work");

@@ -232,6 +232,13 @@ for (const [id, selector, item, value] of [
     if (await disclosure.isVisible()) await disclosure.click();
   }
   const strip = page.locator(selector);
+  // No celular o Financeiro troca a faixa de filas pelo seletor "Fila de vencimentos".
+  if (id === 'fin' && page.viewportSize().width < 768) {
+    await expect(page.getByRole('combobox', {name: 'Fila de vencimentos', exact: true})).toBeVisible();
+    await expect(strip).toBeHidden();
+    expect(errors).toEqual([]);
+    return;
+  }
   await expect(strip).toBeVisible();
   await page.screenshot({path:info.outputPath('caixas-indicadores.png'), animations:'disabled'});
   await strip.screenshot({path:info.outputPath('faixa.png'), animations:'disabled'});
@@ -254,7 +261,8 @@ for (const [id, selector, item, value] of [
     }
   }
   if (id === 'dre') {
-    const loss = strip.getByText(/-R\$\s*800,00/);
+    // Prejuízo do cenário: 800 de mão de obra da obra + 260 da equipe administrativa (DRE da empresa).
+    const loss = strip.getByText(/-R\$\s*1\.060,00/);
     await expect(loss).toHaveAttribute('data-tone', 'danger');
     const dangerColor = await loss.evaluate(element => {
       const probe = document.createElement('span');
@@ -533,16 +541,19 @@ for (const [area, selector, checkPadding] of [
   expect(errors).toEqual([]);
 });
 
-for(const [id,selector] of [['equipe','.workspace-command-bar[aria-label="Pesquisar e filtrar equipe"]'],['ponto_geral','.ponto-geral-filters'],['patrimonio','.patrimony-filters'],['conc','.reconciliation-toolbar']])test(`Alinhamento global · ${id}`,async({page})=>{
+for(const [id,selector] of [['equipe','.workspace-command-bar[aria-label="Pesquisar e filtrar equipe"]'],['ponto_geral','.ponto-geral-filters'],['patrimonio','.patrimony-filters'],['conc','.workspace-command-bar[aria-label="Comandos da conciliação"]']])test(`Alinhamento global · ${id}`,async({page})=>{
  const errors=await enter(page,id);
- if(id==='equipe'){
+ if(id==='equipe'||id==='conc'){
    const filters=page.locator('.workspace-filters__toggle[aria-expanded="false"]').filter({hasText:'Filtros'});
    if(await filters.isVisible())await filters.click();
  }
  const controls=await page.locator(`${selector} [data-mrc-control]`).evaluateAll(elements=>elements.filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();return {top:r.top,height:r.height};}));
  expect(controls.length).toBeGreaterThanOrEqual(2);
  expect(Math.max(...controls.map(r=>r.height))-Math.min(...controls.map(r=>r.height))).toBeLessThanOrEqual(1);
- if(page.viewportSize().width>=1100)expect(Math.max(...controls.map(r=>r.top))-Math.min(...controls.map(r=>r.top))).toBeLessThanOrEqual(1);
+ // Na conciliação os filtros abrem numa linha própria abaixo da busca: o
+ // alinhamento horizontal vale entre os filtros dessa linha.
+ const row=id==='conc'?await page.locator(`${selector} .workspace-filters__fields [data-mrc-control]`).evaluateAll(elements=>elements.filter(e=>e.getClientRects().length).map(e=>({top:e.getBoundingClientRect().top}))):controls;
+ if(page.viewportSize().width>=1100)expect(Math.max(...row.map(r=>r.top))-Math.min(...row.map(r=>r.top))).toBeLessThanOrEqual(1);
  else expect(Math.min(...controls.map(r=>r.height))).toBeGreaterThanOrEqual(44);
  expect(errors).toEqual([]);
 });

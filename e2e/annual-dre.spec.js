@@ -5,7 +5,7 @@ test("DRE anual ajustável preserva fontes, salva estrutura, exporta e abre deta
   await page.addInitScript(theme=>localStorage.setItem("arcd-theme",theme),testInfo.project.name.endsWith("noite")?"noite":"marcell");
   let data={usuarios:[profile],obras:[],employees:[],attendance:{},config:{dreAnnualLayout:defaultAnnualLayout()}};
   const errors=[];page.on("pageerror",error=>errors.push(error.message));
-  let failFirst=true,saves=0,reopened=false,firstAnnualReport=true;
+  let failFirst=true,saves=0,reopened=false,annualMemorial=false;
   await page.route("**/api/**",route=>route.fulfill({json:{ok:true,items:[],bases:[]}}));
   await page.route("**/api/data",route=>{
     const body=route.request().postDataJSON()||{};
@@ -23,8 +23,8 @@ test("DRE anual ajustável preserva fontes, salva estrutura, exporta e abre deta
         traces:{'["recebimento_avulso","rent"]':[{id:"pix-locacao",date:"2026-01-05",cents:100000,direction:"cash_in",status:"conciliado"}]},
       }:null;
       const months=Array.from({length:12},(_,i)=>({receitaLocacoes:i===0?1000:0,faturamentoTotal:i===0?1000:0,totalCSP:0,totalDespOp:0,lucroLiquido:i===0?1000:0}));
-      if(bankAudit&&!firstAnnualReport)months[0].memorial={receitaLocacoes:[{id:"rent",sourceType:"recebimento_avulso",sourceId:"rent",description:"Aluguel de teste",amountCents:100000}]};
-      firstAnnualReport=false;
+      // O memorial só existe depois do fechamento revisto; o StrictMode faz duas leituras na abertura.
+      if(bankAudit&&annualMemorial)months[0].memorial={receitaLocacoes:[{id:"rent",sourceType:"recebimento_avulso",sourceId:"rent",description:"Aluguel de teste",amountCents:100000}]};
       return route.fulfill({json:{ok:true,year:body.year,layout:data.config.dreAnnualLayout,months,issues:[],
         ...(bankAudit&&{bankAudit,closings:reopened?[]:[{competence:`${body.year}-01`,id:"fechamento-teste",author:"Revisor de teste",date:`${body.year}-02-02T12:00:00Z`}],
           revisions:reopened?[{competence:`${body.year}-01`,id:"fechamento-teste",author:"Financeiro QA",date:`${body.year}-02-03T12:00:00Z`,reason:"Conferir a nota original da locação.",previousResult:1000}]:[]})}});
@@ -74,6 +74,7 @@ test("DRE anual ajustável preserva fontes, salva estrutura, exporta e abre deta
   const download=page.waitForEvent("download");await page.getByRole("button",{name:"Exportar CSV"}).click();expect((await download).suggestedFilename()).toMatch(/^DRE-\d{4}\.csv$/);
   expect(await page.locator(".annual-dre").evaluate(element=>element.scrollWidth<=element.clientWidth+1)).toBe(true);
   await page.locator(".annual-dre").screenshot({path:testInfo.outputPath("dre-anual.png")});
+  annualMemorial=true;
   if(page.viewportSize().width<1100){
     await page.getByRole("button",{name:"Abrir Financeiro",exact:true}).click();
     await page.getByRole("combobox",{name:"Telas de Financeiro",exact:true}).selectOption("conc");
@@ -83,6 +84,9 @@ test("DRE anual ajustável preserva fontes, salva estrutura, exporta e abre deta
     if(!await body.isVisible())await group.click();
     await body.locator(".nav-item").filter({hasText:/^Conciliação$/}).click();
   }
+  // O Espelho do DRE fica dentro de "Consultas e automação", recolhido por padrão.
+  const tools=page.locator("details.mrc-task-disclosure").filter({hasText:"Consultas e automação"}).first();
+  if(!await tools.evaluate(element=>element.open))await tools.locator("summary").first().click();
   await page.getByRole("button",{name:/^Espelho do DRE/}).click();
   const mirror=page.getByRole("region",{name:"Espelho do DRE",exact:true});
   await mirror.getByRole("combobox",{name:"Mês",exact:true}).selectOption("0");
