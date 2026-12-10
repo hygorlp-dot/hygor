@@ -30,17 +30,8 @@ describe("FIN 9.6 — wiring da imutabilidade de competência fechada",()=>{
   // Conciliação: replay antes da trava de competência, DRE fechado e falha fechada sem
   // conexão transacional são testados por comportamento em reconciliation-route.test.js.
 
-  it("fallback operacional sem PostgreSQL direto falha fechado após o primeiro fechamento",()=>{
-    const block=between(
-      'if(action==="operational-command")',
-      'if(FINANCIAL_SHADOW_ACTIONS.has(action))', // o bloco operational-command vai até a rota seguinte
-    );
-    expect(block).toContain("FINANCIAL_OPERATIONAL_COMMANDS.has(command.type)");
-    expect(block).toContain("closedCompanyDreEntries(atual).length");
-    expect(block).toContain("CLOSED_DRE_TRANSACTION_REQUIRED");
-    expect(block.indexOf("CLOSED_DRE_TRANSACTION_REQUIRED"))
-      .toBeLessThan(block.indexOf("const domainAlvo=rowForOperationalCommand"));
-  });
+  // Fallback operacional sem PostgreSQL direto falha fechado: coberto por
+  // comportamento em server/operational-command-route.test.js.
 
   it("save-sections transacional valida a fotografia mesclada antes do commit",()=>{
     const block=between(

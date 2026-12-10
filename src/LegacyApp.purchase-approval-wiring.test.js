@@ -30,6 +30,9 @@ describe("aprovação de compras ligada ao servidor (C1.1)",()=>{
   });
 
   it("o perfil do comando vem do usuário autenticado, nunca do navegador",()=>{
-    expect(api.match(/actorId:usuario\.id,actorRole:usuario\.role\|\|""/g)).toHaveLength(2);
+    // Fila do banco (executarComandoOperacionalBloqueado) continua no api/data.js;
+    // o fallback sem conexão direta é coberto por comportamento em
+    // server/operational-command-route.test.js.
+    expect(api.match(/actorId:usuario\.id,actorRole:usuario\.role\|\|""/g)).toHaveLength(1);
   });
 });
