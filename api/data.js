@@ -11,8 +11,8 @@ import {verifiedFileTrashCommand} from '../server/work-file-trash.js';
 import contractSourceModel from '../src/domains/comercial/contracts/administration-template.json' with {type:'json'};
 import {ACCOUNTING_COMMAND_TYPES,validateAccountingSnapshotPolicy} from '../src/domains/financeiro/accounting-indicators.js';
 import {BASELINE_COMMAND_TYPES} from '../src/domains/planejamento/approved-baseline.js';
-import {quoteLinkKey,issueQuoteLink,verifyQuoteLink,quoteLinkAccess,publicQuoteView} from "../server/supplier-quote-link.js";
-import {storeSupplierResponse} from "../src/domains/compras/supplier-quote-response.js";
+import {quoteLinkKey,issueQuoteLink} from "../server/supplier-quote-link.js";
+import {createSupplierPortalHandler,SUPPLIER_PORTAL_ACTIONS} from "../server/supplier-portal-actions.js";
 import { reconcileImportedStatement } from "../server/reconciliation-after-import.js";
 import { interMrcBalanceAction, interMrcReadAction } from "../server/inter-mrc-read.js";
 import { buildInterImportCommand, confirmInterStatementMatch, prepareInterSingleImport, reviewInterBankImport, selectInterMovement } from "../server/inter-mrc-sync.js";
@@ -98,8 +98,7 @@ import { createCompanyDataReader } from "../server/company-data-reader.js";
 import { createCompanyProfileIndex } from "../server/company-profile-index.js";
 import { createCompanyBackup } from "../server/company-backup.js";
 import {
-  avaliarAcessoAceite, chaveLinkAceite, comandoAceitePorLink, gerarTokenAceite, linkAceiteDisponivel,
-  podeGerarLinkAceite, verificarTokenAceite, visaoPublicaPedido,
+  chaveLinkAceite, gerarTokenAceite, linkAceiteDisponivel, podeGerarLinkAceite,
 } from "../server/supplier-acceptance-link.js";
 import { stockTransferSectionViolation } from "../server/stock-transfer-section-guard.js";
 import {
@@ -353,6 +352,11 @@ const {
   sincronizarComprasAlteradas,
   sincronizarPedidosConciliacao,
 } = createProcurementLiveSync(db);
+// executarMutacaoEmpresaBloqueada é definida mais abaixo: o envelope adia a leitura.
+const tratarPortalFornecedor = createSupplierPortalHandler({
+  lerLinha, rateLimitCentral, sincronizarCotacaoAoVivo, sincronizarPedidoAoVivo, currentCompany,
+  executarMutacaoEmpresaBloqueada: (...args) => executarMutacaoEmpresaBloqueada(...args),
+});
 
 // `financialSnapshotData` é o `data` COMPLETO mesclado (todos os domínios),
 // usado só para calcular os fatos financeiros de sincronização
@@ -1043,81 +1047,11 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
       if(pareamento)await rateLimitCentral(`ponto-parear|${ip}`,resposta.status===200?"success":"failure");
       return res.status(resposta.status).json(resposta.json);
     }
-    if(action==="cotacao-fornecedor-ver"||action==="cotacao-fornecedor-responder"){
-      const subject=`supplier-quote|${ip}`;
-      const limit=await rateLimitCentral(subject,"status");
-      if(limit?.blocked)return res.status(429).json({error:"Muitas tentativas. Aguarde e tente novamente."});
-      const claims=verifyQuoteLink({key:quoteLinkKey(),token:req.body?.token,company:currentCompany()});
-      if(!claims){await rateLimitCentral(subject,"failure");return res.status(404).json({error:"Link inválido ou vencido. Solicite outro a Compras."});}
-      const line=await lerLinha(),access=quoteLinkAccess(line.payload,claims);
-      if(!access){await rateLimitCentral(subject,"failure");return res.status(404).json({error:"A cotação foi alterada ou não está mais disponível."});}
-      res.setHeader("Cache-Control","no-store");
-      if(action==="cotacao-fornecedor-ver")return res.status(200).json({ok:true,cotacao:publicQuoteView(line.payload,access)});
-      if(!process.env.POSTGRES_URL_NON_POOLING)return res.status(503).json({error:"O recebimento seguro está indisponível. Tente novamente mais tarde."});
-      const actor={id:`fornecedor:${access.proposal.fornecedorId}`,nome:"Fornecedor pelo portal",role:"fornecedor"};
-      const outcome=await executarMutacaoEmpresaBloqueada({actor,action:"supplier_quote_response",domain:rowForOperationalCommand(OPERATIONAL_COMMAND.QUOTATION_SAVED),linha:line,
-        mutate:async({payload:current,updatedAt})=>{
-          const locked=quoteLinkAccess(current,claims);
-          if(!locked)return {kind:"error",status:409,error:"A cotação mudou. Solicite outro link."};
-          const result=storeSupplierResponse(current,{quoteId:claims.q,proposalId:claims.p,responseId:locked.responseId,scope:locked.scope,body:req.body||{}});
-          if(!result.ok)return {kind:"error",status:409,error:result.reason};
-          if(result.idempotent)return {kind:"idempotent",data:current,updatedAt};
-          return {kind:"save",data:result.data,basePayload:current,before:{quoteId:claims.q},after:{quoteId:claims.q,responseId:locked.responseId,status:"pendente"}};
-        }});
-      if(outcome.kind==="error"){await rateLimitCentral(subject,"failure");return res.status(outcome.status||409).json({error:outcome.error});}
-      await sincronizarCotacaoAoVivo({companyId:currentCompany(),quoteId:claims.q,mergedData:outcome.data,actor});
-      return res.status(200).json({ok:true,status:"pendente"});
-    }
-    // Link de aceite do pedido (fornecedor, sem login). O código é assinado e
-    // não fica guardado; cada tentativa conta no limite persistente por IP.
-    if(action==="pedido-aceite-ver"||action==="pedido-aceite-confirmar"){
-      const sujeito=`pedido-aceite|${ip}`;
-      const limite=await rateLimitCentral(sujeito,"status");
-      if(limite?.blocked)return res.status(429).json({error:"Muitas tentativas. Aguarde alguns minutos e tente de novo."});
-      const key=chaveLinkAceite();
-      // Código inválido ou vencido não chega a ler a base da empresa.
-      if(!verificarTokenAceite({key,token:req.body?.token}).ok){
-        await rateLimitCentral(sujeito,"failure");
-        return res.status(404).json({error:avaliarAcessoAceite({key,token:req.body?.token,data:{}}).error});
-      }
-      const linhaAceite=await lerLinha();
-      const acesso=avaliarAcessoAceite({key,token:req.body?.token,data:linhaAceite.payload});
-      if(acesso.falha){
-        await rateLimitCentral(sujeito,"failure");
-        return res.status(acesso.status).json({error:acesso.error});
-      }
-      // Acerto não zera o contador de falhas do IP.
-      if(action==="pedido-aceite-ver"){
-        return res.status(200).json({ok:true,situacao:acesso.situacao,expiraEm:acesso.verificado.expiraEm,
-          pedido:visaoPublicaPedido(linhaAceite.payload,acesso.pedido)});
-      }
-      const preparado=comandoAceitePorLink({...acesso,body:req.body||{}});
-      if(preparado.error)return res.status(preparado.status).json({error:preparado.error});
-      if(!process.env.POSTGRES_URL_NON_POOLING)return res.status(503).json({error:"O aceite está temporariamente indisponível."});
-      const outcome=await executarMutacaoEmpresaBloqueada({
-        actor:preparado.actor,action:"supplier_order_accepted_by_link",
-        domain:rowForOperationalCommand(OPERATIONAL_COMMAND.PURCHASE_ORDER_SUPPLIER_ACCEPTED),
-        linha:linhaAceite,
-        mutate:async({payload:current,updatedAt})=>{
-          // Confere de novo sobre a linha travada: o pedido pode ter mudado.
-          const travado=avaliarAcessoAceite({key,token:req.body?.token,data:current});
-          const novo=travado.falha?travado:comandoAceitePorLink({...travado,body:req.body||{}});
-          if(novo.error)return {kind:"error",status:novo.status,error:novo.error};
-          const command={type:OPERATIONAL_COMMAND.PURCHASE_ORDER_SUPPLIER_ACCEPTED,...novo.command};
-          const executed=applyOperationalCommand(current,command);
-          if(!executed.ok)return {kind:"error",status:409,error:executed.reason,currentUpdatedAt:updatedAt};
-          if(executed.idempotent)return {kind:"idempotent",data:current,updatedAt};
-          return {kind:"save",data:executed.data,basePayload:current,
-            before:{command:command.type,entityId:command.payload.orderId},
-            after:{command:command.type,idempotencyKey:command.idempotencyKey}};
-        },
-      });
-      if(outcome.kind==="error")return res.status(outcome.status||409).json({error:outcome.error});
-      if(outcome.kind==="save"){
-        await sincronizarPedidoAoVivo({companyId:currentCompany(),orderId:acesso.verificado.orderId,
-          mergedData:outcome.data,actor:preparado.actor});
-      }
-      return res.status(200).json({ok:true});
+    // Portal do fornecedor sem login (cotação e aceite de pedido por link).
+    if(SUPPLIER_PORTAL_ACTIONS.has(action)){
+      const resposta=await tratarPortalFornecedor({action,body:req.body||{},ip});
+      for(const [name,value] of Object.entries(resposta.headers||{}))res.setHeader(name,value);
+      return res.status(resposta.status).json(resposta.json);
     }
     if (action === "client-portal") {
       const { payload } = await lerLinha();
