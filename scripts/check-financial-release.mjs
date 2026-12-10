@@ -5,6 +5,7 @@ import {suggestRentalCollections} from '../src/domains/conciliacao/rental-collec
 import {rentalOperatingRows} from '../src/domains/financeiro/operating-positions.js';
 import {applyReconciliationCommand} from '../server/reconciliation-command.js';
 import {createInterDailyHandler} from '../api/inter-daily.js';
+import {INTER_MRC_ACTIONS} from '../server/inter-mrc-actions.js';
 
 const source=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
 const {duePeriodRange}=await import('../src/domains/financeiro/dates.js');
@@ -12,8 +13,9 @@ assert.deepEqual(duePeriodRange('2026-12-04','semester'),{start:'2026-07-01',end
 const routes=await source('api/data.js');
 const screen=await source('src/features/conciliacao/ConciliacaoView.jsx');
 for(const action of ['inter-mrc-read','inter-mrc-sync','inter-mrc-match','inter-mrc-import-one']){
-  assert.ok(routes.includes('"'+action+'"'),'Rota bancária ausente: '+action);
+  assert.ok(INTER_MRC_ACTIONS.has(action),'Rota bancária ausente: '+action);
 }
+assert.ok(routes.includes('INTER_MRC_ACTIONS.has(action)'),'api/data.js deve encaminhar as rotas do Inter.');
 for(const action of ['Conciliar pelo Inter','DreReconciliationMirror','Vincular fatura de locação','LINK_RENTAL_COLLECTION']){
   assert.ok(screen.includes(action),'Ação da Conciliação ausente: '+action);
 }
