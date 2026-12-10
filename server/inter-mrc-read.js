@@ -169,7 +169,17 @@ function projectMovement(item) {
     companyDocument:/^\d{14}$/.test(document)?document:"" };
 }
 
-export async function readInterMrc(settings, {start,end}, send = interJson) {
+// shortcut: diagnóstico temporário do "Pagamento de Título" sem referência; remover após definir a chave.
+// Registra só nomes de campos e o formato do idTransacao, nunca valores.
+function missingReferenceShape(item) {
+  const raw=item?.idTransacao;
+  const idTransacao=raw==null?null:{tipo:typeof raw,tamanho:String(raw).length,
+    foraDoPadrao:[...new Set(String(raw).replace(/[a-zA-Z0-9_-]/g,""))].slice(0,10).map(c=>c===" "?"espaço":c).join("")};
+  return {tipoTransacao:safeLabel(item?.tipoTransacao),campos:Object.keys(item||{}).sort(),
+    detalhes:Object.keys(item?.detalhes||{}).sort(),idTransacao};
+}
+
+export async function readInterMrc(settings, {start,end}, send = interJson, log = console.warn) {
   const today = interToday();
   if (!validInterStatementPeriod(start,end,today)) {
     throw problem(400,"Escolha um período de até 31 dias, até a data de hoje.");
@@ -188,7 +198,11 @@ export async function readInterMrc(settings, {start,end}, send = interJson) {
   const result = [first];
   for (let page=1;page<pages;page++) result.push(await fetchPage(page));
   if (result.some(page=>!Array.isArray(page.transacoes)||page.totalPaginas!==pages)) throw problem(502,"O extrato mudou durante a consulta. Tente novamente.");
-  const rows = result.flatMap(page=>page.transacoes).map(projectMovement);
+  const items = result.flatMap(page=>page.transacoes);
+  const rows = items.map(projectMovement);
+  const shapes = new Set(items.filter((item,index)=>!rows[index].bankId&&!rows[index].endToEndId)
+    .map(item=>JSON.stringify(missingReferenceShape(item))));
+  if (shapes.size) log(`[inter-diagnostico] movimentos sem referência: [${[...shapes].slice(0,5).join(",")}]`);
   return { balanceCents,rows,queriedAt:new Date().toISOString() };
 }
 

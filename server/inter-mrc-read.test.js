@@ -93,6 +93,28 @@ describe("consulta Inter da MRC",()=>{
     expect(send).toHaveBeenCalledTimes(4);
   });
 
+  it("registra só o formato dos movimentos sem referência, sem valores",async()=>{
+    const titulo={dataTransacao:"2026-01-02",tipoOperacao:"D",valor:"160.00",tipoTransacao:"PAGAMENTO",
+      titulo:"Pagamento de Título",idTransacao:"segredo.123=",detalhes:{codBarras:"23790000000000000",nomeBeneficiario:"Fulano"}};
+    const pix={...titulo,tipoTransacao:"PIX",idTransacao:"pix-1",detalhes:{endToEndId:"E123"}};
+    const send=vi.fn(async path=>path==="/oauth/v2/token"?{access_token:"t"}:path==="/banking/v2/saldo"?
+      {disponivel:"1.00"}:{totalPaginas:1,transacoes:[titulo,{...titulo},pix]});
+    const log=vi.fn();
+    const result=await readInterMrc(config,period,send,log);
+    expect(result.rows[0]).toMatchObject({bankId:"",endToEndId:""});
+    expect(log).toHaveBeenCalledOnce();
+    const message=log.mock.calls[0][0];
+    expect(JSON.parse(message.slice(message.indexOf("[",1)))).toEqual([{tipoTransacao:"PAGAMENTO",
+      campos:["dataTransacao","detalhes","idTransacao","tipoOperacao","tipoTransacao","titulo","valor"],
+      detalhes:["codBarras","nomeBeneficiario"],idTransacao:{tipo:"string",tamanho:12,foraDoPadrao:".="}}]);
+    expect(message).not.toMatch(/segredo|2379|Fulano|160/);
+    log.mockClear();
+    send.mockImplementation(async path=>path==="/oauth/v2/token"?{access_token:"t"}:path==="/banking/v2/saldo"?
+      {disponivel:"1.00"}:{totalPaginas:1,transacoes:[pix]});
+    await readInterMrc(config,period,send,log);
+    expect(log).not.toHaveBeenCalled();
+  });
+
   it("recusa intervalo inválido antes de solicitar OAuth",async()=>{
     const send=vi.fn();
     await expect(readInterMrc(config,{start:"2026-01-01",end:"2026-02-28"},send)).rejects.toMatchObject({status:400});
