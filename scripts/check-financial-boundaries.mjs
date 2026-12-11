@@ -1,7 +1,11 @@
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
 
-const source = await readFile(new URL("../src/LegacyApp.jsx", import.meta.url), "utf8");
+const legacySource = await readFile(new URL("../src/LegacyApp.jsx", import.meta.url), "utf8");
+// A tela Financeiro e seus painéis saíram de LegacyApp.jsx em 11/12/2026; as
+// regras valem para os dois arquivos.
+const financeiroSource = await readFile(new URL("../src/features/financeiro/Financeiro.jsx", import.meta.url), "utf8");
+const source = `${legacySource}\n${financeiroSource}`;
 // server/dre-projection.js reimplementou localmente o custo de locação de
 // equipamento (dias * valorDiaria, ignorando quantidade e pacote tarifário)
 // em vez de usar o motor canônico - achado #1 da auditoria de Equipamentos
@@ -14,11 +18,14 @@ const dreProjectionSource = await readFile(new URL("../server/dre-projection.js"
 // tela canônica agora mora lá, não em `source`.
 const medicoesSource = await readFile(new URL("../src/domains/medicoes/components/MedicoesView.jsx", import.meta.url), "utf8");
 // An extracted neighboring helper must not invalidate the financial boundary.
-const syntax=ts.createSourceFile('LegacyApp.jsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.JSX);
+const syntaxes=[["LegacyApp.jsx",legacySource],["Financeiro.jsx",financeiroSource]]
+  .map(([file,text])=>[ts.createSourceFile(file,text,ts.ScriptTarget.Latest,true,ts.ScriptKind.JSX),text]);
 const section = name => {
-  const node=syntax.statements.find(statement=>ts.isFunctionDeclaration(statement)&&statement.name?.text===name);
-  if(!node)throw new Error(`Fronteira não localizada: ${name}`);
-  return source.slice(node.getStart(syntax),node.getEnd());
+  for(const [syntax,text] of syntaxes){
+    const node=syntax.statements.find(statement=>ts.isFunctionDeclaration(statement)&&statement.name?.text===name);
+    if(node)return text.slice(node.getStart(syntax),node.getEnd());
+  }
+  throw new Error(`Fronteira não localizada: ${name}`);
 };
 const financialScreen = section("Financeiro");
 const canonicalScreens = [

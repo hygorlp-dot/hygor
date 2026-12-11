@@ -1,7 +1,8 @@
 import {describe,expect,it} from "vitest";
 import {readFileSync} from "node:fs";
 
-const legacy=readFileSync(`${process.cwd()}/src/LegacyApp.jsx`,"utf8");
+// A tela Financeiro saiu de LegacyApp.jsx em 11/12/2026: as checagens valem para os dois arquivos.
+const legacy=readFileSync(`${process.cwd()}/src/LegacyApp.jsx`,"utf8")+"\n"+readFileSync(`${process.cwd()}/src/features/financeiro/Financeiro.jsx`,"utf8");
 const trecho=(inicio,fim)=>legacy.slice(legacy.indexOf(inicio),legacy.indexOf(fim,legacy.indexOf(inicio)));
 
 describe("Central Fiscal importa o XML da NF-e (C3.1)",()=>{

@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const source=readFileSync(resolve(process.cwd(), "src/LegacyApp.jsx"), "utf8");
+// A tela Financeiro saiu de LegacyApp.jsx em 11/12/2026: as checagens valem para os dois arquivos.
+const source=readFileSync(resolve(process.cwd(), "src/LegacyApp.jsx"), "utf8")+"\n"+readFileSync(resolve(process.cwd(), "src/features/financeiro/Financeiro.jsx"), "utf8");
 const reconciliationServer=readFileSync(resolve(process.cwd(), "server/reconciliation-command.js"), "utf8");
 const api=readFileSync(resolve(process.cwd(), "api/data.js"), "utf8");
 // Terceiros foi extraído de LegacyApp.jsx para seu próprio arquivo em
