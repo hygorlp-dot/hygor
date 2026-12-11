@@ -2,10 +2,12 @@ import { readFile } from "node:fs/promises";
 import ts from "typescript";
 
 const legacySource = await readFile(new URL("../src/LegacyApp.jsx", import.meta.url), "utf8");
-// A tela Financeiro e seus painéis saíram de LegacyApp.jsx em 11/12/2026; as
-// regras valem para os dois arquivos.
+// A tela Financeiro e as DREs saíram de LegacyApp.jsx em 11/12/2026; as
+// regras valem para todos esses arquivos.
 const financeiroSource = await readFile(new URL("../src/features/financeiro/Financeiro.jsx", import.meta.url), "utf8");
-const source = `${legacySource}\n${financeiroSource}`;
+const dreObraSource = await readFile(new URL("../src/features/dre/DreObra.jsx", import.meta.url), "utf8");
+const dreEmpresaSource = await readFile(new URL("../src/features/dre/DreEmpresa.jsx", import.meta.url), "utf8");
+const source = [legacySource, financeiroSource, dreObraSource, dreEmpresaSource].join("\n");
 // server/dre-projection.js reimplementou localmente o custo de locação de
 // equipamento (dias * valorDiaria, ignorando quantidade e pacote tarifário)
 // em vez de usar o motor canônico - achado #1 da auditoria de Equipamentos
@@ -18,7 +20,7 @@ const dreProjectionSource = await readFile(new URL("../server/dre-projection.js"
 // tela canônica agora mora lá, não em `source`.
 const medicoesSource = await readFile(new URL("../src/domains/medicoes/components/MedicoesView.jsx", import.meta.url), "utf8");
 // An extracted neighboring helper must not invalidate the financial boundary.
-const syntaxes=[["LegacyApp.jsx",legacySource],["Financeiro.jsx",financeiroSource]]
+const syntaxes=[["LegacyApp.jsx",legacySource],["Financeiro.jsx",financeiroSource],["DreObra.jsx",dreObraSource],["DreEmpresa.jsx",dreEmpresaSource]]
   .map(([file,text])=>[ts.createSourceFile(file,text,ts.ScriptTarget.Latest,true,ts.ScriptKind.JSX),text]);
 const section = name => {
   for(const [syntax,text] of syntaxes){
