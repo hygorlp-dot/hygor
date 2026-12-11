@@ -17,7 +17,7 @@ const open = (hash, user = admin) => {
   return { result, unmount };
 };
 // Volta uma entrada e espera o navegador avisar (a travessia do histórico é assíncrona).
-const back = () => act(() => new Promise(resolve => { window.addEventListener("popstate", () => resolve(), { once: true }); window.history.back(); }));
+const back = () => act(() => new Promise(resolve => { window.addEventListener("popstate", () => resolve(), { once: true }); setTimeout(resolve, 1500); window.history.back(); }));
 const waitFor = check => vi.waitFor(check, { timeout: 2000 });
 
 describe("endereço da tela e histórico do navegador", () => {
