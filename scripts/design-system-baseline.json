@@ -9,12 +9,12 @@
       "inline-style": 9
     },
     "src/LegacyApp.jsx": {
-      "literal-spacing": 736,
-      "literal-typography": 160,
-      "native-control": 46,
+      "literal-spacing": 733,
+      "literal-typography": 99,
+      "native-control": 35,
       "literal-color": 62,
-      "inline-style": 825,
-      "plural-parenthesis": 83
+      "inline-style": 646,
+      "plural-parenthesis": 82
     },
     "src/domains/administracao/components/Obsoletos.jsx": {
       "inline-style": 25,
@@ -37,6 +37,19 @@
     "src/features/config/Config.jsx": {
       "inline-style": 41,
       "literal-typography": 7
+    },
+    "src/features/dre/DreEmpresa.jsx": {
+      "inline-style": 91,
+      "literal-typography": 35,
+      "native-control": 7,
+      "literal-spacing": 2,
+      "plural-parenthesis": 1
+    },
+    "src/features/dre/DreObra.jsx": {
+      "inline-style": 88,
+      "literal-typography": 26,
+      "native-control": 4,
+      "literal-spacing": 1
     },
     "src/features/financeiro/Financeiro.jsx": {
       "inline-style": 219,

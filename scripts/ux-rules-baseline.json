@@ -57,7 +57,7 @@
   },
   "contar-com-texto-formatado": {},
   "percentual-com-ponto": {
-    "src/LegacyApp.jsx": 12,
+    "src/LegacyApp.jsx": 2,
     "src/components/charts/CubChart.jsx": 3,
     "src/components/charts/DreMargemChart.jsx": 2,
     "src/domains/comercial/RealEstateCommercial.jsx": 1,
@@ -77,6 +77,8 @@
     "src/domains/planejamento/components/PlanejamentoView.jsx": 7,
     "src/domains/terceirizados/components/TerceirosView.jsx": 8,
     "src/features/conciliacao/ConciliacaoView.jsx": 1,
+    "src/features/dre/DreEmpresa.jsx": 8,
+    "src/features/dre/DreObra.jsx": 2,
     "src/features/financeiro/Financeiro.jsx": 5,
     "src/features/pilot/OperationalPilot.jsx": 1,
     "src/features/relatorios/RelatoriosView.jsx": 3,
