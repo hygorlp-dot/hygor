@@ -43,7 +43,7 @@ describe("persistência formal da solicitação de materiais",()=>{
   });
   it("preserva a versão e a origem do insumo após recarga",()=>{
     expect(source).toMatch(/materiais:[\s\S]*?version:\s+Number\(x\.version\|\|0\)/);
-    expect(source).toContain("OPERATIONAL_COMMAND.MATERIAL_SAVED");
-    expect(source).toContain("OPERATIONAL_COMMAND.SUPPLIER_SAVED");
+    // Insumo e fornecedor salvos por comando com a versão vigente: coberto por
+    // comportamento em src/features/cadastros/Cadastros.test.jsx.
   });
 });
