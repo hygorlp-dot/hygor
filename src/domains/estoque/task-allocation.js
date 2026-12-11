@@ -1,3 +1,4 @@
+import { toLocalISODate } from "../ponto/attendance-engine.js";
 // Aplicação do material (Onda 3.2 do roadmap de correção): todo consumo de
 // estoque diz em qual tarefa do cronograma o material foi usado. É isso que
 // permite "comprei 120 sacos de cimento para o reboco, o orçamento previa 95".
@@ -18,7 +19,7 @@ export const exigeTarefaNoConsumo = (data = {}, obraId = "") => tarefasDaObra(da
 // data do consumo (período cobre a data ± 7 dias, ou avanço entre 0 e 100%),
 // depois as demais não concluídas. Concluídas ficam de fora.
 export const tarefasParaConsumo = (data = {}, obraId = "", dataRef = "") => {
-  const ref = Date.parse(`${dataRef || new Date().toISOString().slice(0, 10)}T12:00:00Z`);
+  const ref = Date.parse(`${dataRef || toLocalISODate(new Date())}T12:00:00Z`);
   const ativa = tarefa => {
     const progresso = Number(tarefa.progresso || 0);
     if (progresso > 0 && progresso < 100) return true;

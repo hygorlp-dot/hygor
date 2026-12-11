@@ -276,6 +276,7 @@ import {
   prIsWeekdayIso,
   prParseIso,
   prUniqueDates,
+  toLocalISODate,
 } from "./domains/ponto/attendance-engine";
 import { calculateTimekeeping, formatMinutes } from "./domains/ponto/timekeeping";
 // DISMISSAL_TO_RESCISSION_TYPE/RESCISSION_TYPE_TO_DISMISSAL,
@@ -312,6 +313,7 @@ import {
 } from "./domains/aprovacoes/index.js";
 import { allowedTabsForUser, podeAcessarAba } from "./domains/administracao/abas-acesso.js";
 import { construirFilaOperador, obrasDoDiarioNoDashboard } from "./domains/dashboard/operator-priorities.js";
+import { DashboardTasks } from "./domains/dashboard/components/DashboardTasks.jsx";
 
 const G = `
 @keyframes chatMentionPulse{0%,100%{box-shadow:var(--arcd-shadow-md)}50%{box-shadow:0 0 0 8px color-mix(in srgb, var(--arcd-focus-ring) 28%, transparent), var(--arcd-shadow-md)}}
@@ -560,6 +562,17 @@ input:focus,select:focus,textarea:focus{
   margin-left:auto; flex-shrink:0;
   width:5px; height:5px; border-radius:50%;
   background:var(--arcd-danger-text);
+}
+
+/* Pendência com quantidade: par de tokens de alerta, legível nos temas claros e no Noite */
+.nav-pending-count{
+  margin-left:auto; flex-shrink:0;
+  min-width:var(--arcd-space-4); padding:0 var(--arcd-space-1);
+  border-radius:var(--arcd-radius-pill);
+  background:var(--arcd-danger-surface); color:var(--arcd-danger-text);
+  border:var(--arcd-border-width) solid var(--arcd-danger-border);
+  font-size:var(--arcd-type-caption); font-weight:var(--arcd-font-weight-semibold);
+  line-height:var(--arcd-space-4); text-align:center;
 }
 
 /* Quem prefere menos movimento não leva movimento nenhum */
@@ -2435,10 +2448,13 @@ function dashboardHasWorkSearch(data,currentUser,tabs){
   return tabs.some(tab=>["obras","ponto","ponto_geral","rdo"].includes(tab))&&dashboardActiveWorks(data,currentUser?.obraId).length>0;
 }
 
-function abrirPendenciaDashboard(onTab,item){
-  if(!item.obraId)return onTab(item.tab);
-  setWorkContextObra(item.obraId);
-  return onTab(item.tab,item.tab==="obras"?item.obraId:"",{scope:{obraId:item.obraId}});
+// `registro` (opcional) é uma linha de "Minhas tarefas": usa a obra dele e, quando a tela
+// sabe abrir o registro, leva a ação junto.
+function abrirPendenciaDashboard(onTab,item,registro=null){
+  const obraId=registro?.obraId||item.obraId;
+  if(!obraId)return onTab(item.tab,"",registro?.abrir||{});
+  setWorkContextObra(obraId);
+  return onTab(item.tab,item.tab==="obras"?obraId:"",{scope:{obraId},...(registro?.abrir||{})});
 }
 
 function FilaOperador({fila,onTab}){
@@ -2454,6 +2470,7 @@ function FilaOperador({fila,onTab}){
     {!lista.length
       ? <div style={{padding:"var(--arcd-space-6)",textAlign:"center",color:C.green,fontSize:"var(--arcd-type-label)"}}><Ic n="check" color={C.green}/> Nenhuma pendência no seu escopo.</div>
       : <div className="dashboard-mission-rows" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(280px,1fr))"}}>{lista.map((m,i)=>{const cor=m.severidade===3?C.red:C.muted;return <button key={m.id} onClick={()=>onTab(m.tab)} style={{"--row-i":i,display:"grid",gridTemplateColumns:"38px minmax(0,1fr) auto",alignItems:"center",gap:"var(--arcd-space-2)",textAlign:"left",border:0,borderRight:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,background:"transparent",padding:"var(--arcd-space-3) var(--arcd-space-4)",cursor:"pointer",color:"var(--arcd-text-primary)"}}><span className="dashboard-mission-icon" style={{width:36,height:36,borderRadius:"var(--arcd-box-radius)",display:"grid",placeItems:"center",background:`${cor}12`,border:`var(--arcd-border-width) solid ${cor}35`,color:cor}}><Ic n={m.icon} s={15} color={C.muted}/></span><span style={{minWidth:0}}><b style={{display:"block",fontSize:"var(--arcd-type-label)",fontWeight:600,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{m.titulo}</b><small style={{display:"block",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{m.detalhe}</small></span><span className="dashboard-mission-count" style={{minWidth:27,height:27,borderRadius:"var(--arcd-box-radius)",display:"grid",placeItems:"center",fontSize:"var(--arcd-type-label)",fontWeight:600,color:cor,background:`${cor}12`}}>{m.quantidade}</span></button>;})}</div>}
+    <DashboardTasks queue={lista} onOpen={(item,registro)=>abrirPendenciaDashboard(onTab,item,registro)}/>
   </section>;
 }
 
@@ -5222,7 +5239,9 @@ function DesktopSidebar({
                       >
                         <Ic n={meta.icon} s={13}/>
                         <span>{meta.label}</span>
-                        {temPend && <span className="nav-dot"/>}
+                        {temPend && (typeof temPend==="number"
+                          ? <span className="nav-pending-count"><span aria-hidden="true">{temPend>99?"99+":temPend}</span><span className="sr-only">{contar(temPend,"pendência","pendências")}</span></span>
+                          : <span className="nav-dot"/>)}
                       </button>
                     );
                   })}
@@ -5692,13 +5711,20 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
       t => !(data.pagsTerceiros||[]).some(p=>p.tercId===t.id&&p.date>=ws&&p.date<=fri)
     );
   })() : false;
-  const compraPending=data?(data.solicitacoesCompra||[]).some(s=>s.status==="enviada"&&(!currentUser?.obraId||s.obraId===currentUser.obraId)):false;
-  const aprovacaoPendente = data ? (data.instanciasAprovacao||[]).some(i =>
+  const compraPending=data?(data.solicitacoesCompra||[]).filter(s=>s.status==="enviada"&&(!currentUser?.obraId||s.obraId===currentUser.obraId)).length:0;
+  const aprovacaoPendente = data ? (data.instanciasAprovacao||[]).filter(i =>
     i?.status==="em_andamento" && i.snapshotPolitica && i.snapshotPolitica.etapas.some((etapa,idx) => {
       const resultado = i.resultadosEtapas?.[idx];
       return resultado?.status==="em_andamento" && (resultado.aprovadoresElegiveis||[]).some(u=>u.id===currentUser?.id);
     })
-  ) : false;
+  ).length : 0;
+  // Contagens baratas (sem razão financeiro) para o número ao lado da tela no menu.
+  const notasAConferir=data?(data.notasFiscais||[]).filter(n=>n.status==="recebida"&&(!currentUser?.obraId||n.obraId===currentUser.obraId)).length:0;
+  const licencasAVencer=data?(()=>{
+    const limite=new Date();limite.setDate(limite.getDate()+30);const ate=toLocalISODate(limite);
+    const ativas=new Set((data.obras||[]).filter(o=>o.status!=="done"&&(!currentUser?.obraId||o.id===currentUser.obraId)).map(o=>o.id));
+    return (data.licencas||[]).filter(l=>l.validade&&l.validade<=ate&&ativas.has(l.obraId)).length;
+  })():0;
   const comercialPending=data?(()=>{
     const com=data.comercial||{},now=Date.now();
     const lead=(com.leads||[]).some(l=>!["perdido","arquivado","transferido"].includes(l.etapa)&&(!l.responsavelId||!l.proximaAtividadeEm));
@@ -5710,9 +5736,9 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
 
   // Badges por grupo
   const groupBadge = {
-    eng_grp: null,
+    eng_grp: allowedTabs.includes("licenca")&&licencasAVencer ? "!" : null,
     rh_grp: (allowedTabs.includes("ponto")&&pontoPending)||(allowedTabs.includes("terc")&&tercPending) ? "!" : null,
-    fin_grp:   null,
+    fin_grp:   allowedTabs.includes("fin")&&notasAConferir ? "!" : null,
     compras_grp: compraPending ? "!" : null,
     com_grp: comercialPending ? "!" : null,
     equip_grp: null,
@@ -5727,6 +5753,8 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
     cmp:   compraPending || null,
     com_dash: comercialPending || null,
     aprov_pend: aprovacaoPendente || null,
+    fin: notasAConferir || null,
+    licenca: licencasAVencer || null,
   };
 
   // Sair e trocar usuário agora fazem a mesma coisa por baixo: limpam o PIN da

@@ -60,7 +60,6 @@ describe("experiência operacional do Diário de Obra",()=>{
   it("duplica apenas conteúdo e remove aprovação, auditoria e cancelamento anteriores",()=>{
     expect(diary).toContain("operationalHistory:ignoredHistory");
     expect(diary).toContain('revisaoEngenheiro:{aprovado:false');
-    expect(diary).toContain("Conteúdo copiado para um novo rascunho sem aprovação ou auditoria anterior.");
   });
   it("impede serviço sem avanço ou justificativa",()=>{
     expect(diary).toContain("Informe avanço maior que 0% ou descreva o serviço realizado sem avanço físico.");

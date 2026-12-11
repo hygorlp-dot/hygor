@@ -16,6 +16,7 @@ import { WorkspaceNavigation } from "../../../design-system/patterns/WorkspaceNa
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useBreakpoint } from "../../../hooks/useBreakpoint";
 import { LoadingState, Btn, Ic, Inp, Modal, Sel, SelBtn, PageHero } from "../../../legacy/ui.jsx";
+import { CampoCEP } from "../../compras/LegacySupport.jsx";
 import { C, KB } from "../../../legacy/palette.js";
 import { COM_ETAPAS, COM_IMOBILIARIO_SECTIONS, COM_JORNADA, COM_PERDAS, COM_ROUTE_SECTION, COM_TEMPERATURA, cicloMedioVenda, clienteVinculadoAObra, comDateTime, comDias, comEtapaLabel, comFaseDaEtapa, conversaoPorFase, momentosIndicacao, npsResumo, rankingIndicadores, taxaIndicacao } from "../legacy-model.js";
 import { LazyRealEstateCommercial } from "../LegacyRealEstate.jsx";
@@ -1631,7 +1632,7 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
 
       <h3 className="arcd-heading-card">{clienteForm.tipoPessoa==="PJ"?"Sede / domicílio contratual":"Endereço onde reside"}</h3>
       <div style={{display:"grid",gridTemplateColumns:formGrid(4),gap:"var(--arcd-space-2)"}}>
-        <Inp label="CEP *" value={clienteForm.cep} onChange={v=>setClienteForm(f=>({...f,cep:v}))}/>
+        <CampoCEP label="CEP *" value={clienteForm.cep} onChange={v=>setClienteForm(f=>({...f,cep:v}))} onEncontrado={d=>setClienteForm(f=>({...f,endereco:d.endereco||f.endereco,bairro:d.bairro||f.bairro,cidade:d.cidade||f.cidade,uf:d.uf||f.uf}))}/>
         <Inp label="Logradouro *" value={clienteForm.endereco} onChange={v=>setClienteForm(f=>({...f,endereco:v}))} placeholder="Rua, avenida..."/>
         <Inp label="Número *" value={clienteForm.numero} onChange={v=>setClienteForm(f=>({...f,numero:v}))}/>
         <Inp label="Complemento" value={clienteForm.complemento} onChange={v=>setClienteForm(f=>({...f,complemento:v}))}/>

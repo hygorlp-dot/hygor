@@ -35,6 +35,7 @@ import {workPurchaseNegotiations} from '../work-negotiation.js';
 import PurchaseMaterialPanorama from "./PurchaseMaterialPanorama.jsx";
 import {filterMaterialPanorama,materialPanorama} from "../material-panorama.js";
 import {podeAcessarAba} from "../../administracao/abas-acesso.js";
+import {screenLink} from "../../../navigation/location-address.js";
 import { DreIntegration, useRememberWorkflowScope, useWorkflow } from "../../../features/workflow/WorkflowNavigation.jsx";
 // ===================================================================
 // ComprasView — tela de Compras extraída de LegacyApp.jsx
@@ -95,7 +96,7 @@ import PurchaseContractsWorkspace from "./PurchaseContractsWorkspace";
 import { atrasoDoItem } from "../delivery-schedule";
 import { linhaAtrasada, mensagemCobrancaFornecedor } from "../queue-groups";
 import {
-  acoesDoPedido, contarPedidosPorStatus, FILTROS_PEDIDOS_VAZIOS, filtrarPedidos, filtrosPedidosAtivos, OPCOES_STATUS_PEDIDO,
+  acoesDoPedido, contarPedidosPorStatus, FILTROS_PEDIDOS_VAZIOS, filtrarPedidos, filtrosPedidosAtivos, OPCOES_STATUS_PEDIDO, repetirPedido,
 } from "../order-list";
 import { OrderActionMenu } from "./OrderActionMenu";
 import { ModalRecebimento } from "./ReceiptModal";
@@ -357,6 +358,9 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
   useUnsavedChanges(form,()=>setForm(null),{busy:salvando});
   const fechar=()=>{if(salvando)return;if(inicial.current!==JSON.stringify(form)){setConfirmarSaida(true);return;}setForm(null);};
   const enviar=async()=>{if(salvando)return;setSalvando(true);try{await onSave(form);}finally{setSalvando(false);}};
+  // Pedido repetido: abre já nos itens, que são o que o operador precisa conferir.
+  const itensRepetidosRef=useRef(null);
+  useEffect(()=>{itensRepetidosRef.current?.scrollIntoView({block:"start"});},[]);
   const [buscaRef,setBuscaRef]=useState("");
   const [resultadosRef,setResultadosRef]=useState([]);
   const [buscandoRef,setBuscandoRef]=useState(false);
@@ -506,6 +510,7 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
               </div>;}))}
           </div>;})()}
 
+        {form.repetidoDe&&<p ref={itensRepetidosRef} role="note" className="arcd-caption">Itens e preços copiados do pedido {form.repetidoDe.numero}{form.repetidoDe.data?` de ${fmtDate(form.repetidoDe.data)}`:""}. Confirme quantidades e preços com o fornecedor antes de salvar.</p>}
         {(form.itens||[]).map((it, i) => (
           <div key={i} style={{background:"var(--arcd-surface-muted)",border:`var(--arcd-border-width) solid ${it.contratoId?"color-mix(in srgb, var(--arcd-success-text) 53%, transparent)":"var(--arcd-border-default)"}`,
                                borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
@@ -1386,7 +1391,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
     // Abrir o formulário não pode gerar um salvamento paralelo. O comando
     // PURCHASE_ORDER_SAVED confirma o pedido e muda a solicitação para
     // `pedido_gerado` na mesma transação do servidor.
-    setPedModal({id:"",numero:"",obraId:sol.obraId,fornecedorId:"",data:new Date().toISOString().slice(0,10),previsao:sol.necessidade||"",
+    setPedModal({id:"",numero:"",obraId:sol.obraId,fornecedorId:"",data:today(),previsao:sol.necessidade||"",
       status:"enviado",origemPagamento:"empresa",referenciaId:itens.find(i=>i.referenciaId)?.referenciaId||"",solicitacaoId:sol.id,itens,obs:`Solicitação ${sol.numero}${sol.observacao?` · ${sol.observacao}`:""}`});
   };
 
@@ -1457,7 +1462,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
       numero: f.numero?.trim() || "",
       obraId: f.obraId || obraAtual,
       fornecedorId: f.fornecedorId,
-      data: f.data || new Date().toISOString().slice(0,10),
+      data: f.data || today(),
       previsao: f.previsao || "",
       status: f.id ? (f.status||"enviado") : (f.status === "rascunho" ? "rascunho" : "enviado"),
       referenciaId:f.referenciaId || "",
@@ -1572,7 +1577,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
     const attempt=receiptAttempt(pedido.id);
     // recebidos: { [itemId]: qtd que chegou AGORA }. R6: a mesma regra do
     // "Chegou" da tela da obra (montarRecebimento).
-    const montado=attempt.command ? null : montarRecebimento(pedido,recebidos,{quando:new Date().toISOString().slice(0,10),novoId:uid,
+    const montado=attempt.command ? null : montarRecebimento(pedido,recebidos,{quando:today(),novoId:uid,
       descricao:`Pedido ${pedido.numero} · ${nomeForn(pedido.fornecedorId)}`});
     if(montado && !montado.ok){
       const item=(pedido.itens||[]).find(i=>i.id===montado.itemId);
@@ -1653,6 +1658,9 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
     if(acao==="enviar")return setEnvioPedido(p);
     if(acao==="aceite")return setAceitePedido({pedido:p,nome:"",data:today(),canal:"whatsapp",previsao:p.previsao||"",obs:""});
     if(acao==="saldo"){setAba("financeiro");setFiltroFinanceiro("pendentes");return;}
+    if(acao==="link"){navigator.clipboard?.writeText(screenLink({tabId:"cmp",obraId:p.obraId,record:{type:"pedido",id:p.id}})).then(()=>showToast?.(`Link do pedido ${p.numero} copiado. Quem abrir precisa ter acesso a Compras e à obra.`),()=>showToast?.("Não foi possível copiar o link neste navegador.","error"));return;}
+    if(acao==="nota")return navigate("fin",{obraId:p.obraId},{action:"new-purchase-invoice",record:{pedidoId:p.id}});
+    if(acao==="repetir"){setPedModal(repetirPedido(p,{hoje:today(),novoId:uid}));return;}
     if(acao==="cancelar")return cancelarPedido(p);
     if(acao==="excluir")return abrirExclusaoCompra(p);
   };
@@ -1711,7 +1719,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
         orcItemId:i.orcItemId||"",orcNivel1Id:i.orcNivel1Id||f.orcNivel1Id||"",
         solicitacaoItemId:i.solicitacaoItemId||""})),
       orcNivel1Id:f.orcNivel1Id||"",
-      data: f.data || new Date().toISOString().slice(0,10),
+      data: f.data || today(),
       propostas: props, solicitacaoId:f.solicitacaoId||"",
     };
     const result = await dispatchCommand(atual=>{
@@ -1798,7 +1806,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
       expectedVersion:decision.version,
       actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
       payload:{quoteId:cot.id,choices:escolhas,justifications:justificativas,orders,
-        date:new Date().toISOString().slice(0,10),forecast:""},
+        date:today(),forecast:""},
     }));
     const versionChanged=Number(result?.status)===409&&/cotação foi alterada|cotação não encontrada ou já encerrada/i.test(result?.reason||"");
     setCotDecisao(current=>current?{...current,busy:false,recovering:Boolean(attempt.command),versionChanged}:current);
@@ -2026,12 +2034,12 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
   },[intent?.sequence]);
   const abrirNovaSolicitacao=()=>setSolModal({obraId:currentUser?.obraId||obraAtual,necessidade:"",prioridade:"normal",referenciaId:basesCompra[0]?.id||"",observacao:"",itens:[]});
   const abasSecundarias=comprasAbas.filter(([id])=>!["solicitacoes","cotacoes","pedidos","financeiro","historico_compras","precos"].includes(id));
-  const [competenciaDre,setCompetenciaDre]=useSessionState("competenciaDre",()=>savedScope?.year!=null&&savedScope?.month!=null?`${savedScope.year}-${String(savedScope.month+1).padStart(2,"0")}`:new Date().toISOString().slice(0,7));
+  const [competenciaDre,setCompetenciaDre]=useSessionState("competenciaDre",()=>savedScope?.year!=null&&savedScope?.month!=null?`${savedScope.year}-${String(savedScope.month+1).padStart(2,"0")}`:today().slice(0,7));
   const escopoDre={obraId:todasObras?"":obraAtual,year:Number(competenciaDre.slice(0,4)),month:Number(competenciaDre.slice(5,7))-1,period:"mes"};
   useRememberWorkflowScope("cmp",escopoDre);
   const escopoFluxo=todasObras?"Todas as obras":obraPorId.get(obraAtual)?.name||"Selecione uma obra";
   const abrirNovoPedido=()=>setPedModal({id:"",numero:"",obraId:obraAtual,fornecedorId:"",
-          data:new Date().toISOString().slice(0,10),previsao:"",status:"enviado",
+          data:today(),previsao:"",status:"enviado",
           origemPagamento:"empresa",pagamentos:[],referenciaId:basesCompra[0]?.id||"",itens:[{id:uid(),materialId:"",qtd:"",precoUnit:"",qtdRecebida:0,orcItemId:"",orcNivel1Id:"",referenciaId:"",fonteRef:"",codigoRef:"",descricaoRef:"",unidadeRef:"",unidadeCompra:"",fatorConversao:1,precoRef:0,dataBaseRef:"",ufRef:""}],obs:""});
   const abrirNovaCotacao=()=>setCotModal({id:"",obraId:obraAtual,orcNivel1Id:"",data:today(),
     itens:[itemVazioCotacao()],propostas:[propostaVaziaCotacao(),propostaVaziaCotacao()]});
@@ -2449,7 +2457,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
                   const telefone = forn?.telefone;
                   const acoes = acoesDoPedido({
                     pedido:p, podeEnviar:podeEnviarPedido, podeExcluir:podeExcluirCompra,
-                    atrasado:!!atrasoDe[p.id], temTelefone:!!telefone, temSaldoEmAberto:saldoPagamentoPedido(p)>.01,
+                    atrasado:!!atrasoDe[p.id], temTelefone:!!telefone, temSaldoEmAberto:saldoPagamentoPedido(p)>.01, podeRepetir:podeProcessar, podeLancarNota:["admin","financeiro"].includes(currentUser?.role)&&podeAcessarAba(currentUser,"fin"),
                   });
                   const obra = obraPorId.get(p.obraId);
                   const hrefs = !telefone ? {} : {

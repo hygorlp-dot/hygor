@@ -28,3 +28,7 @@
   .measurement-percentage__heading label { font-size:var(--arcd-type-control-touch); }
   .measurement-percentage__number { align-self:flex-end; }
 }
+
+/* Evidência do diário de obra sob a etapa: informa e, quando inequívoca, oferece o percentual. */
+.measurement-entry-evidence { display:flex; align-items:center; justify-content:space-between; gap:var(--arcd-space-3); flex-wrap:wrap; padding-block-start:var(--arcd-space-2); border-block-start:var(--arcd-border-width) dashed var(--arcd-border-subtle); }
+.measurement-entry-evidence p { flex:1 1 16rem; margin:0; color:var(--arcd-text-secondary); font-size:var(--arcd-type-caption); }

@@ -3,7 +3,7 @@ import { Alert, AlertDescription } from "../../components/ui/alert";
 import { Button as StandardButton } from "../../components/ui/button.jsx";
 import { Badge, Btn, Ic, Inp, PageHero, Sel } from "../../legacy/ui.jsx";
 import { C } from "../../legacy/palette.js";
-import { uid } from "../../legacy/format.js";
+import { today, uid } from "../../legacy/format.js";
 import { contar } from "../../design-system/copy.js";
 import { EmptyState } from "../../design-system/patterns/FeedbackState.jsx";
 import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
@@ -29,7 +29,7 @@ export function SegurancaObra({data,showToast,currentUser,obraIdFixo="",dispatch
   const atividades=(data.scheduleActivities||[]).filter(item=>String(item.obraId||obraIdFixo)===String(obraIdFixo));
   const aprs=(data.jobRiskAnalyses||[]).filter(item=>item.obraId===obraIdFixo);
   const permits=(data.workPermits||[]).filter(item=>item.obraId===obraIdFixo);
-  const dataHoje=new Date().toISOString().slice(0,10);
+  const dataHoje=today();
   const [apr,setApr]=useState({activityId:"",riscos:"",controles:""});
   const [pt,setPt]=useState({activityId:"",validFrom:dataHoje,validUntil:dataHoje});
   const enviar=async (factory,fallback)=>{

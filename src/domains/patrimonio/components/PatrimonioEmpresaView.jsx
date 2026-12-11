@@ -7,7 +7,7 @@ import {RecordAction} from "../../../design-system/primitives/RecordAction.jsx";
 import {useEffect,useMemo,useState} from "react";
 import { Badge, Btn, Ic, Inp, Modal, PageHero, Sel } from "../../../legacy/ui.jsx";
 import { C } from "../../../legacy/palette.js";
-import { uid } from "../../../legacy/format.js";
+import { today, uid } from "../../../legacy/format.js";
 import {extrairNotaPatrimonioIA,obterDocumentoPatrimonio,subirDocumentoPatrimonio} from "../../../api";
 import {fornecedorPorDocumento,lerXmlNfe} from "../../compras/nfe-xml";
 import {loadPatrimonyPhotos} from "../report-photos.js";
@@ -30,7 +30,7 @@ const durable=descricao=>{
   return /CELULAR|SMARTPHONE|NOTEBOOK|COMPUTADOR|MONITOR|TABLET|IMPRESSORA|ROTEADOR|CAMERA|FURADEIRA|PARAFUSADEIRA|MARTELETE|SERRA|LIXADEIRA|ESMERILHADEIRA|BETONEIRA|COMPRESSOR|GERADOR|BOMBA|MAQUINA|EQUIPAMENTO|FERRAMENTA|CADEIRA|MESA|ARMARIO|AR CONDICIONADO|GELADEIRA|MICROONDAS|VEICULO|CARRO|MOTO/.test(t);
 };
 const vazio=()=>({id:uid(),assetTag:"",name:"",category:"Outros",description:"",manufacturer:"",model:"",serialNumber:"",imei:"",plate:"",
-  acquisitionValue:0,acquisitionDate:new Date().toISOString().slice(0,10),status:"ativo",
+  acquisitionValue:0,acquisitionDate:today(),status:"ativo",
   location:{type:"empresa",label:"Sede",referenceId:""},custodian:{type:"",id:"",name:""},
   invoice:{number:"",series:"",accessKey:"",issueDate:"",supplierName:"",supplierDocument:"",supplierId:"",totalValue:0,itemNumber:0,unitIndex:1,sourceQuantity:1,itemDescription:"",itemValue:0,source:"manual",confidence:0,document:{}},
   photo:{name:"",url:"",path:"",mime:"",size:0},notes:"",version:0});

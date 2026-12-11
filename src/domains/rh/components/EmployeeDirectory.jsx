@@ -29,6 +29,7 @@ const privateDocument=value=>String(value||'').replace(/\D/g,'').length===11?`**
 function Documentation({row}){
   const {documentation}=row;
   return documentation.expired.length?<Badge tone="warning">{contar(documentation.expired.length,'validade vencida','validades vencidas')}</Badge>
+    :documentation.expiring?.length?<Badge tone="warning">{contar(documentation.expiring.length,'validade a vencer','validades a vencer')}</Badge>
     :<span className="employee-directory__secondary">{documentation.recorded?'Sem validades vencidas':'Validades não informadas'}</span>;
 }
 
