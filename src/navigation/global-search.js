@@ -40,15 +40,34 @@ export function buildGlobalSearchIndex(data, tabs) {
   return index;
 }
 
+// Compara sem acento e sem diferenciar maiúsculas: "joao" encontra "João".
+/** @param {string} text */
+const fold = text => String(text).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+// Itens abertos pela busca nesta sessão. Fica só em memória (nomes de registros não
+// vão para o armazenamento do navegador) e é sempre resolvido contra o índice atual,
+// então nunca mostra registro de outra empresa, de outro usuário ou sem permissão.
+/** @type {string[]} */
+let recentKeys = [];
+/** @param {SearchEntry} entry */
+const entryKey = entry => `${entry.tipo}|${entry.rotulo}|${entry.tabId}|${entry.obraId}`;
+/** @param {SearchEntry} entry */
+export const rememberSearchEntry = entry => { recentKeys = [entryKey(entry), ...recentKeys.filter(key => key !== entryKey(entry))].slice(0, 6); };
+/** @param {SearchEntry[]} index @param {string[]} allowedTabs @returns {SearchEntry[]} */
+export const recentSearchEntries = (index, allowedTabs) => recentKeys
+  .map(key => index.find(entry => entryKey(entry) === key))
+  .filter(/** @returns {entry is SearchEntry} */ entry => !!entry && allowedTabs.includes(entry.tabId));
+
 /** @param {SearchEntry[]} index @param {string} term @param {string[]} allowedTabs */
 export function searchGlobalIndex(index, term, allowedTabs) {
   if (!term) return [];
+  const alvo = fold(term);
   return index
     .filter(entry => allowedTabs.includes(entry.tabId))
-    .filter(entry => entry.rotulo.toLowerCase().includes(term) || entry.sub.toLowerCase().includes(term))
+    .filter(entry => fold(entry.rotulo).includes(alvo) || fold(entry.sub).includes(alvo))
     .sort((a, b) => {
-      const aStart = a.rotulo.toLowerCase().startsWith(term) ? 0 : 1;
-      const bStart = b.rotulo.toLowerCase().startsWith(term) ? 0 : 1;
+      const aStart = fold(a.rotulo).startsWith(alvo) ? 0 : 1;
+      const bStart = fold(b.rotulo).startsWith(alvo) ? 0 : 1;
       if (aStart !== bStart) return aStart - bStart;
       if ((a.tipo === "Tela") !== (b.tipo === "Tela")) return a.tipo === "Tela" ? 1 : -1;
       return a.rotulo.localeCompare(b.rotulo);

@@ -71,3 +71,26 @@ it("confere preço do XML contra preço cotado antes do rateio de frete e descon
   expect(divergenciasDoItem({qtd:1,precoUnit:100},{qtd:1,precoUnit:90,precoUnitCotado:100})).toEqual([]);
   expect(divergenciasDoItem({qtd:1,precoUnit:110},{qtd:1,precoUnit:130,precoUnitCotado:100})).toHaveLength(1);
 });
+
+describe("nota digitada: fornecedor vem do pedido escolhido",()=>{
+  const fornecedores=[{id:"f1",nome:"Cimentos Sul",cnpj:"12.345.678/0001-90"}];
+  const pedido={id:"p1",fornecedorId:"f1"};
+  it("preenche fornecedor e documento quando a ficha está vazia",async()=>{
+    const {fornecedorDoPedidoParaNota}=await import("./nfe-xml.js");
+    expect(fornecedorDoPedidoParaNota({fornecedorId:"",fornecedorNome:"",documentoFornecedor:""},pedido,fornecedores))
+      .toEqual({fornecedorId:"f1",fornecedorNome:"Cimentos Sul",documentoFornecedor:"12.345.678/0001-90"});
+  });
+  it("não sobrescreve o que já foi digitado nem inventa fornecedor",async()=>{
+    const {fornecedorDoPedidoParaNota}=await import("./nfe-xml.js");
+    expect(fornecedorDoPedidoParaNota({fornecedorNome:"Outro"},pedido,fornecedores)).toEqual({});
+    expect(fornecedorDoPedidoParaNota({},{id:"p2",fornecedorId:"x"},fornecedores)).toEqual({});
+    expect(fornecedorDoPedidoParaNota({},undefined,fornecedores)).toEqual({});
+  });
+  it("troca o fornecedor que veio do pedido anterior quando o pedido muda",async()=>{
+    const {fornecedorDoPedidoParaNota}=await import("./nfe-xml.js");
+    const todos=[...fornecedores,{id:"f2",nome:"Areal Norte",cnpj:"98.765.432/0001-10"}];
+    const ficha={fornecedorId:"f1",fornecedorNome:"Cimentos Sul",documentoFornecedor:"12.345.678/0001-90"};
+    expect(fornecedorDoPedidoParaNota(ficha,{id:"p2",fornecedorId:"f2"},todos,pedido).fornecedorId).toBe("f2");
+    expect(fornecedorDoPedidoParaNota(ficha,{id:"p2",fornecedorId:"f2"},todos,{id:"p0",fornecedorId:"outro"})).toEqual({});
+  });
+});

@@ -1,3 +1,4 @@
+import { toLocalISODate } from "../ponto/attendance-engine.js";
 const terminal = new Set(["resolvida", "cancelada"]);
 
 const activeConferenceFindings = conference =>
@@ -36,7 +37,7 @@ export const conferenceQualityScore = conference => {
   return Math.max(0, Math.round((10 * (1 - unresolvedWeight / Math.max(1, totalWeight)) - recurrencePenalty) * 10) / 10);
 };
 
-export const filterConferenceFindings = (conference, filters = {}, referenceDate = new Date().toISOString().slice(0, 10)) => {
+export const filterConferenceFindings = (conference, filters = {}, referenceDate = toLocalISODate(new Date())) => {
   const query = String(filters.query || "").trim().toLocaleLowerCase("pt-BR");
   const priority = { critico:0, alto:1, medio:2, baixo:3 };
   return (conference?.pendencias || []).filter(item => {

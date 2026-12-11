@@ -25,6 +25,7 @@ import {
 } from "../../../components/charts/LazyRecharts";
 import { useBreakpoint } from "../../../hooks/useBreakpoint";
 import { Badge, Btn, CampoCNPJ, Ic, Inp, Modal, PageHero, Sel, TabRow } from "../../../legacy/ui.jsx";
+import { CampoCEP } from "../../compras/LegacySupport.jsx";
 import { C } from "../../../legacy/palette.js";
 import { compLabel, fmt, fmtDateFull, today, uid } from "../../../legacy/format.js";
 import { comprimirImagem } from "../../../legacy/files.js";
@@ -61,6 +62,7 @@ import {
 import { enviarArquivoOneDrive } from "../../../api";
 import { ProgressPercentageField } from "../../medicoes/components/ProgressPercentageField.jsx";
 import {formatProgress} from '../../medicoes/progress-presentation.js';
+import {diaryEvidenceByStage} from '../diary-measurement.js';
 
 /**
  * @param {{data: object, update: Function, showToast?: Function, obraIdFixo?: string,
@@ -577,6 +579,13 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
     return mapa;
   }, [data.medicoesTerc, tercSel, medEditId]);
 
+  // Evidência do diário para esta medição: dias e serviços do terceirizado em cada etapa do
+  // contrato, depois da última medição e até a data informada. Só sugere; não preenche sozinho.
+  const evidenciaDiario = useMemo(() => {
+    if(!tercAtual||!medModal)return {};
+    const since=medicoesTercAtual.filter(m=>m.id!==medEditId).map(m=>m.data||m.dataMedicao||"").sort().at(-1)||"";
+    return diaryEvidenceByStage(data,tercAtual,{since,until:medForm.data||""});
+  }, [data.rdos, data.medicoesTerc, tercAtual, medModal, medEditId, medForm.data]);
   const medSignature=editId=>JSON.stringify([tercAtual?.id,tercAtual?.version||0,etapasTerc.map(e=>[e.id,e.valor]),medicoesTercAtual.filter(m=>m.id!==editId).map(m=>[m.id,m.version||0,m.status,(m.itens||[]).map(i=>[i.etapaId,i.pctAcum,i.valor])])]);
   const measurementDraft=useMeasurementDraft({open:medModal,form:medForm,baseSignature:medSignature(medEditId)});
   useHelpTopic('terc',medModal?'terc_rascunho':'terc',medModal?50:-100);
@@ -1995,7 +2004,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
             <Inp label="Responsável" value={form.responsavel} onChange={F("responsavel")} placeholder="Quem atende pela empresa"/>
             <Inp label="Telefone" value={form.phone} onChange={F("phone")} placeholder="(81) 9XXXX-XXXX"/>
             <Inp label="E-mail" value={form.email} onChange={F("email")}/>
-            <Inp label="CEP" value={maskCEP(form.cep)} onChange={v=>F("cep")(soDigitos(v))} placeholder="00000-000"/>
+            <CampoCEP value={maskCEP(form.cep)} onChange={v=>F("cep")(soDigitos(v))} onEncontrado={d=>setForm(f=>({...f,endereco:f.endereco||[d.endereco,d.bairro].filter(Boolean).join(", "),cidade:d.cidade||f.cidade,ufEnd:d.uf||f.ufEnd}))}/>
             <div style={{ gridColumn:"1/-1" }}><Inp label="Endereço" value={form.endereco} onChange={F("endereco")} placeholder="Rua, número, bairro"/></div>
             <Inp label="Cidade" value={form.cidade} onChange={F("cidade")}/>
             <Inp label="UF" value={form.ufEnd} onChange={v=>F("ufEnd")(v.toUpperCase().slice(0,2))} placeholder="PE"/>
@@ -2089,6 +2098,10 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                         <p style={{ fontSize:"var(--arcd-type-caption)", color:"var(--arcd-text-secondary)" }}>{delta>0?"+":""}{formatProgress(delta)} p.p.</p>
                       </div>
                     </div>
+                    {evidenciaDiario[e.id]&&(()=>{const ev=evidenciaDiario[e.id],dias=ev.dias+ev.meios,usar=ev.sugestaoPct!=null&&ev.sugestaoPct>anterior&&String(medForm.pcts?.[e.id]??anterior)!==String(ev.sugestaoPct);return <div className="measurement-entry-evidence" role="note">
+                      <p>Diário de obra aprovado: {contar(dias,"dia","dias")} nesta etapa no período desta medição, o último em {fmtDateFull(ev.ultimaData)}.{ev.servicos.length>0&&<> {ev.servicos.length===1?"Serviço lançado":"Serviços lançados"}: {ev.servicos.map(s=>`${s.descricao} (${formatProgress(s.progressoAte)}%)`).join(" · ")}.</>}{ev.servicos.length>1&&" Há mais de um serviço; informe o percentual da etapa."}{ev.servicos.length===1&&ev.sugestaoPct==null&&(ev.servicos[0].exclusivo?" A etapa já teve outro serviço no histórico; informe o percentual da etapa.":" O serviço também teve equipe própria ou outro terceirizado; o avanço é do serviço inteiro, não só deste contrato.")}{ev.servicos.length===0&&" Nenhum serviço do diário cita este contrato nesses dias."}{ev.sugestaoPct!=null&&ev.sugestaoPct<=anterior&&" O avanço do diário não passa do já medido."}</p>
+                      {usar&&<Btn size="sm" v="ghost" disabled={medLocked} onClick={()=>setMedForm(f=>({...f,pcts:{...f.pcts,[e.id]:String(ev.sugestaoPct)}}))}>Usar {formatProgress(ev.sugestaoPct)}% do diário</Btn>}
+                    </div>;})()}
                   </div>
                 );
               })}

@@ -27,7 +27,7 @@ describe('consulta operacional de Equipes',()=>{
   expect(employeeDirectoryRow({...base,obra:'',workArea:'administrativo'},works,options)).toMatchObject({workLabel:'Administração Central',unassigned:false});
  });
  it('não transforma ausência de validades em documentação completa',()=>{
-  expect(employeeDirectoryRow(base,works,options).documentation).toEqual({expired:[],recorded:0});
+  expect(employeeDirectoryRow(base,works,options).documentation).toEqual({expired:[],expiring:[],recorded:0});
   expect(employeeDirectoryRow({...base,examExpiresAt:'2026-11-01'},works,options).documentation.expired).toHaveLength(1);
  });
  it('restringe remuneração e a pendência financeira aos perfis autorizados',()=>{

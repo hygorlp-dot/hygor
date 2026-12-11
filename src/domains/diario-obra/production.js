@@ -66,10 +66,16 @@ export function validateProduction(data,report,{onlyTaskId}={}){
   return [...new Set(errors)];
 }
 
-export function productionHistory(data,obraId,asOf,budget=productionBudget(data,obraId)){
-  const logs=(data.rdos||[]).filter(log=>log.obraId===obraId&&log.data<=asOf&&log.status!=='cancelado');
+// Fonte única de "diário que vale": concluído, aprovado pelo engenheiro e sem outro diário
+// na mesma data. Usado pela produção e pela evidência da medição de terceiros.
+export function acceptedDiaries(data,obraId,asOf){
+  const logs=(data?.rdos||[]).filter(log=>log.obraId===obraId&&(!asOf||log.data<=asOf)&&log.status!=='cancelado');
   const duplicates=new Set(logs.filter(log=>logs.some(other=>other!==log&&other.data===log.data)).map(log=>log.data));
   const accepted=logs.filter(log=>!duplicates.has(log.data)&&log.status==='concluido'&&log.revisaoEngenheiro?.aprovado).sort((a,b)=>a.data.localeCompare(b.data));
+  return {logs,duplicates,accepted};
+}
+export function productionHistory(data,obraId,asOf,budget=productionBudget(data,obraId)){
+  const {logs,duplicates,accepted}=acceptedDiaries(data,obraId,asOf);
   const pending=logs.filter(log=>!accepted.includes(log)).map(log=>({id:log.id,date:log.data,reason:duplicates.has(log.data)?'Diários duplicados nesta data.':'Diário aguarda conclusão e revisão técnica.'}));
   const services=(budget?.itens||[]).filter(item=>item.tipo!=='titulo').map(item=>{
     const records=accepted.flatMap(log=>(log.servicos||[]).filter(service=>service.budgetItemId===item.id).map(service=>({log,service})));
@@ -93,3 +99,17 @@ export function productionHistory(data,obraId,asOf,budget=productionBudget(data,
   });
   return {services,pending};
 }
+
+// Ao duplicar o diário, só a lista de equipamentos segue para o novo dia, com horas zeradas.
+// Serviços e presenças são fatos do dia (produção e medição) e não podem ser copiados.
+export const carryOverEquipment=report=>(report?.equipamentos||[]).filter(row=>row.equipId).map(row=>({...row,horas:0}));
+
+// O ponto é a fonte da folha; a presença do diário é só registro de obra. Quando os dois
+// existem e discordam, a tela avisa para corrigir na origem. Ponto pendente não compara.
+const DIARY_TO_ATTENDANCE={presente:'P',meio:'M',falta:'F'};
+const ATTENDANCE_LABEL={P:'Presente',M:'Meio período',F:'Falta'};
+export const attendanceDivergences=(report,roster)=>(report?.presencas||[]).flatMap(presence=>{
+  const row=(roster||[]).find(item=>item.employeeId===presence.empId),diary=DIARY_TO_ATTENDANCE[presence.status];
+  if(!row||!diary||!ATTENDANCE_LABEL[row.status]||row.status===diary)return [];
+  return [{employeeId:row.employeeId,name:row.name,diario:ATTENDANCE_LABEL[diary],ponto:ATTENDANCE_LABEL[row.status]}];
+});

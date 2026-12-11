@@ -1,3 +1,4 @@
+import { toLocalISODate } from "../ponto/attendance-engine.js";
 const REAL_ESTATE_SCHEMA_VERSION=1;
 
 export const DEVELOPMENT_STATUSES=Object.freeze([
@@ -63,7 +64,7 @@ export const normalizeRealEstateCommercial=(commercial={})=>({
     ? commercial.funilImobiliario : [...REAL_ESTATE_LEAD_STAGES],
 });
 
-export const releaseExpiredReservations=(commercial,nowDate=new Date().toISOString().slice(0,10))=>{
+export const releaseExpiredReservations=(commercial,nowDate=toLocalISODate(new Date()))=>{
   const normalized=normalizeRealEstateCommercial(commercial);
   const expiredIds=new Set();
   const reservations=normalized.reservasImobiliarias.map(reservation=>{
@@ -102,7 +103,7 @@ export const attachRealEstateDocument=(commercial,{collection,recordId,document}
 };
 
 export const createReservation=({commercial,reservation,id,actor={},now=new Date().toISOString()})=>{
-  const data=releaseExpiredReservations(commercial,now.slice(0,10));
+  const data=releaseExpiredReservations(commercial,toLocalISODate(new Date(now)));
   const unit=data.unidadesImobiliarias.find(item=>item.id===reservation.unidadeId);
   const property=data.imoveisAvulsos.find(item=>item.id===reservation.imovelId);
   if(!unit&&!property)throw new Error("Selecione uma unidade ou imóvel para reservar.");
@@ -116,7 +117,7 @@ export const createReservation=({commercial,reservation,id,actor={},now=new Date
 };
 
 export const createPropertySale=({commercial,sale,id,actor={},now=new Date().toISOString()})=>{
-  const data=releaseExpiredReservations(commercial,now.slice(0,10));
+  const data=releaseExpiredReservations(commercial,toLocalISODate(new Date(now)));
   const unit=data.unidadesImobiliarias.find(item=>item.id===sale.unidadeId);
   const property=data.imoveisAvulsos.find(item=>item.id===sale.imovelId);
   if(!unit&&!property)throw new Error("Selecione a unidade ou imóvel vendido.");

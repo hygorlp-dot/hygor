@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 10/12/2026.
+Revisão do conteúdo: 11/12/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -4643,6 +4643,34 @@ As evidências e as rubricas ficam no histórico do movimento. Uma alteração p
 O registro documental preserva a classificação, as baixas e o DRE.
 
 ## Aparência, botões e navegação
+
+### Usar o diário de obra na medição de terceirizado
+
+Em Terceirizados, ao lançar a medição de um contrato com etapas, cada etapa pode mostrar a nota Diário de obra aprovado: quantos dias o terceirizado trabalhou naquela etapa no período desta medição (depois da medição anterior e até a Data da medição) e quais serviços do diário citam o contrato, com o avanço lançado. Para isso, no Diário de obra, marque a presença do terceirizado, escolha a Etapa do contrato e, em Serviços executados, indique o terceirizado como executor. Só contam diários concluídos e aprovados pelo engenheiro, até a Data da medição. O botão Usar o percentual do diário só aparece quando, em todo o histórico do contrato, a etapa aponta para um único serviço, o terceirizado foi o único executor dele (sem equipe própria e sem outro terceirizado) e o avanço é maior que o já medido; ele apenas preenche o campo da etapa. O avanço do diário é o do serviço inteiro: se outras pessoas também executaram, a tela avisa e você informa a parte deste contrato. Confira o valor antes de salvar: a medição continua passando pela aprovação e nada é lançado sozinho. Com mais de um serviço na mesma etapa, o sistema mostra a evidência e você informa o percentual.
+
+### Minhas tarefas por registro
+
+No Dashboard, em Principais pendências, a lista Minhas tarefas por registro mostra o que está por trás de cada contagem. Selecione uma pendência, como Pedidos ainda não concluídos ou Notas aguardando conferência, para ver cada registro com a obra, a situação e a data; os mais antigos vêm primeiro. Selecione o registro para abrir a tela responsável já na obra dele. Pedidos abrem direto na ficha do pedido, e notas abrem na Conferência fiscal quando o seu perfil pode conferi-las; os demais abrem a tela, onde você localiza o registro. A lista mostra até 20 registros por pendência e só o que o seu perfil pode acessar. Use os botões de área para filtrar. Ponto, qualidade, conciliação, cadastros de equipe e comercial continuam apenas com a contagem.
+
+### Voltar pelo navegador e enviar o link de uma tela
+
+O endereço do navegador acompanha a tela aberta. Use os botões voltar e avançar do navegador para retornar à tela anterior sem sair do sistema; ao recarregar a página, você continua na mesma tela. Para indicar uma tela a um colega, copie o endereço do navegador; em Compras, no menu Mais ações do pedido, use Copiar link do pedido para enviar o endereço que abre a ficha daquele pedido. Quem recebe o link precisa entrar com o próprio acesso e só vê a tela, a obra e o pedido que o perfil dele permite. Com um formulário aberto, o voltar do navegador não troca a tela: salve ou feche o formulário antes. Filtros e buscas da tela não fazem parte do endereço.
+
+### Presença no diário de obra e no ponto
+
+No Diário de obra, em Efetivo e presenças, a situação já lançada no ponto aparece como sugestão. O diário não altera o ponto nem a folha. Se a presença marcada no diário for diferente da do ponto, a tela mostra um aviso com o nome da pessoa e as duas situações: corrija o ponto em Ponto por obra, ou ajuste o diário, para que os dois registros fiquem iguais.
+
+### Atalhos que evitam redigitar
+
+Em Compras, no menu Mais ações do pedido, use Repetir pedido para abrir um pedido novo com a obra, o fornecedor e os itens do pedido escolhido; o formulário abre já nos itens e informa de qual pedido e de que data vieram os preços; confira quantidades, preços e previsão antes de salvar, pois nada é gravado até a confirmação. Lançar nota deste pedido e Repetir pedido ficam juntos, num grupo separado do menu. Em Financeiro, Conferência fiscal, ao escolher o Pedido relacionado numa nota digitada, o Fornecedor e o CNPJ / CPF vêm do pedido quando esses campos estão vazios; o valor e o vencimento continuam sendo os da nota. Quem tem perfil Administrador ou Financeiro também pode usar Lançar nota deste pedido, no menu Mais ações do pedido em Compras: o sistema abre a Conferência fiscal com a obra, o pedido e o fornecedor preenchidos, e a nota só é gravada quando você salvar. No Diário de obra, Duplicar cria um rascunho com os equipamentos do diário copiado, sem horas; serviços e presenças são lançados de novo, porque pertencem a cada dia. No cadastro de cliente e de terceirizado, digite o CEP e saia do campo para preencher o endereço; confira o resultado, e se a consulta falhar preencha à mão. Em Equipes, a coluna Pendências mostra o aviso validade a vencer quando um exame ou treinamento vence nos próximos 30 dias, além das validades já vencidas.
+
+### Buscar e retomar pelo teclado
+
+Use Buscar no ERP no menu lateral ou pressione Ctrl+K (Cmd+K no Mac). Digite parte do nome, com ou sem acento; use as setas e Enter para abrir. Antes de digitar, a lista Abertos recentemente mostra o que você abriu pela busca desde que entrou; ela some ao recarregar a página e só mostra o que seu perfil pode acessar. Escape fecha a busca.
+
+### Avisos do Dashboard
+
+A fila do Dashboard também mostra Licenças vencidas ou a vencer em 30 dias, Aprovações aguardando sua decisão, Materiais abaixo do estoque mínimo, Contas a pagar vencidas ou até 7 dias (a mesma fila de Financeiro, Hoje, sem a folha provisória) e, em Pedidos ainda não concluídos, quantas entregas estão atrasadas. No menu lateral do computador, um número ao lado de Compras, Minhas aprovações, Gestão financeira e Licenciamento mostra quantas solicitações, aprovações, notas a conferir e licenças a vencer esperam por você; um ponto sem número indica apenas que há pendência. Cada aviso aparece apenas para quem tem acesso à tela correspondente; selecione o aviso para abrir essa tela e resolver a pendência lá.
 
 ### Ir para o conteúdo principal
 
