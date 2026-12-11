@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const source = readFileSync(resolve(process.cwd(), "src/LegacyApp.jsx"), "utf8");
+// O painel da obra saiu de LegacyApp.jsx em 11/12/2026 para src/features/obra/ObraDetalhe.jsx; as checagens valem para os dois arquivos.
+const source = ["src/LegacyApp.jsx", "src/features/obra/ObraDetalhe.jsx"]
+  .map(file => readFileSync(resolve(process.cwd(), file), "utf8")).join("\n");
 
 // atualizarDadosObra (dentro de ObraDetalhe) embrulha o `update` global e é
 // passado como prop `update` para as telas internas da obra (Terceiros,

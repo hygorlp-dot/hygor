@@ -4,7 +4,9 @@ import {readFileSync} from "node:fs";
 
 const suporteCompras=readFileSync(`${process.cwd()}/src/domains/compras/LegacySupport.jsx`,"utf8");
 // A tela Financeiro saiu de LegacyApp.jsx em 11/12/2026: as checagens valem para os dois arquivos.
-const legacy=readFileSync(`${process.cwd()}/src/LegacyApp.jsx`,"utf8")+"\n"+readFileSync(`${process.cwd()}/src/features/financeiro/Financeiro.jsx`,"utf8");
+const legacy=readFileSync(`${process.cwd()}/src/LegacyApp.jsx`,"utf8")+"\n"+readFileSync(`${process.cwd()}/src/features/financeiro/Financeiro.jsx`,"utf8")
+  // O painel da obra (chegada de compras) saiu em 11/12/2026 para src/features/obra/ObraDetalhe.jsx.
+  +"\n"+readFileSync(`${process.cwd()}/src/features/obra/ObraDetalhe.jsx`,"utf8");
 const compras=readFileSync(`${process.cwd()}/src/domains/compras/components/ComprasView.jsx`,"utf8");
 const contratosWorkspace=readFileSync(`${process.cwd()}/src/domains/compras/components/PurchaseContractsWorkspace.jsx`,"utf8");
 const recebimento=readFileSync(`${process.cwd()}/src/domains/compras/receipt.js`,"utf8");

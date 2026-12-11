@@ -17,7 +17,9 @@ vi.mock("./components/ui/tabs", () => ({
   Tabs: () => null, TabsList: () => null, TabsTrigger: () => null, TabsContent: () => null,
 }));
 
-const source = readFileSync(resolve(process.cwd(), "src/LegacyApp.jsx"), "utf8");
+// O painel da obra saiu de LegacyApp.jsx em 11/12/2026 para src/features/obra/ObraDetalhe.jsx; as checagens valem para os dois arquivos.
+const source = ["src/LegacyApp.jsx", "src/features/obra/ObraDetalhe.jsx"]
+  .map(file => readFileSync(resolve(process.cwd(), file), "utf8")).join("\n");
 let root, container;
 beforeEach(() => vi.stubGlobal("matchMedia", vi.fn(() => ({matches:false,addEventListener:vi.fn(),removeEventListener:vi.fn()}))));
 afterEach(() => { act(() => root?.unmount()); container?.remove(); vi.unstubAllGlobals(); });
