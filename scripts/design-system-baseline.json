@@ -10,11 +10,11 @@
     },
     "src/LegacyApp.jsx": {
       "literal-spacing": 772,
-      "literal-typography": 246,
-      "native-control": 61,
+      "literal-typography": 232,
+      "native-control": 57,
       "literal-color": 79,
-      "inline-style": 1267,
-      "plural-parenthesis": 87
+      "inline-style": 1209,
+      "plural-parenthesis": 86
     },
     "src/domains/administracao/components/Obsoletos.jsx": {
       "inline-style": 25,
@@ -28,6 +28,11 @@
     "src/domains/obras/components/ObrasCarteira.jsx": {
       "inline-style": 162,
       "plural-parenthesis": 2
+    },
+    "src/features/cadastros/Cadastros.jsx": {
+      "inline-style": 58,
+      "literal-typography": 14,
+      "native-control": 4
     },
     "src/features/fornecedores/RankingFornecedores.jsx": {
       "native-control": 1
