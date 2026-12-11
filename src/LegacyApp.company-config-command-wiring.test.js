@@ -6,7 +6,8 @@ const source = readFileSync(resolve(process.cwd(), "src/LegacyApp.jsx"), "utf8")
 
 describe("persistência transacional da configuração da empresa", () => {
   it("não mantém escritor de config pelo snapshot legado", () => {
-    expect(source).toContain("OPERATIONAL_COMMAND.COMPANY_CONFIG_SAVED");
+    // A tela de Configurações grava por COMPANY_CONFIG_SAVED: coberto por
+    // comportamento em src/features/config/Config.test.jsx.
     expect(source).not.toMatch(/update\s*\(\s*\{[^}]*config\s*:/s);
   });
 });

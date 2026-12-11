@@ -77,7 +77,7 @@
     "src/features/conciliacao/ConciliacaoView.jsx": 1,
     "src/features/pilot/OperationalPilot.jsx": 1,
     "src/features/relatorios/RelatoriosView.jsx": 3,
-    "src/LegacyApp.jsx": 19,
+    "src/LegacyApp.jsx": 17,
     "src/reports/adjustable-tables.js": 2,
     "src/reports/legacy-standard.js": 2
   },

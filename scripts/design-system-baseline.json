@@ -10,10 +10,10 @@
     },
     "src/LegacyApp.jsx": {
       "literal-spacing": 772,
-      "literal-typography": 232,
+      "literal-typography": 225,
       "native-control": 57,
       "literal-color": 79,
-      "inline-style": 1209,
+      "inline-style": 1168,
       "plural-parenthesis": 86
     },
     "src/domains/administracao/components/Obsoletos.jsx": {
@@ -33,6 +33,10 @@
       "inline-style": 58,
       "literal-typography": 14,
       "native-control": 4
+    },
+    "src/features/config/Config.jsx": {
+      "inline-style": 41,
+      "literal-typography": 7
     },
     "src/features/fornecedores/RankingFornecedores.jsx": {
       "native-control": 1
