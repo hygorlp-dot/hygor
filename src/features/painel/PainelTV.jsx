@@ -1,4 +1,5 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazyWithCssRetry as lazy } from "../../lib/lazy-with-css-retry.js";
 import { Maximize, Minimize } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { Btn, Ic, LoadingState } from "../../legacy/ui.jsx";
