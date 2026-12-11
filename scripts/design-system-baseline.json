@@ -9,12 +9,12 @@
       "inline-style": 9
     },
     "src/LegacyApp.jsx": {
-      "literal-spacing": 737,
-      "literal-typography": 193,
-      "native-control": 50,
+      "literal-spacing": 736,
+      "literal-typography": 160,
+      "native-control": 46,
       "literal-color": 62,
-      "inline-style": 1074,
-      "plural-parenthesis": 86
+      "inline-style": 825,
+      "plural-parenthesis": 83
     },
     "src/domains/administracao/components/Obsoletos.jsx": {
       "inline-style": 25,
@@ -37,6 +37,17 @@
     "src/features/config/Config.jsx": {
       "inline-style": 41,
       "literal-typography": 7
+    },
+    "src/features/financeiro/Financeiro.jsx": {
+      "inline-style": 219,
+      "native-control": 4,
+      "literal-typography": 20,
+      "plural-parenthesis": 3,
+      "literal-spacing": 1
+    },
+    "src/features/financeiro/FluxoCaixa.jsx": {
+      "inline-style": 30,
+      "literal-typography": 13
     },
     "src/features/fornecedores/RankingFornecedores.jsx": {
       "native-control": 1
