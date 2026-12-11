@@ -13,8 +13,8 @@
       "literal-typography": 99,
       "native-control": 35,
       "literal-color": 62,
-      "inline-style": 646,
-      "plural-parenthesis": 82
+      "inline-style": 584,
+      "plural-parenthesis": 80
     },
     "src/domains/administracao/components/Obsoletos.jsx": {
       "inline-style": 25,
@@ -599,6 +599,10 @@
       "literal-color": 3,
       "native-control": 4,
       "inline-style": 34
+    },
+    "src/features/ponto/Ponto.jsx": {
+      "inline-style": 62,
+      "plural-parenthesis": 2
     }
   }
 }
