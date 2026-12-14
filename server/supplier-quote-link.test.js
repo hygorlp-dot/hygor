@@ -33,3 +33,12 @@ it.each([
  {precos:{__item:-1}},{precos:{}},{prazoDias:-1},{custoFinal:{frete:0}},{documentos:[{url:"javascript:alert(1)"}]},{documentos:[{url:"https://usuario:senha@example.test/a"}]},{nome:"a"}
 ])("rejeita resposta inválida %j",patch=>{const data=fixture();expect(storeSupplierResponse(data,{quoteId:"q",proposalId:"p",responseId:"r",scope:quoteResponseScope(data.cotacoes[0]),body:{...body,...patch}}).ok).toBe(false)});
 it("resposta rejeitada não pode ser alterada por reenvio do mesmo código",()=>{const data=review(respond(fixture()).data,"rejeitada").data;const again=storeSupplierResponse(data,{quoteId:"q",proposalId:"p",responseId:"r",scope:quoteResponseScope(data.cotacoes[0]),body:{...body,precos:{__item:1}}});expect(again.idempotent).toBe(true);expect(again.data.cotacoes[0].respostasFornecedor[0].offer.precoUnit).toBe(12)});
+it("fornecedor convidado (sem preço) recebe link próprio e não vê nem expõe os demais",()=>{
+ const data=fixture();data.cotacoes[0]={...data.cotacoes[0],propostas:[],convidados:[{id:"p",fornecedorId:"f"},{id:"p2",fornecedorId:"secret"}]};
+ const issued=issueQuoteLink({key,quote:data.cotacoes[0],proposalId:"p",company:"a",now});
+ const claims=verifyQuoteLink({key,token:issued.token,company:"a",now}),access=quoteLinkAccess(data,claims);
+ expect(access.proposal).toEqual({id:"p",fornecedorId:"f"});
+ expect(JSON.stringify(publicQuoteView(data,access))).not.toContain("Concorrente secreto");
+ expect(()=>issueQuoteLink({key,quote:data.cotacoes[0],proposalId:"inexistente",company:"a",now})).toThrow();
+ data.cotacoes[0].convidados[0].fornecedorId="secret";expect(quoteLinkAccess(data,claims)).toBeNull();
+});

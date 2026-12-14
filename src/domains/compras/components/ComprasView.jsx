@@ -91,6 +91,7 @@ import { conferenciaPagamentoPedido } from "../payment-conference";
 import { movementOfOrder } from "../purchase-cancellation-command";
 import { alertasOrcamentoDoPedido, segmentosBarraOrcamento } from "../budget-tracking";
 import { contratosDisponiveis, saldoItemContrato } from "../supply-contracts";
+import { participantesDaCotacao } from "../supplier-quote-response";
 import PurchaseContractsWorkspace from "./PurchaseContractsWorkspace";
 import { atrasoDoItem } from "../delivery-schedule";
 import { linhaAtrasada, mensagemCobrancaFornecedor } from "../queue-groups";
@@ -643,7 +644,8 @@ const itemVazioCotacao=()=>({id:uid(),materialId:"",qtd:"",unidadeRef:"UN",unida
 const formularioDaCotacao=cot=>{
   const itens=itensDaCotacao(cot);
   return {...cot,itens:itens.map(i=>({...i,qtd:String(i.qtd??"")})),
-    propostas:(cot.propostas||[]).map(p=>({...p,documentos:p.documentos||[],
+    // Convidados (ainda sem preço) voltam ao formulário como colunas vazias, para não se perderem ao editar.
+    propostas:[...(cot.propostas||[]),...(cot.convidados||[]).map(c=>({...propostaVaziaCotacao(),...c}))].map(p=>({...p,documentos:p.documentos||[],
       precos:Object.fromEntries(itens.map(i=>[i.id,precoDaProposta(cot,p,i.id)||""]))}))};
 };
 
@@ -680,7 +682,7 @@ function ModalCotacao({ form, setForm, onSave, fornecedores, materiais, linhasOr
         <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr)",gap:"var(--arcd-space-3)"}}>
           <Sel label="Etapa de 1º nível do orçamento" value={form.orcNivel1Id||""} onChange={v=>setForm(f=>({...f,orcNivel1Id:v,itens:f.itens.map(i=>({...i,orcNivel1Id:i.orcNivel1Id||v}))}))} options={[{v:"",l:linhasOrc.length?"Selecione a etapa principal":"Nenhuma etapa disponível"},...linhasOrc.map(l=>({v:l.id,l:`${l.descricao} · ${fmt(l.orcado)}`}))]}/>
         </div>
-        <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Informe o preço unitário de cada fornecedor por item (mínimo 2 fornecedores). O menor preço de cada linha aparece em verde.</p>
+        <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Escolha ao menos 2 fornecedores e informe o preço unitário de cada um por item. Ainda não tem os preços? Deixe em branco, salve e gere o link para o fornecedor responder; o preço entra no mapa quando você aceitar a resposta. O menor preço de cada linha aparece em verde.</p>
         {isMobile&&<p>Deslize a tabela para ver os outros fornecedores.</p>}
         <div className="purchase-table-scroll" role="region" aria-label="Propostas por fornecedor" tabIndex={0}
           style={{border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)"}}>
@@ -1695,13 +1697,13 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
     if(!itens.length||itens.some(i=>!i.materialId)){showToast("Selecione o insumo de cada item.","error");return;}
     if(itens.some(i=>!(i.qtd>0))){showToast("Informe a quantidade de cada item.","error");return;}
     const props=(f.propostas||[])
-      .filter(p=>p.fornecedorId&&itens.some(i=>Number(p.precos?.[i.id])>0))
+      .filter(p=>p.fornecedorId)
       .map(p=>({id:p.id||uid(),fornecedorId:p.fornecedorId,prazoDias:p.prazoDias==null||p.prazoDias===""?null:Number(p.prazoDias),obs:p.obs||"",
         ...Object.fromEntries(Object.keys(ORDER_TERM_FIELDS).map(key=>[key,p[key]||""])),
         documentos:Array.isArray(p.documentos)?p.documentos:[],
         ...(p.custoFinal?{custoFinal:p.custoFinal}:{}),condicoesPagamento:p.condicoesPagamento||"",
         precos:Object.fromEntries(itens.filter(i=>Number(p.precos?.[i.id])>0).map(i=>[i.id,Number(p.precos[i.id])]))}));
-    if (props.length < 2) { showToast("Uma cotação precisa de ao menos 2 propostas.", "error"); return; }
+    if (props.length < 2) { showToast("Escolha ao menos 2 fornecedores. O preço pode ficar em branco para quem vai responder pelo link.", "error"); return; }
     if (!dispatchCommand) { showToast("Salvar a cotação exige conexão com o servidor.", "error"); return; }
     const quote = {
       id: f.id || uid(), obraId: f.obraId || obraAtual,
@@ -2680,7 +2682,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
               const sol=solicitacaoPorId.get(c.solicitacaoId),expandida=cotacaoExpandida===c.id;
               const codigo=c.numero||`CT-${String(cotacoes.indexOf(c)+1).padStart(4,"0")}`;
               const prioridade=sol?.prioridade||"normal";
-              const rotuloCotacao=c.status==="cancelada"?"Cancelada":c.status==="decidida"?"Decisão concluída":(c.respostasFornecedor||[]).some(r=>r.status==="pendente")?"Revisar resposta":Object.keys(decisoesDaCotacao(c)).length&&pendentes?"Decisão parcial":ord.length?"Em decisão":"Sem propostas";
+              const rotuloCotacao=c.status==="cancelada"?"Cancelada":c.status==="decidida"?"Decisão concluída":(c.respostasFornecedor||[]).some(r=>r.status==="pendente")?"Revisar resposta":!ord.length&&(c.convidados||[]).length?"Aguardando preços":Object.keys(decisoesDaCotacao(c)).length&&pendentes?"Decisão parcial":ord.length?"Em decisão":"Sem propostas";
               return <div id={`purchase-record-${c.id}`} tabIndex={-1} data-purchase-highlight={registroFoco===c.id} key={c.id} style={{borderTop:index?"var(--arcd-border-width) solid var(--arcd-border-default)":"none"}}>
                 <div className="purchase-quote-row" style={{display:"grid",gridTemplateColumns:isDesktop?"90px minmax(220px,1.5fr) 100px 115px 105px 100px 132px":"1fr auto",gap:"var(--arcd-space-2)",width:"100%",alignItems:"center",padding:isDesktop?"var(--arcd-space-3)":"var(--arcd-space-3)",border:0,background:expandida?"color-mix(in srgb, var(--arcd-action-primary) 2%, transparent)":"transparent",textAlign:"left"}}>
                   {isDesktop&&<b style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-action-primary)"}}>{codigo}</b>}
@@ -2689,7 +2691,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
                     <span>{multi?`${mapa.linhas.length-pendentes} de ${contar(mapa.linhas.length,"decidido","decididos")}`:`${Number(c.qtd||0).toLocaleString("pt-BR")} ${unidMat(c.materialId)}`}{sol?.numero?` · ${sol.numero}`:""}{!isDesktop?` · ${codigo}`:""}</span>
                     <span>{expandida?"Recolher análise":"Comparar propostas"}</span>
                   </Button>
-                  {isDesktop&&<span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>{ord.length}</span>}
+                  {isDesktop&&<span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>{participantesDaCotacao(c).length}</span>}
                   {isDesktop&&<span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{fmtDate(sol?.necessidade||c.data)}</span>}
                   {isDesktop&&<Badge color={c.status==="decidida"?C.green:C.blue}>{rotuloCotacao}</Badge>}
                   {isDesktop&&<span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:prioridade==="urgente"?"var(--arcd-danger-text)":"var(--arcd-warning-text)"}}>{prioridade==="urgente"?"Alta":"Média"}</span>}
