@@ -206,7 +206,7 @@ import GestaoAVistaObras, {WORK_SCORE_SEARCH_ID} from "./domains/dashboard/compo
 import { applyAttendanceServerResult } from "./domains/ponto/attendance-mutations";
 import { createAttendanceCommandQueue } from "./domains/ponto/attendance-command-queue";
 import { ATTENDANCE_STATUSES } from "./domains/ponto/attendance-status";
-import { getObraAttendanceSummary } from "./domains/ponto/attendance-engine";
+import { getObraAttendanceSummary, toLocalISODate } from "./domains/ponto/attendance-engine";
 // DISMISSAL_TO_RESCISSION_TYPE/RESCISSION_TYPE_TO_DISMISSAL,
 // employeeLifecycleStatus, isRescissionActive, isAdvanceActive e
 // buildAdvanceInstallments moveram com Equipe/Rescisao para
@@ -842,13 +842,20 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
       t => !(data.pagsTerceiros||[]).some(p=>p.tercId===t.id&&p.date>=ws&&p.date<=fri)
     );
   })() : false;
-  const compraPending=data?(data.solicitacoesCompra||[]).some(s=>s.status==="enviada"&&(!currentUser?.obraId||s.obraId===currentUser.obraId)):false;
-  const aprovacaoPendente = data ? (data.instanciasAprovacao||[]).some(i =>
+  const compraPending=data?(data.solicitacoesCompra||[]).filter(s=>s.status==="enviada"&&(!currentUser?.obraId||s.obraId===currentUser.obraId)).length:0;
+  const aprovacaoPendente = data ? (data.instanciasAprovacao||[]).filter(i =>
     i?.status==="em_andamento" && i.snapshotPolitica && i.snapshotPolitica.etapas.some((etapa,idx) => {
       const resultado = i.resultadosEtapas?.[idx];
       return resultado?.status==="em_andamento" && (resultado.aprovadoresElegiveis||[]).some(u=>u.id===currentUser?.id);
     })
-  ) : false;
+  ).length : 0;
+  // Contagens baratas (sem razão financeiro) para o número ao lado da tela no menu.
+  const notasAConferir=data?(data.notasFiscais||[]).filter(n=>n.status==="recebida"&&(!currentUser?.obraId||n.obraId===currentUser.obraId)).length:0;
+  const licencasAVencer=data?(()=>{
+    const limite=new Date();limite.setDate(limite.getDate()+30);const ate=toLocalISODate(limite);
+    const ativas=new Set((data.obras||[]).filter(o=>o.status!=="done"&&(!currentUser?.obraId||o.id===currentUser.obraId)).map(o=>o.id));
+    return (data.licencas||[]).filter(l=>l.validade&&l.validade<=ate&&ativas.has(l.obraId)).length;
+  })():0;
   const comercialPending=data?(()=>{
     const com=data.comercial||{},now=Date.now();
     const lead=(com.leads||[]).some(l=>!["perdido","arquivado","transferido"].includes(l.etapa)&&(!l.responsavelId||!l.proximaAtividadeEm));
@@ -860,9 +867,9 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
 
   // Badges por grupo
   const groupBadge = {
-    eng_grp: null,
+    eng_grp: allowedTabs.includes("licenca")&&licencasAVencer ? "!" : null,
     rh_grp: (allowedTabs.includes("ponto")&&pontoPending)||(allowedTabs.includes("terc")&&tercPending) ? "!" : null,
-    fin_grp:   null,
+    fin_grp:   allowedTabs.includes("fin")&&notasAConferir ? "!" : null,
     compras_grp: compraPending ? "!" : null,
     com_grp: comercialPending ? "!" : null,
     equip_grp: null,
@@ -877,6 +884,8 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
     cmp:   compraPending || null,
     com_dash: comercialPending || null,
     aprov_pend: aprovacaoPendente || null,
+    fin: notasAConferir || null,
+    licenca: licencasAVencer || null,
   };
 
   // Sair e trocar usuário agora fazem a mesma coisa por baixo: limpam o PIN da

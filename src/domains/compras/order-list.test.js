@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  acoesDoPedido, contarPedidosPorStatus, FILTROS_PEDIDOS_VAZIOS, filtrarPedidos, filtrosPedidosAtivos,
+  acoesDoPedido, contarPedidosPorStatus, FILTROS_PEDIDOS_VAZIOS, filtrarPedidos, filtrosPedidosAtivos, repetirPedido,
 } from "./order-list.js";
 
 const item = (qtd, qtdRecebida = 0) => ({ id: `i-${qtd}-${qtdRecebida}`, materialId: "m", qtd, qtdRecebida });
@@ -92,5 +92,34 @@ describe("filtros da lista de pedidos (R4)", () => {
     expect(filtrosPedidosAtivos(FILTROS_PEDIDOS_VAZIOS)).toBe(false);
     expect(filtrosPedidosAtivos({ ...FILTROS_PEDIDOS_VAZIOS, atrasados: true })).toBe(true);
     expect(filtrosPedidosAtivos({ ...FILTROS_PEDIDOS_VAZIOS, status: "recebido" })).toBe(true);
+  });
+});
+
+describe("repetir pedido", () => {
+  const original = pedido("rec", "enviado", {
+    envios: [{ id: "e" }], aceiteFornecedor: { nome: "Ana" }, pagamentos: [{ id: "pg", valor: 50 }], previsao: "2026-11-01",
+    itens: [{ id: "i1", materialId: "m", qtd: 10, precoUnit: 5, qtdRecebida: 10, solicitacaoItemId: "s1", orcItemId: "o1", contratoId: "c1", contratoItemId: "ci1" }],
+  });
+
+  it("oferece a ação só a quem pode processar compras, inclusive em pedido recebido", () => {
+    expect(acoesDoPedido({ pedido: original }).comuns.map(a => a.id)).not.toContain("repetir");
+    expect(acoesDoPedido({ pedido: original, podeRepetir: true }).comuns.map(a => a.id)).toContain("repetir");
+  });
+
+  it("oferece lançar a nota só a quem pode, e nunca em pedido cancelado", () => {
+    expect(acoesDoPedido({ pedido: original }).comuns.map(a => a.id)).not.toContain("nota");
+    expect(acoesDoPedido({ pedido: original, podeLancarNota: true }).comuns.map(a => a.id)).toContain("nota");
+    expect(acoesDoPedido({ pedido: pedido("c", "cancelado"), podeLancarNota: true }).comuns.map(a => a.id)).not.toContain("nota");
+  });
+
+  it("abre um pedido novo com os itens, sem recebimento, vínculo de solicitação, envio ou pagamento", () => {
+    let n = 0;
+    const novo = repetirPedido(original, { hoje: "2026-12-11", novoId: () => `n${++n}` });
+    expect(novo).toMatchObject({ id: "", numero: "", obraId: "a", fornecedorId: "f1", data: "2026-12-11", previsao: "", pagamentos: [], repetidoDe: { numero: "PC-rec", data: "" } });
+    expect(novo.envios).toBeUndefined();
+    expect(novo.aceiteFornecedor).toBeUndefined();
+    expect(novo.itens).toHaveLength(1);
+    expect(novo.itens[0]).toMatchObject({ id: "n1", materialId: "m", qtd: "10", precoUnit: "5", qtdRecebida: 0, orcItemId: "o1", contratoId: "c1", contratoItemId: "ci1" });
+    expect(novo.itens[0].solicitacaoItemId).toBeUndefined();
   });
 });

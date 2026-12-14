@@ -1,3 +1,4 @@
+import { contar } from "../../design-system/copy.js";
 import { SidebarResize } from "../../design-system/patterns/SidebarResize.jsx";
 import { ROLES, TAB_META } from "../../domains/administracao/LegacySettings.jsx";
 import { BrandMark } from "./BrandMark.jsx";
@@ -134,7 +135,9 @@ export function DesktopSidebar({
                       >
                         <Ic n={meta.icon} s={13}/>
                         <span>{meta.label}</span>
-                        {temPend && <span className="nav-dot"/>}
+                        {temPend && (typeof temPend==="number"
+                          ? <span className="nav-pending-count" role="img" aria-label={contar(temPend,"pendência","pendências")} data-count={temPend>99?"99+":temPend}/>
+                          : <span className="nav-dot"/>)}
                       </button>
                     );
                   })}

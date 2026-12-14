@@ -248,6 +248,19 @@ input:focus,select:focus,textarea:focus{
   background:var(--arcd-danger-text);
 }
 
+/* Pendência com quantidade: par de tokens de alerta, legível nos temas claros e no Noite.
+   O número vem por CSS (data-count) para não entrar no texto do item do menu. */
+.nav-pending-count::after{ content:attr(data-count); }
+.nav-pending-count{
+  margin-left:auto; flex-shrink:0;
+  min-width:var(--arcd-space-4); padding:0 var(--arcd-space-1);
+  border-radius:var(--arcd-radius-pill);
+  background:var(--arcd-danger-surface); color:var(--arcd-danger-text);
+  border:var(--arcd-border-width) solid var(--arcd-danger-border);
+  font-size:var(--arcd-type-caption); font-weight:var(--arcd-font-weight-semibold);
+  line-height:var(--arcd-space-4); text-align:center;
+}
+
 /* Quem prefere menos movimento não leva movimento nenhum */
 @media (prefers-reduced-motion: reduce){
   .nav-grp-hd, .nav-chev, .nav-item, .nav-item::before{ transition:none }

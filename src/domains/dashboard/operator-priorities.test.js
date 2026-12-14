@@ -41,6 +41,13 @@ describe("fila completa do administrador", () => {
     solicitacoesCompra: [{ obraId: "a", status: "enviada", prioridade: "urgente", necessidade: "2026-11-20" }, { status: "rascunho" }],
     pedidos: [{ obraId: "b", status: "parcial", previsao: "2026-11-01" }, { status: "recebido" }],
     transacoes: [{ status: "pendente" }, { status: "conciliada" }],
+    licencas: [{ obraId: "a", validade: "2026-11-01" }, { obraId: "b", validade: "2026-12-20" }, { obraId: "a", validade: "2027-06-01" }, { obraId: "b", validade: "" }],
+    instanciasAprovacao: [
+      { status: "em_andamento", snapshotPolitica: { etapas: [{}] }, resultadosEtapas: [{ status: "em_andamento", aprovadoresElegiveis: [{ id: "adm" }] }] },
+      { status: "em_andamento", snapshotPolitica: { etapas: [{}] }, resultadosEtapas: [{ status: "em_andamento", aprovadoresElegiveis: [{ id: "outro" }] }] },
+    ],
+    materiais: [{ id: "m1", estoqueMin: 10 }],
+    movEstoque: [{ obraId: "a", materialId: "m1", tipo: "entrada", qtd: 4 }],
     notasFiscais: [{ obraId: "a", status: "recebida", divergencias: ["qtd"] }],
     medicoes: [{ obraId: "a", valorPrevisto: 1000, dataVencimento: "2026-11-01" }, { obraId: "b", valorPrevisto: 500, dataVencimento: "2026-12-31" }],
     comercial: {
@@ -57,7 +64,10 @@ describe("fila completa do administrador", () => {
     expect(byId.qualidade).toMatchObject({ quantidade: 1, severidade: 3 });
     expect(byId.patologias).toMatchObject({ quantidade: 1, severidade: 3 });
     expect(byId.solicitacoes).toMatchObject({ quantidade: 1, severidade: 3, detalhe: expect.stringContaining("1 urgente") });
-    expect(byId.pedidos).toMatchObject({ quantidade: 1, severidade: 2 });
+    expect(byId.pedidos).toMatchObject({ quantidade: 1, severidade: 3, detalhe: expect.stringContaining("1 entrega atrasada") });
+    expect(byId.licencas).toMatchObject({ quantidade: 2, severidade: 3, detalhe: "1 licença vencida" });
+    expect(byId.aprovacoes).toMatchObject({ quantidade: 1, severidade: 3, tab: "aprov_pend" });
+    expect(byId["estoque-minimo"]).toMatchObject({ quantidade: 1, tab: "est" });
     expect(byId.conciliacao).toMatchObject({ quantidade: 1, severidade: 2 });
     expect(byId.fiscal).toMatchObject({ quantidade: 1, severidade: 3 });
     expect(byId.medicoes).toMatchObject({ quantidade: 1, severidade: 3 });
@@ -75,5 +85,41 @@ describe("fila completa do administrador", () => {
   it("financeiro vê Financeiro e Compras, sem Engenharia, RH ou Comercial", () => {
     const fin = new Set(construirFilaOperador(full, { id: "f", role: "financeiro" }, colors, date).map(item => item.setor));
     expect(fin).toEqual(new Set(["Financeiro", "Compras"]));
+  });
+
+  it("mostra a quem acessa o Financeiro os títulos a pagar vencidos e dos próximos 7 dias", () => {
+    const nota = (id, vencimento, valor) => ({ id, obraId: "a", numero: id, status: "aprovada", fornecedorId: "f", valorBruto: valor, valorLiquido: valor, emissao: "2026-10-20", vencimento, pagamentos: [], rateios: [] });
+    const base = { obras: data.obras, fornecedores: [{ id: "f", nome: "Fornecedor" }], notasFiscais: [nota("n1", "2026-11-01", 1000), nota("n2", "2026-11-28", 500), nota("n3", "2027-02-01", 700)] };
+    const item = construirFilaOperador(base, { id: "f", role: "financeiro" }, colors, date).find(row => row.id === "a-pagar");
+    expect(item).toMatchObject({ quantidade: 2, severidade: 3, tab: "fin", date: "2026-11-01" });
+    expect(item.detalhe).toContain("1 título vencido");
+    expect(item.detalhe).toContain("1.500,00");
+    expect(construirFilaOperador(base, { id: "e", role: "engenheiro" }, colors, date).some(row => row.id === "a-pagar")).toBe(false);
+  });
+
+  it("lista os registros de cada pendência, do mais antigo ao mais novo, com o caminho para abrir", () => {
+    const base = {
+      obras: data.obras,
+      pedidos: [
+        { id: "p2", numero: "PC-2", obraId: "a", status: "enviado", previsao: "2026-12-05" },
+        { id: "p1", numero: "PC-1", obraId: "b", status: "parcial", previsao: "2026-11-10" },
+        { id: "p0", numero: "PC-0", obraId: "a", status: "recebido" },
+      ],
+      notasFiscais: [{ id: "n1", numero: "55", obraId: "a", status: "recebida", fornecedorNome: "Cimentos Sul", divergencias: ["qtd"] }],
+      licencas: [{ obraId: "a", validade: "2026-11-01" }],
+    };
+    const fila = Object.fromEntries(construirFilaOperador(base, { id: "adm", role: "admin" }, colors, date).map(item => [item.id, item]));
+    expect(fila.pedidos.registros.map(r => r.rotulo)).toEqual(["Pedido PC-1", "Pedido PC-2"]);
+    expect(fila.pedidos.registros[0]).toMatchObject({ detalhe: "Entrega atrasada · Obra Beta", data: "2026-11-10", obraId: "b", abrir: { action: "open-order", record: { pedidoId: "p1" } } });
+    expect(fila.pedidos.registros[1].detalhe).toBe("Aguardando entrega · Obra Alfa");
+    expect(fila.fiscal.registros[0]).toMatchObject({ rotulo: "Nota 55", detalhe: "Com divergência · Cimentos Sul", abrir: { action: "review-purchase-invoice", record: { invoiceId: "n1" } } });
+    expect(fila.licencas.registros[0]).toMatchObject({ rotulo: "Obra Alfa", detalhe: "Licença vencida", data: "2026-11-01" });
+  });
+
+  it("limita a 20 registros por pendência sem alterar a contagem", () => {
+    const pedidos = Array.from({ length: 25 }, (_, n) => ({ id: `p${n}`, numero: `PC-${n}`, obraId: "a", status: "enviado", previsao: "2026-12-30" }));
+    const item = construirFilaOperador({ obras: data.obras, pedidos }, { id: "adm", role: "admin" }, colors, date).find(row => row.id === "pedidos");
+    expect(item.quantidade).toBe(25);
+    expect(item.registros).toHaveLength(20);
   });
 });
