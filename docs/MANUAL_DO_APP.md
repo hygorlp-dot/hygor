@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 10/12/2026.
+Revisão do conteúdo: 14/12/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -4643,6 +4643,10 @@ As evidências e as rubricas ficam no histórico do movimento. Uma alteração p
 O registro documental preserva a classificação, as baixas e o DRE.
 
 ## Aparência, botões e navegação
+
+### Avisos que ajudam a comprar melhor
+
+Em Compras, ao preencher o preço de um item do pedido, o aviso Há contrato vigente mais barato aparece quando existe contrato de fornecimento em vigor, com saldo, para o mesmo insumo e a mesma unidade por um preço menor. Ele mostra o número do contrato, o fornecedor, o preço acordado, o saldo e quanto o item está pagando a mais. O aviso não impede salvar: use o contrato quando for do mesmo fornecedor, ou confira se vale trocar de fornecedor. Na Decisão do mapa de cotação, o Resumo das propostas diz em frases quem tem o menor preço em cada item, quanto custa comprar tudo de um só fornecedor, quanto se economiza dividindo e os prazos de entrega. O resumo usa os mesmos valores da tabela e não escolhe por você; confira os itens antes de Gerar pedidos.
 
 ### Ir para o conteúdo principal
 

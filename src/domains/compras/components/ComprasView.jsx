@@ -90,7 +90,7 @@ import { WorkspaceFilters } from "../../../design-system/patterns/WorkspaceNavig
 import { conferenciaPagamentoPedido } from "../payment-conference";
 import { movementOfOrder } from "../purchase-cancellation-command";
 import { alertasOrcamentoDoPedido, segmentosBarraOrcamento } from "../budget-tracking";
-import { contratosDisponiveis, saldoItemContrato } from "../supply-contracts";
+import { contratoMaisBarato, contratosDisponiveis, saldoItemContrato } from "../supply-contracts";
 import PurchaseContractsWorkspace from "./PurchaseContractsWorkspace";
 import { atrasoDoItem } from "../delivery-schedule";
 import { linhaAtrasada, mensagemCobrancaFornecedor } from "../queue-groups";
@@ -103,7 +103,7 @@ import { montarRecebimento } from "../receipt";
 import { avaliacoesFornecedores, textoNotaFornecedor } from "../supplier-rating";
 import {
   avaliarEscolhasCotacao, cotacaoMultiItens, decisoesDaCotacao, escolhaPrecisaJustificativa,
-  itensDaCotacao, itensPendentesDaCotacao, mapaDaCotacao, precoDaProposta, sugestaoDeEscolhas,
+  itensDaCotacao, itensPendentesDaCotacao, mapaDaCotacao, precoDaProposta, resumoDaCotacao, sugestaoDeEscolhas,
 } from "../quote-map";
 import {
   assuntoEmailPedido, documentoPedidoHtml, linkEmailPedido, mensagemPedidoFornecedor,
@@ -543,6 +543,9 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
                     </p>
                   ) : null;
                 })()}
+                {data&&(()=>{const c=contratoMaisBarato(data,{item:it,obraId:form.obraId,dataPedido:form.data,pedidoId:form.id});if(!c)return null;
+                  const mesmo=String(c.contrato.fornecedorId)===String(form.fornecedorId||""),dono=fornecedores.find(f=>f.id===c.contrato.fornecedorId)?.nome;
+                  return <p role="status" className="purchase-contract-hint">Há contrato vigente mais barato: {c.contrato.numero}{mesmo?" deste fornecedor":dono?` de ${dono}`:""} tem este insumo a {fmt(c.precoUnit)}/{c.unidade}, com saldo de {c.saldo.toLocaleString("pt-BR")} {c.unidade}. Este item paga {fmt(c.diferencaUnit)} a mais por {c.unidade}.{mesmo?" Use o contrato na lista acima.":""}</p>;})()}
               </div>
               <div style={{display:"flex",alignItems:"flex-end"}}>
                 <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",paddingBottom:"var(--arcd-space-2)"}}>
@@ -2842,6 +2845,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
           {recovering?<p role="status">Aguardando confirmação dos pedidos. Use Conferir envio anterior ou Retomar trabalho salvo.</p>
             :outdated?<p role="alert">A cotação mudou. Feche a revisão e confira a cotação atual antes de gerar pedidos.</p>
             :<p>Confira fornecedor, prazo e valor de cada item. Itens sem escolha ficam pendentes.</p>}
+          {!recovering&&!outdated&&(()=>{const frases=resumoDaCotacao(cot,nomeForn);return frases.length>0&&<ul className="purchase-quote-summary" aria-label="Resumo das propostas">{frases.map(frase=><li key={frase}>{frase}</li>)}</ul>;})()}
           <fieldset className="quote-decision-items" disabled={Boolean(busy||recovering||outdated)}>
           {pendentesCot.map(l=>{const sel=escolhas[l.item.id]||"",exige=sel&&escolhaPrecisaJustificativa(l,sel);return <div key={l.item.id} className="quote-decision-item">
             <p className="brk" style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{nomeMat(l.item.materialId)} · {l.qtd.toLocaleString("pt-BR")} {purchaseUnitOf(l.item)}</p>

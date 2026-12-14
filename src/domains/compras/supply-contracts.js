@@ -5,7 +5,7 @@
 // pediram por aquele item do contrato. Cancelar o pedido devolve o saldo sem
 // passo extra, e o rascunho só consome o saldo quando é enviado.
 import { pedidoVivo } from "./purchase-position.js";
-import { hasValidUnitConversion, purchaseUnitOf } from "./unit-conversion.js";
+import { conversionFactorOf, hasValidUnitConversion, purchaseUnitOf } from "./unit-conversion.js";
 
 export const SUPPLY_CONTRACT_COMMAND=Object.freeze({
   SUPPLY_CONTRACT_SAVED:"CONTRATO_FORNECIMENTO_SALVO",
@@ -87,6 +87,29 @@ export const validarItensDeContrato=(data,order,current)=>{
     }
   }
   return "";
+};
+
+// Aviso (não bloqueia): o item está sendo comprado fora de contrato por mais do que um
+// contrato de fornecimento vigente cobra pelo mesmo insumo. Só compara bases idênticas
+// (mesmo insumo, mesma unidade de compra e mesma conversão) e só contratos que o pedido
+// poderia usar (vigentes na data, da obra ou de todas, com saldo). Devolve o mais barato.
+export const contratoMaisBarato=(data,{item,obraId,dataPedido,pedidoId=""}={})=>{
+  const preco=Number(item?.precoUnit||0);
+  if(!item?.materialId||item.contratoId||!(preco>0))return null;
+  let melhor=null;
+  for(const contrato of data?.contratosFornecimento||[]){
+    if(!contratoVigente(contrato,dataPedido)||(contrato.obraId&&String(contrato.obraId)!==String(obraId||"")))continue;
+    for(const linha of contrato.itens||[]){
+      const acordado=Number(linha.precoUnit||0);
+      if(String(linha.materialId)!==String(item.materialId)||!hasValidUnitConversion(linha)||!hasValidUnitConversion(item)
+        ||purchaseUnitOf(linha)!==purchaseUnitOf(item)||Math.abs(conversionFactorOf(linha)-conversionFactorOf(item))>EPS
+        ||!(acordado>0)||acordado>=preco-EPS)continue;
+      const saldo=saldoItemContrato(data,contrato,linha.id,{excetoPedidoId:pedidoId});
+      if(saldo<=EPS||(melhor&&melhor.precoUnit<=acordado))continue;
+      melhor={contrato,itemContrato:linha,precoUnit:acordado,saldo,unidade:purchaseUnitOf(linha),diferencaUnit:preco-acordado};
+    }
+  }
+  return melhor;
 };
 
 // Pedido que tem todos os itens em contrato não precisa de cotação.

@@ -4,6 +4,7 @@
 // proposta) são lidas como um mapa de um item só, para a tela e o servidor
 // usarem a mesma regra nos dois formatos.
 
+import { contar } from "../../design-system/copy.js";
 import { custoFinalDaProposta } from "./final-cost.js";
 export const ITEM_COTACAO_LEGADO="__item";
 const EPS=0.000001;
@@ -131,4 +132,36 @@ export const avaliarEscolhasCotacao=(quote,escolhas={},justificativas={})=>{
   return {grupos:lista,economia,decisoes,warnings,
     total:lista.reduce((sum,grupo)=>sum+grupo.total,0),
     restantes:pendentes.length-escolhidos.length};
+};
+
+// Leitura do mapa em frases curtas, para quem decide sem percorrer a tabela. Usa os mesmos
+// números do mapa (custo final, itens ainda pendentes); não escolhe nada sozinho.
+const reais=valor=>Number(valor||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+export const resumoDaCotacao=(quote,nomeFornecedor=()=>"")=>{
+  const linhas=itensPendentesDaCotacao(quote).filter(linha=>linha.ofertas.length);
+  if(!linhas.length)return [];
+  const nome=proposta=>nomeFornecedor(proposta.fornecedorId)||proposta.fornecedorNome||"Fornecedor sem nome";
+  const propostas=new Map(linhas.flatMap(linha=>linha.ofertas.map(oferta=>[oferta.proposta.id,oferta.proposta])));
+  const resumo=[...propostas.values()].map(proposta=>{
+    const ofertas=linhas.map(linha=>linha.ofertas.find(oferta=>oferta.proposta.id===proposta.id));
+    return {proposta,vitorias:linhas.filter(linha=>linha.melhorPropostaId===proposta.id).length,
+      completo:ofertas.every(Boolean),total:ofertas.reduce((soma,oferta)=>soma+(oferta?.total||0),0)};
+  });
+  const frases=[`${contar(linhas.length,"item","itens")} a decidir, com preço de ${contar(resumo.length,"fornecedor","fornecedores")}.`];
+  const vencedores=resumo.filter(r=>r.vitorias).sort((a,b)=>b.vitorias-a.vitorias);
+  frases.push(`Menor preço: ${vencedores.map(r=>`${nome(r.proposta)} em ${contar(r.vitorias,"item","itens")}`).join("; ")}.`);
+  const dividido=linhas.reduce((soma,linha)=>soma+linha.ofertas[0].total,0);
+  const unico=resumo.filter(r=>r.completo).sort((a,b)=>a.total-b.total)[0];
+  if(unico){
+    const diferenca=unico.total-dividido;
+    frases.push(diferenca>0.005
+      ?`Comprar tudo de ${nome(unico.proposta)} custa ${reais(unico.total)}. Dividir pelo menor preço de cada item custa ${reais(dividido)}: ${reais(diferenca)} a menos (${(diferenca/unico.total*100).toLocaleString("pt-BR",{maximumFractionDigits:1})}%), em ${contar(vencedores.length,"pedido","pedidos")}.`
+      :`Comprar tudo de ${nome(unico.proposta)} custa ${reais(unico.total)} e já é a combinação mais barata.`);
+  }else frases.push(`Nenhum fornecedor cotou todos os itens. Pelo menor preço de cada item, o total é ${reais(dividido)}, em ${contar(vencedores.length,"pedido","pedidos")}.`);
+  const semConcorrencia=linhas.filter(linha=>linha.ofertas.length<2).length;
+  if(semConcorrencia)frases.push(`${contar(semConcorrencia,"item tem","itens têm")} só uma proposta e ${semConcorrencia===1?"exige":"exigem"} justificativa.`);
+  const prazos=resumo.filter(r=>Number(r.proposta.prazoDias)>0).sort((a,b)=>Number(a.proposta.prazoDias)-Number(b.proposta.prazoDias));
+  if(prazos.length>1&&Number(prazos[0].proposta.prazoDias)<Number(prazos.at(-1).proposta.prazoDias))
+    frases.push(`Prazo de entrega: ${prazos.map(r=>`${nome(r.proposta)}, ${contar(Number(r.proposta.prazoDias),"dia","dias")}`).join("; ")}.`);
+  return frases;
 };
