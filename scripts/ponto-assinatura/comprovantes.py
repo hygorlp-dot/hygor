@@ -100,7 +100,8 @@ class Cofre:
 
     def consultar(self, company, token, evento=None, antes=None):
         funcionario = self.titular(company,token)
-        if evento:
+        if evento is not None:
+            exigir(isinstance(evento,str) and 1 <= len(evento) <= 100)
             row = self.db.execute('SELECT 1 FROM recibos WHERE company=? AND funcionario=? AND evento=?',(company,funcionario,evento)).fetchone()
             exigir(row is not None)
             return {'arquivo':self.obter(company,evento)}

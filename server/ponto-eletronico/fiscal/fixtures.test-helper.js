@@ -33,7 +33,9 @@ export async function snapshotFixture({ offline = true, withMode = true } = {}) 
     marcacoes: eventos.map((e, i) => ({ eventId: e.event_id, vinculoId: 1, repId: 1, marcadoEm: e.marcado_em_texto, tipo: i % 2 ? "S" : "E", fonte: "O", par: i < 2 ? 1 : 2, horarioCodigo: i === 0 ? "H1" : "" })),
   };
   return { versao: 1, companyId: EMPRESA, completo: true, estabelecimento: { id: ESTAB, nome: empregador.nome, tipo_inscricao: "cnpj", numero_inscricao: empregador.numero, timezone: empregador.timezone },
+    historicoFiscal: { disponivel: true, administrativos: [], transicao: { company_id: EMPRESA, estabelecimento_id: ESTAB,
+      ultimo_nsr_anterior: 0, hash_anterior: "0".repeat(64), batidas_anteriores: 0, legados_anteriores: 0, lacuna_anterior: false } },
     contador: { ultimo_nsr: 4, ultimo_hash_fiscal: fiscalHash }, dispositivos: [{ id: DEVICE, company_id: EMPRESA, estabelecimento_id: ESTAB, ultima_sequencia_local: 4, ultimo_hash_local: localHash }],
     eventos, registros, legados: [], employees: [{ id: "sintetico-1", name: "PESSOA SINTÉTICA PARA TESTE LOCAL" }],
-    config: { rep, historicoAdministrativoCompleto: true, localPrestacao: "LOCAL SINTÉTICO - SEM VÍNCULO COM OBRA REAL", tratamento } };
+    config: { rep, localPrestacao: "LOCAL SINTÉTICO - SEM VÍNCULO COM OBRA REAL", tratamento } };
 }

@@ -1,5 +1,6 @@
 import { exigir, texto, numero, cpf, identificacao, data, periodo, dh, hora, validarDh, inpi, arquivoLinhas, ASSINATURA_EXTERNA, pacoteNaoAssinado } from "./campos.js";
 export const VERSAO_AEJ = "002";
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const field = (v, max, name, optional = false) => texto(v ?? "", max, name, optional);
 const row = values => values.join("|");
 const id = (v, name) => numero(v, 9, name, 1);
@@ -87,7 +88,7 @@ export function gerarAej({ empregador, ptrp, reps, vinculos, horarios, marcacoes
   const [developerType, developerId] = identificacao(ptrp?.desenvolvedor, "desenvolvedorPTRP");
   lines.push(row(["08", field(ptrp.nome, 150, "nomePTRP"), field(ptrp.versao, 8, "versaoPTRP"), developerType, developerId,
     field(ptrp.desenvolvedor.nome, 150, "nomeDesenvolvedor"), field(ptrp.desenvolvedor.email, 50, "email")]));
-  exigir(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ptrp.desenvolvedor.email), "EMAIL_INVALIDO");
+  exigir(EMAIL.test(ptrp.desenvolvedor.email), "EMAIL_INVALIDO");
   const counts = Array.from({ length: 8 }, (_, i) => lines.filter(l => l.startsWith(String(i + 1).padStart(2, "0") + "|")).length);
   lines.push(row(["99", ...counts.map(String)]), ASSINATURA_EXTERNA);
   return pacoteNaoAssinado("AEJ_" + de + "_" + ate + ".txt", arquivoLinhas(lines), { versaoLeiaute: VERSAO_AEJ, contagens: counts });
@@ -99,6 +100,7 @@ export function validarAej(bytes) {
   if (signature !== ASSINATURA_EXTERNA) erros.push("MARCADOR_ASSINATURA_INVALIDO");
   const sizes = { "01": 10, "02": 4, "03": 4, "05": 9, "06": 3, "07": 6, "08": 7 };
   const counts = Array(8).fill(0);
+  const cabecalho = lines[0]?.split("|") || [];
   const reps = new Set(), workers = new Set(), schedules = new Set();
   for (const l of lines) {
     const f = l.split("|"), t = f[0];
@@ -106,12 +108,27 @@ export function validarAej(bytes) {
     else if (t === "04" ? f.length < 7 || f.length % 2 !== 1 : f.length !== sizes[t]) erros.push("CAMPOS_INVALIDOS");
     if (Number(t) >= 1 && Number(t) <= 8) counts[Number(t) - 1]++;
     try {
-      if (t === "01") { identificacao({ tipo: f[1] === "1" ? "cnpj" : f[1] === "2" ? "cpf" : "", numero: f[2] }); periodo(f[6], f[7]); validarDh(f[8]); }
+      if (t === "01") {
+        identificacao({ tipo: f[1] === "1" ? "cnpj" : f[1] === "2" ? "cpf" : "", numero: f[2] });
+        exigir(!f[3] || /^\d{14}$/.test(f[3]), "CAEPF_INVALIDO");
+        exigir(!f[4] || /^\d{12}$/.test(f[4]), "CNO_INVALIDO");
+        field(f[5], 150, "empregador"); periodo(f[6], f[7]); validarDh(f[8]);
+      }
       if (t === "02") { id(f[1], "rep"); exigir(!reps.has(f[1]) && f[2] === "3", "REP_INVALIDO"); inpi(f[3]); reps.add(f[1]); }
       if (t === "03") { id(f[1], "vinculo"); exigir(!workers.has(f[1]), "VINCULO_DUPLICADO"); cpf(f[2]); field(f[3], 150, "nome"); workers.add(f[1]); }
-      if (t === "04") { field(f[1], 30, "horario"); exigir(!schedules.has(f[1]), "HORARIO_DUPLICADO"); numero(f[2], 12, "duracao", 1); f.slice(3).filter(Boolean).forEach(v => hora(v)); schedules.add(f[1]); }
+      if (t === "04") {
+        field(f[1], 30, "horario"); exigir(!schedules.has(f[1]), "HORARIO_DUPLICADO"); numero(f[2], 12, "duracao", 1);
+        hora(f[3]); hora(f[4]);
+        for (let i = 5; i < f.length; i += 2) {
+          exigir(!!f[i] === !!f[i + 1], "HORARIO_PAR_INCOMPLETO");
+          if (f[i]) { hora(f[i]); hora(f[i + 1]); }
+        }
+        schedules.add(f[1]);
+      }
       if (t === "05") {
         exigir(workers.has(f[1]), "VINCULO_INEXISTENTE"); validarDh(f[2]); numero(f[5], 3, "par", 1);
+        exigir(/^\d{3}$/.test(f[5]), "PAR_FORMATO_INVALIDO");
+        exigir(f[2].slice(0, 10) >= cabecalho[6] && f[2].slice(0, 10) <= cabecalho[7], "MARCACAO_FORA_DO_PERIODO");
         exigir(["E", "S", "D"].includes(f[4]) && ["O", "I", "P", "X", "T"].includes(f[6]), "MARCACAO_INVALIDA");
         if (f[6] === "O") exigir(reps.has(f[3]), "REP_INEXISTENTE");
         else exigir(!f[3], "REP_EM_TRATAMENTO");
@@ -122,10 +139,11 @@ export function validarAej(bytes) {
       if (t === "06") { exigir(workers.has(f[1]), "VINCULO_INEXISTENTE"); field(f[2], 30, "matricula"); }
       if (t === "07") {
         exigir(workers.has(f[1]) && ["1", "2", "3", "4"].includes(f[2]), "AUSENCIA_INVALIDA"); data(f[3]);
+        exigir(f[3] >= cabecalho[6] && f[3] <= cabecalho[7], "AUSENCIA_FORA_DO_PERIODO");
         if (f[2] === "3") { numero(f[4], 12, "minutos", 1); exigir(["1", "2"].includes(f[5]), "MOVIMENTO_INVALIDO"); }
         else exigir(!f[4] && !f[5], "MOVIMENTO_INDEVIDO");
       }
-      if (t === "08") { field(f[1], 150, "nomePTRP"); field(f[2], 8, "versaoPTRP"); identificacao({ tipo: f[3] === "1" ? "cnpj" : f[3] === "2" ? "cpf" : "", numero: f[4] }); field(f[5], 150, "nomeDev"); field(f[6], 50, "email"); }
+      if (t === "08") { field(f[1], 150, "nomePTRP"); field(f[2], 8, "versaoPTRP"); identificacao({ tipo: f[3] === "1" ? "cnpj" : f[3] === "2" ? "cpf" : "", numero: f[4] }); field(f[5], 150, "nomeDev"); field(f[6], 50, "email"); exigir(EMAIL.test(f[6]), "EMAIL_INVALIDO"); }
     } catch { erros.push("DADOS_OU_REFERENCIAS_INVALIDOS"); }
   }
   if (lines[0]?.split("|")[9] !== "002" || counts[0] !== 1 || counts[7] !== 1) erros.push("ESTRUTURA_INVALIDA");

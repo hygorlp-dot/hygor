@@ -1,4 +1,4 @@
-// Modo encarregado: responsável da obra (PIN do app definido no ARCD).
+// Modo encarregado: responsável da obra (PIN do app definido no MARCELL).
 // Tudo o que é feito aqui fica registrado com o id do responsável.
 import { useEffect, useRef, useState } from "react";
 import { FlatList, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -7,7 +7,8 @@ import { pbkdf2 } from "@noble/hashes/pbkdf2.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import RelogioConfiavel from "../../modules/relogio-confiavel";
-import { proximaEsperaPin, verificarPinResponsavel } from "../logica/pin";
+import { verificarPinResponsavel } from "../logica/pin";
+import {protecaoPin} from '../servicos/protecao-pin.js';
 import { vetorDoCadastro } from "../logica/rosto";
 import { PARAMETROS_FACIAIS as P } from "../logica/calibracao";
 import { mensagemDeErro } from "../logica/falhas";
@@ -17,6 +18,7 @@ import { PASSO_CADASTRO, formatarDataHora, fusoDoCadastro, passoDoCadastro, rotu
 import { analisarFoto, apagarFotoLocal, lerFotoBase64, prepararFotoDaBatida } from "../servicos/rosto-nativo";
 import { falaDeConfirmacao } from "../logica/apresentacao";
 import { falar, vibrar } from "../servicos/feedback";
+import { capturarFotoComPrazo } from "../logica/captura-camera";
 import {
   Botao, BotaoSecundario, BotaoTexto, COR, COR_DO_TOM, Cabecalho, Campo, Corpo, ESPACO, EstadoCentral, Icone, LinhaAjuste,
   Mensagem, MolduraCamera, Passos, Rotulo, Secao, Superficie, TOQUE, Tela, Texto, Titulo,
@@ -29,8 +31,8 @@ const CAPTURAS_CADASTRO = P.capturasCadastro;
 
 // Termo de consentimento (LGPD, dado biométrico). Versionado: a versão e o
 // hash do texto vão junto com o cadastro. Revisar com o jurídico.
-export const TERMO_VERSAO = "2026-10";
-export const TERMO_TEXTO = "Autorizo a ARCD a usar a imagem do meu rosto para gerar um código biométrico usado SOMENTE para registrar o meu ponto nas obras da empresa. O código e as fotos ficam protegidos, não são compartilhados com terceiros e serão apagados quando eu deixar a empresa ou se eu pedir. Posso pedir a exclusão a qualquer momento; nesse caso meu ponto passa a ser registrado pelo encarregado.";
+export const TERMO_VERSAO = "2026-10-26-mrc";
+export const TERMO_TEXTO = "Autorizo a MARCELL a usar a imagem do meu rosto para gerar um código biométrico usado SOMENTE para registrar o meu ponto nas obras da empresa. O código e as fotos ficam protegidos, não são compartilhados com terceiros e serão apagados quando eu deixar a empresa ou se eu pedir. Posso pedir a exclusão a qualquer momento; nesse caso meu ponto passa a ser registrado pelo encarregado.";
 
 export default function TelaEncarregado({ cadastro, modelos, registrar, sincronizarAgora, situacao, fechar, api, obra, diagnostico, voz = true, alternarVoz = () => {}, calibracao = null }) {
   const [responsavel, setResponsavel] = useState(null);   // { userId, nome } depois do PIN
@@ -82,34 +84,31 @@ function EntrarComPin({ responsaveis, aoEntrar, fechar, sincronizarAgora }) {
   const [escolhido, setEscolhido] = useState(null);
   const [pin, setPin] = useState("");
   const [erro, setErro] = useState("");
-  const [erros, setErros] = useState(0);
-  const [bloqueadoAte, setBloqueadoAte] = useState(0);
   const [conferindo, setConferindo] = useState(false);
   const [buscando, setBuscando] = useState(false);
 
   const entrar = () => {
-    if (Date.now() < bloqueadoAte) { setErro(`Aguarde ${Math.ceil((bloqueadoAte - Date.now()) / 1000)} s para tentar de novo.`); return; }
+    if(conferindo)return;
     setConferindo(true);
     // PBKDF2 leva cerca de 1 s no aparelho: deixa a tela mostrar o carregando.
-    setTimeout(() => {
-      const ok = verificarPinResponsavel(pin, [escolhido], pbkdf2Hex);
-      setConferindo(false);
-      if (ok) { aoEntrar(ok); return; }
-      const n = erros + 1;
-      setErros(n); setPin("");
-      const espera = proximaEsperaPin(n);
-      if (espera) setBloqueadoAte(Date.now() + espera);
-      setErro(espera ? `PIN incorreto. Aguarde ${Math.round(espera / 1000)} s.` : "PIN incorreto.");
+    setTimeout(async () => {
+      try{
+        const result=await protecaoPin.tentar(()=>verificarPinResponsavel(pin,[escolhido],pbkdf2Hex));
+        setPin('');
+        if(result.ok){aoEntrar(result.responsavel);return;}
+        setErro(result.esperaMs?`Aguarde ${Math.ceil(result.esperaMs/1000)} s para tentar de novo.`:'PIN incorreto.');
+      }catch{setErro('Não foi possível conferir a proteção do PIN. Avise o suporte.');}
+      finally{setConferindo(false);}
     }, 50);
   };
 
   if (!responsaveis.length) return <Tela>
     <EstadoCentral tom="atencao" titulo="Sem responsáveis" acoes={<>
       {/* Só baixa o cadastro da obra: não precisa de PIN e é o único jeito de sair daqui. */}
-      <Botao titulo="Buscar no ARCD" carregando={buscando} onPress={async () => { setBuscando(true); try { await sincronizarAgora(); } finally { setBuscando(false); } }} />
+      <Botao titulo="Buscar no MARCELL" carregando={buscando} onPress={async () => { setBuscando(true); try { await sincronizarAgora(); } finally { setBuscando(false); } }} />
       <BotaoTexto titulo="Voltar" onPress={fechar} />
     </>}>
-      <Corpo secundario centro>Nenhum responsável com PIN autorizado para a obra deste aparelho. No ARCD: Ponto eletrônico (app) → Responsáveis com PIN do app. Depois toque em "Buscar no ARCD".</Corpo>
+      <Corpo secundario centro>Nenhum responsável com PIN autorizado para a obra deste aparelho. No MARCELL: Ponto eletrônico (app) → Responsáveis com PIN do app. Depois toque em "Buscar no MARCELL".</Corpo>
     </EstadoCentral>
   </Tela>;
 
@@ -149,7 +148,7 @@ function ListaPessoas({ pessoas, aoEscolher, marcador }) {
         style={({ pressed }) => [estilos.pessoa, pressed && estilos.pessoaPressionada]}>
         <View style={estilos.pessoaTexto}>
           <Texto variante="corpo">{item.nome}</Texto>
-          {!!item.funcao && <Rotulo secundario>{item.funcao}</Rotulo>}
+          {!!(item.funcao || item.lotacaoObraNome) && <Rotulo secundario>{[item.funcao, item.lotacaoObraNome ? `Lotação: ${item.lotacaoObraNome}` : ""].filter(Boolean).join(" · ")}</Rotulo>}
         </View>
         {marcador && <Marcador {...marcador(item)} />}
         <Icone nome="chevron" cor={COR.textoTerciario} tamanho={16} />
@@ -174,13 +173,14 @@ function CadastroFacial({ cadastro, modelos, api, responsavel, aoTerminar, volta
   const [mensagem, setMensagem] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   const [concluido, setConcluido] = useState(false);
+  const [pinAutorizacao,setPinAutorizacao]=useState('');
   const comBiometria = new Set((cadastro?.biometrias || []).map(b => b.employeeId));
   const recomecar = () => { setPessoa(null); setIntroVista(false); setAceitoEm(null); setCapturas([]); setFotoBase64(null); setMensagem(null); };
   const passo = passoDoCadastro({ pessoa, introVista, aceitoEm, concluido });
   const primeiroNome = pessoa?.nome?.split(" ")[0] || "";
 
   if (passo === PASSO_CADASTRO.PESSOA) return <Tela>
-    <Cabecalho voltar={voltar} rotuloVoltar="Encarregado" titulo="Cadastrar rosto" />
+    <Cabecalho voltar={voltar} rotuloVoltar="Encarregado" titulo="Cadastrar rosto" subtitulo="Cadastro unificado: qualquer funcionário ativo da empresa pode ser cadastrado neste aparelho, independentemente da lotação." />
     <ListaPessoas pessoas={cadastro?.funcionarios || []} aoEscolher={setPessoa}
       marcador={p => comBiometria.has(p.id) ? { tom: "sucesso", icone: "ok", texto: "Cadastrado" } : { tom: "neutro", icone: "offline", texto: "Sem rosto" }} />
   </Tela>;
@@ -236,12 +236,12 @@ function CadastroFacial({ cadastro, modelos, api, responsavel, aoTerminar, volta
       const textoSha256 = bytesToHex(sha256(new TextEncoder().encode(TERMO_TEXTO)));
       r = await api("ponto-cadastrar-biometria", {
         employeeId: pessoa.id, modelo: modelos.modelo, vetor: vetorDoCadastro(capturas), fotos: fotoBase64 ? [fotoBase64] : [],
-        consentimento: { termoVersao: TERMO_VERSAO, aceitoEm, textoSha256 }, responsavelId: responsavel.userId,
+        consentimento: { termoVersao: TERMO_VERSAO, aceitoEm, textoSha256 }, responsavelId: responsavel.userId,pinResponsavel:pinAutorizacao,
       });
     } catch (e) {
       setMensagem({ tom: "erro", texto: mensagemDeErro("cadastro", e) }); return;
-    } finally { setOcupado(false); }
-    if (!r.ok) { setMensagem({ tom: r.status === 0 ? "atencao" : "erro", texto: r.status === 0 ? "O cadastro do rosto precisa de internet. Tente quando o aparelho estiver conectado." : r.status >= 500 ? "O ARCD está temporariamente indisponível. Tente de novo em alguns minutos." : (r.error || "Falha ao cadastrar.") }); return; }
+    } finally { setOcupado(false);setPinAutorizacao(''); }
+    if (!r.ok) { setMensagem({ tom: r.status === 0 ? "atencao" : "erro", texto: r.status === 0 ? "O cadastro do rosto precisa de internet. Tente quando o aparelho estiver conectado." : r.status >= 500 ? "O MARCELL está temporariamente indisponível. Tente de novo em alguns minutos." : (r.error || "Falha ao cadastrar.") }); return; }
     setConcluido(true);
     vibrar("registro");
     setTimeout(aoTerminar, 2000);
@@ -256,8 +256,20 @@ function CadastroFacial({ cadastro, modelos, api, responsavel, aoTerminar, volta
     </MolduraCamera>
     <Passos total={CAPTURAS_CADASTRO} feitos={capturas.length} />
     {mensagem && <Mensagem tom={mensagem.tom}>{mensagem.texto}</Mensagem>}
+    {completas&&<View style={{ gap: ESPACO.xs }}>
+      <Rotulo secundario>PIN do responsável</Rotulo>
+      <Campo
+        rotulo="PIN do responsável para autorizar o cadastro"
+        placeholder="Digite o PIN para autorizar"
+        value={pinAutorizacao}
+        onChangeText={v=>setPinAutorizacao(v.replace(/\D/g,'').slice(0,8))}
+        keyboardType="number-pad"
+        secureTextEntry
+      />
+      <Rotulo secundario>Obrigatório para salvar o cadastro biométrico.</Rotulo>
+    </View>}
     {completas
-      ? <Botao titulo="Salvar cadastro" onPress={enviar} carregando={ocupado} />
+      ? <Botao titulo="Salvar cadastro" onPress={enviar} carregando={ocupado} desabilitado={pinAutorizacao.length<4}/>
       : <Botao titulo="Tirar foto" onPress={capturar} carregando={ocupado} />}
     <BotaoTexto titulo="Cancelar" onPress={voltar} />
   </Tela>;
@@ -284,7 +296,7 @@ function RegistroPeloEncarregado({ pessoas, titulo, registrar, responsavel, volt
     // com problema não impede a batida: registra sem foto e avisa.
     let foto = { falhou: true };
     if (comCamera && camera.current) {
-      try { foto = await camera.current.takePictureAsync({ quality: 0.8, shutterSound: false }); } catch { foto = { falhou: true }; }
+      try { foto = await capturarFotoComPrazo(camera.current, { quality: 0.8, shutterSound: false }, apagarFotoLocal); } catch { foto = { falhou: true }; }
     }
     try {
       const c = await registrar({ pessoa, identificacao: { metodo: "encarregado", encarregadoId: responsavel.userId }, foto });
@@ -334,8 +346,8 @@ function Sincronizacao({ cadastro, situacao, sincronizarAgora, voltar }) {
   return <Tela>
     <ScrollView contentContainerStyle={estilos.rolagem}>
       <Cabecalho voltar={voltar} rotuloVoltar="Encarregado" titulo="Sincronização" />
-      <Mensagem tom={situacao.online ? "sucesso" : "info"} titulo={situacao.online ? "Conectado ao ARCD" : "Offline"}>
-        {situacao.online ? "As batidas são enviadas automaticamente a cada minuto." : "O ponto continua funcionando. As batidas ficam guardadas e são enviadas quando a conexão voltar."}
+      <Mensagem tom={situacao.online ? "sucesso" : "info"} titulo={situacao.online ? "Conectado ao MARCELL" : "Offline"}>
+        {situacao.online ? "As batidas são enviadas imediatamente após o registro. Em repouso, o terminal faz uma verificação periódica a cada 5 minutos." : "O ponto continua funcionando. As batidas ficam guardadas e são enviadas quando a conexão voltar."}
       </Mensagem>
       {!!situacao.aviso && <Mensagem tom="atencao" titulo="Envio pendente">{situacao.aviso}</Mensagem>}
       <Secao titulo="Fila">

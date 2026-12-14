@@ -1,9 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import {
-  BLAZEFACE, ancorasBlazeFaceFront, decodificarBlazeFace, giroDaCabeca, identificar, normalizarL2,
-  olhosENariz, pixelsParaTensor, recorteParaIdentidade, rostosDistintos, similaridadeCosseno, vetorDoCadastro,
-} from "./rosto.js";
+import {BLAZEFACE, ancorasBlazeFaceFront, decodificarBlazeFace, giroDaCabeca, identificar, normalizarL2,
+  olhosENariz, pixelsParaTensor, recorteParaIdentidade, rostosDistintos, similaridadeCosseno, vetorDoCadastro, consolidarCapturasFrontais} from "./rosto.js";
 
 // Monta a saída crua do BlazeFace com UM rosto na âncora `i`.
 function saidaComRosto(i, { score = 4, cx = 0, cy = 0, w = 40, h = 40, olhos = [[-10, -6], [10, -6]], nariz = [0, 4] } = {}) {
@@ -14,7 +12,7 @@ function saidaComRosto(i, { score = 4, cx = 0, cy = 0, w = 40, h = 40, olhos = [
   caixas.set([cx, cy, w, h, olhos[0][0], olhos[0][1], olhos[1][0], olhos[1][1], nariz[0], nariz[1], 0, 14, -20, 0, 20, 0], b);
   return { scores, caixas };
 }
-const unitario = (n, desvio = 0) => normalizarL2(Array.from({ length: 192 }, (_, i) => Math.sin(i * (n + 1)) + desvio * Math.cos(i)));
+const unitario = (n, desvio = 0) => normalizarL2(Array.from({ length: 512 }, (_, i) => Math.sin(i * (n + 1)) + desvio * Math.cos(i)));
 
 describe("BlazeFace", () => {
   it("gera as 896 âncoras do modelo front (16x16x2 + 8x8x6)", () => {
@@ -74,7 +72,7 @@ describe("identificação 1:N", () => {
   it("reconhece a pessoa certa com variação pequena da foto", () => {
     const r = identificar(unitario(2, 0.15), cadastros);
     expect(r).toMatchObject({ reconhecido: true, employeeId: "e2" });
-    expect(r.confianca).toBeGreaterThan(0.6);
+    expect(r.confianca).toBeGreaterThan(0.65);
   });
 
   it("rosto desconhecido não vira batida de ninguém", () => {
@@ -91,5 +89,24 @@ describe("identificação 1:N", () => {
     expect(Math.hypot(...v)).toBeCloseTo(1);
     expect(similaridadeCosseno(v, unitario(1))).toBeGreaterThan(0.99);
     expect(() => vetorDoCadastro([])).toThrow();
+  });
+});
+
+
+describe("consolidarCapturasFrontais", () => {
+  it("combina vetores válidos sem alterar os parâmetros de reconhecimento", () => {
+    const a = { vetor: [1, 0, 0], confiancaDeteccao: 0.8, giro: 0.01 };
+    const b = { vetor: [0.8, 0.2, 0], confiancaDeteccao: 0.95, giro: 0.02 };
+    const combinado = consolidarCapturasFrontais([a, b]);
+    expect(combinado.capturasUsadas).toBe(2);
+    expect(combinado.confiancaDeteccao).toBe(0.95);
+    expect(combinado.vetor).toHaveLength(3);
+    expect(Math.hypot(...combinado.vetor)).toBeCloseTo(1, 6);
+  });
+
+  it("ignora capturas inválidas e falha fechado sem nenhuma válida", () => {
+    const valida = { vetor: [1, 0], confiancaDeteccao: 0.7 };
+    expect(consolidarCapturasFrontais([{ erro: "sem rosto" }, valida]).capturasUsadas).toBe(1);
+    expect(() => consolidarCapturasFrontais([{ erro: "sem rosto" }])).toThrow("Nenhuma captura frontal válida.");
   });
 });

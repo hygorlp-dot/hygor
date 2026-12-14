@@ -1,0 +1,19 @@
+Starting Metro Bundler
+
+Android Bundled 13374ms index.js (786 modules)
+
+› Assets (6):
+../../../marcell-apk19-build/apps/ponto-obra/node_modules/@expo-google-fonts/ibm-plex-mono/400Regular/IBMPlexMono_400Regular.ttf (134KB)
+../../../marcell-apk19-build/apps/ponto-obra/node_modules/@expo-google-fonts/ibm-plex-mono/500Medium/IBMPlexMono_500Medium.ttf (135KB)
+assets/fonts/marcell/NimbusSans-Bold.otf (83KB)
+assets/fonts/marcell/NimbusSans-Regular.otf (82KB)
+assets/modelos/face_detection_front.tflite (229KB)
+assets/modelos/facenet_512.tflite (47MB)
+
+› android bundles (1):
+_expo/static/js/android/index-9fc7b246e0b5878f49c4bfcdfd4eca98.hbc (2.2MB)
+
+› Files (1):
+metadata.json (533B)
+
+Exported: quality-out/bundle

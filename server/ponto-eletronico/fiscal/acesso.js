@@ -11,8 +11,8 @@ export function autorizarAutomacao(headers, segredo) {
 }
 
 export async function comprovantesIndividuais({ companyId, body, servicos }) {
-  if (!/^[A-Za-z0-9_-]{43}$/.test(body.prova || "") || !["listar", "baixar"].includes(body.operacao)
-    || (body.operacao === "baixar" && (typeof body.eventId !== "string" || body.eventId.length > 100))) {
+  if (typeof body.prova !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(body.prova) || !["listar", "baixar"].includes(body.operacao)
+    || (body.operacao === "baixar" && (typeof body.eventId !== "string" || body.eventId.length < 1 || body.eventId.length > 100))) {
     return { status: 403, json: { error: "Acesso individual inválido ou expirado. Solicite um novo acesso ao RH." } };
   }
   try {
@@ -37,9 +37,8 @@ export async function executarAutomacaoFiscal({ db, companyId, body, config, ago
     if (result.status !== 200) return result;
     let workerConectado = false;
     try {
-      if ((body.verificarConexao === true || (result.json.prontidao?.podePrepararEmissao === true
-        && result.json.prontidao.requisitos?.length > 0
-        && result.json.prontidao.requisitos.every(r => r.status === "evidencia_informada"))) && servicos?.recibos) {
+      if ((body.verificarConexao === true || (result.json.prontidao?.comprovantes?.versao === 1
+        && result.json.prontidao.comprovantes.podeEmitir === true)) && servicos?.recibos) {
         const status = await servicos.recibos("situacao", { companyId });
         workerConectado = !!status && !status.error && typeof status.emissao === "object" && typeof status.envios === "object";
       }

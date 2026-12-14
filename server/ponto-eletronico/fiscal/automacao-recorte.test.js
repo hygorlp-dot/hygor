@@ -19,6 +19,7 @@ describe("origem do recorte de comprovantes", () => {
     expect(prontidao.podePrepararEmissao).toBe(false);
     args.body.verificarConexao = false;
     prontidao.podePrepararEmissao = true;
+    prontidao.comprovantes = { versao: 1, podeEmitir: true };
     prontidao.requisitos[0].status = "evidencia_informada";
     expect((await executarAutomacaoFiscal(args)).json).toEqual({ prontidao, workerConectado: true });
     expect(args.servicos.recibos).toHaveBeenCalledWith("situacao", { companyId: "fixa" });

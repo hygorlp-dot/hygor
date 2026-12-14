@@ -1,5 +1,7 @@
 # Assinatura e entrega local — 05/11/2026
 
+> Atualização de 06/11/2026: pagamento e protocolo INPI concluídos para a base a7ab5156 (processo 512026010318-5); concessão ainda pendente. O candidato local acrescenta corte absoluto obrigatório, além do filtro diário. Antes de qualquer liberação, consultar `REP-P-LIBERACAO-SEM-HISTORICO-20261106.md`. O texto abaixo registra a instalação anterior e não comprova instalação desse candidato nem encerramento das pendências.
+
 ## Situação verificada
 
 - WAHA: sessão `marcell-test`, `WORKING`, conta informada pelo titular conferida. O identificador do provedor omite o nono dígito brasileiro; a conferência admite apenas essa equivalência, nunca apenas o final do número.

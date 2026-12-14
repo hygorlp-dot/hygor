@@ -17,9 +17,10 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image
 from assinador import assinar, validar
 from comprovantes import Cofre
+from vinculo_pdf import assunto_vinculo, validar_vinculo_pdf, normalizar_vinculo
 
 
-def renderizar(fields, config):
+def renderizar(fields, config, vinculo=None):
     if not isinstance(fields,list) or not 1<=len(fields)<=30:raise ValueError('CAMPOS_INVALIDOS')
     if any(not isinstance(row,list) or len(row)!=2 or any(not isinstance(v,str) or len(v)>1000 for v in row) for row in fields):raise ValueError('CAMPOS_INVALIDOS')
     output=io.BytesIO()
@@ -41,7 +42,10 @@ def renderizar(fields, config):
     table=Table(rows,colWidths=[175,340],hAlign='LEFT')
     table.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'TOP'),('BACKGROUND',(0,0),(0,-1),colors.HexColor('#edf3f7')),('LINEBELOW',(0,0),(-1,-1),0.3,colors.HexColor('#d9dde2')),('LEFTPADDING',(0,0),(-1,-1),7),('RIGHTPADDING',(0,0),(-1,-1),7),('TOPPADDING',(0,0),(-1,-1),6),('BOTTOMPADDING',(0,0),(-1,-1),6)]))
     content.extend([table,Spacer(1,15),Paragraph('A assinatura digital está incorporada ao PDF. Verifique em https://validar.iti.gov.br.',small),Spacer(1,6),Paragraph('Este comprovante registra a marcação original. Não representa aprovação de horas extras ou saldo de banco de horas.',small)])
-    SimpleDocTemplate(output,pagesize=A4,leftMargin=40,rightMargin=40,topMargin=36,bottomMargin=36,title='Comprovante de Registro de Ponto do Trabalhador',author='MARCELL').build(content)
+    subject=assunto_vinculo(vinculo) if vinculo is not None else ''
+    def metadata(canvas,document):
+        if subject:canvas.setSubject(subject)
+    SimpleDocTemplate(output,pagesize=A4,leftMargin=40,rightMargin=40,topMargin=36,bottomMargin=36,title='Comprovante de Registro de Ponto do Trabalhador',author='MARCELL').build(content,onFirstPage=metadata,onLaterPages=metadata)
     return output.getvalue()
 
 
@@ -71,7 +75,8 @@ def handler(config, token):
                             raw=base64.b64decode(data['base64'],validate=True)
                             report=asyncio.run(validar(raw,'pdf',config))
                             if not all(report.get(k) is True for k in ['integridade','confiavel','icpBrasil','documentoInteiro','desenvolvedorConferido']) or report.get('revogacao')!='verificada':raise ValueError('ASSINATURA_INVALIDA')
-                            result=cofre.salvar(company,data['base64'],data['manifesto'])
+                            validar_vinculo_pdf(raw,data['manifesto'])
+                            result={**cofre.salvar(company,data['base64'],data['manifesto']),'vinculoVersao':1}
                         elif self.path=='/recibos/obter':result={'arquivo':cofre.obter(company,data.get('eventId'))}
                         elif self.path=='/recibos/acesso':result=cofre.acesso(company,data.get('employeeId'))
                         elif self.path=='/recibos/revogar':result=cofre.revogar(company,data.get('employeeId'))
@@ -80,7 +85,8 @@ def handler(config, token):
                         else:result=cofre.consultar(company,data.get('prova'),data.get('eventId'),data.get('antes'))
                     finally:cofre.fechar()
                 elif self.path=='/renderizar':
-                    output=renderizar(data.get('fields'),config);result={'base64':base64.b64encode(output).decode()}
+                    output=renderizar(data.get('fields'),config,data.get('vinculo'));result={'base64':base64.b64encode(output).decode()}
+                    if data.get('vinculo') is not None:result['vinculo']=normalizar_vinculo(data['vinculo'])
                 else:
                     expected=config.get('desenvolvedor',{})
                     if data.get('desenvolvedor')!={k:expected.get(k) for k in ['tipo','numero']}:raise ValueError('DESENVOLVEDOR_DIVERGENTE')
