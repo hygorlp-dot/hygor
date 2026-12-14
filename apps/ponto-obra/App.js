@@ -24,7 +24,7 @@ import { observarReconexao } from "./src/logica/reconexao";
 import { gpsRecente, montarCorpoSincronizacao, rodadaDeSincronizacao } from "./src/logica/sincronizacao";
 import { classificarResposta, mensagemDeErro } from "./src/logica/falhas";
 import { montarDiagnostico } from "./src/logica/diagnostico";
-import { batidasDoDia, fusoDoCadastro } from "./src/logica/apresentacao";
+import { batidasDe48Horas, batidasDoDia, fusoDoCadastro } from "./src/logica/apresentacao";
 import { criarSessaoCalibracao, relatorioDeCampo, resumoDeCampo } from "./src/logica/calibracao-campo";
 import { REP_P, situacaoRepP } from "../../src/domains/ponto-eletronico/rep-p.js";
 import { estadoDaReferencia } from "../../src/domains/ponto-eletronico/relogio.js";
@@ -224,9 +224,13 @@ export default function App() {
     // Só leitura, para o comprovante: marcações da pessoa hoje. Não pode
     // atrapalhar a batida já gravada.
     const fuso = fusoDoCadastro(await armazem.cadastro().catch(() => null));
-    const batidasHoje = batidasDoDia(await armazem.eventosRecentes(200).catch(() => []), { tipo: pessoa.tipo, id: pessoa.id, marcadoEm: m.marcadoEm, fuso });
+    const recentes = await armazem.eventosRecentes(200).catch(() => []);
+    const batidasHoje = batidasDoDia(recentes, { tipo: pessoa.tipo, id: pessoa.id, marcadoEm: m.marcadoEm, fuso });
+    // Consulta do trabalhador às próprias marcações das últimas 48 horas neste aparelho.
+    const pendentes = (await armazem.eventosPendentes(500).catch(() => [])).map(e => e.eventId);
+    const historico48h = batidasDe48Horas(recentes, { tipo: pessoa.tipo, id: pessoa.id, agoraMs: Date.parse(m.marcadoEm), fuso, pendentes });
     // Sem NSR aqui: o NSR fiscal só existe depois que a ARP grava o evento.
-    return { batidasHoje, nome: pessoa.nome, cpfMascarado: pessoa.cpfMascarado, marcadoEm: m.marcadoEm, localSequence: m.localSequence, eventId: m.eventId, hash: m.localHash, horaConfiavel: m.horaConfiavel, avisoFoto };
+    return { batidasHoje, historico48h, nome: pessoa.nome, cpfMascarado: pessoa.cpfMascarado, marcadoEm: m.marcadoEm, localSequence: m.localSequence, eventId: m.eventId, hash: m.localHash, horaConfiavel: m.horaConfiavel, avisoFoto };
   }, [sincronizar]);
 
   // Pareamento. Banco com batidas de OUTRO aparelho (pareado de novo depois

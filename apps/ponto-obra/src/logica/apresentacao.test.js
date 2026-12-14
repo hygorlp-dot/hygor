@@ -4,7 +4,7 @@
 // texto, tom, ícone e ações. Nada de pixel.
 import { describe, expect, it } from "vitest";
 import {
-  FASE, PASSO_CADASTRO, batidasDoDia, casasDoCodigo, falaDeConfirmacao, formatarData, formatarHora, fusoDoCadastro, saudacao, situacaoDosFuncionarios, emAndamento, falhaNaTela, guiaDaFase, instrucaoDaFase, linhasDoComprovante,
+  FASE, PASSO_CADASTRO, batidasDe48Horas, batidasDoDia, empregadorDoCadastro, casasDoCodigo, falaDeConfirmacao, formatarData, formatarHora, fusoDoCadastro, saudacao, situacaoDosFuncionarios, emAndamento, falhaNaTela, guiaDaFase, instrucaoDaFase, linhasDoComprovante,
   passoDoCadastro, rotuloDaCaptura, secoesDoEncarregado, statusDoAparelho, telaSemCamera,
 } from "./apresentacao.js";
 import { montarDiagnostico, secoesDoDiagnostico, ORDEM_SECOES_DIAGNOSTICO } from "./diagnostico.js";
@@ -328,3 +328,46 @@ describe("funcionários (consulta do encarregado)", () => {
   });
 });
 
+
+describe("empregador no comprovante e consulta de 48 horas", () => {
+  const c = { nome: "João Silva", marcadoEm: "2026-10-01T10:42:15.000Z", localSequence: 7, hash: "a".repeat(64), horaConfiavel: true };
+
+  it("identifica o empregador com a inscrição formatada, sem inventar dado ausente", () => {
+    expect(empregadorDoCadastro({ nome: "MARCELL ENGENHARIA LTDA", tipoInscricao: "cnpj", numeroInscricao: "11222333000181" }))
+      .toEqual({ nome: "MARCELL ENGENHARIA LTDA", inscricao: "CNPJ 11.222.333/0001-81" });
+    expect(empregadorDoCadastro({ nome: "Fulano", tipoInscricao: "cpf", numeroInscricao: "52998224725" }).inscricao).toBe("CPF 529.982.247-25");
+    // Número fora do tamanho esperado aparece como veio, sem máscara forçada.
+    expect(empregadorDoCadastro({ nome: "X", tipoInscricao: "cnpj", numeroInscricao: "123" }).inscricao).toBe("CNPJ 123");
+    expect(empregadorDoCadastro(null)).toBeNull();
+    expect(empregadorDoCadastro({ nome: " ", numeroInscricao: "" })).toBeNull();
+  });
+
+  it("o comprovante leva o empregador do estabelecimento e diz quando ele falta", () => {
+    const l = linhasDoComprovante(c, { obra: { nome: "Terras Alpha" }, estabelecimento: { nome: "MARCELL", tipoInscricao: "cnpj", numeroInscricao: "11222333000181" } });
+    expect(l.empregador).toEqual({ nome: "MARCELL", inscricao: "CNPJ 11.222.333/0001-81" });
+    expect(l.obra).toBe("Terras Alpha");
+    expect(linhasDoComprovante(c).empregador).toBeNull();
+    expect(linhasDoComprovante(c).historico).toEqual([]);
+  });
+
+  it("lista só as marcações da pessoa nas últimas 48 horas, da mais nova para a mais antiga, por dia", () => {
+    const agoraMs = Date.parse("2026-10-03T15:00:00.000Z");
+    const ev = (employeeId, marcadoEm, localSequence) => ({ formatVersion: 2, employeeId, marcadoEm, localSequence, eventId: `ev-${localSequence}` });
+    const eventos = [
+      ev("e1", "2026-10-03T10:00:05.000Z", 9), ev("e1", "2026-10-02T20:10:00.000Z", 8), ev("e1", "2026-10-02T10:01:00.000Z", 7),
+      ev("e1", "2026-10-01T14:59:59.000Z", 5),            // 48 h e 1 s atrás: fora
+      ev("e2", "2026-10-03T10:30:00.000Z", 10),           // outra pessoa
+      ev("e1", "2026-10-03T16:00:00.000Z", 11),           // depois de "agora": fora
+      { formatVersion: 1, employeeId: "e1", marcadoEm: "2026-10-03T09:00:00.000Z", nsr: 1 }, // legado: fora
+    ];
+    const dias = batidasDe48Horas(eventos, { id: "e1", agoraMs, fuso: "America/Bahia", pendentes: ["ev-9"] });
+    expect(dias.map(d => d.titulo)[0]).toBe("Hoje");
+    expect(dias.flatMap(d => d.itens.map(i => i.hora))).toEqual(["07:00:05", "17:10:00", "07:01:00"]);
+    expect(dias[0].itens[0].situacao).toBe("Registro local nº 9 · salvo no aparelho");
+    expect(dias[1].itens[0].situacao).toBe("Registro local nº 8 · enviado ao MARCELL");
+    // Nunca um número fiscal na consulta.
+    expect(JSON.stringify(dias)).not.toMatch(/nsr/i);
+    expect(batidasDe48Horas(eventos, { id: "", agoraMs })).toEqual([]);
+    expect(batidasDe48Horas(eventos, { id: "e1", agoraMs: NaN })).toEqual([]);
+  });
+});

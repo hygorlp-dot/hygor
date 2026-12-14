@@ -250,7 +250,8 @@ export default function TelaPonto({ obra, relogio, modelos, cadastro, registrar,
   };
 
   if (fluxo.etapa === "sucesso") {
-    return <Comprovante c={fluxo.comprovante} obra={obra} online={situacao.online} fuso={fuso} duracaoMs={duracaoDoComprovante(fluxo.comprovante)} aoConcluir={voltarAoInicio} />;
+    return <Comprovante c={fluxo.comprovante} obra={obra} estabelecimento={cadastro?.estabelecimento} online={situacao.online} fuso={fuso} duracaoMs={duracaoDoComprovante(fluxo.comprovante)}
+      aoConsultar={() => clearTimeout(timerSucesso.current)} aoConcluir={voltarAoInicio} />;
   }
 
   const status = statusDoAparelho(situacao, agora);
@@ -310,7 +311,7 @@ export default function TelaPonto({ obra, relogio, modelos, cadastro, registrar,
             <Icone nome={f ? "alerta" : "camera"} cor={f ? COR_DO_TOM[f.tom === "neutro" ? "info" : f.tom] : COR.ouro} tamanho={44} />
             <TituloSecao centro>{f?.titulo || (modelos ? "Pronto para registrar" : "Preparando reconhecimento")}</TituloSecao>
             <Corpo secundario centro>{f?.mensagem || (modelos ? "Acorde a tela e olhe para a câmera. Se ela já estiver acesa, toque em qualquer lugar." : "O FaceNet está carregando. O terminal inicia sozinho quando estiver pronto.")}</Corpo>
-            {f && <Rotulo secundario>TOQUE EM QUALQUER LUGAR PARA TENTAR NOVAMENTE</Rotulo>}
+            {f && <Rotulo secundario centro>Toque em qualquer lugar para tentar novamente.</Rotulo>}
           </View>}
 
       <BotaoTexto titulo={f?.podeEncarregado ? "Registrar com encarregado" : "Encarregado"} chevron alinhar="end"

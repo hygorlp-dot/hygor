@@ -67,7 +67,7 @@ neutro. Os tons `neutro` e `info` usam `textoSecundario`, nunca uma cor de estad
 
 ### Tipografia
 
-Nimbus Sans (texto) e IBM Plex Mono (números) Sans para a interface e Nimbus Sans (texto) e IBM Plex Mono (números) Mono para valores técnicos (CPF
+Nimbus Sans para a interface e IBM Plex Mono para valores técnicos (CPF
 mascarado, código do registro, versão, build, commit, contagens). As fontes vêm
 embutidas no app pelo `expo-font` (sem dependência nativa nova); são só 6
 arquivos, cerca de 1,1 MB. Se a fonte não carregar em até 3 s, o app segue com a
@@ -79,7 +79,7 @@ falso, cada peso é uma família própria (`FAMILIA.leve`, `regular`, `media`,
 
 | Token | Tamanho / altura de linha | Peso | Uso |
 | --- | --- | --- | --- |
-| `relogio` | 80 / 88 | 300 | Hora da tela de ponto (algarismos tabulares) |
+| `relogio` | 54 / 64 | 400 | Hora da tela de ponto, com segundos (algarismos tabulares) |
 | `horaComprovante` | 56 / 64 | 300 | Hora do comprovante, com segundos |
 | `hero` | 34 / 40 | 400 | Título de estado (Ponto registrado, Aparelho vinculado) |
 | `tituloPagina` | 28 / 34 | 500 | Título de página |
@@ -207,7 +207,9 @@ rostos) e o caminho do encarregado. A batida nunca fica impedida.
 ## Feedback de sucesso (comprovante)
 
 É uma tela inteira: selo verde, **Ponto registrado**, saudação com o nome ("Bom
-dia, João Silva"), hora com segundos, obra, número do registro local, as
+dia, João Silva"), hora com segundos, **empregador com CNPJ ou CPF** e obra (do
+estabelecimento cadastrado no MARCELL; se faltar, a tela diz "Empregador não
+informado pelo MARCELL" em vez de omitir), número do registro local, as
 marcações da pessoa no dia neste aparelho ("Hoje: 06:58 · 07:42", lidas do banco
 local, sem classificar entrada ou saída) e a pílula de envio ("Enviando ao MARCELL" ou "Será
 enviado quando houver conexão."). Embaixo, em hierarquia menor, ficam o CPF
@@ -217,6 +219,17 @@ mensagem de atenção.
 
 A tela volta sozinha em 6 s (10 s quando há aviso), com a barra de tempo em ouro,
 e o botão **Concluir** permite voltar antes.
+
+### Minhas batidas de 48 horas
+
+Abaixo de Concluir, a ação de texto **Minhas batidas de 48 horas** abre a consulta
+das marcações da própria pessoa neste aparelho: agrupadas por dia (Hoje primeiro),
+hora com segundos, número do registro local e se já foi enviada ao MARCELL. Abrir a
+consulta cancela o retorno automático; **Concluir** volta ao terminal. Ela só
+existe logo depois do reconhecimento facial, para ninguém ver as marcações de
+outra pessoa, e nunca mostra NSR. Marcações feitas em outro aparelho não aparecem:
+a tela diz isso e aponta o RH. Não substitui o comprovante oficial assinado nem o
+acesso por portal.
 
 ## Fluxo do encarregado
 

@@ -90,7 +90,7 @@ export function telaSemCamera(estado) {
 // comprovante antigo mostrava continua aqui, em hierarquia. NSR: o app
 // nunca mostra um número - só diz que o MARCELL atribui depois do envio.
 // c = retorno de registrar() (App.js); hora já formatada pela tela.
-export function linhasDoComprovante(c, { obra = null, online = false, fuso = FUSO_PADRAO } = {}) {
+export function linhasDoComprovante(c, { obra = null, online = false, fuso = FUSO_PADRAO, estabelecimento = null } = {}) {
   const detalhes = [
     { rotulo: "CPF", valor: c.cpfMascarado || "não informado", mono: true },
     { rotulo: "Código do registro", valor: String(c.hash || "").slice(0, 16), mono: true },
@@ -108,6 +108,9 @@ export function linhasDoComprovante(c, { obra = null, online = false, fuso = FUS
     // Marcações da pessoa hoje neste aparelho (a última é esta).
     batidasHoje: Array.isArray(c.batidasHoje) && c.batidasHoje.length > 1 ? c.batidasHoje.slice(-6) : [],
     obra: obra?.nome || "",
+    // Quem emprega e onde: vem do estabelecimento cadastrado no MARCELL.
+    empregador: empregadorDoCadastro(estabelecimento),
+    historico: Array.isArray(c.historico48h) ? c.historico48h : [],
     registro: `Registro local nº ${c.localSequence}`,
     numeroRegistro: String(c.localSequence),
     envio: online
@@ -157,6 +160,47 @@ export function batidasDoDia(eventos, { tipo = "funcionario", id, marcadoEm, fus
     .map(e => Date.parse(e.marcadoEm))
     .sort((a, b) => a - b)
     .map(ms => formatarHora(ms, fuso));
+}
+
+// ---------- Empregador e consulta de 48 horas ----------
+// Identificação do empregador como veio do cadastro sincronizado (estabelecimento
+// da obra no MARCELL). O app só formata; não inventa nem completa a inscrição.
+const MASCARAS = { cnpj: [/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5"], cpf: [/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4"] };
+export function empregadorDoCadastro(estabelecimento) {
+  const nome = String(estabelecimento?.nome || "").trim();
+  const tipo = String(estabelecimento?.tipoInscricao || "").toLowerCase();
+  const numero = String(estabelecimento?.numeroInscricao || "").replace(/\D/g, "");
+  if (!nome && !numero) return null;
+  const mascara = MASCARAS[tipo];
+  const formatado = mascara && mascara[0].test(numero) ? numero.replace(mascara[0], mascara[1]) : numero;
+  return { nome: nome || "não informado", inscricao: numero ? `${tipo ? tipo.toUpperCase() : "Inscrição"} ${formatado}` : "" };
+}
+
+// Marcações da pessoa NESTE aparelho nas últimas 48 horas, da mais recente para
+// a mais antiga, agrupadas por dia local. Só leitura dos eventos gravados.
+// pendentes = ids (eventId) ainda não confirmados pelo MARCELL. Sem NSR: o app
+// nunca mostra número fiscal.
+export const JANELA_CONSULTA_MS = 48 * 60 * 60 * 1000;
+export function batidasDe48Horas(eventos, { tipo = "funcionario", id, agoraMs, fuso = FUSO_PADRAO, pendentes = [] } = {}) {
+  if (!id || !Number.isFinite(agoraMs)) return [];
+  const campo = tipo === "terceiro" ? "terceiroId" : "employeeId";
+  const aEnviar = new Set(pendentes);
+  const dias = new Map();
+  (eventos || [])
+    .filter(e => Number(e?.formatVersion) === 2 && String(e?.[campo] || "") === String(id))
+    .map(e => ({ e, ms: Date.parse(e?.marcadoEm) }))
+    .filter(({ ms }) => Number.isFinite(ms) && ms <= agoraMs && agoraMs - ms <= JANELA_CONSULTA_MS)
+    .sort((a, b) => b.ms - a.ms)
+    .forEach(({ e, ms }) => {
+      const dia = diaLocal(ms, fuso);
+      if (!dias.has(dia)) dias.set(dia, { dia, titulo: dia === diaLocal(agoraMs, fuso) ? "Hoje" : formatarData(ms, fuso), itens: [] });
+      dias.get(dia).itens.push({
+        id: String(e.eventId || e.localSequence),
+        hora: formatarHora(ms, fuso, { segundos: true }),
+        situacao: `Registro local nº ${e.localSequence} · ${aEnviar.has(e.eventId) ? "salvo no aparelho" : "enviado ao MARCELL"}`,
+      });
+    });
+  return [...dias.values()];
 }
 
 // Frase falada na confirmação (só o primeiro nome).
