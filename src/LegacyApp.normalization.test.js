@@ -15,6 +15,11 @@ describe("contrato do normalizador legado", () => {
     expect(d.medicoesObra[0].dataMedicao).toBe("");
     expect(d.medicoesTerc[0].data).toBe("");
     expect(d.caixaObra[0].data).toBe("");
+    // A finalização pelo schema abre uma pendência para cada medição sem data.
+    expect(d.qualidadeDados).toEqual(expect.arrayContaining([
+      expect.objectContaining({ tipo: "data_efetiva_ausente", colecao: "medicoesObra", registroId: "mo1" }),
+      expect.objectContaining({ tipo: "data_efetiva_ausente", colecao: "medicoesTerc", registroId: "mt1" }),
+    ]));
   });
 
   it("finaliza o snapshot pelo schema versionado e pela fila de qualidade", () => {
@@ -22,7 +27,7 @@ describe("contrato do normalizador legado", () => {
     const d = normalizeData({ qualidadeDados: fila });
     expect(d.qualidadeDados).toEqual(fila);
     expect(normalizeData({ qualidadeDados: "x" }).qualidadeDados).toEqual([]);
-    expect(JSON.stringify(d)).toContain(String(APP_SCHEMA_VERSION));
+    expect(d.schemaVersion).toBe(APP_SCHEMA_VERSION);
   });
 
   it("preserva metadados server-side dos agregados financeiros versionados", () => {
