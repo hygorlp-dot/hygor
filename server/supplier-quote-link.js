@@ -1,12 +1,12 @@
 import crypto from "node:crypto";
 import {chaveLinkAceite} from "./supplier-acceptance-link.js";
-import {quoteResponseOpen,quoteResponseScope,responseItems} from "../src/domains/compras/supplier-quote-response.js";
+import {participantesDaCotacao,quoteResponseOpen,quoteResponseScope,responseItems} from "../src/domains/compras/supplier-quote-response.js";
 const sign=(key,text)=>crypto.createHmac("sha256",key).update(text).digest();
 export const quoteLinkKey=(env=process.env)=>{const root=chaveLinkAceite(env);return root?sign(root,"marcell:supplier-quote:v1"):null;};
 const fingerprint=q=>crypto.createHash("sha256").update(quoteResponseScope(q)).digest("hex");
 export function issueQuoteLink({key,quote,proposalId,company,now=Date.now()}){
- if(!key||!quoteResponseOpen(quote)||!quote.propostas?.some(p=>p.id===proposalId))throw Error("Cotação indisponível para gerar link.");
- const expires=now+7*86400000,body=Buffer.from(JSON.stringify({v:1,q:quote.id,p:proposalId,s:quote.propostas.find(p=>p.id===proposalId).fornecedorId,c:company,h:fingerprint(quote),e:expires,n:crypto.randomUUID()})).toString("base64url");
+ if(!key||!quoteResponseOpen(quote)||!participantesDaCotacao(quote).some(p=>p.id===proposalId))throw Error("Cotação indisponível para gerar link.");
+ const expires=now+7*86400000,body=Buffer.from(JSON.stringify({v:1,q:quote.id,p:proposalId,s:participantesDaCotacao(quote).find(p=>p.id===proposalId).fornecedorId,c:company,h:fingerprint(quote),e:expires,n:crypto.randomUUID()})).toString("base64url");
  return {token:`${body}.${sign(key,body).toString("base64url")}`,expiraEm:new Date(expires).toISOString()};
 }
 export function verifyQuoteLink({key,token,company,now=Date.now()}){
@@ -16,7 +16,7 @@ export function verifyQuoteLink({key,token,company,now=Date.now()}){
  }catch{return null;}
 }
 export function quoteLinkAccess(data,claims){
- const quote=(data.cotacoes||[]).find(q=>q.id===claims?.q),proposal=quote?.propostas?.find(p=>p.id===claims?.p);
+ const quote=(data.cotacoes||[]).find(q=>q.id===claims?.q),proposal=participantesDaCotacao(quote).find(p=>p.id===claims?.p);
  if(!quoteResponseOpen(quote)||!proposal||proposal.fornecedorId!==claims.s||fingerprint(quote)!==claims.h)return null;
  const supplier=(data.fornecedores||[]).find(f=>f.id===proposal.fornecedorId);
  if(!supplier||supplier.ativo===false)return null;

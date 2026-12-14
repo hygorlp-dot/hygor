@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 10/12/2026.
+Revisão do conteúdo: 14/12/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -4643,6 +4643,10 @@ As evidências e as rubricas ficam no histórico do movimento. Uma alteração p
 O registro documental preserva a classificação, as baixas e o DRE.
 
 ## Aparência, botões e navegação
+
+### Pedir preços aos fornecedores antes de tê-los
+
+Em Compras, na cotação com vários itens, você pode salvar sem preço. Em Adicionar cotação, inclua os itens, escolha ao menos 2 fornecedores e deixe o preço em branco para quem ainda vai responder; depois use Salvar. Em Comparar propostas, no Portal de resposta dos fornecedores, use Gerar link de cotação para cada fornecedor e envie o link; registre o envio no mesmo painel. O fornecedor informa preços, prazo e condições pelo link, sem ver as propostas dos concorrentes. Quando a resposta chegar, informe o motivo e use Aceitar resposta no mapa: só então o preço entra na comparação. Quem ainda não respondeu fica fora do mapa, dos indicadores de concorrência e do ranking. Você também pode digitar o preço recebido por telefone ou WhatsApp editando a cotação. A decisão continua exigindo justificativa quando um item tem só uma proposta. Se os itens da cotação mudarem, gere novos links.
 
 ### Ir para o conteúdo principal
 

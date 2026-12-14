@@ -372,14 +372,16 @@ const normalizeQuoteMap=(data,raw,current,now,{id,obraId})=>{
       return {error:"Um item que já virou pedido não pode sair da cotação."};
     }
   }
-  const proposals=[];
+  // Fornecedor sem preço ainda é só convidado: fica em `convidados`, fora do mapa e dos
+  // indicadores, e vira proposta quando a resposta dele (link ou digitação) tiver preço.
+  const proposals=[],invited=[];
   for(const item of raw.propostas||[]){
     if(!item?.fornecedorId)continue;
     const terms=normalizeOrderTerms(item);if(terms.error)return terms;
     const precos=Object.fromEntries(Object.entries(item.precos||{})
       .filter(([itemId,value])=>ids.has(itemId)&&Number.isFinite(Number(value))&&Number(value)>0)
       .map(([itemId,value])=>[itemId,Number(value)]));
-    if(!Object.keys(precos).length)continue;
+    if(!Object.keys(precos).length){invited.push({id:String(item.id||""),fornecedorId:String(item.fornecedorId)});continue;}
     proposals.push({
       id:String(item.id||""),fornecedorId:String(item.fornecedorId),precos,
       prazoDias:item.prazoDias==null||item.prazoDias===""?null:Number(item.prazoDias),obs:String(item.obs||""),
@@ -388,11 +390,12 @@ const normalizeQuoteMap=(data,raw,current,now,{id,obraId})=>{
       ...terms.fields,
     });
   }
-  if(proposals.length<2)return {error:"Uma cotação precisa de ao menos 2 propostas."};
-  if(proposals.some(item=>!item.id||!supplierById(data,item.fornecedorId))){
+  const participants=[...proposals,...invited];
+  if(participants.length<2)return {error:"Uma cotação precisa de ao menos 2 fornecedores."};
+  if(participants.some(item=>!item.id||!supplierById(data,item.fornecedorId))){
     return {error:"A cotação contém proposta sem identificação ou fornecedor válido."};
   }
-  if(new Set(proposals.map(item=>item.fornecedorId)).size!==proposals.length){
+  if(new Set(participants.map(item=>item.fornecedorId)).size!==participants.length||new Set(participants.map(item=>item.id)).size!==participants.length){
     return {error:"Cada fornecedor deve aparecer em uma única proposta do mapa."};
   }
   if(current&&cotacaoMultiItens(current)){
@@ -423,7 +426,7 @@ const normalizeQuoteMap=(data,raw,current,now,{id,obraId})=>{
     precoRef:first.precoRef,orcItemId:first.orcItemId,orcNivel1Id:first.orcNivel1Id,
     itens:items,decisoes:current?.decisoes||{},pedidoIds:current?.pedidoIds||[],
     data:String(raw.data||"").trim()||now.slice(0,10),
-    propostas:proposals,solicitacaoId:link.requestId,
+    propostas:proposals,convidados:invited,solicitacaoId:link.requestId,
   };
   return {quote,request:link.request};
 };
