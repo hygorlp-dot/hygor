@@ -36,3 +36,27 @@ describe("normalizeData", () => {
     expect(normalizeData(uma)).toEqual(uma);
   });
 });
+
+describe("códigos internos de composição na normalização", () => {
+  const dados = () => ({
+    ...DEFAULT(),
+    materiais: [{ id: "m1", codigo: "MARCELL001", descricao: "Cimento", unidade: "sc" }],
+    composicoesEmpresa: [
+      { id: "c1", codigo: "MARCELL007", descricao: "Alvenaria", unidade: "m2", itens: [] },
+      { id: "c2", codigo: "CP-001", descricao: "Reboco", unidade: "m2", itens: [] },
+      { id: "c3", codigo: "ARCD003", descricao: "Contrapiso", unidade: "m2", itens: [] },
+    ],
+  });
+  const codigos = data => data.composicoesEmpresa.map(comp => comp.codigo);
+
+  it("preserva os códigos já gravados nos dois prefixos e só numera quem não tem código interno", () => {
+    expect(codigos(normalizeData(dados()))).toEqual(["MARCELL007", "MARCELL002", "ARCD003"]);
+  });
+
+  it("não muda nada ao normalizar de novo, nem quando uma composição é excluída", () => {
+    const primeira = normalizeData(dados());
+    expect(codigos(normalizeData(primeira))).toEqual(codigos(primeira));
+    const semAPrimeira = normalizeData({ ...primeira, composicoesEmpresa: primeira.composicoesEmpresa.slice(1) });
+    expect(codigos(semAPrimeira)).toEqual(["MARCELL002", "ARCD003"]);
+  });
+});

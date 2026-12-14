@@ -1,5 +1,5 @@
 import { describe,expect,it } from "vitest";
-import { applyPurchaseOrderCommand,PURCHASE_ORDER_COMMAND } from "./purchase-order-commands.js";
+import { applyPurchaseOrderCommand,previsaoPeloPrazo,PURCHASE_ORDER_COMMAND } from "./purchase-order-commands.js";
 import { applyPurchaseCancellationCommand,PURCHASE_CANCELLATION_COMMAND } from "./purchase-cancellation-command.js";
 import { mapaDaCotacao,sugestaoDeEscolhas } from "./quote-map.js";
 import { participantesDaCotacao,quoteResponseScope,reviewSupplierResponse,storeSupplierResponse } from "./supplier-quote-response.js";
@@ -284,5 +284,25 @@ describe("cotação com fornecedor convidado (sem preço ainda)",()=>{
       payload:{quoteId:"c-1",responseId:"r-1",decision:"rejeitada",reason:"Preço fora"}},now);
     expect(reviewed.data.cotacoes[0].propostas).toEqual([]);
     expect(reviewed.data.cotacoes[0].convidados).toHaveLength(2);
+describe("previsão de entrega do pedido gerado pela cotação",()=>{
+  it("usa a data do pedido mais o prazo em dias de cada fornecedor vencedor",()=>{
+    const saved=saveQuote();expect(saved.ok).toBe(true);
+    const result=decide(saved.data,{"ci-0":"pr-1","ci-1":"pr-2"});
+    expect(result.ok).toBe(true);
+    const previsoes=Object.fromEntries(result.data.pedidos.map(order=>[order.fornecedorId,order.previsao]));
+    expect(previsoes).toEqual({"f-1":"2026-08-02","f-2":"2026-07-31"});
+  });
+  it("respeita a previsão informada e fica vazia quando a proposta não tem prazo",()=>{
+    const saved=saveQuote();
+    const informada=decide(saved.data,{"ci-0":"pr-1"},{forecast:"2026-09-10"});
+    expect(informada.data.pedidos[0].previsao).toBe("2026-09-10");
+    const semPrazo=rawQuote();semPrazo.propostas=semPrazo.propostas.map(p=>({...p,prazoDias:null}));
+    const outra=decide(saveQuote(base(),semPrazo).data,{"ci-0":"pr-1"});
+    expect(outra.data.pedidos[0].previsao).toBe("");
+  });
+  it("soma dias corridos e recusa prazo ou data inválidos",()=>{
+    expect(previsaoPeloPrazo("2026-12-28",5)).toBe("2027-01-02");
+    expect(previsaoPeloPrazo("2026-02-27","3")).toBe("2026-03-02");
+    expect([previsaoPeloPrazo("2026-12-28",0),previsaoPeloPrazo("2026-12-28",-2),previsaoPeloPrazo("2026-12-28",1.5),previsaoPeloPrazo("2026-12-28",null),previsaoPeloPrazo("",5)]).toEqual(["","","","",""]);
   });
 });

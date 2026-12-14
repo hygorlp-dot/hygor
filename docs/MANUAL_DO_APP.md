@@ -4648,6 +4648,10 @@ O registro documental preserva a classificação, as baixas e o DRE.
 
 Em Compras, na cotação com vários itens, você pode salvar sem preço. Em Adicionar cotação, inclua os itens, escolha ao menos 2 fornecedores e deixe o preço em branco para quem ainda vai responder; depois use Salvar. Em Comparar propostas, no Portal de resposta dos fornecedores, use Gerar link de cotação para cada fornecedor e envie o link; registre o envio no mesmo painel. O fornecedor informa preços, prazo e condições pelo link, sem ver as propostas dos concorrentes. Quando a resposta chegar, informe o motivo e use Aceitar resposta no mapa: só então o preço entra na comparação. Quem ainda não respondeu fica fora do mapa, dos indicadores de concorrência e do ranking. Você também pode digitar o preço recebido por telefone ou WhatsApp editando a cotação. A decisão continua exigindo justificativa quando um item tem só uma proposta. Se os itens da cotação mudarem, gere novos links.
 
+### Previsão de entrega do pedido gerado pela cotação
+
+Na Decisão do mapa de cotação, ao usar Gerar pedidos, cada pedido recebe como Previsão de entrega a data do pedido mais o Prazo (dias) que o fornecedor informou na proposta, em dias corridos. Com a previsão preenchida, o pedido passa a aparecer nos avisos de entrega atrasada e na cobrança. Se a proposta não tiver prazo, a previsão fica em branco: edite o pedido e informe a data. Confira a previsão e ajuste quando o fornecedor confirmar outra data. Ao cadastrar um insumo, o Código é gerado em sequência; se aparecer o aviso de que já existe um insumo com o código, atualize a tela e tente de novo. As sugestões de fornecedor para os materiais do pedido consideram o ramo do fornecedor e o que ele já entregou; são apenas sugestões.
+
 ### Ir para o conteúdo principal
 
 Na área de trabalho do ERP, pressione Tab a partir do início da página para mostrar Ir para o conteúdo principal. Pressione Enter para chegar ao conteúdo da tela aberta. Pressione Tab novamente para usar os controles dessa tela. A obra e os filtros selecionados são preservados.
