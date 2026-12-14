@@ -1,10 +1,6 @@
 # Manual de uso do app MARCELL
 
-<<<<<<< HEAD
 Revisão do conteúdo: 14/12/2026.
-=======
-Revisão do conteúdo: 11/12/2026.
->>>>>>> origin/claude/erp-usability-improvements-2cebe3
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -4648,7 +4644,6 @@ O registro documental preserva a classificação, as baixas e o DRE.
 
 ## Aparência, botões e navegação
 
-<<<<<<< HEAD
 ### Pedir preços aos fornecedores antes de tê-los
 
 Em Compras, na cotação com vários itens, você pode salvar sem preço. Em Adicionar cotação, inclua os itens, escolha ao menos 2 fornecedores e deixe o preço em branco para quem ainda vai responder; depois use Salvar. Em Comparar propostas, no Portal de resposta dos fornecedores, use Gerar link de cotação para cada fornecedor e envie o link; registre o envio no mesmo painel. O fornecedor informa preços, prazo e condições pelo link, sem ver as propostas dos concorrentes. Quando a resposta chegar, informe o motivo e use Aceitar resposta no mapa: só então o preço entra na comparação. Quem ainda não respondeu fica fora do mapa, dos indicadores de concorrência e do ranking. Você também pode digitar o preço recebido por telefone ou WhatsApp editando a cotação. A decisão continua exigindo justificativa quando um item tem só uma proposta. Se os itens da cotação mudarem, gere novos links.
@@ -4660,7 +4655,7 @@ Na Decisão do mapa de cotação, ao usar Gerar pedidos, cada pedido recebe como
 ### Avisos que ajudam a comprar melhor
 
 Em Compras, ao preencher o preço de um item do pedido, o aviso Há contrato vigente mais barato aparece quando existe contrato de fornecimento em vigor, com saldo, para o mesmo insumo e a mesma unidade por um preço menor. Ele mostra o número do contrato, o fornecedor, o preço acordado, o saldo e quanto o item está pagando a mais. O aviso não impede salvar: use o contrato quando for do mesmo fornecedor, ou confira se vale trocar de fornecedor. Na Decisão do mapa de cotação, o Resumo das propostas diz em frases quem tem o menor preço em cada item, quanto custa comprar tudo de um só fornecedor, quanto se economiza dividindo e os prazos de entrega. O resumo usa os mesmos valores da tabela e não escolhe por você; confira os itens antes de Gerar pedidos.
-=======
+
 ### Usar o diário de obra na medição de terceirizado
 
 Em Terceirizados, ao lançar a medição de um contrato com etapas, cada etapa pode mostrar a nota Diário de obra aprovado: quantos dias o terceirizado trabalhou naquela etapa no período desta medição (depois da medição anterior e até a Data da medição) e quais serviços do diário citam o contrato, com o avanço lançado. Para isso, no Diário de obra, marque a presença do terceirizado, escolha a Etapa do contrato e, em Serviços executados, indique o terceirizado como executor. Só contam diários concluídos e aprovados pelo engenheiro, até a Data da medição. O botão Usar o percentual do diário só aparece quando, em todo o histórico do contrato, a etapa aponta para um único serviço, o terceirizado foi o único executor dele (sem equipe própria e sem outro terceirizado) e o avanço é maior que o já medido; ele apenas preenche o campo da etapa. O avanço do diário é o do serviço inteiro: se outras pessoas também executaram, a tela avisa e você informa a parte deste contrato. Confira o valor antes de salvar: a medição continua passando pela aprovação e nada é lançado sozinho. Com mais de um serviço na mesma etapa, o sistema mostra a evidência e você informa o percentual.
@@ -4688,7 +4683,6 @@ Use Buscar no ERP no menu lateral ou pressione Ctrl+K (Cmd+K no Mac). Digite par
 ### Avisos do Dashboard
 
 A fila do Dashboard também mostra Licenças vencidas ou a vencer em 30 dias, Aprovações aguardando sua decisão, Materiais abaixo do estoque mínimo, Contas a pagar vencidas ou até 7 dias (a mesma fila de Financeiro, Hoje, sem a folha provisória) e, em Pedidos ainda não concluídos, quantas entregas estão atrasadas. No menu lateral do computador, um número ao lado de Compras, Minhas aprovações, Gestão financeira e Licenciamento mostra quantas solicitações, aprovações, notas a conferir e licenças a vencer esperam por você; um ponto sem número indica apenas que há pendência. Cada aviso aparece apenas para quem tem acesso à tela correspondente; selecione o aviso para abrir essa tela e resolver a pendência lá.
->>>>>>> origin/claude/erp-usability-improvements-2cebe3
 
 ### Ir para o conteúdo principal
 
