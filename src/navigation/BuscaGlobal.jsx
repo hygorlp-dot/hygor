@@ -4,7 +4,7 @@ import { Input } from "../components/ui/input.jsx";
 import { contar } from "../design-system/copy.js";
 import { C } from "../legacy/palette.js";
 import { Ic } from "../legacy/ui.jsx";
-import { searchGlobalIndex } from "./global-search.js";
+import { recentSearchEntries, rememberSearchEntry, searchGlobalIndex } from "./global-search.js";
 
 /** @typedef {import("./global-search.js").SearchEntry} SearchEntry */
 /** @typedef {{
@@ -32,12 +32,13 @@ export function BuscaGlobal({ indice, allowedTabs, onIr, onFechar }) {
   useEffect(() => { inputRef.current?.focus(); }, []);
 
   const termo = q.trim().toLowerCase();
-  const resultados = useMemo(() => searchGlobalIndex(indice, termo, allowedTabs), [indice, termo, allowedTabs]);
+  // Sem texto digitado, a lista mostra o que foi aberto pela busca nesta sessão.
+  const resultados = useMemo(() => termo ? searchGlobalIndex(indice, termo, allowedTabs) : recentSearchEntries(indice, allowedTabs), [indice, termo, allowedTabs]);
 
   useEffect(() => { setSel(0); }, [termo]);
 
   /** @param {SearchEntry | undefined} r */
-  const escolher = (r) => r && onIr(r.tabId, r.obraId);
+  const escolher = (r) => { if (!r) return; rememberSearchEntry(r); onIr(r.tabId, r.obraId); };
   /** @param {import("react").KeyboardEvent<HTMLInputElement>} e */
   const onKey = (e) => {
     if (e.key==="ArrowDown") { e.preventDefault(); setSel(s => Math.min(s+1, resultados.length-1)); }
@@ -60,7 +61,8 @@ export function BuscaGlobal({ indice, allowedTabs, onIr, onFechar }) {
           <span style={{ fontSize:"var(--arcd-type-label)", fontWeight:600, color:"var(--arcd-text-secondary)", border:`var(--arcd-border-width) solid var(--arcd-border-default)`, borderRadius:"var(--arcd-radius-control)", padding:"var(--arcd-space-half) var(--arcd-space-1)" }}>ESC</span>
         </div>
         <div style={{ maxHeight:"48vh", overflowY:"auto" }}>
-          {!termo && <p style={{ padding:"var(--arcd-space-4) var(--arcd-space-4)", fontSize:"var(--arcd-type-body)", color:"var(--arcd-text-secondary)", textAlign:"center" }}>Digite para buscar em todo o sistema.</p>}
+          {!termo && resultados.length===0 && <p style={{ padding:"var(--arcd-space-4) var(--arcd-space-4)", fontSize:"var(--arcd-type-body)", color:"var(--arcd-text-secondary)", textAlign:"center" }}>Digite para buscar em todo o sistema.</p>}
+          {!termo && resultados.length>0 && <p className="arcd-caption px-3 pt-2 font-semibold">Abertos recentemente</p>}
           {termo && resultados.length===0 && <p style={{ padding:"var(--arcd-space-4) var(--arcd-space-4)", fontSize:"var(--arcd-type-body)", color:"var(--arcd-text-secondary)", textAlign:"center" }}>Nada encontrado para "{q}".</p>}
           {resultados.map((r,i) => {
             const corTipo = coresPorTipo[r.tipo] || C.muted;
@@ -81,7 +83,7 @@ export function BuscaGlobal({ indice, allowedTabs, onIr, onFechar }) {
         </div>
         <div style={{ display:"flex", justifyContent:"space-between", padding:"var(--arcd-space-2) var(--arcd-space-3)", borderTop:`var(--arcd-border-width) solid var(--arcd-border-subtle)`, fontSize:"var(--arcd-type-caption)", color:"var(--arcd-text-secondary)" }}>
           <span>↑↓ navegar · Enter abrir</span>
-          <span>{contar(resultados.length,"resultado","resultados")}</span>
+          <span>{termo ? contar(resultados.length,"resultado","resultados") : contar(resultados.length,"aberto recentemente","abertos recentemente")}</span>
         </div>
       </div>
     </div>

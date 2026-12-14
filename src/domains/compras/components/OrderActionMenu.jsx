@@ -3,7 +3,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { MoreHorizontal } from "lucide-react";
 import {Popover,PopoverAnchor,PopoverContent} from '../../../components/ui/popover.jsx';
 
-// Menu "⋯" do cartão de pedido (R4). As ações comuns vêm primeiro; cancelar e
+// Menu "⋯" do cartão de pedido (R4). As ações comuns vêm primeiro; as que criam outro
+// registro (grupo "derivar") vêm separadas; cancelar e
 // excluir ficam num grupo separado no fim, longe do botão principal. Teclado:
 // Enter/Espaço/↓ abrem no primeiro item, ↑ no último; ↑ ↓ Home End navegam;
 // Esc fecha e devolve o foco ao botão; Tab fecha e segue a ordem da página.
@@ -84,7 +85,12 @@ export function OrderActionMenu({ label, comuns = [], destrutivas = [], busy = f
       onClick={() => { pendingFocus.current = "first"; setOpen(value => !value); }}>
       <MoreHorizontal data-icon="inline-start" aria-hidden="true" />
     </StandardButton>;
-  const actions=<>{comuns.map(acao => item(acao, false))}
+  // Ações que criam outro registro a partir do pedido ficam num grupo próprio, com rótulo.
+  const derivadas=comuns.filter(acao=>acao.grupo==="derivar");
+  const actions=<>{comuns.filter(acao=>acao.grupo!=="derivar").map(acao => item(acao, false))}
+    {derivadas.length > 0 && <div role="group" aria-label="Criar a partir deste pedido" className="purchase-order-menu__group">
+      {derivadas.map(acao => item(acao, false))}
+    </div>}
     {destrutivas.length > 0 && <div role="group" aria-label="Ações irreversíveis" className="purchase-order-menu__danger">
       {destrutivas.map(acao => item(acao, true))}
     </div>}</>;

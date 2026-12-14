@@ -26,6 +26,7 @@
 [data-theme] .arcd-sidebar .arcd-brand-word p:first-child {color:var(--arcd-nav-brand-text) !important;}
 [data-theme] .arcd-sidebar button svg {color:inherit;stroke:currentColor;}
 [data-theme] .arcd-sidebar :is(.nav-grp-hd,.nav-item) span {color:inherit !important;}
+[data-theme] .arcd-sidebar .nav-item span.nav-pending-count {color:var(--arcd-danger-text) !important;}
 [data-theme] .arcd-sidebar .nav-body {border-left-color:var(--arcd-nav-border);}
 [data-theme] .arcd-sidebar .arcd-brand-mark {gap:var(--arcd-space-2) !important;}
 [data-theme] .arcd-sidebar .arcd-brand-word p:last-child {color:var(--arcd-nav-text) !important;font-size:12px;max-width:122px;line-height:1.35;}

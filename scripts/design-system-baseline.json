@@ -9,11 +9,11 @@
       "inline-style": 9
     },
     "src/LegacyApp.jsx": {
-      "literal-spacing": 733,
-      "literal-typography": 86,
-      "native-control": 31,
+      "literal-spacing": 728,
+      "literal-typography": 66,
+      "native-control": 24,
       "literal-color": 62,
-      "inline-style": 324,
+      "inline-style": 241,
       "plural-parenthesis": 78
     },
     "src/domains/administracao/components/Obsoletos.jsx": {
@@ -612,6 +612,21 @@
       "native-control": 4,
       "literal-typography": 13,
       "plural-parenthesis": 2
+    },
+    "src/features/shell/BrandMark.jsx": {
+      "inline-style": 4,
+      "literal-typography": 4
+    },
+    "src/features/shell/DesktopSidebar.jsx": {
+      "inline-style": 28,
+      "native-control": 7,
+      "literal-typography": 7,
+      "literal-spacing": 1
+    },
+    "src/features/shell/PortalClientePublico.jsx": {
+      "inline-style": 51,
+      "literal-typography": 9,
+      "literal-spacing": 4
     }
   }
 }

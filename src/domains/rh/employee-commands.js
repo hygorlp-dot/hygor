@@ -1,3 +1,4 @@
+import { toLocalISODate } from "../ponto/attendance-engine.js";
 import { normalizeRemunerationMode, REMUNERATION_MODES } from "./remuneration-mode.js";
 import { validDate } from "./date-validation.js";
 import {attendanceImportIssues} from '../ponto/clt-attendance.js';
@@ -19,7 +20,7 @@ const obraName = (data, id) =>
   (data.obras || []).find(item => String(item.id) === String(id))?.name || "Sem obra";
 const finiteNonNegative = value => Number.isFinite(Number(value)) && Number(value) >= 0;
 
-export const employeeLifecycleStatus = (employee, referenceDate = new Date().toISOString().slice(0, 10)) => {
+export const employeeLifecycleStatus = (employee, referenceDate = toLocalISODate(new Date())) => {
   if (employee?.status === "arquivado") return "arquivado";
   const endDate = String(employee?.endDate || "");
   if (endDate && endDate >= String(referenceDate || "")) return "desligamento_agendado";

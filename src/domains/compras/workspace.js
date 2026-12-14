@@ -60,8 +60,8 @@ export function buildPurchaseWorkspace(data, obraIds, today) {
   for (const quote of activeQuotes.filter(visible)) {
     add(quote, { type:"quote", stage:"cotacoes",
       title:itensDaCotacao(quote).map(item => materials.get(item.materialId)?.descricao || item.descricaoRef || "Material não informado").join(" · "),
-      detail:`${(quote.propostas || []).length} ${(quote.propostas || []).length===1?"proposta":"propostas"} · comparar preço e condições`,
-      responsible:(quote.propostas || []).map(item => suppliers.get(item.fornecedorId)?.nome).filter(Boolean).join(", ") || "Fornecedor não informado",
+      detail:`${(quote.propostas || []).length} ${(quote.propostas || []).length===1?"proposta":"propostas"}${(quote.convidados || []).length?` · aguardando preço de ${(quote.convidados || []).length}`:""} · comparar preço e condições`,
+      responsible:[...(quote.propostas || []), ...(quote.convidados || [])].map(item => suppliers.get(item.fornecedorId)?.nome).filter(Boolean).join(", ") || "Fornecedor não informado",
       date:requests.get(quote.solicitacaoId)?.necessidade, action:"Comparar propostas", total:null,
     });
   }

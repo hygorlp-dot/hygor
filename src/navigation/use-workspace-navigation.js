@@ -3,6 +3,7 @@ import { allowedTabsForUser } from "../domains/administracao/abas-acesso.js";
 import { setWorkContextObra, workContextObraId } from "../features/workflow/work-context.js";
 import { normalizeWorkflowScope } from "../features/workflow/workflow-model.js";
 import { activeErpModule, moduleForTab, visibleErpModules } from "./erp-navigation.js";
+import { formatScreenAddress, parseScreenAddress } from "./location-address.js";
 import { rememberSection, restoreSection } from "./section-session.js";
 import { nextNavigationIntent, rememberWorkflowOrigin } from "./workflow-navigation-state.js";
 
@@ -12,10 +13,19 @@ import { nextNavigationIntent, rememberWorkflowOrigin } from "./workflow-navigat
 
 export function useWorkspaceNavigation(currentUser, colors) {
   const allowedTabs = allowedTabsForUser(currentUser);
-  const [tab,setTab] = useState(()=>restoreSection(currentUser.id,allowedTabs));
+  // Endereço da tela (#/tela/obra): vale na abertura quando o usuário pode acessar a tela.
+  const obraPermitida=(/** @type {string} */ id)=>!currentUser?.obraId||String(id)===String(currentUser.obraId);
+  const enderecoInicial=useRef(parseScreenAddress(window.location.hash));
+  const [tab,setTab] = useState(()=>{
+    const endereco=enderecoInicial.current;
+    return endereco&&allowedTabs.includes(endereco.tabId)?endereco.tabId:restoreSection(currentUser.id,allowedTabs);
+  });
   const [buscaAberta, setBuscaAberta] = useState(false);
   // Obra aberta no painel detalhado. Vazio = lista/quadro normal.
-  const [obraAberta,  setObraAberta]  = useState("");
+  const [obraAberta,  setObraAberta]  = useState(()=>{
+    const endereco=enderecoInicial.current;
+    return endereco?.tabId==="obras"&&allowedTabs.includes("obras")&&endereco.obraId&&obraPermitida(endereco.obraId)?endereco.obraId:"";
+  });
   const [workflowIntent,setWorkflowIntent]=useState(/** @type {NavigationIntent|null} */ (null));
   const [workflowScopes,setWorkflowScopes]=useState(/** @type {Record<string, NavigationScope>} */ ({}));
   const workflowViews=useRef(new Map());
@@ -98,6 +108,38 @@ export function useWorkspaceNavigation(currentUser, colors) {
     if(previous.contextObraId!==undefined)setWorkContextObra(previous.contextObraId);
     irPara(previous.tabId,previous.obraId,{scope:previous.scope,action:"resume",preserveHistory:true});
   };
+
+  // Abre o que o endereço pede. Tela sem permissão ou obra fora da restrição do usuário são ignoradas.
+  const abrirEndereco=useCallback((/** @type {import("./location-address.js").ScreenAddress|null} */ endereco)=>{
+    if(!endereco||!allowedTabs.includes(endereco.tabId)||(endereco.obraId&&!obraPermitida(endereco.obraId)))return false;
+    irPara(endereco.tabId,endereco.tabId==="obras"?endereco.obraId:"",endereco.record?.type==="pedido"
+      ?{scope:{obraId:endereco.obraId},action:"open-order",record:{pedidoId:endereco.record.id}}:{});
+    return true;
+  },[allowedTabsKey,currentUser?.obraId,irPara]);
+  useEffect(()=>{if(enderecoInicial.current?.record)abrirEndereco(enderecoInicial.current);},[]);
+
+  // A URL acompanha a tela: cada troca vira uma entrada do histórico do navegador.
+  const enderecoAtual=formatScreenAddress({tabId:tab,obraId:tab==="obras"?obraAberta:""});
+  const primeiraSincronia=useRef(true);
+  useEffect(()=>{
+    const primeira=primeiraSincronia.current;primeiraSincronia.current=false;
+    if(window.location.hash===enderecoAtual)return;
+    window.history[primeira?"replaceState":"pushState"](null,"",window.location.pathname+window.location.search+enderecoAtual);
+  },[enderecoAtual]);
+  // Voltar/avançar do navegador (ou endereço colado) troca a tela sem sair do sistema.
+  useEffect(()=>{
+    const aoVoltar=()=>{
+      const manter=(/** @type {"pushState"|"replaceState"} */ modo)=>window.history[modo](null,"",window.location.pathname+window.location.search+enderecoAtual);
+      // shortcut: com um diálogo aberto o voltar não navega (evita perder o que está sendo digitado);
+      // trocar por confirmação de saída quando os formulários expuserem "há alteração não salva".
+      if(document.querySelector('[role="dialog"]')){manter("pushState");return;}
+      // Âncora da própria página (#dashboard-missoes) ou tela sem permissão: o endereço da tela
+      // substitui essa entrada, senão o voltar ficaria preso nela.
+      if(!abrirEndereco(parseScreenAddress(window.location.hash)))manter("replaceState");
+    };
+    window.addEventListener("popstate",aoVoltar);
+    return ()=>window.removeEventListener("popstate",aoVoltar);
+  },[abrirEndereco,enderecoAtual]);
 
   // Atalho de teclado: Ctrl/Cmd+K abre a busca; Esc fecha.
   useEffect(() => {

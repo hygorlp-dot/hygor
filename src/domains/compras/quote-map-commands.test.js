@@ -1,7 +1,9 @@
 import { describe,expect,it } from "vitest";
-import { applyPurchaseOrderCommand,PURCHASE_ORDER_COMMAND } from "./purchase-order-commands.js";
+import { applyPurchaseOrderCommand,previsaoPeloPrazo,PURCHASE_ORDER_COMMAND } from "./purchase-order-commands.js";
 import { applyPurchaseCancellationCommand,PURCHASE_CANCELLATION_COMMAND } from "./purchase-cancellation-command.js";
 import { mapaDaCotacao,sugestaoDeEscolhas } from "./quote-map.js";
+import { participantesDaCotacao,quoteResponseScope,reviewSupplierResponse,storeSupplierResponse } from "./supplier-quote-response.js";
+import { supplierResponseQueue } from "./quote-review.js";
 import {buildFinancialLedger,selectCashFlow,selectDRE} from "../financeiro/ledger.js";
 
 const now="2026-07-28T12:00:00.000Z";
@@ -226,5 +228,84 @@ describe("custo final e alçadas no servidor",()=>{
     const changed={...approved.data.cotacoes[0],propostas:approved.data.cotacoes[0].propostas.map(p=>({...p,custoFinal:{...p.custoFinal,frete:0}}))};
     const result=applyPurchaseOrderCommand(approved.data,command(PURCHASE_ORDER_COMMAND.QUOTATION_SAVED,{quote:changed},changed.version),now);
     expect(result.ok).toBe(false);
+  });
+});
+
+describe("cotação com fornecedor convidado (sem preço ainda)",()=>{
+  const semPreco=()=>{const quote=rawQuote();quote.propostas=[{id:"pr-1",fornecedorId:"f-1",precos:{}},{id:"pr-2",fornecedorId:"f-2",precos:{}}];return quote;};
+  const resposta=(quote,precos)=>({quoteId:"c-1",proposalId:"pr-1",responseId:"r-1",scope:quoteResponseScope(quote),
+    body:{nome:"Vendedor Alfa",condicoesPagamento:"28 dias",prazoDias:4,precos,custoFinal:{frete:0,desconto:0,impostos:0,despesas:0}}});
+
+  it("salva só com os fornecedores escolhidos e mantém o mapa e os indicadores sem proposta",()=>{
+    const saved=saveQuote(base(),semPreco());
+    expect(saved.ok).toBe(true);
+    const quote=saved.data.cotacoes[0];
+    expect(quote.propostas).toEqual([]);
+    expect(quote.convidados).toEqual([{id:"pr-1",fornecedorId:"f-1"},{id:"pr-2",fornecedorId:"f-2"}]);
+    expect(mapaDaCotacao(quote).linhas.every(linha=>linha.ofertas.length===0)).toBe(true);
+    expect(participantesDaCotacao(quote).map(p=>p.id)).toEqual(["pr-1","pr-2"]);
+    expect(supplierResponseQueue([quote]).map(row=>row.status)).toEqual(["nao_enviado","nao_enviado"]);
+  });
+
+  it("mistura proposta com preço e convidado, e continua exigindo 2 fornecedores distintos",()=>{
+    const misto=rawQuote();misto.propostas=[misto.propostas[0],{id:"pr-2",fornecedorId:"f-2",precos:{}}];
+    const saved=saveQuote(base(),misto);
+    expect(saved.data.cotacoes[0].propostas.map(p=>p.id)).toEqual(["pr-1"]);
+    expect(saved.data.cotacoes[0].convidados).toEqual([{id:"pr-2",fornecedorId:"f-2"}]);
+    const um=rawQuote();um.propostas=[{id:"pr-1",fornecedorId:"f-1",precos:{}}];
+    expect(saveQuote(base(),um)).toMatchObject({ok:false,reason:expect.stringMatching(/2 fornecedores/)});
+    const repetido=rawQuote();repetido.propostas=[repetido.propostas[0],{id:"pr-9",fornecedorId:"f-1",precos:{}}];
+    expect(saveQuote(base(),repetido)).toMatchObject({ok:false,reason:expect.stringMatching(/única proposta/)});
+  });
+
+  it("a resposta aceita do convidado vira proposta com os preços e sai da lista de convidados",()=>{
+    const saved=saveQuote(base(),semPreco());
+    const quote=saved.data.cotacoes[0];
+    const precos=Object.fromEntries(quote.itens.map(item=>[item.id,11]));
+    const stored=storeSupplierResponse(saved.data,resposta(quote,precos),now);
+    expect(stored.ok).toBe(true);
+    const pendente=stored.data.cotacoes[0];
+    expect(pendente.propostas).toEqual([]);
+    const reviewed=reviewSupplierResponse(stored.data,{actorId:"u-1",actorRole:"compras",actorName:"Compras",expectedVersion:pendente.version,
+      payload:{quoteId:"c-1",responseId:"r-1",decision:"aceita",reason:"Conferido"}},now);
+    expect(reviewed.ok).toBe(true);
+    const final=reviewed.data.cotacoes[0];
+    expect(final.convidados).toEqual([{id:"pr-2",fornecedorId:"f-2"}]);
+    expect(final.propostas).toHaveLength(1);
+    expect(final.propostas[0]).toMatchObject({id:"pr-1",fornecedorId:"f-1",prazoDias:4,respostaFornecedorId:"r-1"});
+    expect(mapaDaCotacao(final).linhas[0].ofertas[0].precoUnit).toBe(11);
+  });
+
+  it("rejeitar a resposta mantém o fornecedor como convidado",()=>{
+    const saved=saveQuote(base(),semPreco());
+    const quote=saved.data.cotacoes[0];
+    const stored=storeSupplierResponse(saved.data,resposta(quote,Object.fromEntries(quote.itens.map(item=>[item.id,11]))),now);
+    const reviewed=reviewSupplierResponse(stored.data,{actorId:"u-1",actorRole:"compras",actorName:"Compras",expectedVersion:stored.data.cotacoes[0].version,
+      payload:{quoteId:"c-1",responseId:"r-1",decision:"rejeitada",reason:"Preço fora"}},now);
+    expect(reviewed.data.cotacoes[0].propostas).toEqual([]);
+    expect(reviewed.data.cotacoes[0].convidados).toHaveLength(2);
+  });
+});
+
+describe("previsão de entrega do pedido gerado pela cotação",()=>{
+  it("usa a data do pedido mais o prazo em dias de cada fornecedor vencedor",()=>{
+    const saved=saveQuote();expect(saved.ok).toBe(true);
+    const result=decide(saved.data,{"ci-0":"pr-1","ci-1":"pr-2"});
+    expect(result.ok).toBe(true);
+    const previsoes=Object.fromEntries(result.data.pedidos.map(order=>[order.fornecedorId,order.previsao]));
+    expect(previsoes).toEqual({"f-1":"2026-08-02","f-2":"2026-07-31"});
+  });
+  it("respeita a previsão informada e fica vazia quando a proposta não tem prazo",()=>{
+    const saved=saveQuote();
+    const informada=decide(saved.data,{"ci-0":"pr-1"},{forecast:"2026-09-10"});
+    expect(informada.data.pedidos[0].previsao).toBe("2026-09-10");
+    const semPrazo=rawQuote();semPrazo.propostas=semPrazo.propostas.map(p=>({...p,prazoDias:null}));
+    const outra=decide(saveQuote(base(),semPrazo).data,{"ci-0":"pr-1"});
+    expect(outra.data.pedidos[0].previsao).toBe("");
+  });
+  it("soma dias corridos e recusa prazo ou data inválidos",()=>{
+    expect(previsaoPeloPrazo("2026-12-28",5)).toBe("2027-01-02");
+    expect(previsaoPeloPrazo("2026-02-27","3")).toBe("2026-03-02");
+    expect([previsaoPeloPrazo("2026-12-28",0),previsaoPeloPrazo("2026-12-28",-2),previsaoPeloPrazo("2026-12-28",1.5),previsaoPeloPrazo("2026-12-28",null),previsaoPeloPrazo("",5)]).toEqual(["","","","",""]);
   });
 });

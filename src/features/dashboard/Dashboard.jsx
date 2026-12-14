@@ -12,6 +12,7 @@ import { statusRecebimentoMedicao } from "../../domains/conciliacao/index.js";
 import { DashboardDailyOperation } from "../../domains/dashboard/components/DashboardDailyOperation.jsx";
 import { DashboardFinancialReading } from "../../domains/dashboard/components/DashboardFinancialReading.jsx";
 import { DashboardPriorities } from "../../domains/dashboard/components/DashboardPriorities.jsx";
+import { DashboardTasks } from "../../domains/dashboard/components/DashboardTasks.jsx";
 import GestaoAVistaObras from "../../domains/dashboard/components/GestaoAVistaObras.jsx";
 import { WORK_SCORE_SEARCH_ID } from "../../domains/dashboard/components/GestaoAVistaObras.jsx";
 import { dashboardActiveWorks, resumoGestaoAVista, ultimoMesFechado } from "../../domains/dashboard/gestao-a-vista.js";
@@ -90,10 +91,13 @@ function dashboardHasWorkSearch(data,currentUser,tabs){
   return tabs.some(tab=>["obras","ponto","ponto_geral","rdo"].includes(tab))&&dashboardActiveWorks(data,currentUser?.obraId).length>0;
 }
 
-function abrirPendenciaDashboard(onTab,item){
-  if(!item.obraId)return onTab(item.tab);
-  setWorkContextObra(item.obraId);
-  return onTab(item.tab,item.tab==="obras"?item.obraId:"",{scope:{obraId:item.obraId}});
+// `registro` (opcional) é uma linha de "Minhas tarefas": usa a obra dele e, quando a tela
+// sabe abrir o registro, leva a ação junto.
+function abrirPendenciaDashboard(onTab,item,registro=null){
+  const obraId=registro?.obraId||item.obraId;
+  if(!obraId)return onTab(item.tab,"",registro?.abrir||{});
+  setWorkContextObra(obraId);
+  return onTab(item.tab,item.tab==="obras"?obraId:"",{scope:{obraId},...(registro?.abrir||{})});
 }
 
 function FilaOperador({fila,onTab}){
@@ -109,6 +113,7 @@ function FilaOperador({fila,onTab}){
     {!lista.length
       ? <div style={{padding:"var(--arcd-space-6)",textAlign:"center",color:C.green,fontSize:"var(--arcd-type-label)"}}><Ic n="check" color={C.green}/> Nenhuma pendência no seu escopo.</div>
       : <div className="dashboard-mission-rows" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(280px,1fr))"}}>{lista.map((m,i)=>{const cor=m.severidade===3?C.red:C.muted;return <button key={m.id} onClick={()=>onTab(m.tab)} style={{"--row-i":i,display:"grid",gridTemplateColumns:"38px minmax(0,1fr) auto",alignItems:"center",gap:"var(--arcd-space-2)",textAlign:"left",border:0,borderRight:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,background:"transparent",padding:"var(--arcd-space-3) var(--arcd-space-4)",cursor:"pointer",color:"var(--arcd-text-primary)"}}><span className="dashboard-mission-icon" style={{width:36,height:36,borderRadius:"var(--arcd-box-radius)",display:"grid",placeItems:"center",background:`${cor}12`,border:`var(--arcd-border-width) solid ${cor}35`,color:cor}}><Ic n={m.icon} s={15} color={C.muted}/></span><span style={{minWidth:0}}><b style={{display:"block",fontSize:"var(--arcd-type-label)",fontWeight:600,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{m.titulo}</b><small style={{display:"block",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{m.detalhe}</small></span><span className="dashboard-mission-count" style={{minWidth:27,height:27,borderRadius:"var(--arcd-box-radius)",display:"grid",placeItems:"center",fontSize:"var(--arcd-type-label)",fontWeight:600,color:cor,background:`${cor}12`}}>{m.quantidade}</span></button>;})}</div>}
+    <DashboardTasks queue={lista} onOpen={(item,registro)=>abrirPendenciaDashboard(onTab,item,registro)}/>
   </section>;
 }
 

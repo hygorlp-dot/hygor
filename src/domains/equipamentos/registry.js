@@ -1,3 +1,4 @@
+import { toLocalISODate } from "../ponto/attendance-engine.js";
 import { buildEquipmentUnavailability,isActiveUnavailability } from "./availability.js";
 
 const list=(data,key)=>Array.isArray(data?.[key])?data[key]:[];
@@ -111,7 +112,7 @@ const locationType=event=>event.type==="rental"||event.type==="reservation"?"wor
   :event.type==="maintenance"?"maintenance":event.type==="transport"?"transport":"blocked";
 const allocationKey=(type,locationId)=>`${type}:${locationId}`;
 
-export const deriveEquipmentLocations=(data={},asOf=new Date().toISOString().slice(0,10))=>{
+export const deriveEquipmentLocations=(data={},asOf=toLocalISODate(new Date()))=>{
   const registry=buildEquipmentRegistry(data);
   const events=buildEquipmentUnavailability(data).filter(event=>onDate(event,asOf));
   const allocations=[];

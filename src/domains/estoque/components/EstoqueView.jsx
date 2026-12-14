@@ -79,7 +79,7 @@ function ModalExecutar({ onClose, onRun, composicoes, obras, obraAtual, materiai
   const [compId, setCompId] = useState(composicoes[0]?.id || "");
   const [obraId, setObraId] = useState(obraAtual);
   const [qtd,    setQtd]    = useState("");
-  const [quando, setQuando] = useState(new Date().toISOString().slice(0,10));
+  const [quando, setQuando] = useState(today());
   const [etapa,  setEtapa]  = useState("");
   const [tarefaId, setTarefaId] = useState("");
   const faltaTarefa = exigeTarefaNoConsumo(data, obraId) && !tarefaId;
@@ -395,7 +395,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
       payload: { movement: {
         id: uid(), obraId: form.obraId, materialId: form.materialId, tipo: form.tipo,
         qtd: Number(form.qtd), valorUnit: Number(form.valorUnit || 0),
-        data: form.data || new Date().toISOString().slice(0,10),
+        data: form.data || today(),
         descricao: form.descricao || "", etapa: form.etapa || "",
         tarefaId: form.tipo === "consumo" ? form.tarefaId || "" : "",
       } },
@@ -523,7 +523,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
       return;
     }
 
-    const quando = dataExec || new Date().toISOString().slice(0,10);
+    const quando = dataExec || today();
     // Valoracao do consumo. Sem precoMedio cadastrado o movimento sairia
     // valendo ZERO - e o servico sumiria da curva ABC como se nao tivesse
     // custado nada. Por isso caimos no ultimo preco efetivamente pago.
@@ -556,7 +556,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
     <div className="stock-workspace" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-box-gap)"}}>
       <PageHeader className="workspace-header" headingLevel={obraIdFixo?2:1} title="Estoque" description="Controle físico dos materiais por obra, com alerta de reposição abaixo do mínimo."
         primaryAction={<Btn onClick={()=>setSrvModal(true)}><Ic n="check"/> Executei um serviço</Btn>}
-        secondaryActions={<><Btn v="ghost" onClick={()=>setTransfModal({obraOrigemId:obraAtual,obraDestinoId:"",materialId:"",qtd:"",data:today(),descricao:""})}><Ic n="chevR"/> Transferir para outra obra</Btn><Btn v="ghost" onClick={()=>setMovModal({tipo:"entrada",obraId:obraAtual,materialId:"",qtd:"",valorUnit:"",data:new Date().toISOString().slice(0,10),descricao:"",etapa:""})}><Ic n="plus"/> Movimento avulso</Btn></>}/>
+        secondaryActions={<><Btn v="ghost" onClick={()=>setTransfModal({obraOrigemId:obraAtual,obraDestinoId:"",materialId:"",qtd:"",data:today(),descricao:""})}><Ic n="chevR"/> Transferir para outra obra</Btn><Btn v="ghost" onClick={()=>setMovModal({tipo:"entrada",obraId:obraAtual,materialId:"",qtd:"",valorUnit:"",data:today(),descricao:"",etapa:""})}><Ic n="plus"/> Movimento avulso</Btn></>}/>
 
 
       {obraIdFixo&&<ScopeNote title="Obra do estoque">{nomeObra(obraIdFixo)}</ScopeNote>}

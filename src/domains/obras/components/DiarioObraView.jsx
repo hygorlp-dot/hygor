@@ -4,13 +4,14 @@ import {assetAuthorizationKey,resolveCompanyAssetUrl} from '../../../api.js';
 import {contar,UI_TEXT} from '../../../design-system/copy.js';
 import {dailyProductionReportLines} from '../production-report.js';
 import {DailyProductionFields} from './DailyProductionFields.jsx';
-import {dailyWorkforce,productionBudget,suggestedBudgetItem,validateProduction} from '../../diario-obra/production.js';
+import {attendanceDivergences,carryOverEquipment,dailyWorkforce,productionBudget,suggestedBudgetItem,validateProduction} from '../../diario-obra/production.js';
 import {FilePicker} from '../../../design-system/patterns/FilePicker.jsx';
 import {EmptyState} from '../../../design-system/patterns/FeedbackState.jsx';
 import {FormSection} from '../../../design-system/patterns/FormSection.jsx';
 import {ScopeNote} from '../../../design-system/patterns/ScopeNote.jsx';
 import {Textarea} from '../../../design-system/primitives/Textarea.jsx';
 import {TaskDisclosure} from '../../../design-system/patterns/TaskDisclosure.jsx';
+import {Alert,AlertDescription} from '../../../components/ui/alert.jsx';
 import {Button as StandardButton} from '../../../components/ui/button.jsx';
 import {TextareaControl} from '../../../design-system/primitives/Textarea.jsx';
 import {SelectControl} from '../../../design-system/primitives/Select.jsx';
@@ -241,10 +242,10 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
     const codigo=Math.max(0,...(data.rdos||[]).map(x=>Number(x.codigo||0)))+1;
     let novaData=today(); while((data.rdos||[]).some(x=>x.obraId===item.obraId&&x.data===novaData)){const d=new Date(`${novaData}T12:00:00`);d.setDate(d.getDate()+1);novaData=d.toISOString().slice(0,10);}
     const {operationalHistory:ignoredHistory,motivoCancelamento:ignoredCancelReason,canceladoEm:ignoredCancelledAt,canceladoPor:ignoredCancelledBy,canceladoPorId:ignoredCancelledById,reabertoEm:ignoredReopenedAt,reabertoPor:ignoredReopenedBy,reabertoPorId:ignoredReopenedById,motivoReabertura:ignoredReopenReason,...conteudo}=item;
-    const copia={...conteudo,productionVersion:1,servicos:[],presencas:[],efetivo:[],terceirizados:[],equipamentos:[],id:uid(),codigo,status:"preparacao",data:novaData,fotos:[],anexos:[],revisaoEngenheiro:{aprovado:false,engenheiroId:"",engenheiro:"",revisadoEm:"",observacao:""},responsavel:responsavelAutomatico?.nome||"",responsavelId:responsavelAutomatico?.id||"",registradoPor:currentUser?.nome||"",registradoPorId:currentUser?.id||"",criadoEm:new Date().toISOString(),atualizadoEm:new Date().toISOString(),concluidoEm:""};
+    const copia={...conteudo,productionVersion:1,servicos:[],presencas:[],efetivo:[],terceirizados:[],equipamentos:carryOverEquipment(item),id:uid(),codigo,status:"preparacao",data:novaData,fotos:[],anexos:[],revisaoEngenheiro:{aprovado:false,engenheiroId:"",engenheiro:"",revisadoEm:"",observacao:""},responsavel:responsavelAutomatico?.nome||"",responsavelId:responsavelAutomatico?.id||"",registradoPor:currentUser?.nome||"",registradoPorId:currentUser?.id||"",criadoEm:new Date().toISOString(),atualizadoEm:new Date().toISOString(),concluidoEm:""};
     const result=await dispatchCommand({type:OPERATIONAL_COMMAND.FIELD_REPORT_CHANGED,idempotencyKey:`rdo-duplicar-${copia.id}-${uid()}`,expectedVersion:0,actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{report:copia}});
     if(!result?.ok){showToast?.(result?.reason||"Não foi possível duplicar o diário.","error");return;}
-    abrirRdo(copia);showToast?.("Conteúdo copiado para um novo rascunho sem aprovação ou auditoria anterior.");
+    abrirRdo(copia);showToast?.("Novo rascunho criado com os equipamentos do diário copiado, sem horas. Lance serviços e presenças do dia.");
   };
 
   const imprimirRdo = async item => {
@@ -330,6 +331,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
     if(status)r.presencas.push({empId,status});
     return r;
   });
+  const divergenciasPonto=attendanceDivergences(rdo,pontoDoDia);
   const marcarTodosPresentesRdo=()=>salvarRDO(r=>({...r,presencas:empregadosObra.map(emp=>({empId:emp.id,status:"presente"})),atualizadoEm:new Date().toISOString()}));
 
   // ---- Terceirizados na obra (contratos ativos desta obra) ----
@@ -683,7 +685,8 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
 
       {/* EFETIVO / PONTO */}
       <Bloco titulo={`Efetivo e presenças${presentes ? ` (${presentes} presentes${meios ? ` + ${meios} meio período` : ""})` : ""}`} acao={empregadosObra.length?<Btn size="sm" v="ghost" onClick={marcarTodosPresentesRdo}>Marcar todos presentes</Btn>:null}>
-        <p className="rdo-help">Escolha um estado explícito para cada pessoa. O registro alimenta o ponto sem sair do diário.</p>
+        <p className="rdo-help">Escolha um estado explícito para cada pessoa. A presença já lançada no ponto aparece como sugestão; o diário não altera o ponto nem a folha.</p>
+        {divergenciasPonto.length>0&&<Alert variant="warning" role="status"><AlertDescription>{contar(divergenciasPonto.length,"presença diferente do ponto","presenças diferentes do ponto")}: {divergenciasPonto.map(d=>`${d.name} (diário: ${d.diario}; ponto: ${d.ponto})`).join(" · ")}. Corrija o ponto em Ponto por obra ou ajuste o diário.</AlertDescription></Alert>}
         {empregadosObra.length>8&&<StandardInput className="rdo-list-search" value={buscaEquipeRdo} onChange={e=>setBuscaEquipeRdo(e.target.value)} placeholder="Pesquisar funcionário..." aria-label="Pesquisar funcionário no efetivo"/>}
         {empregadosObra.length === 0 ? (
           <p style={{ fontSize: "var(--arcd-type-body)", color: "var(--arcd-text-secondary)" }}>Nenhum funcionário lotado nesta obra.</p>
