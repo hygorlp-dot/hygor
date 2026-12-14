@@ -90,11 +90,12 @@ describe("ARCD Theme Engine", () => {
   });
 
   it("mantém TabRow e PageHero legados conectados a classes semânticas", () => {
-    const source = readFileSync(resolve(process.cwd(), "src/LegacyApp.jsx"), "utf8");
     const shared = readFileSync(resolve(process.cwd(), "src/legacy/ui.jsx"), "utf8");
     const pageHero = shared.slice(shared.indexOf("function PageHero"), shared.indexOf("function TabRow"));
     const tabRow = shared.slice(shared.indexOf("function TabRow"), shared.indexOf("function Divider"));
-    const kpiCard = source.slice(source.indexOf("function KpiCard"), source.indexOf("function DashboardTechHero"));
+    // O painel inicial saiu de LegacyApp.jsx em 14/12/2026.
+    const dashboard = readFileSync(resolve(process.cwd(), "src/features/dashboard/Dashboard.jsx"), "utf8");
+    const kpiCard = dashboard.slice(dashboard.indexOf("function KpiCard"), dashboard.indexOf("function DashboardTechHero"));
     expect(pageHero).toMatch(/className="[^"]*\bpage-hero\b[^"]*"/);
     expect(pageHero).not.toContain("style={{");
     expect(tabRow).toContain('className="tab-row"');

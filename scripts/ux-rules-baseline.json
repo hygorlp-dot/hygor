@@ -1,7 +1,7 @@
 {
   "cor-fixa-em-css-de-tela": {},
   "plural-com-parenteses": {
-    "src/LegacyApp.jsx": 2,
+    "src/LegacyApp.jsx": 1,
     "src/design-system/copy.js": 1,
     "src/domains/administracao/LegacySettings.jsx": 1,
     "src/domains/administracao/components/BasesPrecoAdmin.jsx": 3,
@@ -48,6 +48,7 @@
     "src/domains/rh/payroll-readiness.js": 1,
     "src/domains/sync/operational-commands.js": 4,
     "src/features/conciliacao/ConciliacaoView.jsx": 10,
+    "src/features/dashboard/Dashboard.jsx": 1,
     "src/features/financeiro/Financeiro.jsx": 1,
     "src/features/financeiro/FinancialReportCenter.jsx": 1,
     "src/features/financeiro/LegacyDocumentTools.jsx": 1,
