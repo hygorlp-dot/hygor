@@ -1,7 +1,8 @@
 import {describe,expect,it} from "vitest";
 import {readFileSync} from "node:fs";
 
-const source=readFileSync(`${process.cwd()}/src/LegacyApp.jsx`,"utf8");
+// O normalizador saiu de LegacyApp.jsx em 14/12/2026 para src/domains/data/normalize-data.js; as checagens valem para os dois arquivos.
+const source=readFileSync(`${process.cwd()}/src/LegacyApp.jsx`,"utf8")+"\n"+readFileSync(`${process.cwd()}/src/domains/data/normalize-data.js`,"utf8");
 // DiarioObra foi extraído para seu próprio arquivo na Onda 7 do raio-X
 // (26/08/2026) - este teste passou a ler o componente lá em vez de
 // LegacyApp.jsx, mas o invariante que ele protege é o mesmo de sempre.
