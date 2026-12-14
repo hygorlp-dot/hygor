@@ -1,7 +1,8 @@
 import {describe,expect,it} from "vitest";
 import {readFileSync} from "node:fs";
 
-const source=readFileSync(`${process.cwd()}/src/LegacyApp.jsx`,"utf8");
+// O normalizador saiu de LegacyApp.jsx em 14/12/2026 para src/domains/data/normalize-data.js; as checagens valem para os dois arquivos.
+const source=readFileSync(`${process.cwd()}/src/LegacyApp.jsx`,"utf8")+"\n"+readFileSync(`${process.cwd()}/src/domains/data/normalize-data.js`,"utf8");
 // Compras foi extraída de LegacyApp.jsx para seu próprio arquivo em
 // 2026-08-16 (ver docs/PLANO_REDUCAO_LEGACYAPP_SUPABASE.md, item #4) -
 // salvarSolicitacao mora aqui agora.
