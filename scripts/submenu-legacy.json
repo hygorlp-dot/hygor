@@ -1,5 +1,5 @@
 {
-  "src/LegacyApp.jsx": ["022edfd9c4d2d3e5","3e5c27ae7a0a827a","54df3447c8483cf2","6a959fca1932a584","6a959fca1932a584","ca522da967393bf5"],
+  "src/LegacyApp.jsx": ["54df3447c8483cf2","6a959fca1932a584","6a959fca1932a584","ca522da967393bf5"],
   "src/domains/obras/components/ObrasCarteira.jsx": ["f1dc63272d20ecf5"],
   "src/client-portal/styles/portal.css": ["676525b2b40439c7"],
   "src/design-system/patterns/WorkspaceNavigation.jsx": ["42b231fe725ad128","ab262c4efd2b9d52"],
@@ -36,5 +36,6 @@
   "src/features/help/help.css": ["8b2adcd15c3cf406"],
   "src/features/workflow/workflow.css": ["3c7c80520020a5bb","8f13bb1e8331e9ff","931a02d460bab7c3","9c87a4d8e55d2a59"],
   "src/index.css": ["015da70311531e31","021b478ffc49f33e","03f243502d819bcb","05702e57834bdb5a","0cb04b255704839d","0ce1a4a224e68457","0dfd410823be59f9","11ccdaf82624285a","16a8f39d06729095","1c49c5e906d0d733","1f6845dd7eaf5de7","2163c1053008b9f3","2fdc6d18748db5db","3136529a09b9597f","3238537fb5c015a9","3450055e5fb741e4","34f1f0b6d8a28ae9","40d9ac90637b587a","42425e4938031ec2","42d5bb10d95465d2","4450af32b14c187a","485d449e49ca9c25","485d5f812287cc15","4da8bcc4fbafdf9a","509b29f7ec659cb3","519cf3b26d4d1465","524406d308289bdc","56349decef68e174","58e1a2c295ef03b6","5b5a8161e77d91e9","5b8f8911d0bd6973","5bae354eb70894e8","5c4598d50ee81894","60b2d1d5e59970d0","6111667f5fe3bc9c","612d72d3ce726ea7","642f64abe12ab274","6c0ec945c19aa9ef","6de21a3b645c9b06","71e4ff270538f557","72bf92e8bc485241","767bead938f421ec","78ba2142f45b9a1f","7cac2437f50b67d6","80b640023df8db65","908c7476ab80248a","91127e231b7551a8","9161a5706ed7ce8d","918a3f48565f9a0e","925c614cc86ad350","9523eea0e955877f","995fd24a6c25b086","9ae1e91cc59cc1ec","9c54150ac6740fd0","a1bccce51e287568","a5cf7ac271f36d0a","a8e33484450034a6","b56bf180481699a4","b775625d28391527","ba5d55f6bc52ce56","bd3f7ca306f35a15","c5a2f6159b909f30","c689f78c2a865220","c8fe787441e347ae","c943dffc4eda4a6e","cae873cbd9558f7e","cb72033b3c379c44","cbe8434c7855f4d4","ce8f1e806bfa7a33","d29018325b4e5b30","d6ceaf48c23579aa","d7a5df8e0a9847a4","da12378853e66b1b","df4d0b282f2ea22e","e00c4357fdee39cc","e2ab47f34dff5c63","e4ff3ae1f9db8e79","e7caa48eaed0e7fb","eb0cb99c628ece7f","ef723f9e8a159d66","efeab3c0f43103a7","f4c445b399d582b4","fa72eb2061c5cbce","fd90137c3c7c5a80"],
-  "src/legacy/ui.jsx": ["9981da86f5ba03b3"]
+  "src/legacy/ui.jsx": ["9981da86f5ba03b3"],
+  "src/features/obra/ObraDetalhe.jsx": ["3e5c27ae7a0a827a","022edfd9c4d2d3e5"]
 }

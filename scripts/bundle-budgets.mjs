@@ -109,7 +109,16 @@ export const BUNDLE_BUDGETS = Object.freeze({
   // Topo mostra a obra efetiva da tela e some onde o carimbo não vale (05/11):
   // com a transferência e os comprovantes, o build local mediu 1.855,45 KiB,
   // dentro do teto da main; sem acréscimo.
-  totalGzipBytes: 1_856 * 1024,
+  // 14/12/2026 (PR #280, usabilidade): repetir pedido, nota a partir do pedido,
+  // link de pedido, endereço por tela, Minhas tarefas, avisos do Dashboard,
+  // números no menu, evidência do diário na medição e nove guias de ajuda.
+  // CI mediu 1.905.237 bytes na sexta; depois do merge com a main (#281) o
+  // build local mediu 1.905.788 (1.861,12 KiB), 5.244 acima do teto. O aumento
+  // é código e texto novos espalhados por vários chunks (principal +3,6 KiB,
+  // ajuda +1,7 KiB), sem duplicação e sem dependência nova. Aprovado pelo dono
+  // até 1.910.000; acréscimo limitado a 7 KiB. Limites por chunk e de mídia
+  // permanecem iguais.
+  totalGzipBytes: 1_863 * 1024,
   genericJavaScriptGzipBytes: 200 * 1024,
   staticMediaTotalBytes: 4 * 1024 * 1024,
   genericStaticMediaBytes: 1 * 1024 * 1024,
