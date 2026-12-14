@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  applySupplyContractCommand, contratosDisponiveis, resumoContrato, saldoItemContrato, SUPPLY_CONTRACT_COMMAND,
+  applySupplyContractCommand, contratoMaisBarato, contratosDisponiveis, resumoContrato, saldoItemContrato, SUPPLY_CONTRACT_COMMAND,
 } from "./supply-contracts.js";
 import { applyPurchaseOrderCommand, PURCHASE_ORDER_COMMAND } from "./purchase-order-commands.js";
 import { applyPurchaseCancellationCommand, PURCHASE_CANCELLATION_COMMAND } from "./purchase-cancellation-command.js";
@@ -116,5 +116,45 @@ describe("contratos de fornecimento (C2.4)",()=>{
       command:{type:OPERATIONAL_COMMAND.SUPPLY_CONTRACT_CLOSED,payload:{contractId:"c-1"}}}).ok).toBe(true);
     expect(validateOperationalCommandScope({user:{role:"engenheiro"},data:base(),
       command:{type:OPERATIONAL_COMMAND.SUPPLY_CONTRACT_CLOSED,payload:{}}}).ok).toBe(false);
+  });
+
+  describe("aviso de contrato mais barato",()=>{
+    const fora=(patch={})=>({id:"i-9",materialId:"m-conc",qtd:10,precoUnit:560,unidadeRef:"M3",...patch});
+    const consulta=(data,item,patch={})=>contratoMaisBarato(data,{item,obraId:"o-1",dataPedido:"2026-10-23",...patch});
+
+    it("avisa quando o item fora de contrato custa mais que o preço acordado, mesmo com outro fornecedor",()=>{
+      const aviso=consulta(comContrato(),fora());
+      expect(aviso).toMatchObject({precoUnit:520,saldo:100,unidade:"M3",diferencaUnit:40});
+      expect(aviso.contrato.fornecedorId).toBe("f-1");
+    });
+
+    it("não avisa quando o preço não é maior, o item já é do contrato ou falta dado",()=>{
+      const data=comContrato();
+      expect(consulta(data,fora({precoUnit:520}))).toBeNull();
+      expect(consulta(data,fora({precoUnit:500}))).toBeNull();
+      expect(consulta(data,fora({contratoId:"c-1",contratoItemId:"ci-1"}))).toBeNull();
+      expect(consulta(data,fora({materialId:"m-aco"}))).toBeNull();
+      expect(consulta(data,fora({precoUnit:""}))).toBeNull();
+      expect(consulta(base(),fora())).toBeNull();
+    });
+
+    it("só compara contrato utilizável: vigente, da obra, com saldo e na mesma unidade",()=>{
+      const data=comContrato();
+      expect(consulta(data,fora(),{dataPedido:"2027-06-01"})).toBeNull();
+      expect(consulta(data,fora({unidadeRef:"UN"}))).toBeNull();
+      const outraObra={...data,contratosFornecimento:data.contratosFornecimento.map(c=>({...c,obraId:"o-2"}))};
+      expect(consulta(outraObra,fora())).toBeNull();
+      const semSaldo={...data,pedidos:[pedido({},{qtd:100})]};
+      expect(consulta(semSaldo,fora())).toBeNull();
+      expect(consulta(semSaldo,fora(),{pedidoId:"p-1"})).toMatchObject({saldo:100});
+    });
+
+    it("entre dois contratos, devolve o mais barato",()=>{
+      const data=comContrato();
+      const dois={...data,contratosFornecimento:[...data.contratosFornecimento,
+        {...data.contratosFornecimento[0],id:"c-2",numero:"CF-2",fornecedorId:"f-2",itens:[{id:"ci-2",materialId:"m-conc",unidadeRef:"M3",precoUnit:505,qtdContratada:50}]}]};
+      expect(consulta(dois,fora())).toMatchObject({precoUnit:505,saldo:50,diferencaUnit:55});
+      expect(consulta(dois,fora()).contrato.id).toBe("c-2");
+    });
   });
 });

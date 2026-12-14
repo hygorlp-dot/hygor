@@ -4652,6 +4652,10 @@ Em Compras, na cotação com vários itens, você pode salvar sem preço. Em Adi
 
 Na Decisão do mapa de cotação, ao usar Gerar pedidos, cada pedido recebe como Previsão de entrega a data do pedido mais o Prazo (dias) que o fornecedor informou na proposta, em dias corridos. Com a previsão preenchida, o pedido passa a aparecer nos avisos de entrega atrasada e na cobrança. Se a proposta não tiver prazo, a previsão fica em branco: edite o pedido e informe a data. Confira a previsão e ajuste quando o fornecedor confirmar outra data. Ao cadastrar um insumo, o Código é gerado em sequência; se aparecer o aviso de que já existe um insumo com o código, atualize a tela e tente de novo. As sugestões de fornecedor para os materiais do pedido consideram o ramo do fornecedor e o que ele já entregou; são apenas sugestões.
 
+### Avisos que ajudam a comprar melhor
+
+Em Compras, ao preencher o preço de um item do pedido, o aviso Há contrato vigente mais barato aparece quando existe contrato de fornecimento em vigor, com saldo, para o mesmo insumo e a mesma unidade por um preço menor. Ele mostra o número do contrato, o fornecedor, o preço acordado, o saldo e quanto o item está pagando a mais. O aviso não impede salvar: use o contrato quando for do mesmo fornecedor, ou confira se vale trocar de fornecedor. Na Decisão do mapa de cotação, o Resumo das propostas diz em frases quem tem o menor preço em cada item, quanto custa comprar tudo de um só fornecedor, quanto se economiza dividindo e os prazos de entrega. O resumo usa os mesmos valores da tabela e não escolhe por você; confira os itens antes de Gerar pedidos.
+
 ### Ir para o conteúdo principal
 
 Na área de trabalho do ERP, pressione Tab a partir do início da página para mostrar Ir para o conteúdo principal. Pressione Enter para chegar ao conteúdo da tela aberta. Pressione Tab novamente para usar os controles dessa tela. A obra e os filtros selecionados são preservados.
