@@ -284,6 +284,9 @@ describe("cotação com fornecedor convidado (sem preço ainda)",()=>{
       payload:{quoteId:"c-1",responseId:"r-1",decision:"rejeitada",reason:"Preço fora"}},now);
     expect(reviewed.data.cotacoes[0].propostas).toEqual([]);
     expect(reviewed.data.cotacoes[0].convidados).toHaveLength(2);
+  });
+});
+
 describe("previsão de entrega do pedido gerado pela cotação",()=>{
   it("usa a data do pedido mais o prazo em dias de cada fornecedor vencedor",()=>{
     const saved=saveQuote();expect(saved.ok).toBe(true);
