@@ -486,7 +486,7 @@ const createFromQuote=(data,command,now)=>{
   const raw={
     id:orderId,numero:String(payload.number||"").trim(),obraId:quote.obraId,
     fornecedorId:proposal.fornecedorId,data:String(payload.date||now.slice(0,10)),
-    previsao:String(payload.forecast||""),status:"enviado",origemPagamento:"empresa",
+    previsao:String(payload.forecast||"")||previsaoPeloPrazo(String(payload.date||now.slice(0,10)),proposal.prazoDias),status:"enviado",origemPagamento:"empresa",
     solicitacaoId:quote.solicitacaoId||"",cotacaoId:quote.id,transacaoId:"",
     itens:[{
       id:String(payload.itemId||""),materialId:quote.materialId,qtd:Number(quote.qtd),
@@ -543,7 +543,7 @@ const decideQuoteMap=(data,command,now)=>{
       custoFinal:proposal?.custoFinal?{...proposal.custoFinal}:null,
       ...normalizeOrderTerms(proposal||{}).fields,
       id:orderId,numero:String(orders[group.fornecedorId]?.number||"").trim(),obraId:quote.obraId,
-      fornecedorId:group.fornecedorId,data:date,previsao:String(payload.forecast||""),
+      fornecedorId:group.fornecedorId,data:date,previsao:String(payload.forecast||"")||previsaoPeloPrazo(date,proposal?.prazoDias),
       status:"enviado",origemPagamento:"empresa",
       solicitacaoId:quote.solicitacaoId||"",cotacaoId:quote.id,transacaoId:"",
       itens:group.itens.map(({linha,precoUnit})=>({
@@ -777,6 +777,17 @@ export const purchaseOrderCommandObraId=(data={},command={})=>{
     return String(quoteById(data,payload.quoteId)?.obraId||"");
   }
   return "";
+};
+
+// Previsão de entrega do pedido que nasce de uma cotação: data do pedido mais o prazo (dias
+// corridos) que o fornecedor informou na proposta. Sem prazo, fica vazia, como antes. Sem
+// isso o pedido nunca entra no controle de atraso nem na cobrança.
+export const previsaoPeloPrazo=(date,prazoDias)=>{
+  const dias=Number(prazoDias);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(date||""))||!Number.isInteger(dias)||dias<=0)return "";
+  const base=new Date(`${date}T12:00:00Z`);
+  base.setUTCDate(base.getUTCDate()+dias);
+  return base.toISOString().slice(0,10);
 };
 
 export const applyPurchaseOrderCommand=(data={},command={},now=new Date().toISOString())=>{

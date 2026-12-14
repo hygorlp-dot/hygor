@@ -53,7 +53,8 @@ import {Button as StandardButton} from './components/ui/button.jsx';
 import {FilterBar} from "./design-system/patterns/FilterBar.jsx";
 import { C, C_ARCD_SETOR, FONT_DISPLAY, TYPO, KB } from "./legacy/palette.js";
 export { C, C_ARCD_SETOR, TYPO, KB } from "./legacy/palette.js";
-import { uid, today, fmt, fmtCompact, fmtDate, fmtDateFull, monthName, MONTHS, fullMonth, fmtMesAno, escapeHtml, compactNumber, maiusculoOrcamento, proximoCodigoArcd, obraContextoSalvo, compLabel, rotuloRamo, formatarCodigoArcd } from "./legacy/format.js";
+import { uid, today, fmt, fmtCompact, fmtDate, fmtDateFull, monthName, MONTHS, fullMonth, fmtMesAno, escapeHtml, compactNumber, maiusculoOrcamento, proximoCodigoArcd, obraContextoSalvo, compLabel, rotuloRamo } from "./legacy/format.js";
+import { migrarCodigosInternos } from "./legacy/internal-codes.js";
 export { uid, today, fmt, fmtCompact, fmtDate, fmtDateFull, monthName, MONTHS, fullMonth, fmtMesAno, escapeHtml, compactNumber, maiusculoOrcamento, proximoCodigoArcd, obraContextoSalvo, compLabel, rotuloRamo } from "./legacy/format.js";
 import { LoadingState, Ic, Btn, Inp, Sel, SelBtn, Badge, ArcdChartTooltip, ChartPanel, PageHero, TabRow, Divider, Modal, MiniKpi, Bloco, CampoCNPJ } from "./legacy/ui.jsx";
 export { Ic, Btn, Inp, Sel, SelBtn, Badge, ArcdChartTooltip, ChartPanel, PageHero, TabRow, Divider, Modal, MiniKpi, Bloco, CampoCNPJ } from "./legacy/ui.jsx";
@@ -694,22 +695,10 @@ const DEFAULT = () => ({
 const normalizeData = incoming => {
   const base = DEFAULT();
   const d = migrateSupplyData(incoming && typeof incoming === "object" ? incoming : {});
-  // Migração única e estável dos códigos internos. Códigos ARCD já gravados
-  // são preservados; composições antigas (CP-001, códigos livres etc.) recebem
-  // o próximo número disponível sem colidir com insumos já cadastrados.
-  const reservados=new Set((d.materiais||[]).map(x=>String(x.codigo||"").trim().toUpperCase()).filter(c=>/^ARCD\d+$/.test(c)));
-  [...(d.composicoesEmpresa||[]),...(d.composicoes||[])].forEach(x=>{const c=String(x.codigo||"").trim().toUpperCase();if(/^ARCD\d+$/.test(c))reservados.add(c);});
-  const atribuidos=new Set(); let sequenciaArcd=1;
-  const migrarCodigoArcd=codigo=>{
-    const atual=String(codigo||"").trim().toUpperCase();
-    if(/^ARCD\d+$/.test(atual)&&!atribuidos.has(atual)){atribuidos.add(atual);return atual;}
-    let novo; do{novo=formatarCodigoArcd(sequenciaArcd++);}while(reservados.has(novo)||atribuidos.has(novo));
-    reservados.add(novo);atribuidos.add(novo);return novo;
-  };
-  const codigosEmpresa=(d.composicoesEmpresa||[]).map(x=>migrarCodigoArcd(x.codigo));
-  const codigosEstoque=(d.composicoes||[]).map(x=>migrarCodigoArcd(x.codigo));
-  const mapaCodigoComposicao=new Map((d.composicoesEmpresa||[]).map((x,i)=>[maiusculoOrcamento(x.codigo).trim(),codigosEmpresa[i]]).filter(([antigo])=>antigo));
-  const codigoMigrado=(codigo,fonte="")=>["PRÓPRIA","PROPRIA"].includes(maiusculoOrcamento(fonte))?(mapaCodigoComposicao.get(maiusculoOrcamento(codigo).trim())||maiusculoOrcamento(codigo)):maiusculoOrcamento(codigo);
+  // Códigos internos de composição: os já gravados são preservados e as referências dos
+  // orçamentos são levadas ao código estável (regra e casos em legacy/internal-codes.js).
+  const {codigosEmpresa,codigosEstoque,resolver:resolverCodigoComposicao}=migrarCodigosInternos(d);
+  const codigoMigrado=(codigo,fonte="")=>["PRÓPRIA","PROPRIA"].includes(maiusculoOrcamento(fonte))?resolverCodigoComposicao(codigo):maiusculoOrcamento(codigo);
   const composicaoSerializadaMigrada=valor=>{
     if(!valor||typeof valor!=="string")return valor||"";
     try{return JSON.stringify(JSON.parse(valor).map(item=>item?.tipoItem==="COMPOSICAO"?{...item,codigo:codigoMigrado(item.codigo,"PRÓPRIA")}:item));}

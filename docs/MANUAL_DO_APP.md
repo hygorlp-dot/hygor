@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 10/12/2026.
+Revisão do conteúdo: 14/12/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -4643,6 +4643,10 @@ As evidências e as rubricas ficam no histórico do movimento. Uma alteração p
 O registro documental preserva a classificação, as baixas e o DRE.
 
 ## Aparência, botões e navegação
+
+### Previsão de entrega do pedido gerado pela cotação
+
+Na Decisão do mapa de cotação, ao usar Gerar pedidos, cada pedido recebe como Previsão de entrega a data do pedido mais o Prazo (dias) que o fornecedor informou na proposta, em dias corridos. Com a previsão preenchida, o pedido passa a aparecer nos avisos de entrega atrasada e na cobrança. Se a proposta não tiver prazo, a previsão fica em branco: edite o pedido e informe a data. Confira a previsão e ajuste quando o fornecedor confirmar outra data. Ao cadastrar um insumo, o Código é gerado em sequência; se aparecer o aviso de que já existe um insumo com o código, atualize a tela e tente de novo. As sugestões de fornecedor para os materiais do pedido consideram o ramo do fornecedor e o que ele já entregou; são apenas sugestões.
 
 ### Ir para o conteúdo principal
 
