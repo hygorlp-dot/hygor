@@ -22,7 +22,7 @@ Folha, salários, CPF, PIX, dados bancários, extratos, conciliação, margem, D
 
 ## Risco encontrado na linha de base
 
-Existe um link público legado em `api/data.js` (`action: client-portal`) e um componente antigo no `LegacyApp`. Eles não compõem o novo Portal do Cliente: não possuem sessão individual, perfis, publicação editorial versionada ou auditoria por usuário. O novo portal permanece isolado em `/cliente` e não recebe o blob operacional completo.
+Existia um link público legado em `api/data.js` (`action: client-portal`) e um componente antigo no `LegacyApp`, sem sessão individual, perfis, publicação editorial versionada ou auditoria por usuário. Foram removidos em 15/12/2026: o endereço antigo (`?portal=`) leva ao login do portal novo e a ação deixou de existir. O novo portal permanece isolado em `/cliente` e não recebe o blob operacional completo.
 
 ## Persistência nova, sem interferência no ERP
 

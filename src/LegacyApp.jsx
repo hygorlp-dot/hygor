@@ -18,7 +18,6 @@ import { Dashboard, DashboardEngenheiro } from './features/dashboard/Dashboard.j
 import { DEFAULT, normalizeData } from './domains/data/normalize-data.js';
 import { LEGACY_GLOBAL_CSS as G } from './features/shell/global-styles.js';
 import { BrandMark } from './features/shell/BrandMark.jsx';
-import { PortalClientePublico } from './features/shell/PortalClientePublico.jsx';
 import { DesktopSidebar } from './features/shell/DesktopSidebar.jsx';
 import {DREEmpresa} from './features/dre/DreEmpresa.jsx';
 export {CATS_DESP} from './features/dre/DreEmpresa.jsx';
@@ -442,8 +441,7 @@ const Comercial = lazy(() => import("./domains/comercial/components/ComercialVie
 
 
 
-export default function App({portal,...workspace}){
-  if (portal) return <PortalClientePublico obraId={portal.obraId} token={portal.token}/>;
+export default function App(workspace){
   return <CompanyWorkspace {...workspace}/>;
 }
 
