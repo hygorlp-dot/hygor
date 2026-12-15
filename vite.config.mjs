@@ -109,6 +109,9 @@ export default defineConfig(({mode})=>mergeConfig({
   },
   test: {
     testTimeout: 10000,
+    // A preparação dos testes de banco (PGlite + migrations) passa de 10 s com a
+    // máquina carregada; o teste em si continua com o limite próprio.
+    hookTimeout: 30000,
     environment: "jsdom",
     globals: true,
     setupFiles: ["src/test-setup.js"],
