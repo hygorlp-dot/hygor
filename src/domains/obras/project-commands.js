@@ -10,6 +10,18 @@ export const PROJECT_COMMAND = Object.freeze({
 });
 
 export const PROJECT_COMMAND_TYPES = new Set(Object.values(PROJECT_COMMAND));
+// Decisão do responsável em 15/12/2026: engenharia edita o cadastro da obra.
+// Contrato, cobrança e pastas (receita prevista da DRE) continuam do administrador.
+// Cliente também: para usuário preso a uma obra, o cliente da obra define o
+// que ele lê no Comercial (server/data-projection.js).
+export const PROJECT_EDIT_ROLES = Object.freeze(["admin","engenheiro","engenheiro_auditor"]);
+export const canEditProject = (user, projectId = "") =>
+  user?.active !== false && PROJECT_EDIT_ROLES.includes(user?.role)
+  && (user.role === "admin" || !user.obraId || !projectId || String(user.obraId) === String(projectId));
+const registrationFields = [
+  "id","name","address","condominioId","condominioNome",
+  "quadra","lote","engineerId","engineer","startDate","faseId","status","areaM2",
+];
 
 const fail = reason => ({ ok:false, reason });
 const versionOf = item => Number(item?.version || 0);
@@ -126,10 +138,16 @@ export const applyProjectCommand = (
     };
   }
 
-  const raw = command.payload?.project || {};
-  const patch = editablePatch(raw);
-  const id = String(raw.id || "").trim();
+  const sent = command.payload?.project || {};
+  const id = String(sent.id || "").trim();
   const current = projectById(data, id);
+  const restricted = Boolean(command.actorRole) && command.actorRole !== "admin";
+  if (restricted && !current) return fail("Somente o administrador pode cadastrar uma obra.");
+  // Perfil restrito: os dados de contrato vêm do registro vigente, nunca do formulário.
+  const raw = restricted
+    ? { ...current, ...Object.fromEntries(registrationFields.filter(field => Object.prototype.hasOwnProperty.call(sent, field)).map(field => [field, sent[field]])) }
+    : sent;
+  const patch = editablePatch(raw);
   if (!id) return fail("A obra precisa de uma identificação única.");
   if (current && versionOf(current) !== Number(command.expectedVersion)) {
     return fail("A obra foi alterada por outra pessoa. Atualize a tela.");

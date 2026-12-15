@@ -2,6 +2,7 @@
 import { RECORD_COMMANDS } from "../src/domains/comercial/contracts/record-commands.js";
 import { RENTAL_COMMAND_ROLES } from "../src/domains/equipamentos/rental-command-roles.js";
 import { PROJECT_EXPENSE_ROLES } from "../src/domains/financeiro/expense-commands.js";
+import { PROJECT_EDIT_ROLES } from "../src/domains/obras/project-commands.js";
 import { ACCOUNTING_COMMAND_TYPES } from "../src/domains/financeiro/accounting-indicators.js";
 import { DOSSIER_COMMAND_TYPES } from "../src/domains/licenciamento/dossier.js";
 import { BASELINE_COMMAND } from "../src/domains/planejamento/approved-baseline.js";
@@ -144,7 +145,7 @@ export const OPERATIONAL_COMMAND_ROLES = {
   [OPERATIONAL_COMMAND.CONTRACT_AMENDMENT_DECIDED]:["admin"],
   [OPERATIONAL_COMMAND.CONTRACT_AMENDMENT_CANCELLED]:["admin","financeiro"],
   [OPERATIONAL_COMMAND.COMPANY_CONFIG_SAVED]:["admin"],
-  [OPERATIONAL_COMMAND.PROJECT_SAVED]:["admin"],
+  [OPERATIONAL_COMMAND.PROJECT_SAVED]:[...PROJECT_EDIT_ROLES],
   [OPERATIONAL_COMMAND.PROJECT_COVER_REMOVED]:["admin"],
   [OPERATIONAL_COMMAND.PROJECT_DELETED]:["admin"],
   [OPERATIONAL_COMMAND.PROJECT_PHASES_SAVED]:["admin"],

@@ -103,7 +103,7 @@ const IconeEditado = () => <svg width="10" height="10" viewBox="0 0 12 12" fill=
 import {
   detectarColunasImportacao, detectarFormatoBdi, importacaoComPendencia, indexarReferenciasImportacao, montarLinhasImportacao, referenceFonteOficial,
 } from "../budget-import-mapping";
-import { clonarCronogramaPlano, clonarEstruturaOrcamento } from "../budget-clone";
+import { ETAPA_SEM_ETAPA, clonarCronogramaPlano, clonarEstruturaOrcamento } from "../budget-clone";
 import { selectBudgetWorkContext } from "../budget-work-context.js";
 import { entradasParaDetalheAnalitico } from "../abc-detail-entries";
 import { auditBudgetTechnicalScope } from "../technical-audit";
@@ -999,8 +999,6 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
     if (!obraDestinoId) { showToast("Selecione a obra de destino.","error"); return; }
     const orcOrigem = orcamentosParaCopia.find(o => o.id === copiarModal.orcOrigemId);
     if (!orcOrigem) { showToast("Orçamento de origem não encontrado.","error"); return; }
-    const hierarchy=budgetHierarchyError(orcOrigem);
-    if(hierarchy){showToast(hierarchy,'error');return;}
 
     const planoOrigem = planosParaCopia.find(p => p.obraId === copiarModal.obraOrigemId);
     const planoDestinoExistente = planosParaCopia.find(p => p.obraId === obraDestinoId);
@@ -1011,7 +1009,11 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
 
     const agora = new Date().toISOString();
     const id = uid();
-    const { etapas, itens, etapaIdMap } = clonarEstruturaOrcamento(orcOrigem, uid, { zerarQuantidades: !copiarModal.repetirQuantidades });
+    // A cópia tolera item sem etapa; ciclo e id duplicado continuam barrados aqui.
+    let copia;
+    try { copia = clonarEstruturaOrcamento(orcOrigem, uid, { zerarQuantidades: !copiarModal.repetirQuantidades }); }
+    catch (error) { showToast(error?.message || "O orçamento de origem não pôde ser copiado.","error"); return; }
+    const { etapas, itens, etapaIdMap, itensSemEtapa } = copia;
     const novo = {
       id, versionId:id, versionNumber:1, revisionOf:"", versionStatus:"rascunho",
       nome: String(form.nome||"").trim() || `Cópia de ${orcOrigem.nome}`,
@@ -1046,9 +1048,10 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
     setForm(emptyOrc);
     setSelOrc(novo.id);
     setView("editor");
-    showToast(copiouCronograma
+    const avisoSemEtapa = itensSemEtapa ? ` ${contar(itensSemEtapa,"item estava sem etapa na origem e foi reunido","itens estavam sem etapa na origem e foram reunidos")} em "${ETAPA_SEM_ETAPA}": mova para a etapa correta.` : "";
+    showToast((copiouCronograma
       ? `Orçamento e cronograma copiados de "${obrasParaCopia.find(o=>o.id===copiarModal.obraOrigemId)?.name||"outra obra"}".`
-      : `Orçamento copiado de "${obrasParaCopia.find(o=>o.id===copiarModal.obraOrigemId)?.name||"outra obra"}". A obra de origem não tinha cronograma para copiar.`);
+      : `Orçamento copiado de "${obrasParaCopia.find(o=>o.id===copiarModal.obraOrigemId)?.name||"outra obra"}". A obra de origem não tinha cronograma para copiar.`)+avisoSemEtapa, itensSemEtapa?"warn":undefined);
   };
 
   const salvarOrc = (patch) => {

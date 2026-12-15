@@ -79,6 +79,7 @@ import {
 } from "../src/domains/config/company-config-commands.js";
 import {
   PROJECT_COMMAND_TYPES,
+  canEditProject,
   projectCommandObraId,
 } from "../src/domains/obras/project-commands.js";
 import {
@@ -314,9 +315,11 @@ export const validateOperationalCommandScope=({user={},data={},command={}}={})=>
       :{ok:false,error:"Seu perfil não pode alterar as composições de serviço."};
   }
   if(PROJECT_COMMAND_TYPES.has(command.type)){
-    return user?.role==="admin"
-      ?{ok:true,obraId,scope:"company"}
-      :{ok:false,error:"Somente o administrador pode alterar ou excluir uma obra."};
+    if(user?.role==="admin")return {ok:true,obraId,scope:"company"};
+    // Engenharia só edita obra existente e dentro da obra atribuída.
+    return command.type===OPERATIONAL_COMMAND.PROJECT_SAVED&&Boolean(obraId)&&canEditProject(user,obraId)&&(data.obras||[]).some(item=>String(item?.id||"")===obraId)
+      ?{ok:true,obraId,scope:"work"}
+      :{ok:false,error:"Seu perfil só pode editar o cadastro de uma obra existente do seu escopo."};
   }
   if(RESCISSION_COMMAND_TYPES.has(command.type)&&!obraId){
     return ["admin","rh"].includes(user?.role)

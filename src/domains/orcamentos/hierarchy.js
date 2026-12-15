@@ -24,7 +24,12 @@ export function budgetHierarchyError(budget){
  for(const item of items){
   if(!item?.id||itemIds.has(item.id))return 'Item sem ID ou com ID duplicado: confira a origem.';
   itemIds.add(item.id);
-  if(!byId.has(item.etapaId))return 'Item sem etapa válida: confira a origem.';
+  if(!byId.has(item.etapaId)){
+   // Nomeia o item para o usuário localizá-lo no orçamento de origem.
+   const orphans=items.filter(other=>!byId.has(other?.etapaId)).length-1;
+   const name=[item.codigo,item.descricao].map(value=>String(value||'').trim()).filter(Boolean).join(' · ')||'sem descrição';
+   return `Item sem etapa válida: "${name}"${orphans>0?` e mais ${orphans}`:''}. Mova para uma etapa existente ou exclua no orçamento de origem.`;
+  }
  }
  return '';
 }
