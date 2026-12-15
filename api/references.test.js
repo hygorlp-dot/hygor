@@ -49,6 +49,43 @@ describe("/api/references - ORSE reaproveita o pipeline do SINAPI", () => {
     ({ default: handler } = await import("./references.js"));
   });
 
+  it('Suprimentos lista e pesquisa insumos da MRC sem poder administrar as bases', async () => {
+    const {authenticateAppUser} = await import('../server/app-auth.js');
+    const bases = [
+      {id:'orse',source:'ORSE',competence:'2026-06',mode:'uploaded',status:'ready'},
+      {id:'sinapi',source:'SINAPI',competence:'2026-07',uf:'PE',desonerado:false,mode:'uploaded',status:'ready'},
+    ];
+    const db = createSupabaseMock({
+      budget_reference_bases:[{data:bases},...bases.map(base=>({data:[base]}))],
+      budget_reference_inputs:bases.map(base=>({data:[{base_id:base.id,source:base.source,code:'1',
+        description:'Cimento',unit:'KG',price_not:1.25}]})),
+    });
+    supabaseMock.from.mockImplementation(db.from);
+    async function call(body) {
+      authenticateAppUser.mockResolvedValueOnce({id:'suprimentos',role:'compras',active:true});
+      const {req,res} = reqRes({...body,companyId:'mrc'});
+      await handler(req,res);
+      return res;
+    }
+    vi.stubEnv('COMPANY_ID','mrc');
+    try {
+      const list = await call({action:'list'});
+      expect(list.body.bases.map(base=>base.fonte)).toEqual(['ORSE','SINAPI']);
+      for (const base of bases) {
+        const result = await call({action:'search-inputs',referenceIds:[base.id],query:'cimento'});
+        expect(result.body.items).toEqual([expect.objectContaining({
+          tipoItem:'INSUMO',fonte:base.source,dataBase:base.competence,precoNao:1.25,
+        })]);
+      }
+      for (const table of ['budget_reference_bases','budget_reference_inputs','budget_reference_items']) {
+        expect(db.chamadas).toContainEqual([table,'eq','company_id','mrc']);
+      }
+      for (const action of ['begin','delete']) expect((await call({action})).statusCode).toBe(403);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("begin: cadastra uma base ORSE nova como uploaded/processing (não mais official/ready)", async () => {
     supabaseMock.chamadas.length = 0;
     supabaseMock.from.mockImplementationOnce(() => {
