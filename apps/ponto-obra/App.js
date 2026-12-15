@@ -25,6 +25,7 @@ import { gpsRecente, montarCorpoSincronizacao, rodadaDeSincronizacao } from "./s
 import { classificarResposta, mensagemDeErro } from "./src/logica/falhas";
 import { montarDiagnostico } from "./src/logica/diagnostico";
 import { batidasDe48Horas, batidasDoDia, fusoDoCadastro } from "./src/logica/apresentacao";
+import { garantirPermissaoGps } from "./src/logica/permissao-gps";
 import { criarSessaoCalibracao, relatorioDeCampo, resumoDeCampo } from "./src/logica/calibracao-campo";
 import { REP_P, situacaoRepP } from "../../src/domains/ponto-eletronico/rep-p.js";
 import { estadoDaReferencia } from "../../src/domains/ponto-eletronico/relogio.js";
@@ -178,7 +179,7 @@ export default function App() {
     let assinatura = null, encerrado = false;
     (async () => {
       try {
-        const { granted } = await Location.requestForegroundPermissionsAsync();
+        const granted = await garantirPermissaoGps({ consultar: Location.getForegroundPermissionsAsync, pedir: Location.requestForegroundPermissionsAsync, estado: ref.current });
         if (!granted) { ref.current.gpsEstado = "permissão negada (a batida segue sem GPS)"; return; }
         // Em aparelho de parede não precisamos manter o GPS acordando a cada
         // minuto. Ao voltar para active esta assinatura é recriada e recebe a
