@@ -12,12 +12,14 @@ export const PROJECT_COMMAND = Object.freeze({
 export const PROJECT_COMMAND_TYPES = new Set(Object.values(PROJECT_COMMAND));
 // Decisão do responsável em 15/12/2026: engenharia edita o cadastro da obra.
 // Contrato, cobrança e pastas (receita prevista da DRE) continuam do administrador.
+// Cliente também: para usuário preso a uma obra, o cliente da obra define o
+// que ele lê no Comercial (server/data-projection.js).
 export const PROJECT_EDIT_ROLES = Object.freeze(["admin","engenheiro","engenheiro_auditor"]);
 export const canEditProject = (user, projectId = "") =>
   user?.active !== false && PROJECT_EDIT_ROLES.includes(user?.role)
   && (user.role === "admin" || !user.obraId || !projectId || String(user.obraId) === String(projectId));
 const registrationFields = [
-  "id","name","clienteId","cliente","address","condominioId","condominioNome",
+  "id","name","address","condominioId","condominioNome",
   "quadra","lote","engineerId","engineer","startDate","faseId","status","areaM2",
 ];
 

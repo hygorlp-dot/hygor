@@ -660,7 +660,7 @@ Tenha o nome, o cliente e os dados contratuais da obra.
 
 1. Pesquise a obra na lista ou use Nova obra quando tiver permissão.
 2. No cadastro, preencha os dados solicitados, revise e salve. Informe datas que existam no calendário.
-3. Para corrigir uma obra existente, use Editar obra. O perfil de engenharia altera nome, endereço, área, condomínio, quadra, lote, engenheiro responsável, cliente, data de início, fase e status das obras do seu acesso. Contrato, cobrança, pasta do OneDrive, cadastro de nova obra e exclusão ficam com o administrador.
+3. Para corrigir uma obra existente, use Editar obra. O perfil de engenharia altera nome, endereço, área, condomínio, quadra, lote, engenheiro responsável, data de início, fase e status das obras do seu acesso. Cliente contratante, contrato, cobrança, pasta do OneDrive, cadastro de nova obra e exclusão ficam com o administrador.
 4. Abra a obra para acessar orçamento, planejamento, equipe e demais áreas.
 5. Para organizar pastas no OneDrive, o administrador abre Arquivos e pastas e usa Preparar pastas quando a integração estiver conectada. Abrir a Central de obras só consulta os dados.
 6. No Financeiro da obra, use Nova despesa para gastos manuais. Suprimentos precisa de acesso ao DRE Obras. Confira se o gasto já está vinculado a um pedido antes de lançar.
