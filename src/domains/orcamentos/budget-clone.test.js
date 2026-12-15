@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { clonarCronogramaPlano, clonarEstruturaOrcamento } from "./budget-clone";
+import { ETAPA_SEM_ETAPA, clonarCronogramaPlano, clonarEstruturaOrcamento } from "./budget-clone";
+import { budgetHierarchyError } from "./hierarchy.js";
 
 function gerarIdSequencial(prefixo) {
   let n = 0;
@@ -123,4 +124,25 @@ describe("clonarCronogramaPlano", () => {
     const result = clonarCronogramaPlano(null, etapaIdMap, { hoje: "2026-09-01", gerarId: gerarIdSequencial("t") });
     expect(result).toEqual({ tarefas: [], marcos: [], deslocamentoDias: 0 });
   });
+});
+
+it("copia mesmo com item sem etapa, reunindo-os numa etapa para conferência", () => {
+  const origem = { etapas:[{ id:"e1", nome:"Fundação" }], itens:[
+    { id:"i1", etapaId:"e1", descricao:"Concreto" },
+    { id:"i2", etapaId:"apagada", codigo:"94965", descricao:"Aço CA-50" },
+    { id:"i3", etapaId:"", descricao:"Forma" },
+  ] };
+  let n = 0;
+  const { etapas, itens, itensSemEtapa } = clonarEstruturaOrcamento(origem, () => `novo-${++n}`);
+  const conferir = etapas.find(etapa => etapa.nome === ETAPA_SEM_ETAPA);
+  expect(itensSemEtapa).toBe(2);
+  expect(etapas).toHaveLength(2);
+  expect(itens.filter(item => item.etapaId === conferir.id).map(item => item.descricao)).toEqual(["Aço CA-50", "Forma"]);
+  expect(itens.find(item => item.descricao === "Concreto").etapaId).not.toBe(conferir.id);
+  expect(clonarEstruturaOrcamento({ etapas:origem.etapas, itens:[origem.itens[0]] }, () => `ok-${++n}`)).toMatchObject({ itensSemEtapa:0, etapas:[{ nome:"Fundação" }] });
+});
+
+it("nomeia o item sem etapa na conferência da hierarquia", () => {
+  expect(budgetHierarchyError({ etapas:[{ id:"e1" }], itens:[{ id:"i2", etapaId:"x", codigo:"94965", descricao:"Aço CA-50" }, { id:"i3", etapaId:"" }] }))
+    .toBe('Item sem etapa válida: "94965 · Aço CA-50" e mais 1. Mova para uma etapa existente ou exclua no orçamento de origem.');
 });

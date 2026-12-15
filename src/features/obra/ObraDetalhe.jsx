@@ -31,6 +31,7 @@ import { prazoObra } from "../../domains/obras/legacy-deadline.js";
 import { dadosDaObraIsolados, recomporDadosDaObra } from "../../domains/obras/work-data-snapshot.js";
 import { workNavigationGroups, workNavigationTarget } from "../../domains/obras/work-navigation.js";
 import { calcControleCustosOrcamento } from "../../domains/orcamentos/legacy-reference.js";
+import { canEditProject } from "../../domains/obras/project-commands.js";
 import { aplicarRollup, desvioAutomatico, fundirEvolucao, janelaPlano, montarTarefas, orcamentoDaObra, somaDias } from "../../domains/planejamento/legacy-engine.js";
 import { resolveEmployeeAttendanceObraId } from "../../domains/ponto/permissions";
 import { OPERATIONAL_COMMAND } from "../../domains/sync/operational-commands";
@@ -103,6 +104,7 @@ const calcCompras = (data, obraIds) => {
 export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, update, showToast, currentUser, dispatchCommand=null, dispatchAttendanceCommand=null }) {
   const { cols } = useBreakpoint();
   const ehAdmin=currentUser?.role==="admin";
+  const podeEditarObra=canEditProject(currentUser,obraId);
   const obra = (data.obras||[]).find(o => o.id === obraId);
   // Dentro da obra, o topo mostra o nome dela, sem escolha, em todas as abas.
   useWorkContextScreen({mode:"locked",obraId,allowAll:false});
@@ -727,7 +729,7 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
     </RecordMore>}
   </>;
   const resumoAcoesObra = (abaConteudo!=="geral" || obra.capaUrl)&&<details className="work-detail-summary" data-overview={mostraResumoAberto} open={mostraResumoAberto}><summary>Resumo e ações da obra</summary>
-        {abaConteudo!=="geral"&&<div className="work-detail-summary__actions">{acoesCapa}<Btn onClick={onEditarObra}><Ic n="edit" s={14}/> Editar obra</Btn></div>}
+        {abaConteudo!=="geral"&&<div className="work-detail-summary__actions">{acoesCapa}{podeEditarObra&&<Btn onClick={onEditarObra}><Ic n="edit" s={14}/> Editar obra</Btn>}</div>}
         {obra.capaUrl&&<img className="work-detail-image" src={obra.capaUrl} alt={`Imagem de ${obra.name}`}/>}
 </details>;
 
@@ -740,7 +742,7 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
         </div> : <Btn v="ghost" onClick={onVoltar}>Todas as obras</Btn>}
         <PageHeader className="workspace-header" title={obra.name}
           description={[obra.cliente,obra.engineer&&`Eng. ${obra.engineer}`].filter(Boolean).join(" · ")}
-          primaryAction={abaConteudo==="geral"&&<Btn onClick={onEditarObra}><Ic n="edit" s={14}/> Editar obra</Btn>}
+          primaryAction={abaConteudo==="geral"&&podeEditarObra&&<Btn onClick={onEditarObra}><Ic n="edit" s={14}/> Editar obra</Btn>}
           secondaryActions={abaConteudo==="geral"&&acoesCapa}>
           <div className="work-detail-status"><Badge color={st.c}>{st.l}</Badge>{resumo.fase&&<span>{resumo.fase.nome}</span>}</div>
         </PageHeader>
@@ -893,7 +895,7 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
       </TabsContent>
 
       {renderSecao("detalhes", <>
-        <div style={{display:"flex",justifyContent:"flex-end",marginBottom:"var(--arcd-space-2)"}}><Btn size="sm" v="ghost" onClick={onEditarObra}><Ic n="edit"/> Editar dados da obra</Btn></div>
+        {podeEditarObra&&<div style={{display:"flex",justifyContent:"flex-end",marginBottom:"var(--arcd-space-2)"}}><Btn size="sm" v="ghost" onClick={onEditarObra}><Ic n="edit"/> Editar dados da obra</Btn></div>}
         <div style={{display:"grid",gridTemplateColumns:cols(2,3,3),gap:"var(--arcd-space-2)"}}>
           {[["Tipo de contrato", CONTRACT_LABELS[obra.contractType]||obra.contractType],
             ["Valor do contrato", obra.contractValue>0?fmt(obra.contractValue):"-"],
@@ -983,7 +985,7 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
                   <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-half)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{v}</p>
                 </div>
               ))}
-            </div><div style={{display:"flex",justifyContent:"flex-end",marginTop:"var(--arcd-space-2)"}}><Btn size="sm" v="info" onClick={onEditarObra}><Ic n="edit"/> Editar obra ou cliente</Btn></div></>
+            </div>{podeEditarObra&&<div style={{display:"flex",justifyContent:"flex-end",marginTop:"var(--arcd-space-2)"}}><Btn size="sm" v="info" onClick={onEditarObra}><Ic n="edit"/> Editar obra ou cliente</Btn></div>}</>
         );
       })())}
 
