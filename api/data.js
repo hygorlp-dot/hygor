@@ -124,6 +124,7 @@ import { assuntoLimitePinUsuario, normalizarIdentificador, resolverUsuarioPorIde
 import { authenticateAppUser } from "../server/app-auth.js";
 import { criarTratadorPonto, ehAcaoPonto } from "../server/ponto-eletronico/handler.js";
 import { lerConfiguracaoFiscal } from "../server/ponto-eletronico/fiscal/config.js";
+import { atorFiscal, cadastroFiscalMudou, empregadosFiscais, sincronizarCadastroFiscal } from "../server/ponto-eletronico/fiscal/cadastro.js";
 import { criarServicosAssinaturaHttp } from "../server/ponto-eletronico/fiscal/servico-http.js";
 import { enviarUdpComDgram, verificarHora } from "../server/ponto-eletronico/tempo/ntp.js";
 import dgram from "node:dgram";
@@ -308,14 +309,31 @@ const loadCompanyWorkspace = createCompanyWorkspaceLoader({ anexarCustosArquivad
 // novo, sem necessidade (achado de 21/08/2026: era a causa real de
 // EMPLOYEE_SAVED levando ~25s mesmo depois da separação de linhas).
 /** @returns {Promise<import("../server/legacy-save-contract.js").AuditedSaveReceipt>} */
+// Histórico fiscal do ponto (migration 027): o cadastro de trabalhadores gravado
+// pela ERP gera os registros administrativos na MESMA transação do salvamento.
+// Desligado por padrão: só ligar (PONTO_HISTORICO_FISCAL=1) depois de a 027
+// estar aplicada e conferida; antes disso as funções não existem e todo
+// salvamento com funcionários falharia. Ligado, continua sem efeito para a
+// empresa que não ativou o histórico (ponto_fiscal_ativacoes).
+const historicoFiscalLigado=()=>process.env.PONTO_HISTORICO_FISCAL==="1";
+const sincronizarFiscalNaTransacao=(transaction,actor,value)=>
+  historicoFiscalLigado()?sincronizarCadastroFiscal(transaction,currentCompany(),actor,value):undefined;
+
 const salvarComAuditoria = async ({ key=KEY, expectedUpdatedAt, value, rowVersions={}, keepDomain=null, actor, action, before, after, saveOperation=null }) => {
   const correlationId=saveOperation?.correlationId||crypto.randomUUID();
   const valorPersistido=key===KEY?coreFieldsOnly(value,rowVersions,keepDomain):value;
-  const {data,error}=await db.rpc(saveOperation?"save_legacy_operation_with_audit":"company_save_with_audit",{
+  const cadastroFiscal=historicoFiscalLigado()?empregadosFiscais(valorPersistido):null;
+  // Com cadastro fiscal, entra pela função da 027 equivalente; as duas preservam
+  // o comportamento da original (idempotência inclusive) e só acrescentam o registro.
+  const rpc=saveOperation
+    ?(cadastroFiscal?"ponto_save_legacy_operation_with_audit":"save_legacy_operation_with_audit")
+    :(cadastroFiscal?"ponto_company_save_with_audit":"company_save_with_audit");
+  const {data,error}=await db.rpc(rpc,{
     p_company_id:currentCompany(),p_key:key,p_expected_updated_at:expectedUpdatedAt,p_value:encodeAppData(valorPersistido),
     p_actor_id:String(actor?.id||"system"),p_actor_name:String(actor?.nome||actor?.email||"Sistema"),
     p_correlation_id:correlationId,p_action:action,p_before:before||{},p_after:after||{},
     ...(saveOperation?{p_operation:saveOperation.action,p_operation_id:saveOperation.id,p_request_hash:saveOperation.hash}:{}),
+    ...(cadastroFiscal?{p_fiscal_ator:atorFiscal(actor),p_fiscal_empregados:cadastroFiscal}:{}),
   });
   if(error){
     if(/PGRST202|schema cache|Could not find the function|does not exist/i.test(`${error.code||""} ${error.message||""}`)){
@@ -409,13 +427,15 @@ const salvarFinanceiroComAuditoria = async ({ key=KEY, expectedUpdatedAt, value,
         false
       )
     `;
+    if(result?.applied)await sincronizarFiscalNaTransacao(sql,actor,valorPersistido);
     if(saveOperation&&result?.applied)await recordLegacySaveReceipt(sql,saveOperation,result.updated_at);
     return {
       applied:!!result?.applied,updatedAt:result?.updated_at||null,
       correlationId,syncResult:result?.sync_result||{},
     };
   };
-  return comSql(sql=>saveOperation?sql.begin(write):write(sql));
+  // Com o histórico fiscal ligado, salvamento e registro administrativo só valem juntos: sempre em transação.
+  return comSql(sql=>(saveOperation||historicoFiscalLigado())?sql.begin(write):write(sql));
 };
 
 // Valores jsonb vão sempre por `transaction.json(...)`. Interpolar
@@ -433,6 +453,10 @@ const gravarMutacaoNaTransacao=async({
   // separada, `value` já chega recortado (pickDomainFields) e não precisa
   // de coreFieldsOnly; só a linha core precisa da poda.
   const valorPersistido=key===KEY?coreFieldsOnly(value,rowVersions,keepDomain):value;
+  // Só quando o cadastro de trabalhadores mudou: a sincronização trava os contadores
+  // de NSR de todos os estabelecimentos até o commit e bloquearia as batidas durante
+  // qualquer gravação da ERP (compras, financeiro). Sem basePayload, sincroniza.
+  if(cadastroFiscalMudou(basePayload,valorPersistido))await sincronizarFiscalNaTransacao(transaction,actor,valorPersistido);
   // basePayload só existe quando o chamador tem o dado completo de antes da
   // mutação em mãos (executarMutacaoEmpresaBloqueada); sem ele, o default
   // (true) preserva o comportamento de sempre - sincroniza incondicionalmente.
@@ -890,6 +914,7 @@ export const executarComandoPontoBloqueado=async({usuario,command,operationNow,l
       // de RH que foi lido antes do lock nem reatribuir pontos anteriores.
       if(applied.result.employeeAllocations?.length){
         const allocationValue={employees:applied.data.employees,changeLog:applied.data.changeLog};
+        await sincronizarFiscalNaTransacao(transaction,usuario,allocationValue);
         if(pontoKeyAlvo===KEY)Object.assign(pontoValue,allocationValue);
         else await transaction`
           update company_app_data

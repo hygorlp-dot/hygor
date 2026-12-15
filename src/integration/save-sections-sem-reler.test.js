@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 // save-sections trava a core e a linha de orçamentos (FOR UPDATE). A leitura
 // sem lock do topo do handler já decodificou essas linhas, então o lock pede
@@ -147,6 +147,45 @@ describe("/api/data save-sections · reaproveita as linhas já lidas dentro da t
       p_action: "save_blob",
       p_correlation_id: expect.stringMatching(/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i),
     }));
+  });
+
+  // Histórico fiscal do ponto (migration 027): só com a chave ligada o cadastro
+  // de trabalhadores entra pela função que registra o fato fiscal na mesma
+  // transação. Desligada (padrão), o salvamento é o de sempre (teste acima).
+  describe("histórico fiscal do ponto", () => {
+    const funcionario = { id: "e1", name: "Pessoa Sintética", cpf: "529.982.247-25", obra: "obra-1", active: true };
+    const salvarCadastro = async extra => {
+      const payload = { ...estado.rows[CORE].value, ...estado.rows[ORC].value, employees: [funcionario] };
+      bancoFalso.rpc.mockResolvedValueOnce({ data: [{ applied: true, updated_at: new Date().toISOString() }], error: null });
+      return chamar({ action: "save", payload, expectedUpdatedAt: new Date(T0).toISOString(), ...extra });
+    };
+    const ultimaRpc = () => bancoFalso.rpc.mock.calls.at(-1);
+    afterEach(() => { vi.unstubAllEnvs(); });
+
+    it("chave desligada: mesmo com funcionários, usa a função original e não manda dados fiscais", async () => {
+      vi.stubEnv("PONTO_HISTORICO_FISCAL", "");
+      expect((await salvarCadastro()).status).toBe(200);
+      expect(ultimaRpc()[0]).toBe("company_save_with_audit");
+      expect(ultimaRpc()[1]).not.toHaveProperty("p_fiscal_empregados");
+    });
+
+    it("chave ligada: usa a função do histórico fiscal, com o ator do salvamento e só os campos fiscais", async () => {
+      vi.stubEnv("PONTO_HISTORICO_FISCAL", "1");
+      expect((await salvarCadastro()).status).toBe(200);
+      const [nome, args] = ultimaRpc();
+      expect(nome).toBe("ponto_company_save_with_audit");
+      expect(args.p_fiscal_ator.id).toBe(args.p_actor_id);
+      expect(args.p_fiscal_empregados).toEqual([{ id: "e1", name: "Pessoa Sintética", cpf: "529.982.247-25", obra: "obra-1", active: true }]);
+    });
+
+    it("chave ligada com operação idempotente: preserva a identidade do salvamento e acrescenta o cadastro fiscal", async () => {
+      vi.stubEnv("PONTO_HISTORICO_FISCAL", "1");
+      expect((await salvarCadastro({ operationId: "op-fiscal-1" })).status).toBe(200);
+      const [nome, args] = ultimaRpc();
+      expect(nome).toBe("ponto_save_legacy_operation_with_audit");
+      expect(args).toMatchObject({ p_operation: "save", p_operation_id: "op-fiscal-1", p_request_hash: expect.stringMatching(/^[a-f0-9]{64}$/) });
+      expect(args.p_fiscal_empregados).toHaveLength(1);
+    });
   });
 
   it("com as linhas inalteradas, trava só pelo carimbo e não baixa o valor de novo", async () => {
