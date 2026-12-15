@@ -266,7 +266,7 @@ const lerBasePonto = async () => {
 // Hora do ponto: relógio do host + medição periódica contra o NTP.br (HLB)
 // gravada por "ponto-tempo-verificar" (rotina agendada ou admin).
 const tratarAcaoPonto = request => criarTratadorPonto({
-  db, company: currentCompany(), lerDados: lerBasePonto,
+  db, company: currentCompany(), lerDados: lerBasePonto, limitarTentativas: rateLimitCentral,
   lerConfigFiscal: () => lerConfiguracaoFiscal(),
   lerServicosAssinatura: () => criarServicosAssinaturaHttp(),
   lerSegredoAutomacao: () => process.env.PONTO_FISCAL_AUTOMACAO_TOKEN,

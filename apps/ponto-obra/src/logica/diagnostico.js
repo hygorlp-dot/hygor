@@ -81,6 +81,8 @@ export function montarDiagnostico({ banco = {}, app = {}, rep = {}, aparelho = {
     ["Batidas a enviar", String(contagem.pendentes ?? 0)],
     ["Fotos a enviar", String(contagem.fotos ?? 0)],
     ["Fotos com problema", String(contagem.fotosComProblema ?? 0)],
+    // Batidas que ficaram em bancos arquivados por pareamento anterior: nada as envia; o suporte recupera.
+    ["Batidas arquivadas sem envio", contagem.arquivadasSemEnvio > 0 ? `${contagem.arquivadasSemEnvio} - chame o suporte` : "0"],
     ["Estabelecimento", fiscal.estabelecimento || (sinc?.aguardandoEstabelecimento ? "obra sem estabelecimento no MARCELL" : "-")],
     ["Sequência local (último registro)", fiscal.ultimaSequenciaLocal ?? "-"],
     ["Último NSR recebido da ARP", fiscal.ultimoNsr ?? "-"],
@@ -110,7 +112,7 @@ const SECAO_DO_ITEM = {
   "SQLCipher": "Aparelho", "Integridade do banco": "Aparelho", "Leitura sem chave": "Aparelho",
   "Versão do app": "Aplicativo", "Versão do software REP": "Aplicativo", "Build (versionCode)": "Aplicativo", "Commit": "Aplicativo", "Perfil do build": "Aplicativo", "Data do build": "Aplicativo",
   "Plataforma": "Aparelho", "Android": "Aparelho", "Aparelho": "Aparelho", "Aparelho no MARCELL": "Aparelho", "Obra": "Aparelho", "GPS": "Aparelho",
-  "Última sincronização": "Sincronização", "Último envio com sucesso": "Sincronização", "Batidas a enviar": "Sincronização", "Fotos a enviar": "Sincronização", "Fotos com problema": "Sincronização",
+  "Última sincronização": "Sincronização", "Último envio com sucesso": "Sincronização", "Batidas a enviar": "Sincronização", "Fotos a enviar": "Sincronização", "Fotos com problema": "Sincronização", "Batidas arquivadas sem envio": "Sincronização",
   "Estabelecimento": "REP-P", "Sequência local (último registro)": "REP-P", "Último NSR recebido da ARP": "REP-P", "ARP": "REP-P", "Cadeia local": "REP-P", "Situação formal REP-P": "REP-P",
   "Referência de hora": "Hora", "Estado da referência": "Hora", "Última validação da hora": "Hora", "Idade da referência": "Hora", "Fonte de hora do servidor": "Hora", "Alerta da hora": "Hora", "Fuso horário": "Hora",
   "Reconhecimento facial": "Modelos", "Modelo detector": "Modelos", "Modelo de identidade": "Modelos", "Carga dos modelos": "Modelos",

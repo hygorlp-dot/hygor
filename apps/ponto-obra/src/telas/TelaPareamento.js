@@ -10,7 +10,7 @@ import { AMBIENTE, infoDoAparelho, infoDoApp } from "../servicos/conexao";
 import { decidirAmbienteDoPareamento } from "../../config/ambiente";
 import { Botao, COR, CampoCodigo, Corpo, ESPACO, EstadoCentral, Legenda, Mensagem, Tela, Texto, Titulo } from "../ui";
 
-export default function TelaPareamento({ api, aoParear }) {
+export default function TelaPareamento({ api, aoParear, aviso = "" }) {
   const [codigo, setCodigo] = useState("");
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -73,6 +73,8 @@ export default function TelaPareamento({ api, aoParear }) {
           <CampoCodigo casas={casasDoCodigo(codigo)} valor={codigo} rotulo="Código de pareamento, 8 números"
             aoMudar={v => { setCodigo(v.replace(/\D/g, "").slice(0, 8)); if (erro) setErro(""); }} />
           <Legenda>No MARCELL: Recursos humanos → Ponto eletrônico (app) → Parear aparelho.</Legenda>
+          {/* Banco deste aparelho ainda tem batidas de um vínculo anterior que não foram enviadas. */}
+          {!!aviso && <Mensagem tom="atencao">{aviso}</Mensagem>}
           {!!erro && <Mensagem tom="erro" titulo="Não foi possível vincular">{erro}</Mensagem>}
           <Botao titulo="Vincular aparelho" onPress={parear} carregando={enviando} desabilitado={codigo.length !== 8} />
         </ScrollView>

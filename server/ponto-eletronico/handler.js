@@ -125,7 +125,10 @@ const caminhoFotoMarcacao = (obraId, marcadoEm, id) => `marcacoes/${obraId}/${St
 // existe para os testes fixarem o relógio do host.
 // verificarHoraNtp: async () => medição (tempo/ntp.js verificarHora), usada
 // pela ação ponto-tempo-verificar.
-export function criarTratadorPonto({ db, company, autenticarUsuario, lerDados, lerDadosPainel = lerDados, integrarJornadas, agora: agoraDoHost, fonteHora, verificarHoraNtp, politicaHora = POLITICA_PADRAO, armazenamentoFotos, lerConfigFiscal = async () => null, servicosAssinatura, lerServicosAssinatura = async () => servicosAssinatura, lerSegredoAutomacao = () => undefined, lerConfigOperacao = () => lerConfiguracaoOperacao(), habilitarRelogioAuditavel = !!process.env.PONTO_OPERACAO_CONFIG_JSON }) {
+export function criarTratadorPonto({ db, company, autenticarUsuario, lerDados, lerDadosPainel = lerDados, integrarJornadas, agora: agoraDoHost, fonteHora, verificarHoraNtp, politicaHora = POLITICA_PADRAO, armazenamentoFotos, lerConfigFiscal = async () => null, servicosAssinatura, lerServicosAssinatura = async () => servicosAssinatura, lerSegredoAutomacao = () => undefined, lerConfigOperacao = () => lerConfiguracaoOperacao(), habilitarRelogioAuditavel = !!process.env.PONTO_OPERACAO_CONFIG_JSON,
+  // limitarTentativas(sujeito, "status" | "failure" | "success") -> { blocked, retry } | null (limitador central da API).
+  // exigirPinNoCadastro: só ligar depois que todos os aparelhos enviarem o PIN (o APK18 não envia).
+  limitarTentativas = async () => null, exigirPinNoCadastro = process.env.PONTO_EXIGIR_PIN_NO_SERVIDOR === "1" }) {
   const fotosPonto = armazenamentoFotos || criarArmazenamentoFotos({ db, company });
   const fonte = fonteHora || criarFonteHora({
     relogioHost: agoraDoHost ? () => agoraDoHost().getTime() : () => Date.now(),
@@ -833,9 +836,26 @@ export function criarTratadorPonto({ db, company, autenticarUsuario, lerDados, l
       const consentimento = body.consentimento || {};
       if (!texto(consentimento.termoVersao) || !texto(consentimento.aceitoEm)) return erro(400, "Sem o consentimento do funcionário a biometria não pode ser cadastrada (LGPD).");
       const responsavelId = texto(body.responsavelId);
-      const { data: resp, error: errResp } = await db.from("ponto_responsaveis").select("user_id,obras,ativo").eq("company_id", company).eq("user_id", responsavelId).maybeSingle();
+      const { data: resp, error: errResp } = await db.from("ponto_responsaveis").select("user_id,obras,ativo,pin_hash,pin_salt,pin_iteracoes").eq("company_id", company).eq("user_id", responsavelId).maybeSingle();
       if (errResp) throw errResp;
       if (!resp?.ativo || ((resp.obras || []).length && !(resp.obras || []).map(String).includes(String(dispositivo.obra_id)))) return erro(403, "Responsável sem permissão nesta obra.");
+      // O PIN do responsável autoriza o cadastro também aqui, não só no aparelho:
+      // com o token do aparelho em mãos ninguém troca o rosto de outra pessoa sem
+      // ele. PIN enviado é sempre conferido; ausente só passa enquanto houver
+      // aparelho antigo em campo (exigirPinNoCadastro desligado).
+      const pin = texto(body.pinResponsavel).replace(/\D/g, "");
+      if (pin || exigirPinNoCadastro) {
+        const sujeito = `ponto-pin-cadastro|${dispositivo.id}|${responsavelId}`;
+        const limite = await limitarTentativas(sujeito, "status");
+        if (limite?.blocked) return erro(429, "Muitas tentativas de PIN. Aguarde e tente de novo.", { retry: limite.retry });
+        const esperado = Buffer.from(String(resp.pin_hash || ""), "hex");
+        const obtido = pin.length >= 4 && resp.pin_salt ? Buffer.from(hashPin(pin, resp.pin_salt, Number(resp.pin_iteracoes) || PIN_ITERACOES), "hex") : Buffer.alloc(0);
+        if (!esperado.length || obtido.length !== esperado.length || !crypto.timingSafeEqual(obtido, esperado)) {
+          await limitarTentativas(sujeito, "failure");
+          return erro(403, "PIN do responsável incorreto. O cadastro não foi salvo.", { code: "PONTO_PIN_INCORRETO" });
+        }
+        await limitarTentativas(sujeito, "success");
+      }
       const id = crypto.randomUUID();
       const fotos = [];
       for (const [i, bruto] of (Array.isArray(body.fotos) ? body.fotos.slice(0, 5) : []).entries()) {

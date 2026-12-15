@@ -27,6 +27,7 @@ import { montarDiagnostico } from "./src/logica/diagnostico";
 import { batidasDe48Horas, batidasDoDia, fusoDoCadastro } from "./src/logica/apresentacao";
 import { garantirPermissaoGps } from "./src/logica/permissao-gps";
 import { acaoDoVoltar } from "./src/logica/voltar";
+import { registroDeArquivamento, telaAparelhoDesativado, totalArquivadoSemEnvio } from "./src/logica/aparelho-desativado";
 import { criarSessaoCalibracao, relatorioDeCampo, resumoDeCampo } from "./src/logica/calibracao-campo";
 import { REP_P, situacaoRepP } from "../../src/domains/ponto-eletronico/rep-p.js";
 import { estadoDaReferencia } from "../../src/domains/ponto-eletronico/relogio.js";
@@ -254,9 +255,15 @@ export default function App() {
     let { armazem } = ref.current;
     const dono = await armazem.dispositivoDoBanco();
     if (dono && dono !== sessao.dispositivoId) {
+      // O que fica para trás sem envio é anotado no banco novo: sem isso o
+      // arquivo some de vista e ninguém sabe que há batidas a recuperar.
+      const ficou = await armazem.contagem().catch(() => ({}));
+      const arquivadas = registroDeArquivamento(await armazem.lerEstado("arquivadas_sem_envio").catch(() => null),
+        { pendentes: ficou.pendentes, fotos: ficou.fotos, dispositivoId: dono, em: new Date().toISOString() });
       await armazem.fechar();
       await arquivarBanco("pareamento-anterior");
       armazem = await abrirArmazem();
+      if (arquivadas.length) await armazem.gravarEstado("arquivadas_sem_envio", arquivadas);
       ref.current.relogio.trocarArmazem(armazem);
       ref.current.armazem = armazem;
       ref.current.ultimoCadastro = 0;
@@ -285,7 +292,7 @@ export default function App() {
       referencia, fuso: fusoDoCadastro(cad), desempenho: desempenho.current,
       rep: { versao: REP_P.versao, situacao: situacaoRepP().rotulo },
       app: infoDoApp(), aparelho: infoDoAparelho(), sessao,
-      contagem: await armazem.contagem().catch(() => ({})),
+      contagem: { ...(await armazem.contagem().catch(() => ({}))), arquivadasSemEnvio: totalArquivadoSemEnvio(await armazem.lerEstado("arquivadas_sem_envio").catch(() => null)) },
       ultimaSincronizacao: await armazem.lerEstado("ultima_sincronizacao").catch(() => null),
       modelos: estadoModelos, hora: relogio.agora(), gps: { estado: ref.current.gpsEstado },
       fiscal: {
@@ -329,12 +336,22 @@ export default function App() {
       <Mensagem tom="erro">{erroFatal.texto}</Mensagem>
     </EstadoCentral>
   </Tela>;
-  else if (fase === "revogado") conteudo = <Tela>
-    <EstadoCentral tom="atencao" titulo="Aparelho desativado" acoes={<Botao titulo="Parear de novo" onPress={() => setFase("parear")} />}>
-      <Corpo secundario centro>Este aparelho foi desativado no MARCELL. Nenhuma batida foi apagada: {situacao.pendentes} ainda não {situacao.pendentes === 1 ? "enviada continua guardada" : "enviadas continuam guardadas"} nele. Para voltar a usar, gere um código novo no MARCELL.</Corpo>
-    </EstadoCentral>
-  </Tela>;
-  else if (fase === "parear") conteudo = <TelaPareamento api={api} aoParear={aoParear} />;
+  else if (fase === "revogado") {
+    const desativado = telaAparelhoDesativado(situacao.pendentes);
+    const parearDeNovo = () => (desativado.confirmacao
+      ? Alert.alert(desativado.confirmacao.titulo, desativado.confirmacao.mensagem, [
+          { text: "Voltar", style: "cancel" },
+          { text: desativado.confirmacao.confirmar, style: "destructive", onPress: () => setFase("parear") },
+        ])
+      : setFase("parear"));
+    conteudo = <Tela>
+      <EstadoCentral tom="atencao" titulo="Aparelho desativado" acoes={<Botao titulo="Parear de novo" onPress={parearDeNovo} />}>
+        <Corpo secundario centro>{desativado.texto}</Corpo>
+      </EstadoCentral>
+    </Tela>;
+  }
+  else if (fase === "parear") conteudo = <TelaPareamento api={api} aoParear={aoParear}
+    aviso={situacao.pendentes > 0 ? telaAparelhoDesativado(situacao.pendentes).confirmacao.mensagem : ""} />;
   else if (fase === "encarregado") conteudo = <TelaEncarregado cadastro={cadastro} modelos={modelos} registrar={registrar} api={api} obra={ref.current.sessao?.obra}
     situacao={situacao} sincronizarAgora={() => sincronizar({ forcarCadastro: true })} fechar={() => { ref.current.saiuDoEncarregado = true; setFase("ponto"); }} diagnostico={diagnostico}
     voz={preferencias.voz} alternarVoz={alternarVoz}

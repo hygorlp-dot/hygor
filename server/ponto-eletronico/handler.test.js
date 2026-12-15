@@ -168,6 +168,43 @@ describe("ponto eletrônico - servidor", () => {
     expect(db.tabelas.ponto_biometrias).toEqual([]);
   });
 
+  it("PIN do responsável no cadastro facial: enviado é sempre conferido; errado não salva e conta tentativa; bloqueado nem confere", async () => {
+    const tentativas = [];
+    let bloqueado = false;
+    const montar = extra => criarTratadorPonto({
+      armazenamentoFotos: fotos, db, company: "arcd", lerDados: async () => DADOS, agora: () => new Date("2026-10-01T10:00:00.000Z"),
+      autenticarUsuario: async body => (body.accessToken === "ok" ? sessao : null),
+      limitarTentativas: async (sujeito, acao) => { tentativas.push([sujeito, acao]); return { blocked: bloqueado, retry: 60 }; }, ...extra,
+    });
+    tratar = montar({ exigirPinNoCadastro: false });
+    const p = await parear();
+    const auth = { authorization: `Bearer ${p.token}` };
+    await tratar({ action: "ponto-responsavel-pin", body: { accessToken: "ok", userId: "u-enc", pin: "2468", obras: [] } });
+    const base = { employeeId: "e1", vetor: Array(128).fill(0.1), fotos: [JPEG.toString("base64")], responsavelId: "u-enc", consentimento: { termoVersao: "v1", aceitoEm: "2026-10-01T09:59:00Z" } };
+    const cadastrar = extra => tratar({ action: "ponto-cadastrar-biometria", headers: auth, body: { ...base, ...extra } });
+
+    const errado = await cadastrar({ pinResponsavel: "0000" });
+    expect(errado).toMatchObject({ status: 403, json: { code: "PONTO_PIN_INCORRETO" } });
+    expect(db.tabelas.ponto_biometrias).toEqual([]);
+    expect(tentativas.map(t => t[1])).toEqual(["status", "failure"]);
+    expect(tentativas[0][0]).toBe(`ponto-pin-cadastro|${p.dispositivoId}|u-enc`);
+
+    bloqueado = true;
+    expect(await cadastrar({ pinResponsavel: "2468" })).toMatchObject({ status: 429, json: { retry: 60 } });
+    expect(db.tabelas.ponto_biometrias).toEqual([]);
+    bloqueado = false;
+
+    expect((await cadastrar({ pinResponsavel: "2468" })).status).toBe(200);
+    expect(tentativas.at(-1)[1]).toBe("success");
+    expect(db.tabelas.ponto_biometrias).toHaveLength(1);
+    // Aparelho antigo (não envia PIN) continua cadastrando enquanto a exigência está desligada...
+    expect((await cadastrar({ employeeId: "e2" })).status).toBe(200);
+    // ...e deixa de cadastrar quando ela é ligada.
+    tratar = montar({ exigirPinNoCadastro: true });
+    expect(await cadastrar({ employeeId: "e2" })).toMatchObject({ status: 403, json: { code: "PONTO_PIN_INCORRETO" } });
+    expect((await cadastrar({ employeeId: "e2", pinResponsavel: "2468" })).status).toBe(200);
+  });
+
   it("biometria exige consentimento, funcionário ATIVO da empresa (de qualquer obra) e responsável autorizado na obra do aparelho", async () => {
     const p = await parear();
     const auth = { authorization: `Bearer ${p.token}` };
