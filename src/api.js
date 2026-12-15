@@ -316,6 +316,7 @@ export const consultarGestaoDre = () => chamar({ action:"financial-management-re
 export const consultarNucleoRelacionalSombra = () => chamar({ action:"core-registry-report", ...credenciais() });
 export const consultarEquipamentosRelacionalSombra = () => chamar({ action:"equipment-registry-report", ...credenciais() });
 export const consultarComprasRelacionalSombra = () => chamar({ action:"procurement-registry-report", ...credenciais() });
+export const copiarCaixaNotasRelacional = () => chamar({ action:"core-relational-shadow-load", ...credenciais() });
 export const consultarPontoRelacionalSombra = () => chamar({ action:"attendance-registry-report", ...credenciais() });
 export const prepararSombraFinanceira = () => chamar({ action:"financial-shadow-migrate", ...credenciais() });
 export const sincronizarSombraFinanceira = () => chamar({ action:"financial-shadow-sync", ...credenciais() });
