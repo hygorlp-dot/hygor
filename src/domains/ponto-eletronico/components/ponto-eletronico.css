@@ -137,6 +137,8 @@
 .pe-record-main { min-width: 0; flex: 1 1 20rem; }
 .pe-record-main strong { display: block; font-weight: var(--arcd-font-weight-medium); overflow-wrap: anywhere; }
 .pe-record-main p { color: var(--arcd-text-secondary); font-size: var(--arcd-type-label); overflow-wrap: anywhere; }
+/* Aviso dentro da linha do registro (fila do aparelho com batidas a enviar): a cor de aviso vence a do texto de apoio. */
+.pe-record-main p.pe-warning { color: var(--arcd-warning-text); font-weight: var(--arcd-font-weight-medium); }
 .pe-fiscal-details { display: grid; gap: var(--arcd-space-2); overflow-wrap: anywhere; }
 .pe-fiscal-form { display: flex; align-items: end; flex-wrap: wrap; gap: var(--arcd-space-3); }
 .pe-fiscal-form > label { min-width: 0; flex: 1 1 18rem; }

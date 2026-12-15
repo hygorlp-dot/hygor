@@ -29,6 +29,6 @@ export function avisoAoDesativar(dispositivo) {
   const f = filaDoAparelho(dispositivo);
   const base = `Desativar "${dispositivo?.nome || "aparelho"}"? O aparelho para de registrar e precisará ser pareado de novo.`;
   if (!f) return `${base} Este aparelho não informa a fila: antes de desativar, confira nele, em Sincronização, se Batidas a enviar está em zero. O MARCELL não aceita envios de aparelho desativado.`;
-  if (f.pendentes > 0) return `${base} ATENÇÃO: na última sincronização ele informou ${contar(f.pendentes, "batida ainda não enviada", "batidas ainda não enviadas")}. Se desativar agora, ${f.pendentes === 1 ? "ela fica presa" : "elas ficam presas"} no aparelho e só o suporte recupera. Sincronize o aparelho antes.`;
+  if (f.pendentes > 0) return `${base} Atenção: na última sincronização ele informou ${contar(f.pendentes, "batida ainda não enviada", "batidas ainda não enviadas")}. Se desativar agora, ${f.pendentes === 1 ? "ela fica presa" : "elas ficam presas"} no aparelho e só o suporte recupera. Sincronize o aparelho antes.`;
   return `${base} Na última sincronização a fila dele estava vazia. As marcações já recebidas continuam guardadas.`;
 }

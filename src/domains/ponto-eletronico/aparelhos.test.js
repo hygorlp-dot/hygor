@@ -14,7 +14,7 @@ describe("fila informada pelo aparelho de ponto", () => {
     const d = aparelho({ pendentes: 0, fotos: 0, arquivadasSemEnvio: 0, em: "2026-12-15T12:00:00.000Z" });
     expect(resumoDaFila(d)).toEqual({ texto: "Fila do aparelho: vazia.", alerta: false, arquivadas: "" });
     expect(avisoAoDesativar(d)).toMatch(/fila dele estava vazia/);
-    expect(avisoAoDesativar(d)).not.toMatch(/ATENÇÃO/);
+    expect(avisoAoDesativar(d)).not.toMatch(/Atenção/);
   });
 
   it("batidas na fila: alerta, com plural correto, e a desativação avisa que elas ficam presas", () => {
