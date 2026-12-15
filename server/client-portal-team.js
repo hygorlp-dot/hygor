@@ -6,7 +6,7 @@ import {remunerationModeOnDate} from '../src/domains/rh/remuneration-mode.js';
 import {calculateLaborProvision,newProvisionDraft} from '../src/domains/ponto/labor-provisions.js';
 import {allocateNetByWork} from '../src/domains/ponto/payroll-closing.js';
 import {active,toCents} from '../src/domains/financeiro/facts.js';
-import {clientContractMeasurements} from './client-portal-contract.js';
+import {clientMonthlyMeasurements} from './client-portal-contract.js';
 import {uniquePortalRecords} from './client-portal-records.js';
 import {includedLaborProvisionFactor} from '../src/domains/financeiro/labor-charges.js';
 import {workforceReserveConfig,calculateWorkforceReserve} from '../src/domains/financeiro/workforce-reserve.js';
@@ -30,7 +30,7 @@ export function buildClientAdministrationTeam({data,projectId,asOf,month:request
  const complete=!issues.some(issue=>!issue.obraId||issue.obraId===projectId)&&!projection.dre.ledger.issues.some(issue=>issue.severity==='error'&&(!issue.obraId||issue.obraId===projectId));
  const applicable=['admin_only','fixed_labor_admin'].includes(work.contractType);
  const rate=Number(work.adminPercentage),configured=Number.isFinite(rate)&&rate>0&&rate<=100;
- const issued=clientContractMeasurements(data,projectId,cutoff).filter(item=>item.competencia===month).reduce((sum,item)=>sum+toCents(item.valorAdminPct),0)/100;
+ const issued=clientMonthlyMeasurements(data,projectId,cutoff).filter(item=>item.competencia===month).reduce((sum,item)=>sum+toCents(item.valorAdminPct),0)/100;
  const engine=costEngine(),members=[];
  const titles=uniquePortalRecords((data.titulosFolha||[]).filter(title=>active(title)&&(title.competencia===month||!title.competencia&&String(title.periodKey||'').startsWith(`${month}-Q`))&&title.periodoFim<=cutoff&&title.rateiosPorObra?.some(row=>String(row.obraId)===projectId)));
  for(const employee of uniquePortalRecords(data.employees||[])){

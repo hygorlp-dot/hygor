@@ -2,7 +2,7 @@ import {readWorkAdministrationProjection} from './dre-projection.js';
 import {selectCashFlow} from '../src/domains/financeiro/ledger.js';
 import {clientTeamMonth} from './client-portal-team.js';
 import {toCents} from '../src/domains/financeiro/facts.js';
-import {clientContractMeasurements,clientMeasurementBalance,clientReceivablesPosition} from './client-portal-contract.js';
+import {clientMeasurementOpen,clientMonthlyMeasurements,clientReceivablesPosition} from './client-portal-contract.js';
 
 const money=value=>toCents(value)/100;
 export function buildClientStatement({data,portal,projectId,month:requestedMonth,asOf,canonicalEvents=[],permissions={}}){
@@ -28,9 +28,8 @@ export function buildClientStatement({data,portal,projectId,month:requestedMonth
  const opening=first?money(first.balance+(incoming(first)?-first.amount:first.amount)):balanceBefore??(portal.projectCashMovements?.some(row=>row.date>cutoff)?0:portal.projectCashSummary?.[0]?.balance)??null;
  const entries=movements.filter(incoming).reduce((sum,row)=>sum+toCents(row.amount),0)/100;
  const exits=movements.filter(row=>!incoming(row)).reduce((sum,row)=>sum+toCents(row.amount),0)/100;
- const issued=new Map(clientContractMeasurements(data,projectId,cutoff).map(row=>[String(row.id),row]));
- const receivables=clientReceivablesPosition(data,projectId,cutoff);
- const charges=(portal.measurements||[]).filter(row=>row.period===month&&issued.has(row.id)).map(row=>({id:row.id,description:row.description||row.number,amount:row.amount,dueDate:row.dueDate,balance:money(clientMeasurementBalance(receivables,issued.get(row.id)))}));
+  const receivables=clientReceivablesPosition(data,projectId,cutoff);
+ const charges=clientMonthlyMeasurements(data,projectId,cutoff).filter(row=>row.competencia===month).map(row=>({id:row.id,description:row.descricao||row.numeroParcela||'Parcela do contrato',amount:money(row.valorPrevisto),dueDate:/^\d{4}-\d{2}-\d{2}$/.test(row.dataVencimento||'')?row.dataVencimento:'',balance:clientMeasurementOpen(receivables,row)}));
  const invoices=(portal.invoices||[]).filter(row=>String(row.issuedAt||'').slice(0,7)===month||movements.some(move=>move.invoiceId===row.id));
  const recognized=available?money(categories.reduce((sum,row)=>sum+row.recognized,0)):null;
  const additional=team?.workforce.additionalReserve==null||team?.workforce.additionalCharges==null?null:money(team.workforce.additionalReserve+team.workforce.additionalCharges);

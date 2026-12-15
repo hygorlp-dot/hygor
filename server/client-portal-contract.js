@@ -16,6 +16,17 @@ export const clientContractMeasurements=(data,projectId,asOf)=>uniquePortalRecor
   return !date||date<=asOf;
 }));
 
+// Telas mensais (extrato e taxa de administração) agrupam pela competência:
+// a parcela de novembro com vencimento em dezembro pertence a novembro.
+export const clientMonthlyMeasurements=(data,projectId,cutoff)=>uniquePortalRecords((data.medicoes||[]).filter(item=>{
+  if(String(item.obraId)!==projectId||!active(item)||statusOf(item)==="preparacao")return false;
+  if(isContractAdvance(item)){
+    const billedAt=contractAdvanceBillingDate(item);
+    return Boolean(billedAt&&billedAt<=cutoff);
+  }
+  return (!item.dataEmissao||item.dataEmissao<=cutoff)&&Boolean(item.dataEmissao||!item.competencia||item.competencia<=cutoff.slice(0,7));
+}));
+
 // Recebido e saldo a receber vêm do mesmo razão do painel da obra no ERP
 // (selectCashFlow até a data e selectAccountsReceivable na data). Todas as
 // medições da obra entram: o razão não cobra a antecipação antes da emissão,
@@ -42,6 +53,9 @@ export const clientMeasurementBalance=(position,measurement)=>{
   const item=position.byMeasurement.get(String(measurement.id));
   return item?item.balanceCents/100:0;
 };
+// Saldo da cobrança pelo que o razão já baixou dela, inclusive antes de o
+// razão registrar a cobrança (vencimento depois da data de corte).
+export const clientMeasurementOpen=(position,measurement)=>Math.max(0,Math.round((Number(measurement.valorPrevisto)||0)*100)-(position.byMeasurement.get(String(measurement.id))?.decreaseCents||0))/100;
 export function clientMeasurementStatus(position,measurement){
   const status=position.byMeasurement.get(String(measurement.id))?.status;
   return status==="liquidado"?"Recebida":status==="parcial"?"Recebida parcialmente":"Em aberto";
