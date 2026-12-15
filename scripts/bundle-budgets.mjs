@@ -118,7 +118,15 @@ export const BUNDLE_BUDGETS = Object.freeze({
   // ajuda +1,7 KiB), sem duplicação e sem dependência nova. Aprovado pelo dono
   // até 1.910.000; acréscimo limitado a 7 KiB. Limites por chunk e de mídia
   // permanecem iguais.
-  totalGzipBytes: 1_863 * 1024,
+  // 15/12/2026 (PR #292, ponto de obra): fila de cada aparelho e aviso ao
+  // desativar em Aparelhos da obra, relatórios por obra, ocorrências do AEJ na
+  // importação do ponto e seis guias de ajuda do coletor. A Vercel mediu
+  // 1.912.767 bytes, 5.055 acima do teto. A origem medida é a ajuda (+2,4 KiB)
+  // e a tela Ponto eletrônico (+2 KiB), sem dependência nova e sem duplicação;
+  // encurtar os guias recuperaria perto de 1,5 KiB, não o necessário.
+  // Aprovado pelo dono em 15/12/2026 até 1.914.880; acréscimo de 7 KiB.
+  // Limites por chunk e de mídia permanecem iguais.
+  totalGzipBytes: 1_870 * 1024,
   genericJavaScriptGzipBytes: 200 * 1024,
   staticMediaTotalBytes: 4 * 1024 * 1024,
   genericStaticMediaBytes: 1 * 1024 * 1024,

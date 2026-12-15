@@ -30,13 +30,16 @@ describe("consulta pessoal sem cadastro do ERP",()=>{
       vi.useFakeTimers();
       await act(async()=>button('Baixar PDF · NSR 1').click());
       expect(JSON.parse(fetch.mock.calls[1][1].body)).toMatchObject({operacao:'baixar',eventId:'e1'});
+      // O SHA-256 (WebCrypto) termina fora do act: espera o desfecho em vez de conferir na hora.
+      const aguardar=condicao=>act(async()=>{await vi.waitFor(condicao,{timeout:5000});});
       if(caso==='valido'){
+        await aguardar(()=>expect(click).toHaveBeenCalledTimes(1));
         expect(createObjectURL).toHaveBeenCalledTimes(1);expect(click).toHaveBeenCalledTimes(1);
         expect(click.mock.instances[0].download).toBe('comprovante-1.pdf');
         act(()=>vi.runOnlyPendingTimers());expect(revokeObjectURL).toHaveBeenCalledWith('blob:ensaio');
       }else{
+        await aguardar(()=>expect(container.querySelector('[role="alert"]')).not.toBeNull());
         expect(createObjectURL).not.toHaveBeenCalled();expect(click).not.toHaveBeenCalled();
-        expect(container.querySelector('[role="alert"]')).not.toBeNull();
       }
     }finally{vi.useRealTimers();click.mockRestore();}
   });
