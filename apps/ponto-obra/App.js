@@ -88,7 +88,8 @@ export default function App() {
       const r = await rodadaDeSincronizacao({
         armazem, api, monotonico: () => relogio.monotonico(),
         ambienteApp: AMBIENTE,
-        corpo: montarCorpoSincronizacao({ app: infoDoApp(), aparelho: infoDoAparelho(), gps: ref.current.gps, modeloFacial: MODELO_FACIAL_ATIVO, agoraMs: Date.now() }),
+        corpo: montarCorpoSincronizacao({ app: infoDoApp(), aparelho: infoDoAparelho(), gps: ref.current.gps, modeloFacial: MODELO_FACIAL_ATIVO, agoraMs: Date.now(),
+          fila: { ...(await armazem.contagem().catch(() => ({}))), arquivadasSemEnvio: totalArquivadoSemEnvio(await armazem.lerEstado("arquivadas_sem_envio").catch(() => null)) } }),
         cadastroVencido: forcarCadastro || Date.now() - ref.current.ultimoCadastro > CADASTRO_A_CADA_MS,
         lerFotoBase64, aposEnviarFoto: item => apagarFotoLocal(item.caminhoFoto),
       });
@@ -203,6 +204,27 @@ export default function App() {
     return () => { encerrado = true; clearInterval(t); try { assinatura?.remove?.(); } catch { /* já removida */ } };
   }, [ativo, sincronizar]);
 
+  // Marcações de uma pessoa neste aparelho: "Hoje" do comprovante e a consulta de 48 horas. Só leitura.
+  const historicoDaPessoa = async (armazem, pessoa, agoraMs, fuso) => {
+    // shortcut: 1000 eventos cobrem 48 h de uma obra de até ~120 pessoas; acima disso, trocar por consulta por pessoa no banco.
+    const recentes = await armazem.eventosRecentes(1000).catch(() => []);
+    // "Enviado" só para o que o MARCELL confirmou, evento por evento: uma fila
+    // grande não pode fazer a batida de agora aparecer como enviada.
+    const campoPessoa = pessoa.tipo === "terceiro" ? "terceiroId" : "employeeId";
+    const pendentes = (await Promise.all(recentes.filter(e => String(e?.[campoPessoa] || "") === String(pessoa.id))
+      .map(async e => ((await armazem.registroFiscal(e.eventId).catch(() => null)) ? null : e.eventId)))).filter(Boolean);
+    return {
+      batidasHoje: batidasDoDia(recentes, { tipo: pessoa.tipo, id: pessoa.id, marcadoEm: new Date(agoraMs).toISOString(), fuso }),
+      historico48h: batidasDe48Horas(recentes, { tipo: pessoa.tipo, id: pessoa.id, agoraMs, fuso, pendentes }),
+    };
+  };
+  // Consulta assistida pelo encarregado: não registra nada.
+  const consultarBatidas = async pessoa => {
+    const { armazem, relogio } = ref.current;
+    const fuso = fusoDoCadastro(await armazem.cadastro().catch(() => null));
+    return (await historicoDaPessoa(armazem, pessoa, relogio.agora().marcadoEmMs, fuso)).historico48h;
+  };
+
   // Batida: foto primeiro (o hash dela entra na batida). Se a foto não puder
   // ser guardada, a batida é registrada SEM foto e o aviso aparece - a batida
   // nunca depende da foto. Se a própria batida falhar, o erro sobe para a tela.
@@ -234,16 +256,7 @@ export default function App() {
     // Só leitura, para o comprovante: marcações da pessoa hoje. Não pode
     // atrapalhar a batida já gravada.
     const fuso = fusoDoCadastro(await armazem.cadastro().catch(() => null));
-    // shortcut: 1000 eventos cobrem 48 h de uma obra de até ~120 pessoas; acima disso, trocar por consulta por pessoa no banco.
-    const recentes = await armazem.eventosRecentes(1000).catch(() => []);
-    const batidasHoje = batidasDoDia(recentes, { tipo: pessoa.tipo, id: pessoa.id, marcadoEm: m.marcadoEm, fuso });
-    // Consulta do trabalhador às próprias marcações das últimas 48 horas neste aparelho.
-    // "Enviado" só para o que o MARCELL confirmou, evento por evento: uma fila
-    // grande não pode fazer a batida de agora aparecer como enviada.
-    const campoPessoa = pessoa.tipo === "terceiro" ? "terceiroId" : "employeeId";
-    const pendentes = (await Promise.all(recentes.filter(e => String(e?.[campoPessoa] || "") === String(pessoa.id))
-      .map(async e => ((await armazem.registroFiscal(e.eventId).catch(() => null)) ? null : e.eventId)))).filter(Boolean);
-    const historico48h = batidasDe48Horas(recentes, { tipo: pessoa.tipo, id: pessoa.id, agoraMs: Date.parse(m.marcadoEm), fuso, pendentes });
+    const { batidasHoje, historico48h } = await historicoDaPessoa(armazem, pessoa, Date.parse(m.marcadoEm), fuso);
     // Sem NSR aqui: o NSR fiscal só existe depois que a ARP grava o evento.
     return { batidasHoje, historico48h, nome: pessoa.nome, cpfMascarado: pessoa.cpfMascarado, marcadoEm: m.marcadoEm, localSequence: m.localSequence, eventId: m.eventId, hash: m.localHash, horaConfiavel: m.horaConfiavel, avisoFoto };
   }, [sincronizar]);
@@ -353,7 +366,7 @@ export default function App() {
   else if (fase === "parear") conteudo = <TelaPareamento api={api} aoParear={aoParear}
     aviso={situacao.pendentes > 0 ? telaAparelhoDesativado(situacao.pendentes).confirmacao.mensagem : ""} />;
   else if (fase === "encarregado") conteudo = <TelaEncarregado cadastro={cadastro} modelos={modelos} registrar={registrar} api={api} obra={ref.current.sessao?.obra}
-    situacao={situacao} sincronizarAgora={() => sincronizar({ forcarCadastro: true })} fechar={() => { ref.current.saiuDoEncarregado = true; setFase("ponto"); }} diagnostico={diagnostico}
+    situacao={situacao} sincronizarAgora={() => sincronizar({ forcarCadastro: true })} fechar={() => { ref.current.saiuDoEncarregado = true; setFase("ponto"); }} diagnostico={diagnostico} consultarBatidas={consultarBatidas}
     voz={preferencias.voz} alternarVoz={alternarVoz}
     calibracao={{ ativa: calibrando, alternar: () => setCalibrando(v => !v), resumo: () => resumoDeCampo(relatorioDeCampo(sessaoCalibracao.linhas())), limpar: () => sessaoCalibracao.limpar() }} />;
   else conteudo = <TelaPonto obra={ref.current.sessao?.obra} relogio={ref.current.relogio} modelos={modelos}

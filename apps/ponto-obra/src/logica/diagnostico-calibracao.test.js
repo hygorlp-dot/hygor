@@ -103,6 +103,9 @@ describe("payload da sincronização", () => {
 
   it("sem informação nenhuma ainda sai um corpo válido", () => {
     expect(montarCorpoSincronizacao()).toEqual({ appVersao: "", aparelho: { marca: "", modelo: "", android: "", build: "", commit: "" } });
+    // Fila: só contagens saneadas; sem fila informada o campo nem vai.
+    expect(montarCorpoSincronizacao({ fila: { pendentes: 3, fotos: "2", fotosComProblema: -1, arquivadasSemEnvio: 1.9, nome: "x" } }).fila)
+      .toEqual({ pendentes: 3, fotos: 2, fotosComProblema: 0, arquivadasSemEnvio: 1 });
   });
 });
 

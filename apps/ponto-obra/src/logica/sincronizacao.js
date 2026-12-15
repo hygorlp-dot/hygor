@@ -41,7 +41,7 @@ const textoCurto = (v, max = 80) => (v === null || v === undefined ? "" : String
 
 // Corpo de "ponto-sincronizar": versão do app e identificação do aparelho
 // (sem nada pessoal) + último GPS válido. Sem GPS a sincronização segue.
-export function montarCorpoSincronizacao({ app = {}, aparelho = {}, gps = null, modeloFacial = "", agoraMs = Date.now() } = {}) {
+export function montarCorpoSincronizacao({ app = {}, aparelho = {}, gps = null, modeloFacial = "", agoraMs = Date.now(), fila = null } = {}) {
   const versao = textoCurto(app.versao, 20), build = textoCurto(app.build, 20);
   const corpo = {
     appVersao: versao ? (build ? `${versao} (${build})` : versao) : "",
@@ -50,6 +50,12 @@ export function montarCorpoSincronizacao({ app = {}, aparelho = {}, gps = null, 
       build, commit: textoCurto(app.commit, 12),
     },
   };
+  // Fila do aparelho (só contagens): o RH vê no MARCELL o que ainda não chegou,
+  // sem precisar ir até a obra, e é avisado antes de desativar o aparelho.
+  if (fila) {
+    const n = v => Math.max(0, Math.min(1_000_000, Math.trunc(Number(v) || 0)));
+    corpo.fila = { pendentes: n(fila.pendentes), fotos: n(fila.fotos), fotosComProblema: n(fila.fotosComProblema), arquivadasSemEnvio: n(fila.arquivadasSemEnvio) };
+  }
   const facial = textoCurto(modeloFacial, 80);
   if (facial) corpo.modeloFacial = facial;
   const g = gpsRecente(gps, agoraMs);

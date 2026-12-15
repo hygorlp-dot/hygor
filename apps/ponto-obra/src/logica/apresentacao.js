@@ -94,10 +94,10 @@ export function linhasDoComprovante(c, { obra = null, online = false, fuso = FUS
   const detalhes = [
     { rotulo: "CPF", valor: c.cpfMascarado || "não informado", mono: true },
     { rotulo: "Código do registro", valor: String(c.hash || "").slice(0, 16), mono: true },
-    { rotulo: "NSR", valor: "atribuído pelo MARCELL após o envio" },
+    { rotulo: "NSR", valor: "número oficial, sai depois do envio ao MARCELL" },
   ];
   const avisos = [];
-  if (!c.horaConfiavel) avisos.push("Hora do aparelho: será conferida na sincronização.");
+  if (!c.horaConfiavel) avisos.push("Seu ponto está guardado. A hora ainda será conferida pelo MARCELL.");
   if (c.avisoFoto) avisos.push(c.avisoFoto);
   const ms = Date.parse(c.marcadoEm);
   return {

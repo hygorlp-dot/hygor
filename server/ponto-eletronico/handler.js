@@ -75,6 +75,13 @@ export const limparAparelho = bruto => Object.fromEntries(CAMPOS_APARELHO
   .filter(k => bruto && typeof bruto === "object" && bruto[k] !== undefined && bruto[k] !== null && texto(bruto[k]))
   .map(k => [k, texto(bruto[k]).slice(0, 80)]));
 const limparVersao = v => texto(v).slice(0, 40);
+// Fila que o app informa na sincronização: só contagens, com a hora do servidor.
+const CAMPOS_FILA = ["pendentes", "fotos", "fotosComProblema", "arquivadasSemEnvio"];
+export const limparFila = (bruto, quando) => {
+  if (!bruto || typeof bruto !== "object" || Array.isArray(bruto)) return null;
+  const n = v => (Number.isFinite(Number(v)) ? Math.max(0, Math.min(1_000_000, Math.trunc(Number(v)))) : 0);
+  return { ...Object.fromEntries(CAMPOS_FILA.map(k => [k, n(bruto[k])])), em: quando.toISOString() };
+};
 
 const linhaDispositivo = d => ({
   id: d.id, obraId: d.obra_id, nome: d.nome, status: d.status, appVersao: d.app_versao,
@@ -735,7 +742,13 @@ export function criarTratadorPonto({ db, company, autenticarUsuario, lerDados, l
       const update = { ultimo_contato_em: agora().toISOString() };
       if (limparVersao(body.appVersao)) update.app_versao = limparVersao(body.appVersao);
       if (body.gps && Number.isFinite(Number(body.gps.lat)) && Number.isFinite(Number(body.gps.lng))) update.ultimo_gps = { lat: Number(body.gps.lat), lng: Number(body.gps.lng), precisao: Number(body.gps.precisao) || null, em: agora().toISOString() };
-      if (Object.keys(limparAparelho(body.aparelho)).length) update.aparelho = limparAparelho(body.aparelho);
+      // Identificação e fila vivem no mesmo jsonb: uma não apaga a outra.
+      const identificacao = limparAparelho(body.aparelho), fila = limparFila(body.fila, agora());
+      if (Object.keys(identificacao).length || fila) {
+        const anterior = dispositivo.aparelho || {};
+        const filaFinal = fila || anterior.fila;
+        update.aparelho = { ...(Object.keys(identificacao).length ? identificacao : limparAparelho(anterior)), ...(filaFinal ? { fila: filaFinal } : {}) };
+      }
       const { error: errUp } = await db.from("ponto_dispositivos").update(update).eq("company_id", company).eq("id", dispositivo.id);
       if (errUp) throw errUp;
       const obra = (dados?.obras || []).find(o => String(o.id) === String(obraId));

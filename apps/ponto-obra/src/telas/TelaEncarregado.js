@@ -24,7 +24,7 @@ import {
   Botao, BotaoSecundario, BotaoTexto, COR, COR_DO_TOM, Cabecalho, Campo, Corpo, ESPACO, EstadoCentral, Icone, LinhaAjuste,
   Mensagem, MolduraCamera, Passos, Rotulo, Secao, Superficie, TOQUE, Tela, Texto, Titulo,
 } from "../ui";
-import Comprovante from "./Comprovante";
+import Comprovante, { ListaDeBatidas } from "./Comprovante";
 
 const pbkdf2Hex = (pin, salt, iteracoes) => bytesToHex(pbkdf2(sha256, pin, salt, { c: iteracoes, dkLen: 32 }));
 const INATIVIDADE_MS = 3 * 60_000;
@@ -35,7 +35,7 @@ const CAPTURAS_CADASTRO = P.capturasCadastro;
 export const TERMO_VERSAO = "2026-10-26-mrc";
 export const TERMO_TEXTO = "Autorizo a MARCELL a usar a imagem do meu rosto para gerar um código biométrico usado SOMENTE para registrar o meu ponto nas obras da empresa. O código e as fotos ficam protegidos, não são compartilhados com terceiros e serão apagados quando eu deixar a empresa ou se eu pedir. Posso pedir a exclusão a qualquer momento; nesse caso meu ponto passa a ser registrado pelo encarregado.";
 
-export default function TelaEncarregado({ cadastro, modelos, registrar, sincronizarAgora, situacao, fechar, api, obra, diagnostico, voz = true, alternarVoz = () => {}, calibracao = null }) {
+export default function TelaEncarregado({ cadastro, modelos, registrar, sincronizarAgora, situacao, fechar, api, obra, diagnostico, voz = true, alternarVoz = () => {}, calibracao = null, consultarBatidas = async () => [] }) {
   const [responsavel, setResponsavel] = useState(null);   // { userId, nome } depois do PIN
   const [tela, setTela] = useState("menu");
   const [fixar, setFixar] = useState("");
@@ -82,7 +82,7 @@ export default function TelaEncarregado({ cadastro, modelos, registrar, sincroni
         </ScrollView>
       </Tela>}
       {tela === "cadastro" && <CadastroFacial cadastro={cadastro} modelos={modelos} api={api} responsavel={responsavel} aoTerminar={async () => { await sincronizarAgora(); voltar(); }} voltar={voltar} />}
-      {tela === "funcionarios" && <Funcionarios cadastro={cadastro} voltar={voltar} cadastrarRosto={() => setTela("cadastro")} />}
+      {tela === "funcionarios" && <Funcionarios cadastro={cadastro} voltar={voltar} cadastrarRosto={() => setTela("cadastro")} consultarBatidas={consultarBatidas} />}
       {tela === "sincronizacao" && <Sincronizacao cadastro={cadastro} situacao={situacao} sincronizarAgora={sincronizarAgora} voltar={voltar} />}
       {tela === "diagnostico" && <Diagnostico diagnostico={diagnostico} voltar={voltar} calibracao={calibracao} />}
       {tela === "manual" && <RegistroPeloEncarregado pessoas={(cadastro?.funcionarios || []).map(f => ({ ...f, tipo: "funcionario" }))} titulo="Registrar funcionário" registrar={registrar} responsavel={responsavel} voltar={voltar} obra={obra} estabelecimento={cadastro?.estabelecimento} fuso={fusoDoCadastro(cadastro)} online={situacao.online} voz={voz} />}
@@ -345,26 +345,40 @@ function RegistroPeloEncarregado({ pessoas, titulo, registrar, responsavel, volt
 // Funcionários (consulta): funcionário é global da empresa - todos os ativos
 // estão neste aparelho. Mostra quem já tem rosto e quem falta, com atalho
 // para o cadastro.
-function Funcionarios({ cadastro, voltar, cadastrarRosto }) {
+function Funcionarios({ cadastro, voltar, cadastrarRosto, consultarBatidas }) {
   const lista = situacaoDosFuncionarios(cadastro);
   const semRosto = lista.filter(f => f.rosto.icone !== "ok").length;
+  // Consulta assistida: o trabalhador pede ao encarregado para ver as próprias
+  // marcações das últimas 48 horas, sem precisar bater ponto de novo.
+  const [consulta, setConsulta] = useState(null);   // { pessoa, dias } | null
+  const abrirConsulta = async pessoa => {
+    setConsulta({ pessoa, dias: null });
+    let dias = [];
+    try { dias = await consultarBatidas({ tipo: "funcionario", id: pessoa.id }); } catch { dias = []; }
+    setConsulta(atual => (atual?.pessoa.id === pessoa.id ? { pessoa, dias } : atual));
+  };
+  if (consulta) return <Tela>
+    <Cabecalho voltar={() => setConsulta(null)} rotuloVoltar="Funcionários" titulo="Batidas de 48 horas" subtitulo={`${consulta.pessoa.nome} · neste aparelho`} />
+    {consulta.dias ? <ListaDeBatidas dias={consulta.dias} /> : <Corpo secundario centro>Consultando…</Corpo>}
+  </Tela>;
   return <Tela>
     <Cabecalho voltar={voltar} rotuloVoltar="Encarregado" titulo="Funcionários"
       subtitulo={lista.length ? `${lista.length} ativos · ${semRosto ? `${semRosto} sem rosto` : "todos com rosto"}` : "Nenhum funcionário ativo no cadastro."} />
     <FlatList data={lista} keyExtractor={f => f.id} style={estilos.lista} contentContainerStyle={estilos.listaConteudo}
       ItemSeparatorComponent={() => <View style={estilos.separador} />}
-      renderItem={({ item }) => <View accessible accessibilityLabel={`${item.nome}${item.funcao ? `, ${item.funcao}` : ""}, ${item.rosto.texto}${item.lotacao ? `, ${item.lotacao}` : ""}`} style={estilos.pessoa}>
+      renderItem={({ item }) => <Pressable onPress={() => abrirConsulta(item)} accessibilityRole="button"
+        accessibilityLabel={`${item.nome}${item.funcao ? `, ${item.funcao}` : ""}, ${item.rosto.texto}${item.lotacao ? `, ${item.lotacao}` : ""}. Ver batidas de 48 horas`}
+        style={({ pressed }) => [estilos.pessoa, pressed && estilos.pessoaPressionada]}>
         <View style={estilos.pessoaTexto}>
           <Texto variante="corpo">{item.nome}</Texto>
           {!!(item.funcao || item.lotacao) && <Rotulo secundario>{[item.funcao, item.lotacao].filter(Boolean).join(" · ")}</Rotulo>}
         </View>
         <Marcador {...item.rosto} />
-      </View>} />
+        <Icone nome="chevron" cor={COR.textoTerciario} tamanho={16} />
+      </Pressable>} />
     {semRosto > 0 && <BotaoSecundario titulo="Cadastrar rosto" onPress={cadastrarRosto} />}
   </Tela>;
 }
-
-// Fila e envio: o que estava no painel do menu, numa página própria.
 function Sincronizacao({ cadastro, situacao, sincronizarAgora, voltar }) {
   const [enviando, setEnviando] = useState(false);
   const ultima = cadastro?.sincronizadoEm ? formatarDataHora(Date.parse(cadastro.sincronizadoEm), fusoDoCadastro(cadastro)) : "nunca";

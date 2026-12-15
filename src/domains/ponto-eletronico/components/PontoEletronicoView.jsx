@@ -8,6 +8,7 @@ import {EmptyState} from "../../../design-system/patterns/FeedbackState.jsx";
 // A consulta preserva as batidas originais; a integração exige conferência explícita do RH.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chamarPontoEletronico } from "../../../api";
+import { avisoAoDesativar, filaDoAparelho, resumoDaFila } from "../aparelhos.js";
 import { LoadingState,Badge, Btn, Ic, Inp, Modal, Sel} from "../../../legacy/ui.jsx";
 import {C} from "../../../legacy/palette.js";
 import { funcionariosDaObra } from "../funcionarios.js";
@@ -214,7 +215,7 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
   };
   const desativar = d => {
     if (!podeGerir || mutacaoRef.current) return;
-    if (!window.confirm(`Desativar "${d.nome}"? O aparelho para de registrar e precisará ser pareado de novo. As marcações já feitas continuam guardadas.`)) return;
+    if (!window.confirm(avisoAoDesativar(d))) return;
     executarAcao(`desativar:${d.id}`, async () => {
       const r = await chamarPontoEletronico("ponto-dispositivo-revogar", { dispositivoId: d.id });
       if (falhaAcao(r, "Não foi possível desativar o aparelho.")) return;
@@ -343,9 +344,12 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
             {recursos.dispositivos.success && (!dispositivos.length ? <p className="pe-muted">Nenhum aparelho pareado nesta obra. Gere um código e digite-o no celular da obra para começar.</p>
               : <div className="pe-record-list">{dispositivos.map(d => {
                 const s = situacaoAparelho(d);
+                const fila = d.status === "ativo" ? resumoDaFila(d) : null, filaEm = filaDoAparelho(d)?.em;
                 return <div key={d.id} className="pe-record">
                   <div className="pe-record-main"><strong>{d.nome}</strong><p>Último contato: {instanteLegivel(d.ultimoContatoEm)} · App {d.appVersao || "não informado"}</p>
                     <p>{d.aparelho?.modelo ? `${[d.aparelho.marca, d.aparelho.modelo].filter(Boolean).join(" ")} · ` : ""}{d.aparelho?.android ? `Android ${d.aparelho.android} · ` : ""}Sequência local {d.ultimaSequenciaLocal ?? "não informada"}{d.estabelecimentoId ? ` · ${nomeEstab.get(String(d.estabelecimentoId)) || "estabelecimento vinculado"}` : ""}{d.ultimoGps ? <> · <a href={`https://maps.google.com/?q=${d.ultimoGps.lat},${d.ultimoGps.lng}`} target="_blank" rel="noreferrer">Ver localização de {d.nome}</a></> : null}</p>
+                    {fila && <p className={fila.alerta ? "pe-warning" : "pe-muted"}>{fila.texto}{filaEm ? ` Informado em ${instanteLegivel(filaEm)}.` : ""}</p>}
+                    {!!fila?.arquivadas && <p className="pe-warning">{fila.arquivadas}</p>}
                   </div><Badge color={corDoTom[s.tom]}>{s.rotulo}</Badge>
                   {podeGerir && d.status === "ativo" && <Btn v="ghost" ariaLabel={`Desativar aparelho ${d.nome}`} disabled={ocupado} loading={acaoEmCurso === `desativar:${d.id}` ? "Desativando…" : false} onClick={() => desativar(d)}>Desativar</Btn>}
                 </div>;

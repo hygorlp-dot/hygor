@@ -10,6 +10,18 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { linhasDoComprovante } from "../logica/apresentacao";
 import { BarraTempo, BotaoSecundario, BotaoTexto, Cabecalho, COR, Corpo, ESPACO, EstadoCentral, LinhaAjuste, Mensagem, Rotulo, Secao, Status, Tela, Texto, TituloSecao } from "../ui";
 
+// Marcações de uma pessoa neste aparelho, por dia. Usada na consulta logo após a
+// batida e na consulta assistida pelo encarregado.
+export function ListaDeBatidas({ dias = [] }) {
+  return <ScrollView contentContainerStyle={estilo.historico}>
+    {!dias.length && <Corpo secundario centro>Nenhuma marcação nas últimas 48 horas neste aparelho.</Corpo>}
+    {dias.map(dia => <Secao key={dia.dia} titulo={dia.titulo}>
+      {dia.itens.map(b => <LinhaAjuste key={b.id} rotulo={b.hora} valor={b.situacao} rotuloAcessivel={`Marcação às ${b.hora}. ${b.situacao}`} />)}
+    </Secao>)}
+    <Mensagem tom="info">Marcações feitas em outro aparelho não aparecem aqui. Peça o espelho de ponto ao RH.</Mensagem>
+  </ScrollView>;
+}
+
 export default function Comprovante({ c, obra, estabelecimento, online, fuso, aoConcluir, aoConsultar = () => {}, duracaoMs = 0 }) {
   const [consultando, definirConsultando] = useState(false);
   const l = linhasDoComprovante(c, { obra, online, fuso, estabelecimento });
@@ -18,12 +30,7 @@ export default function Comprovante({ c, obra, estabelecimento, online, fuso, ao
   if (consultando) {
     return <Tela>
       <Cabecalho titulo="Minhas batidas" subtitulo={`${l.nome} · últimas 48 horas neste aparelho`} voltar={aoConcluir} rotuloVoltar="Concluir" />
-      <ScrollView contentContainerStyle={estilo.historico}>
-        {l.historico.map(dia => <Secao key={dia.dia} titulo={dia.titulo}>
-          {dia.itens.map(b => <LinhaAjuste key={b.id} rotulo={b.hora} valor={b.situacao} rotuloAcessivel={`Marcação às ${b.hora}. ${b.situacao}`} />)}
-        </Secao>)}
-        <Mensagem tom="info">Marcações feitas em outro aparelho não aparecem aqui. Peça o espelho de ponto ao RH.</Mensagem>
-      </ScrollView>
+      <ListaDeBatidas dias={l.historico} />
     </Tela>;
   }
 

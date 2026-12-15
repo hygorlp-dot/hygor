@@ -224,6 +224,17 @@ Ordem no comprovante: avisos de hora ou foto vêm antes dos dados técnicos (reg
 local, CPF, código, NSR). Em tela baixa, o que rola para fora é o detalhe, nunca
 o aviso.
 
+### Consulta assistida
+
+No modo Encarregado, **Funcionários** lista as pessoas e cada linha abre **Batidas de
+48 horas** daquela pessoa (mesma lista da consulta do comprovante). É o caminho para
+quem quer conferir o ponto sem registrar outra marcação. Não grava nada.
+
+### Linguagem do comprovante
+
+O trabalhador lê frases, não siglas: "Seu ponto está guardado. A hora ainda será
+conferida pelo MARCELL." e "NSR: número oficial, sai depois do envio ao MARCELL".
+
 ### Botão voltar do Android
 
 Na tela de ponto não faz nada (o aparelho é de parede e não pode fechar o app).

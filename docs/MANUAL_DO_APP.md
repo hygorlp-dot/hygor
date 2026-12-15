@@ -4714,6 +4714,14 @@ Nas versões que incluem esta verificação, entre como Encarregado com seu PIN 
 
 Antes de criar ou cancelar um adiantamento, confira a data do pagamento e as datas de desconto das parcelas. Se uma parcela pertence a uma quinzena fechada, reabra essa quinzena antes de alterar. Uma competência financeira fechada também precisa ser reaberta. Folha com pagamento conciliado exige desfazer a conciliação antes da reabertura; isso deve ser conferido pelo responsável financeiro e não significa apagar ou refazer o pagamento bancário. O bloqueio preserva o desconto já conferido e não movimenta dinheiro.
 
+### Fila de cada aparelho de ponto no MARCELL
+
+Em Ponto eletrônico (app), abra Aparelhos da obra. Cada aparelho ativo mostra Fila do aparelho com a quantidade de batidas e fotos que ele ainda não enviou, e quando informou isso. Fila vazia significa que tudo o que foi batido já chegou. Se aparecer batidas a enviar há muito tempo, confira a internet do aparelho na obra. Se aparecer batidas arquivadas sem envio, chame o suporte: são marcações de um vínculo anterior que ficaram guardadas no aparelho. Aparelhos com aplicativo antigo mostram Fila do aparelho: não informada. Ao usar Desativar, leia a confirmação: ela avisa quando o aparelho ainda tem batidas a enviar; nesse caso, sincronize o aparelho antes, porque o MARCELL não aceita envios de aparelho desativado. O número é o que o aparelho informou na última sincronização, não uma contagem ao vivo.
+
+### Consultar as batidas de um funcionário no aparelho
+
+O trabalhador pode ver as próprias marcações sem bater o ponto de novo: peça ao encarregado. No aparelho, o encarregado entra com o PIN, abre Funcionários e toca no nome. A tela Batidas de 48 horas mostra, por dia, a hora de cada marcação e se ela já foi enviada ao MARCELL. Mostra só o que foi registrado naquele aparelho; para outros aparelhos ou períodos, peça o espelho de ponto ao RH. A consulta não registra nada.
+
 ### Aparelho de ponto desativado com batidas não enviadas
 
 Se o aparelho mostrar Aparelho desativado e disser que ainda guarda batidas não enviadas, não toque em Parear de novo antes de avisar o RH. O MARCELL não aceita mais envios de um aparelho desativado; ao parear de novo, essas batidas ficam arquivadas no aparelho e não são enviadas sozinhas. Nada é apagado, mas só o suporte consegue recuperar. O aplicativo pede confirmação em Parear e arquivar. Depois, no modo Encarregado, Diagnóstico mostra Batidas arquivadas sem envio com a quantidade: informe esse número ao suporte. Antes de desativar um aparelho no MARCELL, confira em Sincronização, no próprio aparelho, se Batidas a enviar está em zero.

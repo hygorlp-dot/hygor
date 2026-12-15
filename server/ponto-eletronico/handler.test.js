@@ -168,6 +168,21 @@ describe("ponto eletrônico - servidor", () => {
     expect(db.tabelas.ponto_biometrias).toEqual([]);
   });
 
+  it("a fila informada pelo aparelho chega ao MARCELL, só com contagens, e não apaga a identificação", async () => {
+    const p = await parear();
+    const headers = { authorization: `Bearer ${p.token}` };
+    const sincronizar = body => tratar({ action: "ponto-sincronizar", headers, body });
+    expect((await sincronizar({ aparelho: { marca: "Samsung", modelo: "S25" }, fila: { pendentes: 3, fotos: "2", fotosComProblema: -5, arquivadasSemEnvio: 1, cpf: "123" } })).status).toBe(200);
+    const ver = async () => (await tratar({ action: "ponto-dispositivos", body: { accessToken: "ok" } })).json.dispositivos.find(d => d.id === p.dispositivoId).aparelho;
+    expect(await ver()).toEqual({ marca: "Samsung", modelo: "S25", fila: { pendentes: 3, fotos: 2, fotosComProblema: 0, arquivadasSemEnvio: 1, em: "2026-10-01T10:00:00.000Z" } });
+    // Sincronização só com a fila (sem identificação) mantém marca e modelo.
+    await sincronizar({ fila: { pendentes: 0, fotos: 0 } });
+    expect(await ver()).toMatchObject({ marca: "Samsung", modelo: "S25", fila: { pendentes: 0, fotos: 0, arquivadasSemEnvio: 0 } });
+    // Aplicativo antigo (não manda fila) não apaga a última fila conhecida.
+    await sincronizar({ aparelho: { marca: "Samsung", modelo: "S25" } });
+    expect((await ver()).fila).toMatchObject({ pendentes: 0 });
+  });
+
   it("PIN do responsável no cadastro facial: enviado é sempre conferido; errado não salva e conta tentativa; bloqueado nem confere", async () => {
     const tentativas = [];
     let bloqueado = false;
