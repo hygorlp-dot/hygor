@@ -127,8 +127,10 @@ describe("aparelho + servidor, ponta a ponta", () => {
   it("PIN do encarregado confere offline contra o hash que veio do servidor", async () => {
     await sincronizar();
     const { responsaveis } = await a.armazem.cadastro();
-    expect(verificarPinResponsavel("2468", responsaveis, pbkdf2Hex)).toEqual({ userId: "u-enc", nome: "Encarregado" });
-    expect(verificarPinResponsavel("1111", responsaveis, pbkdf2Hex)).toBeNull();
+    expect(await verificarPinResponsavel("2468", responsaveis, pbkdf2Hex)).toEqual({ userId: "u-enc", nome: "Encarregado" });
+    expect(await verificarPinResponsavel("1111", responsaveis, pbkdf2Hex)).toBeNull();
+    // A função injetada pode ser assíncrona (módulo nativo do aparelho).
+    expect(await verificarPinResponsavel("2468", responsaveis, async (...a) => pbkdf2Hex(...a))).toEqual({ userId: "u-enc", nome: "Encarregado" });
     expect(proximaEsperaPin(4)).toBe(0);
     expect(proximaEsperaPin(6)).toBe(60_000);
   });

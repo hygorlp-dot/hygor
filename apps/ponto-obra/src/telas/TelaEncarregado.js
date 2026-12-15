@@ -9,16 +9,16 @@ import { bytesToHex } from "@noble/hashes/utils.js";
 import RelogioConfiavel from "../../modules/relogio-confiavel";
 import { verificarPinResponsavel } from "../logica/pin";
 import {protecaoPin} from '../servicos/protecao-pin.js';
-import { vetorDoCadastro } from "../logica/rosto";
+import { iluminacaoDoRosto, vetorDoCadastro } from "../logica/rosto";
 import { PARAMETROS_FACIAIS as P } from "../logica/calibracao";
 import { mensagemDeErro } from "../logica/falhas";
 import { resumoCadastro } from "../logica/cadastro";
 import { acaoDoVoltar } from "../logica/voltar";
 import { secoesDoDiagnostico } from "../logica/diagnostico";
-import { PASSO_CADASTRO, formatarDataHora, fusoDoCadastro, passoDoCadastro, rotuloDaCaptura, secoesDoEncarregado, situacaoDosFuncionarios } from "../logica/apresentacao";
+import { PASSO_CADASTRO, avisoDeInatividade, formatarDataHora, fusoDoCadastro, passoDoCadastro, rotuloDaCaptura, secoesDoEncarregado, situacaoDosFuncionarios } from "../logica/apresentacao";
 import { analisarFoto, apagarFotoLocal, lerFotoBase64, prepararFotoDaBatida } from "../servicos/rosto-nativo";
 import { falaDeConfirmacao } from "../logica/apresentacao";
-import { falar, vibrar } from "../servicos/feedback";
+import { brilhoMaximo, brilhoNormal, falar, vibrar } from "../servicos/feedback";
 import { capturarFotoComPrazo } from "../logica/captura-camera";
 import {
   Botao, BotaoSecundario, BotaoTexto, COR, COR_DO_TOM, Cabecalho, Campo, Corpo, ESPACO, EstadoCentral, Icone, LinhaAjuste,
@@ -26,7 +26,12 @@ import {
 } from "../ui";
 import Comprovante, { ListaDeBatidas } from "./Comprovante";
 
-const pbkdf2Hex = (pin, salt, iteracoes) => bytesToHex(pbkdf2(sha256, pin, salt, { c: iteracoes, dkLen: 32 }));
+const pbkdf2EmJs = (pin, salt, iteracoes) => bytesToHex(pbkdf2(sha256, pin, salt, { c: iteracoes, dkLen: 32 }));
+// Nativo primeiro; o cálculo em JavaScript fica de reserva (Android antigo).
+const pbkdf2Hex = async (pin, salt, iteracoes) => {
+  try { return await RelogioConfiavel.pbkdf2Sha256Hex(pin, String(salt), iteracoes); }
+  catch { return pbkdf2EmJs(pin, salt, iteracoes); }
+};
 const INATIVIDADE_MS = 3 * 60_000;
 const CAPTURAS_CADASTRO = P.capturasCadastro;
 
@@ -40,9 +45,13 @@ export default function TelaEncarregado({ cadastro, modelos, registrar, sincroni
   const [tela, setTela] = useState("menu");
   const [fixar, setFixar] = useState("");
   const ultimoToque = useRef(Date.now());
-  const tocar = () => { ultimoToque.current = Date.now(); };
+  const [fechaEmS, setFechaEmS] = useState(null);
+  const tocar = () => { ultimoToque.current = Date.now(); setFechaEmS(null); };
   useEffect(() => {
-    const t = setInterval(() => { if (Date.now() - ultimoToque.current > INATIVIDADE_MS) fechar(); }, 15_000);
+    const t = setInterval(() => {
+      const a = avisoDeInatividade(Date.now() - ultimoToque.current, INATIVIDADE_MS);
+      if (a.fechar) fechar(); else setFechaEmS(a.restanteS);
+    }, 5_000);
     return () => clearInterval(t);
   }, [fechar]);
 
@@ -68,6 +77,7 @@ export default function TelaEncarregado({ cadastro, modelos, registrar, sincroni
   const secoes = secoesDoEncarregado({ resumo: resumoCadastro(cadastro), situacao: { ...situacao, voz } });
   return (
     <View style={estilos.raiz} onTouchStart={tocar}>
+      {fechaEmS != null && <View style={estilos.avisoInatividade}><Mensagem tom="atencao" titulo="Ainda está aí?">{`Esta área fecha em ${fechaEmS} s sem uso, e o que não foi salvo se perde. Toque na tela para continuar.`}</Mensagem></View>}
       {tela === "menu" && <Tela>
         <ScrollView contentContainerStyle={estilos.rolagem}>
           <View style={estilos.cabecaMenu}>
@@ -101,7 +111,7 @@ function EntrarComPin({ responsaveis, aoEntrar, fechar, sincronizarAgora }) {
   const entrar = () => {
     if(conferindo)return;
     setConferindo(true);
-    // PBKDF2 leva cerca de 1 s no aparelho: deixa a tela mostrar o carregando.
+    // Deixa a tela mostrar o carregando antes da conferência.
     setTimeout(async () => {
       try{
         const result=await protecaoPin.tentar(()=>verificarPinResponsavel(pin,[escolhido],pbkdf2Hex));
@@ -189,6 +199,12 @@ function CadastroFacial({ cadastro, modelos, api, responsavel, aoTerminar, volta
   const recomecar = () => { setPessoa(null); setIntroVista(false); setAceitoEm(null); setCapturas([]); setFotoBase64(null); setMensagem(null); };
   const passo = passoDoCadastro({ pessoa, introVista, aceitoEm, concluido });
   const primeiroNome = pessoa?.nome?.split(" ")[0] || "";
+  // A tela clara ajuda a iluminar o rosto durante as fotos, como na batida.
+  useEffect(() => {
+    if (passo !== PASSO_CADASTRO.CAPTURA) return undefined;
+    brilhoMaximo();
+    return () => { brilhoNormal(); };
+  }, [passo]);
 
   if (passo === PASSO_CADASTRO.PESSOA) return <Tela>
     <Cabecalho voltar={voltar} rotuloVoltar="Encarregado" titulo="Cadastrar rosto" subtitulo="Cadastro unificado: qualquer funcionário ativo da empresa pode ser cadastrado neste aparelho, independentemente da lotação." />
@@ -230,6 +246,10 @@ function CadastroFacial({ cadastro, modelos, api, responsavel, aoTerminar, volta
       const a = await analisarFoto(modelos, foto);
       if (a.erro) { setMensagem({ tom: "info", texto: a.erro }); return; }
       if (Math.abs(a.giro) > P.giroMaximoDeFrente) { setMensagem({ tom: "info", texto: "Peça para olhar de frente para a câmera." }); return; }
+      // Foto de referência ruim atrapalha todas as batidas seguintes.
+      const luz = iluminacaoDoRosto(a.luminancia);
+      if (luz === "escuro") { setMensagem({ tom: "info", texto: "O rosto ficou escuro na foto. Vire a pessoa de frente para a luz, sem sol nem janela atrás dela." }); return; }
+      if (luz === "claro") { setMensagem({ tom: "info", texto: "Muita luz no rosto. Leve a pessoa para a sombra e tire a foto de novo." }); return; }
       if (!fotoBase64) {
         const preparada = await prepararFotoDaBatida(foto.uri, foto.width);
         try { setFotoBase64(await lerFotoBase64(preparada.uri)); } finally { apagarFotoLocal(preparada.uri); }
@@ -441,6 +461,7 @@ function CalibracaoDeCampo({ calibracao }) {
 
 const estilos = StyleSheet.create({
   raiz: { flex: 1, backgroundColor: COR.fundo },
+  avisoInatividade: { paddingHorizontal: ESPACO.xl, paddingTop: ESPACO.sm },
   rolagem: { gap: ESPACO.xxl, paddingBottom: ESPACO.lg },
   cabecaMenu: { gap: ESPACO.xs },
   lista: { flex: 1 },

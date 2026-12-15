@@ -1,12 +1,12 @@
 // PIN do responsável no aparelho, conferido OFFLINE contra o hash PBKDF2 que
 // veio na sincronização (server/ponto-eletronico/handler.js → hashPin).
-// pbkdf2Hex(pin, salt, iteracoes) é injetado: @noble/hashes no app,
-// crypto do Node nos testes.
-export function verificarPinResponsavel(pin, responsaveis, pbkdf2Hex) {
+// pbkdf2Hex(pin, salt, iteracoes) é injetado e pode ser assíncrono: módulo
+// nativo no app (JavaScript puro travava a tela), crypto do Node nos testes.
+export async function verificarPinResponsavel(pin, responsaveis, pbkdf2Hex) {
   const limpo = String(pin || "").replace(/\D/g, "");
   if (limpo.length < 4) return null;
   for (const r of responsaveis || []) {
-    if (pbkdf2Hex(limpo, r.pinSalt, Number(r.pinIteracoes)) === r.pinHash) return { userId: r.userId, nome: r.nome };
+    if (await pbkdf2Hex(limpo, r.pinSalt, Number(r.pinIteracoes)) === r.pinHash) return { userId: r.userId, nome: r.nome };
   }
   return null;
 }

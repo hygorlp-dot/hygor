@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   FASE, PASSO_CADASTRO, batidasDe48Horas, batidasDoDia, empregadorDoCadastro, casasDoCodigo, falaDeConfirmacao, formatarData, formatarHora, fusoDoCadastro, saudacao, situacaoDosFuncionarios, emAndamento, falhaNaTela, guiaDaFase, instrucaoDaFase, linhasDoComprovante,
-  passoDoCadastro, rotuloDaCaptura, secoesDoEncarregado, statusDoAparelho, telaSemCamera,
+  avisoDeInatividade, passoDoCadastro, rotuloDaCaptura, secoesDoEncarregado, statusDoAparelho, telaSemCamera,
 } from "./apresentacao.js";
 import { montarDiagnostico, secoesDoDiagnostico, ORDEM_SECOES_DIAGNOSTICO } from "./diagnostico.js";
 import { estadoPermissaoCamera, mensagemDeErro, mensagemParaTrabalhador } from "./falhas.js";
@@ -32,9 +32,24 @@ describe("tela de ponto - estado normal", () => {
     }
   });
 
-  it("hora sem referência válida aparece como atenção (a fila fica no modo Encarregado)", () => {
-    expect(statusDoAparelho({ online: true, pendentes: 1 }, { horaConfiavel: false }))
+  it("hora sem referência válida aparece como atenção quando não há batida parada", () => {
+    expect(statusDoAparelho({ online: true, pendentes: 0 }, { horaConfiavel: false }))
       .toMatchObject({ tom: "atencao", texto: "Hora não verificada", detalhe: "" });
+  });
+
+  it("batida parada no aparelho aparece mesmo com a hora não verificada", () => {
+    expect(statusDoAparelho({ online: false, pendentes: 1 }, { horaConfiavel: false }))
+      .toMatchObject({ texto: "Offline", detalhe: "1 pendente" });
+    expect(statusDoAparelho({ online: true, pendentes: 2, aviso: "recusado" }, { horaConfiavel: false }))
+      .toMatchObject({ texto: "Envio pendente", detalhe: "2 pendentes" });
+  });
+
+  it("modo Encarregado avisa 30 s antes de fechar por inatividade e só então fecha", () => {
+    const limite = 3 * 60_000;
+    expect(avisoDeInatividade(60_000, limite)).toEqual({ fechar: false, restanteS: null });
+    expect(avisoDeInatividade(limite - 30_000, limite)).toEqual({ fechar: false, restanteS: 30 });
+    expect(avisoDeInatividade(limite - 4_200, limite)).toEqual({ fechar: false, restanteS: 5 });
+    expect(avisoDeInatividade(limite, limite)).toEqual({ fechar: true, restanteS: null });
   });
 
   it("problema de envio com internet: atenção curta; o detalhe fica no modo Encarregado", () => {

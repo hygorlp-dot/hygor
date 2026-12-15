@@ -32,4 +32,10 @@ export const PARAMETROS_FACIAIS = Object.freeze({
 
   // Cadastro
   capturasCadastro: 3,
+  // Luz do rosto na foto de cadastro (luminância média 0-255 do recorte).
+  // Ponto de partida, NÃO homologado: a câmera mede a cena inteira, e com sol
+  // ou janela atrás da pessoa o rosto sai escuro e vira referência ruim.
+  // Vale só para o cadastro; a batida nunca é recusada por iluminação.
+  luminanciaMinimaCadastro: 60,
+  luminanciaMaximaCadastro: 215,
 });

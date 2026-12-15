@@ -12,7 +12,9 @@ export function statusDoAparelho({ online = false, pendentes = 0, aviso = "" } =
   const fila = pendentes > 0 ? `${pendentes} ${pendentes === 1 ? "pendente" : "pendentes"}` : "";
   let s;
   // Hora é o aviso mais longo: sem a fila junto, cabe ao lado da obra em 360 px.
-  if (!horaConfiavel) s = { tom: "atencao", icone: "alerta", texto: "Hora não verificada", detalhe: "" };
+  // Com batida parada no aparelho a fila tem prioridade: é ela que pede ação
+  // de alguém, e ficava escondida atrás do aviso de hora (visto em campo).
+  if (!horaConfiavel && pendentes === 0) s = { tom: "atencao", icone: "alerta", texto: "Hora não verificada", detalhe: "" };
   else if (!online) s = { tom: "neutro", icone: "offline", texto: "Offline", detalhe: fila };
   else if (aviso) s = { tom: "atencao", icone: "alerta", texto: "Envio pendente", detalhe: fila };
   else if (pendentes > 0) s = { tom: "neutro", icone: "sincronizando", texto: "Enviando", detalhe: fila };
@@ -255,6 +257,16 @@ export function situacaoDosFuncionarios(cadastro) {
       };
     })
     .sort((a, b) => Number(a.rosto.icone === "ok") - Number(b.rosto.icone === "ok") || a.nome.localeCompare(b.nome, "pt-BR"));
+}
+
+// ---------- Inatividade do modo Encarregado ----------
+// O modo fecha sozinho para não ficar aberto e esquecido, mas avisa antes:
+// fechar sem aviso descartava um cadastro em andamento (visto em campo).
+// Devolve { fechar, restanteS }; restanteS só existe na janela de aviso.
+export function avisoDeInatividade(ociosoMs, limiteMs, avisoMs = 30_000) {
+  const restante = limiteMs - ociosoMs;
+  if (restante <= 0) return { fechar: true, restanteS: null };
+  return { fechar: false, restanteS: restante <= avisoMs ? Math.ceil(restante / 1000) : null };
 }
 
 // ---------- Cadastro facial guiado ----------

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import {BLAZEFACE, ancorasBlazeFaceFront, decodificarBlazeFace, giroDaCabeca, identificar, normalizarL2,
+import {iluminacaoDoRosto, BLAZEFACE, ancorasBlazeFaceFront, decodificarBlazeFace, giroDaCabeca, identificar, normalizarL2,
   olhosENariz, pixelsParaTensor, recorteParaIdentidade, rostosDistintos, similaridadeCosseno, vetorDoCadastro, consolidarCapturasFrontais} from "./rosto.js";
 
 // Monta a saída crua do BlazeFace com UM rosto na âncora `i`.
@@ -108,5 +108,21 @@ describe("consolidarCapturasFrontais", () => {
     const valida = { vetor: [1, 0], confiancaDeteccao: 0.7 };
     expect(consolidarCapturasFrontais([{ erro: "sem rosto" }, valida]).capturasUsadas).toBe(1);
     expect(() => consolidarCapturasFrontais([{ erro: "sem rosto" }])).toThrow("Nenhuma captura frontal válida.");
+  });
+});
+
+describe("iluminacaoDoRosto (foto de cadastro)", () => {
+  it("recusa rosto escuro e rosto estourado, aceita o intervalo e os limites", () => {
+    expect(iluminacaoDoRosto(20)).toBe("escuro");
+    expect(iluminacaoDoRosto(59)).toBe("escuro");
+    expect(iluminacaoDoRosto(60)).toBeNull();
+    expect(iluminacaoDoRosto(130)).toBeNull();
+    expect(iluminacaoDoRosto(215)).toBeNull();
+    expect(iluminacaoDoRosto(240)).toBe("claro");
+  });
+  it("sem medida não trava o cadastro", () => {
+    expect(iluminacaoDoRosto(null)).toBeNull();
+    expect(iluminacaoDoRosto(undefined)).toBeNull();
+    expect(iluminacaoDoRosto(NaN)).toBeNull();
   });
 });

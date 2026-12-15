@@ -195,6 +195,15 @@ export function luminanciaMedia(rgba) {
   return n ? Math.round(soma / n) : null;
 }
 
+// Luz do rosto para servir de referência: "escuro", "claro" ou null (serve).
+// Sem medida (null) não recusa: a falta do número não pode travar o cadastro.
+export function iluminacaoDoRosto(luminancia, parametros = P) {
+  if (!Number.isFinite(luminancia)) return null;
+  if (luminancia < parametros.luminanciaMinimaCadastro) return "escuro";
+  if (luminancia > parametros.luminanciaMaximaCadastro) return "claro";
+  return null;
+}
+
 // Motivos da recusa (a tela traduz). Funcionário é global da empresa: o
 // rosto é comparado com TODOS os ativos, então "não cadastrado" é na empresa.
 export const MOTIVO = Object.freeze({ NAO_CADASTRADO: "rosto ainda não cadastrado", AMBIGUO: "rosto parecido com mais de um cadastro" });
