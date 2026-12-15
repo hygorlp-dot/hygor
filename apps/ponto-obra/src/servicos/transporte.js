@@ -1,5 +1,7 @@
 // Pure transport boundary. No credentials or raw exception text in diagnostics.
-export function criarTransporte({url,ambiente,obterToken,fetchImpl=globalThis.fetch,limiteMs=30_000}) {
+// empresa: 'arcd' | 'mrc' fixada no build. Sem ela o servidor assume a empresa
+// padrão (ARCD): um aparelho da MRC não achava o código de vínculo.
+export function criarTransporte({url,ambiente,empresa='',obterToken,fetchImpl=globalThis.fetch,limiteMs=30_000}) {
   return async (action,corpo={},opcoes={})=>{
     if(!url)return {ok:false,status:-1,code:'SERVIDOR_NAO_CONFIGURADO',error:'Este aplicativo não tem servidor configurado. Nada foi enviado.'};
     let token;
@@ -9,7 +11,7 @@ export function criarTransporte({url,ambiente,obterToken,fetchImpl=globalThis.fe
     const limite=Number.isFinite(opcoes.tempoLimiteMs)?Math.min(limiteMs,Math.max(100,opcoes.tempoLimiteMs)):limiteMs;
     const timer=setTimeout(()=>controle.abort(),limite);
     try {
-      const response=await fetchImpl(url,{method:'POST',signal:controle.signal,headers:{'content-type':'application/json',...(token?{authorization:`Bearer ${token}`}:{})},body:JSON.stringify({action,...corpo,ambienteApp:ambiente})});
+      const response=await fetchImpl(url,{method:'POST',signal:controle.signal,headers:{'content-type':'application/json',...(token?{authorization:`Bearer ${token}`}:{})},body:JSON.stringify({action,...corpo,ambienteApp:ambiente,...(empresa?{companyId:empresa}:{})})});
       let json;
       try { json=await response.json(); } catch { return {ok:false,status:response.ok?502:response.status,code:'RESPOSTA_INVALIDA',error:'O servidor respondeu sem dados válidos. Tente novamente; os registros locais permanecem guardados.'}; }
       if(!json||typeof json!=='object'||Array.isArray(json))return {ok:false,status:response.ok?502:response.status,code:'RESPOSTA_INVALIDA',error:'Resposta inesperada do servidor. Tente novamente.'};

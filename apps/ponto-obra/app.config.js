@@ -23,6 +23,9 @@ module.exports = ({ config }) => {
   const validarVariante=(nome,valor)=>{
     if(valor&&!/^[a-z][a-z0-9]{0,15}$/.test(valor))throw new Error(`${nome} inválida: use 1 a 16 caracteres minúsculos, começando por letra.`);
   };
+  // Empresa do ERP (separação ARCD/MRC): vai em toda requisição do aparelho.
+  const empresa = String(process.env.PONTO_EMPRESA || "").trim().toLowerCase();
+  if (empresa && !["arcd", "mrc"].includes(empresa)) throw new Error("PONTO_EMPRESA inválida: use arcd ou mrc.");
   validarVariante("PONTO_HOMOLOGACAO_VARIANT",varianteHomologacao);
   validarVariante("PONTO_PRODUCAO_PILOTO_VARIANT",variantePilotoProducao);
   if(varianteHomologacao&&variantePilotoProducao)throw new Error("Escolha homologação OU piloto de produção; não use as duas variantes no mesmo build.");
@@ -49,7 +52,7 @@ module.exports = ({ config }) => {
       plugins: [...(config.plugins || []), "./plugins/with-homolog-signing"],
     } : {}),
     extra: {
-      ...config.extra, ambiente, apiUrl,
+      ...config.extra, ambiente, apiUrl, empresa,
       commit: commitCurto(),
       buildPerfil: process.env.PONTO_BUILD_PROFILE || process.env.EAS_BUILD_PROFILE || "local",
       buildId: process.env.PONTO_BUILD_ID || process.env.EAS_BUILD_ID || "",

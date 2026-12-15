@@ -16,6 +16,13 @@ it('preserva payload, token e resposta sem confundir recusa com sucesso HTTP',as
  expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).toEqual({action:'ponto-parear',codigo:'12345678',ambienteApp:'homologacao'});
  expect(fetchImpl.mock.calls[0][1].headers.authorization).toBe('Bearer segredo');
 });
+it('build de uma empresa identifica a empresa em toda requisição; sem empresa nada é acrescentado',async()=>{
+ const fetchImpl=vi.fn().mockResolvedValue({ok:true,status:200,json:async()=>({ok:true})});
+ await criarTransporte({...config,empresa:'mrc',fetchImpl})('ponto-parear',{codigo:'12345678'});
+ expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).toMatchObject({action:'ponto-parear',companyId:'mrc'});
+ await criarTransporte({...config,fetchImpl})('ponto-sincronizar');
+ expect(JSON.parse(fetchImpl.mock.calls[1][1].body)).not.toHaveProperty('companyId');
+});
 it('sessão local indisponível não vira diagnóstico de internet e não envia pedido',async()=>{
  const fetchImpl=vi.fn();const r=await criarTransporte({...config,fetchImpl,obterToken:async()=>{throw Error('dado sensível');}})('ponto-parear');
  expect(r).toMatchObject({ok:false,status:0,code:'SESSAO_LOCAL_INDISPONIVEL'});expect(fetchImpl).not.toHaveBeenCalled();expect(JSON.stringify(r)).not.toContain('sensível');expect(classificarResposta(r).mensagem).toContain('sessão');

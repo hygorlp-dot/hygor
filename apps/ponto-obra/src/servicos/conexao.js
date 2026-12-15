@@ -11,6 +11,8 @@ import {criarTransporte} from './transporte.js';
 
 const EXTRA = Constants.expoConfig?.extra || {};
 export const AMBIENTE = AMBIENTES.includes(EXTRA.ambiente) ? EXTRA.ambiente : "";
+// Empresa do ERP a que este build pertence (PONTO_EMPRESA no build). Vazio = padrão do servidor.
+export const EMPRESA = ["arcd", "mrc"].includes(EXTRA.empresa) ? EXTRA.empresa : "";
 export const URL_API = (() => {
   if (!EXTRA.apiUrl) return null;
   try { return resolverServidor({ ambiente: AMBIENTE, urlEnv: EXTRA.apiUrl }).apiUrl; }
@@ -54,7 +56,7 @@ export async function apagarSessao() {
 // ---------- API ----------
 // Nunca lança: devolve { ok, status, ...json }. status 0 = sem conexão.
 export function criarApi(obterToken) {
-  return criarTransporte({url:URL_API,ambiente:AMBIENTE,obterToken});
+  return criarTransporte({url:URL_API,ambiente:AMBIENTE,empresa:EMPRESA,obterToken});
 }
 
 // ---------- relógio confiável ----------
