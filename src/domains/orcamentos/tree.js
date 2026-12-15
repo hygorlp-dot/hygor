@@ -1,4 +1,4 @@
-import { bdiEfetivo, calculateBudget } from "./calculations";
+import { bdiEfetivo, calculateBudget } from "./calculations.js";
 import {MAX_BUDGET_LEVELS,assertBudgetHierarchy} from './hierarchy.js';
 
 export const buildBudgetTree = (stages = [], items = []) => {
