@@ -1,14 +1,16 @@
 import { cotacaoMultiItens, decisoesDaCotacao, mapaDaCotacao } from "../src/domains/compras/quote-map.js";
 import { statusPedido } from "../src/domains/compras/calculations.js";
 import { isApprovedTechnicalMeasurement } from "../src/domains/medicoes/constants.js";
-import { aditivosAprovados, valorAditivosAprovados, valorContratoVigente } from "../src/domains/obras/contract-amendments.js";
+import { aditivosAprovados, fimContratoVigente, valorAditivosAprovados, valorContratoVigente } from "../src/domains/obras/contract-amendments.js";
 import {documentEvidenceInfo} from "../src/domains/financeiro/document-evidence.js";
 import {protectedDocumentReference} from "../src/domains/financeiro/document-links.js";
 import {parseCompanyFileReference} from '../src/domains/arquivos/company-file-reference.js';
 import {avancoFisicoOficial} from "../src/domains/dre/calculations.js";
 import {active,toCents} from "../src/domains/financeiro/facts.js";
 import {workCashInternalTransfer,workCashNature} from "../src/domains/financeiro/work-cash.js";
-import {clientContractMeasurements,clientMeasurementReceipts} from "./client-portal-contract.js";
+import {getPlanningBudget} from "../src/domains/orcamentos/calculations.js";
+import {aplicarRollup,fundirEvolucao,montarTarefas,progressoPlano} from "../src/domains/planejamento/legacy-engine.js";
+import {clientContractMeasurements,clientMeasurementPaid,clientMeasurementStatus,clientReceivablesPosition} from "./client-portal-contract.js";
 import {uniquePortalRecords} from './client-portal-records.js';
 
 const list = value => Array.isArray(value) ? value : [];
@@ -29,43 +31,30 @@ function invoiceDocuments(invoice,obra){
   });
 }
 
-function receivedAmount(measurement,asOf) {
-  return clientMeasurementReceipts(measurement,asOf).reduce((sum,receipt)=>sum+toCents(receipt.valor),0)/100;
+// Mesma regra do painel de gestão do ERP (gestao-a-vista.js, decisão do dono
+// em 30/10/2026): a medição oficial manda (técnica aprovada, depois percentual
+// de cobrança); sem ela, o cronograma montado com o orçamento do planejamento.
+const umaCasa=value=>Math.round(value*10)/10;
+export function clientPortalProgress({ data = {}, obraId = "", asOf = "9999-12-31" } = {}) {
+  // Medição técnica datada depois da consulta ainda não vale como posição atual.
+  const official=avancoFisicoOficial({...data,medicoesObra:list(data.medicoesObra).filter(item=>!item.dataMedicao||item.dataMedicao<=asOf)},obraId);
+  if(official!==null){
+    const technical=list(data.medicoesObra).some(item=>String(item.obraId)===obraId&&active(item)&&(!item.status||isApprovedTechnicalMeasurement(item)));
+    return {value:umaCasa(cappedPercent(official)),source:technical?"medicao_tecnica":"medicao_percentual"};
+  }
+  const plano=list(data.planos).find(item=>String(item?.obraId)===obraId);
+  const tarefas=plano?montarTarefas(plano,getPlanningBudget(data,obraId,plano).budget):[];
+  if(!tarefas.length)return {value:null,source:"sem_dados"};
+  return {value:umaCasa(cappedPercent(progressoPlano(tarefas))),source:"cronograma"};
 }
 
-function measurementPayments(measurements,asOf) {
-  return measurements.flatMap(measurement => {
-    const receipts = clientMeasurementReceipts(measurement,asOf);
-    if (receipts.length) {
-      return receipts.map((receipt, index) => ({
-        domain: "payment",
-        payload: {
-          id: text(receipt.id) || `recebimento-${measurement.id}-${index}`,
-          description: text(measurement.descricao) || text(measurement.competencia) || "Recebimento de medição",
-          amount: number(receipt.valor),
-          dueDate: text(receipt.data) || text(measurement.dataPagamento) || text(measurement.dataVencimento),
-          clientStatus: "Recebido",
-        },
-      }));
-    }
-    return [];
-  });
-}
-
-// Usa a mesma regra oficial do DRE/painel: medição técnica confirmada,
-// depois medição percentual de cobrança. Sem ambas, usa o cronograma,
-// ponderado pelos custos previstos quando há referência.
-export function clientPortalProgress({ data = {}, obraId = "", tasks = [],asOf } = {}) {
-  data={...data,medicoes:clientContractMeasurements(data,obraId,asOf||'9999-12-31'),medicoesObra:list(data.medicoesObra).filter(item=>!asOf||!item.dataMedicao||item.dataMedicao<=asOf)};
-  const official=avancoFisicoOficial(data,obraId);
-  const technical=list(data.medicoesObra).some(item=>String(item.obraId)===obraId&&active(item)&&(!item.status||isApprovedTechnicalMeasurement(item)));
-  if(official!==null)return {value:Math.round(cappedPercent(official)*100)/100,source:technical?"medicao_tecnica":"medicao_percentual"};
-  if (!tasks.length) return { value: null, source: "sem_dados" };
-  const totalCost = tasks.reduce((sum, item) => sum + Math.max(0, number(item?.custo)), 0);
-  const value = totalCost > 0
-    ? tasks.reduce((sum, item) => sum + Math.max(0, number(item?.custo)) * cappedPercent(item?.progresso), 0) / totalCost
-    : tasks.reduce((sum, item) => sum + cappedPercent(item?.progresso), 0) / tasks.length;
-  return { value: Math.round(value*100)/100, source: totalCost > 0 ? "cronograma_ponderado" : "cronograma" };
+// Etapas como no painel da obra do ERP: nome da etapa do orçamento, avanço
+// lançado no diário e etapas-mãe pelo rollup das filhas.
+export function clientPortalTimeline({ data = {}, obraId = "" } = {}) {
+  const plano=list(data.planos).find(item=>String(item?.obraId)===obraId);
+  if(!plano)return [];
+  const orcamento=getPlanningBudget(data,obraId,plano).budget;
+  return aplicarRollup(fundirEvolucao(montarTarefas(plano,orcamento),list(data.rdos),obraId),orcamento).filter(item=>!item?.titulo);
 }
 
 /**
@@ -83,9 +72,9 @@ export function buildClientPortalPublicationRows({ data = {}, projectId, publish
 
   const portal = obra.portalCliente || {};
   const plano = list(data.planos).find(item => String(item?.obraId) === obraId);
-  const allTasks = list(plano?.tarefas).filter(item => !item?.titulo);
+  const allTasks = clientPortalTimeline({ data, obraId });
   const tasks = allTasks;
-  const progressPosition = clientPortalProgress({ data, obraId, tasks: allTasks,asOf });
+  const progressPosition = clientPortalProgress({ data, obraId, asOf });
   const progress=progressPosition.value;
   const reports = list(data.rdos)
     .filter(item => String(item?.obraId) === obraId && active(item) && item.publicarCliente!==false && ["concluido", "concluído"].includes(text(item?.status).toLowerCase()))
@@ -94,8 +83,9 @@ export function buildClientPortalPublicationRows({ data = {}, projectId, publish
   const measurements = clientContractMeasurements(data,obraId,asOf)
     .sort((a, b) => String(a?.competencia || "").localeCompare(String(b?.competencia || "")))
     ;
-  const measured = measurements.reduce((sum, item) => sum + toCents(item?.valorPrevisto), 0)/100;
-  const paid = measurements.reduce((sum, item) => sum + toCents(receivedAmount(item,asOf)), 0)/100;
+  const receivables = clientReceivablesPosition(data, obraId, asOf);
+  const measured = receivables.billedCents/100;
+  const paid = receivables.paidCents/100;
   const contractOriginal = number(obra.contractValue);
   const suppliers = new Map(list(data.fornecedores).map(item => [String(item?.id), text(item?.nome) || "Fornecedor"]));
   const materials = new Map(list(data.materiais).map(item => [String(item?.id), {
@@ -111,7 +101,7 @@ export function buildClientPortalPublicationRows({ data = {}, projectId, publish
       currentPhase: text(list(data.fases).find(fase=>fase.id===obra.faseId)?.nome),
       progress,
       progressSource:progressPosition.source,
-      estimatedCompletion: text(obra.contractEnd),
+      estimatedCompletion: text(fimContratoVigente(obra)),
       lastUpdate: publishedAt,
       message:text(portal.mensagem),
     },
@@ -219,13 +209,12 @@ export function buildClientPortalPublicationRows({ data = {}, projectId, publish
         measured,
         approved: measured,
         paid,
-        openAmount: measurements.reduce((sum,item)=>sum+Math.max(0,toCents(item.valorPrevisto)-toCents(receivedAmount(item,asOf))),0)/100,
+        openAmount: receivables.receivable.balanceCents/100,
         balanceToMeasure: Math.max(0, valorContratoVigente(obra) - measured),
         asOf,
       },
     });
     for (const item of measurements) {
-      const received = receivedAmount(item,asOf);
       rows.push({
         domain: "measurement",
         payload: {
@@ -233,7 +222,8 @@ export function buildClientPortalPublicationRows({ data = {}, projectId, publish
           number: text(item.numeroParcela) || text(item.descricao) || text(item.competencia) || "Medição",
           period: text(item.competencia),
           description: text(item.descricao),
-          clientStatus: received >= number(item.valorPrevisto) && number(item.valorPrevisto) > 0 ? "Recebida" : received > 0 ? "Recebida parcialmente" : "Em aberto",
+          clientStatus: clientMeasurementStatus(receivables, item),
+          receivedAmount: clientMeasurementPaid(receivables, item),
           percentage: item.tipo==='percentual'?cappedPercent(item.percentualAcumulado??item.percentualPeriodo):null,
           clientAmount: number(item.valorPrevisto),
           dueDate: text(item.dataVencimento),
@@ -241,7 +231,12 @@ export function buildClientPortalPublicationRows({ data = {}, projectId, publish
         },
       });
     }
-    rows.push(...measurementPayments(measurements,asOf));
+    // Recebimentos como as entradas de caixa do ERP: baixas de medição e
+    // recebimentos avulsos da obra, até a data da consulta.
+    rows.push(...receivables.receipts.map(event=>({
+      domain:"payment",
+      payload:{id:text(event.sourceSubId||event.sourceId),description:text(event.description)||"Recebimento",amount:event.amountCents/100,dueDate:text(event.date),clientStatus:"Recebido"},
+    })));
   }
 
   if (portal.publicarCaixaObra) {
@@ -249,8 +244,11 @@ export function buildClientPortalPublicationRows({ data = {}, projectId, publish
     const invoicesById=new Map(invoices.map(invoice=>[String(invoice.id),invoice]));
     const invoicesByOrder=new Map();
     for(const invoice of invoices)if(invoice.pedidoId){const key=String(invoice.pedidoId);invoicesByOrder.set(key,[...(invoicesByOrder.get(key)||[]),invoice]);}
+    // Mesmo conjunto do caixa da obra no ERP (calculateWorkCash), inclusive
+    // lançamento sem data; o agendado para depois da consulta fica para quando
+    // chegar, como o recebido do ERP. Somas em centavos.
     const chronological=list(data.caixaObra)
-      .filter(item=>String(item?.obraId)===obraId && active(item) && item.data && item.data<=asOf)
+      .filter(item=>String(item?.obraId)===obraId && active(item) && (!item.data || item.data<=asOf))
       .sort((a,b)=>String(a?.data || "").localeCompare(String(b?.data || "")));
     let balanceCents=0;
     const movements=chronological.map(item=>{
@@ -264,7 +262,7 @@ export function buildClientPortalPublicationRows({ data = {}, projectId, publish
         payload:{
           id:text(item.id),
           date:text(item.data),
-          type:item.tipo==="aporte" ? "Aporte" : "Despesa",
+          type:item.tipo==="aporte" ? "Aporte" : item.tipo==="devolucao" ? "Devolução" : "Despesa",
           category:internalTransfer ? workCashNature(item) : text(item.categoria) || text(invoice?.categoria) || (item.tipo==="aporte" ? "Aporte" : "Outros"),
           // A descrição de uma despesa paga por pedido/nota traz o número do pedido e
           // o fornecedor; sem "publicarCompras" o cliente não deve ver isso.
@@ -273,6 +271,7 @@ export function buildClientPortalPublicationRows({ data = {}, projectId, publish
             : text(item.descricao) || (item.tipo==="aporte" ? "Aporte para a obra" : invoice?`Pagamento da nota fiscal ${text(invoice.numero)}`:"Despesa da obra"),
           amount,
           balance:balanceCents/100,
+          invoiceId:text(invoice?.id),
           invoiceNumber:text(invoice?.numero),
           invoiceDocuments:invoice?invoiceDocuments(invoice,obra):[],
           invoiceLinkAmbiguous:candidates.length>1,
