@@ -55,7 +55,15 @@ export async function criarHomologacao({diretorio,ambiente=process.env}={}) {
     async createSignedUrl(){return {data:null,error:{message:'CONSULTA_DE_FOTOS_NAO_EXPOSTA_NO_ENSAIO'}};},
     async createSignedUrls(cs){return {data:cs.map(p=>({path:p,signedUrl:null,error:'nao exposta'})),error:null};},
   })};
-  const tratarReal=criarTratadorPonto({db,company:EMPRESA,lerDados:async()=>dados,
+  // A main guarda fotos no OneDrive; no ensaio elas ficam só nesta pasta privada.
+  const armazenamentoFotos={
+    async salvar(c,bytes){const p=caminhoFoto(c);fs.mkdirSync(path.dirname(p),{recursive:true,mode:0o700});
+      try{fs.writeFileSync(p,bytes,{flag:'wx',mode:0o600});}catch(e){if(e.code!=='EEXIST')throw e;}
+      return {caminho:c,provedor:'ensaio-local'};},
+    async url(){throw Error('CONSULTA_DE_FOTOS_NAO_EXPOSTA_NO_ENSAIO');},
+    async urls(cs){return cs.map(c=>({path:c,signedUrl:null,error:'nao exposta'}));},
+  };
+  const tratarReal=criarTratadorPonto({db,company:EMPRESA,lerDados:async()=>dados,armazenamentoFotos,
     autenticarUsuario:async b=>igual(b.accessToken,operador.token)?dados.usuarios[0]:null,
     habilitarRelogioAuditavel:false,lerConfigFiscal:async()=>null,lerConfigOperacao:()=>null});
   const admin=(action,body={})=>tratarReal({action,body:{...body,accessToken:operador.token}});

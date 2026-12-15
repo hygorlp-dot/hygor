@@ -50,7 +50,7 @@ const duracao = ms => (ms === null || ms === undefined ? "-" : ms < 3_600_000 ? 
 // referencia = estadoDaReferencia() (relogio.js).
 // app = infoDoApp() (versão, versionCode, commit e metadados do build);
 // rep = { versao, situacao } do software REP (rep-p.js) - versão TÉCNICA,
-// não registrada; modelos = { estado, erro, detector, identidade, cargaMs };
+// técnica (difere da registrada no INPI); modelos = { estado, erro, detector, identidade, cargaMs };
 // desempenho = medições anônimas da sessão (ms). fuso = do estabelecimento.
 export function montarDiagnostico({ banco = {}, app = {}, rep = {}, aparelho = {}, sessao = null, contagem = {}, ultimaSincronizacao = null, modelos = {}, hora = null, gps = {}, fiscal = {}, referencia = null, desempenho = {}, fuso }) {
   const sinc = ultimaSincronizacao;
@@ -62,7 +62,7 @@ export function montarDiagnostico({ banco = {}, app = {}, rep = {}, aparelho = {
       : fiscal.ultimoNsr !== null && fiscal.ultimoNsr !== undefined ? "aceitando eventos" : "sem eventos confirmados ainda";
   const itens = [
     ["Versão do app", app.versao || "-"],
-    ["Versão do software REP", rep.versao ? `${rep.versao} · não registrada` : "-"],
+    ["Versão do software REP", rep.versao ? `${rep.versao} · técnica, difere da registrada no INPI` : "-"],
     ["Build (versionCode)", app.build || "-"],
     ["Commit", app.commit || "-"],
     ["Perfil do build", app.perfil || "-"],

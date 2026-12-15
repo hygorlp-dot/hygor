@@ -74,8 +74,8 @@ export default function TelaEncarregado({ cadastro, modelos, registrar, sincroni
       {tela === "funcionarios" && <Funcionarios cadastro={cadastro} voltar={voltar} cadastrarRosto={() => setTela("cadastro")} />}
       {tela === "sincronizacao" && <Sincronizacao cadastro={cadastro} situacao={situacao} sincronizarAgora={sincronizarAgora} voltar={voltar} />}
       {tela === "diagnostico" && <Diagnostico diagnostico={diagnostico} voltar={voltar} calibracao={calibracao} />}
-      {tela === "manual" && <RegistroPeloEncarregado pessoas={(cadastro?.funcionarios || []).map(f => ({ ...f, tipo: "funcionario" }))} titulo="Registrar funcionário" registrar={registrar} responsavel={responsavel} voltar={voltar} obra={obra} online={situacao.online} voz={voz} />}
-      {tela === "terceiro" && <RegistroPeloEncarregado pessoas={(cadastro?.terceirizados || []).map(t => ({ ...t, tipo: "terceiro" }))} titulo="Acesso de terceirizado" registrar={registrar} responsavel={responsavel} voltar={voltar} obra={obra} online={situacao.online} voz={voz} />}
+      {tela === "manual" && <RegistroPeloEncarregado pessoas={(cadastro?.funcionarios || []).map(f => ({ ...f, tipo: "funcionario" }))} titulo="Registrar funcionário" registrar={registrar} responsavel={responsavel} voltar={voltar} obra={obra} estabelecimento={cadastro?.estabelecimento} fuso={fusoDoCadastro(cadastro)} online={situacao.online} voz={voz} />}
+      {tela === "terceiro" && <RegistroPeloEncarregado pessoas={(cadastro?.terceirizados || []).map(t => ({ ...t, tipo: "terceiro" }))} titulo="Acesso de terceirizado" registrar={registrar} responsavel={responsavel} voltar={voltar} obra={obra} estabelecimento={cadastro?.estabelecimento} fuso={fusoDoCadastro(cadastro)} online={situacao.online} voz={voz} />}
     </View>
   );
 }
@@ -135,13 +135,13 @@ function EntrarComPin({ responsaveis, aoEntrar, fechar, sincronizarAgora }) {
   );
 }
 
-function ListaPessoas({ pessoas, aoEscolher, marcador }) {
+function ListaPessoas({ pessoas, aoEscolher, marcador, vazio = "Nenhum funcionário ativo no cadastro." }) {
   const [busca, setBusca] = useState("");
   const filtradas = pessoas.filter(p => p.nome.toLowerCase().includes(busca.toLowerCase()));
   return <>
     <Campo value={busca} onChangeText={setBusca} rotulo="Buscar pelo nome" placeholder="Buscar pelo nome" />
     <FlatList data={filtradas} keyExtractor={p => p.id} style={estilos.lista} contentContainerStyle={estilos.listaConteudo}
-      ListEmptyComponent={<Corpo secundario centro>{busca ? "Ninguém com esse nome." : "Nenhum funcionário ativo no cadastro."}</Corpo>}
+      ListEmptyComponent={<Corpo secundario centro>{busca ? "Ninguém com esse nome." : vazio}</Corpo>}
       ItemSeparatorComponent={() => <View style={estilos.separador} />}
       renderItem={({ item }) => <Pressable onPress={() => aoEscolher(item)} accessibilityRole="button"
         accessibilityLabel={`${item.nome}${item.funcao ? `, ${item.funcao}` : ""}${marcador ? `, ${marcador(item).texto}` : ""}`}
@@ -275,7 +275,7 @@ function CadastroFacial({ cadastro, modelos, api, responsavel, aoTerminar, volta
   </Tela>;
 }
 
-function RegistroPeloEncarregado({ pessoas, titulo, registrar, responsavel, voltar, obra, online, voz }) {
+function RegistroPeloEncarregado({ pessoas, titulo, registrar, responsavel, voltar, obra, estabelecimento, fuso, online, voz }) {
   const camera = useRef(null);
   const [permissao] = useCameraPermissions();
   const comCamera = !!permissao?.granted;
@@ -284,10 +284,10 @@ function RegistroPeloEncarregado({ pessoas, titulo, registrar, responsavel, volt
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState("");
 
-  if (comprovante) return <Comprovante c={comprovante} obra={obra} online={online} aoConcluir={voltar} />;
+  if (comprovante) return <Comprovante c={comprovante} obra={obra} estabelecimento={estabelecimento} fuso={fuso} online={online} aoConcluir={voltar} />;
   if (!pessoa) return <Tela>
     <Cabecalho voltar={voltar} rotuloVoltar="Encarregado" titulo={titulo} />
-    <ListaPessoas pessoas={pessoas} aoEscolher={setPessoa} />
+    <ListaPessoas pessoas={pessoas} aoEscolher={setPessoa} vazio={titulo === "Acesso de terceirizado" ? "Nenhum terceirizado ativo nesta obra." : undefined} />
   </Tela>;
 
   const confirmar = async () => {
