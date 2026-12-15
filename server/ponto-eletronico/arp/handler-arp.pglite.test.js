@@ -63,6 +63,22 @@ describe("estabelecimento fiscal no ARCD", () => {
     expect(editado.json.estabelecimento).toMatchObject({ nome: "Matriz SP", cno: "123456789012", tipoInscricao: null });
   });
 
+  it("o aparelho recebe o empregador para o comprovante: CNPJ sim, CPF de pessoa física nunca", async () => {
+    const { json: { estabelecimento: pj } } = await como("admin", "ponto-estabelecimento-salvar", { estabelecimento: { nome: "Matriz", tipoInscricao: "cnpj", numeroInscricao: "11.222.333/0001-81" } });
+    await como("admin", "ponto-estabelecimento-vincular-obra", { obraId: "obra-a", estabelecimentoId: pj.id });
+    const a = await parear("obra-a");
+    expect(a.estabelecimento).toMatchObject({ nome: "Matriz", tipoInscricao: "cnpj", numeroInscricao: "11222333000181" });
+    expect((await a.api("ponto-sincronizar")).json.estabelecimento).toMatchObject({ tipoInscricao: "cnpj", numeroInscricao: "11222333000181" });
+
+    const { json: { estabelecimento: pf } } = await como("admin", "ponto-estabelecimento-salvar", { estabelecimento: { nome: "Fulano de Tal", tipoInscricao: "cpf", numeroInscricao: "529.982.247-25" } });
+    expect(pf.numeroInscricao).toBe("52998224725");
+    await como("admin", "ponto-estabelecimento-vincular-obra", { obraId: "obra-b", estabelecimentoId: pf.id });
+    const b = await parear("obra-b");
+    expect(b.estabelecimento.nome).toBe("Fulano de Tal");
+    expect(b.estabelecimento.numeroInscricao).toBeUndefined();
+    expect(JSON.stringify(b.estabelecimento)).not.toContain("52998224725");
+  });
+
   it("vínculo de obra, listagem com último NSR e pendências; troca bloqueada depois que aparelho gravou", async () => {
     const { json: { estabelecimento: e1 } } = await como("admin", "ponto-estabelecimento-salvar", { estabelecimento: { nome: "E1" } });
     const { json: { estabelecimento: e2 } } = await como("admin", "ponto-estabelecimento-salvar", { estabelecimento: { nome: "E2" } });

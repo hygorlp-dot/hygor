@@ -25,6 +25,8 @@ describe('APK20 backend local persistente e isolado',()=>{
     const priv=JSON.parse(fs.readFileSync(path.join(dir,'pareamento-privado.json'),'utf8'));
     const r=await s.tratar({body:{action:'ponto-parear',ambienteApp:'homologacao',codigo:priv.codigo}});
     expect(r.status).toBe(200);expect(r.json.token).toBeTruthy();
+    // O aparelho recebe o empregador para o comprovante: nome e CNPJ.
+    expect(r.json.estabelecimento).toMatchObject({nome:'EMPREGADOR SINTETICO - ENSAIO LOCAL',tipoInscricao:'cnpj',numeroInscricao:'11222333000181'});
     const id=r.json.dispositivoId;
     const evento={formatVersion:FORMATO_EVENTO,eventId:randomUUID(),deviceId:id,estabelecimentoId:'',localSequence:1,tipoRegistro:'ponto',employeeId:'ensaio-02',cpf:'11144477735',marcadoEm:new Date().toISOString(),horaConfiavel:false,metodo:'encarregado',encarregadoId:'operador-local',localPreviousHash:HASH_INICIAL};
     evento.localHash=await calcularHashLocal(evento,v=>createHash('sha256').update(v).digest('hex'));

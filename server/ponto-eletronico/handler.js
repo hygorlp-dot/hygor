@@ -164,7 +164,11 @@ export function criarTratadorPonto({ db, company, autenticarUsuario, lerDados, l
     if (!id) return null;
     const { data: e, error } = await db.from("ponto_estabelecimentos").select("*").eq("company_id", company).eq("id", id).maybeSingle();
     if (error) throw error;
-    return e ? { id: e.id, nome: e.nome, ativo: e.ativo, timezone: e.timezone } : null;
+    if (!e) return null;
+    // O comprovante na tela identifica o empregador. CNPJ é dado público da
+    // empresa; CPF de empregador pessoa física não sai da base (só o nome).
+    const cnpj = e.tipo_inscricao === "cnpj" ? { tipoInscricao: "cnpj", numeroInscricao: e.numero_inscricao || null } : {};
+    return { id: e.id, nome: e.nome, ativo: e.ativo, timezone: e.timezone, ...cnpj };
   };
 
   const doUsuario = async (body, papeis) => {
