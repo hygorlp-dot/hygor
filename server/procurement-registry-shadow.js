@@ -117,10 +117,10 @@ export const compareProcurementRegistrySnapshot = (snapshot, canonical = {}) => 
 const isObject = value => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 // Colunas de consulta viajam cruas no jsonb da RPC, que recusa \u0000; o
 // payload (fonte do razão) continua íntegro, só a coluna perde o caractere.
-const columnText = value => value == null ? null : String(value).replaceAll("\u0000", "");
+export const columnText = value => value == null ? null : String(value).replaceAll("\u0000", "");
 // Data no formato certo mas inexistente (2026-02-30) quebraria o ::date da RPC
 // e a carga inteira; vira nula só na coluna de consulta.
-const columnDate = value => {
+export const columnDate = value => {
   const iso = ledgerIsoDate(value);
   if (!iso) return null;
   const parsed = new Date(`${iso}T00:00:00Z`);
