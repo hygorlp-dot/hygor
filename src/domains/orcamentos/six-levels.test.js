@@ -32,9 +32,15 @@ it('move e promove a subárvore completa sem mudar IDs, valores ou vínculos e r
 });
 it.each([
  b=>b.etapas.push({id:'seven',parentId:'s5'}),b=>b.etapas[0].parentId='s5',b=>b.etapas[5].parentId='missing',
- b=>b.etapas.push({...b.etapas[0]}),b=>b.itens[0].etapaId='missing',b=>b.itens.push({...b.itens[0]}),
+ b=>b.etapas.push({...b.etapas[0]}),b=>b.itens.push({...b.itens[0]}),
 ])('recusa origem inválida antes de copiar ou persistir (%#)',mutate=>{
  const b=budget();mutate(b);expect(budgetHierarchyError(b)).not.toBe('');expect(()=>clonarEstruturaOrcamento(b,createId)).toThrow();
+ expect(validateNoPhysicalDeletes({},{orcamentos:[b]})).not.toBe('');
+});
+// Decisão do responsável (15/12/2026): item sem etapa não impede a cópia; salvar a origem assim continua recusado.
+it('copia origem com item sem etapa, mas recusa persistir essa origem',()=>{
+ const b=budget();b.itens[0].etapaId='missing';
+ expect(budgetHierarchyError(b)).not.toBe('');expect(clonarEstruturaOrcamento(b,createId).itensSemEtapa).toBe(1);
  expect(validateNoPhysicalDeletes({},{orcamentos:[b]})).not.toBe('');
 });
 it('leitura de legado duplicado não entra em recursão infinita e metadado independente não regrava sua hierarquia',()=>{

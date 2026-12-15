@@ -318,6 +318,18 @@ describe("escopo servidor de comandos operacionais",()=>{
       user:{id:"admin",role:"admin"},data,command:remove,
     })).toMatchObject({ok:true,scope:"company",obraId:"obra-a"});
   });
+  it("libera à engenharia a edição de obra existente do seu escopo",()=>{
+    const type=OPERATIONAL_COMMAND.PROJECT_SAVED;
+    const edit=id=>({type,payload:{project:{id,name:"B2-04"}}});
+    const comObras={...data,obras:[{id:"obra-a"},{id:"obra-b"}]};
+    expect(authorizeOperationalCommand(type,"engenheiro")).toEqual({ok:true});
+    expect(authorizeOperationalCommand(type,"rh")).toMatchObject({ok:false,status:403});
+    expect(authorizeOperationalCommand(OPERATIONAL_COMMAND.PROJECT_DELETED,"engenheiro")).toMatchObject({ok:false,status:403});
+    expect(validateOperationalCommandScope({user,data:comObras,command:edit("obra-a")})).toMatchObject({ok:true,scope:"work",obraId:"obra-a"});
+    expect(validateOperationalCommandScope({user,data:comObras,command:edit("obra-b")})).toMatchObject({ok:false});
+    expect(validateOperationalCommandScope({user:{id:"u-2",role:"engenheiro"},data:comObras,command:edit("obra-nova")})).toMatchObject({ok:false});
+    expect(validateOperationalCommandScope({user,data,command:{type:OPERATIONAL_COMMAND.PROJECT_DELETED,payload:{projectId:"obra-a"}}})).toMatchObject({ok:false});
+  });
   it("mantém o avanço físico dentro da obra atribuída",()=>{
     expect(validateOperationalCommandScope({user,data,command:{type:OPERATIONAL_COMMAND.PROGRESS_RECORD_SAVED,payload:{record:{obraId:"obra-a"}}}})).toMatchObject({ok:true,obraId:"obra-a"});
     expect(validateOperationalCommandScope({user,data,command:{type:OPERATIONAL_COMMAND.PROGRESS_RECORD_SAVED,payload:{record:{obraId:"obra-b"}}}})).toMatchObject({ok:false});

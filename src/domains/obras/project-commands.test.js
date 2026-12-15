@@ -122,3 +122,12 @@ describe("comandos transacionais de obra", () => {
     expect(result.data.obras[0].operationalHistory).toContainEqual(expect.objectContaining({type:"phase_changed",from:"planejamento",to:"execucao"}));
   });
 });
+
+it("engenharia edita o cadastro sem alterar contrato nem criar obra",()=>{
+  const obra={id:"obra-1",name:"Q1-01",version:1,address:"Rua A",clienteId:"cli-1",contractValue:200000,adminPercentage:12,totalParcelas:10,diaVenc1:15,oneDriveUrl:"https://pasta"};
+  const engenheiro=payload=>({...command(PROJECT_COMMAND.PROJECT_SAVED,payload,1),actorId:"eng-1",actorName:"Engenheira",actorRole:"engenheiro"});
+  const result=applyProjectCommand({obras:[obra]},engenheiro({project:{id:"obra-1",name:"Q1-01",address:"Alameda Pajeú",areaM2:324.67,clienteId:"cli-outro",contractValue:1,adminPercentage:99,totalParcelas:1,oneDriveUrl:"https://outra"}}));
+  expect(result.ok).toBe(true);
+  expect(result.data.obras[0]).toMatchObject({address:"Alameda Pajeú",areaM2:324.67,clienteId:"cli-1",contractValue:200000,adminPercentage:12,totalParcelas:10,diaVenc1:15,oneDriveUrl:"https://pasta",version:2,updatedById:"eng-1"});
+  expect(applyProjectCommand({obras:[obra]},{...engenheiro({project:{id:"obra-nova",name:"Nova"}}),expectedVersion:0})).toMatchObject({ok:false});
+});

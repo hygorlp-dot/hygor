@@ -660,16 +660,17 @@ Tenha o nome, o cliente e os dados contratuais da obra.
 
 1. Pesquise a obra na lista ou use Nova obra quando tiver permissão.
 2. No cadastro, preencha os dados solicitados, revise e salve. Informe datas que existam no calendário.
-3. Abra a obra para acessar orçamento, planejamento, equipe e demais áreas.
-4. Para organizar pastas no OneDrive, o administrador abre Arquivos e pastas e usa Preparar pastas quando a integração estiver conectada. Abrir a Central de obras só consulta os dados.
-5. No Financeiro da obra, use Nova despesa para gastos manuais. Suprimentos precisa de acesso ao DRE Obras. Confira se o gasto já está vinculado a um pedido antes de lançar.
-6. Use Buscar obras para localizar uma obra pelo nome, cliente, endereço, responsável ou fase. No computador, a busca fica no Painel, ao lado dos filtros de situação. O total de resultados acompanha o recorte.
-7. No contrato por administração, escolha separadamente Equipamentos / locação e Engenharia de campo para definir se esses custos recebem a taxa. Para excluir engenharia, selecione a Categoria de custo da engenharia de campo já usada nos lançamentos. Não há vínculo por nome ou descrição. Revise a base antes de salvar.
-8. Na lista, confira o intervalo de resultados. Anterior e Próxima mostram até 12 registros por página; a busca considera toda a lista disponível, não só a página atual. Alterar o recorte volta à primeira página. Totais e relatórios continuam usando o conjunto completo.
-9. No celular, Indicadores da área reúne os totais da carteira sem afastar a busca. Abra para consultar; os filtros e a paginação ficam antes dos cartões.
-10. Em Nova obra ou Editar obra, use Revisar cadastro no rodapé. Confira o resumo antes de escolher Confirmar e salvar.
-11. Ao usar Chegou no pedido da obra, confira as quantidades e use Dar entrada no estoque. Se a resposta do servidor se perder, repita na mesma ficha ou, após recarregar, use Retomar trabalho salvo para confirmar a operação original.
-12. Em Cliente, um nome digitado pode aparecer como referência. Confira Cliente contratante no cadastro da obra para associar o contato do Comercial.
+3. Para corrigir uma obra existente, use Editar obra. O perfil de engenharia altera nome, endereço, área, condomínio, quadra, lote, engenheiro responsável, data de início, fase e status das obras do seu acesso. Cliente contratante, contrato, cobrança, pasta do OneDrive, cadastro de nova obra e exclusão ficam com o administrador.
+4. Abra a obra para acessar orçamento, planejamento, equipe e demais áreas.
+5. Para organizar pastas no OneDrive, o administrador abre Arquivos e pastas e usa Preparar pastas quando a integração estiver conectada. Abrir a Central de obras só consulta os dados.
+6. No Financeiro da obra, use Nova despesa para gastos manuais. Suprimentos precisa de acesso ao DRE Obras. Confira se o gasto já está vinculado a um pedido antes de lançar.
+7. Use Buscar obras para localizar uma obra pelo nome, cliente, endereço, responsável ou fase. No computador, a busca fica no Painel, ao lado dos filtros de situação. O total de resultados acompanha o recorte.
+8. No contrato por administração, escolha separadamente Equipamentos / locação e Engenharia de campo para definir se esses custos recebem a taxa. Para excluir engenharia, selecione a Categoria de custo da engenharia de campo já usada nos lançamentos. Não há vínculo por nome ou descrição. Revise a base antes de salvar.
+9. Na lista, confira o intervalo de resultados. Anterior e Próxima mostram até 12 registros por página; a busca considera toda a lista disponível, não só a página atual. Alterar o recorte volta à primeira página. Totais e relatórios continuam usando o conjunto completo.
+10. No celular, Indicadores da área reúne os totais da carteira sem afastar a busca. Abra para consultar; os filtros e a paginação ficam antes dos cartões.
+11. Em Nova obra ou Editar obra, use Revisar cadastro no rodapé. Confira o resumo antes de escolher Confirmar e salvar.
+12. Ao usar Chegou no pedido da obra, confira as quantidades e use Dar entrada no estoque. Se a resposta do servidor se perder, repita na mesma ficha ou, após recarregar, use Retomar trabalho salvo para confirmar a operação original.
+13. Em Cliente, um nome digitado pode aparecer como referência. Confira Cliente contratante no cadastro da obra para associar o contato do Comercial.
 
 ### Como conferir se deu certo
 
@@ -732,7 +733,7 @@ Selecione a obra e confira a versão do orçamento.
 12. Em Dados e versões, use Comparar revisões para consultar as diferenças por serviço entre versões do mesmo orçamento.
 13. No botão Ajuda, abra Manual completo para consultar os guias Hierarquia de seis níveis e Comparar revisões. Ao fechar a ajuda, você volta ao orçamento e aos filtros que estava usando.
 14. Em Novo orçamento, percorra os campos e confira a base de preços. Use Criar ou Cancelar no rodapé do formulário.
-15. Em Copiar de outra obra, confira a obra e o orçamento de origem antes de escolher Copiar no rodapé. Na edição dos dados, o rodapé também reúne as ações para salvar e cancelar.
+15. Em Copiar de outra obra, confira a obra e o orçamento de origem antes de escolher Copiar no rodapé. Se algum item da origem estiver sem etapa, a cópia é feita e esses itens entram na etapa Sem etapa — conferir do orçamento novo; mova cada um para a etapa correta antes de aprovar. Na edição dos dados, o rodapé também reúne as ações para salvar e cancelar.
 16. Para imprimir a tabela de sapatas, abra Memória de cálculo e expanda Dimensões, armaduras e conferência das sapatas. Use PDF / Imprimir e confira a prévia em A3 paisagem.
 
 ### Como conferir se deu certo
