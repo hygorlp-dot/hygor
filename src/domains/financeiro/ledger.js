@@ -93,7 +93,8 @@ const measurementCompetence = measurement =>
   || competenceOf(measurement?.dataVencimento)
   || competenceOf(measurement?.vencimento);
 
-const measurementDate = measurement =>
+// Exportada para o portal do cliente escolher as parcelas pela mesma data.
+export const measurementDate = measurement =>
   isoDate(measurement?.dataEmissao)
   || isoDate(measurement?.emissao)
   || isoDate(measurement?.dataVencimento)

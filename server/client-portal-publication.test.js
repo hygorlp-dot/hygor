@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildClientPortalPublicationRows, clientPortalProgress } from "./client-portal-publication.js";
+import { resumoGestaoAVista } from "../src/domains/dashboard/gestao-a-vista.js";
 import {portalFixture} from "./client-portal.fixture.js";
 it("resolve a fase pelo ID do cadastro e não usa o status técnico active como fase",()=>{
   const source=portalFixture();
@@ -181,9 +182,18 @@ describe("clientPortalProgress", () => {
     ];
     expect(clientPortalProgress({data:{medicoesObra},obraId:"o",tasks})).toEqual({value:42.4,source:"medicao_tecnica"});
   });
-  it("sem boletim, pondera as tarefas pelo custo, não pela média simples", () => {
-    expect(clientPortalProgress({data:{},obraId:"o",tasks})).toEqual({value:55,source:"cronograma_ponderado"});
-    expect(clientPortalProgress({data:{},obraId:"o",tasks:[{progresso:50},{progresso:100}]})).toEqual({value:75,source:"cronograma"});
+  it("sem boletim, mostra o mesmo avanço do painel de gestão do ERP", () => {
+    const data={
+      obras:[{id:"o",name:"Obra",status:"andamento"}],
+      planos:[{id:"p",obraId:"o",tarefas:[
+        {id:"a",nome:"Fundação",inicio:"2026-01-01",fim:"2026-01-30",progresso:100},
+        {id:"b",nome:"Alvenaria",inicio:"2026-02-01",fim:"2026-02-10",progresso:30},
+      ]}],
+    };
+    const erp=resumoGestaoAVista(data,{hoje:"2026-02-05",custoAcumulado:()=>null,obraDoDia:()=>null,workId:"o",showAttendance:false});
+    const avancoErp=erp.linhas?.[0]?.avanco??erp[0]?.avanco;
+    expect(avancoErp).toBeGreaterThan(0);
+    expect(clientPortalProgress({data,obraId:"o"})).toEqual({value:avancoErp,source:"cronograma"});
   });
   it("reaproveita o avanço oficial da medição percentual antes do cronograma",()=>{
     expect(clientPortalProgress({data:{medicoes:[{id:"m",obraId:"o",tipo:"percentual",percentualAcumulado:40,status:"emitida"}]},obraId:"o",tasks})).toEqual({value:40,source:"medicao_percentual"});

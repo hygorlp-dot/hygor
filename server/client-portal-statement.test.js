@@ -53,3 +53,14 @@ it('simula todas as combinações de incidência sem mudar o custo reconhecido o
   expect(team.workforce).toEqual(off.workforce);
  }
 });
+
+it('a parcela de novembro com vencimento em dezembro fica no extrato e na taxa de novembro',()=>{
+ const input=fixture();
+ input.data.medicoes=[...(input.data.medicoes||[]).filter(item=>item.competencia!=='2026-11'),{id:'nov-venc-dez',obraId:'obra-local',competencia:'2026-11',dataVencimento:'2026-12-10',valorPrevisto:5000,valorAdminPct:600,status:'emitida'}];
+ expect(buildClientStatement(input).charges).toEqual([]);
+ input.portal.measurements=[{id:'nov-venc-dez',period:'2026-11'}];
+ const report=buildClientStatement(input);
+ expect(report.charges).toMatchObject([{id:'nov-venc-dez',amount:5000,balance:5000,dueDate:'2026-12-10'}]);
+ const team=buildClientAdministrationTeam({data:input.data,projectId:'obra-local',asOf:'2026-11-14'}).payload;
+ expect(team.administration.issued).toBe(600);
+});

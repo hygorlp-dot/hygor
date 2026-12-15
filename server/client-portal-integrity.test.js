@@ -26,10 +26,11 @@ it('preserva o valor líquido zero e não o substitui pelo bruto',()=>{
  const data=portalFixture();data.notasFiscais[0].valorLiquido=0;
  expect(rows(data).find(row=>row.domain==='invoice').payload.netAmount).toBe(0);
 });
-it('distingue avanço desconhecido de zero confirmado e mantém casas decimais',()=>{
+// Uma casa decimal, como o painel de gestão do ERP (gestao-a-vista.js).
+it('distingue avanço desconhecido de zero confirmado e arredonda como o ERP',()=>{
  expect(clientPortalProgress({data:{},obraId:'a'})).toMatchObject({value:null,source:'sem_dados'});
  expect(clientPortalProgress({data:{medicoesObra:[{obraId:'a',status:'aprovada',avancoFisico:0}]},obraId:'a'}).value).toBe(0);
- expect(clientPortalProgress({data:{medicoesObra:[{obraId:'a',status:'aprovada',avancoFisico:42.75}]},obraId:'a'}).value).toBe(42.75);
+ expect(clientPortalProgress({data:{medicoesObra:[{obraId:'a',status:'aprovada',avancoFisico:42.75}]},obraId:'a'}).value).toBe(42.8);
 });
 it('considera a data da medição técnica na posição de avanço atual',()=>{
  const data=portalFixture();data.medicoesObra[0].dataMedicao='2026-12-01';
