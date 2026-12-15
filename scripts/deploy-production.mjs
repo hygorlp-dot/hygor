@@ -25,6 +25,25 @@ export function deploymentUrlFrom(stdout) {
     .find(line => /^https:\/\/\S+\.vercel\.app$/.test(line)) || '';
 }
 
+// Antes de pôr no ar, o deploy novo precisa responder pelas funções. Em
+// 15/12/2026 um import sem extensão derrubou /api/data e /api/client: testes e
+// CI passaram, mas a função caía ao carregar na Vercel. Qualquer resposta
+// abaixo de 500 prova que a função carregou (401 e 405 sem login são normais).
+export const SMOKE_PATHS = ['/api/data', '/api/client/auth/session'];
+export function smokeFailures(results) {
+  return results.filter(({status}) => !(Number(status) >= 100 && Number(status) < 500))
+    .map(({path, status}) => `${path} respondeu ${status || 'sem resposta'}`);
+}
+
+// vercel curl passa pela proteção dos deploys com o login da CLI.
+export function smokeCheck(url, scope = []) {
+  return SMOKE_PATHS.map(path => {
+    const call = spawnSync('npx', ['vercel', 'curl', path, '--deployment', url, '--yes', ...scope, '--', '-s', '-o', process.platform === 'win32' ? 'NUL' : '/dev/null', '-w', '%{http_code}'],
+      {stdio: ['ignore', 'pipe', 'inherit'], shell: true, encoding: 'utf8', env: {...process.env, MSYS_NO_PATHCONV: '1'}});
+    return {path, status: String(call.stdout || '').trim().split(/\s+/).pop()};
+  });
+}
+
 if (process.argv[1]?.endsWith('deploy-production.mjs')) {
   const git = args => { try { return execFileSync('git', args, {encoding: 'utf8'}).trim(); } catch { return ''; } };
   git(['fetch', '--quiet']);
@@ -50,6 +69,13 @@ if (process.argv[1]?.endsWith('deploy-production.mjs')) {
     process.exit(deploy.status || 1);
   }
   const scope = args.filter((arg, i) => arg === '--scope' || args[i - 1] === '--scope');
+  const results = smokeCheck(url, scope);
+  const failures = smokeFailures(results);
+  if (failures.length) {
+    console.error(`O deploy ${url} foi criado, mas NÃO foi colocado no ar: a checagem das funções falhou.\n- ${failures.join('\n- ')}\nA produção continua na versão anterior. Veja os registros desse deploy na Vercel.`);
+    process.exit(1);
+  }
+  console.log(`Checagem das funções: ${results.map(({path, status}) => `${path} ${status}`).join(', ')}.`);
   const promote = spawnSync('npx', ['vercel', 'promote', url, '--yes', ...scope], {stdio: 'inherit', shell: true});
   if (promote.status !== 0) console.error(`O deploy ${url} foi criado, mas não foi colocado no ar. Rode o script de novo ou promova esse deploy no painel da Vercel.`);
   process.exit(promote.status ?? 1);
