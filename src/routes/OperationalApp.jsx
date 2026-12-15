@@ -4,6 +4,7 @@ import LoginScreen from "../components/login/LoginScreen.jsx";
 import {Spinner} from '../design-system/primitives/Spinner.jsx';
 import {HelpProvider} from '../features/help/HelpContext.jsx';
 import {activeCompany} from "../lib/company-scope.js";
+import {portalLoginUrl} from "../client-portal/routes.js";
 import { lazyWithCssRetry as lazy } from "../lib/lazy-with-css-retry.js";
 
 // A área de trabalho só é importada depois que a API entrega uma sessão.
@@ -32,17 +33,16 @@ export default function OperationalApp() {
 }
 
 function CompanyApp({onCompanyChanged}) {
-  const portalRequest = useMemo(()=>{
-    const q=new URLSearchParams(window.location.search);
-    return {obraId:q.get("portal")||"",token:q.get("token")||""};
-  },[]);
+  // O link antigo com token (?portal=) foi aposentado em 15/12/2026: quem o
+  // abrir vai para o login individual do portal do cliente.
+  const linkAntigoDoPortal = useMemo(()=>new URLSearchParams(window.location.search).has("portal"),[]);
   const [loading, setLoading] = useState(true);
   const [erroInicial, setErroInicial] = useState("");
   const [firstSetup, setFirstSetup] = useState(false);
   const [session, setSession] = useState(null);
 
   useEffect(() => {
-    if (portalRequest.obraId && portalRequest.token) return;
+    if (linkAntigoDoPortal) { window.location.replace(portalLoginUrl(window.location)); return; }
     let vivo = true;
     (async () => {
       try {
@@ -63,11 +63,9 @@ function CompanyApp({onCompanyChanged}) {
       }
     })();
     return () => { vivo = false; };
-  }, [portalRequest.obraId, portalRequest.token]);
+  }, [linkAntigoDoPortal]);
 
-  if (portalRequest.obraId && portalRequest.token) {
-    return <Suspense fallback={<RouteLoading/>}><LegacyApp portal={portalRequest}/></Suspense>;
-  }
+  if (linkAntigoDoPortal) return <RouteLoading/>;
   if (loading) return <RouteLoading/>;
   if (!session) return <LoginScreen
     onLogin={(usuario,data)=>setSession({usuario,data})}

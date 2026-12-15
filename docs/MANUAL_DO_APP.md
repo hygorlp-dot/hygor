@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 14/12/2026.
+Revisão do conteúdo: 15/12/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -2621,7 +2621,7 @@ O cliente consulta somente a obra e as áreas liberadas, após entrar com o pró
 
 ### O que merece atenção
 
-Resumo e documentos avulsos dependem da publicação da equipe. Diários, caixa, gastos, orçamento por etapa, contrato, compras e notas consultam os registros atuais após a liberação. As fotos vêm de diários concluídos; anexos fiscais vêm das notas vinculadas por ID ao pedido. Publicar não cria custo, previsão, estoque, pagamento ou lançamento no DRE. Visualizar legado e Revogar link anterior se referem ao link compartilhado antigo, que tem controles próprios. O domínio público depende da configuração posterior de DNS e hospedagem.
+Resumo e documentos avulsos dependem da publicação da equipe. Diários, caixa, gastos, orçamento por etapa, contrato, compras e notas consultam os registros atuais após a liberação. As fotos vêm de diários concluídos; anexos fiscais vêm das notas vinculadas por ID ao pedido. Publicar não cria custo, previsão, estoque, pagamento ou lançamento no DRE. O link compartilhado antigo foi desativado: quem o abrir é levado ao login individual. O domínio público depende da configuração posterior de DNS e hospedagem.
 
 <a id="guia-com_dash"></a>
 

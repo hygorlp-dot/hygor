@@ -119,7 +119,6 @@ import { handlePurchaseRequestsReport, handlePurchaseRequestTestCleanup } from "
 import { financialPersistenceMode, hasLegacyFinancialWrite, validateFinancialWritePath, validateProjectFinancialSnapshotPolicy } from "../server/financial-write-policy.js";
 import { executeClientPortalAdmin } from "../server/client-portal-admin.js";
 import { createAppAuthRateLimiter, hashAppPin, verifyAppPin } from "../server/app-auth-security.js";
-import { readLegacyClientPortal } from "../server/legacy-client-portal.js";
 import { sanitizeClientError, sanitizeServerError } from "../server/client-error-report.js";
 import { assuntoLimitePinUsuario, normalizarIdentificador, resolverUsuarioPorIdentificador, respostaPerfisPublica } from "../server/login-identity.js";
 import { authenticateAppUser } from "../server/app-auth.js";
@@ -1026,7 +1025,7 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
 
   const ip = req.headers["x-forwarded-for"]?.split(",")[0] || "desconhecido";
   let { action=req.query?.action, userId, identificador, pin, accessToken, payload } = req.body || {};
-  const getActions=new Set(["profiles","client-portal","pedido-aceite-ver","backup-create","backup-verify","ponto-tempo-verificar"]);
+  const getActions=new Set(["profiles","pedido-aceite-ver","backup-create","backup-verify","ponto-tempo-verificar"]);
   if(req.method&&req.method!=="POST"&&!(req.method==="GET"&&getActions.has(action)))return res.status(405).json({error:"Método não permitido."});
   const managingLoginCookie=action==="auth-forget"||action==="auth-change-password"
     ||(action==="auth-login"&&typeof req.body?.rememberMe==="boolean")
@@ -1070,15 +1069,6 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
       for(const [name,value] of Object.entries(resposta.headers||{}))res.setHeader(name,value);
       return res.status(resposta.status).json(resposta.json);
     }
-    if (action === "client-portal") {
-      const { payload } = await lerLinha();
-      const result = await readLegacyClientPortal({
-        data:payload,request:req.body,companyId:currentCompany(),storage:db.storage,
-        equalTokens:(left,right)=>crypto.timingSafeEqual(Buffer.from(left),Buffer.from(right)),
-      });
-      return res.status(result.status).json(result.body);
-    }
-
     if (action === "auth-login" || action === "auth-change-password") {
       res.setHeader("Cache-Control","private, no-store");
       const email=String(req.body?.email||"").trim().toLowerCase();

@@ -199,7 +199,7 @@ Uma composição de referência para atingir 9,5 com os pesos atuais é modulari
 
 A [fila de prioridades](../src/domains/dashboard/operator-priorities.js) passou a receber pela fronteira tipada os dados necessários, o perfil, as cores e a data de referência. O Dashboard continua responsável por renderizar a lista e navegar para os destinos. `LegacyApp.jsx` passou de 14.605 para 14.530 linhas e mantém 201 dependências estáticas diretas.
 
-A [leitura do link legado](../server/legacy-client-portal.js) concentra a verificação do token da obra, a projeção pública e a assinatura de fotos autorizadas. O handler conserva o transporte HTTP e a comparação em tempo constante. `api/data.js` passou de 3.111 para 3.062 linhas e de 89 para 87 dependências estáticas diretas. O piloto estrito passou de 15 para 17 módulos.
+A leitura do link legado (`server/legacy-client-portal.js`, removida em 15/12/2026 com o portal antigo) concentrava a verificação do token da obra, a projeção pública e a assinatura de fotos autorizadas. O handler conserva o transporte HTTP e a comparação em tempo constante. `api/data.js` passou de 3.111 para 3.062 linhas e de 89 para 87 dependências estáticas diretas. O piloto estrito passou de 15 para 17 módulos.
 
 O build inicial, com a exportação de composições já presente no checkout, ficou em 1.892.302 bytes gzip. O build final agrupou Conferência, Licenciamento e Medição no mesmo chunk, sem incorporar recursivamente suas dependências. O total passou a 1.890.975 bytes gzip, com 353 bytes de folga no teto vigente. A medição em sessões novas confirmou que o chunk não é solicitado no login nem no Dashboard. A entrada ficou em 9 arquivos e 252.833 bytes gzip no celular e 10 arquivos e 254.154 bytes no desktop.
 

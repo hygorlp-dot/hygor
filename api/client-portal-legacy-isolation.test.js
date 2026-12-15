@@ -21,44 +21,21 @@ beforeAll(async()=>{
 },30000);
 afterAll(()=>vi.unstubAllEnvs());
 const call=async body=>{const res={code:200,body:null,headers:{},status(code){this.code=code;return this;},setHeader(key,value){this.headers[key]=value;},json(body){this.body=body;return this;}};await handler({method:'POST',headers:{},body:{action:'client-portal',...body}},res);return res;};
-it('o link antigo usa o token da obra exata e recusa IDs trocados ou token ausente',async()=>{
- const {decodeAppData}=await import('../server/data-codec.js');const source=decodeAppData(state.rows.find(row=>row.key==='arced_ponto_v1').value);
- const work=source.obras.find(row=>row.id===(process.env.B204_AUDIT_SNAPSHOT?'kep278px87cr':'obra-local'));
- const token=work.portalCliente.token;expect(token).toBeTruthy();
- const own=await call({obraId:work.id,token});expect(own.code).toBe(200);expect(own.body.portal.obra.id).toBe(work.id);
- for(const other of source.obras.filter(row=>row.id!==work.id))expect((await call({obraId:other.id,token})).code).toBe(404);
- expect((await call({obraId:work.id})).code).toBe(404);expect((await call({obraId:work.id,token:'invalid'})).code).toBe(404);
- expect(state.writes).toBe(0);
-},30000);
-
-it('o link antigo assina somente a foto autorizada e conserva a projeção pública',async()=>{
- const original=state.rows;
+// O portal antigo de link público foi aposentado em 15/12/2026: ele publicava
+// dados vivos (cotações, compras, caixa) sem a revisão do portal novo.
+it('o link antigo não devolve mais nenhum dado, nem com o token certo da obra',async()=>{
  const data=portalFixture(),obra=data.obras[0];
- Object.assign(obra.portalCliente,{token:'tok-ficticio',publicarFinanceiro:false,publicarCronograma:false});
- const filename='35136ece-8161-4cb3-89a2-b9d6a4ad470c.jpg';
- const own='arcd/obra-local/2026/'+filename;
- data.rdos[0].fotos=[
-  {url:companyFileReference(own),legenda:'Foto liberada'},
-  {url:companyFileReference('arcd/outra-obra/2026/'+filename),legenda:'Outra obra'},
-  {url:companyFileReference('mrc/obra-local/2026/'+filename),legenda:'Outra empresa'},
-  {url:companyFileReference(own),publicarCliente:false,legenda:'Foto reservada'},
- ];
- data.rdos=data.rdos.slice(0,1);
+ Object.assign(obra.portalCliente,{ativo:true,token:'tok-ficticio',publicarCotacoes:true,publicarCompras:true,publicarCaixaObra:true});
+ const original=state.rows;
  state.rows=[{key:'arced_ponto_v1',company_id:'arcd',value:data,updated_at:'2026-11-15T12:00:00Z'}];
  state.signed=[];
  try {
-  expect((await call({obraId:obra.id,token:'tok-diferido'})).code).toBe(404);
-  expect(state.signed).toEqual([]);
   const res=await call({obraId:obra.id,token:obra.portalCliente.token});
-  expect(res.code).toBe(200);
-  expect(res.body.portal).toMatchObject({
-   obra:{id:obra.id},cronograma:[],medicoes:[],
-   fotos:[{url:'https://files.example.test/foto-assinada',legenda:'Foto liberada'}],
-  });
-  expect(state.signed).toEqual([{bucket:'company-files-private',name:own,ttl:300}]);
-  expect(res.body.portal.obra).not.toHaveProperty('portalCliente');
-  expect(state.writes).toBe(0);
+  // Sem a ação própria, o pedido cai na autenticação comum e é recusado.
+  expect(res.code).toBe(401);
+  expect(res.body?.portal).toBeUndefined();
+  expect(state.signed).toEqual([]);
  } finally {
   state.rows=original;
  }
-});
+},30000);
