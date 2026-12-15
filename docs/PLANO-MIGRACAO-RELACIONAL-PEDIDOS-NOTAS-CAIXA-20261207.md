@@ -644,7 +644,7 @@ do commit `8181189b`, que não representa o que foi publicado (risco para
 - Ids com espaço não são mais pulados em silêncio.
 - `apply-procurement-shadow.mjs` aplica 014 e 026 numa transação só.
 
-**Pré-requisitos da F5 (migration 027, não aplicada):**
+**Pré-requisitos da F5 (ajuste futuro nos pedidos; o número 027 passou a ser o caixa da obra, veja 8.6):**
 
 1. Ordem das gravações: hoje a última sincronização vence, mesmo que traga uma
    versão mais velha do blob. Também o lote do deploy pode arquivar um pedido
@@ -714,3 +714,52 @@ Na numeração da seção 4, isto é o estágio S3 (conferência contínua) apli
    O critério S2 → S4 (14 dias sem divergência) passa a ser medido por aí.
 4. Os pré-requisitos da F5 da seção 8.4 (ordem das gravações e lote x escrita
    ao vivo) continuam valendo antes de trocar a fonte de leitura.
+
+### 8.6 F2 e F3 preparadas localmente (15/12/2026)
+
+Migrations `027_core_work_cash_entries` (caixa da obra) e
+`028_core_supplier_invoices` (notas, rateios e pagamentos), no molde da 026:
+payload em `text`, `position`, lápide em `archived_at`, uma única função
+`*_apply` SECURITY DEFINER com trava consultiva, RLS e incremento de
+`core_relational_revisions`. Montadores/desmontadores em
+`server/work-cash-relational.js` e `server/supplier-invoices-relational.js`;
+escrita ao vivo pronta (`createWorkCashLiveSync`,
+`createSupplierInvoicesLiveSync`), **não ligada**. Scripts
+`work-cash:migrate`/`:shadow-status` e `supplier-invoices:migrate`/`:shadow-status`
+registrados no `prebuild` antes de `acesso-publico:migrate`.
+
+Testes PGlite cobrem DDL, idempotência, down, grants, ida e volta idêntica
+(item/rateio/pagamento sem `id`, `\u0000`, ordem de chaves) e equivalência no
+razão (eventos e `issues` iguais; despesa vinculada não vira `cost`; pagamento
+com `pedidoPagamentoId` não conta caixa duas vezes).
+
+Desvios: chave do caixa é `entry_key` (`id:<id>` ou `pos:<posição>`) porque o
+caixa aceita item sem `id`; nenhuma tabela de execuções própria (a conferência
+compara blob e tabelas direto); `source_hash` inclui a posição.
+
+**Nada foi aplicado no banco de produção.** Próximos passos, cada um com pedido
+explícito do responsável: aplicar 027 e 028 por comando (`VERCEL_ENV=production`,
+`COMPANY_ID=arcd` e depois `mrc`), conferir com `*:shadow-status`, ligar a escrita
+ao vivo (S1) e então partir para a F4 (escrita transacional).
+
+Pendências apontadas pelo `dre-integration-guardian` (aprovado como sombra em
+15/12/2026), a resolver antes da F5:
+
+1. **Caixa sem `id`:** a chave `pos:` não é estável (remover um item anterior
+   regrava a posição e a lápide guarda o texto errado). Antes da F5, recusar
+   `pos:` ou exigir zero itens sem `id` no portão de equivalência. Em 08/12 não
+   havia nenhum.
+2. **Registro persistente das conferências** de caixa e notas (hoje só pedidos
+   gravam em `procurement_registry_shadow_runs`), para medir os 14 dias de S2→S4.
+3. **Cenários de teste faltantes:** caixa espelho de pagamento de pedido
+   (`orderPaymentCashIds`), caixa e notas montados juntos com a mesma
+   `transacaoId`, nota de terceiro ligada só por `medicoesTerc[].notaFiscalId`,
+   rateio por valor, rateio ou pagamento cancelado e nota fora de
+   `notaReconhecivel`.
+4. **`third_measurement_id`** vem só de `medicaoTercId`; o razão também liga por
+   `medicoesTerc[].notaFiscalId`. Nenhuma consulta da F5 pode decidir custo por
+   essa coluna.
+5. **Ids que o desmontador trata como repetidos** e o razão como distintos
+   (`5` × `"5"`, `"n"` × `" n"`): com `VERCEL_ENV=production` derrubam o lote.
+   Conferir antes de aplicar.
+
