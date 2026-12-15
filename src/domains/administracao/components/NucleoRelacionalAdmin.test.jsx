@@ -26,8 +26,8 @@ it('copia caixa e notas e mostra o resultado de cada seção',async()=>{
   expect(api.copiar).toHaveBeenCalledTimes(1);
   const lista=container.querySelector('[aria-label="Resultado da cópia"]').textContent;
   expect(lista).toContain('Caixa da obra');
-  expect(lista).toContain('2 registros copiados');
-  expect(lista).toContain('5 registros copiados');
+  expect(lista).toContain('2 registros gravados');
+  expect(lista).toContain('5 registros gravados');
   expect(lista).toContain('0 divergências');
 });
 

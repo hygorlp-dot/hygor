@@ -8,19 +8,19 @@ import { decodeAppData } from "./data-codec.js";
 import { assembleWorkCashEntries, compareWorkCashRows, coreWorkCashApplyArgs } from "./work-cash-relational.js";
 import { assembleSupplierInvoices, coreSupplierInvoicesApplyArgs } from "./supplier-invoices-relational.js";
 import { compareCoreRelationalEquivalence } from "./core-relational-equivalence.js";
+import { readAll } from "./core-relational-read-compare.js";
 
 export const RELATIONAL_SHADOW_LOAD_ACTION = "core-relational-shadow-load";
 const MAX_DETAILS = 30;
 const has = (object, key) => Object.prototype.hasOwnProperty.call(object || {}, key);
 const must = ({ data, error }) => { if (error) throw error; return data; };
 
-async function loadWorkCash(db, companyId, legacy) {
-  const args = coreWorkCashApplyArgs(companyId, legacy.caixaObra);
+async function loadWorkCash(db, companyId, legacy, args) {
   const result = must(await db.rpc("core_work_cash_apply", {
     p_company_id: args.p_company_id, p_entries: args.p_entries, p_complete: true,
   }));
-  const rows = must(await db.from("core_work_cash_entries")
-    .select("entry_key,position,payload,source_hash,archived_at").eq("company_id", companyId)) || [];
+  // Paginado: o Supabase devolve no máximo 1000 linhas por consulta.
+  const rows = await readAll(db, "core_work_cash_entries", "entry_key,position,payload,source_hash,archived_at", companyId);
   const divergences = compareWorkCashRows(args.p_entries, rows);
   const live = rows.filter(item => !item.archived_at);
   // Seção ausente no blob e sem linhas continua ausente (ausente ≠ []).
@@ -30,18 +30,16 @@ async function loadWorkCash(db, companyId, legacy) {
   return { section: "caixaObra", result, divergences };
 }
 
-async function loadSupplierInvoices(db, companyId, legacy) {
-  const args = coreSupplierInvoicesApplyArgs(companyId, legacy.notasFiscais);
+async function loadSupplierInvoices(db, companyId, legacy, args) {
   const result = must(await db.rpc("core_supplier_invoices_apply", {
     p_company_id: args.p_company_id, p_invoices: args.p_invoices, p_allocations: args.p_allocations,
     p_payments: args.p_payments, p_complete: true,
   }));
   const [invoiceRows, allocationRows, paymentRows] = await Promise.all([
-    db.from("core_supplier_invoices")
-      .select("id,position,has_allocations,has_payments,source_hash,payload,archived_at").eq("company_id", companyId),
-    db.from("core_supplier_invoice_allocations").select("invoice_id,position,payload,archived_at").eq("company_id", companyId),
-    db.from("core_supplier_invoice_payments").select("invoice_id,position,payload,archived_at").eq("company_id", companyId),
-  ]).then(responses => responses.map(response => must(response) || []));
+    readAll(db, "core_supplier_invoices", "id,position,has_allocations,has_payments,source_hash,payload,archived_at", companyId),
+    readAll(db, "core_supplier_invoice_allocations", "invoice_id,position,payload,archived_at", companyId),
+    readAll(db, "core_supplier_invoice_payments", "invoice_id,position,payload,archived_at", companyId),
+  ]);
   const divergences = [];
   const expected = new Map(args.p_invoices.map(item => [item.id, item.sourceHash]));
   const live = invoiceRows.filter(item => !item.archived_at);
@@ -62,9 +60,15 @@ export async function loadRelationalShadow({ db, companyId }) {
     .eq("company_id", companyId).eq("key", "arced_ponto_v1").maybeSingle());
   if (!row?.value) return { ok: true, companyId, sections: [], message: "A empresa não tem dados para copiar." };
   const legacy = decodeAppData(row.value);
+  // Os argumentos das duas seções são montados antes de gravar qualquer uma:
+  // id ausente ou repetido em uma delas recusa tudo, sem cópia pela metade.
+  const plan = [
+    [loadWorkCash, coreWorkCashApplyArgs(companyId, legacy.caixaObra)],
+    [loadSupplierInvoices, coreSupplierInvoicesApplyArgs(companyId, legacy.notasFiscais)],
+  ];
   const sections = [];
-  for (const load of [loadWorkCash, loadSupplierInvoices]) {
-    const { section, result, divergences } = await load(db, companyId, legacy);
+  for (const [load, args] of plan) {
+    const { section, result, divergences } = await load(db, companyId, legacy, args);
     sections.push({ section, result, divergences: divergences.length, details: divergences.slice(0, MAX_DETAILS) });
   }
   return { ok: sections.every(item => item.divergences === 0), companyId, sections };
@@ -78,8 +82,8 @@ export async function handleRelationalShadowLoad({ usuario, res, db, companyId }
     const report = await loadRelationalShadow({ db, companyId });
     return res.status(report.ok ? 200 : 409).json(report);
   } catch (err) {
-    // Id ausente ou repetido no blob, ou migration não aplicada: nada fica pela metade
-    // além da sombra, que a próxima carga completa corrige.
+    // Id ausente ou repetido no blob: recusado antes de gravar. Falha no meio
+    // (rede, migration ausente) só pode deixar a sombra incompleta; a próxima carga completa corrige.
     return res.status(422).json({ ok: false, companyId, error: err?.message || String(err) });
   }
 }

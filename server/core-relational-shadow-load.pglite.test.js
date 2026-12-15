@@ -27,8 +27,10 @@ const adapter = () => ({
     const query = {
       select(cols) { columns = cols; return query; },
       eq(column, value) { filters.push([column, value]); return query; },
+      range(from, to) { return run(false).then(({ data }) => ({ data: data.slice(from, to + 1), error: null })); },
       maybeSingle: () => run(true),
-      then: (resolve, reject) => run(false).then(resolve, reject),
+      // Como o Supabase: sem range, no máximo 1000 linhas por consulta.
+      then: (resolve, reject) => run(false).then(r => ({ ...r, data: r.data.slice(0, 1000) })).then(resolve, reject),
     };
     return query;
   },
@@ -83,6 +85,14 @@ it("copia caixa e notas da empresa e confere a cópia com o original", async () 
   expect(again.sections.map(item => item.result.changed)).toEqual([0, 0]);
 });
 
+it("confere mais de 1000 lançamentos de caixa sem divergência falsa", async () => {
+  const data = blob();
+  data.caixaObra = Array.from({ length: 1001 }, (_, i) => ({ id: `cx-${i}`, obraId: "obra-1", tipo: "despesa", data: "2026-11-03", valor: 1 }));
+  await pg.query("update company_app_data set value = $1::jsonb", [JSON.stringify(encodeAppData(data))]);
+  const report = await loadRelationalShadow({ db: adapter(), companyId: "arcd" });
+  expect(report.sections[0]).toMatchObject({ section: "caixaObra", divergences: 0 });
+});
+
 it("só copia a empresa pedida", async () => {
   const report = await loadRelationalShadow({ db: adapter(), companyId: "mrc" });
   expect(report).toMatchObject({ ok: true, sections: [] });
@@ -98,11 +108,13 @@ it("recusa quem não é administrador sem gravar nada", async () => {
   expect(rows[0].n).toBe(0);
 });
 
-it("devolve erro claro, sem quebrar, quando o blob tem nota sem id", async () => {
+it("nota sem id recusa a cópia inteira, sem gravar o caixa", async () => {
   const data = blob(); data.notasFiscais.push({ numero: "sem id" });
   await pg.query("update company_app_data set value = $1::jsonb", [JSON.stringify(encodeAppData(data))]);
   const res = { code: 0, body: null, status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } };
   await handleRelationalShadowLoad({ usuario: { role: "admin" }, res, db: adapter(), companyId: "arcd" });
   expect(res.code).toBe(422);
   expect(res.body.ok).toBe(false);
+  const { rows } = await pg.query("select count(*)::int as n from core_work_cash_entries");
+  expect(rows[0].n).toBe(0);
 });

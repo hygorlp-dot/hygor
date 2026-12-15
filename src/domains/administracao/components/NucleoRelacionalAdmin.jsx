@@ -52,7 +52,7 @@ function CopiaCaixaNotas() {
           {resultado.message && <li>{resultado.message}</li>}
           {resultado.sections.map(item => (
             <li key={item.section}>
-              <b>{ROTULO_COPIA[item.section] || item.section}</b>: {contar(Object.values(item.result || {})[0] ?? 0, "registro copiado", "registros copiados")}{" "}
+              <b>{ROTULO_COPIA[item.section] || item.section}</b>: {contar(item.result?.changed ?? 0, "registro gravado", "registros gravados")}{" "}
               {item.divergences
                 ? <Badge color={C.red}>{contar(item.divergences, "divergência", "divergências")}</Badge>
                 : <Badge color={C.green}>0 divergências</Badge>}

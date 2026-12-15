@@ -14,7 +14,7 @@ const PAGE = 1000, MAX_IDS = 50;
 export const isPurchaseOrdersReadCompareEnabled = (env = process.env) =>
   String(env.CORE_RELACIONAL_LEITURA_CONFERIR || "").split(",").map(item => item.trim()).includes("pedidos");
 
-const readAll = async (db, table, columns, companyId) => {
+export const readAll = async (db, table, columns, companyId) => {
   const rows = [];
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await db.from(table).select(columns)
