@@ -26,6 +26,7 @@ module.exports = ({ config }) => {
   // Empresa do ERP (separação ARCD/MRC): vai em toda requisição do aparelho.
   const empresa = String(process.env.PONTO_EMPRESA || "").trim().toLowerCase();
   if (empresa && !["arcd", "mrc"].includes(empresa)) throw new Error("PONTO_EMPRESA inválida: use arcd ou mrc.");
+  if (variantePilotoProducao === "mrc" && empresa !== "mrc") throw new Error("O piloto da MRC exige PONTO_EMPRESA=mrc: sem ela o aparelho falaria com a ARCD.");
   validarVariante("PONTO_HOMOLOGACAO_VARIANT",varianteHomologacao);
   validarVariante("PONTO_PRODUCAO_PILOTO_VARIANT",variantePilotoProducao);
   if(varianteHomologacao&&variantePilotoProducao)throw new Error("Escolha homologação OU piloto de produção; não use as duas variantes no mesmo build.");
@@ -44,8 +45,8 @@ module.exports = ({ config }) => {
       android: { ...config.android, package: `${config.android.package}${SUFIXO_PACOTE_HOMOLOGACAO}${varianteHomologacao ? `.${varianteHomologacao}` : ""}`, versionCode },
       plugins: [...(config.plugins || []), "./plugins/with-homolog-signing",...(usbLocal?["./plugins/with-usb-local-ca"]:[])],
     } : pilotoProducao ? {
-      name: variantePilotoProducao === "repp19" ? "MARCELL Ponto · Candidato 19" : variantePilotoProducao === "h204fix" ? "MARCELL Ponto · Câmera corrigida" : `${config.name} (PILOTO PRODUÇÃO ${variantePilotoProducao.toUpperCase()})`,
-      version: variantePilotoProducao === "repp19" ? "1.1.4" : variantePilotoProducao === "h204fix" ? "1.1.3" : "1.1.2",
+      name: variantePilotoProducao === "mrc" ? "MARCELL Ponto · MRC" : variantePilotoProducao === "repp19" ? "MARCELL Ponto · Candidato 19" : variantePilotoProducao === "h204fix" ? "MARCELL Ponto · Câmera corrigida" : `${config.name} (PILOTO PRODUÇÃO ${variantePilotoProducao.toUpperCase()})`,
+      version: variantePilotoProducao === "mrc" ? "1.2.0" : variantePilotoProducao === "repp19" ? "1.1.4" : variantePilotoProducao === "h204fix" ? "1.1.3" : "1.1.2",
       android: { ...config.android, package: `${config.android.package}.piloto.${variantePilotoProducao}`, versionCode },
       // Chave própria e pacote separado: fala com produção, mas nunca substitui
       // o app oficial nem é elegível a publicação na loja.
