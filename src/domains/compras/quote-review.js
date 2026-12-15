@@ -1,12 +1,12 @@
 import {itensDaCotacao,precoDaProposta} from "./quote-map.js";
-import {quoteResponseOpen} from "./supplier-quote-response.js";
+import {participantesDaCotacao,quoteResponseOpen} from "./supplier-quote-response.js";
 import {materialPriceHistory} from "./material-price-history.js";
 import {custoFinalDaProposta} from "./final-cost.js";
 import {quoteDispatchTracking} from "./quote-dispatch.js";
 
 export const SUPPLIER_RESPONSE_LABELS={pendente:"Aguardando revisão",aguardando:"Aguardando retorno",nao_enviado:"Envio não registrado",retorno_manual:"Retorno por outro canal — conferir proposta",aceita:"Aceita por Compras",rejeitada:"Rejeitada por Compras",cadastrada:"Proposta cadastrada"};
 export function supplierResponseQueue(quotes=[],now=new Date().toISOString()){
- return quotes.filter(quoteResponseOpen).flatMap(quote=>(quote.propostas||[]).map(proposal=>{
+ return quotes.filter(quoteResponseOpen).flatMap(quote=>participantesDaCotacao(quote).map(proposal=>{
   const responses=(quote.respostasFornecedor||[]).filter(r=>r.proposalId===proposal.id&&r.fornecedorId===proposal.fornecedorId);
   const response=responses.find(r=>r.status==="pendente")||[...responses].sort((a,b)=>String(b.recebidaEm).localeCompare(String(a.recebidaEm)))[0];
   const hasOffer=itensDaCotacao(quote).some(i=>precoDaProposta(quote,proposal,i.id)>0);

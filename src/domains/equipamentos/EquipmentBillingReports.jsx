@@ -1,3 +1,4 @@
+import { toLocalISODate } from "../ponto/attendance-engine.js";
 import { rentalProjectOptions } from "./company-rental-links.js";
 import { contar } from "../../design-system/copy.js";
 import { DreIntegration, useRememberWorkflowScope, useWorkflow } from "../../features/workflow/WorkflowNavigation.jsx";
@@ -74,7 +75,7 @@ export default function EquipmentBillingReports({
   const [equipmentQuery, setEquipmentQuery] = useState("");
   const [ownershipAnalysis, setOwnershipAnalysis] = useState(null);
   const [attempt, setAttempt] = useState(0);
-  const today = hoje || new Date().toISOString().slice(0, 10);
+  const today = hoje || toLocalISODate(new Date());
 
   const computed = useMemo(() => {
     try {

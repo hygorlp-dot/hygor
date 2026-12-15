@@ -16,7 +16,8 @@ describe("mobile touch targets", () => {
   });
 
   it("applies the same mobile target to legacy action controls", () => {
-    const legacy = read("src/LegacyApp.jsx");
+    // O CSS global saiu de LegacyApp.jsx em 14/12/2026 para src/features/shell/global-styles.js.
+    const legacy = read("src/LegacyApp.jsx") + "\n" + read("src/features/shell/global-styles.js");
     expect(legacy).toContain(".arcd-btn{min-height:var(--arcd-touch-target-min)!important}");
     expect(legacy).toContain(".arcd-tab{min-height:var(--arcd-touch-target-min)}");
     expect(legacy).toContain("width:var(--arcd-touch-target-min)!important;height:var(--arcd-touch-target-min)!important;");

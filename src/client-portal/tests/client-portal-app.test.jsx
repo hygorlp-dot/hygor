@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import ClientPortalApp from "../app/ClientPortalApp.jsx";
 import { ClientPortalBottomNav } from "../app/ClientPortalBottomNav.jsx";
 import { ClientPortalRouter } from "../app/ClientPortalRouter.jsx";
-import { readClientPortalByLink } from "../services/clientPortalApi.js";
 
 const mounted = [];
 function render(ui) { const container=document.createElement("div"); document.body.append(container); const root=createRoot(container); act(() => root.render(ui)); mounted.push({container,root}); return container; }
@@ -37,21 +36,6 @@ describe("ClientPortalApp", () => {
     expect(financial.disabled).toBe(true);
     act(() => financial.click());
     expect(onNavigate).not.toHaveBeenCalled();
-  });
-
-  it("converte o link revogável sem login para a projeção segura do portal novo", async () => {
-    const fetchMock=vi.spyOn(globalThis,"fetch").mockResolvedValue({
-      ok:true,status:200,json:async()=>({portal:{obra:{id:"obra-a",nome:"Residência Monte Verde"},progresso:48,cronograma:[{id:"t",nome:"Fundação",progresso:35}],fotos:[],medicoes:[],documentos:[{id:"doc",nome:"Boletim",url:"https://cliente/boletim.pdf"}],atualizacoes:[],caixaResumo:{id:"cx",balance:7500},caixaMovimentacoes:[{id:"mov",description:"Aporte julho",amount:10000}],notasFiscais:[{id:"nf",number:"124"}],compras:[{id:"pc",number:"PC-001"}],cotacoes:[{id:"ct",material:"Cimento"}]}}),
-    });
-    const result=await readClientPortalByLink("obra-a","token-seguro");
-    expect(result.project).toMatchObject({id:"obra-a",name:"Residência Monte Verde",progress:48});
-    expect(result.timeline[0]).toMatchObject({phase:"Fundação",progress:35});
-    expect(result.publishedDocuments[0]).toMatchObject({title:"Boletim",url:"https://cliente/boletim.pdf"});
-    expect(result.projectCashSummary[0]).toMatchObject({balance:7500});
-    expect(result.purchaseOrders[0]).toMatchObject({number:"PC-001"});
-    expect(result.quotations[0]).toMatchObject({material:"Cimento"});
-    expect(fetchMock).toHaveBeenCalledWith("/api/data",expect.objectContaining({method:"POST"}));
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({action:"client-portal",obraId:"obra-a",token:"token-seguro"});
   });
 
   it("renders published progress, decisions and financial content instead of placeholders", () => {

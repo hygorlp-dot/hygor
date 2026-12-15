@@ -12,7 +12,6 @@ describe("TypeScript progressivo", () => {
       "server/attendance-archive-reader.js",
       "server/closed-dre-command-period.js",
       "server/command-role-policy.js",
-      "server/legacy-client-portal.js",
       "server/legacy-save-contract.js",
       "server/legacy-save-retry.js",
       "server/load-company-workspace.js",

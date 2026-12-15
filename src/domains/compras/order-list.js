@@ -50,7 +50,7 @@ export function contarPedidosPorStatus(pedidos) {
 //   rascunho  → revisar (ainda não foi para o fornecedor)
 //   enviado / parcial → receber material
 //   recebido / cancelado → nenhuma
-export function acoesDoPedido({ pedido, podeEnviar = false, podeExcluir = false, atrasado = false, temTelefone = false, temSaldoEmAberto = false }) {
+export function acoesDoPedido({ pedido, podeEnviar = false, podeExcluir = false, atrasado = false, temTelefone = false, temSaldoEmAberto = false, podeRepetir = false, podeLancarNota = false }) {
   const status = statusPedido(pedido);
   const encerrado = status === "cancelado" || status === "recebido";
   const emEntrega = aguardandoEntrega(status);
@@ -69,9 +69,37 @@ export function acoesDoPedido({ pedido, podeEnviar = false, podeExcluir = false,
   if (atrasado && temTelefone && !encerrado) comuns.push({ id: "cobrar", label: "Cobrar entrega" });
   if (!encerrado && temTelefone) comuns.push({ id: "whatsapp", label: "Conversar no WhatsApp" });
 
+  if (!encerrado) comuns.push({ id: "link", label: "Copiar link do pedido" });
+  if (podeLancarNota && status !== "cancelado") comuns.push({ id: "nota", label: "Lançar nota deste pedido", grupo: "derivar" });
+  if (podeRepetir && (pedido.itens || []).length) comuns.push({ id: "repetir", label: "Repetir pedido", grupo: "derivar" });
+
   const destrutivas = [];
   if (!encerrado) destrutivas.push({ id: "cancelar", label: "Cancelar pedido" });
   if (podeExcluir) destrutivas.push({ id: "excluir", label: "Excluir definitivamente" });
 
   return { principal, comuns, destrutivas };
+}
+
+// Campos do item que descrevem O QUE comprar. Recebimento, vínculo com
+// solicitação/cotação, envios, aceite e pagamentos pertencem ao pedido original.
+// O vínculo com contrato de fornecimento segue junto: o pedido repetido consome
+// o saldo do contrato e passa pela mesma validação de vigência e preço ao salvar.
+const CAMPOS_ITEM_REPETIDO = ["materialId", "qtd", "precoUnit", "orcItemId", "orcNivel1Id", "referenciaId", "fonteRef", "codigoRef",
+  "descricaoRef", "unidadeRef", "unidadeCompra", "fatorConversao", "precoRef", "dataBaseRef", "ufRef", "contratoId", "contratoItemId"];
+
+// "Repetir pedido": abre um pedido NOVO (sem id nem número) com obra, fornecedor
+// e itens do original. Nada é gravado até o operador conferir e salvar.
+export function repetirPedido(pedido, { hoje, novoId }) {
+  return {
+    id: "", numero: "", obraId: pedido.obraId || "", fornecedorId: pedido.fornecedorId || "",
+    data: hoje, previsao: "", status: "enviado", origemPagamento: pedido.origemPagamento || "empresa", pagamentos: [],
+    referenciaId: pedido.referenciaId || "", obs: "",
+    // Só para a tela avisar de onde vieram itens e preços; não é gravado com o pedido.
+    repetidoDe: { numero: pedido.numero || "", data: pedido.data || "" },
+    itens: (pedido.itens || []).map(item => ({
+      ...Object.fromEntries(CAMPOS_ITEM_REPETIDO.map(campo => [campo, item[campo] ?? ""])),
+      id: novoId(), qtd: String(item.qtd ?? ""), precoUnit: String(item.precoUnit ?? ""), qtdRecebida: 0,
+      fatorConversao: item.fatorConversao || 1, precoRef: item.precoRef || 0,
+    })),
+  };
 }

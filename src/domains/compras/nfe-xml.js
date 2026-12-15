@@ -61,6 +61,16 @@ export const fornecedorPorDocumento=(fornecedores,documento)=>{
   return (fornecedores||[]).find(f=>somenteDigitos(f.cnpj||f.documento||f.cpf)===alvo)||null;
 };
 
+// Nota digitada à mão: ao escolher o pedido, o fornecedor vem do pedido. Preenche campo
+// vazio, ou troca o fornecedor que veio do pedido anterior; o que o operador digitou
+// (ou o XML trouxe) nunca é sobrescrito.
+export const fornecedorDoPedidoParaNota=(form,pedido,fornecedores,pedidoAnterior=null)=>{
+  const forn=(fornecedores||[]).find(f=>f.id===pedido?.fornecedorId);
+  const veioDoPedidoAnterior=!!form.fornecedorId&&form.fornecedorId===pedidoAnterior?.fornecedorId;
+  if(!forn||(!veioDoPedidoAnterior&&(form.fornecedorId||form.fornecedorNome||form.documentoFornecedor)))return {};
+  return {fornecedorId:forn.id,fornecedorNome:forn.nome||"",documentoFornecedor:forn.cnpj||forn.documento||forn.cpf||""};
+};
+
 const palavras=texto=>new Set(String(texto||"").normalize("NFD").replace(/[̀-ͯ]/g,"")
   .toUpperCase().split(/[^A-Z0-9]+/).filter(p=>p.length>=2));
 const semelhanca=(a,b)=>{

@@ -12,7 +12,7 @@ import { pedidosComItensAtrasados } from "./delivery-schedule";
 import { features } from "../../config/features";
 import { Suspense } from "react";
 import { useBreakpoint } from "../../hooks/useBreakpoint";
-import { SUPPLIER_CATEGORIES as RAMOS_FORNECIMENTO } from "../suppliers/categories";
+import { SUPPLIER_CATEGORIES as RAMOS_FORNECIMENTO, supplierCategoriesForMaterial } from "../suppliers/categories";
 
 
 // O editor novo só é baixado se a flag local do piloto for habilitada. Com a
@@ -156,10 +156,11 @@ export const fornecedoresParaMateriais = (data, materialIds) => {
   (data.fornecedores || []).filter(f => f.ativo !== false).forEach(forn => {
     let score = 0;
     const motivos = [];
-    const catsAtende = (forn.categorias || []).filter(c => catsNecessarias.includes(c));
+    // Quantas categorias de insumo deste pedido o fornecedor atende pelo ramo dele.
+    const catsAtende = catsNecessarias.filter(cat => supplierCategoriesForMaterial(cat).some(ramo => (forn.categorias || []).includes(ramo)));
     if (catsAtende.length) {
       score += catsAtende.length * 20;
-      motivos.push(`fornece ${contar(catsAtende.length,"categoria","categorias")}`);
+      motivos.push(`atende ${contar(catsAtende.length,"categoria","categorias")} destes materiais`);
     }
     // Historico: ja recebi estes materiais deste fornecedor?
     let jaComprou = 0;

@@ -2,11 +2,15 @@ import {custoFinalDaProposta} from "./final-cost.js";
 export const responseItems=q=>q.itens?.length?q.itens:[{id:"__item",materialId:q.materialId,qtd:q.qtd,unidadeCompra:q.unidadeCompra||q.unidadeRef,descricaoRef:q.descricaoRef}];
 export const quoteResponseScope=q=>JSON.stringify([q.id,q.obraId,responseItems(q).map(i=>[i.id,i.materialId,i.descricaoRef||"",Number(i.qtd),i.unidadeCompra||i.unidadeRef||"",i.fatorConversao||1])]);
 export const quoteResponseOpen=q=>Boolean(q&&!q.deletedAt&&q.ativo!==false&&q.status==="aberta"&&!q.pedidoId&&!Object.keys(q.decisoes||{}).length);
+// Fornecedores da cotação: quem já tem proposta com preço e quem foi só convidado a responder.
+// O convidado fica fora de `propostas` (mapa, indicadores, ranking e portal do cliente não o
+// veem) e vira proposta quando Compras aceita a resposta dele.
+export const participantesDaCotacao=q=>[...(q?.propostas||[]),...(q?.convidados||[])];
 const fail=reason=>({ok:false,reason});
 export function storeSupplierResponse(data,{quoteId,proposalId,responseId,scope,body={}},now=new Date().toISOString()){
  const quote=(data.cotacoes||[]).find(q=>String(q.id)===String(quoteId));
  if(!quoteResponseOpen(quote)||quoteResponseScope(quote)!==scope)return fail("A cotação foi alterada ou encerrada. Peça um novo link a Compras.");
- const proposal=(quote.propostas||[]).find(p=>String(p.id)===String(proposalId));
+ const proposal=participantesDaCotacao(quote).find(p=>String(p.id)===String(proposalId));
  if(!proposal)return fail("Fornecedor indisponível nesta cotação.");
  const responses=quote.respostasFornecedor||[];
  if(responses.some(r=>r.id===responseId))return {ok:true,idempotent:true,data};
@@ -33,9 +37,12 @@ export function reviewSupplierResponse(data,command,now){
  if(!q||q.status!=="aberta"||!r||r.status!=="pendente")return fail("Resposta indisponível para revisão.");
  if(Number(q.version||0)!==Number(command.expectedVersion))return fail("A cotação mudou. Atualize antes de revisar.");
  if(!["aceita","rejeitada"].includes(p.decision)||String(p.reason||"").trim().length<3)return fail("Informe a decisão e o motivo da revisão.");
- const proposal=q.propostas.find(o=>o.id===r.proposalId&&o.fornecedorId===r.fornecedorId);
+ const proposal=participantesDaCotacao(q).find(o=>o.id===r.proposalId&&o.fornecedorId===r.fornecedorId);
+ const convidado=(q.convidados||[]).some(o=>o.id===r.proposalId);
+ const aceitar=o=>({...o,...r.offer,documentos:[...(o.documentos||[]),...r.offer.documentos],respostaFornecedorId:r.id});
  if(p.decision==="aceita"&&(!proposal||!quoteResponseOpen(q)||r.scope!==quoteResponseScope(q)))return fail("Os itens ou o fornecedor mudaram. Solicite outra resposta.");
- const updated={...q,propostas:p.decision==="aceita"?q.propostas.map(o=>o.id===r.proposalId?{...o,...r.offer,documentos:[...(o.documentos||[]),...r.offer.documentos],respostaFornecedorId:r.id}:o):q.propostas,
+ const updated={...q,propostas:p.decision!=="aceita"?q.propostas:convidado?[...(q.propostas||[]),aceitar(proposal)]:q.propostas.map(o=>o.id===r.proposalId?aceitar(o):o),
+ ...(p.decision==="aceita"&&convidado?{convidados:q.convidados.filter(o=>o.id!==r.proposalId)}:{}),
  respostasFornecedor:q.respostasFornecedor.map(o=>o.id===r.id?{...o,status:p.decision,revisadaEm:now,revisadaPorId:command.actorId,revisadaPor:command.actorName,motivo:String(p.reason).trim().slice(0,500)}:o),version:Number(q.version||0)+1,updatedAt:now};
  return {ok:true,entityId:q.id,data:{...data,cotacoes:data.cotacoes.map(o=>o.id===q.id?updated:o)}};
 }

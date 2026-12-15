@@ -1,4 +1,4 @@
-import {quoteResponseOpen,quoteResponseScope} from "./supplier-quote-response.js";
+import {participantesDaCotacao,quoteResponseOpen,quoteResponseScope} from "./supplier-quote-response.js";
 export const QUOTE_DISPATCH_CHANNELS={email:"E-mail",whatsapp:"WhatsApp",telefone:"Telefone",presencial:"Presencial",outro:"Outro canal"};
 const fail=reason=>({ok:false,reason});
 const timestamp=v=>typeof v==="string"&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v;
@@ -13,7 +13,7 @@ export function mutateQuoteDispatch(data,command,now,update=false){
  const entries=q.enviosFornecedor||[],who=actor(command);
  const changed={...q,version:Number(q.version||0)+1,updatedAt:now,updatedById:who.id,updatedBy:who.nome};
  if(!update){
-  const proposal=(q.propostas||[]).find(o=>o.id===p.proposalId),supplier=(data.fornecedores||[]).find(f=>f.id===proposal?.fornecedorId);
+  const proposal=participantesDaCotacao(q).find(o=>o.id===p.proposalId),supplier=(data.fornecedores||[]).find(f=>f.id===proposal?.fornecedorId);
   if(!proposal||!supplier||supplier.ativo===false)return fail("Fornecedor indisponível nesta cotação.");
   if(p.confirmSent!==true)return fail("Confirme que o envio já foi realizado pelo canal escolhido.");
   if(!/^[\w-]{1,100}$/.test(p.dispatchId||"")||entries.some(e=>e.id===p.dispatchId))return fail("Registro de envio sem identificação única.");
@@ -26,7 +26,7 @@ export function mutateQuoteDispatch(data,command,now,update=false){
   const entry={id:p.dispatchId,proposalId:proposal.id,fornecedorId:supplier.id,scope,status:"registrado",channel:p.channel,contact,sentAt:p.sentAt,deadlineAt:p.deadlineAt,recordedAt:now,recordedById:who.id,recordedBy:who.nome,history:[]};
   return replace(data,q,{...changed,enviosFornecedor:[...entries,entry]});
  }
- const entry=entries.find(e=>e.id===p.dispatchId),proposal=(q.propostas||[]).find(o=>o.id===entry?.proposalId&&o.fornecedorId===entry?.fornecedorId);
+ const entry=entries.find(e=>e.id===p.dispatchId),proposal=participantesDaCotacao(q).find(o=>o.id===entry?.proposalId&&o.fornecedorId===entry?.fornecedorId);
  if(!entry||entry.status==="anulado"||!proposal||entry.scope!==quoteResponseScope(q))return fail("Registro indisponível ou itens/fornecedor alterados. Atualize a cotação.");
  const reason=typeof p.reason==="string"?p.reason.trim():"";
  if(reason.length<3||reason.length>500)return fail("Informe uma justificativa entre 3 e 500 caracteres.");

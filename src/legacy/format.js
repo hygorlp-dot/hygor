@@ -84,7 +84,11 @@ export const maiusculoOrcamento = valor => String(valor ?? "").toLocaleUpperCase
 
 export const formatarCodigoArcd = numero => `MARCELL${String(numero).padStart(3,"0")}`;
 
-export const numeroCodigoArcd = codigo => Number(/^ARCD(\d+)$/i.exec(String(codigo||"").trim())?.[1] || 0);
+// Código interno de insumo e composição. O prefixo mudou de ARCD para MARCELL; os dois
+// formatos valem e dividem a mesma numeração, senão o próximo número nunca avança e todo
+// cadastro novo recebe o mesmo código.
+const CODIGO_INTERNO = /^(?:ARCD|MARCELL)(\d+)$/i;
+export const numeroCodigoArcd = codigo => Number(CODIGO_INTERNO.exec(String(codigo||"").trim())?.[1] || 0);
 
 export const proximoCodigoArcd = data => {
   const codigos=[...(data?.materiais||[]),...(data?.composicoes||[]),...(data?.composicoesEmpresa||[])];

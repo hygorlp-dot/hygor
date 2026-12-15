@@ -92,7 +92,7 @@ html[data-theme="noite"]{background:#070d18;color-scheme:dark}
 [data-theme="noite"] .payroll-controls::before{background:var(--arcd-border-strong)}
 /* Rodada 5: monograma claro em qualquer lugar da tela (topo do celular incluído);
    abas de visão (TabRow), etapa atual, barra inferior e contador de categoria sem dourado. */
-[data-theme="noite"] :is(.arcd-app-shell,.arcd-legacy-client-portal) img:is([src*="monogram"],[src*="emblem"]){filter:brightness(0) invert(.93) sepia(.25)}
+[data-theme="noite"] .arcd-app-shell img:is([src*="monogram"],[src*="emblem"]){filter:brightness(0) invert(.93) sepia(.25)}
 [data-theme="noite"] .arcd-main .tab-row :is([aria-pressed="true"],[data-active="true"]),[data-theme="noite"] .arcd-main .tab-row :is([aria-pressed="true"],[data-active="true"]) *{color:var(--arcd-text-primary) !important;border-color:var(--arcd-text-primary) !important}
 [data-theme="noite"] .gav-etapas__passo.is-atual{background:var(--arcd-info-text)}
 [data-theme="noite"] .arcd-mobile-bottom-nav__item[data-active="true"],[data-theme="noite"] .arcd-mobile-nav :is(.mobile-primary-nav,.mobile-subnav)>button[data-active="true"]{color:var(--arcd-text-primary) !important;background:var(--arcd-surface-muted) !important;box-shadow:inset 0 2px 0 var(--arcd-text-primary)}

@@ -1,0 +1,21 @@
+.dashboard-tasks { padding: var(--arcd-space-3) var(--arcd-space-4); border-block-start: var(--arcd-border-width) solid var(--arcd-border-subtle); }
+.dashboard-tasks h4 { margin: 0 0 var(--arcd-space-2); font-size: var(--arcd-type-label); font-weight: var(--arcd-font-weight-semibold); color: var(--arcd-text-primary); }
+.dashboard-tasks__group { border-block-start: var(--arcd-border-width) solid var(--arcd-border-subtle); }
+.dashboard-tasks__group summary { display: flex; align-items: center; justify-content: space-between; gap: var(--arcd-space-2); min-height: var(--arcd-space-8); padding-block: var(--arcd-space-1); cursor: pointer; font-size: var(--arcd-type-label); color: var(--arcd-text-primary); }
+.dashboard-tasks__group summary span:last-child { flex-shrink: 0; color: var(--arcd-text-secondary); font-size: var(--arcd-type-caption); }
+.dashboard-tasks__group[data-critical='true'] summary span:first-child { color: var(--arcd-danger-text); font-weight: var(--arcd-font-weight-semibold); }
+.dashboard-tasks__group summary:focus-visible { outline: 2px solid var(--arcd-focus-ring); outline-offset: 2px; }
+.dashboard-tasks__group ul { margin: 0; padding: 0; list-style: none; }
+.dashboard-tasks__group li { border-block-start: var(--arcd-border-width) solid var(--arcd-border-subtle); }
+.dashboard-tasks__group li { display: grid; --record-columns: minmax(0, 1fr) auto; }
+.dashboard-tasks__group li:hover { background: var(--arcd-surface-muted); }
+.dashboard-tasks__record { display: grid; min-width: 0; overflow-wrap: anywhere; font-size: var(--arcd-type-label); }
+.dashboard-tasks__record span, .dashboard-tasks__group time, .dashboard-tasks__group p { color: var(--arcd-text-secondary); font-size: var(--arcd-type-caption); }
+.dashboard-tasks__group time { white-space: nowrap; }
+.dashboard-tasks__group p { margin: 0; padding: var(--arcd-space-2); }
+@media (max-width: 600px) { .dashboard-tasks__group li { min-height: 44px; } }
+/* summary em flex perde a seta nativa: repõe o indicador de abrir/fechar. */
+.dashboard-tasks__group summary { list-style: none; }
+.dashboard-tasks__group summary::before { content: "▸"; flex-shrink: 0; color: var(--arcd-text-secondary); }
+.dashboard-tasks__group[open] summary::before { content: "▾"; }
+.dashboard-tasks__group summary span:first-child { flex: 1; min-width: 0; }

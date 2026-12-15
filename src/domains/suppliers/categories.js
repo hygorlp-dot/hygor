@@ -11,3 +11,25 @@ export const SUPPLIER_CATEGORIES = Object.freeze([
   { v: "locacao", l: "Locação de equipamentos" }, { v: "outros", l: "Outros" },
 ]);
 
+
+// O insumo é classificado por uso na obra (CATS_MATERIAL: estrutural, alvenaria...) e o
+// fornecedor pelo que vende (ramos acima). São listas diferentes; esta tabela diz quais
+// ramos atendem cada categoria de insumo, para a sugestão "quem fornece este material".
+// É só critério de sugestão: não restringe de quem se pode comprar.
+const SUPPLIER_CATEGORIES_BY_MATERIAL = Object.freeze({
+  estrutural: ["cimento", "areia_brita", "concreto", "aco", "madeira"],
+  alvenaria: ["cimento", "areia_brita"],
+  eletrico: ["eletrico"],
+  hidraulico: ["hidraulico", "louca_metal"],
+  acabamento: ["porcelanato", "pedras", "tintas", "gesso", "louca_metal"],
+  cobertura: ["cobertura", "impermeabilizante", "madeira"],
+  esquadria: ["esquadrias", "metais", "ferragens"],
+  ferramenta: ["ferramentas", "epi"],
+  outros: ["outros"],
+});
+// Casa de construção vende de tudo, menos o que é serviço (locação).
+const GENERAL_SUPPLIER_CATEGORY = "casa_construcao";
+
+/** Ramos de fornecedor que atendem uma categoria de insumo. */
+export const supplierCategoriesForMaterial = materialCategory =>
+  SUPPLIER_CATEGORIES_BY_MATERIAL[materialCategory] ? [...SUPPLIER_CATEGORIES_BY_MATERIAL[materialCategory], GENERAL_SUPPLIER_CATEGORY] : [];
