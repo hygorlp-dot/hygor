@@ -57,6 +57,30 @@ describe("portal do cliente × ERP: pago e em aberto", () => {
     expect(situacao).toEqual({ quitada: "Recebida", parcial: "Recebida parcialmente", aberta: "Em aberto" });
   });
 
+  it("entrada antecipada paga antes da emissão conta no pago, como no ERP", () => {
+    const data = comMedicoes([medicao({ id: "entrada", status: "preparacao", naturezaReceita: "contraprestacao_antecipada",
+      dataEmissao: "", dataVencimento: "", recebimentos: [{ id: "pix", valor: 10000, data: "2026-11-01" }] })]);
+    const resumo = pick(rows(data), "financial_summary");
+    expect({ recebido: resumo.paid, aReceber: resumo.openAmount }).toEqual(erp(data));
+    expect(resumo.paid).toBe(10000);
+    expect(rows(data).filter(row => row.domain === "payment").map(row => row.payload.id)).toEqual(["pix"]);
+  });
+
+  it("as parcelas listadas usam a mesma data de cobrança do razão", () => {
+    const data = comMedicoes([
+      medicao({ id: "vence-depois", dataEmissao: "", competencia: "2026-11", dataVencimento: "2026-11-20", recebimentos: [] }),
+      medicao({ id: "vencida", dataEmissao: "", competencia: "2026-12", dataVencimento: "2026-11-10", recebimentos: [] }),
+    ]);
+    const lista = rows(data);
+    const resumo = pick(lista, "financial_summary");
+    const parcelas = lista.filter(row => row.domain === "measurement").map(row => row.payload);
+    expect(parcelas.map(item => item.id)).toEqual(["vencida"]);
+    expect(resumo.measured).toBe(parcelas.reduce((sum, item) => sum + item.clientAmount, 0));
+    expect({ recebido: resumo.paid, aReceber: resumo.openAmount }).toEqual(erp(data));
+    const abertas = buildClientContractPosition({ data, projectId: obraId, asOf }).payload.openInstallments;
+    expect(abertas.reduce((sum, item) => sum + item.balance, 0)).toBe(resumo.openAmount);
+  });
+
   it("aporte no caixa da obra não vira pagamento do contrato", () => {
     const data = comMedicoes([medicao({ id: "m", recebimentos: [] })]);
     expect(pick(rows(data), "financial_summary").paid).toBe(0);

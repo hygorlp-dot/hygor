@@ -1,26 +1,30 @@
 import {active,statusOf} from "../src/domains/financeiro/facts.js";
 import {contractAdvanceBillingDate,isContractAdvance} from "../src/domains/financeiro/contract-advance.js";
-import {buildFinancialLedger,selectAccountsReceivable,selectCashFlow} from "../src/domains/financeiro/ledger.js";
+import {buildFinancialLedger,measurementDate,selectAccountsReceivable,selectCashFlow} from "../src/domains/financeiro/ledger.js";
 import {valorContratoVigente} from "../src/domains/obras/contract-amendments.js";
 import {uniquePortalRecords} from './client-portal-records.js';
 const amount=value=>Math.round((Number(value)||0)*100)/100;
+// Parcelas exibidas: mesma data que o razão usa para a cobrança (emissão,
+// depois vencimento, depois competência; antecipação pela data de cobrança).
 export const clientContractMeasurements=(data,projectId,asOf)=>uniquePortalRecords((data.medicoes||[]).filter(item=>{
   if(String(item.obraId)!==projectId||!active(item)||statusOf(item)==="preparacao")return false;
   if(isContractAdvance(item)){
     const billedAt=contractAdvanceBillingDate(item);
     return Boolean(billedAt&&billedAt<=asOf);
   }
-  return (!item.dataEmissao||item.dataEmissao<=asOf)&&Boolean(item.dataEmissao||!item.competencia||item.competencia<=asOf.slice(0,7));
+  const date=measurementDate(item);
+  return !date||date<=asOf;
 }));
 
 // Recebido e saldo a receber vêm do mesmo razão do painel da obra no ERP
-// (selectCashFlow até a data e selectAccountsReceivable na data). Só a
-// medição em preparação fica de fora: ainda não foi enviada ao cliente.
-// "Pago" é o que entrou pelo contrato: baixas de medição e recebimentos
-// avulsos. O aporte no caixa da obra tem área própria no portal.
+// (selectCashFlow até a data e selectAccountsReceivable na data). Todas as
+// medições da obra entram: o razão não cobra a antecipação antes da emissão,
+// mas conta o dinheiro já recebido por ela. "Pago" é o que entrou pelo
+// contrato (baixas de medição e recebimentos avulsos); o aporte no caixa da
+// obra tem área própria no portal.
 const CONTRACT_CASH_SOURCES=new Set(["medicao","recebimento_avulso"]);
 export function clientReceivablesPosition(data,projectId,asOf){
-  const medicoes=uniquePortalRecords((data.medicoes||[]).filter(item=>String(item.obraId)===projectId&&statusOf(item)!=="preparacao"))
+  const medicoes=uniquePortalRecords((data.medicoes||[]).filter(item=>String(item.obraId)===projectId))
     .map(item=>Array.isArray(item.recebimentos)?{...item,recebimentos:uniquePortalRecords(item.recebimentos)}:item);
   const ledger=buildFinancialLedger({...data,medicoes});
   const receivable=selectAccountsReceivable(ledger,{obraId:projectId,asOfDate:asOf});
@@ -36,7 +40,7 @@ export function clientReceivablesPosition(data,projectId,asOf){
 export const clientMeasurementPaid=(position,measurement)=>(position.byMeasurement.get(String(measurement.id))?.decreaseCents||0)/100;
 export const clientMeasurementBalance=(position,measurement)=>{
   const item=position.byMeasurement.get(String(measurement.id));
-  return item?item.balanceCents/100:amount(measurement.valorPrevisto);
+  return item?item.balanceCents/100:0;
 };
 export function clientMeasurementStatus(position,measurement){
   const status=position.byMeasurement.get(String(measurement.id))?.status;
