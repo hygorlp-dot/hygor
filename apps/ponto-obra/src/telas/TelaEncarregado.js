@@ -1,7 +1,7 @@
 // Modo encarregado: responsável da obra (PIN do app definido no MARCELL).
 // Tudo o que é feito aqui fica registrado com o id do responsável.
 import { useEffect, useRef, useState } from "react";
-import { FlatList, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { BackHandler, FlatList, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { pbkdf2 } from "@noble/hashes/pbkdf2.js";
 import { sha256 } from "@noble/hashes/sha2.js";
@@ -13,6 +13,7 @@ import { vetorDoCadastro } from "../logica/rosto";
 import { PARAMETROS_FACIAIS as P } from "../logica/calibracao";
 import { mensagemDeErro } from "../logica/falhas";
 import { resumoCadastro } from "../logica/cadastro";
+import { acaoDoVoltar } from "../logica/voltar";
 import { secoesDoDiagnostico } from "../logica/diagnostico";
 import { PASSO_CADASTRO, formatarDataHora, fusoDoCadastro, passoDoCadastro, rotuloDaCaptura, secoesDoEncarregado, situacaoDosFuncionarios } from "../logica/apresentacao";
 import { analisarFoto, apagarFotoLocal, lerFotoBase64, prepararFotoDaBatida } from "../servicos/rosto-nativo";
@@ -44,6 +45,16 @@ export default function TelaEncarregado({ cadastro, modelos, registrar, sincroni
     const t = setInterval(() => { if (Date.now() - ultimoToque.current > INATIVIDADE_MS) fechar(); }, 15_000);
     return () => clearInterval(t);
   }, [fechar]);
+
+  // Voltar do Android: subtela volta ao menu; menu e entrada por PIN voltam ao ponto.
+  useEffect(() => {
+    const a = BackHandler.addEventListener("hardwareBackPress", () => {
+      ultimoToque.current = Date.now();
+      if (acaoDoVoltar({ fase: "encarregado", autenticado: !!responsavel, tela }) === "menu") setTela("menu"); else fechar();
+      return true;
+    });
+    return () => a.remove();
+  }, [responsavel, tela, fechar]);
 
   if (!responsavel) return <EntrarComPin responsaveis={cadastro?.responsaveis || []} aoEntrar={setResponsavel} fechar={fechar} sincronizarAgora={sincronizarAgora} />;
 
@@ -231,6 +242,20 @@ function CadastroFacial({ cadastro, modelos, api, responsavel, aoTerminar, volta
 
   const enviar = async () => {
     setOcupado(true);
+    // O PIN pedido nesta tela autoriza de verdade: é conferido aqui, com a mesma
+    // trava de tentativas da entrada, antes de qualquer envio. Sem isso, quem
+    // pegasse o modo Encarregado aberto trocava o rosto de outra pessoa.
+    try {
+      const dono = (cadastro?.responsaveis || []).filter(x => x.userId === responsavel.userId);
+      const conferido = await protecaoPin.tentar(() => verificarPinResponsavel(pinAutorizacao, dono, pbkdf2Hex));
+      if (!conferido.ok) {
+        setMensagem({ tom: "erro", texto: conferido.esperaMs ? `Aguarde ${Math.ceil(conferido.esperaMs / 1000)} s para tentar de novo.` : "PIN incorreto. O cadastro não foi salvo." });
+        setPinAutorizacao(''); setOcupado(false); return;
+      }
+    } catch {
+      setMensagem({ tom: "erro", texto: "Não foi possível conferir a proteção do PIN. Avise o suporte." });
+      setPinAutorizacao(''); setOcupado(false); return;
+    }
     let r;
     try {
       const textoSha256 = bytesToHex(sha256(new TextEncoder().encode(TERMO_TEXTO)));
@@ -302,7 +327,7 @@ function RegistroPeloEncarregado({ pessoas, titulo, registrar, responsavel, volt
       const c = await registrar({ pessoa, identificacao: { metodo: "encarregado", encarregadoId: responsavel.userId }, foto });
       setComprovante(c);
       vibrar("registro");
-      if (voz) falar(falaDeConfirmacao(c.nome, Date.parse(c.marcadoEm)));
+      if (voz) falar(falaDeConfirmacao(c.nome, Date.parse(c.marcadoEm), fuso));
     } catch (e) { vibrar("falha"); setErro(mensagemDeErro("batida", e)); }
     finally { apagarFotoLocal(foto.uri); setOcupado(false); }
   };

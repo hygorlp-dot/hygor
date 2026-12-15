@@ -76,7 +76,8 @@ export const MOVIMENTO = Object.freeze({
 });
 
 // Tempo que o comprovante fica na tela antes de voltar sozinho.
-export const COMPROVANTE_MS = Object.freeze({ normal: 6000, comAviso: 10000 });
+// consulta: tempo da tela "Minhas batidas" antes de voltar sozinha ao terminal.
+export const COMPROVANTE_MS = Object.freeze({ normal: 6000, comAviso: 10000, consulta: 30000 });
 
 // Tom semântico → cor. "neutro" e "info" nunca usam verde/amarelo/vermelho.
 export const COR_DO_TOM = Object.freeze({

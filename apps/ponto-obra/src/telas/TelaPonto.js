@@ -24,13 +24,16 @@ const ATRASO_CAPTURA_AUTOMATICA_MS = 750;
 const RELOGIO_TELA_MS = 1_000;
 const SUSPENSAO_CAMERA_MS = 500;
 
-export default function TelaPonto({ obra, relogio, modelos, cadastro, registrar, situacao, abrirEncarregado, voz = true, medir = () => {}, calibrar = null }) {
+export default function TelaPonto({ obra, relogio, modelos, cadastro, registrar, situacao, abrirEncarregado, voz = true, medir = () => {}, calibrar = null, emEspera = false }) {
   const camera = useRef(null);
   const [permissao, pedirPermissao] = useCameraPermissions();
   const [agora, setAgora] = useState(() => relogio.agora());
   const [fluxo, setFluxo] = useState({ etapa: "pronto", fase: FASE.PRONTO });
   const fluxoRef = useRef(fluxo);
-  const [terminalAtivo, setTerminalAtivo] = useState(() => AppState.currentState === "active");
+  // emEspera: quem acabou de sair do modo Encarregado ainda está na frente da
+  // câmera; o terminal só volta a capturar depois de um toque, para não gravar
+  // uma batida que ninguém pediu.
+  const [terminalAtivo, setTerminalAtivo] = useState(() => !emEspera && AppState.currentState === "active");
   const [erroCamera, setErroCamera] = useState("");
   const timerSucesso = useRef(null);
   const timerCamera = useRef(null);
@@ -251,7 +254,7 @@ export default function TelaPonto({ obra, relogio, modelos, cadastro, registrar,
 
   if (fluxo.etapa === "sucesso") {
     return <Comprovante c={fluxo.comprovante} obra={obra} estabelecimento={cadastro?.estabelecimento} online={situacao.online} fuso={fuso} duracaoMs={duracaoDoComprovante(fluxo.comprovante)}
-      aoConsultar={() => clearTimeout(timerSucesso.current)} aoConcluir={voltarAoInicio} />;
+      aoConsultar={() => { clearTimeout(timerSucesso.current); timerSucesso.current = setTimeout(voltarAoInicio, COMPROVANTE_MS.consulta); }} aoConcluir={voltarAoInicio} />;
   }
 
   const status = statusDoAparelho(situacao, agora);

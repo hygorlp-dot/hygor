@@ -220,12 +220,24 @@ mensagem de atenção.
 A tela volta sozinha em 6 s (10 s quando há aviso), com a barra de tempo em ouro,
 e o botão **Concluir** permite voltar antes.
 
+Ordem no comprovante: avisos de hora ou foto vêm antes dos dados técnicos (registro
+local, CPF, código, NSR). Em tela baixa, o que rola para fora é o detalhe, nunca
+o aviso.
+
+### Botão voltar do Android
+
+Na tela de ponto não faz nada (o aparelho é de parede e não pode fechar o app).
+No modo Encarregado, uma subtela volta ao menu e o menu volta ao ponto. Em
+parear, erro e aparelho desativado vale o padrão do Android. Ao sair do modo
+Encarregado o terminal espera um toque antes de capturar de novo.
+
 ### Minhas batidas de 48 horas
 
 Abaixo de Concluir, a ação de texto **Minhas batidas de 48 horas** abre a consulta
 das marcações da própria pessoa neste aparelho: agrupadas por dia (Hoje primeiro),
 hora com segundos, número do registro local e se já foi enviada ao MARCELL. Abrir a
-consulta cancela o retorno automático; **Concluir** volta ao terminal. Ela só
+consulta troca o retorno automático por um de 30 s (ninguém deixa as próprias
+marcações na tela para o próximo); **Concluir** volta ao terminal. Ela só
 existe logo depois do reconhecimento facial, para ninguém ver as marcações de
 outra pessoa, e nunca mostra NSR. Marcações feitas em outro aparelho não aparecem:
 a tela diz isso e aponta o RH. Não substitui o comprovante oficial assinado nem o

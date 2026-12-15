@@ -357,13 +357,13 @@ describe("empregador no comprovante e consulta de 48 horas", () => {
       ev("e1", "2026-10-03T10:00:05.000Z", 9), ev("e1", "2026-10-02T20:10:00.000Z", 8), ev("e1", "2026-10-02T10:01:00.000Z", 7),
       ev("e1", "2026-10-01T14:59:59.000Z", 5),            // 48 h e 1 s atrás: fora
       ev("e2", "2026-10-03T10:30:00.000Z", 10),           // outra pessoa
-      ev("e1", "2026-10-03T16:00:00.000Z", 11),           // depois de "agora": fora
+      ev("e1", "2026-10-03T16:00:00.000Z", 11),           // relógio estava adiantado: continua visível
       { formatVersion: 1, employeeId: "e1", marcadoEm: "2026-10-03T09:00:00.000Z", nsr: 1 }, // legado: fora
     ];
     const dias = batidasDe48Horas(eventos, { id: "e1", agoraMs, fuso: "America/Bahia", pendentes: ["ev-9"] });
     expect(dias.map(d => d.titulo)[0]).toBe("Hoje");
-    expect(dias.flatMap(d => d.itens.map(i => i.hora))).toEqual(["07:00:05", "17:10:00", "07:01:00"]);
-    expect(dias[0].itens[0].situacao).toBe("Registro local nº 9 · salvo no aparelho");
+    expect(dias.flatMap(d => d.itens.map(i => i.hora))).toEqual(["13:00:00", "07:00:05", "17:10:00", "07:01:00"]);
+    expect(dias[0].itens[1].situacao).toBe("Registro local nº 9 · salvo no aparelho");
     expect(dias[1].itens[0].situacao).toBe("Registro local nº 8 · enviado ao MARCELL");
     // Nunca um número fiscal na consulta.
     expect(JSON.stringify(dias)).not.toMatch(/nsr/i);

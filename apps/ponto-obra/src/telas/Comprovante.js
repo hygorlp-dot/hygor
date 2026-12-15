@@ -45,16 +45,17 @@ export default function Comprovante({ c, obra, estabelecimento, online, fuso, ao
           : <Rotulo secundario centro>Empregador não informado pelo MARCELL</Rotulo>}
         {!!l.obra && <Corpo secundario centro>{l.obra}</Corpo>}
       </View>
-      <Corpo secundario centro accessibilityLabel={l.registro}>Registro local nº <Texto variante="corpo" cor={COR.texto} style={estilo.numeros}>{l.numeroRegistro}</Texto></Corpo>
       {l.batidasHoje.length > 0 && <Rotulo secundario centro accessibilityLabel={`Marcações de hoje: ${l.batidasHoje.join(", ")}`}>
         Hoje: <Texto variante="rotulo" cor={COR.texto} style={estilo.numeros}>{l.batidasHoje.join("  ·  ")}</Texto>
       </Rotulo>}
       <Status {...l.envio} detalhe="" rotuloAcessivel={[l.envio.texto, l.envio.detalhe].filter(Boolean).join(". ")} />
       {!!l.envio.detalhe && <Rotulo secundario centro>{l.envio.detalhe}</Rotulo>}
+      {/* Aviso antes dos dados técnicos: em tela baixa, o que rola para fora é o detalhe, nunca o aviso. */}
+      {l.avisos.map(a => <Mensagem key={a} tom="atencao">{a}</Mensagem>)}
       <View style={estilo.detalhes}>
+        <Rotulo secundario centro accessibilityLabel={l.registro}>Registro local nº <Texto variante="rotulo" cor={COR.textoSecundario} style={estilo.numeros}>{l.numeroRegistro}</Texto></Rotulo>
         {l.detalhes.map(d => <Rotulo key={d.rotulo} secundario centro>{d.rotulo}: <Texto variante={d.mono ? "mono" : "rotulo"} cor={COR.textoSecundario}>{d.valor}</Texto></Rotulo>)}
       </View>
-      {l.avisos.map(a => <Mensagem key={a} tom="atencao">{a}</Mensagem>)}
     </EstadoCentral>
   </Tela>;
 }

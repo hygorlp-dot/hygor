@@ -7,7 +7,7 @@
 //   erro (banco/sessão), revogado (aparelho desativado no MARCELL)
 // Nenhuma falha de rede, GPS, câmera ou reconhecimento apaga batida guardada.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, AppState, StyleSheet, View } from "react-native";
+import { BackHandler, ActivityIndicator, Alert, AppState, StyleSheet, View } from "react-native";
 import { useFonts } from "expo-font";
 // Só os 6 pesos usados (importar a raiz do pacote embutiria as 30 variantes).
 import { IBMPlexMono_400Regular } from "@expo-google-fonts/ibm-plex-mono/400Regular";
@@ -26,6 +26,7 @@ import { classificarResposta, mensagemDeErro } from "./src/logica/falhas";
 import { montarDiagnostico } from "./src/logica/diagnostico";
 import { batidasDe48Horas, batidasDoDia, fusoDoCadastro } from "./src/logica/apresentacao";
 import { garantirPermissaoGps } from "./src/logica/permissao-gps";
+import { acaoDoVoltar } from "./src/logica/voltar";
 import { criarSessaoCalibracao, relatorioDeCampo, resumoDeCampo } from "./src/logica/calibracao-campo";
 import { REP_P, situacaoRepP } from "../../src/domains/ponto-eletronico/rep-p.js";
 import { estadoDaReferencia } from "../../src/domains/ponto-eletronico/relogio.js";
@@ -170,6 +171,13 @@ export default function App() {
     return () => sub.remove();
   }, []);
   // Sincronização periódica e posição (registrada na batida, nunca a impede).
+  // Voltar do Android: na tela de ponto não fecha o app. O modo Encarregado trata
+  // o próprio voltar; este aqui roda antes do dele (foi registrado depois), por
+  // isso só consome o evento quando a fase é "ponto".
+  useEffect(() => {
+    const a = BackHandler.addEventListener("hardwareBackPress", () => acaoDoVoltar({ fase }) === "ficar");
+    return () => a.remove();
+  }, [fase]);
   const ativo = (fase === "ponto" || fase === "encarregado") && estadoApp === "active";
   useEffect(() => ativo ? observarReconexao({ assinar: Network.addNetworkStateListener, sincronizar }) : undefined, [ativo, sincronizar]);
   useEffect(() => {
@@ -225,10 +233,15 @@ export default function App() {
     // Só leitura, para o comprovante: marcações da pessoa hoje. Não pode
     // atrapalhar a batida já gravada.
     const fuso = fusoDoCadastro(await armazem.cadastro().catch(() => null));
-    const recentes = await armazem.eventosRecentes(200).catch(() => []);
+    // shortcut: 1000 eventos cobrem 48 h de uma obra de até ~120 pessoas; acima disso, trocar por consulta por pessoa no banco.
+    const recentes = await armazem.eventosRecentes(1000).catch(() => []);
     const batidasHoje = batidasDoDia(recentes, { tipo: pessoa.tipo, id: pessoa.id, marcadoEm: m.marcadoEm, fuso });
     // Consulta do trabalhador às próprias marcações das últimas 48 horas neste aparelho.
-    const pendentes = (await armazem.eventosPendentes(500).catch(() => [])).map(e => e.eventId);
+    // "Enviado" só para o que o MARCELL confirmou, evento por evento: uma fila
+    // grande não pode fazer a batida de agora aparecer como enviada.
+    const campoPessoa = pessoa.tipo === "terceiro" ? "terceiroId" : "employeeId";
+    const pendentes = (await Promise.all(recentes.filter(e => String(e?.[campoPessoa] || "") === String(pessoa.id))
+      .map(async e => ((await armazem.registroFiscal(e.eventId).catch(() => null)) ? null : e.eventId)))).filter(Boolean);
     const historico48h = batidasDe48Horas(recentes, { tipo: pessoa.tipo, id: pessoa.id, agoraMs: Date.parse(m.marcadoEm), fuso, pendentes });
     // Sem NSR aqui: o NSR fiscal só existe depois que a ARP grava o evento.
     return { batidasHoje, historico48h, nome: pessoa.nome, cpfMascarado: pessoa.cpfMascarado, marcadoEm: m.marcadoEm, localSequence: m.localSequence, eventId: m.eventId, hash: m.localHash, horaConfiavel: m.horaConfiavel, avisoFoto };
@@ -323,11 +336,11 @@ export default function App() {
   </Tela>;
   else if (fase === "parear") conteudo = <TelaPareamento api={api} aoParear={aoParear} />;
   else if (fase === "encarregado") conteudo = <TelaEncarregado cadastro={cadastro} modelos={modelos} registrar={registrar} api={api} obra={ref.current.sessao?.obra}
-    situacao={situacao} sincronizarAgora={() => sincronizar({ forcarCadastro: true })} fechar={() => setFase("ponto")} diagnostico={diagnostico}
+    situacao={situacao} sincronizarAgora={() => sincronizar({ forcarCadastro: true })} fechar={() => { ref.current.saiuDoEncarregado = true; setFase("ponto"); }} diagnostico={diagnostico}
     voz={preferencias.voz} alternarVoz={alternarVoz}
     calibracao={{ ativa: calibrando, alternar: () => setCalibrando(v => !v), resumo: () => resumoDeCampo(relatorioDeCampo(sessaoCalibracao.linhas())), limpar: () => sessaoCalibracao.limpar() }} />;
   else conteudo = <TelaPonto obra={ref.current.sessao?.obra} relogio={ref.current.relogio} modelos={modelos}
-    cadastro={cadastro} registrar={registrar} situacao={situacao} abrirEncarregado={() => setFase("encarregado")} voz={preferencias.voz}
+    cadastro={cadastro} registrar={registrar} situacao={situacao} abrirEncarregado={() => setFase("encarregado")} voz={preferencias.voz} emEspera={!!ref.current.saiuDoEncarregado}
     medir={m => Object.assign(desempenho.current, m)} calibrar={calibrando ? linha => sessaoCalibracao.registrar(linha) : null} />;
 
   return <SafeAreaProvider initialMetrics={initialWindowMetrics} style={estilos.raiz}>

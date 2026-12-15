@@ -189,7 +189,8 @@ export function batidasDe48Horas(eventos, { tipo = "funcionario", id, agoraMs, f
   (eventos || [])
     .filter(e => Number(e?.formatVersion) === 2 && String(e?.[campo] || "") === String(id))
     .map(e => ({ e, ms: Date.parse(e?.marcadoEm) }))
-    .filter(({ ms }) => Number.isFinite(ms) && ms <= agoraMs && agoraMs - ms <= JANELA_CONSULTA_MS)
+    // Sem corte para o futuro: batida gravada com o relógio adiantado continua visível.
+    .filter(({ ms }) => Number.isFinite(ms) && agoraMs - ms <= JANELA_CONSULTA_MS)
     .sort((a, b) => b.ms - a.ms)
     .forEach(({ e, ms }) => {
       const dia = diaLocal(ms, fuso);
