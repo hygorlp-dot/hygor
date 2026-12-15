@@ -29,7 +29,9 @@ export function buildClientStatement({data,portal,projectId,month:requestedMonth
  const entries=movements.filter(incoming).reduce((sum,row)=>sum+toCents(row.amount),0)/100;
  const exits=movements.filter(row=>!incoming(row)).reduce((sum,row)=>sum+toCents(row.amount),0)/100;
   const receivables=clientReceivablesPosition(data,projectId,cutoff);
- const charges=clientMonthlyMeasurements(data,projectId,cutoff).filter(row=>row.competencia===month).map(row=>({id:row.id,description:row.descricao||row.numeroParcela||'Parcela do contrato',amount:money(row.valorPrevisto),dueDate:/^\d{4}-\d{2}-\d{2}$/.test(row.dataVencimento||'')?row.dataVencimento:'',balance:clientMeasurementOpen(receivables,row)}));
+ // Só parcelas publicadas e visíveis para este usuário; valores do razão.
+ const published=new Set((portal.measurements||[]).map(row=>String(row.id)));
+ const charges=clientMonthlyMeasurements(data,projectId,cutoff).filter(row=>row.competencia===month&&published.has(String(row.id))).map(row=>({id:row.id,description:row.descricao||row.numeroParcela||'Parcela do contrato',amount:money(row.valorPrevisto),dueDate:/^\d{4}-\d{2}-\d{2}$/.test(row.dataVencimento||'')?row.dataVencimento:'',balance:clientMeasurementOpen(receivables,row)}));
  const invoices=(portal.invoices||[]).filter(row=>String(row.issuedAt||'').slice(0,7)===month||movements.some(move=>move.invoiceId===row.id));
  const recognized=available?money(categories.reduce((sum,row)=>sum+row.recognized,0)):null;
  const additional=team?.workforce.additionalReserve==null||team?.workforce.additionalCharges==null?null:money(team.workforce.additionalReserve+team.workforce.additionalCharges);
