@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {deployBlockers, deploymentUrlFrom} from './deploy-production.mjs';
+import {deployBlockers, deploymentUrlFrom, smokeFailures} from './deploy-production.mjs';
 
 describe('publicação só a partir do commit da main no GitHub', () => {
   it('libera pasta limpa no commit atual da main', () => {
@@ -29,5 +29,16 @@ describe('URL do deploy para colocar no ar', () => {
   it('não devolve nada quando a CLI não imprimiu URL', () => {
     expect(deploymentUrlFrom('Error: build failed\n')).toBe('');
     expect(deploymentUrlFrom('')).toBe('');
+  });
+});
+
+describe('checagem das funções antes de pôr no ar', () => {
+  it('aceita a recusa sem login e o método não permitido, que provam que a função carregou', () => {
+    expect(smokeFailures([{path: '/api/data', status: '405'}, {path: '/api/client/auth/session', status: '401'}])).toEqual([]);
+  });
+  it('barra erro do servidor, como o import quebrado de 15/12/2026, e falta de resposta', () => {
+    expect(smokeFailures([{path: '/api/data', status: '500'}, {path: '/api/client/auth/session', status: '500'}])).toHaveLength(2);
+    expect(smokeFailures([{path: '/api/data', status: '000'}])).toEqual(['/api/data respondeu 000']);
+    expect(smokeFailures([{path: '/api/data', status: ''}])).toEqual(['/api/data respondeu sem resposta']);
   });
 });
