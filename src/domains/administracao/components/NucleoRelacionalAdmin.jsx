@@ -163,7 +163,7 @@ export default function NucleoRelacionalAdmin({ currentUser }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
       <div style={{ background: `${C.blue}08`, border: `var(--arcd-border-width) solid ${C.blue}33`, borderRadius: "var(--arcd-box-radius)", padding: "var(--arcd-space-2) var(--arcd-space-3)", fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>
-        Projeção relacional em modo sombra (Fase 2 da redução do monólito). Só leitura - nenhuma tela aqui grava nada; a fonte de verdade operacional continua sendo o cadastro normal. Serve para conferir se a sincronização automática (a cada deploy) está em dia.
+        Projeção relacional em modo sombra (Fase 2 da redução do monólito). Os painéis abaixo só consultam. O único botão que grava é Copiar caixa e notas para as tabelas novas, e ele grava apenas nas tabelas em sombra: a fonte de verdade operacional, o que o ERP mostra e a DRE continuam vindo do cadastro normal.
       </div>
 
       <div style={{ display: "flex", gap: "var(--arcd-space-1)", flexWrap: "wrap" }}>
