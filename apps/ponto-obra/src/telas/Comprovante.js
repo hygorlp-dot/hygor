@@ -63,6 +63,6 @@ export default function Comprovante({ c, obra, estabelecimento, online, fuso, ao
 const estilo = StyleSheet.create({
   numeros: { fontVariant: ["tabular-nums"] },
   empregador: { alignItems: "center", gap: ESPACO.xs },
-  detalhes: { alignItems: "center", gap: ESPACO.xs, paddingTop: ESPACO.sm },
+  detalhes: { alignItems: "center", gap: ESPACO.xs },
   historico: { gap: ESPACO.xl, paddingBottom: ESPACO.xl },
 });

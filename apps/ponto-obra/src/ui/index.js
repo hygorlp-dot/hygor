@@ -211,7 +211,8 @@ function useEntrada(duracao = MOVIMENTO.sucesso) {
 export function EstadoCentral({ tom = "sucesso", titulo, children, acoes, selo = true }) {
   const entrada = useEntrada(tom === "sucesso" ? MOVIMENTO.sucesso : MOVIMENTO.lento);
   return <Animated.View style={[estilos.estadoCentral, entrada]}>
-    <ScrollView style={estilos.estadoRolagem} contentContainerStyle={estilos.estadoMiolo}>
+    {/* fadingEdgeLength (Android): quando o conteúdo passa da altura, a borda esmaece e mostra que há mais para rolar, em vez de cortar o texto seco. */}
+    <ScrollView style={estilos.estadoRolagem} contentContainerStyle={estilos.estadoMiolo} fadingEdgeLength={ESPACO.xl}>
       <View style={estilos.estadoCabeca} accessible accessibilityLiveRegion="assertive">
         {selo && <Selo tom={tom} />}
         <Hero centro accessibilityRole="header">{titulo}</Hero>
