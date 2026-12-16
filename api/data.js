@@ -1132,7 +1132,13 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
       if(!usuario&&!changingPassword&&req.body?.discoverCompany===true&&isolationEnabled()){
         const alternate=COMPANIES.find(company=>company.id!==requested).id;
         return await runWithCompany(alternate,async()=>{
-          await assertCompanyReady(alternate,db);
+          // Outra empresa ainda sem separação confirmada equivale a não ter vínculo nela:
+          // a recusa continua igual e não revela o estado da outra empresa.
+          try{await assertCompanyReady(alternate,db);}
+          catch(error){
+            if(error?.code!=='COMPANY_NOT_READY')throw error;
+            return runWithCompany(requested,()=>res.status(403).json({error:"Conta sem vínculo com um operador ativo do ArcD."}));
+          }
           const candidate=await lerNucleo({compactar:false});
           const linked=encontrarUsuarioAuth(candidate.payload,identity);
           if(!linked||(linked.authUserId&&linked.authUserId!==identity?.id)){

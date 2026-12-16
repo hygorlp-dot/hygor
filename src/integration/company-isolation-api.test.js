@@ -66,6 +66,16 @@ it('não procura vínculo na outra empresa com senha inválida',async()=>{
   expect(state.queries.some(query=>query.company_id==='mrc')).toBe(false);
 });
 
+it('recusa sem vínculo, sem erro nem dados, quando a outra empresa ainda não está pronta',async()=>{
+  authenticated();
+  state.rows.mrc.arced_ponto_v1.value.usuarios=[engineering];
+  state.rows.mrc.marcell_company_isolation_v1.value.status='pending';
+  const response=await request(login);
+  expect(response).toMatchObject({status:403,json:{companyId:'arcd',error:'Conta sem vínculo com um operador ativo do ArcD.'}});
+  expect(response.json).not.toHaveProperty('accessToken');
+  expect(response.json).not.toHaveProperty('data');
+});
+
 it.each([{active:false},{authUserId:'de-outra-conta'}])('nega vínculo alternativo que não pertence à conta ativa (%j)',async override=>{
   authenticated();
   state.rows.mrc.arced_ponto_v1.value.usuarios=[{...engineering,...override}];
