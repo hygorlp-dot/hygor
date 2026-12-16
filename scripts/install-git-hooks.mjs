@@ -9,7 +9,7 @@ if (process.env.CI || process.env.VERCEL || !existsSync(".git")) process.exit(0)
 try {
   execFileSync("git", ["config", "core.hooksPath", ".githooks"], { stdio: "ignore" });
   try { chmodSync(".githooks/pre-push", 0o755); } catch { /* Windows: o Git for Windows não precisa */ }
-  console.log("Hooks do ARCD ativos: .githooks/pre-push (lint, arquitetura, testes e build antes de cada push).");
+  console.log("Hooks do ARCD ativos: .githooks/pre-push (lint, arquitetura, tipos e testes afetados antes de cada push).");
 } catch {
   // git ausente: nada a ativar
 }

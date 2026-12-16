@@ -84,8 +84,12 @@ ativo na porta não é automaticamente o backend correto.
 - `financial:*`, `*:migrate*`, scripts de seed/backfill e rotinas de storage
   precisam de inspeção e destino explicitamente autorizado. Não são verificações
   inofensivas por conterem palavras como shadow, check ou status.
-- O hook `.githooks/pre-push` continua executando `npm run build`; não usá-lo
-  como atalho de validação local. Ele não inclui `typecheck`; a CI inclui.
+- O hook `.githooks/pre-push` roda lint, arquitetura, `typecheck` e só os testes
+  ligados aos arquivos alterados (`scripts/pre-push-tests.mjs`, com metade dos
+  núcleos). Mudança em `package.json`, lockfile, `vite.config.mjs`, setup dos testes
+  ou remoção de código roda a suíte inteira. A suíte inteira com cobertura e o build
+  ficam no CI; `PREPUSH_FULL=1 git push` reproduz isso localmente. O hook não substitui
+  `validate:local` nem os testes escolhidos pelo risco.
   Push e deploy dependem de autorização própria e não foram habilitados aqui.
 - `npm run quality:bundle` grava um relatório e depende do build correspondente;
   `quality:knip` é diagnóstico sem remoção automática. `manual:generate` grava o
