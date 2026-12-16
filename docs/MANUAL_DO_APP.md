@@ -4700,9 +4700,9 @@ O registro documental preserva a classificação, as baixas e o DRE.
 
 ## Aparência, botões e navegação
 
-### Achar em Compras o insumo criado em Cadastros
+### Achar na cotação o insumo de Cadastros
 
-O insumo cadastrado em Cadastros, em Insumos, fica disponível em Compras assim que o servidor confirma o cadastro. Em Adicionar cotação, use Pesquisar no catálogo, em Adicionar insumo do catálogo: digite parte do nome ou o código e selecione o insumo; ele ocupa a primeira linha de item ainda vazia ou cria uma nova. A lista Insumo de cada linha continua mostrando todos os insumos ativos. Em Nova solicitação e em Novo pedido, a pesquisa de insumos também mostra primeiro os insumos do seu catálogo, marcados como CATÁLOGO, mesmo sem base de referência selecionada; SINAPI e ORSE aparecem depois de escolher a base. Ao iniciar a cotação por uma solicitação, o item é reconhecido pelo insumo vinculado ou, se ele não estiver mais ativo, por outro insumo ativo com o mesmo código, ou com a mesma descrição e unidade; itens sem correspondência exata ficam fora, com aviso. Insumos inativos não aparecem na busca.
+Em Adicionar cotação, use Pesquisar no catálogo: digite o nome ou o código do insumo e selecione-o.
 
 ### Quando o aparelho de ponto fala com o MARCELL
 

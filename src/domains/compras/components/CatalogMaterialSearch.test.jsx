@@ -50,8 +50,8 @@ describe("busca do catálogo próprio em Compras", () => {
     expect(resultados(container)).toHaveLength(0);
   });
   it("avisa quando nada corresponde", () => {
-    const { container } = montar({ emptyHint: "Nada no catálogo." });
+    const { container } = montar();
     digitar(container, "tijolo");
-    expect(container.textContent).toContain("Nada no catálogo.");
+    expect(container.textContent).toContain("Nenhum material encontrado.");
   });
 });
