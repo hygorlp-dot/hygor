@@ -59,14 +59,15 @@ function linha(f, batidas, dia) {
 
 export const ROTULO_SITUACAO = { conferir: "A conferir", aguardando_rh: "Aguardando conferência do RH", sem_batida: "Sem batida recebida" };
 
-// Aparelho "parado": sem contato há mais de 15 minutos é sinal de sem
-// internet ou desligado - as marcações seguem guardadas nele.
+// O app em repouso fala com o servidor 1 vez por hora, só em horário comercial
+// (apps/ponto-obra, emHorarioComercial). Por isso "Online" tolera 75 minutos e
+// a noite sem contato é só atenção; crítico fica para mais de um dia.
+// shortcut: depois do fim de semana aparece crítico até o primeiro contato de segunda; se incomodar, considerar o calendário aqui.
 export function situacaoAparelho(d, agoraMs = Date.now()) {
   if (d.status !== "ativo") return { rotulo: "Desativado", tom: "neutro" };
   if (!d.ultimoContatoEm) return { rotulo: "Nunca conectou", tom: "atencao" };
   const min = Math.round((agoraMs - Date.parse(d.ultimoContatoEm)) / 60000);
-  if (min <= 15) return { rotulo: "Online", tom: "ok" };
-  if (min < 60) return { rotulo: `Sem contato há ${min} min`, tom: "atencao" };
+  if (min <= 75) return { rotulo: "Online", tom: "ok" };
   const h = Math.round(min / 60);
-  return { rotulo: h < 48 ? `Sem contato há ${h} h` : `Sem contato há ${Math.round(h / 24)} dias`, tom: "critico" };
+  return { rotulo: h < 48 ? `Sem contato há ${h} h` : `Sem contato há ${Math.round(h / 24)} dias`, tom: h < 24 ? "atencao" : "critico" };
 }
