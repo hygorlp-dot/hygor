@@ -75,6 +75,8 @@ import {
 } from "../calculations";
 import { canManagePurchases, canActOnPurchaseQueue } from "../permissions";
 import { buildPurchaseWorkspace, matchesPurchaseSearch } from "../workspace";
+import { CatalogMaterialSearch, catalogMatches } from "./CatalogMaterialSearch.jsx";
+import { findRequestedMaterial } from "../request-material-match.js";
 import { usePurchaseSave } from "../use-purchase-save";
 import { PurchaseNavigation, PurchaseWorkspace, PURCHASE_AREA_LABELS } from "./PurchaseWorkspace";
 import { PurchasesByWork, motivoSemControle } from "./PurchasesByWork";
@@ -139,13 +141,13 @@ function ModalSolicitacaoCompra({form,setForm,onSave,onOpenExisting,basesReferen
   const [busca,setBusca]=useState("");const [resultados,setResultados]=useState([]);
   const [loading,setLoading]=useState(false);const [aviso,setAviso]=useState("");
   const [novoInsumo,setNovoInsumo]=useState(null);
-  const [buscaCatalogo,setBuscaCatalogo]=useState("");
-  const catalogo=useMemo(()=>buscaCatalogo.trim()?(data?.materiais||[]).filter(m=>m.ativo!==false&&matchesPurchaseSearch(buscaCatalogo,m.codigo,m.descricao,m.unidade)):[],[data?.materiais,buscaCatalogo]);
+  // O catálogo próprio também responde na pesquisa das bases oficiais: quem
+  // cadastrou o insumo em Cadastros espera achá-lo no mesmo campo.
+  const catalogoBusca=useMemo(()=>busca.trim().length>=2?catalogMatches(data?.materiais,busca).slice(0,12):[],[data?.materiais,busca]);
   const adicionarCatalogo=material=>{
     setForm(f=>({...f,itens:[...f.itens,{id:uid(),materialId:material.id,referenciaId:material.referenciaId||"",fonteRef:material.fonteRef||"PRÓPRIO",
       codigoRef:material.codigo||"",descricaoRef:material.descricao,unidadeRef:String(material.unidade||"UN").toUpperCase(),unidadeCompra:String(material.unidade||"UN").toUpperCase(),
       fatorConversao:1,quantidade:"",precoRef:Number(material.precoMedio||0),dataBaseRef:material.dataBaseRef||"",ufRef:material.ufRef||"",orcItemId:"",orcNivel1Id:"",observacao:""}]}));
-    setBuscaCatalogo("");
   };
   const [salvando,setSalvando]=useState(false);
   const [erros,setErros]=useState({fieldErrors:{},items:[]});
@@ -259,26 +261,20 @@ function ModalSolicitacaoCompra({form,setForm,onSave,onOpenExisting,basesReferen
       <Sel label="Prioridade" value={form.prioridade} onChange={F("prioridade")} options={[{v:"normal",l:"Normal"},{v:"urgente",l:"Urgente"}]}/>
     </div></section>
     <section className="purchase-request-section"><header><span>2</span><div><h3>Materiais</h3><p>Pesquise uma base oficial ou cadastre o insumo no catálogo.</p></div></header>
-    <div className="purchase-request-search">
-      <h4>Reutilizar material do catálogo</h4>
-      <Inp label="Pesquisar no catálogo" value={buscaCatalogo} onChange={setBuscaCatalogo} placeholder="Ex.: cimento CP II…"/>
-      {buscaCatalogo.trim()&&<div className="purchase-catalog-results">
-        {catalogo.slice(0,12).map(material=><RecordAction type="button" className="purchase-request-result" key={material.id} onClick={()=>adicionarCatalogo(material)}>
-          <b>{material.codigo||"PRÓPRIO"}</b><span>{material.descricao}</span><strong>Adicionar · {material.unidade||"UN"}</strong></RecordAction>)}
-        {!catalogo.length&&<p className="purchase-request-hint">Nenhum material encontrado. Pesquise uma base oficial ou cadastre o material abaixo.</p>}
-        {catalogo.length>12&&<p className="purchase-request-hint">Mostrando 12 de {catalogo.length}. Acrescente uma palavra para refinar.</p>}
-      </div>}
-    </div>
+    <CatalogMaterialSearch materiais={data?.materiais||[]} onPick={adicionarCatalogo}
+      emptyHint="Nenhum material encontrado. Pesquise uma base oficial ou cadastre o material abaixo."/>
     <details className="purchase-reference-search"><summary>Pesquisar insumo SINAPI / ORSE</summary><div className="purchase-request-search">
       <h4>Selecionar uma base oficial</h4>
+      <p className="purchase-request-hint">Insumos do seu catálogo com o mesmo termo aparecem primeiro, marcados como CATÁLOGO, mesmo sem base selecionada.</p>
       <Sel label="Base de referência" value={form.referenciaId||""} onChange={v=>{F("referenciaId")(v);setBusca("");setResultados([]);}}
         options={[{v:"",l:basesReferencia.length?"Selecione a base":"Nenhuma base de referência disponível"},...basesReferencia.map(b=>({v:b.id,l:`${b.fonte} · ${b.dataBase}${b.uf?` · ${b.uf}`:""}${b.fonte==="SINAPI"?` · ${b.desonerado===false?"NÃO DESONERADA":"DESONERADA"}`:""}`}))]}/>
       <Inp label="Código ou descrição" value={busca} onChange={setBusca} placeholder="Ex.: cimento, bloco, aço..."/>
       {form.referenciaId&&busca.trim().length===1&&<p className="purchase-request-hint">Digite pelo menos 2 caracteres para pesquisar.</p>}
-      {form.referenciaId&&(loading||aviso||resultados.length>0||busca.trim().length>=2)&&<div style={{maxHeight:220,overflowY:"auto",background:"var(--arcd-surface-page)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-1)"}}>
+      {((form.referenciaId&&(loading||aviso||resultados.length>0||busca.trim().length>=2))||catalogoBusca.length>0)&&<div style={{maxHeight:220,overflowY:"auto",background:"var(--arcd-surface-page)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-1)"}}>
         {loading&&<p className="purchase-request-hint" role="status">Pesquisando na base selecionada...</p>}{aviso&&<div className="purchase-request-search-error" role="alert"><span>{aviso}</span><Btn size="sm" v="ghost" onClick={()=>setTentativaBusca(n=>n+1)}>Tentar novamente</Btn></div>}
+        {catalogoBusca.map(material=><RecordAction type="button" className="purchase-request-result" key={`catalogo-${material.id}`} onClick={()=>{adicionarCatalogo(material);setBusca("");setResultados([]);}} title={material.descricao}><b>CATÁLOGO {material.codigo||""}</b><span>{material.descricao}</span><strong>{Number(material.precoMedio)>0?`${fmt(material.precoMedio)}/`:"Adicionar · "}{material.unidade||"UN"}</strong></RecordAction>)}
         {resultados.map((item,index)=><RecordAction className="purchase-request-result" key={`${item.fonte}-${item.codigo}-${index}`} onClick={()=>addReferencia(item)} title={item.descricao}><b>{item.fonte} {item.codigo}</b><span>{item.descricao}</span><strong>{fmt(precoRef(item))}/{item.unidade}</strong></RecordAction>)}
-        {!loading&&!resultados.length&&!aviso&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",textAlign:"center",padding:"var(--arcd-space-2)"}}>Nenhum insumo encontrado.</p>}
+        {!loading&&!resultados.length&&!aviso&&!catalogoBusca.length&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",textAlign:"center",padding:"var(--arcd-space-2)"}}>Nenhum insumo encontrado.</p>}
       </div>}
     </div>
     </details>
@@ -415,6 +411,12 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
     return()=>{ativo=false;window.clearTimeout(timer);};
   },[buscaRef,form.referenciaId]);
 
+  const catalogoRef=useMemo(()=>buscaRef.trim().length>=2?catalogMatches(materiais,buscaRef).slice(0,12):[],[materiais,buscaRef]);
+  const selecionarCatalogo=material=>{
+    const linha={id:uid(),materialId:material.id,qtd:"",precoUnit:"",qtdRecebida:0,orcItemId:"",orcNivel1Id:"",referenciaId:"",fonteRef:"",codigoRef:"",descricaoRef:"",unidadeRef:"",unidadeCompra:"",fatorConversao:1,precoRef:0,dataBaseRef:"",ufRef:""};
+    setForm(f=>{const pos=(f.itens||[]).findIndex(x=>!x.materialId&&!x.codigoRef);if(pos<0)return{...f,itens:[...(f.itens||[]),linha]};return{...f,itens:f.itens.map((x,i)=>i===pos?{...linha,id:x.id||linha.id}:x)};});
+    setBuscaRef("");setResultadosRef([]);
+  };
   const precoReferenciaResultado=item=>{
     const preferido=baseSelecionada?.desonerado===false?Number(item.precoNao||0):Number(item.precoDes||0);
     return preferido||Number(item.precoDes||0)||Number(item.precoNao||0);
@@ -483,19 +485,24 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
         )}
 
         <div style={{background:"color-mix(in srgb, var(--arcd-action-primary) 3%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 25%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
-          <div><p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)"}}>SELECIONAR INSUMO SINAPI / ORSE</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Escolha a competência usada na comparação e pesquise por código ou descrição. Você pode trocar a base e incluir itens de fontes diferentes no mesmo pedido.</p></div>
+          <div><p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)"}}>PESQUISAR INSUMO DO CATÁLOGO, SINAPI OU ORSE</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Pesquise por código ou descrição: os insumos do seu catálogo aparecem primeiro. Para as bases oficiais, escolha a competência usada na comparação. Você pode trocar a base e incluir itens de fontes diferentes no mesmo pedido.</p></div>
           <Sel label="Base de referência para a pesquisa" value={form.referenciaId||""} onChange={v=>{F("referenciaId")(v);setBuscaRef("");setResultadosRef([]);}}
             options={[{v:"",l:basesReferencia.length?"Selecione a fonte, competência e UF":"Nenhuma base pronta no Supabase"},...basesReferencia.map(base=>({v:base.id,l:`${base.fonte} · ${base.dataBase}${base.uf?` · ${base.uf}`:""}${base.fonte==="SINAPI"?` · ${base.desonerado===false?"NÃO DESONERADA":"DESONERADA"}`:""}`}))]}/>
           <Inp label="Pesquisar insumo" value={buscaRef} onChange={setBuscaRef} placeholder="Ex.: cimento, areia, aço ou código..."/>
           {(buscandoRef||avisoRef||resultadosRef.length>0||buscaRef.trim().length>=2)&&<div style={{maxHeight:235,overflowY:"auto",background:"var(--arcd-surface-page)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-1)"}}>
             {buscandoRef&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",padding:"var(--arcd-space-2)"}}>PESQUISANDO NA BASE...</p>}
             {avisoRef&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-warning-text)",padding:"var(--arcd-space-2)"}}>{avisoRef}</p>}
+            {catalogoRef.map(material=><RecordAction key={`catalogo-${material.id}`} onClick={()=>selecionarCatalogo(material)} layout="row" style={{"--record-columns":"minmax(0, 7rem) minmax(0, 1fr) minmax(0, 7rem)"}}>
+              <b style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-action-primary)"}}>CATÁLOGO {material.codigo||""}</b>
+              <span title={material.descricao} style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{material.descricao}</span>
+              <span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",textAlign:"right",fontWeight:"var(--arcd-font-weight-semibold)"}}>{Number(material.precoMedio)>0?`${fmt(material.precoMedio)}/`:""}{material.unidade||"UN"}</span>
+            </RecordAction>)}
             {resultadosRef.map((item,index)=>{const preco=precoReferenciaResultado(item);return <RecordAction key={`${item.fonte}-${item.codigo}-${index}`} onClick={()=>selecionarReferencia(item)} layout="row" style={{"--record-columns":"minmax(0, 7rem) minmax(0, 1fr) minmax(0, 7rem)"}}>
               <b style={{fontSize:"var(--arcd-type-caption)",color:item.fonte==="ORSE"?"var(--arcd-action-primary)":"var(--arcd-action-primary)"}}>{item.fonte} {item.codigo}</b>
               <span title={item.descricao} style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{item.descricao}</span>
               <span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",textAlign:"right",fontWeight:"var(--arcd-font-weight-semibold)"}}>{fmt(preco)}/{item.unidade}</span>
             </RecordAction>;})}
-            {!buscandoRef&&!resultadosRef.length&&!avisoRef&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",textAlign:"center",padding:"var(--arcd-space-2)"}}>Nenhum insumo encontrado nesta base.</p>}
+            {!buscandoRef&&!resultadosRef.length&&!avisoRef&&!catalogoRef.length&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",textAlign:"center",padding:"var(--arcd-space-2)"}}>{form.referenciaId?"Nenhum insumo encontrado no catálogo nem nesta base.":"Nenhum insumo encontrado no catálogo. Selecione uma base para pesquisar SINAPI ou ORSE."}</p>}
           </div>}
         </div>
 
@@ -673,6 +680,12 @@ function ModalCotacao({ form, setForm, onSave, fornecedores, materiais, linhasOr
   const delP=i=>setForm(f=>({...f,propostas:f.propostas.filter((_,k)=>k!==i)}));
   const addItem=()=>setForm(f=>({...f,itens:[...f.itens,itemVazioCotacao()]}));
   const delItem=i=>setForm(f=>({...f,itens:f.itens.filter((_,k)=>k!==i)}));
+  // Preenche a primeira linha ainda sem insumo; só cria outra quando todas estão ocupadas.
+  const addDoCatalogo=m=>setForm(f=>{
+    const dados={materialId:m.id,unidadeRef:m.unidade||"UN",unidadeCompra:m.unidade||"UN",fatorConversao:1,precoRef:Number(m.precoMedio||0)};
+    const pos=(f.itens||[]).findIndex(x=>!x.materialId);
+    return pos<0?{...f,itens:[...(f.itens||[]),{...itemVazioCotacao(),...dados}]}:{...f,itens:f.itens.map((x,k)=>k===pos?{...x,...dados}:x)};
+  });
   const menorPorItem=Object.fromEntries((form.itens||[]).map(item=>{
     const precos=(form.propostas||[]).map(p=>Number(p.precos?.[item.id]||0)).filter(v=>v>0);
     return [item.id,precos.length?Math.min(...precos):0];
@@ -692,6 +705,8 @@ function ModalCotacao({ form, setForm, onSave, fornecedores, materiais, linhasOr
           <Sel label="Etapa de 1º nível do orçamento" value={form.orcNivel1Id||""} onChange={v=>setForm(f=>({...f,orcNivel1Id:v,itens:f.itens.map(i=>({...i,orcNivel1Id:i.orcNivel1Id||v}))}))} options={[{v:"",l:linhasOrc.length?"Selecione a etapa principal":"Nenhuma etapa disponível"},...linhasOrc.map(l=>({v:l.id,l:`${l.descricao} · ${fmt(l.orcado)}`}))]}/>
         </div>
         <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Escolha ao menos 2 fornecedores e informe o preço unitário de cada um por item. Ainda não tem os preços? Deixe em branco, salve e gere o link para o fornecedor responder; o preço entra no mapa quando você aceitar a resposta. O menor preço de cada linha aparece em verde.</p>
+        <CatalogMaterialSearch materiais={materiais} onPick={addDoCatalogo} title="Adicionar insumo do catálogo"
+          emptyHint="Nenhum insumo encontrado no catálogo. Cadastre-o em Cadastros › Insumos e volte a pesquisar."/>
         {isMobile&&<p>Deslize a tabela para ver os outros fornecedores.</p>}
         <div className="purchase-table-scroll" role="region" aria-label="Propostas por fornecedor" tabIndex={0}
           style={{border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)"}}>
@@ -1125,22 +1140,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
     showToast(f.id ? "Fornecedor atualizado." : "Fornecedor cadastrado.");
   };
 
-  const normalizarChaveMaterial=valor=>maiusculoOrcamento(valor||"").trim().replace(/\s+/g," ");
-  const localizarMaterialSolicitado=(item,lista)=>{
-    const porId=item.materialId&&lista.find(m=>m.id===item.materialId);
-    if(porId)return porId;
-    const codigo=normalizarChaveMaterial(item.codigoRef);
-    const fonte=normalizarChaveMaterial(item.fonteRef||"PRÓPRIO");
-    if(codigo){
-      const porCodigo=lista.find(m=>normalizarChaveMaterial(m.codigo)===codigo&&
-        normalizarChaveMaterial(m.fonteRef||fonte)===fonte);
-      if(porCodigo)return porCodigo;
-    }
-    const descricao=normalizarChaveMaterial(item.descricaoRef);
-    const unidade=normalizarChaveMaterial(item.unidadeRef||"UN");
-    return lista.find(m=>normalizarChaveMaterial(m.descricao)===descricao&&
-      normalizarChaveMaterial(m.unidade||"UN")===unidade);
-  };
+  const localizarMaterialSolicitado=findRequestedMaterial;
 
   const finishRequestSave=(result,f,solicitacaoId,numero,itemCount)=>{
     const uncertain=!result?.ok&&(assistedRequestAttempt.current.command||
@@ -1408,10 +1408,12 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
   const abrirCotacaoDaSolicitacao=(sol,item)=>{
     if(!podeProcessar){showToast("Somente Compras pode iniciar a cotação.","error");return;}
     const origem=item?[item]:(sol.itens||[]);
-    const semInsumo=origem.filter(i=>!(i.materialId&&materiais.some(m=>m.id===i.materialId)));
+    // Item cujo id saiu do catálogo ativo ainda é reconhecido por código ou
+    // descrição + unidade exatos, a mesma regra usada ao salvar a solicitação.
+    const semInsumo=origem.filter(i=>!findRequestedMaterial(i,materiais));
     if(!origem.length||semInsumo.length===origem.length){showToast("O insumo ainda não está vinculado. Edite e salve a solicitação para regularizar.","error");return;}
-    if(semInsumo.length)showToast(`${semInsumo.length} item(ns) sem insumo vinculado ficaram fora da cotação.`,"warn");
-    const itens=origem.filter(i=>!semInsumo.includes(i)).map(i=>{const material=materiais.find(m=>m.id===i.materialId);return{
+    if(semInsumo.length)showToast(`${contar(semInsumo.length,"item sem insumo vinculado ficou","itens sem insumo vinculado ficaram")} fora da cotação.`,"warn");
+    const itens=origem.filter(i=>!semInsumo.includes(i)).map(i=>{const material=findRequestedMaterial(i,materiais);return{
       id:uid(),materialId:material.id,qtd:String(i.quantidade),solicitacaoItemId:i.id||"",
       orcItemId:i.orcItemId||"",orcNivel1Id:i.orcNivel1Id||"",
       unidadeRef:i.unidadeRef||material.unidade||"UN",unidadeCompra:purchaseUnitOf(i),

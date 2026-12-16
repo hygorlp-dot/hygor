@@ -4700,6 +4700,10 @@ O registro documental preserva a classificação, as baixas e o DRE.
 
 ## Aparência, botões e navegação
 
+### Achar em Compras o insumo criado em Cadastros
+
+O insumo cadastrado em Cadastros, em Insumos, fica disponível em Compras assim que o servidor confirma o cadastro. Em Adicionar cotação, use Pesquisar no catálogo, em Adicionar insumo do catálogo: digite parte do nome ou o código e selecione o insumo; ele ocupa a primeira linha de item ainda vazia ou cria uma nova. A lista Insumo de cada linha continua mostrando todos os insumos ativos. Em Nova solicitação e em Novo pedido, a pesquisa de insumos também mostra primeiro os insumos do seu catálogo, marcados como CATÁLOGO, mesmo sem base de referência selecionada; SINAPI e ORSE aparecem depois de escolher a base. Ao iniciar a cotação por uma solicitação, o item é reconhecido pelo insumo vinculado ou, se ele não estiver mais ativo, por outro insumo ativo com o mesmo código, ou com a mesma descrição e unidade; itens sem correspondência exata ficam fora, com aviso. Insumos inativos não aparecem na busca.
+
 ### Quando o aparelho de ponto fala com o MARCELL
 
 A batida é enviada na hora em que é registrada. Parado, o aplicativo faz uma verificação a cada hora, de segunda a sexta, das 7h às 18h, para atualizar o cadastro e a Fila do aparelho. Fora desse horário ele só envia ao registrar uma batida, ao voltar a internet ou quando o encarregado usa Sincronização. Por isso, em Ponto eletrônico (app), Aparelhos da obra, o aparelho aparece Online até 75 minutos depois do último contato. À noite e no fim de semana é normal aparecer Sem contato há algumas horas; confira a internet do aparelho se isso continuar em horário de trabalho. Aparelhos com aplicativo antigo continuam verificando a cada 5 minutos até serem atualizados.
