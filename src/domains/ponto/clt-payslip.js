@@ -11,6 +11,9 @@ export const CARUARU_PROFILE = Object.freeze({
   overtimePercent:70, extraordinaryPercent:100, fgtsPercent:8,
   trainingPercent:5, transportPercent:6, unionPercent:2, unionCap:48.14,
 });
+// Decreto 13.173/2026, art. 5º: divisor 210 com 42h semanais e 200 com 40h; prevalece o mais
+// favorável ao empregado. A competência em que o limite muda (dez.) usa o novo divisor no mês inteiro.
+export const legalDivisor = competence => competence >= "2027-12" ? 200 : competence >= "2026-12" ? 210 : 220;
 export const money = value => Math.round(((Number(value)||0)+1e-8)*100)/100;
 const n = value => Number(value)||0;
 export function progressiveInss2026(base) {
@@ -68,11 +71,13 @@ export function calculateCltPayslip(draft) {
   const rows=[];
   const add=(code,label,value,kind="earning",tax=true,reference="")=>{const amount=money(value);if(amount!==0)rows.push({code,label,amount,kind,inss:tax,irrf:tax,fgts:tax,reference});};
   add("001","Salário mensal",n(d.salary)/30*n(d.days),"earning",true,`${d.days}/30 dias`);
-  const hourly=n(d.salary)/Math.max(1,n(r.divisor));
+  // Perfis salvos antes da mudança guardam 220; o limite legal da competência prevalece.
+  const divisor=Math.max(1,Math.min(n(r.divisor),legalDivisor(String(d.competence))));
+  const hourly=n(d.salary)/divisor;
   const he=money(hourly*(1+n(r.overtimePercent)/100)*n(d.overtimeHours));
   const extra=money(hourly*(1+n(r.extraordinaryPercent)/100)*n(d.extraordinaryHours));
-  add("010",`Horas extras ${r.overtimePercent}%`,he,"earning",true,`${d.overtimeHours} h`);
-  add("011",`Horas extras ${r.extraordinaryPercent}%`,extra,"earning",true,`${d.extraordinaryHours} h`);
+  add("010",`Horas extras ${r.overtimePercent}%`,he,"earning",true,`${d.overtimeHours} h · divisor ${divisor}`);
+  add("011",`Horas extras ${r.extraordinaryPercent}%`,extra,"earning",true,`${d.extraordinaryHours} h · divisor ${divisor}`);
   if(he+extra>0&&!(n(d.dsrWorkingDays)>0))errors.push("Informe os dias úteis para calcular o DSR das horas extras.");
   add("012","DSR sobre horas extras",(he+extra)/Math.max(1,n(d.dsrWorkingDays))*n(d.dsrRestDays),"earning",true,`${d.dsrRestDays} repousos / ${d.dsrWorkingDays} dias úteis`);
   if(d.trainingEligible)add("020","Incentivo à formação (CCT, cl. 14)",n(r.professionalFloor)*n(r.trainingPercent)/100);

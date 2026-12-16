@@ -26,6 +26,16 @@ describe("holerite CLT mensal · CCT Caruaru",()=>{
     expect(result.rows.find(r=>r.code==="120").amount).toBe(48.14);
     expect(calculateCltPayslip(draft()).rows.some(r=>r.code==="120")).toBe(false);
   });
+  it("usa divisor 220 até novembro de 2026 e 210 a partir de dezembro, mesmo com perfil salvo em 220",()=>{
+    const extras={salary:2640,overtimeHours:10,dsrWorkingDays:25,dsrRestDays:5};
+    const hora=competence=>calculateCltPayslip(draft({...extras,competence,paymentDate:"2026-12-30"})).rows.find(r=>r.code==="010");
+    // 2640/220 = 12,00 → ×1,7 ×10 = 204,00; 2640/210 = 12,5714 → 213,71
+    expect(hora("2026-11")).toMatchObject({amount:204,reference:"10 h · divisor 220"});
+    expect(hora("2026-12")).toMatchObject({amount:213.71,reference:"10 h · divisor 210"});
+    expect(newCltDraft("2026-12").rules.divisor).toBe(220);
+    const menor=draft({...extras,competence:"2026-12"});
+    expect(calculateCltPayslip({...menor,rules:{...menor.rules,divisor:180}}).rows.find(r=>r.code==="010").reference).toBe("10 h · divisor 180");
+  });
   it("não converte diária em salário e bloqueia piso/vigência/ano desconhecido",()=>{
     expect(newCltDraft("2026-09",{dailyRate:150}).salary).toBe("");
     expect(calculateCltPayslip(draft({salary:1000})).errors.join(" ")).toMatch(/piso/);

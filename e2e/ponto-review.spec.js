@@ -9,7 +9,7 @@ test("RH define escala, integra entrada e saída com o intervalo previsto e inte
   await page.goto('/e2e/fixtures/ponto-review.html',{waitUntil:'commit'});
   // Sem escala, não há conferência.
   await expect(page.getByRole('button',{name:'Conferir e integrar',exact:true})).toBeDisabled({timeout:60000});
-  await page.getByRole('button',{name:'Definir escala de 44h'}).click();
+  await page.getByRole('button',{name:'Registrar escala anterior de 44h'}).click();
   await page.getByLabel('Início da vigência').fill('2026-10-01');
   await page.getByRole('button',{name:'Salvar funcionário'}).click();
   await expect(page.getByText('07:00–12:00 / 13:00–17:00',{exact:true})).toBeVisible();
