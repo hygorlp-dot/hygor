@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 15/12/2026.
+Revisão do conteúdo: 16/12/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -4671,6 +4671,10 @@ As evidências e as rubricas ficam no histórico do movimento. Uma alteração p
 O registro documental preserva a classificação, as baixas e o DRE.
 
 ## Aparência, botões e navegação
+
+### Quando o aparelho de ponto fala com o MARCELL
+
+A batida é enviada na hora em que é registrada. Parado, o aplicativo faz uma verificação a cada hora, de segunda a sexta, das 7h às 18h, para atualizar o cadastro e a Fila do aparelho. Fora desse horário ele só envia ao registrar uma batida, ao voltar a internet ou quando o encarregado usa Sincronização. Por isso, em Ponto eletrônico (app), Aparelhos da obra, o aparelho aparece Online até 75 minutos depois do último contato. À noite e no fim de semana é normal aparecer Sem contato há algumas horas; confira a internet do aparelho se isso continuar em horário de trabalho. Aparelhos com aplicativo antigo continuam verificando a cada 5 minutos até serem atualizados.
 
 ### Escala 5x2 de 42 horas e divisor 210 (mudança de 16/12/2026)
 

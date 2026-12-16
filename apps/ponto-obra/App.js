@@ -20,7 +20,7 @@ import * as Network from "expo-network";
 import { abrirArmazem, arquivarBanco } from "./src/dados/armazem-sqlite";
 import { registrarBatida } from "./src/logica/terminal";
 import { verificarModoCaptura } from "./src/logica/captura";
-import { observarReconexao } from "./src/logica/reconexao";
+import { emHorarioComercial, observarReconexao } from "./src/logica/reconexao";
 import { gpsRecente, montarCorpoSincronizacao, rodadaDeSincronizacao } from "./src/logica/sincronizacao";
 import { classificarResposta, mensagemDeErro } from "./src/logica/falhas";
 import { montarDiagnostico } from "./src/logica/diagnostico";
@@ -38,7 +38,7 @@ import TelaPareamento from "./src/telas/TelaPareamento";
 import TelaPonto from "./src/telas/TelaPonto";
 import { Botao, BotaoSecundario, COR, Corpo, ESPACO, EstadoCentral, Mensagem, Tela, Texto } from "./src/ui";
 
-const SINCRONIZAR_A_CADA_MS = 5 * 60_000;
+const SINCRONIZAR_A_CADA_MS = 60 * 60_000;
 const CADASTRO_A_CADA_MS = 5 * 60_000;
 // Nimbus Sans (MARCELL) e fonte numérica embutidas: abrem offline. Se a fonte não
 // carregar, o app segue com a do sistema - nunca fica preso esperando.
@@ -185,7 +185,7 @@ export default function App() {
   useEffect(() => {
     if (!ativo) return undefined;
     sincronizar();
-    const t = setInterval(() => { sincronizar(); }, SINCRONIZAR_A_CADA_MS);
+    const t = setInterval(() => { if (emHorarioComercial()) sincronizar(); }, SINCRONIZAR_A_CADA_MS);
     let assinatura = null, encerrado = false;
     (async () => {
       try {

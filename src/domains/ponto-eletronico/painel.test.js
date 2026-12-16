@@ -32,7 +32,9 @@ describe("painel do ponto eletrônico", () => {
   it("situação do aparelho pela última conexão", () => {
     const agora = Date.parse("2026-10-01T12:00:00Z");
     expect(situacaoAparelho({ status: "ativo", ultimoContatoEm: "2026-10-01T11:50:00Z" }, agora).rotulo).toBe("Online");
-    expect(situacaoAparelho({ status: "ativo", ultimoContatoEm: "2026-10-01T11:20:00Z" }, agora)).toEqual({ rotulo: "Sem contato há 40 min", tom: "atencao" });
+    // Em repouso o app só fala 1 vez por hora: 70 minutos ainda é normal.
+    expect(situacaoAparelho({ status: "ativo", ultimoContatoEm: "2026-10-01T10:50:00Z" }, agora).rotulo).toBe("Online");
+    expect(situacaoAparelho({ status: "ativo", ultimoContatoEm: "2026-09-30T21:00:00Z" }, agora)).toEqual({ rotulo: "Sem contato há 15 h", tom: "atencao" });
     expect(situacaoAparelho({ status: "ativo", ultimoContatoEm: "2026-09-28T12:00:00Z" }, agora)).toEqual({ rotulo: "Sem contato há 3 dias", tom: "critico" });
     expect(situacaoAparelho({ status: "revogado" }, agora).rotulo).toBe("Desativado");
   });
