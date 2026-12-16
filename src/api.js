@@ -1,4 +1,4 @@
-import {activeCompany,companyIsolationActive,setActiveCompany,setCompanyIsolation,REMEMBERED_COMPANY_KEY} from './lib/company-scope.js';
+import {activeCompany,COMPANY_OPTIONS,companyIsolationActive,setActiveCompany,setCompanyIsolation,REMEMBERED_COMPANY_KEY} from './lib/company-scope.js';
 import {parseCompanyFileReference} from './domains/arquivos/company-file-reference.js';
 // ═══════════════════════════════════════════════════════════════════
 // src/api.js — substitui o supabase.js no frontend
@@ -188,7 +188,9 @@ const chamar = async (body) => {
   if(epoch!==sessionEpoch)return sessionChanged();
   registrarTempo(body.action, r, inicioDaChamada);
   if(!json)return respostaInvalida(r);
-  if(json.companyIsolationEnabled&&json.companyId!==body.companyId)return {ok:false,status:409,code:'COMPANY_RESPONSE_MISMATCH',error:'A resposta não pertence à empresa solicitada.'};
+  const discovered=r.status===200&&body.action==="auth-login"&&body.discoverCompany===true&&
+    COMPANY_OPTIONS.some(company=>company.value===json.companyId);
+  if(json.companyIsolationEnabled&&json.companyId!==body.companyId&&!discovered)return {ok:false,status:409,code:'COMPANY_RESPONSE_MISMATCH',error:'A resposta não pertence à empresa solicitada.'};
   const retryAfterHeader=Number(r.headers?.get?.("retry-after")||0);
   return {
     status:r.status,...json,
@@ -384,11 +386,12 @@ export const entrarComPin = async (identificador, pin) => {
 };
 
 export const entrarComEmail = async (email,password,{rememberMe=false}={}) => {
-  const r=await chamar({action:"auth-login",email,password,rememberMe});
+  const r=await chamar({action:"auth-login",email,password,rememberMe,discoverCompany:true});
   if(r.status!==200)return{ok:false,erro:r.error||"E-mail ou senha inválidos."};
   if(!r.data||!r.usuario?.id||!r.accessToken){
     return{ok:false,erro:"O servidor devolveu uma resposta de autenticação inválida. Tente novamente."};
   }
+  if(r.companyIsolationEnabled)setActiveCompany(r.companyId);
   setCompanyIsolation(r.companyIsolationEnabled);
   if(!r.remembered)limparLembrete();
   abrirSessaoEmail(r.usuario.id,r.accessToken,r.refreshToken,r.remembered===true);
