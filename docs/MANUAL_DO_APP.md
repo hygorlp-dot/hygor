@@ -4700,6 +4700,10 @@ O registro documental preserva a classificação, as baixas e o DRE.
 
 ## Aparência, botões e navegação
 
+### Entrar no ERP com e-mail
+
+Abra o endereço principal do ERP. Preencha E-mail corporativo e Senha e use Acessar central MARCELL. Depois de validar a senha, o ERP abre a empresa em que seu cadastro está ativo. Se você tiver acesso às duas empresas, o ERP usa a empresa já selecionada. Confira a empresa indicada no cabeçalho. Se não conseguir entrar, informe a mensagem exibida ao administrador da sua empresa.
+
 ### Quando o aparelho de ponto fala com o MARCELL
 
 A batida é enviada na hora em que é registrada. Parado, o aplicativo faz uma verificação a cada hora, de segunda a sexta, das 7h às 18h, para atualizar o cadastro e a Fila do aparelho. Fora desse horário ele só envia ao registrar uma batida, ao voltar a internet ou quando o encarregado usa Sincronização. Por isso, em Ponto eletrônico (app), Aparelhos da obra, o aparelho aparece Online até 75 minutos depois do último contato. À noite e no fim de semana é normal aparecer Sem contato há algumas horas; confira a internet do aparelho se isso continuar em horário de trabalho. Aparelhos com aplicativo antigo continuam verificando a cada 5 minutos até serem atualizados.

@@ -30,8 +30,9 @@ describe("consulta pessoal sem cadastro do ERP",()=>{
       vi.useFakeTimers();
       await act(async()=>button('Baixar PDF · NSR 1').click());
       expect(JSON.parse(fetch.mock.calls[1][1].body)).toMatchObject({operacao:'baixar',eventId:'e1'});
-      // O SHA-256 (WebCrypto) termina fora do act: espera o desfecho em vez de conferir na hora.
-      const aguardar=condicao=>act(async()=>{await vi.waitFor(condicao,{timeout:5000});});
+      // O SHA-256 (WebCrypto) termina fora do act. Esperar dentro de um act só aplica a
+      // atualização da tela no fim dele; por isso cada tentativa aplica as pendentes e confere.
+      const aguardar=condicao=>vi.waitFor(async()=>{await act(async()=>{});condicao();},{timeout:5000});
       if(caso==='valido'){
         await aguardar(()=>expect(click).toHaveBeenCalledTimes(1));
         expect(createObjectURL).toHaveBeenCalledTimes(1);expect(click).toHaveBeenCalledTimes(1);

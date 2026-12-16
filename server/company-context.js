@@ -48,9 +48,13 @@ export function withCompanyContext(handler,{readiness=true}={}){
           assertCompanyProjectScope(req.query,certificate.projectCompanies,companyId);
         }
         const json=res.json.bind(res);
-        if(isolationEnabled())res.json=body=>json(body&&typeof body==='object'?{...body,companyId,companyIsolationEnabled:true,
-          ...(body.usuario?.role==='admin'?{companies:COMPANIES}:{}),
-        }:body);
+        if(isolationEnabled())res.json=body=>{
+          const responseCompany=context.getStore()?.companyId||companyId;
+          res.setHeader('X-MRC-Company',responseCompany);
+          return json(body&&typeof body==='object'?{...body,companyId:responseCompany,companyIsolationEnabled:true,
+            ...(body.usuario?.role==='admin'?{companies:COMPANIES}:{}),
+          }:body);
+        };
         return handler(req,res);
       });
     }catch(error){
