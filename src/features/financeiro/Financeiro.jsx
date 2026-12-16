@@ -106,7 +106,10 @@ function CentralFiscal({data,update,showToast,currentUser,obraIdFiltro="all",onO
     // Vindo de "Lançar nota deste pedido" (Compras): a ficha abre com obra, pedido e fornecedor.
     const pedidoInicial=pedidoInicialId?(data.pedidos||[]).find(p=>String(p.id)===String(pedidoInicialId)):null;
     setSugestoesNota([]);
-    setForm(pedidoInicial?{...novaNotaFiscal(),obraId:pedidoInicial.obraId||"",pedidoId:pedidoInicial.id,...fornecedorDoPedidoParaNota({},pedidoInicial,data.fornecedores)}:novaNotaFiscal());
+    const ref=pedidoInicial?.notaParaConferencia;
+    const fiscal=ref?{numero:ref.numero,serie:ref.serie,emissao:ref.emissao,vencimento:ref.vencimento,
+      valorBruto:String(ref.valorBruto),valorLiquido:String(ref.valorBruto),categoria:"material"}:{};
+    setForm(pedidoInicial?{...novaNotaFiscal(),...fiscal,obraId:pedidoInicial.obraId||"",pedidoId:pedidoInicial.id,...fornecedorDoPedidoParaNota({},pedidoInicial,data.fornecedores)}:novaNotaFiscal());
     onCadastroAberto?.();
   },[abrirCadastro,onCadastroAberto]);
   const F=k=>v=>setForm(f=>({...f,[k]:v}));const totalRet=f=>Object.values(f.retencoes||{}).reduce((s,v)=>s+Number(v||0),0);const pedido=form?(data.pedidos||[]).find(p=>p.id===form.pedidoId):null;

@@ -115,6 +115,7 @@ import { validateEngineeringScope } from "./engineering-project-policy.js";
 const operationalCommandObraId=(data={},command={})=>{
   if(COST_CONTROL_COMMAND_TYPES.has(command.type))return costControlWorkId(data,command);
   const payload=command?.payload||{};
+  if(command.type===OPERATIONAL_COMMAND.COMPLETED_PURCHASE_RECORDED)return String(payload.obraId||'');
   if(PATRIMONY_COMMAND_TYPES.has(command?.type))return "";
   if(EQUIPMENT_COMMAND_TYPES.has(command?.type))return equipmentCommandObraId(data,command);
   if(CLIENT_MEASUREMENT_COMMAND_TYPES.has(command?.type))return clientMeasurementCommandObraId(data,command);
@@ -164,6 +165,18 @@ const operationalCommandObraId=(data={},command={})=>{
 export const validateOperationalCommandScope=({user={},data={},command={}}={})=>{
   const payload=command.payload;
   const profile=data.usuarios?.find(item=>item.id===user.id)||user;
+  if(command.type===OPERATIONAL_COMMAND.COMPLETED_PURCHASE_RECORDED){
+    const work=String(payload?.obraId||'');
+    if(!['admin','compras'].includes(user.role)||user.active===false||profile.active===false||
+      !podeAcessarAba(user,'cmp')||!work||!(data.obras||[]).some(item=>item.id===work)||
+      (user.obraId&&user.obraId!==work))return {ok:false,error:'Sem acesso para registrar compras nesta obra.'};
+    if(payload.pagamento&&(isD4Restricted(profile,D4_ACTION.REGISTER_PAYMENT)||
+      !canRecordPayable(user,user.role==='admin'?'nota':'pedido',work)||
+      (payload.pagamento.transacaoId&&(!podeAcessarAba(user,'conc')||user.obraId)))){
+      return {ok:false,error:'Seu perfil não pode registrar esta baixa ou vincular o extrato.'};
+    }
+    return {ok:true,obraId:work,scope:'work'};
+  }
   if(command.type===OPERATIONAL_COMMAND.MOVEMENT_DOCUMENT_REGISTERED){
     const transaction=movementDocumentTransaction(data,payload?.transactionId);
     const allowed=canReadMovementDocument({...user,d4ActionRestrictions:profile.d4ActionRestrictions},payload?.kind)&&canDocumentMovement(transaction);

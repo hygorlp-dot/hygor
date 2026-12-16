@@ -106,6 +106,7 @@ export const OPERATIONAL_COMMAND_ROLES = {
   [OPERATIONAL_COMMAND.INVOICE_APPROVED]:["admin","financeiro"],
   [OPERATIONAL_COMMAND.INVOICE_REJECTED]:["admin","financeiro"],
   [OPERATIONAL_COMMAND.PURCHASE_ORDER_SAVED]:["admin","compras"],
+  [OPERATIONAL_COMMAND.COMPLETED_PURCHASE_RECORDED]:["admin","compras"],
   // Qualquer perfil que possa ser aprovador; quem decide é o motor, que só
   // aceita o usuário autenticado se ele estiver entre os elegíveis da etapa.
   [OPERATIONAL_COMMAND.APPROVAL_DECISION_RECORDED]:["admin","compras","financeiro","engenheiro","engenheiro_auditor","rh","diretoria"],

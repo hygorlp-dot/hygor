@@ -101,6 +101,7 @@ import {
 } from "../order-list";
 import { OrderActionMenu } from "./OrderActionMenu";
 import { ModalRecebimento } from "./ReceiptModal";
+const CompletedPurchaseDialog=lazy(()=>import('./CompletedPurchaseDialog.jsx'));
 import { montarRecebimento } from "../receipt";
 import { avaliacoesFornecedores, textoNotaFornecedor } from "../supplier-rating";
 import {
@@ -774,6 +775,8 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
   const [filtroPedidos,setFiltroPedidos]=useSessionState("filtroPedidos",FILTROS_PEDIDOS_VAZIOS);
 
   const [pedModal,  setPedModal]  = useState(null);
+  const [completedOpen,setCompletedOpen]=useState(false);
+  const completedTrigger=useRef(null);
   const [recModal,  setRecModal]  = useState(null);   // recebimento
   const receiptReturn=useRef(null);
   const [cotModal,  setCotModal]  = useState(null);
@@ -879,6 +882,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
   const podeProcessar=canManagePurchases(currentUser?.role);
   // Enviar o pedido e registrar o aceite: mesmos perfis do servidor (C2.5).
   const podeEnviarPedido=["admin","compras"].includes(currentUser?.role);
+  const canRegisterCompleted=podeEnviarPedido&&podeAcessarAba(currentUser,'cmp')&&currentUser.active!==false;
   const solicitacoes=useMemo(()=>(data.solicitacoesCompra||[]).filter(s=>obraIdsMapa.includes(s.obraId))
     .sort((a,b)=>{
       // SLA estourado sobe: solicitacao parada e obra parada.
@@ -2062,6 +2066,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
   const acoesComandos=<div className="purchase-header-actions">
           {aba==="cotacoes"&&<Button variant="secondary" size="icon" aria-label="Voltar à fila" title="Voltar à fila" onClick={()=>irParaArea("fila")}><ArrowLeft aria-hidden="true" size={18}/></Button>}
           <Button onClick={aba==="cotacoes"?abrirNovaCotacao:aba==="pedidos"?abrirNovoPedido:abrirNovaSolicitacao}>{aba==="cotacoes"?"Adicionar cotação":aba==="pedidos"?"Novo pedido":"Nova solicitação"}</Button>
+          {canRegisterCompleted&&aba==="pedidos"&&<Button ref={completedTrigger} variant="secondary" onClick={()=>setCompletedOpen(true)}>Registrar compra já realizada</Button>}
           <OrderActionMenu label="Mais ações de Compras" portal comuns={[
             {id:"analisar",label:"Analisar documento"},
             {id:"piloto",label:"Piloto de conferência"},
@@ -2812,6 +2817,12 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
         setSolModal(null);setObraSel(record.obraId);setEscopoMapa("obra");setAba("solicitacoes");setRegistroFoco(record.id);
       }} save={save} recovering={recoveringBudgetRequest} basesReferencia={basesCompra} obras={obras.filter(o=>!currentUser?.obraId||o.id===currentUser.obraId)} data={data} update={update} showToast={showToast}/>}
       {fornModal && <FornecedorEditorPilot form={fornModal} setForm={setFornModal} onSave={salvarForn}/>}
+      {completedOpen&&canRegisterCompleted&&<Suspense fallback={<LoadingState label="compra"/>}>
+        <CompletedPurchaseDialog data={data} user={currentUser} obras={obraIdFixo?obras.filter(o=>o.id===obraIdFixo):obras}
+          obraId={todasObras&&!obraIdFixo?"":obraAtual} dispatch={dispatchCommand}
+          onClose={()=>{setCompletedOpen(false);completedTrigger.current?.focus();}}
+          onSaved={result=>{setCompletedOpen(false);showToast(currentUser.role==='admin'?'Compra registrada. Confira a nota no Financeiro.':'Pedido registrado. O Financeiro precisa conferir e lançar a nota.');avisarPendencias(result);}}/>
+      </Suspense>}
       {pedModal  && <ModalPedido     form={pedModal}  setForm={setPedModal}  onSave={salvarPedido}
                                      fornecedores={fornecedores} materiais={materiais}
                                      linhasOrc={niveisUmOrcamento(getPlanningBudget(data,pedModal.obraId).budget)} data={data} basesReferencia={basesCompra} save={save}/>}

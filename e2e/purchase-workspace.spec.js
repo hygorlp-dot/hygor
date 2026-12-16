@@ -73,7 +73,7 @@ async function enter(page,{role="admin",workId,failFirstRequest=false,loseReques
       const result=applyOperationalCommand(state,body.command);
       if(result.ok)state=result.data;
       if(!lostCommand&&result.ok&&(loseRequestReply&&body.command.type===OPERATIONAL_COMMAND.PURCHASE_REQUEST_SAVED||
-        loseQuoteReply&&body.command.type===OPERATIONAL_COMMAND.QUOTE_MAP_DECIDED||losePaymentReply&&body.command.type===OPERATIONAL_COMMAND.PAYABLE_PAYMENT_RECORDED)){
+        loseQuoteReply&&body.command.type===OPERATIONAL_COMMAND.QUOTE_MAP_DECIDED||losePaymentReply&&[OPERATIONAL_COMMAND.PAYABLE_PAYMENT_RECORDED,OPERATIONAL_COMMAND.COMPLETED_PURCHASE_RECORDED].includes(body.command.type))){
         lostCommand=body.command;return route.abort();
       }
       return route.fulfill({json:{...result,updatedAt:"2026-10-23T15:00:00Z"}});
@@ -95,6 +95,50 @@ const navigate=async(page,name)=>{
   }else await page.getByRole("navigation",{name:"Fluxo de compras"}).getByRole("button",{name:new RegExp(`^${name}`)}).click();
 };
 const selectWork=page=>page.locator(".purchase-context-bar").getByLabel("Obra",{exact:true}).selectOption("a");
+
+for(const width of [390,1440])for(const theme of ['marcell','noite']){
+ test(`Compra já realizada em ${width} · ${theme}`,async({page},info)=>{
+  await page.setViewportSize({width,height:width===390?844:900});
+  await page.addInitScript(value=>localStorage.setItem('arcd-theme',value),theme);
+  const purchasing=theme==='noite',retry=width===390;
+  const app=await enter(page,{role:purchasing?'compras':'admin',losePaymentReply:retry});
+  await navigate(page,'Pedidos');
+  const open=page.getByRole('button',{name:'Registrar compra já realizada',exact:true});
+  await page.screenshot({path:info.outputPath('pedidos.png')});
+  await open.click({timeout:5000});
+  const dialog=page.getByRole('dialog',{name:'Registrar compra já realizada'});
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(open).toBeFocused();
+  await open.click();
+  const field=name=>dialog.getByLabel(name).first();
+  await field('Obra da compra').selectOption('a');
+  await field('Fornecedor').selectOption('central');
+  await field('Data da compra').fill('2026-10-15');
+  await field('Material 1').selectOption('cement');
+  await field('Quantidade').fill('2');
+  await field('Preço unitário').fill('80,25');
+  await field('Entrega dos materiais').selectOption('recebido');
+  await field('Data da entrega').fill('2026-10-17');
+  await field('Número da nota').fill('456');
+  await field('Data de emissão').fill('2026-10-16');
+  await field('Pagamento da compra').selectOption('pago');
+  await field('Data do pagamento').fill('2026-10-18');
+  await expect(dialog.getByText(/160,50/).first()).toBeVisible();
+  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  await page.screenshot({path:info.outputPath('pagamento.png')});
+  const scan=await new AxeBuilder({page}).include('[role="dialog"]').analyze();
+  expect(scan.violations.filter(v=>['critical','serious'].includes(v.impact)).map(v=>v.id)).toEqual([]);
+  await dialog.getByRole('button',{name:'Confirmar compra'}).click();
+  if(retry)await dialog.getByRole('button',{name:'Reenviar registro'}).click();
+  await expect(dialog).toBeHidden();
+  const order=app.state().pedidos.find(o=>o.compraRealizada);
+  expect(order.pagamentos[0].valor).toBe(160.5);
+  expect(app.state().movEstoque.filter(m=>m.pedidoId===order.id)).toHaveLength(1);
+  expect(app.state().notasFiscais.filter(n=>n.pedidoId===order.id)).toHaveLength(purchasing?0:1);
+  expect(app.errors).toEqual([]);
+ });
+}
 
 for(const [width,theme] of [[390,'marcell'],[390,'noite'],[768,'noite'],[1440,'marcell'],[1440,'noite']]){
  test(`C9 acompanha a mesma compra até o extrato e o DRE em ${width}px · ${theme}`,async({page},info)=>{
