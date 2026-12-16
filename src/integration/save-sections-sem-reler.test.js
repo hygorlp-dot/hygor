@@ -149,7 +149,7 @@ describe("/api/data save-sections · reaproveita as linhas já lidas dentro da t
     }));
   });
 
-  // Histórico fiscal do ponto (migration 027): só com a chave ligada o cadastro
+  // Histórico fiscal do ponto (migration 029): só com a chave ligada o cadastro
   // de trabalhadores entra pela função que registra o fato fiscal na mesma
   // transação. Desligada (padrão), o salvamento é o de sempre (teste acima).
   describe("histórico fiscal do ponto", () => {

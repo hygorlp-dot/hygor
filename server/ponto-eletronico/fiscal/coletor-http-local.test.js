@@ -29,7 +29,7 @@ it('SQLite reaberto → HTTP → ARP → RH → AEJ; perda de resposta não dupl
     id: s.estabelecimentoA, nome: 'EMPREGADOR SINTETICO', tipoInscricao: 'cnpj',
     numeroInscricao: '11222333000181', timezone: 'America/Bahia',
   } })).status).toBe(200);
-  await s.pg.exec(lerMigration('027_ponto_historico_fiscal.up.sql'));
+  await s.pg.exec(lerMigration('029_ponto_historico_fiscal.up.sql'));
   await s.sql('select ponto_fiscal_ativar($1,$2::jsonb,$3::jsonb)', [EMPRESA,
     JSON.stringify({ id: 'rh-sintetico', cpf: '12345678909' }), JSON.stringify(dados.employees)]);
   const config = {

@@ -1,6 +1,6 @@
 // @vitest-environment node
 //
-// Migration 027 sobre Postgres real (PGlite): a reversão (.down) e o caminho de
+// Migration 029 sobre Postgres real (PGlite): a reversão (.down) e o caminho de
 // salvamento idempotente (024) com o cadastro fiscal na mesma transação.
 import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
 import { novoPglite, lerMigration } from "../banco-pglite.test-helper.js";
@@ -21,28 +21,28 @@ beforeEach(async () => {
   db = await novoPglite();
   await q("insert into ponto_estabelecimentos(company_id,id,nome,tipo_inscricao,numero_inscricao,criado_por) values($1,$2,'EMPRESA SINTETICA','cnpj','11222333000181','rh')", [C, E]);
   await q("insert into ponto_estabelecimento_obras(company_id,obra_id,estabelecimento_id,vinculado_por) values($1,'obra-sintetica',$2,'rh')", [C, E]);
-  await db.exec(lerMigration("027_ponto_historico_fiscal.up.sql"));
+  await db.exec(lerMigration("029_ponto_historico_fiscal.up.sql"));
 });
 afterEach(async () => { await db?.close(); });
 
-describe("migration 027: reversão", () => {
+describe("migration 029: reversão", () => {
   it("instalada e nunca ativada: a reversão remove tudo o que a subida criou e a 017 segue funcionando", async () => {
     expect(await objetos027()).toEqual({ tabelas: 9, funcoes: 17, gatilhos: 3 });
     const contadorAntes = await q("select * from ponto_arp_contadores");
-    await db.exec(lerMigration("027_ponto_historico_fiscal.down.sql"));
+    await db.exec(lerMigration("029_ponto_historico_fiscal.down.sql"));
     expect(await objetos027()).toEqual({ tabelas: 0, funcoes: 0, gatilhos: 0 });
     // Nada da ARP foi tocado e o estabelecimento continua editável sem o gatilho.
     expect(await q("select * from ponto_arp_contadores")).toEqual(contadorAntes);
     await q("update ponto_estabelecimentos set nome='EMPRESA SINTETICA 2' where company_id=$1 and id=$2", [C, E]);
     expect((await q("select count(*)::int n from pg_proc where proname='ponto_arp_registrar'"))[0].n).toBe(1);
     // Subir de novo depois de reverter funciona (idempotência nos dois sentidos).
-    await db.exec(lerMigration("027_ponto_historico_fiscal.up.sql"));
+    await db.exec(lerMigration("029_ponto_historico_fiscal.up.sql"));
     expect(await objetos027()).toEqual({ tabelas: 9, funcoes: 17, gatilhos: 3 });
   });
 
   it("empresa ativada: a reversão é recusada e nada é removido", async () => {
     await q("select ponto_fiscal_ativar($1,$2::jsonb,'[]'::jsonb)", [C, JSON.stringify(ator)]);
-    await expect(db.exec(lerMigration("027_ponto_historico_fiscal.down.sql"))).rejects.toThrow(/REVERSAO_RECUSADA/);
+    await expect(db.exec(lerMigration("029_ponto_historico_fiscal.down.sql"))).rejects.toThrow(/REVERSAO_RECUSADA/);
     expect(await objetos027()).toEqual({ tabelas: 9, funcoes: 17, gatilhos: 3 });
   });
 
@@ -50,12 +50,12 @@ describe("migration 027: reversão", () => {
     await q("select ponto_fiscal_ativar($1,$2::jsonb,'[]'::jsonb)", [C, JSON.stringify(ator)]);
     await q("select ponto_fiscal_sincronizar_cadastro($1,$2::jsonb,$3::jsonb)", [C, JSON.stringify(ator), JSON.stringify([empregado()])]);
     expect((await q("select count(*)::int n from ponto_fiscal_administrativos"))[0].n).toBeGreaterThan(0);
-    await expect(db.exec(lerMigration("027_ponto_historico_fiscal.down.sql"))).rejects.toThrow(/REVERSAO_RECUSADA/);
+    await expect(db.exec(lerMigration("029_ponto_historico_fiscal.down.sql"))).rejects.toThrow(/REVERSAO_RECUSADA/);
     expect((await q("select count(*)::int n from ponto_fiscal_administrativos"))[0].n).toBeGreaterThan(0);
   });
 });
 
-describe("migration 027: salvamento idempotente com cadastro fiscal", () => {
+describe("migration 029: salvamento idempotente com cadastro fiscal", () => {
   const salvar = (lista, { operacao = "op-1", hash = "h1", esperado = "2026-11-06T00:00:00Z", atorFiscal = ator } = {}) => q(
     `select * from ponto_save_legacy_operation_with_audit($1,'core',$2,'{"employees":[]}','rh','RH',
        '55555555-5555-4555-8555-555555555555','teste','{}','{}','save',$3,$4,$5::jsonb,$6::jsonb)`,

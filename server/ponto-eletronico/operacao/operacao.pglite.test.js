@@ -25,7 +25,7 @@ beforeEach(async()=>{
  await q("insert into ponto_estabelecimento_obras(company_id,obra_id,estabelecimento_id,vinculado_por) values($1,'obra-sintetica',$2,'rh')",[C,E]);
  await q("insert into ponto_dispositivos(company_id,id,obra_id,nome,token_hash,criado_por) values($1,$2,'obra-sintetica','SINTETICO',$3,'rh')",[C,D,'a'.repeat(64)]);
  await q('select * from ponto_arp_registrar($1,$2,$3::jsonb,$4::jsonb)',[C,D,JSON.stringify([fix.eventos[0].payload]),JSON.stringify({serverTime:'2026-11-04T20:10:00Z'})]);
- await pg.exec(lerMigration('027_ponto_historico_fiscal.up.sql'));
+ await pg.exec(lerMigration('029_ponto_historico_fiscal.up.sql'));
  await q("select ponto_fiscal_ativar($1,$2::jsonb,'[]'::jsonb)",[C,JSON.stringify(ator)]);
 });
 afterEach(async()=>{await pg?.close();});

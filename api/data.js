@@ -310,9 +310,9 @@ const loadCompanyWorkspace = createCompanyWorkspaceLoader({ anexarCustosArquivad
 // novo, sem necessidade (achado de 21/08/2026: era a causa real de
 // EMPLOYEE_SAVED levando ~25s mesmo depois da separação de linhas).
 /** @returns {Promise<import("../server/legacy-save-contract.js").AuditedSaveReceipt>} */
-// Histórico fiscal do ponto (migration 027): o cadastro de trabalhadores gravado
+// Histórico fiscal do ponto (migration 029): o cadastro de trabalhadores gravado
 // pela ERP gera os registros administrativos na MESMA transação do salvamento.
-// Desligado por padrão: só ligar (PONTO_HISTORICO_FISCAL=1) depois de a 027
+// Desligado por padrão: só ligar (PONTO_HISTORICO_FISCAL=1) depois de a 029
 // estar aplicada e conferida; antes disso as funções não existem e todo
 // salvamento com funcionários falharia. Ligado, continua sem efeito para a
 // empresa que não ativou o histórico (ponto_fiscal_ativacoes).
@@ -324,7 +324,7 @@ const salvarComAuditoria = async ({ key=KEY, expectedUpdatedAt, value, rowVersio
   const correlationId=saveOperation?.correlationId||crypto.randomUUID();
   const valorPersistido=key===KEY?coreFieldsOnly(value,rowVersions,keepDomain):value;
   const cadastroFiscal=historicoFiscalLigado()?empregadosFiscais(valorPersistido):null;
-  // Com cadastro fiscal, entra pela função da 027 equivalente; as duas preservam
+  // Com cadastro fiscal, entra pela função da 029 equivalente; as duas preservam
   // o comportamento da original (idempotência inclusive) e só acrescentam o registro.
   const rpc=saveOperation
     ?(cadastroFiscal?"ponto_save_legacy_operation_with_audit":"save_legacy_operation_with_audit")

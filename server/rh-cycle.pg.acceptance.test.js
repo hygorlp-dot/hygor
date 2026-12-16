@@ -111,7 +111,7 @@ beforeAll(async()=>{
   '002_financial_transactional_projection.up.sql','003_accounting_period_enforcement.up.sql','004_financial_events_projection_conflict.up.sql',
   '008_skip_dre_snapshot_sync_on_write.up.sql','021_financial_reversal_status_integrity.up.sql',
   '20261023144434_api_reconciliation_integrity.up.sql','20261023154632_dre_cash_allocations.up.sql','022_closed_period_legacy_source_guard.up.sql',
-  '016_create_ponto_eletronico.up.sql','017_ponto_arp_estabelecimento_nsr.up.sql','018_ponto_apropriacoes.up.sql','027_ponto_historico_fiscal.up.sql',
+  '016_create_ponto_eletronico.up.sql','017_ponto_arp_estabelecimento_nsr.up.sql','018_ponto_apropriacoes.up.sql','029_ponto_historico_fiscal.up.sql',
   '20260726_auth_rate_limit.sql','20260727_auth_rate_limit_success.sql']){
   try{await transport.sql.unsafe(fs.readFileSync(path.resolve('migrations',name),'utf8'));}
   catch(error){throw new Error(`Migration ${name}: ${error.message}`);}

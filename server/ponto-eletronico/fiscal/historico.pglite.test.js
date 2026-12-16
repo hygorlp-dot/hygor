@@ -24,7 +24,7 @@ beforeEach(async()=>{
  await q("insert into ponto_estabelecimento_obras(company_id,obra_id,estabelecimento_id,vinculado_por) values($1,'obra-sintetica',$2,'rh')",[C,E]);
  await q("insert into ponto_dispositivos(company_id,id,obra_id,nome,token_hash,criado_por) values($1,$2,'obra-sintetica','APARELHO',$3,'rh')",[C,D,'a'.repeat(64)]);
  await ponto(fixture.eventos[0].payload);
- await db.exec(lerMigration("027_ponto_historico_fiscal.up.sql"));
+ await db.exec(lerMigration("029_ponto_historico_fiscal.up.sql"));
  await q("select ponto_fiscal_ativar($1,$2::jsonb,'[]'::jsonb)",[C,JSON.stringify(ator)]);
 });
 afterEach(async()=>{await db?.close();});
@@ -118,7 +118,7 @@ describe("historico fiscal automatico: transicao preservada",()=>{
  });
  it("reaplicar migration nao recria transicao nem renumera administrativos",async()=>{
   await sync([empregado()]);const antes=await admins();
-  await db.exec(lerMigration('027_ponto_historico_fiscal.up.sql'));expect(await admins()).toEqual(antes);
+  await db.exec(lerMigration('029_ponto_historico_fiscal.up.sql'));expect(await admins()).toEqual(antes);
  });
  it("mudancas observadas de servico sao automaticas e deduplicadas",async()=>{
   const estado = (v,k) => q("select * from ponto_fiscal_disponibilidade($1,$2,$3,$4::jsonb,$5)",[C,E,v,JSON.stringify(ator),k]);

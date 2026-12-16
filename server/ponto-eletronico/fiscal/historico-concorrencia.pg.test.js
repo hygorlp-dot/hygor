@@ -20,7 +20,7 @@ describe.skipIf(!url)('historico fiscal PostgreSQL isolado: concorrencia',()=>{
   const u=new URL(url);if(!['127.0.0.1','localhost'].includes(u.hostname)||u.pathname!='/k110_isolado')throw Error('BANCO_NAO_ISOLADO');
   sql=postgres(url,{max:8,onnotice:()=>{}});
   await sql.unsafe("do $$ begin if not exists(select 1 from pg_roles where rolname='anon')then create role anon;end if;if not exists(select 1 from pg_roles where rolname='authenticated')then create role authenticated;end if;if not exists(select 1 from pg_roles where rolname='service_role')then create role service_role;end if;end $$;");
-  for(const n of ['016_create_ponto_eletronico.up.sql','017_ponto_arp_estabelecimento_nsr.up.sql','027_ponto_historico_fiscal.up.sql'])await sql.unsafe(migration(n));
+  for(const n of ['016_create_ponto_eletronico.up.sql','017_ponto_arp_estabelecimento_nsr.up.sql','029_ponto_historico_fiscal.up.sql'])await sql.unsafe(migration(n));
   await sql`select ponto_fiscal_ativar(${C},${sql.json(ator)}::jsonb,'[]'::jsonb)`;
   await sql`insert into ponto_estabelecimentos(company_id,id,nome,criado_por)values(${C},${E},'EMPRESA SINTETICA','rh')`;
   await sql`insert into ponto_estabelecimento_obras values(${C},'obra',${E},'rh',now())`;

@@ -1,4 +1,4 @@
--- Reversão da 027 (PONTO-004). Só roda com o histórico fiscal VAZIO: registro
+-- Reversão da 029 (PONTO-004). Só roda com o histórico fiscal VAZIO: registro
 -- administrativo já gravado consumiu NSR do estabelecimento, e apagá-lo abriria
 -- lacuna na sequência fiscal. Nesse caso a reversão é recusada, de propósito.
 -- Não toca em nada da 016/017/018: batidas, NSRs, hashes e contadores ficam como estão.
@@ -6,7 +6,7 @@ do $$
 begin
   if to_regclass('public.ponto_fiscal_administrativos') is not null
      and exists(select 1 from public.ponto_fiscal_administrativos) then
-    raise exception 'REVERSAO_RECUSADA: ha registros administrativos fiscais com NSR. A 027 nao pode ser revertida.';
+    raise exception 'REVERSAO_RECUSADA: ha registros administrativos fiscais com NSR. A 029 nao pode ser revertida.';
   end if;
   if to_regclass('public.ponto_fiscal_ativacoes') is not null
      and exists(select 1 from public.ponto_fiscal_ativacoes) then

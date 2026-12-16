@@ -1,4 +1,4 @@
--- 027 (PONTO-004): histórico fiscal administrativo do ponto (registros tipo 2, 4, 5 e 6),
+-- 029 (PONTO-004): histórico fiscal administrativo do ponto (registros tipo 2, 4, 5 e 6),
 -- transição por estabelecimento, relógio operacional auditável e ingresso operacional da ARP.
 -- Origem: linha REP-P (commit 927c2fab e seguintes), trazida para a main em 15/12/2026.
 -- INSTALAR NÃO ATIVA: nada é gravado enquanto a empresa não constar em ponto_fiscal_ativacoes

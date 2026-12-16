@@ -5,7 +5,7 @@
 //   016 (PONTO-001): aparelhos, marcações legadas (formato 1), biometria;
 //   017 (PONTO-002): estabelecimento fiscal, ARP e NSR por estabelecimento;
 //   018 (PONTO-003): apropriação da jornada por obra (fora da ARP);
-//   027 (PONTO-004): histórico fiscal administrativo e relógio operacional.
+//   029 (PONTO-004): histórico fiscal administrativo e relógio operacional.
 //     SÓ é aplicada com PONTO_APLICAR_HISTORICO_FISCAL=1: ela põe gatilhos em
 //     tabelas da ARP e precisa de autorização explícita do responsável. Instalar
 //     não ativa (a escrita depende de ponto_fiscal_ativar por empresa), mas a
@@ -66,9 +66,9 @@ try {
   if (aprop?.tabelas !== 2 || !aprop?.rls_ok || funcoesAprop?.n !== 2 || travasAprop?.n !== 3) {
     throw new Error("ponto-eletronico: a validação da 018 não confirmou as tabelas de apropriação com RLS, as funções e a auditoria imutável.");
   }
-  // 027: opcional e explícita (ver cabeçalho). Idempotente como as demais.
+  // 029: opcional e explícita (ver cabeçalho). Idempotente como as demais.
   if (process.env.PONTO_APLICAR_HISTORICO_FISCAL === "1") {
-    await sql.unsafe(fs.readFileSync(new URL("../migrations/027_ponto_historico_fiscal.up.sql", import.meta.url), "utf8"));
+    await sql.unsafe(fs.readFileSync(new URL("../migrations/029_ponto_historico_fiscal.up.sql", import.meta.url), "utf8"));
     const [historico] = await sql`
       select count(*)::int as tabelas, bool_and(relrowsecurity) as rls_ok from pg_class
        where relnamespace = 'public'::regnamespace and relname in
@@ -82,9 +82,9 @@ try {
          'ponto_save_legacy_operation_with_audit','ponto_operacao_registrar_prova','ponto_operacao_ajustar_relogio','ponto_arp_registrar_operacional')
     `;
     if (historico?.tabelas !== 9 || !historico?.rls_ok || funcoesHistorico?.n !== 11) {
-      throw new Error("ponto-eletronico: a validação da 027 não confirmou as 9 tabelas com RLS e as 11 funções do histórico fiscal. Nenhuma ativação foi solicitada.");
+      throw new Error("ponto-eletronico: a validação da 029 não confirmou as 9 tabelas com RLS e as 11 funções do histórico fiscal. Nenhuma ativação foi solicitada.");
     }
-    process.stdout.write("ponto-eletronico: migration 027 aplicada e conferida. O histórico fiscal continua INATIVO até ponto_fiscal_ativar.\n");
+    process.stdout.write("ponto-eletronico: migration 029 aplicada e conferida. O histórico fiscal continua INATIVO até ponto_fiscal_ativar.\n");
   }
   const [bucket] = await sql`
     select exists (select 1 from information_schema.tables where table_schema='storage' and table_name='buckets') as tem_storage
