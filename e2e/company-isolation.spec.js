@@ -2,6 +2,39 @@ import {test,expect} from '@playwright/test';
 import {data,profile} from '../scripts/fixtures/workflow-priorities-data.mjs';
 import {applyProjectCommand,PROJECT_COMMAND} from '../src/domains/obras/project-commands.js';
 
+test('Engenharia entra na MRC pelo endereço principal',async({page})=>{
+  const user={id:'engenharia-local',nome:'Engenharia',email:'engenharia@example.test',role:'engenheiro_auditor'};
+  const state={...structuredClone(data),usuarios:[user],obras:[{...data.obras[0],name:'Obra exclusiva da MRC'}]};
+  const actions=[];
+  await page.addInitScript(userId=>{
+    sessionStorage.setItem(`marcell:mrc:arcd-section:${userId}`,'obras');
+  },user.id);
+  await page.route('https://**/*',route=>route.abort());
+  await page.route('**/api/**',route=>route.fulfill({json:{ok:true,items:[],presencas:[]}}));
+  await page.route('**/api/data',route=>{
+    const {action,companyId,discoverCompany}=route.request().postDataJSON();
+    actions.push({action,companyId,discoverCompany});
+    if(action==='profiles')return route.fulfill({json:{precisaSetup:false}});
+    if(action==='auth-login'||(['load','auth-refresh'].includes(action)&&companyId==='mrc')){
+      return route.fulfill({json:{companyId:'mrc',companyIsolationEnabled:true,usuario:user,
+        data:state,accessToken:'local-login',refreshToken:'local-refresh'}});
+    }
+    return route.fulfill({json:{companyId,companyIsolationEnabled:true}});
+  });
+  await page.goto('/');
+  await page.getByLabel('E-mail corporativo').fill(user.email);
+  await page.getByLabel('Senha',{exact:true}).fill('senha-de-teste');
+  await page.getByRole('button',{name:'Acessar central MARCELL'}).click();
+  await expect(page.locator('.company-selector')).toContainText('MRC');
+  await expect(page.locator('main')).toContainText('Obra exclusiva da MRC');
+  expect(actions).toContainEqual({action:'auth-login',companyId:'arcd',discoverCompany:true});
+  await page.reload();
+  await expect(page.locator('.company-selector')).toContainText('MRC');
+  // Ao recarregar, a sessão é renovada na empresa descoberta, sem nova descoberta.
+  expect(actions).toContainEqual({action:'auth-refresh',companyId:'mrc',discoverCompany:undefined});
+  expect(actions.filter(item=>item.companyId==='arcd'&&!['auth-login','profiles'].includes(item.action))).toEqual([]);
+});
+
 test('administrador alterna a empresa, obras e navegação sem gravar dados',async({page},testInfo)=>{
   const errors=[],writes=[],calls=[],coverReads=[],directReads=[];
   const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2ioAAAAASUVORK5CYII=','base64');

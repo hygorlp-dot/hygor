@@ -121,11 +121,12 @@ export function createCompanyDataReader({
   // traz só a linha core (suficiente para conferir PIN ou vincular o token a um
   // usuário) e completarLinha() devolve o MESMO resultado de lerLinha(), reaproveitando
   // a core já decodificada. Só quem foi autenticado paga a segunda etapa.
-  const lerNucleo = async () => {
+  const lerNucleo = async ({ compactar = true } = {}) => {
     const { data, error } = await consultarNucleo();
     if (error) throw error;
     if (!data) return { data: null, payload: null, updatedAt: null };
-    return { data, payload: await decodificarNucleo(data), updatedAt: data.updated_at || null };
+    const payload=compactar?await decodificarNucleo(data):decodeAppData(data.value);
+    return { data, payload, updatedAt: data.updated_at || null };
   };
   const completarLinha = async nucleo => {
     if (!nucleo.data) return { payload: null, updatedAt: null, rowVersions: {}, rowVersionsPontoObra: {} };

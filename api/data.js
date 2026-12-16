@@ -1,7 +1,7 @@
 import {handleMovementDocumentFile} from '../server/reconciliation-document-files.js';
 import { authorizeFinancialCommand, authorizeOperationalCommand } from "../server/command-role-policy.js";
 import { resolveOperatorProfile } from "../server/operator-profile.js";
-import {currentCompany, withCompanyContext} from '../server/company-context.js';
+import {assertCompanyReady, COMPANIES, currentCompany, isolationEnabled, runWithCompany, withCompanyContext} from '../server/company-context.js';
 import {syncRentalCounterpartCosts} from '../server/rental-cost-bridge.js';
 import {applyD4ProfileRestrictions,d4ProfileAccess,D4_PROFILE_AUDIT} from '../server/d4-profile-admin.js';
 import {applyBudgetComposition,previewBudgetComposition,retainBudgetCompositionHistory} from '../server/budget-composition-application.js';
@@ -1054,7 +1054,7 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
   const getActions=new Set(["profiles","pedido-aceite-ver","backup-create","backup-verify","ponto-tempo-verificar"]);
   if(req.method&&req.method!=="POST"&&!(req.method==="GET"&&getActions.has(action)))return res.status(405).json({error:"Método não permitido."});
   const managingLoginCookie=action==="auth-forget"||action==="auth-change-password"
-    ||(action==="auth-login"&&typeof req.body?.rememberMe==="boolean")
+    ||(action==="auth-login"&&(typeof req.body?.rememberMe==="boolean"||req.body?.discoverCompany===true))
     ||(action==="auth-refresh"&&req.body?.remembered===true);
   if(managingLoginCookie&&req.headers["sec-fetch-site"]&&req.headers["sec-fetch-site"]!=="same-origin"){
     return res.status(403).json({error:"Use a página de acesso da MARCELL para continuar."});
@@ -1118,27 +1118,55 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
         await rateLimitCentral(authSubject,"failure");
         return res.status(401).json({error:"E-mail ou senha inválidos."});
       }
-      const {payload:p,updatedAt}=await lerLinha();
       // signInWithPassword já devolve um usuário autenticado pelo Supabase.
       // Consultá-lo novamente com getUser adicionava uma viagem de rede inteira
       // ao login sem aumentar a segurança desta mesma requisição.
-      const usuario=encontrarUsuarioAuth(p,auth.user||auth.session.user);
+      const identity=auth.user||auth.session.user;
+      const requested=currentCompany();
+      const registrarSucesso=async()=>{
+        limparFalhas(authSubject);
+        await runWithCompany(requested,()=>rateLimitCentral(authSubject,"success"));
+      };
+      const nucleo=await lerNucleo({compactar:false});
+      const usuario=encontrarUsuarioAuth(nucleo.payload,identity);
+      if(!usuario&&!changingPassword&&req.body?.discoverCompany===true&&isolationEnabled()){
+        const alternate=COMPANIES.find(company=>company.id!==requested).id;
+        return await runWithCompany(alternate,async()=>{
+          // Outra empresa ainda sem separação confirmada equivale a não ter vínculo nela:
+          // a recusa continua igual e não revela o estado da outra empresa.
+          try{await assertCompanyReady(alternate,db);}
+          catch(error){
+            if(error?.code!=='COMPANY_NOT_READY')throw error;
+            return runWithCompany(requested,()=>res.status(403).json({error:"Conta sem vínculo com um operador ativo do ArcD."}));
+          }
+          const candidate=await lerNucleo({compactar:false});
+          const linked=encontrarUsuarioAuth(candidate.payload,identity);
+          if(!linked||(linked.authUserId&&linked.authUserId!==identity?.id)){
+            return runWithCompany(requested,()=>res.status(403).json({error:"Conta sem vínculo com um operador ativo do ArcD."}));
+          }
+          return await concluirLogin(candidate,linked);
+        });
+      }
       if(!usuario)return res.status(403).json({error:"Conta sem vínculo com um operador ativo do ArcD."});
-      limparFalhas(authSubject);
-      await rateLimitCentral(authSubject,"success");
       if(changingPassword){
-        const identity=auth.user||auth.session.user;
+        await registrarSucesso();
         const {error:changeError}=await authDb.auth.admin.updateUserById(identity.id,{password:newPassword});
         if(changeError)return res.status(400).json({error:"Não foi possível salvar a nova senha. Confira os requisitos e tente novamente."});
         await authDb.auth.admin.signOut(auth.session.access_token,"global").catch(()=>{});
         clearRememberedLogin(res);
         return res.status(200).json({ok:true});
       }
-      const completo=await anexarCustosArquivados(p);
-      const remembered=req.body?.rememberMe===true&&writeRememberedLogin(res,rememberedLoginKey,auth.session.refresh_token);
-      if(req.body?.rememberMe===false)clearRememberedLogin(res);
-      return res.status(200).json({data:projectDataForUser(completo,usuario),updatedAt,usuario:publicUser(usuario),accessToken:auth.session.access_token,
-        ...(remembered?{remembered:true}:{refreshToken:auth.session.refresh_token})});
+      return await concluirLogin(nucleo,usuario);
+
+      async function concluirLogin(core,member){
+        await registrarSucesso();
+        const {payload,updatedAt}=await completarLinha(core);
+        const completo=await anexarCustosArquivados(payload);
+        const remembered=req.body?.rememberMe===true&&writeRememberedLogin(res,rememberedLoginKey,auth.session.refresh_token);
+        if(req.body?.rememberMe===false)clearRememberedLogin(res);
+        return res.status(200).json({data:projectDataForUser(completo,member),updatedAt,usuario:publicUser(member),accessToken:auth.session.access_token,
+          ...(remembered?{remembered:true}:{refreshToken:auth.session.refresh_token})});
+      }
     }
 
     if (action === "auth-refresh") {
