@@ -89,5 +89,17 @@ export function legacySaveAuditAction(operation, financial) {
  * @returns {(...reply: SaveReply) => Result}
  */
 export function legacySaveResponder(response) {
-  return (status, body) => response.status(status).json(body);
+  return (status, body) => {
+    // Sem este registro, a recusa de um salvamento só aparecia no navegador
+    // de quem salvou: o motivo não ficava em lugar nenhum para conferência.
+    // Só texto fixo do servidor, código e seções; nunca o conteúdo gravado.
+    if (status >= 400) {
+      const recusa = /** @type {Partial<SaveConflict> & Partial<SaveRejection>} */ (body);
+      console.warn("salvamento recusado", JSON.stringify({
+        status, code: recusa?.code || "", motivo: recusa?.error || recusa?.reason || "",
+        secoes: [...new Set((recusa?.conflicts || []).map(item => item?.section).filter(Boolean))],
+      }));
+    }
+    return response.status(status).json(body);
+  };
 }
