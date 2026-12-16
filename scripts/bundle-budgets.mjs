@@ -126,7 +126,11 @@ export const BUNDLE_BUDGETS = Object.freeze({
   // encurtar os guias recuperaria perto de 1,5 KiB, não o necessário.
   // Aprovado pelo dono em 15/12/2026 até 1.914.880; acréscimo de 7 KiB.
   // Limites por chunk e de mídia permanecem iguais.
-  totalGzipBytes: 1_870 * 1024,
+  // 16/12/2026 (PR #292 com a main): a junção com a escala 5x2 de 42h (#299,
+  // campos da escala e guia de ajuda) mediu 1.915.091 bytes na Vercel, 211
+  // acima do teto; cada lado cabia sozinho. Aprovado pelo dono em 16/12/2026;
+  // acréscimo limitado a 1 KiB. Limites por chunk e de mídia permanecem iguais.
+  totalGzipBytes: 1_871 * 1024,
   genericJavaScriptGzipBytes: 200 * 1024,
   staticMediaTotalBytes: 4 * 1024 * 1024,
   genericStaticMediaBytes: 1 * 1024 * 1024,
