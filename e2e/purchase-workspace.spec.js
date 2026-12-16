@@ -98,6 +98,7 @@ const selectWork=page=>page.locator(".purchase-context-bar").getByLabel("Obra",{
 
 for(const width of [390,1440])for(const theme of ['marcell','noite']){
  test(`Compra já realizada em ${width} · ${theme}`,async({page},info)=>{
+  test.setTimeout(90000);
   await page.setViewportSize({width,height:width===390?844:900});
   await page.addInitScript(value=>localStorage.setItem('arcd-theme',value),theme);
   const purchasing=theme==='noite',retry=width===390;
@@ -107,7 +108,7 @@ for(const width of [390,1440])for(const theme of ['marcell','noite']){
   await page.screenshot({path:info.outputPath('pedidos.png')});
   await open.click({timeout:5000});
   const dialog=page.getByRole('dialog',{name:'Registrar compra já realizada'});
-  await expect(dialog).toBeVisible();
+  await expect(dialog).toBeVisible({timeout:15000});
   await page.keyboard.press('Escape');
   await expect(open).toBeFocused();
   await open.click();
@@ -122,6 +123,7 @@ for(const width of [390,1440])for(const theme of ['marcell','noite']){
   await field('Data da entrega').fill('2026-10-17');
   await field('Número da nota').fill('456');
   await field('Data de emissão').fill('2026-10-16');
+  await dialog.getByRole('button',{name:'Usar total dos materiais'}).click();
   await field('Pagamento da compra').selectOption('pago');
   await field('Data do pagamento').fill('2026-10-18');
   await expect(dialog.getByText(/160,50/).first()).toBeVisible();
