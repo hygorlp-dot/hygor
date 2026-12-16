@@ -27,6 +27,15 @@ export async function capturarSnapshotFiscal({ db, companyId, estabelecimentoId,
   const before = await um(db, "ponto_arp_contadores", companyId, estabelecimentoId);
   const scope = q => q.eq("estabelecimento_id", estabelecimentoId);
   const devicesBefore = await todas(db, "ponto_dispositivos", companyId, scope, "id");
+  let historicoFiscal;
+  try {
+    const administrativos = await todas(db, "ponto_fiscal_administrativos", companyId, scope, "nsr");
+    const transicao = await um(db, "ponto_fiscal_transicoes", companyId, estabelecimentoId);
+    historicoFiscal = { disponivel: true, administrativos, transicao };
+  } catch (error) {
+    if (!/42P01|PGRST205/.test(String(error.code || ""))) throw error;
+    historicoFiscal = { disponivel: false, administrativos: [], transicao: null };
+  }
   const registros = await todas(db, "ponto_arp_registros", companyId, scope, "nsr");
   const eventos = await todas(db, "ponto_eventos", companyId, scope, "event_id");
   const obras = await todas(db, "ponto_estabelecimento_obras", companyId, scope, "obra_id");
@@ -38,5 +47,5 @@ export async function capturarSnapshotFiscal({ db, companyId, estabelecimentoId,
   const deviceTip = d => JSON.stringify(d.map(x => [x.id, x.ultima_sequencia_local, x.ultimo_hash_local, x.ultimo_nsr]));
   const completo = JSON.stringify(before) === JSON.stringify(after) && deviceTip(devicesBefore) === deviceTip(devicesAfter)
     && JSON.stringify(estabelecimento) === JSON.stringify(estabAfter) && JSON.stringify(legados) === JSON.stringify(legacyAfter);
-  return { versao: 1, companyId, estabelecimento, contador: before, dispositivos: devicesBefore, eventos, registros, obras, legados, config, completo };
+  return { versao: 1, companyId, estabelecimento, contador: before, dispositivos: devicesBefore, eventos, registros, obras, legados, config, completo, historicoFiscal };
 }

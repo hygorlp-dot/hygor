@@ -1,26 +1,29 @@
-// Reconhecimento facial no aparelho: foto da câmera → BlazeFace (onde está o
-// rosto e os olhos) → recorte alinhado → MobileFaceNet (vetor de 192).
+// Reconhecimento facial direto no aparelho: foto frontal → BlazeFace → recorte
+// alinhado → FaceNet-512, executados pelo react-native-fast-tflite 3.0.1.
 // A matemática está em src/logica/rosto.js (testada); aqui só a parte que
 // depende do React Native: modelos TFLite, recorte/redução e pixels.
-import { loadTensorflowModel } from "react-native-fast-tflite";
+import { loadTensorflowModel } from "react-native-fast-tflite"; // versão fixada em 3.0.1
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { Asset } from "expo-asset";
 import { File, Paths } from "expo-file-system";
 import * as Crypto from "expo-crypto";
 import UPNG from "upng-js";
 import {
-  BLAZEFACE, MOBILEFACENET, decodificarBlazeFace, giroDaCabeca, luminanciaMedia, normalizarL2, olhosENariz,
+  BLAZEFACE, FACENET512, decodificarBlazeFace, giroDaCabeca, luminanciaMedia, normalizarL2, olhosENariz,
   pixelsParaTensor, recorteParaIdentidade, rostosDistintos,
 } from "../logica/rosto.js";
 import { PARAMETROS_FACIAIS as P } from "../logica/calibracao.js";
 import { fotoDentroDoLimite } from "../logica/foto.js";
+import { carregamentoUnico } from "../logica/carregamento-unico.js";
 
 // SHA-256 dos arquivos de face_detection_tflite (Apache-2.0, ver NOTICE).
 // Modelo trocado = app recusa carregar (o reconhecimento é prova de ponto).
 const MODELOS = {
   detector: { modulo: require("../../assets/modelos/face_detection_front.tflite"), sha256: "3bc182eb9f33925d9e58b5c8d59308a760f4adea8f282370e428c51212c26633" },
-  identidade: { modulo: require("../../assets/modelos/mobilefacenet.tflite"), sha256: "be4bc7cfc53f7bc336d0f28b1ab92535f618c913a422b683210750f6b5354854" },
+  identidade: { modulo: require("../../assets/modelos/facenet_512.tflite"), sha256: "f0dede2fdf5fd10248aad1d85393d2d40e3494464440bd8fccb2c957baa430b7" },
 };
+
+export const MODELO_FACIAL_ATIVO = FACENET512.modelo;
 
 const hex = buffer => Array.from(new Uint8Array(buffer), b => b.toString(16).padStart(2, "0")).join("");
 
@@ -37,9 +40,15 @@ async function carregarConferido({ modulo, sha256 }) {
   return loadTensorflowModel({ url: asset.localUri }, []);
 }
 
+// A mudança de fonte recria a Activity e remonta App no mesmo runtime.
+// Recarregar aqui retinha várias cópias nativas do FaceNet de 47 MB.
+// Cache por modelo evita duplicar também o modelo que já carregou quando
+// o outro falha. A conferência SHA-256 continua obrigatória na primeira carga.
+const obterDetector = carregamentoUnico(() => carregarConferido(MODELOS.detector));
+const obterIdentidade = carregamentoUnico(() => carregarConferido(MODELOS.identidade));
 export async function carregarModelos() {
-  const [detector, identidade] = await Promise.all([carregarConferido(MODELOS.detector), carregarConferido(MODELOS.identidade)]);
-  return { detector, identidade, modelo: MOBILEFACENET.modelo };
+  const [detector, identidade] = await Promise.all([obterDetector(), obterIdentidade()]);
+  return { detector, identidade, modelo: MODELO_FACIAL_ATIVO };
 }
 
 const base64ParaBuffer = b64 => {
@@ -96,8 +105,8 @@ export async function analisarFoto(modelos, foto) {
   };
 
   // 3. Vetor de identidade.
-  const pixelsRosto = await pixelsDoRecorte(foto.uri, recorte, MOBILEFACENET.tamanho);
-  const [saida] = await modelos.identidade.run([pixelsParaTensor(pixelsRosto, MOBILEFACENET.tamanho, MOBILEFACENET.tamanho).buffer]);
+  const pixelsRosto = await pixelsDoRecorte(foto.uri, recorte, FACENET512.tamanho);
+  const [saida] = await modelos.identidade.run([pixelsParaTensor(pixelsRosto, FACENET512.tamanho, FACENET512.tamanho).buffer]);
   return { vetor: normalizarL2(new Float32Array(saida)), giro: giroDaCabeca(rosto), confiancaDeteccao: rosto.score, larguraRosto, luminancia: luminanciaMedia(pixelsRosto) };
 }
 

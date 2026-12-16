@@ -1,0 +1,55 @@
+{
+  "data": "2026-11-10T18:50:46.970947+00:00",
+  "base": "bf442e2e",
+  "estado": "CADASTRO_LOCAL_CORRIGIDO_SEM_INSTALACAO_OPERACIONAL",
+  "empregadora": {
+    "nome": "MARCELL ENGENHARIA LTDA",
+    "cnpj": "69946654000109"
+  },
+  "obras": [
+    "B2-04",
+    "P1-08"
+  ],
+  "cadastrosCorrigidos": 2,
+  "persistenciaAposReabrir": true,
+  "reexecucaoIdempotente": true,
+  "auditoriaLocalEntradas": 2,
+  "snapshotHistoricoSha256": "633075336688b702fe02dd80527e96f07311b78e6014eb783f06fcbaa367b4d8",
+  "eventosNoSnapshotPreservado": 58,
+  "historicoByteABytePreservado": true,
+  "historicoNaoReatribuidoAOutroEmpregador": true,
+  "nsrsGerados": 0,
+  "mteSemRespostaNestaConsulta": true,
+  "cnoCaepf": {
+    "opcionais": true,
+    "fonte": "https://www.gov.br/trabalho-e-emprego/pt-br/assuntos/inspecao-do-trabalho/fiscalizacao-do-trabalho/Perguntas%20e%20Respostas%20REP",
+    "item": 47,
+    "naoConstituemBloqueioIndependente": true,
+    "numerosInventados": false
+  },
+  "validacao": {
+    "jsAprovados": 264,
+    "falhas": 0,
+    "pgNaoExecutadosNestaRodada": 5,
+    "observacaoPg": "Aprovados na rodada anterior do checkpoint bf442e2e; sem alteração de SQL operacional nesta rodada.",
+    "lint": "aprovado",
+    "typecheck": "aprovado",
+    "manual": "sincronizado",
+    "detectorTexto": []
+  },
+  "reproducaoSha256": "646d51dac2a627c204fd64af0dc7569067f0ee13e606767a8fd0e8fd4bdf6204",
+  "cadastroExportadoSha256": "d5b5bad2b56258c8c8ac5b107813aa0df0b8ea4184919a8afdec2dcbf56a6c4c",
+  "relatorioTestesSha256": "421abf95b41a4f144db079d6ba8d56de403d8b9e6bb5122a05d0bf73d7b49d57",
+  "preservacao": {
+    "semPush": true,
+    "semDeploy": true,
+    "semEscritaProducao": true,
+    "semAlterarPagamentos": true,
+    "semAlterarAPKs": true
+  },
+  "limites": [
+    "Base local de preparação, sem geração de documentos oficiais",
+    "Conciliação da identidade fiscal e sequência por CNPJ antes da instalação",
+    "Mantidos os bloqueios históricos, AFD misto, documentação e evidências de operação"
+  ]
+}

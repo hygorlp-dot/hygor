@@ -1,0 +1,156 @@
+{
+  "date": "2026-11-10",
+  "base": "3e7adda818b1dd8ee4d0d1d2e5be48acdf8a1bd5",
+  "branch": "codex/rh-ciclo-postgres-20261110",
+  "syntheticOnly": true,
+  "productionAccess": false,
+  "apkChanges": false,
+  "push": false,
+  "deploy": false,
+  "integratedUniquePassed": 11,
+  "integratedCases": [
+    "API real grava cadastro e auditoria no PostgreSQL; persiste após reconectar",
+    "ARP real → conferência RH → ponto por obra; ocorrência de falta e bloqueio à engenharia",
+    "D01: cancelar desconto de adiantamento já congelado é recusado sem alterar a quinzena",
+    "D01: novo desconto em quinzena fechada é recusado atomicamente",
+    "Financeiro importa banco sintético, liquida e concilia título sem duplicar custo por obra",
+    "adiantamento → quinzena aprovada pelo RH → obrigação rateada idempotente",
+    "batida tardia recusa conferência antiga; RH refaz com motivo e preserva originais",
+    "competência contábil fechada impede ajuste de ponto e adiantamento, preservando o retrato pago",
+    "novo processo após reinício do PostgreSQL recupera cadastro, ponto, folha, pagamento e conciliação",
+    "pagamento conciliado impede reabrir a folha; erro de gravação reverte dados e auditoria",
+    "tardio depois do pagamento não altera título, liquidação, hashes ou NSRs; revisão antiga é recusada"
+  ],
+  "regressionPassed": 120,
+  "quality": {
+    "lint": true,
+    "manualCheck": true,
+    "typecheckConfiguredScope": true,
+    "diffCheck": true
+  },
+  "evidence": {
+    "syntheticOnly": true,
+    "productionAccess": false,
+    "checks": [
+      {
+        "name": "cadastro-http-postgres-reconexao"
+      },
+      {
+        "name": "arp-rh-multiobra-ocorrencia-eventIds-bloqueio-engenharia",
+        "originals": 40,
+        "days": 11,
+        "absence": 1
+      },
+      {
+        "name": "tardio-antes-fechamento-invalida-revisao-preserva-hashes"
+      },
+      {
+        "name": "adiantamento-fechamento-autorizado-rateio-idempotente",
+        "gross": 1200,
+        "advance": 100,
+        "net": 1100,
+        "allocations": [
+          660,
+          440
+        ]
+      },
+      {
+        "name": "D01-adiantamento-fechado-imutavel"
+      },
+      {
+        "name": "D01-criacao-retroativa-bloqueada"
+      },
+      {
+        "name": "financeiro-conciliacao-dre-canonico-sem-custo-duplicado"
+      },
+      {
+        "name": "falha-persistencia-reverte-pagamento-conciliacao-auditoria-retentativa-segura"
+      },
+      {
+        "name": "reabertura-paga-bloqueada-rollback-cadastro-auditoria"
+      },
+      {
+        "name": "tardio-pos-pagamento-sem-reescrita-cadeia-fiscal-integra",
+        "originals": 42,
+        "needsNewRhReview": true
+      },
+      {
+        "name": "competencia-fechada-bloqueia-mutacoes"
+      }
+    ],
+    "final": {
+      "costs": [
+        720,
+        480
+      ],
+      "cash": [
+        660,
+        440
+      ],
+      "payment": 1100,
+      "persistedDreSnapshots": 2,
+      "note": "Folha é obrigação no estado auditado; DRE materializado em financial_events. Não equivale a título nativo em financial_titles."
+    },
+    "originalEventIds": [
+      "531eb2d0-4c0e-4804-8359-1c1bb17983a8",
+      "67d58b33-aaae-4011-a788-e83574f3ee1b",
+      "448beff8-3834-47f1-8af7-9ac7e6ad8c69",
+      "cdb8f9a9-7e89-47bf-b2c8-0a83bda5f730",
+      "60bd60bc-8b3c-4dee-ace5-fe6ba076dae3",
+      "7d3b9ba6-e898-40d3-a31d-480ec41907a5",
+      "9b27de96-cf21-41a6-bc13-669076dd69a4",
+      "fdcf1bfd-53e7-4f25-a4f7-3e39e24e69d7",
+      "e1ee88dc-7026-4db8-911f-0384beb0192d",
+      "3cac5df2-555a-4d6b-8774-6e34c3f11e57",
+      "0d9211fe-3936-478d-9e87-f06ff2aba323",
+      "2f374e6d-c85a-4da2-9f2e-e69efe1ccf1f",
+      "9c83aec6-cb8f-45c6-878e-2cdb2f344d69",
+      "ca5d69f6-6a23-4cd6-89e6-14f6e38f7aed",
+      "acc73d58-e1b5-434e-80ea-595501d98c8c",
+      "c25e2098-583c-45a1-ba75-b39a12ca5e3d",
+      "bc70f190-f76a-4d49-b55a-82353b67be4e",
+      "19559fbf-37ed-4c30-8f79-0b5b2a7c9c8b",
+      "f899d613-79cb-4600-ae58-7a7e8280cd59",
+      "76b21068-a3eb-417b-b55a-b8eb7824a30c",
+      "e72daaf5-79fe-4ef8-b0c8-ced571064fe6",
+      "aaebab72-061c-4c9f-a19d-b2ec2957c29c",
+      "b2c1f4ab-ff15-4266-ab27-d034531484c0",
+      "a4a3cacd-9a89-4504-9162-37e3c0a68aef",
+      "573db36e-4d8b-41d2-b1b9-fe3853801bcd",
+      "a3f6b1c6-f35a-4408-a6c5-6be00696c79e",
+      "a20a8136-da62-40d6-bce9-966d0a2fc461",
+      "a7aa7ef3-6d5a-4fa2-9dbd-60c7d48e77fe",
+      "ea9ec8cd-5ad3-49b4-a07e-9f53e4b90ad7",
+      "f0cf57f5-162f-4862-b6f8-5787130c70e4",
+      "328aca92-28b6-476d-a5a7-1d33cb680dcc",
+      "8fa846a8-1aea-4934-bf12-bafd6aedf76f",
+      "fbcc20f5-7936-4f58-b9e6-b5d54ad3711f",
+      "ffc0bdfe-1ca7-4154-9b65-4af3cd30be5d",
+      "3bf7f3c9-8134-47c3-9ec0-357e8634003d",
+      "04026de8-64b2-4e23-a494-fd72de9be30e",
+      "f9c569ca-0ced-44a6-8efd-24f82b14d6d9",
+      "111347ed-7500-4e2e-a973-dff916ae9853",
+      "771744da-2e24-4ed6-844f-ce9b9f1dda4f",
+      "885ac0b3-d05c-48b1-ab90-f581dc2ed6f1",
+      "549f5346-1ecd-4a70-99cd-5d2d6bc4fbf4",
+      "7ddc2757-cb2b-43d0-b0f3-0b6f714c5fff"
+    ]
+  },
+  "restart": {
+    "container": "marcell-rh-aceite-1794325871080-4753a9",
+    "oldPort": 32784,
+    "newPort": 32785,
+    "newProcess": true,
+    "reseed": false
+  },
+  "container": {
+    "container": "marcell-rh-aceite-1794325871080-4753a9",
+    "stopped": true,
+    "preserved": true
+  },
+  "sha256": {
+    "server/rh-cycle.pg.acceptance.test.js": "8cbd8056890695bea7d04b97ef7a3d91b23f0c80596aaabbb50b9f55f3dafc09",
+    "scripts/testar-rh-postgres-local.mjs": "468d244353c378e361385f398b85422545044e5aaaa63e9ef0b13fbad009bdfe",
+    "src/domains/rh/advance-commands.js": "48d84ce3997dab705bd402e1d2107dfcf6902ad54542a889f2879b12bfa860e9"
+  }
+}

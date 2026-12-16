@@ -1,3 +1,5 @@
+import { lerConfiguracaoOperacao, tratarOperacaoMonitor } from "./operacao/servico.js";
+import { atorFiscal, empregadosFiscais } from "./fiscal/cadastro.js";
 // Ações do app "Ponto de Obra" (REP-P) - despachadas por api/data.js para
 // toda action que começa com "ponto-" (sem criar uma rota nova na Vercel).
 //
@@ -28,7 +30,7 @@ import { LIMITE_FOTO_BYTES } from "../../src/domains/ponto-eletronico/foto.js";
 import { validarEstabelecimento, pendenciasFiscais } from "../../src/domains/ponto-eletronico/estabelecimento.js";
 import { situacaoRepP } from "../../src/domains/ponto-eletronico/rep-p.js";
 import { proporApropriacoes, validarApropriacao } from "../../src/domains/ponto-eletronico/apropriacao.js";
-import { intervaloDoDia } from "../../src/domains/ponto-eletronico/painel.js";
+import { intervaloDoDia, dataLocal } from "../../src/domains/ponto-eletronico/painel.js";
 import { consultarBancoHoras } from "./consulta-banco-horas.js";
 import { consultarDocumentosFiscais } from "./fiscal/endpoint.js";
 import { ErroFiscal } from "./fiscal/campos.js";
@@ -73,6 +75,13 @@ export const limparAparelho = bruto => Object.fromEntries(CAMPOS_APARELHO
   .filter(k => bruto && typeof bruto === "object" && bruto[k] !== undefined && bruto[k] !== null && texto(bruto[k]))
   .map(k => [k, texto(bruto[k]).slice(0, 80)]));
 const limparVersao = v => texto(v).slice(0, 40);
+// Fila que o app informa na sincronização: só contagens, com a hora do servidor.
+const CAMPOS_FILA = ["pendentes", "fotos", "fotosComProblema", "arquivadasSemEnvio"];
+export const limparFila = (bruto, quando) => {
+  if (!bruto || typeof bruto !== "object" || Array.isArray(bruto)) return null;
+  const n = v => (Number.isFinite(Number(v)) ? Math.max(0, Math.min(1_000_000, Math.trunc(Number(v)))) : 0);
+  return { ...Object.fromEntries(CAMPOS_FILA.map(k => [k, n(bruto[k])])), em: quando.toISOString() };
+};
 
 const linhaDispositivo = d => ({
   id: d.id, obraId: d.obra_id, nome: d.nome, status: d.status, appVersao: d.app_versao,
@@ -123,13 +132,20 @@ const caminhoFotoMarcacao = (obraId, marcadoEm, id) => `marcacoes/${obraId}/${St
 // existe para os testes fixarem o relógio do host.
 // verificarHoraNtp: async () => medição (tempo/ntp.js verificarHora), usada
 // pela ação ponto-tempo-verificar.
-export function criarTratadorPonto({ db, company, autenticarUsuario, lerDados, lerDadosPainel = lerDados, integrarJornadas, agora: agoraDoHost, fonteHora, verificarHoraNtp, politicaHora = POLITICA_PADRAO, armazenamentoFotos, lerConfigFiscal = async () => null, servicosAssinatura, lerServicosAssinatura = async () => servicosAssinatura, lerSegredoAutomacao = () => undefined }) {
+export function criarTratadorPonto({ db, company, autenticarUsuario, lerDados, lerDadosPainel = lerDados, integrarJornadas, agora: agoraDoHost, fonteHora, verificarHoraNtp, politicaHora = POLITICA_PADRAO, armazenamentoFotos, lerConfigFiscal = async () => null, servicosAssinatura, lerServicosAssinatura = async () => servicosAssinatura, lerSegredoAutomacao = () => undefined, lerConfigOperacao = () => lerConfiguracaoOperacao(), habilitarRelogioAuditavel = !!process.env.PONTO_OPERACAO_CONFIG_JSON,
+  // limitarTentativas(sujeito, "status" | "failure" | "success") -> { blocked, retry } | null (limitador central da API).
+  // exigirPinNoCadastro: só ligar depois que todos os aparelhos enviarem o PIN (o APK18 não envia).
+  limitarTentativas = async () => null, exigirPinNoCadastro = process.env.PONTO_EXIGIR_PIN_NO_SERVIDOR === "1" }) {
   const fotosPonto = armazenamentoFotos || criarArmazenamentoFotos({ db, company });
   const fonte = fonteHora || criarFonteHora({
     relogioHost: agoraDoHost ? () => agoraDoHost().getTime() : () => Date.now(),
     politica: politicaHora,
+    ...(habilitarRelogioAuditavel ? { lerAjuste: async () => {
+      const {data,error}=await db.from("ponto_operacao_relogios").select("correcao_ms,revisao").eq("company_id",company).maybeSingle();
+      if(error)throw error;return data;
+    } } : {}),
     ultimaVerificacao: async () => {
-      const { data, error } = await db.from("ponto_tempo_verificacoes").select("*").eq("ok", true).order("verificado_em", { ascending: false }).limit(1);
+      const { data, error } = await db.from("ponto_tempo_verificacoes").select("*").eq("ok", true).in("fonte", ["ntp", `monitor_ntp:${company}`]).order("verificado_em", { ascending: false }).limit(1);
       if (error) throw error;
       const v = data?.[0];
       return v ? { ok: true, servidor: v.servidor, verificadoEm: v.verificado_em, offsetMs: Number(v.offset_ms), incertezaMs: v.incerteza_ms === null ? null : Number(v.incerteza_ms) } : null;
@@ -158,7 +174,11 @@ export function criarTratadorPonto({ db, company, autenticarUsuario, lerDados, l
     if (!id) return null;
     const { data: e, error } = await db.from("ponto_estabelecimentos").select("*").eq("company_id", company).eq("id", id).maybeSingle();
     if (error) throw error;
-    return e ? { id: e.id, nome: e.nome, ativo: e.ativo, timezone: e.timezone } : null;
+    if (!e) return null;
+    // O comprovante na tela identifica o empregador. CNPJ é dado público da
+    // empresa; CPF de empregador pessoa física não sai da base (só o nome).
+    const cnpj = e.tipo_inscricao === "cnpj" ? { tipoInscricao: "cnpj", numeroInscricao: e.numero_inscricao || null } : {};
+    return { id: e.id, nome: e.nome, ativo: e.ativo, timezone: e.timezone, ...cnpj };
   };
 
   const doUsuario = async (body, papeis) => {
@@ -289,7 +309,9 @@ export function criarTratadorPonto({ db, company, autenticarUsuario, lerDados, l
         db, companyId: company, usuario, body, tipo: texto(body.tipo),
         config: configFiscal, agora: agora().toISOString(),
         servicosAssinatura: servicosFiscais,
-        dadosPonto: { employees: dados?.employees || [], attendance: dados?.attendance || {} },
+        dadosPonto: { employees: dados?.employees || [], attendance: dados?.attendance || {},
+          attendanceLocks: dados?.attendanceLocks, changeLog: dados?.changeLog, obras: dados?.obras,
+          config: { paymentHolidays: dados?.config?.paymentHolidays } },
       });
     },
 
@@ -431,6 +453,19 @@ export function criarTratadorPonto({ db, company, autenticarUsuario, lerDados, l
         nome: e.nome, tipo_inscricao: e.tipoInscricao, numero_inscricao: e.numeroInscricao,
         cno: e.cno, caepf: e.caepf, cei: e.cei, timezone: e.timezone, ativo: e.ativo,
       };
+      // Rolling upgrade: a 023 habilita o contexto fiscal na mesma transacao.
+      // Esquema anterior continua sem prova de historico e nunca e liberado pela flag antiga.
+      if (e.id) {
+        const { data: existente, error: leitura } = await db.from("ponto_estabelecimentos").select("id").eq("company_id", company).eq("id", e.id).maybeSingle();
+        if (leitura) throw leitura;
+        if (!existente) return erro(404, "Estabelecimento não encontrado.");
+      }
+      const fiscal = await db.rpc("ponto_fiscal_salvar_estabelecimento", {
+        p_company: company, p_id: e.id || crypto.randomUUID(), p_dados: linha,
+        p_ator: { ...atorFiscal(usuario), local: texto((await lerConfigFiscal())?.localPrestacao) },
+      });
+      if (!fiscal.error) return ok({ estabelecimento: linhaEstabelecimento(fiscal.data[0]) });
+      if (!/42883|PGRST202/.test(String(fiscal.error.code || ""))) throw fiscal.error;
       if (e.id) {
         const { data, error } = await db.from("ponto_estabelecimentos")
           .update({ ...linha, atualizado_por: String(usuario.id), atualizado_em: agora().toISOString() })
@@ -461,6 +496,11 @@ export function criarTratadorPonto({ db, company, autenticarUsuario, lerDados, l
       if ((fixos || []).some(d => d.estabelecimento_id && d.estabelecimento_id !== estabId)) {
         return erro(409, "Esta obra já tem aparelho com registros em outro estabelecimento. Pareie os aparelhos de novo antes de trocar.");
       }
+      const historico = await db.rpc("ponto_fiscal_vincular_obra", {
+        p_company: company, p_obra: obraId, p_estab: estabId, p_ator: atorFiscal(usuario),
+      });
+      if (!historico.error) return ok({ obraId, estabelecimentoId: estabId });
+      if (!/42883|PGRST202/.test(String(historico.error.code || ""))) throw historico.error;
       if (!estabId) {
         const { error } = await db.from("ponto_estabelecimento_obras").delete().eq("company_id", company).eq("obra_id", obraId);
         if (error) throw error;
@@ -544,6 +584,41 @@ export function criarTratadorPonto({ db, company, autenticarUsuario, lerDados, l
       return ok({ auditoria: (data || []).map(r => ({ acao: r.acao, antes: r.antes, depois: r.depois, responsavelId: r.responsavel_id, motivo: r.motivo, em: r.em })) });
     },
 
+    async "ponto-operacao-monitor"({ body, headers }) {
+      let config;
+      try { config = await lerConfigOperacao(); } catch { return erro(503, "Monitor operacional sem configuração válida."); }
+      const resultado=await tratarOperacaoMonitor({db,companyId:company,body,headers,config,
+        agoraMs:()=>agora().getTime(),lerServicos:lerServicosAssinatura});
+      if(body.operacao==="ajustar-relogio"&&resultado.status===200)fonte.limparCache();
+      return resultado;
+    },
+
+    async "ponto-historico-fiscal-ativar"({ body }) {
+      const { usuario, falha } = await doUsuario(body, PAPEIS_FISCAL);
+      if (falha) return falha;
+      if (usuario.role !== "admin" || !podeAcessarAba(usuario, "ponto_app") || usuario.obraId) return erro(403, "Ativação restrita ao administrador global.");
+      const dados = await lerDadosPainel();
+      if (!Array.isArray(dados?.employees)) return erro(422, "Cadastro completo de trabalhadores indisponível.");
+      const { data, error } = await db.rpc("ponto_fiscal_ativar", { p_company: company, p_ator: atorFiscal(usuario), p_empregados: empregadosFiscais(dados) });
+      if (error) throw error;
+      return ok({ ativacao: data, envioLiberado: false, preservaHistoricoAnterior: true });
+    },
+
+    async "ponto-historico-fiscal-observar"({ body }) {
+      const { usuario, falha } = await doUsuario(body, PAPEIS_FISCAL);
+      if (falha) return falha;
+      if (usuario.role !== "admin" || usuario.obraId || !podeAcessarAba(usuario, "ponto_app")) return erro(403, "Operação restrita ao administrador do registrador.");
+      if (![4, 6].includes(body.tipoRegistro) || !/^[a-f0-9-]{36}$/i.test(texto(body.estabelecimentoId))
+        || !/^[a-f0-9-]{36}$/i.test(texto(body.operacaoId))) return erro(400, "Observação fiscal inválida.");
+      const { data, error } = await db.rpc("ponto_fiscal_observar", {
+        p_company: company, p_estab: body.estabelecimentoId, p_tipo: body.tipoRegistro,
+        p_dados: body.tipoRegistro === 4 ? { antes: body.antes, depois: body.depois } : { evento: body.evento },
+        p_chave: body.operacaoId, p_ator: atorFiscal(usuario),
+      });
+      if (error) return erro(422, "Não foi possível registrar a observação. Confira os dados e a identificação do responsável.");
+      return ok({ registroFiscal: data });
+    },
+
     // ---------------- fonte de hora ----------------
     async "ponto-tempo-status"({ body }) {
       const { falha } = await doUsuario(body, PAPEIS_CONSULTA);
@@ -578,6 +653,14 @@ export function criarTratadorPonto({ db, company, autenticarUsuario, lerDados, l
       const { dispositivo, falha } = await doAparelho(headers, body);
       if (falha) return falha;
       if (!/^[a-f0-9-]{36}$/i.test(texto(body.desafio))) return erro(400, "Desafio de conexão inválido.");
+      if (dispositivo.estabelecimento_id) {
+        const { error } = await db.rpc("ponto_fiscal_disponibilidade", {
+          p_company: company, p_estab: dispositivo.estabelecimento_id, p_disponivel: true,
+          p_ator: { id: "coletor:" + dispositivo.id }, p_chave: "conexao:" + body.desafio,
+        });
+        // A ausência da migration não altera uma batida nem finge histórico completo.
+        if (error && !/42883|PGRST202/.test(String(error.code || ""))) throw error;
+      }
       return ok({ conectado: true, desafio: body.desafio, dispositivoId: dispositivo.id });
     },
 
@@ -622,7 +705,9 @@ export function criarTratadorPonto({ db, company, autenticarUsuario, lerDados, l
       const obraId = dispositivo.obra_id;
       // Funcionário é GLOBAL: o aparelho recebe TODOS os ativos da empresa, não
       // só os lotados nesta obra - quem muda de obra no dia bate em qualquer uma.
-      const funcionarios = funcionariosAtivos(dados?.employees);
+      const funcionarios = funcionariosAtivos(dados?.employees, dataLocal(agora())).map(f => ({ ...f,
+        lotacaoObraNome: String((dados?.obras || []).find(o => String(o.id) === f.lotacaoObraId)?.name || ""),
+      }));
       const ids = new Set(funcionarios.map(f => f.id));
       // Compatibilidade de motores: APKs novos declaram o motor facial que
       // conseguem usar. APKs antigos não enviam o campo e continuam recebendo
@@ -657,7 +742,13 @@ export function criarTratadorPonto({ db, company, autenticarUsuario, lerDados, l
       const update = { ultimo_contato_em: agora().toISOString() };
       if (limparVersao(body.appVersao)) update.app_versao = limparVersao(body.appVersao);
       if (body.gps && Number.isFinite(Number(body.gps.lat)) && Number.isFinite(Number(body.gps.lng))) update.ultimo_gps = { lat: Number(body.gps.lat), lng: Number(body.gps.lng), precisao: Number(body.gps.precisao) || null, em: agora().toISOString() };
-      if (Object.keys(limparAparelho(body.aparelho)).length) update.aparelho = limparAparelho(body.aparelho);
+      // Identificação e fila vivem no mesmo jsonb: uma não apaga a outra.
+      const identificacao = limparAparelho(body.aparelho), fila = limparFila(body.fila, agora());
+      if (Object.keys(identificacao).length || fila) {
+        const anterior = dispositivo.aparelho || {};
+        const filaFinal = fila || anterior.fila;
+        update.aparelho = { ...(Object.keys(identificacao).length ? identificacao : limparAparelho(anterior)), ...(filaFinal ? { fila: filaFinal } : {}) };
+      }
       const { error: errUp } = await db.from("ponto_dispositivos").update(update).eq("company_id", company).eq("id", dispositivo.id);
       if (errUp) throw errUp;
       const obra = (dados?.obras || []).find(o => String(o.id) === String(obraId));
@@ -751,16 +842,33 @@ export function criarTratadorPonto({ db, company, autenticarUsuario, lerDados, l
       // Qualquer funcionário ATIVO da empresa pode ter o rosto cadastrado em
       // qualquer aparelho (a lotação dele não importa). O RESPONSÁVEL é que
       // precisa estar autorizado na obra deste aparelho (conferido abaixo).
-      const funcionario = funcionariosAtivos(dados?.employees).find(f => f.id === texto(body.employeeId));
+      const funcionario = funcionariosAtivos(dados?.employees, dataLocal(agora())).find(f => f.id === texto(body.employeeId));
       if (!funcionario) return erro(400, "Funcionário não está ativo no cadastro do ARCD.");
       const vetor = Array.isArray(body.vetor) ? body.vetor.map(Number) : [];
       if (vetor.length < 64 || vetor.length > 1024 || vetor.some(v => !Number.isFinite(v))) return erro(400, "Vetor facial inválido.");
       const consentimento = body.consentimento || {};
       if (!texto(consentimento.termoVersao) || !texto(consentimento.aceitoEm)) return erro(400, "Sem o consentimento do funcionário a biometria não pode ser cadastrada (LGPD).");
       const responsavelId = texto(body.responsavelId);
-      const { data: resp, error: errResp } = await db.from("ponto_responsaveis").select("user_id,obras,ativo").eq("company_id", company).eq("user_id", responsavelId).maybeSingle();
+      const { data: resp, error: errResp } = await db.from("ponto_responsaveis").select("user_id,obras,ativo,pin_hash,pin_salt,pin_iteracoes").eq("company_id", company).eq("user_id", responsavelId).maybeSingle();
       if (errResp) throw errResp;
       if (!resp?.ativo || ((resp.obras || []).length && !(resp.obras || []).map(String).includes(String(dispositivo.obra_id)))) return erro(403, "Responsável sem permissão nesta obra.");
+      // O PIN do responsável autoriza o cadastro também aqui, não só no aparelho:
+      // com o token do aparelho em mãos ninguém troca o rosto de outra pessoa sem
+      // ele. PIN enviado é sempre conferido; ausente só passa enquanto houver
+      // aparelho antigo em campo (exigirPinNoCadastro desligado).
+      const pin = texto(body.pinResponsavel).replace(/\D/g, "");
+      if (pin || exigirPinNoCadastro) {
+        const sujeito = `ponto-pin-cadastro|${dispositivo.id}|${responsavelId}`;
+        const limite = await limitarTentativas(sujeito, "status");
+        if (limite?.blocked) return erro(429, "Muitas tentativas de PIN. Aguarde e tente de novo.", { retry: limite.retry });
+        const esperado = Buffer.from(String(resp.pin_hash || ""), "hex");
+        const obtido = pin.length >= 4 && resp.pin_salt ? Buffer.from(hashPin(pin, resp.pin_salt, Number(resp.pin_iteracoes) || PIN_ITERACOES), "hex") : Buffer.alloc(0);
+        if (!esperado.length || obtido.length !== esperado.length || !crypto.timingSafeEqual(obtido, esperado)) {
+          await limitarTentativas(sujeito, "failure");
+          return erro(403, "PIN do responsável incorreto. O cadastro não foi salvo.", { code: "PONTO_PIN_INCORRETO" });
+        }
+        await limitarTentativas(sujeito, "success");
+      }
       const id = crypto.randomUUID();
       const fotos = [];
       for (const [i, bruto] of (Array.isArray(body.fotos) ? body.fotos.slice(0, 5) : []).entries()) {

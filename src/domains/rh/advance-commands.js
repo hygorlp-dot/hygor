@@ -1,5 +1,6 @@
 import { validDate } from "./date-validation.js";
 import { active as financialActive, toCents } from "../financeiro/facts.js";
+import { isDateInClosedPeriod } from "../financeiro/workflows.js";
 
 export const ADVANCE_COMMAND = Object.freeze({
   PAYROLL_ADVANCE_CREATED:"ADIANTAMENTO_FOLHA_CRIADO",
@@ -79,6 +80,21 @@ export function eligiblePayrollAdvancesForDebit(data,employeeId,transaction){
   return (data.advances||[]).filter(item=>active(item)&&String(item.empId)===String(employeeId)&&
     item.date===transaction.data&&toCents(item.amount)===Math.abs(toCents(transaction.valor))&&!paidIds.has(item.id));
 }
+// A dedução é parte da fotografia fechada. Criar ou cancelar o adiantamento
+// não pode reescrever essa fotografia por uma via diferente da folha.
+const lockedAdvanceReason=(data,advance)=>{
+  const installments=Array.isArray(advance.installments)&&advance.installments.length
+    ?advance.installments.filter(active):[{dueDate:advance.date,amount:advance.amount}];
+  const dates=[advance.date,...installments.map(item=>item.dueDate)].filter(validDate);
+  if(dates.some(date=>isDateInClosedPeriod(data,date))){
+    return "O adiantamento ou uma de suas parcelas pertence a período financeiro fechado. Reabra o fechamento antes de alterar.";
+  }
+  const closedTitle=(data.titulosFolha||[]).some(title=>
+    financialActive(title)&&String(title.employeeId)===String(advance.empId)&&
+    validDate(title.periodoInicio)&&validDate(title.periodoFim)&&
+    installments.some(item=>Number(item.amount)>0&&item.dueDate>=title.periodoInicio&&item.dueDate<=title.periodoFim));
+  return closedTitle?"O adiantamento possui desconto em quinzena fechada. Reabra a quinzena antes de alterar.":"";
+};
 
 export const advanceCommandObraId=(data={},command={})=>{
   const employeeId=command.type===ADVANCE_COMMAND.PAYROLL_ADVANCE_CREATED
@@ -114,6 +130,8 @@ export const applyAdvanceCommand=(data={},command={},now=new Date().toISOString(
       status:"ativo",version:1,createdAt:now,createdById:String(command.actorId||""),
       createdBy:String(command.actorName||""),
     };
+    const locked=lockedAdvanceReason(data,record);
+    if(locked)return fail(locked);
     return {ok:true,entityId:id,data:{...data,advances:[...advances,record]}};
   }
   const id=String(command.payload?.advanceId||"");
@@ -127,6 +145,8 @@ export const applyAdvanceCommand=(data={},command={},now=new Date().toISOString(
   if((data.titulosFolha||[]).some(title=>financialActive(title)&&title.adiantamentoIds?.includes(current.id))){
     return fail("O adiantamento foi compensado em um título CLT ativo. Confira o título antes de cancelar.");
   }
+  const locked=lockedAdvanceReason(data,current);
+  if(locked)return fail(locked);
   const reason=String(command.payload?.reason||"").trim();
   if(!reason)return fail("Informe o motivo do cancelamento do adiantamento.");
   const cancelled={

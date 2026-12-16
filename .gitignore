@@ -51,3 +51,10 @@ test-results-*/
 /tmp/ponto-fiscal/
 /tmp/pdfs/
 /scripts/ponto-assinatura/__pycache__/
+
+# Cache local do monitor operacional (sem dados ou configuracoes privadas).
+/scripts/ponto-monitor/__pycache__/
+
+# Artefatos de build e verificação exclusivamente locais.
+/output/build-local/
+/output/validacao-local/

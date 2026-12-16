@@ -20,7 +20,7 @@ export const PARAMETROS_FACIAIS = Object.freeze({
   limiarIouMesmoRosto: 0.3,        // candidatos sobrepostos = mesmo rosto
 
   // Identificação 1:N (MobileFaceNet)
-  limiarReconhecimento: 0.6,       // similaridade mínima do 1º candidato
+  limiarReconhecimento: 0.65,      // FaceNet-512 single-frame: ponto de partida do projeto MIT
   margemSobreSegundo: 0.08,        // 1º precisa passar o 2º por pelo menos isto
 
   // Prova de vida por mudança de pose (ver aviso em docs/calibracao-facial.md:
@@ -32,4 +32,10 @@ export const PARAMETROS_FACIAIS = Object.freeze({
 
   // Cadastro
   capturasCadastro: 3,
+  // Luz do rosto na foto de cadastro (luminância média 0-255 do recorte).
+  // Ponto de partida, NÃO homologado: a câmera mede a cena inteira, e com sol
+  // ou janela atrás da pessoa o rosto sai escuro e vira referência ruim.
+  // Vale só para o cadastro; a batida nunca é recusada por iluminação.
+  luminanciaMinimaCadastro: 60,
+  luminanciaMaximaCadastro: 215,
 });

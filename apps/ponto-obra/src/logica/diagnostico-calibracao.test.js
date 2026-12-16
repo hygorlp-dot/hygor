@@ -43,7 +43,7 @@ describe("diagnóstico do aparelho", () => {
 
   it("versões de release separadas: app, software REP (técnica), versionCode, commit, perfil e data do build", () => {
     const d = Object.fromEntries(montarDiagnostico({ ...entrada, app: { versao: "1.1.0", build: "23", commit: "abc1234", perfil: "piloto", buildEm: "2026-10-04T12:00:00.000Z" }, rep: { versao: "0.2.0-tecnica" }, fuso: "America/Recife" }).map(i => [i.rotulo, i.valor]));
-    expect(d).toMatchObject({ "Versão do app": "1.1.0", "Versão do software REP": "0.2.0-tecnica · não registrada", "Build (versionCode)": "23", Commit: "abc1234", "Perfil do build": "piloto" });
+    expect(d).toMatchObject({ "Versão do app": "1.1.0", "Versão do software REP": "0.2.0-tecnica · técnica, difere da registrada no INPI", "Build (versionCode)": "23", Commit: "abc1234", "Perfil do build": "piloto" });
     expect(d["Data do build"]).toMatch(/04\/10\/2026/);
     // Nunca afirma registro formal.
     expect(d["Situação formal REP-P"]).toMatch(/não é REP-P registrado/);
@@ -92,27 +92,31 @@ describe("payload da sincronização", () => {
     const agoraMs = Date.parse("2026-10-01T12:00:00Z");
     expect(montarCorpoSincronizacao({
       app: { versao: "1.0.0", build: "7", commit: "abcdef1234567" }, aparelho: { marca: "motorola", modelo: "moto g54", android: "14", serial: "NAO-VAI" },
-      gps: { lat: -8.1, lng: -34.9, precisao: 8, em: agoraMs - 5000 }, agoraMs,
+      gps: { lat: -8.1, lng: -34.9, precisao: 8, em: agoraMs - 5000 }, modeloFacial: "facenet-512-mit-v1", agoraMs,
     })).toEqual({
       appVersao: "1.0.0 (7)",
       aparelho: { marca: "motorola", modelo: "moto g54", android: "14", build: "7", commit: "abcdef123456" },
+      modeloFacial: "facenet-512-mit-v1",
       gps: { lat: -8.1, lng: -34.9, precisao: 8 },
     });
   });
 
   it("sem informação nenhuma ainda sai um corpo válido", () => {
     expect(montarCorpoSincronizacao()).toEqual({ appVersao: "", aparelho: { marca: "", modelo: "", android: "", build: "", commit: "" } });
+    // Fila: só contagens saneadas; sem fila informada o campo nem vai.
+    expect(montarCorpoSincronizacao({ fila: { pendentes: 3, fotos: "2", fotosComProblema: -1, arquivadasSemEnvio: 1.9, nome: "x" } }).fila)
+      .toEqual({ pendentes: 3, fotos: 2, fotosComProblema: 0, arquivadasSemEnvio: 1 });
   });
 });
 
 describe("calibração facial", () => {
-  it("parâmetros centralizados com os MESMOS valores da versão anterior", () => {
+  it("parâmetros centralizados refletem o motor FaceNet-512 atual", () => {
     expect(PARAMETROS_FACIAIS).toMatchObject({
-      scoreMinimoDeteccao: 0.5, limiarReconhecimento: 0.6, margemSobreSegundo: 0.08, giroMaximoDeFrente: 0.15,
+      scoreMinimoDeteccao: 0.5, limiarReconhecimento: 0.65, margemSobreSegundo: 0.08, giroMaximoDeFrente: 0.15,
       giroMinimoVirado: 0.2, similaridadeMinimaVirado: 0.35, segundoRostoScoreMaximo: 0.75, larguraMinimaRosto: 0.22,
       inclinacaoMaximaGraus: 15, capturasCadastro: 3,
     });
-    expect([LIMIAR_RECONHECIMENTO, MARGEM_SOBRE_SEGUNDO, BLAZEFACE.scoreMinimo]).toEqual([0.6, 0.08, 0.5]);
+    expect([LIMIAR_RECONHECIMENTO, MARGEM_SOBRE_SEGUNDO, BLAZEFACE.scoreMinimo]).toEqual([0.65, 0.08, 0.5]);
     expect(Object.isFrozen(PARAMETROS_FACIAIS)).toBe(true);
   });
 
@@ -134,8 +138,8 @@ describe("calibração facial", () => {
     const r = relatorioCalibracao(amostras);
     expect(r.noCampo).toMatchObject({ tentativas: 4, genuinas: 2, impostoras: 2, falsoAceite: 1, falsaRejeicao: 1, acertos: 1, taxaFalsoAceite: 0.25, taxaFalsaRejeicao: 0.5 });
     expect(r.distribuicao.genuinas.top1.n).toBe(2);
-    expect(r.parametros).toEqual({ limiarReconhecimento: 0.6, margemSobreSegundo: 0.08 });
-    const curva = varrerLimiares(amostras, [{ limiar: 0.6, margem: 0.08 }, { limiar: 0.999, margem: 0.08 }]);
+    expect(r.parametros).toEqual({ limiarReconhecimento: 0.65, margemSobreSegundo: 0.08 });
+    const curva = varrerLimiares(amostras, [{ limiar: 0.65, margem: 0.08 }, { limiar: 0.999, margem: 0.08 }]);
     expect(curva[0]).toMatchObject({ falsoAceite: 1 });
     expect(curva[1]).toMatchObject({ falsoAceite: 0, falsaRejeicao: 2 });
   });

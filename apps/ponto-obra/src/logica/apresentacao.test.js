@@ -4,8 +4,8 @@
 // texto, tom, ícone e ações. Nada de pixel.
 import { describe, expect, it } from "vitest";
 import {
-  FASE, PASSO_CADASTRO, batidasDoDia, casasDoCodigo, falaDeConfirmacao, formatarData, formatarHora, fusoDoCadastro, saudacao, situacaoDosFuncionarios, emAndamento, falhaNaTela, guiaDaFase, instrucaoDaFase, linhasDoComprovante,
-  passoDoCadastro, rotuloDaCaptura, secoesDoEncarregado, statusDoAparelho, telaSemCamera,
+  FASE, PASSO_CADASTRO, batidasDe48Horas, batidasDoDia, empregadorDoCadastro, casasDoCodigo, falaDeConfirmacao, formatarData, formatarHora, fusoDoCadastro, saudacao, situacaoDosFuncionarios, emAndamento, falhaNaTela, guiaDaFase, instrucaoDaFase, linhasDoComprovante,
+  avisoDeInatividade, passoDoCadastro, rotuloDaCaptura, secoesDoEncarregado, statusDoAparelho, telaSemCamera,
 } from "./apresentacao.js";
 import { montarDiagnostico, secoesDoDiagnostico, ORDEM_SECOES_DIAGNOSTICO } from "./diagnostico.js";
 import { estadoPermissaoCamera, mensagemDeErro, mensagemParaTrabalhador } from "./falhas.js";
@@ -32,13 +32,28 @@ describe("tela de ponto - estado normal", () => {
     }
   });
 
-  it("hora sem referência válida aparece como atenção (a fila fica no modo Encarregado)", () => {
-    expect(statusDoAparelho({ online: true, pendentes: 1 }, { horaConfiavel: false }))
+  it("hora sem referência válida aparece como atenção quando não há batida parada", () => {
+    expect(statusDoAparelho({ online: true, pendentes: 0 }, { horaConfiavel: false }))
       .toMatchObject({ tom: "atencao", texto: "Hora não verificada", detalhe: "" });
   });
 
+  it("batida parada no aparelho aparece mesmo com a hora não verificada", () => {
+    expect(statusDoAparelho({ online: false, pendentes: 1 }, { horaConfiavel: false }))
+      .toMatchObject({ texto: "Offline", detalhe: "1 pendente" });
+    expect(statusDoAparelho({ online: true, pendentes: 2, aviso: "recusado" }, { horaConfiavel: false }))
+      .toMatchObject({ texto: "Envio pendente", detalhe: "2 pendentes" });
+  });
+
+  it("modo Encarregado avisa 30 s antes de fechar por inatividade e só então fecha", () => {
+    const limite = 3 * 60_000;
+    expect(avisoDeInatividade(60_000, limite)).toEqual({ fechar: false, restanteS: null });
+    expect(avisoDeInatividade(limite - 30_000, limite)).toEqual({ fechar: false, restanteS: 30 });
+    expect(avisoDeInatividade(limite - 4_200, limite)).toEqual({ fechar: false, restanteS: 5 });
+    expect(avisoDeInatividade(limite, limite)).toEqual({ fechar: true, restanteS: null });
+  });
+
   it("problema de envio com internet: atenção curta; o detalhe fica no modo Encarregado", () => {
-    const s = statusDoAparelho({ online: true, pendentes: 4, aviso: "A obra deste aparelho ainda não está ligada a um estabelecimento no ARCD..." });
+    const s = statusDoAparelho({ online: true, pendentes: 4, aviso: "A obra deste aparelho ainda não está ligada a um estabelecimento no MARCELL..." });
     expect(s).toMatchObject({ tom: "atencao", texto: "Envio pendente", detalhe: "4 pendentes" });
     expect(s.texto.length).toBeLessThan(20);
   });
@@ -131,7 +146,7 @@ describe("tela de ponto - sucesso (comprovante)", () => {
   it("mostra o que o trabalhador precisa ver: título, nome, obra, registro local e envio", () => {
     const l = linhasDoComprovante(c, { obra: { nome: "Terras Alpha" }, online: true });
     expect(l).toMatchObject({ titulo: "Ponto registrado", nome: "João Silva", obra: "Terras Alpha", registro: "Registro local nº 18" });
-    expect(l.envio).toMatchObject({ icone: "sincronizando", texto: "Enviando ao ARCD" });
+    expect(l.envio).toMatchObject({ icone: "sincronizando", texto: "Enviando ao MARCELL" });
     expect(l.avisos).toEqual([]);
   });
 
@@ -141,7 +156,7 @@ describe("tela de ponto - sucesso (comprovante)", () => {
     expect(l.detalhes.find(d => d.rotulo === "Código do registro").valor).toBe("f".repeat(16));
     const nsr = l.detalhes.find(d => d.rotulo === "NSR").valor;
     expect(nsr).not.toMatch(/\d/);
-    expect(nsr).toContain("ARCD");
+    expect(nsr).toContain("MARCELL");
   });
 
   it("hora não confiável e foto não guardada viram avisos visíveis", () => {
@@ -328,3 +343,46 @@ describe("funcionários (consulta do encarregado)", () => {
   });
 });
 
+
+describe("empregador no comprovante e consulta de 48 horas", () => {
+  const c = { nome: "João Silva", marcadoEm: "2026-10-01T10:42:15.000Z", localSequence: 7, hash: "a".repeat(64), horaConfiavel: true };
+
+  it("identifica o empregador com a inscrição formatada, sem inventar dado ausente", () => {
+    expect(empregadorDoCadastro({ nome: "MARCELL ENGENHARIA LTDA", tipoInscricao: "cnpj", numeroInscricao: "11222333000181" }))
+      .toEqual({ nome: "MARCELL ENGENHARIA LTDA", inscricao: "CNPJ 11.222.333/0001-81" });
+    expect(empregadorDoCadastro({ nome: "Fulano", tipoInscricao: "cpf", numeroInscricao: "52998224725" }).inscricao).toBe("CPF 529.982.247-25");
+    // Número fora do tamanho esperado aparece como veio, sem máscara forçada.
+    expect(empregadorDoCadastro({ nome: "X", tipoInscricao: "cnpj", numeroInscricao: "123" }).inscricao).toBe("CNPJ 123");
+    expect(empregadorDoCadastro(null)).toBeNull();
+    expect(empregadorDoCadastro({ nome: " ", numeroInscricao: "" })).toBeNull();
+  });
+
+  it("o comprovante leva o empregador do estabelecimento e diz quando ele falta", () => {
+    const l = linhasDoComprovante(c, { obra: { nome: "Terras Alpha" }, estabelecimento: { nome: "MARCELL", tipoInscricao: "cnpj", numeroInscricao: "11222333000181" } });
+    expect(l.empregador).toEqual({ nome: "MARCELL", inscricao: "CNPJ 11.222.333/0001-81" });
+    expect(l.obra).toBe("Terras Alpha");
+    expect(linhasDoComprovante(c).empregador).toBeNull();
+    expect(linhasDoComprovante(c).historico).toEqual([]);
+  });
+
+  it("lista só as marcações da pessoa nas últimas 48 horas, da mais nova para a mais antiga, por dia", () => {
+    const agoraMs = Date.parse("2026-10-03T15:00:00.000Z");
+    const ev = (employeeId, marcadoEm, localSequence) => ({ formatVersion: 2, employeeId, marcadoEm, localSequence, eventId: `ev-${localSequence}` });
+    const eventos = [
+      ev("e1", "2026-10-03T10:00:05.000Z", 9), ev("e1", "2026-10-02T20:10:00.000Z", 8), ev("e1", "2026-10-02T10:01:00.000Z", 7),
+      ev("e1", "2026-10-01T14:59:59.000Z", 5),            // 48 h e 1 s atrás: fora
+      ev("e2", "2026-10-03T10:30:00.000Z", 10),           // outra pessoa
+      ev("e1", "2026-10-03T16:00:00.000Z", 11),           // relógio estava adiantado: continua visível
+      { formatVersion: 1, employeeId: "e1", marcadoEm: "2026-10-03T09:00:00.000Z", nsr: 1 }, // legado: fora
+    ];
+    const dias = batidasDe48Horas(eventos, { id: "e1", agoraMs, fuso: "America/Bahia", pendentes: ["ev-9"] });
+    expect(dias.map(d => d.titulo)[0]).toBe("Hoje");
+    expect(dias.flatMap(d => d.itens.map(i => i.hora))).toEqual(["13:00:00", "07:00:05", "17:10:00", "07:01:00"]);
+    expect(dias[0].itens[1].situacao).toBe("Registro local nº 9 · salvo no aparelho");
+    expect(dias[1].itens[0].situacao).toBe("Registro local nº 8 · enviado ao MARCELL");
+    // Nunca um número fiscal na consulta.
+    expect(JSON.stringify(dias)).not.toMatch(/nsr/i);
+    expect(batidasDe48Horas(eventos, { id: "", agoraMs })).toEqual([]);
+    expect(batidasDe48Horas(eventos, { id: "e1", agoraMs: NaN })).toEqual([]);
+  });
+});

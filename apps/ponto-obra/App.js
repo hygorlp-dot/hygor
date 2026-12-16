@@ -1,47 +1,48 @@
 // App "Ponto de Obra" (REP-P, Portaria 671/2021) - aparelho dedicado a uma
 // obra. Liga: armazém criptografado, relógio confiável, modelos de rosto,
-// sincronização com o ARCD a cada minuto e as telas.
+// sincronização com o MARCELL a cada minuto e as telas.
 //
 // Máquina de estados simples (sem roteador):
 //   carregando → parear | ponto ⇄ encarregado
-//   erro (banco/sessão), revogado (aparelho desativado no ARCD)
+//   erro (banco/sessão), revogado (aparelho desativado no MARCELL)
 // Nenhuma falha de rede, GPS, câmera ou reconhecimento apaga batida guardada.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, StyleSheet, View } from "react-native";
+import { BackHandler, ActivityIndicator, Alert, AppState, StyleSheet, View } from "react-native";
 import { useFonts } from "expo-font";
 // Só os 6 pesos usados (importar a raiz do pacote embutiria as 30 variantes).
-import { IBMPlexSans_300Light } from "@expo-google-fonts/ibm-plex-sans/300Light";
-import { IBMPlexSans_400Regular } from "@expo-google-fonts/ibm-plex-sans/400Regular";
-import { IBMPlexSans_500Medium } from "@expo-google-fonts/ibm-plex-sans/500Medium";
-import { IBMPlexSans_600SemiBold } from "@expo-google-fonts/ibm-plex-sans/600SemiBold";
 import { IBMPlexMono_400Regular } from "@expo-google-fonts/ibm-plex-mono/400Regular";
 import { IBMPlexMono_500Medium } from "@expo-google-fonts/ibm-plex-mono/500Medium";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, initialWindowMetrics } from "react-native-safe-area-context";
 import * as Crypto from "expo-crypto";
 import * as Location from "expo-location";
+import * as Network from "expo-network";
 import { abrirArmazem, arquivarBanco } from "./src/dados/armazem-sqlite";
 import { registrarBatida } from "./src/logica/terminal";
 import { verificarModoCaptura } from "./src/logica/captura";
+import { observarReconexao } from "./src/logica/reconexao";
 import { gpsRecente, montarCorpoSincronizacao, rodadaDeSincronizacao } from "./src/logica/sincronizacao";
 import { classificarResposta, mensagemDeErro } from "./src/logica/falhas";
 import { montarDiagnostico } from "./src/logica/diagnostico";
-import { batidasDoDia, fusoDoCadastro } from "./src/logica/apresentacao";
+import { batidasDe48Horas, batidasDoDia, fusoDoCadastro } from "./src/logica/apresentacao";
+import { garantirPermissaoGps } from "./src/logica/permissao-gps";
+import { acaoDoVoltar } from "./src/logica/voltar";
+import { registroDeArquivamento, telaAparelhoDesativado, totalArquivadoSemEnvio } from "./src/logica/aparelho-desativado";
 import { criarSessaoCalibracao, relatorioDeCampo, resumoDeCampo } from "./src/logica/calibracao-campo";
 import { REP_P, situacaoRepP } from "../../src/domains/ponto-eletronico/rep-p.js";
 import { estadoDaReferencia } from "../../src/domains/ponto-eletronico/relogio.js";
-import { apagarSessao, criarApi, criarRelogio, infoDoAparelho, infoDoApp, lerSessao, salvarSessao } from "./src/servicos/conexao";
-import { apagarFotoLocal, carregarModelos, lerFotoBase64, prepararFotoDaBatida } from "./src/servicos/rosto-nativo";
+import { AMBIENTE, apagarSessao, criarApi, criarRelogio, infoDoAparelho, infoDoApp, lerSessao, salvarSessao, sessaoConfere } from "./src/servicos/conexao";
+import { apagarFotoLocal, carregarModelos, lerFotoBase64, MODELO_FACIAL_ATIVO, prepararFotoDaBatida } from "./src/servicos/rosto-nativo";
 import TelaEncarregado from "./src/telas/TelaEncarregado";
 import TelaPareamento from "./src/telas/TelaPareamento";
 import TelaPonto from "./src/telas/TelaPonto";
 import { Botao, BotaoSecundario, COR, Corpo, ESPACO, EstadoCentral, Mensagem, Tela, Texto } from "./src/ui";
 
-const SINCRONIZAR_A_CADA_MS = 60_000;
+const SINCRONIZAR_A_CADA_MS = 5 * 60_000;
 const CADASTRO_A_CADA_MS = 5 * 60_000;
-// IBM Plex (identidade ARCD) embutida no app: abre offline. Se a fonte não
+// Nimbus Sans (MARCELL) e fonte numérica embutidas: abrem offline. Se a fonte não
 // carregar, o app segue com a do sistema - nunca fica preso esperando.
-const FONTES = { IBMPlexSans_300Light, IBMPlexSans_400Regular, IBMPlexSans_500Medium, IBMPlexSans_600SemiBold, IBMPlexMono_400Regular, IBMPlexMono_500Medium };
+const FONTES = { NimbusSans_400: require("./assets/fonts/marcell/NimbusSans-Regular.otf"), NimbusSans_600: require("./assets/fonts/marcell/NimbusSans-Bold.otf"), IBMPlexMono_400Regular, IBMPlexMono_500Medium };
 const ESPERA_MAXIMA_FONTES_MS = 3000;
 const sha256Texto = texto => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, texto);
 
@@ -63,6 +64,7 @@ export default function App() {
   const [calibrando, setCalibrando] = useState(false);
   // Preferências da tela (não são registro): confirmação por voz.
   const [preferencias, setPreferencias] = useState({ voz: true });
+  const [estadoApp, setEstadoApp] = useState(AppState.currentState);
   const ref = useRef({ armazem: null, relogio: null, sessao: null, gps: null, gpsEstado: "aguardando", ultimoCadastro: 0, sincronizando: false, pedirDeNovo: null });
   const api = useRef(criarApi(() => ref.current.sessao?.token)).current;
 
@@ -85,10 +87,14 @@ export default function App() {
     try {
       const r = await rodadaDeSincronizacao({
         armazem, api, monotonico: () => relogio.monotonico(),
-        corpo: montarCorpoSincronizacao({ app: infoDoApp(), aparelho: infoDoAparelho(), gps: ref.current.gps, agoraMs: Date.now() }),
+        ambienteApp: AMBIENTE,
+        corpo: montarCorpoSincronizacao({ app: infoDoApp(), aparelho: infoDoAparelho(), gps: ref.current.gps, modeloFacial: MODELO_FACIAL_ATIVO, agoraMs: Date.now(),
+          fila: { ...(await armazem.contagem().catch(() => ({}))), arquivadasSemEnvio: totalArquivadoSemEnvio(await armazem.lerEstado("arquivadas_sem_envio").catch(() => null)) } }),
         cadastroVencido: forcarCadastro || Date.now() - ref.current.ultimoCadastro > CADASTRO_A_CADA_MS,
         lerFotoBase64, aposEnviarFoto: item => apagarFotoLocal(item.caminhoFoto),
       });
+      // Um problema no backend interrompe o envio, nunca a batida local de
+      // um aparelho que já foi pareado. O aviso fica na situação do terminal.
       if (r.revogado || r.desconhecido) {
         // Sessão sai; banco e batidas ficam (registro legal) - ver aoParear.
         await apagarSessao().catch(() => {});
@@ -101,8 +107,9 @@ export default function App() {
         em: Date.now(), ok, erro: ok ? null : String(r.erro).slice(0, 120), ultimoOkEm: ok ? Date.now() : anterior?.ultimoOkEm ?? null,
         aguardandoEstabelecimento: !!r.aguardandoEstabelecimento, cadeiaDivergente: !!r.cadeiaDivergente,
       });
-      const aviso = r.aguardandoEstabelecimento
-        ? "A obra deste aparelho ainda não está ligada a um estabelecimento no ARCD. As batidas ficam guardadas aqui e são enviadas quando o vínculo for feito."
+      const aviso = r.ambienteIncompativel ? "O servidor não confirmou o ambiente. As batidas continuam guardadas neste aparelho; chame o suporte."
+        : r.aguardandoEstabelecimento
+        ? "A obra deste aparelho ainda não está ligada a um estabelecimento no MARCELL. As batidas ficam guardadas aqui e são enviadas quando o vínculo for feito."
         : ok ? "" : classificarResposta({ ok: false, status: r.online ? r.status || 500 : 0, error: r.erro }).mensagem;
       await atualizarSituacao({ online: r.online, aviso });
     } catch (e) {
@@ -127,6 +134,11 @@ export default function App() {
         await relogio.carregar();
         let sessao = null;
         try { sessao = await lerSessao(); } catch { sessao = null; }
+        if (sessao && !sessaoConfere(sessao)) {
+          const erro = new Error("Este pareamento pertence a outro ambiente ou servidor. Nenhuma batida foi apagada ou enviada. Reinstale a versão correspondente ou chame o suporte.");
+          erro.code = "AMBIENTE_INCOMPATIVEL";
+          throw erro;
+        }
         // Bancos de antes desta versão: guarda de qual aparelho são as batidas.
         if (sessao && !(await armazem.lerEstado("dispositivo_id"))) await armazem.gravarEstado("dispositivo_id", sessao.dispositivoId);
         if (cancelado) return;
@@ -138,7 +150,7 @@ export default function App() {
         setFase(sessao ? "ponto" : "parear");
       } catch (e) {
         if (cancelado) return;
-        setErroFatal({ texto: mensagemDeErro("banco", e), bancoIlegivel: e?.tipo === "ilegivel" });
+        setErroFatal({ texto: e?.code === "AMBIENTE_INCOMPATIVEL" ? e.message : mensagemDeErro("banco", e), bancoIlegivel: e?.tipo === "ilegivel" });
         setFase("erro");
       }
     })();
@@ -153,8 +165,23 @@ export default function App() {
       .catch(e => setEstadoModelos({ estado: "erro", erro: mensagemDeErro("modelos", e) }));
   }, []);
 
+  // O terminal dorme junto com o Android. Em background/tela apagada,
+  // não mantém GPS nem timer periódico ativos. Ao voltar para "active" o
+  // efeito abaixo sincroniza imediatamente e reabre a posição da sessão.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", setEstadoApp);
+    return () => sub.remove();
+  }, []);
   // Sincronização periódica e posição (registrada na batida, nunca a impede).
-  const ativo = fase === "ponto" || fase === "encarregado";
+  // Voltar do Android: na tela de ponto não fecha o app. O modo Encarregado trata
+  // o próprio voltar; este aqui roda antes do dele (foi registrado depois), por
+  // isso só consome o evento quando a fase é "ponto".
+  useEffect(() => {
+    const a = BackHandler.addEventListener("hardwareBackPress", () => acaoDoVoltar({ fase }) === "ficar");
+    return () => a.remove();
+  }, [fase]);
+  const ativo = (fase === "ponto" || fase === "encarregado") && estadoApp === "active";
+  useEffect(() => ativo ? observarReconexao({ assinar: Network.addNetworkStateListener, sincronizar }) : undefined, [ativo, sincronizar]);
   useEffect(() => {
     if (!ativo) return undefined;
     sincronizar();
@@ -162,10 +189,12 @@ export default function App() {
     let assinatura = null, encerrado = false;
     (async () => {
       try {
-        const { granted } = await Location.requestForegroundPermissionsAsync();
+        const granted = await garantirPermissaoGps({ consultar: Location.getForegroundPermissionsAsync, pedir: Location.requestForegroundPermissionsAsync, estado: ref.current });
         if (!granted) { ref.current.gpsEstado = "permissão negada (a batida segue sem GPS)"; return; }
-        // distanceInterval 0: aparelho parado na parede também recebe posição nova.
-        const a = await Location.watchPositionAsync({ accuracy: Location.Accuracy.Balanced, timeInterval: 60_000, distanceInterval: 0 },
+        // Em aparelho de parede não precisamos manter o GPS acordando a cada
+        // minuto. Ao voltar para active esta assinatura é recriada e recebe a
+        // posição da sessão; depois atualiza no máximo a cada 5 min ou 25 m.
+        const a = await Location.watchPositionAsync({ accuracy: Location.Accuracy.Balanced, timeInterval: 5 * 60_000, distanceInterval: 25 },
           p => { ref.current.gps = { lat: p.coords.latitude, lng: p.coords.longitude, precisao: p.coords.accuracy ?? null, em: Date.now() }; ref.current.gpsEstado = "ok"; });
         if (encerrado) a.remove(); else { assinatura = a; ref.current.gpsEstado = ref.current.gps ? "ok" : "aguardando sinal"; }
       } catch {
@@ -175,11 +204,34 @@ export default function App() {
     return () => { encerrado = true; clearInterval(t); try { assinatura?.remove?.(); } catch { /* já removida */ } };
   }, [ativo, sincronizar]);
 
+  // Marcações de uma pessoa neste aparelho: "Hoje" do comprovante e a consulta de 48 horas. Só leitura.
+  const historicoDaPessoa = async (armazem, pessoa, agoraMs, fuso) => {
+    // shortcut: 1000 eventos cobrem 48 h de uma obra de até ~120 pessoas; acima disso, trocar por consulta por pessoa no banco.
+    const recentes = await armazem.eventosRecentes(1000).catch(() => []);
+    // "Enviado" só para o que o MARCELL confirmou, evento por evento: uma fila
+    // grande não pode fazer a batida de agora aparecer como enviada.
+    const campoPessoa = pessoa.tipo === "terceiro" ? "terceiroId" : "employeeId";
+    const pendentes = (await Promise.all(recentes.filter(e => String(e?.[campoPessoa] || "") === String(pessoa.id))
+      .map(async e => ((await armazem.registroFiscal(e.eventId).catch(() => null)) ? null : e.eventId)))).filter(Boolean);
+    return {
+      batidasHoje: batidasDoDia(recentes, { tipo: pessoa.tipo, id: pessoa.id, marcadoEm: new Date(agoraMs).toISOString(), fuso }),
+      historico48h: batidasDe48Horas(recentes, { tipo: pessoa.tipo, id: pessoa.id, agoraMs, fuso, pendentes }),
+    };
+  };
+  // Consulta assistida pelo encarregado: não registra nada.
+  const consultarBatidas = async pessoa => {
+    const { armazem, relogio } = ref.current;
+    const fuso = fusoDoCadastro(await armazem.cadastro().catch(() => null));
+    return (await historicoDaPessoa(armazem, pessoa, relogio.agora().marcadoEmMs, fuso)).historico48h;
+  };
+
   // Batida: foto primeiro (o hash dela entra na batida). Se a foto não puder
   // ser guardada, a batida é registrada SEM foto e o aviso aparece - a batida
   // nunca depende da foto. Se a própria batida falhar, o erro sobe para a tela.
   const registrar = useCallback(async ({ pessoa, identificacao, foto }) => {
     const { armazem, relogio, sessao } = ref.current;
+    // O instante não avança enquanto se guarda a foto ou consulta a conexão.
+    const horaCaptura = relogio.agora();
     let preparada = null, avisoFoto = "";
     if (foto?.uri) {
       try { preparada = await prepararFotoDaBatida(foto.uri, foto.width); }
@@ -191,7 +243,6 @@ export default function App() {
     try {
       // Estabelecimento que o aparelho já conhece (pode não haver: a ARP resolve).
       const estabelecimentoId = (await armazem.cadastro().catch(() => null))?.estabelecimento?.id || null;
-      const horaCaptura = relogio.agora();
       const modoCaptura = await verificarModoCaptura({ api, dispositivoId: sessao.dispositivoId, gerarId: Crypto.randomUUID });
       m = await registrarBatida({
         armazem, relogio, sha256: sha256Texto, gerarId: Crypto.randomUUID, dispositivoId: sessao.dispositivoId, estabelecimentoId,
@@ -205,9 +256,9 @@ export default function App() {
     // Só leitura, para o comprovante: marcações da pessoa hoje. Não pode
     // atrapalhar a batida já gravada.
     const fuso = fusoDoCadastro(await armazem.cadastro().catch(() => null));
-    const batidasHoje = batidasDoDia(await armazem.eventosRecentes(200).catch(() => []), { tipo: pessoa.tipo, id: pessoa.id, marcadoEm: m.marcadoEm, fuso });
+    const { batidasHoje, historico48h } = await historicoDaPessoa(armazem, pessoa, Date.parse(m.marcadoEm), fuso);
     // Sem NSR aqui: o NSR fiscal só existe depois que a ARP grava o evento.
-    return { batidasHoje, nome: pessoa.nome, cpfMascarado: pessoa.cpfMascarado, marcadoEm: m.marcadoEm, localSequence: m.localSequence, eventId: m.eventId, hash: m.localHash, horaConfiavel: m.horaConfiavel, avisoFoto };
+    return { batidasHoje, historico48h, nome: pessoa.nome, cpfMascarado: pessoa.cpfMascarado, marcadoEm: m.marcadoEm, localSequence: m.localSequence, eventId: m.eventId, hash: m.localHash, horaConfiavel: m.horaConfiavel, avisoFoto };
   }, [sincronizar]);
 
   // Pareamento. Banco com batidas de OUTRO aparelho (pareado de novo depois
@@ -217,9 +268,15 @@ export default function App() {
     let { armazem } = ref.current;
     const dono = await armazem.dispositivoDoBanco();
     if (dono && dono !== sessao.dispositivoId) {
+      // O que fica para trás sem envio é anotado no banco novo: sem isso o
+      // arquivo some de vista e ninguém sabe que há batidas a recuperar.
+      const ficou = await armazem.contagem().catch(() => ({}));
+      const arquivadas = registroDeArquivamento(await armazem.lerEstado("arquivadas_sem_envio").catch(() => null),
+        { pendentes: ficou.pendentes, fotos: ficou.fotos, dispositivoId: dono, em: new Date().toISOString() });
       await armazem.fechar();
       await arquivarBanco("pareamento-anterior");
       armazem = await abrirArmazem();
+      if (arquivadas.length) await armazem.gravarEstado("arquivadas_sem_envio", arquivadas);
       ref.current.relogio.trocarArmazem(armazem);
       ref.current.armazem = armazem;
       ref.current.ultimoCadastro = 0;
@@ -244,10 +301,11 @@ export default function App() {
     const mono = relogio.monotonico();
     const referencia = estadoDaReferencia({ referencia: await armazem.referenciaHora().catch(() => null), monotonicoMs: mono.ms, bootId: mono.bootId });
     return montarDiagnostico({
+      banco: await armazem.diagnosticoSQLCipher?.().catch(() => ({})),
       referencia, fuso: fusoDoCadastro(cad), desempenho: desempenho.current,
       rep: { versao: REP_P.versao, situacao: situacaoRepP().rotulo },
       app: infoDoApp(), aparelho: infoDoAparelho(), sessao,
-      contagem: await armazem.contagem().catch(() => ({})),
+      contagem: { ...(await armazem.contagem().catch(() => ({}))), arquivadasSemEnvio: totalArquivadoSemEnvio(await armazem.lerEstado("arquivadas_sem_envio").catch(() => null)) },
       ultimaSincronizacao: await armazem.lerEstado("ultima_sincronizacao").catch(() => null),
       modelos: estadoModelos, hora: relogio.agora(), gps: { estado: ref.current.gpsEstado },
       fiscal: {
@@ -260,11 +318,11 @@ export default function App() {
   };
 
   // Banco novo = cadeia local nova: o aparelho precisa ser pareado de novo
-  // (vira outro dispositivo no ARCD). Assim a sequência local nunca recomeça
+  // (vira outro dispositivo no MARCELL). Assim a sequência local nunca recomeça
   // dentro do mesmo dispositivo e nada precisa ser renumerado.
   const recomecarBancoIlegivel = () => Alert.alert(
     "Começar um banco novo?",
-    "O arquivo atual NÃO será apagado: fica guardado no aparelho com outro nome para o suporte. Batidas que estavam nele e ainda não tinham sido enviadas não poderão ser enviadas por este aparelho. O aparelho precisará ser pareado de novo com um código do ARCD.",
+    "O arquivo atual NÃO será apagado: fica guardado no aparelho com outro nome para o suporte. Batidas que estavam nele e ainda não tinham sido enviadas não poderão ser enviadas por este aparelho. O aparelho precisará ser pareado de novo com um código do MARCELL.",
     [{ text: "Cancelar", style: "cancel" }, {
       text: "Começar banco novo", style: "destructive",
       onPress: async () => {
@@ -291,22 +349,35 @@ export default function App() {
       <Mensagem tom="erro">{erroFatal.texto}</Mensagem>
     </EstadoCentral>
   </Tela>;
-  else if (fase === "revogado") conteudo = <Tela>
-    <EstadoCentral tom="atencao" titulo="Aparelho desativado" acoes={<Botao titulo="Parear de novo" onPress={() => setFase("parear")} />}>
-      <Corpo secundario centro>Este aparelho foi desativado no ARCD. Nenhuma batida foi apagada: {situacao.pendentes} ainda não {situacao.pendentes === 1 ? "enviada continua guardada" : "enviadas continuam guardadas"} nele. Para voltar a usar, gere um código novo no ARCD.</Corpo>
-    </EstadoCentral>
-  </Tela>;
-  else if (fase === "parear") conteudo = <TelaPareamento api={api} aoParear={aoParear} />;
+  else if (fase === "revogado") {
+    const desativado = telaAparelhoDesativado(situacao.pendentes);
+    const parearDeNovo = () => (desativado.confirmacao
+      ? Alert.alert(desativado.confirmacao.titulo, desativado.confirmacao.mensagem, [
+          { text: "Voltar", style: "cancel" },
+          { text: desativado.confirmacao.confirmar, style: "destructive", onPress: () => setFase("parear") },
+        ])
+      : setFase("parear"));
+    conteudo = <Tela>
+      <EstadoCentral tom="atencao" titulo="Aparelho desativado" acoes={<Botao titulo="Parear de novo" onPress={parearDeNovo} />}>
+        <Corpo secundario centro>{desativado.texto}</Corpo>
+      </EstadoCentral>
+    </Tela>;
+  }
+  else if (fase === "parear") conteudo = <TelaPareamento api={api} aoParear={aoParear}
+    aviso={situacao.pendentes > 0 ? telaAparelhoDesativado(situacao.pendentes).confirmacao.mensagem : ""} />;
   else if (fase === "encarregado") conteudo = <TelaEncarregado cadastro={cadastro} modelos={modelos} registrar={registrar} api={api} obra={ref.current.sessao?.obra}
-    situacao={situacao} sincronizarAgora={() => sincronizar({ forcarCadastro: true })} fechar={() => setFase("ponto")} diagnostico={diagnostico}
+    situacao={situacao} sincronizarAgora={() => sincronizar({ forcarCadastro: true })} fechar={() => { ref.current.saiuDoEncarregado = true; setFase("ponto"); }} diagnostico={diagnostico} consultarBatidas={consultarBatidas}
     voz={preferencias.voz} alternarVoz={alternarVoz}
     calibracao={{ ativa: calibrando, alternar: () => setCalibrando(v => !v), resumo: () => resumoDeCampo(relatorioDeCampo(sessaoCalibracao.linhas())), limpar: () => sessaoCalibracao.limpar() }} />;
   else conteudo = <TelaPonto obra={ref.current.sessao?.obra} relogio={ref.current.relogio} modelos={modelos}
-    cadastro={cadastro} registrar={registrar} situacao={situacao} abrirEncarregado={() => setFase("encarregado")} voz={preferencias.voz}
+    cadastro={cadastro} registrar={registrar} situacao={situacao} abrirEncarregado={() => setFase("encarregado")} voz={preferencias.voz} emEspera={!!ref.current.saiuDoEncarregado}
     medir={m => Object.assign(desempenho.current, m)} calibrar={calibrando ? linha => sessaoCalibracao.registrar(linha) : null} />;
 
   return <SafeAreaProvider initialMetrics={initialWindowMetrics} style={estilos.raiz}>
     <StatusBar style="light" />
+    {AMBIENTE === "homologacao" && <View style={{ paddingTop: initialWindowMetrics?.insets.top ?? ESPACO.lg }}>
+      <Texto variante="legenda" centro cor={COR.ouro}>HOMOLOGAÇÃO — NÃO OFICIAL</Texto>
+    </View>}
     {conteudo}
   </SafeAreaProvider>;
 }

@@ -176,6 +176,7 @@ Conteúdo gerado de `src/features/help/help-content.js`, a mesma fonte da ajuda 
 - [Orçamento · Comparar revisões](#guia-orc_revisoes)
 - [Conexão local do financeiro](#guia-cliente_conexao_financeiro)
 - [Arquivos · Exclusão e lixeira](#guia-arquivos_exclusao)
+- [Relatórios de batidas e banco de horas por obra](#guia-ponto_relatorios_obras)
 - [Terceirizados · Recuperar medição](#guia-terc_rascunho)
 - [Apagar conciliação na simulação local](#guia-conc_apagar_local)
 - [Conciliação · Editar classificação](#guia-conc_editar_classificacao)
@@ -1417,7 +1418,7 @@ Registros e pendências identificados.
 
 ### O que merece atenção
 
-Fotos novas de batidas e cadastro facial vão ao OneDrive, pasta Ponto de Obra; não mova, compartilhe nem apague essa pasta. As antigas ficam no Supabase. Se o envio falhar, mantenha os dados do aparelho e avise o administrador. O Supabase continua necessário. Bata entrada e saída. Almoço 12h–13h descontado sem batidas; saída prevista conforme escala vigente: na escala 5x2 de 42h, seg–sex 16h24; na escala anterior de 44h, seg–qui 17h e sex 16h. Dias completos integram ao receber as batidas. Recupere pendências em Gestão do ponto > Sincronizar batidas do app. Duplicidades exigem justificativa do RH; originais e fechamentos são preservados. Em Documentos fiscais, consulte a prontidão, a auditoria de integridade e as exportações AFD/AEJ. Os comprovantes assinados dependem do serviço privado configurado e das evidências fiscais reais; pendências de INPI bloqueiam a emissão oficial. Em Entrega dos comprovantes, selecione o funcionário, confira o telefone sugerido e use Confirmar WhatsApp; preencher não ativa envios. Criar acesso individual entrega uma consulta privada, revogável, de 90 dias.
+Fotos novas de batidas e cadastro facial vão ao OneDrive, pasta Ponto de Obra; não mova, compartilhe nem apague essa pasta. As antigas ficam no Supabase. Se o envio falhar, mantenha os dados do aparelho e avise o administrador. O Supabase continua necessário. Bata entrada e saída. Almoço 12h–13h descontado sem batidas; saída prevista conforme escala vigente: na escala 5x2 de 42h, seg–sex 16h24; na escala anterior de 44h, seg–qui 17h e sex 16h. Dias completos integram ao receber as batidas. Recupere pendências em Gestão do ponto > Sincronizar batidas do app. Duplicidades exigem justificativa do RH; originais e fechamentos são preservados. Em Documentos fiscais, consulte a prontidão, a auditoria de integridade e as exportações AFD/AEJ. Os comprovantes assinados dependem do serviço privado configurado e das evidências fiscais reais; o programa está registrado no INPI (processo BR512026010318-5), mas a emissão oficial continua bloqueada enquanto o certificado, o atestado técnico e a assinatura não estiverem informados e conferidos na configuração fiscal. A tela mostra a situação formal e as pendências; o registro no INPI não significa conformidade com a Portaria 671. Em Entrega dos comprovantes, selecione o funcionário, confira o telefone sugerido e use Confirmar WhatsApp; preencher não ativa envios. Criar acesso individual entrega uma consulta privada, revogável, de 90 dias.
 
 <a id="guia-equipe"></a>
 
@@ -4481,6 +4482,31 @@ Cada documento sai da lista somente após confirmar todas as suas revisões. O h
 
 Falha pode deixar parte dos arquivos na lixeira. Cancelar uma confirmação pendente apenas fecha a janela. Links externos são removidos apenas da central. Revisão compartilhada ou sem identificação segura bloqueia a exclusão; confira a origem. Recuperar um arquivo na lixeira do OneDrive não restaura seu cadastro na central. A operação não altera contratos, despesas, estoque, custo reconhecido ou pagamentos.
 
+<a id="guia-ponto_relatorios_obras"></a>
+
+## Relatórios de batidas e banco de horas por obra
+
+Consultar e exportar registros recebidos, sem alterar o ponto ou a folha.
+
+### Antes de começar
+
+Confira o período, as jornadas e as obras que seu perfil pode consultar.
+
+### Como fazer
+
+1. Em Ponto eletrônico, abra Relatórios por obra.
+2. Escolha Obra do relatório, início e fim do período (até 62 dias) e use Gerar relatório.
+3. Filtre Funcionário do relatório e escolha Batidas ou Banco de horas em Visualização do relatório.
+4. Confira os dias pendentes e use Exportar Excel ou Exportar PDF; na prévia PDF, use Imprimir / salvar PDF.
+
+### Como conferir se deu certo
+
+Excel e PDF incluem as duas visões com todos os registros do filtro, inclusive os que estão em outras páginas da tabela.
+
+### O que merece atenção
+
+As batidas conservam horários e obras recebidos. A apuração usa o almoço padrão e a tolerância já existentes, sem gerar débitos por dias incompletos. Jornada e saldo são diários: quando há várias obras no mesmo dia, não existe rateio automático. O almoço sem horário não é atribuído a uma obra. Não apurado e saldo não rateado não significam zero. Consulta incompleta, falha de atualização ou datas ainda não consultadas impedem exportar. O relatório é estimado, não inclui saldo anterior ou compensações e não substitui comprovante oficial, AFD ou AEJ. Não altera pagamentos.
+
 <a id="guia-terc_rascunho"></a>
 
 ## Terceirizados · Recuperar medição
@@ -4726,13 +4752,45 @@ Após a separação ser ativada e conferida neste ambiente, o cabeçalho mostra 
 
 Em Identidade do relatório, confira a prévia da logomarca MARCELL e use Gerar relatório. Cancelar mantém os filtros.
 
+### Conferir a proteção do banco no coletor Android
+
+Nas versões que incluem esta verificação, entre como Encarregado com seu PIN e abra Diagnóstico. Na seção Aparelho, confira SQLCipher, Integridade do banco e Leitura sem chave. A consulta é local e somente de leitura: mostra a versão da biblioteca, verifica a integridade e testa se uma conexão separada sem chave consegue ler o banco. O resultado esperado é uma versão de SQLCipher, integridade verificada e leitura sem chave bloqueada. Não verificada significa que a consulta não comprovou aquele item; falha ou leitura permitida exige suporte. Não apague o banco nem limpe os dados do aplicativo. A consulta não mostra a chave ou os registros e não equivale à liberação fiscal do REP-P.
+
+### Adiantamentos e quinzena fechada
+
+Antes de criar ou cancelar um adiantamento, confira a data do pagamento e as datas de desconto das parcelas. Se uma parcela pertence a uma quinzena fechada, reabra essa quinzena antes de alterar. Uma competência financeira fechada também precisa ser reaberta. Folha com pagamento conciliado exige desfazer a conciliação antes da reabertura; isso deve ser conferido pelo responsável financeiro e não significa apagar ou refazer o pagamento bancário. O bloqueio preserva o desconto já conferido e não movimenta dinheiro.
+
+### Fila de cada aparelho de ponto no MARCELL
+
+Em Ponto eletrônico (app), abra Aparelhos da obra. Cada aparelho ativo mostra Fila do aparelho com a quantidade de batidas e fotos que ele ainda não enviou, e quando informou isso. Fila vazia significa que tudo o que foi batido já chegou. Se aparecer batidas a enviar há muito tempo, confira a internet do aparelho na obra. Se aparecer batidas arquivadas sem envio, chame o suporte: são marcações de um vínculo anterior que ficaram guardadas no aparelho. Aparelhos com aplicativo antigo mostram Fila do aparelho: não informada. Ao usar Desativar, leia a confirmação: ela avisa quando o aparelho ainda tem batidas a enviar; nesse caso, sincronize o aparelho antes, porque o MARCELL não aceita envios de aparelho desativado. O número é o que o aparelho informou na última sincronização, não uma contagem ao vivo.
+
+### Consultar as batidas de um funcionário no aparelho
+
+O trabalhador pode ver as próprias marcações sem bater o ponto de novo: peça ao encarregado. No aparelho, o encarregado entra com o PIN, abre Funcionários e toca no nome. A tela Batidas de 48 horas mostra, por dia, a hora de cada marcação e se ela já foi enviada ao MARCELL. Mostra só o que foi registrado naquele aparelho; para outros aparelhos ou períodos, peça o espelho de ponto ao RH. A consulta não registra nada.
+
+### Aparelho de ponto desativado com batidas não enviadas
+
+Se o aparelho mostrar Aparelho desativado e disser que ainda guarda batidas não enviadas, não toque em Parear de novo antes de avisar o RH. O MARCELL não aceita mais envios de um aparelho desativado; ao parear de novo, essas batidas ficam arquivadas no aparelho e não são enviadas sozinhas. Nada é apagado, mas só o suporte consegue recuperar. O aplicativo pede confirmação em Parear e arquivar. Depois, no modo Encarregado, Diagnóstico mostra Batidas arquivadas sem envio com a quantidade: informe esse número ao suporte. Antes de desativar um aparelho no MARCELL, confira em Sincronização, no próprio aparelho, se Batidas a enviar está em zero.
+
+### Comprovante e consulta de 48 horas no aparelho de ponto
+
+Depois do reconhecimento facial, o aparelho mostra Ponto registrado com seu nome, a hora com segundos, o empregador com CNPJ ou CPF, a obra e o número do registro local. Se aparecer Empregador não informado pelo MARCELL, avise o RH: falta vincular a obra a um estabelecimento em Ponto eletrônico (app). Para rever suas marcações, toque em Minhas batidas de 48 horas, logo abaixo de Concluir; a lista mostra, por dia, a hora e se cada marcação já foi enviada ao MARCELL. Toque em Concluir para voltar; se ninguém tocar, a consulta fecha sozinha em 30 segundos, para o próximo não ver as suas marcações. O botão voltar do Android não fecha o aplicativo na tela de ponto; no modo Encarregado ele volta ao menu e, do menu, à tela de ponto. Ao sair do modo Encarregado o aparelho espera um toque antes de voltar a reconhecer rostos. No cadastro de rosto, o PIN do responsável é conferido antes de salvar. A consulta mostra só as marcações feitas naquele aparelho e só logo depois de você bater o ponto; para outro aparelho ou período, peça o espelho de ponto ao RH. Esta consulta não é o comprovante oficial assinado.
+
+### Cadastro de rosto, tempo sem uso e batidas paradas no aparelho de ponto
+
+No cadastro de rosto, coloque a pessoa de frente para a luz, sem sol nem janela atrás dela. Se a foto sair com o rosto escuro ou com luz demais, o aparelho recusa e mostra o que fazer; tire a foto de novo. O modo Encarregado fecha depois de 3 minutos sem toque na tela. Trinta segundos antes aparece o aviso Ainda está aí?: toque na tela para continuar, senão o que não foi salvo se perde e será preciso entrar com o PIN de novo. Na tela de ponto, quando houver marcação guardada no aparelho esperando envio, o aviso no alto mostra Offline ou Envio pendente com a quantidade. As marcações ficam guardadas e são enviadas quando a conexão voltar; para enviar na hora, entre como Encarregado, abra Sincronização e use Sincronizar agora.
+
+### Candidato Android 19 e registro fiscal
+
+O candidato 19 mantém o reconhecimento facial do APK18 e usa instalação separada, com novo pareamento. Não desinstale nem limpe o aplicativo antigo: confira sua fila de sincronização antes de qualquer troca. O relógio do novo candidato mostra horas, minutos e segundos. Novas capturas guardam o modo online/offline no conteúdo protegido e mantêm o instante mesmo durante a consulta da rede. Falta de comprovação da hora sinaliza a batida, sem impedir o registro. O candidato depende de compilação e ensaio físico; não significa liberação fiscal. Na exportação AEJ, duas batidas com intervalo da escala já conferido podem ser reaproveitadas, preservando entrada/saída como originais e identificando o intervalo como pré-assinalado. Correções de horário conferidas pelo RH podem ser exportadas quando houver duas batidas com intervalo da escala ou quatro batidas identificadas. Informe uma justificativa de 5 a 150 caracteres. A exportação preserva o horário original como desconsiderado e inclui o horário corrigido, com responsável e data. Batidas ausentes, duplicidades e situações ambíguas continuam exigindo tratamento específico; não são completadas automaticamente.
+
 ### Entender o modo de captura do ponto
 
 O novo código do coletor verifica uma conexão autenticada com o registrador, com espera limitada, e protege o indicador online/offline no hash da nova marcação. Falha de conexão mantém a batida local para sincronização posterior, sem deslocar seu instante pela espera da rede. Esse recurso depende de uma nova versão instalada e validada; não altera o APK18 ou registros antigos. O RH continua responsável pela conferência da jornada. O indicador de conexão não substitui a validação fiscal nem confirma pagamento.
 
 ### Comprovantes individuais do ponto
 
-Em Ponto eletrônico, abra a área fiscal e Entrega dos comprovantes. Selecione o funcionário e use Criar acesso individual; entregue o endereço privado apenas a ele. O acesso expira em 90 dias e um novo acesso revoga o anterior. Revogar acesso cancela a consulta. Ao selecionar o funcionário, o campo WhatsApp sugere o Telefone do cadastro, acrescentando 55 aos números com DDD. Confira ou corrija com o funcionário e use Confirmar WhatsApp. O preenchimento não confirma o contato nem habilita o envio; não aproveite números antigos sem confirmação. Editar esse campo não altera o Telefone do cadastro. Consultar processamento mostra emissão e envios registrados. Envio aceito pelo provedor não confirma leitura. Resultado incerto exige conferir o histórico do WhatsApp antes de qualquer reenvio. O trabalhador abre /meu-ponto, usa Consultar meus comprovantes e Baixar PDF; Sair deste acesso remove o código da tela. A assinatura oficial depende do INPI, da integridade e das evidências fiscais reais. A configuração do serviço privado e do processador é feita pelo administrador; estas ações não alteram batidas, folha ou pagamentos.
+Em Ponto eletrônico, abra a área fiscal e Entrega dos comprovantes. Selecione o funcionário e use Criar acesso individual; entregue o endereço privado apenas a ele. O acesso expira em 90 dias e um novo acesso revoga o anterior. Revogar acesso cancela a consulta. Ao selecionar o funcionário, o campo WhatsApp sugere o Telefone do cadastro, acrescentando 55 aos números com DDD. Confira ou corrija com o funcionário e use Confirmar WhatsApp. O preenchimento não confirma o contato nem habilita o envio; não aproveite números antigos sem confirmação. Editar esse campo não altera o Telefone do cadastro. Consultar processamento mostra emissão e envios registrados. Envio aceito pelo provedor não confirma leitura. Resultado incerto exige conferir o histórico do WhatsApp antes de qualquer reenvio. O trabalhador abre /meu-ponto, usa Consultar meus comprovantes e Baixar PDF; Sair deste acesso remove o código da tela. A prontidão do AEJ verifica se os dados e a conferência permitem gerar o arquivo; uma configuração preenchida não basta. Jornadas abertas ou ainda não conferidas podem deixar o AEJ pendente. O comprovante de cada marcação é avaliado separadamente: não exige esperar a saída ou a conferência do RH, mas continua bloqueado se faltar evidência fiscal, integridade ou assinatura válida. A assinatura oficial depende do INPI, da integridade e das evidências fiscais reais. A configuração do serviço privado e do processador é feita pelo administrador; estas ações não alteram batidas, folha ou pagamentos.
 
 ### Ajustar o menu lateral
 

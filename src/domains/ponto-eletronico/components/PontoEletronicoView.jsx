@@ -8,6 +8,7 @@ import {EmptyState} from "../../../design-system/patterns/FeedbackState.jsx";
 // A consulta preserva as batidas originais; a integração exige conferência explícita do RH.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chamarPontoEletronico } from "../../../api";
+import { avisoAoDesativar, filaDoAparelho, resumoDaFila } from "../aparelhos.js";
 import { LoadingState,Badge, Btn, Ic, Inp, Modal, Sel} from "../../../legacy/ui.jsx";
 import {C} from "../../../legacy/palette.js";
 import { funcionariosDaObra } from "../funcionarios.js";
@@ -16,6 +17,7 @@ import { usePontoEletronico } from "../usePontoEletronico.js";
 import { useSyncedWorkObra } from "../../../features/workflow/work-context.js";
 import ConferenciaBatidas from "./ConferenciaBatidas.jsx";
 import BancoHorasView from "./BancoHorasView.jsx";
+import RelatoriosObraView from "./RelatoriosObraView.jsx";
 import DocumentosFiscais from "./DocumentosFiscais.jsx";
 import AcessoComprovantes from "./AcessoComprovantes.jsx";
 import "./ponto-eletronico.css";
@@ -80,6 +82,7 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
   const fiscalRef = useRef(null);
   const batidasTabRef = useRef(null);
   const bancoTabRef = useRef(null);
+  const relatoriosTabRef = useRef(null);
   const podeGerir = ["admin", "rh", "engenheiro"].includes(currentUser?.role);
   const podeFiscal = ["admin", "rh"].includes(currentUser?.role);
   const ocupado = Boolean(acaoEmCurso);
@@ -212,7 +215,7 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
   };
   const desativar = d => {
     if (!podeGerir || mutacaoRef.current) return;
-    if (!window.confirm(`Desativar "${d.nome}"? O aparelho para de registrar e precisará ser pareado de novo. As marcações já feitas continuam guardadas.`)) return;
+    if (!window.confirm(avisoAoDesativar(d))) return;
     executarAcao(`desativar:${d.id}`, async () => {
       const r = await chamarPontoEletronico("ponto-dispositivo-revogar", { dispositivoId: d.id });
       if (falhaAcao(r, "Não foi possível desativar o aparelho.")) return;
@@ -260,9 +263,10 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
   const navegarAbas = event => {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
-    const proxima = event.key === "Home" ? "batidas" : event.key === "End" ? "banco" : aba === "batidas" ? "banco" : "batidas";
+    const abas = ['batidas','banco','relatorios'];
+    const proxima = event.key === 'Home' ? abas[0] : event.key === 'End' ? abas.at(-1) : abas[(abas.indexOf(aba)+(event.key==='ArrowLeft'?2:1))%abas.length];
     setAba(proxima);
-    (proxima === "batidas" ? batidasTabRef : bancoTabRef).current?.focus();
+    ({batidas:batidasTabRef,banco:bancoTabRef,relatorios:relatoriosTabRef})[proxima].current?.focus();
   };
 
   if (!obras.length) return <div className="pe-page"><PageHeader title="Ponto eletrônico" description="Registros recebidos do app Ponto de Obra."/><EmptyState title="Nenhuma obra disponível" description="Cadastre uma obra no MARCELL para parear o primeiro aparelho de ponto."/></div>;
@@ -282,10 +286,11 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
     <div className="pe-tabs" role="tablist" aria-label="Consultas do ponto eletrônico" onKeyDown={navegarAbas}>
       <StandardButton variant="secondary" ref={batidasTabRef} id="pe-tab-batidas" type="button" role="tab" aria-selected={aba === "batidas"} aria-controls="pe-panel-batidas" tabIndex={aba === "batidas" ? 0 : -1} onClick={() => setAba("batidas")}>Batidas</StandardButton>
       <StandardButton variant="secondary" ref={bancoTabRef} id="pe-tab-banco" type="button" role="tab" aria-selected={aba === "banco"} aria-controls="pe-panel-banco" tabIndex={aba === "banco" ? 0 : -1} onClick={() => setAba("banco")}>Banco de horas</StandardButton>
+      <StandardButton variant="secondary" ref={relatoriosTabRef} id="pe-tab-relatorios" type="button" role="tab" aria-selected={aba === "relatorios"} aria-controls="pe-panel-relatorios" tabIndex={aba === "relatorios" ? 0 : -1} onClick={() => setAba("relatorios")}>Relatórios por obra</StandardButton>
     </div>
 
     <ScopeNote title="Escopo do ponto">Esta consulta usa a Obra selecionada abaixo. Obra em foco não filtra esta tela. Trocar a consulta não transfere funcionários nem altera batidas.</ScopeNote>
-    <div className="pe-context">
+    <div className="pe-context" hidden={aba === 'relatorios'}>
       <div className="pe-work-selector"><Sel label="Obra" value={obraId} onChange={setObraId} disabled={ocupado} options={obras.map(o => ({ v: String(o.id), l: o.name }))} /></div>
       {aba === "batidas" && <>
         <div className="pe-day-selector"><Inp label="Dia" type="date" value={dia} onChange={v => v && setDia(v)} disabled={ocupado} /></div>
@@ -297,6 +302,9 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
       </>}
     </div>
 
+    <div id="pe-panel-relatorios" role="tabpanel" aria-labelledby="pe-tab-relatorios" tabIndex={0} hidden={aba !== 'relatorios'}>
+      {aba === 'relatorios' && <RelatoriosObraView data={data} obraId={obraId} currentUser={currentUser} dia={dia}/>}
+    </div>
     <div id="pe-panel-banco" role="tabpanel" aria-labelledby="pe-tab-banco" tabIndex={0} hidden={aba !== "banco"}>
       {aba === "banco" && <BancoHorasView data={data} obraId={obraId} currentUser={currentUser} showToast={showToast} dia={dia} />}
     </div>
@@ -336,9 +344,12 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
             {recursos.dispositivos.success && (!dispositivos.length ? <p className="pe-muted">Nenhum aparelho pareado nesta obra. Gere um código e digite-o no celular da obra para começar.</p>
               : <div className="pe-record-list">{dispositivos.map(d => {
                 const s = situacaoAparelho(d);
+                const fila = d.status === "ativo" ? resumoDaFila(d) : null, filaEm = filaDoAparelho(d)?.em;
                 return <div key={d.id} className="pe-record">
                   <div className="pe-record-main"><strong>{d.nome}</strong><p>Último contato: {instanteLegivel(d.ultimoContatoEm)} · App {d.appVersao || "não informado"}</p>
                     <p>{d.aparelho?.modelo ? `${[d.aparelho.marca, d.aparelho.modelo].filter(Boolean).join(" ")} · ` : ""}{d.aparelho?.android ? `Android ${d.aparelho.android} · ` : ""}Sequência local {d.ultimaSequenciaLocal ?? "não informada"}{d.estabelecimentoId ? ` · ${nomeEstab.get(String(d.estabelecimentoId)) || "estabelecimento vinculado"}` : ""}{d.ultimoGps ? <> · <a href={`https://maps.google.com/?q=${d.ultimoGps.lat},${d.ultimoGps.lng}`} target="_blank" rel="noreferrer">Ver localização de {d.nome}</a></> : null}</p>
+                    {fila && <p className={fila.alerta ? "pe-warning" : "pe-muted"}>{fila.texto}{filaEm ? ` Informado em ${instanteLegivel(filaEm)}.` : ""}</p>}
+                    {!!fila?.arquivadas && <p className="pe-warning">{fila.arquivadas}</p>}
                   </div><Badge color={corDoTom[s.tom]}>{s.rotulo}</Badge>
                   {podeGerir && d.status === "ativo" && <Btn v="ghost" ariaLabel={`Desativar aparelho ${d.nome}`} disabled={ocupado} loading={acaoEmCurso === `desativar:${d.id}` ? "Desativando…" : false} onClick={() => desativar(d)}>Desativar</Btn>}
                 </div>;

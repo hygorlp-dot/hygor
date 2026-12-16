@@ -6,6 +6,7 @@ import * as SecureStore from "expo-secure-store";
 import * as Crypto from "expo-crypto";
 import { File } from "expo-file-system";
 import { criarArmazemSobreBanco, prepararBanco, serializarBanco } from "./armazem-sqlite-nucleo";
+import { verificarSQLCipher } from "./diagnostico-sqlcipher.js";
 
 const CHAVE_BANCO = "ponto-obra.chave-banco";
 const NOME_BANCO = "ponto-obra.db";
@@ -51,6 +52,7 @@ export async function abrirArmazem() {
     throw new BancoIndisponivel(ehBancoIlegivel(e) ? "ilegivel" : "falha", e);
   }
   const armazem = criarArmazemSobreBanco(db);
+  armazem.diagnosticoSQLCipher = () => verificarSQLCipher(db, () => SQLite.openDatabaseAsync(NOME_BANCO, { useNewConnection: true }));
   armazem.fechar = () => db.closeAsync();
   return armazem;
 }

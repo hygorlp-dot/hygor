@@ -116,8 +116,10 @@ export function recorteParaIdentidade(olhoEsquerdo, olhoDireito) {
   };
 }
 
-// ---------------- MobileFaceNet (identidade) ----------------
-export const MOBILEFACENET = Object.freeze({ tamanho: 112, dimensao: 192, modelo: "mobilefacenet-192-apache2" });
+// ---------------- FaceNet-512 (identidade) ----------------
+// Modelo aberto usado pelo projeto react-native-offline-face-auth. O runtime
+// continua sendo react-native-fast-tflite 3.0.1; não importamos o SDK completo.
+export const FACENET512 = Object.freeze({ tamanho: 160, dimensao: 512, modelo: "facenet-512-mit-v1" });
 
 // RGBA (como o decodificador de PNG entrega) -> Float32 RGB em [-1, 1], NHWC.
 // Mesma normalização dos dois modelos: x / 127.5 - 1.
@@ -139,6 +141,7 @@ export function normalizarL2(vetor) {
 }
 
 export function similaridadeCosseno(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || !a.length || a.length !== b.length) return 0;
   let dot = 0, na = 0, nb = 0;
   for (let i = 0; i < a.length; i++) { dot += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i]; }
   return na && nb ? dot / Math.sqrt(na * nb) : 0;
@@ -150,6 +153,21 @@ export function vetorDoCadastro(capturas) {
   const media = new Array(capturas[0].length).fill(0);
   for (const c of capturas) for (let i = 0; i < c.length; i++) media[i] += c[i] / capturas.length;
   return normalizarL2(media);
+}
+
+// Identificação em campo: combina várias capturas frontais válidas em um único
+// vetor. Não reduz limiar nem margem; apenas reduz o ruído entre quadros da
+// mesma tentativa. Métricas de qualidade exibidas no diagnóstico usam a
+// captura com maior confiança de detecção.
+export function consolidarCapturasFrontais(capturas) {
+  const validas = (capturas || []).filter(c => c && !c.erro && Array.isArray(c.vetor) && c.vetor.length);
+  if (!validas.length) throw new Error("Nenhuma captura frontal válida.");
+  const principal = [...validas].sort((a, b) => Number(b.confiancaDeteccao || 0) - Number(a.confiancaDeteccao || 0))[0];
+  return {
+    ...principal,
+    vetor: vetorDoCadastro(validas.map(c => c.vetor)),
+    capturasUsadas: validas.length,
+  };
 }
 
 // Identificação 1:N. Só aceita quando o melhor passa do limiar E está
@@ -175,6 +193,15 @@ export function luminanciaMedia(rgba) {
   let soma = 0, n = 0;
   for (let i = 0; i + 2 < rgba.length; i += 4) { soma += 0.299 * rgba[i] + 0.587 * rgba[i + 1] + 0.114 * rgba[i + 2]; n++; }
   return n ? Math.round(soma / n) : null;
+}
+
+// Luz do rosto para servir de referência: "escuro", "claro" ou null (serve).
+// Sem medida (null) não recusa: a falta do número não pode travar o cadastro.
+export function iluminacaoDoRosto(luminancia, parametros = P) {
+  if (!Number.isFinite(luminancia)) return null;
+  if (luminancia < parametros.luminanciaMinimaCadastro) return "escuro";
+  if (luminancia > parametros.luminanciaMaximaCadastro) return "claro";
+  return null;
 }
 
 // Motivos da recusa (a tela traduz). Funcionário é global da empresa: o

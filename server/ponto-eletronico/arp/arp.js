@@ -45,12 +45,20 @@ export function criarArp({ db, company, fonteHora, hashFn }) {
     async registrarEventos({ dispositivo, eventos }) {
       const lote = (Array.isArray(eventos) ? eventos : []).slice(0, MAX_EVENTOS_POR_LOTE);
       const { validos, recusados } = await prepararLote(dispositivo, lote);
-      const hora = await fonteHora.evidencia();
+      let hora = await fonteHora.evidencia();
       let resultados = [];
+      if (validos.length && hora.status === "relogio_estado_indisponivel") throw Error("RELOGIO_OPERACIONAL_INDISPONIVEL");
       if (validos.length) {
-        const { data, error } = await db.rpc("ponto_arp_registrar", {
+        const gravar = () => db.rpc(Number.isSafeInteger(hora.revisaoRelogio) ? "ponto_arp_registrar_operacional" : "ponto_arp_registrar", {
           p_company_id: company, p_dispositivo_id: dispositivo.id, p_eventos: validos, p_hora: hora,
         });
+        let tentativa = await gravar();
+        if (String(tentativa.error?.message || "").includes("REVISAO_RELOGIO_DESATUALIZADA")) {
+          fonteHora.limparCache?.(); hora = await fonteHora.evidencia();
+          if (hora.status === "relogio_estado_indisponivel") throw Error("RELOGIO_OPERACIONAL_INDISPONIVEL");
+          tentativa = await gravar();
+        }
+        const { data, error } = tentativa;
         if (error) throw error;
         resultados = (data || []).map(r => ({
           eventId: r.event_id, localSequence: r.local_sequence === null ? null : Number(r.local_sequence), status: r.status,

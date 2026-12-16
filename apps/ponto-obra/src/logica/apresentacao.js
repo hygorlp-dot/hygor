@@ -12,7 +12,9 @@ export function statusDoAparelho({ online = false, pendentes = 0, aviso = "" } =
   const fila = pendentes > 0 ? `${pendentes} ${pendentes === 1 ? "pendente" : "pendentes"}` : "";
   let s;
   // Hora é o aviso mais longo: sem a fila junto, cabe ao lado da obra em 360 px.
-  if (!horaConfiavel) s = { tom: "atencao", icone: "alerta", texto: "Hora não verificada", detalhe: "" };
+  // Com batida parada no aparelho a fila tem prioridade: é ela que pede ação
+  // de alguém, e ficava escondida atrás do aviso de hora (visto em campo).
+  if (!horaConfiavel && pendentes === 0) s = { tom: "atencao", icone: "alerta", texto: "Hora não verificada", detalhe: "" };
   else if (!online) s = { tom: "neutro", icone: "offline", texto: "Offline", detalhe: fila };
   else if (aviso) s = { tom: "atencao", icone: "alerta", texto: "Envio pendente", detalhe: fila };
   else if (pendentes > 0) s = { tom: "neutro", icone: "sincronizando", texto: "Enviando", detalhe: fila };
@@ -88,16 +90,16 @@ export function telaSemCamera(estado) {
 // ---------- Comprovante (estado de sucesso) ----------
 // A Portaria exige acesso do trabalhador ao registro: tudo o que o
 // comprovante antigo mostrava continua aqui, em hierarquia. NSR: o app
-// nunca mostra um número - só diz que o ARCD atribui depois do envio.
+// nunca mostra um número - só diz que o MARCELL atribui depois do envio.
 // c = retorno de registrar() (App.js); hora já formatada pela tela.
-export function linhasDoComprovante(c, { obra = null, online = false, fuso = FUSO_PADRAO } = {}) {
+export function linhasDoComprovante(c, { obra = null, online = false, fuso = FUSO_PADRAO, estabelecimento = null } = {}) {
   const detalhes = [
     { rotulo: "CPF", valor: c.cpfMascarado || "não informado", mono: true },
     { rotulo: "Código do registro", valor: String(c.hash || "").slice(0, 16), mono: true },
-    { rotulo: "NSR", valor: "atribuído pelo ARCD após o envio" },
+    { rotulo: "NSR", valor: "número oficial, sai depois do envio ao MARCELL" },
   ];
   const avisos = [];
-  if (!c.horaConfiavel) avisos.push("Hora do aparelho: será conferida na sincronização.");
+  if (!c.horaConfiavel) avisos.push("Seu ponto está guardado. A hora ainda será conferida pelo MARCELL.");
   if (c.avisoFoto) avisos.push(c.avisoFoto);
   const ms = Date.parse(c.marcadoEm);
   return {
@@ -108,10 +110,13 @@ export function linhasDoComprovante(c, { obra = null, online = false, fuso = FUS
     // Marcações da pessoa hoje neste aparelho (a última é esta).
     batidasHoje: Array.isArray(c.batidasHoje) && c.batidasHoje.length > 1 ? c.batidasHoje.slice(-6) : [],
     obra: obra?.nome || "",
+    // Quem emprega e onde: vem do estabelecimento cadastrado no MARCELL.
+    empregador: empregadorDoCadastro(estabelecimento),
+    historico: Array.isArray(c.historico48h) ? c.historico48h : [],
     registro: `Registro local nº ${c.localSequence}`,
     numeroRegistro: String(c.localSequence),
     envio: online
-      ? { tom: "neutro", icone: "sincronizando", texto: "Enviando ao ARCD" }
+      ? { tom: "neutro", icone: "sincronizando", texto: "Enviando ao MARCELL" }
       : { tom: "neutro", icone: "offline", texto: "Salvo no aparelho", detalhe: "Será enviado automaticamente." },
     detalhes,
     avisos,
@@ -120,7 +125,7 @@ export function linhasDoComprovante(c, { obra = null, online = false, fuso = FUS
 
 // ---------- Fuso horário ----------
 // Hora mostrada no fuso do ESTABELECIMENTO da obra do aparelho (cadastrado no
-// ARCD, vem no cadastro sincronizado). Sem estabelecimento ou com fuso
+// MARCELL, vem no cadastro sincronizado). Sem estabelecimento ou com fuso
 // inválido, o padrão do domínio (o mesmo default do banco).
 export function fusoDoCadastro(cadastro) {
   const fuso = String(cadastro?.estabelecimento?.timezone || "").trim();
@@ -146,7 +151,7 @@ export function saudacao(ms, fuso = FUSO_PADRAO) {
 
 // Horários (HH:MM, fuso do estabelecimento) em que a pessoa marcou no dia da batida,
 // em ordem. Só leitura dos eventos já gravados; não classifica entrada/saída
-// (isso é do tratamento no ARCD). eventos = armazem.eventosRecentes().
+// (isso é do tratamento no MARCELL). eventos = armazem.eventosRecentes().
 export function batidasDoDia(eventos, { tipo = "funcionario", id, marcadoEm, fuso = FUSO_PADRAO }) {
   const ref = Date.parse(marcadoEm);
   if (!id || !Number.isFinite(ref)) return [];
@@ -157,6 +162,48 @@ export function batidasDoDia(eventos, { tipo = "funcionario", id, marcadoEm, fus
     .map(e => Date.parse(e.marcadoEm))
     .sort((a, b) => a - b)
     .map(ms => formatarHora(ms, fuso));
+}
+
+// ---------- Empregador e consulta de 48 horas ----------
+// Identificação do empregador como veio do cadastro sincronizado (estabelecimento
+// da obra no MARCELL). O app só formata; não inventa nem completa a inscrição.
+const MASCARAS = { cnpj: [/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5"], cpf: [/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4"] };
+export function empregadorDoCadastro(estabelecimento) {
+  const nome = String(estabelecimento?.nome || "").trim();
+  const tipo = String(estabelecimento?.tipoInscricao || "").toLowerCase();
+  const numero = String(estabelecimento?.numeroInscricao || "").replace(/\D/g, "");
+  if (!nome && !numero) return null;
+  const mascara = MASCARAS[tipo];
+  const formatado = mascara && mascara[0].test(numero) ? numero.replace(mascara[0], mascara[1]) : numero;
+  return { nome: nome || "não informado", inscricao: numero ? `${tipo ? tipo.toUpperCase() : "Inscrição"} ${formatado}` : "" };
+}
+
+// Marcações da pessoa NESTE aparelho nas últimas 48 horas, da mais recente para
+// a mais antiga, agrupadas por dia local. Só leitura dos eventos gravados.
+// pendentes = ids (eventId) ainda não confirmados pelo MARCELL. Sem NSR: o app
+// nunca mostra número fiscal.
+export const JANELA_CONSULTA_MS = 48 * 60 * 60 * 1000;
+export function batidasDe48Horas(eventos, { tipo = "funcionario", id, agoraMs, fuso = FUSO_PADRAO, pendentes = [] } = {}) {
+  if (!id || !Number.isFinite(agoraMs)) return [];
+  const campo = tipo === "terceiro" ? "terceiroId" : "employeeId";
+  const aEnviar = new Set(pendentes);
+  const dias = new Map();
+  (eventos || [])
+    .filter(e => Number(e?.formatVersion) === 2 && String(e?.[campo] || "") === String(id))
+    .map(e => ({ e, ms: Date.parse(e?.marcadoEm) }))
+    // Sem corte para o futuro: batida gravada com o relógio adiantado continua visível.
+    .filter(({ ms }) => Number.isFinite(ms) && agoraMs - ms <= JANELA_CONSULTA_MS)
+    .sort((a, b) => b.ms - a.ms)
+    .forEach(({ e, ms }) => {
+      const dia = diaLocal(ms, fuso);
+      if (!dias.has(dia)) dias.set(dia, { dia, titulo: dia === diaLocal(agoraMs, fuso) ? "Hoje" : formatarData(ms, fuso), itens: [] });
+      dias.get(dia).itens.push({
+        id: String(e.eventId || e.localSequence),
+        hora: formatarHora(ms, fuso, { segundos: true }),
+        situacao: `Registro local nº ${e.localSequence} · ${aEnviar.has(e.eventId) ? "salvo no aparelho" : "enviado ao MARCELL"}`,
+      });
+    });
+  return [...dias.values()];
 }
 
 // Frase falada na confirmação (só o primeiro nome).
@@ -204,10 +251,22 @@ export function situacaoDosFuncionarios(cadastro) {
         id: f.id, nome: f.nome, funcao: f.funcao || "",
         rosto: temRosto ? { tom: "sucesso", icone: "ok", texto: "Rosto cadastrado" } : { tom: "neutro", icone: "offline", texto: "Sem rosto" },
         // Lotação é só informação (pode bater em qualquer obra).
-        lotacao: outraObra ? "Lotado em outra obra" : "",
+        lotacao: f.lotacaoObraNome
+          ? `Lotação: ${f.lotacaoObraNome}`
+          : (outraObra ? "Lotado em outra obra" : ""),
       };
     })
     .sort((a, b) => Number(a.rosto.icone === "ok") - Number(b.rosto.icone === "ok") || a.nome.localeCompare(b.nome, "pt-BR"));
+}
+
+// ---------- Inatividade do modo Encarregado ----------
+// O modo fecha sozinho para não ficar aberto e esquecido, mas avisa antes:
+// fechar sem aviso descartava um cadastro em andamento (visto em campo).
+// Devolve { fechar, restanteS }; restanteS só existe na janela de aviso.
+export function avisoDeInatividade(ociosoMs, limiteMs, avisoMs = 30_000) {
+  const restante = limiteMs - ociosoMs;
+  if (restante <= 0) return { fechar: true, restanteS: null };
+  return { fechar: false, restanteS: restante <= avisoMs ? Math.ceil(restante / 1000) : null };
 }
 
 // ---------- Cadastro facial guiado ----------
@@ -222,7 +281,7 @@ export function passoDoCadastro({ pessoa = null, introVista = false, aceitoEm = 
 export const rotuloDaCaptura = (feitas, total) => `${Math.min(feitas + 1, total)} de ${total}`;
 
 // ---------- Pareamento ----------
-// 8 casas, em dois grupos de 4 (mais fácil de copiar do ARCD).
+// 8 casas, em dois grupos de 4 (mais fácil de copiar do MARCELL).
 export function casasDoCodigo(codigo, total = 8) {
   const digitos = String(codigo || "").replace(/\D/g, "").slice(0, total);
   return Array.from({ length: total }, (_, i) => ({ digito: digitos[i] || "", ativa: i === Math.min(digitos.length, total - 1) && digitos.length < total }));

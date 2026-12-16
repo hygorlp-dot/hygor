@@ -47,7 +47,7 @@ describe("aparelho + servidor, ponta a ponta", () => {
     a.passar(4 * 3_600_000);
     const b2 = await a.bater();
     expect(b1.marcadoEm).toBe("2026-10-01T12:00:00.000Z");   // hora do servidor, não a do celular adiantado
-    expect(b1).toMatchObject({ horaConfiavel: true, localSequence: 1, formatVersion: 2 });
+    expect(b1).toMatchObject({ horaConfiavel: false, localSequence: 1, formatVersion: 2 });
     expect(b1).not.toHaveProperty("nsr");                      // evento local não tem NSR
     expect((await enviar()).semRede).toBe(true);
 
@@ -127,8 +127,10 @@ describe("aparelho + servidor, ponta a ponta", () => {
   it("PIN do encarregado confere offline contra o hash que veio do servidor", async () => {
     await sincronizar();
     const { responsaveis } = await a.armazem.cadastro();
-    expect(verificarPinResponsavel("2468", responsaveis, pbkdf2Hex)).toEqual({ userId: "u-enc", nome: "Encarregado" });
-    expect(verificarPinResponsavel("1111", responsaveis, pbkdf2Hex)).toBeNull();
+    expect(await verificarPinResponsavel("2468", responsaveis, pbkdf2Hex)).toEqual({ userId: "u-enc", nome: "Encarregado" });
+    expect(await verificarPinResponsavel("1111", responsaveis, pbkdf2Hex)).toBeNull();
+    // A função injetada pode ser assíncrona (módulo nativo do aparelho).
+    expect(await verificarPinResponsavel("2468", responsaveis, async (...a) => pbkdf2Hex(...a))).toEqual({ userId: "u-enc", nome: "Encarregado" });
     expect(proximaEsperaPin(4)).toBe(0);
     expect(proximaEsperaPin(6)).toBe(60_000);
   });

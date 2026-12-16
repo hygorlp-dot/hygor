@@ -4,7 +4,12 @@
 // padrão de apply-financial-engine-rls.mjs:
 //   016 (PONTO-001): aparelhos, marcações legadas (formato 1), biometria;
 //   017 (PONTO-002): estabelecimento fiscal, ARP e NSR por estabelecimento;
-//   018 (PONTO-003): apropriação da jornada por obra (fora da ARP).
+//   018 (PONTO-003): apropriação da jornada por obra (fora da ARP);
+//   029 (PONTO-004): histórico fiscal administrativo e relógio operacional.
+//     SÓ é aplicada com PONTO_APLICAR_HISTORICO_FISCAL=1: ela põe gatilhos em
+//     tabelas da ARP e precisa de autorização explícita do responsável. Instalar
+//     não ativa (a escrita depende de ponto_fiscal_ativar por empresa), mas a
+//     decisão de instalar é dele. Sem a variável este script não a toca.
 // As duas são idempotentes (create if not exists / create or replace / drop
 // trigger if exists): rodar de novo a cada deploy não muda nada. A 017 nunca
 // reescreve dados da 016.
@@ -60,6 +65,26 @@ try {
   const [travasAprop] = await sql`select count(*)::int as n from pg_trigger where tgname in ('ponto_apropriacoes_so_funcao','ponto_aprop_auditoria_no_update','ponto_aprop_auditoria_no_delete')`;
   if (aprop?.tabelas !== 2 || !aprop?.rls_ok || funcoesAprop?.n !== 2 || travasAprop?.n !== 3) {
     throw new Error("ponto-eletronico: a validação da 018 não confirmou as tabelas de apropriação com RLS, as funções e a auditoria imutável.");
+  }
+  // 029: opcional e explícita (ver cabeçalho). Idempotente como as demais.
+  if (process.env.PONTO_APLICAR_HISTORICO_FISCAL === "1") {
+    await sql.unsafe(fs.readFileSync(new URL("../migrations/029_ponto_historico_fiscal.up.sql", import.meta.url), "utf8"));
+    const [historico] = await sql`
+      select count(*)::int as tabelas, bool_and(relrowsecurity) as rls_ok from pg_class
+       where relnamespace = 'public'::regnamespace and relname in
+         ('ponto_fiscal_instalacao','ponto_fiscal_ativacoes','ponto_fiscal_transicoes','ponto_fiscal_administrativos',
+          'ponto_fiscal_cadastros','ponto_fiscal_cadastros_estabelecimento','ponto_operacao_relogios','ponto_operacao_ajustes','ponto_operacao_provas')
+    `;
+    const [funcoesHistorico] = await sql`
+      select count(distinct proname)::int as n from pg_proc where pronamespace = 'public'::regnamespace and proname in
+        ('ponto_fiscal_ativar','ponto_fiscal_observar','ponto_fiscal_disponibilidade','ponto_fiscal_sincronizar_cadastro',
+         'ponto_fiscal_salvar_estabelecimento','ponto_fiscal_vincular_obra','ponto_company_save_with_audit',
+         'ponto_save_legacy_operation_with_audit','ponto_operacao_registrar_prova','ponto_operacao_ajustar_relogio','ponto_arp_registrar_operacional')
+    `;
+    if (historico?.tabelas !== 9 || !historico?.rls_ok || funcoesHistorico?.n !== 11) {
+      throw new Error("ponto-eletronico: a validação da 029 não confirmou as 9 tabelas com RLS e as 11 funções do histórico fiscal. Nenhuma ativação foi solicitada.");
+    }
+    process.stdout.write("ponto-eletronico: migration 029 aplicada e conferida. O histórico fiscal continua INATIVO até ponto_fiscal_ativar.\n");
   }
   const [bucket] = await sql`
     select exists (select 1 from information_schema.tables where table_schema='storage' and table_name='buckets') as tem_storage

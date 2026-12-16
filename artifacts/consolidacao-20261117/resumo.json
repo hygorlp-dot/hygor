@@ -1,0 +1,33 @@
+{
+  "sourceCommit": "05ddc31eeaa8245f861a9f70bab240980317de57",
+  "sourceFilesDivergentes": [],
+  "relatorios": [
+    {
+      "grupo": "testes",
+      "aprovados": 865,
+      "falhas": 0,
+      "ignorados": 10
+    },
+    {
+      "grupo": "postgres",
+      "aprovados": 10,
+      "falhas": 0,
+      "ignorados": 0
+    },
+    {
+      "grupo": "http",
+      "aprovados": 1,
+      "falhas": 0,
+      "ignorados": 0
+    },
+    {
+      "grupo": "rh",
+      "aprovados": 107,
+      "falhas": 0,
+      "ignorados": 0
+    }
+  ],
+  "totalJavaScript": 983,
+  "pythonAprovados": 55,
+  "afdMistoBloqueado": true
+}

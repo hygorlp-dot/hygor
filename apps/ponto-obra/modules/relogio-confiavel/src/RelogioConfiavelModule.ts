@@ -6,6 +6,7 @@ declare class RelogioConfiavelModule extends NativeModule<{}> {
   agora(): LeituraRelogio;
   horaAutomaticaAtiva(): boolean;
   fixarNaTela(): boolean;
+  pbkdf2Sha256Hex(senha: string, sal: string, iteracoes: number): Promise<string>;
 }
 
 export default requireNativeModule<RelogioConfiavelModule>('RelogioConfiavel');

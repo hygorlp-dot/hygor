@@ -168,6 +168,58 @@ describe("ponto eletrônico - servidor", () => {
     expect(db.tabelas.ponto_biometrias).toEqual([]);
   });
 
+  it("a fila informada pelo aparelho chega ao MARCELL, só com contagens, e não apaga a identificação", async () => {
+    const p = await parear();
+    const headers = { authorization: `Bearer ${p.token}` };
+    const sincronizar = body => tratar({ action: "ponto-sincronizar", headers, body });
+    expect((await sincronizar({ aparelho: { marca: "Samsung", modelo: "S25" }, fila: { pendentes: 3, fotos: "2", fotosComProblema: -5, arquivadasSemEnvio: 1, cpf: "123" } })).status).toBe(200);
+    const ver = async () => (await tratar({ action: "ponto-dispositivos", body: { accessToken: "ok" } })).json.dispositivos.find(d => d.id === p.dispositivoId).aparelho;
+    expect(await ver()).toEqual({ marca: "Samsung", modelo: "S25", fila: { pendentes: 3, fotos: 2, fotosComProblema: 0, arquivadasSemEnvio: 1, em: "2026-10-01T10:00:00.000Z" } });
+    // Sincronização só com a fila (sem identificação) mantém marca e modelo.
+    await sincronizar({ fila: { pendentes: 0, fotos: 0 } });
+    expect(await ver()).toMatchObject({ marca: "Samsung", modelo: "S25", fila: { pendentes: 0, fotos: 0, arquivadasSemEnvio: 0 } });
+    // Aplicativo antigo (não manda fila) não apaga a última fila conhecida.
+    await sincronizar({ aparelho: { marca: "Samsung", modelo: "S25" } });
+    expect((await ver()).fila).toMatchObject({ pendentes: 0 });
+  });
+
+  it("PIN do responsável no cadastro facial: enviado é sempre conferido; errado não salva e conta tentativa; bloqueado nem confere", async () => {
+    const tentativas = [];
+    let bloqueado = false;
+    const montar = extra => criarTratadorPonto({
+      armazenamentoFotos: fotos, db, company: "arcd", lerDados: async () => DADOS, agora: () => new Date("2026-10-01T10:00:00.000Z"),
+      autenticarUsuario: async body => (body.accessToken === "ok" ? sessao : null),
+      limitarTentativas: async (sujeito, acao) => { tentativas.push([sujeito, acao]); return { blocked: bloqueado, retry: 60 }; }, ...extra,
+    });
+    tratar = montar({ exigirPinNoCadastro: false });
+    const p = await parear();
+    const auth = { authorization: `Bearer ${p.token}` };
+    await tratar({ action: "ponto-responsavel-pin", body: { accessToken: "ok", userId: "u-enc", pin: "2468", obras: [] } });
+    const base = { employeeId: "e1", vetor: Array(128).fill(0.1), fotos: [JPEG.toString("base64")], responsavelId: "u-enc", consentimento: { termoVersao: "v1", aceitoEm: "2026-10-01T09:59:00Z" } };
+    const cadastrar = extra => tratar({ action: "ponto-cadastrar-biometria", headers: auth, body: { ...base, ...extra } });
+
+    const errado = await cadastrar({ pinResponsavel: "0000" });
+    expect(errado).toMatchObject({ status: 403, json: { code: "PONTO_PIN_INCORRETO" } });
+    expect(db.tabelas.ponto_biometrias).toEqual([]);
+    expect(tentativas.map(t => t[1])).toEqual(["status", "failure"]);
+    expect(tentativas[0][0]).toBe(`ponto-pin-cadastro|${p.dispositivoId}|u-enc`);
+
+    bloqueado = true;
+    expect(await cadastrar({ pinResponsavel: "2468" })).toMatchObject({ status: 429, json: { retry: 60 } });
+    expect(db.tabelas.ponto_biometrias).toEqual([]);
+    bloqueado = false;
+
+    expect((await cadastrar({ pinResponsavel: "2468" })).status).toBe(200);
+    expect(tentativas.at(-1)[1]).toBe("success");
+    expect(db.tabelas.ponto_biometrias).toHaveLength(1);
+    // Aparelho antigo (não envia PIN) continua cadastrando enquanto a exigência está desligada...
+    expect((await cadastrar({ employeeId: "e2" })).status).toBe(200);
+    // ...e deixa de cadastrar quando ela é ligada.
+    tratar = montar({ exigirPinNoCadastro: true });
+    expect(await cadastrar({ employeeId: "e2" })).toMatchObject({ status: 403, json: { code: "PONTO_PIN_INCORRETO" } });
+    expect((await cadastrar({ employeeId: "e2", pinResponsavel: "2468" })).status).toBe(200);
+  });
+
   it("biometria exige consentimento, funcionário ATIVO da empresa (de qualquer obra) e responsável autorizado na obra do aparelho", async () => {
     const p = await parear();
     const auth = { authorization: `Bearer ${p.token}` };

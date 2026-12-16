@@ -87,6 +87,12 @@ export const calculateTimekeeping = ({
   };
 };
 
+export function cruzaParteDoIntervalo(entrada, saida, schedule) {
+  const planejado = calculateScheduledBreak(entrada, saida, schedule);
+  return planejado.valid && planejado.breakMinutes > 0 &&
+    (entrada > schedule.intervaloSaida || saida < schedule.intervaloRetorno);
+}
+
 export function calculateScheduledBreak(entrada, saida, schedule) {
   const result=calculateTimekeeping({entrada,saida,jornadaInicio:schedule?.entrada});
   const start=parseClock(entrada),end=parseClock(saida),pause=parseClock(schedule?.intervaloSaida),resume=parseClock(schedule?.intervaloRetorno);

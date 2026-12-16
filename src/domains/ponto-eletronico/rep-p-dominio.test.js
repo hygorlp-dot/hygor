@@ -94,11 +94,21 @@ describe("registro fiscal da ARP", () => {
 });
 
 describe("identificação do REP-P", () => {
-  it("INPI pendente: o sistema aceita a ausência e nunca se declara conforme nesta fase", () => {
-    expect(REP_P.inpiRegistrationNumber).toBeNull();
+  it("INPI registrado: identifica o certificado e nunca se declara conforme", () => {
+    expect(REP_P.inpiRegistrationNumber).toBe("BR512026010318-5");
+    expect(REP_P.versaoRegistradaInpi).toBe("2026.11.06-a7ab5156");
     const s = situacaoRepP();
     expect(s.conforme).toBe(false);
+    expect(s.rotulo).toContain("BR512026010318-5");
+    expect(s.rotulo).not.toMatch(/REP-P conforme|conforme a Portaria/i);
+    expect(s.pendencias).not.toContain("registro no INPI pendente (após congelar a versão final)");
+    expect(s.pendencias.some(p => p.includes("difere da versão registrada no INPI (2026.11.06-a7ab5156)"))).toBe(true);
+  });
+
+  it("sem número do INPI a pendência do registro volta e o rótulo não cita registro", () => {
+    const s = situacaoRepP({ ...REP_P, inpiRegistrationNumber: null });
+    expect(s.conforme).toBe(false);
     expect(s.pendencias).toContain("registro no INPI pendente (após congelar a versão final)");
-    expect(situacaoRepP({ ...REP_P, nomeOficial: "X", desenvolvedor: "Y", inpiRegistrationNumber: "BR512026000000-0" }).conforme).toBe(false);
+    expect(s.rotulo).toBe("Em desenvolvimento - não é REP-P registrado");
   });
 });
