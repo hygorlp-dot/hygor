@@ -113,6 +113,7 @@ import {
   obraBucketFromKey, tombstoneAttendanceEntries, withAttendanceSyncedAt,
 } from "../server/attendance-obra-routing.js";
 import { handleRegistryShadowReport, isRegistryShadowReport } from "../server/registry-shadow-report.js";
+import { handleRelationalShadowLoad, RELATIONAL_SHADOW_LOAD_ACTION } from "../server/core-relational-shadow-load.js";
 import { createProcurementLiveSync } from "../server/procurement-live-sync.js";
 import { createPurchaseOrdersReadCompare } from "../server/core-relational-read-compare.js";
 import { handlePurchaseRequestsReport, handlePurchaseRequestTestCleanup } from "../server/purchase-request-admin.js";
@@ -2017,6 +2018,11 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
     if(FINANCIAL_SHADOW_ACTIONS.has(action)){
       const resposta=await tratarSombraFinanceira({action,usuario,atual,body:req.body||{},updatedAt,rowVersions,rowVersionsPontoObra});
       return res.status(resposta.status).json(resposta.json);
+    }
+
+    // Carga das tabelas em sombra de caixa e notas (027/028), só administrador.
+    if(action===RELATIONAL_SHADOW_LOAD_ACTION){
+      return await handleRelationalShadowLoad({ usuario, res, db, companyId: currentCompany() });
     }
 
     if(isRegistryShadowReport(action)){

@@ -101,7 +101,8 @@ export const measurementDate = measurement =>
   || isoDate(measurement?.vencimento)
   || (measurementCompetence(measurement) ? `${measurementCompetence(measurement)}-01` : "");
 
-const invoiceDate = invoice =>
+// Exportada para as colunas de core_supplier_invoices (mesma regra, sem cópia).
+export const invoiceDate = invoice =>
   isoDate(invoice?.emissao) || isoDate(invoice?.dataEmissao)
   || isoDate(invoice?.vencimento) || isoDate(invoice?.dataVencimento)
   || (competenceOf(invoice?.competencia) ? `${competenceOf(invoice.competencia)}-01` : "");

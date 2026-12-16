@@ -28,7 +28,19 @@ const somaDiasSimples = (data, dias) => {
 // nova quase sempre tem dimensões diferentes da obra copiada; zerar deixa
 // a estrutura/preço unitário como referência sem carregar uma quantidade
 // que quase certamente está errada para o novo local.
-export function clonarEstruturaOrcamento(orcOrigem, gerarId, { zerarQuantidades = false } = {}) {
+export const ETAPA_SEM_ETAPA = "Sem etapa — conferir";
+export function clonarEstruturaOrcamento(origem, gerarId, { zerarQuantidades = false } = {}) {
+  // Pedido do usuário (15/12/2026): item da origem sem etapa não impede a
+  // cópia. Ele entra numa etapa própria, visível, para ser reclassificado;
+  // os demais erros de hierarquia (ciclo, id duplicado) continuam barrando.
+  const idsEtapas = new Set((origem?.etapas || []).map(etapa => etapa?.id));
+  const itensSemEtapa = (origem?.itens || []).filter(item => !idsEtapas.has(item?.etapaId)).length;
+  const idConferir = itensSemEtapa ? gerarId() : "";
+  const orcOrigem = itensSemEtapa ? {
+    ...origem,
+    etapas: [...(origem.etapas || []), { id: idConferir, nome: ETAPA_SEM_ETAPA, parentId: "" }],
+    itens: origem.itens.map(item => idsEtapas.has(item?.etapaId) ? item : { ...item, etapaId: idConferir }),
+  } : origem;
   assertBudgetHierarchy(orcOrigem);
   const etapaIdMap = new Map();
   (orcOrigem?.etapas || []).forEach(etapa => etapaIdMap.set(etapa.id, gerarId()));
@@ -50,7 +62,7 @@ export function clonarEstruturaOrcamento(orcOrigem, gerarId, { zerarQuantidades 
     codigoNaoEncontrado: false,
   }));
 
-  return { etapas, itens, etapaIdMap };
+  return { etapas, itens, etapaIdMap, itensSemEtapa };
 }
 
 // Clona o plano (cronograma) de uma obra de origem, remapeando etapaId pelo

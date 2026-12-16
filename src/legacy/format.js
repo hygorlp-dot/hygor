@@ -1,6 +1,6 @@
 // Declarações extraídas literalmente da entrada legada; não importar LegacyApp aqui.
-import { toLocalISODate } from "../domains/ponto/attendance-engine";
-import { SUPPLIER_CATEGORIES as RAMOS_FORNECIMENTO } from "../domains/suppliers/categories";
+import { toLocalISODate } from "../domains/ponto/attendance-engine.js";
+import { SUPPLIER_CATEGORIES as RAMOS_FORNECIMENTO } from "../domains/suppliers/categories.js";
 import { sessionContext } from "../lib/session-context.js";
 
 

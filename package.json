@@ -33,7 +33,7 @@
     "fzstd": "0.1.1"
   },
   "scripts": {
-    "prebuild": "node scripts/check-financial-enforcement-readiness.mjs && node scripts/audit-catalog-integrity.mjs && npm run financial:migrate-shadow && npm run registry:migrate-shadow && npm run equipment-registry:migrate-shadow && npm run purchase-requests:migrate && npm run financial-engine:rls && npm run procurement-registry:migrate-shadow && npm run attendance-registry:migrate-shadow && npm run ponto-eletronico:migrate && npm run manutencao-banco:migrate && node scripts/ensure-rh-storage.mjs && npm run company-cutover:migrate && node scripts/apply-legacy-save-receipts.mjs && npm run acesso-publico:migrate",
+    "prebuild": "node scripts/check-financial-enforcement-readiness.mjs && node scripts/audit-catalog-integrity.mjs && npm run financial:migrate-shadow && npm run registry:migrate-shadow && npm run equipment-registry:migrate-shadow && npm run purchase-requests:migrate && npm run financial-engine:rls && npm run procurement-registry:migrate-shadow && npm run attendance-registry:migrate-shadow && npm run ponto-eletronico:migrate && npm run manutencao-banco:migrate && node scripts/ensure-rh-storage.mjs && npm run company-cutover:migrate && node scripts/apply-legacy-save-receipts.mjs && npm run work-cash:migrate && npm run supplier-invoices:migrate && npm run acesso-publico:migrate",
     "start": "vite",
     "dev": "vite",
     "build": "vite build",
@@ -69,6 +69,10 @@
     "conciliacao:backfill-contraparte-pix": "node scripts/backfill-conciliacao-contraparte-pix.mjs",
     "equipment-registry:shadow-status": "node scripts/check-equipment-registry-shadow-status.mjs",
     "procurement-registry:shadow-status": "node scripts/check-procurement-registry-shadow-status.mjs",
+    "work-cash:migrate": "node scripts/apply-work-cash-shadow.mjs",
+    "work-cash:shadow-status": "node scripts/check-work-cash-shadow-status.mjs",
+    "supplier-invoices:migrate": "node scripts/apply-supplier-invoices-shadow.mjs",
+    "supplier-invoices:shadow-status": "node scripts/check-supplier-invoices-shadow-status.mjs",
     "attendance-registry:shadow-status": "node scripts/check-attendance-registry-shadow-status.mjs",
     "attendance:check-synced-at-gaps": "node scripts/check-attendance-synced-at-gaps.mjs",
     "assets:login": "node scripts/optimize-login-assets.mjs",
