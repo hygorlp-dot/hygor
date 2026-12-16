@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { applyAttendanceCommand } from "./attendance-command.js";
 import { inspectDay, sourceSignature, recordSignature, EVENT_TYPES } from "../src/domains/ponto-eletronico/conferencia.js";
-import { SCHEDULE_44, scheduleOnDate, appendWorkSchedule } from "../src/domains/rh/work-schedule.js";
+import { SCHEDULE_44, SCHEDULE_42, scheduleOnDate, appendWorkSchedule, escalaAcimaDoLimite } from "../src/domains/rh/work-schedule.js";
 import { calculateAttendanceDayCost } from "../src/domains/ponto/payroll.js";
 
 const now="2026-10-30T21:00:00Z",date="2026-10-29";
@@ -14,6 +14,24 @@ const command=(data=base(),ev=events(),day=date)=>({action:"attendance-review-pu
 const apply=(data=base(),cmd=command(data),ev=events(),actor=user)=>applyAttendanceCommand(data,actor,cmd,now,ev);
 
 describe("escala e conferência do RH",()=>{
+  it("escala 5x2 de 42h: cinco dias de 8h24, dois repousos e vigência a partir de 16/12/2026",()=>{
+    const novo={...employee,workSchedules:[...employee.workSchedules,{code:SCHEDULE_42,effectiveFrom:"2026-12-16"}]};
+    // 14/12 (seg) e 15/12 (ter) ainda em 44h; de 16/12 (qua) a 22/12 (ter) em 42h.
+    expect(["14","15","16","17","18","19","20","21","22"].map(d=>scheduleOnDate(novo,`2026-12-${d}`).minutes)).toEqual([540,540,504,504,504,0,0,504,504]);
+    expect(scheduleOnDate(novo,"2026-12-18")).toMatchObject({code:SCHEDULE_42,entrada:"07:00",intervaloSaida:"12:00",intervaloRetorno:"13:00",saida:"16:24"});
+    expect([21,22,23,24,25,26,27].reduce((t,d)=>t+scheduleOnDate(novo,`2026-12-${d}`).minutes,0)).toBe(42*60);
+    const now="2026-12-15T12:00:00.000Z";
+    expect(appendWorkSchedule(employee,{code:SCHEDULE_42,effectiveFrom:"2026-12-15"},"rh",now)).toMatchObject({ok:false,reason:expect.stringMatching(/16\/12\/2026/)});
+    expect(appendWorkSchedule(employee,{code:SCHEDULE_44,effectiveFrom:"2026-12-16"},"rh",now)).toMatchObject({ok:false,reason:expect.stringMatching(/42 horas/)});
+    expect(appendWorkSchedule(employee,{code:SCHEDULE_42,effectiveFrom:"2027-12-16"},"rh",now).ok).toBe(false);
+    expect(appendWorkSchedule(employee,{code:"inexistente",effectiveFrom:"2026-12-16"},"rh",now).ok).toBe(false);
+    expect(appendWorkSchedule(employee,{code:SCHEDULE_42,effectiveFrom:"2026-12-16"},"rh",now).history.at(-1)).toMatchObject({code:SCHEDULE_42,effectiveFrom:"2026-12-16",definedBy:"rh"});
+    // Quem ficou em 44h depois da mudança é apontado, sem troca automática.
+    expect(escalaAcimaDoLimite(employee,"2026-12-15")).toBe(false);
+    expect(escalaAcimaDoLimite(employee,"2026-12-16")).toBe(true);
+    expect(escalaAcimaDoLimite(novo,"2026-12-16")).toBe(false);
+    expect(scheduleOnDate(employee,"2026-12-16").minutes).toBe(540);
+  });
   it("totaliza 44h, com sexta de 8h e sábado/domingo livres",()=>{
     expect([26,27,28,29,30,31].map(d=>scheduleOnDate(employee,`2026-10-${d}`).minutes)).toEqual([540,540,540,540,480,0]);
     expect(scheduleOnDate(employee,"2026-11-01").minutes).toBe(0);

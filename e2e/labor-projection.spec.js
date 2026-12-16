@@ -111,7 +111,7 @@ test("Obras e Administração Central separam Folha e Gestão do ponto sem alter
   if (process.env.MRC_PR229_COMPAT === "1") {
     const schedule = page.getByRole("group", { name: "Escala de trabalho definida pelo RH" });
     await expect(schedule).toBeVisible();
-    await expect(schedule.getByRole("button", { name: "Definir escala de 44h", exact: true })).toBeVisible();
+    await expect(schedule.getByRole("button", { name: "Registrar escala anterior de 44h", exact: true })).toBeVisible();
   }
   expect(app.unchanged()).toBe(true);
   expect(app.errors).toEqual([]);
