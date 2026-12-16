@@ -406,7 +406,7 @@ function Sincronizacao({ cadastro, situacao, sincronizarAgora, voltar }) {
     <ScrollView contentContainerStyle={estilos.rolagem}>
       <Cabecalho voltar={voltar} rotuloVoltar="Encarregado" titulo="Sincronização" />
       <Mensagem tom={situacao.online ? "sucesso" : "info"} titulo={situacao.online ? "Conectado ao MARCELL" : "Offline"}>
-        {situacao.online ? "As batidas são enviadas imediatamente após o registro. Em repouso, o terminal faz uma verificação periódica a cada 5 minutos." : "O ponto continua funcionando. As batidas ficam guardadas e são enviadas quando a conexão voltar."}
+        {situacao.online ? "As batidas são enviadas imediatamente após o registro. Em repouso, o terminal faz uma verificação a cada hora, de segunda a sexta, das 7h às 18h." : "O ponto continua funcionando. As batidas ficam guardadas e são enviadas quando a conexão voltar."}
       </Mensagem>
       {!!situacao.aviso && <Mensagem tom="atencao" titulo="Envio pendente">{situacao.aviso}</Mensagem>}
       <Secao titulo="Fila">

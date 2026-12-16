@@ -1,5 +1,16 @@
 import {describe,it,expect,vi} from 'vitest';
-import {observarReconexao} from './reconexao.js';
+import {observarReconexao,emHorarioComercial} from './reconexao.js';
+describe('verificação periódica só em horário comercial',()=>{
+ it('vale de segunda a sexta, das 7h às 18h do aparelho',()=>{
+  // 14/12/2026 é segunda; 19 e 20 são sábado e domingo.
+  expect(emHorarioComercial(new Date(2026,11,14,7,0))).toBe(true);
+  expect(emHorarioComercial(new Date(2026,11,18,17,59))).toBe(true);
+  expect(emHorarioComercial(new Date(2026,11,14,6,59))).toBe(false);
+  expect(emHorarioComercial(new Date(2026,11,14,18,0))).toBe(false);
+  expect(emHorarioComercial(new Date(2026,11,19,10,0))).toBe(false);
+  expect(emHorarioComercial(new Date(2026,11,20,10,0))).toBe(false);
+ });
+});
 describe('reconexão sem esperar o timer periódico',()=>{
  it('sincroniza ao retomar conexão e não repete com o mesmo estado',async()=>{
   let change;const sincronizar=vi.fn(),remove=vi.fn();

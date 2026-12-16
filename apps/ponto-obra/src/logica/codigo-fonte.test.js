@@ -69,7 +69,7 @@ describe("código-fonte do app", () => {
     expect(tela).toMatch(/onCameraReady=\{aoCameraPronta\}/);
     expect(tela).toMatch(/CAMERA_ESPERA_MAX_MS = 15_000/);
     expect(tela).not.toMatch(/titulo=.*Bater ponto/);
-    expect(app).toMatch(/SINCRONIZAR_A_CADA_MS = 5 \* 60_000/);
+    expect(app).toMatch(/SINCRONIZAR_A_CADA_MS = 60 \* 60_000/);
     expect(app).toMatch(/estadoApp === "active"/);
     expect(app).toMatch(/timeInterval: 5 \* 60_000, distanceInterval: 25/);
   });
