@@ -9,6 +9,7 @@ import {validateProduction,productionSignature} from '../diario-obra/production.
 // entidade. A migração do endpoint para comandos usa este mesmo contrato.
 import {applyCostControlCommand,COST_CONTROL_COMMAND} from '../financeiro/cost-control.js';
 import {purchaseWorkflow} from '../compras/workflow-advisories.js';
+import {recordCompletedPurchase} from '../compras/completed-purchase.js';
 import {applyClosingCorrection,CLOSING_CORRECTION_COMMAND} from '../financeiro/closing-correction.js';
 import {
   normalizeTechnicalMeasurement,
@@ -134,6 +135,7 @@ export const OPERATIONAL_COMMAND = Object.freeze({
   FIELD_REPORT_CANCELLED:"RDO_CANCELADO",
   FIELD_REPORT_REOPENED:"RDO_REABERTO",
   PURCHASE_RECEIPT_RECORDED:"PEDIDO_RECEBIMENTO_REGISTRADO",
+  COMPLETED_PURCHASE_RECORDED:"COMPRA_REALIZADA_REGISTRADA",
   MANUAL_RECEIPT_CREATED:"RECEBIMENTO_MANUAL_CRIADO",
   MANUAL_RECEIPT_REVERSED:"RECEBIMENTO_MANUAL_ESTORNADO",
   ...CLIENT_MEASUREMENT_COMMAND,
@@ -257,6 +259,11 @@ export const applyOperationalCommand=(data,command)=>{
     return {ok:true,idempotent:true,data,...(receipt?.summary?{summary:receipt.summary}:{})};
   }
   const now=command.now||new Date().toISOString();
+  if(command.type===OPERATIONAL_COMMAND.COMPLETED_PURCHASE_RECORDED){
+    const result=recordCompletedPurchase(data,command,now,recordPurchaseReceipt);
+    if(!result.ok)return result;
+    return {...result,data:appendReceipt(result.data,command,result.entityId,now,result.summary)};
+  }
   const contractRecordResult=applyContractRecordCommand(data,command,now);
   if(contractRecordResult){if(!contractRecordResult.ok)return contractRecordResult;return {...contractRecordResult,data:appendReceipt(contractRecordResult.data,command,contractRecordResult.entityId,now)};}
   const accountingResult=applyAccountingCommand(data,command,now);
@@ -888,6 +895,14 @@ export const applyOperationalCommand=(data,command)=>{
   }
 
   if(command.type===OPERATIONAL_COMMAND.PURCHASE_RECEIPT_RECORDED){
+    const result=recordPurchaseReceipt(data,command,now);
+    if(!result.ok)return result;
+    return {ok:true,summary:result.summary,data:appendReceipt(result.data,command,command.payload.pedidoId,now,result.summary)};
+  }
+  return fail("Tipo de comando operacional não suportado.");
+};
+
+function recordPurchaseReceipt(data,command,now){
     const pedidoId=String(command.payload?.pedidoId||"");
     const current=(data?.pedidos||[]).find(item=>item.id===pedidoId);
     if(!current)return fail("Pedido não encontrado.");
@@ -956,8 +971,5 @@ export const applyOperationalCommand=(data,command)=>{
     const warnings=purchaseWorkflow(next,updated).warnings;
     const audited={...next,pedidos:next.pedidos.map(item=>item.id===pedidoId?{...item,workflowWarnings:warnings}:item)};
     const summary={workflowWarnings:warnings};
-    return {ok:true,summary,data:appendReceipt(audited,command,pedidoId,now,summary)};
-  }
-
-  return fail("Tipo de comando operacional não suportado.");
-};
+    return {ok:true,summary,data:audited};
+}

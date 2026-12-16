@@ -136,6 +136,7 @@ Conteúdo gerado de `src/features/help/help-content.js`, a mesma fonte da ajuda 
 - [Licenciamento](#guia-licenca)
 - [Compras · Contratos e medições](#guia-cmp_contratos)
 - [Compras · Ficha rápida](#guia-cmp_ficha)
+- [Compras · Registrar compra já realizada](#guia-cmp_realizada)
 - [Financeiro · Ficha rápida](#guia-fin_ficha)
 - [Compras · Registrar pagamento](#guia-cmp_pagamento)
 - [Retomar trabalho salvo](#guia-fin_recuperacao)
@@ -3445,6 +3446,33 @@ Consultar não grava; a operação exige confirmação no formulário.
 ### O que merece atenção
 
 Receber não paga. Sem confirmação, repita o mesmo botão na ficha aberta. Após recarregar, use Retomar trabalho salvo para a confirmação pendente.
+
+<a id="guia-cmp_realizada"></a>
+
+## Compras · Registrar compra já realizada
+
+Lançar de uma só vez uma compra que já aconteceu, sem passar por solicitação e cotação: pedido, entrega, nota fiscal e pagamento.
+
+### Antes de começar
+
+Tenha a obra, o fornecedor cadastrado, os materiais cadastrados no catálogo, a nota fiscal e, se já pagou, a data e o valor do pagamento. Se a compra já tem um pedido no ERP, abra a ficha desse pedido em vez de usar este botão.
+
+### Como fazer
+
+1. Em Compras, abra a aba Pedidos e use Registrar compra já realizada, ao lado de Novo pedido.
+2. Em Compra, escolha Obra da compra e Fornecedor e informe a Data da compra original.
+3. Em Materiais e entrega, escolha cada material e preencha Quantidade e Preço unitário (R$). Use Adicionar material para mais itens. Em Entrega dos materiais, escolha Recebi todos os materiais e informe a Data da entrega; se a entrega foi parcial, deixe A receber e registre depois em Receber.
+4. Em Nota fiscal, preencha Número da nota, Série, Data de emissão, Vencimento e Valor da nota (R$). Use Usar total dos materiais para copiar a soma dos itens; o valor da nota precisa ser igual a essa soma.
+5. Em Pagamento, escolha A pagar, Pago integralmente ou Pago em parte. Se já pagou, informe Data do pagamento, Quem pagou e, no parcial, Valor pago (R$). Quando aparecer Saída do extrato, você pode vincular a saída bancária de mesma data e valor.
+6. Confira Total, Pago e Saldo e use Confirmar compra. Se a confirmação não chegar, use Reenviar registro: o ERP reconhece o mesmo envio e não grava a compra duas vezes.
+
+### Como conferir se deu certo
+
+O pedido fica marcado como compra já realizada. Com a entrega informada, os materiais entram no estoque da obra. Para o administrador, a nota é lançada e o custo entra no DRE (resultado da obra) pela data de emissão. Para o perfil de compras, o pedido guarda os dados da nota e o Financeiro usa Lançar nota deste pedido para conferir e lançar.
+
+### O que merece atenção
+
+Todas as datas precisam ser até hoje e fora de período financeiro fechado. Se uma etapa for recusada, nada é gravado. A mesma nota não pode ser lançada duas vezes para o mesmo fornecedor. Registrar o pagamento não envia dinheiro; sem vínculo com o extrato, faça o vínculo depois na Conciliação. A conferência fiscal da nota continua pendente no Financeiro.
 
 <a id="guia-fin_ficha"></a>
 
