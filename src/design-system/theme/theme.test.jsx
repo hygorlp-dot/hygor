@@ -29,7 +29,8 @@ describe("ARCD Theme Engine", () => {
     expect(document.documentElement.dataset.theme).toBe("vidro");
     expect(localStorage.getItem(THEME_STORAGE_KEYS.theme)).toBe("operacional");
   });
-  it.each(["carbon","architectural","executive"])("migra a preferência %s para o executivo sem apagar densidade ou outras preferências", oldTheme => {
+  it("troca um tema salvo que não existe mais pelo padrão sem apagar densidade ou outras preferências", () => {
+    const oldTheme="tema-descontinuado";
     localStorage.setItem(THEME_STORAGE_KEYS.theme,oldTheme);
     localStorage.setItem(THEME_STORAGE_KEYS.density,"compact");
     localStorage.setItem("financial-scope","preserve");
@@ -38,7 +39,7 @@ describe("ARCD Theme Engine", () => {
     expect(document.documentElement.dataset.density).toBe("compact");
     expect(localStorage.getItem("financial-scope")).toBe("preserve");
   });
-  it("inicia Executivo confortável e persiste atributos no documento", () => {
+  it("inicia no tema e na densidade padrão e persiste atributos no documento", () => {
     const container = render(<ThemeProvider><Probe /></ThemeProvider>);
     expect(container.querySelector('[data-testid="theme"]').textContent).toBe(DEFAULT_THEME);
     expect(container.querySelector('[data-testid="density"]').textContent).toBe(DEFAULT_DENSITY);
@@ -56,8 +57,7 @@ describe("ARCD Theme Engine", () => {
   });
 
   it("valida preferências e tokens obrigatórios", () => {
-    expect(normalizeTheme("architectural")).toBe(DEFAULT_THEME);
-    expect(normalizeTheme("dark")).toBe(DEFAULT_THEME);
+    expect(normalizeTheme("tema-descontinuado")).toBe(DEFAULT_THEME);
     expect(normalizeDensity("wide")).toBe(DEFAULT_DENSITY);
     expect(validateThemeTokens(token => token === "--arcd-focus-ring" ? "" : "#ffffff")).toEqual({ valid: false, missing: ["--arcd-focus-ring"], invalid: [] });
     expect(validateThemeTokens(() => "#ffffff")).toEqual({ valid: true, missing: [], invalid: [] });

@@ -15,7 +15,7 @@
         ],
         "inherits": "preciseTokens, com Inter como fonte operacional",
         "tokens": {
-          "--arcd-font-sans": "Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif",
+          "--arcd-font-sans": "Inter, Helvetica Neue, Arial, sans-serif",
           "--arcd-page-padding": "var(--arcd-space-4)",
           "--arcd-page-padding-mobile": "var(--arcd-space-3)",
           "--arcd-surface-page": "#e5e9ee",
