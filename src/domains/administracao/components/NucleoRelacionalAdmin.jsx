@@ -22,8 +22,47 @@ import { LoadingState, Badge, Btn, Ic } from "../../../legacy/ui.jsx";
 import { C } from "../../../legacy/palette.js";
 import {
   consultarComprasRelacionalSombra, consultarEquipamentosRelacionalSombra, consultarNucleoRelacionalSombra,
-  consultarPontoRelacionalSombra,
+  consultarPontoRelacionalSombra, copiarCaixaNotasRelacional,
 } from "../../../api";
+
+const ROTULO_COPIA = { caixaObra: "Caixa da obra", notasFiscais: "Notas fiscais" };
+
+// Carga das tabelas novas de caixa e notas (migrations 027/028), feita no
+// servidor para a empresa aberta. Grava só nas tabelas em sombra: o ERP e a
+// DRE continuam lendo o cadastro normal.
+function CopiaCaixaNotas() {
+  const [estado, setEstado] = useState("parado"); // parado | copiando | pronto | erro
+  const [resultado, setResultado] = useState(null);
+  const copiar = async () => {
+    setEstado("copiando"); setResultado(null);
+    const resposta = await copiarCaixaNotasRelacional();
+    setResultado(resposta);
+    setEstado(resposta?.sections ? "pronto" : "erro");
+  };
+  return (
+    <section aria-labelledby="copia-caixa-notas-titulo">
+      <h3 id="copia-caixa-notas-titulo">Tabelas novas de caixa e notas</h3>
+      <p>Copia o caixa da obra e as notas fiscais da empresa aberta para as tabelas novas e confere a cópia com o original. Não muda o que o ERP mostra nem a DRE. Pode repetir quando quiser.</p>
+      <Btn v="primary" onClick={copiar} disabled={estado === "copiando"}>
+        <Ic n="refresh" /> {estado === "copiando" ? "Copiando..." : "Copiar caixa e notas para as tabelas novas"}
+      </Btn>
+      {estado === "erro" && <p role="alert">{resultado?.error || "Não foi possível copiar. Nada no ERP mudou."}</p>}
+      {estado === "pronto" && resultado && (
+        <ul aria-label="Resultado da cópia">
+          {resultado.message && <li>{resultado.message}</li>}
+          {resultado.sections.map(item => (
+            <li key={item.section}>
+              <b>{ROTULO_COPIA[item.section] || item.section}</b>: {contar(item.result?.changed ?? 0, "registro gravado", "registros gravados")}{" "}
+              {item.divergences
+                ? <Badge color={C.red}>{contar(item.divergences, "divergência", "divergências")}</Badge>
+                : <Badge color={C.green}>0 divergências</Badge>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 const DOMINIOS = {
   cadastro: {
@@ -124,7 +163,7 @@ export default function NucleoRelacionalAdmin({ currentUser }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
       <div style={{ background: `${C.blue}08`, border: `var(--arcd-border-width) solid ${C.blue}33`, borderRadius: "var(--arcd-box-radius)", padding: "var(--arcd-space-2) var(--arcd-space-3)", fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>
-        Projeção relacional em modo sombra (Fase 2 da redução do monólito). Só leitura - nenhuma tela aqui grava nada; a fonte de verdade operacional continua sendo o cadastro normal. Serve para conferir se a sincronização automática (a cada deploy) está em dia.
+        Projeção relacional em modo sombra (Fase 2 da redução do monólito). Os painéis abaixo só consultam. O único botão que grava é Copiar caixa e notas para as tabelas novas, e ele grava apenas nas tabelas em sombra: a fonte de verdade operacional, o que o ERP mostra e a DRE continuam vindo do cadastro normal.
       </div>
 
       <div style={{ display: "flex", gap: "var(--arcd-space-1)", flexWrap: "wrap" }}>
@@ -135,6 +174,8 @@ export default function NucleoRelacionalAdmin({ currentUser }) {
         ))}
       </div>
       <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", marginTop: -6 }}>{dominio.descricao}</p>
+
+      <CopiaCaixaNotas />
 
       {estado === "carregando" && <LoadingState label="núcleo relacional"/>}
 

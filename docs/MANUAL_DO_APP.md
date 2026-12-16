@@ -637,6 +637,7 @@ Entre com um perfil autorizado para administração.
 1. Escolha o painel em Áreas da administração. Na auditoria, use Pesquisar e abra Filtros para refinar. Anterior e Próxima percorrem todos os resultados. Abra Indicadores e ferramentas da auditoria para consultar o resumo ou exportar.
 2. Abra a pendência e confira o usuário, a obra ou o registro de origem.
 3. Trate o problema na função correspondente e confira o retorno.
+4. Em Referências e ferramentas técnicas, abra Núcleo relacional e use Copiar caixa e notas para as tabelas novas. A cópia vale para a empresa aberta: para copiar a outra empresa, troque a empresa no cabeçalho e use o botão de novo. Confira se Caixa da obra e Notas fiscais mostram 0 divergências.
 
 ### Como conferir se deu certo
 
@@ -644,7 +645,7 @@ Você conhece a origem da pendência e a situação após o tratamento.
 
 ### O que merece atenção
 
-Confira o alcance de cada ação. Em Motor financeiro, leia a ativação separadamente das verificações pendentes.
+Confira o alcance de cada ação. Em Motor financeiro, leia a ativação separadamente das verificações pendentes. A cópia para as tabelas novas não muda o que o ERP mostra nem a DRE; se aparecer divergência ou erro, não repita sem conferir a origem.
 
 <a id="guia-obras"></a>
 
