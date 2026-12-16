@@ -4700,9 +4700,9 @@ O registro documental preserva a classificação, as baixas e o DRE.
 
 ## Aparência, botões e navegação
 
-### Achar na cotação o insumo de Cadastros
+### Entrar no ERP com e-mail
 
-Em Adicionar cotação, use Pesquisar no catálogo: digite o nome ou o código do insumo e selecione-o.
+Abra o endereço principal do ERP. Preencha E-mail corporativo e Senha e use Acessar central MARCELL. Depois de validar a senha, o ERP abre a empresa em que seu cadastro está ativo. Se você tiver acesso às duas empresas, o ERP usa a empresa já selecionada. Confira a empresa indicada no cabeçalho. Se não conseguir entrar, informe a mensagem exibida ao administrador da sua empresa.
 
 ### Quando o aparelho de ponto fala com o MARCELL
 
@@ -4714,7 +4714,7 @@ Desde 16/12/2026 o limite de trabalho é de 42 horas por semana, com dois dias d
 
 ### Pedir preços aos fornecedores antes de tê-los
 
-Em Compras, na cotação com vários itens, você pode salvar sem preço. Em Adicionar cotação, inclua os itens, escolha ao menos 2 fornecedores e deixe o preço em branco para quem ainda vai responder; depois use Salvar. Em Comparar propostas, no Portal de resposta dos fornecedores, use Gerar link de cotação para cada fornecedor e envie o link; registre o envio no mesmo painel. O fornecedor informa preços, prazo e condições pelo link, sem ver as propostas dos concorrentes. Quando a resposta chegar, informe o motivo e use Aceitar resposta no mapa: só então o preço entra na comparação. Quem ainda não respondeu fica fora do mapa, dos indicadores de concorrência e do ranking. Você também pode digitar o preço recebido por telefone ou WhatsApp editando a cotação. A decisão continua exigindo justificativa quando um item tem só uma proposta. Se os itens da cotação mudarem, gere novos links.
+Em Compras, na cotação com vários itens, você pode salvar sem preço. Em Adicionar cotação, inclua os itens (ou use Pesquisar no catálogo), escolha ao menos 2 fornecedores e deixe o preço em branco para quem ainda vai responder; depois use Salvar. Em Comparar propostas, no Portal de resposta dos fornecedores, use Gerar link de cotação para cada fornecedor e envie o link; registre o envio no mesmo painel. O fornecedor informa preços, prazo e condições pelo link, sem ver as propostas dos concorrentes. Quando a resposta chegar, informe o motivo e use Aceitar resposta no mapa: só então o preço entra na comparação. Quem ainda não respondeu fica fora do mapa, dos indicadores de concorrência e do ranking. Você também pode digitar o preço recebido por telefone ou WhatsApp editando a cotação. A decisão continua exigindo justificativa quando um item tem só uma proposta. Se os itens da cotação mudarem, gere novos links.
 
 ### Previsão de entrega do pedido gerado pela cotação
 

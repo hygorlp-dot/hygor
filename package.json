@@ -15,7 +15,6 @@
     "dexie": "^4.4.4",
     "exceljs": "^4.4.0",
     "fflate": "0.8.3",
-    "fzstd": "0.1.1",
     "jszip": "^3.10.1",
     "lodash": "4.18.1",
     "lucide-react": "^1.26.0",
@@ -30,7 +29,8 @@
     "recharts": "^2.12.7",
     "setimmediate": "1.0.5",
     "sha.js": "2.4.12",
-    "tailwind-merge": "^3.6.0"
+    "tailwind-merge": "^3.6.0",
+    "fzstd": "0.1.1"
   },
   "scripts": {
     "prebuild": "node scripts/check-financial-enforcement-readiness.mjs && node scripts/audit-catalog-integrity.mjs && npm run financial:migrate-shadow && npm run registry:migrate-shadow && npm run equipment-registry:migrate-shadow && npm run purchase-requests:migrate && npm run financial-engine:rls && npm run procurement-registry:migrate-shadow && npm run attendance-registry:migrate-shadow && npm run ponto-eletronico:migrate && npm run manutencao-banco:migrate && node scripts/ensure-rh-storage.mjs && npm run company-cutover:migrate && node scripts/apply-legacy-save-receipts.mjs && npm run work-cash:migrate && npm run supplier-invoices:migrate && npm run acesso-publico:migrate",
@@ -115,13 +115,13 @@
     "knip": "^6.42.1",
     "magic-string": "0.30.21",
     "postcss": "^8.5.22",
-    "rolldown": "1.2.15",
+    "rolldown": "1.2.19",
     "sharp": "^0.35.3",
     "storybook": "^10.6.3",
     "tailwindcss": "^4.3.3",
     "terser": "5.49.0",
     "typescript": "^5.9.3",
-    "vite": "^8.3.8",
+    "vite": "~8.3.8",
     "vite-plugin-node-polyfills": "0.28.0",
     "vitest": "^4.1.12",
     "workbox-build": "^7.4.1"

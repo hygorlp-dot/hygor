@@ -665,9 +665,9 @@ function ModalCotacao({ form, setForm, onSave, fornecedores, materiais, linhasOr
   const dadosDoInsumo=m=>({materialId:m?.id||"",unidadeRef:m?.unidade||"UN",unidadeCompra:m?.unidade||"UN",fatorConversao:1,precoRef:Number(m?.precoMedio||0)});
   // Preenche a primeira linha ainda sem insumo; só cria outra quando todas estão ocupadas.
   const addDoCatalogo=m=>setForm(f=>{
-    const dados=dadosDoInsumo(m);
-    const pos=(f.itens||[]).findIndex(x=>!x.materialId);
-    return pos<0?{...f,itens:[...(f.itens||[]),{...itemVazioCotacao(),...dados}]}:{...f,itens:f.itens.map((x,k)=>k===pos?{...x,...dados}:x)};
+    const itens=[...f.itens],pos=itens.findIndex(x=>!x.materialId),k=pos<0?itens.length:pos;
+    itens[k]={...(itens[k]||itemVazioCotacao()),...dadosDoInsumo(m)};
+    return {...f,itens};
   });
   const menorPorItem=Object.fromEntries((form.itens||[]).map(item=>{
     const precos=(form.propostas||[]).map(p=>Number(p.precos?.[item.id]||0)).filter(v=>v>0);
