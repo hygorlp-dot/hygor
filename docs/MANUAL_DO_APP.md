@@ -3997,7 +3997,7 @@ Confira a obra e tenha em mente o dia que deseja consultar.
 
 1. Abra Diário da obra.
 2. Em Dia do diário, escolha uma data ou use Mostrar todos os dias.
-3. Use Abrir diário para conferir relato, clima, serviços executados e Fotos deste diário. Mesmo sem fotos, o diário permanece disponível.
+3. Cada diário abre pelo resumo do relato, seguido do código do diário e das contagens de serviços e fotos. Use Abrir diário para conferir relato completo, clima, serviços executados e Fotos deste diário. Mesmo sem fotos, o diário permanece disponível e indica Sem fotos.
 4. Clique na foto para ampliar. As imagens aparecem inteiras, sem cortes. Use Abrir imagem original para consultar o arquivo em outra aba e Fechar ou Escape para voltar ao diário. O mesmo dia permanece selecionado ao fechar a imagem. Use Mostrar mais dias para continuar.
 
 ### Como conferir se deu certo
@@ -4045,8 +4045,8 @@ Confira a obra e a data da consulta.
 ### Como fazer
 
 1. Abra Gastos por categoria.
-2. Confira Mão de obra até a data indicada e os benefícios, depois compare Custo reconhecido e Pagamentos registrados.
-3. Leia cada categoria. Se aparecer Custos em conferência, peça à equipe a revisão da base e atualize a consulta depois.
+2. Compare Custo reconhecido e Pagamentos registrados; depois confira Mão de obra até a data indicada e os benefícios.
+3. Leia cada categoria, da maior para a menor. Parte do custo mostra quanto a categoria representa do custo reconhecido. Se aparecer Custos em conferência, peça à equipe a revisão da base e atualize a consulta depois.
 
 ### Como conferir se deu certo
 
@@ -4201,7 +4201,7 @@ Confira a obra, a liberação da área e o mês. Nomes e valores individuais exi
 6. Em Provisionamentos, confira 13º, férias e adicional de um terço, FGTS, multa e outras reservas. O modelo de repasse usa a remuneração apropriada no período. Reservas individuais cadastradas por mês seguem o rateio entre obras; no mês em andamento os valores podem mudar. Funcionário não incluído na reserva ou sem base precisa de conferência no ERP.
 7. Na Folha de ponto, confira os dias, a situação, os horários e as horas extras vinculados à obra. Horário vazio não é jornada cumprida.
 8. Confira Período do arquivo antes de baixar. O nome do PDF indica o mesmo mês selecionado na equipe da obra.
-9. Na seção Prestação de contas em PDF, use Baixar prestação de contas para receber o PDF do mês consultado. Em Financeiro, o relatório usa o mês atual. O documento separa gastos registrados, pagamentos, reservas, administração, cobranças emitidas, extrato e notas fiscais liberadas.
+9. No fim da tela, na seção Prestação de contas em PDF, use Baixar prestação de contas para receber o PDF do mês consultado. Em Financeiro, o relatório usa o mês atual. O documento separa gastos registrados, pagamentos, reservas, administração, cobranças emitidas, extrato e notas fiscais liberadas.
 10. Compartilhar PDF abre o compartilhamento do aparelho, quando disponível. Escolha o WhatsApp e confira a conversa. No computador sem compartilhamento de arquivos, o PDF é baixado para anexar manualmente. Preparar e-mail com PDF baixa um rascunho com anexo e remetente previsto financeiro@marcelleng.com.br; abra na conta correta, confira o destinatário e conclua o envio no aplicativo de e-mail.
 
 ### Como conferir se deu certo
@@ -4228,7 +4228,7 @@ Confira a obra e as condições do contrato.
 2. Na tela Contrato e recebimentos, confira Percentual acumulado do contrato e Valor correspondente. Em Quinzena a pagar, confira valor emitido, recebido e vencimento. Depois do vencimento, o cartão passa a Quinzena vencida e mostra Vencida há com os dias de atraso; em Medições publicadas, a medição ainda não recebida também mostra Vencida há. Compare depois o resumo contratual e as medições.
 3. Leia as medições e os recebimentos publicados. Data do recebimento indica quando o valor foi recebido, não o vencimento da parcela. Contrato por valor e Medição por valor, sem percentual informado explicam a ausência do percentual. Parcela sem vencimento permanece no saldo, com data A confirmar; um recebimento excedente de outra parcela não quita esse saldo automaticamente. Recebido e Em aberto são os mesmos do painel da obra no ERP: contam as baixas das medições e os pagamentos avulsos vinculados à parcela, como PIX ou transferência. Aportes no caixa da obra aparecem em Caixa da obra, não como pagamento do contrato. O período aparece por mês e ano em português e os percentuais têm até duas casas decimais; os valores de origem permanecem os mesmos. Percentual contratual informado é o percentual da medição de cobrança, distinto do avanço físico.
 4. Confira Período do arquivo. O PDF considera o mês atual até a data do download. O nome do arquivo indica esse mês.
-5. Na seção Prestação de contas em PDF, use Baixar prestação de contas para receber o PDF do mês consultado. Em Financeiro, o relatório usa o mês atual. O documento separa gastos registrados, pagamentos, reservas, administração, cobranças emitidas, extrato e notas fiscais liberadas.
+5. No fim da tela, na seção Prestação de contas em PDF, use Baixar prestação de contas para receber o PDF do mês consultado. Em Financeiro, o relatório usa o mês atual. O documento separa gastos registrados, pagamentos, reservas, administração, cobranças emitidas, extrato e notas fiscais liberadas.
 6. Compartilhar PDF abre o compartilhamento do aparelho, quando disponível. Escolha o WhatsApp e confira a conversa. No computador sem compartilhamento de arquivos, o PDF é baixado para anexar manualmente. Preparar e-mail com PDF baixa um rascunho com anexo e remetente previsto financeiro@marcelleng.com.br; abra na conta correta, confira o destinatário e conclua o envio no aplicativo de e-mail.
 
 ### Como conferir se deu certo
