@@ -3268,6 +3268,10 @@ Balancete já encerrado não sustenta a DRE deste fluxo: use o arquivo anterior 
 
 ## Aparência, botões e navegação
 
+### Intervalo pré-assinalado no AEJ
+
+O AEJ é o arquivo fiscal da jornada tratada. Na conferência do RH, entrada e saída permanecem como batidas originais. Quando a conferência salva usa o intervalo da escala e conserva as duas batidas, a exportação identifica o almoço como pré-assinalado, com responsável e data; não cria batidas de almoço. Ajustes, intervalos fora da jornada, dados divergentes ou conferência desatualizada exigem tratamento explícito. A exportação continua dependendo dos demais requisitos fiscais, inclusive INPI.
+
 ### Entender o modo de captura do ponto
 
 O novo código do coletor verifica uma conexão autenticada com o registrador, com espera limitada, e protege o indicador online/offline no hash da nova marcação. Falha de conexão mantém a batida local para sincronização posterior, sem deslocar seu instante pela espera da rede. Esse recurso depende de uma nova versão instalada e validada; não altera o APK18 ou registros antigos. O RH continua responsável pela conferência da jornada. O indicador de conexão não substitui a validação fiscal nem confirma pagamento.
