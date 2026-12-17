@@ -1,0 +1,131 @@
+vite v8.3.5 building client environment for production...
+transforming...
+✓ 3010 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                           1.11 kB │ gzip:   0.55 kB
+dist/assets/orse-parser.worker-DpWkLuF4.js                3.09 kB
+dist/assets/sinapi-parser.worker-DdbIhNgM.js            106.85 kB
+dist/assets/pdf.worker.min-yatZIOMy.mjs               1,375.83 kB
+dist/assets/EquipeView-fHZgmJcp.css                       0.83 kB │ gzip:   0.39 kB
+dist/assets/ConciliacaoView-CMYg6WVl.css                  0.92 kB │ gzip:   0.41 kB
+dist/assets/FolhaView-DT_kqhFA.css                        1.58 kB │ gzip:   0.61 kB
+dist/assets/conferencia-batidas-BJTRqjMZ.css              1.58 kB │ gzip:   0.58 kB
+dist/assets/supplier-quote-CziuFnkd.css                   1.61 kB │ gzip:   0.53 kB
+dist/assets/EquipeObrasTV-C2fcKIJI.css                    1.95 kB │ gzip:   0.74 kB
+dist/assets/EquipeObrasView-DFoMJtf6.css                  3.76 kB │ gzip:   1.08 kB
+dist/assets/LegacyMobileNavigation-Bu58Uv5t.css           4.03 kB │ gzip:   1.07 kB
+dist/assets/styles-BFy7nPFq.css                           4.40 kB │ gzip:   1.02 kB
+dist/assets/projetos-BgzZo3M7.css                         5.15 kB │ gzip:   1.27 kB
+dist/assets/Input-DCZ_c4d0.css                            9.47 kB │ gzip:   2.02 kB
+dist/assets/RealEstateCommercial-CeZSxaw7.css            11.55 kB │ gzip:   2.49 kB
+dist/assets/EquipamentosView-CUp8Biko.css                12.74 kB │ gzip:   2.58 kB
+dist/assets/ClientPortalApp-B0m-pqaj.css                 12.78 kB │ gzip:   2.88 kB
+dist/assets/EquipmentBillingReports-U1eZwI3B.css         15.59 kB │ gzip:   2.92 kB
+dist/assets/PontoEletronicoView-mT2P106E.css             21.84 kB │ gzip:   4.12 kB
+dist/assets/OrcamentoView-BgvsFccQ.css                   35.46 kB │ gzip:   7.07 kB
+dist/assets/ComprasView-DbgFGMXt.css                     37.93 kB │ gzip:   6.23 kB
+dist/assets/LegacyApp-C7DWrDNY.css                       60.29 kB │ gzip:  10.05 kB
+dist/assets/index-DgUDhLPk.css                          342.37 kB │ gzip:  55.29 kB
+dist/assets/plus-CgdgxIrA.js                              0.15 kB │ gzip:   0.14 kB
+dist/assets/play-oIaj4YbY.js                              0.19 kB │ gzip:   0.17 kB
+dist/assets/pause-DIyFvYij.js                             0.21 kB │ gzip:   0.16 kB
+dist/assets/patterns-CIlUwR7P.js                          0.23 kB │ gzip:   0.18 kB
+dist/assets/compliance-its_09ru.js                        0.24 kB │ gzip:   0.21 kB
+dist/assets/Badge-Bg8Ity94.js                             0.25 kB │ gzip:   0.20 kB
+dist/assets/ellipsis-YHAF767v.js                          0.35 kB │ gzip:   0.21 kB
+dist/assets/clock-BIB2EXd3.js                             0.36 kB │ gzip:   0.22 kB
+dist/assets/building-2-CSY_MlpT.js                        0.38 kB │ gzip:   0.23 kB
+dist/assets/ler-estrutural-pdf-D_6tNrF9.js                0.46 kB │ gzip:   0.35 kB
+dist/assets/Checkbox-pHsu8aJ0.js                          0.53 kB │ gzip:   0.35 kB
+dist/assets/FeedbackState-jtwIma6m.js                     0.54 kB │ gzip:   0.30 kB
+dist/assets/LoginProjectParallax-Br0zVRhM.js              0.56 kB │ gzip:   0.37 kB
+dist/assets/conferencia-batidas-DjKbt_hw.js               0.61 kB │ gzip:   0.43 kB
+dist/assets/Textarea-D5XdtjnI.js                          0.64 kB │ gzip:   0.38 kB
+dist/assets/SummaryCard-Dh3yvJdG.js                       0.67 kB │ gzip:   0.33 kB
+dist/assets/dist-jxONM0rk.js                              0.73 kB │ gzip:   0.49 kB
+dist/assets/reference-bases-CUp_ffhV.js                   0.74 kB │ gzip:   0.40 kB
+dist/assets/styles-BmuHct98.js                            0.82 kB │ gzip:   0.46 kB
+dist/assets/primitives-DYHmGbDm.js                        0.92 kB │ gzip:   0.55 kB
+dist/assets/sinapi-import-CyGSahuM.js                     1.00 kB │ gzip:   0.61 kB
+dist/assets/DreDistribuicaoCustosChart-CBc9iHBp.js        1.10 kB │ gzip:   0.62 kB
+dist/assets/rolldown-runtime-COiEfhsA.js                  1.11 kB │ gzip:   0.62 kB
+dist/assets/projetos-D2iixyQ_.js                          1.15 kB │ gzip:   0.66 kB
+dist/assets/apropriacao-C-AmFaif.js                       1.25 kB │ gzip:   0.65 kB
+dist/assets/orse-import-CiYwrPlP.js                       1.25 kB │ gzip:   0.73 kB
+dist/assets/DreMargemChart-B6Ffe-8d.js                    1.35 kB │ gzip:   0.65 kB
+dist/assets/DreFaturamentoResultadoChart-CJn1rlYv.js      1.35 kB │ gzip:   0.68 kB
+dist/assets/DreEmpresaHistoricoChart-BUTtEFEZ.js          1.39 kB │ gzip:   0.68 kB
+dist/assets/createLucideIcon-ijpk6P5l.js                  1.42 kB │ gzip:   0.79 kB
+dist/assets/FormSection-lZQ5vRJN.js                       1.43 kB │ gzip:   0.73 kB
+dist/assets/Drawer-BJmPWFkM.js                            1.45 kB │ gzip:   0.73 kB
+dist/assets/MobileMoreMenu-B90Fs9HI.js                    1.81 kB │ gzip:   0.86 kB
+dist/assets/button-CL3aVPiw.js                            1.86 kB │ gzip:   0.79 kB
+dist/assets/ProjectTimerStatus-Co14JMj2.js                1.90 kB │ gzip:   0.98 kB
+dist/assets/PdfDocumentPreview-bp0xtM_s.js                1.90 kB │ gzip:   0.99 kB
+dist/assets/RelatoriosChartPanel-DWJKFDW5.js              2.48 kB │ gzip:   1.08 kB
+dist/assets/FinanceiroCharts-DDdQZjVs.js                  2.50 kB │ gzip:   0.90 kB
+dist/assets/LegacyMobileNavigation-DNw7cOGY.js            2.97 kB │ gzip:   1.39 kB
+dist/assets/spreadsheet-C8iGlVEQ.js                       2.98 kB │ gzip:   1.52 kB
+dist/assets/purchase-needs-B1tJIFPC.js                    3.15 kB │ gzip:   1.52 kB
+dist/assets/dist-AKy7KeWf.js                              3.40 kB │ gzip:   1.50 kB
+dist/assets/IndicadoresView-BP63wMDF.js                   3.53 kB │ gzip:   1.59 kB
+dist/assets/AprovacoesPendentesView-DXdrvcqd.js           3.92 kB │ gzip:   1.80 kB
+dist/assets/ReceiptModal-Bxs6D68O.js                      4.10 kB │ gzip:   1.81 kB
+dist/assets/EquipeObrasTV-C4jHRxab.js                     4.35 kB │ gzip:   1.80 kB
+dist/assets/SupplierQuotePage-Btngdyj6.js                 4.51 kB │ gzip:   2.02 kB
+dist/assets/CubChart-Bztj_NfK.js                          6.30 kB │ gzip:   2.75 kB
+dist/assets/SupplierAcceptancePage-BV8Zf4Ut.js            6.59 kB │ gzip:   2.45 kB
+dist/assets/ImportarDoREP-BTiV5pfA.js                     6.86 kB │ gzip:   3.01 kB
+dist/assets/SupplierEditor-cSdjfGf7.js                    9.06 kB │ gzip:   3.36 kB
+dist/assets/calculations-Casggb4d.js                     10.13 kB │ gzip:   4.15 kB
+dist/assets/EquipeObrasView-CmQjUxFF.js                  12.01 kB │ gzip:   4.40 kB
+dist/assets/identity-DvfoKFI7.js                         14.37 kB │ gzip:  10.79 kB
+dist/assets/api-BEkUEkKR.js                              18.25 kB │ gzip:   5.93 kB
+dist/assets/MarcosCurvaASuprimentos-BJErkGII.js          18.91 kB │ gzip:   5.68 kB
+dist/assets/ProjetosView-I8XW-0gN.js                     22.12 kB │ gzip:   6.62 kB
+dist/assets/RescisaoView-n8YKtlWQ.js                     22.77 kB │ gzip:   7.15 kB
+dist/assets/LicenciamentoView-Ku1l9aKv.js                24.67 kB │ gzip:   7.48 kB
+dist/assets/EstoqueView-Bn7D6PCz.js                      27.00 kB │ gzip:   8.01 kB
+dist/assets/ClientPortalApp-DoDMpAez.js                  29.05 kB │ gzip:   7.11 kB
+dist/assets/Input-Dc80pGl0.js                            29.56 kB │ gzip:   9.62 kB
+dist/assets/PatrimonioEmpresaView-BIOCzQSQ.js            32.59 kB │ gzip:  10.71 kB
+dist/assets/EquipeView-CE22QRI0.js                       34.76 kB │ gzip:   9.59 kB
+dist/assets/RealEstateCommercial-Cz7HVVXj.js             39.36 kB │ gzip:   8.89 kB
+dist/assets/MedicoesView-BEneC2oN.js                     41.65 kB │ gzip:  10.38 kB
+dist/assets/CentralAdministradorView-Bjs_jJqA.js         45.26 kB │ gzip:  12.65 kB
+dist/assets/DiarioObraView-DL-kZEUr.js                   58.45 kB │ gzip:  16.66 kB
+dist/assets/EquipmentBillingReports-DthMKKCL.js          61.71 kB │ gzip:  15.20 kB
+dist/assets/ConferenciaView-DpFo4KoC.js                  71.26 kB │ gzip:  20.85 kB
+dist/assets/PontoEletronicoView-Ba_o0PXd.js              74.10 kB │ gzip:  21.94 kB
+dist/assets/TerceirosView-D2ZPQg3D.js                    88.05 kB │ gzip:  22.22 kB
+dist/assets/ComercialView-Cp3PH78d.js                   114.51 kB │ gzip:  27.46 kB
+dist/assets/ConciliacaoView-BFaozn96.js                 121.61 kB │ gzip:  30.69 kB
+dist/assets/PlanejamentoView-BVS51b0V.js                124.77 kB │ gzip:  33.37 kB
+dist/assets/FolhaView-BsjlhiP5.js                       139.95 kB │ gzip:  41.44 kB
+dist/assets/index-Bf9VFLBZ.js                           145.03 kB │ gzip:  48.12 kB
+dist/assets/EquipamentosView-CVQl8OOk.js                174.56 kB │ gzip:  45.11 kB
+dist/assets/financial-domain-rtgyrqJl.js                215.33 kB │ gzip:  69.12 kB
+dist/assets/ComprasView-D1cEkWZ7.js                     316.29 kB │ gzip:  82.84 kB
+dist/assets/pdf.worker.min-Ck0m5P1R.js                  328.17 kB │ gzip:  96.66 kB
+dist/assets/OrcamentoView-BUnfMI3T.js                   395.52 kB │ gzip: 107.98 kB
+dist/assets/charts-BoIGh2yM.js                          435.04 kB │ gzip: 111.21 kB
+dist/assets/spreadsheet-tools-CXC5KgxQ.js               846.73 kB │ gzip: 237.07 kB
+dist/assets/LegacyApp-C1S4oT6z.js                     1,593.81 kB │ gzip: 518.41 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 650 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 13.23s
+[PLUGIN_TIMINGS] JavaScript callbacks ran for 9.3s of this 13.2s build (71%).
+The slowest callbacks, timed inside each callback (the wait before a callback starts is excluded, the time it awaits is included):
+  - plugin vite:css-post renderChunk (8%, 1.1s, 86 calls)
+Additional callback time came from the callbacks below and from callbacks under 1s.
+3 callbacks are listed without a time. Their calls overlapped, so the time inside one call includes work from other calls. To find their cost, profile the build with `node --cpu-prof`:
+  - plugin vite:asset load (3 calls)
+  - plugin vite:css transform (46 calls)
+  - plugin vite:worker-import-meta-url transform (2 calls)
+See https://rolldown.rs/reference/InputOptions.checks#bundlertimings for more details.
+

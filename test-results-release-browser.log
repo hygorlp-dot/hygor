@@ -1,0 +1,71 @@
+
+Running 29 tests using 2 workers
+
+(node:98928) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:75996) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok  1 [desktop] › e2e\dre-memorial.spec.js:5:55 › abre o memorial, documento e obra pelo valor do DRE anual (1.9s)
+  ok  3 [desktop] › e2e\dre-memorial.spec.js:5:55 › abre o memorial, documento e obra pelo valor do DRE mensal (1.7s)
+  ok  4 [desktop] › e2e\dre-memorial.spec.js:5:55 › abre o memorial, documento e obra pelo valor do DRE mensal fechado (1.7s)
+  ok  2 [desktop] › e2e\engineering-projects.spec.js:73:34 › projeto, cronômetro, links e revisões em 1440px (7.8s)
+  ok  5 [desktop] › e2e\purchase-workspace.spec.js:80:31 › condições do pedido preservam o legado e as revisões em 390px (4.1s)
+  ok  7 [desktop] › e2e\purchase-workspace.spec.js:80:31 › condições do pedido preservam o legado e as revisões em 1440px (5.4s)
+  ok  6 [desktop] › e2e\engineering-projects.spec.js:73:34 › projeto, cronômetro, links e revisões em 390px (7.7s)
+  ok  9 [desktop] › e2e\engineering-projects.spec.js:134:1 › preserva formulário após falha e repete a mesma chave idempotente (1.1s)
+  ok  8 [desktop] › e2e\purchase-workspace.spec.js:120:31 › envio declarado, prazos e auditoria sem mensagens em 390px (2.5s)
+  ok 10 [desktop] › e2e\engineering-projects.spec.js:148:1 › duas abas concorrentes não iniciam dois cronômetros para a mesma pessoa (1.5s)
+  ok 12 [desktop] › e2e\engineering-projects.spec.js:168:1 › mantém indicador e permite pausar ao navegar para outro módulo (1.0s)
+  ok 13 [desktop] › e2e\engineering-projects.spec.js:182:1 › carteira de engenharia mostra somente a obra autorizada (593ms)
+  ok 11 [desktop] › e2e\purchase-workspace.spec.js:120:31 › envio declarado, prazos e auditoria sem mensagens em 1440px (2.9s)
+  ok 14 [desktop] › e2e\reconciliation-categories.spec.js:65:1 › menu de categorias tem superfície opaca e seleção acessível no tema real (1.7s)
+  ok 15 [desktop] › e2e\purchase-workspace.spec.js:143:31 › contratos e medições: origem única e operação existente em 390px (1.5s)
+  ok 17 [desktop] › e2e\purchase-workspace.spec.js:143:31 › contratos e medições: origem única e operação existente em 1440px (1.9s)
+  ok 16 [desktop] › e2e\reconciliation-categories.spec.js:101:1 › categoria de entrada preserva competência distinta e classificação após recarregar (2.9s)
+  ok 18 [desktop] › e2e\purchase-workspace.spec.js:155:1 › contratos e medições: perfil Compras mantém a restrição de Terceiros (1.2s)
+  ok 20 [desktop] › e2e\purchase-workspace.spec.js:160:31 › retornos, comparação e referência histórica em 390px (1.6s)
+  ok 19 [desktop] › e2e\reconciliation-categories.spec.js:131:1 › categoria personalizada de saída é pesquisável e incompatibilidade de destino exige nova escolha (2.2s)
+  ok 22 [desktop] › e2e\reconciliation-categories.spec.js:153:1 › folha já paga oferece vínculo e preserva o custo sem outra despesa (1.8s)
+  ok 21 [desktop] › e2e\purchase-workspace.spec.js:160:31 › retornos, comparação e referência histórica em 1440px (2.1s)
+(node:105144) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:73780) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 24 [mobile] › e2e\reconciliation-categories.spec.js:65:1 › menu de categorias tem superfície opaca e seleção acessível no tema real (1.4s)
+  ok 23 [mobile] › e2e\dre-memorial.spec.js:5:55 › abre o memorial, documento e obra pelo valor do DRE anual (1.6s)
+  ok 26 [mobile] › e2e\dre-memorial.spec.js:5:55 › abre o memorial, documento e obra pelo valor do DRE mensal (1.6s)
+  ok 27 [mobile] › e2e\dre-memorial.spec.js:5:55 › abre o memorial, documento e obra pelo valor do DRE mensal fechado (1.3s)
+  x  25 [mobile] › e2e\reconciliation-categories.spec.js:101:1 › categoria de entrada preserva competência distinta e classificação após recarregar (1.0m)
+(node:13740) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 28 [mobile] › e2e\reconciliation-categories.spec.js:131:1 › categoria personalizada de saída é pesquisável e incompatibilidade de destino exige nova escolha (1.4s)
+  ok 29 [mobile] › e2e\reconciliation-categories.spec.js:153:1 › folha já paga oferece vínculo e preserva o custo sem outra despesa (1.1s)
+
+
+  1) [mobile] › e2e\reconciliation-categories.spec.js:101:1 › categoria de entrada preserva competência distinta e classificação após recarregar 
+
+    Test timeout of 60000ms exceeded.
+
+    Error: locator.click: Test timeout of 60000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: /^Conciliados/ })
+
+
+      120 |   expect(buildFinancialLedger(app.state()).events).toEqual(expect.arrayContaining([expect.objectContaining({effect:"revenue",category:"receita_servicos",competence:"2026-09",amountCents:123000})]));
+      121 |   await page.reload(); await openReconciliation(page);
+    > 122 |   await page.getByRole("button",{name:/^Conciliados/}).click();
+          |                                                        ^
+      123 |   const filter=page.getByRole("combobox",{name:"Filtrar categoria",exact:true});
+      124 |   await filter.fill("servicos"); await page.getByRole("option",{name:/Receita de serviços/}).click();
+      125 |   await expect(page.locator(".reconciliation-row")).toHaveCount(1);
+        at C:\dev\releases\marcell-20261031-financeiro\e2e\reconciliation-categories.spec.js:122:56
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\release-browser\reconciliation-categories--82519-assificação-após-recarregar-mobile\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\release-browser\reconciliation-categories--82519-assificação-após-recarregar-mobile\error-context.md
+
+  1 failed
+    [mobile] › e2e\reconciliation-categories.spec.js:101:1 › categoria de entrada preserva competência distinta e classificação após recarregar 
+  28 passed (1.6m)
