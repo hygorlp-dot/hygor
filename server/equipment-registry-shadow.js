@@ -129,3 +129,22 @@ export const compareEquipmentRegistrySnapshot = (snapshot, canonical = {}) => {
   });
   return divergences;
 };
+
+// Locais externos de locação (migration 030, aplicada em produção como 025):
+// enquanto o snapshot não montar `externalSites`, sincronizar arquivaria ou
+// recusaria as alocações da MRC em obras de clientes já gravadas no banco.
+export function externalSitesSyncBlocker(registrosExternos, snapshot) {
+  const total = Number(registrosExternos) || 0;
+  if (total > 0 && !Array.isArray(snapshot?.externalSites)) {
+    return `CORE-002: ${total} registro(s) de locação em locais externos no banco; este código ainda não os monta. Sincronização recusada para não arquivá-los.`;
+  }
+  return "";
+}
+
+// Ordem obrigatória ao (re)aplicar o cadastro de equipamentos: a 009 cria a
+// função original e a 030 a substitui pela versão com locais externos, que é a
+// que está em produção desde 02/12/2026. Rodam juntas, numa transação.
+export const EQUIPMENT_REGISTRY_MIGRATIONS = Object.freeze([
+  "009_create_equipment_registry_projection.up.sql",
+  "030_rental_external_sites.up.sql",
+]);
