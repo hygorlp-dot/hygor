@@ -1,4 +1,5 @@
-import {ACCOUNTING_COMMAND_TYPES,validateAccountingSnapshotPolicy} from '../src/domains/financeiro/accounting-indicators.js';
+import {ACCOUNTING_COMMAND,ACCOUNTING_COMMAND_TYPES,accountingBases,canUseCompanyAccounting,validAccountingPeriod,validateAccountingSnapshotPolicy} from '../src/domains/financeiro/accounting-indicators.js';
+import {accountingComparisonOpenCompetences,buildAccountingErpComparison} from '../server/accounting-erp-comparison.js';
 import {BASELINE_COMMAND,BASELINE_COMMAND_TYPES} from '../src/domains/planejamento/approved-baseline.js';
 import {quoteLinkKey,issueQuoteLink,verifyQuoteLink,quoteLinkAccess,publicQuoteView} from "../server/supplier-quote-link.js";
 import {storeSupplierResponse} from "../src/domains/compras/supplier-quote-response.js";
@@ -594,6 +595,15 @@ const exigirCustosArquivados = async payload => {
     throw error;
   }
   return rebuilt.data;
+};
+
+// Comparação contábil × DRE oficial da empresa. Recebe a base de lerLinha()
+// (com o ponto das obras), nunca a linha core travada de um comando.
+const compararBaseContabilComDre = async (payload,{start,end}) => {
+  const fonte=accountingComparisonOpenCompetences(payload,{start,end}).length
+    ?await exigirCustosArquivados(payload):payload;
+  const canonical=await loadCanonicalDre(db,COMPANY);
+  return buildAccountingErpComparison(fonte,{start,end},canonical);
 };
 
 const carregarCustosArquivadosNaTransacao=async(transaction,payload)=>{
@@ -2834,7 +2844,8 @@ export default async function handler(req, res) {
     // insegura de "último snapshot vence". A rota ainda devolve a projeção
     // filtrada pelo papel para poder substituir o save legado gradualmente.
     if(action==="operational-command"){
-      const rawCommand=req.body?.command||{};
+      // A comparação contábil é sempre do servidor; a do navegador é descartada.
+      const {erpComparison:_comparacaoDoNavegador,...rawCommand}=req.body?.command||{};
       // Engineering durations always use server time, never a supplied browser clock.
       const command=(ACCOUNTING_COMMAND_TYPES.has(rawCommand.type)||BASELINE_COMMAND_TYPES.has(rawCommand.type)||ENGINEERING_COMMAND_TYPES.has(rawCommand.type)||FILE_COMMAND_TYPES.has(rawCommand.type)||DOSSIER_COMMAND_TYPES.has(rawCommand.type)||rawCommand.type===OPERATIONAL_COMMAND.CLOSING_SOURCE_CORRECTED||rawCommand.type===OPERATIONAL_COMMAND.ORDER_PAYMENT_ALLOCATED)?{...rawCommand,now:new Date().toISOString()}:rawCommand;
       if(command.type===OPERATIONAL_COMMAND.CLOSING_SOURCE_CORRECTED){command.actorId=usuario.id;command.actorName=usuario.nome;}
@@ -2843,6 +2854,14 @@ export default async function handler(req, res) {
       if(!/^[a-zA-Z0-9_-]{16,200}$/.test(String(command.idempotencyKey||"")))return res.status(400).json({error:"Chave idempotente operacional inválida."});
       const scope=validateOperationalCommandScope({user:usuario,data:atual,command});
       if(!scope.ok)return res.status(scope.error.includes("vinculado")?400:403).json({error:scope.error});
+      // Calculada antes da trava, sobre a base completa: dentro dela o comando
+      // só enxerga a linha core, sem o ponto das obras. O reducer confere a
+      // impressão digital que a tela viu contra esta.
+      if(command.type===ACCOUNTING_COMMAND.ACCOUNTING_BASE_REVIEWED){
+        const base=accountingBases(atual).find(row=>row.id===command.payload?.id);
+        // Só rascunho: um reenvio idempotente de base já conferida não recalcula a DRE.
+        if(base?.status==='rascunho'&&validAccountingPeriod(base.start,base.end))command.erpComparison=await compararBaseContabilComDre(atual,base);
+      }
 
       const persistenciaFinanceira=requiresFinancialOperationalPersistence(
         command.type,FINANCIAL_OPERATIONAL_COMMANDS,
@@ -3314,6 +3333,18 @@ export default async function handler(req, res) {
         }
         throw error;
       }
+    }
+
+    // Comparação da base contábil com a DRE oficial da empresa. Mesma regra de
+    // acesso da conferência (operational-command-policy).
+    if(action==="accounting-erp-comparison"){
+      // Devolve a DRE da empresa mês a mês: exige também a aba da DRE da empresa.
+      if(!canUseCompanyAccounting(usuario)||!podeAcessarAba(usuario,"fin")||!podeAcessarAba(usuario,"dre_emp")){
+        return res.status(403).json({error:"A comparação contábil exige acesso geral ao financeiro e à DRE da empresa, sem vínculo restrito a uma obra."});
+      }
+      const start=String(req.body?.start||""),end=String(req.body?.end||"");
+      if(!validAccountingPeriod(start,end))return res.status(400).json({error:"Período contábil inválido."});
+      return res.status(200).json({ok:true,comparison:await compararBaseContabilComDre(atual,{start,end})});
     }
 
     if(action==="financial-annual-dre-report"||action==="financial-annual-dre-layout"){

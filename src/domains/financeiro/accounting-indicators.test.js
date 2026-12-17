@@ -1,14 +1,16 @@
 import {describe,it,expect} from 'vitest';
 import {accountingPrintHtml,accountingExportSheets} from './accounting-report-export.js';
 import {data as original,accountingCsv} from '../../../scripts/fixtures/accounting-data.mjs';
-import {ACCOUNTING_COMMAND,parseAccountingCsv,accountingStatement,accountingIndicators,accountingErpComparison,applyAccountingCommand,validateAccountingSnapshotPolicy,accountingReportSheets} from './accounting-indicators.js';
+import {ACCOUNTING_COMMAND,ACCOUNTING_VERSION,parseAccountingCsv,accountingStatement,accountingIndicators,accountingErpComparisonFromDre,accountingErpComparisonText,currentErpComparison,applyAccountingCommand,validateAccountingSnapshotPolicy,accountingReportSheets} from './accounting-indicators.js';
 import {applyOperationalCommand} from '../sync/operational-commands.js';
 import {validateOperationalCommandScope} from '../../../server/operational-command-policy.js';
 import {projectDataForUser} from '../../../server/data-projection.js';
 const fixture=()=>structuredClone(original);
 const command=(type,payload,expectedVersion=0,role='admin')=>({type,payload,expectedVersion,idempotencyKey:`accounting-test-${payload.id}-${type}`,actorId:'finance-user',actorName:'Financeiro fictício',actorRole:role,now:'2026-11-02T18:00:00Z'});
 const importCommand=(id='base-one',csv=accountingCsv)=>command(ACCOUNTING_COMMAND.ACCOUNTING_BASE_IMPORTED,{id,csv,filename:'balancete-ficticio.csv',entity:'MARCELL fictícia',document:'Balancete fictício de outubro',start:'2026-10-01',end:'2026-10-31',note:'Importação fictícia para conferir os indicadores'});
-function review(data,id='base-one',patch={}){return applyOperationalCommand(data,command(ACCOUNTING_COMMAND.ACCOUNTING_BASE_REVIEWED,{id,completeCoverage:true,erpFingerprint:accountingErpComparison(data,'2026-10-01','2026-10-31').fingerprint,reconciliationNote:'Diferenças fictícias de classificação e receitas para testar a conferência.',...patch},1));}
+// Comparação como o servidor injeta (server/accounting-erp-comparison.js): DRE da empresa de outubro.
+const erp=(payload={faturamentoTotal:900,totalCSP:400,totalDespOp:100,lucroLiquido:300.55},extra={})=>accountingErpComparisonFromDre({start:'2026-10-01',end:'2026-10-31',months:[{ym:'2026-10',source:'calculado',payload}],...extra});
+function review(data,id='base-one',patch={},comparison=erp()){return applyOperationalCommand(data,{...command(ACCOUNTING_COMMAND.ACCOUNTING_BASE_REVIEWED,{id,completeCoverage:true,erpFingerprint:comparison?.fingerprint,reconciliationNote:'Diferenças fictícias de classificação e receitas para testar a conferência.',...patch},1),...(comparison?{erpComparison:comparison}:{})});}
 const reviewed=()=>review(applyOperationalCommand(fixture(),importCommand()).data).data.accountingBases[0];
 describe('base contábil importada e conferível',()=>{
  it('reconcilia saldo por conta, partidas, balanço e resultado em aberto sem duplicar o PL',()=>{
@@ -44,12 +46,40 @@ describe('base contábil importada e conferível',()=>{
  });
  it('exige reconciliação quando o ERP difere ou não possui base e detecta concorrência de fatos',()=>{
   const data=applyOperationalCommand(fixture(),importCommand()).data;expect(review(data,'base-one',{reconciliationNote:''}).reason).toMatch(/Explique/);expect(review(data,'base-one',{erpFingerprint:'stale'}).reason).toMatch(/mudaram/);
-  const empty={...data,medicoes:[],notasFiscais:[],outrasDesp:[],medicoesTerc:[],employees:[],attendance:{}};const comparison=accountingErpComparison(empty,'2026-10-01','2026-10-31');expect(comparison.result===null||Number.isSafeInteger(comparison.result)).toBe(true);
+  const empty=erp({faturamentoTotal:0,totalCSP:0,totalDespOp:0,lucroLiquido:0});expect(empty).toMatchObject({result:null,monthCount:0});expect(review(data,'base-one',{reconciliationNote:''},empty).reason).toMatch(/Explique/);
  });
  it('restringe comandos e leitura à empresa inteira, inclusive administrador vinculado a uma obra',()=>{
   const data=applyOperationalCommand(fixture(),importCommand()).data,c=importCommand('other');
   for(const user of [{role:'engenheiro'},{role:'financeiro',obraId:'a'},{role:'admin',obraId:'a'},{role:'financeiro',active:false}]){expect(validateOperationalCommandScope({user,data,command:c}).ok).toBe(false);expect(projectDataForUser(data,user).accountingBases).toBeUndefined();}
   expect(validateOperationalCommandScope({user:{role:'financeiro'},data,command:c}).ok).toBe(true);expect(projectDataForUser(data,{role:'financeiro'}).accountingBases).toHaveLength(1);
+ });
+});
+describe('comparação com a DRE oficial da empresa',()=>{
+ it('soma o lucro líquido mês a mês em centavos; mês fechado sem mudança de valor não muda a impressão digital',()=>{
+  const payload=month=>({faturamentoTotal:1000.1,totalCSP:600,totalDespOp:100.05,lucroLiquido:month});
+  const months=[{ym:'2026-09',source:'fechado',payload:payload(200.2)},{ym:'2026-10',source:'calculado',payload:payload(-50)}];
+  const c=accountingErpComparisonFromDre({start:'2026-09-01',end:'2026-10-31',months,issues:2});
+  expect(c).toMatchObject({version:ACCOUNTING_VERSION,basis:'dre_empresa',revenue:200020,result:15020,monthCount:2,closedMonths:1,issues:2});
+  expect(accountingErpComparisonFromDre({start:'2026-09-01',end:'2026-10-31',months:months.map(row=>({...row,source:'fechado'}))}).fingerprint).toBe(c.fingerprint);
+  expect(accountingErpComparisonFromDre({start:'2026-09-01',end:'2026-10-31',months:[months[0],{...months[1],payload:payload(-50.01)}]}).fingerprint).not.toBe(c.fingerprint);
+  expect(accountingErpComparisonText(c).detail).toMatch(/1 mês fechado .* 1 mês calculado com mão de obra do ponto, equipamentos e títulos do Financeiro/);
+ });
+ it('a conferência grava a comparação injetada pelo servidor sobre a linha core sem ponto, como em produção',()=>{
+  // Linha core travada: sem attendance; funcionários como o navegador do financeiro os recebe, sem diárias.
+  const draft=applyOperationalCommand(fixture(),importCommand()).data,{attendance:_ponto,...core}=draft;
+  core.employees=projectDataForUser(draft,{role:'financeiro'}).employees;
+  expect(core.employees.some(row=>row.dailyRate!=null)).toBe(false);
+  const comparison=erp(),result=review(core,'base-one',{},comparison);
+  expect(result.ok).toBe(true);
+  expect(result.data.accountingBases[0].erpComparison).toEqual(comparison);
+  expect(result.data.accountingBases[0].erpDifference).toBe(2000000-30055);
+ });
+ it('sem a comparação do servidor, de outro período ou do critério anterior, a conferência é recusada',()=>{
+  const draft=applyOperationalCommand(fixture(),importCommand()).data,legacy={...erp(),version:'2026-11-02.1'};
+  for(const comparison of [null,erp(undefined,{start:'2026-09-01',end:'2026-09-30'}),legacy,{...erp(),basis:'razao'}])expect(review(draft,'base-one',{},comparison).reason).toMatch(/servidor/);
+  expect(currentErpComparison(legacy)).toBe(false);
+  expect(accountingErpComparisonText({result:1,eventCount:1}).label).toMatch(/critério anterior: sem mão de obra própria e equipamentos/);
+  expect(accountingErpComparisonText({result:1,eventCount:1}).detail).toMatch(/1 evento do razão/);
  });
 });
 describe('rentabilidade, liquidez e endividamento',()=>{

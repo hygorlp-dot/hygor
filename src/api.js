@@ -249,6 +249,8 @@ export const consultarDreEmpresaCanonico = ({year,month}) =>
   chamar({ action:"financial-company-dre-report", ...credenciais(), year, month, period:"mes" });
 export const consultarDreAnual = year =>
   chamar({ action:"financial-annual-dre-report", ...credenciais(), year });
+export const consultarComparacaoContabil = ({start,end}) =>
+  chamar({ action:"accounting-erp-comparison", ...credenciais(), start, end });
 export const obterProjecaoMaoObra = (filters = {}) =>
   chamar({ action:"labor-projection-report", ...credenciais(), filters });
 export const salvarLayoutDreAnual = ({rows,expectedVersion}) =>

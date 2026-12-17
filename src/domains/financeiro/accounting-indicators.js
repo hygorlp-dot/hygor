@@ -1,8 +1,8 @@
 import {isFinancialDate} from './dates.js';
 import {shiftDay} from './cash-forecast.js';
-import {buildFinancialLedger,selectDRE} from './ledger.js';
+import {toCents} from './facts.js';
 
-export const ACCOUNTING_VERSION='2026-11-02.1';
+export const ACCOUNTING_VERSION='2026-11-03.1';
 export const ACCOUNTING_COMMAND=Object.freeze({ACCOUNTING_BASE_IMPORTED:'BASE_CONTABIL_IMPORTADA',ACCOUNTING_BASE_REVIEWED:'BASE_CONTABIL_CONFERIDA'});
 export const ACCOUNTING_COMMAND_TYPES=new Set(Object.values(ACCOUNTING_COMMAND));
 export const ACCOUNTING_GROUPS=Object.freeze([
@@ -85,10 +85,29 @@ export function accountingStatement(accounts=[]){
  return {issues,totals,groups,balance,income};
 }
 
-export function accountingErpComparison(data,start,end){
- const ledger=buildFinancialLedger(data),dre=selectDRE(ledger,{startDate:start.slice(0,7),endDate:end.slice(0,7)});
- const events=ledger.events.filter(event=>event.competence>=start.slice(0,7)&&event.competence<=end.slice(0,7)&&['revenue','revenue_reversal','cost','cost_reversal'].includes(event.effect));
- return {revenue:events.length?dre.revenueCents:null,cost:events.length?dre.costCents:null,result:events.length?dre.resultCents:null,eventCount:events.length,issues:ledger.issues?.length||0,fingerprint:JSON.stringify(events.map(row=>[row.id,row.competence,row.effect,row.amountCents]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))))};
+// "Resultado ERP" é o lucro líquido da DRE da empresa (o mesmo do DRE
+// empresarial), somado mês a mês. Só o servidor monta os meses
+// (server/accounting-erp-comparison.js): fechados vêm da fotografia do
+// fechamento; abertos, do motor com o ponto das obras, os equipamentos e os
+// títulos do Financeiro, que a linha core travada e o navegador não têm.
+export function accountingErpComparisonFromDre({start,end,months=[],issues=0}){
+ // `expenses` (custos + despesas operacionais) só indica se o mês teve fatos;
+ // não é gravado: receita − despesas ≠ lucro líquido (há deduções e IR/CSLL).
+ const rows=months.map(({ym,source,payload})=>({ym,source,revenue:toCents(payload?.faturamentoTotal),result:toCents(payload?.lucroLiquido),expenses:toCents(payload?.totalCSP)+toCents(payload?.totalDespOp)}));
+ const withFacts=rows.filter(row=>row.revenue||row.expenses||row.result),total=key=>withFacts.length?sum(rows.map(row=>row[key])):null;
+ return {version:ACCOUNTING_VERSION,basis:'dre_empresa',start,end,revenue:total('revenue'),result:total('result'),monthCount:withFacts.length,closedMonths:rows.filter(row=>row.source==='fechado').length,issues,months:rows.map(({expenses:_expenses,...row})=>row),
+  // Só os valores entram na impressão digital: fechar um mês sem mudar a DRE não é mudança de fato.
+  fingerprint:JSON.stringify(rows.map(row=>[row.ym,row.revenue,row.result]))};
+}
+// Comparações gravadas antes de 2026-11-03.1 usavam o razão sem mão de obra
+// própria e equipamentos; continuam preservadas e rotuladas como tal.
+export const currentErpComparison=comparison=>comparison?.version===ACCOUNTING_VERSION&&comparison?.basis==='dre_empresa';
+export function accountingErpComparisonText(comparison){
+ if(!comparison)return {label:'ERP: DRE da empresa',detail:'Comparação ainda não calculada pelo servidor.'};
+ if(!currentErpComparison(comparison))return {label:'ERP operacional (critério anterior: sem mão de obra própria e equipamentos)',detail:`Registro do critério anterior, preservado: ${comparison.eventCount??0} ${comparison.eventCount===1?'evento':'eventos'} do razão, sem a mão de obra do ponto nem o uso de equipamentos.`};
+ const open=comparison.months.length-comparison.closedMonths;
+ const closed=comparison.closedMonths?`${comparison.closedMonths} ${comparison.closedMonths===1?'mês fechado':'meses fechados'} pela fotografia do fechamento e `:'';
+ return {label:'ERP: lucro líquido da DRE da empresa',detail:`Soma mês a mês da DRE da empresa: ${closed}${open} ${open===1?'mês calculado':'meses calculados'} com mão de obra do ponto, equipamentos e títulos do Financeiro. Diferenças esperadas: IR e CSLL provisionados mês a mês só sobre lucro, deduções pelas alíquotas configuradas, sem resultado financeiro nem depreciação.`};
 }
 
 export function accountingIndicators(base){
@@ -125,7 +144,10 @@ export function applyAccountingCommand(data,command,now){
  if(p.completeCoverage!==true)return fail('Confirme a cobertura integral da entidade, a classificação e o balancete antes do encerramento do resultado.');
  const statement=accountingStatement(row.accounts);
  if(statement.issues.length)return fail('Há divergências nos saldos ou na classificação. Corrija o arquivo na origem e importe uma revisão.');
- const comparison=accountingErpComparison(data,row.start,row.end);
+ // O servidor injeta a comparação (como injeta `now`); o reducer não recalcula
+ // a DRE a partir de `data`, que na linha core travada não tem o ponto das obras.
+ const comparison=command.erpComparison;
+ if(!currentErpComparison(comparison)||comparison.start!==row.start||comparison.end!==row.end)return fail('A comparação com a DRE da empresa não foi calculada pelo servidor. Atualize e confira novamente.');
  if(p.erpFingerprint!==comparison.fingerprint)return fail('Os fatos do ERP mudaram. Confira novamente a comparação.');
  const difference=comparison.result===null?null:sum([statement.income.net,-comparison.result]);
  if((difference!==0||comparison.issues>0)&&String(p.reconciliationNote||'').trim().length<10)return fail('Explique a diferença ou a ausência de base comparável entre contabilidade e ERP.');

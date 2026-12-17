@@ -27,6 +27,15 @@ describe("base contábil da empresa", () => {
     }
   });
 
+  it("conferir exige também a DRE da empresa; importar não", () => {
+    const reviewed = { type: ACCOUNTING_COMMAND.ACCOUNTING_BASE_REVIEWED, payload: {} };
+    const semDreEmpresa = { role: "financeiro", accessTabs: ["fin"] };
+    expect(scope(semDreEmpresa, accounting)).toMatchObject({ ok: true });
+    expect(scope(semDreEmpresa, reviewed)).toMatchObject({ ok: false, error: expect.stringMatching(/DRE da empresa/) });
+    expect(scope({ role: "financeiro" }, reviewed)).toMatchObject({ ok: true });
+    expect(scope({ role: "admin" }, reviewed)).toMatchObject({ ok: true });
+  });
+
   it("só entrega as bases contábeis a quem pode usá-las", () => {
     const payload = { accountingBases: [{ id: "base-1", saldo: 1000 }], obras: data.obras };
     expect(projectDataForUser(payload, { role: "admin" }).accountingBases).toEqual(payload.accountingBases);

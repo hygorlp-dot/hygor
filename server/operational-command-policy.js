@@ -1,4 +1,4 @@
-import {ACCOUNTING_COMMAND_TYPES,canUseCompanyAccounting} from '../src/domains/financeiro/accounting-indicators.js';
+import {ACCOUNTING_COMMAND,ACCOUNTING_COMMAND_TYPES,canUseCompanyAccounting} from '../src/domains/financeiro/accounting-indicators.js';
 import {BASELINE_COMMAND,BASELINE_COMMAND_TYPES} from '../src/domains/planejamento/approved-baseline.js';
 import {closingCorrectionScope} from "../src/domains/financeiro/closing-correction.js";
 import { OPERATIONAL_COMMAND } from "../src/domains/sync/operational-commands.js";
@@ -154,7 +154,12 @@ const operationalCommandObraId=(data={},command={})=>{
 };
 
 export const validateOperationalCommandScope=({user={},data={},command={}}={})=>{
-  if(ACCOUNTING_COMMAND_TYPES.has(command.type))return canUseCompanyAccounting(user)&&podeAcessarAba(user,'fin')?{ok:true,scope:'company',obraId:''}:{ok:false,error:'A base contábil da empresa exige administrador ou financeiro com acesso geral, sem vínculo restrito a uma obra.'};
+  if(ACCOUNTING_COMMAND_TYPES.has(command.type)){
+    if(!canUseCompanyAccounting(user)||!podeAcessarAba(user,'fin'))return {ok:false,error:'A base contábil da empresa exige administrador ou financeiro com acesso geral, sem vínculo restrito a uma obra.'};
+    // A conferência grava a DRE da empresa mês a mês: exige a mesma aba que a DRE da empresa.
+    if(command.type===ACCOUNTING_COMMAND.ACCOUNTING_BASE_REVIEWED&&!podeAcessarAba(user,'dre_emp'))return {ok:false,error:'Conferir a base contábil exige acesso à DRE da empresa.'};
+    return {ok:true,scope:'company',obraId:''};
+  }
   if(BASELINE_COMMAND_TYPES.has(command.type)){
     const obraId=String(command.payload?.obraId||'');
     const roles=command.type===BASELINE_COMMAND.SCHEDULE_BASELINE_APPROVED?['admin','diretoria']:['admin','diretoria','engenheiro','engenheiro_auditor','planejamento'];

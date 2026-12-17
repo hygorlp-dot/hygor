@@ -1,4 +1,4 @@
-import {useMemo,useState} from 'react';
+import {useEffect,useMemo,useState} from 'react';
 import {PageHeader} from '../../../design-system/patterns/PageHeader.jsx';
 import {SummaryCard} from '../../../design-system/patterns/SummaryCard.jsx';
 import {FilterBar} from '../../../design-system/patterns/FilterBar.jsx';
@@ -13,12 +13,12 @@ import {Select} from '../../../design-system/primitives/Select.jsx';
 import {Alert,AlertDescription} from '../../../components/ui/alert.jsx';
 import {ForecastReportTable as ReportTable} from './ForecastReportTable.jsx';
 import {forecastMoney as money,forecastDate as date} from './forecast-format.js';
-import {ACCOUNTING_COMMAND,ACCOUNTING_GROUPS,ACCOUNTING_HEADERS,accountingBases,accountingIndicators,parseAccountingCsv,accountingErpComparison} from '../../../domains/financeiro/accounting-indicators.js';
+import {ACCOUNTING_COMMAND,ACCOUNTING_GROUPS,ACCOUNTING_HEADERS,accountingBases,accountingIndicators,parseAccountingCsv,currentErpComparison,accountingErpComparisonText} from '../../../domains/financeiro/accounting-indicators.js';
+import {consultarComparacaoContabil} from '../../../api.js';
 import {accountingExportSheets,accountingMetricText,accountingPrintHtml,ACCOUNTING_BALANCE_LABELS,ACCOUNTING_INCOME_LABELS} from '../../../domains/financeiro/accounting-report-export.js';
 import {shiftDay} from '../../../domains/financeiro/cash-forecast.js';
 import {marcellReportHtml} from '../../../reports/marcell-report.js';
 import {uid} from '../../../legacy/format.js';
-import {contar} from '../../../design-system/copy.js';
 
 function download(name,text){const url=URL.createObjectURL(new Blob(['\uFEFF'+text],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 export default function AccountingIndicators({data,asOf,state={},onChange,dispatchCommand,onExport}){
@@ -26,8 +26,19 @@ export default function AccountingIndicators({data,asOf,state={},onChange,dispat
  const records=accountingBases(data),available=records.filter(row=>row.end<=asOf);
  const selected=available.find(row=>row.id===state.selected)||[...available].filter(row=>row.status==='conferida').sort((a,b)=>a.end.localeCompare(b.end)||a.revision-b.revision).at(-1)||available.at(-1);
  const report=useMemo(()=>accountingIndicators(selected),[selected]);
- const comparison=useMemo(()=>selected?accountingErpComparison(data,selected.start,selected.end):null,[data,selected]);
- const comparisonShown=selected?.status==='conferida'?selected.erpComparison:comparison;
+ // A comparação vem do servidor, sobre a DRE oficial da empresa: o navegador
+ // não tem o ponto de todas as obras, as diárias nem os títulos nativos.
+ // Base conferida por critério anterior não é recalculada nem comparada.
+ const [erp,setErp]=useState({key:'',comparison:null,error:''}),[erpRound,setErpRound]=useState(0);
+ const erpStart=selected?.start||'',erpEnd=selected?.end||'',erpKey=selected&&(selected.status!=='conferida'||currentErpComparison(selected.erpComparison))?`${selected.id}:${selected.version}:${erpStart}:${erpEnd}:${erpRound}`:'';
+ useEffect(()=>{
+  if(!erpKey)return undefined;
+  let alive=true;
+  consultarComparacaoContabil({start:erpStart,end:erpEnd}).then(result=>{if(alive)setErp({key:erpKey,comparison:result?.ok?result.comparison:null,error:result?.ok?'':result?.error||'Não foi possível calcular a comparação com a DRE da empresa.'});},cause=>{if(alive)setErp({key:erpKey,comparison:null,error:cause?.message||'Não foi possível calcular a comparação com a DRE da empresa.'});});
+  return ()=>{alive=false;};
+ },[erpKey,erpStart,erpEnd]);
+ const comparison=erp.key===erpKey?erp.comparison:null,erpError=erp.key===erpKey?erp.error:'',erpLoading=!!erpKey&&erp.key!==erpKey;
+ const comparisonShown=selected?.status==='conferida'?selected.erpComparison:comparison,erpText=accountingErpComparisonText(comparisonShown);
  const difference=selected?.status==='conferida'?selected.erpDifference:comparison?.result==null||report.statement.income?.net==null?null:report.statement.income.net-comparison.result;
  const end=shiftDay(asOf,-Number(asOf.slice(8,10)));
  const [form,setForm]=useState({start:`${end.slice(0,7)}-01`,end,entity:typeof data.config?.companyName==='string'?data.config.companyName:'',document:'',note:'',csv:'',filename:''});
@@ -41,7 +52,7 @@ export default function AccountingIndicators({data,asOf,state={},onChange,dispat
   const id=type===ACCOUNTING_COMMAND.ACCOUNTING_BASE_IMPORTED?uid():selected.id;
   try{
    const result=await dispatchCommand(()=>({type,idempotencyKey:`contabilidade-${type}-${uid()}`,expectedVersion:type===ACCOUNTING_COMMAND.ACCOUNTING_BASE_IMPORTED?records.length:selected.version,payload:type===ACCOUNTING_COMMAND.ACCOUNTING_BASE_IMPORTED?{...form,id}:{id,completeCoverage:coverage,erpFingerprint:comparison.fingerprint,reconciliationNote:reconciliation}}));
-   if(!result?.ok)setMessage(result?.reason||result?.error||'Não foi possível gravar. Atualize e confira a base.');
+   if(!result?.ok){setMessage(result?.reason||result?.error||'Não foi possível gravar. Atualize e confira a base.');if(type===ACCOUNTING_COMMAND.ACCOUNTING_BASE_REVIEWED)setErpRound(round=>round+1);}
    else{update({selected:id,section:'bases'});setCoverage(false);setReconciliation('');setMessage(type===ACCOUNTING_COMMAND.ACCOUNTING_BASE_IMPORTED?'Base importada como rascunho. Confira os saldos e a origem antes de liberar os indicadores.':'Conferência registrada. Os indicadores disponíveis usam esta revisão preservada.');}
   }catch(error){setMessage(error.message||'Falha ao gravar a base. Tente novamente.');}finally{setBusy(false);}
  }
@@ -76,12 +87,13 @@ export default function AccountingIndicators({data,asOf,state={},onChange,dispat
     ]}/>
     <ReportTable title="Pendências da base contábil" headers={['Origem','Linha do CSV','Pendência']} rows={report.statement.issues.map(issue=>[issue.source,issue.line||'Subtotal',issue.message])}/>
     <ReportTable title="Comparação contabilidade e ERP" headers={['Base','Resultado','Leitura']} rows={[
-     ['Contabilidade',money(report.statement.income?.net),'Lucro ou prejuízo líquido da base importada.'],['ERP operacional (sem mão de obra própria e equipamentos)',money(comparisonShown?.result),`${contar(comparisonShown?.eventCount??0,'evento','eventos')} do razão nas competências do período. Não inclui a mão de obra do ponto nem o uso de equipamentos, que entram na DRE: diferença por esses itens é esperada e deve ser citada na justificativa. Não comprova cobertura contábil integral.`],['Diferença contabilidade − ERP',money(difference),'Não cria lançamento nem ajusta a contabilidade ou o ERP.'],
+     ['Contabilidade',money(report.statement.income?.net),'Lucro ou prejuízo líquido da base importada.'],[erpText.label,money(comparisonShown?.result),erpLoading&&!comparisonShown?'Calculando a DRE da empresa no servidor…':`${erpText.detail} Não comprova cobertura contábil integral.`],['Diferença contabilidade − ERP',money(difference),'Não cria lançamento nem ajusta a contabilidade ou o ERP.'],
     ]}/>
-    {selected.status==='conferida'?<><p>Comparação registrada na conferência: {selected.reconciliationNote||'Sem diferença identificada nos valores comparáveis.'}</p>{selected.erpComparison?.fingerprint!==comparison?.fingerprint&&<Alert variant="warning"><AlertDescription>Os fatos do ERP mudaram desde a conferência. A base contábil e a comparação registradas foram preservadas; confira se é necessária uma revisão.</AlertDescription></Alert>}</>:<>
+    {erpError&&<Alert variant="destructive"><AlertDescription>{erpError} <Button variant="secondary" onClick={()=>setErpRound(round=>round+1)}>Calcular a comparação de novo</Button></AlertDescription></Alert>}
+    {selected.status==='conferida'?<><p>Comparação registrada na conferência: {selected.reconciliationNote||'Sem diferença identificada nos valores comparáveis.'}</p>{!currentErpComparison(selected.erpComparison)&&<p>A comparação desta conferência usou o critério anterior e foi preservada como registrada; ela não é comparada com a DRE atual.</p>}{comparison&&selected.erpComparison.fingerprint!==comparison.fingerprint&&<Alert variant="warning"><AlertDescription>Os fatos do ERP mudaram desde a conferência. A base contábil e a comparação registradas foram preservadas; confira se é necessária uma revisão.</AlertDescription></Alert>}</>:<>
      <Textarea label="Justificativa da conciliação com o ERP" value={reconciliation} onChange={event=>setReconciliation(event.target.value)} description="Explique diferenças, ajustes contábeis, cobertura ou ausência de base comparável. Obrigatória quando há diferença ou pendência do ERP."/>
      <Checkbox label="Confirmei a entidade, todas as contas analíticas e a classificação; o balancete está antes do encerramento do resultado e os saldos foram conferidos." checked={coverage} onChange={event=>setCoverage(event.target.checked)}/>
-     <Button disabled={busy||!coverage||report.statement.issues.length>0||((difference!==0||comparison?.issues>0)&&reconciliation.trim().length<10)} onClick={()=>execute(ACCOUNTING_COMMAND.ACCOUNTING_BASE_REVIEWED)}>Conferir base e liberar indicadores</Button>
+     <Button disabled={busy||!comparison||!coverage||report.statement.issues.length>0||((difference!==0||comparison.issues>0)&&reconciliation.trim().length<10)} onClick={()=>execute(ACCOUNTING_COMMAND.ACCOUNTING_BASE_REVIEWED)}>Conferir base e liberar indicadores</Button>
     </>}
     <details><summary>Histórico das bases contábeis</summary><ReportTable title="Revisões contábeis preservadas" headers={['Documento / revisão','Período','Situação','Responsável','Justificativa']} rows={available.map(row=>[`${row.document} · revisão ${row.revision} · ${row.id}`,`${date(row.start)} a ${date(row.end)}`,row.status,row.reviewedBy||row.createdBy,row.note])}/><p>Importar uma revisão não apaga a anterior. Bases conferidas são preservadas; corrija o arquivo na origem e importe outra revisão para mudar os valores.</p></details>
    </>}
