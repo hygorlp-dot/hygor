@@ -48,7 +48,7 @@ async function openPurchases(page){
   await expect(page.locator(".compras-view .workspace-heading")).toBeVisible({timeout:15000});
 }
 
-async function enter(page,{role="admin",workId,failFirstRequest=false,loseRequestReply=false,loseQuoteReply=false,losePaymentReply=false,initialTab="cmp",prepare=null,costEvidence,companyDre}={}) {
+async function enter(page,{role="admin",workId,failFirstRequest=false,loseRequestReply=false,loseQuoteReply=false,losePaymentReply=false,loseProofReply=false,initialTab="cmp",prepare=null,costEvidence,companyDre}={}) {
   let state=fixture();state.usuarios=[{...PROFILE,role,...(workId&&{obraId:workId})}];prepare?.(state);
   let fail=failFirstRequest;const commands=[];
   let lostCommand;
@@ -73,7 +73,8 @@ async function enter(page,{role="admin",workId,failFirstRequest=false,loseReques
       const result=applyOperationalCommand(state,body.command);
       if(result.ok)state=result.data;
       if(!lostCommand&&result.ok&&(loseRequestReply&&body.command.type===OPERATIONAL_COMMAND.PURCHASE_REQUEST_SAVED||
-        loseQuoteReply&&body.command.type===OPERATIONAL_COMMAND.QUOTE_MAP_DECIDED||losePaymentReply&&[OPERATIONAL_COMMAND.PAYABLE_PAYMENT_RECORDED,OPERATIONAL_COMMAND.COMPLETED_PURCHASE_RECORDED].includes(body.command.type))){
+        loseQuoteReply&&body.command.type===OPERATIONAL_COMMAND.QUOTE_MAP_DECIDED||losePaymentReply&&[OPERATIONAL_COMMAND.PAYABLE_PAYMENT_RECORDED,OPERATIONAL_COMMAND.COMPLETED_PURCHASE_RECORDED].includes(body.command.type)||
+        loseProofReply&&body.command.type===OPERATIONAL_COMMAND.PAYABLE_PAYMENT_PROOF_ATTACHED)){
         lostCommand=body.command;return route.abort();
       }
       return route.fulfill({json:{...result,updatedAt:"2026-10-23T15:00:00Z"}});
@@ -413,6 +414,66 @@ for(const [width,theme] of [[390,'marcell'],[390,'noite'],[768,'noite'],[1440,'m
   await memorial.getByRole('button',{name:'Conferir notas e medições com o fechamento'}).click();
   await expect(memorial.getByRole('region',{name:'Resultado da conferência de custos'})).toContainText(/R\$\s*120,00/);
   expect(dre()).toEqual([120,0,90,0]);expect(app.errors).toEqual([]);
+ });
+}
+
+for(const width of [390,1440])for(const theme of ['marcell','noite']){
+ test(`Comprovante anexado depois da baixa em ${width} · ${theme}`,async({page},info)=>{
+  test.setTimeout(90000);
+  await page.setViewportSize({width,height:width===390?844:900});
+  await page.addInitScript(value=>localStorage.setItem('arcd-theme',value),theme);
+  // No celular entra o Financeiro, que recebe do OneDrive a rota autenticada em vez de um endereço https.
+  const retry=theme==='noite',finance=width===390;let uploads=0;
+  const proofUrl=finance?'/api/microsoft/onedrive?action=file&companyId=qa&driveId=d&itemId=qa-pix&sig=s':'https://example.test/pix.pdf';
+  const app=await enter(page,{role:finance?'financeiro':'admin',loseProofReply:retry,prepare:state=>{
+   state.pedidos[0].pagamentos=[{id:'pg-sem-comprovante',data:'2026-10-21',valor:100,origem:'cliente_direto',status:'ativo',version:1,comprovantes:[]}];
+  }});
+  await page.route('**/api/microsoft/onedrive',route=>{uploads++;return route.fulfill({json:{url:proofUrl,item:{id:'qa-pix'},path:'qa-pix'}});});
+  await selectWork(page);await navigate(page,'Pedidos');
+  const openDossier=async()=>{
+   await page.getByRole('article',{name:'Pedido PC-001',exact:true}).getByRole('button',{name:'Ficha completa · notas e anexos'}).click();
+   const dossier=page.getByRole('dialog',{name:'Ficha completa da compra conjunta'});
+   await dossier.getByRole('button',{name:'Pagamentos',exact:true}).click();
+   return dossier;
+  };
+  const dossier=await openDossier(),trace=dossier.locator('[data-section="payments"]');
+  await expect(trace).toContainText('Sem comprovante vinculado à baixa.');
+  const before=structuredClone(app.state().pedidos[0]);
+  await expect(trace.getByRole('button',{name:/^Anexar comprovante à baixa de R\$\s*100,00 do pedido PC-001$/})).toBeVisible();
+  await expect(trace).toContainText('PDF ou imagem de até 5,5 MB. Anexar não muda valor, data nem saldo da baixa.');
+  await trace.locator('input[type="file"]').setInputFiles({name:'pix.pdf',mimeType:'application/pdf',buffer:samplePdf('COMPROVANTE QA')});
+  const attached=()=>app.commands.filter(command=>command.type===OPERATIONAL_COMMAND.PAYABLE_PAYMENT_PROOF_ATTACHED);
+  if(retry){
+   await expect(trace.getByRole('alert')).toContainText(/confirmação/i);
+   await expect(trace.getByRole('alert')).toContainText('Não feche esta ficha');
+   await expect(trace.getByRole('button',{name:/^Anexar/})).toHaveCount(0);
+   await expect(trace.getByRole('button',{name:/^Reenviar comprovante/})).toBeFocused();
+   await page.keyboard.press('Enter');
+   await expect.poll(()=>attached().length).toBe(2);
+   expect(attached()[1]).toEqual(attached()[0]);
+  }
+  await expect(trace.getByRole('status').filter({hasText:'pix.pdf anexado à baixa.'})).toBeVisible();
+  await expect(trace.getByRole('alert')).toHaveCount(0);
+  await expect(trace.getByRole('button',{name:/^Anexar outro comprovante à baixa/})).toBeVisible();
+  expect(uploads).toBe(1);
+  const after=app.state().pedidos[0],payment=after.pagamentos[0];
+  expect(payment.comprovantes).toMatchObject([{id:'qa-pix',nome:'pix.pdf',url:proofUrl,enviadoPorId:PROFILE.id}]);
+  expect({...payment,comprovantes:[],version:1,updatedAt:undefined,updatedById:undefined,updatedBy:undefined})
+   .toEqual({...before.pagamentos[0],updatedAt:undefined,updatedById:undefined,updatedBy:undefined});
+  await expect(trace).not.toContainText('Sem comprovante vinculado à baixa.');
+  await trace.getByRole('button',{name:'Comprovantes desta baixa'}).click();
+  await expect(trace).toContainText('pix.pdf');
+  expect((await new AxeBuilder({page}).include('[data-section="payments"]').analyze()).violations).toEqual([]);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  const attach=trace.getByRole('button',{name:/^Anexar outro comprovante/}),box=await attach.boundingBox();
+  expect(box.height).toBeGreaterThanOrEqual(width===390?44:32);expect(box.width).toBeLessThan(320);
+  await attach.scrollIntoViewIfNeeded();
+  await page.screenshot({path:info.outputPath('comprovante-anexado.png'),animations:'disabled'});
+  // Reabrir a ficha mostra o mesmo comprovante, sem novo envio.
+  await page.keyboard.press('Escape');
+  const reopened=(await openDossier()).locator('[data-section="payments"]');
+  await expect(reopened.getByRole('button',{name:'Comprovantes desta baixa'})).toBeVisible();
+  expect(attached()).toHaveLength(retry?2:1);expect(app.errors).toEqual([]);
  });
 }
 

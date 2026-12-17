@@ -15,6 +15,8 @@ import {D4_ACTION,isD4Restricted} from '../../administracao/d4-action-restrictio
 import {sumOrder} from '../../financeiro/ledger.js';
 import {paymentBankDebitAvailable} from '../../financeiro/payable-payment-commands.js';
 import {OPERATIONAL_COMMAND} from '../../sync/operational-commands.js';
+import {FilePicker} from '../../../design-system/patterns/FilePicker.jsx';
+import {PROOF_ACCEPT,PROOF_TOO_LARGE,proofFits,uploadPaymentProof} from '../../../features/financeiro/payment-proof-upload.js';
 
 const decimal=value=>/^\d+(?:[,.]\d+)?$/.test(value.trim())?Number(value.replace(',','.')):0;
 const line=()=>({key:uid(),materialId:'',quantity:'',price:''});
@@ -31,9 +33,9 @@ export default function CompletedPurchaseDialog({data,obras,obraId,user,dispatch
  useHelpTopic('cmp','cmp_realizada',20);
  const [form,setForm]=useState(()=>({obraId:obraId||(obras.length===1?obras[0].id:''),fornecedorId:'',date:'',
   items:[line()],delivery:'pendente',received:'',number:'',series:'',issued:'',due:'',amount:'',
-  status:'pendente',paidAt:'',paid:'',origin:'empresa',transaction:'',reference:''}));
+  status:'pendente',paidAt:'',paid:'',origin:'empresa',transaction:'',reference:'',proof:null}));
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[retry,setRetry]=useState(false);
- const attempt=useRef({}),formRef=useRef(null);
+ const attempt=useRef({}),formRef=useRef(null),sent=useRef({});
  const guard=useUnsavedChanges(form,onClose,{busy});
  const fiscal=user.role==='admin',paying=form.status!=='pendente',received=form.delivery==='recebido';
  const canPay=!isD4Restricted(user,D4_ACTION.REGISTER_PAYMENT);
@@ -65,6 +67,13 @@ export default function CompletedPurchaseDialog({data,obras,obraId,user,dispatch
    attempt.current={owner:user.id,context:{companyId:activeCompany(),pageId:'cmp',obraId:form.obraId,label:'Compra já realizada'}};
   }
   setBusy(true);
+  // O arquivo sobe uma vez: corrigir um campo e confirmar de novo reaproveita o envio.
+  const file=paying?form.proof:null;
+  if(!retry&&file&&sent.current.file!==file){
+   try{sent.current={file,...await uploadPaymentProof({file,work:obras.find(o=>o.id===form.obraId),folder:'NF '+form.number,date:form.paidAt})};}
+   catch(e){setBusy(false);return setError((e.message||'Não foi possível salvar o comprovante.')+' A compra ainda não foi registrada.');}
+  }
+  const proof=file?sent.current:{};
   const result=await dispatchConfirmedAttempt(attempt.current,dispatch,()=>{
    const pedidoId=uid();
    return {type:OPERATIONAL_COMMAND.COMPLETED_PURCHASE_RECORDED,idempotencyKey:'compra-realizada-'+pedidoId,
@@ -72,8 +81,9 @@ export default function CompletedPurchaseDialog({data,obras,obraId,user,dispatch
     payload:{pedidoId,obraId:form.obraId,fornecedorId:form.fornecedorId,data:form.date,itens:items,
      entrega:received?form.received:'',
      nota:{numero:form.number,serie:form.series,emissao:form.issued,vencimento:form.due,valor:total},
+     ...(proof.workspace?{workspace:proof.workspace}:{}),
      pagamento:paying?{valor:paid,data:form.paidAt,origem:form.origin,referencia:form.reference,
-      transacaoId:canLink?form.transaction:''}:null}};
+      transacaoId:canLink?form.transaction:'',...(proof.document?{comprovante:proof.document}:{})}:null}};
   });
   setBusy(false);
   if(result?.ok){onSaved(result);return;}
@@ -153,6 +163,11 @@ export default function CompletedPurchaseDialog({data,obras,obraId,user,dispatch
         {debits.map(t=><option key={t.id} value={t.id}>{t.descricao} · {fmt(-t.valor)}</option>)}
        </Select>}
        <Input label="Referência do pagamento" {...field('reference')} maxLength={120}/>
+       <FilePicker buttonLabel="Selecionar comprovante" accept={PROOF_ACCEPT} onChange={e=>{
+        const file=e.target.files?.[0];e.target.value='';
+        if(file)proofFits(file)?edit({proof:file,transaction:form.transaction}):setError(PROOF_TOO_LARGE);
+       }}>{form.proof?.name||'Comprovante opcional · PDF ou imagem de até 5,5 MB'}</FilePicker>
+       {form.proof&&<Button type="button" variant="ghost" onClick={()=>edit({proof:null,transaction:form.transaction})}>Remover comprovante</Button>}
        <p className="purchase-request-hint">{fiscal?'A baixa será vinculada à nota.':'O Financeiro deverá vincular o pagamento do pedido à nota.'} {form.origin==='empresa'&&!form.transaction&&'Na Conciliação, vincule a saída ao pagamento existente.'}</p>
       </>}
       <strong role="status">Total {fmt(total)} · Pago {fmt(paid)} · Saldo {fmt(total-paid)}</strong>

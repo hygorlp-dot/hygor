@@ -33,6 +33,20 @@ describe('Compra já realizada',()=>{
   const retry=cmd({pedidoId:'pedido-002',pagamento:null});retry.idempotencyKey+='x';
   expect(applyOperationalCommand(d,retry)).toMatchObject({ok:false,reason:expect.stringMatching(/nota ativa/)});
  });
+ it('guarda o comprovante enviado na baixa e recusa endereço que não seja de arquivo enviado',()=>{
+  const comprovante={id:'doc-1',nome:'pix.pdf',url:'https://example.test/pix.pdf'};
+  const res=run({pagamento:{...paid,comprovante}});
+  expect(res.ok,res.reason).toBe(true);
+  expect(res.data.notasFiscais[0].pagamentos[0].comprovantes).toMatchObject([{id:'doc-1',enviadoPorId:'u'}]);
+  // O perfil de compras recebe do OneDrive a rota autenticada, não um endereço https.
+  const rota='/api/microsoft/onedrive?action=file&companyId=c&driveId=d&itemId=i&sig=s';
+  const compras=applyOperationalCommand(base(),cmd({pagamento:{data:'2026-12-01',valor:160,origem:'empresa',comprovante:{...comprovante,url:rota}}},'compras'));
+  expect(compras.ok,compras.reason).toBe(true);
+  expect(compras.data.pedidos[0].pagamentos[0].comprovantes).toMatchObject([{url:rota}]);
+  expect(res.data.pedidos[0].pagamentos[0].comprovantes).toMatchObject([{id:'doc-1'}]);
+  expect(run({pagamento:{...paid,comprovante:{...comprovante,url:'http://example.test/pix.pdf'}}})).toMatchObject({ok:false,reason:'Envie o arquivo do comprovante antes de confirmar.'});
+  expect(run().data.notasFiscais[0].pagamentos[0].comprovantes).toEqual([]);
+ });
  it('mantém entrega e pagamento pendentes e admite baixa parcial',()=>{
   const pending=run({entrega:'',pagamento:null}).data;
   expect(pending.movEstoque||[]).toEqual([]);

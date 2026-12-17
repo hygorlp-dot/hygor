@@ -19,5 +19,9 @@ it('mostra a baixa uma vez, conserva a alocação parcial e abre só o vínculo 
  expect(Object.fromEntries(trace.payments.map(row=>[row.origin,row.amountCents]))).toEqual({empresa:10000,cliente_direto:2000,caixa_obra:1000});
  expect(trace.payments.find(row=>row.origin==='empresa')).toMatchObject({invoices:[{id:'nf'}],proofs:[{id:'proof'}],bankLinks:[{id:'bank-a'}]});
  expect(trace.payments.filter(row=>row.origin!=='empresa').every(row=>row.bankLinks.length===0)).toBe(true);
+ // O comprovante posterior vai para a baixa original do pedido; nos demais casos, para a baixa da nota.
+ expect(Object.fromEntries(trace.payments.map(row=>[row.origin,row.target]))).toEqual({
+  empresa:{type:'pedido',id:'p',paymentId:'advance'},
+  cliente_direto:{type:'nota',id:'nf',paymentId:'client'},caixa_obra:{type:'nota',id:'nf',paymentId:'cash'}});
  expect(data).toEqual(before);
 });

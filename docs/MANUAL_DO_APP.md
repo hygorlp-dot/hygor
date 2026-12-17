@@ -1883,9 +1883,10 @@ Confira Obra da obrigação, Fornecedor, Valor da obrigação, Saldo a pagar e o
 8. Após recarregar, use Retomar trabalho salvo. Reabra o rascunho ou retome a confirmação original.
 9. No formulário de pagamento, Cancelar e Registrar pagamento ficam no rodapé. Se a baixa retornar um erro, leia o aviso acima dos botões antes de tentar novamente.
 10. Em Data do pagamento, informe o dia em que o pagamento aconteceu. O formulário aceita até a data de hoje no horário da Bahia. Enquanto o pagamento estiver previsto, mantenha o título em aberto e acompanhe o vencimento em Caixa de 13 semanas. Se o campo indicar data futura, corrija a data. O valor digitado continua no formulário.
-11. Se o pagamento foi por Pix, copie o identificador de ponta a ponta do comprovante em ID do Pix. Se o ID já estiver num pagamento, confira a baixa ou aloque o adiantamento existente. Se estiver apenas no extrato, selecione a saída correspondente.
-12. Antes de usar Registrar pagamento, confira Origem real do pagamento e leia Efeito da baixa. A origem prevista no pedido, quando exibida, serve de sugestão. Se o cliente pagou o fornecedor, escolha Cliente pagou diretamente. A baixa reduz o saldo do fornecedor e a nota mantém sua competência no DRE da obra.
-13. Para sair antes de confirmar o desfazimento, use Cancelar desfazimento. A alocação fica registrada e o foco volta a Desfazer alocação.
+11. Se o comprovante chegar depois da baixa, abra Compras, localize o pedido e use Ficha completa · notas e anexos. Em Pagamentos e conciliação, na baixa correspondente em Baixas registradas, use Anexar comprovante e escolha o PDF ou a imagem de até 5,5 MB. Aguarde a mensagem com o nome do arquivo anexado à baixa e confira em Comprovantes desta baixa. Quando a baixa já tem comprovante, o botão passa a Anexar outro comprovante e o novo arquivo se soma aos anteriores. Anexar não muda valor, data, origem nem saldo. Essa parte da ficha aparece para os perfis Administração e Financeiro com acesso ao Financeiro. Se aparecer Reenviar comprovante, use esse botão sem fechar a ficha, em vez de escolher o arquivo de novo.
+12. Se o pagamento foi por Pix, copie o identificador de ponta a ponta do comprovante em ID do Pix. Se o ID já estiver num pagamento, confira a baixa ou aloque o adiantamento existente. Se estiver apenas no extrato, selecione a saída correspondente.
+13. Antes de usar Registrar pagamento, confira Origem real do pagamento e leia Efeito da baixa. A origem prevista no pedido, quando exibida, serve de sugestão. Se o cliente pagou o fornecedor, escolha Cliente pagou diretamente. A baixa reduz o saldo do fornecedor e a nota mantém sua competência no DRE da obra.
+14. Para sair antes de confirmar o desfazimento, use Cancelar desfazimento. A alocação fica registrada e o foco volta a Desfazer alocação.
 
 ### Como conferir se deu certo
 
@@ -3466,7 +3467,7 @@ Tenha a obra, o fornecedor cadastrado, os materiais cadastrados no catálogo, a 
 2. Em Compra, escolha Obra da compra e Fornecedor e informe a Data da compra original.
 3. Em Materiais e entrega, escolha cada material e preencha Quantidade e Preço unitário (R$). Use Adicionar material para mais itens. Em Entrega dos materiais, escolha Recebi todos os materiais e informe a Data da entrega; se a entrega foi parcial, deixe A receber e registre depois em Receber.
 4. Em Nota fiscal, preencha Número da nota, Série, Data de emissão, Vencimento e Valor da nota (R$). Use Usar total dos materiais para copiar a soma dos itens; o valor da nota precisa ser igual a essa soma.
-5. Em Pagamento, escolha A pagar, Pago integralmente ou Pago em parte. Se já pagou, informe Data do pagamento, Quem pagou e, no parcial, Valor pago (R$). Quando aparecer Saída do extrato, você pode vincular a saída bancária de mesma data e valor.
+5. Em Pagamento, escolha A pagar, Pago integralmente ou Pago em parte. Se já pagou, informe Data do pagamento, Quem pagou e, no parcial, Valor pago (R$). Quando aparecer Saída do extrato, você pode vincular a saída bancária de mesma data e valor. Se já tiver o comprovante, use Selecionar comprovante e escolha o PDF ou a imagem de até 5,5 MB; ele é opcional e pode ser anexado depois na ficha da compra.
 6. Confira Total, Pago e Saldo e use Confirmar compra. Se a confirmação não chegar, use Reenviar registro: o ERP reconhece o mesmo envio e não grava a compra duas vezes.
 
 ### Como conferir se deu certo
@@ -3523,9 +3524,10 @@ Confira Obra da obrigação, Fornecedor, Valor da obrigação, Saldo a pagar e o
 6. Após recarregar, use Retomar trabalho salvo. Reabra o rascunho ou retome a confirmação original.
 7. No formulário de pagamento, Cancelar e Registrar pagamento ficam no rodapé. Se a baixa retornar um erro, leia o aviso acima dos botões antes de tentar novamente.
 8. Em Data do pagamento, informe o dia em que o pagamento aconteceu. O formulário aceita até a data de hoje no horário da Bahia. Enquanto o pagamento estiver previsto, mantenha o título em aberto e acompanhe o vencimento em Caixa de 13 semanas. Se o campo indicar data futura, corrija a data. O valor digitado continua no formulário.
-9. Se o pagamento foi por Pix, copie o identificador de ponta a ponta do comprovante em ID do Pix. Se o ID já estiver num pagamento, confira a baixa ou aloque o adiantamento existente. Se estiver apenas no extrato, selecione a saída correspondente.
-10. Antes de usar Registrar pagamento, confira Origem real do pagamento e leia Efeito da baixa. A origem prevista no pedido, quando exibida, serve de sugestão. Se o cliente pagou o fornecedor, escolha Cliente pagou diretamente. A baixa reduz o saldo do fornecedor e a nota mantém sua competência no DRE da obra.
-11. Para sair antes de confirmar o desfazimento, use Cancelar desfazimento. A alocação fica registrada e o foco volta a Desfazer alocação.
+9. Se o comprovante chegar depois da baixa, abra Compras, localize o pedido e use Ficha completa · notas e anexos. Em Pagamentos e conciliação, na baixa correspondente em Baixas registradas, use Anexar comprovante e escolha o PDF ou a imagem de até 5,5 MB. Aguarde a mensagem com o nome do arquivo anexado à baixa e confira em Comprovantes desta baixa. Quando a baixa já tem comprovante, o botão passa a Anexar outro comprovante e o novo arquivo se soma aos anteriores. Anexar não muda valor, data, origem nem saldo. Essa parte da ficha aparece para os perfis Administração e Financeiro com acesso ao Financeiro. Se aparecer Reenviar comprovante, use esse botão sem fechar a ficha, em vez de escolher o arquivo de novo.
+10. Se o pagamento foi por Pix, copie o identificador de ponta a ponta do comprovante em ID do Pix. Se o ID já estiver num pagamento, confira a baixa ou aloque o adiantamento existente. Se estiver apenas no extrato, selecione a saída correspondente.
+11. Antes de usar Registrar pagamento, confira Origem real do pagamento e leia Efeito da baixa. A origem prevista no pedido, quando exibida, serve de sugestão. Se o cliente pagou o fornecedor, escolha Cliente pagou diretamente. A baixa reduz o saldo do fornecedor e a nota mantém sua competência no DRE da obra.
+12. Para sair antes de confirmar o desfazimento, use Cancelar desfazimento. A alocação fica registrada e o foco volta a Desfazer alocação.
 
 ### Como conferir se deu certo
 

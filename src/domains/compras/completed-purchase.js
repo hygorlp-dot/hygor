@@ -1,7 +1,7 @@
 import {applyPurchaseOrderCommand,PURCHASE_ORDER_COMMAND} from './purchase-order-commands.js';
 import {montarRecebimento,quantidadesQueFaltam} from './receipt.js';
 import {applyInvoiceCommand,INVOICE_COMMAND} from '../financeiro/invoice-commands.js';
-import {applyPayablePaymentCommand,PAYABLE_PAYMENT_COMMAND} from '../financeiro/payable-payment-commands.js';
+import {applyPayablePaymentCommand,PAYABLE_PAYMENT_COMMAND,paymentProofFrom} from '../financeiro/payable-payment-commands.js';
 import {invoiceImportConflicts} from '../financeiro/invoice-import-preview.js';
 import {isFinancialDate,paymentBusinessDate} from '../financeiro/dates.js';
 import {isDateInClosedPeriod,isCompetenceInClosedPeriod} from '../financeiro/workflows.js';
@@ -71,9 +71,12 @@ export function recordCompletedPurchase(data,command,now,receive){
    if(!tx||tx.data!==paid.data||toCents(-Number(tx.valor))!==toCents(paid.valor)||origem!=='empresa')
     return fail('A data e o valor precisam corresponder à saída bancária.');
   }
-  const payment={id:id+'-pg',valor:paid.valor,data:paid.data,origem,transacaoId,referencia:text(paid.referencia)};
+  // O comprovante é opcional; quando vem, precisa ser um arquivo já enviado.
+  const proof=paid.comprovante?paymentProofFrom(paid.comprovante,{id:command.actorId,nome:command.actorName},now):null;
+  if(paid.comprovante&&!proof)return fail('Envie o arquivo do comprovante antes de confirmar.');
+  const payment={id:id+'-pg',valor:paid.valor,data:paid.data,origem,transacaoId,referencia:text(paid.referencia),comprovantes:proof?[proof]:[]};
   result=applyPayablePaymentCommand(result.data,{...command,type:PAYABLE_PAYMENT_COMMAND.PAYABLE_PAYMENT_RECORDED,
-   expectedVersion:fiscal||!p.entrega?1:2,payload:{targetType:fiscal?'nota':'pedido',targetId:fiscal?invoice.id:id,payment,workCashMovementId:id+'-cx',
+   expectedVersion:fiscal||!p.entrega?1:2,payload:{targetType:fiscal?'nota':'pedido',targetId:fiscal?invoice.id:id,payment,workCashMovementId:id+'-cx',workspace:p.workspace,
     // Sem nota lançada o pagamento do pedido conta como adiantamento: o motivo explica que a nota está com o Financeiro.
     ...(!fiscal?{motivoAdiantamento:'Compra já realizada; nota em conferência pelo Financeiro.'}:{})}},now);
   if(!result.ok)return result;

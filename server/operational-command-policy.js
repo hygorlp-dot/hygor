@@ -28,6 +28,7 @@ import {
 import {
   PAYABLE_PAYMENT_COMMAND_TYPES,
   payablePaymentCommandObraId,
+  paymentProofTouchesInvoice,
 } from "../src/domains/financeiro/payable-payment-commands.js";
 import {
   PURCHASE_CANCELLATION_COMMAND_TYPES,
@@ -250,6 +251,13 @@ export const validateOperationalCommandScope=({user={},data={},command={}}={})=>
   if(command.type===OPERATIONAL_COMMAND.PAYABLE_PAYMENT_RECORDED&&
     !canRecordPayable(user,command.payload?.targetType,obraId)){
     return {ok:false,error:"Seu perfil não pode registrar pagamentos desta obrigação."};
+  }
+  // Anexar comprovante segue a mesma permissão de quem registra a baixa.
+  if(command.type===OPERATIONAL_COMMAND.PAYABLE_PAYMENT_PROOF_ATTACHED&&
+    (!canRecordPayable(user,command.payload?.targetType||"pedido",obraId)||
+      (paymentProofTouchesInvoice(data,command.payload)&&
+        (!canRecordPayable(user,"nota",obraId)||isD4Restricted(profile,D4_ACTION.REGISTER_PAYMENT))))){
+    return {ok:false,error:"Seu perfil não pode anexar comprovantes a esta baixa."};
   }
   if(command.type===OPERATIONAL_COMMAND.PAYABLE_PAYMENT_REVERSED&&command.payload?.targetType==="nota"&&
     !canRecordPayable(user,"nota",obraId)){

@@ -156,6 +156,23 @@ describe("escopo servidor de comandos operacionais",()=>{
       payload:{targetType:"pedido",targetId:"p-b",paymentId:"pg-1"},
     }})).toMatchObject({ok:false});
   });
+  it("só deixa anexar comprovante quem pode registrar a baixa daquela obrigação",()=>{
+    const attach=targetType=>({type:OPERATIONAL_COMMAND.PAYABLE_PAYMENT_PROOF_ATTACHED,
+      payload:{targetType,targetId:targetType==="nota"?"nf-a":"p-a",paymentId:"pg-1"}});
+    const finance={...user,role:"financeiro"},purchasing={...user,role:"compras"};
+    expect(validateOperationalCommandScope({user:finance,data,command:attach("nota")})).toMatchObject({ok:true,obraId:"obra-a"});
+    expect(validateOperationalCommandScope({user:purchasing,data,command:attach("pedido")})).toMatchObject({ok:true,obraId:"obra-a"});
+    expect(validateOperationalCommandScope({user:purchasing,data,command:attach("nota")}).ok).toBe(false);
+    // O espelho no pedido de uma baixa de nota exige a permissão da nota.
+    const mirrored={...data,pedidos:data.pedidos.map(order=>order.id==="p-a"?{...order,pagamentos:[{id:"pg-1",notaFiscalId:"nf-a"}]}:order)};
+    expect(validateOperationalCommandScope({user:purchasing,data:mirrored,command:attach("pedido")}).ok).toBe(false);
+    expect(validateOperationalCommandScope({user:finance,data:mirrored,command:attach("pedido")}).ok).toBe(true);
+    expect(validateOperationalCommandScope({user:{...finance,obraId:"obra-b"},data,command:attach("pedido")}).ok).toBe(false);
+    expect(validateOperationalCommandScope({user:{...finance,accessTabs:["rh"]},data,command:attach("pedido")}).ok).toBe(false);
+    expect(validateOperationalCommandScope({user,data,command:attach("pedido")}).ok).toBe(false);
+    expect(authorizeOperationalCommand(OPERATIONAL_COMMAND.PAYABLE_PAYMENT_PROOF_ATTACHED,"engenheiro")).toMatchObject({ok:false,status:403});
+    expect(authorizeOperationalCommand(OPERATIONAL_COMMAND.PAYABLE_PAYMENT_PROOF_ATTACHED,"compras").ok).toBe(true);
+  });
   it("separa aprovação fiscal e baixa pelas abas, perfil e obra",()=>{
     const approve={type:OPERATIONAL_COMMAND.INVOICE_APPROVED,payload:{invoiceId:"nf-a"}};
     const pay={type:OPERATIONAL_COMMAND.PAYABLE_PAYMENT_RECORDED,payload:{targetType:"nota",targetId:"nf-a"}};

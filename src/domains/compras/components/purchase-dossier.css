@@ -72,3 +72,7 @@
  .purchase-conference__title button { min-height:44px; }
  .purchase-dossier-nav { position:static; }
 }
+.purchase-proof-attach { margin-top: var(--arcd-space-3); }
+.purchase-proof-attach .mrc-file-picker__content { color: var(--arcd-text-secondary); }
+.purchase-proof-status { margin: var(--arcd-space-2) 0 var(--arcd-space-3); }
+.purchase-proof-status:empty { margin: 0; }
