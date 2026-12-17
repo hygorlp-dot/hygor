@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  dividirCentavosPorEtapa, dividirValorPorEtapa, itemDividido, normalizarRateioEtapas,
-  quantidadePrincipal, validarRateioEtapas,
+  dividirCentavosPorEtapa, dividirValorPorEtapa, etapasDaObraParaRateio, itemDividido, normalizarRateioEtapas,
+  quantidadePrincipal, rateioHerdado, validarRateioEtapas,
 } from "./stage-split.js";
 
 // Cenário do aço: 14 barras de 4,2 mm a R$ 8,70 = R$ 121,80.
@@ -63,5 +63,25 @@ describe("divisão de item de pedido entre etapas", () => {
     expect(validarRateioEtapas(aco([{ orcNivel1Id: "b", qtd: 15 }]))).toMatch(/passa da quantidade/);
     expect(validarRateioEtapas(aco([{ orcNivel1Id: "b", qtd: 1 }]), new Set(["fund"]))).toMatch(/não existe/);
     expect(validarRateioEtapas(aco([{ orcNivel1Id: "b", qtd: 14 }]), new Set(["fund", "b"]))).toBe("");
+  });
+
+  it("item da solicitação usa a quantidade de compra", () => {
+    const sol = { quantidade: 60, orcNivel1Id: "cob", rateioEtapas: [{ orcNivel1Id: "comp", qtd: 18 }] };
+    expect(quantidadePrincipal(sol)).toBe(42);
+    expect(dividirValorPorEtapa(sol, 454.2).map(p => p.valor)).toEqual([317.94, 136.26]);
+    expect(validarRateioEtapas({ ...sol, rateioEtapas: [{ orcNivel1Id: "comp", qtd: 61 }] })).toMatch(/passa da quantidade/);
+  });
+
+  it("herança mantém as quantidades e só reduz quando não cabem", () => {
+    const origem = { rateioEtapas: [{ orcNivel1Id: "a", qtd: 3 }, { orcNivel1Id: "b", qtd: 3 }] };
+    expect(rateioHerdado(origem, 10)).toEqual([{ orcNivel1Id: "a", qtd: 3 }, { orcNivel1Id: "b", qtd: 3 }]);
+    expect(rateioHerdado(origem, 4)).toEqual([{ orcNivel1Id: "a", qtd: 2 }, { orcNivel1Id: "b", qtd: 2 }]);
+    expect(rateioHerdado(origem, 0)).toEqual([]);
+    expect(rateioHerdado({}, 10)).toEqual([]);
+  });
+
+  it("etapas aceitas são as de orçamentos não excluídos da obra", () => {
+    const data = { orcamentos: [{ obraId: "o", etapas: [{ id: "a" }] }, { obraId: "o", deletedAt: "x", etapas: [{ id: "b" }] }, { obraId: "z", etapas: [{ id: "c" }] }] };
+    expect([...etapasDaObraParaRateio(data, "o")]).toEqual(["a"]);
   });
 });

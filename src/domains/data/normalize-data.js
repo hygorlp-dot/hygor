@@ -776,6 +776,7 @@ export const normalizeData = incoming => {
         fatorConversao:Number(i.fatorConversao||1),comprimentoBarra:Number(i.comprimentoBarra||0),
         dataBaseRef:i.dataBaseRef||"",ufRef:i.ufRef||"",orcItemId:i.orcItemId||"",
         orcNivel1Id:i.orcNivel1Id||"",
+        ...(normalizarRateioEtapas(i.rateioEtapas).length?{rateioEtapas:normalizarRateioEtapas(i.rateioEtapas)}:{}),
         ...(i.budgetReferenceQuantity!=null?{budgetReferenceQuantity:Number(i.budgetReferenceQuantity)}:{}),
         observacao:i.observacao||""})):[],
       // Fornecedores contatados por WhatsApp para esta solicitacao - registrado

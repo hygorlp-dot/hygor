@@ -61,6 +61,13 @@ describe("pedido dividido entre etapas nos consumidores", () => {
     expect(depois[0].amountCents).toBe(100000);
   });
 
+  it("valor solicitado também é dividido pela solicitação", () => {
+    const data = { ...base(undefined), pedidos: [], solicitacoesCompra: [{ id: "s", obraId: "o-1", status: "enviada",
+      itens: [{ id: "si", quantidade: 100, precoRef: 10, unidadeRef: "KG", unidadeCompra: "KG", fatorConversao: 1, orcNivel1Id: "fund", rateioEtapas: dividido }] }] };
+    const r = calcControleCustosOrcamento(data, orcamento);
+    expect(Object.fromEntries(r.etapas.map(e => [e.id, e.solicitado]))).toEqual({ fund: 400, estr: 300, cob: 300 });
+  });
+
   it("controle de custos do orçamento divide comprometido e recebido", () => {
     const r = calcControleCustosOrcamento(base(dividido), orcamento);
     expect(Object.fromEntries(r.etapas.map(e => [e.id, [e.comprometido, e.recebido]]))).toEqual({ fund: [400, 40], estr: [300, 30], cob: [300, 30] });

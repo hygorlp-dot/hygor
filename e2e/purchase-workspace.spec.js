@@ -142,6 +142,45 @@ for(const width of [390,1440])for(const theme of ['marcell','noite']){
  });
 }
 
+// Como na Vobi, a divisão nasce na solicitação e o pedido gerado a herda.
+for(const width of [390,1440])for(const theme of ['marcell','noite']){
+ test(`Solicitação dividida entre etapas segue para o pedido em ${width} · ${theme}`,async({page},info)=>{
+  test.setTimeout(90000);
+  await page.setViewportSize({width,height:width===390?844:900});
+  await page.addInitScript(value=>localStorage.setItem('arcd-theme',value),theme);
+  const app=await enter(page,{prepare:state=>{state.solicitacoesCompra=[];state.orcamentos[0].etapas.push({id:"structure",nome:"ESTRUTURA",parentId:""},{id:"roof",nome:"COBERTURA",parentId:""});}});
+  await selectWork(page);
+  await page.getByRole('button',{name:'Nova solicitação',exact:true}).click();
+  const form=page.getByRole('dialog',{name:'Solicitar materiais para Compras'});
+  await form.getByLabel('Data necessária na obra *').fill('2026-10-31');
+  await form.getByRole('button',{name:'Entrada assistida'}).click();
+  await form.getByLabel('Texto do pedido ou print colado').fill('CIMENTO CP II; 10; UN');
+  await form.getByRole('button',{name:'Ler texto localmente'}).click();
+  await form.getByRole('button',{name:'Usar linhas no rascunho'}).click();
+  await form.getByLabel('Etapa principal do orçamento').selectOption('foundation');
+  await form.getByRole('button',{name:'Dividir entre etapas'}).click();
+  const divisao=form.getByRole('group',{name:'Divisão entre etapas'});
+  await expect(divisao.getByLabel('Etapa 2',{exact:true})).toBeFocused();
+  await divisao.getByLabel('Etapa 2',{exact:true}).selectOption('structure');
+  await divisao.getByLabel('Qtd. 2 (UN)').fill('3');
+  await expect(divisao.getByText(/FUNDAÇÕES \(principal\): 7 UN · 3 de 10 UN/)).toBeVisible();
+  await expect(form.getByText(/duplique o material/)).toHaveCount(0);
+  expect(await form.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  await page.screenshot({path:info.outputPath('solicitacao-divisao.png')});
+  const scan=await new AxeBuilder({page}).include('[role="dialog"]').analyze();
+  expect(scan.violations.filter(v=>['critical','serious'].includes(v.impact)).map(v=>v.id)).toEqual([]);
+  await form.getByRole('button',{name:'Formalizar e enviar para Compras'}).click();
+  await expect(form).toHaveCount(0);
+  const [request]=app.state().solicitacoesCompra;
+  expect(request.itens[0]).toMatchObject({orcNivel1Id:'foundation',quantidade:10,rateioEtapas:[{orcNivel1Id:'structure',qtd:3}]});
+  await page.locator(`[id="purchase-record-${request.id}"]`).getByRole('button',{name:/gerar pedido/i}).click();
+  const pedido=page.getByRole('dialog',{name:'Novo pedido'});
+  await expect(pedido.getByRole('group',{name:'Divisão entre etapas'}).getByLabel('Etapa 2',{exact:true})).toHaveValue('structure');
+  await expect(pedido.getByText(/FUNDAÇÕES \(principal\): 7 UN/)).toBeVisible();
+  expect(app.errors).toEqual([]);
+ });
+}
+
 // Pedido dividido entre etapas: o mesmo item (ex.: aço da obra toda) fica
 // numa linha só; a divisão é salva, reaberta e não muda o total do pedido.
 for(const width of [390,1440])for(const theme of ['marcell','noite']){

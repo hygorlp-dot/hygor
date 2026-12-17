@@ -57,6 +57,15 @@ describe("comandos transacionais de pedidos",()=>{
     expect(invalida([{orcNivel1Id:"terreo",qtd:1}],{orcNivel1Id:""})).toMatch(/etapa principal/);
   });
 
+  it("pedido sem divisão própria herda a da solicitação; com divisão vazia, respeita a escolha",()=>{
+    const data={...base(),orcamentos:[{id:"orc-1",obraId:"o-1",etapas:[{id:"fund"},{id:"terreo"}]}]};
+    data.solicitacoesCompra=[{...data.solicitacoesCompra[0],itens:[{id:"si",materialId:"m-1",quantidade:14,orcNivel1Id:"fund",rateioEtapas:[{orcNivel1Id:"terreo",qtd:4}]}]}];
+    const salvar=extra=>{const order=rawOrder();order.itens[0]={...order.itens[0],qtd:14,solicitacaoItemId:"si",...extra};
+      return applyPurchaseOrderCommand(data,command(PURCHASE_ORDER_COMMAND.PURCHASE_ORDER_SAVED,{order})).data.pedidos[0].itens[0];};
+    expect(salvar({})).toMatchObject({orcNivel1Id:"fund",rateioEtapas:[{orcNivel1Id:"terreo",qtd:4}]});
+    expect(salvar({rateioEtapas:[]})).not.toHaveProperty("rateioEtapas");
+  });
+
   it("não permite reduzir pedido abaixo do recebido ou do valor pago",()=>{
     const data=base();
     data.pedidos=[{...rawOrder(),version:2,itens:[{id:"i-1",materialId:"m-1",qtd:2,qtdRecebida:1,precoUnit:50}],

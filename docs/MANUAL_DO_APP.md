@@ -1039,10 +1039,11 @@ Tenha obra, descrição, unidade, quantidade e data necessária.
 2. Abra Solicitar e use Nova solicitação.
 3. Em Entrada assistida, cole a lista em texto ou use Abrir arquivo TXT e depois Ler texto localmente. Confira os vínculos em Revisar leitura local.
 4. Revise obra, data necessária, materiais, quantidades, unidades e etapa do orçamento; preencha os dados ausentes.
-5. Use Formalizar e enviar para Compras e aguarde a confirmação do servidor. Consulte Texto original da entrada assistida na solicitação.
-6. Confira Unidade de compra e o conteúdo de cada embalagem na unidade de referência. Use a embalagem ou o certificado do fornecedor: descrição, bitola e comprimento não definem o fator automaticamente. Ao trocar unidade ou comprimento, confira e informe o fator novamente.
-7. Os botões Cancelar e Formalizar e enviar para Compras ficam no rodapé enquanto você percorre os campos. Se a solicitação tiver dados inválidos, confira o primeiro campo destacado. Ao sair com alterações, use Continuar editando para voltar ao formulário.
-8. Em Solicitar, selecione Todas as obras. Abra Negociação entre obras quando houver solicitações recentes do mesmo insumo vinculado. Confira as quantidades na unidade do cadastro. Use Abrir cotação para revisar a proposta ou Preparar cotação para usar os dados da solicitação. Para comparar valores, confirme as propostas completas de um mesmo fornecedor. Confira a alçada no total de cada cotação. Cada obra confirma seu pedido, recebe e registra sua nota no fluxo habitual.
+5. Se o material serve a várias etapas, use Dividir entre etapas no item; o pedido herda a divisão.
+6. Use Formalizar e enviar para Compras e aguarde a confirmação do servidor. Consulte Texto original da entrada assistida na solicitação.
+7. Confira Unidade de compra e o conteúdo de cada embalagem na unidade de referência. Use a embalagem ou o certificado do fornecedor: descrição, bitola e comprimento não definem o fator automaticamente. Ao trocar unidade ou comprimento, confira e informe o fator novamente.
+8. Os botões Cancelar e Formalizar e enviar para Compras ficam no rodapé enquanto você percorre os campos. Se a solicitação tiver dados inválidos, confira o primeiro campo destacado. Ao sair com alterações, use Continuar editando para voltar ao formulário.
+9. Em Solicitar, selecione Todas as obras. Abra Negociação entre obras quando houver solicitações recentes do mesmo insumo vinculado. Confira as quantidades na unidade do cadastro. Use Abrir cotação para revisar a proposta ou Preparar cotação para usar os dados da solicitação. Para comparar valores, confirme as propostas completas de um mesmo fornecedor. Confira a alçada no total de cada cotação. Cada obra confirma seu pedido, recebe e registra sua nota no fluxo habitual.
 
 ### Como conferir se deu certo
 
