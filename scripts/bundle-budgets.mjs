@@ -75,6 +75,9 @@
 // +3,6 KB gzip medidos (2,5 KB JS + 0,8 KB CSS). Teto +4 KiB.
 // Conferência RH e escala de 44h: margem adicional de 4 KiB para o novo fluxo.
 // Limites individuais preservados; validar o total após juntar a main.
+// 02/11/2026: indicadores contábeis, importação/conferência e ajuda/manual.
+// Medido: 1.880.503 bytes gzip (+13.020 sobre o último build SPI local).
+// Teto total 1825 para 1838 KiB; limites individuais e mídia preservados.
 export const BUNDLE_BUDGETS = Object.freeze({
   // 31/10/2026: versão consolidada com leitor PDF carregado sob demanda,
   // financeiro operacional e projetos de engenharia. Medição de produção:
@@ -82,7 +85,23 @@ export const BUNDLE_BUDGETS = Object.freeze({
   // limites individuais e de mídia permanecem preservados.
   // 31/10/2026: ExcelJS modular e dependências compartilhadas permitem
   // restabelecer o teto anterior à consolidação (build: 1.767.928 bytes).
-  totalGzipBytes: 1_748 * 1024,
+  // 02/11/2026: previsões gerenciais e relatório executivo, carregados sob
+  // demanda, com produção diária integrada. Base publicada: 1.789.935 bytes;
+  // entrega consolidada: 1.844.955 bytes gzip (+55.020). Acréscimo de 56 KiB
+  // somente no total, sem alterar limites individuais, entrada ou mídia.
+  // 02/11/2026: resumo CEO e composição MARCELL compartilhada; medição
+  // consolidada 1.847.780 bytes, +484 sobre o teto. Total +1 KiB;
+  // limites por chunk, entrada e mídia preservados.
+  // 02/11/2026: inadimplência, compromissos e variação de custo: 1.851.568
+  // bytes gzip (+3.788 sobre a publicação anterior). Total +4 KiB;
+  // limites individuais, de entrada e de mídia preservados.
+  // 02/11/2026: indicadores de prazo integrados, ajuda e exportações:
+  // 1.856.583 bytes gzip (+5.015 sobre a publicação financeira). Total +5 KiB;
+  // limites individuais, entrada e mídia permanecem iguais.
+  // 02/11/2026: propostas e versões aprovadas do planejamento, SPI rastreável,
+  // tabela MARCELL e ajuda: 1.867.483 bytes gzip (+10.900 sobre a entrega de prazo).
+  // Total +11 KiB; limites individuais, entrada, mídia e baseline visual iguais.
+  totalGzipBytes: 1_838 * 1024,
   genericJavaScriptGzipBytes: 200 * 1024,
   staticMediaTotalBytes: 4 * 1024 * 1024,
   genericStaticMediaBytes: 1 * 1024 * 1024,

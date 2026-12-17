@@ -6,5 +6,6 @@ textarea[data-mrc-control]{min-height:var(--arcd-textarea-min-height,6rem);resiz
 [data-mrc-control][aria-invalid=true]{border-color:var(--arcd-danger-text);background:var(--arcd-danger-surface)}
 [data-mrc-control]:disabled{background:var(--arcd-surface-muted);color:var(--arcd-text-muted);cursor:not-allowed}
 [data-mrc-control][readonly]{background:var(--arcd-surface-page)}
+input[data-mrc-control],select[data-mrc-control]{block-size:var(--arcd-control-height,40px)}
 [data-theme] :is(input,select,textarea)[data-mrc-control]{font-size:var(--arcd-type-control)!important}
 @media(max-width:767px){[data-theme] :is(input,select)[data-mrc-control]{min-height:var(--arcd-touch-target,2.75rem)}[data-theme] :is(input,select,textarea)[data-mrc-control]{font-size:var(--arcd-type-control-touch)!important}}

@@ -77,3 +77,15 @@ Detalhes funcionais e evidências em `docs/ATALHOS-RH-20261101.md`.
 Na Gestão do ponto, o nome usa RecordAction como acesso ao cadastro, sem a moldura de um comando. A linha não repete Ficha ou Limpar; correções continuam nas células do dia. O cabeçalho do cadastro apresenta vínculo, último dia e motivo antes dos demais campos. Os comandos e indicadores continuam usando a base compartilhada.
 
 A espera inicial usa a marca existente e o Spinner comum, com tokens do tema. Só aparece após 200 ms; não representa uma falha de login nem dispensa o download do aplicativo em uma conexão lenta. Detalhes e evidências em `docs/PONTO-CADASTRO-DESLIGAMENTO-20261101.md`.
+
+## Menu lateral ajustável
+
+O shell compartilhado usa `SidebarResize` e `useSidebarWidth`. Largura expandida de 208 a 360 px, inicial de 224 px, persistida neste navegador. Arrastar, setas, Home/End e Enter (restaurar) têm o mesmo resultado em todos os módulos. O modo compacto conserva a preferência; celular e tablet mantêm a navegação existente. Não definir larguras próprias por módulo.
+
+## Alinhamento de filtros e tabelas — 02/11/2026
+
+`FilterBar` mantém `align="end"` por padrão. Grupos cujos campos têm descrições de alturas diferentes podem usar `align="start"`, como o contexto das previsões e o recorte do relatório executivo. A escolha é declarada no componente por `data-align`; a receita compartilhada transmite `--arcd-filter-align` para `module-standard.css`, com retorno a `end` quando não informado. Não corrigir a posição de um campo com margens ou deslocamentos locais.
+
+Input e Select compartilham a altura de densidade `--arcd-control-height` em `control-contract.css`, incluindo `block-size` para igualar campos nativos de data e seleção. A altura mínima de toque continua em `--arcd-touch-target`; Textarea conserva sua própria altura mínima. Os seletores compartilhados do Financeiro usam essa receita central, sem outra receita de campo no relatório.
+
+Nas tabelas executivas, cabeçalhos e células textuais recebem a mesma indicação de alinhamento inicial e permitem quebra; valores numéricos mantêm alinhamento à direita e algarismos tabulares. Esta é uma aplicação do sistema vigente: não altera paleta, tipografia, escala de densidade nem baseline do verificador. `DESIGN.md` e `.impeccable/design.json` foram consultados e preservados; diferenças históricas desses registros não foram incorporadas como regras novas.

@@ -1,0 +1,9 @@
+
+ RUN  v4.1.12 C:/dev/releases/previsoes-gerenciais-local-20261101
+
+
+ Test Files  11 passed (11)
+      Tests  93 passed (93)
+   Start at  21:51:16
+   Duration  6.15s (transform 6.24s, setup 333ms, import 11.30s, tests 1.09s, environment 23.03s)
+

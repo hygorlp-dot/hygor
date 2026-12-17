@@ -1,0 +1,2 @@
+import {defineConfig} from '@playwright/test';
+export default defineConfig({testDir:'./e2e',testMatch:/management-forecasts\.spec\.js/,outputDir:'artifacts/previsoes/e2e',workers:1,timeout:90000,use:{baseURL:'http://127.0.0.1:4221',screenshot:'only-on-failure',actionTimeout:10000},webServer:{command:'node scripts/management-forecasts-preview.mjs',env:{MARCELL_FORECAST_PORT:'4221'},url:'http://127.0.0.1:4221',reuseExistingServer:false,timeout:120000}});

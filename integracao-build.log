@@ -1,0 +1,122 @@
+vite v8.3.5 building client environment for production...
+transforming...
+[plugin rolldown:vite-resolve] Module "fs" has been externalized for browser compatibility, imported by "C:/dev/repositorio-mrc/node_modules/exceljs/lib/csv/csv.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "fs" has been externalized for browser compatibility, imported by "C:/dev/repositorio-mrc/node_modules/exceljs/lib/xlsx/xlsx.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "fs" has been externalized for browser compatibility, imported by "C:/dev/repositorio-mrc/node_modules/exceljs/lib/utils/utils.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+✓ 3362 modules transformed.
+rendering chunks...
+computing gzip size...
+artifacts/integracao/build/index.html                                       1.32 kB │ gzip:   0.58 kB
+artifacts/integracao/build/assets/orse-parser.worker-DpWkLuF4.js            3.09 kB
+artifacts/integracao/build/assets/pdf.worker.min-yatZIOMy.mjs           1,375.83 kB
+artifacts/integracao/build/assets/ImportarDoREP-M-Pu24wr.css                0.92 kB │ gzip:   0.42 kB
+artifacts/integracao/build/assets/AssistedReviewQueue-B8w39rVY.css          1.38 kB │ gzip:   0.52 kB
+artifacts/integracao/build/assets/OperationalPilot-DQHRlZK3.css             1.67 kB │ gzip:   0.56 kB
+artifacts/integracao/build/assets/EquipeView-DOBQJ35a.css                   1.71 kB │ gzip:   0.61 kB
+artifacts/integracao/build/assets/FolhaView-Cv1sX_s_.css                    1.79 kB │ gzip:   0.60 kB
+artifacts/integracao/build/assets/conferencia-batidas-WckjTqeL.css          1.86 kB │ gzip:   0.59 kB
+artifacts/integracao/build/assets/supplier-quote-BfY2DiQH.css               1.88 kB │ gzip:   0.54 kB
+artifacts/integracao/build/assets/EquipeObrasTV-C2fcKIJI.css                1.95 kB │ gzip:   0.74 kB
+artifacts/integracao/build/assets/LegacyMobileNavigation-Bu58Uv5t.css       4.03 kB │ gzip:   1.07 kB
+artifacts/integracao/build/assets/EquipeObrasView-CxVII8iU.css              4.53 kB │ gzip:   1.11 kB
+artifacts/integracao/build/assets/ArquivosView-Cyufc3f6.css                 6.44 kB │ gzip:   1.41 kB
+artifacts/integracao/build/assets/reconciliation-review-CfFsqJ4r.css        8.94 kB │ gzip:   1.75 kB
+artifacts/integracao/build/assets/projetos-YnVnjZKF.css                    11.26 kB │ gzip:   2.22 kB
+artifacts/integracao/build/assets/RealEstateCommercial-CeZSxaw7.css        11.55 kB │ gzip:   2.49 kB
+artifacts/integracao/build/assets/EquipamentosView-CUp8Biko.css            12.74 kB │ gzip:   2.58 kB
+artifacts/integracao/build/assets/ClientPortalApp-B0m-pqaj.css             12.78 kB │ gzip:   2.88 kB
+artifacts/integracao/build/assets/EquipmentBillingReports-U1eZwI3B.css     15.59 kB │ gzip:   2.92 kB
+artifacts/integracao/build/assets/PontoEletronicoView-oeOgTXCT.css         22.64 kB │ gzip:   4.17 kB
+artifacts/integracao/build/assets/OrcamentoView-Ce6f0TnF.css               41.63 kB │ gzip:   7.04 kB
+artifacts/integracao/build/assets/ComprasView-Ce7wnSfu.css                 42.19 kB │ gzip:   6.24 kB
+artifacts/integracao/build/assets/LegacyApp-C8q1qpC7.css                   91.97 kB │ gzip:  12.98 kB
+artifacts/integracao/build/assets/interface-BEgtq72B.css                   96.75 kB │ gzip:  15.24 kB
+artifacts/integracao/build/assets/index-DY5312pZ.css                      289.21 kB │ gzip:  47.39 kB
+artifacts/integracao/build/assets/Pur-BxEeHm0s.js                           0.05 kB │ gzip:   0.07 kB
+artifacts/integracao/build/assets/com-D_Kr1vs5.js                           0.23 kB │ gzip:   0.20 kB │ map:     1.32 kB
+artifacts/integracao/build/assets/ler-DOLbQomH.js                           0.46 kB │ gzip:   0.35 kB │ map:     2.97 kB
+artifacts/integracao/build/assets/Log-D2yA0OAw.js                           0.55 kB │ gzip:   0.37 kB │ map:     1.11 kB
+artifacts/integracao/build/assets/Mob-YYGerjSW.js                           0.59 kB │ gzip:   0.38 kB │ map:     1.64 kB
+artifacts/integracao/build/assets/con-DUnX8ooi.js                           0.60 kB │ gzip:   0.42 kB │ map:     2.50 kB
+artifacts/integracao/build/assets/com-G5qIG7W1.js                           0.61 kB │ gzip:   0.29 kB │ map:    18.25 kB
+artifacts/integracao/build/assets/ref-CUp_ffhV.js                           0.74 kB │ gzip:   0.40 kB │ map:     2.44 kB
+artifacts/integracao/build/assets/r-BWaJ3C7D.js                             0.91 kB │ gzip:   0.51 kB
+artifacts/integracao/build/assets/sin-2HNwdAQm.js                           0.98 kB │ gzip:   0.60 kB │ map:     3.70 kB
+artifacts/integracao/build/assets/Dre-C2bzViPi.js                           1.07 kB │ gzip:   0.60 kB │ map:     3.03 kB
+artifacts/integracao/build/assets/pro-BGh4LP7e.js                           1.15 kB │ gzip:   0.66 kB │ map:     3.52 kB
+artifacts/integracao/build/assets/ors-CiYwrPlP.js                           1.25 kB │ gzip:   0.73 kB │ map:     5.30 kB
+artifacts/integracao/build/assets/Dre-l1J-mmhb.js                           1.29 kB │ gzip:   0.62 kB │ map:     3.34 kB
+artifacts/integracao/build/assets/Dre-CC7Uuohf.js                           1.32 kB │ gzip:   0.65 kB │ map:     3.52 kB
+artifacts/integracao/build/assets/Dre-BMwL2yR2.js                           1.35 kB │ gzip:   0.65 kB │ map:     3.54 kB
+artifacts/integracao/build/assets/Pro-DAql1ixh.js                           1.83 kB │ gzip:   0.95 kB │ map:     4.69 kB
+artifacts/integracao/build/assets/Pdf-Bq0oYH15.js                           1.86 kB │ gzip:   0.97 kB │ map:     5.60 kB
+artifacts/integracao/build/assets/Rec-DtWQYpjo.js                           2.00 kB │ gzip:   1.02 kB │ map:     2.99 kB
+artifacts/integracao/build/assets/tre-Ci4sJBtt.js                           2.20 kB │ gzip:   1.03 kB │ map:     8.58 kB
+artifacts/integracao/build/assets/Rel-2ITICX9P.js                           2.44 kB │ gzip:   1.05 kB │ map:     6.24 kB
+artifacts/integracao/build/assets/Fin-C34g9sdT.js                           2.46 kB │ gzip:   0.88 kB │ map:     6.48 kB
+artifacts/integracao/build/assets/Leg-CTIj3c1y.js                           2.52 kB │ gzip:   1.18 kB │ map:     6.81 kB
+artifacts/integracao/build/assets/Pdf-DUZq_qtE.js                           2.91 kB │ gzip:   1.46 kB │ map:     8.05 kB
+artifacts/integracao/build/assets/spr-Bkr7iFZH.js                           2.97 kB │ gzip:   1.51 kB │ map:    10.92 kB
+artifacts/integracao/build/assets/pur-BKQjhnsN.js                           3.12 kB │ gzip:   1.50 kB │ map:     7.95 kB
+artifacts/integracao/build/assets/rev-CMpBANbc.js                           3.73 kB │ gzip:   1.71 kB │ map:    11.05 kB
+artifacts/integracao/build/assets/Ind-BhAmF_Es.js                           3.82 kB │ gzip:   1.60 kB │ map:    11.92 kB
+artifacts/integracao/build/assets/Apr-D8YZ0-X8.js                           3.89 kB │ gzip:   1.77 kB │ map:    10.63 kB
+artifacts/integracao/build/assets/Equ-CxBV7PUL.js                           4.19 kB │ gzip:   1.73 kB │ map:    12.97 kB
+artifacts/integracao/build/assets/Sup-BiQ7TYLB.js                           4.46 kB │ gzip:   2.00 kB │ map:     9.99 kB
+artifacts/integracao/build/assets/Imp-Bdsm2xRx.js                           4.58 kB │ gzip:   1.96 kB │ map:    11.46 kB
+artifacts/integracao/build/assets/Rec-D2BvoQY8.js                           4.94 kB │ gzip:   1.85 kB │ map:    11.15 kB
+artifacts/integracao/build/assets/reg-BzaWF953.js                           6.07 kB │ gzip:   2.36 kB │ map:    20.18 kB
+artifacts/integracao/build/assets/Hel-CGiCMTMx.js                           6.17 kB │ gzip:   2.19 kB │ map:    13.35 kB
+artifacts/integracao/build/assets/Cub-D-NkKH40.js                           6.23 kB │ gzip:   2.70 kB │ map:    17.18 kB
+artifacts/integracao/build/assets/Sup-BRSZbGv4.js                           6.57 kB │ gzip:   2.43 kB │ map:    15.26 kB
+artifacts/integracao/build/assets/ide-BwdhyvcG.js                           6.90 kB │ gzip:   5.19 kB │ map:     7.32 kB
+artifacts/integracao/build/assets/Ass-CyAx_jjs.js                           8.69 kB │ gzip:   3.25 kB │ map:    20.69 kB
+artifacts/integracao/build/assets/Sup-C0-FLSQF.js                           8.79 kB │ gzip:   3.24 kB │ map:    26.15 kB
+artifacts/integracao/build/assets/sinapi-parser.worker-DShIiKRR.js          9.49 kB │ gzip:   3.56 kB │ map:    33.46 kB
+artifacts/integracao/build/assets/Ope-BycsFf6H.js                           9.68 kB │ gzip:   3.95 kB │ map:    20.64 kB
+artifacts/integracao/build/assets/index-aPVrvFj0.js                        10.41 kB │ gzip:   4.42 kB │ map:    30.21 kB
+artifacts/integracao/build/assets/Equ-DojrOzYS.js                          11.13 kB │ gzip:   4.00 kB │ map:    49.03 kB
+artifacts/integracao/build/assets/com-CuoQqh2T.js                          12.05 kB │ gzip:   4.64 kB │ map:    38.49 kB
+artifacts/integracao/build/assets/emp-CY5zyLrP.js                          15.61 kB │ gzip:   6.55 kB │ map:    54.73 kB
+artifacts/integracao/build/assets/leg-Dlw0W8Rj.js                          16.72 kB │ gzip:   5.96 kB │ map:    70.15 kB
+artifacts/integracao/build/assets/Mar-BMpJBcJD.js                          17.91 kB │ gzip:   5.41 kB │ map:    39.39 kB
+artifacts/integracao/build/assets/Leg-B87cfpqe.js                          19.80 kB │ gzip:   6.90 kB │ map:    53.79 kB
+artifacts/integracao/build/assets/ope-_ZXrBJRE.js                          20.24 kB │ gzip:   7.88 kB │ map:   255.82 kB
+artifacts/integracao/build/assets/Res-Bm8XTV8V.js                          25.38 kB │ gzip:   7.18 kB │ map:    54.93 kB
+artifacts/integracao/build/assets/Est-pUTvQ7yj.js                          26.92 kB │ gzip:   7.96 kB │ map:    72.74 kB
+artifacts/integracao/build/assets/Lic-DFYB2EGt.js                          27.38 kB │ gzip:   7.40 kB │ map:    58.01 kB
+artifacts/integracao/build/assets/ClientPortalApp-CZytvhjo.js              29.03 kB │ gzip:   7.10 kB │ map:    82.57 kB
+artifacts/integracao/build/assets/Pat-BAyHYetv.js                          32.59 kB │ gzip:  10.69 kB │ map:    74.77 kB
+artifacts/integracao/build/assets/For-BGRh_0jU.js                          32.63 kB │ gzip:  10.01 kB │ map:    68.50 kB
+artifacts/integracao/build/assets/Med-Bofg_wlz.js                          36.16 kB │ gzip:   8.87 kB │ map:   100.63 kB
+artifacts/integracao/build/assets/Arq-9GILZ-hW.js                          36.81 kB │ gzip:  11.88 kB │ map:    92.18 kB
+artifacts/integracao/build/assets/Equ-CW8vEox4.js                          37.54 kB │ gzip:  10.04 kB │ map:    93.10 kB
+artifacts/integracao/build/assets/Pro-Bsw4xNMQ.js                          37.65 kB │ gzip:  10.68 kB │ map:   101.96 kB
+artifacts/integracao/build/assets/Rea-Xjln07CX.js                          38.37 kB │ gzip:   8.46 kB │ map:   102.57 kB
+artifacts/integracao/build/assets/Cen-Ua_oNioW.js                          45.16 kB │ gzip:  12.57 kB │ map:   124.32 kB
+artifacts/integracao/build/assets/Equ-f4HBcI2j.js                          61.26 kB │ gzip:  14.95 kB │ map:   156.90 kB
+artifacts/integracao/build/assets/Dia-BKGxld2S.js                          70.36 kB │ gzip:  19.27 kB │ map:   172.26 kB
+artifacts/integracao/build/assets/Con-DEOAoyVj.js                          73.66 kB │ gzip:  20.77 kB │ map:   170.81 kB
+artifacts/integracao/build/assets/Pon-CXS1vMpf.js                          79.75 kB │ gzip:  23.74 kB │ map:   213.85 kB
+artifacts/integracao/build/assets/Ter-BSckwvYv.js                          95.70 kB │ gzip:  22.47 kB │ map:   255.66 kB
+artifacts/integracao/build/assets/Com-BE2vtE6B.js                         114.17 kB │ gzip:  27.29 kB │ map:   289.65 kB
+artifacts/integracao/build/assets/Con-wd8TD47A.js                         128.57 kB │ gzip:  32.77 kB │ map:   320.45 kB
+artifacts/integracao/build/assets/Pla-DdHVSPzb.js                         140.24 kB │ gzip:  33.45 kB │ map:   355.58 kB
+artifacts/integracao/build/assets/Fol-2CnSd4F1.js                         140.73 kB │ gzip:  41.79 kB │ map:   343.08 kB
+artifacts/integracao/build/assets/mar-BPb30kII.js                         157.57 kB │ gzip: 114.25 kB │ map:   171.70 kB
+artifacts/integracao/build/assets/Equ-XXa8cyee.js                         170.48 kB │ gzip:  43.51 kB │ map:   458.48 kB
+artifacts/integracao/build/assets/Com-D75czve9.js                         301.95 kB │ gzip:  72.46 kB │ map:   696.99 kB
+artifacts/integracao/build/assets/pdf.worker.min-_1u8fTuV.js              328.21 kB │ gzip:  96.70 kB │ map: 1,115.20 kB
+artifacts/integracao/build/assets/fin-BVTvOkAT.js                         352.31 kB │ gzip: 116.88 kB │ map: 1,344.36 kB
+artifacts/integracao/build/assets/spreadsheet-tools-BcNU2RxP.js           373.88 kB │ gzip: 102.18 kB │ map: 1,419.45 kB
+artifacts/integracao/build/assets/int-DFqwI1Y_.js                         374.04 kB │ gzip: 117.39 kB │ map: 1,335.54 kB
+artifacts/integracao/build/assets/Orc-BRNMkvcl.js                         421.18 kB │ gzip: 108.54 kB │ map: 1,115.99 kB
+artifacts/integracao/build/assets/charts-CjtVZWfu.js                      435.94 kB │ gzip: 111.58 kB │ map: 1,920.20 kB
+artifacts/integracao/build/assets/LegacyApp-DhVlJ1zi.js                 1,387.13 kB │ gzip: 373.00 kB │ map: 3,264.43 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 650 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 2.92s

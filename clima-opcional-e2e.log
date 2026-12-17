@@ -1,0 +1,15 @@
+[WebServer] (node:84976) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 6 tests using 1 worker
+
+(node:21120) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 e2e\daily-production.spec.js:7:31 › previsão automática sem repetir formulário em 1440px (4.8s)
+  ok 2 e2e\daily-production.spec.js:7:31 › previsão automática sem repetir formulário em 390px (1.8s)
+  ok 3 e2e\daily-production.spec.js:21:31 › engenheiro levanta o dia uma vez e a previsão reaproveita o diário concluído em 1440px (3.5s)
+  ok 4 e2e\daily-production.spec.js:21:31 › engenheiro levanta o dia uma vez e a previsão reaproveita o diário concluído em 390px (3.3s)
+  ok 5 e2e\daily-production.spec.js:36:31 › consulta e PDF preservam divisão registrada e ausência histórica em 1440px (3.3s)
+  ok 6 e2e\daily-production.spec.js:36:31 › consulta e PDF preservam divisão registrada e ausência histórica em 390px (3.1s)
+
+  6 passed (25.0s)

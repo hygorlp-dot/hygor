@@ -22,6 +22,7 @@ describe("fluxo de conclusão do Diário de Obra",()=>{
     const report=completeReport();report.clima.tarde="";
     expect(fieldReportCompletion(report).pending.map(item=>item.id)).toEqual(["clima"]);
   });
+  it("permite concluir sem clima noturno e mantém manhã e tarde obrigatórias",()=>{const report=completeReport();report.clima.noite="";expect(fieldReportCompletion(report).complete).toBe(true);report.clima.manha="";expect(fieldReportCompletion(report).pending.map(item=>item.id)).toContain("clima");});
   it("considera concluído e cancelado como somente leitura",()=>{
     expect(fieldReportIsReadOnly({status:"concluido"})).toBe(true);
     expect(fieldReportIsReadOnly({status:"cancelado"})).toBe(true);

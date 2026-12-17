@@ -1,0 +1,12 @@
+[WebServer] (node:85928) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 3 tests using 1 worker
+
+(node:89512) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 e2e\executive-report.spec.js:10:36 › diretoria: gastos, previsão, CSV, apresentação e ajuda em 1440px (8.0s)
+  ok 2 e2e\executive-report.spec.js:10:36 › diretoria: gastos, previsão, CSV, apresentação e ajuda em 390px (3.0s)
+  ok 3 e2e\executive-report.spec.js:10:36 › diretoria: gastos, previsão, CSV, apresentação e ajuda em 1700px (3.6s)
+
+  3 passed (18.9s)

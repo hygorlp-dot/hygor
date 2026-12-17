@@ -1,0 +1,4 @@
+
+> arcd-ponto-pro@2.0.0 typecheck
+> tsc --noEmit -p tsconfig.quality.json
+

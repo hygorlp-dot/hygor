@@ -1,0 +1,74 @@
+[
+  {
+    "antipattern": "design-system-color",
+    "name": "Color outside DESIGN.md",
+    "description": "A literal color is outside the DESIGN.md palette and sidecar tonal ramps. This may be legitimate, but it should be an intentional design-system addition rather than drift.",
+    "severity": "advisory",
+    "category": "quality",
+    "file": "C:\\dev\\releases\\previsoes-gerenciais-local-20261101\\src\\domains\\obras\\components\\DiarioObraView.jsx",
+    "line": 212,
+    "snippet": "Undocumented color #222 is outside DESIGN.md colors",
+    "advisory": true,
+    "ignoreValue": "#222"
+  },
+  {
+    "antipattern": "design-system-color",
+    "name": "Color outside DESIGN.md",
+    "description": "A literal color is outside the DESIGN.md palette and sidecar tonal ramps. This may be legitimate, but it should be an intentional design-system addition rather than drift.",
+    "severity": "advisory",
+    "category": "quality",
+    "file": "C:\\dev\\releases\\previsoes-gerenciais-local-20261101\\src\\domains\\obras\\components\\DiarioObraView.jsx",
+    "line": 212,
+    "snippet": "Undocumented color #a2191f is outside DESIGN.md colors",
+    "advisory": true,
+    "ignoreValue": "#a2191f"
+  },
+  {
+    "antipattern": "design-system-color",
+    "name": "Color outside DESIGN.md",
+    "description": "A literal color is outside the DESIGN.md palette and sidecar tonal ramps. This may be legitimate, but it should be an intentional design-system addition rather than drift.",
+    "severity": "advisory",
+    "category": "quality",
+    "file": "C:\\dev\\releases\\previsoes-gerenciais-local-20261101\\src\\domains\\obras\\components\\DiarioObraView.jsx",
+    "line": 212,
+    "snippet": "Undocumented color #d4a91e is outside DESIGN.md colors",
+    "advisory": true,
+    "ignoreValue": "#d4a91e"
+  },
+  {
+    "antipattern": "design-system-color",
+    "name": "Color outside DESIGN.md",
+    "description": "A literal color is outside the DESIGN.md palette and sidecar tonal ramps. This may be legitimate, but it should be an intentional design-system addition rather than drift.",
+    "severity": "advisory",
+    "category": "quality",
+    "file": "C:\\dev\\releases\\previsoes-gerenciais-local-20261101\\src\\domains\\obras\\components\\DiarioObraView.jsx",
+    "line": 212,
+    "snippet": "Undocumented color #f3f7ff is outside DESIGN.md colors",
+    "advisory": true,
+    "ignoreValue": "#f3f7ff"
+  },
+  {
+    "antipattern": "design-system-color",
+    "name": "Color outside DESIGN.md",
+    "description": "A literal color is outside the DESIGN.md palette and sidecar tonal ramps. This may be legitimate, but it should be an intentional design-system addition rather than drift.",
+    "severity": "advisory",
+    "category": "quality",
+    "file": "C:\\dev\\releases\\previsoes-gerenciais-local-20261101\\src\\domains\\obras\\components\\DiarioObraView.jsx",
+    "line": 212,
+    "snippet": "Undocumented color #1565c0 is outside DESIGN.md colors",
+    "advisory": true,
+    "ignoreValue": "#1565c0"
+  },
+  {
+    "antipattern": "design-system-font-size",
+    "name": "Font size outside DESIGN.md",
+    "description": "A literal font-size is off the type ramp documented in DESIGN.md typography. Use a documented size step or update the design system if the new step is intentional.",
+    "severity": "advisory",
+    "category": "quality",
+    "file": "C:\\dev\\releases\\previsoes-gerenciais-local-20261101\\src\\domains\\obras\\components\\DiarioObraView.jsx",
+    "line": 212,
+    "snippet": "font-size: 10px is off the DESIGN.md type ramp",
+    "advisory": true,
+    "ignoreValue": "10px"
+  }
+]

@@ -1,0 +1,123 @@
+vite v8.3.5 building client environment for production...
+transforming...
+[plugin rolldown:vite-resolve] Module "fs" has been externalized for browser compatibility, imported by "C:/dev/repositorio-mrc/node_modules/exceljs/lib/csv/csv.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "fs" has been externalized for browser compatibility, imported by "C:/dev/repositorio-mrc/node_modules/exceljs/lib/xlsx/xlsx.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "fs" has been externalized for browser compatibility, imported by "C:/dev/repositorio-mrc/node_modules/exceljs/lib/utils/utils.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+✓ 3364 modules transformed.
+rendering chunks...
+computing gzip size...
+artifacts/indicadores/build/index.html                                       1.32 kB │ gzip:   0.58 kB
+artifacts/indicadores/build/assets/orse-parser.worker-DpWkLuF4.js            3.09 kB
+artifacts/indicadores/build/assets/pdf.worker.min-yatZIOMy.mjs           1,375.83 kB
+artifacts/indicadores/build/assets/ImportarDoREP-M-Pu24wr.css                0.92 kB │ gzip:   0.42 kB
+artifacts/indicadores/build/assets/AssistedReviewQueue-B8w39rVY.css          1.38 kB │ gzip:   0.52 kB
+artifacts/indicadores/build/assets/OperationalPilot-DQHRlZK3.css             1.67 kB │ gzip:   0.56 kB
+artifacts/indicadores/build/assets/EquipeView-DOBQJ35a.css                   1.71 kB │ gzip:   0.61 kB
+artifacts/indicadores/build/assets/FolhaView-Cv1sX_s_.css                    1.79 kB │ gzip:   0.60 kB
+artifacts/indicadores/build/assets/conferencia-batidas-WckjTqeL.css          1.86 kB │ gzip:   0.59 kB
+artifacts/indicadores/build/assets/supplier-quote-BfY2DiQH.css               1.88 kB │ gzip:   0.54 kB
+artifacts/indicadores/build/assets/EquipeObrasTV-C2fcKIJI.css                1.95 kB │ gzip:   0.74 kB
+artifacts/indicadores/build/assets/LegacyMobileNavigation-Bu58Uv5t.css       4.03 kB │ gzip:   1.07 kB
+artifacts/indicadores/build/assets/EquipeObrasView-CxVII8iU.css              4.53 kB │ gzip:   1.11 kB
+artifacts/indicadores/build/assets/ArquivosView-Cyufc3f6.css                 6.44 kB │ gzip:   1.41 kB
+artifacts/indicadores/build/assets/reconciliation-review-CfFsqJ4r.css        8.94 kB │ gzip:   1.75 kB
+artifacts/indicadores/build/assets/projetos-YnVnjZKF.css                    11.26 kB │ gzip:   2.22 kB
+artifacts/indicadores/build/assets/RealEstateCommercial-CeZSxaw7.css        11.55 kB │ gzip:   2.49 kB
+artifacts/indicadores/build/assets/EquipamentosView-CUp8Biko.css            12.74 kB │ gzip:   2.58 kB
+artifacts/indicadores/build/assets/ClientPortalApp-B0m-pqaj.css             12.78 kB │ gzip:   2.88 kB
+artifacts/indicadores/build/assets/EquipmentBillingReports-U1eZwI3B.css     15.59 kB │ gzip:   2.92 kB
+artifacts/indicadores/build/assets/PontoEletronicoView-oeOgTXCT.css         22.64 kB │ gzip:   4.17 kB
+artifacts/indicadores/build/assets/OrcamentoView-Ce6f0TnF.css               41.63 kB │ gzip:   7.04 kB
+artifacts/indicadores/build/assets/ComprasView-Ce7wnSfu.css                 42.19 kB │ gzip:   6.24 kB
+artifacts/indicadores/build/assets/LegacyApp-C8q1qpC7.css                   91.97 kB │ gzip:  12.98 kB
+artifacts/indicadores/build/assets/interface-BEgtq72B.css                   96.75 kB │ gzip:  15.24 kB
+artifacts/indicadores/build/assets/index-DY5312pZ.css                      289.21 kB │ gzip:  47.39 kB
+artifacts/indicadores/build/assets/Pur-DNrmXBz-.js                           0.05 kB │ gzip:   0.07 kB
+artifacts/indicadores/build/assets/com-D4Cj-LXp.js                           0.23 kB │ gzip:   0.20 kB │ map:     1.32 kB
+artifacts/indicadores/build/assets/ler-DOLbQomH.js                           0.46 kB │ gzip:   0.35 kB │ map:     2.97 kB
+artifacts/indicadores/build/assets/Log-D34j1IT6.js                           0.55 kB │ gzip:   0.37 kB │ map:     1.11 kB
+artifacts/indicadores/build/assets/Mob-Dx33Taho.js                           0.59 kB │ gzip:   0.38 kB │ map:     1.64 kB
+artifacts/indicadores/build/assets/con-GF65jEBt.js                           0.60 kB │ gzip:   0.42 kB │ map:     2.50 kB
+artifacts/indicadores/build/assets/com-G5qIG7W1.js                           0.61 kB │ gzip:   0.29 kB │ map:    18.25 kB
+artifacts/indicadores/build/assets/ref-CUp_ffhV.js                           0.74 kB │ gzip:   0.40 kB │ map:     2.44 kB
+artifacts/indicadores/build/assets/r-BWaJ3C7D.js                             0.91 kB │ gzip:   0.51 kB
+artifacts/indicadores/build/assets/sin-2HNwdAQm.js                           0.98 kB │ gzip:   0.60 kB │ map:     3.70 kB
+artifacts/indicadores/build/assets/Dre-BqzNdwjU.js                           1.07 kB │ gzip:   0.60 kB │ map:     3.03 kB
+artifacts/indicadores/build/assets/pro-BGh4LP7e.js                           1.15 kB │ gzip:   0.66 kB │ map:     3.52 kB
+artifacts/indicadores/build/assets/ors-CiYwrPlP.js                           1.25 kB │ gzip:   0.73 kB │ map:     5.30 kB
+artifacts/indicadores/build/assets/Dre-BndU9Rwe.js                           1.29 kB │ gzip:   0.61 kB │ map:     3.34 kB
+artifacts/indicadores/build/assets/Dre-CPL6sJkL.js                           1.32 kB │ gzip:   0.65 kB │ map:     3.52 kB
+artifacts/indicadores/build/assets/Dre-DhUotTCH.js                           1.35 kB │ gzip:   0.65 kB │ map:     3.54 kB
+artifacts/indicadores/build/assets/Pro-EQ8CcKcQ.js                           1.83 kB │ gzip:   0.95 kB │ map:     4.69 kB
+artifacts/indicadores/build/assets/Pdf-DV4qM8_Y.js                           1.86 kB │ gzip:   0.97 kB │ map:     5.60 kB
+artifacts/indicadores/build/assets/Rec-DLCmM3uV.js                           2.00 kB │ gzip:   1.02 kB │ map:     2.99 kB
+artifacts/indicadores/build/assets/tre-DULXEIOH.js                           2.20 kB │ gzip:   1.02 kB │ map:     8.58 kB
+artifacts/indicadores/build/assets/Rel-PrCmi7pe.js                           2.44 kB │ gzip:   1.05 kB │ map:     6.24 kB
+artifacts/indicadores/build/assets/Fin-CSygHARW.js                           2.46 kB │ gzip:   0.87 kB │ map:     6.48 kB
+artifacts/indicadores/build/assets/Leg-UD186eLO.js                           2.52 kB │ gzip:   1.18 kB │ map:     6.81 kB
+artifacts/indicadores/build/assets/Pdf-CUl0krU3.js                           2.91 kB │ gzip:   1.46 kB │ map:     8.05 kB
+artifacts/indicadores/build/assets/spr-Bkr7iFZH.js                           2.97 kB │ gzip:   1.51 kB │ map:    10.92 kB
+artifacts/indicadores/build/assets/pur-BUnomMte.js                           3.12 kB │ gzip:   1.50 kB │ map:     7.95 kB
+artifacts/indicadores/build/assets/rev-BlyBXSal.js                           3.73 kB │ gzip:   1.71 kB │ map:    11.05 kB
+artifacts/indicadores/build/assets/Ind-CQMC4-yV.js                           3.82 kB │ gzip:   1.60 kB │ map:    11.92 kB
+artifacts/indicadores/build/assets/Apr-DDF7h5oA.js                           3.89 kB │ gzip:   1.77 kB │ map:    10.64 kB
+artifacts/indicadores/build/assets/Equ-BbCEhLPx.js                           4.19 kB │ gzip:   1.73 kB │ map:    12.97 kB
+artifacts/indicadores/build/assets/Sup-ByVqqV_F.js                           4.46 kB │ gzip:   2.00 kB │ map:     9.99 kB
+artifacts/indicadores/build/assets/Imp--u73t-1g.js                           4.58 kB │ gzip:   1.96 kB │ map:    11.46 kB
+artifacts/indicadores/build/assets/cal-C57JUAZP.js                           4.94 kB │ gzip:   2.09 kB │ map:    16.82 kB
+artifacts/indicadores/build/assets/Rec-DmL_1-Jc.js                           4.94 kB │ gzip:   1.85 kB │ map:    11.15 kB
+artifacts/indicadores/build/assets/reg-BAum7ybZ.js                           6.07 kB │ gzip:   2.36 kB │ map:    20.18 kB
+artifacts/indicadores/build/assets/Hel-BopQUGXF.js                           6.17 kB │ gzip:   2.19 kB │ map:    13.35 kB
+artifacts/indicadores/build/assets/Cub-1sTR8-r3.js                           6.23 kB │ gzip:   2.70 kB │ map:    17.18 kB
+artifacts/indicadores/build/assets/Sup-C_Vzgvj9.js                           6.57 kB │ gzip:   2.43 kB │ map:    15.26 kB
+artifacts/indicadores/build/assets/ide-BwdhyvcG.js                           6.90 kB │ gzip:   5.19 kB │ map:     7.32 kB
+artifacts/indicadores/build/assets/Ass-YodE2XdF.js                           8.69 kB │ gzip:   3.25 kB │ map:    20.69 kB
+artifacts/indicadores/build/assets/Sup-DemQuwsA.js                           8.79 kB │ gzip:   3.24 kB │ map:    26.15 kB
+artifacts/indicadores/build/assets/sinapi-parser.worker-DShIiKRR.js          9.49 kB │ gzip:   3.56 kB │ map:    33.46 kB
+artifacts/indicadores/build/assets/Ope-BsI2mP2C.js                           9.68 kB │ gzip:   3.95 kB │ map:    20.64 kB
+artifacts/indicadores/build/assets/index-BB0IUxqz.js                        10.41 kB │ gzip:   4.43 kB │ map:    30.21 kB
+artifacts/indicadores/build/assets/Equ-DAfTvMI3.js                          11.13 kB │ gzip:   4.00 kB │ map:    49.03 kB
+artifacts/indicadores/build/assets/com-CuoQqh2T.js                          12.05 kB │ gzip:   4.64 kB │ map:    38.49 kB
+artifacts/indicadores/build/assets/emp-BU4vWLIO.js                          15.61 kB │ gzip:   6.55 kB │ map:    54.73 kB
+artifacts/indicadores/build/assets/leg-DyvpVIkE.js                          16.72 kB │ gzip:   5.95 kB │ map:    70.14 kB
+artifacts/indicadores/build/assets/Mar-DOVUpWv9.js                          17.91 kB │ gzip:   5.41 kB │ map:    39.39 kB
+artifacts/indicadores/build/assets/Leg-C7RRSC-l.js                          19.80 kB │ gzip:   6.90 kB │ map:    53.79 kB
+artifacts/indicadores/build/assets/ope-CYuMHQZw.js                          20.24 kB │ gzip:   7.88 kB │ map:   255.82 kB
+artifacts/indicadores/build/assets/Res-C6PtpiEr.js                          25.38 kB │ gzip:   7.18 kB │ map:    54.93 kB
+artifacts/indicadores/build/assets/Est-Bo3KaHpv.js                          26.92 kB │ gzip:   7.96 kB │ map:    72.74 kB
+artifacts/indicadores/build/assets/Lic-CvObUxkO.js                          27.38 kB │ gzip:   7.40 kB │ map:    58.01 kB
+artifacts/indicadores/build/assets/ClientPortalApp-CMDdM6fS.js              29.03 kB │ gzip:   7.10 kB │ map:    82.57 kB
+artifacts/indicadores/build/assets/Pat-CqkfTUHC.js                          32.59 kB │ gzip:  10.69 kB │ map:    74.77 kB
+artifacts/indicadores/build/assets/Med-CHa7DAhv.js                          36.16 kB │ gzip:   8.87 kB │ map:   100.62 kB
+artifacts/indicadores/build/assets/Arq-DT6Zhsi6.js                          36.81 kB │ gzip:  11.88 kB │ map:    92.18 kB
+artifacts/indicadores/build/assets/Equ-DyFCvs6i.js                          37.54 kB │ gzip:  10.04 kB │ map:    93.10 kB
+artifacts/indicadores/build/assets/Pro-BSqXtKvV.js                          37.65 kB │ gzip:  10.67 kB │ map:   101.96 kB
+artifacts/indicadores/build/assets/Rea-BmW8Qlbo.js                          38.37 kB │ gzip:   8.46 kB │ map:   102.57 kB
+artifacts/indicadores/build/assets/Cen-BefB87Qo.js                          45.16 kB │ gzip:  12.58 kB │ map:   124.32 kB
+artifacts/indicadores/build/assets/For-CP02bVFH.js                          58.43 kB │ gzip:  17.45 kB │ map:   124.86 kB
+artifacts/indicadores/build/assets/Equ-BoSu-ZAO.js                          61.26 kB │ gzip:  14.95 kB │ map:   156.90 kB
+artifacts/indicadores/build/assets/Dia-DYjWstR_.js                          70.37 kB │ gzip:  19.28 kB │ map:   172.27 kB
+artifacts/indicadores/build/assets/Con-DpoNx_zB.js                          73.66 kB │ gzip:  20.77 kB │ map:   170.81 kB
+artifacts/indicadores/build/assets/Pon-wiDo243j.js                          79.75 kB │ gzip:  23.74 kB │ map:   213.85 kB
+artifacts/indicadores/build/assets/Ter-2acdQKCj.js                          95.70 kB │ gzip:  22.47 kB │ map:   255.66 kB
+artifacts/indicadores/build/assets/Com-RAOErb6x.js                         114.17 kB │ gzip:  27.29 kB │ map:   289.65 kB
+artifacts/indicadores/build/assets/Con-DCpc61YM.js                         128.56 kB │ gzip:  32.77 kB │ map:   320.45 kB
+artifacts/indicadores/build/assets/Pla-ZTadJFKp.js                         135.77 kB │ gzip:  31.95 kB │ map:   339.57 kB
+artifacts/indicadores/build/assets/Fol-BbKZeydM.js                         140.69 kB │ gzip:  41.81 kB │ map:   343.08 kB
+artifacts/indicadores/build/assets/mar-BPb30kII.js                         157.57 kB │ gzip: 114.25 kB │ map:   171.70 kB
+artifacts/indicadores/build/assets/Equ-Ch181dSq.js                         170.48 kB │ gzip:  43.50 kB │ map:   458.48 kB
+artifacts/indicadores/build/assets/Com-Cmq2trpv.js                         301.95 kB │ gzip:  72.46 kB │ map:   696.99 kB
+artifacts/indicadores/build/assets/pdf.worker.min-_1u8fTuV.js              328.21 kB │ gzip:  96.70 kB │ map: 1,115.20 kB
+artifacts/indicadores/build/assets/fin-BicADRAV.js                         352.33 kB │ gzip: 116.89 kB │ map: 1,344.36 kB
+artifacts/indicadores/build/assets/spreadsheet-tools-BcNU2RxP.js           373.88 kB │ gzip: 102.18 kB │ map: 1,419.45 kB
+artifacts/indicadores/build/assets/int-DdNghYST.js                         374.04 kB │ gzip: 117.39 kB │ map: 1,335.54 kB
+artifacts/indicadores/build/assets/Orc-D5lqmPzB.js                         421.18 kB │ gzip: 108.53 kB │ map: 1,115.99 kB
+artifacts/indicadores/build/assets/charts-CjtVZWfu.js                      435.94 kB │ gzip: 111.58 kB │ map: 1,920.20 kB
+artifacts/indicadores/build/assets/LegacyApp-PY9udWk7.js                 1,390.68 kB │ gzip: 374.12 kB │ map: 3,267.44 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 650 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 3.90s

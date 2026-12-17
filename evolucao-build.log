@@ -1,0 +1,122 @@
+vite v8.3.5 building client environment for production...
+transforming...
+[plugin rolldown:vite-resolve] Module "fs" has been externalized for browser compatibility, imported by "C:/dev/repositorio-mrc/node_modules/exceljs/lib/csv/csv.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "fs" has been externalized for browser compatibility, imported by "C:/dev/repositorio-mrc/node_modules/exceljs/lib/xlsx/xlsx.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "fs" has been externalized for browser compatibility, imported by "C:/dev/repositorio-mrc/node_modules/exceljs/lib/utils/utils.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+✓ 3368 modules transformed.
+rendering chunks...
+computing gzip size...
+artifacts/evolucao-build/index.html                                       1.32 kB │ gzip:   0.58 kB
+artifacts/evolucao-build/assets/orse-parser.worker-DpWkLuF4.js            3.09 kB
+artifacts/evolucao-build/assets/pdf.worker.min-yatZIOMy.mjs           1,375.83 kB
+artifacts/evolucao-build/assets/ImportarDoREP-M-Pu24wr.css                0.92 kB │ gzip:   0.42 kB
+artifacts/evolucao-build/assets/AssistedReviewQueue-B8w39rVY.css          1.38 kB │ gzip:   0.52 kB
+artifacts/evolucao-build/assets/OperationalPilot-DQHRlZK3.css             1.67 kB │ gzip:   0.56 kB
+artifacts/evolucao-build/assets/EquipeView-DOBQJ35a.css                   1.71 kB │ gzip:   0.61 kB
+artifacts/evolucao-build/assets/FolhaView-Cv1sX_s_.css                    1.79 kB │ gzip:   0.60 kB
+artifacts/evolucao-build/assets/conferencia-batidas-WckjTqeL.css          1.86 kB │ gzip:   0.59 kB
+artifacts/evolucao-build/assets/supplier-quote-BfY2DiQH.css               1.88 kB │ gzip:   0.54 kB
+artifacts/evolucao-build/assets/EquipeObrasTV-C2fcKIJI.css                1.95 kB │ gzip:   0.74 kB
+artifacts/evolucao-build/assets/LegacyMobileNavigation-Bu58Uv5t.css       4.03 kB │ gzip:   1.07 kB
+artifacts/evolucao-build/assets/EquipeObrasView-CxVII8iU.css              4.53 kB │ gzip:   1.11 kB
+artifacts/evolucao-build/assets/ArquivosView-Cyufc3f6.css                 6.44 kB │ gzip:   1.41 kB
+artifacts/evolucao-build/assets/reconciliation-review-CfFsqJ4r.css        8.94 kB │ gzip:   1.75 kB
+artifacts/evolucao-build/assets/projetos-YnVnjZKF.css                    11.26 kB │ gzip:   2.22 kB
+artifacts/evolucao-build/assets/RealEstateCommercial-CeZSxaw7.css        11.55 kB │ gzip:   2.49 kB
+artifacts/evolucao-build/assets/EquipamentosView-CUp8Biko.css            12.74 kB │ gzip:   2.58 kB
+artifacts/evolucao-build/assets/ClientPortalApp-B0m-pqaj.css             12.78 kB │ gzip:   2.88 kB
+artifacts/evolucao-build/assets/EquipmentBillingReports-U1eZwI3B.css     15.59 kB │ gzip:   2.92 kB
+artifacts/evolucao-build/assets/PontoEletronicoView-oeOgTXCT.css         22.64 kB │ gzip:   4.17 kB
+artifacts/evolucao-build/assets/OrcamentoView-Ce6f0TnF.css               41.63 kB │ gzip:   7.04 kB
+artifacts/evolucao-build/assets/ComprasView-Ce7wnSfu.css                 42.19 kB │ gzip:   6.24 kB
+artifacts/evolucao-build/assets/LegacyApp-C8q1qpC7.css                   91.97 kB │ gzip:  12.98 kB
+artifacts/evolucao-build/assets/interface-BEgtq72B.css                   96.75 kB │ gzip:  15.24 kB
+artifacts/evolucao-build/assets/index-DY5312pZ.css                      289.21 kB │ gzip:  47.39 kB
+artifacts/evolucao-build/assets/Pur-Et8CDqgn.js                           0.05 kB │ gzip:   0.07 kB
+artifacts/evolucao-build/assets/com-C9MMOlcj.js                           0.23 kB │ gzip:   0.20 kB │ map:     1.31 kB
+artifacts/evolucao-build/assets/ler-DOLbQomH.js                           0.46 kB │ gzip:   0.35 kB │ map:     2.97 kB
+artifacts/evolucao-build/assets/Log-BWm15dC0.js                           0.55 kB │ gzip:   0.37 kB │ map:     1.11 kB
+artifacts/evolucao-build/assets/Mob-y_E5shZ4.js                           0.59 kB │ gzip:   0.38 kB │ map:     1.64 kB
+artifacts/evolucao-build/assets/con-ZHKQxh3U.js                           0.60 kB │ gzip:   0.42 kB │ map:     2.50 kB
+artifacts/evolucao-build/assets/com-G5qIG7W1.js                           0.61 kB │ gzip:   0.29 kB │ map:    18.25 kB
+artifacts/evolucao-build/assets/ref-CUp_ffhV.js                           0.74 kB │ gzip:   0.40 kB │ map:     2.44 kB
+artifacts/evolucao-build/assets/r-BWaJ3C7D.js                             0.91 kB │ gzip:   0.51 kB
+artifacts/evolucao-build/assets/sin-2HNwdAQm.js                           0.98 kB │ gzip:   0.60 kB │ map:     3.70 kB
+artifacts/evolucao-build/assets/Dre-C7Sz15NQ.js                           1.07 kB │ gzip:   0.60 kB │ map:     3.02 kB
+artifacts/evolucao-build/assets/pro-BGh4LP7e.js                           1.15 kB │ gzip:   0.66 kB │ map:     3.51 kB
+artifacts/evolucao-build/assets/ors-CiYwrPlP.js                           1.25 kB │ gzip:   0.73 kB │ map:     5.30 kB
+artifacts/evolucao-build/assets/Dre-HZp_I6zv.js                           1.29 kB │ gzip:   0.62 kB │ map:     3.34 kB
+artifacts/evolucao-build/assets/Dre-B7hjGwuk.js                           1.32 kB │ gzip:   0.65 kB │ map:     3.52 kB
+artifacts/evolucao-build/assets/Dre-Cgms92uG.js                           1.35 kB │ gzip:   0.65 kB │ map:     3.54 kB
+artifacts/evolucao-build/assets/Pro-wwz3o2TN.js                           1.83 kB │ gzip:   0.96 kB │ map:     4.69 kB
+artifacts/evolucao-build/assets/Pdf-D6EmZQy-.js                           1.86 kB │ gzip:   0.97 kB │ map:     5.60 kB
+artifacts/evolucao-build/assets/Rec-CrxnUJVp.js                           2.00 kB │ gzip:   1.02 kB │ map:     2.99 kB
+artifacts/evolucao-build/assets/tre-wBcKXnek.js                           2.20 kB │ gzip:   1.02 kB │ map:     8.58 kB
+artifacts/evolucao-build/assets/Rel-Dx35XDem.js                           2.44 kB │ gzip:   1.05 kB │ map:     6.23 kB
+artifacts/evolucao-build/assets/Fin-Be7L0SoU.js                           2.46 kB │ gzip:   0.88 kB │ map:     6.48 kB
+artifacts/evolucao-build/assets/Leg-BI762Iux.js                           2.52 kB │ gzip:   1.18 kB │ map:     6.81 kB
+artifacts/evolucao-build/assets/Pdf-Z7sgNGAz.js                           2.91 kB │ gzip:   1.46 kB │ map:     8.05 kB
+artifacts/evolucao-build/assets/spr-Bkr7iFZH.js                           2.97 kB │ gzip:   1.51 kB │ map:    10.91 kB
+artifacts/evolucao-build/assets/pur-BBJyGoRr.js                           3.12 kB │ gzip:   1.50 kB │ map:     7.95 kB
+artifacts/evolucao-build/assets/rev-a4hK3qp9.js                           3.73 kB │ gzip:   1.71 kB │ map:    11.04 kB
+artifacts/evolucao-build/assets/Ind-DV_Ub5cA.js                           3.82 kB │ gzip:   1.60 kB │ map:    11.91 kB
+artifacts/evolucao-build/assets/Apr-DwAazTZ7.js                           3.89 kB │ gzip:   1.77 kB │ map:    10.63 kB
+artifacts/evolucao-build/assets/Equ-l0-bdgRV.js                           4.19 kB │ gzip:   1.73 kB │ map:    12.96 kB
+artifacts/evolucao-build/assets/Sup-BZkwdyGd.js                           4.46 kB │ gzip:   2.00 kB │ map:     9.98 kB
+artifacts/evolucao-build/assets/Imp-ycIbTwJp.js                           4.58 kB │ gzip:   1.96 kB │ map:    11.46 kB
+artifacts/evolucao-build/assets/Rec-BwlHBdpm.js                           4.94 kB │ gzip:   1.85 kB │ map:    11.15 kB
+artifacts/evolucao-build/assets/reg-8mlIiWtj.js                           6.07 kB │ gzip:   2.36 kB │ map:    20.17 kB
+artifacts/evolucao-build/assets/Hel-C2R7iev0.js                           6.17 kB │ gzip:   2.19 kB │ map:    13.35 kB
+artifacts/evolucao-build/assets/Cub-Bekzg9G5.js                           6.23 kB │ gzip:   2.70 kB │ map:    17.18 kB
+artifacts/evolucao-build/assets/Sup-BcG1Ue1x.js                           6.57 kB │ gzip:   2.43 kB │ map:    15.26 kB
+artifacts/evolucao-build/assets/ide-BwdhyvcG.js                           6.90 kB │ gzip:   5.19 kB │ map:     7.32 kB
+artifacts/evolucao-build/assets/Ass-I3ae86up.js                           8.69 kB │ gzip:   3.25 kB │ map:    20.68 kB
+artifacts/evolucao-build/assets/Sup-C7Mjy43F.js                           8.79 kB │ gzip:   3.24 kB │ map:    26.10 kB
+artifacts/evolucao-build/assets/sinapi-parser.worker-DShIiKRR.js          9.49 kB │ gzip:   3.56 kB │ map:    33.46 kB
+artifacts/evolucao-build/assets/Ope-CwOhfyAd.js                           9.68 kB │ gzip:   3.95 kB │ map:    20.63 kB
+artifacts/evolucao-build/assets/index-BT1ucU8n.js                        10.41 kB │ gzip:   4.42 kB │ map:    30.19 kB
+artifacts/evolucao-build/assets/Equ-D0Zb6H72.js                          11.13 kB │ gzip:   4.00 kB │ map:    49.01 kB
+artifacts/evolucao-build/assets/com-CuoQqh2T.js                          12.05 kB │ gzip:   4.64 kB │ map:    38.48 kB
+artifacts/evolucao-build/assets/emp-D--XU9Ae.js                          15.61 kB │ gzip:   6.55 kB │ map:    54.71 kB
+artifacts/evolucao-build/assets/leg-n3dH6kkT.js                          16.72 kB │ gzip:   5.95 kB │ map:    70.13 kB
+artifacts/evolucao-build/assets/Mar-NtTEe1FQ.js                          17.91 kB │ gzip:   5.41 kB │ map:    39.38 kB
+artifacts/evolucao-build/assets/Leg-CkA9dbEp.js                          19.80 kB │ gzip:   6.90 kB │ map:    53.78 kB
+artifacts/evolucao-build/assets/ope-CDOs6lQC.js                          20.24 kB │ gzip:   7.89 kB │ map:   255.75 kB
+artifacts/evolucao-build/assets/Res-D0bnms_W.js                          25.38 kB │ gzip:   7.18 kB │ map:    54.94 kB
+artifacts/evolucao-build/assets/Est-DOoq-5R0.js                          26.92 kB │ gzip:   7.96 kB │ map:    72.73 kB
+artifacts/evolucao-build/assets/Lic-B8Atec5w.js                          27.38 kB │ gzip:   7.40 kB │ map:    58.01 kB
+artifacts/evolucao-build/assets/ClientPortalApp-DlA3aENM.js              29.03 kB │ gzip:   7.10 kB │ map:    82.53 kB
+artifacts/evolucao-build/assets/Pat-DfKRns54.js                          32.59 kB │ gzip:  10.68 kB │ map:    74.76 kB
+artifacts/evolucao-build/assets/Med-EKu3JcAp.js                          36.16 kB │ gzip:   8.87 kB │ map:   100.62 kB
+artifacts/evolucao-build/assets/Arq-DiJVJxcd.js                          36.81 kB │ gzip:  11.88 kB │ map:    92.15 kB
+artifacts/evolucao-build/assets/Equ-BiZj6dQ_.js                          37.54 kB │ gzip:  10.04 kB │ map:    93.09 kB
+artifacts/evolucao-build/assets/Pro-CjCRbZCO.js                          37.65 kB │ gzip:  10.68 kB │ map:   101.94 kB
+artifacts/evolucao-build/assets/Rea-CRB9aMOw.js                          38.37 kB │ gzip:   8.45 kB │ map:   102.56 kB
+artifacts/evolucao-build/assets/Cen-CRpGyu9b.js                          45.16 kB │ gzip:  12.58 kB │ map:   124.30 kB
+artifacts/evolucao-build/assets/Equ-DIkhXAWB.js                          61.26 kB │ gzip:  14.95 kB │ map:   156.89 kB
+artifacts/evolucao-build/assets/For-D4amv6Ws.js                          64.93 kB │ gzip:  18.53 kB │ map:   128.90 kB
+artifacts/evolucao-build/assets/Dia-zuSfAVfu.js                          70.37 kB │ gzip:  19.27 kB │ map:   172.26 kB
+artifacts/evolucao-build/assets/Con-BvLrou41.js                          73.66 kB │ gzip:  20.77 kB │ map:   170.80 kB
+artifacts/evolucao-build/assets/Pon-CYCq6w4Q.js                          79.75 kB │ gzip:  23.74 kB │ map:   213.82 kB
+artifacts/evolucao-build/assets/Ter-DT2rVAmX.js                          95.70 kB │ gzip:  22.47 kB │ map:   255.65 kB
+artifacts/evolucao-build/assets/Com-C-mbZSCj.js                         114.17 kB │ gzip:  27.29 kB │ map:   289.64 kB
+artifacts/evolucao-build/assets/Con-Dp82TYY1.js                         128.59 kB │ gzip:  32.78 kB │ map:   320.43 kB
+artifacts/evolucao-build/assets/Pla-DDhBa1T2.js                         135.75 kB │ gzip:  31.94 kB │ map:   339.55 kB
+artifacts/evolucao-build/assets/Fol-DuQ8vIKq.js                         140.71 kB │ gzip:  41.78 kB │ map:   343.02 kB
+artifacts/evolucao-build/assets/mar-BPb30kII.js                         157.57 kB │ gzip: 114.25 kB │ map:   171.69 kB
+artifacts/evolucao-build/assets/Equ-BM12Sp3H.js                         170.47 kB │ gzip:  43.52 kB │ map:   458.45 kB
+artifacts/evolucao-build/assets/Com-Bhpw5ksL.js                         301.95 kB │ gzip:  72.47 kB │ map:   696.94 kB
+artifacts/evolucao-build/assets/pdf.worker.min-_1u8fTuV.js              328.21 kB │ gzip:  96.70 kB │ map: 1,115.19 kB
+artifacts/evolucao-build/assets/spreadsheet-tools-BcNU2RxP.js           373.88 kB │ gzip: 102.18 kB │ map: 1,418.82 kB
+artifacts/evolucao-build/assets/int-B6FQNImK.js                         374.04 kB │ gzip: 117.39 kB │ map: 1,334.91 kB
+artifacts/evolucao-build/assets/fin-Df1aV2vA.js                         399.85 kB │ gzip: 132.25 kB │ map: 1,462.59 kB
+artifacts/evolucao-build/assets/Orc-BRL0Rgek.js                         421.18 kB │ gzip: 108.54 kB │ map: 1,115.88 kB
+artifacts/evolucao-build/assets/charts-CjtVZWfu.js                      435.94 kB │ gzip: 111.58 kB │ map: 1,918.97 kB
+artifacts/evolucao-build/assets/LegacyApp-DPcSfCom.js                 1,397.96 kB │ gzip: 376.13 kB │ map: 3,274.62 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 650 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 2.79s
