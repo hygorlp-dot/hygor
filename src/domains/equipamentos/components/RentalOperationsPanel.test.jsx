@@ -735,3 +735,24 @@ describe("responsividade pelo modelo (sem depender de pixels)", () => {
     expect(rentalCss).not.toMatch(/@media[^{]*(max|min)-width/);
   });
 });
+
+describe("ficha de contagem", () => {
+  it("imprime todas as obras sem filtro e só a obra filtrada com filtro", () => {
+    const onPrintCount = vi.fn();
+    const { container } = render({ onPrintCount });
+    click(byRole(container, "button", "Ficha de contagem por obra"));
+    expect(onPrintCount).toHaveBeenLastCalledWith("");
+    choose(container, "Obra", "ob-b");
+    click(byRole(container, "button", "Ficha de contagem da obra"));
+    expect(onPrintCount).toHaveBeenLastCalledWith("ob-b");
+  });
+
+  it("dentro da obra usa a obra fixa; sem callback não mostra o botão", () => {
+    const onPrintCount = vi.fn();
+    const { container } = render({ onPrintCount, obraIdFixo: "ob-a" });
+    click(byRole(container, "button", "Ficha de contagem da obra"));
+    expect(onPrintCount).toHaveBeenLastCalledWith("ob-a");
+    const semCallback = render();
+    expect(byRole(semCallback.container, "button", "Ficha de contagem")).toBeUndefined();
+  });
+});

@@ -40,6 +40,7 @@ import {
 } from "../rental-checkpoints";
 import { buildRentalPeriodicCharge } from "../rental-charges";
 import { CHECKPOINT_BY_STATE, CHECKPOINT_LABEL } from "../rental-actions";
+import { buildRentalCountSheet } from "../rental-count-sheet";
 import RentalOperationsPanel from "./RentalOperationsPanel";
 
 const LazyEquipmentBillingReports = lazy(() => import("../EquipmentBillingReports"));
@@ -1221,7 +1222,8 @@ export default function Equipamentos({ data, update, showToast, currentUser, dis
 
       {aba==="locacoes" && <RentalOperationsPanel
         data={data} user={currentUser} hoje={today()} obraIdFixo={obraIdFixo} busy={!!salvandoEquipamento}
-        onNovaLocacao={()=>setLocModal(locVazio)} onAction={executarAcaoLocacao}/>}
+        onNovaLocacao={()=>setLocModal(locVazio)} onAction={executarAcaoLocacao}
+        onPrintCount={obraId=>imprimirFichaContagem(data,today(),obraId,showToast)}/>}
 
       {/* ---------- MANUTENÇÃO ---------- */}
       {aba==="manutencao" && <>
@@ -2120,6 +2122,47 @@ function imprimirRelEquipGerencial(data,ym,mesLabel,monthly,matrix,donoName,show
         vazio:"Nenhum equipamento de terceiros movimentado nesta competência.",
       },
     ],
+  });
+  abrirRelatorioPadrao(html,showToast);
+}
+
+// Folha para o pessoal de campo contar o que está fisicamente na obra. Cada
+// obra é uma tabela e o template padrão abre página nova a partir da segunda.
+function imprimirFichaContagem(data,hoje,obraId,showToast){
+  const paginas=buildRentalCountSheet(data,{hoje,obraId});
+  if(!paginas.length){showToast?.("Nenhum equipamento locado em obra nesta data.","error");return;}
+  const branco=largura=>`<span style="display:inline-block;min-width:${largura}mm;min-height:6mm">&nbsp;</span>`;
+  const html=montarRelatorioPadraoHtml({
+    data,
+    titulo:"Ficha de contagem de equipamentos",
+    subtitulo:paginas.length===1?paginas[0].rotulo:`${paginas.length} obras`,
+    meta:[
+      {label:"Posição do sistema em",value:fmtDate(hoje)},
+      {label:"Obras",value:String(paginas.length)},
+      {label:"Unidades a conferir",value:String(paginas.reduce((sum,pagina)=>sum+pagina.totalUnidades,0))},
+    ],
+    tabelas:paginas.map(pagina=>({
+      titulo:pagina.rotulo,
+      descricao:[
+        pagina.endereco?`Endereço: ${pagina.endereco}`:"",
+        pagina.responsavel?`Responsável: ${pagina.responsavel}`:"",
+        "Contado por: ______________________________   Data: ____/____/______   Assinatura: ______________________",
+      ].filter(Boolean).join("   ·   "),
+      headers:["#","Equipamento","Categoria","Patrimônio / identificação","Na obra desde",{label:"Qtd. sistema",num:true},{label:"Qtd. contada",num:true},"Estado (B / R / A)","Observações"],
+      rows:pagina.itens.map((item,i)=>[
+        String(i+1),
+        escapeHtml(item.equipamento),
+        escapeHtml(item.categoria||"—"),
+        escapeHtml(item.identificacao),
+        escapeHtml(fmtDate(item.desde)),
+        `${item.quantidade} ${escapeHtml(item.unidade)}`,
+        branco(18),
+        branco(22),
+        branco(60),
+      ]),
+      totalRow:["","TOTAL","","","",String(pagina.totalUnidades),"","",""],
+    })),
+    legenda:"Estado: B = bom, R = precisa de reparo, A = avariado ou incompleto. Anote em Observações o que estiver na obra e não aparecer na lista, e o que constar na lista e não for encontrado.",
   });
   abrirRelatorioPadrao(html,showToast);
 }

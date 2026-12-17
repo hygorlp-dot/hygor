@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Banknote, ChevronLeft, ChevronRight, ChevronsUpDown, Gauge, Info, Plus, ReceiptText, RefreshCw, Search, SlidersHorizontal, Truck, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Banknote, ChevronLeft, ChevronRight, ChevronsUpDown, Gauge, Info, Plus, Printer, ReceiptText, RefreshCw, Search, SlidersHorizontal, Truck, X } from "lucide-react";
 import { Button } from "../../../design-system/primitives/Button.jsx";
 import { Input } from "../../../design-system/primitives/Input.jsx";
 import { Select } from "../../../design-system/primitives/Select.jsx";
@@ -78,7 +78,7 @@ function PeriodInfo({ row }) {
 // por `onAction` - este componente nunca grava nada.
 export default function RentalOperationsPanel({
   data, user, hoje = localToday(), obraIdFixo = "", busy = false, loading = false, error = "", onRetry,
-  onNovaLocacao, onAction,
+  onNovaLocacao, onAction, onPrintCount,
 }) {
   const [view, setView] = useState(() => defaultRentalView({ hoje, obraIdFixo }));
   const [moreOpen, setMoreOpen] = useState(false);
@@ -129,6 +129,7 @@ export default function RentalOperationsPanel({
   const segment = SITUATION_SEGMENTS.find(item => item.value === view.situation);
   const detailRow = all.find(row => row.id === detailId) || null;
   const clearAll = () => { setView(current => clearRentalView(current, ctx)); setMoreOpen(false); };
+  const countObraId = obraIdFixo || (view.filters.obraId !== "all" ? view.filters.obraId : "");
   const act = (action, row) => onAction?.(action, row, { competence: periodo.mensal ? periodo.ym : monthOf(periodo.fim) });
 
   const renderRow = row => {
@@ -259,7 +260,14 @@ export default function RentalOperationsPanel({
             </button>
           ))}
         </div>
-        <Select label="Agrupar por" value={view.groupBy} onChange={event => change({ groupBy: event.target.value })} options={GROUP_OPTIONS} />
+        <div className="ro-nav__tools">
+          <Select label="Agrupar por" value={view.groupBy} onChange={event => change({ groupBy: event.target.value })} options={GROUP_OPTIONS} />
+          {/* A ficha mostra o que está na obra HOJE: segue só o filtro de obra, não o período. */}
+          {onPrintCount && <Button variant="secondary" onClick={() => onPrintCount(countObraId)}
+            title="Lista para o pessoal de campo conferir o que está fisicamente na obra hoje, sem valores">
+            <Printer size={14} aria-hidden="true" /> {countObraId ? "Ficha de contagem da obra" : "Ficha de contagem por obra"}
+          </Button>}
+        </div>
       </div>
 
       {/* 4. RESULTADOS - só a situação selecionada; os indicadores acima cobrem todas */}

@@ -40,6 +40,7 @@
 /* 3. navegação operacional */
 .ro-nav { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--arcd-space-4); flex-wrap: wrap; }
 .ro-nav .arcd-field { min-width: 13rem; }
+.ro-nav__tools { display: flex; align-items: flex-end; gap: var(--arcd-space-3); flex-wrap: wrap; }
 .ro-segments { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--arcd-border-strong); border-radius: var(--arcd-radius-md); overflow: hidden; background: var(--arcd-surface-card); }
 .ro-segment { min-height: var(--arcd-control-height); border: 0; border-right: 1px solid var(--arcd-border-default); background: var(--arcd-surface-card); padding: 0 var(--arcd-space-4); color: var(--arcd-text-secondary); font: inherit; font-weight: 600; cursor: pointer; }
 .ro-segment:last-child { border-right: 0; }
