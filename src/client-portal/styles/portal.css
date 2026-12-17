@@ -99,6 +99,13 @@
  .arcd-client-disclosure summary {grid-template-columns:minmax(0,1fr) auto}
  .arcd-client-disclosure summary>div {grid-column:1/-1}
 }
+.arcd-client-statement-amount {display:inline-grid;justify-items:end;gap:var(--arcd-space-half);text-align:right;white-space:nowrap}
+.arcd-client-statement-amount > span {color:var(--arcd-text-secondary);font-size:var(--arcd-type-caption);font-weight:var(--arcd-font-weight-regular)}
+.arcd-client-statement-meta {display:grid;gap:var(--arcd-space-1)}
+.arcd-client-shell [data-late] > span:first-child {color:var(--arcd-danger-text)}
+.arcd-client-shell :is(.arcd-client-financial-grid article,.arcd-client-record) > .arcd-badge {justify-self:start;inline-size:fit-content}
+.arcd-client-statement-meta :is(.arcd-button,.arcd-client-stack) {justify-self:start;text-align:left}
+.arcd-client-statement-meta .arcd-button {padding-inline:0}
 /* Prévia do administrador dentro do ERP: a casca do portal não ocupa a tela inteira. */
 .arcd-client-preview {display:grid;gap:var(--arcd-space-3);min-width:0}
 .arcd-client-preview__bar {display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:var(--arcd-space-3)}

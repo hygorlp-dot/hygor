@@ -149,12 +149,17 @@ export const BUNDLE_BUDGETS = Object.freeze({
   // bytes, 297 acima do teto. Carregar a prévia do administrador sob demanda foi
   // testado e aumentou o total em 213 bytes; desfeito. +1 KiB aprovado pelo
   // responsável em 17/12/2026; limites por chunk e de mídia permanecem iguais.
-  // 17/12/2026: comprovante anexado depois da baixa e na compra já realizada.
-  // Neste build local a main (5d2e29fb) mede 1.925.025, já 1.953 acima do teto;
-  // o PR mede 1.927.149 (soma 2.124). +5 KiB sobre 1.878 aprovado pelo responsável
-  // em 17/12/2026; com o PR #319 já incluído o total mede 1.927.582 e cabe no
-  // mesmo teto. Limites por chunk e de mídia permanecem iguais.
-  totalGzipBytes: 1_883 * 1024,
+  // 17/12/2026 (PRs #315 e #318): cobrança vencida explícita, extrato compacto e
+  // polimento do portal do cliente, cerca de 1,2 KiB juntos sobre a main com o
+  // #319. +1 KiB aprovado pelo responsável em 17/12/2026; limites por chunk e de
+  // mídia permanecem iguais.
+  // 17/12/2026 (PR #321): comprovante anexado depois da baixa e na compra já
+  // realizada, que soma 2.124 bytes. Medido antes dos PRs #319 e #315, a main
+  // (5d2e29fb) já estava 1.953 acima do teto de 1.878 KiB neste build local; o
+  // responsável aprovou +5 KiB para este PR em 17/12/2026. Com #319 e #315 já
+  // incluídos (teto da main em 1.880), o total mede 1.928.439: o teto sobe 4 KiB,
+  // dentro do aprovado. Limites por chunk e de mídia permanecem iguais.
+  totalGzipBytes: 1_884 * 1024,
   genericJavaScriptGzipBytes: 200 * 1024,
   staticMediaTotalBytes: 4 * 1024 * 1024,
   genericStaticMediaBytes: 1 * 1024 * 1024,
