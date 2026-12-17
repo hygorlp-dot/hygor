@@ -4,8 +4,11 @@ import {Button} from '../../design-system/primitives/Button.jsx';
 import {Alert,AlertDescription} from '../../components/ui/alert.jsx';
 import {ScopeNote} from '../../design-system/patterns/ScopeNote.jsx';
 import {portalPeriod} from '../format.js';
+import {usePortalPreview} from '../app/PortalPreviewContext.js';
 
 export function ClientStatementActions({projectId,month,enabled=true}){
+ const preview=Boolean(usePortalPreview());
+ if(preview)enabled=false;
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
  const download=async(format='pdf',share=false)=>{
   if(busy)return;setBusy(true);setError('');setMessage('');
@@ -32,6 +35,7 @@ export function ClientStatementActions({projectId,month,enabled=true}){
  <p>O PDF reúne os dados financeiros liberados para esta obra.</p>
  <div className="arcd-client-actions"><Button disabled={!enabled||busy} loading={busy} onClick={()=>download()}>Baixar prestação de contas</Button><Button variant="secondary" disabled={!enabled||busy} onClick={()=>download('pdf',true)}>Compartilhar PDF</Button><Button variant="secondary" disabled={!enabled||busy} onClick={()=>download('email')}>Preparar e-mail com PDF</Button></div>
  <p className="arcd-client-muted">Compartilhe pelo aparelho ou baixe um rascunho de e-mail com o PDF. Financeiro · financeiro@marcelleng.com.br · (81) 98975-1300.</p>
+ {preview&&<p className="arcd-client-muted">Na prévia do administrador o arquivo não é gerado. O cliente baixa pelo próprio acesso.</p>}
  {error&&<Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}{message&&<p role="status">{message}</p>}
  </section>;
 }

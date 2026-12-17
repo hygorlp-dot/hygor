@@ -161,7 +161,8 @@ Conteúdo gerado de `src/features/help/help-content.js`, a mesma fonte da ajuda 
 - [Cliente · Gastos por categoria](#guia-cliente_gastos)
 - [Cliente · Extrato do caixa da obra](#guia-cliente_caixa)
 - [Cliente · Previsto e realizado por etapa](#guia-cliente_orcamento)
-- [Cliente · Compras e notas fiscais](#guia-cliente_compras)
+- [Cliente · Pedidos](#guia-cliente_compras)
+- [Cliente · Notas fiscais](#guia-cliente_notas)
 - [Folha · Reservas no repasse ao cliente](#guia-folha_repasse)
 - [Cliente · Administração e equipe](#guia-cliente_administracao_equipe)
 - [Cliente · Contrato e recebimentos](#guia-cliente_financeiro)
@@ -1039,7 +1040,7 @@ Tenha obra, descrição, unidade, quantidade e data necessária.
 2. Abra Solicitar e use Nova solicitação.
 3. Em Entrada assistida, cole a lista em texto ou use Abrir arquivo TXT e depois Ler texto localmente. Confira os vínculos em Revisar leitura local.
 4. Revise obra, data necessária, materiais, quantidades, unidades e etapa do orçamento; preencha os dados ausentes.
-5. Se o material serve a várias etapas, use Dividir entre etapas no item; o pedido herda a divisão.
+5. Se o material serve a várias etapas, use Dividir entre etapas no item e informe a quantidade ou o % de cada etapa; o pedido herda a divisão.
 6. Use Formalizar e enviar para Compras e aguarde a confirmação do servidor. Consulte Texto original da entrada assistida na solicitação.
 7. Confira Unidade de compra e o conteúdo de cada embalagem na unidade de referência. Use a embalagem ou o certificado do fornecedor: descrição, bitola e comprimento não definem o fator automaticamente. Ao trocar unidade ou comprimento, confira e informe o fator novamente.
 8. Os botões Cancelar e Formalizar e enviar para Compras ficam no rodapé enquanto você percorre os campos. Se a solicitação tiver dados inválidos, confira o primeiro campo destacado. Ao sair com alterações, use Continuar editando para voltar ao formulário.
@@ -1111,7 +1112,7 @@ Confira os itens e as quantidades da solicitação.
 
 ### Como fazer
 
-1. Abra ou prepare a cotação dos itens.
+1. Abra ou prepare a cotação dos itens. Item dividido na solicitação mostra as etapas abaixo da quantidade.
 2. Registre as propostas e compare preço, frete, descontos e prazo.
 3. Escolha a proposta por item, justifique quando solicitado e confirme a decisão.
 4. No Comparativo, confira quantos itens pendentes cada fornecedor cotou. Em Decidir e gerar pedidos, revise o fornecedor, o valor, o prazo e a nota do fornecedor em cada item. A nota resume os últimos 12 meses; sem histórico quer dizer que ainda não há pedidos para avaliar. Use Deixar pendente para comprar o item depois. Ao gerar pedidos, aguarde a confirmação. Se a resposta se perder, use Conferir envio anterior. Após recarregar, use Retomar trabalho salvo e confira os pedidos já gerados.
@@ -1205,7 +1206,7 @@ Tenha o fornecedor, a obra e as condições negociadas.
 1. Localize o pedido e abra sua ficha.
 2. Abra Ficha completa · notas e anexos e confira a situação do pedido. Use Ver recebimentos do pedido para conferir o saldo físico e Ver notas fiscais da compra para localizar o documento fiscal. Perfis autorizados podem abrir Ver pagamentos da compra para conferir quem pagou e consultar os comprovantes vinculados. Em Anexos, confira o registro de origem de cada arquivo. Confirme a entrega e a quantidade na obra antes de registrar qualquer entrada.
 3. Confira itens, quantidades, entrega, frete e condições de pagamento.
-4. Se o material serve a várias etapas, como o aço da obra toda, use Dividir entre etapas no item e informe a etapa e a quantidade de cada parte. A etapa principal fica com o restante.
+4. Se o material serve a várias etapas, como o aço da obra toda, use Dividir entre etapas no item e informe a etapa e a quantidade ou o % de cada parte. A etapa principal fica com o restante.
 5. Use a ação disponível para o estado do pedido e acompanhe a resposta.
 6. Compare preços somente na mesma unidade e com conversão conferida. Se a comparação estiver indisponível, confira a unidade de referência, o preço e o fator antes de decidir.
 7. Ao preencher um pedido, use Salvar pedido ou Salvar rascunho no rodapé, conforme a situação escolhida. Para sair sem salvar, use Cancelar e confira o aviso antes de descartar.
@@ -2619,7 +2620,8 @@ Entre como administrador, confira a obra e aguarde a confirmação de salvamento
 2. Escolha Diários e fotos, Cronograma, Medições, Caixa da obra, Gastos por categoria, Administração e equipe, Previsto e realizado por etapa, Notas fiscais, Compras e demais conteúdos desejados. Administração e equipe libera nomes, composição dos custos, reservas e ponto somente para perfis autorizados. Marque os documentos liberados individualmente.
 3. Aguarde o salvamento das opções. Use Atualizar dados publicados, confira as quantidades e use Confirmar publicação. Essa liberação permite consultar os dados financeiros atuais nas áreas habilitadas.
 4. Cadastre login e senha em Central do Administrador → Acessos de clientes. Copiar link de login e Abrir login do cliente usam o acesso individual.
-5. Para suspender o conteúdo, use Desativar acesso. Os vínculos são mantidos; a retomada exige ativar e publicar novamente.
+5. Para conferir sem criar acesso, use Ver como o cliente. A prévia abre na própria tela, com os dados já publicados. Em Ver como, escolha o perfil (Proprietário, Financeiro, Observador e outros) para ver o que cada um enxerga. Use Voltar à configuração para sair.
+6. Para suspender o conteúdo, use Desativar acesso. Os vínculos são mantidos; a retomada exige ativar e publicar novamente.
 
 ### Como conferir se deu certo
 
@@ -2627,7 +2629,7 @@ O cliente consulta somente a obra e as áreas liberadas, após entrar com o pró
 
 ### O que merece atenção
 
-Resumo e documentos avulsos dependem da publicação da equipe. Diários, caixa, gastos, orçamento por etapa, contrato, compras e notas consultam os registros atuais após a liberação. As fotos vêm de diários concluídos; anexos fiscais vêm das notas vinculadas por ID ao pedido. Publicar não cria custo, previsão, estoque, pagamento ou lançamento no DRE. O link compartilhado antigo foi desativado: quem o abrir é levado ao login individual. O domínio público depende da configuração posterior de DNS e hospedagem.
+Resumo e documentos avulsos dependem da publicação da equipe. Diários, caixa, gastos, orçamento por etapa, contrato, compras e notas consultam os registros atuais após a liberação. As fotos vêm de diários concluídos; anexos fiscais vêm das notas vinculadas por ID ao pedido. Publicar não cria custo, previsão, estoque, pagamento ou lançamento no DRE. A prévia de Ver como o cliente é somente consulta: fotos, anexos e a prestação de contas em PDF abrem apenas no acesso do cliente, e ela só mostra dados depois de Atualizar dados publicados. O link compartilhado antigo foi desativado: quem o abrir é levado ao login individual. O domínio público depende da configuração posterior de DNS e hospedagem.
 
 <a id="guia-com_dash"></a>
 
@@ -4106,9 +4108,9 @@ Etapa ainda não informada contém valores sem vínculo comprovado com uma etapa
 
 <a id="guia-cliente_compras"></a>
 
-## Cliente · Compras e notas fiscais
+## Cliente · Pedidos
 
-Consultar todas as compras liberadas e os documentos fiscais vinculados.
+Consultar os pedidos de compra liberados, seus itens, entregas e as notas vinculadas a cada pedido.
 
 ### Antes de começar
 
@@ -4116,17 +4118,42 @@ Confira a obra e seu perfil de acesso. Para anexos, é necessária a permissão 
 
 ### Como fazer
 
-1. Abra Compras e notas fiscais.
-2. Use Pesquisar compra ou fornecedor e Ver itens e notas no pedido desejado. Use Recolher compra para fechar os detalhes.
-3. Confira itens, unidades, quantidades recebidas e Notas fiscais da compra. Abra o anexo liberado; use Mostrar mais compras para continuar.
+1. Abra Pedidos.
+2. Use Pesquisar pedido ou fornecedor e Ver itens e notas no pedido desejado. Use Recolher pedido para fechar os detalhes.
+3. Confira itens, unidades, quantidades recebidas e Notas fiscais do pedido. Use Mostrar mais pedidos para continuar.
+4. Para notas sem pedido vinculado, use Abrir Notas fiscais.
 
 ### Como conferir se deu certo
 
-Os pedidos e as notas ativos aparecem pelo vínculo cadastrado, com os anexos disponíveis. Registros excluídos, cancelados ou desativados não aparecem.
+Os pedidos ativos aparecem com seus itens e com as notas ligadas a eles pelo vínculo cadastrado. Registros excluídos, cancelados, desativados ou em rascunho não aparecem.
 
 ### O que merece atenção
 
-Nota sem pedido permanece separada; o sistema não liga por fornecedor, valor ou descrição. Ausência de anexo exige solicitação à equipe. Notas em rascunho não aparecem, inclusive nos anexos do caixa. Abrir um original não aprova documento nem registra pagamento. O acesso ao OneDrive depende da conexão central da MARCELL.
+Pedido representa compromisso de compra e não é somado como custo. O valor do pedido é a soma de quantidade vezes preço unitário dos itens; item lançado sem preço aparece com R$ 0,00. O sistema não liga nota a pedido por fornecedor, valor ou descrição.
+
+<a id="guia-cliente_notas"></a>
+
+## Cliente · Notas fiscais
+
+Consultar todas as notas fiscais liberadas e abrir os anexos disponíveis.
+
+### Antes de começar
+
+Confira a obra e seu perfil de acesso. Para anexos, é necessária a permissão de documentos.
+
+### Como fazer
+
+1. Abra Notas fiscais.
+2. Use Pesquisar nota ou fornecedor.
+3. Confira data, valor e, quando houver vínculo, o número do pedido de origem. Abra o anexo liberado; use Mostrar mais notas para continuar.
+
+### Como conferir se deu certo
+
+As notas ativas aparecem com os anexos disponíveis, inclusive as que não têm pedido vinculado.
+
+### O que merece atenção
+
+Ausência de anexo exige solicitação à equipe. Notas em rascunho não aparecem, inclusive nos anexos do caixa. Abrir um original não aprova documento nem registra pagamento. O acesso ao OneDrive depende da conexão central da MARCELL.
 
 <a id="guia-folha_repasse"></a>
 
@@ -4183,7 +4210,7 @@ A taxa usa as categorias do contrato. Quando a mão de obra integra a base, a re
 
 ### O que merece atenção
 
-Base incompleta aparece Em apuração, sem presumir zero. Encargos complementares e reserva adicional são previsões de cobrança, sem criar custo reconhecido ou pagamento no DRE. EPI e exames de admissão/demissão seguem as compras ou despesas reais da obra; não são incluídos novamente na reserva. Valor emitido não equivale a recebido, líquido fechado não equivale a pago e repasse da equipe não deve ser confundido com a taxa de administração. A consulta não altera folha, ponto, provisões ou contrato. Motivos médicos, CPF, PIX e dados de outras obras não são publicados. Confira a data de consulta indicada no PDF. No mês atual, o saldo do caixa considera os movimentos até o dia da consulta no calendário da Bahia. Um aporte futuro entra no saldo quando chega sua data; por isso, relatórios gerados em dias diferentes podem ter saldos diferentes. O anexo de Preparar e-mail com PDF segue a mesma regra. Gerar o documento não altera os lançamentos nem o DRE. Nenhuma cobrança ou mensagem é enviada automaticamente nesta revisão local. O WhatsApp do financeiro é (81) 98975-1300. Reservas são previsões, não pagamentos. O extrato usa os saldos originais e a data efetiva dos movimentos. Notas originais continuam em Compras e notas fiscais no portal autenticado; o PDF não incorpora os originais. O rascunho de e-mail é endereçado ao próprio usuário conectado. Se o custo não estiver liberado ou estiver em conferência, o download é bloqueado.
+Base incompleta aparece Em apuração, sem presumir zero. Encargos complementares e reserva adicional são previsões de cobrança, sem criar custo reconhecido ou pagamento no DRE. EPI e exames de admissão/demissão seguem as compras ou despesas reais da obra; não são incluídos novamente na reserva. Valor emitido não equivale a recebido, líquido fechado não equivale a pago e repasse da equipe não deve ser confundido com a taxa de administração. A consulta não altera folha, ponto, provisões ou contrato. Motivos médicos, CPF, PIX e dados de outras obras não são publicados. Confira a data de consulta indicada no PDF. No mês atual, o saldo do caixa considera os movimentos até o dia da consulta no calendário da Bahia. Um aporte futuro entra no saldo quando chega sua data; por isso, relatórios gerados em dias diferentes podem ter saldos diferentes. O anexo de Preparar e-mail com PDF segue a mesma regra. Gerar o documento não altera os lançamentos nem o DRE. Nenhuma cobrança ou mensagem é enviada automaticamente nesta revisão local. O WhatsApp do financeiro é (81) 98975-1300. Reservas são previsões, não pagamentos. O extrato usa os saldos originais e a data efetiva dos movimentos. Notas originais continuam em Notas fiscais no portal autenticado; o PDF não incorpora os originais. O rascunho de e-mail é endereçado ao próprio usuário conectado. Se o custo não estiver liberado ou estiver em conferência, o download é bloqueado.
 
 <a id="guia-cliente_financeiro"></a>
 
@@ -4210,7 +4237,7 @@ O resumo corresponde ao que a equipe publicou para o contrato.
 
 ### O que merece atenção
 
-Esta consulta é diferente de Gastos por categoria. Valor correspondente = contrato vigente × percentual acumulado da última medição percentual emitida; não equivale ao saldo a pagar. A cobrança e o resumo usam os recebimentos ativos até o dia da consulta no calendário da Bahia. Recebimentos futuros ou cancelados não reduzem o saldo atual. A entrada antecipada aparece entre as cobranças na data de emissão, quando ainda há saldo. Sem vínculo com data de vencimento, a equipe deve conferir a medição. Não some parcelas contratuais com despesas. Nenhuma aprovação formal ou pagamento é executado pelo portal. Confira a data de consulta indicada no PDF. No mês atual, o saldo do caixa considera os movimentos até o dia da consulta no calendário da Bahia. Um aporte futuro entra no saldo quando chega sua data; por isso, relatórios gerados em dias diferentes podem ter saldos diferentes. O anexo de Preparar e-mail com PDF segue a mesma regra. Gerar o documento não altera os lançamentos nem o DRE. Nenhuma cobrança ou mensagem é enviada automaticamente nesta revisão local. O WhatsApp do financeiro é (81) 98975-1300. Reservas são previsões, não pagamentos. O extrato usa os saldos originais e a data efetiva dos movimentos. Notas originais continuam em Compras e notas fiscais no portal autenticado; o PDF não incorpora os originais. O rascunho de e-mail é endereçado ao próprio usuário conectado. Se o custo não estiver liberado ou estiver em conferência, o download é bloqueado.
+Esta consulta é diferente de Gastos por categoria. Valor correspondente = contrato vigente × percentual acumulado da última medição percentual emitida; não equivale ao saldo a pagar. A cobrança e o resumo usam os recebimentos ativos até o dia da consulta no calendário da Bahia. Recebimentos futuros ou cancelados não reduzem o saldo atual. A entrada antecipada aparece entre as cobranças na data de emissão, quando ainda há saldo. Sem vínculo com data de vencimento, a equipe deve conferir a medição. Não some parcelas contratuais com despesas. Nenhuma aprovação formal ou pagamento é executado pelo portal. Confira a data de consulta indicada no PDF. No mês atual, o saldo do caixa considera os movimentos até o dia da consulta no calendário da Bahia. Um aporte futuro entra no saldo quando chega sua data; por isso, relatórios gerados em dias diferentes podem ter saldos diferentes. O anexo de Preparar e-mail com PDF segue a mesma regra. Gerar o documento não altera os lançamentos nem o DRE. Nenhuma cobrança ou mensagem é enviada automaticamente nesta revisão local. O WhatsApp do financeiro é (81) 98975-1300. Reservas são previsões, não pagamentos. O extrato usa os saldos originais e a data efetiva dos movimentos. Notas originais continuam em Notas fiscais no portal autenticado; o PDF não incorpora os originais. O rascunho de e-mail é endereçado ao próprio usuário conectado. Se o custo não estiver liberado ou estiver em conferência, o download é bloqueado.
 
 <a id="guia-cliente_documentos"></a>
 

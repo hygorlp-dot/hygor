@@ -7,6 +7,7 @@ import {Input} from '../../design-system/primitives/Input.jsx';
 import {Button} from '../../design-system/primitives/Button.jsx';
 import {Alert,AlertDescription} from '../../components/ui/alert.jsx';
 import {readClientPortalDashboard} from '../services/clientPortalApi.js';
+import {usePortalPreview} from '../app/PortalPreviewContext.js';
 import {portalDate,portalMoney,portalPercent,portalPeriod} from '../format.js';
 import {ClientStatementActions} from '../components/ClientStatementActions.jsx';
 
@@ -28,15 +29,16 @@ function MemberDetails({member,view}){
 }
 export function ClientAdministrationTeamPage({data,permissions={}}){
  const initial=data.administrationTeam?.[0],projectId=data.project.id;
+ const loadDashboard=usePortalPreview()?.loadDashboard||readClientPortalDashboard;
  const [month,setMonth]=useState(initial?.month||''),[view,setView]=useState('payroll'),[query,setQuery]=useState(''),[report,setReport]=useState(initial),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  useEffect(()=>{
   if(!initial||!month)return;
   const controller=new AbortController();setError('');
   if(month===initial.month){setReport(initial);return()=>controller.abort();}
   setReport(null);
-  readClientPortalDashboard(projectId,{month,signal:controller.signal}).then(response=>{if(!controller.signal.aborted){const next=response.portal.administrationTeam?.[0];if(!next)throw new Error('Esta consulta não está mais liberada. Atualize o portal ou fale com a equipe.');setReport(next);}}).catch(failure=>{if(!controller.signal.aborted)setError(failure.message);});
+  loadDashboard(projectId,{month,signal:controller.signal}).then(response=>{if(!controller.signal.aborted){const next=response.portal.administrationTeam?.[0];if(!next)throw new Error('Esta consulta não está mais liberada. Atualize o portal ou fale com a equipe.');setReport(next);}}).catch(failure=>{if(!controller.signal.aborted)setError(failure.message);});
   return()=>controller.abort();
- },[projectId,month,initial,retry]);
+ },[projectId,month,initial,retry,loadDashboard]);
  const current=report?.id===`administracao-${projectId}-${month}`?report:null;
  const members=(current?.members||[]).filter(member=>`${member.name} ${member.role}`.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR')));
  const administration=current?.administration,workforce=current?.workforce;

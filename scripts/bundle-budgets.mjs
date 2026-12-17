@@ -76,7 +76,7 @@
 // Conferência RH e escala de 44h: margem adicional de 4 KiB para o novo fluxo.
 // Limites individuais preservados; validar o total após juntar a main.
 // 02/11/2026: consolidação de previsões já publicadas + indicadores contábeis
-// sobre a interface vigente IBM Plex Sans. Medido: 1.887.889 bytes gzip.
+// sobre a interface vigente. Medido: 1.887.889 bytes gzip.
 // Total 1845 KiB; somente o núcleo operacional financeiro recebe teto 204 KiB
 // (207.545 bytes medidos). Demais chunks, mídia e baseline visual preservados.
 export const BUNDLE_BUDGETS = Object.freeze({
@@ -144,7 +144,16 @@ export const BUNDLE_BUDGETS = Object.freeze({
   // 17/12/2026: divisão entre etapas na solicitação, herdada pelo pedido. A main
   // já mede 1.922.597 (37 acima, após o PR #310); o PR mede 1.922.750. +0,5 KiB
   // aprovado pelo responsável em 17/12/2026; limites por chunk e de mídia iguais.
-  totalGzipBytes: 1_878 * 1024,
+  // 17/12/2026 (PR #319): portal do cliente com Pedidos e Notas fiscais em abas
+  // próprias, mais o guia de ajuda "Cliente · Notas fiscais". O CI mediu 1.923.369
+  // bytes, 297 acima do teto. Carregar a prévia do administrador sob demanda foi
+  // testado e aumentou o total em 213 bytes; desfeito. +1 KiB aprovado pelo
+  // responsável em 17/12/2026; limites por chunk e de mídia permanecem iguais.
+  // 17/12/2026 (PRs #315 e #318): cobrança vencida explícita, extrato compacto e
+  // polimento do portal do cliente, cerca de 1,2 KiB juntos sobre a main com o
+  // #319. +1 KiB aprovado pelo responsável em 17/12/2026; limites por chunk e de
+  // mídia permanecem iguais.
+  totalGzipBytes: 1_880 * 1024,
   genericJavaScriptGzipBytes: 200 * 1024,
   staticMediaTotalBytes: 4 * 1024 * 1024,
   genericStaticMediaBytes: 1 * 1024 * 1024,

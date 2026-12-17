@@ -102,6 +102,32 @@ it('aplica a revogação atual por área e não repete resumos antigos na consul
  for(const key of ['dailyReports','publishedMedia','weeklyUpdates','costSummaries','stageBudgets','projectCashSummary','projectCashMovements','invoices','purchaseOrders','financialSummary','contractPositions','timeline'])expect(after.body.portal[key],key).toEqual([]);
  source.obras[0].portalCliente.ativo=false;await seedPortalSource(db,source);expect((await request('projects/obra-local/dashboard',{cookie})).code).toBe(404);
 });
+it('prévia do administrador devolve o mesmo painel que o cliente lê, por perfil, sem criar sessão',async()=>{
+ const source=portalFixture();await seedPortalSource(db,source);
+ const run=(body,who=actor)=>executeClientPortalAdmin({db,companyId:'arcd',data:source,actor:who,body:{obraId:'obra-local',...body}});
+ await run({operation:'provision',email:'cliente@example.com',password:'SenhaInicial1234',profile:'owner'});
+ expect(await run({operation:'view'})).toMatchObject({status:404,code:'PORTAL_NOT_PUBLISHED'});
+ await run({operation:'publish'});
+ const cookie=await login();
+ const client=(await request('projects/obra-local/dashboard',{cookie})).body.portal;
+ const sessions=(await db.pg.query('select count(*)::int n from client_portal_sessions')).rows[0].n;
+ const owner=await run({operation:'view',profile:'owner'});
+ expect(owner).toMatchObject({status:200,ok:true,profile:'owner'});
+ // `publishedAt` e `lastUpdate` dos registros montados na hora são o instante da consulta.
+ const semInstante=value=>JSON.parse(JSON.stringify(value,(key,item)=>['publishedAt','lastUpdate'].includes(key)?undefined:item));
+ expect(semInstante(owner.portal)).toEqual(semInstante(client));
+ expect(Object.keys(owner.portal).length).toBeGreaterThan(10);
+ expect(owner.permissions.viewCosts).toBe(true);
+ const observer=await run({operation:'view',profile:'observer'});
+ expect(observer.permissions).toMatchObject({viewCosts:false,viewMedia:true});
+ expect(observer.portal.costSummaries).toEqual([]);
+ expect((await db.pg.query('select count(*)::int n from client_portal_sessions')).rows[0].n).toBe(sessions);
+ expect(await run({operation:'view',profile:'invalido'})).toMatchObject({status:400});
+ expect(await run({operation:'view'},{id:'eng-1',role:'engenheiro'})).toMatchObject({status:403});
+ expect(await run({operation:'view'},{id:'admin-2',role:'admin',obraId:'outra'})).toMatchObject({status:403});
+ source.obras[0].portalCliente.ativo=false;await seedPortalSource(db,source);
+ expect(await run({operation:'view'})).toMatchObject({status:404,code:'PORTAL_SUSPENDED'});
+});
 beforeEach(async()=>{await db.pg.exec("truncate client_portal_audit_events,client_portal_sessions,client_portal_project_memberships,client_portal_publications,client_portal_users cascade");await seedPortalSource(db,data);await admin("provision",{email:"cliente@example.com",password:"SenhaInicial1234",profile:"owner"});});
 it("percorre provisionamento, publicação, login, sessão, dashboard e logout com SQL real",async()=>{
   expect((await db.pg.query("select * from client_portal_publications")).rows).toHaveLength(0);

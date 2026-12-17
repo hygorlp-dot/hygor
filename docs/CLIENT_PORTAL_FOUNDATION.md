@@ -63,7 +63,7 @@ A projeção enviada ao cliente permite campos explicitamente listados. Não ent
 ## Migrações e publicação posterior
 
 1. Conferir se `migrations/005_client_portal_foundation.up.sql` já foi homologada/aplicada.
-2. Homologar e aplicar `migrations/20261114125534_client_portal_atomic_publication.up.sql` no momento autorizado.
+2. Aplicar `migrations/20261114125534_client_portal_atomic_publication.up.sql` com `npm run client-portal:migrate` (registrado no `prebuild` antes de `acesso-publico:migrate`). Em 17/12/2026 a produção ainda não tinha essas funções: criar acesso, publicar, suspender e trocar senha respondiam `PGRST202`.
 3. A segunda migração adiciona funções invoker restritas a service_role, com publicação, provisionamento, revogação e auditoria atômicos; a troca de senha revoga as sessões na mesma transação. Não altera tabelas financeiras.
 4. Associar o domínio à hospedagem, configurar o DNS indicado pelo provedor e conferir o certificado. Não presumir um registro DNS sem consultar a configuração real naquele momento.
 5. Cadastrar os acessos reais e liberar as obras, conferindo cada perfil antes de compartilhar.

@@ -3,7 +3,6 @@
   --mrc-navy: #0d1b2e;
   --mrc-gold: #b9985b;
   --mrc-sand: #f3f0e9;
-  --mrc-slate: #78818b;
   --arcd-surface-overlay: rgb(13 27 46 / 56%);
 }
 [data-theme] {color-scheme:light;}

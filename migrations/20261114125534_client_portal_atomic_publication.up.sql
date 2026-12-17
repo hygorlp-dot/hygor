@@ -1,4 +1,5 @@
--- Somente preparação local. Requer 005_client_portal_foundation.up.sql.
+-- Funções administrativas do Portal do Cliente. Requer 005_client_portal_foundation.up.sql.
+-- Aplicação: npm run client-portal:migrate (scripts/apply-client-portal.mjs).
 -- Todos os comandos são atômicos e não escrevem em tabelas financeiras.
 grant select,insert,update,delete on public.client_portal_users,public.client_portal_project_memberships,
   public.client_portal_sessions,public.client_portal_publications,public.client_portal_audit_events to service_role;

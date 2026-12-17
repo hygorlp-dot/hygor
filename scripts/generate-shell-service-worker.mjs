@@ -7,7 +7,7 @@ export const SHELL_CACHE_CONFIG = Object.freeze({
   globPatterns: [
     "index.html",
     "manifest.webmanifest",
-    "logo-arcd.png",
+    "brand/marcell/icon-192.png",
     "assets/index-*.js",
     "assets/index-*.css",
     "assets/rolldown-runtime-*.js",

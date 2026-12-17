@@ -3,7 +3,6 @@
   --arcd-motion-normal: 180ms;
   --arcd-motion-slow: 280ms;
   --arcd-ease-standard: cubic-bezier(0.2, 0, 0, 1);
-  --arcd-ease-emphasized: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {

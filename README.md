@@ -50,8 +50,8 @@ Antes de qualquer intervenção excepcional, exporte também:
 │   └── ai-agent.js         ← ponte autenticada para o Google Gemini
 │
 ├── public/
-│   ├── index.html          ← substituir (carrega a fonte Inter)
-│   └── logo-arcd.png
+│   ├── brand/marcell/      ← vetores oficiais e ícones da MARCELL
+│   └── fonts/              ← Inter, Geist Mono, Nimbus Sans e P052
 │
 ├── src/
 │   ├── App.jsx             ← substituir

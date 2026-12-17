@@ -37,7 +37,7 @@ colors:
   operational-control-border: "#8A96A5"
 typography:
   saas-body:
-    fontFamily: 'Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
+    fontFamily: 'Inter, Helvetica Neue, Arial, sans-serif'
     fontSize: '0.8125rem'
     lineHeight: 1.5
   print-document:
@@ -45,15 +45,15 @@ typography:
     fontSize: '11px'
     lineHeight: 1.4
   pilot-metric:
-    fontFamily: 'Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
+    fontFamily: 'Inter, Helvetica Neue, Arial, sans-serif'
     fontSize: '1.125rem'
     lineHeight: 1.35
   pilot-metric-compact:
-    fontFamily: 'Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
+    fontFamily: 'Inter, Helvetica Neue, Arial, sans-serif'
     fontSize: '1rem'
     lineHeight: 1.35
   pilot-touch-control:
-    fontFamily: 'Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
+    fontFamily: 'Inter, Helvetica Neue, Arial, sans-serif'
     fontSize: '1rem'
     lineHeight: 1.5
   display:
@@ -62,49 +62,49 @@ typography:
     fontWeight: 400
     lineHeight: 1.2
   navigation:
-    fontFamily: 'Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
+    fontFamily: 'Inter, Helvetica Neue, Arial, sans-serif'
     fontSize: '0.75rem'
     fontWeight: 400
   dashboard-title:
-    fontFamily: 'Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
+    fontFamily: 'Inter, Helvetica Neue, Arial, sans-serif'
     fontSize: '1.375rem'
     fontWeight: 500
   headline:
-    fontFamily: 'Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
+    fontFamily: 'Inter, Helvetica Neue, Arial, sans-serif'
     fontSize: '1.375rem'
     fontWeight: 600
     lineHeight: 1.35
     letterSpacing: '-0.02em'
   title:
-    fontFamily: 'Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
+    fontFamily: 'Inter, Helvetica Neue, Arial, sans-serif'
     fontSize: '0.9375rem'
     fontWeight: 600
     lineHeight: 1.35
   card-title:
-    fontFamily: 'Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
+    fontFamily: 'Inter, Helvetica Neue, Arial, sans-serif'
     fontSize: '0.875rem'
     fontWeight: 600
     lineHeight: 1.35
   body:
-    fontFamily: 'Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
+    fontFamily: 'Inter, Helvetica Neue, Arial, sans-serif'
     fontSize: '0.8125rem'
     fontWeight: 400
     lineHeight: 1.5
     letterSpacing: '0.01rem'
   label:
-    fontFamily: 'Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
+    fontFamily: 'Inter, Helvetica Neue, Arial, sans-serif'
     fontSize: '0.8125rem'
     fontWeight: 400
     letterSpacing: '0.01rem'
   caption:
-    fontFamily: 'Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
+    fontFamily: 'Inter, Helvetica Neue, Arial, sans-serif'
     fontSize: '0.75rem'
   kpi:
-    fontFamily: 'Inter, Geist, IBM Plex Sans, Helvetica Neue, Arial, sans-serif'
+    fontFamily: 'Inter, Helvetica Neue, Arial, sans-serif'
     fontSize: '1.125rem'
     fontWeight: 600
   data-mono:
-    fontFamily: 'Geist Mono, IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace'
+    fontFamily: 'Geist Mono, ui-monospace, SFMono-Regular, Menlo, monospace'
     fontSize: '0.8125rem'
     fontWeight: 400
 rounded:
@@ -185,13 +185,13 @@ Este documento descreve a implementação atual; as notas históricas abaixo nã
 
 ## Histórico — direção SAP, 01/11/2026
 
-O usuário escolheu a referência SAP do awesome-design-md. A versão inicial de MARCELL Operacional usava fonte 72; a implementação atual usa IBM Plex Sans, preservando azul funcional, faixas claras e hierarquia de trabalho. O registro de temas é a fonte dos papéis e da geometria. Referências e decisões daquela etapa: `docs/DESIGN-SAP-MARCELL-20261101.md`. Os nomes e valores históricos não devem ser copiados para novas interfaces.
+O usuário escolheu a referência SAP do awesome-design-md. A versão inicial de MARCELL Operacional usava fonte 72; a implementação atual usa Inter, preservando azul funcional, faixas claras e hierarquia de trabalho. O registro de temas é a fonte dos papéis e da geometria. Referências e decisões daquela etapa: `docs/DESIGN-SAP-MARCELL-20261101.md`. Os nomes e valores históricos não devem ser copiados para novas interfaces.
 
 ## Histórico — temas SaaS, 31/10/2026
 
 Revisão de consistência de 01/11/2026: áreas de trabalho usam botões delimitados, contagem separada e seleção com fundo/borda, além de hover e foco. Ações e campos de cabeçalho se alinham pela base dos controles; o status de salvamento é informativo e acompanha a altura das ações. Mais módulos no celular usa o Dialog compartilhado, fora da navegação inferior, com bloqueio de fundo e foco por teclado. Evidências e limites estão em `docs/REVISAO-GERAL-ERP-20261101.md`.
 
-O usuário rejeitou a direção visual anterior e pediu simplicidade de fluxo e temas consistentes. Naquela etapa foram usados Inter no tema Claro e Source Sans 3 no Institucional. Esses valores foram substituídos pelo contrato atual: IBM Plex Sans em todos os temas operacionais e MARCELL Preciso como padrão. As preferências são normalizadas pelo registro e pela validação de temas; receitas históricas não prevalecem sobre essa base.
+O usuário rejeitou a direção visual anterior e pediu simplicidade de fluxo e temas consistentes. Naquela etapa foram usados Inter no tema Claro e Source Sans 3 no Institucional. Esses valores foram substituídos pelo contrato atual: Inter em todos os temas operacionais e MARCELL Preciso como padrão. As preferências são normalizadas pelo registro e pela validação de temas; receitas históricas não prevalecem sobre essa base.
 
 As receitas compartilhadas usam tokens semânticos, com ponte comum para shadcn, controles legados e primitivos. Densidade é independente do tema; o toque preserva 44 px. Não fixar cores de tema em páginas. No Financeiro, quatro entradas de rotina antecedem Mais áreas; em Compras, busca visível, filtros adicionais sob demanda e registros móveis compactos. Marca, documentos impressos e modo TV preservam seus requisitos. Pesquisa, limites e critérios: `docs/DESIGN-SAAS-TEMAS-20261031.md`.
 
@@ -256,12 +256,10 @@ Sucesso, atenção, erro e informação usam seus próprios tokens semânticos. 
 ## Typography
 
 **Display Font:** P052, com Georgia e serif de reserva.
-**Body Font:** Geist (variável, `public/fonts/geist`, OFL) desde 19/11/2026, com Inter, IBM Plex Sans, Helvetica Neue e Arial de reserva.
-**Label/Mono Font:** Geist Mono, com IBM Plex Mono e fontes monoespaçadas de sistema de reserva, para identificadores técnicos.
+**Body Font:** Inter (variável, `public/fonts/inter`, OFL), com Helvetica Neue e Arial de reserva.
+**Label/Mono Font:** Geist Mono (variável, `public/fonts/geist`, OFL), com fontes monoespaçadas do sistema de reserva, para identificadores técnicos.
 
-O parágrafo abaixo registra o contrato anterior com IBM Plex Sans; a seção "Direção Plataforma — 19/11/2026" prevalece sobre ele.
-
-IBM Plex Sans é a fonte operacional de títulos, corpo, controles e números financeiros no registro dos temas. Os pesos 400, 500 e 600 são servidos localmente em `public/fonts/ibm-plex`, com `font-display:swap`; suas declarações ficam em `tokens/typography.css`, junto da base de compatibilidade. Em 15/11/2026, as aliases do CSS legado passaram a consumir os tokens compartilhados. A revisão conferiu estilos computados e carregamento da fonte em Dashboard, Financeiro e Planejamento, nos quatro temas e em desktop/celular. Novas interfaces consomem os componentes e tokens compartilhados. P052 permanece na mensagem institucional do acesso desktop. Os arquivos históricos Source Sans 3 não definem o contrato operacional. Nimbus Sans permanece incorporada aos relatórios; as fontes URW/Artifex continuam nos diretórios de identidade e impressão. Os pesos e a escala existentes não foram alterados nesta consolidação.
+Inter é a fonte operacional de títulos, corpo, controles e números financeiros em todos os temas, servida localmente com `font-display:swap`; a declaração fica em `tokens/typography.css`. As aliases do CSS legado consomem os tokens compartilhados. P052 permanece na mensagem institucional do acesso desktop. Nimbus Sans permanece incorporada aos relatórios; as fontes URW/Artifex continuam nos diretórios de identidade e impressão.
 
 ### Hierarchy
 - **Display:** mensagem institucional do acesso, com tamanho fluido definido no frontmatter.
@@ -272,7 +270,7 @@ IBM Plex Sans é a fonte operacional de títulos, corpo, controles e números fi
 - **Label:** rótulo (14 px); **caption:** apoio (13 px). Não repetir escalas históricas menores em novas interfaces.
 - **KPI:** valor principal (24 px), com algarismos tabulares.
 
-**The Operational Type Rule.** Valores financeiros usam a família operacional IBM Plex Sans e algarismos tabulares; monoespaçada pode identificar códigos, PIX, CPF, patrimônio e NSR. `FONT_DISPLAY` do legado também aponta para `--arcd-font-sans` nas telas operacionais.
+**The Operational Type Rule.** Valores financeiros usam a família operacional Inter e algarismos tabulares; monoespaçada pode identificar códigos, PIX, CPF, patrimônio e NSR. `FONT_DISPLAY` do legado também aponta para `--arcd-font-sans` nas telas operacionais.
 
 Campos usam 16 px em telas até 767 px. O modo TV admite títulos maiores para leitura à distância. Não reduzir texto para fazê-lo caber nem cortar valores monetários.
 
@@ -346,7 +344,7 @@ Identificação legal cadastrada, conteúdos, valores, assinaturas e colunas nã
 - **Do** usar a assinatura e o monograma oficiais em suas versões adequadas ao fundo.
 - **Do** preservar contraste, foco visível, estados textuais e alvos de toque.
 - **Do** manter valores completos, algarismos tabulares e informações de relatório legíveis.
-- **Do** usar Geist (via `--arcd-font-sans`) na operação e P052 somente na mensagem institucional do acesso.
+- **Do** usar Inter (via `--arcd-font-sans`) na operação e P052 somente na mensagem institucional do acesso.
 
 ### Don't:
 - **Don't** redesenhar, distorcer ou aplicar filtros aos vetores oficiais.
@@ -363,7 +361,7 @@ A folha usa larguras proporcionais ao conteúdo; funcionário, cargo e obra rece
 
 A direção aprovada passou a todos os módulos da operação web. `marcell-workspaces.css`, carregado após o piloto, define a composição e a nova tipografia. TV e documentos impressos mantêm sua escala específica.
 
-- **Fonte naquela etapa:** Source Sans 3 variável, servida localmente. A família foi substituída por IBM Plex Sans; novos tamanhos e controles seguem a escala vigente de `foundations.js` e os papéis do registro. A documentação e as licenças antigas não determinam a aparência atual.
+- **Fonte naquela etapa:** Source Sans 3 variável, servida localmente. A família foi substituída por Inter; novos tamanhos e controles seguem a escala vigente de `foundations.js` e os papéis do registro. A documentação e as licenças antigas não determinam a aparência atual.
 - **Layout:** conteúdo ocupa a largura disponível depois da navegação lateral. Padding de 24 px no desktop e 14 px no celular; agrupamentos com 8–12 px. O espaçamento separa tarefas e preserva proximidade entre campos relacionados.
 - **Controles:** 40 px no desktop, 36 px no modo compacto, 48 px no espaçoso, 44 px de toque no celular. Planilhas mantêm densidade própria no desktop e rolagem interna.
 - **Fluxo:** identidade e ação principal → contexto e filtros → lista/planilha/cronograma → análises complementares. Não colocar sequências de indicadores ou configurações antes da área de trabalho.
@@ -512,12 +510,12 @@ Nome de registro usa RecordAction; comandos não devem ser repetidos quando o no
 
 ## Piloto P1 — MARCELL Preciso
 
-Direção aprovada na entrevista: lateral azul-marinho ajustável, conteúdo claro, ações em azul e dourado reservado à marca. O tema `marcell` passa a se chamar MARCELL Preciso e é o padrão para novos navegadores, com densidade Compacta; preferências existentes de tema e densidade continuam válidas. Toda a ERP usa IBM Plex Sans nos papéis operacionais, pesos 400/500/600, com números tabulares. Documentos e Modo TV conservam seus papéis próprios. Não aplicar fonte ou cor diretamente nos módulos para contornar a base. Piloto local, sem deploy.
+Direção aprovada na entrevista: lateral azul-marinho ajustável, conteúdo claro, ações em azul e dourado reservado à marca. O tema `marcell` passa a se chamar MARCELL Preciso e é o padrão para novos navegadores, com densidade Compacta; preferências existentes de tema e densidade continuam válidas. Toda a ERP usa Inter nos papéis operacionais, pesos 400/500/600, com números tabulares. Documentos e Modo TV conservam seus papéis próprios. Não aplicar fonte ou cor diretamente nos módulos para contornar a base. Piloto local, sem deploy.
 
 
 ## Composição de listas operacionais — 02/11/2026
 
-Compras e Financeiro adotam WorkspaceHeading e WorkspaceCommandBar: título e navegação juntos, uma barra com escopo/consulta/ações e resumo compacto antes da lista. A composição vem da base compartilhada, preserva IBM Plex Sans e tokens semânticos, mantém lateral azul-marinho MARCELL e se reorganiza para toque no celular. Valores, alertas, permissões e ações do registro permanecem explícitos. Nenhuma transição financeira muda por efeito de layout.
+Compras e Financeiro adotam WorkspaceHeading e WorkspaceCommandBar: título e navegação juntos, uma barra com escopo/consulta/ações e resumo compacto antes da lista. A composição vem da base compartilhada, preserva Inter e tokens semânticos, mantém lateral azul-marinho MARCELL e se reorganiza para toque no celular. Valores, alertas, permissões e ações do registro permanecem explícitos. Nenhuma transição financeira muda por efeito de layout.
 
 
 ## MARCELL Vidro — portal do cliente, 14/11/2026
@@ -528,7 +526,7 @@ Tema aprovado pelo usuário para o portal: vidro fosco claro e residência conte
 
 Aprovada pelo usuário a partir do canvas "ERP MARCELL — Direções visuais" (direção D, após pedir algo mais tecnológico e maduro, com fontes menores). Prevalece sobre as descrições anteriores de fonte, escala e ação do Preciso.
 
-- **Fonte:** Geist e Geist Mono variáveis, servidas localmente em `public/fonts/geist` (pacote oficial `geist` 1.9.2, OFL). `--arcd-font-sans` começa por Geist em `tokens/typography.css`, `themeRegistry.js` e `marcell-workspaces.css`; Inter e IBM Plex ficam de reserva. Relatórios, impressão e Modo TV mantêm Nimbus Sans.
+- **Fonte:** Inter na interface e Geist Mono nos identificadores técnicos, servidas localmente (OFL). `--arcd-font-sans` fica em `tokens/typography.css`. Relatórios e impressão mantêm Nimbus Sans.
 - **Escala compacta** (`foundations.js`, espelhada em `tokens/typography.css`): título de página 22 px, indicador 18 px, título de seção 15 px, título de cartão 14 px, corpo, rótulo, controle e tabela 13 px, legenda 12 px, título de diálogo 16 px. Controles de toque continuam em 16 px e alvos em 44 px.
 
 Em 23/11/2026, a densidade Compacta passou a aplicar a escala reduzida no ERP web em todos os temas e larguras. No desktop, a escala usa título de página de 20 px e indicador de 16 px. No celular, usa 18 px e 15 px. Corpo, rótulos, botões e tabelas usam 12 px, títulos de seção usam 14 px e o recuo de painéis e a distância entre caixas usam 8 px. A escala de referência acima atende às outras densidades. O contrato fica em `themes/operating-contract.css` e é aplicado à área de trabalho. Modo TV e impressão têm regras próprias.

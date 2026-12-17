@@ -1,4 +1,4 @@
-/* Caixas e reservatórios — ARCD Carbon: ouro só para ação, foco e seleção;
+/* Caixas e reservatórios — ouro só para ação, foco e seleção;
    Plex Mono só para medidas e valores; painéis de 4px, campos de 8px. */
 .box-memory {
   --bx-gold: var(--arcd-action-primary);
@@ -11,7 +11,7 @@
   --bx-line-strong: var(--arcd-border-strong);
   --bx-surface: var(--arcd-surface-card);
   --bx-page: var(--arcd-surface-muted);
-  --bx-mono: var(--arcd-font-mono, "IBM Plex Mono", ui-monospace, monospace);
+  --bx-mono: var(--arcd-font-mono);
   --bx-warn-text: var(--arcd-warning-text);
   --bx-warn-surface: var(--arcd-warning-surface);
   --bx-warn-border: var(--arcd-warning-border);
