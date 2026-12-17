@@ -4,6 +4,7 @@ import {mutateQuoteDispatch} from "./quote-dispatch.js";
 import {ORDER_TERM_FIELDS,normalizeOrderTerms,preserveOrderTerms} from "./order-terms.js";
 import { validarCustoFinal } from "./final-cost.js";
 import { herdarVinculoDaSolicitacao } from "./budget-link.js";
+import { normalizarRateioEtapas, validarRateioEtapas } from "./stage-split.js";
 import { active, toCents } from "../financeiro/ledger.js";
 import { isDateInClosedPeriod } from "../financeiro/workflows.js";
 import { hasValidUnitConversion, purchaseUnitOf } from "./unit-conversion.js";
@@ -135,6 +136,16 @@ const normalizeOrder=(data,raw,current,{newMaterials=[],siblingQuoteId=""}={})=>
   if(isDateInClosedPeriod(data,date))return {error:"O período financeiro deste pedido está fechado."};
   const items=normalizeItems(data,raw.itens,newMaterials,current);
   if(items.error)return items;
+  // Divisão do item entre etapas: só etapas de um orçamento desta obra
+  // (aprovado ou rascunho, o mesmo que a tela oferece).
+  const etapasDaObra=new Set((data.orcamentos||[]).filter(o=>String(o.obraId)===obraId)
+    .flatMap(o=>(o.etapas||[]).map(e=>String(e.id))));
+  for(const item of items.items){
+    const erroRateio=validarRateioEtapas(item,etapasDaObra);
+    if(erroRateio)return {error:erroRateio};
+    const rateio=normalizarRateioEtapas(item.rateioEtapas);
+    if(rateio.length)item.rateioEtapas=rateio;else delete item.rateioEtapas;
+  }
   const requestId=String(raw.solicitacaoId||"");
   const request=requestId?requestById(data,requestId):null;
   if(requestId&&!request)return {error:"A solicitação relacionada ao pedido não existe."};

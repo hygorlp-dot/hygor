@@ -2,6 +2,7 @@ import {getActiveBudgetBaseline} from '../orcamentos/calculations.js';
 import {isActiveThirdPartyContract} from '../terceirizados/lifecycle.js';
 import {selectDRE,selectCommitments,buildFinancialLedger,toCents} from './ledger.js';
 import {posicaoDoPedido} from '../compras/purchase-position.js';
+import {dividirCentavosPorEtapa,itemDividido,normalizarRateioEtapas} from '../compras/stage-split.js';
 import {forecastStageRoot} from './forecast-duplication.js';
 
 export const SERVICE_LINK_COMMAND='VINCULO_PREVISAO_TERCEIRO_SALVO';
@@ -13,7 +14,7 @@ export const serviceContractAmount=c=>{
  const total=values.reduce((s,v)=>s+toCents(v),0);return Number.isSafeInteger(total)?total:null;
 };
 const contractBasis=c=>[String(c.id),String(c.obraId),c.active!==false,String(c.status||'').trim().toLowerCase(),c.tipoContrato||'medicao',Number(c.contractValue||0),(c.etapas||[]).map(e=>[String(e.id),Number(e.valor||0),e.tarefaId||''])];
-const orderBasis=o=>[String(o.id),String(o.obraId),posicaoDoPedido(o,[]).viva,[o.valorTotal,o.total,o.valor].map(v=>Number(v||0)),(o.itens||[]).map(i=>[i.id||'',Number(i.qtd||0),Number(i.precoUnit||0),i.orcNivel1Id||'',i.orcItemId||''])];
+const orderBasis=o=>[String(o.id),String(o.obraId),posicaoDoPedido(o,[]).viva,[o.valorTotal,o.total,o.valor].map(v=>Number(v||0)),(o.itens||[]).map(i=>[i.id||'',Number(i.qtd||0),Number(i.precoUnit||0),i.orcNivel1Id||'',i.orcItemId||'',...(itemDividido(i)?[normalizarRateioEtapas(i.rateioEtapas).map(r=>[r.orcNivel1Id,r.qtd])]:[])])];
 export function serviceLinkSources(data,contractId,orderIds=[]){
  const c=(data.terceirizados||[]).find(c=>same(c.id,contractId));
  return JSON.stringify([c?contractBasis(c):null,[...orderIds].sort().map(id=>{const o=(data.pedidos||[]).find(o=>same(o.id,id));return o?orderBasis(o):null;})]);
@@ -26,7 +27,7 @@ export function serviceForecastBasis(data,obraId){
 function sourceConflict(data,contract,orderIds,budget,stageId){
  const root=id=>forecastStageRoot(budget,id),orders=(data.pedidos||[]).filter(o=>orderIds.some(id=>same(id,o.id)));
  if(orders.length!==orderIds.length||orders.some(o=>!same(o.obraId,contract.obraId)||!posicaoDoPedido(o,[]).viva))return 'Pedido ausente, inativo ou de outra obra. Reconfira o vínculo.';
- if(orders.some(o=>(o.itens||[]).some(i=>{const id=i.orcNivel1Id||budget.itens?.find(b=>same(b.id,i.orcItemId))?.etapaId;return id&&root(id)!==stageId;})))return 'O pedido possui itens de outra etapa ou de uma etapa removida. Confira a apropriação antes de vincular.';
+ if(orders.some(o=>(o.itens||[]).some(i=>dividirCentavosPorEtapa(i,0).some(part=>{const id=part.orcNivel1Id||budget.itens?.find(b=>same(b.id,part.orcItemId))?.etapaId;return id&&root(id)!==stageId;}))))return 'O pedido possui itens de outra etapa ou de uma etapa removida. Confira a apropriação antes de vincular.';
  const measurements=(data.medicoesTerc||[]).filter(m=>same(m.tercId,contract.id));
  if(measurements.some(m=>!same(m.obraId,contract.obraId)))return 'Há medição com obra divergente. Corrija o vínculo em Terceiros.';
  const invoices=(data.notasFiscais||[]).filter(n=>orderIds.some(id=>same(id,n.pedidoId))||measurements.some(m=>same(m.notaFiscalId,n.id)||same(m.id,n.medicaoTercId)));

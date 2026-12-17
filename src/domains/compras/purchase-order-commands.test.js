@@ -35,6 +35,28 @@ describe("comandos transacionais de pedidos",()=>{
     expect(result.data.solicitacoesCompra[0]).toMatchObject({status:"pedido_gerado",pedidoId:"p-1"});
   });
 
+  it("grava o item dividido entre etapas do orçamento da obra e recusa divisão inválida",()=>{
+    const data={...base(),orcamentos:[{id:"orc-1",obraId:"o-1",etapas:[{id:"fund"},{id:"terreo"}]},
+      {id:"orc-x",obraId:"o-2",etapas:[{id:"outra-obra"}]}]};
+    const order=rawOrder();
+    order.itens[0]={...order.itens[0],qtd:14,orcNivel1Id:"fund",rateioEtapas:[{orcNivel1Id:"terreo",qtd:"3.5"}]};
+    const saved=applyPurchaseOrderCommand(data,command(PURCHASE_ORDER_COMMAND.PURCHASE_ORDER_SAVED,{order}));
+    expect(saved.ok).toBe(true);
+    expect(saved.data.pedidos[0].itens[0].rateioEtapas).toEqual([{orcNivel1Id:"terreo",qtd:3.5}]);
+
+    const semDivisao=applyPurchaseOrderCommand(data,command(PURCHASE_ORDER_COMMAND.PURCHASE_ORDER_SAVED,{order:rawOrder()}));
+    expect(semDivisao.data.pedidos[0].itens[0]).not.toHaveProperty("rateioEtapas");
+
+    const invalida=(rateioEtapas,extra={})=>{
+      const o=rawOrder();o.itens[0]={...o.itens[0],qtd:14,orcNivel1Id:"fund",...extra,rateioEtapas};
+      return applyPurchaseOrderCommand(data,command(PURCHASE_ORDER_COMMAND.PURCHASE_ORDER_SAVED,{order:o})).reason;
+    };
+    expect(invalida([{orcNivel1Id:"outra-obra",qtd:1}])).toMatch(/não existe no orçamento/);
+    expect(invalida([{orcNivel1Id:"terreo",qtd:20}])).toMatch(/passa da quantidade/);
+    expect(invalida([{orcNivel1Id:"terreo",qtd:0}])).toMatch(/maior que zero/);
+    expect(invalida([{orcNivel1Id:"terreo",qtd:1}],{orcNivel1Id:""})).toMatch(/etapa principal/);
+  });
+
   it("não permite reduzir pedido abaixo do recebido ou do valor pago",()=>{
     const data=base();
     data.pedidos=[{...rawOrder(),version:2,itens:[{id:"i-1",materialId:"m-1",qtd:2,qtdRecebida:1,precoUnit:50}],

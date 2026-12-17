@@ -3,6 +3,7 @@
 import { normalizeApprovalInstances } from "../aprovacoes/index.js";
 import { normalizeRealEstateCommercial } from "../comercial/real-estate";
 import { UNIDADES_PADRAO } from "../compras/LegacySupport.jsx";
+import { normalizarRateioEtapas } from "../compras/stage-split.js";
 import { APP_SCHEMA_VERSION, finalizeNormalizedData } from "./record-schema";
 import { valorPagamentoNota } from "../financeiro/payables";
 import { CONDOMINIOS_PADRAO } from "../licenciamento/catalog.js";
@@ -1130,6 +1131,9 @@ export const normalizeData = incoming => {
         // As unidades não batem - o dinheiro, sim.
         orcItemId:   i.orcItemId  || "",
         orcNivel1Id: i.orcNivel1Id || "",
+        // Etapas extras do item (a principal fica com o restante). Ver compras/stage-split.js.
+        // Só existe quando há divisão: pedidos antigos mantêm o formato.
+        rateioEtapas:normalizarRateioEtapas(i.rateioEtapas).length?normalizarRateioEtapas(i.rateioEtapas):undefined,
         referenciaId:i.referenciaId || x.referenciaId || "",
         fonteRef:    i.fonteRef    || "",
         codigoRef:   i.codigoRef   || "",

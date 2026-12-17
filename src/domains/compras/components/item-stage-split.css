@@ -1,0 +1,10 @@
+/* Divisão de um item do pedido entre etapas (ItemStageSplit.jsx). Mesmo ritmo das remessas. */
+.item-stage-split{margin-top:var(--arcd-space-2);border:0;padding:0;min-width:0}
+.item-stage-split__start{margin-top:var(--arcd-space-1)}
+.item-stage-split legend{font-size:var(--arcd-type-label);font-weight:var(--arcd-font-weight-semibold);color:var(--arcd-text-primary)}
+.item-stage-split__note{margin-top:var(--arcd-space-1);font-size:var(--arcd-type-caption);color:var(--arcd-text-secondary)}
+.item-stage-split__note b{color:var(--arcd-text-primary)}
+.item-stage-split__note[role="alert"]{color:var(--arcd-danger-text)}
+.item-stage-split__row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:var(--arcd-space-2);align-items:end;margin-top:var(--arcd-space-1)}
+.item-stage-split__row .item-stage-split__note{grid-column:1/-1;margin-top:0}
+.item-stage-split__actions{display:flex;flex-wrap:wrap;gap:var(--arcd-space-2);margin-top:var(--arcd-space-1)}

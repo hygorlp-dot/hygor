@@ -100,6 +100,9 @@ export function repetirPedido(pedido, { hoje, novoId }) {
       ...Object.fromEntries(CAMPOS_ITEM_REPETIDO.map(campo => [campo, item[campo] ?? ""])),
       id: novoId(), qtd: String(item.qtd ?? ""), precoUnit: String(item.precoUnit ?? ""), qtdRecebida: 0,
       fatorConversao: item.fatorConversao || 1, precoRef: item.precoRef || 0,
+      // A divisão entre etapas acompanha o item; o operador confere antes de salvar.
+      ...(Array.isArray(item.rateioEtapas) && item.rateioEtapas.length
+        ? { rateioEtapas: item.rateioEtapas.map(parte => ({ orcNivel1Id: parte.orcNivel1Id, qtd: parte.qtd })) } : {}),
     })),
   };
 }

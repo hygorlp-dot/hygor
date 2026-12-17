@@ -3,6 +3,7 @@ import {pedidoVivo} from '../compras/purchase-position.js';
 import {conversionFactorOf,referenceQuantityOf} from '../compras/unit-conversion.js';
 import {forecastStageRoot} from './forecast-duplication.js';
 import {tarefasDaObra} from '../estoque/task-allocation.js';
+import {dividirCentavosPorEtapa,itemDividido,normalizarRateioEtapas} from '../compras/stage-split.js';
 
 const active=r=>r&&r.deletedAt==null&&r.ativo!==false&&!['cancelado','cancelada','estornado','estornada','rejeitado','rejeitada','arquivado','arquivada'].includes(String(r.status||'').toLowerCase());
 const unit=v=>String(v||'').trim().toUpperCase().replace(/^UND$/,'UN');
@@ -20,7 +21,7 @@ export function stockForecastBasis(data,obraId,budget){
   reservations:scope('reservasEstoque').map(r=>[r.id,r.materialId,quantity(r.quantidade??r.qtd),active(r),r.liberada===true,...refs(r)]),
   tasks:tarefasDaObra(data,obraId).map(t=>[t.id,t.etapaId||'']),
   materials:(data.materiais||[]).filter(m=>materialIds.has(m.id)).map(m=>[m.id,m.codigo||'',unit(m.unidade),active(m)]),
-  orders:scope('pedidos').map(o=>[o.id,pedidoVivo(o),(o.itens||[]).map(i=>[i.id,i.materialId||'',quantity(i.qtd),quantity(i.qtdRecebida||0),conversionFactorOf(i),unit(i.unidadeRef),active(i),...refs(i)])])};
+  orders:scope('pedidos').map(o=>[o.id,pedidoVivo(o),(o.itens||[]).map(i=>[i.id,i.materialId||'',quantity(i.qtd),quantity(i.qtdRecebida||0),conversionFactorOf(i),unit(i.unidadeRef),active(i),...refs(i),...(itemDividido(i)?[normalizarRateioEtapas(i.rateioEtapas).map(r=>[r.orcNivel1Id,r.qtd])]:[])])])};
 }
 
 // Cobertura é quantidade, não um novo lançamento contábil. O preço orçado
@@ -79,15 +80,27 @@ export function stockForecast(data,obraId,budget){
   row.reserved+=q;
   row.sources.push({type:'reserva',id:reservation.id,quantity:q});
  }
+ // Item dividido entre etapas (stage-split.js): o saldo a receber vai para
+ // cada etapa na proporção da sua quantidade. A conferência com as entradas
+ // físicas é do item inteiro e fica na primeira parte.
  for(const order of orders)for(const item of order.itens||[]){
   const candidates=materialRows(item.materialId);if(!candidates.length||!active(item))continue;
-  const row=target(item,candidates),q=quantity(item.qtd),received=quantity(item.qtdRecebida||0);
-  if(!row){candidates.forEach(r=>problem(r,'Pedido sem etapa inequívoca; confira o vínculo com o orçamento.'));continue;}
-  if(!(conversionFactorOf(item)>0)||unit(item.unidadeRef||materials.find(m=>m.id===row.materialId)?.unidade)!==unit(row.unidade)||!Number.isFinite(q)||!Number.isFinite(received)||q<0||received<0||received>q){problem(row,'Pedido com unidade, conversão ou recebimento inválido.');continue;}
-  row.openOrders+=referenceQuantityOf(item,Math.max(0,q-received));
-  const physicalReceived=movements.filter(m=>m.tipo==='entrada'&&m.pedidoId===order.id&&m.pedidoItemId===item.id).reduce((sum,m)=>sum+quantity(m.qtd),0);
-  if(Math.abs(physicalReceived-referenceQuantityOf(item,received))>0.00001)problem(row,'Recebimento do pedido diverge das entradas físicas; confira Compras e Estoque.');
-  row.sources.push({type:'pedido',id:order.id,itemId:item.id,quantity:referenceQuantityOf(item,Math.max(0,q-received))});
+  const q=quantity(item.qtd),received=quantity(item.qtdRecebida||0);
+  const parts=itemDividido(item)&&q>0
+   ?dividirCentavosPorEtapa(item,0).filter(part=>part.qtd>0).map(part=>({record:{...item,orcNivel1Id:part.orcNivel1Id,orcItemId:part.orcItemId},share:part.qtd/q}))
+   :[{record:item,share:1}];
+  parts.forEach(({record,share},index)=>{
+   const row=target(record,candidates);
+   if(!row){candidates.forEach(r=>problem(r,'Pedido sem etapa inequívoca; confira o vínculo com o orçamento.'));return;}
+   if(!(conversionFactorOf(item)>0)||unit(item.unidadeRef||materials.find(m=>m.id===row.materialId)?.unidade)!==unit(row.unidade)||!Number.isFinite(q)||!Number.isFinite(received)||q<0||received<0||received>q){problem(row,'Pedido com unidade, conversão ou recebimento inválido.');return;}
+   const open=referenceQuantityOf(item,Math.max(0,q-received)*share);
+   row.openOrders+=open;
+   if(index===0){
+    const physicalReceived=movements.filter(m=>m.tipo==='entrada'&&m.pedidoId===order.id&&m.pedidoItemId===item.id).reduce((sum,m)=>sum+quantity(m.qtd),0);
+    if(Math.abs(physicalReceived-referenceQuantityOf(item,received))>0.00001)problem(row,'Recebimento do pedido diverge das entradas físicas; confira Compras e Estoque.');
+   }
+   row.sources.push({type:'pedido',id:order.id,itemId:item.id,quantity:open});
+  });
  }
  for(const row of rows){
   if(row.physical< -0.00001||row.applied< -0.00001||row.reserved>row.physical+0.00001||row.applied>row.quantidade+0.00001)problem(row,'Saldo, aplicação ou reserva exige conciliação no Estoque.');

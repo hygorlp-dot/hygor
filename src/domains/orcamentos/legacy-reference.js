@@ -2,6 +2,7 @@
 import { referenceTotalOf } from "../compras/unit-conversion";
 import { pedidoVivo } from "../compras/purchase-position";
 import { statusPagamentoPedido } from "../compras/calculations";
+import { dividirValorPorEtapa } from "../compras/stage-split.js";
 
 // IndicadoresView nasceu fora de LegacyApp.jsx (não é extração, é tela
 // nova) - achado "RH analytics" de docs/AUDITORIA_RH.md.
@@ -127,8 +128,11 @@ export const calcControleCustosOrcamento = (data, orc) => {
   const transacaoPorId=new Map((data.transacoes||[]).map(t=>[t.id,t]));
   (data.pedidos||[]).filter(p=>p.obraId===orc.obraId&&pedidoVivo(p)).forEach(p=>{
     const pago=statusPagamentoPedido(p)==="pago"||(!!p.transacaoId&&transacaoPorId.get(p.transacaoId)?.status==="conciliado");
-    (p.itens||[]).forEach(i=>{const raiz=raizVinculo(i),total=Number(i.qtd||0)*Number(i.precoUnit||0),recebido=Number(i.qtdRecebida||0)*Number(i.precoUnit||0);
-      if(raiz){const l=linha(raiz);l.comprometido+=total;l.recebido+=recebido;if(pago)l.pago+=total;}else{sem.comprometido+=total;sem.recebido+=recebido;}
+    // Item dividido entre etapas: cada parte na sua etapa (compras/stage-split.js).
+    (p.itens||[]).forEach(i=>{const recebidos=dividirValorPorEtapa(i,Number(i.qtdRecebida||0)*Number(i.precoUnit||0));
+      dividirValorPorEtapa(i,Number(i.qtd||0)*Number(i.precoUnit||0)).forEach((parte,indice)=>{const raiz=raizVinculo(parte),total=parte.valor,recebido=recebidos[indice]?.valor||0;
+        if(raiz){const l=linha(raiz);l.comprometido+=total;l.recebido+=recebido;if(pago)l.pago+=total;}else{sem.comprometido+=total;sem.recebido+=recebido;}
+      });
     });
   });
   (data.movEstoque||[]).filter(m=>m.obraId===orc.obraId&&m.tipo==="consumo").forEach(m=>{const valor=Number(m.qtd||0)*Number(m.valorUnit||0),raiz=raizVinculo(m);if(raiz)linha(raiz).aplicado+=valor;else sem.aplicado+=valor;});

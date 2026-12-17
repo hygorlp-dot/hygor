@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 16/12/2026.
+Revisão do conteúdo: 17/12/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -1204,19 +1204,20 @@ Tenha o fornecedor, a obra e as condições negociadas.
 1. Localize o pedido e abra sua ficha.
 2. Abra Ficha completa · notas e anexos e confira a situação do pedido. Use Ver recebimentos do pedido para conferir o saldo físico e Ver notas fiscais da compra para localizar o documento fiscal. Perfis autorizados podem abrir Ver pagamentos da compra para conferir quem pagou e consultar os comprovantes vinculados. Em Anexos, confira o registro de origem de cada arquivo. Confirme a entrega e a quantidade na obra antes de registrar qualquer entrada.
 3. Confira itens, quantidades, entrega, frete e condições de pagamento.
-4. Use a ação disponível para o estado do pedido e acompanhe a resposta.
-5. Compare preços somente na mesma unidade e com conversão conferida. Se a comparação estiver indisponível, confira a unidade de referência, o preço e o fator antes de decidir.
-6. Ao preencher um pedido, use Salvar pedido ou Salvar rascunho no rodapé, conforme a situação escolhida. Para sair sem salvar, use Cancelar e confira o aviso antes de descartar.
-7. Na ficha completa, abra Conferir chave da NF-e e ID do Pix e cole o identificador do documento disponível. Consulte o registro existente se a busca localizar uma correspondência. Se localizar apenas a saída no extrato, abra a Conciliação para revisar o vínculo. A busca é uma consulta e não confirma nota, pagamento ou entrega.
-8. Em Pedidos, ajuste a obra e os filtros antes de Exportar para Excel. A aba Conferência mostra o escopo, as quantidades de linhas e os totais disponíveis. Consulte Recebimentos, Notas fiscais e Índice de anexos. Perfis com acesso financeiro também recebem Pagamentos. O índice lista referências aos anexos; os arquivos originais continuam na ficha.
+4. Quando o mesmo material serve a várias etapas, como o aço da obra toda, escolha a etapa principal do item e clique em Dividir entre etapas. Em cada linha, escolha a etapa e a quantidade, na unidade do item. A etapa principal fica com o restante. Dividir igualmente reparte a quantidade entre todas as etapas escolhidas.
+5. Use a ação disponível para o estado do pedido e acompanhe a resposta.
+6. Compare preços somente na mesma unidade e com conversão conferida. Se a comparação estiver indisponível, confira a unidade de referência, o preço e o fator antes de decidir.
+7. Ao preencher um pedido, use Salvar pedido ou Salvar rascunho no rodapé, conforme a situação escolhida. Para sair sem salvar, use Cancelar e confira o aviso antes de descartar.
+8. Na ficha completa, abra Conferir chave da NF-e e ID do Pix e cole o identificador do documento disponível. Consulte o registro existente se a busca localizar uma correspondência. Se localizar apenas a saída no extrato, abra a Conciliação para revisar o vínculo. A busca é uma consulta e não confirma nota, pagamento ou entrega.
+9. Em Pedidos, ajuste a obra e os filtros antes de Exportar para Excel. A aba Conferência mostra o escopo, as quantidades de linhas e os totais disponíveis. Consulte Recebimentos, Notas fiscais e Índice de anexos. Perfis com acesso financeiro também recebem Pagamentos. O índice lista referências aos anexos; os arquivos originais continuam na ficha.
 
 ### Como conferir se deu certo
 
-A ficha do pedido e sua situação correspondem ao combinado.
+A ficha do pedido e sua situação correspondem ao combinado. Ao reabrir o pedido, a divisão entre etapas aparece no item.
 
 ### O que merece atenção
 
-Na ficha completa, abra Itens e orçamento para conferir solicitação, cotação, pedido e etapa. Compare a parcela desta compra com o comprometido da etapa. Rascunhos ficam fora do comprometido. Pedido cancelado mantém histórico. Em Pagamentos, perfis autorizados podem conferir obrigação, saldo, baixas e comprovantes. Consulte o documento em Pagamentos ou abra o movimento já vinculado na Conciliação. Os atalhos só consultam registros existentes. Em DRE e caixa, compare comprometido, custo reconhecido e valor pago. Abra o memorial da compra ou o DRE da competência para conferir as notas vinculadas.
+A divisão não muda o total do pedido nem o DRE: o comprometido e o recebido de cada etapa saem da proporção da quantidade, e a soma das etapas é igual ao valor do item. A nota de um pedido com várias etapas fica sem apropriação até a conferência de custos por etapa. Na ficha completa, abra Itens e orçamento para conferir solicitação, cotação, pedido e etapa. Compare a parcela desta compra com o comprometido da etapa. Rascunhos ficam fora do comprometido. Pedido cancelado mantém histórico. Em Pagamentos, perfis autorizados podem conferir obrigação, saldo, baixas e comprovantes. Consulte o documento em Pagamentos ou abra o movimento já vinculado na Conciliação. Os atalhos só consultam registros existentes. Em DRE e caixa, compare comprometido, custo reconhecido e valor pago. Abra o memorial da compra ou o DRE da competência para conferir as notas vinculadas.
 
 ### Quem cuida de cada parte
 
