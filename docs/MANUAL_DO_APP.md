@@ -2619,7 +2619,8 @@ Entre como administrador, confira a obra e aguarde a confirmação de salvamento
 2. Escolha Diários e fotos, Cronograma, Medições, Caixa da obra, Gastos por categoria, Administração e equipe, Previsto e realizado por etapa, Notas fiscais, Compras e demais conteúdos desejados. Administração e equipe libera nomes, composição dos custos, reservas e ponto somente para perfis autorizados. Marque os documentos liberados individualmente.
 3. Aguarde o salvamento das opções. Use Atualizar dados publicados, confira as quantidades e use Confirmar publicação. Essa liberação permite consultar os dados financeiros atuais nas áreas habilitadas.
 4. Cadastre login e senha em Central do Administrador → Acessos de clientes. Copiar link de login e Abrir login do cliente usam o acesso individual.
-5. Para suspender o conteúdo, use Desativar acesso. Os vínculos são mantidos; a retomada exige ativar e publicar novamente.
+5. Para conferir sem criar acesso, use Ver como o cliente. A prévia abre na própria tela, com os dados já publicados. Em Ver como, escolha o perfil (Proprietário, Financeiro, Observador e outros) para ver o que cada um enxerga. Use Voltar à configuração para sair.
+6. Para suspender o conteúdo, use Desativar acesso. Os vínculos são mantidos; a retomada exige ativar e publicar novamente.
 
 ### Como conferir se deu certo
 
@@ -2627,7 +2628,7 @@ O cliente consulta somente a obra e as áreas liberadas, após entrar com o pró
 
 ### O que merece atenção
 
-Resumo e documentos avulsos dependem da publicação da equipe. Diários, caixa, gastos, orçamento por etapa, contrato, compras e notas consultam os registros atuais após a liberação. As fotos vêm de diários concluídos; anexos fiscais vêm das notas vinculadas por ID ao pedido. Publicar não cria custo, previsão, estoque, pagamento ou lançamento no DRE. O link compartilhado antigo foi desativado: quem o abrir é levado ao login individual. O domínio público depende da configuração posterior de DNS e hospedagem.
+Resumo e documentos avulsos dependem da publicação da equipe. Diários, caixa, gastos, orçamento por etapa, contrato, compras e notas consultam os registros atuais após a liberação. As fotos vêm de diários concluídos; anexos fiscais vêm das notas vinculadas por ID ao pedido. Publicar não cria custo, previsão, estoque, pagamento ou lançamento no DRE. A prévia de Ver como o cliente é somente consulta: fotos, anexos e a prestação de contas em PDF abrem apenas no acesso do cliente, e ela só mostra dados depois de Atualizar dados publicados. O link compartilhado antigo foi desativado: quem o abrir é levado ao login individual. O domínio público depende da configuração posterior de DNS e hospedagem.
 
 <a id="guia-com_dash"></a>
 

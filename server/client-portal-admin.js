@@ -1,5 +1,7 @@
 import {hashPortalPassword,normalizePortalEmail,validPortalPassword} from "./client-portal-auth.js";
 import {buildClientPortalPublicationRows} from "./client-portal-publication.js";
+import {clientPortalPermissions} from "./client-portal-policy.js";
+import {readPortalDashboard} from "./client-portal-dashboard.js";
 
 const PROFILES=new Set(["owner","spouse","representative","financial","external_architect","observer"]);
 export async function executeClientPortalAdmin({db,companyId,data,actor,body={}}) {
@@ -16,6 +18,24 @@ export async function executeClientPortalAdmin({db,companyId,data,actor,body={}}
       const client=Array.isArray(item.client_portal_users)?item.client_portal_users[0]:item.client_portal_users;
       return {id:item.id,userId:item.portal_user_id,profile:item.profile,active:item.active,email:client?.email||"",phone:client?.phone||"",status:client?.status||"",lastLoginAt:client?.last_login_at||""};
     })};
+  }
+  // Prévia do administrador: a mesma montagem do acesso do cliente
+  // (readPortalDashboard), com as permissões do perfil escolhido. Somente
+  // leitura: não cria usuário, sessão nem publicação.
+  if(operation==="view"){
+    const profile=String(body.profile||"owner");
+    if(!PROFILES.has(profile))return {status:400,error:"Perfil de cliente inválido."};
+    const permissions=clientPortalPermissions({profile});
+    const user={id:`previa-administrador:${actor.id}`,profile,projectIds:[projectId],permissions:Object.keys(permissions).filter(capability=>permissions[capability])};
+    try{
+      const view=await readPortalDashboard(db,projectId,user,permissions,{month:body.month});
+      if(!view)return {status:404,code:"PORTAL_NOT_PUBLISHED",error:"Esta obra ainda não tem dados publicados. Use Atualizar dados publicados e abra a prévia de novo."};
+      return {status:200,ok:true,profile,permissions,portal:view.portal};
+    }catch(error){
+      if(error?.status===404)return {status:404,code:"PORTAL_SUSPENDED",error:"O portal desta obra está desativado. Ative o portal para ver o que o cliente consulta."};
+      if(error?.status===400)return {status:400,error:"Escolha um mês válido até o mês atual."};
+      throw error;
+    }
   }
   if(!["provision","revoke","publish","suspend","preview"].includes(operation))return {status:400,error:"Operação de portal inválida."};
   let values={};

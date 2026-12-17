@@ -1,41 +1,20 @@
 import {currentCompany, withCompanyContext, isolationEnabled} from '../server/company-context.js';
-import {buildClientAdministrationTeam,clientTeamMonth} from '../server/client-portal-team.js';
 import crypto from "node:crypto";
 import { clearPortalSessionCookie, createPortalSessionCookie, createPortalSessionToken, hashPortalPassword, validPortalPassword, hashPortalSessionToken, normalizePortalEmail, parseCookies, PORTAL_SESSION_COOKIE, verifyPortalPassword } from "../server/client-portal-auth.js";
-import { isPortalRecordVisible, projectClientPortalData } from "../server/client-portal-projection.js";
+import { projectClientPortalData } from "../server/client-portal-projection.js";
 import { auditPortalEvent, clearLoginFailures, genericAuthFailure, hashIdentifier, loginBlocked, noStore, portalDb, portalUnavailable, readPortalSession, registerLoginFailure, requestIp, secureCookie } from "../server/client-portal-runtime.js";
 import {readClientPortalSource} from "../server/client-portal-source.js";
-import {buildClientPortalPublicationRows} from "../server/client-portal-publication.js";
-import {buildClientFinancialRows} from "../server/client-portal-financial.js";
+import {PORTAL_DOMAINS as DOMAINS,recordFromPublication,publishedPortalRows,readPortalDashboard} from "../server/client-portal-dashboard.js";
 import {buildClientStatement} from '../server/client-portal-statement.js';
-import {buildClientContractPosition} from "../server/client-portal-contract.js";
 import {refresh,graph} from "../server/microsoft/graph.js";
 import {resolvePublishedCompanyFile} from '../server/company-files.js';
 import {COMPANY_FILE_BUCKET,companyFileReference} from '../src/domains/arquivos/company-file-reference.js';
 
-const DOMAINS = Object.freeze({
-  weekly_update:"weeklyUpdates", timeline:"timeline", media:"media", decision:"decisions",
-  change_order:"changeOrders", financial_summary:"financialSummaries", measurement:"measurements",
-  payment:"clientPayments", cash_summary:"projectCashSummaries", cash_movement:"projectCashMovements",
-  invoice:"clientInvoices", purchase_order:"clientPurchaseOrders", quotation:"clientQuotations",
-  document:"documents", message:"messages", team:"team", support:"support",
-  cost_summary:"costSummaries",stage_budget:"stageBudgets",
-  daily_report:"dailyReports",contract_position:"contractPositions",
-  administration_team:"administrationTeam",
-});
-const array = value => Array.isArray(value) ? value : [];
 const routeParts = req => {
   const route=req.query?.route;
   if(Array.isArray(route))return route.map(part=>String(part)).filter(Boolean);
   return String(route || "").split("/").filter(Boolean);
 };
-const recordFromPublication = (row, projectId) => ({
-  ...(row.payload || {}), obraId:projectId, status:row.status,
-  clientStatus:row.payload?.clientStatus || row.payload?.status || "",
-  visibility:row.visibility,
-  visibleToProfiles:array(row.visible_to_profiles), visibleToUserIds:array(row.visible_to_user_ids),
-});
-
 async function login(req, res, db) {
   if (req.method !== "POST") return noStore(res).status(405).json({ error:"Método não permitido." });
   const email=normalizePortalEmail(req.body?.email);
@@ -111,12 +90,9 @@ async function dashboard(req, res, db, projectId) {
     const membership=active.projects.find(item=>item.projectId===projectId);
     if (!membership) return noStore(res).status(403).json({error:"Você não possui acesso a esta obra."});
     const user={id:active.user.id,profile:membership.profile,projectIds:[projectId],permissions:Object.entries(membership.permissions).filter(([,enabled])=>enabled).map(([capability])=>capability)};
-    const rows=await publishedPortalRows(db,projectId,user,membership.permissions,{month:req.query?.month});
-    const summary=rows.find(row=>row.domain==="project_summary");
-    if (!summary) return noStore(res).status(404).json({error:"Ainda não há um resumo publicado para esta obra."});
-    const sourceData={};
-    for (const row of rows) { const key=DOMAINS[row.domain]; if (key) (sourceData[key] ||= []).push(recordFromPublication(row,projectId)); }
-    const portal=projectClientPortalData({user,permissions:membership.permissions,project:{...(summary.payload || {}),id:projectId,portal:summary.payload || {}},sourceData});
+    const view=await readPortalDashboard(db,projectId,user,membership.permissions,{month:req.query?.month});
+    if (!view) return noStore(res).status(404).json({error:"Ainda não há um resumo publicado para esta obra."});
+    const {portal,sourceData}=view;
     const reference=await auditPortalEvent(db,{userId:user.id,projectId,eventType:"project_opened",metadata:{domainCount:Object.keys(sourceData).length}});
     return noStore(res).status(200).json({portal,reference});
   } catch (error) {
@@ -186,57 +162,6 @@ async function statement(req,res,db,projectId){
   res.setHeader('Content-Disposition',`attachment; filename="prestacao-contas-${report.month}.${email?'eml':'pdf'}"`);
   res.setHeader('X-Content-Type-Options','nosniff');return res.end(email?createStatementEmail(report,active.user.email,pdf):pdf);
  }catch(error){console.error('client statement failed',error.status||'unavailable');return res.status(error.status||503).json({error:error.status?error.message:'Não foi possível preparar a prestação de contas. Tente novamente.'});}
-}
-
-async function publishedPortalRows(db,projectId,user,permissions,{month}={}){
-  const publications=[];
-  for(let offset=0;;offset+=1000){
-    const {data,error}=await db.from("client_portal_publications").select("id,domain,status,visibility,visible_to_profiles,visible_to_user_ids,payload,published_at").eq("company_id",currentCompany()).eq("project_id",projectId).eq("status","published").order("id").range(offset,offset+999);
-    if(error)throw error;
-    publications.push(...(data||[]));
-    if((data||[]).length<1000)break;
-  }
-  let rows=publications.filter(row=>isPortalRecordVisible(recordFromPublication(row,projectId),user));
-  if(!rows.some(row=>row.domain==="project_summary"))return rows;
-  const policy=rows.find(row=>row.domain==="publication_policy")?.payload;
-  if(!policy)return rows;
-  const requested={
-    publicarAdministracaoEquipe:policy.publicarAdministracaoEquipe&&permissions.viewAdministrationTeam,
-    publicarCustos:policy.publicarCustos&&permissions.viewCosts,
-    publicarOrcamentoEtapas:policy.publicarOrcamentoEtapas&&permissions.viewStageBudget,
-    publicarCaixaObra:policy.publicarCaixaObra&&permissions.viewProjectCash,
-    publicarNotasFiscais:policy.publicarNotasFiscais&&permissions.viewProcurement,
-    publicarCompras:policy.publicarCompras&&permissions.viewProcurement,
-    publicarDiarios:policy.publicarDiarios&&(permissions.viewWeeklyUpdates||permissions.viewMedia),
-    publicarFotos:policy.publicarDiarios&&permissions.viewMedia,
-    publicarFinanceiro:policy.publicarFinanceiro&&permissions.viewFinancial,
-    publicarCronograma:policy.publicarCronograma&&permissions.viewProgress,
-  };
-  const {data,canonical}=await readClientPortalSource(db,currentCompany(),{financial:Boolean(requested.publicarCustos||requested.publicarOrcamentoEtapas||requested.publicarAdministracaoEquipe)});
-  const obra=data.obras?.find(item=>String(item.id)===projectId);
-  if(!obra||obra.portalCliente?.ativo!==true)throw Object.assign(new Error("Publicação suspensa"),{status:404});
-  const current=obra.portalCliente;
-  if(current.publicarDocumentos!==true)rows=rows.filter(row=>row.domain!=='document');
-  if(current.publicarCotacoes!==true)rows=rows.filter(row=>row.domain!=='quotation');
-  for(const key of Object.keys(requested)){
-    const enabled=key==='publicarDiarios'||key==='publicarFotos'?current.publicarFotos!==false:key==='publicarCronograma'?current.publicarCronograma!==false:current[key]===true;
-    requested[key]=Boolean(requested[key]&&enabled);
-  }
-  const liveData={...data,obras:data.obras.map(item=>String(item.id)===projectId?{...item,portalCliente:{...item.portalCliente,...requested}}:item)};
-  const now=new Date().toISOString();
-  const asOf=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Bahia",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(now));
-  const domains=new Set(["cash_summary","cash_movement","invoice","purchase_order","daily_report","media","weekly_update","contract_position","financial_summary","measurement","payment","change_order","cost_summary","stage_budget","timeline","administration_team"]);
-  if(requested.publicarCronograma){domains.add("project_summary");domains.add("timeline");}
-  const liveRows=buildClientPortalPublicationRows({data:liveData,projectId,publishedAt:now}).filter(row=>domains.has(row.domain));
-  if(requested.publicarAdministracaoEquipe)liveRows.push(buildClientAdministrationTeam({data,projectId,asOf,month:clientTeamMonth(month,asOf),canonicalEvents:canonical.events,issues:canonical.issues}));
-  if(requested.publicarFinanceiro)liveRows.push(buildClientContractPosition({data,projectId,asOf}));
-  if(requested.publicarCustos||requested.publicarOrcamentoEtapas){
-    const financial=buildClientFinancialRows({data,projectId,asOf,canonicalEvents:canonical.events,issues:canonical.issues});
-    if(requested.publicarCustos)liveRows.push(...financial.filter(row=>row.domain==="cost_summary"));
-    if(requested.publicarOrcamentoEtapas)liveRows.push(...financial.filter(row=>row.domain==="stage_budget"));
-  }
-  rows=rows.filter(row=>!domains.has(row.domain));
-  return [...rows,...liveRows.map(row=>({...row,status:"published",visibility:"project_users",published_at:now}))];
 }
 
 async function invoiceFile(req,res,db,projectId,invoiceId,documentId){
