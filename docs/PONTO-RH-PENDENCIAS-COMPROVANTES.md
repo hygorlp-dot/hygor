@@ -1,8 +1,8 @@
-# Liberação dos comprovantes — conferência de 05/11/2026
+# Liberação dos comprovantes — conferência de 06/11/2026
 
 ## Resultado da investigação de integridade
 
-Correção preparada e validada **localmente**, ainda sem publicação. A produção permanece na versão `a54764f1` até autorização para publicar a correção.
+Correção de integridade publicada com autorização do usuário no commit `63dc929eb29cc4c69eae43471ab2fb7f3f5bf311`, deployment `dpl_1JUHtWicKwpoGXkNDFDKX4xVZFzq`. Nova conferência somente leitura em 06/11/2026, 10:50 (America/Bahia): produção comunica-se com o worker HTTPS nos dois estabelecimentos, integridade aprovada, emissão ainda bloqueada. Esta atualização documental permanece local; não inicia outra publicação.
 
 A leitura consistente do banco encontrou 58 eventos e 58 registros fiscais, distribuídos em dois estabelecimentos (2 e 56). Os 58 hashes dos conteúdos originais conferem; as duas cadeias fiscais também conferem. Nenhum payload, horário, CPF original, NSR ou hash no banco foi alterado.
 

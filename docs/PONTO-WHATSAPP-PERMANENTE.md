@@ -20,7 +20,7 @@ A listagem autenticada da API agora inclui horário, funcionário e tipo origina
 ## Pendências que impedem ativação
 
 1. RH confirmou: GRU emitida, porém pagamento, declaração assinada, protocolo/certificado INPI e demais evidências fiscais continuam pendentes. A configuração fiscal local mantém `registroInpi` e `atestadoTecnico` nulos.
-2. A ativação técnica depende da publicação consolidada e da verificação produção→túnel→worker descrita abaixo. Não executar o processador antigo sem filtro.
+2. A publicação consolidada e a verificação produção→túnel→worker foram concluídas no commit `63dc929e`; conferência repetida em 06/11/2026, 10:50 (America/Bahia). O envio segue condicionado às evidências fiscais, cadastro e destinatários confirmados. Não executar o processador antigo sem filtro.
 
 Portanto `envioHabilitado=false` permanece. A mudança de data, isoladamente, não remove bloqueios nem ativa envio amanhã. Não usar PDFs de teste/quarentena ou texto substituto para contornar a assinatura.
 
