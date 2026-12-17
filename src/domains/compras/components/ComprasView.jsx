@@ -15,7 +15,7 @@ import {ChoiceControl} from '../../../design-system/primitives/ChoiceControl.jsx
 import {Input as StandardInput} from '../../../components/ui/input.jsx';
 import {useUnsavedChanges} from "../../../features/workflow/useUnsavedChanges.js";
 import {WorkflowWarnings} from './ProcurementProcessStatus.jsx';
-import {ItemStageSplit} from './ItemStageSplit.jsx';
+import {ItemStageSplit,StageSplitNote} from './ItemStageSplit.jsx';
 import {rateioHerdado,validarRateioEtapas} from '../stage-split.js';
 import {planningPurchaseNeeds,planningRequestDraft} from "../../planejamento/purchase-needs.js";
 import {budgetRequestDraft,budgetRequestSource} from "../budget-request-origin.js";
@@ -654,7 +654,7 @@ const formularioDaCotacao=cot=>{
       precos:Object.fromEntries(itens.map(i=>[i.id,precoDaProposta(cot,p,i.id)||""]))}))};
 };
 
-function ModalCotacao({ form, setForm, onSave, fornecedores, materiais, linhasOrc=[],save,obraNome }) {
+function ModalCotacao({ form, setForm, onSave, fornecedores, materiais, linhasOrc=[],save,obraNome,solicitacao=null }) {
   const {isMobile}=useBreakpoint();
   const [salvando,setSalvando]=useState(false);
   const [confirmarSaida,setConfirmarSaida]=useState(false);
@@ -719,6 +719,7 @@ function ModalCotacao({ form, setForm, onSave, fornecedores, materiais, linhasOr
                     <div style={{flex:1}}><Inp label={`Quantidade (${purchaseUnitOf(item)})`} type="number" value={item.qtd} onChange={v=>!travado&&setItem(r,{qtd:v})} placeholder="0"/></div>
                     {form.itens.length>1&&!travado&&<StandardButton variant="secondary" type="button" onClick={()=>delItem(r)} style={{}}>Remover item</StandardButton>}
                   </div>
+                  <StageSplitNote item={item} origem={solicitacao?.itens?.find(i=>i.id===item.solicitacaoItemId)} linhasOrc={linhasOrc}/>
                   {purchaseUnitOf(item)!==String(item.unidadeRef||"").toUpperCase()&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>1 {purchaseUnitOf(item)} = {Number(item.fatorConversao||0).toLocaleString("pt-BR")} {item.unidadeRef}</p>}
                 </td>
                 {(form.propostas||[]).map((p,i)=>{const v=Number(p.precos?.[item.id]||0),eh=v>0&&v===menorPorItem[item.id];return <td key={p.id} style={{...cel,background:eh?"color-mix(in srgb, var(--arcd-success-text) 6%, transparent)":"transparent"}}>
@@ -2840,7 +2841,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
                                      fornecedores={fornecedores} materiais={materiais}
                                      linhasOrc={niveisUmOrcamento(getPlanningBudget(data,pedModal.obraId).budget)} data={data} basesReferencia={basesCompra} save={save}/>}
       {fichaCompra&&<PurchaseDossier data={data} selection={fichaCompra} currentUser={currentUser} onClose={()=>setFichaCompra(null)}/>}
-      {cotModal  && <ModalCotacao    form={cotModal}  setForm={setCotModal}  onSave={salvarCotacao}
+      {cotModal  && <ModalCotacao    form={cotModal}  setForm={setCotModal}  onSave={salvarCotacao} solicitacao={(data.solicitacoesCompra||[]).find(s=>s.id===cotModal.solicitacaoId)}
                                      fornecedores={fornecedores} materiais={materiais} linhasOrc={niveisUmOrcamento(getPlanningBudget(data,cotModal.obraId).budget)} save={save} obraNome={obraPorId.get(cotModal.obraId)?.name}/>}
       <ModalLegendaDocumento anexo={anexoCotacao} setAnexo={setAnexoCotacao} onClose={()=>!subindoAnexoCotacao&&setAnexoCotacao(null)} onSalvar={salvarDocumentoCotacao} salvando={subindoAnexoCotacao} titulo="Anexar documento da cotação" C={C}/>
       {envioPedido&&(()=>{const p=(data.pedidos||[]).find(x=>x.id===envioPedido.id)||envioPedido;const link=linkAceite?.pedidoId===p.id?linkAceite:null;const {forn,texto,assunto}=conteudoEnvioPedido(p,link?.url||"");

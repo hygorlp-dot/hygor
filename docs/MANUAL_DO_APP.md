@@ -1039,7 +1039,7 @@ Tenha obra, descrição, unidade, quantidade e data necessária.
 2. Abra Solicitar e use Nova solicitação.
 3. Em Entrada assistida, cole a lista em texto ou use Abrir arquivo TXT e depois Ler texto localmente. Confira os vínculos em Revisar leitura local.
 4. Revise obra, data necessária, materiais, quantidades, unidades e etapa do orçamento; preencha os dados ausentes.
-5. Se o material serve a várias etapas, use Dividir entre etapas no item; o pedido herda a divisão.
+5. Se o material serve a várias etapas, use Dividir entre etapas no item e informe a quantidade ou o % de cada etapa; o pedido herda a divisão.
 6. Use Formalizar e enviar para Compras e aguarde a confirmação do servidor. Consulte Texto original da entrada assistida na solicitação.
 7. Confira Unidade de compra e o conteúdo de cada embalagem na unidade de referência. Use a embalagem ou o certificado do fornecedor: descrição, bitola e comprimento não definem o fator automaticamente. Ao trocar unidade ou comprimento, confira e informe o fator novamente.
 8. Os botões Cancelar e Formalizar e enviar para Compras ficam no rodapé enquanto você percorre os campos. Se a solicitação tiver dados inválidos, confira o primeiro campo destacado. Ao sair com alterações, use Continuar editando para voltar ao formulário.
@@ -1111,7 +1111,7 @@ Confira os itens e as quantidades da solicitação.
 
 ### Como fazer
 
-1. Abra ou prepare a cotação dos itens.
+1. Abra ou prepare a cotação dos itens. Item dividido na solicitação mostra as etapas abaixo da quantidade.
 2. Registre as propostas e compare preço, frete, descontos e prazo.
 3. Escolha a proposta por item, justifique quando solicitado e confirme a decisão.
 4. No Comparativo, confira quantos itens pendentes cada fornecedor cotou. Em Decidir e gerar pedidos, revise o fornecedor, o valor, o prazo e a nota do fornecedor em cada item. A nota resume os últimos 12 meses; sem histórico quer dizer que ainda não há pedidos para avaliar. Use Deixar pendente para comprar o item depois. Ao gerar pedidos, aguarde a confirmação. Se a resposta se perder, use Conferir envio anterior. Após recarregar, use Retomar trabalho salvo e confira os pedidos já gerados.
@@ -1205,7 +1205,7 @@ Tenha o fornecedor, a obra e as condições negociadas.
 1. Localize o pedido e abra sua ficha.
 2. Abra Ficha completa · notas e anexos e confira a situação do pedido. Use Ver recebimentos do pedido para conferir o saldo físico e Ver notas fiscais da compra para localizar o documento fiscal. Perfis autorizados podem abrir Ver pagamentos da compra para conferir quem pagou e consultar os comprovantes vinculados. Em Anexos, confira o registro de origem de cada arquivo. Confirme a entrega e a quantidade na obra antes de registrar qualquer entrada.
 3. Confira itens, quantidades, entrega, frete e condições de pagamento.
-4. Se o material serve a várias etapas, como o aço da obra toda, use Dividir entre etapas no item e informe a etapa e a quantidade de cada parte. A etapa principal fica com o restante.
+4. Se o material serve a várias etapas, como o aço da obra toda, use Dividir entre etapas no item e informe a etapa e a quantidade ou o % de cada parte. A etapa principal fica com o restante.
 5. Use a ação disponível para o estado do pedido e acompanhe a resposta.
 6. Compare preços somente na mesma unidade e com conversão conferida. Se a comparação estiver indisponível, confira a unidade de referência, o preço e o fator antes de decidir.
 7. Ao preencher um pedido, use Salvar pedido ou Salvar rascunho no rodapé, conforme a situação escolhida. Para sair sem salvar, use Cancelar e confira o aviso antes de descartar.
@@ -2619,7 +2619,8 @@ Entre como administrador, confira a obra e aguarde a confirmação de salvamento
 2. Escolha Diários e fotos, Cronograma, Medições, Caixa da obra, Gastos por categoria, Administração e equipe, Previsto e realizado por etapa, Notas fiscais, Compras e demais conteúdos desejados. Administração e equipe libera nomes, composição dos custos, reservas e ponto somente para perfis autorizados. Marque os documentos liberados individualmente.
 3. Aguarde o salvamento das opções. Use Atualizar dados publicados, confira as quantidades e use Confirmar publicação. Essa liberação permite consultar os dados financeiros atuais nas áreas habilitadas.
 4. Cadastre login e senha em Central do Administrador → Acessos de clientes. Copiar link de login e Abrir login do cliente usam o acesso individual.
-5. Para suspender o conteúdo, use Desativar acesso. Os vínculos são mantidos; a retomada exige ativar e publicar novamente.
+5. Para conferir sem criar acesso, use Ver como o cliente. A prévia abre na própria tela, com os dados já publicados. Em Ver como, escolha o perfil (Proprietário, Financeiro, Observador e outros) para ver o que cada um enxerga. Use Voltar à configuração para sair.
+6. Para suspender o conteúdo, use Desativar acesso. Os vínculos são mantidos; a retomada exige ativar e publicar novamente.
 
 ### Como conferir se deu certo
 
@@ -2627,7 +2628,7 @@ O cliente consulta somente a obra e as áreas liberadas, após entrar com o pró
 
 ### O que merece atenção
 
-Resumo e documentos avulsos dependem da publicação da equipe. Diários, caixa, gastos, orçamento por etapa, contrato, compras e notas consultam os registros atuais após a liberação. As fotos vêm de diários concluídos; anexos fiscais vêm das notas vinculadas por ID ao pedido. Publicar não cria custo, previsão, estoque, pagamento ou lançamento no DRE. O link compartilhado antigo foi desativado: quem o abrir é levado ao login individual. O domínio público depende da configuração posterior de DNS e hospedagem.
+Resumo e documentos avulsos dependem da publicação da equipe. Diários, caixa, gastos, orçamento por etapa, contrato, compras e notas consultam os registros atuais após a liberação. As fotos vêm de diários concluídos; anexos fiscais vêm das notas vinculadas por ID ao pedido. Publicar não cria custo, previsão, estoque, pagamento ou lançamento no DRE. A prévia de Ver como o cliente é somente consulta: fotos, anexos e a prestação de contas em PDF abrem apenas no acesso do cliente, e ela só mostra dados depois de Atualizar dados publicados. O link compartilhado antigo foi desativado: quem o abrir é levado ao login individual. O domínio público depende da configuração posterior de DNS e hospedagem.
 
 <a id="guia-com_dash"></a>
 

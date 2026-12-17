@@ -162,8 +162,10 @@ for(const width of [390,1440])for(const theme of ['marcell','noite']){
   const divisao=form.getByRole('group',{name:'Divisão entre etapas'});
   await expect(divisao.getByLabel('Etapa 2',{exact:true})).toBeFocused();
   await divisao.getByLabel('Etapa 2',{exact:true}).selectOption('structure');
-  await divisao.getByLabel('Qtd. 2 (UN)').fill('3');
-  await expect(divisao.getByText(/FUNDAÇÕES \(principal\): 7 UN · 3 de 10 UN/)).toBeVisible();
+  // Também pode ser preenchido por percentual: 30% de 10 UN = 3 UN.
+  await divisao.getByLabel('% 2',{exact:true}).fill('30');
+  await expect(divisao.getByLabel('Qtd. 2 (UN)')).toHaveValue('3');
+  await expect(divisao.getByText(/FUNDAÇÕES \(principal\): 7 UN \(70%\) · 3 de 10 UN/)).toBeVisible();
   await expect(form.getByText(/duplique o material/)).toHaveCount(0);
   expect(await form.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await page.screenshot({path:info.outputPath('solicitacao-divisao.png')});
@@ -173,10 +175,21 @@ for(const width of [390,1440])for(const theme of ['marcell','noite']){
   await expect(form).toHaveCount(0);
   const [request]=app.state().solicitacoesCompra;
   expect(request.itens[0]).toMatchObject({orcNivel1Id:'foundation',quantidade:10,rateioEtapas:[{orcNivel1Id:'structure',qtd:3}]});
+  // A cotação mostra a mesma divisão que o pedido vai herdar.
+  await page.locator(`[id="purchase-record-${request.id}"]`).getByRole('button',{name:'Cotar',exact:true}).click();
+  const cotacao=page.getByRole('dialog',{name:'Nova cotação'});
+  await expect(cotacao.getByText(/Etapas: FUNDAÇÕES 7 UN \(70%\) · ESTRUTURA 3 UN \(30%\)/)).toBeVisible();
+  await cotacao.getByText(/Etapas:/).scrollIntoViewIfNeeded();
+  await page.screenshot({path:info.outputPath('cotacao-divisao.png')});
+  await cotacao.getByRole('button',{name:'Cancelar'}).click();
+  const descartar=page.getByRole('button',{name:/Descartar/});
+  if(await descartar.isVisible().catch(()=>false))await descartar.click();
+  await expect(cotacao).toHaveCount(0);
   await page.locator(`[id="purchase-record-${request.id}"]`).getByRole('button',{name:/gerar pedido/i}).click();
   const pedido=page.getByRole('dialog',{name:'Novo pedido'});
   await expect(pedido.getByRole('group',{name:'Divisão entre etapas'}).getByLabel('Etapa 2',{exact:true})).toHaveValue('structure');
-  await expect(pedido.getByText(/FUNDAÇÕES \(principal\): 7 UN/)).toBeVisible();
+  await expect(pedido.getByText(/FUNDAÇÕES \(principal\): 7 UN \(70%\)/)).toBeVisible();
+  await expect(pedido.getByLabel('% 2',{exact:true})).toHaveValue('30');
   expect(app.errors).toEqual([]);
  });
 }
@@ -205,7 +218,8 @@ for(const width of [390,1440])for(const theme of ['marcell','noite']){
   await expect(divisao.getByLabel('Etapa 3',{exact:true})).toBeFocused();
   await divisao.getByLabel('Etapa 3',{exact:true}).selectOption('roof');
   await divisao.getByLabel('Qtd. 3 (UN)').fill('1');
-  await expect(divisao.getByText(/FUNDAÇÕES \(principal\): 2 UN · 3 de 5 UN/)).toBeVisible();
+  await expect(divisao.getByText(/FUNDAÇÕES \(principal\): 2 UN \(40%\) · 3 de 5 UN/)).toBeVisible();
+  await expect(divisao.getByLabel('% 3',{exact:true})).toHaveValue('20');
   // A principal e as etapas já usadas não aparecem de novo; o foco vai para a nova linha.
   await expect(divisao.getByLabel('Etapa 3',{exact:true}).locator('option[value="foundation"],option[value="structure"]')).toHaveCount(0);
   await expect(divisao.getByRole('button',{name:'Remover ESTRUTURA da divisão'})).toBeVisible();

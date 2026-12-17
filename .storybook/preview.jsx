@@ -1,4 +1,6 @@
 import { useEffect } from "react";
+import { DEFAULT_THEME, enabledThemeIds } from "../src/design-system/themes/themeRegistry.js";
+import { DEFAULT_DENSITY, densityOptions } from "../src/design-system/theme/themeValidation.js";
 import "../src/index.css";
 import "../src/design-system/themes/marcell-clean.css";
 import "../src/design-system/themes/marcell-pilot.css";
@@ -21,14 +23,14 @@ function ThemeCanvas({ Story, theme, density }) {
 
 export const globalTypes = {
   theme: {
-    description: "Tema ARCD",
-    defaultValue: "marcell",
-    toolbar: { items: ["marcell", "carbon", "light", "dark", "high-contrast"] },
+    description: "Tema MARCELL",
+    defaultValue: DEFAULT_THEME,
+    toolbar: { items: enabledThemeIds },
   },
   density: {
-    description: "Densidade ARCD",
-    defaultValue: "comfortable",
-    toolbar: { items: ["comfortable", "compact"] },
+    description: "Densidade MARCELL",
+    defaultValue: DEFAULT_DENSITY,
+    toolbar: { items: densityOptions },
   },
 };
 

@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { criarEstruturaOneDrive, criarPastaOneDrive, enviarArquivoOneDrive, gerenciarAcessoPortalCliente, listarPastaOneDrive, obterLinkArquivoOneDrive } from "../../api";
 import { PublicationReview } from "../../client-portal/components/PublicationReview.jsx";
+import { ClientPortalPreview } from "./ClientPortalPreview.jsx";
 import { portalLoginUrl } from "../../client-portal/routes.js";
 import { Button as StandardButton } from "../../components/ui/button.jsx";
 import { Input as StandardInput } from "../../components/ui/input.jsx";
@@ -232,6 +233,10 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
   const [acessosPortal,setAcessosPortal]=useState([]);
   const [portalBusy,setPortalBusy]=useState(false);
   const [portalReview,setPortalReview]=useState(null);
+  const [portalPreviewOpen,setPortalPreviewOpen]=useState(false);
+  const portalPreviewTriggerRef=useRef(null);
+  useEffect(()=>{setPortalPreviewOpen(false);},[obraId,abaConteudo]);
+  const fecharPreviaPortal=()=>{setPortalPreviewOpen(false);requestAnimationFrame(()=>portalPreviewTriggerRef.current?.focus());};
   const [portalForm,setPortalForm]=useState({email:"",phone:"",profile:"owner",password:""});
   const portal = obra?.portalCliente || {};
   const atualizarPortal = (campos) => {
@@ -1125,7 +1130,8 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
         {abaConteudo==="equip"&&<Suspense fallback={<LoadingState label="equipamentos"/>}><Equipamentos data={dadosObra} update={atualizarDadosObra} showToast={showToast} currentUser={currentUser} dispatchCommand={dispatchCommand} obraIdFixo={obraId}/></Suspense>}
         {abaConteudo==="licenca"&&<Suspense fallback={<LoadingState label="licenciamento"/>}><Licenciamento data={dadosObra} update={atualizarDadosObra} showToast={showToast} obraIdFixo={obraId} currentUser={currentUser} dispatchCommand={dispatchCommand}/></Suspense>}
         {abaConteudo==="portal"&&ehAdmin&&<PublicationReview domains={portalReview} busy={portalBusy} onClose={()=>setPortalReview(null)} onConfirm={publicarPortalSeguro}/>}
-        {abaConteudo==="portal"&&ehAdmin&&<div style={{display:"grid",gap:"var(--arcd-space-3)"}}>
+        {abaConteudo==="portal"&&ehAdmin&&portalPreviewOpen&&<ClientPortalPreview key={obraId} obraId={obraId} onClose={fecharPreviaPortal}/>}
+        {abaConteudo==="portal"&&ehAdmin&&!portalPreviewOpen&&<div style={{display:"grid",gap:"var(--arcd-space-3)"}}>
           <div style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderLeft:`var(--arcd-border-width) solid ${portal.ativo?"var(--arcd-success-text)":"var(--arcd-text-secondary)"}`,borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-4)"}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-3)",flexWrap:"wrap"}}><div><p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)"}}>Experiência do cliente</p><h2 style={{fontSize:"var(--arcd-type-section-title)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-half)"}}>Portal transparente da obra</h2><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)",maxWidth:690,lineHeight:"var(--arcd-line-height-normal)"}}>Escolha exatamente o que o cliente poderá consultar. Dados bancários, PIX, margem, conciliação e observações internas permanecem privados. Administração e equipe pode liberar nomes, folha por funcionário, reservas e ponto da obra para perfis autorizados; confira as opções antes de publicar.</p></div><Btn v={portal.ativo?"danger":"success"} disabled={portalBusy} onClick={alternarPortal}><Ic n={portal.ativo?"x":"check"}/> {portal.ativo?"Desativar acesso":"Ativar portal"}</Btn></div>
             <div style={{marginTop:"var(--arcd-space-3)"}}><Inp label="Mensagem de abertura" value={portal.mensagem||""} onChange={v=>atualizarPortal({mensagem:v})} placeholder="Ex.: Sua obra avança com qualidade e segurança."/></div>
@@ -1142,7 +1148,7 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
               ["publicarCompras","Compras","Pedidos, itens e entregas",!!portal.publicarCompras],
               ["publicarCotacoes","Cotações","Propostas, preços e prazos",!!portal.publicarCotacoes],
             ].map(([k,l,sub,checked])=><label key={k} style={{display:"grid",gridTemplateColumns:"18px minmax(0,1fr)",columnGap:"var(--arcd-space-2)",alignItems:"start",padding:"var(--arcd-space-2) var(--arcd-space-3)",minHeight:58,border:`var(--arcd-border-width) solid ${checked?"var(--arcd-action-primary)":"var(--arcd-border-default)"}`,borderRadius:"var(--arcd-box-radius)",background:checked?"color-mix(in srgb, var(--arcd-action-primary) 3%, transparent)":"var(--arcd-surface-muted)",cursor:"pointer",color:"var(--arcd-text-primary)"}}><ChoiceControl type="checkbox" checked={checked} onChange={e=>atualizarPortal({[k]:e.target.checked})} style={{marginTop:"var(--arcd-space-half)"}}/><span><b style={{display:"block",fontSize:"var(--arcd-type-label)"}}>{l}</b><small style={{display:"block",marginTop:"var(--arcd-space-half)",fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-medium)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)"}}>{sub}</small></span></label>)}</div></div>
-            <div style={{display:"flex",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-3)",flexWrap:"wrap"}}><Btn onClick={copiarLinkPortal}><Ic n="link"/> Copiar link de login</Btn><Btn v="primary" onClick={()=>window.open(linkNovoPortal,"_blank","noopener,noreferrer")}><Ic n="lock"/> Abrir login do cliente</Btn><Btn v="ghost" onClick={conferirPublicacaoPortal} disabled={portalBusy||!portal.ativo}><Ic n="refresh"/> Atualizar dados publicados</Btn></div>
+            <div style={{display:"flex",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-3)",flexWrap:"wrap"}}><Btn onClick={copiarLinkPortal}><Ic n="link"/> Copiar link de login</Btn><Btn v="primary" onClick={()=>window.open(linkNovoPortal,"_blank","noopener,noreferrer")}><Ic n="lock"/> Abrir login do cliente</Btn><Btn v="ghost" onClick={conferirPublicacaoPortal} disabled={portalBusy||!portal.ativo}><Ic n="refresh"/> Atualizar dados publicados</Btn><DesignSystemButton ref={portalPreviewTriggerRef} variant="secondary" onClick={()=>setPortalPreviewOpen(true)} disabled={!portal.ativo}>Ver como o cliente</DesignSystemButton></div>
             <p style={{marginTop:"var(--arcd-space-2)",fontSize:"var(--arcd-type-label)",lineHeight:"var(--arcd-line-height-normal)",color:"var(--arcd-text-secondary)"}}>O endereço de login exige acesso individual. Salve as opções antes de Atualizar dados publicados. Criar acesso não publica conteúdo. A visualização e a revogação de link anterior abaixo atendem somente ao legado.</p>
           </div>
           <div style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-4)"}}>
