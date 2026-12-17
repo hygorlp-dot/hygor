@@ -8,7 +8,7 @@ Revisão em 19/11/2026. A FABEJA R01 é o caso de validação. O motor atual rep
 | 2 | Revisar pendências por etapa. Incluir filtros, exclusão justificada e indicação de total parcial na tela, no PDF e no Excel. | Itens a medir e a cotar ficam localizáveis. A exclusão tem motivo e identificação. Os três formatos exibem o mesmo total em centavos. | Implementada e validada localmente |
 | 3 | Conferir Excel antes de aplicar. Preservar valores originais, comparar o recálculo e a referência selecionada. | A prévia explica diferenças de preço, BDI e arredondamento, aponta os campos faltantes e permite sair sem aplicar. | Implementada e validada localmente |
 | 4 | Comparar revisões por item. Usar a identidade rastreável e mostrar mudanças de quantidade, preço, BDI e escopo. | A soma das diferenças explica a variação total. Identidade ambígua fica para conferência. A versão aprovada permanece íntegra. | Implementada e validada localmente |
-| 5 | Validar com Engenharia em cópia local e preparar publicação. | Repetir o caso FABEJA, conferir permissões e ajuda, exportar e validar os temas Preciso e Noite em desktop e celular. Publicação depende de solicitação explícita. | Candidato local consolidado, aceite da Engenharia pendente |
+| 5 | Validar com Engenharia em cópia local e preparar publicação. | Repetir o caso FABEJA, conferir permissões e ajuda, exportar e validar os temas Preciso e Noite em desktop e celular. Publicação depende de solicitação explícita. | Aceite local da Engenharia aprovado |
 
 ## Origem e impacto no DRE
 
@@ -139,3 +139,18 @@ node playwright-report/fabeja/validar-etapa4.mjs
 - **Comparar revisões.** Abra Dados e versões → Comparar revisões. Escolha V1 aprovada e V2 rascunho. Confira se quantidade, preço, BDI e escopo chegam a −R$ 43.853,22. Abra Ajuda e confirme que o filtro e as versões continuam selecionados ao fechar.
 
 Registre o aceite da Engenharia com data, responsável, versão validada e observações sobre pendências, preços de referência e interpretação do total parcial. A referência e a segunda revisão deste roteiro são dados de teste. O contraste baixo em partes da planilha legada no tema Noite está registrado na captura de conferência.
+
+### Registro do aceite acompanhado
+
+Sessão local de 19/11/2026, candidato `47c5efc7`. FABEJA R01 aberta no Chromium com perfil Engenharia local e API simulada. Foram usadas a planilha original e as cópias de teste descritas no roteiro. A validação automatizada anterior continua disponível em `playwright-report/fabeja/revalidacao`.
+
+| Etapa com a Engenharia | Resultado confirmado |
+|---|---|
+| Abertura e conferência inicial | Confirmadas na sessão. Total parcial de R$ 2.000.359,36, 139 serviços a medir e 26 a cotar. |
+| Exclusão, reinclusão e exportações | Confirmadas na sessão. A exclusão com motivo reduziu a cotação para 25, o PDF e os dois modelos de Excel exibiram R$ 2.000.359,36 e a reinclusão devolveu o contador a 26. |
+| Prévia do Excel | Confirmada na sessão. O serviço 96532 exibiu R$ 203,73 no Excel e R$ 205,00 na referência simulada. Os totais original e recalculado de R$ 2.000.359,36 e o filtro de dados faltantes foram conferidos. O usuário cancelou a prévia. |
+| Comparação de revisões e ajuda | Confirmadas na sessão. A revisão simulada apresentou variação de −R$ 43.853,22. O filtro Preço e as versões V1 e V2 continuaram selecionados após fechar a Ajuda. |
+
+**Decisão registrada:** aprovado para aceite local em 19/11/2026, com confirmação do solicitante nesta sessão.
+
+A FABEJA segue indicada como orçamento parcial. O preço de referência e a revisão V2 pertencem aos cenários de teste. O contraste baixo nas áreas legadas do tema Noite segue como observação técnica. A aprovação se refere à cópia local do candidato.
