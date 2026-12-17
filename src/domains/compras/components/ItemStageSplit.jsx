@@ -28,7 +28,7 @@ export function ItemStageSplit({ item, linhasOrc, onChange }) {
     .filter(linha => linha.id !== item.orcNivel1Id && !partes.some((parte, k) => k !== indice && parte.orcNivel1Id === linha.id))
     .map(linha => ({ v: linha.id, l: linha.descricao }))];
   const erro = validarRateioEtapas({ ...item, rateioEtapas: partes.filter(parte => parte.orcNivel1Id || parte.qtd) });
-  const principal = quantidadePrincipal(item), total = Number(item.qtd || 0);
+  const principal = quantidadePrincipal(item), total = Number(item.qtd ?? item.quantidade ?? 0);
   return <fieldset ref={caixa} className="item-stage-split">
     <legend>Divisão entre etapas</legend>
     <p className="item-stage-split__note" data-tone={principal > 0 ? undefined : "warning"}>

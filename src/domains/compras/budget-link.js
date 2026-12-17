@@ -7,6 +7,8 @@
 // mão, ou vindo de cotação), o custo caía em "sem apropriação" mesmo com a
 // solicitação dizendo a etapa. Aqui o pedido recupera o que a solicitação
 // já sabia - nunca sobrescreve um vínculo escolhido no pedido.
+import { rateioHerdado } from "./stage-split.js";
+
 const vazio = item => !String(item?.orcItemId || "").trim() && !String(item?.orcNivel1Id || "").trim();
 
 export const herdarVinculoDaSolicitacao = (itens = [], solicitacao = null) => {
@@ -26,7 +28,13 @@ export const herdarVinculoDaSolicitacao = (itens = [], solicitacao = null) => {
       || ((porMaterial.get(String(item.materialId || "")) || []).length === 1 ? porMaterial.get(String(item.materialId || ""))[0] : null);
     if (!origem) return item;
     const ligado = { ...item, solicitacaoItemId: String(item.solicitacaoItemId || origem.id || "") };
-    if (!vazio(item) || vazio(origem)) return ligado;
-    return { ...ligado, orcItemId: String(origem.orcItemId || ""), orcNivel1Id: String(origem.orcNivel1Id || ""), vinculoHerdadoDaSolicitacao: true };
+    const vinculado = !vazio(item) || vazio(origem) ? ligado
+      : { ...ligado, orcItemId: String(origem.orcItemId || ""), orcNivel1Id: String(origem.orcNivel1Id || ""), vinculoHerdadoDaSolicitacao: true };
+    // A divisão entre etapas também vem da solicitação, quando o item chega
+    // sem ela (pedido gerado pela cotação) e a etapa principal é a mesma. Um
+    // item enviado com rateioEtapas, mesmo vazio, foi decidido no pedido.
+    const rateio = item.rateioEtapas === undefined && String(vinculado.orcNivel1Id || "") === String(origem.orcNivel1Id || "")
+      ? rateioHerdado(origem, vinculado.qtd) : [];
+    return rateio.length ? { ...vinculado, rateioEtapas: rateio } : vinculado;
   });
 };

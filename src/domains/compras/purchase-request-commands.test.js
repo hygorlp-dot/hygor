@@ -32,6 +32,19 @@ const command=(overrides={})=>{
 };
 
 describe("comando transacional de solicitação de compra",()=>{
+  it("grava o material dividido entre etapas e recusa divisão inválida",()=>{
+    const data={...base(),orcamentos:[{id:"orc",obraId:"obra-1",etapas:[{id:"estr"},{id:"cob"},{id:"comp"}]}]};
+    const comDivisao=rateioEtapas=>command({payload:{request:{...command().payload.request,
+      itens:[{...command().payload.request.itens[0],quantidade:60,orcNivel1Id:"cob",rateioEtapas}]}}});
+    const ok=applyPurchaseRequestCommand(data,comDivisao([{orcNivel1Id:"comp",qtd:"18"},{orcNivel1Id:"",qtd:""}].slice(0,1)),"2026-08-05T12:00:00.000Z");
+    expect(ok.ok).toBe(true);
+    expect(ok.data.solicitacoesCompra.find(item=>item.id==="sol-2").itens[0].rateioEtapas).toEqual([{orcNivel1Id:"comp",qtd:18}]);
+    const semDivisao=applyPurchaseRequestCommand(data,command(),"2026-08-05T12:00:00.000Z");
+    expect(semDivisao.data.solicitacoesCompra.find(item=>item.id==="sol-2").itens[0]).not.toHaveProperty("rateioEtapas");
+    expect(applyPurchaseRequestCommand(data,comDivisao([{orcNivel1Id:"comp",qtd:70}])).reason).toMatch(/passa da quantidade/);
+    expect(applyPurchaseRequestCommand(data,comDivisao([{orcNivel1Id:"outra",qtd:1}])).reason).toMatch(/não existe no orçamento/);
+  });
+
   it("persiste solicitação, insumo e aprovação juntos sem apagar registros existentes",()=>{
     const result=applyPurchaseRequestCommand(base(),command(),"2026-08-05T12:00:00.000Z");
     expect(result.ok).toBe(true);

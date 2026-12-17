@@ -38,7 +38,7 @@ export function PurchaseOriginTrace({data,dossier}){
       const label=item.descricaoRef||materials.get(item.materialId)||"Material não informado";
       return <TaskDisclosure key={row.id} summary={label}>
         <ul>
-          <li>{row.requestItem?`Solicitação ${request.numero||request.id} · ${itemQuantity(row.requestItem,row.requestItem.quantidade)} · ${stageName(row.requestItem)}`:"Item da solicitação sem vínculo confirmado"}</li>
+          <li>{row.requestItem?`Solicitação ${request.numero||request.id} · ${itemQuantity(row.requestItem,row.requestItem.quantidade)} · ${orderStages(row.requestItem)}`:"Item da solicitação sem vínculo confirmado"}</li>
           {row.requestItem?.budgetReferenceQuantity!=null&&<li>Quantidade no orçamento: {quantity.format(row.requestItem.budgetReferenceQuantity)} {row.requestItem.unidadeRef}</li>}
           {row.quotes.map(quoted=><li key={quoted.id}>Cotação {quote.numero||quote.id} · {itemQuantity(quoted,quoted.qtd??quoted.quantidade)} · {stageName(quoted)}</li>)}
           {row.orders.map(({order,item:ordered})=><li key={`${order.id}:${ordered.id}`}>Pedido {order.numero||order.id} · {itemQuantity(ordered,ordered.qtd)} · {orderStages(ordered)} · {fmt(Number(ordered.qtd||0)*Number(ordered.precoUnit||0))}{order.status==="rascunho"?" · Rascunho":order.status==="cancelado"?" · Cancelado":""}</li>)}
