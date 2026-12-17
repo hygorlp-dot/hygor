@@ -8,7 +8,7 @@ import {ClientPhotosPage} from "../pages/ClientPhotosPage.jsx";
 import {ClientCostsPage} from "../pages/ClientCostsPage.jsx";
 import {ClientBudgetPage} from "../pages/ClientBudgetPage.jsx";
 import {ClientAdministrationTeamPage} from '../pages/ClientAdministrationTeamPage.jsx';
-import {ClientPurchasesPage} from "../pages/ClientPurchasesPage.jsx";
+import {ClientInvoicesPage,ClientPurchasesPage} from "../pages/ClientPurchasesPage.jsx";
 import {ClientCashPage} from "../pages/ClientTransparencyPage.jsx";
 import {ClientAccountPage} from "../pages/ClientAccountPage.jsx";
 import {EmptyState} from "../../design-system/patterns/FeedbackState.jsx";
@@ -22,7 +22,8 @@ export function PortalPageContent({active,allowed,portalData,permissions={},navi
     : active==="budget" ? <ClientBudgetPage data={portalData}/>
     : active==='administration' ? <ClientAdministrationTeamPage data={portalData} permissions={permissions}/>
     : active==="cash" ? <ClientCashPage data={portalData}/>
-    : active==="purchases" ? <ClientPurchasesPage data={portalData}/>
+    : active==="purchases" ? <ClientPurchasesPage data={portalData} onNavigate={navigate}/>
+    : active==="invoices" ? <ClientInvoicesPage data={portalData}/>
     : active==="home" ? <ClientDashboard data={portalData} permissions={permissions} onNavigate={navigate}/>
       : active==="progress" ? <ClientProgressPage data={portalData}/>
         : active==="decisions" ? <ClientDecisionsPage data={portalData}/>
