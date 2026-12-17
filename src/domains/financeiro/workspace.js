@@ -1,8 +1,7 @@
 import {selectDRE,selectCashFlow,selectAccountsPayable,selectAccountsReceivable,selectCommitments} from './ledger.js';
+import {expenseOperatingRows,rentalOperatingRows,rentalCollectionByWork} from './operating-positions.js';
+import {provisionalPayroll} from './provisional-payroll.js';
 import {isFinancialDate} from './dates.js';
-import {rentalInvoiceDiscountPosition} from '../equipamentos/rental-invoices.js';
-
-const rentalRevisionDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Bahia'});
 
 const collections={medicao:'medicoes',nota_fiscal:'notasFiscais',pagamento_nota:'notasFiscais',pedido:'pedidos',medicao_terceiro:'medicoesTerc',garantia_terceiro:'medicoesTerc',pagamento_garantia_terceiro:'medicoesTerc',pagamento_terceiro:'medicoesTerc',pagamento_terceiro_legado:'pagsTerceiros',outra_despesa:'outrasDesp',despesa_empresa:'despesasEmpresa',rescisao:'rescisoes',recebimento_avulso:'payments',caixa_obra:'caixaObra',titulo_folha:'titulosFolha',pagamento_folha:'titulosFolha'};
 export function financialEntry(data,event){
@@ -25,28 +24,30 @@ export function financialEntry(data,event){
 export function positionEntries(data,position){
   return position.items.filter(p=>p.balanceCents>0).map(p=>{
     const entry=financialEntry(data,{...p.events[0],...p,id:p.key,amountCents:p.balanceCents});
-    const originalDueDate=p.sourceType==='garantia_terceiro'?(p.dueDate||''):p.dueDate||entry.record?.dataVencimento||entry.record?.vencimento||entry.record?.previsao||'';
+    const originalDueDate=p.sourceType==='garantia_terceiro'?(p.dueDate||''):(p.sourceType==='outra_despesa'?entry.record?.vencimento||p.dueDate:p.dueDate)||entry.record?.dataVencimento||entry.record?.vencimento||entry.record?.previsao||'';
     const dueDate=isFinancialDate(originalDueDate)?originalDueDate:'';
     return {...entry,dueDate,metadata:{...entry.metadata,vencimento:originalDueDate,...(originalDueDate&&!dueDate?{vencimentoInvalido:true}:{}),valorOriginal:p.increaseCents/100,liquidado:p.decreaseCents/100,saldo:p.balanceCents/100,historico:p.events.map(e=>({data:e.date,descricao:e.description,valor:e.amountCents/100,tipo:e.effect,origem:e.sourceType,documento:e.documentNumber,transacaoId:e.transactionId}))}};
   });
 }
-export function todayQueues(data,ledger,obraId,today){
+export function operatingPositions(data,ledger,obraId,today,{includeProvisional=false}={}){
   const filters={...(obraId==='all'?{}:{obraId}),asOfDate:today};
-  const payable=positionEntries(data,selectAccountsPayable(ledger,filters)).map(item=>({...item,metadata:{...item.metadata,pagamentoPedidoNaoAlocado:item.record?.obraId===item.obraId&&hasUnallocatedOrderPayment(ledger,item.record,today)}}));
-  const receivablePosition=selectAccountsReceivable(ledger,filters);
-  const revisedRentals=new Map((data.rentalInvoices||[]).filter(invoice=>invoice.discountRevisions?.length).map(invoice=>[invoice.id,invoice]));
-  // Ajuste de cobrança da fila. Mantém o razão e o valor emitido intactos e
-  // considera apenas revisões e recebimentos até a data de corte da consulta.
-  const receivable=positionEntries(data,{items:receivablePosition.items.map(item=>{
-    const invoice=item.sourceType==='fatura_locacao'?revisedRentals.get(item.sourceId):null;
-    const revision=invoice?.discountRevisions.findLast(record=>{
-      const date=new Date(record.at);
-      return Number.isFinite(date.getTime())&&rentalRevisionDate.format(date)<=today;
-    });
-    if(!revision)return item;
-    const {openCents}=rentalInvoiceDiscountPosition({...invoice,discountRevisions:[revision],receivedAmountCents:item.decreaseCents});
-    return {...item,balanceCents:openCents};
-  })});
+  const payablePosition=selectAccountsPayable(ledger,filters);
+  const payable=positionEntries(data,payablePosition);
+  const receivable=positionEntries(data,selectAccountsReceivable(ledger,filters));
+  const invoiceIds=new Set((data.rentalInvoices||[]).map(invoice=>String(invoice.id)));
+  const toEntry=event=>financialEntry(data,event);
+  const payroll=includeProvisional?(data.financePayrollEstimate
+    ?data.financePayrollEstimate.asOf===today?data.financePayrollEstimate.rows:[]
+    :provisionalPayroll(data,today)):[];
+  return {payable:[...payable,...expenseOperatingRows(data,payablePosition.items,obraId,today,toEntry),
+      ...payroll.filter(item=>obraId==='all'||item.obraId===obraId)],
+    receivable:[...receivable.filter(item=>item.sourceType!=='fatura_locacao'||!invoiceIds.has(String(item.sourceId))),
+      ...rentalOperatingRows(data,obraId,today,toEntry)]};
+}
+export function todayQueues(data,ledger,obraId,today,options){
+  const positions=operatingPositions(data,ledger,obraId,today,options);
+  const payable=positions.payable.map(item=>({...item,metadata:{...item.metadata,pagamentoPedidoNaoAlocado:item.record?.obraId===item.obraId&&hasUnallocatedOrderPayment(ledger,item.record,today)}}));
+  const receivable=rentalCollectionByWork(positions.receivable);
   const end=new Date(`${today}T12:00:00`);end.setDate(end.getDate()+7);
   const until=`${end.getFullYear()}-${String(end.getMonth()+1).padStart(2,'0')}-${String(end.getDate()).padStart(2,'0')}`;
   const all=[...payable.map(p=>({...p,direction:'A pagar'})),...receivable.map(p=>({...p,direction:'A receber'}))];

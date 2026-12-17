@@ -3,15 +3,15 @@ import {openFinanceModule,selectFinanceArea} from '../scripts/finance-browser-na
 import {applyOperationalCommand} from '../src/domains/sync/operational-commands.js';
 import {createMonthlyClosingSnapshot} from '../src/domains/financeiro/workflows.js';
 const user={id:'finance-wf',nome:'Financeiro local',email:'finance-wf@local.test',role:'admin',active:true};
-async function enter(page,{failInvoice=false,failClosing=false,prepare,mode=''}={}){
+async function enter(page,{failInvoice=false,failClosing=false,prepare,mode='',reference='2026-10-31T15:00:00Z'}={}){
  let state={usuarios:[user],config:{paymentHolidays:[]},obras:[{id:'a',name:'Obra Alfa',status:'active'}],contasBancarias:[{id:'bank',nome:'Conta operacional',ativa:true}],
   notasFiscais:[{id:'nf',tipo:'nfe',numero:'123',obraId:'a',status:'aprovada',emissao:'2026-09-20',competencia:'2026-09',vencimento:'2026-10-10',fornecedorNome:'Fornecedor local',valorBruto:1000,valorLiquido:1000,categoria:'',contaBancariaId:'bank',documentos:[{id:'doc',nome:'Nota original',url:'https://files.example.test/nota.xml',tipo:'application/xml'}],pagamentos:[{id:'pg',data:'2026-09-25',valor:250,origem:'empresa',transacaoId:'tx',conciliado:false}]},
    {id:'other',tipo:'nfe',numero:'999',obraId:'a',status:'aprovada',emissao:'2026-09-20',competencia:'2026-09',vencimento:'2026-10-10',valorBruto:200,valorLiquido:200,categoria:'material',documentos:[{url:'https://files.example.test/other.xml'}],pagamentos:[]}],
   transacoes:[{id:'tx',data:'2026-09-25',descricao:'PIX do fornecedor',valor:-250,status:'parcial',contaBancariaId:'bank'},{id:'unrelated',data:'2026-09-25',descricao:'Outro pagamento',valor:-200,status:'pendente',contaBancariaId:'bank'}]};
  prepare?.(state);
  const commands=[],closing=[],errors=[],writes=[];let rejectInvoice=failInvoice,triggered=false,expired=false;
- page.on('pageerror',e=>errors.push(e.message));await page.clock.setFixedTime(new Date('2026-10-31T15:00:00Z'));
- await page.route('https://**/*',route=>route.abort());await page.route('**/api/**',route=>route.fulfill({json:{ok:true,items:[],bases:[],presencas:[]}}));
+ page.on('pageerror',e=>errors.push(e.message));await page.clock.setFixedTime(new Date(reference));
+ await page.route('https://**/*',route=>new URL(route.request().url()).origin===process.env.MRC_VERIFY_BASE?route.continue():route.abort());await page.route('**/api/**',route=>route.fulfill({json:{ok:true,items:[],bases:[],presencas:[]}}));
  await page.route('**/api/data',async route=>{
   const body=route.request().postDataJSON()||{};
   if(body.action==='auth-refresh'&&expired)return route.fulfill({status:401,json:{error:'Sessão expirada.'}});
@@ -38,7 +38,7 @@ async function enter(page,{failInvoice=false,failClosing=false,prepare,mode=''}=
   }
   return route.fulfill({json:{ok:true,accessToken:'isolated-qa',refreshToken:'isolated-qa',usuario:user,data:state,updatedAt:'2026-10-31T15:00:00Z'}});
  });
- await page.goto('/');await page.locator('#login-email').fill(user.email);await page.locator('#login-senha').fill('isolated');await page.getByRole('button',{name:'Acessar central MARCELL',exact:true}).click();await openFinanceModule(page);
+ await page.goto('/',{waitUntil:'domcontentloaded'});await page.locator('#login-email').fill(user.email);await page.locator('#login-senha').fill('isolated');await page.getByRole('button',{name:'Acessar central MARCELL',exact:true}).click();await openFinanceModule(page);
  return {state:()=>state,commands,closing,errors,writes};
 }
 
@@ -127,4 +127,67 @@ test('WF06 fechamento renova a sessão e conserva competência e chave da tentat
 });
 test('WF06 novo documento conserva a identidade após queda e edição do preenchimento',async({page})=>{
  const app=await enter(page,{mode:'lost-before'});await selectFinanceArea(page,'Documentos');await page.getByRole('button',{name:'Receber documento fiscal',exact:true}).click();const modal=page.getByRole('dialog');if(page.viewportSize().width<901)await modal.getByRole('tab',{name:'Dados da nota',exact:true}).click();await modal.getByLabel('Obra *',{exact:true}).selectOption('a');await modal.getByLabel('Número *',{exact:true}).fill('NOVA-WF06');await modal.getByLabel('Valor bruto *',{exact:true}).fill('100');await modal.getByRole('button',{name:'Salvar e conferir',exact:true}).click();await expect(modal.getByRole('region',{name:'Recuperação da edição'})).toBeVisible();await modal.getByLabel('Fornecedor',{exact:true}).fill('Fornecedor revisto');await modal.getByRole('button',{name:'Consultar versão atual',exact:true}).click();await modal.getByRole('button',{name:'Aplicar revisão ao formulário',exact:true}).click();await modal.getByRole('button',{name:'Salvar e conferir',exact:true}).click();await expect(modal).toHaveCount(0);expect(app.state().notasFiscais).toHaveLength(3);expect(app.commands[0].payload.invoice.id).toBe(app.commands[1].payload.invoice.id);expect(app.state().notasFiscais.find(n=>n.numero==='NOVA-WF06').fornecedorNome).toBe('Fornecedor revisto');expect(app.errors).toEqual([]);
+});
+
+test('carteira unificada leva Betufrio, locação revisada e folha provisória ao caixa',async({page},info)=>{
+ const app=await enter(page,{reference:'2026-12-02T15:00:00Z',prepare:state=>{
+  state.notasFiscais=[];
+  state.transacoes=[];
+  state.outrasDesp=[{id:'betu',obraId:'a',descricao:'Betufrio',valor:160,competencia:'2026-11',data:'2026-11-30',status:'ativo',version:2}];
+  state.rentalInvoices=[{id:'r1',workId:'a',monthlyClose:true,number:'H02-01',status:'issued',issueDate:'2026-11-30',dueDate:'2026-12-05',netAmountCents:20300,
+    openAmountCents:20300,discountAmountCents:7700,receivedAmountCents:0,discountRevisions:[{discountCents:0,at:'2026-12-01T15:00:00Z'}]},
+    {id:'r2',workId:'a',monthlyClose:true,number:'H02-02',status:'issued',issueDate:'2026-11-30',dueDate:'2026-12-09',
+      netAmountCents:5000,openAmountCents:5000,receivedAmountCents:0}];
+  state.employees=[{id:'employee',name:'Operário de teste',obraId:'a',dailyRate:100,active:true}];
+  state.attendance={employee:{'2026-12-01':{status:'P',obraId:'a'}}};
+ }});
+ await selectFinanceArea(page,'Hoje');
+ const label='Planejamento de pagamentos e recebimentos';
+ async function choose(view){
+  const mobile=page.getByRole('combobox',{name:label,exact:true});
+  if(await mobile.isVisible())await mobile.selectOption({label:view});
+  else await page.getByRole('navigation',{name:label,exact:true}).getByRole('button',{name:view,exact:true}).click();
+ }
+ const search=page.getByRole('searchbox',{name:'Buscar compromisso'});
+ await expect(page.getByText(/Inclui .*100,00 de folha provisória/)).toBeVisible();
+ await search.fill('betufrio');await expect(page.locator('.finance-today tbody tr')).toHaveCount(1);
+ await page.getByRole('button',{name:'Consultar Betufrio'}).click();
+ await page.getByRole('button',{name:'Informar vencimento'}).click();
+ await page.getByLabel('Vencimento previsto').fill('2026-12-04');
+ await page.getByRole('button',{name:'Salvar vencimento'}).click();
+ await expect(page.getByRole('button',{name:'Editar vencimento'})).toBeVisible();
+ expect(app.state().outrasDesp).toEqual([expect.objectContaining({id:'betu',vencimento:'2026-12-04',valor:160,competencia:'2026-11'})]);
+ expect(app.commands.map(command=>command.type)).toEqual(['DESPESA_OBRA_VENCIMENTO_DEFINIDO']);
+ await page.getByRole('button',{name:'Voltar à fila'}).click();await search.fill('');
+ await choose('A receber');
+ await expect(page.locator('.finance-today tbody tr')).toHaveCount(1);
+ await page.getByRole('button',{name:'Consultar Locações de equipamentos · Obra Alfa'}).click();
+ await expect(page.getByText('H02-02',{exact:true})).toBeVisible();
+ const whatsapp=page.getByRole('link',{name:'Cobrar pelo WhatsApp'});
+ expect(decodeURIComponent(await whatsapp.getAttribute('href'))).toContain('330,00');
+ await page.getByRole('button',{name:'Criar lembrete'}).click();
+ await page.getByLabel('Data do lembrete').fill('2026-12-02');
+ await page.getByRole('button',{name:'Salvar lembrete'}).click();
+ await expect(page.getByText('Lembrete em 02/12/2026 · neste navegador.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Voltar à fila'}).click();
+ await expect(page.getByText('Lembretes para conferir',{exact:true})).toBeVisible();
+ for(const theme of ['marcell','noite']){
+  await page.getByRole('button',{name:'Alterar aparência',exact:true}).click();
+  const control=page.locator('.theme-menu').getByLabel('Tema',{exact:true});
+  if(await control.locator('option[value="'+theme+'"]').count())await control.selectOption(theme);
+  else await control.selectOption({label:theme==='marcell'?'MARCELL Preciso':'MARCELL Noite'});
+  await page.keyboard.press('Escape');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1)).toBe(false);
+  await page.screenshot({path:info.outputPath('carteira-'+theme+'.png')});
+ }
+ await choose('Caixa de 13 semanas');
+ await expect(page.getByRole('heading',{name:'Fluxo de caixa de 13 semanas'})).toBeVisible();
+ const totals=page.locator('.financial-reports__totals');
+ await expect(totals.getByText(/330,00/)).toBeVisible();
+ await expect(totals.getByText(/260,00/)).toBeVisible();
+ await expect(page.getByText(/As saídas previstas incluem .*100,00 de folha provisória/)).toBeVisible();
+ await page.screenshot({path:info.outputPath('caixa-integrado.png')});
+ await choose('A receber');
+ await expect(page.getByText('Lembretes para conferir',{exact:true})).toBeVisible();
+ expect(app.errors).toEqual([]);expect(app.writes).toEqual([]);
 });

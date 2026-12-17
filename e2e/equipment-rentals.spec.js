@@ -30,10 +30,16 @@ const estado = () => {
   return { usuarios:[PROFILE], attendance:{}, attendanceLocks:{}, unlockRequests:[], dailyCheckDate:"", changeLog:[], config:{ paymentHolidays:[] }, ...data };
 };
 
-async function abrirCentral(page, {desconto=false,revisao=false} = {}) {
+async function abrirCentral(page, {desconto=false,revisao=false,checklist=false} = {}) {
   await page.clock.setFixedTime(new Date("2026-09-15T12:00:00-03:00"));
   let state = estado();
   const profile = revisao ? {...PROFILE,role:"financeiro",nome:"Financeiro QA"} : PROFILE;
+  if (checklist) {
+    state.obras = state.obras.filter(obra => obra.id !== "ob-a");
+    state.rentalClientSites = [{id:"ob-a",label:"Obra de exemplo",sourceCompanyId:"test",active:true}];
+    state.equipamentos.push({id:"eq-furo",nome:"Perfuratriz hidráulica",patrimonio:"EQ-FURO",quantidadeTotal:1,ativo:true});
+    state.locacoesEquip.push({id:"FURO",equipamentoId:"eq-furo",obraId:"ob-a",inicio:"2026-09-01",status:"ativa",quantidade:1});
+  }
   if (revisao) Object.assign(state.rentalInvoices.find(invoice => invoice.id === "inv-L7"), {
     competence:"2026-09",grossAmountCents:28000,discountAmountCents:7700,netAmountCents:20300,openAmountCents:20300,version:1,
   });
@@ -73,6 +79,40 @@ async function abrirCentral(page, {desconto=false,revisao=false} = {}) {
   }
   await expect(page.getByRole("region", { name:"Contexto da consulta" })).toBeVisible();
 }
+
+test("imprime checklist de obra externa com medidas e campos manuais", async ({page}, info) => {
+  const theme = info.project.name.endsWith("noite") ? "noite" : "marcell";
+  await page.addInitScript(value => localStorage.setItem("arcd-theme",value), theme);
+  await abrirCentral(page,{desconto:true,checklist:true});
+  await expect(page.locator("html")).toHaveAttribute("data-theme",theme);
+  const action=page.getByRole("button",{name:"Imprimir checklist da obra"});
+  await action.click();
+  await expect(page.getByRole("alert").getByText("Selecione uma obra para preparar o checklist.")).toBeVisible();
+  await page.getByRole("combobox",{name:"Obra ou cliente",exact:true}).selectOption("ob-a");
+  const filters = page.getByRole("region", {name:"Contexto da consulta"});
+  const buttonBox = await action.boundingBox();
+  expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(page.viewportSize().width);
+  if (SHOTS) await filters.screenshot({path:info.outputPath("filtros-checklist.png")});
+  await page.getByRole("searchbox",{name:"Buscar"}).fill("Busca que não encontra equipamentos");
+  await action.click();
+  const identity=page.getByRole("dialog",{name:"Identidade do relatório"});
+  await expect(identity).toBeVisible();
+  const generate=identity.getByRole("button",{name:"Gerar relatório"});
+  await expect(generate).toBeEnabled();
+  const opened=page.context().waitForEvent("page");
+  await generate.click();
+  const report=await opened;
+  await expect(report.getByRole("heading",{name:"Checklist de equipamentos em obra"})).toBeVisible();
+  await expect(report.getByText("TEST · Obra de exemplo", {exact:false})).toBeVisible();
+  const table=report.getByRole("table",{name:"Controle manual de equipamentos"});
+  await expect(table.getByText("Furos executados")).toBeVisible();
+  await expect(table.getByText("Quantidade de andaimes")).toBeVisible();
+  await expect(table.getByText("Dias trabalhados").first()).toBeVisible();
+  await expect(table.getByText("PLATAFORMA ELEVATÓRIA",{exact:false})).toHaveCount(0);
+  expect(await table.locator("tbody td:nth-child(3)").allTextContents()).toEqual(Array(await table.locator("tbody tr").count()).fill(""));
+  await report.evaluate(() => window.__marcellReportReady);
+  await report.pdf({path:info.outputPath("checklist-equipamentos.pdf"),preferCSSPageSize:true});
+});
 
 test("filtro de desconto identifica a locação e o valor aplicado", async ({page}, info) => {
   await page.addInitScript(theme => localStorage.setItem("arcd-theme",theme), info.project.name.endsWith("noite")?"noite":"marcell");

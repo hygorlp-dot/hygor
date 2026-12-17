@@ -254,6 +254,11 @@ export const validateOperationalCommandScope=({user={},data={},command={}}={})=>
       ?{ok:true,obraId:"",scope:"company"}
       :{ok:false,error:"Seu perfil não pode alterar transações bancárias da empresa."};
   }
+  if(command.type===OPERATIONAL_COMMAND.PROJECT_EXPENSE_DUE_DATE_SET){
+    const allowed=user.active!==false&&["admin","financeiro"].includes(user.role)&&podeAcessarAba(user,"fin")&&
+      (!user.obraId||String(user.obraId)===obraId)&&(data.obras||[]).some(work=>String(work.id)===obraId);
+    return allowed?{ok:true,obraId,scope:"work"}:{ok:false,error:"Seu perfil não pode alterar o vencimento desta despesa."};
+  }
   if(COMPANY_EXPENSE_COMMAND_TYPES.has(command.type)){
     return ["admin","financeiro"].includes(user?.role)
       ?{ok:true,obraId:"",scope:"company"}

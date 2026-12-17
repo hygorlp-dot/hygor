@@ -1,10 +1,9 @@
-import {selectAccountsPayable,selectAccountsReceivable} from './ledger.js';
-import {positionEntries} from './workspace.js';
+import {operatingPositions} from './workspace.js';
 import {isFinancialDate} from './dates.js';
 export const shiftDay=(date,days)=>{const d=new Date(`${date}T12:00:00Z`);d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);};
-export function forecastCash(data,ledger,{today,obraId='all',days=30,openingCents=null,account='all',receiptDelay=0,includeOverdue=false}={}){
- const filters={asOfDate:today,...(obraId==='all'?{}:{obraId})};
- const allEntries=[...positionEntries(data,selectAccountsPayable(ledger,filters)).map(e=>({...e,direction:'Saída',sign:-1})),...positionEntries(data,selectAccountsReceivable(ledger,filters)).map(e=>({...e,direction:'Entrada',sign:1}))].map(entry=>({...entry,plannedAccountId:String(entry.record?.contaBancariaId||'')}));
+export function forecastCash(data,ledger,{today,obraId='all',days=30,openingCents=null,account='all',receiptDelay=0,includeOverdue=false,includeProvisional=false}={}){
+ const {payable,receivable}=operatingPositions(data,ledger,obraId,today,{includeProvisional});
+ const allEntries=[...payable.map(e=>({...e,direction:'Saída',sign:-1})),...receivable.map(e=>({...e,direction:'Entrada',sign:1}))].map(entry=>({...entry,plannedAccountId:String(entry.record?.contaBancariaId||'')}));
  // A past settlement account does not define the intended account for a title.
  const unassigned=allEntries.filter(entry=>!entry.plannedAccountId);
  const entries=allEntries.filter(entry=>account==='all'||(account==='unassigned'?!entry.plannedAccountId:entry.plannedAccountId===account));
