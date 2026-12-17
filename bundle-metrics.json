@@ -1,414 +1,349 @@
 {
-  "generatedAt": "2026-11-19T16:02:35.502Z",
+  "generatedAt": "2026-12-02T15:06:10.604Z",
   "totals": {
-    "bytes": 6806497,
-    "gzipBytes": 1869666
+    "bytes": 7023621,
+    "gzipBytes": 1879939
   },
   "assets": [
     {
-      "name": "fi-DfYxuktd.js",
-      "bytes": 581655,
-      "gzipBytes": 194350
+      "name": "LegacyApp-DHzL4S17.js",
+      "bytes": 591015,
+      "gzipBytes": 158553
     },
     {
-      "name": "LegacyApp-CXeHpR1j.js",
-      "bytes": 542735,
-      "gzipBytes": 146640
+      "name": "p-CKzz-gwM.js",
+      "bytes": 434393,
+      "gzipBytes": 139177
     },
     {
-      "name": "i-B4ZvB519.js",
-      "bytes": 417001,
-      "gzipBytes": 130825
+      "name": "O-Co0F_kP0.js",
+      "bytes": 478193,
+      "gzipBytes": 126257
     },
     {
-      "name": "O-qeC7oT3D.js",
-      "bytes": 459815,
-      "gzipBytes": 120337
+      "name": "f-BMo5ke5-.js",
+      "bytes": 420035,
+      "gzipBytes": 110134
     },
     {
-      "name": "f-DNCpBnc4.js",
-      "bytes": 401516,
-      "gzipBytes": 106686
+      "name": "pdf.worker.min-BiEQIdj2.js",
+      "bytes": 285887,
+      "gzipBytes": 84570
     },
     {
-      "name": "spreadsheet-tools-BSgYCwIo.js",
-      "bytes": 373889,
-      "gzipBytes": 101409
+      "name": "fi-DpllQIGJ.js",
+      "bytes": 252431,
+      "gzipBytes": 84102
     },
     {
-      "name": "pdf.worker.min-DPOJ_UCK.js",
-      "bytes": 328214,
-      "gzipBytes": 95881
+      "name": "spreadsheet-tools-BSK7BgWK.js",
+      "bytes": 316115,
+      "gzipBytes": 81732
     },
     {
-      "name": "charts-jsWi9_Lk.js",
-      "bytes": 270316,
-      "gzipBytes": 85264
+      "name": "charts-nVhXSPoS.js",
+      "bytes": 259312,
+      "gzipBytes": 81596
     },
     {
-      "name": "C-DqnprFTG.js",
-      "bytes": 286321,
-      "gzipBytes": 69458
+      "name": "i-DZG_Y8a0.js",
+      "bytes": 249850,
+      "gzipBytes": 78576
     },
     {
-      "name": "H-KmNNBKCk.js",
-      "bytes": 220602,
-      "gzipBytes": 66784
+      "name": "H-BCuPynNh.js",
+      "bytes": 258068,
+      "gzipBytes": 78007
     },
     {
-      "name": "o-CyIaSRG_.js",
-      "bytes": 204901,
-      "gzipBytes": 52435
+      "name": "C-B6-faPAx.js",
+      "bytes": 259205,
+      "gzipBytes": 62190
     },
     {
-      "name": "F-DQJV2LOy.js",
-      "bytes": 150489,
-      "gzipBytes": 44681
+      "name": "o-CtMkSoac.js",
+      "bytes": 221646,
+      "gzipBytes": 55901
     },
     {
-      "name": "E-r1PNyXLK.js",
-      "bytes": 170012,
-      "gzipBytes": 43310
+      "name": "p-BZJJpTIy.js",
+      "bytes": 208521,
+      "gzipBytes": 52653
     },
     {
-      "name": "index-CLNJUs93.css",
-      "bytes": 265909,
-      "gzipBytes": 42400
+      "name": "E-4t8ztAVv.js",
+      "bytes": 188371,
+      "gzipBytes": 46849
     },
     {
-      "name": "C-DymF5CYr.js",
-      "bytes": 136710,
-      "gzipBytes": 35127
+      "name": "F-Bu1EbuUJ.js",
+      "bytes": 152153,
+      "gzipBytes": 45175
     },
     {
-      "name": "P-D6-SuM3g.js",
-      "bytes": 145134,
-      "gzipBytes": 34809
+      "name": "vendor-B8dFRf3S.js",
+      "bytes": 140173,
+      "gzipBytes": 44876
     },
     {
-      "name": "C-BXRjc39R.js",
-      "bytes": 116740,
-      "gzipBytes": 28845
+      "name": "workspace-styles-DztMQFuO.css",
+      "bytes": 317770,
+      "gzipBytes": 42876
     },
     {
-      "name": "F-Ct_Wh0OE.js",
-      "bytes": 96177,
-      "gzipBytes": 27431
+      "name": "C-C8qZ3kiB.js",
+      "bytes": 169505,
+      "gzipBytes": 41606
     },
     {
-      "name": "T-DsIVZZHI.js",
-      "bytes": 103771,
-      "gzipBytes": 25249
+      "name": "index-CG5IbKh4.css",
+      "bytes": 267294,
+      "gzipBytes": 37651
     },
     {
-      "name": "P-DE8TR2PE.js",
-      "bytes": 81532,
-      "gzipBytes": 24133
+      "name": "P-DaRNyOd2.js",
+      "bytes": 148495,
+      "gzipBytes": 35487
     },
     {
-      "name": "interface-b5TI4A66.css",
-      "bytes": 142374,
-      "gzipBytes": 22064
+      "name": "C-DEV20t1w.js",
+      "bytes": 124638,
+      "gzipBytes": 29219
     },
     {
-      "name": "C-BFPvP6nq.js",
-      "bytes": 71178,
-      "gzipBytes": 20457
+      "name": "F-Cl_ftPgQ.js",
+      "bytes": 96463,
+      "gzipBytes": 27471
     },
     {
-      "name": "D-CGbFLxVd.js",
-      "bytes": 70257,
-      "gzipBytes": 19238
+      "name": "T-Bg6fCjcg.js",
+      "bytes": 105152,
+      "gzipBytes": 25358
     },
     {
-      "name": "A-DllCmDyp.js",
-      "bytes": 52810,
-      "gzipBytes": 16351
+      "name": "P-Cgg7nxww.js",
+      "bytes": 81642,
+      "gzipBytes": 24172
     },
     {
-      "name": "ClientPortalApp-B8u21Ij6.js",
-      "bytes": 61327,
-      "gzipBytes": 16267
+      "name": "interface-C5J3bqxN.css",
+      "bytes": 161517,
+      "gzipBytes": 23369
     },
     {
-      "name": "E-BoKxOz_B.js",
-      "bytes": 61343,
-      "gzipBytes": 14933
+      "name": "A-0OO19Xx5.js",
+      "bytes": 52969,
+      "gzipBytes": 16435
     },
     {
-      "name": "C-dDKINcos.js",
-      "bytes": 50626,
-      "gzipBytes": 14473
+      "name": "E-DQmwfkZ8.js",
+      "bytes": 65206,
+      "gzipBytes": 16384
     },
     {
-      "name": "L-aD0Ug8cM.js",
-      "bytes": 50306,
-      "gzipBytes": 13442
+      "name": "ClientPortalApp-BJpqHYF1.js",
+      "bytes": 61312,
+      "gzipBytes": 16251
     },
     {
-      "name": "P-rz1UUT2a.js",
-      "bytes": 32483,
-      "gzipBytes": 10661
+      "name": "C-D7XWFxYw.js",
+      "bytes": 54931,
+      "gzipBytes": 14412
     },
     {
-      "name": "P-CoBGlmmC.js",
-      "bytes": 36747,
-      "gzipBytes": 10354
+      "name": "L-BJmyI6sh.js",
+      "bytes": 50818,
+      "gzipBytes": 13519
     },
     {
-      "name": "E-BfkGXSUk.js",
-      "bytes": 38124,
-      "gzipBytes": 10242
+      "name": "P-LdZdnW-3.js",
+      "bytes": 33276,
+      "gzipBytes": 10703
     },
     {
-      "name": "P-BFJgffCe.js",
-      "bytes": 34329,
-      "gzipBytes": 10091
+      "name": "P-BDM9OSEQ.js",
+      "bytes": 36765,
+      "gzipBytes": 10447
     },
     {
-      "name": "M-DIub1rsO.js",
-      "bytes": 37188,
-      "gzipBytes": 9271
+      "name": "E-DFTmF7eE.js",
+      "bytes": 38099,
+      "gzipBytes": 10252
     },
     {
-      "name": "C-bI70OAUf.js",
-      "bytes": 29227,
-      "gzipBytes": 9163
+      "name": "index-N6WWmm5U.js",
+      "bytes": 26574,
+      "gzipBytes": 9939
     },
     {
-      "name": "R-D_QdQyrB.js",
-      "bytes": 38603,
-      "gzipBytes": 8568
+      "name": "C-BdM3ujpw.js",
+      "bytes": 29527,
+      "gzipBytes": 9332
     },
     {
-      "name": "E-CNwLh--7.js",
-      "bytes": 26995,
-      "gzipBytes": 7973
+      "name": "r-B7XjYEid.js",
+      "bytes": 24820,
+      "gzipBytes": 8823
     },
     {
-      "name": "L-DWD1iOcP.js",
-      "bytes": 28646,
-      "gzipBytes": 7767
+      "name": "R-B1LnC6nx.js",
+      "bytes": 38808,
+      "gzipBytes": 8624
     },
     {
-      "name": "OrcamentoView-B2qRKnjl.css",
-      "bytes": 43294,
-      "gzipBytes": 7289
+      "name": "E-ChtbVdIW.js",
+      "bytes": 30203,
+      "gzipBytes": 8219
     },
     {
-      "name": "R-DwctnTQx.js",
-      "bytes": 25581,
-      "gzipBytes": 7268
+      "name": "R--k17dwPh.js",
+      "bytes": 26218,
+      "gzipBytes": 7322
     },
     {
-      "name": "L-D32lmecw.js",
-      "bytes": 19659,
-      "gzipBytes": 6895
+      "name": "L-MQ2Fql-k.js",
+      "bytes": 19857,
+      "gzipBytes": 6903
     },
     {
-      "name": "r-2auYzUf0.js",
-      "bytes": 17525,
-      "gzipBytes": 6377
+      "name": "z-CD9AENWf.js",
+      "bytes": 13318,
+      "gzipBytes": 6571
     },
     {
-      "name": "ComprasView-DjPCt2ez.css",
-      "bytes": 39977,
-      "gzipBytes": 5974
+      "name": "l-Dd8eyEDT.js",
+      "bytes": 17092,
+      "gzipBytes": 6067
     },
     {
-      "name": "l-D9g__Znt.js",
-      "bytes": 16732,
-      "gzipBytes": 5936
+      "name": "M-Dcd4gTCC.js",
+      "bytes": 19424,
+      "gzipBytes": 5468
     },
     {
-      "name": "M-pGZEItbA.js",
-      "bytes": 17999,
-      "gzipBytes": 5447
+      "name": "A-Deqg2pGN.js",
+      "bytes": 14073,
+      "gzipBytes": 5150
     },
     {
-      "name": "i-Ca1VzSsb.js",
-      "bytes": 6947,
-      "gzipBytes": 5208
+      "name": "T-pmzG48Wt.js",
+      "bytes": 13177,
+      "gzipBytes": 4854
     },
     {
-      "name": "index-Cn85JOYJ.js",
-      "bytes": 11542,
-      "gzipBytes": 4967
+      "name": "E-ChTS8vab.js",
+      "bytes": 11753,
+      "gzipBytes": 4206
     },
     {
-      "name": "T-Dl27991z.js",
-      "bytes": 13146,
-      "gzipBytes": 4835
+      "name": "O-CvbTpIfD.js",
+      "bytes": 9296,
+      "gzipBytes": 3745
     },
     {
-      "name": "PurchaseDossier-DMHaYyi0.css",
-      "bytes": 27565,
-      "gzipBytes": 4428
+      "name": "sinapi-parser.worker-C91Tr7nL.js",
+      "bytes": 9472,
+      "gzipBytes": 3544
     },
     {
-      "name": "E-B58Hmyn0.js",
-      "bytes": 11691,
-      "gzipBytes": 4179
+      "name": "W-kl1hZMdg.js",
+      "bytes": 9688,
+      "gzipBytes": 3544
     },
     {
-      "name": "PontoEletronicoView-DAjdr6ng.css",
-      "bytes": 19871,
-      "gzipBytes": 3818
+      "name": "A-D_cGI6tv.js",
+      "bytes": 8671,
+      "gzipBytes": 3228
     },
     {
-      "name": "O-C1o9DH1R.js",
-      "bytes": 9447,
-      "gzipBytes": 3802
+      "name": "S-MCIyjVpy.js",
+      "bytes": 8781,
+      "gzipBytes": 3218
     },
     {
-      "name": "sinapi-parser.worker-Dvjlebcg.js",
-      "bytes": 9493,
-      "gzipBytes": 3556
+      "name": "C-B7ZEx_TI.js",
+      "bytes": 6754,
+      "gzipBytes": 2739
     },
     {
-      "name": "W-BeQ_ptpS.js",
-      "bytes": 9471,
-      "gzipBytes": 3417
+      "name": "A-BFKkI4-V.js",
+      "bytes": 6555,
+      "gzipBytes": 2657
     },
     {
-      "name": "D-Bx6z5lo6.js",
-      "bytes": 8377,
-      "gzipBytes": 3372
+      "name": "f-Bo_5Mbcr.js",
+      "bytes": 10269,
+      "gzipBytes": 2596
     },
     {
-      "name": "finance-Bbl6-Bo6.css",
-      "bytes": 20819,
-      "gzipBytes": 3239
+      "name": "S-BJS9PM34.js",
+      "bytes": 7335,
+      "gzipBytes": 2494
     },
     {
-      "name": "S-CoI0xRnG.js",
-      "bytes": 8796,
-      "gzipBytes": 3239
+      "name": "D-C3uOtD8m.js",
+      "bytes": 4810,
+      "gzipBytes": 2142
     },
     {
-      "name": "A-D8YEwygI.js",
-      "bytes": 8676,
-      "gzipBytes": 3233
+      "name": "S-CjfIKpjf.js",
+      "bytes": 4509,
+      "gzipBytes": 2024
     },
     {
-      "name": "LegacyApp-CkRKW4-V.css",
-      "bytes": 16089,
-      "gzipBytes": 3081
+      "name": "I-DdkSzONR.js",
+      "bytes": 4642,
+      "gzipBytes": 1978
     },
     {
-      "name": "LaborProjectionReport-BYicrCaO.css",
-      "bytes": 15557,
-      "gzipBytes": 2941
+      "name": "ClientPortalApp-BIgoX-rS.css",
+      "bytes": 10252,
+      "gzipBytes": 1953
     },
     {
-      "name": "EquipmentBillingReports-U1eZwI3B.css",
-      "bytes": 15596,
-      "gzipBytes": 2927
+      "name": "p-BboQhNkb.js",
+      "bytes": 3851,
+      "gzipBytes": 1801
     },
     {
-      "name": "C-DuFEgnQ8.js",
-      "bytes": 6249,
-      "gzipBytes": 2704
+      "name": "r-KAr9hNGv.js",
+      "bytes": 3912,
+      "gzipBytes": 1795
     },
     {
-      "name": "A-DhkOMfRH.js",
-      "bytes": 6256,
-      "gzipBytes": 2645
+      "name": "E-BrY9-R_8.js",
+      "bytes": 4209,
+      "gzipBytes": 1742
     },
     {
-      "name": "EquipamentosView-BH1YtNGr.css",
-      "bytes": 12652,
-      "gzipBytes": 2576
+      "name": "I-BH6ZMxky.js",
+      "bytes": 4149,
+      "gzipBytes": 1730
     },
     {
-      "name": "S-BWsd5u75.js",
-      "bytes": 6632,
-      "gzipBytes": 2465
+      "name": "s-Db6kcC7p.js",
+      "bytes": 3136,
+      "gzipBytes": 1585
     },
     {
-      "name": "RealEstateCommercial-CheaOrBA.css",
-      "bytes": 12478,
-      "gzipBytes": 2426
+      "name": "P-CMHxTnjd.js",
+      "bytes": 2941,
+      "gzipBytes": 1468
     },
     {
-      "name": "projetos-YnVnjZKF.css",
-      "bytes": 11261,
-      "gzipBytes": 2241
+      "name": "L-CcI8sccU.js",
+      "bytes": 3112,
+      "gzipBytes": 1392
     },
     {
-      "name": "R-LMv-G6dJ.js",
-      "bytes": 5577,
-      "gzipBytes": 2156
+      "name": "t-BA-FMAcC.js",
+      "bytes": 3104,
+      "gzipBytes": 1355
     },
     {
-      "name": "S-Crji7wlh.js",
-      "bytes": 4515,
-      "gzipBytes": 2030
-    },
-    {
-      "name": "I-BzAdFWsG.js",
-      "bytes": 4653,
-      "gzipBytes": 1983
-    },
-    {
-      "name": "ClientPortalApp-B3ef0Ss2.css",
-      "bytes": 10105,
-      "gzipBytes": 1949
-    },
-    {
-      "name": "r-ComB071w.js",
-      "bytes": 3879,
-      "gzipBytes": 1777
-    },
-    {
-      "name": "reconciliation-review-CfFsqJ4r.css",
-      "bytes": 8945,
-      "gzipBytes": 1771
-    },
-    {
-      "name": "E-ZpOefecU.js",
-      "bytes": 4191,
-      "gzipBytes": 1734
-    },
-    {
-      "name": "I-wlRt7tTr.js",
-      "bytes": 4056,
-      "gzipBytes": 1708
-    },
-    {
-      "name": "s-DbH2GpZc.js",
-      "bytes": 3101,
-      "gzipBytes": 1574
-    },
-    {
-      "name": "ArquivosView-DRcGm01I.css",
-      "bytes": 7165,
-      "gzipBytes": 1565
-    },
-    {
-      "name": "P-D4SauFp9.js",
-      "bytes": 2977,
-      "gzipBytes": 1487
-    },
-    {
-      "name": "p-CtDCn1yR.js",
-      "bytes": 3084,
-      "gzipBytes": 1466
-    },
-    {
-      "name": "L-Bn4y1bvy.js",
-      "bytes": 3194,
-      "gzipBytes": 1413
-    },
-    {
-      "name": "t-vwQrBI20.js",
-      "bytes": 3105,
-      "gzipBytes": 1359
-    },
-    {
-      "name": "LaborAreaTabs-D9n3UK2N.css",
-      "bytes": 4867,
-      "gzipBytes": 1279
+      "name": "M-DA9Ia2Jb.js",
+      "bytes": 2859,
+      "gzipBytes": 1244
     },
     {
       "name": "orse-parser.worker-DpWkLuF4.js",
@@ -416,64 +351,29 @@
       "gzipBytes": 1236
     },
     {
-      "name": "P-CQxMdI01.js",
-      "bytes": 2135,
-      "gzipBytes": 1133
+      "name": "LegacyMobileNavigation-Hqc4U-VL.css",
+      "bytes": 4454,
+      "gzipBytes": 1152
     },
     {
-      "name": "EquipeObrasView-CxVII8iU.css",
-      "bytes": 4539,
+      "name": "P-zaFouw2C.js",
+      "bytes": 2129,
       "gzipBytes": 1127
     },
     {
-      "name": "LegacyMobileNavigation-DVGhpMzP.css",
-      "bytes": 4199,
-      "gzipBytes": 1115
+      "name": "P-BZvjttGU.js",
+      "bytes": 1821,
+      "gzipBytes": 953
     },
     {
-      "name": "R-Di8dCbvI.js",
-      "bytes": 2442,
-      "gzipBytes": 1053
+      "name": "F-Bf9AhVeF.js",
+      "bytes": 1777,
+      "gzipBytes": 828
     },
     {
-      "name": "DocumentEvidence-CKU9eBzD.css",
-      "bytes": 4113,
-      "gzipBytes": 1037
-    },
-    {
-      "name": "P-DUoym4W3.js",
-      "bytes": 1829,
-      "gzipBytes": 961
-    },
-    {
-      "name": "L-BvkVeZl6.js",
-      "bytes": 2749,
-      "gzipBytes": 960
-    },
-    {
-      "name": "F-CpadqmOD.js",
-      "bytes": 2464,
-      "gzipBytes": 876
-    },
-    {
-      "name": "R-V55jzMMQ.js",
-      "bytes": 1718,
-      "gzipBytes": 876
-    },
-    {
-      "name": "F-Brnfm412.js",
-      "bytes": 1752,
-      "gzipBytes": 819
-    },
-    {
-      "name": "record-continuity-BNVw91c7.css",
-      "bytes": 3087,
-      "gzipBytes": 776
-    },
-    {
-      "name": "EquipeObrasTV-C2fcKIJI.css",
-      "bytes": 1952,
-      "gzipBytes": 745
+      "name": "R-_Xq8D6xa.js",
+      "bytes": 1542,
+      "gzipBytes": 810
     },
     {
       "name": "o-CiYwrPlP.js",
@@ -481,79 +381,19 @@
       "gzipBytes": 734
     },
     {
-      "name": "C-DRUf7cHa.js",
-      "bytes": 1308,
-      "gzipBytes": 716
+      "name": "C-B1CYWK-f.js",
+      "bytes": 1150,
+      "gzipBytes": 659
     },
     {
-      "name": "D-CPxgB0Lm.js",
-      "bytes": 1417,
-      "gzipBytes": 704
-    },
-    {
-      "name": "FinancialPreview-CLB-inz9.css",
-      "bytes": 1991,
-      "gzipBytes": 692
-    },
-    {
-      "name": "D-DMyEcY-Q.js",
-      "bytes": 1477,
-      "gzipBytes": 679
-    },
-    {
-      "name": "D-_xpfuh1r.js",
-      "bytes": 1511,
-      "gzipBytes": 679
-    },
-    {
-      "name": "D-DPf2w53a.js",
-      "bytes": 1294,
-      "gzipBytes": 619
-    },
-    {
-      "name": "EquipeView-DOBQJ35a.css",
-      "bytes": 1717,
-      "gzipBytes": 608
-    },
-    {
-      "name": "FolhaView-Cv1sX_s_.css",
-      "bytes": 1797,
-      "gzipBytes": 607
-    },
-    {
-      "name": "s-B5mbaknb.js",
+      "name": "s-Bw_KgRsQ.js",
       "bytes": 980,
-      "gzipBytes": 598
+      "gzipBytes": 600
     },
     {
-      "name": "conferencia-batidas-WckjTqeL.css",
-      "bytes": 1864,
+      "name": "P-CuMtXkM7.js",
+      "bytes": 1198,
       "gzipBytes": 594
-    },
-    {
-      "name": "P-B7_CtXuD.js",
-      "bytes": 1169,
-      "gzipBytes": 585
-    },
-    {
-      "name": "OperationalPilot-DQHRlZK3.css",
-      "bytes": 1670,
-      "gzipBytes": 564
-    },
-    {
-      "name": "supplier-quote-BfY2DiQH.css",
-      "bytes": 1881,
-      "gzipBytes": 547
-    },
-    {
-      "name": "WorkFinancialReport-RhXFAUPw.css",
-      "bytes": 1577,
-      "gzipBytes": 528
-    },
-    {
-      "name": "AssistedReviewQueue-B8w39rVY.css",
-      "bytes": 1387,
-      "gzipBytes": 519
     },
     {
       "name": "r-BWaJ3C7D.js",
@@ -561,19 +401,24 @@
       "gzipBytes": 512
     },
     {
-      "name": "ContractWorkspace-khlmrMMM.css",
-      "bytes": 1568,
-      "gzipBytes": 481
+      "name": "C-DDeGcUtb.js",
+      "bytes": 748,
+      "gzipBytes": 510
     },
     {
-      "name": "ImportarDoREP-M-Pu24wr.css",
-      "bytes": 929,
-      "gzipBytes": 422
+      "name": "u-BYb_pLW2.js",
+      "bytes": 737,
+      "gzipBytes": 473
     },
     {
-      "name": "M-BL_mJAod.js",
-      "bytes": 622,
-      "gzipBytes": 404
+      "name": "L-DBG7lHuV.js",
+      "bytes": 617,
+      "gzipBytes": 423
+    },
+    {
+      "name": "M-CZvtgzU6.js",
+      "bytes": 656,
+      "gzipBytes": 421
     },
     {
       "name": "r-CUp_ffhV.js",
@@ -581,45 +426,44 @@
       "gzipBytes": 402
     },
     {
-      "name": "l-Z2XL9UNt.js",
-      "bytes": 619,
-      "gzipBytes": 398
+      "name": "l-Bo9YDCwt.js",
+      "bytes": 589,
+      "gzipBytes": 385
     },
     {
-      "name": "L-Dm0pmkkw.js",
-      "bytes": 560,
-      "gzipBytes": 395
-    },
-    {
-      "name": "l-BX3Pj7Yx.js",
+      "name": "l-BkqPcci4.js",
       "bytes": 464,
-      "gzipBytes": 358
+      "gzipBytes": 356
     },
     {
-      "name": "CentralAdministradorView-DIiurjuO.css",
-      "bytes": 680,
-      "gzipBytes": 302
+      "name": "c-CxLJ_pPA.js",
+      "bytes": 235,
+      "gzipBytes": 204
     },
     {
-      "name": "c-zX8xuGH5.js",
-      "bytes": 236,
-      "gzipBytes": 200
+      "name": "p-DxTGl-5q.js",
+      "bytes": 147,
+      "gzipBytes": 148
     }
   ],
   "media": {
     "totals": {
-      "bytes": 1826609
+      "bytes": 1893093
     },
     "assets": [
       {
         "name": "media/login-background.webm",
         "bytes": 1826609
+      },
+      {
+        "name": "login-architectural-landscape-ATwiky3j.webp",
+        "bytes": 66484
       }
     ]
   },
   "budget": {
     "limits": {
-      "totalGzipBytes": 1891328,
+      "totalGzipBytes": 1910784,
       "genericJavaScriptGzipBytes": 204800,
       "staticMediaTotalBytes": 4194304,
       "genericStaticMediaBytes": 1048576,
