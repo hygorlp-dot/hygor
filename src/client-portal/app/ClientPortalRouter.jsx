@@ -1,13 +1,13 @@
 import {PortalPageContent} from "./PortalPageContent.jsx";
 import {ClientPortalShell} from "./ClientPortalShell.jsx";
 import {usePortalLocation} from "./usePortalLocation.js";
-import {PORTAL_PAGES,canOpenPortalPage} from "../navigation.js";
+import {PORTAL_PAGES,canOpenPortalPage,portalPageByPath} from "../navigation.js";
 import {navigatePortal,portalProjectPath} from "../routes.js";
 import {useHelpTopic} from "../../features/help/HelpContext.jsx";
 
 export function ClientPortalRouter({portalData,permissions={},...sessionProps}) {
   const route=usePortalLocation();
-  const page=PORTAL_PAGES.find(item=>item.path===route.page||(route.page==="fotos"&&item.id==="photos"));
+  const page=portalPageByPath(route.page);
   const allowed=canOpenPortalPage(page,permissions);
   const active=page?.id || "unknown";
   useHelpTopic("cliente",page?.help || "cliente_inicio");

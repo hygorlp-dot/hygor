@@ -161,7 +161,8 @@ Conteúdo gerado de `src/features/help/help-content.js`, a mesma fonte da ajuda 
 - [Cliente · Gastos por categoria](#guia-cliente_gastos)
 - [Cliente · Extrato do caixa da obra](#guia-cliente_caixa)
 - [Cliente · Previsto e realizado por etapa](#guia-cliente_orcamento)
-- [Cliente · Compras e notas fiscais](#guia-cliente_compras)
+- [Cliente · Pedidos](#guia-cliente_compras)
+- [Cliente · Notas fiscais](#guia-cliente_notas)
 - [Folha · Reservas no repasse ao cliente](#guia-folha_repasse)
 - [Cliente · Administração e equipe](#guia-cliente_administracao_equipe)
 - [Cliente · Contrato e recebimentos](#guia-cliente_financeiro)
@@ -4109,9 +4110,9 @@ Etapa ainda não informada contém valores sem vínculo comprovado com uma etapa
 
 <a id="guia-cliente_compras"></a>
 
-## Cliente · Compras e notas fiscais
+## Cliente · Pedidos
 
-Consultar todas as compras liberadas e os documentos fiscais vinculados.
+Consultar os pedidos de compra liberados, seus itens, entregas e as notas vinculadas a cada pedido.
 
 ### Antes de começar
 
@@ -4119,17 +4120,42 @@ Confira a obra e seu perfil de acesso. Para anexos, é necessária a permissão 
 
 ### Como fazer
 
-1. Abra Compras e notas fiscais.
-2. Use Pesquisar compra ou fornecedor e Ver itens e notas no pedido desejado. Use Recolher compra para fechar os detalhes.
-3. Confira itens, unidades, quantidades recebidas e Notas fiscais da compra. Abra o anexo liberado; use Mostrar mais compras para continuar.
+1. Abra Pedidos.
+2. Use Pesquisar pedido ou fornecedor e Ver itens e notas no pedido desejado. Use Recolher pedido para fechar os detalhes.
+3. Confira itens, unidades, quantidades recebidas e Notas fiscais do pedido. Use Mostrar mais pedidos para continuar.
+4. Para notas sem pedido vinculado, use Abrir Notas fiscais.
 
 ### Como conferir se deu certo
 
-Os pedidos e as notas ativos aparecem pelo vínculo cadastrado, com os anexos disponíveis. Registros excluídos, cancelados ou desativados não aparecem.
+Os pedidos ativos aparecem com seus itens e com as notas ligadas a eles pelo vínculo cadastrado. Registros excluídos, cancelados, desativados ou em rascunho não aparecem.
 
 ### O que merece atenção
 
-Nota sem pedido permanece separada; o sistema não liga por fornecedor, valor ou descrição. Ausência de anexo exige solicitação à equipe. Notas em rascunho não aparecem, inclusive nos anexos do caixa. Abrir um original não aprova documento nem registra pagamento. O acesso ao OneDrive depende da conexão central da MARCELL.
+Pedido representa compromisso de compra e não é somado como custo. O valor do pedido é a soma de quantidade vezes preço unitário dos itens; item lançado sem preço aparece com R$ 0,00. O sistema não liga nota a pedido por fornecedor, valor ou descrição.
+
+<a id="guia-cliente_notas"></a>
+
+## Cliente · Notas fiscais
+
+Consultar todas as notas fiscais liberadas e abrir os anexos disponíveis.
+
+### Antes de começar
+
+Confira a obra e seu perfil de acesso. Para anexos, é necessária a permissão de documentos.
+
+### Como fazer
+
+1. Abra Notas fiscais.
+2. Use Pesquisar nota ou fornecedor.
+3. Confira data, valor e, quando houver vínculo, o número do pedido de origem. Abra o anexo liberado; use Mostrar mais notas para continuar.
+
+### Como conferir se deu certo
+
+As notas ativas aparecem com os anexos disponíveis, inclusive as que não têm pedido vinculado.
+
+### O que merece atenção
+
+Ausência de anexo exige solicitação à equipe. Notas em rascunho não aparecem, inclusive nos anexos do caixa. Abrir um original não aprova documento nem registra pagamento. O acesso ao OneDrive depende da conexão central da MARCELL.
 
 <a id="guia-folha_repasse"></a>
 
@@ -4186,7 +4212,7 @@ A taxa usa as categorias do contrato. Quando a mão de obra integra a base, a re
 
 ### O que merece atenção
 
-Base incompleta aparece Em apuração, sem presumir zero. Encargos complementares e reserva adicional são previsões de cobrança, sem criar custo reconhecido ou pagamento no DRE. EPI e exames de admissão/demissão seguem as compras ou despesas reais da obra; não são incluídos novamente na reserva. Valor emitido não equivale a recebido, líquido fechado não equivale a pago e repasse da equipe não deve ser confundido com a taxa de administração. A consulta não altera folha, ponto, provisões ou contrato. Motivos médicos, CPF, PIX e dados de outras obras não são publicados. Confira a data de consulta indicada no PDF. No mês atual, o saldo do caixa considera os movimentos até o dia da consulta no calendário da Bahia. Um aporte futuro entra no saldo quando chega sua data; por isso, relatórios gerados em dias diferentes podem ter saldos diferentes. O anexo de Preparar e-mail com PDF segue a mesma regra. Gerar o documento não altera os lançamentos nem o DRE. Nenhuma cobrança ou mensagem é enviada automaticamente nesta revisão local. O WhatsApp do financeiro é (81) 98975-1300. Reservas são previsões, não pagamentos. O extrato usa os saldos originais e a data efetiva dos movimentos. Notas originais continuam em Compras e notas fiscais no portal autenticado; o PDF não incorpora os originais. O rascunho de e-mail é endereçado ao próprio usuário conectado. Se o custo não estiver liberado ou estiver em conferência, o download é bloqueado.
+Base incompleta aparece Em apuração, sem presumir zero. Encargos complementares e reserva adicional são previsões de cobrança, sem criar custo reconhecido ou pagamento no DRE. EPI e exames de admissão/demissão seguem as compras ou despesas reais da obra; não são incluídos novamente na reserva. Valor emitido não equivale a recebido, líquido fechado não equivale a pago e repasse da equipe não deve ser confundido com a taxa de administração. A consulta não altera folha, ponto, provisões ou contrato. Motivos médicos, CPF, PIX e dados de outras obras não são publicados. Confira a data de consulta indicada no PDF. No mês atual, o saldo do caixa considera os movimentos até o dia da consulta no calendário da Bahia. Um aporte futuro entra no saldo quando chega sua data; por isso, relatórios gerados em dias diferentes podem ter saldos diferentes. O anexo de Preparar e-mail com PDF segue a mesma regra. Gerar o documento não altera os lançamentos nem o DRE. Nenhuma cobrança ou mensagem é enviada automaticamente nesta revisão local. O WhatsApp do financeiro é (81) 98975-1300. Reservas são previsões, não pagamentos. O extrato usa os saldos originais e a data efetiva dos movimentos. Notas originais continuam em Notas fiscais no portal autenticado; o PDF não incorpora os originais. O rascunho de e-mail é endereçado ao próprio usuário conectado. Se o custo não estiver liberado ou estiver em conferência, o download é bloqueado.
 
 <a id="guia-cliente_financeiro"></a>
 
@@ -4213,7 +4239,7 @@ O resumo corresponde ao que a equipe publicou para o contrato.
 
 ### O que merece atenção
 
-Esta consulta é diferente de Gastos por categoria. Valor correspondente = contrato vigente × percentual acumulado da última medição percentual emitida; não equivale ao saldo a pagar. A cobrança e o resumo usam os recebimentos ativos até o dia da consulta no calendário da Bahia. Recebimentos futuros ou cancelados não reduzem o saldo atual. A entrada antecipada aparece entre as cobranças na data de emissão, quando ainda há saldo. Sem vínculo com data de vencimento, a equipe deve conferir a medição. Não some parcelas contratuais com despesas. Nenhuma aprovação formal ou pagamento é executado pelo portal. Confira a data de consulta indicada no PDF. No mês atual, o saldo do caixa considera os movimentos até o dia da consulta no calendário da Bahia. Um aporte futuro entra no saldo quando chega sua data; por isso, relatórios gerados em dias diferentes podem ter saldos diferentes. O anexo de Preparar e-mail com PDF segue a mesma regra. Gerar o documento não altera os lançamentos nem o DRE. Nenhuma cobrança ou mensagem é enviada automaticamente nesta revisão local. O WhatsApp do financeiro é (81) 98975-1300. Reservas são previsões, não pagamentos. O extrato usa os saldos originais e a data efetiva dos movimentos. Notas originais continuam em Compras e notas fiscais no portal autenticado; o PDF não incorpora os originais. O rascunho de e-mail é endereçado ao próprio usuário conectado. Se o custo não estiver liberado ou estiver em conferência, o download é bloqueado.
+Esta consulta é diferente de Gastos por categoria. Valor correspondente = contrato vigente × percentual acumulado da última medição percentual emitida; não equivale ao saldo a pagar. A cobrança e o resumo usam os recebimentos ativos até o dia da consulta no calendário da Bahia. Recebimentos futuros ou cancelados não reduzem o saldo atual. A entrada antecipada aparece entre as cobranças na data de emissão, quando ainda há saldo. Sem vínculo com data de vencimento, a equipe deve conferir a medição. Não some parcelas contratuais com despesas. Nenhuma aprovação formal ou pagamento é executado pelo portal. Confira a data de consulta indicada no PDF. No mês atual, o saldo do caixa considera os movimentos até o dia da consulta no calendário da Bahia. Um aporte futuro entra no saldo quando chega sua data; por isso, relatórios gerados em dias diferentes podem ter saldos diferentes. O anexo de Preparar e-mail com PDF segue a mesma regra. Gerar o documento não altera os lançamentos nem o DRE. Nenhuma cobrança ou mensagem é enviada automaticamente nesta revisão local. O WhatsApp do financeiro é (81) 98975-1300. Reservas são previsões, não pagamentos. O extrato usa os saldos originais e a data efetiva dos movimentos. Notas originais continuam em Notas fiscais no portal autenticado; o PDF não incorpora os originais. O rascunho de e-mail é endereçado ao próprio usuário conectado. Se o custo não estiver liberado ou estiver em conferência, o download é bloqueado.
 
 <a id="guia-cliente_documentos"></a>
 
