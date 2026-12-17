@@ -75,6 +75,7 @@ import {
 } from "../calculations";
 import { canManagePurchases, canActOnPurchaseQueue } from "../permissions";
 import { buildPurchaseWorkspace, matchesPurchaseSearch } from "../workspace";
+import { CatalogMaterialSearch } from "./CatalogMaterialSearch.jsx";
 import { usePurchaseSave } from "../use-purchase-save";
 import { PurchaseNavigation, PurchaseWorkspace, PURCHASE_AREA_LABELS } from "./PurchaseWorkspace";
 import { PurchasesByWork, motivoSemControle } from "./PurchasesByWork";
@@ -139,13 +140,10 @@ function ModalSolicitacaoCompra({form,setForm,onSave,onOpenExisting,basesReferen
   const [busca,setBusca]=useState("");const [resultados,setResultados]=useState([]);
   const [loading,setLoading]=useState(false);const [aviso,setAviso]=useState("");
   const [novoInsumo,setNovoInsumo]=useState(null);
-  const [buscaCatalogo,setBuscaCatalogo]=useState("");
-  const catalogo=useMemo(()=>buscaCatalogo.trim()?(data?.materiais||[]).filter(m=>m.ativo!==false&&matchesPurchaseSearch(buscaCatalogo,m.codigo,m.descricao,m.unidade)):[],[data?.materiais,buscaCatalogo]);
   const adicionarCatalogo=material=>{
     setForm(f=>({...f,itens:[...f.itens,{id:uid(),materialId:material.id,referenciaId:material.referenciaId||"",fonteRef:material.fonteRef||"PRÓPRIO",
       codigoRef:material.codigo||"",descricaoRef:material.descricao,unidadeRef:String(material.unidade||"UN").toUpperCase(),unidadeCompra:String(material.unidade||"UN").toUpperCase(),
       fatorConversao:1,quantidade:"",precoRef:Number(material.precoMedio||0),dataBaseRef:material.dataBaseRef||"",ufRef:material.ufRef||"",orcItemId:"",orcNivel1Id:"",observacao:""}]}));
-    setBuscaCatalogo("");
   };
   const [salvando,setSalvando]=useState(false);
   const [erros,setErros]=useState({fieldErrors:{},items:[]});
@@ -259,16 +257,7 @@ function ModalSolicitacaoCompra({form,setForm,onSave,onOpenExisting,basesReferen
       <Sel label="Prioridade" value={form.prioridade} onChange={F("prioridade")} options={[{v:"normal",l:"Normal"},{v:"urgente",l:"Urgente"}]}/>
     </div></section>
     <section className="purchase-request-section"><header><span>2</span><div><h3>Materiais</h3><p>Pesquise uma base oficial ou cadastre o insumo no catálogo.</p></div></header>
-    <div className="purchase-request-search">
-      <h4>Reutilizar material do catálogo</h4>
-      <Inp label="Pesquisar no catálogo" value={buscaCatalogo} onChange={setBuscaCatalogo} placeholder="Ex.: cimento CP II…"/>
-      {buscaCatalogo.trim()&&<div className="purchase-catalog-results">
-        {catalogo.slice(0,12).map(material=><RecordAction type="button" className="purchase-request-result" key={material.id} onClick={()=>adicionarCatalogo(material)}>
-          <b>{material.codigo||"PRÓPRIO"}</b><span>{material.descricao}</span><strong>Adicionar · {material.unidade||"UN"}</strong></RecordAction>)}
-        {!catalogo.length&&<p className="purchase-request-hint">Nenhum material encontrado. Pesquise uma base oficial ou cadastre o material abaixo.</p>}
-        {catalogo.length>12&&<p className="purchase-request-hint">Mostrando 12 de {catalogo.length}. Acrescente uma palavra para refinar.</p>}
-      </div>}
-    </div>
+    <CatalogMaterialSearch materiais={data?.materiais||[]} onPick={adicionarCatalogo}/>
     <details className="purchase-reference-search"><summary>Pesquisar insumo SINAPI / ORSE</summary><div className="purchase-request-search">
       <h4>Selecionar uma base oficial</h4>
       <Sel label="Base de referência" value={form.referenciaId||""} onChange={v=>{F("referenciaId")(v);setBusca("");setResultados([]);}}
@@ -673,6 +662,13 @@ function ModalCotacao({ form, setForm, onSave, fornecedores, materiais, linhasOr
   const delP=i=>setForm(f=>({...f,propostas:f.propostas.filter((_,k)=>k!==i)}));
   const addItem=()=>setForm(f=>({...f,itens:[...f.itens,itemVazioCotacao()]}));
   const delItem=i=>setForm(f=>({...f,itens:f.itens.filter((_,k)=>k!==i)}));
+  const dadosDoInsumo=m=>({materialId:m?.id||"",unidadeRef:m?.unidade||"UN",unidadeCompra:m?.unidade||"UN",fatorConversao:1,precoRef:Number(m?.precoMedio||0)});
+  // Preenche a primeira linha ainda sem insumo; só cria outra quando todas estão ocupadas.
+  const addDoCatalogo=m=>setForm(f=>{
+    const itens=[...f.itens],pos=itens.findIndex(x=>!x.materialId),k=pos<0?itens.length:pos;
+    itens[k]={...(itens[k]||itemVazioCotacao()),...dadosDoInsumo(m)};
+    return {...f,itens};
+  });
   const menorPorItem=Object.fromEntries((form.itens||[]).map(item=>{
     const precos=(form.propostas||[]).map(p=>Number(p.precos?.[item.id]||0)).filter(v=>v>0);
     return [item.id,precos.length?Math.min(...precos):0];
@@ -692,6 +688,7 @@ function ModalCotacao({ form, setForm, onSave, fornecedores, materiais, linhasOr
           <Sel label="Etapa de 1º nível do orçamento" value={form.orcNivel1Id||""} onChange={v=>setForm(f=>({...f,orcNivel1Id:v,itens:f.itens.map(i=>({...i,orcNivel1Id:i.orcNivel1Id||v}))}))} options={[{v:"",l:linhasOrc.length?"Selecione a etapa principal":"Nenhuma etapa disponível"},...linhasOrc.map(l=>({v:l.id,l:`${l.descricao} · ${fmt(l.orcado)}`}))]}/>
         </div>
         <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Escolha ao menos 2 fornecedores e informe o preço unitário de cada um por item. Ainda não tem os preços? Deixe em branco, salve e gere o link para o fornecedor responder; o preço entra no mapa quando você aceitar a resposta. O menor preço de cada linha aparece em verde.</p>
+        <CatalogMaterialSearch materiais={materiais} onPick={addDoCatalogo}/>
         {isMobile&&<p>Deslize a tabela para ver os outros fornecedores.</p>}
         <div className="purchase-table-scroll" role="region" aria-label="Propostas por fornecedor" tabIndex={0}
           style={{border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)"}}>
@@ -709,7 +706,7 @@ function ModalCotacao({ form, setForm, onSave, fornecedores, materiais, linhasOr
             <tbody>
               {(form.itens||[]).map((item,r)=>{const travado=decididos.has(String(item.id));return <tr key={item.id}>
                 <td style={cel}>
-                  <Sel label={`Insumo ${r+1}${travado?" · já virou pedido":""}`} value={item.materialId} onChange={v=>{const m=materiais.find(x=>x.id===v);setItem(r,{materialId:v,unidadeRef:m?.unidade||"UN",unidadeCompra:m?.unidade||"UN",fatorConversao:1,precoRef:Number(m?.precoMedio||0)});}}
+                  <Sel label={`Insumo ${r+1}${travado?" · já virou pedido":""}`} value={item.materialId} onChange={v=>setItem(r,dadosDoInsumo(materiais.find(x=>x.id===v)))}
                     options={[{v:"",l:"Selecione..."},...materiais.map(m=>({v:m.id,l:`${m.descricao} (${m.unidade})`}))]}/>
                   <div style={{display:"flex",gap:"var(--arcd-space-1)",alignItems:"flex-end"}}>
                     <div style={{flex:1}}><Inp label={`Quantidade (${purchaseUnitOf(item)})`} type="number" value={item.qtd} onChange={v=>!travado&&setItem(r,{qtd:v})} placeholder="0"/></div>

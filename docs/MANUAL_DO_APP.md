@@ -4700,6 +4700,10 @@ O registro documental preserva a classificação, as baixas e o DRE.
 
 ## Aparência, botões e navegação
 
+### Achar na cotação o insumo criado em Cadastros
+
+Em Compras, em Adicionar cotação, use Pesquisar no catálogo: digite parte do nome ou o código do insumo cadastrado em Cadastros, em Insumos, e selecione-o. Ele ocupa a primeira linha de item ainda vazia ou cria outra. A lista Insumo de cada linha continua mostrando todos os insumos ativos; os inativos não aparecem.
+
 ### Entrar no ERP com e-mail
 
 Abra o endereço principal do ERP. Preencha E-mail corporativo e Senha e use Acessar central MARCELL. Depois de validar a senha, o ERP abre a empresa em que seu cadastro está ativo. Se você tiver acesso às duas empresas, o ERP usa a empresa já selecionada. Confira a empresa indicada no cabeçalho. Se não conseguir entrar, informe a mensagem exibida ao administrador da sua empresa.
