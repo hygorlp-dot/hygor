@@ -10,6 +10,8 @@
   }
 
   .arcd-data-table__table { width: 100%; border-collapse: collapse; }
+  /* Colunas declaradas com align:"end" (valores e saldos) alinham à direita em qualquer superfície, não só dentro do ERP. */
+  .arcd-data-table__table :is(th, td)[data-align="end"] { text-align: right; white-space: nowrap; }
   .arcd-data-table__table[data-table-layout="matrix"] { border-collapse: separate; border-spacing: 0; width: auto; }
   .arcd-data-table__table:not([data-table-layout]) :where(th, td) { min-height: var(--arcd-table-row-height); border-bottom: var(--arcd-border-width) solid var(--arcd-border-default); padding: var(--arcd-space-2) var(--arcd-space-3); text-align: start; vertical-align: middle; }
   [data-theme] .arcd-main .arcd-data-table__table > :is(thead, tbody, tfoot) > tr > :is(th, td) {
