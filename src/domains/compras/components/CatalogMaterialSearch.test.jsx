@@ -34,6 +34,7 @@ describe("busca do catálogo próprio em Compras", () => {
   it("encontra o insumo criado em Cadastros por descrição ou código, sem acento nem caixa", () => {
     expect(catalogMatches(materiais, "placa acm").map(m => m.id)).toEqual(["m1"]);
     expect(catalogMatches(materiais, "marcell003").map(m => m.id)).toEqual(["m3"]);
+    expect(catalogMatches(materiais, "  ")).toEqual([]);
   });
   it("não oferece insumo inativo", () => {
     expect(catalogMatches(materiais, "placa").map(m => m.id)).toEqual(["m1"]);

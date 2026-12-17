@@ -133,7 +133,11 @@ export const BUNDLE_BUDGETS = Object.freeze({
   // 16/12/2026 (PR #301): compra já realizada (diálogo e comando atômico). Medido:
   // 1.918.752 bytes, 2.848 acima do teto. +3 KiB aprovado pelo responsável;
   // limites por chunk e de mídia permanecem iguais.
-  totalGzipBytes: 1_874 * 1024,
+  // 16/12/2026 (PR #304): busca do catálogo na Nova cotação. A main media
+  // 1.918.876 bytes na medição da Vercel (100 de folga) e a busca soma cerca
+  // de 190. +1 KiB aprovado pelo responsável; limites por chunk e de mídia
+  // permanecem iguais.
+  totalGzipBytes: 1_875 * 1024,
   genericJavaScriptGzipBytes: 200 * 1024,
   staticMediaTotalBytes: 4 * 1024 * 1024,
   genericStaticMediaBytes: 1 * 1024 * 1024,

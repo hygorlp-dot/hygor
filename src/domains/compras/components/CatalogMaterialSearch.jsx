@@ -4,8 +4,9 @@ import { Inp } from "../../../legacy/ui.jsx";
 import { matchesPurchaseSearch } from "../workspace";
 
 // Insumos ativos do catálogo que correspondem ao termo, por código, descrição ou unidade.
-export const catalogMatches = (materiais, termo) =>
-  materiais.filter(m => m.ativo !== false && matchesPurchaseSearch(termo, m.codigo, m.descricao, m.unidade));
+export const catalogMatches = (materiais = [], termo = "") => termo.trim()
+  ? materiais.filter(m => m.ativo !== false && matchesPurchaseSearch(termo, m.codigo, m.descricao, m.unidade))
+  : [];
 
 // Busca no catálogo próprio (Cadastros > Insumos), compartilhada pela
 // solicitação e pela cotação.
