@@ -142,6 +142,52 @@ for(const width of [390,1440])for(const theme of ['marcell','noite']){
  });
 }
 
+// Pedido dividido entre etapas: o mesmo item (ex.: aço da obra toda) fica
+// numa linha só; a divisão é salva, reaberta e não muda o total do pedido.
+for(const width of [390,1440])for(const theme of ['marcell','noite']){
+ test(`Pedido dividido entre etapas em ${width} · ${theme}`,async({page},info)=>{
+  test.setTimeout(90000);
+  await page.setViewportSize({width,height:width===390?844:900});
+  await page.addInitScript(value=>localStorage.setItem('arcd-theme',value),theme);
+  const app=await enter(page,{prepare:state=>state.orcamentos[0].etapas.push({id:"structure",nome:"ESTRUTURA",parentId:""},{id:"roof",nome:"COBERTURA",parentId:""})});
+  await navigate(page,'Pedidos');
+  const abrir=async()=>{
+    await page.getByRole('button',{name:'Revisar pedido',exact:true}).click();
+    const dialog=page.getByRole('dialog',{name:'Pedido PC-002'});
+    await expect(dialog).toBeVisible({timeout:15000});
+    return dialog;
+  };
+  let dialog=await abrir();
+  await dialog.getByRole('button',{name:'Dividir entre etapas'}).click();
+  const divisao=dialog.getByRole('group',{name:'Divisão entre etapas'});
+  await divisao.getByLabel('Etapa 2',{exact:true}).selectOption('structure');
+  await divisao.getByLabel('Qtd. 2 (UN)').fill('2');
+  await divisao.getByRole('button',{name:'Etapa',exact:true}).click();
+  await expect(divisao.getByLabel('Etapa 3',{exact:true})).toBeFocused();
+  await divisao.getByLabel('Etapa 3',{exact:true}).selectOption('roof');
+  await divisao.getByLabel('Qtd. 3 (UN)').fill('1');
+  await expect(divisao.getByText(/FUNDAÇÕES \(principal\): 2 UN · 3 de 5 UN/)).toBeVisible();
+  // A principal e as etapas já usadas não aparecem de novo; o foco vai para a nova linha.
+  await expect(divisao.getByLabel('Etapa 3',{exact:true}).locator('option[value="foundation"],option[value="structure"]')).toHaveCount(0);
+  await expect(divisao.getByRole('button',{name:'Remover ESTRUTURA da divisão'})).toBeVisible();
+  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  await page.screenshot({path:info.outputPath('divisao-etapas.png')});
+  const scan=await new AxeBuilder({page}).include('[role="dialog"]').analyze();
+  expect(scan.violations.filter(v=>['critical','serious'].includes(v.impact)).map(v=>v.id)).toEqual([]);
+  await dialog.getByLabel('Motivo do ajuste *').fill('Aço comprado para várias etapas');
+  await dialog.getByRole('button',{name:/Salvar rascunho|Salvar pedido/}).click();
+  await expect(dialog).toBeHidden({timeout:15000});
+  const saved=app.state().pedidos.find(o=>o.id==='draft').itens[0];
+  expect(saved).toMatchObject({orcNivel1Id:'foundation',qtd:5,rateioEtapas:[{orcNivel1Id:'structure',qtd:2},{orcNivel1Id:'roof',qtd:1}]});
+  dialog=await abrir();
+  const reaberta=dialog.getByRole('group',{name:'Divisão entre etapas'});
+  await expect(reaberta.getByLabel('Etapa 2',{exact:true})).toHaveValue('structure');
+  await expect(reaberta.getByLabel('Etapa 3',{exact:true})).toHaveValue('roof');
+  await expect(reaberta.getByText(/FUNDAÇÕES \(principal\): 2 UN/)).toBeVisible();
+  expect(app.errors).toEqual([]);
+ });
+}
+
 for(const [width,theme] of [[390,'marcell'],[390,'noite'],[768,'noite'],[1440,'marcell'],[1440,'noite']]){
  test(`C9 acompanha a mesma compra até o extrato e o DRE em ${width}px · ${theme}`,async({page},info)=>{
   test.setTimeout(90000);

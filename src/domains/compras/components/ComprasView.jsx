@@ -15,6 +15,8 @@ import {ChoiceControl} from '../../../design-system/primitives/ChoiceControl.jsx
 import {Input as StandardInput} from '../../../components/ui/input.jsx';
 import {useUnsavedChanges} from "../../../features/workflow/useUnsavedChanges.js";
 import {WorkflowWarnings} from './ProcurementProcessStatus.jsx';
+import {ItemStageSplit} from './ItemStageSplit.jsx';
+import {validarRateioEtapas} from '../stage-split.js';
 import {planningPurchaseNeeds,planningRequestDraft} from "../../planejamento/purchase-needs.js";
 import {budgetRequestDraft,budgetRequestSource} from "../budget-request-origin.js";
 import {useHelpTopic} from '../../../features/help/HelpContext.jsx';
@@ -382,7 +384,7 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
   // Duplica um item já lançado - forma rápida de apropriar o mesmo insumo
   // (ex.: cimento) em outra etapa do orçamento, só trocando quantidade/etapa.
   const duplicarItem = (i) => setForm(f => {
-    const copia = { ...f.itens[i], id: uid(), qtd: "", qtdRecebida: 0, orcNivel1Id: "", orcItemId: "" };
+    const copia = { ...f.itens[i], id: uid(), qtd: "", qtdRecebida: 0, orcNivel1Id: "", orcItemId: "", rateioEtapas: [] };
     const itens = [...f.itens];
     itens.splice(i + 1, 0, copia);
     return { ...f, itens };
@@ -563,6 +565,10 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
                      ]}/>
               </div>
 
+              <div style={{gridColumn:"1/-1"}}>
+                <ItemStageSplit item={it} linhasOrc={linhasOrc} onChange={v=>setItem(i,"rateioEtapas",v)}/>
+              </div>
+
               {/* C2.2: entrega do item - data própria ou remessas programadas */}
               <div style={{gridColumn:"1/-1",borderTop:"var(--arcd-border-width) dashed var(--arcd-border-default)",paddingTop:"var(--arcd-space-2)"}}>
                 {!(it.remessas||[]).length ? (
@@ -603,7 +609,7 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
               </p>
             )}
             <div style={{display:"flex",gap:"var(--arcd-space-3)",marginTop:"var(--arcd-space-1)"}}>
-              <StandardButton variant="secondary" onClick={()=>duplicarItem(i)} style={{}}>Duplicar para outra etapa</StandardButton>
+              <StandardButton variant="secondary" onClick={()=>duplicarItem(i)} style={{}}>Duplicar item</StandardButton>
               {form.itens.length > 1 && Number(it.qtdRecebida) === 0 && (
                 <StandardButton variant="secondary" onClick={()=>delItem(i)} style={{}}>Remover item</StandardButton>
               )}
@@ -1442,9 +1448,15 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
                    previsao:i.previsao||"",
                    remessas:(i.remessas||[]).filter(r=>r.data||Number(r.qtd)>0)
                      .map(r=>({id:r.id||uid(),data:r.data||"",qtd:Number(r.qtd||0)})),
-                   contratoId:i.contratoId||"",contratoItemId:i.contratoItemId||"" };
+                   contratoId:i.contratoId||"",contratoItemId:i.contratoItemId||"",
+                   // Divisão entre etapas: linhas totalmente vazias são descartadas.
+                   ...((i.rateioEtapas||[]).some(r=>r.orcNivel1Id||String(r.qtd??"")!=="")
+                     ?{rateioEtapas:(i.rateioEtapas||[]).filter(r=>r.orcNivel1Id||String(r.qtd??"")!=="")
+                       .map(r=>({orcNivel1Id:r.orcNivel1Id||"",qtd:Number(r.qtd||0)}))}:{}) };
       });
     if (!itens.length) { showToast("Adicione ao menos um item.", "error"); return; }
+    const erroDivisao=itens.map(i=>validarRateioEtapas(i)).find(Boolean);
+    if(erroDivisao){showToast(erroDivisao,"error");return;}
     if(f.id&&itens.some(i=>Number(i.qtd)<Number(i.qtdRecebida||0))){
       showToast("A quantidade comprada não pode ficar abaixo do que já foi recebido.","error");return;
     }

@@ -7,6 +7,7 @@ import {openPurchaseCommitments,remainingChangeImpacts} from './cost-forecast.js
 import {serviceForecast} from './service-forecast.js';
 import {stockForecast} from './stock-forecast.js';
 import {readCostAppropriation} from './cost-appropriation.js';
+import {dividirCentavosPorEtapa} from '../compras/stage-split.js';
 
 export function workStageCosts(data,ledger,obraId,asOf){
  const tracking=calcOrcadoComprado(data,obraId),budget=tracking.orc;
@@ -18,12 +19,13 @@ export function workStageCosts(data,ledger,obraId,asOf){
  for(const stage of budget?.etapas||[]){if(!stage.parentId&&!rows.some(r=>r.id===stage.id))rows.push({id:stage.id,label:stage.nome||'Etapa',budget:0,committed:0,received:0,incurred:0,paid:0,clientPaid:0,entries:{budget:[],committed:[],received:[],incurred:[],paid:[],clientPaid:[]}});}
  const unassigned={id:'unassigned',label:'Sem apropriação',budget:0,committed:toCents(tracking.semApropriacao),received:toCents(tracking.semApropriacaoRecebida),incurred:0,paid:0,clientPaid:0,entries:{budget:[],committed:[],received:[],incurred:[],paid:[],clientPaid:[]}};rows.push(unassigned);
  const rowFor=id=>rows.find(r=>r.id===id)||unassigned;
- const orderStage=order=>{const ids=new Set((order?.itens||[]).map(i=>root(i.orcNivel1Id||budget?.itens?.find(b=>b.id===i.orcItemId)?.etapaId)));return ids.size===1?[...ids][0]:'';};
+ // Pedido com itens (ou partes de item) em mais de uma etapa não define a etapa da nota: o custo fica sem apropriação até a conferência.
+ const orderStage=order=>{const ids=new Set((order?.itens||[]).flatMap(i=>dividirCentavosPorEtapa(i,0).filter(part=>part.principal||part.qtd>0).map(part=>root(part.orcNivel1Id||budget?.itens?.find(b=>b.id===part.orcItemId)?.etapaId))));return ids.size===1?[...ids][0]:'';};
  for(const row of rows){
    for(const item of budget?.itens||[]){if(item.tipo==='titulo'||root(item.etapaId)!==row.id)continue;row.entries.budget.push({id:`budget:${item.id}`,description:item.descricao||item.nome||'Item do orçamento',amountCents:toCents(Number(item.quantidade||0)*Number(item.precoUnit||0)),obraId,obra:(data.obras||[]).find(o=>o.id===obraId)?.name,sourceType:'orcamento',sourceId:budget.id,record:item});}
    for(const order of row.orders||[]){if(order.rascunho)continue;const entry=financialEntry(data,{id:`order:${order.id}:${row.id}`,sourceType:'pedido',sourceId:order.id,obraId,amountCents:toCents(order.valor)});row.entries.committed.push(entry);row.entries.received.push({...entry,amountCents:toCents(order.recebido),note:"Quantidade recebida valorizada pelo critério do controle de compras."});}
  }
- for(const p of tracking.pedidosSemApropriacao||[]){const e=financialEntry(data,{id:`unassigned:${p.id}:${p.item.id}`,sourceType:'pedido',sourceId:p.id,obraId,amountCents:toCents(p.valor)});unassigned.entries.committed.push(e);unassigned.entries.received.push({...e,amountCents:toCents(p.recebido)});}
+ for(const p of tracking.pedidosSemApropriacao||[]){const e=financialEntry(data,{id:`unassigned:${p.id}:${p.item.id}${p.parte?`:${p.parte}`:''}`,sourceType:'pedido',sourceId:p.id,obraId,amountCents:toCents(p.valor)});unassigned.entries.committed.push(e);unassigned.entries.received.push({...e,amountCents:toCents(p.recebido)});}
  const scoped={obraId,endDate:asOf};
  const costs=selectDRE(ledger,{obraId,endDate:asOf.slice(0,7)}).events;
  const cash=selectCashFlow(ledger,scoped);

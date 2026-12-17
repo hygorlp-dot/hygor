@@ -13,6 +13,7 @@
 import { getActiveBudgetBaseline } from "../orcamentos/calculations.js";
 import { pedidoVivo } from "./purchase-position.js";
 import { referenceQuantityOf } from "./unit-conversion.js";
+import { dividirValorPorEtapa } from "./stage-split.js";
 
 export const LIMITE_ATENCAO_ORCAMENTO=90;
 
@@ -80,19 +81,25 @@ export const calcOrcadoComprado=(data,obraId,{pedidoSimulado=null}={})=>{
   const pedidosDaEtapa={};
   let semApropriacao=0,semApropriacaoRecebida=0;
   const pedidosSemApropriacao=[];
+  // Item dividido entre etapas (stage-split.js): cada parte vai para a sua
+  // etapa, na proporção da quantidade; a soma das partes é o valor do item.
+  // O recebido segue a mesma proporção.
   pedidos.filter(p=>p.obraId===obraId&&p.status!=="cancelado"&&p.deletedAt==null&&p.ativo!==false).forEach(p=>(p.itens||[]).forEach(i=>{
-    const valor=valorDoItem(i,materiais,i.qtd);
-    const raiz=raizVinculo(i);
-    if(!raiz){if(pedidoVivo(p)){const recebido=valorDoItem(i,materiais,i.qtdRecebida);semApropriacao+=valor;semApropriacaoRecebida+=recebido;pedidosSemApropriacao.push({id:p.id,valor,recebido,item:i});}return;}
-    const destino=pedidoVivo(p)?soma.comprometido:soma.previsto;
-    destino[raiz.id]=(destino[raiz.id]||0)+valor;
-    const porPedido=pedidosDaEtapa[raiz.id]||(pedidosDaEtapa[raiz.id]=new Map());
-    const atual=porPedido.get(String(p.id))||{id:String(p.id),numero:p.numero||"",fornecedorId:p.fornecedorId||"",
-      status:p.status||"",data:p.data||"",rascunho:!pedidoVivo(p),valor:0};
-    atual.valor+=valor;
-    if(pedidoVivo(p))atual.recebido=(atual.recebido||0)+valorDoItem(i,materiais,i.qtdRecebida);
-    porPedido.set(String(p.id),atual);
-    if(pedidoVivo(p))soma.recebido[raiz.id]=(soma.recebido[raiz.id]||0)+valorDoItem(i,materiais,i.qtdRecebida);
+    const recebidos=dividirValorPorEtapa(i,valorDoItem(i,materiais,i.qtdRecebida));
+    dividirValorPorEtapa(i,valorDoItem(i,materiais,i.qtd)).forEach((parte,indice)=>{
+      const valor=parte.valor,recebido=recebidos[indice]?.valor||0;
+      const raiz=raizVinculo(parte);
+      if(!raiz){if(pedidoVivo(p)){semApropriacao+=valor;semApropriacaoRecebida+=recebido;pedidosSemApropriacao.push({id:p.id,valor,recebido,item:i,parte:indice});}return;}
+      const destino=pedidoVivo(p)?soma.comprometido:soma.previsto;
+      destino[raiz.id]=(destino[raiz.id]||0)+valor;
+      const porPedido=pedidosDaEtapa[raiz.id]||(pedidosDaEtapa[raiz.id]=new Map());
+      const atual=porPedido.get(String(p.id))||{id:String(p.id),numero:p.numero||"",fornecedorId:p.fornecedorId||"",
+        status:p.status||"",data:p.data||"",rascunho:!pedidoVivo(p),valor:0};
+      atual.valor+=valor;
+      if(pedidoVivo(p))atual.recebido=(atual.recebido||0)+recebido;
+      porPedido.set(String(p.id),atual);
+      if(pedidoVivo(p))soma.recebido[raiz.id]=(soma.recebido[raiz.id]||0)+recebido;
+    });
   }));
 
   const linhas=niveisUmOrcamento(orc).map(nivel=>{

@@ -137,7 +137,11 @@ export const BUNDLE_BUDGETS = Object.freeze({
   // por seção passa a ser compartilhada com o navegador. Medido: 1.920.372 bytes,
   // 1.396 acima do teto. +2 KiB aprovado pelo responsável em 16/12/2026;
   // limites por chunk e de mídia permanecem iguais.
-  totalGzipBytes: 1_876 * 1024,
+  // 17/12/2026: pedido dividido entre várias etapas (regra única usada por sete
+  // consumidores e pelo servidor). A main mede 1.920.512 bytes neste build local;
+  // o PR, já enxuto, mede 1.922.257 (1.233 acima do teto). +1,5 KiB aprovado pelo
+  // responsável em 17/12/2026; limites por chunk e de mídia permanecem iguais.
+  totalGzipBytes: 1_877 * 1024 + 512,
   genericJavaScriptGzipBytes: 200 * 1024,
   staticMediaTotalBytes: 4 * 1024 * 1024,
   genericStaticMediaBytes: 1 * 1024 * 1024,
