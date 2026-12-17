@@ -175,6 +175,16 @@ for(const width of [390,1440])for(const theme of ['marcell','noite']){
   await expect(form).toHaveCount(0);
   const [request]=app.state().solicitacoesCompra;
   expect(request.itens[0]).toMatchObject({orcNivel1Id:'foundation',quantidade:10,rateioEtapas:[{orcNivel1Id:'structure',qtd:3}]});
+  // A cotação mostra a mesma divisão que o pedido vai herdar.
+  await page.locator(`[id="purchase-record-${request.id}"]`).getByRole('button',{name:'Cotar',exact:true}).click();
+  const cotacao=page.getByRole('dialog',{name:'Nova cotação'});
+  await expect(cotacao.getByText(/Etapas: FUNDAÇÕES 7 UN \(70%\) · ESTRUTURA 3 UN \(30%\)/)).toBeVisible();
+  await cotacao.getByText(/Etapas:/).scrollIntoViewIfNeeded();
+  await page.screenshot({path:info.outputPath('cotacao-divisao.png')});
+  await cotacao.getByRole('button',{name:'Cancelar'}).click();
+  const descartar=page.getByRole('button',{name:/Descartar/});
+  if(await descartar.isVisible().catch(()=>false))await descartar.click();
+  await expect(cotacao).toHaveCount(0);
   await page.locator(`[id="purchase-record-${request.id}"]`).getByRole('button',{name:/gerar pedido/i}).click();
   const pedido=page.getByRole('dialog',{name:'Novo pedido'});
   await expect(pedido.getByRole('group',{name:'Divisão entre etapas'}).getByLabel('Etapa 2',{exact:true})).toHaveValue('structure');
