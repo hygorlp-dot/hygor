@@ -62,6 +62,7 @@ const initialData=()=>({
     {id:"user-sem-email-2",nome:"Sem Email 2",role:"compras",authUserId:"",email:"",active:true},
     {id:"user-com-authid",nome:"Com AuthId",role:"admin",authUserId:"auth-com-id",email:"",active:true},
     {id:"user-com-email",nome:"Com Email",role:"financeiro",authUserId:"",email:"pessoa@arcd.com",active:true},
+    {id:"user-vinculado",nome:"Vinculado",role:"admin",authUserId:"auth-dono",email:"dono@arcd.com",active:true},
   ],
   obras:[],
 });
@@ -104,5 +105,13 @@ describe("authenticateAppContext · correspondência por accessToken",()=>{
     });
     const result=await authenticateAppContext({accessToken:"token-email"});
     expect(result?.user?.id).toBe("user-com-email");
+  });
+
+  it("não entrega operador já vinculado a outra conta só porque a sessão tem o mesmo e-mail",async()=>{
+    fakeDb.auth.getUser.mockResolvedValueOnce({
+      data:{user:{id:"auth-intruso",email:"dono@arcd.com"}},error:null,
+    });
+    const result=await authenticateAppContext({accessToken:"token-intruso"});
+    expect(result).toBeNull();
   });
 });

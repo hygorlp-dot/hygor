@@ -108,6 +108,26 @@ it("recusa quem não é administrador sem gravar nada", async () => {
   expect(rows[0].n).toBe(0);
 });
 
+it("recusa administrador preso a uma obra, porque a carga cobre a empresa inteira", async () => {
+  const res = { code: 0, body: null, status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } };
+  await handleRelationalShadowLoad({ usuario: { role: "admin", obraId: "obra-1" }, res, db: adapter(), companyId: "arcd" });
+  expect(res.code).toBe(403);
+  const { rows } = await pg.query("select count(*)::int as n from core_work_cash_entries");
+  expect(rows[0].n).toBe(0);
+});
+
+it("erro do banco não chega cru ao navegador", async () => {
+  const banco = { ...adapter(), rpc: async () => ({ data: null, error: { code: "23503", message: 'insert or update on table "core_x" violates foreign key constraint "core_x_fkey"' } }) };
+  const erros = vi.spyOn(console, "error").mockImplementation(() => {});
+  const res = { code: 0, body: null, status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } };
+  await handleRelationalShadowLoad({ usuario: { role: "admin" }, res, db: banco, companyId: "arcd" });
+  expect(res.code).toBe(503);
+  expect(res.body.error).toMatch(/Referência: [0-9a-f-]{36}\./);
+  expect(JSON.stringify(res.body)).not.toMatch(/core_x|constraint/);
+  expect(erros).toHaveBeenCalled();
+  erros.mockRestore();
+});
+
 it("nota sem id recusa a cópia inteira, sem gravar o caixa", async () => {
   const data = blob(); data.notasFiscais.push({ numero: "sem id" });
   await pg.query("update company_app_data set value = $1::jsonb", [JSON.stringify(encodeAppData(data))]);

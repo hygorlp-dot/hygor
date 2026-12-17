@@ -5,6 +5,7 @@ import { compactProfiles, decodeAppData, encodeAppData } from "./data-codec.js";
 import { applyPersistentAuthRateLimit, hashAppPin, verifyAppPin } from "./app-auth-security.js";
 import { criarValidadorDeToken } from "./token-auth.js";
 import { resolveOperatorProfile } from "./operator-profile.js";
+import { findLinkedOperator } from "./auth-user-match.js";
 
 const URL = process.env.SUPABASE_URL;
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -93,17 +94,8 @@ export const authenticateAppContext = async ({ userId, pin, accessToken, operato
   if (accessToken) {
     const { data: auth, error: authError } = await validarToken(accessToken);
     if (!authError && auth?.user) {
-      const email = String(auth.user.email || "").toLowerCase();
-      // Achado de 24/08/2026 (ver docs/BLUEPRINT_CONCORRENCIA_TRAVA.md):
-      // sem o `email &&`, uma sessão Supabase Auth sem e-mail (comum para
-      // contas que só usam PIN) casava por acidente com o PRIMEIRO usuário
-      // do ArcD cujo campo email também está vazio - "" === "" sempre
-      // verdadeiro, resolvendo a pessoa errada em vez de falhar a
-      // autenticação por e-mail (o authUserId continua funcionando
-      // normalmente; só o fallback por e-mail tinha esse buraco).
-      const linked = (payload?.usuarios || []).find(u =>
-        u.active !== false &&
-        (u.authUserId === auth.user.id || (email && String(u.email || "").toLowerCase() === email)));
+      // Regra do vínculo (authUserId antes do e-mail): server/auth-user-match.js.
+      const linked = findLinkedOperator(payload?.usuarios, auth.user);
       if (linked){attempts.delete(key);return contextFor(linked);}
     }
   }

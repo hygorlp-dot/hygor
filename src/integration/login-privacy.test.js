@@ -11,6 +11,7 @@ const queryFor=() => {
     select() { return query; },
     eq(campo,valor) { if(campo==="key")chave=valor; return query; },
     upsert:async () => ({error:null}),
+    update(valor) { estado.gravado=valor; return query; },
     in() { modo="separadas"; return query; },
     like() { modo="pontoObra"; return query; },
     order() { return query; },
@@ -38,7 +39,8 @@ const bancoFalso=vi.hoisted(() => ({
     refreshSession:vi.fn(async ({refresh_token}) => ["refresh-inicial","refresh-renovado"].includes(refresh_token)
       ?{data:{user:{id:"auth-admin",email:"joao@arcd.test"},session:{access_token:"jwt-valido",refresh_token:"refresh-renovado"}},error:null}
       :{data:null,error:{message:"invalid"}}),
-    admin:{updateUserById:vi.fn(async ()=>({error:null})),signOut:vi.fn(async ()=>({error:null}))}},
+    admin:{updateUserById:vi.fn(async ()=>({error:null})),signOut:vi.fn(async ()=>({error:null})),
+      listUsers:vi.fn(async ()=>({data:{users:[]},error:null})),createUser:vi.fn(async ()=>({data:{user:{id:"auth-recriada"}},error:null}))}},
   from:vi.fn(() => queryFor()),
   rpc:vi.fn(async (funcao,args) => {
     if(!funcao.startsWith("auth_rate_limit_"))return {data:null,error:null};
@@ -91,6 +93,27 @@ describe("login privado · API e limite compartilhado", () => {
     estado.rpcDisponivel=true;
     bancoFalso.auth.admin.updateUserById.mockClear();
     bancoFalso.auth.admin.signOut.mockClear();
+    bancoFalso.auth.admin.createUser.mockClear();
+    estado.gravado=null;
+  });
+
+  it("reativa operador cuja conta do Supabase foi apagada, criando outra e regravando o vínculo", async()=>{
+    estado.usuarios.push({id:"orfao",nome:"Ana Órfã",email:"ana@arcd.test",role:"compras",authUserId:"auth-apagada",active:true});
+    bancoFalso.auth.admin.updateUserById.mockImplementation(async id=>id==="auth-apagada"?{error:{status:404,message:"User not found"}}:{error:null});
+    const resposta=await chamar({action:"auth-provision",accessToken:"jwt-valido",targetUserId:"orfao",password:"senha-temporaria"});
+    bancoFalso.auth.admin.updateUserById.mockImplementation(async ()=>({error:null}));
+    expect(resposta.status).toBe(200);
+    expect(bancoFalso.auth.admin.createUser).toHaveBeenCalledWith(expect.objectContaining({email:"ana@arcd.test"}));
+    expect(resposta.corpo.data.usuarios.find(u=>u.id==="orfao").authUserId).toBe("auth-recriada");
+  });
+
+  it("outro erro do Supabase na reativação continua barrando", async()=>{
+    estado.usuarios.push({id:"orfao",nome:"Ana Órfã",email:"ana@arcd.test",role:"compras",authUserId:"auth-x",active:true});
+    bancoFalso.auth.admin.updateUserById.mockImplementation(async ()=>({error:{status:422,message:"Password should be at least 8 characters"}}));
+    const resposta=await chamar({action:"auth-provision",accessToken:"jwt-valido",targetUserId:"orfao",password:"senha-temporaria"});
+    bancoFalso.auth.admin.updateUserById.mockImplementation(async ()=>({error:null}));
+    expect(resposta.status).toBe(400);
+    expect(bancoFalso.auth.admin.createUser).not.toHaveBeenCalled();
   });
 
   it("profiles não enumera IDs, nomes, cargos nem credenciais", async () => {
