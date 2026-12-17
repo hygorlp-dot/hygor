@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Btn, Ic, Inp, Sel } from "../../../legacy/ui.jsx";
 import { uid } from "../../../legacy/format.js";
 import { purchaseUnitOf } from "../unit-conversion.js";
-import { quantidadePrincipal, validarRateioEtapas } from "../stage-split.js";
+import { dividirCentavosPorEtapa, quantidadePrincipal, rateioHerdado, validarRateioEtapas } from "../stage-split.js";
 import "./item-stage-split.css";
 
 const qtd = valor => Number(valor || 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
@@ -51,4 +51,14 @@ export function ItemStageSplit({ item, linhasOrc, onChange }) {
     <p aria-live="polite" className="item-stage-split__note" data-tone={erro ? "danger" : undefined}>{erro}</p>
     <Btn size="sm" v="ghost" onClick={nova}><Ic n="plus"/> Etapa</Btn>
   </fieldset>;
+}
+
+// Leitura da divisão que o item herdará da solicitação (mesma regra do pedido:
+// etapa principal igual e quantidades das etapas extras ajustadas ao item).
+export function StageSplitNote({ item, origem, linhasOrc }) {
+  const rateio = item.orcNivel1Id === origem?.orcNivel1Id ? rateioHerdado(origem, item.qtd) : [];
+  if (!rateio.length) return null;
+  const total = Number(item.qtd);
+  return <p className="item-stage-split__note">Etapas: {dividirCentavosPorEtapa({ ...item, rateioEtapas: rateio }, 0).filter(parte => parte.qtd > 0)
+    .map(parte => `${linhasOrc.find(linha => linha.id === parte.orcNivel1Id)?.descricao || "Etapa"} ${qtd(parte.qtd)} ${purchaseUnitOf(item)} (${qtd(parte.qtd / total * 100)}%)`).join(" · ")}</p>;
 }
