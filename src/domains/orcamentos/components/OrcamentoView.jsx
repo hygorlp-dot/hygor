@@ -3339,7 +3339,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
   </p>
 </div>`;
 
-    // Tipografia do ARCD Carbon (DESIGN.md): Plex Sans no texto, Plex Mono nos
+    // Tipografia do relatório: Plex Sans no texto, Plex Mono nos
     // códigos e valores. @page A4 retrato + cabeçalho da tabela repetido em cada
     // folha; o botão fica numa barra própria (antes, fixo, cobria o nome do
     // orçamento no canto superior direito).

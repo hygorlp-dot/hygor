@@ -8,7 +8,7 @@ describe("POC de cache do shell", () => {
     expect(SHELL_CACHE_CONFIG.globPatterns).toEqual(expect.arrayContaining([
       "index.html",
       "manifest.webmanifest",
-      "logo-arcd.png",
+      "brand/marcell/icon-192.png",
       "assets/index-*.js",
       "assets/index-*.css",
       "assets/vendor-*.js",

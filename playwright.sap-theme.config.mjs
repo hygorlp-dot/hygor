@@ -1,3 +1,2 @@
 import {defineConfig} from '@playwright/test';
-import base from './playwright.design-study.config.mjs';
-export default defineConfig({...base,testMatch:'sap-operational-theme.spec.js',outputDir:'artifacts/sap-theme-specific',use:{...base.use,baseURL:'http://127.0.0.1:4253'}});
+export default defineConfig({testDir:'./e2e',timeout:60000,workers:2,reporter:'list',testMatch:'sap-operational-theme.spec.js',outputDir:'artifacts/sap-theme-specific',use:{baseURL:'http://127.0.0.1:4253',serviceWorkers:'block',screenshot:'only-on-failure'},projects:[{name:'desktop',use:{viewport:{width:1440,height:1080}}},{name:'mobile',use:{viewport:{width:390,height:844},isMobile:true,hasTouch:true}}]});

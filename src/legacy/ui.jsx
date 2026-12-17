@@ -383,7 +383,7 @@ export function ChartPanel({ title, subtitle, legend=[], action, children, heigh
 
 // Cabeçalho padrão de tela: substitui os heroes "artesanais" de cada módulo
 // (gradiente escuro, cor e padding diferentes por tela) por um único
-// componente flat, no mesmo sistema Carbon do dashboard. Sem alterar o
+// componente flat, no mesmo sistema do dashboard. Sem alterar o
 // conteúdo de cada tela — só o invólucro visual.
 /** @typedef {import("react").ReactNode} ReactNode */
 /** @param {{title:ReactNode, description?:ReactNode, alert?:{tone?:string,text:ReactNode}, stats?:{label:string,value:ReactNode,detail?:ReactNode,color?:string}[], actions?:ReactNode, headingLevel?:number, statsDisclosure?:boolean}} props */
