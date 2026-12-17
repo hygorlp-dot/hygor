@@ -144,8 +144,15 @@ jobs:
       - name: Confere que o teste rodou (não foi pulado)
         run: npx vitest run server/ponto-eletronico/arp/arp-concorrencia.pg.test.js --reporter=json --outputFile=concorrencia.json && node -e "const r=require('./concorrencia.json'); if (r.numPassedTests < 5) { console.error('teste de concorrência não rodou'); process.exit(1); }"
 
-  browser-critical-flows:
+  # Os ~775 testes de navegador levavam 45-56 min numa máquina só. Divididos
+  # em 4 partes paralelas contra o app compilado, a rodada fica em ~15 min.
+  browser-flows-shard:
+    name: browser-critical-flows (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -155,14 +162,35 @@ jobs:
       - run: npm ci
       - name: Instalar Chromium homologado
         run: npx playwright install --with-deps chromium
+      - name: Compilar o app testado
+        run: npm run build:local
       - name: Login e Ponto em navegador real
-        run: npm run test:e2e -- --workers=2
+        env:
+          E2E_APP: compilado
+        run: npm run test:e2e -- --workers=2 --shard=${{ matrix.shard }}/4
+      - name: Duplicidade de batidas (página isolada, servidor de desenvolvimento)
+        if: matrix.shard == 1
+        run: npx playwright test --project=ponto-duplicidade-desktop --project=ponto-duplicidade-mobile
       - name: Conferência do RH em desktop e celular
+        if: matrix.shard == 1
         run: npx playwright test --config playwright.ponto-review.config.js
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: evidencias-playwright
+          name: evidencias-playwright-${{ matrix.shard }}
           path: |
             playwright-report
             test-results
+
+  # Mantém um único check com o nome de sempre: verde só se as 4 partes passarem.
+  browser-critical-flows:
+    needs: browser-flows-shard
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Conferir as 4 partes
+        run: |
+          if [ "${{ needs.browser-flows-shard.result }}" != "success" ]; then
+            echo "Testes de navegador: ${{ needs.browser-flows-shard.result }}"
+            exit 1
+          fi
