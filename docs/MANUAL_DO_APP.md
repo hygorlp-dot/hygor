@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 04/11/2026.
+Revisão do conteúdo: 05/11/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -1262,6 +1262,8 @@ Identifique o aparelho e a obra em que ele opera.
 1. Consulte os aparelhos e a situação de sincronização.
 2. Confira os registros recebidos e as pendências apresentadas.
 3. Siga a ação de configuração ou conferência disponível ao seu perfil.
+4. Em Estabelecimento fiscal, RH e administradores sem restrição por obra podem usar Verificar requisitos fiscais. Leia cada pendência de INPI, assinatura e integridade.
+5. Nos detalhes da batida, use Verificar requisitos fiscais antes de Emitir PDF assinado. A emissão só é liberada após configuração privada do serviço e validação da assinatura; falhas não alteram a batida.
 
 ### Como conferir se deu certo
 
@@ -1269,7 +1271,7 @@ O aparelho e seus registros estão identificados para acompanhamento.
 
 ### O que merece atenção
 
-No aparelho, o fluxo é entrada, intervalo, retorno e saída. Falta de sincronização pode atrasar a exibição no ERP. Batidas repetidas aparecem como possível repetição; as originais são preservadas e não formam jornada automaticamente. O RH deve conferir os horários e justificar o tratamento antes de integrar o dia.
+No aparelho, o fluxo é entrada, intervalo, retorno e saída. Falta de sincronização pode atrasar a exibição no ERP. Batidas repetidas aparecem como possível repetição; as originais são preservadas e não formam jornada automaticamente. O RH deve conferir os horários e justificar o tratamento antes de integrar o dia. A confirmação na tela do celular e os relatórios gerenciais não substituem o comprovante oficial assinado. AFD (arquivo das marcações originais), AEJ (arquivo do ponto tratado) e comprovante fiscal têm preparação local e emissão assinada condicionada à configuração privada, sem publicação automática. Registro no INPI e certificado do desenvolvedor são diferentes do cadastro do empregador. Evidência informada não certifica conformidade. O PDF usa PAdES e os arquivos fiscais usam assinatura CAdES separada. Nunca envie certificado ou senha pelo chat, WhatsApp ou formulário do navegador. Dados ausentes, registros legados sem NSR fiscal e pendências de assinatura devem ser conferidos; nunca complete esses dados por suposição.
 
 <a id="guia-equipe"></a>
 
@@ -3295,6 +3297,14 @@ Cabeçalho e marca-d’água com a imagem escolhida. Dados, totais e papel são 
 Vale para aquele documento; não grava operações nem altera a empresa. CSV, planilhas, anexos e ZIP não usam esta janela.
 
 ## Aparência, botões e navegação
+
+### Entender o modo de captura do ponto
+
+O novo código do coletor verifica uma conexão autenticada com o registrador, com espera limitada, e protege o indicador online/offline no hash da nova marcação. Falha de conexão mantém a batida local para sincronização posterior, sem deslocar seu instante pela espera da rede. Esse recurso depende de uma nova versão instalada e validada; não altera o APK18 ou registros antigos. O RH continua responsável pela conferência da jornada. O indicador de conexão não substitui a validação fiscal nem confirma pagamento.
+
+### Comprovantes individuais do ponto
+
+Em Ponto eletrônico, abra a área fiscal e Entrega dos comprovantes. Selecione o funcionário e use Criar acesso individual; entregue o endereço privado apenas a ele. O acesso expira em 90 dias e um novo acesso revoga o anterior. Revogar acesso cancela a consulta. Ao selecionar o funcionário, o campo WhatsApp sugere o Telefone do cadastro, acrescentando 55 aos números com DDD. Confira ou corrija com o funcionário e use Confirmar WhatsApp. O preenchimento não confirma o contato nem habilita o envio; não aproveite números antigos sem confirmação. Editar esse campo não altera o Telefone do cadastro. Consultar processamento mostra emissão e envios registrados. Envio aceito pelo provedor não confirma leitura. Resultado incerto exige conferir o histórico do WhatsApp antes de qualquer reenvio. O trabalhador abre /meu-ponto, usa Consultar meus comprovantes e Baixar PDF; Sair deste acesso remove o código da tela. A assinatura oficial depende do INPI, da integridade e das evidências fiscais reais. A configuração do serviço privado e do processador é feita pelo administrador; estas ações não alteram batidas, folha ou pagamentos.
 
 ### Escolher a logomarca dos relatórios
 

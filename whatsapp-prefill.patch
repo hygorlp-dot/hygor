@@ -1,0 +1,79 @@
+--- a/src/domains/ponto-eletronico/components/AcessoComprovantes.jsx
++++ b/src/domains/ponto-eletronico/components/AcessoComprovantes.jsx
+@@ -12,7 +12,13 @@
+   const [ocupado, setOcupado] = useState(false);
+   const lock = useRef(false), versao = useRef(0);
+   useEffect(() => () => { versao.current++; }, []);
+-  const mudar = e => { versao.current++; setEmployee(e.target.value); setTelefone(""); setLink(""); setMensagem(""); };
++  const mudar = e => {
++    const id = e.target.value;
++    const cadastro = employees.find(employee => String(employee.id) === id);
++    const numero = String(cadastro?.phone || "").replace(/\D/g, "");
++    const sugestao = numero.length === 10 || numero.length === 11 ? `55${numero}` : numero;
++    versao.current++; setEmployee(id); setTelefone(sugestao); setLink(""); setMensagem("");
++  };
+   const executar = async operacao => {
+     if (lock.current || (operacao !== "situacao" && !employeeId)) return;
+     const atual = versao.current;
+@@ -39,7 +45,7 @@
+     <p>O funcionário consulta e baixa seus próprios PDFs. Confirme o WhatsApp diretamente com ele antes de habilitar o envio. Nunca compartilhe o acesso entre funcionários.</p>
+     <Select label="Funcionário dos comprovantes" value={employeeId} onChange={mudar} disabled={ocupado} placeholder="Selecione o funcionário"
+       options={employees.map(e => ({ value: String(e.id), label: e.name }))} />
+-    <Input label="WhatsApp confirmado com o funcionário" description="Informe 55 + DDD + número. Confira o destinatário antes de confirmar." value={telefone} onChange={e => setTelefone(e.target.value)} type="tel" autoComplete="off" disabled={ocupado} />
++    <Input label="WhatsApp confirmado com o funcionário" description="O telefone do cadastro é sugerido ao selecionar o funcionário. Confira ou corrija o número com ele e clique em Confirmar WhatsApp. Preencher não habilita o envio. Use 55 + DDD + número." value={telefone} onChange={e => { setTelefone(e.target.value); setMensagem(""); }} type="tel" autoComplete="off" disabled={ocupado} />
+     <div className="pe-actions">
+       <Button size="sm" disabled={ocupado || !employeeId} onClick={() => executar("acesso")}>Criar acesso individual</Button>
+       <Button variant="outline" size="sm" disabled={ocupado || !employeeId} onClick={() => executar("revogar")}>Revogar acesso</Button>
+--- a/src/domains/ponto-eletronico/components/MeusComprovantes.test.jsx
++++ b/src/domains/ponto-eletronico/components/MeusComprovantes.test.jsx
+@@ -29,7 +29,7 @@
+     expect(container.querySelector('[role="alert"]').textContent).toBe("Acesso expirado.");
+     expect(container.querySelector('[role="status"]')).toBeNull();
+   });
+-  it("RH confirma contato explicitamente, sem aproveitar telefone antigo",async()=>{
++  it("RH exige ação explícita mesmo com telefone sugerido",async()=>{
+     chamarPontoEletronico.mockResolvedValue({token:"c".repeat(43)});
+     act(()=>root.render(<AcessoComprovantes employees={[{id:"e1",name:"Pessoa sintética",phone:"81999999999"}]}/>));
+     expect(container.querySelector('input[type="tel"]').value).toBe("");expect(button("Confirmar WhatsApp").disabled).toBe(true);
+@@ -40,3 +40,30 @@
+     expect(container.textContent).toContain("90 dias");
+   });
+ });
++
++describe("telefone sugerido para comprovantes", () => {
++  const escolher = id => act(() => {
++    const select = container.querySelector("select");
++    select.value = id; select.dispatchEvent(new Event("change", {bubbles:true}));
++  });
++  it("sugere telefone nacional e só confirma por ação do RH", async () => {
++    chamarPontoEletronico.mockResolvedValue({confirmado:true});
++    act(() => root.render(<AcessoComprovantes employees={[{id:"a",name:"Teste A",phone:"(55) 99999-1234"}]}/>));
++    escolher("a");
++    expect(container.querySelector('input[type="tel"]').value).toBe("5555999991234");
++    expect(chamarPontoEletronico).not.toHaveBeenCalled();
++    await act(async () => button("Confirmar WhatsApp").click());
++    expect(chamarPontoEletronico).toHaveBeenCalledExactlyOnceWith("ponto-comprovantes-gestao",{operacao:"contato",employeeId:"a",telefone:"5555999991234",confirmado:true});
++  });
++  it("preserva DDI existente e limpa número e confirmação ao trocar de funcionário", async () => {
++    chamarPontoEletronico.mockResolvedValue({confirmado:true});
++    act(() => root.render(<AcessoComprovantes employees={[{id:"a",name:"Teste A",phone:"+55 (81) 99999-1234"},{id:"b",name:"Teste B"},{id:"c",name:"Teste C",phone:"123"}]}/>));
++    escolher("a"); expect(container.querySelector('input[type="tel"]').value).toBe("5581999991234");
++    await act(async () => button("Confirmar WhatsApp").click());
++    escolher("b"); expect(container.querySelector('input[type="tel"]').value).toBe("");
++    expect(button("Confirmar WhatsApp").disabled).toBe(true);
++    expect(container.querySelector('[role="status"]')).toBeNull();
++    escolher("c"); expect(button("Confirmar WhatsApp").disabled).toBe(true);
++    expect(chamarPontoEletronico).toHaveBeenCalledTimes(1);
++  });
++});
+--- a/src/features/help/help-content.js
++++ b/src/features/help/help-content.js
+@@ -2,7 +2,7 @@
+ export const HELP_REVIEWED_AT = '05/11/2026';
+ export const HELP_INTERFACE_GUIDE = [
+  ['Entender o modo de captura do ponto','O novo código do coletor verifica uma conexão autenticada com o registrador, com espera limitada, e protege o indicador online/offline no hash da nova marcação. Falha de conexão mantém a batida local para sincronização posterior, sem deslocar seu instante pela espera da rede. Esse recurso depende de uma nova versão instalada e validada; não altera o APK18 ou registros antigos. O RH continua responsável pela conferência da jornada. O indicador de conexão não substitui a validação fiscal nem confirma pagamento.'],
+- ['Comprovantes individuais do ponto','Em Ponto eletrônico, abra a área fiscal e Entrega dos comprovantes. Selecione o funcionário e use Criar acesso individual; entregue o endereço privado apenas a ele. O acesso expira em 90 dias e um novo acesso revoga o anterior. Revogar acesso cancela a consulta. Confirme o WhatsApp diretamente com o funcionário, informe 55 + DDD + número e use Confirmar WhatsApp. Não aproveite números antigos sem confirmação. Consultar processamento mostra emissão e envios registrados. Envio aceito pelo provedor não confirma leitura. Resultado incerto exige conferir o histórico do WhatsApp antes de qualquer reenvio. O trabalhador abre /meu-ponto, usa Consultar meus comprovantes e Baixar PDF; Sair deste acesso remove o código da tela. A assinatura oficial depende do INPI, da integridade e das evidências fiscais reais. A configuração do serviço privado e do processador é feita pelo administrador; estas ações não alteram batidas, folha ou pagamentos.'],
++ ['Comprovantes individuais do ponto','Em Ponto eletrônico, abra a área fiscal e Entrega dos comprovantes. Selecione o funcionário e use Criar acesso individual; entregue o endereço privado apenas a ele. O acesso expira em 90 dias e um novo acesso revoga o anterior. Revogar acesso cancela a consulta. Ao selecionar o funcionário, o campo WhatsApp sugere o Telefone do cadastro, acrescentando 55 aos números com DDD. Confira ou corrija com o funcionário e use Confirmar WhatsApp. O preenchimento não confirma o contato nem habilita o envio; não aproveite números antigos sem confirmação. Editar esse campo não altera o Telefone do cadastro. Consultar processamento mostra emissão e envios registrados. Envio aceito pelo provedor não confirma leitura. Resultado incerto exige conferir o histórico do WhatsApp antes de qualquer reenvio. O trabalhador abre /meu-ponto, usa Consultar meus comprovantes e Baixar PDF; Sair deste acesso remove o código da tela. A assinatura oficial depende do INPI, da integridade e das evidências fiscais reais. A configuração do serviço privado e do processador é feita pelo administrador; estas ações não alteram batidas, folha ou pagamentos.'],
+  ['Escolher a logomarca dos relatórios','Em Identidade do relatório, escolha MARCELL ou ARCD, confira a Prévia da logomarca e use Gerar relatório. Cancelar mantém os filtros. A escolha vale para aquele documento.'],
+  ['Ajustar o menu lateral','No computador, arraste a borda direita do menu. Pelo teclado, use Tab para chegar à borda, setas para ajustar e Home/End para os limites. Enter ou duplo clique restaura a largura inicial. Minimizar menu lateral conserva o ajuste ao expandir. A preferência fica neste navegador e vale em todos os módulos, sem alterar dados. No celular, use a navegação inferior e Mais.'],
+  ['Leitura de PDF','Ao fechar a visualização de um PDF em carregamento, a transferência é cancelada. Para tentar novamente, reabra o documento. Se o leitor apresentar erro, confira o acesso ao arquivo e use o link do documento original quando disponível. Consultar o arquivo não aprova a nota nem confirma pagamento.'],
