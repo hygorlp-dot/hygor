@@ -1,0 +1,108 @@
+diff --git a/src/domains/arquivos/ArquivosView.jsx b/src/domains/arquivos/ArquivosView.jsx
+index e731443bc63bbdf3cf3d455c75911e3df645f48d..907361358d718c70958bac4d4558d2f86ce14c75 100644
+--- a/src/domains/arquivos/ArquivosView.jsx
++++ b/src/domains/arquivos/ArquivosView.jsx
+@@ -10,7 +10,8 @@
+ import { EmptyState } from '../../design-system/patterns/FeedbackState.jsx';
+ import { enviarArquivoOneDrive } from '../../api.js';
+ import { FILE_COMMAND as CMD, FILE_ROLES } from './commands.js';
+-import {isFileDrag,droppedFile} from './file-drop.js';
++import BatchFileForm from './BatchFileForm.jsx';
++import {isFileDrag,droppedFiles} from './file-drop.js';
+ import { fileSize, fileValidation, folderPath, defaultFoldersMissing } from './model.js';
+ import { sourceDocuments } from './source-documents.js';
+ import { DocumentForm, FolderForm } from './FileForms.jsx';
+@@ -42,7 +43,7 @@
+ function FileExplorer({data,currentUser,dispatchCommand,onRefresh,work,onBusyChange}) {
+   const cabinet=(data.workFileCabinets||[]).find(item=>item.obraId===work.id)||{version:0,folders:[],documents:[],history:[]};
+   const [folderId,setFolderId]=useState('*'),[selectedId,setSelectedId]=useState(''),[form,setForm]=useState(null),[search,setSearch]=useState(''),[source,setSource]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+-  const [preview,setPreview]=useState(null),[dragging,setDragging]=useState(false);
++  const [preview,setPreview]=useState(null),[dragging,setDragging]=useState(false),[batchProgress,setBatchProgress]=useState({});
+   useEffect(()=>{const prevent=event=>{if(isFileDrag(event.dataTransfer))event.preventDefault();};window.addEventListener('dragover',prevent);window.addEventListener('drop',prevent);return()=>{window.removeEventListener('dragover',prevent);window.removeEventListener('drop',prevent);};},[]);
+   useHelpTopic('arquivos',preview?'arquivos_revisoes':'arquivos');
+   const pending=useRef(false),uploadCache=useRef(new Map()),retry=useRef(null),detailHeading=useRef(null),documentTrigger=useRef(null),searchInput=useRef(null),previewTrigger=useRef(null);
+@@ -66,36 +67,50 @@
+     if(pending.current||form){setError('Conclua ou cancele a edição atual antes de adicionar outro documento.');return;}
+     if(!writable){setError('Você não tem permissão para adicionar documentos nesta pasta.');return;}
+     if(folderId==='sources'||folderId.startsWith('source:')){setError('Escolha uma pasta da obra para adicionar o arquivo. Os vínculos dos módulos são somente leitura.');return;}
+-    const result=droppedFile(event.dataTransfer);if(result.error){setError(result.error);return;}
+-    setError('');setSelectedId('');setForm({type:'document',file:result.file});
++    const result=droppedFiles(event.dataTransfer);if(result.error){setError(result.error);return;}
++    setError('');setSelectedId('');setBatchProgress({});setForm(result.files.length===1?{type:'document',file:result.files[0]}:{type:'batch',files:result.files});
+   }
+-  async function run(type,build) {
++  async function run(type,build,idempotencyKey) {
+     if(pending.current)return false;
+     pending.current=true;setBusy(true);onBusyChange(true);setError('');setNotice('');
+     try {
+       const payload=typeof build==='function'?await build():build;
+       const signature=JSON.stringify({type,version:cabinet.version,payload});
+       if(retry.current?.signature!==signature)retry.current={signature,key:crypto.randomUUID()};
+-      const result=await dispatchCommand({type,expectedVersion:cabinet.version,idempotencyKey:retry.current.key,payload:{...payload,obraId:work.id},actorId:currentUser.id,actorRole:currentUser.role,actorName:currentUser.nome});
++      const result=await dispatchCommand({type,expectedVersion:cabinet.version,idempotencyKey:idempotencyKey||retry.current.key,payload:{...payload,obraId:work.id},actorId:currentUser.id,actorRole:currentUser.role,actorName:currentUser.nome});
+       if(!result?.ok)throw new Error(result?.reason||'A alteração não foi confirmada. Atualize os dados ou tente novamente.');
+       retry.current=null;setForm(null);setNotice('Alteração salva.');return true;
+     } catch(cause) {setError(cause.message||'Não foi possível salvar. Tente novamente.');return false;}
+     finally{pending.current=false;setBusy(false);onBusyChange(false);}
+   }
+   async function refresh(){if(pending.current)return;pending.current=true;setBusy(true);onBusyChange(true);setError('');try{await onRefresh();setNotice('Dados atualizados.');}catch{setError('Não foi possível atualizar. Tente novamente.');}finally{pending.current=false;setBusy(false);onBusyChange(false);}}
++  async function uploadDocument(payload,file){
++    const validation=fileValidation(file);if(validation)throw new Error(validation);
++    const cached=uploadCache.current.get(payload.revisionId);
++    let uploaded=cached?.file===file?cached.result:null;
++    if(!uploaded){
++      const uploadName=cached?.uploadName||`${crypto.randomUUID()}-${file.name}`;
++      uploadCache.current.set(payload.revisionId,{file,uploadName});
++      uploaded=await enviarArquivoOneDrive({obraName:work.name,obraId:work.id,category:'arquivos',subfolder:'Central de arquivos',fileName:uploadName,dataUrl:await readDataUrl(file)});
++      if(!uploaded.ok)throw new Error(uploaded.error||'Upload não confirmado. Confira a conexão com o OneDrive.');
++      uploadCache.current.set(payload.revisionId,{file,uploadName,result:uploaded});
++    }
++    return {...payload,url:uploaded.url,size:file.size,fileName:file.name,mime:file.type,driveId:uploaded.workspace?.driveId||'',itemId:uploaded.item?.id||uploaded.path};
++  }
+   async function saveDocument(payload,file){
+-    await run(form?.type==='revision'?CMD.REVISION_ADDED:CMD.DOCUMENT_ADDED,async()=>{
+-      if(payload.kind!=='file')return payload;
+-      const validation=fileValidation(file);if(validation)throw new Error(validation);
+-      const cached=uploadCache.current.get(payload.revisionId);
+-      let uploaded=cached?.file===file?cached.result:null;
+-      if(!uploaded){
+-        uploaded=await enviarArquivoOneDrive({obraName:work.name,obraId:work.id,category:'arquivos',subfolder:'Central de arquivos',fileName:`${crypto.randomUUID()}-${file.name}`,dataUrl:await readDataUrl(file)});
+-        if(!uploaded.ok)throw new Error(uploaded.error||'Upload não confirmado. Confira a conexão com o OneDrive.');
+-        uploadCache.current.set(payload.revisionId,{file,result:uploaded});
++    await run(form?.type==='revision'?CMD.REVISION_ADDED:CMD.DOCUMENT_ADDED,()=>payload.kind==='file'?uploadDocument(payload,file):payload);
++  }
++  async function saveBatch(items){
++    if(!writable){setError('Você não tem permissão para adicionar documentos nesta pasta.');return;}
++    await run(CMD.DOCUMENTS_ADDED,async()=>{
++      const documents=[];
++      for(const {file,...payload} of items){
++        setBatchProgress(previous=>({...previous,[payload.revisionId]:'Enviando ao OneDrive'}));
++        try{documents.push(await uploadDocument(payload,file));setBatchProgress(previous=>({...previous,[payload.revisionId]:'Enviado ao OneDrive; aguardando conclusão do lote'}));}
++        catch(cause){setBatchProgress(previous=>({...previous,[payload.revisionId]:'Falha no envio; tente novamente'}));throw cause;}
+       }
+-      return {...payload,url:uploaded.url,size:file.size,fileName:file.name,mime:file.type,driveId:uploaded.workspace?.driveId||'',itemId:uploaded.item?.id||uploaded.path};
+-    });
++      return {folderId:destination,documents};
++    },`files-batch:${items[0].id}`);
+   }
+   function openRevision(revision,event){previewTrigger.current=event.currentTarget;setPreview({documentId:selected.id,revisionId:revision.id});}
+   function navigate(id){setFolderId(id);setSelectedId('');setForm(null);setSearch('');}
+@@ -104,15 +119,15 @@
+   return <>
+     {previewDocument&&<FilePreview key={preview.documentId} document={previewDocument} initialRevisionId={preview.revisionId} onClose={()=>setPreview(null)} />}
+     <div className="work-files-explorer" hidden={Boolean(previewDocument)}>
+-    <div className="work-files-toolbar"><div className="work-files-actions">{writable&&<><Button disabled={busy} onClick={()=>{setForm({type:'document'});setSelectedId('');}}><Upload data-icon="inline-start" />Adicionar documento</Button><Button variant="outline" disabled={busy} onClick={()=>{setForm({type:'folder'});setSelectedId('');}}><FolderPlus data-icon="inline-start" />Nova pasta</Button></>}{writable&&defaultFoldersMissing(cabinet.folders)&&<Button variant="outline" disabled={busy} onClick={()=>run(CMD.TEMPLATE_APPLIED,{})}>Criar pastas padrão</Button>}<Button variant="outline" disabled={busy} onClick={refresh}><RefreshCw data-icon="inline-start" />Atualizar</Button></div><p>{cabinet.documents.length} documento(s) nesta central · {inherited.length} vínculo(s) dos módulos</p></div>
++    <div className="work-files-toolbar"><div className="work-files-actions">{writable&&<><Button disabled={busy} onClick={()=>{setForm({type:'document'});setSelectedId('');}}><Upload data-icon="inline-start" />Adicionar documento</Button><Button variant="outline" disabled={busy} onClick={()=>{setBatchProgress({});setForm({type:'batch',files:[]});setSelectedId('');}}>Adicionar arquivos</Button><Button variant="outline" disabled={busy} onClick={()=>{setForm({type:'folder'});setSelectedId('');}}><FolderPlus data-icon="inline-start" />Nova pasta</Button></>}{writable&&defaultFoldersMissing(cabinet.folders)&&<Button variant="outline" disabled={busy} onClick={()=>run(CMD.TEMPLATE_APPLIED,{})}>Criar pastas padrão</Button>}<Button variant="outline" disabled={busy} onClick={refresh}><RefreshCw data-icon="inline-start" />Atualizar</Button></div><p>{cabinet.documents.length} documento(s) nesta central · {inherited.length} vínculo(s) dos módulos</p></div>
+     {error&&<Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}<p className="work-files-status" role="status">{busy?'Salvando…':notice}</p>
+     <div className="work-files-mobile-folder"><Select label="Pasta atual" value={folderId} disabled={busy} onChange={event=>navigate(event.target.value)}><option value="*">Todos os documentos</option><option value="">Raiz da obra</option>{cabinet.folders.map(item=><option key={item.id} value={item.id}>{folderPath(cabinet.folders,item.id).map(part=>part.name).join(' / ')}</option>)}<option value="sources">Documentos dos módulos</option>{Object.entries(LICENSING_AREAS).map(([id,label])=><option key={id} value={`source:${id}`}>{label} · Licenciamento</option>)}</Select></div>
+     <div className="work-files-layout"><aside className="work-files-sidebar" aria-label="Pastas da obra"><h2>Documentação</h2><Button variant={folderId==='*'?'secondary':'ghost'} disabled={busy} onClick={()=>navigate('*')}>Todos os documentos</Button><Button variant={folderId===''?'secondary':'ghost'} disabled={busy} onClick={()=>navigate('')}>Raiz da obra</Button>{folderButtons()}<h3>Anexos do licenciamento</h3>{Object.entries(LICENSING_AREAS).map(([id,label])=><Button key={id} variant={folderId===`source:${id}`?'secondary':'ghost'} disabled={busy} onClick={()=>navigate(`source:${id}`)}>{label} · {inherited.filter(item=>item.area===id).length}</Button>)}<Button variant={folderId==='sources'?'secondary':'ghost'} disabled={busy} onClick={()=>navigate('sources')}>Documentos dos módulos</Button></aside>
+     <section className="work-files-content" aria-label="Documentos da obra" data-dragging={dragging||undefined} onDragOver={event=>{if(isFileDrag(event.dataTransfer)){event.preventDefault();event.dataTransfer.dropEffect=writable&&!busy?'copy':'none';if(!form&&!busy&&writable)setDragging(true);}}} onDragLeave={event=>{if(!event.currentTarget.contains(event.relatedTarget))setDragging(false);}} onDrop={dropDocument}><nav aria-label="Caminho da pasta" className="work-files-breadcrumb"><Button variant="link" disabled={busy} onClick={()=>navigate('')}>{work.name}</Button>{path.map(item=><Button key={item.id} variant="link" disabled={busy} onClick={()=>navigate(item.id)}>{item.name}</Button>)}</nav>
+       {currentUser.role==='admin'&&cabinet.folders.some(item=>item.id===folderId)&&<Button variant="outline" disabled={busy} onClick={()=>setForm({type:'access',folder:cabinet.folders.find(item=>item.id===folderId)})}>Permissões desta pasta</Button>}
+       {folderId.startsWith('source:')&&<h2>{LICENSING_AREAS[folderId.slice(7)]} · Licenciamento</h2>}
+-      {writable&&!form&&<p>Arraste um arquivo para esta área ou use Adicionar documento. Até 3 MB, um arquivo por vez. Confira os dados antes de salvar.</p>}
+-      {form?.type==='access'?<FolderAccessForm folder={form.folder} users={(data.usuarios||[]).filter(user=>!user.obraId||user.obraId===work.id)} busy={busy} onCancel={()=>setForm(null)} onSave={payload=>run(CMD.FOLDER_ACCESS_CHANGED,payload)} />:form?.type==='folder'?<FolderForm key={form.folder?.id||'new'} folders={cabinet.folders} folder={form.folder} parentId={destination} busy={busy} onCancel={()=>setForm(null)} onSave={payload=>run(CMD.FOLDER_SAVED,payload)} />:form?.type==='document'||form?.type==='revision'?<DocumentForm key={form.document?.id||'new'} document={form.document} initialFile={form.file} folders={cabinet.folders} folderId={destination} busy={busy} onCancel={()=>setForm(null)} onSave={saveDocument} />:<>
++      {writable&&!form&&<p>Arraste até 20 arquivos para esta área ou use Adicionar arquivos. Até 3 MB por arquivo. Confira o lote antes de enviar.</p>}
++      {form?.type==='batch'?<BatchFileForm files={form.files} folderName={path.map(item=>item.name).join(' / ')||'Raiz da obra'} busy={busy} progress={batchProgress} onSave={saveBatch} onCancel={()=>setForm(null)} />:form?.type==='access'?<FolderAccessForm folder={form.folder} users={(data.usuarios||[]).filter(user=>!user.obraId||user.obraId===work.id)} busy={busy} onCancel={()=>setForm(null)} onSave={payload=>run(CMD.FOLDER_ACCESS_CHANGED,payload)} />:form?.type==='folder'?<FolderForm key={form.folder?.id||'new'} folders={cabinet.folders} folder={form.folder} parentId={destination} busy={busy} onCancel={()=>setForm(null)} onSave={payload=>run(CMD.FOLDER_SAVED,payload)} />:form?.type==='document'||form?.type==='revision'?<DocumentForm key={form.document?.id||'new'} document={form.document} initialFile={form.file} folders={cabinet.folders} folderId={destination} busy={busy} onCancel={()=>setForm(null)} onSave={saveDocument} />:<>
+       <div className="work-files-filters"><Input ref={searchInput} label="Buscar documentos em toda a obra" type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Título, revisão ou descrição" /><Select label="Origem do documento" value={source} onChange={event=>setSource(event.target.value)}><option value="">Todas as origens</option>{[...new Set(all.map(item=>item.source))].sort().map(item=><option key={item}>{item}</option>)}</Select></div>
+       <div className="work-files-list" aria-label="Conteúdo da pasta">
+         {!query&&!virtual&&folders.map(folder=><div key={folder.id} className="work-files-folder-row"><Button variant="ghost" disabled={busy} onClick={()=>navigate(folder.id)}><Folder data-icon="inline-start" />{folder.name}</Button>{writable&&<Button variant="link" disabled={busy} aria-label={`Editar pasta ${folder.name}`} onClick={()=>setForm({type:'folder',folder})}>Editar pasta</Button>}</div>)}
