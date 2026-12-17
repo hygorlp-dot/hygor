@@ -144,7 +144,12 @@ export const BUNDLE_BUDGETS = Object.freeze({
   // 17/12/2026: divisão entre etapas na solicitação, herdada pelo pedido. A main
   // já mede 1.922.597 (37 acima, após o PR #310); o PR mede 1.922.750. +0,5 KiB
   // aprovado pelo responsável em 17/12/2026; limites por chunk e de mídia iguais.
-  totalGzipBytes: 1_878 * 1024,
+  // 17/12/2026 (PR #319): portal do cliente com Pedidos e Notas fiscais em abas
+  // próprias, mais o guia de ajuda "Cliente · Notas fiscais". O CI mediu 1.923.369
+  // bytes, 297 acima do teto. Carregar a prévia do administrador sob demanda foi
+  // testado e aumentou o total em 213 bytes; desfeito. +1 KiB aprovado pelo
+  // responsável em 17/12/2026; limites por chunk e de mídia permanecem iguais.
+  totalGzipBytes: 1_879 * 1024,
   genericJavaScriptGzipBytes: 200 * 1024,
   staticMediaTotalBytes: 4 * 1024 * 1024,
   genericStaticMediaBytes: 1 * 1024 * 1024,
