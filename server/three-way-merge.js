@@ -46,8 +46,18 @@ export const mergeThreeWay=(base,incoming,current)=>{
     const keys=new Set([
       ...Object.keys(base||{}),...Object.keys(current),...Object.keys(incoming),
     ]);
+    // Registro identificado (tem `id`): campo ausente no servidor não é
+    // "excluído por outro cliente", é campo que nunca foi gravado. A tela
+    // preenche padrões ao normalizar (ex.: `obra.portalCliente`), então a
+    // base chega com um valor que o servidor não tem. Quando o usuário altera
+    // esse campo, a alteração vale. Mapas sem `id` (ponto por dia) seguem a
+    // regra de exclusão autoritativa abaixo.
+    const record=current.id!=null;
     keys.forEach(key=>{
-      output[key]=mergeThreeWay(base?.[key],incoming[key],current[key]);
+      const neverStored=record&&!Object.prototype.hasOwnProperty.call(current,key);
+      output[key]=neverStored&&!same(incoming[key],base?.[key])
+        ?incoming[key]
+        :mergeThreeWay(base?.[key],incoming[key],current[key]);
     });
     return output;
   }

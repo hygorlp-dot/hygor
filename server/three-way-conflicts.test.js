@@ -121,4 +121,12 @@ describe("findValueConflicts (função interna, testada diretamente para os caso
   it("registro que só existe em current (nunca visto pelo requerente) nunca é conflito",()=>{
     expect(findValueConflicts([{id:"a",v:1}],[{id:"a",v:2}],[{id:"a",v:1},{id:"b",v:1}],[])).toEqual([]);
   });
+  it("campo que o servidor nunca gravou não é conflito, mesmo com outra edição no registro",()=>{
+    // Obra sem `portalCliente` no servidor; a tela envia o padrão como base.
+    // Outra pessoa renomeou a obra no intervalo: ativar o portal não colide.
+    const base=[{id:"o",name:"Casa",portalCliente:{ativo:false}}];
+    const incoming=[{id:"o",name:"Casa",portalCliente:{ativo:true}}];
+    const current=[{id:"o",name:"Casa Aurora"}];
+    expect(findValueConflicts(base,incoming,current,[])).toEqual([]);
+  });
 });

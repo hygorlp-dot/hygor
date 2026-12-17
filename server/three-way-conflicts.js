@@ -73,7 +73,12 @@ const findValueConflicts=(base,incoming,current,path)=>{
   }
   if(object(incoming)&&object(current)){
     const keys=new Set([...Object.keys(base||{}),...Object.keys(incoming),...Object.keys(current)]);
+    // Mesmo ramo de mergeThreeWay: em registro com `id`, campo que o
+    // servidor nunca gravou recebe a alteração do requerente, sem escolha
+    // arbitrária a sinalizar.
+    const record=current.id!=null;
     return [...keys].flatMap(key=>BOOKKEEPING_KEYS.has(key)
+      ||(record&&!Object.prototype.hasOwnProperty.call(current,key))
       ?[]:findValueConflicts(base?.[key],incoming[key],current[key],[...path,key]));
   }
   // Folha (ou tipos diferentes de um lado pro outro, ou array não
