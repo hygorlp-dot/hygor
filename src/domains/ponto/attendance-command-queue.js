@@ -52,7 +52,10 @@ export const createAttendanceCommandQueue=({execute,createOperationId})=>{
     running=true;
     let result;
     try{
-      result=await execute(batch.command);
+      const command=batch.command.operationId==null
+        ?{...batch.command,operationId:createOperationId()}
+        :batch.command;
+      result=await execute(command);
     }catch(error){
       result={ok:false,status:0,reason:error?.message||"O servidor não confirmou o registro de ponto."};
     }

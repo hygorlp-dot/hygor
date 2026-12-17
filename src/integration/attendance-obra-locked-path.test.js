@@ -1,4 +1,5 @@
 import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from "vitest";
+import {createAttendanceCommandQueue} from "../domains/ponto/attendance-command-queue.js";
 
 // Fase 1.5 reduzida (22/08/2026, ver server/attendance-obra-routing.js e
 // docs/BLUEPRINT_CONCORRENCIA_TRAVA.md): attendance-upsert/attendance-batch-
@@ -236,6 +237,23 @@ describe("/api/data · caminho travado do Ponto particiona attendance por obra",
     expect(testState.rows[pontoObraKey("obra-b")].value.attendance["e-a"][date].status).toBe("F");
     expect(testState.rows[CORE_KEY].value.attendance["e-a"]["2026-08-22"].status).toBe("AT");
     expect(testState.rows[CORE_KEY].value.titulosFolha).toEqual([]);
+  });
+
+  it("salva pela fila a confirmação da Folha, que envia a data e a quinzena sem identificador",async()=>{
+    const date="2026-08-21";
+    testState.rows[CORE_KEY].value.attendance={"e-a":{[date]:{status:"AT",obraId:"obra-b"}}};
+    const operationId="20000000-0000-4000-8000-000000000094";
+    const queue=createAttendanceCommandQueue({
+      execute:command=>callApi({...command,accessToken:"valid-token"}),
+      createOperationId:()=>operationId,
+    });
+    const result=await queue.enqueue({action:"attendance-upsert",employeeId:"e-a",date,
+      payrollCertificatePeriodKey:"2026-08-Q2"});
+    expect(result).toMatchObject({status:200,body:{ok:true,result:{attendance:[
+      {employeeId:"e-a",date,obraId:"obra-b",record:{status:"F"}},
+    ]}}});
+    expect(testState.rows[pontoObraKey("obra-b")].value.attendance["e-a"][date].status).toBe("F");
+    expect(testState.rows[PONTO_KEY].value.attendanceOperationReceipts).toContainEqual(expect.objectContaining({operationId}));
   });
 
   it('terceiro dia na nova obra atualiza CORE e ponto juntos sem alterar pagamentos ou dados do funcionário',async()=>{
