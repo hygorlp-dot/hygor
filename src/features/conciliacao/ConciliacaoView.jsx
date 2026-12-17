@@ -1,3 +1,4 @@
+import InterMrcStatement from "./InterMrcStatement.jsx";
 import { contar, contarDecimal } from "../../design-system/copy.js";
 import {Input as FilterInput} from '../../design-system/primitives/Input.jsx';
 import {Select as FilterSelect} from '../../design-system/primitives/Select.jsx';
@@ -196,6 +197,9 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
   const unassignedStatements=(data.extratos||[]).filter(row=>!row.contaBancariaId&&row.status==="ativo"&&/\.(ofx|qfx)$/i.test(row.arquivo||"")&&!row.importReversals?.length);
   const statementToLink=unassignedStatements.find(row=>row.id===statementLinkId);
   const podeOperarConcTrabalhista=podeOperarConciliacaoTrabalhista(currentUser?.role);
+  const [interOpen,setInterOpen]=useState(false);
+  const interAvailable=currentUser?.companyId==="mrc" && !currentUser.obraId &&
+    ["admin","financeiro"].includes(currentUser.role) && podeAcessarAba(currentUser,"conc");
   const modoConciliacaoRh=currentUser?.role==="rh";
   const podeElevado=podeDesfazerConciliacao(currentUser?.role);
 
@@ -1026,10 +1030,11 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
       {cleanupScope!==null&&<BankAccountCleanup scope={cleanupScope} user={currentUser} update={update} showToast={showToast} onClose={()=>setCleanupScope(null)}/>}
 
       {importPreview&&<Modal title="Prévia da importação do extrato" wide onClose={()=>!confirmingImport&&setImportPreview(null)}><BankImportPreview data={data} prepared={importPreview} pending={confirmingImport} onCancel={()=>setImportPreview(null)} onConfirm={confirmarImportacao}/></Modal>}
+      {interAvailable&&interOpen&&<InterMrcStatement today={today()} onClose={()=>setInterOpen(false)}/>}
       <PageHero
         title={modoConciliacaoRh?"Conciliação da folha":"Conciliação Bancária"}
         description={modoConciliacaoRh?"Confira os PIX com cadastro, ponto e obra.":"Correspondências seguras são automáticas. Revise as divergências."}
-        actions={modoConciliacaoRh?null:<><input ref={importFileRef} type="file" accept=".ofx,.qfx,.csv,.xlsx,.xls" onChange={e=>{const file=e.target.files?.[0];e.target.value="";importar(file);}} hidden/><Button disabled={importando} onClick={()=>importFileRef.current?.click()}><Ic n="download" s={12} color="currentColor"/>{importando?"Lendo extrato...":"Importar extrato"}</Button></>}
+        actions={modoConciliacaoRh?null:<>{interAvailable&&<Button variant="outline" disabled={conciliando} onClick={()=>{setAutomacaoAtiva(false);setInterOpen(true);}}>Consultar Inter</Button>}<input ref={importFileRef} type="file" accept=".ofx,.qfx,.csv,.xlsx,.xls" onChange={e=>{const file=e.target.files?.[0];e.target.value="";importar(file);}} hidden/><Button disabled={importando} onClick={()=>importFileRef.current?.click()}><Ic n="download" s={12} color="currentColor"/>{importando?"Lendo extrato...":"Importar extrato"}</Button></>}
       />
 
       {bankOrigin&&<section className="financial-bank-origin" aria-label="Origem da revisão bancária"><details><summary>Origem: {bankOrigin.label||"Registro financeiro"} · {automacaoAtiva?"Automação ativa":"Automação pausada"}</summary><p>{bankOrigin.start?"A fila mostra os movimentos da conta e do período do DRE, conforme a situação selecionada.":bankOrigin.unavailable?"Há referência bancária indisponível neste recorte. Confira o vínculo na origem antes de prosseguir.":bankOrigin.transactionIds?.length?"Movimentos vinculados por identidade. A situação selecionada continua sendo respeitada.":"Sem movimento bancário vinculado. Localize o extrato e compare com o pagamento já registrado antes de confirmar qualquer vínculo."}</p><p>A abertura desta consulta pausa a automação; nenhuma conciliação é confirmada pelo atalho.</p><Button variant="outline" onClick={()=>setBankOrigin(null)}>Mostrar outros movimentos</Button></details></section>}

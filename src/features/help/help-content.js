@@ -1,5 +1,5 @@
 // Fonte única da ajuda no app e do manual gerado. Revise junto com cada fluxo.
-export const HELP_REVIEWED_AT = '01/12/2026';
+export const HELP_REVIEWED_AT = '02/12/2026';
 export const HELP_INTERFACE_GUIDE = [
  ['Entrar na plataforma','Em Entrar na plataforma, escolha E-mail e senha ou PIN de acesso. Preencha E-mail corporativo e Senha e use Acessar central MARCELL. Em dispositivo pessoal, marque Manter conectado neste dispositivo para reabrir a ERP sem digitar a senha por até sete dias. Use Sair do sistema para encerrar o acesso. Para mudar a senha, selecione Alterar senha ao lado do rótulo Senha, preencha o e-mail, a senha atual e a nova senha duas vezes, depois selecione Salvar nova senha. Entre novamente com a nova senha. Se esqueceu a senha ou precisa pedir acesso, fale com o administrador da empresa. Para usar o PIN, informe E-mail ou nome completo e selecione Continuar com PIN. Use o teclado da tela. Com quatro ou cinco dígitos, selecione Confirmar acesso. Com seis, a verificação começa ao digitar o último dígito.'],
  ['Arquivos privados por empresa','Antes de abrir fotos ou anexos, confira Empresa no cabeçalho. O diário e o chat abrem o arquivo com o acesso do seu perfil, sem gravar um link público. A troca de empresa ou usuário retira a imagem anterior enquanto o novo acesso é conferido. Se aparecer imagem indisponível, confira a empresa e a obra e tente abrir novamente; peça ao administrador a conferência do vínculo se o problema continuar. O PDF do diário só é preparado depois de conferir o acesso às fotos. Links temporários podem expirar: abra o arquivo novamente pelo ERP. Abrir uma imagem não cria custo, pagamento ou lançamento no DRE.'],
@@ -378,6 +378,13 @@ Object.assign(HELP_GUIDES.find(item=>item.id==='obra_portal'),{
  result:'O cliente consulta somente a obra e as áreas liberadas, após entrar com o próprio login.',
  attention:'Resumo e documentos avulsos dependem da publicação da equipe. Diários, caixa, gastos, orçamento por etapa, contrato, compras e notas consultam os registros atuais após a liberação. As fotos vêm de diários concluídos; anexos fiscais vêm das notas vinculadas por ID ao pedido. Publicar não cria custo, previsão, estoque, pagamento ou lançamento no DRE. Visualizar legado e Revogar link anterior se referem ao link compartilhado antigo, que tem controles próprios. O domínio público depende da configuração posterior de DNS e hospedagem.'
 });
+
+HELP_GUIDES.push(guide('conc_inter','Conciliação · Consultar Inter',
+ 'Consultar o saldo disponível e os movimentos da conta do Banco Inter cadastrada na MRC.',
+ 'Selecione MRC e entre com uma conta de administrador ou financeiro sem restrição de obra. A conexão precisa estar configurada no servidor.',
+ 'Na Conciliação, abra Consultar Inter. A abertura pausa a automação da conciliação.|Escolha Início e Fim, com até 31 dias, e confirme em Consultar saldo e extrato.|Confira o final da conta, o saldo disponível no momento da consulta e os movimentos do período. A data e a descrição vêm do banco.',
+ 'A consulta mostra os dados do banco e serve para conferir recebimentos e pagamentos antes de decidir qualquer vínculo.',
+ 'O saldo disponível é o saldo atual do Inter. A consulta não importa extratos, não confirma vínculos e não altera o caixa ou o DRE. Use o fluxo de importação e conciliação existente apenas depois de conferir os documentos.'));
 
 HELP_GUIDES.push(guide('conc_vincular_ofx','Conciliação · Vincular extrato à conta',
  'Associar um extrato OFX ou QFX já importado à conta bancária da empresa.',

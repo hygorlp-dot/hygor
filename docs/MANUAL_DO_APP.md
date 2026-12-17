@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 01/12/2026.
+Revisão do conteúdo: 02/12/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -163,6 +163,7 @@ Conteúdo gerado de `src/features/help/help-content.js`, a mesma fonte da ajuda 
 - [Cliente · Consulta de transparência](#guia-cliente_transparencia)
 - [Cliente · Alterar senha e sair](#guia-cliente_conta)
 - [Administrador · Login e senha dos clientes](#guia-cliente_acessos)
+- [Conciliação · Consultar Inter](#guia-conc_inter)
 - [Conciliação · Vincular extrato à conta](#guia-conc_vincular_ofx)
 - [Conciliação · Reversão de importações bancárias](#guia-conc_reverter)
 - [Orçamento · Hierarquia de seis níveis](#guia-orc_estrutura)
@@ -4057,6 +4058,30 @@ O cliente entra pelo endereço do portal e consulta somente as obras vinculadas 
 ### O que merece atenção
 
 Não há envio automático de convite nem criação de usuário interno do ERP. O mesmo e-mail usa uma conta entre obras; redefinir a senha vale para todas elas e encerra as sessões. A senha do convite é transitória e é apagada da tela após copiar ou mudar a obra. Criar acesso não publica dados. Para liberar conteúdo, use Portal do cliente dentro da obra.
+
+<a id="guia-conc_inter"></a>
+
+## Conciliação · Consultar Inter
+
+Consultar o saldo disponível e os movimentos da conta do Banco Inter cadastrada na MRC.
+
+### Antes de começar
+
+Selecione MRC e entre com uma conta de administrador ou financeiro sem restrição de obra. A conexão precisa estar configurada no servidor.
+
+### Como fazer
+
+1. Na Conciliação, abra Consultar Inter. A abertura pausa a automação da conciliação.
+2. Escolha Início e Fim, com até 31 dias, e confirme em Consultar saldo e extrato.
+3. Confira o final da conta, o saldo disponível no momento da consulta e os movimentos do período. A data e a descrição vêm do banco.
+
+### Como conferir se deu certo
+
+A consulta mostra os dados do banco e serve para conferir recebimentos e pagamentos antes de decidir qualquer vínculo.
+
+### O que merece atenção
+
+O saldo disponível é o saldo atual do Inter. A consulta não importa extratos, não confirma vínculos e não altera o caixa ou o DRE. Use o fluxo de importação e conciliação existente apenas depois de conferir os documentos.
 
 <a id="guia-conc_vincular_ofx"></a>
 

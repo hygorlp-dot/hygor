@@ -66,6 +66,7 @@ import { authorizeSectionChanges, validateTechnicalRetentionPolicy, validateBank
 import { buildLegacyFinancialFacts } from "../server/financial-shadow.js";
 import { buildAccumulatedWorkCosts, buildRequestedDreProjectionRows, dreSourceRevision } from "../server/dre-projection.js";
 import { readAnnualLayout, saveAnnualLayout } from "../src/domains/dre/annual-statement.js";
+import { interMrcReadAction } from "../server/inter-mrc-read.js";
 import { applyReconciliationCommand, RECONCILIATION_COMMAND } from "../server/reconciliation-command.js";
 import { authorizeReconciliationCommand } from "../server/reconciliation-policy.js";
 import { executeReconciliationWithRetry } from "../server/reconciliation-execution.js";
@@ -1259,6 +1260,13 @@ async function handler(req, res) {
     ]);
     cronometro.marcar("leitura");
     let { payload: atual, updatedAt, rowVersions, rowVersionsPontoObra } = linha;
+    if(action==="inter-mrc-read"){
+      if(usaPin)return res.status(403).json({error:"Entre com sua conta para consultar o Inter."});
+      res.setHeader("Cache-Control","no-store");
+      const {status,...result}=await interMrcReadAction({companyId:currentCompany(),user:usuario,
+        accounts:atual.contasBancarias,body:req.body});
+      return res.status(status).json(result);
+    }
     if(atual?.rentalCompanyTransfer?.status==='active'&&!process.env.POSTGRES_URL_NON_POOLING&&['save','save-sections','operational-command','reconciliation-command'].includes(action))return res.status(503).json({error:'A integração de locações entre empresas exige persistência transacional.'});
     if(usaPin){
       limparFalhas(ip);
