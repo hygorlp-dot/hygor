@@ -41,6 +41,20 @@ describe("contrato de resposta do login", () => {
     expect(temSessao()).toBe(true);
   });
 
+  it("guarda a empresa descoberta na sessão e a usa nas chamadas após o login",async()=>{
+    const fetchMock=vi.fn(()=>response({companyId:"mrc",companyIsolationEnabled:true,
+      data:{obras:[]},usuario:{id:"engenharia"},accessToken:"token",refreshToken:"refresh"}));
+    vi.stubGlobal("fetch",fetchMock);
+    const {entrarComEmail,registrarPresenca}=await import("./api.js");
+    expect(await entrarComEmail("engenharia@example.test","senha-de-teste")).toMatchObject({
+      ok:true,usuario:{id:"engenharia",companyId:"mrc"},
+    });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({companyId:"arcd",discoverCompany:true});
+    expect(JSON.parse(sessionStorage.getItem("arcd_auth_session"))).toMatchObject({companyId:"mrc"});
+    await registrarPresenca("dashboard");
+    expect(JSON.parse(fetchMock.mock.calls.at(-1)[1].body)).toMatchObject({action:"heartbeat",companyId:"mrc"});
+  });
+
   it("restaura o acesso lembrado sem guardar credenciais no storage do navegador",async()=>{
     const fetchMock=vi.fn((_,options)=>{
       const {action}=JSON.parse(options.body);
