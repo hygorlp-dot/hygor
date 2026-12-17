@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 02/12/2026.
+Revisão do conteúdo: 03/12/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -4452,11 +4452,11 @@ O registro documental preserva a classificação, as baixas e o DRE.
 
 ### Entrar na plataforma
 
-Em Entrar na plataforma, escolha E-mail e senha ou PIN de acesso. Preencha E-mail corporativo e Senha e use Acessar central MARCELL. Em dispositivo pessoal, marque Manter conectado neste dispositivo para reabrir a ERP sem digitar a senha por até sete dias. Use Sair do sistema para encerrar o acesso. Para mudar a senha, selecione Alterar senha ao lado do rótulo Senha, preencha o e-mail, a senha atual e a nova senha duas vezes, depois selecione Salvar nova senha. Entre novamente com a nova senha. Se esqueceu a senha ou precisa pedir acesso, fale com o administrador da empresa. Para usar o PIN, informe E-mail ou nome completo e selecione Continuar com PIN. Use o teclado da tela. Com quatro ou cinco dígitos, selecione Confirmar acesso. Com seis, a verificação começa ao digitar o último dígito.
+Em Entrar na plataforma, escolha E-mail e senha ou PIN de acesso. Preencha E-mail corporativo e Senha e use Acessar central MARCELL. Em dispositivo pessoal, marque Manter conectado neste dispositivo para reabrir a ERP sem digitar a senha por até sete dias. Use Sair do sistema para encerrar o acesso. Para mudar a senha, selecione Alterar senha ao lado do rótulo Senha, preencha o e-mail, a senha atual e a nova senha duas vezes, depois selecione Salvar nova senha. Entre novamente com a nova senha. Se esqueceu a senha ou precisa pedir acesso, fale com o administrador da empresa. Para usar o PIN, informe E-mail ou nome completo e selecione Continuar com PIN. Use o teclado da tela. Com quatro ou cinco dígitos, selecione Confirmar acesso. Com seis, a verificação começa ao digitar o último dígito. Se o PIN estiver temporariamente indisponível, tente com e-mail e senha. Se sua conta não tiver vínculo com o ERP, peça ao administrador para conferir o cadastro.
 
 ### Arquivos privados por empresa
 
-Antes de abrir fotos ou anexos, confira Empresa no cabeçalho. O diário e o chat abrem o arquivo com o acesso do seu perfil, sem gravar um link público. A troca de empresa ou usuário retira a imagem anterior enquanto o novo acesso é conferido. Se aparecer imagem indisponível, confira a empresa e a obra e tente abrir novamente; peça ao administrador a conferência do vínculo se o problema continuar. O PDF do diário só é preparado depois de conferir o acesso às fotos. Links temporários podem expirar: abra o arquivo novamente pelo ERP. Abrir uma imagem não cria custo, pagamento ou lançamento no DRE.
+Antes de abrir fotos ou anexos, confira Empresa no cabeçalho. O diário e o chat abrem o arquivo com o acesso do seu perfil, sem gravar um link público. A troca de empresa ou usuário retira a imagem anterior enquanto o novo acesso é conferido. Se aparecer imagem indisponível, confira a empresa e a obra e tente abrir novamente; peça ao administrador a conferência do vínculo se o problema continuar. O PDF do diário só é preparado depois de conferir o acesso às fotos. Links temporários podem expirar: abra o arquivo novamente pelo ERP. Se um anexo for recusado, confira o formato do arquivo. Para Word ou Excel antigos (.doc ou .xls), salve uma cópia em .docx, .xlsx ou PDF e envie novamente. Abrir uma imagem não cria custo, pagamento ou lançamento no DRE.
 
 ### Responsável técnico por empresa
 

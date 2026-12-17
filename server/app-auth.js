@@ -4,6 +4,8 @@ import crypto from "node:crypto";
 import { compactProfiles, decodeAppData, encodeAppData } from "./data-codec.js";
 import { applyPersistentAuthRateLimit, hashAppPin, verifyAppPin } from "./app-auth-security.js";
 import { criarValidadorDeToken } from "./token-auth.js";
+import { findLinkedAppUser } from "./app-identity.js";
+import { assuntoLimitePinUsuario } from "./login-identity.js";
 import { resolveOperatorProfile } from "./operator-profile.js";
 
 const URL = process.env.SUPABASE_URL;
@@ -18,33 +20,15 @@ let validadorDeToken = null;
 const validarToken = accessToken => {
   validadorDeToken ??= criarValidadorDeToken(createClient(URL, SERVICE, {
     auth: { persistSession: false, autoRefreshToken: false },
-  }));
+  }), {expectedIssuer:URL.replace(/\/+$/, "") + "/auth/v1"});
   return validadorDeToken(accessToken);
-};
-
-const attempts = new Map();
-const WINDOW_MS = 5 * 60 * 1000;
-const MAX_FAILURES = 8;
-const attemptKey = ({ userId } = {}, scope = "api") => `${currentCompany()}:${scope}:${String(userId || "anonymous")}`;
-const blocked = key => {
-  const item=attempts.get(key);
-  if(!item)return false;
-  if(Date.now()-item.since>WINDOW_MS){attempts.delete(key);return false;}
-  return item.count>=MAX_FAILURES;
-};
-const failure = key => {
-  const item=attempts.get(key);
-  if(!item||Date.now()-item.since>WINDOW_MS)attempts.set(key,{count:1,since:Date.now()});
-  else item.count+=1;
 };
 
 // Autenticação comum às rotas auxiliares. Assim, consultas externas e IA
 // ficam disponíveis para todo operador autenticado, sem transformar a função
 // serverless em um endpoint público que possa consumir a cota da empresa.
-export const authenticateAppContext = async ({ userId, pin, accessToken, operatorProfile } = {}, {scope="api"} = {}) => {
+export const authenticateAppContext = async ({ userId, pin, accessToken, operatorProfile } = {}) => {
   if (!URL || !SERVICE) return null;
-  const key=attemptKey({userId},scope);
-  if(!accessToken&&blocked(key))return null;
   const db = createClient(URL, SERVICE, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -52,10 +36,11 @@ export const authenticateAppContext = async ({ userId, pin, accessToken, operato
   // cliente (achado de 24/08/2026, ver docs/BLUEPRINT_CONCORRENCIA_TRAVA.md),
   // afetando .from()/.rpc() posteriores. Por isso a validação do token usa um
   // cliente à parte (validarToken), nunca `db`.
-  const centralSubject=`pin:${String(userId||"anonymous")}`;
-  if(!accessToken){
-    const central=await applyPersistentAuthRateLimit(db,{company:currentCompany(),subject:centralSubject,action:"status"});
-    if(central?.blocked)return null;
+  const centralSubject = assuntoLimitePinUsuario(userId);
+  if (!accessToken) {
+    if (typeof userId !== "string" || !userId || typeof pin !== "string" || !pin) return null;
+    const central = await applyPersistentAuthRateLimit(db, {company:currentCompany(),subject:centralSubject,action:"status"});
+    if (!central || central.blocked) return null;
   }
   const {data:profileRow,error:profileError}=await db.from("company_app_data")
     .select("value")
@@ -87,35 +72,20 @@ export const authenticateAppContext = async ({ userId, pin, accessToken, operato
     }
   }
   const contextFor=user=>{
-    const actor=resolveOperatorProfile(user,operatorProfile);
+    const actor=user&&resolveOperatorProfile(user,operatorProfile);
     return actor?{user:actor,payload}:null;
   };
   if (accessToken) {
     const { data: auth, error: authError } = await validarToken(accessToken);
-    if (!authError && auth?.user) {
-      const email = String(auth.user.email || "").toLowerCase();
-      // Achado de 24/08/2026 (ver docs/BLUEPRINT_CONCORRENCIA_TRAVA.md):
-      // sem o `email &&`, uma sessão Supabase Auth sem e-mail (comum para
-      // contas que só usam PIN) casava por acidente com o PRIMEIRO usuário
-      // do ArcD cujo campo email também está vazio - "" === "" sempre
-      // verdadeiro, resolvendo a pessoa errada em vez de falhar a
-      // autenticação por e-mail (o authUserId continua funcionando
-      // normalmente; só o fallback por e-mail tinha esse buraco).
-      const linked = (payload?.usuarios || []).find(u =>
-        u.active !== false &&
-        (u.authUserId === auth.user.id || (email && String(u.email || "").toLowerCase() === email)));
-      if (linked){attempts.delete(key);return contextFor(linked);}
-    }
+    return !authError ? contextFor(findLinkedAppUser(payload, auth?.user)) : null;
   }
 
   const user = (payload?.usuarios || []).find(u => u.id === userId && u.active !== false);
   const verification=user&&pin?verifyAppPin(pin,user.pin):{ok:false,needsUpgrade:false};
   if (!verification.ok){
-    failure(key);
     await applyPersistentAuthRateLimit(db,{company:currentCompany(),subject:centralSubject,action:"failure"});
     return null;
   }
-  attempts.delete(key);
   await applyPersistentAuthRateLimit(db,{company:currentCompany(),subject:centralSubject,action:"success"});
   if(verification.needsUpgrade){
     const upgradedPin=hashAppPin(pin);

@@ -61,6 +61,13 @@ describe("validação do token de sessão", () => {
     expect(db.auth.getUser).toHaveBeenCalledTimes(1);
   });
 
+  it("valida no servidor quando o emissor local não é o configurado", async () => {
+    const db = fakeAuth();
+    const validar = criarValidadorDeToken(db, {local:()=>true, expectedIssuer:"https://erp-auth.example.test/auth/v1"});
+    expect((await validar("jwt")).data.user).toEqual(usuarioDoServidor);
+    expect(db.auth.getUser).toHaveBeenCalledTimes(1);
+  });
+
   it("um getUser com erro (token inválido) é repassado como está", async () => {
     const erro = { message: "invalid JWT" };
     const db = fakeAuth({ claims: vi.fn(async () => ({ data: null, error: erro })), getUser: vi.fn(async () => ({ data: { user: null }, error: erro })) });

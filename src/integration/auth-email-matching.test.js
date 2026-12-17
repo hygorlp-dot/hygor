@@ -98,11 +98,11 @@ describe("authenticateAppContext · correspondência por accessToken",()=>{
     expect(result?.user?.id).toBe("user-com-authid");
   });
 
-  it("continua casando corretamente por e-mail quando ele existe de verdade",async()=>{
+  it("exige vínculo administrativo mesmo quando o e-mail coincide",async()=>{
     fakeDb.auth.getUser.mockResolvedValueOnce({
       data:{user:{id:"auth-qualquer",email:"pessoa@arcd.com"}},error:null,
     });
     const result=await authenticateAppContext({accessToken:"token-email"});
-    expect(result?.user?.id).toBe("user-com-email");
+    expect(result).toBeNull();
   });
 });

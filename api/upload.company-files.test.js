@@ -1,6 +1,6 @@
 // @vitest-environment node
 import {beforeAll,afterAll,beforeEach,it,expect,vi} from 'vitest';
-const state=vi.hoisted(()=>({company:'arcd',context:null,storage:{from:vi.fn()}}));
+const state=vi.hoisted(()=>({company:'arcd',context:null,storage:{from:vi.fn(),getBucket:vi.fn(async()=>({data:{public:false}}))}}));
 vi.mock('../server/company-context.js',()=>({currentCompany:()=>state.company,isolationEnabled:()=>true,withCompanyContext:handler=>handler}));
 vi.mock('../server/app-auth.js',()=>({authenticateAppContext:vi.fn(async()=>state.context)}));
 vi.mock('@supabase/supabase-js',()=>({createClient:()=>({storage:state.storage,from:()=>{const query={select:()=>query,eq:()=>query,maybeSingle:async()=>({data:{value:{obras:state.context?.payload?.obras||[]}}})};return query;}})}));
@@ -21,6 +21,6 @@ it('aplica escopo e retorna link temporário sem cache',async()=>{
 });
 it('novo upload isolado devolve referência estável e não um link público ou assinado persistido',async()=>{
  const upload=vi.fn(async()=>({})),getPublicUrl=vi.fn();state.storage.from.mockReturnValue({upload,getPublicUrl});
- const r=await request({dataUrl:'data:image/jpeg;base64,aW1hZ2U=',obraId:'work-a',ext:'jpg'});
+ const r=await request({dataUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aMFsAAAAASUVORK5CYII=',obraId:'work-a',ext:'jpg'});
  expect(r.code).toBe(200);expect(r.body.url).toMatch(/^company-file:\/\/arcd\/work-a\/\d{4}\//);expect(state.storage.from).toHaveBeenCalledWith('company-files-private');expect(getPublicUrl).not.toHaveBeenCalled();expect(upload).toHaveBeenCalledTimes(1);
 });

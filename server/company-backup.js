@@ -1,14 +1,20 @@
+import { comSql } from "./pg-conexao.js";
 import { backupKeyFromEnv, createBackupBundle, verifyBackupBundle } from "./backup.js";
 import { currentCompany, isolationEnabled } from "./company-context.js";
 import { getOrCreateFolder, graph, refresh, rootItem } from "./microsoft/graph.js";
 
-export function createCompanyBackup(db) {
+export async function readCompanyBackupRows(companyId, query = comSql) {
+  if (!process.env.POSTGRES_URL_NON_POOLING) throw Object.assign(new Error('Conexão do backup não configurada.'), { status:503 });
+  return query(sql => sql`
+    select key, value, updated_at::text as updated_at
+    from public.company_app_data
+    where company_id = ${companyId} and key <> 'onedrive_auth_v1'
+    order by key
+  `);
+}
+
+export function createCompanyBackup() {
   const backupFolder=()=>`00 - Backups ${isolationEnabled()?currentCompany().toUpperCase():'ARCD'}`;
-  const listarLinhasBackup=async()=>{
-    const rows=[];let from=0;
-    while(true){const {data,error}=await db.from("company_app_data").select("key,value,updated_at").eq("company_id",currentCompany()).range(from,from+999);if(error)throw error;rows.push(...(data||[]));if((data||[]).length<1000)break;from+=1000;}
-    return rows.filter(row=>row.key!=="onedrive_auth_v1");
-  };
   const pastaBackup=async token=>{const root=await rootItem(token),driveId=root.parentReference.driveId;return{driveId,folder:await getOrCreateFolder(token,driveId,root.id,backupFolder())};};
   const enviarBufferBackup=async(token,driveId,parentId,name,buffer,contentType)=>{
     const session=await (await graph(token,`/drives/${driveId}/items/${parentId}:/${encodeURIComponent(name)}:/createUploadSession`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({item:{"@microsoft.graph.conflictBehavior":"fail",name}})})).json();
@@ -16,8 +22,9 @@ export function createCompanyBackup(db) {
     for(let start=0;start<buffer.length;start+=chunkSize){const end=Math.min(buffer.length,start+chunkSize)-1;const r=await fetch(session.uploadUrl,{method:"PUT",headers:{"Content-Length":String(end-start+1),"Content-Range":`bytes ${start}-${end}/${buffer.length}`,"Content-Type":contentType},body:buffer.subarray(start,end+1)});if(!r.ok&&r.status!==202)throw new Error(`Falha ao enviar backup ao OneDrive (${r.status}).`);}
   };
   const criarBackupOneDrive=async(req,actor)=>{
+    const rows=await readCompanyBackupRows(currentCompany());
     const key=backupKeyFromEnv(process.env.BACKUP_ENCRYPTION_KEY),{accessToken}=await refresh(req),{driveId,folder}=await pastaBackup(accessToken),now=new Date().toISOString(),name=`${currentCompany()}-${now.replace(/[:.]/g,"-")}.arcdbackup`;
-    const bundle=createBackupBundle({companyId:currentCompany(),rows:await listarLinhasBackup(),now,key});const manifest={...bundle.manifest,actor,encryptedFile:name,bytes:bundle.body.length,excludedKeys:["onedrive_auth_v1"]};
+    const bundle=createBackupBundle({companyId:currentCompany(),rows,now,key});const manifest={...bundle.manifest,actor,encryptedFile:name,bytes:bundle.body.length,excludedKeys:["onedrive_auth_v1"]};
     await enviarBufferBackup(accessToken,driveId,folder.id,name,bundle.body,"application/octet-stream");
     await enviarBufferBackup(accessToken,driveId,folder.id,`${name}.manifest.json`,Buffer.from(JSON.stringify(manifest,null,2)),"application/json");
     return{ok:true,name,recordCount:manifest.recordCount,sha256:manifest.sha256,bytes:manifest.bytes,createdAt:now};

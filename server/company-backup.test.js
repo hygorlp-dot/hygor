@@ -1,7 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { createCompanyBackup } from "./company-backup.js";
+import { comSql } from "./pg-conexao.js";
 import { runWithCompany } from "./company-context.js";
 import { getOrCreateFolder, graph, refresh, rootItem } from "./microsoft/graph.js";
+
+vi.mock("./pg-conexao.js", () => ({ comSql: vi.fn() }));
 
 vi.mock("./microsoft/graph.js", () => ({
   getOrCreateFolder: vi.fn(),
@@ -18,6 +21,7 @@ afterEach(() => {
 
 it("cria e verifica o backup da empresa no OneDrive simulado sem incluir a credencial de integração", async () => {
   vi.stubEnv("COMPANY_ISOLATION_ENABLED", "true");
+  vi.stubEnv("POSTGRES_URL_NON_POOLING", "synthetic-only");
   vi.stubEnv("BACKUP_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
   vi.mocked(refresh).mockResolvedValue({accessToken: "synthetic-token"});
   vi.mocked(rootItem).mockResolvedValue({id: "root", parentReference: {driveId: "drive"}});
@@ -41,13 +45,9 @@ it("cria e verifica o backup da empresa no OneDrive simulado sem incluir a crede
     return {ok: true};
   }));
 
-  const range = vi.fn(async () => ({error: null, data: [
-    {key: "core", value: {example: true}},
-    {key: "onedrive_auth_v1", value: {example: "excluded"}},
-  ]}));
-  const eq = vi.fn(() => ({range}));
-  const db = {from: vi.fn(() => ({select: () => ({eq})}))};
-  const backup = createCompanyBackup(db);
+  const sql = vi.fn(async () => [{key:"core",value:{example:true},updated_at:"2026-12-03 12:00:00+00"}]);
+  vi.mocked(comSql).mockImplementation(callback=>callback(sql));
+  const backup = createCompanyBackup();
   await runWithCompany("mrc", async () => {
     expect(backup.backupFolder()).toBe("00 - Backups MRC");
     const created = await backup.criarBackupOneDrive({}, "qa");
@@ -58,6 +58,8 @@ it("cria e verifica o backup da empresa no OneDrive simulado sem incluir a crede
       ok: true, name: created.name, recordCount: 1, sha256: created.sha256,
     });
   });
-  expect(eq).toHaveBeenCalledWith("company_id", "mrc");
-  expect(range).toHaveBeenCalledWith(0, 999);
+  expect(sql).toHaveBeenCalledTimes(1);
+  const [clause,company]=sql.mock.calls[0];
+  expect(company).toBe("mrc");
+  expect(clause.join("?")).toMatch(/company_id = \? and key <> .onedrive_auth_v1./);
 });

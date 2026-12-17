@@ -16,7 +16,7 @@
 // Só um sucesso local encerra a validação; qualquer outra coisa (erro, falha ao
 // buscar o JWKS, token inválido) cai no getUser, que continua sendo a
 // autoridade. Devolve o mesmo formato do getUser: { data:{ user }, error }.
-export const criarValidadorDeToken = (authDb, { local = () => process.env.AUTH_LOCAL_JWT === "1" } = {}) =>
+export const criarValidadorDeToken = (authDb, { local = () => process.env.AUTH_LOCAL_JWT === "1", expectedIssuer } = {}) =>
   async accessToken => {
     if (!accessToken) return { data: null, error: null };
     if (local() && typeof authDb?.auth?.getClaims === "function") {
@@ -24,7 +24,7 @@ export const criarValidadorDeToken = (authDb, { local = () => process.env.AUTH_L
         const { data, error } = await authDb.auth.getClaims(accessToken);
         const claims = data?.claims;
         // Só token de usuário: o da chave anon/service não tem `sub` nem role "authenticated".
-        if (!error && claims?.sub && claims.role === "authenticated") {
+        if (!error && claims?.sub && claims.role === "authenticated" && (!expectedIssuer || claims.iss === expectedIssuer)) {
           return { data: { user: { id: claims.sub, email: claims.email || "" } }, error: null };
         }
       } catch { /* cai na validação pelo servidor de autenticação */ }

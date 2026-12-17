@@ -1,4 +1,5 @@
-import {isPatrimonyDocumentMime} from "../src/domains/patrimonio/document-policy.js";
+import {acceptsUploadType} from "./upload-content.js";
+import {podeAcessarAba} from "../src/domains/administracao/abas-acesso.js";
 import {canWriteWorkFiles} from './work-file-permissions.js';
 
 export const UPLOAD_DESTINATION = Object.freeze({
@@ -7,16 +8,6 @@ export const UPLOAD_DESTINATION = Object.freeze({
   PATRIMONIO: "patrimonio",
 });
 
-const CHAT_MIME_ALLOWLIST = Object.freeze([
-  "image/",
-  "audio/",
-  "application/pdf",
-  "text/plain",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument",
-  "application/vnd.ms-excel",
-]);
-
 export const uploadDestination = folder => {
   if(folder===UPLOAD_DESTINATION.CHAT)return UPLOAD_DESTINATION.CHAT;
   if(folder===UPLOAD_DESTINATION.PATRIMONIO)return UPLOAD_DESTINATION.PATRIMONIO;
@@ -24,9 +15,9 @@ export const uploadDestination = folder => {
 };
 
 export function canUploadToDestination(user, { obraId, folder } = {}) {
-  if (!user) return false;
+  if (!user || user.active === false) return false;
   const destination=uploadDestination(folder);
-  if (destination === UPLOAD_DESTINATION.CHAT) return true;
+  if (destination === UPLOAD_DESTINATION.CHAT) return podeAcessarAba(user, "chat");
   if (destination === UPLOAD_DESTINATION.PATRIMONIO) {
     return ["admin","financeiro","compras"].includes(user.role) && (user.role==="admin" || !user.obraId);
   }
@@ -35,17 +26,7 @@ export function canUploadToDestination(user, { obraId, folder } = {}) {
   return String(obraId || "") === String(user.obraId);
 }
 
-export function isAcceptedUploadMime(mime, folder) {
-  const value = String(mime || "").toLowerCase();
-  const destination=uploadDestination(folder);
-  if (destination === UPLOAD_DESTINATION.CHAT) {
-    return CHAT_MIME_ALLOWLIST.some(prefix => value.startsWith(prefix));
-  }
-  if (destination === UPLOAD_DESTINATION.PATRIMONIO) {
-    return isPatrimonyDocumentMime(value);
-  }
-  return value.startsWith("image/");
-}
+export const isAcceptedUploadMime = (mime, folder) => acceptsUploadType(String(mime || "").toLowerCase(), uploadDestination(folder));
 
 export function uploadStoragePrefix({ obraId, folder } = {}) {
   const destination=uploadDestination(folder);

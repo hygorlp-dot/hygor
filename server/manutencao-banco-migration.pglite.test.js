@@ -106,7 +106,7 @@ describe("020 - índice duplicado de financial_events", () => {
   });
 
   it("o prebuild aplica a manutenção antes da 019", () => {
-    const passos = PACOTE.scripts.prebuild.split("&&").map(s => s.trim());
+    const passos = PACOTE.scripts["release:migrate:steps"].split("&&").map(s => s.trim());
     expect(passos.indexOf("npm run manutencao-banco:migrate")).toBeGreaterThan(passos.indexOf("npm run financial:migrate-shadow"));
     expect(passos.at(-1)).toBe("npm run acesso-publico:migrate");
   });

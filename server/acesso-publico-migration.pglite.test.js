@@ -101,6 +101,6 @@ describe("migration 019 - fecha o schema public", () => {
   });
 
   it("o prebuild de produção aplica a 019 por último", () => {
-    expect(PACOTE.scripts.prebuild.trim().endsWith("npm run acesso-publico:migrate")).toBe(true);
+    expect(PACOTE.scripts["release:migrate:steps"].trim().endsWith("npm run acesso-publico:migrate")).toBe(true);
   });
 });

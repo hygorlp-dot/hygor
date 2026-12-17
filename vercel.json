@@ -34,7 +34,7 @@
       "codex/remover-capa-release-20261126": false
     }
   },
-  "buildCommand": "node scripts/audit-import-cycles.mjs && npx vite build && node scripts/bundle-metrics.mjs && node scripts/apply-legacy-save-receipts.mjs && npm run acesso-publico:migrate",
+  "buildCommand": "node scripts/audit-import-cycles.mjs && npx vite build && node scripts/bundle-metrics.mjs",
   "outputDirectory": "dist",
   "framework": "vite",
   "ignoreCommand": "node scripts/vercel-ignore-build.mjs",

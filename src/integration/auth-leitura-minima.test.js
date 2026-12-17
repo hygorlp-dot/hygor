@@ -52,7 +52,7 @@ const bancoFalso = vi.hoisted(() => ({
       : { data: null, error: { message: "invalid" } }),
   },
   from: vi.fn(() => queryFor()),
-  rpc: vi.fn(async () => ({ data: null, error: null })),
+  rpc: vi.fn(async () => ({ data: [], error: null })),
 }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => bancoFalso }));
 
@@ -110,6 +110,13 @@ describe("/api/data · autenticação lê só a linha core", () => {
       const resposta = await chamar({ action: "load", accessToken: "token-valido" });
       expect(resposta.status).toBe(401);
     } finally { estado.usuarioDoToken = "auth-admin"; estado.emailDoToken = "admin@arcd.test"; }
+  });
+
+  it("suspende o PIN se a proteção central não responder, sem ler dados da empresa", async () => {
+    bancoFalso.rpc.mockResolvedValueOnce({data:null,error:{message:"indisponível"}});
+    const result=await chamar({action:"load",userId:"admin-a",pin:"0000"});
+    expect(result.status).toBe(503);
+    expect(estado.consultas).toEqual({nucleo:0,separadas:0,pontoObra:0});
   });
 
   it("sessão válida lê a core uma única vez e completa com as linhas auxiliares", async () => {

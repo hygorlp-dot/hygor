@@ -99,3 +99,7 @@ preexistente não pode ser escondida ou atribuída automaticamente a esta mudan�
 investigue sem descartar alterações locais. Nenhum comando isolado comprova o
 funcionamento integral do ERP. Use [o roteiro de retomada](RETOMADA-DE-TAREFAS.md)
 quando houver trabalho pendente.
+
+## Liberação com banco
+
+O build apenas compila e verifica artefatos. Se houver migrações aprovadas para o release, execute-as antes da publicação pelo comando npm run release:migrate -- --projeto <referência>, com SUPABASE_URL e POSTGRES_URL_NON_POOLING do mesmo projeto. O fechamento de grants roda por último. Verifique o backup, a ordem e as permissões; não execute a etapa interna release:migrate:steps diretamente. Para esta correção, homologue também os vínculos de autenticação legados, o bucket privado e o acesso a anexos por empresa e obra.

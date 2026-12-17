@@ -1,3 +1,4 @@
+import { findLinkedAppUser } from "../server/app-identity.js";
 import {handleMovementDocumentFile,verifyMovementFileProof} from '../server/reconciliation-document-files.js';
 import { authorizeFinancialCommand, authorizeOperationalCommand } from "../server/command-role-policy.js";
 import { resolveOperatorProfile } from "../server/operator-profile.js";
@@ -215,10 +216,10 @@ const db = URL&&SERVICE ? createClient(URL, SERVICE, {
 const authDb = URL&&SERVICE ? createClient(URL, SERVICE, {
   auth: { persistSession: false, autoRefreshToken: false },
 }) : null;
-const validarToken = criarValidadorDeToken(authDb);
+const validarToken = criarValidadorDeToken(authDb, {expectedIssuer:URL?.replace(/\/+$/, "") + "/auth/v1"});
 const rememberedLoginKey = createRememberedLoginKey(SERVICE);
 
-const { backupFolder, criarBackupOneDrive, verificarBackupOneDrive } = createCompanyBackup(db);
+const { backupFolder, criarBackupOneDrive, verificarBackupOneDrive } = createCompanyBackup();
 
 // O ponto arquivado sai do dataset principal, mas seu custo não pode sair do
 // DRE. O resumo abaixo é compacto: conserva competência/obra/custo e, para
@@ -971,13 +972,6 @@ const conferirPin = (payload, userId, pin) => {
   return {usuario:verification.ok?u:null,upgradeHash:verification.needsUpgrade?hashAppPin(pin):""};
 };
 
-const encontrarUsuarioAuth = (payload, authUser) => {
-  if (!authUser) return null;
-  const email = String(authUser.email || "").trim().toLowerCase();
-  return (payload?.usuarios || []).find(u => u.active !== false &&
-    (u.authUserId === authUser.id || (email && String(u.email || "").trim().toLowerCase() === email))) || null;
-};
-
 const igual = (a,b) => JSON.stringify(a) === JSON.stringify(b);
 
 async function handler(req, res) {
@@ -1143,7 +1137,7 @@ async function handler(req, res) {
       // signInWithPassword já devolve um usuário autenticado pelo Supabase.
       // Consultá-lo novamente com getUser adicionava uma viagem de rede inteira
       // ao login sem aumentar a segurança desta mesma requisição.
-      const usuario=encontrarUsuarioAuth(p,auth.user||auth.session.user);
+      const usuario=findLinkedAppUser(p,auth.user||auth.session.user);
       if(!usuario)return res.status(403).json({error:"Conta sem vínculo com um operador ativo do ArcD."});
       limparFalhas(authSubject);
       await rateLimitCentral(authSubject,"success");
@@ -1171,7 +1165,7 @@ async function handler(req, res) {
       if(error||!auth?.session)return res.status(401).json({error:"Sessão expirada."});
       if(saved){
         const {payload:p}=await lerLinha();
-        const usuario=encontrarUsuarioAuth(p,auth.user||auth.session.user);
+        const usuario=findLinkedAppUser(p,auth.user||auth.session.user);
         if(!usuario)return res.status(403).json({error:"Sessão sem vínculo com um operador ativo."});
         if(!writeRememberedLogin(res,rememberedLoginKey,auth.session.refresh_token,Date.now(),saved.until))return res.status(401).json({error:"Sessão expirada."});
         return res.status(200).json({accessToken:auth.session.access_token,userId:usuario.id});
@@ -1253,6 +1247,7 @@ async function handler(req, res) {
     const usaPin=!accessToken;
     if(usaPin){
       const limiteCentral=await rateLimitCentral(ip,"status");
+      if(!limiteCentral)return res.status(503).json({error:"Acesso por PIN temporariamente indisponível. Use e-mail e senha ou tente novamente."});
       if (limiteCentral?.blocked||bloqueado(ip)) {
         return res.status(429).json({ error: "Muitas tentativas. Aguarde 5 minutos." });
       }
@@ -1274,11 +1269,12 @@ async function handler(req, res) {
       : "";
     if(usaPin){
       const limite=await rateLimitCentral(limiteUsuario,"status");
+      if(!limite)return res.status(503).json({error:"Acesso por PIN temporariamente indisponível. Use e-mail e senha ou tente novamente."});
       if(limite?.blocked||bloqueado(limiteUsuario))return res.status(429).json({error:"Muitas tentativas. Aguarde 5 minutos."});
     }
     cronometro.marcar("auth");
     const pinAuth=usaPin?conferirPin(nucleo.payload,pinUserId,pin):{usuario:null,upgradeHash:""};
-    const authenticatedUser = (!tokenAuth.error&&tokenAuth.data?.user?encontrarUsuarioAuth(nucleo.payload,tokenAuth.data.user):null) || pinAuth.usuario;
+    const authenticatedUser = (!tokenAuth.error&&tokenAuth.data?.user?findLinkedAppUser(nucleo.payload,tokenAuth.data.user):null) || pinAuth.usuario;
 
     if (!authenticatedUser) {
       if(usaPin){
