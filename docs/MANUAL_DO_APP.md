@@ -3971,7 +3971,7 @@ Confira a obra selecionada e a data do resumo.
 ### Como fazer
 
 1. Confira primeiro Avanço físico, fase, previsão de término e a data de atualização. Sem informação, o avanço não aparece como zero. Estimativa pelo cronograma é identificada e pode ser diferente de uma medição confirmada. A fase vem do vínculo com o cadastro de fases da obra. Se ela não estiver informada, solicite a conferência à equipe. Use Ver diário e fotos para abrir os registros diários.
-2. Depois leia Contrato e quinzena, o Percentual acumulado do contrato, seu valor correspondente e a parcela emitida ainda a pagar. Use Ver contrato e recebimentos junto à cobrança para consultar suas medições e recebimentos. Confira também Mão de obra até a data indicada.
+2. Depois leia Contrato e quinzena, o Percentual acumulado do contrato, seu valor correspondente e a parcela emitida ainda a pagar. Se o vencimento já passou na data da posição, o cartão mostra Quinzena vencida e Vencida há, com o número de dias. Use Ver contrato e recebimentos junto à cobrança para consultar suas medições e recebimentos. Confira também Mão de obra até a data indicada.
 3. As abas estão agrupadas em Evolução da obra e Custos e compras. Escolha a área desejada. No celular, use Abas do portal do cliente.
 4. Use Atualizar consulta para buscar os dados atuais. Use Ajuda para consultar as orientações sem sair da tela.
 
@@ -4069,7 +4069,7 @@ Confira a obra. Este extrato é do caixa da obra, separado das contas bancárias
 ### Como fazer
 
 1. Abra Caixa da obra.
-2. No resumo compacto, leia Saldo atual e os totais de Entradas e Saídas lado a lado. No Extrato da obra, cada linha mostra data, lançamento, tipo e valor, saldo após o movimento e nota fiscal quando vinculada.
+2. No resumo compacto, leia Saldo atual e os totais de Entradas e Saídas lado a lado. No Extrato da obra, cada linha mostra data, lançamento, valor com sinal e tipo escrito (Entrada ou Saída), saldo após o movimento e nota fiscal quando vinculada. No celular, o valor fica ao lado do nome do lançamento e a nota fiscal aparece abaixo da data.
 3. Escolha Tipo de movimentação para mostrar Entradas e saídas, Somente entradas ou Somente saídas. Abra Filtros para preencher Data inicial do extrato, Data final do extrato ou Buscar no extrato. A busca encontra a descrição, a categoria e o número da nota.
 4. Use Abrir nota fiscal no lançamento para consultar o original liberado. Quando há mais de uma nota no pedido sem vínculo individual, peça à equipe a conferência do pagamento.
 5. Use Limpar filtros do extrato para voltar ao conjunto completo. Use Atualizar consulta no cabeçalho para buscar dados atuais. Ajuda mantém o recorte aberto.
@@ -4225,7 +4225,7 @@ Confira a obra e as condições do contrato.
 ### Como fazer
 
 1. No Início, use Ver contrato e recebimentos junto à cobrança, ou escolha Financeiro em Documentos, contrato e conta.
-2. Na tela Contrato e recebimentos, confira Percentual acumulado do contrato e Valor correspondente. Em Quinzena a pagar, confira valor emitido, recebido e vencimento. Compare depois o resumo contratual e as medições.
+2. Na tela Contrato e recebimentos, confira Percentual acumulado do contrato e Valor correspondente. Em Quinzena a pagar, confira valor emitido, recebido e vencimento. Depois do vencimento, o cartão passa a Quinzena vencida e mostra Vencida há com os dias de atraso; em Medições publicadas, a medição ainda não recebida também mostra Vencida há. Compare depois o resumo contratual e as medições.
 3. Leia as medições e os recebimentos publicados. Data do recebimento indica quando o valor foi recebido, não o vencimento da parcela. Contrato por valor e Medição por valor, sem percentual informado explicam a ausência do percentual. Parcela sem vencimento permanece no saldo, com data A confirmar; um recebimento excedente de outra parcela não quita esse saldo automaticamente. Recebido e Em aberto são os mesmos do painel da obra no ERP: contam as baixas das medições e os pagamentos avulsos vinculados à parcela, como PIX ou transferência. Aportes no caixa da obra aparecem em Caixa da obra, não como pagamento do contrato. O período aparece por mês e ano em português e os percentuais têm até duas casas decimais; os valores de origem permanecem os mesmos. Percentual contratual informado é o percentual da medição de cobrança, distinto do avanço físico.
 4. Confira Período do arquivo. O PDF considera o mês atual até a data do download. O nome do arquivo indica esse mês.
 5. Na seção Prestação de contas em PDF, use Baixar prestação de contas para receber o PDF do mês consultado. Em Financeiro, o relatório usa o mês atual. O documento separa gastos registrados, pagamentos, reservas, administração, cobranças emitidas, extrato e notas fiscais liberadas.
