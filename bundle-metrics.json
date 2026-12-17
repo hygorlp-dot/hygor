@@ -1,24 +1,24 @@
 {
-  "generatedAt": "2026-11-15T13:38:59.183Z",
+  "generatedAt": "2026-11-15T20:37:37.841Z",
   "totals": {
-    "bytes": 6814803,
-    "gzipBytes": 1897414
+    "bytes": 6831649,
+    "gzipBytes": 1901494
   },
   "assets": [
     {
-      "name": "LegacyApp-DXVHgIa5.js",
-      "bytes": 1200843,
+      "name": "LegacyApp-Pg3f4hD8.js",
+      "bytes": 1200837,
       "gzipBytes": 313552
     },
     {
-      "name": "fi-DFCPV9yO.js",
-      "bytes": 627828,
-      "gzipBytes": 208149
+      "name": "fi-CdzyoCcI.js",
+      "bytes": 628867,
+      "gzipBytes": 208513
     },
     {
-      "name": "Dr6261jW.js",
-      "bytes": 404660,
-      "gzipBytes": 127903
+      "name": "BrebSd8b.js",
+      "bytes": 404698,
+      "gzipBytes": 127972
     },
     {
       "name": "InBy1Pvp.js",
@@ -26,9 +26,9 @@
       "gzipBytes": 114248
     },
     {
-      "name": "jGudnIHN.js",
-      "bytes": 421948,
-      "gzipBytes": 108167
+      "name": "kkOuo7lO.js",
+      "bytes": 421935,
+      "gzipBytes": 108137
     },
     {
       "name": "charts-DCLCZiOm.js",
@@ -36,9 +36,9 @@
       "gzipBytes": 104780
     },
     {
-      "name": "D7T1SXOG.css",
-      "bytes": 666833,
-      "gzipBytes": 101696
+      "name": "DYq9wcH-.css",
+      "bytes": 668632,
+      "gzipBytes": 101984
     },
     {
       "name": "spreadsheet-tools-Da6nbSAe.js",
@@ -51,139 +51,139 @@
       "gzipBytes": 95871
     },
     {
-      "name": "DjApwGQf.js",
-      "bytes": 285487,
-      "gzipBytes": 69108
+      "name": "DeQFG486.js",
+      "bytes": 285516,
+      "gzipBytes": 69103
     },
     {
-      "name": "DwJFXoos.js",
-      "bytes": 168703,
-      "gzipBytes": 42867
+      "name": "C9oASMpS.js",
+      "bytes": 168725,
+      "gzipBytes": 42866
     },
     {
-      "name": "DPB4xtPP.js",
-      "bytes": 136624,
-      "gzipBytes": 41781
+      "name": "Dr080xNl.js",
+      "bytes": 140147,
+      "gzipBytes": 42671
     },
     {
-      "name": "DqjojEn2.js",
-      "bytes": 140719,
-      "gzipBytes": 41594
+      "name": "DrA7oH8N.js",
+      "bytes": 140708,
+      "gzipBytes": 41590
     },
     {
-      "name": "DDR9AtC9.js",
+      "name": "C49SONZM.js",
       "bytes": 142437,
-      "gzipBytes": 34083
+      "gzipBytes": 34088
     },
     {
-      "name": "DR9rW7Nu.js",
-      "bytes": 114392,
-      "gzipBytes": 33941
+      "name": "COYEGRNC.js",
+      "bytes": 114379,
+      "gzipBytes": 33943
     },
     {
-      "name": "2Vsot6Pf.js",
-      "bytes": 128089,
-      "gzipBytes": 32404
+      "name": "XjmgmQU_.js",
+      "bytes": 128082,
+      "gzipBytes": 32400
     },
     {
-      "name": "Ci3ZJNgG.js",
-      "bytes": 96540,
-      "gzipBytes": 27633
+      "name": "4S3ZX-iU.js",
+      "bytes": 96544,
+      "gzipBytes": 27616
     },
     {
-      "name": "CQ43-xB3.js",
-      "bytes": 114061,
-      "gzipBytes": 27134
+      "name": "DMh-TqgM.js",
+      "bytes": 114060,
+      "gzipBytes": 27132
     },
     {
-      "name": "CVXq5iW_.js",
+      "name": "B4e-9Dxw.js",
       "bytes": 95755,
-      "gzipBytes": 22407
+      "gzipBytes": 22406
     },
     {
-      "name": "DXZF9x22.js",
+      "name": "C_gXrhIZ.js",
       "bytes": 69722,
-      "gzipBytes": 20021
+      "gzipBytes": 20010
     },
     {
-      "name": "CMcTXgdl.js",
-      "bytes": 69854,
-      "gzipBytes": 19053
+      "name": "DonglWxj.js",
+      "bytes": 69849,
+      "gzipBytes": 19033
     },
     {
-      "name": "DFcCMjoT.js",
-      "bytes": 61221,
+      "name": "j6cTSEeV.js",
+      "bytes": 52599,
+      "gzipBytes": 16207
+    },
+    {
+      "name": "DriiAPN5.js",
+      "bytes": 61225,
       "gzipBytes": 14896
     },
     {
-      "name": "Dpyxb_r7.js",
-      "bytes": 42158,
-      "gzipBytes": 13511
+      "name": "DG0-_l8j.js",
+      "bytes": 44922,
+      "gzipBytes": 12547
     },
     {
-      "name": "CGjLiLNu.js",
-      "bytes": 44921,
-      "gzipBytes": 12558
-    },
-    {
-      "name": "5dSxwe5f.js",
+      "name": "RfadjOzx.js",
       "bytes": 32517,
       "gzipBytes": 10656
     },
     {
-      "name": "C1l2Jjn-.js",
-      "bytes": 36684,
-      "gzipBytes": 10352
+      "name": "CyvqT4v4.js",
+      "bytes": 36682,
+      "gzipBytes": 10343
     },
     {
-      "name": "BmO7RoN4.js",
-      "bytes": 37457,
-      "gzipBytes": 10000
+      "name": "D3ZQny0S.js",
+      "bytes": 37460,
+      "gzipBytes": 9995
     },
     {
-      "name": "DjwZA21m.js",
-      "bytes": 33447,
-      "gzipBytes": 9430
+      "name": "V_U94vTX.js",
+      "bytes": 33446,
+      "gzipBytes": 9424
     },
     {
-      "name": "Dxk4wEhZ.js",
+      "name": "BP8oBmi9.js",
       "bytes": 36134,
-      "gzipBytes": 8839
+      "gzipBytes": 8833
     },
     {
-      "name": "G0Gorxg7.js",
+      "name": "CCaMkDqx.js",
       "bytes": 38562,
-      "gzipBytes": 8542
+      "gzipBytes": 8539
     },
     {
-      "name": "BzrCerPd.js",
-      "bytes": 27538,
+      "name": "IUn3Eog0.js",
+      "bytes": 27537,
       "gzipBytes": 7453
     },
     {
-      "name": "BAgcz7ks.js",
+      "name": "hOa5Zfob.js",
       "bytes": 25602,
-      "gzipBytes": 7268
+      "gzipBytes": 7267
     },
     {
-      "name": "ClientPortalApp-zGTdC-GM.js",
+      "name": "ClientPortalApp-BQ9Th07j.js",
       "bytes": 29031,
-      "gzipBytes": 7101
+      "gzipBytes": 7097
     },
     {
-      "name": "S7dYEFan.js",
+      "name": "BjcPDXb8.js",
       "bytes": 19597,
-      "gzipBytes": 6859
+      "gzipBytes": 6860
     },
     {
-      "name": "Bsco3bsS.js",
+      "name": "BSG7BAPj.js",
       "bytes": 16730,
-      "gzipBytes": 5938
+      "gzipBytes": 5934
     },
     {
-      "name": "h7M3Y6E6.js",
-      "bytes": 17959,
-      "gzipBytes": 5451
+      "name": "B3mqP9_G.js",
+      "bytes": 17958,
+      "gzipBytes": 5448
     },
     {
       "name": "BwdhyvcG.js",
@@ -191,19 +191,19 @@
       "gzipBytes": 5196
     },
     {
-      "name": "index-B_gWnrDN.js",
+      "name": "index-kcMXeHR2.js",
       "bytes": 9745,
-      "gzipBytes": 4073
+      "gzipBytes": 4068
     },
     {
-      "name": "JGwyVpeM.js",
-      "bytes": 11037,
-      "gzipBytes": 3957
+      "name": "ZNlBKBqF.js",
+      "bytes": 11038,
+      "gzipBytes": 3958
     },
     {
-      "name": "DDDmybd6.js",
+      "name": "DMowtPvm.js",
       "bytes": 9399,
-      "gzipBytes": 3785
+      "gzipBytes": 3778
     },
     {
       "name": "sinapi-parser.worker-tX55LpAf.js",
@@ -211,69 +211,69 @@
       "gzipBytes": 3555
     },
     {
-      "name": "DnRIWsHQ.js",
+      "name": "blZAZhGv.js",
       "bytes": 9653,
-      "gzipBytes": 3505
+      "gzipBytes": 3503
     },
     {
-      "name": "DbDnQSM4.js",
+      "name": "DxXrJZ0m.js",
       "bytes": 8678,
-      "gzipBytes": 3241
+      "gzipBytes": 3234
     },
     {
-      "name": "B3IczMPp.js",
-      "bytes": 8792,
-      "gzipBytes": 3233
+      "name": "CpFWj0v7.js",
+      "bytes": 8793,
+      "gzipBytes": 3228
     },
     {
-      "name": "Db7jsUej.js",
+      "name": "DGh6XGCy.js",
       "bytes": 6226,
-      "gzipBytes": 2699
+      "gzipBytes": 2698
     },
     {
-      "name": "CSh335T7.js",
+      "name": "DrcJpdr1.js",
       "bytes": 6567,
-      "gzipBytes": 2431
+      "gzipBytes": 2429
     },
     {
-      "name": "VUVq1ViY.js",
+      "name": "PMZDSNd8.js",
       "bytes": 5571,
-      "gzipBytes": 2155
+      "gzipBytes": 2151
     },
     {
-      "name": "oXqv1WoN.js",
+      "name": "D08n8IDK.js",
       "bytes": 4450,
-      "gzipBytes": 1993
+      "gzipBytes": 1991
     },
     {
-      "name": "DuGr7Xo6.js",
+      "name": "B_ADKq6P.js",
       "bytes": 4580,
-      "gzipBytes": 1949
+      "gzipBytes": 1944
     },
     {
-      "name": "C4BPF6sy.js",
+      "name": "Dgals8N-.js",
       "bytes": 3811,
-      "gzipBytes": 1889
+      "gzipBytes": 1886
     },
     {
-      "name": "DFkF8nLk.js",
+      "name": "BgMcXExI.js",
       "bytes": 3861,
-      "gzipBytes": 1750
+      "gzipBytes": 1747
     },
     {
-      "name": "B8Gei5zi.js",
+      "name": "C37n33Ag.js",
       "bytes": 4185,
-      "gzipBytes": 1727
+      "gzipBytes": 1726
     },
     {
-      "name": "jVfkGfKG.js",
+      "name": "CCeA1IDT.js",
       "bytes": 3730,
-      "gzipBytes": 1704
+      "gzipBytes": 1702
     },
     {
-      "name": "C6DSNXJE.js",
+      "name": "CNpK_RuW.js",
       "bytes": 3786,
-      "gzipBytes": 1584
+      "gzipBytes": 1581
     },
     {
       "name": "CLDW7Yd8.js",
@@ -281,19 +281,19 @@
       "gzipBytes": 1501
     },
     {
-      "name": "Bfi6CR3g.js",
+      "name": "BOQqSG3Y.js",
       "bytes": 3117,
-      "gzipBytes": 1496
+      "gzipBytes": 1497
     },
     {
-      "name": "vV1jBqXR.js",
+      "name": "DlyrR5Xp.js",
       "bytes": 2913,
       "gzipBytes": 1455
     },
     {
-      "name": "D5sRpfL4.js",
-      "bytes": 2866,
-      "gzipBytes": 1321
+      "name": "Dl6gYVlP.js",
+      "bytes": 2867,
+      "gzipBytes": 1320
     },
     {
       "name": "orse-parser.worker-DpWkLuF4.js",
@@ -301,9 +301,9 @@
       "gzipBytes": 1236
     },
     {
-      "name": "Cf6OsoVv.js",
+      "name": "CnmrdDf5.js",
       "bytes": 2131,
-      "gzipBytes": 1128
+      "gzipBytes": 1127
     },
     {
       "name": "Dhd_aql4.js",
@@ -311,29 +311,29 @@
       "gzipBytes": 1059
     },
     {
-      "name": "D6Wyuxd2.js",
+      "name": "CAXLBUvl.js",
       "bytes": 2440,
-      "gzipBytes": 1050
+      "gzipBytes": 1047
     },
     {
-      "name": "C5dQekzJ.js",
+      "name": "DnI-UCwG.js",
       "bytes": 2203,
       "gzipBytes": 1027
     },
     {
-      "name": "Wj9GH8uG.js",
+      "name": "3QmeBEM4.js",
       "bytes": 1823,
-      "gzipBytes": 959
+      "gzipBytes": 955
     },
     {
-      "name": "BAatZfYt.js",
+      "name": "CEdMfft8.js",
       "bytes": 1715,
-      "gzipBytes": 877
+      "gzipBytes": 875
     },
     {
-      "name": "BKPcuzmB.js",
+      "name": "YUSE8JHi.js",
       "bytes": 2462,
-      "gzipBytes": 876
+      "gzipBytes": 872
     },
     {
       "name": "CiYwrPlP.js",
@@ -341,28 +341,28 @@
       "gzipBytes": 734
     },
     {
-      "name": "DtIqRUlb.js",
+      "name": "DBcXRK86.js",
       "bytes": 1350,
-      "gzipBytes": 655
+      "gzipBytes": 651
     },
     {
-      "name": "CL-fJn7F.js",
+      "name": "BWAeziWs.js",
       "bytes": 1316,
-      "gzipBytes": 653
+      "gzipBytes": 648
     },
     {
-      "name": "ByqPIgLa.js",
+      "name": "TVOudVT7.js",
       "bytes": 1292,
-      "gzipBytes": 619
-    },
-    {
-      "name": "Ca22KPnr.js",
-      "bytes": 1074,
-      "gzipBytes": 603
+      "gzipBytes": 616
     },
     {
       "name": "CDLSgjgo.js",
       "bytes": 980,
+      "gzipBytes": 599
+    },
+    {
+      "name": "DrwAygCt.js",
+      "bytes": 1074,
       "gzipBytes": 599
     },
     {
@@ -376,14 +376,14 @@
       "gzipBytes": 402
     },
     {
-      "name": "saIj5reK.js",
-      "bytes": 602,
+      "name": "D8qg9KNI.js",
+      "bytes": 603,
       "gzipBytes": 391
     },
     {
-      "name": "CzWd0riF.js",
+      "name": "C-x6R0Oq.js",
       "bytes": 550,
-      "gzipBytes": 364
+      "gzipBytes": 359
     },
     {
       "name": "DnNHl7Xp.js",
@@ -391,9 +391,9 @@
       "gzipBytes": 355
     },
     {
-      "name": "C8wJFb5W.js",
+      "name": "GKpCQ0qh.js",
       "bytes": 236,
-      "gzipBytes": 204
+      "gzipBytes": 202
     },
     {
       "name": "BS3gK4Gf.js",
@@ -401,7 +401,7 @@
       "gzipBytes": 182
     },
     {
-      "name": "BI8lmY26.js",
+      "name": "CgX2Epel.js",
       "bytes": 58,
       "gzipBytes": 78
     }
