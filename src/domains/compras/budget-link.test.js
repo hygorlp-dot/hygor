@@ -30,6 +30,21 @@ describe("pedido herda o vínculo de orçamento da solicitação", () => {
     expect(semVinculo.orcItemId).toBeUndefined();
   });
 
+  it("herda a divisão entre etapas da solicitação, mas respeita a decisão do pedido", () => {
+    const aco = { id:"s2", itens:[{ id:"sa", materialId:"aco", quantidade:60, orcNivel1Id:"cob", rateioEtapas:[{ orcNivel1Id:"comp", qtd:18 }] }] };
+    const [daCotacao, menor, removida, outraEtapa] = herdarVinculoDaSolicitacao([
+      { id:"p1", materialId:"aco", solicitacaoItemId:"sa", qtd:60 },
+      { id:"p2", materialId:"aco", solicitacaoItemId:"sa", qtd:9 },
+      { id:"p3", materialId:"aco", solicitacaoItemId:"sa", qtd:60, rateioEtapas:[] },
+      { id:"p4", materialId:"aco", solicitacaoItemId:"sa", qtd:60, orcNivel1Id:"estr" },
+    ], aco);
+    expect(daCotacao).toMatchObject({ orcNivel1Id:"cob", rateioEtapas:[{ orcNivel1Id:"comp", qtd:18 }] });
+    // Pedido menor que a divisão: as etapas extras encolhem na proporção.
+    expect(menor.rateioEtapas).toEqual([{ orcNivel1Id:"comp", qtd:9 }]);
+    expect(removida.rateioEtapas).toEqual([]);
+    expect(outraEtapa.rateioEtapas).toBeUndefined();
+  });
+
   it("sem solicitação, o pedido fica como veio", () => {
     const itens = [{ id:"p1", materialId:"cim" }];
     expect(herdarVinculoDaSolicitacao(itens, null)).toBe(itens);

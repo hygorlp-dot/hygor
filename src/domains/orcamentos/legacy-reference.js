@@ -122,8 +122,8 @@ export const calcControleCustosOrcamento = (data, orc) => {
   itemPorId.forEach(item=>{linha(raizDaEtapa(item.etapaId)).orcado+=Number(item.quantidade||0)*Number(item.precoUnit||0);});
   const sem={solicitado:0,comprometido:0,recebido:0,aplicado:0};
   (data.solicitacoesCompra||[]).filter(s=>s.obraId===orc.obraId&&!['cancelada','rejeitada'].includes(s.status)).forEach(s=>(s.itens||[]).forEach(i=>{
-    const valor=referenceTotalOf(i),raiz=raizVinculo(i);
-    if(raiz)linha(raiz).solicitado+=valor;else sem.solicitado+=valor;
+    dividirValorPorEtapa(i,referenceTotalOf(i)).forEach(parte=>{const raiz=raizVinculo(parte);
+      if(raiz)linha(raiz).solicitado+=parte.valor;else sem.solicitado+=parte.valor;});
   }));
   const transacaoPorId=new Map((data.transacoes||[]).map(t=>[t.id,t]));
   (data.pedidos||[]).filter(p=>p.obraId===orc.obraId&&pedidoVivo(p)).forEach(p=>{

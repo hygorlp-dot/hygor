@@ -1,5 +1,6 @@
 import { validatePurchaseRequest } from "./purchase-request-workflow.js";
 import { hasValidUnitConversion } from "./unit-conversion.js";
+import { etapasDaObraParaRateio, normalizarRateioEtapas, validarRateioEtapas } from "./stage-split.js";
 import { proximoNumeroSolicitacao } from "./calculations.js";
 import { iniciarAprovacaoSolicitacao } from "./purchase-approval.js";
 import { validateBudgetRequestOrigin } from "./budget-request-origin.js";
@@ -81,6 +82,12 @@ const saveRequest=(data,command,now)=>{
   if((raw.itens||[]).some(item=>!item?.id||!hasValidUnitConversion(item))){
     return fail("A solicitação contém item sem identificação ou conversão de unidade válida.");
   }
+  // Divisão do material entre etapas (stage-split.js), herdada pelo pedido.
+  const etapasDaObra=etapasDaObraParaRateio(data,obraId);
+  for(const item of raw.itens||[]){
+    const erroRateio=validarRateioEtapas(item,etapasDaObra);
+    if(erroRateio)return fail(erroRateio);
+  }
   const budgetSource=validateBudgetRequestOrigin(data,raw,current);
   if(budgetSource.error)return fail(budgetSource.error);
   if((data.solicitacoesCompra||[]).some(item=>String(item.id)!==id&&String(item.numero||"")===String(raw.numero||""))){
@@ -102,6 +109,7 @@ const saveRequest=(data,command,now)=>{
   // "enviada": é o único valor que a aba Solicitações, o KPI do mapa, o SLA
   // e os botões Cotar/Gerar pedido reconhecem (achado S1 do pathfinder).
   const saved={...current,...raw,id,obraId,status:current?.status||"enviada",
+    itens:(raw.itens||[]).map(({rateioEtapas,...item})=>normalizarRateioEtapas(rateioEtapas).length?{...item,rateioEtapas:normalizarRateioEtapas(rateioEtapas)}:item),
     ...(budgetSource.origin||current?.budgetOrigin||raw.budgetOrigin?{budgetOrigin:budgetSource.origin}:{}),
     version:versionOf(current)+1,atualizadoEm:now,updatedAt:now,
     atualizadoPor:actorName,updatedBy:actorName,updatedById:String(command.actorId||""),

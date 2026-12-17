@@ -16,7 +16,7 @@ import {Input as StandardInput} from '../../../components/ui/input.jsx';
 import {useUnsavedChanges} from "../../../features/workflow/useUnsavedChanges.js";
 import {WorkflowWarnings} from './ProcurementProcessStatus.jsx';
 import {ItemStageSplit} from './ItemStageSplit.jsx';
-import {validarRateioEtapas} from '../stage-split.js';
+import {rateioHerdado,validarRateioEtapas} from '../stage-split.js';
 import {planningPurchaseNeeds,planningRequestDraft} from "../../planejamento/purchase-needs.js";
 import {budgetRequestDraft,budgetRequestSource} from "../budget-request-origin.js";
 import {useHelpTopic} from '../../../features/help/HelpContext.jsx';
@@ -197,7 +197,7 @@ function ModalSolicitacaoCompra({form,setForm,onSave,onOpenExisting,basesReferen
     const original=f.itens.find(item=>item.id===id);
     if(!original)return f;
     const {budgetReferenceQuantity,...copyFields}=original;
-    const copia={...copyFields,id:uid(),quantidade:"",orcNivel1Id:"",...(budgetReferenceQuantity!=null?{orcItemId:""}:{})};
+    const copia={...copyFields,id:uid(),quantidade:"",orcNivel1Id:"",rateioEtapas:[],...(budgetReferenceQuantity!=null?{orcItemId:""}:{})};
     const indice=f.itens.findIndex(item=>item.id===id);
     const itens=[...f.itens];itens.splice(indice+1,0,copia);
     return {...f,itens};
@@ -294,7 +294,7 @@ function ModalSolicitacaoCompra({form,setForm,onSave,onOpenExisting,basesReferen
         <Inp label="Descrição *" value={item.descricaoRef} onChange={v=>setItem(item.id,"descricaoRef",v)} error={itemErrors.descricaoRef}/>
         <Inp label="Unidade *" value={item.unidadeRef} onChange={v=>setItem(item.id,"unidadeRef",v)} error={itemErrors.unidadeRef} disabled={item.budgetReferenceQuantity!=null}/>
         <Inp label="Quantidade de compra *" type="number" min="0.0001" value={item.quantidade} onChange={v=>setItem(item.id,"quantidade",v)} error={itemErrors.quantidade}/>
-        <Btn v="ghost" size="sm" iconOnly title="Duplicar para lançar em outra etapa" ariaLabel="Duplicar item" onClick={()=>duplicarItem(item.id)}><Ic n="copy" s={12}/></Btn>
+        <Btn v="ghost" size="sm" iconOnly title="Duplicar item" ariaLabel="Duplicar item" onClick={()=>duplicarItem(item.id)}><Ic n="copy" s={12}/></Btn>
         <StandardButton variant="secondary" type="button" className="purchase-request-remove" aria-label={`Remover ${item.descricaoRef||`material ${itemIndex+1}`}`} onClick={()=>removerItem(item.id)}><Ic n="trash" s={14}/><span>Remover</span></StandardButton>
       </div>
       {(()=>{const unidadeCompra=purchaseUnitOf(item),unidadeRef=String(item.unidadeRef||"UN").toUpperCase();
@@ -319,10 +319,11 @@ function ModalSolicitacaoCompra({form,setForm,onSave,onOpenExisting,basesReferen
         </div>;})()}
       {purchaseUnitOf(item)!==String(item.unidadeRef||"UN").toUpperCase()&&<p className="purchase-request-hint">Confira o conteúdo da embalagem ou o certificado do fornecedor e informe o fator. Descrição, bitola e comprimento não definem a conversão automaticamente. Trocar a unidade ou o comprimento exige conferir o fator novamente.</p>}
       {item.budgetReferenceQuantity==null&&<div style={{marginTop:"var(--arcd-space-2)"}}><Sel label="Etapa principal do orçamento" value={item.orcNivel1Id||""} onChange={v=>setItem(item.id,"orcNivel1Id",v)} options={[{v:"",l:orcObra?"Selecione a etapa principal":"A obra ainda não possui orçamento"},...linhasOrc]}/></div>}
+      <ItemStageSplit item={item} linhasOrc={niveisUmOrcamento(orcObra)} onChange={v=>setItem(item.id,"rateioEtapas",v)}/>
       {contextoOrcamento.source==="rascunho"&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-warning-text)",marginTop:"var(--arcd-space-1)"}}>Vinculação ao orçamento em rascunho. A etapa organiza a compra, sem tornar esta versão uma baseline financeira.</p>}
       {item.precoRef>0&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>Referência {item.dataBaseRef}{item.ufRef?` · ${item.ufRef}`:""}: <b style={{color:"var(--arcd-text-primary)"}}>{fmt(Number(item.precoRef))}/{item.unidadeRef}</b></p>}
     </article>})}{!form.itens.length&&<div className="purchase-request-empty"><strong>Nenhum material adicionado</strong><p>Pesquise uma base oficial ou use uma das opções de cadastro acima.</p></div>}</div>
-    <p className="purchase-request-hint">Para usar o mesmo insumo em etapas diferentes, duplique o material e ajuste quantidade e etapa.</p></section>
+    <p className="purchase-request-hint">Se o material serve a várias etapas, como o aço da obra toda, use Dividir entre etapas no item.</p></section>
     <section className="purchase-request-section"><header><span>3</span><div><h3>Revisar e formalizar</h3><p>Confira o conteúdo que será enviado oficialmente ao setor de Compras.</p></div></header>
     <Inp label={form.prioridade==="urgente"?"Justificativa da urgência *":"Observação geral"} value={form.observacao} onChange={F("observacao")} multiline error={erros.fieldErrors?.observacao} placeholder="Local de entrega, especificação e impacto do prazo..."/>
     <div className="purchase-request-summary"><div><span>Obra</span><strong>{obras.find(o=>o.id===form.obraId)?.name||"Não selecionada"}</strong></div><div><span>Materiais</span><strong>{resumo.itemCount}</strong></div><div><span>Quantidades por unidade</span><strong>{Object.entries(form.itens.reduce((groups,item)=>{const unit=purchaseUnitOf(item);groups[unit]=(groups[unit]||0)+Number(item.quantidade||0);return groups;},{})).map(([unit,quantity])=>`${quantity.toLocaleString("pt-BR")} ${unit}`).join(" · ")||"—"}</strong></div><div><span>Prioridade</span><strong>{resumo.urgent?"Urgente":"Normal"}</strong></div></div>
@@ -1183,8 +1184,11 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
       .map(i=>({...i,codigoRef:maiusculoOrcamento(i.codigoRef||""),descricaoRef:maiusculoOrcamento(i.descricaoRef),
         unidadeRef:maiusculoOrcamento(i.unidadeRef),unidadeCompra:purchaseUnitOf(i),
         fatorConversao:Number(i.fatorConversao||1),comprimentoBarra:Number(i.comprimentoBarra||0),
-        quantidade:Number(i.quantidade),precoRef:Number(i.precoRef||0)}));
+        quantidade:Number(i.quantidade),precoRef:Number(i.precoRef||0),
+        rateioEtapas:(i.rateioEtapas||[]).filter(r=>r.orcNivel1Id||r.qtd)}));
     if(!itensInformados.length){showToast("Adicione ao menos um material com descrição, unidade e quantidade.","error");return false;}
+    const erroDivisaoSol=itensInformados.map(i=>validarRateioEtapas(i)).find(Boolean);
+    if(erroDivisaoSol){showToast(erroDivisaoSol,"error");return false;}
     if(itensInformados.some(item=>!hasValidUnitConversion(item))){
       showToast("Informe uma conversão válida para cada material comprado em unidade diferente da referência.","error");return false;
     }
@@ -1395,6 +1399,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
       const existente=materiais.find(m=>(item.codigoRef&&maiusculoOrcamento(m.codigo)===maiusculoOrcamento(item.codigoRef)&&maiusculoOrcamento(m.fonteRef||item.fonteRef)===maiusculoOrcamento(item.fonteRef))||
         (!item.codigoRef&&maiusculoOrcamento(m.descricao)===maiusculoOrcamento(item.descricaoRef)));
       return{id:uid(),materialId:item.materialId||existente?.id||uid(),qtd:String(item.quantidade),precoUnit:"",qtdRecebida:0,orcItemId:item.orcItemId||"",orcNivel1Id:item.orcNivel1Id||"",
+        solicitacaoItemId:item.id||"",rateioEtapas:rateioHerdado(item,item.quantidade),
         referenciaId:item.referenciaId||"",fonteRef:item.fonteRef||"PRÓPRIO",codigoRef:item.codigoRef||"",descricaoRef:item.descricaoRef||"",
         unidadeRef:item.unidadeRef||"UN",unidadeCompra:purchaseUnitOf(item),fatorConversao:Number(item.fatorConversao||1),
         comprimentoBarra:Number(item.comprimentoBarra||0),
@@ -1450,9 +1455,8 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
                      .map(r=>({id:r.id||uid(),data:r.data||"",qtd:Number(r.qtd||0)})),
                    contratoId:i.contratoId||"",contratoItemId:i.contratoItemId||"",
                    // Divisão entre etapas: linhas totalmente vazias são descartadas.
-                   ...((i.rateioEtapas||[]).some(r=>r.orcNivel1Id||String(r.qtd??"")!=="")
-                     ?{rateioEtapas:(i.rateioEtapas||[]).filter(r=>r.orcNivel1Id||String(r.qtd??"")!=="")
-                       .map(r=>({orcNivel1Id:r.orcNivel1Id||"",qtd:Number(r.qtd||0)}))}:{}) };
+                   // Sempre enviado (mesmo vazio): o servidor só herda a divisão da solicitação sem ele.
+                   rateioEtapas:(i.rateioEtapas||[]).filter(r=>r.orcNivel1Id||r.qtd).map(r=>({orcNivel1Id:r.orcNivel1Id||"",qtd:Number(r.qtd||0)})) };
       });
     if (!itens.length) { showToast("Adicione ao menos um item.", "error"); return; }
     const erroDivisao=itens.map(i=>validarRateioEtapas(i)).find(Boolean);
