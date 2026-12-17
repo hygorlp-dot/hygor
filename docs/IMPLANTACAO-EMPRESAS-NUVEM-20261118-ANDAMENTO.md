@@ -216,3 +216,13 @@ Na aplicação Microsoft existente, o retorno https://erp.marcelleng.com.br/api/
 Uma conferência de atualização do backup original comparou novamente as 117 tabelas. Detectou mudanças em sessões/refresh tokens/metadados Auth, limite de tentativas e company_app_data, sem mudança nas tabelas protegidas de ponto ou nos eventos financeiros. Esse relatório não é uma captura final nem autoriza aplicação: será feita nova conferência e atualização do backup no corte. Nenhuma migração operacional foi executada nesta etapa.
 
 Antes de qualquer envio remoto, o hook pre-push antigo foi interrompido ainda durante os testes: ele chamaria npm run build e seu prebuild de banco. O hook versionado foi alinhado a npm run validate:local (inclui tipos e build:local) e mantém a suíte completa; não há desvio com --no-verify. O Vite permite apenas a raiz do projeto e o caminho real de node_modules compartilhado, para que workers de PDF sejam verificáveis no worktree sem liberar pastas privadas irmãs. O envio interrompido não aplicou migrations nem criou branch remota. A validação do novo hook será registrada antes da publicação.
+
+## Conclusão conferida em 19/11/2026
+
+A separação foi aplicada e ativada em produção. Esta atualização substitui os estados históricos de preparação/pendência acima: MRC com I-8 e K1-10, demais obras na ARCD, limpeza 3/2 preservada, Microsoft conectado separadamente e PDFs reais abertos pelo ERP nas duas empresas.
+
+A CND da BASE DE DADOS foi transferida para a I-8/MRC após confirmação do titular, mantendo conteúdo, identidade e acesso privado. O inventário suplementar tem 249 arquivos na ARCD e 37 na MRC. Nenhum lançamento financeiro foi alterado nessa transferência.
+
+O backup atualizado de 15:08:21 foi restaurado e validado: 121 tabelas, 154 objetos Storage e 2.016 projeções DRE iguais ao estado atual. Inclui as conciliações novas da MRC posteriores ao corte; não voltar à expectativa antiga de MRC zerada. Os recibos originais de migração permanecem imutáveis e não devem ser reaplicados.
+
+Consulte o [registro final e plano de recuperação](RECUPERACAO-SEPARACAO-EMPRESAS-20261119.md) para publicações efetivas, evidências, limites do backup e as duas revisões antigas de documentos da K1-10 ausentes na origem. Nenhuma publicação adicional foi feita nesta conferência de PDFs.
