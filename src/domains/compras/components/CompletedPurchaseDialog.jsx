@@ -42,7 +42,12 @@ export default function CompletedPurchaseDialog({data,obras,obraId,user,dispatch
  const total=sumOrder({itens:items})/100,paid=form.status==='pago'?total:paying?decimal(form.paid):0;
  const canLink=paying&&form.origin==='empresa'&&!user.obraId&&podeAcessarAba(user,'conc');
  const debits=canLink?(data.transacoes||[]).filter(t=>paymentBankDebitAvailable(t)&&t.data===form.paidAt&&-Number(t.valor)===paid):[];
- const edit=changes=>{setError('');setForm(old=>({...old,transaction:'',...changes}));};
+ // A opção Caixa da obra só existe para obra com caixa: ao trocar a obra, a
+ // origem escolhida não pode continuar gravada por baixo do que a tela mostra.
+ const edit=changes=>{setError('');setForm(old=>{
+  const next={...old,transaction:'',...changes};
+  return next.origin==='caixa_obra'&&!obras.find(o=>o.id===next.obraId)?.hasCaixa?{...next,origin:'empresa'}:next;
+ });};
  const field=key=>({value:form[key],onChange:e=>edit({[key]:e.target.value})});
  const changeItem=(key,patch)=>edit({items:form.items.map(i=>i.key===key?{...i,...patch}:i)});
  const date={type:'date',max:today(),required:true};
@@ -56,6 +61,7 @@ export default function CompletedPurchaseDialog({data,obras,obraId,user,dispatch
    if(items.some(i=>!i.qtd||!i.precoUnit))return setError('Informe quantidade e preço maiores que zero.');
    if(decimal(form.amount)!==total)return setError('Confira o valor da nota e os preços dos materiais.');
    if(paying&&(!paid||paid>total||(form.status==='parcial'&&paid===total)))return setError('Informe um pagamento parcial menor que a nota.');
+   if(paying&&form.origin==='caixa_obra'&&!obras.find(o=>o.id===form.obraId)?.hasCaixa)return setError('O caixa desta obra não está ativado. Escolha de novo quem pagou.');
    attempt.current={owner:user.id,context:{companyId:activeCompany(),pageId:'cmp',obraId:form.obraId,label:'Compra já realizada'}};
   }
   setBusy(true);
