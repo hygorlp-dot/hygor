@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
-import {deployBlockers, deploymentUrlFrom, smokeFailures} from './deploy-production.mjs';
+import {readFileSync} from 'node:fs';
+import {deployBlockers, deploymentUrlFrom, projectBlockers, smokeFailures} from './deploy-production.mjs';
 
 describe('publicação só a partir do commit da main no GitHub', () => {
   it('libera pasta limpa no commit atual da main', () => {
@@ -40,5 +41,25 @@ describe('checagem das funções antes de pôr no ar', () => {
     expect(smokeFailures([{path: '/api/data', status: '500'}, {path: '/api/client/auth/session', status: '500'}])).toHaveLength(2);
     expect(smokeFailures([{path: '/api/data', status: '000'}])).toEqual(['/api/data respondeu 000']);
     expect(smokeFailures([{path: '/api/data', status: ''}])).toEqual(['/api/data respondeu sem resposta']);
+  });
+});
+
+describe('publicação só no projeto de produção da Vercel', () => {
+  const target = JSON.parse(readFileSync('scripts/deploy-target.json', 'utf8'));
+  it('o destino versionado tem projeto e equipe', () => {
+    expect(projectBlockers({target, link: null})).toEqual([]);
+  });
+  it('libera pasta sem vínculo ou ligada ao mesmo projeto', () => {
+    expect(projectBlockers({target, link: {projectId: target.projectId, orgId: target.orgId, projectName: 'mrc'}})).toEqual([]);
+  });
+  it('barra pasta ligada a outro projeto, como os criados por engano em 16 e 17/12/2026', () => {
+    const [motivo] = projectBlockers({target, link: {projectId: 'prj_outro', orgId: target.orgId, projectName: 'trusting-lewin-32aeba'}});
+    expect(motivo).toContain('trusting-lewin-32aeba');
+    expect(projectBlockers({target, link: {projectId: target.projectId, orgId: 'team_outro'}})).toHaveLength(1);
+    expect(projectBlockers({target, link: {}})).toHaveLength(1);
+  });
+  it('barra quando o destino versionado está ausente ou incompleto', () => {
+    expect(projectBlockers({target: null, link: null})).toHaveLength(1);
+    expect(projectBlockers({target: {projectId: target.projectId}, link: null})).toHaveLength(1);
   });
 });
