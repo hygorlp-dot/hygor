@@ -1039,7 +1039,7 @@ Tenha obra, descrição, unidade, quantidade e data necessária.
 2. Abra Solicitar e use Nova solicitação.
 3. Em Entrada assistida, cole a lista em texto ou use Abrir arquivo TXT e depois Ler texto localmente. Confira os vínculos em Revisar leitura local.
 4. Revise obra, data necessária, materiais, quantidades, unidades e etapa do orçamento; preencha os dados ausentes.
-5. Se o material serve a várias etapas, use Dividir entre etapas no item; o pedido herda a divisão.
+5. Se o material serve a várias etapas, use Dividir entre etapas no item e informe a quantidade ou o % de cada etapa; o pedido herda a divisão.
 6. Use Formalizar e enviar para Compras e aguarde a confirmação do servidor. Consulte Texto original da entrada assistida na solicitação.
 7. Confira Unidade de compra e o conteúdo de cada embalagem na unidade de referência. Use a embalagem ou o certificado do fornecedor: descrição, bitola e comprimento não definem o fator automaticamente. Ao trocar unidade ou comprimento, confira e informe o fator novamente.
 8. Os botões Cancelar e Formalizar e enviar para Compras ficam no rodapé enquanto você percorre os campos. Se a solicitação tiver dados inválidos, confira o primeiro campo destacado. Ao sair com alterações, use Continuar editando para voltar ao formulário.
@@ -1205,7 +1205,7 @@ Tenha o fornecedor, a obra e as condições negociadas.
 1. Localize o pedido e abra sua ficha.
 2. Abra Ficha completa · notas e anexos e confira a situação do pedido. Use Ver recebimentos do pedido para conferir o saldo físico e Ver notas fiscais da compra para localizar o documento fiscal. Perfis autorizados podem abrir Ver pagamentos da compra para conferir quem pagou e consultar os comprovantes vinculados. Em Anexos, confira o registro de origem de cada arquivo. Confirme a entrega e a quantidade na obra antes de registrar qualquer entrada.
 3. Confira itens, quantidades, entrega, frete e condições de pagamento.
-4. Se o material serve a várias etapas, como o aço da obra toda, use Dividir entre etapas no item e informe a etapa e a quantidade de cada parte. A etapa principal fica com o restante.
+4. Se o material serve a várias etapas, como o aço da obra toda, use Dividir entre etapas no item e informe a etapa e a quantidade ou o % de cada parte. A etapa principal fica com o restante.
 5. Use a ação disponível para o estado do pedido e acompanhe a resposta.
 6. Compare preços somente na mesma unidade e com conversão conferida. Se a comparação estiver indisponível, confira a unidade de referência, o preço e o fator antes de decidir.
 7. Ao preencher um pedido, use Salvar pedido ou Salvar rascunho no rodapé, conforme a situação escolhida. Para sair sem salvar, use Cancelar e confira o aviso antes de descartar.
