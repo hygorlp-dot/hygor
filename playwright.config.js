@@ -14,6 +14,9 @@ const mobileProject = (name, width, height) => ({
 
 export default defineConfig({
   testDir: "./e2e",
+  // A página isolada de ponto-duplicidade (e2e/fixtures/*.html + .jsx) só existe
+  // no servidor de desenvolvimento; a CI roda esse arquivo à parte, no modo dev.
+  ...(process.env.E2E_APP === "compilado" ? {testIgnore: /ponto-duplicidade\.spec\.js/} : {}),
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
@@ -114,7 +117,12 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npm run dev -- --host 127.0.0.1 --port ${port}`,
+    // Na CI (E2E_APP=compilado) os testes abrem o app já compilado: o servidor
+    // de desenvolvimento entrega mais de mil módulos soltos a cada teste, e
+    // isso era a maior parte dos ~5 s de cada um. Localmente segue o dev.
+    command: process.env.E2E_APP === "compilado"
+      ? `node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port ${port} --strictPort`
+      : `npm run dev -- --host 127.0.0.1 --port ${port}`,
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
