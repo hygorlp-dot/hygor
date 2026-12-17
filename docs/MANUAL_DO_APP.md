@@ -745,7 +745,7 @@ A versão consultada contém os itens e totais esperados. Quantidade × Unit. co
 
 ### O que merece atenção
 
-Não altere quantidades só para ajustar o total. Confira a versão antes de editar. Quando aparecer Data-base não informada, registre a data dos preços em Dados e versões → Dados antes de usar o orçamento como referência.
+Não altere quantidades só para ajustar o total. Confira a versão antes de editar. Quando aparecer Data-base não informada, registre a data dos preços em Dados e versões → Dados antes de usar o orçamento como referência. Duas ou mais pessoas podem editar o mesmo orçamento ao mesmo tempo: alterações em itens ou campos diferentes são combinadas. Quando você não tem alteração aguardando envio, o que outra pessoa salvou aparece na sua tela em cerca de um minuto; para ver na hora, recarregue a página. Se duas pessoas mudarem o mesmo valor, quem salvar depois vê o aviso e escolhe o valor em Resolver salvamento. Se o seu perfil não puder alterar uma área da mesma edição, como os dados da obra, essa parte volta à versão salva com um aviso e o orçamento é gravado normalmente.
 
 <a id="guia-plan"></a>
 

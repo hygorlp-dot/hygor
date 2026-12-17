@@ -6,6 +6,9 @@ import { createSaveQueue, SAVE_QUEUE_STATE } from "../../domains/sync/save-queue
 import { snapshotJournal, recoveryTab, snapshotChanges } from "../../domains/sync/snapshot-journal.js";
 import { reconcileOptimisticSnapshot } from "../../domains/sync/optimistic-merge.js";
 import { isServerRejection, rejectedSections } from "../../domains/sync/rejected-save.js";
+import { separarSecoesSemPermissao } from "../../domains/sync/section-roles.js";
+import { protectedEditAreas } from "../../domains/sync/review-completion.js";
+import { deveBuscarAlteracoesDeOutros } from "../../domains/sync/remote-refresh.js";
 import { EQUIPMENT_PERSISTENCE_FIELDS } from "../../domains/equipamentos/persistence-fields.js";
 
 /** @typedef {import("../../domains/sync/snapshot-journal.js").Snapshot} Snapshot */
@@ -235,14 +238,18 @@ export function useWorkspaceSaving({initialData,data,setData,currentUser,showToa
 
     // O histórico auditável é criado exclusivamente no servidor, na mesma
     // transação da mutação. O cliente nunca fabrica nem substitui auditoria.
-    const normalized = normalizeData(base);
+    // Seção que o perfil não pode gravar volta à versão do servidor antes do
+    // envio: se fosse junto, o servidor recusaria o envio inteiro e o
+    // orçamento da mesma edição seria desfeito.
+    const {dados:normalized,bloqueadas}=separarSecoesSemPermissao(currentUser?.role,baseServidorRef.current,normalizeData(base));
+    if(bloqueadas.length)showToast(`Seu perfil não pode alterar ${protectedEditAreas({changes:Object.fromEntries(bloqueadas.map(key=>[key,true]))})} por aqui. Essa parte voltou à versão salva; o restante segue para o servidor.`,"error");
     replaceLocalSnapshot(normalized);
 
     // Enfileira: se ja ha um save em voo, este estado apenas substitui o
     // proximo a enviar. Nunca ha dois saves simultaneos - fim dos 409 do
     // proprio dispositivo contra si mesmo.
     return activeQueue().enqueue(normalized);
-  }, [data,defaultData,normalizeData,replaceLocalSnapshot,showToast,recoveryAvailable,recoveryReady,currentUser?.id]);
+  }, [data,defaultData,normalizeData,replaceLocalSnapshot,showToast,recoveryAvailable,recoveryReady,currentUser?.id,currentUser?.role]);
 
   //  Conflito de gravação
   // Tudo vive num único JSON, então DUAS pessoas mexendo em módulos
@@ -332,6 +339,28 @@ export function useWorkspaceSaving({initialData,data,setData,currentUser,showToa
     baseServidorRef.current=norm;replaceLocalSnapshot(norm);setUltimaSync(new Date());
   }, [normalizeData,replaceLocalSnapshot]);
 
+  // Traz o que outras pessoas salvaram. `versao` vem do sinal de presença; a
+  // primeira apenas registra a referência. Se houver algo do usuário em
+  // andamento, espera o próximo sinal: o próprio salvamento já devolve a
+  // versão combinada quando alguém salvou antes.
+  const versaoVistaRef=useRef(/** @type {string|null} */ (null));
+  const recoveryAvailableRef=useRef(recoveryAvailable);recoveryAvailableRef.current=recoveryAvailable;
+  const ocupadoComEdicao=()=>Boolean(saveQueueRef.current?.hasPending()
+    ||saveQueueRef.current?.getState()!==SAVE_QUEUE_STATE.IDLE
+    ||recoveryAvailableRef.current||protectingEditsRef.current||memoryEditsRef.current.size||resolvingSaveRef.current);
+  const atualizarAlteracoesDeOutros = useCallback(async (/** @type {string|null|undefined} */ versao) => {
+    if(!versao)return;
+    if(!versaoVistaRef.current){versaoVistaRef.current=versao;return;}
+    if(!deveBuscarAlteracoesDeOutros({vista:versaoVistaRef.current,recebida:versao,ocupado:ocupadoComEdicao()}))return;
+    const antes=dataAtualRef.current;
+    const fresco=await loadDataWithMeta();
+    if(!fresco?.data||dataAtualRef.current!==antes||ocupadoComEdicao())return;
+    versaoVistaRef.current=versao;
+    adoptServerVersion(fresco.updatedAt);
+    const norm=normalizeData(fresco.data);
+    baseServidorRef.current=norm;replaceLocalSnapshot(norm);setUltimaSync(new Date());
+  }, [normalizeData,replaceLocalSnapshot]);
+
   const isProtectingEdits = () => protectingEditsRef.current > 0;
   const hasMemoryEdits = () => memoryEditsRef.current.size > 0;
   const parkEquipmentFailure = useCallback(async () => {
@@ -364,7 +393,7 @@ export function useWorkspaceSaving({initialData,data,setData,currentUser,showToa
     ultimaSync,setUltimaSync,estadoSalvar,setEstadoSalvar,edicaoRecusada,setEdicaoRecusada,
     baseServidorRef,dataAtualRef,ultimoDataRef,saveQueueRef,update,
     isProtectingEdits,hasMemoryEdits,resetSaveSession,parkEquipmentFailure,
-    abrirRecuperacao,descartarMinhaVersao,atualizarPainelTV,
+    abrirRecuperacao,descartarMinhaVersao,atualizarPainelTV,atualizarAlteracoesDeOutros,
     recoveryContext:{
       visible:recoveryAvailable&&!recoveryOpen&&estadoSalvar!==SAVE_QUEUE_STATE.SAVING&&estadoSalvar!==SAVE_QUEUE_STATE.RETRY_SCHEDULED,
       open:abrirRecuperacao,
