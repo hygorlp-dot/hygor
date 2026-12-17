@@ -1,4 +1,5 @@
 import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from "vitest";
+import {attendanceObraKey} from "../../server/attendance-obra-routing.js";
 import {interMovementKey} from "../../server/inter-mrc-sync.js";
 import {buildFinancialLedger} from "../domains/financeiro/ledger.js";
 import {buildRequestedDreProjectionRows} from "../../server/dre-projection.js";
@@ -427,6 +428,39 @@ describe("/api/data · caminho travado (executarMutacaoEmpresaBloqueada) roteia 
     expect(testState.rows[RDO_KEY].value.rdos).toHaveLength(1);
     expect(testState.rows[CORE_KEY].updated_at).toBe("2026-08-21T10:00:00.000Z");
   });
+
+    it.each(["admin","rh"])("registra a saida com frota transferida e preserva o historico como %s",async role=>{
+      const core=testState.rows[CORE_KEY].value;
+      core.usuarios[0].role=role;
+      core.obras=[{id:"work",name:"Obra de teste"}];
+      const worker={id:"masked-worker",name:"Pessoa de teste",role:"Servente",workArea:"campo",dailyRate:120,vtDaily:0,vrDaily:0,obra:"work",startDate:"2026-02-01",endDate:"",active:true,status:"ativo",remunerationMode:"daily",version:3,terminationReason:""};
+      core.employees=[worker];
+      core.pagamentosFolha=[{id:"settlement",employeeId:worker.id,valor:600,data:"2026-11-20"}];
+      const attendanceKey=attendanceObraKey(PONTO_KEY,"work");
+      testState.rows[attendanceKey]={company_id:"arcd",key:attendanceKey,updated_at:testState.rows[CORE_KEY].updated_at,value:{attendance:{[worker.id]:{"2026-11-25":{status:"P",obraId:"work"}}}}};
+      core.changeLog=[{id:"initial",type:"created",empId:worker.id,date:"2026-02-01"}];
+      testState.rows[EQUIPAMENTOS_KEY]={company_id:"arcd",key:EQUIPAMENTOS_KEY,updated_at:testState.rows[CORE_KEY].updated_at,value:{equipamentos:[],rentalCompanyTransfer:{status:"active",role:"source",destinationCompanyId:"mrc"}}};
+      const preserved=structuredClone({payments:core.pagamentosFolha,attendance:testState.rows[attendanceKey],history:core.changeLog,fleet:testState.rows[EQUIPAMENTOS_KEY].value});
+      const cmd=opCommand("FUNCIONARIO_SALVO",{employee:{...worker,endDate:"2026-11-25",active:false,status:"desligado",terminationReason:"Teste",terminationType:"sem_justa_causa",terminationNotes:"",terminationRegisteredBy:"Operador de teste",terminationRegisteredAt:"2026-12-02T18:54:00Z",lastObra:"work"}},{expectedVersion:3});
+      const response=await callApi(cmd);
+      expect(response).toMatchObject({status:200,body:{ok:true}});
+      const after=testState.rows[CORE_KEY].value;
+      expect(after.employees[0]).toMatchObject({status:"desligado",endDate:"2026-11-25",version:4});
+      expect(after.pagamentosFolha).toEqual(preserved.payments);
+      expect(testState.rows[attendanceKey]).toEqual(preserved.attendance);
+      expect(after.changeLog.slice(0,1)).toEqual(preserved.history);
+      expect(after.changeLog.at(-1)).toMatchObject({type:"dismissal",date:"2026-11-25"});
+      expect(testState.rows[EQUIPAMENTOS_KEY].value).toEqual(preserved.fleet);
+    });
+
+    it("mantem o bloqueio de gravacao de equipamentos na empresa de origem",async()=>{
+      const row={company_id:"arcd",key:EQUIPAMENTOS_KEY,updated_at:testState.rows[CORE_KEY].updated_at,value:{equipamentos:[],rentalCompanyTransfer:{status:"active",role:"source",destinationCompanyId:"mrc"}}};
+      testState.rows[EQUIPAMENTOS_KEY]=row;
+      const before=structuredClone(row);
+      const response=await callApi(opCommand("CADASTRO_FISICO_EQUIPAMENTOS_MIGRADO",{}));
+      expect(response).toMatchObject({status:409,body:{reason:expect.stringContaining("empresa MRC")}});
+      expect(testState.rows[EQUIPAMENTOS_KEY]).toEqual(before);
+    });
 
   it("mantém FUNCIONARIO_SALVO na linha core, comportamento inalterado",async()=>{
     const result=await callApi(opCommand("FUNCIONARIO_SALVO",{employee:{id:"emp-1",name:"João",dailyRate:150,startDate:"2026-08-20"}}));
