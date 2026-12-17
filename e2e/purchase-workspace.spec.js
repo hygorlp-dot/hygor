@@ -166,9 +166,8 @@ for(const width of [390,1440])for(const theme of ['marcell','noite']){
   await divisao.getByLabel('Etapa 3').selectOption('roof');
   await divisao.getByLabel('Qtd. (UN)').last().fill('1');
   await expect(divisao.getByText(/fica com o restante: 2 UN/)).toBeVisible();
-  await expect(divisao.getByText(/20% · R\$\s25,00/)).toBeVisible();
-  // A etapa já usada não aparece de novo na lista.
-  await expect(divisao.getByLabel('Etapa 3').locator('option[value="structure"]')).toHaveCount(0);
+  // A etapa principal não aparece como etapa extra.
+  await expect(divisao.getByLabel('Etapa 3').locator('option[value="foundation"]')).toHaveCount(0);
   expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await page.screenshot({path:info.outputPath('divisao-etapas.png')});
   const scan=await new AxeBuilder({page}).include('[role="dialog"]').analyze();

@@ -4,6 +4,7 @@ import { openPurchaseCommitments } from "../financeiro/cost-forecast.js";
 import { buildFinancialLedger, selectCommitments, toCents } from "../financeiro/ledger.js";
 import { calcControleCustosOrcamento } from "../orcamentos/legacy-reference.js";
 import { forecastStageRoot } from "../financeiro/forecast-duplication.js";
+import { stockForecast } from "../financeiro/stock-forecast.js";
 
 // Aço comprado para a obra toda: 100 kg a R$ 10 = R$ 1.000,00, com 10 kg
 // recebidos. Etapa principal Fundação; Estrutura e Cobertura com 30 kg cada.
@@ -63,5 +64,27 @@ describe("pedido dividido entre etapas nos consumidores", () => {
   it("controle de custos do orçamento divide comprometido e recebido", () => {
     const r = calcControleCustosOrcamento(base(dividido), orcamento);
     expect(Object.fromEntries(r.etapas.map(e => [e.id, [e.comprometido, e.recebido]]))).toEqual({ fund: [400, 40], estr: [300, 30], cob: [300, 30] });
+  });
+});
+
+describe("estoque de item dividido depois do recebimento", () => {
+  // Aço orçado: 400 kg na Fundação e 600 kg na Estrutura. Pedido de 1000 kg,
+  // principal Fundação e 600 kg na Estrutura. A entrada do recebimento leva
+  // só a etapa principal (receipt.js); a previsão reparte pela divisão.
+  const orc = { id: "orc-1", obraId: "o-1", etapas: [{ id: "fund", nome: "Fundação" }, { id: "estr", nome: "Estrutura" }],
+    itens: [{ id: "a", etapaId: "fund", tipo: "insumo", materialId: "m-aco", codigo: "ACO", descricao: "Aço", unidade: "KG", quantidade: 400, precoUnit: 10, vinculo: "confirmado" },
+      { id: "b", etapaId: "estr", tipo: "insumo", materialId: "m-aco", codigo: "ACO", descricao: "Aço", unidade: "KG", quantidade: 600, precoUnit: 10, vinculo: "confirmado" }] };
+  const cenario = recebido => ({
+    obras: [{ id: "o-1" }], orcamentos: [orc], materiais: [{ id: "m-aco", codigo: "ACO", descricao: "Aço", unidade: "KG" }],
+    pedidos: [{ id: "p1", obraId: "o-1", status: "enviado", itens: [{ id: "i1", materialId: "m-aco", qtd: 1000, precoUnit: 10, qtdRecebida: recebido, unidadeRef: "KG", fatorConversao: 1, orcNivel1Id: "fund", rateioEtapas: [{ orcNivel1Id: "estr", qtd: 600 }] }] }],
+    movEstoque: recebido ? [{ id: "e1", obraId: "o-1", materialId: "m-aco", tipo: "entrada", qtd: recebido, pedidoId: "p1", pedidoItemId: "i1", orcNivel1Id: "fund" }] : [],
+  });
+  const porEtapa = data => Object.fromEntries(stockForecast(data, "o-1", orc).rows.map(r => [r.stageId, [r.physical, r.openOrders, r.issues]]));
+
+  it("antes e depois do recebimento, cada etapa fica coberta pela sua parte", () => {
+    expect(porEtapa(cenario(0))).toEqual({ fund: [0, 400, []], estr: [0, 600, []] });
+    expect(porEtapa(cenario(1000))).toEqual({ fund: [400, 0, []], estr: [600, 0, []] });
+    const previsao = stockForecast(cenario(1000), "o-1", orc);
+    expect(previsao.byStage.get("estr") || 0).toBe(0);
   });
 });

@@ -61,16 +61,21 @@ export function stockForecast(data,obraId,budget){
  }
  for(const movement of movements){
   const candidates=materialRows(movement.materialId);if(!candidates.length)continue;
-  const row=target(movement,candidates),q=quantity(movement.qtd);
-  if(!row){candidates.forEach(r=>problem(r,'Movimento sem etapa inequívoca; confira a origem no Estoque.'));continue;}
-  if(!Number.isFinite(q)||q<0||sign[movement.tipo]==null){problem(row,'Movimento com tipo ou quantidade inválida.');continue;}
-  row.physical+=sign[movement.tipo]*q;
-  if(movement.tipo==='consumo')row.applied+=q;
-  if(movement.tipo==='devolucao')row.applied-=q;
-  row.sources.push({type:'movimento',id:movement.id,pedidoId:movement.pedidoId||'',pedidoItemId:movement.pedidoItemId||'',quantity:q,tipo:movement.tipo});
-  if(['entrada','ajuste'].includes(movement.tipo)){
-   const order=orders.find(o=>o.id===movement.pedidoId),item=order?.itens?.find(i=>i.id===movement.pedidoItemId);
-   if(!item||item.materialId!==row.materialId||stageOf(item)!==row.stageId||!(conversionFactorOf(item)>0)||unit(item.unidadeRef||materials.find(m=>m.id===row.materialId)?.unidade)!==unit(row.unidade))problem(row,'Entrada sem pedido e item compatíveis; confira a origem financeira antes de revisar.');
+  const order=orders.find(o=>o.id===movement.pedidoId),item=order?.itens?.find(i=>i.id===movement.pedidoItemId);
+  // A entrada de um item dividido leva só a etapa principal (receipt.js):
+  // reparte o físico entre as etapas na proporção da divisão (stage-split.js).
+  const parts=movement.tipo==='entrada'&&itemDividido(item)&&quantity(item.qtd)>0
+   ?dividirCentavosPorEtapa(item,0).filter(part=>part.qtd>0).map(part=>({record:{...movement,orcNivel1Id:part.orcNivel1Id,orcItemId:part.orcItemId},source:{...item,orcNivel1Id:part.orcNivel1Id,orcItemId:part.orcItemId},share:part.qtd/quantity(item.qtd)}))
+   :[{record:movement,source:item,share:1}];
+  for(const {record,source,share} of parts){
+   const row=target(record,candidates),q=quantity(movement.qtd)*share;
+   if(!row){candidates.forEach(r=>problem(r,'Movimento sem etapa inequívoca; confira a origem no Estoque.'));continue;}
+   if(!Number.isFinite(q)||q<0||sign[movement.tipo]==null){problem(row,'Movimento com tipo ou quantidade inválida.');continue;}
+   row.physical+=sign[movement.tipo]*q;
+   if(movement.tipo==='consumo')row.applied+=q;
+   if(movement.tipo==='devolucao')row.applied-=q;
+   row.sources.push({type:'movimento',id:movement.id,pedidoId:movement.pedidoId||'',pedidoItemId:movement.pedidoItemId||'',quantity:q,tipo:movement.tipo});
+   if(['entrada','ajuste'].includes(movement.tipo)&&(!source||source.materialId!==row.materialId||stageOf(source)!==row.stageId||!(conversionFactorOf(source)>0)||unit(source.unidadeRef||materials.find(m=>m.id===row.materialId)?.unidade)!==unit(row.unidade)))problem(row,'Entrada sem pedido e item compatíveis; confira a origem financeira antes de revisar.');
   }
  }
  for(const reservation of reservations){

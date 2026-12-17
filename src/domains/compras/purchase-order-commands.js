@@ -138,7 +138,7 @@ const normalizeOrder=(data,raw,current,{newMaterials=[],siblingQuoteId=""}={})=>
   if(items.error)return items;
   // Divisão do item entre etapas: só etapas de um orçamento desta obra
   // (aprovado ou rascunho, o mesmo que a tela oferece).
-  const etapasDaObra=new Set((data.orcamentos||[]).filter(o=>String(o.obraId)===obraId)
+  const etapasDaObra=new Set((data.orcamentos||[]).filter(o=>String(o.obraId)===obraId&&!o.deletedAt)
     .flatMap(o=>(o.etapas||[]).map(e=>String(e.id))));
   for(const item of items.items){
     const erroRateio=validarRateioEtapas(item,etapasDaObra);
