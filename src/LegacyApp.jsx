@@ -1,3 +1,4 @@
+import {SidebarResize, useSidebarWidth} from './design-system/patterns/SidebarResize.jsx';
 import {SelectControl} from './design-system/primitives/Select.jsx';
 import {RecordAction} from './design-system/primitives/RecordAction.jsx';
 import {ChoiceControl} from './design-system/primitives/ChoiceControl.jsx';
@@ -6178,9 +6179,9 @@ function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null, dispa
   useHelpTopic('ponto',laborGroup==='all'?'ponto':`ponto_${laborGroup}`);
   const obraInicial=obraIdFixo||currentUser?.obraId||
     (currentUser?.role==="engenheiro"&&data.obras.length===1?data.obras[0].id:"all");
-  const [selDate, setSelDate] = useState(today());
-  const [filterObra, setFilterObra] = useState(obraInicial);
-  const {intent:rhIntent}=useWorkflow();
+  const [selDate, setSelDate] = useWorkspaceState('ponto','date',today(),obraIdFixo);
+  const [filterObra, setFilterObra] = useWorkspaceState('ponto','work',obraInicial,obraIdFixo);
+  const {intent:rhIntent,navigate:navigateEmployee}=useWorkflow();
   useEffect(()=>{
     if(rhIntent?.tabId!=='ponto'||rhIntent.action!=='rh-readiness')return;
     const employee=data.employees.find(e=>String(e.id)===rhIntent.record?.employeeId);if(!employee)return;
@@ -6603,7 +6604,7 @@ function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null, dispa
           <article key={e.id} className="obra-attendance-card" data-status={status||"empty"} data-locked={cardLocked}>
             <header className="obra-attendance-card__header">
               <div className="obra-attendance-card__identity">
-                <p className="obra-attendance-card__name" title={e.name}>{e.name}</p>
+                <RecordAction className="obra-attendance-card__name" title="Abrir ficha do funcionário" onClick={()=>{if(!['admin','rh'].includes(currentUser?.role)){gerarFichaFuncionarioPDF(data,e,showToast);return;}sessionContext.setItem('arcd_editar_funcionario',e.id);if(navigateEmployee)navigateEmployee('equipe',{obraId:filterObra==='all'?'':filterObra});else onTab?.('equipe');}}>{e.name}</RecordAction>
                 <p className="obra-attendance-card__meta">{obraName(e.obra)}{(roleDoDia || e.role) ? ` · ${roleDoDia || e.role}` : ""}{roleDoDia && roleDoDia !== e.role ? " (hoje)" : ""}</p>
               </div>
               <div className="obra-attendance-card__badges">
@@ -14160,7 +14161,9 @@ export default function App() {
   // Layout responsivo
   const { isDesktop, pick } = useBreakpoint();
   const operationalWorkspace=tab!=="tv";
-  const SIDEBAR_W = sidebarCompacta ? 68 : 224;
+  const [sidebarWidth, setSidebarWidth] = useSidebarWidth();
+  const [sidebarResizing, setSidebarResizing] = useState(false);
+  const SIDEBAR_W = sidebarCompacta ? 68 : sidebarWidth;
   // No desktop a navegação vira sidebar → não há barra inferior ocupando espaço
   const navHeight  = isDesktop ? 0 : (hasSubTabs&&!operationalWorkspace ? 132 : 80);
   // Em monitor ultrawide (21:9, 34"), esticar o conteúdo até a borda deixa a
@@ -14391,17 +14394,17 @@ export default function App() {
         minHeight:"100vh", background:"transparent", color:C.text,
         paddingBottom: isDesktop ? 8 : `calc(${navHeight + 8}px + env(safe-area-inset-bottom))`,
         paddingLeft: isDesktop ? SIDEBAR_W : 0,   // abre espaço p/ a sidebar
-        transition: "padding-left .18s ease",
+        transition: sidebarResizing ? "none" : "padding-left .18s ease",
       }}>
 
         {/*  SIDEBAR (só desktop)  */}
         {isDesktop && (
-          <aside className="no-print arcd-sidebar" style={{
+          <aside id="menu-lateral" className="no-print arcd-sidebar" data-resizing={sidebarResizing || undefined} style={{
             position:"fixed", top:0, left:0, bottom:0, width:SIDEBAR_W, zIndex:90,
             background:C.bg, borderRight:`1px solid ${C.border}`,
             display:"flex", flexDirection:"column",
             boxShadow:"none",
-            transition:"width .18s ease",
+            transition:sidebarResizing ? "none" : "width .18s ease",
           }}>
             {/* Marca */}
             <div style={{
@@ -14590,6 +14593,7 @@ export default function App() {
               </div>
               )}
             </div>
+            {!sidebarCompacta && <SidebarResize width={sidebarWidth} onChange={setSidebarWidth} onResizing={setSidebarResizing}/>}
           </aside>
         )}
 
