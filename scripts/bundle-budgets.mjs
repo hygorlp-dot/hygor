@@ -76,7 +76,7 @@
 // Conferência RH e escala de 44h: margem adicional de 4 KiB para o novo fluxo.
 // Limites individuais preservados; validar o total após juntar a main.
 // 02/11/2026: consolidação de previsões já publicadas + indicadores contábeis
-// sobre a interface vigente IBM Plex Sans. Medido: 1.887.889 bytes gzip.
+// sobre a interface vigente. Medido: 1.887.889 bytes gzip.
 // Total 1845 KiB; somente o núcleo operacional financeiro recebe teto 204 KiB
 // (207.545 bytes medidos). Demais chunks, mídia e baseline visual preservados.
 export const BUNDLE_BUDGETS = Object.freeze({

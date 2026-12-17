@@ -55,7 +55,7 @@ import { chamarIA } from "../../../api";
 import {useSyncedWorkObra} from '../../../features/workflow/work-context.js';
 import { ScopeNote } from "../../../design-system/patterns/ScopeNote.jsx";
 
-// Cores do cronograma impresso (DESIGN.md "ARCD Carbon"): verde/azul/vermelho
+// Cores do cronograma impresso: verde/azul/vermelho
 // só como estado; "a iniciar" neutro (aço), não o ouro da marca.
 const COR_A2 = { concluida:"#24A148", andamento:"#0F62FE", aIniciar:"#8D8D8D", critica:"#DA1E28", etapa:"#393939" };
 
@@ -716,7 +716,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
         .map(([rotulo,cor])=>`<span><i style="background:${cor}"></i>${rotulo}</span>`).join("");
       return `<section class="page"><header><div class="id"><h1>Cronograma da obra</h1><p>${esc(nomeObra)}</p></div><div class="leg">${legenda}</div><div class="meta"><b>${esc(dataLonga(iniPag))} a ${esc(dataLonga(fimPag))}</b><span>A2 paisagem · folha ${pag+1} de ${folhas}</span></div></header><table><colgroup>${colsEscolhidas.map(c=>`<col style="width:${({atividade:70,inicio:24,fim:24,dias:15,custo:27,progresso:18,antecessora:38,sucessora:38}[c.id]||22)}mm">`).join("")}<col style="width:${larguraGraficoMm}mm"></colgroup><thead><tr>${cab}<th class="timeline"><div class="regua">${regua}</div></th></tr></thead><tbody>${linhas}</tbody></table><footer>${esc(data.config?.companyName||"MARCELL")} · gerado em ${esc(new Date().toLocaleString("pt-BR"))} · ${contar(tarefas.length,"atividade","atividades")}</footer></section>`;
     }).join("");
-    // Tipografia e paleta do ARCD Carbon (DESIGN.md): Plex Sans no texto, Plex
+    // Tipografia e paleta do relatório: Plex Sans no texto, Plex
     // Mono em datas/valores, grafite/concreto/linha técnica; verde, azul e
     // vermelho só como estado. A impressão espera as fontes carregarem.
     const html=`<!doctype html><html><head><meta charset="utf-8"><title>Cronograma A2 - ${esc(nomeObra)}</title>

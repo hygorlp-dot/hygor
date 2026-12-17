@@ -22,7 +22,7 @@ describe("catálogo Storybook do Design System", () => {
     ]);
 
     const preview = readFileSync(resolve(process.cwd(), ".storybook/preview.jsx"), "utf8");
-    expect(preview).toContain("high-contrast");
-    expect(preview).toContain("comfortable");
+    expect(preview).toContain("enabledThemeIds");
+    expect(preview).toContain("densityOptions");
   });
 });

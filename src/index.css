@@ -362,7 +362,7 @@ canvas {
   min-height: var(--arcd-touch-target-min);
 }
 
-/* ARCD Carbon — camada estrutural da aplicação autenticada. */
+/* Camada estrutural da aplicação autenticada. */
 .arcd-app-shell {
   background: var(--arcd-surface-page) !important;
 }
@@ -743,7 +743,7 @@ canvas {
   }
 }
 
-/* Folha de pagamento — superfície operacional ARCD Carbon */
+/* Folha de pagamento */
 .payroll-workspace {
   display: flex;
   flex-direction: column;
@@ -1813,7 +1813,7 @@ canvas {
   }
 
 /* Ponto por obra — operação diária de campo.
-   A tela mantém a densidade Carbon no desktop e amplia os alvos no celular,
+   A tela mantém a densidade compacta no desktop e amplia os alvos no celular,
    sem alterar a regra de ponto ou esconder as exceções do trabalhador. */
 .obra-attendance {
   width: 100%;
@@ -2916,7 +2916,7 @@ canvas {
 @media(max-width:900px){.obra-fin-summary{grid-template-columns:1fr 1fr}.obra-fin-balance{grid-column:1/-1}.obra-fin-budget-kpis{grid-template-columns:1fr 1fr}.obra-fin-budget-kpis>div:last-child{grid-column:1/-1}}
 @media(max-width:580px){.obra-fin-header{align-items:flex-start;flex-direction:column}.obra-fin-header button{width:100%}.obra-fin-summary{grid-template-columns:1fr}.obra-fin-balance{grid-column:auto}.obra-fin-budget-kpis{grid-template-columns:1fr}.obra-fin-budget-kpis>div:last-child{grid-column:auto}.obra-fin-controls label{width:100%}.obra-fin-controls input{width:100%}.obra-fin-table{min-width:0}.obra-fin-table thead{display:none}.obra-fin-table tr{display:block;padding:var(--arcd-space-3);border-bottom:var(--arcd-border-width) solid var(--arcd-border-default)}.obra-fin-table td{display:flex;justify-content:space-between;gap:var(--arcd-space-2);padding:var(--arcd-space-1) 0;border:0}.obra-fin-table td::before{content:attr(data-label);font-size:var(--arcd-type-caption);text-transform:uppercase;color:var(--arcd-text-secondary)}.obra-fin-categories>div{grid-template-columns:90px 1fr 85px}}
 
-/* Central de obras: controle operacional claro e fiel ao sistema ARCD Carbon. */
+/* Central de obras: controle operacional claro. */
 .works-hub{
   --works-paper:var(--arcd-surface-card);
   --works-surface:var(--arcd-surface-subtle);
@@ -3978,7 +3978,7 @@ canvas {
 .purchase-request-search h4,.purchase-request-material-head h4{color:var(--arcd-text-primary);font:600 var(--arcd-type-card-title,var(--arcd-type-caption))/1.3 "Nimbus Sans",sans-serif}
 .purchase-request-result{display:grid;grid-template-columns:110px minmax(0,1fr) 110px;gap:var(--arcd-space-2);width:100%;min-height:44px;align-items:center;padding:var(--arcd-space-2) var(--arcd-space-2);border:0;border-top:var(--arcd-border-width) solid var(--arcd-border-default);background:var(--arcd-surface-card);color:var(--arcd-text-primary);text-align:left;cursor:pointer}
 .purchase-request-result:first-of-type{border-top:0}.purchase-request-result:hover{background:var(--arcd-surface-subtle)}.purchase-request-result:focus-visible,.purchase-request-remove:focus-visible,.purchase-request-undo button:focus-visible{outline:3px solid color-mix(in srgb, var(--arcd-focus-ring) 35%, transparent);outline-offset:2px}
-.purchase-request-result b,.purchase-request-result strong{font:600 var(--arcd-type-caption)/1.35 "IBM Plex Mono",monospace}.purchase-request-result strong{text-align:right;color:var(--arcd-warning-text)}.purchase-request-result span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--arcd-type-caption)}
+.purchase-request-result b,.purchase-request-result strong{font:600 var(--arcd-type-caption)/1.35 var(--arcd-font-mono)}.purchase-request-result strong{text-align:right;color:var(--arcd-warning-text)}.purchase-request-result span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--arcd-type-caption)}
 .purchase-request-search-error,.purchase-request-undo{display:flex;align-items:center;justify-content:space-between;gap:var(--arcd-space-3);padding:var(--arcd-space-2) var(--arcd-space-2);border:var(--arcd-border-width) solid var(--arcd-danger-border);background:var(--arcd-surface-subtle);color:var(--arcd-danger-text);font-size:var(--arcd-type-caption)}
 .purchase-request-material-head{display:flex;align-items:center;justify-content:space-between;gap:var(--arcd-space-2);flex-wrap:wrap}.purchase-request-material-head>div{display:flex;gap:var(--arcd-space-2);flex-wrap:wrap}
 .purchase-request-items{display:flex;flex-direction:column;gap:var(--arcd-space-2)}.purchase-request-item{padding:var(--arcd-space-3);border:var(--arcd-border-width) solid var(--arcd-border-default);border-radius:var(--arcd-radius-control);background:var(--arcd-surface-card)}
