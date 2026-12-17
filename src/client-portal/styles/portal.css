@@ -57,11 +57,10 @@
 .arcd-client-ledger strong[data-kind=out] {color:var(--arcd-danger-text)}
 .arcd-client-amount[data-kind=in] {color:var(--arcd-success-text)}
 .arcd-client-amount[data-kind=out] {color:var(--arcd-danger-text)}
-.arcd-client-cash-overview {grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}
-.arcd-client-cash-balance {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--arcd-space-3);min-width:0}
-.arcd-client-cash-balance h3 {margin:0}
-.arcd-client-cash-balance>div {flex:1;min-width:0}
-.arcd-client-cash-balance strong {font-size:var(--arcd-type-section-title);white-space:nowrap;flex-shrink:0}
+.arcd-client-cash-overview {grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:start}
+.arcd-client-cash-balance {display:grid;gap:var(--arcd-space-1);min-width:0}
+.arcd-client-cash-balance :is(h3,p) {margin:0}
+.arcd-client-cash-balance strong {font-size:var(--arcd-type-section-title);white-space:nowrap}
 .arcd-client-cash-totals {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--arcd-space-3);margin:0;min-width:0}
 .arcd-client-cash-totals dd {margin:0;font-weight:var(--arcd-font-weight-semibold);overflow-wrap:anywhere}
 .arcd-client-disclosure {border:var(--arcd-border-width) solid var(--arcd-border-default);border-radius:var(--arcd-radius-lg);background:var(--arcd-surface-card);min-width:0}
