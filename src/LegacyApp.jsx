@@ -465,16 +465,18 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
   const [switchingCompany,setSwitchingCompany]=useState(false);
   const [toast,       setToast]       = useState(null);
   const tabPresencaRef = useRef(tab);
+  // Preenchido depois de useWorkspaceSaving: o sinal de presença traz a versão dos dados.
+  const atualizarDeOutrosRef = useRef(/** @type {((versao?:string|null)=>Promise<void>)|null} */ (null));
   useEffect(() => {
     tabPresencaRef.current = tab;
-    if (currentUser?.id) registrarPresenca(tab);
+    if (currentUser?.id) registrarPresenca(tab).then(r=>atualizarDeOutrosRef.current?.(r?.dataUpdatedAt));
   }, [tab, currentUser?.id]);
 
   // Mantém a sessão visível para o administrador sem tocar no JSON principal.
   // O servidor considera on-line quem enviou heartbeat nos últimos 90 segundos.
   useEffect(() => {
     if (!currentUser?.id) return undefined;
-    const atualizar = () => { registrarPresenca(tabPresencaRef.current); };
+    const atualizar = () => { registrarPresenca(tabPresencaRef.current).then(r=>atualizarDeOutrosRef.current?.(r?.dataUpdatedAt)); };
     const aoMudarVisibilidade = () => { if (!document.hidden) atualizar(); };
     const aoFechar = () => { encerrarPresenca(true); };
     const timer = window.setInterval(atualizar, 45000);
@@ -528,11 +530,12 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
     ultimaSync,setUltimaSync,estadoSalvar,setEstadoSalvar,edicaoRecusada,setEdicaoRecusada,
     baseServidorRef,dataAtualRef,ultimoDataRef,saveQueueRef,update,
     isProtectingEdits,hasMemoryEdits,resetSaveSession,parkEquipmentFailure,
-    abrirRecuperacao,descartarMinhaVersao,atualizarPainelTV,recoveryContext,recoveryProps,
+    abrirRecuperacao,descartarMinhaVersao,atualizarPainelTV,atualizarAlteracoesDeOutros,recoveryContext,recoveryProps,
   } = useWorkspaceSaving({
     initialData:initial.data,data,setData,currentUser,showToast,normalizeData,defaultData:DEFAULT,
     hasPendingAttendance:()=>Boolean(attendanceCommandInFlightRef.current||attendanceQueueRef.current?.hasPending()),
   });
+  atualizarDeOutrosRef.current=atualizarAlteracoesDeOutros;
 
   // Ponte de migração para comandos por agregado. O comando é criado dentro
   // da atualização funcional, portanto `expectedVersion` é verificado contra

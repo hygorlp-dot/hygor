@@ -86,7 +86,12 @@ async function handler(req, res) {
         updated_at: agora,
       }, { onConflict: "company_id,key" });
       if (error) throw error;
-      return res.status(200).json({ ok: true, lastSeen: agora });
+      // Carimbo da última gravação dos dados da empresa: o app usa para trazer
+      // o que outras pessoas salvaram. Falha aqui não derruba a presença.
+      const { data: ultima } = await db.from("company_app_data")
+        .select("updated_at").eq("company_id", currentCompany()).like("key", "arced_ponto_v1%")
+        .order("updated_at", { ascending: false }).limit(1).maybeSingle();
+      return res.status(200).json({ ok: true, lastSeen: agora, dataUpdatedAt: ultima?.updated_at || null });
     }
 
     if (action === "offline") {
