@@ -160,14 +160,16 @@ for(const width of [390,1440])for(const theme of ['marcell','noite']){
   let dialog=await abrir();
   await dialog.getByRole('button',{name:'Dividir entre etapas'}).click();
   const divisao=dialog.getByRole('group',{name:'Divisão entre etapas'});
-  await divisao.getByLabel('Etapa 2').selectOption('structure');
-  await divisao.getByLabel('Qtd. (UN)').first().fill('2');
+  await divisao.getByLabel('Etapa 2',{exact:true}).selectOption('structure');
+  await divisao.getByLabel('Qtd. 2 (UN)').fill('2');
   await divisao.getByRole('button',{name:'Etapa',exact:true}).click();
-  await divisao.getByLabel('Etapa 3').selectOption('roof');
-  await divisao.getByLabel('Qtd. (UN)').last().fill('1');
-  await expect(divisao.getByText(/fica com o restante: 2 UN/)).toBeVisible();
-  // A etapa principal não aparece como etapa extra.
-  await expect(divisao.getByLabel('Etapa 3').locator('option[value="foundation"]')).toHaveCount(0);
+  await expect(divisao.getByLabel('Etapa 3',{exact:true})).toBeFocused();
+  await divisao.getByLabel('Etapa 3',{exact:true}).selectOption('roof');
+  await divisao.getByLabel('Qtd. 3 (UN)').fill('1');
+  await expect(divisao.getByText(/FUNDAÇÕES \(principal\): 2 UN · 3 de 5 UN/)).toBeVisible();
+  // A principal e as etapas já usadas não aparecem de novo; o foco vai para a nova linha.
+  await expect(divisao.getByLabel('Etapa 3',{exact:true}).locator('option[value="foundation"],option[value="structure"]')).toHaveCount(0);
+  await expect(divisao.getByRole('button',{name:'Remover ESTRUTURA da divisão'})).toBeVisible();
   expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await page.screenshot({path:info.outputPath('divisao-etapas.png')});
   const scan=await new AxeBuilder({page}).include('[role="dialog"]').analyze();
@@ -179,9 +181,9 @@ for(const width of [390,1440])for(const theme of ['marcell','noite']){
   expect(saved).toMatchObject({orcNivel1Id:'foundation',qtd:5,rateioEtapas:[{orcNivel1Id:'structure',qtd:2},{orcNivel1Id:'roof',qtd:1}]});
   dialog=await abrir();
   const reaberta=dialog.getByRole('group',{name:'Divisão entre etapas'});
-  await expect(reaberta.getByLabel('Etapa 2')).toHaveValue('structure');
-  await expect(reaberta.getByLabel('Etapa 3')).toHaveValue('roof');
-  await expect(reaberta.getByText(/fica com o restante: 2 UN/)).toBeVisible();
+  await expect(reaberta.getByLabel('Etapa 2',{exact:true})).toHaveValue('structure');
+  await expect(reaberta.getByLabel('Etapa 3',{exact:true})).toHaveValue('roof');
+  await expect(reaberta.getByText(/FUNDAÇÕES \(principal\): 2 UN/)).toBeVisible();
   expect(app.errors).toEqual([]);
  });
 }

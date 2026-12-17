@@ -1,28 +1,48 @@
+import { useEffect, useRef } from "react";
 import { Btn, Ic, Inp, Sel } from "../../../legacy/ui.jsx";
+import { uid } from "../../../legacy/format.js";
 import { purchaseUnitOf } from "../unit-conversion.js";
 import { quantidadePrincipal, validarRateioEtapas } from "../stage-split.js";
 import "./item-stage-split.css";
+
+const qtd = valor => Number(valor || 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 
 // Divide um item do pedido entre etapas do orçamento, no mesmo item: a etapa
 // principal (o seletor acima) fica com o restante. Mesmo padrão das remessas.
 export function ItemStageSplit({ item, linhasOrc, onChange }) {
   const partes = item.rateioEtapas || [];
+  const caixa = useRef(null), focar = useRef(false);
+  // Ao abrir a divisão ou acrescentar uma etapa, o foco vai para a nova linha.
+  useEffect(() => {
+    if (focar.current) caixa.current?.querySelector(".item-stage-split__row:last-of-type select")?.focus();
+    focar.current = false;
+  });
+  if ((!partes.length && !item.orcNivel1Id) || linhasOrc.length < 2) return null;
   const unidade = purchaseUnitOf(item);
-  if (!partes.length && !item.orcNivel1Id || linhasOrc.length < 2) return null;
-  const nova = () => onChange([...partes, { orcNivel1Id: "", qtd: "" }]);
+  const nome = id => linhasOrc.find(linha => linha.id === id)?.descricao || "Etapa";
+  const nova = () => { focar.current = true; onChange([...partes, { id: uid(), orcNivel1Id: "", qtd: "" }]); };
   if (!partes.length) return <Btn size="sm" v="ghost" onClick={nova}><Ic n="plus"/> Dividir entre etapas</Btn>;
   const atualizar = (indice, campo, valor) => onChange(partes.map((parte, k) => (k === indice ? { ...parte, [campo]: valor } : parte)));
-  const opcoes = [{ v: "", l: "Selecione a etapa" }, ...linhasOrc.filter(linha => linha.id !== item.orcNivel1Id).map(linha => ({ v: linha.id, l: linha.descricao }))];
+  // Cada lista esconde a etapa principal e as etapas já escolhidas nas outras linhas.
+  const opcoes = indice => [{ v: "", l: "Selecione a etapa" }, ...linhasOrc
+    .filter(linha => linha.id !== item.orcNivel1Id && !partes.some((parte, k) => k !== indice && parte.orcNivel1Id === linha.id))
+    .map(linha => ({ v: linha.id, l: linha.descricao }))];
   const erro = validarRateioEtapas({ ...item, rateioEtapas: partes.filter(parte => parte.orcNivel1Id || parte.qtd) });
-  return <fieldset className="item-stage-split">
+  const principal = quantidadePrincipal(item), total = Number(item.qtd || 0);
+  return <fieldset ref={caixa} className="item-stage-split">
     <legend>Divisão entre etapas</legend>
-    <p className="item-stage-split__note">A etapa principal fica com o restante: <b>{quantidadePrincipal(item).toLocaleString("pt-BR")} {unidade}</b></p>
-    {partes.map((parte, indice) => <div key={indice} className="item-stage-split__row">
-      <Sel label={`Etapa ${indice + 2}`} value={parte.orcNivel1Id} onChange={v => atualizar(indice, "orcNivel1Id", v)} options={opcoes}/>
-      <Inp label={`Qtd. (${unidade})`} type="number" value={parte.qtd} onChange={v => atualizar(indice, "qtd", v)}/>
-      <Btn size="sm" v="ghost" onClick={() => onChange(partes.filter((_, k) => k !== indice))}>Remover etapa</Btn>
-    </div>)}
-    {erro && <p role="alert" className="item-stage-split__note">{erro}</p>}
+    <p className="item-stage-split__note" data-tone={principal > 0 ? undefined : "warning"}>
+      {nome(item.orcNivel1Id)} (principal): <b>{qtd(principal)} {unidade}</b> · {qtd(total - principal)} de {qtd(total)} {unidade} nas outras etapas
+    </p>
+    {partes.map((parte, indice) => {
+      const etapa = parte.orcNivel1Id ? nome(parte.orcNivel1Id) : `etapa ${indice + 2}`;
+      return <div key={parte.id || indice} className="item-stage-split__row">
+        <Sel label={`Etapa ${indice + 2}`} value={parte.orcNivel1Id} onChange={v => atualizar(indice, "orcNivel1Id", v)} options={opcoes(indice)}/>
+        <Inp label={`Qtd. ${indice + 2} (${unidade})`} type="number" value={parte.qtd} onChange={v => atualizar(indice, "qtd", v)}/>
+        <Btn size="sm" v="ghost" ariaLabel={`Remover ${etapa} da divisão`} onClick={() => { focar.current = partes.length > 1; onChange(partes.filter((_, k) => k !== indice)); }}>Remover</Btn>
+      </div>;
+    })}
+    <p aria-live="polite" className="item-stage-split__note" data-tone={erro ? "danger" : undefined}>{erro}</p>
     <Btn size="sm" v="ghost" onClick={nova}><Ic n="plus"/> Etapa</Btn>
   </fieldset>;
 }
