@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 19/11/2026.
+Revisão do conteúdo: 24/11/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -163,6 +163,7 @@ Conteúdo gerado de `src/features/help/help-content.js`, a mesma fonte da ajuda 
 - [Cliente · Consulta de transparência](#guia-cliente_transparencia)
 - [Cliente · Alterar senha e sair](#guia-cliente_conta)
 - [Administrador · Login e senha dos clientes](#guia-cliente_acessos)
+- [Conciliação · Vincular extrato à conta](#guia-conc_vincular_ofx)
 - [Conciliação · Reversão de importações bancárias](#guia-conc_reverter)
 - [Orçamento · Hierarquia de seis níveis](#guia-orc_estrutura)
 - [Orçamento · Comparar revisões](#guia-orc_revisoes)
@@ -170,6 +171,8 @@ Conteúdo gerado de `src/features/help/help-content.js`, a mesma fonte da ajuda 
 - [Arquivos · Exclusão e lixeira](#guia-arquivos_exclusao)
 - [Terceirizados · Recuperar medição](#guia-terc_rascunho)
 - [Apagar conciliação na simulação local](#guia-conc_apagar_local)
+- [Conciliação · Editar classificação](#guia-conc_editar_classificacao)
+- [Conciliação · Receitas de locação](#guia-conc_receitas_locacao)
 
 <a id="guia-fin_previsoes"></a>
 
@@ -401,9 +404,11 @@ Escolha o grupo, a competência e a obra. A aba Administrativo inclui engenheiro
 
 ### Como fazer
 
-1. Escolha Pessoal de obra ou Administrativo no início da tela.
-2. Confira o período e a obra; trocar de grupo preserva esses filtros.
-3. Revise os registros das pessoas do grupo. Use Todos para conferir a empresa completa.
+1. Ao chegar de Revisar ponto na Folha, confira a obra, o mês, o ciclo e o grupo preenchidos. Use Voltar a Folha para retomar a conferência. Se a célula estiver Sem registro, confira o dia antes de marcar uma falta.
+2. Escolha Pessoal de obra ou Administrativo no início da tela.
+3. Confira o período e a obra; trocar de grupo preserva esses filtros.
+4. Revise os registros das pessoas do grupo. Use Todos para conferir a empresa completa.
+5. Para corrigir um atestado já registrado, toque em AT, escolha a Nova situação e use Salvar correção. Escolha Sem marcação para limpar o dia. Se o dia estiver bloqueado, obtenha liberação no Ponto por obra. O anexo já enviado fica no prontuário.
 
 ### Como conferir se deu certo
 
@@ -411,7 +416,7 @@ A lista e os totais mostram o grupo selecionado.
 
 ### O que merece atenção
 
-O grupo é um filtro de consulta; não transfere pessoas nem altera o histórico. Finalizar ponto exige Todos; arquivar a quinzena exige também Todas as obras.
+O grupo é um filtro de consulta; não transfere pessoas nem altera o histórico. Finalizar ponto exige Todos; arquivar a quinzena exige também Todas as obras. Ver arquivo e Finalizar e arquivar quinzena exigem RH ou administrador com acesso à Gestão do ponto da empresa inteira. A opção Restaurar é do administrador com esse acesso.
 
 <a id="guia-ponto_geral_central"></a>
 
@@ -425,9 +430,11 @@ Escolha o grupo, a competência e a obra. A aba Administrativo inclui engenheiro
 
 ### Como fazer
 
-1. Escolha Pessoal de obra ou Administrativo no início da tela.
-2. Confira o período e a obra; trocar de grupo preserva esses filtros.
-3. Revise os registros das pessoas do grupo. Use Todos para conferir a empresa completa.
+1. Ao chegar de Revisar ponto na Folha, confira a obra, o mês, o ciclo e o grupo preenchidos. Use Voltar a Folha para retomar a conferência. Se a célula estiver Sem registro, confira o dia antes de marcar uma falta.
+2. Escolha Pessoal de obra ou Administrativo no início da tela.
+3. Confira o período e a obra; trocar de grupo preserva esses filtros.
+4. Revise os registros das pessoas do grupo. Use Todos para conferir a empresa completa.
+5. Para corrigir um atestado já registrado, toque em AT, escolha a Nova situação e use Salvar correção. Escolha Sem marcação para limpar o dia. Se o dia estiver bloqueado, obtenha liberação no Ponto por obra. O anexo já enviado fica no prontuário.
 
 ### Como conferir se deu certo
 
@@ -435,7 +442,7 @@ A lista e os totais mostram o grupo selecionado.
 
 ### O que merece atenção
 
-O grupo é um filtro de consulta; não transfere pessoas nem altera o histórico. Finalizar ponto exige Todos; arquivar a quinzena exige também Todas as obras.
+O grupo é um filtro de consulta; não transfere pessoas nem altera o histórico. Finalizar ponto exige Todos; arquivar a quinzena exige também Todas as obras. Ver arquivo e Finalizar e arquivar quinzena exigem RH ou administrador com acesso à Gestão do ponto da empresa inteira. A opção Restaurar é do administrador com esse acesso.
 
 <a id="guia-folha_obras"></a>
 
@@ -453,7 +460,9 @@ Escolha o grupo, a competência e a obra. A aba Administrativo inclui engenheiro
 2. Confira a competência, o ciclo e a obra. No celular, abra Competência e escopo para alterá-los e use Buscar funcionário na folha para localizar uma pessoa. Na Folha da quinzena, totais, pendências e relatórios respeitam o grupo.
 3. Em Holerites CLT, escolha uma pessoa do grupo. Confirme o descarte se houver edição não salva antes de trocar de grupo.
 4. Para fechar ou reabrir a quinzena da empresa inteira, escolha Todos e Todas as obras e revise as pendências.
-5. No celular, Buscar funcionário na folha consulta todo o recorte em páginas de até seis pessoas. Abra Indicadores da área para consultar os totais e Pendências para conferir para ver a lista de alertas da quinzena, quando houver.
+5. Em Fechamento da quinzena, abra Ver atestados pendentes para conferir os nomes e as datas. Anexe as imagens no ponto e use Conferir anexos novamente. O ERP libera o fechamento quando todos os atestados tiverem imagem e as demais pendências forem resolvidas.
+6. Use Revisar ponto para abrir Gestão do ponto com a mesma obra, o mesmo mês, ciclo e grupo. Use Voltar a Folha para voltar com a consulta preservada.
+7. No celular, Buscar funcionário na folha consulta todo o recorte em páginas de até seis pessoas. Abra Indicadores da área para consultar os totais e Pendências para conferir para ver a lista de alertas da quinzena, quando houver.
 
 ### Como conferir se deu certo
 
@@ -461,7 +470,7 @@ A lista e os totais mostram o grupo selecionado.
 
 ### O que merece atenção
 
-O fechamento inclui os dois grupos. As áreas gerais, como encargos e projeção, mantêm seu escopo próprio; nelas o seletor de grupo não aparece. O grupo não muda a lotação nem o cálculo individual.
+O fechamento inclui os dois grupos. As áreas gerais, como encargos e projeção, mantêm seu escopo próprio; nelas o seletor de grupo não aparece. O grupo não muda a lotação nem o cálculo individual. Conferir anexos, fechar ou reabrir a quinzena exige RH ou administrador com acesso à Folha da empresa inteira.
 
 <a id="guia-folha_central"></a>
 
@@ -479,7 +488,9 @@ Escolha o grupo, a competência e a obra. A aba Administrativo inclui engenheiro
 2. Confira a competência, o ciclo e a obra. No celular, abra Competência e escopo para alterá-los e use Buscar funcionário na folha para localizar uma pessoa. Na Folha da quinzena, totais, pendências e relatórios respeitam o grupo.
 3. Em Holerites CLT, escolha uma pessoa do grupo. Confirme o descarte se houver edição não salva antes de trocar de grupo.
 4. Para fechar ou reabrir a quinzena da empresa inteira, escolha Todos e Todas as obras e revise as pendências.
-5. No celular, Buscar funcionário na folha consulta todo o recorte em páginas de até seis pessoas. Abra Indicadores da área para consultar os totais e Pendências para conferir para ver a lista de alertas da quinzena, quando houver.
+5. Em Fechamento da quinzena, abra Ver atestados pendentes para conferir os nomes e as datas. Anexe as imagens no ponto e use Conferir anexos novamente. O ERP libera o fechamento quando todos os atestados tiverem imagem e as demais pendências forem resolvidas.
+6. Use Revisar ponto para abrir Gestão do ponto com a mesma obra, o mesmo mês, ciclo e grupo. Use Voltar a Folha para voltar com a consulta preservada.
+7. No celular, Buscar funcionário na folha consulta todo o recorte em páginas de até seis pessoas. Abra Indicadores da área para consultar os totais e Pendências para conferir para ver a lista de alertas da quinzena, quando houver.
 
 ### Como conferir se deu certo
 
@@ -487,33 +498,36 @@ A lista e os totais mostram o grupo selecionado.
 
 ### O que merece atenção
 
-O fechamento inclui os dois grupos. As áreas gerais, como encargos e projeção, mantêm seu escopo próprio; nelas o seletor de grupo não aparece. O grupo não muda a lotação nem o cálculo individual.
+O fechamento inclui os dois grupos. As áreas gerais, como encargos e projeção, mantêm seu escopo próprio; nelas o seletor de grupo não aparece. O grupo não muda a lotação nem o cálculo individual. Conferir anexos, fechar ou reabrir a quinzena exige RH ou administrador com acesso à Folha da empresa inteira.
 
 <a id="guia-home"></a>
 
 ## Dashboard
 
-Entender a situação da empresa e decidir o que conferir primeiro.
+Identificar o que precisa de atenção e acompanhar as obras.
 
 ### Antes de começar
 
-Escolha o mês. Os indicadores consolidam os dados do seu acesso; Obra em foco não filtra o painel.
+O painel mostra as informações liberadas para o seu perfil. Obra em foco não filtra o painel.
 
 ### Como fazer
 
-1. Leia Entradas de caixa, Custos reconhecidos e Movimento líquido de caixa.
-2. Abra Como ler os indicadores para conferir faturamento por competência, entradas, saídas e os critérios de situação das obras.
-3. Ao abrir um indicador financeiro, confira o mesmo mês e o recorte consolidado no DRE de destino. Obra em foco permanece disponível para as telas operacionais.
-4. Abra uma obra ou uma pendência e confira os registros de origem antes de tomar uma decisão.
-5. Se Atualizar falhar, a consulta mantém os dados exibidos. Sem conexão, reconecte-se antes de tentar novamente. A mensagem só menciona edição protegida quando houver edição pendente; atualizar não reenvia uma confirmação operacional.
+1. Comece por Atenção agora, quando houver destaques. Leia a obra ou área, o motivo e a data disponível. Selecione Abrir para entrar na tela responsável ou Ver todas as pendências para ir à lista.
+2. Em Operação em campo, compare presenças, faltas e diários de Hoje e Ontem.
+3. Use Buscar obra no placar no cabeçalho para ir direto ao campo Buscar obra. Digite parte do nome para localizar a obra. A busca funciona junto com o filtro de situação. Selecione Hoje ou Ontem para mudar o dia do ponto e do diário. Leia o motivo em Situação da obra e confira presenças e faltas na coluna do Ponto.
+4. No celular, use Ver indicadores na obra para consultar etapa, avanço, custo e prazo. Use Ocultar indicadores para recolher. Em qualquer tela, selecione o nome da obra para abri-la, se o seu perfil puder.
+5. No Desafio dos diários, veja quantos dias faltam para o próximo marco de 1, 3 ou 5. O placar conta um dia por data com diário concluído, nos últimos sete dias.
+6. Na linha da obra, use Abrir rascunho ou Preparar diário para abrir o Diário de obra na data selecionada. Consultar cancelamento abre o diário cancelado somente para leitura. Use Voltar a Dashboard para retomar a data, a busca e o filtro do placar.
+7. Em Principais pendências, filtre por área para ver a fila. Na faixa dos indicadores mensais, escolha o mês e abra Como ler os indicadores.
+8. Se Atualizar falhar, a consulta mantém os dados exibidos. Sem conexão, reconecte-se antes de tentar novamente. A mensagem só menciona edição protegida quando houver edição pendente; atualizar não reenvia uma confirmação operacional.
 
 ### Como conferir se deu certo
 
-Você distingue resultado por competência de movimento de caixa e identifica o recorte da consulta.
+Você encontra a próxima ação, compara o ponto e acompanha o avanço das obras.
 
 ### O que merece atenção
 
-Entradas menos saídas no mês não é saldo bancário acumulado. O percentual de custos usa faturamento por competência; sem faturamento positivo, não se apresenta percentual. A contagem de críticas do critério executivo usa o cadastro completo disponível; Suas obras hoje usa a classificação operacional descrita no quadro.
+A falta entra na contagem quando é lançada no Ponto. Consulte Como é calculada a situação da obra para ver os critérios do selo. Hoje e Ontem não mudam a janela do desafio. Os custos do placar vêm do DRE até o último mês fechado.
 
 <a id="guia-tv"></a>
 
@@ -530,6 +544,8 @@ Confirme a data da última atualização.
 1. Escolha a visão disponível para apresentação.
 2. Leia os dados e os alertas apresentados.
 3. Use a atualização disponível quando precisar de dados recentes.
+4. No Panorama executivo, use Pausar rotação para manter a página e as fotos atuais. Use Página anterior e Próxima página para navegar. Retomar rotação volta a alternar as obras e as fotos. As atualizações de dados continuam durante a pausa.
+5. No computador, leia os totais na faixa superior. Em cada obra, compare o avanço executado com o planejado e confira o diário, os atrasos, a qualidade e as compras. A primeira pendência e o prazo aparecem no rodapé do quadro da obra.
 
 ### Como conferir se deu certo
 
@@ -633,9 +649,11 @@ Tenha o nome, o cliente e os dados contratuais da obra.
 2. No cadastro, preencha os dados solicitados, revise e salve. Informe datas que existam no calendário.
 3. Abra a obra para acessar orçamento, planejamento, equipe e demais áreas.
 4. Para organizar pastas no OneDrive, o administrador abre Arquivos e pastas e usa Preparar pastas quando a integração estiver conectada. Abrir a Central de obras só consulta os dados.
-5. No contrato por administração, escolha separadamente Equipamentos / locação e Engenharia de campo para definir se esses custos recebem a taxa. Para excluir engenharia, selecione a Categoria de custo da engenharia de campo já usada nos lançamentos. Não há vínculo por nome ou descrição. Revise a base antes de salvar.
-6. Na lista, confira o intervalo de resultados. Anterior e Próxima mostram até 12 registros por página; a busca considera toda a lista disponível, não só a página atual. Alterar o recorte volta à primeira página. Totais e relatórios continuam usando o conjunto completo.
-7. No celular, Indicadores da área reúne os totais da carteira sem afastar a busca. Abra para consultar; os filtros e a paginação ficam antes dos cartões.
+5. No computador, abra Painel e use Buscar obras no mesmo quadro dos filtros de situação. O total de resultados acompanha a busca.
+6. No contrato por administração, escolha separadamente Equipamentos / locação e Engenharia de campo para definir se esses custos recebem a taxa. Para excluir engenharia, selecione a Categoria de custo da engenharia de campo já usada nos lançamentos. Não há vínculo por nome ou descrição. Revise a base antes de salvar.
+7. Na lista, confira o intervalo de resultados. Anterior e Próxima mostram até 12 registros por página; a busca considera toda a lista disponível, não só a página atual. Alterar o recorte volta à primeira página. Totais e relatórios continuam usando o conjunto completo.
+8. No celular, Indicadores da área reúne os totais da carteira sem afastar a busca. Abra para consultar; os filtros e a paginação ficam antes dos cartões.
+9. Em Nova obra ou Editar obra, use Revisar cadastro no rodapé. Confira o resumo antes de escolher Confirmar e salvar.
 
 ### Como conferir se deu certo
 
@@ -657,18 +675,19 @@ Confira o nome da obra no cabeçalho.
 
 ### Como fazer
 
-1. Leia o resumo e as ações disponíveis.
-2. Escolha a área da obra pelo menu ou seletor de telas.
-3. Consulte os detalhes na área escolhida e retorne à visão geral quando necessário.
-4. Nos atalhos da visão geral, Abrir Medições a faturar consulta cobranças do cliente. Em Obra → Medição física, acompanhe o avanço dos serviços. Ao escolher um grupo do menu, sua primeira tela abre imediatamente.
+1. Em Geral, escolha uma aba na faixa Informações da obra. Comece em Resumo para conferir orçamento, compras, custo reconhecido e avanço físico. Em telas estreitas, deslize a faixa para ver as demais abas. Ao voltar à mesma obra durante a sessão, a aba que você estava consultando reaparece na faixa.
+2. Em Avanço por etapa, veja as etapas vinculadas ao planejamento. Use Abrir planejamento para conferir vínculos e atrasos.
+3. Use Próximas ações para abrir a área de uma pendência da obra.
+4. Expanda Previsão executiva da obra, Mudanças e aditivos se precisar dos detalhes. Use as abas Detalhes gerais, Dados do cliente, Financeiro e as demais para consultar cada assunto logo abaixo da faixa.
+5. Em Próximos recebimentos, consulte as medições da obra que ainda têm valor a receber do cliente. Use Abrir Medições a faturar para conferir as cobranças. Em Obra → Medição física, acompanhe o avanço dos serviços. Ao escolher um grupo do menu, sua primeira tela abre imediatamente.
 
 ### Como conferir se deu certo
 
-Você está na área desejada, mantendo a obra selecionada.
+A visão geral resume a situação e os atalhos abrem a área mantendo a obra selecionada.
 
 ### O que merece atenção
 
-A lotação administrativa da equipe e a obra onde o ponto foi capturado são informações diferentes.
+Comprometido em compras e custo reconhecido representam etapas diferentes e não devem ser somados. O avanço usa os registros do planejamento, com prioridade para a medição técnica aprovada. A lotação administrativa da equipe e a obra onde o ponto foi capturado são informações diferentes.
 
 <a id="guia-orc"></a>
 
@@ -682,22 +701,27 @@ Selecione a obra e confira a versão do orçamento.
 
 ### Como fazer
 
-1. Use Novo orçamento para cadastrar ou abra um orçamento existente. Ao vincular uma obra no novo orçamento, Cliente, Local / Endereço e Área construída são preenchidos a partir dessa obra. Confira os valores; suas edições são preservadas ao trocar a obra. Guia do orçamento explica os recursos desta tela.
-2. Cadastre até seis níveis de etapas e confira os serviços.
-3. Revise unidade, quantidade, composição e preço de cada item.
-4. Confira os totais, salve as alterações e use a saída de relatório disponível.
-5. Em Análises e ferramentas, abra Conferência do orçamento inteiro. Use Tipo de ocorrência para ver A medir, A cotar ou Fora do escopo. Filtre por Etapa da ocorrência ou busque pelo item. Selecione a ocorrência para abrir a linha e revisar quantidade, preço ou composição.
-6. Em uma versão editável, use Excluir do escopo somente depois de confirmar que o serviço pendente não faz parte da obra. Informe o Motivo da exclusão e confirme. Use Fora do escopo para consultar o responsável e a data ou para Reincluir no escopo. Alterar os dados do serviço pode reabrir a pendência.
-7. Confira Total parcial na tela, no PDF e no Excel enquanto houver serviços a medir ou a cotar. No PDF, as exclusões aparecem junto aos itens. No Excel, consulte a aba Fora do escopo para ver os motivos e responsáveis.
-8. Em Dados e versões, use Comparar revisões para consultar as diferenças por serviço entre versões do mesmo orçamento.
+1. Em Obras, abra a obra e escolha Orçamento na faixa Informações da obra. Uma única versão vinculada abre diretamente, inclusive em rascunho. Com várias versões, escolha a desejada na lista. Abrir uma versão permite consultá-la. A aprovação para uso no controle da obra é uma ação separada. Use Orçamentos para voltar à lista ou Novo orçamento para cadastrar. Ao vincular uma obra no novo orçamento, Cliente, Local / Endereço e Área construída são preenchidos a partir dessa obra. Confira os valores; suas edições são preservadas ao trocar a obra. Guia do orçamento explica os recursos desta tela.
+2. Na barra da planilha da obra, use Buscar itens por código ou descrição para localizar itens já orçados. A busca mostra os itens e suas etapas, mantendo os totais do orçamento completo. Apague a busca para voltar à planilha inteira.
+3. Cadastre até seis níveis de etapas e confira os serviços. Cada etapa mostra quantos subníveis e itens tem e quanto representa do total do orçamento.
+4. Para incluir um serviço, use + Adicionar item na barra da planilha e escolha a Etapa que recebe o item, ou use Mais ações da etapa → Adicionar item, que já traz a etapa escolhida.
+5. Revise unidade, quantidade, composição e preço de cada item. Unit. sem BDI é o custo que você digita; Unit. com BDI e Total com BDI são calculados com o BDI (Benefícios e Despesas Indiretas) da linha. Use Colunas para mostrar ou ocultar campos opcionais e Recolher todas ou Expandir todas para navegar pelas etapas. No celular, cada item aparece como um cartão. Abra Opções da planilha para acessar Colunas, Recolher todas ou Expandir todas e Adicionar pavimento. Use Ver composição, junto ao total, para conferir o custo direto, o BDI e o valor por metro quadrado ou a quantidade de itens. A fonte e a data dos preços ficam em Dados e versões.
+6. Confira os totais, salve as alterações e use a saída de relatório disponível.
+7. Em Análises e ferramentas, abra Conferência do orçamento inteiro. Use Tipo de ocorrência para ver A medir, A cotar ou Fora do escopo. Filtre por Etapa da ocorrência ou busque pelo item. Selecione a ocorrência para abrir a linha e revisar quantidade, preço ou composição.
+8. Em uma versão editável, use Excluir do escopo somente depois de confirmar que o serviço pendente não faz parte da obra. Informe o Motivo da exclusão e confirme. Use Fora do escopo para consultar o responsável e a data ou para Reincluir no escopo. Alterar os dados do serviço pode reabrir a pendência.
+9. Confira Total parcial na tela, no PDF e no Excel enquanto houver serviços a medir ou a cotar. No PDF, as exclusões aparecem junto aos itens. No Excel, consulte a aba Fora do escopo para ver os motivos e responsáveis.
+10. Em Dados e versões, use Comparar revisões para consultar as diferenças por serviço entre versões do mesmo orçamento.
+11. No botão Ajuda, abra Manual completo para consultar os guias Hierarquia de seis níveis e Comparar revisões. Ao fechar a ajuda, você volta ao orçamento e aos filtros que estava usando.
+12. Em Novo orçamento, percorra os campos e confira a base de preços. Use Criar ou Cancelar no rodapé do formulário.
+13. Em Copiar de outra obra, confira a obra e o orçamento de origem antes de escolher Copiar no rodapé. Na edição dos dados, o rodapé também reúne as ações para salvar e cancelar.
 
 ### Como conferir se deu certo
 
-A versão consultada contém os itens e totais esperados.
+A versão consultada contém os itens e totais esperados. Quantidade × Unit. com BDI confere com o Total com BDI de cada item.
 
 ### O que merece atenção
 
-Não altere quantidades só para ajustar o total. Confira a versão antes de editar.
+Não altere quantidades só para ajustar o total. Confira a versão antes de editar. Quando aparecer Data-base não informada, registre a data dos preços em Dados e versões → Dados antes de usar o orçamento como referência.
 
 <a id="guia-plan"></a>
 
@@ -711,13 +735,15 @@ Confirme a obra e o orçamento usado no planejamento.
 
 ### Como fazer
 
-1. Confira a obra e o cronograma. Se as etapas estiverem pendentes, use Atualizar cronograma pelo orçamento. A abertura da tela só consulta o plano. A ação exige permissão de edição e disponibilidade para salvar.
-2. Se aparecer Resolver salvamento, confira a edição protegida antes de continuar. Após falha de armazenamento, use Verificar armazenamento na recuperação; após conflito, consulte a versão atual e faça a escolha indicada. A abertura da tela não deve reenviar uma edição recusada.
-3. Selecione as atividades e revise os vínculos com o orçamento. Se aparecer Vínculos do cronograma exigem conferência, confira com o administrador os planos, as tarefas e as identificações das versões. Não apague uma tarefa nem escolha um orçamento só pela semelhança do nome. Enquanto houver ambiguidade, a tela permite escolher outra obra e ler a orientação, sem editar o cronograma.
-4. Defina datas e duração no cronograma.
-5. Acompanhe o realizado e compare com a linha de base, quando houver.
-6. Para aprovação e versões preservadas, abra Linha de base aprovada e SPI. Prepare uma proposta, confira os itens e calendário e solicite aprovação ao administrador ou à diretoria. A Ajuda passa a mostrar o guia específico enquanto essa área estiver aberta. Fotografias legadas de datas não calculam SPI.
-7. Evolução informada acompanha os percentuais do planejamento. O avanço oficial depende de boletins técnicos aprovados, disponíveis em Medição física. Abra Escala, calendário e colunas quando precisar ajustar a visualização.
+1. Logo após selecionar a obra, confira a versão em Orçamento em uso no cronograma. Na planilha de Orçamento, Controle ativo indica a versão que serve de referência. Compare revisões antes de trocar essa base. Em Dias, os botões marcados mostram a semana de trabalho. Confira o ano dos feriados. Use Fechar para sair ou Salvar calendario para aplicar.
+2. Confira a obra e o cronograma. Se as etapas estiverem pendentes, use Atualizar cronograma pelo orçamento. A abertura da tela só consulta o plano. A ação exige permissão de edição e disponibilidade para salvar.
+3. Se aparecer Resolver salvamento, confira a edição protegida antes de continuar. Após falha de armazenamento, use Verificar armazenamento na recuperação; após conflito, consulte a versão atual e faça a escolha indicada. A abertura da tela não deve reenviar uma edição recusada.
+4. Selecione as atividades e revise os vínculos com o orçamento. Se aparecer Vínculos do cronograma exigem conferência, confira com o administrador os planos, as tarefas e as identificações das versões. Não apague uma tarefa nem escolha um orçamento só pela semelhança do nome. Enquanto houver ambiguidade, a tela permite escolher outra obra e ler a orientação, sem editar o cronograma.
+5. Defina datas e duração no cronograma.
+6. Compare Evolução informada e Valor do avanço informado com Medição aprovada. Consulte o boletim em Avanço físico e confira os vínculos por item, mesmo com 100% por valor. Em Resultado no DRE, consulte o custo do mês, se tiver acesso.
+7. Em Materiais e compras, escolha a etapa e confira necessidade, insumos e estoque livre. Em Pedidos da etapa, veja previsão e recebimento dos pedidos vinculados à solicitação. Use Abrir pedido para conferir as remessas em Compras. Estoque e pedidos por material abrangem a obra inteira.
+8. Para aprovação e versões preservadas, abra Linha de base aprovada e SPI. Prepare uma proposta, confira os itens e calendário e solicite aprovação ao administrador ou à diretoria. A Ajuda passa a mostrar o guia específico enquanto essa área estiver aberta. Fotografias legadas de datas não calculam SPI.
+9. Evolução informada acompanha os percentuais do planejamento. O avanço oficial depende de boletins técnicos aprovados, disponíveis em Medição física. Abra Escala, calendário e colunas quando precisar ajustar a visualização.
 
 ### Como conferir se deu certo
 
@@ -780,7 +806,7 @@ O projeto apresenta a informação atualizada na área correta.
 
 ### O que merece atenção
 
-Ao usar o controle de tempo, confira a sessão ativa e encerre-a ao concluir a atividade.
+Ao usar o controle de tempo, confira a sessão ativa e encerre-a ao concluir a atividade. Se aparecer Prazo inválido, confira o prazo em Editar projeto ou Editar na atividade. Se aparecer Data inválida no histórico, confira a data com a equipe responsável.
 
 <a id="guia-rdo"></a>
 
@@ -795,7 +821,7 @@ O engenheiro deve conferir a obra, a data, o planejamento, o orçamento de contr
 ### Como fazer
 
 1. Pesquise por código, obra ou descrição. No celular, toque em Filtros para ajustar datas, obra, status e clima.
-2. Abra Novo relatório ou o diário em preparação.
+2. Abra Novo relatório ou o diário em preparação. Se você veio pelo Placar das obras, confira a obra e a data selecionadas. Um diário em branco só é registrado ao salvar um preenchimento.
 3. Leia as atividades previstas no planejamento e use Levantar para abrir a atividade, ou + Serviço para outra atividade.
 4. Selecione o serviço. Quando houver um único item na etapa, o vínculo orçamentário e a unidade vêm preenchidos. Caso contrário, escolha Item do orçamento da atividade uma vez.
 5. Use Vincular equipe presente do ponto e confira quem realmente executou. Registre Quantidade executada hoje, inclusive zero se não houve produção aceita. O acumulado anterior revisado sugere o novo percentual; confira o Progresso acumulado.
@@ -803,6 +829,7 @@ O engenheiro deve conferir a obra, a data, o planejamento, o orçamento de contr
 7. Salve o serviço e confira a confirmação do servidor. Complete o relato e o clima de manhã e tarde; o clima noturno é opcional. Faça a revisão técnica e use Concluir relatório. Apenas o engenheiro pode revisar e concluir.
 8. Após concluir, use Consultar no histórico para conferir Produção do dia, Unidade registrada, Item do orçamento, Progresso acumulado e horas de cada pessoa. PDF abre a impressão com os mesmos dados. Horas de atividade única identificam o ponto consultado e a data; divisões explícitas aparecem como apropriação registrada. Registros antigos mostram Não informado quando não possuem o dado.
 9. Em Previsões gerenciais, os dados confirmados alimentam automaticamente saldo a executar, produtividade e dimensionamento.
+10. Em Novo serviço, confira Orçamento de controle da obra antes de escolher o item e informar a produção. Se a base estiver ausente, confira a versão aprovada em Obras → Orçamento.
 
 ### Como conferir se deu certo
 
@@ -851,11 +878,12 @@ Confira a obra, o período e os serviços do orçamento.
 
 ### Como fazer
 
-1. Abra os serviços a medir.
-2. Informe ou confira as quantidades executadas e as evidências.
-3. Revise os totais e salve a medição na competência correta.
-4. Use Buscar serviço da medição para localizar um serviço sem alterar os demais. Evolução por valor pondera o valor dos serviços; sem valores vinculados, mostra Sem base de valor. No Planejamento, a média pondera a duração. O avanço oficial depende dos boletins técnicos aprovados; informar percentuais não substitui essa aprovação.
-5. Na lista, confira o intervalo de resultados. Anterior e Próxima mostram até 12 registros por página; a busca considera toda a lista disponível, não só a página atual. Alterar o recorte volta à primeira página. Totais e relatórios continuam usando o conjunto completo.
+1. Confira Orçamento de controle da medição no início da tela. Em Evolução por serviço, use Buscar serviço da medição para conferir os avanços. O boletim aprovado registra o avanço oficial da obra.
+2. Abra os serviços a medir.
+3. Informe ou confira as quantidades executadas e as evidências.
+4. Revise os totais e salve a medição na competência correta.
+5. Use Buscar serviço da medição para localizar um serviço sem alterar os demais. Evolução por valor pondera o valor dos serviços; sem valores vinculados, mostra Sem base de valor. No Planejamento, a média pondera a duração. O avanço oficial depende dos boletins técnicos aprovados; informar percentuais não substitui essa aprovação.
+6. Na lista, confira o intervalo de resultados. Anterior e Próxima mostram até 12 registros por página; a busca considera toda a lista disponível, não só a página atual. Alterar o recorte volta à primeira página. Totais e relatórios continuam usando o conjunto completo.
 
 ### Como conferir se deu certo
 
@@ -880,6 +908,8 @@ Confira a obra, o material e a unidade de medida.
 1. Consulte o saldo e o histórico do material.
 2. Registre a movimentação disponível com quantidade e motivo.
 3. Confira o saldo e a movimentação após a confirmação.
+4. Em Movimentos, use Abrir pedido seguido do número para consultar a compra de origem. A ação aparece quando a entrada tem um pedido vinculado e seu perfil pode abrir Compras. Na tela geral, confira todas as obras listadas antes de gerar reposição.
+5. Em Cadastros e análises, abra Insumos ou Composições. Ao cadastrar ou editar, use Salvar ou Cancelar no rodapé.
 
 ### Como conferir se deu certo
 
@@ -977,6 +1007,7 @@ Tenha obra, descrição, unidade, quantidade e data necessária.
 4. Revise obra, data necessária, materiais, quantidades, unidades e etapa do orçamento; preencha os dados ausentes.
 5. Use Formalizar e enviar para Compras e aguarde a confirmação do servidor. Consulte Pedido original da conversa na solicitação.
 6. Confira Unidade de compra e o conteúdo de cada embalagem na unidade de referência. Use a embalagem ou o certificado do fornecedor: descrição, bitola e comprimento não definem o fator automaticamente. Ao trocar unidade ou comprimento, confira e informe o fator novamente.
+7. Os botões Cancelar e Formalizar e enviar para Compras ficam no rodapé enquanto você percorre os campos. Se a solicitação tiver dados inválidos, confira o primeiro campo destacado. Ao sair com alterações, use Continuar editando para voltar ao formulário.
 
 ### Como conferir se deu certo
 
@@ -1047,6 +1078,7 @@ Confira os itens e as quantidades da solicitação.
 1. Abra ou prepare a cotação dos itens.
 2. Registre as propostas e compare preço, frete, descontos e prazo.
 3. Escolha a proposta por item, justifique quando solicitado e confirme a decisão.
+4. No celular, deslize a tabela para ver os outros fornecedores. Ao preparar uma cotação, use Salvar cotação no rodapé. Cancelar permite voltar à edição ou descartar alterações.
 
 ### Como conferir se deu certo
 
@@ -1054,7 +1086,7 @@ A decisão identifica os fornecedores e os itens atendidos.
 
 ### O que merece atenção
 
-Uma decisão parcial não resolve os itens restantes. Confira o custo final e as condições.
+Uma decisão parcial deixa outros itens em aberto. Na ficha da compra conjunta, abra Custos para comparar as propostas e Itens e orçamento para rastrear os vínculos registrados.
 
 ### Quem cuida de cada parte
 
@@ -1088,9 +1120,10 @@ Confira o limite e a responsabilidade do seu perfil.
 
 ### Como fazer
 
-1. Abra a decisão pendente.
-2. Leia as propostas, o custo final, a obra e a justificativa.
-3. Aprove ou recuse pela ação disponível e confira a situação após confirmar.
+1. Na Fila de trabalho ou em Aprovações, use Ver aprovação na solicitação desejada.
+2. Leia Próxima ação. Confira a obra, a data em que o material é necessário, o prazo da etapa e os aprovadores indicados. Abra Materiais solicitados e Histórico de decisões para conferir a origem e as decisões anteriores.
+3. Se você for aprovador da etapa, use Aprovar ou informe o motivo e use Reprovar. Confira a confirmação do servidor.
+4. Se aparecer Aguardando configuração, peça à Administração para conferir a aprovação da solicitação. Use Voltar à fila para retomar o mesmo recorte.
 
 ### Como conferir se deu certo
 
@@ -1136,6 +1169,7 @@ Tenha o fornecedor, a obra e as condições negociadas.
 2. Confira itens, quantidades, entrega, frete e condições de pagamento.
 3. Use a ação disponível para o estado do pedido e acompanhe a resposta.
 4. Compare preços somente na mesma unidade e com conversão conferida. Se a comparação estiver indisponível, confira a unidade de referência, o preço e o fator antes de decidir.
+5. Ao preencher um pedido, use Salvar pedido ou Salvar rascunho no rodapé, conforme a situação escolhida. Para sair sem salvar, use Cancelar e confira o aviso antes de descartar.
 
 ### Como conferir se deu certo
 
@@ -1143,7 +1177,7 @@ A ficha do pedido e sua situação correspondem ao combinado.
 
 ### O que merece atenção
 
-Pedido cancelado mantém histórico. Não recrie o pedido antes de conferir o que já foi confirmado.
+Na ficha completa, abra Itens e orçamento para conferir solicitação, cotação, pedido e etapa. Compare a parcela desta compra com o comprometido da etapa. Rascunhos ficam fora do comprometido. Pedido cancelado mantém histórico. Em Pagamentos, perfis autorizados podem conferir obrigação, saldo, baixas e comprovantes. Consulte o documento em Pagamentos ou abra o movimento já vinculado na Conciliação. Os atalhos só consultam registros existentes. Em DRE e caixa, compare comprometido, custo reconhecido e valor pago. Abra o memorial da compra ou o DRE da competência para conferir as notas vinculadas.
 
 ### Quem cuida de cada parte
 
@@ -1177,14 +1211,16 @@ Confira a entrega, o pedido e a pessoa que recebeu.
 
 ### Como fazer
 
-1. Localize o pedido aguardando recebimento.
-2. Informe somente as quantidades que chegaram e registre a conferência solicitada.
-3. Use Dar entrada no estoque e confira o recebido, o saldo pendente e o estoque. Sem confirmação, repita o botão ou, após recarregar, use Retomar trabalho salvo.
-4. Se a entrada for recusada por conversão ou unidade incompatível, confira o pedido e o cadastro do material vinculado antes de tentar novamente. O sistema calcula quantidade e custo do estoque pelo pedido e não corrige entradas antigas automaticamente.
+1. Em Receber, confirme a obra indicada em Obra que recebe o material. O valor da entrada corresponde aos materiais informados no formulário.
+2. Localize o pedido aguardando recebimento.
+3. Informe somente as quantidades que chegaram e registre a conferência solicitada.
+4. Use Dar entrada no estoque e confira o recebido, o saldo pendente e o estoque. Sem confirmação, repita o botão ou, após recarregar, use Retomar trabalho salvo.
+5. Se a entrada for recusada por conversão ou unidade incompatível, confira o pedido e o cadastro do material vinculado antes de tentar novamente. O sistema calcula quantidade e custo do estoque pelo pedido e não corrige entradas antigas automaticamente.
+6. Se Dar entrada no estoque retornar um erro, leia o aviso acima dos botões e confira as quantidades antes de tentar novamente.
 
 ### Como conferir se deu certo
 
-O pedido mostra a entrega total ou parcial correta.
+Na ficha completa, abra Conferência e compare Pedido, Recebido, Faturado vinculado e A receber por item. Compras ou a obra confere diferenças da entrega. O Financeiro confere a nota e os vínculos dos itens.
 
 ### O que merece atenção
 
@@ -1230,7 +1266,7 @@ Tenha nome ou documento do fornecedor para evitar duplicidade.
 2. Confira contatos, identificação e informações disponíveis.
 3. Consulte as avaliações e o histórico para apoiar a escolha na compra.
 4. Na lista, confira o intervalo de resultados. Anterior e Próxima mostram até 12 registros por página; a busca considera toda a lista disponível, não só a página atual. Alterar o recorte volta à primeira página. Totais e relatórios continuam usando o conjunto completo.
-5. No celular, use Buscar fornecedor e abra Obra e período para alterar o recorte. O ranking mostra a nota geral. Toque no nome para conferir preço, frete, prazo, qualidade e a quantidade de evidências. Abra Indicadores de fornecedores para consultar os totais ou Como a nota é calculada para consultar os critérios.
+5. No celular, use Buscar fornecedor e abra Obra e período para alterar o recorte. Em Ranking geral, confira o período e a quantidade de pedidos. Toque no nome do fornecedor para ver a nota, as propostas e os documentos de frete da amostra. Em Pedidos da amostra, expanda um pedido para conferir o valor, a cotação vinculada, o prazo cotado e as remessas recebidas com data prevista. Use Abrir pedido, quando disponível, para consultar os itens e os recebimentos na ficha de Compras. Abra Como a nota é calculada para consultar os critérios. Uma nota com poucos registros tem uma base limitada.
 
 ### Como conferir se deu certo
 
@@ -1253,8 +1289,8 @@ Selecione a obra e os materiais que quer analisar.
 ### Como fazer
 
 1. Escolha a consulta de curva, preços ou alertas.
-2. Localize o material e confira unidade, período e fornecedor.
-3. Compare registros equivalentes e consulte a origem quando houver diferença.
+2. Em Vínculos do orçamento e planejamento por obra, confira os registros ou datas em falta. Use Abrir Orçamento ou Abrir Planejamento para consultar a obra, se seu perfil permitir.
+3. Localize o material e confira unidade, período e fornecedor. Compare registros equivalentes e consulte a origem quando houver diferença.
 
 ### Como conferir se deu certo
 
@@ -1277,7 +1313,7 @@ Escolha Pessoal de obra, Administrativo ou Todos; depois confira a obra e o per�
 ### Como fazer
 
 1. Confira a data. O nome abre a ficha conforme seu acesso.
-2. Marque Presente, Meio dia ou Falta. Mais opções reúne outras situações, jornada e observações. Férias, atestado e folga são registros válidos e aparecem no cartão.
+2. Marque Presente, Meio dia ou Falta. Mais opções reúne outras situações, jornada e observações. Para atestado, abra Mais opções e escolha Atestado. Confira funcionário e data, use Selecionar imagem do atestado e depois Confirmar e anexar. Se a imagem ainda não estiver disponível, use Registrar AT e anexar depois. Para completar um atestado já marcado, abra Anexar atestado.
 3. Transferir e Desligar ficam no cartão quando permitidos. Confira e confirme; Cancelar não grava.
 4. Na lista, confira o intervalo de resultados. Anterior e Próxima mostram até 12 registros por página; a busca considera toda a lista disponível, não só a página atual. Alterar o recorte volta à primeira página. Totais e relatórios continuam usando o conjunto completo.
 5. No celular, abra Obras com ponto pendente para escolher uma obra que precisa de conferência. Pesquisar no ponto consulta todo o recorte em páginas de até seis pessoas. Abra Ações em lote para ler o alcance e usar Todos presentes ou Todos com falta.
@@ -1302,9 +1338,13 @@ Escolha Pessoal de obra, Administrativo ou Todos; depois selecione o período e 
 
 ### Como fazer
 
-1. Localize as situações que precisam de conferência.
-2. Abra os registros e compare horários, origem e informações disponíveis.
-3. Trate as pendências pelas ações autorizadas e confira o resultado.
+1. Ao chegar de Revisar ponto na Folha, confira a obra, o mês, o ciclo e o grupo preenchidos. Use Voltar a Folha para retomar a conferência. Se a célula estiver Sem registro, confira o dia antes de marcar uma falta.
+2. Localize as situações que precisam de conferência.
+3. Abra os registros e compare horários, origem e informações disponíveis.
+4. Para alterar a situação, selecione a célula do dia. Use Trocar obra ou selecione o nome da obra exibida para mudar a obra daquele registro. Pelo teclado, use Tab para chegar ao controle e Enter para abri-lo.
+5. Ao chegar em Atestado na célula do dia, confira funcionário e data. Selecione uma imagem JPEG ou PNG de até 3 MB e use Confirmar e anexar. Se estiver sem a imagem, use Registrar AT e anexar depois. Use Marcar folga apenas se o dia foi de folga. Nos dias já lançados como atestado, use Anexar atestado. O arquivo fica no prontuário do funcionário, acessível a RH e administradores.
+6. Trate as pendências pelas ações autorizadas e confira o resultado.
+7. Para corrigir um atestado já registrado, toque em AT, escolha a Nova situação e use Salvar correção. Escolha Sem marcação para limpar o dia. Se o dia estiver bloqueado, obtenha liberação no Ponto por obra. O anexo já enviado fica no prontuário.
 
 ### Como conferir se deu certo
 
@@ -1312,7 +1352,7 @@ As pendências foram conferidas com base nos registros disponíveis.
 
 ### O que merece atenção
 
-Batidas do ponto eletrônico são imutáveis; não suponha que uma consulta altere a marcação original.
+Batidas do ponto eletrônico são imutáveis; não suponha que uma consulta altere a marcação original. Ver arquivo e Finalizar e arquivar quinzena exigem RH ou administrador com acesso à Gestão do ponto da empresa inteira. A opção Restaurar é do administrador com esse acesso.
 
 <a id="guia-ponto_app"></a>
 
@@ -1356,7 +1396,7 @@ Localize a pessoa. Acesso de RH ou administrador.
 3. Rever saída altera agendamentos; Ver saída consulta uma saída registrada.
 4. O nome abre a ficha. Confira Vínculo e desligamento no início. Ficha em PDF abre o documento; salve outras edições pelo cadastro.
 5. Na lista, confira o intervalo de resultados. Anterior e Próxima mostram até 12 registros por página; a busca considera toda a lista disponível, não só a página atual. Alterar o recorte volta à primeira página. Totais e relatórios continuam usando o conjunto completo.
-6. Pesquisar na equipe fica antes da lista. Abra Filtros para escolher Pendências da equipe, com Documentação vencida ou Sem lotação, e Filtrar por lotação. Situação da equipe controla ativos e demais vínculos. Recolher Filtros preserva as escolhas.
+6. Use Pesquisar na equipe ou abra Filtros para escolher Pendências da equipe e Filtrar por lotação. As contagens por situação acompanham a busca e os filtros. Escolha Ativos, Agendados, Desligados, Arquivados ou Todas as situações para abrir a lista correspondente.
 
 ### Como conferir se deu certo
 
@@ -1407,11 +1447,12 @@ Confira a obra, o prestador e o contrato.
 
 ### Como fazer
 
-1. Localize ou cadastre o contrato conforme sua permissão.
-2. Confira escopo, valores, itens e documentos.
-3. Acompanhe medições e saldos no contrato correto. Vincular e conferir exige nota fiscal e medição da mesma obra, inclusive nos rateios.
-4. No celular, a consulta começa pela lista de contratos. Use os filtros de contratos também no Kanban. Abra Aprovações pendentes para revisar a fila. Saldo das etapas usa os valores das etapas cadastradas; se houver divergência com o contrato, confira a origem antes de corrigir o cadastro.
-5. Os percentuais mostram até duas casas decimais, com vírgula, para facilitar a leitura. Ao entrar no campo, a precisão completa é apresentada. Sair sem editar não arredonda o valor usado no cálculo. Digite com ponto ou vírgula, ou ajuste a barra deslizante. O valor anterior e a diferença continuam baseados na medição original.
+1. Confira Resumo e filas. Na central, os totais e as filas incluem todas as obras disponíveis no seu acesso. Obra do cadastro filtra o Quadro e o Cadastro. Em Obras, o resumo e as filas acompanham a obra aberta.
+2. Localize ou cadastre o contrato conforme sua permissão.
+3. Confira escopo, valores, itens e documentos.
+4. Acompanhe medições e saldos no contrato correto. Vincular e conferir exige nota fiscal e medição da mesma obra, inclusive nos rateios.
+5. No celular, a consulta começa pela lista de contratos. Use os filtros de contratos também no Kanban. Abra Aprovações pendentes para revisar a fila. Saldo das etapas usa os valores das etapas cadastradas; se houver divergência com o contrato, confira a origem antes de corrigir o cadastro.
+6. Os percentuais mostram até duas casas decimais, com vírgula, para facilitar a leitura. Ao entrar no campo, a precisão completa é apresentada. Sair sem editar não arredonda o valor usado no cálculo. Digite com ponto ou vírgula, ou ajuste a barra deslizante. O valor anterior e a diferença continuam baseados na medição original.
 
 ### Como conferir se deu certo
 
@@ -1459,18 +1500,22 @@ Escolha Pessoal de obra, Administrativo ou Todos e selecione a competência, ist
 ### Como fazer
 
 1. Para RH e administradores, Organizar pendências do RH reúne cadastro, ponto, holerite e provisões.
-2. Confira funcionários, ponto e informações que alimentam a folha.
+2. Abra o cartão do funcionário. Em Composição do valor bruto, confira dias e valores de trabalho, atestados e feriados pagos. A data abaixo de Atestados é a do dia lançado no ponto.
 3. No celular, abra Competência e escopo para trocar o período ou a obra. Use Buscar funcionário na folha e Próxima para localizar pessoas sem alterar os totais.
-4. Abra Composição do pagamento para revisar parcelas e descontos. Abra Fechamento da quinzena para consultar a situação ou fechar após a revisão.
-5. No celular, Buscar funcionário na folha consulta todo o recorte em páginas de até seis pessoas. Abra Indicadores da área para consultar os totais e Pendências para conferir para ver a lista de alertas da quinzena, quando houver.
+4. Se o RH decidir dispensar os descontos de entrada, marque Não descontar atrasos nesta quinzena. A prévia recalcula a folha dos diaristas de todas as obras, mesmo se houver filtro. A opção já vem desmarcada.
+5. Use Gerar PDF para consultar a seção Composição do valor bruto ou Exportar Excel para abrir a aba Composição do bruto. Os dois mostram as datas dos atestados e os valores no recorte escolhido.
+6. Confira o líquido em Composição do pagamento. Selecione Todos e Todas as obras, abra Fechamento da quinzena, use Fechar quinzena e revise os valores em Confirmar fechamento.
+7. Em Fechamento da quinzena, abra Ver atestados pendentes para conferir os nomes e as datas. Anexe as imagens no ponto e use Conferir anexos novamente. O ERP libera o fechamento quando todos os atestados tiverem imagem e as demais pendências forem resolvidas.
+8. Use Revisar ponto para abrir Gestão do ponto com a mesma obra, o mesmo mês, ciclo e grupo. Use Voltar a Folha para voltar com a consulta preservada.
+9. No celular, Buscar funcionário na folha consulta todo o recorte em páginas de até seis pessoas. Abra Indicadores da área para consultar os totais e Pendências para conferir para ver a lista de alertas da quinzena, quando houver.
 
 ### Como conferir se deu certo
 
-A folha e os documentos refletem a competência conferida.
+Ao fechar, o ERP grava a escolha e cria os valores a pagar. O custo de mão de obra no DRE acompanha o fechamento.
 
 ### O que merece atenção
 
-Fechar ou emitir a folha não comprova pagamento; confira a situação financeira separadamente.
+A opção trata apenas atrasos. Faltas, meios períodos, sindicato e adiantamentos seguem suas próprias regras. A dispensa exige que o ponto esteja disponível e as competências financeiras da quinzena estejam abertas. Fechar ou emitir a folha não comprova pagamento. Conferir anexos, fechar ou reabrir a quinzena exige RH ou administrador com acesso à Folha da empresa inteira.
 
 ### Exemplo ilustrativo
 
@@ -1529,7 +1574,7 @@ Compare períodos e grupos equivalentes; dados ainda não sincronizados podem af
 
 ## DRE empresa
 
-Entender o resultado da empresa por mês de referência.
+Entender o resultado da empresa por mês de referência. Se a receita líquida não for positiva, as margens aparecem como Não aplicável.
 
 ### Antes de começar
 
@@ -1538,9 +1583,11 @@ Escolha o período e confira a abrangência da análise. Se o DRE mensal estiver
 ### Como fazer
 
 1. Leia receitas, custos, despesas e resultado.
-2. Abra o detalhamento ou memorial do valor que deseja conferir.
-3. Compare com os registros de origem e use a visão anual quando necessário.
-4. Na manutenção de equipamentos, confira o registro e a situação: manutenções canceladas não compõem o custo nem o memorial da competência. O registro cancelado permanece na origem para consulta.
+2. Em Saldo em conta, escolha a conta bancária ou um OFX sem conta vinculada. O quadro usa o mês do DRE e, ao consultar um OFX, vai até a data que o banco informou. Confira saldo inicial, entradas, aportes de sócios, saídas e saldo final.
+3. Use Abrir Conciliação para revisar a conta e as datas. O atalho pausa a automação da tela.
+4. Abra o detalhamento ou memorial do valor que deseja conferir.
+5. Compare com os registros de origem e use a visão anual quando necessário.
+6. Na manutenção de equipamentos, confira o registro e a situação: manutenções canceladas não compõem o custo nem o memorial da competência. O registro cancelado permanece na origem para consulta.
 
 ### Como conferir se deu certo
 
@@ -1548,7 +1595,7 @@ Você sabe quais registros compõem o resultado do período.
 
 ### O que merece atenção
 
-DRE é a Demonstração do Resultado. Resultado por competência é diferente do saldo bancário. Um fechamento antigo sem memorial conserva o total histórico; a consulta não reconstrói documentos ausentes nem reabre a competência. Confira o aviso de recorte e os filtros do próprio demonstrativo. Obra em foco é preservada para as telas operacionais e não substitui os filtros do DRE. O atalho financeiro do Dashboard leva o mês selecionado e o recorte consolidado; isso não altera lançamentos.
+DRE é a Demonstração do Resultado. Aportes de sócios já estão nas entradas do quadro e não compõem o lucro. Um OFX sem conta vinculada aparece se o arquivo tiver saldo bancário e todos os movimentos conferirem com o lote importado. Na ausência de uma referência bancária válida, os saldos ficam indisponíveis. Uma posição calculada depende da cobertura dos extratos. Movimentos de extratos arquivados permanecem no saldo e podem ser conferidos em Extratos, na Conciliação. Um fechamento antigo sem memorial conserva o total histórico; a consulta não reconstrói documentos ausentes nem reabre a competência. Confira o aviso de recorte e os filtros do próprio demonstrativo. Obra em foco é preservada para as telas operacionais e não substitui os filtros do DRE. O atalho financeiro do Dashboard leva o mês selecionado e o recorte consolidado; isso não altera lançamentos.
 
 <a id="guia-dre"></a>
 
@@ -1564,9 +1611,9 @@ Selecione a obra e a competência desejada.
 
 1. No celular, escolha Visão do DRE e abra Período de análise para mudar ano, mês ou apuração.
 2. No Resumo por obra, pesquise ou toque no nome da obra para abrir o recorte. Ao trocar a obra ou competência, aguarde o carregamento antes de conferir valores e exportar. Abra Demonstrativo da obra para ler as linhas detalhadas, ou toque em um indicador para conferir os movimentos de origem.
-3. Compare com as medições e demais registros da mesma obra e período.
+3. Compare com as medições e demais registros da mesma obra e período. O atalho Abrir DRE desta competência, em Compras, leva ao detalhe dos custos da compra na obra e competência identificadas. O detalhe consulta as notas vinculadas na base carregada.
 4. Na lista, confira o intervalo de resultados. Anterior e Próxima mostram até 12 registros por página; a busca considera toda a lista disponível, não só a página atual. Alterar o recorte volta à primeira página. Totais e relatórios continuam usando o conjunto completo.
-5. Em Resumo por obra, use Pesquisar obra no resumo do DRE. A busca e a página não mudam os indicadores consolidados nem o relatório exportado. Gráficos do consolidado reúne as visualizações adicionais; a consulta por obra continua nos filtros do próprio DRE.
+5. Confira Recorte deste DRE para identificar a obra, o mês e a apuração exibidos. Em Resumo por obra, use Pesquisar obra no resumo do DRE. A busca e a página não mudam os indicadores consolidados nem o relatório exportado.
 6. Se aparecer Cálculo local da obra, os valores foram calculados com os dados disponíveis no app. Use Tentar novamente. DRE PDF fica indisponível até o razão financeiro retornar o demonstrativo da obra e do período selecionados.
 7. No celular, abra Demonstrativo consolidado completo para consultar todas as linhas do resultado. Os indicadores permanecem disponíveis; recolher o demonstrativo apenas organiza a leitura.
 
@@ -1641,9 +1688,12 @@ Tenha nome, fornecedor, número ou obra do documento.
 ### Como fazer
 
 1. Confira obra e mês; pesquise por documento ou fornecedor e escolha a situação. A busca considera todo o conjunto, mesmo quando a lista tem várias páginas.
-2. Em Consultas salvas neste navegador, salve ou aplique o recorte. As consultas pertencem ao usuário e à empresa; uma referência indisponível mostra o ajuste necessário.
-3. Em Conferir documentos em sequência, selecione as notas disponíveis e revise a prévia. Abra cada ficha, confirme individualmente e retorne à fila. Use Reabrir ficha fiscal ou Deixar para depois quando precisar continuar nos demais registros.
-4. Confira a situação de cada item após atualizar a base. Registro atualizado desde a abertura pede conferir o resultado; ficha aberta não significa salva. Itens bloqueados ou indisponíveis conservam a explicação e não são executáveis.
+2. Use Conferir documentos para acompanhar pedido, recebimento físico, rateio, retenções, aprovação e pagamentos de uma nota. Abra Originais da nota fiscal para verificar o documento que sustenta a operação. Comprovante de pagamento e nota original aparecem separados.
+3. No filtro Despesa bancária sem evidência, confira o nome no cartão e abra a despesa. Nome no Pix identifica quem consta no extrato quando a despesa não tem contraparte no cadastro. Você também pode buscar por esse nome. Use Revisar movimento na Conciliação para conferir o extrato e Vincular evidência à despesa para incluir a referência do arquivo existente, se seu perfil permitir. Informe o nome e o endereço do arquivo, use Adicionar referência, informe o motivo e confirme em Salvar correção da origem. Quando a evidência estiver indisponível, o administrador pode usar Conferir no fechamento para revisar a possibilidade de exceção documental.
+4. Rateio divergente indica diferença entre a soma do rateio e o valor bruto ou linha inválida. Possível duplicidade pede conferência do original e dos dados da outra nota.
+5. Em Consultas salvas neste navegador, salve ou aplique o recorte. As consultas pertencem ao usuário e à empresa; uma referência indisponível mostra o ajuste necessário.
+6. Em Conferir documentos em sequência, selecione as notas disponíveis e revise a prévia. Abra cada ficha, confirme individualmente e retorne à fila. Use Reabrir ficha fiscal ou Deixar para depois quando precisar continuar nos demais registros.
+7. Confira a situação de cada item após atualizar a base. Registro atualizado desde a abertura pede conferir o resultado; ficha aberta não significa salva. Itens bloqueados ou indisponíveis conservam a explicação e não são executáveis.
 
 ### Como conferir se deu certo
 
@@ -1665,7 +1715,7 @@ Tenha a nota e o pedido correspondente, quando houver.
 
 ### Como fazer
 
-1. Localize ou abra a nota a conferir.
+1. Localize ou abra a nota a conferir. Em Financeiro, Documentos, use Itens da compra a conferir para localizar diferenças de quantidade, preço, unidade ou vínculo. Abra Conferir documentos para ver a nota, o pedido e as quantidades.
 2. Compare fornecedor, número, série, tipo, datas, valores, obra e vínculo de origem.
 3. Corrija os dados permitidos, confirme e confira o resultado. Datas inexistentes são recusadas.
 
@@ -1705,19 +1755,21 @@ Registrar pagamentos.
 
 ### Antes de começar
 
-Confira Fornecedor, obra, documento, saldo e pagamentos anteriores. Se aparecer Não informado, confira a origem do documento.
+Confira Obra da obrigação, Fornecedor, Valor da obrigação, Saldo a pagar e os pagamentos anteriores.
 
 ### Como fazer
 
-1. Preencha Origem real do pagamento, Valor pago e Data. Selecione o comprovante; Remover comprovante retira o arquivo.
-2. Em Alocar pagamento já realizado, selecione Pagamento do pedido, informe Valor a alocar e use Alocar adiantamento. Respeite os dois saldos.
-3. Para corrigir, use Desfazer alocação, preencha Motivo para desfazer a alocação e confirme. O saldo volta ao adiantamento, sem devolução bancária.
-4. Use Registrar pagamento para uma nova saída real e aguarde. Pagar não conclui entrega nem conferência fiscal. Informe o motivo do adiantamento, se possível.
-5. Após recarregar, use Retomar trabalho salvo. Reabra o rascunho ou retome a confirmação original.
+1. Abra Histórico e evidências na Fila de obrigações para consultar lançamento, aprovação, baixas e comprovantes. Conferir documento abre a ficha fiscal para quem tem acesso. Na obrigação aberta pela ficha da compra, use Abrir compra de origem para voltar ao pedido vinculado.
+2. Preencha Origem real do pagamento, Valor pago e Data do pagamento. Informe o dia em que o pagamento aconteceu. Confira o saldo após a baixa. Use Selecionar comprovante para anexar o PDF ou imagem, ou vincule a saída existente da conta da empresa. O formulário avisa quando não há comprovante nem movimento associado. Remover comprovante retira o arquivo do rascunho.
+3. Em Alocar pagamento já realizado, selecione Pagamento do pedido, informe Valor a alocar e use Alocar adiantamento. Respeite os dois saldos.
+4. Para corrigir, use Desfazer alocação, preencha Motivo para desfazer a alocação e confirme. O saldo volta ao adiantamento, sem devolução bancária.
+5. Use Registrar pagamento para uma nova saída real e aguarde. Pagar não conclui entrega nem conferência fiscal. Informe o motivo do adiantamento, se possível.
+6. Após recarregar, use Retomar trabalho salvo. Reabra o rascunho ou retome a confirmação original.
+7. No formulário de pagamento, Cancelar e Registrar pagamento ficam no rodapé. Se a baixa retornar um erro, leia o aviso acima dos botões antes de tentar novamente.
 
 ### Como conferir se deu certo
 
-O saldo e o histórico mostram a confirmação; registrar no ERP não transfere dinheiro.
+O histórico registra autor, data, origem, valor e os vínculos informados. Registrar no ERP não transfere dinheiro.
 
 ### O que merece atenção
 
@@ -1783,10 +1835,11 @@ Escolha o mês de referência e confira as pendências.
 
 ### Como fazer
 
-1. Em Bloqueios financeiros, leia o motivo, a diferença e a orientação. Use Consultar origem do bloqueio quando houver um registro identificado. O memorial mostra o valor do documento; a diferença fica no aviso. Se não houver origem individual, confira os documentos e peça ajuda ao administrador usando Diagnóstico para suporte.
-2. Compare o resultado com as entradas e saídas. O resultado segue a competência da receita ou do custo; o caixa segue a data do recebimento ou pagamento, mesmo quando o documento é de outro mês.
-3. Resolva os bloqueios e revise os valores da competência. Quando os recebimentos excederem o valor do documento, confira os comprovantes e a medição em Medições a faturar antes de corrigir valores ou vínculos. Para pagamentos excedentes, confira a obrigação e os comprovantes em Pagamentos.
-4. Solicite o fechamento e confira a confirmação devolvida pelo sistema.
+1. Em Pendências para conferência do fechamento, resolva bloqueios do motor, de classificação e do banco. Vincule o extrato existente à conta e confira o saldo informado pelo banco no último dia da competência. Falta de evidência documental, quando for a única pendência do registro, permite exceção com justificativa de pelo menos 15 caracteres. A confirmação registra o responsável e os documentos afetados.
+2. Em Bloqueios financeiros, leia o motivo, a diferença e a orientação. Use Consultar origem do bloqueio quando houver um registro identificado. O memorial mostra o valor do documento; a diferença fica no aviso. Se não houver origem individual, confira os documentos e peça ajuda ao administrador usando Diagnóstico para suporte.
+3. Compare o resultado com as entradas e saídas. O resultado segue a competência da receita ou do custo; o caixa segue a data do recebimento ou pagamento, mesmo quando o documento é de outro mês.
+4. Resolva os bloqueios e revise os valores da competência. Quando os recebimentos excederem o valor do documento, confira os comprovantes e a medição em Medições a faturar antes de corrigir valores ou vínculos. Para pagamentos excedentes, confira a obrigação e os comprovantes em Pagamentos.
+5. Solicite o fechamento e confira a confirmação devolvida pelo sistema.
 
 ### Como conferir se deu certo
 
@@ -1892,6 +1945,7 @@ Defina se precisa analisar resultado, movimentos ou posição em uma data.
 1. Escolha o tipo de relatório e o agrupamento.
 2. Ajuste período, obra, conta e demais filtros disponíveis.
 3. Confira os totais e os detalhes antes de imprimir ou exportar.
+4. Na Central de relatórios financeiros, escolha Relatório e Obra em Consulta financeira. Abra Filtros do relatório para refinar o recorte antes de exportar.
 
 ### Como conferir se deu certo
 
@@ -1940,7 +1994,7 @@ Use um perfil de administrador. Consultar não corrige registros nem fecha uma c
 1. Use Atualizar relatório e aguarde a consulta.
 2. No celular, os filtros aparecem no início do relatório. Use Buscar diferença ou origem, Tipo de ocorrência e Grupo da conferência.
 3. Leia o estado do motor e abra Verificações da homologação para conferir pendências. Em Diferenças e avisos, leia o resultado dos filtros. Confira obra, competência, campo, origem esperada e razão consultado. Anterior e Próxima percorrem os resultados filtrados.
-4. Abra Diagnóstico do registro para consultar os detalhes e, no celular, a referência de origem. Números de campos, quantidades e valores monetários têm significados diferentes.
+4. Abra Diagnóstico do registro para consultar os detalhes e, no celular, a referência de origem. No grupo Projeções do DRE, use Diagnóstico da projeção para separar ausência de projeção, projeção inativa, estrutura diferente e valor divergente. Uma projeção ainda ausente indica cobertura a conferir. Na MRC, administradores sem restrição de obra podem abrir Diagnóstico do DRE e usar Gerar projeções ausentes. Confira a quantidade em Confirmar geração e aguarde o relatório atualizado. A geração usa o cálculo atual e preserva as projeções existentes, os lançamentos e os fechamentos. Compare valores somente na mesma obra, competência e quinzena ou mês.
 5. Em Sincronização técnica dos registros, Executar carga idempotente exige confirmação e grava a sincronização existente. Essa ação não ativa nem desativa o motor; consulte o responsável técnico antes de usá-la.
 6. Para reunir campos divergentes da mesma obra, competência e período do DRE, use Ver diferenças desta projeção. A ação limpa a busca e mostra apenas a referência escolhida. Use Limpar filtro de projeção para voltar às diferenças do grupo Projeções do DRE.
 
@@ -1993,7 +2047,11 @@ Confira banco, conta e período do extrato.
 3. Analise cada sugestão comparando valor, data, contraparte e documento. Uma pessoa identificada não comprova qual título foi pago.
 4. Quando o mesmo prestador tiver contratos em várias obras, confira a obra, o contrato e a obrigação de cada pagamento. O vínculo existente do prestador identifica a pessoa quando seus dados concordam; não escolhe o contrato nem junta pagamentos. Dados de identidade divergentes exigem conferência.
 5. Confira também pendências de extratos arquivados antes de reabrir ou reimportar: arquivar não significa conciliar nem autoriza repetir um pagamento.
-6. Confirme o vínculo apenas após a conferência e acompanhe o saldo e as pendências.
+6. Para uma saída da conta da empresa enviada ao caixa da obra, abra outras ações e escolha Transferência, depois Transferir para o caixa da obra. Para uma entrada que devolve dinheiro do caixa à empresa, use Registrar devolução do caixa da obra. Selecione o caixa e use Vincular ao caixa. Consulte a outra ponta em Ver no Caixa da obra.
+7. Confirme o vínculo apenas após a conferência e acompanhe o saldo e as pendências.
+8. Em Mais opções · extratos, regras e histórico, escolha Extratos. Em Extratos sem conta vinculada, use Vincular à conta. Confira as datas dos movimentos, a cobertura do OFX quando disponível e o saldo informado pelo banco. Escolha uma conta ativa com mesmo banco e número ou use Cadastrar conta do extrato. Volte ao lote e confirme o vínculo; os movimentos já importados são preservados. Se a posição estiver indisponível, compare com o extrato oficial.
+9. Em Mais opções · extratos, regras e histórico, abra Histórico para conferir as operações e as referências dos lançamentos. Você pode buscar pelo identificador do registro.
+10. Para aluguel ou locação, use Recebimento de locação: vincule a fatura já cadastrada ou escolha Registrar receita nova de locação. Em Conciliados, Editar classificação atualiza o mesmo lançamento do DRE, preservando valor, data bancária e identificadores.
 
 ### Como conferir se deu certo
 
@@ -2011,51 +2069,52 @@ O extrato mostra uma saída de R$ 150,00. Antes de vincular, confira se o pagame
 
 ## Medições a faturar
 
-Acompanhar valores medidos e recebimentos dos contratos.
+Acompanhar o faturamento e o saldo a receber de cada parcela.
 
 ### Antes de começar
 
-Confira obra, contrato e competência.
+Tenha o boletim aprovado, o número da nota ou fatura, o vencimento e o valor efetivamente recebido.
 
 ### Como fazer
 
-1. Localize ou registre a medição com os dados do contrato.
-2. Confira valor, vencimento e documentos.
-3. Acompanhe os recebimentos e consulte a origem financeira antes de confirmar uma baixa.
-4. Confira Obra das medições no início. Cobranças próximas e vencidas · Todas as obras disponíveis é uma fila geral, independente dessa seleção; cada linha identifica sua obra e o saldo restante, descontados os recebimentos registrados. Cobranças quitadas ou canceladas não entram nessa fila. Registrar recebimento abre a conferência com o saldo a receber nesta consulta; só conclua após verificar obra, saldo, origem financeira e data. O servidor reconfere o saldo ao confirmar. Essa tela trata cobranças do cliente; avanço físico e medições de terceirizados são fluxos separados.
+1. Escolha a Obra das medições. Se houver boletins aprovados sem faturamento, use Abrir medições da obra para conferir o boletim de origem.
+2. Na parcela, abra Origem, documento e recebimentos. Use Editar dados da cobrança para informar documento, emissão, vencimento e retenção conforme a nota ou fatura.
+3. Use Registrar recebimento e confirme somente o valor que entrou e a data real. Confira Saldo após a baixa antes de confirmar.
+4. Use Ver na Conciliação para consultar os movimentos já vinculados. Para desfazer uma baixa manual, use Estornar recebimentos e informe o motivo.
+5. Confira Obra das medições no início. Cobranças próximas e vencidas · Todas as obras disponíveis é uma fila geral, independente dessa seleção; cada linha identifica sua obra e o saldo restante, descontados os recebimentos registrados. Cobranças quitadas ou canceladas não entram nessa fila. Registrar recebimento abre a conferência com o saldo a receber nesta consulta; só conclua após verificar obra, saldo, origem financeira e data. O servidor reconfere o saldo ao confirmar. Essa tela trata cobranças do cliente; avanço físico e medições de terceirizados são fluxos separados.
 
 ### Como conferir se deu certo
 
-A medição mostra o valor devido e a situação de recebimento.
+A parcela mostra vencimento, recebimentos e saldo. A retenção informada permanece no saldo até a baixa e é exibida para conferência.
 
 ### O que merece atenção
 
-Registrar uma medição não significa que o dinheiro já foi recebido.
+Se a entrada já estiver no extrato, vincule-a pela Conciliação para evitar uma baixa duplicada. Desfaça o vínculo bancário antes de estornar o recebimento. O recebimento reduz o saldo em aberto e não reconhece a receita da medição novamente.
 
 <a id="guia-caixa"></a>
 
 ## Caixa da obra
 
-Registrar e conferir movimentações do caixa de uma obra.
+Registrar e conferir o dinheiro disponível e as despesas pagas pelo caixa de uma obra.
 
 ### Antes de começar
 
-Confirme Obra do caixa e o comprovante. O resumo geral apresenta todas as obras disponíveis com caixa ativado.
+Confirme a obra, a data e a referência da nota ou comprovante.
 
 ### Como fazer
 
-1. A obra selecionada em Obra em foco é seguida pelo extrato. Escolher Obra do caixa ou um saldo consolidado também atualiza a obra em foco.
-2. Se a obra escolhida não possui caixa ativado, leia o aviso. Escolha outro caixa ou confira a ativação no cadastro; o app não escolhe outra obra no lugar dela.
-3. Consulte o saldo e os registros anteriores. Abra Registrar aporte ou Registrar gasto e confira Obra do lançamento no formulário.
-4. Informe data, valor, descrição e comprovante quando solicitado. Confirme somente após conferir a obra e acompanhe o saldo após salvar.
+1. Escolha Obra do caixa e confira Saldo em caixa, Entradas, Despesas e Devoluções.
+2. Para recursos que passaram pelo banco, use Transferência na Conciliação e escolha o caixa da obra. Confira o extrato do caixa depois de vincular.
+3. Use Registrar despesa quando o caixa da obra tiver pago diretamente. Informe categoria, data, valor e a referência da nota ou comprovante. Confira Saldo após o lançamento antes de confirmar.
+4. Abra Origem, comprovante e DRE na linha do extrato. Consulte o documento quando disponível, o movimento vinculado na Conciliação e o DRE da competência. Saldos das obras mostra os outros caixas disponíveis.
 
 ### Como conferir se deu certo
 
-O extrato e a confirmação pertencem ao caixa escolhido, enquanto o resumo geral continua disponível.
+Transferências e devoluções aparecem no banco e no caixa da obra sem mexer no resultado. A despesa lançada diretamente entra no DRE da obra. Quando há pagamento vinculado, o DRE apura o custo na origem.
 
 ### O que merece atenção
 
-Evite lançar novamente um pagamento de outro fluxo. Enquanto o formulário está aberto, a obra do lançamento é mantida. Trocar a consulta não registra movimento nem cria custo no demonstrativo de resultado (DRE).
+Se a despesa veio de Compras ou da Conciliação, confira o registro existente antes de lançar. Para desfazer um movimento que veio do banco, use a Conciliação. A obra fica fixa enquanto o formulário está aberto.
 
 <a id="guia-relat"></a>
 
@@ -2065,21 +2124,23 @@ Consultar e emitir relatórios para acompanhamento.
 
 ### Antes de começar
 
-Defina a pergunta, a obra e o período que deseja analisar.
+Defina a pergunta e escolha qual relatório responde a ela.
 
 ### Como fazer
 
-1. Escolha o relatório disponível.
-2. Ajuste os filtros e confira os dados apresentados.
-3. Use a impressão ou exportação disponível e confira a prévia.
+1. Em Painel analítico, escolha Mês do relatório, Ano do relatório e Escopo da análise. Exportar base usa a mesma obra e o mesmo período dos indicadores.
+2. Em Relatório executivo e Recebimento por administração, escolha Mês do relatório e Ano do relatório.
+3. Em Caixa de obra, confira o saldo acumulado das obras com caixa ativo.
+4. Em Relatório de compras, use De e Até para filtrar pela data do pedido. Use Obra e Quem pagou para refinar a consulta.
+5. Quando houver impressão ou exportação, confira a prévia antes de compartilhar.
 
 ### Como conferir se deu certo
 
-O relatório apresenta o período, a obra e os dados esperados.
+Você consulta ou exporta os dados conforme o recorte de cada relatório.
 
 ### O que merece atenção
 
-Um relatório com filtro diferente pode apresentar outro total. Confira o cabeçalho antes de compartilhar.
+Confira a obra e o período antes de comparar totais de relatórios diferentes.
 
 <a id="guia-equip"></a>
 
@@ -2093,9 +2154,10 @@ Confira o equipamento e a obra.
 
 ### Como fazer
 
-1. Em Frota, use Pesquisar na frota para localizar um item em qualquer página. No celular, a lista mostra até seis equipamentos por página. Use Anterior e Próxima para percorrer a lista e Detalhes do equipamento para consultar tarifas, propriedade, foto quando disponível e valores do período. Abra Período de referência para mudar a competência. O nome abre o cadastro.
-2. Use Salvar equipamento para confirmar alterações ou Excluir equipamento, com confirmação.
-3. Locar, Transferir e Manutenção ficam no cartão. Confira os dados antes de confirmar.
+1. Em Obras → Equipamentos, confira Obra de referência. As novas locações abertas ali já trazem essa obra preenchida.
+2. Em Frota, use Pesquisar na frota para localizar um item em qualquer página. No celular, a lista mostra até seis equipamentos por página. Use Anterior e Próxima para percorrer a lista e Detalhes do equipamento para consultar tarifas, propriedade, foto quando disponível e valores do período. Abra Período de referência para mudar a competência. O nome abre o cadastro.
+3. Use Salvar equipamento para confirmar alterações ou Excluir equipamento, com confirmação.
+4. Locar, Transferir e Manutenção ficam no cartão. Confira os dados antes de confirmar.
 
 ### Como conferir se deu certo
 
@@ -2237,10 +2299,11 @@ Confira o perfil e as obras que cada pessoa deve acessar. Alterações de acesso
 
 ### Como fazer
 
-1. Em Ajustes, use Minha equipe. Busque por nome ou e-mail e refine Situação do membro e Perfil do membro.
-2. Como administrador, use Adicionar membro ou clique no nome para editar. Confira Dados do membro e Permissões de acesso.
-3. Revise as telas marcadas, o perfil e a restrição de obra. Use Salvar e aguarde a confirmação.
-4. No menu Ações do membro, localize Ativar login ou Redefinir senha, Definir PIN, Liberar todas as obras e Ativar membro ou Inativar membro, conforme o registro.
+1. Em Minha equipe, use Restrição por obra para localizar membros vinculados a uma obra específica. Escolha Sem restrição de obra para ver os membros cujo cadastro permite consultar todas as obras que o perfil autoriza. Combine com a busca, a situação e o perfil.
+2. Em Ajustes, use Minha equipe. Busque por nome ou e-mail e refine Situação do membro e Perfil do membro.
+3. Como administrador, use Adicionar membro ou clique no nome para editar. Confira Dados do membro e Permissões de acesso.
+4. Revise as telas marcadas, o perfil e a restrição de obra. Use Salvar e aguarde a confirmação.
+5. No menu Ações do membro, localize Ativar login ou Redefinir senha, Definir PIN, Liberar todas as obras e Ativar membro ou Inativar membro, conforme o registro.
 
 ### Como conferir se deu certo
 
@@ -2335,9 +2398,10 @@ Confira a obra, a etapa e o item a inspecionar.
 
 ### Como fazer
 
-1. Escolha a ficha de verificação de serviço (FVS) ou de material (FVM).
-2. Preencha os itens de inspeção e registre as evidências solicitadas.
-3. Revise os resultados e acompanhe as não conformidades.
+1. Antes de usar Gerar/atualizar plano, confira Orçamento de controle para gerar fichas. Se a base estiver ausente, confira a versão de controle em Obras → Orçamento.
+2. Escolha a ficha de verificação de serviço (FVS) ou de material (FVM).
+3. Preencha os itens de inspeção e registre as evidências solicitadas.
+4. Revise os resultados e acompanhe as não conformidades.
 
 ### Como conferir se deu certo
 
@@ -2412,7 +2476,7 @@ Confira o cliente, o responsável e o período, quando disponíveis.
 1. Confira os indicadores e o período.
 2. Abra o grupo ou registro que explica o resultado.
 3. Acompanhe a próxima ação na área responsável.
-4. Abra Como são contados os indicadores comerciais. Vendas no mês usa registros de venda e data de fechamento; Conversão geral divide todas as vendas por todos os leads carregados. Valor provável de venda pondera o orçamento estimado pela probabilidade. Esses valores não são recebimento nem receita reconhecida no DRE. Sem assinatura consulta apenas os contratos anteriores; consulte os contratos atuais na central.
+4. Confira o resumo de vendas e a meta mensal. Em Distribuição das oportunidades, as barras mostram a proporção de oportunidades ativas por etapa. Abra Como são contados os indicadores comerciais. Vendas no mês usa registros de venda e data de fechamento; Conversão geral divide todas as vendas por todos os leads carregados. Valor provável de venda pondera o orçamento estimado pela probabilidade. Esses valores não são recebimento nem receita reconhecida no DRE. Sem assinatura consulta apenas os contratos anteriores; consulte os contratos atuais na central.
 
 ### Como conferir se deu certo
 
@@ -2437,7 +2501,7 @@ Confira o cliente, o responsável e o período, quando disponíveis.
 1. Consulte a visão de trabalho e as pendências.
 2. Abra o cliente, oportunidade ou atividade desejada.
 3. Atualize a próxima ação e confira o registro.
-4. Abra Como são contados os indicadores comerciais. Vendas no mês usa registros de venda e data de fechamento; Conversão geral divide todas as vendas por todos os leads carregados. Valor provável de venda pondera o orçamento estimado pela probabilidade. Esses valores não são recebimento nem receita reconhecida no DRE. Sem assinatura consulta apenas os contratos anteriores; consulte os contratos atuais na central.
+4. Confira o resumo de vendas e a meta mensal. Em Distribuição das oportunidades, as barras mostram a proporção de oportunidades ativas por etapa. Abra Como são contados os indicadores comerciais. Vendas no mês usa registros de venda e data de fechamento; Conversão geral divide todas as vendas por todos os leads carregados. Valor provável de venda pondera o orçamento estimado pela probabilidade. Esses valores não são recebimento nem receita reconhecida no DRE. Sem assinatura consulta apenas os contratos anteriores; consulte os contratos atuais na central.
 
 ### Como conferir se deu certo
 
@@ -2806,16 +2870,17 @@ O administrador deve conferir o cadastro da contratada em Modelos de contrato. T
 
 ### Como fazer
 
-1. Se chegou da ficha de um lead, confira Contratos do lead. Consultar toda a central remove apenas esse recorte; Voltar à ficha do lead retorna às edições preservadas na sessão. Escopo dos contratos explica que os filtros da central controlam a consulta, não o contexto Comercial da empresa no cabeçalho.
-2. Em Comercial, abra Propostas e contratos e escolha Contratos.
-3. Use Novo contrato. Preencha as etapas A a G. É possível começar antes de existir obra cadastrada.
-4. Selecione o cliente, a proposta compatível e a obra. Confira os dados das partes; nenhuma declaração pessoal é presumida.
-5. Em Imóvel e obra, compare os dados. Salve o rascunho, selecione os campos e use Aproveitar dados selecionados da obra. Confirme os valores novamente.
-6. As alterações são salvas após uma breve pausa; aguarde a confirmação. Salvar rascunho permite tentar novamente. Falhas preservam o formulário. Em conflito, copie a edição antes de fechar e reabra o registro atual.
-7. Em Anexos e revisão, vincule revisões dos Arquivos da mesma obra. Confirme cada arquivo após conferir seu conteúdo.
-8. Use Enviar para revisão. O administrador pode devolver com motivo ou aprovar a revisão externa quando todas as pendências forem atendidas.
-9. Consulte o histórico. Depois da aprovação, use Abrir nova revisão com motivo para alterar dados; a versão anterior fica preservada.
-10. No recorte de um lead, Filtros reúne também pesquisa, situação e obra. Emissão de documentos indisponível explica a limitação de PDF/DOCX. Para administrar Modelos de contrato, use Consultar toda a central; essa área continua exclusiva do administrador.
+1. Use Pesquisar contrato com o número ou o objeto da proposta vinculada. Confira Proposta e Obra na lista antes de abrir o contrato. No celular, abra Emissão de documentos indisponível para ler como vincular uma via preparada fora do ERP.
+2. Se chegou da ficha de um lead, confira Contratos do lead. Consultar toda a central remove o recorte do lead. Voltar à ficha do lead retorna às edições preservadas na sessão.
+3. Em Comercial, abra Propostas e contratos e escolha Contratos.
+4. Use Novo contrato. Preencha as etapas A a G. É possível começar antes de existir obra cadastrada.
+5. Selecione o cliente, a proposta compatível e a obra. Confira os dados das partes; nenhuma declaração pessoal é presumida.
+6. Em Imóvel e obra, compare os dados. Salve o rascunho, selecione os campos e use Aproveitar dados selecionados da obra. Confirme os valores novamente.
+7. As alterações são salvas após uma breve pausa; aguarde a confirmação. Salvar rascunho permite tentar novamente. Falhas preservam o formulário. Em conflito, copie a edição antes de fechar e reabra o registro atual.
+8. Em Anexos e revisão, vincule revisões dos Arquivos da mesma obra. Confirme cada arquivo após conferir seu conteúdo.
+9. Use Enviar para revisão. O administrador pode devolver com motivo ou aprovar a revisão externa quando todas as pendências forem atendidas.
+10. Consulte o histórico. Depois da aprovação, use Abrir nova revisão com motivo para alterar dados; a versão anterior fica preservada.
+11. No recorte de um lead, Filtros reúne também pesquisa, situação e obra. Emissão de documentos indisponível explica a limitação de PDF/DOCX. Para administrar Modelos de contrato, use Consultar toda a central; essa área continua exclusiva do administrador.
 
 ### Como conferir se deu certo
 
@@ -3142,11 +3207,12 @@ Selecione a obra e confira o tipo de licença, os órgãos e o condomínio envol
 
 ### Como fazer
 
-1. No celular, selecione a Obra e confira o progresso. Abra Condomínio e procedimento para ver os dados do processo e Condições de entrada para conferir os pré-requisitos.
-2. Abra o grupo de documentos desejado. O resumo do grupo mostra quantos itens aplicáveis foram concluídos. Use Editar exigência para abrir o item e atualizar a situação conforme a evidência.
-3. Use Anexar documento na exigência correta. Abra Protocolo e emissão para consultar ou preencher seus campos. Quando o modelo exigir, abra Verificação e liberação. No computador, as seções aparecem abertas.
-4. Em Arquivos, escolha Dossiê de licenciamento para cadastrar responsável, validade e aplicabilidade, revisar anexos e consultar a documentação faltante.
-5. Prepare o ZIP final quando estiver completo ou um ZIP parcial INCOMPLETO com a relação de pendências; confira o pacote antes de encaminhar ao órgão.
+1. Confira a obra e a Situação dos documentos no início da tela. No celular, abra Condomínio e procedimento para revisar os dados e as exigências.
+2. No celular, selecione a Obra e confira o progresso. Abra Condomínio e procedimento para ver os dados do processo e Condições de entrada para conferir os pré-requisitos.
+3. Abra o grupo de documentos desejado. O resumo do grupo mostra quantos itens aplicáveis foram concluídos. Use Editar exigência para abrir o item e atualizar a situação conforme a evidência.
+4. Use Anexar documento na exigência correta. Abra Protocolo e emissão para consultar ou preencher seus campos. Quando o modelo exigir, abra Verificação e liberação. No computador, as seções aparecem abertas.
+5. Em Arquivos, escolha Dossiê de licenciamento para cadastrar responsável, validade e aplicabilidade, revisar anexos e consultar a documentação faltante.
+6. Prepare o ZIP final quando estiver completo ou um ZIP parcial INCOMPLETO com a relação de pendências; confira o pacote antes de encaminhar ao órgão.
 
 ### Como conferir se deu certo
 
@@ -3240,19 +3306,20 @@ Registrar pagamentos.
 
 ### Antes de começar
 
-Confira Fornecedor, obra, documento, saldo e pagamentos anteriores. Se aparecer Não informado, confira a origem do documento.
+Confira Obra da obrigação, Fornecedor, Valor da obrigação, Saldo a pagar e os pagamentos anteriores.
 
 ### Como fazer
 
-1. Preencha Origem real do pagamento, Valor pago e Data. Selecione o comprovante; Remover comprovante retira o arquivo.
+1. Preencha Origem real do pagamento, Valor pago e Data do pagamento. Informe o dia em que o pagamento aconteceu. Confira o saldo após a baixa. Use Selecionar comprovante para anexar o PDF ou imagem, ou vincule a saída existente da conta da empresa. O formulário avisa quando não há comprovante nem movimento associado. Remover comprovante retira o arquivo do rascunho.
 2. Em Alocar pagamento já realizado, selecione Pagamento do pedido, informe Valor a alocar e use Alocar adiantamento. Respeite os dois saldos.
 3. Para corrigir, use Desfazer alocação, preencha Motivo para desfazer a alocação e confirme. O saldo volta ao adiantamento, sem devolução bancária.
 4. Use Registrar pagamento para uma nova saída real e aguarde. Pagar não conclui entrega nem conferência fiscal. Informe o motivo do adiantamento, se possível.
 5. Após recarregar, use Retomar trabalho salvo. Reabra o rascunho ou retome a confirmação original.
+6. No formulário de pagamento, Cancelar e Registrar pagamento ficam no rodapé. Se a baixa retornar um erro, leia o aviso acima dos botões antes de tentar novamente.
 
 ### Como conferir se deu certo
 
-O saldo e o histórico mostram a confirmação; registrar no ERP não transfere dinheiro.
+O histórico registra autor, data, origem, valor e os vínculos informados. Registrar no ERP não transfere dinheiro.
 
 ### O que merece atenção
 
@@ -3454,16 +3521,17 @@ O administrador deve conferir o cadastro da contratada em Modelos de contrato. T
 
 ### Como fazer
 
-1. Se chegou da ficha de um lead, confira Contratos do lead. Consultar toda a central remove apenas esse recorte; Voltar à ficha do lead retorna às edições preservadas na sessão. Escopo dos contratos explica que os filtros da central controlam a consulta, não o contexto Comercial da empresa no cabeçalho.
-2. Em Comercial, abra Propostas e contratos e escolha Contratos.
-3. Use Novo contrato. Preencha as etapas A a G. É possível começar antes de existir obra cadastrada.
-4. Selecione o cliente, a proposta compatível e a obra. Confira os dados das partes; nenhuma declaração pessoal é presumida.
-5. Em Imóvel e obra, compare os dados. Salve o rascunho, selecione os campos e use Aproveitar dados selecionados da obra. Confirme os valores novamente.
-6. As alterações são salvas após uma breve pausa; aguarde a confirmação. Salvar rascunho permite tentar novamente. Falhas preservam o formulário. Em conflito, copie a edição antes de fechar e reabra o registro atual.
-7. Em Anexos e revisão, vincule revisões dos Arquivos da mesma obra. Confirme cada arquivo após conferir seu conteúdo.
-8. Use Enviar para revisão. O administrador pode devolver com motivo ou aprovar a revisão externa quando todas as pendências forem atendidas.
-9. Consulte o histórico. Depois da aprovação, use Abrir nova revisão com motivo para alterar dados; a versão anterior fica preservada.
-10. No recorte de um lead, Filtros reúne também pesquisa, situação e obra. Emissão de documentos indisponível explica a limitação de PDF/DOCX. Para administrar Modelos de contrato, use Consultar toda a central; essa área continua exclusiva do administrador.
+1. Use Pesquisar contrato com o número ou o objeto da proposta vinculada. Confira Proposta e Obra na lista antes de abrir o contrato. No celular, abra Emissão de documentos indisponível para ler como vincular uma via preparada fora do ERP.
+2. Se chegou da ficha de um lead, confira Contratos do lead. Consultar toda a central remove o recorte do lead. Voltar à ficha do lead retorna às edições preservadas na sessão.
+3. Em Comercial, abra Propostas e contratos e escolha Contratos.
+4. Use Novo contrato. Preencha as etapas A a G. É possível começar antes de existir obra cadastrada.
+5. Selecione o cliente, a proposta compatível e a obra. Confira os dados das partes; nenhuma declaração pessoal é presumida.
+6. Em Imóvel e obra, compare os dados. Salve o rascunho, selecione os campos e use Aproveitar dados selecionados da obra. Confirme os valores novamente.
+7. As alterações são salvas após uma breve pausa; aguarde a confirmação. Salvar rascunho permite tentar novamente. Falhas preservam o formulário. Em conflito, copie a edição antes de fechar e reabra o registro atual.
+8. Em Anexos e revisão, vincule revisões dos Arquivos da mesma obra. Confirme cada arquivo após conferir seu conteúdo.
+9. Use Enviar para revisão. O administrador pode devolver com motivo ou aprovar a revisão externa quando todas as pendências forem atendidas.
+10. Consulte o histórico. Depois da aprovação, use Abrir nova revisão com motivo para alterar dados; a versão anterior fica preservada.
+11. No recorte de um lead, Filtros reúne também pesquisa, situação e obra. Emissão de documentos indisponível explica a limitação de PDF/DOCX. Para administrar Modelos de contrato, use Consultar toda a central; essa área continua exclusiva do administrador.
 
 ### Como conferir se deu certo
 
@@ -3817,8 +3885,9 @@ Confira a obra, a liberação da área e o mês. Nomes e valores individuais exi
 5. Na Folha detalhada, confira remuneração, benefícios, encargos, custo, reserva adicional e repasse previsto. Líquido de folha fechada só aparece quando houver fechamento e rateio para a obra; não confirma pagamento.
 6. Em Provisionamentos, confira 13º, férias e adicional de um terço, FGTS, multa e outras reservas. O modelo de repasse usa a remuneração apropriada no período. Reservas individuais cadastradas por mês seguem o rateio entre obras; no mês em andamento os valores podem mudar. Funcionário não incluído na reserva ou sem base precisa de conferência no ERP.
 7. Na Folha de ponto, confira os dias, a situação, os horários e as horas extras vinculados à obra. Horário vazio não é jornada cumprida.
-8. Na seção Prestação de contas em PDF, use Baixar prestação de contas para receber o PDF do mês consultado. Em Financeiro, o relatório usa o mês atual. O documento separa gastos registrados, pagamentos, reservas, administração, cobranças emitidas, extrato e notas fiscais liberadas.
-9. Compartilhar PDF abre o compartilhamento do aparelho, quando disponível. Escolha o WhatsApp e confira a conversa. No computador sem compartilhamento de arquivos, o PDF é baixado para anexar manualmente. Preparar e-mail com PDF baixa um rascunho com anexo e remetente previsto financeiro@marcelleng.com.br; abra na conta correta, confira o destinatário e conclua o envio no aplicativo de e-mail.
+8. Confira Período do arquivo antes de baixar. O nome do PDF indica o mesmo mês selecionado na equipe da obra.
+9. Na seção Prestação de contas em PDF, use Baixar prestação de contas para receber o PDF do mês consultado. Em Financeiro, o relatório usa o mês atual. O documento separa gastos registrados, pagamentos, reservas, administração, cobranças emitidas, extrato e notas fiscais liberadas.
+10. Compartilhar PDF abre o compartilhamento do aparelho, quando disponível. Escolha o WhatsApp e confira a conversa. No computador sem compartilhamento de arquivos, o PDF é baixado para anexar manualmente. Preparar e-mail com PDF baixa um rascunho com anexo e remetente previsto financeiro@marcelleng.com.br; abra na conta correta, confira o destinatário e conclua o envio no aplicativo de e-mail.
 
 ### Como conferir se deu certo
 
@@ -3843,8 +3912,9 @@ Confira a obra e as condições do contrato.
 1. No Início, use Ver contrato e recebimentos junto à cobrança, ou escolha Financeiro em Documentos, contrato e conta.
 2. Na tela Contrato e recebimentos, confira Percentual acumulado do contrato e Valor correspondente. Em Quinzena a pagar, confira valor emitido, recebido e vencimento. Compare depois o resumo contratual e as medições.
 3. Leia as medições e os recebimentos publicados. Data do recebimento indica quando o valor foi recebido, não o vencimento da parcela. Contrato por valor e Medição por valor, sem percentual informado explicam a ausência do percentual. Parcela sem vencimento permanece no saldo, com data A confirmar; um recebimento excedente de outra parcela não quita esse saldo automaticamente. O período aparece por mês e ano em português e os percentuais têm até duas casas decimais; os valores de origem permanecem os mesmos. Percentual contratual informado é o percentual da medição de cobrança, distinto do avanço físico.
-4. Na seção Prestação de contas em PDF, use Baixar prestação de contas para receber o PDF do mês consultado. Em Financeiro, o relatório usa o mês atual. O documento separa gastos registrados, pagamentos, reservas, administração, cobranças emitidas, extrato e notas fiscais liberadas.
-5. Compartilhar PDF abre o compartilhamento do aparelho, quando disponível. Escolha o WhatsApp e confira a conversa. No computador sem compartilhamento de arquivos, o PDF é baixado para anexar manualmente. Preparar e-mail com PDF baixa um rascunho com anexo e remetente previsto financeiro@marcelleng.com.br; abra na conta correta, confira o destinatário e conclua o envio no aplicativo de e-mail.
+4. Confira Período do arquivo. O PDF considera o mês atual até a data do download. O nome do arquivo indica esse mês.
+5. Na seção Prestação de contas em PDF, use Baixar prestação de contas para receber o PDF do mês consultado. Em Financeiro, o relatório usa o mês atual. O documento separa gastos registrados, pagamentos, reservas, administração, cobranças emitidas, extrato e notas fiscais liberadas.
+6. Compartilhar PDF abre o compartilhamento do aparelho, quando disponível. Escolha o WhatsApp e confira a conversa. No computador sem compartilhamento de arquivos, o PDF é baixado para anexar manualmente. Preparar e-mail com PDF baixa um rascunho com anexo e remetente previsto financeiro@marcelleng.com.br; abra na conta correta, confira o destinatário e conclua o envio no aplicativo de e-mail.
 
 ### Como conferir se deu certo
 
@@ -3974,6 +4044,31 @@ O cliente entra pelo endereço do portal e consulta somente as obras vinculadas 
 ### O que merece atenção
 
 Não há envio automático de convite nem criação de usuário interno do ERP. O mesmo e-mail usa uma conta entre obras; redefinir a senha vale para todas elas e encerra as sessões. A senha do convite é transitória e é apagada da tela após copiar ou mudar a obra. Criar acesso não publica dados. Para liberar conteúdo, use Portal do cliente dentro da obra.
+
+<a id="guia-conc_vincular_ofx"></a>
+
+## Conciliação · Vincular extrato à conta
+
+Associar um extrato OFX ou QFX já importado à conta bancária da empresa.
+
+### Antes de começar
+
+Use um perfil de administrador sem restrição de obra. Confira o banco e o número da conta no extrato.
+
+### Como fazer
+
+1. Em Extratos, abra Vincular à conta no lote sem conta vinculada.
+2. Confira as datas dos movimentos. Se o original puder ser verificado, confira também a cobertura do arquivo e a data do saldo.
+3. Selecione a conta que corresponde ao banco e número. Se necessário, use Cadastrar conta do extrato e volte a abrir o lote.
+4. Use Confirmar vínculo. Confira a conta na lista de extratos e o evento no Histórico.
+
+### Como conferir se deu certo
+
+O extrato e seus movimentos passam a aparecer na conta escolhida. Os valores, as classificações e as conciliações anteriores são preservados.
+
+### O que merece atenção
+
+Se houver movimentos repetidos, revertidos ou em período fechado, confira a origem antes de prosseguir. Um saldo de data anterior não comprova o saldo de fim da competência.
 
 <a id="guia-conc_reverter"></a>
 
@@ -4157,6 +4252,56 @@ A cópia deixa de apresentar os movimentos e extratos selecionados, seus víncul
 
 Apagar custos gerados reduz o custo no DRE; apagar recebimentos de caixa não reduz automaticamente receita reconhecida. A operação não apaga pagamentos ou documentos preexistentes que foram apenas vinculados. Período fechado, vínculo parcial, transferência com outra conta, origem ambígua ou dependência nativa impedem a limpeza automática. Atualização concorrente exige nova prévia. A opção está restrita à simulação local; não altera a nuvem nem apaga os arquivos originais. A conciliação automática permanece pausada e não pode ser retomada nesse ambiente.
 
+<a id="guia-conc_editar_classificacao"></a>
+
+## Conciliação · Editar classificação
+
+Corrigir a categoria, a descrição e a competência no mesmo lançamento usado pelo DRE.
+
+### Antes de começar
+
+Confira a empresa, o movimento original e o período. Financeiro sem restrição de obra e Administrador podem editar; períodos fechados precisam ser reabertos formalmente.
+
+### Como fazer
+
+1. Em Conciliação, abra Conciliados e localize o movimento.
+2. Use Editar classificação. Confira os lançamentos carregados da origem, o valor original e a data do banco.
+3. Ajuste Categoria do DRE, Descrição do lançamento e Competência do DRE. Em recebimentos, escolha Destino no DRE e a obra quando necessário. Em despesas, o cadastro empresa/obra é preservado; uma despesa de obra pode ter a obra corrigida.
+4. Use Salvar classificação. A tela e o DRE passam a ler os mesmos dados. Se outro usuário alterou a origem, atualize e revise antes de salvar novamente.
+
+### Como conferir se deu certo
+
+O registro mantém seu identificador, o valor e os vínculos bancários. A competência define o resultado; a data do banco define o caixa. A edição não cria outro pagamento ou recebimento.
+
+### O que merece atenção
+
+Pagamentos de folha, notas, medições, locações e vínculos parciais continuam sujeitos às regras da origem. Não transforme uma baixa de receita já existente em receita nova. A edição não troca despesas entre os cadastros de empresa e obra.
+
+<a id="guia-conc_receitas_locacao"></a>
+
+## Conciliação · Receitas de locação
+
+Conciliar aluguéis e locações usando a origem correta, sem duplicar o faturamento.
+
+### Antes de começar
+
+Confira empresa, data e valor da entrada bancária. Para locação de equipamento já cadastrada, confira a fatura na Central de locações.
+
+### Como fazer
+
+1. Na entrada pendente, use Recebimento de locação.
+2. Se a receita já existe, escolha Fatura de locação. Confira a competência, o saldo e o valor do movimento. Use Vincular recebimento. O valor integral do banco deve caber no saldo da fatura; pagamentos menores que o total da fatura deixam o restante em aberto.
+3. Se o aluguel ainda não foi registrado no ERP, use Registrar receita nova de locação. O formulário prepara Empresa e Receita de locação / aluguel. Confira a competência e confirme a classificação.
+4. Para corrigir a classificação de uma receita manual já conciliada, abra Conciliados e use Editar classificação.
+
+### Como conferir se deu certo
+
+Fatura existente: registra somente caixa e baixa, preservando o faturamento da locação já apurado no DRE. Receita nova: reconhece Receita de locação / aluguel na competência informada, e o caixa na data original do banco.
+
+### O que merece atenção
+
+Não use receita nova quando o mesmo aluguel já estiver registrado. Movimentos revertidos, usados em outro recebimento ou protegidos por fechamento não podem ser reutilizados. Para corrigir valor ou emissão de fatura, use a origem na Central de locações.
+
 ## Aparência, botões e navegação
 
 ### Arquivos privados por empresa
@@ -4225,7 +4370,7 @@ Em Compras, escolha Obra, preencha Buscar na fila e ajuste Visualização ou Fil
 
 ### Reconhecer o padrão das telas
 
-O cabeçalho mostra a finalidade da tela e as ações principais. Confira a obra, o período e os filtros antes de usar a lista. As abas ou o seletor de visão trocam a consulta; abrir uma ajuda ou mudar o tema preserva os valores informados. No celular, os filtros ficam um abaixo do outro e tabelas largas têm sua própria rolagem.
+O cabeçalho mostra a finalidade da tela e as ações principais. Confira a obra, o período e os filtros antes de usar a lista. As abas ou o seletor de visão trocam a consulta; abrir uma ajuda ou mudar o tema preserva os valores informados. Em telas estreitas, os filtros se reorganizam para caber. Tabelas largas têm sua própria rolagem. Na barra inferior, abra Mais pelo botão de três pontos para encontrar os outros módulos.
 
 ### Comparar propostas na prévia local
 
@@ -4233,11 +4378,11 @@ Na página separada Estudo de Compras, use Precisão, Obra, Foco ou Mesa de trab
 
 ### Escolher a aparência
 
-Use o botão Alterar aparência, identificado pelo ícone de paleta no cabeçalho, para escolher MARCELL Operacional, MARCELL Claro, MARCELL Preciso, MARCELL Vidro, MARCELL Noite ou MARCELL Cristal e ajustar a densidade. MARCELL Noite tem fundo azul-escuro e ações em dourado; MARCELL Cristal é claro. Os dois usam um leve gradiente da marca ao fundo e caixas translúcidas; com "reduzir transparência" ligado no sistema, as caixas ficam sólidas. Impressão e PDF saem sempre claros. MARCELL Vidro usa superfícies translúcidas; no portal do cliente, inclui uma residência ilustrativa ao fundo. O portal usa esse tema sem substituir a preferência de aparência do ERP. O padrão é MARCELL Preciso com densidade Compacta: menu azul-marinho, conteúdo claro e ações em azul. A fonte é Inter. Compacta reduz espaços e preserva o toque no celular. Em todo o ERP, campos de uma linha e botões comuns seguem a densidade escolhida, com rótulos alinhados. Áreas de observação e células de planilha conservam o espaço necessário. A preferência fica neste navegador; a troca mantém seus filtros e dados.
+Use o botão Alterar aparência, identificado pelo ícone de paleta no cabeçalho, para escolher MARCELL Operacional, MARCELL Claro, MARCELL Preciso, MARCELL Vidro, MARCELL Noite, MARCELL Cristal ou MARCELL Plataforma e ajustar a densidade. A fonte Inter é comum a todos os temas. MARCELL Plataforma combina menu azul-ardósia, fundo quadriculado e caixas de vidro claro. A densidade Compacta reduz a altura do menu lateral no computador e aproxima títulos e controles nas telas e nas janelas de edição. Vale para todos os temas do ERP. Escolha Confortável se preferir textos e espaçamentos maiores. MARCELL Noite tem fundo azul-escuro e ações em dourado; MARCELL Cristal é claro. Os dois usam um leve gradiente da marca ao fundo e caixas translúcidas; com "reduzir transparência" ligado no sistema, as caixas ficam sólidas. Impressão e PDF saem sempre claros. MARCELL Vidro usa superfícies translúcidas; no portal do cliente, inclui uma residência ilustrativa ao fundo. O portal usa esse tema sem substituir a preferência de aparência do ERP. O padrão é MARCELL Preciso com densidade Compacta: menu azul-marinho, conteúdo claro e ações em azul-marinho. Compacta reduz espaços e preserva o toque no celular. Em todo o ERP, campos de uma linha e botões comuns seguem a densidade escolhida, com rótulos alinhados. Áreas de observação e células de planilha conservam o espaço necessário. A preferência fica neste navegador; a troca mantém seus filtros e dados.
 
 ### Identificar a área selecionada
 
-A área atual recebe destaque visual. Na navegação de Compras e Financeiro, o botão selecionado tem fundo e borda destacados. Clique em outra área para abri-la. Você também pode usar Tab para chegar ao botão e Enter para acioná-lo. O contorno de foco indica qual controle receberá a ação do teclado.
+Uma linha sob o rótulo indica a área ou o filtro selecionado. Selecione outra opção para abrir a área ou mudar o recorte da lista. O contorno indica qual controle está com foco no teclado. No celular, algumas telas mostram um seletor em vez da faixa horizontal.
 
 ### Encontrar consultas e opções adicionais
 

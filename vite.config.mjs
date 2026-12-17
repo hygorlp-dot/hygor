@@ -7,9 +7,10 @@ import {sharedChartHelpers} from './scripts/shared-chart-helpers.mjs';
 import {sharedUiHelpers} from './scripts/shared-ui-helpers.mjs';
 import {operationalChartScales} from './scripts/operational-chart-scales.mjs';
 import {legacyScreenChunks} from './scripts/legacy-screen-chunks.mjs';
+import {pdfjsModuleExports} from './scripts/pdfjs-module-exports.mjs';
 
 export default defineConfig(({mode})=>mergeConfig({
-  plugins: [legacyScreenChunks(),react(),sharedSinapiWorker(),sharedChartHelpers(),sharedUiHelpers(),operationalChartScales()],
+  plugins: [legacyScreenChunks(),react(),sharedSinapiWorker(),sharedChartHelpers(),sharedUiHelpers(),operationalChartScales(),pdfjsModuleExports()],
   // Restrinja a descoberta ao aplicativo: builds e evidências HTML em
   // artifacts não são entradas de desenvolvimento.
   optimizeDeps: {entries:["index.html"]},
@@ -58,6 +59,9 @@ export default defineConfig(({mode})=>mergeConfig({
           return `assets/${prefix}-[hash].js`;
         },
         manualChunks(id) {
+          // As folhas de estilo dos módulos compartilham compressão depois da
+          // entrada do ERP, sem acrescentar CSS ao HTML inicial.
+          if (/\/src\/(?:domains|features)\/.+\.css$/.test(id)) return 'workspace-styles';
           // Shared interface primitives are loaded by the application shell.
           // Keeping them together avoids repeated import paths and independent
           // compression overhead across small chunks, without changing UI code.

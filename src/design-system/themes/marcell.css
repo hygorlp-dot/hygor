@@ -27,7 +27,7 @@
 [data-theme] .arcd-sidebar button svg {color:inherit;stroke:currentColor;}
 [data-theme] .arcd-sidebar :is(.nav-grp-hd,.nav-item) span {color:inherit !important;}
 [data-theme] .arcd-sidebar .nav-body {border-left-color:var(--arcd-nav-border);}
-[data-theme] .arcd-sidebar .arcd-brand-mark {gap:10px !important;}
+[data-theme] .arcd-sidebar .arcd-brand-mark {gap:var(--arcd-space-2) !important;}
 [data-theme] .arcd-sidebar .arcd-brand-word p:last-child {color:var(--arcd-nav-text) !important;font-size:12px;max-width:122px;line-height:1.35;}
 [data-theme] .arcd-mobile-nav {background:var(--arcd-surface-card) !important;border-top-color:var(--arcd-border-default) !important;}
 /* Tela de acesso "Planta em vidro": malha técnica, emblema e vidro em camadas.
@@ -133,7 +133,7 @@
 .mrc-draft-setsquare {left:40%;top:15%;width:300px;height:300px;rotate:16deg;filter:drop-shadow(0 24px 30px var(--mrc-login-shadow));animation:mrc-login-float 17s ease-in-out -3s infinite reverse;}
 .mrc-draft-setsquare__glass {clip-path:path(evenodd,"M0 0 L0 300 L300 300 Z M40 110 L40 260 L190 260 Z");}
 .mrc-draft-ruler {left:5%;bottom:11%;width:640px;height:64px;rotate:-5deg;filter:drop-shadow(0 22px 24px var(--mrc-login-shadow));animation:mrc-login-float 15s ease-in-out -7s infinite;}
-.mrc-draft-ruler__glass {border-radius:5px;}
+.mrc-draft-ruler__glass {border-radius:var(--arcd-radius-control);}
 .mrc-draft-compass {left:45%;bottom:7%;width:300px;height:auto;rotate:-10deg;filter:drop-shadow(0 18px 22px var(--mrc-login-shadow));}
 .mrc-draft-steel-lo {stop-color:var(--mrc-login-steel-lo);}
 .mrc-draft-steel-hi {stop-color:var(--mrc-login-steel-hi);}
@@ -272,7 +272,7 @@ input,textarea {caret-color:#0d1b2e;}
 
 /* Dialog notices occupy layout space instead of obscuring editable fields. */
 .arcd-modal-notice:empty {display:none;}
-.arcd-modal-notice {padding:12px 14px 0;}
+.arcd-modal-notice {padding:var(--arcd-space-3) var(--arcd-space-3) 0;}
 .arcd-modal-notice .arcd-toast--inline {
   position:static !important;transform:none !important;max-width:100% !important;
   width:auto;animation:none;margin:0;overflow-wrap:anywhere;

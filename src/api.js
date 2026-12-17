@@ -226,6 +226,8 @@ export const extrairNotaPatrimonioIA = ({dataUrl,fileName}) => chamarRotaAutenti
 });
 export const consultarCNPJReceita = cnpj => chamarRotaAutenticada("/api/cnpj", { cnpj });
 export const employeeDocumentsRequest = payload => chamarRotaAutenticada('/api/upload',{...payload,folder:'rh'});
+export const uploadAttendanceCertificate = payload => chamarRotaAutenticada('/api/data',{...payload,action:'attendance-certificate'});
+export const checkPayrollCertificates = periodKey => chamarRotaAutenticada('/api/data',{action:'payroll-certificate-check',periodKey});
 
 export const assetAuthorizationKey=()=>`${activeCompany()}:${sessionEpoch}`;
 export const protectedCompanyAsset=value=>typeof value==='string'&&(value.startsWith('company-file:')||value.startsWith('/api/microsoft/onedrive?'));
@@ -258,6 +260,7 @@ export const preverLimpezaConciliacaoLocal = scope => chamar({action:'local-bank
 export const apagarConciliacaoLocal = command => chamar({action:'local-bank-cleanup-apply',...credenciais(),command});
 export const executarComandoPonto = command => chamar({ ...credenciais(), ...command });
 export const consultarSombraFinanceira = () => chamar({ action:"financial-shadow-report", ...credenciais() });
+export const gerarProjecoesDreAusentes = sourceIds => chamar({action:"financial-dre-generate-missing",...credenciais(),sourceIds});
 export const consultarGestaoDre = () => chamar({ action:"financial-management-report", ...credenciais() });
 // CORE-001/002/003 (Fase 2, domínios em modo sombra) - até 01/09/2026 estas
 // ações só eram consultadas por scripts/check-*-shadow-status.mjs; ver
@@ -368,6 +371,7 @@ export const saveDataDetailed = async (payload,basePayload=null) => {
   const commandOnlyKeys=new Set([
     "attendance","attendanceLocks","unlockRequests","dailyCheckDate",
     "attendanceOperationReceipts","operationalCommandReceipts","changeLog",
+    "dreBankSource","dreOfxEvidence",
   ]);
   const safePayload=Object.fromEntries(Object.entries(payload||{}).filter(([key])=>!commandOnlyKeys.has(key)));
   const safeBase=basePayload

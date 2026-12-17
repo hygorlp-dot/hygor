@@ -1,5 +1,6 @@
 import {mayReadContractDocuments} from '../src/domains/comercial/contracts/record-commands.js';
 import {canUseCompanyAccounting} from '../src/domains/financeiro/accounting-indicators.js';
+import {verifiedOfxEvidence} from './dre-ofx-evidence.js';
 import {
   resolveEmployeeAttendanceObraId,
 } from "../src/domains/ponto/permissions.js";
@@ -91,13 +92,27 @@ const isRhLaborTransaction=(transaction,employees)=>{
 };
 
 export const projectDataForUser = (payload = {}, user = {}) => {
-  if(user.role==='admin'){if(canUseCompanyAccounting(user))return payload;const {accountingBases:_companyAccounting,...safe}=payload;return safe;}
+  const canReadBank=canUseCompanyAccounting(user)&&podeAcessarAba(user,'dre_emp')&&podeAcessarAba(user,'conc');
+  if(user.role==='admin'){
+    if(canReadBank)return {...payload,dreOfxEvidence:verifiedOfxEvidence(payload)};
+    if(canUseCompanyAccounting(user))return payload;
+    const {accountingBases:_companyAccounting,...safe}=payload;return safe;
+  }
   const allowedSections = new Set(ROLE_SECTIONS[user.role] || []);
+  if(user.role==='financeiro'&&!user.obraId&&podeAcessarAba(user,'conc'))for(const section of ['rentalInvoices','rentalInvoiceReceipts'])allowedSections.add(section);
   if(podeAcessarAba(user,'plan')||podeAcessarAba(user,'fin'))for(const section of ['scheduleBaselines','planos','orcamentos','budgetBaselines'])allowedSections.add(section);
   if(user.role==='financeiro'&&podeAcessarAba(user,'fin'))allowedSections.add('rdos');
   if(user.role==='financeiro'&&podeAcessarAba(user,'fin'))for(const section of ['materiais','movEstoque','reservasEstoque'])allowedSections.add(section);
   const allowedObras = new Set(user.obraId ? [String(user.obraId)] : []);
   const out = {};
+  if(canReadBank){
+    out.dreOfxEvidence=verifiedOfxEvidence(payload);
+    out.dreBankSource={
+      contasBancarias:(payload.contasBancarias||[]).map(({id,nome,ativa})=>({id,nome,ativa})),
+      fechamentosBancarios:(payload.fechamentosBancarios||[]).map(({contaBancariaId,dataInicio,dataFim,status,saldoInicialCentavos,creditosCentavos,debitosCentavos,saldoBancoCentavos,saldoCalculadoCentavos})=>({contaBancariaId,dataInicio,dataFim,status,saldoInicialCentavos,creditosCentavos,debitosCentavos,saldoBancoCentavos,saldoCalculadoCentavos})),
+      extratos:(payload.extratos||[]).map(({id,status,contaBancariaId,importadoEm})=>({id,status,contaBancariaId,importadoEm})),
+    };
+  }
   if(user.role==='comercial'&&(podeAcessarAba(user,'com_deals')||podeAcessarAba(user,'com_contratos'))){
     out.commercialContractRecords=(payload.commercialContractRecords||[]).filter(r=>mayReadContractDocuments(r,payload,user));
     if(payload.commercialContractCompany){const {history:_history,...company}=payload.commercialContractCompany;out.commercialContractCompany=company;}

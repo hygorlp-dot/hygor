@@ -1,6 +1,7 @@
 {
   "compilerOptions": {
-    "allowJs": false,
+    "allowJs": true,
+    "checkJs": false,
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "noEmit": true,
@@ -9,7 +10,13 @@
     "target": "ES2022"
   },
   "include": [
+    "server/closed-dre-command-period.js",
+    "server/command-role-policy.js",
+    "server/operational-command-audit.js",
+    "server/operational-command-persistence.js",
     "src/domains/documentos/upload-retry.ts",
+    "src/domains/obras/work-data-snapshot.js",
+    "src/domains/orcamentos/budget-work-context.js",
     "src/observability/local-error-diagnostic.ts"
   ]
 }

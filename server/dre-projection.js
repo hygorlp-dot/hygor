@@ -109,9 +109,9 @@ const companyDre = (data,year,month,engine=calculations,includeMemorial=false) =
     !event.obraId&&event.competence===ym&&["cost","cost_reversal"].includes(event.effect));
   const signedAmount=event=>(event.effect==="cost_reversal"?-1:1)*Number(event.amountCents||0)/100;
   const faturamentoObras=workRevenue;
-  const receitaCorporativa=(base.ledger?.events||[]).filter(event=>!event.obraId&&event.competence===ym&&event.effect==="revenue")
+  const receitaCorporativa=(base.ledger?.events||[]).filter(event=>!event.obraId&&event.competence===ym&&event.effect==="revenue"&&event.category!=="receita_locacoes")
     .reduce((sum,event)=>sum+Number(event.amountCents||0)/100,0);
-  const receitaLocacoes=Number(base.equipReceitaBruta??base.equipReceita??0);
+  const receitaLocacoes=Number(base.equipReceitaBruta??base.equipReceita??0)+(base.ledger?.events||[]).filter(event=>!event.obraId&&event.competence===ym&&event.effect==="revenue"&&event.category==="receita_locacoes").reduce((sum,event)=>sum+Number(event.amountCents||0)/100,0);
   const descontoLocacoes=Number(base.equipDescontos||0);
   const faturamentoTotal=faturamentoObras+receitaLocacoes+receitaCorporativa;
   const recebidoObras=base.entradasCaixa;
@@ -238,15 +238,17 @@ export const buildRequestedDreProjectionRows = (data,requests=[],canonicalEvents
   return [...unique.values()].map(request=>buildProjectionRow(data,request,engine));
 };
 
-export const buildDreProjectionRows = data => {
+export const dreProjectionRequests = data => {
   const requests=[];
   for(const year of yearsInData(data))for(let month=0;month<12;month++)for(const period of ["mes","q1","q2"]){
     for(const work of data?.obras||[])requests.push({year,month,period,scope:String(work.id)});
     requests.push({year,month,period,scope:"empresa"});
     if(period==="mes")requests.push({year,month,period,scope:"company_dre"});
   }
-  return buildRequestedDreProjectionRows(data,requests);
+  return requests;
 };
+
+export const buildDreProjectionRows = data => buildRequestedDreProjectionRows(data,dreProjectionRequests(data));
 
 // Revisão dos dados que alimentam a DRE materializada (financial-dre-report).
 // Achado de 20/10/2026: a revisão era só o updated_at da linha core, mas o

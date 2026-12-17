@@ -1,11 +1,12 @@
-import {currentCompany, withCompanyContext, isolationEnabled} from '../server/company-context.js';
+import { authorizeFinancialCommand, authorizeOperationalCommand } from "../server/command-role-policy.js";
+import { canGenerateMissingDre, missingDrePlan, buildMissingDreRows } from "../server/missing-dre-projections.js";
+import {currentCompany, withCompanyContext} from '../server/company-context.js';
 import {parseCompanyFileReference} from '../src/domains/arquivos/company-file-reference.js';
 import {resolvePublishedCompanyFile} from '../server/company-files.js';
 import {verifiedFileTrashCommand} from '../server/work-file-trash.js';
-import {RECORD_COMMANDS} from '../src/domains/comercial/contracts/record-commands.js';
 import contractSourceModel from '../src/domains/comercial/contracts/administration-template.json' with {type:'json'};
 import {ACCOUNTING_COMMAND_TYPES,validateAccountingSnapshotPolicy} from '../src/domains/financeiro/accounting-indicators.js';
-import {BASELINE_COMMAND,BASELINE_COMMAND_TYPES} from '../src/domains/planejamento/approved-baseline.js';
+import {BASELINE_COMMAND_TYPES} from '../src/domains/planejamento/approved-baseline.js';
 import {quoteLinkKey,issueQuoteLink,verifyQuoteLink,quoteLinkAccess,publicQuoteView} from "../server/supplier-quote-link.js";
 import {storeSupplierResponse} from "../src/domains/compras/supplier-quote-response.js";
 import { reconcileImportedStatement } from "../server/reconciliation-after-import.js";
@@ -38,9 +39,11 @@ import { comSql } from "../server/pg-conexao.js";
 import { mesmoCarimboExato } from "../server/row-version.js";
 import { anexarCronometro, criarCronometro } from "../server/server-timing.js";
 import { criarValidadorDeToken } from "../server/token-auth.js";
-import { compactProfiles, decodeAppData, encodeAppData, isEncodedAppData, profileIndexOutdated } from "../server/data-codec.js";
+import { compactProfiles, decodeAppData, encodeAppData, profileIndexOutdated } from "../server/data-codec.js";
 import { normalizeArchivedCosts, summarizeArchivedCosts } from "../server/archived-costs.js";
-import { archivedLaborKeys, rebuildArchivedLaborCosts } from "../server/financial-archived-costs-source.js";
+import { createArchivedLaborReader } from "../server/financial-archived-costs-reader.js";
+import { createAttendanceArchivePersistence } from "../server/attendance-archive-persistence.js";
+import { createFinancialShadowReport } from "../server/financial-shadow-report.js";
 import { restorationRecord, restoreArchivedAttendance } from "../server/archived-restoration.js";
 import { getLaborProjectionAccess, prepareLaborProjectionSource, sanitizeLaborProjectionReport, validateLaborProjectionFilters } from "../server/labor-projection.js";
 import { buildLaborProjection } from "../src/domains/ponto/labor-projection.js";
@@ -49,16 +52,11 @@ import { validatePurchaseChanges } from "../server/permission-policies.js";
 import { podeAcessarAba } from "../src/domains/administracao/abas-acesso.js";
 import { compactAuditSnapshots, expandSectionDelta } from "../src/domains/sync/section-delta.js";
 import { validateProcurementChain } from "../server/procurement-chain-policy.js";
-import { backupKeyFromEnv, createBackupBundle, verifyBackupBundle } from "../server/backup.js";
 import { projectDataForUser, publicUser } from "../server/data-projection.js";
 import { findSectionConflicts } from "../server/three-way-conflicts.js";
 import { mergeThreeWay } from "../server/three-way-merge.js";
 import { authorizeSectionChanges, validateTechnicalRetentionPolicy, validateBankReconciliationPolicy, validateBudgetBaselinePolicy, validateNoPhysicalDeletes, validatePlanningBaselinePolicy } from "../server/section-authorizations.js";
-import { buildLegacyFinancialFacts, compareDreProjectionRows, compareFinancialScopes, summarizeCanonicalFinancialRows, summarizeLegacyFinancialFacts } from "../server/financial-shadow.js";
-import { auditCanonicalFinancialIntegrity } from "../server/financial-integrity.js";
-import { compareLegacyBankTransactions } from "../server/financial-bank-shadow.js";
-import { findStaleFinancialLegacyLinks } from "../server/financial-legacy-link-integrity.js";
-import { compareProcurementDreRecognition } from "../server/procurement-financial-facts.js";
+import { buildLegacyFinancialFacts } from "../server/financial-shadow.js";
 import { buildAccumulatedWorkCosts, buildRequestedDreProjectionRows, dreSourceRevision } from "../server/dre-projection.js";
 import { readAnnualLayout, saveAnnualLayout } from "../src/domains/dre/annual-statement.js";
 import { applyReconciliationCommand, RECONCILIATION_COMMAND } from "../server/reconciliation-command.js";
@@ -70,23 +68,26 @@ import { buildIntegratedDreManagement, canonicalDreEvents, loadCanonicalDre, val
 import { monthlyClosingPeriodFromCommand, prepareMonthlyFinancialClosing, previewMonthlyFinancialClosing } from "../server/financial-closing.js";
 import { closedCompanyDreBySourceId, closedCompanyDreEntries, closedCompanyDreFor, overlayClosedCompanyDreYear } from "../server/financial-closing-read.js";
 import {
-  closedCompetenceForDate,
   validateClosedCompanyDreMutation,
   validateClosedRepresentationPreservation,
 } from "../server/closed-dre-mutation-guard.js";
+import { validarPontoEmCompetenciaAberta, validarConciliacaoEmCompetenciaAberta } from "../server/closed-dre-command-period.js";
 import { projectChangedSectionsPatch } from "../server/section-patch.js";
-import { ENGINEERING_COMMAND_TYPES, ENGINEERING_ROLES } from "../src/domains/projetos/commands.js";
-import { FILE_COMMAND_TYPES, FILE_ROLES } from "../src/domains/arquivos/commands.js";
+import { ENGINEERING_COMMAND_TYPES } from "../src/domains/projetos/commands.js";
+import { FILE_COMMAND_TYPES } from "../src/domains/arquivos/commands.js";
 import { DOSSIER_COMMAND_TYPES } from '../src/domains/licenciamento/dossier.js';
 import { applyOperationalCommand, OPERATIONAL_COMMAND } from "../src/domains/sync/operational-commands.js";
 import { validateOperationalCommandScope, operationalIdempotencyKey } from "../server/operational-command-policy.js";
+import { buildOperationalCommandAudit } from "../server/operational-command-audit.js";
+import { createCompanyDataReader } from "../server/company-data-reader.js";
+import { createCompanyProfileIndex } from "../server/company-profile-index.js";
+import { createCompanyBackup } from "../server/company-backup.js";
 import {
   avaliarAcessoAceite, chaveLinkAceite, comandoAceitePorLink, gerarTokenAceite, linkAceiteDisponivel,
   podeGerarLinkAceite, verificarTokenAceite, visaoPublicaPedido,
 } from "../server/supplier-acceptance-link.js";
-import { RENTAL_COMMAND_ROLES } from "../src/domains/equipamentos/rental-command-roles.js";
 import {
-  requiresFinancialOperationalPersistence,
+  FINANCIAL_OPERATIONAL_COMMANDS, legacyFinancialFactsChanged, requiresFinancialOperationalPersistence,
 } from "../server/operational-command-persistence.js";
 import {
   coreFieldsOnly, DOMAIN_ROW, domainForField, mergeDomainRows, pickDomainFields, rowForAttendanceCommand,
@@ -94,7 +95,10 @@ import {
 } from "../server/domain-row-routing.js";
 import { readFreshAttendance, readReviewEvents, readSyncEvents } from "../server/attendance-review-source.js";
 import { planBiometricSync, validSyncRange, biometricSyncPreview } from '../server/attendance-biometric-sync.js';
-import { applyAttendanceCommand, ATTENDANCE_COMMAND } from "../server/attendance-command.js";
+import { applyAttendanceCommand, ATTENDANCE_COMMAND, validateAttendanceCertificate } from "../server/attendance-command.js";
+import {handleRhDocuments} from "../server/rh-documents.js";
+import {canAccessCompanyAttendanceArchive,canManageCompanyPayroll} from "../src/domains/ponto/permissions.js";
+import {checkPayrollCertificates,payrollCertificateBlocker} from "../server/payroll-certificate-check.js";
 import {enrichAttendanceWithAutomaticAllocation} from '../server/attendance-auto-allocation.js';
 import {
   applyEntriesToAttendance, attendanceObraKeyPrefix,
@@ -113,10 +117,8 @@ import {
 import {
   ATTENDANCE_REGISTRY_TABLES, summarizeAttendanceRegistryShadowStatus,
 } from "../server/attendance-registry-shadow-status.js";
-import { buildPurchaseRequestLiveRow } from "../server/purchase-request-live-write.js";
-import { buildPurchaseOrderLiveRow, buildQuotationLiveRow } from "../server/purchase-quote-order-live-write.js";
-import { financialActivationEvidenceGate, financialPersistenceMode, hasLegacyFinancialWrite, validateFinancialWritePath, validateProjectFinancialSnapshotPolicy } from "../server/financial-write-policy.js";
-import { getOrCreateFolder, graph, refresh, rootItem } from "../server/microsoft/graph.js";
+import { createProcurementLiveSync } from "../server/procurement-live-sync.js";
+import { financialPersistenceMode, hasLegacyFinancialWrite, validateFinancialWritePath, validateProjectFinancialSnapshotPolicy } from "../server/financial-write-policy.js";
 import { executeClientPortalAdmin } from "../server/client-portal-admin.js";
 import { applyPersistentAuthRateLimit, hashAppPin, verifyAppPin } from "../server/app-auth-security.js";
 import { buildClientPortalPublicationRows } from "../server/client-portal-publication.js";
@@ -130,8 +132,7 @@ import dgram from "node:dgram";
 const URL     = process.env.SUPABASE_URL;
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;   // sem REACT_APP_ — server-side
 const KEY     = "arced_ponto_v1";
-const PROFILE_KEY = "arced_auth_profiles_v1";
-// Linhas separadas na MESMA tabela (mesmo padrão de PROFILE_KEY e do arquivo
+// Linhas separadas na MESMA tabela (mesmo padrão do índice de perfis e do arquivo
 // de ponto por quinzena, "${KEY}__arq__<id>") - eliminam a contenção de
 // escrita entre domínios que hoje disputam a mesma linha (achado de
 // 20/08/2026, ver server/domain-row-routing.js para a classificação
@@ -181,7 +182,7 @@ const keyForDomain = domain => SPLIT_ROW_KEYS[domain] || KEY;
 // migra sozinha para ela - sem exigir nenhuma ordem de deploy específica.
 const linhaEfetivaParaEscrita = (domain, rowVersions) =>
   (domain!==DOMAIN_ROW.CORE && rowVersions[domain]==null) ? DOMAIN_ROW.CORE : domain;
-const DRE_PROJECTION_VERSION = "2026-11-alocacao-adiantamento-pedido-v13";
+const DRE_PROJECTION_VERSION = "2026-11-conciliacao-locacoes-v15";
 const OPERATIONAL_RESPONSE_EXCLUDED_SECTIONS = [
   "operationalCommandReceipts",
   "changeLog",
@@ -189,249 +190,8 @@ const OPERATIONAL_RESPONSE_EXCLUDED_SECTIONS = [
 // Ativação somente após executar a migração canônica e concluir a comparação
 // em sombra. Evita quebrar instalações legadas durante a transição.
 const FINANCIAL_ENGINE_ENFORCE = process.env.FINANCIAL_ENGINE_ENFORCE === "true";
-export const FINANCIAL_COMMANDS = new Set(["CREATE_FINANCIAL_TITLE","REGISTER_SETTLEMENT","REVERSE_SETTLEMENT","CLOSE_ACCOUNTING_PERIOD"]);
-export const FINANCIAL_COMMAND_ROLES = {
-  CREATE_FINANCIAL_TITLE:["admin","financeiro"], REGISTER_SETTLEMENT:["admin","financeiro"],
-  REVERSE_SETTLEMENT:["admin","financeiro"], CLOSE_ACCOUNTING_PERIOD:["admin"],
-};
-// Mesmo padrão de authorizeOperationalCommand, para o motor financeiro
-// canônico (rota "financial-command").
-export const authorizeFinancialCommand = (commandType, role) => {
-  if (!FINANCIAL_COMMANDS.has(commandType)) return { ok:false, status:400, error:"Comando financeiro inválido." };
-  if (!FINANCIAL_COMMAND_ROLES[commandType].includes(role)) return { ok:false, status:403, error:"Seu perfil não pode executar este comando financeiro." };
-  return { ok:true };
-};
 const RECONCILIATION_COMMANDS=new Set(Object.values(RECONCILIATION_COMMAND));
 const ATTENDANCE_COMMANDS=new Set(Object.values(ATTENDANCE_COMMAND));
-export const OPERATIONAL_COMMAND_ROLES = {
-  [RECORD_COMMANDS.SAVE]:['admin','comercial'],
-  [RECORD_COMMANDS.REVIEW]:['admin','comercial'],
-  [RECORD_COMMANDS.LINK_WORK]:['admin','comercial'],
-  [RECORD_COMMANDS.REVISE]:['admin','comercial'],
-  [RECORD_COMMANDS.DECIDE]:['admin'],
-  [RECORD_COMMANDS.STATE]:['admin'],
-  [RECORD_COMMANDS.COMPANY]:['admin'],
-  ...Object.fromEntries([...ACCOUNTING_COMMAND_TYPES].map(type=>[type,['admin','financeiro']])),
-  [BASELINE_COMMAND.SCHEDULE_BASELINE_PROPOSED]:['admin','diretoria','engenheiro','engenheiro_auditor','planejamento'],
-  [BASELINE_COMMAND.SCHEDULE_BASELINE_APPROVED]:['admin','diretoria'],
-  [OPERATIONAL_COMMAND.CLOSING_SOURCE_CORRECTED]:['admin','financeiro'],
-  ...Object.fromEntries([...ENGINEERING_COMMAND_TYPES].map(type=>[type,ENGINEERING_ROLES])),
-  ...Object.fromEntries([...FILE_COMMAND_TYPES].map(type=>[type,FILE_ROLES])),
-  ...Object.fromEntries([...DOSSIER_COMMAND_TYPES].map(type=>[type,['admin','engenheiro']])),
-  [OPERATIONAL_COMMAND.COST_ALLOCATION_SAVED]:['admin','financeiro'],
-  [OPERATIONAL_COMMAND.COST_FORECAST_SAVED]:['admin','financeiro'],
-  [OPERATIONAL_COMMAND.SERVICE_COMMITMENT_LINK_SAVED]:['admin','financeiro'],
-  [OPERATIONAL_COMMAND.TECHNICAL_MEASUREMENT_CREATED]:["admin","engenheiro","engenheiro_auditor"],
-  [OPERATIONAL_COMMAND.TECHNICAL_MEASUREMENT_CANCELLED]:["admin","engenheiro","engenheiro_auditor"],
-  [OPERATIONAL_COMMAND.FIELD_REPORT_CHANGED]:["admin","engenheiro","engenheiro_auditor"],
-  [OPERATIONAL_COMMAND.FIELD_REPORT_CANCELLED]:["admin","engenheiro","engenheiro_auditor"],
-  [OPERATIONAL_COMMAND.FIELD_REPORT_REOPENED]:["admin"],
-  [OPERATIONAL_COMMAND.PROGRESS_RECORD_SAVED]:["admin","engenheiro","engenheiro_auditor","planejamento","mestre"],
-  [OPERATIONAL_COMMAND.PROGRESS_RECORD_CANCELLED]:["admin","engenheiro","engenheiro_auditor","planejamento","mestre"],
-  [OPERATIONAL_COMMAND.WEEKLY_COMMITMENT_COMPLETED]:["admin","engenheiro","engenheiro_auditor","planejamento","mestre"],
-  [OPERATIONAL_COMMAND.WEEKLY_COMMITMENT_CREATED]:["admin","engenheiro","engenheiro_auditor","planejamento","mestre"],
-  [OPERATIONAL_COMMAND.WEEKLY_COMMITMENT_RELEASED]:["admin","engenheiro","engenheiro_auditor","planejamento","mestre"],
-  [OPERATIONAL_COMMAND.PURCHASE_RECEIPT_RECORDED]:["admin","compras","financeiro","engenheiro","engenheiro_auditor"],
-  [OPERATIONAL_COMMAND.MANUAL_RECEIPT_CREATED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.MANUAL_RECEIPT_REVERSED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_SAVED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.CLIENT_MEASUREMENTS_GENERATED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_CANCELLED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_RECEIPTS_CHANGED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_ADMIN_CLOSED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_BILLED]:["admin","financeiro","engenheiro","engenheiro_auditor"],
-  [OPERATIONAL_COMMAND.COMMERCIAL_CONTRACT_ACTIVATED]:["admin","comercial"],
-  [OPERATIONAL_COMMAND.PROJECT_EXPENSE_CREATED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.PROJECT_EXPENSE_CANCELLED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.COMPANY_EXPENSE_SAVED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.COMPANY_EXPENSE_CANCELLED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.COMPANY_RECURRING_EXPENSES_REPLICATED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.WORK_CASH_MOVEMENT_CREATED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.WORK_CASH_MOVEMENT_CANCELLED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.ORDER_PAYMENT_ALLOCATED]:["admin","financeiro","compras"],
-  [OPERATIONAL_COMMAND.PAYABLE_PAYMENT_RECORDED]:["admin","financeiro","compras"],
-  [OPERATIONAL_COMMAND.PURCHASE_PAYMENT_RECLASSIFIED]:["admin","financeiro","compras"],
-  [OPERATIONAL_COMMAND.PAYABLE_PAYMENT_REVERSED]:["admin","financeiro","compras"],
-  [OPERATIONAL_COMMAND.PURCHASE_CANCELLED]:["admin","financeiro","compras"],
-  [OPERATIONAL_COMMAND.BANK_TRANSACTIONS_IMPORTED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.BANK_IMPORT_REVERSED]:['admin'],
-  [OPERATIONAL_COMMAND.BANK_TRANSACTIONS_IGNORED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.BANK_TRANSACTIONS_REOPENED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.THIRD_PARTY_PAYMENT_RECORDED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.THIRD_PARTY_PAYMENT_REVERSED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.THIRD_PARTY_MEASUREMENT_RECORDED]:["admin","engenheiro","engenheiro_auditor"],
-  [OPERATIONAL_COMMAND.THIRD_PARTY_MEASUREMENT_CANCELLED]:["admin","engenheiro","engenheiro_auditor"],
-  [OPERATIONAL_COMMAND.THIRD_PARTY_MEASUREMENT_PAID]:["admin","financeiro"],
-  ...Object.fromEntries(["THIRD_PARTY_RETENTION_SAVED","THIRD_PARTY_RETENTION_RELEASED","THIRD_PARTY_RETENTION_PAID"].map(key=>[OPERATIONAL_COMMAND[key],["admin","financeiro"]])),
-  [OPERATIONAL_COMMAND.THIRD_PARTY_MEASUREMENT_APPROVED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.THIRD_PARTY_MEASUREMENT_REJECTED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.THIRD_PARTY_MEASUREMENT_RESUBMITTED]:["admin","engenheiro","engenheiro_auditor"],
-  [OPERATIONAL_COMMAND.THIRD_PARTY_INVOICE_LINKED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.THIRD_PARTY_CONTRACT_STAGES_SAVED]:["admin","engenheiro","engenheiro_auditor"],
-  [OPERATIONAL_COMMAND.INVOICE_SAVED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.INVOICE_APPROVED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.INVOICE_REJECTED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.PURCHASE_ORDER_SAVED]:["admin","compras"],
-  // Qualquer perfil que possa ser aprovador; quem decide é o motor, que só
-  // aceita o usuário autenticado se ele estiver entre os elegíveis da etapa.
-  [OPERATIONAL_COMMAND.APPROVAL_DECISION_RECORDED]:["admin","compras","financeiro","engenheiro","engenheiro_auditor","rh","diretoria"],
-  [OPERATIONAL_COMMAND.PURCHASE_REQUEST_SAVED]:["admin","compras","engenheiro","engenheiro_auditor"],
-  [OPERATIONAL_COMMAND.PURCHASE_REQUEST_CANCELLED]:["admin","compras","engenheiro","engenheiro_auditor"],
-  // Mesmos perfis que a tela libera (canManagePurchases) para assumir a solicitação.
-  [OPERATIONAL_COMMAND.PURCHASE_REQUEST_ANALYSIS_STARTED]:["admin","compras","financeiro"],
-  [OPERATIONAL_COMMAND.PURCHASE_REQUEST_SUPPLIER_CONTACTED]:["admin","compras","engenheiro","engenheiro_auditor"],
-  [OPERATIONAL_COMMAND.SUPPLIER_SAVED]:["admin","compras","financeiro"],
-  [OPERATIONAL_COMMAND.SUPPLY_CONTRACT_SAVED]:["admin","compras"],
-  [OPERATIONAL_COMMAND.SUPPLY_CONTRACT_CLOSED]:["admin","compras"],
-  [OPERATIONAL_COMMAND.MATERIAL_SAVED]:["admin","compras","engenheiro","engenheiro_auditor"],
-  [OPERATIONAL_COMMAND.PURCHASE_ORDER_CREATED_FROM_QUOTE]:["admin","compras"],
-  [OPERATIONAL_COMMAND.QUOTE_SUPPLIER_RESPONSE_REVIEWED]:["admin","compras"],
-  [OPERATIONAL_COMMAND.QUOTE_SUPPLIER_DISPATCH_RECORDED]:["admin","compras"],
-  [OPERATIONAL_COMMAND.QUOTE_SUPPLIER_DISPATCH_UPDATED]:["admin","compras"],
-  [OPERATIONAL_COMMAND.QUOTE_MAP_DECIDED]:["admin","compras"],
-  [OPERATIONAL_COMMAND.PURCHASE_ORDER_DOCUMENT_ATTACHED]:["admin","compras"],
-  [OPERATIONAL_COMMAND.PURCHASE_ORDER_SENT_TO_SUPPLIER]:["admin","compras"],
-  [OPERATIONAL_COMMAND.PURCHASE_ORDER_SUPPLIER_ACCEPTED]:["admin","compras"],
-  [OPERATIONAL_COMMAND.PURCHASE_QUOTE_CANCELLED]:["admin","compras"],
-  [OPERATIONAL_COMMAND.QUOTATION_SAVED]:["admin","compras"],
-  [OPERATIONAL_COMMAND.PURCHASE_QUOTE_DOCUMENT_ATTACHED]:["admin","compras"],
-  [OPERATIONAL_COMMAND.PAYROLL_RESCISSION_CREATED]:["admin","rh"],
-  [OPERATIONAL_COMMAND.PAYROLL_RESCISSION_CANCELLED]:["admin","rh"],
-  [OPERATIONAL_COMMAND.EMPLOYEE_SAVED]:["admin","rh"],
-  [OPERATIONAL_COMMAND.EMPLOYEE_PAY_MODE_SET]:["admin","rh"],
-  [OPERATIONAL_COMMAND.PAYROLL_ADVANCE_CREATED]:["admin","rh"],
-  [OPERATIONAL_COMMAND.PAYROLL_ADVANCE_CANCELLED]:["admin","rh"],
-  [OPERATIONAL_COMMAND.PAYROLL_FORTNIGHT_CLOSED]:["admin","rh"],
-  [OPERATIONAL_COMMAND.PAYROLL_FORTNIGHT_REOPENED]:["admin","rh"],
-  // Aditivo muda a receita do contrato: registra quem cuida do contrato;
-  // registrar a decisão do cliente é do administrador.
-  [OPERATIONAL_COMMAND.CONTRACT_AMENDMENT_SAVED]:["admin","engenheiro","financeiro"],
-  [OPERATIONAL_COMMAND.CONTRACT_AMENDMENT_DECIDED]:["admin"],
-  [OPERATIONAL_COMMAND.CONTRACT_AMENDMENT_CANCELLED]:["admin","financeiro"],
-  [OPERATIONAL_COMMAND.COMPANY_CONFIG_SAVED]:["admin"],
-  [OPERATIONAL_COMMAND.PROJECT_SAVED]:["admin"],
-  [OPERATIONAL_COMMAND.PROJECT_DELETED]:["admin"],
-  [OPERATIONAL_COMMAND.PROJECT_PHASES_SAVED]:["admin"],
-  [OPERATIONAL_COMMAND.LICENSE_CHECKLIST_SAVED]:["admin","engenheiro"],
-  [OPERATIONAL_COMMAND.CONDOMINIUM_SAVED]:["admin","engenheiro"],
-  [OPERATIONAL_COMMAND.MATERIAL_MOVEMENT_RECORDED]:["admin","compras","engenheiro","engenheiro_auditor","mestre"],
-  [OPERATIONAL_COMMAND.SERVICE_EXECUTION_RECORDED]:["admin","compras","engenheiro","engenheiro_auditor","mestre"],
-  [OPERATIONAL_COMMAND.MATERIAL_MOVEMENT_REVERSED]:["admin","compras","engenheiro","engenheiro_auditor"],
-  [OPERATIONAL_COMMAND.COMPOSITION_SAVED]:["admin","compras","engenheiro","engenheiro_auditor"],
-  [OPERATIONAL_COMMAND.COMPOSITION_DELETED]:["admin","compras","engenheiro","engenheiro_auditor"],
-  [OPERATIONAL_COMMAND.CONFERENCE_CREATED]:["admin","engenheiro_auditor"],
-  [OPERATIONAL_COMMAND.CONFERENCE_CANCELLED]:["admin","engenheiro_auditor"],
-  [OPERATIONAL_COMMAND.CONFERENCE_METADATA_UPDATED]:["admin","engenheiro_auditor"],
-  [OPERATIONAL_COMMAND.CONFERENCE_COMPLETED]:["admin","engenheiro_auditor"],
-  [OPERATIONAL_COMMAND.CONFERENCE_REOPENED]:["admin","engenheiro_auditor"],
-  [OPERATIONAL_COMMAND.CONFERENCE_FINDING_SAVED]:["admin","engenheiro_auditor"],
-  [OPERATIONAL_COMMAND.CONFERENCE_FINDING_CANCELLED]:["admin","engenheiro_auditor"],
-  [OPERATIONAL_COMMAND.CONFERENCE_FINDING_EVIDENCE_ADDED]:["admin","engenheiro_auditor","engenheiro"],
-  [OPERATIONAL_COMMAND.CONFERENCE_FINDING_VALIDATED]:["admin","engenheiro_auditor"],
-  [OPERATIONAL_COMMAND.QUALITY_PLAN_GENERATED]:["admin","engenheiro","engenheiro_auditor","qualidade"],
-  [OPERATIONAL_COMMAND.QUALITY_ITEM_INSPECTED]:["admin","engenheiro","engenheiro_auditor","qualidade"],
-  [OPERATIONAL_COMMAND.QUALITY_NONCONFORMITY_RESOLVED]:["admin","engenheiro","qualidade"],
-  [OPERATIONAL_COMMAND.QUALITY_RECORD_RELEASED]:["admin","engenheiro","engenheiro_auditor","qualidade"],
-  [OPERATIONAL_COMMAND.QUALITY_RECORD_DETAILS_UPDATED]:["admin","engenheiro","engenheiro_auditor","qualidade"],
-  [OPERATIONAL_COMMAND.SAFETY_RISK_ANALYSIS_SAVED]:["admin","engenheiro","seguranca"],
-  [OPERATIONAL_COMMAND.SAFETY_WORK_PERMIT_SAVED]:["admin","engenheiro","seguranca"],
-  [OPERATIONAL_COMMAND.LOOKAHEAD_CREATED]:["admin","engenheiro","engenheiro_auditor","planejamento","mestre"],
-  [OPERATIONAL_COMMAND.LOOKAHEAD_CONSTRAINT_ADDED]:["admin","engenheiro","engenheiro_auditor","planejamento","mestre","qualidade","seguranca"],
-  [OPERATIONAL_COMMAND.LOOKAHEAD_CONSTRAINT_RELEASED]:["admin","engenheiro","engenheiro_auditor","planejamento","mestre","qualidade","seguranca"],
-  [OPERATIONAL_COMMAND.LOOKAHEAD_PACKAGE_COMMITTED]:["admin","engenheiro","engenheiro_auditor","planejamento","mestre"],
-  [OPERATIONAL_COMMAND.EQUIPMENT_REGISTRY_MIGRATED]:["admin"],
-  [OPERATIONAL_COMMAND.EQUIPMENT_REGISTRY_CLASSIFIED]:["admin"],
-  [OPERATIONAL_COMMAND.EQUIPMENT_SAVED]:["admin","engenheiro","engenheiro_auditor","compras","financeiro"],
-  [OPERATIONAL_COMMAND.ASSET_SAVED]:["admin","financeiro","compras"],
-  [OPERATIONAL_COMMAND.ASSETS_IMPORTED]:["admin","financeiro","compras"],
-  [OPERATIONAL_COMMAND.ASSET_MOVED]:["admin","financeiro","compras"],
-  [OPERATIONAL_COMMAND.ASSET_STATUS_CHANGED]:["admin","financeiro","compras"],
-  [OPERATIONAL_COMMAND.EQUIPMENT_DEACTIVATED]:["admin","engenheiro","engenheiro_auditor","compras","financeiro"],
-  [OPERATIONAL_COMMAND.EQUIPMENT_OWNER_SAVED]:["admin","engenheiro","engenheiro_auditor","compras","financeiro"],
-  // Papéis dos comandos de locação: fonte única compartilhada com a Central de locações.
-  ...RENTAL_COMMAND_ROLES,
-  [OPERATIONAL_COMMAND.EQUIPMENT_MAINTENANCE_SAVED]:["admin","engenheiro","engenheiro_auditor","financeiro"],
-  [OPERATIONAL_COMMAND.EQUIPMENT_MAINTENANCE_CANCELLED]:["admin","engenheiro","engenheiro_auditor","financeiro"],
-  [OPERATIONAL_COMMAND.EQUIPMENT_TRANSFERRED]:["admin","engenheiro","engenheiro_auditor","financeiro"],
-  [OPERATIONAL_COMMAND.EQUIPMENT_RESERVATION_SAVED]:["admin","engenheiro","engenheiro_auditor","financeiro"],
-  [OPERATIONAL_COMMAND.EQUIPMENT_RESERVATION_CANCELLED]:["admin","engenheiro","engenheiro_auditor","financeiro"],
-  [OPERATIONAL_COMMAND.EQUIPMENT_UNAVAILABILITY_SAVED]:["admin","engenheiro","engenheiro_auditor","financeiro"],
-  [OPERATIONAL_COMMAND.EQUIPMENT_UNAVAILABILITY_CANCELLED]:["admin","engenheiro","engenheiro_auditor","financeiro"],
-};
-// Extraído do handler para ser testável sem mock de Supabase/HTTP - é o
-// único ponto de rejeição por papel para comandos operacionais.
-export const authorizeOperationalCommand = (commandType, role) => {
-  const roles = OPERATIONAL_COMMAND_ROLES[commandType];
-  if (!roles) return { ok:false, status:400, error:"Comando operacional inválido." };
-  if (!roles.includes(role)) return { ok:false, status:403, error:"Seu perfil não pode executar este comando operacional." };
-  return { ok:true };
-};
-const FINANCIAL_OPERATIONAL_COMMANDS=new Set([
-  OPERATIONAL_COMMAND.CLOSING_SOURCE_CORRECTED,
-  OPERATIONAL_COMMAND.COST_ALLOCATION_SAVED,
-  OPERATIONAL_COMMAND.MANUAL_RECEIPT_CREATED,OPERATIONAL_COMMAND.MANUAL_RECEIPT_REVERSED,
-  OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_SAVED,OPERATIONAL_COMMAND.CLIENT_MEASUREMENTS_GENERATED,
-  OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_CANCELLED,OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_RECEIPTS_CHANGED,
-  OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_ADMIN_CLOSED,
-  OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_BILLED,
-  OPERATIONAL_COMMAND.COMMERCIAL_CONTRACT_ACTIVATED,
-  OPERATIONAL_COMMAND.PROJECT_EXPENSE_CREATED,OPERATIONAL_COMMAND.PROJECT_EXPENSE_CANCELLED,
-  OPERATIONAL_COMMAND.COMPANY_EXPENSE_SAVED,OPERATIONAL_COMMAND.COMPANY_EXPENSE_CANCELLED,
-  OPERATIONAL_COMMAND.COMPANY_RECURRING_EXPENSES_REPLICATED,
-  OPERATIONAL_COMMAND.WORK_CASH_MOVEMENT_CREATED,OPERATIONAL_COMMAND.WORK_CASH_MOVEMENT_CANCELLED,
-  OPERATIONAL_COMMAND.ORDER_PAYMENT_ALLOCATED,
-  OPERATIONAL_COMMAND.PAYABLE_PAYMENT_RECORDED,OPERATIONAL_COMMAND.PURCHASE_PAYMENT_RECLASSIFIED,
-  OPERATIONAL_COMMAND.PAYABLE_PAYMENT_REVERSED,
-  OPERATIONAL_COMMAND.PURCHASE_CANCELLED,
-  OPERATIONAL_COMMAND.BANK_TRANSACTIONS_IMPORTED,
-  OPERATIONAL_COMMAND.BANK_IMPORT_REVERSED,
-  OPERATIONAL_COMMAND.BANK_TRANSACTIONS_IGNORED,
-  OPERATIONAL_COMMAND.BANK_TRANSACTIONS_REOPENED,
-  OPERATIONAL_COMMAND.THIRD_PARTY_PAYMENT_RECORDED,
-  OPERATIONAL_COMMAND.THIRD_PARTY_PAYMENT_REVERSED,
-  OPERATIONAL_COMMAND.THIRD_PARTY_MEASUREMENT_RECORDED,
-  OPERATIONAL_COMMAND.THIRD_PARTY_MEASUREMENT_CANCELLED,
-  OPERATIONAL_COMMAND.THIRD_PARTY_MEASUREMENT_PAID,
-  OPERATIONAL_COMMAND.THIRD_PARTY_RETENTION_SAVED,OPERATIONAL_COMMAND.THIRD_PARTY_RETENTION_RELEASED,OPERATIONAL_COMMAND.THIRD_PARTY_RETENTION_PAID,
-  OPERATIONAL_COMMAND.THIRD_PARTY_MEASUREMENT_APPROVED,
-  OPERATIONAL_COMMAND.THIRD_PARTY_MEASUREMENT_REJECTED,
-  OPERATIONAL_COMMAND.THIRD_PARTY_MEASUREMENT_RESUBMITTED,
-  OPERATIONAL_COMMAND.THIRD_PARTY_INVOICE_LINKED,
-  OPERATIONAL_COMMAND.INVOICE_SAVED,
-  OPERATIONAL_COMMAND.INVOICE_APPROVED,
-  OPERATIONAL_COMMAND.INVOICE_REJECTED,
-  OPERATIONAL_COMMAND.PURCHASE_ORDER_SAVED,
-  OPERATIONAL_COMMAND.PURCHASE_ORDER_CREATED_FROM_QUOTE,
-  OPERATIONAL_COMMAND.QUOTE_SUPPLIER_RESPONSE_REVIEWED,
-  OPERATIONAL_COMMAND.QUOTE_SUPPLIER_DISPATCH_RECORDED,
-  OPERATIONAL_COMMAND.QUOTE_SUPPLIER_DISPATCH_UPDATED,
-  OPERATIONAL_COMMAND.QUOTE_MAP_DECIDED,
-  OPERATIONAL_COMMAND.PURCHASE_ORDER_DOCUMENT_ATTACHED,
-  OPERATIONAL_COMMAND.PURCHASE_ORDER_SENT_TO_SUPPLIER,
-  OPERATIONAL_COMMAND.PURCHASE_ORDER_SUPPLIER_ACCEPTED,
-  OPERATIONAL_COMMAND.PURCHASE_QUOTE_CANCELLED,
-  OPERATIONAL_COMMAND.QUOTATION_SAVED,
-  OPERATIONAL_COMMAND.PURCHASE_QUOTE_DOCUMENT_ATTACHED,
-  OPERATIONAL_COMMAND.PAYROLL_RESCISSION_CREATED,
-  OPERATIONAL_COMMAND.PAYROLL_RESCISSION_CANCELLED,
-  OPERATIONAL_COMMAND.EMPLOYEE_SAVED,
-  OPERATIONAL_COMMAND.EMPLOYEE_PAY_MODE_SET,
-  OPERATIONAL_COMMAND.PAYROLL_ADVANCE_CREATED,
-  OPERATIONAL_COMMAND.PAYROLL_ADVANCE_CANCELLED,
-  OPERATIONAL_COMMAND.PAYROLL_FORTNIGHT_CLOSED,
-  OPERATIONAL_COMMAND.PAYROLL_FORTNIGHT_REOPENED,
-  OPERATIONAL_COMMAND.CONTRACT_AMENDMENT_SAVED,
-  OPERATIONAL_COMMAND.CONTRACT_AMENDMENT_DECIDED,
-  OPERATIONAL_COMMAND.CONTRACT_AMENDMENT_CANCELLED,
-  OPERATIONAL_COMMAND.COMPANY_CONFIG_SAVED,
-  OPERATIONAL_COMMAND.PROJECT_SAVED,OPERATIONAL_COMMAND.PROJECT_DELETED,
-  OPERATIONAL_COMMAND.EQUIPMENT_REGISTRY_MIGRATED,
-  OPERATIONAL_COMMAND.EQUIPMENT_REGISTRY_CLASSIFIED,
-  OPERATIONAL_COMMAND.EQUIPMENT_SAVED,OPERATIONAL_COMMAND.EQUIPMENT_DEACTIVATED,OPERATIONAL_COMMAND.EQUIPMENT_OWNER_SAVED,
-  OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_SAVED,OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_COMMERCIAL_OVERRIDDEN,OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_CLOSED,OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_CANCELLED,OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_TRANSITIONED,OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_CHECKPOINT_RECORDED,OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_AMENDED,OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_UNIT_REPLACED,OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_CHARGE_ITEM_SAVED,OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_CHARGE_MEASURED,OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_ISSUED,OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_RECEIPT_LINKED,
-  OPERATIONAL_COMMAND.EQUIPMENT_MAINTENANCE_SAVED,OPERATIONAL_COMMAND.EQUIPMENT_MAINTENANCE_CANCELLED,OPERATIONAL_COMMAND.EQUIPMENT_TRANSFERRED,
-]);
-const backupFolder=()=>`00 - Backups ${isolationEnabled()?currentCompany().toUpperCase():'ARCD'}`;
 const cronAutorizado=req=>!!process.env.CRON_SECRET&&req.headers.authorization===`Bearer ${process.env.CRON_SECRET}`;
 
 const db = URL&&SERVICE ? createClient(URL, SERVICE, {
@@ -455,179 +215,17 @@ const authDb = URL&&SERVICE ? createClient(URL, SERVICE, {
 }) : null;
 const validarToken = criarValidadorDeToken(authDb);
 
-const listarLinhasBackup=async()=>{
-  const rows=[];let from=0;
-  while(true){const {data,error}=await db.from("company_app_data").select("key,value,updated_at").eq("company_id",currentCompany()).range(from,from+999);if(error)throw error;rows.push(...(data||[]));if((data||[]).length<1000)break;from+=1000;}
-  return rows.filter(row=>row.key!=="onedrive_auth_v1");
-};
-const pastaBackup=async token=>{const root=await rootItem(token),driveId=root.parentReference.driveId;return{driveId,folder:await getOrCreateFolder(token,driveId,root.id,backupFolder())};};
-const enviarBufferBackup=async(token,driveId,parentId,name,buffer,contentType)=>{
-  const session=await (await graph(token,`/drives/${driveId}/items/${parentId}:/${encodeURIComponent(name)}:/createUploadSession`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({item:{"@microsoft.graph.conflictBehavior":"fail",name}})})).json();
-  const chunkSize=5*320*1024;
-  for(let start=0;start<buffer.length;start+=chunkSize){const end=Math.min(buffer.length,start+chunkSize)-1;const r=await fetch(session.uploadUrl,{method:"PUT",headers:{"Content-Length":String(end-start+1),"Content-Range":`bytes ${start}-${end}/${buffer.length}`,"Content-Type":contentType},body:buffer.subarray(start,end+1)});if(!r.ok&&r.status!==202)throw new Error(`Falha ao enviar backup ao OneDrive (${r.status}).`);}
-};
-const criarBackupOneDrive=async(req,actor)=>{
-  const key=backupKeyFromEnv(process.env.BACKUP_ENCRYPTION_KEY),{accessToken}=await refresh(req),{driveId,folder}=await pastaBackup(accessToken),now=new Date().toISOString(),name=`${currentCompany()}-${now.replace(/[:.]/g,"-")}.arcdbackup`;
-  const bundle=createBackupBundle({companyId:currentCompany(),rows:await listarLinhasBackup(),now,key});const manifest={...bundle.manifest,actor,encryptedFile:name,bytes:bundle.body.length,excludedKeys:["onedrive_auth_v1"]};
-  await enviarBufferBackup(accessToken,driveId,folder.id,name,bundle.body,"application/octet-stream");
-  await enviarBufferBackup(accessToken,driveId,folder.id,`${name}.manifest.json`,Buffer.from(JSON.stringify(manifest,null,2)),"application/json");
-  return{ok:true,name,recordCount:manifest.recordCount,sha256:manifest.sha256,bytes:manifest.bytes,createdAt:now};
-};
-const verificarBackupOneDrive=async req=>{
-  const key=backupKeyFromEnv(process.env.BACKUP_ENCRYPTION_KEY),{accessToken}=await refresh(req),{driveId,folder}=await pastaBackup(accessToken);
-  const children=(await (await graph(accessToken,`/drives/${driveId}/items/${folder.id}/children?$select=id,name,lastModifiedDateTime,size,file`)).json()).value||[];
-  const manifestItem=children.filter(item=>item.file&&item.name.endsWith(".arcdbackup.manifest.json")).sort((a,b)=>String(b.lastModifiedDateTime).localeCompare(String(a.lastModifiedDateTime)))[0];if(!manifestItem)throw Object.assign(new Error("Nenhum backup encontrado no OneDrive."),{status:404});
-  const read=async item=>Buffer.from(await (await graph(accessToken,`/drives/${driveId}/items/${item.id}/content`,{redirect:"follow"})).arrayBuffer());const manifest=JSON.parse((await read(manifestItem)).toString("utf8")),backup=children.find(item=>item.name===manifest.encryptedFile);if(!backup)throw new Error("Arquivo criptografado correspondente não encontrado.");
-  return{...verifyBackupBundle({body:await read(backup),key,manifest,expectedCompanyId:currentCompany()}),name:backup.name,bytes:Number(backup.size||manifest.bytes||0)};
-};
+const { backupFolder, criarBackupOneDrive, verificarBackupOneDrive } = createCompanyBackup(db);
 
-const listarTabelaFinanceira = async (table, columns) => {
-  const rows=[];
-  for(let from=0;;from+=1000){
-    const {data,error}=await db.from(table).select(columns).eq("company_id",currentCompany()).range(from,from+999);
-    if(error)throw error;
-    rows.push(...(data||[]));
-    if((data||[]).length<1000)break;
-  }
-  return rows;
-};
-
-const relatorioSombraFinanceira = async atual => {
-  const fonteFinanceira=await exigirCustosArquivados(atual);
-  const snapshot=buildLegacyFinancialFacts(fonteFinanceira);
-  const legado=summarizeLegacyFinancialFacts(snapshot);
-  const [titles,settlements,events,banks,reconciliationLinks,legacyLinks,accountingPeriods,qualityCases,runs]=await Promise.all([
-    listarTabelaFinanceira("financial_titles","id,obra_id,direction,original_amount,status,metadata"),
-    listarTabelaFinanceira("settlements","id,title_id,bank_transaction_id,amount,status,metadata"),
-    listarTabelaFinanceira("financial_events","id,event_type,source_id,effective_date,payload"),
-    listarTabelaFinanceira("bank_transactions","id,booking_date,direction,amount,raw_description,status,metadata"),
-    listarTabelaFinanceira("reconciliation_links","id,bank_transaction_id,title_id,settlement_id,amount,status"),
-    listarTabelaFinanceira("legacy_record_links","legacy_type,legacy_id,canonical_type,canonical_id"),
-    listarTabelaFinanceira("accounting_periods","id,starts_on,ends_on,status"),
-    listarTabelaFinanceira("data_quality_cases","id,status,category,details"),
-    listarTabelaFinanceira("financial_shadow_runs","id,created_at,result"),
-  ]);
-  const canonico=summarizeCanonicalFinancialRows({titles,settlements,events});
-  const divergencias=compareFinancialScopes(legado,canonico);
-  const divergenciasDRE=compareDreProjectionRows(snapshot.dreSnapshots,events);
-  const divergenciasComprasDRE=compareProcurementDreRecognition(fonteFinanceira,events);
-  const lastRun=[...runs].sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0]||null;
-
-  const linkedLegacyKeys=new Set(legacyLinks.map(link=>`${String(link.legacy_type||"")}:${String(link.legacy_id||"")}`));
-  const missingLegacyLinks=snapshot.facts
-    .filter(fact=>!linkedLegacyKeys.has(`${String(fact.legacyType||"")}:${String(fact.legacyId||"")}`))
-    .map(fact=>({legacyType:String(fact.legacyType||""),legacyId:String(fact.legacyId||"")}));
-  const openFinancialQualityCases=qualityCases.filter(item=>
-    item.status==="open"
-    && /^(financial_|reconciliation_)/.test(String(item.category||""))
-  );
-  let staleLegacyLinks=[];
-  let legacyHashesVerified=false;
-  if(process.env.POSTGRES_URL_NON_POOLING){
-    staleLegacyLinks=await comSql(sql=>findStaleFinancialLegacyLinks({
-      sql,companyId:currentCompany(),facts:snapshot.facts,
-    }));
-    legacyHashesVerified=true;
-  }
-  const canonicalIntegrity=auditCanonicalFinancialIntegrity({
-    titles,settlements,banks,reconciliationLinks,legacyLinks,accountingPeriods,
-  });
-  const bankDivergences=compareLegacyBankTransactions(snapshot.bankTransactions,banks);
-  const activationGate=financialActivationEvidenceGate({
-    factsCount:snapshot.facts.length,
-    shadowRun:lastRun,
-    ledgerComparisonVerified:true,
-    divergences:divergencias,
-    dreComparisonVerified:true,
-    dreDivergences:divergenciasDRE,
-    procurementDreComparisonVerified:true,
-    procurementDreDivergences:divergenciasComprasDRE,
-    legacyLinksVerified:true,
-    missingLegacyLinks,
-    legacyHashesVerified,
-    staleLegacyLinks,
-    bankComparisonVerified:true,
-    bankDivergences,
-    qualityCasesVerified:true,
-    openQualityCases:openFinancialQualityCases,
-    canonicalIntegrityVerified:true,
-    canonicalIntegrity,
-  });
-
-  return {
-    ok:true,modo:"sombra",engineEnforced:FINANCIAL_ENGINE_ENFORCE,
-    legado,canonico,divergencias,divergenciasDRE,divergenciasComprasDRE,
-    missingLegacyLinks,
-    legacyHashesVerified,
-    staleLegacyLinks,
-    bankComparisonVerified:true,
-    bankDivergences,
-    canonicalIntegrity,
-    activationGate,
-    prontoParaAtivar:activationGate.ready,
-    contagens:{
-      fatosLegados:snapshot.facts.length,
-      transacoesLegadas:snapshot.bankTransactions.length,
-      titulos:titles.length,
-      liquidacoes:settlements.filter(row=>row.status==="active").length,
-      vinculosConciliacao:reconciliationLinks.filter(row=>row.status==="active").length,
-      vinculosLegado:legacyLinks.length,
-      vinculosLegadoAusentes:missingLegacyLinks.length,
-      vinculosLegadoDesatualizados:staleLegacyLinks.length,
-      hashesLegadoVerificados:legacyHashesVerified,
-      divergenciasBancoLegado:bankDivergences.length,
-      bancoLegadoVerificado:true,
-      projecoesDRE:snapshot.dreSnapshots.length,
-      divergenciasDRE:divergenciasDRE.length,
-      divergenciasAbertas:openFinancialQualityCases.length,
-      errosIntegridadeCanonica:canonicalIntegrity.counts.errors,
-      avisosIntegridadeCanonica:canonicalIntegrity.counts.warnings,
-    },
-    ultimaCarga:lastRun,
-  };
-};
 // O ponto arquivado sai do dataset principal, mas seu custo não pode sair do
 // DRE. O resumo abaixo é compacto: conserva competência/obra/custo e, para
 // CLT mensal, apenas o ID interno necessário ao rateio histórico. CPF, PIX,
 // documentos e demais dados pessoais continuam somente no cadastro/arquivo.
-const carregarCustosArquivados = async payload => {
-  const expected=archivedLaborKeys(payload,KEY);
-  if(!expected.length)return {data:{...payload,archivedLaborCosts:{}},missing:[],rebuilt:0};
-  const {data:linhas,error}=await db.from("company_app_data")
-    .select("key,value").eq("company_id",currentCompany()).in("key",expected.map(item=>item.key));
-  if(error)throw error;
-  return rebuildArchivedLaborCosts({data:payload,archiveRows:linhas||[],key:KEY});
-};
-
-const anexarCustosArquivados = async payload =>
-  (await carregarCustosArquivados(payload)).data;
-
-const exigirCustosArquivados = async payload => {
-  const rebuilt=await carregarCustosArquivados(payload);
-  if(rebuilt.missing.length){
-    const error=new Error("Existem quinzenas arquivadas sem o arquivo imutável correspondente.");
-    error.code="ARCHIVED_LABOR_SOURCE_MISSING";
-    error.missing=rebuilt.missing;
-    throw error;
-  }
-  return rebuilt.data;
-};
-
-const carregarCustosArquivadosNaTransacao=async(transaction,payload)=>{
-  const expected=archivedLaborKeys(payload,KEY);
-  if(!expected.length)return {data:{...payload,archivedLaborCosts:{}},missing:[],rebuilt:0};
-  // O fechamento já trava a core antes daqui. Arquivar/restaurar quinzena
-  // também precisa da core, então os marcadores não podem mudar enquanto
-  // esta fotografia lê os arquivos imutáveis.
-  const linhas=await transaction`
-    select key,value
-      from company_app_data
-     where company_id=${currentCompany()}
-       and key like ${`${KEY}__arq__%`}
-     order by key
-  `;
-  return rebuildArchivedLaborCosts({data:payload,archiveRows:linhas||[],key:KEY});
-};
+const { anexarCustosArquivados, exigirCustosArquivados, carregarCustosArquivadosNaTransacao } =
+  createArchivedLaborReader({ db, key: KEY });
+const relatorioSombraFinanceira = createFinancialShadowReport({
+  db, exigirCustosArquivados, engineEnforced: FINANCIAL_ENGINE_ENFORCE,
+});
 
 // Dois carimbos de tempo apontam para o mesmo instante?
 // Compara o VALOR, não o texto: "…Z" (JS) e "…+00:00" (Postgres) são o mesmo
@@ -705,131 +303,12 @@ const tratarAcaoPonto = request => criarTratadorPonto({
     { userId: body.userId, pin: body.pin, accessToken: body.accessToken }, { scope: "ponto-eletronico" }),
 })(request);
 
-// Consultas à base. Ficam separadas para que a autenticação leia SÓ a linha
-// core (onde moram os `usuarios`) e deixe as demais linhas para depois de a
-// sessão ser aceita. Uma chamada sem sessão válida não precisa baixar nem
-// decodificar o resto do dataset - ver lerNucleo/completarLinha e o handler.
-const splitEntries = Object.entries(SPLIT_ROW_KEYS);
-const consultarNucleo = () => db.from("company_app_data").select("value, updated_at")
-  .eq("company_id", currentCompany()).eq("key", KEY).maybeSingle();
-const consultarLinhasAuxiliares = () => Promise.all([
-  db.from("company_app_data").select("key, value, updated_at")
-    .eq("company_id", currentCompany()).in("key", splitEntries.map(([, key]) => key)),
-  // Achado de 04/09/2026 (ver server/attendance-obra-routing.js): ordenar
-  // por updated_at aqui já não é mais o que garante a correção - esse
-  // campo é da LINHA inteira (compartilhado por todo funcionário/dia que
-  // mora nela) e pode ser "refrescado" por uma gravação totalmente alheia
-  // na mesma obra. mergeAttendanceObjects agora compara um carimbo POR
-  // CÉLULA (withAttendanceSyncedAt, abaixo) - o `.order()` aqui fica só
-  // como reforço inofensivo para dados antigos sem esse carimbo.
-  // A busca usa LIKE (padrão de chave), não um .in() de lista fixa, porque o
-  // número de obras muda com o tempo - ver server/attendance-obra-routing.js.
-  db.from("company_app_data").select("key, value, updated_at")
-    .eq("company_id", currentCompany()).like("key", `${PONTO_OBRA_KEY_PREFIX}%`)
-    .order("updated_at", { ascending: true }),
-]);
+const { lerNucleo, completarLinha, lerLinha } = createCompanyDataReader({
+  db, coreKey: KEY, attendanceKey: PONTO_KEY, splitRowKeys: SPLIT_ROW_KEYS,
+});
 
-const decodificarNucleo = async data => {
-  const payload = decodeAppData(data.value);
-  // Migração transparente: preserva o mesmo updated_at para não criar um
-  // falso conflito nos navegadores que já estavam editando. Se outra gravação
-  // vencer durante a migração, a condição impede qualquer sobrescrita.
-  if(!isEncodedAppData(data.value)){
-    const encoded=encodeAppData(payload);
-    if(isEncodedAppData(encoded)){
-      const migrated=await db.from("company_app_data").update({value:encoded})
-        .eq("company_id",currentCompany()).eq("key",KEY).eq("updated_at",data.updated_at);
-      if(migrated.error)console.error("Não foi possível compactar o dataset:",migrated.error.message);
-    }
-  }
-  return payload;
-};
-
-const montarLinha = ({ data, payload, splitRows, pontoObraRows }) => {
-  const rowVersions = { [DOMAIN_ROW.CORE]: data.updated_at || null };
-  const rowPayloadsByDomain = {};
-  for (const [domain, key] of splitEntries) {
-    const row = (splitRows || []).find(item => item.key === key);
-    rowVersions[domain] = row?.updated_at || null;
-    if (row) rowPayloadsByDomain[domain] = decodeAppData(row.value);
-  }
-  let merged = mergeDomainRows(payload, rowPayloadsByDomain);
-
-  // A cópia de `attendance` que sobrar em `merged` até aqui vem da linha
-  // "meta" de Ponto (ou, se essa também não existir ainda, da própria
-  // core) - é o fallback correto para qualquer obra que ainda não ganhou
-  // linha própria. Uma linha por obra, quando existe, sempre VENCE esse
-  // fallback (mergeAttendanceObjects: fontes posteriores vencem).
-  const rowVersionsPontoObra = {};
-  const attendanceSources = [merged.attendance || {}];
-  for (const row of pontoObraRows || []) {
-    rowVersionsPontoObra[obraBucketFromKey(PONTO_KEY, row.key)] = row.updated_at || null;
-    const decodedObraRow = decodeAppData(row.value);
-    attendanceSources.push(withAttendanceSyncedAt(decodedObraRow?.attendance, decodedObraRow?.attendanceSyncedAt));
-  }
-  merged = { ...merged, attendance: mergeAttendanceObjects(...attendanceSources) };
-
-  // `linhasBrutas`: o que cada linha guarda, já decodificado e ANTES do merge.
-  // A transação de várias linhas reaproveita estas fatias quando o carimbo
-  // travado confirma que a linha não mudou (ver executarMutacaoMultiLinha).
-  const linhasBrutas = { [DOMAIN_ROW.CORE]: payload, ...rowPayloadsByDomain };
-  return { payload: merged, updatedAt: data.updated_at || null, rowVersions, rowVersionsPontoObra, linhasBrutas };
-};
-
-const lerLinha = async () => {
-  // Achado de 21/08/2026: as três leituras (linha core, linhas separadas de
-  // domínio fixo, linhas de Ponto por obra) são independentes - não há motivo
-  // para uma esperar a outra terminar. Rodá-las em paralelo tira round-trips
-  // inteiros de rede do caminho crítico de toda gravação.
-  const [{ data, error }, [{ data: splitRows, error: splitError }, { data: pontoObraRows, error: pontoObraError }]] = await Promise.all([
-    consultarNucleo(), consultarLinhasAuxiliares(),
-  ]);
-  if (error) throw error;
-  if (!data) return { payload: null, updatedAt: null, rowVersions: {}, rowVersionsPontoObra: {} };
-  if (splitError) throw splitError;
-  if (pontoObraError) throw pontoObraError;
-  return montarLinha({ data, payload: await decodificarNucleo(data), splitRows, pontoObraRows });
-};
-
-// Leitura em duas etapas, para autenticar antes de baixar o resto: lerNucleo()
-// traz só a linha core (suficiente para conferir PIN ou vincular o token a um
-// usuário) e completarLinha() devolve o MESMO resultado de lerLinha(), reaproveitando
-// a core já decodificada. Só quem foi autenticado paga a segunda etapa.
-const lerNucleo = async () => {
-  const { data, error } = await consultarNucleo();
-  if (error) throw error;
-  if (!data) return { data: null, payload: null, updatedAt: null };
-  return { data, payload: await decodificarNucleo(data), updatedAt: data.updated_at || null };
-};
-const completarLinha = async nucleo => {
-  if (!nucleo.data) return { payload: null, updatedAt: null, rowVersions: {}, rowVersionsPontoObra: {} };
-  const [{ data: splitRows, error: splitError }, { data: pontoObraRows, error: pontoObraError }] = await consultarLinhasAuxiliares();
-  if (splitError) throw splitError;
-  if (pontoObraError) throw pontoObraError;
-  return montarLinha({ data: nucleo.data, payload: nucleo.payload, splitRows, pontoObraRows });
-};
-
-const salvarIndicePerfis = async payload => {
-  const agora=new Date().toISOString(),value=compactProfiles(payload);
-  const {error}=await db.from("company_app_data").upsert({company_id:currentCompany(),key:PROFILE_KEY,value,updated_at:agora,updated_by:null},{onConflict:"company_id,key"});
-  if(error)console.error("Não foi possível atualizar o índice de login:",error.message);
-};
-
-// Regrava o índice só quando o que ele guarda (usuários e obras) mudou.
-const indicePerfisMudou=(antes,depois)=>!igualIndice(antes,depois);
-const igualIndice=(antes,depois)=>!profileIndexOutdated(compactProfiles(antes),depois);
-// Atualização do índice é acessória: nunca derruba a carga ou a gravação que
-// já deu certo, e nunca troca um índice por outro sem nenhum usuário.
-const atualizarIndicePerfisSeguro=async payload=>{
-  if(!(payload?.usuarios||[]).length)return;
-  try{await salvarIndicePerfis(payload);}
-  catch(error){console.error("Não foi possível atualizar o índice de login:",error?.message||error);}
-};
-const lerIndicePerfis = async () => {
-  const {data,error}=await db.from("company_app_data").select("value").eq("company_id",currentCompany()).eq("key",PROFILE_KEY).maybeSingle();
-  if(error)throw error;
-  return data?.value||null;
-};
+const { salvarIndicePerfis, lerIndicePerfis, indicePerfisMudou, atualizarIndicePerfisSeguro } =
+  createCompanyProfileIndex(db);
 
 // DATA-001: a RPC atualiza o blob e insere o evento append-only na mesma
 // transação PostgreSQL. `before`/`after` recebem somente as seções alteradas,
@@ -862,165 +341,16 @@ const salvarComAuditoria = async ({ key=KEY, expectedUpdatedAt, value, rowVersio
   return { applied:!!result?.applied, updatedAt:result?.updated_at||null, correlationId };
 };
 
-const executarArquivoPontoTransacional=async({
-  mode,mainKey=KEY,expectedUpdatedAt,mainValue,archiveKey,archiveValue,actor,before,after,
-})=>{
-  const correlationId=crypto.randomUUID();
-  const rpc=mode==="archive"?"attendance_archive_transaction":"attendance_restore_transaction";
-  const args={
-    p_company_id:currentCompany(),p_main_key:mainKey,p_archive_key:archiveKey,
-    p_expected_updated_at:expectedUpdatedAt,p_main_value:encodeAppData(mainValue),
-    p_actor_id:String(actor?.id||"system"),p_actor_name:String(actor?.nome||actor?.email||"Sistema"),
-    p_actor_role:String(actor?.role||""),
-    p_correlation_id:correlationId,p_before:before||{},p_after:after||{},
-  };
-  if(mode==="archive")args.p_archive_value=archiveValue||{};
-  const {data,error}=await db.rpc(rpc,args);
-  if(error){
-    const wrapped=new Error(/PGRST202|schema cache|Could not find the function|does not exist/i.test(`${error.code||""} ${error.message||""}`)
-      ?"A migration transacional do arquivo de ponto não foi aplicada."
-      :"A transação do arquivo de ponto falhou.");
-    wrapped.code=/migration/i.test(wrapped.message)?"ATTENDANCE_ARCHIVE_MIGRATION_REQUIRED":"ATTENDANCE_ARCHIVE_FAILED";
-    throw wrapped;
-  }
-  const result=Array.isArray(data)?data[0]:data;
-  return {
-    applied:!!result?.applied,updatedAt:result?.updated_at||null,
-    reason:String(result?.reason||""),correlationId,
-  };
-};
+const { executarArquivoPontoTransacional, sincronizarPontoAposArquivo } =
+  createAttendanceArchivePersistence({ db, key: KEY, pontoKey: PONTO_KEY, salvarComAuditoria });
 
-// Achado de 21/08/2026 (limitação documentada duas vezes sem correção -
-// ver docs/BLUEPRINT_CONCORRENCIA_TRAVA.md): o arquivamento/restauração de
-// ponto sempre grava `attendance` na linha core (`p_main_key=KEY`, sem
-// roteamento por domínio), porque tornar attendance_archive_transaction/
-// attendance_restore_transaction (já uma RPC de duas chaves) ciente de um
-// terceiro alvo (a linha de Ponto) exigiria uma nova migration
-// transacional de três chaves - risco maior do que o benefício justifica
-// para uma ação rara (admin, periódica, não concorrente com o check-in
-// normal). Em vez disso, esta segunda escrita best-effort sincroniza a
-// cópia de `attendance` na linha própria de Ponto logo depois que a
-// transação principal já confirmou o arquivamento/restauração - fecha a
-// lacuna que fazia a leitura (que sempre prioriza a linha de Ponto sobre a
-// core para esse campo) ignorar o resultado. Se essa segunda escrita
-// falhar (ex.: conflito de versão por um check-in concorrente
-// raríssimo), o arquivamento em si já está correto e seguro na linha
-// core - só fica registrado no log do servidor, sem bloquear a resposta.
-// Achado de 22/08/2026 (Fase 1.5 reduzida): `attendance` saiu de
-// DOMAIN_FIELDS[PONTO], então pickDomainFields sozinho passou a devolver só
-// os 4 campos meta - esta função silenciosamente deixaria de sincronizar a
-// própria coisa para a qual existe. O arquivamento/restauração não conhece
-// obra por obra (a RPC opera a quinzena inteira, todos os funcionários), só
-// o resultado final consolidado (`novoPrincipal.attendance`, já com o
-// funcionário/data arquivado removido ou restaurado) - dividir esse
-// resultado por obra exigiria diferenciar antes/depois entrada a entrada,
-// risco maior do que uma ação rara e não concorrente justifica (mesma lógica
-// do comentário acima). Em vez disso, grava o blob completo como cópia
-// legada na própria linha de Ponto: para qualquer (funcionário,data) que
-// ainda não migrou para uma linha própria de obra, essa cópia já é a fonte
-// lida por lerLinha(); para quem já migrou, a linha de obra continua
-// vencendo a leitura (mergeAttendanceObjects) - a mesma tolerância de
-// "melhor esforço" que este best-effort já assumia antes desta fase.
-const sincronizarPontoAposArquivo=async({rowVersions,novoPrincipal,actor,quinzenaId,action})=>{
-  if(rowVersions?.[DOMAIN_ROW.PONTO]==null)return;
-  try{
-    await salvarComAuditoria({
-      key:PONTO_KEY,expectedUpdatedAt:rowVersions[DOMAIN_ROW.PONTO],
-      value:{...pickDomainFields(novoPrincipal,DOMAIN_ROW.PONTO),attendance:novoPrincipal.attendance||{}},
-      actor,action,before:{quinzenaId},after:{quinzenaId},
-    });
-  }catch(err){
-    console.error(`Falha ao sincronizar attendance na linha de Ponto apos ${action}:`,err.message);
-  }
-};
-
-// Primeira escrita transacional real de Fase 2 (24/08/2026, ver
-// docs/BLUEPRINT_CONCORRENCIA_TRAVA.md, seção "Fase 2, primeiro passo na
-// camada transacional"). Diferente de todo o resto deste arquivo (que só
-// grava o blob em company_app_data), esta função grava AO VIVO na tabela
-// relacional `purchase_requests` (migration 010) - mas só como efeito
-// colateral de melhor esforço, depois que SOLICITACAO_COMPRA_SALVA já foi
-// processado com sucesso no caminho existente. O blob continua sendo a
-// única fonte de verdade operacional: se esta gravação falhar, a resposta
-// ao usuário não muda em nada, só fica um log de erro no servidor - mesma
-// tolerância de sincronizarPontoAposArquivo, acima.
-const sincronizarSolicitacaoCompraAoVivo=async({companyId,requestId,mergedData,actor})=>{
-  if(!requestId)return;
-  const record=(mergedData?.solicitacoesCompra||[]).find(item=>String(item?.id)===String(requestId));
-  if(!record)return;
-  try{
-    const { error }=await db
-      .from("purchase_requests")
-      .upsert(buildPurchaseRequestLiveRow(companyId,record),{onConflict:"company_id,id"});
-    if(error)throw error;
-  }catch(err){
-    console.error(`Falha ao sincronizar solicitação de compra ${requestId} em purchase_requests (ator=${actor?.id||"desconhecido"}):`,err.message);
-  }
-};
-
-// Escrita ao vivo de cotação/pedido (31/08/2026, ver
-// docs/BLUEPRINT_CONCORRENCIA_TRAVA.md) - mesma tolerância de melhor
-// esforço de sincronizarSolicitacaoCompraAoVivo acima: se a gravação
-// falhar, a resposta ao usuário não muda em nada, só um log de erro no
-// servidor. Escopo desta rodada: só QUOTATION_SAVED e PURCHASE_ORDER_SAVED
-// (decisão do usuário) - decidir/cancelar cotação, cancelar pedido e
-// anexar documento continuam só na sincronização em lote por enquanto.
-const sincronizarCotacaoAoVivo=async({companyId,quoteId,mergedData,actor})=>{
-  if(!quoteId)return;
-  const record=(mergedData?.cotacoes||[]).find(item=>String(item?.id)===String(quoteId));
-  if(!record)return;
-  try{
-    const { error }=await db
-      .from("core_quotations")
-      .upsert(buildQuotationLiveRow(companyId,record),{onConflict:"company_id,id"});
-    if(error)throw error;
-  }catch(err){
-    console.error(`Falha ao sincronizar cotação ${quoteId} em core_quotations (ator=${actor?.id||"desconhecido"}):`,err.message);
-  }
-};
-
-const sincronizarPedidoAoVivo=async({companyId,orderId,mergedData,actor})=>{
-  if(!orderId)return;
-  const record=(mergedData?.pedidos||[]).find(item=>String(item?.id)===String(orderId));
-  if(!record)return;
-  try{
-    const { error }=await db
-      .from("core_purchase_orders")
-      .upsert(buildPurchaseOrderLiveRow(companyId,record),{onConflict:"company_id,id"});
-    if(error)throw error;
-  }catch(err){
-    console.error(`Falha ao sincronizar pedido ${orderId} em core_purchase_orders (ator=${actor?.id||"desconhecido"}):`,err.message);
-  }
-};
-
-const sincronizarComprasAlteradas=async(before,after,actor)=>{
-  for(const [section,sync,idKey] of [
-    ["solicitacoesCompra",sincronizarSolicitacaoCompraAoVivo,"requestId"],
-    ["cotacoes",sincronizarCotacaoAoVivo,"quoteId"],
-    ["pedidos",sincronizarPedidoAoVivo,"orderId"],
-  ]){
-    const previous=new Map((before?.[section]||[]).map(record=>[record.id,record]));
-    for(const record of after?.[section]||[]){
-      if(JSON.stringify(previous.get(record.id))===JSON.stringify(record))continue;
-      await sync({companyId:currentCompany(),[idKey]:record.id,mergedData:after,actor});
-    }
-  }
-};
-
-const sincronizarPedidosConciliacao=async(data,command,actor)=>{
-  const entry=(data.reconciliationCommandLog||[]).find(item=>item.idempotencyKey===command.idempotencyKey);
-  const ids=new Set(entry?.purchaseOrderIds||[]);
-  const payload=command.payload||{};
-  if(["pedido","pagamentoPedido"].includes(payload.targetType))ids.add(payload.targetId);
-  if(["nota","pagamentoNota"].includes(payload.targetType)){
-    const note=(data.notasFiscais||[]).find(item=>item.id===payload.targetId);
-    if(note?.pedidoId)ids.add(note.pedidoId);
-  }
-  for(const order of data.pedidos||[]){
-    if((order.pagamentos||[]).some(payment=>payment.transacaoId===payload.transactionId))ids.add(order.id);
-  }
-  for(const orderId of ids)await sincronizarPedidoAoVivo({companyId:currentCompany(),orderId,mergedData:data,actor});
-};
+const {
+  sincronizarSolicitacaoCompraAoVivo,
+  sincronizarCotacaoAoVivo,
+  sincronizarPedidoAoVivo,
+  sincronizarComprasAlteradas,
+  sincronizarPedidosConciliacao,
+} = createProcurementLiveSync(db);
 
 // `financialSnapshotData` é o `data` COMPLETO mesclado (todos os domínios),
 // usado só para calcular os fatos financeiros de sincronização
@@ -1058,62 +388,6 @@ const salvarFinanceiroComAuditoria = async ({ key=KEY, expectedUpdatedAt, value,
     };
   });
 };
-
-const operationalCommandEntityId=command=>
-  command.payload?.statement?.id
-  ||command.payload?.targets?.[0]?.id
-  ||command.payload?.contractId
-  ||command.payload?.medicaoTecnicaId
-  ||command.payload?.expenseId
-  ||command.payload?.measurementId
-  ||command.payload?.pedidoId
-  ||command.payload?.targetId
-  ||command.payload?.paymentId
-  ||command.payload?.recordId
-  ||command.payload?.reportId
-  ||command.payload?.commitmentId
-  ||command.payload?.rentalId
-  ||command.payload?.unavailabilityId
-  ||command.payload?.equipmentId
-  ||command.payload?.assetId
-  ||command.payload?.rescissionId
-  ||command.payload?.advanceId
-  ||command.payload?.projectId
-  ||command.payload?.payment?.id
-  ||command.payload?.expense?.id
-  ||command.payload?.rescission?.id
-  ||command.payload?.employee?.id
-  ||command.payload?.advance?.id
-  ||command.payload?.project?.id
-  ||command.payload?.request?.id
-  ||command.payload?.supplier?.id
-  ||command.payload?.material?.id
-  ||command.payload?.report?.id
-  ||command.payload?.measurement?.id
-  ||command.payload?.record?.id
-  ||command.payload?.commitment?.id
-  ||command.payload?.equipment?.id
-  ||command.payload?.asset?.id
-  ||command.payload?.assets?.[0]?.id
-  ||command.payload?.rental?.id
-  ||command.payload?.unavailability?.id
-  ||command.payload?.maintenance?.id
-  ||command.payload?.transfer?.id
-  ||command.payload?.records?.[0]?.id
-  ||(command.type===OPERATIONAL_COMMAND.COMPANY_CONFIG_SAVED?"company-config":"");
-
-// Só estes 7 campos alimentam financial_titles/settlements/bank_transactions
-// (buildLegacyFinancialFacts, server/financial-shadow.js:33-114) - dreSnapshots
-// NÃO entra aqui de propósito: depende de employees/config/obras/equipamentos/
-// rescisoes (labor-cost-engine.js, dre-projection.js) e já se auto-repara na
-// leitura (ver includeDreSnapshots:false abaixo), então nunca precisa
-// disparar a sincronização síncrona por si só.
-export const LEGACY_FINANCIAL_FACT_FIELDS=[
-  "medicoes","payments","pagsTerceiros","outrasDesp","despesasEmpresa","pedidos","transacoes",
-];
-export const legacyFinancialFactsChanged=(before,after)=>
-  LEGACY_FINANCIAL_FACT_FIELDS.some(field=>
-    JSON.stringify(before?.[field])!==JSON.stringify(after?.[field]));
 
 // Valores jsonb vão sempre por `transaction.json(...)`. Interpolar
 // JSON.stringify(x) seguido de ::jsonb faz o driver `postgres` codificar de novo e
@@ -1453,6 +727,13 @@ const executarComandoOperacionalBloqueado=async({
       if(executed.idempotent)return {
         kind:"idempotent",data:current,updatedAt,
       };
+      if(command.type===OPERATIONAL_COMMAND.PAYROLL_FORTNIGHT_CLOSED){
+        const company=currentCompany();
+        const freshAttendance=await readFreshAttendance(transaction,company,current);
+        const check=await checkPayrollCertificates({data:freshAttendance,periodKey:command.payload.periodKey,company,transaction});
+        const blocker=payrollCertificateBlocker(check);
+        if(blocker)return {kind:"error",status:blocker.status,error:blocker.error};
+      }
       executed=await reconcileImportedStatement(executed,command,usuario,validarImportacaoAutomatica);
       if(protectClosedDre){
         const closedGuard=await validarImutabilidadeDreFechado({
@@ -1467,54 +748,10 @@ const executarComandoOperacionalBloqueado=async({
         kind:"save",data:executed.data,
         basePayload:current,
         copied:executed.copied,summary:executed.summary,
-        before:{command:command.type,entityId:operationalCommandEntityId(command)},
-        after:{command:command.type,idempotencyKey:command.idempotencyKey},
+        ...buildOperationalCommandAudit(command),
       };
     },
   });
-};
-
-const datasAlteradasPeloComandoPonto=command=>{
-  if(command?.action===ATTENDANCE_COMMAND.SYNC)return (command.items||[]).map(item=>String(item.date||''));
-  if([ATTENDANCE_COMMAND.UPSERT,ATTENDANCE_COMMAND.REVIEW].includes(command?.action))return [String(command.date||"")].filter(Boolean);
-  if(command?.action===ATTENDANCE_COMMAND.BATCH_UPSERT){
-    return [...new Set((Array.isArray(command.patches)?command.patches:[])
-      .map(patch=>String(patch?.date||"")).filter(Boolean))];
-  }
-  return [];
-};
-
-const validarPontoEmCompetenciaAberta=(data,command)=>{
-  const closed=datasAlteradasPeloComandoPonto(command)
-    .map(date=>({date,closing:closedCompetenceForDate(data,date)}))
-    .find(item=>item.closing);
-  if(!closed)return {ok:true};
-  return {
-    ok:false,
-    code:"CLOSED_DRE_IMMUTABLE",
-    competence:closed.closing.competencia,
-    error:`O ponto de ${closed.date} pertence à competência financeira fechada ${closed.closing.competencia}. O fechamento contábil não pode ser alterado por liberação de ponto.`,
-  };
-};
-
-const validarConciliacaoEmCompetenciaAberta=(data,command)=>{
-  const ids=[
-    String(command?.payload?.transactionId||""),
-    String(command?.payload?.counterpartyTransactionId||""),
-  ].filter(Boolean);
-  for(const id of [...new Set(ids)]){
-    const transaction=(data?.transacoes||[]).find(item=>String(item?.id)===id);
-    const closing=closedCompetenceForDate(data,transaction?.data);
-    if(!closing)continue;
-    return {
-      ok:false,
-      code:"CLOSED_DRE_IMMUTABLE",
-      competence:closing.competencia,
-      transactionId:id,
-      error:`A transação bancária de ${String(transaction?.data||"")} pertence à competência financeira fechada ${closing.competencia}. A conciliação histórica não pode ser alterada.`,
-    };
-  }
-  return {ok:true};
 };
 
 // Fase 1.5 reduzida (22/08/2026, ver server/attendance-obra-routing.js):
@@ -2300,6 +1537,7 @@ async function handler(req, res) {
         period:preview.period,
         closing:preview.closing,
         conference:preview.conference,
+        controls:preview.controls,
         alreadyClosed:!!preview.alreadyClosed,
         sourceRevision:canonicalDreSnapshot.sourceRevision,
         canonicalRevision:canonical.revision,
@@ -2670,9 +1908,30 @@ async function handler(req, res) {
       return res.status(200).json(resposta);
     }
 
+    if(action==="payroll-certificate-check"){
+      res.setHeader("Cache-Control","private, no-store");
+      if(!canManageCompanyPayroll(usuario)){
+        return res.status(403).json({ok:false,error:"Seu perfil não pode conferir os atestados da folha da empresa."});
+      }
+      const check=await checkPayrollCertificates({data:atual,periodKey:req.body.periodKey,db,company:currentCompany()});
+      return res.status(check.status||200).json(check);
+    }
     // Ponto é persistido por fato, nunca pela substituição da seção projetada.
     // O payload permanece constante (um registro ou lote curto), a validação
     // usa o dataset autoritativo e a mesma RPC grava mutação + auditoria.
+    if(action==='attendance-certificate'){
+      res.setHeader('Cache-Control','private, no-store');
+      const proof=validateAttendanceCertificate(atual,usuario,req.body);
+      if(!proof.ok)return res.status(proof.status).json({ok:false,error:proof.error});
+      if(proof.currentRecord?.status!=="AT"){
+        const closing=validarPontoEmCompetenciaAberta(atual,{action:ATTENDANCE_COMMAND.UPSERT,date:proof.date});
+        if(!closing.ok)return res.status(409).json({ok:false,error:closing.error,code:closing.code});
+      }
+      const result=await handleRhDocuments({
+        db,user:usuario,body:{...req.body,employeeId:proof.employeeId},company:currentCompany(),attendance:proof,
+      });
+      return res.status(result.status).json(result.body);
+    }
     if(action==='attendance-preview-punches'){
       if(!['admin','rh'].includes(usuario.role))return res.status(403).json({ok:false,error:'Somente RH e administrador podem sincronizar batidas.'});
       if(!validSyncRange(req.body))return res.status(400).json({ok:false,error:'Escolha um período válido de até 32 dias.'});
@@ -2797,7 +2056,7 @@ async function handler(req, res) {
     if(action==="operational-command"){
       const rawCommand=verifiedFileTrashCommand(req.body?.command||{});
       // Engineering durations always use server time, never a supplied browser clock.
-      const command=(rawCommand.type===OPERATIONAL_COMMAND.BANK_IMPORT_REVERSED||ACCOUNTING_COMMAND_TYPES.has(rawCommand.type)||BASELINE_COMMAND_TYPES.has(rawCommand.type)||ENGINEERING_COMMAND_TYPES.has(rawCommand.type)||FILE_COMMAND_TYPES.has(rawCommand.type)||DOSSIER_COMMAND_TYPES.has(rawCommand.type)||rawCommand.type===OPERATIONAL_COMMAND.CLOSING_SOURCE_CORRECTED||rawCommand.type===OPERATIONAL_COMMAND.ORDER_PAYMENT_ALLOCATED)?{...rawCommand,now:new Date().toISOString()}:rawCommand;
+      const command=(rawCommand.type===OPERATIONAL_COMMAND.BANK_IMPORT_REVERSED||rawCommand.type===OPERATIONAL_COMMAND.BANK_STATEMENT_ACCOUNT_LINKED||ACCOUNTING_COMMAND_TYPES.has(rawCommand.type)||BASELINE_COMMAND_TYPES.has(rawCommand.type)||ENGINEERING_COMMAND_TYPES.has(rawCommand.type)||FILE_COMMAND_TYPES.has(rawCommand.type)||DOSSIER_COMMAND_TYPES.has(rawCommand.type)||rawCommand.type===OPERATIONAL_COMMAND.CLOSING_SOURCE_CORRECTED||rawCommand.type===OPERATIONAL_COMMAND.ORDER_PAYMENT_ALLOCATED)?{...rawCommand,now:new Date().toISOString()}:rawCommand;
       if(command.type===OPERATIONAL_COMMAND.CLOSING_SOURCE_CORRECTED){command.actorId=usuario.id;command.actorName=usuario.nome;}
       const authz=authorizeOperationalCommand(command.type,usuario.role);
       if(!authz.ok)return res.status(authz.status).json({error:authz.error});
@@ -2891,8 +2150,7 @@ async function handler(req, res) {
         return save({key:keyForDomain(base.domain),expectedUpdatedAt:base.updatedAt,value:valorLinha,
         financialSnapshotData:resultData,rowVersions:base.rowVersions,keepDomain:domainAlvo,actor:usuario,
         action:`operational_${command.type.toLowerCase()}`,
-        before:{command:command.type,entityId:operationalCommandEntityId(command)},
-        after:{command:command.type,idempotencyKey:command.idempotencyKey}});
+        ...buildOperationalCommandAudit(command)});
       };
 
       // Um único reenvio não bastava sob concorrência real: qualquer gravação
@@ -2907,6 +2165,11 @@ async function handler(req, res) {
         const result=await reconcileImportedStatement(applyOperationalCommand(base.payload,{...command,actorId:usuario.id,actorRole:usuario.role||"",actorObraId:usuario.obraId||"",actorName:usuario.nome||usuario.email||"Usuário autenticado"}),command,usuario,validarImportacaoAutomatica);
         if(!result.ok)return res.status(409).json({conflict:true,reason:result.reason,currentUpdatedAt:base.updatedAt});
         if(result.idempotent)return res.status(200).json({ok:true,idempotent:true,data:projectDataForUser(base.payload,usuario),updatedAt:base.updatedAt});
+        if(command.type===OPERATIONAL_COMMAND.PAYROLL_FORTNIGHT_CLOSED){
+          const check=await checkPayrollCertificates({data:base.payload,periodKey:command.payload.periodKey,db,company:currentCompany()});
+          const blocker=payrollCertificateBlocker(check);
+          if(blocker)return res.status(blocker.status).json({error:blocker.error,reason:blocker.error});
+        }
         const gravacao=await persistir(base,result.data);
         if(gravacao.applied){
           if(command.type===OPERATIONAL_COMMAND.BANK_TRANSACTIONS_IMPORTED)await sincronizarComprasAlteradas(base.payload,result.data,usuario);
@@ -2936,7 +2199,10 @@ async function handler(req, res) {
     // grava nem altera o legado; serve como portão objetivo antes de FIN-003.
     if(action==="financial-shadow-report"){
       if(usuario.role!=="admin")return res.status(403).json({error:"Apenas administradores homologam o motor financeiro."});
-      try{return res.status(200).json(await relatorioSombraFinanceira(atual));}
+      try{
+        const report=await relatorioSombraFinanceira(atual);
+        return res.status(200).json({...report,canGenerateMissingDre:canGenerateMissingDre(currentCompany(),usuario)});
+      }
       catch(error){
         if(/financial_shadow_runs|does not exist|schema cache/i.test(String(error?.message||""))){
           return res.status(409).json({error:"A migration FIN-002 ainda não foi aplicada. Execute migrations/001_sync_legacy_financial.up.sql."});
@@ -2980,6 +2246,34 @@ async function handler(req, res) {
         console.error("Falha na migration FIN-002:",error.message);
         return res.status(409).json({error:"A migration FIN-002 foi revertida pela transação. Consulte os logs do servidor antes de repetir."});
       }finally{await sql.end({timeout:2});}
+    }
+
+    if(action==="financial-dre-generate-missing"){
+      const company=currentCompany();
+      if(!canGenerateMissingDre(company,usuario))return res.status(403).json({error:"A geração de projeções exige administrador da MRC sem restrição de obra."});
+      const fonte=await exigirCustosArquivados(atual);
+      const plan=missingDrePlan(fonte,req.body?.sourceIds);
+      if(!plan)return res.status(400).json({error:"A lista de projeções é inválida. Atualize o relatório."});
+      const existing=new Set();
+      for(let offset=0;offset<plan.length;offset+=40){
+        const {data,error}=await db.from("financial_events").select("source_id")
+          .eq("company_id",company).eq("event_type","dre_snapshot").eq("source_type","dre_projection")
+          .in("source_id",plan.slice(offset,offset+40).map(row=>row.sourceId));
+        if(error)throw error;
+        for(const row of data||[])existing.add(row.source_id);
+      }
+      const missing=plan.filter(row=>!existing.has(row.sourceId));
+      if(!missing.length)return res.status(200).json({ok:true,requested:plan.length,generated:0});
+      const canonical=await loadCanonicalDre(db,company);
+      const sourceRevision=`${dreSourceRevision({updatedAt,rowVersions,rowVersionsPontoObra})}|canonical:${canonical.revision}`;
+      const rows=buildMissingDreRows({
+        data:fonte,requests:missing,canonicalEvents:canonical.events,company,actor:usuario.id,
+        sourceRevision,projectionVersion:DRE_PROJECTION_VERSION,
+      });
+      const {data:created,error}=await db.from("financial_events")
+        .upsert(rows,{onConflict:"company_id,event_type,source_type,source_id",ignoreDuplicates:true}).select("source_id");
+      if(error)throw error;
+      return res.status(200).json({ok:true,requested:plan.length,generated:(created||[]).length});
     }
 
     if(action==="financial-shadow-sync"){
@@ -3585,7 +2879,7 @@ async function handler(req, res) {
               engineEnforced:FINANCIAL_ENGINE_ENFORCE,sections:secoesFinanceiras,
             });
             if(!erroMotorFinanceiro.ok)return {kind:"error",status:409,error:erroMotorFinanceiro.error,code:"FINANCIAL_ENGINE_ENFORCED"};
-            const erroAutorizacao=authorizeSectionChanges(usuario,secoesFinanceiras);
+            const erroAutorizacao=authorizeSectionChanges(usuario,secoesFinanceiras,{before:current,after:value});
             if(erroAutorizacao)return {kind:"error",status:403,error:erroAutorizacao};
             // Valida o que será gravado (a mesclagem de três vias), não o eco
             // da tela: um registro que o cliente não tocou volta do banco
@@ -3678,12 +2972,16 @@ async function handler(req, res) {
       if(!erroSnapshotObra.ok)return res.status(409).json({error:erroSnapshotObra.error,code:"PROJECT_FINANCIAL_COMMAND_REQUIRED"});
       const erroMotorFinanceiro=validateFinancialWritePath({engineEnforced:FINANCIAL_ENGINE_ENFORCE,sections:secoesFinanceiras});
       if(!erroMotorFinanceiro.ok)return res.status(409).json({error:erroMotorFinanceiro.error,code:"FINANCIAL_ENGINE_ENFORCED"});
-      const erroAutorizacao=authorizeSectionChanges(usuario,Object.fromEntries(chaves.map(key=>[key,sections[key]])));
+      const aplicar = estado => ({...estado,...Object.fromEntries(chaves.map(key=>[key,
+        baseSections&&Object.prototype.hasOwnProperty.call(baseSections,key)
+          ?mergeThreeWay(baseSections[key],sections[key],estado?.[key]):sections[key],
+      ]))});
+      let valor=aplicar(atual);
+      const erroAutorizacao=authorizeSectionChanges(usuario,secoesFinanceiras,{before:atual,after:valor});
       if(erroAutorizacao)return res.status(403).json({error:erroAutorizacao});
       const erroExclusao=validateNoPhysicalDeletes(
         Object.fromEntries(chaves.map(key=>[key,atual?.[key]])),
-        Object.fromEntries(chaves.map(key=>[key,baseSections&&Object.prototype.hasOwnProperty.call(baseSections,key)
-          ?mergeThreeWay(baseSections[key],sections[key],atual?.[key]):sections[key]])),
+        Object.fromEntries(chaves.map(key=>[key,valor[key]])),
       );
       if(erroExclusao)return res.status(409).json({error:erroExclusao});
       const erroGarantia=validateTechnicalRetentionPolicy(atual,{...atual,...sections});
@@ -3722,17 +3020,6 @@ async function handler(req, res) {
         const conflicts=findSectionConflicts(baseSections,sections,atual,chaves);
         if(conflicts.length)return res.status(409).json({conflict:true,reason:"Outro operador alterou o mesmo registro. Atualize os dados antes de tentar novamente.",conflicts,currentUpdatedAt:updatedAt});
       }
-      const aplicar = estado => {
-        const proximo={...(estado||{})};
-        chaves.forEach(k => {
-          const recebido=baseSections&&Object.prototype.hasOwnProperty.call(baseSections,k)
-            ? mergeThreeWay(baseSections[k],sections[k],estado?.[k])
-            : sections[k];
-          proximo[k]=recebido;
-        });
-        return proximo;
-      };
-      let valor=aplicar(atual);
       let agora=new Date().toISOString();
       const salvarVersao=sincronizaFinanceiro?salvarFinanceiroComAuditoria:salvarComAuditoria;
       let gravacao=await salvarVersao({expectedUpdatedAt:updatedAt,value:valor,rowVersions,actor:usuario,action:sincronizaFinanceiro?"financial_shadow_save_sections":"save_sections",
@@ -3745,6 +3032,8 @@ async function handler(req, res) {
         const conflicts=findSectionConflicts(baseSections,sections,recente.payload,chaves);
         if(conflicts.length)return res.status(409).json({conflict:true,reason:"Outro operador alterou o mesmo registro. Atualize os dados antes de tentar novamente.",conflicts,currentUpdatedAt:recente.updatedAt});
         valor=aplicar(recente.payload);
+        const erroAutorizacao=authorizeSectionChanges(usuario,secoesFinanceiras,{before:recente.payload,after:valor});
+        if(erroAutorizacao)return res.status(403).json({error:erroAutorizacao});
         agora=new Date().toISOString();
         const retry=await salvarVersao({expectedUpdatedAt:recente.updatedAt,value:valor,rowVersions:recente.rowVersions,actor:usuario,action:sincronizaFinanceiro?"financial_shadow_save_sections":"save_sections",
           before:Object.fromEntries(chaves.map(key=>[key,recente.payload?.[key]])),after:Object.fromEntries(chaves.map(key=>[key,valor?.[key]]))});
@@ -3799,7 +3088,8 @@ async function handler(req, res) {
       if(!erroSnapshotObra.ok)return res.status(409).json({error:erroSnapshotObra.error,code:"PROJECT_FINANCIAL_COMMAND_REQUIRED"});
       const erroMotorFinanceiro=validateFinancialWritePath({engineEnforced:FINANCIAL_ENGINE_ENFORCE,sections:secoesAlteradas});
       if(!erroMotorFinanceiro.ok)return res.status(409).json({error:erroMotorFinanceiro.error,code:"FINANCIAL_ENGINE_ENFORCED"});
-      const erroAutorizacao=authorizeSectionChanges(usuario,secoesAlteradas);
+      let valor=basePayload?mergeThreeWay(basePayload,incomingPayload,atual):incomingPayload;
+      const erroAutorizacao=authorizeSectionChanges(usuario,secoesAlteradas,{before:atual,after:valor});
       if(erroAutorizacao)return res.status(403).json({error:erroAutorizacao});
       const erroExclusao=validateNoPhysicalDeletes(atual,incomingPayload);
       if(erroExclusao)return res.status(409).json({error:erroExclusao});
@@ -3845,7 +3135,6 @@ async function handler(req, res) {
         const conflicts=findSectionConflicts(basePayload,incomingPayload,atual,Object.keys(secoesAlteradas));
         if(conflicts.length)return res.status(409).json({conflict:true,reason:"Outro operador alterou o mesmo registro. Atualize os dados antes de tentar novamente.",conflicts,currentUpdatedAt:updatedAt});
       }
-      let valor=basePayload?mergeThreeWay(basePayload,incomingPayload,atual):incomingPayload;
       if(houveConcorrencia&&!basePayload)return res.status(409).json({conflict:true,reason:"Outro usuário salvou enquanto você trabalhava.",currentData:projectDataForUser(atual,usuario),currentUpdatedAt:updatedAt});
 
       const agora = new Date().toISOString();
@@ -3866,6 +3155,8 @@ async function handler(req, res) {
         const conflicts=findSectionConflicts(basePayload,incomingPayload,recente.payload,Object.keys(secoesAlteradas));
         if(conflicts.length)return res.status(409).json({conflict:true,reason:"Outro operador alterou o mesmo registro. Atualize os dados antes de tentar novamente.",conflicts,currentUpdatedAt:recente.updatedAt});
         valor=mergeThreeWay(basePayload,incomingPayload,recente.payload);
+        const erroAutorizacao=authorizeSectionChanges(usuario,secoesAlteradas,{before:recente.payload,after:valor});
+        if(erroAutorizacao)return res.status(403).json({error:erroAutorizacao});
         const retry=await salvarVersao({expectedUpdatedAt:recente.updatedAt,value:valor,rowVersions:recente.rowVersions,actor:usuario,action:sincronizaFinanceiro?"financial_shadow_save_blob":"save_blob",
           before:Object.fromEntries(Object.keys(secoesAlteradas).map(key=>[key,recente.payload?.[key]])),after:Object.fromEntries(Object.keys(secoesAlteradas).map(key=>[key,valor?.[key]]))});
         if(!retry.applied)return res.status(409).json({conflict:true,reason:"Muitas alterações simultâneas. Tente novamente."});
@@ -3888,13 +3179,12 @@ async function handler(req, res) {
     // requisicao elimina a janela em que um conflito perderia dados.
     // O papel (rh/admin) e conferido aqui - a tela apenas esconde o botao.
 
-    const PAPEIS_ARQUIVO = ["admin", "rh"];
     const chaveArquivo = (qid) => `${KEY}__arq__${qid}`;
     const quinzenaValida = (qid) => /^\d{4}-\d{2}-Q[12]$/.test(String(qid || ""));
 
     if (action === "archive-quinzena") {
-      if (!PAPEIS_ARQUIVO.includes(usuario.role)) {
-        return res.status(403).json({ error: "Apenas RH e administrador podem arquivar quinzenas." });
+      if (!canAccessCompanyAttendanceArchive(usuario)) {
+        return res.status(403).json({ error: "Arquivar a quinzena exige acesso à Gestão do ponto da empresa inteira." });
       }
       const { quinzenaId, label, dates } = req.body.archive || {};
       if (!quinzenaValida(quinzenaId) || !Array.isArray(dates) || !dates.length) {
@@ -3903,6 +3193,9 @@ async function handler(req, res) {
       if ((atual?.quinzenasArquivadas || {})[quinzenaId]) {
         return res.status(409).json({ error: "Esta quinzena já foi arquivada." });
       }
+      const certificateCheck=await checkPayrollCertificates({data:atual,periodKey:quinzenaId,archiveDates:dates,db,company:currentCompany()});
+      const certificateBlock=payrollCertificateBlocker(certificateCheck);
+      if(certificateBlock)return res.status(certificateBlock.status).json({error:certificateBlock.error});
       const { data: jaExiste } = await db.from("company_app_data")
         .select("key").eq("company_id", currentCompany()).eq("key", chaveArquivo(quinzenaId)).maybeSingle();
       if (jaExiste) {
@@ -3975,6 +3268,7 @@ async function handler(req, res) {
           { attendance: fatia, employeesSnapshot },
           atual?.config,
           atual?.employees||[],
+          atual?.titulosFolha||[],
         )
       );
 
@@ -4025,7 +3319,7 @@ async function handler(req, res) {
     }
 
     if (action === "list-quinzena-archives") {
-      if (!PAPEIS_ARQUIVO.includes(usuario.role)) {
+      if (!canAccessCompanyAttendanceArchive(usuario)) {
         return res.status(403).json({ error: "Sem permissão para ver os arquivos." });
       }
       const { data: linhas, error } = await db.from("company_app_data")
@@ -4040,7 +3334,7 @@ async function handler(req, res) {
     }
 
     if (action === "load-quinzena-archive") {
-      if (!PAPEIS_ARQUIVO.includes(usuario.role)) {
+      if (!canAccessCompanyAttendanceArchive(usuario)) {
         return res.status(403).json({ error: "Sem permissão para ler o arquivo." });
       }
       const { quinzenaId } = req.body || {};
@@ -4057,8 +3351,8 @@ async function handler(req, res) {
     // Os lancamentos voltam ao principal SEM sobrescrever o que ja existir la
     // (se alguem relancou um dia, o relancado vence e o do arquivo e descartado).
     if (action === "restore-quinzena") {
-      if (usuario.role !== "admin") {
-        return res.status(403).json({ error: "Apenas o administrador pode restaurar uma quinzena." });
+      if (usuario.role !== "admin" || !canAccessCompanyAttendanceArchive(usuario)) {
+        return res.status(403).json({ error: "Restaurar a quinzena exige administrador com acesso à Gestão do ponto da empresa inteira." });
       }
       const { quinzenaId } = req.body || {};
       if (!quinzenaValida(quinzenaId)) return res.status(400).json({ error: "Quinzena inválida." });
@@ -4172,5 +3466,12 @@ async function handler(req, res) {
     });
   }
 }
+
+export {
+  authorizeFinancialCommand, authorizeOperationalCommand,
+  FINANCIAL_COMMANDS, FINANCIAL_COMMAND_ROLES, OPERATIONAL_COMMAND_ROLES,
+} from "../server/command-role-policy.js";
+
+export { legacyFinancialFactsChanged, LEGACY_FINANCIAL_FACT_FIELDS } from "../server/operational-command-persistence.js";
 
 export default withCompanyContext(handler);

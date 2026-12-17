@@ -34,6 +34,7 @@ const initialState = () => ({
 
 const installIsolatedBackend = async (page, stateOverride = {}, options = {}) => {
   let state = { ...initialState(), ...stateOverride };
+  const profile=options.profile||PROFILE;
   const saves = [];
   const loads = [];
 
@@ -48,7 +49,7 @@ const installIsolatedBackend = async (page, stateOverride = {}, options = {}) =>
         json: {
           accessToken: "qa-access-token",
           refreshToken: "qa-refresh-token",
-          usuario: PROFILE,
+          usuario: profile,
           data: state,
           updatedAt: "2026-07-27T00:00:00.000Z",
         },
@@ -63,7 +64,7 @@ const installIsolatedBackend = async (page, stateOverride = {}, options = {}) =>
       loads.push(structuredClone(body));
       return route.fulfill({
         json: {
-          usuario: PROFILE,
+          usuario: profile,
           data: state,
           updatedAt: "2026-07-27T00:00:00.000Z",
         },
@@ -138,7 +139,7 @@ const installIsolatedBackend = async (page, stateOverride = {}, options = {}) =>
       }});
     }
 
-    return route.fulfill({ json: { ok: true, usuario: PROFILE, data: state } });
+    return route.fulfill({ json: { ok: true, usuario: profile, data: state } });
   });
   await page.route("**/api/presence", route =>
     route.fulfill({ json: { ok: true, presencas: [] } }));
@@ -149,6 +150,144 @@ const installIsolatedBackend = async (page, stateOverride = {}, options = {}) =>
     getLoads: () => loads,
   };
 };
+
+test("Gestão do ponto usa a geometria comum e troca a obra sem alterar a situação do dia", async ({page},info)=>{
+  const date="2026-11-23",profile={...PROFILE,role:"admin",obraId:"",accessTabs:["home","ponto_geral"]};
+  await page.clock.setFixedTime(new Date("2026-11-23T12:00:00-03:00"));
+  await page.addInitScript(id=>{
+    sessionStorage.setItem(`arcd-section:${id}`,"ponto_geral");
+    localStorage.setItem("arcd-theme","plataforma");
+  },profile.id);
+  await page.route("https://**/*",route=>route.abort());
+  const backend=await installIsolatedBackend(page,{
+    usuarios:[profile],
+    obras:[...initialState().obras,{id:"outra-obra",name:"Outra obra de teste",status:"active"}],
+    attendance:{"emp-qa":{[date]:{status:"P",obraId:"obra-qa",note:"Observação mantida"}}},
+  },{profile});
+  await page.goto("/");
+  await page.locator("#login-email").fill(profile.email);
+  await page.locator("#login-senha").fill("senha-isolada");
+  await page.getByRole("button",{name:"Acessar central MARCELL"}).click();
+  const table=page.locator(".ponto-geral-table");
+  const present=table.getByRole("button",{name:"P",exact:true});
+  await expect(present).toBeVisible();
+  const tokens=await page.addStyleTag({content:`
+    :root { --arcd-radius-control:11px !important; --arcd-touch-target:56px !important; }
+    [data-density] .arcd-app-shell { --arcd-control-height:56px !important; }
+  `});
+  for(const control of [present,table.getByRole("button",{name:"Trocar obra",exact:true})]){
+    await expect(control).toHaveCSS("min-height","56px");
+    await expect(control).toHaveCSS("border-radius","11px");
+  }
+  await tokens.evaluate(tag=>tag.remove());
+  await table.getByRole("button",{name:"Trocar obra",exact:true}).press("Enter");
+  const selector=table.getByRole("combobox",{name:"Obra do dia",exact:true});
+  await expect(selector).toBeFocused();
+  await selector.selectOption("outra-obra");
+  await expect(table.getByRole("button",{name:"Outra obra de teste",exact:true})).toHaveAttribute("data-cell-tone","warning");
+  await expect(present).toBeVisible();
+  const positions=await present.evaluate(button=>[...button.closest("tr").querySelectorAll('.ponto-dia-cell > [data-record-layout="cell"]:first-child')].map(control=>control.getBoundingClientRect().top));
+  expect(positions.length).toBeGreaterThan(1);
+  expect(Math.max(...positions)-Math.min(...positions)).toBeLessThanOrEqual(1);
+  expect(backend.getSaves().filter(save=>save.action==="attendance-upsert")).toHaveLength(1);
+  expect(backend.getState().attendance["emp-qa"][date]).toMatchObject({status:"P",obraId:"outra-obra",note:"Observação mantida"});
+  await page.screenshot({path:info.outputPath("grade-ponto.png"),animations:"disabled"});
+});
+
+test("Gestão do ponto corrige AT diretamente, sem lançar folga nem reenviar atestado", async ({page},info)=>{
+  const date="2026-11-12",profile={...PROFILE,role:"admin",obraId:"",accessTabs:["home","ponto_geral"]};
+  await page.clock.setFixedTime(new Date("2026-11-12T12:00:00-03:00"));
+  await page.addInitScript(({id,theme})=>{
+    sessionStorage.setItem(`arcd-section:${id}`,"ponto_geral");
+    localStorage.setItem("arcd-theme",theme);
+  },{id:profile.id,theme:page.viewportSize().width<768?"noite":"marcell"});
+  await page.route("https://**/*",route=>route.abort());
+  const backend=await installIsolatedBackend(page,{
+    usuarios:[profile],attendance:{"emp-qa":{[date]:{status:"FE",obraId:"obra-qa",note:"Observação mantida"}}},
+  },{profile});
+  await page.goto("/");
+  await page.locator("#login-email").fill(profile.email);
+  await page.locator("#login-senha").fill("senha-isolada");
+  await page.getByRole("button",{name:"Acessar central MARCELL"}).click();
+  const table=page.locator(".ponto-geral-table");
+  const ferias=table.getByRole("button",{name:"FE",exact:true});
+  if(page.viewportSize().width<768){
+    await ferias.evaluate(cell=>{
+      cell.scrollIntoView({block:"center",inline:"nearest"});
+      const wrap=cell.closest(".ponto-geral-table-wrap");
+      const box=cell.getBoundingClientRect();
+      wrap.scrollLeft+=box.left+box.width/2-(wrap.getBoundingClientRect().right-22);
+    });
+  }
+  await ferias.click();
+  const upload=page.getByRole("dialog",{name:"Confirmar atestado"});
+  await upload.locator('input[type="file"]').setInputFiles({
+    name:"atestado-teste.png",mimeType:"image/png",
+    buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+c3c0AAAAASUVORK5CYII=","base64"),
+  });
+  await upload.getByRole("button",{name:"Confirmar e anexar"}).click();
+  const atestado=table.getByRole("button",{name:"AT",exact:true});
+  await expect(atestado).toBeVisible();
+  await atestado.click();
+  const dialog=page.getByRole("dialog",{name:"Corrigir situação do ponto"});
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button",{name:"Cancelar",exact:true}).click();
+  await expect(atestado).toBeVisible();
+  await atestado.click();
+  await dialog.getByLabel("Nova situação").selectOption("P");
+  await dialog.screenshot({path:info.outputPath("corrigir-atestado.png")});
+  await dialog.getByRole("button",{name:"Salvar correção"}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(table.getByRole("button",{name:"P",exact:true})).toBeVisible();
+  expect(backend.getSaves().filter(save=>save.action==="attendance-upsert").map(save=>save.record.status)).toEqual(["AT","P"]);
+  expect(backend.getSaves().filter(save=>save.action==="attendance-certificate")).toHaveLength(1);
+  expect(backend.getState().attendance["emp-qa"][date]).toMatchObject({status:"P",obraId:"obra-qa",note:"Observação mantida"});
+});
+
+test("Gestão do ponto registra AT sem imagem e volta a Sem marcação",async({page},info)=>{
+  const date="2026-11-23",profile={...PROFILE,role:"admin",obraId:"",accessTabs:["home","ponto_geral"]};
+  await page.clock.setFixedTime(new Date("2026-11-23T12:00:00-03:00"));
+  await page.addInitScript(({id,theme})=>{
+    sessionStorage.setItem(`arcd-section:${id}`,"ponto_geral");
+    localStorage.setItem("arcd-theme",theme);
+  },{id:profile.id,theme:page.viewportSize().width<768?"noite":"marcell"});
+  await page.route("https://**/*",route=>route.abort());
+  const backend=await installIsolatedBackend(page,{
+    usuarios:[profile],attendance:{"emp-qa":{[date]:{status:"FE",obraId:"obra-qa"}}},
+  },{profile});
+  await page.goto("/");
+  await page.locator("#login-email").fill(profile.email);
+  await page.locator("#login-senha").fill("senha-isolada");
+  await page.getByRole("button",{name:"Acessar central MARCELL"}).click();
+  const table=page.locator(".ponto-geral-table");
+  const ferias=table.getByRole("button",{name:"FE",exact:true});
+  if(page.viewportSize().width<768){
+    await ferias.evaluate(cell=>{
+      cell.scrollIntoView({block:"center",inline:"nearest"});
+      const wrap=cell.closest(".ponto-geral-table-wrap");
+      const box=cell.getBoundingClientRect();
+      wrap.scrollLeft+=box.left+box.width/2-(wrap.getBoundingClientRect().right-22);
+    });
+  }
+  await ferias.click();
+  const upload=page.getByRole("dialog",{name:"Confirmar atestado"});
+  await expect(upload.getByRole("button",{name:"Registrar AT e anexar depois"})).toBeEnabled();
+  const column=await ferias.evaluate(button=>button.closest("td").cellIndex);
+  await upload.screenshot({path:info.outputPath("atestado-anexar-depois.png")});
+  await upload.getByRole("button",{name:"Registrar AT e anexar depois"}).click();
+  const atestado=table.getByRole("button",{name:"AT",exact:true});
+  await expect(atestado).toBeVisible();
+  const cell=table.locator("tbody tr").first().locator("td").nth(column);
+  await expect(cell.getByRole("button",{name:"Anexar atestado"})).toBeVisible();
+  await atestado.click();
+  const correction=page.getByRole("dialog",{name:"Corrigir situação do ponto"});
+  await correction.getByLabel("Nova situação").selectOption({label:"Sem marcação"});
+  await correction.getByRole("button",{name:"Salvar correção"}).click();
+  await expect(cell.getByTitle("Sem registro",{exact:true})).toBeVisible();
+  expect(backend.getSaves().filter(save=>save.action==="attendance-upsert").map(save=>save.record.status)).toEqual(["AT",null]);
+  expect(backend.getSaves().filter(save=>save.action==="attendance-certificate")).toHaveLength(0);
+  expect(backend.getState().attendance["emp-qa"][date]).toBeUndefined();
+});
 
 const login = async page => {
   await page.goto("/");

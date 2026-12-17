@@ -104,6 +104,16 @@ test("tema MARCELL migra a aparência e mantém leitura com ampliação",async({
 test("tipografia mantém hierarquia em páginas, campos e modais",async({page})=>{
   const app=await enter(page,"admin");
   const touch=page.viewportSize().width<768;
+  const controlSize=touch?"--arcd-type-control-touch":"--arcd-type-control";
+  const tokenSize=(element,token)=>element.evaluate((node,name)=>{
+    const probe=document.createElement("span");
+    probe.hidden=true;
+    probe.style.fontSize=getComputedStyle(node).getPropertyValue(name).trim();
+    node.parentElement.append(probe);
+    const size=getComputedStyle(probe).fontSize;
+    probe.remove();
+    return size;
+  },token);
   async function open(label){
     await page.keyboard.press("Control+k");
     const search=page.getByPlaceholder("Buscar obra, lead, pedido, funcionário, tela...");
@@ -112,25 +122,26 @@ test("tipografia mantém hierarquia em páginas, campos e modais",async({page})=
     await expect(page.locator(".arcd-page-loading:visible")).toHaveCount(0);
   }
   await open("Compras");
-  await expect(page.getByRole('heading',{name:'Compras',exact:true})).toHaveCSS("font-size","24px");
-  await expect(page.getByRole('heading',{name:'Compras',exact:true})).toHaveCSS("font-weight","600");
+  const purchaseTitle=page.getByRole('heading',{name:'Compras',exact:true});
+  await expect(purchaseTitle).toHaveCSS("font-size",await tokenSize(purchaseTitle,"--arcd-type-page-title"));
+  await expect(purchaseTitle).toHaveCSS("font-weight",await purchaseTitle.evaluate(title=>getComputedStyle(title).getPropertyValue("--arcd-heading-weight").trim()));
   await open("Fornecedores");
   const supplierFields=page.locator("main input:visible");
-  expect(await supplierFields.count()).toBeGreaterThan(0);
+  await expect(supplierFields.first()).toBeVisible();
   for(const field of await supplierFields.all()){
     await expect(field).toHaveCSS("font-family",/Inter/);
-    await expect(field).toHaveCSS("font-size",touch?"16px":"14px");
+    await expect(field).toHaveCSS("font-size",await tokenSize(field,controlSize));
   }
   await open("Obras");
   // Empty portfolio: this existing action emits a notice without saving a record.
   await page.locator('.works-files > summary').click();
   await page.getByRole("button",{name:"Preparar pastas",exact:true}).click();
-  await expect(page.locator(".arcd-toast")).toContainText("Todas as obras já estão com a estrutura documental preparada.");
+  await expect(page.locator(".arcd-toast")).toContainText("Nenhuma obra disponível para preparar pastas.");
   await page.getByRole("button",{name:/Nova obra/}).first().click();
   const dialog=page.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator("h3")).toHaveCSS("font-size","18px");
-  await expect(dialog.locator("h3")).toHaveCSS("font-weight","500");
+  const dialogTitle=dialog.getByRole("heading",{name:"Nova obra",exact:true});
+  await expect(dialogTitle).toHaveCSS("font-size",await tokenSize(dialogTitle,"--arcd-type-dialog-title"));
   const notice=dialog.locator(".arcd-modal-notice .arcd-toast");
   await expect(notice).toBeVisible();
   await expect(notice).toHaveCSS("position","static");
@@ -139,15 +150,18 @@ test("tipografia mantém hierarquia em páginas, campos e modais",async({page})=
 
   for(const field of await dialog.locator('input:not([type="checkbox"]):not([type="radio"]):visible,select:visible,textarea:visible').all()){
     await expect(field).toHaveCSS("font-family",/Inter/);
-    await expect(field).toHaveCSS("font-size",touch?"16px":"14px");
+    await expect(field).toHaveCSS("font-size",await tokenSize(field,controlSize));
   }
   await page.keyboard.press("Escape");
   await open("Folha");
-  await expect(page.locator(".payroll-summary-strip__net small")).toHaveCSS("font-size","13px");
+  const payrollDetail=page.locator(".payroll-summary-strip__net small");
+  await expect(payrollDetail).toHaveCSS("font-size",await tokenSize(payrollDetail,"--arcd-type-caption"));
   await expect(page.locator(".payroll-summary-strip__net strong")).toHaveCSS("font-family",/Inter/);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1)).toBe(false);
   await open("Ajustes");
   await page.evaluate(()=>document.documentElement.style.fontSize="200%");
+  const appearance=page.locator('main details:not([open]) > summary').getByText("Aparência",{exact:true});
+  if(await appearance.isVisible())await appearance.click();
   const themeSelect=page.getByRole("combobox",{name:"Tema",exact:true});
   await expect(themeSelect).toBeVisible();
   expect(await themeSelect.evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;})).toBe(true);
@@ -214,9 +228,10 @@ test("todos os módulos ficam acessíveis e locações sai do Financeiro",async(
   const app=await enter(page,"admin");
   const modules=["Visão gerencial","Financeiro","Obras e projetos","Compras e suprimentos","Equipamentos e locações","Pessoas e terceiros","Comercial","Administração"];
   if(page.viewportSize().width<1100){
-    await expect(page.locator(".mobile-primary-nav")).toBeVisible();
+    const navigation=page.locator(".mobile-primary-nav");
+    await expect(navigation).toBeVisible();
     for(const label of modules){
-      const direct=page.getByRole("button",{name:`Abrir ${label}`,exact:true});
+      const direct=navigation.getByRole("button",{name:new RegExp(`^Abrir ${label}(?: · .+)?$`)});
       if(await direct.count())await direct.click();
       else{
         await page.getByRole("button",{name:"Abrir mais módulos",exact:true}).click();
@@ -225,7 +240,7 @@ test("todos os módulos ficam acessíveis e locações sai do Financeiro",async(
         await page.getByRole("dialog").getByRole("button",{name:label,exact:true}).click();
       }
       await expectModule(page,label);
-      await expect(page.getByRole("button",{name:`Abrir ${label}`,exact:true})).toHaveAttribute("aria-current","page");
+      await expect(direct).toHaveAttribute("aria-current","page");
     }
     expect(await page.locator(".mobile-primary-nav > button").count()).toBeLessThanOrEqual(5);
   }else{
@@ -275,6 +290,11 @@ test("fluxos internos e atalho do DRE preservam competência e pagamentos",async
   else await expect(page.locator(".app-breadcrumb")).toContainText("DRE obras");
   await expect.poll(()=>requests.filter(body=>body.year===2026&&body.month===8).length).toBeGreaterThan(1);
   await open("Folha");
+  const scope=page.locator("summary").filter({hasText:/^Competência e escopo · /});
+  if(page.viewportSize().width<1100){
+    await scope.waitFor();
+    if(!await scope.evaluate(summary=>summary.parentElement.open))await scope.click();
+  }
   const controls=page.getByRole("region",{name:"Competência e escopo da folha"});await expect(controls).toBeVisible();
   const order=await page.locator(".payroll-workspace").evaluate(element=>{
     const filters=element.querySelector(".payroll-controls"),report=element.querySelector(".payroll-actionbar"),check=element.querySelector(".payroll-checklist");

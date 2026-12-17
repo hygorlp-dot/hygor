@@ -1,3 +1,5 @@
+import {canApprovePayableInvoice,canRecordPayable} from '../src/domains/financeiro/payable-access.js';
+import {canManageCompanyPayroll} from '../src/domains/ponto/permissions.js';
 import {contractCommandScope,RECORD_COMMAND_TYPES} from '../src/domains/comercial/contracts/record-commands.js';
 import {thirdPartyInvoiceLinkWork} from '../src/domains/financeiro/workflows.js';
 import {folderAccess} from '../src/domains/arquivos/access.js';
@@ -195,6 +197,20 @@ export const validateOperationalCommandScope=({user={},data={},command={}}={})=>
   if(ENGINEERING_COMMAND_TYPES.has(command.type))return validateEngineeringScope({user,data,command});
   if(FILE_COMMAND_TYPES.has(command.type))return validateFileCabinetScope({user,data,command});
   const obraId=operationalCommandObraId(data,command);
+  if(command.type===OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_RECEIPTS_CHANGED&&user.obraId&&user.role!=="admin"){
+    const ids=new Set((data.medicoes||[]).filter(item=>String(item.obraId)===String(user.obraId)).map(item=>item.id));
+    const changes=command.payload?.changes;
+    if(!Array.isArray(changes)||changes.some(change=>!ids.has(change?.measurementId))){
+      return {ok:false,error:"Há parcelas fora do seu escopo de obra."};
+    }
+  }
+  if(command.type===OPERATIONAL_COMMAND.PAYABLE_PAYMENT_RECORDED&&
+    !canRecordPayable(user,command.payload?.targetType,obraId)){
+    return {ok:false,error:"Seu perfil não pode registrar pagamentos desta obrigação."};
+  }
+  if(command.type===OPERATIONAL_COMMAND.INVOICE_APPROVED&&!canApprovePayableInvoice(user,obraId)){
+    return {ok:false,error:"Seu perfil não pode aprovar esta nota fiscal."};
+  }
   if(COST_CONTROL_COMMAND_TYPES.has(command.type)){
     if(command.type===OPERATIONAL_COMMAND.SERVICE_COMMITMENT_LINK_SAVED&&(user.active===false||!podeAcessarAba(user,'fin')))return {ok:false,error:'Seu perfil não pode vincular compromissos à previsão.'};
     const allowed=['admin','financeiro'].includes(user.role)&&(user.role==='admin'||!user.obraId||String(user.obraId)===obraId);
@@ -209,6 +225,11 @@ export const validateOperationalCommandScope=({user={},data={},command={}}={})=>
     return user?.role==="admin"
       ?{ok:true,obraId:"",scope:"company"}
       :{ok:false,error:"Somente o administrador pode iniciar a migração do cadastro físico de equipamentos."};
+  }
+  if(command.type===OPERATIONAL_COMMAND.BANK_STATEMENT_ACCOUNT_LINKED){
+    return user?.role==="admin"&&!user.obraId&&user.active!==false&&podeAcessarAba(user,"conc")
+      ?{ok:true,obraId:"",scope:"company"}
+      :{ok:false,error:"Seu perfil não pode associar extratos a contas da empresa."};
   }
   if(BANK_TRANSACTION_COMMAND_TYPES.has(command.type)){
     return ["admin","financeiro"].includes(user?.role)
@@ -273,9 +294,9 @@ export const validateOperationalCommandScope=({user={},data={},command={}}={})=>
   // Fechar/reabrir a quinzena cria e cancela obrigações de toda a empresa
   // (um título por funcionário, rateado entre obras): escopo corporativo.
   if(PAYROLL_CLOSING_COMMAND_TYPES.has(command.type)){
-    return ["admin","rh"].includes(user?.role)
+    return canManageCompanyPayroll(user)
       ?{ok:true,obraId:"",scope:"company"}
-      :{ok:false,error:"Somente administrador ou RH pode fechar ou reabrir a quinzena da folha."};
+      :{ok:false,error:"Fechar ou reabrir a quinzena exige acesso à Folha da empresa inteira."};
   }
   if(PATRIMONY_COMMAND_TYPES.has(command.type)){
     const roleAllowed=["admin","financeiro","compras"].includes(user?.role);

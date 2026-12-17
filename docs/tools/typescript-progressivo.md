@@ -20,18 +20,27 @@ contratos em domínio financeiro.
 
 ## POC e testes
 
-O piloto inclui `src/domains/documentos/upload-retry.ts`, adaptador novo e
-não financeiro de evidências móveis, e `src/observability/local-error-diagnostic.ts`,
-diagnóstico local de erros. Revisão em 18/11/2026: `tsconfig.quality.json` é
-estrito, não emite arquivos e inclui somente esses dois módulos;
-`npm run typecheck` está no CI. Isso não comprova tipagem do restante do ERP.
-O teste protege esse escopo para impedir que o legado passe a ser verificado por
-acidente. `LegacyApp.jsx` não foi convertido.
+O piloto inclui `src/domains/documentos/upload-retry.ts`, para retentativas de
+envio, e `src/observability/local-error-diagnostic.ts`, para diagnóstico local.
+Na revisão de 24/11/2026, seis módulos JavaScript passaram a usar `@ts-check`
+com contratos em JSDoc:
+
+- `src/domains/obras/work-data-snapshot.js`, para recorte e recomposição dos dados da obra.
+- `src/domains/orcamentos/budget-work-context.js`, para seleção e agrupamento de orçamentos por obra.
+- `server/closed-dre-command-period.js`, para a guarda de competência de Ponto e Conciliação.
+- `server/command-role-policy.js`, para autorização de comandos por perfil.
+- `server/operational-command-audit.js`, para montar a trilha de auditoria de comandos operacionais.
+- `server/operational-command-persistence.js`, para identificar quando um comando exige persistência financeira e proteger competências fechadas.
+
+O `tsconfig.quality.json` mantém a checagem estrita, sem emitir arquivos, e o CI
+executa `npm run typecheck`. O teste do piloto confere a lista de entradas e
+a ativação por arquivo. O restante do JavaScript continua com checagem optativa.
 
 ## Riscos, decisão e rollback
 
-**Adotar em piloto estrito.** TypeScript 5.9.3 continua sem runtime e somente
-tipa uma fronteira nova. A próxima conversão precisa ser um módulo novo, isolado
-e não financeiro, com typecheck verde antes de ampliar o `include`. Rollback
-renomeia apenas o adaptador para JavaScript e remove sua entrada do `tsconfig`,
-sem tocar no legado ou no domínio financeiro.
+**Manter o piloto estrito.** A checagem não acrescenta dependências ao código
+executado pelo app. Amplie o escopo por responsabilidade, com casos de teste
+dos consumidores antes de incluir outro módulo. Em uma extração financeira,
+confira a entrada, a ordem das guardas e a igualdade dos resultados. Para
+desabilitar a checagem de um módulo JavaScript do piloto, remova a entrada
+correspondente do `tsconfig`, o marcador `@ts-check` e a expectativa no teste.
