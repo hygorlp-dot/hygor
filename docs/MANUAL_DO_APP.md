@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 17/12/2026.
+Revisão do conteúdo: 18/12/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -1526,7 +1526,8 @@ Confira a obra, o prestador e o contrato.
 3. Confira escopo, valores, itens e documentos.
 4. Acompanhe medições e saldos no contrato correto. Vincular e conferir exige nota fiscal e medição da mesma obra, inclusive nos rateios.
 5. No celular, a consulta começa pela lista de contratos. Use os filtros de contratos também no Kanban. Abra Aprovações pendentes para revisar a fila. Saldo das etapas usa os valores das etapas cadastradas; se houver divergência com o contrato, confira a origem antes de corrigir o cadastro.
-6. Os percentuais mostram até duas casas decimais, com vírgula, para facilitar a leitura. Ao entrar no campo, a precisão completa é apresentada. Sair sem editar não arredonda o valor usado no cálculo. Digite com ponto ou vírgula, ou ajuste a barra deslizante. O valor anterior e a diferença continuam baseados na medição original.
+6. Os perfis Administração, Engenharia, RH, Financeiro e Suprimentos podem lançar contratos. Use Novo contrato, escolha a obra, preencha o prestador, o tipo de contrato e os valores e salve. Para o mesmo prestador em outra obra, use Outra obra no cartão do contrato. Suprimentos não lança medições nem pagamentos: as medições ficam com a Engenharia, e a aprovação e o pagamento, com o Financeiro.
+7. Os percentuais mostram até duas casas decimais, com vírgula, para facilitar a leitura. Ao entrar no campo, a precisão completa é apresentada. Sair sem editar não arredonda o valor usado no cálculo. Digite com ponto ou vírgula, ou ajuste a barra deslizante. O valor anterior e a diferença continuam baseados na medição original.
 
 ### Como conferir se deu certo
 

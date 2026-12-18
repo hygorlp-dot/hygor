@@ -1,5 +1,5 @@
 // Fonte única da ajuda no app e do manual gerado. Revise junto com cada fluxo.
-export const HELP_REVIEWED_AT = '17/12/2026';
+export const HELP_REVIEWED_AT = '18/12/2026';
 export const HELP_INTERFACE_GUIDE = [
  ['Achar na cotação o insumo criado em Cadastros','Em Compras, em Adicionar cotação, use Pesquisar no catálogo: digite parte do nome ou o código do insumo cadastrado em Cadastros, em Insumos, e selecione-o. Ele ocupa a primeira linha de item ainda vazia ou cria outra. A lista Insumo de cada linha continua mostrando todos os insumos ativos; os inativos não aparecem.'],
  ['Entrar no ERP com e-mail','Abra o endereço principal do ERP. Preencha E-mail corporativo e Senha e use Acessar central MARCELL. Depois de validar a senha, o ERP abre a empresa em que seu cadastro está ativo. Se você tiver acesso às duas empresas, o ERP usa a empresa já selecionada. Confira a empresa indicada no cabeçalho. Se não conseguir entrar, informe a mensagem exibida ao administrador da sua empresa.'],
@@ -611,6 +611,7 @@ for(const id of ['obras','fornecedores','equipe','ponto','dre','med']){
  const topic=HELP_GUIDES.find(item=>item.id===id);
  if(topic)topic.steps.push('Na lista, confira o intervalo de resultados. Anterior e Próxima mostram até 12 registros por página; a busca considera toda a lista disponível, não só a página atual. Alterar o recorte volta à primeira página. Totais e relatórios continuam usando o conjunto completo.');
 }
+HELP_GUIDES.find(item=>item.id==='terc').steps.push('Os perfis Administração, Engenharia, RH, Financeiro e Suprimentos podem lançar contratos. Use Novo contrato, escolha a obra, preencha o prestador, o tipo de contrato e os valores e salve. Para o mesmo prestador em outra obra, use Outra obra no cartão do contrato. Suprimentos não lança medições nem pagamentos: as medições ficam com a Engenharia, e a aprovação e o pagamento, com o Financeiro.');
 HELP_GUIDES.find(item=>item.id==='terc').steps.unshift('Confira Resumo e filas. Na central, os totais e as filas incluem todas as obras disponíveis no seu acesso. Obra do cadastro filtra o Quadro e o Cadastro. Em Obras, o resumo e as filas acompanham a obra aberta.');
 for(const id of ['ponto_geral','ponto_geral_obras','ponto_geral_central']){
  HELP_GUIDES.find(item=>item.id===id).steps.unshift('Ao chegar de Revisar ponto na Folha, confira a obra, o mês, o ciclo e o grupo preenchidos. Use Voltar a Folha para retomar a conferência. Se a célula estiver Sem registro, confira o dia antes de marcar uma falta.');

@@ -91,6 +91,7 @@ export const authorizeSectionChanges = (user = {}, sections = {}, {before,after}
     const roles=SECTION_ROLES[key];
     if (!roles) return `A seção ${key} não pode ser alterada por esta rota.`;
     if (!roles.includes(user.role)) return "Seu perfil não possui permissão para alterar esta seção.";
+    if(key==='terceirizados'&&user.role==='compras'&&!podeAcessarAba(user,'terc'))return 'Seu perfil não possui permissão para alterar contratos de terceiros.';
     let scopedRecords=sections[key];
     if(key==='orcamentos'){
       if(!podeAcessarAba(user,'orc'))return 'Seu perfil não possui permissão para alterar orçamentos.';

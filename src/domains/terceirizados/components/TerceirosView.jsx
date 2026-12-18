@@ -72,10 +72,13 @@ import {diaryEvidenceByStage} from '../diary-measurement.js';
 export default function Terceiros({ data, update, showToast, obraIdFixo="", currentUser=null, dispatchCommand=null, contratoInicial=null }) {
   const { formGrid,isMobile } = useBreakpoint();
   const perfil=currentUser?.role;
-  const podeGerenciarContratos=["admin","rh","engenheiro","engenheiro_auditor","financeiro"].includes(perfil);
+  // Suprimentos (compras) lança e mantém contratos; medições e pagamentos seguem com engenharia e financeiro.
+  const podeGerenciarContratos=["admin","rh","engenheiro","engenheiro_auditor","financeiro","compras"].includes(perfil);
   const podeGerenciarMedicoes=["admin","engenheiro","engenheiro_auditor"].includes(perfil);
   const podeGerenciarPagamentos=["admin","financeiro"].includes(perfil);
   const ehRH = perfil === "rh";
+  // RH e Suprimentos não recebem os pagamentos de terceiros: o resumo não mostra "Pago" zerado.
+  const semPagamentos = ehRH || perfil === "compras";
   const emptyT = { id:"", prestadorId:"", name:"", specialty:"eletricista", obraId:"", contractValue:"", weeklyRate:"", phone:"", pixKey:"", notes:"", startDate:today(),
     situacao:"andamento", endDate:"", tipoPessoa:"PJ", documento:"", razaoSocial:"", inscEstadual:"", inscMunicipal:"",
     email:"", responsavel:"", cep:"", endereco:"", cidade:"", ufEnd:"", tipoContrato:"medicao",
@@ -1014,7 +1017,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
     ["Ativos", activeTerc.length, "Contratos em execução"],
     ["Custo semanal", fmt(totalWeekly), "Previsão recorrente"],
     ["Contratado", fmt(totalContracts), `${contar(kanbanTerc.length,"contrato","contratos")}`],
-    ehRH
+    semPagamentos
       ? ["Documentos críticos", documentosPendentes.length, "Vencidos ou a vencer"]
       : ["Pago", fmt(totalPaidAll), "Histórico acumulado"],
   ];
@@ -1030,7 +1033,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
 
       <PageHero
         title="Terceirizados"
-        description={ehRH
+        description={semPagamentos
           ? "Cadastros, contratos, documentos e alocação da equipe subcontratada."
           : "Contratos, medições, documentos e pagamentos da equipe subcontratada."}
         actions={podeGerenciarContratos && <Btn onClick={() => { setForm(contractDraft||novoContratoVazio()); setModal(true); }}>

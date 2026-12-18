@@ -136,6 +136,8 @@ export const projectDataForUser = (payload = {}, user = {}) => {
   if(allowedSections.has('locacoesEquip'))for(const field of ['equipmentRentalCostFacts','rentalClientSites','rentalClientWorks','rentalExternalClients','rentalCompanyTransfer'])allowedSections.add(field);
   if(canReadTitles)allowedSections.add('companyReceivables');
   if(canReadMovementDocuments(user))allowedSections.add('reconciliationDocuments');
+  // Suprimentos lança contratos de terceiros; os dados do prestador (inclusive bancários) só vão com a aba.
+  if(user.role==='compras'&&podeAcessarAba(user,'terc'))allowedSections.add('terceirizados');
   if(user.role==='compras'&&podeAcessarAba(user,'dre')){
     allowedSections.add('outrasDesp');
     allowedSections.add('categoriasDesp');

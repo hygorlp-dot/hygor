@@ -30,7 +30,7 @@ export default function PurchaseContractsWorkspace({data,update,dispatchCommand,
  const [operating,setOperating]=useState(null);
  const allowed=new Set(workIds.filter(id=>id!=null&&String(id)!==""&&(!currentUser?.obraId||String(id)===String(currentUser.obraId))).map(String));
  const canReadServices=podeAcessarAba(currentUser,"terc");
- const canOperate=canReadServices&&allowed.size>0&&["admin","rh","engenheiro","engenheiro_auditor","financeiro"].includes(currentUser?.role);
+ const canOperate=canReadServices&&allowed.size>0&&["admin","rh","engenheiro","engenheiro_auditor","financeiro","compras"].includes(currentUser?.role);
  const canMeasure=canReadServices&&["admin","engenheiro","engenheiro_auditor"].includes(currentUser?.role);
  const rows=useMemo(()=>canReadServices?serviceContractPositions(data,{workIds:[...allowed],includeInactive}):[],[data,scopeKey,includeInactive,canReadServices,currentUser?.obraId]);
  const visible=rows.filter(r=>`${r.contract.name||""} ${(data.obras||[]).find(o=>o.id===r.contract.obraId)?.name||""}`.toLocaleLowerCase("pt-BR").includes(query.trim().toLocaleLowerCase("pt-BR"))&&(filter==="all"||filter==="review"&&r.counts.pending>0||filter==="pay"&&r.balanceCents>1||filter==="unmeasured"&&!r.measurements.length));

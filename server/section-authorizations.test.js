@@ -45,6 +45,16 @@ describe("autorização de produção",()=>{
       expect(authorizeSectionChanges({role},{cotacoesMaterial:preco}),role).toMatch(/permissão/);
     }
   });
+  it("permite a Suprimentos lançar contratos de terceiros sem liberar medições ou pagamentos",()=>{
+    const contrato={id:"t1",obraId:"o1",name:"Prestador"};
+    expect(authorizeSectionChanges({role:"compras"},{terceirizados:[contrato]})).toBe("");
+    expect(authorizeSectionChanges({role:"compras",obraId:"o1"},{terceirizados:[contrato]})).toBe("");
+    expect(authorizeSectionChanges({role:"compras",obraId:"o2"},{terceirizados:[contrato]})).toMatch(/outra obra/);
+    expect(authorizeSectionChanges({role:"compras"},{medicoesTerc:[{id:"m1",obraId:"o1",tercId:"t1"}]})).toMatch(/permissão/);
+    expect(authorizeSectionChanges({role:"compras"},{pagsTerceiros:[{id:"p1",obraId:"o1",tercId:"t1"}]})).toMatch(/permissão/);
+    expect(authorizeSectionChanges({role:"visualizador"},{terceirizados:[contrato]})).toMatch(/permissão/);
+    expect(authorizeSectionChanges({role:"compras",accessTabs:["cmp"]},{terceirizados:[contrato]})).toMatch(/contratos de terceiros/);
+  });
   it("permite ao RH administrar contratos de terceiros sem liberar medições ou pagamentos",()=>{
     const contrato={id:"t1",obraId:"o1",name:"Prestador"};
     expect(authorizeSectionChanges({role:"rh"},{terceirizados:[contrato]})).toBe("");
