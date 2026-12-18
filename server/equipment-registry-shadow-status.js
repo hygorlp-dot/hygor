@@ -11,6 +11,7 @@ export const EQUIPMENT_REGISTRY_TABLES = Object.freeze({
   owners: "core_equipment_owners",
   allocations: "core_equipment_allocations",
   maintenanceEvents: "core_equipment_maintenance_events",
+  externalSites: "equipment_rental_client_sites",
 });
 
 const num = value => Number.isFinite(Number(value)) ? Number(value) : 0;

@@ -15,6 +15,12 @@ const LIMITE = ["--maxWorkers=50%"];
 const GLOBAIS = /^(package(-lock)?\.json|vite\.config\.mjs|tsconfig[^/]*\.json|src\/test-setup\.js)$/;
 const MAX_ARQUIVOS = 150;
 
+// Dentro do hook de pre-push o git define GIT_DIR, GIT_INDEX_FILE etc.; um teste
+// que roda git num repositório temporário herdaria essas variáveis e agiria no
+// repositório real (em 18/12/2026 um teste assim apagou a main no GitHub).
+export const ambienteSemGit = (env = process.env) =>
+  Object.fromEntries(Object.entries(env).filter(([nome]) => !/^GIT_/i.test(nome)));
+
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 
 function alterados() {
@@ -56,7 +62,7 @@ function rodar() {
     args = ["related", "--run", "--passWithNoTests", ...LIMITE, ...plano.arquivos];
   }
   // Relatório padrão: em caso de falha mostra o nome do teste e o erro, em vez de pontos.
-  const r = spawnSync(process.execPath, [VITEST, ...args], { stdio: "inherit" });
+  const r = spawnSync(process.execPath, [VITEST, ...args], { stdio: "inherit", env: ambienteSemGit() });
   if (r.status !== 0) {
     console.error("\npre-push: testes falharam (nomes e erros acima). Corrija antes de enviar.");
     console.error("Se for instabilidade, rode o arquivo sozinho e conserte a causa; não repita o push às cegas.");
