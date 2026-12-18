@@ -1,6 +1,11 @@
 import {expect, test} from '@playwright/test';
 import {defaultAnnualLayout} from '../src/domains/dre/annual-statement.js';
-import {parseSmokeEnv, validateSmokeConfig} from '../scripts/smoke-post-deploy.mjs';
+import {
+  classifySmokeApiRequest,
+  parseSmokeEnv,
+  shouldAttachBypassHeader,
+  validateSmokeConfig,
+} from '../scripts/smoke-post-deploy.mjs';
 
 const LOCAL_PROFILE = {
   id: 'smoke-admin',
@@ -15,13 +20,6 @@ const ERROR_BOUNDARY_TITLES = [
   'Não foi possível carregar esta tela',
   'Sem conexão para abrir esta tela',
 ];
-
-const WRITE_ACTIONS = new Set([
-  'save',
-  'save-sections',
-  'operational-command',
-  'financial-command',
-]);
 
 const COMPANY_FIXTURES = {
   arcd: {
@@ -49,7 +47,7 @@ const CRITICAL_SCREENS = [
     group: 'Equipamentos e locações',
     item: 'Locação de equipamentos',
     verify: async page => {
-      await expect(page.getByRole('button', {name: /^Locações/}).first()).toBeVisible();
+      await expect(page.locator('main.arcd-main').getByRole('button', {name: /^Locações/}).first()).toBeVisible();
     },
   },
   {
@@ -210,15 +208,46 @@ function buildCompanyState(companyId) {
   };
 }
 
-async function setupLocalMockRoutes(page, {writes, companyLoads}) {
+function safeRequestJson(request) {
+  try {
+    return request.postDataJSON?.() || {};
+  } catch {
+    return {};
+  }
+}
+
+function safePathname(url) {
+  try {
+    return new URL(url).pathname;
+  } catch {
+    return '';
+  }
+}
+
+async function setupLocalMockRoutes(page, {blockedMutations, companyLoads}) {
   await page.route('https://**/*', route => route.abort());
-  await page.route('**/api/**', route =>
-    route.fulfill({json: {ok: true, items: [], bases: [], presencas: [], connected: false, reply: ''}}));
+  await page.route('**/api/**', route => {
+    const request = route.request();
+    const pathname = safePathname(request.url());
+    const body = safeRequestJson(request);
+    const decision = classifySmokeApiRequest({method: request.method(), pathname, body});
+    if (decision === 'ignore-background') {
+      return route.fulfill({json: {ok: true, items: [], presencas: [], reply: ''}});
+    }
+    if (decision !== 'allow') {
+      blockedMutations.push({method: request.method(), pathname, action: body?.action || ''});
+      return route.abort('blockedbyclient');
+    }
+    return route.fulfill({json: {ok: true, items: [], bases: [], presencas: [], connected: false, reply: ''}});
+  });
   await page.route('**/api/data', route => {
-    const body = route.request().postDataJSON?.() || {};
+    const request = route.request();
+    const pathname = safePathname(request.url());
+    const body = safeRequestJson(request);
     const company = COMPANY_FIXTURES[body.companyId] ? body.companyId : 'arcd';
-    if (WRITE_ACTIONS.has(body.action)) {
-      writes.push({action: body.action, company});
+    if (classifySmokeApiRequest({method: request.method(), pathname, body}) !== 'allow') {
+      blockedMutations.push({method: request.method(), pathname, action: body?.action || '', company});
+      return route.abort('blockedbyclient');
     }
     if (body.action === 'profiles') {
       return route.fulfill({json: {usuarios: [LOCAL_PROFILE], precisaSetup: false}});
@@ -265,17 +294,34 @@ async function setupLocalMockRoutes(page, {writes, companyLoads}) {
   });
 }
 
-async function setupRemoteReadOnlyGuard(page, {writes}) {
-  await page.route('**/api/data', route => {
-    let body = {};
-    try {
-      body = route.request().postDataJSON?.() || {};
-    } catch {
-      body = {};
+async function setupRemoteGuards(page, {smoke, blockedMutations}) {
+  await page.route('**/*', route => {
+    const request = route.request();
+    const url = request.url();
+    const pathname = safePathname(url);
+    if (pathname.startsWith('/api/')) {
+      const body = safeRequestJson(request);
+      const decision = classifySmokeApiRequest({method: request.method(), pathname, body});
+      if (decision === 'ignore-background') {
+        return route.abort('blockedbyclient');
+      }
+      if (decision !== 'allow') {
+        blockedMutations.push({
+          method: request.method(),
+          pathname,
+          action: body?.action || '',
+          company: body?.companyId || '',
+        });
+        return route.abort('blockedbyclient');
+      }
     }
-    if (WRITE_ACTIONS.has(body.action)) {
-      writes.push({action: body.action, company: body.companyId || 'unknown'});
-      return route.abort('blockedbyclient');
+    if (shouldAttachBypassHeader(url, smoke.baseUrl, smoke.bypassSecret)) {
+      return route.continue({
+        headers: {
+          ...request.headers(),
+          'x-vercel-protection-bypass': smoke.bypassSecret,
+        },
+      });
     }
     return route.continue();
   });
@@ -323,7 +369,7 @@ test('smoke pós-deploy: MRC e ARCD abrem Locações, DRE, Compras e Ponto sem e
 
   const pageErrors = [];
   const serverErrors = [];
-  const writes = [];
+  const blockedMutations = [];
   const companyLoads = [];
 
   page.on('pageerror', error => {
@@ -336,9 +382,9 @@ test('smoke pós-deploy: MRC e ARCD abrem Locações, DRE, Compras e Ponto sem e
   });
 
   if (smoke.mode === 'local') {
-    await setupLocalMockRoutes(page, {writes, companyLoads});
+    await setupLocalMockRoutes(page, {blockedMutations, companyLoads});
   } else {
-    await setupRemoteReadOnlyGuard(page, {writes});
+    await setupRemoteGuards(page, {smoke, blockedMutations});
   }
 
   await page.goto('/', {waitUntil: 'domcontentloaded'});
@@ -389,7 +435,7 @@ test('smoke pós-deploy: MRC e ARCD abrem Locações, DRE, Compras e Ponto sem e
     });
   }
 
-  expect(writes, 'smoke pós-deploy deve ser estritamente somente leitura').toEqual([]);
+  expect(blockedMutations, 'smoke pós-deploy deve ser estritamente somente leitura').toEqual([]);
   if (smoke.mode === 'local') {
     for (const company of smoke.companies) {
       if (company !== 'arcd') {

@@ -6,6 +6,67 @@ import {fileURLToPath} from 'node:url';
 export const DEFAULT_SMOKE_COMPANIES = ['arcd', 'mrc'];
 export const SUPPORTED_SMOKE_COMPANIES = ['arcd', 'mrc'];
 
+export const READ_ONLY_DATA_ACTIONS = new Set([
+  'profiles',
+  'auth-login',
+  'auth-refresh',
+  'auth-logout',
+  'load',
+  'persistence-health',
+  'list-quinzena-archives',
+  'obras-custo-acumulado',
+  'labor-projection-report',
+  'financial-work-cost-evidence',
+]);
+
+const FINANCIAL_REPORT_ACTION_RE = /^financial-[a-z0-9-]+-report$/;
+
+const READ_ONLY_AUXILIARY_POST_ACTIONS = {
+  '/api/references': new Set(['list']),
+};
+
+const BACKGROUND_IGNORED_POST_ACTIONS = {
+  '/api/presence': new Set(['chat-list', 'heartbeat', 'offline']),
+  '/api/ai-agent': new Set(['daily-brief']),
+};
+
+export function isAllowedReadOnlyDataAction(action) {
+  const normalized = String(action ?? '').trim();
+  if (!normalized) return false;
+  return READ_ONLY_DATA_ACTIONS.has(normalized) || FINANCIAL_REPORT_ACTION_RE.test(normalized);
+}
+
+export function classifySmokeApiRequest({method, pathname, body = null}) {
+  const upperMethod = String(method ?? '').toUpperCase();
+  if (upperMethod === 'GET' || upperMethod === 'HEAD') return 'allow';
+  if (upperMethod === 'POST') {
+    const action = String(body?.action ?? '').trim();
+    if (pathname === '/api/data') {
+      return isAllowedReadOnlyDataAction(action) ? 'allow' : 'block';
+    }
+    if (READ_ONLY_AUXILIARY_POST_ACTIONS[pathname]?.has(action)) {
+      return 'allow';
+    }
+    if (BACKGROUND_IGNORED_POST_ACTIONS[pathname]?.has(action)) {
+      return 'ignore-background';
+    }
+  }
+  return 'block';
+}
+
+export function isAllowedReadOnlyApiRequest(request) {
+  return classifySmokeApiRequest(request) === 'allow';
+}
+
+export function shouldAttachBypassHeader(requestUrl, baseUrl, bypassSecret) {
+  if (!String(bypassSecret ?? '').trim() || !String(baseUrl ?? '').trim()) return false;
+  try {
+    return new URL(requestUrl).origin === new URL(baseUrl).origin;
+  } catch {
+    return false;
+  }
+}
+
 export function parseSmokeCompanies(rawValue) {
   const raw = String(rawValue ?? '').trim();
   if (!raw) return [...DEFAULT_SMOKE_COMPANIES];
@@ -45,8 +106,7 @@ export function buildSmokePlaywrightUseOptions(config) {
   const isRemote = config.mode === 'remote';
   return {
     baseURL: isRemote ? config.baseUrl : `http://127.0.0.1:${config.port}`,
-    ...(isRemote && config.bypassSecret ? {extraHTTPHeaders: {'x-vercel-protection-bypass': config.bypassSecret}} : {}),
-    screenshot: 'only-on-failure',
+    screenshot: isRemote ? 'off' : 'only-on-failure',
     trace: isRemote ? 'off' : 'retain-on-failure',
     video: isRemote ? 'off' : 'retain-on-failure',
   };

@@ -1,9 +1,12 @@
 import {describe, expect, it} from 'vitest';
 import {
   buildSmokePlaywrightUseOptions,
+  classifySmokeApiRequest,
   DEFAULT_SMOKE_COMPANIES,
+  isAllowedReadOnlyApiRequest,
   parseSmokeCompanies,
   parseSmokeEnv,
+  shouldAttachBypassHeader,
   validateSmokeConfig,
 } from './smoke-post-deploy.mjs';
 
@@ -80,10 +83,35 @@ describe('smoke-post-deploy config', () => {
     expect(validateSmokeConfig(config)).toEqual([]);
     expect(buildSmokePlaywrightUseOptions(config)).toEqual({
       baseURL: 'https://erp.example.vercel.app',
-      extraHTTPHeaders: {'x-vercel-protection-bypass': 'bypass-token'},
-      screenshot: 'only-on-failure',
+      screenshot: 'off',
       trace: 'off',
       video: 'off',
     });
+  });
+
+  it('envia x-vercel-protection-bypass somente para a mesma origem de SMOKE_BASE_URL', () => {
+    const base = 'https://erp.example.vercel.app';
+    expect(shouldAttachBypassHeader('https://erp.example.vercel.app/api/data', base, 'segredo')).toBe(true);
+    expect(shouldAttachBypassHeader('https://cdn.terceiro.test/script.js', base, 'segredo')).toBe(false);
+    expect(shouldAttachBypassHeader('https://erp.example.vercel.app/api/data', base, '')).toBe(false);
+    expect(shouldAttachBypassHeader('url-invalida', base, 'segredo')).toBe(false);
+  });
+
+  it('aplica allowlist somente-leitura para requisições /api/**', () => {
+    expect(isAllowedReadOnlyApiRequest({method: 'GET', pathname: '/api/ponto'})).toBe(true);
+    expect(isAllowedReadOnlyApiRequest({method: 'HEAD', pathname: '/api/data'})).toBe(true);
+    expect(isAllowedReadOnlyApiRequest({method: 'POST', pathname: '/api/data', body: {action: 'load'}})).toBe(true);
+    expect(isAllowedReadOnlyApiRequest({method: 'POST', pathname: '/api/data', body: {action: 'financial-company-dre-report'}})).toBe(true);
+    expect(isAllowedReadOnlyApiRequest({method: 'POST', pathname: '/api/data', body: {action: 'financial-annual-dre-report'}})).toBe(true);
+    expect(isAllowedReadOnlyApiRequest({method: 'POST', pathname: '/api/data', body: {action: 'financial-work-cost-evidence'}})).toBe(true);
+    expect(isAllowedReadOnlyApiRequest({method: 'POST', pathname: '/api/references', body: {action: 'list'}})).toBe(true);
+    expect(classifySmokeApiRequest({method: 'POST', pathname: '/api/presence', body: {action: 'heartbeat'}})).toBe('ignore-background');
+    expect(classifySmokeApiRequest({method: 'POST', pathname: '/api/ai-agent', body: {action: 'daily-brief'}})).toBe('ignore-background');
+    expect(classifySmokeApiRequest({method: 'POST', pathname: '/api/ai-agent', body: {action: 'mutate'}})).toBe('block');
+    expect(isAllowedReadOnlyApiRequest({method: 'POST', pathname: '/api/data', body: {action: 'save'}})).toBe(false);
+    expect(isAllowedReadOnlyApiRequest({method: 'POST', pathname: '/api/data', body: {action: 'operational-command'}})).toBe(false);
+    expect(isAllowedReadOnlyApiRequest({method: 'POST', pathname: '/api/data', body: {action: 'acao-desconhecida'}})).toBe(false);
+    expect(isAllowedReadOnlyApiRequest({method: 'POST', pathname: '/api/upload', body: {action: 'upload'}})).toBe(false);
+    expect(isAllowedReadOnlyApiRequest({method: 'DELETE', pathname: '/api/files'})).toBe(false);
   });
 });
