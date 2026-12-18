@@ -1,4 +1,5 @@
 import {handleMovementDocumentFile} from '../server/reconciliation-document-files.js';
+import { findLinkedOperator } from "../server/auth-user-match.js";
 import { authorizeFinancialCommand, authorizeOperationalCommand } from "../server/command-role-policy.js";
 import { resolveOperatorProfile } from "../server/operator-profile.js";
 import {assertCompanyReady, COMPANIES, currentCompany, isolationEnabled, runWithCompany, withCompanyContext} from '../server/company-context.js';
@@ -1026,12 +1027,7 @@ const conferirPin = (payload, userId, pin) => {
   return {usuario:verification.ok?u:null,upgradeHash:verification.needsUpgrade?hashAppPin(pin):""};
 };
 
-const encontrarUsuarioAuth = (payload, authUser) => {
-  if (!authUser) return null;
-  const email = String(authUser.email || "").trim().toLowerCase();
-  return (payload?.usuarios || []).find(u => u.active !== false &&
-    (u.authUserId === authUser.id || (email && String(u.email || "").trim().toLowerCase() === email))) || null;
-};
+const encontrarUsuarioAuth = (payload, authUser) => findLinkedOperator(payload?.usuarios, authUser);
 
 const igual = (a,b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -1412,8 +1408,13 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
       let authId=alvo.authUserId||"";
       if(authId){
         const {error}=await authDb.auth.admin.updateUserById(authId,{email,password,email_confirm:true,user_metadata:{arcdUserId:alvo.id,nome:alvo.nome}});
-        if(error)return res.status(400).json({error:error.message});
-      }else{
+        // Conta do Supabase apagada (e talvez recriada com o mesmo e-mail): o
+        // vínculo gravado ficou órfão. Como o login não usa mais o e-mail para
+        // operador já vinculado, a reativação localiza ou cria a conta de novo.
+        if(error&&!(error.status===404||/not.?found/i.test(error.message||"")))return res.status(400).json({error:error.message});
+        if(error)authId="";
+      }
+      if(!authId){
         // A conta pode ter sido criada antes da implantação do vínculo
         // authUserId (ou diretamente no painel do Supabase). Nesse caso não
         // tentamos cadastrar o mesmo e-mail novamente: localizamos a conta,
