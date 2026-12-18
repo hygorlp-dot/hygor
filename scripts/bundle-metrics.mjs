@@ -44,7 +44,14 @@ console.table(rows.map(item => ({
 console.log(`Total JS/CSS gzip: ${(totals.gzipBytes / 1024).toFixed(2)} kB`);
 console.table(mediaRows.map(item => ({arquivo: item.name, "kB mídia": (item.bytes / 1024).toFixed(2)})));
 console.log(`Total mídia estática: ${(mediaTotals.bytes / 1024).toFixed(2)} kB`);
-if (budget.violations.length) {
+// Prévias da Vercel (VERCEL_ENV=preview) são compiladas com sourcemaps "hidden"
+// (vite.config.mjs), o que muda o código gerado e soma cerca de 2 KiB gzip ao
+// total. O orçamento vale para o artefato publicado em produção, que sai sem
+// mapas, como no CI do GitHub. Na prévia, o excesso é apenas informado.
+const previewWithSourcemaps = Boolean(process.env.VERCEL_ENV) && process.env.VERCEL_ENV !== "production";
+if (budget.violations.length && previewWithSourcemaps) {
+  console.warn(`Orçamento de bundle excedido na prévia (${process.env.VERCEL_ENV}, com sourcemaps); só informativo. O CI e a produção medem sem mapas:\n- ${budget.violations.join("\n- ")}`);
+} else if (budget.violations.length) {
   console.error(`Orçamento de bundle reprovado:\n- ${budget.violations.join("\n- ")}`);
   process.exitCode = 1;
 }
