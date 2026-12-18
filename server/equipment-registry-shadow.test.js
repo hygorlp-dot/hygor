@@ -51,7 +51,7 @@ describe("equipment registry shadow", () => {
     const snapshot=buildEquipmentRegistrySnapshot(legacy());
     expect(snapshot.schemaVersion).toBe(EQUIPMENT_REGISTRY_SCHEMA_VERSION);
     expect(snapshot.counts).toEqual({
-      equipment:2, owners:1, allocations:2, maintenanceEvents:1,
+      equipment:2, owners:1, allocations:2, maintenanceEvents:1, externalSites:0,
     });
     expect(snapshot.equipment[1].active).toBe(false);
     expect(snapshot.allocations[0].active).toBe(true);
