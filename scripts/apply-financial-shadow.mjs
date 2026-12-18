@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import {AUTH_RATE_LIMIT_MIGRATIONS} from "../server/auth-rate-limit-migrations.js";
 import postgres from "postgres";
 import { createClient } from "@supabase/supabase-js";
 import { repairLockedReconciliation } from "../server/reconciliation-repair.js";
@@ -35,11 +36,13 @@ for(const migration of [
   "../migrations/008_skip_dre_snapshot_sync_on_write.up.sql",
   "../migrations/20261023154632_dre_cash_allocations.up.sql",
   "../migrations/022_closed_period_legacy_source_guard.up.sql",
-  "../migrations/20260726_auth_rate_limit.sql",
-  "../migrations/20260727_auth_rate_limit_success.sql",
 ]){
   await sql.unsafe(fs.readFileSync(new URL(migration,import.meta.url),"utf8"));
 }
+// Numa só transação: se a 032 falhar, as funções não ficam com search_path=public.
+await sql.begin(async tx=>{
+  for(const nome of AUTH_RATE_LIMIT_MIGRATIONS)await tx.unsafe(fs.readFileSync(new URL(`../migrations/${nome}`,import.meta.url),"utf8"));
+});
 const loaded=await sql.begin(async tx=>{
   const [row]=await tx`select value from company_app_data where company_id=${company} and key=${key} for update`;
   if(!row?.value)return null;

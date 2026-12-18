@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { AUTH_RATE_LIMIT_MIGRATIONS } from "../../server/auth-rate-limit-migrations.js";
 
 describe("SEC-002 — limite de tentativas compartilhado", () => {
   const sql=fs.readFileSync(path.join(process.cwd(),"migrations","20260726_auth_rate_limit.sql"),"utf8");
@@ -8,7 +9,6 @@ describe("SEC-002 — limite de tentativas compartilhado", () => {
   const api=fs.readFileSync(path.join(process.cwd(),"api","data.js"),"utf8");
   const auxiliaryAuth=fs.readFileSync(path.join(process.cwd(),"server","app-auth.js"),"utf8");
   const security=fs.readFileSync(path.join(process.cwd(),"server","app-auth-security.js"),"utf8");
-  const productionMigration=fs.readFileSync(path.join(process.cwd(),"scripts","apply-financial-shadow.mjs"),"utf8");
 
   it("persiste somente um hash do sujeito e aplica bloqueio atômico",()=>{
     expect(sql).toContain("subject_hash text not null");
@@ -45,9 +45,9 @@ describe("SEC-002 — limite de tentativas compartilhado", () => {
     expect(security).toContain("crypto.scryptSync");
   });
 
-  it("aplica as RPCs idempotentes no gate de produção",()=>{
-    expect(productionMigration).toContain("../migrations/20260726_auth_rate_limit.sql");
-    expect(productionMigration).toContain("../migrations/20260727_auth_rate_limit_success.sql");
+  it("o gate de produção reaplica as RPCs e depois fixa o search_path",()=>{
+    // A sequência é executada de verdade em server/auth-rate-limit-search-path.pglite.test.js.
+    expect(AUTH_RATE_LIMIT_MIGRATIONS).toEqual(["20260726_auth_rate_limit.sql","20260727_auth_rate_limit_success.sql","032_auth_rate_limit_search_path.up.sql"]);
   });
 
   it("migra PIN legado e cria novos PINs somente no servidor",()=>{
