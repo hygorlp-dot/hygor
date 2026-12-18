@@ -171,15 +171,20 @@ export const BUNDLE_BUDGETS = Object.freeze({
   ],
 });
 
-export function evaluateBundleBudgets({ totals, assets, media = [] }) {
+// Prévia da Vercel compila com sourcemaps "hidden" (vite.config.mjs) e mede
+// cerca de 2 KiB gzip a mais; a folga cobre só isso. Produção e CI: folga zero.
+export const PREVIEW_SLACK = Object.freeze({ totalGzipBytes: 4 * 1024, chunkGzipBytes: 1024 });
+
+export function evaluateBundleBudgets({ totals, assets, media = [] }, folga = { totalGzipBytes: 0, chunkGzipBytes: 0 }) {
   const violations = [];
-  if (totals.gzipBytes > BUNDLE_BUDGETS.totalGzipBytes) {
-    violations.push(`Total JS/CSS gzip ${totals.gzipBytes} excede ${BUNDLE_BUDGETS.totalGzipBytes}.`);
+  const maxTotal = BUNDLE_BUDGETS.totalGzipBytes + folga.totalGzipBytes;
+  if (totals.gzipBytes > maxTotal) {
+    violations.push(`Total JS/CSS gzip ${totals.gzipBytes} excede ${maxTotal}.`);
   }
 
   for (const asset of assets.filter(item => item.name.endsWith(".js"))) {
     const budget = BUNDLE_BUDGETS.chunks.find(item => item.pattern.test(asset.name));
-    const maxGzipBytes = budget?.maxGzipBytes ?? BUNDLE_BUDGETS.genericJavaScriptGzipBytes;
+    const maxGzipBytes = (budget?.maxGzipBytes ?? BUNDLE_BUDGETS.genericJavaScriptGzipBytes) + folga.chunkGzipBytes;
     if (asset.gzipBytes > maxGzipBytes) {
       violations.push(`${asset.name} (${asset.gzipBytes}) excede o orçamento de ${maxGzipBytes} bytes gzip.`);
     }
