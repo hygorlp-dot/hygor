@@ -1,6 +1,50 @@
 import {describe,expect,it} from "vitest";
 import {buildDreProjectionRows,buildRequestedDreProjectionRows} from "./dre-projection.js";
 
+// Mesmo cenário e valores de src/domains/dre/calculations.test.js:
+// MRC só inclui receita e repasse calculados de contratos de locação a partir
+// de 11/2026; manutenção e recebimentos registrados permanecem em outubro, e a
+// ARCD (origem) continua enxergando o mês inteiro.
+describe("buildRequestedDreProjectionRows — corte de novembro das locações da MRC", () => {
+  it("separa a locação calculada da MRC no corte de novembro sem mover manutenção nem caixa", () => {
+    const transfer = {status: "active", role: "destination", sourceCompanyId: "arcd", destinationCompanyId: "mrc"};
+    const data = {
+      obras: [],
+      rentalCompanyTransfer: transfer,
+      equipamentos: [
+        {id: "fleet", nome: "Equipamento", tarifas: {dia: 100}},
+        {id: "third", nome: "Equipamento terceiro", proprietarioId: "owner-1", tarifas: {dia: 80}},
+      ],
+      locacoesEquip: [
+        {id: "spanning", equipamentoId: "fleet", inicio: "2026-10-31", fim: "2026-11-01", quantidade: 1, status: "ativa", descontoPct: 10},
+        {id: "third-spanning", equipamentoId: "third", inicio: "2026-10-31", fim: "2026-11-01", quantidade: 1, status: "ativa"},
+      ],
+      manutencoesEquip: [{id: "maintenance", equipamentoId: "fleet", data: "2026-10-31", custo: 30}],
+      payments: [{id: "registered", date: "2026-10-31", competencia: "2026-10", amount: 50, categoria: "receita_locacoes", efeitoDRE: "vinculado"}],
+    };
+    const requests = [9, 10].map(month => ({year: 2026, month, scope: "empresa"}));
+    const [october, november] = buildRequestedDreProjectionRows(data, requests).map(row => row.payload);
+    expect(october).toMatchObject({
+      equipReceita: 0, equipReceitaBruta: 0, equipDescontos: 0,
+      equipRepasseTerceiros: 0, equipManutencao: 30, equipCustoEmpresa: 30,
+      equipLucro: -30, faturamento: 0, totalCustos: 30, recebido: 50, lucroBruto: -30,
+    });
+    expect(november).toMatchObject({
+      equipReceita: 170, equipReceitaBruta: 180, equipDescontos: 10,
+      equipRepasseTerceiros: 80, equipManutencao: 0, equipCustoEmpresa: 80,
+      equipLucro: 90, faturamento: 170, totalCustos: 80, recebido: 0, lucroBruto: 90,
+    });
+    const [arcdOctober] = buildRequestedDreProjectionRows({...data, rentalCompanyTransfer: {...transfer, role: "source"}}, requests);
+    expect(arcdOctober.payload).toMatchObject({
+      equipReceita: 170, equipReceitaBruta: 180, equipDescontos: 10,
+      equipRepasseTerceiros: 80, equipManutencao: 30, equipCustoEmpresa: 110,
+      equipLucro: 60, faturamento: 170, totalCustos: 110, recebido: 50, lucroBruto: 60,
+    });
+    const [companyOctober] = buildRequestedDreProjectionRows(data, [{year: 2026, month: 9, scope: "company_dre"}]);
+    expect(companyOctober.payload).toMatchObject({manutencaoLocacoes: 30, entradasCaixa: 50});
+  });
+});
+
 // Regressão: `yearsInData` usava uma regex com barra invertida duplicada
 // (`/^(20\\d{2})-\\d{2}/`), que nunca casa com uma data real. Isso fazia a
 // materialização integral do DRE (usada na sincronização/homologação da
