@@ -628,4 +628,83 @@ describe("comandos transacionais de equipamentos",()=>{
     expect(maintenance).toMatchObject({ok:false});
     expect(maintenance.reason).toMatch(/1 locada.*1 reservada.*1 livre.*2 solicitada/);
   });
+
+  it("permite cobrança, medição, fatura e revisão de desconto em locação de obra de cliente com obraId vazio",()=>{
+    const site="rental-site:arcd:rx7uzocuy5dj";
+    const otherSite="rental-site:arcd:1g4dehgq";
+    const rental={
+      id:"loc-cli-1",equipamentoId:"eq-1",obraId:"",rentalSiteReferences:{obraId:site},
+      status:"ativa",quantidade:1,version:1,
+      commercialSnapshot:{regraTarifaria:"calendar_day",tarifas:{dia:100},descontoPct:0},
+    };
+    const initial={
+      ...base(),
+      rentalClientSites:[{id:site,sourceCompanyId:"arcd",sourceProjectId:"rx7uzocuy5dj",label:"P1-08"}],
+      equipamentos:[equipment()],
+      locacoesEquip:[rental],
+    };
+
+    const wrongCharge=applyOperationalCommand(initial,command(
+      OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_CHARGE_ITEM_SAVED,"cli-charge-wrong-0001",{chargeItem:{
+        id:"charge-wrong",rentalId:"loc-cli-1",workId:otherSite,type:"freight",description:"Frete",
+        quantityMilli:1000,unit:"un",unitPriceCents:5000,discountAmountCents:0,taxAmountCents:0,competence:"2026-11",
+      }},0,
+    ));
+    expect(wrongCharge.ok).toBe(false);
+    expect(wrongCharge.reason).toMatch(/mesma da locação/);
+
+    const charge=applyOperationalCommand(initial,command(
+      OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_CHARGE_ITEM_SAVED,"cli-charge-ok-0001",{chargeItem:{
+        id:"charge-cli-1",rentalId:"loc-cli-1",workId:site,type:"freight",description:"Frete de entrega",
+        quantityMilli:1000,unit:"un",unitPriceCents:5000,discountAmountCents:0,taxAmountCents:0,competence:"2026-11",
+      }},0,
+    ));
+    expect(charge.ok).toBe(true);
+    expect(charge.data.rentalChargeItems[0]).toMatchObject({id:"charge-cli-1",workId:site,netAmountCents:5000});
+
+    const measured=applyOperationalCommand(charge.data,command(
+      OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_CHARGE_MEASURED,"cli-measure-ok-0001",
+      {rentalId:"loc-cli-1",competence:"2026-11",utilizationStart:"2026-11-01",utilizationEnd:"2026-11-02"},1,
+    ));
+    expect(measured.ok).toBe(true);
+    const measuredLine=measured.data.rentalChargeItems.find(item=>item.id==="charge:rental:loc-cli-1:2026-11");
+    expect(measuredLine).toMatchObject({workId:site,status:"measured",netAmountCents:20000});
+
+    const wrongInvoice=applyOperationalCommand(measured.data,command(
+      OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_ISSUED,"cli-invoice-wrong-0001",{invoice:{
+        id:"inv-cli-wrong",rentalId:"loc-cli-1",workId:otherSite,competence:"2026-11",number:"FAT-202611-999",
+        issueDate:"2026-11-30",dueDate:"2026-12-10",chargeItemIds:["charge-cli-1"],
+      }},0,
+    ));
+    expect(wrongInvoice.ok).toBe(false);
+
+    const invoiced=applyOperationalCommand(measured.data,command(
+      OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_ISSUED,"cli-invoice-ok-0001",{invoice:{
+        id:"inv-cli-1",rentalId:"loc-cli-1",workId:site,competence:"2026-11",number:"FAT-202611-001",
+        issueDate:"2026-11-30",dueDate:"2026-12-10",chargeItemIds:["charge-cli-1",measuredLine.id],
+      }},0,
+    ));
+    expect(invoiced.ok).toBe(true);
+    expect(invoiced.data.rentalInvoices[0]).toMatchObject({id:"inv-cli-1",workId:site,netAmountCents:25000,status:"issued"});
+
+    const revised=applyOperationalCommand(invoiced.data,command(
+      OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_DISCOUNT_REVISED,"cli-discount-ok-0001",
+      {invoiceId:"inv-cli-1",discountCents:2000,reason:"Desconto comercial aprovado"},1,
+    ));
+    expect(revised.ok).toBe(true);
+    expect(revised.data.rentalInvoices[0].discountRevisions.at(-1)).toMatchObject({discountCents:2000,netCents:23000});
+
+    const transferredInvoice={
+      id:"inv-cli-transferred",rentalId:"loc-cli-1",workId:"",rentalSiteReferences:{workId:site},
+      number:"FAT-202611-002",competence:"2026-11",status:"issued",
+      grossAmountCents:20000,discountAmountCents:1000,netAmountCents:19000,openAmountCents:19000,receivedAmountCents:0,version:1,
+    };
+    const revisedTransferred=applyOperationalCommand(
+      {...initial,rentalInvoices:[transferredInvoice]},
+      command(OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_DISCOUNT_REVISED,"cli-discount-transferred-0001",
+        {invoiceId:"inv-cli-transferred",discountCents:0,reason:"Ajuste em fatura transferida"},1),
+    );
+    expect(revisedTransferred.ok).toBe(true);
+    expect(revisedTransferred.data.rentalInvoices[0].discountRevisions.at(-1)).toMatchObject({discountCents:0,netCents:20000});
+  });
 });

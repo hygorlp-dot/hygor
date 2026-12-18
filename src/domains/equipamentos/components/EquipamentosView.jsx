@@ -50,7 +50,7 @@ import { navigateRentalCalendar } from "../rental-calendar-navigation.js";
 import { rentalCalendarRow } from "../rental-calendar.js";
 import RentalOperationsPanel from "./RentalOperationsPanel";
 import RentalDiscountRevisionDialog from "./RentalDiscountRevisionDialog.jsx";
-import { rentalInvoiceOpenCents } from "../rental-invoices.js";
+import { rentalInvoiceOpenCents, rentalWorkId } from "../rental-invoices.js";
 import { RecordAction } from "../../../design-system/primitives/RecordAction.jsx";
 
 const formatCalendarPercent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 0 });
@@ -663,7 +663,7 @@ export default function Equipamentos({ data, update, showToast, currentUser, dis
     const eligible=(data.rentalChargeItems||[]).filter(item=>item.rentalId===rental.id&&["open","measured"].includes(item.status));
     if(!eligible.length){showToast("Não existem linhas abertas ou medidas para faturar.","error");return;}
     const competence=eligible[0].competence,items=eligible.filter(item=>item.competence===competence),issueDate=today(),due=new Date(`${issueDate}T00:00:00Z`);due.setUTCDate(due.getUTCDate()+10);
-    setRentalInvoiceModal({rentalId:rental.id,workId:rental.obraId,competence,number:`FAT-${competence.replace("-","")}-${String((data.rentalInvoices||[]).length+1).padStart(3,"0")}`,
+    setRentalInvoiceModal({rentalId:rental.id,workId:rentalWorkId(rental),competence,number:`FAT-${competence.replace("-","")}-${String((data.rentalInvoices||[]).length+1).padStart(3,"0")}`,
       issueDate,dueDate:due.toISOString().slice(0,10),chargeItemIds:items.map(item=>item.id)});
   };
   const salvarFaturaLocacao=async form=>{
@@ -686,7 +686,7 @@ export default function Equipamentos({ data, update, showToast, currentUser, dis
   // por sinal do valor, sem excluir por status: a validação de reuso já
   // é feita pelo próprio comando) ao saldo em aberto de uma fatura.
   const prepararRecebimentoFatura=invoice=>{
-    setRentalReceiptModal({invoiceId:invoice.id,rentalId:invoice.rentalId,workId:invoice.workId,
+    setRentalReceiptModal({invoiceId:invoice.id,rentalId:invoice.rentalId,workId:rentalWorkId(invoice),
       transactionId:"",amount:(rentalInvoiceOpenCents(invoice)/100).toFixed(2).replace(".",","),
       paymentDate:today(),notes:""});
   };
@@ -717,7 +717,7 @@ export default function Equipamentos({ data, update, showToast, currentUser, dis
     const l=row.rental;
     const [kind]=String(action.id).split(":");
     if(kind==="medir")return prepararMedicaoLocacao(l);
-    if(kind==="cobranca")return setRentalChargeModal({rentalId:l.id,workId:l.obraId,type:"freight",description:"",quantity:"1",unit:"un",unitPrice:"",discountAmount:"0",taxAmount:"0",competence:competence||ym});
+    if(kind==="cobranca")return setRentalChargeModal({rentalId:l.id,workId:rentalWorkId(l),type:"freight",description:"",quantity:"1",unit:"un",unitPrice:"",discountAmount:"0",taxAmount:"0",competence:competence||ym});
     if(kind==="faturar")return prepararFaturaLocacao(l);
     if(kind==="revisar_desconto"){
       const invoice=row.invoices.find(item=>item.id===action.invoiceId);

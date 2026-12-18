@@ -72,6 +72,18 @@ describe("ações da linha e permissões", () => {
   it("registro legado (sem ciclo de vida) em aberto pode ser encerrado", () => {
     expect(labels(rowOf("L7"), admin)).toContain("Encerrar");
   });
+
+  it("oferece revisão de desconto em locação de obra de cliente com obraId vazio e rentalSiteReferences", () => {
+    const site = "rental-site:arcd:rx7uzocuy5dj";
+    const data = buildRentalData();
+    data.rentalClientSites = [{ id: site, sourceCompanyId: "arcd", sourceProjectId: "rx7uzocuy5dj", label: "P1-08" }];
+    data.locacoesEquip[0] = { ...data.locacoesEquip[0], obraId: "", rentalSiteReferences: { obraId: site } };
+    data.rentalInvoices = [
+      ...(data.rentalInvoices || []),
+      { id: "inv-cli", rentalId: "L1", workId: "", rentalSiteReferences: { workId: site }, number: "FAT-CLI-001", status: "issued", netAmountCents: 10000, openAmountCents: 10000 },
+    ];
+    expect(labels(rowOf("L1", data), financeiro)).toContain("Revisar desconto · FAT-CLI-001");
+  });
 });
 
 describe("linha do tempo do detalhe", () => {
