@@ -15,10 +15,13 @@ import {D4_ACTION,isD4Restricted} from '../../administracao/d4-action-restrictio
 import {sumOrder} from '../../financeiro/ledger.js';
 import {paymentBankDebitAvailable} from '../../financeiro/payable-payment-commands.js';
 import {OPERATIONAL_COMMAND} from '../../sync/operational-commands.js';
+import {quantidadeDigitada} from '../quantidade-digitada.js';
 import {FilePicker} from '../../../design-system/patterns/FilePicker.jsx';
 import {PROOF_ACCEPT,PROOF_TOO_LARGE,proofFits,uploadPaymentProof} from '../../../features/financeiro/payment-proof-upload.js';
 
+// Dinheiro segue a máscara dos campos (até 2 casas, sem milhar); quantidade aceita milhar.
 const decimal=value=>/^\d+(?:[,.]\d+)?$/.test(value.trim())?Number(value.replace(',','.')):0;
+const lidoComo=texto=>texto.includes('.')&&quantidadeDigitada(texto)>0?'Lido como '+quantidadeDigitada(texto).toLocaleString('pt-BR',{maximumFractionDigits:6}):undefined;
 const line=()=>({key:uid(),materialId:'',quantity:'',price:''});
 const options=(rows,label)=>[{value:'',label:'Selecione…'},...rows.map(row=>({value:row.id,label:label(row)}))];
 const Row=({children})=><div className="mrc-dialog-fields__row">{children}</div>;
@@ -40,7 +43,7 @@ export default function CompletedPurchaseDialog({data,obras,obraId,user,dispatch
  const fiscal=user.role==='admin',paying=form.status!=='pendente',received=form.delivery==='recebido';
  const canPay=!isD4Restricted(user,D4_ACTION.REGISTER_PAYMENT);
  const materials=(data.materiais||[]).filter(m=>m.ativo!==false&&!m.deletedAt);
- const items=form.items.map(i=>({materialId:i.materialId,qtd:decimal(i.quantity),precoUnit:decimal(i.price)}));
+ const items=form.items.map(i=>({materialId:i.materialId,qtd:quantidadeDigitada(i.quantity),precoUnit:decimal(i.price)}));
  const total=sumOrder({itens:items})/100,paid=form.status==='pago'?total:paying?decimal(form.paid):0;
  const canLink=paying&&form.origin==='empresa'&&!user.obraId&&podeAcessarAba(user,'conc');
  const debits=canLink?(data.transacoes||[]).filter(t=>paymentBankDebitAvailable(t)&&t.data===form.paidAt&&-Number(t.valor)===paid):[];
@@ -113,7 +116,7 @@ export default function CompletedPurchaseDialog({data,obras,obraId,user,dispatch
         <Select label={'Material '+(index+1)} required value={item.materialId} onChange={e=>changeItem(item.key,{materialId:e.target.value})}
          options={options(materials,m=>[m.codigo,m.descricao,m.unidade].filter(Boolean).join(' · '))}/>
         <Row>
-         <Input required label={'Quantidade '+(unit?'('+unit+')':'')+' · '+(index+1)} inputMode="decimal" value={item.quantity}
+         <Input required label={'Quantidade '+(unit?'('+unit+')':'')+' · '+(index+1)} inputMode="decimal" value={item.quantity} description={lidoComo(item.quantity)}
           onChange={e=>changeItem(item.key,{quantity:e.target.value})}/>
          <Input label={'Preço unitário (R$) · '+(index+1)} {...currency} value={item.price} onChange={e=>changeItem(item.key,{price:e.target.value})}/>
         </Row>

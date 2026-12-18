@@ -127,4 +127,24 @@ describe("CompletedPurchaseDialog", () => {
     expect(dispatch).not.toHaveBeenCalled();
     expect(document.querySelector("[role=alert]").textContent).toContain("O caixa desta obra não está ativado");
   });
+
+  it("lê 1.000 como mil unidades no pedido, não como uma", async () => {
+    const dispatch = vi.fn(async () => ({ ok: true }));
+    montar(dispatch);
+    mudar("Obra da compra", "o-sem");
+    mudar("Fornecedor", "f-1");
+    mudar("Data da compra", "2026-12-01");
+    mudar("Material 1", "m-1");
+    mudar("Quantidade", "1.000");
+    expect(document.body.textContent).toContain("Lido como 1.000");
+    mudar("Preço unitário", "2");
+    mudar("Número da nota", "124");
+    mudar("Data de emissão", "2026-12-01");
+    mudar("Valor da nota", "2000");
+    await confirmar();
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    const comando = await dispatch.mock.calls[0][0]({});
+    expect(comando.payload.itens).toEqual([{ materialId: "m-1", qtd: 1000, precoUnit: 2 }]);
+    expect(comando.payload.nota.valor).toBe(2000);
+  });
 });

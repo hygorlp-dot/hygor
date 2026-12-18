@@ -5,6 +5,8 @@ import { decodeAppData } from "../server/data-codec.js";
 import { DOMAIN_ROW, mergeDomainRows } from "../server/domain-row-routing.js";
 import {
   buildEquipmentRegistrySnapshot,
+  externalSitesSyncBlocker,
+  EQUIPMENT_REGISTRY_MIGRATIONS,
   compareEquipmentRegistrySnapshot,
 } from "../server/equipment-registry-shadow.js";
 
@@ -39,10 +41,14 @@ const db=createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROL
 });
 
 try {
-  await sql.unsafe(fs.readFileSync(
-    new URL("../migrations/009_create_equipment_registry_projection.up.sql", import.meta.url),
-    "utf8",
-  ));
+  // 009 + 030 numa só transação: a função nunca fica na versão antiga entre
+  // as duas, e o lock_timeout evita que o ALTER enfileire leituras atrás dele.
+  await sql.begin(async tx => {
+    await tx`set local lock_timeout='5s'`;
+    for (const nome of EQUIPMENT_REGISTRY_MIGRATIONS) {
+      await tx.unsafe(fs.readFileSync(new URL(`../migrations/${nome}`, import.meta.url), "utf8"));
+    }
+  });
   const [{ data:row, error:loadError }, { data:equipamentosRow, error:equipamentosError }]=await Promise.all([
     db.from("company_app_data").select("value")
       .eq("company_id", company).eq("key", key).maybeSingle(),
@@ -60,6 +66,20 @@ try {
       ? mergeDomainRows(corePayload, { [DOMAIN_ROW.EQUIPAMENTOS]: decodeAppData(equipamentosRow.value) })
       : corePayload;
     const snapshot=buildEquipmentRegistrySnapshot(legacy);
+    // O snapshot desta versão não monta locais externos: sincronizar agora
+    // arquivaria ou recusaria as alocações da MRC em obras de clientes.
+    const [{ externas }]=await sql`
+      select (select count(*) from public.core_equipment_allocations
+               where company_id=${company} and external_site_id is not null and archived_at is null)
+           + (select count(*) from public.core_equipment_maintenance_events
+               where company_id=${company} and external_site_id is not null and archived_at is null) as externas
+    `;
+    const bloqueio=externalSitesSyncBlocker(externas, snapshot);
+    // Pula só a sincronização: as migrations já foram aplicadas e os passos
+    // seguintes do prebuild (inclusive a 019) continuam rodando.
+    if (bloqueio) {
+      process.stdout.write(`${bloqueio}\n`);
+    } else {
     const [syncRow]=await sql`
       select public.equipment_registry_sync_legacy(
         ${company}, ${actor}, ${sql.json(snapshot)}
@@ -93,6 +113,7 @@ try {
       `CORE-002: ${Object.entries(syncRow.result || {}).filter(([key]) => key !== "schemaVersion")
         .map(([key, value]) => `${key}=${value}`).join(", ")}; 0 divergências.\n`,
     );
+    }
   }
 } finally {
   await sql.end({ timeout:2 });

@@ -53,6 +53,9 @@
 .arcd-data-table__pagination { display: flex; align-items: center; justify-content: flex-end; gap: var(--arcd-space-2); padding: var(--arcd-space-3); }
 .arcd-data-table__page { color: var(--arcd-text-secondary); font-size: var(--arcd-font-size-xs); }
 .arcd-record-cards { display: grid; gap: var(--arcd-space-3); padding: var(--arcd-space-3); }
+.arcd-record-cards--rows { gap: 0; padding-block: 0; }
+.arcd-record-cards--rows > .arcd-mobile-record-card { border-width: 0 0 var(--arcd-border-width); border-radius: 0; background: transparent; padding-inline: 0; }
+.arcd-record-cards--rows > .arcd-mobile-record-card:last-child { border-bottom-width: 0; }
 .arcd-record-card { border: var(--arcd-border-width) solid var(--arcd-border-default); border-radius: var(--arcd-radius-md); padding: var(--arcd-space-3); }
 .arcd-record-card__field { display: grid; grid-template-columns: minmax(6rem, .75fr) 1fr; gap: var(--arcd-space-3); padding: var(--arcd-space-1) 0; }
 .arcd-record-card__label { color: var(--arcd-text-secondary); font-size: var(--arcd-font-size-xs); font-weight: var(--arcd-font-weight-semibold); }

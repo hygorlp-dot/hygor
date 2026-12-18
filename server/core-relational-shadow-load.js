@@ -4,6 +4,7 @@
 // Roda no servidor, com o cliente de serviço que a API já tem: o administrador
 // aciona pela Central do administrador, sem lidar com credenciais.
 // Só grava nas tabelas em sombra; nada no app lê delas (o blob continua oficial).
+import { randomUUID } from "node:crypto";
 import { decodeAppData } from "./data-codec.js";
 import { assembleWorkCashEntries, compareWorkCashRows, coreWorkCashApplyArgs } from "./work-cash-relational.js";
 import { assembleSupplierInvoices, coreSupplierInvoicesApplyArgs } from "./supplier-invoices-relational.js";
@@ -75,15 +76,21 @@ export async function loadRelationalShadow({ db, companyId }) {
 }
 
 export async function handleRelationalShadowLoad({ usuario, res, db, companyId }) {
-  if (usuario?.role !== "admin") {
-    return res.status(403).json({ error: "Apenas administradores copiam caixa e notas para as tabelas novas." });
+  // A carga lê e grava a empresa inteira: administrador preso a uma obra não a dispara.
+  if (usuario?.role !== "admin" || usuario?.obraId) {
+    return res.status(403).json({ error: "Apenas administradores da empresa inteira copiam caixa e notas para as tabelas novas." });
   }
   try {
     const report = await loadRelationalShadow({ db, companyId });
     return res.status(report.ok ? 200 : 409).json(report);
   } catch (err) {
-    // Id ausente ou repetido no blob: recusado antes de gravar. Falha no meio
-    // (rede, migration ausente) só pode deixar a sombra incompleta; a próxima carga completa corrige.
-    return res.status(422).json({ ok: false, companyId, error: err?.message || String(err) });
+    // Id ausente ou repetido no blob: recusado antes de gravar, com a mensagem
+    // do próprio validador. Erro do banco (rede, migration ausente, constraint)
+    // e erro nativo (JSON, gzip, TypeError) trazem nomes de tabela, coluna ou
+    // trechos dos dados: vão só para o registro do servidor.
+    if (err instanceof Error && err.name === "Error" && !err.code) return res.status(422).json({ ok: false, companyId, error: err.message });
+    const ref = randomUUID();
+    console.error(`Carga relacional de ${companyId} falhou no banco (ref ${ref}):`, err?.message || err);
+    return res.status(503).json({ ok: false, companyId, error: `A cópia falhou no banco. A gravação principal não foi afetada. Referência: ${ref}.` });
   }
 }
