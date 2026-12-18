@@ -6,6 +6,7 @@ import {join,resolve,dirname,basename} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {it,expect} from 'vitest';
+import {BUNDLE_BUDGETS,PREVIEW_SLACK,evaluateBundleBudgets} from './bundle-budgets.mjs';
 
 it('reprova a medição de um build interrompido sem JavaScript',()=>{
  const directory=mkdtempSync(join(tmpdir(),'mrc-bundle-'));
@@ -49,8 +50,16 @@ it('reprova o excesso de orçamento no build de produção da Vercel',()=>{
  expect(result.stderr).toContain('Orçamento de bundle reprovado');
 });
 
-it('só informa o excesso na prévia da Vercel, compilada com sourcemaps',()=>{
+it('na prévia da Vercel ainda reprova excesso acima da folga dos sourcemaps',()=>{
  const result=medirComBundleGrande({VERCEL_ENV:'preview'});
- expect(result.status).toBe(0);
- expect(result.stderr).toContain('só informativo');
+ expect(result.status).toBe(1);
+ expect(result.stderr).toContain('prévia preview');
+});
+
+it('a folga da prévia cobre só os ~2 KiB dos sourcemaps, e a produção não tem folga',()=>{
+ const teto=BUNDLE_BUDGETS.totalGzipBytes;
+ const medir=(gzipBytes,folga)=>evaluateBundleBudgets({totals:{gzipBytes,bytes:0},assets:[]},folga).violations;
+ expect(medir(teto+2*1024)).toHaveLength(1);
+ expect(medir(teto+2*1024,PREVIEW_SLACK)).toEqual([]);
+ expect(medir(teto+PREVIEW_SLACK.totalGzipBytes+1,PREVIEW_SLACK)).toHaveLength(1);
 });
