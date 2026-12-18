@@ -3465,7 +3465,7 @@ Tenha a obra, o fornecedor cadastrado, os materiais cadastrados no catálogo, a 
 
 1. Em Compras, abra a aba Pedidos e use Registrar compra já realizada, ao lado de Novo pedido.
 2. Em Compra, escolha Obra da compra e Fornecedor e informe a Data da compra original.
-3. Em Materiais e entrega, escolha cada material e preencha Quantidade e Preço unitário (R$). Use Adicionar material para mais itens. Em Entrega dos materiais, escolha Recebi todos os materiais e informe a Data da entrega; se a entrega foi parcial, deixe A receber e registre depois em Receber.
+3. Em Materiais e entrega, escolha cada material e preencha Quantidade e Preço unitário (R$). Na quantidade, 1.000 é mil e 1,5 é um e meio; quando houver ponto, confira o número em Lido como, abaixo do campo. Use Adicionar material para mais itens. Em Entrega dos materiais, escolha Recebi todos os materiais e informe a Data da entrega; se a entrega foi parcial, deixe A receber e registre depois em Receber.
 4. Em Nota fiscal, preencha Número da nota, Série, Data de emissão, Vencimento e Valor da nota (R$). Use Usar total dos materiais para copiar a soma dos itens; o valor da nota precisa ser igual a essa soma.
 5. Em Pagamento, escolha A pagar, Pago integralmente ou Pago em parte. Se já pagou, informe Data do pagamento, Quem pagou e, no parcial, Valor pago (R$). Quando aparecer Saída do extrato, você pode vincular a saída bancária de mesma data e valor.
 6. Confira Total, Pago e Saldo e use Confirmar compra. Se a confirmação não chegar, use Reenviar registro: o ERP reconhece o mesmo envio e não grava a compra duas vezes.
