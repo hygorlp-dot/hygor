@@ -51,6 +51,7 @@
     "rh:teste:integrado:local": "node scripts/testar-rh-postgres-local.mjs",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "smoke:post-deploy": "node scripts/smoke-post-deploy.mjs",
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit -p tsconfig.quality.json",
     "quality:bundle": "node scripts/bundle-metrics.mjs",
