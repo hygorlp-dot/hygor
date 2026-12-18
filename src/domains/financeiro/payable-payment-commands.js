@@ -16,13 +16,16 @@ import {
 import { isDateInClosedPeriod } from "./workflows.js";
 import { validatePurchasePayment } from "./purchase-payment-validation.js";
 import {pixIds, pixRecords} from "./fiscal-payment-identities.js";
+import {financialDocumentUrl} from "./document-links.js";
 
 export const PAYABLE_PAYMENT_COMMAND=Object.freeze({
   PAYABLE_PAYMENT_RECORDED:"PAGAMENTO_OBRIGACAO_REGISTRADO",
   ORDER_PAYMENT_ALLOCATED:"ADIANTAMENTO_PEDIDO_ALOCADO",
   PURCHASE_PAYMENT_RECLASSIFIED:"PAGAMENTO_COMPRA_RECLASSIFICADO",
   PAYABLE_PAYMENT_REVERSED:"PAGAMENTO_OBRIGACAO_ESTORNADO",
+  PAYABLE_PAYMENT_PROOF_ATTACHED:"COMPROVANTE_PAGAMENTO_ANEXADO",
 });
+export const MAX_PAYMENT_PROOFS=10;
 export const PAYABLE_PAYMENT_COMMAND_TYPES=new Set(Object.values(PAYABLE_PAYMENT_COMMAND));
 
 export const paymentBankDebitAvailable=transaction=>
@@ -72,6 +75,10 @@ const transactionForPayment=(data,payment)=>
 const blockLinkedTransaction=(data,payment)=>
   transactionForPayment(data,payment)?.status==="conciliado"
     ?"Desfaça a conciliação bancária antes de reclassificar ou estornar este pagamento.":"";
+
+// A baixa do pedido que espelha uma baixa de nota leva o comprovante também à nota.
+export const paymentProofTouchesInvoice=(data={},payload={})=>payload.targetType==="nota"||
+  Boolean(paymentBy(targetBy(data,"pedido",payload.targetId),payload.paymentId)?.notaFiscalId);
 
 export const payablePaymentCommandObraId=(data={},command={})=>{
   const payload=command.payload||{};
@@ -420,6 +427,50 @@ const allocateOrderPayment=(data,command,now)=>{
  return {ok:true,data:{...data,notasFiscais:replace(data.notasFiscais,note.id,changedNote),pedidos:replace(data.pedidos,order.id,order)},entityId:id};
 };
 
+// O comprovante pode chegar depois da baixa. Anexar não muda valor, data,
+// origem nem saldo: só acrescenta a evidência ao pagamento e aos seus espelhos
+// (a cópia no pedido ou na nota e a saída do caixa da obra).
+// Aceita o mesmo endereço que o leitor de documentos reconhece: a rota
+// autenticada do OneDrive (devolvida a quem não é administrador) ou https.
+export const paymentProofFrom=(raw,actor,now)=>{
+  const url=financialDocumentUrl(raw?.url)||"";
+  const id=String(raw?.id||"").trim(),nome=String(raw?.nome||"").trim().slice(0,200);
+  const size=Number(raw?.tamanho);
+  if(!url||url.length>2000||/^http:/i.test(url)||!id||id.length>200||!nome)return null;
+  return {id,nome,legenda:String(raw.legenda||nome).trim().slice(0,200),url,
+    path:String(raw.path||"").slice(0,200),
+    tipo:String(raw.tipo||"").slice(0,100),tamanho:Number.isFinite(size)&&size>0?size:0,
+    enviadoEm:now,enviadoPorId:actor.id,enviadoPor:actorName(actor)};
+};
+
+const attachPaymentProof=(data,command,now)=>{
+  const payload=command.payload||{},type=payload.targetType||"pedido";
+  const target=targetBy(data,type,payload.targetId),actor=actorOf(command);
+  const baseError=validateBase({data,command,target,type,actor});
+  if(baseError)return fail(baseError);
+  const payment=paymentBy(target,payload.paymentId);
+  if(!payment||!active(payment))return fail("Pagamento não encontrado ou já estornado.");
+  const proof=paymentProofFrom(payload.document,actor,now);
+  if(!proof)return fail("Envie o arquivo do comprovante antes de anexar.");
+  const current=Array.isArray(payment.comprovantes)?payment.comprovantes:[];
+  if(current.some(item=>String(item?.id||"")===proof.id))return {ok:true,data,entityId:payment.id};
+  if(current.length>=MAX_PAYMENT_PROOFS)return fail(`Cada baixa aceita até ${MAX_PAYMENT_PROOFS} comprovantes.`);
+  const withProof=item=>({...item,comprovantes:[...(Array.isArray(item.comprovantes)?item.comprovantes:[]),proof],
+    version:versionOf(item)+1,updatedAt:now,updatedById:actor.id,updatedBy:actorName(actor)});
+  const touch=(next,kind,record)=>updateTarget(next,kind,record.id,{
+    ...record,pagamentos:replace(record.pagamentos,payment.id,withProof(paymentBy(record,payment.id))),
+    version:versionOf(record)+1,updatedAt:now,updatedById:actor.id,updatedBy:actorName(actor),
+  });
+  let next=touch(updateWorkspace(data,target.obraId,payload.workspace),type,targetBy(data,type,target.id));
+  const mirrorType=type==="nota"?"pedido":"nota";
+  const mirror=targetBy(next,mirrorType,type==="nota"?target.pedidoId:payment.notaFiscalId);
+  if(mirror&&active(mirror)&&String(mirror.obraId)===String(target.obraId)&&paymentBy(mirror,payment.id))next=touch(next,mirrorType,mirror);
+  const cash=cashMovementForPayment(next,payment.id);
+  if(cash)next={...next,caixaObra:replace(next.caixaObra,cash.id,{...cash,
+    documentos:[...(Array.isArray(cash.documentos)?cash.documentos:[]),proof],updatedAt:now})};
+  return {ok:true,data:next,entityId:payment.id};
+};
+
 export const applyPayablePaymentCommand=(data={},command={},now=new Date().toISOString())=>{
   if(!PAYABLE_PAYMENT_COMMAND_TYPES.has(command.type))return null;
   if(command.type===PAYABLE_PAYMENT_COMMAND.ORDER_PAYMENT_ALLOCATED)return allocateOrderPayment(data,command,now);
@@ -428,6 +479,9 @@ export const applyPayablePaymentCommand=(data={},command={},now=new Date().toISO
   }
   if(command.type===PAYABLE_PAYMENT_COMMAND.PURCHASE_PAYMENT_RECLASSIFIED){
     return reclassifyPayment(data,command,now);
+  }
+  if(command.type===PAYABLE_PAYMENT_COMMAND.PAYABLE_PAYMENT_PROOF_ATTACHED){
+    return attachPaymentProof(data,command,now);
   }
   return reversePayment(data,command,now);
 };

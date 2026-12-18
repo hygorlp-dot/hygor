@@ -23,8 +23,7 @@ import {totalPedido,saldoPagamentoPedido,situacaoCaixaObra} from '../../domains/
 import {saldoPagamentoNota,valorPagamentoNota} from '../../domains/financeiro/payables.js';
 import {validatePurchasePayment} from '../../domains/financeiro/purchase-payment-validation.js';
 import {UNALLOCATED_ORDER_PAYMENT} from '../../domains/financeiro/workspace.js';
-import {arquivoComoDataUrl} from '../../legacy/files.js';
-import {enviarArquivoOneDrive} from '../../api.js';
+import {PROOF_ACCEPT,PROOF_TOO_LARGE,proofFits,uploadPaymentProof} from './payment-proof-upload.js';
 import {uid,fmt} from '../../legacy/format.js';
 import './payment-dialog.css';
 const initial=(target,origin)=>({valor:String((target.type==='nota'?saldoPagamentoNota(target.record):saldoPagamentoPedido(target.record)).toFixed(2)),data:paymentBusinessDate(),origem:origin,transacaoId:'',referencia:'',observacao:'',motivoAdiantamento:'',comprovanteFile:null,comprovanteLegenda:''});
@@ -66,7 +65,7 @@ export default function PaymentDialog({data,user,type,id,pageId='fin',dispatch,o
    if(!attempt.current.command&&!origin)throw Error('Selecione a origem real do pagamento.');
    await attemptStore.draft(user.id,type,id,form,{pageId,obraId:record?.obraId,obra:(data.obras||[]).find(w=>w.id===record?.obraId)?.name,label:`Pagamento · ${record?.numero||id}`});
    let docs=[],workspace=null;
-   if(form.comprovanteFile&&!attempt.current.command){const file=form.comprovanteFile;const response=await enviarArquivoOneDrive({dataUrl:await arquivoComoDataUrl(file),obraName:work?.name||'Obra',driveId:work?.oneDriveDriveId,folderId:work?.oneDriveFolderId,folders:work?.oneDriveFolders,category:'financeiro',subfolder:`Pagamentos/${record.numero||id}`,date:form.data,fileName:file.name});if(!response.ok&&!response.url)throw Error(response.error||'Não foi possível salvar o comprovante.');docs=[{id:response.item?.id||uid(),nome:file.name,legenda:form.comprovanteLegenda||file.name,url:response.item?.webUrl||response.url,driveId:response.item?.id?(response.item?.parentReference?.driveId||response.workspace?.driveId):undefined,tipo:file.type,tamanho:file.size}];workspace=response.workspace||null;}
+   if(form.comprovanteFile&&!attempt.current.command){const sent=await uploadPaymentProof({file:form.comprovanteFile,work,folder:record.numero||id,date:form.data,legend:form.comprovanteLegenda});docs=[sent.document];workspace=sent.workspace;}
    attempt.current.context={pageId,obraId:record.obraId,obra:work?.name,label:`Pagamento · ${record.numero||id}`,valor:value};
    const result=await dispatchConfirmedAttempt(attempt.current,dispatch,current=>({type:CMD.PAYABLE_PAYMENT_RECORDED,idempotencyKey:`payment-${uid()}`,expectedVersion:Number((current[type==='nota'?'notasFiscais':'pedidos']||[]).find(r=>String(r.id)===String(id))?.version||0),actorId:user.id,actorName:user.nome,payload:{targetType:type,targetId:id,payment:{id:uid(),valor:value,data:form.data,origem:form.origem,transacaoId:form.origem==='empresa'?form.transacaoId:'',...(pix.id?{e2eId:pix.id}:{}),referencia:form.referencia,observacao:form.observacao,comprovantes:docs},workCashMovementId:form.origem==='caixa_obra'?uid():'',workspace,motivoAdiantamento:form.motivoAdiantamento}}));
    if(!result?.ok&&result?.reason===FUTURE_PAYMENT_DATE_ERROR){setServerDateError(true);return;}
@@ -104,7 +103,7 @@ export default function PaymentDialog({data,user,type,id,pageId='fin',dispatch,o
    description="Copie o identificador de ponta a ponta do comprovante."
    error={attempt.current.command?undefined:pix.error}/>
  <p>{hasEvidence?'O comprovante ou movimento selecionado ficará associado à baixa.':'Sem comprovante ou movimento bancário informado nesta baixa.'}</p>
- <FilePicker buttonLabel="Selecionar comprovante" accept=".pdf,image/jpeg,image/png,image/webp" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;if(file.size>5.5*1024*1024){setMessage('O comprovante deve ter no máximo 5,5 MB.');return;}patch('comprovanteFile',file);}}>{form.comprovanteFile?.name||'PDF ou imagem do comprovante'}</FilePicker>
+ <FilePicker buttonLabel="Selecionar comprovante" accept={PROOF_ACCEPT} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;if(!proofFits(file)){setMessage(PROOF_TOO_LARGE);return;}patch('comprovanteFile',file);}}>{form.comprovanteFile?.name||'PDF ou imagem do comprovante'}</FilePicker>
  {form.comprovanteFile&&<Button variant="outline" onClick={()=>patch('comprovanteFile',null)}>Remover comprovante</Button>}{form.comprovanteFile&&<Inp label="Legenda do comprovante" value={form.comprovanteLegenda} onChange={v=>patch('comprovanteLegenda',v)}/>}<Inp label="Observação" multiline value={form.observacao} onChange={v=>patch('observacao',v)}/>
  </fieldset>}
 

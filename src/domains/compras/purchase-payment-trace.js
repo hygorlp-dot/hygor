@@ -33,7 +33,12 @@ export function purchasePaymentTrace(data,{orders,invoices},asOf){
   const original=orderPaymentId?order.pagamentos?.find(payment=>active(payment)&&key(payment.id)===orderPaymentId):null;
   const groupId=original?`pedido:${order.id}:baixa:${original.id}`:event.id;
   const origin=event.metadata?.origem||(event.effect==='third_party_payment'?'cliente_direto':null);
-  const row=groups.get(groupId)||{id:groupId,order,date:original?.data||event.date,origin,amountCents:0,
+  // Onde um comprovante posterior deve ser anexado: a baixa original do pedido
+  // (adiantamento ou pagamento direto do pedido); senão a baixa da nota, que é
+  // o registro de origem e leva o arquivo ao seu espelho no pedido.
+  const target=original?{type:'pedido',id:order.id,paymentId:original.id}:
+   invoice&&sourcePayment?{type:'nota',id:invoice.id,paymentId:sourcePayment.id}:null;
+  const row=groups.get(groupId)||{id:groupId,order,target,date:original?.data||event.date,origin,amountCents:0,
    invoices:new Map(),proofs:new Map(),bankLinks:new Map(),pix:new Set()};
   row.amountCents+=event.amountCents;
   if(invoice)row.invoices.set(invoice.id,invoice);

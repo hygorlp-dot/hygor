@@ -157,7 +157,12 @@ export const BUNDLE_BUDGETS = Object.freeze({
   // cliente), teclado e ajuste do celular, cerca de 650 bytes; os textos foram
   // encurtados antes (economia de ~200 bytes). +1 KiB aprovado pelo responsável
   // em 18/12/2026; limites por chunk e de mídia permanecem iguais.
-  totalGzipBytes: 1_881 * 1024,
+  // 17/12/2026 (PR #321): comprovante anexado depois da baixa e na compra já
+  // realizada, que soma 2.124 bytes. O responsável aprovou +5 KiB para este PR
+  // em 17/12/2026. Com #315, #319 e #332 já na main (teto em 1.881 KiB), o total
+  // mede 1.929.595 neste build local: o teto sobe 4 KiB, dentro do aprovado.
+  // Limites por chunk e de mídia permanecem iguais.
+  totalGzipBytes: 1_885 * 1024,
   genericJavaScriptGzipBytes: 200 * 1024,
   staticMediaTotalBytes: 4 * 1024 * 1024,
   genericStaticMediaBytes: 1 * 1024 * 1024,

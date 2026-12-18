@@ -1,0 +1,10 @@
+feature,area,priority,original,clone,notes
+Anexar comprovante a pagamento já registrado,Pagamento,must,yes,no,Vobi S06; no ERP não encontrado no código
+Comprovante no registro de compra já realizada,Compras,must,n/a,no,Lacuna do ERP: CompletedPurchaseDialog não tem campo de arquivo
+Tipo do anexo por arquivo (comprovante ou nota fiscal),Pagamento,should,yes,no,Vobi S06
+Indicador de pago visível na lista de pedidos,Compras,should,partial,partial,Vobi mostra só em Registros vinculados (S04); ERP mostra saldo no pedido
+Registros vinculados com Total / Pago / Em aberto,Compras,could,yes,partial,ERP tem rastro de pagamento na ficha
+Marcar como pago em um clique,Pagamento,skip,yes,no,Conflita com a regra do ERP de exigir origem real e evidência
+Vínculo com extrato e ID do Pix,Pagamento,n/a,no,yes,Só o ERP tem
+Comprovante enviado pelo cliente no portal,Portal,skip,yes,no,ERP não tem portal do cliente
+Emitir recibo da parcela,Pagamento,could,yes,no,Vobi S06

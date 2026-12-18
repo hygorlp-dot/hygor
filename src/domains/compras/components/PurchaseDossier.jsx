@@ -20,6 +20,7 @@ import {documentEvidenceInfo} from '../../financeiro/document-evidence.js';
 import {podeAcessarAba} from '../../administracao/abas-acesso.js';
 import {active} from '../../financeiro/facts.js';
 import {useWorkflow} from '../../../features/workflow/WorkflowNavigation.jsx';
+import {usePaymentProofAttach} from './usePaymentProofAttach.js';
 import "./purchase-dossier.css";
 
 function DossierFrame({inline,onClose,children}){
@@ -59,7 +60,7 @@ function OrderEvidence({data,order,trace,goTo}){
   </section>;
 }
 
-export function PurchaseDossier({data,selection,onClose,inline=false,currentUser,onReviewInvoice}){
+export function PurchaseDossier({data,selection,onClose,inline=false,currentUser,onReviewInvoice,dispatchCommand}){
   const {navigate}=useWorkflow();
   const f=useMemo(()=>fichaDaCompra(data,selection),[data,selection]),[selected,setSelected]=useState(null);
   const canReadTitles=['admin','financeiro'].includes(currentUser?.role)&&podeAcessarAba(currentUser,'fin')&&(!currentUser.obraId||f.orders.every(order=>String(order.obraId)===String(currentUser.obraId)));
@@ -76,6 +77,7 @@ export function PurchaseDossier({data,selection,onClose,inline=false,currentUser
   };
   const asOf=today();
   const trace=useMemo(()=>canReadTitles?purchasePaymentTrace(data,f,asOf):null,[data,f,asOf,canReadTitles]);
+  const proofAttach=usePaymentProofAttach({data,user:currentUser,dispatch:dispatchCommand});
   const currentOrder=f.orders.find(order=>String(order.id)===String(selection.pedidoId))||(f.orders.length===1?f.orders[0]:null);
   const driveId=data.config?.oneDriveFolder?.driveId;
   const documents=canReadTitles?f.documents:f.documents.filter(doc=>!doc.restricted);
@@ -143,7 +145,7 @@ export function PurchaseDossier({data,selection,onClose,inline=false,currentUser
           {n.obs&&<p>{n.obs}</p>}</article>)}
       </section>
       <section data-section="payments" tabIndex={-1}>
-        {trace?<PurchasePaymentTrace data={data} trace={trace} date={asOf}
+        {trace?<PurchasePaymentTrace data={data} trace={trace} date={asOf} {...proofAttach}
           onOpenTitle={navigate?invoice=>{if(onReviewInvoice)onClose();navigate('fin',{obraId:invoice.obraId},{action:'review-purchase-payments',record:{invoiceId:invoice.id}});}:undefined}
           onOpenBank={canReadBank?(row,transaction)=>{navigate('conc',{obraId:row.order.obraId},{action:'review-financial-origin',
             record:{label:`Pedido ${row.order.numero||row.order.id}`,transactionIds:[transaction.id],accountId:transaction.contaBancariaId||''}});}:undefined}/>

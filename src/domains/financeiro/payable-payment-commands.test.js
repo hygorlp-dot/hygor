@@ -3,12 +3,13 @@ import {
   applyPayablePaymentCommand,
   PAYABLE_PAYMENT_COMMAND,
   payablePaymentCommandObraId,
+  paymentProofTouchesInvoice,
 } from "./payable-payment-commands.js";
 import { saldoPagamentoNota, statusPagamentoNota } from "./payables.js";
 import { saldoPagamentoPedido } from "../compras/calculations.js";
 import { calculateWorkCash } from "./work-cash.js";
 import {buildFinancialLedger,selectAccountsPayable,selectCashFlow,selectDRE} from "./ledger.js";
-import {awaitingBankReconciliation} from "./payment-evidence.js";
+import {awaitingBankReconciliation,paymentEvidence} from "./payment-evidence.js";
 import {payableOriginSuggestion} from './payable-origin.js';
 
 const now="2026-07-28T14:00:00.000Z";
@@ -316,3 +317,89 @@ describe("comandos transacionais de pagamentos de obrigações",()=>{
   });
 });
 
+
+describe("comprovante anexado depois da baixa",()=>{
+  const proof={id:"doc-1",nome:"pix.pdf",url:"https://example.test/pix.pdf",tipo:"application/pdf",tamanho:1200};
+  const attach=(data,payload,expectedVersion)=>applyPayablePaymentCommand(data,command(
+    PAYABLE_PAYMENT_COMMAND.PAYABLE_PAYMENT_PROOF_ATTACHED,{document:proof,...payload},expectedVersion),now);
+  const paid=(patch={})=>{
+    const result=applyPayablePaymentCommand(base(),command(PAYABLE_PAYMENT_COMMAND.PAYABLE_PAYMENT_RECORDED,
+      {targetType:"pedido",targetId:"p-1",payment:payment(patch),workCashMovementId:"cx-1"}),now);
+    expect(result.ok,result.reason).toBe(true);
+    return result.data;
+  };
+  const figures=data=>{
+    const ledger=buildFinancialLedger(data);
+    return [selectDRE(ledger,{competence:"2026-07"}),selectCashFlow(ledger),selectAccountsPayable(ledger).balanceCents,
+      saldoPagamentoPedido(data.pedidos[0])];
+  };
+
+  it("acrescenta o comprovante à baixa sem mudar saldo, caixa nem DRE",()=>{
+    const before=paid();
+    const result=attach(before,{targetType:"pedido",targetId:"p-1",paymentId:"pg-1"},2);
+    expect(result.ok,result.reason).toBe(true);
+    const saved=result.data.pedidos[0].pagamentos[0];
+    expect(saved.comprovantes).toMatchObject([{id:"doc-1",nome:"pix.pdf",url:"https://example.test/pix.pdf",
+      enviadoPorId:"u-1",enviadoPor:"Ana",enviadoEm:now}]);
+    expect(saved).toMatchObject({valor:60,data:"2026-07-28",origem:"empresa",status:"ativo"});
+    expect(result.data.pedidos[0].version).toBe(3);
+    expect(figures(result.data)).toEqual(figures(before));
+  });
+
+  it("repete o mesmo arquivo sem duplicar e limita a quantidade por baixa",()=>{
+    const once=attach(paid(),{targetType:"pedido",targetId:"p-1",paymentId:"pg-1"},2).data;
+    const again=attach(once,{targetType:"pedido",targetId:"p-1",paymentId:"pg-1"},3);
+    expect(again.ok).toBe(true);
+    expect(again.data.pedidos[0].pagamentos[0].comprovantes).toHaveLength(1);
+    const full=paid({comprovantes:Array.from({length:10},(_,index)=>({id:`d-${index}`,nome:"a.pdf",url:"https://example.test/a.pdf"}))});
+    expect(attach(full,{targetType:"pedido",targetId:"p-1",paymentId:"pg-1"},2)).toMatchObject({ok:false,reason:expect.stringContaining("até 10")});
+  });
+
+  it("leva o comprovante ao espelho no pedido e à saída do caixa da obra",()=>{
+    const recorded=applyPayablePaymentCommand(base(),command(PAYABLE_PAYMENT_COMMAND.PAYABLE_PAYMENT_RECORDED,
+      {targetType:"nota",targetId:"nf-conf",payment:payment({origem:"caixa_obra"}),workCashMovementId:"cx-1"},0),now);
+    expect(recorded.ok,recorded.reason).toBe(true);
+    const result=attach(recorded.data,{targetType:"nota",targetId:"nf-conf",paymentId:"pg-1"},
+      recorded.data.notasFiscais[0].version);
+    expect(result.ok,result.reason).toBe(true);
+    expect(result.data.notasFiscais[0].pagamentos[0].comprovantes).toMatchObject([{id:"doc-1"}]);
+    expect(result.data.pedidos[0].pagamentos[0].comprovantes).toMatchObject([{id:"doc-1"}]);
+    expect(result.data.caixaObra[0].documentos).toMatchObject([{id:"doc-1"}]);
+    expect(calculateWorkCash(result.data,"o-1").saldo).toBe(calculateWorkCash(recorded.data,"o-1").saldo);
+  });
+
+  it("aceita a rota autenticada do OneDrive, que é o endereço devolvido a quem não é administrador",()=>{
+    const url="/api/microsoft/onedrive?action=file&companyId=c&driveId=d&itemId=i&sig=s";
+    const result=attach(paid(),{targetType:"pedido",targetId:"p-1",paymentId:"pg-1",document:{...proof,url,path:"i",tamanho:"1e999"}},2);
+    expect(result.ok,result.reason).toBe(true);
+    expect(result.data.pedidos[0].pagamentos[0].comprovantes).toMatchObject([{url,path:"i",tamanho:0}]);
+    expect(paymentEvidence(result.data.pedidos[0].pagamentos[0]).hasProof).toBe(true);
+  });
+
+  it("pelo espelho do pedido, o comprovante chega também à baixa da nota de origem",()=>{
+    const recorded=applyPayablePaymentCommand(base(),command(PAYABLE_PAYMENT_COMMAND.PAYABLE_PAYMENT_RECORDED,
+      {targetType:"nota",targetId:"nf-conf",payment:payment()},0),now).data;
+    expect(recorded.pedidos[0].pagamentos[0].notaFiscalId).toBe("nf-conf");
+    const target={targetType:"pedido",targetId:"p-1",paymentId:"pg-1"};
+    expect(paymentProofTouchesInvoice(recorded,target)).toBe(true);
+    expect(paymentProofTouchesInvoice(paid(),target)).toBe(false);
+    const result=attach(recorded,target,recorded.pedidos[0].version);
+    expect(result.ok,result.reason).toBe(true);
+    expect(result.data.notasFiscais[0].pagamentos[0].comprovantes).toMatchObject([{id:"doc-1"}]);
+    const elsewhere={...recorded,notasFiscais:[{...recorded.notasFiscais[0],obraId:"o-2"}]};
+    expect(attach(elsewhere,target,recorded.pedidos[0].version).data.notasFiscais[0].pagamentos[0].comprovantes).toEqual([]);
+  });
+
+  it("recusa endereço inseguro, baixa estornada e versão desatualizada",()=>{
+    const data=paid(),target={targetType:"pedido",targetId:"p-1",paymentId:"pg-1"};
+    for(const document of [{...proof,url:"http://example.test/pix.pdf"},{...proof,url:"javascript:alert(1)"},{...proof,id:""},null]){
+      expect(attach(data,{...target,document},2)).toMatchObject({ok:false,reason:"Envie o arquivo do comprovante antes de anexar."});
+    }
+    expect(attach(data,target,1)).toMatchObject({ok:false,reason:expect.stringContaining("alterada por outra pessoa")});
+    expect(attach(data,{...target,paymentId:"outro"},2)).toMatchObject({ok:false,reason:"Pagamento não encontrado ou já estornado."});
+    const reversed=applyPayablePaymentCommand(data,command(PAYABLE_PAYMENT_COMMAND.PAYABLE_PAYMENT_REVERSED,
+      {...target,reason:"Lançado em duplicidade"},2),now);
+    expect(reversed.ok,reversed.reason).toBe(true);
+    expect(attach(reversed.data,target,3)).toMatchObject({ok:false,reason:"Pagamento não encontrado ou já estornado."});
+  });
+});

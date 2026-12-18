@@ -3,6 +3,12 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import CompletedPurchaseDialog from "./CompletedPurchaseDialog.jsx";
+import { uploadPaymentProof } from "../../../features/financeiro/payment-proof-upload.js";
+
+vi.mock("../../../features/financeiro/payment-proof-upload.js", async original => ({
+  ...(await original()),
+  uploadPaymentProof: vi.fn(async ({ file }) => ({ workspace: { driveId: "drive" }, document: { id: "doc-1", nome: file.name, url: "https://example.test/pix.pdf" } })),
+}));
 
 const obras = [
   { id: "o-caixa", name: "Obra com caixa", hasCaixa: true },
@@ -78,6 +84,38 @@ describe("CompletedPurchaseDialog", () => {
     expect(dispatch).toHaveBeenCalledTimes(1);
     const comando = await dispatch.mock.calls[0][0]({});
     expect(comando.payload).toMatchObject({ obraId: "o-sem", pagamento: { origem: "empresa" } });
+  });
+
+  it("envia o comprovante uma vez e o entrega junto do pagamento", async () => {
+    uploadPaymentProof.mockClear();
+    const dispatch = vi.fn().mockResolvedValueOnce({ ok: false, status: 400, reason: "Confira a obra e o fornecedor." }).mockResolvedValue({ ok: true });
+    montar(dispatch);
+    preencherPagoPeloCaixa();
+    const input = document.querySelector('input[type="file"]');
+    const file = new File(["x"], "pix.pdf", { type: "application/pdf" });
+    Object.defineProperty(input, "files", { value: [file], configurable: true });
+    act(() => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(document.body.textContent).toContain("pix.pdf");
+
+    await confirmar();
+    expect(uploadPaymentProof).toHaveBeenCalledWith(expect.objectContaining({ file, folder: "NF 123", date: "2026-12-01" }));
+    const comando = await dispatch.mock.calls[0][0]({});
+    expect(comando.payload).toMatchObject({ workspace: { driveId: "drive" }, pagamento: { comprovante: { id: "doc-1", nome: "pix.pdf" } } });
+    // A recusa do servidor não faz o mesmo arquivo subir de novo.
+    await confirmar();
+    expect(dispatch).toHaveBeenCalledTimes(2);
+    expect(uploadPaymentProof).toHaveBeenCalledTimes(1);
+  });
+
+  it("sem comprovante, o pagamento segue sem o campo e sem envio de arquivo", async () => {
+    uploadPaymentProof.mockClear();
+    const dispatch = vi.fn(async () => ({ ok: true }));
+    montar(dispatch);
+    preencherPagoPeloCaixa();
+    await confirmar();
+    const comando = await dispatch.mock.calls[0][0]({});
+    expect(comando.payload.pagamento).not.toHaveProperty("comprovante");
+    expect(uploadPaymentProof).not.toHaveBeenCalled();
   });
 
   it("recusa o envio se o caixa da obra for desativado com o diálogo aberto", async () => {
