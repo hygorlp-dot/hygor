@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./company-context.js", () => ({ currentCompany: () => "arcd" }));
 const { createProcurementLiveSync } = await import("./procurement-live-sync.js");
@@ -61,5 +61,37 @@ describe("sincronizarComprasAlteradas: pedidos", () => {
       { pedidos: [] }, { pedidos: [pedido("a")] }, { id: "u1" })).resolves.toBeUndefined();
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
+  });
+});
+
+const dadosSolicitacao = {solicitacoesCompra: [{id: "sol-1", obraId: "obra-nova", itens: []}], cotacoes: [{id: "cot-1", obraId: "obra-nova", itens: []}]};
+const bancoComUpsert = () => { const upsert = vi.fn(async () => ({error: null})); return {upsert, db: {from: vi.fn(() => ({upsert}))}}; };
+
+describe("cópias relacionais desligadas por padrão (FK para core_projects)", () => {
+  afterEach(() => { delete process.env.PURCHASE_REQUESTS_LIVE_SYNC; delete process.env.QUOTATIONS_LIVE_SYNC; });
+
+  it("solicitação: desligada não toca em purchase_requests", async () => {
+    const {db, upsert} = bancoComUpsert();
+    await createProcurementLiveSync(db).sincronizarSolicitacaoCompraAoVivo({companyId: "arcd", requestId: "sol-1", mergedData: dadosSolicitacao, actor: {id: "u"}});
+    expect(db.from).not.toHaveBeenCalled();
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it("solicitação: volta a copiar com PURCHASE_REQUESTS_LIVE_SYNC=1", async () => {
+    process.env.PURCHASE_REQUESTS_LIVE_SYNC = "1";
+    const {db, upsert} = bancoComUpsert();
+    await createProcurementLiveSync(db).sincronizarSolicitacaoCompraAoVivo({companyId: "arcd", requestId: "sol-1", mergedData: dadosSolicitacao, actor: {id: "u"}});
+    expect(db.from).toHaveBeenCalledWith("purchase_requests");
+    expect(upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it("cotação: desligada não toca em core_quotations; com QUOTATIONS_LIVE_SYNC=1 copia", async () => {
+    const desligada = bancoComUpsert();
+    await createProcurementLiveSync(desligada.db).sincronizarCotacaoAoVivo({companyId: "arcd", quoteId: "cot-1", mergedData: dadosSolicitacao, actor: {id: "u"}});
+    expect(desligada.db.from).not.toHaveBeenCalled();
+    process.env.QUOTATIONS_LIVE_SYNC = "1";
+    const ligada = bancoComUpsert();
+    await createProcurementLiveSync(ligada.db).sincronizarCotacaoAoVivo({companyId: "arcd", quoteId: "cot-1", mergedData: dadosSolicitacao, actor: {id: "u"}});
+    expect(ligada.db.from).toHaveBeenCalledWith("core_quotations");
   });
 });

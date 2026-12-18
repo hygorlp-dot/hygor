@@ -142,7 +142,7 @@ describe("/api/data · administração de solicitações de compra",()=>{
     const result=await callApi({action:"purchase-requests-report",accessToken:"valid-token"});
     expect(result).toEqual({
       status:200,
-      body:{ok:true,count:1,sample:[{id:"req-relacional-1"}]},
+      body:{ok:true,liveSync:false,count:1,sample:[{id:"req-relacional-1"}]},
     });
   });
 

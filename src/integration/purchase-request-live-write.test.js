@@ -137,11 +137,12 @@ describe("/api/data · SOLICITACAO_COMPRA_SALVA grava ao vivo em purchase_reques
     process.env.SUPABASE_URL="https://purchase-live.test";
     process.env.SUPABASE_SERVICE_ROLE_KEY="service-role-test";
     process.env.POSTGRES_URL_NON_POOLING="postgres://user:pass@localhost:5432/app";
+    process.env.PURCHASE_REQUESTS_LIVE_SYNC="1";
     vi.resetModules();
     ({default:handler}=await import("../../api/data.js"));
   },120000);
 
-  afterAll(()=>{delete process.env.POSTGRES_URL_NON_POOLING;});
+  afterAll(()=>{delete process.env.POSTGRES_URL_NON_POOLING;delete process.env.PURCHASE_REQUESTS_LIVE_SYNC;});
 
   beforeEach(()=>{
     vi.useFakeTimers();
