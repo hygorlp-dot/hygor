@@ -1028,8 +1028,21 @@ for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440
  await hub.scrollIntoViewIfNeeded();await page.screenshot({path:`artifacts/compras/contracts-${width}.png`});
  await page.locator(".purchase-context-bar").getByLabel("Obra",{exact:true}).selectOption("b");await hub.getByRole("tab",{name:"Serviços e medições",exact:true}).click();await expect(hub).toContainText("Serviço de outra obra");await expect(hub).not.toContainText("Serviço elétrico QA");expect(app.commands).toEqual([]);
 });
-test("contratos e medições: perfil Compras mantém a restrição de Terceiros",async({page})=>{
+// Desde 18/12/2026 Suprimentos lança contratos de terceirizados; medições continuam com a Engenharia.
+test("contratos e medições: Suprimentos consulta serviços e lança contrato, sem registrar medição",async({page})=>{
  const app=await enter(page,{role:"compras",prepare:contractsFixture});await selectWork(page);await openContracts(page);const hub=page.getByRole("region",{name:"Contratos e medições",exact:true});
+ await hub.getByRole("tab",{name:"Serviços e medições",exact:true}).click();await expect(hub).toContainText("Serviço elétrico QA");await expect(hub).not.toContainText("Seu perfil não tem acesso ao módulo Terceiros");
+ await expect(hub.getByRole("button",{name:"Registrar medição neste contrato",exact:true})).toHaveCount(0);
+ await hub.getByRole("button",{name:"Abrir gestão de serviços em Terceiros",exact:true}).click();
+ await expect(page.getByRole("heading",{name:"Terceirizados",exact:true})).toBeVisible();
+ const services=page.locator(".terceiros-workspace");
+ await expect(services.getByRole("button",{name:/Novo contrato/})).toBeVisible();
+ await expect(services.getByRole("button",{name:/^Medições/})).toHaveCount(0);await expect(services.getByRole("button",{name:/^Pagamentos/})).toHaveCount(0);
+ await expect(services).toContainText("Documentos críticos");await expect(services).not.toContainText("Histórico acumulado");
+ expect(app.commands).toEqual([]);expect(app.errors).toEqual([]);
+});
+test("contratos e medições: Suprimentos sem a aba Terceirizados mantém a restrição",async({page})=>{
+ const app=await enter(page,{role:"compras",prepare:state=>{contractsFixture(state);state.usuarios[0].accessTabs=["cmp"];}});await selectWork(page);await openContracts(page);const hub=page.getByRole("region",{name:"Contratos e medições",exact:true});
  await hub.getByRole("tab",{name:"Serviços e medições",exact:true}).click();await expect(hub).toContainText("Seu perfil não tem acesso ao módulo Terceiros");await expect(hub).not.toContainText("Serviço elétrico QA");expect(app.commands).toEqual([]);
 });
 
