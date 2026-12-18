@@ -6,7 +6,13 @@ import { corePurchaseOrdersApplyArgs } from "./procurement-registry-shadow.js";
 export function createProcurementLiveSync(db) {
   // As projeções são sincronizadas depois da gravação principal. Falhas
   // nessas escritas são registradas sem desfazer o comando já persistido.
+  // Cópia desligada por padrão desde 18/12/2026 (decisão do responsável): a FK
+  // de purchase_requests aponta para core_projects, que só um script manual
+  // atualiza (parado desde 31/10 na ARCD), e toda obra nova falhava. A gravação
+  // principal não depende desta tabela; só a tela administrativa a lê. Religar
+  // com PURCHASE_REQUESTS_LIVE_SYNC=1 quando core_projects for mantida em dia.
   const sincronizarSolicitacaoCompraAoVivo=async({companyId,requestId,mergedData,actor})=>{
+    if(process.env.PURCHASE_REQUESTS_LIVE_SYNC!=="1")return;
     if(!requestId)return;
     const record=(mergedData?.solicitacoesCompra||[]).find(item=>String(item?.id)===String(requestId));
     if(!record)return;
