@@ -12,7 +12,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
-import { EQUIPMENT_REGISTRY_MIGRATIONS, externalSitesSyncBlocker } from "./equipment-registry-shadow.js";
+import { EQUIPMENT_REGISTRY_MIGRATIONS } from "./equipment-registry-shadow.js";
 
 vi.setConfig({ testTimeout: 30000 });
 
@@ -84,17 +84,6 @@ describe("030 · locais externos de locação", () => {
       has_function_privilege('anon','public.equipment_registry_sync_legacy(text,text,jsonb)','execute') as anon_exec,
       has_function_privilege('service_role','public.equipment_registry_sync_legacy(text,text,jsonb)','execute') as service_exec`);
     expect(rows[0]).toEqual({ anon_le: false, auth_le: false, anon_exec: false, service_exec: true });
-  });
-});
-
-describe("trava da sincronização enquanto o código não monta locais externos", () => {
-  it("recusa quando o banco tem locação externa e o snapshot não traz externalSites", () => {
-    expect(externalSitesSyncBlocker(234, snapshot())).toContain("234 registro(s)");
-    expect(externalSitesSyncBlocker("3", snapshot())).toContain("3 registro(s)");
-  });
-  it("libera sem locação externa ou quando o snapshot já monta os locais", () => {
-    expect(externalSitesSyncBlocker(0, snapshot())).toBe("");
-    expect(externalSitesSyncBlocker(5, snapshot({ externalSites: [] }))).toBe("");
   });
 });
 

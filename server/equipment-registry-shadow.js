@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import { RENTAL_CLIENT_PREFIX, parseRentalSiteId } from "../src/domains/equipamentos/company-rental-links.js";
+import { rentalWorkId } from "../src/domains/equipamentos/rental-invoices.js";
 
 export const EQUIPMENT_REGISTRY_SCHEMA_VERSION = 1;
 
@@ -59,10 +61,26 @@ const ownerRow = owner => withHash({
 // `active` é uma simplificação de consulta (== "ativa"); o estado completo
 // do ciclo de vida (lifecycleState, tarifas, descontos, checkpoints...)
 // fica preservado inteiro em `payload`.
-const allocationRow = allocation => withHash({
+// Onde a locação está: obra própria (projectId) ou local de cliente
+// (externalSiteId = "rental-site:<empresa>:<obra>"). A linha Codex gravou o
+// local em obraId; a main grava obraId vazio e o local em rentalSiteReferences
+// (rentalWorkId lê os dois). Cliente de fora ("rental-client:") não cabe na
+// tabela da migration 030 e fica fora (decisão do responsável, 18/12/2026).
+const localDe = (record, companyId = "") => {
+  const workId = rentalWorkId(record);
+  const site = parseRentalSiteId(workId);
+  // Local "rental-site:<a própria empresa>:<obra>" é obra própria: a tabela da
+  // 030 exige company_id <> source_company_id e derrubaria a transação.
+  if (site && companyId && site.sourceCompanyId === companyId) return { projectId:site.sourceProjectId, externalSiteId:null };
+  if (site) return { projectId:null, externalSiteId:workId };
+  if (workId.startsWith(RENTAL_CLIENT_PREFIX)) return { projectId:null, externalSiteId:null, clienteDeFora:true };
+  return { projectId:workId || null, externalSiteId:null };
+};
+
+const allocationRow = (allocation, companyId) => withHash({
   id:text(allocation?.id),
   equipmentId:text(allocation?.equipamentoId),
-  projectId:text(allocation?.obraId),
+  ...localDe(allocation, companyId),
   startDate:date(allocation?.inicio),
   endDate:date(allocation?.fim),
   status:text(allocation?.status || "ativa"),
@@ -71,10 +89,10 @@ const allocationRow = allocation => withHash({
   payload:allocation || {},
 });
 
-const maintenanceEventRow = event => withHash({
+const maintenanceEventRow = (event, companyId) => withHash({
   id:text(event?.id),
   equipmentId:text(event?.equipamentoId),
-  projectId:text(event?.obraId),
+  ...localDe(event, companyId),
   startDate:date(event?.inicio || event?.data),
   endDate:date(event?.fim || event?.dataConclusao),
   cost:Number(event?.custo) || 0,
@@ -83,21 +101,45 @@ const maintenanceEventRow = event => withHash({
   payload:event || {},
 });
 
-export const buildEquipmentRegistrySnapshot = data => {
+// Locais de cliente: os gravados em rentalClientSites e, para locações feitas
+// depois de 08/12 em obras escolhidas da lista viva (rentalClientWorks, nunca
+// gravada), o local montado a partir do próprio ID. Sem isso a FK
+// core_equipment_allocations_external_site_fk da 030 recusaria a sincronização.
+const siteRow = site => withHash({
+  id:text(site.id), label:text(site.label) || text(site.sourceProjectId) || text(site.id),
+  sourceCompanyId:text(site.sourceCompanyId), sourceProjectId:text(site.sourceProjectId),
+  payload:site,
+});
+const externalSitesFrom = (data, rows, companyId = "") => {
+  const deOutraEmpresa = id => { const site = parseRentalSiteId(id); return Boolean(site) && site.sourceCompanyId !== companyId; };
+  const conhecidos = new Map();
+  for (const site of [...array(data?.rentalClientSites), ...array(data?.rentalClientWorks)]) {
+    const id = text(site?.id);
+    if (deOutraEmpresa(id) && !conhecidos.has(id)) conhecidos.set(id, site);
+  }
+  const usados = new Set(array(data?.rentalClientSites).map(site => text(site?.id)).filter(deOutraEmpresa));
+  rows.forEach(row => row.externalSiteId && usados.add(row.externalSiteId));
+  return [...usados].map(id => siteRow(conhecidos.get(id) || { id, ...parseRentalSiteId(id) }));
+};
+
+export const buildEquipmentRegistrySnapshot = (data, { companyId = "" } = {}) => {
   const equipment=array(data?.equipamentos).map(equipmentRow).filter(row => row.id && row.name);
   const equipmentIds=new Set(equipment.map(row => row.id));
   const owners=array(data?.proprietariosEquip).map(ownerRow).filter(row => row.id && row.name);
-  const allocations=array(data?.locacoesEquip).map(allocationRow)
-    .filter(row => row.id && row.equipmentId && row.projectId && row.startDate && equipmentIds.has(row.equipmentId) && hasValidDateRange(row));
-  const maintenanceEvents=array(data?.manutencoesEquip).map(maintenanceEventRow)
-    .filter(row => row.id && row.equipmentId && row.projectId && row.startDate && equipmentIds.has(row.equipmentId) && hasValidDateRange(row));
+  const todasAlocacoes=array(data?.locacoesEquip).map(row => allocationRow(row, companyId));
+  const base = row => row.id && row.equipmentId && row.startDate && equipmentIds.has(row.equipmentId) && hasValidDateRange(row);
+  const allocations=todasAlocacoes.filter(row => base(row) && (row.projectId || row.externalSiteId));
+  // Manutenção pode não ter local (a 030 permite e a linha Codex gravou assim).
+  const maintenanceEvents=array(data?.manutencoesEquip).map(row => maintenanceEventRow(row, companyId)).filter(base);
   const snapshot={
     schemaVersion:EQUIPMENT_REGISTRY_SCHEMA_VERSION,
     complete:true,
     equipment,owners,allocations,maintenanceEvents,
+    externalSites:externalSitesFrom(data, [...allocations, ...maintenanceEvents], companyId),
   };
   return {
     ...snapshot,
+    externalClientsSkipped:todasAlocacoes.filter(row => row.clienteDeFora).length,
     counts:Object.fromEntries(
       Object.entries(snapshot)
         .filter(([, value]) => Array.isArray(value))
@@ -107,6 +149,7 @@ export const buildEquipmentRegistrySnapshot = data => {
 };
 
 const keyFor = {
+  externalSites:row => text(row.id),
   equipment:row => text(row.id),
   owners:row => text(row.id),
   allocations:row => text(row.id),
@@ -130,15 +173,15 @@ export const compareEquipmentRegistrySnapshot = (snapshot, canonical = {}) => {
   return divergences;
 };
 
-// Locais externos de locação (migration 030, aplicada em produção como 025):
-// enquanto o snapshot não montar `externalSites`, sincronizar arquivaria ou
-// recusaria as alocações da MRC em obras de clientes já gravadas no banco.
-export function externalSitesSyncBlocker(registrosExternos, snapshot) {
-  const total = Number(registrosExternos) || 0;
-  if (total > 0 && !Array.isArray(snapshot?.externalSites)) {
-    return `CORE-002: ${total} registro(s) de locação em locais externos no banco; este código ainda não os monta. Sincronização recusada para não arquivá-los.`;
-  }
-  return "";
+// Recusa a sincronização que arquivaria alocações/manutenções em local de
+// cliente ainda ativas no banco (a função da 030 arquiva o que falta no
+// snapshot). Recebe os IDs ativos com external_site_id lidos do banco.
+export function externalArchiveBlocker(idsExternosAtivos, snapshot) {
+  const noSnapshot = new Set([...array(snapshot?.allocations), ...array(snapshot?.maintenanceEvents)].map(row => text(row.id)));
+  const perdidos = array(idsExternosAtivos).map(text).filter(id => !noSnapshot.has(id));
+  return perdidos.length
+    ? `CORE-002: a sincronização arquivaria ${perdidos.length} locação(ões)/manutenção(ões) em local de cliente ainda ativa(s) (ex.: ${perdidos.slice(0, 5).join(", ")}). Sincronização recusada; confira antes.`
+    : "";
 }
 
 // Ordem obrigatória ao (re)aplicar o cadastro de equipamentos: a 009 cria a

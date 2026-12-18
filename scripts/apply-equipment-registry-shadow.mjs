@@ -5,7 +5,7 @@ import { decodeAppData } from "../server/data-codec.js";
 import { DOMAIN_ROW, mergeDomainRows } from "../server/domain-row-routing.js";
 import {
   buildEquipmentRegistrySnapshot,
-  externalSitesSyncBlocker,
+  externalArchiveBlocker,
   EQUIPMENT_REGISTRY_MIGRATIONS,
   compareEquipmentRegistrySnapshot,
 } from "../server/equipment-registry-shadow.js";
@@ -65,16 +65,17 @@ try {
     const legacy=equipamentosRow?.value
       ? mergeDomainRows(corePayload, { [DOMAIN_ROW.EQUIPAMENTOS]: decodeAppData(equipamentosRow.value) })
       : corePayload;
-    const snapshot=buildEquipmentRegistrySnapshot(legacy);
-    // O snapshot desta versão não monta locais externos: sincronizar agora
-    // arquivaria ou recusaria as alocações da MRC em obras de clientes.
-    const [{ externas }]=await sql`
-      select (select count(*) from public.core_equipment_allocations
-               where company_id=${company} and external_site_id is not null and archived_at is null)
-           + (select count(*) from public.core_equipment_maintenance_events
-               where company_id=${company} and external_site_id is not null and archived_at is null) as externas
+    const snapshot=buildEquipmentRegistrySnapshot(legacy, { companyId:company });
+    // A função da 030 arquiva o que falta no snapshot: antes de chamá-la, confere
+    // que nenhuma locação/manutenção ativa em local de cliente seria arquivada.
+    const externasAtivas=await sql`
+      select id from public.core_equipment_allocations
+       where company_id=${company} and external_site_id is not null and archived_at is null
+      union all
+      select id from public.core_equipment_maintenance_events
+       where company_id=${company} and external_site_id is not null and archived_at is null
     `;
-    const bloqueio=externalSitesSyncBlocker(externas, snapshot);
+    const bloqueio=externalArchiveBlocker(externasAtivas.map(row => row.id), snapshot);
     // Pula só a sincronização: as migrations já foram aplicadas e os passos
     // seguintes do prebuild (inclusive a 019) continuam rodando.
     if (bloqueio) {
@@ -96,14 +97,15 @@ try {
       }
       return rows;
     };
-    const [equipment, owners, allocations, maintenanceEvents]=await Promise.all([
+    const [equipment, owners, allocations, maintenanceEvents, externalSites]=await Promise.all([
       all("core_equipment","id,source_hash,archived_at"),
       all("core_equipment_owners","id,source_hash,archived_at"),
       all("core_equipment_allocations","id,source_hash,archived_at"),
       all("core_equipment_maintenance_events","id,source_hash,archived_at"),
+      all("equipment_rental_client_sites","id,source_hash,archived_at"),
     ]);
     const divergences=compareEquipmentRegistrySnapshot(snapshot, {
-      equipment, owners, allocations, maintenanceEvents,
+      equipment, owners, allocations, maintenanceEvents, externalSites,
     });
     if (divergences.length) {
       process.stderr.write(`CORE-002 detalhes: ${JSON.stringify(divergences.slice(0, 30))}\n`);
