@@ -5,6 +5,7 @@
 // publicadas em sequência desfizeram uma a outra. Para voltar uma versão, use
 // Instant Rollback no painel da Vercel; isso não passa por este script.
 import {execFileSync, spawnSync} from 'node:child_process';
+import {existsSync, readFileSync} from 'node:fs';
 
 export function deployBlockers({status, head, upstream, main}) {
   const blockers = [];
@@ -13,6 +14,18 @@ export function deployBlockers({status, head, upstream, main}) {
   else if (head !== upstream) blockers.push('O commit atual não está no GitHub. Rode git push antes de publicar.');
   if (head !== main) blockers.push('Só se publica o commit atual da main do GitHub. Faça o merge do PR e rode a partir da main atualizada.');
   return blockers;
+}
+
+// O projeto de destino é versionado (scripts/deploy-target.json) e vai à CLI
+// por VERCEL_PROJECT_ID/VERCEL_ORG_ID. Sem isso a CLI usa o .vercel/project.json
+// da pasta, que não é versionado: em 16 e 17/12/2026 pastas sem esse arquivo
+// criaram os projetos cool-gates-568ac7 e trusting-lewin-32aeba por engano.
+export function projectBlockers({target, link}) {
+  if (!target?.projectId || !target?.orgId) return ['scripts/deploy-target.json precisa de projectId e orgId do projeto de produção.'];
+  if (link && (link.projectId !== target.projectId || link.orgId !== target.orgId)) {
+    return [`Esta pasta está ligada ao projeto "${link.projectName || link.projectId}" na Vercel, não ao "${target.projectName}". Apague a pasta .vercel desta cópia; o script publica no projeto certo sem ela.`];
+  }
+  return [];
 }
 
 // A CLI imprime a URL do deploy como última linha do stdout.
@@ -53,10 +66,15 @@ if (process.argv[1]?.endsWith('deploy-production.mjs')) {
     upstream: git(['rev-parse', '@{u}']),
     main: git(['rev-parse', 'origin/main']),
   });
+  const readJson = file => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return null; } };
+  const target = readJson(new URL('./deploy-target.json', import.meta.url));
+  blockers.push(...projectBlockers({target, link: existsSync('.vercel/project.json') ? readJson('.vercel/project.json') || {} : null}));
   if (blockers.length) {
     console.error('Publicação bloqueada:\n- ' + blockers.join('\n- '));
     process.exit(1);
   }
+  process.env.VERCEL_PROJECT_ID = target.projectId;
+  process.env.VERCEL_ORG_ID = target.orgId;
   console.log(`Publicando o commit ${git(['rev-parse', '--short', 'HEAD'])} (${git(['branch', '--show-current'])}).`);
   const args = process.argv.slice(2);
   // O projeto não atribui os domínios a deploys da CLI: o script promove em
