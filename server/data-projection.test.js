@@ -86,6 +86,18 @@ const payload={
 };
 
 describe("SEC-001 · projeção de leitura por obra",()=>{
+  it("entrega a Suprimentos os contratos de terceiros da obra, sem medições nem pagamentos",()=>{
+    const contrato=id=>({id,obraId:id==="t-a"?"obra-a":"obra-b",name:"Prestador",contractValue:1000});
+    const data={...payload,terceirizados:[contrato("t-a"),contrato("t-b")],
+      medicoesTerc:[{id:"m-a",obraId:"obra-a",tercId:"t-a"}],pagsTerceiros:[{id:"p-a",obraId:"obra-a",tercId:"t-a"}]};
+    const empresa=projectDataForUser(data,{id:"compras",role:"compras"});
+    expect(empresa.terceirizados.map(item=>item.id)).toEqual(["t-a","t-b"]);
+    expect(empresa.medicoesTerc).toBeUndefined();
+    expect(empresa.pagsTerceiros).toBeUndefined();
+    const obra=projectDataForUser(data,{id:"compras-a",role:"compras",obraId:"obra-a"});
+    expect(obra.terceirizados.map(item=>item.id)).toEqual(["t-a"]);
+    expect(projectDataForUser(data,{id:"compras",role:"compras",accessTabs:["cmp"]}).terceirizados).toBeUndefined();
+  });
   it("entrega a Suprimentos somente as despesas manuais da obra autorizada",()=>{
     const expense={id:"d-a",obraId:"obra-a",valor:100};
     const data={...payload,outrasDesp:[expense,{id:"d-b",obraId:"obra-b",valor:200}],
