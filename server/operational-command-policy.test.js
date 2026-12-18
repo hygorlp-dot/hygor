@@ -408,6 +408,13 @@ describe("escopo servidor de comandos operacionais",()=>{
     expect(validateOperationalCommandScope({user:finObraA,data:clientData,command:{type:OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_DISCOUNT_REVISED,payload:{invoiceId:"inv-cli"}}})).toMatchObject({ok:false});
     expect(validateOperationalCommandScope({user:finGeral,data:clientData,command:{type:OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_RECEIPT_LINKED,payload:{invoiceId:"inv-cli"}}})).toMatchObject({ok:true,obraId:site});
   });
+  it("impede burlar o escopo de obra em EQUIPMENT_RENTAL_SAVED enviando workId da própria obra junto com obraId de outra",()=>{
+    expect(validateOperationalCommandScope({
+      user,
+      data,
+      command:{type:OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_SAVED,payload:{rental:{id:"loc-x",obraId:"obra-b",workId:"obra-a"}}},
+    })).toMatchObject({ok:false});
+  });
   it("trata patrimônio como empresa e bloqueia operador restrito a obra",()=>{
     const command={type:OPERATIONAL_COMMAND.ASSET_SAVED,payload:{asset:{id:"a1",name:"Notebook"}}};
     expect(validateOperationalCommandScope({user:{role:"admin",obraId:"obra-a"},data,command})).toMatchObject({ok:true,scope:"company"});

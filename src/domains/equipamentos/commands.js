@@ -126,7 +126,7 @@ export const equipmentCommandObraId=(data={},command={})=>{
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_DEACTIVATED)return String(list(data,"equipamentos").find(item=>item.id===payload.equipmentId)?.obraAtualId||"");
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_OWNER_SAVED)return "";
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_CLIENT_SAVED)return "";
-  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_SAVED)return rentalWorkId(payload.rental);
+  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_SAVED)return String(payload.rental?.obraId||"");
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_COMMERCIAL_OVERRIDDEN)return rentalWorkId(list(data,"locacoesEquip").find(item=>item.id===payload.rentalId));
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_CLOSED)return rentalWorkId(list(data,"locacoesEquip").find(item=>item.id===payload.rentalId));
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_CANCELLED)return rentalWorkId(list(data,"locacoesEquip").find(item=>item.id===payload.rentalId));
