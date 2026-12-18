@@ -1128,8 +1128,7 @@ export default function Equipamentos({ data, update, showToast, currentUser, dis
           </div>
 
           <p id={calendarHelpId} style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",padding:"0 var(--arcd-space-half)",lineHeight:1.5}}>
-            Receita, ocupação e eventos seguem o filtro de obra. As unidades livres consideram toda a frota.
-            Use Tab para entrar na grade, as setas para navegar e Enter ou Espaço para abrir o registro.
+            Valores e eventos seguem a obra; unidades livres, a frota toda. Setas navegam e Enter abre o registro.
           </p>
 
           {linhas.length===0
@@ -1181,7 +1180,7 @@ export default function Equipamentos({ data, update, showToast, currentUser, dis
                         const estourou=disponibilidade.livre===0&&disponibilidade.conflicts.reduce((sum,event)=>sum+Number(event.quantity||0),0)>disponibilidade.total;
                         const resumoTipos=["rental","reservation","maintenance","inspection","transport","damage","administrative_block","quarantine"]
                           .map(type=>{const qtd=eventos.filter(event=>event.type===type).reduce((sum,event)=>sum+Number(event.quantity||0),0);return qtd?`${siglaTipo[type]}${qtd}`:"";}).filter(Boolean);
-                        const titulo=`${fmtDateFull(g.data)} · ${eventos.length?eventos.map(event=>`${EQUIPMENT_UNAVAILABILITY_LABEL[event.type]||event.type}: ${event.reason}`).join(" · ") :"Sem evento no recorte"} · ${disponibilidade.livre}/${disponibilidade.total} unidades livres na frota`;
+                        const titulo=`${fmtDateFull(g.data)} · ${eventos.length?eventos.map(event=>`${EQUIPMENT_UNAVAILABILITY_LABEL[event.type]||event.type}: ${event.reason}`).join(" · ") :"Livre"} · ${disponibilidade.livre}/${disponibilidade.total} livres na frota`;
                         const principal=eventos.find(event=>event.affectsCapacity!==false)||eventos[0];
                         const cellKey = `${eq.id}/${g.data}`;
                         const open = calendarActions.get(cellKey);

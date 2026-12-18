@@ -153,7 +153,11 @@ export const BUNDLE_BUDGETS = Object.freeze({
   // polimento do portal do cliente, cerca de 1,2 KiB juntos sobre a main com o
   // #319. +1 KiB aprovado pelo responsável em 17/12/2026; limites por chunk e de
   // mídia permanecem iguais.
-  totalGzipBytes: 1_880 * 1024,
+  // 18/12/2026 (PR #332): Mapa de ocupação com filtro por obra (inclusive de
+  // cliente), teclado e ajuste do celular, cerca de 650 bytes; os textos foram
+  // encurtados antes (economia de ~200 bytes). +1 KiB aprovado pelo responsável
+  // em 18/12/2026; limites por chunk e de mídia permanecem iguais.
+  totalGzipBytes: 1_881 * 1024,
   genericJavaScriptGzipBytes: 200 * 1024,
   staticMediaTotalBytes: 4 * 1024 * 1024,
   genericStaticMediaBytes: 1 * 1024 * 1024,
