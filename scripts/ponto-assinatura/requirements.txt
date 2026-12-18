@@ -1,5 +1,0 @@
-pyHanko==0.38.1
-pyhanko-certvalidator==0.33.0
-reportlab==5.1.0
-# Windows não fornece a base IANA usada por zoneinfo/recorte America/Bahia.
-tzdata==2026.6

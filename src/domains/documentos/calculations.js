@@ -1,1 +1,0 @@
-export const documentIsCurrent=(document={},revisions=[])=>{const related=revisions.filter(item=>String(item.documentId)===String(document.id)&&item.status!=="arquivado");if(document.status==="arquivado"||document.status==="obsoleto")return false;return !related.some(item=>item.status==="publicado"&&Number(item.revision||0)>Number(document.revision||0));};

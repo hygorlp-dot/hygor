@@ -1,1 +1,0 @@
-export const serviceSla=(ticket={},asOf="")=>{const due=String(ticket.dueDate||"");const overdue=!!due&&String(asOf)>due&&!["encerrado","validado_cliente"].includes(ticket.status);return {overdue,dueDate:due,daysLate:overdue?Math.ceil((new Date(`${asOf}T12:00:00`)-new Date(`${due}T12:00:00`))/86400000):0};};

@@ -1,3 +1,0 @@
-URW Base 35 / ArtifexSoftware, release 20200910.
-https://raw.githubusercontent.com/ArtifexSoftware/urw-base35-fonts/20200910/
-WOFF2 files are a lossless web packaging of the unmodified OTF font programs from that release. Copyright and licensing: LICENSE and COPYING.
