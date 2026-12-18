@@ -2,6 +2,7 @@
 // Pode ser testado e reutilizado por Engenharia, Financeiro e Compras.
 import { availabilityOnDate } from "./availability.js";
 import {counterpartCostRecords,rentalProjectOptions} from "./company-rental-links.js";
+import { rentalWorkId } from "./rental-invoices.js";
 
 export const PACOTES_TARIFA = [
   { id:"mes", label:"mês", dias:30 },
@@ -225,7 +226,10 @@ export const calcEquipamentosPorObra=(data,ym)=>{
     locacao?.status!=="cancelada"&&diasLocacaoNoPeriodo(locacao,inicio,fim)>0);
   const equipamentos=(data?.equipamentos||[]).filter(equipamento=>
     equipamento?.ativo!==false||locacoes.some(locacao=>locacao.equipamentoId===equipamento.id));
-  const obraIdsMovimentadas=new Set(locacoes.map(locacao=>locacao.obraId).filter(Boolean));
+  // Locação em obra de cliente grava obraId vazio e o local em
+  // rentalSiteReferences; rentalWorkId lê os dois. Só esta matriz (Cobrança):
+  // calcEquipCustoObra (DRE das obras próprias) continua só com obraId.
+  const obraIdsMovimentadas=new Set(locacoes.map(rentalWorkId).filter(Boolean));
   const obras=rentalProjectOptions(data)
     .filter(obra=>obra?.status==="active"||obraIdsMovimentadas.has(obra.id))
     .sort((a,b)=>{
@@ -237,7 +241,7 @@ export const calcEquipamentosPorObra=(data,ym)=>{
     const porObra={};
     obras.forEach(obra=>{
       const contratos=locacoes.filter(locacao=>
-        locacao.equipamentoId===equipamento.id&&locacao.obraId===obra.id);
+        locacao.equipamentoId===equipamento.id&&rentalWorkId(locacao)===obra.id);
       const unidadesPorDia=new Map();
       const detalhes=[];
       let receita=0,custoDono=0,descontos=0;
@@ -255,7 +259,7 @@ export const calcEquipamentosPorObra=(data,ym)=>{
         custoDono+=custoLocacao;
         detalhes.push({
           locacaoId:locacao.id,
-          obraId:locacao.obraId,
+          obraId:obra.id,
           equipmentLotId:locacao.equipmentLotId||"",
           equipmentUnitId:locacao.equipmentUnitId||"",
           equipmentUnitIds:[...(locacao.equipmentUnitIds||[])],

@@ -133,6 +133,18 @@ describe("motor financeiro de equipamentos", () => {
       .toMatchObject({dias:31,unidadeDias:62,receita:4200,custoDono:4200,lucro:0});
   });
 
+  it("Cobrança por obra mostra a locação em obra de cliente gravada com obraId vazio; o custo da obra própria não muda", () => {
+    const site="rental-site:arcd:obra-1";
+    const data = {
+      obras:[{id:"o1",name:"Obra própria",status:"active"}],
+      rentalClientSites:[{id:site,label:"Obra 1",sourceCompanyId:"arcd",sourceProjectId:"obra-1"}],
+      equipamentos:[{id:"e1",nome:"Betoneira",tarifas:{dia:100}}],
+      locacoesEquip:[{id:"l1",equipamentoId:"e1",obraId:"",rentalSiteReferences:{workId:site},inicio:"2026-09-05",fim:"2026-09-06",quantidade:1}],
+    };
+    expect(calcEquipamentosPorObra(data,"2026-09").totaisPorObra[site]).toMatchObject({receita:200});
+    expect(calcEquipCustoObra(data,"o1","2026-09")).toBe(0);
+  });
+
   it("repasse de terceiro é exatamente o valor líquido da locação, ignorando tarifa de custo legada", () => {
     const data = {
       obras:[{id:"o1",name:"Obra A",status:"active"}],
