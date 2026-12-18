@@ -1,0 +1,62 @@
+{
+  "arquivo": "ponto-obra-homologacao-24.apk",
+  "sha256": "bafc76ba2af092f630ddf279b591b5d4f354585f100e26b74cdb16bdbcb20933",
+  "bytes": 162931136,
+  "package": "br.com.arcd.pontoobra.homologacao.repp20",
+  "versionCode": 24,
+  "versionName": "1.1.5",
+  "ambiente": "homologacao",
+  "apiUrl": "https://homologacao.127.0.0.1.nip.io/api/data",
+  "varianteHomologacao": "repp20",
+  "backendConfirmadoEm": "2026-11-17T19:37:42.109Z",
+  "certificadoSha256": "19ceebef9fc4da9b210c6a1acb6a2feb097a27dc643f53ba47796c0db57e6ff0",
+  "commit": "2f49712ad284d892d2aa8abb5adbebb68ca5e211",
+  "fonteComAlteracoesLocais": false,
+  "fonteSha256": "7d4a4e55ddbcce9cd492b5703250194afa12921429ca2be699c6d68d3ad2c15f",
+  "compiladoEm": "2026-11-17T19:41:21.137Z",
+  "arquiteturas": [
+    "arm64-v8a",
+    "armeabi-v7a",
+    "x86_64"
+  ],
+  "compilador": "Gradle 9.3.1",
+  "buildTools": "36.0.0",
+  "ndk": "27.1.12297006",
+  "modelos": [
+    {
+      "arquivo": "face_detection_front.tflite",
+      "recurso": "res/kd.tflite",
+      "sha256": "3bc182eb9f33925d9e58b5c8d59308a760f4adea8f282370e428c51212c26633"
+    },
+    {
+      "arquivo": "facenet_512.tflite",
+      "recurso": "res/v1.tflite",
+      "sha256": "f0dede2fdf5fd10248aad1d85393d2d40e3494464440bd8fccb2c957baa430b7"
+    }
+  ],
+  "permissoes": [
+    "android.permission.ACCESS_COARSE_LOCATION",
+    "android.permission.ACCESS_FINE_LOCATION",
+    "android.permission.ACCESS_NETWORK_STATE",
+    "android.permission.ACCESS_WIFI_STATE",
+    "android.permission.CAMERA",
+    "android.permission.INTERNET",
+    "android.permission.USE_BIOMETRIC",
+    "android.permission.USE_FINGERPRINT",
+    "android.permission.VIBRATE",
+    "br.com.arcd.pontoobra.homologacao.repp20.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+    "com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE"
+  ],
+  "verificacoes": {
+    "assinatura": true,
+    "pacoteHomologacao": true,
+    "pacotePilotoProducao": false,
+    "endpointEmbutido": true,
+    "backendIsolado": true,
+    "permissoesFinais": true,
+    "atualizacaoCompativel": true,
+    "testeFisico": false
+  },
+  "pilotoProducao": false,
+  "variantePilotoProducao": null
+}

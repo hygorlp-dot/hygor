@@ -1,0 +1,42 @@
+:root {
+  --arcd-gray-0: #ffffff;
+  --arcd-gray-50: #F3F0E9;
+  --arcd-gray-100: #E8E5DF;
+  --arcd-gray-200: #D9DDE2;
+  --arcd-gray-300: #c6c6c6;
+  /* gray-400: mesmo valor do "cinza técnico" (C.cinza) do legado - séries de
+     gráfico e texto neutro secundário. */
+  --arcd-gray-400: #78818B;
+  --arcd-gray-500: #536171;
+  --arcd-gray-600: #536171;
+  --arcd-gray-800: #34445A;
+  --arcd-gray-900: #0D1B2E;
+  /* gray-950: mesmo valor de C.ink do legado - texto sobre fundo de ação
+     (dourado). Mais escuro que gray-900, papel semântico próprio (ver
+     --arcd-action-primary-text), não é "mais um passo de cinza genérico". */
+  --arcd-gray-950: #0D1B2E;
+
+  --arcd-gold-300: #EEE5D5;
+  --arcd-gold-400: #7B6030;
+  --arcd-gold-500: #18304C;
+  --arcd-gold-600: #7B6030;
+
+  --arcd-green-500: #2e6652;
+  --arcd-red-500: #a63b3b;
+  --arcd-orange-500: #855a24;
+  --arcd-blue-500: #355874;
+  --arcd-purple-500: #536171;
+
+  /* Acesso institucional e ilustração do clima. */
+  --arcd-login-canvas: #171b20;
+  --arcd-login-visual: #10161c;
+  --arcd-login-veil-desktop: linear-gradient(90deg, rgb(12 18 26 / 6%) 32%, rgb(15 22 30 / 36%) 64%, var(--arcd-login-canvas) 100%);
+  --arcd-login-veil-mobile: linear-gradient(180deg, rgb(8 13 20 / 5%), #080d14 92%);
+  --arcd-login-mark-border: rgb(212 175 55 / 28%);
+  --arcd-login-mark-surface: rgb(212 175 55 / 6%);
+  --arcd-weather-sky: #fafafa;
+  --arcd-weather-sun: #fbf3d8;
+  --arcd-weather-cloud: #eef0f1;
+  --arcd-weather-rain: #e6ebee;
+  --arcd-weather-storm: #e2e1e6;
+}

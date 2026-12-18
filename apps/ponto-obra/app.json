@@ -1,0 +1,69 @@
+{
+  "expo": {
+    "name": "MARCELL Ponto",
+    "slug": "ponto-obra",
+    "version": "1.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/marcell-icon.png",
+    "backgroundColor": "#0D1B2E",
+    "android": {
+      "package": "br.com.arcd.pontoobra",
+      "adaptiveIcon": {
+        "backgroundColor": "#0D1B2E",
+        "foregroundImage": "./assets/marcell-icon.png"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.WRITE_SETTINGS",
+        "android.permission.READ_PHONE_STATE"
+      ],
+      "allowBackup": false
+    },
+    "plugins": [
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ],
+      "expo-secure-store",
+      "expo-asset",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "O Ponto de Obra usa a câmera para reconhecer o rosto de quem bate o ponto e guardar a foto como comprovante.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "O Ponto de Obra registra a localização de cada batida para confirmar que o aparelho está na obra."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/marcell-icon.png",
+          "imageWidth": 160,
+          "backgroundColor": "#0D1B2E"
+        }
+      ]
+    ],
+    "extra": {
+      "apiUrl": "https://pontosarcd.vercel.app/api/data",
+      "eas": {
+        "projectId": "5e74ab72-e0ab-4215-84f1-b3e4794eb046"
+      }
+    },
+    "owner": "hygorf"
+  }
+}

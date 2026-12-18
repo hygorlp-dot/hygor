@@ -1,0 +1,130 @@
+.reconciliation-category {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--arcd-space-2);
+  color: var(--arcd-text-primary);
+  font-size: var(--arcd-type-control, 14px);
+}
+
+.reconciliation-category > label {
+  color: var(--arcd-text-primary);
+  font-size: var(--arcd-type-label, 13px);
+  line-height: var(--arcd-line-height-normal, 1.5);
+}
+
+/* Input owns the border and focus treatment, including the app's global
+   input rules. Keeping the clear button beside it avoids covering text. */
+.reconciliation-category__control {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  gap: var(--arcd-space-1);
+}
+
+.reconciliation-category__input {
+  min-width: 0;
+  flex: 1 1 0;
+  font-size: inherit;
+}
+
+.reconciliation-category__clear {
+  flex: 0 0 auto;
+  width: var(--arcd-control-height, 40px);
+  min-width: 40px;
+  min-height: 40px;
+}
+
+.reconciliation-category__popup {
+  display: flex;
+  flex-direction: column;
+  width: var(--radix-popover-trigger-width);
+  max-width: calc(100vw - 16px);
+  max-height: min(240px, var(--radix-popover-content-available-height, 240px));
+  overflow: hidden;
+  padding: 0;
+  font-size: var(--arcd-type-control, 14px);
+}
+
+.reconciliation-category__popup ul {
+  list-style: none;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: var(--arcd-space-1);
+}
+
+.reconciliation-category__popup li {
+  display: flex;
+  align-items: center;
+  gap: var(--arcd-space-2);
+  min-height: 40px;
+  padding: var(--arcd-space-2) var(--arcd-space-2);
+  border-radius: var(--arcd-radius-sm, 6px);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.reconciliation-category__popup li[data-active="true"] {
+  background: var(--arcd-surface-muted);
+}
+
+.reconciliation-category__popup li[aria-selected="true"] {
+  background: var(--arcd-action-primary-subtle);
+}
+
+.reconciliation-category__option-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.reconciliation-category__check {
+  display: inline-flex;
+  flex: 0 0 16px;
+  width: 16px;
+  color: var(--arcd-text-primary);
+}
+
+.reconciliation-category__popup strong {
+  display: block;
+  font-weight: var(--arcd-font-weight-medium, 500);
+  line-height: var(--arcd-line-height-normal, 1.5);
+}
+
+.reconciliation-category__popup small {
+  display: block;
+  margin-top: var(--arcd-space-half);
+  color: var(--arcd-text-secondary);
+  font-size: var(--arcd-type-caption, 12px);
+  line-height: var(--arcd-line-height-normal, 1.5);
+}
+
+.reconciliation-category__popup p {
+  margin: 0;
+  padding: var(--arcd-space-3);
+  color: var(--arcd-text-secondary);
+  font-size: var(--arcd-type-caption, 12px);
+  line-height: var(--arcd-line-height-normal, 1.5);
+}
+
+@media (max-width: 767px) {
+  .reconciliation-category__input,
+  .reconciliation-category__clear,
+  .reconciliation-category__popup li {
+    min-height: var(--arcd-touch-target-min, 44px);
+  }
+  .reconciliation-category__clear {
+    min-width: var(--arcd-touch-target-min, 44px);
+  }
+  .reconciliation-category__input {
+    font-size: var(--arcd-type-control-touch, 16px);
+  }
+}
+
+.reconciliation-toolbar>.reconciliation-category{flex:1 1 230px;max-width:350px}.reconciliation-toolbar{align-items:flex-end}
+.reconciliation-dre-effect{padding:var(--arcd-space-2) var(--arcd-space-3);border:var(--arcd-border-width) solid var(--arcd-border-default);border-radius:var(--arcd-radius-control);background:var(--arcd-surface-card);font-size:var(--arcd-type-caption,12px);line-height:1.5;overflow-wrap:anywhere}
+.reconciliation-dre-effect strong{display:block;margin-bottom:var(--arcd-space-1)}.reconciliation-dre-effect p{margin:0}.reconciliation-dre-effect[data-effect="revenue"]{border-color:var(--arcd-success-border)}.reconciliation-dre-effect[data-effect="funding"],.reconciliation-dre-effect[data-effect="loan"],.reconciliation-dre-effect[data-effect="unallocated"]{border-color:var(--arcd-warning-border)}
+.reconciliation-existing-first{padding:var(--arcd-space-3);border:var(--arcd-border-width) solid var(--arcd-info-border);border-radius:var(--arcd-radius-control);background:var(--arcd-surface-card);font-size:var(--arcd-type-label,13px);line-height:1.5}.reconciliation-existing-first p{margin:var(--arcd-space-1) 0 var(--arcd-space-2)}.reconciliation-existing-first>div{display:flex;gap:var(--arcd-space-2);flex-wrap:wrap}
+@media(max-width:600px){.reconciliation-toolbar>.reconciliation-category{max-width:none;flex-basis:100%}}

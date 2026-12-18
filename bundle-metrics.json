@@ -1,0 +1,235 @@
+{
+  "generatedAt": "2026-12-07T19:49:33.564Z",
+  "totals": {
+    "bytes": 6711555,
+    "gzipBytes": 1896771
+  },
+  "assets": [
+    {
+      "name": "LegacyApp-BlVnOR55.js",
+      "bytes": 1224942,
+      "gzipBytes": 344639
+    },
+    {
+      "name": "od-D5Q25_Ka.js",
+      "bytes": 596077,
+      "gzipBytes": 164725
+    },
+    {
+      "name": "od-CSs7WaE5.js",
+      "bytes": 551821,
+      "gzipBytes": 164581
+    },
+    {
+      "name": "od-BXng3PZN.js",
+      "bytes": 492324,
+      "gzipBytes": 144452
+    },
+    {
+      "name": "od-D46t_DGL.js",
+      "bytes": 514342,
+      "gzipBytes": 143474
+    },
+    {
+      "name": "p-B6aDZRZX.js",
+      "bytes": 436376,
+      "gzipBytes": 142271
+    },
+    {
+      "name": "od-BKxOV4Hb.js",
+      "bytes": 412876,
+      "gzipBytes": 113015
+    },
+    {
+      "name": "style-OBPNKwke.css",
+      "bytes": 778982,
+      "gzipBytes": 106688
+    },
+    {
+      "name": "spreadsheet-tools-BIgJZuxK.js",
+      "bytes": 356773,
+      "gzipBytes": 93952
+    },
+    {
+      "name": "pdf.worker.min-DbyjauxO.js",
+      "bytes": 285887,
+      "gzipBytes": 84570
+    },
+    {
+      "name": "charts-DzBC_aMj.js",
+      "bytes": 260158,
+      "gzipBytes": 81911
+    },
+    {
+      "name": "h-DsioAJxE.js",
+      "bytes": 110078,
+      "gzipBytes": 79673
+    },
+    {
+      "name": "i-V0fBOrYc.js",
+      "bytes": 228327,
+      "gzipBytes": 75393
+    },
+    {
+      "name": "vendor-eWZAiiAq.js",
+      "bytes": 140165,
+      "gzipBytes": 44865
+    },
+    {
+      "name": "fi-C5YPDwlu.js",
+      "bytes": 110870,
+      "gzipBytes": 36639
+    },
+    {
+      "name": "ClientPortalApp-Bw1oKq6k.js",
+      "bytes": 56580,
+      "gzipBytes": 16039
+    },
+    {
+      "name": "index-BaK22FhF.js",
+      "bytes": 26486,
+      "gzipBytes": 9906
+    },
+    {
+      "name": "r-CIk5FjsC.js",
+      "bytes": 25998,
+      "gzipBytes": 9015
+    },
+    {
+      "name": "L-DDeybj6J.js",
+      "bytes": 18790,
+      "gzipBytes": 6674
+    },
+    {
+      "name": "z-nwXeMx4L.js",
+      "bytes": 13318,
+      "gzipBytes": 6570
+    },
+    {
+      "name": "l-D7XL_kGm.js",
+      "bytes": 17104,
+      "gzipBytes": 6057
+    },
+    {
+      "name": "sinapi-parser.worker-C31tTWYH.js",
+      "bytes": 9464,
+      "gzipBytes": 3560
+    },
+    {
+      "name": "C-BJ8OznFT.js",
+      "bytes": 6152,
+      "gzipBytes": 2630
+    },
+    {
+      "name": "f-BejcFxYd.js",
+      "bytes": 9529,
+      "gzipBytes": 2592
+    },
+    {
+      "name": "S-CNoLw5CH.js",
+      "bytes": 5024,
+      "gzipBytes": 2071
+    },
+    {
+      "name": "S-CsRYDLEn.js",
+      "bytes": 4413,
+      "gzipBytes": 2047
+    },
+    {
+      "name": "S-DmdNrA5w.js",
+      "bytes": 4293,
+      "gzipBytes": 1882
+    },
+    {
+      "name": "s-Peyf34V1.js",
+      "bytes": 3136,
+      "gzipBytes": 1586
+    },
+    {
+      "name": "L-B7pAHXfo.js",
+      "bytes": 2871,
+      "gzipBytes": 1328
+    },
+    {
+      "name": "orse-parser.worker-DpWkLuF4.js",
+      "bytes": 3090,
+      "gzipBytes": 1236
+    },
+    {
+      "name": "t-BruSktos.js",
+      "bytes": 2274,
+      "gzipBytes": 1060
+    },
+    {
+      "name": "U-DkVWHOqV.js",
+      "bytes": 1544,
+      "gzipBytes": 773
+    },
+    {
+      "name": "r-C8g60kSg.js",
+      "bytes": 911,
+      "gzipBytes": 512
+    },
+    {
+      "name": "M-DUBK90Pv.js",
+      "bytes": 580,
+      "gzipBytes": 385
+    }
+  ],
+  "media": {
+    "totals": {
+      "bytes": 1893093
+    },
+    "assets": [
+      {
+        "name": "media/login-background.webm",
+        "bytes": 1826609
+      },
+      {
+        "name": "login-architectural-landscape-ATwiky3j.webp",
+        "bytes": 66484
+      }
+    ]
+  },
+  "budget": {
+    "limits": {
+      "totalGzipBytes": 1900544,
+      "genericJavaScriptGzipBytes": 204800,
+      "staticMediaTotalBytes": 4194304,
+      "genericStaticMediaBytes": 1048576,
+      "chunks": [
+        {
+          "label": "financial-operational-core",
+          "maxGzipBytes": 208896
+        },
+        {
+          "label": "LegacyApp",
+          "maxGzipBytes": 583680
+        },
+        {
+          "label": "spreadsheet-tools",
+          "maxGzipBytes": 281600
+        },
+        {
+          "label": "charts",
+          "maxGzipBytes": 128000
+        },
+        {
+          "label": "vendor",
+          "maxGzipBytes": 102400
+        },
+        {
+          "label": "ClientPortalApp",
+          "maxGzipBytes": 51200
+        }
+      ],
+      "media": [
+        {
+          "label": "vídeo de fundo do login",
+          "maxBytes": 3145728
+        }
+      ]
+    },
+    "violations": []
+  }
+}

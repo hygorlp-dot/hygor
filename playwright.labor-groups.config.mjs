@@ -1,0 +1,2 @@
+import {defineConfig} from '@playwright/test';
+export default defineConfig({testDir:'./e2e',timeout:60000,workers:2,reporter:'list',testMatch:'labor-groups.spec.js',outputDir:'artifacts/labor-groups',use:{baseURL:'http://127.0.0.1:4250',serviceWorkers:'block',screenshot:'only-on-failure'},projects:[{name:'desktop',use:{viewport:{width:1440,height:1080}}},{name:'mobile',use:{viewport:{width:390,height:844},isMobile:true,hasTouch:true}}]});

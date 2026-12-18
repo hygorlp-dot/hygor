@@ -1,0 +1,5 @@
+feature,area,priority,original,clone,notes
+Faixa superior de navegação,Obras,must,observada,sim,O MARCELL mantém seus grupos e os tokens do próprio tema
+Detalhes e atividade vinculados à obra,Obras,must,documentado,sim,Painel ativo abaixo da faixa
+Seleção visível ao voltar à obra,Obras,should,não conferido,sim,Verificação local em 1440 e 390 px
+Direção dos pagamentos indicada no rótulo,Financeiro,should,documentado,sim,Próximos recebimentos identifica as medições do cliente a receber

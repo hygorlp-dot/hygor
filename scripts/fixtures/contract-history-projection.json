@@ -1,0 +1,94 @@
+{
+  "entityId": "qa-mrc",
+  "fixture": true,
+  "projectionVersion": "2026-12-contraprestacoes-antecipadas-v24",
+  "comparisons": [
+    {
+      "period": "2026-02",
+      "workId": "obra-data",
+      "contractId": "CT-DATA",
+      "sourceId": "tit-can",
+      "origin": "financial_titles",
+      "baseline": {
+        "revenueCents": 0,
+        "cashInCents": 0
+      },
+      "exactOrigin": {
+        "ids": [
+          "canonical_settlement:sett-can:cash_in",
+          "canonical_settlement:sett-can:receivable",
+          "canonical_title:tit-can:receivable",
+          "canonical_title:tit-can:revenue"
+        ],
+        "revenueCents": 12001,
+        "cashInCents": 0,
+        "receivableCents": 12001,
+        "contractLiabilityCents": 0
+      }
+    },
+    {
+      "period": "2026-03",
+      "workId": "obra-estorno",
+      "contractId": "CT-EST",
+      "sourceId": "med-estorno",
+      "origin": "medicoes",
+      "baseline": {
+        "revenueCents": 0,
+        "cashInCents": 40000,
+        "receivableCents": 60000
+      },
+      "exactOrigin": {
+        "ids": [
+          "medicao:med-estorno:receivable",
+          "medicao:med-estorno:revenue"
+        ],
+        "revenueCents": 0,
+        "cashInCents": 0,
+        "receivableCents": 100000,
+        "contractLiabilityCents": 0
+      }
+    },
+    {
+      "period": "2026-02",
+      "workId": "obra-entrada",
+      "contractId": "CT-ENT",
+      "sourceId": "med-entrada",
+      "origin": "medicoes",
+      "baseline": {
+        "revenueCents": 20000,
+        "cashInCents": 0,
+        "receivableCents": 20000
+      },
+      "exactOrigin": {
+        "ids": [
+          "medicao:med-entrada:contract-liability",
+          "medicao:med-entrada:receivable"
+        ],
+        "revenueCents": 0,
+        "cashInCents": 0,
+        "receivableCents": 20000,
+        "contractLiabilityCents": 20000
+      }
+    },
+    {
+      "period": "2026-02",
+      "workId": "obra-estorno",
+      "contractId": "CT-EST",
+      "sourceId": "med-estorno",
+      "origin": "medicoes",
+      "baseline": {
+        "revenueCents": 100000
+      },
+      "exactOrigin": {
+        "ids": [
+          "medicao:med-estorno:receivable",
+          "medicao:med-estorno:revenue"
+        ],
+        "revenueCents": 100000,
+        "cashInCents": 0,
+        "receivableCents": 100000,
+        "contractLiabilityCents": 0
+      }
+    }
+  ]
+}

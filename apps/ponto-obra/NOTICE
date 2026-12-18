@@ -1,0 +1,24 @@
+Ponto de Obra (ARCD)
+
+Este app inclui modelos e geometria de pré-processamento derivados de:
+
+face_detection_tflite
+Copyright Hugo Cornellier
+https://github.com/hugocornellier/face_detection_tflite
+Licenciado sob a Apache License, Version 2.0
+(http://www.apache.org/licenses/LICENSE-2.0)
+
+- assets/modelos/face_detection_front.tflite (BlazeFace, Google MediaPipe, Apache-2.0)
+- assets/modelos/facenet_512.tflite (FaceNet-512 distribuído pelo projeto
+  react-native-offline-face-auth, commit e SHA-256 fixados no script de build;
+  licença declarada pelo projeto-fonte: Apache-2.0 / MIT)
+- src/logica/rosto.js: decodificação das âncoras SSD e recorte alinhado para o
+  vetor facial, portados do código Dart da biblioteca acima.
+
+Fontes IBM Plex Sans e IBM Plex Mono (pacotes @expo-google-fonts/ibm-plex-sans
+e @expo-google-fonts/ibm-plex-mono)
+Copyright IBM Corp.
+Licenciadas sob a SIL Open Font License, Version 1.1
+(https://openfontlicense.org)
+
+Fonte do FaceNet-512: https://github.com/aashup/face-auth

@@ -1,0 +1,45 @@
+import {readFile} from 'node:fs/promises';
+import {expect,test} from '@playwright/test';
+import {buildRequestedDreProjectionRows} from '../server/dre-projection.js';
+import {defaultAnnualLayout} from '../src/domains/dre/annual-statement.js';
+import {dreNumericPayroll} from '../src/fixtures/dre-numeric-payroll.js';
+
+test('folha administrativa compõe o memorial e o CSV do DRE anual',async({page,baseURL})=>{
+  const user={id:'audit-fin',nome:'Financeiro QA',role:'financeiro',email:'finance@audit.test',active:true};
+  const data={...dreNumericPayroll(),usuarios:[user],obras:[],attendance:{}};
+  const month=buildRequestedDreProjectionRows(data,[{year:2026,month:6,scope:'company_dre',includeMemorial:true}])[0].payload;
+  const months=Array.from({length:12},(_,index)=>index===6?month:{});
+  const origin=new URL(baseURL).origin;
+  await page.clock.setFixedTime(new Date('2026-08-10T12:00:00Z'));
+  await page.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+  await page.route('**/api/**',route=>route.fulfill({json:{ok:true,items:[],bases:[]}}));
+  await page.route('**/api/data',route=>{
+    const {action}=route.request().postDataJSON()||{};
+    if(action==='profiles')return route.fulfill({json:{usuarios:[user],precisaSetup:false}});
+    if(action==='financial-annual-dre-report')return route.fulfill({json:{ok:true,year:2026,layout:defaultAnnualLayout(),months,issues:[]}});
+    if(action==='financial-company-dre-report')return route.fulfill({json:{ok:true,current:month,history:[]}});
+    return route.fulfill({json:{ok:true,usuario:user,data,accessToken:'fixture',refreshToken:'fixture',updatedAt:'2026-08-10T12:00:00Z'}});
+  });
+  await page.goto('/');
+  await page.locator('#login-email').fill(user.email);
+  await page.locator('#login-senha').fill('isolado');
+  await page.getByRole('button',{name:'Acessar central MARCELL',exact:true}).click();
+  const group=page.locator('.arcd-sidebar .nav-grp-hd').filter({hasText:/^Visão gerencial/});
+  const submenu=group.locator("xpath=following-sibling::*[contains(@class,'nav-body')][1]");
+  await expect(group).toBeVisible();
+  if(!await submenu.isVisible())await group.click();
+  await submenu.getByRole('button',{name:'DRE empresa',exact:true}).click();
+  await page.getByRole('button',{name:'DRE anual ajustável',exact:true}).click();
+  await page.getByRole('button',{name:'Mão de obra das obras, Jul: R$ 12.000,00',exact:true}).click();
+  const memorial=page.getByRole('dialog');
+  await expect(memorial).toContainText('Empresa (sem obra)');
+  await expect(memorial).toContainText('Mão de obra própria');
+  await memorial.getByRole('button',{name:'Fechar',exact:true}).click();
+  const pending=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Exportar CSV',exact:true}).click();
+  const csv=await readFile(await (await pending).path(),'utf8');
+  const payrollRow=csv.split(/\r?\n/).find(row=>row.includes('Mão de obra das obras')).split(';');
+  const resultRow=csv.split(/\r?\n/).find(row=>row.includes('Lucro líquido')).split(';');
+  expect(payrollRow[7]).toBe('"12.000,00"');
+  expect(resultRow[7]).toBe('"-12.000,00"');
+});

@@ -1,0 +1,79 @@
+{
+  "data": "2026-11-10T18:39:12.960014+00:00",
+  "baseLocal": "681a958c39c2c370277dda5b108400d855150efd",
+  "mte": {
+    "destinatario": "normatizacao.sit@trabalho.gov.br",
+    "fonteContato": "https://www.gov.br/trabalho-e-emprego/pt-br/assuntos/inspecao-do-trabalho/sit",
+    "gmailMessageId": "1a1c6b08ca4512ce",
+    "gmailThreadId": "1a1c6b08ca4512ce",
+    "estado": "SENT",
+    "enviadoEm": "2026-11-10T15:20:21-03:00",
+    "recebimentoConfirmado": false,
+    "protocoloMte": null,
+    "dadosDeTrabalhadoresAnexados": false
+  },
+  "testes": {
+    "jsFiscalTempoEAjuda": 262,
+    "postgresIsolado": 10,
+    "pythonAssinatura": 55,
+    "totalAutomatizadoAprovado": 327,
+    "falhas": 0,
+    "pgAdiadosNaRodadaJsExecutadosSeparadamente": 5,
+    "regressaoEmpregadorIncluidaNoTotal": 9,
+    "checksPkiRealSeparados": 6,
+    "lint": "aprovado",
+    "typecheck": "aprovado",
+    "manual": "sincronizado",
+    "detectorTexto": []
+  },
+  "ensaiosReaisDeAssinatura": {
+    "tipo": "Documento de ensaio, sem batida ou pessoa real",
+    "verificacao": {
+      "padrao": "PAdES",
+      "integridade": true,
+      "confiavel": true,
+      "icpBrasil": true,
+      "documentoInteiro": true,
+      "desenvolvedorConferido": true,
+      "certificadoSha256": "b502175a5ff4b8d75eb00a890cc03a76db14a77a6d046e370f2222f46e7f0891",
+      "revogacao": "verificada",
+      "modo": "producao",
+      "saidaSha256": "272cfa8bc85069d1207c185b497402494979352aad939c97ba9299894213ca94",
+      "validadoEm": "2026-11-10T18:26:21.182053+00:00",
+      "entradaSha256": "f570b232e9257c635cebb4a56a54597549952cf5f7e8bbfb49aeb0c2103afdb5"
+    },
+    "cofre": "SQLite isolado",
+    "restauracaoBytesIdenticos": true,
+    "pfxPreservado": true,
+    "enviadoAAlguem": false
+  },
+  "cadastroConsultado": {
+    "somenteLeitura": true,
+    "B2-04": "Empregador divergente da confirmacao do usuario",
+    "P1-08": "Identificacao da empregadora ausente",
+    "cnoCaepfNosEstabelecimentos": "Ambos vazios; nao indica inexistencia da inscricao"
+  },
+  "limites": [
+    "AFD misto pendente de referencia interpretativa",
+    "Sem certificado INPI localizado no dossie consultado",
+    "Sem assinatura de atestado tecnico",
+    "Sem aceite da infraestrutura ou coletor definitivo",
+    "Sem instalacao do candidato"
+  ],
+  "preservacao": {
+    "semPush": true,
+    "semDeploy": true,
+    "semEscritaProducao": true,
+    "semEditarBatidasReais": true,
+    "semEditarPagamentosReais": true,
+    "semAlterarAPKs": true
+  },
+  "arquivosDeTeste": {
+    "fiscalTempoAjudaSha256": "e4d0edf6857cedd44b4a75355c728b5323aca5f4330fdb83e6f71b11a039ff16",
+    "postgresSha256": "9638ce01af0c13d3c95306d542a66040d4cf7ef7a9c41da49701b8d87116a8e8"
+  },
+  "apksSha256": {
+    "APK18": "c44704a3be2cd3a98f82f9a09009ad68a7b3bc1251a9dde4bba113ac30a64e51",
+    "APK21": "a473ba8f5f3dc29cf2b10a3c89352d8b870bcace6979011102de0d5bc3c3d628"
+  }
+}

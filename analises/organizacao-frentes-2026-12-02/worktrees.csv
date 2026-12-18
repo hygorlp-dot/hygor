@@ -1,0 +1,97 @@
+﻿Pasta;Commit;Branch;Contida na base da publicação;Entradas no status Git;Classificação
+C:/dev/releases/audit-financial-usability-20261117;e039c36695e2;codex/audit-financial-usability-20261117;sim;0;Candidata a arquivamento
+C:/dev/releases/compras-aprovacao-20261119;051a5dc37562;codex/compras-aprovacao-release-20261119;sim;0;Candidata a arquivamento
+C:/dev/releases/dre-conciliacao-baseline-20261202;ee7e6fe51308;HEAD destacado;sim;0;Candidata a arquivamento
+C:/dev/releases/dre-escopo-mobile-20261117;e6989c7b8af6;codex/dre-escopo-mobile-20261117;sim;0;Candidata a arquivamento
+C:/dev/releases/dre-saldo-conta-20261119;41e4ed615337;codex/dre-saldo-conta-release-20261119;sim;0;Candidata a arquivamento
+C:/dev/releases/dre-triagem-mobile-20261118;627260989359;codex/dre-triagem-mobile-20261118;sim;0;Candidata a arquivamento
+C:/dev/releases/filtro-descontos-locacoes-20261201;4e4a8a254270;codex/filtro-descontos-locacoes-20261201;sim;0;Candidata a arquivamento
+C:/dev/releases/fin-caixa-etapa7-20261119;455ebbe46ceb;codex/fin-caixa-etapa7-release-20261119;sim;0;Candidata a arquivamento
+C:/dev/releases/fin-conc-resposta-20261119;66441ae8d5e4;codex/fin-conc-resposta-release-20261119;sim;0;Candidata a arquivamento
+C:/dev/releases/fin-medicoes-etapa6-20261119;906567fab7f8;codex/fin-medicoes-etapa6-release-20261119;sim;0;Candidata a arquivamento
+C:/dev/releases/fin-pix-nome-20261119;51f8232aed9e;codex/fin-pix-nome-release-20261119;sim;0;Candidata a arquivamento
+C:/dev/releases/folha-composicao-20261119;046c57f416c2;codex/folha-composicao-release-20261119;sim;0;Candidata a arquivamento
+C:/dev/releases/folha-desconto-20261119;65e7ce6d9d14;codex/folha-desconto-release-20261119;sim;0;Candidata a arquivamento
+C:/dev/releases/mrc-saldo-ofx-baseline-20261202;eb413e0d6aaf;HEAD destacado;sim;0;Candidata a arquivamento
+C:/dev/releases/navegacao-compacta-20261118;ed7a81975b2d;codex/navegacao-compacta-20261118;sim;0;Candidata a arquivamento
+C:/dev/releases/operacao-mobile-20261117;a180eb340783;codex/operacao-mobile-20261117;sim;0;Candidata a arquivamento
+C:/dev/releases/operacao-mobile-20261118;cabfc6100b3d;codex/operacao-mobile-refinada-20261118;sim;0;Candidata a arquivamento
+C:/dev/releases/ponto-atestado-20261119;219719345dc8;codex/ponto-atestado-release-20261119;sim;0;Candidata a arquivamento
+C:/dev/releases/reauditoria-mobile-20261117;2ada89362cef;codex/reauditoria-mobile-20261117;sim;0;Candidata a arquivamento
+C:/dev/releases/revisao-descontos-locacoes-20261201;2211415c45ea;codex/revisao-descontos-locacoes-20261201;sim;0;Candidata a arquivamento
+C:/dev/releases/saldo-revisado-contas-receber-20261201;ee7e6fe51308;codex/saldo-revisado-aviso-conciliacao-20261201;sim;0;Candidata a arquivamento
+C:/dev/releases/usability-roadmap-20261115;e297fbe5c62c;codex/usability-roadmap-20261115;sim;0;Candidata a arquivamento
+C:/dev/releases/usability-roadmap-stage2-20261116;e0866fceaac3;codex/usability-roadmap-stage2-20261116;sim;0;Candidata a arquivamento
+C:/dev/releases/usability-roadmap-stage3-20261117;287d8ae952e7;codex/usability-roadmap-stage3-20261117;sim;0;Candidata a arquivamento
+C:/dev/releases/marcell-controls-baseline-20261102;4b14ca103f08;HEAD destacado;não;0;Comparar commits antes de arquivar
+C:/dev/releases/marcell-migration-baseline-20261101;f3e16e626059;HEAD destacado;não;0;Comparar commits antes de arquivar
+C:/dev/releases/ponto-almoco-20261031;edf48315fc56;codex/ponto-almoco-release-20261031;não;0;Comparar commits antes de arquivar
+C:/dev/releases/ponto-duplicidade-deploy-20261103;2bc873e1723d;codex/ponto-duplicidade-deploy-20261103;não;0;Comparar commits antes de arquivar
+C:/dev/releases/ponto-entrada-duplicada-20261103;98fe06be757b;codex/ponto-entrada-duplicada-20261103;não;0;Comparar commits antes de arquivar
+C:/dev/releases/ponto-tolerancia-20261031;4f03706c1f45;codex/ponto-tolerancia-cct-20261031;não;0;Comparar commits antes de arquivar
+C:/dev/releases/relatorio-tempo-obra-20261104;161649dc7cec;codex/relatorio-tempo-obra-20261104;não;0;Comparar commits antes de arquivar
+C:/dev/releases/rh-lotacao-tres-dias-20261101;7cdea3ea70fa;codex/rh-lotacao-tres-dias-20261101;não;0;Comparar commits antes de arquivar
+C:/dev/releases/work-time-deploy-20261104;3ea43e1f7804;codex/work-time-deploy-20261104;não;0;Comparar commits antes de arquivar
+C:/dev/releases/mrc-documentos-movimento-20261202;33e22817e030;HEAD destacado;não;0;Entrega nova da Conciliação
+C:/dev/releases/ajustes-consolidados-20261126;ba50875b8ddc;codex/ajustes-consolidados-20261126;sim;1;Preservar e revisar alterações ou evidências
+C:/dev/releases/arquitetura-obsoletos-release-20261126;c18f84157678;codex/arquitetura-obsoletos-release-20261126;sim;2;Preservar e revisar alterações ou evidências
+C:/dev/releases/arquivos-arraste-20261114;cd584b1d1871;codex/arquivos-arraste-release-20261114;não;21;Preservar e revisar alterações ou evidências
+C:/dev/releases/arquivos-dossie-local-20261031;c580442ae6fe;codex/arquivos-dossie-local-20261031;não;1;Preservar e revisar alterações ou evidências
+C:/dev/releases/arquivos-exclusao-20261115;7a3b0933da7c;codex/arquivos-exclusao-release-20261115;não;24;Preservar e revisar alterações ou evidências
+C:/dev/releases/arquivos-exclusao-lote-20261115;ecd2e95959de;codex/arquivos-exclusao-lote-release-20261115;não;53;Preservar e revisar alterações ou evidências
+C:/dev/releases/arquivos-lote-20261115;4f7c194becc9;codex/arquivos-lote-release-20261115;não;39;Preservar e revisar alterações ou evidências
+C:/dev/releases/arquivos-native-20261031;dbc123edf179;codex/arquivos-native-release-20261031;não;1;Preservar e revisar alterações ou evidências
+C:/dev/releases/auditoria-20261031;09ee4b0090cb;codex/auditoria-release;não;2;Preservar e revisar alterações ou evidências
+C:/dev/releases/capas-protegidas-release-20261126;d228cea86a95;codex/capas-protegidas-release-20261126;sim;1;Preservar e revisar alterações ou evidências
+C:/dev/releases/compras-producao-20261030;c605d46d9287;release/compras-20261030;não;1;Preservar e revisar alterações ou evidências
+C:/dev/releases/conciliacao-projetos-20261119;dcd2d7a3c6c0;codex/conciliacao-projetos-release-20261119;sim;1;Preservar e revisar alterações ou evidências
+C:/dev/releases/dre-conciliacao-20261202;4f966099e92b;codex/mrc-ownership-data-20261202;não;1;Preservar e revisar alterações ou evidências
+C:/dev/releases/equipment-field-checklist-20261202;d712bfd3ee63;codex/equipment-field-checklist-release-20261202;sim;1;Preservar e revisar alterações ou evidências
+C:/dev/releases/fabeja-dialog-integrated-20261126;aba4476bc973;codex/fabeja-dialog-integrated-20261126;sim;1;Preservar e revisar alterações ou evidências
+C:/dev/releases/fin-banco-projecoes-20261119;d3718a01c87f;codex/fin-banco-projecoes-release-20261119;sim;3;Preservar e revisar alterações ou evidências
+C:/dev/releases/fin-documentos-etapa4-20261119;db9bd8eecbe7;codex/fin-documentos-etapa4-release-20261119;sim;2;Preservar e revisar alterações ou evidências
+C:/dev/releases/fin-pagamentos-etapa5-20261119;703e28f1a62a;codex/fin-pagamentos-etapa5-release-20261119;sim;2;Preservar e revisar alterações ou evidências
+C:/dev/releases/fin-roadmap-1-3-20261119;d65d243d741e;codex/fin-roadmap-1-3-release-20261119;sim;3;Preservar e revisar alterações ou evidências
+C:/dev/releases/init-bundle-20261031;5c610d518fd8;codex/init-bundle-release-20261031;não;3;Preservar e revisar alterações ou evidências
+C:/dev/releases/login-editorial-release-20261126;e670413756c4;codex/login-editorial-release-20261126;sim;4;Preservar e revisar alterações ou evidências
+C:/dev/releases/marcell-20261031-financeiro;afca134e1b39;release/marcell-20261031-financeiro;não;8;Preservar e revisar alterações ou evidências
+C:/dev/releases/marcell-dismissal-local-20261101;fa75fd148cda;codex/rh-direct-dismissal-20261101;não;1;Preservar e revisar alterações ou evidências
+C:/dev/releases/marcell-precise-local-20261101;8bfa833d331b;codex/marcell-precise-local-20261101;não;1;Preservar e revisar alterações ou evidências
+C:/dev/releases/marcell-saas-release-20261101;23057ef1dea4;codex/sap-operational-theme-20261101;não;20;Preservar e revisar alterações ou evidências
+C:/dev/releases/marcell-sidebar-20261101;abc6d1851721;codex/sidebar-consolidated-20261101;não;2;Preservar e revisar alterações ou evidências
+C:/dev/releases/modo-tv-plataforma-20261123;0fb6f225b19b;codex/modo-tv-plataforma-release-20261123;sim;3;Preservar e revisar alterações ou evidências
+C:/dev/releases/mrc-carteira-unificada-20261202;5bf1684d72f6;codex/mrc-carteira-unificada-20261202;sim;30;Preservar e revisar alterações ou evidências
+C:/dev/releases/mrc-revisao-duplicidades-20261202;f2ca14404e24;codex/mrc-revisao-duplicidades-20261202;não;2;Preservar e revisar alterações ou evidências
+C:/dev/releases/mrc-revisao-duplicidades-integrada-20261202;7d265014d008;codex/mrc-revisao-duplicidades-integrada-20261202;sim;2;Preservar e revisar alterações ou evidências
+C:/dev/releases/mrc-rh-equipamentos-final-20261202;55d1c7c3553b;codex/mrc-rh-equipamentos-final-20261202;não;1;Preservar e revisar alterações ou evidências
+C:/dev/releases/mrc-rh-equipamentos-integrado-20261202;340c4f1e5c5d;codex/mrc-rh-equipamentos-integrado-20261202;não;1;Preservar e revisar alterações ou evidências
+C:/dev/releases/mrc-rh-fila-equipamentos-20261202;01fb777f89c5;codex/mrc-rh-fila-equipamentos-20261202;não;2;Preservar e revisar alterações ou evidências
+C:/dev/releases/mrc-rh-guard-frota-20261202;55d1c7c3553b;codex/mrc-rh-guard-frota-20261202;não;5;Preservar e revisar alterações ou evidências
+C:/dev/releases/mrc-saldo-ofx-20261202;6d9c6810d696;codex/mrc-saldo-ofx-20261202;sim;2;Preservar e revisar alterações ou evidências
+C:/dev/releases/obras-orcamento-20261124;f09ed0522bf2;codex/obras-orcamento-producao-20261124;não;2;Preservar e revisar alterações ou evidências
+C:/dev/releases/orcamento-fabeja-aceite-20261119;47c5efc718eb;codex/orcamento-fabeja-aceite-20261119;não;1;Preservar e revisar alterações ou evidências
+C:/dev/releases/orcamento-fabeja-producao-20261119;1f658d76ed89;codex/orcamento-fabeja-release-20261119;sim;1;Preservar e revisar alterações ou evidências
+C:/dev/releases/own-compositions-20261126;4983a0021c82;codex/own-compositions-release-20261126;sim;14;Preservar e revisar alterações ou evidências
+C:/dev/releases/own-compositions-base-20261126;4983a0021c82;HEAD destacado;sim;1;Preservar e revisar alterações ou evidências
+C:/dev/releases/own-compositions-official-references-20261126;aba4476bc973;codex/own-compositions-official-references-20261126;sim;9;Preservar e revisar alterações ou evidências
+C:/dev/releases/own-compositions-print-settings-20261126;daecd5b44429;codex/own-compositions-print-settings-20261126;sim;10;Preservar e revisar alterações ou evidências
+C:/dev/releases/padronizacao-erp-20261124;bd81a0a6e179;codex/padronizacao-erp-producao-20261124;sim;2;Preservar e revisar alterações ou evidências
+C:/dev/releases/ponto-atestado-pendente-20261123;d9c2de012ee4;codex/ponto-atestado-pendente-release-20261123;sim;1;Preservar e revisar alterações ou evidências
+C:/dev/releases/ponto-camera-flicker-20261104;ab25bbe710ed;codex/ponto-camera-flicker-20261104;não;1;Preservar e revisar alterações ou evidências
+C:/dev/releases/ponto-cores-release-20261126;0eabfdffa579;codex/ponto-cores-release-20261126;sim;1;Preservar e revisar alterações ou evidências
+C:/dev/releases/ponto-corrigir-at-20261123;45497052f148;codex/ponto-corrigir-at-release-20261123;sim;2;Preservar e revisar alterações ou evidências
+C:/dev/releases/ponto-fiscal-deploy-20261105;e9b1fbc5b4c8;codex/ponto-fiscal-release-20261105;não;1;Preservar e revisar alterações ou evidências
+C:/dev/releases/ponto-fiscal-local-20261105;a9b575d0151e;codex/ponto-fiscal-local-20261105;sim;29;Preservar e revisar alterações ou evidências
+C:/dev/releases/ponto-fotos-onedrive-20261112;c80354ea7fa6;codex/ponto-fotos-onedrive-release-20261112;não;9;Preservar e revisar alterações ou evidências
+C:/dev/releases/previsoes-gerenciais-local-20261101;23057ef1dea4;codex/previsoes-gerenciais-local-20261101;não;158;Preservar e revisar alterações ou evidências
+C:/dev/releases/print-defaults-20261126;22319d5ba7b6;codex/print-defaults-20261126;sim;10;Preservar e revisar alterações ou evidências
+C:/dev/releases/protecao-duplicidade-dre-20261202;5f9ba37cbe1f;codex/mrc-cadastro-b2-04-20261202;não;1;Preservar e revisar alterações ou evidências
+C:/dev/releases/rebrand-workflow-20261031;70969adc9881;codex/rebrand-workflow-release-20261031;não;2;Preservar e revisar alterações ou evidências
+C:/dev/releases/remover-capa-release-20261126;d4dc04de72eb;codex/remover-capa-release-20261126;sim;1;Preservar e revisar alterações ou evidências
+C:/dev/releases/rounded-composition-costs-20261126;0eabfdffa579;codex/rounded-composition-costs-20261126;sim;7;Preservar e revisar alterações ou evidências
+C:/dev/releases/saas-theme-20261031;73257d082a3e;codex/saas-theme-system-20261031;não;1;Preservar e revisar alterações ou evidências
+C:/dev/releases/suprimentos-perfil-financeiro-20261202;010c30549584;codex/suprimentos-perfil-financeiro-20261202;sim;1;Preservar e revisar alterações ou evidências
+C:/dev/releases/unslop-erp-consolidado-20261123;5dae8735224d;codex/unslop-erp-consolidado-20261123;sim;7;Preservar e revisar alterações ou evidências
+C:/dev/releases/usabilidade-20261115;d5db2d616b6b;codex/usabilidade-release-20261115;não;60;Preservar e revisar alterações ou evidências
+C:/dev/releases/usability-roadmap-stages4-6-20261117;c3f15b657749;codex/usability-roadmap-stages4-6-20261117;sim;1;Preservar e revisar alterações ou evidências
+C:/dev/releases/whatsapp-request-production-20261101;e1b56855ceb3;codex/whatsapp-request-production-20261101;não;1;Preservar e revisar alterações ou evidências

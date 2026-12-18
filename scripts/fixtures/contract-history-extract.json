@@ -1,0 +1,26 @@
+{
+  "entityId": "qa-mrc", "currency": "BRL", "fixture": true,
+  "documents": [
+    {"id":"CT-DATA:REV-1","entityId":"qa-mrc","contractId":"CT-DATA","kind":"contrato","version":"REV-1"},
+    {"id":"tit-can","entityId":"qa-mrc","contractId":"CT-DATA","kind":"título nativo","version":"congelado"},
+    {"id":"sett-can","entityId":"qa-mrc","contractId":"CT-DATA","kind":"baixa em março","version":"congelado"},
+    {"id":"CT-EST:REV-1","entityId":"qa-mrc","contractId":"CT-EST","kind":"contrato","version":"REV-1"},
+    {"id":"med-estorno:r","entityId":"qa-mrc","contractId":"CT-EST","kind":"baixa estornada","version":"congelado"},
+    {"id":"COB-QA-01","entityId":"qa-mrc","contractId":"CT-ENT","kind":"cobrança antecipada","version":"congelado"}
+  ],
+  "balances": [
+    {"id":"BL-01","entityId":"qa-mrc","workId":"obra-data","contractId":"CT-DATA","period":"2026-02","metric":"revenueCents","accountCode":"QA-RECEITA","journalIds":["L-01"],"cents":12001},
+    {"id":"BL-02","entityId":"qa-mrc","workId":"obra-estorno","contractId":"CT-EST","period":"2026-03","metric":"cashInCents","accountCode":"QA-CAIXA","journalIds":["L-02","L-02R"],"cents":0},
+    {"id":"BL-03","entityId":"qa-mrc","workId":"obra-entrada","contractId":"CT-ENT","period":"2026-02","metric":"revenueCents","accountCode":"QA-RECEITA","journalIds":["L-03"],"cents":0},
+    {"id":"BL-04","entityId":"qa-mrc","workId":"obra-entrada","contractId":"CT-ENT","period":"2026-02","metric":"contractLiabilityCents","accountCode":"QA-PASSIVO","journalIds":["L-03"],"cents":20000},
+    {"id":"BL-05","entityId":"qa-mrc","workId":"obra-estorno","contractId":"CT-EST","period":"2026-02","metric":"revenueCents","accountCode":"QA-RECEITA","journalIds":["L-05"],"cents":100000}
+  ],
+  "comparisons": [
+    {"id":"DATA-02","period":"2026-02","contractId":"CT-DATA","workId":"obra-data","origin":"financial_titles","sourceId":"tit-can","metric":"revenueCents","category":"periodo","documentIds":["CT-DATA:REV-1","tit-can","sett-can"],"balanceId":"BL-01","expectedCents":12001,"reason":"Competência do título em fevereiro. A baixa parcial ocorre em março.","proposedTreatment":"Recalcular o período aberto em cópia sem mudar a data de origem."},
+    {"id":"EST-03","period":"2026-03","contractId":"CT-EST","workId":"obra-estorno","origin":"medicoes","sourceId":"med-estorno","metric":"cashInCents","category":"projecao","documentIds":["CT-EST:REV-1","med-estorno:r"],"balanceId":"BL-02","expectedCents":0,"reason":"Espelho antigo preserva 400,00, com baixa explícita estornada.","proposedTreatment":"Reprojetar, preservando ID, razão e histórico do estorno."},
+    {"id":"ENT-02-REV","period":"2026-02","contractId":"CT-ENT","workId":"obra-entrada","origin":"medicoes","sourceId":"med-entrada","metric":"revenueCents","category":"classificacao","documentIds":["COB-QA-01"],"balanceId":"BL-03","expectedCents":0,"reason":"Adiantamento exigível sem transferência no cenário.","proposedTreatment":"Validar a natureza na via assinada; simular classificação em cópia."},
+    {"id":"ENT-02-PAS","period":"2026-02","contractId":"CT-ENT","workId":"obra-entrada","origin":"medicoes","sourceId":"med-entrada","metric":"contractLiabilityCents","category":"classificacao","documentIds":["COB-QA-01"],"balanceId":"BL-04","expectedCents":20000,"reason":"Cobrança exigível e obrigação futura de 200,00.","proposedTreatment":"Manter o passivo até aplicação a obrigação identificada."},
+    {"id":"ESP-02","period":"2026-02","contractId":"CT-EST","workId":"obra-estorno","origin":"medicoes","sourceId":"med-estorno","metric":"revenueCents","category":"origem","documentIds":["CT-EST:REV-1"],"balanceId":"BL-05","expectedCents":100000,"reason":"O título espelho tem a identidade legada da medição.","proposedTreatment":"Preservar o vínculo existente e a receita uma única vez."},
+    {"id":"AUS-02","period":"2026-02","contractId":"CT-ENT","workId":"obra-entrada","origin":"medicoes","sourceId":"med-entrada","metric":"receivableCents","category":"informacao","documentIds":["COB-QA-01"],"expectedCents":20000,"reason":"Sem balancete analítico do recebível no corte.","proposedTreatment":"Obter razão contábil de fevereiro e alocar o recebível por contrato."}
+  ]
+}
