@@ -13,7 +13,7 @@ import { RENTAL_AMENDMENT_TYPE,validateRentalAmendment } from "./rental-amendmen
 import { validateRentalReplacement } from "./rental-replacements.js";
 import { buildRentalPeriodicCharge,validateRentalChargeItem } from "./rental-charges.js";
 import { normalizeBillingRule } from "./billing-cycles.js";
-import { rentalInvoiceDiscountPosition, validateRentalDiscountRevision, validateRentalInvoice } from "./rental-invoices.js";
+import { rentalInvoiceDiscountPosition, rentalWorkId, validateRentalDiscountRevision, validateRentalInvoice } from "./rental-invoices.js";
 import { validateRentalInvoiceReceipt } from "./rental-receipts.js";
 import { rentalCommercialOverrideStatus } from "./rental-commercial.js";
 import { RENTAL_CLIENT_PREFIX,rentalProjectOptions } from "./company-rental-links.js";
@@ -126,19 +126,19 @@ export const equipmentCommandObraId=(data={},command={})=>{
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_DEACTIVATED)return String(list(data,"equipamentos").find(item=>item.id===payload.equipmentId)?.obraAtualId||"");
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_OWNER_SAVED)return "";
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_CLIENT_SAVED)return "";
-  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_SAVED)return String(payload.rental?.obraId||"");
-  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_COMMERCIAL_OVERRIDDEN)return String(list(data,"locacoesEquip").find(item=>item.id===payload.rentalId)?.obraId||"");
-  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_CLOSED)return String(list(data,"locacoesEquip").find(item=>item.id===payload.rentalId)?.obraId||"");
-  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_CANCELLED)return String(list(data,"locacoesEquip").find(item=>item.id===payload.rentalId)?.obraId||"");
-  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_TRANSITIONED)return String(list(data,"locacoesEquip").find(item=>item.id===payload.rentalId)?.obraId||"");
-  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_CHECKPOINT_RECORDED)return String(list(data,"locacoesEquip").find(item=>item.id===payload.rentalId)?.obraId||"");
-  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_AMENDED)return String(list(data,"locacoesEquip").find(item=>item.id===payload.rentalId)?.obraId||"");
-  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_UNIT_REPLACED)return String(list(data,"locacoesEquip").find(item=>item.id===payload.rentalId)?.obraId||"");
-  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_CHARGE_ITEM_SAVED)return String(list(data,"locacoesEquip").find(item=>item.id===payload.chargeItem?.rentalId)?.obraId||"");
-  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_CHARGE_MEASURED)return String(list(data,"locacoesEquip").find(item=>item.id===payload.rentalId)?.obraId||"");
-  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_INVOICE_ISSUED)return String(list(data,"locacoesEquip").find(item=>item.id===payload.invoice?.rentalId)?.obraId||"");
+  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_SAVED)return rentalWorkId(payload.rental);
+  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_COMMERCIAL_OVERRIDDEN)return rentalWorkId(list(data,"locacoesEquip").find(item=>item.id===payload.rentalId));
+  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_CLOSED)return rentalWorkId(list(data,"locacoesEquip").find(item=>item.id===payload.rentalId));
+  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_CANCELLED)return rentalWorkId(list(data,"locacoesEquip").find(item=>item.id===payload.rentalId));
+  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_TRANSITIONED)return rentalWorkId(list(data,"locacoesEquip").find(item=>item.id===payload.rentalId));
+  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_CHECKPOINT_RECORDED)return rentalWorkId(list(data,"locacoesEquip").find(item=>item.id===payload.rentalId));
+  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_AMENDED)return rentalWorkId(list(data,"locacoesEquip").find(item=>item.id===payload.rentalId));
+  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_UNIT_REPLACED)return rentalWorkId(list(data,"locacoesEquip").find(item=>item.id===payload.rentalId));
+  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_CHARGE_ITEM_SAVED)return rentalWorkId(list(data,"locacoesEquip").find(item=>item.id===payload.chargeItem?.rentalId));
+  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_CHARGE_MEASURED)return rentalWorkId(list(data,"locacoesEquip").find(item=>item.id===payload.rentalId));
+  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_INVOICE_ISSUED)return rentalWorkId(list(data,"locacoesEquip").find(item=>item.id===payload.invoice?.rentalId));
   if([EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_INVOICE_RECEIPT_LINKED,EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_INVOICE_DISCOUNT_REVISED].includes(command.type)){
-    return String(list(data,"rentalInvoices").find(item=>item.id===payload.invoiceId)?.workId||"");
+    return rentalWorkId(list(data,"rentalInvoices").find(item=>item.id===payload.invoiceId));
   }
   if([EQUIPMENT_COMMAND.EQUIPMENT_RESERVATION_SAVED,EQUIPMENT_COMMAND.EQUIPMENT_UNAVAILABILITY_SAVED].includes(command.type))return String(payload.unavailability?.workId||"");
   if([EQUIPMENT_COMMAND.EQUIPMENT_RESERVATION_CANCELLED,EQUIPMENT_COMMAND.EQUIPMENT_UNAVAILABILITY_CANCELLED].includes(command.type))return String(unavailabilityList(data).find(item=>item.id===payload.unavailabilityId)?.workId||"");
@@ -544,9 +544,11 @@ export const applyEquipmentCommand=(data={},command={},now=new Date().toISOStrin
     const stale=versionError(current,command.expectedVersion,"A linha de cobrança");if(stale)return fail(stale);
     const rental=list(data,"locacoesEquip").find(item=>String(item.id)===String(input.rentalId));
     if(!rental)return fail("Locação não encontrada.");
-    if(String(rental.obraId)!==String(input.workId))return fail("A obra da cobrança deve ser a mesma da locação.");
+    const rentalWork=rentalWorkId(rental);
+    const inputWork=rentalWorkId(input);
+    if(!rentalWork||rentalWork!==inputWork)return fail("A obra da cobrança deve ser a mesma da locação.");
     if(current&&["billed","cancelled"].includes(current.status))return fail("Uma linha faturada ou cancelada não pode ser alterada.");
-    const validation=validateRentalChargeItem(input);if(!validation.ok)return fail(validation.reason);
+    const validation=validateRentalChargeItem({...input,workId:inputWork});if(!validation.ok)return fail(validation.reason);
     const record={...(current||{}),...validation.record,id,version:versionOf(current)+1,updatedAt:now,
       ...(!current?{createdAt:now,createdById:command.actorId||""}:{}),operationalHistory:audit(current,command,now,"EQUIPMENT_RENTAL_CHARGE_ITEM_SAVED")};
     return {ok:true,data:current?replace(data,"rentalChargeItems",id,record):{...data,rentalChargeItems:[...list(data,"rentalChargeItems"),record]},entityId:id};
@@ -574,7 +576,8 @@ export const applyEquipmentCommand=(data={},command={},now=new Date().toISOStrin
     if(list(data,"rentalInvoices").some(item=>String(item.id)===id))return fail("Esta fatura já foi emitida.");
     if(list(data,"rentalInvoices").some(item=>item.number===String(input.number||"").trim()&&item.status!=="cancelled"))return fail("Já existe uma fatura com este número.");
     const rental=list(data,"locacoesEquip").find(item=>String(item.id)===String(input.rentalId));
-    if(!rental||String(rental.obraId)!==String(input.workId))return fail("A locação e a obra da fatura são inválidas.");
+    const rentalWork=rentalWorkId(rental);
+    if(!rental||!rentalWork||rentalWork!==rentalWorkId(input))return fail("A locação e a obra da fatura são inválidas.");
     const itemIds=[...new Set((input.chargeItemIds||[]).map(String))],items=itemIds.map(itemId=>list(data,"rentalChargeItems").find(item=>String(item.id)===itemId)).filter(Boolean);
     if(items.length!==itemIds.length)return fail("Uma linha de cobrança selecionada não existe.");
     const validation=validateRentalInvoice(input,items);if(!validation.ok)return fail(validation.reason);
@@ -589,7 +592,8 @@ export const applyEquipmentCommand=(data={},command={},now=new Date().toISOStrin
     const id=String(payload.invoiceId||"");
     const invoice=list(data,"rentalInvoices").find(item=>String(item.id)===id);
     const rental=list(data,"locacoesEquip").find(item=>String(item.id)===String(invoice?.rentalId));
-    if(!invoice||!rental||!invoice.workId||String(invoice.workId)!==String(rental.obraId)||
+    const invoiceWork=rentalWorkId(invoice);
+    if(!invoice||!rental||!invoiceWork||invoiceWork!==rentalWorkId(rental)||
       ["cancelada","cancelled"].includes(rental.status)||rental.lifecycleState==="cancelled")return fail("Fatura ativa vinculada à locação não encontrada.");
     if(!Number.isSafeInteger(command.expectedVersion))return fail("Atualize a fatura antes de revisar o desconto.");
     const stale=versionError(invoice,command.expectedVersion,"A fatura");

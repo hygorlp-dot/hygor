@@ -392,6 +392,22 @@ describe("escopo servidor de comandos operacionais",()=>{
     expect(validateOperationalCommandScope({user,data,command:{type:OPERATIONAL_COMMAND.EQUIPMENT_SAVED,payload:{equipment:{obraAtualId:"obra-b"}}}})).toMatchObject({ok:false});
     expect(validateOperationalCommandScope({user,data,command:{type:OPERATIONAL_COMMAND.EQUIPMENT_TRANSFERRED,payload:{transfer:{equipamentoId:"eq-b",paraObraId:"obra-a"}}}})).toMatchObject({ok:false});
   });
+  it("resolve o local de cliente via rentalSiteReferences nos comandos de cobrança e desconto",()=>{
+    const site="rental-site:arcd:rx7uzocuy5dj";
+    const clientData={
+      ...data,
+      locacoesEquip:[...data.locacoesEquip,{id:"loc-cli",obraId:"",rentalSiteReferences:{obraId:site}}],
+      rentalInvoices:[{id:"inv-cli",rentalId:"loc-cli",workId:"",rentalSiteReferences:{workId:site}}],
+    };
+    const finGeral={id:"fin-1",role:"financeiro",obraId:""};
+    const finObraA={id:"fin-2",role:"financeiro",obraId:"obra-a"};
+    expect(validateOperationalCommandScope({user:finGeral,data:clientData,command:{type:OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_CHARGE_ITEM_SAVED,payload:{chargeItem:{rentalId:"loc-cli"}}}})).toMatchObject({ok:true,obraId:site});
+    expect(validateOperationalCommandScope({user:finGeral,data:clientData,command:{type:OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_CHARGE_MEASURED,payload:{rentalId:"loc-cli"}}})).toMatchObject({ok:true,obraId:site});
+    expect(validateOperationalCommandScope({user:finGeral,data:clientData,command:{type:OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_ISSUED,payload:{invoice:{rentalId:"loc-cli"}}}})).toMatchObject({ok:true,obraId:site});
+    expect(validateOperationalCommandScope({user:finGeral,data:clientData,command:{type:OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_DISCOUNT_REVISED,payload:{invoiceId:"inv-cli"}}})).toMatchObject({ok:true,obraId:site,scope:"work"});
+    expect(validateOperationalCommandScope({user:finObraA,data:clientData,command:{type:OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_DISCOUNT_REVISED,payload:{invoiceId:"inv-cli"}}})).toMatchObject({ok:false});
+    expect(validateOperationalCommandScope({user:finGeral,data:clientData,command:{type:OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_RECEIPT_LINKED,payload:{invoiceId:"inv-cli"}}})).toMatchObject({ok:true,obraId:site});
+  });
   it("trata patrimônio como empresa e bloqueia operador restrito a obra",()=>{
     const command={type:OPERATIONAL_COMMAND.ASSET_SAVED,payload:{asset:{id:"a1",name:"Notebook"}}};
     expect(validateOperationalCommandScope({user:{role:"admin",obraId:"obra-a"},data,command})).toMatchObject({ok:true,scope:"company"});

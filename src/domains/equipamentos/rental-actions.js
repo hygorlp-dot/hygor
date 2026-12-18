@@ -8,7 +8,7 @@ import { RENTAL_COMMAND_ROLES } from "./rental-command-roles.js";
 import { RENTAL_CHECKPOINT_TYPE, rentalDeliveryBalance, rentalDispatchBalance, rentalReturnBalance } from "./rental-checkpoints.js";
 import { availableRentalTransitions, rentalStateLabel } from "./rental-lifecycle.js";
 import { formatDateFull } from "./rental-period.js";
-import { isIssuedRentalInvoice } from "./rental-invoices.js";
+import { isIssuedRentalInvoice, rentalWorkId } from "./rental-invoices.js";
 import { podeAcessarAba } from "../administracao/abas-acesso.js";
 
 // ------------------------------------------------------- ações e permissões ----
@@ -41,7 +41,7 @@ export const RENTAL_ACTION_COMMAND = Object.freeze({
 export const canRunRentalCommand = (user, rental, commandType) => {
   if (!user?.role || !RENTAL_COMMAND_ROLES[commandType]?.includes(user.role)) return false;
   if (commandType === C.EQUIPMENT_RENTAL_INVOICE_DISCOUNT_REVISED && (user.active === false || !podeAcessarAba(user, "equip_fin"))) return false;
-  return user.role === "admin" || !user.obraId || String(user.obraId) === String(rental?.obraId || "");
+  return user.role === "admin" || !user.obraId || String(user.obraId) === rentalWorkId(rental);
 };
 
 // Ações disponíveis para uma locação, na ordem em que aparecem no menu e no
@@ -77,7 +77,7 @@ export const rentalRowActions = (row, user) => {
     add("cobranca", "Adicionar cobrança", "cobranca");
     if (row.hasItemsToInvoice) add("faturar", "Emitir fatura", "cobranca");
     row.openInvoices.forEach(invoice => add("receber", `Vincular recebimento · ${invoice.number}`, "cobranca", { id: `receber:${invoice.id}`, invoiceId: invoice.id }));
-    (row.invoices || []).filter(invoice => isIssuedRentalInvoice(invoice) && invoice.workId && String(invoice.workId) === String(rental.obraId)).forEach(invoice =>
+    (row.invoices || []).filter(invoice => isIssuedRentalInvoice(invoice) && rentalWorkId(invoice) && rentalWorkId(invoice) === rentalWorkId(rental)).forEach(invoice =>
       add("revisar_desconto", `Revisar desconto · ${invoice.number}`, "cobranca", { id: `revisar_desconto:${invoice.id}`, invoiceId: invoice.id }));
     if (open && ["contracted", "delivered", "active", "pickup_requested"].includes(state)) add("aditivo", "Prorrogar / renovar", "contrato");
     if (open && (rental.equipmentUnitIds || []).length > 0 && ["separating", "ready_for_dispatch", "in_transport", "delivered", "active", "pickup_requested"].includes(state)) add("substituir", "Substituir unidade", "contrato");
