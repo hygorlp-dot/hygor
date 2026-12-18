@@ -25,3 +25,9 @@ describe("pre-push: quais testes rodar", () => {
     finally { vi.unstubAllEnvs(); }
   });
 });
+
+import {ambienteSemGit} from './pre-push-tests.mjs';
+it('os testes do pre-push rodam sem as variáveis GIT_* do hook', () => {
+  const env = ambienteSemGit({GIT_DIR: 'C:/repo/.git', GIT_INDEX_FILE: 'x', git_work_tree: 'y', PATH: '/bin', HOME: '/h'});
+  expect(env).toEqual({PATH: '/bin', HOME: '/h'});
+});
