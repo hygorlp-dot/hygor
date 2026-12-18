@@ -265,6 +265,22 @@ async function setupLocalMockRoutes(page, {writes, companyLoads}) {
   });
 }
 
+async function setupRemoteReadOnlyGuard(page, {writes}) {
+  await page.route('**/api/data', route => {
+    let body = {};
+    try {
+      body = route.request().postDataJSON?.() || {};
+    } catch {
+      body = {};
+    }
+    if (WRITE_ACTIONS.has(body.action)) {
+      writes.push({action: body.action, company: body.companyId || 'unknown'});
+      return route.abort('blockedbyclient');
+    }
+    return route.continue();
+  });
+}
+
 async function openSidebarItem(page, group, item) {
   const sidebar = page.locator('.arcd-sidebar');
   await expect(sidebar).toBeVisible();
@@ -321,6 +337,8 @@ test('smoke pós-deploy: MRC e ARCD abrem Locações, DRE, Compras e Ponto sem e
 
   if (smoke.mode === 'local') {
     await setupLocalMockRoutes(page, {writes, companyLoads});
+  } else {
+    await setupRemoteReadOnlyGuard(page, {writes});
   }
 
   await page.goto('/', {waitUntil: 'domcontentloaded'});
@@ -337,7 +355,22 @@ test('smoke pós-deploy: MRC e ARCD abrem Locações, DRE, Compras e Ponto sem e
   for (const company of smoke.companies) {
     await test.step(`Empresa ${company.toUpperCase()}`, async () => {
       if (await companySelector.inputValue() !== company) {
+        const loadResponsePromise = page.waitForResponse(response => {
+          const req = response.request();
+          if (req.method() !== 'POST' || !response.url().includes('/api/data')) return false;
+          try {
+            const body = req.postDataJSON?.() || {};
+            return body.action === 'load' && body.companyId === company;
+          } catch {
+            return false;
+          }
+        });
         await companySelector.selectOption(company);
+        const loadResponse = await loadResponsePromise;
+        expect(
+          loadResponse.status(),
+          `troca para ${company.toUpperCase()} (POST /api/data action=load) deve responder HTTP 200`,
+        ).toBe(200);
       }
       await expect(companySelector).toHaveValue(company);
 
@@ -356,8 +389,8 @@ test('smoke pós-deploy: MRC e ARCD abrem Locações, DRE, Compras e Ponto sem e
     });
   }
 
+  expect(writes, 'smoke pós-deploy deve ser estritamente somente leitura').toEqual([]);
   if (smoke.mode === 'local') {
-    expect(writes, 'smoke pós-deploy deve ser estritamente somente leitura').toEqual([]);
     for (const company of smoke.companies) {
       if (company !== 'arcd') {
         expect(companyLoads, `empresa ${company.toUpperCase()} deve ter disparado carga própria`).toContain(company);

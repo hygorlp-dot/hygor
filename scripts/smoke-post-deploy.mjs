@@ -28,6 +28,7 @@ export function parseSmokeEnv(env = process.env) {
   const companies = parseSmokeCompanies(env.SMOKE_COMPANIES);
   const bypassSecret = String(env.SMOKE_VERCEL_BYPASS_SECRET ?? '').trim();
   const port = Number(env.SMOKE_PORT || 4251);
+  const usePreview = env.SMOKE_USE_PREVIEW === '1' || env.E2E_APP === 'compilado';
   return {
     mode,
     baseUrl,
@@ -36,6 +37,18 @@ export function parseSmokeEnv(env = process.env) {
     companies,
     bypassSecret,
     port,
+    usePreview,
+  };
+}
+
+export function buildSmokePlaywrightUseOptions(config) {
+  const isRemote = config.mode === 'remote';
+  return {
+    baseURL: isRemote ? config.baseUrl : `http://127.0.0.1:${config.port}`,
+    ...(isRemote && config.bypassSecret ? {extraHTTPHeaders: {'x-vercel-protection-bypass': config.bypassSecret}} : {}),
+    screenshot: 'only-on-failure',
+    trace: isRemote ? 'off' : 'retain-on-failure',
+    video: isRemote ? 'off' : 'retain-on-failure',
   };
 }
 

@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {
+  buildSmokePlaywrightUseOptions,
   DEFAULT_SMOKE_COMPANIES,
   parseSmokeCompanies,
   parseSmokeEnv,
@@ -13,7 +14,21 @@ describe('smoke-post-deploy config', () => {
     expect(config.baseUrl).toBe('');
     expect(config.companies).toEqual(DEFAULT_SMOKE_COMPANIES);
     expect(config.port).toBe(4251);
+    expect(config.usePreview).toBe(false);
     expect(validateSmokeConfig(config)).toEqual([]);
+    expect(buildSmokePlaywrightUseOptions(config)).toEqual({
+      baseURL: 'http://127.0.0.1:4251',
+      screenshot: 'only-on-failure',
+      trace: 'retain-on-failure',
+      video: 'retain-on-failure',
+    });
+  });
+
+  it('ativa preview apenas quando SMOKE_USE_PREVIEW=1 ou E2E_APP=compilado', () => {
+    expect(parseSmokeEnv({}).usePreview).toBe(false);
+    expect(parseSmokeEnv({SMOKE_USE_PREVIEW: '1'}).usePreview).toBe(true);
+    expect(parseSmokeEnv({E2E_APP: 'compilado'}).usePreview).toBe(true);
+    expect(parseSmokeEnv({SMOKE_USE_PREVIEW: '0', E2E_APP: 'dev'}).usePreview).toBe(false);
   });
 
   it('normaliza e remove duplicatas de SMOKE_COMPANIES', () => {
@@ -63,5 +78,12 @@ describe('smoke-post-deploy config', () => {
     expect(config.companies).toEqual(['mrc', 'arcd']);
     expect(config.bypassSecret).toBe('bypass-token');
     expect(validateSmokeConfig(config)).toEqual([]);
+    expect(buildSmokePlaywrightUseOptions(config)).toEqual({
+      baseURL: 'https://erp.example.vercel.app',
+      extraHTTPHeaders: {'x-vercel-protection-bypass': 'bypass-token'},
+      screenshot: 'only-on-failure',
+      trace: 'off',
+      video: 'off',
+    });
   });
 });
