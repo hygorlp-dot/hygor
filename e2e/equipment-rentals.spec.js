@@ -369,3 +369,43 @@ for (const [width,height,theme] of [[1440,900,"marcell"],[1440,900,"noite"],[390
     await expect(rental.getByRole("combobox",{name:/Obra ou cliente/}).locator("option",{hasText:"Cliente · Construtora Alfa Empreendimentos e Participações Ltda"})).toHaveCount(1);
   });
 }
+
+// Mapa de ocupação: o filtro de obra recorta receita e eventos (inclusive
+// locação em obra de cliente, gravada com obraId vazio e o local em
+// rentalSiteReferences) e a grade anda com as setas; Enter abre o registro e o
+// foco volta à célula ao fechar.
+for (const theme of ["marcell", "noite"]) for (const width of [1440, 390]) {
+  test(`mapa de ocupação filtra por obra de cliente e anda com as setas (${theme}, ${width})`, async ({page}) => {
+    await page.setViewportSize({ width, height: width > 700 ? 900 : 844 });
+    await page.addInitScript(value => localStorage.setItem("arcd-theme", value), theme);
+    await abrirCentral(page, { direto: width < 700 });
+    if (width < 700) await page.getByRole("combobox",{name:"Fluxo de equipamentos e locações",exact:true}).selectOption("gestao");
+    else await page.getByRole("button", { name:/^Mapa de ocupação/ }).click();
+    const grade = page.getByRole("region", { name:"Demonstrativo financeiro dos equipamentos" });
+    await expect(grade).toBeVisible();
+
+    await page.getByRole("combobox", { name:"Obra" }).selectOption("ob-a");
+    await expect(grade.getByRole("button", { name:/^Abrir equipamento BETONEIRA 400 L/ })).toBeVisible();
+
+    const primeira = grade.getByRole("button", { name:/^Abrir equipamento / }).first();
+    await primeira.focus();
+    await page.keyboard.press("ArrowRight");
+    const focada = page.locator(":focus");
+    await expect(focada).toHaveAttribute("data-calendar-day", /^\d+$/);
+    const dia = await focada.getAttribute("data-calendar-day");
+    await page.keyboard.press("ArrowDown");
+    await expect(page.locator(":focus")).toHaveAttribute("data-calendar-row", "1");
+    await page.keyboard.press("ArrowUp");
+    await expect(page.locator(":focus")).toHaveAttribute("data-calendar-row", "0");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator(":focus")).toHaveAttribute("data-calendar-day", dia);
+    await page.keyboard.press("Enter");
+    const dialogo = page.getByRole("dialog").first();
+    await expect(dialogo).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialogo).toBeHidden();
+    await expect(page.locator(":focus")).toHaveAttribute("data-calendar-day", dia);
+    if (SHOTS) await page.screenshot({ path:`${SHOTS}/mapa-${theme}-${width}.png`, fullPage:false });
+  });
+}
