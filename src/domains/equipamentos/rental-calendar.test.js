@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { availabilityOnDate, indexEquipmentUnavailability } from "./availability.js";
+import { calcEquipMes } from "./calculations.js";
 import { rentalCalendarRow } from "./rental-calendar.js";
 
 const days = ["2026-11-01", "2026-11-02", "2026-11-03"];
@@ -23,26 +24,17 @@ describe("grade de locações", () => {
       .toMatchObject({ receita: 800, diasLocado: 3, obras: ["p108", "other"] });
   });
 
-  it("não reconhece receita nem ocupação para locações em rascunho ou aguardando aprovação", () => {
-    const rentals = [
+  it("a receita do recorte é a mesma da Cobrança e da DRE (calcEquipMes): só a cancelada sai", () => {
+    const rentals = [selected,
       rental("draft", "p108", days[0], days[1], { lifecycleState: "draft" }),
-      rental("awaiting", "p108", days[1], days[2], { lifecycleState: "awaiting_approval" }),
-    ];
-    const equipmentEvents = indexEquipmentUnavailability({ locacoesEquip: rentals }).get(equipment.id);
-    const row = rentalCalendarRow({ rentals, equipment, days, workId: "p108", equipmentEvents });
+      rental("cancelled", "p108", days[0], days[2], { status: "cancelada" }),
+      rental("scheduled", "p108", days[2], days[2], { status: "programada" })];
+    const month = Array.from({ length: 30 }, (_, i) => `2026-11-${String(i + 1).padStart(2, "0")}`);
+    const data = { equipamentos: [equipment], locacoesEquip: rentals };
+    const row = rentalCalendarRow({ rentals, equipment, days: month, equipmentEvents: [] });
 
-    expect(row).toMatchObject({ receita: 0, diasLocado: 0, diasOciosos: 3, obras: [] });
-    expect(row.grade.every(day => !day.eventos.length)).toBe(true);
-  });
-
-  it("ignora locações canceladas e programadas na receita e na ocupação", () => {
-    const rentals = [selected, rental("cancelled", "p108", days[0], days[2], { status: "cancelada" }),
-      rental("scheduled", "p108", days[2], "", { status: "programada" })];
-    const events = indexEquipmentUnavailability({ locacoesEquip: rentals }).get(equipment.id);
-    const row = rentalCalendarRow({ rentals, equipment, days, workId: "p108", equipmentEvents: events });
-
-    expect(row).toMatchObject({ receita: 200, diasLocado: 2 });
-    expect(row.grade.flatMap(day => day.eventos).some(event => event.rentalId === "cancelled")).toBe(false);
+    expect(row.receita).toBe(calcEquipMes(data, equipment.id, "2026-11").receita);
+    expect(row.receita).toBe(500);
   });
 
   it("filtra pela obra do cliente quando o local está em rentalSiteReferences (obraId vazio)", () => {

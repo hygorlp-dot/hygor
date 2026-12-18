@@ -1085,6 +1085,8 @@ export default function Equipamentos({ data, update, showToast, currentUser, dis
         const maintenance = new Map((data.manutencoesEquip || []).map(row => [row.id, row]));
         const unavailability = new Map((data.equipmentUnavailability || []).map(row => [row.id, row]));
         const calendarActions = new Map();
+        // Equipamentos primeiro: o Tab entra na grade pela primeira linha.
+        for (const {eq} of linhas) calendarActions.set(eq.id, () => setEquipModal(eq));
         for (const {eq,r} of linhas) for (const day of r.grade) {
           const event = day.eventos.find(item=>item.affectsCapacity!==false) || day.eventos[0];
           if (!event) continue;
@@ -1094,7 +1096,6 @@ export default function Equipamentos({ data, update, showToast, currentUser, dis
           const open = event.rentalId ? setLocModal : event.maintenanceId ? setManutModal : setIndispModal;
           calendarActions.set(`${eq.id}/${day.data}`, () => open(target));
         }
-        for (const {eq} of linhas) calendarActions.set(eq.id, () => setEquipModal(eq));
         const activeCalendarCell = calendarActions.has(calendarFocus) ? calendarFocus : calendarActions.keys().next().value;
         const tot = linhas.reduce((a,l)=>({
           receita:a.receita+l.r.receita, custo:a.custo+l.r.custo,

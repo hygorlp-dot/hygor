@@ -1,10 +1,11 @@
-import { isActiveUnavailability, rentalLifecycleAvailability } from "./availability.js";
+import { isActiveUnavailability } from "./availability.js";
 import { cobrancaLocacao, diasLocacaoNoPeriodo } from "./calculations.js";
 import { rentalWorkId } from "./rental-invoices.js";
 
-const nonBillable = new Set(["cancelada", "cancelled", "programada", "scheduled"]);
-const isBillable = rental => !nonBillable.has(rental.status) &&
-  isActiveUnavailability(rentalLifecycleAvailability(rental));
+// Mesma regra de calcEquipMes/calcEquipamentosPorObra (Cobrança e DRE): só a
+// locação cancelada sai da receita. Uma regra mais estrita aqui faria a grade
+// divergir da DRE para o mesmo mês e obra; mudar a regra é decisão do DRE.
+const isBillable = rental => rental.status !== "cancelada";
 
 const includesDay = (start, end, day) => start <= day && (!end || end >= day);
 
