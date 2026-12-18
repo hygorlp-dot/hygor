@@ -26,7 +26,11 @@ export function createProcurementLiveSync(db) {
     }
   };
 
+  // Mesma causa da cópia das solicitações: core_quotations tem FK para
+  // core_projects (migration 014). Desligada por padrão; religar com
+  // QUOTATIONS_LIVE_SYNC=1 quando core_projects for mantida em dia.
   const sincronizarCotacaoAoVivo=async({companyId,quoteId,mergedData,actor})=>{
+    if(process.env.QUOTATIONS_LIVE_SYNC!=="1")return;
     if(!quoteId)return;
     const record=(mergedData?.cotacoes||[]).find(item=>String(item?.id)===String(quoteId));
     if(!record)return;

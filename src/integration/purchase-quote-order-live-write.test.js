@@ -182,8 +182,8 @@ const orderCommand=(overrides={})=>({
 });
 
 describe("/api/data · QUOTATION_SAVED e PURCHASE_ORDER_SAVED gravam ao vivo em core_quotations/core_purchase_orders",()=>{
-  beforeAll(()=>{process.env.PURCHASE_REQUESTS_LIVE_SYNC="1";});
-  afterAll(()=>{delete process.env.PURCHASE_REQUESTS_LIVE_SYNC;});
+  beforeAll(()=>{process.env.PURCHASE_REQUESTS_LIVE_SYNC="1";process.env.QUOTATIONS_LIVE_SYNC="1";});
+  afterAll(()=>{delete process.env.PURCHASE_REQUESTS_LIVE_SYNC;delete process.env.QUOTATIONS_LIVE_SYNC;});
   beforeAll(async()=>{
     process.env.SUPABASE_URL="https://purchase-live.test";
     process.env.SUPABASE_SERVICE_ROLE_KEY="service-role-test";

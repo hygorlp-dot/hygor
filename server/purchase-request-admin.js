@@ -1,7 +1,9 @@
 import { currentCompany } from "./company-context.js";
 import { DOMAIN_ROW } from "./domain-row-routing.js";
 
-// A consulta acompanha a gravação ao vivo, sem histórico de sincronização em lote.
+// A cópia ao vivo em purchase_requests fica desligada por padrão desde
+// 18/12/2026 (PURCHASE_REQUESTS_LIVE_SYNC, server/procurement-live-sync.js):
+// com ela desligada, contagem e amostra param de acompanhar a base legada.
 export async function handlePurchaseRequestsReport({ db, usuario, res }) {
   if(usuario.role!=="admin")return res.status(403).json({error:"Apenas administradores consultam a projeção de solicitações de compra."});
   const [{ count, error: countError }, { data: sample, error: sampleError }] = await Promise.all([
@@ -11,7 +13,7 @@ export async function handlePurchaseRequestsReport({ db, usuario, res }) {
   ]);
   if (countError) throw countError;
   if (sampleError) throw sampleError;
-  return res.status(200).json({ ok:true, count: count || 0, sample: sample || [] });
+  return res.status(200).json({ ok:true, liveSync: process.env.PURCHASE_REQUESTS_LIVE_SYNC==="1", count: count || 0, sample: sample || [] });
 }
 
 // A limpeza alcança somente registros de teste na base legada e seus materiais.
