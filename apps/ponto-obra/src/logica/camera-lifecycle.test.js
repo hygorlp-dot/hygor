@@ -59,9 +59,13 @@ describe('ciclo da câmera do terminal autônomo',()=>{
   expect(latest.fluxo.etapa).toBe('falha');await state('background');await advance(100);await state('active');await advance(1000);
   expect(latest.fluxo.etapa).toBe('falha');expect(latest.terminalAtivo).toBe(false);expect(photo).toHaveBeenCalledTimes(1);expect(record).not.toHaveBeenCalled();
  });
- it('volta de suspensão real exige novo sinal de câmera pronta antes de fotografar',async()=>{
-  await act(async()=>latest.aoCameraPronta());await state('background');await advance(1000);await state('active');await advance(1000);
-  expect(photo).not.toHaveBeenCalled();await act(async()=>latest.aoCameraPronta());await advance(800);expect(record).toHaveBeenCalledTimes(1);
+ it('acordar a tela depois de suspensão real não bate ponto sozinho: espera um toque',async()=>{
+  await state('background');await advance(1000);await state('active');await advance(1000);
+  expect(latest.terminalAtivo).toBe(false);
+  await act(async()=>latest.aoCameraPronta());await advance(2000);
+  expect(photo).not.toHaveBeenCalled();expect(record).not.toHaveBeenCalled();
+  await act(async()=>latest.ativarTerminal());await act(async()=>latest.aoCameraPronta());await advance(800);
+  expect(photo).toHaveBeenCalledTimes(1);expect(record).toHaveBeenCalledTimes(1);
  });
  it('foto que chega depois do prazo é descartada e não registra uma tentativa vencida',async()=>{
   let finish;photo.mockImplementation(()=>new Promise(resolve=>{finish=resolve;}));await act(async()=>latest.aoCameraPronta());await advance(10000);

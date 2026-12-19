@@ -7,7 +7,7 @@
 // tratada fora da ARP, com auditoria - nunca alterando a marcação fiscal.
 // Aparelho, servidor e Postgres reais (PGlite, migrations 016 + 017 + 018).
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { enviarPendentes, sincronizarCadastro } from "./sincronizacao.js";
+import { enviarPendentes, rodadaDeSincronizacao, sincronizarCadastro } from "./sincronizacao.js";
 import { FACENET512, identificar, vetorDoCadastro } from "./rosto.js";
 import { DADOS_BASE, JPEG, criarAparelho, criarServidor } from "./cenario.test-helper.js";
 
@@ -120,6 +120,27 @@ it("piloto FaceNet bloqueia a ativação enquanto o servidor não confirma o mot
     corpo:{modeloFacial:FACENET512.modelo},
   });
   expect(resultado).toMatchObject({ok:false,status:409,codigo:"MODELO_FACIAL_NAO_CONFIRMADO"});
+});
+
+it("motor facial não confirmado não trava o envio das batidas já guardadas nem a hora", async () => {
+  const apiSemConfirmacao=async(action,corpo)=>{
+    const r=await A.api(action,corpo);
+    if(action!=="ponto-sincronizar"||!r.ok)return r;
+    const {modeloFacial:_omitido,...rest}=r;
+    return rest;
+  };
+  await A.bater({ pessoa: JOAO });
+  expect((await A.armazem.eventosPendentes(10)).length).toBeGreaterThan(0);
+  await A.armazem.salvarReferenciaHora(null);
+  const resumo=await rodadaDeSincronizacao({
+    armazem:A.armazem,api:apiSemConfirmacao,monotonico:A.monotonico,
+    corpo:{modeloFacial:FACENET512.modelo},cadastroVencido:true,
+    lerFotoBase64:async()=>JPEG.toString("base64"),aposEnviarFoto:async()=>{},
+  });
+  expect(resumo).toMatchObject({modeloFacialNaoConfirmado:true,status:409});
+  expect(resumo.envio.enviadas).toBeGreaterThan(0);
+  expect(await A.armazem.eventosPendentes(10)).toHaveLength(0);
+  expect(await A.armazem.referenciaHora()).not.toBeNull();
 });
 
 describe("João muda de obra no mesmo dia", () => {

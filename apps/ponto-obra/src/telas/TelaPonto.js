@@ -91,9 +91,8 @@ export default function TelaPonto({ obra, relogio, modelos, cadastro, registrar,
   }, [alterarTerminal, definirFluxo, programarCaptura]);
 
   // Tela apagada / app em background: câmera desmontada. Ao voltar para
-  // foreground (inclusive ao acordar o telefone no piloto), o terminal arma
-  // sozinho. AppState é suficiente para o piloto físico; o teste no Samsung
-  // valida se o firmware do aparelho entrega a transição em todos os wakes.
+  // foreground (inclusive ao acordar o telefone no piloto), o terminal fica
+  // em espera até um toque; só uma interrupção breve retoma sozinha.
   useEffect(() => {
     const sub = AppState.addEventListener("change", next => {
       const anterior = estadoApp.current;
@@ -115,9 +114,12 @@ export default function TelaPonto({ obra, relogio, modelos, cadastro, registrar,
       }
       const retomouSuspensao = suspendeuTerminal.current;
       suspendeuTerminal.current = false;
-      // Uma notificação/atividade transitória não inicia outra tentativa
-      // depois de uma falha ou de um comprovante já concluído.
-      if (anterior !== "active" && (retomouSuspensao || terminalAtivoRef.current)) ativarTerminal();
+      // Acordar o telefone não bate ponto sozinho: quem liga a tela só para ver
+      // a hora geraria uma batida que não pode ser apagada. Depois de uma
+      // suspensão real o terminal espera um toque (onTouchStart da Tela).
+      // Uma interrupção breve com o terminal já armado retoma a captura, e
+      // nenhuma das duas inicia outra tentativa após falha ou comprovante.
+      if (anterior !== "active" && !retomouSuspensao && terminalAtivoRef.current) ativarTerminal();
     });
     return () => sub.remove();
   }, [ativarTerminal, alterarTerminal]);
@@ -313,7 +315,7 @@ export default function TelaPonto({ obra, relogio, modelos, cadastro, registrar,
         : <View style={estilos.espera} accessible accessibilityRole="button" accessibilityLabel="Terminal pronto. Toque em qualquer lugar para registrar ponto.">
             <Icone nome={f ? "alerta" : "camera"} cor={f ? COR_DO_TOM[f.tom === "neutro" ? "info" : f.tom] : COR.ouro} tamanho={44} />
             <TituloSecao centro>{f?.titulo || (modelos ? "Pronto para registrar" : "Preparando reconhecimento")}</TituloSecao>
-            <Corpo secundario centro>{f?.mensagem || (modelos ? "Acorde a tela e olhe para a câmera. Se ela já estiver acesa, toque em qualquer lugar." : "O FaceNet está carregando. O terminal inicia sozinho quando estiver pronto.")}</Corpo>
+            <Corpo secundario centro>{f?.mensagem || (modelos ? "Toque em qualquer lugar e olhe para a câmera." : "O FaceNet está carregando. O terminal inicia sozinho quando estiver pronto.")}</Corpo>
             {f && <Rotulo secundario centro>Toque em qualquer lugar para tentar novamente.</Rotulo>}
           </View>}
 
