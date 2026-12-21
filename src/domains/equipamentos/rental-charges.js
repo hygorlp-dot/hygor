@@ -48,10 +48,11 @@ export const buildRentalPeriodicCharge=({rental={},equipment={},utilizationStart
   const grossAmountCents=cycle.totalCents,discountBasisPoints=Math.round(Math.min(100,Math.max(0,Number(snapshot.descontoPct??rental.descontoPct??0)))*100);
   const percentDiscountCents=Math.round(grossAmountCents*discountBasisPoints/10000);
   const discountAmountCents=Math.min(grossAmountCents,percentDiscountCents+Math.max(0,Number(fixedDiscountCents||0)));
-  return {ok:true,record:{rentalId:String(rental.id||""),workId:String(rental.obraId||""),type:RENTAL_CHARGE_TYPE.RENTAL,
+  return {ok:true,record:{rentalId:String(rental.id||""),workId:rentalWorkId(rental),type:RENTAL_CHARGE_TYPE.RENTAL,
     description:`Locação · ${utilizationStart} a ${utilizationEnd}`,quantityMilli:1000,unit:"ciclo",unitPriceCents:grossAmountCents,
     grossAmountCents,discountAmountCents,taxAmountCents:0,netAmountCents:grossAmountCents-discountAmountCents,
     utilizationStart,utilizationEnd,cycleStart:utilizationStart,cycleEnd:utilizationEnd,competence,
     issueDate:"",dueDate:"",paidAt:"",source:"contract_cycle",status:"measured",billingRule:cycle.rule,cycleDetails:cycle}};
 };
 import { calculateRentalBillingCycle,normalizeBillingRule } from "./billing-cycles.js";
+import { rentalWorkId } from "./rental-invoices.js";
