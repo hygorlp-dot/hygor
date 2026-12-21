@@ -77,30 +77,33 @@ describe("memorial do DRE",()=>{
   });
 
   it("mantém um único crédito rateado e não trata o vínculo antigo de Hygor como terceiro na MRC",()=>{
-    const invoice=(id,competence="2026-07")=>({id,rentalId:id,workId:"p1",competence,status:"paid"});
+    const invoice=(id,competence="2026-11")=>({id,rentalId:id,workId:"p1",competence,status:"paid"});
     const receipt=(id,invoiceId,amountCents,transactionId="pix")=>({id,invoiceId,rentalId:invoiceId,workId:"p1",transactionId,
-      status:"confirmed",amountCents,paymentDate:"2026-07-30"});
-    const rentalPayment=(id,transacaoId,amount,competencia="2026-07")=>({id,transacaoId,amount,competencia,date:"2026-07-30",
+      status:"confirmed",amountCents,paymentDate:"2026-11-30"});
+    const rentalPayment=(id,transacaoId,amount,competencia="2026-11")=>({id,transacaoId,amount,competencia,date:"2026-11-30",
       categoria:"receita_locacoes",efeitoDRE:"receita",conciliado:true});
     const data={
       rentalCompanyTransfer:{sourceCompanyId:"arcd",destinationCompanyId:"mrc",role:"destination",status:"active"},
       equipamentos:[{id:"serra",proprietarioId:"e9jbl0l6ybsa"},{id:"andaime",proprietarioId:""},{id:"furadeira",proprietarioId:"gustavo"}],
       locacoesEquip:["serra","andaime","furadeira"].map(id=>({id,equipamentoId:id,obraId:"p1"})),
-      rentalInvoices:[invoice("serra"),invoice("andaime"),invoice("furadeira")],
+      rentalInvoices:[invoice("serra"),invoice("andaime"),invoice("furadeira"),invoice("oct","2026-10")],
       rentalInvoiceReceipts:[receipt("a","serra",18000),receipt("a-copia","serra",18000),
-        receipt("b","andaime",218800),receipt("c","furadeira",5000,"pix-gustavo")],
+        receipt("b","andaime",218800),receipt("c","furadeira",5000,"pix-gustavo"),
+        receipt("d","oct",9000,"pix-oct")],
       transacoes:[{id:"pix",valor:2368,status:"conciliado"},{id:"pix-gustavo",valor:50,status:"conciliado"},
-        {id:"pix-avulso",valor:400,status:"conciliado"}],
+        {id:"pix-avulso",valor:400,status:"conciliado"},{id:"pix-oct",valor:90,status:"conciliado"}],
       payments:[rentalPayment("espelho","pix",2368),rentalPayment("avulso","pix-avulso",400),
-        rentalPayment("espelho-outra-competencia","pix","2368","2026-08")],
+        rentalPayment("espelho-outra-competencia","pix","2368","2026-12")],
     };
     const original=structuredClone(data);
-    const report=project(data);
+    const report=buildRequestedDreProjectionRows(data,[{year:2026,month:10,scope:"company_dre",includeMemorial:true}])[0].payload;
     expect(report).toMatchObject({receitaLocacoes:2818,repasseEquipamentosTerceiros:50});
     expect(report.memorial.receitaLocacoes.map(row=>row.amountCents).sort((a,b)=>a-b)).toEqual([5000,18000,40000,218800]);
     expect(report.memorial.repasseEquipamentosTerceiros.map(row=>row.sourceId)).toEqual(["c"]);
-    const august=buildRequestedDreProjectionRows(data,[{year:2026,month:7,scope:"company_dre",includeMemorial:true}])[0].payload;
-    expect(august.receitaLocacoes).toBe(0);
+    const october=buildRequestedDreProjectionRows(data,[{year:2026,month:9,scope:"company_dre",includeMemorial:true}])[0].payload;
+    expect(october).toMatchObject({receitaLocacoes:0,repasseEquipamentosTerceiros:0});
+    const december=buildRequestedDreProjectionRows(data,[{year:2026,month:11,scope:"company_dre",includeMemorial:true}])[0].payload;
+    expect(december.receitaLocacoes).toBe(0);
     expect(data).toEqual(original);
   });
 

@@ -16,6 +16,7 @@ import {
 import BillingTrendChart, { TREND_SERIES } from "./BillingTrendChart.jsx";
 import BillingOwnershipAnalysis from "./BillingOwnershipAnalysis.jsx";
 import { formatMoney } from "./rental-operations.js";
+import { isRentalCompetenceInCompany } from "./rental-archive.js";
 import { physicalIdentityForRecord } from "./registry.js";
 import "./billing-center.css";
 
@@ -112,8 +113,10 @@ export default function EquipmentBillingReports({
   const mapWorks = model.works;
   const mapWork = mapWorks.find(work => work.id === mapWorkId) || mapWorks[0] || null;
 
+  const beforeMrcDre = !isRentalCompetenceInCompany(data, period);
   const dreIntegration=<DreIntegration kind="rentals" currentUser={currentUser} obraId={dreObraId} year={Number(period?.slice(0,4))} month={Number(period?.slice(5,7))-1}>
     <p>O recorte do DRE usa obra e competência. Propriedade, situação da cobrança e busca são filtros operacionais desta tela.</p>
+    {beforeMrcDre&&<p role="note">Na MRC, competências anteriores a 11/2026 ficam fora da DRE da MRC (receita e repasse). Os valores abaixo são operacionais; o custo das obras segue na ARCD.</p>}
   </DreIntegration>;
   const header = (
     <header className="bc-header">

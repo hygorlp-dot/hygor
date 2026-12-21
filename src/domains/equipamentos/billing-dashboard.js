@@ -6,9 +6,10 @@ import { rentalProjectOptions } from "./company-rental-links.js";
 // docs/EQUIPAMENTOS_CENTRAL_COBRANCAS.md:
 //
 //  - Totais da empresa (sem filtro): calcEquipamentosMes (calculations.js) -
-//    a mesma conta do DRE de equipamentos. Receita contratual = receita +
-//    descontos (= calcEquipFaturamentoEmpresa.receitaBruta); custo = repasse +
-//    manutenção paga pela empresa; resultado = lucro; margem = lucro/receita.
+//    apuração operacional integral de equipamentos (na MRC, competências
+//    anteriores a 11/2026 ficam fora da DRE de locações). Receita contratual =
+//    receita + descontos (= calcEquipFaturamentoEmpresa.receitaBruta); custo =
+//    repasse + manutenção paga pela empresa; resultado = lucro; margem = lucro/receita.
 //  - Recortes (obra, propriedade, situação, pendência, busca): soma das
 //    locações de calcEquipamentosPorObra (bruto, descontos, receita, repasse).
 //    LIMITAÇÃO PRESERVADA: a manutenção é apropriada por EQUIPAMENTO, nunca por
@@ -117,8 +118,8 @@ const financials = ({ rows, maintenance }) => {
   };
 };
 
-// Totais da empresa: lidos direto de calcEquipamentosMes (a autoridade do DRE
-// de equipamentos), não da soma das linhas.
+// Totais operacionais da empresa: lidos direto de calcEquipamentosMes (antes
+// de 11/2026 a DRE da MRC exclui receita e repasse, mantendo os custos na ARCD).
 const companyFinancials = (monthly, rows) => {
   const t = monthly.total;
   return {

@@ -1,4 +1,5 @@
 import { avancoFisicoOficial, createDreCalculations } from "./calculations";
+import { calcEquipFaturamentoEmpresa } from "../equipamentos/calculations.js";
 
 const dias = ["2026-07-06", "2026-07-20"];
 const laborForWork = (_data, obraId) => obraId === "obra-1"
@@ -453,5 +454,78 @@ describe("transferência de material entre obras (E1.1)", () => {
     const comTaxa = { ...dados, obras: dados.obras.map(o => ({ ...o, adminPercentage: 10 })) };
     expect(regras.calcProjecaoContratoObra(comTaxa, "horizonte", 2026, 10).materialCost).toBe(325);
     expect(regras.calcProjecaoContratoObra(comTaxa, "alameda", 2026, 10).materialCost).toBe(-325);
+  });
+});
+
+// Mesmo cenário e valores de server/dre-projection.test.js (corte de novembro
+// das locações da MRC).
+describe("corte de novembro das locações da MRC", () => {
+  const diasDoMes = (y, m) => Array.from({ length: new Date(y, m + 1, 0).getDate() },
+    (_, i) => `${y}-${String(m + 1).padStart(2, "0")}-${String(i + 1).padStart(2, "0")}`);
+  const motor = createDreCalculations({
+    getDays: diasDoMes,
+    getQ: (y, m) => ({ q1: diasDoMes(y, m).slice(0, 15), q2: diasDoMes(y, m).slice(15) }),
+    monthName: m => String(m + 1),
+    calcObraLaborCost: () => ({ laborCost: 0, benefitCost: 0 }),
+    calcObraTercCost: () => 0,
+    calcTercEmpresaCost: () => 0,
+    calcObraTercEmpresaCost: () => 0,
+    calcObraComprasCost: () => 0,
+    calcEquipCustoObra: () => 0,
+    calcEquipFaturamentoEmpresa,
+  });
+  const transfer = { status: "active", role: "destination", sourceCompanyId: "arcd", destinationCompanyId: "mrc" };
+  const cenario = () => ({
+    obras: [],
+    rentalCompanyTransfer: transfer,
+    equipamentos: [
+      { id: "fleet", nome: "Equipamento", tarifas: { dia: 100 } },
+      { id: "third", nome: "Equipamento terceiro", proprietarioId: "owner-1", tarifas: { dia: 80 } },
+    ],
+    locacoesEquip: [
+      { id: "spanning", equipamentoId: "fleet", inicio: "2026-10-31", fim: "2026-11-01", quantidade: 1, status: "ativa", descontoPct: 10 },
+      { id: "third-spanning", equipamentoId: "third", inicio: "2026-10-31", fim: "2026-11-01", quantidade: 1, status: "ativa" },
+    ],
+    manutencoesEquip: [{ id: "maintenance", equipamentoId: "fleet", data: "2026-10-31", custo: 30 }],
+    payments: [{ id: "registered", date: "2026-10-31", competencia: "2026-10", amount: 50, categoria: "receita_locacoes", efeitoDRE: "vinculado" }],
+  });
+
+  test("MRC exclui receita e repasse calculados antes de 11/2026 e preserva manutenção e caixa", () => {
+    const october = motor.calcDREConsolidado(cenario(), 2026, 9);
+    const november = motor.calcDREConsolidado(cenario(), 2026, 10);
+    expect(october).toMatchObject({
+      equipReceita: 0, equipReceitaBruta: 0, equipDescontos: 0,
+      equipRepasseTerceiros: 0, equipManutencao: 30, equipCustoEmpresa: 30,
+      equipLucro: -30, faturamento: 0, totalCustos: 30, recebido: 50, lucroBruto: -30,
+    });
+    expect(october.reconciliation.diferencaCents).toBe(0);
+    expect(november).toMatchObject({
+      equipReceita: 170, equipReceitaBruta: 180, equipDescontos: 10,
+      equipRepasseTerceiros: 80, equipManutencao: 0, equipCustoEmpresa: 80,
+      equipLucro: 90, faturamento: 170, totalCustos: 80, recebido: 0, lucroBruto: 90,
+    });
+    expect(november.reconciliation.diferencaCents).toBe(0);
+  });
+
+  test("ARCD, transferência inativa e base sem transferência preservam outubro inteiro", () => {
+    const base = cenario();
+    for (const override of [
+      { rentalCompanyTransfer: { ...transfer, role: "source" } },
+      { rentalCompanyTransfer: { ...transfer, status: "inactive" } },
+      { rentalCompanyTransfer: undefined },
+    ]) {
+      expect(motor.calcDREConsolidado({ ...base, ...override }, 2026, 9)).toMatchObject({
+        equipReceita: 170, equipReceitaBruta: 180, equipDescontos: 10,
+        equipRepasseTerceiros: 80, equipManutencao: 30, equipCustoEmpresa: 110,
+        equipLucro: 60, faturamento: 170, totalCustos: 110, recebido: 50, lucroBruto: 60,
+      });
+    }
+  });
+
+  test("histórico consolidado da MRC aplica o corte em outubro e mantém novembro", () => {
+    const hist = motor.calcDREHistorico(cenario(), 2026, 10, 2);
+    expect(hist.map(row => row.equipReceita)).toEqual([0, 170]);
+    expect(hist.map(row => row.equipRepasseTerceiros)).toEqual([0, 80]);
+    expect(hist.map(row => row.equipManutencao)).toEqual([30, 0]);
   });
 });

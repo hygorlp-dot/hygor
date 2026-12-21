@@ -1,4 +1,5 @@
 import { isIssuedRentalInvoice } from "../src/domains/equipamentos/rental-invoices.js";
+import { isMrcRentalDestination, isRentalCompetenceInCompany } from "../src/domains/equipamentos/rental-archive.js";
 import { isFinancialDate } from "../src/domains/financeiro/dates.js";
 import { active, toCents } from "../src/domains/financeiro/facts.js";
 
@@ -32,9 +33,7 @@ export function companyDreRentalRecognition(data, competence, ledgerEvents = [])
     credit.byInvoice.set(invoice.id, { invoice, receipt });
   }
 
-  const transfer = data.rentalCompanyTransfer;
-  const isMrcFleet = transfer?.status === "active" && transfer.role === "destination" &&
-    transfer.sourceCompanyId === "arcd" && transfer.destinationCompanyId === "mrc";
+  const isMrcFleet = isMrcRentalDestination(data);
   const receipts = [];
   const balanceByCredit = new Map();
 
@@ -47,7 +46,7 @@ export function companyDreRentalRecognition(data, competence, ledgerEvents = [])
     if (transaction) balanceByCredit.set(transactionId, bankCents - total);
 
     for (const { invoice, receipt } of entries) {
-      if (invoice.competence !== competence) continue;
+      if (invoice.competence !== competence || !isRentalCompetenceInCompany(data, invoice.competence)) continue;
       const item = equipment.get(rentals.get(invoice.rentalId)?.equipamentoId);
       const ownerId = item?.proprietarioId;
       const internalOwner = isMrcFleet && ownerId === mrcFormerOwnFleetOwnerId;

@@ -353,3 +353,20 @@ it("o atalho do DRE preserva a obra do painel mesmo com o filtro local em todas"
   click(byText(container,"button","Abrir DRE neste recorte"));
   expect(navigate).toHaveBeenCalledWith("dre",{obraId:fixedId,year:2026,month:8,period:"mes"});
 });
+
+it("avisa na Cobrança quando a MRC consulta competência anterior a 11/2026",()=>{
+  const container=document.createElement("div"),root=createRoot(container);
+  document.body.append(container);mounted.push({container,root});
+  const transfer={status:"active",role:"destination",sourceCompanyId:"arcd",destinationCompanyId:"mrc"};
+  const data={...buildBillingData(),rentalCompanyTransfer:transfer};
+  const show=(period,override=data)=>act(()=>root.render(<WorkflowContext.Provider value={{navigate:vi.fn(),scopes:{}}}>
+    <EquipmentBillingReports data={override} currentUser={{id:"admin",role:"admin"}}
+      period={period} periodOptions={[{v:"2026-10",l:"Outubro/2026"},{v:"2026-11",l:"Novembro/2026"}]} hoje="2026-11-15" ownerName={()=>"Proprietário"}/>
+  </WorkflowContext.Provider>));
+  show("2026-10");
+  expect(container.textContent).toContain("competências anteriores a 11/2026 ficam fora da DRE da MRC");
+  show("2026-11");
+  expect(container.textContent).not.toContain("competências anteriores a 11/2026 ficam fora da DRE da MRC");
+  show("2026-10",{...data,rentalCompanyTransfer:{...transfer,role:"source"}});
+  expect(container.textContent).not.toContain("competências anteriores a 11/2026 ficam fora da DRE da MRC");
+});

@@ -184,8 +184,8 @@ const keyForDomain = domain => SPLIT_ROW_KEYS[domain] || KEY;
 // migra sozinha para ela - sem exigir nenhuma ordem de deploy específica.
 const linhaEfetivaParaEscrita = (domain, rowVersions) =>
   (domain!==DOMAIN_ROW.CORE && rowVersions[domain]==null) ? DOMAIN_ROW.CORE : domain;
-// v29 = locações MRC×ARCD (linha de produção) + transferência de estoque entre obras (main, #247).
-const DRE_PROJECTION_VERSION = "2026-12-locacoes-e-transferencia-estoque-v29";
+// v30 = corte de competência das locações da MRC a partir de 11/2026 (LOC-B).
+const DRE_PROJECTION_VERSION = "2026-12-locacoes-mrc-corte-novembro-v30";
 const OPERATIONAL_RESPONSE_EXCLUDED_SECTIONS = [
   "operationalCommandReceipts",
   "changeLog",
