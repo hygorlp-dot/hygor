@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyOperationalCommand, OPERATIONAL_COMMAND } from "../sync/operational-commands.js";
+import { equipmentCommandObraId } from "./commands.js";
 import { buildEquipmentRegistry } from "./registry.js";
 import { rentalAvailability } from "./availability.js";
 
@@ -706,5 +707,20 @@ describe("comandos transacionais de equipamentos",()=>{
     );
     expect(revisedTransferred.ok).toBe(true);
     expect(revisedTransferred.data.rentalInvoices[0].discountRevisions.at(-1)).toMatchObject({discountCents:0,netCents:20000});
+  });
+
+  it("resolve a obra gravada em locacoesEquip ao editar uma locação existente em EQUIPMENT_RENTAL_SAVED",()=>{
+    const site="rental-site:arcd:rx7uzocuy5dj";
+    const initial={
+      ...base(),
+      locacoesEquip:[
+        {id:"loc-b",obraId:"obra-b"},
+        {id:"loc-cli",obraId:"",rentalSiteReferences:{obraId:site}},
+      ],
+    };
+    const save=rental=>command(OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_SAVED,"scope-check-0001",{rental},1);
+    expect(equipmentCommandObraId(initial,save({id:"loc-b",obraId:"obra-a"}))).toBe("obra-b");
+    expect(equipmentCommandObraId(initial,save({id:"loc-cli",obraId:"obra-a"}))).toBe(site);
+    expect(equipmentCommandObraId(initial,save({id:"loc-nova",obraId:"obra-a"}))).toBe("obra-a");
   });
 });
