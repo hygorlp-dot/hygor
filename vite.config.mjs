@@ -8,6 +8,7 @@ import {sharedSinapiWorker} from "./scripts/shared-sinapi-worker.mjs";
 import {sharedChartHelpers} from './scripts/shared-chart-helpers.mjs';
 import {sharedUiHelpers} from './scripts/shared-ui-helpers.mjs';
 import {operationalChartScales} from './scripts/operational-chart-scales.mjs';
+import {operationalChartComponents} from './scripts/operational-chart-components.mjs';
 import {pdfjsModuleExports} from './scripts/pdfjs-module-exports.mjs';
 import {minifyVendorChunks} from './scripts/minify-vendor-chunks.mjs';
 import {deferredOperationalChunks} from './scripts/deferred-operational-chunks.mjs';
@@ -15,7 +16,7 @@ import {sharedStyleValues} from './scripts/shared-style-values.mjs';
 import {esmJsxRuntime} from './scripts/esm-jsx-runtime.mjs';
 
 export default defineConfig(({mode})=>mergeConfig({
-  plugins: [esmJsxRuntime(),compactHelpContent(),react(),sharedRadixPrimitives(),sharedSinapiWorker(),sharedChartHelpers(),sharedUiHelpers(),operationalChartScales(),pdfjsModuleExports(),minifyVendorChunks(),sharedStyleValues()],
+  plugins: [esmJsxRuntime(),compactHelpContent(),react(),sharedRadixPrimitives(),sharedSinapiWorker(),sharedChartHelpers(),sharedUiHelpers(),operationalChartScales(),operationalChartComponents(),pdfjsModuleExports(),minifyVendorChunks(),sharedStyleValues()],
   // Restrinja a descoberta ao aplicativo: builds e evidências HTML em
   // artifacts não são entradas de desenvolvimento.
   optimizeDeps: {entries:["index.html"]},
