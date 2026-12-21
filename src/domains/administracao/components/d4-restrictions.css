@@ -14,3 +14,28 @@
   display: grid;
   gap: var(--arcd-space-3);
 }
+
+.d4-restrictions__filters {
+  display: grid;
+  gap: var(--arcd-space-2);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+.d4-restrictions__list {
+  display: grid;
+  gap: var(--arcd-space-2);
+}
+
+.d4-restrictions__item {
+  display: grid;
+  gap: var(--arcd-space-half);
+  padding: var(--arcd-space-2);
+  border: var(--arcd-border-width) solid var(--arcd-border-subtle);
+  border-radius: var(--arcd-radius-control);
+  background: var(--arcd-surface-card);
+}
+
+.d4-restrictions__meta {
+  font-size: var(--arcd-type-label);
+  color: var(--arcd-text-secondary);
+}

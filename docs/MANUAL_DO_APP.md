@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 18/12/2026.
+Revisão do conteúdo: 21/12/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -99,6 +99,7 @@ Conteúdo gerado de `src/features/help/help-content.js`, a mesma fonte da ajuda 
 - [IA](#guia-ia)
 - [Configurar Gemini](#guia-ia_config)
 - [Minha equipe · Restrições por ação](#guia-config_perfis_acoes)
+- [Minha equipe · Ações liberadas](#guia-config_acoes_liberadas)
 - [Ajustes · Minha equipe](#guia-config_membros)
 - [Financeiro · Relatório completo por obra](#guia-fin_relatorios_obra)
 - [Ajustes](#guia-config)
@@ -2459,6 +2460,34 @@ O membro continua na mesma empresa, com o mesmo perfil e a mesma obra. O ajuste 
 
 Herdar não concede permissões acima do perfil. Se o cadastro mudou enquanto o editor estava aberto, use Recarregar configuração e confira o escopo antes de tentar novamente. Alterar o acesso não registra baixas ou estornos e não muda o DRE nem o caixa.
 
+<a id="guia-config_acoes_liberadas"></a>
+
+## Minha equipe · Ações liberadas
+
+Liberar ações pontuais além do perfil-base para um membro sem trocar o perfil inteiro.
+
+### Antes de começar
+
+Use um perfil de administrador com acesso geral na empresa (sem restrição por obra) e confira a empresa no cabeçalho.
+
+### Como fazer
+
+1. Em Minha equipe, abra Ações no membro e selecione Ações liberadas.
+2. Confira o nome, o perfil e a obra exibidos no topo. Use Buscar ação e Área para localizar o comando.
+3. Observe a situação de cada item: Já incluída no perfil vem do perfil-base e não pode ser desmarcada aqui; Não incluída no perfil e Liberação extra ativa mostram as liberações extras.
+4. Se aparecer Aba necessária em uma ação marcada, revise o aviso em Abas necessárias. Marque Liberar também as abas necessárias para as ações concedidas apenas se quiser habilitar essas abas junto com a liberação (Ajustes nunca é liberada por esse atalho).
+5. Use Revisar alterações, confira Liberar e Retirar, preencha Motivo da alteração (obrigatório, até 500 caracteres) e selecione Confirmar liberações.
+6. Abra Histórico das liberações para conferir quem alterou, data, motivo, ações liberadas e ações retiradas.
+7. Para revogar uma liberação extra, desmarque a ação e confirme com um novo motivo; abas habilitadas antes não são removidas automaticamente.
+
+### Como conferir se deu certo
+
+A alteração é gravada na hora com registro de auditoria no histórico do membro.
+
+### O que merece atenção
+
+Ações exclusivas de administrador não podem ser liberadas aqui. Uma liberação extra não remove a restrição por obra nem as travas D4 de recebimentos e notas fiscais (Restrições por ação). Se o cadastro ou o escopo do membro mudou enquanto a tela estava aberta, use Recarregar configuração antes de confirmar. Alterar permissões não registra lançamentos nem altera o DRE.
+
 <a id="guia-config_membros"></a>
 
 ## Ajustes · Minha equipe
@@ -2475,7 +2504,7 @@ Confira o perfil e as obras que cada pessoa deve acessar. Alterações de acesso
 2. Em Ajustes, use Minha equipe. Busque por nome ou e-mail e refine Situação do membro e Perfil do membro.
 3. Como administrador, use Adicionar membro ou clique no nome para editar. Confira Dados do membro e Permissões de acesso.
 4. Revise as telas marcadas, o perfil e a restrição de obra. Use Salvar e aguarde a confirmação.
-5. No menu Ações do membro, localize Ativar login ou Redefinir senha, Definir PIN, Liberar todas as obras e Ativar membro ou Inativar membro, conforme o registro.
+5. No menu Ações do membro, localize Restrições por ação, Ações liberadas, Ativar login ou Redefinir senha, Definir PIN, Liberar todas as obras e Ativar membro ou Inativar membro, conforme o registro.
 6. Em Permissões de acesso de um membro de Compras, marque Permitir perfil Financeiro completo e salve. No cabeçalho, o membro usa Entrar em Financeiro ou Voltar a Compras. A restrição por obra vale nos dois perfis. Para revogar, desmarque e salve.
 
 ### Como conferir se deu certo
@@ -2525,7 +2554,8 @@ Identifique qual configuração precisa mudar e quem é responsável.
 
 1. No celular, toque no grupo de configurações para expandi-lo, como Empresa ou DRE e tributação. Recolher a seção conserva o preenchimento enquanto a tela está aberta.
 2. Confira os valores atuais antes de editar.
-3. Salve e verifique a confirmação e o comportamento afetado.
+3. Para ajustar permissões individuais de um membro, abra Minha equipe e use Restrições por ação ou Ações liberadas no menu Ações (somente administrador sem restrição por obra).
+4. Salve e verifique a confirmação e o comportamento afetado.
 
 ### Como conferir se deu certo
 

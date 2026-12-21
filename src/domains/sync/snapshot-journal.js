@@ -2,7 +2,7 @@ import {activeCompany,companyStorageKey} from '../../lib/company-scope.js';
 import {createLocalDatabase,createStore,idbResult} from '../../lib/local-indexed-db.js';
 import {buildSectionDelta,expandSectionDelta} from './section-delta.js';
 /** @typedef {Record<string, unknown>} Snapshot */
-/** @typedef {{id:string, role:string, companyId?:string, obraId?:string, active?:boolean, accessTabs?:string[]}} RecoveryUser */
+/** @typedef {{id:string, role:string, companyId?:string, obraId?:string, active?:boolean, accessTabs?:string[], grantedCommands?:string[]}} RecoveryUser */
 /** @typedef {{owner:string, tab:string, revision:string}} JournalReceipt */
 /** @typedef {{user:RecoveryUser, tab:string, base:Snapshot}} JournalContext */
 /** @typedef {JournalContext & {intended:Snapshot}} ProtectedEdit */
@@ -11,7 +11,7 @@ import {buildSectionDelta,expandSectionDelta} from './section-delta.js';
 /** @typedef {JournalReceipt & {scope:string, changes:Record<string,SnapshotChange>, createdAt:string}} JournalRow */
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const excluded=new Set(['financePayrollEstimate','rentalClientWorks','attendance','attendanceLocks','unlockRequests','dailyCheckDate','attendanceOperationReceipts','operationalCommandReceipts','changeLog']);
-export const recoveryScope=user=>JSON.stringify([user.companyId||activeCompany(),user.id,user.role,user.obraId||'',user.active!==false,[...(user.accessTabs||[])].sort()]);
+export const recoveryScope=user=>JSON.stringify([user.companyId||activeCompany(),user.id,user.role,user.obraId||'',user.active!==false,[...(user.accessTabs||[])].sort(),[...(user.grantedCommands||[])].sort()]);
 export function recoveryTab(){let id=sessionStorage.getItem('marcell-recovery-tab');if(!id){id=crypto.randomUUID();sessionStorage.setItem('marcell-recovery-tab',id);}return id;}
 /** @param {Snapshot} base @param {Snapshot} intended @returns {Record<string, SnapshotChange>} */
 export function snapshotChanges(base,intended){

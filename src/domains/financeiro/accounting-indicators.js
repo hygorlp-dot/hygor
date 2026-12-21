@@ -16,7 +16,7 @@ const sum=values=>{if(values.some(value=>!Number.isSafeInteger(value)))return nu
 const businessDay=now=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date(now));
 const fail=reason=>({ok:false,reason});
 export const accountingBases=data=>(data.accountingBases||[]).filter(row=>row.schemaVersion===1);
-export const canUseCompanyAccounting=user=>user?.active!==false&&['admin','financeiro'].includes(user?.role)&&!user?.obraId;
+export const canUseCompanyAccounting=(user,granted=false)=>user?.active!==false&&(granted||['admin','financeiro'].includes(user?.role))&&!user?.obraId;
 export const validAccountingPeriod=(start,end)=>isFinancialDate(start)&&isFinancialDate(end)&&start<=end&&start.endsWith('-01')&&shiftDay(end,1).endsWith('-01')&&Date.parse(end)-Date.parse(start)<366*86400000;
 
 function cents(value){

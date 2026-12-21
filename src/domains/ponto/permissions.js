@@ -1,9 +1,9 @@
 import {podeAcessarAba} from "../administracao/abas-acesso.js";
 
-const canManageCompanyRecords=(user,tab)=>
-  user?.active!==false&&["admin","rh"].includes(user?.role)&&!user?.obraId&&podeAcessarAba(user,tab);
+const canManageCompanyRecords=(user,tab,granted=false)=>
+  user?.active!==false&&(granted||["admin","rh"].includes(user?.role))&&!user?.obraId&&podeAcessarAba(user,tab);
 
-export const canManageCompanyPayroll=user=>canManageCompanyRecords(user,"folha");
+export const canManageCompanyPayroll=(user,granted=false)=>canManageCompanyRecords(user,"folha",granted);
 export const canAccessCompanyAttendanceArchive=user=>canManageCompanyRecords(user,"ponto_geral");
 
 const validSelectedObra = value => value && value !== "all";

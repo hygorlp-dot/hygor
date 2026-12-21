@@ -2,8 +2,8 @@ import { podeAcessarAba } from '../src/domains/administracao/abas-acesso.js';
 import { FILE_ROLES, FILE_COMMAND } from '../src/domains/arquivos/commands.js';
 import {fileTrashBlockReason} from './work-file-trash-policy.js';
 import { folderAccess } from '../src/domains/arquivos/access.js';
-export function validateFileCabinetScope({user={},data={},command={}}) {
-  if (!podeAcessarAba(user,'arquivos') || !FILE_ROLES.includes(user.role) || user.active===false) return {ok:false,error:'Seu perfil não pode alterar os arquivos da obra.'};
+export function validateFileCabinetScope({user={},data={},command={},granted=false}) {
+  if (!podeAcessarAba(user,'arquivos') || (!granted && !FILE_ROLES.includes(user.role)) || user.active===false) return {ok:false,error:'Seu perfil não pode alterar os arquivos da obra.'};
   const obraId=command.payload?.obraId;
   if (!obraId || !(data.obras||[]).some(item=>item.id===obraId) || (user.role!=='admin'&&user.obraId&&String(user.obraId)!==String(obraId))) return {ok:false,error:'Obra não disponível para seu perfil.'};
   const cabinet=(data.workFileCabinets||[]).find(item=>item.obraId===obraId);

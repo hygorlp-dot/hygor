@@ -11,10 +11,10 @@ export const MOVEMENT_DOCUMENT_KINDS={
   receipt:'Comprovante',invoiceFile:'Arquivo de nota fiscal',
   invoiceLink:'Nota fiscal vinculada',review:'Rubrica de conferência',
 };
-export const canReadMovementDocuments=user=>user?.active!==false&&!user?.obraId&&
-  ['admin','financeiro'].includes(user?.role)&&podeAcessarAba(user,'conc');
+export const canReadMovementDocuments=(user,granted=false)=>user?.active!==false&&!user?.obraId&&
+  (granted||['admin','financeiro'].includes(user?.role))&&podeAcessarAba(user,'conc');
 export const isMovementInvoiceDocument=kind=>kind==='invoiceFile'||kind==='invoiceLink';
-export const canReadMovementDocument=(user,kind)=>canReadMovementDocuments(user)&&
+export const canReadMovementDocument=(user,kind,granted=false)=>canReadMovementDocuments(user,granted)&&
   (!isMovementInvoiceDocument(kind)||!isD4Restricted(user,D4_ACTION.READ_INVOICE));
 export const movementDocuments=(data,id)=>(data.reconciliationDocuments||[]).filter(item=>item.transactionId===id);
 export const movementDocumentTransaction=(data,id)=>(data.transacoes||[]).find(item=>item.id===id);
