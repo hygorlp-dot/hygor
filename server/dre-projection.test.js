@@ -2,11 +2,11 @@ import {describe,expect,it} from "vitest";
 import {buildDreProjectionRows,buildRequestedDreProjectionRows} from "./dre-projection.js";
 
 // Mesmo cenário e valores de src/domains/dre/calculations.test.js:
-// MRC só inclui receita e repasse calculados de contratos de locação a partir
-// de 11/2026; manutenção e recebimentos registrados permanecem em outubro, e a
-// ARCD (origem) continua enxergando o mês inteiro.
+// MRC só inclui receita e repasse calculados (scope: "empresa") ou faturados
+// (scope: "company_dre") de locação a partir de 11/2026; manutenção e caixa
+// permanecem em outubro, e a ARCD (origem) continua enxergando o mês inteiro.
 describe("buildRequestedDreProjectionRows — corte de novembro das locações da MRC", () => {
-  it("separa a locação calculada da MRC no corte de novembro sem mover manutenção nem caixa", () => {
+  it("separa a locação calculada e as faturas da MRC no corte de novembro sem mover manutenção nem caixa", () => {
     const transfer = {status: "active", role: "destination", sourceCompanyId: "arcd", destinationCompanyId: "mrc"};
     const data = {
       obras: [],
@@ -18,6 +18,19 @@ describe("buildRequestedDreProjectionRows — corte de novembro das locações d
       locacoesEquip: [
         {id: "spanning", equipamentoId: "fleet", inicio: "2026-10-31", fim: "2026-11-01", quantidade: 1, status: "ativa", descontoPct: 10},
         {id: "third-spanning", equipamentoId: "third", inicio: "2026-10-31", fim: "2026-11-01", quantidade: 1, status: "ativa"},
+      ],
+      rentalInvoices: [
+        {id: "inv-oct", rentalId: "third-spanning", workId: "w1", competence: "2026-10", status: "paid", netAmountCents: 8000},
+        {id: "inv-nov", rentalId: "third-spanning", workId: "w1", competence: "2026-11", status: "paid", netAmountCents: 8000},
+      ],
+      rentalInvoiceReceipts: [
+        // Baixa de fatura 2026-10 paga em 2026-11: segue fora da DRE da MRC pela competência da fatura.
+        {id: "rec-oct", invoiceId: "inv-oct", rentalId: "third-spanning", workId: "w1", transactionId: "pix-oct", status: "confirmed", amountCents: 8000, paymentDate: "2026-11-05"},
+        {id: "rec-nov", invoiceId: "inv-nov", rentalId: "third-spanning", workId: "w1", transactionId: "pix-nov", status: "confirmed", amountCents: 8000, paymentDate: "2026-11-10"},
+      ],
+      transacoes: [
+        {id: "pix-oct", valor: 80, status: "conciliado"},
+        {id: "pix-nov", valor: 80, status: "conciliado"},
       ],
       manutencoesEquip: [{id: "maintenance", equipamentoId: "fleet", data: "2026-10-31", custo: 30}],
       payments: [{id: "registered", date: "2026-10-31", competencia: "2026-10", amount: 50, categoria: "receita_locacoes", efeitoDRE: "vinculado"}],
@@ -40,8 +53,38 @@ describe("buildRequestedDreProjectionRows — corte de novembro das locações d
       equipRepasseTerceiros: 80, equipManutencao: 30, equipCustoEmpresa: 110,
       equipLucro: 60, faturamento: 170, totalCustos: 110, recebido: 50, lucroBruto: 60,
     });
+    const [companyOctober, companyNovember] = buildRequestedDreProjectionRows(data, [
+      {year: 2026, month: 9, scope: "company_dre"},
+      {year: 2026, month: 10, scope: "company_dre"},
+    ]).map(row => row.payload);
+    expect(companyOctober).toMatchObject({
+      receitaLocacoes: 0, repasseEquipamentosTerceiros: 0, manutencaoLocacoes: 30, entradasCaixa: 50,
+    });
+    expect(companyNovember).toMatchObject({
+      receitaLocacoes: 80, repasseEquipamentosTerceiros: 80, manutencaoLocacoes: 0,
+    });
+    const [arcdCompanyOctober] = buildRequestedDreProjectionRows(
+      {...data, rentalCompanyTransfer: {...transfer, role: "source"}},
+      [{year: 2026, month: 9, scope: "company_dre"}],
+    );
+    expect(arcdCompanyOctober.payload).toMatchObject({
+      receitaLocacoes: 80, repasseEquipamentosTerceiros: 80, manutencaoLocacoes: 30, entradasCaixa: 50,
+    });
+  });
+
+  it("impede que espelho de pagamento da mesma baixa de outubro vaze como receita avulsa na MRC", () => {
+    const data = {
+      obras: [],
+      rentalCompanyTransfer: {status: "active", role: "destination", sourceCompanyId: "arcd", destinationCompanyId: "mrc"},
+      equipamentos: [{id: "third", nome: "Equipamento terceiro", proprietarioId: "owner-1", tarifas: {dia: 80}}],
+      locacoesEquip: [{id: "r1", equipamentoId: "third", inicio: "2026-10-01", fim: "2026-10-01", status: "encerrada"}],
+      rentalInvoices: [{id: "inv-oct", rentalId: "r1", workId: "w1", competence: "2026-10", status: "paid", netAmountCents: 8000}],
+      rentalInvoiceReceipts: [{id: "rec-oct", invoiceId: "inv-oct", rentalId: "r1", workId: "w1", transactionId: "pix-oct", status: "confirmed", amountCents: 8000, paymentDate: "2026-11-05"}],
+      transacoes: [{id: "pix-oct", valor: 80, status: "conciliado"}],
+      payments: [{id: "mirror-oct", transacaoId: "pix-oct", date: "2026-11-05", competencia: "2026-10", amount: 80, categoria: "receita_locacoes", efeitoDRE: "receita", conciliado: true}],
+    };
     const [companyOctober] = buildRequestedDreProjectionRows(data, [{year: 2026, month: 9, scope: "company_dre"}]);
-    expect(companyOctober.payload).toMatchObject({manutencaoLocacoes: 30, entradasCaixa: 50});
+    expect(companyOctober.payload).toMatchObject({receitaLocacoes: 0, repasseEquipamentosTerceiros: 0});
   });
 });
 
