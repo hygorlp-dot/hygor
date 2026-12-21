@@ -5,8 +5,10 @@ import { resolveOperatorProfile } from "../server/operator-profile.js";
 import {assertCompanyReady, COMPANIES, currentCompany, isolationEnabled, runWithCompany, withCompanyContext} from '../server/company-context.js';
 import {syncRentalCounterpartCosts} from '../server/rental-cost-bridge.js';
 import {applyD4ProfileRestrictions,d4ProfileAccess,D4_PROFILE_AUDIT} from '../server/d4-profile-admin.js';
+import {applyGrantedCommands,grantedCommandsAccess,GRANTED_COMMANDS_AUDIT} from '../server/granted-commands-admin.js';
 import {applyBudgetComposition,previewBudgetComposition,retainBudgetCompositionHistory} from '../server/budget-composition-application.js';
 import {canManageD4Profiles} from '../src/domains/administracao/d4-action-restrictions.js';
+import {canManageGrantedCommands} from '../src/domains/administracao/granted-commands.js';
 import {verifiedFileTrashCommand} from '../server/work-file-trash.js';
 import contractSourceModel from '../src/domains/comercial/contracts/administration-template.json' with {type:'json'};
 import {validateAccountingSnapshotPolicy} from '../src/domains/financeiro/accounting-indicators.js';
@@ -1353,6 +1355,36 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
         ...(outcome.kind==="save"?{data:projectDataForUser(outcome.data,actor),updatedAt:outcome.updatedAt}:{})});
     }
 
+    if(action==="granted-commands-read"||action==="granted-commands-save"){
+      if(!canManageGrantedCommands(usuario))return res.status(403).json({error:"Somente o administrador com acesso geral na empresa pode gerenciar ações liberadas."});
+      const {targetUserId}=req.body||{};
+      if(typeof targetUserId!=="string"||!targetUserId||targetUserId.length>200)return res.status(400).json({error:"Selecione um membro válido."});
+      if(!process.env.POSTGRES_URL_NON_POOLING)return res.status(503).json({error:"A configuração de ações liberadas está indisponível. Tente novamente mais tarde."});
+      if(action==="granted-commands-read"){
+        const access=grantedCommandsAccess(atual,usuario.id,targetUserId);
+        if(access.kind==="error")return res.status(access.status).json({error:access.error});
+        const history=await comSql(sql=>sql`
+          select id,created_at as "createdAt",actor_name as "actorName",
+                 after_snapshot->'added' as added,
+                 after_snapshot->'removed' as removed,
+                 after_snapshot->>'reason' as reason
+            from audit_events
+           where company_id=${currentCompany()} and action=${GRANTED_COMMANDS_AUDIT}
+             and after_snapshot->>'userId'=${targetUserId}
+           order by created_at desc,id desc limit 20
+        `);
+        return res.status(200).json({ok:true,profile:access.profile,catalog:access.catalog,history});
+      }
+      const outcome=await executarMutacaoEmpresaBloqueada({
+        actor:usuario,action:GRANTED_COMMANDS_AUDIT,linha:{payload:atual,rowVersions},
+        mutate:({payload})=>applyGrantedCommands(payload,usuario.id,req.body),
+      });
+      if(outcome.kind==="error")return res.status(outcome.status).json({error:outcome.error});
+      const actor=outcome.data?.usuarios.find(item=>item.id===usuario.id)||usuario;
+      return res.status(200).json({ok:true,profile:outcome.profile,unchanged:outcome.kind==="unchanged",
+        ...(outcome.kind==="save"?{data:projectDataForUser(outcome.data,actor),updatedAt:outcome.updatedAt}:{})});
+    }
+
     if(action==="budget-composition-preview"||action==="budget-composition-apply"){
       const input=req.body||{};
       if([input.budgetId,input.itemId].some(id=>typeof id!=="string"||!id||id.length>200))return res.status(400).json({error:"Selecione um orçamento e um item válidos."});
@@ -1624,10 +1656,11 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
     // Vercel sem criar uma 13ª função serverless.
     if (action === "financial-command") {
       const command=req.body?.command||{};
-      const authzFin=authorizeFinancialCommand(command.type,usuario.role);
+      const profile=atual?.usuarios?.find(item=>item.id===usuario.id)||usuario;
+      const authzFin=authorizeFinancialCommand(command.type,usuario.role,profile);
       if(!authzFin.ok)return res.status(authzFin.status).json({error:authzFin.error});
       if(!/^[a-zA-Z0-9_-]{16,200}$/.test(String(command.idempotencyKey||"")))return res.status(400).json({error:"Chave de idempotência inválida."});
-      if(usuario.obraId)return res.status(403).json({error:"Comandos diretos do razão exigem um perfil financeiro sem restrição de obra."});
+      if(usuario.obraId||profile.obraId)return res.status(403).json({error:"Comandos diretos do razão exigem um perfil financeiro sem restrição de obra."});
       const validationError=validateNativeDreCommand(command);
       if(validationError)return res.status(400).json({error:validationError});
       if(["REGISTER_SETTLEMENT","REVERSE_SETTLEMENT"].includes(command.type)){
@@ -2016,7 +2049,8 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
     if(action==="financial-inter-statement-preview"||action==="financial-inter-statement-import"){
       const importing=action==="financial-inter-statement-import";
       if(importing&&readOnlyReview)return res.status(403).json({error:"A revisão local permite somente consultar o extrato."});
-      const authz=authorizeOperationalCommand(OPERATIONAL_COMMAND.BANK_TRANSACTIONS_IMPORTED,usuario.role);
+      const profile=atual?.usuarios?.find(item=>item.id===usuario.id)||usuario;
+      const authz=authorizeOperationalCommand(OPERATIONAL_COMMAND.BANK_TRANSACTIONS_IMPORTED,usuario.role,profile);
       if(!authz.ok)return res.status(authz.status).json({error:authz.error});
       const {accountId,start,end}=req.body;
       const result=await prepareInterStatement({company:currentCompany(),user:usuario,data:atual,accountId,start,end,
