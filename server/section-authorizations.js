@@ -72,9 +72,14 @@ export const authorizeSectionChanges = (user = {}, sections = {}, {before,after}
     for(const id of new Set([...previous.keys(),...next.keys()])){
       const old=previous.get(id);
       const updated=next.get(id);
-      if(JSON.stringify(old?.d4ActionRestrictions)===JSON.stringify(updated?.d4ActionRestrictions))continue;
-      if(profile.role!=='admin'||profile.obraId||profile.active===false)return 'Somente o administrador da empresa pode alterar restrições por ação.';
-      return 'Altere restrições por ação pelo editor autorizado do membro.';
+      if(JSON.stringify(old?.d4ActionRestrictions)!==JSON.stringify(updated?.d4ActionRestrictions)){
+        if(profile.role!=='admin'||profile.obraId||profile.active===false)return 'Somente o administrador da empresa pode alterar restrições por ação.';
+        return 'Altere restrições por ação pelo editor autorizado do membro.';
+      }
+      if(JSON.stringify(old?.grantedCommands)!==JSON.stringify(updated?.grantedCommands)){
+        if(profile.role!=='admin'||profile.obraId||profile.active===false)return 'Somente o administrador da empresa pode alterar ações liberadas por pessoa.';
+        return 'Altere ações liberadas pelo editor autorizado do membro.';
+      }
     }
   }
   if(keys.includes('notasFiscais')&&before&&after&&isD4Restricted(profile,D4_ACTION.APPROVE_INVOICE)){

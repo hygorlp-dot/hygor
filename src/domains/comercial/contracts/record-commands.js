@@ -12,9 +12,9 @@ const deep=value=>JSON.parse(JSON.stringify(value));
 const str=value=>String(value??'').trim().slice(0,12000);
 const picked=(raw={},fields=[])=>Object.fromEntries(fields.map(([key])=>[key,str(raw[key])]));
 const writable=record=>!record||['rascunho','em_revisao'].includes(record.status);
-export const mayReadContract=(record,user)=>Boolean(user?.id&&user.active!==false&&['admin','comercial'].includes(user.role)&&(!user.obraId||String(record.obraId||'')===String(user.obraId)));
-export function mayReadContractDocuments(record,data,user){
-  if(!mayReadContract(record,user))return false;
+export const mayReadContract=(record,user,granted=false)=>Boolean(user?.id&&user.active!==false&&(granted||['admin','comercial'].includes(user.role))&&(!user.obraId||String(record.obraId||'')===String(user.obraId)));
+export function mayReadContractDocuments(record,data,user,granted=false){
+  if(!mayReadContract(record,user,granted))return false;
   if(user.role==='admin')return true;
   return [record,...(record.revisions||[])].every(snapshot=>(snapshot.anexos||[]).every(ref=>{
     const cabinet=(data.workFileCabinets||[]).find(c=>c.obraId===record.obraId&&(c.documents||[]).some(d=>d.id===ref.documentId&&(d.revisions||[]).some(r=>r.id===ref.revisionId)));
@@ -22,11 +22,11 @@ export function mayReadContractDocuments(record,data,user){
     return cabinet&&folderAccess(cabinet,doc.folderId,user);
   }));
 }
-export function contractCommandScope(data,command,user){
-  if(!user?.id||user.active===false||!['admin','comercial'].includes(user.role))return fail('Seu perfil não pode operar os contratos comerciais.');
+export function contractCommandScope(data,command,user,granted=false){
+  if(!user?.id||user.active===false||(!granted&&!['admin','comercial'].includes(user.role)))return fail('Seu perfil não pode operar os contratos comerciais.');
   if(command.type===RECORD_COMMANDS.COMPANY)return user.role==='admin'&&!user.obraId?{ok:true}:fail('Somente administrador sem restrição de obra pode administrar a contratada.');
   const current=(data.commercialContractRecords||[]).find(row=>row.id===command.payload?.id);
-  if(current&&!mayReadContractDocuments(current,data,user))return fail('O contrato ou um documento preservado está fora do seu acesso.');
+  if(current&&!mayReadContractDocuments(current,data,user,granted))return fail('O contrato ou um documento preservado está fora do seu acesso.');
   const target=command.type===RECORD_COMMANDS.SAVE?command.payload?.record?.obraId:current?.obraId;
   if(user.obraId&&String(user.obraId)!==String(target||''))return fail('Selecione uma obra autorizada para seu perfil.');
   if(target&&!(data.obras||[]).some(row=>String(row.id)===String(target)))return fail('Obra não encontrada.');

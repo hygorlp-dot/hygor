@@ -11,10 +11,10 @@ export const closingSource=(data,payload)=>{
  const spec=closingSources[payload?.sourceType];
  return spec&&(data[spec.collection]||[]).find(r=>String(r.id)===String(payload.sourceId));
 };
-export function closingCorrectionScope({user={},data={},command={}}){
+export function closingCorrectionScope({user={},data={},command={},granted=false}){
  const spec=closingSources[command.payload?.sourceType],record=closingSource(data,command.payload);
  if(!spec||!record||!active(record))return {ok:false,error:'A origem não está disponível para correção.'};
- if(!['admin','financeiro'].includes(user.role)||!podeAcessarAba(user,'fin')||!podeAcessarAba(user,spec.tab))return {ok:false,error:'Seu acesso não permite corrigir esta origem.'};
+ if((!granted&&!['admin','financeiro'].includes(user.role))||!podeAcessarAba(user,'fin')||!podeAcessarAba(user,spec.tab))return {ok:false,error:'Seu acesso não permite corrigir esta origem.'};
  if(user.obraId&&String(user.obraId)!==String(record.obraId||''))return {ok:false,error:'A origem está fora da obra permitida.'};
  return {ok:true,obraId:record.obraId||'',scope:record.obraId?'work':'company'};
 }

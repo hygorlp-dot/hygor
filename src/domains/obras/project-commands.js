@@ -15,8 +15,8 @@ export const PROJECT_COMMAND_TYPES = new Set(Object.values(PROJECT_COMMAND));
 // Cliente também: para usuário preso a uma obra, o cliente da obra define o
 // que ele lê no Comercial (server/data-projection.js).
 export const PROJECT_EDIT_ROLES = Object.freeze(["admin","engenheiro","engenheiro_auditor"]);
-export const canEditProject = (user, projectId = "") =>
-  user?.active !== false && PROJECT_EDIT_ROLES.includes(user?.role)
+export const canEditProject = (user, projectId = "", granted = false) =>
+  user?.active !== false && (granted || PROJECT_EDIT_ROLES.includes(user?.role))
   && (user.role === "admin" || !user.obraId || !projectId || String(user.obraId) === String(projectId));
 const registrationFields = [
   "id","name","address","condominioId","condominioNome",

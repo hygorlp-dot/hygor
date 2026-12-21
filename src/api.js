@@ -303,6 +303,10 @@ export const aplicarVersaoComposicao = ({budgetId,itemId,compositionId,compositi
   chamar({action:'budget-composition-apply',...credenciais(),budgetId,itemId,compositionId,compositionVersion,itemVersion});
 export const salvarRestricoesD4 = (targetUserId,expected,restrictions,reason) =>
   chamar({action:'d4-profile-save',...credenciais(),targetUserId,expected,restrictions,reason});
+export const consultarAcoesLiberadas = targetUserId =>
+  chamar({action:'granted-commands-read',...credenciais(),targetUserId});
+export const salvarAcoesLiberadas = (targetUserId,expected,grantedCommands,enableRequiredTabs,reason) =>
+  chamar({action:'granted-commands-save',...credenciais(),targetUserId,expected,grantedCommands,enableRequiredTabs,reason});
 export const consultarModeloContrato = () => chamar({action:'commercial-contract-model',...credenciais()});
 export const executarComandoConciliacao = command => chamar({ action:"reconciliation-command", ...credenciais(), command });
 export const preverLimpezaConciliacaoLocal = scope => chamar({action:'local-bank-cleanup-preview',...credenciais(),scope});

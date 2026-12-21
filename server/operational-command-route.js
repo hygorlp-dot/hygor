@@ -56,7 +56,8 @@ export function createOperationalCommandRoute({
   // Engineering durations always use server time, never a supplied browser clock.
   const command=(rawCommand.type===OPERATIONAL_COMMAND.BANK_IMPORT_REVERSED||rawCommand.type===OPERATIONAL_COMMAND.BANK_STATEMENT_ACCOUNT_LINKED||ACCOUNTING_COMMAND_TYPES.has(rawCommand.type)||BASELINE_COMMAND_TYPES.has(rawCommand.type)||ENGINEERING_COMMAND_TYPES.has(rawCommand.type)||FILE_COMMAND_TYPES.has(rawCommand.type)||DOSSIER_COMMAND_TYPES.has(rawCommand.type)||rawCommand.type===OPERATIONAL_COMMAND.CLOSING_SOURCE_CORRECTED||rawCommand.type===OPERATIONAL_COMMAND.ORDER_PAYMENT_ALLOCATED)?{...rawCommand,now:new Date().toISOString()}:rawCommand;
   if(command.type===OPERATIONAL_COMMAND.CLOSING_SOURCE_CORRECTED){command.actorId=usuario.id;command.actorName=usuario.nome;}
-  const authz=authorizeOperationalCommand(command.type,usuario.role);
+  const profile=atual?.usuarios?.find(item=>item.id===usuario.id)||usuario;
+  const authz=authorizeOperationalCommand(command.type,usuario.role,profile);
   if(!authz.ok)return reply(authz.status,{error:authz.error});
   command.idempotencyKey=operationalIdempotencyKey(command);
   if(!/^[a-zA-Z0-9_-]{16,200}$/.test(String(command.idempotencyKey||"")))return reply(400,{error:"Chave idempotente operacional inválida."});

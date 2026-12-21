@@ -11,6 +11,7 @@ import { FILE_COMMAND_TYPES, FILE_ROLES } from "../src/domains/arquivos/commands
 import { OPERATIONAL_COMMAND } from "../src/domains/sync/operational-commands.js";
 
 /** @typedef {{ok: true} | {ok: false, status: 400 | 403, error: string}} RoleAuthorization */
+/** @typedef {{active?: boolean, grantedCommands?: readonly string[]} | null | undefined} CommandGrantActor */
 
 export const FINANCIAL_COMMANDS = new Set(["CREATE_FINANCIAL_TITLE","REGISTER_SETTLEMENT","REVERSE_SETTLEMENT","CLOSE_ACCOUNTING_PERIOD"]);
 /** @type {Record<string, readonly string[]>} */
@@ -18,17 +19,40 @@ export const FINANCIAL_COMMAND_ROLES = {
   CREATE_FINANCIAL_TITLE:["admin","financeiro"], REGISTER_SETTLEMENT:["admin","financeiro"],
   REVERSE_SETTLEMENT:["admin","financeiro"], CLOSE_ACCOUNTING_PERIOD:["admin"],
 };
+
+// Comandos que têm trava exclusiva de admin na validação de escopo mesmo
+// compartilhando array de papéis na tabela acima.
+const EXTRA_NON_GRANTABLE_COMMANDS = new Set(["ARQUIVOS_PERMISSAO_ALTERADA"]);
+/** @param {readonly string[] | undefined} roles */
+const isGrantableRoles = roles => Array.isArray(roles) && roles.some(item => item !== "admin");
+export const GRANTABLE_FINANCIAL_COMMANDS = new Set(
+  Object.entries(FINANCIAL_COMMAND_ROLES)
+    .filter(([type, roles]) => isGrantableRoles(roles) && !EXTRA_NON_GRANTABLE_COMMANDS.has(type))
+    .map(([type]) => type),
+);
+
+/**
+ * @param {string} commandType
+ * @param {CommandGrantActor} [user]
+ * @returns {boolean}
+ */
+export const hasGrantedFinancialCommand = (commandType, user = null) => Boolean(
+  user && user.active !== false && GRANTABLE_FINANCIAL_COMMANDS.has(commandType) &&
+  Array.isArray(user.grantedCommands) && user.grantedCommands.includes(commandType),
+);
+
 // Mesmo padrão de authorizeOperationalCommand, para o motor financeiro
 // canônico (rota "financial-command").
 /**
  * @param {string} commandType
  * @param {string} role
+ * @param {CommandGrantActor} [user]
  * @returns {RoleAuthorization}
  */
-export const authorizeFinancialCommand = (commandType, role) => {
+export const authorizeFinancialCommand = (commandType, role, user = null) => {
   if (!FINANCIAL_COMMANDS.has(commandType)) return { ok:false, status:400, error:"Comando financeiro inválido." };
-  if (!FINANCIAL_COMMAND_ROLES[commandType].includes(role)) return { ok:false, status:403, error:"Seu perfil não pode executar este comando financeiro." };
-  return { ok:true };
+  if (FINANCIAL_COMMAND_ROLES[commandType].includes(role) || hasGrantedFinancialCommand(commandType, user)) return { ok:true };
+  return { ok:false, status:403, error:"Seu perfil não pode executar este comando financeiro." };
 };
 
 /** @type {Record<string, readonly string[] | undefined>} */
@@ -201,16 +225,37 @@ export const OPERATIONAL_COMMAND_ROLES = {
   [OPERATIONAL_COMMAND.EQUIPMENT_UNAVAILABILITY_SAVED]:["admin","engenheiro","engenheiro_auditor","financeiro"],
   [OPERATIONAL_COMMAND.EQUIPMENT_UNAVAILABILITY_CANCELLED]:["admin","engenheiro","engenheiro_auditor","financeiro"],
 };
+export const GRANTABLE_OPERATIONAL_COMMANDS = new Set(
+  Object.entries(OPERATIONAL_COMMAND_ROLES)
+    .filter(([type, roles]) => isGrantableRoles(roles) && !EXTRA_NON_GRANTABLE_COMMANDS.has(type))
+    .map(([type]) => type),
+);
+
+/** @param {string} commandType */
+export const isGrantableCommand = commandType =>
+  GRANTABLE_OPERATIONAL_COMMANDS.has(commandType) || GRANTABLE_FINANCIAL_COMMANDS.has(commandType);
+
+/**
+ * @param {string} commandType
+ * @param {CommandGrantActor} [user]
+ * @returns {boolean}
+ */
+export const hasGrantedOperationalCommand = (commandType, user = null) => Boolean(
+  user && user.active !== false && GRANTABLE_OPERATIONAL_COMMANDS.has(commandType) &&
+  Array.isArray(user.grantedCommands) && user.grantedCommands.includes(commandType),
+);
+
 // Extraído do handler para ser testável sem mock de Supabase/HTTP - é o
 // único ponto de rejeição por papel para comandos operacionais.
 /**
  * @param {string} commandType
  * @param {string} role
+ * @param {CommandGrantActor} [user]
  * @returns {RoleAuthorization}
  */
-export const authorizeOperationalCommand = (commandType, role) => {
+export const authorizeOperationalCommand = (commandType, role, user = null) => {
   const roles = OPERATIONAL_COMMAND_ROLES[commandType];
   if (!roles) return { ok:false, status:400, error:"Comando operacional inválido." };
-  if (!roles.includes(role)) return { ok:false, status:403, error:"Seu perfil não pode executar este comando operacional." };
-  return { ok:true };
+  if (roles.includes(role) || hasGrantedOperationalCommand(commandType, user)) return { ok:true };
+  return { ok:false, status:403, error:"Seu perfil não pode executar este comando operacional." };
 };

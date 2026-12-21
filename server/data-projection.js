@@ -16,7 +16,13 @@ import {
 
 import { podeAcessarAba } from "../src/domains/administracao/abas-acesso.js";
 import { D4_ACTION, d4RestrictionsFor, isD4Restricted } from "../src/domains/administracao/d4-action-restrictions.js";
+import { normalizeGrantedCommands } from "../src/domains/administracao/granted-commands.js";
+import { requiredSectionsForGrantedCommands } from "./command-catalog.js";
+import { GRANTABLE_FINANCIAL_COMMANDS, GRANTABLE_OPERATIONAL_COMMANDS } from "./command-role-policy.js";
 import { projectFileCabinet } from '../src/domains/arquivos/access.js';
+
+const VALID_GRANTED_COMMANDS = new Set([...GRANTABLE_OPERATIONAL_COMMANDS, ...GRANTABLE_FINANCIAL_COMMANDS]);
+const COMPANY_LEVEL_GRANTED_SECTIONS = new Set(["transacoes", "despesasEmpresa", "documentosMovimentacoes", "companyAssets"]);
 
 // Projeção de leitura do blob legado. Enquanto os domínios ainda compartilham
 // um único documento, a fronteira de segurança precisa existir no servidor:
@@ -37,9 +43,10 @@ const sanitizeObra = obra => {
   return safe;
 };
 const sanitizeUser = (user, self = false) => {
-  const { pin, authUserId, email, maxDesconto, d4ActionRestrictions, ...safe } = user || {};
+  const { pin, authUserId, email, maxDesconto, d4ActionRestrictions, grantedCommands, ...safe } = user || {};
   return self ? { ...safe, email: email || "", maxDesconto:Number(maxDesconto || 0),
-    ...(d4ActionRestrictions ? {d4ActionRestrictions:d4RestrictionsFor(user)} : {}) } : safe;
+    ...(d4ActionRestrictions ? {d4ActionRestrictions:d4RestrictionsFor(user)} : {}),
+    ...(grantedCommands ? {grantedCommands:normalizeGrantedCommands(grantedCommands, VALID_GRANTED_COMMANDS)} : {}) } : safe;
 };
 const sanitizeEmployee = (employee, role = "") => {
   if(role === "rh") return employee;
@@ -133,6 +140,11 @@ export const projectDataForUser = (payload = {}, user = {}) => {
     const {accountingBases:_companyAccounting,...safe}=payload;return safe;
   }
   const allowedSections = new Set(ROLE_SECTIONS[user.role] || []);
+  for (const section of requiredSectionsForGrantedCommands(user)) {
+    if (hiddenSections.includes(section)) continue;
+    if (user.obraId && COMPANY_LEVEL_GRANTED_SECTIONS.has(section)) continue;
+    allowedSections.add(section);
+  }
   if(allowedSections.has('locacoesEquip'))for(const field of ['equipmentRentalCostFacts','rentalClientSites','rentalClientWorks','rentalExternalClients','rentalCompanyTransfer'])allowedSections.add(field);
   if(canReadTitles)allowedSections.add('companyReceivables');
   if(canReadMovementDocuments(user))allowedSections.add('reconciliationDocuments');
@@ -339,4 +351,5 @@ export const publicUser = user => ({
     ? user.accessTabs.filter(tab=>user.role!=="engenheiro_auditor"||!["ponto","ponto_geral"].includes(tab))
     : null,
   ...(user.d4ActionRestrictions ? {d4ActionRestrictions:d4RestrictionsFor(user)} : {}),
+  ...(user.grantedCommands ? {grantedCommands:normalizeGrantedCommands(user.grantedCommands, VALID_GRANTED_COMMANDS)} : {}),
 });

@@ -22,6 +22,7 @@ import { validarPolitica } from "../aprovacoes/index.js";
 import { podeGerenciarDelegacoes } from "../aprovacoes/index.js";
 import UserDirectory from "./components/UserDirectory.jsx";
 import D4RestrictionsDialog from "./components/D4RestrictionsDialog.jsx";
+import GrantedCommandsDialog from "./components/GrantedCommandsDialog.jsx";
 import {canManageD4Profiles} from "./d4-action-restrictions.js";
 import {activeCompany,COMPANY_OPTIONS} from "../../lib/company-scope.js";
 import {Tabs,TabsList,TabsTrigger,TabsContent} from "../../components/ui/tabs.jsx";
@@ -77,6 +78,7 @@ export function GestaoUsuarios({ data, update, showToast, currentUser, pageId="c
   const emptyU = { id:"", nome:"", role:"engenheiro", email:"", obraId:"", maxDesconto:10, active:true, accessTabs:[...ROLE_TABS.engenheiro] };
   const [modal,   setModal]   = useState(false);
   const [restrictionMember,setRestrictionMember]=useState(null);
+  const [grantedMember,setGrantedMember]=useState(null);
   const [editorTab,setEditorTab]=useState("dados");
   const [pinModal,setPinModal] = useState(null); // userId
   const [form,    setForm]    = useState(emptyU);
@@ -183,6 +185,7 @@ export function GestaoUsuarios({ data, update, showToast, currentUser, pageId="c
   };
   const companyId=activeCompany();
   const manageRestrictions=canManageD4Profiles(currentUser);
+  const tabLabels=useMemo(()=>Object.fromEntries(ACCESS_SECTORS.flatMap(sector=>sector.tabs)),[]);
 
   return (
     <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
@@ -192,6 +195,7 @@ export function GestaoUsuarios({ data, update, showToast, currentUser, pageId="c
         onLogin={u=>{if(!u.email){showToast("Cadastre o e-mail do operador antes de ativar a conta.","error");return;}setContaModal(u.id);setSenhaTemp("");setSenhaTemp2("");}}
         onPin={u=>setPinModal(u.id)} onToggle={toggleActive}
         onRestrictions={manageRestrictions?user=>setRestrictionMember({id:user.id,companyId}):undefined}
+        onGrantedCommands={manageRestrictions?user=>setGrantedMember({id:user.id,companyId}):undefined}
         onAllWorks={u=>{update({...data,usuarios:(data.usuarios||[]).map(x=>x.id===u.id?{...x,obraId:""}:x)});showToast(`${u.nome} agora pode acessar todas as obras.`);}} />
 
       {manageRestrictions&&restrictionMember?.companyId===companyId&&
@@ -200,6 +204,14 @@ export function GestaoUsuarios({ data, update, showToast, currentUser, pageId="c
           roleLabel={role=>ROLES.find(item=>item.v===role)?.l||'Perfil não identificado'}
           workLabel={obraId=>obraId?(data.obras||[]).find(work=>work.id===obraId)?.name||'Obra não localizada':'Todas as obras'}
           pageId={pageId} onClose={()=>setRestrictionMember(null)} update={update}/>}
+
+      {manageRestrictions&&grantedMember?.companyId===companyId&&
+        <GrantedCommandsDialog key={companyId+":grants:"+grantedMember.id} memberId={grantedMember.id} companyId={companyId}
+          companyLabel={COMPANY_OPTIONS.find(company=>company.value===companyId)?.label||companyId}
+          roleLabel={role=>ROLES.find(item=>item.v===role)?.l||'Perfil não identificado'}
+          workLabel={obraId=>obraId?(data.obras||[]).find(work=>work.id===obraId)?.name||'Obra não localizada':'Todas as obras'}
+          tabLabel={tab=>tabLabels[tab]||tab}
+          onClose={()=>setGrantedMember(null)} update={update}/>}
 
       {/* Modal: cadastro de usuário */}
       {modal&&(
