@@ -43,13 +43,13 @@ export function validateRentalDiscountRevision(invoice, input) {
   return {ok:true, record:{discountCents, previousDiscountCents, netCents, reason}};
 }
 export const validateRentalInvoice=(input={},items=[])=>{
-  const rentalId=text(input.rentalId),workId=text(input.workId),competence=text(input.competence);
+  const rentalId=text(input.rentalId),workId=rentalWorkId(input),competence=text(input.competence);
   const issueDate=text(input.issueDate),dueDate=text(input.dueDate),number=text(input.number);
   if(!rentalId||!workId||!number)return {ok:false,reason:"Informe locação, obra e número da fatura."};
   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(competence))return {ok:false,reason:"Informe uma competência válida."};
   if(!isValidIsoDate(issueDate)||!isValidIsoDate(dueDate)||dueDate<issueDate)return {ok:false,reason:"Informe datas válidas de emissão e vencimento."};
   if(!items.length)return {ok:false,reason:"Selecione ao menos uma linha para faturar."};
-  if(items.some(item=>String(item.rentalId)!==rentalId||String(item.workId)!==workId||item.competence!==competence))return {ok:false,reason:"Todas as linhas devem pertencer à mesma locação, obra e competência."};
+  if(items.some(item=>String(item.rentalId)!==rentalId||rentalWorkId(item)!==workId||item.competence!==competence))return {ok:false,reason:"Todas as linhas devem pertencer à mesma locação, obra e competência."};
   if(items.some(item=>!["open","measured"].includes(item.status)))return {ok:false,reason:"Somente linhas abertas ou medidas podem ser faturadas."};
   const grossAmountCents=items.reduce((sum,item)=>sum+Number(item.grossAmountCents||0),0);
   const discountAmountCents=items.reduce((sum,item)=>sum+Number(item.discountAmountCents||0),0);

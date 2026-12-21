@@ -1,5 +1,6 @@
 import { valorContratoVigente } from "../obras/contract-amendments.js";
 import { isApprovedTechnicalMeasurement } from "../medicoes/constants.js";
+import { isRentalCompetenceInCompany } from "../equipamentos/rental-archive.js";
 import {
   buildFinancialLedger,
   selectDRE,
@@ -252,7 +253,9 @@ export const createDreCalculations = ({
       total + (event.effect==="cost"?event.amountCents:event.effect==="cost_reversal"?-event.amountCents:0),0);
     const unassignedCost = category => fromCents(unassignedLaborEvents
       .filter(event=>event.category===category).reduce((total,event)=>total+event.amountCents,0));
-    const equipment = calcEquipFaturamentoEmpresa(data, ctx.ym) || {receita:0,lucro:0};
+    const calculatedEquipment = calcEquipFaturamentoEmpresa(data, ctx.ym) || {receita:0,lucro:0};
+    const equipment = isRentalCompetenceInCompany(data, ctx.ym) ? calculatedEquipment
+      : {receita:0,custoDono:0,manut:calculatedEquipment.manut};
     const equipmentRevenue = Number(equipment.receita || 0);
     const equipmentCost = Number.isFinite(Number(equipment.custoDono)) || Number.isFinite(Number(equipment.manut))
       ? Number(equipment.custoDono || 0) + Number(equipment.manut || 0)
