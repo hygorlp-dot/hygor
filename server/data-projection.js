@@ -3,8 +3,9 @@ import {canUseCompanyReceivables} from '../src/domains/financeiro/company-receiv
 import {CASH_ALLOCATION_KIND} from '../src/domains/conciliacao/cash-allocations.js';
 import {toCents} from '../src/domains/financeiro/facts.js';
 import {provisionalPayroll} from '../src/domains/financeiro/provisional-payroll.js';
-import {mayReadContractDocuments} from '../src/domains/comercial/contracts/record-commands.js';
+import {mayReadContractDocuments,RECORD_COMMAND_TYPES} from '../src/domains/comercial/contracts/record-commands.js';
 import {canUseCompanyAccounting} from '../src/domains/financeiro/accounting-indicators.js';
+import {OPERATIONAL_COMMAND} from '../src/domains/sync/operational-commands.js';
 import {verifiedOfxEvidence} from './dre-ofx-evidence.js';
 import {
   resolveEmployeeAttendanceObraId,
@@ -18,7 +19,7 @@ import { podeAcessarAba } from "../src/domains/administracao/abas-acesso.js";
 import { D4_ACTION, d4RestrictionsFor, isD4Restricted } from "../src/domains/administracao/d4-action-restrictions.js";
 import { normalizeGrantedCommands } from "../src/domains/administracao/granted-commands.js";
 import { requiredSectionsForGrantedCommands } from "./command-catalog.js";
-import { GRANTABLE_FINANCIAL_COMMANDS, GRANTABLE_OPERATIONAL_COMMANDS } from "./command-role-policy.js";
+import { GRANTABLE_FINANCIAL_COMMANDS, GRANTABLE_OPERATIONAL_COMMANDS, hasGrantedOperationalCommand } from "./command-role-policy.js";
 import { projectFileCabinet } from '../src/domains/arquivos/access.js';
 
 const VALID_GRANTED_COMMANDS = new Set([...GRANTABLE_OPERATIONAL_COMMANDS, ...GRANTABLE_FINANCIAL_COMMANDS]);
@@ -123,10 +124,30 @@ export const projectDataForUser = (payload = {}, user = {}) => {
     payload={...payload};
     for(const section of hiddenSections)if(Object.hasOwn(payload,section))payload[section]=[];
   }
+  const isAllowedMovementDocRow = item => {
+    const movId = String(item?.movimentoId || "");
+    const kind = String(item?.kind || "");
+    const tipo = String(item?.tipo || "");
+    if (isD4Restricted(user, D4_ACTION.READ_INVOICE) && (
+      movId.startsWith("nota_fiscal:") || tipo === "nota_fiscal" || kind === "invoiceFile" || kind === "invoiceLink"
+    )) return false;
+    if (isD4Restricted(user, D4_ACTION.READ_MEASUREMENT) && (
+      movId.startsWith("medicao:") || tipo === "medicao"
+    )) return false;
+    return true;
+  };
+  if (hiddenSections.length && Object.hasOwn(payload, "documentosMovimentacoes")) {
+    payload = {
+      ...payload,
+      documentosMovimentacoes: (payload.documentosMovimentacoes || []).filter(isAllowedMovementDocRow),
+    };
+  }
+  const hasGrantedMovementDoc = hasGrantedOperationalCommand(OPERATIONAL_COMMAND.MOVEMENT_DOCUMENT_REGISTERED, user);
+  const canReadMovDocs = canReadMovementDocuments(user, hasGrantedMovementDoc);
   if(Object.hasOwn(payload,'reconciliationDocuments')){
     const {reconciliationDocuments,...rest}=payload;
-    payload=canReadMovementDocuments(user)?{...rest,
-      reconciliationDocuments:(reconciliationDocuments||[]).filter(item=>canReadMovementDocument(user,item.kind))}:rest;
+    payload=canReadMovDocs?{...rest,
+      reconciliationDocuments:(reconciliationDocuments||[]).filter(item=>canReadMovementDocument(user,item.kind,hasGrantedMovementDoc))}:rest;
   }
   const canReadTitles=['fin','conc'].some(tab=>canUseCompanyReceivables(user,tab));
   if(!canReadTitles&&Object.hasOwn(payload,'companyReceivables')){
@@ -140,14 +161,14 @@ export const projectDataForUser = (payload = {}, user = {}) => {
     const {accountingBases:_companyAccounting,...safe}=payload;return safe;
   }
   const allowedSections = new Set(ROLE_SECTIONS[user.role] || []);
-  for (const section of requiredSectionsForGrantedCommands(user)) {
+  for (const section of requiredSectionsForGrantedCommands(user, tab => podeAcessarAba(user, tab))) {
     if (hiddenSections.includes(section)) continue;
     if (user.obraId && COMPANY_LEVEL_GRANTED_SECTIONS.has(section)) continue;
     allowedSections.add(section);
   }
   if(allowedSections.has('locacoesEquip'))for(const field of ['equipmentRentalCostFacts','rentalClientSites','rentalClientWorks','rentalExternalClients','rentalCompanyTransfer'])allowedSections.add(field);
   if(canReadTitles)allowedSections.add('companyReceivables');
-  if(canReadMovementDocuments(user))allowedSections.add('reconciliationDocuments');
+  if(canReadMovDocs)allowedSections.add('reconciliationDocuments');
   // Suprimentos lança contratos de terceiros; os dados do prestador (inclusive bancários) só vão com a aba.
   if(user.role==='compras'&&podeAcessarAba(user,'terc'))allowedSections.add('terceirizados');
   if(user.role==='compras'&&podeAcessarAba(user,'dre')){
@@ -183,8 +204,9 @@ export const projectDataForUser = (payload = {}, user = {}) => {
       extratos:(payload.extratos||[]).map(({id,status,contaBancariaId,importadoEm})=>({id,status,contaBancariaId,importadoEm})),
     };
   }
-  if(user.role==='comercial'&&(podeAcessarAba(user,'com_deals')||podeAcessarAba(user,'com_contratos'))){
-    out.commercialContractRecords=(payload.commercialContractRecords||[]).filter(r=>mayReadContractDocuments(r,payload,user));
+  const hasGrantedContract=[...RECORD_COMMAND_TYPES].some(type=>hasGrantedOperationalCommand(type,user));
+  if((user.role==='comercial'||hasGrantedContract)&&(podeAcessarAba(user,'com_deals')||podeAcessarAba(user,'com_contratos'))){
+    out.commercialContractRecords=(payload.commercialContractRecords||[]).filter(r=>mayReadContractDocuments(r,payload,user,hasGrantedContract));
     if(payload.commercialContractCompany){const {history:_history,...company}=payload.commercialContractCompany;out.commercialContractCompany=company;}
   }
   if(canUseCompanyAccounting(user)&&podeAcessarAba(user,'fin'))out.accountingBases=payload.accountingBases||[];
@@ -245,7 +267,7 @@ export const projectDataForUser = (payload = {}, user = {}) => {
     if(key==='rentalInvoices'){
       const invoices=(value||[]).filter(invoice=>!allowedObras.size||allowedObras.has(String(invoice.workId||'')));
       const full=podeAcessarAba(user,'equip_fin')||(!allowedObras.size&&podeAcessarAba(user,'conc'));
-      out.rentalInvoices=user.role!=='financeiro'||full?invoices:invoices.map(({
+      out.rentalInvoices=full?invoices:invoices.map(({
         id,workId,workName,number,competence,status,monthlyClose,billingCustomer,issueDate,dueDate,paidAt,
         netAmountCents,openAmountCents,receivedAmountCents,discountAmountCents,discountRevisions,
       })=>({id,workId,workName,number,competence,status,monthlyClose,billingCustomer,issueDate,dueDate,paidAt,
@@ -254,12 +276,11 @@ export const projectDataForUser = (payload = {}, user = {}) => {
       }));
       continue;
     }
-    // Catálogo comum permite resolver código e unidade também no financeiro
-    // restrito à obra. Movimentos e reservas continuam recortados abaixo.
-    if(key==='materiais'&&user.role==='financeiro'){
+    // Catálogo comum permite resolver código e unidade também fora de compras/engenharia.
+    if(key==='materiais'&&!['compras','engenheiro','engenheiro_auditor'].includes(user.role)){
       out.materiais=(value||[]).map(({id,codigo,descricao,unidade,precoMedio,ativo,deletedAt,status})=>({id,codigo,descricao,unidade,precoMedio,ativo,deletedAt,status}));continue;
     }
-    if(key==='rdos'&&user.role==='financeiro'){out.rdos=filterByObra(value,allowedObras).map(({id,obraId,data,status,version,productionVersion,revisaoEngenheiro,servicos})=>({id,obraId,data,status,version,productionVersion,
+    if(key==='rdos'&&!['engenheiro','engenheiro_auditor'].includes(user.role)){out.rdos=filterByObra(value,allowedObras).map(({id,obraId,data,status,version,productionVersion,revisaoEngenheiro,servicos})=>({id,obraId,data,status,version,productionVersion,
       // Texto livre de obra fica com engenharia e admin (decisão de 03/11/2026).
       revisaoEngenheiro:revisaoEngenheiro&&(({observacao:_texto,...resto})=>resto)(revisaoEngenheiro),
       servicos:(servicos||[]).map(({obs:_texto,...resto})=>resto)}));continue;}
@@ -295,8 +316,16 @@ export const projectDataForUser = (payload = {}, user = {}) => {
       out.attendanceLocks=Object.fromEntries(Object.entries(value||{}).filter(([,lock])=>hasObra(lock,allowedObras)));
       continue;
     }
-    if(user.role==='rh'&&key==='titulosFolha'){out.titulosFolha=rhTitles;continue;}
+    if(key==='titulosFolha'){
+      out.titulosFolha=user.role==='rh'?rhTitles:(value||[]).filter(rhTitleInScope);
+      continue;
+    }
     if(user.role==='rh'&&key==='pagamentosFolha'){out.pagamentosFolha=rhPayments;continue;}
+    if(key==='documentosMovimentacoes'){
+      if(user.role!=='financeiro'&&!canReadMovDocs)continue;
+      out.documentosMovimentacoes=filterByObra(value,allowedObras).filter(isAllowedMovementDocRow);
+      continue;
+    }
     if(key==="rescisoes"){
       out.rescisoes=filterByObra(value,allowedObras).map(item=>sanitizeRescission(item,user.role));
       continue;

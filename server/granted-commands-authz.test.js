@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { D4_ACTION } from "../src/domains/administracao/d4-action-restrictions.js";
-import { OPERATIONAL_COMMAND } from "../src/domains/sync/operational-commands.js";
+import { applyOperationalCommand, OPERATIONAL_COMMAND } from "../src/domains/sync/operational-commands.js";
 import {
   authorizeFinancialCommand,
   authorizeOperationalCommand,
@@ -187,5 +187,63 @@ describe("ADM-01 — autorização em tempo de execução com grantedCommands", 
     }).ok).toBe(false);
     expect(authorizeFinancialCommand("CLOSE_ACCOUNTING_PERIOD", "engenheiro", forged).status).toBe(403);
     expect(authorizeFinancialCommand("CREATE_FINANCIAL_TITLE", "engenheiro", forged).ok).toBe(true);
+  });
+
+  it("permite contrato comercial concedido dentro de applyOperationalCommand e bloqueia profile com obraId ou inativo", () => {
+    const grantedUser = {
+      id: "eng",
+      role: "engenheiro",
+      obraId: "obra-a",
+      active: true,
+      accessTabs: ["obras", "com_contratos"],
+      grantedCommands: [OPERATIONAL_COMMAND.SAVE, OPERATIONAL_COMMAND.DECIDE],
+    };
+    const data = baseData([grantedUser]);
+    const saveCmd = {
+      type: OPERATIONAL_COMMAND.SAVE,
+      idempotencyKey: "contract-grant-key-0001",
+      expectedVersion: 0,
+      actorId: "eng",
+      actorRole: "engenheiro",
+      actorObraId: "obra-a",
+      actorName: "Engenheiro QA",
+      now: "2026-12-21T12:00:00Z",
+      payload: {
+        id: "cc-1",
+        record: {
+          titulo: "Contrato obra A",
+          obraId: "obra-a",
+          partes: [],
+          testemunhas: [],
+          dados: { obra: {}, prazos: {}, comercial: {} },
+          confirmacoes: {},
+        },
+      },
+    };
+    const saved = applyOperationalCommand(data, saveCmd);
+    expect(saved.ok, saved.reason).toBe(true);
+
+    const decideCmd = {
+      ...saveCmd,
+      type: OPERATIONAL_COMMAND.DECIDE,
+      idempotencyKey: "contract-decide-key-0002",
+      payload: { id: "cc-1", approve: true },
+    };
+    expect(applyOperationalCommand(saved.data, decideCmd).ok).toBe(false);
+
+    // profile.obraId no cadastro bloqueia comando corporativo mesmo se user.obraId vier vazio.
+    const profileScoped = {
+      id: "eng",
+      role: "engenheiro",
+      obraId: "obra-a",
+      active: true,
+      accessTabs: ["fornecedores"],
+      grantedCommands: [OPERATIONAL_COMMAND.SUPPLIER_SAVED],
+    };
+    expect(validateOperationalCommandScope({
+      user: { ...profileScoped, obraId: "" },
+      data: baseData([profileScoped]),
+      command: saveSupplier(),
+    }).ok).toBe(false);
   });
 });

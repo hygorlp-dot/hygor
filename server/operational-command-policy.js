@@ -167,9 +167,9 @@ const operationalCommandObraId=(data={},command={})=>{
 export const validateOperationalCommandScope=({user={},data={},command={}}={})=>{
   const payload=command.payload;
   const profile=data.usuarios?.find(item=>item.id===user.id)||user;
-  const granted=hasGrantedOperationalCommand(command.type,profile);
+  const granted=user.active!==false&&profile.active!==false&&hasGrantedOperationalCommand(command.type,profile);
   const roleOrGranted=roles=>roles.includes(user.role)||granted;
-  const companyRoleOrGranted=roles=>roles.includes(user.role)||(granted&&!user.obraId);
+  const companyRoleOrGranted=roles=>roles.includes(user.role)||(granted&&!user.obraId&&!profile.obraId);
   if(command.type===OPERATIONAL_COMMAND.COMPLETED_PURCHASE_RECORDED){
     const work=String(payload?.obraId||'');
     if(!roleOrGranted(['admin','compras'])||user.active===false||profile.active===false||

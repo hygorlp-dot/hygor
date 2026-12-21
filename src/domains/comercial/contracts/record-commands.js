@@ -6,6 +6,7 @@ import {folderAccess} from '../../arquivos/access.js';
 
 export const RECORD_COMMANDS={SAVE:'COMERCIAL_INSTRUMENTO_SALVO',REVIEW:'COMERCIAL_INSTRUMENTO_REVISAO',DECIDE:'COMERCIAL_INSTRUMENTO_DECIDIDO',REVISE:'COMERCIAL_INSTRUMENTO_NOVA_REVISAO',LINK_WORK:'COMERCIAL_INSTRUMENTO_OBRA',STATE:'COMERCIAL_INSTRUMENTO_SITUACAO',COMPANY:'COMERCIAL_CONTRATADA_SALVA'};
 export const RECORD_COMMAND_TYPES=new Set(Object.values(RECORD_COMMANDS));
+const GRANTABLE_RECORD_COMMANDS=new Set([RECORD_COMMANDS.SAVE,RECORD_COMMANDS.REVIEW,RECORD_COMMANDS.LINK_WORK,RECORD_COMMANDS.REVISE]);
 export const RECORD_SECTIONS=['commercialContractRecords','commercialContractCompany'];
 const fail=reason=>({ok:false,reason});
 const deep=value=>JSON.parse(JSON.stringify(value));
@@ -89,8 +90,21 @@ function availableFiles(data,workId){
 }
 export function applyContractRecordCommand(data,command,now){
   if(!RECORD_COMMAND_TYPES.has(command.type))return null;
-  const p=command.payload||{},user={id:command.actorId,role:command.actorRole,active:true,obraId:command.actorObraId||''};
-  const scope=contractCommandScope(data,command,user);if(!scope.ok)return scope;
+  const p=command.payload||{};
+  const actorRecord=(data.usuarios||[]).find(item=>item.id===command.actorId);
+  const granted=Boolean(
+    actorRecord&&actorRecord.active!==false&&
+    GRANTABLE_RECORD_COMMANDS.has(command.type)&&
+    Array.isArray(actorRecord.grantedCommands)&&
+    actorRecord.grantedCommands.includes(command.type)
+  );
+  const user={
+    id:command.actorId,
+    role:command.actorRole,
+    active:actorRecord?actorRecord.active!==false:true,
+    obraId:command.actorObraId||actorRecord?.obraId||'',
+  };
+  const scope=contractCommandScope(data,command,user,granted);if(!scope.ok)return scope;
   const records=data.commercialContractRecords||[];
   const current=records.find(row=>row.id===p.id);
   if(command.type===RECORD_COMMANDS.COMPANY){

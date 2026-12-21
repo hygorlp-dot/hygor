@@ -50,7 +50,7 @@ const COMMAND_META = {
   ADITIVO_CONTRATO_CANCELADO: ["Cancelar aditivo contratual da obra", "Financeiro", ["obras"], ["obras"]],
 
   // Conciliação bancária
-  DOCUMENTO_MOVIMENTO_REGISTRADO: ["Registrar documento no movimento bancário", "Conciliação", ["conc"], ["transacoes", "documentosMovimentacoes"]],
+  DOCUMENTO_MOVIMENTO_REGISTRADO: ["Registrar documento no movimento bancário", "Conciliação", ["conc"], ["transacoes"]],
   TRANSACOES_BANCARIAS_IMPORTADAS: ["Importar extrato bancário", "Conciliação", ["conc"], ["transacoes"]],
   TRANSACOES_BANCARIAS_IGNORADAS: ["Ignorar transações bancárias", "Conciliação", ["conc"], ["transacoes"]],
   TRANSACOES_BANCARIAS_REABERTAS: ["Reabrir transações bancárias", "Conciliação", ["conc"], ["transacoes"]],
@@ -275,12 +275,14 @@ export const COMMAND_CATALOG_BY_TYPE = new Map(
 
 export const hasCommandMetadata = type => Boolean(COMMAND_META[type]);
 
-export function requiredSectionsForGrantedCommands(user) {
+export function requiredSectionsForGrantedCommands(user, canAccessTab = () => false) {
   if (!user || user.active === false || !Array.isArray(user.grantedCommands)) return [];
   const sections = new Set();
   for (const type of user.grantedCommands) {
     const entry = COMMAND_CATALOG_BY_TYPE.get(type);
     if (!entry) continue;
+    const hasRequiredTab = !entry.requiredTabs.length || entry.requiredTabs.some(tab => canAccessTab(tab));
+    if (!hasRequiredTab) continue;
     for (const section of entry.readSections) sections.add(section);
   }
   return [...sections];

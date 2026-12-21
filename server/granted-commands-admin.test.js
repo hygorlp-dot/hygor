@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { OPERATIONAL_COMMAND } from "../src/domains/sync/operational-commands.js";
+import { FILE_COMMAND } from "../src/domains/arquivos/commands.js";
 import { D4_ACTION } from "../src/domains/administracao/d4-action-restrictions.js";
 import {
   buildGrantableCommandCatalog,
@@ -55,7 +56,7 @@ describe("ADM-01 — catálogo único derivado de command-role-policy.js", () =>
       OPERATIONAL_COMMAND.CONTRACT_AMENDMENT_DECIDED,
       OPERATIONAL_COMMAND.EQUIPMENT_REGISTRY_MIGRATED,
       OPERATIONAL_COMMAND.EQUIPMENT_REGISTRY_CLASSIFIED,
-      OPERATIONAL_COMMAND.ARQUIVOS_PERMISSAO_ALTERADA || "ARQUIVOS_PERMISSAO_ALTERADA",
+      FILE_COMMAND.FOLDER_ACCESS_CHANGED,
       "CLOSE_ACCOUNTING_PERIOD",
       "COMERCIAL_INSTRUMENTO_DECIDIDO",
       "COMERCIAL_INSTRUMENTO_SITUACAO",
@@ -249,5 +250,114 @@ describe("ADM-01 — projeção de dados e privacidade com grantedCommands", () 
       d4ActionRestrictions: [D4_ACTION.READ_INVOICE],
     });
     expect(d4Blocked.notasFiscais).toBeUndefined();
+  });
+
+  it("não expõe readSections sem a aba obrigatória, protege documentosMovimentacoes/titulosFolha/rentalInvoices e projeta contratos comerciais concedidos", () => {
+    const payload = {
+      ...baseData(),
+      documentosMovimentacoes: [
+        { id: "dm-nf", movimentoId: "nota_fiscal:n1", tipo: "nota_fiscal", obraId: "obra-a", documentos: [{ name: "nf.pdf" }] },
+        { id: "dm-med", movimentoId: "medicao:m1:revenue", tipo: "medicao", obraId: "obra-a", documentos: [{ name: "med.pdf" }] },
+        { id: "dm-other", movimentoId: "outra_despesa:od1", tipo: "outra_despesa", obraId: "obra-a", documentos: [{ name: "recibo.pdf" }] },
+      ],
+      titulosFolha: [
+        { id: "tf-a", obraId: "obra-a", rateiosPorObra: [{ obraId: "obra-a", valor: 100 }] },
+        { id: "tf-multi", obraId: "obra-a", rateiosPorObra: [{ obraId: "obra-a", valor: 50 }, { obraId: "obra-b", valor: 50 }] },
+      ],
+      rentalInvoices: [
+        { id: "ri-a", workId: "obra-a", number: "FAT-1", competence: "2026-11", status: "issued", netAmountCents: 1000, internalAudit: "segredo" },
+      ],
+      commercialContractRecords: [
+        { id: "cc-a", obraId: "obra-a", status: "rascunho", anexos: [], revisions: [] },
+        { id: "cc-b", obraId: "obra-b", status: "rascunho", anexos: [], revisions: [] },
+      ],
+      commercialContractCompany: { razaoSocial: "ARCD", cnpj: "00000000000191", history: [{ at: "2026-12-01" }] },
+      materiais: [{ id: "m1", codigo: "C1", descricao: "Cimento", unidade: "sc", custoInterno: 99 }],
+      rdos: [{ id: "rdo1", obraId: "obra-a", data: "2026-12-01", revisaoEngenheiro: { observacao: "interno", status: "ok" }, servicos: [{ obs: "privado", nome: "Alvenaria" }] }],
+    };
+
+    // Sem aba necessária: grantedCommands sozinho NÃO libera notasFiscais, despesasEmpresa nem rescisoes.
+    const noTabs = {
+      id: "eng-notab",
+      role: "engenheiro",
+      obraId: "obra-a",
+      active: true,
+      accessTabs: ["obras"],
+      grantedCommands: [
+        OPERATIONAL_COMMAND.INVOICE_APPROVED,
+        OPERATIONAL_COMMAND.COMPANY_EXPENSE_SAVED,
+        OPERATIONAL_COMMAND.PAYROLL_RESCISSION_CREATED,
+        OPERATIONAL_COMMAND.MOVEMENT_DOCUMENT_REGISTERED,
+      ],
+    };
+    const projectedNoTabs = projectDataForUser(payload, noTabs);
+    expect(projectedNoTabs.notasFiscais).toBeUndefined();
+    expect(projectedNoTabs.despesasEmpresa).toBeUndefined();
+    expect(projectedNoTabs.rescisoes).toBeUndefined();
+    expect(projectedNoTabs.documentosMovimentacoes).toBeUndefined();
+
+    // D4 READ_INVOICE e READ_MEASUREMENT filtram documentosMovimentacoes mesmo para financeiro geral.
+    const financeD4 = {
+      id: "fin-d4",
+      role: "financeiro",
+      active: true,
+      accessTabs: ["fin", "conc"],
+      d4ActionRestrictions: [D4_ACTION.READ_INVOICE, D4_ACTION.READ_MEASUREMENT],
+    };
+    expect(projectDataForUser(payload, financeD4).documentosMovimentacoes.map(item => item.id)).toEqual(["dm-other"]);
+
+    // titulosFolha respeita rateiosPorObra para qualquer papel restrito a obra.
+    const scopedFinancePayroll = {
+      id: "eng-folha",
+      role: "engenheiro",
+      obraId: "obra-a",
+      active: true,
+      accessTabs: ["obras", "folha"],
+      grantedCommands: [OPERATIONAL_COMMAND.PAYROLL_FORTNIGHT_CLOSED],
+    };
+    expect(projectDataForUser(payload, scopedFinancePayroll).titulosFolha.map(item => item.id)).toEqual(["tf-a"]);
+
+    // rentalInvoices sem equip_fin fica omitido (fail-closed pela aba obrigatória); com equip_fin é entregue.
+    const scopedRentalNoTab = {
+      id: "eng-loc",
+      role: "engenheiro",
+      obraId: "obra-a",
+      active: true,
+      accessTabs: ["obras", "fin"],
+      grantedCommands: [OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_ISSUED],
+    };
+    expect(projectDataForUser(payload, scopedRentalNoTab).rentalInvoices).toBeUndefined();
+    const scopedRentalWithTab = {
+      ...scopedRentalNoTab,
+      accessTabs: ["obras", "equip_fin"],
+    };
+    expect(projectDataForUser(payload, scopedRentalWithTab).rentalInvoices).toHaveLength(1);
+
+    // materiais e rdos são sanitizados também fora de financeiro quando concedidos a outro perfil.
+    const visualizador = {
+      id: "vis-1",
+      role: "visualizador",
+      obraId: "obra-a",
+      active: true,
+      accessTabs: ["est", "rdo"],
+      grantedCommands: [OPERATIONAL_COMMAND.MATERIAL_SAVED, OPERATIONAL_COMMAND.FIELD_REPORT_CHANGED],
+    };
+    const projectedVis = projectDataForUser(payload, visualizador);
+    expect(projectedVis.materiais[0].custoInterno).toBeUndefined();
+    expect(projectedVis.rdos[0].revisaoEngenheiro.observacao).toBeUndefined();
+    expect(projectedVis.rdos[0].servicos[0].obs).toBeUndefined();
+
+    // Comercial concedido com aba com_contratos entrega apenas contratos da obra permitida.
+    const grantedContract = {
+      id: "eng-com",
+      role: "engenheiro",
+      obraId: "obra-a",
+      active: true,
+      accessTabs: ["obras", "com_contratos"],
+      grantedCommands: [OPERATIONAL_COMMAND.SAVE],
+    };
+    const projectedContract = projectDataForUser(payload, grantedContract);
+    expect(projectedContract.commercialContractRecords.map(item => item.id)).toEqual(["cc-a"]);
+    expect(projectedContract.commercialContractCompany.history).toBeUndefined();
   });
 });
