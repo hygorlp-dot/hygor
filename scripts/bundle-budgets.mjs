@@ -162,6 +162,14 @@ export const BUNDLE_BUDGETS = Object.freeze({
   // em 17/12/2026. Com #315, #319 e #332 já na main (teto em 1.881 KiB), o total
   // mede 1.929.595 neste build local: o teto sobe 4 KiB, dentro do aprovado.
   // Limites por chunk e de mídia permanecem iguais.
+  // 21/12/2026 (PLT-02): alívio estrutural sem alterar help-content.js nem
+  // aumentar tetos: remoção de módulos Recharts não usados (Area, Scatter, Brush,
+  // ErrorBar, PolarAngleAxis, PolarRadiusAxis via operational-chart-components) e
+  // substituição de @fast-csv/* + setimmediate por adaptador RFC-4180 mínimo em
+  // src/lib/spreadsheet-csv.js. Medido local (sourcemap hidden): 1.929.807 ->
+  // 1.916.865 bytes gzip (-12.942 bytes / -12,64 KiB; charts -7.412,
+  // spreadsheet-tools -5.522). Teto mantido em 1.885 KiB para ampliar a folga
+  // de 0,42 KiB para 13,06 KiB e evitar ajustes de +1 KiB a cada PR.
   totalGzipBytes: 1_885 * 1024,
   genericJavaScriptGzipBytes: 200 * 1024,
   staticMediaTotalBytes: 4 * 1024 * 1024,
