@@ -54,7 +54,9 @@ import { rentalInvoiceOpenCents, rentalWorkId } from "../rental-invoices.js";
 import { RecordAction } from "../../../design-system/primitives/RecordAction.jsx";
 
 const formatCalendarPercent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 0 });
+import { rentalOperationalView } from "../rental-archive.js";
 const LazyEquipmentBillingReports = lazy(() => import("../EquipmentBillingReports"));
+const LazyRentalHistoryConsultation = lazy(() => import("./RentalHistoryConsultation.jsx"));
 
 function EquipmentImage({equipment,preview=false}) {
   const visual=equipmentImageFor(equipment);
@@ -74,7 +76,8 @@ function EquipmentImage({equipment,preview=false}) {
   </figure>;
 }
 
-export default function Equipamentos({ data, update, showToast, currentUser, dispatchCommand, obraIdFixo="", contexto="engenharia" }) {
+export default function Equipamentos({ data: sourceData, update, showToast, currentUser, dispatchCommand, obraIdFixo="", contexto="engenharia" }) {
+  const data=useMemo(()=>rentalOperationalView(sourceData),[sourceData]);
   const fleetTransferred=data.rentalCompanyTransfer?.status==="active"&&data.rentalCompanyTransfer?.role==="source";
   const {scopes}=useWorkflow();
   const savedScope=scopes.equip_fin;
@@ -903,6 +906,9 @@ export default function Equipamentos({ data, update, showToast, currentUser, dis
         </>}
       />
       {fleetTransferred&&<ScopeNote title="Locações na MRC">A frota e as locações ficam na empresa MRC. Selecione MRC no cabeçalho para administrar equipamentos e cobranças; sem acesso à MRC, peça a liberação ao administrador. O custo das locações continua no DRE de cada obra da ARCD.</ScopeNote>}
+      {fleetTransferred&&contexto==="financeiro"&&!currentUser?.obraId&&data.rentalHistoryConsultation?.length>0&&<Suspense fallback={<LoadingState label="histórico de locações"/>}>
+        <LazyRentalHistoryConsultation records={data.rentalHistoryConsultation}/>
+      </Suspense>}
       {!fleetTransferred&&(data.rentalClientWorks?.length>0||data.rentalClientSites?.length>0)&&<ScopeNote title="Obras próprias e clientes">As opções com prefixo ARCD são obras ativas da ARCD atendidas como clientes da locadora. O custo de cada locação entra no DRE da obra na ARCD.</ScopeNote>}
       {obraIdFixo&&<ScopeNote title="Obra de referência">{rentalProjectOptions(data).find(obra=>obra.id===obraIdFixo)?.name||"Obra atual"}. As novas locações desta tela já vêm com a obra preenchida.</ScopeNote>}
 
