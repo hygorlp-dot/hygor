@@ -15,9 +15,7 @@
 
 .reconciliation-workspace > .page-hero { padding-block: var(--arcd-space-2); margin-bottom: 0; }
 .reconciliation-workspace > .reconciliation-summary { grid-template-columns: repeat(3,minmax(0,1fr)); }
-.reconciliation-context { display: flex; flex-wrap: wrap; gap: var(--arcd-space-3) var(--arcd-space-6); align-items: start; }
-.reconciliation-context > section { flex: 1 1 240px; min-width: 0; }
-.reconciliation-context p, .reconciliation-automation details { color: var(--arcd-text-secondary); font-size: var(--arcd-type-caption); }
+.reconciliation-automation details { color: var(--arcd-text-secondary); font-size: var(--arcd-type-caption); }
 .reconciliation-automation { display: flex; justify-content: space-between; align-items: center; gap: var(--arcd-space-3); padding-block: var(--arcd-space-2); border-block: var(--arcd-border-width) solid var(--arcd-border-subtle); }
 .reconciliation-automation strong { font-size: var(--arcd-type-label); }
 .reconciliation-automation summary { cursor: pointer; padding-block: var(--arcd-space-1); }
@@ -83,8 +81,6 @@
   .reconciliation-review__position dl{grid-template-columns:minmax(0,1fr);gap:var(--arcd-space-2)}
   .reconciliation-review__position dl>div{display:flex;justify-content:space-between;gap:var(--arcd-space-3)}
   .reconciliation-workspace > .reconciliation-summary .reconciliation-summary__item:last-child { grid-column: auto; }
-  .reconciliation-context { gap: var(--arcd-space-2); }
-  .reconciliation-context > section { flex-basis: 100%; }
   .reconciliation-automation { align-items: start; flex-direction: column; }
   .reconciliation-inspector { padding: var(--arcd-space-3); }
   .reconciliation-inspector > header { flex-wrap: wrap; }

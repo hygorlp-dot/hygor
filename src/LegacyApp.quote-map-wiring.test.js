@@ -18,7 +18,7 @@ describe("tela do mapa de cotação (C1.3)",()=>{
   it("a solicitação inteira vira uma cotação só",()=>{
     const abrir=trecho(compras,"const abrirCotacaoDaSolicitacao=","const salvarPedido = async");
     expect(abrir).toMatch(/const origem=item\?\[item\]:\(sol\.itens\|\|\[\]\)/);
-    expect(compras).toMatch(/COTAR TODOS OS ITENS/);
+    // O botão "Cotar todos os itens (N)" é exercitado na tela em ComprasView.quotation.test.jsx.
     const mover=trecho(compras,"const moverCardKanban=","const comprasAbas=");
     expect(mover).toMatch(/abrirCotacaoDaSolicitacao\(card\.registro\);/);
   });

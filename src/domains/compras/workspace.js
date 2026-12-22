@@ -2,16 +2,38 @@ import {active} from '../financeiro/ledger.js';
 import {isFinancialDate} from '../financeiro/dates.js';
 import { contar } from '../../design-system/copy.js';
 import { statusPedido, statusPagamentoPedido, totalPedido, totalPagoPedido, saldoPagamentoPedido } from "./calculations";
-import { cotacaoMultiItens, itensDaCotacao, itensPendentesDaCotacao } from "./quote-map";
+import { cotacaoMultiItens, itensDaCotacao, itensPendentesDaCotacao, propostasComOferta } from "./quote-map";
+import { estadoDoParticipante } from "./quote-availability.js";
 import { atrasoDoItem } from "./delivery-schedule";
+import { textoPesquisavelDocumento, tituloExibido } from "./document-title.js";
 
 const normalize = value => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
+const semHifen = value => value.replace(/-/g, "");
+// Cada palavra precisa aparecer em algum campo. Códigos valem com ou sem hífen
+// e espaço: "SC0002", "sc 0002" e "SC-0002" acham o mesmo documento. Os espaços do
+// texto ficam: sem eles, "aço" acharia "areia comum".
 export const matchesPurchaseSearch = (query, ...values) => {
-  const terms = normalize(query).trim().split(/\s+/).filter(Boolean);
+  const terms = normalize(query).split(/\s+/).filter(Boolean);
   if (!terms.length) return true;
   const haystack = normalize(values.flat(Infinity).filter(value => value != null).join(" "));
-  return terms.every(term => haystack.includes(term));
+  const haystackSemHifen = semHifen(haystack);
+  return terms.every(term => haystack.includes(term) || (semHifen(term) && haystackSemHifen.includes(semHifen(term))));
 };
+
+// Quem marcou ou teve marcados todos os itens como indisponíveis respondeu, mas não é proposta.
+const recusas = quote => (quote.propostas || []).filter(item => estadoDoParticipante(quote, item) === "indisponivel_total").length;
+
+// Código exibido de cotação sem número: sai do id do próprio registro, então é o
+// mesmo na lista da empresa, dentro da obra, com filtro ou em outro perfil. Uma
+// posição na lista mudaria conforme o recorte recebido. Só exibição: nunca é gravado.
+export const codigoDeCotacao = quote => quote?.numero ||
+  `CT-${String(quote?.id ?? "").replace(/[^a-z0-9]/gi, "").slice(-6).toUpperCase() || "SEM-CÓDIGO"}`;
+
+// Itens com descrição e código do catálogo para título e busca, sem alterar o registro.
+export const itensComCatalogo = (itens, materials) => (itens || []).map(item => {
+  const material = materials.get(item.materialId);
+  return { ...item, descricaoRef: item.descricaoRef || material?.descricao || "", codigoRef: item.codigoRef || material?.codigo || "" };
+});
 
 export const purchaseDeadline = (date, today) => {
   if (!isFinancialDate(date)) return { label:"Sem prazo", tone:"neutral", rank:3 };
@@ -36,11 +58,18 @@ export function buildPurchaseWorkspace(data, obraIds, today) {
     (cotacaoMultiItens(item) ? itensPendentesDaCotacao(item).length > 0 : !item.pedidoId));
   const quotedRequests = new Set(activeQuotes.map(item => item.solicitacaoId).filter(Boolean));
   const rows = [];
-  const add = (record, details) => rows.push({
-    id:record.id, record, obraId:record.obraId || "", obra:obras.get(record.obraId)?.name || "Obra não informada",
-    code:record.numero || record.id, ...details,
-    deadline:purchaseDeadline(details.date, today),
-  });
+  // O título mostra uma linha curta; `searchText` guarda código, título, todos
+  // os itens, fornecedor e obra para a busca não perder o que o título resume.
+  const add = (record, { document, ...details }) => {
+    const obra = obras.get(record.obraId)?.name || "Obra não informada";
+    const code = (details.type === "quote" ? codigoDeCotacao(record) : record.numero || record.id);
+    rows.push({
+      id:record.id, record, obraId:record.obraId || "", obra, code, ...details,
+      title:tituloExibido({ ...document, numero:code }),
+      searchText:textoPesquisavelDocumento({ ...document, obra }, code),
+      deadline:purchaseDeadline(details.date, today),
+    });
+  };
   for (const request of (data.solicitacoesCompra || []).filter(visible)) {
     if (["cancelada", "pedido_gerado"].includes(request.status)) continue;
     const approval = approvals.get(request.aprovacaoInstanciaId);
@@ -49,7 +78,7 @@ export function buildPurchaseWorkspace(data, obraIds, today) {
     const eligible = (approval?.resultadosEtapas || []).filter(item => item.status === "em_andamento")
       .flatMap(item => item.aprovadoresElegiveis || []);
     add(request, { type:"request", stage:blocked ? "aprovacoes" : "solicitacoes",
-      title:(request.itens || []).map(item => item.descricaoRef).filter(Boolean).join(" · ") || "Materiais solicitados",
+      document:{ ...request, itens:itensComCatalogo(request.itens, materials) },
       detail:blocked ? ({em_andamento:"Aguardando aprovação", bloqueada:"Configuração da aprovação pendente", reprovada:"Solicitação reprovada"}[approval.status] || "Revisar aprovação")
         : request.status === "enviada" ? "Aguardando análise de Compras" : "Em análise · preparar cotação",
       responsible:blocked ? [...new Set(eligible.map(item => item.nome || item.email).filter(Boolean))].join(", ") || "Aprovador não informado"
@@ -58,9 +87,11 @@ export function buildPurchaseWorkspace(data, obraIds, today) {
     });
   }
   for (const quote of activeQuotes.filter(visible)) {
+    const request = requests.get(quote.solicitacaoId);
     add(quote, { type:"quote", stage:"cotacoes",
-      title:itensDaCotacao(quote).map(item => materials.get(item.materialId)?.descricao || item.descricaoRef || "Material não informado").join(" · "),
-      detail:`${(quote.propostas || []).length} ${(quote.propostas || []).length===1?"proposta":"propostas"}${(quote.convidados || []).length?` · aguardando preço de ${(quote.convidados || []).length}`:""} · comparar preço e condições`,
+      document:{ titulo:request?.titulo, itens:itensComCatalogo(itensDaCotacao(quote), materials),
+        fornecedor:[...(quote.propostas || []), ...(quote.convidados || [])].map(item => suppliers.get(item.fornecedorId)?.nome).filter(Boolean).join(" ") },
+      detail:`${contar(propostasComOferta(quote).length,"proposta","propostas")}${recusas(quote)?` · ${contar(recusas(quote),"recusa","recusas")}`:""}${(quote.convidados || []).length?` · aguardando preço de ${(quote.convidados || []).length}`:""} · comparar preço e condições`,
       responsible:[...(quote.propostas || []), ...(quote.convidados || [])].map(item => suppliers.get(item.fornecedorId)?.nome).filter(Boolean).join(", ") || "Fornecedor não informado",
       date:requests.get(quote.solicitacaoId)?.necessidade, action:"Comparar propostas", total:null,
     });
@@ -72,7 +103,7 @@ export function buildPurchaseWorkspace(data, obraIds, today) {
     const dates = (order.itens || []).filter(item => Number(item.qtd) > Number(item.qtdRecebida || 0))
       .map(item => { const delivery = atrasoDoItem(item, order, today); return delivery.proximaData; }).filter(Boolean).sort();
     add(order, { type:"order", stage:status === "rascunho" ? "pedidos" : "recebimentos",
-      title:(order.itens || []).map(item => materials.get(item.materialId)?.descricao || item.descricaoRef || "Material não informado").join(" · "),
+      document:{ ...order, itens:itensComCatalogo(order.itens, materials), fornecedor:suppliers.get(order.fornecedorId)?.nome || "" },
       detail:`${status === "rascunho" ? "Rascunho · conferir antes de enviar" : status === "parcial" ? "Entrega parcial · conferir o saldo" : "Aguardando entrega"} · ${statusPagamentoPedido(order) === "pago" ? "Pago" : statusPagamentoPedido(order) === "parcial" ? "Pagamento parcial" : "Pagamento em aberto"}`,
       responsible:suppliers.get(order.fornecedorId)?.nome || "Fornecedor não informado",
       supplierId:order.fornecedorId || "",

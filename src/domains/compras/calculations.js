@@ -3,6 +3,7 @@ import { calculateWorkCash } from "../financeiro/work-cash.js";
 import { active } from "../financeiro/ledger.js";
 import { pedidoPorContrato } from "./supply-contracts.js";
 import { pedidoVivo, posicaoDasCompras, valorBrutoDoPedido } from "./purchase-position.js";
+import { propostasComOferta } from "./quote-map.js";
 import { pedidosComItensAtrasados, pontualidadeEntregas, remessasDoItem } from "./delivery-schedule.js";
 
 export const STATUS_PEDIDO = {
@@ -129,8 +130,8 @@ export const mapaGerencialCompras = (data, obraIds = [], hoje = "") => {
   const semConciliacao = pagamentos.filter(pg => !pg.conciliado);
   const recebidosSemQuitar = pedidosValidos.filter(p =>
     statusPedido(p) === "recebido" && statusPagamentoPedido(p) !== "pago");
-  const cotacoesCompetitivas = cotacoes.filter(c => (c.propostas || []).length >= 3);
-  const propostas = cotacoes.reduce((s, c) => s + (c.propostas || []).length, 0);
+  const cotacoesCompetitivas = cotacoes.filter(c => propostasComOferta(c).length >= 3);
+  const propostas = cotacoes.reduce((s, c) => s + propostasComOferta(c).length, 0);
   const economia = cotacoes.reduce((s, c) => s + Number(c.economia || 0), 0);
   const porFornecedor = new Map();
   pedidosValidos.forEach(p => {
