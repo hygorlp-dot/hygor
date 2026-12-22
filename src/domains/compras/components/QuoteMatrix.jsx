@@ -124,7 +124,7 @@ export default function QuoteMatrix({
     const r = selecionarItensDisponiveis(quote, selecao, p.id, itensVisiveis);
     onSelecaoChange(r.selecao);
     const partes = [`${contar(r.preparados, "item preparado", "itens preparados")} para ${rotulo(p)}`];
-    if (r.conflitos) partes.push(`${contar(r.conflitos, "item já escolhido", "itens já escolhidos")} para outro fornecedor ficou como estava`);
+    if (r.conflitos) partes.push(`${contar(r.conflitos, "item já escolhido para outro fornecedor ficou como estava", "itens já escolhidos para outro fornecedor ficaram como estavam")}`);
     if (r.inelegiveis) partes.push(`${contar(r.inelegiveis, "item sem oferta apta", "itens sem oferta apta")}`);
     setAviso(`${partes.join(" · ")}. Confirme na decisão do mapa.`);
   };

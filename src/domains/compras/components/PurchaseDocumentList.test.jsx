@@ -36,7 +36,7 @@ describe("lista de documentos de compra", () => {
   it("abrir monta os 31 itens daquele documento; voltar fecha e mantém a busca", async () => {
     await montar(<Lista todosDocs={docs(3)} />);
     await preencher(campo("Buscar solicitações"), "SC-0002");
-    await clicar(botao("Abrir Título 2 · SC-0002"));
+    await clicar(botao("Título 2 · SC-0002 Ver detalhes"));
     expect(dialogos()).toHaveLength(1);
     expect(todos("button", /^Cotar item \d+ · SC-0002$/)).toHaveLength(31);
     await clicar(botao("Voltar à lista"));
@@ -47,7 +47,7 @@ describe("lista de documentos de compra", () => {
 
   it("trocar de obra fecha o detalhe aberto", async () => {
     const { atualizar } = await montar(<Lista todosDocs={docs(2)} />);
-    await clicar(botao("Abrir Título 1 · SC-0001"));
+    await clicar(botao("Título 1 · SC-0001 Ver detalhes"));
     await atualizar(<Lista todosDocs={docs(2)} scopeKey="o-2" />);
     expect(dialogos()).toHaveLength(0);
   });

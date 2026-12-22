@@ -12,6 +12,7 @@
 // única validação de servidor.
 import { contagensDoParticipante, estadoDoParticipante, estaIndisponivel } from "./quote-availability.js";
 import { custoFinalDaProposta } from "./final-cost.js";
+import { ORDER_TERM_FIELDS } from "./order-terms.js";
 import { decisoesDaCotacao, itensDaCotacao, precoDaProposta } from "./quote-map.js";
 
 export const MOTIVO_INDISPONIVEL_MAX = 200;
@@ -132,7 +133,7 @@ export function adicionarParticipante(quote, { id = novoIdPadrao(), fornecedorId
 const temHistoricoDoParticipante = (quote, participante) => {
   const id = texto(participante.id);
   if ((quote?.respostasFornecedor || []).some(r => texto(r.proposalId) === id)) return "Este fornecedor já enviou resposta pelo portal.";
-  if ((quote?.enviosFornecedor || []).some(e => texto(e.proposalId) === id)) return "O envio da cotação a este fornecedor já foi registrado.";
+  if ((quote?.enviosFornecedor || []).some(e => texto(e.proposalId) === id && e.status !== "anulado")) return "O envio da cotação a este fornecedor já foi registrado.";
   if ((participante.documentos || []).length) return "Há documentos anexados a esta proposta.";
   return "";
 };
@@ -173,7 +174,11 @@ const bloqueioTroca = (quote, participanteId) => {
   if (!participante?.fornecedorId) return "";
   const temPreco = itensDaCotacao(quote).some(item => precoDaProposta(quote, participante, item.id) > 0);
   const temMarca = Object.keys(quote?.indisponiveis?.[participante.id] || {}).length > 0;
-  return bloqueioRemocao(quote, participanteId) || (temPreco || temMarca ? "A coluna já tem preços ou marcas deste fornecedor." : "");
+  const preenchido = valor => valor != null && texto(valor).trim() !== "";
+  const temCondicao = [participante.prazoDias, participante.obs, ...Object.values(participante.custoFinal || {}),
+    ...Object.keys(ORDER_TERM_FIELDS).map(campo => participante[campo])].some(preenchido);
+  return bloqueioRemocao(quote, participanteId)
+    || (temPreco || temMarca || temCondicao ? "A coluna já tem preços, marcas ou condições deste fornecedor." : "");
 };
 
 export function trocarFornecedor(quote, participanteId, fornecedorId, gravada = null) {

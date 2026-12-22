@@ -98,10 +98,16 @@ export const mapaDaCotacao=quote=>{
 
 export const itensPendentesDaCotacao=quote=>mapaDaCotacao(quote).linhas.filter(linha=>!linha.decisao);
 
-// Sugestão inicial da tela: a melhor oferta de cada item ainda pendente.
+// Frete, imposto e despesa valem para a proposta inteira. Depois que um item dela já foi
+// decidido, ela não pode mais ser comprada "integralmente" e a decisão a recusaria.
+const semCompraIntegral=(quote,proposta)=>Object.values(proposta.custoFinal||{}).some(value=>Number(value)>0)
+  &&Object.keys(decisoesDaCotacao(quote)).some(itemId=>precoDaProposta(quote,proposta,itemId)>0);
+
+// Sugestão inicial da tela: a melhor oferta de cada item ainda pendente que possa ser decidida.
 export const sugestaoDeEscolhas=quote=>Object.fromEntries(itensPendentesDaCotacao(quote)
   .filter(linha=>linha.melhorPropostaId&&linha.ofertas.every(({proposta})=>!proposta.custoFinal||custoFinalDaProposta(quote,proposta).complete))
-  .map(linha=>[linha.item.id,linha.melhorPropostaId]));
+  .map(linha=>[linha.item.id,linha.ofertas.find(({proposta})=>!semCompraIntegral(quote,proposta))?.proposta.id])
+  .filter(([,propostaId])=>propostaId));
 
 // Exige justificativa quando a escolha não é a mais barata ou quando o item
 // tem menos de duas ofertas (sem concorrência).
@@ -132,6 +138,7 @@ export const avaliarEscolhasCotacao=(quote,escolhas={},justificativas={})=>{
       if(!cost.complete)return {erro:"Complete frete, desconto, impostos adicionais e despesas da proposta antes de gerar pedidos. Informe zero quando não houver cobrança."};
       // Frete fixo não pode ser fracionado em vários pedidos sem nova oferta.
       if(Object.values(oferta.proposta.custoFinal).some(value=>Number(value)>0)&&itensDaCotacao(quote).some(item=>precoDaProposta(quote,oferta.proposta,item.id)>0&&escolhas[item.id]!==propostaId)){
+        if(semCompraIntegral(quote,oferta.proposta))return {erro:"Esta proposta tem custos adicionais e um dos itens dela já virou pedido. Escolha outro fornecedor para o saldo ou abra uma nova cotação com os itens que faltam."};
         return {erro:"A proposta com custos adicionais deve ser comprada integralmente. Para dividir os itens, revise a cotação com os custos de cada fornecedor."};
       }
     }

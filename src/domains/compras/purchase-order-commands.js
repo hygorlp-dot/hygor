@@ -12,7 +12,7 @@ import { validarProgramacaoItem } from "./delivery-schedule.js";
 import { proximoNumeroPedido } from "./calculations.js";
 import { instanciaDaSolicitacao, limiteAprovacaoEngenheiro, pedidoDentroDaAlcada } from "./purchase-approval.js";
 import { validarItensDeContrato } from "./supply-contracts.js";
-import { avaliarEscolhasCotacao, cotacaoMultiItens, decisoesDaCotacao, itensDaCotacao } from "./quote-map.js";
+import { avaliarEscolhasCotacao, cotacaoMultiItens, decisoesDaCotacao, itensDaCotacao, precoDaProposta } from "./quote-map.js";
 import { CANAIS_ACEITE_PEDIDO, CANAIS_ENVIO_PEDIDO } from "./order-dispatch.js";
 import { validarTituloDocumento } from "./document-title.js";
 import { indisponiveisDaCotacao } from "./quote-availability.js";
@@ -465,8 +465,18 @@ const participantWithSwappedSupplier=(current,rawParticipants)=>{
     if(!id||!suppliers.has(id)||suppliers.get(id)===String(item.fornecedorId||""))return false;
     return Number(item.precoUnit)>0||Object.values(item.precos||{}).some(value=>Number(value)>0)
       ||Object.values(indisponiveisDaCotacao(current)[id]||{}).some(Boolean)
-      ||participantHasHistory(current,item);
+      ||participantHasHistory(current,item)||hasProposalDetails(item,normalizeOrderTerms(item).fields);
   })||null;
+};
+
+// Preço e recusa são do material cotado. O mesmo item com outro material herdaria os
+// dois, e o pedido sairia com preço de outro produto: material novo é item novo.
+const itemWithSwappedMaterial=(current,items)=>{
+  if(!current)return null;
+  const previous=new Map(itensDaCotacao(current).map(item=>[String(item.id),String(item.materialId)]));
+  const marks=Object.values(indisponiveisDaCotacao(current));
+  return items.find(item=>previous.has(item.id)&&previous.get(item.id)!==item.materialId
+    &&(participantesDaCotacao(current).some(p=>precoDaProposta(current,p,item.id)>0)||marks.some(entry=>entry?.[item.id])))||null;
 };
 
 // Dados da proposta além do preço (documento, observação, prazo, custo ou condição).
@@ -500,6 +510,9 @@ const normalizeQuoteMap=(data,raw,current,now,{id,obraId,actor})=>{
       solicitacaoItemId:String(item.solicitacaoItemId||""),
     });
   }
+  if(itemWithSwappedMaterial(current,items)){
+    return {error:"Um item da cotação trocou de material, mas já tinha preço ou marca de indisponível do material anterior. Remova o item e inclua o novo material como outro item."};
+  }
   if(current&&cotacaoMultiItens(current)){
     const decided=new Set(Object.keys(decisoesDaCotacao(current)));
     if([...decided].some(itemId=>!ids.has(itemId))){
@@ -521,17 +534,20 @@ const normalizeQuoteMap=(data,raw,current,now,{id,obraId,actor})=>{
     const precos=Object.fromEntries(Object.entries(item.precos||{})
       .filter(([itemId,value])=>ids.has(itemId)&&Number.isFinite(Number(value))&&Number(value)>0)
       .map(([itemId,value])=>[itemId,Number(value)]));
-    const keepsProposal=Object.keys(precos).length>0||hasUnavailableMarks(rawUnavailable.marks,item.id,ids)
-      ||(previousProposals.has(String(item.id||""))&&hasProposalDetails(item,terms.fields));
-    if(!keepsProposal){
-      invited.push({id:String(item.id||""),fornecedorId:String(item.fornecedorId)});continue;
-    }
-    proposals.push({
-      id:String(item.id||""),fornecedorId:String(item.fornecedorId),precos,
+    const details={
       prazoDias:item.prazoDias==null||item.prazoDias===""?null:Number(item.prazoDias),obs:String(item.obs||""),
       documentos:Array.isArray(item.documentos)?item.documentos.map(doc=>({...doc})):[],
       ...(item.custoFinal?{custoFinal:{...item.custoFinal}}:{}),
       ...terms.fields,
+    };
+    const keepsProposal=Object.keys(precos).length>0||hasUnavailableMarks(rawUnavailable.marks,item.id,ids)
+      ||(previousProposals.has(String(item.id||""))&&hasProposalDetails(item,terms.fields));
+    if(!keepsProposal){
+      // Prazo, frete, observação ou documento digitados antes do preço não se perdem.
+      invited.push({id:String(item.id||""),fornecedorId:String(item.fornecedorId),...(hasProposalDetails(item,terms.fields)?details:{})});continue;
+    }
+    proposals.push({
+      id:String(item.id||""),fornecedorId:String(item.fornecedorId),precos,...details,
     });
   }
   const participants=[...proposals,...invited];
@@ -565,10 +581,10 @@ const normalizeQuoteMap=(data,raw,current,now,{id,obraId,actor})=>{
     });
     if(changed)return {error:"Um item que já virou pedido não pode ser alterado na cotação."};
   }
-  for(const proposal of proposals){
+  for(const proposal of participants){
     // Fornecedor sem nenhum preço (recusou ou aguarda) não tem custo final a comprovar; só
     // valores negativos ou inválidos continuam recusados.
-    if(!Object.keys(proposal.precos).length){
+    if(!Object.keys(proposal.precos||{}).length){
       if(proposal.custoFinal&&custoFinalDaProposta(raw,proposal).invalid.length){
         return {error:"Custos adicionais e desconto devem ser valores positivos ou zero."};
       }

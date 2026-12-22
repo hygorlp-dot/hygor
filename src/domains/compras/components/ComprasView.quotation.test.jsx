@@ -42,7 +42,7 @@ const comCotacao = quote => {
   return salvo.data;
 };
 const irPara = nome => clicar(todos('nav[aria-label="Fluxo de compras"] button', new RegExp(`^${nome}`))[0]);
-const abrirSolicitacao = async () => { await irPara("Solicitar"); await clicar(botao(/^Abrir .* · SC-0002$/)); };
+const abrirSolicitacao = async () => { await irPara("Solicitar"); await clicar(botao(/ · SC-0002 Ver detalhes$/)); };
 const abrirMapa = async () => {
   await irPara("Cotar");
   await clicar(botao(/^Comparar propostas · /));
@@ -106,6 +106,26 @@ describe("solicitação para cotação", () => {
 });
 
 describe("cotação salva", () => {
+  it("trocar o material de uma linha não leva o preço nem a recusa do anterior", async () => {
+    const antigo = itemCotacaoId(0), base = cotacaoSc0002({ indisponiveis: marcarIndisponiveis([1], [0]) });
+    const semPreco = ({ [antigo]: _preco, ...precos }) => precos;
+    await abrirTela(comCotacao({ ...base, propostas: base.propostas.map(p => (p.id === propostaId(1) ? { ...p, precos: semPreco(p.precos) } : p)) }));
+    const form = await editar();
+    await clicar(um("summary", /^Itens e quantidades/, form));
+    const detalhes = um("summary", /^Itens e quantidades/, form).closest("details");
+    await act(async () => { detalhes.open = true; detalhes.dispatchEvent(new Event("toggle")); });
+    await preencher(campo("Insumo 1", form), materialId(5));
+    expect(texto(form)).toMatch(/Material trocado\. Os preços e as marcas de Insumo 0 saíram deste item/);
+    await salvar(form);
+    const quote = estado.cotacoes[0], novo = quote.itens[0];
+    expect(novo.materialId).toBe(materialId(5));
+    expect(novo.id).not.toBe(antigo);
+    expect(novo).not.toHaveProperty("linhaId");
+    for (const p of quote.propostas) { expect(p.precos).not.toHaveProperty(novo.id); expect(p.precos).not.toHaveProperty(antigo); }
+    expect(JSON.stringify(quote.indisponiveis || {})).not.toContain(novo.id);
+    expect(quote.itens).toHaveLength(TOTAL_ITENS);
+  });
+
   it("reabrir mantém preços, marcas e participantes, e salvar sem mexer não muda nada", async () => {
     await abrirTela(comCotacao(cotacaoSc0002({ ofertantes: [0, 1, 2, 3], indisponiveis: marcarIndisponiveis([0], [30]), itensSemPreco: [30] })));
     const antes = structuredClone(estado.cotacoes[0]);

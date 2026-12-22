@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   baseSc0002, descricaoMaterial, pedidoPlacaAcm, SC_0002_NUMERO, SC_0002_TITULO, solicitacaoSc0002, TOTAL_ITENS,
 } from "./test-fixtures/sc-0002-31x5.js";
+import { matchesPurchaseSearch } from "./workspace.js";
 
 // Caminho em variável: o import-analysis do Vite não derruba a suíte inteira
 // enquanto o arquivo do contrato ainda não existe.
@@ -12,12 +13,8 @@ const CAMINHO = "./document-title.js";
 const modulo = () => import(/* @vite-ignore */ CAMINHO);
 const ERRO_TITULO = "Título: informe um texto com até 120 caracteres.";
 
-// Normalização da consulta igual à do contrato: sem acento, caixa baixa; um
-// termo com hífen ou espaço também é procurado sem eles (códigos).
 const semAcento = valor => String(valor).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const acha = (texto, consulta) => semAcento(consulta).trim().split(/\s+/).every(termo =>
-  texto.includes(termo) || texto.includes(termo.replace(/[-\s]/g, "")))
-  || texto.includes(semAcento(consulta).replace(/[-\s]/g, ""));
+const acha = (texto, consulta) => matchesPurchaseSearch(consulta, texto); // A mesma busca usada pela tela.
 
 describe("RF01 • normalizarTituloDocumento", () => {
   it("mantém undefined, apara espaços e aceita texto vazio", async () => {

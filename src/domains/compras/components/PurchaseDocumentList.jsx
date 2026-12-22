@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Search } from "lucide-react";
+import { ChevronRight, Search } from "lucide-react";
 import { contar } from "../../../design-system/copy.js";
 import { Button } from "../../../design-system/primitives/Button";
 import { Input } from "../../../design-system/primitives/Input";
@@ -66,9 +66,9 @@ export function PurchaseDocumentList({
   const close = () => setSelection(null);
   const compactColumns = columns.filter(column => column.compact);
 
-  const opener = doc => <RecordAction className="purchase-document-open" aria-label={`Abrir ${doc.title} · ${doc.code}`}
-    aria-haspopup="dialog" onClick={() => open(doc)}>
-    <strong>{doc.title}</strong><span> · {doc.code}</span>
+  const opener = doc => <RecordAction className="purchase-document-open" aria-haspopup="dialog" onClick={() => open(doc)}>
+    <strong>{doc.title}</strong><span> · {doc.code}</span>{" "}
+    <span className="purchase-document-hint">Ver detalhes<ChevronRight size={14} aria-hidden="true"/></span>
   </RecordAction>;
 
   return <section className="purchase-document-list" aria-label={label}>

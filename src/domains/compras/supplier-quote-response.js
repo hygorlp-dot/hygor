@@ -76,12 +76,19 @@ export function reviewSupplierResponse(data,command,now){
  const aceitar=o=>({...o,...r.offer,precos:accepted.precos,documentos:[...(o.documentos||[]),...r.offer.documentos],respostaFornecedorId:r.id});
  if(p.decision==="aceita"&&(!proposal||!quoteResponseOpen(q)||r.scope!==quoteResponseScope(q)))return fail("Os itens ou o fornecedor mudaram. Solicite outra resposta.");
  const marks=p.decision==="aceita"?marksAfterAcceptance(q,r,command,now):null;
+ // Encargos e desconto valem para a cesta inteira. Quando a cesta aceita difere da
+ // respondida, o total muda: se a conta não fecha, a resposta não entra no mapa.
+ const cost=p.decision==="aceita"?custoFinalDaProposta({...q,indisponiveis:marks},aceitar(proposal)):null;
+ const kept=accepted.kept.length>0,carried=responseItems(q).map(i=>i.id).filter(id=>{const v=r.offer?.precos?.[id];return (v==null||v==="")&&Number(accepted.precos[id])>0;});
+ if(cost&&kept&&cost.subtotal>0&&!cost.complete)return fail("Com os itens mantidos como indisponíveis, o desconto da resposta deixa a proposta sem valor. Desfaça a marca no mapa ou rejeite e peça nova resposta.");
  const updated={...q,propostas:p.decision!=="aceita"?q.propostas:convidado?[...(q.propostas||[]),aceitar(proposal)]:q.propostas.map(o=>o.id===r.proposalId?aceitar(o):o),
  ...(p.decision==="aceita"&&convidado?{convidados:q.convidados.filter(o=>o.id!==r.proposalId)}:{}),
  ...(marks&&(Object.keys(marks).length||q.indisponiveis)?{indisponiveis:marks}:{}),
  respostasFornecedor:q.respostasFornecedor.map(o=>o.id===r.id?{...o,status:p.decision,revisadaEm:now,revisadaPorId:command.actorId,revisadaPor:command.actorName,motivo:String(p.reason).trim().slice(0,500)}:o),version:Number(q.version||0)+1,updatedAt:now};
  return {ok:true,entityId:q.id,
-  // Itens com preço na resposta que seguem indisponíveis por marca de Compras.
-  ...(p.decision==="aceita"?{summary:{quoteId:q.id,proposalId:r.proposalId,itensMantidosIndisponiveis:accepted.kept}}:{}),
+  // Itens com preço na resposta que seguem indisponíveis por marca de Compras, e itens em
+  // branco na resposta que ficaram com o preço anterior. `totalNoMapa` só quando diferem.
+  ...(p.decision==="aceita"?{summary:{quoteId:q.id,proposalId:r.proposalId,itensMantidosIndisponiveis:accepted.kept,itensComPrecoAnterior:carried,
+   ...((kept||carried.length)&&cost.complete?{totalRespondido:r.total,totalNoMapa:cost.total}:{})}}:{}),
   data:{...data,cotacoes:data.cotacoes.map(o=>o.id===q.id?updated:o)}};
 }

@@ -117,6 +117,7 @@ import { avaliacoesFornecedores, textoNotaFornecedor } from "../supplier-rating"
 import {
   avaliarEscolhasCotacao, cotacaoMultiItens, decisoesDaCotacao, escolhaPrecisaJustificativa,
   itensDaCotacao, itensPendentesDaCotacao, mapaDaCotacao, precoDaProposta, resumoDaCotacao, sugestaoDeEscolhas,
+  propostasComOferta,
 } from "../quote-map";
 import {
   assuntoEmailPedido, documentoPedidoHtml, linkEmailPedido, mensagemPedidoFornecedor,
@@ -740,6 +741,7 @@ const itemCotacaoIncompleto=item=>!item.materialId||!(Number(item.qtd)>0);
 function ModalCotacao({ form, setForm, onSave, fornecedores, materiais, linhasOrc=[],save,obraNome,solicitacao=null,supplierRating }) {
   const [salvando,setSalvando]=useState(false);
   const [confirmarSaida,setConfirmarSaida]=useState(false);
+  const [avisoItem,setAvisoItem]=useState("");
   const inicial=useRef(JSON.stringify(form));
   const itens=form.itens||[];
   const busca=useBuscaItensCotacao(itens,materiais);
@@ -750,6 +752,15 @@ function ModalCotacao({ form, setForm, onSave, fornecedores, materiais, linhasOr
   const enviar=async()=>{if(salvando)return;setSalvando(true);try{await onSave(form);}finally{setSalvando(false);}};
   const nomeFornecedor=id=>fornecedores.find(f=>f.id===id)?.nome||"Fornecedor";
   const setItem=(id,patch)=>setForm(f=>({...f,itens:f.itens.map(x=>x.id===id?{...x,...patch}:x)}));
+  // Preço e recusa são do material anterior: trocar o material cria outro item. A chave da
+  // linha não muda, para o foco continuar no mesmo campo.
+  const trocarMaterial=(item,material)=>{
+    const comDados=form.propostas.some(p=>Number(p.precos?.[item.id])>0||form.indisponiveis?.[p.id]?.[item.id]);
+    if(!item.materialId||item.materialId===(material?.id||"")){setItem(item.id,dadosDoInsumo(material));return;}
+    setAvisoItem(comDados?`Material trocado. Os preços e as marcas de ${nomeMaterial(item.materialId)} saíram deste item; informe os do novo material.`:"");
+    setItem(item.id,{...dadosDoInsumo(material),id:uid(),linhaId:item.linhaId||item.id});
+  };
+  const nomeMaterial=id=>materiais.find(m=>m.id===id)?.descricao||"material anterior";
   const addItem=()=>{busca.setTermo("");setItensAbertos(true);setForm(f=>({...f,itens:[...f.itens,itemVazioCotacao()]}));};
   const delItem=id=>setForm(f=>({...f,itens:f.itens.filter(x=>x.id!==id)}));
   const dadosDoInsumo=m=>({materialId:m?.id||"",unidadeRef:m?.unidade||"UN",unidadeCompra:m?.unidade||"UN",fatorConversao:1,precoRef:Number(m?.precoMedio||0)});
@@ -782,9 +793,9 @@ function ModalCotacao({ form, setForm, onSave, fornecedores, materiais, linhasOr
             {itens.map((item,r)=>{
               if(visiveis&&!visiveis.has(item.id))return null;
               const travado=!itemEditavel(form,item.id);
-              return <div key={item.id} className="purchase-quote-item">
+              return <div key={item.linhaId||item.id} className="purchase-quote-item">
                 <Select label={`Insumo ${r+1}${travado?" · já virou pedido":""}`} value={item.materialId} disabled={travado}
-                  onChange={event=>setItem(item.id,dadosDoInsumo(materiais.find(x=>x.id===event.target.value)))}
+                  onChange={event=>trocarMaterial(item,materiais.find(x=>x.id===event.target.value))}
                   options={[{value:"",label:"Selecione..."},...materiais.map(m=>({value:m.id,label:`${m.descricao} (${m.unidade})`}))]}/>
                 <Input label={`Quantidade (${purchaseUnitOf(item)})`} type="number" min="0" inputMode="decimal" value={item.qtd} disabled={travado}
                   onChange={event=>setItem(item.id,{qtd:event.target.value})} placeholder="0"/>
@@ -795,6 +806,7 @@ function ModalCotacao({ form, setForm, onSave, fornecedores, materiais, linhasOr
                 </div>
               </div>;
             })}
+            {avisoItem&&<p role="status" className="purchase-quote-help">{avisoItem}</p>}
             <Button variant="secondary" onClick={addItem}>Adicionar item</Button>
           </div>}
         </details>
@@ -2902,7 +2914,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
               const sol=solicitacaoPorId.get(c.solicitacaoId),expandida=cotacaoExpandida===c.id;
               const codigo=codigoDeCotacao(c);
               const prioridade=sol?.prioridade||"normal";
-              const rotuloCotacao=c.status==="cancelada"?"Cancelada":c.status==="decidida"?"Decisão concluída":(c.respostasFornecedor||[]).some(r=>r.status==="pendente")?"Revisar resposta":!ord.length&&(c.convidados||[]).length?"Aguardando preços":Object.keys(decisoesDaCotacao(c)).length&&pendentes?"Decisão parcial":ord.length?"Em decisão":"Sem propostas";
+              const rotuloCotacao=c.status==="cancelada"?"Cancelada":c.status==="decidida"?"Decisão concluída":(c.respostasFornecedor||[]).some(r=>r.status==="pendente")?"Revisar resposta":!ord.length&&(c.convidados||[]).length?"Aguardando preços":Object.keys(decisoesDaCotacao(c)).length&&pendentes?"Decisão parcial":propostasComOferta(c).length?"Em decisão":ord.length?"Sem oferta":"Sem propostas";
               return <div id={`purchase-record-${c.id}`} tabIndex={-1} data-purchase-highlight={registroFoco===c.id} key={c.id} style={{borderTop:index?"var(--arcd-border-width) solid var(--arcd-border-default)":"none"}}>
                 <div className="purchase-quote-row" style={{display:"grid",gridTemplateColumns:isDesktop?"90px minmax(220px,1.5fr) 100px 115px 105px 100px 132px":"1fr auto",gap:"var(--arcd-space-2)",width:"100%",alignItems:"center",padding:isDesktop?"var(--arcd-space-3)":"var(--arcd-space-3)",border:0,background:expandida?"color-mix(in srgb, var(--arcd-action-primary) 2%, transparent)":"transparent",textAlign:"left"}}>
                   {isDesktop&&<b style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-action-primary)"}}>{codigo}</b>}

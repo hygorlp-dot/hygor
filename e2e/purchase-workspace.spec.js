@@ -102,13 +102,13 @@ const navigate=async(page,name)=>{
 const selectWork=page=>page.locator(".purchase-context-bar").getByLabel("Obra",{exact:true}).selectOption("a");
 // Itens e ações de SC e PC só existem no detalhe (RF02): a lista mostra uma linha por documento.
 const abrirDocumento=async(page,artigo,codigo)=>{
-  if(!await artigo.isVisible())await page.getByRole("button",{name:new RegExp(`^Abrir .* · ${codigo}$`)}).click();
+  if(!await artigo.isVisible())await page.getByRole("button",{name:new RegExp(` · ${codigo} Ver detalhes$`)}).click();
   await expect(artigo).toBeVisible();
   return artigo;
 };
 const abrirPedido=(page,numero)=>abrirDocumento(page,page.getByRole("article",{name:`Pedido ${numero}`,exact:true}),numero);
 const abrirSolicitacao=(page,numero)=>abrirDocumento(page,page.getByRole("article",{name:`Solicitação ${numero}`,exact:true}),numero);
-const linhaDoPedido=(page,numero)=>page.locator('[data-record^="pedidos:"]').filter({has:page.getByRole("button",{name:new RegExp(`^Abrir .* · ${numero}$`)})});
+const linhaDoPedido=(page,numero)=>page.locator('[data-record^="pedidos:"]').filter({has:page.getByRole("button",{name:new RegExp(` · ${numero} Ver detalhes$`)})});
 const voltarALista=async page=>{
   await page.getByRole("button",{name:"Voltar à lista",exact:true}).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -1615,7 +1615,7 @@ test("pedidos: uma linha por documento, uma ação principal no detalhe, destrut
     state.fornecedores[0].telefone="11999990000";
   }});
   await navigate(page,"Pedidos");
-  const nomesVisiveis=async()=>(await page.locator('[data-record^="pedidos:"] .purchase-document-open').evaluateAll(els=>els.map(el=>`Pedido ${el.getAttribute("aria-label").split(" · ").pop()}`))).sort();
+  const nomesVisiveis=async()=>(await page.locator('[data-record^="pedidos:"] .purchase-document-open').evaluateAll(els=>els.map(el=>`Pedido ${el.textContent.replace(/\s*Ver detalhes$/,"").split(" · ").pop()}`))).sort();
   // Fechado, o documento não monta itens nem ações além do menu.
   await expect(page.getByRole("article")).toHaveCount(0);
   await expect(page.getByRole("button",{name:/Receber material|Revisar pedido|Ficha completa/})).toHaveCount(0);
@@ -2459,7 +2459,7 @@ for(const [width,theme] of TEMAS_E_LARGURAS){
   test.setTimeout(120000);
   const app=await abrirNoTema(page,width,theme,{prepare:prepararSc0002(null,{pedidos:[pedidoPlacaAcm()]})});
   await navigate(page,"Solicitar");
-  const linhas=page.locator('[data-record^="solicitacoes:"]'),abrir=page.getByRole("button",{name:`Abrir ${SC_0002_TITULO} · ${SC_0002_NUMERO}`,exact:true});
+  const linhas=page.locator('[data-record^="solicitacoes:"]'),abrir=page.getByRole("button",{name:`${SC_0002_TITULO} · ${SC_0002_NUMERO} Ver detalhes`,exact:true});
   await expect(linhas).toHaveCount(1);
   await expect(linhas).toContainText("31 itens");
   await expect(page.getByRole("button",{name:/^Cotar (item|todos|por)/})).toHaveCount(0);
@@ -2702,7 +2702,7 @@ test("SC-0002 pela tela: 31 itens × 5 fornecedores geram 5 pedidos e R$ 620,00,
   expect([app.state().movEstoque,app.state().notasFiscais,app.state().transacoes]).toEqual([[],[],[]]);
   await expect(page.locator('[data-record^="pedidos:"]')).toHaveCount(5);
   await page.reload({waitUntil:"domcontentloaded"});await openPurchases(page);await navigate(page,"Pedidos");
-  await expect(page.getByRole("button",{name:new RegExp(`^Abrir ${SC_0002_TITULO} · PC-`)})).toHaveCount(5);
+  await expect(page.getByRole("button",{name:new RegExp(`^${SC_0002_TITULO} · PC-`)})).toHaveCount(5);
   expect(app.errors).toEqual([]);
 });
 
@@ -2757,7 +2757,7 @@ test("Pedido direto: título digitado permanece após ajustar e recarregar; pedi
   await edicao.getByRole("button",{name:"Salvar rascunho",exact:true}).click();
   await expect(edicao).toHaveCount(0);
   await page.reload({waitUntil:"domcontentloaded"});await openPurchases(page);await navigate(page,"Pedidos");
-  await expect(page.getByRole("button",{name:"Abrir Cimento da fundação · PC-002",exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Cimento da fundação · PC-002 Ver detalhes",exact:true})).toBeVisible();
   expect(app.state().pedidos.find(p=>p.id==="draft")).toMatchObject({numero:"PC-002",titulo:"Cimento da fundação"});
   expect(app.state().pedidos.filter(p=>p.id!=="draft").every(p=>p.titulo===undefined)).toBe(true);
   expect(app.errors).toEqual([]);

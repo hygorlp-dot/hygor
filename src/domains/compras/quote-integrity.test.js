@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { applyPurchaseOrderCommand, PURCHASE_ORDER_COMMAND } from "./purchase-order-commands.js";
 import { mapaGerencialCompras } from "./calculations.js";
-import { mapaDaCotacao, propostasComOferta, resumoDaCotacao } from "./quote-map.js";
+import { avaliarEscolhasCotacao, mapaDaCotacao, propostasComOferta, resumoDaCotacao, sugestaoDeEscolhas } from "./quote-map.js";
 import { quoteResponseScope, reviewSupplierResponse, storeSupplierResponse } from "./supplier-quote-response.js";
 
 const AGORA = "2026-12-22T09:00:00.000Z";
@@ -89,17 +89,17 @@ describe("participação salva não troca de fornecedor", () => {
 });
 
 describe("resposta do portal aceita por Compras", () => {
-  const responder = (data, precos, responseId = "r-1") => {
+  const responder = (data, precos, responseId = "r-1", custoFinal = ZERO, aceita = true) => {
     const recebida = storeSupplierResponse(data, {
       quoteId: "c-1", proposalId: "pr-1", responseId, scope: quoteResponseScope(data.cotacoes[0]),
-      body: { nome: "Vendedora", condicoesPagamento: "30 dias", prazoDias: 4, precos, custoFinal: ZERO },
+      body: { nome: "Vendedora", condicoesPagamento: "30 dias", prazoDias: 4, precos, custoFinal },
     }, AGORA);
     expect(recebida.ok).toBe(true);
     const result = reviewSupplierResponse(recebida.data, {
       actorId: "u-1", actorRole: "compras", actorName: "Compras", expectedVersion: recebida.data.cotacoes[0].version,
       payload: { quoteId: "c-1", responseId, decision: "aceita", reason: "Conferido" },
     }, AGORA);
-    expect(result.ok).toBe(true);
+    expect(result.ok).toBe(aceita);
     return result;
   };
   const proposta = result => gravada(result).propostas.find(p => p.id === "pr-1");
@@ -107,6 +107,8 @@ describe("resposta do portal aceita por Compras", () => {
   it("item em branco preserva o preço anterior e os respondidos são atualizados", () => {
     const result = responder(salvarOk(base(), cotacao([p1(), p2()])).data, { a: 9, b: "" });
     expect(proposta(result).precos).toEqual({ a: 9, b: 20 });
+    // 2 × 9 respondidos; com o preço anterior de b o mapa passa a 38.
+    expect(result.summary).toMatchObject({ itensComPrecoAnterior: ["b"], totalRespondido: 18, totalNoMapa: 38 });
     expect(result.summary.itensMantidosIndisponiveis).toEqual([]);
   });
 
@@ -223,4 +225,71 @@ describe("cotação antiga de um item só", () => {
     expect(salvar(base(), antiga({ indisponiveis: {} })).ok).toBe(true);
     expect(salvar(base(), antiga({ indisponiveis: { "pr-1": {} } })).ok).toBe(true);
   });
+});
+
+describe("resposta do portal com desconto e item mantido como indisponível", () => {
+  const comMarca = () => salvarOk(base(), cotacao([p1({ precos: { b: 20 } }), p2()], { indisponiveis: { "pr-1": { a: {} } } })).data;
+  const aceitar = desconto => {
+    const data = comMarca();
+    const recebida = storeSupplierResponse(data, {
+      quoteId: "c-1", proposalId: "pr-1", responseId: "r-1", scope: quoteResponseScope(data.cotacoes[0]),
+      body: { nome: "Vendedora", condicoesPagamento: "30 dias", prazoDias: 4, precos: { a: 50, b: 10 }, custoFinal: { ...ZERO, desconto } },
+    }, AGORA);
+    return reviewSupplierResponse(recebida.data, {
+      actorId: "u-1", actorRole: "compras", actorName: "Compras", expectedVersion: recebida.data.cotacoes[0].version,
+      payload: { quoteId: "c-1", responseId: "r-1", decision: "aceita", reason: "Conferido" },
+    }, AGORA);
+  };
+  it("informa o total respondido e o total que ficou no mapa", () => {
+    expect(aceitar(5).summary).toMatchObject({ itensMantidosIndisponiveis: ["a"], totalRespondido: 105, totalNoMapa: 5 });
+  });
+  it("recusa a aceitação quando o desconto deixa a proposta sem valor", () => {
+    const result = aceitar(50);
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(/desconto da resposta deixa a proposta sem valor/);
+  });
+});
+
+describe("item da cotação que troca de material", () => {
+  const trocarMaterial = (data, extra = {}) => {
+    const quote = data.cotacoes[0];
+    return salvar(data, { ...quote, propostas: [...quote.propostas, ...quote.convidados], itens: quote.itens.map(i => (i.id === "a" ? { ...i, materialId: "m-b" } : i)), ...extra });
+  };
+  it("não herda o preço do material anterior", () => {
+    expect(trocarMaterial(salvarOk(base(), cotacao([p1(), p2()])).data).reason).toMatch(/trocou de material/);
+  });
+  it("não herda a marca de indisponível", () => {
+    const data = salvarOk(base(), cotacao([p1({ precos: { b: 20 } }), p2({ precos: { b: 21 } })], { indisponiveis: { "pr-1": { a: {} } } })).data;
+    expect(trocarMaterial(data).reason).toMatch(/trocou de material/);
+  });
+  it("sem preço nem marca, a troca continua permitida", () => {
+    const data = salvarOk(base(), cotacao([p1({ precos: { b: 20 } }), p2({ precos: { b: 21 } })])).data;
+    expect(trocarMaterial(data).ok).toBe(true);
+  });
+});
+
+describe("condições do fornecedor ainda sem preço", () => {
+  const condicoes = { precos: {}, prazoDias: 4, obs: "Entrega na obra", condicoesPagamento: "30 dias", documentos: [{ id: "d-1", nome: "Proposta" }], custoFinal: { ...ZERO, frete: 50 } };
+  it("ficam gravadas no convidado", () => {
+    expect(gravada(salvarOk(base(), cotacao([p1(condicoes), p2()]))).convidados[0]).toMatchObject({ id: "pr-1", prazoDias: 4, obs: "Entrega na obra", condicoesPagamento: "30 dias", documentos: [{ id: "d-1" }], custoFinal: { frete: 50 } });
+  });
+  it("não passam para outro fornecedor em dois salvamentos", () => {
+    const comPreco = salvarOk(base(), cotacao([p1({ ...condicoes, precos: { a: 10 }, documentos: [] }), p2()])).data;
+    const quote = comPreco.cotacoes[0];
+    const semPreco = salvarOk(comPreco, { ...quote, propostas: quote.propostas.map(p => (p.id === "pr-1" ? { ...p, precos: {} } : p)) }).data;
+    const atual = semPreco.cotacoes[0];
+    const troca = salvar(semPreco, { ...atual, propostas: [...atual.propostas, ...atual.convidados].map(p => (p.id === "pr-1" ? { ...p, fornecedorId: "f-3" } : p)) });
+    expect(troca.reason).toMatch(/Adicionar fornecedor/);
+  });
+});
+
+it("depois de decisão parcial, a sugestão pula a proposta com frete que não pode mais ser comprada inteira", () => {
+  const quote = {
+    ...cotacao([p1({ precos: { a: 5, b: 9 }, custoFinal: { ...ZERO, frete: 3 } }), p2({ custoFinal: ZERO })]),
+    status: "aberta", decisoes: { a: { propostaId: "pr-2", pedidoId: "pc-1" } },
+  };
+  expect(mapaDaCotacao(quote).linhas[1].melhorPropostaId).toBe("pr-1");
+  expect(sugestaoDeEscolhas(quote)).toEqual({ b: "pr-2" });
+  expect(avaliarEscolhasCotacao(quote, sugestaoDeEscolhas(quote), { b: "Saldo" }).erro).toBeUndefined();
+  expect(avaliarEscolhasCotacao(quote, { b: "pr-1" }).erro).toMatch(/já virou pedido/);
 });

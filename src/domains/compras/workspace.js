@@ -2,23 +2,26 @@ import {active} from '../financeiro/ledger.js';
 import {isFinancialDate} from '../financeiro/dates.js';
 import { contar } from '../../design-system/copy.js';
 import { statusPedido, statusPagamentoPedido, totalPedido, totalPagoPedido, saldoPagamentoPedido } from "./calculations";
-import { cotacaoMultiItens, itensDaCotacao, itensPendentesDaCotacao } from "./quote-map";
+import { cotacaoMultiItens, itensDaCotacao, itensPendentesDaCotacao, propostasComOferta } from "./quote-map";
+import { estadoDoParticipante } from "./quote-availability.js";
 import { atrasoDoItem } from "./delivery-schedule";
 import { textoPesquisavelDocumento, tituloExibido } from "./document-title.js";
 
 const normalize = value => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
-const compact = value => value.replace(/[-\s]/g, "");
+const semHifen = value => value.replace(/-/g, "");
 // Cada palavra precisa aparecer em algum campo. Códigos valem com ou sem hífen
-// e espaço: "SC0002", "sc 0002" e "SC-0002" acham o mesmo documento.
+// e espaço: "SC0002", "sc 0002" e "SC-0002" acham o mesmo documento. Os espaços do
+// texto ficam: sem eles, "aço" acharia "areia comum".
 export const matchesPurchaseSearch = (query, ...values) => {
-  const normalizedQuery = normalize(query).trim();
-  const terms = normalizedQuery.split(/\s+/).filter(Boolean);
+  const terms = normalize(query).split(/\s+/).filter(Boolean);
   if (!terms.length) return true;
   const haystack = normalize(values.flat(Infinity).filter(value => value != null).join(" "));
-  const compactHaystack = compact(haystack);
-  if (terms.length > 1 && compactHaystack.includes(compact(normalizedQuery))) return true;
-  return terms.every(term => haystack.includes(term) || (compact(term) && compactHaystack.includes(compact(term))));
+  const haystackSemHifen = semHifen(haystack);
+  return terms.every(term => haystack.includes(term) || (semHifen(term) && haystackSemHifen.includes(semHifen(term))));
 };
+
+// Quem marcou ou teve marcados todos os itens como indisponíveis respondeu, mas não é proposta.
+const recusas = quote => (quote.propostas || []).filter(item => estadoDoParticipante(quote, item) === "indisponivel_total").length;
 
 // Código exibido de cotação sem número: sai do id do próprio registro, então é o
 // mesmo na lista da empresa, dentro da obra, com filtro ou em outro perfil. Uma
@@ -88,7 +91,7 @@ export function buildPurchaseWorkspace(data, obraIds, today) {
     add(quote, { type:"quote", stage:"cotacoes",
       document:{ titulo:request?.titulo, itens:itensComCatalogo(itensDaCotacao(quote), materials),
         fornecedor:[...(quote.propostas || []), ...(quote.convidados || [])].map(item => suppliers.get(item.fornecedorId)?.nome).filter(Boolean).join(" ") },
-      detail:`${(quote.propostas || []).length} ${(quote.propostas || []).length===1?"proposta":"propostas"}${(quote.convidados || []).length?` · aguardando preço de ${(quote.convidados || []).length}`:""} · comparar preço e condições`,
+      detail:`${contar(propostasComOferta(quote).length,"proposta","propostas")}${recusas(quote)?` · ${contar(recusas(quote),"recusa","recusas")}`:""}${(quote.convidados || []).length?` · aguardando preço de ${(quote.convidados || []).length}`:""} · comparar preço e condições`,
       responsible:[...(quote.propostas || []), ...(quote.convidados || [])].map(item => suppliers.get(item.fornecedorId)?.nome).filter(Boolean).join(", ") || "Fornecedor não informado",
       date:requests.get(quote.solicitacaoId)?.necessidade, action:"Comparar propostas", total:null,
     });

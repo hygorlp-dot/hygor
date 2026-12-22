@@ -36,6 +36,13 @@ describe("SupplierQuotePanel", () => {
     expect(texto(document.querySelector('[role="status"]'))).toMatch(/1 item continua indisponível.*Cimento/);
   });
 
+  it("avisa item em branco que ficou com o preço anterior e o novo total", async () => {
+    await abrir(vi.fn(async () => ({ ok: true, summary: { itensMantidosIndisponiveis: [], itensComPrecoAnterior: ["c"], totalRespondido: 9, totalNoMapa: 29 } })));
+    await preencher(campo("Motivo da revisão · Alfa"), "Conferida");
+    await clicar(botao("Aceitar resposta no mapa"));
+    expect(texto(document.querySelector('[role="status"]'))).toMatch(/preço anterior: Brita.*Total respondido: R\$ 9,00\. Total no mapa: R\$ 29,00/);
+  });
+
   it("sem marca mantida, não mostra aviso", async () => {
     await abrir(vi.fn(async () => ({ ok: true, summary: { itensMantidosIndisponiveis: [] } })));
     await preencher(campo("Motivo da revisão · Alfa"), "Conferida");

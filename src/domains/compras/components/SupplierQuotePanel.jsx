@@ -16,7 +16,18 @@ export default function SupplierQuotePanel({quote,data,canManage,dispatchCommand
  const nomeItem=i=>i?.descricaoRef||(data.materiais||[]).find(m=>m.id===i?.materialId)?.descricao||"Material";
  const supplier=id=>(data.fornecedores||[]).find(f=>f.id===id)?.nome||"Fornecedor";
  const generate=async p=>{setBusy(true);setError("");try{const r=await gerarLinkRespostaCotacao(quote.id,p.id);if(!r.ok)throw Error(r.error||"Não foi possível gerar o link.");setLinks(old=>({...old,[p.id]:{url:`${window.location.origin}/responder-cotacao${companyIsolationActive()?`?empresa=${activeCompany()}`:''}#${r.token}`,expires:r.expiraEm}}));}catch(e){setError(e.message)}finally{setBusy(false)}};
- const review=async(r,decision)=>{setBusy(true);setError("");setAviso("");try{if(!dispatchCommand)throw Error("A revisão exige conexão com o servidor.");const result=await dispatchCommand(()=>({type:OPERATIONAL_COMMAND.QUOTE_SUPPLIER_RESPONSE_REVIEWED,idempotencyKey:`supplier-review-${crypto.randomUUID()}`,expectedVersion:Number(quote.version||0),actorId:currentUser.id,actorRole:currentUser.role,actorName:currentUser.nome,payload:{quoteId:quote.id,responseId:r.id,decision,reason:reasons[r.id]||""}}));if(!result?.ok)throw Error(result?.reason||"A revisão não foi confirmada.");const mantidos=result.summary?.itensMantidosIndisponiveis||[];if(mantidos.length){const itens=r.itens||responseItems(quote);setAviso(`Resposta aceita. ${contar(mantidos.length,"item continua indisponível","itens continuam indisponíveis")} por marcação de Compras, mesmo com preço na resposta: ${mantidos.map(id=>nomeItem(itens.find(i=>i.id===id))).join(", ")}. Para usar o preço, desfaça a marca no mapa.`);}}catch(e){setError(e.message)}finally{setBusy(false)}};
+ // Diz o que a resposta aceita não mudou, para ninguém decidir com um total que não viu.
+ const avisoDaRevisao=(r,summary)=>{
+  const itens=r.itens||responseItems(quote),nomes=ids=>ids.map(id=>nomeItem(itens.find(i=>i.id===id))).join(", ");
+  const mantidos=summary?.itensMantidosIndisponiveis||[],anteriores=summary?.itensComPrecoAnterior||[];
+  if(!mantidos.length&&!anteriores.length)return "";
+  return ["Resposta aceita.",
+   mantidos.length&&`${contar(mantidos.length,"item continua indisponível","itens continuam indisponíveis")} por marcação de Compras, mesmo com preço na resposta: ${nomes(mantidos)}. Para usar o preço, desfaça a marca no mapa.`,
+   anteriores.length&&`${contar(anteriores.length,"item veio em branco e ficou","itens vieram em branco e ficaram")} com o preço anterior: ${nomes(anteriores)}. Confirme com o fornecedor antes de decidir.`,
+   summary.totalNoMapa!=null&&`Total respondido: ${money(summary.totalRespondido)}. Total no mapa: ${money(summary.totalNoMapa)}, com os mesmos encargos e desconto.`,
+  ].filter(Boolean).join(" ");
+ };
+ const review=async(r,decision)=>{setBusy(true);setError("");setAviso("");try{if(!dispatchCommand)throw Error("A revisão exige conexão com o servidor.");const result=await dispatchCommand(()=>({type:OPERATIONAL_COMMAND.QUOTE_SUPPLIER_RESPONSE_REVIEWED,idempotencyKey:`supplier-review-${crypto.randomUUID()}`,expectedVersion:Number(quote.version||0),actorId:currentUser.id,actorRole:currentUser.role,actorName:currentUser.nome,payload:{quoteId:quote.id,responseId:r.id,decision,reason:reasons[r.id]||""}}));if(!result?.ok)throw Error(result?.reason||"A revisão não foi confirmada.");setAviso(avisoDaRevisao(r,result.summary));}catch(e){setError(e.message)}finally{setBusy(false)}};
  return <section className="supplier-quote-panel" aria-label="Respostas de fornecedores"><h3>Portal de resposta dos fornecedores</h3><p>Links individuais válidos por sete dias. O fornecedor não vê propostas concorrentes. Aceitar a resposta apenas atualiza o mapa; a aprovação da compra continua nas alçadas existentes.</p>
  {error&&<p role="alert">{error}</p>}
  {aviso&&<p role="status">{aviso}</p>}

@@ -17,6 +17,7 @@
 .purchase-document-open{display:block;width:100%;min-height:var(--arcd-touch-target-min);text-align:left;color:var(--arcd-text-primary);overflow-wrap:anywhere}
 .purchase-document-open strong{font-weight:var(--arcd-font-weight-semibold)}
 .purchase-document-open span{color:var(--arcd-text-secondary)}
+.purchase-document-open .purchase-document-hint{display:inline-flex;align-items:center;gap:var(--arcd-space-1);margin-inline-start:var(--arcd-space-2);color:var(--arcd-action-primary);font-size:var(--arcd-type-caption);white-space:nowrap}
 .purchase-document-cards{display:grid;gap:var(--arcd-space-2);margin:0;padding:0;list-style:none}
 .purchase-document-cards>li{display:grid;gap:var(--arcd-space-1);padding:var(--arcd-space-2) var(--arcd-space-3);border:var(--arcd-border-width) solid var(--arcd-border-default);border-radius:var(--arcd-radius-control);background:var(--arcd-surface-card)}
 .purchase-document-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--arcd-space-2)}
