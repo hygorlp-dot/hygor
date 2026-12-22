@@ -11,6 +11,14 @@ export function validInterStatementPeriod(start, end, today) {
     && Date.parse(end) - Date.parse(start) < 31 * 86400000;
 }
 
+/** Soma o arquivo inteiro, inclusive repetidos, para comparar com o extrato do banco. */
+export function statementTotals(transactions) {
+  const cents = transactions.map(row => Math.round(Number(row.valor)*100));
+  const credits = cents.filter(value => value > 0), debits = cents.filter(value => value < 0);
+  const sum = values => values.reduce((total,value) => total + value,0);
+  return {creditCents:sum(credits), creditCount:credits.length, debitCents:sum(debits), debitCount:debits.length, netCents:sum(cents)};
+}
+
 export function previewBankImport(data, prepared) {
   const result = prepareBankImport(data,{statement:prepared.statement,transactions:prepared.transactions});
   const duplicates = new Set(result.duplicateIds);

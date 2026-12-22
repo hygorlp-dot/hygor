@@ -368,6 +368,7 @@ HELP_GUIDES.find(item=>item.id==='conc').steps.push(
  'Em Revisar, filtre Possível duplicidade em Motivo da revisão. Abra Conferir pagamentos existentes para comparar a saída com despesas pagas antes de criar outra.',
  'Em Conciliados, use o mesmo filtro e abra Revisar duplicidade para comparar a classificação do extrato com a despesa original e conferir o efeito da correção no DRE e no caixa.',
  'Em planilhas CSV ou XLSX, se o banco separa crédito e débito em uma coluna D/C, ela define a entrada ou a saída. Linha com valor ou sinal que o ERP não reconhece aparece como Inválida e bloqueia o lote.',
+ 'Antes de importar qualquer extrato, compare Entradas e Saídas da prévia com os totais do banco. Eles somam o arquivo inteiro, inclusive os duplicados. Saldo final no arquivo aparece quando o arquivo informa o saldo. Se o CSV ou XLSX traz o saldo em cada linha, o ERP confere a conta. Se avisar que os valores não acompanham a coluna de saldo, procure entrada e saída trocadas a partir da linha indicada e cancele a prévia se houver erro.',
 );
 HELP_GUIDES.find(item=>item.id==='conc').steps.unshift(
  'Para consultar o banco diretamente, use Consultar Banco Inter. Escolha a conta ativa e informe as datas. O servidor identifica movimentos já registrados antes de permitir a importação.',

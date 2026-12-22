@@ -92,7 +92,12 @@ export const parseOFX = (texto) => {
       },
     };
   }).filter(t => t.data && !isNaN(t.valor) && t.valor !== 0);
-  return { banco, conta, trans };
+  // Saldo que o próprio banco declara. Com mais de uma conta no arquivo, não escolhe.
+  const saldos = texto.match(/<LEDGERBAL>[\s\S]*?<\/LEDGERBAL>/gi) || [];
+  const valorSaldo = saldos.length === 1 ? tag(saldos[0], "BALAMT").replace(",", ".") : "";
+  const saldo = /^[+-]?\d+(\.\d{1,2})?$/.test(valorSaldo)
+    ? { finalCents: Math.round(Number(valorSaldo) * 100), data: dataOFXParaISO(tag(saldos[0], "DTASOF")) } : null;
+  return { banco, conta, trans, saldo };
 };
 
 // Chave de deduplicação: FITID quando existe; senão, impressão digital da linha.

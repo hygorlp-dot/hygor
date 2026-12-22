@@ -137,6 +137,20 @@ function statementTable(text){
  return {failure:failure||'Não reconheci as colunas do CSV. O cabeçalho precisa ter data, descrição e valor. Se preferir, use o OFX do seu banco.'};
 }
 
+// Prova o sinal e os centavos: saldo anterior + valor = saldo da linha, em ordem crescente ou
+// decrescente. Só conclui quando todo movimento traz saldo; senão devolve null.
+function checkRunningBalance(rows,opening){
+ const lines=rows.map(row=>({line:row.linha,amount:Math.round(row.valor*100),balance:Math.round((row.saldo??NaN)*100)}));
+ if(!lines.length||lines.some(row=>!Number.isFinite(row.amount)||!Number.isFinite(row.balance)))return null;
+ const attempts=[lines,[...lines].reverse()].map(ordered=>{
+  const before=index=>index?ordered[index-1].balance:opening;
+  return {finalCents:ordered.at(-1).balance,breaks:ordered.filter((row,index)=>before(index)!==null&&before(index)+row.amount!==row.balance)};
+ });
+ const best=attempts[1].breaks.length<attempts[0].breaks.length?attempts[1]:attempts[0];
+ if(best.breaks.length)return {matches:false,line:Math.min(...best.breaks.map(row=>row.line))};
+ return lines.length<2&&opening===null?null:{matches:true,finalCents:best.finalCents,complete:opening!==null};
+}
+
 /** Transforma as linhas abaixo do cabeçalho em movimentos. `ignored` reúne linhas de saldo e total, que não são movimentos. */
 export function interpretStatement(header,records){
  const cellOf=fields=>index=>String(fields[index]??'').trim();
@@ -154,11 +168,15 @@ export function interpretStatement(header,records){
    valor:broken||kind==='unknown'?NaN:rowAmount(columns,cell),
    valorOriginal:(columns.amount>=0?[columns.amount]:[columns.credit,columns.debit]).map(cell).filter(Boolean).join(' / '),
    fitid:'',linha:line,
+   // Com duas colunas de saldo (disponível, bloqueado) não dá para saber qual acompanha os movimentos.
+   saldo:columns.balances.length===1?statementAmount(cell(columns.balances[0])):null,
   };
   if(kind==='balance')ignored.push(row);
   else rows.push(row);
  }
- return {rows,ignored};
+ const first=ignored.find(row=>/ANTERIOR|INICIAL/.test(plain(row.descricao)));
+ const opening=Math.round((first?.saldo??first?.valor??NaN)*100);
+ return {rows,ignored,balance:checkRunningBalance(rows,Number.isFinite(opening)?opening:null)};
 }
 
 /** Lê o extrato em CSV. */
