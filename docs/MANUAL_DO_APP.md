@@ -186,6 +186,7 @@ Conteúdo gerado de `src/features/help/help-content.js`, a mesma fonte da ajuda 
 - [Conciliação · Receitas de locação](#guia-conc_receitas_locacao)
 - [Financeiro · Distribuição de custos por destino](#guia-fin_apropriacao)
 - [Conciliação · Documentos do movimento](#guia-conc_documentos_movimento)
+- [Locação de equipamentos · Histórico até outubro](#guia-equip_historico_arcd)
 
 <a id="guia-fin_previsoes"></a>
 
@@ -2332,6 +2333,7 @@ Tenha o equipamento, fornecedor, obra e período da locação.
 5. Para a conferência em campo, escolha o Período em Locações e clique em Imprimir checklist de equipamentos. Marque as obras, escolha Preparar checklist e depois Gerar relatório. Na prévia, use Imprimir checklist. Cada coluna é uma obra e cada linha é um tipo de equipamento. A ficha reúne a frota ativa e os equipamentos vinculados às obras no período, com uma linha por tipo. Total na frota soma as unidades cadastradas na frota ativa de cada tipo. Preencha somente as colunas das obras. Se precisar acrescentar uma obra à mão, use a coluna Outra obra e escreva seu nome no cabeçalho. A ficha sai em A4 na horizontal. Se a lista ocupar mais de uma página, os cabeçalhos se repetem. Preencha à mão os dias trabalhados, a quantidade de andaimes ou os furos executados. Registre o uso em qualquer obra, inclusive quando ele ainda não estiver cadastrado na ERP. Use as linhas livres para outros equipamentos e o campo Manutenção para anotar o equipamento e o serviço necessário. A impressão não grava medições nem muda faturamento ou DRE.
 6. Em Detalhes da locação, consulte Faturas para ver valor original, saldo revisado, autor, data e motivo. A revisão atualiza o saldo a receber na Conciliação. A fatura emitida, o que já foi recebido e o cálculo do DRE são preservados.
 7. Em Mapa de ocupação, os valores e eventos seguem a Obra escolhida, inclusive obras de clientes; as unidades livres contam a frota toda. Use as setas para andar na grade e Enter para abrir o registro.
+8. Na ARCD, em Locação de equipamentos, abra Histórico de locações até outubro para consultar contratos arquivados por obra ou cliente, equipamento ou código usando Buscar no histórico. Use Anterior e Próxima para percorrer as páginas. O arquivo é somente leitura.
 
 ### Como conferir se deu certo
 
@@ -4766,6 +4768,31 @@ As evidências e as rubricas ficam no histórico do movimento. Uma alteração p
 ### O que merece atenção
 
 O registro documental preserva a classificação, as baixas e o DRE.
+
+<a id="guia-equip_historico_arcd"></a>
+
+## Locação de equipamentos · Histórico até outubro
+
+Consultar na ARCD os contratos de locação arquivados até outubro de 2026 sem alterar a operação da MRC.
+
+### Antes de começar
+
+Use perfil Administrador ou Financeiro sem restrição de obra na empresa ARCD.
+
+### Como fazer
+
+1. Abra Locação de equipamentos na ARCD.
+2. Expanda Histórico de locações até outubro para ver a lista com obra ou cliente, equipamento, período, quantidade e contrato.
+3. Digite em Buscar no histórico para filtrar por obra, equipamento ou código (a busca ignora acentos e volta para a primeira página).
+4. Use Anterior e Próxima para navegar quando houver mais de 12 contratos. Em telas estreitas, role a tabela para o lado para ver todas as colunas.
+
+### Como conferir se deu certo
+
+Os contratos arquivados aparecem somente para leitura, enquanto os contratos ativos continuam na operação da MRC.
+
+### O que merece atenção
+
+Os contratos arquivados não podem ser editados nem excluídos pela tela. Consultar ou filtrar o histórico não gera cobranças nem altera o DRE da ARCD ou da MRC.
 
 ## Aparência, botões e navegação
 

@@ -43,6 +43,12 @@ export const authorizeSectionChanges = (user = {}, sections = {}, {before,after}
   if(keys.includes('rentalClientWorks'))return 'A lista de obras da ARCD é somente leitura.';
   if(before?.rentalCompanyTransfer?.status==='active'&&before.rentalCompanyTransfer.role==='source'&&keys.some(key=>DOMAIN_FIELDS.equipamentos.includes(key)&&key!=='operationalCommandReceipts'))return 'A frota e as locações são administradas na empresa MRC.';
   for(const key of ['equipmentRentalCostFacts','rentalClientSites','rentalCompanyTransfer'])if(keys.includes(key)&&JSON.stringify(before?.[key])!==JSON.stringify(after?.[key]))return 'Os vínculos de locação entre empresas são controlados pelo servidor.';
+  for(const key of ['rentalArchivedIds','rentalHistoryConsultation'])if(keys.includes(key)&&JSON.stringify(before?.[key])!==JSON.stringify(after?.[key]))return 'O arquivo de locações é somente leitura.';
+  if(keys.includes('locacoesEquip')&&before?.rentalArchivedIds?.length){
+    const archived=new Set(before.rentalArchivedIds);
+    const take=data=>(data?.locacoesEquip||[]).filter(row=>archived.has(row.id));
+    if(JSON.stringify(take(before))!==JSON.stringify(take(after)))return 'Os contratos arquivados não podem ser alterados.';
+  }
   if(keys.includes('employeeBankReceiptLimitedIds'))return 'O escopo da consulta de recebidos é somente leitura.';
   if(keys.some(key=>key==='dreBankSource'||key==='dreOfxEvidence'))return 'A consulta de saldo bancário é somente leitura.';
   if(keys.includes('rentalInvoices')&&before&&after&&d4SnapshotChanges(before,after,'rentalInvoices',item=>item.discountRevisions?.length
