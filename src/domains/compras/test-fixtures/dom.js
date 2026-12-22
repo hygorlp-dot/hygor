@@ -29,7 +29,9 @@ export function nomeAcessivel(no) {
   if (aria) return limpo(aria);
   const ref = no.getAttribute("aria-labelledby");
   if (ref) return limpo(ref.split(/\s+/).map(id => document.getElementById(id)?.textContent).join(" "));
-  if (no.labels?.length) return limpo([...no.labels].map(label => label.textContent).join(" "));
+  // `no.labels` varre o documento inteiro no jsdom; numa matriz grande isso estoura o tempo do teste.
+  const rotulos = "labels" in no ? [no.closest("label"), ...(no.id ? document.querySelectorAll(`label[for=${JSON.stringify(no.id)}]`) : [])].filter(Boolean) : [];
+  if (rotulos.length) return limpo([...new Set(rotulos)].map(label => label.textContent).join(" "));
   return texto(no);
 }
 
