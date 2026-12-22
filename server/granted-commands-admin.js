@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { ROLE_TABS } from "../src/domains/administracao/abas-acesso.js";
 import { d4RestrictionsFor } from "../src/domains/administracao/d4-action-restrictions.js";
 import {
@@ -109,4 +110,68 @@ export function applyGrantedCommands(data, actorId, {
     before: { userId: profile.id, grantedCommands: profile.grantedCommands, tabs: profile.tabs },
     after: { userId: profile.id, grantedCommands: next, added, removed, tabs: nextTabs, reason: motive },
   };
+}
+
+const REVOCATION_REASON_LABELS = {
+  role_changed: "alteração de perfil",
+  obra_changed: "alteração de vínculo de obra",
+  reactivated: "reativação do membro",
+};
+
+export function revokeGrantedCommandsOnProfileChange(beforeUsers = [], afterUsers = []) {
+  const previous = new Map((beforeUsers || []).map(item => [item?.id, item]));
+  const revocations = [];
+  const usuarios = (afterUsers || []).map(user => {
+    const old = previous.get(user?.id);
+    if (!old) return user;
+    const prevGrants = normalizeGrantedCommands(old.grantedCommands);
+    if (!prevGrants.length) return user;
+    const roleChanged = String(old.role || "") !== String(user.role || "");
+    const obraChanged = String(old.obraId || "") !== String(user.obraId || "");
+    const reactivated = old.active === false && user.active !== false;
+    if (!roleChanged && !obraChanged && !reactivated) return user;
+    const reasons = [
+      ...(roleChanged ? ["role_changed"] : []),
+      ...(obraChanged ? ["obra_changed"] : []),
+      ...(reactivated ? ["reactivated"] : []),
+    ];
+    revocations.push({
+      userId: user.id,
+      removed: prevGrants,
+      reasons,
+      previousRole: old.role || "",
+      nextRole: user.role || "",
+      previousObraId: old.obraId || "",
+      nextObraId: user.obraId || "",
+    });
+    const { grantedCommands: _removed, ...rest } = user;
+    return rest;
+  });
+  return { usuarios, revocations };
+}
+
+export async function recordGrantedCommandRevocations(transaction, { companyId, aggregateId, actor, revocations = [] }) {
+  for (const item of revocations) {
+    const label = item.reasons.map(code => REVOCATION_REASON_LABELS[code] || code).join(", ");
+    await transaction`
+      insert into audit_events(
+        company_id,aggregate_type,aggregate_id,action,actor_id,actor_name,
+        correlation_id,before_snapshot,after_snapshot,source
+      ) values (
+        ${companyId},'company_app_data',${aggregateId},${GRANTED_COMMANDS_AUDIT},
+        ${String(actor?.id || "system")},${String(actor?.nome || actor?.email || "Sistema")},
+        ${crypto.randomUUID()},
+        ${transaction.json({ userId: item.userId, grantedCommands: item.removed })}::jsonb,
+        ${transaction.json({
+          userId: item.userId,
+          grantedCommands: [],
+          added: [],
+          removed: item.removed,
+          reasons: item.reasons,
+          reason: `Revogação automática por ${label}.`,
+        })}::jsonb,
+        'api/data'
+      )
+    `;
+  }
 }

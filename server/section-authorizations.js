@@ -80,6 +80,13 @@ export const authorizeSectionChanges = (user = {}, sections = {}, {before,after}
         if(profile.role!=='admin'||profile.obraId||profile.active===false)return 'Somente o administrador da empresa pode alterar ações liberadas por pessoa.';
         return 'Altere ações liberadas pelo editor autorizado do membro.';
       }
+      if(profile.role==='admin'&&profile.obraId){
+        const obraChanged=String(old?.obraId||'')!==String(updated?.obraId||'');
+        const promotesToCompanyAdmin=(!old||old.role!=='admin'||old.obraId)&&updated?.role==='admin'&&!updated?.obraId;
+        if(obraChanged||promotesToCompanyAdmin){
+          return 'Somente o administrador sem restrição de obra pode alterar vínculo de obra ou definir administrador geral.';
+        }
+      }
     }
   }
   if(keys.includes('notasFiscais')&&before&&after&&isD4Restricted(profile,D4_ACTION.APPROVE_INVOICE)){

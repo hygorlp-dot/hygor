@@ -352,8 +352,20 @@ export const validateOperationalCommandScope=({user={},data={},command={}}={})=>
       :{ok:false,error:"Seu perfil não pode alterar rescisões sem vínculo de obra."};
   }
   if(EMPLOYEE_COMMAND_TYPES.has(command.type)){
-    return (obraId?roleOrGranted(["admin","rh"]):companyRoleOrGranted(["admin","rh"]))
-      ?{ok:true,obraId,scope:obraId?"work":"company"}
+    const rawEmployee = command.payload?.employee || {};
+    const currentEmployee = (data?.employees || []).find(item => String(item.id) === String(rawEmployee.id || command.payload?.employeeId || ""));
+    const currentObraId = String(currentEmployee?.obra || "");
+    const keepCurrentObra = command.type === OPERATIONAL_COMMAND.EMPLOYEE_PAY_MODE_SET && !Object.hasOwn(rawEmployee, "obra");
+    const nextObraId = keepCurrentObra ? currentObraId : String(rawEmployee.obra || "");
+    const targetObra = nextObraId || currentObraId;
+    if (user?.role !== "admin" && user?.obraId) {
+      const scopeObra = String(user.obraId);
+      if ((currentEmployee && currentObraId !== scopeObra) || nextObraId !== scopeObra) {
+        return { ok:false, error:"Esta obra não está disponível no seu escopo operacional." };
+      }
+    }
+    return (targetObra?roleOrGranted(["admin","rh"]):companyRoleOrGranted(["admin","rh"]))
+      ?{ok:true,obraId:targetObra,scope:targetObra?"work":"company"}
       :{ok:false,error:"Seu perfil não pode alterar cadastros de funcionários."};
   }
   if(ADVANCE_COMMAND_TYPES.has(command.type)){

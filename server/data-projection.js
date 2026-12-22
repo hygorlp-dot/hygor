@@ -18,6 +18,7 @@ import {
 import { podeAcessarAba } from "../src/domains/administracao/abas-acesso.js";
 import { D4_ACTION, d4RestrictionsFor, isD4Restricted } from "../src/domains/administracao/d4-action-restrictions.js";
 import { normalizeGrantedCommands } from "../src/domains/administracao/granted-commands.js";
+import { EMPLOYEE_SENSITIVE_FIELDS } from "../src/domains/rh/employee-commands.js";
 import { requiredSectionsForGrantedCommands } from "./command-catalog.js";
 import { GRANTABLE_FINANCIAL_COMMANDS, GRANTABLE_OPERATIONAL_COMMANDS, hasGrantedOperationalCommand } from "./command-role-policy.js";
 import { projectFileCabinet } from '../src/domains/arquivos/access.js';
@@ -49,23 +50,40 @@ const sanitizeUser = (user, self = false) => {
     ...(d4ActionRestrictions ? {d4ActionRestrictions:d4RestrictionsFor(user)} : {}),
     ...(grantedCommands ? {grantedCommands:normalizeGrantedCommands(grantedCommands, VALID_GRANTED_COMMANDS)} : {}) } : safe;
 };
+const EMPLOYEE_SENSITIVE_FIELD_SET = new Set(EMPLOYEE_SENSITIVE_FIELDS);
 const sanitizeEmployee = (employee, role = "") => {
   if(role === "rh") return employee;
   // Engenharia, compras e financeiro precisam da identificação operacional,
   // não de documentos pessoais, remuneração ou coordenadas de pagamento.
-  // dailyRate/vtDaily/vrDaily/overtimeAdditionalPercent são os campos reais
-  // do cadastro atual (src/domains/rh/employee-commands.js) - os nomes
-  // legados abaixo (salario, valorHora...) não existem mais na gravação,
-  // mas ficam para não reabrir uma projeção antiga em sombra.
-  const {
-    cpf,rg,pis,ctps,email,telefone,phone,celular,endereco,address,
-    banco,agencia,conta,contaBancaria,bankAccount,bankAgency,
-    pix,pixKey,pixChave,chavePix,pixTipo,pixType,
-    salario,salarioBase,valorHora,valorDia,valorDiaria,remuneracao,
-    custoHora,custoDia,custoMensal,valorFolha,
-    dailyRate,vtDaily,vrDaily,overtimeAdditionalPercent,
-    monthlySalary,meiMonthlyValue,meiCnpj,cltPayroll,remunerationHistory,payModeDecisions,paymentInstructions,...safe
-  }=employee||{};
+  return Object.fromEntries(Object.entries(employee || {}).filter(([field]) => !EMPLOYEE_SENSITIVE_FIELD_SET.has(field)));
+};
+const GRANTED_PAYROLL_OMITTED_FIELDS = new Set([
+  "documentoFuncionario","cpf","cpfFuncionario","pix","pixKey","chavePix","pixTipo",
+  "banco","agencia","conta","liquido","bruto","descontos","adiantamentos",
+  "valorPago","saldo","liquidacoes",
+]);
+const sanitizeGrantedPayrollTitle = title => {
+  const safe = Object.fromEntries(Object.entries(title || {}).filter(([field]) => !GRANTED_PAYROLL_OMITTED_FIELDS.has(field)));
+  if (Array.isArray(title?.rateiosPorObra)) {
+    safe.rateiosPorObra = title.rateiosPorObra.map(entry => ({ obraId: entry?.obraId }));
+  }
+  return safe;
+};
+const GRANTED_THIRD_PARTY_OMITTED_FIELDS = new Set([
+  "cpf","cnpj","documento","cpfCnpj","pixKey","pix","chavePix","pixTipo",
+  "banco","agencia","conta","contaBancaria","phone","telefone","email","endereco","cep",
+]);
+const sanitizeGrantedThirdParty = item =>
+  Object.fromEntries(Object.entries(item || {}).filter(([field]) => !GRANTED_THIRD_PARTY_OMITTED_FIELDS.has(field)));
+const maskDocumentNumbers = value => typeof value === "string"
+  ? value
+      .replace(/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g, "***.***/****-**")
+      .replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, "***.***.***-**")
+  : value;
+const GRANTED_TX_OMITTED_FIELDS = new Set(["chavePix","cpf","cnpj","contraparteDocumento","documento"]);
+const sanitizeGrantedTransaction = tx => {
+  const safe = Object.fromEntries(Object.entries(tx || {}).filter(([field]) => !GRANTED_TX_OMITTED_FIELDS.has(field)));
+  if (typeof safe.descricao === "string") safe.descricao = maskDocumentNumbers(safe.descricao);
   return safe;
 };
 const sanitizeRescission = (rescission, role) => {
@@ -317,7 +335,19 @@ export const projectDataForUser = (payload = {}, user = {}) => {
       continue;
     }
     if(key==='titulosFolha'){
-      out.titulosFolha=user.role==='rh'?rhTitles:(value||[]).filter(rhTitleInScope);
+      const scoped=user.role==='rh'?rhTitles:(value||[]).filter(rhTitleInScope);
+      out.titulosFolha=['rh','financeiro'].includes(user.role)?scoped:scoped.map(sanitizeGrantedPayrollTitle);
+      continue;
+    }
+    if(key==='terceirizados'){
+      const nativeThirdParty=['rh','financeiro','engenheiro','engenheiro_auditor'].includes(user.role)
+        ||(user.role==='compras'&&podeAcessarAba(user,'terc'));
+      const scoped=filterByObra(value,allowedObras);
+      out.terceirizados=nativeThirdParty?scoped:scoped.map(sanitizeGrantedThirdParty);
+      continue;
+    }
+    if(key==='transacoes'&&!['financeiro','rh'].includes(user.role)){
+      out.transacoes=filterByObra(value,allowedObras).map(sanitizeGrantedTransaction);
       continue;
     }
     if(user.role==='rh'&&key==='pagamentosFolha'){out.pagamentosFolha=rhPayments;continue;}

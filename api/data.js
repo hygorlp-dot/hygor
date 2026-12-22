@@ -5,7 +5,7 @@ import { resolveOperatorProfile } from "../server/operator-profile.js";
 import {assertCompanyReady, COMPANIES, currentCompany, isolationEnabled, runWithCompany, withCompanyContext} from '../server/company-context.js';
 import {syncRentalCounterpartCosts} from '../server/rental-cost-bridge.js';
 import {applyD4ProfileRestrictions,d4ProfileAccess,D4_PROFILE_AUDIT} from '../server/d4-profile-admin.js';
-import {applyGrantedCommands,grantedCommandsAccess,GRANTED_COMMANDS_AUDIT} from '../server/granted-commands-admin.js';
+import {applyGrantedCommands,grantedCommandsAccess,GRANTED_COMMANDS_AUDIT,revokeGrantedCommandsOnProfileChange,recordGrantedCommandRevocations} from '../server/granted-commands-admin.js';
 import {applyBudgetComposition,previewBudgetComposition,retainBudgetCompositionHistory} from '../server/budget-composition-application.js';
 import {canManageD4Profiles} from '../src/domains/administracao/d4-action-restrictions.js';
 import {canManageGrantedCommands} from '../src/domains/administracao/granted-commands.js';
@@ -2465,6 +2465,12 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
             if(!erroMotorFinanceiro.ok)return {kind:"error",status:409,error:erroMotorFinanceiro.error,code:"FINANCIAL_ENGINE_ENFORCED"};
             const erroAutorizacao=authorizeSectionChanges(usuario,secoesFinanceiras,{before:current,after:value});
             if(erroAutorizacao)return {kind:"error",status:403,error:erroAutorizacao};
+            let grantedCommandRevocations=[];
+            if(chaves.includes("usuarios")){
+              const revoked=revokeGrantedCommandsOnProfileChange(current?.usuarios,value.usuarios);
+              value.usuarios=revoked.usuarios;
+              grantedCommandRevocations=revoked.revocations;
+            }
             // Valida o que será gravado (a mesclagem de três vias), não o eco
             // da tela: um registro que o cliente não tocou volta do banco
             // intacto, mesmo que a cópia dele no navegador tenha sido
@@ -2513,14 +2519,21 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
                 closedDreChanges:closedGuard.changes||[],
                       };
             }
+            if(grantedCommandRevocations.length){
+              await recordGrantedCommandRevocations(transaction,{
+                companyId:currentCompany(),aggregateId:KEY,actor:usuario,revocations:grantedCommandRevocations,
+              });
+            }
+            const auditSnapshots=compactAuditSnapshots(
+              Object.fromEntries(chaves.map(key=>[key,current?.[key]])),
+              Object.fromEntries(chaves.map(key=>[key,value?.[key]])),
+            );
             return {
               kind:"save",data:chaves.includes("composicoesEmpresa")
                 ?retainBudgetCompositionHistory(current,value,new Date().toISOString()):value,
               merged:!!houveConcorrencia,
-              ...compactAuditSnapshots(
-                Object.fromEntries(chaves.map(key=>[key,current?.[key]])),
-                Object.fromEntries(chaves.map(key=>[key,value?.[key]])),
-              ),
+              before:auditSnapshots.before,
+              after:grantedCommandRevocations.length?{...auditSnapshots.after,grantedCommandRevocations}:auditSnapshots.after,
             };
           },
         });
@@ -2570,6 +2583,12 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
       let valor=aplicar(atual);
       const erroAutorizacao=authorizeSectionChanges(usuario,secoesFinanceiras,{before:atual,after:valor});
       if(erroAutorizacao)return reply(403,{error:erroAutorizacao});
+      let grantedCommandRevocations=[];
+      if(chaves.includes("usuarios")){
+        const revoked=revokeGrantedCommandsOnProfileChange(atual?.usuarios,valor.usuarios);
+        valor={...valor,usuarios:revoked.usuarios};
+        grantedCommandRevocations=revoked.revocations;
+      }
       const erroExclusao=validateNoPhysicalDeletes(
         Object.fromEntries(chaves.map(key=>[key,atual?.[key]])),
         Object.fromEntries(chaves.map(key=>[key,valor[key]])),
@@ -2614,8 +2633,9 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
       let agora=new Date().toISOString();
       const salvarVersao=sincronizaFinanceiro?salvarFinanceiroComAuditoria:salvarComAuditoria;
       const saveAction=legacySaveAuditAction(action,sincronizaFinanceiro);
+      const saveAudit=compactAuditSnapshots(Object.fromEntries(chaves.map(key=>[key,atual?.[key]])),Object.fromEntries(chaves.map(key=>[key,valor?.[key]])));
       const gravacao=await salvarVersao({expectedUpdatedAt:updatedAt,value:valor,rowVersions,actor:usuario,action:saveAction,saveOperation,
-        ...compactAuditSnapshots(Object.fromEntries(chaves.map(key=>[key,atual?.[key]])),Object.fromEntries(chaves.map(key=>[key,valor?.[key]])))});
+        before:saveAudit.before,after:grantedCommandRevocations.length?{...saveAudit.after,grantedCommandRevocations}:saveAudit.after});
       if(gravacao.replayed)return await replaySave();
       let gravado=gravacao.applied?{updated_at:gravacao.updatedAt}:null;
 
@@ -2694,6 +2714,12 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
       let valor=aplicarBlob(atual);
       const erroAutorizacao=authorizeSectionChanges(usuario,secoesAlteradas,{before:atual,after:valor});
       if(erroAutorizacao)return reply(403,{error:erroAutorizacao});
+      let grantedCommandRevocations=[];
+      if(Object.hasOwn(secoesAlteradas,"usuarios")){
+        const revoked=revokeGrantedCommandsOnProfileChange(atual?.usuarios,valor.usuarios);
+        valor={...valor,usuarios:revoked.usuarios};
+        grantedCommandRevocations=revoked.revocations;
+      }
       const erroExclusao=validateNoPhysicalDeletes(atual,incomingPayload);
       if(erroExclusao)return reply(409,{error:erroExclusao});
       const erroGarantia=validateTechnicalRetentionPolicy(atual,incomingPayload);
@@ -2742,7 +2768,10 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
 
       const agora = new Date().toISOString();
       const beforeAudit=Object.fromEntries(Object.keys(secoesAlteradas).map(key=>[key,atual?.[key]]));
-      const afterAudit=Object.fromEntries(Object.keys(secoesAlteradas).map(key=>[key,valor?.[key]]));
+      const afterAudit={
+        ...Object.fromEntries(Object.keys(secoesAlteradas).map(key=>[key,valor?.[key]])),
+        ...(grantedCommandRevocations.length?{grantedCommandRevocations}:{}),
+      };
 
       // .select() devolve a linha COMO O BANCO A GUARDOU. Assim o carimbo que
       // mandamos de volta ao navegador é exatamente o que estará lá na próxima
