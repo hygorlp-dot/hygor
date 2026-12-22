@@ -70,7 +70,7 @@ export const parseOFX = (texto) => {
   const banco = tag(texto, "ORG") || tag(texto, "BANKID") || "";
   const conta = tag(texto, "ACCTID") || "";
   const blocos = texto.match(/<STMTTRN>[\s\S]*?<\/STMTTRN>/gi) || [];
-  const trans = blocos.map(b => {
+  const lidas = blocos.map(b => {
     const descricao = (tag(b, "MEMO") || tag(b, "NAME") || "").trim();
     const contraparteNome = tag(b, "NAME") || extrairContraparteDescricaoPix(descricao);
     return {
@@ -91,13 +91,15 @@ export const parseOFX = (texto) => {
         refnum: tag(b, "REFNUM"), memo: tag(b, "MEMO"), name: tag(b, "NAME"),
       },
     };
-  }).filter(t => t.data && !isNaN(t.valor) && t.valor !== 0);
+  });
+  const legivel = t => t.data && !isNaN(t.valor);
+  const trans = lidas.filter(t => legivel(t) && t.valor !== 0);
   // Saldo que o próprio banco declara. Com mais de uma conta no arquivo, não escolhe.
   const saldos = texto.match(/<LEDGERBAL>[\s\S]*?<\/LEDGERBAL>/gi) || [];
   const valorSaldo = saldos.length === 1 ? tag(saldos[0], "BALAMT").replace(",", ".") : "";
   const saldo = /^[+-]?\d+(\.\d{1,2})?$/.test(valorSaldo)
     ? { finalCents: Math.round(Number(valorSaldo) * 100), data: dataOFXParaISO(tag(saldos[0], "DTASOF")) } : null;
-  return { banco, conta, trans, saldo };
+  return { banco, conta, trans, saldo, ilegiveis: lidas.filter(t => !legivel(t)).length };
 };
 
 // Chave de deduplicação: FITID quando existe; senão, impressão digital da linha.

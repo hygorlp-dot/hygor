@@ -4,8 +4,6 @@
 .financial-preview th,.financial-preview td{padding:var(--arcd-space-2);text-align:left;border-bottom:var(--arcd-border-width) solid var(--arcd-border-default);vertical-align:top;min-width:110px;overflow-wrap:anywhere}
 .financial-preview th{font-weight:var(--arcd-font-weight-semibold);background:var(--arcd-surface-muted)}
 .financial-preview caption{text-align:left;padding:var(--arcd-space-2) 0;color:var(--arcd-text-secondary)}
-/* O diálogo abre fora de .arcd-main, onde a grade da faixa de indicadores é aplicada. */
-.financial-preview .mrc-kpi-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:var(--arcd-border-width);margin:0;border:var(--arcd-border-width) solid var(--arcd-border-default);border-radius:var(--arcd-box-radius);background:var(--arcd-border-default);overflow:hidden}
 .financial-preview__actions{display:flex;align-items:center;justify-content:flex-end;gap:var(--arcd-space-2);flex-wrap:wrap}
 .financial-preview>button{align-self:flex-start}
 .financial-preview input[type=checkbox]{width:20px;height:20px;accent-color:var(--arcd-action-primary)}

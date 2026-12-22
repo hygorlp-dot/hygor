@@ -766,12 +766,12 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
     setImportando(true);
     try {
       const nome = file.name.toLowerCase();
-      let banco = "", conta = "", brutas = [], ignored = [], balance = null, hash = "";
+      let banco = "", conta = "", brutas = [], ignored = [], balance = null, unreadable = 0, hash = "";
 
       if (nome.endsWith(".ofx") || nome.endsWith(".qfx")) {
         const txt = await file.text();
         const r = parseOFX(txt);
-        banco = r.banco; conta = r.conta; brutas = r.trans; balance = r.saldo;
+        banco = r.banco; conta = r.conta; brutas = r.trans; balance = r.saldo; unreadable = r.ilegiveis;
         hash = hashArquivo(txt);
       } else if (nome.endsWith(".csv")) {
         const statement = readStatementCsv(await file.arrayBuffer());
@@ -825,7 +825,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
       extrato.originalFile={size:file.size,dataUrl:'data:application/octet-stream;base64,'+original};
       movimentos.forEach(t => { t.extratoId = extrato.id; });
 
-      setImportPreview({statement:extrato,transactions:movimentos,invalid,ignored,balance});
+      setImportPreview({statement:extrato,transactions:movimentos,invalid,ignored,balance,unreadable});
     } catch (e) {
       showToast("Erro ao ler o extrato. Confirme o formato (.ofx, .csv ou .xlsx).", "error");
     } finally {

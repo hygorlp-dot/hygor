@@ -16,7 +16,7 @@ function StatementTotals({totals,balance,duplicates}) {
     ['Entradas menos saídas',totals.netCents,duplicates?`Inclui ${contar(duplicates,'duplicado','duplicados')}`:'Arquivo inteiro'],
     ...(Number.isFinite(balance?.finalCents)?[['Saldo final no arquivo',balance.finalCents,validBankDate(balance.data)?<>Em {bankDate(balance.data)}</>:'Último saldo do extrato']]:[]),
   ];
-  return <dl className="mrc-kpi-strip mrc-kpi-strip--summary" aria-label="Totais do arquivo">{items.map(([label,cents,detail])=>
+  return <dl className="mrc-kpi-strip mrc-kpi-strip--summary mrc-kpi-strip--dialog" aria-label="Totais do arquivo">{items.map(([label,cents,detail])=>
     <div className="mrc-kpi-strip__item" key={label}><dt className="mrc-kpi__label">{label}</dt><dd className="mrc-kpi__value">{money(cents/100)}</dd><dd className="mrc-kpi__detail">{detail}</dd></div>)}</dl>;
 }
 
@@ -43,8 +43,9 @@ export default function BankImportPreview({data,prepared,onCancel,onConfirm,pend
     onCancel={onCancel} onConfirm={onConfirm} confirmLabel={prepared.retryError?"Tentar novamente":`Importar ${contar(plan.imported,"novo movimento","novos movimentos")}`}>
     {prepared.retryError&&<Alert variant="warning"><AlertDescription>{prepared.retryError}</AlertDescription></Alert>}
     {!error&&<StatementTotals totals={statementTotals(prepared.transactions)} balance={balance} duplicates={plan.duplicates}/>}
-    {!error&&balance?.matches===false&&<Alert variant="warning"><AlertDescription>Os valores não acompanham a coluna de saldo do arquivo a partir da linha {balance.line}. Pode haver entrada e saída trocadas. Compare os totais com o extrato do banco antes de importar.</AlertDescription></Alert>}
-    {!error&&<p>{balance?.matches?`Os valores conferem com a coluna de saldo do arquivo${balance.complete?'':', exceto o movimento mais antigo, que não tem saldo anterior para comparar'}.`:'Compare as entradas e as saídas com o extrato do banco antes de importar.'}</p>}
+    {!error&&balance?.matches===false&&<Alert variant="warning"><AlertDescription>Os valores não acompanham a coluna de saldo do arquivo na linha {balance.line}. Pode haver entrada e saída trocadas, valor faltando ou movimentos fora de ordem no arquivo.</AlertDescription></Alert>}
+    {!error&&prepared.unreadable>0&&<Alert variant="warning"><AlertDescription>{contar(prepared.unreadable,'movimento do arquivo não pôde ser lido e não será importado','movimentos do arquivo não puderam ser lidos e não serão importados')}. Os totais não incluem o que ficou de fora.</AlertDescription></Alert>}
+    {!error&&<p>{balance?.matches&&`Os valores acompanham a coluna de saldo do arquivo${balance.complete?'':', exceto o movimento mais antigo, que não tem saldo anterior para comparar'}. `}Compare as entradas e as saídas com o extrato do banco antes de importar.</p>}
     {!error&&plan.similar>0&&<Alert variant="warning"><AlertDescription>{contar(plan.similar,"movimento tem","movimentos têm")} a mesma data e o mesmo valor de outro já registrado. Se este período já foi importado em outro formato, cancele a prévia para não duplicar.</AlertDescription></Alert>}
     {!error&&<p>{contar(plan.imported,"novo","novos")} · {contar(plan.duplicates,"duplicado","duplicados")}. O servidor verifica duplicidades e pode conciliar correspondências exatas. Confira o resultado. Movimentos utilizados ficam protegidos contra reversão da importação.</p>}
   </FinancialPreview>;

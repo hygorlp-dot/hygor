@@ -59,12 +59,12 @@ it("mostra os totais do arquivo e confirma a coluna de saldo", async () => {
   const totals = [...document.querySelectorAll('[aria-label="Totais do arquivo"] > div')].map(item => item.textContent.replace(/\s/g, " "));
   expect(totals).toEqual(["EntradasR$ 1.500,001 movimento", "Saídas-R$ 200,501 movimento", "Entradas menos saídasR$ 1.299,50Arquivo inteiro",
     "Saldo final no arquivoR$ 1.399,50Último saldo do extrato"]);
-  expect(previewText()).toContain("conferem com a coluna de saldo do arquivo, exceto o movimento mais antigo");
+  expect(previewText()).toContain("acompanham a coluna de saldo do arquivo, exceto o movimento mais antigo");
 });
 
 it("avisa quando o valor não acompanha o saldo", async () => {
   await importWorkbook([["Data", "Histórico", "Valor", "Saldo"], ["10/12/2026", "Entrada", 1500, 1600], ["11/12/2026", "Saída sem sinal", 200, 1400]]);
-  expect(previewText()).toContain("a partir da linha 3");
+  expect(previewText()).toContain("na linha 3");
   expect(previewText()).not.toContain("Saldo final no arquivo");
 });
 

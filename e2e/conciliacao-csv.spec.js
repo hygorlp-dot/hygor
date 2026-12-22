@@ -47,7 +47,7 @@ for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440
   const totals=preview.getByLabel('Totais do arquivo');
   await expect(totals).toContainText('-R$ 1.234,56');
   await expect(totals).toContainText('R$ 2.765,44');
-  await expect(preview).toContainText('conferem com a coluna de saldo do arquivo');
+  await expect(preview).toContainText('acompanham a coluna de saldo do arquivo');
   await page.evaluate(()=>Promise.all(document.getAnimations().filter(item=>Number.isFinite(item.effect?.getComputedTiming().endTime)).map(item=>item.finished.catch(()=>{}))));
   await page.screenshot({path:info.outputPath('previa-csv.png')});
   expect((await new AxeBuilder({page}).include('.financial-preview').analyze()).violations).toEqual([]);

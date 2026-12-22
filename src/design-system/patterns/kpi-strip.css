@@ -32,6 +32,18 @@
 
   [data-theme] .arcd-main .mrc-kpi__action:focus-visible { outline-offset: -2px; }
 
+  /* Diálogos abrem fora de .arcd-main, onde a grade da faixa é aplicada. */
+  .mrc-kpi-strip--dialog {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+    gap: 1px;
+    margin: 0;
+    border: var(--arcd-border-width) solid var(--arcd-border-default);
+    border-radius: var(--arcd-box-radius);
+    background: var(--arcd-border-default);
+    overflow: hidden;
+  }
+
   .mrc-kpi__label,
   .mrc-kpi__detail {
     display: block;

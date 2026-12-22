@@ -44,4 +44,31 @@ it('lê o saldo informado no OFX',()=>{
  expect(parseOFX(ledger('')).saldo).toBeNull();
  expect(parseOFX(ledger('1.00')+ledger('2.00')).saldo).toBeNull();
  expect(parseOFX('').saldo).toBeNull();
+ const movement=amount=>`<STMTTRN><DTPOSTED>20261210<TRNAMT>${amount}<MEMO>A</STMTTRN>`;
+ expect(parseOFX(movement('5.00')+movement('-1.234,56')+movement('0'))).toMatchObject({ilegiveis:1,trans:[{valor:5}]});
+});
+
+it('usa a data para não confirmar saída lida como entrada',()=>{
+ expect(read('01/12/2026;Tarifa;100,00;900,00','02/12/2026;Tarifa;100,00;800,00')).toEqual({matches:false,line:3});
+ expect(read('02/12/2026;Pago;30,00;80,00','01/12/2026;A;10,00;110,00')).toEqual({matches:false,line:2});
+ expect(read('01/12/2026;Tarifa;100,00;900,00','01/12/2026;Tarifa;100,00;800,00')).toBeNull();
+});
+
+it('mostra o saldo da data mais nova, mesmo fora de ordem no dia',()=>{
+ expect(read('02/12/2026;A;100,00;100,00','01/12/2026;B;-100,00;0,00')).toMatchObject({matches:true,finalCents:10000});
+ expect(read('01/12/2026;A;-10,00;90,00','02/12/2026;B;-20,00;100,00','02/12/2026;C;30,00;120,00')).toMatchObject({matches:true,finalCents:10000});
+});
+
+it('não confirma conta devedora sem sinal no arquivo',()=>{
+ expect(read('01/12/2026;Tarifa;100,00;300,00','02/12/2026;Tarifa;50,00;350,00','03/12/2026;Tarifa;10,00;360,00')).toBeNull();
+ expect(readStatementSheet([['Data','Histórico','Valor','Saldo','D/C'],['01/12/2026','Pix recebido',100,300,'D'],
+  ['02/12/2026','Pix recebido',50,250,'D'],['03/12/2026','Pix recebido',10,240,'D']]).balance).toBeNull();
+});
+
+it('não estranha saldo do dia repetido e escolhe a abertura mais antiga da conta',()=>{
+ expect(read('01/12/2026;A;-10,00;70,00','01/12/2026;B;-20,00;70,00','02/12/2026;C;5,00;75,00')).toBeNull();
+ expect(read('02/12/2026;B;5,00;95,00','02/12/2026;SALDO ANTERIOR;;90,00','01/12/2026;A;-10,00;90,00','01/12/2026;SALDO ANTERIOR;;100,00'))
+  .toEqual({matches:true,finalCents:9500,complete:true});
+ expect(read('01/12/2026;SALDO INICIAL APLICACAO;;999,00','01/12/2026;SALDO ANTERIOR;;100,00','01/12/2026;A;-10,00;90,00'))
+  .toEqual({matches:true,finalCents:9000,complete:true});
 });
