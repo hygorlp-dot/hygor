@@ -1,5 +1,7 @@
 import {expect,it} from 'vitest';
-import {readStatementRows} from './statement-xlsx.js';
+import {readStatementSheet} from './statement-xlsx.js';
+
+const readStatementRows = rows => readStatementSheet(rows).rows;
 
 const header = ['Data','Histórico','Valor'];
 const amount = value => readStatementRows([header,['10/12/2026','Teste',value]])[0].valor;
@@ -9,10 +11,10 @@ it.each([
   ['1.234,56',1234.56], ['-1.234,56',-1234.56], ['(1.234,56)',-1234.56], ['R$ 1.234,56',1234.56],
   ['1234.56',1234.56], ['-1234.5',-1234.5], ['1,234.56',1234.56], ['(1,234.56)',-1234.56],
   ['1.234,56 D',-1234.56], ['1.234,56 C',1234.56], ['R$ (1.234,56)',-1234.56], ['\u22121.234,56',-1234.56], ['1.234,56-',-1234.56],
-  ['1.234',1234], ['1.234.567',1234567], ['1500',1500], ['',0],
+  ['1.234',1234], ['1.234.567',1234567], ['1500',1500],
 ])('lê o valor %j como %d',(value,expected)=>expect(amount(value)).toBe(expected));
 
-it.each(['1,234','abc','-.50','1.23.4'])('não adivinha o valor %j',value=>expect(amount(value)).toBeNaN());
+it.each(['','-','1,234','abc','-.50','1.23.4'])('não adivinha o valor %j',value=>expect(amount(value)).toBeNaN());
 
 it('usa a data gravada na célula, em qualquer fuso',()=>{
   const read = value => readStatementRows([header,[value,'Teste',1]])[0].data;
@@ -29,7 +31,16 @@ it('subtrai o débito do crédito, pula linhas vazias e informa a linha do arqui
   ]);
 });
 
-it('recusa planilha sem as colunas do extrato',()=>expect(readStatementRows([['Nome','Total'],['A',1]])).toBeNull());
+it('recusa planilha sem as colunas do extrato',()=>{
+  expect(readStatementSheet([['Nome','Total'],['A',1]])).toMatchObject({ok:false,reason:expect.stringContaining('colunas')});
+});
+
+it('separa linhas de saldo e trata o traço como célula vazia',()=>{
+  const result = readStatementSheet([['Data','Histórico','Crédito','Débito'],
+    ['10/12/2026','SALDO ANTERIOR',5000,''],['10/12/2026','Entrada',10.5,'-'],['10/12/2026','Saída','-',20.25]]);
+  expect(result.rows.map(row => row.valor)).toEqual([10.5,-20.25]);
+  expect(result.ignored).toMatchObject([{descricao:'SALDO ANTERIOR',linha:2}]);
+});
 
 it('não usa a coluna de data como descrição nem como valor',()=>{
   expect(readStatementRows([['Data Lançamento','Data Valor','Histórico','Valor'],

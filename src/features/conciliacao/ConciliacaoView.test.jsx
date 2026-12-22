@@ -1,9 +1,10 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { applyBankTransactionCommand, BANK_TRANSACTION_COMMAND } from "../../domains/conciliacao/transaction-commands.js";
 
 const mocks = vi.hoisted(() => ({
-  command: vi.fn(), candidates: vi.fn(), point: vi.fn(), index: vi.fn(),
+  command: vi.fn(), bank: vi.fn(), candidates: vi.fn(), point: vi.fn(), index: vi.fn(),
 }));
 vi.mock("../../api", () => ({ executarComandoConciliacao: mocks.command }));
 vi.mock("../../hooks/useBreakpoint", () => ({ useBreakpoint: () => ({ formGrid: () => "1fr 1fr" }) }));
@@ -27,7 +28,7 @@ vi.mock("../../legacy/ui.jsx", async () => {
     Inp: ({ label, value, onChange, type = "text", disabled, placeholder }) => <label>{label}<input type={type} value={value} disabled={disabled} placeholder={placeholder} onChange={event => onChange?.(event.target.value)}/></label>,
     Sel: ({ label, value, onChange, options, description }) => <label>{label}<select value={value} onChange={event => onChange(event.target.value)}>{options.map(option => <option key={option.v} value={option.v}>{option.l}</option>)}</select>{description && <span>{description}</span>}</label>,
     Modal: ({ title, children }) => <section role="dialog" aria-label={title}><h2>{title}</h2>{children}</section>,
-    PageHero: ({ title }) => <h1>{title}</h1>,
+    PageHero: ({ title, actions }) => <><h1>{title}</h1>{actions}</>,
     TabRow: ({ tabs, onChange }) => <nav>{tabs.map(([id, label]) => <button key={id} onClick={() => onChange(id)}>{label}</button>)}</nav>,
     XLSX: {}, carregarXLSX: vi.fn(), fmt: value => `R$ ${Number(value).toFixed(2)}`, fmtDate: value => value,
     today: () => "2026-10-28", uid: () => "new-id", semAcentoConc: calculations.semAcento,
@@ -54,7 +55,7 @@ const transaction = (overrides = {}) => ({ id: "bank", valor: -300, data: "2026-
 const candidate = (overrides = {}) => ({ tipo: "outrasDesp", entidadeId: "expense", titulo: "Conta já cadastrada", contraparte: "Fornecedor", categoria: "energia", score: 80, motivos: [], bloqueios: [], alertas: [], saldoCentavos: 30000, podeVincular: true, ...overrides });
 const mount = (data, role = "admin", workflow = null) => {
   if (!root) { container = document.createElement("div"); document.body.append(container); root = createRoot(container); }
-  const screen=<Conciliacao data={data} update={update} showToast={toast} currentUser={{ id: "operator", role }}/>;
+  const screen=<Conciliacao data={data} update={update} dispatchCommand={mocks.bank} showToast={toast} currentUser={{ id: "operator", role }}/>;
   act(() => root.render(workflow?<WorkflowContext.Provider value={workflow}>{screen}</WorkflowContext.Provider>:screen));
 };
 const button = (text, scope = container) => [...scope.querySelectorAll("button")].find(item => item.textContent.trim() === text);
@@ -74,6 +75,7 @@ const chooseCategory = (input, query, optionText) => {
 };
 beforeEach(() => {
   mocks.command.mockReset().mockResolvedValue({ ok: true, data: {} });
+  mocks.bank.mockReset().mockResolvedValue({ ok: true, summary: { imported: 2, duplicates: 0 } });
   mocks.point.mockReset().mockReturnValue([]);
   mocks.index.mockReset().mockImplementation(data => ({ titles: data.titulosFolha }));
   mocks.candidates.mockReset().mockImplementation(tr => tr.candidates || []);
@@ -318,3 +320,67 @@ it("prioriza a ação do movimento e reúne consultas auxiliares sem gravar",()=
  expect(actions.children[1].textContent).toContain('Comparar e buscar');
  expect(mocks.command).not.toHaveBeenCalled();expect(update).not.toHaveBeenCalled();
 });
+
+const importFile=async(name,content)=>{
+ const input=container.querySelector('input[type="file"]');
+ Object.defineProperty(input,"files",{configurable:true,value:[new File([content],name)]});
+ await act(async()=>{input.dispatchEvent(new Event("change",{bubbles:true}));});
+};
+const importPreview=()=>vi.waitFor(async()=>{
+ await act(async()=>{});
+ const preview=document.querySelector(".financial-preview");
+ expect(preview).toBeTruthy();
+ return preview;
+},{timeout:15000});
+const csv="Data;Histórico;Valor\n01/12/2026;PIX fornecedor;-1.234,56\n02/12/2026;PIX cliente;2.000,00\n03/12/2026;Saldo do dia;765,44\n";
+
+it("importa CSV pela prévia, envia os valores conferidos e reconhece a reimportação do mesmo arquivo",async()=>{
+ mount(base());
+ await importFile("extrato.csv",csv);
+ let preview=await importPreview();
+ expect(preview.textContent).toContain("PIX fornecedor");
+ expect(preview.textContent).toContain("Linha de saldo ou total");
+ await act(async()=>button("Importar 2 novos movimentos",preview).click());
+ expect(mocks.bank).toHaveBeenCalledTimes(1);
+ const command=mocks.bank.mock.calls[0][0]();
+ expect(command.type).toBe(BANK_TRANSACTION_COMMAND.BANK_TRANSACTIONS_IMPORTED);
+ expect(command.payload.transactions.map(row=>[row.data,row.valor,row.direcao,row.metadadosImportacao.linha])).toEqual([
+  ["2026-12-01",-1234.56,"saida",2],["2026-12-02",2000,"entrada",3]]);
+
+ const stored=applyBankTransactionCommand(base(),{...command,actorId:"fin"});
+ expect(stored.ok).toBe(true);
+ mount(stored.data);
+ await importFile("renomeado.csv",csv);
+ preview=await vi.waitFor(async()=>{await act(async()=>{});const node=document.querySelector(".financial-preview");expect(node?.textContent).toContain("2 duplicados");return node;});
+ expect(button("Importar 0 novos movimentos",preview).disabled).toBe(true);
+});
+
+it("bloqueia o CSV com valor ilegível e mostra o texto do arquivo",async()=>{
+ mount(base());
+ await importFile("extrato.csv","Data;Histórico;Valor\n01/12/2026;PIX;1,234\n");
+ const preview=await importPreview();
+ expect(preview.textContent).toContain("1,234");
+ expect(preview.textContent).toContain("Inválida — corrija o arquivo");
+ expect(preview.textContent).not.toContain("NaN");
+});
+
+it("não oferece .xls antigo e explica como converter quando ele é escolhido",async()=>{
+ mount(base());
+ expect(container.querySelector('input[type="file"]').accept.split(",")).toEqual([".ofx",".qfx",".csv",".xlsx"]);
+ await importFile("extrato.xls",new Uint8Array([0xD0,0xCF,0x11,0xE0]));
+ await vi.waitFor(()=>expect(toast).toHaveBeenCalledWith(expect.stringMatching(/\.xls antigo.*\.csv/),"error"));
+ expect(document.querySelector(".financial-preview")).toBeNull();
+});
+
+it("continua lendo XLSX, inclusive quando o arquivo vem com a extensão .xls",async()=>{
+ const {workbookFromTables}=await import("../../lib/spreadsheet.js");
+ const bytes=await workbookFromTables([{nome:"Extrato",colunas:[{titulo:"Data"},{titulo:"Histórico"},{titulo:"Valor"}],linhas:[["01/12/2026","PIX planilha","-1.234,56"]]}]).xlsx.writeBuffer();
+ for(const name of ["extrato.xlsx","extrato.xls"]){
+  if(root)act(()=>root.unmount());container?.remove();root=null;
+  mount(base());
+  await importFile(name,bytes);
+  const preview=await importPreview();
+  expect(preview.textContent).toContain("PIX planilha");
+  expect(preview.textContent).toContain("1.234,56");
+ }
+},60000);

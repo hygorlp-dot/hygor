@@ -9,6 +9,16 @@ it('prévia usa a deduplicação do comando, sem alterar os dados',()=>{
  expect(plan.error).toBe('');expect(plan.imported).toBe(1);expect(plan.duplicates).toBe(2);
  expect(data.transacoes).toHaveLength(1);
 });
+it('avisa quando o mesmo período já entrou em outro formato, sem bloquear movimentos distintos',()=>{
+ const stored={...transaction,id:'ofx',fitid:'F1',chave:'fit:F1',contaBancariaId:'a'};
+ const csv={...transaction,descricao:'Outro texto',chave:'h:csv',contaBancariaId:'a'};
+ const plan=(row,saved=stored)=>previewBankImport({transacoes:[saved]},{statement:{...prepared.statement,contaBancariaId:row.contaBancariaId},transactions:[row]});
+ expect(plan(csv)).toMatchObject({error:'',imported:1,similar:1});
+ expect(plan({...csv,contaBancariaId:'b'}).similar).toBe(0);
+ expect(plan({...csv,valor:-100.01}).similar).toBe(0);
+ expect(plan({...stored,id:'n',fitid:'F2',chave:'fit:F2'}).similar).toBe(0);
+ expect(plan(csv,{...stored,status:'cancelado'}).similar).toBe(0);
+});
 it('linha inválida bloqueia o lote e identifica datas impossíveis',()=>{
  expect(validBankDate('2026-02-31')).toBe(false);expect(validBankDate('2028-02-29')).toBe(true);
  expect(previewBankImport({}, {...prepared,invalid:[{linha:5}]}).error).toMatch(/1 linha/);

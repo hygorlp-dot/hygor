@@ -14,12 +14,13 @@ export default function BankImportPreview({data,prepared,onCancel,onConfirm,pend
   const account=(data.contasBancarias||[]).find(item=>item.id===prepared.statement.contaBancariaId);
   const error=prepared.error||plan.error;
   const rows=[
-    ...plan.rows.map(({transaction,line,duplicate})=>({
+    ...plan.rows.map(({transaction,line,duplicate,similar})=>({
       id:transaction.id,
       cells:[line,bankDate(transaction.data),transaction.descricao,money(transaction.valor),
-        error?'Importação bloqueada':duplicate?'Já existente ou repetida no arquivo — será ignorada':'Novo movimento bancário'],
+        error?'Importação bloqueada':duplicate?'Já existente ou repetida no arquivo — será ignorada':similar?'Novo — já existe movimento com a mesma data e valor':'Novo movimento bancário'],
     })),
-    ...(prepared.invalid||[]).map((row,index)=>({id:`invalid-${index}`,cells:[row.linha||index+1,bankDate(row.data),row.descricao||'Sem descrição',String(row.valor),'Inválida — corrija o arquivo']})),
+    ...(prepared.invalid||[]).map((row,index)=>({id:`invalid-${index}`,cells:[row.linha||index+1,bankDate(row.data),row.descricao||'Sem descrição',row.valorOriginal??String(row.valor),'Inválida — corrija o arquivo']})),
+    ...(prepared.ignored||[]).map(row=>({id:`ignored-${row.linha}`,cells:[row.linha,validBankDate(row.data)?bankDate(row.data):'Sem data',row.descricao||'Sem descrição',row.valorOriginal,'Linha de saldo ou total — não será importada']})),
   ];
   const {arquivo,dataInicio,dataFim}=prepared.statement;
   const period=validBankDate(dataInicio)&&validBankDate(dataFim)
@@ -29,6 +30,7 @@ export default function BankImportPreview({data,prepared,onCancel,onConfirm,pend
     columns={['Linha','Data','Descrição','Valor','Resultado']} rows={rows} error={error} pending={pending} disabled={!plan.imported&&!prepared.retryError}
     onCancel={onCancel} onConfirm={onConfirm} confirmLabel={prepared.retryError?"Tentar novamente":`Importar ${contar(plan.imported,"novo movimento","novos movimentos")}`}>
     {prepared.retryError&&<Alert variant="warning"><AlertDescription>{prepared.retryError}</AlertDescription></Alert>}
+    {!error&&plan.similar>0&&<Alert variant="warning"><AlertDescription>{contar(plan.similar,"movimento tem","movimentos têm")} a mesma data e o mesmo valor de outro já registrado. Se este período já foi importado em outro formato, cancele a prévia para não duplicar.</AlertDescription></Alert>}
     {!error&&<p>{contar(plan.imported,"novo","novos")} · {contar(plan.duplicates,"duplicado","duplicados")}. O servidor verifica duplicidades e pode conciliar correspondências exatas. Confira o resultado. Movimentos utilizados ficam protegidos contra reversão da importação.</p>}
   </FinancialPreview>;
 }

@@ -11,7 +11,8 @@ import {Dialog} from '../../design-system/primitives/Dialog.jsx';
 import {Checkbox} from '../../design-system/primitives/Checkbox.jsx';
 import {Badge as SemanticBadge} from '../../design-system/primitives/Badge.jsx';
 import BankImportPreview from "../financeiro/BankImportPreview.jsx";
-import {readStatementRows} from "../../domains/conciliacao/statement-xlsx.js";
+import {readStatementSheet} from "../../domains/conciliacao/statement-xlsx.js";
+import {readStatementCsv} from "../../domains/conciliacao/statement-csv.js";
 import {activeCompany} from "../../lib/company-scope.js";
 import {useHelpTopic} from "../help/HelpContext.jsx";
 import InterMrcStatement from "./InterMrcStatement.jsx";
@@ -765,22 +766,32 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
     setImportando(true);
     try {
       const nome = file.name.toLowerCase();
-      let banco = "", conta = "", brutas = [], hash = "";
+      let banco = "", conta = "", brutas = [], ignored = [], hash = "";
 
       if (nome.endsWith(".ofx") || nome.endsWith(".qfx")) {
         const txt = await file.text();
         const r = parseOFX(txt);
         banco = r.banco; conta = r.conta; brutas = r.trans;
         hash = hashArquivo(txt);
+      } else if (nome.endsWith(".csv")) {
+        const statement = readStatementCsv(await file.arrayBuffer());
+        if (!statement.ok) { showToast(statement.reason, "error"); return; }
+        banco = file.name; brutas = statement.rows; ignored = statement.ignored;
+        hash = hashArquivo(statement.text);
+      } else if (nome.endsWith(".xls") && await file.slice(0,2).text() !== "PK") {
+        // O .xls antigo é binário e o leitor só abre XLSX. Um XLSX salvo com a
+        // extensão .xls começa com "PK" e segue para o leitor de planilhas.
+        showToast("O formato .xls antigo não é lido. Abra no Excel e salve como .csv, ou exporte o OFX do banco.", "error");
+        return;
       } else {
-        // CSV / XLSX: detecta as colunas de data, descrição e valor
+        // XLSX: detecta as colunas de data, descrição e valor
         await carregarXLSX();
         const buf = await file.arrayBuffer();
         const wb  = await XLSX.read(buf, { type:"array", cellDates:false });
         // raw mantém número e data como estão na célula; em texto, perderiam centavos e dia.
-        const statementRows = readStatementRows(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header:1, defval:"", raw:true }));
-        if (!statementRows) { showToast("Não reconheci as colunas. Use o OFX do seu banco.", "error"); return; }
-        brutas = statementRows;
+        const statement = readStatementSheet(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header:1, defval:"", raw:true }));
+        if (!statement.ok) { showToast(statement.reason, "error"); return; }
+        brutas = statement.rows; ignored = statement.ignored;
         banco = file.name;
         hash = hashArquivo(`${file.name}|${file.size}|${file.lastModified}`);
       }
@@ -814,7 +825,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
       extrato.originalFile={size:file.size,dataUrl:'data:application/octet-stream;base64,'+original};
       movimentos.forEach(t => { t.extratoId = extrato.id; });
 
-      setImportPreview({statement:extrato,transactions:movimentos,invalid});
+      setImportPreview({statement:extrato,transactions:movimentos,invalid,ignored});
     } catch (e) {
       showToast("Erro ao ler o extrato. Confirme o formato (.ofx, .csv ou .xlsx).", "error");
     } finally {
@@ -1213,7 +1224,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
           </Button>}
           {interAvailable&&<Button variant="outline" disabled={conciliando||interSyncing} onClick={()=>{setAutomacaoAtiva(false);setInterOpen(true);}}>Consultar Inter</Button>}
           {!interAvailable&&podeOperarConc&&!currentUser?.obraId&&<Button variant="outline" disabled={reviewLocked||importando} onClick={()=>setInterStatementOpen(true)}>Consultar Banco Inter</Button>}
-          <input ref={importFileRef} type="file" accept=".ofx,.qfx,.csv,.xlsx,.xls" onChange={e=>{const file=e.target.files?.[0];e.target.value="";importar(file);}} hidden/>
+          <input ref={importFileRef} type="file" accept=".ofx,.qfx,.csv,.xlsx" onChange={e=>{const file=e.target.files?.[0];e.target.value="";importar(file);}} hidden/>
           <Button variant={interAvailable?"outline":undefined} disabled={importando||interSyncing} onClick={()=>importFileRef.current?.click()}>
             <Ic n="download" s={12} color="currentColor"/>{importando?"Lendo extrato...":"Importar extrato"}
           </Button>
