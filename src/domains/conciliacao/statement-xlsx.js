@@ -5,7 +5,8 @@ import {interpretStatement,statementColumns} from './statement-csv.js';
 function cellText(value) {
   if (value instanceof Date) return Number.isFinite(value.getTime()) ? value.toISOString().slice(0,10) : '';
   if (typeof value === 'number' && !Number.isInteger(value)) return value.toFixed(2);
-  return String(value ?? '').trim();
+  // Fórmula sem resultado salvo chega como objeto: vale como célula vazia.
+  return typeof value === 'object' ? '' : String(value ?? '').trim();
 }
 
 /** Lê o extrato das linhas brutas da planilha (números e datas como estão na célula), com as mesmas regras do CSV. */

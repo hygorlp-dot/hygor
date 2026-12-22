@@ -4,16 +4,21 @@ import {validBankDate} from './import-preview.js';
 const plain=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase();
 // Cabeçalho sem "(R$)", espaços e pontuação: "Débito / Crédito (R$)" vira DEBITOCREDITO.
 const headerKey=name=>name.replace(/\(.*?\)|R\$|[^A-Z]/g,'');
-const CREDIT_DEBIT=/DEB(ITO)?CRED(ITO)?|CRED(ITO)?DEB(ITO)?/;
-const BALANCE=/^(SALDO( (ANTERIOR|INICIAL|FINAL|PARCIAL|DO DIA|TOTAL|DISPONIVEL|BLOQUEADO|APLIC|EM (CONTA|\d)).*)?|S A L D O)$/;
+const CREDIT_DEBIT=/DEB(ITO)?S?CRED(ITO)?|CRED(ITO)?S?DEB(ITO)?/;
+// Uma só coluna para os dois lados: "Crédito/Débito", "Entradas/Saídas", "D/C".
+const bothSides=(name,key)=>CREDIT_DEBIT.test(key)||(/CREDITO|ENTRADA/.test(name)&&/DEBITO|SAIDA/.test(name));
+const BALANCE_WORDS=new Set(`SALDO SDO S A L D O ANTERIOR INICIAL FINAL PARCIAL TOTAL ATUAL DISPONIVEL DISP BLOQUEADO BLOQ LIBERADO
+ APLIC APLICACAO APLICACOES APLICADO APL AUT AUTOMATICA AUTOMATICAS AUTOM MAIS INVEST INVESTIMENTO INVESTIMENTOS FACIL CONTA CTA CORRENTE CC
+ POUPANCA DIA MES DATA DO DA DE EM E ATE`.split(/\s+/));
+const PERIOD_TOTAL=/^TOTAL (DO (DIA|MES|PERIODO)|(DE |DAS |DOS )?(ENTRADAS|SAIDAS|CREDITOS|DEBITOS))$/;
 const UNDATED_TOTAL=/^(SALDO|S A L D O|TOTAL)\b/;
 
 export function statementColumns(fields){
  const names=fields.map(plain),keys=names.map(headerKey);
  const isDate=index=>names[index].includes('DATA')||/\bDT/.test(names[index]);
- const isSide=index=>/CREDITO|DEBITO|ENTRADA|SAIDA/.test(names[index])||CREDIT_DEBIT.test(keys[index]);
+ const isSide=index=>/CREDITO|DEBITO|ENTRADA|SAIDA/.test(names[index])||bothSides(names[index],keys[index]);
  const isKind=index=>names[index].startsWith('TIPO');
- const isDirection=index=>/^(DC|CD|NATUREZA.*)$/.test(keys[index])||CREDIT_DEBIT.test(keys[index]);
+ const isDirection=index=>/^(DC|CD|ES|SINAL|NATUREZA.*)$/.test(keys[index])||bothSides(names[index],keys[index]);
  const all=test=>names.flatMap((_,index)=>!isDate(index)&&!names[index].includes('SALDO')&&test(index)?[index]:[]);
  const amounts=all(index=>/VALOR|MONTANTE/.test(names[index])&&!isSide(index)&&!isKind(index));
  const side=pattern=>all(index=>pattern.test(names[index])&&!isDirection(index)&&!isKind(index))[0]??-1;
@@ -28,7 +33,7 @@ export function statementColumns(fields){
   width:names.length,
  };
  // Uma só coluna "Crédito/Débito", sem outra de valor, traz o próprio valor com sinal.
- if(columns.amount<0&&!amounts.length&&columns.credit<0&&columns.debit<0&&columns.direction>=0&&CREDIT_DEBIT.test(keys[columns.direction])){
+ if(columns.amount<0&&!amounts.length&&columns.credit<0&&columns.debit<0&&columns.direction>=0&&bothSides(names[columns.direction],keys[columns.direction])){
   columns.amount=columns.direction;columns.direction=-1;
  }
  return columns.date>=0&&columns.descriptions.length&&(columns.amount>=0||columns.credit>=0||columns.debit>=0)
@@ -59,8 +64,31 @@ function statementAmount(text){
 
 function amountSide(text){
  const value=plain(text),word=value.replace(/[^A-Z]/g,'');
- if(/^(D|DEB|DEBITOS?|SAIDAS?)$/.test(word)||value==='-')return 'D';
- return /^(C|CRED|CREDITOS?|ENTRADAS?)$/.test(word)||value==='+'?'C':'';
+ if(/^(D|DEB|DEBITOS?|S|SAIDAS?)$/.test(word)||value==='-')return 'D';
+ return /^(C|CRED|CREDITOS?|E|ENTRADAS?)$/.test(word)||value==='+'?'C':'';
+}
+
+// O banco pode dar qualquer nome à coluna D/C ("Inf.", "Operação" ou nenhum). Se todas as
+// células preenchidas dizem débito ou crédito, é ela que define o sinal.
+function withDirection(columns,records){
+ if(columns.amount<0||columns.direction>=0)return columns;
+ const known=new Set([columns.date,columns.amount,...columns.descriptions]);
+ const width=records.reduce((max,record)=>Math.max(max,record.fields.length),0);
+ for(let index=0;index<width;index++){
+  if(known.has(index))continue;
+  const values=records.map(({fields})=>plain(fields[index])).filter(Boolean);
+  if(values.length&&values.every(value=>/[A-Z]{3}|^[^A-Z]*[CD][^A-Z]*$/.test(value)&&amountSide(value)))return {...columns,direction:index};
+ }
+ return columns;
+}
+
+// Saldo e total não são movimentos. "Saldo" seguido de outra palavra (SALDO NF 12) pode
+// ser um pagamento: a linha fica inválida para alguém conferir.
+function balanceLabel(text){
+ const label=plain(text);
+ if(PERIOD_TOTAL.test(label))return 'balance';
+ if(!/^(SALDO|SDO|S A L D O)\b/.test(label))return '';
+ return label.split(/[^A-Z0-9]+/).every(word=>!word||/^\d+$/.test(word)||BALANCE_WORDS.has(word))?'balance':'unknown';
 }
 
 function rowAmount(columns,cell){
@@ -72,8 +100,9 @@ function rowAmount(columns,cell){
  const amount=statementAmount(cell(columns.amount))??NaN;
  const side=amountSide(cell(columns.direction>=0?columns.direction:columns.kind));
  if(side==='D')return -Math.abs(amount);
- // Coluna D/C com texto desconhecido e valor sem sinal: não dá para saber se é saída.
- return columns.direction>=0&&!side&&amount>0?NaN:amount;
+ // Coluna D/C com texto desconhecido, ou tipo que indica saída, e valor sem sinal: não dá para saber se é saída.
+ if(!side&&amount>0&&(columns.direction>=0||/^(DEBITO|SAIDA|(PIX|TED|DOC|TRANSFERENCIA) ENVIAD)/.test(plain(cell(columns.kind)))))return NaN;
+ return amount;
 }
 
 // Sinais de que o separador ou uma aspa aberta partiu o registro: célula além do
@@ -101,8 +130,8 @@ function statementTable(text){
 }
 
 /** Transforma as linhas abaixo do cabeçalho em movimentos. `ignored` reúne linhas de saldo e total, que não são movimentos. */
-export function interpretStatement(columns,records){
- const rows=[],ignored=[];
+export function interpretStatement(header,records){
+ const columns=withDirection(header,records),rows=[],ignored=[];
  for(const {fields,line,broken} of records){
   const cell=index=>String(fields[index]??'').trim();
   const descricao=[...new Set(columns.descriptions.map(cell).filter(Boolean))].join(' - ');
@@ -111,8 +140,10 @@ export function interpretStatement(columns,records){
    valorOriginal:(columns.amount>=0?[columns.amount]:[columns.credit,columns.debit]).map(cell).filter(Boolean).join(' / '),
    fitid:'',linha:line,
   };
+  const label=balanceLabel(columns.descriptions.map(cell).find(Boolean));
+  if(label==='unknown')row.valor=NaN;
   const first=plain(fields.find(value=>value.trim()));
-  if(BALANCE.test(plain(columns.descriptions.map(cell).find(Boolean)))||(!validBankDate(row.data)&&UNDATED_TOTAL.test(first)))ignored.push(row);
+  if(label==='balance'||(!validBankDate(row.data)&&UNDATED_TOTAL.test(first)))ignored.push(row);
   else rows.push(row);
  }
  return {rows,ignored};
