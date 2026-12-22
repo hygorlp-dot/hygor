@@ -76,7 +76,7 @@ export const parseOFX = (texto) => {
     return {
       data: dataOFXParaISO(tag(b, "DTPOSTED")),
       descricao, descricaoOriginal: descricao,
-      valor: Number(String(tag(b, "TRNAMT")).replace(",", ".")),
+      valor: Number(tag(b, "TRNAMT").replace(",", ".") || NaN),
       fitid: tag(b, "FITID"),
       endToEndId: tag(b, "ENDTOENDID") || tag(b, "E2EID"),
       // REFNUM is an OFX reference, not a Pix TXID. Keep it

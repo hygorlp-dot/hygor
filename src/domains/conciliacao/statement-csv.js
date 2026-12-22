@@ -68,13 +68,15 @@ function amountSide(text){
  return /^(C|CRED|CREDITOS?|E|ENTRADAS?)$/.test(word)||value==='+'?'C':'';
 }
 
+const ownSign=text=>/[-+(\u2212]|[CD]$/.test(plain(text));
+
 // O banco pode dar qualquer nome à coluna D/C ("Inf.", "Operação" ou nenhum). O conteúdo só
 // vale como indício se nenhum valor do arquivo traz sinal próprio. Com os dois lados presentes,
 // a coluna define o sinal; só com débito, pode ser outra coisa (cartão, categoria): fica em dúvida.
 function withDirection(columns,movements){
  if(columns.amount<0||columns.direction>=0)return columns;
  const text=(fields,index)=>plain(fields[index]);
- if(movements.some(({fields})=>/[-+(\u2212]|[CD]$/.test(text(fields,columns.amount))))return columns;
+ if(movements.some(({fields})=>ownSign(fields[columns.amount])))return columns;
  const width=movements.reduce((max,{fields})=>Math.max(max,fields.length),0);
  let doubt=-1;
  for(let index=0;index<width;index++){
@@ -161,9 +163,10 @@ function checkRunningBalance(rows,opening,signed){
 }
 
 // Saldo de abertura mais antigo da conta. Valores diferentes na mesma data não dizem qual vale.
-function openingBalance(ignored){
+function openingBalance(ignored,rows){
+ const start=rows.map(row=>row.data).sort()[0];
  const found=ignored.filter(row=>/ANTERIOR|INICIAL/.test(plain(row.descricao))&&!/APL|INVEST|POUP|BLOQ/.test(plain(row.descricao)))
-  .map(row=>({data:row.data,balance:cents(row.saldo??row.valor)})).filter(row=>Number.isFinite(row.balance)).sort(byDate);
+  .map(row=>({data:row.data,balance:cents(row.saldo??row.valor)})).filter(row=>Number.isFinite(row.balance)&&row.data<=start).sort(byDate);
  const oldest=found.filter(row=>row.data===found[0].data);
  return new Set(oldest.map(row=>row.balance)).size===1?oldest[0].balance:null;
 }
@@ -191,8 +194,8 @@ export function interpretStatement(header,records){
   if(kind==='balance')ignored.push(row);
   else rows.push(row);
  }
- const signed=rows.some(row=>row.saldo<0)||(columns.direction<0&&(columns.amount<0||rows.some(row=>row.valor<0)));
- return {rows,ignored,balance:checkRunningBalance(rows,openingBalance(ignored),signed)};
+ const signed=rows.some(row=>row.saldo<0)||(columns.amount<0?columns.credit>=0&&columns.debit>=0:rows.some(row=>ownSign(row.valorOriginal)));
+ return {rows,ignored,balance:checkRunningBalance(rows,openingBalance(ignored,rows),signed)};
 }
 
 /** Lê o extrato em CSV. */

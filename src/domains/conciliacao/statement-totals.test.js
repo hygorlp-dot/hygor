@@ -45,7 +45,7 @@ it('lê o saldo informado no OFX',()=>{
  expect(parseOFX(ledger('1.00')+ledger('2.00')).saldo).toBeNull();
  expect(parseOFX('').saldo).toBeNull();
  const movement=amount=>`<STMTTRN><DTPOSTED>20261210<TRNAMT>${amount}<MEMO>A</STMTTRN>`;
- expect(parseOFX(movement('5.00')+movement('-1.234,56')+movement('0'))).toMatchObject({ilegiveis:1,trans:[{valor:5}]});
+ expect(parseOFX(movement('5.00')+movement('-1.234,56')+movement('')+movement('0'))).toMatchObject({ilegiveis:2,trans:[{valor:5}]});
 });
 
 it('usa a data para não confirmar saída lida como entrada',()=>{
@@ -63,6 +63,8 @@ it('não confirma conta devedora sem sinal no arquivo',()=>{
  expect(read('01/12/2026;Tarifa;100,00;300,00','02/12/2026;Tarifa;50,00;350,00','03/12/2026;Tarifa;10,00;360,00')).toBeNull();
  expect(readStatementSheet([['Data','Histórico','Valor','Saldo','D/C'],['01/12/2026','Pix recebido',100,300,'D'],
   ['02/12/2026','Pix recebido',50,250,'D'],['03/12/2026','Pix recebido',10,240,'D']]).balance).toBeNull();
+ expect(readStatementSheet([['Data','Histórico','Valor','Saldo','Tipo'],['01/12/2026','Pix recebido',100,300,'D'],
+  ['02/12/2026','Pix recebido',50,250,'D']]).balance).toBeNull();
 });
 
 it('não estranha saldo do dia repetido e escolhe a abertura mais antiga da conta',()=>{
@@ -71,4 +73,6 @@ it('não estranha saldo do dia repetido e escolhe a abertura mais antiga da cont
   .toEqual({matches:true,finalCents:9500,complete:true});
  expect(read('01/12/2026;SALDO INICIAL APLICACAO;;999,00','01/12/2026;SALDO ANTERIOR;;100,00','01/12/2026;A;-10,00;90,00'))
   .toEqual({matches:true,finalCents:9000,complete:true});
+ expect(read('01/12/2026;A;-10,00;90,00','02/12/2026;SALDO ANTERIOR;;90,00','02/12/2026;B;-20,00;70,00'))
+  .toEqual({matches:true,finalCents:7000,complete:false});
 });
