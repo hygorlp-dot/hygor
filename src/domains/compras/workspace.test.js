@@ -65,6 +65,12 @@ describe("busca e prazo compreensíveis", () => {
     expect(matchesPurchaseSearch("cimento inexistente", "Cimento", "Central")).toBe(false);
     expect(matchesPurchaseSearch("  ", null)).toBe(true);
   });
+  it("acha código com ou sem hífen, sem juntar palavras vizinhas", () => {
+    for (const consulta of ["SC-0002", "SC0002", "sc 0002", "0002"]) expect(matchesPurchaseSearch(consulta, "SC-0002", "Tubo PVC"), consulta).toBe(true);
+    expect(matchesPurchaseSearch("mat31", "MAT-31", "Joelho")).toBe(true);
+    expect(matchesPurchaseSearch("aço", "Areia comum")).toBe(false);
+    expect(matchesPurchaseSearch("0012", "SC-0001", "2 itens")).toBe(false);
+  });
   it("distingue ausência, atraso e proximidade sem depender do fuso do navegador", () => {
     expect(purchaseDeadline("", "2026-10-23")).toMatchObject({tone:"neutral"});
     expect(purchaseDeadline("2026-10-22", "2026-10-23")).toMatchObject({label:"1 dia de atraso",tone:"danger",rank:0});

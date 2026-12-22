@@ -55,11 +55,13 @@ export function PurchaseWorkspace({ model, area, filters, onFiltersChange, onOpe
     (filters.risk !== "overdue" || row.deadline.tone === "danger") &&
     (filters.risk !== "attention" || ["danger", "warning"].includes(row.deadline.tone)) &&
     (filters.risk !== "soon" || row.deadline.tone === "warning") &&
-    matchesPurchaseSearch(filters.query, row.code, row.obra, row.title, row.responsible, row.detail, stageLabels[row.stage]));
+    matchesPurchaseSearch(filters.query, row.searchText, row.code, row.obra, row.title, row.responsible, row.detail, stageLabels[row.stage]));
   const currentPage = Math.min(page, Math.max(0, Math.ceil(rows.length / 20) - 1));
   const filtered = Boolean(filters.query || (area === "fila" && filters.stage) || filters.risk);
   // Limpar filtros não desfaz o agrupamento: é um modo de ver, não um filtro.
   const clear = () => {setPage(0); onFiltersChange({query:"", stage:"", risk:"", group:filters.group || ""});};
+  const otherFilters = Boolean((area === "fila" && filters.stage) || filters.risk);
+  const clearSearch = () => patch({query:""});
   const groups = agruparFilaCompras(rows, filters.group, supplierName);
   const totals = resumoDaFila(source);
   const moneyHint = value => value > 0 ? ` · ${money(value)}` : "";
@@ -77,7 +79,7 @@ export function PurchaseWorkspace({ model, area, filters, onFiltersChange, onOpe
         : area === "recebimentos" ? "Confira a chegada real dos materiais. Recebimento e pagamento são acompanhados separadamente."
           : "Solicitações, cotações e entregas por prazo."}</p></div><ClipboardList size={26} aria-hidden="true"/></div>}
       <WorkspaceCommandBar label="Comandos de Compras" scope={scopeControl} actions={<>{exportButton&&exportButton(rows)}{commandActions}</>}>
-        <Input label="Buscar na fila" name="purchase-search" autoComplete="off" value={filters.query} onChange={event => patch({query:event.target.value})} placeholder="Ex.: cimento Alameda…"/>
+        <Input label="Buscar na fila" type="search" name="purchase-search" autoComplete="off" value={filters.query} onChange={event => patch({query:event.target.value})} placeholder="Código, título, material, fornecedor ou obra…"/>
         {onLayoutChange&&<Select fieldClassName="mrc-queue-view" label="Visualização" value={layout} onChange={event=>onLayoutChange(event.target.value)} options={[{value:'table',label:'Tabela'},{value:'kanban',label:'Kanban'}]}/>}
         <WorkspaceFilters activeCount={[filters.stage,filters.risk,filters.group].filter(Boolean).length}>
         {area === "fila" && <Select label="Etapa do fluxo" value={filters.stage} onChange={event => patch({stage:event.target.value})}
@@ -98,7 +100,10 @@ export function PurchaseWorkspace({ model, area, filters, onFiltersChange, onOpe
 
       <div className="purchase-order-count-row">
         <p className="purchase-result-count" role="status">{contar(rows.length,"registro","registros")}{filtered ? ` de ${source.length}` : ""}{moneyHint(resumoDaFila(rows).valor)} · {groups.length && layout==='table' ? `${contar(groups.length,"grupo","grupos")}, mais atrasados primeiro` : "prioridades por prazo"}</p>
-        {filtered && <Button variant="ghost" size="sm" onClick={clear}>Limpar filtros</Button>}
+        {filtered && <span className="purchase-clear-actions">
+          {filters.query && <Button variant="ghost" size="sm" onClick={clearSearch}>Limpar busca</Button>}
+          {otherFilters && <Button variant="ghost" size="sm" onClick={clear}>Limpar filtros</Button>}
+        </span>}
       </div>
       {rows.length ? layout==='kanban'?<>
         <p className="mrc-queue-note">Arrastar prepara uma revisão. Use a ação do cartão para continuar.</p>
@@ -123,9 +128,9 @@ export function PurchaseWorkspace({ model, area, filters, onFiltersChange, onOpe
           </tbody>;
         }) : <tbody>{rows.slice(currentPage * 20, currentPage * 20 + 20).map(renderRow)}</tbody>}
       </table></div> : <div className="purchase-empty">{filtered ? <Search size={28} aria-hidden="true"/> : <CheckCircle2 size={28} aria-hidden="true"/>}
-        <h4>{filtered ? "Nenhum resultado para estes filtros" : "Nenhuma pendência nesta fila"}</h4>
-        <p>{filtered ? "Tente outras palavras, altere o prazo ou limpe os filtros." : "Os registros desta obra aparecerão aqui conforme o fluxo avançar."}</p>
-        {filtered && <Button variant="secondary" onClick={clear}>Mostrar todos os registros</Button>}</div>}
+        <h4>{filtered ? (filters.query && !otherFilters ? `Nada encontrado para “${filters.query.trim()}”` : "Nenhum resultado para estes filtros") : "Nenhuma pendência nesta fila"}</h4>
+        <p>{filtered ? "Procure pelo código (SC-0002 ou SC0002), pelo título, por um material, fornecedor ou obra. Também é possível alterar o prazo ou limpar os filtros." : "Os registros desta obra aparecerão aqui conforme o fluxo avançar."}</p>
+        {filtered && (filters.query && !otherFilters ? <Button variant="secondary" onClick={clearSearch}>Limpar busca</Button> : <Button variant="secondary" onClick={clear}>Mostrar todos os registros</Button>)}</div>}
       {layout!=='kanban' && !groups.length && rows.length > 20 && <div className="purchase-pagination"><Button variant="secondary" size="sm" disabled={!currentPage} onClick={() => setPage(currentPage - 1)}>Anterior</Button><span>Página {currentPage + 1} de {Math.ceil(rows.length / 20)}</span><Button variant="secondary" size="sm" disabled={(currentPage + 1) * 20 >= rows.length} onClick={() => setPage(currentPage + 1)}>Próxima</Button></div>}
     </div>
     {selection&&<RecordPanel key={`${scopeKey}:${selection}`} recordKey={selection} positionKey={`cmp:${scopeKey}:${selection}`} title={selected?`Compra · ${selected.code}`:'Compra indisponível'} pageId="cmp" onClose={()=>setSelection(null)}>

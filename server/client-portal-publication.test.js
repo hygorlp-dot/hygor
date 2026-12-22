@@ -112,6 +112,21 @@ describe("buildClientPortalPublicationRows", () => {
     expect(JSON.stringify(rows)).not.toContain("não publicar");
   });
 
+  it("cotação publica só fornecedor com oferta apta, nunca recusa ou resposta em revisão com total 0", () => {
+    const itens=[{id:"a",materialId:"mat-1",qtd:10},{id:"b",materialId:"mat-1",qtd:2}];
+    const base={obraId:"obra-a",materialId:"mat-1",qtd:10,data:"2026-07-10",status:"aberta"};
+    const publicar=quote=>buildClientPortalPublicationRows({data:{...data,cotacoes:[{...base,...quote}]},projectId:"obra-a"})
+      .find(row=>row.domain==="quotation").payload.proposals.map(item=>item.total);
+    const propostas=[
+      {id:"prop-1",fornecedorId:"forn-1",precos:{a:25,b:5}},
+      {id:"prop-2",fornecedorId:"forn-2",precos:{}},
+      {id:"prop-3",fornecedorId:"forn-3",precos:{a:20,b:4}},
+    ];
+    expect(publicar({id:"ct-3",itens,propostas,indisponiveis:{"prop-2":{a:{},b:{}}},
+      respostasFornecedor:[{id:"r-1",proposalId:"prop-3",status:"pendente"}]})).toEqual([260]);
+    expect(publicar({id:"ct-4",propostas:[{id:"prop-1",fornecedorId:"forn-1",precoUnit:25},{id:"prop-2",fornecedorId:"forn-2",precoUnit:0}]})).toEqual([250]);
+  });
+
   it("respeita todas as chaves editoriais da obra", () => {
     const restricted={...data,obras:[{...data.obras[0],portalCliente:{
       publicarFotos:false,publicarCronograma:false,publicarFinanceiro:false,publicarDocumentos:false,

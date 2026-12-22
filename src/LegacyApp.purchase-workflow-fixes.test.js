@@ -37,7 +37,7 @@ describe("correções do fluxo de compras (auditoria de 22/10/2026)",()=>{
   it("kanban não compra nem finge liberar entrega ao arrastar",()=>{
     const mover=trecho(compras,"const moverCardKanban=","const comprasAbas=");
     expect(mover).not.toMatch(/gerarPedidoDaCotacao\(/);
-    expect(mover).toMatch(/setCotDecisao\(\{cotacaoId:card\.registro\.id/);
+    // Abrir a decisão ao arrastar: ComprasView.quotation.test.jsx.
     expect(mover).not.toMatch(/Pedido liberado para entrega/);
     // C1.2: "Aguardando entrega" não depende de pagamento; arrastar envia o rascunho.
     expect(mover).not.toMatch(/abrirPagamento\(card\.registro\)/);

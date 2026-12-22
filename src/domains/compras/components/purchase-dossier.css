@@ -59,10 +59,6 @@
 .purchase-order-evidence > div { min-width:0; }
 .purchase-order-evidence dd { white-space:normal; }
 .purchase-order-evidence .purchase-order-evidence-actions { font-weight:var(--arcd-font-weight-regular); }
-.purchase-conference__table { min-width:0;max-width:100%;overflow:auto; }
-.purchase-conference__table table { width:100%;border-collapse:collapse;font-size:var(--arcd-type-label); }
-.purchase-conference__table th,.purchase-conference__table td { padding:var(--arcd-space-2);text-align:left;border-bottom:var(--arcd-border-width) solid var(--arcd-border-default); }
-.purchase-conference__table td { white-space:nowrap;font-variant-numeric:tabular-nums; }
 .purchase-conference__title { display:flex;align-items:center;justify-content:space-between;gap:var(--arcd-space-3);padding-block:var(--arcd-space-3);border-bottom:var(--arcd-border-width) solid var(--arcd-border-default); }
 .purchase-conference .invoice-conference__fields { display:flex;flex-direction:column;gap:var(--arcd-space-3); }
 @media(max-width:900px){.purchase-conference .invoice-conference__fields[data-state=inactive]{display:none;}}

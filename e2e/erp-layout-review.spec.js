@@ -415,7 +415,7 @@ for (const item of [
   if (item.editBudget) await expect(dialog.getByRole('textbox',{name:'Descrição',exact:true})).toBeVisible();
   await page.screenshot({path:info.outputPath('dialogo.png'),animations:'disabled'});
   if (item.section==='cotacoes' && page.viewportSize().width<768) {
-    const proposals=dialog.getByRole('region',{name:'Propostas por fornecedor'});
+    const proposals=dialog.getByRole('region',{name:'Mapa de propostas por item e fornecedor'});
     await proposals.focus();
     await expect(proposals).toBeFocused();
     await proposals.press('ArrowRight');
