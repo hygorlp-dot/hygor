@@ -43,7 +43,7 @@ describe("resumo da cotação em frases", () => {
       { id: "p2", fornecedorId: "f2", precos: { i2: 40 } },
     ]), nome);
     expect(frases[2]).toBe("Nenhum fornecedor cotou todos os itens. Pelo menor preço de cada item, o total é R$ 260,00, em 2 pedidos.");
-    expect(frases[3]).toBe("2 itens têm só uma proposta e exigem justificativa.");
+    expect(frases[3]).toBe("2 itens têm só uma proposta; justificativa recomendada.");
   });
 
   it("ignora itens já decididos e devolve vazio sem preço", () => {

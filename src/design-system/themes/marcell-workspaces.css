@@ -8,7 +8,7 @@
     padding: 1.25rem var(--arcd-page-padding) !important;
   }
   [data-theme] .arcd-main[data-workspace] :is(h1,h2,h3,h4,button,input,select,textarea,summary),
-  [data-theme] .arcd-app-shell:not([data-tab="tv"]) :is(.app-sidebar,.app-header, .app-header-inner) {
+  [data-theme] .arcd-app-shell:not([data-tab="tv"]) :is(.app-header, .app-header-inner) {
     font-family: var(--arcd-font-sans) !important;
   }
   [data-theme] .arcd-main[data-workspace] :is(h1,.page-hero__title) {

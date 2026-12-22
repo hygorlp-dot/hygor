@@ -37,6 +37,11 @@ it("mantém anexos comerciais, pagamentos e comprovantes de entrega em suas orig
   expect(purchaseOrderEvidence(data,order,[]).deliveryProof).toBe(false);
 });
 
+it("lista o documento do fornecedor convidado ainda sem preço",()=>{
+  const data={fornecedores:[{id:"f1",nome:"Convidada"}],cotacoes:[{id:"c",obraId:"o",propostas:[],
+    convidados:[{id:"pr-1",fornecedorId:"f1",documentos:[{id:"d",nome:"proposta.pdf"}]}]}]};
+  expect(fichaDaCompra(data,{cotacaoId:"c"}).documents).toEqual([expect.objectContaining({id:"d",origem:"Cotação · Convidada"})]);
+});
 it("rastreia somente vínculos explícitos em compras divididas e expõe divergências",()=>{
   const request={id:"sc",itens:[{id:"s1",materialId:"cimento"},{id:"s2",materialId:"cimento"}]};
   const quote={id:"c",itens:[{id:"c1",solicitacaoItemId:"s1"},{id:"c2",solicitacaoItemId:"s2"}]};

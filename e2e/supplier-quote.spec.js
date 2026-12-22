@@ -55,7 +55,7 @@ for(const width of [390,1440])test(`portal do fornecedor e revisão por Compras 
  await page.getByRole('button',{name:'Abrir cotação COT-PORTAL',exact:true}).click();
  await expect(page.getByRole("heading",{name:"Fornecedor QA · Aguardando revisão"})).toBeVisible();await expect(page.getByText("Total ofertado:")).toContainText("24,00");await expect(page.getByRole("button",{name:"Aceitar resposta no mapa"})).toBeDisabled();
  await page.getByLabel("Motivo da revisão · Fornecedor QA").fill("Conferidos preços e condições");await page.getByRole("button",{name:"Aceitar resposta no mapa",exact:true}).click();
- await expect(page.getByRole("heading",{name:"Fornecedor QA · aceita"})).toBeVisible();expect(data.pedidos).toHaveLength(0);expect(data.cotacoes[0].propostas[0].precoUnit).toBe(12);expect(commands).toHaveLength(1);
+ await expect(page.getByRole("heading",{name:"Fornecedor QA · Aceita por Compras"})).toBeVisible();expect(data.pedidos).toHaveLength(0);expect(data.cotacoes[0].propostas[0].precoUnit).toBe(12);expect(commands).toHaveLength(1);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);await page.screenshot({path:`artifacts/compras/portal-revisao-${width}.png`,fullPage:true});expect(errors).toEqual([]);
 });
 
@@ -97,7 +97,7 @@ for(const [width,theme] of [[390,"noite"],[1440,"marcell"]])test(`portal: item e
  await expect(resposta.getByRole("listitem").filter({hasText:"Brita QA"})).toContainText("Preço a informar");
  await expect(resposta.getByRole("listitem").filter({hasText:"Areia QA"})).toContainText("Não fornece este item");
  await page.getByLabel("Motivo da revisão · Fornecedor QA").fill("Conferida");await page.getByRole("button",{name:"Aceitar resposta no mapa",exact:true}).click();
- await expect(page.getByRole("heading",{name:"Fornecedor QA · aceita"})).toBeVisible();
+ await expect(page.getByRole("heading",{name:"Fornecedor QA · Aceita por Compras"})).toBeVisible();
  const [quote]=data.cotacoes,proposta=quote.propostas.find(p=>p.id==="p");
  expect(quote.indisponiveis).toMatchObject({p:{i1:{origem:"fornecedor"}}});expect(Object.keys(quote.indisponiveis.p)).toEqual(["i1"]);
  expect(proposta.precos.i0).toBe(12);expect(Number(proposta.precos.i1||0)+Number(proposta.precos.i2||0)).toBe(0);

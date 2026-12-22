@@ -4,17 +4,11 @@
 .payment-stage-navigation>div{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--arcd-space-2)}
 .payment-stage-navigation button{justify-content:space-between;white-space:normal;text-align:left;gap:var(--arcd-space-2)}
 .payment-stage-navigation strong{font-variant-numeric:tabular-nums}
-.payment-queue-controls{display:flex;flex-direction:column;gap:var(--arcd-space-3);padding-block:var(--arcd-space-2)}
-.payment-queue-controls header{display:flex;align-items:baseline;justify-content:space-between;gap:var(--arcd-space-2);flex-wrap:wrap}
-.payment-queue-controls h3{font-size:var(--arcd-type-card-title)}
-.payment-queue-controls p{color:var(--arcd-text-secondary);font-size:var(--arcd-type-label)}
-.payment-queue-controls__fields{display:grid;grid-template-columns:minmax(140px,1fr) minmax(160px,1fr) minmax(200px,1.5fr);gap:var(--arcd-space-3)}
 .payment-workspace article footer{gap:var(--arcd-space-2)!important}
 .payment-workspace article footer button{white-space:normal}
 @media(max-width:1099px){.payment-stage-navigation>div{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:767px){
  .payment-stage-navigation{display:none}
- .payment-queue-controls__fields{grid-template-columns:minmax(0,1fr);gap:var(--arcd-space-2)}
  .payment-workspace article footer>div:first-child{flex-basis:100%;width:100%}
  .payment-workspace article footer>span{display:none}
  .payment-workspace article footer>button{flex:1 1 130px;min-height:44px;min-width:min(100%,130px);word-break:normal;overflow-wrap:normal}

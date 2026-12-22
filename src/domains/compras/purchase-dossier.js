@@ -2,6 +2,7 @@ import { instanciaDaSolicitacao } from "./purchase-approval.js";
 import { buildDreCashManagement } from "../conciliacao/cash-allocations.js";
 import { decisoesDaCotacao, itensDaCotacao } from "./quote-map.js";
 import {active} from "../financeiro/facts.js";
+import {participantesDaCotacao} from "./supplier-quote-response.js";
 
 const same=(a,b)=>a!=null&&b!=null&&String(a)!==""&&String(a)===String(b);
 
@@ -54,7 +55,7 @@ export function fichaDaCompra(data,{pedidoId,cotacaoId,requestId}){
   const decisions=(data.decisoesAprovacao||[]).filter(d=>same(d.instanciaId,approval?.id));
   add(request?.documentos,"Solicitação");
   for(const decision of decisions)add(decision.anexos,`Aprovação · ${decision.aprovadorNome||"Responsável"}`);
-  for(const proposal of quote?.propostas||[])add(proposal.documentos,`Cotação · ${(data.fornecedores||[]).find(f=>same(f.id,proposal.fornecedorId))?.nome||proposal.fornecedorId}`);
+  for(const proposal of participantesDaCotacao(quote))add(proposal.documentos,`Cotação · ${(data.fornecedores||[]).find(f=>same(f.id,proposal.fornecedorId))?.nome||proposal.fornecedorId}`);
   for(const p of orders){
     add(p.documentos,`Pedido ${p.numero}`);
     for(const item of p.itens||[])for(const receipt of (item.recebimentos||[]).filter(r=>r&&active(r))){

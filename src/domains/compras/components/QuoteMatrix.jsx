@@ -186,14 +186,16 @@ export default function QuoteMatrix({
   const menoresCustos = menoresCustosFinais(quote);
   const semPrazo = p => p.participante.prazoDias == null || p.participante.prazoDias === "";
   const prazo = p => (semPrazo(p) ? "Prazo não informado" : contar(Number(p.participante.prazoDias), "dia", "dias"));
-  // Sem oferta utilizável não se cobra frete, prazo nem pagamento: a célula mostra traço.
   const semOferta = p => p.emRevisao || !p.contagens.ofertados;
+  // Quem recusou tudo mostra traço nas condições; quem ainda vai responder mantém o que já foi digitado.
+  const semCondicao = (p, vazia) => p.estado === "indisponivel_total" || (vazia && semOferta(p));
   const lote = loteAberto ? itensParaMarcarEmLote(quote, loteAberto.participante.id, itensVisiveis) : [];
   const lotePrecos = loteAberto ? lote.filter(id => precoDaProposta(quote, loteAberto.participante.participante, id) > 0).length : 0;
   const termoCusto = (p, chave) => {
     const r = custos.get(p.id);
-    if (p.emRevisao) return <NaoSeAplica />;
-    if (r.missing.includes(chave)) return semOferta(p) ? <NaoSeAplica /> : "Não informado";
+    const vazia = r.missing.includes(chave);
+    if (p.emRevisao || semCondicao(p, vazia)) return <NaoSeAplica />;
+    if (vazia) return "Não informado";
     if (r.invalid.includes(chave)) return "Valor inválido";
     return reais(p.participante.custoFinal?.[chave]);
   };
@@ -215,6 +217,8 @@ export default function QuoteMatrix({
           {participantes.map((p, indice) => {
             const bloqueio = bloqueioRemocao(quote, p.id);
             const lotes = lotesDoParticipante(quote, p.id);
+            const bloqueioLote = !p.fornecedorId ? "escolha o fornecedor." : p.emRevisao ? "revise a resposta recebida."
+              : itensParaMarcarEmLote(quote, p.id, itensVisiveis).length ? "" : "nenhum item a marcar.";
             const travado = !editavel || p.temDecisao || p.emRevisao;
             return <th key={p.id} scope="col" className="quote-matrix__supplier">
               <div className="quote-matrix__supplier-head">
@@ -224,8 +228,9 @@ export default function QuoteMatrix({
                     placeholder="Selecione o fornecedor"
                     options={fornecedores.filter(f => String(f.id) === p.fornecedorId || !usados.has(String(f.id))).map(f => ({ value: f.id, label: f.nome }))} />}
                 <RecordMore label={`Mais ações de ${rotulo(p)}`}>
-                  {editavel && <Button variant="ghost" size="sm" disabled={!p.fornecedorId || p.emRevisao || !itensParaMarcarEmLote(quote, p.id, itensVisiveis).length}
+                  {editavel && <Button variant="ghost" size="sm" disabled={Boolean(bloqueioLote)}
                     onClick={e => { fecharMenu(e); setMotivoLote(""); setLoteAberto({ participante: p }); }}>Marcar todos como indisponíveis</Button>}
+                  {editavel && bloqueioLote && <small>Marcação bloqueada: {bloqueioLote}</small>}
                   {editavel && lotes.map((loteId, n) => <Button key={loteId} variant="ghost" size="sm"
                     onClick={e => { fecharMenu(e); aplicar(desfazerLote(quote, p.id, loteId)); setAviso(`Marcação em lote desfeita para ${rotulo(p)}. Marcações individuais foram mantidas.`); }}>
                     Desfazer marcação em lote{lotes.length > 1 ? ` ${n + 1}` : ""}</Button>)}
@@ -237,8 +242,9 @@ export default function QuoteMatrix({
               </div>
               <Badge tone={TOM_ESTADO_PARTICIPANTE[p.estado] || "neutral"}>{ROTULOS_ESTADO_PARTICIPANTE[p.estado] || "Sem estado"}</Badge>
               <small>{contar(p.contagens.ofertados, "ofertado", "ofertados")} · {contar(p.contagens.indisponiveis, "indisponível", "indisponíveis")} · {p.contagens.semResposta.toLocaleString("pt-BR")} sem resposta</small>
-              <small className="quote-matrix__extra">{prazo(p)}{supplierRating ? ` · Nota ${supplierRating(p.fornecedorId) || "sem histórico"}` : ""}</small>
-              {comSelecao && <Button variant="ghost" size="sm" aria-label={`Selecionar itens disponíveis${recorte ? " na busca" : ""} · ${rotulo(p)}`}
+              <small className="quote-matrix__extra">{semCondicao(p, semPrazo(p)) ? "Prazo —" : prazo(p)}{supplierRating ? ` · Nota ${supplierRating(p.fornecedorId) || "sem histórico"}` : ""}</small>
+              {/* Sem item disponível o botão some, mas guarda a altura: os títulos das colunas ficam na mesma linha entre fornecedores. */}
+              {comSelecao && <Button variant="ghost" size="sm" data-vazio={itens.some(item => itemEditavel(quote, item.id) && ofertaApta(quote, p.participante, item.id)) ? undefined : true} aria-label={`Selecionar itens disponíveis${recorte ? " na busca" : ""} · ${rotulo(p)}`}
                 onClick={() => selecionarDisponiveis(p)}>Selecionar itens disponíveis{recorte ? " na busca" : ""}</Button>}
               <div className="quote-matrix__slots quote-matrix__slots--head" aria-hidden="true">
                 {comSelecao && <span>Escolha</span>}<span>Qtd. ref.</span><span>Unitário</span><span>Total</span>
@@ -322,8 +328,8 @@ export default function QuoteMatrix({
               <th scope="row" className="quote-matrix__item">{label}</th>
               {participantes.map(p => <td key={p.id}>{termoCusto(p, chave)}</td>)}
             </tr>)}
-            <tr><th scope="row" className="quote-matrix__item">Prazo de entrega</th>{participantes.map(p => <td key={p.id}>{semOferta(p) && semPrazo(p) ? <NaoSeAplica /> : prazo(p)}</td>)}</tr>
-            <tr><th scope="row" className="quote-matrix__item">Pagamento</th>{participantes.map(p => <td key={p.id}>{p.participante.condicoesPagamento || (semOferta(p) ? <NaoSeAplica /> : "Não informado")}</td>)}</tr>
+            <tr><th scope="row" className="quote-matrix__item">Prazo de entrega</th>{participantes.map(p => <td key={p.id}>{semCondicao(p, semPrazo(p)) ? <NaoSeAplica /> : prazo(p)}</td>)}</tr>
+            <tr><th scope="row" className="quote-matrix__item">Pagamento</th>{participantes.map(p => <td key={p.id}>{semCondicao(p, !p.participante.condicoesPagamento) ? <NaoSeAplica /> : p.participante.condicoesPagamento || "Não informado"}</td>)}</tr>
             {editavel && <tr><th scope="row" className="quote-matrix__item">Editar condições</th>{participantes.map(p => <td key={p.id}>
               {p.fornecedorId ? <div role="group" className="quote-matrix__conditions" aria-label={`Condições de ${rotulo(p)}`}>
                 <Input label="Prazo (dias)" type="number" min="0" value={p.participante.prazoDias ?? ""} disabled={p.temDecisao || p.emRevisao}
