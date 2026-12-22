@@ -194,7 +194,10 @@ export function interpretStatement(header,records){
   if(kind==='balance')ignored.push(row);
   else rows.push(row);
  }
- const signed=rows.some(row=>row.saldo<0)||(columns.amount<0?columns.credit>=0&&columns.debit>=0:rows.some(row=>ownSign(row.valorOriginal)));
+ // A coluna D/C pode ser do saldo: toda saída precisa trazer o sinal no próprio valor.
+ const ownDebit=row=>/[-(\u2212]|D$/.test(plain(row.valorOriginal));
+ const signed=rows.some(row=>row.saldo<0)||(columns.amount<0?columns.credit>=0&&columns.debit>=0
+  :rows.some(row=>ownSign(row.valorOriginal))&&rows.every(row=>!(row.valor<0)||ownDebit(row)));
  return {rows,ignored,balance:checkRunningBalance(rows,openingBalance(ignored,rows),signed)};
 }
 

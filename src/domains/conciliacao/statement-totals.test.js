@@ -76,3 +76,9 @@ it('não estranha saldo do dia repetido e escolhe a abertura mais antiga da cont
  expect(read('01/12/2026;A;-10,00;90,00','02/12/2026;SALDO ANTERIOR;;90,00','02/12/2026;B;-20,00;70,00'))
   .toEqual({matches:true,finalCents:7000,complete:false});
 });
+
+it.each(['D/C','Tipo'])('não confirma quando a coluna %s do saldo contraria o texto do valor',title=>{
+ const check=(...rows)=>readStatementSheet([['Data','Histórico','Valor','Saldo',title],...rows.map((row,index)=>[`0${index+1}/12/2026`,'Pix',...row,'D'])]).balance;
+ expect(check(['-50,00','400,00'],['100,00','300,00'],['50,00','250,00'])).toBeNull();
+ expect(check(['+100,00','300,00'],['+50,00','250,00'])).toBeNull();
+});
