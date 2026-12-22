@@ -353,13 +353,14 @@ export const validateOperationalCommandScope=({user={},data={},command={}}={})=>
   }
   if(EMPLOYEE_COMMAND_TYPES.has(command.type)){
     const rawEmployee = command.payload?.employee || {};
-    const currentEmployee = (data?.employees || []).find(item => String(item.id) === String(rawEmployee.id || command.payload?.employeeId || ""));
-    const currentObraId = String(currentEmployee?.obra || "");
+    const targetEmployeeId = String(rawEmployee.id || command.payload?.employeeId || "").trim();
+    const currentEmployee = (data?.employees || []).find(item => String(item.id || "").trim() === targetEmployeeId);
+    const currentObraId = String(currentEmployee?.obra || "").trim();
     const keepCurrentObra = command.type === OPERATIONAL_COMMAND.EMPLOYEE_PAY_MODE_SET && !Object.hasOwn(rawEmployee, "obra");
-    const nextObraId = keepCurrentObra ? currentObraId : String(rawEmployee.obra || "");
+    const nextObraId = keepCurrentObra ? currentObraId : String(rawEmployee.obra || "").trim();
     const targetObra = nextObraId || currentObraId;
     if (user?.role !== "admin" && user?.obraId) {
-      const scopeObra = String(user.obraId);
+      const scopeObra = String(user.obraId).trim();
       if ((currentEmployee && currentObraId !== scopeObra) || nextObraId !== scopeObra) {
         return { ok:false, error:"Esta obra não está disponível no seu escopo operacional." };
       }

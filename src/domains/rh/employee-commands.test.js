@@ -26,6 +26,7 @@ const command = (record, expectedVersion = 0) => ({
   idempotencyKey:"employee-command-0001",
   expectedVersion,
   actorId:"rh-1",
+  actorRole:"rh",
   actorName:"Operador RH",
   payload:{ employee:record },
 });

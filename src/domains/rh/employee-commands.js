@@ -31,8 +31,10 @@ const EMPLOYEE_PRESERVED_ON_NON_RH_EDIT = Object.freeze([
 
 const fail = reason => ({ ok:false, reason });
 const versionOf = item => Number(item?.version || 0);
-const employeeById = (data, id) =>
-  (data.employees || []).find(item => String(item.id) === String(id));
+const employeeById = (data, id) => {
+  const target = String(id || "").trim();
+  return (data.employees || []).find(item => String(item.id || "").trim() === target);
+};
 const obraName = (data, id) =>
   (data.obras || []).find(item => String(item.id) === String(id))?.name || "Sem obra";
 const finiteNonNegative = value => Number.isFinite(Number(value)) && Number(value) >= 0;
@@ -48,7 +50,7 @@ export const employeeLifecycleStatus = (employee, referenceDate = toLocalISODate
 export const employeeCommandObraId = (data = {}, command = {}) => {
   const raw = command.payload?.employee || {};
   const current = employeeById(data, raw.id||command.payload?.employeeId);
-  return String(current?.obra || raw.obra || "");
+  return String(current?.obra || raw.obra || "").trim();
 };
 
 const appendChange = (events, event) => {
@@ -151,7 +153,7 @@ export const applyEmployeeCommand = (
   const id = String(inputRaw.id || "").trim();
   const before = employeeById(data, id);
   if (!id) return fail("O funcionário precisa de uma identificação única.");
-  const preserveSensitive = Boolean(before && command.actorRole && !["admin", "rh"].includes(command.actorRole));
+  const preserveSensitive = Boolean(before && !["admin", "rh"].includes(command.actorRole));
   const raw = preserveSensitive
     ? EMPLOYEE_PRESERVED_ON_NON_RH_EDIT.reduce((acc, field) => {
       if (Object.hasOwn(before, field)) acc[field] = before[field];

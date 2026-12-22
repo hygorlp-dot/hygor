@@ -1,5 +1,6 @@
 // @ts-check
 import { authorizeSectionChanges } from "./section-authorizations.js";
+import { revokeGrantedCommandsOnProfileChange } from "./granted-commands-admin.js";
 import { findSectionConflicts } from "./three-way-conflicts.js";
 
 /** @typedef {import("./legacy-save-contract.js").SaveSections} Sections */
@@ -40,11 +41,25 @@ export async function retryLegacySave({
     } };
   }
 
-  const value = merge(current.payload);
-  const error = authorizeSectionChanges(actor, sections, { before: current.payload, after: value });
+  const rawValue = merge(current.payload);
+  const error = authorizeSectionChanges(actor, sections, { before: current.payload, after: rawValue });
   if (error) return { ok: false, status: 403, body: { error } };
 
+  let value = rawValue;
+  /** @type {any[]} */
+  let grantedCommandRevocations = [];
+  if (keys.includes("usuarios")) {
+    const revoked = revokeGrantedCommandsOnProfileChange(
+      /** @type {any[]} */ (current.payload?.usuarios),
+      /** @type {any[]} */ (value?.usuarios),
+    );
+    value = { ...value, usuarios: revoked.usuarios };
+    grantedCommandRevocations = revoked.revocations;
+  }
+
   onRetry?.();
+  const after = Object.fromEntries(keys.map(key => [key, value?.[key]]));
+  if (grantedCommandRevocations.length) after.grantedCommandRevocations = grantedCommandRevocations;
   const retry = await save({
     expectedUpdatedAt: current.updatedAt,
     value,
@@ -52,7 +67,7 @@ export async function retryLegacySave({
     actor,
     action,
     before: Object.fromEntries(keys.map(key => [key, current.payload?.[key]])),
-    after: Object.fromEntries(keys.map(key => [key, value?.[key]])),
+    after,
   });
   if (!retry.applied) {
     return { ok: false, status: 409, body: { conflict: true, reason: "Muitas alterações simultâneas. Tente novamente." } };

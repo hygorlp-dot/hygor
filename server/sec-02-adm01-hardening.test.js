@@ -7,6 +7,7 @@ import {
 } from "../src/domains/rh/employee-commands.js";
 import { OPERATIONAL_COMMAND } from "../src/domains/sync/operational-commands.js";
 import { projectDataForUser } from "./data-projection.js";
+import { retryLegacySave } from "./legacy-save-retry.js";
 import { validateOperationalCommandScope } from "./operational-command-policy.js";
 import { authorizeSectionChanges } from "./section-authorizations.js";
 
@@ -78,7 +79,15 @@ describe("SEC-02 A1 — escopo de obra em comandos de funcionário", () => {
     };
     expect(employeeCommandObraId(data, spoofedEdit)).toBe("obra-b");
 
+    const spoofedTrimmedEdit = {
+      type: EMPLOYEE_COMMAND.EMPLOYEE_SAVED,
+      payload: { employee: { ...empB, id: " emp-b ", obra: "obra-a", pixKey: "atacante" } },
+    };
+    expect(employeeCommandObraId(data, spoofedTrimmedEdit)).toBe("obra-b");
+
     for (const user of [data.usuarios[0], data.usuarios[1]]) {
+      // Bypass por espaço em id (" emp-b ") forjando obra: "obra-a".
+      expect(validateOperationalCommandScope({ user, data, command: spoofedTrimmedEdit }).ok).toBe(false);
       // Editar funcionário da obra-b forjando obra: "obra-a".
       expect(validateOperationalCommandScope({ user, data, command: spoofedEdit }).ok).toBe(false);
       // Editar funcionário da obra-b informando obra: "obra-b".
@@ -126,6 +135,11 @@ describe("SEC-02 A1 — escopo de obra em comandos de funcionário", () => {
     }
 
     // Pay mode sem campo obra mantém obra gravada e respeita escopo.
+    expect(validateOperationalCommandScope({
+      user: data.usuarios[1],
+      data,
+      command: { type: EMPLOYEE_COMMAND.EMPLOYEE_PAY_MODE_SET, payload: { employeeId: " emp-b ", mode: "clt" } },
+    }).ok).toBe(false);
     expect(validateOperationalCommandScope({
       user: data.usuarios[1],
       data,
@@ -184,6 +198,17 @@ describe("SEC-02 A2 — preservação de PII oculta de RH em FUNCIONARIO_SALVO",
     expect(saved.vtDaily).toBe(empA.vtDaily);
     expect(saved.vrDaily).toBe(empA.vrDaily);
     expect(saved.remunerationMode).toBe(empA.remunerationMode);
+
+    // Sem actorRole (fail-closed), também preserva PII existente.
+    const omittedRoleEdit = applyEmployeeCommand(data, {
+      type: EMPLOYEE_COMMAND.EMPLOYEE_SAVED,
+      expectedVersion: 1,
+      actorId: "u-eng-a",
+      actorName: "Sem Papel",
+      payload: { employee: { ...sanitized, role: "Encarregado", pixKey: "forjado" } },
+    }, "2026-12-22T12:00:00Z");
+    expect(omittedRoleEdit.ok).toBe(true);
+    expect(omittedRoleEdit.data.employees.find(item => item.id === empA.id).pixKey).toBe(empA.pixKey);
 
     // RH nativo continua alterando CPF/PIX normalmente.
     const rhEdit = applyEmployeeCommand(data, {
@@ -309,6 +334,50 @@ describe("SEC-02 A3 — projeção mínima para leituras concedidas via grantedC
     expect(grantedTx.transacoes[0].chavePix).toBeUndefined();
     expect(grantedTx.transacoes[0].cpf).toBeUndefined();
     expect(grantedTx.transacoes[0].cnpj).toBeUndefined();
+  });
+});
+
+describe("SEC-02 A4 — revogação automática no retryLegacySave", () => {
+  it("limpa grantedCommands e registra grantedCommandRevocations ao reexecutar merge em corrida de versão", async () => {
+    const adminActor = { id: "adm-geral", role: "admin", obraId: "" };
+    const beforeUser = {
+      id: "u-target",
+      nome: "Alvo",
+      role: "engenheiro",
+      obraId: "obra-a",
+      active: true,
+      grantedCommands: [OPERATIONAL_COMMAND.PROJECT_EXPENSE_CREATED],
+    };
+    const afterUser = { ...beforeUser, role: "compras" };
+    let capturedAttempt = null;
+    const result = await retryLegacySave({
+      readCurrent: async () => ({
+        payload: { usuarios: [adminActor, beforeUser], obras: [] },
+        updatedAt: "2026-12-22T12:00:01Z",
+        rowVersions: {},
+      }),
+      base: { usuarios: [adminActor, beforeUser] },
+      incoming: { usuarios: [adminActor, afterUser] },
+      keys: ["usuarios"],
+      sections: { usuarios: [adminActor, afterUser] },
+      merge: current => ({ ...current, usuarios: [adminActor, afterUser] }),
+      save: async attempt => {
+        capturedAttempt = attempt;
+        return { applied: true, updatedAt: "2026-12-22T12:00:02Z" };
+      },
+      actor: adminActor,
+      action: "save_sections",
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.value.usuarios.find(user => user.id === "u-target").grantedCommands).toBeUndefined();
+    expect(capturedAttempt?.after?.grantedCommandRevocations).toEqual([
+      expect.objectContaining({
+        userId: "u-target",
+        removed: [OPERATIONAL_COMMAND.PROJECT_EXPENSE_CREATED],
+        reasons: ["role_changed"],
+      }),
+    ]);
   });
 });
 
