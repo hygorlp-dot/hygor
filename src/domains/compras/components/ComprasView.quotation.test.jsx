@@ -106,6 +106,20 @@ describe("solicitação para cotação", () => {
 });
 
 describe("cotação salva", () => {
+  it("arrastar a cotação para Pedidos no quadro abre a decisão, sem gerar pedido", async () => {
+    await abrirTela(comCotacao(cotacaoSc0002()));
+    await irPara("Fila de trabalho");
+    await preencher(campo("Visualização"), "kanban");
+    const cartao = document.querySelector('.mrc-work-board [data-record^="cotacoes:"], .mrc-work-board [data-record^="quote:"]');
+    expect(cartao).toBeTruthy();
+    const destino = document.querySelector('.mrc-work-board__column[aria-label="Pedido"]');
+    const soltar = Object.assign(new Event("drop", { bubbles: true, cancelable: true }), { dataTransfer: { getData: () => cartao.dataset.record } });
+    await act(async () => { destino.dispatchEvent(soltar); });
+    const decisao = dialogo("Decisão do mapa de cotação");
+    expect(botao("Gerar pedidos", decisao).disabled).toBe(false);
+    expect(comandos).toHaveLength(0);
+  });
+
   it("trocar o material de uma linha não leva o preço nem a recusa do anterior", async () => {
     const antigo = itemCotacaoId(0), base = cotacaoSc0002({ indisponiveis: marcarIndisponiveis([1], [0]) });
     const semPreco = ({ [antigo]: _preco, ...precos }) => precos;

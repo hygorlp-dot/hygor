@@ -61,11 +61,14 @@ export const decisoesDaCotacao=quote=>{
 // negociados para a cesta inteira e continuam exigindo nova cotação.
 const jaTemItemDecidido=(quote,proposta)=>Object.keys(decisoesDaCotacao(quote)).some(itemId=>precoDaProposta(quote,proposta,itemId)>0);
 const temOutrosCustos=proposta=>["desconto","impostos","despesas"].some(key=>Number(proposta.custoFinal?.[key])>0);
-const custoNaDecisao=(quote,proposta)=>{
+export const custoNaDecisao=(quote,proposta)=>{
   if(!(Number(proposta.custoFinal?.frete)>0)||temOutrosCustos(proposta)||!jaTemItemDecidido(quote,proposta))return custoFinalDaProposta(quote,proposta);
   const decisoes=decisoesDaCotacao(quote),saldo=itensDaCotacao(quote).filter(item=>!decisoes[item.id]);
   return custoFinalDaProposta(saldo.length?{...quote,itens:saldo}:quote,proposta);
 };
+
+// Linha decidida mostra o preço que foi para o pedido. Decisões antigas não o guardam.
+const precoDecidido=(decisao,proposta)=>decisao?.propostaId===proposta.id?decisao.precoUnit:undefined;
 
 // Linhas do mapa: uma por item, com as ofertas ordenadas pelo menor preço
 // (empate pelo menor prazo) e a melhor destacada. Oferta indisponível não
@@ -82,7 +85,7 @@ export const mapaDaCotacao=quote=>{
     const qtd=Number(item.qtd||0);
     const ofertas=propostas
       .filter(proposta=>!estaIndisponivel(quote,proposta.id,item.id))
-      .map(proposta=>({proposta,precoUnit:(decisoes[item.id]?custos:naDecisao).get(proposta.id).precosFinais[item.id]??precoDaProposta(quote,proposta,item.id)}))
+      .map(proposta=>({proposta,precoUnit:precoDecidido(decisoes[item.id],proposta)??(decisoes[item.id]?custos:naDecisao).get(proposta.id).precosFinais[item.id]??precoDaProposta(quote,proposta,item.id)}))
       .filter(oferta=>oferta.precoUnit>0)
       .map(oferta=>({...oferta,total:oferta.precoUnit*qtd}))
       .sort((a,b)=>a.precoUnit-b.precoUnit
@@ -114,11 +117,23 @@ export const itensPendentesDaCotacao=quote=>mapaDaCotacao(quote).linhas.filter(l
 // Proposta que a decisão recusaria no saldo, por ter desconto, impostos ou despesas da cesta.
 const semCompraIntegral=(quote,proposta)=>temOutrosCustos(proposta)&&jaTemItemDecidido(quote,proposta);
 
-// Sugestão inicial da tela: a melhor oferta de cada item ainda pendente que possa ser decidida.
-export const sugestaoDeEscolhas=quote=>Object.fromEntries(itensPendentesDaCotacao(quote)
-  .filter(linha=>linha.melhorPropostaId&&linha.ofertas.every(({proposta})=>!proposta.custoFinal||custoFinalDaProposta(quote,proposta).complete))
-  .map(linha=>[linha.item.id,linha.ofertas.find(({proposta})=>!semCompraIntegral(quote,proposta))?.proposta.id])
-  .filter(([,propostaId])=>propostaId));
+const temCustoDaCesta=proposta=>Object.values(proposta.custoFinal||{}).some(value=>Number(value)>0);
+
+// Sugestão inicial da tela: a melhor oferta de cada item pendente, numa combinação que a decisão
+// aceita. Proposta com frete só entra se levar todos os pendentes que cotou; senão, vale a próxima.
+export const sugestaoDeEscolhas=quote=>{
+  const pendentes=itensPendentesDaCotacao(quote),fora=new Set();
+  const linhas=pendentes.filter(linha=>linha.melhorPropostaId&&linha.ofertas.every(({proposta})=>!proposta.custoFinal||custoFinalDaProposta(quote,proposta).complete));
+  for(;;){
+    const escolhas=Object.fromEntries(linhas
+      .map(linha=>[linha.item.id,linha.ofertas.find(({proposta})=>!fora.has(proposta.id)&&!semCompraIntegral(quote,proposta))?.proposta.id])
+      .filter(([,propostaId])=>propostaId));
+    const dividida=quote.propostas?.find(({id,...proposta})=>temCustoDaCesta(proposta)&&Object.values(escolhas).includes(id)
+      &&pendentes.some(linha=>escolhas[linha.item.id]!==id&&linha.ofertas.some(oferta=>oferta.proposta.id===id)));
+    if(!dividida)return escolhas;
+    fora.add(dividida.id);
+  }
+};
 
 // Exige justificativa quando a escolha não é a mais barata ou quando o item
 // tem menos de duas ofertas (sem concorrência).
@@ -149,7 +164,7 @@ export const avaliarEscolhasCotacao=(quote,escolhas={},justificativas={})=>{
       if(!cost.complete)return {erro:"Complete frete, desconto, impostos adicionais e despesas da proposta antes de gerar pedidos. Informe zero quando não houver cobrança."};
       // Frete fixo não é fracionado: a decisão leva todos os itens da proposta ainda pendentes.
       if(semCompraIntegral(quote,oferta.proposta))return {erro:"Esta proposta tem desconto, impostos ou despesas da compra inteira e um dos itens dela já virou pedido. Escolha outro fornecedor para o saldo ou abra uma nova cotação com os itens que faltam."};
-      if(Object.values(oferta.proposta.custoFinal).some(value=>Number(value)>0)&&pendentes.some(({item})=>precoDaProposta(quote,oferta.proposta,item.id)>0&&escolhas[item.id]!==propostaId)){
+      if(temCustoDaCesta(oferta.proposta)&&pendentes.some(({item})=>precoDaProposta(quote,oferta.proposta,item.id)>0&&escolhas[item.id]!==propostaId)){
         return {erro:"A proposta com custos adicionais deve ser comprada integralmente. Para dividir os itens, revise a cotação com os custos de cada fornecedor."};
       }
     }
@@ -168,10 +183,12 @@ export const avaliarEscolhasCotacao=(quote,escolhas={},justificativas={})=>{
         freteSaldo:jaTemItemDecidido(quote,oferta.proposta)?Number(oferta.proposta.custoFinal?.frete||0):0});
     }
     grupos.get(fornecedorId).itens.push({linha,precoUnit:oferta.precoUnit});
-    const maior=linha.ofertas[linha.ofertas.length-1].precoUnit;
+    // A economia compara com a cesta inteira do concorrente: decidir por partes não conta o
+    // frete dele mais de uma vez.
+    const maior=Math.max(...linha.ofertas.map(({proposta})=>custoFinalDaProposta(quote,proposta).precosFinais[linha.item.id]??precoDaProposta(quote,proposta,linha.item.id)));
     const economiaItem=Math.max(0,(maior-oferta.precoUnit)*linha.qtd);
     economia+=economiaItem;
-    decisoes[linha.item.id]={propostaId:oferta.proposta.id,justificativa,economia:economiaItem};
+    decisoes[linha.item.id]={propostaId:oferta.proposta.id,precoUnit:oferta.precoUnit,justificativa,economia:economiaItem};
   }
   const lista=[...grupos.values()].map(grupo=>({
     ...grupo,total:grupo.itens.reduce((sum,item)=>sum+item.precoUnit*item.linha.qtd,0),

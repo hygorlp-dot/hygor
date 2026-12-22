@@ -2,8 +2,10 @@
 // fornecedor que os deu. Casos reproduzidos na revisão do DRE.
 import { describe, expect, it } from "vitest";
 import { applyPurchaseOrderCommand, PURCHASE_ORDER_COMMAND } from "./purchase-order-commands.js";
+import { applyPurchaseCancellationCommand, PURCHASE_CANCELLATION_COMMAND } from "./purchase-cancellation-command.js";
 import { mapaGerencialCompras } from "./calculations.js";
 import { avaliarEscolhasCotacao, mapaDaCotacao, propostasComOferta, resumoDaCotacao, sugestaoDeEscolhas } from "./quote-map.js";
+import { quotePriceReferences } from "./quote-review.js";
 import { quoteResponseScope, reviewSupplierResponse, storeSupplierResponse } from "./supplier-quote-response.js";
 
 const AGORA = "2026-12-22T09:00:00.000Z";
@@ -334,6 +336,55 @@ describe("compra do saldo de uma cotação já decidida em parte", () => {
     const parcial = decidir(salvarOk(base(), tres({ [campo]: 3 })).data, { a: "pr-2" }, pedido("pc-1", "f-2")).data;
     expect(decidir(parcial, { b: "pr-1", c: "pr-1" }, pedido("pc-2", "f-1")).reason).toMatch(/já virou pedido/);
     expect(sugestaoDeEscolhas(parcial.cotacoes[0])).toEqual({ b: "pr-2", c: "pr-2" });
+  });
+
+  it("a sugestão nunca divide uma proposta com frete, na primeira decisão nem no saldo", () => {
+    const divide = tres();
+    divide.propostas[1].precos.c = 30;
+    const parcial = decidir(salvarOk(base(), divide).data, { a: "pr-2" }, pedido("pc-1", "f-2")).data.cotacoes[0];
+    expect(sugestaoDeEscolhas(parcial)).toEqual({ b: "pr-2", c: "pr-2" });
+    const inicial = { ...cotacao([p1({ precos: { a: 1, b: 90 }, custoFinal: { ...ZERO, frete: 1 } }), p2({ custoFinal: ZERO })]) };
+    expect(sugestaoDeEscolhas(inicial)).toEqual({ a: "pr-2", b: "pr-2" });
+    expect(avaliarEscolhasCotacao(inicial, sugestaoDeEscolhas(inicial)).erro).toBeUndefined();
+  });
+
+  it("depois do saldo, o mapa mostra o preço que foi para o pedido", () => {
+    const parcial = decidir(salvarOk(base(), tres()).data, { a: "pr-2" }, pedido("pc-1", "f-2")).data;
+    const { cotacoes: [quote], pedidos } = decidir(parcial, { b: "pr-1", c: "pr-1" }, pedido("pc-2", "f-1")).data;
+    for (const item of pedidos.find(p => p.id === "pc-2").itens) {
+      const linha = mapaDaCotacao(quote).linhas.find(l => l.item.id === item.cotacaoItemId);
+      expect(linha.ofertas.find(o => o.proposta.id === "pr-1").precoUnit).toBe(item.precoUnit);
+    }
+  });
+
+  it("cancelar o pedido do saldo e decidir de novo cobra um frete só nos pedidos vivos", () => {
+    const parcial = decidir(salvarOk(base(), tres()).data, { a: "pr-2" }, pedido("pc-1", "f-2")).data;
+    const saldo = decidir(parcial, { b: "pr-1", c: "pr-1" }, pedido("pc-2", "f-1")).data;
+    const cancelado = applyPurchaseCancellationCommand(saldo, {
+      type: PURCHASE_CANCELLATION_COMMAND.PURCHASE_CANCELLED, idempotencyKey: "cancela-saldo-000001",
+      expectedVersion: 1, actorId: "u-1", actorName: "Compras", payload: { orderId: "pc-2", reason: "Sem estoque" },
+    }, AGORA);
+    expect(cancelado.ok).toBe(true);
+    const denovo = decidir(cancelado.data, { b: "pr-1", c: "pr-1" }, pedido("pc-3", "f-1"));
+    expect(denovo.ok).toBe(true);
+    const vivos = denovo.data.pedidos.filter(p => p.cotacaoId === "c-1" && p.status !== "cancelado");
+    expect(vivos.map(total)).toEqual([1800, 11700]);
+  });
+
+  it("a economia é a mesma decidindo junto ou por partes", () => {
+    const quote = cotacao([p1({ precos: { a: 50, b: 100 }, custoFinal: { ...ZERO, frete: 100 } }), p2({ precos: { a: 50, b: 100 }, custoFinal: ZERO })]);
+    const data = salvarOk(base(), quote).data;
+    const junto = decidir(data, { a: "pr-2", b: "pr-2" }, pedido("pc-1", "f-2")).data;
+    const partes = decidir(decidir(data, { a: "pr-2" }, pedido("pc-1", "f-2")).data, { b: "pr-2" }, pedido("pc-2", "f-2")).data;
+    expect(junto.cotacoes[0].economia).toBeCloseTo(100, 6);
+    expect(partes.cotacoes[0].economia).toBeCloseTo(100, 6);
+  });
+
+  it("o comparativo de preços usa o mesmo valor da decisão do saldo", () => {
+    const { data } = decidir(salvarOk(base(), tres()).data, { a: "pr-2" }, pedido("pc-1", "f-2"));
+    const linha = mapaDaCotacao(data.cotacoes[0]).linhas.find(l => l.item.id === "b");
+    const referencia = quotePriceReferences(data, data.cotacoes[0]).find(r => r.item.id === "b");
+    expect(referencia.offers.find(o => o.proposalId === "pr-1").price).toBe(linha.ofertas.find(o => o.proposta.id === "pr-1").precoUnit);
   });
 
   it("lê a cotação antiga de um item já decidida com frete", () => {

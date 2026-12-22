@@ -1,4 +1,4 @@
-import {itensDaCotacao,precoDaProposta} from "./quote-map.js";
+import {custoNaDecisao,decisoesDaCotacao,itensDaCotacao,precoDaProposta} from "./quote-map.js";
 import {participantesDaCotacao,quoteResponseOpen} from "./supplier-quote-response.js";
 import {materialPriceHistory} from "./material-price-history.js";
 import {custoFinalDaProposta} from "./final-cost.js";
@@ -24,6 +24,7 @@ export function quotePriceReferences(data,quote,workIds=[]){
  const ownOrders=new Set((data.pedidos||[]).filter(p=>p.cotacaoId===quote.id).map(p=>p.id));
  const history=materialPriceHistory(data,{workIds,basis:"received",price:"final",end:quote.data||""})
   .filter(r=>r.price!=null&&!ownOrders.has(r.orderId));
+ const decisoes=decisoesDaCotacao(quote);
  return itensDaCotacao(quote).map(item=>{
   const material=(data.materiais||[]).find(m=>String(m.id)===String(item.materialId));
   const referenceUnit=unit(item.unidadeRef||material?.unidade),purchaseUnit=unit(item.unidadeCompra||referenceUnit);
@@ -31,7 +32,7 @@ export function quotePriceReferences(data,quote,workIds=[]){
   const conversion=Boolean(referenceUnit&&purchaseUnit&&Number.isFinite(factor)&&factor>0);
   const last=conversion?history.find(r=>String(r.materialId)===String(item.materialId)&&r.referenceUnit===referenceUnit):null;
   const offers=(quote.propostas||[]).filter(p=>!(quote.respostasFornecedor||[]).some(r=>r.proposalId===p.id&&r.status==="pendente")).map(p=>{
-   const cost=custoFinalDaProposta(quote,p),value=cost.complete?cost.precosFinais[item.id]:null;
+   const cost=decisoes[item.id]?custoFinalDaProposta(quote,p):custoNaDecisao(quote,p),value=cost.complete?cost.precosFinais[item.id]:null;
    // Célula indisponível (RF04): o rateio já a exclui; o sinal evita ler o traço como falta de cadastro.
    return {proposalId:p.id,supplierId:p.fornecedorId,indisponivel:estaIndisponivel(quote,p.id,item.id),price:value>0&&conversion?value/factor:null,change:last&&value>0?100*(value/factor-last.price)/last.price:null};
   });

@@ -896,7 +896,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
   // Consulta do mapa salvo, com a escolha por item que alimenta a decisão.
   const [cotConsulta,setCotConsulta]=useState(null);
   const abrirDecisaoCotacao=(cot,event,escolhas=sugestaoDeEscolhas(cot))=>{
-    quoteDecisionTrigger.current=event.currentTarget;
+    quoteDecisionTrigger.current=event?.currentTarget;
     setCotDecisao({cotacaoId:cot.id,version:Number(cot.version||0),escolhas,justificativas:{},
       attempt:{owner:currentUser?.id,context:{companyId:activeCompany(),pageId:"cmp",obraId:cot.obraId,label:`Pedidos da cotação ${codigoDeCotacao(cot)}`}}});
   };
@@ -2059,7 +2059,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
         showToast("Complete ao menos duas propostas antes de gerar o pedido.","warn");return;
       }
       // Arrastar não pode comprar sozinho: abre a decisão por item.
-      setCotDecisao({cotacaoId:card.registro.id,escolhas:sugestaoDeEscolhas(card.registro),justificativas:{}});return;
+      abrirDecisaoCotacao(card.registro);return;
     }
     if(card.tipo==="pedido"&&destino==="entrega"){
       // Do rascunho para "Aguardando entrega" = enviar ao fornecedor.
