@@ -921,8 +921,9 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
       apply(result);
     }finally{setSwitchingCompany(false);}
   };
+  const podeTrocarEmpresa=currentUser?.role==='admin'||currentUser?.canSwitchCompany===true;
   const escolherEmpresa=companyId=>{
-    if(companyId===activeCompany()||currentUser?.role!=='admin'||!currentUser.companyIsolationEnabled)return;
+    if(companyId===activeCompany()||!podeTrocarEmpresa||!currentUser.companyIsolationEnabled)return;
     return trocarContexto(async()=>{
       await encerrarPresenca();
       return trocarEmpresa(companyId);
@@ -1002,7 +1003,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
                   </>
                 )}
               </div>}
-              {currentUser.companyIsolationEnabled&&<CompanySelector companyId={activeCompany()} canSwitch={currentUser.role==='admin'} busy={switchingCompany} onChange={escolherEmpresa}/>}
+              {currentUser.companyIsolationEnabled&&<CompanySelector companyId={activeCompany()} canSwitch={podeTrocarEmpresa} busy={switchingCompany} onChange={escolherEmpresa}/>}
               {currentUser.financeAccess===true&&<StandardButton variant="secondary" size="sm" onClick={trocarPerfil} disabled={switchingCompany}>
                 {currentUser.role==="financeiro"?"Voltar a Compras":"Entrar em Financeiro"}
               </StandardButton>}

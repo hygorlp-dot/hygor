@@ -829,7 +829,7 @@ export const lerArquivoOneDrive = (reference,{signal}={}) => fetch('/api/microso
 export async function trocarEmpresa(companyId){
   if(!temSessao())return {ok:false,error:'Sessão encerrada.'};
   const response=await chamar({action:'load',...credenciais(),companyId});
-  if(response.status!==200||response.companyId!==companyId||!response.companyIsolationEnabled||response.usuario?.role!=='admin'||!response.data){
+  if(response.status!==200||response.companyId!==companyId||!response.companyIsolationEnabled||!(response.usuario?.role==='admin'||response.usuario?.canSwitchCompany)||!response.data){
     return {ok:false,error:response.error||'Esta empresa não está disponível para seu acesso.'};
   }
   sessionEpoch++;renovacaoEmCurso=null;ultimoUpdatedAt=null;presenceAuthBlocked=false;

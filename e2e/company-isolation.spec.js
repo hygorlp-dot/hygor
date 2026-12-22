@@ -175,3 +175,33 @@ for(const role of ['admin','engenheiro'])test(`remover capa respeita a confirmaÃ
   }
   expect(fileWrites).toEqual([]);
 });
+
+test('Engenharia com cadastro nas duas empresas troca pelo seletor do cabeÃ§alho',async({page})=>{
+  const user={id:'engenharia-local',nome:'Engenharia',email:'engenharia@example.test',role:'engenheiro_auditor',canSwitchCompany:true};
+  const stateOf=company=>({...structuredClone(data),usuarios:[user],obras:[{...data.obras[0],name:`Obra exclusiva da ${company.toUpperCase()}`}]});
+  await page.addInitScript(userId=>{
+    for(const company of ['arcd','mrc'])sessionStorage.setItem(`marcell:${company}:arcd-section:${userId}`,'obras');
+  },user.id);
+  await page.route('https://**/*',route=>route.abort());
+  await page.route('**/api/**',route=>route.fulfill({json:{ok:true,items:[],presencas:[]}}));
+  await page.route('**/api/data',route=>{
+    const {action,companyId='arcd'}=route.request().postDataJSON();
+    if(action==='profiles')return route.fulfill({json:{precisaSetup:false}});
+    if(['auth-login','load','auth-refresh'].includes(action)){
+      return route.fulfill({json:{companyId,companyIsolationEnabled:true,usuario:user,
+        data:stateOf(companyId),accessToken:'local-login',refreshToken:'local-refresh'}});
+    }
+    return route.fulfill({json:{companyId,companyIsolationEnabled:true}});
+  });
+  await page.goto('/');
+  await page.getByLabel('E-mail corporativo').fill(user.email);
+  await page.getByLabel('Senha',{exact:true}).fill('senha-de-teste');
+  await page.getByRole('button',{name:'Acessar central MARCELL'}).click();
+  const select=page.getByRole('combobox',{name:'Empresa',exact:true});
+  await expect(select).toHaveValue('arcd');
+  await expect(page.locator('main')).toContainText('Obra exclusiva da ARCD');
+  await select.selectOption('mrc');
+  await expect(select).toHaveValue('mrc');
+  await expect(page.locator('main')).toContainText('Obra exclusiva da MRC');
+  await expect(page.locator('main')).not.toContainText('Obra exclusiva da ARCD');
+});

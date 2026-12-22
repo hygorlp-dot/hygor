@@ -19,3 +19,10 @@ it('recusa acesso negado ou resposta de outra empresa conservando a origem',asyn
   expect((await api.trocarEmpresa('mrc')).ok).toBe(false);expect(scope.activeCompany()).toBe('arcd');
   expect((await api.trocarEmpresa('mrc')).ok).toBe(false);expect(scope.activeCompany()).toBe('arcd');
 });
+it('troca a empresa de quem não é administrador somente quando o servidor confirma o vínculo nas duas',async()=>{
+  const engineer=extra=>({...successful,usuario:{id:'eng',role:'engenheiro',...extra}});
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValueOnce(response(engineer())).mockResolvedValueOnce(response(engineer({canSwitchCompany:true}))));
+  const api=await import('./api.js'),scope=await import('./lib/company-scope.js');api.abrirSessao('eng','1234');
+  expect((await api.trocarEmpresa('mrc')).ok).toBe(false);expect(scope.activeCompany()).toBe('arcd');
+  expect(await api.trocarEmpresa('mrc')).toEqual({ok:true,companyId:'mrc'});
+});
