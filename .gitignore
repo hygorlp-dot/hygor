@@ -27,9 +27,14 @@ storybook-static/
 # propósito, para que qualquer pessoa usando Claude Code neste repositório
 # tenha os mesmos agentes disponíveis. Também versionado: .claude/settings.json
 # (permissões do Claude Code definidas pelo responsável, ex.: SQL no Supabase).
+# Também versionado: o comando /mrc-ui da equipe de UI/UX (.claude/skills/mrc-ui/).
+# As demais skills locais continuam fora do repositório.
 .claude/*
 !.claude/agents/
 !.claude/settings.json
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/mrc-ui/
 .claude-flow/
 .swarm/
 playwright-report/
