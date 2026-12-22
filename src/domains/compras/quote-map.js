@@ -68,7 +68,7 @@ export const custoNaDecisao=(quote,proposta)=>{
 };
 
 // Linha decidida mostra o preço que foi para o pedido. Decisões antigas não o guardam.
-const precoDecidido=(decisao,proposta)=>decisao?.propostaId===proposta.id?decisao.precoUnit:undefined;
+export const precoDecidido=(decisao,proposta)=>decisao?.propostaId===proposta.id?decisao.precoUnit:undefined;
 
 // Linhas do mapa: uma por item, com as ofertas ordenadas pelo menor preço
 // (empate pelo menor prazo) e a melhor destacada. Oferta indisponível não

@@ -350,10 +350,13 @@ describe("compra do saldo de uma cotação já decidida em parte", () => {
 
   it("depois do saldo, o mapa mostra o preço que foi para o pedido", () => {
     const parcial = decidir(salvarOk(base(), tres()).data, { a: "pr-2" }, pedido("pc-1", "f-2")).data;
-    const { cotacoes: [quote], pedidos } = decidir(parcial, { b: "pr-1", c: "pr-1" }, pedido("pc-2", "f-1")).data;
+    const depois = decidir(parcial, { b: "pr-1", c: "pr-1" }, pedido("pc-2", "f-1")).data;
+    const { cotacoes: [quote], pedidos } = depois;
     for (const item of pedidos.find(p => p.id === "pc-2").itens) {
       const linha = mapaDaCotacao(quote).linhas.find(l => l.item.id === item.cotacaoItemId);
       expect(linha.ofertas.find(o => o.proposta.id === "pr-1").precoUnit).toBe(item.precoUnit);
+      const historico = quotePriceReferences(depois, quote).find(r => r.item.id === item.cotacaoItemId);
+      expect(historico.offers.find(o => o.proposalId === "pr-1").price).toBe(item.precoUnit);
     }
   });
 
