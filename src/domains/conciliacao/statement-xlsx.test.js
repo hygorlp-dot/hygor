@@ -70,6 +70,29 @@ it.each(['Inf.','Operação','Entrada/Saída','','Valor'])('reconhece a coluna D
 it('não confunde outras colunas com D/C',()=>{
   expect(readStatementRows([['Data','Histórico','Valor','Conciliado','Documento'],
     ['10/12/2026','A',10.5,'S','-'],['10/12/2026','B',-20,'S','-']]).map(row => row.valor)).toEqual([10.5,-20]);
+  const signed = (title,...cells) => readStatementRows([['Data','Histórico','Valor',title],
+    ['10/12/2026','Recebido',500,cells[0]],['10/12/2026','Pago',-20,cells[1]]]).map(row => row.valor);
+  for (const [title,...cells] of [['Saldo','2.000,00D','2.020,00D'],['Documento','123-D','124-D'],['Categoria','D','D'],
+    ['Cartão','Débito',''],['Conta','C','C']]) expect(signed(title,...cells)).toEqual([500,-20]);
+});
+
+it('não inverte a entrada pela coluna Saldo negativa',()=>{
+  const read = (...values) => readStatementRows([['Data','Histórico','Valor','Saldo'],...values.map(([value,balance]) =>
+    ['10/12/2026','Pix',value,balance])]).map(row => row.valor);
+  expect(read(['500,00C','2.000,00D'],['80,00D','2.080,00D'])).toEqual([500,-80]);
+  expect(read(['500,00','300,00 D'],['100,00','200,00 D'])).toEqual([500,100]);
+  expect(read([500,'D'],[100,'C'])).toEqual([500,100]);
+});
+
+it('bloqueia quando só há indício de débito em coluna desconhecida',()=>{
+  expect(readStatementRows([['Data','Histórico','Valor','Cartão'],['10/12/2026','Compra',50,'Débito'],
+    ['10/12/2026','Pix recebido',10,'']]).map(row => row.valor)).toEqual([NaN,10]);
+});
+
+it('reconhece a coluna D/C mesmo com marcação diferente nas linhas de saldo e total',()=>{
+  expect(readStatementRows([['Data','Histórico','Valor','Inf.'],['01/12/2026','SALDO ANTERIOR',900,'*'],
+    ['10/12/2026','Pix enviado',500,'D'],['10/12/2026','Pix recebido',20,'C'],['Total','Total','Total','Total']])
+    .map(row => row.valor)).toEqual([-500,20]);
 });
 
 it('bloqueia saída sem sinal indicada só pelo tipo',()=>{
@@ -84,9 +107,9 @@ it('não dobra o valor da coluna única Entradas/Saídas',()=>{
 
 it('ignora rótulos de saldo e total, sem descartar pagamento parecido',()=>{
   const labels = ['SALDO ANTERIOR','SALDO DIA','SALDO ATUAL','SALDO BLOQ.ANTERIOR','SALDO INVEST FACIL','SALDO CONTA CORRENTE',
-    'SALDO TOTAL DISPONÍVEL DIA','SALDO EM 30/11/2026','SDO CTA/APL AUTOMATICAS','S A L D O','TOTAL DO DIA','Total de saídas'];
+    'SALDO TOTAL DISPONÍVEL DIA','SALDO EM 30/11/2026','SDO CTA/APL AUTOMATICAS','S A L D O','SALDO FINAL DO PERÍODO','SALDO DISPONÍVEL PARA SAQUE','SALDO BLOQUEADO JUDICIAL','SALDO NA DATA','SALDO C/C','SALDO FINAL 12/2026','TOTAL DO DIA','Total de saídas'];
   const result = readStatementSheet([header,...labels.map(label => ['10/12/2026',label,500]),
-    ['10/12/2026','SALDO TOTAL NF 123 FORNECEDOR',-80],['10/12/2026','TOTAL EXPRESS LOGISTICA',-90]]);
+    ['10/12/2026','SALDO TOTAL NF 123 FORNECEDOR',-80],['10/12/2026','Saldo conta 4455',-80],['10/12/2026','TOTAL EXPRESS LOGISTICA',-90]]);
   expect(result.ignored.map(row => row.descricao)).toEqual(labels);
-  expect(result.rows.map(row => row.valor)).toEqual([NaN,-90]);
+  expect(result.rows.map(row => row.valor)).toEqual([NaN,NaN,-90]);
 });
