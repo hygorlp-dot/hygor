@@ -124,3 +124,5 @@
 .purchase-contract-hint{margin-top:var(--arcd-space-half);padding:var(--arcd-space-1) var(--arcd-space-2);border:var(--arcd-border-width) solid var(--arcd-warning-border);border-radius:var(--arcd-radius-control);background:var(--arcd-warning-surface);color:var(--arcd-warning-text);font-size:var(--arcd-type-caption);font-weight:var(--arcd-font-weight-semibold);line-height:var(--arcd-line-height-normal)}
 /* Resumo das propostas em frases, no topo da decisão do mapa de cotação. */
 .purchase-quote-summary{display:grid;gap:var(--arcd-space-1);margin:0;padding:var(--arcd-space-2) var(--arcd-space-3) var(--arcd-space-2) var(--arcd-space-5);border:var(--arcd-border-width) solid var(--arcd-border-default);border-radius:var(--arcd-radius-control);background:var(--arcd-surface-muted);color:var(--arcd-text-primary);font-size:var(--arcd-type-label);line-height:var(--arcd-line-height-normal)}
+/* CMP-VOBI RF05: "Limpar busca" separado de "Limpar filtros" nas listas de Compras. */
+.purchase-clear-actions{display:inline-flex;align-items:center;flex-wrap:wrap;gap:var(--arcd-space-2)}

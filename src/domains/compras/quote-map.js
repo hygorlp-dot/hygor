@@ -6,6 +6,7 @@
 
 import { contar } from "../../design-system/copy.js";
 import { custoFinalDaProposta } from "./final-cost.js";
+import { estaIndisponivel } from "./quote-availability.js";
 export const ITEM_COTACAO_LEGADO="__item";
 const EPS=0.000001;
 
@@ -22,7 +23,10 @@ export const itensDaCotacao=quote=>{
   }];
 };
 
+// Célula indisponível (RF04) não tem preço, mesmo que a proposta ainda guarde
+// um valor antigo: nenhum consumidor pode usá-lo como oferta.
 export const precoDaProposta=(quote,proposal,itemId)=>{
+  if(estaIndisponivel(quote,proposal?.id,itemId))return 0;
   const value=cotacaoMultiItens(quote)
     ?Number(proposal?.precos?.[itemId]||0)
     :Number(proposal?.precoUnit||0);
@@ -41,7 +45,9 @@ export const decisoesDaCotacao=quote=>{
 };
 
 // Linhas do mapa: uma por item, com as ofertas ordenadas pelo menor preço
-// (empate pelo menor prazo) e a melhor destacada.
+// (empate pelo menor prazo) e a melhor destacada. Oferta indisponível não
+// entra, e o rateio do custo final já a exclui. O menor total só é destacado
+// entre propostas que cobrem todas as linhas da cotação.
 export const mapaDaCotacao=quote=>{
   const propostas=(quote?.propostas||[]).filter(p=>!(quote.respostasFornecedor||[]).some(r=>r.proposalId===p.id&&r.status==="pendente"));
   const custos=new Map(propostas.map(p=>[p.id,custoFinalDaProposta(quote,p)]));
@@ -49,6 +55,7 @@ export const mapaDaCotacao=quote=>{
   const linhas=itensDaCotacao(quote).map(item=>{
     const qtd=Number(item.qtd||0);
     const ofertas=propostas
+      .filter(proposta=>!estaIndisponivel(quote,proposta.id,item.id))
       .map(proposta=>({proposta,precoUnit:custos.get(proposta.id).precosFinais[item.id]??precoDaProposta(quote,proposta,item.id)}))
       .filter(oferta=>oferta.precoUnit>0)
       .map(oferta=>({...oferta,total:oferta.precoUnit*qtd}))
@@ -65,7 +72,13 @@ export const mapaDaCotacao=quote=>{
   const pendentes=linhas.filter(linha=>!linha.decisao);
   const coberturaPorProposta=Object.fromEntries(propostas.map(proposta=>[proposta.id,
     pendentes.filter(linha=>linha.ofertas.some(oferta=>oferta.proposta.id===proposta.id)).length]));
-  return {linhas,totaisPorProposta,totalPendente:pendentes.length,coberturaPorProposta};
+  const cestaCompletaPorProposta=Object.fromEntries(propostas.map(proposta=>[proposta.id,
+    linhas.length>0&&linhas.every(linha=>linha.ofertas.some(oferta=>oferta.proposta.id===proposta.id))]));
+  const menorTotalCompletoPropostaId=propostas
+    .filter(proposta=>cestaCompletaPorProposta[proposta.id]&&Number(totaisPorProposta[proposta.id])>0)
+    .sort((a,b)=>Number(totaisPorProposta[a.id])-Number(totaisPorProposta[b.id]))[0]?.id||"";
+  return {linhas,totaisPorProposta,totalPendente:pendentes.length,coberturaPorProposta,
+    cestaCompletaPorProposta,menorTotalCompletoPropostaId};
 };
 
 export const itensPendentesDaCotacao=quote=>mapaDaCotacao(quote).linhas.filter(linha=>!linha.decisao);
@@ -138,21 +151,32 @@ export const avaliarEscolhasCotacao=(quote,escolhas={},justificativas={})=>{
 // números do mapa (custo final, itens ainda pendentes); não escolhe nada sozinho.
 const reais=valor=>Number(valor||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 export const resumoDaCotacao=(quote,nomeFornecedor=()=>"")=>{
-  const linhas=itensPendentesDaCotacao(quote).filter(linha=>linha.ofertas.length);
+  const pendentes=itensPendentesDaCotacao(quote);
+  const linhas=pendentes.filter(linha=>linha.ofertas.length);
   if(!linhas.length)return [];
+  // Linhas sem oferta apta (sem preço ou indisponíveis em todos) continuam na
+  // contagem: não há "comprar tudo" nem economia de cesta integral sem elas.
+  const semOferta=pendentes.length-linhas.length;
   const nome=proposta=>nomeFornecedor(proposta.fornecedorId)||proposta.fornecedorNome||"Fornecedor sem nome";
   const propostas=new Map(linhas.flatMap(linha=>linha.ofertas.map(oferta=>[oferta.proposta.id,oferta.proposta])));
   const resumo=[...propostas.values()].map(proposta=>{
     const ofertas=linhas.map(linha=>linha.ofertas.find(oferta=>oferta.proposta.id===proposta.id));
     return {proposta,vitorias:linhas.filter(linha=>linha.melhorPropostaId===proposta.id).length,
-      completo:ofertas.every(Boolean),total:ofertas.reduce((soma,oferta)=>soma+(oferta?.total||0),0)};
+      completo:!semOferta&&ofertas.every(Boolean),total:ofertas.reduce((soma,oferta)=>soma+(oferta?.total||0),0)};
   });
-  const frases=[`${contar(linhas.length,"item","itens")} a decidir, com preço de ${contar(resumo.length,"fornecedor","fornecedores")}.`];
+  const frases=[`${contar(pendentes.length,"item","itens")} a decidir, com preço de ${contar(resumo.length,"fornecedor","fornecedores")}.`];
+  if(semOferta)frases.push(`${linhas.length.toLocaleString("pt-BR")} de ${contar(pendentes.length,"item","itens")} com oferta • ${semOferta.toLocaleString("pt-BR")} sem oferta.`);
   const vencedores=resumo.filter(r=>r.vitorias).sort((a,b)=>b.vitorias-a.vitorias);
   frases.push(`Menor preço: ${vencedores.map(r=>`${nome(r.proposta)} em ${contar(r.vitorias,"item","itens")}`).join("; ")}.`);
   const dividido=linhas.reduce((soma,linha)=>soma+linha.ofertas[0].total,0);
   const unico=resumo.filter(r=>r.completo).sort((a,b)=>a.total-b.total)[0];
-  if(unico){
+  if(semOferta){
+    const alvo=linhas.length===1?"do item com oferta":`dos ${linhas.length.toLocaleString("pt-BR")} itens com oferta`;
+    frases.push(`Total ${alvo}, pelo menor preço de cada item: ${reais(dividido)}, em ${contar(vencedores.length,"pedido","pedidos")}.`);
+    frases.push(semOferta===1
+      ?"O item sem oferta continua pendente na cotação."
+      :`Os ${semOferta.toLocaleString("pt-BR")} itens sem oferta continuam pendentes na cotação.`);
+  }else if(unico){
     const diferenca=unico.total-dividido;
     frases.push(diferenca>0.005
       ?`Comprar tudo de ${nome(unico.proposta)} custa ${reais(unico.total)}. Dividir pelo menor preço de cada item custa ${reais(dividido)}: ${reais(diferenca)} a menos (${(diferenca/unico.total*100).toLocaleString("pt-BR",{maximumFractionDigits:1})}%), em ${contar(vencedores.length,"pedido","pedidos")}.`

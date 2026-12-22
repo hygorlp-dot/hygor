@@ -2,6 +2,8 @@ import { Inp } from "../../../legacy/ui.jsx";
 import { fmt } from "../../../legacy/format.js";
 import { CAMPOS_CUSTO_FINAL, custoFinalDaProposta } from "../final-cost";
 import "./purchase-dossier.css";
+import { contar } from "../../../design-system/copy.js";
+import { participantesVisiveis, ROTULOS_ESTADO_PARTICIPANTE } from "../quote-participants.js";
 import {OrderTermsFields} from "./OrderConditions";
 
 export function CommercialTerms({proposal,onChange,disabled=false}){
@@ -13,17 +15,24 @@ export function CommercialTerms({proposal,onChange,disabled=false}){
   </fieldset>;
 }
 
+// Mostra todos os participantes visíveis. Só propostas aptas (sem revisão
+// pendente e com preço) entram no custo e no destaque; os demais aparecem com
+// o estado por extenso e traço nas colunas que não se aplicam.
+const Dash=({label})=><><span aria-hidden="true">—</span><span className="sr-only">{label}</span></>;
 export function CostComparison({quote,supplierName}){
-  const rows=(quote.propostas||[]).filter(p=>!(quote.respostasFornecedor||[]).some(r=>r.proposalId===p.id&&r.status==="pendente")).map(proposal=>({proposal,...custoFinalDaProposta(quote,proposal)}));
-  const comparable=rows.filter(r=>r.complete&&r.coberturaCompleta);
+  const participants=participantesVisiveis(quote);
+  const rows=participants.map(p=>{const compared=p.tipo==="proposta"&&!p.emRevisao;return {p,proposal:p.participante,compared,...(compared?custoFinalDaProposta(quote,p.participante):{})};});
+  const comparable=rows.filter(r=>r.compared&&r.complete&&r.coberturaCompleta);
   const minimum=comparable.length>1?Math.min(...comparable.map(r=>r.total)):null;
   return <section className="purchase-cost-comparison"><h3>Comparativo de custo final</h3>
-    <p>Frete, desconto e despesas entram no custo dos itens por rateio proporcional. Compras parciais com adicionais exigem revisão da oferta. Só propostas completas para a mesma cesta recebem destaque.</p>
+    <p>Frete, desconto e despesas entram no custo dos itens por rateio proporcional. Itens indisponíveis ficam fora do subtotal e do rateio. Compras parciais com adicionais exigem revisão da oferta. Só propostas completas para a mesma cesta recebem destaque.</p>
     {!rows.length&&<p>Nenhuma proposta cadastrada para comparar.</p>}
     <div className="purchase-cost-scroll" role="region" aria-label="Valores das propostas" tabIndex={0}><table className="arcd-data-table__table"><thead><tr><th>Fornecedor</th><th>Itens</th><th>Frete</th><th>Desconto</th><th>Impostos adicionais</th><th>Despesas</th><th>Custo final</th><th>Entrega / pagamento</th></tr></thead><tbody>
-      {rows.map(r=><tr key={r.proposal.id}><th scope="row">{supplierName(r.proposal.fornecedorId)}</th><td data-label="Itens">{fmt(r.subtotal)}{!r.coberturaCompleta&&<small>Cesta incompleta</small>}</td>
+      {rows.map(r=><tr key={r.p.id}><th scope="row">{supplierName(r.proposal.fornecedorId)}<small>{ROTULOS_ESTADO_PARTICIPANTE[r.p.estado]||"Sem estado"} · {contar(r.p.contagens.ofertados,"item ofertado","itens ofertados")}{r.p.contagens.indisponiveis?` · ${contar(r.p.contagens.indisponiveis,"indisponível","indisponíveis")}`:""}</small></th>
+        {!r.compared?<><td data-label="Itens">{r.p.emRevisao?"Aguardando revisão":<Dash label="Sem proposta"/>}</td>{Object.keys(CAMPOS_CUSTO_FINAL).map(key=><td key={key} data-label={CAMPOS_CUSTO_FINAL[key]}><Dash label="Não se aplica"/></td>)}<td className="purchase-cost-total" data-label="Custo final"><Dash label="Não se aplica"/></td></>
+        :<><td data-label="Itens">{fmt(r.subtotal)}{!r.coberturaCompleta&&<small>Cesta incompleta</small>}</td>
         {Object.keys(CAMPOS_CUSTO_FINAL).map(key=><td key={key} data-label={CAMPOS_CUSTO_FINAL[key]}>{r.missing.includes(key)?"Não informado":r.invalid.includes(key)?"Valor inválido":fmt(Number(r.proposal.custoFinal[key]))}</td>)}
-        <td className="purchase-cost-total" data-label="Custo final"><strong>{r.complete?fmt(r.total):"A revisar"}</strong>{minimum!==null&&r.complete&&r.coberturaCompleta&&r.total===minimum&&<small>Menor custo final</small>}</td>
+        <td className="purchase-cost-total" data-label="Custo final"><strong>{r.complete?fmt(r.total):"A revisar"}</strong>{minimum!==null&&r.complete&&r.coberturaCompleta&&r.total===minimum&&<small>Menor custo final</small>}</td></>}
         <td data-label="Entrega / pagamento">{r.proposal.prazoDias==null||r.proposal.prazoDias===""?"Prazo não informado":`${r.proposal.prazoDias} dias`}<small>{r.proposal.condicoesPagamento||"Pagamento não informado"}</small></td></tr>)}
     </tbody></table></div>
   </section>;

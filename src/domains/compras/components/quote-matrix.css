@@ -1,0 +1,30 @@
+/* Matriz de cotação (CMP-VOBI • RF03/RF04). Só tokens do design-system; o cabeçalho
+   fixo vem de .arcd-sticky-table-header-cells, e aqui só a coluna do item fica presa à esquerda. */
+.quote-matrix { display:grid; gap:var(--arcd-space-3); min-width:0; }
+.quote-matrix__top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--arcd-space-2); }
+.quote-matrix__top h3 { font-size:var(--arcd-type-section-title); font-weight:var(--arcd-font-weight-semibold); }
+.quote-matrix__note { font-size:var(--arcd-type-label); color:var(--arcd-text-secondary); }
+.quote-matrix__scroll { overflow:auto; max-height:70vh; max-width:100%; isolation:isolate; font-variant-numeric:tabular-nums; border:var(--arcd-border-width) solid var(--arcd-border-default); border-radius:var(--arcd-box-radius); }
+.quote-matrix__scroll:focus-visible { outline:2px solid var(--arcd-focus-ring); outline-offset:2px; }
+.quote-matrix__table { border-collapse:separate; border-spacing:0; width:max-content; min-width:100%; }
+.quote-matrix__table :is(th,td) { min-width:190px; max-width:240px; padding:var(--arcd-space-2) var(--arcd-space-3); text-align:start; vertical-align:top; background:var(--arcd-surface-card); border-bottom:var(--arcd-border-width) solid var(--arcd-border-default); font-size:var(--arcd-type-body); }
+.quote-matrix__table > thead > tr > th { z-index:2; background:var(--arcd-surface-muted); }
+.quote-matrix__table > tfoot > tr > :is(th,td) { background:var(--arcd-surface-muted); }
+.quote-matrix__item { position:sticky; inset-inline-start:0; z-index:1; min-width:180px; width:220px; border-inline-end:var(--arcd-border-width) solid var(--arcd-border-default); }
+.quote-matrix__table > thead > tr > .quote-matrix__item { z-index:3; }
+.quote-matrix__table small { display:block; margin-top:var(--arcd-space-1); font-size:var(--arcd-type-caption); color:var(--arcd-text-secondary); }
+.quote-matrix__supplier > * + * { margin-top:var(--arcd-space-1); }
+.quote-matrix__supplier-head { display:flex; align-items:flex-end; gap:var(--arcd-space-2); }
+.quote-matrix__supplier-head > :first-child { flex:1; min-width:0; }
+.quote-matrix__cell > * + * { margin-top:var(--arcd-space-1); }
+.quote-matrix__cell[data-state="indisponivel"] { background:var(--arcd-surface-muted); }
+.quote-matrix__cell[data-state="melhor"] > small { color:var(--arcd-success-text); font-weight:var(--arcd-font-weight-semibold); }
+.quote-matrix__choice { display:flex; align-items:center; gap:var(--arcd-space-2); font-size:var(--arcd-type-label); color:var(--arcd-text-primary); }
+.quote-matrix__unavailable strong { font-weight:var(--arcd-font-weight-semibold); }
+.quote-matrix__total { font-size:var(--arcd-type-label); color:var(--arcd-text-primary); }
+.quote-matrix-dash { color:var(--arcd-text-secondary); }
+.quote-matrix__dialog { display:grid; gap:var(--arcd-space-3); }
+@media (max-width:600px) {
+  .quote-matrix__table :is(th,td) { min-width:160px; }
+  .quote-matrix__item { min-width:130px; width:140px; max-width:150px; }
+}

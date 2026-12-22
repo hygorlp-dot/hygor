@@ -76,7 +76,10 @@ import {
   historicoPrecoTodos, mapaGerencialCompras,
 } from "../calculations";
 import { canManagePurchases, canActOnPurchaseQueue } from "../permissions";
-import { buildPurchaseWorkspace, matchesPurchaseSearch } from "../workspace";
+import { buildPurchaseWorkspace, codigosDeCotacao, itensComCatalogo, matchesPurchaseSearch } from "../workspace";
+import { TITULO_DOCUMENTO_MAX, textoPesquisavelDocumento, tituloExibido } from "../document-title.js";
+import { PurchaseDocumentList } from "./PurchaseDocumentList.jsx";
+import { Badge as StatusTag } from "../../../design-system/primitives/Badge.jsx";
 import { CatalogMaterialSearch } from "./CatalogMaterialSearch.jsx";
 import { usePurchaseSave } from "../use-purchase-save";
 import { PurchaseNavigation, PurchaseWorkspace, PURCHASE_AREA_LABELS } from "./PurchaseWorkspace";
@@ -88,6 +91,7 @@ import {
   nomeArquivoCompras, planilhaFila, planilhaOrcadoComprado, planilhaOrcadoPorObra, planilhaPanorama, planilhaOrigensPanorama, planilhasAuditoriaPedidos,
 } from "../export-sheets";
 import { Button } from "../../../design-system/primitives/Button";
+import { Input } from "../../../design-system/primitives/Input";
 import { Select } from "../../../design-system/primitives/Select";
 import { PageHeader } from "../../../design-system/patterns/PageHeader.jsx";
 import { WorkspaceFilters } from "../../../design-system/patterns/WorkspaceNavigation.jsx";
@@ -130,6 +134,28 @@ import {
 } from "../../../api";
 
 const OperationalPilot = lazy(()=>import("../../../features/pilot/OperationalPilot.jsx"));
+
+// CMP-VOBI RF02: colunas das listas de documentos. A primeira é sempre
+// "Título · código"; `compact` entra no resumo do celular.
+const COLUNAS_SOLICITACAO=[
+  {id:"documento",header:"Título · solicitação"},
+  {id:"obra",header:"Obra",compact:true},
+  {id:"itens",header:"Itens",compact:true},
+  {id:"necessidade",header:"Necessidade",compact:true},
+  {id:"status",header:"Situação",compact:true},
+  {id:"alerta",header:"Prioridade e alertas",compact:true},
+];
+const COLUNAS_PEDIDO=[
+  {id:"documento",header:"Título · pedido"},
+  {id:"obra",header:"Obra"},
+  {id:"fornecedor",header:"Fornecedor",compact:true},
+  {id:"itens",header:"Itens",compact:true},
+  {id:"entrega",header:"Entrega",compact:true},
+  {id:"status",header:"Situação",compact:true},
+  {id:"valor",header:"Valor",compact:true},
+];
+const ROTULO_STATUS_SOLICITACAO={enviada:"Nova · aguardando Compras",em_analise:"Em análise",pedido_gerado:"Pedido gerado",cancelada:"Cancelada"};
+const ROTULO_APROVACAO={em_andamento:"Aguardando aprovação",bloqueada:"Aprovação sem configuração",reprovada:"Solicitação reprovada"};
 
 function PurchaseSaveNotice({save}){
   const [started,setStarted]=useState(save?.state==="saving");
@@ -253,6 +279,10 @@ function ModalSolicitacaoCompra({form,setForm,onSave,onOpenExisting,basesReferen
     <MessageRequestImport form={form} setForm={setForm} obras={obras} materiais={data?.materiais||[]} requests={data?.solicitacoesCompra||[]}
       onOpenExisting={record=>setConfirmarSaida(record)} disabled={salvando||recovering}/>
     <section className="purchase-request-section"><header><span>1</span><div><h3>Contexto da solicitação</h3><p>Defina onde e quando os materiais precisam chegar.</p></div></header>
+    <Input label="Título da solicitação" name="purchase-request-title" maxLength={TITULO_DOCUMENTO_MAX} autoComplete="off"
+      value={form.titulo??""} onChange={event=>setForm(f=>({...f,titulo:event.target.value}))} error={erros.fieldErrors?.titulo}
+      placeholder="Ex.: Complementos hidráulicos do 2º pavimento"
+      description={`Opcional. Aparece na lista e na busca, com até ${TITULO_DOCUMENTO_MAX} caracteres. Sem título, a lista mostra o primeiro material.`}/>
     <div className="purchase-request-context" style={{gridTemplateColumns:formGrid(3)}}>
       <Sel label="Obra *" value={form.obraId} onChange={trocarObra} options={obras.map(o=>({v:o.id,l:o.name}))} error={erros.fieldErrors?.obraId}/>
       <Inp label="Data necessária na obra *" type="date" value={form.necessidade} onChange={F("necessidade")} error={erros.fieldErrors?.necessidade}/>
@@ -434,6 +464,12 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
     </>}>
       <fieldset disabled={salvando} style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
         <p className="purchase-form-context"><b>Obra da compra:</b> {(data?.obras||[]).find(o=>o.id===form.obraId)?.name||"Obra não informada"}</p>
+        <Input label="Título do pedido" name="purchase-order-title" maxLength={TITULO_DOCUMENTO_MAX} autoComplete="off"
+          value={form.titulo??""} onChange={event=>setForm(f=>({...f,titulo:event.target.value}))}
+          placeholder="Ex.: Fachada ventilada"
+          description={form.solicitacaoId&&!form.id
+            ?`Sugerido pela solicitação. Pode ser alterado; mudar o título do pedido não muda o da solicitação. Até ${TITULO_DOCUMENTO_MAX} caracteres.`
+            :`Opcional. Aparece na lista e na busca, com até ${TITULO_DOCUMENTO_MAX} caracteres.`}/>
         <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-3)"}}>
           <Sel label="Fornecedor *" value={form.fornecedorId} onChange={F("fornecedorId")}
                options={[{v:"",l:"Selecione..."}, ...fornecedores.map(f=>({v:f.id,l:f.nome}))]}/>
@@ -895,6 +931,21 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
       const eb=slaSolicitacao(b,today())?.status==="estourado"?1:0;
       return (eb-ea)||(b.criadoEm||"").localeCompare(a.criadoEm||"");
     }),[data.solicitacoesCompra,obraIdsMapa]);
+  // CMP-VOBI RF05: busca da lista de solicitações. O texto pesquisável junta
+  // código (com e sem hífen), título, todos os itens, solicitante e obra.
+  const [buscaSolicitacoes,setBuscaSolicitacoes]=useSessionState("buscaSolicitacoes","");
+  const solicitacoesVisiveis=useMemo(()=>{
+    if(!String(buscaSolicitacoes||"").trim())return solicitacoes;
+    const nomesObra=new Map((data.obras||[]).map(o=>[o.id,o.name]));
+    return solicitacoes.filter(s=>matchesPurchaseSearch(buscaSolicitacoes,
+      textoPesquisavelDocumento({...s,obra:nomesObra.get(s.obraId)||""},s.numero||""),s.solicitanteNome));
+  },[solicitacoes,buscaSolicitacoes,data.obras]);
+  // Quem navega até uma solicitação (vínculo, retorno) precisa encontrá-la:
+  // a busca da lista não pode escondê-la.
+  useEffect(()=>{
+    if(!registroFoco||!String(buscaSolicitacoes||"").trim())return;
+    if(solicitacoes.some(s=>s.id===registroFoco)&&!solicitacoesVisiveis.some(s=>s.id===registroFoco))setBuscaSolicitacoes("");
+  },[registroFoco]);
   const [negotiationSuppliers,setNegotiationSuppliers]=useSessionState("negotiationSuppliers",{});
   const canNegotiateAcrossWorks=todasObras&&!currentUser?.obraId&&podeProcessar;
   const negotiationDate=today();
@@ -938,14 +989,17 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
     [materiais]
   );
 
+  const pedidosDaObra = useMemo(() => (data.pedidos||[]).filter(p => obraIdsMapa.includes(p.obraId)), [data.pedidos, obraIdsMapa]);
+  // CMP-VOBI RF05: a busca usa o mesmo texto pesquisável da solicitação
+  // (código com e sem hífen, título, itens do catálogo, fornecedor e obra).
   const pedidos = useMemo(() => {
-    const t = busca.trim().toLowerCase();
-    return (data.pedidos||[])
-      .filter(p => obraIdsMapa.includes(p.obraId))
-      .filter(p => matchesPurchaseSearch(t,p.numero,nomeForn(p.fornecedorId),
-        obras.find(o=>o.id===p.obraId)?.name,(p.itens||[]).map(i=>[nomeMat(i.materialId),i.descricaoRef,i.codigoRef])))
+    const termo = String(busca||"").trim();
+    const catalogo = new Map((data.materiais||[]).map(m => [m.id, m]));
+    return pedidosDaObra
+      .filter(p => !termo || matchesPurchaseSearch(termo, textoPesquisavelDocumento({...p,itens:itensComCatalogo(p.itens,catalogo),
+        fornecedor:nomeForn(p.fornecedorId),obra:obras.find(o=>o.id===p.obraId)?.name||""},p.numero||"")))
       .sort((a,b) => (b.data||"").localeCompare(a.data||""));
-  }, [data.pedidos, obraIdsMapa, busca, nomeForn, nomeMat, obras]);
+  }, [pedidosDaObra, busca, nomeForn, obras, data.materiais]);
   // R4: filtros da aba Pedidos por cima da busca. As contagens e as opções de
   // fornecedor/obra saem do mesmo recorte (escopo + busca), para não oferecer
   // um filtro que dá lista vazia.
@@ -1045,19 +1099,24 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
   const obraPorId       = useMemo(() => new Map((data.obras||[]).map(o => [o.id, o])), [data.obras]);
   const materialPorId   = useMemo(() => new Map((data.materiais||[]).map(m => [m.id, m])), [data.materiais]);
   const solicitacaoPorId= useMemo(() => new Map((data.solicitacoesCompra||[]).map(s => [s.id, s])), [data.solicitacoesCompra]);
+  // CMP-VOBI RF05: código exibido estável (calculado sobre todas as cotações
+  // da empresa, antes de recorte e filtro, nunca gravado) e busca pelo mesmo
+  // texto pesquisável de SC e PC: código, título da SC, itens, fornecedores e obra.
+  const codigoCotacao=useMemo(()=>codigosDeCotacao(data.cotacoes),[data.cotacoes]);
   const cotacoesFiltradas=useMemo(()=>{
-    const termo=buscaCotacao.trim().toLocaleLowerCase("pt-BR");
+    const termo=buscaCotacao.trim();
     return cotacoes.filter(c=>{
       if(statusCotacao!=="todas"&&c.status!==statusCotacao)return false;
       if(inicioCotacao&&String(c.data||"")<inicioCotacao)return false;
       if(fimCotacao&&String(c.data||"")>fimCotacao)return false;
       if(!termo)return true;
-      const materiaisCotacao=itensDaCotacao(c).map(i=>materialPorId.get(i.materialId)).map(m=>`${m?.codigo||""} ${m?.descricao||""}`).join(" ");
-      const fornecedoresCotacao=(c.propostas||[]).map(p=>fornecedorPorId.get(p.fornecedorId)?.nome||"").join(" ");
       const solicitacao=solicitacaoPorId.get(c.solicitacaoId);
-      return matchesPurchaseSearch(termo,c.numero,c.id,materiaisCotacao,fornecedoresCotacao,solicitacao?.numero);
+      const fornecedoresCotacao=[...(c.propostas||[]),...(c.convidados||[])].map(p=>fornecedorPorId.get(p.fornecedorId)?.nome||"").join(" ");
+      const codigo=codigoCotacao.get(c.id)||c.id;
+      return matchesPurchaseSearch(termo,textoPesquisavelDocumento({titulo:solicitacao?.titulo,itens:itensComCatalogo(itensDaCotacao(c),materialPorId),
+        fornecedor:fornecedoresCotacao,obra:obraPorId.get(c.obraId)?.name||""},codigo),c.id,solicitacao?.numero);
     });
-  },[cotacoes,buscaCotacao,statusCotacao,inicioCotacao,fimCotacao,materialPorId,fornecedorPorId,solicitacaoPorId]);
+  },[cotacoes,buscaCotacao,statusCotacao,inicioCotacao,fimCotacao,materialPorId,fornecedorPorId,solicitacaoPorId,obraPorId,codigoCotacao]);
   const pedidoPorId     = useMemo(() => new Map((data.pedidos||[]).map(p => [p.id, p])), [data.pedidos]);
   const inicioPeriodoHistorico=useMemo(()=>{
     if(periodoHistorico==="todos")return "";
@@ -1262,6 +1321,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
       formalizadoEm:anterior?.formalizadoEm||agora,
       formalizadoPorId:anterior?.formalizadoPorId||currentUser?.id||"",
       formalizadoPor:anterior?.formalizadoPor||currentUser?.nome||"Engenharia",
+      ...(f.titulo!==undefined?{titulo:String(f.titulo??"").trim()}:{}),
       necessidade:f.necessidade||"",prioridade:f.prioridade||"normal",status:anterior?.status||"enviada",
       planningOrigin:f.planningOrigin||null,origemMensagem,observacao:f.observacao||"",analisadoEm:anterior?.analisadoEm||"",
       ...(f.budgetOrigin||anterior?.budgetOrigin?{budgetOrigin:f.budgetOrigin||null}:{}),
@@ -1409,7 +1469,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
     // Abrir o formulário não pode gerar um salvamento paralelo. O comando
     // PURCHASE_ORDER_SAVED confirma o pedido e muda a solicitação para
     // `pedido_gerado` na mesma transação do servidor.
-    setPedModal({id:"",numero:"",obraId:sol.obraId,fornecedorId:"",data:today(),previsao:sol.necessidade||"",
+    setPedModal({id:"",numero:"",titulo:sol.titulo||"",obraId:sol.obraId,fornecedorId:"",data:today(),previsao:sol.necessidade||"",
       status:"enviado",origemPagamento:"empresa",referenciaId:itens.find(i=>i.referenciaId)?.referenciaId||"",solicitacaoId:sol.id,itens,obs:`Solicitação ${sol.numero}${sol.observacao?` · ${sol.observacao}`:""}`});
   };
 
@@ -1483,6 +1543,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
       ...Object.fromEntries(Object.keys(ORDER_TERM_FIELDS).map(key=>[key,f[key]||""])),
       id: f.id || uid(),
       numero: f.numero?.trim() || "",
+      ...(f.titulo!==undefined?{titulo:String(f.titulo??"").trim()}:{}),
       obraId: f.obraId || obraAtual,
       fornecedorId: f.fornecedorId,
       data: f.data || today(),
@@ -1998,7 +2059,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
   };
   const guardarOrigemCompra=source=>setRetornosCompra(previous=>[...previous.slice(-7),{
     area:aba,recordId:source.id,workId:source.obraId,label:`${{request:'solicitação',quote:'cotação',order:'pedido',negotiation:'negociação de'}[source.type]} ${source.label}`,
-    scope:obraIdsMapa.join('|'),busca,filtroPedidos,buscaCotacao,statusCotacao,inicioCotacao,fimCotacao,cotacaoExpandida,
+    scope:obraIdsMapa.join('|'),busca,buscaSolicitacoes,filtroPedidos,buscaCotacao,statusCotacao,inicioCotacao,fimCotacao,cotacaoExpandida,
   }]);
   const abrirVinculoCompra=(target,source)=>{
     const collection={request:data.solicitacoesCompra,quote:data.cotacoes,order:data.pedidos}[target.type]||[];
@@ -2015,7 +2076,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
   const retornoCompra=retornosCompra.at(-1);
   const voltarOrigemCompra=()=>{
     if(!retornoCompra||retornoCompra.scope!==obraIdsMapa.join('|')){setRetornosCompra([]);return;}
-    setBusca(retornoCompra.busca);setFiltroPedidos(retornoCompra.filtroPedidos);
+    setBusca(retornoCompra.busca);if(retornoCompra.buscaSolicitacoes!==undefined)setBuscaSolicitacoes(retornoCompra.buscaSolicitacoes);setFiltroPedidos(retornoCompra.filtroPedidos);
     setBuscaCotacao(retornoCompra.buscaCotacao);setStatusCotacao(retornoCompra.statusCotacao);setInicioCotacao(retornoCompra.inicioCotacao);setFimCotacao(retornoCompra.fimCotacao);setCotacaoExpandida(retornoCompra.cotacaoExpandida);
     setAba(retornoCompra.area);setRegistroFoco(retornoCompra.recordId);setRetornosCompra(previous=>previous.slice(0,-1));
   };
@@ -2055,13 +2116,13 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
     if(draft)setSolModal(draft);
     else showToast("Vincule os insumos desta etapa no orçamento antes de solicitar.","error");
   },[intent?.sequence]);
-  const abrirNovaSolicitacao=()=>setSolModal({obraId:currentUser?.obraId||obraAtual,necessidade:"",prioridade:"normal",referenciaId:basesCompra[0]?.id||"",observacao:"",itens:[]});
+  const abrirNovaSolicitacao=()=>setSolModal({titulo:"",obraId:currentUser?.obraId||obraAtual,necessidade:"",prioridade:"normal",referenciaId:basesCompra[0]?.id||"",observacao:"",itens:[]});
   const abasSecundarias=comprasAbas.filter(([id])=>!["solicitacoes","cotacoes","pedidos","financeiro","historico_compras","precos"].includes(id));
   const [competenciaDre,setCompetenciaDre]=useSessionState("competenciaDre",()=>savedScope?.year!=null&&savedScope?.month!=null?`${savedScope.year}-${String(savedScope.month+1).padStart(2,"0")}`:today().slice(0,7));
   const escopoDre={obraId:todasObras?"":obraAtual,year:Number(competenciaDre.slice(0,4)),month:Number(competenciaDre.slice(5,7))-1,period:"mes"};
   useRememberWorkflowScope("cmp",escopoDre);
   const escopoFluxo=todasObras?"Todas as obras":obraPorId.get(obraAtual)?.name||"Selecione uma obra";
-  const abrirNovoPedido=()=>setPedModal({id:"",numero:"",obraId:obraAtual,fornecedorId:"",
+  const abrirNovoPedido=()=>setPedModal({id:"",numero:"",titulo:"",obraId:obraAtual,fornecedorId:"",
           data:today(),previsao:"",status:"enviado",
           origemPagamento:"empresa",pagamentos:[],referenciaId:basesCompra[0]?.id||"",itens:[{id:uid(),materialId:"",qtd:"",precoUnit:"",qtdRecebida:0,orcItemId:"",orcNivel1Id:"",referenciaId:"",fonteRef:"",codigoRef:"",descricaoRef:"",unidadeRef:"",unidadeCompra:"",fatorConversao:1,precoRef:0,dataBaseRef:"",ufRef:""}],obs:""});
   const abrirNovaCotacao=()=>setCotModal({id:"",obraId:obraAtual,orcNivel1Id:"",data:today(),
@@ -2089,6 +2150,221 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
           ]} onSelect={id=>{if(id==="piloto")setPilotOpen(true);else if(id==="analisar")abrirModoAnalise();else if(id==="solicitar")abrirNovaSolicitacao();else irParaArea("fila");}}/>
         </div>;
   if(pilotOpen)return <Suspense fallback={<LoadingState label="piloto"/>}><OperationalPilot data={data} mode="compras" scope={{workId:obraIdFixo||(!todasObras?obraAtual:"")}} notes={pilotNotes} onNotes={setPilotNotes} onClose={()=>setPilotOpen(false)}/></Suspense>;
+
+  // CMP-VOBI RF02: listas de SC e PC com uma linha por documento. Os itens e
+  // as ações só são montados no detalhe, aberto sob demanda.
+  const obraNomeDe=id=>obraPorId.get(id)?.name||"Obra não informada";
+  const documentoSolicitacao=sol=>{
+    const code=sol.numero||"Solicitação sem número";
+    const status=ROTULO_STATUS_SOLICITACAO[sol.status]||sol.status||"Situação não informada";
+    const sla=slaSolicitacao(sol,today());
+    const aprovacao=instanciaAprovacaoDe(sol);
+    const alertas=[
+      sol.prioridade==="urgente"&&<StatusTag key="urgente" tone="danger">Urgente</StatusTag>,
+      aprovacao&&aprovacao.status!=="aprovada"&&<StatusTag key="aprovacao" tone="warning">{ROTULO_APROVACAO[aprovacao.status]||"Revisar aprovação"}</StatusTag>,
+      sla?.status==="estourado"&&<StatusTag key="sla" tone="danger">{`Prazo de atendimento vencido há ${contar(Math.max(0,sla.dias-sla.limite),"dia","dias")}`}</StatusTag>,
+      sla?.status==="no_limite"&&<StatusTag key="sla" tone="warning">Último dia do prazo de atendimento</StatusTag>,
+    ].filter(Boolean);
+    return {id:sol.id,record:sol,code,title:tituloExibido(sol),cells:{
+      obra:obraNomeDe(sol.obraId),
+      itens:contar((sol.itens||[]).length,"item","itens"),
+      necessidade:sol.necessidade?fmtDate(sol.necessidade):"Sem data",
+      status:<StatusTag tone="neutral">{status}</StatusTag>,
+      alerta:alertas.length?<span className="purchase-clear-actions">{alertas}</span>:<span>Normal</span>,
+    }};
+  };
+  const documentoPedido=pedido=>{
+    const st=statusPedido(pedido);
+    const atraso=atrasoDe[pedido.id];
+    return {id:pedido.id,record:pedido,code:pedido.numero||"Pedido sem número",title:tituloExibido({...pedido,itens:itensComCatalogo(pedido.itens,materialPorId)}),cells:{
+      obra:obraNomeDe(pedido.obraId),
+      fornecedor:nomeForn(pedido.fornecedorId),
+      itens:contar((pedido.itens||[]).length,"item","itens"),
+      entrega:pedido.previsao?fmtDate(pedido.previsao):"Sem previsão",
+      status:<span className="purchase-clear-actions"><StatusTag tone="neutral">{STATUS_PEDIDO[st]?.l||st}</StatusTag>
+        {atraso&&<StatusTag tone="danger">{`Atrasado há ${contar(atraso.diasAtraso,"dia","dias")}`}</StatusTag>}</span>,
+      valor:<span className="purchase-money">{fmt(totalPedido(pedido))}</span>,
+    }};
+  };
+  const podeEditarSolicitacao=sol=>["enviada","em_analise"].includes(sol.status)&&(podeProcessar||sol.solicitanteId===currentUser?.id);
+  const podeCotarSolicitacao=sol=>podeProcessar&&["enviada","em_analise"].includes(sol.status);
+  const editarSolicitacao=sol=>setSolModal({...sol,itens:(sol.itens||[]).map(i=>({...i,quantidade:String(i.quantidade||"")}))});
+  const cotarSolicitacaoPorWhatsApp=sol=>setCotWpp({
+    titulo:`Cotação · ${sol.numero}`,
+    itens:sol.itens.map(i=>({descricao:i.descricaoRef,qtd:i.quantidade,unidade:purchaseUnitOf(i)})),
+    obraNome:(data.obras||[]).find(o=>o.id===sol.obraId)?.name||"",
+    prazo:sol.necessidade?fmtDate(sol.necessidade):"",
+    solicitacaoId:sol.id,
+  });
+  const executarAcaoSolicitacao=(sol,acao)=>{
+    if(acao==="editar")return editarSolicitacao(sol);
+    if(acao==="em_analise")return atualizarStatusSolicitacao(sol,"em_analise");
+    if(acao==="whatsapp")return cotarSolicitacaoPorWhatsApp(sol);
+    if(acao==="pedido")return gerarPedidoSolicitacao(sol);
+    if(acao==="cotar")return abrirCotacaoDaSolicitacao(sol);
+    if(acao==="cancelar")return cancelarSolicitacao(sol);
+  };
+  const menuSolicitacao=(sol,{portal=false}={})=>{
+    const comuns=[
+      podeEditarSolicitacao(sol)&&{id:"editar",label:"Editar solicitação"},
+      podeProcessar&&sol.status==="enviada"&&{id:"em_analise",label:"Marcar em análise"},
+    ].filter(Boolean);
+    const destrutivas=sol.status!=="pedido_gerado"&&sol.status!=="cancelada"&&(podeProcessar||sol.solicitanteId===currentUser?.id)
+      ?[{id:"cancelar",label:"Cancelar solicitação"}]:[];
+    return <OrderActionMenu portal={portal} label={`Mais ações da solicitação ${sol.numero||""}`.trim()} comuns={comuns} destrutivas={destrutivas}
+      onSelect={id=>executarAcaoSolicitacao(sol,id)}/>;
+  };
+  const renderDetalheSolicitacao=sol=>{
+    const instanciaApr=instanciaAprovacaoDe(sol);
+    const etapasApr=etapasPendentesParaMim(instanciaApr);
+    const pedido=pedidoPorId.get(sol.pedidoId);
+    const cotavel=podeCotarSolicitacao(sol);
+    const itens=sol.itens||[];
+    return <article className="purchase-request-detail" aria-label={`Solicitação ${sol.numero||""}`.trim()}>
+      <dl className="mrc-record-panel__facts">{[
+        ["Obra",obraNomeDe(sol.obraId)],
+        ["Situação",ROTULO_STATUS_SOLICITACAO[sol.status]||sol.status||"Não informada"],
+        ["Data necessária na obra",sol.necessidade?fmtDate(sol.necessidade):"Não informada"],
+        ["Prioridade",sol.prioridade==="urgente"?"Urgente":"Normal"],
+        ["Solicitado por",sol.solicitanteNome||"Solicitante não informado"],
+        ["Criada em",sol.criadoEm?new Date(sol.criadoEm).toLocaleString("pt-BR"):"Não informada"],
+      ].map(([rotulo,valor])=><div key={rotulo}><dt>{rotulo}</dt><dd>{valor}</dd></div>)}</dl>
+      {etapasApr.length>0&&<section aria-label="Aprovação pendente"><h4>Aguardando sua aprovação · {etapasApr[0].etapa.nome}</h4>
+        <div className="mrc-record-panel__actions">
+          <Button variant="secondary" onClick={()=>decidirAprovacao(instanciaApr,etapasApr[0].etapa.id,"aprovado")}>Aprovar</Button>
+          <Button variant="secondary" onClick={()=>{const motivo=window.prompt("Motivo da reprovação:");if(motivo)decidirAprovacao(instanciaApr,etapasApr[0].etapa.id,"reprovado",motivo);}}>Reprovar</Button>
+        </div></section>}
+      <section aria-label="Materiais da solicitação"><h4>Materiais · {contar(itens.length,"item","itens")}</h4>
+        <ul className="purchase-request-items">{itens.map(item=><li key={item.id}>
+          <span className="purchase-request-item-code">{[item.fonteRef,item.codigoRef].filter(Boolean).join(" ")||"Sem código"}</span>
+          <span>{item.descricaoRef||"Material sem descrição"}</span>
+          <b>{Number(item.quantidade||0).toLocaleString("pt-BR")} {purchaseUnitOf(item)}{purchaseUnitOf(item)!==String(item.unidadeRef||"").toUpperCase()?<small>{referenceQuantityOf(item).toLocaleString("pt-BR",{maximumFractionDigits:4})} {item.unidadeRef}</small>:null}</b>
+          {cotavel?<Button variant="ghost" size="sm" aria-label={`Cotar item · ${item.descricaoRef||item.codigoRef||"material"}`} onClick={()=>abrirCotacaoDaSolicitacao(sol,item)}>Cotar item</Button>:<span/>}
+        </li>)}</ul>
+      </section>
+      {sol.observacao&&<p>{sol.observacao}</p>}
+      {sol.contatos?.length>0&&<p role="status">Enviada para {contar(sol.contatos.length,"fornecedor","fornecedores")}: {sol.contatos.map(c=>c.fornecedorNome).filter(Boolean).join(", ")}</p>}
+      {pedido&&<p role="status">Vinculada ao pedido {pedido.numero}</p>}
+      <MessageRequestSource source={sol.origemMensagem}/>
+      <PurchaseRecordFlow data={data} type="request" record={sol} onOpen={abrirVinculoCompra}/>
+      <div className="mrc-record-panel__actions purchase-request-quote-all">
+        {cotavel&&itens.length>1&&<Button onClick={()=>abrirCotacaoDaSolicitacao(sol)}>Cotar todos os itens ({itens.length})</Button>}
+        {cotavel&&itens.length===1&&<Button onClick={()=>abrirCotacaoDaSolicitacao(sol,itens[0])}>Cotar item</Button>}
+        {cotavel&&<Button variant="secondary" onClick={()=>cotarSolicitacaoPorWhatsApp(sol)}>Cotar por WhatsApp</Button>}
+        {cotavel&&<Button variant="secondary" onClick={()=>gerarPedidoSolicitacao(sol)}>Gerar pedido</Button>}
+        {sol.budgetOrigin&&<Button variant="secondary" onClick={()=>setFichaCompra({requestId:sol.id})}>Conferir origem da solicitação</Button>}
+        {menuSolicitacao(sol)}
+      </div>
+    </article>;
+  };
+  const acoesDoPedidoNaTela=p=>{
+    const forn = fornecedorPorId.get(p.fornecedorId);
+    const telefone = forn?.telefone;
+    const acoes = acoesDoPedido({
+      pedido:p, podeEnviar:podeEnviarPedido, podeExcluir:podeExcluirCompra,
+      atrasado:!!atrasoDe[p.id], temTelefone:!!telefone, temSaldoEmAberto:saldoPagamentoPedido(p)>.01, podeRepetir:podeProcessar, podeLancarNota:["admin","financeiro"].includes(currentUser?.role)&&podeAcessarAba(currentUser,"fin"),
+    });
+    const obra = obraPorId.get(p.obraId);
+    const hrefs = !telefone ? {} : {
+      cobrar: atrasoDe[p.id] ? linkWhatsApp(telefone, mensagemWhatsAppCobranca({
+        empresa:"MARCELL", fornecedorNome:forn.nome, obraNome:obra?.name||"", numero:p.numero,
+        previsao:fmtDate(p.previsao), diasAtraso:atrasoDe[p.id].diasAtraso, itens:atrasoDe[p.id].itensPendentes,
+      })) : "",
+      whatsapp: linkWhatsApp(telefone, mensagemWhatsAppCompra({
+        empresa:"MARCELL", fornecedorNome:forn.nome, obraNome:obra?.name||"", prazo:p.previsao?fmtDate(p.previsao):"",
+        itens:(p.itens||[]).map(i => { const mat=materialPorId.get(i.materialId); return { descricao:mat?.descricao||"Material", qtd:i.qtd, unidade:mat?.unidade||"" }; }),
+      })),
+    };
+    const comuns = acoes.comuns.map(a => ({
+      ...a, href:hrefs[a.id]||undefined,
+      label:a.id==="saldo" ? `${a.label} · ${fmt(saldoPagamentoPedido(p))}` : a.label,
+    }));
+    return {principal:acoes.principal,comuns,destrutivas:acoes.destrutivas};
+  };
+  const menuPedido=(p,{portal=false}={})=>{
+    const acoes=acoesDoPedidoNaTela(p);
+    const comuns=[...(acoes.principal?[acoes.principal]:[]),...acoes.comuns];
+    return <OrderActionMenu portal={portal} label={`Mais ações do pedido ${p.numero}`} comuns={comuns} destrutivas={acoes.destrutivas}
+      busy={cancelandoCompra} onSelect={id=>executarAcaoPedido(p, id)}/>;
+  };
+  const renderDetalhePedido=p=>{
+    const st = statusPedido(p);
+    const meta = STATUS_PEDIDO[st];
+    const pend = pendentePedido(p);
+    const acoes = acoesDoPedidoNaTela(p);
+    return (
+              <article aria-label={`Pedido ${p.numero}`}>
+                <div className="fluid-grid" style={{display:"grid",gridTemplateColumns:"1fr auto",gap:"var(--arcd-space-2)"}}>
+                  <div style={{minWidth:0}}>
+                    <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",
+                               fontFamily:"var(--arcd-font-sans)"}}>{p.numero}</p>
+                    <p className="brk" style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
+                      {nomeForn(p.fornecedorId)}
+                    </p>
+                    <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-0)"}}>
+                      {fmtDate(p.data)} · {quantityLabel(p.itens.length,'item','itens')}
+                      {p.previsao && `  entrega ${fmtDate(p.previsao)}`}
+                    </p>
+                  </div>
+                  <div style={{textAlign:"right",flexShrink:0}}>
+                    <Badge color={meta.c}>{meta.l}</Badge>
+                    <div style={{marginTop:"var(--arcd-space-half)"}}><Badge color={statusPagamentoPedido(p)==="pago"?C.green:C.orange}>{statusPagamentoPedido(p)==="pago"?`PAGO · ${origemPagamentoLabel(p.origemPagamento)}`:`PREVISTO · ${origemPagamentoLabel(p.origemPagamento)}`}</Badge></div>
+                    {atrasoDe[p.id]&&<div style={{marginTop:"var(--arcd-space-half)"}}><Badge color={C.red}>ATRASADO +{atrasoDe[p.id].diasAtraso}d</Badge></div>}
+                    {p.aceiteFornecedor?.nome
+                      ?<div style={{marginTop:"var(--arcd-space-half)"}}><Badge color={C.green}>ACEITO · {p.aceiteFornecedor.nome} · {fmtDate(p.aceiteFornecedor.data)}</Badge></div>
+                      :(p.envios||[]).length>0&&<div style={{marginTop:"var(--arcd-space-half)"}}><Badge color={C.orange}>ENVIADO · AGUARDANDO ACEITE</Badge></div>}
+                    <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-1)",whiteSpace:"nowrap"}}>
+                      {fmt(totalPedido(p))}
+                    </p>
+                    {pend > 0.01 && st !== "rascunho" && st !== "cancelado" && (
+                      <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-warning-text)",marginTop:"var(--arcd-space-0)"}}>
+                        A receber em materiais: {fmt(pend)}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Itens */}
+                <div style={{marginTop:"var(--arcd-space-2)",paddingTop:"var(--arcd-space-2)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>
+                  {p.itens.map(i => {
+                    const completo = Number(i.qtdRecebida) >= Number(i.qtd) - 1e-6;
+                    return (
+                      <div key={i.id} style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",
+                                              fontSize:"var(--arcd-type-label)",marginTop:"var(--arcd-space-half)",alignItems:"baseline"}}>
+                        <span className="brk" style={{color:"var(--arcd-text-secondary)",minWidth:0}}>
+                          {nomeMat(i.materialId)}
+                          {!i.orcNivel1Id&&!i.orcItemId && linhasOrc.length > 0 && (
+                            <span style={{color:"var(--arcd-warning-text)",fontSize:"var(--arcd-type-caption)"}}>  sem apropriação</span>
+                          )}
+                          {canCompareReferencePrice(i)&&(Number(i.precoUnit)>0?(()=>{const ref=referencePricePerPurchaseUnit(i),dif=Number(i.precoUnit)-ref,pct=dif/ref*100,cor=dif<=0?C.green:C.red;return <span style={{display:"block",fontSize:"var(--arcd-type-caption)",color:cor,fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-0)"}}>{i.fonteRef} {i.codigoRef} · compra {fmt(Number(i.precoUnit))} · ref. {fmt(ref)}/{purchaseUnitOf(i)} · {dif<=0?"abaixo":"acima"} {Math.abs(pct).toLocaleString("pt-BR",{maximumFractionDigits:2})}%</span>;})():<span style={{display:"block",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-0)"}}>{i.fonteRef} {i.codigoRef} · ref. {fmt(referencePricePerPurchaseUnit(i))}/{purchaseUnitOf(i)} · preço de compra não informado</span>)}
+                        </span>
+                        <span style={{whiteSpace:"nowrap",flexShrink:0,textAlign:"right",
+                                      color: completo ? "var(--arcd-success-text)" : "var(--arcd-text-primary)", fontWeight:"var(--arcd-font-weight-semibold)"}}>
+                          {i.qtdRecebida > 0 && `${i.qtdRecebida}/`}{i.qtd} {purchaseUnitOf(i)}
+                          {completo && " ok"}
+                          {/* C2.2: atraso e próxima entrega do item */}
+                          {!completo&&(st==="enviado"||st==="parcial")&&(()=>{const a=atrasoDoItem(i,p,today());
+                            if(a.atrasada)return <small style={{display:"block",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-danger-text)",fontWeight:"var(--arcd-font-weight-semibold)"}}>atrasado {a.diasAtraso}d · {a.atrasada.toLocaleString("pt-BR")} {purchaseUnitOf(i)}</small>;
+                            return a.proximaData?<small style={{display:"block",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>entrega {fmtDate(a.proximaData)}</small>:null;})()}
+                        </span>
+                      </div>
+                    );
+                  })}
+	                </div>
+                <PurchaseRecordFlow data={data} type="order" record={p} onOpen={abrirVinculoCompra}/>
+                {p.analiseIA&&<div style={{marginTop:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-2)",background:"color-mix(in srgb, var(--arcd-action-primary) 3%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 18%, transparent)",borderRadius:"var(--arcd-radius-control)",display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"center",flexWrap:"wrap"}}><span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}><Ic n="brain" s={11}/> Sugestão da IA revisada por {p.analiseIA.revisadoPor||"operador"} · confiança {Number(p.analiseIA.confianca||0)}%</span><span>{(p.documentos||[]).map(a=><a key={a.id} href={a.url} target="_blank" rel="noreferrer" style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-action-primary)",marginLeft:"var(--arcd-space-2)"}}>{a.nome} ↗</a>)}</span></div>}
+
+                <div className="purchase-order-actions">
+                  {acoes.principal && <Btn className="purchase-order-primary" onClick={()=>executarAcaoPedido(p, acoes.principal.id)}>
+                    <Ic n={acoes.principal.id==="receber"?"check":"edit"}/> {acoes.principal.label}
+                  </Btn>}
+                  <Button className="purchase-order-reference" variant="secondary" onClick={()=>setFichaCompra({pedidoId:p.id})}>Ficha completa · notas e anexos</Button>
+                  <OrderActionMenu label={`Mais ações do pedido ${p.numero}`} comuns={acoes.comuns} destrutivas={acoes.destrutivas}
+                    busy={cancelandoCompra} onSelect={id=>executarAcaoPedido(p, id)}/>
+                </div>
+              </article>
+    );
+  };
 
   return (
     <div className="anim compras-view" style={{display:"flex",flexDirection:"column",gap:isDesktop?"var(--arcd-space-3)":"var(--arcd-space-2)"}}>
@@ -2248,53 +2524,14 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
             abrirVinculoCompra({type,id:target.id,obraId:target.obraId,label:target.numero},
               {type:"negotiation",id:`negotiation-${group.id}`,obraId:row.request.obraId,label:group.name});
           }}/>}
-        {!solicitacoes.length?<p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)",textAlign:"center",padding:"var(--arcd-space-5)"}}>Nenhuma solicitação para esta obra.</p>:solicitacoes.map(sol=>{
-          const status={enviada:{l:"NOVA · AGUARDANDO COMPRAS",c:C.orange},em_analise:{l:"EM ANÁLISE",c:C.blue},pedido_gerado:{l:"PEDIDO GERADO",c:C.green},cancelada:{l:"CANCELADA",c:C.red}}[sol.status]||{l:sol.status,c:C.muted};
-          const pedido=pedidoPorId.get(sol.pedidoId);
-          const sla=slaSolicitacao(sol,today());
-          const corBorda=sla&&sla.status==="estourado"?C.red:status.c;
-          const instanciaApr=instanciaAprovacaoDe(sol);
-          const etapasApr=etapasPendentesParaMim(instanciaApr);
-          const aprCor={aprovada:C.green,reprovada:C.red,bloqueada:C.orange,em_andamento:C.blue}[instanciaApr?.status];
-          const aprRotulo={aprovada:"APROVADA",reprovada:"REPROVADA",bloqueada:"AGUARDANDO CONFIGURAÇÃO",em_andamento:"AGUARDANDO APROVAÇÃO"}[instanciaApr?.status];
-          return <div id={`purchase-record-${sol.id}`} tabIndex={-1} data-purchase-highlight={registroFoco===sol.id} key={sol.id} style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderLeft:`var(--arcd-border-width) solid ${corBorda}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
-            <div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"flex-start"}}><div><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{sol.numero}{sol.prioridade==="urgente"&&<span style={{color:"var(--arcd-danger-text)"}}> · URGENTE</span>}</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Solicitado por {sol.solicitanteNome||"Solicitante não informado"} · {sol.criadoEm?new Date(sol.criadoEm).toLocaleString("pt-BR"):""}{sol.necessidade?` · necessário em ${fmtDate(sol.necessidade)}`:""}</p></div><div style={{textAlign:"right",flexShrink:0}}><Badge color={status.c}>{status.l}</Badge>
-              {instanciaApr&&instanciaApr.status!=="aprovada"&&<div style={{marginTop:"var(--arcd-space-half)"}}><Badge color={aprCor}>{aprRotulo}</Badge></div>}
-              {sla&&<div style={{marginTop:"var(--arcd-space-half)"}}><Badge color={sla.status==="estourado"?C.red:sla.status==="no_limite"?C.orange:C.muted}>
-                {sla.status==="estourado"?`SLA ESTOURADO · ${sla.dias}d (limite ${sla.limite}d)`:sla.status==="no_limite"?`ÚLTIMO DIA DO SLA`:`${sla.dias}d de ${sla.limite}d`}
-              </Badge></div>}
-            </div></div>
-            {etapasApr.length>0&&<div style={{marginTop:"var(--arcd-space-2)",background:"color-mix(in srgb, var(--arcd-action-primary) 5%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 27%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-2)"}}>
-              <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)"}}>Aguardando sua aprovação · {etapasApr[0].etapa.nome}</p>
-              <div style={{display:"flex",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-1)"}}>
-                <Btn size="sm" onClick={()=>decidirAprovacao(instanciaApr,etapasApr[0].etapa.id,"aprovado")}><Ic n="check"/> Aprovar</Btn>
-                <Btn size="sm" v="danger" onClick={()=>{const motivo=window.prompt("Motivo da reprovação:");if(motivo)decidirAprovacao(instanciaApr,etapasApr[0].etapa.id,"reprovado",motivo);}}>Reprovar</Btn>
-              </div>
-            </div>}
-            <div style={{marginTop:"var(--arcd-space-2)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)",paddingTop:"var(--arcd-space-1)"}}>{sol.itens.map(item=><div key={item.id} style={{display:"grid",gridTemplateColumns:isDesktop?"95px minmax(0,1fr) auto auto":"78px minmax(0,1fr) auto",gap:"var(--arcd-space-2)",fontSize:"var(--arcd-type-label)",marginTop:"var(--arcd-space-1)",alignItems:"center"}}><b style={{color:item.fonteRef==="ORSE"?"var(--arcd-action-primary)":item.fonteRef==="PRÓPRIO"?"var(--arcd-warning-text)":"var(--arcd-action-primary)"}}>{item.fonteRef} {item.codigoRef}</b><span style={{color:"var(--arcd-text-secondary)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}} title={item.descricaoRef}>{item.descricaoRef}</span><b style={{color:"var(--arcd-text-primary)",whiteSpace:"nowrap"}}>{Number(item.quantidade||0).toLocaleString("pt-BR")} {purchaseUnitOf(item)}{purchaseUnitOf(item)!==String(item.unidadeRef||"").toUpperCase()?<small style={{display:"block",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{referenceQuantityOf(item).toLocaleString("pt-BR",{maximumFractionDigits:4})} {item.unidadeRef}</small>:null}</b>{podeProcessar&&["enviada","em_analise"].includes(sol.status)&&<Btn size="sm" v="ghost" onClick={()=>abrirCotacaoDaSolicitacao(sol,item)}>COTAR</Btn>}</div>)}{podeProcessar&&["enviada","em_analise"].includes(sol.status)&&sol.itens.length>1&&<div style={{marginTop:"var(--arcd-space-2)"}}><Btn size="sm" onClick={()=>abrirCotacaoDaSolicitacao(sol)}>COTAR TODOS OS ITENS ({sol.itens.length})</Btn></div>}</div>
-            {sol.observacao&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-2)"}}>{sol.observacao}</p>}
-            {sol.contatos?.length>0&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-success-text)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-2)"}}>
-              Enviado para {sol.contatos.length} fornecedor(es): {sol.contatos.map(c=>c.fornecedorNome).filter(Boolean).join(", ")}
-            </p>}
-            {pedido&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-success-text)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-2)"}}>Vinculada ao pedido {pedido.numero}</p>}
-            <MessageRequestSource source={sol.origemMensagem}/>
-            {sol.budgetOrigin&&<StandardButton variant="secondary" type="button" onClick={()=>setFichaCompra({requestId:sol.id})}>Conferir origem da solicitação</StandardButton>}
-            <PurchaseRecordFlow data={data} type="request" record={sol} onOpen={abrirVinculoCompra}/>
-            <div style={{display:"flex",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)",flexWrap:"wrap"}}>
-              {["enviada","em_analise"].includes(sol.status)&&(podeProcessar||sol.solicitanteId===currentUser?.id)&&<Btn size="sm" v="ghost" onClick={()=>setSolModal({...sol,itens:(sol.itens||[]).map(i=>({...i,quantidade:String(i.quantidade||"")}))})}>EDITAR SOLICITAÇÃO</Btn>}
-              {podeProcessar&&sol.status==="enviada"&&<Btn size="sm" v="ghost" onClick={()=>atualizarStatusSolicitacao(sol,"em_analise")}>MARCAR EM ANÁLISE</Btn>}
-              {podeProcessar&&["enviada","em_analise"].includes(sol.status)&&<Btn size="sm" v="info" onClick={()=>setCotWpp({
-                titulo:`Cotação · ${sol.numero}`,
-                itens:sol.itens.map(i=>({descricao:i.descricaoRef,qtd:i.quantidade,unidade:purchaseUnitOf(i)})),
-                obraNome:(data.obras||[]).find(o=>o.id===sol.obraId)?.name||"",
-                prazo:sol.necessidade?fmtDate(sol.necessidade):"",
-                solicitacaoId:sol.id,
-              })}>COTAR POR WHATSAPP</Btn>}
-              {podeProcessar&&["enviada","em_analise"].includes(sol.status)&&<Btn size="sm" onClick={()=>gerarPedidoSolicitacao(sol)}>GERAR PEDIDO</Btn>}
-              {sol.status!=="pedido_gerado"&&sol.status!=="cancelada"&&(podeProcessar||sol.solicitanteId===currentUser?.id)&&<Btn size="sm" v="danger" onClick={()=>cancelarSolicitacao(sol)}>CANCELAR</Btn>}
-            </div>
-          </div>;
-        })}
+        <PurchaseDocumentList id="solicitacoes" label="Solicitações de compra" noun={["solicitação","solicitações"]}
+          documents={solicitacoesVisiveis.map(documentoSolicitacao)} allDocuments={solicitacoes.map(documentoSolicitacao)} total={solicitacoes.length}
+          scopeKey={obraIdsMapa.join("|")} highlightId={registroFoco}
+          columns={COLUNAS_SOLICITACAO} query={buscaSolicitacoes} onQueryChange={setBuscaSolicitacoes}
+          searchLabel="Buscar solicitações" searchPlaceholder="SC-0002, título, material, solicitante ou obra…"
+          emptyTitle="Nenhuma solicitação para esta obra." emptyText="Use Nova solicitação para pedir materiais para a obra."
+          renderMenu={doc=>menuSolicitacao(doc.record,{portal:true})} detailTitle={doc=>`${doc.title} · ${doc.code}`}
+          renderDetail={doc=>renderDetalheSolicitacao(doc.record)}/>
       </>}
 
       {/* HISTÓRICO DE COMPRAS — consulta e correção com trilha de auditoria */}
@@ -2376,10 +2613,17 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
         {atrasados.length>0&&(
           <div className="purchase-delivery-attention" role="status"><div><strong>{quantityLabel(atrasados.length,'pedido')} com entrega atrasada</strong><p>{atrasados.slice(0,3).map(x=>[x.pedido.numero,nomeForn(x.pedido.fornecedorId),quantityLabel(x.diasAtraso,'dia')].join(" · ")).join(" · ")}</p></div><Button variant="outline" size="sm" aria-pressed={filtroPedidos.atrasados} onClick={()=>patchFiltroPedidos({atrasados:!filtroPedidos.atrasados})}>{filtroPedidos.atrasados?"Mostrar todos os pedidos":"Ver só os atrasados"}</Button></div>
         )}
-        <div className="purchase-order-toolbar"><Inp label="Buscar pedidos" value={busca} onChange={setBusca} placeholder="Pedido, material, fornecedor ou obra…"/>
+        {Array.isArray(filtroPedidos.ids)&&<p className="purchase-order-origin" role="note">
+          Mostrando os pedidos de <strong>{filtroPedidos.origem||"um recorte selecionado"}</strong>.
+          <Button variant="ghost" size="sm" onClick={()=>patchFiltroPedidos({ids:null,origem:""})}>Ver todos os pedidos</Button></p>}
 
-
-        {pedidos.length>0&&(
+        <PurchaseDocumentList id="pedidos" label="Pedidos de compra" noun={["pedido","pedidos"]}
+          documents={pedidosVisiveis.map(documentoPedido)} allDocuments={pedidosDaObra.map(documentoPedido)} total={pedidosDaObra.length}
+          scopeKey={obraIdsMapa.join("|")} highlightId={registroFoco}
+          columns={COLUNAS_PEDIDO} query={busca} onQueryChange={setBusca}
+          searchLabel="Buscar pedidos" searchPlaceholder="PC-0001, título, material, fornecedor ou obra…"
+          filtersActive={filtrosPedidosAtivos(filtroPedidos)} onClearFilters={()=>setFiltroPedidos(FILTROS_PEDIDOS_VAZIOS)}
+          toolbar={pedidosDaObra.length>0&&(
           <div className="purchase-order-filters" role="group" aria-label="Filtros de pedidos"><WorkspaceFilters activeCount={[filtroPedidos.status!=="todos",Boolean(filtroPedidos.fornecedorId),Boolean(filtroPedidos.obraId),filtroPedidos.atrasados,Array.isArray(filtroPedidos.ids)].filter(Boolean).length}>
             <Select label="Situação" value={filtroPedidos.status} onChange={e=>patchFiltroPedidos({status:e.target.value})}
               options={OPCOES_STATUS_PEDIDO.map(o=>({value:o.value,label:o.value==="todos"?`${o.label} (${contagemPedidos.todos})`:`${o.label} (${contagemPedidos[o.value]||0})`}))}/>
@@ -2390,128 +2634,14 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
             <label className="purchase-order-filters__toggle"><ChoiceControl type="checkbox" checked={filtroPedidos.atrasados} onChange={e=>patchFiltroPedidos({atrasados:e.target.checked})}/> Só entregas atrasadas ({qtdAtrasadosNaLista})</label>
             {filtrosPedidosAtivos(filtroPedidos)&&<Button variant="ghost" onClick={()=>setFiltroPedidos(FILTROS_PEDIDOS_VAZIOS)}>Limpar filtros</Button>}
           </WorkspaceFilters></div>
-        )}
-        </div>
-        {pedidos.length>0&&<div className="purchase-order-count-row">
-          <p className="purchase-order-count" role="status">{pedidosVisiveis.length} de {quantityLabel(pedidos.length,'pedido')}</p>
-          {botaoExportar("pedidos",()=>planilhasAuditoriaPedidos(data,pedidosVisiveis,{asOf:today(),
+          )}
+          countActions={<>{botaoExportar("pedidos",()=>planilhasAuditoriaPedidos(data,pedidosVisiveis,{asOf:today(),
             canReadPayments:["admin","financeiro"].includes(currentUser?.role)&&podeAcessarAba(currentUser,"fin")
               &&(!currentUser.obraId||pedidosVisiveis.every(order=>String(order.obraId)===String(currentUser.obraId)))}),
-            `Exportar para Excel os ${contar(pedidosVisiveis.length,"pedido","pedidos")} da lista, com itens e registros vinculados`,pedidosVisiveis.length>0)}
-        </div>}
-        {Array.isArray(filtroPedidos.ids)&&<p className="purchase-order-origin" role="note">
-          Mostrando os pedidos de <strong>{filtroPedidos.origem||"um recorte selecionado"}</strong>.
-          <Button variant="ghost" size="sm" onClick={()=>patchFiltroPedidos({ids:null,origem:""})}>Ver todos os pedidos</Button></p>}
-
-        {pedidos.length === 0
-          ? <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)",textAlign:"center",padding:"var(--arcd-space-5)"}}>Nenhum pedido nesta obra.</p>
-          : pedidosVisiveis.length === 0
-          ? <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)",textAlign:"center",padding:"var(--arcd-space-5)"}}>Nenhum pedido com estes filtros.</p>
-          : pedidosVisiveis.map(p => {
-            const st = statusPedido(p);
-            const meta = STATUS_PEDIDO[st];
-            const pend = pendentePedido(p);
-            return (
-              <article id={`purchase-record-${p.id}`} tabIndex={-1} data-purchase-highlight={registroFoco===p.id} key={p.id} aria-label={`Pedido ${p.numero}`} style={{
-                background:"var(--arcd-surface-card)", border:"var(--arcd-border-width) solid var(--arcd-border-default)",
-                borderLeft:`var(--arcd-border-width) solid ${meta.c}`, borderRadius:"var(--arcd-radius-control)", padding:"var(--arcd-space-2) var(--arcd-space-3)",
-              }}>
-                <div className="fluid-grid" style={{display:"grid",gridTemplateColumns:"1fr auto",gap:"var(--arcd-space-2)"}}>
-                  <div style={{minWidth:0}}>
-                    <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",
-                               fontFamily:"var(--arcd-font-sans)"}}>{p.numero}</p>
-                    <p className="brk" style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
-                      {nomeForn(p.fornecedorId)}
-                    </p>
-                    <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-0)"}}>
-                      {fmtDate(p.data)} · {quantityLabel(p.itens.length,'item','itens')}
-                      {p.previsao && `  entrega ${fmtDate(p.previsao)}`}
-                    </p>
-                  </div>
-                  <div style={{textAlign:"right",flexShrink:0}}>
-                    <Badge color={meta.c}>{meta.l}</Badge>
-                    <div style={{marginTop:"var(--arcd-space-half)"}}><Badge color={statusPagamentoPedido(p)==="pago"?C.green:C.orange}>{statusPagamentoPedido(p)==="pago"?`PAGO · ${origemPagamentoLabel(p.origemPagamento)}`:`PREVISTO · ${origemPagamentoLabel(p.origemPagamento)}`}</Badge></div>
-                    {atrasoDe[p.id]&&<div style={{marginTop:"var(--arcd-space-half)"}}><Badge color={C.red}>ATRASADO +{atrasoDe[p.id].diasAtraso}d</Badge></div>}
-                    {p.aceiteFornecedor?.nome
-                      ?<div style={{marginTop:"var(--arcd-space-half)"}}><Badge color={C.green}>ACEITO · {p.aceiteFornecedor.nome} · {fmtDate(p.aceiteFornecedor.data)}</Badge></div>
-                      :(p.envios||[]).length>0&&<div style={{marginTop:"var(--arcd-space-half)"}}><Badge color={C.orange}>ENVIADO · AGUARDANDO ACEITE</Badge></div>}
-                    <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-1)",whiteSpace:"nowrap"}}>
-                      {fmt(totalPedido(p))}
-                    </p>
-                    {pend > 0.01 && st !== "rascunho" && st !== "cancelado" && (
-                      <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-warning-text)",marginTop:"var(--arcd-space-0)"}}>
-                        A receber em materiais: {fmt(pend)}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Itens */}
-                <div style={{marginTop:"var(--arcd-space-2)",paddingTop:"var(--arcd-space-2)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>
-                  {p.itens.map(i => {
-                    const completo = Number(i.qtdRecebida) >= Number(i.qtd) - 1e-6;
-                    return (
-                      <div key={i.id} style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",
-                                              fontSize:"var(--arcd-type-label)",marginTop:"var(--arcd-space-half)",alignItems:"baseline"}}>
-                        <span className="brk" style={{color:"var(--arcd-text-secondary)",minWidth:0}}>
-                          {nomeMat(i.materialId)}
-                          {!i.orcNivel1Id&&!i.orcItemId && linhasOrc.length > 0 && (
-                            <span style={{color:"var(--arcd-warning-text)",fontSize:"var(--arcd-type-caption)"}}>  sem apropriação</span>
-                          )}
-                          {canCompareReferencePrice(i)&&(Number(i.precoUnit)>0?(()=>{const ref=referencePricePerPurchaseUnit(i),dif=Number(i.precoUnit)-ref,pct=dif/ref*100,cor=dif<=0?C.green:C.red;return <span style={{display:"block",fontSize:"var(--arcd-type-caption)",color:cor,fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-0)"}}>{i.fonteRef} {i.codigoRef} · compra {fmt(Number(i.precoUnit))} · ref. {fmt(ref)}/{purchaseUnitOf(i)} · {dif<=0?"abaixo":"acima"} {Math.abs(pct).toLocaleString("pt-BR",{maximumFractionDigits:2})}%</span>;})():<span style={{display:"block",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-0)"}}>{i.fonteRef} {i.codigoRef} · ref. {fmt(referencePricePerPurchaseUnit(i))}/{purchaseUnitOf(i)} · preço de compra não informado</span>)}
-                        </span>
-                        <span style={{whiteSpace:"nowrap",flexShrink:0,textAlign:"right",
-                                      color: completo ? "var(--arcd-success-text)" : "var(--arcd-text-primary)", fontWeight:"var(--arcd-font-weight-semibold)"}}>
-                          {i.qtdRecebida > 0 && `${i.qtdRecebida}/`}{i.qtd} {purchaseUnitOf(i)}
-                          {completo && " ok"}
-                          {/* C2.2: atraso e próxima entrega do item */}
-                          {!completo&&(st==="enviado"||st==="parcial")&&(()=>{const a=atrasoDoItem(i,p,today());
-                            if(a.atrasada)return <small style={{display:"block",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-danger-text)",fontWeight:"var(--arcd-font-weight-semibold)"}}>atrasado {a.diasAtraso}d · {a.atrasada.toLocaleString("pt-BR")} {purchaseUnitOf(i)}</small>;
-                            return a.proximaData?<small style={{display:"block",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>entrega {fmtDate(a.proximaData)}</small>:null;})()}
-                        </span>
-                      </div>
-                    );
-                  })}
-	                </div>
-                <PurchaseRecordFlow data={data} type="order" record={p} onOpen={abrirVinculoCompra}/>
-                {p.analiseIA&&<div style={{marginTop:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-2)",background:"color-mix(in srgb, var(--arcd-action-primary) 3%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 18%, transparent)",borderRadius:"var(--arcd-radius-control)",display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"center",flexWrap:"wrap"}}><span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}><Ic n="brain" s={11}/> Sugestão da IA revisada por {p.analiseIA.revisadoPor||"operador"} · confiança {Number(p.analiseIA.confianca||0)}%</span><span>{(p.documentos||[]).map(a=><a key={a.id} href={a.url} target="_blank" rel="noreferrer" style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-action-primary)",marginLeft:"var(--arcd-space-2)"}}>{a.nome} ↗</a>)}</span></div>}
-
-                {(() => {
-                  const forn = fornecedorPorId.get(p.fornecedorId);
-                  const telefone = forn?.telefone;
-                  const acoes = acoesDoPedido({
-                    pedido:p, podeEnviar:podeEnviarPedido, podeExcluir:podeExcluirCompra,
-                    atrasado:!!atrasoDe[p.id], temTelefone:!!telefone, temSaldoEmAberto:saldoPagamentoPedido(p)>.01, podeRepetir:podeProcessar, podeLancarNota:["admin","financeiro"].includes(currentUser?.role)&&podeAcessarAba(currentUser,"fin"),
-                  });
-                  const obra = obraPorId.get(p.obraId);
-                  const hrefs = !telefone ? {} : {
-                    cobrar: atrasoDe[p.id] ? linkWhatsApp(telefone, mensagemWhatsAppCobranca({
-                      empresa:"MARCELL", fornecedorNome:forn.nome, obraNome:obra?.name||"", numero:p.numero,
-                      previsao:fmtDate(p.previsao), diasAtraso:atrasoDe[p.id].diasAtraso, itens:atrasoDe[p.id].itensPendentes,
-                    })) : "",
-                    whatsapp: linkWhatsApp(telefone, mensagemWhatsAppCompra({
-                      empresa:"MARCELL", fornecedorNome:forn.nome, obraNome:obra?.name||"", prazo:p.previsao?fmtDate(p.previsao):"",
-                      itens:(p.itens||[]).map(i => { const mat=materialPorId.get(i.materialId); return { descricao:mat?.descricao||"Material", qtd:i.qtd, unidade:mat?.unidade||"" }; }),
-                    })),
-                  };
-                  const comuns = acoes.comuns.map(a => ({
-                    ...a, href:hrefs[a.id]||undefined,
-                    label:a.id==="saldo" ? `${a.label} · ${fmt(saldoPagamentoPedido(p))}` : a.label,
-                  }));
-                  return (
-                    <div className="purchase-order-actions">
-                      {acoes.principal && <Btn className="purchase-order-primary" onClick={()=>executarAcaoPedido(p, acoes.principal.id)}>
-                        <Ic n={acoes.principal.id==="receber"?"check":"edit"}/> {acoes.principal.label}
-                      </Btn>}
-                      <Button className="purchase-order-reference" variant="secondary" onClick={()=>setFichaCompra({pedidoId:p.id})}>Ficha completa · notas e anexos</Button>
-                      <OrderActionMenu label={`Mais ações do pedido ${p.numero}`} comuns={comuns} destrutivas={acoes.destrutivas}
-                        busy={cancelandoCompra} onSelect={id=>executarAcaoPedido(p, id)}/>
-                    </div>
-                  );
-                })()}
-              </article>
-            );
-          })}
+            `Exportar para Excel os ${contar(pedidosVisiveis.length,"pedido","pedidos")} da lista, com itens e registros vinculados`,pedidosVisiveis.length>0)}</>}
+          emptyTitle="Nenhum pedido nesta obra." emptyText="Gere o pedido a partir de uma solicitação ou cotação, ou use Novo pedido."
+          renderMenu={doc=>menuPedido(doc.record,{portal:true})} detailTitle={doc=>`${doc.title} · ${doc.code}`}
+          renderDetail={doc=>renderDetalhePedido(doc.record)}/>
       </>)}
 
       {/*  ORÇADO x COMPRADO  */}
@@ -2687,7 +2817,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
       {/*  COTAÇÕES  */}
       {aba === "cotacoes" && (<>
         <div className="purchase-quote-filters">
-          <Inp label="Buscar" value={buscaCotacao} onChange={setBuscaCotacao} placeholder="Código, insumo, solicitação ou fornecedor..."/>
+          <Input label="Buscar cotações" type="search" name="purchase-quote-search" autoComplete="off" value={buscaCotacao} onChange={event=>setBuscaCotacao(event.target.value)} placeholder="CT-0001, SC-0002, título, material ou fornecedor…"/>
           <WorkspaceFilters activeCount={[inicioCotacao,fimCotacao].filter(Boolean).length}>
             <Inp label="Data inicial" type="date" value={inicioCotacao} onChange={setInicioCotacao}/>
             <Inp label="Data final" type="date" value={fimCotacao} onChange={setFimCotacao}/>
@@ -2699,18 +2829,19 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
           {value:'todas',label:`Todas (${cotacoes.length})`},
           {value:'aberta',label:`Em decisão (${cotacoes.filter(c=>c.status==='aberta').length})`},
           {value:'decidida',label:`Decisão concluída (${cotacoes.filter(c=>c.status==='decidida').length})`},
-        ]}/><p role="status">{quantityLabel(cotacoesFiltradas.length,'cotação','cotações')} neste recorte. Itens sem decisão continuam na cotação.</p></div>
+        ]}/><p role="status">{quantityLabel(cotacoesFiltradas.length,'cotação','cotações')}{buscaCotacao.trim()?` de ${cotacoes.length}`:""} neste recorte. Itens sem decisão continuam na cotação.</p>
+        {buscaCotacao.trim()&&<Button variant="ghost" size="sm" onClick={()=>setBuscaCotacao("")}>Limpar busca</Button>}</div>
         {registroFoco===cotacaoExpandida&&cotacoes.some(c=>c.id===registroFoco)&&!cotacoesFiltradas.some(c=>c.id===registroFoco)&&<div className="purchase-flow-return" role="status"><p>A cotação de origem está fora dos filtros atuais. O recorte foi preservado.</p><Button variant="secondary" onClick={()=>{const id=registroFoco;setBuscaCotacao('');setStatusCotacao('todas');setInicioCotacao('');setFimCotacao('');setRegistroFoco('');requestAnimationFrame(()=>setRegistroFoco(id));}}>Mostrar cotação de origem</Button></div>}
 
         <SupplierResponseQueue quotes={cotacoesFiltradas} data={data} onOpen={id=>{setCotacaoExpandida(id);requestAnimationFrame(()=>{const row=document.getElementById(`purchase-record-${id}`);row?.scrollIntoView({block:"start"});row?.focus({preventScroll:true});});}}/>
         {!cotacoesFiltradas.length
-          ? <div style={{padding:"var(--arcd-space-8)",textAlign:"center",border:"var(--arcd-border-width) dashed var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",background:"var(--arcd-surface-card)"}}><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Nenhuma cotação encontrada</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Ajuste os filtros ou adicione uma nova cotação.</p></div>
+          ? <div style={{padding:"var(--arcd-space-8)",textAlign:"center",border:"var(--arcd-border-width) dashed var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",background:"var(--arcd-surface-card)"}}><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Nenhuma cotação encontrada</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{buscaCotacao.trim()?`Nada corresponde a “${buscaCotacao.trim()}”. Procure pelo código (com ou sem hífen), pelo título da solicitação, por um material ou fornecedor.`:"Ajuste os filtros ou adicione uma nova cotação."}</p>{buscaCotacao.trim()&&<Button variant="secondary" onClick={()=>setBuscaCotacao("")}>Limpar busca</Button>}</div>
           : <div className="purchase-quotes-list" style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",overflow:"auto"}}>
             {isDesktop&&<div className="purchase-quotes-list__header" style={{display:"grid",gridTemplateColumns:"90px minmax(220px,1.5fr) 100px 115px 105px 100px 132px",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-3)",background:"var(--arcd-surface-muted)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)",fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase"}}><span>Código</span><span>Insumo</span><span>Fornecedores</span><span>Necessidade</span><span>Status</span><span>Prioridade</span><span>Ações</span></div>}
             {cotacoesFiltradas.map((c,index)=>{
               const ord=c.propostas||[],mapa=mapaDaCotacao(c),multi=cotacaoMultiItens(c),pendentes=mapa.linhas.filter(l=>!l.decisao).length;
               const sol=solicitacaoPorId.get(c.solicitacaoId),expandida=cotacaoExpandida===c.id;
-              const codigo=c.numero||`CT-${String(cotacoes.indexOf(c)+1).padStart(4,"0")}`;
+              const codigo=codigoCotacao.get(c.id)||c.numero||c.id;
               const prioridade=sol?.prioridade||"normal";
               const rotuloCotacao=c.status==="cancelada"?"Cancelada":c.status==="decidida"?"Decisão concluída":(c.respostasFornecedor||[]).some(r=>r.status==="pendente")?"Revisar resposta":!ord.length&&(c.convidados||[]).length?"Aguardando preços":Object.keys(decisoesDaCotacao(c)).length&&pendentes?"Decisão parcial":ord.length?"Em decisão":"Sem propostas";
               return <div id={`purchase-record-${c.id}`} tabIndex={-1} data-purchase-highlight={registroFoco===c.id} key={c.id} style={{borderTop:index?"var(--arcd-border-width) solid var(--arcd-border-default)":"none"}}>

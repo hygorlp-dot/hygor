@@ -20,7 +20,9 @@ export function storeSupplierResponse(data,{quoteId,proposalId,responseId,scope,
  if(name.length<3||name.length>120||!payment||payment.length>500)return fail("Informe seu nome e as condições de pagamento.");
  const prices={},items=responseItems(quote);
  if(!items.length||items.length>300)return fail("Itens da cotação indisponíveis.");
- for(const i of items){const value=body.precos?.[i.id];if(value==null||value===""||!Number.isFinite(Number(value))||Number(value)<0||Number(value)>1e9)return fail("Informe o preço de cada item ou zero para item não fornecido.");prices[i.id]=Number(value);}
+ // Campo vazio = ainda sem resposta para o item (fica aguardando); zero = item declarado
+ // indisponível pelo fornecedor, que vira marca de indisponível quando Compras aceitar.
+ for(const i of items){const value=body.precos?.[i.id];if(value==null||value==="")continue;if(!Number.isFinite(Number(value))||Number(value)<0||Number(value)>1e9)return fail("Informe um preço válido, zero para item não fornecido ou deixe em branco.");prices[i.id]=Number(value);}
  const terms={};for(const k of ["frete","desconto","impostos","despesas"]){const v=body.custoFinal?.[k];if(v==null||v===""||!Number.isFinite(Number(v))||Number(v)<0||Number(v)>1e9)return fail("Informe custos e desconto válidos, usando zero quando não houver cobrança.");terms[k]=Number(v);}
  if(body.prazoDias==null||body.prazoDias===""||!Number.isInteger(Number(body.prazoDias))||Number(body.prazoDias)<0||Number(body.prazoDias)>3650)return fail("Informe um prazo de entrega válido em dias.");
  const documents=Array.isArray(body.documentos)?body.documentos:[];if(documents.length>5)return fail("Anexe no máximo cinco links.");
@@ -31,6 +33,25 @@ export function storeSupplierResponse(data,{quoteId,proposalId,responseId,scope,
  const updated={...quote,respostasFornecedor:[...responses,response],version:Number(quote.version||0)+1,updatedAt:now};
  return {ok:true,data:{...data,cotacoes:data.cotacoes.map(q=>q.id===quote.id?updated:q)}};
 }
+// Aceitar a resposta (RF04): só preço positivo entra na proposta; zero declarado vira
+// `indisponiveis[participação][item]` com origem "fornecedor"; item em branco não muda
+// nada (continua aguardando ou com a marca que Compras já tinha feito). Nada da resposta
+// pendente é usado antes da aceitação.
+const acceptedPrices=offer=>Object.fromEntries(Object.entries(offer?.precos||{}).filter(([,v])=>Number.isFinite(Number(v))&&Number(v)>0).map(([k,v])=>[k,Number(v)]));
+const marksAfterAcceptance=(q,r,command,now)=>{
+ const current=q.indisponiveis&&typeof q.indisponiveis==="object"&&!Array.isArray(q.indisponiveis)?q.indisponiveis:{};
+ if(!q.itens?.length)return current;
+ const declared=r.offer?.precos||{},ids=new Set(q.itens.map(i=>String(i.id)));
+ const own={...(current[r.proposalId]||{})};
+ for(const [itemId,value] of Object.entries(declared)){
+  if(!ids.has(itemId)||value==null||value===""||!Number.isFinite(Number(value)))continue;
+  if(Number(value)>0){delete own[itemId];continue;}
+  if(!own[itemId])own[itemId]={origem:"fornecedor",respostaFornecedorId:r.id,marcadoEm:now,marcadoPorId:String(command.actorId||""),marcadoPor:String(command.actorName||"").trim()||"Usuário autenticado"};
+ }
+ const next={...current};
+ if(Object.keys(own).length)next[r.proposalId]=own;else delete next[r.proposalId];
+ return next;
+};
 export function reviewSupplierResponse(data,command,now){
  if(!command.actorId||!["admin","compras"].includes(command.actorRole))return fail("Somente Compras ou Administração revisam propostas.");
  const p=command.payload||{},q=(data.cotacoes||[]).find(q=>q.id===p.quoteId),r=q?.respostasFornecedor?.find(r=>r.id===p.responseId);
@@ -39,10 +60,12 @@ export function reviewSupplierResponse(data,command,now){
  if(!["aceita","rejeitada"].includes(p.decision)||String(p.reason||"").trim().length<3)return fail("Informe a decisão e o motivo da revisão.");
  const proposal=participantesDaCotacao(q).find(o=>o.id===r.proposalId&&o.fornecedorId===r.fornecedorId);
  const convidado=(q.convidados||[]).some(o=>o.id===r.proposalId);
- const aceitar=o=>({...o,...r.offer,documentos:[...(o.documentos||[]),...r.offer.documentos],respostaFornecedorId:r.id});
+ const aceitar=o=>({...o,...r.offer,precos:acceptedPrices(r.offer),documentos:[...(o.documentos||[]),...r.offer.documentos],respostaFornecedorId:r.id});
  if(p.decision==="aceita"&&(!proposal||!quoteResponseOpen(q)||r.scope!==quoteResponseScope(q)))return fail("Os itens ou o fornecedor mudaram. Solicite outra resposta.");
+ const marks=p.decision==="aceita"?marksAfterAcceptance(q,r,command,now):null;
  const updated={...q,propostas:p.decision!=="aceita"?q.propostas:convidado?[...(q.propostas||[]),aceitar(proposal)]:q.propostas.map(o=>o.id===r.proposalId?aceitar(o):o),
  ...(p.decision==="aceita"&&convidado?{convidados:q.convidados.filter(o=>o.id!==r.proposalId)}:{}),
+ ...(marks&&(Object.keys(marks).length||q.indisponiveis)?{indisponiveis:marks}:{}),
  respostasFornecedor:q.respostasFornecedor.map(o=>o.id===r.id?{...o,status:p.decision,revisadaEm:now,revisadaPorId:command.actorId,revisadaPor:command.actorName,motivo:String(p.reason).trim().slice(0,500)}:o),version:Number(q.version||0)+1,updatedAt:now};
  return {ok:true,entityId:q.id,data:{...data,cotacoes:data.cotacoes.map(o=>o.id===q.id?updated:o)}};
 }
