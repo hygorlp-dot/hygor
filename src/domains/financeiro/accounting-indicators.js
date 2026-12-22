@@ -1,6 +1,7 @@
 import {isFinancialDate} from './dates.js';
 import {shiftDay} from './cash-forecast.js';
 import {buildFinancialLedger,selectDRE} from './ledger.js';
+import {csvRecords} from '../../lib/csv.js';
 
 export const ACCOUNTING_VERSION='2026-11-02.1';
 export const ACCOUNTING_COMMAND=Object.freeze({ACCOUNTING_BASE_IMPORTED:'BASE_CONTABIL_IMPORTADA',ACCOUNTING_BASE_REVIEWED:'BASE_CONTABIL_CONFERIDA'});
@@ -25,19 +26,6 @@ function cents(value){
  const negative=text.startsWith('-'),[integer,fraction='']=text.replace('-','').replace(/\./g,'').split(',');
  const amount=BigInt(integer)*100n+BigInt(fraction.padEnd(2,'0'));
  return amount<=BigInt(Number.MAX_SAFE_INTEGER)?Number(negative?-amount:amount):null;
-}
-// UTF-8, semicolon delimiter, doubled quotes and quoted multiline fields.
-function csvRecords(text){
- const rows=[];let fields=[],field='',quoted=false,line=1,startLine=1;
- for(let index=0;index<text.length;index++){
-  const char=text[index];
-  if(char==='"'){if(quoted&&text[index+1]==='"'){field+='"';index++;}else if(quoted||field==='')quoted=!quoted;else throw new Error(`Aspas inválidas na linha ${line}.`);}
-  else if(char===';'&&!quoted){fields.push(field);field='';}
-  else if((char==='\n'||char==='\r')&&!quoted){if(char==='\r'&&text[index+1]==='\n')index++;fields.push(field);if(fields.some(cell=>cell.trim()))rows.push({fields,line:startLine});fields=[];field='';line++;startLine=line;}
-  else{field+=char;if(char==='\n')line++;}
- }
- if(quoted)throw new Error('Há campo entre aspas sem fechamento no CSV.');
- fields.push(field);if(fields.some(cell=>cell.trim()))rows.push({fields,line:startLine});return rows;
 }
 export function parseAccountingCsv(csv){
  try{
