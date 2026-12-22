@@ -55,6 +55,18 @@ export const decisoesDaCotacao=quote=>{
   return {};
 };
 
+// Compra do saldo: parte dos itens que a proposta cotou já virou pedido, dela ou de outro
+// fornecedor. O frete é cobrado inteiro no pedido do saldo (decisão do responsável em
+// 22/12/2026), então o rateio usa só os itens pendentes. Desconto, impostos e despesas foram
+// negociados para a cesta inteira e continuam exigindo nova cotação.
+const jaTemItemDecidido=(quote,proposta)=>Object.keys(decisoesDaCotacao(quote)).some(itemId=>precoDaProposta(quote,proposta,itemId)>0);
+const temOutrosCustos=proposta=>["desconto","impostos","despesas"].some(key=>Number(proposta.custoFinal?.[key])>0);
+const custoNaDecisao=(quote,proposta)=>{
+  if(!(Number(proposta.custoFinal?.frete)>0)||temOutrosCustos(proposta)||!jaTemItemDecidido(quote,proposta))return custoFinalDaProposta(quote,proposta);
+  const decisoes=decisoesDaCotacao(quote),saldo=itensDaCotacao(quote).filter(item=>!decisoes[item.id]);
+  return custoFinalDaProposta(saldo.length?{...quote,itens:saldo}:quote,proposta);
+};
+
 // Linhas do mapa: uma por item, com as ofertas ordenadas pelo menor preço
 // (empate pelo menor prazo) e a melhor destacada. Oferta indisponível não
 // entra, e o rateio do custo final já a exclui. O menor total só é destacado
@@ -64,12 +76,13 @@ export const decisoesDaCotacao=quote=>{
 export const mapaDaCotacao=quote=>{
   const propostas=(quote?.propostas||[]).filter(p=>!emRevisao(quote,p));
   const custos=new Map(propostas.map(p=>[p.id,custoFinalDaProposta(quote,p)]));
+  const naDecisao=new Map(propostas.map(p=>[p.id,custoNaDecisao(quote,p)]));
   const decisoes=decisoesDaCotacao(quote);
   const linhas=itensDaCotacao(quote).map(item=>{
     const qtd=Number(item.qtd||0);
     const ofertas=propostas
       .filter(proposta=>!estaIndisponivel(quote,proposta.id,item.id))
-      .map(proposta=>({proposta,precoUnit:custos.get(proposta.id).precosFinais[item.id]??precoDaProposta(quote,proposta,item.id)}))
+      .map(proposta=>({proposta,precoUnit:(decisoes[item.id]?custos:naDecisao).get(proposta.id).precosFinais[item.id]??precoDaProposta(quote,proposta,item.id)}))
       .filter(oferta=>oferta.precoUnit>0)
       .map(oferta=>({...oferta,total:oferta.precoUnit*qtd}))
       .sort((a,b)=>a.precoUnit-b.precoUnit
@@ -98,10 +111,8 @@ export const mapaDaCotacao=quote=>{
 
 export const itensPendentesDaCotacao=quote=>mapaDaCotacao(quote).linhas.filter(linha=>!linha.decisao);
 
-// Frete, imposto e despesa valem para a proposta inteira. Depois que um item dela já foi
-// decidido, ela não pode mais ser comprada "integralmente" e a decisão a recusaria.
-const semCompraIntegral=(quote,proposta)=>Object.values(proposta.custoFinal||{}).some(value=>Number(value)>0)
-  &&Object.keys(decisoesDaCotacao(quote)).some(itemId=>precoDaProposta(quote,proposta,itemId)>0);
+// Proposta que a decisão recusaria no saldo, por ter desconto, impostos ou despesas da cesta.
+const semCompraIntegral=(quote,proposta)=>temOutrosCustos(proposta)&&jaTemItemDecidido(quote,proposta);
 
 // Sugestão inicial da tela: a melhor oferta de cada item ainda pendente que possa ser decidida.
 export const sugestaoDeEscolhas=quote=>Object.fromEntries(itensPendentesDaCotacao(quote)
@@ -134,11 +145,11 @@ export const avaliarEscolhasCotacao=(quote,escolhas={},justificativas={})=>{
     const oferta=linha.ofertas.find(item=>String(item.proposta.id)===String(propostaId));
     if(!oferta)return {erro:"A proposta escolhida não cotou este item."};
     if(oferta.proposta.custoFinal){
-      const cost=custoFinalDaProposta(quote,oferta.proposta);
+      const cost=custoNaDecisao(quote,oferta.proposta);
       if(!cost.complete)return {erro:"Complete frete, desconto, impostos adicionais e despesas da proposta antes de gerar pedidos. Informe zero quando não houver cobrança."};
-      // Frete fixo não pode ser fracionado em vários pedidos sem nova oferta.
-      if(Object.values(oferta.proposta.custoFinal).some(value=>Number(value)>0)&&itensDaCotacao(quote).some(item=>precoDaProposta(quote,oferta.proposta,item.id)>0&&escolhas[item.id]!==propostaId)){
-        if(semCompraIntegral(quote,oferta.proposta))return {erro:"Esta proposta tem custos adicionais e um dos itens dela já virou pedido. Escolha outro fornecedor para o saldo ou abra uma nova cotação com os itens que faltam."};
+      // Frete fixo não é fracionado: a decisão leva todos os itens da proposta ainda pendentes.
+      if(semCompraIntegral(quote,oferta.proposta))return {erro:"Esta proposta tem desconto, impostos ou despesas da compra inteira e um dos itens dela já virou pedido. Escolha outro fornecedor para o saldo ou abra uma nova cotação com os itens que faltam."};
+      if(Object.values(oferta.proposta.custoFinal).some(value=>Number(value)>0)&&pendentes.some(({item})=>precoDaProposta(quote,oferta.proposta,item.id)>0&&escolhas[item.id]!==propostaId)){
         return {erro:"A proposta com custos adicionais deve ser comprada integralmente. Para dividir os itens, revise a cotação com os custos de cada fornecedor."};
       }
     }
@@ -153,7 +164,8 @@ export const avaliarEscolhasCotacao=(quote,escolhas={},justificativas={})=>{
     }
     if(!grupos.has(fornecedorId)){
       grupos.set(fornecedorId,{fornecedorId,propostaId:oferta.proposta.id,
-        prazoDias:Number(oferta.proposta.prazoDias||0),itens:[]});
+        prazoDias:Number(oferta.proposta.prazoDias||0),itens:[],
+        freteSaldo:jaTemItemDecidido(quote,oferta.proposta)?Number(oferta.proposta.custoFinal?.frete||0):0});
     }
     grupos.get(fornecedorId).itens.push({linha,precoUnit:oferta.precoUnit});
     const maior=linha.ofertas[linha.ofertas.length-1].precoUnit;

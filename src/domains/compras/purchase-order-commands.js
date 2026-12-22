@@ -54,6 +54,12 @@ const orderAlive=order=>order&&order.status!=="cancelado"&&order.deletedAt==null
 const orderTotalCents=order=>(order?.itens||[])
   .reduce((sum,item)=>sum+toCents(Number(item.qtd||0)*Number(item.precoUnit||0)),0);
 
+// A alçada soma a cotação inteira (decisão do responsável em 22/12/2026): os pedidos vivos
+// que ela já gerou contam, para que decidir por partes não escape do Administrador.
+const quoteOrdersTotal=(data,quoteId,exceptId="")=>quoteId?(data.pedidos||[])
+  .filter(item=>String(item.cotacaoId||"")===String(quoteId)&&String(item.id)!==String(exceptId)&&orderAlive(item))
+  .reduce((sum,item)=>sum+orderTotalCents(item),0)/100:0;
+
 const normalizeNewSupplier=(data,raw)=>{
   if(!raw)return {supplier:null};
   const id=String(raw.id||""),nome=String(raw.nome||"").trim();
@@ -239,9 +245,11 @@ const saveOrder=(data,command,now,{siblingQuoteId="",proposal=null}={})=>{
   if(terms.error)return fail(terms.error);
   const totalNew=orderTotalCents(normalized.order)/100;
   const raisesTotal=!current||totalNew>orderTotalCents(current)/100+0.005;
-  if(raisesTotal&&!pedidoDentroDaAlcada(withCatalog,{total:totalNew,request:normalized.request,actorRole:command.actorRole})){
+  // Na decisão do mapa, decideQuoteMap já confere a soma; aqui vale para a edição do pedido.
+  const approvalTotal=totalNew+(siblingQuoteId?0:quoteOrdersTotal(withCatalog,normalized.order.cotacaoId,normalized.order.id));
+  if(raisesTotal&&!pedidoDentroDaAlcada(withCatalog,{total:approvalTotal,request:normalized.request,actorRole:command.actorRole})){
     const limite=limiteAprovacaoEngenheiro(withCatalog).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
-    normalized.warnings.push(operationalWarning('APPROVAL_LIMIT_EXCEEDED','compra','Administrador',`Pedido acima da alçada de ${limite}, sem aprovação correspondente.`, 'Solicite a revisão do Administrador. O valor e a pendência permanecem registrados.'));
+    normalized.warnings.push(operationalWarning('APPROVAL_LIMIT_EXCEEDED','compra','Administrador',`${approvalTotal>totalNew?"Pedidos desta cotação somam valor":"Pedido"} acima da alçada de ${limite}, sem aprovação correspondente.`, 'Solicite a revisão do Administrador. O valor e a pendência permanecem registrados.'));
   }
   const saved={
     ...terms.order,
@@ -698,8 +706,8 @@ const createFromQuote=(data,command,now)=>{
 // Decisão do mapa de cotação (C1.3): escolhe a proposta de cada item
 // pendente e gera um pedido por fornecedor vencedor, todos na mesma
 // operação. Itens sem escolha continuam pendentes na cotação. A alçada de
-// aprovação considera a soma dos pedidos gerados, para que dividir a compra
-// entre fornecedores não escape do Administrador.
+// aprovação considera a cotação inteira: esta decisão e os pedidos vivos das
+// anteriores, para que dividir a compra não escape do Administrador.
 const decideQuoteMap=(data,command,now)=>{
   const payload=command.payload||{},quote=quoteById(data,payload.quoteId);
   if(!quote||quote.status!=="aberta")return fail("Cotação não encontrada ou já encerrada.");
@@ -714,7 +722,7 @@ const decideQuoteMap=(data,command,now)=>{
     return fail("Os novos pedidos possuem identificação inválida ou repetida.");
   }
   const request=quote.solicitacaoId?requestById(data,quote.solicitacaoId):null;
-  const aboveLimit=!pedidoDentroDaAlcada(data,{total:evaluation.total,request,actorRole:command.actorRole});
+  const aboveLimit=!pedidoDentroDaAlcada(data,{total:evaluation.total+quoteOrdersTotal(data,quote.id),request,actorRole:command.actorRole});
   const date=String(payload.date||now.slice(0,10));
   let next=data;
   const created=[];
@@ -743,7 +751,7 @@ const decideQuoteMap=(data,command,now)=>{
     const saved=saveOrder(next,{...command,expectedVersion:0,payload:{order:raw}},now,{siblingQuoteId:quote.id,proposal});
     if(!saved.ok)return saved;
     next={...saved.data,pedidos:saved.data.pedidos.map(item=>item.id===orderId?{...item,workflowWarnings:[...(item.workflowWarnings||[]),...(evaluation.warnings||[])]}:item)};
-    if(aboveLimit)next={...next,pedidos:next.pedidos.map(item=>item.id===orderId?{...item,workflowWarnings:[...(item.workflowWarnings||[]),operationalWarning('QUOTE_APPROVAL_LIMIT_EXCEEDED','compra','Administrador','O total da decisão da cotação ultrapassa a alçada sem aprovação correspondente.','Confira a decisão pelo valor total, incluindo todos os fornecedores, e regularize a aprovação.')]}:item)};
+    if(aboveLimit)next={...next,pedidos:next.pedidos.map(item=>item.id===orderId?{...item,workflowWarnings:[...(item.workflowWarnings||[]),operationalWarning('QUOTE_APPROVAL_LIMIT_EXCEEDED','compra','Administrador','O total da cotação, somado aos pedidos que ela já gerou, ultrapassa a alçada sem aprovação correspondente.','Confira a cotação pelo valor total, incluindo todos os fornecedores e decisões, e regularize a aprovação.')]}:item)};
     created.push({orderId,group});
   }
   const actor=actorOf(command);

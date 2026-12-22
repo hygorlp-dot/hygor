@@ -283,13 +283,91 @@ describe("condições do fornecedor ainda sem preço", () => {
   });
 });
 
-it("depois de decisão parcial, a sugestão pula a proposta com frete que não pode mais ser comprada inteira", () => {
-  const quote = {
-    ...cotacao([p1({ precos: { a: 5, b: 9 }, custoFinal: { ...ZERO, frete: 3 } }), p2({ custoFinal: ZERO })]),
-    status: "aberta", decisoes: { a: { propostaId: "pr-2", pedidoId: "pc-1" } },
-  };
-  expect(mapaDaCotacao(quote).linhas[1].melhorPropostaId).toBe("pr-1");
-  expect(sugestaoDeEscolhas(quote)).toEqual({ b: "pr-2" });
-  expect(avaliarEscolhasCotacao(quote, sugestaoDeEscolhas(quote), { b: "Saldo" }).erro).toBeUndefined();
-  expect(avaliarEscolhasCotacao(quote, { b: "pr-1" }).erro).toMatch(/já virou pedido/);
+describe("compra do saldo de uma cotação já decidida em parte", () => {
+  const pedido = (id, fornecedorId) => ({ [fornecedorId]: { orderId: id, number: "" } });
+  const decidir = (data, choices, orders, extra = {}) => applyPurchaseOrderCommand(data, {
+    type: PURCHASE_ORDER_COMMAND.QUOTE_MAP_DECIDED, expectedVersion: data.cotacoes[0].version,
+    payload: { quoteId: "c-1", choices, orders, date: "2026-12-22", justifications: { a: "Teste", b: "Teste", c: "Teste" } },
+    actorId: "u-1", actorName: "Compras", actorRole: "compras", idempotencyKey: `saldo-cotacao-${++sequencia}`, ...extra,
+  }, AGORA);
+  const tres = extra => ({
+    ...cotacao([p1({ precos: { a: 10, b: 20, c: 30 }, custoFinal: { ...ZERO, frete: 7, ...extra } }), p2({ precos: { a: 9, b: 50, c: 50 }, custoFinal: ZERO })]),
+    itens: [{ id: "a", materialId: "m-a", qtd: 2, unidadeRef: "UN" }, { id: "b", materialId: "m-b", qtd: 1, unidadeRef: "UN" }, { id: "c", materialId: "m-b", qtd: 3, unidadeRef: "UN" }],
+  });
+  const total = order => order.itens.reduce((soma, i) => soma + Math.round(i.qtd * i.precoUnit * 100), 0);
+  const codigos = result => result.summary.workflowWarnings.map(w => w.code);
+
+  it("cobra o frete inteiro no pedido do saldo, dividido só entre os itens que faltam", () => {
+    const parcial = decidir(salvarOk(base(), tres()).data, { a: "pr-2" }, pedido("pc-1", "f-2"));
+    expect(parcial.ok).toBe(true);
+    const quote = parcial.data.cotacoes[0];
+    // Prévia: 1 × 20 + 3 × 30 + 7 de frete.
+    const previa = avaliarEscolhasCotacao(quote, { b: "pr-1", c: "pr-1" });
+    expect(previa.total).toBeCloseTo(117, 6);
+    expect(previa.grupos[0].freteSaldo).toBe(7);
+    expect(sugestaoDeEscolhas(quote)).toEqual({ b: "pr-1", c: "pr-1" });
+    const saldo = decidir(parcial.data, { b: "pr-1", c: "pr-1" }, pedido("pc-2", "f-1"));
+    expect(saldo.ok).toBe(true);
+    expect(total(saldo.data.pedidos.find(p => p.id === "pc-2"))).toBe(11700);
+    expect(total(saldo.data.pedidos.find(p => p.id === "pc-1"))).toBe(1800);
+    expect(saldo.data.cotacoes[0].status).toBe("decidida");
+  });
+
+  it("cobra o frete de novo quando o mesmo fornecedor já tem pedido com frete", () => {
+    const so = tres();
+    so.propostas[0].precos = { a: 8 };
+    const primeiro = decidir(salvarOk(base(), so).data, { a: "pr-1" }, pedido("pc-1", "f-1"));
+    expect(total(primeiro.data.pedidos[0])).toBe(2300);
+    const aberta = primeiro.data.cotacoes[0];
+    const comPrecos = salvarOk(primeiro.data, { ...aberta, propostas: aberta.propostas.map(p => (p.id === "pr-1" ? { ...p, precos: { a: 8, b: 20, c: 30 } } : p)) });
+    const saldo = decidir(comPrecos.data, { b: "pr-1", c: "pr-1" }, pedido("pc-2", "f-1"));
+    expect(total(saldo.data.pedidos.find(p => p.id === "pc-2"))).toBe(11700);
+    expect(total(saldo.data.pedidos.find(p => p.id === "pc-1"))).toBe(2300);
+  });
+
+  it("não divide o frete: a decisão leva todos os itens pendentes da proposta", () => {
+    const parcial = decidir(salvarOk(base(), tres()).data, { a: "pr-2" }, pedido("pc-1", "f-2")).data;
+    expect(decidir(parcial, { b: "pr-1" }, pedido("pc-2", "f-1")).reason).toMatch(/integralmente/);
+  });
+
+  it.each(["desconto", "impostos", "despesas"])("continua recusando o saldo de proposta com %s da compra inteira", campo => {
+    const parcial = decidir(salvarOk(base(), tres({ [campo]: 3 })).data, { a: "pr-2" }, pedido("pc-1", "f-2")).data;
+    expect(decidir(parcial, { b: "pr-1", c: "pr-1" }, pedido("pc-2", "f-1")).reason).toMatch(/já virou pedido/);
+    expect(sugestaoDeEscolhas(parcial.cotacoes[0])).toEqual({ b: "pr-2", c: "pr-2" });
+  });
+
+  it("lê a cotação antiga de um item já decidida com frete", () => {
+    const antiga = { id: "c-9", materialId: "m-a", qtd: 2, status: "decidida", pedidoId: "pc-1", escolhida: "pr-1", propostas: [{ id: "pr-1", fornecedorId: "f-1", precoUnit: 10, custoFinal: { ...ZERO, frete: 5 } }] };
+    expect(mapaDaCotacao(antiga).totaisPorProposta).toEqual({ "pr-1": 25 });
+  });
+
+  describe("alçada pela cotação inteira", () => {
+    const cara = () => salvarOk(base(), cotacao([p1({ precos: { a: 1500, b: 3000 } }), p2({ precos: { a: 1600, b: 3100 } })])).data;
+    it("avisa na segunda decisão quando a soma passa do limite", () => {
+      const primeira = decidir(cara(), { a: "pr-1" }, pedido("pc-1", "f-1"));
+      expect(codigos(primeira)).not.toContain("QUOTE_APPROVAL_LIMIT_EXCEEDED");
+      const segunda = decidir(primeira.data, { b: "pr-1" }, pedido("pc-2", "f-1"));
+      expect(segunda.ok).toBe(true);
+      expect(codigos(segunda)).toContain("QUOTE_APPROVAL_LIMIT_EXCEEDED");
+      expect(codigos(decidir(primeira.data, { b: "pr-1" }, pedido("pc-2", "f-1"), { actorRole: "admin" }))).not.toContain("QUOTE_APPROVAL_LIMIT_EXCEEDED");
+    });
+    it("pedido cancelado não conta", () => {
+      const primeira = decidir(cara(), { a: "pr-1" }, pedido("pc-1", "f-1")).data;
+      const cancelado = { ...primeira, pedidos: primeira.pedidos.map(p => ({ ...p, status: "cancelado" })) };
+      expect(codigos(decidir(cancelado, { b: "pr-1" }, pedido("pc-2", "f-1")))).not.toContain("QUOTE_APPROVAL_LIMIT_EXCEEDED");
+    });
+    it("editar um pedido para cima também soma os outros da cotação", () => {
+      const primeira = decidir(cara(), { a: "pr-1" }, pedido("pc-1", "f-1"));
+      const segunda = decidir(primeira.data, { b: "pr-1" }, pedido("pc-2", "f-1")).data;
+      const order = segunda.pedidos.find(p => p.id === "pc-1");
+      const editar = data => applyPurchaseOrderCommand(data, {
+        type: PURCHASE_ORDER_COMMAND.PURCHASE_ORDER_SAVED, expectedVersion: order.version, actorId: "u-1", actorName: "Compras", actorRole: "compras", idempotencyKey: `edita-${++sequencia}`,
+        payload: { adjustmentReason: "Reajuste", order: { ...order, itens: order.itens.map(i => ({ ...i, precoUnit: 1600 })) } },
+      }, AGORA);
+      const result = editar(segunda);
+      expect(result.reason).toBeUndefined();
+      expect(codigos(result)).toContain("APPROVAL_LIMIT_EXCEEDED");
+      expect(codigos(editar({ ...segunda, pedidos: [order] }))).not.toContain("APPROVAL_LIMIT_EXCEEDED");
+    });
+  });
 });
