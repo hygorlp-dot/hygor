@@ -57,7 +57,8 @@ it('mantém a empresa pedida quando a pessoa tem vínculo ativo nas duas',async(
   state.rows.arcd.arced_ponto_v1.value.usuarios=[engineering];
   state.rows.mrc.arced_ponto_v1.value.usuarios=[engineering];
   expect(await request(login)).toMatchObject({status:200,json:{companyId:'arcd',data:{obras:[{id:'arcd-work'}]}}});
-  expect(state.queries.some(query=>query.company_id==='mrc')).toBe(false);
+  // Só o índice de login da outra empresa é consultado, nunca os dados dela.
+  expect(state.queries.some(query=>query.company_id==='mrc'&&query.key==='arced_ponto_v1')).toBe(false);
 });
 
 it('não procura vínculo na outra empresa com senha inválida',async()=>{
@@ -102,4 +103,32 @@ it('recusa migração incompleta antes de consultar os dados de negócio',async(
   const result=await request({action:'load',companyId:'mrc',accessToken:'valid'});
   expect(result).toMatchObject({status:503,json:{code:'COMPANY_NOT_READY'}});
   expect(state.queries).toEqual([{company_id:'mrc',key:'marcell_company_isolation_v1'}]);
+});
+
+const indice=usuarios=>({value:{usuarios,obras:[]}});
+
+it('libera a troca de empresa no login e na carga só para quem tem cadastro ativo nas duas',async()=>{
+  authenticated();
+  for(const company of ['arcd','mrc']){
+    state.rows[company].arced_ponto_v1.value.usuarios=[engineering];
+    state.rows[company].arced_auth_profiles_v1=indice([engineering]);
+  }
+  expect((await request(login)).json.usuario).toMatchObject({canSwitchCompany:true});
+  state.authId=engineering.authUserId;
+  expect((await request({action:'load',companyId:'mrc',accessToken:'valid'})).json.usuario).toMatchObject({canSwitchCompany:true});
+});
+
+it.each([
+  ['sem cadastro na outra empresa',[],'verified'],
+  ['com cadastro desativado',[{...engineering,active:false}],'verified'],
+  ['com o mesmo e-mail em outra conta',[{...engineering,authUserId:'de-outra-conta'}],'verified'],
+  ['com a outra empresa ainda sem separação conferida',[engineering],'pending'],
+])('não libera a troca %s',async(_caso,usuarios,status)=>{
+  authenticated();
+  state.rows.arcd.arced_ponto_v1.value.usuarios=[engineering];
+  state.rows.mrc.arced_auth_profiles_v1=indice(usuarios);
+  state.rows.mrc.marcell_company_isolation_v1.value.status=status;
+  const response=await request(login);
+  expect(response.status).toBe(200);
+  expect(response.json.usuario).not.toHaveProperty('canSwitchCompany');
 });
