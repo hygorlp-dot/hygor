@@ -1,6 +1,10 @@
 import { expect, test } from "./helpers/workflow-test.js";
 import {samplePdf} from './helpers/sample-pdf.js';
 import { applyOperationalCommand, OPERATIONAL_COMMAND } from "../src/domains/sync/operational-commands.js";
+import {codigoDeCotacao} from "../src/domains/compras/workspace.js";
+import {quoteResponseScope,storeSupplierResponse} from "../src/domains/compras/supplier-quote-response.js";
+import {baseSc0002,comandoSc0002,COTACAO_ID,cotacaoSc0002,fornecedorId,marcarIndisponiveis,NOMES_FORNECEDORES,pedidoPlacaAcm,precoCaso,
+  SC_0002_NUMERO,SC_0002_TITULO,TOTAL_FORNECEDORES,TOTAL_ITENS,totalDoPedido,ULTIMO_MATERIAL} from "../src/domains/compras/test-fixtures/sc-0002-31x5.js";
 import {readFileSync} from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import ExcelJS from "exceljs";
@@ -96,6 +100,21 @@ const navigate=async(page,name)=>{
   }else await page.getByRole("navigation",{name:"Fluxo de compras"}).getByRole("button",{name:new RegExp(`^${name}`)}).click();
 };
 const selectWork=page=>page.locator(".purchase-context-bar").getByLabel("Obra",{exact:true}).selectOption("a");
+// Itens e ações de SC e PC só existem no detalhe (RF02): a lista mostra uma linha por documento.
+const abrirDocumento=async(page,artigo,codigo)=>{
+  if(!await artigo.isVisible())await page.getByRole("button",{name:new RegExp(`^Abrir .* · ${codigo}$`)}).click();
+  await expect(artigo).toBeVisible();
+  return artigo;
+};
+const abrirPedido=(page,numero)=>abrirDocumento(page,page.getByRole("article",{name:`Pedido ${numero}`,exact:true}),numero);
+const abrirSolicitacao=(page,numero)=>abrirDocumento(page,page.getByRole("article",{name:`Solicitação ${numero}`,exact:true}),numero);
+const linhaDoPedido=(page,numero)=>page.locator('[data-record^="pedidos:"]').filter({has:page.getByRole("button",{name:new RegExp(`^Abrir .* · ${numero}$`)})});
+const voltarALista=async page=>{
+  await page.getByRole("button",{name:"Voltar à lista",exact:true}).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+};
+const precosDaMatriz=dialog=>dialog.getByRole("spinbutton",{name:/^Unitário \(R\$\) · /});
+const abrirCondicoesDaMatriz=dialog=>dialog.getByRole("button",{name:"Subtotal e detalhes",exact:true}).click();
 
 for(const width of [390,1440])for(const theme of ['marcell','noite']){
  test(`Compra já realizada em ${width} · ${theme}`,async({page},info)=>{
@@ -177,7 +196,7 @@ for(const width of [390,1440])for(const theme of ['marcell','noite']){
   const [request]=app.state().solicitacoesCompra;
   expect(request.itens[0]).toMatchObject({orcNivel1Id:'foundation',quantidade:10,rateioEtapas:[{orcNivel1Id:'structure',qtd:3}]});
   // A cotação mostra a mesma divisão que o pedido vai herdar.
-  await page.locator(`[id="purchase-record-${request.id}"]`).getByRole('button',{name:'Cotar',exact:true}).click();
+  await (await abrirSolicitacao(page,request.numero)).getByRole('button',{name:'Cotar item',exact:true}).click();
   const cotacao=page.getByRole('dialog',{name:'Nova cotação'});
   await expect(cotacao.getByText(/Etapas: FUNDAÇÕES 7 UN \(70%\) · ESTRUTURA 3 UN \(30%\)/)).toBeVisible();
   await cotacao.getByText(/Etapas:/).scrollIntoViewIfNeeded();
@@ -186,7 +205,7 @@ for(const width of [390,1440])for(const theme of ['marcell','noite']){
   const descartar=page.getByRole('button',{name:/Descartar/});
   if(await descartar.isVisible().catch(()=>false))await descartar.click();
   await expect(cotacao).toHaveCount(0);
-  await page.locator(`[id="purchase-record-${request.id}"]`).getByRole('button',{name:/gerar pedido/i}).click();
+  await (await abrirSolicitacao(page,request.numero)).getByRole('button',{name:'Gerar pedido',exact:true}).click();
   const pedido=page.getByRole('dialog',{name:'Novo pedido'});
   await expect(pedido.getByRole('group',{name:'Divisão entre etapas'}).getByLabel('Etapa 2',{exact:true})).toHaveValue('structure');
   await expect(pedido.getByText(/FUNDAÇÕES \(principal\): 7 UN \(70%\)/)).toBeVisible();
@@ -205,7 +224,7 @@ for(const width of [390,1440])for(const theme of ['marcell','noite']){
   const app=await enter(page,{prepare:state=>state.orcamentos[0].etapas.push({id:"structure",nome:"ESTRUTURA",parentId:""},{id:"roof",nome:"COBERTURA",parentId:""})});
   await navigate(page,'Pedidos');
   const abrir=async()=>{
-    await page.getByRole('button',{name:'Revisar pedido',exact:true}).click();
+    await (await abrirPedido(page,'PC-002')).getByRole('button',{name:'Revisar pedido',exact:true}).click();
     const dialog=page.getByRole('dialog',{name:'Pedido PC-002'});
     await expect(dialog).toBeVisible({timeout:15000});
     return dialog;
@@ -268,18 +287,19 @@ for(const [width,theme] of [[390,'marcell'],[390,'noite'],[768,'noite'],[1440,'m
   await expect(requestForm).toHaveCount(0);
   const [request]=app.state().solicitacoesCompra;
   expect(dre()).toEqual([0,0,90,0]);
-  const requestRow=page.locator(`[id="purchase-record-${request.id}"]`);
-  await requestRow.getByRole('button',{name:'Cotar',exact:true}).click();
-  const quoteForm=page.getByRole('dialog');
+  await (await abrirSolicitacao(page,request.numero)).getByRole('button',{name:'Cotar item',exact:true}).click();
+  const quoteForm=page.getByRole('dialog',{name:'Nova cotação'});
   await quoteForm.getByRole('combobox',{name:'Fornecedor 1',exact:true}).selectOption('central');
   await quoteForm.getByRole('combobox',{name:'Fornecedor 2',exact:true}).selectOption('norte');
-  await quoteForm.getByLabel('Preço unit. (R$)',{exact:true}).nth(0).fill('20');
-  await quoteForm.getByLabel('Preço unit. (R$)',{exact:true}).nth(1).fill('25');
+  await precosDaMatriz(quoteForm).nth(0).fill('20');
+  await precosDaMatriz(quoteForm).nth(1).fill('25');
+  await abrirCondicoesDaMatriz(quoteForm);
   for(const label of ['Frete (R$)','Desconto (R$)','Impostos adicionais (R$)','Outras despesas (R$)']){
    for(const field of await quoteForm.getByLabel(label,{exact:true}).all())await field.fill('0');
   }
   await quoteForm.getByRole('button',{name:'Salvar cotação',exact:true}).click();
   await expect(quoteForm).toHaveCount(0);
+  await voltarALista(page);
   const [quote]=app.state().cotacoes;
   await navigate(page,'Cotar');
   const quoteRow=page.locator(`[id="purchase-record-${quote.id}"]`);
@@ -393,7 +413,7 @@ for(const [width,theme] of [[390,'marcell'],[390,'noite'],[768,'noite'],[1440,'m
   await expect(page.getByRole('region',{name:'Origem da revisão bancária'})).toContainText('Automação pausada');
   await expect(page.getByText('Débito C9 do fornecedor',{exact:true})).toBeVisible();
   await openPurchases(page);await selectWork(page);await navigate(page,'Pedidos');
-  await page.getByRole('article',{name:`Pedido ${order.numero}`,exact:true}).getByRole('button',{name:'Ficha completa · notas e anexos'}).click();
+  await (await abrirPedido(page,order.numero)).getByRole('button',{name:'Ficha completa · notas e anexos'}).click();
   const dossier=page.getByRole('dialog',{name:'Ficha completa da compra conjunta'});
   await dossier.getByRole('button',{name:'Pagamentos',exact:true}).click();
   const trace=dossier.locator('[data-section="payments"]');
@@ -431,7 +451,7 @@ for(const width of [390,1440])for(const theme of ['marcell','noite']){
   await page.route('**/api/microsoft/onedrive',route=>{uploads++;return route.fulfill({json:{url:proofUrl,item:{id:'qa-pix'},path:'qa-pix'}});});
   await selectWork(page);await navigate(page,'Pedidos');
   const openDossier=async()=>{
-   await page.getByRole('article',{name:'Pedido PC-001',exact:true}).getByRole('button',{name:'Ficha completa · notas e anexos'}).click();
+   await (await abrirPedido(page,'PC-001')).getByRole('button',{name:'Ficha completa · notas e anexos'}).click();
    const dossier=page.getByRole('dialog',{name:'Ficha completa da compra conjunta'});
    await dossier.getByRole('button',{name:'Pagamentos',exact:true}).click();
    return dossier;
@@ -714,7 +734,7 @@ for(const [width,theme] of [[390,"marcell"],[390,"noite"],[1440,"marcell"],[1440
     await page.reload({waitUntil:"domcontentloaded"});
     await openPurchases(page);
     await navigate(page,"Solicitar");
-    await page.getByRole("button",{name:"Conferir origem da solicitação"}).click();
+    await (await abrirSolicitacao(page,saved[0].numero)).getByRole("button",{name:"Conferir origem da solicitação"}).click();
     const dossier=page.getByRole("dialog",{name:"Ficha completa da compra conjunta"});
     await expect(dossier.getByText(/Orçamento de teste.*Cimento da fundação/)).toBeVisible();
     const openBudget=dossier.getByRole("button",{name:"Abrir item no Orçamento"});
@@ -756,7 +776,7 @@ for(const [width,theme] of [[390,"marcell"],[390,"noite"],[1440,"marcell"],[1440
     const initial=structuredClone(app.state());
     await selectWork(page);
     await navigate(page,"Pedidos");
-    const entry=page.getByRole("article",{name:"Pedido OC01865",exact:true}).getByRole("button",{name:"Ficha completa · notas e anexos"});
+    const entry=(await abrirPedido(page,"OC01865")).getByRole("button",{name:"Ficha completa · notas e anexos"});
     for(let visit=0;visit<2;visit++){
       await entry.click();
       const dialog=page.getByRole("dialog",{name:"Ficha completa da compra conjunta"});
@@ -793,6 +813,7 @@ for(const [width,theme] of [[390,"marcell"],[390,"noite"],[1440,"marcell"],[1440
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
     }
+    await voltarALista(page);
     if(width===1440&&theme==="marcell"){
       const exported=page.waitForEvent("download",{timeout:15000});
       await page.getByRole("button",{name:/Exportar para Excel os.*pedidos? da lista/}).click();
@@ -912,7 +933,7 @@ for(const width of [390,1440])test(`WF03/WF04 vínculos, recorte e recebimento p
  const app=await enter(page,{role:width===390?'compras':'admin',prepare:prepareLinkedPurchase});await selectWork(page);await navigate(page,'Cotar');
  if(width<768)await expect(page.getByRole('combobox',{name:'Fluxo de compras',exact:true}).getByRole('option',{name:'Pedidos (2)',exact:true})).toHaveCount(1);
  else await expect(page.getByRole('navigation',{name:'Fluxo de compras',exact:true}).getByRole('button',{name:/^Pedidos(?: \d+)?$/}).locator('small')).toHaveText('2');
- await page.getByLabel('Buscar',{exact:true}).fill('SC-001');
+ await page.getByLabel('Buscar cotações',{exact:true}).fill('SC-001');
  await page.getByLabel('Situação da cotação',{exact:true}).selectOption('aberta');
  if(!await page.getByLabel('Data inicial',{exact:true}).isVisible())await page.getByRole('button',{name:/^Filtros/}).click();
  await page.getByLabel('Data inicial',{exact:true}).fill('2026-10-19');await page.getByLabel('Data final',{exact:true}).fill('2026-10-21');
@@ -920,23 +941,25 @@ for(const width of [390,1440])test(`WF03/WF04 vínculos, recorte e recebimento p
  await expect(quote.getByRole('region',{name:'Andamento de COT-001'})).toContainText('1 de 2 itens decididos');
  await quote.getByRole('button',{name:'Comparar propostas · COT-001',exact:true}).click();
  await quote.getByRole('button',{name:'Abrir pedido PC-001',exact:true}).click();
- const order=page.getByRole('article',{name:'Pedido PC-001',exact:true});await expect(order).toBeVisible();
- await expect(page.getByRole('article',{name:'Pedido PC-002',exact:true})).toHaveCount(0);
+ await expect(linhaDoPedido(page,'PC-001')).toBeVisible();await expect(linhaDoPedido(page,'PC-002')).toHaveCount(0);
+ const order=await abrirPedido(page,'PC-001');
  await expect(order.getByRole('region',{name:'Andamento de PC-001'})).toContainText('1 item com saldo de entrega');
  expect(app.commands).toHaveLength(0);
  await order.getByRole('button',{name:'Receber material',exact:true}).click();
- const modal=page.getByRole('dialog');await modal.getByLabel('Chegou agora (UN)',{exact:true}).fill('2');await modal.getByRole('button',{name:'Dar entrada no estoque',exact:true}).click();await expect(modal).not.toBeVisible();
+ const modal=page.getByRole('dialog').filter({has:page.getByLabel('Chegou agora (UN)',{exact:true})});await modal.getByLabel('Chegou agora (UN)',{exact:true}).fill('2');await modal.getByRole('button',{name:'Dar entrada no estoque',exact:true}).click();await expect(modal).not.toBeVisible();
  expect(app.state().pedidos.find(p=>p.id==='delivery').itens[0].qtdRecebida).toBe(6);
  expect(app.state().pedidos.find(p=>p.id==='delivery').pagamentos).toEqual([]);expect(app.commands).toHaveLength(1);
  await page.screenshot({path:test.info().outputPath(`wf04-pedido-${width}.png`)});
+ await voltarALista(page);
  await page.getByRole('button',{name:'Voltar para cotação COT-001',exact:true}).click();
- await expect(page.getByLabel('Buscar',{exact:true})).toHaveValue('SC-001');await expect(page.getByLabel('Situação da cotação',{exact:true})).toHaveValue('aberta');
+ await expect(page.getByLabel('Buscar cotações',{exact:true})).toHaveValue('SC-001');await expect(page.getByLabel('Situação da cotação',{exact:true})).toHaveValue('aberta');
  if(!await page.getByLabel('Data inicial',{exact:true}).isVisible())await page.getByRole('button',{name:/^Filtros/}).click();
  await expect(page.getByLabel('Data inicial',{exact:true})).toHaveValue('2026-10-19');await expect(page.getByLabel('Data final',{exact:true})).toHaveValue('2026-10-21');
  await expect(quote.getByRole('region',{name:'Análise da cotação COT-001'})).toBeVisible();
  await quote.getByRole('button',{name:'Abrir solicitação SC-001',exact:true}).click();
- const request=page.locator('#purchase-record-req');await expect(request).toContainText('1 item de cotação ainda sem decisão');
- await request.getByRole('button',{name:'Abrir cotação COT-001',exact:true}).click();
+ const request=page.locator('#purchase-record-req');await expect(request).toBeFocused();
+ const requestDetail=await abrirSolicitacao(page,'SC-001');await expect(requestDetail).toContainText('1 item de cotação ainda sem decisão');
+ await requestDetail.getByRole('button',{name:'Abrir cotação COT-001',exact:true}).click();
  await page.getByRole('button',{name:'Voltar para solicitação SC-001',exact:true}).click();await expect(request).toBeFocused();
  await page.getByRole('button',{name:'Voltar para cotação COT-001',exact:true}).click();await expect(quote).toBeFocused();
  expect(app.commands).toHaveLength(1);expect(app.errors).toEqual([]);
@@ -954,7 +977,7 @@ for(const width of [390,1440])test.describe(`Pedidos em ${width} px`,()=>{
   await selectWork(page);await navigate(page,'Pedidos');
   await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
   const press=control=>mobile?control.tap():control.click();
-  const partial=page.getByRole('article',{name:'Pedido PC-001',exact:true});
+  const partial=await abrirPedido(page,'PC-001');
   await press(partial.getByRole('button',{name:'Mais ações do pedido PC-001',exact:true}));
   const cancel=partial.getByRole('menuitem',{name:/^Cancelar pedido/});
   await cancel.scrollIntoViewIfNeeded();
@@ -963,7 +986,8 @@ for(const width of [390,1440])test.describe(`Pedidos em ${width} px`,()=>{
   await expect(page.getByText('Pedido já tem material recebido. Estorne pelo Estoque antes.',{exact:true})).toBeVisible();
   expect(app.commands).toHaveLength(0);
 
-  const draft=page.getByRole('article',{name:'Pedido PC-002',exact:true});
+  await voltarALista(page);
+  const draft=await abrirPedido(page,'PC-002');
   await press(draft.getByRole('button',{name:'Mais ações do pedido PC-002',exact:true}));
   const reason='Fornecedor não atende à necessidade da obra';
   page.once('dialog',dialog=>dialog.accept(reason));
@@ -971,7 +995,7 @@ for(const width of [390,1440])test.describe(`Pedidos em ${width} px`,()=>{
   await expect(draft.getByRole('region',{name:'Andamento de PC-002',exact:true})).toContainText('Pedido cancelado');
   await expect(draft.getByRole('button',{name:'Revisar pedido',exact:true})).toHaveCount(0);
   await press(draft.getByRole('button',{name:'Ficha completa · notas e anexos',exact:true}));
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('dialog',{name:'Ficha completa da compra conjunta'})).toBeVisible();
   expect(app.state().pedidos.find(p=>p.id==='draft')).toMatchObject({status:'cancelado',motivoCancelamento:reason});
   expect(app.state().pedidos).toHaveLength(3);
   expect(app.commands).toHaveLength(1);
@@ -981,12 +1005,12 @@ for(const width of [390,1440])test.describe(`Pedidos em ${width} px`,()=>{
 
 for(const width of [390,1440])test(`condições do pedido preservam o legado e as revisões em ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:1000});const app=await enter(page,{prepare:state=>{state.pedidos[1].itens[0].previsao="2026-10-27";state.pedidos[1].itens[0].remessas=[{id:"scheduled-delivery",data:"2026-10-25",qtd:2}];}});await selectWork(page);await navigate(page,"Pedidos");
- const card=()=>page.getByRole("article",{name:"Pedido PC-002",exact:true});
- await card().getByRole("button",{name:"Ficha completa · notas e anexos",exact:true}).click();
- let modal=page.getByRole("dialog"),conditions=modal.getByRole("region",{name:"Condições preservadas de PC-002",exact:true});
+ const card=()=>abrirPedido(page,"PC-002"),ficha=page.getByRole("dialog",{name:"Ficha completa da compra conjunta"}),edicao=page.getByRole("dialog",{name:"Pedido PC-002"});
+ await (await card()).getByRole("button",{name:"Ficha completa · notas e anexos",exact:true}).click();
+ let modal=ficha,conditions=modal.getByRole("region",{name:"Condições preservadas de PC-002",exact:true});
  await expect(conditions).toContainText("Dados originais não registrados");expect(app.commands).toEqual([]);
  await modal.getByRole("button",{name:"Fechar",exact:true}).click();
- await card().getByRole("button",{name:"Revisar pedido",exact:true}).click();modal=page.getByRole("dialog");
+ await (await card()).getByRole("button",{name:"Revisar pedido",exact:true}).click();modal=edicao;
  await modal.locator("summary").filter({hasText:"Faturamento e entrega"}).click();
  await modal.getByLabel("Dados e condições de faturamento",{exact:true}).fill("Faturar para Cliente original · CPF informado");
  await modal.getByLabel("Endereço de entrega",{exact:true}).fill("Rua da entrega original, 20");
@@ -995,24 +1019,24 @@ for(const width of [390,1440])test(`condições do pedido preservam o legado e a
  await modal.getByLabel("Motivo do ajuste *").fill("Condições conferidas com fornecedor");
  await modal.getByRole("button",{name:"Salvar rascunho",exact:true}).click();await expect(modal).not.toBeVisible();
  const previous=structuredClone(app.state().pedidos.find(p=>p.id==="draft").historicoCondicoesPedido);expect(previous).toHaveLength(2);expect(previous[0].origem).toBe("legado");
- await card().getByRole("button",{name:"Revisar pedido",exact:true}).click();modal=page.getByRole("dialog");
+ await (await card()).getByRole("button",{name:"Revisar pedido",exact:true}).click();modal=edicao;
  await modal.locator("summary").filter({hasText:"Faturamento e entrega"}).click();
  await modal.getByLabel("Endereço de entrega",{exact:true}).fill("Rua renegociada, 30");
  await modal.getByLabel("Motivo do ajuste *").fill("Novo destino acordado");
  await modal.getByRole("button",{name:"Salvar rascunho",exact:true}).click();await expect(modal).not.toBeVisible();
  const p=app.state().pedidos.find(p=>p.id==="draft");expect(p.historicoCondicoesPedido).toHaveLength(3);expect(p.historicoCondicoesPedido.slice(0,2)).toEqual(previous);
  app.state().fornecedores[1].nome="Nome atual diferente";app.state().obras[0].address="Endereço cadastral atual diferente";
- await page.reload({waitUntil:"domcontentloaded"});await openPurchases(page);await navigate(page,"Pedidos");await card().getByRole("button",{name:"Ficha completa · notas e anexos",exact:true}).click();
- await page.getByRole("dialog").getByRole("button",{name:"Fechar",exact:true}).click();
- await card().getByRole("button",{name:"Revisar pedido",exact:true}).click();modal=page.getByRole("dialog");
+ await page.reload({waitUntil:"domcontentloaded"});await openPurchases(page);await navigate(page,"Pedidos");await (await card()).getByRole("button",{name:"Ficha completa · notas e anexos",exact:true}).click();
+ await ficha.getByRole("button",{name:"Fechar",exact:true}).click();
+ await (await card()).getByRole("button",{name:"Revisar pedido",exact:true}).click();modal=edicao;
  await expect(modal.getByLabel("Data 1",{exact:true})).toHaveValue("2026-10-25");
  await modal.getByLabel("Motivo do ajuste *").fill("Conferência após recarga, mantendo o plano de entregas");
  await modal.getByRole("button",{name:"Salvar rascunho",exact:true}).click();await expect(modal).not.toBeVisible();
  expect(app.state().pedidos.find(p=>p.id==="draft").itens[0].remessas).toEqual([{id:"scheduled-delivery",data:"2026-10-25",qtd:2}]);
  expect(app.state().pedidos.find(p=>p.id==="draft").itens[0].previsao).toBe("2026-10-27");
  expect(app.state().pedidos.find(p=>p.id==="draft").historicoCondicoesPedido).toHaveLength(3);
- await card().getByRole("button",{name:"Ficha completa · notas e anexos",exact:true}).click();
- modal=page.getByRole("dialog");conditions=modal.getByRole("region",{name:"Condições preservadas de PC-002",exact:true});
+ await (await card()).getByRole("button",{name:"Ficha completa · notas e anexos",exact:true}).click();
+ modal=ficha;conditions=modal.getByRole("region",{name:"Condições preservadas de PC-002",exact:true});
  await expect(conditions).toContainText("Rua renegociada, 30");await expect(conditions).not.toContainText("Endereço cadastral atual diferente");
  await conditions.locator("summary").click();await expect(conditions).toContainText("Rua da entrega original, 20");await expect(conditions).toContainText("Novo destino acordado");
  await conditions.scrollIntoViewIfNeeded();await page.screenshot({path:`artifacts/compras/conditions-${width}.png`});
@@ -1144,7 +1168,8 @@ test("fila por obra, múltiplas palavras, aprovação e retorno preservam o cont
   await page.getByRole("button",{name:"Voltar à fila",exact:true}).click();
   await expect(page.locator('.purchase-context-bar').getByLabel('Obra',{exact:true})).toHaveValue('a');
   await expect(page.getByLabel("Buscar na fila")).toHaveValue("central cimento");
-  await page.getByRole("button",{name:"Limpar filtros",exact:true}).click();
+  await page.getByRole("button",{name:"Limpar busca",exact:true}).click();
+  await expect(page.getByLabel("Buscar na fila")).toHaveValue("");
   const approvalMetric=page.getByRole("button",{name:/Em aprovação/});
   if(await approvalMetric.isVisible())await approvalMetric.click();
   else {
@@ -1331,8 +1356,8 @@ test("pedido salva rascunho, encontra material por palavras e confirma persistê
   await expect(dialog).not.toBeVisible();
   expect(app.state().pedidos.find(order=>order.id==="draft").previsao).toBe("2026-10-30");
   await navigate(page,"Pedidos");await page.getByLabel("Buscar pedidos").fill("norte cimento");
-  await expect(page.getByText("PC-002",{exact:true})).toBeVisible();
-  await expect(page.getByText("PC-001",{exact:true})).not.toBeVisible();
+  await expect(linhaDoPedido(page,"PC-002")).toBeVisible();
+  await expect(linhaDoPedido(page,"PC-001")).toHaveCount(0);
   expect(app.errors).toEqual([]);
 });
 
@@ -1354,12 +1379,13 @@ test("catálogo reutiliza o material existente sem criar uma cópia",async({page
 test("solicitação vira cotação e pedido com material, quantidade e apropriação preservados",async({page})=>{
   const app=await enter(page);await selectWork(page);
   await page.getByRole("button",{name:"Analisar solicitação · SC-001"}).click();
-  await page.locator("#purchase-record-req").getByRole("button",{name:"Cotar",exact:true}).click();
-  let dialog=page.getByRole("dialog");
+  await (await abrirSolicitacao(page,"SC-001")).getByRole("button",{name:"Cotar item",exact:true}).click();
+  let dialog=page.getByRole("dialog",{name:"Nova cotação"});
   await dialog.getByRole("combobox",{name:"Fornecedor 1",exact:true}).selectOption("central");
   await dialog.getByRole("combobox",{name:"Fornecedor 2",exact:true}).selectOption("norte");
-  await dialog.getByLabel("Preço unit. (R$)",{exact:true}).nth(0).fill("20");
-  await dialog.getByLabel("Preço unit. (R$)",{exact:true}).nth(1).fill("25");
+  await precosDaMatriz(dialog).nth(0).fill("20");
+  await precosDaMatriz(dialog).nth(1).fill("25");
+  await abrirCondicoesDaMatriz(dialog);
   for(const label of ["Frete (R$)","Desconto (R$)","Impostos adicionais (R$)","Outras despesas (R$)"]){
     await dialog.getByLabel(label,{exact:true}).nth(0).fill("0");
     await dialog.getByLabel(label,{exact:true}).nth(1).fill("0");
@@ -1367,10 +1393,11 @@ test("solicitação vira cotação e pedido com material, quantidade e apropria�
   await dialog.screenshot({path:test.info().outputPath("cotacao-comparacao.png")});
   await dialog.getByRole("button",{name:"Salvar cotação",exact:true}).click();
   await expect(dialog).not.toBeVisible();
+  await voltarALista(page);
   const quote=app.state().cotacoes.find(quote=>quote.solicitacaoId==="req");
   expect(quote.itens[0]).toMatchObject({materialId:"cement",qtd:10,orcNivel1Id:"foundation"});
   await navigate(page,"Cotar");
-  await page.getByLabel("Buscar",{exact:true}).fill("SC-001");
+  await page.getByLabel("Buscar cotações",{exact:true}).fill("SC-001");
   await page.getByLabel('Situação da cotação',{exact:true}).selectOption('aberta');
   const quoteRow=page.locator(`[id="purchase-record-${quote.id}"]`);
   await quoteRow.getByRole('button',{name:/^Comparar propostas · /}).click();
@@ -1385,8 +1412,8 @@ test("solicitação vira cotação e pedido com material, quantidade e apropria�
   const order=app.state().pedidos.find(order=>order.cotacaoId===quote.id);
   expect(order).toMatchObject({obraId:"a",fornecedorId:"central"});
   expect(order.itens[0]).toMatchObject({materialId:"cement",qtd:10,precoUnit:20,orcNivel1Id:"foundation"});
-  await expect(page.getByRole('article',{name:new RegExp('^Pedido PC-')})).toHaveCount(1);
-  await page.getByRole('button',{name:`Voltar para cotação ${quote.numero||quote.id}`,exact:true}).click();
+  await expect(page.locator('[data-record^="pedidos:"]')).toHaveCount(1);
+  await page.getByRole('button',{name:`Voltar para cotação ${codigoDeCotacao(quote)}`,exact:true}).click();
   await expect(page.getByLabel('Situação da cotação',{exact:true})).toHaveValue('aberta');
   await expect(page.getByText('A cotação de origem está fora dos filtros atuais. O recorte foi preservado.',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Mostrar cotação de origem',exact:true}).click();
@@ -1433,8 +1460,9 @@ for(const width of [390,768,1280,1440])test(`layout, teclado e filtros em ${widt
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1);
   expect(overflow,"a página não deve transbordar horizontalmente").toBe(false);
   const search=page.getByLabel("Buscar na fila");await search.focus();await page.keyboard.type("horizonte");
-  await expect(page.getByText("Nenhum resultado para estes filtros",{exact:true})).toBeVisible();
-  await page.getByRole("button",{name:"Mostrar todos os registros"}).click();
+  await expect(page.getByText("Nada encontrado para “horizonte”",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Limpar busca",exact:true}).last().click();
+  await expect(search).toHaveValue("");await expect(page.getByRole("button",{name:"Receber materiais · PC-001"})).toBeVisible();
   await page.screenshot({path:test.info().outputPath(`compras-${width}.png`),fullPage:true});
   expect(app.errors).toEqual([]);
 });
@@ -1579,7 +1607,7 @@ test("cabeçalho compacto mostra a primeira linha da fila em 1000 px e o menu n�
   expect(app.errors).toEqual([]);
 });
 
-test("pedidos: uma ação principal por cartão, destrutivas só no menu ⋯ e filtros por status, fornecedor, atraso e obra",async({page})=>{
+test("pedidos: uma linha por documento, uma ação principal no detalhe, destrutivas só no menu ⋯ e filtros por status, fornecedor, atraso e obra",async({page})=>{
   await page.setViewportSize({width:1280,height:1000});
   const app=await enter(page,{prepare:state=>{
     // PC-001 já foi enviado ao fornecedor por WhatsApp: o menu oferece "Reenviar", não "Enviar".
@@ -1587,26 +1615,31 @@ test("pedidos: uma ação principal por cartão, destrutivas só no menu ⋯ e f
     state.fornecedores[0].telefone="11999990000";
   }});
   await navigate(page,"Pedidos");
-  const cartao=numero=>page.getByRole("article",{name:`Pedido ${numero}`});
-  const nomesVisiveis=async()=>(await page.getByRole("article").evaluateAll(els=>els.map(el=>el.getAttribute("aria-label")))).sort();
+  const nomesVisiveis=async()=>(await page.locator('[data-record^="pedidos:"] .purchase-document-open').evaluateAll(els=>els.map(el=>`Pedido ${el.getAttribute("aria-label").split(" · ").pop()}`))).sort();
+  // Fechado, o documento não monta itens nem ações além do menu.
+  await expect(page.getByRole("article")).toHaveCount(0);
+  await expect(page.getByRole("button",{name:/Receber material|Revisar pedido|Ficha completa/})).toHaveCount(0);
 
   // Uma ação principal, uma consulta secundária e o menu de ações adicionais.
-  const enviado=cartao("PC-001");
+  const enviado=await abrirPedido(page,"PC-001");
   await expect(enviado.locator(".purchase-order-actions").getByRole("button")).toHaveCount(3);
   await expect(enviado.getByRole("button",{name:"Ficha completa · notas e anexos",exact:true})).toBeVisible();
   await expect(enviado.getByRole("button",{name:"Receber material"})).toBeVisible();
   await expect(enviado.getByRole("button",{name:/Cancelar pedido|Excluir definitivamente|Enviar ao fornecedor|Reenviar/})).toHaveCount(0);
+  await voltarALista(page);
   // Rascunho: a ação principal é revisar.
-  await expect(cartao("PC-002").locator(".purchase-order-actions").getByRole("button")).toHaveCount(3);
-  await expect(cartao("PC-002").getByRole("button",{name:"Ficha completa · notas e anexos",exact:true})).toBeVisible();
-  await expect(cartao("PC-002").getByRole("button",{name:"Revisar pedido"})).toBeVisible();
-  await expect(cartao("PC-002").getByRole("button",{name:"Receber material"})).toHaveCount(0);
+  const rascunho=await abrirPedido(page,"PC-002");
+  await expect(rascunho.locator(".purchase-order-actions").getByRole("button")).toHaveCount(3);
+  await expect(rascunho.getByRole("button",{name:"Ficha completa · notas e anexos",exact:true})).toBeVisible();
+  await expect(rascunho.getByRole("button",{name:"Revisar pedido"})).toBeVisible();
+  await expect(rascunho.getByRole("button",{name:"Receber material"})).toHaveCount(0);
+  await voltarALista(page);
 
   // Menu por teclado: abre no primeiro item, navega, Esc fecha e o foco volta ao botão.
-  const gatilho=enviado.getByRole("button",{name:"Mais ações do pedido PC-001"});
+  const gatilho=linhaDoPedido(page,"PC-001").getByRole("button",{name:"Mais ações do pedido PC-001"});
   await gatilho.focus();
   await page.keyboard.press("ArrowDown");
-  const menu=enviado.getByRole("menu");
+  const menu=page.getByRole("menu");
   await expect(menu).toBeVisible();
   await expect(menu.getByRole("menuitem").first()).toBeFocused();
   const itens=(await menu.getByRole("menuitem").allInnerTexts()).map(texto=>texto.trim());
@@ -1631,7 +1664,7 @@ test("pedidos: uma ação principal por cartão, destrutivas só no menu ⋯ e f
 
   // Filtros: status, fornecedor, atraso e obra se combinam, com contagem e "Limpar filtros".
   const filtros=page.getByRole("group",{name:"Filtros de pedidos"});
-  await expect(page.getByText("3 de 3 pedidos")).toBeVisible();
+  await expect(page.getByText("3 pedidos",{exact:true})).toBeVisible();
   if(!await filtros.getByLabel("Situação",{exact:true}).isVisible())await filtros.getByRole('button',{name:/^Filtros/}).click();
   await filtros.getByLabel("Situação",{exact:true}).selectOption("rascunho");
   expect(await nomesVisiveis()).toEqual(["Pedido PC-002"]);
@@ -1641,26 +1674,26 @@ test("pedidos: uma ação principal por cartão, destrutivas só no menu ⋯ e f
   await filtros.getByLabel("Obra",{exact:true}).selectOption("b");
   expect(await nomesVisiveis()).toEqual(["Pedido PC-003"]);
   await filtros.getByRole("button",{name:"Limpar filtros"}).click();
-  await expect(page.getByText("3 de 3 pedidos")).toBeVisible();
+  await expect(page.getByText("3 pedidos",{exact:true})).toBeVisible();
   await filtros.getByLabel(/Só entregas atrasadas/).check();
   expect(await nomesVisiveis()).toEqual(["Pedido PC-003"]);
-  await expect(cartao("PC-003").getByText("ATRASADO +2d")).toBeVisible();
+  await expect(linhaDoPedido(page,"PC-003").getByText("Atrasado há 2 dias")).toBeVisible();
   // Atrasado com telefone do fornecedor: "Cobrar entrega" está no menu, como link do WhatsApp.
-  await cartao("PC-003").getByRole("button",{name:"Mais ações do pedido PC-003"}).click();
-  const cobrar=cartao("PC-003").getByRole("menuitem",{name:"Cobrar entrega"});
+  await linhaDoPedido(page,"PC-003").getByRole("button",{name:"Mais ações do pedido PC-003"}).click();
+  const cobrar=page.getByRole("menuitem",{name:"Cobrar entrega"});
   await expect(cobrar).toHaveAttribute("href",/wa\.me\/.*11999990000/);
   await page.keyboard.press("Escape");
   await filtros.getByRole("button",{name:"Limpar filtros"}).click();
   await filtros.getByLabel("Fornecedor",{exact:true}).selectOption("central");
   await filtros.getByLabel("Situação",{exact:true}).selectOption("cancelado");
-  await expect(page.getByText("Nenhum pedido com estes filtros.")).toBeVisible();
+  await expect(page.getByText("Nenhum resultado com estes filtros")).toBeVisible();
   expect(app.errors).toEqual([]);
 });
 
 test("pedidos: engenharia não ganha 'Enviar', 'Registrar aceite' nem 'Excluir' no menu",async({page})=>{
   const app=await enter(page,{role:"engenheiro"});
   await navigate(page,"Pedidos");
-  const gatilho=page.getByRole("article",{name:"Pedido PC-001"}).getByRole("button",{name:"Mais ações do pedido PC-001"});
+  const gatilho=linhaDoPedido(page,"PC-001").getByRole("button",{name:"Mais ações do pedido PC-001"});
   await gatilho.click();
   const itens=(await page.getByRole("menu").getByRole("menuitem").allInnerTexts()).map(texto=>texto.trim());
   expect(itens).not.toContain("Enviar ao fornecedor");
@@ -1670,11 +1703,14 @@ test("pedidos: engenharia não ganha 'Enviar', 'Registrar aceite' nem 'Excluir' 
   expect(app.errors).toEqual([]);
 });
 
-for(const width of [390,768,1280,1440])test(`pedidos: cartões, menu ⋯ e filtros sem rolagem lateral em ${width}px`,async({page})=>{
+for(const width of [390,768,1280,1440])test(`pedidos: linhas, menu ⋯ e filtros sem rolagem lateral em ${width}px`,async({page})=>{
   await page.setViewportSize({width,height:900});
   const app=await enter(page);
+  await navigate(page,"Solicitar");
+  await expect(page.locator('[data-record^="solicitacoes:"]').first()).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   await navigate(page,"Pedidos");
-  const gatilho=page.getByRole("article",{name:"Pedido PC-003"}).getByRole("button",{name:"Mais ações do pedido PC-003"});
+  const gatilho=linhaDoPedido(page,"PC-003").getByRole("button",{name:"Mais ações do pedido PC-003"});
   await gatilho.click();
   const menu=page.getByRole("menu");
   await expect(menu).toBeVisible();
@@ -1773,14 +1809,14 @@ test("painel separa Resumo de Análises, sem ação destrutiva, e cada exceção
   // Exceção de atraso: abre Pedidos com "só atrasadas" marcado.
   await painel.getByRole("button",{name:/entrega\(s\) atrasada\(s\)/}).click();
   await expect(page.locator(".purchase-order-filters__toggle input")).toBeChecked();
-  await expect(page.locator(".purchase-order-count")).toContainText("1 de 3 pedidos");
+  await expect(page.locator(".purchase-order-count")).toContainText("1 pedido de 3");
 
   // Exceção de pedidos sem concorrência: abre a lista exata, com a origem visível.
   await abrirPainel();
   await painel.getByRole("button",{name:/sem concorrência registrada/}).click();
   // Só pedido enviado conta (o rascunho PC-002 fica de fora).
   await expect(page.getByRole("note")).toContainText("2 pedido(s) sem concorrência registrada");
-  await expect(page.locator(".purchase-order-count")).toContainText("2 de 3 pedidos");
+  await expect(page.locator(".purchase-order-count")).toContainText("2 pedidos de 3");
   await page.getByRole("note").getByRole("button",{name:"Ver todos os pedidos"}).click();
   await expect(page.getByRole("note")).toHaveCount(0);
 
@@ -1791,7 +1827,8 @@ test("painel separa Resumo de Análises, sem ação destrutiva, e cada exceção
   await expect(painel.getByText("Veredicto gerencial")).toBeVisible();
   await expect(painel.getByRole("button",{name:/Excluir/})).toHaveCount(0);
   await painel.getByRole("button",{name:"Abrir o pedido PC-001 na aba Pedidos"}).click();
-  await expect(page.locator(".purchase-order-count")).toContainText("1 de 1 pedido");
+  await expect(page.locator(".purchase-order-count")).toHaveText("1 pedido de 3");
+  await expect(linhaDoPedido(page,"PC-001")).toBeVisible();await expect(page.locator('[data-record^="pedidos:"]')).toHaveCount(1);
   expect(app.errors).toEqual([]);
 });
 
@@ -1814,8 +1851,8 @@ for(const theme of ['marcell','noite'])test(`ficha conjunta mostra custo final, 
   }});
   await page.route("https://example.test/**",route=>route.fulfill({contentType:"application/pdf",body:samplePdf(),headers:{'access-control-allow-origin':'*'}}));
   await selectWork(page);await navigate(page,"Pedidos");
-  await page.getByRole("button",{name:"Ficha completa · notas e anexos",exact:true}).first().click();
-  const dialog=page.getByRole("dialog");
+  await (await abrirPedido(page,"PC-001")).getByRole("button",{name:"Ficha completa · notas e anexos",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Ficha completa da compra conjunta"});
   await expect(dialog.getByRole("heading",{name:"Ficha completa da compra conjunta",exact:true})).toBeVisible();
   await expect(dialog.getByRole("heading",{name:"NF NF-TESTE-123 · aprovada",exact:true})).toBeVisible();
   await expect(dialog.getByRole("heading",{name:/PC-002/})).toBeVisible();
@@ -1877,8 +1914,8 @@ for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440
   }});
   await page.route('https://example.test/comprovante.pdf',route=>route.fulfill({contentType:'application/pdf',body:samplePdf(),headers:{'access-control-allow-origin':'*'}}));
   await selectWork(page);await navigate(page,'Pedidos');
-  await page.getByRole('article',{name:'Pedido PC-001',exact:true}).getByRole('button',{name:'Ficha completa · notas e anexos'}).click();
-  const dialog=page.getByRole('dialog');
+  await (await abrirPedido(page,'PC-001')).getByRole('button',{name:'Ficha completa · notas e anexos'}).click();
+  const dialog=page.getByRole('dialog',{name:'Ficha completa da compra conjunta'});
   await dialog.getByRole('button',{name:'Conferência',exact:true}).click();
   const quantities=dialog.getByRole('region',{name:'Quantidades e divergências da compra'});
   await expect(quantities.getByText('4 CX · conferência parcial',{exact:true})).toBeVisible();
@@ -1936,7 +1973,7 @@ for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440
    ];
   }});
   await selectWork(page);await navigate(page,'Pedidos');
-  await page.getByRole('article',{name:'Pedido PC-001',exact:true}).getByRole('button',{name:'Ficha completa · notas e anexos'}).click();
+  await (await abrirPedido(page,'PC-001')).getByRole('button',{name:'Ficha completa · notas e anexos'}).click();
   const dossier=page.getByRole('dialog',{name:'Ficha completa da compra conjunta'});
   await dossier.getByRole('button',{name:'DRE e caixa',exact:true}).click();
   const evidence=dossier.locator('[data-section="dre"]');
@@ -2004,7 +2041,8 @@ test("condições comerciais persistem e o comparativo usa o custo final",async(
   const app=await enter(page,{prepare:state=>{state.cotacoes[0].propostas[0].prazoDias=null;}});await selectWork(page);
   await page.getByRole("button",{name:"Comparar propostas · COT-001",exact:true}).click();
   await page.getByRole("button",{name:"Editar mapa",exact:true}).click();
-  const modal=page.getByRole("dialog");
+  const modal=page.getByRole("dialog",{name:"Mapa de cotação"});
+  await abrirCondicoesDaMatriz(modal);
   for(const field of ["Frete (R$)","Desconto (R$)","Impostos adicionais (R$)","Outras despesas (R$)"]){
     for(const input of await modal.getByLabel(field,{exact:true}).all())await input.fill("0");
   }
@@ -2023,7 +2061,7 @@ test("condições comerciais persistem e o comparativo usa o custo final",async(
   await page.reload({waitUntil:"domcontentloaded"});await openPurchases(page);await selectWork(page);await navigate(page,"Fila");
   await page.getByRole("button",{name:"Comparar propostas · COT-001",exact:true}).click();
   await page.getByRole("button",{name:"Editar mapa",exact:true}).click();
-  const reopened=page.getByRole("dialog");await reopened.locator(".order-conditions-fields summary").first().click();
+  const reopened=page.getByRole("dialog",{name:"Mapa de cotação"});await abrirCondicoesDaMatriz(reopened);await reopened.locator(".order-conditions-fields summary").first().click();
   await expect(reopened.getByLabel("Dados e condições de faturamento",{exact:true}).first()).toHaveValue("Emitir nota para destinatário acordado");
   await expect(reopened.getByLabel("Endereço de entrega",{exact:true}).first()).toHaveValue("Endereço acordado na proposta");
   await expect(reopened.getByLabel("Condições de pagamento",{exact:true}).first()).toHaveValue("30 dias");
@@ -2083,7 +2121,7 @@ for(const atrasoDownload of [0,1500])test(`exportar para Excel baixa só o que a
   const orderFilters=page.getByRole('group',{name:'Filtros de pedidos'});
   if(!await page.locator(".purchase-order-filters__toggle input").isVisible())await orderFilters.getByRole('button',{name:/^Filtros/}).click();
   await page.locator(".purchase-order-filters__toggle input").check();
-  await expect(page.locator(".purchase-order-count")).toContainText("1 de 2 pedidos");
+  await expect(page.locator(".purchase-order-count")).toContainText("1 pedido de 2");
   const pedidos=await lerDownload(()=>page.getByRole("button",{name:/Exportar para Excel os 1 pedido/}).click());
   expect(pedidos.nome).toMatch(/^compras-pedidos-\d{4}-\d{2}-\d{2}\.xlsx$/);
   expect(pedidos.livro.worksheets.map(aba=>aba.name)).toEqual([
@@ -2264,7 +2302,8 @@ for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440
   expect(saved).toMatchObject({obraId:'a',itens:[{materialId:'cement-alt',quantidade:7}],origemMensagem:{texto:source,linhasIncluidas:[1]}});
   await navigate(page,'Solicitar');
   const original=page.locator(`[id="purchase-record-${saved.id}"]`);
-  await expect(original.getByText('Texto original da entrada assistida')).toBeVisible();
+  await expect((await abrirSolicitacao(page,saved.numero)).getByText('Texto original da entrada assistida')).toBeVisible();
+  await voltarALista(page);
   await openImport();await field.fill(source);await read.click();
   await expect(review.getByText(new RegExp(saved.numero))).toBeVisible();
   await review.getByRole('button',{name:'Abrir solicitação existente'}).click();
@@ -2313,7 +2352,7 @@ for(const width of [390,1440])test(`pedido colado: texto, print, revisão e recu
  expect(saved).toMatchObject({obraId:'a',necessidade:'2026-10-29',status:'enviada',origemMensagem:{imagem:{url:'https://example.test/print.png'}}});
  expect(saved.itens[0]).toMatchObject({materialId:'cement',quantidade:7});expect(saved.origemMensagem.imagem.dataUrl).toBeUndefined();
  expect(app.state().materiais).toHaveLength(2);expect(app.state().pedidos).toHaveLength(3);
- await page.reload();await openPurchases(page);await navigate(page,'Solicitar');await expect(page.getByText('Pedido original da conversa').first()).toBeVisible();
+ await page.reload();await openPurchases(page);await navigate(page,'Solicitar');await expect((await abrirSolicitacao(page,saved.numero)).getByText('Pedido original da conversa').first()).toBeVisible();
  expect(app.errors).toEqual([]);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
 
@@ -2369,5 +2408,357 @@ test("transferência entre obras: sai da origem, fica em trânsito e entra no de
   await expect(estoque.locator(".stock-transit")).toHaveCount(0);
   expect(app.state().movEstoque.find(m=>m.tipo==="transferencia_entrada")).toMatchObject({obraId:"b",obraOrigemId:"a",qtd:10});
   await expect(estoque.locator(".stock-balance-row").filter({hasText:"CIMENTO CP II"})).toContainText("10.00");
+  expect(app.errors).toEqual([]);
+});
+
+// ─── CMP-VOBI (RF01–RF05): SC-0002 sintética, 31 itens × 5 fornecedores ───
+const TEMAS_E_LARGURAS=[[1440,"marcell"],[1440,"noite"],[390,"marcell"],[390,"noite"]];
+function prepararSc0002(cotacao=null,{pedidos=[]}={}){
+  return state=>{
+    Object.assign(state,baseSc0002(),{orcamentos:[],instanciasAprovacao:[],pedidos});
+    if(!cotacao)return;
+    const salvo=applyOperationalCommand(state,comandoSc0002(OPERATIONAL_COMMAND.QUOTATION_SAVED,{quote:cotacao}));
+    if(!salvo.ok)throw new Error(salvo.reason);
+    Object.assign(state,salvo.data);
+  };
+}
+const semDocumentos=cotacao=>({...cotacao,propostas:cotacao.propostas.map(p=>({...p,documentos:[]}))});
+const abrirNoTema=async(page,width,theme,opcoes)=>{
+  await page.setViewportSize({width,height:width===390?844:900});
+  await page.addInitScript(value=>localStorage.setItem("arcd-theme",value),theme);
+  const app=await enter(page,opcoes);
+  await expect(page.locator("html")).toHaveAttribute("data-theme",theme);
+  return app;
+};
+const semRolagemLateral=async page=>expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),"rolagem horizontal da página").toBeLessThanOrEqual(1);
+const semViolacaoSeria=async(page,seletor)=>{
+  const {violations}=await new AxeBuilder({page}).include(seletor).analyze();
+  expect.soft(violations.filter(v=>["critical","serious"].includes(v.impact)).map(v=>`${v.id}: ${v.nodes.slice(0,3).map(n=>n.target.join(" ")).join(" | ")}`)).toEqual([]);
+};
+const captura=(page,nome,width,theme)=>page.screenshot({path:`artifacts/cmp-vobi/${nome}-${width}-${theme}.png`,animations:"disabled"});
+const formularioCotacao=page=>page.getByRole("dialog",{name:"Nova cotação"});
+const mapaEmEdicao=page=>page.getByRole("dialog",{name:"Mapa de cotação",exact:true});
+const mapaSalvo=page=>page.getByRole("dialog",{name:/^Mapa da cotação CT-/});
+const decisaoDoMapa=page=>page.getByRole("dialog",{name:"Decisão do mapa de cotação"});
+const linhaDoItem=(raiz,nome)=>raiz.locator(".quote-matrix tbody tr").filter({has:raiz.page().getByText(nome,{exact:true})});
+const colunaDe=(raiz,nome)=>raiz.locator("th.quote-matrix__supplier").filter({has:raiz.page().getByLabel(`Mais ações de ${nome}`,{exact:true})});
+const abrirCotacaoSalva=async(page,id)=>{
+  const linha=page.locator(`[id="purchase-record-${id}"]`),abrir=linha.getByRole("button",{name:/^Abrir mapa completo · /});
+  if(!await abrir.isVisible())await linha.getByRole("button",{name:/^Comparar propostas · /}).click();
+  await abrir.click();
+  await expect(mapaSalvo(page)).toBeVisible();
+  return mapaSalvo(page);
+};
+const editarMapa=async page=>{await mapaSalvo(page).getByRole("button",{name:"Editar mapa",exact:true}).click();await expect(mapaEmEdicao(page)).toBeVisible();return mapaEmEdicao(page);};
+const salvarMapa=async(page,dialog)=>{await dialog.getByRole("button",{name:"Salvar cotação",exact:true}).click();await expect(dialog).toHaveCount(0);};
+const resumoDosPedidos=state=>state.pedidos.map(p=>p.itens.length).sort((a,b)=>b-a);
+const totalDosPedidos=state=>state.pedidos.reduce((soma,p)=>soma+totalDoPedido(p),0);
+
+for(const [width,theme] of TEMAS_E_LARGURAS){
+ test(`SC-0002: uma linha, 31º item no detalhe, cotar e voltar com contexto em ${width}px · ${theme}`,async({page})=>{
+  test.setTimeout(120000);
+  const app=await abrirNoTema(page,width,theme,{prepare:prepararSc0002(null,{pedidos:[pedidoPlacaAcm()]})});
+  await navigate(page,"Solicitar");
+  const linhas=page.locator('[data-record^="solicitacoes:"]'),abrir=page.getByRole("button",{name:`Abrir ${SC_0002_TITULO} · ${SC_0002_NUMERO}`,exact:true});
+  await expect(linhas).toHaveCount(1);
+  await expect(linhas).toContainText("31 itens");
+  await expect(page.getByRole("button",{name:/^Cotar (item|todos|por)/})).toHaveCount(0);
+  await expect(page.getByText(ULTIMO_MATERIAL)).toHaveCount(0);
+  // A busca acha o 31º material com o documento fechado.
+  const busca=page.getByLabel("Buscar solicitações",{exact:true});
+  await busca.fill("tubo pvc hidraulico");
+  await expect(linhas).toHaveCount(1);
+  await semRolagemLateral(page);
+  await semViolacaoSeria(page,".purchase-document-list");
+  await captura(page,"sc-lista",width,theme);
+
+  await abrir.click();
+  const detalhe=page.getByRole("article",{name:"Solicitação SC-0002",exact:true}),ultimo=detalhe.getByRole("button",{name:`Cotar item · ${ULTIMO_MATERIAL}`,exact:true});
+  await expect(detalhe.getByRole("button",{name:/^Cotar item · /})).toHaveCount(TOTAL_ITENS);
+  await semViolacaoSeria(page,'[role="dialog"]');
+  await captura(page,"sc-detalhe",width,theme);
+  await ultimo.scrollIntoViewIfNeeded();
+  await expect(ultimo).toBeInViewport();
+  await semRolagemLateral(page);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(abrir).toBeFocused();
+  await expect(busca).toHaveValue("tubo pvc hidraulico");
+
+  // Um item só: a cotação nasce com o 31º material.
+  await abrir.click();await ultimo.click();
+  const form=formularioCotacao(page);
+  await expect(form.locator(".quote-matrix tbody tr")).toHaveCount(1);
+  await expect(form.locator(".quote-matrix")).toContainText(ULTIMO_MATERIAL);
+  await form.getByRole("button",{name:"Cancelar",exact:true}).click();
+  await expect(form).toHaveCount(0);
+
+  // Todos: 31 linhas, 3 fornecedores, busca ativa mostrando 1 linha e as 31 gravadas.
+  await detalhe.getByRole("button",{name:"Cotar todos os itens (31)",exact:true}).click();
+  await expect(form.locator(".quote-matrix tbody tr")).toHaveCount(TOTAL_ITENS);
+  await form.getByRole("combobox",{name:"Fornecedor 1",exact:true}).selectOption(fornecedorId(0));
+  await form.getByRole("combobox",{name:"Fornecedor 2",exact:true}).selectOption(fornecedorId(1));
+  await form.getByRole("button",{name:"+ Adicionar fornecedor",exact:true}).click();
+  const terceiro=form.getByRole("combobox",{name:"Fornecedor 3",exact:true});
+  await expect(terceiro).toBeFocused();await expect(terceiro).toBeInViewport();
+  await terceiro.selectOption(fornecedorId(2));
+  await form.getByRole("spinbutton",{name:`Unitário (R$) · Insumo 0 · ${NOMES_FORNECEDORES[0]}`,exact:true}).fill("10");
+  await captura(page,"cotacao-nova",width,theme);
+  const buscaItens=form.getByLabel("Buscar nos itens desta cotação",{exact:true});
+  await buscaItens.fill("tubo pvc hidraulico");
+  await expect(form.locator(".quote-matrix tbody tr")).toHaveCount(1);
+  await expect(form.getByText(/Mostrando 1 de 31 itens/)).toBeVisible();
+  for(const i of [0,1])await form.getByRole("spinbutton",{name:`Unitário (R$) · ${ULTIMO_MATERIAL} · ${NOMES_FORNECEDORES[i]}`,exact:true}).fill(String(20+i));
+  await form.getByRole("button",{name:`Marcar indisponível · ${ULTIMO_MATERIAL} · ${NOMES_FORNECEDORES[2]}`,exact:true}).click();
+  await semRolagemLateral(page);
+  await semViolacaoSeria(page,'[role="dialog"]');
+  await captura(page,"cotacao-busca-1-de-31",width,theme);
+  await form.getByRole("button",{name:"Salvar cotação",exact:true}).dblclick();
+  await expect(form).toHaveCount(0);
+  expect(app.commands.filter(c=>c.type===OPERATIONAL_COMMAND.QUOTATION_SAVED)).toHaveLength(1);
+  expect(app.state().cotacoes).toHaveLength(1);
+  const [cotacao]=app.state().cotacoes;
+  expect(cotacao.itens).toHaveLength(TOTAL_ITENS);
+  expect(cotacao.itens.map(i=>i.solicitacaoItemId)).toEqual(Array.from({length:TOTAL_ITENS},(_,j)=>`si-${j}`));
+  const primeiro=cotacao.itens[0].id,final=cotacao.itens[TOTAL_ITENS-1].id,porFornecedor=i=>[...cotacao.propostas,...(cotacao.convidados||[])].find(p=>p.fornecedorId===fornecedorId(i));
+  expect(porFornecedor(0).precos).toEqual({[primeiro]:10,[final]:20});
+  expect(porFornecedor(1).precos).toEqual({[final]:21});
+  expect(Object.keys(cotacao.indisponiveis[porFornecedor(2).id])).toEqual([final]);
+
+  // Voltar encontra a lista com a mesma busca e o foco no documento.
+  await voltarALista(page);
+  await expect(busca).toHaveValue("tubo pvc hidraulico");await expect(abrir).toBeFocused();
+  // Recarregar e reabrir mostra as 31 linhas e os três participantes.
+  await page.reload({waitUntil:"domcontentloaded"});await openPurchases(page);await navigate(page,"Cotar");
+  const consulta=await abrirCotacaoSalva(page,cotacao.id);
+  await expect(consulta.locator(".quote-matrix tbody tr")).toHaveCount(TOTAL_ITENS);
+  await expect(consulta.locator("th.quote-matrix__supplier")).toHaveCount(3);
+  await expect(linhaDoItem(consulta,ULTIMO_MATERIAL)).toContainText("Indisponível");
+  expect(app.errors).toEqual([]);
+ });
+
+ test(`SC-0002: célula e coluna indisponíveis, saldo pendente e retomada em ${width}px · ${theme}`,async({page})=>{
+  test.setTimeout(150000);
+  const app=await abrirNoTema(page,width,theme,{prepare:prepararSc0002(cotacaoSc0002())});
+  await navigate(page,"Cotar");
+  let consulta=await abrirCotacaoSalva(page,COTACAO_ID);
+  await captura(page,"mapa-consulta",width,theme);
+  let form=await editarMapa(page);
+  // Célula: a linha 31 fica sem oferta nos cinco fornecedores; o primeiro com motivo.
+  for(let i=0;i<TOTAL_FORNECEDORES;i++){
+    await form.getByRole("button",{name:`Marcar indisponível · ${ULTIMO_MATERIAL} · ${NOMES_FORNECEDORES[i]}`,exact:true}).click();
+    const confirmar=page.getByRole("dialog",{name:"Marcar item como indisponível?"});
+    if(!i){await confirmar.getByLabel("Motivo (opcional)").fill("Fora de linha");await captura(page,"indisponivel-confirmacao",width,theme);}
+    await confirmar.getByRole("button",{name:"Marcar indisponível",exact:true}).click();
+    await expect(confirmar).toHaveCount(0);
+  }
+  await linhaDoItem(form,ULTIMO_MATERIAL).scrollIntoViewIfNeeded();
+  await captura(page,"indisponivel-linha",width,theme);
+  await salvarMapa(page,form);
+  const salva=()=>app.state().cotacoes[0];
+  expect(salva().itens).toHaveLength(TOTAL_ITENS);
+  expect(salva().indisponiveis["pr-0"]["ci-30"]).toMatchObject({motivo:"Fora de linha",origem:"compras",marcadoPor:PROFILE.nome});
+  expect(salva().propostas.map(p=>Object.keys(p.precos).length)).toEqual([30,30,30,30,30]);
+  await page.reload({waitUntil:"domcontentloaded"});await openPurchases(page);await navigate(page,"Cotar");
+  consulta=await abrirCotacaoSalva(page,COTACAO_ID);
+  await expect(linhaDoItem(consulta,ULTIMO_MATERIAL).getByText("Indisponível",{exact:true})).toHaveCount(TOTAL_FORNECEDORES);
+  await expect(linhaDoItem(consulta,ULTIMO_MATERIAL)).toContainText("Fora de linha");
+  await expect(consulta.getByRole("list",{name:"Resumo das propostas"})).toContainText("30 de 31 itens com oferta");
+  await consulta.getByRole("button",{name:"Usar o menor preço de cada item",exact:true}).click();
+  await consulta.getByRole("button",{name:"Revisar decisão de 30 itens",exact:true}).click();
+  const decisao=decisaoDoMapa(page);
+  await expect(decisao.getByText("Sem oferta disponível. O item continua pendente na cotação.")).toHaveCount(1);
+  await expect(decisao.getByRole("region",{name:"Resumo dos pedidos"})).toContainText(/5 pedidos · R\$\s*600,00 · 1 item pendente/);
+  await semRolagemLateral(page);
+  await semViolacaoSeria(page,'[role="dialog"]:last-of-type');
+  await captura(page,"decisao-topo",width,theme);
+  await decisao.getByRole("region",{name:"Resumo dos pedidos"}).scrollIntoViewIfNeeded();
+  await captura(page,"decisao-resumo",width,theme);
+  await decisao.getByRole("button",{name:"Gerar pedidos",exact:true}).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(resumoDosPedidos(app.state())).toEqual([6,6,6,6,6]);
+  expect(totalDosPedidos(app.state())).toBe(60000);
+  expect(salva().status).toBe("aberta");
+  await expect(page.locator('[data-record^="pedidos:"]')).toHaveCount(5);
+  await semRolagemLateral(page);
+  await captura(page,"pc-lista",width,theme);
+
+  // Retomada: o fornecedor volta a ter o item; só o saldo vira pedido.
+  await navigate(page,"Cotar");
+  await abrirCotacaoSalva(page,COTACAO_ID);
+  form=await editarMapa(page);
+  await form.getByRole("button",{name:`Desfazer indisponível · ${ULTIMO_MATERIAL} · ${NOMES_FORNECEDORES[0]}`,exact:true}).click();
+  await form.getByRole("spinbutton",{name:`Unitário (R$) · ${ULTIMO_MATERIAL} · ${NOMES_FORNECEDORES[0]}`,exact:true}).fill("10");
+  await salvarMapa(page,form);
+  consulta=await abrirCotacaoSalva(page,COTACAO_ID);
+  await consulta.getByRole("button",{name:"Usar o menor preço de cada item",exact:true}).click();
+  await consulta.getByRole("button",{name:"Revisar decisão de 1 item",exact:true}).click();
+  await decisao.getByRole("button",{name:"Gerar pedidos",exact:true}).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(resumoDosPedidos(app.state())).toEqual([6,6,6,6,6,1]);
+  expect(totalDosPedidos(app.state())).toBe(62000);
+  expect(new Set(app.state().pedidos.flatMap(p=>p.itens.map(i=>i.materialId))).size).toBe(TOTAL_ITENS);
+  expect(salva().status).toBe("decidida");
+  expect(app.errors).toEqual([]);
+ });
+
+ test(`Mapa: 2 a 10 fornecedores, remover a coluna do meio e marcar coluna inteira em ${width}px · ${theme}`,async({page})=>{
+  test.setTimeout(150000);
+  const base=semDocumentos(cotacaoSc0002());
+  const cotacao={...base,itens:base.itens.slice(0,3),propostas:base.propostas.slice(0,2).map(p=>({...p,precos:Object.fromEntries(Object.entries(p.precos).slice(0,3))}))};
+  const extras=Array.from({length:5},(_,k)=>({id:`x-${k}`,nome:`Fornecedor extra ${k}`,ativo:true}));
+  const app=await abrirNoTema(page,width,theme,{prepare:state=>{prepararSc0002(cotacao)(state);state.fornecedores.push(...extras);}});
+  const nomes=[...NOMES_FORNECEDORES,...extras.map(f=>f.nome)],ids=[0,1,2,3,4].map(fornecedorId).concat(extras.map(f=>f.id));
+  await navigate(page,"Cotar");
+  await abrirCotacaoSalva(page,COTACAO_ID);
+  let form=await editarMapa(page);
+  const adicionar=form.getByRole("button",{name:"+ Adicionar fornecedor",exact:true});
+  for(let n=2;n<10;n++){
+    await adicionar.click();
+    const seletor=form.getByRole("combobox",{name:`Fornecedor ${n+1}`,exact:true});
+    await expect(seletor).toBeFocused();await expect(seletor).toBeInViewport({ratio:.9});
+    await seletor.selectOption(ids[n]);
+    await form.getByRole("spinbutton",{name:`Unitário (R$) · Insumo 0 · ${nomes[n]}`,exact:true}).fill(String(30+n));
+    if([3,5,10].includes(n+1))await expect(form.getByRole("heading",{name:`Fornecedores (${n+1})`})).toBeVisible();
+  }
+  await semRolagemLateral(page);
+  await semViolacaoSeria(page,'[role="dialog"]');
+  await captura(page,"mapa-10-ultima-coluna",width,theme);
+  // Remove a quinta coluna: os preços das outras não mudam de dono.
+  await form.getByLabel(`Mais ações de ${nomes[4]}`,{exact:true}).click();
+  await captura(page,"mapa-menu-fornecedor",width,theme);
+  await colunaDe(form,nomes[4]).getByRole("button",{name:"Remover fornecedor",exact:true}).click();
+  const remover=page.getByRole("dialog",{name:"Remover fornecedor da cotação?"});
+  await page.keyboard.press("Escape");
+  await expect(remover).toHaveCount(0);
+  await expect(form.getByLabel(`Mais ações de ${nomes[4]}`,{exact:true})).toBeFocused();
+  await form.getByLabel(`Mais ações de ${nomes[4]}`,{exact:true}).click();
+  await colunaDe(form,nomes[4]).getByRole("button",{name:"Remover fornecedor",exact:true}).click();
+  await remover.getByRole("button",{name:"Remover fornecedor",exact:true}).click();
+  await expect(form.getByRole("heading",{name:"Fornecedores (9)"})).toBeVisible();
+  for(const n of [2,3,5,9])await expect(form.getByRole("spinbutton",{name:`Unitário (R$) · Insumo 0 · ${nomes[n]}`,exact:true})).toHaveValue(String(30+n));
+  // Coluna inteira, com motivo.
+  await form.getByLabel(`Mais ações de ${nomes[0]}`,{exact:true}).click();
+  await colunaDe(form,nomes[0]).getByRole("button",{name:"Marcar todos como indisponíveis",exact:true}).click();
+  const lote=page.getByRole("dialog",{name:"Marcar todos como indisponíveis?"});
+  await lote.getByLabel("Motivo (opcional)").fill("Fechado para balanço");
+  await captura(page,"coluna-indisponivel-confirmacao",width,theme);
+  await lote.getByRole("button",{name:"Marcar 3 itens",exact:true}).click();
+  await salvarMapa(page,form);
+  const [salva]=app.state().cotacoes,todos=[...salva.propostas,...(salva.convidados||[])];
+  expect(todos.map(p=>p.fornecedorId).sort()).toEqual(ids.filter((_,n)=>n!==4).sort());
+  for(const n of [2,3,5,6,7,8,9])expect(todos.find(p=>p.fornecedorId===ids[n]).precos).toEqual({"ci-0":30+n});
+  expect(todos.find(p=>p.id==="pr-1").precos).toEqual({"ci-0":11,"ci-1":10,"ci-2":14});
+  expect(Object.values(salva.indisponiveis["pr-0"]).map(m=>m.motivo)).toEqual(Array(3).fill("Fechado para balanço"));
+  await page.reload({waitUntil:"domcontentloaded"});await openPurchases(page);await navigate(page,"Cotar");
+  const consulta=await abrirCotacaoSalva(page,COTACAO_ID);
+  await expect(consulta.locator("th.quote-matrix__supplier")).toHaveCount(9);
+  await expect(colunaDe(consulta,nomes[0])).toContainText("Todos os itens indisponíveis");
+  await expect(colunaDe(consulta,nomes[0])).not.toContainText(/Aguardando/);
+  // O menor preço do insumo 0 era do fornecedor indisponível: agora é do seguinte.
+  const insumo0=linhaDoItem(consulta,"Insumo 0").locator("td");
+  await expect(insumo0.nth(0)).not.toContainText("Menor preço");await expect(insumo0.nth(1)).toContainText("Menor preço");
+  await consulta.getByRole("button",{name:"Subtotal e detalhes",exact:true}).click();
+  await consulta.getByRole("row",{name:/^Custo final/}).scrollIntoViewIfNeeded();
+  await captura(page,"mapa-subtotal",width,theme);
+  await semViolacaoSeria(page,'[role="dialog"]');
+  expect(app.errors).toEqual([]);
+ });
+}
+
+test("SC-0002 pela tela: 31 itens × 5 fornecedores geram 5 pedidos e R$ 620,00, sem duplicar no duplo clique",async({page})=>{
+  test.setTimeout(240000);
+  const app=await abrirNoTema(page,1440,"marcell",{prepare:prepararSc0002()});
+  await navigate(page,"Solicitar");
+  await (await abrirSolicitacao(page,SC_0002_NUMERO)).getByRole("button",{name:"Cotar todos os itens (31)",exact:true}).click();
+  const form=formularioCotacao(page);
+  for(let i=0;i<TOTAL_FORNECEDORES;i++){
+    if(i>1)await form.getByRole("button",{name:"+ Adicionar fornecedor",exact:true}).click();
+    await form.getByRole("combobox",{name:`Fornecedor ${i+1}`,exact:true}).selectOption(fornecedorId(i));
+  }
+  for(let j=0;j<TOTAL_ITENS;j++){
+    const campos=form.locator(".quote-matrix tbody tr").nth(j).getByRole("spinbutton");
+    for(let i=0;i<TOTAL_FORNECEDORES;i++)await campos.nth(i).fill(String(precoCaso(i,j)));
+  }
+  await abrirCondicoesDaMatriz(form);
+  for(const nome of ["Frete (R$)","Desconto (R$)","Impostos adicionais (R$)","Outras despesas (R$)"])for(const campo of await form.getByLabel(nome,{exact:true}).all())await campo.fill("0");
+  await form.getByRole("button",{name:"Salvar cotação",exact:true}).dblclick();
+  await expect(form).toHaveCount(0);
+  expect(app.state().cotacoes).toHaveLength(1);
+  const [{id}]=app.state().cotacoes;
+  await voltarALista(page);await navigate(page,"Cotar");
+  const consulta=await abrirCotacaoSalva(page,id);
+  await consulta.getByRole("button",{name:"Usar o menor preço de cada item",exact:true}).click();
+  await consulta.getByRole("button",{name:"Revisar decisão de 31 itens",exact:true}).click();
+  await expect(decisaoDoMapa(page).getByRole("region",{name:"Resumo dos pedidos"})).toContainText(/5 pedidos · R\$\s*620,00$|5 pedidos · R\$\s*620,00(?! ·)/);
+  await decisaoDoMapa(page).getByRole("button",{name:"Gerar pedidos",exact:true}).dblclick();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(app.commands.filter(c=>c.type===OPERATIONAL_COMMAND.QUOTE_MAP_DECIDED)).toHaveLength(1);
+  expect(resumoDosPedidos(app.state())).toEqual([7,6,6,6,6]);
+  expect(totalDosPedidos(app.state())).toBe(62000);
+  expect(app.state().pedidos.map(p=>p.titulo)).toEqual(Array(5).fill(SC_0002_TITULO));
+  expect(app.state().cotacoes[0].status).toBe("decidida");
+  // Cotar e decidir não gera estoque, nota nem movimento de caixa.
+  expect([app.state().movEstoque,app.state().notasFiscais,app.state().transacoes]).toEqual([[],[],[]]);
+  await expect(page.locator('[data-record^="pedidos:"]')).toHaveCount(5);
+  await page.reload({waitUntil:"domcontentloaded"});await openPurchases(page);await navigate(page,"Pedidos");
+  await expect(page.getByRole("button",{name:new RegExp(`^Abrir ${SC_0002_TITULO} · PC-`)})).toHaveCount(5);
+  expect(app.errors).toEqual([]);
+});
+
+test("Mapa: recusa, convite sem resposta e resposta em revisão são estados distintos",async({page})=>{
+  const cotacao=semDocumentos(cotacaoSc0002({ofertantes:[0,3],indisponiveis:marcarIndisponiveis([1],Array.from({length:TOTAL_ITENS},(_,j)=>j))}));
+  const app=await abrirNoTema(page,1440,"marcell",{prepare:state=>{
+    prepararSc0002(cotacao)(state);
+    const quote=state.cotacoes[0];
+    const guardada=storeSupplierResponse(state,{quoteId:quote.id,proposalId:"pr-3",responseId:"resp-3",scope:quoteResponseScope(quote),
+      body:{nome:"Vendedor QA",precos:{"ci-0":9},prazoDias:2,condicoesPagamento:"28 dias",custoFinal:{frete:0,desconto:0,impostos:0,despesas:0},obs:""}});
+    if(!guardada.ok)throw new Error(guardada.reason);
+    Object.assign(state,guardada.data);
+  }});
+  await navigate(page,"Cotar");
+  const consulta=await abrirCotacaoSalva(page,COTACAO_ID);
+  await expect(colunaDe(consulta,NOMES_FORNECEDORES[0])).not.toContainText(/Aguardando|indisponíveis$/);
+  await expect(colunaDe(consulta,NOMES_FORNECEDORES[1])).toContainText("Todos os itens indisponíveis");
+  await expect(colunaDe(consulta,NOMES_FORNECEDORES[2])).toContainText(/Aguardando/);
+  await expect(colunaDe(consulta,NOMES_FORNECEDORES[2])).not.toContainText(/revisão|Todos os itens indisponíveis/);
+  await expect(colunaDe(consulta,NOMES_FORNECEDORES[3])).toContainText(/revisão/i);
+  await captura(page,"mapa-tres-estados",1440,"marcell");
+  expect(app.errors).toEqual([]);
+});
+
+test("Busca por código com e sem hífen, título sem acento e material fora do resumo em SC, PC e cotações",async({page})=>{
+  const app=await abrirNoTema(page,1440,"marcell",{prepare:state=>{
+    prepararSc0002(cotacaoSc0002(),{pedidos:[pedidoPlacaAcm(),pedidoPlacaAcm({id:"p-outro",numero:"PC-0077",titulo:"Outro pedido",itens:[{id:"po",materialId:"m-0",qtd:1,precoUnit:5}]})]})(state);
+    state.solicitacoesCompra.push({...structuredClone(state.solicitacoesCompra[0]),id:"s-9",numero:"SC-0099",titulo:"Elétrica",cotacaoIds:[],itens:[{...state.solicitacoesCompra[0].itens[0],id:"si-x"}]});
+  }});
+  const conferir=async(aba,rotulo,termos,linhas,esperado)=>{
+    await navigate(page,aba);
+    const campo=page.getByLabel(rotulo,{exact:true});
+    for(const termo of termos){await campo.fill(termo);await expect(linhas,`${aba}: ${termo}`).toHaveCount(1);await expect(linhas).toContainText(esperado);}
+    await campo.fill("sem correspondência");await expect(linhas).toHaveCount(0);
+    await page.getByRole("button",{name:"Limpar busca",exact:true}).last().click();await expect(campo).toHaveValue("");
+  };
+  await conferir("Solicitar","Buscar solicitações",["SC-0002","SC0002","0002","complementos hidraulicos",ULTIMO_MATERIAL],page.locator('[data-record^="solicitacoes:"]'),SC_0002_NUMERO);
+  await conferir("Pedidos","Buscar pedidos",["PC-0001","PC0001","0001","Placa ACM","fachada"],page.locator('[data-record^="pedidos:"]'),"PC-0001");
+  await conferir("Cotar","Buscar cotações",["SC-0002","sc0002","complementos hidraulicos",ULTIMO_MATERIAL,codigoDeCotacao({id:COTACAO_ID})],page.locator('.purchase-quotes-list > [id^="purchase-record-"]'),SC_0002_TITULO);
+  expect(app.commands).toEqual([]);expect(app.errors).toEqual([]);
+});
+
+test("Pedido direto: título digitado permanece após ajustar e recarregar; pedido antigo sem título continua utilizável",async({page})=>{
+  const app=await enter(page);await selectWork(page);await navigate(page,"Pedidos");
+  // PC-002 é antigo, sem título: a lista deriva um nome só para exibição.
+  await expect(linhaDoPedido(page,"PC-002")).toHaveCount(1);
+  expect(app.state().pedidos.find(p=>p.id==="draft").titulo).toBeUndefined();
+  await (await abrirPedido(page,"PC-002")).getByRole("button",{name:"Revisar pedido",exact:true}).click();
+  const edicao=page.getByRole("dialog",{name:"Pedido PC-002"});
+  await edicao.getByLabel("Título do pedido").fill("Cimento da fundação");
+  await edicao.getByLabel("Motivo do ajuste *").fill("Nomear o pedido");
+  await edicao.getByRole("button",{name:"Salvar rascunho",exact:true}).click();
+  await expect(edicao).toHaveCount(0);
+  await page.reload({waitUntil:"domcontentloaded"});await openPurchases(page);await navigate(page,"Pedidos");
+  await expect(page.getByRole("button",{name:"Abrir Cimento da fundação · PC-002",exact:true})).toBeVisible();
+  expect(app.state().pedidos.find(p=>p.id==="draft")).toMatchObject({numero:"PC-002",titulo:"Cimento da fundação"});
+  expect(app.state().pedidos.filter(p=>p.id!=="draft").every(p=>p.titulo===undefined)).toBe(true);
   expect(app.errors).toEqual([]);
 });

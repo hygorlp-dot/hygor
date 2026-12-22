@@ -20,18 +20,11 @@ export const matchesPurchaseSearch = (query, ...values) => {
   return terms.every(term => haystack.includes(term) || (compact(term) && compactHaystack.includes(compact(term))));
 };
 
-// Código exibido de cotação sem número: posição na lista completa da empresa
-// (criadoEm, data, id), sem depender de obra, filtro ou ordenação da tela.
-// É só exibição: nunca é gravado.
-export function codigosDeCotacao(cotacoes = []) {
-  const ordered = [...(cotacoes || [])].sort((a, b) =>
-    String(a?.criadoEm || "").localeCompare(String(b?.criadoEm || "")) ||
-    String(a?.data || "").localeCompare(String(b?.data || "")) ||
-    String(a?.id || "").localeCompare(String(b?.id || "")));
-  return new Map(ordered.map((quote, index) => [quote.id, quote.numero || `CT-${String(index + 1).padStart(4, "0")}`]));
-}
-export const codigoExibido = (tipo, registro, data = {}) => registro?.numero ||
-  (tipo === "quote" ? codigosDeCotacao(data.cotacoes).get(registro?.id) : "") || registro?.id || "";
+// Código exibido de cotação sem número: sai do id do próprio registro, então é o
+// mesmo na lista da empresa, dentro da obra, com filtro ou em outro perfil. Uma
+// posição na lista mudaria conforme o recorte recebido. Só exibição: nunca é gravado.
+export const codigoDeCotacao = quote => quote?.numero ||
+  `CT-${String(quote?.id ?? "").replace(/[^a-z0-9]/gi, "").slice(-6).toUpperCase() || "SEM-CÓDIGO"}`;
 
 // Itens com descrição e código do catálogo para título e busca, sem alterar o registro.
 export const itensComCatalogo = (itens, materials) => (itens || []).map(item => {
@@ -61,13 +54,12 @@ export function buildPurchaseWorkspace(data, obraIds, today) {
   const activeQuotes = (data.cotacoes || []).filter(item => live(item) && item.status === "aberta" &&
     (cotacaoMultiItens(item) ? itensPendentesDaCotacao(item).length > 0 : !item.pedidoId));
   const quotedRequests = new Set(activeQuotes.map(item => item.solicitacaoId).filter(Boolean));
-  const quoteCodes = codigosDeCotacao(data.cotacoes);
   const rows = [];
   // O título mostra uma linha curta; `searchText` guarda código, título, todos
   // os itens, fornecedor e obra para a busca não perder o que o título resume.
   const add = (record, { document, ...details }) => {
     const obra = obras.get(record.obraId)?.name || "Obra não informada";
-    const code = (record.numero || (details.type === "quote" ? quoteCodes.get(record.id) : "") || record.id);
+    const code = (details.type === "quote" ? codigoDeCotacao(record) : record.numero || record.id);
     rows.push({
       id:record.id, record, obraId:record.obraId || "", obra, code, ...details,
       title:tituloExibido({ ...document, numero:code }),

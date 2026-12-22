@@ -1,30 +1,52 @@
 /* Matriz de cotação (CMP-VOBI • RF03/RF04). Só tokens do design-system; o cabeçalho
    fixo vem de .arcd-sticky-table-header-cells, e aqui só a coluna do item fica presa à esquerda. */
-.quote-matrix { display:grid; gap:var(--arcd-space-3); min-width:0; }
+.quote-matrix { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--arcd-space-3); min-width:0; }
 .quote-matrix__top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--arcd-space-2); }
 .quote-matrix__top h3 { font-size:var(--arcd-type-section-title); font-weight:var(--arcd-font-weight-semibold); }
 .quote-matrix__note { font-size:var(--arcd-type-label); color:var(--arcd-text-secondary); }
-.quote-matrix__scroll { overflow:auto; max-height:70vh; max-width:100%; isolation:isolate; font-variant-numeric:tabular-nums; border:var(--arcd-border-width) solid var(--arcd-border-default); border-radius:var(--arcd-box-radius); }
+.quote-matrix__scroll { --quote-matrix-slots:4.5rem 7.5rem 7rem; scroll-padding-inline-start:236px; position:relative; overflow:auto; max-height:70vh; max-width:100%; isolation:isolate; font-variant-numeric:tabular-nums; border:var(--arcd-border-width) solid var(--arcd-border-default); border-radius:var(--arcd-box-radius); }
+.quote-matrix__scroll[data-selecao] { --quote-matrix-slots:6.5rem 4.5rem 7.5rem 7rem; }
 .quote-matrix__scroll:focus-visible { outline:2px solid var(--arcd-focus-ring); outline-offset:2px; }
 .quote-matrix__table { border-collapse:separate; border-spacing:0; width:max-content; min-width:100%; }
-.quote-matrix__table :is(th,td) { min-width:190px; max-width:240px; padding:var(--arcd-space-2) var(--arcd-space-3); text-align:start; vertical-align:top; background:var(--arcd-surface-card); border-bottom:var(--arcd-border-width) solid var(--arcd-border-default); font-size:var(--arcd-type-body); }
+.quote-matrix .quote-matrix__table :is(th,td) { vertical-align:top; }
+.quote-matrix__table :is(th,td) { min-width:190px; padding:var(--arcd-space-2) var(--arcd-space-3); text-align:start; background:var(--arcd-surface-elevated); border-bottom:var(--arcd-border-width) solid var(--arcd-border-default); font-size:var(--arcd-type-body); }
 .quote-matrix__table > thead > tr > th { z-index:2; background:var(--arcd-surface-muted); }
 .quote-matrix__table > tfoot > tr > :is(th,td) { background:var(--arcd-surface-muted); }
-.quote-matrix__item { position:sticky; inset-inline-start:0; z-index:1; min-width:180px; width:220px; border-inline-end:var(--arcd-border-width) solid var(--arcd-border-default); }
+.quote-matrix__table .quote-matrix__item { position:sticky; inset-inline-start:0; z-index:1; min-width:180px; width:220px; max-width:220px; overflow-wrap:anywhere; }
 .quote-matrix__table > thead > tr > .quote-matrix__item { z-index:3; }
-.quote-matrix__table small { display:block; margin-top:var(--arcd-space-1); font-size:var(--arcd-type-caption); color:var(--arcd-text-secondary); }
+.quote-matrix__table > :is(thead,tbody,tfoot) > tr > :not(:last-child) { border-inline-end:var(--arcd-border-width) solid var(--arcd-border-default); }
+.quote-matrix__table small { display:block; font-weight:var(--arcd-font-weight-regular); margin-top:var(--arcd-space-1); font-size:var(--arcd-type-caption); color:var(--arcd-text-secondary); }
+/* O menu cabe na própria coluna; o canto fixo do item continua acima do cabeçalho do fornecedor. */
+.quote-matrix__supplier .record-more > div { max-inline-size:280px; }
 .quote-matrix__supplier > * + * { margin-top:var(--arcd-space-1); }
 .quote-matrix__supplier-head { display:flex; align-items:flex-end; gap:var(--arcd-space-2); }
 .quote-matrix__supplier-head > :first-child { flex:1; min-width:0; }
 .quote-matrix__cell > * + * { margin-top:var(--arcd-space-1); }
 .quote-matrix__cell[data-state="indisponivel"] { background:var(--arcd-surface-muted); }
-.quote-matrix__cell[data-state="melhor"] > small { color:var(--arcd-success-text); font-weight:var(--arcd-font-weight-semibold); }
+.quote-matrix__slots { display:grid; grid-template-columns:var(--quote-matrix-slots); gap:var(--arcd-space-2); align-items:center; }
+.quote-matrix__slots > :last-child { text-align:end; }
+.quote-matrix__slots--head { font-size:var(--arcd-type-caption); color:var(--arcd-text-secondary); }
+.quote-matrix__slot { min-width:0; color:var(--arcd-text-primary); }
+.quote-matrix__slot strong { font-weight:var(--arcd-font-weight-semibold); }
+.quote-matrix__slot-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+/* Os textos longos das condições não alargam a coluna do fornecedor. */
+.quote-matrix__conditions { contain:inline-size; font-weight:var(--arcd-font-weight-regular); }
+.quote-matrix__actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--arcd-space-1); }
+.quote-matrix__table .quote-matrix__best { color:var(--arcd-success-text); font-weight:var(--arcd-font-weight-semibold); }
 .quote-matrix__choice { display:flex; align-items:center; gap:var(--arcd-space-2); font-size:var(--arcd-type-label); color:var(--arcd-text-primary); }
-.quote-matrix__unavailable strong { font-weight:var(--arcd-font-weight-semibold); }
-.quote-matrix__total { font-size:var(--arcd-type-label); color:var(--arcd-text-primary); }
 .quote-matrix-dash { color:var(--arcd-text-secondary); }
 .quote-matrix__dialog { display:grid; gap:var(--arcd-space-3); }
+/* Fundo opaco na coluna fixa: surface-card é translúcida e deixaria ver os preços por trás. */
+.quote-comparison-scroll tbody tr > :first-child { background:var(--arcd-surface-elevated); }
 @media (max-width:600px) {
-  .quote-matrix__table :is(th,td) { min-width:160px; }
-  .quote-matrix__item { min-width:130px; width:140px; max-width:150px; }
+  .quote-matrix__scroll, .quote-matrix__scroll[data-selecao] { --quote-matrix-slots:minmax(0,1fr); scroll-padding-inline-start:140px; }
+  .quote-matrix__table :is(th,td) { min-width:220px; }
+  .quote-matrix__table :is(.quote-matrix__slots, .quote-matrix__actions, .quote-matrix__supplier-head, :is(th,td) > small) { contain:inline-size; }
+  .quote-matrix__supplier .record-more > div { max-inline-size:min(196px, calc(100vw - 180px)); }
+  .quote-matrix__supplier .record-more > div > button { max-width:100%; height:auto; white-space:normal; }
+  .quote-matrix__supplier > button { max-width:100%; white-space:normal; }
+  .quote-matrix__table .quote-matrix__slots--head, .quote-matrix__table .quote-matrix__extra { display:none; }
+  .quote-matrix__slots > :last-child { text-align:start; }
+  .quote-matrix__slot-label { position:static; width:auto; height:auto; clip-path:none; font-size:var(--arcd-type-caption); color:var(--arcd-text-secondary); }
+  .quote-matrix__table .quote-matrix__item { min-width:130px; width:130px; max-width:130px; }
 }

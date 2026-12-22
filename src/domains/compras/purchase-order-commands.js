@@ -1,4 +1,4 @@
-import {reviewSupplierResponse} from "./supplier-quote-response.js";
+import {participantesDaCotacao,reviewSupplierResponse} from "./supplier-quote-response.js";
 import {operationalWarning} from './workflow-advisories.js';
 import {mutateQuoteDispatch} from "./quote-dispatch.js";
 import {ORDER_TERM_FIELDS,normalizeOrderTerms,preserveOrderTerms} from "./order-terms.js";
@@ -289,11 +289,22 @@ const saveOrder=(data,command,now,{siblingQuoteId="",proposal=null}={})=>{
 // da cotação para o item do pedido - validar aqui só antecipa o erro).
 const normalizeQuote=(data,raw,current,now,actor)=>{
   for(const p of raw.propostas||[]){const terms=normalizeOrderTerms(p);if(terms.error)return terms;}
+  const swapped=participantWithSwappedSupplier(current,raw.propostas||[]);
+  if(swapped){
+    const name=supplierById(data,swapped.fornecedorId)?.nome||"O fornecedor desta coluna";
+    return {error:`${name} já tem preço, marca de indisponível, documento, resposta, envio ou decisão nesta cotação e não pode ser trocado por outro fornecedor. Para cotar com outro, use Adicionar fornecedor.`};
+  }
   const id=String(raw.id||"");
   if(!id)return {error:"Cotação sem identificação única."};
   const obraId=String(raw.obraId||current?.obraId||"");
   if(!projectById(data,obraId))return {error:"Selecione uma obra existente para a cotação."};
   if(Array.isArray(raw.itens))return normalizeQuoteMap(data,raw,current,now,{id,obraId,actor});
+  // O formato antigo não guarda marca por item: recusar é melhor que descartar calado.
+  const unavailable=rawUnavailableOf(raw,current);
+  if(unavailable.error)return unavailable;
+  if(Object.values(unavailable.marks).some(entries=>plainObject(entries)?Object.values(entries).some(Boolean):Boolean(entries))){
+    return {error:"Esta cotação está no formato antigo, de um item só, e não guarda a marca de indisponível. Desfaça a marca ou registre a recusa em uma nova cotação."};
+  }
   const materialId=String(raw.materialId||"");
   if(!(data.materiais||[]).some(item=>String(item.id)===materialId)){
     return {error:"Selecione um insumo existente para a cotação."};
@@ -424,20 +435,45 @@ const normalizeUnavailable=({marks,carried},{participants,itemIds,current,actor,
   return {unavailable:result};
 };
 
-// Fornecedor que já tem documento, resposta, envio registrado ou decisão não sai da
-// cotação: sumir com a coluna apagaria o histórico do que foi pedido e respondido.
+// Documento, resposta, envio registrado ou decisão já gravados para a participação.
+const participantHasHistory=(current,item)=>{
+  const id=String(item.id);
+  return (item.documentos||[]).length>0||String(current.escolhida||"")===id
+    ||Object.values(decisoesDaCotacao(current)||{}).some(entry=>String(entry?.propostaId||"")===id)
+    ||(current.respostasFornecedor||[]).some(entry=>String(entry.proposalId)===id)
+    ||(current.enviosFornecedor||[]).some(entry=>String(entry.proposalId)===id&&entry.status!=="anulado");
+};
+
+// Fornecedor com histórico não sai da cotação: sumir com a coluna apagaria o que foi
+// pedido e respondido.
 const removedParticipantWithHistory=(current,participants)=>{
   if(!current)return null;
   const kept=new Set(participants.map(item=>String(item.id)));
-  const decided=new Set(Object.values(decisoesDaCotacao(current)||{}).map(item=>String(item?.propostaId||"")));
-  return [...(current.propostas||[]),...(current.convidados||[])].find(item=>{
+  return participantesDaCotacao(current)
+    .find(item=>item?.id&&!kept.has(String(item.id))&&participantHasHistory(current,item))||null;
+};
+
+// Preço, marca e histórico são do fornecedor que os deu. Trocar o fornecedor de uma
+// participação salva faria o novo herdar tudo isso e o pedido sairia com preço alheio.
+// Vale o que está gravado: limpar o preço no mesmo salvamento não libera a troca.
+const participantWithSwappedSupplier=(current,rawParticipants)=>{
+  if(!current)return null;
+  const suppliers=new Map(rawParticipants.filter(item=>item?.fornecedorId)
+    .map(item=>[String(item.id||""),String(item.fornecedorId)]));
+  return participantesDaCotacao(current).find(item=>{
     const id=String(item?.id||"");
-    if(!id||kept.has(id))return false;
-    return (item.documentos||[]).length>0||decided.has(id)||String(current.escolhida||"")===id
-      ||(current.respostasFornecedor||[]).some(entry=>String(entry.proposalId)===id)
-      ||(current.enviosFornecedor||[]).some(entry=>String(entry.proposalId)===id&&entry.status!=="anulado");
+    if(!id||!suppliers.has(id)||suppliers.get(id)===String(item.fornecedorId||""))return false;
+    return Number(item.precoUnit)>0||Object.values(item.precos||{}).some(value=>Number(value)>0)
+      ||Object.values(indisponiveisDaCotacao(current)[id]||{}).some(Boolean)
+      ||participantHasHistory(current,item);
   })||null;
 };
+
+// Dados da proposta além do preço (documento, observação, prazo, custo ou condição).
+const filled=value=>value!=null&&String(value).trim()!=="";
+const hasProposalDetails=(item,terms)=>(Array.isArray(item.documentos)&&item.documentos.length>0)
+  ||filled(item.obs)||filled(item.prazoDias)
+  ||Object.values(item.custoFinal||{}).some(filled)||Object.values(terms||{}).some(filled);
 
 // Mapa de cotação (C1.3): vários itens, um preço por item em cada proposta.
 // Mesmas regras do formato antigo: insumo existente, quantidade, conversão
@@ -473,7 +509,9 @@ const normalizeQuoteMap=(data,raw,current,now,{id,obraId,actor})=>{
   // Fornecedor sem preço ainda é só convidado: fica em `convidados`, fora do mapa e dos
   // indicadores, e vira proposta quando a resposta dele (link ou digitação) tiver preço.
   // Quem tem item marcado como indisponível já respondeu: continua proposta (com
-  // documentos, prazo e condições), mesmo que não tenha nenhum preço (RF04).
+  // documentos, prazo e condições), mesmo que não tenha nenhum preço (RF04). Desfazer
+  // as marcas também não rebaixa quem já era proposta e tem dados a perder.
+  const previousProposals=new Set((current?.propostas||[]).map(item=>String(item.id)));
   const rawUnavailable=rawUnavailableOf(raw,current);
   if(rawUnavailable.error)return rawUnavailable;
   const proposals=[],invited=[];
@@ -483,7 +521,9 @@ const normalizeQuoteMap=(data,raw,current,now,{id,obraId,actor})=>{
     const precos=Object.fromEntries(Object.entries(item.precos||{})
       .filter(([itemId,value])=>ids.has(itemId)&&Number.isFinite(Number(value))&&Number(value)>0)
       .map(([itemId,value])=>[itemId,Number(value)]));
-    if(!Object.keys(precos).length&&!hasUnavailableMarks(rawUnavailable.marks,item.id,ids)){
+    const keepsProposal=Object.keys(precos).length>0||hasUnavailableMarks(rawUnavailable.marks,item.id,ids)
+      ||(previousProposals.has(String(item.id||""))&&hasProposalDetails(item,terms.fields));
+    if(!keepsProposal){
       invited.push({id:String(item.id||""),fornecedorId:String(item.fornecedorId)});continue;
     }
     proposals.push({
@@ -526,7 +566,7 @@ const normalizeQuoteMap=(data,raw,current,now,{id,obraId,actor})=>{
     if(changed)return {error:"Um item que já virou pedido não pode ser alterado na cotação."};
   }
   for(const proposal of proposals){
-    // Fornecedor que recusou todos os itens não tem custo final a comprovar; só
+    // Fornecedor sem nenhum preço (recusou ou aguarda) não tem custo final a comprovar; só
     // valores negativos ou inválidos continuam recusados.
     if(!Object.keys(proposal.precos).length){
       if(proposal.custoFinal&&custoFinalDaProposta(raw,proposal).invalid.length){

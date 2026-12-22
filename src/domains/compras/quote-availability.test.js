@@ -174,6 +174,10 @@ describe("RF04 • estado do participante", () => {
     const qParcial = base({ propostas: [parcial], indisponiveis: { p1: { b: { origem: "compras" } } } });
     expect(estadoDe(mod.estadoDoParticipante(qParcial, parcial))).toBe("parcial");
     expect(await contagens(mod, qParcial, parcial)).toMatchObject({ ofertados: 1, indisponiveis: 1, semResposta: 1 });
+    const soMarca = { id: "p4", fornecedorId: "f4", precos: {} };
+    const qSoMarca = base({ propostas: [soMarca], indisponiveis: { p4: { a: {} } } });
+    expect(estadoDe(mod.estadoDoParticipante(qSoMarca, soMarca))).toBe("aguardando");
+    expect(await contagens(mod, qSoMarca, soMarca)).toMatchObject({ ofertados: 0, indisponiveis: 1, semResposta: 2 });
     const completo = { id: "p2", fornecedorId: "f2", precos: { a: 1, b: 2, c: 3 } };
     expect(estadoDe(mod.estadoDoParticipante(base({ propostas: [completo] }), completo))).toBe("completo");
     const recusa = { id: "p3", fornecedorId: "f3", precos: {} };

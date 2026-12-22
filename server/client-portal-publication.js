@@ -1,4 +1,4 @@
-import { cotacaoMultiItens, decisoesDaCotacao, mapaDaCotacao } from "../src/domains/compras/quote-map.js";
+import { cotacaoMultiItens, decisoesDaCotacao, mapaDaCotacao, propostasComOferta } from "../src/domains/compras/quote-map.js";
 import { statusPedido } from "../src/domains/compras/calculations.js";
 import { isApprovedTechnicalMeasurement } from "../src/domains/medicoes/constants.js";
 import { aditivosAprovados, fimContratoVigente, valorAditivosAprovados, valorContratoVigente } from "../src/domains/obras/contract-amendments.js";
@@ -369,7 +369,7 @@ export function buildClientPortalPublicationRows({ data = {}, projectId, publish
               material:`${mapa.linhas.length} itens · ${material?.description || "Material"}`,
               unit:"itens",
               quantity:mapa.linhas.length,
-              proposals:list(item.propostas).map(proposal=>({
+              proposals:propostasComOferta(item).map(proposal=>({
                 supplierName:suppliers.get(String(proposal?.fornecedorId)) || "Fornecedor",
                 unitPrice:0,
                 total:number(mapa.totaisPorProposta[proposal?.id]),
@@ -388,7 +388,7 @@ export function buildClientPortalPublicationRows({ data = {}, projectId, publish
             material:material?.description || "Material",
             unit:material?.unit || "UN",
             quantity:number(item.qtd),
-            proposals:list(item.propostas).map(proposal=>({
+            proposals:propostasComOferta(item).map(proposal=>({
               supplierName:suppliers.get(String(proposal?.fornecedorId)) || "Fornecedor",
               unitPrice:number(proposal?.precoUnit),
               total:number(proposal?.precoUnit)*number(item.qtd),

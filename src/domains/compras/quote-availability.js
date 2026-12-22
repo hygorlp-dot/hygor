@@ -53,7 +53,9 @@ export const estadoDoParticipante = (quote, participante) => {
   if (pendente) return "em_revisao";
   const { ofertados, indisponiveis, total } = contagensDoParticipante(quote, participante);
   if (total > 0 && indisponiveis === total) return "indisponivel_total";
-  if (!ofertados && !indisponiveis) return "aguardando";
+  // Sem nenhuma oferta e com linha em aberto, ainda se espera o preço: a marca de
+  // alguns itens não é recusa dos demais nem oferta parcial.
+  if (!ofertados) return "aguardando";
   if (total > 0 && ofertados === total) return "completo";
   return "parcial";
 };

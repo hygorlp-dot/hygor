@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { contar } from "../../../design-system/copy.js";
 import { Button } from "../../../design-system/primitives/Button";
@@ -23,7 +23,7 @@ export function PurchaseDocumentList({
   id, label, noun, documents, allDocuments = documents, total, columns, scopeKey,
   query, onQueryChange, searchLabel, searchPlaceholder, searchHint,
   toolbar = null, countActions = null, filtersActive = false, onClearFilters,
-  emptyTitle, emptyText, highlightId = "", renderMenu, renderDetail, detailTitle,
+  emptyTitle, emptyText, highlightId = "", filterKey = "", renderMenu, renderDetail, detailTitle,
 }) {
   const { isMobile } = useBreakpoint();
   const [singular, plural] = noun;
@@ -34,13 +34,25 @@ export function PurchaseDocumentList({
 
   const pages = Math.max(1, Math.ceil(documents.length / PAGE_SIZE));
   const currentPage = Math.min(page, pages - 1);
-  // Navegar até um documento (vínculo, retorno) abre a página em que ele está,
-  // antes de o foco ser levado até a linha.
+  // Mudar um filtro externo recomeça da primeira página, como a busca.
+  const lastFilter = useRef(filterKey);
   useLayoutEffect(() => {
-    if (!highlightId) return;
+    if (lastFilter.current === filterKey) return;
+    lastFilter.current = filterKey;
+    setPage(0);
+  }, [filterKey, setPage]);
+  // Navegar até um documento (vínculo, retorno) abre a página em que ele está,
+  // antes de o foco ser levado até a linha. Vale uma vez por destino: depois
+  // disso a paginação é de quem usa a lista.
+  const shownHighlight = useRef("");
+  useLayoutEffect(() => {
+    if (!highlightId) { shownHighlight.current = ""; return; }
+    if (shownHighlight.current === highlightId) return;
     const index = documents.findIndex(doc => doc.id === highlightId);
-    if (index >= 0 && Math.floor(index / PAGE_SIZE) !== currentPage) setPage(Math.floor(index / PAGE_SIZE));
-  }, [highlightId, documents, currentPage, setPage]);
+    if (index < 0) return;
+    shownHighlight.current = highlightId;
+    setPage(Math.floor(index / PAGE_SIZE));
+  }, [highlightId, documents, setPage]);
 
   const visible = useMemo(() => documents.slice(currentPage * PAGE_SIZE, currentPage * PAGE_SIZE + PAGE_SIZE),
     [documents, currentPage]);
@@ -54,7 +66,7 @@ export function PurchaseDocumentList({
   const close = () => setSelection(null);
   const compactColumns = columns.filter(column => column.compact);
 
-  const opener = doc => <RecordAction className="purchase-document-open" aria-label={`Abrir ${doc.code} · ${doc.title}`}
+  const opener = doc => <RecordAction className="purchase-document-open" aria-label={`Abrir ${doc.title} · ${doc.code}`}
     aria-haspopup="dialog" onClick={() => open(doc)}>
     <strong>{doc.title}</strong><span> · {doc.code}</span>
   </RecordAction>;

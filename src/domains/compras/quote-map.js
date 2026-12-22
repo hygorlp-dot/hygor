@@ -33,6 +33,17 @@ export const precoDaProposta=(quote,proposal,itemId)=>{
   return Number.isFinite(value)&&value>0?value:0;
 };
 
+// Propostas com ao menos uma oferta apta: preço positivo em item não marcado como
+// indisponível e sem resposta aguardando revisão. Recusa total e proposta ainda sem
+// preço participam da cotação, mas não contam como proposta em indicador nem no
+// portal do cliente.
+const emRevisao=(quote,proposal)=>(quote?.respostasFornecedor||[]).some(r=>r.proposalId===proposal.id&&r.status==="pendente");
+export const propostasComOferta=quote=>{
+  const itemIds=cotacaoMultiItens(quote)?quote.itens.map(item=>item.id):[ITEM_COTACAO_LEGADO];
+  return (quote?.propostas||[]).filter(proposal=>!emRevisao(quote,proposal)
+    &&itemIds.some(itemId=>precoDaProposta(quote,proposal,itemId)>0));
+};
+
 // Decisões por item: {itemId:{propostaId,pedidoId,justificativa}}. A cotação
 // antiga guarda só `escolhida`/`pedidoId`.
 export const decisoesDaCotacao=quote=>{
@@ -47,9 +58,11 @@ export const decisoesDaCotacao=quote=>{
 // Linhas do mapa: uma por item, com as ofertas ordenadas pelo menor preço
 // (empate pelo menor prazo) e a melhor destacada. Oferta indisponível não
 // entra, e o rateio do custo final já a exclui. O menor total só é destacado
-// entre propostas que cobrem todas as linhas da cotação.
+// entre propostas que cobrem todas as linhas da cotação e com custo final completo:
+// frete não informado não é frete zero. Cotação antiga, sem custo final em nenhuma
+// proposta, compara só os preços.
 export const mapaDaCotacao=quote=>{
-  const propostas=(quote?.propostas||[]).filter(p=>!(quote.respostasFornecedor||[]).some(r=>r.proposalId===p.id&&r.status==="pendente"));
+  const propostas=(quote?.propostas||[]).filter(p=>!emRevisao(quote,p));
   const custos=new Map(propostas.map(p=>[p.id,custoFinalDaProposta(quote,p)]));
   const decisoes=decisoesDaCotacao(quote);
   const linhas=itensDaCotacao(quote).map(item=>{
@@ -74,7 +87,9 @@ export const mapaDaCotacao=quote=>{
     pendentes.filter(linha=>linha.ofertas.some(oferta=>oferta.proposta.id===proposta.id)).length]));
   const cestaCompletaPorProposta=Object.fromEntries(propostas.map(proposta=>[proposta.id,
     linhas.length>0&&linhas.every(linha=>linha.ofertas.some(oferta=>oferta.proposta.id===proposta.id))]));
+  const usaCustoFinal=propostas.some(proposta=>proposta.custoFinal);
   const menorTotalCompletoPropostaId=propostas
+    .filter(proposta=>!usaCustoFinal||custos.get(proposta.id).complete)
     .filter(proposta=>cestaCompletaPorProposta[proposta.id]&&Number(totaisPorProposta[proposta.id])>0)
     .sort((a,b)=>Number(totaisPorProposta[a.id])-Number(totaisPorProposta[b.id]))[0]?.id||"";
   return {linhas,totaisPorProposta,totalPendente:pendentes.length,coberturaPorProposta,
@@ -153,7 +168,11 @@ const reais=valor=>Number(valor||0).toLocaleString("pt-BR",{style:"currency",cur
 export const resumoDaCotacao=(quote,nomeFornecedor=()=>"")=>{
   const pendentes=itensPendentesDaCotacao(quote);
   const linhas=pendentes.filter(linha=>linha.ofertas.length);
-  if(!linhas.length)return [];
+  if(!linhas.length){
+    const participantes=(quote?.propostas||[]).length+(quote?.convidados||[]).length;
+    if(!pendentes.length||!participantes||(quote.status&&quote.status!=="aberta"))return [];
+    return [`${pendentes.length===1?"O item a decidir não tem oferta":`Nenhum dos ${pendentes.length.toLocaleString("pt-BR")} itens a decidir tem oferta`}. A cotação continua aberta.`];
+  }
   // Linhas sem oferta apta (sem preço ou indisponíveis em todos) continuam na
   // contagem: não há "comprar tudo" nem economia de cesta integral sem elas.
   const semOferta=pendentes.length-linhas.length;

@@ -11,6 +11,7 @@
 // uma cópia nova. Não gravam nada; o comando QUOTATION_SAVED continua sendo a
 // única validação de servidor.
 import { contagensDoParticipante, estadoDoParticipante, estaIndisponivel } from "./quote-availability.js";
+import { custoFinalDaProposta } from "./final-cost.js";
 import { decisoesDaCotacao, itensDaCotacao, precoDaProposta } from "./quote-map.js";
 
 export const MOTIVO_INDISPONIVEL_MAX = 200;
@@ -75,6 +76,17 @@ export function ofertaApta(quote, proposta, itemId) {
 }
 
 export const ofertasAptasDoItem = (quote, itemId) => (quote?.propostas || []).filter(proposta => ofertaApta(quote, proposta, itemId));
+
+// Participações com o menor custo final. Só há destaque entre duas ou mais cestas
+// completas, com todos os encargos informados e sem resposta em revisão; empate destaca todas.
+export function menoresCustosFinais(quote) {
+  const comparaveis = (quote?.propostas || []).filter(p => !respostaPendente(quote, p.id))
+    .map(p => ({ id: texto(p.id), ...custoFinalDaProposta(quote, p) }))
+    .filter(custo => custo.complete && custo.coberturaCompleta);
+  if (comparaveis.length < 2) return new Set();
+  const menor = Math.min(...comparaveis.map(custo => custo.total));
+  return new Set(comparaveis.filter(custo => custo.total === menor).map(custo => custo.id));
+}
 
 const itensDecididos = quote => new Set(Object.keys(decisoesDaCotacao(quote) || {}).map(texto));
 export const itemEditavel = (quote, itemId) => !itensDecididos(quote).has(texto(itemId));
@@ -154,7 +166,17 @@ export function removerParticipante(quote, participanteId) {
 
 // Trocar o fornecedor de uma coluna só é permitido enquanto ela não tem preço,
 // marca, documento, resposta ou decisão: nunca transferir preço entre fornecedores.
-export function trocarFornecedor(quote, participanteId, fornecedorId) {
+// `gravada` é a cotação ao abrir o formulário: apagar o preço no rascunho não libera a
+// troca, porque o servidor compara com o que está salvo.
+const bloqueioTroca = (quote, participanteId) => {
+  const participante = acharParticipante(quote, participanteId);
+  if (!participante?.fornecedorId) return "";
+  const temPreco = itensDaCotacao(quote).some(item => precoDaProposta(quote, participante, item.id) > 0);
+  const temMarca = Object.keys(quote?.indisponiveis?.[participante.id] || {}).length > 0;
+  return bloqueioRemocao(quote, participanteId) || (temPreco || temMarca ? "A coluna já tem preços ou marcas deste fornecedor." : "");
+};
+
+export function trocarFornecedor(quote, participanteId, fornecedorId, gravada = null) {
   const participante = acharParticipante(quote, participanteId);
   if (!participante) return { ok: false, reason: "Fornecedor não encontrado nesta cotação." };
   const novo = texto(fornecedorId);
@@ -162,12 +184,10 @@ export function trocarFornecedor(quote, participanteId, fornecedorId) {
   if (novo && participantesVisiveis(quote).some(p => p.fornecedorId === novo && p.id !== texto(participanteId))) {
     return { ok: false, reason: "Este fornecedor já participa da cotação." };
   }
-  if (participante.fornecedorId) {
-    const temPreco = itensDaCotacao(quote).some(item => precoDaProposta(quote, participante, item.id) > 0);
-    const temMarca = Object.keys(quote?.indisponiveis?.[participante.id] || {}).length > 0;
-    const bloqueio = bloqueioRemocao(quote, participanteId) || (temPreco || temMarca ? "A coluna já tem preços ou marcas deste fornecedor." : "");
-    if (bloqueio) return { ok: false, reason: `${bloqueio} Para cotar com outro fornecedor, use Adicionar fornecedor.` };
-  }
+  const salvo = acharParticipante(gravada, participanteId);
+  const bloqueio = bloqueioTroca(quote, participanteId)
+    || (novo !== texto(salvo?.fornecedorId) ? bloqueioTroca(gravada, participanteId) : "");
+  if (bloqueio) return { ok: false, reason: `${bloqueio} Para cotar com outro fornecedor, use Adicionar fornecedor.` };
   return { ok: true, quote: mapearParticipante(quote, participanteId, p => ({ ...p, fornecedorId: novo })) };
 }
 
@@ -203,6 +223,15 @@ export function marcarIndisponivel(quote, participanteId, itemId, { motivo = "",
   const atual = base.indisponiveis?.[id] || {};
   const entrada = { origem: "compras", ...(normalizarMotivo(motivo) ? { motivo: normalizarMotivo(motivo) } : {}), ...(loteId ? { loteId: texto(loteId) } : {}) };
   return comMarcas(base, id, { ...atual, [itemId]: atual[itemId] && !loteId ? atual[itemId] : entrada });
+}
+
+// Muda só o motivo de uma marca feita por Compras; a declarada pelo fornecedor não é reescrita.
+export function definirMotivoIndisponivel(quote, participanteId, itemId, motivo) {
+  const id = texto(participanteId), marca = quote?.indisponiveis?.[id]?.[itemId];
+  if (!marca || marca.origem === "fornecedor" || !itemEditavel(quote, itemId)) return quote;
+  const { motivo: _anterior, ...resto } = marca;
+  const novo = normalizarMotivo(motivo);
+  return comMarcas(quote, id, { ...quote.indisponiveis[id], [itemId]: novo ? { ...resto, motivo: novo } : resto });
 }
 
 export function desfazerIndisponivel(quote, participanteId, itemId) {
@@ -262,6 +291,10 @@ export function limparSelecaoDoItem(selecao = {}, itemId) {
   delete proxima[itemId];
   return proxima;
 }
+
+// Tira da seleção as células que passaram a indisponíveis.
+export const selecaoSemIndisponiveis = (quote, selecao = {}) => Object.fromEntries(Object.entries(selecao || {})
+  .filter(([itemId, participanteId]) => !estaIndisponivel(quote, participanteId, itemId)));
 
 // "Selecionar itens disponíveis": prepara só as linhas elegíveis e não decididas.
 // Linha já escolhida para outro fornecedor é conflito: fica como está e é informada.

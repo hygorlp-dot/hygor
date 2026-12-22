@@ -7,6 +7,8 @@
 .purchase-document-table{width:100%;border-collapse:collapse;text-align:left}
 .purchase-document-table thead th{padding:var(--arcd-space-2) var(--arcd-space-3);background:var(--arcd-surface-muted);border-bottom:var(--arcd-border-width) solid var(--arcd-border-default);color:var(--arcd-text-secondary);font-size:var(--arcd-type-label);font-weight:var(--arcd-font-weight-semibold);white-space:nowrap}
 .purchase-document-table tbody th,.purchase-document-table td{padding:var(--arcd-space-2) var(--arcd-space-3);border-bottom:var(--arcd-border-width) solid var(--arcd-border-default);vertical-align:middle;color:var(--arcd-text-primary);font-size:var(--arcd-type-label);font-weight:var(--arcd-font-weight-regular);font-variant-numeric:tabular-nums}
+/* Na tabela o tema alinha as células ao topo: o título segue a mesma linha. */
+.purchase-document-table .purchase-document-open{min-height:var(--arcd-space-6)}
 .purchase-document-table tbody tr:last-child>*{border-bottom:0}
 .purchase-document-table tbody tr:hover{background:var(--arcd-surface-muted)}
 .purchase-document-table tbody th{min-width:16rem;max-width:28rem}
@@ -37,4 +39,19 @@
  .purchase-request-items>li>.purchase-request-item-code{grid-column:1/-1}
  .purchase-request-items .arcd-button{grid-column:1/-1;width:100%}
  .purchase-clear-actions .arcd-button{min-height:var(--arcd-touch-target-min)}
+}
+/* CMP-VOBI RF03–RF05: mapa de cotação (criação, edição e consulta). */
+.purchase-quote-form{display:grid;gap:var(--arcd-space-3);min-width:0}
+.purchase-quote-help,.purchase-quote-choice p{color:var(--arcd-text-secondary);font-size:var(--arcd-type-label)}
+.purchase-quote-help{max-width:72ch}
+.purchase-quote-form summary>h3{display:inline;font-size:var(--arcd-type-body);font-weight:var(--arcd-font-weight-semibold)}
+.purchase-quote-item-search>p:not(.sr-only){grid-column:1/-1;color:var(--arcd-text-secondary);font-size:var(--arcd-type-label)}
+.purchase-quote-items{display:grid;gap:var(--arcd-space-3);min-width:0}
+.purchase-quote-item{display:grid;grid-template-columns:minmax(0,1fr) minmax(8rem,12rem) auto;gap:var(--arcd-space-2) var(--arcd-space-3);align-items:end;padding-bottom:var(--arcd-space-3);border-bottom:var(--arcd-border-width) solid var(--arcd-border-default)}
+.purchase-quote-item__notes{grid-column:1/-1;color:var(--arcd-text-secondary);font-size:var(--arcd-type-caption)}
+.purchase-quote-item__notes:empty{display:none}
+.purchase-quote-item-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--arcd-space-2);align-items:end}
+.purchase-quote-choice{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--arcd-space-2)}
+@media(max-width:767px){
+ .purchase-quote-item,.purchase-quote-item-search{grid-template-columns:minmax(0,1fr)}
 }
