@@ -295,10 +295,12 @@ export const applyEquipmentCommand=(data={},command={},now=new Date().toISOStrin
 
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_SAVED){
     const input=payload.rental||{};
+    const {workId:_ignoredWorkId,rentalSiteReferences:_ignoredSiteRefs,...sanitizedInput}=input;
+    const obraId=String(input.obraId||"").trim();
     const id=String(input.id||"");
     const equipment=list(data,"equipamentos").find(item=>String(item.id)===String(input.equipamentoId));
     if(!id||!equipment||equipment.ativo===false)return fail("Selecione um equipamento ativo.");
-    if(!obraExists(data,input.obraId)||!input.obraId)return fail("Selecione uma obra existente.");
+    if(!obraExists(data,obraId)||!obraId)return fail("Selecione uma obra existente.");
     if(!isValidIsoDate(input.inicio)||input.fim&&(!isValidIsoDate(input.fim)||String(input.fim)<String(input.inicio)))return fail("Informe um período válido para a locação.");
     const current=list(data,"locacoesEquip").find(item=>String(item.id)===id);
     const stale=versionError(current,command.expectedVersion,"A locação");
@@ -314,7 +316,7 @@ export const applyEquipmentCommand=(data={},command={},now=new Date().toISOStrin
     if(selectedUnitIds.length&&selectedUnitIds.length!==quantidade)return fail("A quantidade da locação deve corresponder às unidades físicas selecionadas.");
     if(input.equipmentLotId&&!sourceLots.some(lot=>String(lot.id)===String(input.equipmentLotId)))return fail("O lote selecionado não pertence ao equipamento.");
     if(input.equipmentLotId&&quantidade>Number(sourceLots.find(lot=>String(lot.id)===String(input.equipmentLotId))?.quantity||0))return fail("A quantidade solicitada é superior à quantidade do lote.");
-    const candidate={...input,id,quantidade,equipmentUnitIds:selectedUnitIds,
+    const candidate={...sanitizedInput,id,obraId,quantidade,equipmentUnitIds:selectedUnitIds,
       equipmentUnitId:selectedUnitIds.length===1?selectedUnitIds[0]:"",equipmentLotId:String(input.equipmentLotId||""),
       inicio:String(input.inicio),fim:String(input.fim||"")};
     const availability=rentalAvailability({data,equipment,rental:candidate,exceptRentalId:current?.id});
@@ -335,8 +337,13 @@ export const applyEquipmentCommand=(data={},command={},now=new Date().toISOStrin
     const discountValidation=validateRentalDiscounts(discountCandidate,equipment,contractDays);
     if(!discountValidation.ok)return fail(discountValidation.reason);
     const snapshot=current?.commercialSnapshot||commercialSnapshot(candidate,equipment,command,now);
+    const existingSiteRef=current?.rentalSiteReferences;
+    const existingSiteId=String(existingSiteRef?.workId||existingSiteRef?.obraId||"").trim();
+    const keepSiteRefs=Boolean(existingSiteRef&&existingSiteId&&obraId===rentalWorkId(current)&&obraId===existingSiteId);
     const record={
       ...(current||{}),...candidate,
+      obraId,
+      ...(keepSiteRefs?{rentalSiteReferences:existingSiteRef}:{}),
       tarifas:rates(input.tarifas),tarifasCusto:rates(input.tarifasCusto),
       valorDiaria:Math.max(0,numeric(input.valorDiaria)),custoDiaria:Math.max(0,numeric(input.custoDiaria)),
       descontoPct:snapshot.descontoPct,descontoValor:snapshot.descontoValor,
@@ -345,6 +352,8 @@ export const applyEquipmentCommand=(data={},command={},now=new Date().toISOStrin
       status:input.fim?"encerrada":"ativa",version:versionOf(current)+1,updatedAt:now,
       ...(!current?{createdAt:now,createdById:command.actorId||""}:{}),
     };
+    delete record.workId;
+    if(!keepSiteRefs)delete record.rentalSiteReferences;
     record.operationalHistory=audit(current,command,now,current?"EQUIPMENT_RENTAL_UPDATED":"EQUIPMENT_RENTAL_CREATED");
     let next=current?replace(data,"locacoesEquip",id,record):{...data,locacoesEquip:[...list(data,"locacoesEquip"),record]};
     next=upsertUnavailability(next,{

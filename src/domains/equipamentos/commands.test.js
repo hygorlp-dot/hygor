@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyOperationalCommand, OPERATIONAL_COMMAND } from "../sync/operational-commands.js";
 import { equipmentCommandObraId } from "./commands.js";
+import { rentalWorkId } from "./rental-invoices.js";
 import { buildEquipmentRegistry } from "./registry.js";
 import { rentalAvailability } from "./availability.js";
 
@@ -722,5 +723,52 @@ describe("comandos transacionais de equipamentos",()=>{
     expect(equipmentCommandObraId(initial,save({id:"loc-b",obraId:"obra-a"}))).toBe("obra-b");
     expect(equipmentCommandObraId(initial,save({id:"loc-cli",obraId:"obra-a"}))).toBe(site);
     expect(equipmentCommandObraId(initial,save({id:"loc-nova",obraId:"obra-a"}))).toBe("obra-a");
+  });
+
+  it("descarta workId e rentalSiteReferences forjados no payload e limpa workId/referência antiga ao trocar obra",()=>{
+    const site="rental-site:arcd:rx7uzocuy5dj";
+    const initial={
+      ...base(),
+      obras:[{id:"obra-a",name:"Obra A"},{id:"obra-b",name:"Obra B"}],
+      equipamentos:[equipment({version:1})],
+      locacoesEquip:[
+        {id:"loc-a",equipamentoId:"eq-1",obraId:"obra-a",workId:"obra-a",inicio:"2026-08-01",fim:"2026-08-02",quantidade:1,version:1,status:"encerrada"},
+        {id:"loc-cli",equipamentoId:"eq-1",obraId:"",rentalSiteReferences:{obraId:site},inicio:"2026-08-03",fim:"2026-08-04",quantidade:1,version:1,status:"encerrada"},
+      ],
+    };
+    const save=(rental,key,expectedVersion)=>command(OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_SAVED,key,{rental},expectedVersion);
+
+    // Payload com obraId da própria obra, mas workId e rentalSiteReferences apontando para obra-b.
+    const spoofed=applyOperationalCommand(initial,save({
+      id:"loc-a",equipamentoId:"eq-1",obraId:"obra-a",workId:"obra-b",rentalSiteReferences:{obraId:"obra-b"},
+      inicio:"2026-08-01",fim:"2026-08-02",quantidade:1,
+    },"spoof-workid-0001",1));
+    expect(spoofed.ok).toBe(true);
+    const savedSpoofed=spoofed.data.locacoesEquip.find(item=>item.id==="loc-a");
+    expect(savedSpoofed.workId).toBeUndefined();
+    expect(savedSpoofed.rentalSiteReferences).toBeUndefined();
+    expect(rentalWorkId(savedSpoofed)).toBe("obra-a");
+
+    // Admin transferindo loc-a de obra-a (com workId: "obra-a") para obra-b não mantém workId divergente.
+    const moved=applyOperationalCommand(initial,save({
+      id:"loc-a",equipamentoId:"eq-1",obraId:"obra-b",
+      inicio:"2026-08-01",fim:"2026-08-02",quantidade:1,
+    },"admin-move-0001",1));
+    expect(moved.ok).toBe(true);
+    const savedMoved=moved.data.locacoesEquip.find(item=>item.id==="loc-a");
+    expect(savedMoved.obraId).toBe("obra-b");
+    expect(savedMoved.workId).toBeUndefined();
+    expect(rentalWorkId(savedMoved)).toBe("obra-b");
+
+    // Admin transferindo loc-cli de obra de cliente para obra-b descarta rentalSiteReferences antigo.
+    const movedClient=applyOperationalCommand(initial,save({
+      id:"loc-cli",equipamentoId:"eq-1",obraId:"obra-b",
+      inicio:"2026-08-03",fim:"2026-08-04",quantidade:1,
+    },"admin-move-cli-0001",1));
+    expect(movedClient.ok).toBe(true);
+    const savedMovedClient=movedClient.data.locacoesEquip.find(item=>item.id==="loc-cli");
+    expect(savedMovedClient.obraId).toBe("obra-b");
+    expect(savedMovedClient.rentalSiteReferences).toBeUndefined();
+    expect(rentalWorkId(savedMovedClient)).toBe("obra-b");
   });
 });
