@@ -347,6 +347,25 @@ describe("compra do saldo de uma cotação já decidida em parte", () => {
     expect(saldo.data.cotacoes[0].propostas[0].custoFinal.desconto).toBe(13);
   });
 
+  it("preço novo do mesmo fornecedor não repete desconto, impostos nem despesas já levados", () => {
+    const so = tres({ desconto: 5, impostos: 4, despesas: 3 });
+    so.propostas[0].precos = { a: 8 };
+    const levarSaldo = primeiro => {
+      const aberta = primeiro.cotacoes[0];
+      const comPrecos = salvarOk(primeiro, { ...aberta, propostas: aberta.propostas.map(p => (p.id === "pr-1" ? { ...p, precos: { a: 8, b: 20, c: 30 } } : p)) });
+      return decidir(comPrecos.data, { b: "pr-1", c: "pr-1" }, pedido("pc-2", "f-1")).data.pedidos.find(p => p.id === "pc-2");
+    };
+    const primeiro = decidir(salvarOk(base(), so).data, { a: "pr-1" }, pedido("pc-1", "f-1")).data;
+    expect(total(primeiro.pedidos[0])).toBe(2500); // 16 + 7 - 5 + 4 + 3
+    const saldo = levarSaldo(primeiro);
+    expect(saldo.custoFinal).toEqual({ frete: 7, desconto: 0, impostos: 0, despesas: 0 });
+    expect(total(saldo)).toBe(11700);
+    // Decisão gravada antes desta versão não tem a parcela.
+    const antiga = structuredClone(primeiro);
+    delete antiga.cotacoes[0].decisoes.a.custoFinal;
+    expect(levarSaldo(antiga).custoFinal.desconto).toBe(0);
+  });
+
   it("a prévia usa os centavos do pedido, sem e com adicionais", () => {
     const quebrada = cotacao([p1({ precos: { a: 1.005, b: 3.333 } }), p2({ precos: { a: 1.111, b: 9 } })]);
     quebrada.itens = quebrada.itens.map(item => ({ ...item, qtd: 1.337 }));
@@ -358,6 +377,30 @@ describe("compra do saldo de uma cotação já decidida em parte", () => {
     }
   });
 
+  it("sugere comprar tudo de um fornecedor quando sai mais barato que dividir", () => {
+    // pr-1 vence só "a", mas inteira custa 2×10 + 30 + 5 = 55; pr-2 inteira custa 2×40 + 20 = 100.
+    const quote = cotacao([p1({ precos: { a: 10, b: 30 }, custoFinal: { ...ZERO, frete: 5 } }), p2({ precos: { a: 40, b: 20 }, custoFinal: ZERO })]);
+    expect(sugestaoDeEscolhas(quote)).toEqual({ a: "pr-1", b: "pr-1" });
+    expect(avaliarEscolhasCotacao(quote, sugestaoDeEscolhas(quote)).total).toBe(55);
+    expect(resumoDaCotacao(quote, id => id).join(" ")).toMatch(/Comprar tudo de f-1 custa .* e é a sugestão para esta cotação/);
+  });
+
+  it("compara a compra inteira mesmo quando um item fica sem fornecedor na combinação", () => {
+    // Sem dividir pr-1 (a, c) nem pr-3 (a, b), sobra pr-2 (a, b) por 180 e "c" sem oferta; pr-3 leva a e b por 65.
+    const quote = tres();
+    quote.propostas = [
+      p1({ precos: { a: 1, c: 9 }, custoFinal: { ...ZERO, frete: 100 } }),
+      p2({ precos: { a: 40, b: 10 }, custoFinal: ZERO }),
+      { ...p2(), id: "pr-3", fornecedorId: "f-3", precos: { a: 10, b: 20 }, custoFinal: { ...ZERO, frete: 5 } },
+    ];
+    const sugestao = sugestaoDeEscolhas(quote), avaliacao = avaliarEscolhasCotacao(quote, sugestao);
+    expect(avaliacao.erro).toBeUndefined();
+    for (const { id } of quote.propostas) {
+      const inteira = avaliarEscolhasCotacao(quote, Object.fromEntries(Object.keys(sugestao).map(item => [item, id])));
+      if (!inteira.erro) expect(avaliacao.total).toBeLessThanOrEqual(inteira.total);
+    }
+  });
+
   it("o resumo só anuncia divisão que a decisão aceita", () => {
     // pr-1 vence só o item "a", mas o frete dela não se divide: a sugestão é tudo de pr-2.
     const quote = cotacao([p1({ precos: { a: 1, b: 90 }, custoFinal: { ...ZERO, frete: 1 } }), p2({ custoFinal: ZERO })]);
@@ -365,14 +408,15 @@ describe("compra do saldo de uma cotação já decidida em parte", () => {
     const sugerido = avaliarEscolhasCotacao(quote, sugestaoDeEscolhas(quote));
     expect(sugerido.erro).toBeUndefined();
     expect(frases).not.toMatch(/Dividir/);
-    expect(frases).toMatch(/Comprar tudo de f-2 .* a sugestão por item não reduz esse valor/);
+    expect(frases).toMatch(/Comprar tudo de f-2 custa .* e é a sugestão para esta cotação/);
   });
 
   it("a sugestão nunca divide uma proposta com frete, na primeira decisão nem no saldo", () => {
     const divide = tres();
     divide.propostas[1].precos.c = 30;
     const parcial = decidir(salvarOk(base(), divide).data, { a: "pr-2" }, pedido("pc-1", "f-2")).data.cotacoes[0];
-    expect(sugestaoDeEscolhas(parcial)).toEqual({ b: "pr-2", c: "pr-2" });
+    // Tudo de pr-1: 20 + 90 + 7 = 117; tudo de pr-2: 140. Dividir (b de pr-1, c de pr-2) não vale.
+    expect(sugestaoDeEscolhas(parcial)).toEqual({ b: "pr-1", c: "pr-1" });
     const inicial = { ...cotacao([p1({ precos: { a: 1, b: 90 }, custoFinal: { ...ZERO, frete: 1 } }), p2({ custoFinal: ZERO })]) };
     expect(sugestaoDeEscolhas(inicial)).toEqual({ a: "pr-2", b: "pr-2" });
     expect(avaliarEscolhasCotacao(inicial, sugestaoDeEscolhas(inicial)).erro).toBeUndefined();

@@ -195,7 +195,6 @@ canvas {
 .login-tech-shell {
   /* O vídeo ocupa toda a tela: a caixa de acesso é a única interface sobre a
      imagem, sem painel lateral cinza. */
-  --login-media-end: 100%;
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -2785,8 +2784,6 @@ canvas {
 
 /* Central de obras: controle operacional claro. */
 .works-hub{
-  --works-paper:var(--arcd-surface-card);
-  --works-surface:var(--arcd-surface-subtle);
   --works-line:var(--arcd-border-default);
   --works-ink:var(--arcd-text-primary);
   --works-muted:var(--arcd-text-muted);
@@ -2869,12 +2866,7 @@ canvas {
 
 /* Compras: uma fila operacional, não um mural de indicadores. */
 .compras-view{
-  --supply-paper:var(--arcd-surface-card);
-  --supply-concrete:var(--arcd-surface-muted);
-  --supply-line:var(--arcd-border-default);
   --supply-ink:var(--arcd-text-primary);
-  --supply-muted:var(--arcd-text-muted);
-  --supply-brass:var(--arcd-warning-text);
   max-width:1540px;
   margin:0 auto;
   padding:var(--arcd-space-1) 0 var(--arcd-space-6);
@@ -3027,10 +3019,8 @@ canvas {
 /* DRE Empresa — mesa de controladoria: o menu separa decisão, demonstração,
    contratos e lançamentos; dourado identifica ação, cores semânticas risco. */
 .dre-company{
-  --ledger-paper:var(--arcd-surface-card);
   --ledger-concrete:var(--arcd-surface-muted);
   --ledger-line:var(--arcd-border-default);
-  --ledger-ink:var(--arcd-text-primary);
   width:min(100%,1540px);
   margin-inline:auto;
   padding-bottom:var(--arcd-space-6);
