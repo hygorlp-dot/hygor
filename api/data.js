@@ -50,6 +50,7 @@ import { mesmoCarimboExato } from "../server/row-version.js";
 import { anexarCronometro, criarCronometro } from "../server/server-timing.js";
 import { criarValidadorDeToken } from "../server/token-auth.js";
 import { createCompanyWorkspaceLoader } from "../server/load-company-workspace.js";
+import { createCompanySwitchCheck } from "../server/company-switch.js";
 import { compactProfiles, decodeAppData, encodeAppData } from "../server/data-codec.js";
 import { normalizeArchivedCosts, summarizeArchivedCosts } from "../server/archived-costs.js";
 import { createArchivedLaborReader } from "../server/financial-archived-costs-reader.js";
@@ -301,6 +302,9 @@ const { lerNucleo, completarLinha, lerLinha } = createCompanyDataReader({
 const { salvarIndicePerfis, lerIndicePerfis, indicePerfisMudou, atualizarIndicePerfisSeguro } =
   createCompanyProfileIndex(db);
 const loadCompanyWorkspace = createCompanyWorkspaceLoader({ anexarCustosArquivados, lerIndicePerfis, atualizarIndicePerfisSeguro });
+const canSwitchCompany = createCompanySwitchCheck({ db, lerIndicePerfis });
+// O administrador já troca pelo perfil; a consulta extra vale só para os demais.
+const comTrocaDeEmpresa=async(usuario,identity)=>usuario.role!=="admin"&&await canSwitchCompany(identity)?{...usuario,canSwitchCompany:true}:usuario;
 
 // DATA-001: a RPC atualiza o blob e insere o evento append-only na mesma
 // transação PostgreSQL. `before`/`after` recebem somente as seções alteradas,
@@ -1163,7 +1167,7 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
         const completo=await anexarCustosArquivados(payload);
         const remembered=req.body?.rememberMe===true&&writeRememberedLogin(res,rememberedLoginKey,auth.session.refresh_token);
         if(req.body?.rememberMe===false)clearRememberedLogin(res);
-        return res.status(200).json({data:projectDataForUser(completo,member),updatedAt,usuario:publicUser(member),accessToken:auth.session.access_token,
+        return res.status(200).json({data:projectDataForUser(completo,member),updatedAt,usuario:await comTrocaDeEmpresa(publicUser(member),identity),accessToken:auth.session.access_token,
           ...(remembered?{remembered:true}:{refreshToken:auth.session.refresh_token})});
       }
     }
@@ -1284,7 +1288,8 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
     }
     cronometro.marcar("auth");
     const pinAuth=usaPin?conferirPin(nucleo.payload,pinUserId,pin):{usuario:null,upgradeHash:""};
-    const authenticatedUser = (!tokenAuth.error&&tokenAuth.data?.user?encontrarUsuarioAuth(nucleo.payload,tokenAuth.data.user):null) || pinAuth.usuario;
+    const tokenUser=!tokenAuth.error&&tokenAuth.data?.user?encontrarUsuarioAuth(nucleo.payload,tokenAuth.data.user):null;
+    const authenticatedUser = tokenUser || pinAuth.usuario;
 
     if (!authenticatedUser) {
       if(usaPin){
@@ -2373,7 +2378,8 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
       const workspace = await loadCompanyWorkspace({ data: atual, updatedAt, user: usuario });
       // F2: só observa; com a chave desligada não lê nada e não muda o retorno.
       await conferirLeituraPedidos({ companyId: currentCompany(), data: atual });
-      return res.status(200).json(workspace);
+      // Só sessão por e-mail: o PIN não prova que é a mesma conta na outra empresa.
+      return res.status(200).json({...workspace,usuario:await comTrocaDeEmpresa(workspace.usuario,tokenUser&&tokenAuth.data.user)});
     }
 
     if(action==="persistence-health"){
