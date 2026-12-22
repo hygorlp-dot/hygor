@@ -84,22 +84,18 @@
   .purchase-queue-intro .purchase-scope { display: none; }
   .arcd-main[data-workspace] .purchase-queue-intro p { margin: var(--arcd-space-1) 0 0; font-size: var(--arcd-type-label); line-height: 1.5; }
   .purchase-queue-intro > svg { display: none; }
-  .arcd-main[data-workspace] .purchase-queue-filters { grid-template-columns: minmax(12rem, 1.2fr) minmax(0, 2fr); padding: var(--arcd-space-3) var(--arcd-space-4); gap: var(--arcd-space-3); }
   .arcd-main[data-workspace] .purchase-queue-table :is(td, th) { padding: var(--arcd-space-3) var(--arcd-space-4); }
   .arcd-main[data-workspace] .purchase-queue-table td { font-size: var(--arcd-type-table); }
   .arcd-main[data-workspace] .purchase-queue-table th { text-transform: none; letter-spacing: normal; }
   .arcd-main[data-workspace] .purchase-empty { padding: var(--arcd-space-8) var(--arcd-space-4); gap: var(--arcd-space-2); }
 
   .arcd-main[data-workspace] .finance-today { padding: var(--arcd-space-1) 0 0; gap: var(--arcd-space-3); }
-  .finance-today__heading { display: flex; align-items: baseline; gap: var(--arcd-space-2) var(--arcd-space-4); flex-wrap: wrap; }
-  .finance-today__heading p { margin: 0; }
   .finance-today__mobile, .finance-today__total { display: none; }
   .arcd-main[data-workspace] .finance-today__row { display: grid; grid-template-columns: minmax(0, 1fr) 7rem auto auto; gap: var(--arcd-space-4); padding: var(--arcd-space-3) var(--arcd-space-4); margin: 0; }
   .finance-today__row:last-child { border-bottom: 0; }
   .finance-today__row > time { font-size: var(--arcd-type-label); color: var(--arcd-text-secondary); }
   .finance-today__empty { padding: var(--arcd-space-6); border: var(--arcd-border-width) solid var(--arcd-border-default); border-radius: var(--arcd-radius-lg); background: var(--arcd-surface-card); }
   .finance-today__empty p { margin: var(--arcd-space-1) 0 0; }
-  .arcd-main[data-workspace] .financial-secondary-metrics > div { padding: var(--arcd-space-3) var(--arcd-space-4); }
 
   .dashboard-context { display: flex; flex-wrap: wrap; gap: var(--arcd-space-1) var(--arcd-space-4); margin-top: var(--arcd-space-1); color: var(--arcd-text-secondary); font-size: var(--arcd-type-caption); }
   /* Quatro indicadores de decisão à vista; os demais abrem em "Mais indicadores", em qualquer largura. */
@@ -124,7 +120,6 @@
   @media (max-width: 1199px) {
     .dashboard-work-grid { grid-template-columns: minmax(0, 1fr); }
     .dashboard-work-grid__aside { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-    .arcd-main[data-workspace] .purchase-queue-filters { grid-template-columns: minmax(0, 1fr); }
     .workspace-header .arcd-page-header__actions { flex: 1 1 25rem; justify-content: flex-end; }
   }
 
@@ -147,7 +142,6 @@
     .workspace-filters > .workspace-filters__toggle.mrc-button { display: inline-flex; align-self: end; }
     .workspace-filters__fields { display: none; grid-column: 1/-1; grid-template-columns: minmax(0, 1fr); }
     .workspace-filters[data-expanded="true"] .workspace-filters__fields { display: grid; }
-    .arcd-main[data-workspace] .purchase-queue-filters { grid-template-columns: minmax(0, 1fr) auto; padding: var(--arcd-space-3); }
     .arcd-main[data-workspace] .purchase-queue-table td { padding: var(--arcd-space-1) 0; }
     .arcd-main[data-workspace] .purchase-queue-table td::before { text-transform: none; letter-spacing: normal; }
     .finance-today__mobile { display: block; }
