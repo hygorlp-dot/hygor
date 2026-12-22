@@ -198,7 +198,7 @@ describe("cotação salva", () => {
   it("um só fornecedor com oferta gera um pedido com os 31 itens e avisa a falta de concorrência", async () => {
     await abrirTela(comCotacao(cotacaoSc0002({ ofertantes: [0] })));
     const mapa = await abrirMapa();
-    await clicar(botao("Usar o menor preço de cada item", mapa));
+    await clicar(botao("Usar a sugestão", mapa));
     await clicar(botao(`Revisar decisão de ${TOTAL_ITENS} itens`, mapa));
     const decisao = dialogo("Decisão do mapa de cotação");
     expect(texto(decisao)).toMatch(/uma proposta|única proposta/);
@@ -212,7 +212,7 @@ describe("cotação salva", () => {
     const todosItens = Array.from({ length: TOTAL_ITENS }, (_, j) => j);
     await abrirTela(comCotacao(cotacaoSc0002({ ofertantes: [], indisponiveis: marcarIndisponiveis([0, 1, 2, 3, 4], todosItens) })));
     const mapa = await abrirMapa();
-    await clicar(botao("Usar o menor preço de cada item", mapa));
+    await clicar(botao("Usar a sugestão", mapa));
     expect(botao("Revisar decisão", mapa).disabled).toBe(true);
     expect(estado.pedidos).toEqual([]);
     expect(estado.cotacoes[0].status).toBe("aberta");

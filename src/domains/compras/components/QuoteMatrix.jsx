@@ -333,7 +333,7 @@ export default function QuoteMatrix({
             </td>)}</tr>}
           </>}
           <tr>
-            <th scope="row" className="quote-matrix__item">Custo final</th>
+            <th scope="row" className="quote-matrix__item">Custo final da proposta</th>
             {participantes.map(p => {
               const r = custos.get(p.id);
               if (semOferta(p)) return <td key={p.id}><NaoSeAplica /></td>;

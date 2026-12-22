@@ -2564,7 +2564,7 @@ for(const [width,theme] of TEMAS_E_LARGURAS){
   await expect(linhaDoItem(consulta,ULTIMO_MATERIAL).getByText("Indisponível",{exact:true})).toHaveCount(TOTAL_FORNECEDORES);
   await expect(linhaDoItem(consulta,ULTIMO_MATERIAL)).toContainText("Fora de linha");
   await expect(consulta.getByRole("list",{name:"Resumo das propostas"})).toContainText("30 de 31 itens com oferta");
-  await consulta.getByRole("button",{name:"Usar o menor preço de cada item",exact:true}).click();
+  await consulta.getByRole("button",{name:"Usar a sugestão",exact:true}).click();
   await consulta.getByRole("button",{name:"Revisar decisão de 30 itens",exact:true}).click();
   const decisao=decisaoDoMapa(page);
   await expect(decisao.getByText("Sem oferta disponível. O item continua pendente na cotação.")).toHaveCount(1);
@@ -2591,7 +2591,7 @@ for(const [width,theme] of TEMAS_E_LARGURAS){
   await form.getByRole("spinbutton",{name:`Unitário (R$) · ${ULTIMO_MATERIAL} · ${NOMES_FORNECEDORES[0]}`,exact:true}).fill("10");
   await salvarMapa(page,form);
   consulta=await abrirCotacaoSalva(page,COTACAO_ID);
-  await consulta.getByRole("button",{name:"Usar o menor preço de cada item",exact:true}).click();
+  await consulta.getByRole("button",{name:"Usar a sugestão",exact:true}).click();
   await consulta.getByRole("button",{name:"Revisar decisão de 1 item",exact:true}).click();
   await decisao.getByRole("button",{name:"Gerar pedidos",exact:true}).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -2688,7 +2688,7 @@ test("SC-0002 pela tela: 31 itens × 5 fornecedores geram 5 pedidos e R$ 620,00,
   const [{id}]=app.state().cotacoes;
   await voltarALista(page);await navigate(page,"Cotar");
   const consulta=await abrirCotacaoSalva(page,id);
-  await consulta.getByRole("button",{name:"Usar o menor preço de cada item",exact:true}).click();
+  await consulta.getByRole("button",{name:"Usar a sugestão",exact:true}).click();
   await consulta.getByRole("button",{name:"Revisar decisão de 31 itens",exact:true}).click();
   await expect(decisaoDoMapa(page).getByRole("region",{name:"Resumo dos pedidos"})).toContainText(/5 pedidos · R\$\s*620,00$|5 pedidos · R\$\s*620,00(?! ·)/);
   await decisaoDoMapa(page).getByRole("button",{name:"Gerar pedidos",exact:true}).dblclick();

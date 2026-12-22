@@ -840,7 +840,7 @@ function ModalConsultaCotacao({cotacao,codigo,selecao,onSelecao,podeDecidir,onDe
       {podeDecidir&&<div className="purchase-quote-choice">
         <p>{escolhidos?"Nada é gravado até você gerar os pedidos na próxima etapa.":"Escolha o fornecedor de cada item para revisar a decisão. Itens sem escolha ficam pendentes."}</p>
         <span className="purchase-clear-actions">
-          <Button variant="secondary" size="sm" onClick={()=>onSelecao(sugestaoDeEscolhas(cotacao))}>Usar o menor preço de cada item</Button>
+          <Button variant="secondary" size="sm" onClick={()=>onSelecao(sugestaoDeEscolhas(cotacao))}>Usar a sugestão</Button>
           {escolhidos>0&&<Button variant="ghost" size="sm" onClick={()=>onSelecao({})}>Limpar escolhas</Button>}
         </span>
       </div>}

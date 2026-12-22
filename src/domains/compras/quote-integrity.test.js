@@ -366,6 +366,20 @@ describe("compra do saldo de uma cotação já decidida em parte", () => {
     expect(levarSaldo(antiga).custoFinal.desconto).toBe(0);
   });
 
+  it("cancelar o primeiro pedido e decidir de novo devolve o mesmo valor", () => {
+    const so = tres({ desconto: 5, impostos: 4, despesas: 3 });
+    so.propostas[0].precos = { a: 8 };
+    const primeiro = decidir(salvarOk(base(), so).data, { a: "pr-1" }, pedido("pc-1", "f-1")).data;
+    const aberta = primeiro.cotacoes[0];
+    const comPrecos = salvarOk(primeiro, { ...aberta, propostas: aberta.propostas.map(p => (p.id === "pr-1" ? { ...p, precos: { a: 8, b: 20, c: 30 } } : p)) }).data;
+    const saldo = decidir(comPrecos, { b: "pr-1", c: "pr-1" }, pedido("pc-2", "f-1")).data;
+    const quote = structuredClone(saldo.cotacoes[0]);
+    delete quote.decisoes.a;
+    const refeita = avaliarEscolhasCotacao(quote, { a: "pr-1" });
+    expect(refeita.total).toBe(25);
+    expect(refeita.grupos[0].custoFinal).toEqual({ frete: 7, desconto: 5, impostos: 4, despesas: 3 });
+  });
+
   it("a prévia usa os centavos do pedido, sem e com adicionais", () => {
     const quebrada = cotacao([p1({ precos: { a: 1.005, b: 3.333 } }), p2({ precos: { a: 1.111, b: 9 } })]);
     quebrada.itens = quebrada.itens.map(item => ({ ...item, qtd: 1.337 }));
@@ -382,7 +396,7 @@ describe("compra do saldo de uma cotação já decidida em parte", () => {
     const quote = cotacao([p1({ precos: { a: 10, b: 30 }, custoFinal: { ...ZERO, frete: 5 } }), p2({ precos: { a: 40, b: 20 }, custoFinal: ZERO })]);
     expect(sugestaoDeEscolhas(quote)).toEqual({ a: "pr-1", b: "pr-1" });
     expect(avaliarEscolhasCotacao(quote, sugestaoDeEscolhas(quote)).total).toBe(55);
-    expect(resumoDaCotacao(quote, id => id).join(" ")).toMatch(/Comprar tudo de f-1 custa .* e é a sugestão para esta cotação/);
+    expect(resumoDaCotacao(quote, id => id).join(" ")).toMatch(/Comprar tudo de f-1 custa R\$\s[\d.,]+\d\./);
   });
 
   it("compara a compra inteira mesmo quando um item fica sem fornecedor na combinação", () => {
@@ -408,7 +422,7 @@ describe("compra do saldo de uma cotação já decidida em parte", () => {
     const sugerido = avaliarEscolhasCotacao(quote, sugestaoDeEscolhas(quote));
     expect(sugerido.erro).toBeUndefined();
     expect(frases).not.toMatch(/Dividir/);
-    expect(frases).toMatch(/Comprar tudo de f-2 custa .* e é a sugestão para esta cotação/);
+    expect(frases).toMatch(/Comprar tudo de f-2 custa R\$\s[\d.,]+\d\./);
   });
 
   it("a sugestão nunca divide uma proposta com frete, na primeira decisão nem no saldo", () => {
