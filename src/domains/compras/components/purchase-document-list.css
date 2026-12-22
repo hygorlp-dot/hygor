@@ -1,0 +1,58 @@
+/* CMP-VOBI RF02: listas de SC e PC com uma linha por documento. */
+.purchase-document-list{display:flex;flex-direction:column;gap:var(--arcd-space-3);min-width:0}
+.purchase-document-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--arcd-space-3);align-items:end}
+.purchase-document-toolbar>.arcd-field{min-width:0}
+.purchase-document-empty{border:var(--arcd-border-width) dashed var(--arcd-border-default);border-radius:var(--arcd-radius-lg);background:var(--arcd-surface-card);padding:var(--arcd-space-8) var(--arcd-space-5)}
+.purchase-document-list>.purchase-table-scroll{border:var(--arcd-border-width) solid var(--arcd-border-default);border-radius:var(--arcd-radius-lg);background:var(--arcd-surface-card)}
+.purchase-document-table{width:100%;border-collapse:collapse;text-align:left}
+.purchase-document-table thead th{padding:var(--arcd-space-2) var(--arcd-space-3);background:var(--arcd-surface-muted);border-bottom:var(--arcd-border-width) solid var(--arcd-border-default);color:var(--arcd-text-secondary);font-size:var(--arcd-type-label);font-weight:var(--arcd-font-weight-semibold);white-space:nowrap}
+.purchase-document-table tbody th,.purchase-document-table td{padding:var(--arcd-space-2) var(--arcd-space-3);border-bottom:var(--arcd-border-width) solid var(--arcd-border-default);vertical-align:middle;color:var(--arcd-text-primary);font-size:var(--arcd-type-label);font-weight:var(--arcd-font-weight-regular);font-variant-numeric:tabular-nums}
+/* Na tabela o tema alinha as células ao topo: o título segue a mesma linha. */
+.purchase-document-table .purchase-document-open{min-height:var(--arcd-space-6)}
+.purchase-document-table tbody tr:last-child>*{border-bottom:0}
+.purchase-document-table tbody tr:hover{background:var(--arcd-surface-muted)}
+.purchase-document-table tbody th{min-width:16rem;max-width:28rem}
+.purchase-document-table td small{display:block;color:var(--arcd-text-secondary);font-size:var(--arcd-type-caption)}
+.purchase-document-more{width:1%;text-align:right;white-space:nowrap}
+.purchase-document-open{display:block;width:100%;min-height:var(--arcd-touch-target-min);text-align:left;color:var(--arcd-text-primary);overflow-wrap:anywhere}
+.purchase-document-open strong{font-weight:var(--arcd-font-weight-semibold)}
+.purchase-document-open span{color:var(--arcd-text-secondary)}
+.purchase-document-open .purchase-document-hint{display:inline-flex;align-items:center;gap:var(--arcd-space-1);margin-inline-start:var(--arcd-space-2);color:var(--arcd-action-primary);font-size:var(--arcd-type-caption);white-space:nowrap}
+.purchase-document-cards{display:grid;gap:var(--arcd-space-2);margin:0;padding:0;list-style:none}
+.purchase-document-cards>li{display:grid;gap:var(--arcd-space-1);padding:var(--arcd-space-2) var(--arcd-space-3);border:var(--arcd-border-width) solid var(--arcd-border-default);border-radius:var(--arcd-radius-control);background:var(--arcd-surface-card)}
+.purchase-document-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--arcd-space-2)}
+.purchase-document-card-head>.purchase-document-open{flex:1 1 auto;min-width:0}
+.purchase-document-meta{display:flex;flex-wrap:wrap;gap:var(--arcd-space-1) var(--arcd-space-3);color:var(--arcd-text-secondary);font-size:var(--arcd-type-caption)}
+.purchase-document-detail{display:grid;gap:var(--arcd-space-4);min-width:0}
+.purchase-document-detail>article,.purchase-document-detail>.purchase-request-detail{display:grid;gap:var(--arcd-space-3);min-width:0}
+.purchase-request-items{display:grid;gap:var(--arcd-space-1);margin:0;padding:0;list-style:none}
+.purchase-request-items>li{display:grid;grid-template-columns:minmax(5rem,auto) minmax(0,1fr) auto auto;gap:var(--arcd-space-2);align-items:center;padding:var(--arcd-space-1) 0;border-bottom:var(--arcd-border-width) solid var(--arcd-border-default);font-size:var(--arcd-type-label)}
+.purchase-request-items>li:last-child{border-bottom:0}
+.purchase-request-items b{font-weight:var(--arcd-font-weight-semibold)}
+.purchase-request-items small{display:block;color:var(--arcd-text-secondary);font-size:var(--arcd-type-caption)}
+.purchase-request-item-code{color:var(--arcd-text-secondary)}
+.purchase-request-quote-all{display:flex;flex-wrap:wrap;gap:var(--arcd-space-2)}
+/* Desktop: o detalhe do documento usa um painel amplo para a lista de itens. */
+@media(min-width:768px){.arcd-modal-panel.mrc-record-panel:has(.purchase-document-detail){width:min(100%,64rem)}}
+@media(max-width:767px){
+ .purchase-document-toolbar{grid-template-columns:minmax(0,1fr)}
+ .purchase-request-items>li{grid-template-columns:minmax(0,1fr) auto}
+ .purchase-request-items>li>.purchase-request-item-code{grid-column:1/-1}
+ .purchase-request-items .arcd-button{grid-column:1/-1;width:100%}
+ .purchase-clear-actions .arcd-button{min-height:var(--arcd-touch-target-min)}
+}
+/* CMP-VOBI RF03–RF05: mapa de cotação (criação, edição e consulta). */
+.purchase-quote-form{display:grid;gap:var(--arcd-space-3);min-width:0}
+.purchase-quote-help,.purchase-quote-choice p{color:var(--arcd-text-secondary);font-size:var(--arcd-type-label)}
+.purchase-quote-help{max-width:72ch}
+.purchase-quote-form summary>h3{display:inline;font-size:var(--arcd-type-body);font-weight:var(--arcd-font-weight-semibold)}
+.purchase-quote-item-search>p:not(.sr-only){grid-column:1/-1;color:var(--arcd-text-secondary);font-size:var(--arcd-type-label)}
+.purchase-quote-items{display:grid;gap:var(--arcd-space-3);min-width:0}
+.purchase-quote-item{display:grid;grid-template-columns:minmax(0,1fr) minmax(8rem,12rem) auto;gap:var(--arcd-space-2) var(--arcd-space-3);align-items:end;padding-bottom:var(--arcd-space-3);border-bottom:var(--arcd-border-width) solid var(--arcd-border-default)}
+.purchase-quote-item__notes{grid-column:1/-1;color:var(--arcd-text-secondary);font-size:var(--arcd-type-caption)}
+.purchase-quote-item__notes:empty{display:none}
+.purchase-quote-item-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--arcd-space-2);align-items:end}
+.purchase-quote-choice{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--arcd-space-2)}
+@media(max-width:767px){
+ .purchase-quote-item,.purchase-quote-item-search{grid-template-columns:minmax(0,1fr)}
+}

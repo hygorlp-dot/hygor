@@ -5,6 +5,7 @@ import { proximoNumeroSolicitacao } from "./calculations.js";
 import { iniciarAprovacaoSolicitacao } from "./purchase-approval.js";
 import { validateBudgetRequestOrigin } from "./budget-request-origin.js";
 import {findRepeatedMessageRequest,LOCAL_MESSAGE_MODE,MESSAGE_MAX_TEXT,normalizeMessageSource} from "./message-request.js";
+import { validarTituloDocumento } from "./document-title.js";
 
 export const PURCHASE_REQUEST_COMMAND=Object.freeze({
   PURCHASE_REQUEST_SAVED:"SOLICITACAO_COMPRA_SALVA",
@@ -77,6 +78,11 @@ const saveRequest=(data,command,now)=>{
     const duplicate=findRepeatedMessageRequest(data.solicitacoesCompra,obraId,source.texto,id);
     if(duplicate)return fail(`Este texto já consta na solicitação ${duplicate.numero} desta obra. Abra o registro existente.`);
   }
+  // Título (RF01): ausente mantém o atual; texto vazio explícito é respeitado.
+  // Fica fora de approvalRelevant: renomear não reinicia a aprovação.
+  const title=validarTituloDocumento(raw.titulo);
+  if(title.error)return fail(title.error);
+  const titulo=title.titulo!==undefined?title.titulo:current?.titulo;
   const validation=validatePurchaseRequest(raw);
   if(!validation.valid)return fail("Revise os campos e materiais da solicitação antes de formalizar.");
   if((raw.itens||[]).some(item=>!item?.id||!hasValidUnitConversion(item))){
@@ -115,6 +121,7 @@ const saveRequest=(data,command,now)=>{
     atualizadoPor:actorName,updatedBy:actorName,updatedById:String(command.actorId||""),
     ...(!current?{criadoEm:raw.criadoEm||now,criadoPor:raw.criadoPor||actorName,
       criadoPorId:raw.criadoPorId||String(command.actorId||"")}:{})};
+  if(titulo!==undefined)saved.titulo=titulo;else delete saved.titulo;
   // A aprovação nasce no servidor; `payload.approvalInstance`, que o
   // navegador mandava pronto (e podia mandar "aprovada"), é ignorado.
   const actor={id:String(command.actorId||""),nome:actorName};

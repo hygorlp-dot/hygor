@@ -1,8 +1,8 @@
-import {reviewSupplierResponse} from "./supplier-quote-response.js";
+import {participantesDaCotacao,reviewSupplierResponse} from "./supplier-quote-response.js";
 import {operationalWarning} from './workflow-advisories.js';
 import {mutateQuoteDispatch} from "./quote-dispatch.js";
 import {ORDER_TERM_FIELDS,normalizeOrderTerms,preserveOrderTerms} from "./order-terms.js";
-import { validarCustoFinal } from "./final-cost.js";
+import { custoFinalDaProposta, validarCustoFinal } from "./final-cost.js";
 import { herdarVinculoDaSolicitacao } from "./budget-link.js";
 import { etapasDaObraParaRateio, normalizarRateioEtapas, validarRateioEtapas } from "./stage-split.js";
 import { active, toCents } from "../financeiro/ledger.js";
@@ -12,8 +12,10 @@ import { validarProgramacaoItem } from "./delivery-schedule.js";
 import { proximoNumeroPedido } from "./calculations.js";
 import { instanciaDaSolicitacao, limiteAprovacaoEngenheiro, pedidoDentroDaAlcada } from "./purchase-approval.js";
 import { validarItensDeContrato } from "./supply-contracts.js";
-import { avaliarEscolhasCotacao, cotacaoMultiItens, decisoesDaCotacao, itensDaCotacao } from "./quote-map.js";
+import { avaliarEscolhasCotacao, cotacaoMultiItens, decisoesDaCotacao, itensDaCotacao, precoDaProposta } from "./quote-map.js";
 import { CANAIS_ACEITE_PEDIDO, CANAIS_ENVIO_PEDIDO } from "./order-dispatch.js";
+import { validarTituloDocumento } from "./document-title.js";
+import { indisponiveisDaCotacao } from "./quote-availability.js";
 
 export const PURCHASE_ORDER_COMMAND=Object.freeze({
   PURCHASE_ORDER_SAVED:"PEDIDO_COMPRA_SALVO",
@@ -51,6 +53,12 @@ const activePayments=order=>(order?.pagamentos||[]).filter(active);
 const orderAlive=order=>order&&order.status!=="cancelado"&&order.deletedAt==null&&order.ativo!==false;
 const orderTotalCents=order=>(order?.itens||[])
   .reduce((sum,item)=>sum+toCents(Number(item.qtd||0)*Number(item.precoUnit||0)),0);
+
+// A alçada soma a cotação inteira (decisão do responsável em 22/12/2026): os pedidos vivos
+// que ela já gerou contam, para que decidir por partes não escape do Administrador.
+const quoteOrdersTotal=(data,quoteId,exceptId="")=>quoteId?(data.pedidos||[])
+  .filter(item=>String(item.cotacaoId||"")===String(quoteId)&&String(item.id)!==String(exceptId)&&orderAlive(item))
+  .reduce((sum,item)=>sum+orderTotalCents(item),0)/100:0;
 
 const normalizeNewSupplier=(data,raw)=>{
   if(!raw)return {supplier:null};
@@ -150,6 +158,13 @@ const normalizeOrder=(data,raw,current,{newMaterials=[],siblingQuoteId=""}={})=>
   if(orderAlive(requestOrder)&&!sibling){
     return {error:`Esta solicitação já gerou o pedido ${requestOrder.numero}.`};
   }
+  // Título (RF01): ausente mantém o atual; pedido novo herda o da solicitação.
+  // Texto vazio explícito é respeitado. Fora do histórico de condições.
+  const title=validarTituloDocumento(raw.titulo);
+  if(title.error)return title;
+  const titulo=title.titulo!==undefined?title.titulo
+    :current?current.titulo
+      :typeof request?.titulo==="string"&&request.titulo.trim()?request.titulo.trim():undefined;
   const quoteId=String(raw.cotacaoId||"");
   const quote=quoteId?quoteById(data,quoteId):null;
   if(quoteId&&!quote)return {error:"A cotação relacionada ao pedido não existe."};
@@ -177,6 +192,7 @@ const normalizeOrder=(data,raw,current,{newMaterials=[],siblingQuoteId=""}={})=>
     pagamentos:(current?.pagamentos||[]).map(item=>({...item})),
     documentos:(current?.documentos||raw.documentos||[]).map(item=>({...item})),
   };
+  if(titulo!==undefined)candidate.titulo=titulo;else delete candidate.titulo;
   if(!candidate.numero)return {error:"Informe o número do pedido."};
   // C2.4: item pelo contrato de fornecimento respeita fornecedor, vigência,
   // preço acordado e saldo.
@@ -229,9 +245,11 @@ const saveOrder=(data,command,now,{siblingQuoteId="",proposal=null}={})=>{
   if(terms.error)return fail(terms.error);
   const totalNew=orderTotalCents(normalized.order)/100;
   const raisesTotal=!current||totalNew>orderTotalCents(current)/100+0.005;
-  if(raisesTotal&&!pedidoDentroDaAlcada(withCatalog,{total:totalNew,request:normalized.request,actorRole:command.actorRole})){
+  // Na decisão do mapa, decideQuoteMap já confere a soma; aqui vale para a edição do pedido.
+  const approvalTotal=totalNew+(siblingQuoteId?0:quoteOrdersTotal(withCatalog,normalized.order.cotacaoId,normalized.order.id));
+  if(raisesTotal&&!pedidoDentroDaAlcada(withCatalog,{total:approvalTotal,request:normalized.request,actorRole:command.actorRole})){
     const limite=limiteAprovacaoEngenheiro(withCatalog).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
-    normalized.warnings.push(operationalWarning('APPROVAL_LIMIT_EXCEEDED','compra','Administrador',`Pedido acima da alçada de ${limite}, sem aprovação correspondente.`, 'Solicite a revisão do Administrador. O valor e a pendência permanecem registrados.'));
+    normalized.warnings.push(operationalWarning('APPROVAL_LIMIT_EXCEEDED','compra','Administrador',`${approvalTotal>totalNew?"Pedidos desta cotação somam valor":"Pedido"} acima da alçada de ${limite}, sem aprovação correspondente.`, 'Solicite a revisão do Administrador. O valor e a pendência permanecem registrados.'));
   }
   const saved={
     ...terms.order,
@@ -277,13 +295,24 @@ const saveOrder=(data,command,now,{siblingQuoteId="",proposal=null}={})=>{
 // autoria, e a mesma checagem de conversão de unidade que normalizeItems
 // já aplica aos itens do pedido (createFromQuote copia esses mesmos campos
 // da cotação para o item do pedido - validar aqui só antecipa o erro).
-const normalizeQuote=(data,raw,current,now)=>{
+const normalizeQuote=(data,raw,current,now,actor)=>{
   for(const p of raw.propostas||[]){const terms=normalizeOrderTerms(p);if(terms.error)return terms;}
+  const swapped=participantWithSwappedSupplier(current,raw.propostas||[]);
+  if(swapped){
+    const name=supplierById(data,swapped.fornecedorId)?.nome||"O fornecedor desta coluna";
+    return {error:`${name} já tem preço, marca de indisponível, documento, resposta, envio ou decisão nesta cotação e não pode ser trocado por outro fornecedor. Para cotar com outro, use Adicionar fornecedor.`};
+  }
   const id=String(raw.id||"");
   if(!id)return {error:"Cotação sem identificação única."};
   const obraId=String(raw.obraId||current?.obraId||"");
   if(!projectById(data,obraId))return {error:"Selecione uma obra existente para a cotação."};
-  if(Array.isArray(raw.itens))return normalizeQuoteMap(data,raw,current,now,{id,obraId});
+  if(Array.isArray(raw.itens))return normalizeQuoteMap(data,raw,current,now,{id,obraId,actor});
+  // O formato antigo não guarda marca por item: recusar é melhor que descartar calado.
+  const unavailable=rawUnavailableOf(raw,current);
+  if(unavailable.error)return unavailable;
+  if(Object.values(unavailable.marks).some(entries=>plainObject(entries)?Object.values(entries).some(Boolean):Boolean(entries))){
+    return {error:"Esta cotação está no formato antigo, de um item só, e não guarda a marca de indisponível. Desfaça a marca ou registre a recusa em uma nova cotação."};
+  }
   const materialId=String(raw.materialId||"");
   if(!(data.materiais||[]).some(item=>String(item.id)===materialId)){
     return {error:"Selecione um insumo existente para a cotação."};
@@ -351,11 +380,124 @@ const quoteRequestOf=(data,raw,current,obraId)=>{
   return {requestId,request};
 };
 
+const MOTIVO_INDISPONIVEL_MAX=200;
+const plainObject=value=>Boolean(value)&&typeof value==="object"&&!Array.isArray(value);
+
+// Indisponibilidade (RF04): `cotacao.indisponiveis[participacaoId][itemId]`, fora das
+// propostas. A autoria é sempre do servidor; a mesma marca salva de novo (mesmo motivo
+// e lote) mantém quem marcou e quando. Comando sem o campo mantém as marcas atuais.
+const rawUnavailableOf=(raw,current)=>{
+  if(raw.indisponiveis===undefined)return {marks:indisponiveisDaCotacao(current),carried:true};
+  if(raw.indisponiveis!==null&&!plainObject(raw.indisponiveis)){
+    return {error:"A marcação de itens indisponíveis da cotação é inválida."};
+  }
+  return {marks:raw.indisponiveis||{},carried:false};
+};
+
+const hasUnavailableMarks=(marks,participationId,itemIds)=>{
+  const entries=marks[String(participationId)];
+  return plainObject(entries)&&Object.entries(entries).some(([itemId,value])=>itemIds.has(itemId)&&value);
+};
+
+const normalizeUnavailable=({marks,carried},{participants,itemIds,current,actor,now})=>{
+  const byId=new Map(participants.map(item=>[String(item.id),item]));
+  const previous=indisponiveisDaCotacao(current);
+  const result={};
+  for(const [participationId,entries] of Object.entries(marks||{})){
+    if(entries==null)continue;
+    const participant=byId.get(String(participationId));
+    if(!participant){
+      if(carried)continue;
+      return {error:"A marcação de indisponível cita um fornecedor que não participa da cotação."};
+    }
+    if(!plainObject(entries))return {error:"A marcação de itens indisponíveis da cotação é inválida."};
+    const normalized={};
+    for(const [itemId,value] of Object.entries(entries)){
+      if(!value)continue;
+      if(!itemIds.has(itemId)){
+        if(carried)continue;
+        return {error:"A marcação de indisponível cita um item que não está na cotação."};
+      }
+      const entry=value===true?{}:value;
+      if(!plainObject(entry))return {error:"A marcação de itens indisponíveis da cotação é inválida."};
+      if(entry.motivo!=null&&typeof entry.motivo!=="string"){
+        return {error:`Motivo da indisponibilidade: informe um texto com até ${MOTIVO_INDISPONIVEL_MAX} caracteres.`};
+      }
+      const motivo=String(entry.motivo||"").trim();
+      if(motivo.length>MOTIVO_INDISPONIVEL_MAX){
+        return {error:`Motivo da indisponibilidade: informe um texto com até ${MOTIVO_INDISPONIVEL_MAX} caracteres.`};
+      }
+      const loteId=String(entry.loteId||"").trim().slice(0,120);
+      if(Number(participant.precos?.[itemId]||0)>0){
+        return {error:"Um item marcado como indisponível ainda tem preço para o mesmo fornecedor. Zere o preço ou desfaça a marcação."};
+      }
+      const old=previous?.[participationId]?.[itemId];
+      const same=plainObject(old)&&String(old.motivo||"").trim()===motivo&&String(old.loteId||"").trim()===loteId;
+      normalized[itemId]=same?{...old}:{
+        ...(motivo?{motivo}:{}),origem:"compras",...(loteId?{loteId}:{}),
+        marcadoEm:now,marcadoPorId:actor.id,marcadoPor:actor.nome,
+      };
+    }
+    if(Object.keys(normalized).length)result[String(participationId)]=normalized;
+  }
+  return {unavailable:result};
+};
+
+// Documento, resposta, envio registrado ou decisão já gravados para a participação.
+const participantHasHistory=(current,item)=>{
+  const id=String(item.id);
+  return (item.documentos||[]).length>0||String(current.escolhida||"")===id
+    ||Object.values(decisoesDaCotacao(current)||{}).some(entry=>String(entry?.propostaId||"")===id)
+    ||(current.respostasFornecedor||[]).some(entry=>String(entry.proposalId)===id)
+    ||(current.enviosFornecedor||[]).some(entry=>String(entry.proposalId)===id&&entry.status!=="anulado");
+};
+
+// Fornecedor com histórico não sai da cotação: sumir com a coluna apagaria o que foi
+// pedido e respondido.
+const removedParticipantWithHistory=(current,participants)=>{
+  if(!current)return null;
+  const kept=new Set(participants.map(item=>String(item.id)));
+  return participantesDaCotacao(current)
+    .find(item=>item?.id&&!kept.has(String(item.id))&&participantHasHistory(current,item))||null;
+};
+
+// Preço, marca e histórico são do fornecedor que os deu. Trocar o fornecedor de uma
+// participação salva faria o novo herdar tudo isso e o pedido sairia com preço alheio.
+// Vale o que está gravado: limpar o preço no mesmo salvamento não libera a troca.
+const participantWithSwappedSupplier=(current,rawParticipants)=>{
+  if(!current)return null;
+  const suppliers=new Map(rawParticipants.filter(item=>item?.fornecedorId)
+    .map(item=>[String(item.id||""),String(item.fornecedorId)]));
+  return participantesDaCotacao(current).find(item=>{
+    const id=String(item?.id||"");
+    if(!id||!suppliers.has(id)||suppliers.get(id)===String(item.fornecedorId||""))return false;
+    return Number(item.precoUnit)>0||Object.values(item.precos||{}).some(value=>Number(value)>0)
+      ||Object.values(indisponiveisDaCotacao(current)[id]||{}).some(Boolean)
+      ||participantHasHistory(current,item)||hasProposalDetails(item,normalizeOrderTerms(item).fields);
+  })||null;
+};
+
+// Preço e recusa são do material cotado. O mesmo item com outro material herdaria os
+// dois, e o pedido sairia com preço de outro produto: material novo é item novo.
+const itemWithSwappedMaterial=(current,items)=>{
+  if(!current)return null;
+  const previous=new Map(itensDaCotacao(current).map(item=>[String(item.id),String(item.materialId)]));
+  const marks=Object.values(indisponiveisDaCotacao(current));
+  return items.find(item=>previous.has(item.id)&&previous.get(item.id)!==item.materialId
+    &&(participantesDaCotacao(current).some(p=>precoDaProposta(current,p,item.id)>0)||marks.some(entry=>entry?.[item.id])))||null;
+};
+
+// Dados da proposta além do preço (documento, observação, prazo, custo ou condição).
+const filled=value=>value!=null&&String(value).trim()!=="";
+const hasProposalDetails=(item,terms)=>(Array.isArray(item.documentos)&&item.documentos.length>0)
+  ||filled(item.obs)||filled(item.prazoDias)
+  ||Object.values(item.custoFinal||{}).some(filled)||Object.values(terms||{}).some(filled);
+
 // Mapa de cotação (C1.3): vários itens, um preço por item em cada proposta.
 // Mesmas regras do formato antigo: insumo existente, quantidade, conversão
 // de unidade válida e ao menos 2 propostas. Cada fornecedor aparece uma vez,
 // porque a decisão gera um pedido por fornecedor.
-const normalizeQuoteMap=(data,raw,current,now,{id,obraId})=>{
+const normalizeQuoteMap=(data,raw,current,now,{id,obraId,actor})=>{
   if(!raw.itens.length||raw.itens.length>200)return {error:"A cotação precisa possuir entre 1 e 200 itens."};
   const ids=new Set(),items=[];
   for(const item of raw.itens){
@@ -376,6 +518,9 @@ const normalizeQuoteMap=(data,raw,current,now,{id,obraId})=>{
       solicitacaoItemId:String(item.solicitacaoItemId||""),
     });
   }
+  if(itemWithSwappedMaterial(current,items)){
+    return {error:"Um item da cotação trocou de material, mas já tinha preço ou marca de indisponível do material anterior. Remova o item e inclua o novo material como outro item."};
+  }
   if(current&&cotacaoMultiItens(current)){
     const decided=new Set(Object.keys(decisoesDaCotacao(current)));
     if([...decided].some(itemId=>!ids.has(itemId))){
@@ -384,6 +529,12 @@ const normalizeQuoteMap=(data,raw,current,now,{id,obraId})=>{
   }
   // Fornecedor sem preço ainda é só convidado: fica em `convidados`, fora do mapa e dos
   // indicadores, e vira proposta quando a resposta dele (link ou digitação) tiver preço.
+  // Quem tem item marcado como indisponível já respondeu: continua proposta (com
+  // documentos, prazo e condições), mesmo que não tenha nenhum preço (RF04). Desfazer
+  // as marcas também não rebaixa quem já era proposta e tem dados a perder.
+  const previousProposals=new Set((current?.propostas||[]).map(item=>String(item.id)));
+  const rawUnavailable=rawUnavailableOf(raw,current);
+  if(rawUnavailable.error)return rawUnavailable;
   const proposals=[],invited=[];
   for(const item of raw.propostas||[]){
     if(!item?.fornecedorId)continue;
@@ -391,13 +542,20 @@ const normalizeQuoteMap=(data,raw,current,now,{id,obraId})=>{
     const precos=Object.fromEntries(Object.entries(item.precos||{})
       .filter(([itemId,value])=>ids.has(itemId)&&Number.isFinite(Number(value))&&Number(value)>0)
       .map(([itemId,value])=>[itemId,Number(value)]));
-    if(!Object.keys(precos).length){invited.push({id:String(item.id||""),fornecedorId:String(item.fornecedorId)});continue;}
-    proposals.push({
-      id:String(item.id||""),fornecedorId:String(item.fornecedorId),precos,
+    const details={
       prazoDias:item.prazoDias==null||item.prazoDias===""?null:Number(item.prazoDias),obs:String(item.obs||""),
       documentos:Array.isArray(item.documentos)?item.documentos.map(doc=>({...doc})):[],
       ...(item.custoFinal?{custoFinal:{...item.custoFinal}}:{}),
       ...terms.fields,
+    };
+    const keepsProposal=Object.keys(precos).length>0||hasUnavailableMarks(rawUnavailable.marks,item.id,ids)
+      ||(previousProposals.has(String(item.id||""))&&hasProposalDetails(item,terms.fields));
+    if(!keepsProposal){
+      // Prazo, frete, observação ou documento digitados antes do preço não se perdem.
+      invited.push({id:String(item.id||""),fornecedorId:String(item.fornecedorId),...(hasProposalDetails(item,terms.fields)?details:{})});continue;
+    }
+    proposals.push({
+      id:String(item.id||""),fornecedorId:String(item.fornecedorId),precos,...details,
     });
   }
   const participants=[...proposals,...invited];
@@ -408,6 +566,13 @@ const normalizeQuoteMap=(data,raw,current,now,{id,obraId})=>{
   if(new Set(participants.map(item=>item.fornecedorId)).size!==participants.length||new Set(participants.map(item=>item.id)).size!==participants.length){
     return {error:"Cada fornecedor deve aparecer em uma única proposta do mapa."};
   }
+  const removed=removedParticipantWithHistory(current,participants);
+  if(removed){
+    const name=supplierById(data,removed.fornecedorId)?.nome||"Este fornecedor";
+    return {error:`${name} já tem documento, resposta, envio ou decisão nesta cotação e não pode ser removido.`};
+  }
+  const unavailable=normalizeUnavailable(rawUnavailable,{participants,itemIds:ids,current,actor,now});
+  if(unavailable.error)return unavailable;
   if(current&&cotacaoMultiItens(current)){
     const byId=new Map(items.map(item=>[item.id,item]));
     const previous=new Map(current.itens.map(item=>[String(item.id),item]));
@@ -424,7 +589,17 @@ const normalizeQuoteMap=(data,raw,current,now,{id,obraId})=>{
     });
     if(changed)return {error:"Um item que já virou pedido não pode ser alterado na cotação."};
   }
-  for(const proposal of proposals){const error=validarCustoFinal(raw,proposal);if(error)return {error};}
+  for(const proposal of participants){
+    // Fornecedor sem nenhum preço (recusou ou aguarda) não tem custo final a comprovar; só
+    // valores negativos ou inválidos continuam recusados.
+    if(!Object.keys(proposal.precos||{}).length){
+      if(proposal.custoFinal&&custoFinalDaProposta(raw,proposal).invalid.length){
+        return {error:"Custos adicionais e desconto devem ser valores positivos ou zero."};
+      }
+      continue;
+    }
+    const error=validarCustoFinal(raw,proposal);if(error)return {error};
+  }
   const link=quoteRequestOf(data,raw,current,obraId);
   if(link.error)return link;
   const first=items[0];
@@ -437,6 +612,7 @@ const normalizeQuoteMap=(data,raw,current,now,{id,obraId})=>{
     itens:items,decisoes:current?.decisoes||{},pedidoIds:current?.pedidoIds||[],
     data:String(raw.data||"").trim()||now.slice(0,10),
     propostas:proposals,convidados:invited,solicitacaoId:link.requestId,
+    ...(Object.keys(unavailable.unavailable).length?{indisponiveis:unavailable.unavailable}:{}),
   };
   return {quote,request:link.request};
 };
@@ -451,9 +627,9 @@ const saveQuote=(data,command,now)=>{
     return fail("A cotação foi alterada por outra pessoa. Atualize a tela.");
   }
   if(!current&&Number(command.expectedVersion)!==0)return fail("A criação da cotação exige versão inicial zero.");
-  const normalized=normalizeQuote(data,raw,current,now);
-  if(normalized.error)return fail(normalized.error);
   const actor=actorOf(command);
+  const normalized=normalizeQuote(data,raw,current,now,actor);
+  if(normalized.error)return fail(normalized.error);
   const saved={
     ...normalized.quote,
     ...(current?.numero?{numero:current.numero}:{}),
@@ -510,6 +686,7 @@ const createFromQuote=(data,command,now)=>{
     }],
     ...normalizeOrderTerms(proposal).fields,
     pagamentos:[],documentos:[],obs:"",
+    ...(payload.titulo!==undefined?{titulo:payload.titulo}:{}),
   };
   const saved=saveOrder(data,{...command,expectedVersion:0,payload:{order:raw}},now,{proposal});
   if(!saved.ok)return saved;
@@ -529,8 +706,8 @@ const createFromQuote=(data,command,now)=>{
 // Decisão do mapa de cotação (C1.3): escolhe a proposta de cada item
 // pendente e gera um pedido por fornecedor vencedor, todos na mesma
 // operação. Itens sem escolha continuam pendentes na cotação. A alçada de
-// aprovação considera a soma dos pedidos gerados, para que dividir a compra
-// entre fornecedores não escape do Administrador.
+// aprovação considera a cotação inteira: esta decisão e os pedidos vivos das
+// anteriores, para que dividir a compra não escape do Administrador.
 const decideQuoteMap=(data,command,now)=>{
   const payload=command.payload||{},quote=quoteById(data,payload.quoteId);
   if(!quote||quote.status!=="aberta")return fail("Cotação não encontrada ou já encerrada.");
@@ -545,7 +722,7 @@ const decideQuoteMap=(data,command,now)=>{
     return fail("Os novos pedidos possuem identificação inválida ou repetida.");
   }
   const request=quote.solicitacaoId?requestById(data,quote.solicitacaoId):null;
-  const aboveLimit=!pedidoDentroDaAlcada(data,{total:evaluation.total,request,actorRole:command.actorRole});
+  const aboveLimit=!pedidoDentroDaAlcada(data,{total:evaluation.total+quoteOrdersTotal(data,quote.id),request,actorRole:command.actorRole});
   const date=String(payload.date||now.slice(0,10));
   let next=data;
   const created=[];
@@ -553,7 +730,7 @@ const decideQuoteMap=(data,command,now)=>{
     const orderId=orderIds[index];
     const proposal=(quote.propostas||[]).find(item=>item.id===group.propostaId);
     const raw={
-      custoFinal:proposal?.custoFinal?{...proposal.custoFinal}:null,
+      custoFinal:group.custoFinal?{...group.custoFinal}:null,
       ...normalizeOrderTerms(proposal||{}).fields,
       id:orderId,numero:String(orders[group.fornecedorId]?.number||"").trim(),obraId:quote.obraId,
       fornecedorId:group.fornecedorId,data:date,previsao:String(payload.forecast||"")||previsaoPeloPrazo(date,proposal?.prazoDias),
@@ -569,11 +746,12 @@ const decideQuoteMap=(data,command,now)=>{
         cotacaoItemId:linha.item.id,precoUnitCotado:Number(proposal?.precos?.[linha.item.id]??precoUnit),
       })),
       pagamentos:[],documentos:[],obs:"",
+      ...(orders[group.fornecedorId]?.titulo!==undefined?{titulo:orders[group.fornecedorId].titulo}:{}),
     };
     const saved=saveOrder(next,{...command,expectedVersion:0,payload:{order:raw}},now,{siblingQuoteId:quote.id,proposal});
     if(!saved.ok)return saved;
     next={...saved.data,pedidos:saved.data.pedidos.map(item=>item.id===orderId?{...item,workflowWarnings:[...(item.workflowWarnings||[]),...(evaluation.warnings||[])]}:item)};
-    if(aboveLimit)next={...next,pedidos:next.pedidos.map(item=>item.id===orderId?{...item,workflowWarnings:[...(item.workflowWarnings||[]),operationalWarning('QUOTE_APPROVAL_LIMIT_EXCEEDED','compra','Administrador','O total da decisão da cotação ultrapassa a alçada sem aprovação correspondente.','Confira a decisão pelo valor total, incluindo todos os fornecedores, e regularize a aprovação.')]}:item)};
+    if(aboveLimit)next={...next,pedidos:next.pedidos.map(item=>item.id===orderId?{...item,workflowWarnings:[...(item.workflowWarnings||[]),operationalWarning('QUOTE_APPROVAL_LIMIT_EXCEEDED','compra','Administrador','O total da cotação, somado aos pedidos que ela já gerou, ultrapassa a alçada sem aprovação correspondente.','Confira a cotação pelo valor total, incluindo todos os fornecedores e decisões, e regularize a aprovação.')]}:item)};
     created.push({orderId,group});
   }
   const actor=actorOf(command);

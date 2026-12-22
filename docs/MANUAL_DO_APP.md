@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 21/12/2026.
+Revisão do conteúdo: 22/12/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -1046,6 +1046,7 @@ Tenha obra, descrição, unidade, quantidade e data necessária.
 7. Confira Unidade de compra e o conteúdo de cada embalagem na unidade de referência. Use a embalagem ou o certificado do fornecedor: descrição, bitola e comprimento não definem o fator automaticamente. Ao trocar unidade ou comprimento, confira e informe o fator novamente.
 8. Os botões Cancelar e Formalizar e enviar para Compras ficam no rodapé enquanto você percorre os campos. Se a solicitação tiver dados inválidos, confira o primeiro campo destacado. Ao sair com alterações, use Continuar editando para voltar ao formulário.
 9. Em Solicitar, selecione Todas as obras. Abra Negociação entre obras quando houver solicitações recentes do mesmo insumo vinculado. Confira as quantidades na unidade do cadastro. Use Abrir cotação para revisar a proposta ou Preparar cotação para usar os dados da solicitação. Para comparar valores, confirme as propostas completas de um mesmo fornecedor. Confira a alçada no total de cada cotação. Cada obra confirma seu pedido, recebe e registra sua nota no fluxo habitual.
+10. Use Título da solicitação para dar um nome curto à compra, como Complementos hidráulicos. O campo é opcional e não muda o número. Na lista, cada solicitação ocupa uma linha: use Ver detalhes ao lado do título para abrir os materiais. No detalhe, use Cotar item em um material ou Cotar todos os itens; Voltar à lista retorna à mesma posição. Na busca, digite o código, o título ou o nome de qualquer material, com ou sem hífen e acento.
 
 ### Como conferir se deu certo
 
@@ -1117,7 +1118,10 @@ Confira os itens e as quantidades da solicitação.
 2. Registre as propostas e compare preço, frete, descontos e prazo.
 3. Escolha a proposta por item, justifique quando solicitado e confirme a decisão.
 4. No Comparativo, confira quantos itens pendentes cada fornecedor cotou. Em Decidir e gerar pedidos, revise o fornecedor, o valor, o prazo e a nota do fornecedor em cada item. A nota resume os últimos 12 meses; sem histórico quer dizer que ainda não há pedidos para avaliar. Use Deixar pendente para comprar o item depois. Ao gerar pedidos, aguarde a confirmação. Se a resposta se perder, use Conferir envio anterior. Após recarregar, use Retomar trabalho salvo e confira os pedidos já gerados.
-5. No celular, deslize a tabela para ver os outros fornecedores. Ao preparar uma cotação, use Salvar cotação no rodapé. Cancelar permite voltar à edição ou descartar alterações.
+5. Na cotação, use Adicionar fornecedor no alto da tabela para incluir quantos fornecedores precisar; salve com ao menos 2. Se o fornecedor não tiver um material, marque Indisponível na célula; para todos os itens dele, abra o menu do fornecedor e use Marcar todos como indisponíveis. Se a célula já tiver preço, a tela pede confirmação, porque a marca apaga esse preço. O motivo é opcional; Desfazer volta a esperar o preço, sem recuperar o valor apagado. Item indisponível fica fora do menor preço, do frete dividido e dos pedidos. Deixar o preço em branco quer dizer que o fornecedor ainda não respondeu. Frete, prazo e pagamento ficam em Subtotal e detalhes. No portal, zero quer dizer que o fornecedor não fornece o item; em branco, que ele ainda vai informar o preço.
+6. Para comparar uma cotação salva lado a lado, use Abrir mapa completo. Escolha o fornecedor de cada item ou use o botão Usar a sugestão; depois, Revisar decisão abre a conferência. Nada é gravado até você gerar os pedidos. Se outra pessoa mudou a cotação enquanto você editava, o servidor não salva por cima: abra a cotação de novo e refaça a alteração.
+7. Se nenhum fornecedor tiver um item, você pode gerar os pedidos dos outros: a cotação continua aberta com o que falta. Um fornecedor com resposta, documento, envio registrado ou item já decidido não pode ser removido. Buscar nos itens desta cotação só esconde linhas da tela; ao salvar, todos os itens são mantidos.
+8. No celular, deslize a tabela para ver os outros fornecedores. Ao preparar uma cotação, use Salvar cotação no rodapé. Cancelar permite voltar à edição ou descartar alterações.
 
 ### Como conferir se deu certo
 
@@ -1125,7 +1129,7 @@ A decisão identifica os fornecedores e os itens atendidos.
 
 ### O que merece atenção
 
-Uma decisão parcial deixa outros itens em aberto. Na ficha da compra conjunta, abra Custos para comparar as propostas e Itens e orçamento para rastrear os vínculos registrados.
+Uma decisão parcial deixa outros itens em aberto. Se a proposta tem frete e um dos itens dela já virou pedido, o frete é cobrado inteiro no pedido do saldo, e esse pedido leva todos os itens pendentes dela. O botão Usar a sugestão escolhe a melhor oferta de cada item. Proposta com custos adicionais só entra quando leva todos os seus itens; se comprar tudo de um fornecedor sair mais barato, a sugestão é ele. Desconto, impostos e despesas entram na proporção do valor desses itens, sem passar do total da proposta. A alçada soma todos os pedidos da cotação, menos os cancelados. Na ficha da compra conjunta, abra Custos para comparar as propostas e Itens e orçamento para rastrear os vínculos registrados.
 
 ### Quem cuida de cada parte
 
@@ -1213,6 +1217,7 @@ Tenha o fornecedor, a obra e as condições negociadas.
 7. Ao preencher um pedido, use Salvar pedido ou Salvar rascunho no rodapé, conforme a situação escolhida. Para sair sem salvar, use Cancelar e confira o aviso antes de descartar.
 8. Na ficha completa, abra Conferir chave da NF-e e ID do Pix e cole o identificador do documento disponível. Consulte o registro existente se a busca localizar uma correspondência. Se localizar apenas a saída no extrato, abra a Conciliação para revisar o vínculo. A busca é uma consulta e não confirma nota, pagamento ou entrega.
 9. Em Pedidos, ajuste a obra e os filtros antes de Exportar para Excel. A aba Conferência mostra o escopo, as quantidades de linhas e os totais disponíveis. Consulte Recebimentos, Notas fiscais e Índice de anexos. Perfis com acesso financeiro também recebem Pagamentos. O índice lista referências aos anexos; os arquivos originais continuam na ficha.
+10. Use Título do pedido para identificar a compra. O pedido criado a partir de uma solicitação ou cotação começa com o mesmo título; mudar um documento não muda os outros. Na lista, use Ver detalhes ao lado do título para abrir itens, entrega e ações do pedido. A busca encontra pelo código, pelo título, pelo fornecedor e pelos materiais.
 
 ### Como conferir se deu certo
 
@@ -4782,7 +4787,7 @@ Desde 16/12/2026 o limite de trabalho é de 42 horas por semana, com dois dias d
 
 ### Pedir preços aos fornecedores antes de tê-los
 
-Em Compras, na cotação com vários itens, você pode salvar sem preço. Em Adicionar cotação, inclua os itens, escolha ao menos 2 fornecedores e deixe o preço em branco para quem ainda vai responder; depois use Salvar. Em Comparar propostas, no Portal de resposta dos fornecedores, use Gerar link de cotação para cada fornecedor e envie o link; registre o envio no mesmo painel. O fornecedor informa preços, prazo e condições pelo link, sem ver as propostas dos concorrentes. Quando a resposta chegar, informe o motivo e use Aceitar resposta no mapa: só então o preço entra na comparação. Quem ainda não respondeu fica fora do mapa, dos indicadores de concorrência e do ranking. Você também pode digitar o preço recebido por telefone ou WhatsApp editando a cotação. A decisão continua exigindo justificativa quando um item tem só uma proposta. Se os itens da cotação mudarem, gere novos links.
+Em Compras, na cotação com vários itens, você pode salvar sem preço. Em Adicionar cotação, inclua os itens, escolha ao menos 2 fornecedores e deixe o preço em branco para quem ainda vai responder; depois use Salvar. Em Comparar propostas, no Portal de resposta dos fornecedores, use Gerar link de cotação para cada fornecedor e envie o link; registre o envio no mesmo painel. O fornecedor informa preços, prazo e condições pelo link, sem ver as propostas dos concorrentes. Quando a resposta chegar, informe o motivo e use Aceitar resposta no mapa: só então o preço entra na comparação. Quem ainda não respondeu aparece no mapa como Aguardando preço, mas fica fora do menor preço, dos indicadores de concorrência e do ranking. Se a resposta trouxer item em branco, o preço que já existia é mantido e a tela avisa quais são e qual ficou o total. Você também pode digitar o preço recebido por telefone ou WhatsApp editando a cotação. A decisão continua exigindo justificativa quando um item tem só uma proposta. Se os itens da cotação mudarem, gere novos links.
 
 ### Previsão de entrega do pedido gerado pela cotação
 
@@ -4790,7 +4795,7 @@ Na Decisão do mapa de cotação, ao usar Gerar pedidos, cada pedido recebe como
 
 ### Avisos que ajudam a comprar melhor
 
-Em Compras, ao preencher o preço de um item do pedido, o aviso Há contrato vigente mais barato aparece quando existe contrato de fornecimento em vigor, com saldo, para o mesmo insumo e a mesma unidade por um preço menor. Ele mostra o número do contrato, o fornecedor, o preço acordado, o saldo e quanto o item está pagando a mais. O aviso não impede salvar: use o contrato quando for do mesmo fornecedor, ou confira se vale trocar de fornecedor. Na Decisão do mapa de cotação, o Resumo das propostas diz em frases quem tem o menor preço em cada item, quanto custa comprar tudo de um só fornecedor, quanto se economiza dividindo e os prazos de entrega. O resumo usa os mesmos valores da tabela e não escolhe por você; confira os itens antes de Gerar pedidos.
+Em Compras, ao preencher o preço de um item do pedido, o aviso Há contrato vigente mais barato aparece quando existe contrato de fornecimento em vigor, com saldo, para o mesmo insumo e a mesma unidade por um preço menor. Ele mostra o número do contrato, o fornecedor, o preço acordado, o saldo e quanto o item está pagando a mais. O aviso não impede salvar: use o contrato quando for do mesmo fornecedor, ou confira se vale trocar de fornecedor. Na Decisão do mapa de cotação, o Resumo das propostas diz em frases quantos itens têm oferta, quem tem o menor preço em cada item e os prazos de entrega. Quando todos os itens têm oferta, também mostra quanto custa comprar tudo de um só fornecedor e quanto se economiza dividindo. Se faltar oferta para algum item, o total vale só para os itens com oferta. O resumo usa os mesmos valores da tabela e não escolhe por você; confira os itens antes de Gerar pedidos.
 
 ### Usar o diário de obra na medição de terceirizado
 

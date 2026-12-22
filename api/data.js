@@ -13,6 +13,7 @@ import {verifiedFileTrashCommand} from '../server/work-file-trash.js';
 import contractSourceModel from '../src/domains/comercial/contracts/administration-template.json' with {type:'json'};
 import {validateAccountingSnapshotPolicy} from '../src/domains/financeiro/accounting-indicators.js';
 import {quoteLinkKey,issueQuoteLink} from "../server/supplier-quote-link.js";
+import {participantesDaCotacao} from "../src/domains/compras/supplier-quote-response.js";
 import {createSupplierPortalHandler,SUPPLIER_PORTAL_ACTIONS} from "../server/supplier-portal-actions.js";
 import { reconcileImportedStatement } from "../server/reconciliation-after-import.js";
 import { interMrcBalanceAction } from "../server/inter-mrc-read.js";
@@ -2101,7 +2102,7 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
       if(!["admin","compras"].includes(usuario.role))return res.status(403).json({error:"Somente Compras ou Administração geram links."});
       const quote=(atual.cotacoes||[]).find(q=>q.id===req.body?.quoteId);
       if(!quote||(usuario.obraId&&usuario.obraId!==quote.obraId))return res.status(404).json({error:"Cotação indisponível."});
-      const proposal=quote.propostas?.find(p=>p.id===req.body?.proposalId);
+      const proposal=participantesDaCotacao(quote).find(p=>p.id===req.body?.proposalId);
       if(!proposal||!(atual.fornecedores||[]).some(f=>f.id===proposal.fornecedorId&&f.ativo!==false))return res.status(409).json({error:"Fornecedor indisponível."});
       try{return res.status(200).json({ok:true,...issueQuoteLink({key:quoteLinkKey(),quote,proposalId:proposal.id,company:currentCompany()})});}
       catch{return res.status(409).json({error:"Não foi possível gerar o link. Confira a cotação e a configuração do servidor."});}

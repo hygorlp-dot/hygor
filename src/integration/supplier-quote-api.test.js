@@ -15,6 +15,12 @@ it("entrega apenas itens e fornecedor pela rota pública sem login",async()=>{co
 it("não confirma recebimento sem persistência transacional",async()=>{const r=await call({action:"cotacao-fornecedor-responder",token:token()});expect(r.status).toBe(503);expect(state.data.cotacoes[0].respostasFornecedor).toBeUndefined()});
 it("aplica limite de tentativas antes da consulta",async()=>{state.blocked=true;expect((await call({action:"cotacao-fornecedor-ver",token:token()})).status).toBe(429);expect(state.reads).toBe(0)});
 it("gera link só para Compras e bloqueia obra fora do escopo",async()=>{const r=await call({action:"cotacao-fornecedor-link",accessToken:"qa",quoteId:"q",proposalId:"p"});expect(r.status).toBe(200);state.data.usuarios=[{...buyer,obraId:"other"}];expect((await call({action:"cotacao-fornecedor-link",accessToken:"qa",quoteId:"q",proposalId:"p"})).status).toBe(404);state.data.usuarios=[{...buyer,role:"financeiro"}];expect((await call({action:"cotacao-fornecedor-link",accessToken:"qa",quoteId:"q",proposalId:"p"})).status).toBe(403)});
+it("gera link também para o fornecedor convidado que ainda não tem preço",async()=>{
+ state.data.cotacoes[0].convidados=[{id:"c",fornecedorId:"g"}];state.data.fornecedores.push({id:"g",nome:"Convidado"});
+ const r=await call({action:"cotacao-fornecedor-link",accessToken:"qa",quoteId:"q",proposalId:"c"});
+ expect(r.status).toBe(200);expect((await call({action:"cotacao-fornecedor-ver",token:r.json.token})).status).toBe(200);
+ expect((await call({action:"cotacao-fornecedor-link",accessToken:"qa",quoteId:"q",proposalId:"x"})).status).toBe(409);
+});
 it.each([OPERATIONAL_COMMAND.QUOTE_SUPPLIER_DISPATCH_RECORDED,OPERATIONAL_COMMAND.QUOTE_SUPPLIER_DISPATCH_UPDATED])("API protege perfil e obra no registro de envio %s",async type=>{
  const body={action:"operational-command",accessToken:"qa",command:{type,actorRole:"admin",idempotencyKey:"dispatch-api-0001",expectedVersion:0,payload:{quoteId:"q",obraId:"forjada"}}};
  state.data.usuarios=[{...buyer,role:"financeiro"}];expect((await call(body)).status).toBe(403);
