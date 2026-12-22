@@ -1405,7 +1405,7 @@ test("solicitação vira cotação e pedido com material, quantidade e apropria�
   dialog=page.getByRole("dialog");
   const chosenProposal=quote.propostas.find(proposal=>proposal.fornecedorId==="central");
   expect(chosenProposal).toBeDefined();
-  await dialog.getByRole("combobox",{name:"Fornecedor · CIMENTO CP II",exact:true}).selectOption(chosenProposal.id);
+  await dialog.getByRole("combobox",{name:"Fornecedor · CIMENTO CP II · 10 UN",exact:true}).selectOption(chosenProposal.id);
   await expect(dialog.getByRole("button",{name:"Gerar pedidos",exact:true})).toBeEnabled();
   await dialog.getByRole("button",{name:"Gerar pedidos",exact:true}).click();
   await expect(dialog).not.toBeVisible();
@@ -1440,7 +1440,8 @@ test("engenharia consulta propostas sem ganhar ações de decisão de Compras",a
   await page.locator("#purchase-record-quote").getByRole('button',{name:'Comparar propostas · COT-001',exact:true}).click();
   await expect(page.getByRole("button",{name:"Decidir e gerar pedidos"})).toHaveCount(0);
   await expect(page.getByRole("button",{name:"Editar mapa"})).toHaveCount(0);
-  await expect(page.getByRole("button",{name:"Excluir cotação",exact:true})).toHaveCount(0);
+  // Excluir fica só no menu ⋯, que Engenharia não recebe.
+  await expect(page.getByRole("button",{name:/^(Mais ações da cotação|Excluir cotação)/})).toHaveCount(0);
   expect(app.errors).toEqual([]);
 });
 
@@ -2422,6 +2423,16 @@ function prepararSc0002(cotacao=null,{pedidos=[]}={}){
     Object.assign(state,salvo.data);
   };
 }
+// Três itens: o primeiro já virou pedido do fornecedor 1; o saldo é do fornecedor 0, com frete e desconto.
+function prepararSaldoComDesconto(state){
+  const base=semDocumentos(cotacaoSc0002()),precos=[[10,10,10],[11,50,50]],custos=[{frete:8,desconto:6},{}];
+  prepararSc0002({...base,itens:base.itens.slice(0,3),propostas:base.propostas.slice(0,2).map((p,i)=>({...p,
+    precos:Object.fromEntries(precos[i].map((preco,j)=>[`ci-${j}`,preco])),custoFinal:{...p.custoFinal,...custos[i]}}))})(state);
+  const parcial=applyOperationalCommand(state,comandoSc0002(OPERATIONAL_COMMAND.QUOTE_MAP_DECIDED,{quoteId:COTACAO_ID,choices:{"ci-0":"pr-1"},
+    justifications:{"ci-0":"Entrega imediata"},date:"2026-10-23",orders:{[fornecedorId(1)]:{orderId:"p-parcial"}}},state.cotacoes[0].version));
+  if(!parcial.ok)throw new Error(parcial.reason);
+  Object.assign(state,parcial.data);
+}
 const semDocumentos=cotacao=>({...cotacao,propostas:cotacao.propostas.map(p=>({...p,documentos:[]}))});
 const abrirNoTema=async(page,width,theme,opcoes)=>{
   await page.setViewportSize({width,height:width===390?844:900});
@@ -2442,6 +2453,14 @@ const mapaSalvo=page=>page.getByRole("dialog",{name:/^Mapa da cotação CT-/});
 const decisaoDoMapa=page=>page.getByRole("dialog",{name:"Decisão do mapa de cotação"});
 const linhaDoItem=(raiz,nome)=>raiz.locator(".quote-matrix tbody tr").filter({has:raiz.page().getByText(nome,{exact:true})});
 const colunaDe=(raiz,nome)=>raiz.locator("th.quote-matrix__supplier").filter({has:raiz.page().getByLabel(`Mais ações de ${nome}`,{exact:true})});
+const botaoSelecionar=(raiz,nome)=>colunaDe(raiz,nome).getByRole("button",{name:`Selecionar itens disponíveis · ${nome}`,exact:true});
+// Escolha/Qtd. ref./Unitário/Total ficam na mesma altura em todos os fornecedores.
+const titulosAlinhados=async(raiz,total)=>{
+  const titulos=raiz.locator(".quote-matrix__slots--head");
+  await expect(titulos).toHaveCount(total);
+  const alturas=await Promise.all((await titulos.all()).map(async titulo=>(await titulo.boundingBox()).y));
+  expect(Math.max(...alturas)-Math.min(...alturas),`y dos títulos: ${alturas.join(", ")}`).toBeLessThanOrEqual(1);
+};
 const abrirCotacaoSalva=async(page,id)=>{
   const linha=page.locator(`[id="purchase-record-${id}"]`),abrir=linha.getByRole("button",{name:/^Abrir mapa completo · /});
   if(!await abrir.isVisible())await linha.getByRole("button",{name:/^Comparar propostas · /}).click();
@@ -2655,6 +2674,8 @@ for(const [width,theme] of TEMAS_E_LARGURAS){
   await expect(consulta.locator("th.quote-matrix__supplier")).toHaveCount(9);
   await expect(colunaDe(consulta,nomes[0])).toContainText("Todos os itens indisponíveis");
   await expect(colunaDe(consulta,nomes[0])).not.toContainText(/Aguardando/);
+  await expect(botaoSelecionar(consulta,nomes[0])).toHaveCount(0);await expect(botaoSelecionar(consulta,nomes[1])).toBeVisible();
+  if(width===1440)await titulosAlinhados(consulta,9);
   // O menor preço do insumo 0 era do fornecedor indisponível: agora é do seguinte.
   const insumo0=linhaDoItem(consulta,"Insumo 0").locator("td");
   await expect(insumo0.nth(0)).not.toContainText("Menor preço");await expect(insumo0.nth(1)).toContainText("Menor preço");
@@ -2664,7 +2685,48 @@ for(const [width,theme] of TEMAS_E_LARGURAS){
   await semViolacaoSeria(page,'[role="dialog"]');
   expect(app.errors).toEqual([]);
  });
+
+ test(`Cotação: documentos do convidado sem preço em ${width}px · ${theme}`,async({page})=>{
+  const app=await abrirNoTema(page,width,theme,{prepare:prepararSc0002(cotacaoSc0002({ofertantes:[0,1]}))});
+  expect(app.state().cotacoes[0].convidados.map(c=>c.id)).toContain("pr-2");
+  await navigate(page,"Cotar");
+  await page.locator(`[id="purchase-record-${COTACAO_ID}"]`).getByRole("button",{name:/^Comparar propostas · /}).click();
+  await page.getByRole("tab",{name:"Documentos",exact:true}).click();
+  const documentos=page.locator(".purchase-quote-documents"),convidado=documentos.filter({hasText:NOMES_FORNECEDORES[2]});
+  await expect(documentos).toHaveCount(TOTAL_FORNECEDORES);
+  await expect(convidado.getByRole("link",{name:/proposta-2\.pdf/})).toBeVisible();
+  await expect(convidado.getByRole("button",{name:"Selecionar arquivo",exact:true})).toBeEnabled();
+  await convidado.scrollIntoViewIfNeeded();
+  await semRolagemLateral(page);
+  await captura(page,"documentos-convidado",width,theme);
+  expect(app.commands).toEqual([]);expect(app.errors).toEqual([]);
+ });
+
+ test(`Decisão do saldo com frete e desconto em ${width}px · ${theme}`,async({page})=>{
+  const app=await abrirNoTema(page,width,theme,{prepare:prepararSaldoComDesconto});
+  await navigate(page,"Cotar");
+  const consulta=await abrirCotacaoSalva(page,COTACAO_ID);
+  await consulta.getByRole("button",{name:"Usar a sugestão",exact:true}).click();
+  await consulta.getByRole("button",{name:"Revisar decisão de 2 itens",exact:true}).click();
+  const resumo=decisaoDoMapa(page).getByRole("region",{name:"Resumo dos pedidos"});
+  // Saldo 2 × 20; frete 8 inteiro; desconto 6 da cesta de 60 entra como 4.
+  await expect(resumo).toContainText(/1 pedido · R\$\s*44,00/);
+  await expect(resumo).toContainText(/saldo da cotação: frete inteiro \(R\$\s*8,00\); demais custos na proporção dos itens/);
+  await semRolagemLateral(page);
+  await captura(page,"decisao-saldo-desconto",width,theme);
+  expect(app.commands).toEqual([]);expect(app.errors).toEqual([]);
+ });
 }
+
+test("Mapa em consulta cabe em 768px · marcell",async({page})=>{
+  const app=await abrirNoTema(page,768,"marcell",{prepare:prepararSc0002(cotacaoSc0002())});
+  await navigate(page,"Cotar");
+  const consulta=await abrirCotacaoSalva(page,COTACAO_ID);
+  await expect(consulta.locator("th.quote-matrix__supplier")).toHaveCount(TOTAL_FORNECEDORES);
+  await semRolagemLateral(page);
+  await captura(page,"mapa-consulta",768,"marcell");
+  expect(app.errors).toEqual([]);
+});
 
 test("SC-0002 pela tela: 31 itens × 5 fornecedores geram 5 pedidos e R$ 620,00, sem duplicar no duplo clique",async({page})=>{
   test.setTimeout(240000);
@@ -2723,6 +2785,8 @@ test("Mapa: recusa, convite sem resposta e resposta em revisão são estados dis
   await expect(colunaDe(consulta,NOMES_FORNECEDORES[2])).toContainText(/Aguardando/);
   await expect(colunaDe(consulta,NOMES_FORNECEDORES[2])).not.toContainText(/revisão|Todos os itens indisponíveis/);
   await expect(colunaDe(consulta,NOMES_FORNECEDORES[3])).toContainText(/revisão/i);
+  await expect(botaoSelecionar(consulta,NOMES_FORNECEDORES[1])).toHaveCount(0);await expect(botaoSelecionar(consulta,NOMES_FORNECEDORES[0])).toBeVisible();
+  await titulosAlinhados(consulta,TOTAL_FORNECEDORES);
   await captura(page,"mapa-tres-estados",1440,"marcell");
   expect(app.errors).toEqual([]);
 });

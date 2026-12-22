@@ -921,7 +921,8 @@ const attachQuoteDocument=(data,command,now)=>{
   if(!sameVersion(quote,command.expectedVersion)){
     return fail("A cotação foi alterada por outra pessoa. Atualize a tela.");
   }
-  const proposal=(quote.propostas||[]).find(item=>String(item.id)===String(payload.proposalId));
+  // Convidado ainda sem preço também recebe documento e continua só convidado.
+  const proposal=participantesDaCotacao(quote).find(item=>String(item.id)===String(payload.proposalId));
   if(!proposal)return fail("A proposta não pertence a esta cotação.");
   const document=payload.document||{};
   if(!document.id||!String(document.nome||"").trim()||!String(document.url||"").trim()){
@@ -931,10 +932,11 @@ const attachQuoteDocument=(data,command,now)=>{
     return fail("Este documento já está vinculado a esta proposta.");
   }
   const actor=actorOf(command);
+  const attach=list=>(list||[]).map(item=>item===proposal
+    ?{...item,documentos:[...(item.documentos||[]),{...document}]}:item);
   const updated={
-    ...quote,
-    propostas:(quote.propostas||[]).map(item=>String(item.id)===String(proposal.id)
-      ?{...item,documentos:[...(item.documentos||[]),{...document}]}:item),
+    ...quote,propostas:attach(quote.propostas),
+    ...(quote.convidados?{convidados:attach(quote.convidados)}:{}),
     version:versionOf(quote)+1,updatedAt:now,updatedById:actor.id,updatedBy:actor.nome,
   };
   return {

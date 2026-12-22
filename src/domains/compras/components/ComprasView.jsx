@@ -63,7 +63,7 @@ import { FornecedorEditorPilot, ModalCotacaoWhatsApp, fornecedoresParaMateriais,
 import { LinksDocumentosAuditaveis, ModalLegendaDocumento, ModoIADocumento } from "../../../features/financeiro/LegacyDocumentTools.jsx";
 import { arquivoComoDataUrl } from "../../../legacy/files.js";
 import { calcOrcadoComprado, niveisUmOrcamento } from "../budget-tracking";
-import { compactNumber, fmt, fmtCompact, fmtDate, maiusculoOrcamento, proximoCodigoArcd, rotuloRamo, today, uid } from "../../../legacy/format.js";
+import { compactNumber, fmt, fmtCompact, fmtDate, maiusculoOrcamento, pct1, proximoCodigoArcd, rotuloRamo, today, uid } from "../../../legacy/format.js";
 import { OPERATIONAL_COMMAND } from "../../sync/operational-commands";
 import { SAVE_QUEUE_STATE } from "../../sync/save-queue";
 import { getPlanningBudget } from "../../orcamentos/calculations";
@@ -156,7 +156,7 @@ const COLUNAS_PEDIDO=[
   {id:"itens",header:"Itens",compact:true},
   {id:"entrega",header:"Entrega",compact:true},
   {id:"status",header:"Situação",compact:true},
-  {id:"valor",header:"Valor",compact:true},
+  {id:"valor",header:"Valor",compact:true,align:"end"},
 ];
 const ROTULO_STATUS_SOLICITACAO={enviada:"Nova · aguardando Compras",em_analise:"Em análise",pedido_gerado:"Pedido gerado",cancelada:"Cancelada"};
 const ROTULO_APROVACAO={em_andamento:"Aguardando aprovação",bloqueada:"Aprovação sem configuração",reprovada:"Solicitação reprovada"};
@@ -486,7 +486,7 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
         </div>
 
         <OrderTermsFields value={form} onChange={(key,value)=>F(key)(value)}/>
-        <div style={{background:form.origemPagamento==="cliente_direto"?"color-mix(in srgb, var(--arcd-action-primary) 5%, transparent)":"color-mix(in srgb, var(--arcd-success-text) 5%, transparent)",border:`var(--arcd-border-width) solid ${form.origemPagamento==="cliente_direto"?"var(--arcd-action-primary)":"var(--arcd-success-text)"}55`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-2)"}}>
+        <div style={{background:form.origemPagamento==="cliente_direto"?"color-mix(in srgb, var(--arcd-action-primary) 5%, transparent)":"color-mix(in srgb, var(--arcd-success-text) 5%, transparent)",border:`var(--arcd-border-width) solid ${form.origemPagamento==="cliente_direto"?"var(--arcd-action-primary)":"var(--arcd-success-text)"}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-2)"}}>
           <p style={{fontSize:"var(--arcd-type-label)",color:form.origemPagamento==="cliente_direto"?"var(--arcd-action-primary)":"var(--arcd-success-text)",fontWeight:"var(--arcd-font-weight-semibold)"}}>
             {form.origemPagamento==="cliente_direto"
               ? "PAGAMENTO DIRETO DO CLIENTE — a compra será controlada e recebida normalmente, mas não será considerada saída do caixa da empresa."
@@ -670,7 +670,7 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
         {form.id&&<Inp label="Motivo do ajuste *" value={form.motivoAjuste||""} onChange={F("motivoAjuste")} multiline placeholder="Explique o que foi corrigido e por quê. Esta justificativa ficará no histórico do pedido."/>}
         {/* C3.2: o pedido leva alguma etapa a 90% ou além do orçado? */}
         {data&&(()=>{const alertas=alertasOrcamentoDoPedido(data,pedidoDoFormulario(form));if(!alertas.length)return null;
-          return <div style={{background:`${alertas.some(a=>a.alerta==="estourou")?"var(--arcd-danger-text)":"var(--arcd-warning-text)"}0D`,border:`1.5px solid ${alertas.some(a=>a.alerta==="estourou")?"var(--arcd-danger-text)":"var(--arcd-warning-text)"}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-2)"}}>
+          return <div style={{background:`color-mix(in srgb, ${alertas.some(a=>a.alerta==="estourou")?"var(--arcd-danger-text)":"var(--arcd-warning-text)"} 5%, transparent)`,border:`1.5px solid ${alertas.some(a=>a.alerta==="estourou")?"var(--arcd-danger-text)":"var(--arcd-warning-text)"}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-2)"}}>
             <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:alertas.some(a=>a.alerta==="estourou")?"var(--arcd-danger-text)":"var(--arcd-warning-text)"}}>{alertas.some(a=>a.alerta==="estourou")?"Este pedido estoura o orçamento":"Este pedido leva a etapa a 90% do orçamento"}</p>
             {alertas.map(a=><p key={a.etapaId} style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-half)"}}>{a.descricao}: {fmt(a.antes)} → <b>{fmt(a.depois)}</b> de {fmt(a.orcado)} orçado{a.orcado>0?` (${a.pct.toFixed(0)}%)`:""}</p>)}
           </div>;})()}
@@ -995,7 +995,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
     return [...basesReferenciaCompra].sort((a,b)=>Number((b.idsEquivalentes||[b.id]).some(id=>vinculadas.has(id)))-Number((a.idsEquivalentes||[a.id]).some(id=>vinculadas.has(id)))||String(b.dataBase||"").localeCompare(String(a.dataBase||"")));
   },[basesReferenciaCompra,contextoOrcamentoCompra.budget]);
   const podeProcessar=canManagePurchases(currentUser?.role);
-  // Enviar o pedido e registrar o aceite: mesmos perfis do servidor (C2.5).
+  // Enviar o pedido, registrar o aceite e anexar à cotação: mesmos perfis do servidor (C2.5).
   const podeEnviarPedido=["admin","compras"].includes(currentUser?.role);
   const canRegisterCompleted=podeEnviarPedido&&podeAcessarAba(currentUser,'cmp')&&currentUser.active!==false;
   const solicitacoes=useMemo(()=>(data.solicitacoesCompra||[]).filter(s=>obraIdsMapa.includes(s.obraId))
@@ -1941,7 +1941,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
     // (o dado auditável de verdade) já confirmou.
     const obrasAtualizadas=(result.data.obras||[]).map(o=>o.id===cotacao.obraId?{...o,oneDriveDriveId:resp.workspace?.driveId||o.oneDriveDriveId,oneDriveFolderId:resp.workspace?.folderId||o.oneDriveFolderId,oneDriveFolders:resp.workspace?.folders||o.oneDriveFolders,oneDriveUrl:resp.workspace?.webUrl||o.oneDriveUrl}:o);
     update({...result.data,obras:obrasAtualizadas});
-    setAnexoCotacao(null);showToast("Documento anexado à proposta da cotação.");
+    setAnexoCotacao(null);showToast("Documento anexado à cotação.");
   }catch(err){showToast(err.message||"Não foi possível anexar o documento da cotação.","error");}finally{setSubindoAnexoCotacao(false);}};
 
   // Mapa de cotação decidido por item: um pedido por fornecedor vencedor,
@@ -2504,7 +2504,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
             <div style={{display:"grid",gridTemplateColumns:"auto 1fr",gap:"var(--arcd-space-3)",alignItems:"center",marginTop:"var(--arcd-space-2)"}}><div style={{width:68,height:68,borderRadius:"var(--arcd-radius-pill)",display:"grid",placeItems:"center",background:`conic-gradient(${mapaCompras.completude>=75?C.green:C.yellow} ${mapaCompras.completude}%,var(--arcd-surface-muted) 0)`,position:"relative"}}><span style={{width:52,height:52,borderRadius:"var(--arcd-radius-pill)",background:"var(--arcd-surface-card)",display:"grid",placeItems:"center",fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{Math.round(mapaCompras.completude)}%</span></div><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)"}}>{mapaCompras.completude>=80?"Dados suficientes para decisões gerenciais consistentes.":mapaCompras.completude>=55?"A base já orienta decisões, mas ainda existem pontos cegos.":"A base é insuficiente para prever prazo, custo e risco com segurança."}</p></div>
             <div style={{marginTop:"var(--arcd-space-3)",display:"grid",gap:"var(--arcd-space-1)"}}>{[
               ["Cobertura por cotação",`${mapaCompras.coberturaCotacao.toFixed(0)}%`],
-              ["Propostas por cotação",mapaCompras.concorrencia.toFixed(1)],
+              ["Propostas por cotação",mapaCompras.concorrencia.toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})],
               ["Entregas no prazo",mapaCompras.pontualidade===null?"Sem base":`${mapaCompras.pontualidade.toFixed(0)}%`],
               ["Concentração top 3",`${mapaCompras.concentracaoTop3.toFixed(0)}%`],
             ].map(([l,v])=><div key={l} style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",paddingTop:"var(--arcd-space-1)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)"}}><span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{l}</span><b style={{fontSize:"var(--arcd-type-caption)"}}>{v}</b></div>)}</div>
@@ -2577,7 +2577,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
         <TabRow tabs={[["pendentes","Pendentes"],["liberados","Liberados"],["nao_conciliados","Sem conciliação"],["todos","Todos"]]} active={filtroFinanceiro} onChange={setFiltroFinanceiro}/>
         {pedidosFinanceiros.length===0?<div className="compras-empty" style={{padding:"var(--arcd-space-6)",textAlign:"center",border:"var(--arcd-border-width) dashed var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)"}}><Ic n="check" s={22} color={C.green}/><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-2)"}}>Nenhuma pendência neste filtro</p></div>:pedidosFinanceiros.map(p=>{const st=statusPagamentoPedido(p),saldo=saldoPagamentoPedido(p),recebido=statusPedido(p)==="recebido",cor=st==="pago"?C.green:st==="parcial"?C.orange:C.red;return <div className="compras-payment-card" data-status={st} key={p.id} style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid ${cor}55`,borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3) var(--arcd-space-3)"}}>
           <div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"flex-start",flexWrap:"wrap"}}><div style={{minWidth:0}}><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{p.numero} · {nomeForn(p.fornecedorId)}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{(p.itens||[]).map(i=>`${nomeMat(i.materialId)} (${Number(i.qtd||0).toLocaleString("pt-BR")} ${purchaseUnitOf(i)})`).join(" · ")}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>Pedido {fmtDate(p.data)}{p.previsao?` · entrega prevista ${fmtDate(p.previsao)}`:""}</p></div><div style={{textAlign:"right"}}><Badge color={cor}>{st==="pago"?"QUITADO / LIBERADO":st==="parcial"?"PAGAMENTO PARCIAL":"AGUARDANDO PAGAMENTO"}</Badge><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-1)"}}>{fmt(totalPedido(p))}</p>{saldo>0&&<p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-danger-text)"}}>saldo {fmt(saldo)}</p>}</div></div>
-          {(p.pagamentos||[]).length>0&&<div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap",marginTop:"var(--arcd-space-2)"}}>{p.pagamentos.map(pg=><div key={pg.id} style={{display:"inline-flex",alignItems:"center",gap:"var(--arcd-space-1)",fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:pg.conciliado?"var(--arcd-success-text)":"var(--arcd-warning-text)",background:pg.conciliado?"color-mix(in srgb, var(--arcd-success-text) 5%, transparent)":"color-mix(in srgb, var(--arcd-warning-text) 5%, transparent)",border:`var(--arcd-border-width) solid ${pg.conciliado?"var(--arcd-success-text)":"var(--arcd-warning-text)"}44`,borderRadius:"var(--arcd-radius-pill)",padding:"var(--arcd-space-half) var(--arcd-space-1) var(--arcd-space-half) var(--arcd-space-2)"}}><span>{fmt(pg.valor)} · {origemPagamentoLabel(pg.origem)} · {pg.conciliado?"conciliado":"a conciliar"}</span>{(pg.comprovantes||[]).map(a=><a key={a.id} href={a.url} target="_blank" rel="noreferrer" style={{color:"var(--arcd-action-primary)",textDecoration:"underline",fontWeight:"var(--arcd-font-weight-semibold)"}} title={a.legenda||a.nome}>comprovante ↗</a>)}{canManagePurchases(currentUser?.role)&&<StandardButton variant="secondary" size="icon" type="button" onClick={()=>excluirPagamento(p,pg)} title="Excluir pagamento" aria-label={`Excluir pagamento de ${fmt(pg.valor)}`}><Ic n="trash"/></StandardButton>}</div>)}</div>}
+          {(p.pagamentos||[]).length>0&&<div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap",marginTop:"var(--arcd-space-2)"}}>{p.pagamentos.map(pg=><div key={pg.id} style={{display:"inline-flex",alignItems:"center",gap:"var(--arcd-space-1)",fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:pg.conciliado?"var(--arcd-success-text)":"var(--arcd-warning-text)",background:pg.conciliado?"color-mix(in srgb, var(--arcd-success-text) 5%, transparent)":"color-mix(in srgb, var(--arcd-warning-text) 5%, transparent)",border:`var(--arcd-border-width) solid ${pg.conciliado?"var(--arcd-success-text)":"var(--arcd-warning-text)"}`,borderRadius:"var(--arcd-radius-pill)",padding:"var(--arcd-space-half) var(--arcd-space-1) var(--arcd-space-half) var(--arcd-space-2)"}}><span>{fmt(pg.valor)} · {origemPagamentoLabel(pg.origem)} · {pg.conciliado?"conciliado":"a conciliar"}</span>{(pg.comprovantes||[]).map(a=><a key={a.id} href={a.url} target="_blank" rel="noreferrer" style={{color:"var(--arcd-action-primary)",textDecoration:"underline",fontWeight:"var(--arcd-font-weight-semibold)"}} title={a.legenda||a.nome}>comprovante ↗</a>)}{canManagePurchases(currentUser?.role)&&<StandardButton variant="secondary" size="icon" type="button" onClick={()=>excluirPagamento(p,pg)} title="Excluir pagamento" aria-label={`Excluir pagamento de ${fmt(pg.valor)}`}><Ic n="trash"/></StandardButton>}</div>)}</div>}
           {recebido&&st!=="pago"&&<p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-danger-text)",marginTop:"var(--arcd-space-2)"}}>Registro legado: material recebido sem quitação vinculada. Regularize o financeiro para encerrar a inconsistência.</p>}
           <div style={{display:"flex",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)",flexWrap:"wrap"}}>{saldo>0&&canManagePurchases(currentUser?.role)&&<Btn size="sm" onClick={()=>abrirPagamento(p)}>Registrar pagamento</Btn>}{st==="pago"&&!recebido&&<Btn size="sm" v="success" onClick={()=>setRecModal(p)}><Ic n="check"/> Receber na obra</Btn>}<Btn size="sm" v="ghost" onClick={()=>irParaPedidos(p.numero)}>Abrir pedido</Btn>{podeExcluirCompra&&<Btn size="sm" v="danger" onClick={()=>abrirExclusaoCompra(p)}><Ic n="trash"/> Excluir compra</Btn>}</div>
         </div>})}
@@ -2621,7 +2621,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
           <Sel label="Período" value={periodoHistorico} onChange={setPeriodoHistorico} options={[["6","Últimos 6 meses"],["12","Últimos 12 meses"],["24","Últimos 24 meses"],["todos","Todo o histórico"]].map(([v,l])=>({v,l}))}/>
         </div>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}>
-          <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}><b style={{color:"var(--arcd-text-primary)"}}>{comprasHistoricoFiltradas.length}</b> compra(s) · total <b style={{color:"var(--arcd-text-primary)"}}>{fmt(comprasHistoricoFiltradas.reduce((s,p)=>s+totalPedido(p),0))}</b> · empresa <b style={{color:"var(--arcd-action-primary)"}}>{fmt(comprasHistoricoFiltradas.reduce((s,p)=>s+(p.pagamentos||[]).filter(pg=>pg.origem==="empresa").reduce((a,pg)=>a+Number(pg.valor||0),0),0))}</b> · caixa das obras <b style={{color:"var(--arcd-action-primary)"}}>{fmt(comprasHistoricoFiltradas.reduce((s,p)=>s+(p.pagamentos||[]).filter(pg=>pg.origem==="caixa_obra").reduce((a,pg)=>a+Number(pg.valor||0),0),0))}</b> · cliente direto <b style={{color:"var(--arcd-action-primary)"}}>{fmt(comprasHistoricoFiltradas.reduce((s,p)=>s+(p.pagamentos||[]).filter(pg=>pg.origem==="cliente_direto").reduce((a,pg)=>a+Number(pg.valor||0),0),0))}</b></p>
+          <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}><b style={{color:"var(--arcd-text-primary)"}}>{contar(comprasHistoricoFiltradas.length,"compra","compras")}</b> · total <b style={{color:"var(--arcd-text-primary)"}}>{fmt(comprasHistoricoFiltradas.reduce((s,p)=>s+totalPedido(p),0))}</b> · empresa <b style={{color:"var(--arcd-action-primary)"}}>{fmt(comprasHistoricoFiltradas.reduce((s,p)=>s+(p.pagamentos||[]).filter(pg=>pg.origem==="empresa").reduce((a,pg)=>a+Number(pg.valor||0),0),0))}</b> · caixa das obras <b style={{color:"var(--arcd-action-primary)"}}>{fmt(comprasHistoricoFiltradas.reduce((s,p)=>s+(p.pagamentos||[]).filter(pg=>pg.origem==="caixa_obra").reduce((a,pg)=>a+Number(pg.valor||0),0),0))}</b> · cliente direto <b style={{color:"var(--arcd-action-primary)"}}>{fmt(comprasHistoricoFiltradas.reduce((s,p)=>s+(p.pagamentos||[]).filter(pg=>pg.origem==="cliente_direto").reduce((a,pg)=>a+Number(pg.valor||0),0),0))}</b></p>
           {!obraIdFixo&&<div className="mrc-submenu" role="group" aria-label="Abrangência do histórico">{[["obra","Obra atual"],["todas","Todas visíveis"]].map(([v,l])=><StandardButton variant="secondary" key={v} aria-pressed={escopoHistorico===v} onClick={()=>setEscopoHistorico(v)} style={{}}>{l}</StandardButton>)}</div>}
         </div>
         {!comprasHistoricoFiltradas.length?<div style={{padding:"var(--arcd-space-6)",textAlign:"center",background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) dashed var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)"}}><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Nenhuma compra encontrada</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Altere os filtros ou amplie o período.</p></div>:
@@ -2685,7 +2685,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
           <div className="purchase-delivery-attention" role="status"><div><strong>{quantityLabel(atrasados.length,'pedido')} com entrega atrasada</strong><p>{atrasados.slice(0,3).map(x=>[x.pedido.numero,nomeForn(x.pedido.fornecedorId),quantityLabel(x.diasAtraso,'dia')].join(" · ")).join(" · ")}</p></div><Button variant="outline" size="sm" aria-pressed={filtroPedidos.atrasados} onClick={()=>patchFiltroPedidos({atrasados:!filtroPedidos.atrasados})}>{filtroPedidos.atrasados?"Mostrar todos os pedidos":"Ver só os atrasados"}</Button></div>
         )}
         {Array.isArray(filtroPedidos.ids)&&<p className="purchase-order-origin" role="note">
-          Mostrando os pedidos de <strong>{filtroPedidos.origem||"um recorte selecionado"}</strong>.
+          Mostrando os pedidos de <strong>{filtroPedidos.origem||"um recorte selecionado"}</strong>
           <Button variant="ghost" size="sm" onClick={()=>patchFiltroPedidos({ids:null,origem:""})}>Ver todos os pedidos</Button></p>}
 
         <PurchaseDocumentList id="pedidos" label="Pedidos de compra" noun={["pedido","pedidos"]}
@@ -2775,7 +2775,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
                   </div>
                 );})()}
                 <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>
-                  {pct.toFixed(1)}% do orçamento comprometido em pedidos enviados
+                  {pct1(pct)} do orçamento comprometido em pedidos enviados
                 </p>
               </div>
             );
@@ -2926,24 +2926,23 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
                   {isDesktop&&<span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>{participantesDaCotacao(c).length}</span>}
                   {isDesktop&&<span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{fmtDate(sol?.necessidade||c.data)}</span>}
                   {isDesktop&&<Badge color={c.status==="decidida"?C.green:C.blue}>{rotuloCotacao}</Badge>}
-                  {isDesktop&&<span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:prioridade==="urgente"?"var(--arcd-danger-text)":"var(--arcd-warning-text)"}}>{prioridade==="urgente"?"Alta":"Média"}</span>}
+                  {isDesktop&&<span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:prioridade==="urgente"?"var(--arcd-danger-text)":"var(--arcd-text-secondary)"}}>{prioridade==="urgente"?"Urgente":"Normal"}</span>}
                   <div className="purchase-quote-actions">{podeProcessar&&<OrderActionMenu label={`Mais ações da cotação ${codigo}`} destrutivas={[{id:"excluir",label:"Excluir cotação"}]} onSelect={()=>excluirCotacao(c)}/>}</div>
                 </div>
-                {!isDesktop&&<div style={{display:"flex",gap:"var(--arcd-space-1)",padding:"var(--arcd-space-0) var(--arcd-space-3) var(--arcd-space-2)",flexWrap:"wrap"}}><Badge color={c.status==="decidida"?C.green:C.blue}>{rotuloCotacao}</Badge><Badge color={prioridade==="urgente"?C.red:C.orange}>{prioridade==="urgente"?"Alta":"Média"}</Badge><span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",alignSelf:"center"}}>{contar(participantesDaCotacao(c).length,"fornecedor","fornecedores")} · {fmtDate(sol?.necessidade||c.data)}</span></div>}
+                {!isDesktop&&<div style={{display:"flex",gap:"var(--arcd-space-1)",padding:"var(--arcd-space-0) var(--arcd-space-3) var(--arcd-space-2)",flexWrap:"wrap"}}><Badge color={c.status==="decidida"?C.green:C.blue}>{rotuloCotacao}</Badge><Badge color={prioridade==="urgente"?C.red:C.muted}>{prioridade==="urgente"?"Urgente":"Normal"}</Badge><span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",alignSelf:"center"}}>{contar(participantesDaCotacao(c).length,"fornecedor","fornecedores")} · {fmtDate(sol?.necessidade||c.data)}</span></div>}
                 <PurchaseRecordFlow data={data} type="quote" record={{...c,numero:codigo}} onOpen={abrirVinculoCompra}/>
                 {expandida&&<div id={`quote-comparison-${c.id}`} style={{padding:"var(--arcd-space-0) var(--arcd-space-3) var(--arcd-space-3)",background:"var(--arcd-surface-muted)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>
                   <QuoteComparisonWorkspace quote={{...c,numero:codigo}} data={data} canManage={podeProcessar}
                     actions={podeProcessar&&c.status==="aberta"&&pendentes>0?<Btn onClick={event=>abrirDecisaoCotacao(c,event)}>Decidir e gerar pedidos</Btn>:null} dispatchCommand={dispatchCommand} currentUser={currentUser}
                     supplierRating={id=>textoNotaFornecedor(avaliacaoForn.get(String(id)))}
                     onOpenOrder={pedidoId=>setFichaCompra({pedidoId})}
-                    documents={ord.map(p=><div key={p.id} className="purchase-quote-documents"><b>Documentos · {nomeForn(p.fornecedorId)}</b><LinksDocumentosAuditaveis documentos={p.documentos||[]} subindo={subindoAnexoCotacao&&anexoCotacao?.cotacao?.id===c.id&&anexoCotacao?.proposta?.id===p.id} onSelecionar={e=>selecionarDocumentoCotacao(c,p,e)} C={C}/></div>)}/>
+                    documents={participantesDaCotacao(c).map(p=><div key={p.id} className="purchase-quote-documents"><b>Documentos · {nomeForn(p.fornecedorId)}</b><LinksDocumentosAuditaveis documentos={p.documentos||[]} subindo={subindoAnexoCotacao&&anexoCotacao?.cotacao?.id===c.id&&anexoCotacao?.proposta?.id===p.id} onSelecionar={podeEnviarPedido&&c.status==="aberta"?e=>selecionarDocumentoCotacao(c,p,e):null} C={C}/></div>)}/>
                   <Button variant="secondary" onClick={()=>setFichaCompra({cotacaoId:c.id})}>Ficha da compra conjunta · notas e anexos</Button>
                   <div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"center",flexWrap:"wrap",marginTop:"var(--arcd-space-2)"}}>
                     <span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{c.economia>0?`Economia registrada: ${fmt(c.economia||0)}`:"Escolha a proposta de cada item considerando preço, prazo e documentação."}</span>
                     <div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap"}}>
                       <Button variant="secondary" size="sm" aria-label={`Abrir mapa completo · ${codigo}`} onClick={()=>setCotConsulta({cotacaoId:c.id,selecao:{}})}>Abrir mapa completo</Button>
                       {podeProcessar&&c.status==="aberta"&&<Btn size="sm" v="ghost" onClick={()=>setCotModal(formularioDaCotacao(c))}>Editar mapa</Btn>}
-                      {podeProcessar&&<Btn size="sm" v="danger" onClick={()=>excluirCotacao(c)}><Ic n="trash"/> Excluir cotação</Btn>}
                     </div>
                   </div>
                 </div>}
@@ -3093,21 +3092,19 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
           {recovering?<p role="status">Aguardando confirmação dos pedidos. Use Conferir envio anterior ou Retomar trabalho salvo.</p>
             :outdated?<p role="alert">A cotação mudou. Feche a revisão e confira a cotação atual antes de gerar pedidos.</p>
             :<p>Confira fornecedor, prazo e valor de cada item. Itens sem escolha ficam pendentes.</p>}
-          {!recovering&&!outdated&&<ResumoDaCotacao quote={cot} nomeFornecedor={nomeForn}/>}
+          <div role="status">{!outdated&&(avaliacao.erro?!recovering&&avaliacao.erro:<section aria-label="Resumo dos pedidos">
+            <p><strong>{contar(avaliacao.grupos.length,"pedido","pedidos")} · {fmt(avaliacao.total)}</strong>{avaliacao.restantes>0&&` · ${contar(avaliacao.restantes,"item pendente","itens pendentes")}`}</p>
+            {avaliacao.grupos.map(g=><p key={g.fornecedorId}>{nomeForn(g.fornecedorId)} · {contar(g.itens.length,"item","itens")} · {fmt(g.total)}{g.custoDoSaldo&&` · saldo da cotação: ${g.custoFinal.frete>0?`frete inteiro (${fmt(g.custoFinal.frete)}); `:""}demais custos na proporção dos itens`}</p>)}
+          </section>)}</div>
           <fieldset className="quote-decision-items" disabled={Boolean(busy||recovering||outdated)}>
-          {pendentesCot.map(l=>{const sel=escolhas[l.item.id]||"",exige=sel&&escolhaPrecisaJustificativa(l,sel);return <div key={l.item.id} className="quote-decision-item">
-            <p className="brk" style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{nomeMat(l.item.materialId)} · {l.qtd.toLocaleString("pt-BR")} {purchaseUnitOf(l.item)}</p>
-            {!l.ofertas.length?<p>Sem oferta disponível. O item continua pendente na cotação.</p>:<Sel label={`Fornecedor · ${nomeMat(l.item.materialId)}`} value={sel} onChange={v=>setCotDecisao(d=>({...d,escolhas:{...d.escolhas,[l.item.id]:v}}))}
+          {pendentesCot.map(l=>{const sel=escolhas[l.item.id]||"",exige=sel&&escolhaPrecisaJustificativa(l,sel),item=`${nomeMat(l.item.materialId)} · ${l.qtd.toLocaleString("pt-BR")} ${purchaseUnitOf(l.item)}`;return <div key={l.item.id} className="quote-decision-item">
+            {!l.ofertas.length?<><p className="brk" style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{item}</p><p>Sem oferta disponível. O item continua pendente na cotação.</p></>:<Sel label={`Fornecedor · ${item}`} value={sel} onChange={v=>setCotDecisao(d=>({...d,escolhas:{...d.escolhas,[l.item.id]:v}}))}
               options={[{v:"",l:"Deixar pendente"},...l.ofertas.map(o=>({v:o.proposta.id,l:`${nomeForn(o.proposta.fornecedorId)} · ${fmt(o.total)} no item · ${o.proposta.prazoDias==null||o.proposta.prazoDias===""?"Prazo não informado":contar(o.proposta.prazoDias,"dia","dias")} · nota ${textoNotaFornecedor(avaliacaoForn.get(String(o.proposta.fornecedorId)))}`}))]}/>}
             {exige&&<Inp label="Justificativa da decisão (recomendada)" value={just[l.item.id]||""} onChange={v=>setCotDecisao(d=>({...d,justificativas:{...d.justificativas,[l.item.id]:v}}))} placeholder={l.ofertas.length<2?"Item com uma única proposta: por que comprar assim?":"Prazo, qualidade, disponibilidade, condição de pagamento..."}/>}
           </div>;})}
           </fieldset>
-          {!avaliacao.erro&&!outdated&&<section className="quote-decision-summary" aria-label="Resumo dos pedidos">
-            <p><strong>{contar(avaliacao.grupos.length,"pedido","pedidos")} · {fmt(avaliacao.total)}</strong>{avaliacao.restantes>0&&` · ${contar(avaliacao.restantes,"item pendente","itens pendentes")}`}</p>
-            {avaliacao.grupos.map(g=><p key={g.fornecedorId}>{nomeForn(g.fornecedorId)} · {contar(g.itens.length,"item","itens")} · {fmt(g.total)}{g.custoDoSaldo&&` · saldo da cotação: ${g.custoFinal.frete>0?`frete inteiro (${fmt(g.custoFinal.frete)}); `:""}demais custos na proporção dos itens`}</p>)}
-          </section>}
+          {!recovering&&!outdated&&<ResumoDaCotacao quote={cot} nomeFornecedor={nomeForn}/>}
           <WorkflowWarnings warnings={avaliacao.warnings||[]}/>
-          {!recovering&&!outdated&&avaliacao.erro&&<p role="status">{avaliacao.erro}</p>}
         </div></Modal>;})()}
       {recModal  && <ModalRecebimento pedido={recModal} obraNome={obraPorId.get(recModal.obraId)?.name} onClose={()=>{
         const origin=receiptReturn.current;receiptReturn.current=null;setRecModal(null);

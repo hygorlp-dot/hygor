@@ -22,5 +22,4 @@
 .quote-decision,.quote-decision-items { display:grid; gap:var(--arcd-space-3); min-width:0; }
 .quote-decision-items { margin:0; padding:0; border:0; }
 .quote-decision-item { display:grid; gap:var(--arcd-space-2); padding-block:var(--arcd-space-3); border-block-start:var(--arcd-border-width) solid var(--arcd-border-default); }
-.quote-decision-summary { padding-block-start:var(--arcd-space-3); border-block-start:var(--arcd-border-width) solid var(--arcd-border-default); }
 @media(max-width:600px) { .supplier-response-queue li { align-items:stretch; flex-direction:column; } .supplier-response-queue button { min-height:44px; } .quote-comparison-scroll tr > :first-child { min-width:140px; max-width:160px; } }

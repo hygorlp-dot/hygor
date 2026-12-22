@@ -47,7 +47,7 @@
     font-weight: 600;
   }
 
-  [data-theme] :is(.arcd-form-section__title, .team-list-head, .team-summary__item span) {
+  [data-theme] h2.arcd-form-section__title {
     font-weight: 500;
     text-transform: none;
     letter-spacing: normal;
