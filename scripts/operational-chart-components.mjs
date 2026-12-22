@@ -4,17 +4,22 @@ const UNUSED_IMPORTS = new Set([
   'Area',
   'AreaChart',
   'Brush',
+  'DefaultLegendContent',
   'ErrorBar',
   'Funnel',
   'FunnelChart',
+  'Legend',
   'PolarAngleAxis',
   'PolarRadiusAxis',
   'Radar',
   'RadarChart',
   'RadialBar',
   'RadialBarChart',
+  'ReferenceArea',
+  'ReferenceDot',
   'Scatter',
   'ScatterChart',
+  'ZAxis',
 ]);
 
 const STUB_COMPONENTS = [
@@ -53,6 +58,31 @@ const STUB_COMPONENTS = [
       'PolarRadiusAxis.axisType = "radiusAxis";',
       'PolarRadiusAxis.defaultProps = { type: "number", radiusAxisId: 0, cx: 0, cy: 0, angle: 0, orientation: "right", stroke: "#ccc", axisLine: true, tick: true, tickCount: 5, allowDataOverflow: false, scale: "auto", allowDuplicatedCategory: true };',
     ].join('\n'),
+  },
+  {
+    suffix: '/node_modules/recharts/es6/component/Legend.js',
+    exportName: 'Legend',
+    extra: 'Legend.defaultProps = { iconSize: 14, layout: "horizontal", align: "center", verticalAlign: "bottom" };',
+  },
+  {
+    suffix: '/node_modules/recharts/es6/component/DefaultLegendContent.js',
+    exportName: 'DefaultLegendContent',
+    extra: 'DefaultLegendContent.defaultProps = { iconSize: 14, layout: "horizontal", align: "center", verticalAlign: "middle" };',
+  },
+  {
+    suffix: '/node_modules/recharts/es6/cartesian/ReferenceArea.js',
+    exportName: 'ReferenceArea',
+    extra: 'ReferenceArea.defaultProps = { isFront: false, ifOverflow: "discard", xAxisId: 0, yAxisId: 0, r: 10, fill: "#ccc", fillOpacity: 0.5, stroke: "none", strokeWidth: 1 };',
+  },
+  {
+    suffix: '/node_modules/recharts/es6/cartesian/ReferenceDot.js',
+    exportName: 'ReferenceDot',
+    extra: 'ReferenceDot.defaultProps = { isFront: false, ifOverflow: "discard", xAxisId: 0, yAxisId: 0, r: 10, fill: "#fff", stroke: "#ccc", fillOpacity: 1, strokeWidth: 1 };',
+  },
+  {
+    suffix: '/node_modules/recharts/es6/cartesian/ZAxis.js',
+    exportName: 'ZAxis',
+    extra: 'ZAxis.defaultProps = { zAxisId: 0, range: [64, 64], scale: "auto", type: "number" };',
   },
 ];
 
@@ -104,7 +134,7 @@ export function operationalChartComponents() {
     },
     async resolveId(source, importer) {
       if (!importer?.replaceAll('\\', '/').includes('/node_modules/recharts/es6/')) return;
-      if (!/Brush|ErrorBar|Area|Scatter|PolarAngleAxis|PolarRadiusAxis/.test(source)) return;
+      if (!/Brush|ErrorBar|Area|Scatter|PolarAngleAxis|PolarRadiusAxis|Legend|DefaultLegendContent|ReferenceArea|ReferenceDot|ZAxis/.test(source)) return;
       const resolved = await this.resolve(source, importer, { skipSelf: true });
       const normalized = resolved?.id?.replaceAll('\\', '/');
       if (!normalized) return;
