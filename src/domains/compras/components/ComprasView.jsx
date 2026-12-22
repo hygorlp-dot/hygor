@@ -3104,7 +3104,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
           </fieldset>
           {!avaliacao.erro&&!outdated&&<section className="quote-decision-summary" aria-label="Resumo dos pedidos">
             <p><strong>{contar(avaliacao.grupos.length,"pedido","pedidos")} · {fmt(avaliacao.total)}</strong>{avaliacao.restantes>0&&` · ${contar(avaliacao.restantes,"item pendente","itens pendentes")}`}</p>
-            {avaliacao.grupos.map(g=><p key={g.fornecedorId}>{nomeForn(g.fornecedorId)} · {contar(g.itens.length,"item","itens")} · {fmt(g.total)}{g.freteSaldo>0&&` · inclui o frete inteiro de ${fmt(g.freteSaldo)}, porque parte dos itens já virou pedido`}</p>)}
+            {avaliacao.grupos.map(g=><p key={g.fornecedorId}>{nomeForn(g.fornecedorId)} · {contar(g.itens.length,"item","itens")} · {fmt(g.total)}{g.custoDoSaldo&&` · saldo da cotação: inclui o frete inteiro (${fmt(g.custoFinal.frete)}) e os demais custos na proporção dos itens`}</p>)}
           </section>}
           <WorkflowWarnings warnings={avaliacao.warnings||[]}/>
           {!recovering&&!outdated&&avaliacao.erro&&<p role="status">{avaliacao.erro}</p>}

@@ -1129,7 +1129,7 @@ A decisão identifica os fornecedores e os itens atendidos.
 
 ### O que merece atenção
 
-Uma decisão parcial deixa outros itens em aberto. Se a proposta tem frete e um dos itens dela já virou pedido, o frete é cobrado inteiro no pedido do saldo, e esse pedido leva todos os itens pendentes dela. Usar o menor preço de cada item só sugere proposta com frete quando ela leva todos os seus itens. Com desconto, impostos ou despesas da compra inteira, escolha outro fornecedor ou abra nova cotação. A alçada soma todos os pedidos da cotação, menos os cancelados. Na ficha da compra conjunta, abra Custos para comparar as propostas e Itens e orçamento para rastrear os vínculos registrados.
+Uma decisão parcial deixa outros itens em aberto. Se a proposta tem frete e um dos itens dela já virou pedido, o frete é cobrado inteiro no pedido do saldo, e esse pedido leva todos os itens pendentes dela. Usar o menor preço de cada item só sugere proposta com custos adicionais quando ela leva todos os seus itens. Desconto, impostos e despesas entram na proporção do valor desses itens. A alçada soma todos os pedidos da cotação, menos os cancelados. Na ficha da compra conjunta, abra Custos para comparar as propostas e Itens e orçamento para rastrear os vínculos registrados.
 
 ### Quem cuida de cada parte
 

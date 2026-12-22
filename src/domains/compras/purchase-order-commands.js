@@ -730,7 +730,7 @@ const decideQuoteMap=(data,command,now)=>{
     const orderId=orderIds[index];
     const proposal=(quote.propostas||[]).find(item=>item.id===group.propostaId);
     const raw={
-      custoFinal:proposal?.custoFinal?{...proposal.custoFinal}:null,
+      custoFinal:group.custoFinal?{...group.custoFinal}:null,
       ...normalizeOrderTerms(proposal||{}).fields,
       id:orderId,numero:String(orders[group.fornecedorId]?.number||"").trim(),obraId:quote.obraId,
       fornecedorId:group.fornecedorId,data:date,previsao:String(payload.forecast||"")||previsaoPeloPrazo(date,proposal?.prazoDias),

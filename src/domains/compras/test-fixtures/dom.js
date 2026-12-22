@@ -4,6 +4,8 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+// O jsdom não rola a página; a tela chama isso num quadro de animação posterior.
+Element.prototype.scrollIntoView ??= () => {};
 const montados = [];
 
 export async function montar(elemento) {

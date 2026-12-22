@@ -70,10 +70,6 @@
     color: var(--arcd-nav-text) !important;
   }
 
-  [data-theme] div:has(> .settings-user-actions) {
-    flex-wrap: wrap;
-    min-width: 0;
-  }
 
   @media (max-width: 1099px) {
     [data-theme] .arcd-main {

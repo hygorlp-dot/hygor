@@ -306,7 +306,8 @@ describe("compra do saldo de uma cotação já decidida em parte", () => {
     // Prévia: 1 × 20 + 3 × 30 + 7 de frete.
     const previa = avaliarEscolhasCotacao(quote, { b: "pr-1", c: "pr-1" });
     expect(previa.total).toBeCloseTo(117, 6);
-    expect(previa.grupos[0].freteSaldo).toBe(7);
+    expect(previa.grupos[0].custoFinal.frete).toBe(7);
+    expect(previa.grupos[0].custoDoSaldo).toBe(true);
     expect(sugestaoDeEscolhas(quote)).toEqual({ b: "pr-1", c: "pr-1" });
     const saldo = decidir(parcial.data, { b: "pr-1", c: "pr-1" }, pedido("pc-2", "f-1"));
     expect(saldo.ok).toBe(true);
@@ -332,10 +333,39 @@ describe("compra do saldo de uma cotação já decidida em parte", () => {
     expect(decidir(parcial, { b: "pr-1" }, pedido("pc-2", "f-1")).reason).toMatch(/integralmente/);
   });
 
-  it.each(["desconto", "impostos", "despesas"])("continua recusando o saldo de proposta com %s da compra inteira", campo => {
-    const parcial = decidir(salvarOk(base(), tres({ [campo]: 3 })).data, { a: "pr-2" }, pedido("pc-1", "f-2")).data;
-    expect(decidir(parcial, { b: "pr-1", c: "pr-1" }, pedido("pc-2", "f-1")).reason).toMatch(/já virou pedido/);
-    expect(sugestaoDeEscolhas(parcial.cotacoes[0])).toEqual({ b: "pr-2", c: "pr-2" });
+  it("no saldo, desconto, impostos e despesas entram na proporção dos itens e o frete, inteiro", () => {
+    // Cesta 20+20+90=130; saldo 20+90=110. Desconto 13 → 11; impostos 26 → 22; despesas 6,50 → 5,50.
+    const parcial = decidir(salvarOk(base(), tres({ desconto: 13, impostos: 26, despesas: 6.5 })).data, { a: "pr-2" }, pedido("pc-1", "f-2")).data;
+    const previa = avaliarEscolhasCotacao(parcial.cotacoes[0], { b: "pr-1", c: "pr-1" });
+    expect(previa.total).toBe(133.5);
+    const saldo = decidir(parcial, { b: "pr-1", c: "pr-1" }, pedido("pc-2", "f-1"));
+    expect(saldo.ok).toBe(true);
+    const order = saldo.data.pedidos.find(p => p.id === "pc-2");
+    expect(total(order)).toBe(13350);
+    expect(order.custoFinal).toEqual({ frete: 7, desconto: 11, impostos: 22, despesas: 5.5 });
+    // A proposta do fornecedor continua como foi enviada.
+    expect(saldo.data.cotacoes[0].propostas[0].custoFinal.desconto).toBe(13);
+  });
+
+  it("a prévia usa os centavos do pedido, sem e com adicionais", () => {
+    const quebrada = cotacao([p1({ precos: { a: 1.005, b: 3.333 } }), p2({ precos: { a: 1.111, b: 9 } })]);
+    quebrada.itens = quebrada.itens.map(item => ({ ...item, qtd: 1.337 }));
+    for (const custoFinal of [undefined, { ...ZERO, frete: 1.99 }]) {
+      const quote = { ...quebrada, propostas: quebrada.propostas.map(p => ({ ...p, custoFinal })) };
+      const result = decidir(salvarOk(base(), quote).data, { a: "pr-1", b: "pr-1" }, pedido("pc-1", "f-1"));
+      expect(result.ok).toBe(true);
+      expect(Math.round(avaliarEscolhasCotacao(quote, { a: "pr-1", b: "pr-1" }).total * 1e6)).toBe(total(result.data.pedidos[0]) * 1e4);
+    }
+  });
+
+  it("o resumo só anuncia divisão que a decisão aceita", () => {
+    // pr-1 vence só o item "a", mas o frete dela não se divide: a sugestão é tudo de pr-2.
+    const quote = cotacao([p1({ precos: { a: 1, b: 90 }, custoFinal: { ...ZERO, frete: 1 } }), p2({ custoFinal: ZERO })]);
+    const frases = resumoDaCotacao(quote, id => id).join(" ");
+    const sugerido = avaliarEscolhasCotacao(quote, sugestaoDeEscolhas(quote));
+    expect(sugerido.erro).toBeUndefined();
+    expect(frases).not.toMatch(/Dividir/);
+    expect(frases).toMatch(/Comprar tudo de f-2 .* a sugestão por item não reduz esse valor/);
   });
 
   it("a sugestão nunca divide uma proposta com frete, na primeira decisão nem no saldo", () => {

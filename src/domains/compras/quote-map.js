@@ -5,6 +5,7 @@
 // usarem a mesma regra nos dois formatos.
 
 import { contar } from "../../design-system/copy.js";
+import { toCents } from "../financeiro/facts.js";
 import { custoFinalDaProposta } from "./final-cost.js";
 import { estaIndisponivel } from "./quote-availability.js";
 export const ITEM_COTACAO_LEGADO="__item";
@@ -57,14 +58,18 @@ export const decisoesDaCotacao=quote=>{
 
 // Compra do saldo: parte dos itens que a proposta cotou já virou pedido, dela ou de outro
 // fornecedor. O frete é cobrado inteiro no pedido do saldo (decisão do responsável em
-// 22/12/2026), então o rateio usa só os itens pendentes. Desconto, impostos e despesas foram
-// negociados para a cesta inteira e continuam exigindo nova cotação.
+// 22/12/2026). Desconto, impostos e despesas acompanham o valor comprado: entram na proporção
+// dos itens que faltam, para o mesmo desconto não valer duas vezes.
 const jaTemItemDecidido=(quote,proposta)=>Object.keys(decisoesDaCotacao(quote)).some(itemId=>precoDaProposta(quote,proposta,itemId)>0);
-const temOutrosCustos=proposta=>["desconto","impostos","despesas"].some(key=>Number(proposta.custoFinal?.[key])>0);
+const temCustoDaCesta=proposta=>Object.values(proposta.custoFinal||{}).some(value=>Number(value)>0);
 export const custoNaDecisao=(quote,proposta)=>{
-  if(!(Number(proposta.custoFinal?.frete)>0)||temOutrosCustos(proposta)||!jaTemItemDecidido(quote,proposta))return custoFinalDaProposta(quote,proposta);
-  const decisoes=decisoesDaCotacao(quote),saldo=itensDaCotacao(quote).filter(item=>!decisoes[item.id]);
-  return custoFinalDaProposta(saldo.length?{...quote,itens:saldo}:quote,proposta);
+  const {custoFinal}=proposta,cesta={...custoFinalDaProposta(quote,proposta),custoFinal};
+  if(!cesta.complete||!temCustoDaCesta(proposta)||!jaTemItemDecidido(quote,proposta))return cesta;
+  const decisoes=decisoesDaCotacao(quote),itens=itensDaCotacao(quote).filter(item=>!decisoes[item.id]);
+  if(!itens.length)return cesta;
+  const saldo={...quote,itens},parte=custoFinalDaProposta(saldo,proposta).subtotal/cesta.subtotal;
+  const doSaldo=Object.fromEntries(Object.entries(custoFinal).map(([key,value])=>[key,key==="frete"?value:toCents(value*parte)/100]));
+  return {...custoFinalDaProposta(saldo,{...proposta,custoFinal:doSaldo}),custoFinal:doSaldo};
 };
 
 // Linha decidida mostra o preço que foi para o pedido. Decisões antigas não o guardam.
@@ -114,19 +119,14 @@ export const mapaDaCotacao=quote=>{
 
 export const itensPendentesDaCotacao=quote=>mapaDaCotacao(quote).linhas.filter(linha=>!linha.decisao);
 
-// Proposta que a decisão recusaria no saldo, por ter desconto, impostos ou despesas da cesta.
-const semCompraIntegral=(quote,proposta)=>temOutrosCustos(proposta)&&jaTemItemDecidido(quote,proposta);
-
-const temCustoDaCesta=proposta=>Object.values(proposta.custoFinal||{}).some(value=>Number(value)>0);
-
 // Sugestão inicial da tela: a melhor oferta de cada item pendente, numa combinação que a decisão
-// aceita. Proposta com frete só entra se levar todos os pendentes que cotou; senão, vale a próxima.
+// aceita. Proposta com custos adicionais só entra se levar todos os pendentes que cotou; senão, vale a próxima.
 export const sugestaoDeEscolhas=quote=>{
   const pendentes=itensPendentesDaCotacao(quote),fora=new Set();
-  const linhas=pendentes.filter(linha=>linha.melhorPropostaId&&linha.ofertas.every(({proposta})=>!proposta.custoFinal||custoFinalDaProposta(quote,proposta).complete));
+  const linhas=pendentes.filter(linha=>linha.melhorPropostaId&&linha.ofertas.every(({proposta})=>!proposta.custoFinal||custoNaDecisao(quote,proposta).complete));
   for(;;){
     const escolhas=Object.fromEntries(linhas
-      .map(linha=>[linha.item.id,linha.ofertas.find(({proposta})=>!fora.has(proposta.id)&&!semCompraIntegral(quote,proposta))?.proposta.id])
+      .map(linha=>[linha.item.id,linha.ofertas.find(({proposta})=>!fora.has(proposta.id))?.proposta.id])
       .filter(([,propostaId])=>propostaId));
     const dividida=quote.propostas?.find(({id,...proposta})=>temCustoDaCesta(proposta)&&Object.values(escolhas).includes(id)
       &&pendentes.some(linha=>escolhas[linha.item.id]!==id&&linha.ofertas.some(oferta=>oferta.proposta.id===id)));
@@ -162,8 +162,7 @@ export const avaliarEscolhasCotacao=(quote,escolhas={},justificativas={})=>{
     if(oferta.proposta.custoFinal){
       const cost=custoNaDecisao(quote,oferta.proposta);
       if(!cost.complete)return {erro:"Complete frete, desconto, impostos adicionais e despesas da proposta antes de gerar pedidos. Informe zero quando não houver cobrança."};
-      // Frete fixo não é fracionado: a decisão leva todos os itens da proposta ainda pendentes.
-      if(semCompraIntegral(quote,oferta.proposta))return {erro:"Esta proposta tem desconto, impostos ou despesas da compra inteira e um dos itens dela já virou pedido. Escolha outro fornecedor para o saldo ou abra uma nova cotação com os itens que faltam."};
+      // Custo adicional não é fracionado: a decisão leva todos os itens da proposta ainda pendentes.
       if(temCustoDaCesta(oferta.proposta)&&pendentes.some(({item})=>precoDaProposta(quote,oferta.proposta,item.id)>0&&escolhas[item.id]!==propostaId)){
         return {erro:"A proposta com custos adicionais deve ser comprada integralmente. Para dividir os itens, revise a cotação com os custos de cada fornecedor."};
       }
@@ -180,7 +179,8 @@ export const avaliarEscolhasCotacao=(quote,escolhas={},justificativas={})=>{
     if(!grupos.has(fornecedorId)){
       grupos.set(fornecedorId,{fornecedorId,propostaId:oferta.proposta.id,
         prazoDias:Number(oferta.proposta.prazoDias||0),itens:[],
-        freteSaldo:jaTemItemDecidido(quote,oferta.proposta)?Number(oferta.proposta.custoFinal?.frete||0):0});
+        custoFinal:custoNaDecisao(quote,oferta.proposta).custoFinal,
+        custoDoSaldo:temCustoDaCesta(oferta.proposta)&&jaTemItemDecidido(quote,oferta.proposta)});
     }
     grupos.get(fornecedorId).itens.push({linha,precoUnit:oferta.precoUnit});
     // A economia compara com a cesta inteira do concorrente: decidir por partes não conta o
@@ -191,10 +191,10 @@ export const avaliarEscolhasCotacao=(quote,escolhas={},justificativas={})=>{
     decisoes[linha.item.id]={propostaId:oferta.proposta.id,precoUnit:oferta.precoUnit,justificativa,economia:economiaItem};
   }
   const lista=[...grupos.values()].map(grupo=>({
-    ...grupo,total:grupo.itens.reduce((sum,item)=>sum+item.precoUnit*item.linha.qtd,0),
+    ...grupo,total:grupo.itens.reduce((sum,item)=>sum+toCents(item.linha.qtd*item.precoUnit),0)/100,
   }));
   return {grupos:lista,economia,decisoes,warnings,
-    total:lista.reduce((sum,grupo)=>sum+grupo.total,0),
+    total:lista.reduce((sum,grupo)=>sum+toCents(grupo.total),0)/100,
     restantes:pendentes.length-escolhidos.length};
 };
 
@@ -217,26 +217,29 @@ export const resumoDaCotacao=(quote,nomeFornecedor=()=>"")=>{
   const resumo=[...propostas.values()].map(proposta=>{
     const ofertas=linhas.map(linha=>linha.ofertas.find(oferta=>oferta.proposta.id===proposta.id));
     return {proposta,vitorias:linhas.filter(linha=>linha.melhorPropostaId===proposta.id).length,
-      completo:!semOferta&&ofertas.every(Boolean),total:ofertas.reduce((soma,oferta)=>soma+(oferta?.total||0),0)};
+      completo:!semOferta&&ofertas.every(Boolean),total:ofertas.reduce((soma,oferta)=>soma+toCents(oferta?.total),0)/100};
   });
   const frases=[`${contar(pendentes.length,"item","itens")} a decidir, com preço de ${contar(resumo.length,"fornecedor","fornecedores")}.`];
   if(semOferta)frases.push(`${linhas.length.toLocaleString("pt-BR")} de ${contar(pendentes.length,"item","itens")} com oferta • ${semOferta.toLocaleString("pt-BR")} sem oferta.`);
+  // O total dividido é o da combinação que a decisão aceita, com os centavos do pedido.
+  const sugestao=sugestaoDeEscolhas(quote),avaliacao=avaliarEscolhasCotacao(quote,sugestao);
+  const divide=linhas.every(linha=>sugestao[linha.item.id]),dividido=avaliacao.total,pedidos=contar(avaliacao.grupos?.length||0,"pedido","pedidos");
+  const menores=linhas.every(linha=>sugestao[linha.item.id]===linha.melhorPropostaId),criterio=menores?"elo menor preço de cada item":"ela sugestão por item";
   const vencedores=resumo.filter(r=>r.vitorias).sort((a,b)=>b.vitorias-a.vitorias);
   frases.push(`Menor preço: ${vencedores.map(r=>`${nome(r.proposta)} em ${contar(r.vitorias,"item","itens")}`).join("; ")}.`);
-  const dividido=linhas.reduce((soma,linha)=>soma+linha.ofertas[0].total,0);
   const unico=resumo.filter(r=>r.completo).sort((a,b)=>a.total-b.total)[0];
   if(semOferta){
     const alvo=linhas.length===1?"do item com oferta":`dos ${linhas.length.toLocaleString("pt-BR")} itens com oferta`;
-    frases.push(`Total ${alvo}, pelo menor preço de cada item: ${reais(dividido)}, em ${contar(vencedores.length,"pedido","pedidos")}.`);
+    if(divide)frases.push(`Total ${alvo}, p${criterio}: ${reais(dividido)}, em ${pedidos}.`);
     frases.push(semOferta===1
       ?"O item sem oferta continua pendente na cotação."
       :`Os ${semOferta.toLocaleString("pt-BR")} itens sem oferta continuam pendentes na cotação.`);
   }else if(unico){
-    const diferenca=unico.total-dividido;
+    const diferenca=divide?unico.total-dividido:0,tudo=`Comprar tudo de ${nome(unico.proposta)} custa ${reais(unico.total)}`;
     frases.push(diferenca>0.005
-      ?`Comprar tudo de ${nome(unico.proposta)} custa ${reais(unico.total)}. Dividir pelo menor preço de cada item custa ${reais(dividido)}: ${reais(diferenca)} a menos (${(diferenca/unico.total*100).toLocaleString("pt-BR",{maximumFractionDigits:1})}%), em ${contar(vencedores.length,"pedido","pedidos")}.`
-      :`Comprar tudo de ${nome(unico.proposta)} custa ${reais(unico.total)} e já é a combinação mais barata.`);
-  }else frases.push(`Nenhum fornecedor cotou todos os itens. Pelo menor preço de cada item, o total é ${reais(dividido)}, em ${contar(vencedores.length,"pedido","pedidos")}.`);
+      ?`${tudo}. Dividir p${criterio} custa ${reais(dividido)}: ${reais(diferenca)} a menos (${(diferenca/unico.total*100).toLocaleString("pt-BR",{maximumFractionDigits:1})}%), em ${pedidos}.`
+      :`${tudo}${!divide?"":menores?" e já é a combinação mais barata":", e a sugestão por item não reduz esse valor"}.`);
+  }else frases.push(`Nenhum fornecedor cotou todos os itens.${divide?` P${criterio}, o total é ${reais(dividido)}, em ${pedidos}.`:""}`);
   const semConcorrencia=linhas.filter(linha=>linha.ofertas.length<2).length;
   if(semConcorrencia)frases.push(`${contar(semConcorrencia,"item tem","itens têm")} só uma proposta e ${semConcorrencia===1?"exige":"exigem"} justificativa.`);
   const prazos=resumo.filter(r=>Number(r.proposta.prazoDias)>0).sort((a,b)=>Number(a.proposta.prazoDias)-Number(b.proposta.prazoDias));
