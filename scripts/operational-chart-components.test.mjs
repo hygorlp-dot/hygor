@@ -14,7 +14,7 @@ it('permite apenas os componentes de gráficos usados pelo ERP', () => {
 });
 
 it('bloqueia componentes de gráficos excluídos do bundle sem revisão do adaptador', () => {
-  for (const name of ['Area', 'Brush', 'ErrorBar', 'Scatter', 'PolarAngleAxis', 'PolarRadiusAxis', 'AreaChart', 'RadarChart']) {
+  for (const name of ['Area', 'Brush', 'DefaultLegendContent', 'ErrorBar', 'Legend', 'Scatter', 'PolarAngleAxis', 'PolarRadiusAxis', 'ReferenceArea', 'ReferenceDot', 'ZAxis', 'AreaChart', 'RadarChart']) {
     expect(() => assertOperationalChartComponents(
       `import { ${name} } from "recharts";`,
       'View.jsx',
