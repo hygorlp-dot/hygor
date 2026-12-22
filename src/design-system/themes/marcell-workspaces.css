@@ -124,7 +124,6 @@
   .arcd-main[data-workspace] .workflow-tabs > :is(nav,details) { display: none; }
   .arcd-main[data-workspace] .workflow-tabs { display: block; }
   .arcd-main[data-workspace] .budget-bar { padding: var(--arcd-space-2) var(--arcd-space-2) !important; }
-  .arcd-main[data-workspace] .budget-kpi__alert { font-size: var(--arcd-type-caption); }
 }
 @media screen and (max-width:767px) {
   .arcd-main[data-workspace] .payroll-filter-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--arcd-space-2); margin-top: var(--arcd-space-3); }
