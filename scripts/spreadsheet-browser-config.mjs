@@ -7,7 +7,7 @@ import {readFileSync} from "node:fs";
 import {createHash} from "node:crypto";
 
 const require=createRequire(import.meta.url);
-const browserAdapterFiles=["spreadsheet-zip.js","zip-reader.js","spreadsheet-csv.js","exceljs-encryptor.cjs"].map(name=>fileURLToPath(new URL(`../src/lib/${name}`,import.meta.url)));
+const browserAdapterFiles=["spreadsheet-zip.js","zip-reader.js","exceljs-csv-stub.cjs","exceljs-encryptor.cjs"].map(name=>fileURLToPath(new URL(`../src/lib/${name}`,import.meta.url)));
 const adapterRevision=createHash("sha256").update([fileURLToPath(import.meta.url),...browserAdapterFiles].map(path=>readFileSync(path,"utf8")).join("\n")).digest("hex").slice(0,16);
 const bufferInject={Buffer:[require.resolve("buffer/"),"Buffer"]};
 // Usar os módulos do ExcelJS permite compartilhar streams e utilitários.
@@ -33,9 +33,6 @@ const encryptorPlugin=()=>({
     if(path.endsWith("/exceljs/lib/xlsx/xlsx.js")||path.endsWith("/exceljs/lib/utils/zip-stream.js")){
       const adapter=fileURLToPath(new URL("../src/lib/spreadsheet-zip.js",import.meta.url));
       before="const JSZip = require('jszip');";after=`const {default: JSZip} = require(${JSON.stringify(adapter)});`;
-    }else if(path.endsWith("/exceljs/lib/csv/csv.js")){
-      const adapter=fileURLToPath(new URL("../src/lib/spreadsheet-csv.js",import.meta.url));
-      before="const fastCsv = require('fast-csv');";after=`const fastCsv = require(${JSON.stringify(adapter)});`;
     }else if(path.endsWith("/exceljs/lib/xlsx/xform/sheet/cf-ext/cf-rule-ext-xform.js")){
       const uuid=resolve(dirname(require.resolve("uuid/package.json")),"dist/esm-browser/v4.js");
       before="const {v4: uuidv4} = require('uuid');";after=`const {default: uuidv4} = require(${JSON.stringify(uuid)});`;
@@ -58,6 +55,9 @@ const encryptorPlugin=()=>({
     // cifras e protocolos de crypto-browserify para proteger uma planilha.
     if(source==="../utils/encryptor"&&importer?.replaceAll("\\","/").endsWith("/exceljs/lib/doc/worksheet.js")){
       return fileURLToPath(new URL("../src/lib/exceljs-encryptor.cjs",import.meta.url));
+    }
+    if(source==="../csv/csv"&&importer?.replaceAll("\\","/").endsWith("/exceljs/lib/doc/workbook.js")){
+      return fileURLToPath(new URL("../src/lib/exceljs-csv-stub.cjs",import.meta.url));
     }
   },
 });
