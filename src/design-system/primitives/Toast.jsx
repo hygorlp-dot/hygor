@@ -24,8 +24,8 @@ export function useToast() {
 }
 
 /**
- * Região do aviso. Fica sempre montada (role="status", aria-live="polite"; erro
- * em role="alert"), para o leitor de tela anunciar a troca do texto. Com um
+ * Região do aviso. Fica sempre montada (aria-live polite; erro em assertive), para o
+ * leitor de tela anunciar a troca do texto; o papel status/alert só existe com mensagem. Com um
  * diálogo aberto (.arcd-modal-notice), entra no fluxo do diálogo, sem cobrir campos.
  */
 export function Toast({ toast, onDismiss, onPause, onResume, closeLabel = "Fechar aviso" }) {
@@ -47,8 +47,10 @@ export function Toast({ toast, onDismiss, onPause, onResume, closeLabel = "Fecha
     onFocus={event => { if (outside(event)) back.current = event.relatedTarget; onPause?.(); }}
     onBlur={event => { if (outside(event)) onResume?.(); }}
     onKeyDown={event => { if (toast && event.key === "Escape") { event.stopPropagation(); close(); } }}>
-    <p className="arcd-toast__message" role="status" aria-live="polite" aria-atomic="true">{error ? "" : toast?.msg}</p>
-    <p className="arcd-toast__message" role="alert" aria-atomic="true">{error ? toast.msg : ""}</p>
+    {/* As regiões vivas ficam sempre montadas, mas só ganham o papel status/alert com
+        mensagem: um alerta vazio em todo diálogo atrapalha leitores de tela e buscas por papel. */}
+    <p className="arcd-toast__message" role={toast && !error ? "status" : undefined} aria-live="polite" aria-atomic="true">{error ? "" : toast?.msg}</p>
+    <p className="arcd-toast__message" role={error ? "alert" : undefined} aria-live="assertive" aria-atomic="true">{error ? toast.msg : ""}</p>
     {toast && <Button variant="quiet" size="icon" aria-label={closeLabel} title={closeLabel} onClick={close}><X size={16} aria-hidden="true"/></Button>}
   </div>;
   return target ? createPortal(region, target) : region;

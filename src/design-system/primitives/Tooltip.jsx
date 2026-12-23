@@ -23,7 +23,9 @@ export function useTooltip(content, { delay = 300 } = {}) {
   };
   useEffect(() => {
     if (!at) return;
-    const key = event => { if (event.key === "Escape") { event.stopPropagation(); set(false); } }, hide = () => set(false);
+    // Esc fecha a dica; só deixa de chegar ao diálogo quando o foco está no gatilho
+    // (dica aberta pelo teclado). Aberta pelo ponteiro, o mesmo Esc também fecha o diálogo.
+    const key = event => { if (event.key === "Escape") { if (trigger.current?.contains(document.activeElement)) event.stopPropagation(); set(false); } }, hide = () => set(false);
     document.addEventListener("keydown", key, true);
     addEventListener("scroll", hide, true);
     addEventListener("resize", hide);

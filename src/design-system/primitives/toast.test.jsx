@@ -7,21 +7,27 @@ let el, root, api;
 function Host({ children }) { api = useToast(); return <>{children}<Toast toast={api.toast} onDismiss={api.dismiss} onPause={api.pause} onResume={api.resume}/></>; }
 beforeEach(() => { vi.useFakeTimers(); el = document.createElement("div"); document.body.append(el); root = createRoot(el); });
 afterEach(() => { act(() => root.unmount()); el.remove(); vi.useRealTimers(); });
-const status = () => document.querySelector('[role="status"]');
-const alert = () => document.querySelector('[role="alert"]');
+const status = () => document.querySelector('.arcd-toast__message[aria-live="polite"]');
+const alert = () => document.querySelector('.arcd-toast__message[aria-live="assertive"]');
 const wait = ms => act(() => { vi.advanceTimersByTime(ms); });
 const pointer = (node, type, relatedTarget = null) => act(() => { node.dispatchEvent(new MouseEvent(type, { bubbles: true, relatedTarget })); });
 
-it("região polida fica montada antes do aviso; erro vai para role=alert", () => {
+it("regiões vivas ficam montadas antes do aviso; o papel só existe com mensagem e erro vai para role=alert", () => {
   act(() => root.render(<Host/>));
   expect(status().getAttribute("aria-live")).toBe("polite");
   expect(status().textContent).toBe("");
+  // Sem mensagem, nenhum papel status/alert: um alerta vazio em todo diálogo confunde.
+  expect(document.querySelectorAll('[role="status"],[role="alert"]')).toHaveLength(0);
   act(() => api.showToast("Pedido salvo."));
   expect(status().textContent).toBe("Pedido salvo.");
+  expect(status().getAttribute("role")).toBe("status");
   expect(alert().textContent).toBe("");
+  expect(document.querySelectorAll('[role="alert"]')).toHaveLength(0);
   act(() => api.showToast("Não foi possível salvar o pedido.", "error"));
   expect(alert().textContent).toBe("Não foi possível salvar o pedido.");
+  expect(alert().getAttribute("role")).toBe("alert");
   expect(status().textContent).toBe("");
+  expect(document.querySelectorAll('[role="status"]')).toHaveLength(0);
 });
 
 it("some sozinho, mas o tempo para com o ponteiro em cima e retoma ao sair", () => {

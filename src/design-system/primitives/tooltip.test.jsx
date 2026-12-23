@@ -98,3 +98,16 @@ it("sem conteúdo, devolve o filho intacto", () => {
   expect(el.querySelector("button").hasAttribute("aria-describedby")).toBe(false);
   expect(document.querySelector("[role=tooltip]")).toBe(null);
 });
+
+it("aberta pelo ponteiro com o foco num campo, Escape fecha a dica e também chega ao diálogo", () => {
+  let dialogEscapes = 0;
+  act(() => root.render(<div onKeyDown={event => { if (event.key === "Escape") dialogEscapes++; }}><input aria-label="Campo"/><Tooltip content="Dica"><button type="button">Ação</button></Tooltip></div>));
+  const field = el.querySelector("input"), trigger = el.querySelector("button");
+  act(() => field.focus());
+  pointer(trigger, "pointerenter");
+  flush(400);
+  expect(tip(trigger).dataset.state).toBe("open");
+  act(() => { field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  expect(tip(trigger).dataset.state).toBe("closed");
+  expect(dialogEscapes).toBe(1);
+});
