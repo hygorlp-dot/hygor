@@ -63,7 +63,7 @@ test("associação parcial, falha, retentativa e desfazer preservam pagamentos",
   expect(app.state().transacoes.find(item=>item.id==="mt7l9lt5xrta").status).toBe("pendente");
   const noOverflow=await page.locator(".dre-reconciliation").evaluate(element=>element.scrollWidth<=element.clientWidth+1);
   expect(noOverflow).toBe(true);
-  await page.locator(".dre-reconciliation").screenshot({path:`C:/tmp/${testInfo.project.name}.png`});
+  await page.locator(".dre-reconciliation").screenshot({path:testInfo.outputPath("dre-reconciliation.png")});
   await page.getByRole("button",{name:"Desfazer vínculo",exact:true}).click();
   await page.getByLabel("Motivo para desfazer").fill("Composição não confirmada");
   await page.getByRole("button",{name:"Confirmar remoção do vínculo"}).click();
