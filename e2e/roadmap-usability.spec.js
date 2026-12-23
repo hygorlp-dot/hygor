@@ -20,7 +20,7 @@ async function enter(page,area,theme='marcell'){
 
 for(const width of [390,1440])test.describe(`${width}px`,()=>{
  test.use({viewport:{width,height:844},isMobile:width<600,hasTouch:width<600});
- for(const theme of ['marcell','operacional','saas','vidro'])test(`Novo lead mantém contraste em hover e abre o formulário: ${theme}`,async({page})=>{
+ for(const theme of ['marcell','noite','vidro'])test(`Novo lead mantém contraste em hover e abre o formulário: ${theme}`,async({page})=>{
   const check=await enter(page,'com_leads',theme);
   const button=page.getByRole('button',{name:'Novo lead',exact:true});await expect(button).toBeVisible();
   await button.hover();

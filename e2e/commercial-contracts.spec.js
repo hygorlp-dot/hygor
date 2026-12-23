@@ -54,7 +54,7 @@ async function setup(page,actor,{seed=false,linkedProposal=false,theme='marcell'
 }
 async function step(page,value){const nav=page.getByRole('navigation',{name:'Etapas do contrato'});if(page.viewportSize().width>=768)await nav.getByRole('button').filter({hasText:new RegExp(`^${String.fromCharCode(65+value)}\\.`)}).click();else await page.getByRole('combobox',{name:'Etapas do contrato',exact:true}).selectOption(String(value));}
 
-for(const theme of ['marcell','noite','plataforma'])test(`Contratos pesquisa pela proposta vinculada · ${theme}`,async({page},info)=>{
+for(const theme of ['marcell','noite','vidro'])test(`Contratos pesquisa pela proposta vinculada · ${theme}`,async({page},info)=>{
   await setup(page,seller,{seed:true,linkedProposal:true,theme});
   const search=page.getByLabel('Pesquisar contrato',{exact:true});
   await search.fill('PROP-0081');
@@ -79,7 +79,7 @@ for(const theme of ['marcell','noite','plataforma'])test(`Contratos pesquisa pel
 });
 
 test('Contratos respeita o acesso limitado a outra obra',async({page})=>{
-  await setup(page,{...seller,obraId:'w2'},{seed:true,linkedProposal:true,theme:'plataforma'});
+  await setup(page,{...seller,obraId:'w2'},{seed:true,linkedProposal:true,theme:'noite'});
   const search=page.getByLabel('Pesquisar contrato',{exact:true});
   await search.fill('PROP-0081');
   await expect(page.getByText('0 contratos no recorte',{exact:true})).toBeVisible();

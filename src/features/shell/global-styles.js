@@ -58,12 +58,12 @@ body{
 main h1{font-family:var(--type-display)!important;font-size:var(--fs-page-title)!important;font-weight:600!important;line-height:1.12!important;letter-spacing:-.55px!important}
 main h2:not(.page-hero__title){font-family:var(--type-display)!important;font-size:var(--fs-section-title)!important;font-weight:600!important;line-height:1.18!important;letter-spacing:-.32px!important}
 main h3:not(.arcd-dialog__title):not(.arcd-heading-page){font-family:var(--type-display)!important;font-size:var(--fs-card-title)!important;font-weight:600!important;line-height:1.24!important;letter-spacing:-.12px!important}
-main table{font-size:var(--arcd-type-body);font-variant-numeric:tabular-nums}
+main table{font-size:var(--arcd-type-table);font-variant-numeric:tabular-nums}
 main th{font-size:var(--arcd-type-label);font-weight:600;letter-spacing:.1px;text-transform:none;color:var(--arcd-text-secondary)}
-main input:not([type="checkbox"]):not([type="radio"]),main select,main textarea{font-size:var(--arcd-type-body)!important;line-height:1.5}
+main input:not([type="checkbox"]):not([type="radio"]),main select,main textarea{font-size:var(--arcd-type-control)!important;line-height:1.5}
 main textarea{min-height:76px}
 main label>span:first-child{font-size:var(--arcd-type-label)!important;font-weight:500!important;letter-spacing:.1px!important}
-main button{font-size:var(--arcd-type-label)}
+main button{font-size:var(--arcd-type-control)}
 /* Sem textura decorativa: ferramenta técnica tem fundo limpo. */
 body>*{position:relative;z-index:1}
 input,select,textarea,button{

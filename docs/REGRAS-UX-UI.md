@@ -65,7 +65,7 @@ diz como usá-los; o `DESIGN.md` guarda o histórico das decisões visuais.
 ## 6. Layout e tipografia
 
 1. **Fonte Inter** (`--arcd-font-sans`; Geist Mono em `--arcd-font-mono`), servida do próprio projeto. **Escala em `tokens/typography.css` e densidade em `tokens/density.css`**
-   (direção Plataforma, 19/11/2026): título 22 px, indicador 18 px, corpo e tabela 13 px. No ERP web móvel com densidade Compacta, todos os temas usam título de 18 px, indicador de 15 px, corpo, tabela e botões de 12 px, seletores de 13 px e campos de digitação de 16 px. Nada abaixo de 12 px (`--arcd-type-caption`), nada de tamanho em px solto.
+   (escala de 23/12/2026, tabela em `DESIGN.md`): títulos em 14, 17, 20 e 24 px; corpo 14 px (13 px na Compacta); rótulo e tabela 13 px; botões e seletores 14 px; indicador 20 px (17 px na Compacta); campos de digitação de 16 px no celular. Nada abaixo de 12 px (`--arcd-type-caption`), nada de tamanho em px solto.
 2. **Texto corrido com até ~72 caracteres por linha.**
 3. **Abas numa linha só**, com rolagem lateral e borda esmaecida; nunca quebrando em duas linhas.
    No máximo dois níveis de navegação por tela (ex.: abas de fluxo + filtros do escopo).
@@ -75,8 +75,8 @@ diz como usá-los; o `DESIGN.md` guarda o histórico das decisões visuais.
 
 ## 7. Temas
 
-1. **Toda mudança visual é conferida no MARCELL Preciso, no MARCELL Noite e no MARCELL Cristal**, em 1440 px e em 390 px.
-2. **Vidro (Preciso, Noite e Cristal) só sobre o fundo da marca** (gradiente leve e emblema em marca d'água), nunca sobre foto
+1. **Toda mudança visual é conferida no MARCELL Preciso e no MARCELL Noite**, em 1440 px e em 390 px; no portal do cliente, também no MARCELL Vidro. Desde 23/12/2026 só esses três temas ficam disponíveis (Operacional, Claro, Cristal e Plataforma estão com `enabled:false` no `themeRegistry.js`).
+2. **Vidro (Preciso, Noite e Vidro) só sobre o fundo da marca** (gradiente leve e emblema em marca d'água), nunca sobre foto
    ou forma colorida, e nunca vidro sobre vidro.
    A receita fica em `src/design-system/themes/vidro-erp.css`; caixa nova de tela entra na lista dela. Sem desfoque
    ou com "reduzir transparência", as caixas voltam a ser sólidas.

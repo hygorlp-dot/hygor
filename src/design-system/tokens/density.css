@@ -25,8 +25,9 @@
   --arcd-table-row-height: 3.125rem;
   --arcd-panel-padding: 1.25rem;
   --arcd-layout-gap: 1rem;
-  --arcd-border-default: #747d83;
-  --arcd-text-secondary: #40484d;
+  /* Cores do contexto de obra vêm do tema (themeRegistry.js), para valer também no Noite. */
+  --arcd-border-default: var(--arcd-field-border);
+  --arcd-text-secondary: var(--arcd-field-text-secondary);
 }
 
 /* Escala compacta da operação e dos diálogos abertos pela área. */
@@ -41,10 +42,10 @@
     --arcd-type-section-title: var(--arcd-type-compact-heading);
     --arcd-type-dialog-title: var(--arcd-type-compact-heading);
     --arcd-type-kpi: var(--arcd-type-compact-kpi);
-    --arcd-type-body: var(--arcd-type-caption);
-    --arcd-type-label: var(--arcd-type-caption);
-    --arcd-type-control: var(--arcd-type-caption);
-    --arcd-type-table: var(--arcd-type-caption);
+    /* Piso de 13 px para leitura e 14 px nos controles (F8); antes, tudo em 12 px. */
+    --arcd-type-body: var(--arcd-type-compact-body);
+    --arcd-type-label: var(--arcd-type-compact-body);
+    --arcd-type-table: var(--arcd-type-compact-body);
     --arcd-line-height-normal: 1.35;
     --arcd-panel-padding: var(--arcd-space-2);
     --arcd-layout-gap: var(--arcd-space-2);
@@ -72,7 +73,6 @@
 
     [data-density="compact"] :is(.arcd-app-shell:not([data-tab="tv"]), body:has(.arcd-app-shell:not([data-tab="tv"])) > :is(.arcd-dialog-backdrop,.arcd-modal-overlay)) {
       --arcd-type-page-title: var(--arcd-type-mobile-compact-title);
-      --arcd-type-card-title: var(--arcd-type-compact-heading);
       --arcd-type-kpi: var(--arcd-type-mobile-compact-kpi);
       --arcd-page-padding-mobile: var(--arcd-space-2);
     }

@@ -11,7 +11,7 @@ async function enter(page,{screen='conferencia',readOnly=false,delayImage=false,
  data.rescisoes=[{id:'saved-rescission',empName:'Rescisão histórica',admissao:'2026-01-01',demissao:'2026-10-01',valorMensal:'3000',tipo:'sem_justa_causa',status:'cancelada',createdAt:'2026-10-01T12:00:00Z',totalLiquido:5000}];
  const history=JSON.stringify(data.rescisoes);
  await page.clock.setFixedTime(new Date('2026-11-01T12:00:00-03:00'));
- await page.addInitScript(({id,screen})=>{sessionStorage.setItem(`arcd-section:${id}`,screen);localStorage.setItem('arcd-theme','operacional');},{id:actor.id,screen});
+ await page.addInitScript(({id,screen})=>{sessionStorage.setItem(`arcd-section:${id}`,screen);localStorage.setItem('arcd-theme','marcell');},{id:actor.id,screen});
  page.on('pageerror',e=>errors.push(e.message));await page.route('https://**/*',r=>r.abort());
  await page.route('**/photo-fixture.svg',async r=>{await imageGate;await r.fulfill({contentType:'image/svg+xml',body:svg});});
  await page.route('**/api/**',r=>r.fulfill({json:{ok:true,items:[],presencas:[],bases:[],connected:false}}));
