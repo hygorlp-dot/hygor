@@ -39,7 +39,7 @@ async function enter(page,{point=false,complete=false,legacy=false,profileOnly=f
     if(body.action==="operational-command"){
       commands.push(body.command);
       // The real handler stamps the authenticated actor before applying.
-      const result=applyOperationalCommand(state,{...body.command,actorId:profile.id,actorName:profile.nome},"2026-09-25T15:00:00Z");
+      const result=applyOperationalCommand(state,{...body.command,actorId:profile.id,actorName:profile.nome,actorRole:profile.role},"2026-09-25T15:00:00Z");
       if(result.ok)state=result.data;
       return r.fulfill({json:{...result,updatedAt:"2026-09-25T15:00:00Z"}});
     }

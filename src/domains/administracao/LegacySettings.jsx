@@ -75,7 +75,7 @@ export const ACCESS_SECTORS=[
 
 export function GestaoUsuarios({ data, update, showToast, currentUser, pageId="config" }) {
   useHelpTopic(pageId,"config_membros",10);
-  const emptyU = { id:"", nome:"", role:"engenheiro", email:"", obraId:"", maxDesconto:10, active:true, accessTabs:[...ROLE_TABS.engenheiro] };
+  const emptyU = { id:"", nome:"", role:"engenheiro", email:"", obraId:currentUser?.obraId||"", maxDesconto:10, active:true, accessTabs:[...ROLE_TABS.engenheiro] };
   const [modal,   setModal]   = useState(false);
   const [restrictionMember,setRestrictionMember]=useState(null);
   const [grantedMember,setGrantedMember]=useState(null);

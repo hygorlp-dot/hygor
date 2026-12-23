@@ -62,6 +62,7 @@ import {
 import {
   EMPLOYEE_COMMAND_TYPES,
   employeeCommandObraId,
+  employeeCommandTarget,
 } from "../src/domains/rh/employee-commands.js";
 import {
   ADVANCE_COMMAND_TYPES,
@@ -352,8 +353,21 @@ export const validateOperationalCommandScope=({user={},data={},command={}}={})=>
       :{ok:false,error:"Seu perfil não pode alterar rescisões sem vínculo de obra."};
   }
   if(EMPLOYEE_COMMAND_TYPES.has(command.type)){
-    return (obraId?roleOrGranted(["admin","rh"]):companyRoleOrGranted(["admin","rh"]))
-      ?{ok:true,obraId,scope:obraId?"work":"company"}
+    const { payMode, raw: rawEmployee, current: currentEmployee } = employeeCommandTarget(data, command);
+    if (payMode && (!currentEmployee || Object.hasOwn(command.payload || {}, "employee"))) {
+      return { ok:false, error:"Selecione um funcionário cadastrado para definir a modalidade." };
+    }
+    const currentObraId = String(currentEmployee?.obra || "").trim();
+    const nextObraId = payMode ? currentObraId : String(rawEmployee.obra || "").trim();
+    const targetObra = nextObraId || currentObraId;
+    if (user?.role !== "admin" && user?.obraId) {
+      const scopeObra = String(user.obraId).trim();
+      if ((currentEmployee && currentObraId !== scopeObra) || nextObraId !== scopeObra) {
+        return { ok:false, error:"Esta obra não está disponível no seu escopo operacional." };
+      }
+    }
+    return (targetObra?roleOrGranted(["admin","rh"]):companyRoleOrGranted(["admin","rh"]))
+      ?{ok:true,obraId:targetObra,scope:targetObra?"work":"company"}
       :{ok:false,error:"Seu perfil não pode alterar cadastros de funcionários."};
   }
   if(ADVANCE_COMMAND_TYPES.has(command.type)){

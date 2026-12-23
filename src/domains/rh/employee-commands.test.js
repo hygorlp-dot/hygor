@@ -26,6 +26,7 @@ const command = (record, expectedVersion = 0) => ({
   idempotencyKey:"employee-command-0001",
   expectedVersion,
   actorId:"rh-1",
+  actorRole:"rh",
   actorName:"Operador RH",
   payload:{ employee:record },
 });
@@ -109,8 +110,9 @@ describe("comando transacional de funcionários", () => {
       "salary_change",
     ]);
     expect(new Set(result.data.changeLog.map(item=>item.id)).size).toBe(result.data.changeLog.length);
+    // A1 (SEC-02): prioriza a obra gravada ("obra-1") sobre raw.obra ("obra-2").
     expect(employeeCommandObraId(data, command(employee({ obra:"obra-2" }), 1)))
-      .toBe("obra-2");
+      .toBe("obra-1");
   });
 
   it("reativa preservando o cadastro e incrementando a versão", () => {

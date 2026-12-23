@@ -18,6 +18,7 @@ import {
 import { podeAcessarAba } from "../src/domains/administracao/abas-acesso.js";
 import { D4_ACTION, d4RestrictionsFor, isD4Restricted } from "../src/domains/administracao/d4-action-restrictions.js";
 import { normalizeGrantedCommands } from "../src/domains/administracao/granted-commands.js";
+import { EMPLOYEE_SENSITIVE_FIELDS } from "../src/domains/rh/employee-commands.js";
 import { requiredSectionsForGrantedCommands } from "./command-catalog.js";
 import { GRANTABLE_FINANCIAL_COMMANDS, GRANTABLE_OPERATIONAL_COMMANDS, hasGrantedOperationalCommand } from "./command-role-policy.js";
 import { projectFileCabinet } from '../src/domains/arquivos/access.js';
@@ -49,25 +50,52 @@ const sanitizeUser = (user, self = false) => {
     ...(d4ActionRestrictions ? {d4ActionRestrictions:d4RestrictionsFor(user)} : {}),
     ...(grantedCommands ? {grantedCommands:normalizeGrantedCommands(grantedCommands, VALID_GRANTED_COMMANDS)} : {}) } : safe;
 };
+const EMPLOYEE_SENSITIVE_FIELD_SET = new Set(EMPLOYEE_SENSITIVE_FIELDS);
 const sanitizeEmployee = (employee, role = "") => {
   if(role === "rh") return employee;
   // Engenharia, compras e financeiro precisam da identificação operacional,
   // não de documentos pessoais, remuneração ou coordenadas de pagamento.
-  // dailyRate/vtDaily/vrDaily/overtimeAdditionalPercent são os campos reais
-  // do cadastro atual (src/domains/rh/employee-commands.js) - os nomes
-  // legados abaixo (salario, valorHora...) não existem mais na gravação,
-  // mas ficam para não reabrir uma projeção antiga em sombra.
-  const {
-    cpf,rg,pis,ctps,email,telefone,phone,celular,endereco,address,
-    banco,agencia,conta,contaBancaria,bankAccount,bankAgency,
-    pix,pixKey,pixChave,chavePix,pixTipo,pixType,
-    salario,salarioBase,valorHora,valorDia,valorDiaria,remuneracao,
-    custoHora,custoDia,custoMensal,valorFolha,
-    dailyRate,vtDaily,vrDaily,overtimeAdditionalPercent,
-    monthlySalary,meiMonthlyValue,meiCnpj,cltPayroll,remunerationHistory,payModeDecisions,paymentInstructions,...safe
-  }=employee||{};
-  return safe;
+  // O financeiro mantém o titular do PIX: a Conciliação o usa para reconhecer
+  // pagamento feito na conta de um familiar.
+  return Object.fromEntries(Object.entries(employee || {}).filter(([field]) =>
+    !EMPLOYEE_SENSITIVE_FIELD_SET.has(field) || (role === "financeiro" && field === "pixHolder")));
 };
+// Leitura por ação liberada: só passa o que está na lista. Campo novo nasce
+// oculto; descricaoOriginal, importStamp e chave repetem a descrição com CPF.
+const maskDocumentNumbers = value => String(value ?? "")
+  .replace(/\d(?:[./-]?\d){10,}/g, "***")
+  .replace(/\d{3}[ .]\d{3}[ .]\d{3}[ .-]\d{2}(?!\d)/g, "***")
+  .replace(/\d{2}[ .]\d{3}[ .]\d{3}[ ./]\d{4}[ .-]\d{2}(?!\d)/g, "***");
+const pickFields = (item, fields, masked = []) => Object.fromEntries([...fields, ...masked]
+  .filter(field => item?.[field] !== undefined)
+  .map(field => [field, masked.includes(field) ? maskDocumentNumbers(item[field]) : item[field]]));
+const pickList = (list, fields, masked) => Array.isArray(list) ? list.map(item => pickFields(item, fields, masked)) : [];
+const sanitizeGrantedPayrollTitle = title => ({
+  ...pickFields(title, [
+    "id","employeeId","obraId","periodKey","closingId","competencia","periodoInicio","periodoFim","vencimento",
+    "status","origem","version","waiveDelayDeduction","criadoEm","fechadoEm","fechadoPor",
+    "fechadoFolhaEm","fechadoFolhaPor","fechadoFolhaPorId","holeriteAtualizadoEm","canceladoEm","canceladoPor",
+  ], ["funcionarioNome"]),
+  ...(Array.isArray(title?.rateiosPorObra) ? { rateiosPorObra: pickList(title.rateiosPorObra, ["obraId"]) } : {}),
+});
+const sanitizeGrantedThirdParty = item => ({
+  ...pickFields(item, [
+    "id","prestadorId","specialty","obraId","contractValue","weeklyRate","active","ativo","status","situacao",
+    "startDate","endDate","tipoPessoa","tipoContrato","pagador","retISS","retINSS","retISSQuem","retINSSQuem",
+    "version","createdAt","updatedAt","deletedAt",
+  ], ["name"]),
+  ...(Array.isArray(item?.documentos) ? { documentos: pickList(item.documentos, ["id","tipo","validade"]) } : {}),
+  ...(Array.isArray(item?.etapas) ? { etapas: pickList(item.etapas, ["id","valor","ordem"], ["nome"]) } : {}),
+});
+const sanitizeGrantedTransaction = tx => ({
+  ...pickFields(tx, [
+    "id","extratoId","contaBancariaId","data","dataEfetivacao","valor","direcao","tipoOperacao","status","statusBancario",
+    "valorConciliado","valorPendente","obraId","version","createdAt","updatedAt","statusAtualizadoEm","importReversal",
+  ], ["descricao","obs","ignoradoMotivo"]),
+  ...(Array.isArray(tx?.rateios) ? { rateios: pickList(tx.rateios,
+    ["destino","destination","obraId","categoria","category","valor","value","competencia"]) } : {}),
+  ...(tx?.vinculo ? { vinculo: pickFields(tx.vinculo, ["tipo","id"]) } : {}),
+});
 const sanitizeRescission = (rescission, role) => {
   if (role === "rh") return rescission;
   // empCPF é o único dado pessoal sensível gravado na rescisão
@@ -325,7 +353,19 @@ export const projectDataForUser = (payload = {}, user = {}) => {
       continue;
     }
     if(key==='titulosFolha'){
-      out.titulosFolha=user.role==='rh'?rhTitles:(value||[]).filter(rhTitleInScope);
+      const scoped=user.role==='rh'?rhTitles:(value||[]).filter(rhTitleInScope);
+      out.titulosFolha=['rh','financeiro'].includes(user.role)?scoped:scoped.map(sanitizeGrantedPayrollTitle);
+      continue;
+    }
+    if(key==='terceirizados'){
+      const nativeThirdParty=['rh','financeiro','engenheiro','engenheiro_auditor'].includes(user.role)
+        ||(user.role==='compras'&&podeAcessarAba(user,'terc'));
+      const scoped=filterByObra(value,allowedObras);
+      out.terceirizados=nativeThirdParty?scoped:scoped.map(sanitizeGrantedThirdParty);
+      continue;
+    }
+    if(key==='transacoes'&&!['financeiro','rh'].includes(user.role)){
+      out.transacoes=filterByObra(value,allowedObras).map(sanitizeGrantedTransaction);
       continue;
     }
     if(user.role==='rh'&&key==='pagamentosFolha'){out.pagamentosFolha=rhPayments;continue;}

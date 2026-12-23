@@ -30,6 +30,17 @@ function d4SnapshotChanges(before,after,section,select) {
     JSON.stringify(previous.get(id)??null)!==JSON.stringify(next.get(id)??null));
 }
 
+// Administrador vinculado a uma obra só administra quem é da própria obra.
+export const scopedAdminUserError = (admin, target, users = []) => {
+  if (admin?.role !== "admin" || !admin.obraId) return "";
+  if (String(target?.obraId || "") !== String(admin.obraId)) {
+    return "Somente o administrador sem restrição de obra pode alterar usuários de outra obra ou da empresa inteira.";
+  }
+  const email = String(target.email || "").trim().toLowerCase();
+  return email && users.some(item => item.id !== target.id && String(item.email || "").trim().toLowerCase() === email)
+    ? "Este e-mail já pertence a outro usuário da empresa." : "";
+};
+
 export const authorizeSectionChanges = (user = {}, sections = {}, {before,after}={}) => {
   const keys=Object.keys(sections || {}).filter(key=>key&&!key.startsWith("__"));
   if(keys.includes('companyReceivables'))return 'Cadastre valores a receber pela carteira financeira.';
@@ -85,6 +96,11 @@ export const authorizeSectionChanges = (user = {}, sections = {}, {before,after}
       if(JSON.stringify(old?.grantedCommands)!==JSON.stringify(updated?.grantedCommands)){
         if(profile.role!=='admin'||profile.obraId||profile.active===false)return 'Somente o administrador da empresa pode alterar ações liberadas por pessoa.';
         return 'Altere ações liberadas pelo editor autorizado do membro.';
+      }
+      if(JSON.stringify(old)!==JSON.stringify(updated)){
+        const scopeError=(old&&scopedAdminUserError(profile,{...old,email:''}))||
+          (updated&&scopedAdminUserError(profile,updated,after.usuarios));
+        if(scopeError)return scopeError;
       }
     }
   }

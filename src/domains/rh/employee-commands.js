@@ -12,10 +12,30 @@ export const EMPLOYEE_COMMAND = Object.freeze({
 
 export const EMPLOYEE_COMMAND_TYPES = new Set(Object.values(EMPLOYEE_COMMAND));
 
+// Campos sensíveis ocultados fora de RH/admin em server/data-projection.js.
+// Compartilhado para evitar divergência entre projeção e preservação no save.
+export const EMPLOYEE_SENSITIVE_FIELDS = Object.freeze([
+  "cpf","rg","pis","ctps","email","telefone","phone","celular","endereco","address",
+  "banco","agencia","conta","contaBancaria","bankAccount","bankAgency",
+  "pix","pixKey","pixChave","chavePix","pixTipo","pixType","pixHolder",
+  "salario","salarioBase","valorHora","valorDia","valorDiaria","remuneracao",
+  "custoHora","custoDia","custoMensal","valorFolha",
+  "dailyRate","vtDaily","vrDaily","overtimeAdditionalPercent",
+  "monthlySalary","meiMonthlyValue","meiCnpj","cltPayroll","remunerationHistory","payModeDecisions","paymentInstructions",
+  "laborProvisions","payModeSimulations",
+]);
+const EMPLOYEE_PRESERVED_ON_NON_RH_EDIT = Object.freeze([
+  ...EMPLOYEE_SENSITIVE_FIELDS,
+  "remunerationMode",
+  "remunerationEffectiveFrom",
+]);
+
 const fail = reason => ({ ok:false, reason });
 const versionOf = item => Number(item?.version || 0);
-const employeeById = (data, id) =>
-  (data.employees || []).find(item => String(item.id) === String(id));
+const employeeById = (data, id) => {
+  const target = String(id || "").trim();
+  return (data.employees || []).find(item => String(item.id || "").trim() === target);
+};
 const obraName = (data, id) =>
   (data.obras || []).find(item => String(item.id) === String(id))?.name || "Sem obra";
 const finiteNonNegative = value => Number.isFinite(Number(value)) && Number(value) >= 0;
@@ -28,10 +48,16 @@ export const employeeLifecycleStatus = (employee, referenceDate = toLocalISODate
   return "ativo";
 };
 
+// A modalidade é aplicada por payload.employeeId; o cadastro, por payload.employee.
+// Escopo e gravação precisam ler o mesmo identificador.
+export const employeeCommandTarget = (data = {}, command = {}) => {
+  const payMode = command.type === EMPLOYEE_COMMAND.EMPLOYEE_PAY_MODE_SET;
+  const raw = payMode ? {} : command.payload?.employee || {};
+  return { payMode, raw, current:employeeById(data, payMode ? command.payload?.employeeId : raw.id) };
+};
 export const employeeCommandObraId = (data = {}, command = {}) => {
-  const raw = command.payload?.employee || {};
-  const current = employeeById(data, raw.id||command.payload?.employeeId);
-  return String(raw.obra || current?.obra || "");
+  const { raw, current } = employeeCommandTarget(data, command);
+  return String(current?.obra || raw.obra || "").trim();
 };
 
 const appendChange = (events, event) => {
@@ -130,10 +156,19 @@ export const applyEmployeeCommand = (
   if (!EMPLOYEE_COMMAND_TYPES.has(command.type)) return null;
   const decision=command.type===EMPLOYEE_COMMAND.EMPLOYEE_PAY_MODE_SET?attendancePayModeDecision(data,command,now):null;
   if(decision&&!decision.ok)return fail(decision.reason);
-  const raw = decision?.employee||command.payload?.employee || {};
-  const id = String(raw.id || "").trim();
+  if(decision&&!["admin","rh"].includes(command.actorRole))return fail("Só RH ou administrador pode definir a modalidade de pagamento.");
+  const inputRaw = decision?.employee||command.payload?.employee || {};
+  const id = String(inputRaw.id || "").trim();
   const before = employeeById(data, id);
   if (!id) return fail("O funcionário precisa de uma identificação única.");
+  const preserveSensitive = Boolean(before && !["admin", "rh"].includes(command.actorRole));
+  const raw = preserveSensitive
+    ? EMPLOYEE_PRESERVED_ON_NON_RH_EDIT.reduce((acc, field) => {
+      if (Object.hasOwn(before, field)) acc[field] = before[field];
+      else delete acc[field];
+      return acc;
+    }, { ...inputRaw })
+    : inputRaw;
   if (before && versionOf(before) !== Number(command.expectedVersion)) {
     return fail("O funcionário foi alterado por outra pessoa. Atualize a tela.");
   }

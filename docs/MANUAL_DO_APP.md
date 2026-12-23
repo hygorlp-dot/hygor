@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 22/12/2026.
+Revisão do conteúdo: 23/12/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -1457,7 +1457,7 @@ A lista mantém os acessos diretos e a consulta apresenta informações compleme
 
 ### O que merece atenção
 
-O último dia trabalhado é inclusivo. Ponto e pagamentos são preservados. Validades não informadas não confirma documentação regular. O grupo Administrativo não substitui a lotação real na obra.
+O último dia trabalhado é inclusivo. Ponto e pagamentos são preservados. Validades não informadas não confirma documentação regular. O grupo Administrativo não substitui a lotação real na obra. Quem tem acesso restrito a uma obra cadastra e edita somente funcionários dela; para transferir alguém para outra obra ou deixar sem lotação, peça a um RH ou administrador com acesso a todas as obras.
 
 <a id="guia-equipe_ficha"></a>
 
@@ -2496,7 +2496,7 @@ A alteração é gravada na hora com registro de auditoria no histórico do memb
 
 ### O que merece atenção
 
-Ações exclusivas de administrador não podem ser liberadas aqui. Uma liberação extra não remove a restrição por obra nem as travas D4 de recebimentos e notas fiscais (Restrições por ação). Se o cadastro ou o escopo do membro mudou enquanto a tela estava aberta, use Recarregar configuração antes de confirmar. Alterar permissões não registra lançamentos nem altera o DRE.
+Ações exclusivas de administrador e a modalidade de pagamento do funcionário não podem ser liberadas aqui. Uma liberação extra não remove a restrição por obra nem as travas D4 de recebimentos e notas fiscais (Restrições por ação). Se o cadastro ou o escopo do membro mudou enquanto a tela estava aberta, use Recarregar configuração antes de confirmar. Alterar permissões não registra lançamentos nem altera o DRE.
 
 <a id="guia-config_membros"></a>
 
@@ -2523,7 +2523,7 @@ O cadastro mostra o perfil e a situação esperados após a confirmação.
 
 ### O que merece atenção
 
-PIN é o código de identificação do operador. Inativar o acesso do membro não registra desligamento do funcionário. Última atividade depende das sessões disponíveis; use Atualizar on-line para consultar novamente.
+PIN é o código de identificação do operador. Administrador restrito a uma obra cadastra, edita, ativa login e define PIN somente de membros dela; os demais ficam com o administrador de acesso geral. Inativar o acesso do membro não registra desligamento do funcionário. Última atividade depende das sessões disponíveis; use Atualizar on-line para consultar novamente.
 
 <a id="guia-fin_relatorios_obra"></a>
 
