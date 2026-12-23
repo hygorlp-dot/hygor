@@ -10,6 +10,7 @@ describe("catálogo Storybook do Design System", () => {
       "Badge.stories.jsx",
       "Button.stories.jsx",
       "Card.stories.jsx",
+      "Combobox.stories.jsx",
       "DataTable.stories.jsx",
       "Dialog.stories.jsx",
       "Drawer.stories.jsx",
@@ -18,6 +19,8 @@ describe("catálogo Storybook do Design System", () => {
       "PageHeader.stories.jsx",
       "Select.stories.jsx",
       "TabRow.stories.jsx",
+      "Toast.stories.jsx",
+      "Tooltip.stories.jsx",
       "WorkflowPatterns.stories.jsx",
     ]);
 
