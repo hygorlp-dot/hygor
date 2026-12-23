@@ -6,10 +6,14 @@ import { pedidoVivo, posicaoDasCompras, valorBrutoDoPedido } from "./purchase-po
 import { propostasComOferta } from "./quote-map.js";
 import { pedidosComItensAtrasados, pontualidadeEntregas, remessasDoItem } from "./delivery-schedule.js";
 
+// Situação do pedido: tone escolhe o selo (Badge tone) e c a mesma cor por token de tema,
+// para filetes e textos. Nada de cor fixa: os tokens mudam no tema Noite (F19).
 export const STATUS_PEDIDO = {
-  rascunho:{l:"Rascunho",c:"#6B6459"},enviado:{l:"Enviado",c:"#0D47A1"},
-  parcial:{l:"Parcial",c:"#BF360C"},recebido:{l:"Recebido",c:"#1E6B31"},
-  cancelado:{l:"Cancelado",c:"#B71C1C"},
+  rascunho:{l:"Rascunho",tone:"neutral",c:"var(--arcd-text-secondary)"},
+  enviado:{l:"Enviado",tone:"info",c:"var(--arcd-info-text)"},
+  parcial:{l:"Parcial",tone:"warning",c:"var(--arcd-warning-text)"},
+  recebido:{l:"Recebido",tone:"success",c:"var(--arcd-success-text)"},
+  cancelado:{l:"Cancelado",tone:"danger",c:"var(--arcd-danger-text)"},
 };
 
 export const statusPedido = pedido => {

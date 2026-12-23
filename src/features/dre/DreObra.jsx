@@ -36,6 +36,7 @@ import { escapeHtml, fmt, fmtDate, fmtDateFull, fullMonth, monthName, pct1, uid 
 import { C } from "../../legacy/palette.js";
 import { Btn, Ic, Inp, LoadingState, Modal, PageHero, Sel, TabRow } from "../../legacy/ui.jsx";
 import { openReportPreview } from "../../reports/report-preview.js";
+import { printPaletteCss } from "../../design-system/themes/print-palette.js";
 import { lazyWithCssRetry as lazy } from "../../lib/lazy-with-css-retry.js";
 import { dreMargin } from "./dre-margin.js";
 
@@ -554,36 +555,37 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
       </tr>`;
 
     const obrasSect = isConsolidado ? dre.obras.map(o=>`
-      <h3 style="font-size:13px;margin:18px 0 6px;border-bottom:1px solid #ddd;padding-bottom:4px">${escapeHtml(o.obra?.name||"")}</h3>
+      <h3 style="font-size:13px;margin:18px 0 6px;border-bottom:1px solid var(--arcd-print-border-default);padding-bottom:4px">${escapeHtml(o.obra?.name||"")}</h3>
       <table class="dre-table"><tbody>${dreTableRows(o, o.recebido)}</tbody></table>`).join("") : "";
 
     const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">
 <title>${escapeHtml(titulo)}</title>
 <style>
+${printPaletteCss()}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:Arial,sans-serif;color:#111;background:#fff;padding:28px;font-size:11px}
-.print-btn{position:fixed;top:10px;right:10px;background:#080808;color:#f6d833;border:none;padding:10px 18px;font-size:13px;font-weight:700;cursor:pointer}
-.page-header{display:flex;align-items:center;gap:16px;padding-bottom:14px;border-bottom:3px solid #080808;margin-bottom:20px}
-.logo-box{background:#080808;color:#f6d833;padding:10px 16px;font-family:Georgia,serif;font-size:24px;font-weight:900;letter-spacing:2px;flex-shrink:0}
-.company h1{font-size:16px;font-weight:900}.company p{font-size:10px;color:#666;margin-top:2px}
+body{color:var(--arcd-print-text-primary);background:var(--arcd-print-surface);padding:28px;font-size:11px}
+.print-btn{position:fixed;top:10px;right:10px;background:var(--mrc-navy);color:var(--mrc-gold);border:none;padding:10px 18px;font-size:13px;font-weight:700;cursor:pointer}
+.page-header{display:flex;align-items:center;gap:16px;padding-bottom:14px;border-bottom:3px solid var(--arcd-print-text-primary);margin-bottom:20px}
+.logo-box{background:var(--mrc-navy);color:var(--mrc-gold);padding:10px 16px;font-size:18px;font-weight:900;letter-spacing:2px;flex-shrink:0}
+.company h1{font-size:16px;font-weight:900}.company p{font-size:10px;color:var(--arcd-print-text-secondary);margin-top:2px}
 .period{font-size:18px;font-weight:900;text-align:right;flex:1}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0;page-break-inside:avoid}
-.kpi{border:1px solid #ddd;padding:10px 12px;border-top:3px solid #999}
-.kpi.green{border-top-color:#16a34a}.kpi.blue{border-top-color:#2563eb}.kpi.red{border-top-color:#dc2626}.kpi.purple{border-top-color:#9333ea}
-.kpi-l{font-size:9px;font-weight:700;text-transform:uppercase;color:#777;letter-spacing:.5px}
+.kpi{border:1px solid var(--arcd-print-border-default);padding:10px 12px;border-top:3px solid var(--arcd-print-text-secondary)}
+.kpi.green{border-top-color:var(--arcd-print-success-text)}.kpi.blue{border-top-color:var(--arcd-print-info-text)}.kpi.red{border-top-color:var(--arcd-print-danger-text)}
+.kpi-l{font-size:9px;font-weight:700;text-transform:uppercase;color:var(--arcd-print-text-secondary);letter-spacing:.5px}
 .kpi-v{font-size:16px;font-weight:900;margin-top:4px}
 .dre-table{width:100%;border-collapse:collapse;margin:10px 0}
-.dre-table td{padding:5px 8px;border-bottom:1px solid #f0f0f0;font-size:11px}
+.dre-table td{padding:5px 8px;border-bottom:1px solid var(--arcd-print-border-subtle);font-size:11px}
 .dre-table td.val{text-align:right;font-weight:700;min-width:120px}
-.dre-table .pos{color:#16a34a}.dre-table .neg{color:#dc2626}.dre-table .warn{color:#d97706}.dre-table .caixa{color:#2563eb}
-.dre-table .sec td{background:#f3f4f6;font-weight:700;font-size:9px;text-transform:uppercase;letter-spacing:.7px;color:#555;padding:4px 8px}
-.dre-table .sub td{color:#888;font-style:italic}
-.dre-table .subtotal td{font-weight:900;background:#fef2f2;border-top:2px solid #fca5a5}
-.dre-table .result td{font-size:13px;font-weight:900;border-top:2px solid #111}
-.dre-table .result.pos td{color:#16a34a}.dre-table .result.neg td{color:#dc2626}.dre-table .result.caixa td{color:#2563eb}
-h2{font-size:14px;font-weight:900;margin:20px 0 8px;text-transform:uppercase;letter-spacing:.8px;border-bottom:1.5px solid #111;padding-bottom:5px}
-h3{font-size:12px;font-weight:900;color:#2563eb}
-.footer{margin-top:28px;text-align:center;font-size:9px;color:#bbb;border-top:1px solid #eee;padding-top:8px}
+.dre-table .pos{color:var(--arcd-print-success-text)}.dre-table .neg{color:var(--arcd-print-danger-text)}.dre-table .warn{color:var(--arcd-print-warning-text)}.dre-table .caixa{color:var(--arcd-print-info-text)}
+.dre-table .sec td{background:var(--arcd-print-surface-muted);font-weight:700;font-size:9px;text-transform:uppercase;letter-spacing:.7px;color:var(--arcd-print-text-secondary);padding:4px 8px}
+.dre-table .sub td{color:var(--arcd-print-text-secondary);font-style:italic}
+.dre-table .subtotal td{font-weight:900;background:color-mix(in srgb,var(--arcd-print-danger-text) 6%,var(--arcd-print-surface));border-top:2px solid color-mix(in srgb,var(--arcd-print-danger-text) 40%,var(--arcd-print-surface))}
+.dre-table .result td{font-size:13px;font-weight:900;border-top:2px solid var(--arcd-print-text-primary)}
+.dre-table .result.pos td{color:var(--arcd-print-success-text)}.dre-table .result.neg td{color:var(--arcd-print-danger-text)}.dre-table .result.caixa td{color:var(--arcd-print-info-text)}
+h2{font-size:14px;font-weight:900;margin:20px 0 8px;text-transform:uppercase;letter-spacing:.8px;border-bottom:1.5px solid var(--arcd-print-text-primary);padding-bottom:5px}
+h3{font-size:12px;font-weight:900;color:var(--arcd-print-info-text)}
+.footer{margin-top:28px;text-align:center;font-size:9px;color:var(--arcd-print-text-secondary);border-top:1px solid var(--arcd-print-border-subtle);padding-top:8px}
 @media print{.print-btn{display:none!important}}
 </style></head>
 <body>

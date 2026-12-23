@@ -24,6 +24,7 @@ import { escapeHtml, fmt, fmtDate, fullMonth, pct1, today, uid } from "../../leg
 import { C } from "../../legacy/palette.js";
 import { Btn, Ic, Inp, LoadingState, Modal, PageHero, Sel, TabRow } from "../../legacy/ui.jsx";
 import { openReportPreview } from "../../reports/report-preview.js";
+import { printPaletteCss } from "../../design-system/themes/print-palette.js";
 import { lazyWithCssRetry as lazy } from "../../lib/lazy-with-css-retry.js";
 import { dreMargin } from "./dre-margin.js";
 
@@ -271,7 +272,7 @@ Regras: não inclua faturamento, folha, compras ou custos de execução das obra
       ${lista(o.riscos)}${lista(o.acoes)}
     </section>`).join("");
     const html=`<!doctype html><html><head><meta charset="utf-8"><title>Relatório gerencial DRE · ${escapeHtml(period)}</title><style>
-*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#252a2e;margin:0;padding:28px;font-size:11px}.toolbar{position:fixed;right:14px;top:12px}.toolbar button{padding:9px 14px;border:0;background:#d4af37;font-weight:700}.head{border-bottom:3px solid #b38c1b;padding-bottom:14px;margin-bottom:18px}.head small{color:#8a6b13;font-weight:700}.head h1{font-size:23px;margin:4px 0}.head p{color:#6f777c}.summary{font-size:13px;line-height:1.55;background:#f3f4f4;padding:13px;border-left:3px solid #b38c1b}.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:15px 0}.box,.obra{border:1px solid #d8dcde;padding:11px;break-inside:avoid}.box h2,.obra h3{font-size:12px;margin:0 0 6px}.box p,.obra p{line-height:1.45;margin:4px 0}h2.sec{font-size:14px;margin:20px 0 8px;border-bottom:1px solid #ccd1d3;padding-bottom:5px}ul{padding-left:17px;margin:6px 0;line-height:1.45}.plan{width:100%;border-collapse:collapse}.plan th,.plan td{border-bottom:1px solid #ddd;padding:7px;text-align:left}.plan th{background:#eceeef;font-size:9px}.foot{margin-top:20px;color:#888;font-size:8px;border-top:1px solid #ddd;padding-top:8px}@media print{.toolbar{display:none}@page{size:A4;margin:10mm}body{padding:0}}</style></head><body>
+${printPaletteCss()}*{box-sizing:border-box}body{color:var(--arcd-print-text-primary);background:var(--arcd-print-surface);margin:0;padding:28px;font-size:11px}.toolbar{position:fixed;right:14px;top:12px}.toolbar button{padding:9px 14px;border:0;background:var(--mrc-gold);color:var(--mrc-navy);font-weight:700}.head{border-bottom:3px solid var(--mrc-gold);padding-bottom:14px;margin-bottom:18px}.head small{color:var(--arcd-print-text-secondary);font-weight:700}.head h1{margin:4px 0}.head p{color:var(--arcd-print-text-secondary)}.summary{font-size:13px;line-height:1.55;background:var(--arcd-print-surface-subtle);padding:13px;border-left:3px solid var(--mrc-gold)}.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:15px 0}.box,.obra{border:1px solid var(--arcd-print-border-default);padding:11px;break-inside:avoid}.box h2,.obra h3{font-size:12px;margin:0 0 6px}.box p,.obra p{line-height:1.45;margin:4px 0}h2.sec{font-size:14px;margin:20px 0 8px;border-bottom:1px solid var(--arcd-print-border-default);padding-bottom:5px}ul{padding-left:17px;margin:6px 0;line-height:1.45}.plan{width:100%;border-collapse:collapse}.plan th,.plan td{border-bottom:1px solid var(--arcd-print-border-default);padding:7px;text-align:left}.plan th{background:var(--arcd-print-surface-muted);font-size:9px}.foot{margin-top:20px;color:var(--arcd-print-text-secondary);font-size:9px;border-top:1px solid var(--arcd-print-border-subtle);padding-top:8px}@media print{.toolbar{display:none}@page{size:A4;margin:10mm}body{padding:0}}</style></head><body>
 <div class="toolbar"><button onclick="window.print()">Imprimir / salvar PDF</button></div>
 <header class="head"><small>MARCELL · DIREÇÃO FINANCEIRA</small><h1>Avaliação do CFO</h1><p>${escapeHtml(period)} · Gemini · Veredicto: ${escapeHtml(analiseIA.veredicto||"inconclusivo")} · ${escapeHtml(new Date(analiseIA.geradoEm).toLocaleString("pt-BR"))}</p></header>
 <p class="summary">${escapeHtml(analiseIA.resumoExecutivo||analiseIA.resumo||"")}</p>
@@ -369,27 +370,28 @@ Regras: não inclua faturamento, folha, compras ou custos de execução das obra
       `<tr class="${cls}"><td>${label}</td><td class="val ${value<0?'neg':value>0?'pos':''}">${value<0?'(R$ '+fmt2(-value)+')':'R$ '+fmt2(value)}</td></tr>`;
     const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>DRE - ${period}</title>
 <style>
+${printPaletteCss()}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:Arial,sans-serif;color:#121212;background:#fff;padding:30px;font-size:11px}
-.btn-print{position:fixed;top:10px;right:10px;background:#D4AF37;color:#fff;border:none;padding:10px 18px;font-size:13px;font-weight:700;cursor:pointer}
-.ph{display:flex;align-items:center;gap:14px;padding-bottom:14px;border-bottom:3px solid #121212;margin-bottom:20px}
-.logo{background:#121212;color:#D4AF37;padding:10px 16px;font-family:Georgia;font-size:22px;font-weight:900;letter-spacing:2px}
-.company h1{font-size:16px;font-weight:900}.company p{font-size:10px;color:#666;margin-top:2px}
+body{color:var(--arcd-print-text-primary);background:var(--arcd-print-surface);padding:30px;font-size:11px}
+.btn-print{position:fixed;top:10px;right:10px;background:var(--mrc-gold);color:var(--mrc-navy);border:none;padding:10px 18px;font-size:13px;font-weight:700;cursor:pointer}
+.ph{display:flex;align-items:center;gap:14px;padding-bottom:14px;border-bottom:3px solid var(--arcd-print-text-primary);margin-bottom:20px}
+.logo{background:var(--mrc-navy);color:var(--mrc-gold);padding:10px 16px;font-size:18px;font-weight:900;letter-spacing:2px}
+.company h1{font-size:16px;font-weight:900}.company p{font-size:10px;color:var(--arcd-print-text-secondary);margin-top:2px}
 .period{font-size:18px;font-weight:900;text-align:right;flex:1}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}
-.kpi{border:1px solid #ddd;padding:10px 12px}
-.kpi.gold{border-top:3px solid #D4AF37}.kpi.green{border-top:3px solid #2E7D32}.kpi.red{border-top:3px solid #C62828}.kpi.blue{border-top:3px solid #1565C0}
-.kpi-l{font-size:9px;font-weight:700;text-transform:uppercase;color:#777}.kpi-v{font-size:16px;font-weight:900;margin-top:4px}
+.kpi{border:1px solid var(--arcd-print-border-default);padding:10px 12px}
+.kpi.gold{border-top:3px solid var(--mrc-gold)}.kpi.green{border-top:3px solid var(--arcd-print-success-text)}.kpi.red{border-top:3px solid var(--arcd-print-danger-text)}.kpi.blue{border-top:3px solid var(--arcd-print-info-text)}
+.kpi-l{font-size:9px;font-weight:700;text-transform:uppercase;color:var(--arcd-print-text-secondary)}.kpi-v{font-size:16px;font-weight:900;margin-top:4px}
 table{width:100%;border-collapse:collapse;margin:4px 0}
-td{padding:5px 8px;border-bottom:1px solid #f0f0f0;font-size:11px}
+td{padding:5px 8px;border-bottom:1px solid var(--arcd-print-border-subtle);font-size:11px}
 td.val{text-align:right;font-weight:700;min-width:110px}
-.pos{color:#2E7D32}.neg{color:#C62828}
-.sec td{background:#F5F3EE;font-weight:700;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#3D3530;padding:5px 8px;border-bottom:1px solid #E8E4DC}
-.sub td{padding-left:18px;color:#555;font-style:italic}
-.subtot td{font-weight:900;background:#F5F3EE;border-top:2px solid #C8C2B6}
-.result td{font-size:13px;font-weight:900;border-top:2px solid #121212}
-.result.liq td{font-size:15px}
-.footer{margin-top:28px;text-align:center;font-size:9px;color:#bbb;border-top:1px solid #eee;padding-top:8px}
+.pos{color:var(--arcd-print-success-text)}.neg{color:var(--arcd-print-danger-text)}
+.sec td{background:var(--mrc-sand);font-weight:700;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--arcd-print-text-primary);padding:5px 8px;border-bottom:1px solid var(--arcd-print-border-subtle)}
+.sub td{padding-left:18px;color:var(--arcd-print-text-secondary);font-style:italic}
+.subtot td{font-weight:900;background:var(--mrc-sand);border-top:2px solid var(--arcd-print-border-default)}
+.result td{font-size:13px;font-weight:900;border-top:2px solid var(--arcd-print-text-primary)}
+.result.liq td{border-top-width:3px}
+.footer{margin-top:28px;text-align:center;font-size:9px;color:var(--arcd-print-text-secondary);border-top:1px solid var(--arcd-print-border-subtle);padding-top:8px}
 @media print{.btn-print{display:none}}
 </style></head>
 <body>

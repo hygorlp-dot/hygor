@@ -324,16 +324,28 @@ export function SelBtn({ label, value, onChange, options = [], disabled = false 
 }
 
 
-export function Badge({ children, color = C.yellow }) {
+// tone (neutral, info, success, warning, danger) usa os tokens de estado do tema, com
+// superfície própria em cada tema. Sem tone, a cor recebida segue como antes; uma cor
+// por variável CSS ganha fundo por color-mix, já que var(...) não aceita sufixo de opacidade.
+export const BADGE_TONES = Object.freeze(["neutral", "info", "success", "warning", "danger"]);
+/** @param {{tone?: string, color?: string}} [options] */
+export function badgeColors({ tone, color = C.yellow } = {}) {
+  if (BADGE_TONES.includes(tone)) return { color: `var(--arcd-${tone}-text)`, background: `var(--arcd-${tone}-surface)` };
+  const background = String(color).startsWith("var(") ? `color-mix(in srgb, ${color} 12%, transparent)` : `${color}1F`;
+  return { color, background };
+}
+/** @param {{children?: any, color?: string, tone?: "neutral"|"info"|"success"|"warning"|"danger"}} props */
+export function Badge({ children, color = C.yellow, tone }) {
+  const cores = badgeColors({ tone, color });
   return (
-    <span style={{
+    <span data-tone={BADGE_TONES.includes(tone) ? tone : undefined} style={{
       display: "inline-flex",
       alignItems: "center",
       gap: "var(--arcd-space-1)",
       padding: "var(--arcd-space-half) var(--arcd-space-2)",
       border: 0,
-      background: `${color}1F`,
-      color,
+      background: cores.background,
+      color: cores.color,
       fontSize:"var(--arcd-type-caption)",
       fontWeight:400,
       letterSpacing: 0,

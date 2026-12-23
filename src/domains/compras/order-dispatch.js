@@ -2,6 +2,8 @@
 // documento imprimível (salvo como PDF pelo navegador). Tudo puro, para a
 // tela e os testes usarem a mesma montagem.
 
+import { printPaletteCss } from "../../design-system/themes/print-palette.js";
+
 export const CANAIS_ENVIO_PEDIDO=Object.freeze(["whatsapp","email","impresso"]);
 export const CANAIS_ACEITE_PEDIDO=Object.freeze(["whatsapp","email","telefone","presencial","documento","link"]);
 
@@ -45,10 +47,10 @@ export const documentoPedidoHtml=({empresa,numero,data,fornecedorNome,fornecedor
     +`<td class="n">${escapeHtml(brl(item.precoUnit))}</td>`
     +`<td class="n">${escapeHtml(brl(Number(item.qtd||0)*Number(item.precoUnit||0)))}</td></tr>`).join("");
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Pedido ${escapeHtml(numero)}</title>`
-    +`<style>body{font-family:Arial,sans-serif;color:#111;margin:32px;font-size:12px}h1{font-size:18px;margin:0 0 4px}`
-    +`table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #bbb;padding:6px;text-align:left}`
-    +`th{background:#f2f2f2}.n{text-align:right;white-space:nowrap}.meta p{margin:2px 0}.total{font-weight:bold}`
-    +`.assinatura{margin-top:48px;display:flex;gap:48px}.assinatura div{flex:1;border-top:1px solid #111;padding-top:4px}</style>`
+    +`<style>${printPaletteCss()}body{color:var(--arcd-print-text-primary);background:var(--arcd-print-surface);margin:32px;font-size:12px}h1{font-size:18px;margin:0 0 4px}`
+    +`table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid var(--arcd-print-border-default);padding:6px;text-align:left}`
+    +`th{background:var(--arcd-print-surface-muted)}.n{text-align:right;white-space:nowrap}.meta p{margin:2px 0}.total{font-weight:bold}`
+    +`.assinatura{margin-top:48px;display:flex;gap:48px}.assinatura div{flex:1;border-top:1px solid var(--arcd-print-text-primary);padding-top:4px}</style>`
     +`</head><body><h1>Pedido de compra ${escapeHtml(numero)}</h1><div class="meta">`
     +`<p><b>${escapeHtml(empresa||"")}</b></p><p>Data: ${escapeHtml(dataBr(data))}</p>`
     +`<p>Fornecedor: ${escapeHtml(fornecedorNome||"")}${fornecedorCnpj?` · CNPJ ${escapeHtml(fornecedorCnpj)}`:""}</p>`

@@ -2379,7 +2379,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
                     </p>
                   </div>
                   <div style={{textAlign:"right",flexShrink:0}}>
-                    <Badge color={meta.c}>{meta.l}</Badge>
+                    <Badge tone={meta.tone} color={meta.c}>{meta.l}</Badge>
                     <div style={{marginTop:"var(--arcd-space-half)"}}><Badge color={statusPagamentoPedido(p)==="pago"?C.green:C.orange}>{statusPagamentoPedido(p)==="pago"?`PAGO · ${origemPagamentoLabel(p.origemPagamento)}`:`PREVISTO · ${origemPagamentoLabel(p.origemPagamento)}`}</Badge></div>
                     {atrasoDe[p.id]&&<div style={{marginTop:"var(--arcd-space-half)"}}><Badge color={C.red}>ATRASADO +{atrasoDe[p.id].diasAtraso}d</Badge></div>}
                     {p.aceiteFornecedor?.nome
@@ -2527,7 +2527,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
               return <div key={p.id} style={{display:"grid",gridTemplateColumns:isDesktop?"110px minmax(190px,1fr) minmax(130px,.7fr) 110px auto":"1fr auto",gap:"var(--arcd-space-2)",alignItems:"center",padding:"var(--arcd-space-2) var(--arcd-space-3)",borderTop:index?"var(--arcd-border-width) solid var(--arcd-border-default)":"none"}}>
                 <div><b style={{display:"block",fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)"}}>{p.numero||"Sem número"}</b><span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{fmtDate(p.data)}</span></div>
                 <div style={{minWidth:0}}><b className="brk" style={{display:"block",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>{nomeForn(p.fornecedorId)}</b><span className="brk" style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{obraPorId.get(p.obraId)?.name||"Obra não informada"} · {(p.itens||[]).length} item(ns)</span></div>
-                {isDesktop&&<div><Badge color={meta.c}>{meta.l}</Badge><span style={{display:"block",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{statusPagamentoPedido(p)==="pago"?"Pagamento concluído":`${fmt(saldoPagamentoPedido(p))} a pagar`}</span></div>}
+                {isDesktop&&<div><Badge tone={meta.tone} color={meta.c}>{meta.l}</Badge><span style={{display:"block",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{statusPagamentoPedido(p)==="pago"?"Pagamento concluído":`${fmt(saldoPagamentoPedido(p))} a pagar`}</span></div>}
                 <b style={{fontSize:"var(--arcd-type-label)",textAlign:"right",whiteSpace:"nowrap"}}>{fmt(totalPedido(p))}</b>
                 <Btn size="sm" v="ghost" onClick={()=>irParaPedidos(p.numero||"")} ariaLabel={`Abrir o pedido ${p.numero||""} na aba Pedidos`}>Abrir</Btn>
               </div>;
@@ -2553,7 +2553,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
                 return <div key={p.id} style={{display:"grid",gridTemplateColumns:isDesktop?"110px minmax(190px,1fr) minmax(130px,.7fr) 110px":"1fr auto",gap:"var(--arcd-space-2)",alignItems:"center",padding:"var(--arcd-space-2) var(--arcd-space-3)",borderTop:index?"var(--arcd-border-width) solid var(--arcd-border-default)":"none"}}>
                   <div><b style={{display:"block",fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)"}}>{p.numero||"Sem número"}</b><span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{fmtDate(p.data)}</span></div>
                   <div style={{minWidth:0}}><b className="brk" style={{display:"block",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>{nomeForn(p.fornecedorId)}</b><span className="brk" style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{obraPorId.get(p.obraId)?.name||"Obra não informada"} · {(p.itens||[]).length} item(ns)</span></div>
-                  {isDesktop&&<div><Badge color={meta.c}>{meta.l}</Badge><span style={{display:"block",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{statusPagamentoPedido(p)==="pago"?"Pagamento concluído":`${fmt(saldoPagamentoPedido(p))} a pagar`}</span></div>}
+                  {isDesktop&&<div><Badge tone={meta.tone} color={meta.c}>{meta.l}</Badge><span style={{display:"block",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{statusPagamentoPedido(p)==="pago"?"Pagamento concluído":`${fmt(saldoPagamentoPedido(p))} a pagar`}</span></div>}
                   <b style={{fontSize:"var(--arcd-type-label)",textAlign:"right",whiteSpace:"nowrap"}}>{fmt(totalPedido(p))}</b>
                 </div>;
               })}
@@ -2638,7 +2638,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
                   <div><p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)"}}>{p.numero}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{fmtDate(p.data)}</p></div>
                   {pick(null,<div><p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{nomeForn(p.fornecedorId)}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{obraPorId.get(p.obraId)?.name||"Obra não informada"}</p></div>,<div><p className="brk" style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{nomeForn(p.fornecedorId)}</p><p className="brk" style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{obraPorId.get(p.obraId)?.name||"Obra não informada"} · {(p.itens||[]).length} item(ns)</p></div>)}
                   {pick(null,null,<div><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",textTransform:"uppercase"}}>Recebido na obra</p><p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{fmt(recebido)}</p></div>)}
-                  <div style={{textAlign:"right"}}><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{fmt(totalPedido(p))}</p><Badge color={meta.c}>{meta.l}</Badge></div>
+                  <div style={{textAlign:"right"}}><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{fmt(totalPedido(p))}</p><Badge tone={meta.tone} color={meta.c}>{meta.l}</Badge></div>
                 </div>
                 <div style={{display:"grid",gridTemplateColumns:cols(1,3,3),gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}>
                   {[
