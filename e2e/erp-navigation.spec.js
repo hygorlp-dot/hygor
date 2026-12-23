@@ -361,7 +361,7 @@ test("todos os módulos ficam acessíveis e locações sai do Financeiro",async(
     await expect(body.getByRole("button",{name:"Locação de equipamentos",exact:true})).toHaveCount(0);
     await expect(body.getByRole("button",{name:"DRE empresa",exact:true})).toHaveCount(0);
   }
-  await page.screenshot({path:`C:/tmp/erp-${testInfo.project.name}.png`});
+  await page.screenshot({path:testInfo.outputPath("erp-navigation.png")});
   expect(app.errors).toEqual([]);expect(app.financialUnchanged()).toBe(true);
 });
 
