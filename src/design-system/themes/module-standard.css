@@ -49,7 +49,8 @@
     background:var(--arcd-surface-card);padding:var(--arcd-panel-padding);text-align:left;
     color:var(--arcd-text-secondary);font-size:var(--arcd-type-body);line-height:var(--arcd-line-height-normal);
   }
-  [data-theme] .arcd-feedback-state[role=alert] { border-color:var(--arcd-danger-border); }
+  [data-theme] :is(.arcd-feedback-state[role=alert],.arcd-feedback-state--error) { border-color:var(--arcd-danger-border);background:var(--arcd-danger-surface); }
+  [data-theme] .arcd-feedback-state--error :is(.arcd-feedback-state__icon,.arcd-feedback-state__title) { color:var(--arcd-danger-text); }
   [data-theme] .arcd-feedback-state__title { font-size:var(--arcd-type-card-title);color:var(--arcd-text-primary); }
   [data-theme] .arcd-feedback-state__description { max-width:65ch; }
   [data-theme] .arcd-main .tab-row {

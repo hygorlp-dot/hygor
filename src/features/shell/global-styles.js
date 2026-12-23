@@ -71,8 +71,8 @@ input,select,textarea,button{
 }
 button:disabled{opacity:.4;cursor:not-allowed!important}
 button{touch-action:manipulation;transition:background .12s ease,border-color .12s ease,color .12s ease}
-button:not(:disabled):hover{filter:brightness(.98)}
-button:not(:disabled):active{filter:brightness(.94)}
+button:not(:disabled):not([aria-busy="true"]):hover{filter:brightness(.98)}
+button:not(:disabled):not([aria-busy="true"]):active{filter:brightness(.94)}
 button:focus-visible{outline:2px solid var(--arcd-gold-400);outline-offset:2px}
 .arcd-btn{
   min-height:40px;border-width:var(--arcd-border-width)!important;border-radius:var(--radius-control)!important;
@@ -88,7 +88,7 @@ button:focus-visible{outline:2px solid var(--arcd-gold-400);outline-offset:2px}
 .arcd-btn[data-icon-only="true"]{width:36px;padding:0!important}
 .arcd-btn[data-size="sm"][data-icon-only="true"]{width:30px}
 .arcd-btn[data-size="lg"][data-icon-only="true"]{width:42px}
-.arcd-btn:not(:disabled):active{transform:translateY(1px);filter:none}
+.arcd-btn:not(:disabled):not([aria-busy="true"]):active{transform:translateY(1px);filter:none}
 .arcd-btn[aria-busy="true"]{cursor:progress}
 .arcd-btn[aria-busy="true"] svg{animation:spin .8s linear infinite}
 /* No celular o espaço clicável é maior que o ícone. Isso preserva a
