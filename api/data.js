@@ -22,6 +22,7 @@ import { createInterMrcHandler, INTER_MRC_ACTIONS } from "../server/inter-mrc-ac
 import { createFinancialShadowHandler, FINANCIAL_SHADOW_ACTIONS } from "../server/financial-shadow-actions.js";
 import { createOperationalCommandRoute } from "../server/operational-command-route.js";
 import { prepareInterStatement } from "../server/inter-bank-statement.js";
+import { interStatementAccess, recordInterStatementRead } from "../server/inter-statement-access.js";
 import {clearRememberedLogin, createRememberedLoginKey, readRememberedLogin, writeRememberedLogin} from '../server/remembered-login.js';
 // ═══════════════════════════════════════════════════════════════════
 // /api/data — a única porta de entrada para o banco
@@ -2066,6 +2067,15 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
       const result=await prepareInterStatement({company:currentCompany(),user:usuario,data:atual,accountId,start,end,
         overlapProof:readOnlyReview?interOverlapProof:undefined});
       if(result.status!==200)return res.status(result.status).json(result.body);
+      const access=interStatementAccess(usuario,atual);
+      if(!readOnlyReview){
+        try{
+          await comSql(sql=>recordInterStatementRead(sql,{companyId:currentCompany(),user:usuario,access,accountId,start,end,summary:result.body}));
+        }catch(error){
+          console.error("[inter] registro da consulta ao extrato:",String(error?.code||error?.name||"erro"));
+          if(access!=="role")return res.status(503).json({error:"Não foi possível registrar a consulta ao extrato. Tente novamente."});
+        }
+      }else if(access!=="role")return res.status(403).json({error:"A revisão local do extrato exige perfil financeiro ou administrador."});
       if(!importing)return res.status(200).json({...result.body,readOnly:readOnlyReview});
       if(!result.command||!result.body.imported)return res.status(200).json({ok:true,idempotent:true,summary:result.body});
       if(result.body.fingerprint!==req.body.fingerprint){

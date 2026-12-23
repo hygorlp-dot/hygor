@@ -2496,7 +2496,7 @@ A alteração é gravada na hora com registro de auditoria no histórico do memb
 
 ### O que merece atenção
 
-Ações exclusivas de administrador e a modalidade de pagamento do funcionário não podem ser liberadas aqui. Uma liberação extra não remove a restrição por obra nem as travas D4 de recebimentos e notas fiscais (Restrições por ação). Se o cadastro ou o escopo do membro mudou enquanto a tela estava aberta, use Recarregar configuração antes de confirmar. Alterar permissões não registra lançamentos nem altera o DRE.
+Importar extrato bancário e consultar o Banco Inter também permite ler os movimentos da conta no banco: libere somente para quem pode vê-los. Ações exclusivas de administrador e a modalidade de pagamento do funcionário não podem ser liberadas aqui. Uma liberação extra não remove a restrição por obra nem as travas D4 de recebimentos e notas fiscais (Restrições por ação). Se o cadastro ou o escopo do membro mudou enquanto a tela estava aberta, use Recarregar configuração antes de confirmar. Alterar permissões não registra lançamentos nem altera o DRE.
 
 <a id="guia-config_membros"></a>
 
@@ -3801,7 +3801,7 @@ Consultar o extrato diretamente no Inter e enviar movimentos novos para a Concil
 
 ### Antes de começar
 
-Use a conta ativa vinculada à integração do Inter. Prepare as datas de um período de até 31 dias.
+Use a conta ativa vinculada à integração do Inter. Prepare as datas de um período de até 31 dias. A consulta exige perfil financeiro ou administrador, ou a ação Importar extrato bancário e consultar o Banco Inter liberada em Minha equipe, sempre sem restrição de obra.
 
 ### Como fazer
 
@@ -3815,7 +3815,7 @@ Movimentos confirmados na mesma conta pelo identificador, data e valor são reap
 
 ### O que merece atenção
 
-Se houver dúvida sobre uma sobreposição com outro extrato, o servidor bloqueia o lote. Confira os originais na Conciliação. O modo de revisão local pode reaproveitar vínculos já comprovados pelos dois extratos e pelo saldo do dia. Se o original, o movimento ou o vínculo mudar, o lote volta a ser bloqueado. Nesse modo, as gravações ficam bloqueadas.
+Se houver dúvida sobre uma sobreposição com outro extrato, o servidor bloqueia o lote. Confira os originais na Conciliação. Cada consulta fica registrada com a pessoa, a conta e o período. O modo de revisão local pode reaproveitar vínculos já comprovados pelos dois extratos e pelo saldo do dia. Se o original, o movimento ou o vínculo mudar, o lote volta a ser bloqueado. Nesse modo, as gravações ficam bloqueadas.
 
 <a id="guia-conc_revisar_duplicidade"></a>
 
