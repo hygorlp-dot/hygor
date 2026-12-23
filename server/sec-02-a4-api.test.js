@@ -141,4 +141,35 @@ describe("SEC-02 A4 — revogação automática de grantedCommands em save-secti
     expect((await storedUsers()).find(u => u.id === "u-target").grantedCommands).toEqual([OPERATIONAL_COMMAND.PROJECT_EXPENSE_CREATED]);
     expect(await grantAudits()).toHaveLength(0);
   });
+
+  it("administrador de obra não redefine PIN nem ativa conta fora da própria obra", async () => {
+    const scoped = { id: "u-adm-a", nome: "Admin A", authUserId: "auth-adm-a", email: "a@teste.invalid", role: "admin", obraId: "obra-a", active: true };
+    const own = { id: "u-own", nome: "Da obra", email: "own@teste.invalid", role: "engenheiro", obraId: "obra-a", active: true };
+    const twin = { ...own, id: "u-twin", email: adminUser.email };
+    await pg.query(
+      "insert into company_app_data(company_id,key,value,updated_at) values ($1,$2,$3::jsonb,$4)",
+      [company, key, JSON.stringify(encodeAppData({
+        usuarios: [adminUser, scoped, own, twin, targetUser({ obraId: "obra-b" })],
+        obras: [{ id: "obra-a", name: "Obra A" }, { id: "obra-b", name: "Obra B" }], config: {},
+      })), "2026-12-22T12:00:00Z"],
+    );
+    const call = async (action, targetUserId) => {
+      let status = 200;
+      const res = { setHeader() {}, status(code) { status = code; return res; }, json(value) { return value; } };
+      await handler({ method: "POST", headers: { "x-forwarded-for": "127.0.0.1" }, query: {},
+        body: { action, accessToken: "fixture-token", targetUserId, newPin: "482913", password: "senha-de-teste" } }, res);
+      return status;
+    };
+    Object.assign(state, { authId: scoped.authUserId, authEmail: scoped.email });
+    try {
+      for (const action of ["auth-pin-set", "auth-provision"]) {
+        for (const id of [adminUser.id, "u-target", "u-twin"]) expect([action, id, await call(action, id)]).toEqual([action, id, 403]);
+      }
+      expect((await storedUsers()).some(user => user.pin)).toBe(false);
+      expect(await call("auth-pin-set", own.id)).toBe(200);
+      expect((await storedUsers()).filter(user => user.pin).map(user => user.id)).toEqual([own.id]);
+    } finally {
+      Object.assign(state, { authId: adminUser.authUserId, authEmail: adminUser.email });
+    }
+  });
 });

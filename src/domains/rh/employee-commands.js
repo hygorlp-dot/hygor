@@ -22,6 +22,7 @@ export const EMPLOYEE_SENSITIVE_FIELDS = Object.freeze([
   "custoHora","custoDia","custoMensal","valorFolha",
   "dailyRate","vtDaily","vrDaily","overtimeAdditionalPercent",
   "monthlySalary","meiMonthlyValue","meiCnpj","cltPayroll","remunerationHistory","payModeDecisions","paymentInstructions",
+  "laborProvisions","payModeSimulations",
 ]);
 const EMPLOYEE_PRESERVED_ON_NON_RH_EDIT = Object.freeze([
   ...EMPLOYEE_SENSITIVE_FIELDS,
@@ -47,9 +48,15 @@ export const employeeLifecycleStatus = (employee, referenceDate = toLocalISODate
   return "ativo";
 };
 
+// A modalidade é aplicada por payload.employeeId; o cadastro, por payload.employee.
+// Escopo e gravação precisam ler o mesmo identificador.
+export const employeeCommandTarget = (data = {}, command = {}) => {
+  const payMode = command.type === EMPLOYEE_COMMAND.EMPLOYEE_PAY_MODE_SET;
+  const raw = payMode ? {} : command.payload?.employee || {};
+  return { payMode, raw, current:employeeById(data, payMode ? command.payload?.employeeId : raw.id) };
+};
 export const employeeCommandObraId = (data = {}, command = {}) => {
-  const raw = command.payload?.employee || {};
-  const current = employeeById(data, raw.id||command.payload?.employeeId);
+  const { raw, current } = employeeCommandTarget(data, command);
   return String(current?.obra || raw.obra || "").trim();
 };
 
@@ -149,6 +156,7 @@ export const applyEmployeeCommand = (
   if (!EMPLOYEE_COMMAND_TYPES.has(command.type)) return null;
   const decision=command.type===EMPLOYEE_COMMAND.EMPLOYEE_PAY_MODE_SET?attendancePayModeDecision(data,command,now):null;
   if(decision&&!decision.ok)return fail(decision.reason);
+  if(decision&&!["admin","rh"].includes(command.actorRole))return fail("Só RH ou administrador pode definir a modalidade de pagamento.");
   const inputRaw = decision?.employee||command.payload?.employee || {};
   const id = String(inputRaw.id || "").trim();
   const before = employeeById(data, id);

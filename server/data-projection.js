@@ -55,37 +55,47 @@ const sanitizeEmployee = (employee, role = "") => {
   if(role === "rh") return employee;
   // Engenharia, compras e financeiro precisam da identificação operacional,
   // não de documentos pessoais, remuneração ou coordenadas de pagamento.
-  return Object.fromEntries(Object.entries(employee || {}).filter(([field]) => !EMPLOYEE_SENSITIVE_FIELD_SET.has(field)));
+  // O financeiro mantém o titular do PIX: a Conciliação o usa para reconhecer
+  // pagamento feito na conta de um familiar.
+  return Object.fromEntries(Object.entries(employee || {}).filter(([field]) =>
+    !EMPLOYEE_SENSITIVE_FIELD_SET.has(field) || (role === "financeiro" && field === "pixHolder")));
 };
-const GRANTED_PAYROLL_OMITTED_FIELDS = new Set([
-  "documentoFuncionario","cpf","cpfFuncionario","pix","pixKey","chavePix","pixTipo",
-  "banco","agencia","conta","liquido","bruto","descontos","adiantamentos",
-  "valorPago","saldo","liquidacoes",
-]);
-const sanitizeGrantedPayrollTitle = title => {
-  const safe = Object.fromEntries(Object.entries(title || {}).filter(([field]) => !GRANTED_PAYROLL_OMITTED_FIELDS.has(field)));
-  if (Array.isArray(title?.rateiosPorObra)) {
-    safe.rateiosPorObra = title.rateiosPorObra.map(entry => ({ obraId: entry?.obraId }));
-  }
-  return safe;
-};
-const GRANTED_THIRD_PARTY_OMITTED_FIELDS = new Set([
-  "cpf","cnpj","documento","cpfCnpj","pixKey","pix","chavePix","pixTipo",
-  "banco","agencia","conta","contaBancaria","phone","telefone","email","endereco","cep",
-]);
-const sanitizeGrantedThirdParty = item =>
-  Object.fromEntries(Object.entries(item || {}).filter(([field]) => !GRANTED_THIRD_PARTY_OMITTED_FIELDS.has(field)));
-const maskDocumentNumbers = value => typeof value === "string"
-  ? value
-      .replace(/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g, "***.***/****-**")
-      .replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, "***.***.***-**")
-  : value;
-const GRANTED_TX_OMITTED_FIELDS = new Set(["chavePix","cpf","cnpj","contraparteDocumento","documento"]);
-const sanitizeGrantedTransaction = tx => {
-  const safe = Object.fromEntries(Object.entries(tx || {}).filter(([field]) => !GRANTED_TX_OMITTED_FIELDS.has(field)));
-  if (typeof safe.descricao === "string") safe.descricao = maskDocumentNumbers(safe.descricao);
-  return safe;
-};
+// Leitura por ação liberada: só passa o que está na lista. Campo novo nasce
+// oculto; descricaoOriginal, importStamp e chave repetem a descrição com CPF.
+const maskDocumentNumbers = value => String(value ?? "")
+  .replace(/\d(?:[./-]?\d){10,}/g, "***")
+  .replace(/\d{3}[ .]\d{3}[ .]\d{3}[ .-]\d{2}(?!\d)/g, "***")
+  .replace(/\d{2}[ .]\d{3}[ .]\d{3}[ ./]\d{4}[ .-]\d{2}(?!\d)/g, "***");
+const pickFields = (item, fields, masked = []) => Object.fromEntries([...fields, ...masked]
+  .filter(field => item?.[field] !== undefined)
+  .map(field => [field, masked.includes(field) ? maskDocumentNumbers(item[field]) : item[field]]));
+const pickList = (list, fields, masked) => Array.isArray(list) ? list.map(item => pickFields(item, fields, masked)) : [];
+const sanitizeGrantedPayrollTitle = title => ({
+  ...pickFields(title, [
+    "id","employeeId","obraId","periodKey","closingId","competencia","periodoInicio","periodoFim","vencimento",
+    "status","origem","version","waiveDelayDeduction","criadoEm","fechadoEm","fechadoPor",
+    "fechadoFolhaEm","fechadoFolhaPor","fechadoFolhaPorId","holeriteAtualizadoEm","canceladoEm","canceladoPor",
+  ], ["funcionarioNome"]),
+  ...(Array.isArray(title?.rateiosPorObra) ? { rateiosPorObra: pickList(title.rateiosPorObra, ["obraId"]) } : {}),
+});
+const sanitizeGrantedThirdParty = item => ({
+  ...pickFields(item, [
+    "id","prestadorId","specialty","obraId","contractValue","weeklyRate","active","ativo","status","situacao",
+    "startDate","endDate","tipoPessoa","tipoContrato","pagador","retISS","retINSS","retISSQuem","retINSSQuem",
+    "version","createdAt","updatedAt","deletedAt",
+  ], ["name"]),
+  ...(Array.isArray(item?.documentos) ? { documentos: pickList(item.documentos, ["id","tipo","validade"]) } : {}),
+  ...(Array.isArray(item?.etapas) ? { etapas: pickList(item.etapas, ["id","valor","ordem"], ["nome"]) } : {}),
+});
+const sanitizeGrantedTransaction = tx => ({
+  ...pickFields(tx, [
+    "id","extratoId","contaBancariaId","data","dataEfetivacao","valor","direcao","tipoOperacao","status","statusBancario",
+    "valorConciliado","valorPendente","obraId","version","createdAt","updatedAt","statusAtualizadoEm","importReversal",
+  ], ["descricao","obs","ignoradoMotivo"]),
+  ...(Array.isArray(tx?.rateios) ? { rateios: pickList(tx.rateios,
+    ["destino","destination","obraId","categoria","category","valor","value","competencia"]) } : {}),
+  ...(tx?.vinculo ? { vinculo: pickFields(tx.vinculo, ["tipo","id"]) } : {}),
+});
 const sanitizeRescission = (rescission, role) => {
   if (role === "rh") return rescission;
   // empCPF é o único dado pessoal sensível gravado na rescisão

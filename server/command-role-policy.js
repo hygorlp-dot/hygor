@@ -21,8 +21,9 @@ export const FINANCIAL_COMMAND_ROLES = {
 };
 
 // Comandos que têm trava exclusiva de admin na validação de escopo mesmo
-// compartilhando array de papéis na tabela acima.
-const EXTRA_NON_GRANTABLE_COMMANDS = new Set(["ARQUIVOS_PERMISSAO_ALTERADA"]);
+// compartilhando array de papéis na tabela acima. A modalidade de pagamento
+// depende de remuneração e CPF, que só RH e admin leem e gravam.
+const EXTRA_NON_GRANTABLE_COMMANDS = new Set(["ARQUIVOS_PERMISSAO_ALTERADA","FUNCIONARIO_MODALIDADE_DEFINIDA"]);
 /** @param {readonly string[] | undefined} roles */
 const isGrantableRoles = roles => Array.isArray(roles) && roles.some(item => item !== "admin");
 export const GRANTABLE_FINANCIAL_COMMANDS = new Set(

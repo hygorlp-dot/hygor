@@ -71,7 +71,7 @@ import { legacySaveAuditAction, legacySaveResponder, prepareBlobSave, prepareSec
 import { retryLegacySave } from "../server/legacy-save-retry.js";
 import { legacySaveOperation, lockLegacySaveReceipt, readLegacySaveReceipt, recordLegacySaveReceipt } from "../server/legacy-save-receipts.js";
 import { mergeThreeWay } from "../server/three-way-merge.js";
-import { authorizeSectionChanges, validateTechnicalRetentionPolicy, validateBankReconciliationPolicy, validateBudgetBaselinePolicy, validateNoPhysicalDeletes, validatePlanningBaselinePolicy } from "../server/section-authorizations.js";
+import { authorizeSectionChanges, scopedAdminUserError, validateTechnicalRetentionPolicy, validateBankReconciliationPolicy, validateBudgetBaselinePolicy, validateNoPhysicalDeletes, validatePlanningBaselinePolicy } from "../server/section-authorizations.js";
 import { buildLegacyFinancialFacts } from "../server/financial-shadow.js";
 import { buildAccumulatedWorkCosts, buildRequestedDreProjectionRows, dreSourceRevision } from "../server/dre-projection.js";
 import { buildWorkDreCostEvidence } from "../server/work-dre-cost-evidence.js";
@@ -1425,6 +1425,8 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
         mutate:async({payload:current})=>{
           const target=(current.usuarios||[]).find(item=>String(item.id)===targetUserId);
           if(!target)return {kind:"error",status:404,error:"Operador não encontrado."};
+          const scopeError=scopedAdminUserError(usuario,target,current.usuarios);
+          if(scopeError)return {kind:"error",status:403,error:scopeError};
           return {
             kind:"save",
             data:{...current,usuarios:(current.usuarios||[]).map(item=>String(item.id)===targetUserId?{...item,pin:hashAppPin(newPin)}:item)},
@@ -1440,6 +1442,8 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
     if (action === "auth-provision") {
       if(usuario.role!=="admin")return res.status(403).json({error:"Apenas administradores podem ativar contas."});
       const alvo=(atual.usuarios||[]).find(u=>u.id===req.body?.targetUserId);
+      const scopeError=alvo&&scopedAdminUserError(usuario,alvo,atual.usuarios);
+      if(scopeError)return res.status(403).json({error:scopeError});
       const email=String(alvo?.email||"").trim().toLowerCase(), password=String(req.body?.password||"");
       if(!alvo||!email)return res.status(400).json({error:"Cadastre um e-mail válido para o operador."});
       if(password.length<8)return res.status(400).json({error:"A senha temporária deve ter ao menos 8 caracteres."});

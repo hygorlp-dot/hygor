@@ -8,6 +8,7 @@ import {
 import { OPERATIONAL_COMMAND } from "../src/domains/sync/operational-commands.js";
 import { projectDataForUser } from "./data-projection.js";
 import { retryLegacySave } from "./legacy-save-retry.js";
+import { isGrantableCommand } from "./command-role-policy.js";
 import { validateOperationalCommandScope } from "./operational-command-policy.js";
 import { authorizeSectionChanges } from "./section-authorizations.js";
 
@@ -150,6 +151,27 @@ describe("SEC-02 A1 — escopo de obra em comandos de funcionário", () => {
       data,
       command: { type: EMPLOYEE_COMMAND.EMPLOYEE_PAY_MODE_SET, payload: { employeeId: empA.id, mode: "clt" } },
     }).ok).toBe(true);
+    // O alvo é sempre employeeId; um employee da própria obra não serve de disfarce.
+    for (const employee of [{ id: empA.id, obra: "obra-a" }, {}, { obra: "obra-a" }]) {
+      expect(validateOperationalCommandScope({
+        user: data.usuarios[1],
+        data,
+        command: { type: EMPLOYEE_COMMAND.EMPLOYEE_PAY_MODE_SET, payload: { employee, employeeId: empB.id, mode: "clt" } },
+      }).ok).toBe(false);
+    }
+  });
+
+  it("modalidade de pagamento não é ação liberável e recusa quem não é RH ou administrador", () => {
+    expect(isGrantableCommand(EMPLOYEE_COMMAND.EMPLOYEE_PAY_MODE_SET)).toBe(false);
+    const complete = { ...empA, monthlySalary: 3000, examExpiresAt: "2027-12-01",
+      pixType: "cpf", cltPayroll: { profile: { registration: "1", cbo: "715210", category: "professional" } } };
+    const command = actorRole => ({
+      type: EMPLOYEE_COMMAND.EMPLOYEE_PAY_MODE_SET, expectedVersion: 1, actorId: "u", actorRole,
+      payload: { employeeId: empA.id, mode: "clt", effectiveFrom: "2026-12-01", reason: "Contrato mensal formalizado" },
+    });
+    const run = role => applyEmployeeCommand({ ...baseData(), employees: [complete] }, command(role), "2026-12-22T12:00:00Z");
+    expect(run("rh")).toMatchObject({ ok: true });
+    expect(run("engenheiro")).toMatchObject({ ok: false, reason: expect.stringContaining("RH") });
   });
 });
 
@@ -221,6 +243,20 @@ describe("SEC-02 A2 — preservação de PII oculta de RH em FUNCIONARIO_SALVO",
     }, "2026-12-22T12:00:00Z");
     expect(rhEdit.ok).toBe(true);
     expect(rhEdit.data.employees.find(item => item.id === empA.id).pixKey).toBe("nova-chave-pix");
+  });
+});
+
+describe("SEC-02 A2 — projeção do cadastro por perfil", () => {
+  it("financeiro vê só o titular do PIX; provisões e simulações ficam com RH", () => {
+    const employee = { ...empA, laborProvisions: { "2026-11": { total: 900 } }, payModeSimulations: { "2026-11": { total: 800 } } };
+    const data = { ...baseData(), employees: [employee] };
+    const read = role => projectDataForUser(data, { id: "x", role, active: true }).employees[0];
+    expect(read("financeiro").pixHolder).toBe("Operário A");
+    for (const field of ["pixKey", "cpf", "dailyRate", "laborProvisions", "payModeSimulations"]) {
+      expect(read("financeiro")[field]).toBeUndefined();
+      expect(read("rh")[field]).toBeDefined();
+    }
+    expect(read("engenheiro").pixHolder).toBeUndefined();
   });
 });
 
@@ -337,6 +373,37 @@ describe("SEC-02 A3 — projeção mínima para leituras concedidas via grantedC
   });
 });
 
+describe("SEC-02 A3 — nenhum CPF ou CNPJ sai em leitura por ação liberada", () => {
+  const cpf = "52998224725", cnpj = "12345678000195";
+  const dirty = `Pix JOAO52998224725 / 529 982 247 25 / 12.345.678/0001-95 / x${cnpj}`;
+  const leaks = item => ["52998224725", "529.982.247-25", "529 982 247 25", cnpj, "12.345.678/0001-95", "SEGREDO"]
+    .filter(value => JSON.stringify(item).includes(value));
+
+  it.each([
+    ["transacoes", ["conc"], OPERATIONAL_COMMAND.BANK_TRANSACTIONS_IGNORED, {
+      id: "tx-1", data: "2026-11-10", valor: -450, status: "pendente", version: 2, descricao: dirty, descricaoOriginal: dirty,
+      descricaoNormalizada: dirty, importStamp: dirty, chave: dirty, obs: dirty, contraparteNome: "SEGREDO", contraparteConta: "SEGREDO",
+      metadadosImportacao: { linha: dirty }, recebedorMaoObra: { pixHolder: "SEGREDO" },
+      vinculo: { tipo: "funcionario", id: "e", nome: "SEGREDO" }, rateios: [{ obraId: "obra-a", valor: 450, obs: "SEGREDO" }],
+    }, { id: "tx-1", data: "2026-11-10", valor: -450, status: "pendente", version: 2, vinculo: { tipo: "funcionario", id: "e" }, rateios: [{ obraId: "obra-a", valor: 450 }] }],
+    ["terceirizados", ["terc"], OPERATIONAL_COMMAND.THIRD_PARTY_MEASUREMENT_RECORDED, {
+      id: "terc-1", obraId: "obra-a", name: `Alpha ${cpf}`, razaoSocial: `Alpha ${cpf}`, notes: "SEGREDO", responsavel: "SEGREDO",
+      contractValue: 5000, documentos: [{ id: "d", tipo: "CND", numero: cnpj, validade: "2027-01-01" }],
+      etapas: [{ id: "e1", nome: "Etapa", valor: 5000, ordem: 0, obs: "SEGREDO" }], campoNovo: cpf,
+    }, { id: "terc-1", obraId: "obra-a", contractValue: 5000, documentos: [{ id: "d", tipo: "CND", validade: "2027-01-01" }], etapas: [{ id: "e1", nome: "Etapa", valor: 5000, ordem: 0 }] }],
+    ["titulosFolha", ["folha"], OPERATIONAL_COMMAND.PAYROLL_FORTNIGHT_CLOSED, {
+      id: "tf-1", employeeId: "emp-a", obraId: "obra-a", periodKey: "2026-11-Q1", status: "em_aberto", titularPix: "SEGREDO",
+      beneficios: "SEGREDO", snapshotCalculo: { cpf }, rateiosPorObra: [{ obraId: "obra-a", valor: "SEGREDO" }],
+    }, { id: "tf-1", employeeId: "emp-a", periodKey: "2026-11-Q1", rateiosPorObra: [{ obraId: "obra-a" }] }],
+  ])("%s", (section, tabs, command, record, expected) => {
+    const [projected] = projectDataForUser({ obras: [{ id: "obra-a" }], [section]: [record] }, {
+      id: "g", role: "visualizador", active: true, accessTabs: tabs, grantedCommands: [command],
+    })[section];
+    expect(projected).toMatchObject(expected);
+    expect(leaks(projected)).toEqual([]);
+  });
+});
+
 describe("SEC-02 A4 — revogação automática no retryLegacySave", () => {
   it("limpa grantedCommands e registra grantedCommandRevocations ao reexecutar merge em corrida de versão", async () => {
     const adminActor = { id: "adm-geral", role: "admin", obraId: "" };
@@ -406,6 +473,22 @@ describe("SEC-02 A5 — admin restrito a obra não remove obraId nem se autoprom
     // Editar apenas o nome na própria obra continua liberado.
     const rename = { usuarios: [{ ...scopedAdmin, nome: "Admin A Atualizado" }, before.usuarios[1]] };
     expect(authorizeSectionChanges(scopedAdmin, { usuarios: rename.usuarios }, { before, after: rename })).toBe("");
+
+    const check = usuarios => authorizeSectionChanges(scopedAdmin, { usuarios }, { before: company, after: { usuarios } });
+    const general = { id: "adm-geral", nome: "Geral", role: "admin", obraId: "", active: true, email: "geral@teste.invalid" };
+    const engB = { id: "eng-b", nome: "Eng B", role: "engenheiro", obraId: "obra-b", active: true };
+    const company = { usuarios: [...before.usuarios, general, engB] };
+    const novo = { id: "novo", nome: "Novo", role: "engenheiro", obraId: "obra-a", active: true, email: "novo@teste.invalid" };
+    // Criar e desativar gente da própria obra é o trabalho dele.
+    expect(check([...company.usuarios, novo])).toBe("");
+    expect(check([scopedAdmin, { ...before.usuarios[1], active: false }, general, engB])).toBe("");
+    // Fora da obra, nada: criar sem obra, mexer no administrador geral, em outra obra ou tomar o e-mail dele.
+    expect(check([...company.usuarios, { ...novo, obraId: "" }])).not.toBe("");
+    expect(check([...before.usuarios, { ...general, active: false }, engB])).not.toBe("");
+    expect(check([...before.usuarios, { ...general, email: "x@teste.invalid" }, engB])).not.toBe("");
+    expect(check([...before.usuarios, general, { ...engB, nome: "Outro" }])).not.toBe("");
+    expect(check([...before.usuarios, general, { ...engB, obraId: "obra-a" }])).not.toBe("");
+    expect(check([...company.usuarios, { ...novo, email: "GERAL@teste.invalid" }])).not.toBe("");
 
     // Admin geral (sem obraId) pode alterar obraId normalmente.
     const generalAdmin = { id: "adm-geral", role: "admin", obraId: "", active: true };
