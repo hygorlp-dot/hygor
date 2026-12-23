@@ -63,3 +63,7 @@ test-results-*/
 # Artefatos de build e verificação exclusivamente locais.
 /output/build-local/
 /output/validacao-local/
+
+# No Linux, um caminho como "C:/tmp/x.png" é relativo e cria a pasta "C:" aqui
+# dentro. scripts/check-tracked-paths.mjs barra o que já estiver versionado.
+/C:/
