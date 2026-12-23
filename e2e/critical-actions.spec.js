@@ -249,7 +249,7 @@ test.describe("ações críticas", () => {
     const section = page.locator("header").filter({ has:page.getByRole("heading", { name:"Exportar composições do orçamento" }) });
     const excel = section.getByRole("button", { name:"Exportar em Excel", exact:true });
     const pdf = section.getByRole("button", { name:"Exportar em PDF", exact:true });
-    for (const theme of ["marcell", "noite", "plataforma"]) {
+    for (const theme of ["marcell", "noite", "vidro"]) {
       await page.setViewportSize({ width:1440, height:900 });
       await page.getByRole("button", { name:"Alterar aparência" }).click();
       await page.getByRole("combobox", { name:"Tema", exact:true }).selectOption(theme);

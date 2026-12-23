@@ -3,7 +3,7 @@ import {data,profile} from '../scripts/fixtures/workflow-priorities-data.mjs';
 
 async function enter(page,tab){
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
- await page.addInitScript(({tab,user})=>{sessionStorage.setItem(`arcd-section:${user}`,tab);localStorage.setItem('arcd-theme','operacional');},{tab,user:profile.id});
+ await page.addInitScript(({tab,user})=>{sessionStorage.setItem(`arcd-section:${user}`,tab);localStorage.setItem('arcd-theme','marcell');},{tab,user:profile.id});
  await page.route('https://**/*',r=>r.abort());
  await page.route('**/api/**',r=>r.fulfill({json:{ok:true,items:[],bases:[],presencas:[],connected:false}}));
  await page.route('**/api/data',r=>r.fulfill({json:{ok:true,usuarios:[profile],precisaSetup:false,usuario:profile,data,current:null,history:[],accessToken:'local-modules',refreshToken:'local-modules'}}));

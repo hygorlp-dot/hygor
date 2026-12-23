@@ -165,7 +165,7 @@ test('o cronograma identifica o orçamento de controle ou o rascunho vinculado',
   expect(errors).toEqual([]);
 });
 
-for(const theme of ['marcell','noite','plataforma'])test(`Obras mantém a versão de controle do orçamento até o levantamento diário · ${theme}`,async({page},info)=>{
+for(const theme of ['marcell','noite','vidro'])test(`Obras mantém a versão de controle do orçamento até o levantamento diário · ${theme}`,async({page},info)=>{
   const state=structuredClone(data);
   const budget=state.orcamentos.find(item=>item.id==='budget-b');
   Object.assign(budget,{versionId:budget.id,versionNumber:3,versionStatus:'aprovado',lockedAt:'2026-10-25'});
@@ -199,7 +199,7 @@ for(const theme of ['marcell','noite','plataforma'])test(`Obras mantém a versã
   expect(errors).toEqual([]);
 });
 
-for(const theme of ['marcell','noite','plataforma'])test(`Obras mantém o contexto em licenciamento, qualidade e medição · ${theme}`,async({page},info)=>{
+for(const theme of ['marcell','noite','vidro'])test(`Obras mantém o contexto em licenciamento, qualidade e medição · ${theme}`,async({page},info)=>{
   const state=structuredClone(data);
   const budget=state.orcamentos.find(item=>item.id==='budget-b');
   Object.assign(budget,{versionId:budget.id,versionNumber:3,versionStatus:'aprovado',lockedAt:'2026-10-25'});
@@ -236,7 +236,7 @@ for(const theme of ['marcell','noite','plataforma'])test(`Obras mantém o contex
   expect(errors).toEqual([]);
 });
 
-for(const theme of ['marcell','noite','plataforma'])test(`Estoques e equipamentos preservam a obra e o pedido exato · ${theme}`,async({page},info)=>{
+for(const theme of ['marcell','noite','vidro'])test(`Estoques e equipamentos preservam a obra e o pedido exato · ${theme}`,async({page},info)=>{
   const state=structuredClone(data);
   const original=state.pedidos[0];
   const order={...original,id:'pedido-horizonte-estoque',obraId:'b',numero:'PC-EST-71'};
@@ -407,7 +407,7 @@ test('Relatórios mensais de mão de obra seguem o carimbo, inclusive em "Todas 
   expect(errors).toEqual([]);
 });
 
-for(const theme of ['marcell','noite','plataforma'])test(`Relatórios exibem os filtros que afetam cada consulta · ${theme}`,async({page},info)=>{
+for(const theme of ['marcell','noite','vidro'])test(`Relatórios exibem os filtros que afetam cada consulta · ${theme}`,async({page},info)=>{
   const errors=await enter(page,'relat',data,theme);
   const main=page.locator('main');
   const month=main.getByLabel('Mês do relatório',{exact:true});
@@ -441,7 +441,7 @@ for(const theme of ['marcell','noite','plataforma'])test(`Relatórios exibem os 
 });
 
 test('DRE obras identifica a obra consultada independentemente do carimbo',async({page})=>{
-  const errors=await enter(page,'dre',data,'plataforma');
+  const errors=await enter(page,'dre',data,'noite');
   const main=page.locator('main');
   const scope=main.getByRole('note').filter({hasText:'Recorte deste DRE'});
   await stamp(page).selectOption('a');
@@ -455,7 +455,7 @@ test('DRE obras identifica a obra consultada independentemente do carimbo',async
   expect(errors).toEqual([]);
 });
 
-for(const theme of ['marcell','noite','plataforma'])test(`Folha leva obra, quinzena e grupo para revisar o ponto · ${theme}`,async({page},info)=>{
+for(const theme of ['marcell','noite','vidro'])test(`Folha leva obra, quinzena e grupo para revisar o ponto · ${theme}`,async({page},info)=>{
   const state=structuredClone(data);
   const employee=state.employees[0];
   employee.role='Pedreira';
@@ -504,7 +504,7 @@ for(const theme of ['marcell','noite','plataforma'])test(`Folha leva obra, quinz
   expect(writes).toEqual([]);
 });
 
-for(const theme of ['marcell','noite','plataforma'])test(`Equipes conta situações dentro da lotação e da busca · ${theme}`,async({page},info)=>{
+for(const theme of ['marcell','noite','vidro'])test(`Equipes conta situações dentro da lotação e da busca · ${theme}`,async({page},info)=>{
   const errors=await enter(page,'equipe',data,theme);
   const team=page.locator('.people-workspace');
   const active=team.getByRole('group',{name:'Visão geral da equipe'}).getByRole('button',{name:/^Ativos\b/});
@@ -524,7 +524,7 @@ for(const theme of ['marcell','noite','plataforma'])test(`Equipes conta situaç�
   expect(errors).toEqual([]);
 });
 
-for(const theme of ['marcell','noite','plataforma'])test(`Terceirizados distingue o filtro do cadastro do resumo e das filas · ${theme}`,async({page},info)=>{
+for(const theme of ['marcell','noite','vidro'])test(`Terceirizados distingue o filtro do cadastro do resumo e das filas · ${theme}`,async({page},info)=>{
   const state=structuredClone(data);
   state.terceirizados=[
     {id:'terc-a',obraId:'a',name:'Equipe Alfa',specialty:'outros',active:true,contractValue:1000,etapas:[]},

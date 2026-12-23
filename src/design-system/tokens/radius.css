@@ -2,6 +2,8 @@
   --arcd-radius-sm: 0.375rem;
   --arcd-radius-md: 0.375rem;
   --arcd-radius-lg: 0.5rem;
-  --arcd-radius-control: 0.5rem;
+  /* Raio de controle: o mesmo valor do registro de temas (themeRegistry.js, tokens comuns),
+     para que sem tema aplicado o controle não saia com outro raio (F9). */
+  --arcd-radius-control: 0.375rem;
   --arcd-radius-pill: 9999px;
 }

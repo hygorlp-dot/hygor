@@ -8,7 +8,7 @@ async function enter(page,screen,{role=profile.role,licensingType}={}){
  data.attendance={person:{'2026-11-01':{status:'AT',obraId:data.obras[0].id}}};
  const writes=[],errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.clock.setFixedTime(new Date('2026-11-01T12:00:00-03:00'));
- await page.addInitScript(({id,screen})=>{sessionStorage.setItem(`arcd-section:${id}`,screen);localStorage.setItem('arcd-theme','operacional');},{id:actor.id,screen});
+ await page.addInitScript(({id,screen})=>{sessionStorage.setItem(`arcd-section:${id}`,screen);localStorage.setItem('arcd-theme','marcell');},{id:actor.id,screen});
  await page.route('https://**/*',r=>r.abort());
  await page.route('**/api/**',r=>r.fulfill({json:{ok:true,items:[],bases:[],presencas:[],connected:false}}));
  await page.route('**/api/data',r=>{const body=r.request().postDataJSON()||{};if(['operational-command','save'].includes(body.action))writes.push(body);return r.fulfill({json:{ok:true,usuarios:[actor],usuario:actor,precisaSetup:false,data,accessToken:'local',refreshToken:'local',updatedAt:'2026-11-01T15:00:00Z'}});});

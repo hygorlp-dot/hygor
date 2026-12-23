@@ -1,6 +1,6 @@
 ---
 name: MARCELL
-description: Gestão de obras com temas consistentes e leitura operacional clara; direção SAP disponível em MARCELL Operacional.
+description: Gestão de obras com temas consistentes e leitura operacional clara; temas disponíveis MARCELL Preciso, Noite e Vidro.
 operational-reference: SAP
 local-pilot: MARCELL Preciso — 01/11/2026
 reviewed-at: 2026-11-19
@@ -176,7 +176,7 @@ Inter é a fonte de interface em todos os temas do ERP e no Modo TV. A família 
 Este documento descreve a implementação atual; as notas históricas abaixo não a substituem. Novas interfaces usam os componentes compartilhados, os tokens e `docs/PADRAO-INTERFACE.md`. Esta revisão alinha a documentação, sem migrar fontes, temas, dados, regras ou permissões.
 
 - Tema padrão: **MARCELL Preciso** (`marcell`), com lateral azul-marinho, caixas de vidro claro sobre o emblema MARCELL e ações em azul-marinho (direção Plataforma, 19/11/2026). Densidade inicial: **Compacta**. Preferências salvas continuam sendo respeitadas.
-- Os temas disponíveis são os registrados em `themeRegistry.js`. A fonte operacional é **Inter**, definida em `tokens/typography.css`. As aliases legadas `--type-body` e `--type-display` consomem `--arcd-font-sans` e `--type-data` consome `--arcd-font-mono`. Vidro é aplicado ao portal sem substituir a preferência do ERP.
+- Os temas disponíveis são os habilitados em `themeRegistry.js`: Preciso, Noite e Vidro. Operacional, Claro, Cristal e Plataforma ficaram com `enabled:false` em 23/12/2026 (decisão do responsável); seus tokens e as seções históricas abaixo ficam para referência, e a preferência salva de um tema desligado volta ao Preciso. A fonte operacional é **Inter**, definida em `tokens/typography.css`. As aliases legadas `--type-body` e `--type-display` consomem `--arcd-font-sans` e `--type-data` consome `--arcd-font-mono`. Vidro é aplicado ao portal sem substituir a preferência do ERP.
 - Fonte única da escala: `src/design-system/foundations.js`; cores, família e diferenças de tema: `src/design-system/themes/themeRegistry.js`; alturas e espaçamento: `src/design-system/tokens/density.css` e `spacing.css`. `src/design-system/theme/themeValidation.js` define a densidade inicial.
 - A base semântica de botões é `src/design-system/primitives/button-contract.css`; cabeçalhos compartilhados seguem `module-standard.css` e `--arcd-heading-weight`. A camada `marcell-clean.css` ainda aplica peso 500 a títulos legados e de diálogos. Essa diferença de cascata não autoriza novos estilos por módulo: novas telas devem consumir o cabeçalho compartilhado.
 - O modo TV tem superfície escura e paleta central própria para leitura à distância (`DISTANCE_VIEW_COLORS`), sem alterar cores do tema operacional. Relatórios e PDFs usam Nimbus Sans incorporada. A mensagem institucional no acesso desktop mantém P052.
@@ -263,12 +263,20 @@ Inter é a fonte operacional de títulos, corpo, controles e números financeiro
 
 ### Hierarchy
 - **Display:** mensagem institucional do acesso, com tamanho fluido definido no frontmatter.
-- **Headline:** título de página (24 px); o acesso reduz o título para 24 px no celular.
-- **Title:** seção e título de modal (18 px).
-- **Card title:** token de título de cartão (15 px); composições históricas do dashboard têm escala própria de 14 px.
-- **Body:** corpo, tabela e controle operacional (14 px).
-- **Label:** rótulo (14 px); **caption:** apoio (13 px). Não repetir escalas históricas menores em novas interfaces.
-- **KPI:** valor principal (24 px), com algarismos tabulares.
+Escala vigente desde 23/12/2026 (F8 da crítica, decisão do responsável), em `tokens/typography.css` e `tokens/density.css`; substitui as escalas históricas citadas mais abaixo:
+
+| Papel | Confortável e Espaçosa | Compacta, desktop | Compacta, celular |
+|---|---|---|---|
+| Título de página | 24 px | 20 px | 20 px |
+| Título de seção e de diálogo | 17 px | 17 px | 17 px |
+| Título de cartão | 14 px | 14 px | 14 px |
+| Corpo | 14 px | 13 px | 13 px |
+| Rótulo e tabela | 13 px | 13 px | 13 px |
+| Controle (botão, seletor) | 14 px | 14 px | 14 px; campo de digitação 16 px |
+| Legenda | 12 px | 12 px | 12 px |
+| Indicador | 20 px | 17 px | 17 px |
+
+Nada abaixo de 12 px; a célula de planilha (`--arcd-sheet-type-body`) segue em 12 px, como grade de dados densa.
 
 **The Operational Type Rule.** Valores financeiros usam a família operacional Inter e algarismos tabulares; monoespaçada pode identificar códigos, PIX, CPF, patrimônio e NSR. `FONT_DISPLAY` do legado também aponta para `--arcd-font-sans` nas telas operacionais.
 
@@ -527,9 +535,9 @@ Tema aprovado pelo usuário para o portal: vidro fosco claro e residência conte
 Aprovada pelo usuário a partir do canvas "ERP MARCELL — Direções visuais" (direção D, após pedir algo mais tecnológico e maduro, com fontes menores). Prevalece sobre as descrições anteriores de fonte, escala e ação do Preciso.
 
 - **Fonte:** Inter na interface e Geist Mono nos identificadores técnicos, servidas localmente (OFL). `--arcd-font-sans` fica em `tokens/typography.css`. Relatórios e impressão mantêm Nimbus Sans.
-- **Escala compacta** (`foundations.js`, espelhada em `tokens/typography.css`): título de página 22 px, indicador 18 px, título de seção 15 px, título de cartão 14 px, corpo, rótulo, controle e tabela 13 px, legenda 12 px, título de diálogo 16 px. Controles de toque continuam em 16 px e alvos em 44 px.
+- **Escala compacta (histórica, substituída em 23/12/2026)** (`foundations.js`, espelhada em `tokens/typography.css`): título de página 22 px, indicador 18 px, título de seção 15 px, título de cartão 14 px, corpo, rótulo, controle e tabela 13 px, legenda 12 px, título de diálogo 16 px. Controles de toque continuam em 16 px e alvos em 44 px.
 
-Em 23/11/2026, a densidade Compacta passou a aplicar a escala reduzida no ERP web em todos os temas e larguras. No desktop, a escala usa título de página de 20 px e indicador de 16 px. No celular, usa 18 px e 15 px. Corpo, rótulos, botões e tabelas usam 12 px, títulos de seção usam 14 px e o recuo de painéis e a distância entre caixas usam 8 px. A escala de referência acima atende às outras densidades. O contrato fica em `themes/operating-contract.css` e é aplicado à área de trabalho. Modo TV e impressão têm regras próprias.
+Histórico (substituído pela escala vigente de 23/12/2026, na seção de tipografia): em 23/11/2026, a densidade Compacta passou a aplicar a escala reduzida no ERP web em todos os temas e larguras. No desktop, a escala usa título de página de 20 px e indicador de 16 px. No celular, usa 18 px e 15 px. Corpo, rótulos, botões e tabelas usam 12 px, títulos de seção usam 14 px e o recuo de painéis e a distância entre caixas usam 8 px. A escala de referência acima atende às outras densidades. O contrato fica em `themes/operating-contract.css` e é aplicado à área de trabalho. Modo TV e impressão têm regras próprias.
 - **Vidro:** no Preciso, cartões, faixas de indicadores, filtros e painéis usam as caixas translúcidas de `vidro-erp.css` (o mesmo mecanismo do Noite e do Cristal), com o cabeçalho em vidro claro. A lateral continua azul-marinho sólida, para leitura; o item ativo recebe filete dourado. Sem desfoque disponível, com "reduzir transparência" ou na impressão, as caixas voltam a ser sólidas.
 - **Marca d'água:** o emblema oficial aparece bem claro ao fundo do Preciso (6 %) e do Noite (4,5 %), a partir de `public/brand/marcell/emblem-marca-dagua-clara.svg` e `emblem-marca-dagua-noite.svg`: cópias do emblema oficial com a transparência embutida, sem alteração de desenho. A impressão não leva a marca d'água.
 - **Cor:** ação primária do Preciso em azul-marinho `#0D1B2E` (hover `#1B2C42`); foco permanece azul `#235BB0`. Fundo `#E9EDF1` com luzes suaves de ouro e azul da marca, cartões em branco 86 %. Cor de estado só para desvio.
