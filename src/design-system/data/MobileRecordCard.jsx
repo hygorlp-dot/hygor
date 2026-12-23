@@ -19,6 +19,6 @@ export function MobileRecordCard({ row, columns, config = {}, onClick }) {
     <header className="arcd-mobile-record-card__header"><strong className="arcd-mobile-record-card__title">{title}</strong>{status != null && <span className="arcd-mobile-record-card__status">{status}</span>}</header>
     {subtitle != null && <p className="arcd-mobile-record-card__subtitle">{subtitle}</p>}
     <dl className="arcd-mobile-record-card__fields">{primaryFields.map(column => <div key={column.key}><dt>{column.header}</dt><dd>{renderValue(row, column)}</dd></div>)}</dl>
-    {(onClick || config.actions?.length) && <footer className="arcd-mobile-record-card__footer">{onClick && <Button variant="ghost" size="sm" onClick={event => { event.stopPropagation(); activate(); }}>Ver detalhes</Button>}<MobileRecordActions row={row} actions={config.actions} /></footer>}
+    {(onClick || config.actions?.length) && <footer className="arcd-mobile-record-card__footer">{onClick && <Button variant="quiet" size="sm" onClick={event => { event.stopPropagation(); activate(); }}>Ver detalhes</Button>}<MobileRecordActions row={row} actions={config.actions} /></footer>}
   </article>;
 }

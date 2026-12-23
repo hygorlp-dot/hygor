@@ -19,7 +19,7 @@ export function MobileRecordActions({ row, actions = [] }) {
   const destructive = actions.filter(action => action.tone === "danger");
   const run = action => { setOpen(false); action.onSelect?.(row); };
   return <div ref={actionsRef} className="arcd-mobile-record-actions">
-    <Button ref={triggerRef} variant="ghost" size="sm" aria-expanded={open} aria-haspopup="menu" onClick={event => { event.stopPropagation(); setOpen(value => !value); }}>Mais</Button>
+    <Button ref={triggerRef} variant="quiet" size="sm" aria-expanded={open} aria-haspopup="menu" onClick={event => { event.stopPropagation(); setOpen(value => !value); }}>Mais</Button>
     {open && <div className="arcd-mobile-record-actions__menu" role="menu" onClick={event => event.stopPropagation()}>{regular.map(action => <button key={action.id || action.label} type="button" role="menuitem" onClick={() => run(action)}>{action.label}</button>)}{destructive.length > 0 && <div className="arcd-mobile-record-actions__danger">{destructive.map(action => <button key={action.id || action.label} type="button" role="menuitem" onClick={() => run(action)}>{action.label}</button>)}</div>}</div>}
   </div>;
 }

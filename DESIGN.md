@@ -140,7 +140,7 @@ components:
     rounded: '{rounded.md}'
     padding: '0 1rem'
     height: 'var(--arcd-control-height)'
-  button-ghost:
+  button-quiet:
     backgroundColor: 'transparent'
     textColor: '{colors.navy}'
     rounded: '{rounded.md}'
@@ -300,7 +300,7 @@ Bordas finas (1 px). No padrão Preciso, `--arcd-radius-control` define 6 px par
 
 ### Buttons
 
-Ações diretas, com altura ligada à densidade. O contrato compartilhado usa peso 500, enquanto a camada legada `marcell-clean.css` mantém rótulos regulares em algumas superfícies. O primário usa `--arcd-action-primary` e texto branco; no Preciso, azul-marinho `#0D1B2E` desde 19/11/2026 (antes azul `#235BB0`, que continua no foco). Secundário e ghost seguem seus papéis, sem cores próprias do módulo. Hover usa `--arcd-action-primary-hover`; desabilitados conservam a indicação de indisponibilidade. Foco visível usa contorno de 3 px e afastamento de 3 px no contrato compartilhado. O título explicativo não substitui o texto de uma ação visível; botões só com ícone precisam de nome acessível.
+Ações diretas, com altura ligada à densidade. O contrato compartilhado usa peso 500, enquanto a camada legada `marcell-clean.css` mantém rótulos regulares em algumas superfícies. O primário usa `--arcd-action-primary` e texto branco; no Preciso, azul-marinho `#0D1B2E` desde 19/11/2026 (antes azul `#235BB0`, que continua no foco). Secundário e discreto (`quiet`) seguem seus papéis, sem cores próprias do módulo; o discreto usa o texto principal e fica restrito a barras de ferramentas e ações de linha. O destrutivo é de contorno; o destrutivo cheio (`destructive-solid`) é só a confirmação final de algo irreversível, no `ConfirmDialog` com `tone="danger"`. Hover usa `--arcd-action-primary-hover`. Indisponível usa superfície neutra e texto secundário, sem esmaecer o papel; quando há motivo, passe `disabledReason`: o botão continua focável e o motivo vira descrição acessível e `title`. O tamanho `sm` fica um degrau abaixo do padrão: 36 px no confortável (inalterado), 32 px no compacto fora do app e 28 px no compacto do desktop, junto com o "⋯" das linhas, o DRE anual espelhado e o botão de indicadores, que usam o mesmo token. O `link` usa o papel discreto, com o texto principal sublinhado. Foco visível usa contorno de 2 px e afastamento de 3 px no contrato compartilhado. O título explicativo não substitui o texto de uma ação visível; botões só com ícone precisam de nome acessível.
 
 ### Chips
 
@@ -426,7 +426,7 @@ Preservar filtros, áreas internas e rolagem durante a sessão. Atalhos levam a 
 
 ### Contrato compartilhado — WF02
 
-- As APIs UI, design system e `Btn` legado delegam ao mesmo renderizador de botão e aos papéis principal, secundário, discreto e destrutivo. Preservar o mapeamento legado de `ghost` para secundário. Não criar nova receita visual em cada adaptador.
+- As APIs UI, design system e `Btn` legado delegam ao mesmo renderizador de botão. Variantes canônicas: `primary`, `secondary`, `quiet`, `destructive`, `destructive-solid` e `link`. Os apelidos antigos (`ghost`, `outline`, `danger`, `success`, `info`, `warning`, `dark`, `default`) continuam aceitos, mas código novo não os usa: `scripts/check-ux-rules.mjs` barra aumento e `node scripts/codemod-button-variants.mjs <pasta>` converte os literais. No `Btn`, `ghost` continua significando secundário. Variante desconhecida vira primária com aviso no console em desenvolvimento. Os temas selecionam o papel (`data-mrc-role`), nunca `data-variant`. Não criar nova receita visual em cada adaptador.
 - Entrada, seleção e área de texto nativas usam `data-mrc-control`, rótulo associado e contrato comum de foco, erro e edição móvel. Estilos explícitos antigos e controles específicos ainda exigem migração por superfície.
 - Um H1 por tela; cabeçalhos de área recebem `headingLevel={2}`. Diálogos contêm o foco e retornam ao acionador. Ação carregando bloqueia reenvio e comunica sua situação.
 - Referência executável: Storybook → Fluxo/Padrões compartilhados. Regras e limites em `docs/PADROES-OPERACIONAIS-MARCELL.md`.

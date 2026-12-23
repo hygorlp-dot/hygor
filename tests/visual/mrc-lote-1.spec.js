@@ -76,7 +76,8 @@ for (const theme of ['marcell', 'noite']) {
     expect(busy.background).toBe(ready.background);
     expect(busy.border).toBe(ready.border);
     expect(busy.cursor).toBe('progress');
-    expect(Number(disabled.opacity)).toBeLessThan(1);
+    // Indisponível tem aparência própria (superfície neutra, F16), diferente do pronto e do ocupado.
+    expect(disabled.background).not.toBe(ready.background);
     await page.locator('button').first().focus();
     await expect(page.locator('button').first()).toBeFocused();
   });

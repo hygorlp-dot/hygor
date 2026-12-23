@@ -6,13 +6,25 @@ export default { title: "Primitivos/Button", component: Button, tags: ["autodocs
 export const Default = {};
 export const Loading = { args: { loading: true, children: "Salvando" } };
 export const Disabled = { args: { disabled: true } };
-export const Danger = { args: { variant: "danger", children: "Excluir" } };
+export const Danger = { args: { variant: "destructive", children: "Excluir" } };
+export const DestrutivoCheio = { args: { variant: "destructive-solid", children: "Excluir definitivamente" } };
+export const IndisponivelComMotivo = { args: { disabled: true, disabledReason: "Conclua a conferência antes de aprovar.", children: "Aprovar" } };
+// Todos os papéis e tamanhos lado a lado, prontos e indisponíveis (F14, F16, F22).
+export const Papeis = {
+  render: () => <div style={{ display: "grid", gap: "var(--arcd-space-3)" }}>
+    {["md", "sm"].map(size => <div key={size} style={{ display: "flex", flexWrap: "wrap", gap: "var(--arcd-space-2)", alignItems: "center" }}>
+      {["primary", "secondary", "quiet", "destructive", "destructive-solid", "link"].map(variant => <Button key={variant} size={size} variant={variant}>{variant}</Button>)}
+      <Button size={size} disabled>Indisponível</Button>
+      <Button size={size} variant="secondary" disabled>Indisponível</Button>
+    </div>)}
+  </div>,
+};
 
 // F1: rótulo em coluna estreita quebra só entre palavras, nos quatro papéis.
 export const ColunaEstreita = {
   render: () => (
     <table style={{ width: 200 }}>
-      <tbody><tr>{["primary", "secondary", "quiet", "danger"].map(variant => <td key={variant} style={{ width: "1%" }}><Button variant={variant}>Conferir registro</Button></td>)}</tr></tbody>
+      <tbody><tr>{["primary", "secondary", "quiet", "destructive"].map(variant => <td key={variant} style={{ width: "1%" }}><Button variant={variant}>Conferir registro</Button></td>)}</tr></tbody>
     </table>
   ),
 };

@@ -8,7 +8,7 @@ export function WorkspaceNavigation({ label, active, onChange, items = [], group
   const selectedTool = tools.find(item => item.id === active);
   const destinations = groups.length ? groups.filter(group => group.items.length) : [{label:"Áreas de trabalho",items}];
   const selectedGroup = selectedTool ? toolsLabel : destinations.find(group=>group.items.some(item=>item.id===active))?.label;
-  const destinationButton = item => <Button key={item.id} variant="ghost" className="workspace-navigation__tab" aria-label={item.count!=null?`${item.label} ${item.count}`:item.label}
+  const destinationButton = item => <Button key={item.id} variant="quiet" className="workspace-navigation__tab" aria-label={item.count!=null?`${item.label} ${item.count}`:item.label}
     aria-current={active === item.id ? "page" : undefined} onClick={() => onChange(item.id)}>
     {item.label}{item.count != null && <small className="workspace-navigation__count">{' '}{item.count}</small>}
   </Button>;
@@ -27,7 +27,7 @@ export function WorkspaceNavigation({ label, active, onChange, items = [], group
         if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); }
       }}>
         <summary><span>{selectedTool ? `${toolsLabel} · ${selectedTool.label}` : toolsLabel}</span><ChevronDown aria-hidden="true" /></summary>
-        <nav aria-label={toolsLabel}>{tools.map(item => <Button key={item.id} variant="ghost" aria-current={active === item.id ? "page" : undefined}
+        <nav aria-label={toolsLabel}>{tools.map(item => <Button key={item.id} variant="quiet" aria-current={active === item.id ? "page" : undefined}
           onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); onChange(item.id); }}>{item.label}</Button>)}</nav>
       </details>}
     </div>
@@ -41,7 +41,7 @@ export function WorkspaceFilters({ children, activeCount = 0, mobileOnly = false
   const setExpanded=value=>{if(onExpandedChange)onExpandedChange(value);else setLocalExpanded(value);};
   const id = useId();
   return <div className="workspace-filters" data-expanded={expanded} data-mobile-only={mobileOnly||undefined}>
-    <Button variant="outline" className="workspace-filters__toggle" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(!expanded)}>
+    <Button variant="secondary" className="workspace-filters__toggle" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(!expanded)}>
       <SlidersHorizontal data-icon="inline-start" />Filtros{activeCount > 0 ? ` (${activeCount})` : ""}
     </Button>
     {summary&&<p className="workspace-filters__summary" aria-label="Filtros aplicados">{summary}</p>}

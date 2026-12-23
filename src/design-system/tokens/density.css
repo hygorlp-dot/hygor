@@ -62,7 +62,8 @@
   @media (min-width: 768px) {
     [data-density="compact"] :is(.arcd-app-shell:not([data-tab="tv"]), body:has(.arcd-app-shell:not([data-tab="tv"])) > :is(.arcd-dialog-backdrop,.arcd-modal-overlay)) {
       --arcd-control-height: var(--arcd-space-8);
-      --arcd-button-height-sm: var(--arcd-control-height);
+      /* sm (e o "⋯" das linhas, que usa o mesmo token) fica um degrau abaixo do controle de 32 px (F22). */
+      --arcd-button-height-sm: 1.75rem;
     }
   }
 
