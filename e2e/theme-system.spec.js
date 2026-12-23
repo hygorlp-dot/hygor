@@ -35,15 +35,16 @@ test('troca tema na tarefa, conserva busca e preferência após recarga',async({
   await expect(page.locator('html')).toHaveAttribute('data-theme',DEFAULT_THEME);
   const search=page.getByLabel('Buscar na fila',{exact:true});await search.fill('cimento');
   const before=await page.locator('.purchase-queue-table tbody').innerText();
-  for(const theme of ['marcell','saas']){
+  for(const theme of ['marcell','noite']){
     await appearance(page,theme,'compact');await expect(search).toHaveValue('cimento');
     expect(await page.locator('.purchase-queue-table tbody').innerText()).toBe(before);await fits(page);
     const colors=await page.evaluate(()=>{const button=document.querySelector('.mrc-button[data-mrc-role="primary"]');return {nav:document.querySelector('.arcd-sidebar')?getComputedStyle(document.querySelector('.arcd-sidebar')).backgroundColor:null,button:button?getComputedStyle(button).backgroundColor:null};});
-    if(page.viewportSize().width>=1100)expect(colors.nav).toBe(theme==='saas'?'rgb(255, 255, 255)':'rgb(13, 27, 46)');
-    await expect(page.locator('.mrc-button[data-mrc-role="primary"]').first()).toHaveCSS('background-color','rgb(35, 91, 176)');
+    // Cores fixas só do Preciso; o Noite usa vidro no menu e o dourado nas ações.
+    if(theme==='marcell'&&page.viewportSize().width>=1100)expect(colors.nav).toBe('rgb(13, 27, 46)');
+    if(theme==='marcell')await expect(page.locator('.mrc-button[data-mrc-role="primary"]').first()).toHaveCSS('background-color','rgb(35, 91, 176)');
     await page.screenshot({path:info.outputPath(`compras-${theme}.png`),fullPage:true});
   }
-  await page.reload();await expect(page.locator('html')).toHaveAttribute('data-theme','saas');await expect(page.locator('html')).toHaveAttribute('data-density','compact');
+  await page.reload();await expect(page.locator('html')).toHaveAttribute('data-theme','noite');await expect(page.locator('html')).toHaveAttribute('data-density','compact');
   const filters=page.getByRole('group',{name:'Comandos de Compras',exact:true});
   const toggle=filters.getByRole('button',{name:/Filtros/});
   await expect(toggle).toBeVisible();await toggle.click();
@@ -55,7 +56,7 @@ test('troca tema na tarefa, conserva busca e preferência após recarga',async({
 
 test('financeiro prioriza rotina e conserva acesso às análises nos dois temas',async({page},info)=>{
   const errors=await enter(page);await openFinanceModule(page);
-  for(const theme of ['saas','marcell']){
+  for(const theme of ['noite','marcell']){
     await appearance(page,theme);
     if(page.viewportSize().width>=1100)await expect(page.getByRole('navigation',{name:'Áreas do financeiro',exact:true}).getByRole('button')).toHaveCount(4);
     await selectFinanceArea(page,'Hoje');await expect(page.locator('.finance-today')).toBeVisible();await fits(page);

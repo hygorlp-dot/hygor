@@ -21,9 +21,10 @@ describe("tokens do design system ARCD", () => {
     expect(source).toContain('"./viewport.css"');
   });
 
-  it("mantém um raio próprio e consistente para campos editáveis",()=>{
-    const source=readFileSync(resolve(process.cwd(),"src/design-system/tokens/radius.css"),"utf8");
-    expect(source).toContain("--arcd-radius-control: 0.5rem");
+  it("F9 · todo tema habilitado usa o mesmo raio de controle",async()=>{
+    // O valor sem tema (radius.css) é conferido no navegador: tests/visual/mrc-lote-3.spec.js.
+    const {themeRegistry,enabledThemeIds}=await import("../themes/themeRegistry.js");
+    expect(new Set(enabledThemeIds.map(id=>themeRegistry[id].tokens["--arcd-radius-control"])).size).toBe(1);
   });
 
   it("expõe a escala tipográfica e de ícones adotada pelo dashboard",()=>{

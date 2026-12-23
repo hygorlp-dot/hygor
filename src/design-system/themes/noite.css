@@ -3,17 +3,16 @@
    Tabelas, DRE, filas e cartões usam superfície quase opaca (94%), para o fundo não atravessar os números.
    Dourado = ação e foco; nunca valor ou estado (o âmbar de atenção é outro tom). Impressão volta ao claro. */
 
-/* ---------- Fundo: noite com as luzes da marca (fixas, uma camada só) ---------- */
-html[data-theme="noite"]{background:#070d18;color-scheme:dark}
-[data-theme="noite"] .arcd-app-shell{background:
-  radial-gradient(60vmax 60vmax at 105% -10%,rgb(226 197 143 / 16%),transparent 60%),
-  radial-gradient(55vmax 55vmax at -10% 110%,rgb(64 118 196 / 18%),transparent 60%),
-  #070d18 !important;background-attachment:fixed !important}
+/* ---------- Fundo ---------- */
+/* O fundo da área de trabalho (gradiente e emblema) é o token --arcd-app-canvas, aplicado em vidro-erp.css.
+   O Modo TV fica fora dele e mantém as luzes da marca, sem emblema (--arcd-app-canvas-tv). */
+[data-theme="noite"] .arcd-app-shell[data-tab="tv"]{background:var(--arcd-app-canvas-tv) !important;background-attachment:fixed !important}
+html[data-theme="noite"]{background:var(--arcd-surface-page);color-scheme:dark}
 [data-theme="noite"] .arcd-main{background:transparent !important}
 
 /* ---------- Vidro: cabeçalho e menu lateral ---------- */
 [data-theme="noite"] :is(.arcd-topbar,.arcd-sidebar){
-  background:linear-gradient(180deg,rgb(255 255 255 / 6%),rgb(255 255 255 / 2%)),rgb(9 16 29 / 72%) !important;
+  background:var(--arcd-chrome-glass) !important;
   -webkit-backdrop-filter:blur(var(--arcd-material-blur)) saturate(140%);backdrop-filter:blur(var(--arcd-material-blur)) saturate(140%);
   border-color:var(--arcd-border-default) !important}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
@@ -26,7 +25,7 @@ html[data-theme="noite"]{background:#070d18;color-scheme:dark}
 [data-theme="noite"] .arcd-main :is(td,th){border-color:var(--arcd-border-subtle) !important}
 [data-theme="noite"] .arcd-main thead th{color:var(--arcd-text-secondary) !important}
 @media(hover:hover) and (pointer:fine){[data-theme="noite"] .arcd-main tbody tr:hover>td{background:var(--arcd-surface-muted)}}
-[data-theme="noite"] .arcd-main :is(.arcd-number,[class*="kpi"] strong,[class*="metric"] strong){font-weight:500;color:#f6f8fb}
+[data-theme="noite"] .arcd-main :is(.arcd-number,[class*="kpi"] strong,[class*="metric"] strong){font-weight:500;color:var(--arcd-text-emphasis)}
 /* Colunas de dinheiro e número: cabeçalho no mesmo eixo do valor. */
 [data-theme="noite"] .arcd-main thead th:is([data-align="right"],[data-numeric],.num,.is-numeric){text-align:right !important}
 
@@ -41,13 +40,15 @@ html[data-theme="noite"]{background:#070d18;color-scheme:dark}
 /* ---------- Impressão e PDF sempre claros ---------- */
 @media print{
   /* Os tokens do tema são gravados no elemento raiz pelo ThemeProvider; na impressão voltam aos do claro. */
-  html[data-theme="noite"]{background:#fff;color-scheme:light;
-    --arcd-surface-page:#fff !important;--arcd-surface-card:#fff !important;--arcd-surface-elevated:#fff !important;--arcd-surface-muted:#f0f2f5 !important;--arcd-surface-subtle:#f5f6f8 !important;
-    --arcd-text-primary:#0d1b2e !important;--arcd-text-secondary:#536171 !important;--arcd-text-muted:#536171 !important;
-    --arcd-border-subtle:#e8ebef !important;--arcd-border-default:#d9dde2 !important;--arcd-table-stripe-surface:#f5f6f8 !important;
-    --arcd-success-text:#24634b !important;--arcd-warning-text:#805517 !important;--arcd-danger-text:#a2323b !important;--arcd-info-text:#285c91 !important}
+  html[data-theme="noite"]{background:var(--arcd-print-surface);color-scheme:light;
+    --arcd-surface-page:var(--arcd-print-surface) !important;--arcd-surface-card:var(--arcd-print-surface) !important;--arcd-surface-elevated:var(--arcd-print-surface) !important;--arcd-surface-muted:var(--arcd-print-surface-muted) !important;--arcd-surface-subtle:var(--arcd-print-surface-subtle) !important;
+    --arcd-text-primary:var(--arcd-print-text-primary) !important;--arcd-text-secondary:var(--arcd-print-text-secondary) !important;--arcd-text-muted:var(--arcd-print-text-secondary) !important;--arcd-text-emphasis:var(--arcd-print-text-primary) !important;
+    --arcd-field-text-secondary:var(--arcd-print-text-secondary) !important;--arcd-field-border:var(--arcd-border-strong) !important;
+    --arcd-border-subtle:var(--arcd-print-border-subtle) !important;--arcd-border-default:var(--arcd-print-border-default) !important;--arcd-table-stripe-surface:var(--arcd-print-surface-subtle) !important;
+    /* Estados: os tons escuros dos temas claros (Preciso). */
+    --arcd-success-text:var(--arcd-print-success-text) !important;--arcd-warning-text:var(--arcd-print-warning-text) !important;--arcd-danger-text:var(--arcd-print-danger-text) !important;--arcd-info-text:var(--arcd-print-info-text) !important}
   [data-theme="noite"] :is(.arcd-topbar,.arcd-sidebar){display:none !important}
-  [data-theme="noite"] .arcd-app-shell{background:#fff !important}
+  [data-theme="noite"] .arcd-app-shell{background:var(--arcd-print-surface) !important}
 }
 
 /* ---------- Telas legadas com cor fixa no estilo inline (paleta C de compatibilidade) ----------
@@ -69,8 +70,8 @@ html[data-theme="noite"]{background:#070d18;color-scheme:dark}
 [data-theme="noite"] .arcd-sidebar img:is([src*="azul"],[src*="monogram"],[src*="emblem"]){filter:brightness(0) invert(.93) sepia(.25)}
 [data-theme="noite"] .dashboard-action-filters button[data-active="true"]{background:var(--arcd-surface-muted) !important;color:var(--arcd-text-primary) !important;border-color:var(--arcd-text-secondary) !important}
 /* Capa do cartão de obra: no Preciso é o azul de ação; aqui o dourado é só para ação, então a capa fica noite com filete dourado. */
-[data-theme="noite"] .arcd-main[data-workspace] .works-card-cover:is([data-has-image="false"],:not([data-has-image])){background:linear-gradient(160deg,#1a2a44,#0f1a2c) !important}
-[data-theme="noite"] .arcd-main[data-workspace] .works-card-cover [style*="color: var(--arcd-text-inverse)"]{color:#f3efe6 !important}
+[data-theme="noite"] .arcd-main[data-workspace] .works-card-cover:is([data-has-image="false"],:not([data-has-image])){background:var(--arcd-works-cover-surface) !important}
+[data-theme="noite"] .arcd-main[data-workspace] .works-card-cover [style*="color: var(--arcd-text-inverse)"]{color:var(--arcd-works-cover-text) !important}
 [data-theme="noite"] .arcd-main[data-workspace] .works-card-cover [style*="color: var(--arcd-action-primary-subtle)"]{color:var(--arcd-text-secondary) !important}
 [data-theme="noite"] .works-files>summary{background:transparent !important;color:var(--arcd-text-primary) !important;border:var(--arcd-border-width) solid var(--arcd-secondary-button-border) !important}
 [data-theme="noite"] .gav-etapas__passo.is-feita{background:var(--arcd-info-text)}

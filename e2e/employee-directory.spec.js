@@ -28,7 +28,7 @@ async function enter(page,theme,role='admin',screen='equipe'){
  return {errors,commands};
 }
 
-for(const theme of ['marcell','noite','cristal']){
+for(const theme of ['marcell','noite','vidro']){
  for(const screen of ['cmp','fin'])test(`Base compartilhada ${theme}: ${screen}`,async({page},info)=>{
    const app=await enter(page,theme,'admin',screen);
    await expect(page.locator('main')).toBeVisible();

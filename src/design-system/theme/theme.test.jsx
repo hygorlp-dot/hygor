@@ -22,12 +22,20 @@ afterEach(() => {
 });
 
 describe("ARCD Theme Engine", () => {
+  it.each(["cristal","operacional","saas","plataforma"])("F12 · tema desligado %s salvo volta ao Preciso e some da lista", theme => {
+    expect(enabledThemeIds).not.toContain(theme);
+    expect(themeRegistry[theme].enabled).toBe(false);
+    localStorage.setItem(THEME_STORAGE_KEYS.theme,theme);
+    const container=render(<ThemeProvider><Probe/></ThemeProvider>);
+    expect(container.querySelector('[data-testid="theme"]').textContent).toBe(DEFAULT_THEME);
+    expect(document.documentElement.dataset.theme).toBe("marcell");
+  });
   it("aplica o tema do portal sem substituir a preferência do ERP",()=>{
-    localStorage.setItem(THEME_STORAGE_KEYS.theme,"operacional");
+    localStorage.setItem(THEME_STORAGE_KEYS.theme,"noite");
     const container=render(<ThemeProvider themeOverride="vidro"><Probe/></ThemeProvider>);
     expect(container.querySelector('[data-testid="theme"]').textContent).toBe("vidro");
     expect(document.documentElement.dataset.theme).toBe("vidro");
-    expect(localStorage.getItem(THEME_STORAGE_KEYS.theme)).toBe("operacional");
+    expect(localStorage.getItem(THEME_STORAGE_KEYS.theme)).toBe("noite");
   });
   it("troca um tema salvo que não existe mais pelo padrão sem apagar densidade ou outras preferências", () => {
     const oldTheme="tema-descontinuado";

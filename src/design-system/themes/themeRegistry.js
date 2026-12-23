@@ -18,6 +18,23 @@ const shared = Object.freeze({
   "--arcd-action-primary-text":"#ffffff", "--arcd-text-inverse":"#ffffff",
   // Preenchimento do botão principal; o Noite troca por um gradiente dourado.
   "--arcd-action-primary-fill":"var(--arcd-action-primary)",
+  // F13: cores que viviam só no CSS dos temas passam a ter uma fonte única aqui.
+  // Identidade oficial (tela de acesso e marca).
+  "--mrc-navy":"#0d1b2e", "--mrc-gold":"#b9985b", "--mrc-sand":"#f3f0e9",
+  "--arcd-selection-surface":"#e3d1ae", "--arcd-selection-text":"#0d1b2e",
+  // Fundo da área de trabalho, caixas de vidro (vidro-erp.css) e cabeçalho em vidro; números em destaque.
+  "--arcd-app-canvas":"var(--arcd-surface-page)", "--arcd-app-canvas-tv":"none",
+  "--arcd-glass-surface":"var(--arcd-surface-card)", "--arcd-glass-border":"var(--arcd-border-default)", "--arcd-glass-shadow":"none", "--arcd-glass-solid":"var(--arcd-surface-card)",
+  "--arcd-chrome-glass":"var(--arcd-nav-surface)", "--arcd-chrome-border":"var(--arcd-border-default)",
+  "--arcd-text-emphasis":"var(--arcd-text-primary)",
+  "--arcd-works-cover-surface":"var(--arcd-action-primary)", "--arcd-works-cover-text":"var(--arcd-text-inverse)",
+  // Contexto de obra (data-context="field"): contraste maior para uso ao sol.
+  "--arcd-field-border":"#747d83", "--arcd-field-text-secondary":"#40484d",
+  // Impressão e PDF: sempre a paleta clara, em qualquer tema.
+  "--arcd-print-surface":"#ffffff", "--arcd-print-surface-muted":"#f0f2f5", "--arcd-print-surface-subtle":"#f5f6f8",
+  "--arcd-print-text-primary":"#0d1b2e", "--arcd-print-text-secondary":"#536171",
+  "--arcd-print-border-subtle":"#e8ebef", "--arcd-print-border-default":"#d9dde2",
+  "--arcd-print-success-text":"#24634b", "--arcd-print-warning-text":"#805517", "--arcd-print-danger-text":"#a2323b", "--arcd-print-info-text":"#285c91",
   "--arcd-success-text":"#24634b", "--arcd-success-surface":"#edf7f1", "--arcd-success-border":"#8cbba0",
   "--arcd-warning-text":"#805517", "--arcd-warning-surface":"#fff7e8", "--arcd-warning-border":"#d8b36f",
   "--arcd-danger-text":"#a2323b", "--arcd-danger-surface":"#fff0f1", "--arcd-danger-border":"#d8949b",
@@ -38,8 +55,15 @@ const shared = Object.freeze({
   "--arcd-canvas-image":"none", "--arcd-canvas-veil":"transparent", "--arcd-canvas-content":"var(--arcd-surface-page)",
   "--arcd-material-blur":"0px", "--arcd-material-fallback":"var(--arcd-surface-card)", "--arcd-material-panel-surface":"var(--arcd-surface-card)",
 });
-const theme = (id,label,description,tokens) => Object.freeze({id,label,description,enabled:true,tokens:Object.freeze({...shared,...tokens})});
+const theme = (id,label,description,tokens,{enabled=true}={}) => Object.freeze({id,label,description,enabled,tokens:Object.freeze({...shared,...tokens})});
+// Temas desligados em 23/12/2026 por decisão do responsável (F12 da crítica): ninguém os
+// conferia. Os tokens ficam para religar; quem os tinha salvo volta ao padrão (normalizeTheme).
+const desligado = {enabled:false};
 const preciseTokens = Object.freeze({
+  "--arcd-app-canvas":"url('/brand/marcell/emblem-marca-dagua-clara.svg') no-repeat right -6vw top 14vh / min(64vw, 1100px) auto, radial-gradient(70vmax 50vmax at 88% 12%, rgb(185 152 91 / 12%), transparent 60%), radial-gradient(60vmax 50vmax at 8% 92%, rgb(58 90 133 / 14%), transparent 60%), #e9edf1",
+  "--arcd-glass-surface":"linear-gradient(135deg, rgb(255 255 255 / 66%), rgb(255 255 255 / 50%) 55%, rgb(255 255 255 / 60%))", "--arcd-glass-border":"rgb(255 255 255 / 78%)",
+  "--arcd-glass-shadow":"0 18px 40px -24px rgb(13 27 46 / 32%), inset 0 1px 0 rgb(255 255 255 / 85%)", "--arcd-glass-solid":"#f8fafc",
+  "--arcd-chrome-glass":"rgb(255 255 255 / 55%)", "--arcd-chrome-border":"rgb(255 255 255 / 75%)",
     "--arcd-surface-page":"#e9edf1", "--arcd-surface-card":"rgb(255 255 255 / 86%)", "--arcd-surface-muted":"#e6ebf0", "--arcd-surface-subtle":"#f1f4f7",
     "--arcd-surface-inverse":"#0d1b2e", "--arcd-surface-overlay":"rgb(13 27 46 / 56%)",
     "--arcd-text-primary":"#0d1b2e", "--arcd-text-secondary":"#4a5868", "--arcd-text-muted":"#4f5d6d",
@@ -56,8 +80,11 @@ export const themeRegistry = Object.freeze({
   vidro:theme("vidro","MARCELL Vidro","Superfícies claras e translúcidas, com tons de pedra e azul-marinho.",{
     "--arcd-surface-page":"#eef2f4", "--arcd-surface-card":"rgb(248 251 253 / 76%)", "--arcd-surface-elevated":"#f8fbfd",
     "--arcd-surface-muted":"#e1e9ed", "--arcd-surface-subtle":"#f1f5f7", "--arcd-surface-inverse":"#142b3a", "--arcd-surface-overlay":"rgb(14 31 43 / 62%)",
-    "--arcd-text-primary":"#142b3a", "--arcd-text-secondary":"#2c414e", "--arcd-text-muted":"#2c414e",
-    "--arcd-border-subtle":"#dce5ea", "--arcd-border-default":"rgb(255 255 255 / 78%)", "--arcd-border-strong":"#748895",
+    // F11: três níveis de texto distintos. O mudo não pode clarear (precisa de 4,5:1 sobre o vidro
+    // em qualquer fundo), então o secundário escureceu um passo.
+    "--arcd-text-primary":"#142b3a", "--arcd-text-secondary":"#213846", "--arcd-text-muted":"#2c414e",
+    // F11: borda do cartão em azul-marinho translúcido (a branca sumia sobre o cartão claro).
+    "--arcd-border-subtle":"#dce5ea", "--arcd-border-default":"rgb(20 43 58 / 16%)", "--arcd-border-strong":"#748895",
     "--arcd-action-primary":"#214f64", "--arcd-action-primary-hover":"#173c4d", "--arcd-action-primary-active":"#102e3d",
     "--arcd-action-primary-subtle":"#dae8ee", "--arcd-focus-ring":"#215d79", "--arcd-nav-focus":"#b4deef",
     "--arcd-nav-surface":"#142b3a", "--arcd-nav-text":"#d9e7ed", "--arcd-nav-active-text":"#ffffff",
@@ -73,6 +100,13 @@ export const themeRegistry = Object.freeze({
     "--arcd-border-subtle":"rgb(255 255 255 / 8%)", "--arcd-border-default":"rgb(255 255 255 / 14%)", "--arcd-border-strong":"#6f7d90",
     "--arcd-action-primary":"#e2c58f", "--arcd-action-primary-hover":"#efd9ad", "--arcd-action-primary-active":"#c9a46a",
     "--arcd-action-primary-fill":"linear-gradient(135deg,#efd9ad,#c9a46a)",
+    "--arcd-app-canvas-tv":"radial-gradient(60vmax 60vmax at 105% -10%, rgb(226 197 143 / 16%), transparent 60%), radial-gradient(55vmax 55vmax at -10% 110%, rgb(64 118 196 / 18%), transparent 60%), #070d18",
+    "--arcd-app-canvas":"url('/brand/marcell/emblem-marca-dagua-noite.svg') no-repeat right -6vw top 14vh / min(64vw, 1100px) auto, linear-gradient(150deg, #10223a 0%, #0a1526 38%, #070d18 70%, #0d1420 100%)",
+    "--arcd-glass-surface":"linear-gradient(135deg, rgb(255 255 255 / 9%), rgb(255 255 255 / 3%) 55%, rgb(255 255 255 / 6%))", "--arcd-glass-border":"rgb(255 255 255 / 14%)",
+    "--arcd-glass-shadow":"0 18px 48px rgb(0 0 0 / 28%), inset 0 1px 0 rgb(255 255 255 / 14%)", "--arcd-glass-solid":"#111c2e",
+    "--arcd-chrome-glass":"linear-gradient(180deg,rgb(255 255 255 / 6%),rgb(255 255 255 / 2%)),rgb(9 16 29 / 72%)",
+    "--arcd-text-emphasis":"#f6f8fb", "--arcd-works-cover-surface":"linear-gradient(160deg,#1a2a44,#0f1a2c)", "--arcd-works-cover-text":"#f3efe6", "--arcd-selection-surface":"#5a4a2c", "--arcd-selection-text":"#f6f8fb",
+    "--arcd-field-border":"#8a97a8", "--arcd-field-text-secondary":"#d3dae3",
     "--arcd-action-primary-text":"#0d1b2e", "--arcd-action-primary-subtle":"#1d2d48", "--arcd-focus-ring":"#e2c58f", "--arcd-nav-focus":"#e2c58f",
     "--arcd-nav-surface":"rgb(9 16 29 / 90%)", "--arcd-nav-text":"#c9c3b6", "--arcd-nav-active-text":"#f3efe6",
     "--arcd-nav-active-surface":"#1d2d48", "--arcd-nav-hover-surface":"#16223a", "--arcd-nav-hover-text":"#ffffff",
@@ -89,6 +123,10 @@ export const themeRegistry = Object.freeze({
     "--arcd-material-blur":"20px", "--arcd-material-fallback":"#0f1a2c", "--arcd-material-panel-surface":"rgb(15 24 40 / 94%)",
   }),
   cristal:theme("cristal","MARCELL Cristal","Fundo claro com leve gradiente da marca e caixas de vidro translúcidas.",{
+    "--arcd-app-canvas":"linear-gradient(150deg, #f7f3ea 0%, #eef1f4 42%, #e4eaf2 75%, #dde5ef 100%)",
+    "--arcd-glass-surface":"linear-gradient(135deg, rgb(255 255 255 / 72%), rgb(255 255 255 / 52%) 55%, rgb(255 255 255 / 64%))", "--arcd-glass-border":"rgb(255 255 255 / 80%)",
+    "--arcd-glass-shadow":"0 14px 40px rgb(20 43 58 / 10%), inset 0 1px 0 rgb(255 255 255 / 90%)", "--arcd-glass-solid":"#f8fafc",
+    "--arcd-chrome-glass":"rgb(255 255 255 / 58%)", "--arcd-chrome-border":"rgb(255 255 255 / 80%)",
     "--arcd-surface-page":"#eef1f4", "--arcd-surface-card":"rgb(255 255 255 / 82%)", "--arcd-surface-elevated":"#ffffff",
     "--arcd-surface-muted":"#e3e9ee", "--arcd-surface-subtle":"#f3f6f8", "--arcd-surface-inverse":"#142b3a", "--arcd-surface-overlay":"rgb(14 31 43 / 55%)",
     "--arcd-text-primary":"#142b3a", "--arcd-text-secondary":"#33495a", "--arcd-text-muted":"#33495a",
@@ -100,7 +138,7 @@ export const themeRegistry = Object.freeze({
     "--arcd-nav-border":"rgb(20 43 58 / 12%)", "--arcd-nav-brand-text":"#142b3a",
     "--arcd-radius-lg":".875rem", "--arcd-table-stripe-surface":"rgb(255 255 255 / 45%)",
     "--arcd-material-blur":"18px", "--arcd-material-fallback":"#f3f6f8", "--arcd-material-panel-surface":"rgb(255 255 255 / 72%)",
-  }),
+  },desligado),
   operacional:theme("operacional","MARCELL Operacional","Faixas claras, hierarquia de trabalho e ações em azul, com referência SAP.",{
     "--arcd-surface-page":"#f5f6f7", "--arcd-surface-muted":"#eaecee", "--arcd-surface-subtle":"#f5f6f7",
     "--arcd-surface-inverse":"#223548", "--arcd-surface-overlay":"rgb(34 53 72 / 44%)",
@@ -122,7 +160,7 @@ export const themeRegistry = Object.freeze({
     "--arcd-group-tab-flex":"0 1 auto", "--arcd-table-stripe-surface":"#f5f6f7",
     "--arcd-toolbar-surface":"#ffffff", "--arcd-toolbar-padding":"1rem",
     "--arcd-mini-kpi-border-width":"1px",
-  }),
+  },desligado),
   saas:theme("saas","MARCELL Claro","Navegação clara, superfícies neutras e ações em azul.",{
     "--arcd-surface-page":"#f6f7f9", "--arcd-surface-muted":"#f0f2f5", "--arcd-surface-subtle":"#f8f9fb",
     "--arcd-surface-inverse":"#202c3d", "--arcd-surface-overlay":"rgb(21 32 48 / 44%)",
@@ -133,10 +171,14 @@ export const themeRegistry = Object.freeze({
     "--arcd-nav-surface":"#ffffff", "--arcd-nav-text":"#526174", "--arcd-nav-active-text":"#19498e",
     "--arcd-nav-active-surface":"#edf3fc", "--arcd-nav-hover-surface":"#f0f2f5", "--arcd-nav-hover-text":"#202c3d",
     "--arcd-nav-border":"#e4e8ee", "--arcd-nav-brand-text":"#0d1b2e",
-  }),
+  },desligado),
   // 19/11/2026 (direção Plataforma): caixas de vidro sobre o emblema claro (vidro-erp.css), ação principal em azul-marinho.
   marcell:theme("marcell","MARCELL Preciso","Menu azul-marinho, caixas de vidro sobre o emblema e ações em azul-marinho.",preciseTokens),
   plataforma:theme("plataforma","MARCELL Plataforma","Menu azul-ardósia, malha de projeto e caixas de vidro claro sobre a marca MARCELL.",{
+    "--arcd-app-canvas":"url('/brand/marcell/emblem-marca-dagua-clara.svg') no-repeat right -6vw top 14vh / min(64vw, 1100px) auto, radial-gradient(70vmax 50vmax at 88% 12%, rgb(185 152 91 / 12%), transparent 60%), radial-gradient(60vmax 50vmax at 8% 92%, rgb(58 90 133 / 14%), transparent 60%), #e9edf1",
+    "--arcd-glass-surface":"linear-gradient(135deg, rgb(255 255 255 / 66%), rgb(255 255 255 / 50%) 55%, rgb(255 255 255 / 60%))", "--arcd-glass-border":"rgb(255 255 255 / 78%)",
+    "--arcd-glass-shadow":"0 18px 40px -24px rgb(13 27 46 / 32%), inset 0 1px 0 rgb(255 255 255 / 85%)", "--arcd-glass-solid":"#f8fafc",
+    "--arcd-chrome-glass":"rgb(255 255 255 / 55%)", "--arcd-chrome-border":"rgb(255 255 255 / 75%)",
     ...preciseTokens,
     "--arcd-page-padding":"var(--arcd-space-4)", "--arcd-page-padding-mobile":"var(--arcd-space-3)",
     "--arcd-surface-page":"#e5e9ee", "--arcd-surface-card":"rgb(248 250 252 / 86%)",
@@ -148,6 +190,6 @@ export const themeRegistry = Object.freeze({
     "--arcd-workspace-tab-surface":"transparent", "--arcd-workspace-tab-border":"transparent",
     "--arcd-workspace-tab-active-surface":"transparent", "--arcd-workspace-tab-active-border":"transparent",
     "--arcd-material-panel-surface":"rgb(248 250 252 / 64%)",
-  }),
+  },desligado),
 });
 export const enabledThemeIds = Object.freeze(Object.values(themeRegistry).filter(theme=>theme.enabled).map(theme=>theme.id));

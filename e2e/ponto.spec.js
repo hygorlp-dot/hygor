@@ -157,7 +157,7 @@ test("Gest√£o do ponto usa a geometria comum e troca a obra sem alterar a situa√
   await page.addInitScript(({id,theme})=>{
     sessionStorage.setItem(`arcd-section:${id}`,"ponto_geral");
     localStorage.setItem("arcd-theme",theme);
-  },{id:profile.id,theme:info.project.metadata.theme||"plataforma"});
+  },{id:profile.id,theme:info.project.metadata.theme||"marcell"});
   await page.route("https://**/*",route=>route.abort());
   const backend=await installIsolatedBackend(page,{
     usuarios:[profile],
@@ -174,7 +174,7 @@ test("Gest√£o do ponto usa a geometria comum e troca a obra sem alterar a situa√
   await page.locator("#login-senha").fill("senha-isolada");
   await page.getByRole("button",{name:"Acessar central MARCELL"}).click();
   const table=page.locator(".ponto-geral-table");
-  await expect(page.locator("html")).toHaveAttribute("data-theme",info.project.metadata.theme||"plataforma");
+  await expect(page.locator("html")).toHaveAttribute("data-theme",info.project.metadata.theme||"marcell");
   const present=table.getByRole("button",{name:"P",exact:true});
   await expect(present).toBeVisible();
   for(const [label,tone] of Object.entries({Presente:"success","Meio dia":"warning",Falta:"danger",Atestado:"info"})){

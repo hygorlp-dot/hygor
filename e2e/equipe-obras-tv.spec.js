@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { montarEquipeObras } from "../src/domains/ponto-eletronico/equipe-obras.js";
 
-async function entrar(page, autorizado = true, {panorama=false,theme='plataforma'}={}) {
+async function entrar(page, autorizado = true, {panorama=false,theme='marcell'}={}) {
   const usuario = { id: "tv-user", nome: "Operador", email: "tv@test.local", role: autorizado ? "admin" : "visualizador", active: true };
   const obras = [{ id: "a", name: "Residencial Alameda" }, { id: "b", name: "Galpão Industrial" }];
   const employees = Array.from({ length: 8 }, (_, i) => ({ id: `e${i}`, name: `Funcionário ${i + 1} Silva`, role: "Pedreiro", obra: "a", active: true }));
@@ -38,7 +38,7 @@ async function entrar(page, autorizado = true, {panorama=false,theme='plataforma
   return { consultas: () => consultas, negar: () => { negar = true; } };
 }
 
-for(const theme of ['marcell','noite','plataforma','cristal'])test(`panorama mantém leitura pausada e conta pendências abertas · ${theme}`,async({page},info)=>{
+for(const theme of ['marcell','noite','vidro'])test(`panorama mantém leitura pausada e conta pendências abertas · ${theme}`,async({page},info)=>{
   await page.clock.install();
   await entrar(page,true,{panorama:true,theme});
   const summary=page.getByRole('region',{name:'Resumo do panorama'});

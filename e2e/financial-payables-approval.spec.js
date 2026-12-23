@@ -14,7 +14,7 @@ const entry={
  pagamentos:[],documentos:[{id:'original',nome:'Nota original',url:'https://files.example.test/nota.xml'}],rateios:[{id:'r',obraId:'work',valor:100}],
 };
 
-for(const [width,theme] of [[390,'marcell'],[390,'noite'],[390,'plataforma'],[1440,'marcell'],[1440,'noite'],[1440,'plataforma']]){
+for(const [width,theme] of [[390,'marcell'],[390,'noite'],[390,'vidro'],[1440,'marcell'],[1440,'noite'],[1440,'vidro']]){
  test(`Contas a pagar · ${width} · ${theme}`,async({browser},info)=>{
   let data={usuarios:[approver,payer],obras:[{id:'work',name:'Obra QA',status:'active'}],notasFiscais:[structuredClone(entry)],config:{},
    transacoes:[{id:'qa-bank',data:date,descricao:'PIX QA',status:'pendente',valor:-40,contaBancariaId:'qa-account'}],

@@ -1,10 +1,5 @@
 /* MARCELL: official navy/gold/sand identity, with accessible operational tones. */
-:root {
-  --mrc-navy: #0d1b2e;
-  --mrc-gold: #b9985b;
-  --mrc-sand: #f3f0e9;
-  --arcd-surface-overlay: rgb(13 27 46 / 56%);
-}
+/* Cores da identidade e de sobreposição: themeRegistry.js (F13). */
 [data-theme] {color-scheme:light;}
 [data-theme] .arcd-app-shell,
 [data-theme] .arcd-main {background:var(--arcd-surface-page);}
@@ -229,8 +224,8 @@
   .mrc-access__field input {font-size:var(--arcd-type-control-touch);}
 }
 
-::selection {background:#e3d1ae;color:#0d1b2e;}
-input,textarea {caret-color:#0d1b2e;}
+::selection {background:var(--arcd-selection-surface);color:var(--arcd-selection-text);}
+input,textarea {caret-color:var(--arcd-text-primary);}
 
 /* Dialog notices occupy layout space instead of obscuring editable fields. */
 .arcd-modal-notice:empty {display:none;}

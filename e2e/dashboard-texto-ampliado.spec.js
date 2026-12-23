@@ -7,7 +7,7 @@ import {data,profile} from '../scripts/fixtures/workflow-priorities-data.mjs';
 async function entrar(page){
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.clock.setFixedTime(new Date('2026-11-01T12:00:00-03:00'));
-  await page.addInitScript(user=>{sessionStorage.setItem(`arcd-section:${user}`,'home');localStorage.setItem('arcd-theme','saas');},profile.id);
+  await page.addInitScript(user=>{sessionStorage.setItem(`arcd-section:${user}`,'home');localStorage.setItem('arcd-theme','marcell');},profile.id);
   await page.route('https://**/*',r=>r.abort());
   await page.route('**/api/**',r=>r.fulfill({json:{ok:true,items:[],bases:[],presencas:[],connected:false,reply:''}}));
   await page.route('**/api/data',r=>r.fulfill({json:{ok:true,usuarios:[profile],precisaSetup:false,usuario:profile,data,current:null,history:[],accessToken:'zoom-local-only',refreshToken:'zoom-local-only',updatedAt:'2026-11-01T15:00:00Z'}}));

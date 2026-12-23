@@ -3,9 +3,10 @@
 @media screen {
   [data-theme="plataforma"] {
     --plataforma-grid: rgb(13 27 46 / 2%);
-    --vidro-fundo: var(--arcd-surface-card);
-    --vidro-borda: rgb(255 255 255 / 88%);
-    --vidro-sombra: none;
+    /* Sobrepõe o material de vidro do registro (estilo do elemento raiz), por isso !important. */
+    --arcd-glass-surface: var(--arcd-surface-card) !important;
+    --arcd-glass-border: rgb(255 255 255 / 88%) !important;
+    --arcd-glass-shadow: none !important;
   }
   html[data-theme="plataforma"] .arcd-app-shell:not([data-tab="tv"]) {
     background:
@@ -17,7 +18,7 @@
   }
   [data-theme="plataforma"] .arcd-topbar {
     margin: var(--arcd-space-4) var(--arcd-page-padding) 0;
-    border: var(--arcd-border-width) solid var(--vidro-borda) !important;
+    border: var(--arcd-border-width) solid var(--arcd-glass-border) !important;
     border-radius: var(--arcd-box-radius);
   }
   [data-theme="plataforma"] .arcd-main[data-workspace] {
@@ -65,8 +66,8 @@
   }
 }
 @media (prefers-reduced-transparency: reduce) {
-  [data-theme="plataforma"] { --vidro-fundo: var(--arcd-surface-elevated); }
+  [data-theme="plataforma"] { --arcd-glass-surface: var(--arcd-surface-elevated) !important; }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  [data-theme="plataforma"] { --vidro-fundo: var(--arcd-surface-elevated); }
+  [data-theme="plataforma"] { --arcd-glass-surface: var(--arcd-surface-elevated) !important; }
 }

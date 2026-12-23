@@ -276,9 +276,9 @@ test("avisos de faturamento e da nova locação preservam contraste", async ({pa
 test("cabeçalho de locações fica rente ao topo da área de rolagem", async ({ page }, info) => {
   await abrirCentral(page);
   await page.getByRole("button", { name:"Alterar aparência", exact:true }).click();
-  await page.locator(".theme-menu").getByLabel("Tema", { exact:true }).selectOption("plataforma");
+  await page.locator(".theme-menu").getByLabel("Tema", { exact:true }).selectOption("noite");
   await page.keyboard.press("Escape");
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "plataforma");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "noite");
   await page.getByRole("button", { name:/^Todas/ }).click();
   await page.getByLabel("Período", { exact:true }).selectOption("tudo");
 

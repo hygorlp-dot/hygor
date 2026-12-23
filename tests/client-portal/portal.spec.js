@@ -72,7 +72,7 @@ test("fotos verticais e horizontais permanecem inteiras no celular, tablet e com
   }
 });
 test("tema vidro aparece no login e preserva a aparência escolhida para o ERP",async({page})=>{
-  await page.addInitScript(()=>localStorage.setItem("arcd-theme","operacional"));
+  await page.addInitScript(()=>localStorage.setItem("arcd-theme","noite"));
   for(const width of [1440,390]){
     await page.setViewportSize({width,height:width===390?844:1000});await page.goto("/cliente");
     await expect(page.getByRole("button",{name:"Entrar no portal",exact:true})).toBeVisible();
@@ -80,7 +80,7 @@ test("tema vidro aparece no login e preserva a aparência escolhida para o ERP",
     await expect(page.locator("html")).toHaveAttribute("data-theme","vidro");
     await expect(page.locator(".arcd-material-panel")).toHaveCSS("background-color","rgba(248, 251, 253, 0.68)");
     await expect(page.locator(".arcd-themed-canvas")).toHaveCSS("background-image",/portal-residencia.webp/);
-    expect(await page.evaluate(()=>localStorage.getItem("arcd-theme"))).toBe("operacional");
+    expect(await page.evaluate(()=>localStorage.getItem("arcd-theme"))).toBe("noite");
     await page.screenshot({path:`artifacts/client-portal-login-${width}.png`,fullPage:true});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   }
