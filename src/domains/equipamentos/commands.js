@@ -218,6 +218,11 @@ export const equipmentCommandStoredObraIds=(data={},command={})=>{
 export const applyEquipmentCommand=(data={},command={},now=new Date().toISOString())=>{
   const payload=command.payload||{};
   if(EQUIPMENT_COMMAND_TYPES.has(command.type)&&data.rentalCompanyTransfer?.status==="active"&&data.rentalCompanyTransfer?.role==="source")return fail("A frota e as locações são administradas na empresa MRC.");
+  if(EQUIPMENT_COMMAND_TYPES.has(command.type)&&command.type!==EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_INVOICE_RECEIPT_LINKED&&Array.isArray(data.rentalArchivedIds)&&data.rentalArchivedIds.length){
+    const archived=new Set(data.rentalArchivedIds.map(id=>String(id||"").trim()).filter(Boolean));
+    const rentalIds=[payload.rentalId,payload.rental?.id,payload.chargeItem?.rentalId,payload.invoice?.rentalId].map(id=>String(id||"").trim()).filter(Boolean);
+    if(rentalIds.some(id=>archived.has(id)))return fail("O contrato está arquivado para consulta.");
+  }
 
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_REGISTRY_MIGRATED){
     const currentVersion=Number(data?.equipmentRegistryMigration?.version||0);

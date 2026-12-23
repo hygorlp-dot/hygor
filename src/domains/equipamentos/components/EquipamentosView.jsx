@@ -666,7 +666,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
     const eligible=(data.rentalChargeItems||[]).filter(item=>item.rentalId===rental.id&&["open","measured"].includes(item.status));
     if(!eligible.length){showToast("Não existem linhas abertas ou medidas para faturar.","error");return;}
     const competence=eligible[0].competence,items=eligible.filter(item=>item.competence===competence),issueDate=today(),due=new Date(`${issueDate}T00:00:00Z`);due.setUTCDate(due.getUTCDate()+10);
-    setRentalInvoiceModal({rentalId:rental.id,workId:rentalWorkId(rental),competence,number:`FAT-${competence.replace("-","")}-${String((data.rentalInvoices||[]).length+1).padStart(3,"0")}`,
+    setRentalInvoiceModal({rentalId:rental.id,workId:rentalWorkId(rental),competence,number:`FAT-${competence.replace("-","")}-${String((sourceData.rentalInvoices||[]).length+1).padStart(3,"0")}`,
       issueDate,dueDate:due.toISOString().slice(0,10),chargeItemIds:items.map(item=>item.id)});
   };
   const salvarFaturaLocacao=async form=>{
