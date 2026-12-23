@@ -1,4 +1,8 @@
-import { Checkbox, Input, Select, Switch, Textarea } from "../design-system/primitives/index.js";
+import { Checkbox } from "../design-system/primitives/Checkbox.jsx";
+import { Input } from "../design-system/primitives/Input.jsx";
+import { Select } from "../design-system/primitives/Select.jsx";
+import { Switch } from "../design-system/primitives/Switch.jsx";
+import { Textarea } from "../design-system/primitives/Textarea.jsx";
 
 export function FieldRenderer({ field, value, error, onChange, disabled, readOnly }) {
   if (field.render) return field.render({ field, value, error, onChange, disabled, readOnly });

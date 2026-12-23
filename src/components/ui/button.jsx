@@ -3,6 +3,7 @@ import { Slot } from "@radix-ui/react-slot";
 import { cn } from "../../lib/utils";
 import {buttonRole,buttonSize} from '../../design-system/primitives/button-contract.js';
 import '../../design-system/primitives/button-contract.css';
+import {useTooltip} from '../../design-system/primitives/Tooltip.jsx';
 
 // Rótulo só de texto vai num span que pode encolher: o texto solto de um
 // inline-flex não encolhe abaixo da maior palavra e vazaria do botão. Com o span,
@@ -23,13 +24,15 @@ const Button = React.forwardRef((/** @type {ButtonProps} */ { className, variant
   const busy=Boolean(loading);
   const blocked=disabled||busy;
   // Indisponível com motivo (F16): continua focável (aria-disabled, sem disabled nativo)
-  // para o teclado e o leitor de tela chegarem à explicação; o mouse a vê no title.
-  const reasonId=React.useId();
+  // para o teclado e o leitor de tela chegarem à explicação. O motivo é uma dica
+  // (Tooltip) ligada por aria-describedby: abre com foco, ponteiro e toque/clique.
   // Com asChild o filho é de quem chama; o motivo só vale no <button> próprio.
   const reason=disabled&&disabledReason&&!asChild?disabledReason:'';
+  const tip=useTooltip(reason);
+  const t=tip.triggerProps;
   const softDisabled=asChild&&disabled||Boolean(reason);
-  const describedBy=[props['aria-describedby'],reason?reasonId:''].filter(Boolean).join(' ')||undefined;
-  // A descrição fica fora do botão: texto dentro dele entraria no nome acessível.
+  const describedBy=[props['aria-describedby'],t['aria-describedby']].filter(Boolean).join(' ')||undefined;
+  const on=(name,own)=>own||props[name]?event=>{own?.(event);props[name]?.(event);}:undefined;
   return (<>
     <Comp
       data-slot="button"
@@ -37,19 +40,21 @@ const Button = React.forwardRef((/** @type {ButtonProps} */ { className, variant
       data-mrc-size={buttonSize(size)}
       data-mrc-link={variant==='link'||undefined}
       className={cn('mrc-button',className)}
-      ref={ref}
+      ref={reason?node=>{t.ref.current=node;if(typeof ref==='function')ref(node);else if(ref)ref.current=node;}:ref}
       disabled={!asChild&&disabled&&!reason||undefined}
       aria-disabled={(busy||softDisabled)||undefined}
       {...props}
-      // title existente fica (pode ser o nome de um botão só de ícone); o motivo segue na descrição.
-      title={props.title||reason||undefined}
+      onPointerEnter={on('onPointerEnter',t.onPointerEnter)}
+      onPointerLeave={on('onPointerLeave',t.onPointerLeave)}
+      onFocus={on('onFocus',t.onFocus)}
+      onBlur={on('onBlur',t.onBlur)}
       aria-describedby={describedBy}
       aria-busy={busy?true:props['aria-busy']}
       tabIndex={asChild&&disabled&&!reason?-1:props.tabIndex}
-      onClickCapture={event=>{if(blocked){event.preventDefault();event.stopPropagation();return;}props.onClickCapture?.(event);}}
+      onClickCapture={event=>{if(blocked){event.preventDefault();event.stopPropagation();if(reason)tip.show();return;}props.onClickCapture?.(event);}}
       onClick={event=>{if(blocked){event.preventDefault();event.stopPropagation();return;}props.onClick?.(event);}}
     >{asChild?children:<>{loading&&<span className="mrc-button__spinner" aria-hidden="true"/>}{label(loading&&loadingLabel?loadingLabel:children)}</>}</Comp>
-    {reason&&<span id={reasonId} className="mrc-button__reason">{reason}</span>}
+    {tip.tooltip}
   </>);
 });
 Button.displayName = "Button";

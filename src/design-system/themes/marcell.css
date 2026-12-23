@@ -227,10 +227,4 @@
 ::selection {background:var(--arcd-selection-surface);color:var(--arcd-selection-text);}
 input,textarea {caret-color:var(--arcd-text-primary);}
 
-/* Dialog notices occupy layout space instead of obscuring editable fields. */
-.arcd-modal-notice:empty {display:none;}
-.arcd-modal-notice {padding:var(--arcd-space-3) var(--arcd-space-3) 0;}
-.arcd-modal-notice .arcd-toast--inline {
-  position:static !important;transform:none !important;max-width:100% !important;
-  width:auto;animation:none;margin:0;overflow-wrap:anywhere;
-}
+/* Aviso dentro do diálogo (.arcd-modal-notice): ver primitives/toast.css. */

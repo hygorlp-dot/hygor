@@ -63,7 +63,9 @@ it('F16 · indisponível com motivo continua focável, explica o motivo e não e
   expect(description.textContent).toBe('Conclua a conferência antes de aprovar.');
   expect(withReason.contains(description)).toBe(false); // fora do nome acessível
   expect(withReason.textContent).toBe('Aprovar');
-  expect(withReason.title).toBe('Conclua a conferência antes de aprovar.');
+  // O motivo é a dica (Tooltip), não mais um title duplicado.
+  expect(description.getAttribute('role')).toBe('tooltip');
+  expect(withReason.hasAttribute('title')).toBe(false);
   act(()=>withReason.click());expect(calls).toBe(0);
   expect(plain.disabled).toBe(true);expect(plain.hasAttribute('aria-describedby')).toBe(false);
  }finally{act(()=>root.unmount());el.remove();}

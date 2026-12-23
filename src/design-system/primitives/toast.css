@@ -1,0 +1,16 @@
+/* Aviso temporário (Toast). A região fica sempre montada para o leitor de tela;
+   vazia, não ocupa espaço nem recebe clique. Cor da borda só indica a gravidade;
+   o texto diz o que aconteceu. */
+.arcd-toast-region{position:fixed;left:50%;bottom:var(--arcd-space-5);z-index:1200;transform:translateX(-50%);pointer-events:none}
+.arcd-toast-region.arcd-toast{display:flex;align-items:center;gap:var(--arcd-space-2);max-width:calc(100vw - var(--arcd-space-6));padding:var(--arcd-space-1) var(--arcd-space-1) var(--arcd-space-1) var(--arcd-space-3);border:var(--arcd-border-width) solid var(--arcd-success-text);border-radius:var(--arcd-box-radius);background:var(--arcd-surface-page);color:var(--arcd-text-primary);font-family:var(--arcd-font-sans);font-size:var(--arcd-type-label);font-weight:var(--arcd-font-weight-semibold);pointer-events:auto;animation:arcd-toast-enter var(--arcd-motion-normal) var(--arcd-ease-standard)}
+.arcd-toast[data-tone=error]{border-color:var(--arcd-danger-text)}
+.arcd-toast[data-tone=warn]{border-color:var(--arcd-warning-text)}
+.arcd-toast[data-tone=info]{border-color:var(--arcd-info-text)}
+.arcd-toast__message{margin:0;overflow-wrap:anywhere}
+.arcd-toast__message:empty{position:absolute}
+
+@keyframes arcd-toast-enter{from{opacity:0;transform:translateX(-50%) translateY(var(--arcd-space-3))}to{opacity:1;transform:translateX(-50%)}}
+@media (max-width:767px){.arcd-toast-region{bottom:calc(88px + env(safe-area-inset-bottom))}.arcd-toast-region.arcd-toast{width:min(calc(100vw - var(--arcd-space-5)),34rem)}}
+/* Com diálogo aberto, o aviso entra no fluxo do diálogo e não cobre campos. */
+.arcd-modal-notice:has(.arcd-toast){padding:var(--arcd-space-3) var(--arcd-space-3) 0}
+.arcd-modal-notice .arcd-toast--inline{position:static;transform:none;max-width:100%;width:auto;animation:none}

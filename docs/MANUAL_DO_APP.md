@@ -4999,6 +4999,10 @@ Use Mais, na barra inferior, para abrir Mais módulos. Escolha o módulo desejad
 
 Mantenha a obra e o período corretos. O botão Filtros abre as opções adicionais, preservando os valores ao recolher. Limpar filtros remove o recorte informado na lista.
 
+### Avisos de resultado e motivo de botão indisponível
+
+O aviso que aparece depois de salvar some sozinho; o de erro fica mais tempo. Com o mouse ou o foco sobre ele, não some; Dispensar aviso (X) o tira antes, e Esc também, com o foco no aviso. Botão indisponível mostra o motivo ao passar o mouse, chegar com Tab ou tocar nele; Esc fecha a dica.
+
 ### Conferir o salvamento
 
 Após falha, use Resolver salvamento no aviso da página ou no formulário aberto. Aguarde a confirmação; não é preciso fazer outra edição. Sem conexão, mantenha a aba aberta até reconectar: use Resolver salvamento para revisar edições protegidas após recarga. Sessão, acesso e conflito exigem seguir o motivo; copie edições antes de sair. Para pagamentos e recebimentos, use Retomar trabalho salvo.

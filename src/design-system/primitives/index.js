@@ -9,3 +9,6 @@ export { Select } from "./Select.jsx";
 export { Spinner } from "./Spinner.jsx";
 export { Switch } from "./Switch.jsx";
 export { Textarea } from "./Textarea.jsx";
+export { Combobox, filterOptions, normalizeSearch } from "./Combobox.jsx";
+export { Toast, useToast, TOAST_DURATION } from "./Toast.jsx";
+export { Tooltip, useTooltip } from "./Tooltip.jsx";

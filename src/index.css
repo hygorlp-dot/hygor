@@ -463,29 +463,10 @@ canvas {
   text-decoration: none;
 }
 
-/* O aviso nunca pode competir com o conteúdo nem ficar encoberto pela
-   navegação fixa no celular. Cor informa a gravidade; borda e texto fazem o resto. */
-.arcd-toast {
-  font-family: var(--arcd-font-sans) !important;
-  animation: arcd-toast-enter var(--arcd-motion-normal) var(--arcd-ease-standard);
-}
-
-@keyframes arcd-toast-enter {
-  from { opacity: 0; transform: translateX(-50%) translateY(12px); }
-  to { opacity: 1; transform: translateX(-50%) translateY(0); }
-}
-
 /* A classe "animUp" já era aplicada a todo painel de modal (ver Modal em
    LegacyApp.jsx), mas nunca teve uma definição de CSS - todo modal do
    sistema aparecia/sumia sem transição. Fecha essa lacuna com os tokens de
    motion já existentes; reduced-motion já zera as durações via motion.css. */
-@media (max-width: 767px) {
-  .arcd-toast {
-    bottom: calc(88px + env(safe-area-inset-bottom)) !important;
-    width: min(calc(100vw - 24px), 34rem);
-  }
-}
-
 :is(.arcd-main, .arcd-modal-body) [contenteditable="true"]:hover {
   border-color: var(--arcd-text-secondary) !important;
   background: var(--arcd-gray-0) !important;
