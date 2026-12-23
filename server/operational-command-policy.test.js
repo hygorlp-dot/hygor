@@ -433,9 +433,11 @@ describe("escopo servidor de comandos operacionais",()=>{
     // Usuário restrito à obra-a tentando mover locação da obra-a para obra-b ou para obra de cliente.
     expect(validateOperationalCommandScope({user,data:multiData,command:save({id:"loc-a",obraId:"obra-b"})})).toMatchObject({ok:false});
     expect(validateOperationalCommandScope({user,data:multiData,command:save({id:"loc-a",obraId:site})})).toMatchObject({ok:false});
-    // Usuário restrito à obra-a tentando injetar workId ou rentalSiteReferences de outra obra.
-    expect(validateOperationalCommandScope({user,data:multiData,command:save({id:"loc-a",obraId:"obra-a",workId:"obra-b"})})).toMatchObject({ok:false});
-    expect(validateOperationalCommandScope({user,data:multiData,command:save({id:"loc-a",obraId:"obra-a",rentalSiteReferences:{obraId:"obra-b"}})})).toMatchObject({ok:false});
+    // A tela reenvia a referência antiga de uma locação que já esteve em obra de cliente.
+    // O comando descarta esses dois campos; a obra gravada e a de destino é que valem.
+    expect(validateOperationalCommandScope({user,data:multiData,command:save({id:"loc-a",obraId:"obra-a",workId:"obra-b"})})).toMatchObject({ok:true,obraId:"obra-a"});
+    expect(validateOperationalCommandScope({user,data:multiData,command:save({id:"loc-a",obraId:"obra-a",rentalSiteReferences:{obraId:site}})})).toMatchObject({ok:true,obraId:"obra-a"});
+    expect(validateOperationalCommandScope({user,data:multiData,command:save({id:"loc-b",obraId:"obra-a",workId:"obra-a"})})).toMatchObject({ok:false});
     // Usuário restrito à obra-a editando locação da própria obra-a.
     expect(validateOperationalCommandScope({user,data:multiData,command:save({id:"loc-a",obraId:"obra-a"})})).toMatchObject({ok:true,obraId:"obra-a"});
     // Administrador sem obraId editando e transferindo entre obras.

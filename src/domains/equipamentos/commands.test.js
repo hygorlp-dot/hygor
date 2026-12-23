@@ -771,4 +771,20 @@ describe("comandos transacionais de equipamentos",()=>{
     expect(savedMovedClient.rentalSiteReferences).toBeUndefined();
     expect(rentalWorkId(savedMovedClient)).toBe("obra-b");
   });
+
+  it("preserva a referência gravada da obra de cliente ao editar sem trocar a obra",()=>{
+    const site="rental-site:arcd:rx7uzocuy5dj",reference={obraId:site};
+    const initial={
+      ...base(),
+      obras:[{id:"obra-a",name:"Obra A"}],
+      rentalClientSites:[{id:site,label:"Cliente"}],
+      equipamentos:[equipment({version:1})],
+      locacoesEquip:[{id:"loc-cli",equipamentoId:"eq-1",obraId:"",rentalSiteReferences:reference,inicio:"2026-08-03",fim:"2026-08-04",quantidade:1,version:1,status:"encerrada"}],
+    };
+    const saved=applyOperationalCommand(initial,command(OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_SAVED,"keep-site-0001",{rental:{
+      id:"loc-cli",equipamentoId:"eq-1",obraId:site,inicio:"2026-08-03",fim:"2026-08-05",quantidade:1,
+    }},1));
+    expect(saved).toMatchObject({ok:true});
+    expect(saved.data.locacoesEquip[0]).toMatchObject({obraId:site,rentalSiteReferences:reference,fim:"2026-08-05"});
+  });
 });

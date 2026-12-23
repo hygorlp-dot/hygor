@@ -387,11 +387,8 @@ export const validateOperationalCommandScope=({user={},data={},command={}}={})=>
   }
   if(command.type===OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_SAVED&&user?.role!=="admin"&&user?.obraId){
     const targetObraId=String(payload?.rental?.obraId||"").trim();
-    const targetWorkId=String(payload?.rental?.workId||"").trim();
-    const targetSiteId=String(payload?.rental?.rentalSiteReferences?.workId||payload?.rental?.rentalSiteReferences?.obraId||"").trim();
-    if((targetObraId&&targetObraId!==String(user.obraId))||
-      (targetWorkId&&targetWorkId!==String(user.obraId))||
-      (targetSiteId&&targetSiteId!==String(user.obraId))){
+    // workId e rentalSiteReferences enviados pela tela são descartados pelo comando.
+    if(targetObraId&&targetObraId!==String(user.obraId)){
       return {ok:false,error:"Não é permitido mover uma locação para outra obra fora do seu escopo."};
     }
   }
