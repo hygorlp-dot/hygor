@@ -392,7 +392,12 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
     setFalhaFoto("");
     try {
       if(!envio.foto){
-        envio.dataUrl ||= await comprimirImagem(envio.arquivo);
+        try{envio.dataUrl ||= await comprimirImagem(envio.arquivo);}
+        catch(error){
+          // Imagem que o aparelho não lê (HEIC, arquivo grande): repetir o envio não resolve.
+          if(vigente()){envioFotoRef.current=null;setSubindo(false);setFalhaFoto(error?.message||"Não foi possível ler esta foto. Escolha outra imagem.");}
+          return;
+        }
         if(!vigente())return;
         const resp=await enviarArquivoOneDrive({...envio.destino,dataUrl:envio.dataUrl,fileName:`foto-${envio.id}.jpg`});
         if(!resp.ok||!resp.url)throw new Error("envio");
@@ -832,7 +837,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
         {subindo&&<p role="status">Enviando e salvando a foto…</p>}
         {falhaFoto&&<div className="rdo-save-state" data-state="error">
           <p role="alert">{falhaFoto}</p>
-          <StandardButton variant="secondary" type="button" onClick={()=>enviarFoto(envioFotoRef.current)}>Tentar enviar foto novamente</StandardButton>
+          {envioFotoRef.current&&<StandardButton variant="secondary" type="button" onClick={()=>enviarFoto(envioFotoRef.current)}>Tentar enviar foto novamente</StandardButton>}
         </div>}
       </Bloco>
 
