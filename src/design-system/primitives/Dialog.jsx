@@ -18,7 +18,7 @@ export function DialogSurface({ id, open, onOpenChange, title, children, trigger
   const content=<>
     <div className={legacy?"arcd-dialog__header arcd-modal-header":"arcd-dialog__header"}>
       <h2 id={titleId} className="arcd-dialog__title">{title}</h2>
-      <Button variant="ghost" size="icon" aria-label={closeLabel} title={closeLabel} onClick={() => onOpenChange?.(false)}>
+      <Button variant="quiet" size="icon" aria-label={closeLabel} title={closeLabel} onClick={() => onOpenChange?.(false)}>
         <X size={16} aria-hidden="true"/>
       </Button>
     </div>

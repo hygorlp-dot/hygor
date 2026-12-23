@@ -9,7 +9,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
   const confirm = async () => { await onConfirm?.(reason); setReason(""); onOpenChange?.(false); };
   return <Dialog open={open} onOpenChange={onOpenChange} triggerRef={triggerRef} title={title} footer={<>
     <Button variant="secondary" onClick={() => onOpenChange?.(false)}>{cancelLabel}</Button>
-    <Button variant={tone === "danger" ? "danger" : "primary"} disabled={requireReason && !reason.trim()} onClick={confirm}>{confirmLabel}</Button>
+    <Button variant={tone === "danger" ? "destructive-solid" : "primary"} disabled={requireReason && !reason.trim()} onClick={confirm}>{confirmLabel}</Button>
   </>}>
     <div className="mrc-dialog-fields">
       {description && <p>{description}</p>}

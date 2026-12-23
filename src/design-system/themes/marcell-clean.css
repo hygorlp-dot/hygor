@@ -10,8 +10,7 @@
     overflow-wrap: anywhere;
   }
 
-  [data-theme] .arcd-main button:is([aria-selected="true"], [data-state="active"], [data-active="true"], [aria-pressed="true"]),
-  [data-theme] :is(.arcd-btn[data-variant="danger"], .arcd-button--destructive) {
+  [data-theme] .arcd-main button:is([aria-selected="true"], [data-state="active"], [data-active="true"], [aria-pressed="true"]) {
     font-weight: 500 !important;
   }
 
@@ -53,11 +52,7 @@
     letter-spacing: normal;
   }
 
-  [data-theme] :is(.arcd-btn, .arcd-button) {
-    max-width: 100%;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
+  /* Quebra de rótulo do botão: só no contrato (button-contract.css). */
 
   /* Keep wide data grids inside their own scroller at enlarged text sizes. */
   [data-theme] .arcd-main :is(div, section):has(> table) {

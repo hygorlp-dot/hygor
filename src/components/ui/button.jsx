@@ -13,8 +13,8 @@ const label = content => React.Children.toArray(content).every(isText) && React.
   ? <span className="mrc-button__label">{content}</span>
   : content;
 
-/** @typedef {React.ButtonHTMLAttributes<HTMLButtonElement> & {variant?:string, size?:string, loading?:boolean, loadingLabel?:React.ReactNode, asChild?:boolean}} ButtonProps */
-const Button = React.forwardRef((/** @type {ButtonProps} */ { className, variant='primary', size='md', loading=false, loadingLabel, disabled=false, asChild = false, children, ...props }, ref) => {
+/** @typedef {React.ButtonHTMLAttributes<HTMLButtonElement> & {variant?:string, size?:string, loading?:boolean, loadingLabel?:React.ReactNode, asChild?:boolean, disabledReason?:string}} ButtonProps */
+const Button = React.forwardRef((/** @type {ButtonProps} */ { className, variant='primary', size='md', loading=false, loadingLabel, disabled=false, disabledReason, asChild = false, children, ...props }, ref) => {
   const Comp = asChild ? Slot : "button";
   // Ocupado (loading) não é indisponível (disabled): o botão nativo não recebe
   // `disabled`, para manter o foco e o nome acessível durante o envio. O bloqueio
@@ -22,7 +22,15 @@ const Button = React.forwardRef((/** @type {ButtonProps} */ { className, variant
   // fica nos handlers abaixo, que cancelam o evento.
   const busy=Boolean(loading);
   const blocked=disabled||busy;
-  return (
+  // Indisponível com motivo (F16): continua focável (aria-disabled, sem disabled nativo)
+  // para o teclado e o leitor de tela chegarem à explicação; o mouse a vê no title.
+  const reasonId=React.useId();
+  // Com asChild o filho é de quem chama; o motivo só vale no <button> próprio.
+  const reason=disabled&&disabledReason&&!asChild?disabledReason:'';
+  const softDisabled=asChild&&disabled||Boolean(reason);
+  const describedBy=[props['aria-describedby'],reason?reasonId:''].filter(Boolean).join(' ')||undefined;
+  // A descrição fica fora do botão: texto dentro dele entraria no nome acessível.
+  return (<>
     <Comp
       data-slot="button"
       data-mrc-role={buttonRole(variant)}
@@ -30,15 +38,19 @@ const Button = React.forwardRef((/** @type {ButtonProps} */ { className, variant
       data-mrc-link={variant==='link'||undefined}
       className={cn('mrc-button',className)}
       ref={ref}
-      disabled={!asChild&&disabled||undefined}
-      aria-disabled={(busy||asChild&&disabled)||undefined}
+      disabled={!asChild&&disabled&&!reason||undefined}
+      aria-disabled={(busy||softDisabled)||undefined}
       {...props}
+      // title existente fica (pode ser o nome de um botão só de ícone); o motivo segue na descrição.
+      title={props.title||reason||undefined}
+      aria-describedby={describedBy}
       aria-busy={busy?true:props['aria-busy']}
-      tabIndex={asChild&&disabled?-1:props.tabIndex}
+      tabIndex={asChild&&disabled&&!reason?-1:props.tabIndex}
       onClickCapture={event=>{if(blocked){event.preventDefault();event.stopPropagation();return;}props.onClickCapture?.(event);}}
       onClick={event=>{if(blocked){event.preventDefault();event.stopPropagation();return;}props.onClick?.(event);}}
     >{asChild?children:<>{loading&&<span className="mrc-button__spinner" aria-hidden="true"/>}{label(loading&&loadingLabel?loadingLabel:children)}</>}</Comp>
-  );
+    {reason&&<span id={reasonId} className="mrc-button__reason">{reason}</span>}
+  </>);
 });
 Button.displayName = "Button";
 

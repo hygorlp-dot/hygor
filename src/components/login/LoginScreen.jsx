@@ -210,7 +210,7 @@ export default function LoginScreen({ onLogin, erroInicial="", precisaSetup=fals
                       <div className="mrc-access__password">
                         <Input id="login-senha" type={mostrarSenha ? "text" : "password"}
                           autoComplete="current-password" value={senha} onChange={event=>setSenha(event.target.value)}/>
-                        <Button type="button" variant="ghost" size="icon" onClick={()=>setMostrarSenha(visible=>!visible)}
+                        <Button type="button" variant="quiet" size="icon" onClick={()=>setMostrarSenha(visible=>!visible)}
                           aria-label={mostrarSenha ? "Ocultar senha" : "Mostrar senha"}>
                           {mostrarSenha ? <EyeOff data-icon="inline-start"/> : <Eye data-icon="inline-start"/>}
                         </Button>
@@ -244,7 +244,7 @@ export default function LoginScreen({ onLogin, erroInicial="", precisaSetup=fals
                     </form>
                   ) : (
                     <div className="mrc-access__fields">
-                      <Button type="button" variant="ghost" disabled={loading}
+                      <Button type="button" variant="quiet" disabled={loading}
                         className="mrc-access__back" onClick={()=>{setStep("select");setPin("");setErro("");}}>
                         <ChevronLeft data-icon="inline-start"/> Alterar identificação
                       </Button>
@@ -260,10 +260,10 @@ export default function LoginScreen({ onLogin, erroInicial="", precisaSetup=fals
                       <AccessError message={erro}/>
                       <div className="mrc-access__keypad" role="group" aria-label="Teclado do PIN">
                         {[1,2,3,4,5,6,7,8,9,0].map(digit=>(
-                          <Button key={digit} ref={digit===1?firstPinKey:undefined} type="button" variant="outline" disabled={loading}
+                          <Button key={digit} ref={digit===1?firstPinKey:undefined} type="button" variant="secondary" disabled={loading}
                             onClick={()=>handleDigit(String(digit))}>{digit}</Button>
                         ))}
-                        <Button type="button" variant="outline" disabled={loading} aria-label="Apagar último dígito"
+                        <Button type="button" variant="secondary" disabled={loading} aria-label="Apagar último dígito"
                           onClick={handleBackspace}><Delete data-icon="inline-start"/></Button>
                       </div>
                       {(loading || pin.length>=4) && (

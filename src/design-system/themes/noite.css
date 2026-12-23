@@ -31,8 +31,8 @@ html[data-theme="noite"]{background:#070d18;color-scheme:dark}
 [data-theme="noite"] .arcd-main thead th:is([data-align="right"],[data-numeric],.num,.is-numeric){text-align:right !important}
 
 /* ---------- Ações ---------- */
-[data-theme="noite"] .arcd-main :is(button,a)[data-variant="primary"]{
-  background:linear-gradient(135deg,#efd9ad,#c9a46a) !important;color:#0d1b2e !important;border-color:transparent !important}
+/* O dourado do botão principal vem do token --arcd-action-primary-fill (themeRegistry); o
+   indisponível usa o estado neutro do contrato (button-contract.css). */
 [data-theme="noite"] :focus-visible{outline-color:var(--arcd-focus-ring)}
 
 /* ---------- Menus suspensos: opacos ---------- */
@@ -77,9 +77,8 @@ html[data-theme="noite"]{background:#070d18;color-scheme:dark}
 [data-theme="noite"] .gav{border-color:var(--arcd-border-default) !important}
 /* Líquido a pagar: destaque em dourado discreto, não um bloco claro sobre o escuro. */
 [data-theme="noite"] .cub-chart{background:var(--arcd-surface-card) !important}
-/* Rodada 3: botão principal desabilitado não parece clicável; abas ativas sublinhadas em texto, não em dourado;
+/* Rodada 3: abas ativas sublinhadas em texto, não em dourado;
    atraso de compras mantém o vermelho. */
-[data-theme="noite"] :is(button,a)[data-variant="primary"]:is(:disabled,[aria-disabled="true"]):not([aria-busy="true"]){background:transparent !important;color:var(--arcd-text-muted) !important;border:var(--arcd-border-width) dashed var(--arcd-border-strong) !important;box-shadow:none !important}
 [data-theme="noite"] .labor-area-tabs button[aria-current="page"],[data-theme="noite"] .tab-row__tab[data-active="true"]{border-color:var(--arcd-text-primary) !important;color:var(--arcd-text-primary) !important}
 /* Rodada 4: seleção (aba, chip, item de menu, filete) é estado, não ação; fica em texto claro, nunca em dourado. */
 [data-theme="noite"] .arcd-sidebar [aria-current="page"]{box-shadow:inset 3px 0 0 var(--arcd-text-primary) !important;color:var(--arcd-nav-active-text) !important}

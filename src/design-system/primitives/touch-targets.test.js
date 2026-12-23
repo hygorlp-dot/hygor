@@ -5,11 +5,9 @@ import path from "node:path";
 const read = relative => fs.readFileSync(path.resolve(process.cwd(), relative), "utf8");
 
 describe("mobile touch targets", () => {
-  it("keeps shared controls at the ARCD minimum target on mobile", () => {
+  it("keeps shared checkbox and switch at the ARCD minimum target on mobile", () => {
     const styles = read("src/design-system/primitives/styles.css");
     expect(styles).toContain("@media (max-width: 767px)");
-    expect(styles).toContain(".arcd-button:not(.arcd-button--link) { min-height: var(--arcd-touch-target-min); }");
-    expect(styles).toContain(".arcd-button--icon { width: var(--arcd-touch-target-min);");
     const mobileCheckbox = styles.slice(styles.indexOf("@media (max-width: 767px)")).match(/\.arcd-check\s*\{([^}]+)\}/)?.[1];
     expect(mobileCheckbox).toContain("min-height: var(--arcd-touch-target-min)");
     expect(mobileCheckbox).toContain("min-inline-size: var(--arcd-touch-target-min)");

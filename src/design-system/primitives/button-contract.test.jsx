@@ -50,3 +50,55 @@ it('F4 · ocupado e indisponível são estados distintos',()=>{
   expect([off.disabled,off.getAttribute('aria-busy')]).toEqual([true,null]);
  }finally{act(()=>root.unmount());}
 });
+
+it('F16 · indisponível com motivo continua focável, explica o motivo e não executa',()=>{
+ const el=document.createElement('div');document.body.append(el);const root=createRoot(el);let calls=0;
+ try{
+  act(()=>root.render(<><Btn disabled disabledReason="Conclua a conferência antes de aprovar." onClick={()=>calls++}>Aprovar</Btn><UiButton disabled onClick={()=>calls++}>Sem motivo</UiButton></>));
+  const [withReason,plain]=el.querySelectorAll('button');
+  expect(withReason.disabled).toBe(false);
+  expect(withReason.getAttribute('aria-disabled')).toBe('true');
+  act(()=>withReason.focus());expect(document.activeElement).toBe(withReason);
+  const description=document.getElementById(withReason.getAttribute('aria-describedby'));
+  expect(description.textContent).toBe('Conclua a conferência antes de aprovar.');
+  expect(withReason.contains(description)).toBe(false); // fora do nome acessível
+  expect(withReason.textContent).toBe('Aprovar');
+  expect(withReason.title).toBe('Conclua a conferência antes de aprovar.');
+  act(()=>withReason.click());expect(calls).toBe(0);
+  expect(plain.disabled).toBe(true);expect(plain.hasAttribute('aria-describedby')).toBe(false);
+ }finally{act(()=>root.unmount());el.remove();}
+});
+
+it('F3 · nomes canônicos e apelidos dão o mesmo papel; desconhecido avisa em desenvolvimento',async()=>{
+ const {buttonRole,legacyButtonRole,BUTTON_VARIANTS}=await import('./button-contract.js');
+ expect(BUTTON_VARIANTS).toEqual(['primary','secondary','quiet','destructive','destructive-solid','link']);
+ expect(['outline','warning'].map(buttonRole)).toEqual(['secondary','secondary']);
+ expect(['ghost','danger','success'].map(buttonRole)).toEqual(['quiet','destructive','primary']);
+ expect(legacyButtonRole('ghost')).toBe('secondary');
+ const {vi}=await import('vitest');const warn=vi.spyOn(console,'warn').mockImplementation(()=>{});
+ vi.stubEnv('MODE','development');vi.stubEnv('DEV',true);
+ try{expect(buttonRole('sucess')).toBe('primary');expect(buttonRole('sucess')).toBe('primary');expect(warn).toHaveBeenCalledTimes(1);expect(warn.mock.calls[0][0]).toContain('"sucess"');buttonRole('ghost');expect(warn).toHaveBeenCalledTimes(1);}
+ finally{vi.unstubAllEnvs();warn.mockRestore();}
+});
+
+it('F15 · confirmação de ação irreversível usa o destrutivo cheio; a comum, o primário',async()=>{
+ const {ConfirmDialog}=await import('../patterns/ConfirmDialog.jsx');
+ const el=document.createElement('div');document.body.append(el);const root=createRoot(el);
+ try{
+  act(()=>root.render(<ConfirmDialog open title="Excluir lançamento" tone="danger" confirmLabel="Excluir" onOpenChange={()=>{}}/>));
+  const excluir=[...document.querySelectorAll('button')].find(b=>b.textContent==='Excluir');
+  expect(excluir.dataset.mrcRole).toBe('destructive-solid');
+  act(()=>root.render(<ConfirmDialog open title="Enviar" confirmLabel="Enviar" onOpenChange={()=>{}}/>));
+  expect([...document.querySelectorAll('button')].find(b=>b.textContent==='Enviar').dataset.mrcRole).toBe('primary');
+ }finally{act(()=>root.unmount());el.remove();}
+});
+
+it('F16 · motivo não vale com asChild e não substitui o title existente',()=>{
+ const el=document.createElement('div');document.body.append(el);const root=createRoot(el);
+ try{
+  act(()=>root.render(<><UiButton asChild disabled disabledReason="Sem permissão"><a href="#x">Abrir</a></UiButton><UiButton disabled disabledReason="Sem permissão" title="Excluir" aria-label="Excluir">×</UiButton></>));
+  const link=el.querySelector('a'),icon=el.querySelector('button');
+  expect(link.tabIndex).toBe(-1);expect(link.hasAttribute('title')).toBe(false);expect(link.hasAttribute('aria-describedby')).toBe(false);
+  expect(icon.title).toBe('Excluir');expect(document.getElementById(icon.getAttribute('aria-describedby')).textContent).toBe('Sem permissão');
+ }finally{act(()=>root.unmount());el.remove();}
+});

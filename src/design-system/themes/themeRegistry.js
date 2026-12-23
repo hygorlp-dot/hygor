@@ -16,6 +16,8 @@ const shared = Object.freeze({
   "--arcd-tv-text":DISTANCE_VIEW_COLORS.text, "--arcd-tv-secondary":DISTANCE_VIEW_COLORS.muted,
   "--arcd-tv-warning":DISTANCE_VIEW_COLORS.orange, "--arcd-tv-critical":DISTANCE_VIEW_COLORS.red,
   "--arcd-action-primary-text":"#ffffff", "--arcd-text-inverse":"#ffffff",
+  // Preenchimento do botão principal; o Noite troca por um gradiente dourado.
+  "--arcd-action-primary-fill":"var(--arcd-action-primary)",
   "--arcd-success-text":"#24634b", "--arcd-success-surface":"#edf7f1", "--arcd-success-border":"#8cbba0",
   "--arcd-warning-text":"#805517", "--arcd-warning-surface":"#fff7e8", "--arcd-warning-border":"#d8b36f",
   "--arcd-danger-text":"#a2323b", "--arcd-danger-surface":"#fff0f1", "--arcd-danger-border":"#d8949b",
@@ -70,6 +72,7 @@ export const themeRegistry = Object.freeze({
     "--arcd-text-primary":"#e8ecf2", "--arcd-text-secondary":"#b9c3cf", "--arcd-text-muted":"#9ba7b6", "--arcd-text-inverse":"#0d1b2e",
     "--arcd-border-subtle":"rgb(255 255 255 / 8%)", "--arcd-border-default":"rgb(255 255 255 / 14%)", "--arcd-border-strong":"#6f7d90",
     "--arcd-action-primary":"#e2c58f", "--arcd-action-primary-hover":"#efd9ad", "--arcd-action-primary-active":"#c9a46a",
+    "--arcd-action-primary-fill":"linear-gradient(135deg,#efd9ad,#c9a46a)",
     "--arcd-action-primary-text":"#0d1b2e", "--arcd-action-primary-subtle":"#1d2d48", "--arcd-focus-ring":"#e2c58f", "--arcd-nav-focus":"#e2c58f",
     "--arcd-nav-surface":"rgb(9 16 29 / 90%)", "--arcd-nav-text":"#c9c3b6", "--arcd-nav-active-text":"#f3efe6",
     "--arcd-nav-active-surface":"#1d2d48", "--arcd-nav-hover-surface":"#16223a", "--arcd-nav-hover-text":"#ffffff",
