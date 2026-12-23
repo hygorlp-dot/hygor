@@ -1,10 +1,11 @@
 import * as React from "react";
 import { cva } from "class-variance-authority";
+import { CircleAlert, Info, TriangleAlert } from "lucide-react";
 
 import { cn } from "../../lib/utils";
 
 const alertVariants = cva(
-  "relative w-full rounded-(--arcd-radius-md) border p-4 [&>svg~*]:pl-7 [&>svg+div]:translate-y-[-3px] [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4",
+  "relative w-full rounded-(--arcd-radius-md) border p-4 [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4",
   {
     variants: {
       variant: {
@@ -21,10 +22,21 @@ const alertVariants = cva(
   }
 );
 
-/** @type {React.ForwardRefExoticComponent<React.HTMLAttributes<HTMLDivElement> & {variant?: "default" | "destructive" | "warning"} & React.RefAttributes<HTMLDivElement>>} */
-const Alert = React.forwardRef(({ className, variant, ...props }, ref) => (
-  <div ref={ref} role="alert" className={cn(alertVariants({ variant }), className)} {...props} />
-));
+// F21: cada tom traz seu ícone, para o aviso não depender só da cor. O ícone fica
+// à esquerda e o próprio alerta ganha o recuo, sem embrulhar os filhos: texto
+// solto e layouts em flex dos consumidores continuam como estavam.
+const alertIcons = { default: Info, warning: TriangleAlert, destructive: CircleAlert };
+
+/** @type {React.ForwardRefExoticComponent<React.HTMLAttributes<HTMLDivElement> & {variant?: "default" | "destructive" | "warning", icon?: boolean} & React.RefAttributes<HTMLDivElement>>} */
+const Alert = React.forwardRef(({ className, variant, icon = true, children, ...props }, ref) => {
+  const Icon = alertIcons[variant || "default"];
+  return (
+    <div ref={ref} role="alert" className={cn(alertVariants({ variant }), icon && Icon && "pl-11", className)} {...props}>
+      {icon && Icon && <Icon className="size-4 mt-0.5" data-alert-icon aria-hidden="true" focusable="false" />}
+      {children}
+    </div>
+  );
+});
 Alert.displayName = "Alert";
 
 const AlertTitle = React.forwardRef(({ className, ...props }, ref) => (

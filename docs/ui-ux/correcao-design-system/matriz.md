@@ -1,0 +1,38 @@
+# Correção do design system · matriz de achados
+
+Base: crítica de 22/12/2026 sobre `bf49f7e` (24/40; 5 P1, 13 P2, 3 P3; não há F20). Lote 0 e lote 1 executados em 22/12/2026 na branch `fix/mrc-ui-lote-0-1`, a partir de `dc189ea`. Sessão única: crítica, correção e validação feitas no mesmo contexto. A revisão do diff foi feita por um agente separado (`mrc-revisor`), que reprovou a primeira versão do F1 e apontou ressalvas no F4 e no F21 (R1 a R6, abaixo); as correções voltaram para nova revisão.
+
+Estados: **corrigido e validado**, **já atendido na base**, **parcial**, **não reproduzido**, **bloqueado**, **decisão de produto**, **a verificar**.
+
+## Lote 0 e lote 1
+
+| ID | P | Estado | Arquivo e causa | Teste anterior (falha) | Alteração | Prova posterior |
+| --- | --- | --- | --- | --- | --- | --- |
+| F2 | P1 | corrigido e validado | `.storybook/preview.jsx`: o decorator só gravava `data-theme`; os tokens vêm do `ThemeProvider` (`style.setProperty`). O catálogo também carregava 4 dos 14 CSS do ERP. | `storybook-preview.test.jsx`: `--arcd-surface-page` vazio em vez de `#e9edf1`. Navegador: fundo `#f3f0e9` e primário azul-marinho em todos os temas. | Decorator usa `ThemeProvider` com `themeOverride` e o novo `densityOverride` (não grava preferência); mesma lista e ordem de CSS do `src/index.js`; quadro `.arcd-main` com área de trabalho, fundo e fonte por token. | Teste verde. Troca Preciso → Noite → Vidro → Preciso no mesmo iframe: `#e9edf1`, `#070d18`, `#eef2f4`, `#e9edf1`; primário `rgb(13,27,46)`, `rgb(226,197,143)`, `rgb(33,79,100)`; Inter carregada; nada em `localStorage`. |
+| F1 | P1 | corrigido e validado | `button-contract.css`: `overflow-wrap:anywhere` reduz o tamanho mínimo calculado do rótulo a uma letra; em tabelas e layouts automáticos o botão encolhia e partia as palavras. | `tests/visual/mrc-lote-1.spec.js`: "Conferir" em 4 linhas, nas três APIs. | `overflow-wrap:break-word` (não reduz o mínimo calculado) e `text-wrap:balance`; `min-width:0` mantido. Rótulo só de texto vai em `span.mrc-button__label` (`min-width:0`), que encolhe e quebra a palavra só como último recurso; rótulo com ícone continua sem o span. Revisão: 1ª versão (`min-width:min-content`) reprovada por estouro (R6); 2ª deixava o texto vazar da caixa em espaço menor que a palavra; `hyphens:auto` descartado (reduz o mínimo às sílabas). | Spec verde: layout automático sem palavra partida; grade `minmax(0,1fr)` e linha flexível de 240 px e caixa de 60 px com "Desconsiderar" e "Rematerialização" sem estouro, sem sobreposição e com o texto dentro do botão (o teste reprova sem a regra do span). Catálogo: 0 palavras partidas em 150 combinações. Limite: rótulo com ícone em espaço menor que a palavra ainda pode vazar (comportamento anterior). |
+| F4 | P1 | corrigido e validado (onde só há `loading`) | `components/ui/button.jsx`: `loading` aplicava `disabled` (perde foco) e o CSS esmaecia igual ao desabilitado. No Noite, `noite.css:82` pintava como indisponível todo `Btn` primário com `aria-disabled` (R1). | Spec: opacidade 0,56; com a marcação real do `Btn` no Noite, sem o gradiente dourado. `storybook-button-busy.mjs` com o código antigo: foco perdido nas 4 combinações. Testes unitários: 3 falhas com o código antigo. | Ocupado usa `aria-disabled` + `aria-busy`, sem `disabled`; cor do papel e `cursor:progress`; handlers cancelam clique, teclado, envio implícito e Slot. `noite.css:82` e `global-styles.js` (hover, active, afundar ao clique) excluem `[aria-busy=true]`. Mocks do `Btn` em 3 testes atualizados ao contrato real (R5). | Spec verde nos dois temas com o `Btn` legado em `.arcd-main`. `node tests/visual/storybook-button-busy.mjs <storybook>`: com o foco em "Salvar", Enter envia e o botão passa a ocupado sem perder o foco; Enter, espaço, Enter no campo, clique e clique duplo não geram envio extra; ao concluir, novo envio (Preciso e Noite, 1440 e 390). Limite (R4): consumidores que passam `disabled={salvando}` junto com `loading` (ex.: `ConciliacaoView.jsx:1651`, `EquipamentosView.jsx:1422`) continuam com `disabled` nativo e perdem o foco; migração fica no lote 2. |
+| F6 | P1 | corrigido e validado | `tokens/density.css`: regra da densidade compacta reduzia o select do celular a `--arcd-type-mobile-compact-select` (13 px). | Spec: select com 13 px. Catálogo: 13 px. | Regra e token removidos; select usa `--arcd-type-control-touch` (16 px). A busca da tabela também passa a 16 px no celular. | Spec verde; catálogo: menor fonte de campo no celular 16 px. Zoom do navegador preservado (nenhum `maximum-scale`). Safari real não testado (emulação Chromium). |
+| F5 | P2 | corrigido e validado | `FeedbackState.jsx`: erro e vazio com a mesma caixa; no app só a borda mudava (`module-standard.css`). | `feedback-states.test.jsx`: sem classe de erro nem ícone. Spec: mesmo fundo. | Erro com fundo e borda do tom de perigo, título e ícone `CircleAlert` em perigo; vazio com ícone `Inbox`; `data-state`. `role="alert"` mantido; "Tentar novamente" continua por conta do consumidor. | Testes verdes; spec verde; capturas em Preciso, Noite e Vidro. |
+| F21 | P3 | corrigido e validado | `components/ui/alert.jsx`: sem ícone. | `feedback-states.test.jsx`: sem ícone. | Ícone por tom (`Info`, `TriangleAlert`, `CircleAlert`), oculto do leitor de tela; recuo no próprio alerta (`pl-11`), sem embrulhar filhos; `icon={false}` dispensa. | Testes verdes; capturas nos dois temas sem sobreposição. Revisão conferiu 118 usos em 73 arquivos: nenhum passa ícone próprio, consulta `firstChild` ou depende de `:first-child`. `.mrc-access__notice` só perde o padding para o `pl-11` pela ordem no build (frágil, sem `@layer`; ver F10). |
+| F7 | P2 | parcial → corrigido e validado | Busca da `DataTable` com 36 px e ordenação com 20 px no celular. Abas: **já atendido na base** dentro de `.arcd-main` (regra comum dos submenus dá 44 px); só o Storybook mostrava 32 px. | Spec: 36 px, 20 px. | `data/styles.css`: busca e ordenação com 44 px abaixo de 768 px. Catálogo passa a usar `.arcd-main`. | Spec verde; catálogo: 0 alvos abaixo de 44 px no celular (antes: 8). |
+
+## Demais achados (lotes 2 a 4)
+
+F3, F14, F15, F16, F22 (lote 2); F8, F9, F11, F12, F13 (lote 3); F10, F17, F18, F19 (lote 4): **a verificar**. F2 mudou a base de comparação: o catálogo agora mostra o ERP, então as capturas antigas do Storybook não servem de referência.
+
+## Ajuda e manual
+
+Revisados: nenhuma mudança altera fluxo, rótulo, botão, filtro, regra ou permissão descritos em `src/features/help/help-content.js`. O manual não precisou ser regenerado (`manual:check` verde).
+
+## Validação executada
+
+- `npm run lint` (inclui `design:check` e `manual:check`) e `npm run validate:local`.
+- Testes direcionados: `src/design-system`, `src/components`.
+- `tests/visual/mrc-lote-1.spec.js` com o build local, Chromium do sistema: 20 aprovados, 4 pulados (regras de toque não se aplicam ao desktop).
+- `node tests/visual/storybook-button-busy.mjs <pasta do storybook> [chrome]`: aprovado nas 4 combinações; reprovado com o `button.jsx` da `main` (foco perdido).
+- Storybook compilado: 25 histórias × Preciso, Noite e Vidro × 1440 e 390 px = 150 combinações com axe, palavras partidas, rolagem horizontal, fonte de campo e alvo de toque.
+- Não executado: Safari/iOS real, zoom de 200 %, telas autenticadas do ERP (F1 e F4 medidos com a marcação real dos componentes sobre o CSS do build, não nas telas), temas Cristal, Operacional, Claro e Plataforma no navegador, nota do Impeccable por tela.
+
+## Retomada
+
+Próximo: lote 2 (F3 unificação do botão, a partir do inventário de `components/ui/button.jsx`, `primitives/Button.jsx`, `legacy/ui.jsx` `Btn` e `.arcd-button` em `primitives/styles.css`).

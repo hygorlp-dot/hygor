@@ -23,7 +23,8 @@ vi.mock("../../legacy/ui.jsx", async () => {
   const calculations = await import("../../domains/conciliacao/calculations.js");
   return {
     Badge: ({ children }) => <span>{children}</span>,
-    Btn: ({ children, onClick, disabled, loading }) => <button type="button" onClick={onClick} disabled={disabled || loading}>{children}</button>,
+    // Como o Btn real: ocupado (loading) é aria-disabled + aria-busy e bloqueia o clique; disabled é nativo.
+    Btn: ({ children, onClick, disabled, loading }) => <button type="button" onClick={loading ? undefined : onClick} disabled={disabled} aria-disabled={loading ? true : undefined} aria-busy={loading ? true : undefined}>{children}</button>,
     C: new Proxy({}, { get: () => "#336699" }), Ic: () => null,
     Inp: ({ label, value, onChange, type = "text", disabled, placeholder }) => <label>{label}<input type={type} value={value} disabled={disabled} placeholder={placeholder} onChange={event => onChange?.(event.target.value)}/></label>,
     Sel: ({ label, value, onChange, options, description }) => <label>{label}<select value={value} onChange={event => onChange(event.target.value)}>{options.map(option => <option key={option.v} value={option.v}>{option.l}</option>)}</select>{description && <span>{description}</span>}</label>,

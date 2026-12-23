@@ -11,7 +11,7 @@ it('as três APIs compartilham papéis e mantêm a intenção das variantes anti
 });
 it('carregamento bloqueia reenvio, preserva rótulo acessível e não submete pelo adaptador',()=>{
  const el=document.createElement('div');document.body.append(el);const root=createRoot(el);let calls=0,submits=0;
- try{act(()=>root.render(<form onSubmit={e=>{e.preventDefault();submits++;}}><Btn ariaLabel="Confirmar pagamento" loading="Salvando…" onClick={()=>calls++}>Confirmar</Btn><DesignButton onClick={()=>calls++}>Consultar</DesignButton><UiButton type="submit">Enviar</UiButton></form>));const buttons=el.querySelectorAll('button');expect(buttons[0].disabled).toBe(true);expect(buttons[0].getAttribute('aria-busy')).toBe('true');expect(buttons[0].getAttribute('aria-label')).toBe('Confirmar pagamento');act(()=>{buttons[0].click();buttons[1].click();});expect(calls).toBe(1);expect(submits).toBe(0);act(()=>buttons[2].click());expect(submits).toBe(1);}finally{act(()=>root.unmount());el.remove();}
+ try{act(()=>root.render(<form onSubmit={e=>{e.preventDefault();submits++;}}><Btn ariaLabel="Confirmar pagamento" loading="Salvando…" onClick={()=>calls++}>Confirmar</Btn><DesignButton onClick={()=>calls++}>Consultar</DesignButton><UiButton type="submit">Enviar</UiButton></form>));const buttons=el.querySelectorAll('button');expect(buttons[0].disabled).toBe(false);expect(buttons[0].getAttribute('aria-disabled')).toBe('true');expect(buttons[0].getAttribute('aria-busy')).toBe('true');expect(buttons[0].getAttribute('aria-label')).toBe('Confirmar pagamento');act(()=>{buttons[0].click();buttons[1].click();});expect(calls).toBe(1);expect(submits).toBe(0);act(()=>buttons[2].click());expect(submits).toBe(1);}finally{act(()=>root.unmount());el.remove();}
 });
 it('asChild desabilitado bloqueia também o handler do filho e mantém a referência',()=>{
  const el=document.createElement('div');document.body.append(el);const root=createRoot(el);const ref=React.createRef();let calls=0;
@@ -24,4 +24,29 @@ it('cabeçalho legado pode ser seção sem repetir o título principal',()=>{
 it('campos legados mantêm valor, referência, limites, opção bloqueada e erro associado',()=>{
  const el=document.createElement('div');document.body.append(el);const root=createRoot(el),ref=React.createRef();
  try{act(()=>root.render(<><Inp label="Valor pago" type="number" value="100" min="1" max="500" inputRef={ref} onChange={()=>{}} error="Confira o valor"/><Sel label="Origem" value="empresa" onChange={()=>{}} options={[{v:'empresa',l:'Empresa'},{v:'obra',l:'Caixa da obra',disabled:true}]}/></>));expect(ref.current.value).toBe('100');expect(ref.current.min).toBe('1');expect(ref.current.max).toBe('500');expect(ref.current.labels[0].textContent).toBe('Valor pago');const error=el.querySelector('[role=alert]');expect(ref.current.getAttribute('aria-describedby')).toContain(error.id);expect(el.querySelector('select').value).toBe('empresa');expect(el.querySelector('option[value=obra]').disabled).toBe(true);}finally{act(()=>root.unmount());el.remove();}
+});
+
+it('F4 · carregando mantém o foco no botão e não aceita nova ação nem envio do formulário',()=>{
+ const el=document.createElement('div');document.body.append(el);const root=createRoot(el);let clicks=0,submits=0;
+ const render=loading=>act(()=>root.render(<form onSubmit={e=>{e.preventDefault();submits++;}}><UiButton type="submit" loading={loading} loadingLabel="Salvando…" onClick={()=>clicks++}>Salvar</UiButton></form>));
+ try{
+  render(false);const button=el.querySelector('button');button.focus();expect(document.activeElement).toBe(button);
+  render(true);
+  // jsdom não tira o foco de um botão que vira disabled; o que garante o foco no
+  // navegador é o botão ocupado não receber disabled (prova em tests/visual/storybook-button-busy.mjs).
+  expect(button.disabled).toBe(false);
+  expect(document.activeElement).toBe(button);
+  expect(button.textContent).toContain('Salvando…');
+  act(()=>{button.click();button.click();});
+  expect(clicks).toBe(0);expect(submits).toBe(0);
+  render(false);act(()=>button.click());
+  expect(clicks).toBe(1);expect(submits).toBe(1);
+ }finally{act(()=>root.unmount());el.remove();}
+});
+it('F4 · ocupado e indisponível são estados distintos',()=>{
+ const el=document.createElement('div');const root=createRoot(el);
+ try{act(()=>root.render(<><UiButton loading>Salvar</UiButton><UiButton disabled>Salvar</UiButton></>));const [busy,off]=el.querySelectorAll('button');
+  expect([busy.disabled,busy.getAttribute('aria-busy'),busy.getAttribute('aria-disabled')]).toEqual([false,'true','true']);
+  expect([off.disabled,off.getAttribute('aria-busy')]).toEqual([true,null]);
+ }finally{act(()=>root.unmount());}
 });

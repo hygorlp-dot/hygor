@@ -14,7 +14,8 @@ vi.mock("../../../legacy/ui.jsx", async () => ({
   C: { green: "#2e6652", orange: "#855a24", red: "#a63b3b", muted: "#536171", blue: "#355874" },
   Ic: () => <svg aria-hidden="true" />,
   Badge: ({ children }) => <span>{children}</span>,
-  Btn: ({ children, onClick, disabled, loading, ariaLabel, type = "button" }) => <button type={type} aria-label={ariaLabel} disabled={disabled || Boolean(loading)} onClick={onClick}>{loading || children}</button>,
+  // Como o Btn real: ocupado (loading) é aria-disabled + aria-busy e bloqueia o clique; disabled é nativo.
+  Btn: ({ children, onClick, disabled, loading, ariaLabel, type = "button" }) => <button type={type} aria-label={ariaLabel} disabled={disabled} aria-disabled={loading ? true : undefined} aria-busy={loading ? true : undefined} onClick={event => { if (loading) { event.preventDefault(); return; } onClick?.(event); }}>{loading || children}</button>,
   Inp: ({ label, value, onChange, type = "text", disabled, placeholder }) => <label><span>{label}</span><input type={type} value={value || ""} onChange={event => onChange(event.target.value)} disabled={disabled} placeholder={placeholder} /></label>,
   Sel: ({ label, value, onChange, options, disabled }) => <label><span>{label}</span><select value={value || ""} onChange={event => onChange(event.target.value)} disabled={disabled}>{options.map(option => <option key={option.v} value={option.v}>{option.l}</option>)}</select></label>,
   Modal: ({ title, children, onClose }) => <div role="dialog" aria-label={title}><button type="button" onClick={onClose}>Fechar</button>{children}</div>,

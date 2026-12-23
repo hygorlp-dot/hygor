@@ -10,7 +10,8 @@ vi.mock("../../../api.js", () => ({ chamarPontoEletronico: vi.fn() }));
 vi.mock("../../../legacy/ui.jsx", () => ({
   C: { blue: "#355874", muted: "#536171", line: "#d3dce3" },
   Ic: () => <svg aria-hidden="true" />,
-  Btn: ({ children, onClick, disabled, loading, type = "button" }) => <button type={type} onClick={onClick} disabled={disabled || Boolean(loading)}>{loading || children}</button>,
+  // Como o Btn real: ocupado (loading) é aria-disabled + aria-busy e bloqueia o clique; disabled é nativo.
+  Btn: ({ children, onClick, disabled, loading, type = "button" }) => <button type={type} onClick={event => { if (loading) { event.preventDefault(); return; } onClick?.(event); }} disabled={disabled} aria-disabled={loading ? true : undefined} aria-busy={loading ? true : undefined}>{loading || children}</button>,
 }));
 vi.mock("recharts", () => ({
   ResponsiveContainer: ({ children }) => <div>{children}</div>,

@@ -5,10 +5,12 @@ import { DEFAULT_DENSITY, normalizeDensity, normalizeTheme } from "./themeValida
 
 const ThemeContext = createContext(null);
 
-export function ThemeProvider({ children, themeOverride }) {
+export function ThemeProvider({ children, themeOverride, densityOverride }) {
   const [preference, setThemeState] = useState(() => normalizeTheme(readThemePreference(THEME_STORAGE_KEYS.theme) || DEFAULT_THEME));
   const theme=normalizeTheme(themeOverride||preference);
-  const [density, setDensityState] = useState(() => normalizeDensity(readThemePreference(THEME_STORAGE_KEYS.density) || DEFAULT_DENSITY));
+  const [densityPreference, setDensityState] = useState(() => normalizeDensity(readThemePreference(THEME_STORAGE_KEYS.density) || DEFAULT_DENSITY));
+  // Densidade controlada (ex.: barra do Storybook) não vira preferência pessoal.
+  const density=normalizeDensity(densityOverride||densityPreference);
   const setTheme = value => setThemeState(normalizeTheme(value));
   const setDensity = value => setDensityState(normalizeDensity(value));
 
@@ -21,8 +23,8 @@ export function ThemeProvider({ children, themeOverride }) {
   }, [theme,themeOverride]);
   useEffect(() => {
     document.documentElement.dataset.density = density;
-    writeThemePreference(THEME_STORAGE_KEYS.density, density);
-  }, [density]);
+    if(!densityOverride)writeThemePreference(THEME_STORAGE_KEYS.density, density);
+  }, [density,densityOverride]);
 
   const value = useMemo(() => ({ theme, density, setTheme, setDensity }), [theme, density]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
