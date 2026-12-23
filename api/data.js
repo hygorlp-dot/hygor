@@ -2070,16 +2070,17 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
       const {accountId,start,end}=req.body;
       const result=await prepareInterStatement({company:currentCompany(),user:usuario,data:atual,accountId,start,end,
         overlapProof:readOnlyReview?interOverlapProof:undefined});
-      if(result.status!==200)return res.status(result.status).json(result.body);
       const access=interStatementAccess(usuario,atual);
+      if(!access)return res.status(result.status).json(result.body);
       if(!readOnlyReview){
         try{
-          await comSql(sql=>recordInterStatementRead(sql,{companyId:currentCompany(),user:usuario,access,accountId,start,end,summary:result.body}));
+          await comSql(sql=>recordInterStatementRead(sql,{companyId:currentCompany(),user:usuario,access,accountId,start,end,status:result.status,summary:result.body}));
         }catch(error){
           console.error("[inter] registro da consulta ao extrato:",String(error?.code||error?.name||"erro"));
           if(access!=="role")return res.status(503).json({error:"Não foi possível registrar a consulta ao extrato. Tente novamente."});
         }
       }else if(access!=="role")return res.status(403).json({error:"A revisão local do extrato exige perfil financeiro ou administrador."});
+      if(result.status!==200)return res.status(result.status).json(result.body);
       if(!importing)return res.status(200).json({...result.body,readOnly:readOnlyReview});
       if(!result.command||!result.body.imported)return res.status(200).json({ok:true,idempotent:true,summary:result.body});
       if(result.body.fingerprint!==req.body.fingerprint){

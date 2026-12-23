@@ -16,15 +16,15 @@ export const interStatementAccess=(user,data)=>{
 
 // Consultar o banco não altera o ERP, por isso o acesso é registrado à parte.
 // Guarda quem, conta, período e quantidades; nunca descrição, nome ou valor.
-export const recordInterStatementRead=(sql,{companyId,user,access,accountId,start,end,summary={}})=>sql`
+export const recordInterStatementRead=(sql,{companyId,user,access,accountId,start,end,status=200,summary={}})=>sql`
   insert into audit_events(
     company_id,aggregate_type,aggregate_id,action,actor_id,actor_name,
     correlation_id,before_snapshot,after_snapshot,source
   ) values (
-    ${companyId},'bank_account',${String(accountId)},${INTER_STATEMENT_READ_AUDIT},
+    ${companyId},'bank_account',${String(accountId||'')},${INTER_STATEMENT_READ_AUDIT},
     ${String(user.id)},${String(user.nome||user.email||'Sistema')},
     ${crypto.randomUUID()},${sql.json({})}::jsonb,
-    ${sql.json({access,start,end,checked:Number(summary.checked||0),duplicates:Number(summary.duplicates||0),imported:Number(summary.imported||0)})}::jsonb,
+    ${sql.json({access,start:String(start||''),end:String(end||''),status,checked:Number(summary.checked||0),duplicates:Number(summary.duplicates||0),imported:Number(summary.imported||0)})}::jsonb,
     'api/data'
   )
 `;

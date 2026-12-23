@@ -8,13 +8,13 @@ import { OPERATIONAL_COMMAND } from "../src/domains/sync/operational-commands.js
 import { projectDataForUser } from "./data-projection.js";
 import { INTER_STATEMENT_READ_AUDIT } from "./inter-statement-access.js";
 
-const state = vi.hoisted(() => ({ supabase: null, connection: null, user: null, auditFails: false }));
+const state = vi.hoisted(() => ({ supabase: null, connection: null, user: null, auditFails: false, bankStatus: 200 }));
 vi.mock("./pg-conexao.js", () => ({ comSql: async callback => {
   if (state.auditFails) throw new Error("banco indisponível");
   return callback(state.connection);
 } }));
 vi.mock("./inter-bank-statement.js", () => ({ prepareInterStatement: async () => ({
-  status: 200, body: { checked: 3, duplicates: 1, imported: 2, fingerprint: "fp" }, command: null,
+  status: state.bankStatus, body: state.bankStatus !== 200 ? { error: "Confira o extrato." } : { checked: 3, duplicates: 1, imported: 2, fingerprint: "fp" }, command: null,
 }) }));
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => new Proxy({}, {
@@ -66,7 +66,7 @@ describe("consulta ao extrato do Inter (ADM-02)", () => {
       [company, JSON.stringify(encodeAppData({ usuarios: [granted, finance], obras: [], contasBancarias: accounts, config: {} }))]);
     ({ default: handler } = await import("../api/data.js"));
   }, 60000);
-  beforeEach(() => { state.auditFails = false; });
+  beforeEach(() => { state.auditFails = false; state.bankStatus = 200; });
   afterAll(async () => { await pg?.close(); vi.unstubAllEnvs(); });
 
   it.each([["ação liberada", granted, "grant"], ["perfil financeiro", finance, "role"]])("registra quem leu por %s", async (_label, user, access) => {
@@ -75,6 +75,12 @@ describe("consulta ao extrato do Inter (ADM-02)", () => {
     expect(rest).toEqual([]);
     expect(row).toMatchObject({ company_id: company, aggregate_type: "bank_account", aggregate_id: "inter", actor_id: user.id,
       after_snapshot: { access, start: "2026-11-01", end: "2026-11-02", checked: 3, duplicates: 1, imported: 2 } });
+  });
+
+  it("registra também a consulta que terminou em erro", async () => {
+    state.bankStatus = 409;
+    expect((await preview(granted)).status).toBe(409);
+    expect((await audits(granted.id)).at(-1).after_snapshot).toMatchObject({ status: 409, checked: 0 });
   });
 
   it("sem registro não responde a quem lê por ação liberada; o financeiro continua atendido", async () => {
