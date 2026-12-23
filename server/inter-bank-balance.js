@@ -2,6 +2,8 @@ import {readFile} from 'node:fs/promises';
 import {request} from 'node:https';
 import {podeAcessarAba} from '../src/domains/administracao/abas-acesso.js';
 import {canUseCompanyAccounting} from '../src/domains/financeiro/accounting-indicators.js';
+import {OPERATIONAL_COMMAND} from '../src/domains/sync/operational-commands.js';
+import {hasGrantedOperationalCommand} from './command-role-policy.js';
 import {accountMoneyCents} from '../src/domains/financeiro/account-cash.js';
 import {dreBankPeriod} from '../src/domains/financeiro/dre-bank-position.js';
 import {unzipSync} from 'fflate';
@@ -127,7 +129,19 @@ export function createInterBankReader({env=process.env,transport=requestJson,rea
     return {status:200,body:{position:position?{...position,accountId}:null,...(!position&&{unavailable:true})}};
   };
   const statement=async ({company,user,data,accountId,start,end})=>{
-    if(!canUseCompanyAccounting(user)||!podeAcessarAba(user,'conc')){
+    const freshProfile=user?.id&&Array.isArray(data?.usuarios)
+      ?data.usuarios.find(item=>item.id===user.id)
+      :null;
+    const hasGrantedInterRead=Boolean(
+      user?.active!==false&&
+      freshProfile&&
+      freshProfile.active!==false&&
+      !user?.obraId&&
+      !freshProfile.obraId&&
+      podeAcessarAba(freshProfile,'conc')&&
+      hasGrantedOperationalCommand(OPERATIONAL_COMMAND.BANK_TRANSACTIONS_IMPORTED,freshProfile),
+    );
+    if(!(canUseCompanyAccounting(user)&&podeAcessarAba(user,'conc'))&&!hasGrantedInterRead){
       return {status:403,body:{error:'Este perfil não tem acesso ao extrato do Inter.'}};
     }
     const date=value=>{
