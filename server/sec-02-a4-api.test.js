@@ -7,12 +7,12 @@ import { decodeAppData, encodeAppData } from "./data-codec.js";
 import { GRANTED_COMMANDS_AUDIT } from "../src/domains/administracao/granted-commands.js";
 import { OPERATIONAL_COMMAND } from "../src/domains/sync/operational-commands.js";
 
-const state = vi.hoisted(() => ({ supabase: null, connection: null, authId: "auth-admin", authEmail: "admin@teste.invalid" }));
+const state = vi.hoisted(() => ({ admin: null, supabase: null, connection: null, authId: "auth-admin", authEmail: "admin@teste.invalid" }));
 vi.mock("./pg-conexao.js", () => ({ comSql: callback => callback(state.connection) }));
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => new Proxy({}, {
     get: (_, key) => key === "auth"
-      ? { getUser: async () => ({ data: { user: { id: state.authId, email: state.authEmail } }, error: null }) }
+      ? { getUser: async () => ({ data: { user: { id: state.authId, email: state.authEmail } }, error: null }), admin: state.admin }
       : state.supabase[key],
   }),
 }));
@@ -168,6 +168,37 @@ describe("SEC-02 A4 — revogação automática de grantedCommands em save-secti
       expect((await storedUsers()).some(user => user.pin)).toBe(false);
       expect(await call("auth-pin-set", own.id)).toBe(200);
       expect((await storedUsers()).filter(user => user.pin).map(user => user.id)).toEqual([own.id]);
+    } finally {
+      Object.assign(state, { authId: adminUser.authUserId, authEmail: adminUser.email });
+    }
+  });
+
+  it("ativação de conta não toma a conta de outro operador nem de fora da empresa", async () => {
+    const scoped = { id: "u-adm-a", nome: "Admin A", authUserId: "auth-adm-a", email: "a@teste.invalid", role: "admin", obraId: "obra-a", active: true };
+    const own = { id: "u-own", nome: "Da obra", email: "own@teste.invalid", role: "engenheiro", obraId: "obra-a", active: true };
+    const hijack = { ...own, id: "u-hijack", email: "hijack@teste.invalid", authUserId: adminUser.authUserId };
+    await pg.query(
+      "insert into company_app_data(company_id,key,value,updated_at) values ($1,$2,$3::jsonb,$4)",
+      [company, key, JSON.stringify(encodeAppData({ usuarios: [adminUser, scoped, own, hijack], obras: [{ id: "obra-a" }], config: {} })), "2026-12-22T12:00:00Z"],
+    );
+    const updated = [];
+    state.admin = {
+      updateUserById: async id => { updated.push(id); return { error: null }; },
+      listUsers: async () => ({ data: { users: [{ id: "auth-portal", email: own.email, user_metadata: {} }] }, error: null }),
+    };
+    const provision = async targetUserId => {
+      let status = 200;
+      const res = { setHeader() {}, status(code) { status = code; return res; }, json(value) { return value; } };
+      await handler({ method: "POST", headers: { "x-forwarded-for": "127.0.0.1" }, query: {},
+        body: { action: "auth-provision", accessToken: "fixture-token", targetUserId, password: "senha-de-teste" } }, res);
+      return status;
+    };
+    expect(await provision(hijack.id)).toBe(409);
+    Object.assign(state, { authId: scoped.authUserId, authEmail: scoped.email });
+    try {
+      expect(await provision(hijack.id)).toBe(409);
+      expect(await provision(own.id)).toBe(403);
+      expect(updated).toEqual([]);
     } finally {
       Object.assign(state, { authId: adminUser.authUserId, authEmail: adminUser.email });
     }

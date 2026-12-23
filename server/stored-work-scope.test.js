@@ -11,10 +11,12 @@ const data = {
   equipamentos: [
     { id: "eq-a", nome: "Betoneira", ativo: true, obraAtualId: "obra-a", quantidadeTotal: 1 },
     { id: "eq-b", nome: "Andaime", ativo: true, obraAtualId: "obra-b", quantidadeTotal: 5 },
+    { id: "eq-c", nome: "Serra", ativo: true, obraAtualId: "obra-b", quantidadeTotal: 1 },
     { id: "eq-livre", nome: "Serra", ativo: true, obraAtualId: "", quantidadeTotal: 1 },
   ],
   locacoesEquip: [{ id: "loc-a", equipamentoId: "eq-a", obraId: "obra-a" }, { id: "loc-b", equipamentoId: "eq-b", obraId: "obra-b" }],
-  manutencoesEquip: [{ id: "man-a", equipamentoId: "eq-a", obraId: "obra-a" }, { id: "man-b", equipamentoId: "eq-b", obraId: "obra-b" }],
+  manutencoesEquip: [{ id: "man-a", equipamentoId: "eq-a", obraId: "obra-a" }, { id: "man-b", equipamentoId: "eq-b", obraId: "obra-b" }, { id: "man-mudou", equipamentoId: "eq-b", obraId: "obra-a" }],
+  rdos: [{ id: "rdo-b", obraId: "obra-b" }],
   equipmentUnavailability: [{ id: "ind-b", equipmentId: "eq-b", workId: "obra-b" }, { id: "ind-geral", equipmentId: "eq-livre", workId: "" }],
   rentalChargeItems: [{ id: "cob-b", rentalId: "loc-b", workId: "obra-b" }],
   employees: [{ id: "func-a", obra: "obra-a" }, { id: "func-b", obra: "obra-b" }, { id: "func-adm", obra: "" }],
@@ -34,6 +36,12 @@ describe("obra gravada prevalece sobre a obra enviada", () => {
     ["reserva nova para a própria obra", C.EQUIPMENT_RESERVATION_SAVED, { unavailability: { id: "nova", equipmentId: "eq-livre", workId: "obra-a" } }, true],
     ["cobrança gravada em outra obra", C.EQUIPMENT_RENTAL_CHARGE_ITEM_SAVED, { chargeItem: { id: "cob-b", rentalId: "loc-a" } }, false],
     ["cobrança nova da própria obra", C.EQUIPMENT_RENTAL_CHARGE_ITEM_SAVED, { chargeItem: { id: "nova", rentalId: "loc-a" } }, true],
+    ["manutenção antiga da obra, equipamento já em outra", C.EQUIPMENT_MAINTENANCE_SAVED, { maintenance: { id: "man-mudou", equipamentoId: "eq-b", obraId: "obra-a" } }, true],
+    ["locação de equipamento único que está em outra obra", C.EQUIPMENT_RENTAL_SAVED, { rental: { id: "nova", equipamentoId: "eq-c", obraId: "obra-a" } }, false],
+    ["locação de equipamento livre", C.EQUIPMENT_RENTAL_SAVED, { rental: { id: "nova", equipamentoId: "eq-livre", obraId: "obra-a" } }, true],
+    ["edição da locação da própria obra", C.EQUIPMENT_RENTAL_SAVED, { rental: { id: "loc-a", equipamentoId: "eq-a", obraId: "obra-a" } }, true],
+    ["diário de outra obra", C.FIELD_REPORT_CHANGED, { report: { id: "rdo-b", obraId: "obra-a" } }, false],
+    ["diário novo da própria obra", C.FIELD_REPORT_CHANGED, { report: { id: "novo", obraId: "obra-a" } }, true],
     ["transferência a partir de outra obra", C.EQUIPMENT_TRANSFERRED, { transfer: { equipamentoId: "eq-b", paraObraId: "obra-a" } }, false],
     ["transferência a partir do depósito", C.EQUIPMENT_TRANSFERRED, { transfer: { equipamentoId: "eq-livre", paraObraId: "obra-a" } }, true],
   ])("%s", (_label, type, payload, expected) => {
@@ -74,6 +82,29 @@ describe("salvamento por seção confere o registro gravado", () => {
     expect(check(section, [mine, other], [mine, { ...other, obraId: "obra-a" }], { ...eng, obraId: "" })).toBe("");
   });
 
+  it.each([
+    ["employees", rh, { id: "n", obraId: "obra-a", obra: "obra-b" }],
+    ["titulosFolha", { ...eng, role: "financeiro" }, { id: "n", obraId: "obra-a", rateiosPorObra: [{ obraId: "obra-b", valor: 1 }] }],
+    ["transacoes", { ...eng, role: "financeiro" }, { id: "n", obraId: "obra-a", rateios: [{ obraId: "obra-b" }] }],
+    ["equipamentos", eng, { id: "n", obraId: "obra-a", obraAtualId: "obra-b" }],
+  ])("%s não aceita registro que aponta para outra obra", (section, user, record) => {
+    expect(check(section, [], [record], user)).toMatch(/outra obra/);
+  });
+
+  it("lista de membros: recusa id repetido e troca do vínculo de acesso", () => {
+    const chief = { id: "chefe", role: "admin", obraId: "", active: true, authUserId: "auth-chefe" };
+    const scoped = { id: "adm-a", role: "admin", obraId: "obra-a", active: true, authUserId: "auth-a" };
+    const own = { id: "eng-a", role: "engenheiro", obraId: "obra-a", active: true };
+    const users = [chief, scoped, own];
+    for (const user of [scoped, chief]) {
+      expect(check("usuarios", users, [chief, { ...scoped, obraId: "" }, scoped, own], user)).toMatch(/repetida/);
+      expect(check("usuarios", users, [{ ...chief, pin: "x" }, chief, scoped, own], user)).toMatch(/repetida/);
+      expect(check("usuarios", users, [chief, scoped, { ...own, authUserId: "auth-chefe" }], user)).toMatch(/conta de acesso/);
+      expect(check("usuarios", users, [chief, scoped, own, { ...own, id: "novo", authUserId: "auth-chefe" }], user)).toMatch(/conta de acesso/);
+      expect(check("usuarios", users, [chief, scoped, { ...own, nome: "Outro" }], user)).toBe("");
+    }
+  });
+
   it("funcionário de outra obra não muda de lotação pelo salvamento geral", () => {
     const a = { id: "a", obra: "obra-a" }, b = { id: "b", obra: "obra-b" };
     expect(check("employees", [a, b], [{ ...a, name: "X" }, b], rh)).toBe("");
@@ -85,7 +116,11 @@ describe("registro excluído não volta a valer", () => {
   const now = "2026-12-23T12:00:00Z";
   const run = (source, type, payload, expectedVersion) => applyOperationalCommand(source, {
     type, payload, expectedVersion, idempotencyKey: `excluido-${type}`, actorId: "u", actorRole: "admin" }, now);
-  it.each([{ status: "cancelada" }, { status: "ativa", lifecycleState: "cancelled" }])("locação %o", state => {
+  it("locação reativada no passado ainda pode receber o término", () => {
+    const rental = { id: "loc-x", equipamentoId: "eq-a", obraId: "obra-a", inicio: "2026-12-01", quantidade: 1, version: 2, status: "ativa", lifecycleState: "cancelled" };
+    expect(run({ ...data, locacoesEquip: [rental] }, C.EQUIPMENT_RENTAL_SAVED, { rental: { ...rental, fim: "2026-12-10" } }, 2)).toMatchObject({ ok: true });
+  });
+  it.each([{ status: "cancelada" }])("locação %o", state => {
     const rental = { id: "loc-x", equipamentoId: "eq-a", obraId: "obra-a", inicio: "2026-12-01", quantidade: 1, version: 2, ...state };
     const source = { ...data, locacoesEquip: [rental] };
     expect(run(source, C.EQUIPMENT_RENTAL_SAVED, { rental }, 2)).toMatchObject({ ok: false, reason: expect.stringContaining("excluída") });

@@ -1449,6 +1449,8 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
       if(!alvo||!email)return res.status(400).json({error:"Cadastre um e-mail válido para o operador."});
       if(password.length<8)return res.status(400).json({error:"A senha temporária deve ter ao menos 8 caracteres."});
       let authId=alvo.authUserId||"";
+      const donoDaConta=authId&&(atual.usuarios||[]).find(u=>u.id!==alvo.id&&u.authUserId===authId);
+      if(donoDaConta)return res.status(409).json({error:`Esta conta já está vinculada ao operador ${donoDaConta.nome}.`});
       if(authId){
         const {error}=await authDb.auth.admin.updateUserById(authId,{email,password,email_confirm:true,user_metadata:{arcdUserId:alvo.id,nome:alvo.nome}});
         // Conta do Supabase apagada (e talvez recriada com o mesmo e-mail): o
@@ -1468,6 +1470,8 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
         if(existente){
           const vinculo=(atual.usuarios||[]).find(u=>u.id!==alvo.id&&u.authUserId===existente.id);
           if(vinculo)return res.status(409).json({error:`Este e-mail já está vinculado ao operador ${vinculo.nome}.`});
+          // A conta pode ser de outra empresa ou do portal do cliente.
+          if(usuario.obraId&&existente.user_metadata?.arcdUserId!==alvo.id)return res.status(403).json({error:"Este e-mail já tem uma conta. Peça ao administrador de acesso geral para vinculá-la."});
           authId=existente.id;
           const {error}=await authDb.auth.admin.updateUserById(authId,{email,password,email_confirm:true,user_metadata:{...(existente.user_metadata||{}),arcdUserId:alvo.id,nome:alvo.nome}});
           if(error)return res.status(400).json({error:error.message});

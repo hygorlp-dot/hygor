@@ -64,8 +64,8 @@ const sanitizeEmployee = (employee, role = "") => {
 // oculto; descricaoOriginal, importStamp e chave repetem a descrição com CPF.
 const maskDocumentNumbers = value => String(value ?? "")
   .replace(/\d(?:[./-]?\d){10,}/g, "***")
-  .replace(/\d{3}[ .]\d{3}[ .]\d{3}[ .-]\d{2}(?!\d)/g, "***")
-  .replace(/\d{2}[ .]\d{3}[ .]\d{3}[ ./]\d{4}[ .-]\d{2}(?!\d)/g, "***");
+  .replace(/\d{3}[\s.]*\d{3}[\s.]*\d{3}[\s.-]*\d{2}(?!\d)/g, "***")
+  .replace(/\d{2}[\s.]*\d{3}[\s.]*\d{3}[\s./-]*\d{4}[\s.-]*\d{2}(?!\d)/g, "***");
 const pickFields = (item, fields, masked = []) => Object.fromEntries([...fields, ...masked]
   .filter(field => item?.[field] !== undefined)
   .map(field => [field, masked.includes(field) ? maskDocumentNumbers(item[field]) : item[field]]));
