@@ -416,6 +416,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
       if(vigente())setSubindo(false);
     }
   };
+  const estiloSeletorFoto={ height: 100, borderRadius: "var(--arcd-radius-control)", border: "2px dashed var(--arcd-border-default)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: subindo ? "wait" : "pointer", color: "var(--arcd-text-secondary)", background: "var(--arcd-surface-muted)" };
   const escolherFoto = e => {
     const arquivo=e.target.files?.[0];
     e.target.value="";
@@ -824,11 +825,9 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
               </div>
             </div>
           ))}
-          {/* Botao de adicionar */}
-          <FilePicker buttonLabel="Usar câmera" accept="image/*" onChange={escolherFoto} disabled={subindo} inputProps={{"capture":"environment"}} style={{ height: 100, borderRadius: "var(--arcd-radius-control)", border: "2px dashed var(--arcd-border-default)",
-                          display: "flex", flexDirection: "column", alignItems: "center",
-                          justifyContent: "center", cursor: subindo ? "wait" : "pointer",
-                          color: "var(--arcd-text-secondary)", background: "var(--arcd-surface-muted)" }}></FilePicker>
+          {/* Câmera direta e galeria: capture faz o celular abrir só a câmera. */}
+          <FilePicker buttonLabel="Usar câmera" accept="image/*" onChange={escolherFoto} disabled={subindo} inputProps={{"capture":"environment"}} style={estiloSeletorFoto}/>
+          <FilePicker buttonLabel="Escolher da galeria" accept="image/*" onChange={escolherFoto} disabled={subindo} style={estiloSeletorFoto}/>
         </div>
         {subindo&&<p role="status">Enviando e salvando a foto…</p>}
         {falhaFoto&&<div className="rdo-save-state" data-state="error">
