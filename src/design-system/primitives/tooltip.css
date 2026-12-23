@@ -1,0 +1,7 @@
+/* Dica (Tooltip): fechada, só descrição acessível; aberta, caixa curta centrada
+   no gatilho, presa à largura da tela pelo clamp (metade da largura máxima + margem). */
+.mrc-tooltip{--w:min(20rem,calc(100vw - 1rem));position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.mrc-tooltip[data-state=open]{position:fixed;top:var(--mrc-tooltip-y);left:clamp(calc(var(--w)/2 + var(--arcd-space-2)),var(--mrc-tooltip-x),calc(100vw - var(--w)/2 - var(--arcd-space-2)));z-index:calc(var(--arcd-layer-modal) + 1);width:max-content;max-width:var(--w);height:auto;overflow:visible;clip-path:none;white-space:normal;overflow-wrap:break-word;padding:var(--arcd-space-1) var(--arcd-space-2);border:var(--arcd-border-width) solid var(--arcd-border-strong);border-radius:var(--arcd-radius-control);background:var(--arcd-surface-elevated);color:var(--arcd-text-primary);box-shadow:var(--arcd-elevation-overlay);font:var(--arcd-type-label)/var(--arcd-line-height-normal) var(--arcd-font-sans);transform:translate(-50%,calc(-100% - var(--arcd-space-2)));animation:mrc-tooltip-in var(--arcd-motion-fast) var(--arcd-ease-standard)}
+.mrc-tooltip[data-side=bottom]{transform:translate(-50%,var(--arcd-space-2))}
+@keyframes mrc-tooltip-in{from{opacity:0}}
+@media print{.mrc-tooltip{display:none}}

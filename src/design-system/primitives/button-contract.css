@@ -19,7 +19,7 @@
 .mrc-button:focus-visible{outline:2px solid var(--arcd-focus-ring);outline-offset:3px}
 .mrc-button:active:not(:disabled):not([aria-disabled=true]){transform:translateY(1px)}
 /* Indisponível: superfície neutra com texto legível, sem esmaecer o papel (F16). O motivo vai
-   em disabledReason (title + descrição acessível); o botão continua focável para ser lido. */
+   em disabledReason (Tooltip ligado por aria-describedby); o botão continua focável para ser lido. */
 .mrc-button:is(:disabled,[aria-disabled=true]):not([aria-busy=true]){cursor:not-allowed;opacity:1;background:var(--arcd-surface-muted);color:var(--arcd-text-secondary);border-color:var(--arcd-border-default);box-shadow:none}
 .mrc-button:is([data-mrc-role=quiet],[data-mrc-link=true]):is(:disabled,[aria-disabled=true]):not([aria-busy=true]){background:transparent;border-color:transparent}
 /* Ocupado não é indisponível: mantém a cor do papel e o foco, com o indicador girando. */
@@ -30,7 +30,6 @@
 .mrc-button[data-mrc-size=icon]{min-width:var(--arcd-control-height,40px);width:var(--arcd-control-height,40px);padding-inline:0;flex-shrink:0}
 .mrc-button :is(svg,.mrc-button__spinner){flex-shrink:0}
 .mrc-button__label{min-width:0;overflow-wrap:break-word}
-.mrc-button__reason{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .mrc-button>svg[data-icon]{width:var(--arcd-icon-size-md);height:var(--arcd-icon-size-md)}
 .mrc-button__spinner{width:1em;height:1em;border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%;animation:mrc-button-spin 900ms linear infinite}
 @keyframes mrc-button-spin{to{transform:rotate(360deg)}}

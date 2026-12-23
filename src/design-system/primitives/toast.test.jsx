@@ -1,0 +1,85 @@
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { Toast, useToast } from "./Toast.jsx";
+
+let el, root, api;
+function Host({ children }) { api = useToast(); return <>{children}<Toast toast={api.toast} onDismiss={api.dismiss} onPause={api.pause} onResume={api.resume}/></>; }
+beforeEach(() => { vi.useFakeTimers(); el = document.createElement("div"); document.body.append(el); root = createRoot(el); });
+afterEach(() => { act(() => root.unmount()); el.remove(); vi.useRealTimers(); });
+const status = () => document.querySelector('[role="status"]');
+const alert = () => document.querySelector('[role="alert"]');
+const wait = ms => act(() => { vi.advanceTimersByTime(ms); });
+const pointer = (node, type, relatedTarget = null) => act(() => { node.dispatchEvent(new MouseEvent(type, { bubbles: true, relatedTarget })); });
+
+it("região polida fica montada antes do aviso; erro vai para role=alert", () => {
+  act(() => root.render(<Host/>));
+  expect(status().getAttribute("aria-live")).toBe("polite");
+  expect(status().textContent).toBe("");
+  act(() => api.showToast("Pedido salvo."));
+  expect(status().textContent).toBe("Pedido salvo.");
+  expect(alert().textContent).toBe("");
+  act(() => api.showToast("Não foi possível salvar o pedido.", "error"));
+  expect(alert().textContent).toBe("Não foi possível salvar o pedido.");
+  expect(status().textContent).toBe("");
+});
+
+it("some sozinho, mas o tempo para com o ponteiro em cima e retoma ao sair", () => {
+  act(() => root.render(<Host/>));
+  act(() => api.showToast("Pedido salvo."));
+  wait(2000);
+  const region = status().parentElement;
+  pointer(region, "pointerover");
+  wait(10000);
+  expect(status().textContent).toBe("Pedido salvo.");
+  pointer(region, "pointerout", document.body);
+  wait(1400);
+  expect(status().textContent).toBe("Pedido salvo.");
+  wait(200);
+  expect(status().textContent).toBe("");
+});
+
+it("erro fica mais tempo que sucesso", () => {
+  act(() => root.render(<Host/>));
+  act(() => api.showToast("Falhou.", "error"));
+  wait(3300);
+  expect(alert().textContent).toBe("Falhou.");
+  wait(3200);
+  expect(alert().textContent).toBe("");
+});
+
+it("foco no aviso pausa; Fechar remove o aviso e devolve o foco a quem estava antes", () => {
+  act(() => root.render(<Host><input aria-label="Quantidade"/></Host>));
+  const field = el.querySelector("input");
+  act(() => field.focus());
+  act(() => api.showToast("Pedido salvo."));
+  const close = document.querySelector('button[aria-label="Fechar aviso"]');
+  act(() => close.focus());
+  wait(10000);
+  expect(status().textContent).toBe("Pedido salvo.");
+  act(() => close.click());
+  expect(status().textContent).toBe("");
+  expect(document.querySelector('button[aria-label="Fechar aviso"]')).toBe(null);
+  expect(document.activeElement).toBe(field);
+});
+
+it("Escape no aviso fecha só o aviso", () => {
+  let outer = 0;
+  act(() => root.render(<div onKeyDown={e => { if (e.key === "Escape") outer++; }}><Host/></div>));
+  act(() => api.showToast("Pedido salvo."));
+  const close = document.querySelector('button[aria-label="Fechar aviso"]');
+  act(() => { close.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  expect(status().textContent).toBe("");
+  expect(outer).toBe(0);
+});
+
+it("com diálogo aberto, o aviso entra no espaço do diálogo (.arcd-modal-notice) em vez de flutuar", () => {
+  const notice = document.createElement("div"); notice.className = "arcd-modal-notice"; document.body.append(notice);
+  try {
+    act(() => root.render(<Host/>));
+    act(() => api.showToast("Item incluído."));
+    const region = status().parentElement;
+    expect(notice.contains(region)).toBe(true);
+    expect(region.classList.contains("arcd-toast--inline")).toBe(true);
+  } finally { act(() => root.render(null)); notice.remove(); }
+});

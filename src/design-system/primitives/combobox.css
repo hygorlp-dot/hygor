@@ -1,0 +1,10 @@
+/* Combobox: o campo usa o contrato comum (data-mrc-control: 44 px e 16 px no celular). */
+.mrc-combobox__anchor{min-width:0}
+.mrc-combobox__popup.mrc-combobox__popup{display:flex;flex-direction:column;width:var(--radix-popover-trigger-width);max-width:calc(100vw - var(--arcd-space-4));max-height:min(18rem,var(--radix-popover-content-available-height,18rem));overflow:hidden;padding:0;font-size:var(--arcd-type-control)}
+.mrc-combobox__popup ul{min-height:0;margin:0;padding:var(--arcd-space-1);overflow:auto;overscroll-behavior:contain;list-style:none}
+.mrc-combobox__popup li{display:grid;align-content:center;min-height:var(--arcd-control-height);padding:var(--arcd-space-1) var(--arcd-space-2);border-radius:var(--arcd-radius-control);color:var(--arcd-text-primary);cursor:pointer;overflow-wrap:anywhere}
+.mrc-combobox__popup li[data-active]{background:var(--arcd-surface-muted)}
+.mrc-combobox__popup li[aria-selected=true]{font-weight:var(--arcd-font-weight-semibold);box-shadow:inset var(--arcd-border-width) 0 0 var(--arcd-focus-ring)}
+.mrc-combobox__popup small{color:var(--arcd-text-secondary);font-size:var(--arcd-type-caption)}
+.mrc-combobox__popup p{margin:0;padding:var(--arcd-space-3);color:var(--arcd-text-secondary)}
+@media(max-width:767px){.mrc-combobox__popup li{min-height:var(--arcd-touch-target,2.75rem)}.mrc-combobox__popup.mrc-combobox__popup{font-size:var(--arcd-type-control-touch)}}

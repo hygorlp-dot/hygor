@@ -55,7 +55,8 @@ import {RecordAction} from './design-system/primitives/RecordAction.jsx';
 import {ChoiceControl} from './design-system/primitives/ChoiceControl.jsx';
 import {Button as StandardButton} from './components/ui/button.jsx';
 import {FilterBar} from "./design-system/patterns/FilterBar.jsx";
-import { C, C_ARCD_SETOR, FONT_DISPLAY, TYPO, KB } from "./legacy/palette.js";
+import { C, C_ARCD_SETOR, TYPO, KB } from "./legacy/palette.js";
+import { Toast, useToast } from "./design-system/primitives/Toast.jsx";
 export { C, C_ARCD_SETOR, TYPO, KB } from "./legacy/palette.js";
 import { uid, today, fmt, fmtCompact, fmtDate, fmtDateFull, monthName, MONTHS, fullMonth, fmtMesAno, escapeHtml, compactNumber, maiusculoOrcamento, proximoCodigoArcd, obraContextoSalvo, compLabel, rotuloRamo } from "./legacy/format.js";
 export { uid, today, fmt, fmtCompact, fmtDate, fmtDateFull, monthName, MONTHS, fullMonth, fmtMesAno, escapeHtml, compactNumber, maiusculoOrcamento, proximoCodigoArcd, obraContextoSalvo, compLabel, rotuloRamo } from "./legacy/format.js";
@@ -116,7 +117,6 @@ import FinancialPreview from "./features/financeiro/FinancialPreview.jsx";
 
 
 import {AttendancePayMode} from "./domains/rh/components/AttendancePayMode.jsx";
-import { createPortal } from "react-dom";
 import { BRAND } from "./brand/identity.js";
 import { FinancialOverviewMetrics } from "./features/financeiro/FinancialOverviewMetrics.jsx";
 import { PageHeader } from "./design-system/patterns/PageHeader.jsx";
@@ -243,35 +243,6 @@ const Folha = lazy(() => import("./domains/ponto/components/FolhaView"));
 
 
 
-function Toast({ toast }) {
-  const [noticeTarget, setNoticeTarget] = useState(null);
-  useLayoutEffect(() => {
-    const syncTarget = () => setNoticeTarget([...document.querySelectorAll(".arcd-modal-notice")].at(-1) || null);
-    syncTarget();
-    const observer = new MutationObserver(syncTarget);
-    observer.observe(document.body, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }, []);
-  if (!toast) return null;
-  const color = toast.type==="error"?C.red:toast.type==="warn"?C.orange:C.green;
-  const notice = (
-    <div className={`no-print arcd-toast${noticeTarget ? " arcd-toast--inline" : ""}`}  role={toast.type==="error" ? "alert" : "status"} aria-live={toast.type==="error" ? "assertive" : "polite"} style={{
-      position:"fixed", left:"50%", bottom:20,
-      transform:"translateX(-50%)", zIndex:1200,
-      maxWidth:"calc(100vw - 28px)",
-      background:"var(--arcd-surface-page)",
-      border:`var(--arcd-border-width) solid ${color}`,
-      borderLeft:`var(--arcd-border-width) solid ${color}`,
-      color:"var(--arcd-text-primary)", padding:"var(--arcd-space-2) var(--arcd-space-3)",
-      boxShadow:"none",
-      fontSize:"var(--arcd-type-label)", fontWeight:600, borderRadius:"var(--arcd-box-radius)",
-      fontFamily:FONT_DISPLAY,
-    }}>
-      {toast.msg}
-    </div>
-  );
-  return noticeTarget ? createPortal(notice, noticeTarget) : notice;
-}
 export { calcProjecaoContratoObra };
 
 
@@ -463,7 +434,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
     irPara, navigateWorkflow, returnWorkflow, toggleGrupo, goGroup,
   } = useWorkspaceNavigation(currentUser,C);
   const [switchingCompany,setSwitchingCompany]=useState(false);
-  const [toast,       setToast]       = useState(null);
+  const {toast,showToast,dismiss:dismissToast,pause:pauseToast,resume:resumeToast} = useToast();
   const tabPresencaRef = useRef(tab);
   // Preenchido depois de useWorkspaceSaving: o sinal de presença traz a versão dos dados.
   const atualizarDeOutrosRef = useRef(/** @type {((versao?:string|null)=>Promise<void>)|null} */ (null));
@@ -510,11 +481,6 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
   }, [data?.config?.companyName, data?.config?.productName]);
 
   const approvalHandledRef = useRef(false);
-  const showToast = useCallback((msg, type = "success") => {
-    setToast({ msg, type });
-    window.clearTimeout(showToast._t);
-    showToast._t = window.setTimeout(() => setToast(null), 3200);
-  }, []);
 
   const attendanceCommandInFlightRef=useRef(0);
   const attendanceQueueRef=useRef(null);
@@ -1218,7 +1184,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
         )}
       </div>
       <ReportIdentityDialog pageId={tab} allowedTabs={allowedTabs}/>
-      <Toast toast={toast}/>
+      <Toast toast={toast} onDismiss={dismissToast} onPause={pauseToast} onResume={resumeToast}/>
       {buscaAberta && currentUser && (
         <BuscaGlobal indice={indiceBusca} allowedTabs={allowedTabs} onIr={irPara} onFechar={()=>setBuscaAberta(false)}/>
       )}
