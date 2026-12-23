@@ -17,6 +17,7 @@ import {activeCompany} from "../../lib/company-scope.js";
 import {useHelpTopic} from "../help/HelpContext.jsx";
 import InterMrcStatement from "./InterMrcStatement.jsx";
 import InterStatementDialog from "./InterStatementDialog.jsx";
+import { hasGrantedCommand } from "../../domains/administracao/granted-commands.js";
 import { DreReconciliationMirror } from "../financeiro/DreReconciliationManager.jsx";
 import {hasOpenRentalInvoice,rentalInvoiceOpenCents} from '../../domains/equipamentos/rental-invoices.js';
 import BankImportReversal from './BankImportReversal.jsx';
@@ -234,6 +235,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
   const transacaoCommandPendingRef=useRef(false);
 
   const podeOperarConc=podeOperarConciliacao(currentUser?.role);
+  const podeConsultarInter=!currentUser?.obraId&&(podeOperarConc||hasGrantedCommand(currentUser,OPERATIONAL_COMMAND.BANK_TRANSACTIONS_IMPORTED));
   const podeVincularLocacao=["admin","financeiro"].includes(currentUser?.role)&&!currentUser?.obraId;
   const abrirVinculoLocacao=tr=>{
     setApropModal(null);
@@ -1223,7 +1225,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
             {interSyncing?"Conciliando pelo Inter…":"Conciliar pelo Inter"}
           </Button>}
           {interAvailable&&<Button variant="outline" disabled={conciliando||interSyncing} onClick={()=>{setAutomacaoAtiva(false);setInterOpen(true);}}>Consultar Inter</Button>}
-          {!interAvailable&&podeOperarConc&&!currentUser?.obraId&&<Button variant="outline" disabled={reviewLocked||importando} onClick={()=>setInterStatementOpen(true)}>Consultar Banco Inter</Button>}
+          {!interAvailable&&podeConsultarInter&&<Button variant="outline" disabled={reviewLocked||importando} onClick={()=>setInterStatementOpen(true)}>Consultar Banco Inter</Button>}
           <input ref={importFileRef} type="file" accept=".ofx,.qfx,.csv,.xlsx" onChange={e=>{const file=e.target.files?.[0];e.target.value="";importar(file);}} hidden/>
           <Button variant={interAvailable?"outline":undefined} disabled={importando||interSyncing} onClick={()=>importFileRef.current?.click()}>
             <Ic n="download" s={12} color="currentColor"/>{importando?"Lendo extrato...":"Importar extrato"}

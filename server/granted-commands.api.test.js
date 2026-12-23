@@ -411,8 +411,18 @@ describe("API de ações liberadas por pessoa (ADM-01)", () => {
     expect(finScoped.status).toBe(403);
     expect(finScoped.body.error).toMatch(/sem restrição de obra/i);
 
-    // Em financial-inter-statement-import, passa authorizeOperationalCommand pelo profile fresco
-    // e para na validação própria de leitura do extrato do Inter (canUseCompanyAccounting).
+    // Em financial-inter-statement-preview e financial-inter-statement-import,
+    // passa authorizeOperationalCommand e a leitura do extrato do Inter pelo profile fresco
+    // (sem conta Inter configurada no fixture, para em 409 de configuração — não mais em 403).
+    const interPreview = await callAs(generalEngUser, {
+      action: "financial-inter-statement-preview",
+      accountId: "inter-1",
+      start: "2026-11-01",
+      end: "2026-11-02",
+    });
+    expect(interPreview.status).toBe(409);
+    expect(interPreview.body.error).toBe("Selecione a conta ativa configurada para o Banco Inter.");
+
     const interAfterGrant = await callAs(generalEngUser, {
       action: "financial-inter-statement-import",
       accountId: "inter-1",
@@ -420,7 +430,26 @@ describe("API de ações liberadas por pessoa (ADM-01)", () => {
       end: "2026-11-02",
       fingerprint: "fp-1",
     });
-    expect(interAfterGrant.status).toBe(403);
-    expect(interAfterGrant.body.error).toBe("Este perfil não tem acesso ao extrato do Inter.");
+    expect(interAfterGrant.status).toBe(409);
+    expect(interAfterGrant.body.error).toBe("Selecione a conta ativa configurada para o Banco Inter.");
+
+    // Com BANK_TRANSACTIONS_IMPORTED concedido mas sem aba conc ou com obraId: continua 403.
+    const noConcEng = { id: "u-eng-noconc", nome: "Eng Sem Conc", authUserId: "auth-eng-noconc", email: "noconc@teste.invalid", role: "engenheiro", obraId: "", active: true, accessTabs: ["obras"] };
+    const scopedWithConc = { id: "u-eng-scoped-conc", nome: "Eng Obra Conc", authUserId: "auth-eng-scoped-conc", email: "scopedconc@teste.invalid", role: "engenheiro", obraId: "obra-a", active: true, accessTabs: ["obras", "conc"] };
+    await pg.query("truncate company_app_data");
+    await seed(basePayload([
+      { ...noConcEng, grantedCommands: [OPERATIONAL_COMMAND.BANK_TRANSACTIONS_IMPORTED] },
+      { ...scopedWithConc, grantedCommands: [OPERATIONAL_COMMAND.BANK_TRANSACTIONS_IMPORTED] },
+    ]));
+    for (const blocked of [noConcEng, scopedWithConc]) {
+      const res = await callAs(blocked, {
+        action: "financial-inter-statement-preview",
+        accountId: "inter-1",
+        start: "2026-11-01",
+        end: "2026-11-02",
+      });
+      expect(res.status).toBe(403);
+      expect(res.body.error).toBe("Este perfil não tem acesso ao extrato do Inter.");
+    }
   });
 });

@@ -234,6 +234,11 @@ export const projectDataForUser = (payload = {}, user = {}) => {
       extratos:(payload.extratos||[]).map(({id,status,contaBancariaId,importadoEm})=>({id,status,contaBancariaId,importadoEm})),
     };
   }
+  // Quem importa o extrato por ação liberada escolhe a conta pelo nome; agência, número, titular e saldo não vão.
+  if(!allowedSections.has('contasBancarias')&&!user.obraId&&podeAcessarAba(user,'conc')&&
+    hasGrantedOperationalCommand(OPERATIONAL_COMMAND.BANK_TRANSACTIONS_IMPORTED,user)){
+    out.contasBancarias=(payload.contasBancarias||[]).map(({id,nome,banco,tipo,ativa})=>({id,nome,banco,tipo,ativa}));
+  }
   const hasGrantedContract=[...RECORD_COMMAND_TYPES].some(type=>hasGrantedOperationalCommand(type,user));
   if((user.role==='comercial'||hasGrantedContract)&&(podeAcessarAba(user,'com_deals')||podeAcessarAba(user,'com_contratos'))){
     out.commercialContractRecords=(payload.commercialContractRecords||[]).filter(r=>mayReadContractDocuments(r,payload,user,hasGrantedContract));

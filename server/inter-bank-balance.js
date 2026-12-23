@@ -2,6 +2,7 @@ import {readFile} from 'node:fs/promises';
 import {request} from 'node:https';
 import {podeAcessarAba} from '../src/domains/administracao/abas-acesso.js';
 import {canUseCompanyAccounting} from '../src/domains/financeiro/accounting-indicators.js';
+import {interStatementAccess} from './inter-statement-access.js';
 import {accountMoneyCents} from '../src/domains/financeiro/account-cash.js';
 import {dreBankPeriod} from '../src/domains/financeiro/dre-bank-position.js';
 import {unzipSync} from 'fflate';
@@ -127,7 +128,7 @@ export function createInterBankReader({env=process.env,transport=requestJson,rea
     return {status:200,body:{position:position?{...position,accountId}:null,...(!position&&{unavailable:true})}};
   };
   const statement=async ({company,user,data,accountId,start,end})=>{
-    if(!canUseCompanyAccounting(user)||!podeAcessarAba(user,'conc')){
+    if(!interStatementAccess(user,data)){
       return {status:403,body:{error:'Este perfil não tem acesso ao extrato do Inter.'}};
     }
     const date=value=>{

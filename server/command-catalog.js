@@ -51,7 +51,7 @@ const COMMAND_META = {
 
   // Conciliação bancária
   DOCUMENTO_MOVIMENTO_REGISTRADO: ["Registrar documento no movimento bancário", "Conciliação", ["conc"], ["transacoes"]],
-  TRANSACOES_BANCARIAS_IMPORTADAS: ["Importar extrato bancário", "Conciliação", ["conc"], ["transacoes"]],
+  TRANSACOES_BANCARIAS_IMPORTADAS: ["Importar extrato bancário e consultar o Banco Inter", "Conciliação", ["conc"], ["transacoes"]],
   TRANSACOES_BANCARIAS_IGNORADAS: ["Ignorar transações bancárias", "Conciliação", ["conc"], ["transacoes"]],
   TRANSACOES_BANCARIAS_REABERTAS: ["Reabrir transações bancárias", "Conciliação", ["conc"], ["transacoes"]],
 
@@ -202,7 +202,6 @@ const COMMAND_META = {
   RESCISAO_TRABALHISTA_CRIADA: ["Registrar rescisão trabalhista", "RH e Folha", ["resc"], ["obras", "employees", "rescisoes"]],
   RESCISAO_TRABALHISTA_CANCELADA: ["Cancelar rescisão trabalhista", "RH e Folha", ["resc"], ["obras", "employees", "rescisoes"]],
   FUNCIONARIO_SALVO: ["Cadastrar ou editar funcionário", "RH e Folha", ["equipe"], ["obras", "employees"]],
-  FUNCIONARIO_MODALIDADE_DEFINIDA: ["Definir modalidade de pagamento do funcionário", "RH e Folha", ["equipe"], ["obras", "employees"]],
   ADIANTAMENTO_FOLHA_CRIADO: ["Registrar adiantamento salarial", "RH e Folha", ["folha"], ["obras", "employees", "advances"]],
   ADIANTAMENTO_FOLHA_CANCELADO: ["Cancelar adiantamento salarial", "RH e Folha", ["folha"], ["obras", "employees", "advances"]],
   QUINZENA_FOLHA_FECHADA: ["Fechar quinzena da folha", "RH e Folha", ["folha"], ["obras", "employees", "attendance", "titulosFolha"]],
