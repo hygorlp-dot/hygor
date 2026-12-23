@@ -39,7 +39,7 @@ const audit=(current,command,now,type,details={})=>[...(current?.operationalHist
   actorId:command.actorId||"",actorName:command.actorName||"",...details,
 }].slice(-200);
 const obraExists=(data,id)=>!id||rentalProjectOptions(data).some(item=>String(item.id)===String(id));
-const rentalCancelled=rental=>["cancelada","cancelled"].includes(rental?.status)||rental?.lifecycleState==="cancelled";
+const rentalCancelled=rental=>rental?.status==="cancelada";
 const activeRental=rental=>rental?.status!=="cancelada"&&!rental?.fim;
 const hasOpenRental=(data,equipmentId,exceptId="")=>list(data,"locacoesEquip")
   .some(item=>String(item.equipamentoId)===String(equipmentId)&&String(item.id)!==String(exceptId)&&activeRental(item));
@@ -186,8 +186,19 @@ export const equipmentCommandStoredObraIds=(data={},command={})=>{
     const current=stored("rentalChargeItems",payload.chargeItem?.id);
     return current?[rentalWorkId(current)]:[];
   }
+  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_SAVED){
+    // Alugar o que está em outra obra equivale a transferi-lo.
+    const input=payload.rental||{},current=stored("locacoesEquip",input.id),equipment=stored("equipamentos",input.equipamentoId);
+    const known=new Set((current?.equipmentUnitIds||[]).map(String));
+    const unitIds=(Array.isArray(input.equipmentUnitIds)?input.equipmentUnitIds:[]).map(String).filter(id=>id&&!known.has(id));
+    const single=Number(equipment?.quantidadeTotal||1)<=1&&String(current?.equipamentoId||"")!==String(input.equipamentoId);
+    const places=unitIds.length?deriveEquipmentLocations(data,input.inicio).allocations.filter(item=>unitIds.includes(String(item.unitId))&&item.type==="work").map(item=>item.locationId):[];
+    return [...(single?[equipment?.obraAtualId]:[]),...places].map(value=>String(value||"")).filter(Boolean);
+  }
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_MAINTENANCE_SAVED){
     const input=payload.maintenance||{},current=stored("manutencoesEquip",input.id);
+    // Corrigir a manutenção da própria obra continua possível depois que o equipamento muda de obra.
+    if(current&&String(current.equipamentoId)===String(input.equipamentoId))return [String(current.obraId||"")];
     const equipmentWork=String(stored("equipamentos",input.equipamentoId)?.obraAtualId||"");
     // Um cadastro com várias unidades pode estar locado em mais de uma obra.
     const rentedWorks=list(data,"locacoesEquip").filter(item=>String(item.equipamentoId)===String(input.equipamentoId)&&activeRental(item)).map(rentalWorkId);

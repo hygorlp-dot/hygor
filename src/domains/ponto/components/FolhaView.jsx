@@ -401,7 +401,9 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
   const closingBlockers=!canManageClosing?["O fechamento exige acesso à Folha da empresa inteira."]:isCompanyScope?[
     ...payrollClosingBlockers({pendencias:pendenciasRelatorio,rows}),...(certificateIssue?[certificateIssue]:[]),
   ]:["Selecione Todos e Todas as obras para fechar a quinzena da empresa inteira."];
-  const closingDivergences=isCompanyScope&&closedTitles.length?payrollClosingDivergences(closedTitles,rows):[];
+  // Quem fecha a quinzena por ação liberada não recebe os valores dos títulos.
+  const closedAmountsVisible=closedTitles.every(title=>title.liquido!=null);
+  const closingDivergences=isCompanyScope&&closedTitles.length&&closedAmountsVisible?payrollClosingDivergences(closedTitles,rows):[];
   const closedTotal=closedTitles.reduce((sum,title)=>sum+Number(title.liquido||0),0);
   const buildClosingTitles=closingId=>buildPayrollTitles({
     rows,closingId,periodKey:closingPeriodKey,
@@ -963,7 +965,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
           {closedTitles.length?<>
             <h3>Quinzena fechada</h3>
             <p>Fechamento da empresa (Todos). Inclui os dois grupos; exige Todos e Todas as obras.</p>
-            <p>{contar(closedTitles.length,"pagamento","pagamentos")} · {fmt(closedTotal)} · vencimento {fmtDateFull(closedTitles[0].vencimento)} · fechada por {closedTitles[0].fechadoFolhaPor||"—"} em {fmtDate(String(closedTitles[0].fechadoFolhaEm||"").slice(0,10))}.</p>
+            <p>{contar(closedTitles.length,"pagamento","pagamentos")} · {closedAmountsVisible?fmt(closedTotal):"valores restritos ao RH e ao Financeiro"} · vencimento {fmtDateFull(closedTitles[0].vencimento)} · fechada por {closedTitles[0].fechadoFolhaPor||"—"} em {fmtDate(String(closedTitles[0].fechadoFolhaEm||"").slice(0,10))}.</p>
             <p>Os pagamentos estão em contas a pagar e são baixados pela conciliação do extrato.</p>
             {waiveDelayDeduction&&<p>Quinzena fechada sem desconto por atraso para diaristas.</p>}
             {closingDivergences.length>0&&<p role="alert" style={{color:"var(--arcd-danger-text)"}}><Ic n="alert"/> O ponto mudou depois do fechamento para {contar(closingDivergences.length,"funcionário","funcionários")}. Reabra a quinzena para refazer os pagamentos.</p>}

@@ -375,8 +375,8 @@ describe("SEC-02 A3 — projeção mínima para leituras concedidas via grantedC
 
 describe("SEC-02 A3 — nenhum CPF ou CNPJ sai em leitura por ação liberada", () => {
   const cpf = "52998224725", cnpj = "12345678000195";
-  const dirty = `Pix JOAO52998224725 / 529 982 247 25 / 12.345.678/0001-95 / x${cnpj}`;
-  const leaks = item => ["52998224725", "529.982.247-25", "529 982 247 25", cnpj, "12.345.678/0001-95", "SEGREDO"]
+  const dirty = `Pix JOAO52998224725 / 529 982 247 25 / 123456789 09 / 123.456.789 - 09 / 12345678 0001 95 / 12.345.678/0001-95 / x${cnpj}`;
+  const leaks = item => ["52998224725", "529.982.247-25", "529 982 247 25", "123456789 09", "123.456.789 - 09", "12345678 0001 95", cnpj, "12.345.678/0001-95", "SEGREDO"]
     .filter(value => JSON.stringify(item).includes(value));
 
   it.each([

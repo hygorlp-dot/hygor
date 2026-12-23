@@ -370,6 +370,10 @@ export const validateOperationalCommandScope=({user={},data={},command={}}={})=>
       ?{ok:true,obraId:targetObra,scope:targetObra?"work":"company"}
       :{ok:false,error:"Seu perfil não pode alterar cadastros de funcionários."};
   }
+  if(command.type===OPERATIONAL_COMMAND.FIELD_REPORT_CHANGED&&user?.role!=="admin"&&user?.obraId){
+    const report=(data?.rdos||[]).find(item=>String(item.id)===String(payload?.report?.id||""));
+    if(report&&String(report.obraId||"")!==String(user.obraId))return {ok:false,error:"Este diário pertence a outra obra."};
+  }
   if(ADVANCE_COMMAND_TYPES.has(command.type)){
     if(user?.role!=="admin"&&user?.obraId&&obraId!==String(user.obraId)){
       return {ok:false,error:"Esta obra não está disponível no seu escopo operacional."};

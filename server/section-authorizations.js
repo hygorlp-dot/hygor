@@ -8,8 +8,10 @@ import {SECTION_ROLES} from '../src/domains/sync/section-roles.js';
 import { D4_ACTION, isD4BankUnlinkRestricted, isD4Restricted } from '../src/domains/administracao/d4-action-restrictions.js';
 
 const scoped = value => Array.isArray(value) ? value : [];
-const hasForeignObra = (value, obraId) => scoped(value).some(item => [item?.obraId || item?.obra, item?.workId]
-  .some(id => id && String(id) !== String(obraId)));
+const hasForeignObra = (value, obraId) => scoped(value).some(item => [
+  item?.obraId, item?.obra, item?.obraAtualId, item?.workId,
+  ...scoped(item?.rateios).map(part => part?.obraId), ...scoped(item?.rateiosPorObra).map(part => part?.obraId),
+].some(id => id && String(id) !== String(obraId)));
 const hasUnscopedRecord = value => scoped(value).some(item => item && !item.obraId && !item.obra);
 // Catálogos corporativos são compartilhados entre obras. O papel continua
 // sendo validado acima, mas um usuário autorizado e vinculado a uma obra não
@@ -85,6 +87,9 @@ export const authorizeSectionChanges = (user = {}, sections = {}, {before,after}
     return 'Use o comando autorizado para alterar vínculos bancários.';
   }
   if(keys.includes('usuarios')&&before&&after){
+    // Com id repetido, as conferências abaixo veriam um registro e o login usaria outro.
+    const ids=(after.usuarios||[]).map(item=>String(item?.id??'').trim());
+    if(ids.some(id=>!id)||new Set(ids).size!==ids.length)return 'A lista de membros tem identificação ausente ou repetida. Atualize os dados e tente novamente.';
     const previous=new Map((before.usuarios||[]).map(item=>[item.id,item]));
     const next=new Map((after.usuarios||[]).map(item=>[item.id,item]));
     for(const id of new Set([...previous.keys(),...next.keys()])){
@@ -97,6 +102,9 @@ export const authorizeSectionChanges = (user = {}, sections = {}, {before,after}
       if(JSON.stringify(old?.grantedCommands)!==JSON.stringify(updated?.grantedCommands)){
         if(profile.role!=='admin'||profile.obraId||profile.active===false)return 'Somente o administrador da empresa pode alterar ações liberadas por pessoa.';
         return 'Altere ações liberadas pelo editor autorizado do membro.';
+      }
+      if(updated&&String(old?.authUserId||'')!==String(updated.authUserId||'')){
+        return 'O vínculo com a conta de acesso só muda por Ativar login ou Redefinir senha.';
       }
       if(JSON.stringify(old)!==JSON.stringify(updated)){
         const scopeError=(old&&scopedAdminUserError(profile,{...old,email:''}))||
