@@ -65,9 +65,9 @@ export default function PdfDocumentPreview({url, name, onError}) {
 
   return <>
     <div className="pdf-document-preview__toolbar" aria-label="Navegar no PDF">
-      <Button variant="outline" size="sm" disabled={!pdf || page === 1} onClick={() => setPage(value => value - 1)}>Anterior</Button>
+      <Button variant="secondary" size="sm" disabled={!pdf || page === 1} onClick={() => setPage(value => value - 1)}>Anterior</Button>
       <span aria-live="polite">Página {page} de {pdf?.numPages || '…'}</span>
-      <Button variant="outline" size="sm" disabled={!pdf || page >= pdf.numPages} onClick={() => setPage(value => value + 1)}>Próxima</Button>
+      <Button variant="secondary" size="sm" disabled={!pdf || page >= pdf.numPages} onClick={() => setPage(value => value + 1)}>Próxima</Button>
       <label>Zoom do PDF<SelectControl aria-label="Zoom do PDF" value={zoom} onChange={event => setZoom(Number(event.target.value))}>{[0.75,1,1.5,2].map(value => <option value={value} key={value}>{value * 100}%</option>)}</SelectControl></label>
     </div>
     {rendering && <LoadingState label="página do PDF"/>}

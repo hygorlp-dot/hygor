@@ -35,9 +35,9 @@ export const ROTULOS_ESTADO_PARTICIPANTE = Object.freeze({
   indisponivel_total: "Todos os itens indisponíveis",
 });
 
-// Tom do selo de estado; o texto do rótulo sempre acompanha a cor.
+// Tom só para o que pede atenção; "completo" cai no neutro. O rótulo sempre acompanha a cor.
 export const TOM_ESTADO_PARTICIPANTE = Object.freeze({
-  aguardando: "warning", em_revisao: "info", parcial: "warning", completo: "success", indisponivel_total: "danger",
+  aguardando: "warning", em_revisao: "info", parcial: "warning", indisponivel_total: "danger",
 });
 
 // Lista estável dos participantes visíveis. Propostas vêm antes dos convidados

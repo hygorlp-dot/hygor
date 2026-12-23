@@ -5,7 +5,7 @@
 .quote-matrix__top h3 { font-size:var(--arcd-type-section-title); font-weight:var(--arcd-font-weight-semibold); }
 .quote-matrix__note { font-size:var(--arcd-type-label); color:var(--arcd-text-secondary); }
 .quote-matrix__scroll { --quote-matrix-slots:4.5rem 7.5rem 7rem; scroll-padding-inline-start:236px; position:relative; overflow:auto; max-height:70vh; max-width:100%; isolation:isolate; font-variant-numeric:tabular-nums; border:var(--arcd-border-width) solid var(--arcd-border-default); border-radius:var(--arcd-box-radius); }
-.quote-matrix__scroll[data-selecao] { --quote-matrix-slots:6.5rem 4.5rem 7.5rem 7rem; }
+.quote-matrix__scroll[data-selecao] { --quote-matrix-slots:5.5rem 4.25rem 6.25rem 6.25rem; }
 .quote-matrix__scroll:focus-visible { outline:2px solid var(--arcd-focus-ring); outline-offset:2px; }
 .quote-matrix__table { border-collapse:separate; border-spacing:0; width:max-content; min-width:100%; }
 .quote-matrix .quote-matrix__table :is(th,td) { vertical-align:top; }
@@ -19,6 +19,7 @@
 /* O menu cabe na própria coluna; o canto fixo do item continua acima do cabeçalho do fornecedor. */
 .quote-matrix__supplier .record-more > div { max-inline-size:280px; }
 .quote-matrix__supplier > * + * { margin-top:var(--arcd-space-1); }
+.quote-matrix__supplier > [data-vazio] { visibility:hidden; }
 .quote-matrix__supplier-head { display:flex; align-items:flex-end; gap:var(--arcd-space-2); }
 .quote-matrix__supplier-head > :first-child { flex:1; min-width:0; }
 .quote-matrix__cell > * + * { margin-top:var(--arcd-space-1); }

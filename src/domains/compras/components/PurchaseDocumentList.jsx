@@ -18,7 +18,7 @@ const PAGE_SIZE = 20;
 // recorte; aqui ficam a apresentação, a contagem, o estado vazio e a página.
 //
 // documents / allDocuments: [{ id, code, title, cells:{[colunaId]:node} }]
-// columns: [{ id, header, compact? }] — `compact` aparece no resumo do celular.
+// columns: [{ id, header, compact?, align? }] — `compact` aparece no resumo do celular; `align:"end"` põe a coluna à direita.
 export function PurchaseDocumentList({
   id, label, noun, documents, allDocuments = documents, total, columns, scopeKey,
   query, onQueryChange, searchLabel, searchPlaceholder, searchHint,
@@ -111,13 +111,13 @@ export function PurchaseDocumentList({
               <caption className="purchase-sr-only">{label}: uma linha por documento. Abra o documento para ver os itens e as ações.</caption>
               <thead><tr>
                 <th scope="col">{columns[0]?.header}</th>
-                {columns.slice(1).map(column => <th key={column.id} scope="col">{column.header}</th>)}
+                {columns.slice(1).map(column => <th key={column.id} scope="col" data-align={column.align}>{column.header}</th>)}
                 <th scope="col"><span className="purchase-sr-only">Mais ações</span></th>
               </tr></thead>
               <tbody>{visible.map(doc => <tr key={doc.id} id={`purchase-record-${doc.id}`} tabIndex={-1}
                 data-purchase-highlight={highlightId === doc.id} data-record={recordKey(doc.id)}>
                 <th scope="row">{opener(doc)}</th>
-                {columns.slice(1).map(column => <td key={column.id}>{doc.cells[column.id]}</td>)}
+                {columns.slice(1).map(column => <td key={column.id} data-align={column.align}>{doc.cells[column.id]}</td>)}
                 <td className="purchase-document-more">{renderMenu?.(doc)}</td>
               </tr>)}</tbody>
             </table>

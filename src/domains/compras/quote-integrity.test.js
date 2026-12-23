@@ -6,6 +6,8 @@ import { applyPurchaseCancellationCommand, PURCHASE_CANCELLATION_COMMAND } from 
 import { mapaGerencialCompras } from "./calculations.js";
 import { avaliarEscolhasCotacao, mapaDaCotacao, propostasComOferta, resumoDaCotacao, sugestaoDeEscolhas } from "./quote-map.js";
 import { quotePriceReferences } from "./quote-review.js";
+import { definirPreco, bloqueioRemocao } from "./quote-participants.js";
+import { issueQuoteLink, publicQuoteView, quoteLinkAccess, quoteLinkKey, verifyQuoteLink } from "../../../server/supplier-quote-link.js";
 import { quoteResponseScope, reviewSupplierResponse, storeSupplierResponse } from "./supplier-quote-response.js";
 
 const AGORA = "2026-12-22T09:00:00.000Z";
@@ -37,6 +39,21 @@ const salvarOk = (data, quote) => {
 };
 // Muda a cotação gravada para simular histórico que só outros comandos criam.
 const comHistorico = (data, patch) => ({ ...data, cotacoes: [{ ...data.cotacoes[0], ...patch }] });
+
+// Fornecedor da pr-1 responde pelo link e Compras aceita.
+const responder = (data, precos, responseId = "r-1", custoFinal = ZERO, aceita = true, extra = {}) => {
+  const recebida = storeSupplierResponse(data, {
+    quoteId: "c-1", proposalId: "pr-1", responseId, scope: quoteResponseScope(data.cotacoes[0]),
+    body: { nome: "Vendedora", condicoesPagamento: "30 dias", prazoDias: 4, precos, custoFinal, ...extra },
+  }, AGORA);
+  expect(recebida.ok).toBe(true);
+  const result = reviewSupplierResponse(recebida.data, {
+    actorId: "u-1", actorRole: "compras", actorName: "Compras", expectedVersion: recebida.data.cotacoes[0].version,
+    payload: { quoteId: "c-1", responseId, decision: "aceita", reason: "Conferido" },
+  }, AGORA);
+  expect(result.ok).toBe(aceita);
+  return result;
+};
 
 describe("participação salva não troca de fornecedor", () => {
   const vazia = { id: "pr-1", fornecedorId: "f-1", precos: {} };
@@ -91,19 +108,6 @@ describe("participação salva não troca de fornecedor", () => {
 });
 
 describe("resposta do portal aceita por Compras", () => {
-  const responder = (data, precos, responseId = "r-1", custoFinal = ZERO, aceita = true) => {
-    const recebida = storeSupplierResponse(data, {
-      quoteId: "c-1", proposalId: "pr-1", responseId, scope: quoteResponseScope(data.cotacoes[0]),
-      body: { nome: "Vendedora", condicoesPagamento: "30 dias", prazoDias: 4, precos, custoFinal },
-    }, AGORA);
-    expect(recebida.ok).toBe(true);
-    const result = reviewSupplierResponse(recebida.data, {
-      actorId: "u-1", actorRole: "compras", actorName: "Compras", expectedVersion: recebida.data.cotacoes[0].version,
-      payload: { quoteId: "c-1", responseId, decision: "aceita", reason: "Conferido" },
-    }, AGORA);
-    expect(result.ok).toBe(aceita);
-    return result;
-  };
   const proposta = result => gravada(result).propostas.find(p => p.id === "pr-1");
 
   it("item em branco preserva o preço anterior e os respondidos são atualizados", () => {
@@ -282,6 +286,103 @@ describe("condições do fornecedor ainda sem preço", () => {
     const atual = semPreco.cotacoes[0];
     const troca = salvar(semPreco, { ...atual, propostas: [...atual.propostas, ...atual.convidados].map(p => (p.id === "pr-1" ? { ...p, fornecedorId: "f-3" } : p)) });
     expect(troca.reason).toMatch(/Adicionar fornecedor/);
+  });
+});
+
+describe("documento do fornecedor ainda sem preço", () => {
+  const doc = (extra = {}) => ({ id: "d-1", nome: "proposta.pdf", legenda: "Proposta assinada", url: "https://example.test/sigiloso.pdf", ...extra });
+  const comConvidado = () => salvarOk(base(), cotacao([{ id: "pr-1", fornecedorId: "f-1", precos: {} }, p2()])).data;
+  const anexar = (data, payload = {}, expectedVersion = data.cotacoes[0].version) => applyPurchaseOrderCommand(data, {
+    type: PURCHASE_ORDER_COMMAND.PURCHASE_QUOTE_DOCUMENT_ATTACHED, expectedVersion,
+    payload: { quoteId: "c-1", proposalId: "pr-1", document: doc(), ...payload },
+    actorId: "u-1", actorName: "Compras", actorRole: "compras", idempotencyKey: `anexo-cotacao-${++sequencia}`,
+  }, AGORA);
+  const anexado = () => {
+    const result = anexar(comConvidado());
+    expect(result.reason).toBeUndefined();
+    expect(result.ok).toBe(true);
+    return result.data;
+  };
+  // O formulário reabre convidados como colunas de `propostas`.
+  const noFormulario = quote => ({ ...quote, convidados: [], propostas: [...quote.propostas, ...quote.convidados.map(c => ({ precos: {}, ...c }))] });
+  const virouProposta = quote => {
+    expect(quote.convidados).toEqual([]);
+    expect(quote.propostas.map(p => p.id).sort()).toEqual(["pr-1", "pr-2"]);
+    return quote.propostas.find(p => p.id === "pr-1");
+  };
+
+  it("entra no convidado, que segue fora do mapa, da sugestão e dos pedidos", () => {
+    const antes = comConvidado(), data = anexado(), quote = data.cotacoes[0];
+    expect(quote.convidados).toEqual([{ id: "pr-1", fornecedorId: "f-1", documentos: [doc()] }]);
+    expect(quote.propostas).toEqual(antes.cotacoes[0].propostas);
+    expect(quote.version).toBe(antes.cotacoes[0].version + 1);
+    expect(mapaDaCotacao(quote)).toEqual(mapaDaCotacao(antes.cotacoes[0]));
+    expect(propostasComOferta(quote).map(p => p.id)).toEqual(["pr-2"]);
+    expect(sugestaoDeEscolhas(quote)).toEqual({ a: "pr-2", b: "pr-2" });
+    expect(data.pedidos).toEqual([]);
+    const decidir = proposta => applyPurchaseOrderCommand(data, {
+      type: PURCHASE_ORDER_COMMAND.QUOTE_MAP_DECIDED, expectedVersion: quote.version, actorId: "u-1", actorName: "Compras", actorRole: "compras",
+      idempotencyKey: `anexo-decide-${++sequencia}`,
+      payload: { quoteId: "c-1", choices: { a: proposta }, justifications: { a: "Teste" }, date: "2026-12-22", orders: { "f-1": { orderId: "pc-1" }, "f-2": { orderId: "pc-1" } } },
+    }, AGORA);
+    expect(decidir("pr-1").ok).toBe(false);
+    expect(decidir("pr-2").data.pedidos.map(p => p.fornecedorId)).toEqual(["f-2"]);
+  });
+
+  it.each([
+    ["cotação decidida", { status: "decidida" }, {}, 0, /decidida ou cancelada/],
+    ["cotação cancelada", { status: "cancelada" }, {}, 0, /decidida ou cancelada/],
+    ["versão antiga", {}, {}, -1, /alterada por outra pessoa/],
+    ["documento sem link", {}, { document: doc({ url: " " }) }, 0, /incompleto/],
+    ["documento sem nome", {}, { document: doc({ nome: "" }) }, 0, /incompleto/],
+    ["documento sem identificação", {}, { document: doc({ id: "" }) }, 0, /incompleto/],
+    ["documento repetido", {}, {}, 0, /já está vinculado/],
+    ["fornecedor fora da cotação", {}, { proposalId: "pr-9" }, 0, /não pertence a esta cotação/],
+  ])("recusa %s", (_nome, patch, payload, desvio, motivo) => {
+    const data = comHistorico(comConvidado(), { convidados: [{ id: "pr-1", fornecedorId: "f-1", documentos: [doc()] }], ...patch });
+    const result = anexar(data, payload, data.cotacoes[0].version + desvio);
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(motivo);
+  });
+
+  it("salvar a cotação de novo preserva o documento e o convidado não pode sair", () => {
+    const data = anexado(), quote = data.cotacoes[0];
+    const salva = gravada(salvarOk(data, noFormulario(quote)));
+    expect(salva.convidados).toEqual([expect.objectContaining({ id: "pr-1", fornecedorId: "f-1", documentos: [doc()] })]);
+    expect(salva.propostas.map(p => p.id)).toEqual(["pr-2"]);
+
+    expect(bloqueioRemocao(quote, "pr-1")).toMatch(/documentos/);
+    const semEle = { ...quote, convidados: [], propostas: [...quote.propostas, { id: "pr-3", fornecedorId: "f-3", precos: { a: 1 } }] };
+    expect(salvar(data, semEle).reason).toMatch(/Fornecedor f-1.*não pode ser removido/);
+  });
+
+  it("preço digitado transforma o convidado em proposta com o documento", () => {
+    const data = anexado();
+    const proposta = virouProposta(gravada(salvarOk(data, definirPreco(data.cotacoes[0], "pr-1", "a", 9))));
+    expect(proposta).toMatchObject({ precos: { a: 9 }, documentos: [doc()] });
+  });
+
+  it("resposta aceita pelo link soma os documentos na proposta, sem duplicar", () => {
+    const resposta = { documentos: [{ nome: "Do fornecedor", url: "https://example.test/resposta.pdf" }] };
+    const quote = gravada(responder(anexado(), { a: 9, b: 8 }, "r-1", ZERO, true, resposta));
+    const proposta = virouProposta(quote);
+    expect(proposta.precos).toEqual({ a: 9, b: 8 });
+    expect(proposta.documentos.map(d => d.id)).toEqual(["d-1", "r-1-0"]);
+  });
+
+  it("o portal do fornecedor não mostra o documento anexado por Compras", () => {
+    const antes = comConvidado(), data = anexado();
+    const key = quoteLinkKey({ PEDIDO_ACEITE_SECRET: "s".repeat(40) }), now = Date.parse(AGORA);
+    const ver = proposalId => {
+      // Link emitido antes do anexo continua valendo depois dele.
+      const { token } = issueQuoteLink({ key, quote: antes.cotacoes[0], proposalId, company: "a", now });
+      return publicQuoteView(data, quoteLinkAccess(data, verifyQuoteLink({ key, token, company: "a", now })));
+    };
+    for (const [id, nome] of [["pr-1", "Fornecedor f-1"], ["pr-2", "Fornecedor f-2"]]) {
+      const visao = ver(id);
+      expect(visao.fornecedor).toBe(nome);
+      expect(JSON.stringify(visao)).not.toMatch(/sigiloso|proposta\.pdf|Proposta assinada|documentos|d-1/);
+    }
   });
 });
 

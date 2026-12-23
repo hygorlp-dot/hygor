@@ -186,6 +186,7 @@ Conteúdo gerado de `src/features/help/help-content.js`, a mesma fonte da ajuda 
 - [Conciliação · Receitas de locação](#guia-conc_receitas_locacao)
 - [Financeiro · Distribuição de custos por destino](#guia-fin_apropriacao)
 - [Conciliação · Documentos do movimento](#guia-conc_documentos_movimento)
+- [Locação de equipamentos · Histórico até outubro](#guia-equip_historico_arcd)
 
 <a id="guia-fin_previsoes"></a>
 
@@ -1116,11 +1117,11 @@ Confira os itens e as quantidades da solicitação.
 
 1. Abra ou prepare a cotação dos itens. Item dividido na solicitação mostra as etapas abaixo da quantidade.
 2. Registre as propostas e compare preço, frete, descontos e prazo.
-3. Escolha a proposta por item, justifique quando solicitado e confirme a decisão.
-4. No Comparativo, confira quantos itens pendentes cada fornecedor cotou. Em Decidir e gerar pedidos, revise o fornecedor, o valor, o prazo e a nota do fornecedor em cada item. A nota resume os últimos 12 meses; sem histórico quer dizer que ainda não há pedidos para avaliar. Use Deixar pendente para comprar o item depois. Ao gerar pedidos, aguarde a confirmação. Se a resposta se perder, use Conferir envio anterior. Após recarregar, use Retomar trabalho salvo e confira os pedidos já gerados.
+3. Escolha a proposta por item, justifique quando recomendado e confirme a decisão.
+4. No Comparativo, confira quantos itens pendentes cada fornecedor cotou. Em Decidir e gerar pedidos, revise o fornecedor, o valor, o prazo e a nota do fornecedor em cada item. O total no alto muda com as suas escolhas. A nota resume os últimos 12 meses; sem histórico quer dizer que ainda não há pedidos para avaliar. Use Deixar pendente para comprar o item depois. Ao gerar pedidos, aguarde a confirmação. Se a resposta se perder, use Conferir envio anterior. Após recarregar, use Retomar trabalho salvo e confira os pedidos já gerados.
 5. Na cotação, use Adicionar fornecedor no alto da tabela para incluir quantos fornecedores precisar; salve com ao menos 2. Se o fornecedor não tiver um material, marque Indisponível na célula; para todos os itens dele, abra o menu do fornecedor e use Marcar todos como indisponíveis. Se a célula já tiver preço, a tela pede confirmação, porque a marca apaga esse preço. O motivo é opcional; Desfazer volta a esperar o preço, sem recuperar o valor apagado. Item indisponível fica fora do menor preço, do frete dividido e dos pedidos. Deixar o preço em branco quer dizer que o fornecedor ainda não respondeu. Frete, prazo e pagamento ficam em Subtotal e detalhes. No portal, zero quer dizer que o fornecedor não fornece o item; em branco, que ele ainda vai informar o preço.
 6. Para comparar uma cotação salva lado a lado, use Abrir mapa completo. Escolha o fornecedor de cada item ou use o botão Usar a sugestão; depois, Revisar decisão abre a conferência. Nada é gravado até você gerar os pedidos. Se outra pessoa mudou a cotação enquanto você editava, o servidor não salva por cima: abra a cotação de novo e refaça a alteração.
-7. Se nenhum fornecedor tiver um item, você pode gerar os pedidos dos outros: a cotação continua aberta com o que falta. Um fornecedor com resposta, documento, envio registrado ou item já decidido não pode ser removido. Buscar nos itens desta cotação só esconde linhas da tela; ao salvar, todos os itens são mantidos.
+7. Se nenhum fornecedor tiver um item, você pode gerar os pedidos dos outros: a cotação continua aberta com o que falta. Com a cotação aberta, em Documentos, anexe arquivos a qualquer fornecedor, mesmo sem preço. Um fornecedor com resposta, documento, envio registrado ou item já decidido não pode ser removido. Buscar nos itens desta cotação só esconde linhas da tela; ao salvar, todos os itens são mantidos.
 8. No celular, deslize a tabela para ver os outros fornecedores. Ao preparar uma cotação, use Salvar cotação no rodapé. Cancelar permite voltar à edição ou descartar alterações.
 
 ### Como conferir se deu certo
@@ -1129,7 +1130,7 @@ A decisão identifica os fornecedores e os itens atendidos.
 
 ### O que merece atenção
 
-Uma decisão parcial deixa outros itens em aberto. Se a proposta tem frete e um dos itens dela já virou pedido, o frete é cobrado inteiro no pedido do saldo, e esse pedido leva todos os itens pendentes dela. O botão Usar a sugestão escolhe a melhor oferta de cada item. Proposta com custos adicionais só entra quando leva todos os seus itens; se comprar tudo de um fornecedor sair mais barato, a sugestão é ele. Desconto, impostos e despesas entram na proporção do valor desses itens, sem passar do total da proposta. A alçada soma todos os pedidos da cotação, menos os cancelados. Na ficha da compra conjunta, abra Custos para comparar as propostas e Itens e orçamento para rastrear os vínculos registrados.
+Se a proposta tem frete e um dos itens dela já virou pedido, o frete é cobrado inteiro no pedido do saldo, e esse pedido leva todos os itens pendentes dela. O botão Usar a sugestão escolhe a melhor oferta de cada item. Proposta com custos adicionais só entra quando leva todos os seus itens; se comprar tudo de um fornecedor sair mais barato, a sugestão é ele. Desconto, impostos e despesas entram na proporção do valor desses itens, sem passar do total da proposta. A alçada soma todos os pedidos da cotação, menos os cancelados. Na ficha da compra conjunta, abra Custos para comparar as propostas e Itens e orçamento para rastrear os vínculos registrados.
 
 ### Quem cuida de cada parte
 
@@ -2188,14 +2189,17 @@ Confira banco, conta e período do extrato.
 14. Na linha do extrato, abra Documentos do movimento para anexar um comprovante ou nota fiscal, vincular uma nota existente e rubricar a conferência.
 15. Em Mais opções, abra Histórico e busque pelo identificador do registro.
 16. Para importar OFX ou QFX, confira Importar para a conta e compare com o original do banco. O mesmo identificador em contas diferentes pode corresponder a movimentos distintos. Se a prévia mostrar Importação bloqueada, resolva o motivo indicado e selecione o arquivo novamente. Se o mesmo original aparecer em outra conta ou sem conta atribuída, confira o lote em Extratos. Se a data ou o valor divergir, confira com o banco. Para linhas semelhantes sem identificador bancário, obtenha um OFX com os identificadores dos movimentos.
-17. Em Revisar, filtre Possível duplicidade em Motivo da revisão. Abra Conferir pagamentos existentes para comparar a saída com despesas pagas antes de criar outra.
-18. Em Conciliados, use o mesmo filtro e abra Revisar duplicidade para comparar a classificação do extrato com a despesa original e conferir o efeito da correção no DRE e no caixa.
-19. Ao confirmar uma baixa de nota ou pedido pelo extrato, confira a data da saída. Se o movimento tiver data futura no horário da Bahia, aguarde a liquidação antes de confirmar.
-20. Para o líquido CLT, use Revisar folha no débito e confira o título pelo funcionário, competência e saldo. Para um adiantamento já cadastrado, abra a apropriação da saída, selecione o funcionário e escolha Adiantamento registrado. Confira data, valor e comprovante antes de confirmar. O débito entra no caixa na data bancária. A compensação no holerite reduz o líquido e conserva o custo no DRE.
-21. Para aluguel ou locação, use Recebimento de locação: vincule a fatura já cadastrada ou escolha Registrar receita nova de locação. Em Conciliados, Editar classificação atualiza o mesmo lançamento do DRE, preservando valor, data bancária e identificadores.
-22. Quando chegar de Equipes por Ver na Conciliação, a origem identifica o funcionário e a fila mostra apenas o movimento escolhido. A automação fica pausada; abrir o atalho não grava, aprova nem desfaz pagamentos. Se o movimento não estiver mais disponível no seu acesso, a tela avisa. Use Voltar a Equipes no início da tela para retomar a consulta anterior.
-23. Para corrigir um Pix vinculado a várias faturas, o administrador abre Conciliados, escolhe Desfazer no movimento e confere o valor e a quantidade de faturas. Informe o motivo e selecione Confirmar estorno. O Pix volta para Revisar, as parcelas desse recebimento voltam a A receber e a receita correspondente sai do DRE da competência das faturas. As outras baixas permanecem no histórico. Se houver divergência ou período fechado, o ERP bloqueia o estorno de todo o lote.
-24. Em Revisar, abra Validar entrada no Pix recebido e selecione Valor a receber cadastrado em Origem da entrada. Confira o pagador, o vencimento e o saldo após a baixa. Use Confirmar entrada. Para serviço ou projeto, somente a parte recebida vira receita no mês do crédito. Rateio da sala e aporte movimentam apenas o caixa. Se o serviço já tiver medição ou contrato com cobrança, vincule o Pix à origem existente.
+17. Para importar uma planilha, use Importar extrato com um arquivo CSV ou XLSX que tenha colunas de data, descrição e valor, ou de crédito e débito. No CSV, as colunas podem ser separadas por ponto e vírgula ou vírgula, e os valores podem vir como 1.234,56. Na prévia, confira a data, o sinal e os centavos de cada linha. Linhas de saldo ou total aparecem como Linha de saldo ou total e não são importadas. Se uma linha aparecer como Inválida, corrija o arquivo e selecione-o de novo; nada é gravado antes disso. O formato .xls antigo não é lido: abra o arquivo no Excel e salve como .csv. Use sempre o mesmo formato para cada conta: o ERP não reconhece como repetido um movimento importado antes por OFX e depois por CSV ou XLSX. Se a prévia avisar que há movimentos com a mesma data e o mesmo valor de outros já registrados, compare com Extratos e use Cancelar prévia se o período já tiver sido importado.
+18. Em Revisar, filtre Possível duplicidade em Motivo da revisão. Abra Conferir pagamentos existentes para comparar a saída com despesas pagas antes de criar outra.
+19. Em Conciliados, use o mesmo filtro e abra Revisar duplicidade para comparar a classificação do extrato com a despesa original e conferir o efeito da correção no DRE e no caixa.
+20. Em planilhas CSV ou XLSX, se o banco separa crédito e débito em uma coluna D/C, ela define a entrada ou a saída. Linha com valor ou sinal que o ERP não reconhece aparece como Inválida e bloqueia o lote.
+21. Antes de importar qualquer extrato, compare Entradas e Saídas da prévia com os totais do banco. Eles somam o arquivo inteiro, inclusive os duplicados. Se o CSV ou XLSX traz o saldo em cada linha, o ERP confere a conta quando possível. Se avisar que os valores não acompanham a coluna de saldo, confira o movimento da linha indicada e cancele a prévia se houver erro. Saldo final no arquivo aparece no OFX que informa o saldo e na planilha em que a conta fecha.
+22. Ao confirmar uma baixa de nota ou pedido pelo extrato, confira a data da saída. Se o movimento tiver data futura no horário da Bahia, aguarde a liquidação antes de confirmar.
+23. Para o líquido CLT, use Revisar folha no débito e confira o título pelo funcionário, competência e saldo. Para um adiantamento já cadastrado, abra a apropriação da saída, selecione o funcionário e escolha Adiantamento registrado. Confira data, valor e comprovante antes de confirmar. O débito entra no caixa na data bancária. A compensação no holerite reduz o líquido e conserva o custo no DRE.
+24. Para aluguel ou locação, use Recebimento de locação: vincule a fatura já cadastrada ou escolha Registrar receita nova de locação. Em Conciliados, Editar classificação atualiza o mesmo lançamento do DRE, preservando valor, data bancária e identificadores.
+25. Quando chegar de Equipes por Ver na Conciliação, a origem identifica o funcionário e a fila mostra apenas o movimento escolhido. A automação fica pausada; abrir o atalho não grava, aprova nem desfaz pagamentos. Se o movimento não estiver mais disponível no seu acesso, a tela avisa. Use Voltar a Equipes no início da tela para retomar a consulta anterior.
+26. Para corrigir um Pix vinculado a várias faturas, o administrador abre Conciliados, escolhe Desfazer no movimento e confere o valor e a quantidade de faturas. Informe o motivo e selecione Confirmar estorno. O Pix volta para Revisar, as parcelas desse recebimento voltam a A receber e a receita correspondente sai do DRE da competência das faturas. As outras baixas permanecem no histórico. Se houver divergência ou período fechado, o ERP bloqueia o estorno de todo o lote.
+27. Em Revisar, abra Validar entrada no Pix recebido e selecione Valor a receber cadastrado em Origem da entrada. Confira o pagador, o vencimento e o saldo após a baixa. Use Confirmar entrada. Para serviço ou projeto, somente a parte recebida vira receita no mês do crédito. Rateio da sala e aporte movimentam apenas o caixa. Se o serviço já tiver medição ou contrato com cobrança, vincule o Pix à origem existente.
 
 ### Como conferir se deu certo
 
@@ -2332,6 +2336,7 @@ Tenha o equipamento, fornecedor, obra e período da locação.
 5. Para a conferência em campo, escolha o Período em Locações e clique em Imprimir checklist de equipamentos. Marque as obras, escolha Preparar checklist e depois Gerar relatório. Na prévia, use Imprimir checklist. Cada coluna é uma obra e cada linha é um tipo de equipamento. A ficha reúne a frota ativa e os equipamentos vinculados às obras no período, com uma linha por tipo. Total na frota soma as unidades cadastradas na frota ativa de cada tipo. Preencha somente as colunas das obras. Se precisar acrescentar uma obra à mão, use a coluna Outra obra e escreva seu nome no cabeçalho. A ficha sai em A4 na horizontal. Se a lista ocupar mais de uma página, os cabeçalhos se repetem. Preencha à mão os dias trabalhados, a quantidade de andaimes ou os furos executados. Registre o uso em qualquer obra, inclusive quando ele ainda não estiver cadastrado na ERP. Use as linhas livres para outros equipamentos e o campo Manutenção para anotar o equipamento e o serviço necessário. A impressão não grava medições nem muda faturamento ou DRE.
 6. Em Detalhes da locação, consulte Faturas para ver valor original, saldo revisado, autor, data e motivo. A revisão atualiza o saldo a receber na Conciliação. A fatura emitida, o que já foi recebido e o cálculo do DRE são preservados.
 7. Em Mapa de ocupação, os valores e eventos seguem a Obra escolhida, inclusive obras de clientes; as unidades livres contam a frota toda. Use as setas para andar na grade e Enter para abrir o registro.
+8. Na ARCD, em Locação de equipamentos, abra Histórico de locações até outubro para consultar contratos arquivados por obra ou cliente, equipamento ou código usando Buscar no histórico. Use Anterior e Próxima para percorrer as páginas. O arquivo é somente leitura.
 
 ### Como conferir se deu certo
 
@@ -4767,6 +4772,31 @@ As evidências e as rubricas ficam no histórico do movimento. Uma alteração p
 
 O registro documental preserva a classificação, as baixas e o DRE.
 
+<a id="guia-equip_historico_arcd"></a>
+
+## Locação de equipamentos · Histórico até outubro
+
+Consultar na ARCD os contratos de locação arquivados até outubro de 2026 sem alterar a operação da MRC.
+
+### Antes de começar
+
+Use perfil Administrador ou Financeiro sem restrição de obra na empresa ARCD.
+
+### Como fazer
+
+1. Abra Locação de equipamentos na ARCD.
+2. Expanda Histórico de locações até outubro para ver a lista com obra ou cliente, equipamento, período, quantidade e contrato.
+3. Digite em Buscar no histórico para filtrar por obra, equipamento ou código (a busca ignora acentos e volta para a primeira página).
+4. Use Anterior e Próxima para navegar quando houver mais de 12 contratos. Em telas estreitas, role a tabela para o lado para ver todas as colunas.
+
+### Como conferir se deu certo
+
+Os contratos arquivados aparecem somente para leitura, enquanto os contratos ativos continuam na operação da MRC.
+
+### O que merece atenção
+
+Os contratos arquivados não podem ser editados nem excluídos pela tela. Consultar ou filtrar o histórico não gera cobranças nem altera o DRE da ARCD ou da MRC.
+
 ## Aparência, botões e navegação
 
 ### Achar na cotação o insumo criado em Cadastros
@@ -4787,7 +4817,7 @@ Desde 16/12/2026 o limite de trabalho é de 42 horas por semana, com dois dias d
 
 ### Pedir preços aos fornecedores antes de tê-los
 
-Em Compras, na cotação com vários itens, você pode salvar sem preço. Em Adicionar cotação, inclua os itens, escolha ao menos 2 fornecedores e deixe o preço em branco para quem ainda vai responder; depois use Salvar. Em Comparar propostas, no Portal de resposta dos fornecedores, use Gerar link de cotação para cada fornecedor e envie o link; registre o envio no mesmo painel. O fornecedor informa preços, prazo e condições pelo link, sem ver as propostas dos concorrentes. Quando a resposta chegar, informe o motivo e use Aceitar resposta no mapa: só então o preço entra na comparação. Quem ainda não respondeu aparece no mapa como Aguardando preço, mas fica fora do menor preço, dos indicadores de concorrência e do ranking. Se a resposta trouxer item em branco, o preço que já existia é mantido e a tela avisa quais são e qual ficou o total. Você também pode digitar o preço recebido por telefone ou WhatsApp editando a cotação. A decisão continua exigindo justificativa quando um item tem só uma proposta. Se os itens da cotação mudarem, gere novos links.
+Em Compras, na cotação com vários itens, você pode salvar sem preço. Em Adicionar cotação, inclua os itens, escolha ao menos 2 fornecedores e deixe o preço em branco para quem ainda vai responder; depois use Salvar. Em Comparar propostas, no Portal de resposta dos fornecedores, use Gerar link de cotação para cada fornecedor e envie o link; registre o envio no mesmo painel. O fornecedor informa preços, prazo e condições pelo link, sem ver as propostas dos concorrentes. Quando a resposta chegar, informe o motivo e use Aceitar resposta no mapa: só então o preço entra na comparação. Quem ainda não respondeu aparece no mapa como Aguardando preço, mas fica fora do menor preço, dos indicadores de concorrência e do ranking. Se a resposta trouxer item em branco, o preço que já existia é mantido e a tela avisa quais são e qual ficou o total. Você também pode digitar o preço recebido por telefone ou WhatsApp editando a cotação. A decisão recomenda justificativa quando um item tem só uma proposta. Se os itens da cotação mudarem, gere novos links.
 
 ### Previsão de entrega do pedido gerado pela cotação
 

@@ -11,6 +11,8 @@ import {Dialog} from '../../design-system/primitives/Dialog.jsx';
 import {Checkbox} from '../../design-system/primitives/Checkbox.jsx';
 import {Badge as SemanticBadge} from '../../design-system/primitives/Badge.jsx';
 import BankImportPreview from "../financeiro/BankImportPreview.jsx";
+import {readStatementSheet} from "../../domains/conciliacao/statement-xlsx.js";
+import {readStatementCsv} from "../../domains/conciliacao/statement-csv.js";
 import {activeCompany} from "../../lib/company-scope.js";
 import {useHelpTopic} from "../help/HelpContext.jsx";
 import InterMrcStatement from "./InterMrcStatement.jsx";
@@ -65,7 +67,7 @@ import { LoadingState, Badge, Btn, Ic, Inp, Modal, PageHero, Sel, TabRow } from 
 import { C } from "../../legacy/palette.js";
 import { XLSX, carregarXLSX } from "../../legacy/files.js";
 import { fmt, fmtDate, today, uid } from "../../legacy/format.js";
-import { semAcentoConc, parseBRConc, chaveTransacao, somaRateios, sugerirRateio, diasEntre, sugerirMedicoes, sugerirPagamentoMaoObra, periodoPontoDaTransacao } from "../../domains/conciliacao/legacy-suggestions.js";
+import { semAcentoConc, chaveTransacao, somaRateios, sugerirRateio, diasEntre, sugerirMedicoes, sugerirPagamentoMaoObra, periodoPontoDaTransacao } from "../../domains/conciliacao/legacy-suggestions.js";
 import { OPERATIONAL_COMMAND } from "../../domains/sync/operational-commands";
 import {
   calcConciliacao,
@@ -764,57 +766,32 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
     setImportando(true);
     try {
       const nome = file.name.toLowerCase();
-      let banco = "", conta = "", brutas = [], hash = "";
+      let banco = "", conta = "", brutas = [], ignored = [], balance = null, unreadable = 0, hash = "";
 
       if (nome.endsWith(".ofx") || nome.endsWith(".qfx")) {
         const txt = await file.text();
         const r = parseOFX(txt);
-        banco = r.banco; conta = r.conta; brutas = r.trans;
+        banco = r.banco; conta = r.conta; brutas = r.trans; balance = r.saldo; unreadable = r.ilegiveis;
         hash = hashArquivo(txt);
+      } else if (nome.endsWith(".csv")) {
+        const statement = readStatementCsv(await file.arrayBuffer());
+        if (!statement.ok) { showToast(statement.reason, "error"); return; }
+        banco = file.name; brutas = statement.rows; ignored = statement.ignored; balance = statement.balance;
+        hash = hashArquivo(statement.text);
+      } else if (nome.endsWith(".xls") && await file.slice(0,2).text() !== "PK") {
+        // O .xls antigo é binário e o leitor só abre XLSX. Um XLSX salvo com a
+        // extensão .xls começa com "PK" e segue para o leitor de planilhas.
+        showToast("O formato .xls antigo não é lido. Abra no Excel e salve como .csv, ou exporte o OFX do banco.", "error");
+        return;
       } else {
-        // CSV / XLSX: detecta as colunas de data, descrição e valor
+        // XLSX: detecta as colunas de data, descrição e valor
         await carregarXLSX();
         const buf = await file.arrayBuffer();
         const wb  = await XLSX.read(buf, { type:"array", cellDates:false });
-        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header:1, defval:"", raw:false });
-
-        let hIdx = -1, cData = -1, cDesc = -1, cVal = -1, cCred = -1, cDeb = -1;
-        for (let r = 0; r < Math.min(15, rows.length); r++) {
-          const linha = (rows[r]||[]).map(c => String(c??"").toUpperCase());
-          const iData = linha.findIndex(h => h.includes("DATA") || h.includes("DT"));
-          const iDesc = linha.findIndex(h => h.includes("HISTÓRICO") || h.includes("HISTORICO") ||
-                                             h.includes("DESCRI") || h.includes("LANÇAMENTO") || h.includes("MEMO"));
-          const iVal  = linha.findIndex(h => h.includes("VALOR") || h.includes("MONTANTE"));
-          const iCred = linha.findIndex(h => h.includes("CRÉDITO") || h.includes("CREDITO") || h.includes("ENTRADA"));
-          const iDeb  = linha.findIndex(h => h.includes("DÉBITO") || h.includes("DEBITO") || h.includes("SAÍDA") || h.includes("SAIDA"));
-          if (iData >= 0 && iDesc >= 0 && (iVal >= 0 || iCred >= 0 || iDeb >= 0)) {
-            hIdx = r; cData = iData; cDesc = iDesc; cVal = iVal; cCred = iCred; cDeb = iDeb;
-            break;
-          }
-        }
-        if (hIdx < 0) { showToast("Não reconheci as colunas. Use o OFX do seu banco.", "error"); setImportando(false); return; }
-
-        const pData = (v) => {
-          const s = String(v??"").trim();
-          let m = s.match(/^(\d{2})[\/\-](\d{2})[\/\-](\d{4})/);        // dd/mm/aaaa
-          if (m) return `${m[3]}-${m[2]}-${m[1]}`;
-          m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);                       // aaaa-mm-dd
-          if (m) return `${m[1]}-${m[2]}-${m[3]}`;
-          return "";
-        };
-
-        brutas = rows.slice(hIdx+1).map((r,index) => {
-          const dt = pData(r[cData]);
-          const ds = String(r[cDesc] ?? "").trim();
-          let v = 0;
-          if (cVal >= 0)       v = parseBRConc(r[cVal]);
-          else {
-            const cr = cCred >= 0 ? parseBRConc(r[cCred]) : 0;
-            const db = cDeb  >= 0 ? parseBRConc(r[cDeb])  : 0;
-            v = cr - Math.abs(db);
-          }
-          return { data: dt, descricao: ds, valor: v, fitid: "", linha:hIdx+index+2, blank:r.every(cell=>!String(cell??"").trim()) };
-        }).filter(t => !t.blank);
+        // raw mantém número e data como estão na célula; em texto, perderiam centavos e dia.
+        const statement = readStatementSheet(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header:1, defval:"", raw:true }));
+        if (!statement.ok) { showToast(statement.reason, "error"); return; }
+        brutas = statement.rows; ignored = statement.ignored; balance = statement.balance;
         banco = file.name;
         hash = hashArquivo(`${file.name}|${file.size}|${file.lastModified}`);
       }
@@ -848,7 +825,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
       extrato.originalFile={size:file.size,dataUrl:'data:application/octet-stream;base64,'+original};
       movimentos.forEach(t => { t.extratoId = extrato.id; });
 
-      setImportPreview({statement:extrato,transactions:movimentos,invalid});
+      setImportPreview({statement:extrato,transactions:movimentos,invalid,ignored,balance,unreadable});
     } catch (e) {
       showToast("Erro ao ler o extrato. Confirme o formato (.ofx, .csv ou .xlsx).", "error");
     } finally {
@@ -1247,7 +1224,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
           </Button>}
           {interAvailable&&<Button variant="outline" disabled={conciliando||interSyncing} onClick={()=>{setAutomacaoAtiva(false);setInterOpen(true);}}>Consultar Inter</Button>}
           {!interAvailable&&podeOperarConc&&!currentUser?.obraId&&<Button variant="outline" disabled={reviewLocked||importando} onClick={()=>setInterStatementOpen(true)}>Consultar Banco Inter</Button>}
-          <input ref={importFileRef} type="file" accept=".ofx,.qfx,.csv,.xlsx,.xls" onChange={e=>{const file=e.target.files?.[0];e.target.value="";importar(file);}} hidden/>
+          <input ref={importFileRef} type="file" accept=".ofx,.qfx,.csv,.xlsx" onChange={e=>{const file=e.target.files?.[0];e.target.value="";importar(file);}} hidden/>
           <Button variant={interAvailable?"outline":undefined} disabled={importando||interSyncing} onClick={()=>importFileRef.current?.click()}>
             <Ic n="download" s={12} color="currentColor"/>{importando?"Lendo extrato...":"Importar extrato"}
           </Button>

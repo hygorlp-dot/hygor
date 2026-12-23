@@ -195,6 +195,8 @@ export const projectDataForUser = (payload = {}, user = {}) => {
     allowedSections.add(section);
   }
   if(allowedSections.has('locacoesEquip'))for(const field of ['equipmentRentalCostFacts','rentalClientSites','rentalClientWorks','rentalExternalClients','rentalCompanyTransfer'])allowedSections.add(field);
+  if(allowedSections.has('locacoesEquip'))allowedSections.add('rentalArchivedIds');
+  if(user.role==='financeiro'&&!user.obraId&&podeAcessarAba(user,'equip_fin'))allowedSections.add('rentalHistoryConsultation');
   if(canReadTitles)allowedSections.add('companyReceivables');
   if(canReadMovDocs)allowedSections.add('reconciliationDocuments');
   // Suprimentos lança contratos de terceiros; os dados do prestador (inclusive bancários) só vão com a aba.
@@ -292,6 +294,12 @@ export const projectDataForUser = (payload = {}, user = {}) => {
     const value = payload[key];
     if (value === undefined) continue;
     if (key === "obras") { out.obras = (value || []).filter(item => hasObra({ obraId:item.id }, allowedObras)).map(sanitizeObra); continue; }
+    if (key === "rentalArchivedIds") {
+      if (!allowedObras.size) { out.rentalArchivedIds = value; continue; }
+      const visibleIds = new Set(filterByObra(payload.locacoesEquip, allowedObras).map(row => row.id));
+      out.rentalArchivedIds = (value || []).filter(id => visibleIds.has(id));
+      continue;
+    }
     if(key==='rentalInvoices'){
       const invoices=(value||[]).filter(invoice=>!allowedObras.size||allowedObras.has(String(invoice.workId||'')));
       const full=podeAcessarAba(user,'equip_fin')||(!allowedObras.size&&podeAcessarAba(user,'conc'));

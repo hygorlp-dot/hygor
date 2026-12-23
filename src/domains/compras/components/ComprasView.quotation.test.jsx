@@ -10,12 +10,14 @@ import {
 import Compras from "./ComprasView.jsx";
 
 vi.mock("../../../features/workflow/attempt-store.js", () => ({ attemptStore: { protect: async () => "recibo-de-teste", resolve: async () => {} } }));
+const enviarArquivo = vi.hoisted(() => vi.fn());
+vi.mock("../../../api", async original => ({ ...(await original()), enviarArquivoOneDrive: enviarArquivo }));
 vi.mock("../../../hooks/useBreakpoint.js", () => ({
   useBreakpoint: () => ({ isDesktop: true, isMobile: false, pick: (_mobile, _tablet, desktop) => desktop, cols: () => "1fr", formGrid: () => "1fr" }),
 }));
 
 const COMPRAS = { id: "u-compras", nome: "Compras QA", role: "compras", active: true };
-const [ALFA, BETA, , , EPSILON] = NOMES_FORNECEDORES;
+const [ALFA, BETA, GAMA, , EPSILON] = NOMES_FORNECEDORES;
 let estado, comandos, avisos, antesDeAplicar;
 
 function App({ usuario }) {
@@ -184,6 +186,96 @@ describe("cotação salva", () => {
     expect(estado.cotacoes[0].status).toBe("aberta");
   });
 
+  it("trocar o fornecedor de um item atualiza o resumo dos pedidos, que vem antes dos itens", async () => {
+    await abrirTela(comCotacao(cotacaoSc0002()));
+    const mapa = await abrirMapa();
+    await clicar(campo(`Escolher Insumo 0 · ${ALFA}`, mapa));
+    await clicar(campo(`Escolher Insumo 1 · ${BETA}`, mapa));
+    await clicar(botao("Revisar decisão de 2 itens", mapa));
+    const decisao = dialogo("Decisão do mapa de cotação"), resumo = () => um("section", "Resumo dos pedidos", decisao);
+    const fornecedor = campo(/^Fornecedor · Insumo 0( ·|$)/, decisao);
+    expect(texto(resumo())).toContain("2 pedidos · R$ 40,00");
+    expect(resumo().compareDocumentPosition(fornecedor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Beta cobra R$ 11,00 no insumo 0: 2 × 11 + 2 × 10, agora num pedido só.
+    await preencher(fornecedor, propostaId(1));
+    expect(texto(resumo())).toContain("1 pedido · R$ 42,00");
+    expect(texto(resumo())).not.toContain(ALFA);
+    expect(comandos).toHaveLength(0);
+  });
+
+  it("aba Documentos mostra o convidado sem preço e anexa o arquivo na participação dele", async () => {
+    enviarArquivo.mockReset().mockResolvedValue({ ok: true, item: { id: "arq-1", name: "proposta-gama.pdf", webUrl: "https://example.test/proposta-gama.pdf" } });
+    await abrirTela(comCotacao(cotacaoSc0002({ ofertantes: [0, 1] })));
+    expect(estado.cotacoes[0].convidados.map(c => c.id)).toContain(propostaId(2));
+    const propostas = structuredClone(estado.cotacoes[0].propostas);
+    await irPara("Cotar");
+    await clicar(botao(/^Comparar propostas · /));
+    await clicar(um('[role="tab"]', "Documentos"));
+    const doGama = [...document.querySelectorAll(".purchase-quote-documents")].filter(no => texto(no).includes(GAMA));
+    expect(doGama).toHaveLength(1);
+    const arquivo = doGama[0].querySelector('input[type="file"]');
+    Object.defineProperty(arquivo, "files", { value: [new File(["sintético"], "proposta-gama.pdf", { type: "application/pdf" })] });
+    await act(async () => { arquivo.dispatchEvent(new Event("change", { bubbles: true })); });
+    await clicar(botao("Anexar documento", dialogo("Anexar documento da cotação")));
+    await esperar(() => avisos.length > 0);
+    expect(ultimoAviso()).toBe("Documento anexado à cotação.");
+    expect(enviarArquivo).toHaveBeenCalledTimes(1);
+    expect(comandos).toHaveLength(1);
+    expect(comandos[0]).toMatchObject({ type: OPERATIONAL_COMMAND.PURCHASE_QUOTE_DOCUMENT_ATTACHED,
+      payload: { quoteId: COTACAO_ID, proposalId: propostaId(2), document: { id: "arq-1", url: "https://example.test/proposta-gama.pdf" } } });
+    expect(estado.cotacoes[0].convidados.find(c => c.id === propostaId(2)).documentos.map(d => d.id)).toEqual(["doc-2", "arq-1"]);
+    expect(estado.cotacoes[0].propostas).toEqual(propostas);
+  });
+
+  it.each([
+    ["Compras com a cotação aberta", "compras", "aberta", true],
+    ["Administração com a cotação aberta", "admin", "aberta", true],
+    ["Engenharia com a cotação aberta", "engenheiro", "aberta", false],
+    ["Financeiro com a cotação aberta", "financeiro", "aberta", false],
+    ["Compras com a cotação decidida", "compras", "decidida", false],
+  ])("documentos da cotação: %s", async (_caso, role, status, anexa) => {
+    const dados = comCotacao(cotacaoSc0002());
+    // Beta fica sem documento; os outros quatro mantêm o seu.
+    const propostas = dados.cotacoes[0].propostas.map(p => (p.id === propostaId(1) ? { ...p, documentos: [] } : p));
+    await abrirTela({ ...dados, cotacoes: [{ ...dados.cotacoes[0], status, propostas }] }, { ...COMPRAS, role });
+    await irPara("Cotar");
+    await clicar(botao(/^Comparar propostas · /));
+    await clicar(um('[role="tab"]', "Documentos"));
+    const cartoes = [...document.querySelectorAll(".purchase-quote-documents")];
+    expect(cartoes.map(no => [...no.querySelectorAll("a")].map(a => a.getAttribute("href")))).toEqual(
+      [0, 1, 2, 3, 4].map(i => (i === 1 ? [] : [`https://example.test/proposta-${i}.pdf`])));
+    expect(cartoes.map(no => no.querySelectorAll('button, input[type="file"]').length > 0)).toEqual(Array(5).fill(anexa));
+    expect(cartoes.map(no => /\+ Anexar (documento|outro)/.test(texto(no)))).toEqual(Array(5).fill(anexa));
+    expect(cartoes.map(no => texto(no).includes("Nenhum documento"))).toEqual([0, 1, 2, 3, 4].map(i => !anexa && i === 1));
+  });
+
+  it("dividir proposta com frete mostra o motivo no lugar do total, antes dos itens, e bloqueia os pedidos", async () => {
+    const base = cotacaoSc0002(), preco = [10, 20];
+    await abrirTela(comCotacao({ ...base, itens: base.itens.slice(0, 3), propostas: base.propostas.slice(0, 2).map((p, i) => ({ ...p,
+      precos: Object.fromEntries([0, 1, 2].map(j => [itemCotacaoId(j), preco[i]])), custoFinal: { ...p.custoFinal, frete: i ? 0 : 5 } })) }));
+    const mapa = await abrirMapa();
+    await clicar(botao("Usar a sugestão", mapa));
+    await clicar(botao("Revisar decisão de 3 itens", mapa));
+    const decisao = dialogo("Decisão do mapa de cotação"), fornecedor = campo(/^Fornecedor · Insumo 0( ·|$)/, decisao);
+    const regiao = () => { const achadas = [...decisao.querySelectorAll('[role="status"]')].filter(no => /R\$ 65,00|integralmente/.test(texto(no))); expect(achadas).toHaveLength(1); return achadas[0]; };
+    const inicial = regiao();
+    expect(texto(inicial)).toContain("1 pedido · R$ 65,00");
+    expect(botao("Gerar pedidos", decisao).disabled).toBe(false);
+    await preencher(fornecedor, propostaId(1));
+    // A mesma região troca de conteúdo, para o leitor de tela anunciar.
+    expect(regiao()).toBe(inicial);
+    expect(texto(inicial)).toMatch(/custos adicionais deve ser comprada integralmente/);
+    expect(texto(inicial)).not.toContain("R$ 65,00");
+    expect(inicial.compareDocumentPosition(fornecedor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(botao("Gerar pedidos", decisao).disabled).toBe(true);
+    await preencher(fornecedor, propostaId(0));
+    expect(regiao()).toBe(inicial);
+    expect(texto(inicial)).toContain("1 pedido · R$ 65,00");
+    expect(texto(inicial)).not.toContain("integralmente");
+    expect(botao("Gerar pedidos", decisao).disabled).toBe(false);
+    expect(comandos).toHaveLength(0);
+  });
+
   it("cancelar a decisão volta ao mapa com as escolhas e nada gravado", async () => {
     await abrirTela(comCotacao(cotacaoSc0002()));
     const mapa = await abrirMapa();
@@ -229,7 +321,7 @@ describe("cotação salva", () => {
     expect(coluna(ALFA)).toContain("Nota sem histórico");
     await clicar(campo(`Escolher Insumo 1 · ${BETA}`, mapa));
     await clicar(botao("Revisar decisão de 1 item", mapa));
-    const opcoes = [...campo("Fornecedor · Insumo 1", dialogo("Decisão do mapa de cotação")).options].map(texto);
+    const opcoes = [...campo("Fornecedor · Insumo 1 · 2 UN", dialogo("Decisão do mapa de cotação")).options].map(texto);
     expect(opcoes.find(o => o.startsWith(BETA))).toContain(`nota ${nota}`);
   });
 });

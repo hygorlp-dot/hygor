@@ -74,6 +74,7 @@ export default defineConfig({
     {name:"dre-reconciliation-mobile",testMatch:/dre-reconciliation\.spec\.js/,use:{browserName:"chromium",viewport:{width:390,height:844},isMobile:true,hasTouch:true}},
     {name:"reconciliation-categories-desktop",testMatch:/reconciliation-categories\.spec\.js/,use:{browserName:"chromium",viewport:{width:1440,height:1000}}},
     {name:"reconciliation-categories-mobile",testMatch:/reconciliation-categories\.spec\.js/,use:{browserName:"chromium",viewport:{width:390,height:844},isMobile:true,hasTouch:true}},
+    {name:"conciliacao-csv",testMatch:/conciliacao-csv\.spec\.js/,use:{browserName:"chromium"}},
     { name:"pilot-recovery-desktop",testMatch:/pilot-recovery\.spec\.js/,use:{browserName:"chromium",viewport:{width:1440,height:1000}} },
     { name:"pilot-recovery-mobile",testMatch:/pilot-recovery\.spec\.js/,use:{browserName:"chromium",viewport:{width:390,height:844},isMobile:true,hasTouch:true} },
     { name:"company-isolation-desktop",testMatch:/company-isolation\.spec\.js/,use:{browserName:"chromium",viewport:{width:1440,height:1000}} },

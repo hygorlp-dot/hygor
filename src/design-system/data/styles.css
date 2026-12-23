@@ -98,3 +98,9 @@
   .arcd-data-table__table[data-column-layout="queue"] td { overflow-wrap:anywhere; }
   .arcd-data-table__table[data-column-layout="queue"] td:last-child button { max-width:100%;white-space:normal; }
 }
+
+/* F7: alvo de toque de 44 px no celular para a busca e a ordenação da tabela. */
+@media (max-width: 767px) {
+  .arcd-data-table__search { min-height: var(--arcd-touch-target); font-size: var(--arcd-type-control-touch); }
+  .arcd-data-table__sort { min-height: var(--arcd-touch-target); min-width: var(--arcd-touch-target); }
+}

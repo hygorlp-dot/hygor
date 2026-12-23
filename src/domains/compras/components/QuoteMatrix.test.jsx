@@ -31,6 +31,11 @@ function Tela({ inicial, visiveis = null, ...props }) {
 const abrir = (inicial, props) => montar(<Tela inicial={inicial} {...props} />);
 const menuDe = nome => um("summary", `Mais ações de ${nome}`).closest("details");
 const colunas = () => [...document.querySelectorAll("thead th")].slice(1);
+// Condições de um fornecedor em "Subtotal e detalhes"; o traço é lido como "Não se aplica".
+const TRACO = "—Não se aplica";
+const condicoes = (coluna, extras = []) => Object.fromEntries(["Frete", "Prazo de entrega", "Pagamento", ...extras]
+  .map(nome => [nome, texto(um("tfoot th", nome).closest("tr").querySelectorAll("td")[coluna])]));
+const prazoNoCabecalho = coluna => texto(colunas()[coluna].querySelector(".quote-matrix__extra"));
 const precos = () => Object.fromEntries(atual.propostas.map(p => [p.id, p.precos]));
 
 beforeEach(() => { novos = 0; });
@@ -157,6 +162,43 @@ describe("indisponibilidade", () => {
     expect(texto(alfa)).not.toContain("Menor preço");
     expect(texto(beta)).toContain("Menor preço");
     expect(campo(`Escolher Insumo 0 · ${ALFA}`).disabled).toBe(true);
+  });
+
+  it("fornecedor todo indisponível não oferece selecionar itens nem mostra frete, prazo e pagamento", async () => {
+    const inicial = recorte(2, 2, { indisponiveis: marcarIndisponiveis([0], [0, 1]) });
+    inicial.propostas = inicial.propostas.map((p, i) => ({ ...p, prazoDias: 4 + i, condicoesPagamento: "28 dias", custoFinal: { ...ZERO, frete: 50 + i } }));
+    await abrir(inicial);
+    // O botão do Alfa só guarda a altura do cabeçalho: o CSS esconde `data-vazio`, e o e2e confere a visibilidade real.
+    expect(todos("button", /^Selecionar itens disponíveis/).map(no => [no.getAttribute("aria-label"), no.hasAttribute("data-vazio")])).toEqual([
+      [`Selecionar itens disponíveis · ${ALFA}`, true], [`Selecionar itens disponíveis · ${BETA}`, false]]);
+    expect([0, 1].map(prazoNoCabecalho)).toEqual(["Prazo —", "5 dias"]);
+    await clicar(botao("Subtotal e detalhes"));
+    expect(condicoes(0)).toEqual({ Frete: TRACO, "Prazo de entrega": TRACO, Pagamento: TRACO });
+    expect(condicoes(1)).toEqual({ Frete: "R$ 51,00", "Prazo de entrega": "5 dias", Pagamento: "28 dias" });
+  });
+
+  it("fornecedor aguardando mantém as condições já digitadas; só o que está vazio vira traço", async () => {
+    const inicial = recorte(2, 3);
+    Object.assign(inicial.propostas[0], { precos: {}, prazoDias: 7, condicoesPagamento: "28 dias", custoFinal: { frete: 50 } });
+    Object.assign(inicial.propostas[1], { precos: {}, prazoDias: "", condicoesPagamento: "", custoFinal: {} });
+    await abrir(inicial);
+    expect(texto(colunas()[0])).toContain("Aguardando");
+    expect([0, 1].map(prazoNoCabecalho)).toEqual(["7 dias", "Prazo —"]);
+    await clicar(botao("Subtotal e detalhes"));
+    expect(condicoes(0, ["Desconto"])).toEqual({ Frete: "R$ 50,00", "Prazo de entrega": "7 dias", Pagamento: "28 dias", Desconto: TRACO });
+    expect(condicoes(1)).toEqual({ Frete: TRACO, "Prazo de entrega": TRACO, Pagamento: TRACO });
+  });
+
+  it("explica por que não dá para marcar todos como indisponíveis", async () => {
+    const inicial = recorte(2, 3, { indisponiveis: marcarIndisponiveis([0], [0, 1]),
+      respostasFornecedor: [{ id: "r-1", proposalId: propostaId(1), fornecedorId: fornecedorId(1), status: "pendente" }] });
+    await abrir(inicial);
+    await clicar(botao("+ Adicionar fornecedor"));
+    const marcacao = menu => [botao("Marcar todos como indisponíveis", menu).disabled, texto(menu).match(/Marcação bloqueada: [^.]+\./)?.[0]];
+    expect(marcacao(menuDe(ALFA))).toEqual([true, "Marcação bloqueada: nenhum item a marcar."]);
+    expect(marcacao(menuDe(BETA))).toEqual([true, "Marcação bloqueada: revise a resposta recebida."]);
+    expect(marcacao(menuDe(GAMA))).toEqual([false, undefined]);
+    expect(marcacao(menuDe("Fornecedor não escolhido"))).toEqual([true, "Marcação bloqueada: escolha o fornecedor."]);
   });
 });
 

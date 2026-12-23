@@ -34,11 +34,12 @@ describe("Button", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it("não executa quando desabilitado e sinaliza carregamento", () => {
+  it("não executa durante o carregamento e sinaliza ocupado sem desabilitar o foco", () => {
     const onClick = vi.fn();
     const container = render(<Button loading onClick={onClick}>Salvar</Button>);
     const button = container.querySelector("button");
-    expect(button.disabled).toBe(true);
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
     expect(button.getAttribute("aria-busy")).toBe("true");
     act(() => button.click());
     expect(onClick).not.toHaveBeenCalled();

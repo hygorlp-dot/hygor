@@ -258,7 +258,7 @@ export const resumoDaCotacao=(quote,nomeFornecedor=()=>"")=>{
       :`${tudo}${divide&&menores?" e já é a combinação mais barata":""}.`);
   }else frases.push(`Nenhum fornecedor cotou todos os itens.${divide?` P${criterio}, o total é ${reais(dividido)}, em ${pedidos}.`:""}`);
   const semConcorrencia=linhas.filter(linha=>linha.ofertas.length<2).length;
-  if(semConcorrencia)frases.push(`${contar(semConcorrencia,"item tem","itens têm")} só uma proposta e ${semConcorrencia===1?"exige":"exigem"} justificativa.`);
+  if(semConcorrencia)frases.push(`${contar(semConcorrencia,"item tem","itens têm")} só uma proposta; justificativa recomendada.`);
   const prazos=resumo.filter(r=>Number(r.proposta.prazoDias)>0).sort((a,b)=>Number(a.proposta.prazoDias)-Number(b.proposta.prazoDias));
   if(prazos.length>1&&Number(prazos[0].proposta.prazoDias)<Number(prazos.at(-1).proposta.prazoDias))
     frases.push(`Prazo de entrega: ${prazos.map(r=>`${nome(r.proposta)}, ${contar(Number(r.proposta.prazoDias),"dia","dias")}`).join("; ")}.`);
