@@ -415,6 +415,39 @@ describe("escopo servidor de comandos operacionais",()=>{
       command:{type:OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_SAVED,payload:{rental:{id:"loc-x",obraId:"obra-b",workId:"obra-a"}}},
     })).toMatchObject({ok:false});
   });
+  it("valida a obra gravada e a obra de destino ao editar uma locação existente em EQUIPMENT_RENTAL_SAVED",()=>{
+    const site="rental-site:arcd:rx7uzocuy5dj";
+    const multiData={
+      ...data,
+      locacoesEquip:[
+        ...data.locacoesEquip,
+        {id:"loc-b",obraId:"obra-b",equipamentoId:"eq-b"},
+        {id:"loc-cli",obraId:"",rentalSiteReferences:{obraId:site},equipamentoId:"eq-b"},
+      ],
+    };
+    const save=rental=>({type:OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_SAVED,payload:{rental}});
+    // Usuário restrito à obra-a tentando editar locação da obra-b fingindo obra-a.
+    expect(validateOperationalCommandScope({user,data:multiData,command:save({id:"loc-b",obraId:"obra-a"})})).toMatchObject({ok:false});
+    // Usuário restrito à obra-a tentando editar locação de obra de cliente fingindo obra-a.
+    expect(validateOperationalCommandScope({user,data:multiData,command:save({id:"loc-cli",obraId:"obra-a"})})).toMatchObject({ok:false});
+    // Usuário restrito à obra-a tentando mover locação da obra-a para obra-b ou para obra de cliente.
+    expect(validateOperationalCommandScope({user,data:multiData,command:save({id:"loc-a",obraId:"obra-b"})})).toMatchObject({ok:false});
+    expect(validateOperationalCommandScope({user,data:multiData,command:save({id:"loc-a",obraId:site})})).toMatchObject({ok:false});
+    // A tela reenvia a referência antiga de uma locação que já esteve em obra de cliente.
+    // O comando descarta esses dois campos; a obra gravada e a de destino é que valem.
+    expect(validateOperationalCommandScope({user,data:multiData,command:save({id:"loc-a",obraId:"obra-a",workId:"obra-b"})})).toMatchObject({ok:true,obraId:"obra-a"});
+    expect(validateOperationalCommandScope({user,data:multiData,command:save({id:"loc-a",obraId:"obra-a",rentalSiteReferences:{obraId:site}})})).toMatchObject({ok:true,obraId:"obra-a"});
+    expect(validateOperationalCommandScope({user,data:multiData,command:save({id:"loc-b",obraId:"obra-a",workId:"obra-a"})})).toMatchObject({ok:false});
+    // Usuário restrito à obra-a editando locação da própria obra-a.
+    expect(validateOperationalCommandScope({user,data:multiData,command:save({id:"loc-a",obraId:"obra-a"})})).toMatchObject({ok:true,obraId:"obra-a"});
+    // Administrador sem obraId editando e transferindo entre obras.
+    const admin={id:"adm",role:"admin",obraId:""};
+    expect(validateOperationalCommandScope({user:admin,data:multiData,command:save({id:"loc-b",obraId:"obra-b"})})).toMatchObject({ok:true,obraId:"obra-b"});
+    expect(validateOperationalCommandScope({user:admin,data:multiData,command:save({id:"loc-a",obraId:"obra-b"})})).toMatchObject({ok:true,obraId:"obra-a"});
+    // Financeiro geral sem obraId editando locação de obra de cliente.
+    const finGeral={id:"fin",role:"financeiro",obraId:""};
+    expect(validateOperationalCommandScope({user:finGeral,data:multiData,command:save({id:"loc-cli",obraId:site})})).toMatchObject({ok:true,obraId:site});
+  });
   it("trata patrimônio como empresa e bloqueia operador restrito a obra",()=>{
     const command={type:OPERATIONAL_COMMAND.ASSET_SAVED,payload:{asset:{id:"a1",name:"Notebook"}}};
     expect(validateOperationalCommandScope({user:{role:"admin",obraId:"obra-a"},data,command})).toMatchObject({ok:true,scope:"company"});
