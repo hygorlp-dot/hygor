@@ -68,13 +68,15 @@ function amountSide(text){
  return /^(C|CRED|CREDITOS?|E|ENTRADAS?)$/.test(word)||value==='+'?'C':'';
 }
 
+const ownSign=text=>/[-+(\u2212]|[CD]$/.test(plain(text));
+
 // O banco pode dar qualquer nome à coluna D/C ("Inf.", "Operação" ou nenhum). O conteúdo só
 // vale como indício se nenhum valor do arquivo traz sinal próprio. Com os dois lados presentes,
 // a coluna define o sinal; só com débito, pode ser outra coisa (cartão, categoria): fica em dúvida.
 function withDirection(columns,movements){
  if(columns.amount<0||columns.direction>=0)return columns;
  const text=(fields,index)=>plain(fields[index]);
- if(movements.some(({fields})=>/[-+(\u2212]|[CD]$/.test(text(fields,columns.amount))))return columns;
+ if(movements.some(({fields})=>ownSign(fields[columns.amount])))return columns;
  const width=movements.reduce((max,{fields})=>Math.max(max,fields.length),0);
  let doubt=-1;
  for(let index=0;index<width;index++){
@@ -137,6 +139,38 @@ function statementTable(text){
  return {failure:failure||'Não reconheci as colunas do CSV. O cabeçalho precisa ter data, descrição e valor. Se preferir, use o OFX do seu banco.'};
 }
 
+const cents=value=>Math.round((value??NaN)*100);
+const byDate=(first,second)=>first.data<second.data?-1:first.data>second.data?1:0;
+
+// Prova o sinal e os centavos: saldo anterior + valor = saldo da linha, da data mais antiga para
+// a mais nova. No mesmo dia, o banco pode listar nas duas ordens. `signed` diz se o arquivo traz
+// sinal próprio: sem ele, uma conta devedora com tudo invertido também fecharia. Devolve null
+// quando não dá para concluir.
+function checkRunningBalance(rows,opening,signed){
+ const lines=rows.map(row=>({line:row.linha,data:row.data,amount:cents(row.valor),balance:cents(row.saldo)}));
+ if(!lines.length||lines.some(row=>!row.data||!Number.isFinite(row.amount)||!Number.isFinite(row.balance)))return null;
+ const orders=[lines,[...lines].reverse()].map(order=>order.sort(byDate));
+ // Saldo igual em movimentos seguidos do mesmo dia é o saldo do dia repetido, não o de cada linha.
+ if(orders[0].some((row,index)=>index&&row.data===orders[0][index-1].data&&row.balance===orders[0][index-1].balance))return null;
+ const attempts=orders.map(ordered=>{
+  const before=index=>index?ordered[index-1].balance:opening;
+  return {finalCents:ordered.at(-1).balance,breaks:ordered.filter((row,index)=>before(index)!==null&&before(index)+row.amount!==row.balance)};
+ });
+ const matching=attempts.filter(attempt=>!attempt.breaks.length);
+ if(!matching.length)return {matches:false,line:attempts[attempts[1].breaks.length<attempts[0].breaks.length?1:0].breaks[0].line};
+ if(!signed||(lines.length<2&&opening===null)||new Set(matching.map(attempt=>attempt.finalCents)).size>1)return null;
+ return {matches:true,finalCents:matching[0].finalCents,complete:opening!==null};
+}
+
+// Saldo de abertura mais antigo da conta. Valores diferentes na mesma data não dizem qual vale.
+function openingBalance(ignored,rows){
+ const start=rows.map(row=>row.data).sort()[0];
+ const found=ignored.filter(row=>/ANTERIOR|INICIAL/.test(plain(row.descricao))&&!/APL|INVEST|POUP|BLOQ/.test(plain(row.descricao)))
+  .map(row=>({data:row.data,balance:cents(row.saldo??row.valor)})).filter(row=>Number.isFinite(row.balance)&&row.data<=start).sort(byDate);
+ const oldest=found.filter(row=>row.data===found[0].data);
+ return new Set(oldest.map(row=>row.balance)).size===1?oldest[0].balance:null;
+}
+
 /** Transforma as linhas abaixo do cabeçalho em movimentos. `ignored` reúne linhas de saldo e total, que não são movimentos. */
 export function interpretStatement(header,records){
  const cellOf=fields=>index=>String(fields[index]??'').trim();
@@ -154,11 +188,17 @@ export function interpretStatement(header,records){
    valor:broken||kind==='unknown'?NaN:rowAmount(columns,cell),
    valorOriginal:(columns.amount>=0?[columns.amount]:[columns.credit,columns.debit]).map(cell).filter(Boolean).join(' / '),
    fitid:'',linha:line,
+   // Com duas colunas de saldo (disponível, bloqueado) não dá para saber qual acompanha os movimentos.
+   saldo:columns.balances.length===1?statementAmount(cell(columns.balances[0])):null,
   };
   if(kind==='balance')ignored.push(row);
   else rows.push(row);
  }
- return {rows,ignored};
+ // A coluna D/C pode ser do saldo: toda saída precisa trazer o sinal no próprio valor.
+ const ownDebit=row=>/[-(\u2212]|D$/.test(plain(row.valorOriginal));
+ const signed=rows.some(row=>row.saldo<0)||(columns.amount<0?columns.credit>=0&&columns.debit>=0
+  :rows.some(row=>ownSign(row.valorOriginal))&&rows.every(row=>!(row.valor<0)||ownDebit(row)));
+ return {rows,ignored,balance:checkRunningBalance(rows,openingBalance(ignored,rows),signed)};
 }
 
 /** Lê o extrato em CSV. */

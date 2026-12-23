@@ -766,17 +766,17 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
     setImportando(true);
     try {
       const nome = file.name.toLowerCase();
-      let banco = "", conta = "", brutas = [], ignored = [], hash = "";
+      let banco = "", conta = "", brutas = [], ignored = [], balance = null, unreadable = 0, hash = "";
 
       if (nome.endsWith(".ofx") || nome.endsWith(".qfx")) {
         const txt = await file.text();
         const r = parseOFX(txt);
-        banco = r.banco; conta = r.conta; brutas = r.trans;
+        banco = r.banco; conta = r.conta; brutas = r.trans; balance = r.saldo; unreadable = r.ilegiveis;
         hash = hashArquivo(txt);
       } else if (nome.endsWith(".csv")) {
         const statement = readStatementCsv(await file.arrayBuffer());
         if (!statement.ok) { showToast(statement.reason, "error"); return; }
-        banco = file.name; brutas = statement.rows; ignored = statement.ignored;
+        banco = file.name; brutas = statement.rows; ignored = statement.ignored; balance = statement.balance;
         hash = hashArquivo(statement.text);
       } else if (nome.endsWith(".xls") && await file.slice(0,2).text() !== "PK") {
         // O .xls antigo é binário e o leitor só abre XLSX. Um XLSX salvo com a
@@ -791,7 +791,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
         // raw mantém número e data como estão na célula; em texto, perderiam centavos e dia.
         const statement = readStatementSheet(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header:1, defval:"", raw:true }));
         if (!statement.ok) { showToast(statement.reason, "error"); return; }
-        brutas = statement.rows; ignored = statement.ignored;
+        brutas = statement.rows; ignored = statement.ignored; balance = statement.balance;
         banco = file.name;
         hash = hashArquivo(`${file.name}|${file.size}|${file.lastModified}`);
       }
@@ -825,7 +825,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
       extrato.originalFile={size:file.size,dataUrl:'data:application/octet-stream;base64,'+original};
       movimentos.forEach(t => { t.extratoId = extrato.id; });
 
-      setImportPreview({statement:extrato,transactions:movimentos,invalid,ignored});
+      setImportPreview({statement:extrato,transactions:movimentos,invalid,ignored,balance,unreadable});
     } catch (e) {
       showToast("Erro ao ler o extrato. Confirme o formato (.ofx, .csv ou .xlsx).", "error");
     } finally {

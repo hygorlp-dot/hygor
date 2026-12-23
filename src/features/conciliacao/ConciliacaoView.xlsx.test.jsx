@@ -51,3 +51,25 @@ it("lê data e centavos das células numéricas do Excel sem alterar o movimento
     ["12/12/2026", "Texto brasileiro", "R$ 1.234,56"],
   ]);
 });
+
+const previewText = () => document.querySelector(".financial-preview").textContent.replace(/\s/g, " ");
+
+it("mostra os totais do arquivo e confirma a coluna de saldo", async () => {
+  await importWorkbook([["Data", "Histórico", "Valor", "Saldo"], ["10/12/2026", "Entrada", 1500, 1600], ["11/12/2026", "Saída", -200.5, 1399.5]]);
+  const totals = [...document.querySelectorAll('[aria-label="Totais do arquivo"] > div')].map(item => item.textContent.replace(/\s/g, " "));
+  expect(totals).toEqual(["EntradasR$ 1.500,001 movimento", "Saídas-R$ 200,501 movimento", "Entradas menos saídasR$ 1.299,50Arquivo inteiro",
+    "Saldo final no arquivoR$ 1.399,50Último saldo do extrato"]);
+  expect(previewText()).toContain("acompanham a coluna de saldo do arquivo, exceto o movimento mais antigo");
+});
+
+it("avisa quando o valor não acompanha o saldo", async () => {
+  await importWorkbook([["Data", "Histórico", "Valor", "Saldo"], ["10/12/2026", "Entrada", 1500, 1600], ["11/12/2026", "Saída sem sinal", 200, 1400]]);
+  expect(previewText()).toContain("na linha 3");
+  expect(previewText()).not.toContain("Saldo final no arquivo");
+});
+
+it("não mostra totais de um lote com linha inválida", async () => {
+  await importWorkbook([["Data", "Histórico", "Valor"], ["10/12/2026", "Entrada", 1500], ["11/12/2026", "Ruim", "abc"]]);
+  expect(previewText()).toContain("Inválida");
+  expect(document.querySelector('[aria-label="Totais do arquivo"]')).toBeNull();
+});
