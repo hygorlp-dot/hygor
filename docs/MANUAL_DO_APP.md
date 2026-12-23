@@ -1457,7 +1457,7 @@ A lista mantém os acessos diretos e a consulta apresenta informações compleme
 
 ### O que merece atenção
 
-O último dia trabalhado é inclusivo. Ponto e pagamentos são preservados. Validades não informadas não confirma documentação regular. O grupo Administrativo não substitui a lotação real na obra.
+O último dia trabalhado é inclusivo. Ponto e pagamentos são preservados. Validades não informadas não confirma documentação regular. O grupo Administrativo não substitui a lotação real na obra. Quem tem acesso restrito a uma obra cadastra e edita somente funcionários dela; para transferir alguém para outra obra ou deixar sem lotação, peça a um RH ou administrador com acesso a todas as obras.
 
 <a id="guia-equipe_ficha"></a>
 
@@ -2315,7 +2315,7 @@ Confira situação e localização após confirmar.
 
 ### O que merece atenção
 
-Transferência de equipamento e pagamento de locação são registros distintos.
+Transferência de equipamento e pagamento de locação são registros distintos. Uma manutenção excluída não pode ser editada: registre uma nova. Quem tem acesso restrito a uma obra altera somente equipamentos, reservas e manutenções dela.
 
 <a id="guia-equip_fin"></a>
 
@@ -2344,7 +2344,7 @@ A locação apresenta o período e os valores conferidos.
 
 ### O que merece atenção
 
-Devolver um equipamento não comprova quitação dos valores da locação. Na ARCD, frota e locações ficam somente para consulta: cadastre e altere tudo na MRC. Se a competência da obra estiver fechada na ARCD, a alteração que muda o custo dela é recusada até a reabertura.
+Devolver um equipamento não comprova quitação dos valores da locação. Uma locação excluída não pode ser editada nem encerrada: cadastre uma nova. Na ARCD, frota e locações ficam somente para consulta: cadastre e altere tudo na MRC. Se a competência da obra estiver fechada na ARCD, a alteração que muda o custo dela é recusada até a reabertura.
 
 <a id="guia-patrimonio"></a>
 
@@ -2496,7 +2496,7 @@ A alteração é gravada na hora com registro de auditoria no histórico do memb
 
 ### O que merece atenção
 
-Ações exclusivas de administrador não podem ser liberadas aqui. Uma liberação extra não remove a restrição por obra nem as travas D4 de recebimentos e notas fiscais (Restrições por ação). Se o cadastro ou o escopo do membro mudou enquanto a tela estava aberta, use Recarregar configuração antes de confirmar. Alterar permissões não registra lançamentos nem altera o DRE.
+Importar extrato bancário e consultar o Banco Inter também permite ler os movimentos da conta no banco: libere somente para quem pode vê-los. Ações exclusivas de administrador e a modalidade de pagamento do funcionário não podem ser liberadas aqui. Uma liberação extra não remove a restrição por obra nem as travas D4 de recebimentos e notas fiscais (Restrições por ação). Se o cadastro ou o escopo do membro mudou enquanto a tela estava aberta, use Recarregar configuração antes de confirmar. Alterar permissões não registra lançamentos nem altera o DRE.
 
 <a id="guia-config_membros"></a>
 
@@ -2523,7 +2523,7 @@ O cadastro mostra o perfil e a situação esperados após a confirmação.
 
 ### O que merece atenção
 
-PIN é o código de identificação do operador. Inativar o acesso do membro não registra desligamento do funcionário. Última atividade depende das sessões disponíveis; use Atualizar on-line para consultar novamente.
+PIN é o código de identificação do operador. Administrador restrito a uma obra cadastra, edita, ativa login e define PIN somente de membros dela; os demais ficam com o administrador de acesso geral. Inativar o acesso do membro não registra desligamento do funcionário. Última atividade depende das sessões disponíveis; use Atualizar on-line para consultar novamente.
 
 <a id="guia-fin_relatorios_obra"></a>
 
@@ -3801,7 +3801,7 @@ Consultar o extrato diretamente no Inter e enviar movimentos novos para a Concil
 
 ### Antes de começar
 
-Use a conta ativa vinculada à integração do Inter. Prepare as datas de um período de até 31 dias.
+Use a conta ativa vinculada à integração do Inter. Prepare as datas de um período de até 31 dias. A consulta exige perfil financeiro ou administrador, ou a ação Importar extrato bancário e consultar o Banco Inter liberada em Minha equipe, sempre sem restrição de obra.
 
 ### Como fazer
 
@@ -3815,7 +3815,7 @@ Movimentos confirmados na mesma conta pelo identificador, data e valor são reap
 
 ### O que merece atenção
 
-Se houver dúvida sobre uma sobreposição com outro extrato, o servidor bloqueia o lote. Confira os originais na Conciliação. O modo de revisão local pode reaproveitar vínculos já comprovados pelos dois extratos e pelo saldo do dia. Se o original, o movimento ou o vínculo mudar, o lote volta a ser bloqueado. Nesse modo, as gravações ficam bloqueadas.
+Se houver dúvida sobre uma sobreposição com outro extrato, o servidor bloqueia o lote. Confira os originais na Conciliação. Cada consulta fica registrada com a pessoa, a conta e o período. O modo de revisão local pode reaproveitar vínculos já comprovados pelos dois extratos e pelo saldo do dia. Se o original, o movimento ou o vínculo mudar, o lote volta a ser bloqueado. Nesse modo, as gravações ficam bloqueadas.
 
 <a id="guia-conc_revisar_duplicidade"></a>
 

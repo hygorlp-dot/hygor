@@ -1,7 +1,7 @@
 import {expect,it,vi} from 'vitest';
 import {buildInterStatementImport,prepareInterStatement} from './inter-bank-statement.js';
 import {createInterBankReader} from './inter-bank-balance.js';
-import {applyOperationalCommand} from '../src/domains/sync/operational-commands.js';
+import {applyOperationalCommand,OPERATIONAL_COMMAND} from '../src/domains/sync/operational-commands.js';
 import {applyBankImport} from '../src/domains/conciliacao/transaction-commands.js';
 import {reconcileImportedStatement} from './reconciliation-after-import.js';
 import {buildRequestedDreProjectionRows} from './dre-projection.js';
@@ -74,4 +74,41 @@ it('reaproveita a autenticação, pagina completamente e valida perfil antes de 
   expect(transport).toHaveBeenCalledTimes(3);
   transport.mockImplementationOnce(async()=>({totalElementos:2,numeroDeElementos:1,ultimaPagina:true,transacoes:[raw('a')]}));
   expect((await reader({...query,user:actor})).status).toBe(502);
+});
+
+it('permite ler o extrato do Inter com BANK_TRANSACTIONS_IMPORTED concedido no profile fresco e bloqueia desvios',async()=>{
+  const env={INTER_COMPANY_ID:'mrc',INTER_ERP_ACCOUNT_ID:'inter',INTER_ACCOUNT_NUMBER:'123456',
+    INTER_CLIENT_ID:'fixture',INTER_CLIENT_SECRET:'fixture',INTER_CERT_PATH:'cert',INTER_KEY_PATH:'key'};
+  const transport=vi.fn(async path=>path.startsWith('/oauth')?{access_token:'token-test',expires_in:300}:
+    {totalElementos:1,numeroDeElementos:1,ultimaPagina:true,transacoes:[raw('g1')]});
+  const reader=createInterBankReader({env,transport,read:async()=>Buffer.from('fixture'),today:()=>range.end}).statement;
+  const grantedUser={id:'u-eng',role:'engenheiro',active:true,obraId:'',accessTabs:['obras','conc'],
+    grantedCommands:[OPERATIONAL_COMMAND.BANK_TRANSACTIONS_IMPORTED]};
+  const withUser=(profile,userOverride={})=>({
+    ...range,accountId:account.id,
+    data:{...base,usuarios:profile?[profile]:[]},
+    user:{id:'u-eng',role:'engenheiro',active:true,obraId:'',accessTabs:['obras','conc'],...userOverride},
+  });
+
+  // Sem liberação no profile fresco (mesmo se vier no objeto user): 403.
+  expect((await reader(withUser(
+    {...grantedUser,grantedCommands:[]},
+    {grantedCommands:[OPERATIONAL_COMMAND.BANK_TRANSACTIONS_IMPORTED]},
+  ))).status).toBe(403);
+  expect((await reader(withUser(null,{grantedCommands:[OPERATIONAL_COMMAND.BANK_TRANSACTIONS_IMPORTED]}))).status).toBe(403);
+  // Com obraId no usuário ou no profile fresco: 403.
+  expect((await reader(withUser({...grantedUser,obraId:'obra-a'}))).status).toBe(403);
+  expect((await reader(withUser(grantedUser,{obraId:'obra-a'}))).status).toBe(403);
+  // Sem aba conc: 403.
+  expect((await reader(withUser({...grantedUser,accessTabs:['obras']}))).status).toBe(403);
+  // Usuário inativo no objeto user ou no profile fresco: 403.
+  expect((await reader(withUser({...grantedUser,active:false}))).status).toBe(403);
+  expect((await reader(withUser(grantedUser,{active:false}))).status).toBe(403);
+  expect(transport).not.toHaveBeenCalled();
+
+  // Com liberação no profile fresco + aba conc + sem obraId: lê o extrato (200).
+  expect((await reader(withUser(grantedUser))).status).toBe(200);
+  // Posição bancária (DRE empresa) continua restrita a canUseCompanyAccounting.
+  const balance=createInterBankReader({env,transport,read:async()=>Buffer.from('fixture'),today:()=>range.end}).balance;
+  expect((await balance({...withUser({...grantedUser,accessTabs:['conc','dre_emp']}),year:2026,month:11})).status).toBe(403);
 });

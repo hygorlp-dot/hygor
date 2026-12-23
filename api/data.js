@@ -5,7 +5,7 @@ import { resolveOperatorProfile } from "../server/operator-profile.js";
 import {assertCompanyReady, COMPANIES, currentCompany, isolationEnabled, runWithCompany, withCompanyContext} from '../server/company-context.js';
 import {syncRentalCounterpartCosts} from '../server/rental-cost-bridge.js';
 import {applyD4ProfileRestrictions,d4ProfileAccess,D4_PROFILE_AUDIT} from '../server/d4-profile-admin.js';
-import {applyGrantedCommands,grantedCommandsAccess,GRANTED_COMMANDS_AUDIT} from '../server/granted-commands-admin.js';
+import {applyGrantedCommands,grantedCommandsAccess,GRANTED_COMMANDS_AUDIT,revokeGrantedCommandsOnProfileChange,recordGrantedCommandRevocations} from '../server/granted-commands-admin.js';
 import {applyBudgetComposition,previewBudgetComposition,retainBudgetCompositionHistory} from '../server/budget-composition-application.js';
 import {canManageD4Profiles} from '../src/domains/administracao/d4-action-restrictions.js';
 import {canManageGrantedCommands} from '../src/domains/administracao/granted-commands.js';
@@ -22,6 +22,7 @@ import { createInterMrcHandler, INTER_MRC_ACTIONS } from "../server/inter-mrc-ac
 import { createFinancialShadowHandler, FINANCIAL_SHADOW_ACTIONS } from "../server/financial-shadow-actions.js";
 import { createOperationalCommandRoute } from "../server/operational-command-route.js";
 import { prepareInterStatement } from "../server/inter-bank-statement.js";
+import { interStatementAccess, recordInterStatementRead } from "../server/inter-statement-access.js";
 import {clearRememberedLogin, createRememberedLoginKey, readRememberedLogin, writeRememberedLogin} from '../server/remembered-login.js';
 // ═══════════════════════════════════════════════════════════════════
 // /api/data — a única porta de entrada para o banco
@@ -71,7 +72,7 @@ import { legacySaveAuditAction, legacySaveResponder, prepareBlobSave, prepareSec
 import { retryLegacySave } from "../server/legacy-save-retry.js";
 import { legacySaveOperation, lockLegacySaveReceipt, readLegacySaveReceipt, recordLegacySaveReceipt } from "../server/legacy-save-receipts.js";
 import { mergeThreeWay } from "../server/three-way-merge.js";
-import { authorizeSectionChanges, validateTechnicalRetentionPolicy, validateBankReconciliationPolicy, validateBudgetBaselinePolicy, validateNoPhysicalDeletes, validatePlanningBaselinePolicy } from "../server/section-authorizations.js";
+import { authorizeSectionChanges, scopedAdminUserError, validateTechnicalRetentionPolicy, validateBankReconciliationPolicy, validateBudgetBaselinePolicy, validateNoPhysicalDeletes, validatePlanningBaselinePolicy } from "../server/section-authorizations.js";
 import { buildLegacyFinancialFacts } from "../server/financial-shadow.js";
 import { buildAccumulatedWorkCosts, buildRequestedDreProjectionRows, dreSourceRevision } from "../server/dre-projection.js";
 import { buildWorkDreCostEvidence } from "../server/work-dre-cost-evidence.js";
@@ -1425,6 +1426,8 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
         mutate:async({payload:current})=>{
           const target=(current.usuarios||[]).find(item=>String(item.id)===targetUserId);
           if(!target)return {kind:"error",status:404,error:"Operador não encontrado."};
+          const scopeError=scopedAdminUserError(usuario,target,current.usuarios);
+          if(scopeError)return {kind:"error",status:403,error:scopeError};
           return {
             kind:"save",
             data:{...current,usuarios:(current.usuarios||[]).map(item=>String(item.id)===targetUserId?{...item,pin:hashAppPin(newPin)}:item)},
@@ -1440,10 +1443,14 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
     if (action === "auth-provision") {
       if(usuario.role!=="admin")return res.status(403).json({error:"Apenas administradores podem ativar contas."});
       const alvo=(atual.usuarios||[]).find(u=>u.id===req.body?.targetUserId);
+      const scopeError=alvo&&scopedAdminUserError(usuario,alvo,atual.usuarios);
+      if(scopeError)return res.status(403).json({error:scopeError});
       const email=String(alvo?.email||"").trim().toLowerCase(), password=String(req.body?.password||"");
       if(!alvo||!email)return res.status(400).json({error:"Cadastre um e-mail válido para o operador."});
       if(password.length<8)return res.status(400).json({error:"A senha temporária deve ter ao menos 8 caracteres."});
       let authId=alvo.authUserId||"";
+      const donoDaConta=authId&&(atual.usuarios||[]).find(u=>u.id!==alvo.id&&u.authUserId===authId);
+      if(donoDaConta)return res.status(409).json({error:`Esta conta já está vinculada ao operador ${donoDaConta.nome}.`});
       if(authId){
         const {error}=await authDb.auth.admin.updateUserById(authId,{email,password,email_confirm:true,user_metadata:{arcdUserId:alvo.id,nome:alvo.nome}});
         // Conta do Supabase apagada (e talvez recriada com o mesmo e-mail): o
@@ -1463,6 +1470,8 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
         if(existente){
           const vinculo=(atual.usuarios||[]).find(u=>u.id!==alvo.id&&u.authUserId===existente.id);
           if(vinculo)return res.status(409).json({error:`Este e-mail já está vinculado ao operador ${vinculo.nome}.`});
+          // A conta pode ser de outra empresa ou do portal do cliente.
+          if(usuario.obraId&&existente.user_metadata?.arcdUserId!==alvo.id)return res.status(403).json({error:"Este e-mail já tem uma conta. Peça ao administrador de acesso geral para vinculá-la."});
           authId=existente.id;
           const {error}=await authDb.auth.admin.updateUserById(authId,{email,password,email_confirm:true,user_metadata:{...(existente.user_metadata||{}),arcdUserId:alvo.id,nome:alvo.nome}});
           if(error)return res.status(400).json({error:error.message});
@@ -2061,6 +2070,16 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
       const {accountId,start,end}=req.body;
       const result=await prepareInterStatement({company:currentCompany(),user:usuario,data:atual,accountId,start,end,
         overlapProof:readOnlyReview?interOverlapProof:undefined});
+      const access=interStatementAccess(usuario,atual);
+      if(!access)return res.status(result.status).json(result.body);
+      if(!readOnlyReview){
+        try{
+          await comSql(sql=>recordInterStatementRead(sql,{companyId:currentCompany(),user:usuario,access,accountId,start,end,status:result.status,summary:result.body}));
+        }catch(error){
+          console.error("[inter] registro da consulta ao extrato:",String(error?.code||error?.name||"erro"));
+          if(access!=="role")return res.status(503).json({error:"Não foi possível registrar a consulta ao extrato. Tente novamente."});
+        }
+      }else if(access!=="role")return res.status(403).json({error:"A revisão local do extrato exige perfil financeiro ou administrador."});
       if(result.status!==200)return res.status(result.status).json(result.body);
       if(!importing)return res.status(200).json({...result.body,readOnly:readOnlyReview});
       if(!result.command||!result.body.imported)return res.status(200).json({ok:true,idempotent:true,summary:result.body});
@@ -2472,6 +2491,12 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
             if(!erroMotorFinanceiro.ok)return {kind:"error",status:409,error:erroMotorFinanceiro.error,code:"FINANCIAL_ENGINE_ENFORCED"};
             const erroAutorizacao=authorizeSectionChanges(usuario,secoesFinanceiras,{before:current,after:value});
             if(erroAutorizacao)return {kind:"error",status:403,error:erroAutorizacao};
+            let grantedCommandRevocations=[];
+            if(chaves.includes("usuarios")){
+              const revoked=revokeGrantedCommandsOnProfileChange(current?.usuarios,value.usuarios);
+              value.usuarios=revoked.usuarios;
+              grantedCommandRevocations=revoked.revocations;
+            }
             // Valida o que será gravado (a mesclagem de três vias), não o eco
             // da tela: um registro que o cliente não tocou volta do banco
             // intacto, mesmo que a cópia dele no navegador tenha sido
@@ -2520,14 +2545,21 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
                 closedDreChanges:closedGuard.changes||[],
                       };
             }
+            if(grantedCommandRevocations.length){
+              await recordGrantedCommandRevocations(transaction,{
+                companyId:currentCompany(),aggregateId:KEY,actor:usuario,revocations:grantedCommandRevocations,
+              });
+            }
+            const auditSnapshots=compactAuditSnapshots(
+              Object.fromEntries(chaves.map(key=>[key,current?.[key]])),
+              Object.fromEntries(chaves.map(key=>[key,value?.[key]])),
+            );
             return {
               kind:"save",data:chaves.includes("composicoesEmpresa")
                 ?retainBudgetCompositionHistory(current,value,new Date().toISOString()):value,
               merged:!!houveConcorrencia,
-              ...compactAuditSnapshots(
-                Object.fromEntries(chaves.map(key=>[key,current?.[key]])),
-                Object.fromEntries(chaves.map(key=>[key,value?.[key]])),
-              ),
+              before:auditSnapshots.before,
+              after:grantedCommandRevocations.length?{...auditSnapshots.after,grantedCommandRevocations}:auditSnapshots.after,
             };
           },
         });
@@ -2577,6 +2609,12 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
       let valor=aplicar(atual);
       const erroAutorizacao=authorizeSectionChanges(usuario,secoesFinanceiras,{before:atual,after:valor});
       if(erroAutorizacao)return reply(403,{error:erroAutorizacao});
+      let grantedCommandRevocations=[];
+      if(chaves.includes("usuarios")){
+        const revoked=revokeGrantedCommandsOnProfileChange(atual?.usuarios,valor.usuarios);
+        valor={...valor,usuarios:revoked.usuarios};
+        grantedCommandRevocations=revoked.revocations;
+      }
       const erroExclusao=validateNoPhysicalDeletes(
         Object.fromEntries(chaves.map(key=>[key,atual?.[key]])),
         Object.fromEntries(chaves.map(key=>[key,valor[key]])),
@@ -2621,8 +2659,9 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
       let agora=new Date().toISOString();
       const salvarVersao=sincronizaFinanceiro?salvarFinanceiroComAuditoria:salvarComAuditoria;
       const saveAction=legacySaveAuditAction(action,sincronizaFinanceiro);
+      const saveAudit=compactAuditSnapshots(Object.fromEntries(chaves.map(key=>[key,atual?.[key]])),Object.fromEntries(chaves.map(key=>[key,valor?.[key]])));
       const gravacao=await salvarVersao({expectedUpdatedAt:updatedAt,value:valor,rowVersions,actor:usuario,action:saveAction,saveOperation,
-        ...compactAuditSnapshots(Object.fromEntries(chaves.map(key=>[key,atual?.[key]])),Object.fromEntries(chaves.map(key=>[key,valor?.[key]])))});
+        before:saveAudit.before,after:grantedCommandRevocations.length?{...saveAudit.after,grantedCommandRevocations}:saveAudit.after});
       if(gravacao.replayed)return await replaySave();
       let gravado=gravacao.applied?{updated_at:gravacao.updatedAt}:null;
 
@@ -2701,6 +2740,12 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
       let valor=aplicarBlob(atual);
       const erroAutorizacao=authorizeSectionChanges(usuario,secoesAlteradas,{before:atual,after:valor});
       if(erroAutorizacao)return reply(403,{error:erroAutorizacao});
+      let grantedCommandRevocations=[];
+      if(Object.hasOwn(secoesAlteradas,"usuarios")){
+        const revoked=revokeGrantedCommandsOnProfileChange(atual?.usuarios,valor.usuarios);
+        valor={...valor,usuarios:revoked.usuarios};
+        grantedCommandRevocations=revoked.revocations;
+      }
       const erroExclusao=validateNoPhysicalDeletes(atual,incomingPayload);
       if(erroExclusao)return reply(409,{error:erroExclusao});
       const erroGarantia=validateTechnicalRetentionPolicy(atual,incomingPayload);
@@ -2749,7 +2794,10 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
 
       const agora = new Date().toISOString();
       const beforeAudit=Object.fromEntries(Object.keys(secoesAlteradas).map(key=>[key,atual?.[key]]));
-      const afterAudit=Object.fromEntries(Object.keys(secoesAlteradas).map(key=>[key,valor?.[key]]));
+      const afterAudit={
+        ...Object.fromEntries(Object.keys(secoesAlteradas).map(key=>[key,valor?.[key]])),
+        ...(grantedCommandRevocations.length?{grantedCommandRevocations}:{}),
+      };
 
       // .select() devolve a linha COMO O BANCO A GUARDOU. Assim o carimbo que
       // mandamos de volta ao navegador é exatamente o que estará lá na próxima

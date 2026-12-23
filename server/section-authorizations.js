@@ -8,7 +8,10 @@ import {SECTION_ROLES} from '../src/domains/sync/section-roles.js';
 import { D4_ACTION, isD4BankUnlinkRestricted, isD4Restricted } from '../src/domains/administracao/d4-action-restrictions.js';
 
 const scoped = value => Array.isArray(value) ? value : [];
-const hasForeignObra = (value, obraId) => scoped(value).some(item => item?.obraId && String(item.obraId) !== String(obraId));
+const hasForeignObra = (value, obraId) => scoped(value).some(item => [
+  item?.obraId, item?.obra, item?.obraAtualId, item?.workId,
+  ...scoped(item?.rateios).map(part => part?.obraId), ...scoped(item?.rateiosPorObra).map(part => part?.obraId),
+].some(id => id && String(id) !== String(obraId)));
 const hasUnscopedRecord = value => scoped(value).some(item => item && !item.obraId && !item.obra);
 // Catálogos corporativos são compartilhados entre obras. O papel continua
 // sendo validado acima, mas um usuário autorizado e vinculado a uma obra não
@@ -29,6 +32,17 @@ function d4SnapshotChanges(before,after,section,select) {
   return [...new Set([...previous.keys(),...next.keys()])].some(id=>
     JSON.stringify(previous.get(id)??null)!==JSON.stringify(next.get(id)??null));
 }
+
+// Administrador vinculado a uma obra só administra quem é da própria obra.
+export const scopedAdminUserError = (admin, target, users = []) => {
+  if (admin?.role !== "admin" || !admin.obraId) return "";
+  if (String(target?.obraId || "") !== String(admin.obraId)) {
+    return "Somente o administrador sem restrição de obra pode alterar usuários de outra obra ou da empresa inteira.";
+  }
+  const email = String(target.email || "").trim().toLowerCase();
+  return email && users.some(item => item.id !== target.id && String(item.email || "").trim().toLowerCase() === email)
+    ? "Este e-mail já pertence a outro usuário da empresa." : "";
+};
 
 export const authorizeSectionChanges = (user = {}, sections = {}, {before,after}={}) => {
   const keys=Object.keys(sections || {}).filter(key=>key&&!key.startsWith("__"));
@@ -73,6 +87,9 @@ export const authorizeSectionChanges = (user = {}, sections = {}, {before,after}
     return 'Use o comando autorizado para alterar vínculos bancários.';
   }
   if(keys.includes('usuarios')&&before&&after){
+    // Com id repetido, as conferências abaixo veriam um registro e o login usaria outro.
+    const ids=(after.usuarios||[]).map(item=>String(item?.id??'').trim());
+    if(ids.some(id=>!id)||new Set(ids).size!==ids.length)return 'A lista de membros tem identificação ausente ou repetida. Atualize os dados e tente novamente.';
     const previous=new Map((before.usuarios||[]).map(item=>[item.id,item]));
     const next=new Map((after.usuarios||[]).map(item=>[item.id,item]));
     for(const id of new Set([...previous.keys(),...next.keys()])){
@@ -85,6 +102,14 @@ export const authorizeSectionChanges = (user = {}, sections = {}, {before,after}
       if(JSON.stringify(old?.grantedCommands)!==JSON.stringify(updated?.grantedCommands)){
         if(profile.role!=='admin'||profile.obraId||profile.active===false)return 'Somente o administrador da empresa pode alterar ações liberadas por pessoa.';
         return 'Altere ações liberadas pelo editor autorizado do membro.';
+      }
+      if(updated&&String(old?.authUserId||'')!==String(updated.authUserId||'')){
+        return 'O vínculo com a conta de acesso só muda por Ativar login ou Redefinir senha.';
+      }
+      if(JSON.stringify(old)!==JSON.stringify(updated)){
+        const scopeError=(old&&scopedAdminUserError(profile,{...old,email:''}))||
+          (updated&&scopedAdminUserError(profile,updated,after.usuarios));
+        if(scopeError)return scopeError;
       }
     }
   }
@@ -104,15 +129,14 @@ export const authorizeSectionChanges = (user = {}, sections = {}, {before,after}
     if (!roles.includes(user.role)) return "Seu perfil não possui permissão para alterar esta seção.";
     if(key==='terceirizados'&&user.role==='compras'&&!podeAcessarAba(user,'terc'))return 'Seu perfil não possui permissão para alterar contratos de terceiros.';
     let scopedRecords=sections[key];
-    if(key==='orcamentos'){
-      if(!podeAcessarAba(user,'orc'))return 'Seu perfil não possui permissão para alterar orçamentos.';
-      if(user.obraId&&before&&after){
-        // As listas da transação incluem obras que o usuário não editou. Confere
-        // a origem e o destino dos registros alterados, com a origem do servidor.
-        const changes=buildSectionDelta(before.orcamentos??[],after.orcamentos??[]);
-        if(!changes)return 'Não foi possível conferir o vínculo de obra dos orçamentos alterados.';
-        scopedRecords=[...changes.original,...changes.changed];
-      }
+    if(key==='orcamentos'&&!podeAcessarAba(user,'orc'))return 'Seu perfil não possui permissão para alterar orçamentos.';
+    if(user.obraId&&before&&after&&!CATALOG_SECTIONS.has(key)&&(Array.isArray(before[key])||Array.isArray(after[key]))){
+      // As listas da transação incluem obras que o usuário não editou. Confere
+      // a origem e o destino dos registros alterados, com a origem do servidor.
+      const changes=buildSectionDelta(before[key]??[],after[key]??[]);
+      if(!changes&&key==='orcamentos')return 'Não foi possível conferir o vínculo de obra dos orçamentos alterados.';
+      // Sem diferença por id (lista reordenada, por exemplo), confere as listas inteiras.
+      scopedRecords=changes?[...changes.original,...changes.changed]:[...scoped(before[key]),...scoped(after[key])];
     }
     if (user.obraId && hasForeignObra(scopedRecords, user.obraId)) return "Não é permitido alterar dados de outra obra.";
     // Um perfil vinculado a obra não pode transformar uma mutação em registro

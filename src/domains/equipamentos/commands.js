@@ -39,6 +39,7 @@ const audit=(current,command,now,type,details={})=>[...(current?.operationalHist
   actorId:command.actorId||"",actorName:command.actorName||"",...details,
 }].slice(-200);
 const obraExists=(data,id)=>!id||rentalProjectOptions(data).some(item=>String(item.id)===String(id));
+const rentalCancelled=rental=>rental?.status==="cancelada";
 const activeRental=rental=>rental?.status!=="cancelada"&&!rental?.fim;
 const hasOpenRental=(data,equipmentId,exceptId="")=>list(data,"locacoesEquip")
   .some(item=>String(item.equipamentoId)===String(equipmentId)&&String(item.id)!==String(exceptId)&&activeRental(item));
@@ -126,7 +127,11 @@ export const equipmentCommandObraId=(data={},command={})=>{
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_DEACTIVATED)return String(list(data,"equipamentos").find(item=>item.id===payload.equipmentId)?.obraAtualId||"");
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_OWNER_SAVED)return "";
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_CLIENT_SAVED)return "";
-  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_SAVED)return String(payload.rental?.obraId||"");
+  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_SAVED){
+    const rentalId=String(payload.rental?.id||"");
+    const current=rentalId?list(data,"locacoesEquip").find(item=>String(item.id)===rentalId):null;
+    return current?rentalWorkId(current):String(payload.rental?.obraId||"");
+  }
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_COMMERCIAL_OVERRIDDEN)return rentalWorkId(list(data,"locacoesEquip").find(item=>item.id===payload.rentalId));
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_CLOSED)return rentalWorkId(list(data,"locacoesEquip").find(item=>item.id===payload.rentalId));
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_CANCELLED)return rentalWorkId(list(data,"locacoesEquip").find(item=>item.id===payload.rentalId));
@@ -150,6 +155,64 @@ export const equipmentCommandObraId=(data={},command={})=>{
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_MAINTENANCE_CANCELLED)return String(list(data,"manutencoesEquip").find(item=>item.id===payload.maintenanceId)?.obraId||"");
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_TRANSFERRED)return String(payload.transfer?.paraObraId||"");
   return "";
+};
+
+// Origem física da transferência: o local das unidades ou do lote escolhidos vale
+// mais que a obra do cadastro. O comando e a política usam a mesma resposta.
+const equipmentTransferOrigin=(data,input,equipment)=>{
+  const unitIds=[...new Set((Array.isArray(input.equipmentUnitIds)?input.equipmentUnitIds:[]).map(String).filter(Boolean))];
+  const amount=Math.max(1,Math.trunc(numeric(input.quantidade)||unitIds.length||1));
+  const positions=unitIds.length||input.equipmentLotId?deriveEquipmentLocations(data,input.data).allocations:[];
+  const chosenAssets=unitIds.length?positions.filter(item=>unitIds.includes(String(item.unitId)))
+    :positions.filter(item=>String(item.lotId)===String(input.equipmentLotId));
+  return {chosenAssets,sourceLocation:String(input.deLocationId||chosenAssets.find(item=>item.quantity>=amount)?.locationId||equipment?.obraAtualId||"depot")};
+};
+
+// Obras já gravadas que a edição alcança, além da obra enviada pela tela. Um
+// perfil vinculado a obra só pode alterar o registro se todas forem a dele;
+// "" indica registro corporativo, sem obra.
+export const equipmentCommandStoredObraIds=(data={},command={})=>{
+  const payload=command.payload||{};
+  const stored=(collection,id)=>list(data,collection).find(item=>String(item.id)===String(id||""));
+  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_SAVED){
+    const current=stored("equipamentos",payload.equipment?.id);
+    return current?[String(current.obraAtualId||"")]:[];
+  }
+  if([EQUIPMENT_COMMAND.EQUIPMENT_RESERVATION_SAVED,EQUIPMENT_COMMAND.EQUIPMENT_UNAVAILABILITY_SAVED].includes(command.type)){
+    const current=stored("equipmentUnavailability",payload.unavailability?.id);
+    return current?[String(current.workId||"")]:[];
+  }
+  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_CHARGE_ITEM_SAVED){
+    const current=stored("rentalChargeItems",payload.chargeItem?.id);
+    return current?[rentalWorkId(current)]:[];
+  }
+  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_SAVED){
+    // Alugar o que está em outra obra equivale a transferi-lo.
+    const input=payload.rental||{},current=stored("locacoesEquip",input.id),equipment=stored("equipamentos",input.equipamentoId);
+    const known=new Set((current?.equipmentUnitIds||[]).map(String));
+    const unitIds=(Array.isArray(input.equipmentUnitIds)?input.equipmentUnitIds:[]).map(String).filter(id=>id&&!known.has(id));
+    const single=Number(equipment?.quantidadeTotal||1)<=1&&String(current?.equipamentoId||"")!==String(input.equipamentoId);
+    const places=unitIds.length?deriveEquipmentLocations(data,input.inicio).allocations.filter(item=>unitIds.includes(String(item.unitId))&&item.type==="work").map(item=>item.locationId):[];
+    return [...(single?[equipment?.obraAtualId]:[]),...places].map(value=>String(value||"")).filter(Boolean);
+  }
+  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_MAINTENANCE_SAVED){
+    const input=payload.maintenance||{},current=stored("manutencoesEquip",input.id);
+    // Corrigir a manutenção da própria obra continua possível depois que o equipamento muda de obra.
+    if(current&&String(current.equipamentoId)===String(input.equipamentoId))return [String(current.obraId||"")];
+    const equipmentWork=String(stored("equipamentos",input.equipamentoId)?.obraAtualId||"");
+    // Um cadastro com várias unidades pode estar locado em mais de uma obra.
+    const rentedWorks=list(data,"locacoesEquip").filter(item=>String(item.equipamentoId)===String(input.equipamentoId)&&activeRental(item)).map(rentalWorkId);
+    const target=String(input.obraId||equipmentWork);
+    return [...(current?[String(current.obraId||"")]:[]),...(equipmentWork&&!rentedWorks.includes(target)?[equipmentWork]:[])];
+  }
+  if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_TRANSFERRED){
+    const input=payload.transfer||{},equipment=stored("equipamentos",input.equipamentoId);
+    const {chosenAssets,sourceLocation}=equipmentTransferOrigin(data,input,equipment);
+    // Depósito não pertence a obra: levar um equipamento livre para a própria obra continua permitido.
+    return [equipment?.obraAtualId,sourceLocation,...chosenAssets.filter(item=>Array.isArray(input.equipmentUnitIds)&&input.equipmentUnitIds.length).map(item=>item.locationId)]
+      .map(value=>String(value||"")).filter(value=>value&&value!=="depot");
+  }
+  return [];
 };
 
 export const applyEquipmentCommand=(data={},command={},now=new Date().toISOString())=>{
@@ -291,14 +354,17 @@ export const applyEquipmentCommand=(data={},command={},now=new Date().toISOStrin
 
   if(command.type===EQUIPMENT_COMMAND.EQUIPMENT_RENTAL_SAVED){
     const input=payload.rental||{};
+    const {workId:_ignoredWorkId,rentalSiteReferences:_ignoredSiteRefs,...sanitizedInput}=input;
+    const obraId=String(input.obraId||"").trim();
     const id=String(input.id||"");
     const equipment=list(data,"equipamentos").find(item=>String(item.id)===String(input.equipamentoId));
     if(!id||!equipment||equipment.ativo===false)return fail("Selecione um equipamento ativo.");
-    if(!obraExists(data,input.obraId)||!input.obraId)return fail("Selecione uma obra existente.");
+    if(!obraExists(data,obraId)||!obraId)return fail("Selecione uma obra existente.");
     if(!isValidIsoDate(input.inicio)||input.fim&&(!isValidIsoDate(input.fim)||String(input.fim)<String(input.inicio)))return fail("Informe um período válido para a locação.");
     const current=list(data,"locacoesEquip").find(item=>String(item.id)===id);
     const stale=versionError(current,command.expectedVersion,"A locação");
     if(stale)return fail(stale);
+    if(rentalCancelled(current))return fail("A locação foi excluída e não pode ser alterada. Cadastre uma nova locação.");
     if(!current&&command.expectedVersion!=null&&Number(command.expectedVersion)!==0)return fail("A locação ainda não existe na versão esperada.");
     const selectedUnitIds=[...new Set((Array.isArray(input.equipmentUnitIds)?input.equipmentUnitIds:[]).map(String).filter(Boolean))];
     const quantidade=Math.max(1,Math.trunc(numeric(input.quantidade)||1));
@@ -310,7 +376,7 @@ export const applyEquipmentCommand=(data={},command={},now=new Date().toISOStrin
     if(selectedUnitIds.length&&selectedUnitIds.length!==quantidade)return fail("A quantidade da locação deve corresponder às unidades físicas selecionadas.");
     if(input.equipmentLotId&&!sourceLots.some(lot=>String(lot.id)===String(input.equipmentLotId)))return fail("O lote selecionado não pertence ao equipamento.");
     if(input.equipmentLotId&&quantidade>Number(sourceLots.find(lot=>String(lot.id)===String(input.equipmentLotId))?.quantity||0))return fail("A quantidade solicitada é superior à quantidade do lote.");
-    const candidate={...input,id,quantidade,equipmentUnitIds:selectedUnitIds,
+    const candidate={...sanitizedInput,id,obraId,quantidade,equipmentUnitIds:selectedUnitIds,
       equipmentUnitId:selectedUnitIds.length===1?selectedUnitIds[0]:"",equipmentLotId:String(input.equipmentLotId||""),
       inicio:String(input.inicio),fim:String(input.fim||"")};
     const availability=rentalAvailability({data,equipment,rental:candidate,exceptRentalId:current?.id});
@@ -331,8 +397,13 @@ export const applyEquipmentCommand=(data={},command={},now=new Date().toISOStrin
     const discountValidation=validateRentalDiscounts(discountCandidate,equipment,contractDays);
     if(!discountValidation.ok)return fail(discountValidation.reason);
     const snapshot=current?.commercialSnapshot||commercialSnapshot(candidate,equipment,command,now);
+    const existingSiteRef=current?.rentalSiteReferences;
+    const existingSiteId=String(existingSiteRef?.workId||existingSiteRef?.obraId||"").trim();
+    const keepSiteRefs=Boolean(existingSiteRef&&existingSiteId&&obraId===rentalWorkId(current)&&obraId===existingSiteId);
     const record={
       ...(current||{}),...candidate,
+      obraId,
+      ...(keepSiteRefs?{rentalSiteReferences:existingSiteRef}:{}),
       tarifas:rates(input.tarifas),tarifasCusto:rates(input.tarifasCusto),
       valorDiaria:Math.max(0,numeric(input.valorDiaria)),custoDiaria:Math.max(0,numeric(input.custoDiaria)),
       descontoPct:snapshot.descontoPct,descontoValor:snapshot.descontoValor,
@@ -341,6 +412,8 @@ export const applyEquipmentCommand=(data={},command={},now=new Date().toISOStrin
       status:input.fim?"encerrada":"ativa",version:versionOf(current)+1,updatedAt:now,
       ...(!current?{createdAt:now,createdById:command.actorId||""}:{}),
     };
+    delete record.workId;
+    if(!keepSiteRefs)delete record.rentalSiteReferences;
     record.operationalHistory=audit(current,command,now,current?"EQUIPMENT_RENTAL_UPDATED":"EQUIPMENT_RENTAL_CREATED");
     let next=current?replace(data,"locacoesEquip",id,record):{...data,locacoesEquip:[...list(data,"locacoesEquip"),record]};
     next=upsertUnavailability(next,{
@@ -416,6 +489,7 @@ export const applyEquipmentCommand=(data={},command={},now=new Date().toISOStrin
     if(!current)return fail("Locação não encontrada.");
     const stale=versionError(current,command.expectedVersion,"A locação");
     if(stale)return fail(stale);
+    if(rentalCancelled(current))return fail("A locação foi excluída e não pode ser encerrada.");
     if(current.fim)return fail("A locação já está encerrada.");
     const closure=validateRentalClosure(current);
     if(!closure.ok)return fail(closure.reason);
@@ -641,6 +715,7 @@ export const applyEquipmentCommand=(data={},command={},now=new Date().toISOStrin
     const current=list(data,"manutencoesEquip").find(item=>String(item.id)===id);
     const stale=versionError(current,command.expectedVersion,"A manutenção");
     if(stale)return fail(stale);
+    if(current?.status==="cancelada")return fail("A manutenção foi excluída e não pode ser alterada. Registre uma nova manutenção.");
     if(!current&&command.expectedVersion!=null&&Number(command.expectedVersion)!==0)return fail("A manutenção ainda não existe na versão esperada.");
     const selectedUnitIds=[...new Set((Array.isArray(input.equipmentUnitIds)?input.equipmentUnitIds:[]).map(String).filter(Boolean))];
     const registry=buildEquipmentRegistry(data);
@@ -758,10 +833,7 @@ export const applyEquipmentCommand=(data={},command={},now=new Date().toISOStrin
     if(selectedUnitIds.length&&selectedUnitIds.length!==amount)return fail("A quantidade transferida deve corresponder às unidades físicas selecionadas.");
     if(input.equipmentLotId&&!sourceLots.some(lot=>String(lot.id)===String(input.equipmentLotId)))return fail("O lote selecionado não pertence ao equipamento.");
     const physical=Boolean(selectedUnitIds.length||input.equipmentLotId);
-    const positions=deriveEquipmentLocations(data,input.data).allocations;
-    const chosenAssets=selectedUnitIds.length?positions.filter(item=>selectedUnitIds.includes(String(item.unitId)))
-      :positions.filter(item=>String(item.lotId)===String(input.equipmentLotId));
-    const sourceLocation=String(input.deLocationId||chosenAssets.find(item=>item.quantity>=amount)?.locationId||equipment.obraAtualId||"depot");
+    const {chosenAssets,sourceLocation}=equipmentTransferOrigin(data,input,equipment);
     if(physical&&sourceLocation===String(input.paraObraId))return fail("O ativo físico selecionado já está na obra de destino.");
     if(selectedUnitIds.length&&chosenAssets.some(item=>String(item.locationId)!==sourceLocation))return fail("As unidades selecionadas precisam estar na mesma origem para serem transferidas juntas.");
     if(input.equipmentLotId&&chosenAssets.filter(item=>String(item.locationId)===sourceLocation).reduce((sum,item)=>sum+Number(item.quantity||0),0)<amount)return fail("A origem não possui quantidade suficiente do lote para esta transferência.");
