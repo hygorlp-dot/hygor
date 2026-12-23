@@ -28,7 +28,8 @@ export function useToast() {
  * leitor de tela anunciar a troca do texto; o papel status/alert só existe com mensagem. Com um
  * diálogo aberto (.arcd-modal-notice), entra no fluxo do diálogo, sem cobrir campos.
  */
-export function Toast({ toast, onDismiss, onPause, onResume, closeLabel = "Fechar aviso" }) {
+export function Toast({ toast, onDismiss, onPause, onResume, closeLabel = "Dispensar aviso" }) {
+  // "Dispensar", e não "Fechar": o aviso entra no diálogo aberto, e dois botões "Fechar" confundem quem navega por nome.
   const [target, setTarget] = useState(null);
   const back = useRef(null);
   useLayoutEffect(() => {

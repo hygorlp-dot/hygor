@@ -59,13 +59,13 @@ it("foco no aviso pausa; Fechar remove o aviso e devolve o foco a quem estava an
   const field = el.querySelector("input");
   act(() => field.focus());
   act(() => api.showToast("Pedido salvo."));
-  const close = document.querySelector('button[aria-label="Fechar aviso"]');
+  const close = document.querySelector('button[aria-label="Dispensar aviso"]');
   act(() => close.focus());
   wait(10000);
   expect(status().textContent).toBe("Pedido salvo.");
   act(() => close.click());
   expect(status().textContent).toBe("");
-  expect(document.querySelector('button[aria-label="Fechar aviso"]')).toBe(null);
+  expect(document.querySelector('button[aria-label="Dispensar aviso"]')).toBe(null);
   expect(document.activeElement).toBe(field);
 });
 
@@ -73,7 +73,7 @@ it("Escape no aviso fecha só o aviso", () => {
   let outer = 0;
   act(() => root.render(<div onKeyDown={e => { if (e.key === "Escape") outer++; }}><Host/></div>));
   act(() => api.showToast("Pedido salvo."));
-  const close = document.querySelector('button[aria-label="Fechar aviso"]');
+  const close = document.querySelector('button[aria-label="Dispensar aviso"]');
   act(() => { close.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
   expect(status().textContent).toBe("");
   expect(outer).toBe(0);

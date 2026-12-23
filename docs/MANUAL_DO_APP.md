@@ -5001,7 +5001,7 @@ Mantenha a obra e o período corretos. O botão Filtros abre as opções adicion
 
 ### Avisos de resultado e motivo de botão indisponível
 
-O aviso que aparece depois de salvar some sozinho; o de erro fica mais tempo. Com o mouse ou o foco sobre ele, não some; Fechar aviso (X) o tira antes, e Esc também, com o foco no aviso. Botão indisponível mostra o motivo ao passar o mouse, chegar com Tab ou tocar nele; Esc fecha a dica.
+O aviso que aparece depois de salvar some sozinho; o de erro fica mais tempo. Com o mouse ou o foco sobre ele, não some; Dispensar aviso (X) o tira antes, e Esc também, com o foco no aviso. Botão indisponível mostra o motivo ao passar o mouse, chegar com Tab ou tocar nele; Esc fecha a dica.
 
 ### Conferir o salvamento
 
