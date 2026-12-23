@@ -2315,7 +2315,7 @@ Confira situação e localização após confirmar.
 
 ### O que merece atenção
 
-Transferência de equipamento e pagamento de locação são registros distintos.
+Transferência de equipamento e pagamento de locação são registros distintos. Uma manutenção excluída não pode ser editada: registre uma nova. Quem tem acesso restrito a uma obra altera somente equipamentos, reservas e manutenções dela.
 
 <a id="guia-equip_fin"></a>
 
@@ -2344,7 +2344,7 @@ A locação apresenta o período e os valores conferidos.
 
 ### O que merece atenção
 
-Devolver um equipamento não comprova quitação dos valores da locação. Na ARCD, frota e locações ficam somente para consulta: cadastre e altere tudo na MRC. Se a competência da obra estiver fechada na ARCD, a alteração que muda o custo dela é recusada até a reabertura.
+Devolver um equipamento não comprova quitação dos valores da locação. Uma locação excluída não pode ser editada nem encerrada: cadastre uma nova. Na ARCD, frota e locações ficam somente para consulta: cadastre e altere tudo na MRC. Se a competência da obra estiver fechada na ARCD, a alteração que muda o custo dela é recusada até a reabertura.
 
 <a id="guia-patrimonio"></a>
 

@@ -8,7 +8,8 @@ import {SECTION_ROLES} from '../src/domains/sync/section-roles.js';
 import { D4_ACTION, isD4BankUnlinkRestricted, isD4Restricted } from '../src/domains/administracao/d4-action-restrictions.js';
 
 const scoped = value => Array.isArray(value) ? value : [];
-const hasForeignObra = (value, obraId) => scoped(value).some(item => item?.obraId && String(item.obraId) !== String(obraId));
+const hasForeignObra = (value, obraId) => scoped(value).some(item => [item?.obraId || item?.obra, item?.workId]
+  .some(id => id && String(id) !== String(obraId)));
 const hasUnscopedRecord = value => scoped(value).some(item => item && !item.obraId && !item.obra);
 // Catálogos corporativos são compartilhados entre obras. O papel continua
 // sendo validado acima, mas um usuário autorizado e vinculado a uma obra não
@@ -120,15 +121,14 @@ export const authorizeSectionChanges = (user = {}, sections = {}, {before,after}
     if (!roles.includes(user.role)) return "Seu perfil não possui permissão para alterar esta seção.";
     if(key==='terceirizados'&&user.role==='compras'&&!podeAcessarAba(user,'terc'))return 'Seu perfil não possui permissão para alterar contratos de terceiros.';
     let scopedRecords=sections[key];
-    if(key==='orcamentos'){
-      if(!podeAcessarAba(user,'orc'))return 'Seu perfil não possui permissão para alterar orçamentos.';
-      if(user.obraId&&before&&after){
-        // As listas da transação incluem obras que o usuário não editou. Confere
-        // a origem e o destino dos registros alterados, com a origem do servidor.
-        const changes=buildSectionDelta(before.orcamentos??[],after.orcamentos??[]);
-        if(!changes)return 'Não foi possível conferir o vínculo de obra dos orçamentos alterados.';
-        scopedRecords=[...changes.original,...changes.changed];
-      }
+    if(key==='orcamentos'&&!podeAcessarAba(user,'orc'))return 'Seu perfil não possui permissão para alterar orçamentos.';
+    if(user.obraId&&before&&after&&!CATALOG_SECTIONS.has(key)&&(Array.isArray(before[key])||Array.isArray(after[key]))){
+      // As listas da transação incluem obras que o usuário não editou. Confere
+      // a origem e o destino dos registros alterados, com a origem do servidor.
+      const changes=buildSectionDelta(before[key]??[],after[key]??[]);
+      if(!changes&&key==='orcamentos')return 'Não foi possível conferir o vínculo de obra dos orçamentos alterados.';
+      // Sem diferença por id (lista reordenada, por exemplo), confere as listas inteiras.
+      scopedRecords=changes?[...changes.original,...changes.changed]:[...scoped(before[key]),...scoped(after[key])];
     }
     if (user.obraId && hasForeignObra(scopedRecords, user.obraId)) return "Não é permitido alterar dados de outra obra.";
     // Um perfil vinculado a obra não pode transformar uma mutação em registro

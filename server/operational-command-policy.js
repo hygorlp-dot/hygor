@@ -10,7 +10,7 @@ import {closingCorrectionScope} from "../src/domains/financeiro/closing-correcti
 import { OPERATIONAL_COMMAND } from "../src/domains/sync/operational-commands.js";
 import {COST_CONTROL_COMMAND_TYPES,costControlWorkId} from '../src/domains/financeiro/cost-control.js';
 import { canOperateTechnicalMeasurement } from "../src/domains/medicoes/permissions.js";
-import { EQUIPMENT_COMMAND_TYPES, equipmentCommandObraId } from "../src/domains/equipamentos/commands.js";
+import { EQUIPMENT_COMMAND_TYPES, equipmentCommandObraId, equipmentCommandStoredObraIds } from "../src/domains/equipamentos/commands.js";
 import { PATRIMONY_COMMAND_TYPES } from "../src/domains/patrimonio/commands.js";
 import {
   CLIENT_MEASUREMENT_COMMAND_TYPES,
@@ -371,6 +371,9 @@ export const validateOperationalCommandScope=({user={},data={},command={}}={})=>
       :{ok:false,error:"Seu perfil não pode alterar cadastros de funcionários."};
   }
   if(ADVANCE_COMMAND_TYPES.has(command.type)){
+    if(user?.role!=="admin"&&user?.obraId&&obraId!==String(user.obraId)){
+      return {ok:false,error:"Esta obra não está disponível no seu escopo operacional."};
+    }
     return (obraId?roleOrGranted(["admin","rh"]):companyRoleOrGranted(["admin","rh"]))
       ?{ok:true,obraId,scope:obraId?"work":"company"}
       :{ok:false,error:"Seu perfil não pode alterar adiantamentos de funcionários."};
@@ -394,10 +397,9 @@ export const validateOperationalCommandScope=({user={},data={},command={}}={})=>
       ? {ok:true,obraId:"",scope:"company"}
       : {ok:false,error:"Um perfil vinculado a obra não pode alterar um equipamento corporativo sem lotação."};
   }
-  if(EQUIPMENT_COMMAND_TYPES.has(command.type)&&command.type===OPERATIONAL_COMMAND.EQUIPMENT_TRANSFERRED&&user?.obraId){
-    const equipment=(data?.equipamentos||[]).find(item=>item.id===command.payload?.transfer?.equipamentoId);
-    const source=String(equipment?.obraAtualId||"");
-    if(source&&source!==String(user.obraId))return {ok:false,error:"Não é permitido transferir um equipamento alocado em outra obra."};
+  if(EQUIPMENT_COMMAND_TYPES.has(command.type)&&user?.role!=="admin"&&user?.obraId&&
+    equipmentCommandStoredObraIds(data,command).some(id=>id!==String(user.obraId))){
+    return {ok:false,error:"Não é permitido alterar um registro de equipamento de outra obra ou da empresa."};
   }
   if(command.type===OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_SAVED&&user?.role!=="admin"&&user?.obraId){
     const targetObraId=String(payload?.rental?.obraId||"").trim();
