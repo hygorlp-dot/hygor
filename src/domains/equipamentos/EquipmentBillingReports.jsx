@@ -116,7 +116,7 @@ export default function EquipmentBillingReports({
   const beforeMrcDre = !isRentalCompetenceInCompany(data, period);
   const dreIntegration=<DreIntegration kind="rentals" currentUser={currentUser} obraId={dreObraId} year={Number(period?.slice(0,4))} month={Number(period?.slice(5,7))-1}>
     <p>O recorte do DRE usa obra e competência. Propriedade, situação da cobrança e busca são filtros operacionais desta tela.</p>
-    {beforeMrcDre&&<p role="note">Na MRC, competências anteriores a 11/2026 ficam fora da DRE da MRC (receita e repasse). Os valores abaixo são operacionais; o custo das obras segue na ARCD.</p>}
+    {beforeMrcDre&&<p role="note">Na MRC, competências anteriores a 11/2026 ficam fora da DRE da MRC (receita e repasse). Os valores abaixo refletem apenas os contratos ativos na operação; os arquivados ficam no Histórico ARCD e o custo das obras segue na ARCD.</p>}
   </DreIntegration>;
   const header = (
     <header className="bc-header">

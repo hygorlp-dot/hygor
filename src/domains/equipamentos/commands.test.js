@@ -787,4 +787,35 @@ describe("comandos transacionais de equipamentos",()=>{
     expect(saved).toMatchObject({ok:true});
     expect(saved.data.locacoesEquip[0]).toMatchObject({obraId:site,rentalSiteReferences:reference,fim:"2026-08-05"});
   });
+
+  it("bloqueia alteração de contrato arquivado mas mantém a baixa da fatura em aberto (LOC-C M1)",()=>{
+    const initial={
+      ...base(),
+      obras:[{id:"obra-a",name:"Obra A"}],
+      equipamentos:[equipment({version:1})],
+      locacoesEquip:[{id:"loc-arq",equipamentoId:"eq-1",obraId:"obra-a",inicio:"2026-08-01",fim:"2026-08-31",quantidade:1,version:1,status:"encerrada"}],
+      rentalArchivedIds:["loc-arq"],
+      rentalInvoices:[{id:"inv-arq",number:"FAT-202608-001",rentalId:"loc-arq",workId:"obra-a",competence:"2026-08",netAmountCents:5000,receivedAmountCents:0,openAmountCents:5000,status:"issued",version:1,issueDate:"2026-08-31",dueDate:"2026-09-10"}],
+      rentalInvoiceReceipts:[],
+      transacoes:[{id:"tx-arq",data:"2026-11-10",valor:50,descricao:"Recebimento fatura arquivada",status:"pendente"}],
+    };
+    const cancelled=applyOperationalCommand(initial,command(OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_CANCELLED,"arq-cancel-0001",{rentalId:"loc-arq",reason:"Teste"},1));
+    expect(cancelled).toEqual({ok:false,reason:"O contrato está arquivado para consulta."});
+
+    const edited=applyOperationalCommand(initial,command(OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_SAVED,"arq-save-0001",{rental:{id:"loc-arq",equipamentoId:"eq-1",obraId:"obra-a",inicio:"2026-08-01",fim:"2026-08-31",quantidade:1}},1));
+    expect(edited).toEqual({ok:false,reason:"O contrato está arquivado para consulta."});
+
+    const charge=applyOperationalCommand(initial,command(OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_CHARGE_ITEM_SAVED,"arq-charge-0001",{chargeItem:{id:"ch-1",rentalId:"loc-arq",competence:"2026-08"}},0));
+    expect(charge).toEqual({ok:false,reason:"O contrato está arquivado para consulta."});
+
+    const invoice=applyOperationalCommand(initial,command(OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_ISSUED,"arq-inv-0001",{invoice:{id:"inv-2",rentalId:"loc-arq",competence:"2026-08"}},0));
+    expect(invoice).toEqual({ok:false,reason:"O contrato está arquivado para consulta."});
+
+    // Baixa (recebimento vinculado) de fatura em aberto de contrato arquivado continua permitida.
+    const receipt=applyOperationalCommand(initial,command(OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_INVOICE_RECEIPT_LINKED,"arq-rec-0001",{
+      invoiceId:"inv-arq",rentalId:"loc-arq",receipt:{transactionId:"tx-arq",paymentDate:"2026-11-10",amountCents:5000},
+    },1));
+    expect(receipt.ok).toBe(true);
+    expect(receipt.data.rentalInvoices[0].status).toBe("paid");
+  });
 });
