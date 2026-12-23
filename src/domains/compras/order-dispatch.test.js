@@ -1,6 +1,7 @@
 import { describe,expect,it } from "vitest";
 import { applyPurchaseOrderCommand,PURCHASE_ORDER_COMMAND } from "./purchase-order-commands.js";
 import { documentoPedidoHtml,linkEmailPedido,mensagemPedidoFornecedor } from "./order-dispatch.js";
+import { printPaletteCss } from "../../design-system/themes/print-palette.js";
 import { authorizeOperationalCommand,OPERATIONAL_COMMAND_ROLES } from "../../../api/data.js";
 
 const now="2026-07-28T12:00:00.000Z";
@@ -71,4 +72,14 @@ describe("envio do pedido ao fornecedor (C2.5)",()=>{
       expect(authorizeOperationalCommand(type,"compras")).toMatchObject({ok:true});
     }
   });
+});
+
+it('documento do pedido de compra declara a paleta do registro e não usa cinzas soltos nem Arial (F19)',()=>{
+  const html=documentoPedidoHtml({empresa:'MARCELL',numero:'PC-0001',data:'2026-12-23',fornecedorNome:'Casa',itens:[{descricao:'Cimento',qtd:2,unidade:'sc',precoUnit:40}]});
+  const estilo=html.match(/<style>([\s\S]*?)<\/style>/)[1];
+  expect(estilo.startsWith(printPaletteCss())).toBe(true);
+  const semPaleta=estilo.slice(printPaletteCss().length);
+  expect(semPaleta).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+  expect(semPaleta).toContain('var(--arcd-print-border-default)');
+  expect(estilo).not.toMatch(/Arial|Georgia/);
 });

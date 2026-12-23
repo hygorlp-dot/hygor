@@ -35,11 +35,11 @@ body{min-width:320px}
 /* Palavra longa (e-mail, nome de obra, descrição SINAPI) não rasga o card */
 .brk{overflow-wrap:anywhere;word-break:break-word}
 
-/* Escala tipográfica fluida: cresce com a tela, sem saltos e sem estourar.
-   clamp(mínimo, ideal, máximo) - o meio usa vw, então acompanha a largura. */
-.t-hero{font-size:clamp(18px,3.2vw,25px);line-height:1.08;letter-spacing:-.2px}
-.t-kpi {font-size:clamp(19px,4vw,28px);line-height:1;letter-spacing:-.45px}
-.t-lead{font-size:clamp(10px,2vw,12px)}
+/* Atalhos da escala tipográfica do DESIGN.md (F19): título de página, indicador e legenda.
+   Os tamanhos fluidos antigos (até 28 px e mínimo de 10 px) saíram da escala. */
+.t-hero{font-size:var(--arcd-type-page-title);line-height:1.08;letter-spacing:-.2px}
+.t-kpi {font-size:var(--arcd-type-kpi);line-height:1;letter-spacing:-.45px}
+.t-lead{font-size:var(--arcd-type-caption)}
 
 /* Tabelas largas (orçamento, DRE) rolam sozinhas em vez de rasgar a página */
 .scroll-x{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
@@ -292,7 +292,7 @@ input:focus,select:focus,textarea:focus{
 .acc-ic{ flex-shrink:0; --ic-color:var(--acc-color); }
 .acc-title{
   flex:1; min-width:0;
-  font-size:13.5px; font-weight:600; color:var(--arcd-text-primary);
+  font-size:var(--arcd-type-label); font-weight:600; color:var(--arcd-text-primary);
 }
 .acc-badge{
   flex-shrink:0; min-width:20px; height:20px; padding:0 var(--arcd-space-1);
@@ -334,7 +334,7 @@ input:focus,select:focus,textarea:focus{
 /* Print */
 @media print{
   .no-print{display:none!important}
-  body{background:#fff;color:#000;font-size:var(--arcd-type-caption)}
+  body{background:var(--arcd-print-surface);color:var(--arcd-print-text-primary);font-size:var(--arcd-type-caption)}
   body:before{display:none}
 }
 /* Hide sub-nav scrollbar */

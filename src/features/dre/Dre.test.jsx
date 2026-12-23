@@ -6,7 +6,10 @@ vi.mock('../../api',async importOriginal=>({...await importOriginal(),
   consultarDreCanonico:vi.fn(async()=>({ok:true,rows:[]})),
   consultarDreEmpresaCanonico:vi.fn(async()=>({ok:true,rows:[]})),
 }));
+const previewHtml=[];
+vi.mock('../../reports/report-preview.js',async importOriginal=>({...await importOriginal(),openReportPreview:vi.fn(html=>{previewHtml.push(html);})}));
 const {DRE}=await import('./DreObra.jsx');
+const {printPaletteCss}=await import('../../design-system/themes/print-palette.js');
 const {DREEmpresa}=await import('./DreEmpresa.jsx');
 
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
@@ -24,4 +27,41 @@ it('as DREs extraídas abrem sem disparar comando',async()=>{
   await act(async()=>root.render(<DREEmpresa data={data} showToast={vi.fn()} currentUser={user} dispatchCommand={dispatchCommand}/>));
   expect(container.textContent.length).toBeGreaterThan(0);
   expect(dispatchCommand).not.toHaveBeenCalled();
+});
+
+// F19: os PDFs da DRE usam a paleta de impressão do registro (dourado da marca), sem o
+// dourado antigo #D4AF37, cinzas soltos nem fontes mortas (Arial/Georgia).
+const estiloDoDocumento=html=>[...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(m=>m[1]).join('\n');
+const conferirDocumento=html=>{
+  const estilo=estiloDoDocumento(html);
+  expect(estilo).toContain(printPaletteCss());
+  expect(estilo.replace(printPaletteCss(),'')).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+  expect(html).not.toMatch(/d4af37|b38c1b|8a6b13|f6d833/i);
+  expect(estilo).not.toMatch(/Arial|Georgia/);
+};
+const botaoComTexto=texto=>[...container.querySelectorAll('button')].find(b=>b.textContent.includes(texto)&&!b.disabled);
+
+it('o PDF da DRE da empresa usa a paleta de impressão do registro',async()=>{
+  previewHtml.length=0;
+  const api=await import('../../api');
+  api.consultarDreEmpresaCanonico.mockResolvedValue({status:200,source:'canonical_ledger',current:{faturamentoTotal:1000,receitaLiquida:900,ebitda:100,lucroLiquido:-50}});
+  await act(async()=>root.render(<DREEmpresa data={data} showToast={vi.fn()} currentUser={user} dispatchCommand={vi.fn()}/>));
+  const botao=botaoComTexto('PDF');
+  expect(botao).toBeTruthy();
+  await act(async()=>botao.click());
+  expect(previewHtml).toHaveLength(1);
+  conferirDocumento(previewHtml[0]);
+  expect(previewHtml[0]).toContain('var(--mrc-gold)');
+  api.consultarDreEmpresaCanonico.mockResolvedValue({ok:true,rows:[]});
+});
+
+it('o PDF da DRE consolidada das obras usa a paleta de impressão do registro',async()=>{
+  previewHtml.length=0;
+  await act(async()=>root.render(<DRE data={data} update={vi.fn()} showToast={vi.fn()} currentUser={user} dispatchCommand={vi.fn()}/>));
+  const botao=botaoComTexto('DRE PDF');
+  expect(botao).toBeTruthy();
+  await act(async()=>botao.click());
+  expect(previewHtml).toHaveLength(1);
+  conferirDocumento(previewHtml[0]);
+  expect(previewHtml[0]).toContain('var(--arcd-print-success-text)');
 });

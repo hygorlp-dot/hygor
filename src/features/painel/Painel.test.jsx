@@ -26,3 +26,16 @@ it('painel da TV só mostra a aba de equipe a quem tem acesso',async()=>{
   await act(async()=>root.render(<PainelTV data={data} ultimaSync={null} onAtualizar={()=>{}} allowedTabs={['equipe_obras']}/>));
   expect(container.querySelectorAll('[role="tab"]').length).toBe(semEquipe+1);
 });
+
+it('painel da TV usa os tokens --arcd-tv-* e o dourado da marca, sem o dourado antigo nem pretos soltos (F19)',async()=>{
+  const data={obras:[{id:'o1',name:'Obra A',status:'active'}],employees:[],planos:[],rdos:[],conferencias:[],qualidadeRegistros:[],solicitacoesCompra:[]};
+  await act(async()=>root.render(<PainelTV data={data} ultimaSync={null} onAtualizar={()=>{}} allowedTabs={[]}/>));
+  const estilos=[...container.querySelectorAll('[style]')].map(e=>e.getAttribute('style'));
+  expect(container.querySelector('article.arcd-tv-work')).not.toBeNull();
+  const raiz=container.querySelector('.arcd-tv').getAttribute('style');
+  expect(raiz).toContain('var(--mrc-gold)');
+  expect(raiz).toContain('var(--arcd-tv-canvas)');
+  // Valores antigos, como o jsdom os serializa: dourado #D4AF37 e pretos/brancos translúcidos fixos.
+  const antigos=['212, 175, 55','212,175,55','17, 20, 18','27, 28, 24','23, 26, 23','14, 16, 15','rgba(0, 0, 0','rgba(4, 5, 6','rgba(5, 8, 10','rgba(6, 8, 9','rgba(255, 255, 255','rgba(245, 243, 238','rgba(18, 18, 18','#000'];
+  for(const estilo of estilos)for(const antigo of antigos)expect(estilo,`${antigo} em: ${estilo}`).not.toContain(antigo);
+});

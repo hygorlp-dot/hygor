@@ -22,14 +22,25 @@ import { Btn, Ic } from "../../legacy/ui.jsx";
 /** @typedef {import("../../domains/chat/contracts").ChatMute} ChatMute */
 
 // O lançador usa o espaço do cabeçalho quando disponível. O chat acompanha toda a área autenticada.
-const WA = {
-  header: "#075E54",
-  bubbleMine: "#DCF8C6",
-  bubbleTheirs: "#FFFFFF",
-  bg: "#ECE5DD",
-  green: "#25D366",
-  mentionBg: "rgba(7,94,84,.14)",
-};
+// Cores do tema (F19, decisão do responsável em 23/12/2026): o chat deixou a paleta fixa do
+// WhatsApp e acompanha os temas, inclusive o Noite.
+export const CHAT_TONES = Object.freeze({
+  // Cabeçalho na cor do menu do tema: azul-marinho no Preciso, azul-noite no Noite.
+  header: "var(--arcd-nav-surface)",
+  headerText: "var(--arcd-nav-brand-text)",
+  accent: "var(--arcd-action-primary)",
+  bubbleMine: "var(--arcd-action-primary-subtle)",
+  bubbleTheirs: "var(--arcd-surface-elevated)",
+  bg: "var(--arcd-surface-muted)",
+  send: "var(--arcd-action-primary-fill)",
+  sendText: "var(--arcd-action-primary-text)",
+  sendIdle: "var(--arcd-surface-elevated)",
+  sendIdleText: "var(--arcd-text-muted)",
+  mentionBg: "color-mix(in srgb, var(--arcd-action-primary) 14%, transparent)",
+  fileIcon: "var(--arcd-text-secondary)",
+  downloadIcon: "var(--arcd-text-muted)",
+});
+const WA = CHAT_TONES;
 
 function IconeChat({ size = 26 }) {
   return (
@@ -219,7 +230,7 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
           border: "var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-border-strong) 8%, transparent)",
         }}>
           {/* Cabeçalho estilo WhatsApp */}
-          <div style={{ background: WA.header, color: "var(--arcd-text-inverse)", padding: "var(--arcd-space-3) var(--arcd-space-3)", display: "flex", alignItems: "center", gap: "var(--arcd-space-2)", flexShrink: 0 }}>
+          <div style={{ background: WA.header, color: WA.headerText, padding: "var(--arcd-space-3) var(--arcd-space-3)", display: "flex", alignItems: "center", gap: "var(--arcd-space-2)", flexShrink: 0 }}>
             <div style={{ width: 34, height: 34, borderRadius: "var(--arcd-radius-pill)", background: "color-mix(in srgb, var(--arcd-surface-elevated) 18%, transparent)", display: "grid", placeItems: "center", flexShrink: 0 }}>
               <IconeChat size={18} />
             </div>
@@ -229,19 +240,19 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
             </div>
             {ehAdmin && (
               <button onClick={() => setGestaoAberta(v => !v)} title="Gerenciar grupo" aria-label="Gerenciar grupo"
-                style={{ background: "transparent", border: 0, color: "var(--arcd-text-inverse)", opacity: .85, cursor: "pointer", padding: "var(--arcd-space-1)" }}>
+                style={{ background: "transparent", border: 0, color: WA.headerText, opacity: .85, cursor: "pointer", padding: "var(--arcd-space-1)" }}>
                 <Ic n="settings" s={16} />
               </button>
             )}
             <button onClick={() => setAberto(false)} title="Minimizar" aria-label="Minimizar"
-              style={{ background: "transparent", border: 0, color: "var(--arcd-text-inverse)", cursor: "pointer", padding: "var(--arcd-space-1)" }}>
+              style={{ background: "transparent", border: 0, color: WA.headerText, cursor: "pointer", padding: "var(--arcd-space-1)" }}>
               <Ic n="chevron" s={16} />
             </button>
           </div>
 
           {gestaoAberta ? (
             <div style={{ flex: 1, overflowY: "auto", background: "var(--arcd-surface-elevated)", padding: "var(--arcd-space-3)" }}>
-              <button onClick={() => setGestaoAberta(false)} style={{ background: "transparent", border: 0, color: WA.header, fontSize:"var(--arcd-type-control)", fontWeight:600, cursor: "pointer", marginBottom: "var(--arcd-space-2)" }}>← Voltar para a conversa</button>
+              <button onClick={() => setGestaoAberta(false)} style={{ background: "transparent", border: 0, color: WA.accent, fontSize:"var(--arcd-type-control)", fontWeight:600, cursor: "pointer", marginBottom: "var(--arcd-space-2)" }}>← Voltar para a conversa</button>
               <p style={{ fontSize:"var(--arcd-type-label)", fontWeight:600, color: "var(--arcd-text-secondary)", textTransform: "uppercase", letterSpacing: .6, marginBottom: "var(--arcd-space-2)" }}>Silenciar participantes</p>
               <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-1)" }}>
                 {(usuarios || []).filter(u => u.active !== false && u.id !== currentUser?.id).map(u => {
@@ -280,15 +291,15 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
                               display: "flex", alignItems: "center", gap: "var(--arcd-space-1)", padding: "var(--arcd-space-1) var(--arcd-space-2)", borderRadius: "var(--arcd-radius-control)",
                               background: "color-mix(in srgb, var(--arcd-surface-inverse) 5%, transparent)", marginBottom: m.text ? "var(--arcd-space-1)" : "var(--arcd-space-half)", textDecoration: "none",
                             }}>
-                              <Ic n="file" s={16} color="#666" />
+                              <Ic n="file" s={16} color={WA.fileIcon} />
                               <span style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-primary)", fontWeight:600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>{m.attachment.name}</span>
-                              <Ic n="download" s={13} color="#888" />
+                              <Ic n="download" s={13} color={WA.downloadIcon} />
                             </CompanyAssetLink>
                           )
                         )}
                         {(m.text || apagada) && <p style={{ fontSize: "var(--arcd-type-body)", color: apagada ? "var(--arcd-text-secondary)" : "var(--arcd-text-primary)", fontStyle: apagada ? "italic" : "normal", lineHeight: 1.35, wordBreak: "break-word" }}>
                           {apagada ? "Mensagem apagada pelo administrador" : splitMentionText(m.text, m.mentions).map((part, index) => part.mentioned
-                            ? <b key={index} style={{ color: WA.header, background: WA.mentionBg, borderRadius:"var(--arcd-radius-control)", padding:"0 var(--arcd-space-half)" }}>{part.text}</b>
+                            ? <b key={index} style={{ color: WA.accent, background: WA.mentionBg, borderRadius:"var(--arcd-radius-control)", padding:"0 var(--arcd-space-half)" }}>{part.text}</b>
                             : <span key={index}>{part.text}</span>)}
                         </p>}
                         <p style={{ fontSize:"var(--arcd-type-caption)", color: "var(--arcd-text-secondary)", textAlign: "right", marginTop: "var(--arcd-space-half)" }}>
@@ -317,7 +328,7 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
                         border: 0, background: "transparent", cursor: "pointer", textAlign: "left",
                       }}>
                         <span style={{
-                          width: 24, height: 24, borderRadius: "var(--arcd-radius-pill)", background: WA.header, color: "var(--arcd-text-inverse)",
+                          width: 24, height: 24, borderRadius: "var(--arcd-radius-pill)", background: WA.header, color: WA.headerText,
                           fontSize:"var(--arcd-type-label)", fontWeight:600, display: "grid", placeItems: "center", flexShrink: 0,
                         }}>{(u.nome || "?").slice(0, 1).toUpperCase()}</span>
                         <span style={{ fontSize: "var(--arcd-type-body)", color: "var(--arcd-text-primary)", fontWeight:600 }}>{u.nome}</span>
@@ -329,7 +340,7 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
                   <div style={{ display: "flex", alignItems: "center", gap: "var(--arcd-space-2)", marginBottom: "var(--arcd-space-2)", padding: "var(--arcd-space-1) var(--arcd-space-2)", background: "var(--arcd-surface-elevated)", borderRadius: "var(--arcd-box-radius)", border: "var(--arcd-border-width) solid var(--arcd-border-default)" }}>
                     {anexoPendente.type?.startsWith("image/")
                       ? <img src={anexoPendente.url} alt="" style={{ width: 32, height: 32, objectFit: "cover", borderRadius: "var(--arcd-radius-control)" }} />
-                      : <Ic n="file" s={16} color="#666" />}
+                      : <Ic n="file" s={16} color={WA.fileIcon} />}
                     <span style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-primary)", fontWeight:600, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{anexoPendente.name}</span>
                     <button onClick={() => setAnexoPendente(null)} title="Remover anexo" aria-label="Remover anexo"
                       style={{ background: "transparent", border: 0, color: "var(--arcd-text-secondary)", cursor: "pointer", padding: "var(--arcd-space-half)" }}>
@@ -346,7 +357,7 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
                       display: "grid", placeItems: "center", cursor: euEstouMutado ? "default" : "pointer", opacity: subindoAnexo ? .6 : 1,
                     }}>
                     {subindoAnexo
-                      ? <div style={{ width: 14, height: 14, border: "2px solid var(--arcd-border-default)", borderTopColor: WA.header, borderRadius: "var(--arcd-radius-pill)", animation: "spin 1s linear infinite" }} />
+                      ? <div style={{ width: 14, height: 14, border: "2px solid var(--arcd-border-default)", borderTopColor: WA.accent, borderRadius: "var(--arcd-radius-pill)", animation: "spin 1s linear infinite" }} />
                       : <Ic n="attach" s={16} />}
                   </button>
                   <Input ref={inputRef} aria-label="Mensagem" value={texto} onChange={e => aoDigitar(e.target.value)} disabled={euEstouMutado || enviando}
@@ -359,7 +370,7 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
                   <button onClick={enviar} disabled={euEstouMutado || enviando || (!texto.trim() && !anexoPendente)} title="Enviar" aria-label="Enviar"
                     style={{
                       width: 36, height: 36, borderRadius: "var(--arcd-radius-pill)", border: 0, flexShrink: 0,
-                      background: (euEstouMutado || (!texto.trim() && !anexoPendente)) ? "var(--arcd-success-surface)" : WA.green, color: "var(--arcd-text-inverse)",
+                      background: (euEstouMutado || (!texto.trim() && !anexoPendente)) ? WA.sendIdle : WA.send, color: (euEstouMutado || (!texto.trim() && !anexoPendente)) ? WA.sendIdleText : WA.sendText,
                       display: "grid", placeItems: "center", cursor: (euEstouMutado || (!texto.trim() && !anexoPendente)) ? "default" : "pointer",
                     }}>
                     <Ic n="chevR" s={15} />

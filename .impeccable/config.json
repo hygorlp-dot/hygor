@@ -87,7 +87,7 @@
         "rule": "overused-font",
         "value": "inter",
         "createdAt": "2026-11-19T18:55:35.288Z",
-        "reason": "Fonte de reserva na pilha, não primária; preexistente em public/fonts/inter"
+        "reason": "Inter é a fonte principal do ERP (--arcd-font-sans), servida de public/fonts/inter; escolha registrada em DESIGN.md (motivo revisto em 23/12/2026, F19)"
       }
     ]
   }
