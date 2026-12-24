@@ -9,6 +9,12 @@ import {buildRequestedDreProjectionRows} from './dre-projection.js';
 import {authorizeSectionChanges} from './section-authorizations.js';
 const site={id:'site',label:'Obra cliente',sourceCompanyId:'arcd',sourceProjectId:'work'};
 const source=()=>({rentalCompanyTransfer:{status:'active',role:'destination'},rentalClientSites:[site],equipamentos:[{id:'e',nome:'Máquina',tarifas:{dia:100}}],locacoesEquip:[{id:'r',obraId:'site',equipamentoId:'e',inicio:'2026-12-01',fim:'',status:'ativa'}],manutencoesEquip:[]});
+// Baixa confirmada da fatura de dezembro (receita de locação pelo recebido,
+// decisão do responsável em 24/12/2026).
+const withReceipt=(data,workId='site')=>({...data,
+ rentalInvoices:[{id:'fat-r',rentalId:'r',workId,competence:'2026-12',status:'paid',netAmountCents:310000}],
+ rentalInvoiceReceipts:[{id:'baixa-r',invoiceId:'fat-r',rentalId:'r',workId,transactionId:'pix-r',status:'confirmed',amountCents:310000,paymentDate:'2026-12-28'}],
+ transacoes:[{id:'pix-r',valor:3100,status:'conciliado'}]});
 const recipient=()=>({obras:[{id:'work',name:'Obra',contractType:'fixed_labor'}],payments:[{id:'keep',amount:50}],equipmentRentalCostFacts:[]});
 let db;
 const tag=tx=>{
@@ -28,9 +34,10 @@ it('sincroniza término e tarifa na mesma transação, mantendo caixa e demais d
  await db.transaction(tx=>syncRentalCounterpartCosts({transaction:tag(tx),companyId:'mrc',data:mrc,trusted:mrc}));
  let next=(await db.query("select value from company_app_data where company_id='arcd'")).rows[0].value;
  expect(calcEquipCustoObra(next,'work','2026-12')).toBe(3100);expect(next.payments).toEqual(arcd.payments);
- // custo na obra da ARCD, receita na empresa MRC, sem custo do mesmo fato na MRC
- const mrcDre=buildRequestedDreProjectionRows(mrc,[{year:2026,month:11,period:'mes',scope:'empresa'}])[0].payload;
- expect(mrcDre).toMatchObject({faturamento:3100,totalCustos:0});
+ // custo na obra da ARCD; receita na MRC só pelo recebido; sem custo do mesmo fato na MRC
+ const empresa=data=>buildRequestedDreProjectionRows(data,[{year:2026,month:11,period:'mes',scope:'empresa'}])[0].payload;
+ expect(empresa(mrc)).toMatchObject({faturamento:0,equipReceita:0,equipReceitaCompetencia:3100,totalCustos:0,lucroBruto:0});
+ expect(empresa(withReceipt(mrc))).toMatchObject({faturamento:3100,equipReceita:3100,totalCustos:0,lucroBruto:3100});
  expect(buildRequestedDreProjectionRows(next,[{year:2026,month:11,period:'mes',scope:'empresa'}])[0].payload).toMatchObject({faturamento:0,totalCustos:3100});
  const changed=structuredClone(mrc);changed.locacoesEquip[0].fim='2026-12-01';changed.equipamentos[0].tarifas.dia=125;
  await db.transaction(tx=>syncRentalCounterpartCosts({transaction:tag(tx),companyId:'mrc',data:changed,trusted:mrc}));
@@ -44,7 +51,10 @@ it('cliente externo da locadora: só receita na MRC, sem custo de obra nem proje
  const mrc={...source(),rentalExternalClients:[{id:'rental-client:c1',label:'Construtora Alfa',active:true}]};
  mrc.locacoesEquip=[{...mrc.locacoesEquip[0],obraId:'rental-client:c1'}];
  expect(buildRentalCounterpartCosts(mrc,'mrc')).toEqual([]);
- expect(buildRequestedDreProjectionRows(mrc,[{year:2026,month:11,period:'mes',scope:'empresa'}])[0].payload).toMatchObject({faturamento:3100,totalCustos:0});
+ const empresa=data=>buildRequestedDreProjectionRows(data,[{year:2026,month:11,period:'mes',scope:'empresa'}])[0].payload;
+ // Receita pelo recebido: sem baixa fica só a referência; com baixa de 3.100 entra.
+ expect(empresa(mrc)).toMatchObject({faturamento:0,equipReceitaCompetencia:3100,totalCustos:0});
+ expect(empresa(withReceipt(mrc,'rental-client:c1'))).toMatchObject({faturamento:3100,equipReceita:3100,totalCustos:0});
 });
 it('fechamento recém-lido bloqueia mudança e reverte toda a transação',async()=>{
  const mrc=source(),arcd=replaceCounterpartCosts(recipient(),buildRentalCounterpartCosts(mrc,'mrc'),'mrc');

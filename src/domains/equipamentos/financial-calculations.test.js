@@ -253,4 +253,28 @@ describe("motor financeiro de equipamentos", () => {
     expect(cobrancaLocacao({quantidade:1,descontoPct:100,descontoValor:50},equip,1)).toMatchObject({bruto:33.33,desconto:33.33,liquido:0,descontoElevado:true});
     expect(cobrancaLocacao({quantidade:1,descontoPct:150,descontoValor:50},equip,1).liquido).toBe(0);
   });
+
+  it("manutenção paga pela empresa em equipamento inativo entra no custo da frota do mês", () => {
+    const dados = {
+      equipamentos:[{ id:"inativo", nome:"Gerador antigo", ativo:false }],
+      manutencoesEquip:[
+        { id:"m1", equipamentoId:"inativo", data:"2026-07-10", custo:120 },
+        { id:"m2", equipamentoId:"inativo", data:"2026-07-11", custo:50, pagoPor:"proprietario" },
+        { id:"m3", equipamentoId:"inativo", data:"2026-08-01", custo:70 },
+      ],
+    };
+    expect(calcEquipFaturamentoEmpresa(dados, "2026-07")).toMatchObject({ manut:120, receita:0 });
+    expect(calcEquipFaturamentoEmpresa(dados, "2026-06").manut).toBe(0);
+  });
+
+  it("manutenção de equipamento só referenciado por uma locação fora do período entra; sem referência alguma, não", () => {
+    const dados = {
+      locacoesEquip:[{ id:"antiga", equipamentoId:"orfao", inicio:"2026-01-01", fim:"2026-01-31", status:"encerrada" }],
+      manutencoesEquip:[
+        { id:"m1", equipamentoId:"orfao", data:"2026-07-04", custo:40 },
+        { id:"m2", equipamentoId:"nunca-existiu", data:"2026-07-05", custo:500 },
+      ],
+    };
+    expect(calcEquipFaturamentoEmpresa(dados, "2026-07")).toMatchObject({ manut:40, receita:0 });
+  });
 });

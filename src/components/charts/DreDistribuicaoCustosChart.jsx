@@ -5,19 +5,27 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { ArcdChartTooltip, ChartPanel } from "../../legacy/ui.jsx";
 import { C } from "../../legacy/palette.js";
 import { fmt } from "../../legacy/format.js";
+import { dreCostGroups } from "../../domains/dre/statement-lines.js";
+
+// Grupos do gráfico a partir das mesmas linhas do demonstrativo (tela, PDF e
+// Excel), para o gráfico nunca esquecer um custo que entra no total.
+const CORES = {
+  mao_obra:C.orange, beneficios:C.muted, terceiros:C.purple, materiais:C.yellowD,
+  equipamentos:C.blue, rescisoes:C.red, outras:C.yellow,
+};
 
 export default function DreDistribuicaoCustosChart({ dre }) {
-  const dados = [
-    {name:"MO Própria",    value:Math.round(dre.laborCost),   fill:C.orange},
-    {name:"Benefícios",    value:Math.round(dre.benefitCost), fill:C.muted},
-    {name:"Terceiros",     value:Math.round(dre.tercCost),    fill:C.purple},
-    {name:"Rescisões",     value:Math.round(dre.rescTotal),   fill:C.red},
-    {name:"Outras Desp.",  value:Math.round(dre.outrasTotal), fill:C.yellow},
-  ].filter(d=>d.value>0);
+  const dados = dreCostGroups(dre).map(grupo => ({ ...grupo, value:Math.round(grupo.value), fill:CORES[grupo.id] }))
+    .filter(item => item.value > 0);
+  const totalCustos = Number(dre?.totalCustos || 0);
   // Com um grupo só (ou nenhum), o anel inteiro não informa nada: diz em texto.
+  // "Nenhum custo" só quando não há custo algum; custo líquido negativo de um
+  // grupo (material enviado a outra obra) não some do texto.
   if (dados.length<2) return (
     <ChartPanel eyebrow="Composição" title="Distribuição de custos" subtitle="Participação de cada grupo no custo total do período.">
-      <p className="dre-distribution-single">{dados.length?`Todo o custo do período está em ${dados[0].name}: ${fmt(dados[0].value)}.`:"Nenhum custo lançado no período."}</p>
+      <p className="dre-distribution-single">{dados.length===1
+        ?`Todo o custo do período está em ${dados[0].name}: ${fmt(dados[0].value)}.`
+        :Math.abs(totalCustos)>0.004?`Custo total do período: ${fmt(totalCustos)}.`:"Nenhum custo lançado no período."}</p>
     </ChartPanel>
   );
   return (

@@ -190,7 +190,10 @@ const keyForDomain = domain => SPLIT_ROW_KEYS[domain] || KEY;
 const linhaEfetivaParaEscrita = (domain, rowVersions) =>
   (domain!==DOMAIN_ROW.CORE && rowVersions[domain]==null) ? DOMAIN_ROW.CORE : domain;
 // v30 = corte de competência das locações da MRC a partir de 11/2026 (LOC-B).
-const DRE_PROJECTION_VERSION = "2026-12-locacoes-mrc-corte-novembro-v30";
+// v31 = receita de locação pelo recebido também no consolidado (decisão de
+// 24/12/2026): DRE por obra consolidado, Dashboard e DRE da empresa na mesma base;
+// inclui caixaObraCost e manutenção de equipamento só referenciado por locação.
+const DRE_PROJECTION_VERSION = "2026-12-locacao-receita-pelo-recebido-v31";
 const OPERATIONAL_RESPONSE_EXCLUDED_SECTIONS = [
   "operationalCommandReceipts",
   "changeLog",
