@@ -14,3 +14,7 @@ export const foundationTokens = Object.freeze({
   "--arcd-sheet-row-height":"1.625rem", "--arcd-sheet-line-height":"1.125rem",
   "--arcd-sheet-cell-padding":"var(--arcd-space-1)", "--arcd-sheet-type-body":"var(--arcd-type-caption)",
 });
+
+// Séries de gráfico, na ordem de uso. As cores vêm do tema (themeRegistry, --arcd-chart-1 a 8);
+// componentes usam esta lista em vez de cor fixa. Acima de 8 categorias, agrupe em "Outras".
+export const CHART_SERIES = Object.freeze(Array.from({length:8},(_,index)=>`var(--arcd-chart-${index+1})`));

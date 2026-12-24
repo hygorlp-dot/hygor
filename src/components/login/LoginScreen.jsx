@@ -209,13 +209,14 @@ export default function LoginScreen({ onLogin, erroInicial="", precisaSetup=fals
                       </div>
                       <div className="mrc-access__password">
                         <Input id="login-senha" type={mostrarSenha ? "text" : "password"}
-                          autoComplete="current-password" value={senha} onChange={event=>setSenha(event.target.value)}/>
+                          autoComplete="current-password" aria-describedby="login-senha-esqueci" value={senha} onChange={event=>setSenha(event.target.value)}/>
                         <Button type="button" variant="quiet" size="icon" onClick={()=>setMostrarSenha(visible=>!visible)}
                           aria-label={mostrarSenha ? "Ocultar senha" : "Mostrar senha"}>
                           {mostrarSenha ? <EyeOff data-icon="inline-start"/> : <Eye data-icon="inline-start"/>}
                         </Button>
                       </div>
                     </div>
+                    <p id="login-senha-esqueci" className="mrc-access__hint">Esqueceu a senha? Peça ao administrador da sua empresa: ele redefine na Central do administrador. Alterar senha é para quem sabe a senha atual.</p>
                     <Checkbox className="mrc-access__preferences" checked={rememberMe}
                       onChange={event=>setRememberMe(event.target.checked)} disabled={loading}
                       aria-labelledby="login-remember-label" aria-describedby="login-remember-note"
@@ -274,7 +275,7 @@ export default function LoginScreen({ onLogin, erroInicial="", precisaSetup=fals
                   )}
                 </TabsContent>
               </Tabs>
-              <p className="mrc-access__support">Precisa de acesso? Fale com o administrador da sua empresa.</p>
+              <p className="mrc-access__support">Ainda não tem acesso? O administrador da sua empresa cadastra você na Central do administrador e informa como entrar.</p>
             </>
           )}
         </div>

@@ -3,33 +3,125 @@ import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Config} from './Config.jsx';
 import {OPERATIONAL_COMMAND} from '../../domains/sync/operational-commands';
+import {applyCompanyConfigCommand} from '../../domains/config/company-config-commands.js';
+import {formatAliquotaInput,parseAliquotaInput} from '../../domains/config/aliquota-input.js';
+import {WorkflowContext} from '../workflow/WorkflowNavigation.jsx';
 
-vi.mock('../ia/AgenteIA.jsx',()=>({IntegracaoGemini:()=>null}));
-vi.mock('../../design-system/theme/ThemeSettings',()=>({ThemeSettings:()=>null}));
+vi.mock('../../design-system/theme/ThemeSettings',()=>({ThemeSettings:()=><p>Aparência</p>}));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 let container,root;
 beforeEach(()=>{container=document.createElement('div');document.body.append(container);root=createRoot(container);});
 afterEach(()=>{act(()=>root.unmount());container.remove();});
 
+const admin={id:'a',nome:'Admin',role:'admin'};
+const base=config=>({config,usuarios:[],obras:[],feriados:[],unlockRequests:[],funcionarios:[]});
+const button=label=>[...container.querySelectorAll('button')].find(b=>b.textContent.trim().startsWith(label));
+const input=label=>{const l=[...container.querySelectorAll('label')].find(x=>x.textContent.trim()===label);return document.getElementById(l.htmlFor);};
+const type=(el,value)=>{const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;setter.call(el,value);el.dispatchEvent(new Event('input',{bubbles:true}));};
+const render=async(data,props={})=>act(async()=>root.render(<WorkflowContext.Provider value={{navigate:props.navigate||null,views:null}}>
+  <Config data={data} update={vi.fn()} showToast={props.showToast||vi.fn()} currentUser={admin} dispatchAttendanceCommand={vi.fn()} dispatchCommand={props.dispatchCommand||vi.fn()} onTab={props.onTab}/>
+</WorkflowContext.Provider>));
+const open=async label=>act(async()=>button(label).click());
+
+it('o campo de alíquota converte vírgula decimal em número',()=>{
+  expect(parseAliquotaInput('0,65')).toBe(0.65);
+  expect(parseAliquotaInput('3')).toBe(3);
+  expect(parseAliquotaInput('1.08')).toBe(1.08);
+  expect(parseAliquotaInput('')).toBe(0);
+  expect(Number.isNaN(parseAliquotaInput('abc'))).toBe(true);
+  expect(formatAliquotaInput(0.65)).toBe('0,65');
+  expect(formatAliquotaInput(0)).toBe('');
+});
+
+it('alíquota digitada com vírgula é gravada como número e aceita pelo comando',async()=>{
+  const data=base({companyName:'MRC',aliquotaISS:3});
+  const dispatchCommand=vi.fn(async()=>({ok:true}));
+  await render(data,{dispatchCommand});
+  await open('Tributação');
+  expect(input('ISS (%)').value).toBe('3');
+  await act(async()=>type(input('PIS (%)'),'0,65'));
+  expect(container.textContent).toContain('Carga sobre faturamento: 3,65%');
+  await act(async()=>button('Salvar alíquotas').click());
+  expect(dispatchCommand).toHaveBeenCalledTimes(1);
+  const comando=dispatchCommand.mock.calls[0][0](data);
+  expect(comando.type).toBe(OPERATIONAL_COMMAND.COMPANY_CONFIG_SAVED);
+  expect(comando.payload.config.aliquotaPIS).toBe(0.65);
+  const aplicado=applyCompanyConfigCommand(data,{...comando,actorId:'a'});
+  expect(aplicado.ok).toBe(true);
+  expect(aplicado.data.config.aliquotaPIS).toBe(0.65);
+});
+
+it('alíquota inválida não é enviada e mostra o erro no campo',async()=>{
+  const dispatchCommand=vi.fn(),showToast=vi.fn();
+  await render(base({companyName:'MRC'}),{dispatchCommand,showToast});
+  await open('Tributação');
+  await act(async()=>type(input('COFINS (%)'),'3%a'));
+  expect(container.textContent).toContain('Use só números, com vírgula para decimais');
+  await act(async()=>button('Salvar alíquotas').click());
+  expect(dispatchCommand).not.toHaveBeenCalled();
+  expect(showToast).toHaveBeenCalledWith(expect.stringContaining('Confira as alíquotas'),'error');
+});
+
 it('mostra a carga tributária somada com vírgula decimal',async()=>{
-  const data={config:{aliquotaISS:3,aliquotaPIS:0.65,aliquotaCOFINS:3,aliquotaIR:1.2,aliquotaCSLL:1.08},usuarios:[],obras:[],feriados:[],unlockRequests:[],funcionarios:[]};
-  await act(async()=>root.render(<Config data={data} update={vi.fn()} showToast={vi.fn()} currentUser={{id:'a',nome:'Admin',role:'admin'}} onLogout={vi.fn()} dispatchAttendanceCommand={vi.fn()} dispatchCommand={vi.fn()}/>));
-  for(const d of container.querySelectorAll('details'))d.open=true;
+  await render(base({aliquotaISS:3,aliquotaPIS:0.65,aliquotaCOFINS:3,aliquotaIR:1.2,aliquotaCSLL:1.08}));
+  await open('Tributação');
   expect(container.textContent).toContain('Carga sobre faturamento: 6,65%');
   expect(container.textContent).toContain('Provisão IR+CSLL: 2,3%');
 });
 
-it('salvar configurações envia COMPANY_CONFIG_SAVED e não grava pelo snapshot legado',async()=>{
+it('dados da empresa: um botão principal, sem placeholder que pareça valor, e gravação por comando',async()=>{
   const update=vi.fn(),dispatchCommand=vi.fn(async()=>({ok:true}));
-  const data={config:{nomeEmpresa:'MRC'},usuarios:[],obras:[],feriados:[],unlockRequests:[],funcionarios:[]};
-  await act(async()=>root.render(<Config data={data} update={update} showToast={vi.fn()} currentUser={{id:'a',nome:'Admin',role:'admin'}} onLogout={vi.fn()} dispatchAttendanceCommand={vi.fn()} dispatchCommand={dispatchCommand}/>));
-  for(const d of container.querySelectorAll('details'))d.open=true;
-  const botao=[...container.querySelectorAll('button')].find(b=>b.textContent.includes('Salvar configurações'));
-  await act(async()=>botao.click());
-  expect(dispatchCommand).toHaveBeenCalledTimes(1);
-  const arg=dispatchCommand.mock.calls[0][0];
-  const comando=typeof arg==='function'?arg(data):arg;
-  expect(comando.type).toBe(OPERATIONAL_COMMAND.COMPANY_CONFIG_SAVED);
+  const data=base({companyName:'MRC'});
+  await act(async()=>root.render(<WorkflowContext.Provider value={{navigate:null,views:null}}><Config data={data} update={update} showToast={vi.fn()} currentUser={admin} dispatchAttendanceCommand={vi.fn()} dispatchCommand={dispatchCommand}/></WorkflowContext.Provider>));
+  await open('Dados da empresa');
+  const placeholders=[...container.querySelectorAll('input')].map(i=>i.placeholder).filter(Boolean);
+  expect(placeholders).toEqual([]);
+  expect(container.textContent).toContain('Só números, com DDI 55 e DDD');
+  await act(async()=>button('Salvar dados da empresa').click());
+  expect(dispatchCommand.mock.calls[0][0](data).type).toBe(OPERATIONAL_COMMAND.COMPANY_CONFIG_SAVED);
   expect(update).not.toHaveBeenCalled();
+  expect(button('Salvar alíquotas')).toBeUndefined();
+});
+
+it('usuários e IA não são duplicados: viram atalhos para a tela dona, e não há Sair',async()=>{
+  const navigate=vi.fn();
+  await render(base({companyName:'MRC'}),{navigate});
+  expect(container.querySelector('h1').textContent).toBe('Ajustes');
+  expect(container.textContent).not.toContain('Minha equipe');
+  expect(container.textContent).not.toContain('Chave da API');
+  expect(button('Sair')).toBeUndefined();
+  await act(async()=>button('Usuários e permissões').click());
+  expect(navigate).toHaveBeenCalledWith('admin_central',{},{action:'open-users'});
+  await act(async()=>button('Integração de IA').click());
+  expect(navigate).toHaveBeenCalledWith('ia_config',{});
+});
+
+it('alíquota com muitas casas não perde precisão ao exibir nem ao salvar sem editar',async()=>{
+  expect(formatAliquotaInput(0.123456)).toBe('0,123456');
+  const data=base({companyName:'MRC',aliquotaISS:2.0123456789,aliquotaPIS:0.123456});
+  const dispatchCommand=vi.fn(async()=>({ok:true}));
+  await render(data,{dispatchCommand});
+  await open('Tributação');
+  expect(input('PIS (%)').value).toBe('0,123456');
+  expect(input('ISS (%)').value).toBe('2,0123456789');
+  await act(async()=>type(input('COFINS (%)'),'3'));
+  await act(async()=>button('Salvar alíquotas').click());
+  const config=dispatchCommand.mock.calls[0][0](data).payload.config;
+  expect(config.aliquotaPIS).toBe(0.123456);
+  expect(config.aliquotaISS).toBe(2.0123456789);
+  expect(config.aliquotaCOFINS).toBe(3);
+});
+
+it('salvar Dados da empresa não descarta alíquotas digitadas e ainda não salvas',async()=>{
+  const data=base({companyName:'MRC',aliquotaPIS:0.65,version:1});
+  const dispatchCommand=vi.fn(async()=>({ok:true,data:{config:{...data.config,companyName:'MRC Nova',version:2}}}));
+  await render(data,{dispatchCommand});
+  await open('Tributação');
+  await act(async()=>type(input('PIS (%)'),'1,2'));
+  await open('Dados da empresa');
+  await act(async()=>button('Salvar dados da empresa').click());
+  expect(dispatchCommand.mock.calls[0][0](data).payload.config.aliquotaPIS).toBe(0.65);
+  await open('Tributação');
+  expect(input('PIS (%)').value).toBe('1,2');
 });

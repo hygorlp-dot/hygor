@@ -37,3 +37,17 @@ describe('contrato visual dos temas',()=>{
     });
   }
 });
+
+describe('séries de gráfico',()=>{
+  const delta=(a,b)=>{const [x,y]=[color(a),color(b)];return Math.hypot(x[0]-y[0],x[1]-y[1],x[2]-y[2]);};
+  for(const theme of Object.values(themeRegistry).filter(item=>item.enabled)){
+    it(`${theme.label} tem 8 séries legíveis sobre o cartão e distintas entre si`,()=>{
+      const series=Array.from({length:8},(_,i)=>theme.tokens[`--arcd-chart-${i+1}`]);
+      for(const [i,value] of series.entries()){
+        expect(value,`chart-${i+1}`).toMatch(/^#/);
+        for(const backdrop of [[0,0,0],[255,255,255]])expect(contrast(value,theme.tokens['--arcd-surface-card'],backdrop),`chart-${i+1}`).toBeGreaterThanOrEqual(3);
+      }
+      for(let i=0;i<8;i++)for(let j=i+1;j<8;j++)expect(delta(series[i],series[j]),`chart-${i+1} × chart-${j+1}`).toBeGreaterThan(60);
+    });
+  }
+});

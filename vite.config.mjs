@@ -122,6 +122,10 @@ export default defineConfig(({mode})=>mergeConfig({
       provider: "v8",
       reporter: ["text", "json-summary"],
       include: ["src/domains/**/*.js"],
+      // O teto mede a lógica de domínio (.js), como diz o include. Sem esta linha,
+      // uma tela .jsx grande entra na conta só quando um teste novo a importa e o
+      // percentual cai justamente por ter ganhado teste (ComercialView, 24/12/2026).
+      exclude: ["**/*.jsx", "**/*.test.*", "**/*.fixture.*"],
       thresholds: {
         statements: 75,
         branches: 55,

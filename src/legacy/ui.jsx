@@ -105,6 +105,11 @@ export function Ic({ n, s = 16, color }) {
     edit:     "M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7 M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z",
     trash:    "M3 6h18 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2 M10 11v6 M14 11v6",
     x:        "M18 6L6 18 M6 6l12 12",
+    logout:   "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4 M16 17l5-5-5-5 M21 12H9", // porta com seta (sair do sistema)
+    archive:  "M21 8v13H3V8 M1 3h22v5H1z M10 12h4", // caixa de arquivo (obras e pessoas arquivadas)
+    sliders:  "M4 21v-7 M4 10V3 M12 21v-9 M12 8V3 M20 21v-5 M20 12V3 M1 14h6 M9 8h6 M17 16h6", // controles (ajustes)
+    key:      "M21 2l-2 2 M15.5 7.5l3 3L22 7l-3-3 M11.39 11.61a5.5 5.5 0 1 1-7.78 7.78 5.5 5.5 0 0 1 7.78-7.78z M11.39 11.61L15.5 7.5", // chave (integração)
+    list:     "M8 6h13 M8 12h13 M8 18h13 M3 6h.01 M3 12h.01 M3 18h.01", // lista (cadastros)
     check:    "M20 6L9 17l-5-5",
     mail:     "M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M22 6l-10 7L2 6",
     lock:     "M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z M7 11V7a5 5 0 0 1 10 0v4",
@@ -171,7 +176,7 @@ export function Ic({ n, s = 16, color }) {
 export const SIGLAS_UI = new Set([
   "MARCELL", "BDI", "CBO", "CLT", "CEP", "CFO", "CNPJ", "CPF", "CUB", "DRE", "EBITDA", "FGTS", "IRRF",
   "FVM", "FVS", "IA", "INSS", "ISS", "MO", "NFS-E", "ORSE", "PDF",
-  "PIN", "RDO", "RG", "SINAPI", "SLA", "UF", "URL", "VR", "VT",
+  "PIN", "RDO", "RG", "SINAPI", "SLA", "UF", "URL", "VR", "VT", "PIS", "COFINS", "CSLL", "IR",
 ]);
 
 
@@ -208,16 +213,17 @@ export function Btn({ children, onClick, v = "primary", size = "md", full = fals
 }
 
 
-/** @param {{label?:string, value?:string|number|null, onChange:(value:string)=>void, type?:string, inputMode?:import("react").HTMLAttributes<HTMLInputElement>["inputMode"], placeholder?:string, max?:number|string, min?:number|string, disabled?:boolean, multiline?:boolean, inputRef?:import("react").Ref<HTMLInputElement|HTMLTextAreaElement>, error?:string}} props */
-export function Inp({ label, value, onChange, type = "text", inputMode, placeholder = "", max, min, disabled = false, multiline = false, inputRef = null, error = "" }) {
+/** @param {{label?:string, value?:string|number|null, onChange:(value:string)=>void, type?:string, inputMode?:import("react").HTMLAttributes<HTMLInputElement>["inputMode"], placeholder?:string, max?:number|string, min?:number|string, disabled?:boolean, multiline?:boolean, inputRef?:import("react").Ref<HTMLInputElement|HTMLTextAreaElement>, error?:string, description?:string, autoComplete?:string}} props */
+export function Inp({ label, value, onChange, type = "text", inputMode, placeholder = "", max, min, disabled = false, multiline = false, inputRef = null, error = "", description, autoComplete }) {
   const Control=multiline?SharedTextarea:DesignSystemInput;
   return <Control fieldClassName="arcd-legacy-field" className="arcd-field-control" label={label?textoUi(label):undefined}
     ref={inputRef} type={multiline?undefined:type} value={value??""} onChange={event=>onChange(event.target.value)}
-    placeholder={placeholder} inputMode={inputMode} max={max} min={min} disabled={disabled} rows={multiline?3:undefined} error={error}/>;
+    placeholder={placeholder} inputMode={inputMode} max={max} min={min} disabled={disabled} rows={multiline?3:undefined} error={error}
+    description={description} autoComplete={autoComplete}/>;
 }
 
 
-export function CampoCNPJ({ label = "CNPJ", value, onChange, onEncontrado, disabled = false, error = "" }) {
+export function CampoCNPJ({ label = "CNPJ", value, onChange, onEncontrado, disabled = false, error = "", description = "14 dígitos, com ou sem pontuação. Ao sair do campo, os dados da Receita são buscados." }) {
   const errorId = useId();
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState("");
@@ -246,12 +252,13 @@ export function CampoCNPJ({ label = "CNPJ", value, onChange, onEncontrado, disab
         <DesignSystemInput label={label?textoUi(label):undefined} value={value==null?"":value}
           onChange={e=>{onChange(e.target.value);setOk(false);setErro("");}}
           onBlur={()=>{if(soDigitos(value).length===14)consultar();}}
-          placeholder="00.000.000/0001-00" disabled={disabled||carregando} aria-invalid={Boolean(erro||error)}
-          aria-describedby={error?errorId:undefined}/>
+          disabled={disabled||carregando} aria-invalid={Boolean(erro||error)}
+          aria-describedby={[description?`${errorId}-formato`:"",error?errorId:""].filter(Boolean).join(" ")||undefined}/>
         <SharedUiButton type="button" variant="secondary" onMouseDown={e=>e.preventDefault()} onClick={consultar} disabled={carregando||disabled}>
           {carregando?"Buscando...":"Buscar"}
         </SharedUiButton>
       </div>
+      {description && <div id={`${errorId}-formato`} className="arcd-field__description">{description}</div>}
       {error && <div id={errorId} className="arcd-field__error" role="alert">{error}</div>}
       {erro && <span style={{ fontSize:"var(--arcd-type-label)", color: erro.startsWith("Atencao") ? C.orange : C.red }}>{erro}</span>}
       {ok && !erro && <span style={{ fontSize:"var(--arcd-type-label)", color: C.green }}>Dados preenchidos pela Receita.</span>}

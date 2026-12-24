@@ -51,7 +51,9 @@ const shared = Object.freeze({
   "--arcd-group-tab-flex":"1 1 auto", "--arcd-table-stripe-surface":"#f3f0e9",
   "--arcd-toolbar-surface":"transparent", "--arcd-toolbar-padding":"0",
   "--arcd-mini-kpi-border-width":"3px",
-  "--arcd-chart-1":"#7B6030", "--arcd-chart-2":"#78818B", "--arcd-chart-3":"#0D1B2E",
+  "--arcd-chart-1":"#7B6030", "--arcd-chart-2":"#5E6670", "--arcd-chart-3":"#0D1B2E",
+  // 24/12/2026: séries 4 a 8 para gráficos com mais categorias (pizza de origens e situações).
+  "--arcd-chart-4":"#1F6FA8", "--arcd-chart-5":"#C0392B", "--arcd-chart-6":"#1E7B3A", "--arcd-chart-7":"#7B4FB0", "--arcd-chart-8":"#C2378F",
   "--arcd-canvas-image":"none", "--arcd-canvas-veil":"transparent", "--arcd-canvas-content":"var(--arcd-surface-page)",
   "--arcd-material-blur":"0px", "--arcd-material-fallback":"var(--arcd-surface-card)", "--arcd-material-panel-surface":"var(--arcd-surface-card)",
 });
@@ -90,6 +92,8 @@ export const themeRegistry = Object.freeze({
     "--arcd-nav-surface":"#142b3a", "--arcd-nav-text":"#d9e7ed", "--arcd-nav-active-text":"#ffffff",
     "--arcd-nav-active-surface":"#315b70", "--arcd-nav-hover-surface":"#234455", "--arcd-nav-hover-text":"#ffffff",
     "--arcd-nav-border":"#527181", "--arcd-nav-brand-text":"#ffffff", "--arcd-radius-lg":".875rem",
+    // Séries de gráfico um passo mais escuras: o cartão translúcido clareia o fundo.
+    "--arcd-chart-4":"#17588A", "--arcd-chart-5":"#A12E22", "--arcd-chart-6":"#16632E", "--arcd-chart-8":"#A22A76",
     "--arcd-table-stripe-surface":"#edf3f6", "--arcd-material-blur":"18px", "--arcd-material-fallback":"#f1f5f7", "--arcd-material-panel-surface":"rgb(248 251 253 / 68%)",
     "--arcd-canvas-image":"url('/brand/marcell/portal-residencia.webp')", "--arcd-canvas-veil":"rgb(14 30 43 / 22%)", "--arcd-canvas-content":"transparent",
   }),
@@ -120,6 +124,7 @@ export const themeRegistry = Object.freeze({
     "--arcd-secondary-button-text":"#e8ecf2", "--arcd-secondary-button-border":"rgb(226 197 143 / 55%)",
     "--arcd-shell-toolbar-surface":"rgb(9 16 29 / 70%)",
     "--arcd-chart-1":"#b1c9ef", "--arcd-chart-2":"#7d8a9c", "--arcd-chart-3":"#e8ecf2",
+    "--arcd-chart-4":"#f4be89", "--arcd-chart-5":"#8dd5ae", "--arcd-chart-6":"#e2a1ff", "--arcd-chart-7":"#f0e442", "--arcd-chart-8":"#ff7a9c",
     "--arcd-material-blur":"20px", "--arcd-material-fallback":"#0f1a2c", "--arcd-material-panel-surface":"rgb(15 24 40 / 94%)",
   }),
   cristal:theme("cristal","MARCELL Cristal","Fundo claro com leve gradiente da marca e caixas de vidro translúcidas.",{
