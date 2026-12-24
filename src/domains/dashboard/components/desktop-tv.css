@@ -2,10 +2,10 @@
   .arcd-main .arcd-tv {
     background: var(--arcd-tv-canvas) !important;
     color: var(--arcd-tv-text) !important;
-    border-radius: var(--arcd-box-radius) !important;
+    border-radius: var(--arcd-box-radius);
     padding: var(--arcd-space-4) !important;
     gap: var(--arcd-space-3) !important;
-    box-shadow: none !important;
+    box-shadow: none;
   }
 
   .arcd-main .arcd-tv:fullscreen { border-radius: 0 !important; overflow: auto !important; }
@@ -20,7 +20,7 @@
 
   .arcd-tv .arcd-tv-header p:first-child { color: var(--arcd-tv-text) !important; }
   .arcd-tv .arcd-tv-header p:last-child,
-  .arcd-tv .arcd-tv-footer { color: var(--arcd-tv-secondary) !important; }
+  .arcd-tv .arcd-tv-footer { color: var(--arcd-tv-secondary); }
 
   .arcd-tv .arcd-tv-header button {
     display: grid;
@@ -78,7 +78,7 @@
     letter-spacing: normal !important;
   }
 
-  .arcd-tv .arcd-tv-summary p:not(:nth-child(2)) { color: var(--arcd-tv-secondary) !important; }
+  .arcd-tv .arcd-tv-summary p:not(:nth-child(2)) { color: var(--arcd-tv-secondary); }
   .arcd-tv .arcd-tv-summary p:nth-child(2) { color: var(--arcd-tv-text) !important; }
   .arcd-tv [data-tone="warning"],
   .arcd-tv .arcd-tv-summary [data-tone="warning"] p:nth-child(2) { color: var(--arcd-tv-warning) !important; }

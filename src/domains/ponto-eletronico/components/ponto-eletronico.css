@@ -10,7 +10,7 @@
   line-height: 1.5;
 }
 .pe-page *, .pe-modal * { box-sizing: border-box; }
-.pe-page [hidden] { display: none !important; }
+.pe-page [hidden] { display: none; }
 .pe-page h1, .pe-page h2, .pe-page p, .pe-modal p { margin: 0; }
 .pe-page h1 { font-size: var(--arcd-type-page-title); font-weight: var(--arcd-font-weight-medium); line-height: 1.35; }
 .pe-page h2 { font-size: var(--arcd-type-section-title); font-weight: var(--arcd-font-weight-medium); line-height: 1.35; }

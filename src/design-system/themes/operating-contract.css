@@ -32,7 +32,7 @@
   }
   [data-theme] .arcd-main thead th { background:var(--arcd-surface-subtle) !important; }
   [data-theme] .arcd-main :is(td,th) { padding-block:calc(var(--arcd-panel-padding) * .65); }
-  [data-theme] .arcd-sidebar .nav-body p { color:var(--arcd-nav-text) !important; }
+  [data-theme] .arcd-sidebar .nav-body p { color:var(--arcd-nav-text); }
   [data-theme] .arcd-mobile-nav { backdrop-filter:none !important; }
   [data-theme] .mobile-primary-nav button[data-active="true"] { color:var(--arcd-action-primary);background:var(--arcd-action-primary-subtle);border-top-color:var(--arcd-action-primary);--ic-color:var(--arcd-action-primary) !important; }
   [data-theme] .arcd-main :is(.tab-row__tab[data-active="true"],.workflow-tabs>nav>button[aria-current="page"]) {
@@ -60,7 +60,7 @@
   [data-theme] .workspace-header .purchase-header-actions { align-self:end;align-items:flex-end; }
   [data-theme] .app-header-actions { align-items:center; }
   [data-theme] .app-header-actions .app-save-status { min-height:var(--arcd-control-height);border-radius:var(--arcd-radius-control); }
-  [data-theme] .app-save-status { box-sizing:border-box;min-height:var(--arcd-control-height) !important; }
+  [data-theme] .app-save-status { box-sizing:border-box;min-height:var(--arcd-control-height); }
   [data-theme] .app-quick-point { position:relative; }
   [data-theme] .workspace-navigation__desktop { align-items:flex-end;gap:.75rem;padding-block:.25rem .75rem; }
   [data-theme] .workspace-navigation__desktop>nav { gap:.375rem;padding:0;flex-wrap:wrap;overflow:visible; }
@@ -88,8 +88,8 @@
      theme's flat header / navigation bands. No per-page palette is introduced. */
   [data-theme] .arcd-topbar { background:var(--arcd-shell-toolbar-surface) !important; }
   [data-theme] .arcd-main :is(h1,h2,h3) { font-weight:var(--arcd-heading-weight) !important; }
-  [data-theme] .arcd-main .workspace-header { background:var(--arcd-workspace-header-surface) !important; }
-  [data-theme] .arcd-main[data-workspace] .workspace-header { padding:var(--arcd-workspace-header-padding) !important; }
+  [data-theme] .arcd-main .workspace-header { background:var(--arcd-workspace-header-surface); }
+  [data-theme] .arcd-main[data-workspace] .workspace-header { padding:var(--arcd-workspace-header-padding); }
   [data-theme] .arcd-main .workspace-navigation { background:var(--arcd-workspace-nav-surface) !important; }
   [data-theme] .arcd-main .workspace-navigation__desktop { padding:var(--arcd-workspace-nav-padding); }
   [data-theme] .arcd-main thead th {
@@ -136,7 +136,7 @@
     [data-density="compact"] .arcd-app-shell .dashboard-command-center {
       gap: var(--arcd-box-gap) !important;
     }
-    [data-theme] .app-header-actions .app-save-status { min-height:2.75rem !important; }
+    [data-theme] .app-header-actions .app-save-status { min-height:2.75rem; }
     [data-theme] .arcd-choice-button { min-height:2.75rem; }
     [data-theme] .app-help-button { width:2.75rem;padding-inline:0;flex-shrink:0; }
     .app-help-button__label { display:none; }
@@ -160,6 +160,6 @@
 }
 
 @media screen {
-  [data-theme] .arcd-sidebar .nav-item {font-size:var(--arcd-type-body) !important;line-height:1.4 !important;}
-  [data-theme] .arcd-sidebar .nav-grp-hd {font-size:var(--arcd-type-caption) !important;font-weight:500 !important;line-height:1.4 !important;}
+  [data-theme] .arcd-sidebar .nav-item {font-size:var(--arcd-type-body);line-height:1.4;}
+  [data-theme] .arcd-sidebar .nav-grp-hd {font-size:var(--arcd-type-caption);font-weight:500;line-height:1.4;}
 }
