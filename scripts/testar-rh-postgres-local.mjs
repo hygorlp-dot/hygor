@@ -24,7 +24,7 @@ try{
  if(!Number.isInteger(port)||port<1024)throw new Error('Porta local inválida');
  let ready=false;
  for(let i=0;i<40;i++){
-  const r=spawnSync(process.platform==='win32'?'wsl':'docker',process.platform==='win32'?['-d','Ubuntu','--','docker','exec',container,'pg_isready','-U','postgres','-d',database]:['exec',container,'pg_isready','-U','postgres','-d',database],{encoding:'utf8',windowsHide:true});
+  const r=spawnSync(process.platform==='win32'?'wsl':'docker',process.platform==='win32'?['-d','Ubuntu','--','docker','exec',container,'pg_isready','-h','127.0.0.1','-U','postgres','-d',database]:['exec',container,'pg_isready','-h','127.0.0.1','-U','postgres','-d',database],{encoding:'utf8',windowsHide:true});
   if(r.status===0){ready=true;break;}
   await new Promise(resolve=>setTimeout(resolve,250));
  }
@@ -44,7 +44,7 @@ try{
   docker('restart',container);
   let restored=false;
   for(let i=0;i<40;i++){
-   try{docker('exec',container,'pg_isready','-U','postgres','-d',database);restored=true;break;}
+   try{docker('exec',container,'pg_isready','-h','127.0.0.1','-U','postgres','-d',database);restored=true;break;}
    catch{await new Promise(resolve=>setTimeout(resolve,250));}
   }
   if(!restored)throw new Error('Banco não retornou após reinício');

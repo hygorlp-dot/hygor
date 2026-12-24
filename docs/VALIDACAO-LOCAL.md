@@ -31,7 +31,7 @@ na configuração revisada; confira essa condição ao modificar esses comandos.
 | Comando | O que verifica | Limite e efeito local |
 | --- | --- | --- |
 | `npm run lint` | Fronteiras financeiras, nomes não declarados, armadilhas de UI, regras de UX, design e manual | Verificações específicas, não um ESLint geral. Não atualizar baselines para liberar desvios. |
-| `npm run architecture:check` | As fronteiras de imports aprovadas em `.dependency-cruiser.cjs` | Não comprova toda a arquitetura ou todos os vínculos de negócio. |
+| `npm run architecture:check` | As fronteiras de imports aprovadas em `.dependency-cruiser.cjs` e a trava entre domínios de `scripts/check-domain-boundaries.mjs`: direção nova falha e imports de `domains` para `features` não passam da linha de base. Quando a contagem cair, rode `node scripts/check-domain-boundaries.mjs --update` | Não comprova toda a arquitetura ou todos os vínculos de negócio. Mais imports numa direção já registrada continuam permitidos. |
 | `npm run typecheck` | Os módulos do piloto em `tsconfig.quality.json` | A checagem de JavaScript é habilitada por arquivo com `@ts-check`. |
 | `npm run build:local` | Compilação Vite com dependências locais | Executa o Vite diretamente, sem chamar `npm run build`/`prebuild`; gera ou substitui `dist`. Não valida APIs ou migrations. |
 | `npm run manual:check` | Cobertura de abas e sincronização entre ajuda e manual | Já incluído no lint; não substitui revisão humana do texto. |

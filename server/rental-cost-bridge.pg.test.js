@@ -12,7 +12,7 @@ describe.runIf(!!uri)('ponte de custos: concorrência PostgreSQL real',()=>{
  let db;
  beforeAll(async()=>{
   db=postgres(uri,{max:5,prepare:false,onnotice:()=>{}});
-  await db.unsafe('create role service_role; create role anon; create role authenticated; create table company_app_data(company_id text,key text,value jsonb,updated_at timestamptz default now(),updated_by text,primary key(company_id,key));');
+  await db.unsafe(`do $$ declare r text; begin foreach r in array array['service_role','anon','authenticated'] loop if not exists (select 1 from pg_roles where rolname=r) then execute format('create role %I',r); end if; end loop; end $$; create table company_app_data(company_id text,key text,value jsonb,updated_at timestamptz default now(),updated_by text,primary key(company_id,key));`);
   for(const name of ['20260725_financial_engine.sql','20260725_append_only_audit.sql'])await db.unsafe(fs.readFileSync(`migrations/${name}`,'utf8'));
  },30000);
  afterAll(async()=>db?.end({timeout:2}));
