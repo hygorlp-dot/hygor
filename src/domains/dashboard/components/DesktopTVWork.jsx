@@ -17,7 +17,7 @@ export function DesktopTVWork({ item, photo }) {
       <header>
         <div>
           <p className="desktop-tv-work__status" data-tone={item.severidade === 3 ? "critical" : item.severidade === 2 ? "warning" : undefined}>
-            {STATUS[item.severidade]}
+            {item.situacaoRotulo ? `${item.situacaoRotulo}${item.motivo ? ` · ${item.motivo}` : ""}` : STATUS[item.severidade]}
           </p>
           <h2>{item.obra.name}</h2>
           <p>{contar(item.equipe, "pessoa", "pessoas")} em campo{item.obra.engineer && ` · Eng. ${item.obra.engineer}`}</p>

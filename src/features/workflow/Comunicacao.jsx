@@ -2,21 +2,30 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { adicionarAjusteRanking, listarAjustesRanking, removerAjusteRanking } from "../../api.js";
 import { contar } from "../../design-system/copy.js";
-import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
+import { EmptyState } from "../../design-system/patterns/FeedbackState.jsx";
+import { FormSection } from "../../design-system/patterns/FormSection.jsx";
+import { Button } from "../../design-system/primitives/Button.jsx";
+import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
 import { getObraAttendanceSummary } from "../../domains/ponto/attendance-engine.js";
-import { useBreakpoint } from "../../hooks/useBreakpoint.js";
 import { fmtDateFull, today } from "../../legacy/format.js";
 import { C } from "../../legacy/palette.js";
 import { Btn, Ic, Inp, Modal, PageHero, TabRow } from "../../legacy/ui.jsx";
 import { SectorTasks } from "./SectorTasks.jsx";
+import { useWorkflow } from "./WorkflowNavigation.jsx";
+import { ABRIR_CHAT_EVENT } from "./chat-events.js";
 
 /** @typedef {import("./communication-contract").RankingAdjustment} RankingAdjustment */
 /** @typedef {import("./communication-contract").CommunicationUser} CommunicationUser */
 
+/** @param {{role?: string}|null|undefined} user */
+const ehAdminDe = user => user?.role === "admin";
+
 /** @param {import("./communication-contract").CommunicationProps} props */
 export function Comunicacao({ data, currentUser, showToast }) {
-  const {isMobile}=useBreakpoint();
+
+  const {navigate}=/** @type {{navigate: null | ((tabId: string, scope: object, options?: object) => void)}} */ (useWorkflow());
   const [aba, setAba] = useState("notificacoes");
+  const podeCadastrarUsuario = ehAdminDe(currentUser) && podeAcessarAba(currentUser, "admin_central");
   const ehAdmin = currentUser?.role === "admin";
 
   //  Notificações: checklist de prioridades por engenheiro de campo
@@ -84,16 +93,20 @@ export function Comunicacao({ data, currentUser, showToast }) {
     <div className="anim" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
       <PageHero
         title="Comunicação"
-        description="Prioridades do dia e tarefas da equipe, com acesso aos registros de origem."
+        description="Conversa da equipe, prioridades do dia e tarefas de conferência."
       />
-      <TabRow equal tabs={[["notificacoes", "Notificações"], ["ranking", "Ranking"]]} active={aba} onChange={setAba}/>
+      <TabRow equal tabs={[["notificacoes", "Conversa e prioridades"], ["ranking", "Ranking"]]} active={aba} onChange={setAba}/>
 
       {aba === "notificacoes" && (
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-2)" }}>
-          <SectorTasks data={data} user={currentUser}/>
-          <TaskDisclosure enabled={isMobile} summary="Prioridades da equipe">
-          <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>Prioridades do dia por engenheiro de campo: ponto, diário de obra e conferências.</p>
-          {!checklistPorUsuario.length && <p style={{ padding: "var(--arcd-space-5)", textAlign: "center", color: "var(--arcd-text-secondary)", fontSize:"var(--arcd-type-label)" }}>Nenhum engenheiro de campo cadastrado.</p>}
+          {/* A tela abre na conversa (VG-6); as tarefas de conferência vêm depois, como seção secundária. */}
+          <FormSection title="Conversa da equipe" description="As mensagens ficam no chat da equipe, que abre ao lado desta tela e continua disponível em qualquer outra. Uma mensagem não aprova solicitações nem valida correções: registre a decisão na área responsável.">
+            <span><Button variant="primary" onClick={() => window.dispatchEvent(new CustomEvent(ABRIR_CHAT_EVENT))}>Abrir conversa da equipe</Button></span>
+          </FormSection>
+          <FormSection title="Prioridades da equipe" description="Situação de hoje por engenheiro de campo: ponto, diário de obra e conferências.">
+          {!checklistPorUsuario.length && <EmptyState headingLevel={3} title="Nenhum engenheiro de campo cadastrado"
+            description={podeCadastrarUsuario?"Cadastre o usuário com o perfil Engenheiro e escolha as obras dele para acompanhar o ponto, o diário e as conferências aqui.":"Peça ao administrador para cadastrar os engenheiros de campo na Central do administrador."}
+            action={podeCadastrarUsuario&&navigate?<Button variant="secondary" onClick={() => navigate("admin_central", {}, { action: "open-users" })}>Cadastrar engenheiro</Button>:null}/>}
           {checklistPorUsuario.map(c => (
             <div key={c.usuario.id} style={{ background: "var(--arcd-surface-card)", border: `var(--arcd-border-width) solid var(--arcd-border-default)`, borderRadius: "var(--arcd-box-radius)", padding: "var(--arcd-space-3) var(--arcd-space-3)" }}>
               <p style={{ fontSize:"var(--arcd-type-label)", fontWeight:600, color: "var(--arcd-text-primary)" }}>{c.usuario.nome}</p>
@@ -107,7 +120,8 @@ export function Comunicacao({ data, currentUser, showToast }) {
               {!c.conferenciasOk && <p style={{ fontSize:"var(--arcd-type-caption)", color: C.red, marginTop: "var(--arcd-space-1)" }}>{contar(c.pendenciasAbertas,"pendência","pendências")} de conferência em aberto.</p>}
             </div>
           ))}
-          </TaskDisclosure>
+          </FormSection>
+          <SectorTasks data={data} user={currentUser}/>
         </div>
       )}
 

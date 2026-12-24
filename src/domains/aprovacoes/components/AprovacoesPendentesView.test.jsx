@@ -17,5 +17,5 @@ it('mantém justificativas independentes quando duas solicitações usam a mesma
 });
 it('não oferece decisão para diagnóstico sem fluxo de aprovação',()=>{
  render({data:{solicitacoesCompra:[{id:'legacy',numero:'SC-0005',status:'enviada',obraId:'a'}]},currentUser:{id:'admin',role:'admin'},showToast:vi.fn()});
- expect(container.textContent).toContain('Solicitações sem fluxo de aprovação compatível');expect([...container.querySelectorAll('button')].some(b=>['Aprovar','Reprovar'].includes(b.textContent.trim()))).toBe(false);
+ expect(container.textContent).toContain('Solicitações sem regra de aprovação');expect(container.textContent).not.toMatch(/Confira abaixo|fluxo compatível/);expect([...container.querySelectorAll('button')].some(b=>['Aprovar','Reprovar'].includes(b.textContent.trim()))).toBe(false);
 });

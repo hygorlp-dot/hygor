@@ -68,6 +68,7 @@ html[data-theme="noite"]{background:var(--arcd-surface-page);color-scheme:dark}
 /* ---------- Marca e detalhes ---------- */
 /* Monograma azul-marinho fica invisível no fundo noite: vira claro. */
 [data-theme="noite"] .arcd-sidebar img:is([src*="azul"],[src*="monogram"],[src*="emblem"]){filter:brightness(0) invert(.93) sepia(.25)}
+
 /* Capa do cartão de obra: no Preciso é o azul de ação; aqui o dourado é só para ação, então a capa fica noite com filete dourado. */
 [data-theme="noite"] .arcd-main[data-workspace] .works-card-cover:is([data-has-image="false"],:not([data-has-image])){background:var(--arcd-works-cover-surface) !important}
 [data-theme="noite"] .arcd-main[data-workspace] .works-card-cover [style*="color: var(--arcd-text-inverse)"]{color:var(--arcd-works-cover-text) !important}

@@ -15,7 +15,8 @@ import { FlowTabs } from "../../../features/workflow/WorkflowNavigation.jsx";
 // docs/PLANO_REDUCAO_LEGACYAPP_SUPABASE.md, item #6.
 // ===================================================================
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useWorkflow } from "../../../features/workflow/WorkflowNavigation.jsx";
 import { useBreakpoint } from "../../../hooks/useBreakpoint";
 import { Btn, Ic, Inp, PageHero, Sel } from "../../../legacy/ui.jsx";
 import { C } from "../../../legacy/palette.js";
@@ -29,7 +30,10 @@ import ClientPortalAccess from "./ClientPortalAccess.jsx";
 
 export default function CentralAdministrador({data,update,showToast,currentUser}){
   const {cols,isDesktop}=useBreakpoint();
-  const [secao,setSecao]=useState("auditoria");
+  const {intent}=useWorkflow();
+  // "Cadastrar engenheiro" (Comunicação) abre direto a área de usuários.
+  const [secao,setSecao]=useState(()=>intent?.tabId==="admin_central"&&intent.action==="open-users"?"usuarios":"auditoria");
+  useEffect(()=>{if(intent?.tabId==="admin_central"&&intent.action==="open-users")setSecao("usuarios");},[intent?.sequence]);
   const [usuario,setUsuario]=useState("todos");
   const [obra,setObra]=useState("todas");
   const [tipo,setTipo]=useState("todos");

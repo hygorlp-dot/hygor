@@ -38,6 +38,7 @@
   [data-theme="plataforma"] .dashboard-command-center {
     gap: var(--arcd-box-gap) !important;
   }
+
   @media (min-width: 1100px) {
     [data-theme="plataforma"] .arcd-sidebar {
       top: var(--arcd-space-4) !important;

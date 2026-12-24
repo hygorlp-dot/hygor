@@ -31,7 +31,8 @@ it('painel da TV usa os tokens --arcd-tv-* e o dourado da marca, sem o dourado a
   const data={obras:[{id:'o1',name:'Obra A',status:'active'}],employees:[],planos:[],rdos:[],conferencias:[],qualidadeRegistros:[],solicitacoesCompra:[]};
   await act(async()=>root.render(<PainelTV data={data} ultimaSync={null} onAtualizar={()=>{}} allowedTabs={[]}/>));
   const estilos=[...container.querySelectorAll('[style]')].map(e=>e.getAttribute('style'));
-  expect(container.querySelector('article.arcd-tv-work')).not.toBeNull();
+  // Desde VG-10 o cartão é o mesmo em todas as larguras (antes o celular tinha outro).
+  expect(container.querySelector('article.desktop-tv-work')).not.toBeNull();
   const raiz=container.querySelector('.arcd-tv').getAttribute('style');
   expect(raiz).toContain('var(--mrc-gold)');
   expect(raiz).toContain('var(--arcd-tv-canvas)');

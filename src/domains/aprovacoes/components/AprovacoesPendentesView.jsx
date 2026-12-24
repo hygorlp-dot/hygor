@@ -18,6 +18,7 @@ import {podeAcessarAba} from '../../administracao/abas-acesso.js';
 import {ScopeNote} from '../../../design-system/patterns/ScopeNote.jsx';
 import {FormSection} from '../../../design-system/patterns/FormSection.jsx';
 import {EmptyState} from '../../../design-system/patterns/FeedbackState.jsx';
+import {contar} from '../../../design-system/copy.js';
 import {Button} from '../../../design-system/primitives/Button.jsx';
 import {fmtDateFull} from '../../../legacy/format.js';
 import {TaskDisclosure} from '../../../design-system/patterns/TaskDisclosure.jsx';
@@ -70,9 +71,13 @@ function AprovacoesPendentes({ data, showToast, currentUser, dispatchCommand = n
   };
 
   return <div className="anim" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
-    <PageHero eyebrow="Aprovações" title="Minhas aprovações pendentes" description="Etapas de qualquer processo onde você está entre os aprovadores elegíveis."/>
-    <ScopeNote title="O que entra nesta fila">Somente etapas formais em andamento em que você é elegível agora.</ScopeNote>
-    {!pendentes.length&&<EmptyState title="Nenhuma decisão formal pendente para você" description="Isso não significa que todas as solicitações de Compras estejam aprovadas. Confira abaixo os registros sem fluxo compatível, quando disponíveis no seu acesso."/>}
+    <PageHero eyebrow="Aprovações" title="Minhas aprovações" description="Pedidos que esperam a sua decisão, de qualquer área da empresa."/>
+    <ScopeNote title="O que aparece aqui">Só os pedidos em que a regra de aprovação da empresa pede a sua decisão agora. Pedidos que esperam outra pessoa não entram.</ScopeNote>
+    {!pendentes.length&&<EmptyState headingLevel={2} title="Nada esperando a sua decisão"
+      description={semFluxo.length
+        ?`Isso não quer dizer que todas as solicitações de compra estão aprovadas: ${contar(semFluxo.length,"solicitação está","solicitações estão")} sem regra de aprovação e aparece${semFluxo.length===1?"":"m"} logo abaixo.`
+        :"Isso não quer dizer que todas as solicitações de compra estão aprovadas. Em Compras você vê as que estão em análise ou com outra pessoa."}
+      action={podeAcessarAba(currentUser,'cmp')&&navigate?<Button variant="secondary" onClick={()=>navigate('cmp',{})}>Abrir Compras</Button>:null}/>}
     {pendentes.map(({instancia,etapas})=><div key={instancia.id} style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
       <b style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>{rotuloEntidadeAprovacao(instancia,data)}</b>
       {instancia.entidadeTipo==='solicitacaoCompra'&&podeAcessarAba(currentUser,'cmp')&&navigate&&(()=>{const sol=(data.solicitacoesCompra||[]).find(s=>s.id===instancia.entidadeId&&(!currentUser.obraId||s.obraId===currentUser.obraId));return sol?<Button variant="secondary" onClick={()=>abrirSolicitacao(sol)}>Consultar solicitação · {sol.numero}</Button>:null;})()}
@@ -86,14 +91,14 @@ function AprovacoesPendentes({ data, showToast, currentUser, dispatchCommand = n
         </div>
       </div>)}
     </div>)}
-    {semFluxo.length>0&&<TaskDisclosure summary={`Solicitações sem fluxo de aprovação compatível (${semFluxo.length})`}><FormSection title="Solicitações sem fluxo de aprovação compatível" description="Não é possível decidir por esta fila. Consulte a solicitação e peça ao administrador para conferir o fluxo; nenhuma aprovação será criada automaticamente.">
+    {semFluxo.length>0&&<TaskDisclosure defaultOpen={!pendentes.length} summary={`Solicitações sem regra de aprovação (${semFluxo.length})`}><FormSection title="Solicitações sem regra de aprovação" description="Nenhuma regra de aprovação da empresa vale para estas solicitações, então não dá para decidir por aqui. Abra a solicitação e peça ao administrador para conferir a regra em Aprovações; o sistema não cria aprovação sozinho.">
      {semFluxo.map(sol=><FormSection key={sol.id} title={sol.numero} description={(data.obras||[]).find(o=>o.id===sol.obraId)?.name||'Obra não disponível'}>
       <p>Solicitante: {sol.solicitanteNome||'Não informado'} · Necessário em: {sol.necessidade?fmtDateFull(sol.necessidade):'Prazo não definido'}</p>
-      <p>Próxima ação: conferir o registro e sua configuração de aprovação.</p>
+      <p>Próxima ação: conferir a solicitação e a regra de aprovação que deveria valer para ela.</p>
       {navigate&&<Button variant="secondary" onClick={()=>abrirSolicitacao(sol)}>Abrir solicitação · {sol.numero}</Button>}
      </FormSection>)}
     </FormSection></TaskDisclosure>}
-    <ScopeNote title="Consultas e decisões">A lista de Compras também contém solicitações em análise e etapas de outras pessoas. Uma mensagem no chat não registra uma aprovação.</ScopeNote>  </div>;
+    {pendentes.length>0&&<ScopeNote title="Consultas e decisões">Em Compras ficam também as solicitações em análise e as que esperam outra pessoa. Uma mensagem no chat não registra uma aprovação.</ScopeNote>}  </div>;
 }
 
 export default AprovacoesPendentes;

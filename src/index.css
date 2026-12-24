@@ -167,7 +167,6 @@ button,
   --radius: 0.125rem;
 }
 
-
 * {
   @apply border-border;
 }
@@ -191,7 +190,6 @@ video,
 canvas {
   max-width: 100%;
 }
-
 
 .login-tech-shell {
   /* O vídeo ocupa toda a tela: a caixa de acesso é a única interface sobre a
@@ -492,7 +490,6 @@ canvas {
 .arcd-icon[data-icon-size="sm"] svg { width: var(--arcd-icon-size-sm); height: var(--arcd-icon-size-sm); }
 .arcd-icon[data-icon-size="lg"] svg { width: var(--arcd-icon-size-lg); height: var(--arcd-icon-size-lg); }
 
-
 .arcd-main [style*="box-shadow"],
 .arcd-main [style*="boxShadow"] {
   box-shadow: none !important;
@@ -514,39 +511,9 @@ canvas {
   margin-inline: auto;
 }
 
-.dashboard-mission-rows > button {
-  transition: background .15s ease, transform .15s ease;
-
-
-}
-
-.dashboard-mission-rows > button:hover {
-  background: var(--arcd-surface-muted);
-  transform: translateX(2px);
-}
-
-@media (min-width: 1180px) {
-  .dashboard-mission-rows {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  }
-  .dashboard-mission-rows > button:nth-child(3n) {
-    border-right: 0 !important;
-  }
-}
-
-@media (min-width: 760px) and (max-width: 1179px) {
-  .dashboard-mission-rows {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  }
-  .dashboard-mission-rows > button:nth-child(2n) {
-    border-right: 0 !important;
-  }
-}
-
 @media (max-width: 759px) {
   .dashboard-command-center { gap: var(--arcd-space-2) !important; }
-  .dashboard-mission-rows { grid-template-columns: 1fr !important; }
-  .dashboard-mission-rows > button { border-right: 0 !important; }
+
 }
 
 /* Ações rápidas: quantas colunas couberem com 10rem cada. Em rem, a grade perde
@@ -586,7 +553,7 @@ canvas {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dashboard-tech-motion > section,.dashboard-kpi,.dashboard-mission-rows > button,.dashboard-news-row,.dashboard-news-skeleton > div {
+  .dashboard-tech-motion > section, .dashboard-kpi, .dashboard-news-row, .dashboard-news-skeleton > div {
     animation: none !important;
   }
 }
@@ -2262,7 +2229,6 @@ canvas {
 .reconciliation-search{flex:1 1 240px;min-width:0}
 .reconciliation-type{flex:0 1 12rem;min-width:0}
 
-
 .reconciliation-toolbar__select-all {
   font-weight: 600;
   cursor: pointer;
@@ -2722,9 +2688,6 @@ canvas {
 .supplier-toolbar select{height:44px;border:var(--arcd-border-width) solid var(--arcd-border-default);border-radius:var(--arcd-radius-control);background:var(--arcd-surface-subtle);color:var(--arcd-text-primary);font:600 var(--arcd-type-control) var(--arcd-font-sans)}
 .supplier-toolbar select{padding:0 var(--arcd-space-8) 0 var(--arcd-space-3);cursor:pointer}
 
-
-
-
 .supplier-ranking-card{background:var(--arcd-surface-card);border:var(--arcd-border-width) solid var(--arcd-border-default);border-radius:var(--arcd-box-radius);overflow:hidden;box-shadow:var(--arcd-shadow-hairline)}
 .supplier-card-title{display:flex;justify-content:space-between;align-items:flex-end;gap:var(--arcd-space-3);padding:var(--arcd-space-4) var(--arcd-space-4);border-bottom:var(--arcd-border-width) solid var(--arcd-border-default);background:var(--arcd-surface-subtle)}
 .supplier-card-title h2{font-size:var(--arcd-type-section-title);font-weight:600;margin-top:var(--arcd-space-half)}.supplier-card-title>span{font-size:var(--arcd-type-caption);color:var(--arcd-text-secondary)}
@@ -3013,6 +2976,8 @@ canvas {
   margin-inline:auto;
   padding-bottom:var(--arcd-space-6);
 }
+/* Ações do aviso de DRE indisponível (VG-5): tentar de novo e ir à Conciliação. */
+.dre-company-error-actions{display:flex;flex-wrap:wrap;gap:var(--arcd-space-2)}
 .dre-company-toolbar{
   display:flex;align-items:flex-end;justify-content:space-between;gap:var(--arcd-space-3);
   padding:var(--arcd-space-1);border:var(--arcd-border-width) solid var(--ledger-line);border-radius:var(--arcd-box-radius);background:var(--ledger-concrete);
@@ -3021,11 +2986,6 @@ canvas {
 .dre-company-period label{gap:var(--arcd-space-half)}
 .dre-company-period label>span{font-size:var(--arcd-type-caption)!important}
 .dre-company-period select{min-height:35px;padding:var(--arcd-space-1) var(--arcd-space-2)!important;background:var(--arcd-surface-card)}
-
-
-
-
-
 
 .dre-company-kpis strong.dre-kpi-loading{
   width:70%;height:18px;border-radius:var(--arcd-radius-control);
@@ -3136,7 +3096,6 @@ canvas {
   .dre-ai-diagnosis-grid,.dre-ai-report-columns{grid-template-columns:1fr}
   .dre-ai-full-report{margin-inline:var(--arcd-space-2)}
 }
-
 
 /* Central financeira de locações: a mesma régua diária do ponto. */
 .equipment-center.is-financial{
@@ -3627,8 +3586,6 @@ canvas {
 
 }
 
-
-
 @media(max-width:700px){
   .financial-overview {
     gap: var(--arcd-space-2);
@@ -3642,8 +3599,6 @@ canvas {
     grid-column: 1 / -1;
   }
 }
-
-
 
 /* Tipografia funcional única. Títulos variam apenas por nível semântico;
    menus e abas compartilham família, tamanho e peso em todos os módulos. */
@@ -3806,8 +3761,6 @@ canvas {
 
 /* Kanban de compras — controle visual Andon inspirado no sistema Toyota. */
 .purchase-dashboard-kanban{overflow:hidden;border:var(--arcd-border-width) solid var(--arcd-border-default);border-radius:var(--arcd-box-radius);background:var(--arcd-surface-subtle)}
-
-
 
 /* Solicitação formal de materiais — contexto, materiais e confirmação. */
 .purchase-request-modal{max-width:min(980px,calc(100vw - 28px))!important;border-radius:var(--arcd-radius-control)!important;box-shadow:none!important;font-family:var(--arcd-font-sans)}
@@ -5968,10 +5921,6 @@ body.no-scroll .arcd-mobile-nav { visibility:hidden; pointer-events:none; }
   line-height: 1.12 !important;
 }
 
-.arcd-tv-work {
-  container-type: inline-size;
-}
-
 /* Equipes: lista operacional densa, estados explícitos e ações progressivas. */
 .team-confirm { display: grid; gap: var(--arcd-space-3); }
 .team-confirm > p { color: var(--arcd-text-secondary); font-size: var(--arcd-type-caption); line-height: 1.55; }
@@ -5994,11 +5943,6 @@ body.no-scroll .arcd-mobile-nav { visibility:hidden; pointer-events:none; }
     grid-template-columns: 1fr !important;
   }
 
-  .arcd-tv-work-stats {
-    grid-template-columns: repeat(4, minmax(76px, 1fr)) !important;
-    overflow-x: auto;
-    scrollbar-width: thin;
-  }
 }
 
 @media (max-width: 560px) {
@@ -6021,20 +5965,14 @@ body.no-scroll .arcd-mobile-nav { visibility:hidden; pointer-events:none; }
 .arcd-sidebar > div:last-of-type p {font-size:.75rem !important;font-weight:400 !important;}
 .arcd-sidebar [aria-label="Buscar no sistema"] span {font-size:.75rem !important;font-weight:400 !important;}
 .arcd-main .dashboard-tech-hero h1 {font-size:1.5rem !important;font-weight:500 !important;letter-spacing:-.02em !important;line-height:1.25 !important;}
-.dashboard-actions-header {background:var(--arcd-surface-subtle);}
-.dashboard-mission-rows > button {grid-template-columns:20px minmax(0,1fr) auto !important;padding:var(--arcd-space-3) var(--arcd-space-4);gap:var(--arcd-space-3) !important;}
-.dashboard-mission-icon {width:20px !important;height:20px !important;background:transparent !important;border:0 !important;}
-.dashboard-mission-rows b {font-weight:400 !important;line-height:1.45;}
-.dashboard-mission-count {height:auto !important;background:transparent !important;font-weight:500 !important;font-variant-numeric:tabular-nums;}
-.dashboard-mission-rows > button:hover {transform:none;background:var(--arcd-surface-subtle);}
+
 .dashboard-news-header {background:var(--arcd-surface-subtle);flex-wrap:wrap;row-gap:var(--arcd-space-half) !important;}
 .dashboard-news-header > span {font-size:.75rem !important;font-weight:400 !important;}
 .dashboard-news-row > span:first-child > span {font-size:.8125rem !important;font-weight:400 !important;line-height:1.5 !important;}
 .dashboard-news-row {padding:var(--arcd-space-2) var(--arcd-space-4) !important;}
 .dashboard-news-row:hover {background:var(--arcd-surface-subtle);}
 @media (max-width:767px) {
-  .dashboard-mission-rows > button {min-height:64px;}
-  .dashboard-mission-rows b {font-size:.875rem !important;}
+
   .dashboard-news-row {min-height:64px;}
   .dashboard-news-row > span:first-child > span {font-size:.875rem !important;}
 }
@@ -6072,7 +6010,6 @@ body.no-scroll .arcd-mobile-nav { visibility:hidden; pointer-events:none; }
 .photo-editor__tools>summary{cursor:pointer;padding-block:var(--arcd-space-2)}
 @media(max-height:600px){.arcd-modal-overlay .photo-editor{--photo-height:30dvh}}
 @media(max-height:480px){.arcd-modal-overlay .photo-editor{--photo-height:16dvh}}
-
 
 /* Shared desktop navigation: hit area straddles the edge without moving content. */
 .mrc-sidebar-resize {position:absolute;inset:0 -5px 0 auto;width:10px;cursor:col-resize;touch-action:none;user-select:none;}

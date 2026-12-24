@@ -1,0 +1,8 @@
+/* Termo com explicação: sublinhado pontilhado na cor do texto, sem cor de ação. */
+.mrc-termo {
+  text-decoration: underline dotted;
+  text-decoration-color: var(--arcd-text-secondary);
+  text-underline-offset: 0.2em;
+  cursor: help;
+}
+.mrc-termo:focus-visible { outline: 2px solid var(--arcd-focus-ring); outline-offset: 2px; border-radius: var(--arcd-radius-control); }
