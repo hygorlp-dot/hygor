@@ -152,6 +152,14 @@ async function capture({ dist, out, themes, chrome }) {
   } finally { await browser.close(); server.close(); }
 }
 
+// Propriedades que não aparecem na tela: cor de borda sem espessura e contorno desligado.
+const invisible = (row, prop) => {
+  const side = prop.match(/^border-(top|right|bottom|left)-color$/)?.[1];
+  if (side) return row[`border-${side}-width`] === "0px";
+  if (prop === "outline-color" || prop === "outline-width") return row["outline-style"] === "none";
+  return false;
+};
+
 async function compare(a, b) {
   let total = 0, changed = 0; const samples = [];
   for (const file of (await readdir(a)).filter(f => f.endsWith(".json"))) {
@@ -161,7 +169,7 @@ async function compare(a, b) {
       for (const key of new Set([...Object.keys(x), ...Object.keys(y)])) {
         total++;
         if (!x[key] || !y[key]) { changed++; samples.push(`${file} ${hash} ${key}: ${x[key] ? "sumiu" : "apareceu"}`); continue; }
-        const diff = Object.keys(x[key]).filter(p => x[key][p] !== y[key][p]);
+        const diff = Object.keys(x[key]).filter(p => x[key][p] !== y[key][p] && !(invisible(x[key], p) && invisible(y[key], p)));
         if (diff.length) { changed++; samples.push(`${file} ${hash} ${key}: ${diff.map(p => `${p} ${x[key][p]} → ${y[key][p]}`).join("; ")}`); }
       }
     }

@@ -1,10 +1,11 @@
 @import './design-system/tokens/index.css';
 
-/* Tailwind 4 com a mesma prioridade do Tailwind 3: reset e utilitários fora de
-   camadas (@layer), como eram as diretivas @tailwind. Com as camadas nativas,
-   todo o CSS próprio abaixo passaria a vencer as classes utilitárias. */
+/* Tailwind 4: o reset (preflight) fica na camada base, abaixo de todo o CSS próprio
+   (F10, passo 2; a ordem das camadas está no index.html). Os utilitários continuam
+   fora de camada, como eram as diretivas @tailwind: CSS próprio em camada não vence
+   uma classe utilitária. */
 @import 'tailwindcss/theme.css' layer(theme);
-@import 'tailwindcss/preflight.css';
+@import 'tailwindcss/preflight.css' layer(base);
 /* Detectar classes apenas na aplicação: artefatos de testes e builds locais
    não devem disparar regenerações do CSS nem ampliar a folha de utilitários. */
 @import 'tailwindcss/utilities.css' source(none);
