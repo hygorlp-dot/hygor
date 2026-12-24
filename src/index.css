@@ -6022,8 +6022,6 @@ body.no-scroll .arcd-mobile-nav { visibility:hidden; pointer-events:none; }
 .arcd-sidebar [aria-label="Buscar no sistema"] span {font-size:.75rem !important;font-weight:400 !important;}
 .arcd-main .dashboard-tech-hero h1 {font-size:1.5rem !important;font-weight:500 !important;letter-spacing:-.02em !important;line-height:1.25 !important;}
 .dashboard-actions-header {background:var(--arcd-surface-subtle);}
-.dashboard-action-filters button {font-size:.75rem !important;font-weight:400 !important;min-height:32px;}
-.dashboard-action-filters button[data-active="true"] {}
 .dashboard-mission-rows > button {grid-template-columns:20px minmax(0,1fr) auto !important;padding:var(--arcd-space-3) var(--arcd-space-4);gap:var(--arcd-space-3) !important;}
 .dashboard-mission-icon {width:20px !important;height:20px !important;background:transparent !important;border:0 !important;}
 .dashboard-mission-rows b {font-weight:400 !important;line-height:1.45;}
@@ -6037,7 +6035,6 @@ body.no-scroll .arcd-mobile-nav { visibility:hidden; pointer-events:none; }
 @media (max-width:767px) {
   .dashboard-mission-rows > button {min-height:64px;}
   .dashboard-mission-rows b {font-size:.875rem !important;}
-  .dashboard-action-filters button {min-height:44px;}
   .dashboard-news-row {min-height:64px;}
   .dashboard-news-row > span:first-child > span {font-size:.875rem !important;}
 }
