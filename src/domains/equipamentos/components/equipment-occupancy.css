@@ -43,6 +43,9 @@
 
   /* Rolagem lateral com sombra nas bordas enquanto houver dias escondidos. */
   .equipment-calendar-scroll {
+    /* Contém os textos de leitor de tela (sr-only, absolutos) das células: sem
+       isto eles alargam a página em vez de rolar dentro do mapa. */
+    position: relative;
     overflow: auto;
     max-block-size: 70vh;
     border: var(--arcd-border-width) solid var(--arcd-border-default);
@@ -101,7 +104,7 @@
   .equipment-calendar__free { display: block; color: var(--arcd-text-secondary); }
 
   [data-theme] .arcd-main .equipment-calendar .equipment-calendar__total { padding: var(--arcd-space-1) var(--arcd-space-2); text-align: center; color: var(--arcd-text-primary); white-space: nowrap; border-inline-start: var(--arcd-border-width) solid var(--arcd-border-subtle); }
-  [data-theme] .arcd-main .equipment-calendar .equipment-calendar__total[data-align="end"] { text-align: end; }
+  [data-theme] .arcd-main .equipment-calendar .equipment-calendar__total[data-align="end"] { text-align: right; }
 
   /* Estados: cada um com cor e marca próprias (preenchido, tracejado ou listrado), nunca só cor. */
   [data-theme] .arcd-main :is(.equipment-calendar td, .equipment-calendar-legend .equipment-calendar-swatch)[data-state="rental"] { background: var(--arcd-occupancy-rental-surface); color: var(--arcd-info-text); border-color: var(--arcd-info-border); box-shadow: inset 0 -3px 0 var(--arcd-occupancy-rental-edge); }
