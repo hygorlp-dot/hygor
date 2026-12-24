@@ -142,6 +142,7 @@
     "ponto > sync",
     "ponto-eletronico > ponto",
     "ponto-eletronico > rh",
+    "qualidade > documentos",
     "qualidade > planejamento",
     "qualidade > ponto",
     "qualidade > sync",

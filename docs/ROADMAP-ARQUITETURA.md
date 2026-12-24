@@ -388,9 +388,9 @@ Esta rodada não mediu latência em rede móvel real e não consultou dados de p
 
 ### Trava entre domínios e testes de banco na CI
 
-O `npm run architecture:check` passou a barrar direções novas de dependência entre domínios. A [linha de base](../scripts/domain-boundaries-baseline.json) registra 183 direções e 116 imports de `domains` para `features`, que só podem diminuir. Uma direção nova exige edição manual da linha de base e aparece na revisão. Mais imports numa direção já registrada continuam permitidos.
+O `npm run architecture:check` passou a barrar direções novas de dependência entre domínios. A [linha de base](../scripts/domain-boundaries-baseline.json) registra 184 direções e 116 imports de `domains` para `features`, limite que não pode ser ultrapassado. O `--update` reduz esse limite quando a contagem cai. Uma direção nova exige edição manual da linha de base e aparece na revisão. Mais imports numa direção já registrada continuam permitidos, e um caminho indireto, por `src/legacy`, `src/reports` ou `server`, não é barrado.
 
-O job `rep-p-arp-postgres` passou a rodar a jornada do navegador até o banco, o histórico fiscal, a ponte de custos de locação e o ciclo do RH. O [conferidor](../scripts/check-pg-tests-ran.mjs) procura todos os arquivos de teste com PostgreSQL do repositório e falha se algum não rodar ou tiver caso pulado.
+O job `rep-p-arp-postgres` passou a rodar a jornada do navegador até o banco, o histórico fiscal, a ponte de custos de locação e o ciclo do RH. O [conferidor](../scripts/check-pg-tests-ran.mjs) procura todos os testes do repositório que leem uma variável `*PG_URL` e falha se algum não rodar ou tiver caso pulado.
 
 A nota não foi recalculada. A ampliação da checagem estrita ficou para outra rodada: só 3 dos 164 módulos restantes do servidor passam sem anotação de tipos.
 

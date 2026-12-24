@@ -29,6 +29,12 @@ describe("catraca de fronteiras entre domínios", () => {
     expect(falhas[0]).toContain("obras > features/help tem 2 imports (linha de base 1)");
   });
 
+  it("recusa import relativo que não foi localizado, em vez de ignorar", () => {
+    const { falhas } = comparar(...conhecidos, { source: "src/domains/obras/b.js",
+      dependencies: [{ resolved: "../documentos/x", module: "../documentos/x", couldNotResolve: true }] });
+    expect(falhas).toEqual([expect.stringContaining("src/domains/obras/b.js -> ../documentos/x")]);
+  });
+
   it("ignora testes, o próprio domínio e código fora de domínios", () => {
     const { falhas } = comparar(...conhecidos,
       modulo("src/domains/ponto/a.test.js", "src/domains/rh/x.js"),

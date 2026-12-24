@@ -1,6 +1,6 @@
 // Os testes com PostgreSQL real se pulam sozinhos quando falta o banco. Na CI isso
-// passaria como verde. Confere, pelos relatórios JSON do Vitest, que todo arquivo
-// *.pg.*test.js do repositório rodou e que cada caso passou em alguma execução.
+// passaria como verde. Confere, pelos relatórios JSON do Vitest, que todo teste
+// do repositório que lê uma variável *PG_URL rodou e que cada caso passou em alguma execução.
 // Uso: node scripts/check-pg-tests-ran.mjs relatorio.json [outro.json...]
 import {execFileSync} from "node:child_process";
 import {readFileSync} from "node:fs";
@@ -20,7 +20,7 @@ export function conferirTestesDeBanco(arquivos, relatorios) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const arquivos = execFileSync("git", ["ls-files", "*.pg.test.js", "*.pg.*.test.js"], {encoding: "utf8"}).split("\n").filter(Boolean);
+  const arquivos = execFileSync("git", ["grep", "-lE", "process\\.env\\.[A-Z_]*PG_URL", "--", "*.test.js"], {encoding: "utf8"}).split("\n").filter(Boolean);
   const problemas = conferirTestesDeBanco(arquivos, process.argv.slice(2).map(p => JSON.parse(readFileSync(p, "utf8"))));
   if (!arquivos.length) problemas.push("Nenhum teste de banco encontrado no repositório.");
   if (problemas.length) {

@@ -1,6 +1,7 @@
 // Catraca de dependências entre áreas (docs/ADR-001-MONOLITO-MODULAR.md).
 // 1. Um domínio só importa outro nas direções já registradas: direção nova falha.
-// 2. Imports de src/domains para src/features (sentido inverso) só podem diminuir.
+// 2. Imports de src/domains para src/features (sentido inverso) não passam da linha de base.
+// Só enxerga imports diretos: um caminho por src/legacy, src/reports ou server não é barrado.
 // --update apenas retira da linha de base o que deixou de existir. Uma direção nova
 // aprovada na revisão entra à mão em scripts/domain-boundaries-baseline.json.
 import {readFileSync, writeFileSync} from "node:fs";
@@ -13,22 +14,23 @@ const ehTeste = p => /\.(test|spec|stories)\.|\/test\//.test(p);
 const area = (raiz, p) => p.match(new RegExp(`^src/${raiz}/([^/]+)`))?.[1].replace(/\.\w+$/, "");
 
 export function medirFronteiras(modulos) {
-  const direcoes = {}, inversos = {};
+  const direcoes = {}, inversos = {}, naoResolvidos = [];
   for (const {source, dependencies} of modulos) {
     const origem = area("domains", source);
     if (!origem || ehTeste(source)) continue;
-    for (const {resolved} of dependencies) {
+    for (const {resolved, module: escrito, couldNotResolve} of dependencies) {
+      if (couldNotResolve && escrito.startsWith(".")) naoResolvidos.push(`${source} -> ${escrito}`);
       if (ehTeste(resolved)) continue;
       const dominio = area("domains", resolved), feature = area("features", resolved);
       if (dominio && dominio !== origem) (direcoes[`${origem} > ${dominio}`] ||= []).push(`${source} -> ${resolved}`);
       if (feature) (inversos[`${origem} > features/${feature}`] ||= []).push(`${source} -> ${resolved}`);
     }
   }
-  return {direcoes, inversos};
+  return {direcoes, inversos, naoResolvidos};
 }
 
 export function compararFronteiras(atual, base) {
-  const falhas = [];
+  const falhas = atual.naoResolvidos.map(item => `import não localizado, a trava não consegue conferir: ${item}`);
   for (const [par, imports] of Object.entries(atual.direcoes)) {
     if (!base.direcoes.includes(par)) falhas.push(`dependência nova entre domínios: ${par}\n    ${imports.join("\n    ")}`);
   }
