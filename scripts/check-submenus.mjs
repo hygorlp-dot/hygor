@@ -13,7 +13,7 @@ const sharedImport = './design-system/patterns/submenus.css';
 const sharedMenuClasses = [
   'tab-row', 'workflow-tabs', 'workflow-tools', 'workspace-navigation__desktop',
   'workspace-navigation__tools', 'mrc-submenu', 'works-category-tabs', 'works-view-toggle',
-  'ro-segments', 'app-help-modes', 'box-memory__tabs', 'dashboard-action-filters',
+  'ro-segments', 'app-help-modes', 'box-memory__tabs',
   'dashboard-queue-filters', 'annual-dre__view-switch', 'arcd-client-subnav',
 ];
 // Internal elements and hooks of tablists covered by role.

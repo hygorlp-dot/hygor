@@ -1,0 +1,2 @@
+/* Rótulo visível do seletor de mês dos indicadores (VG-4): antes só o leitor de tela sabia o que ele controlava. */
+.dashboard-period-label { color: var(--arcd-text-secondary); font-size: var(--arcd-type-label); font-weight: var(--arcd-font-weight-semibold); }

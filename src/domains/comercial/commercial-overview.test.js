@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import { COM_ETAPAS, COM_JORNADA } from "./legacy-model.js";
+import { dataNoPeriodo, fatiasDoGrafico, filtrarLeads, gruposDoPipeline, percentualComercial, periodosRelatorio, relatorioComercial, rotuloMes, rotuloPeriodo } from "./commercial-overview.js";
+
+describe("agrupamento das etapas (CO-1)", () => {
+  it("cada fase do painel lista suas etapas do Pipeline, na ordem, e conta os leads de cada uma", () => {
+    const leads = [{ id:"a", etapa:"novo", orcamentoEstimado:100 }, { id:"b", etapa:"primeiro_contato", orcamentoEstimado:50 }, { id:"c", etapa:"proposta_enviada" }];
+    const grupos = gruposDoPipeline(leads);
+    expect(grupos.map(g => g.label)).toEqual(["Captura", "Qualificação", "Reunião", "Proposta", "Contrato", "Cliente"]);
+    expect(grupos[0].etapas.map(e => [e.label, e.qtd])).toEqual([["Novo lead", 1], ["Primeiro contato", 1]]);
+    expect(grupos[0]).toMatchObject({ qtd:2, valor:150 });
+    expect(grupos[3].qtd).toBe(1);
+  });
+  it("com as encerradas, toda etapa visível no Pipeline (menos Arquivado) pertence a exatamente uma fase", () => {
+    const etapas = gruposDoPipeline([], { incluirEncerradas:true }).flatMap(g => g.etapas.map(e => e.id));
+    const pipeline = COM_ETAPAS.map(([id]) => id).filter(id => id !== "arquivado");
+    expect([...etapas].sort()).toEqual([...pipeline].sort());
+    expect(new Set(etapas).size).toBe(etapas.length);
+    expect(gruposDoPipeline([]).length).toBe(COM_JORNADA.length);
+  });
+});
+
+describe("período dos números (CO-2)", () => {
+  it("escreve o mês por extenso e oferece seletor com mês, ano e histórico", () => {
+    expect(rotuloMes("2026-12")).toBe("dezembro de 2026");
+    const opcoes = periodosRelatorio("2026-12-24");
+    expect(opcoes[0]).toEqual({ value:"tudo", label:"Todo o histórico" });
+    expect(opcoes[1]).toEqual({ value:"mes:2026-12", label:"Dezembro de 2026" });
+    expect(opcoes[12]).toEqual({ value:"mes:2026-01", label:"Janeiro de 2026" });
+    expect(opcoes.at(-1)).toEqual({ value:"ano:2026", label:"Ano de 2026" });
+    expect(rotuloPeriodo("mes:2026-11")).toBe("novembro de 2026");
+    expect(dataNoPeriodo("2026-11-30T10:00", "mes:2026-11")).toBe(true);
+    expect(dataNoPeriodo("", "mes:2026-11")).toBe(false);
+  });
+  it("o relatório filtra leads pela data de cadastro e vendas pela data de fechamento", () => {
+    const usuarios = [{ id:"u", nome:"Ana" }];
+    const leads = [{ id:"l1", responsavelId:"u", origem:"Site", etapa:"novo", createdAt:"2026-12-02" }, { id:"l2", responsavelId:"u", origem:"Site", etapa:"novo", createdAt:"2026-11-02" }, { id:"l3", responsavelId:"u", etapa:"novo" }];
+    const vendas = [{ id:"v1", leadId:"l2", responsavelId:"u", valor:1000, fechadaEm:"2026-12-10" }];
+    const dez = relatorioComercial({ leads, vendas, usuarios, periodo:"mes:2026-12" });
+    expect(dez.rotulo).toBe("dezembro de 2026");
+    expect(dez.vendedores).toEqual([{ id:"u", nome:"Ana", leads:1, vendas:1, receita:1000, conversao:100 }]);
+    expect(dez.leadsSemData).toBe(1);
+    expect(dez.fases.find(f => f.id === "captura").qtd).toBe(1);
+    const tudo = relatorioComercial({ leads, vendas, usuarios, periodo:"tudo" });
+    expect(tudo.vendedores[0].leads).toBe(3);
+    expect(tudo.leadsSemData).toBe(0);
+  });
+});
+
+describe("percentual e filtros", () => {
+  it("percentual com vírgula e uma casa, inclusive zero", () => {
+    expect(percentualComercial(0)).toBe("0,0%");
+    expect(percentualComercial(12.345)).toBe("12,3%");
+    expect(percentualComercial(NaN)).toBe("0,0%");
+  });
+  it("filtra leads por etapa, responsável, temperatura e busca sem acento", () => {
+    const leads = [{ id:"a", nome:"José", etapa:"novo", responsavelId:"u", temperatura:"morno" }, { id:"b", nome:"Ana", etapa:"qualificacao", responsavelId:"", temperatura:"quente" }];
+    expect(filtrarLeads(leads, { busca:"jose" }).map(l => l.id)).toEqual(["a"]);
+    expect(filtrarLeads(leads, { etapa:"qualificacao" }).map(l => l.id)).toEqual(["b"]);
+    expect(filtrarLeads(leads, { responsavelId:"sem" }).map(l => l.id)).toEqual(["b"]);
+    expect(filtrarLeads(leads, { temperatura:"morno" }).map(l => l.id)).toEqual(["a"]);
+  });
+});
+
+describe("revisão de 24/12/2026", () => {
+  it("venda de lead excluído mantém a origem do lead (R1), sem contar o lead excluído", () => {
+    const excluido = { id:"x", origem:"Site", etapa:"novo", deletedAt:"2026-12-20", createdAt:"2026-12-01" };
+    const visivel = { id:"y", origem:"Indicação", etapa:"novo", createdAt:"2026-12-01" };
+    const vendas = [{ id:"v", leadId:"x", valor:500, fechadaEm:"2026-12-05" }];
+    const rel = relatorioComercial({ leads:[visivel], todosLeads:[excluido, visivel], vendas, periodo:"tudo" });
+    expect(rel.origens).toEqual([{ origem:"Indicação", leads:1, vendas:0, receita:0 }, { origem:"Site", leads:0, vendas:1, receita:500 }]);
+  });
+  it("pizza com mais categorias que cores agrupa as menores em Outras e lista quais são (R2)", () => {
+    const linhas = Array.from({ length:10 }, (_, i) => ({ name:`O${i + 1}`, value:10 - i }));
+    const fatias = fatiasDoGrafico(linhas, 8);
+    expect(fatias).toHaveLength(8);
+    expect(new Set(fatias.map(f => f.indice)).size).toBe(8);
+    expect(fatias.at(-1)).toMatchObject({ name:"Outras", value:3 + 2 + 1, inclui:["O8", "O9", "O10"] });
+    expect(fatias[0].pct).toBeCloseTo(10 / 55 * 100);
+  });
+});

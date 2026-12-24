@@ -2,7 +2,8 @@ import {TaskDisclosure} from "../../../design-system/patterns/TaskDisclosure.jsx
 import {RecordListPagination} from "../../../design-system/data/RecordListPagination.jsx";
 import {useRecordPage} from "../../../design-system/data/useRecordPage.js";
 import { contar } from "../../../design-system/copy.js";
-import { FlowTabs } from "../../../features/workflow/WorkflowNavigation.jsx";
+import { FlowTabs, useWorkflow } from "../../../features/workflow/WorkflowNavigation.jsx";
+import { EmptyState } from "../../../design-system/patterns/FeedbackState.jsx";
 // ===================================================================
 // CentralAdministradorView — orquestrador da Central do Administrador,
 // extraído de LegacyApp.jsx
@@ -15,13 +16,13 @@ import { FlowTabs } from "../../../features/workflow/WorkflowNavigation.jsx";
 // docs/PLANO_REDUCAO_LEGACYAPP_SUPABASE.md, item #6.
 // ===================================================================
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useBreakpoint } from "../../../hooks/useBreakpoint";
 import { Btn, Ic, Inp, PageHero, Sel } from "../../../legacy/ui.jsx";
 import { C } from "../../../legacy/palette.js";
 import { GestaoAprovacoes, GestaoUsuarios, ROLES } from "../LegacySettings.jsx";
 import { fmtDateFull, today } from "../../../legacy/format.js";
-import { chamarIA } from "../../../api";
+import { chamarIA, verificarStatusIA } from "../../../api";
 import BasesPrecoAdmin from "./BasesPrecoAdmin";
 import NucleoRelacionalAdmin from "./NucleoRelacionalAdmin";
 import FinanceiroCanonicoAdmin from "./FinanceiroCanonicoAdmin";
@@ -29,7 +30,10 @@ import ClientPortalAccess from "./ClientPortalAccess.jsx";
 
 export default function CentralAdministrador({data,update,showToast,currentUser}){
   const {cols,isDesktop}=useBreakpoint();
-  const [secao,setSecao]=useState("auditoria");
+  const {intent}=useWorkflow();
+  // "Cadastrar engenheiro" (Comunicação) e o atalho de Ajustes abrem direto a área de usuários.
+  const [secao,setSecao]=useState(()=>intent?.tabId==="admin_central"&&intent.action==="open-users"?"usuarios":"auditoria");
+  useEffect(()=>{if(intent?.tabId==="admin_central"&&intent.action==="open-users")setSecao("usuarios");},[intent?.sequence]);
   const [usuario,setUsuario]=useState("todos");
   const [obra,setObra]=useState("todas");
   const [tipo,setTipo]=useState("todos");
@@ -38,6 +42,8 @@ export default function CentralAdministrador({data,update,showToast,currentUser}
   const [busca,setBusca]=useState("");
   const [resumoIA,setResumoIA]=useState("");
   const [analisando,setAnalisando]=useState(false);
+  const [iaConfigurada,setIaConfigurada]=useState(null);
+  useEffect(()=>{let ativo=true;verificarStatusIA().then(r=>{if(ativo)setIaConfigurada(Boolean(r?.ok&&r.configured));}).catch(()=>{if(ativo)setIaConfigurada(false);});return()=>{ativo=false;};},[]);
   const usuariosPorId=useMemo(()=>new Map((data.usuarios||[]).map(u=>[u.id,u])),[data.usuarios]);
   const obrasPorId=useMemo(()=>new Map((data.obras||[]).map(o=>[o.id,o])),[data.obras]);
   const eventos=useMemo(()=>[...(data.changeLog||[])].map((e,i)=>{
@@ -54,6 +60,9 @@ export default function CentralAdministrador({data,update,showToast,currentUser}
   }),[eventos,usuario,obra,tipo,inicio,fim,busca]);
   const auditPage=useRecordPage('admin_central',filtrados,JSON.stringify([usuario,obra,tipo,inicio,fim,busca]),'audit');
   const activeFilters=[usuario!=="todos",obra!=="todas",tipo!=="todos",inicio,fim].filter(Boolean).length;
+  const filtroAtivo=activeFilters>0||Boolean(busca.trim());
+  const limparFiltros=()=>{setUsuario("todos");setObra("todas");setTipo("todos");setInicio("");setFim("");setBusca("");};
+  const motivoResumoIndisponivel=!filtrados.length?"Não há alterações no recorte para resumir.":iaConfigurada===false?"A IA generativa não está configurada. Configure em Administração › Integração de IA.":analisando?"O resumo está sendo gerado.":"";
   const tipos=useMemo(()=>[...new Set(eventos.map(e=>e.type).filter(Boolean))].sort(),[eventos]);
   const hojeIso=today();
   const ultimos7=new Date(Date.now()-7*86400000).toISOString().slice(0,10);
@@ -62,12 +71,13 @@ export default function CentralAdministrador({data,update,showToast,currentUser}
     setAnalisando(true);
     const amostra=filtrados.slice(0,120).map(e=>({quando:e._at,usuario:e._operador,obra:e._obra||"Geral",tipo:e.type||"alteracao",acao:e.message||"Alteração sem descrição"}));
     const contagem={};amostra.forEach(e=>{contagem[e.usuario]=(contagem[e.usuario]||0)+1;});
-    const fallback=[`Resumo executivo de ${filtrados.length} alteração(ões) no período filtrado.`,`Usuários mais ativos: ${Object.entries(contagem).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([n,q])=>`${n} (${q})`).join(", ")||"sem autoria identificada"}.`,`Foram identificadas ${filtrados.filter(e=>/remove|exclu|cancel|delete/i.test(`${e.type} ${e.message}`)).length} ação(ões) destrutiva(s) ou de cancelamento.`,`Recomendação: revisar alterações sensíveis, registros sem autoria e eventos de obras críticas antes do fechamento operacional.`].join("\n");
+    const destrutivas=filtrados.filter(e=>/remove|exclu|cancel|delete/i.test(`${e.type} ${e.message}`)).length;
+    const fallback=[`Resumo executivo de ${contar(filtrados.length,"alteração","alterações")} no período filtrado.`,`Usuários mais ativos: ${Object.entries(contagem).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([n,q])=>`${n} (${q})`).join(", ")||"sem autoria identificada"}.`,`Foram identificadas ${contar(destrutivas,"ação de exclusão ou cancelamento","ações de exclusão ou cancelamento")}.`,`Recomendação: revisar alterações sensíveis, registros sem autoria e eventos de obras críticas antes do fechamento operacional.`].join("\n");
     try{const json=await chamarIA({modulo:"administracao",question:"Produza um resumo executivo curto da auditoria: principais mudanças, usuários mais ativos, riscos, exclusões/cancelamentos, anomalias e ações que o administrador deve revisar. Não invente fatos.",context:{total:filtrados.length,eventos:amostra}});setResumoIA(json.ok&&json?.answer?json.answer:fallback);}catch{setResumoIA(fallback);}finally{setAnalisando(false);}
   };
   const exportar=()=>{const linhas=[["Data/hora","Usuário","Perfil","Obra","Tipo","Alteração"],...filtrados.map(e=>[e._at,e._operador,usuariosPorId.get(e._operadorId)?.role||"",e._obra,e.type||"",e.message||""])];const csv=linhas.map(l=>l.map(v=>`"${String(v||"").replaceAll('"','""')}"`).join(";")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));a.download=`auditoria-arcd-${today()}.csv`;a.click();URL.revokeObjectURL(a.href);};
   if(currentUser?.role!=="admin")return <div style={{padding:"var(--arcd-space-8)",textAlign:"center",color:C.red}}>Acesso exclusivo da administração.</div>;
-  const indicadores=(<div style={{display:"grid",gridTemplateColumns:cols(2,4,4),gap:"var(--arcd-space-2)"}}>{[["Alterações hoje",metricas.hoje,C.blue],["Últimos 7 dias",metricas.semana,C.purple],["Operadores com alterações",metricas.usuarios,C.green],["Exclusões/cancelamentos",metricas.exclusoes,metricas.exclusoes?C.red:C.muted]].map(([l,v,c])=><div key={l} style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderTop:`3px solid ${c}`,borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:"var(--arcd-text-secondary)",textTransform:"uppercase"}}>{l}</p><p style={{fontSize:"var(--arcd-type-section-title)",fontWeight:600,color:c,marginTop:"var(--arcd-space-1)"}}>{v}</p></div>)}</div>);
+  const indicadores=(<dl className="mrc-kpi-strip mrc-kpi-strip--summary" aria-label="Indicadores da auditoria" style={{display:"grid",gridTemplateColumns:cols(2,4,4)}}>{[["Alterações hoje",metricas.hoje],["Últimos 7 dias",metricas.semana],["Operadores com alterações",metricas.usuarios],["Exclusões e cancelamentos",metricas.exclusoes,metricas.exclusoes?"warning":undefined]].map(([l,v,tone])=><div key={l} className="mrc-kpi-strip__item" data-tone={tone}><dt className="mrc-kpi__label">{l}</dt><dd className="mrc-kpi__value">{v}</dd></div>)}</dl>);
   const filtros=(
         <div style={{display:"grid",gridTemplateColumns:cols(1,3,3),gap:"var(--arcd-space-2)"}}>
           <Sel label="Usuário" value={usuario} onChange={setUsuario} options={[{v:"todos",l:"Todos os usuários"},...(data.usuarios||[]).map(u=>({v:u.id,l:u.nome}))]}/>
@@ -79,7 +89,7 @@ export default function CentralAdministrador({data,update,showToast,currentUser}
   );
   return <div className="anim" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
     <PageHero
-      title="Central do Administrador"
+      title="Central do administrador"
       description="Consulte membros, acessos de clientes, aprovações e auditoria."
     />
     <FlowTabs label="Áreas da administração" active={secao} onChange={setSecao} steps={[
@@ -87,7 +97,7 @@ export default function CentralAdministrador({data,update,showToast,currentUser}
       {id:"clientes",label:"Acessos de clientes",description:"Cadastre login, senha e vínculo à obra para o portal do cliente."},
       {id:"aprovacoes",label:"Aprovações",description:"Acompanhe as decisões que aguardam autorização."},
       {id:"auditoria",label:"Auditoria e resumo por IA",description:"Consulte quem alterou cada registro e sua origem."},
-    ]} tools={[{id:"bases",label:"Bases de preço"},{id:"nucleo",label:"Núcleo relacional"},{id:"financeiro",label:"Motor financeiro"}]} toolsLabel="Referências e ferramentas técnicas"/>
+    ]} tools={[{id:"bases",label:"Bases de preço"},{id:"nucleo",label:"Núcleo relacional"},{id:"financeiro",label:"Motor financeiro"}]} toolsLabel="Ferramentas técnicas"/>
     {secao==="usuarios"?<GestaoUsuarios data={data} update={update} showToast={showToast} currentUser={currentUser} pageId="admin_central"/>
     :secao==="clientes"?<ClientPortalAccess data={data} currentUser={currentUser}/>
     :secao==="aprovacoes"?<GestaoAprovacoes data={data} update={update} showToast={showToast} currentUser={currentUser}/>
@@ -100,13 +110,16 @@ export default function CentralAdministrador({data,update,showToast,currentUser}
       <TaskDisclosure summary="Indicadores e ferramentas da auditoria" defaultOpen={isDesktop}>
         {indicadores}
         <div className="flex flex-wrap gap-2">
-          <Btn onClick={gerarResumo} disabled={analisando}><Ic n="ia"/> {analisando?"Analisando...":"Gerar resumo por IA"}</Btn>
-          <Btn v="ghost" onClick={exportar}><Ic n="download"/> Exportar auditoria</Btn>
+          <Btn v="secondary" onClick={gerarResumo} disabled={Boolean(motivoResumoIndisponivel)} disabledReason={motivoResumoIndisponivel}><Ic n="ia"/> {analisando?"Analisando…":"Gerar resumo por IA"}</Btn>
+          <Btn v="secondary" onClick={exportar} disabled={!filtrados.length} disabledReason="Não há alterações no recorte para exportar."><Ic n="download"/> Exportar auditoria</Btn>
         </div>
       </TaskDisclosure>
-      <RecordListPagination pagination={auditPage} label="alterações"/>
-      {resumoIA&&<div style={{background:`${C.purple}08`,border:`var(--arcd-border-width) solid ${C.purple}44`,borderLeft:`var(--arcd-border-width) solid ${C.purple}`,borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3)"}}><div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)"}}><b style={{fontSize:"var(--arcd-type-label)",color:C.purple}}>RESUMO EXECUTIVO POR IA</b><Btn size="sm" v="ghost" onClick={()=>navigator.clipboard.writeText(resumoIA)}>Copiar</Btn></div><div style={{whiteSpace:"pre-wrap",fontSize:"var(--arcd-type-label)",lineHeight:1.65,color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-2)"}}>{resumoIA}</div><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-2)"}}>Resumo de apoio gerencial. Confirme decisões sensíveis nos registros detalhados abaixo.</p></div>}
-      <div style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",overflow:"hidden"}}>{auditPage.rows.map((e,i)=>{const u=usuariosPorId.get(e._operadorId);const destrutivo=/remove|exclu|cancel|delete/i.test(`${e.type} ${e.message}`);return <div key={e._id} style={{display:"grid",gridTemplateColumns:isDesktop?"38px minmax(0,1fr) auto":"minmax(0,1fr)",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-3) var(--arcd-space-3)",borderTop:i?`var(--arcd-border-width) solid var(--arcd-border-subtle)`:"none",alignItems:"start"}}>{isDesktop&&<span style={{width:32,height:32,borderRadius:"var(--arcd-radius-pill)",display:"grid",placeItems:"center",background:`${destrutivo?C.red:C.blue}12`,color:destrutivo?C.red:C.blue,fontSize:"var(--arcd-type-caption)",fontWeight:600}}>{e._operador.split(/\s+/).slice(0,2).map(n=>n[0]).join("").toUpperCase()}</span>}<div style={{minWidth:0}}><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",lineHeight:1.45}}>{e.message||"Alteração sem descrição"}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}><b style={{color:"var(--arcd-text-primary)"}}>{e._operador}</b>{u?.role?` · ${ROLES.find(r=>r.v===u.role)?.l||u.role}`:""}{e._obra?` · ${e._obra}`:""} · {e.type||"alteração"}</p></div><div style={{textAlign:isDesktop?"right":"left",whiteSpace:"nowrap"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600}}>{e._dia?fmtDateFull(e._dia):"-"}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{e._at?new Date(e._at).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):""}</p></div></div>})}{!filtrados.length&&<p style={{padding:"var(--arcd-space-8)",textAlign:"center",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Nenhuma alteração encontrada com estes filtros.</p>}</div>
+      {filtrados.length>0&&<RecordListPagination pagination={auditPage} label="alterações"/>}
+      {resumoIA&&<div style={{background:`${C.purple}08`,border:`var(--arcd-border-width) solid ${C.purple}44`,borderLeft:`var(--arcd-border-width) solid ${C.purple}`,borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3)"}}><div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)"}}><b style={{fontSize:"var(--arcd-type-label)",color:C.purple}}>RESUMO EXECUTIVO POR IA</b><Btn size="sm" v="secondary" onClick={()=>navigator.clipboard.writeText(resumoIA)}>Copiar</Btn></div><div style={{whiteSpace:"pre-wrap",fontSize:"var(--arcd-type-label)",lineHeight:1.65,color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-2)"}}>{resumoIA}</div><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-2)"}}>Resumo de apoio gerencial. Confirme decisões sensíveis nos registros detalhados abaixo.</p></div>}
+      {!filtrados.length?(filtroAtivo
+        ?<EmptyState title="Nenhuma alteração com estes filtros" description="Mude ou limpe os filtros para ver as demais alterações registradas." action={<Btn v="secondary" onClick={limparFiltros}>Limpar filtros</Btn>}/>
+        :<EmptyState title="Nenhuma alteração registrada" description="As alterações feitas pelos usuários aparecem aqui assim que forem salvas."/>)
+      :<div style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",overflow:"hidden"}}>{auditPage.rows.map((e,i)=>{const u=usuariosPorId.get(e._operadorId);const destrutivo=/remove|exclu|cancel|delete/i.test(`${e.type} ${e.message}`);return <div key={e._id} style={{display:"grid",gridTemplateColumns:isDesktop?"38px minmax(0,1fr) auto":"minmax(0,1fr)",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-3) var(--arcd-space-3)",borderTop:i?`var(--arcd-border-width) solid var(--arcd-border-subtle)`:"none",alignItems:"start"}}>{isDesktop&&<span style={{width:32,height:32,borderRadius:"var(--arcd-radius-pill)",display:"grid",placeItems:"center",background:`${destrutivo?C.red:C.blue}12`,color:destrutivo?C.red:C.blue,fontSize:"var(--arcd-type-caption)",fontWeight:600}}>{e._operador.split(/\s+/).slice(0,2).map(n=>n[0]).join("").toUpperCase()}</span>}<div style={{minWidth:0}}><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",lineHeight:1.45}}>{e.message||"Alteração sem descrição"}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}><b style={{color:"var(--arcd-text-primary)"}}>{e._operador}</b>{u?.role?` · ${ROLES.find(r=>r.v===u.role)?.l||u.role}`:""}{e._obra?` · ${e._obra}`:""} · {e.type||"alteração"}</p></div><div style={{textAlign:isDesktop?"right":"left",whiteSpace:"nowrap"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600}}>{e._dia?fmtDateFull(e._dia):"-"}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{e._at?new Date(e._at).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):""}</p></div></div>})}</div>}
     </>}
   </div>;
 }

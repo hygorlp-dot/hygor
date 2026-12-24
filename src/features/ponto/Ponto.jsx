@@ -16,6 +16,8 @@ import { applyAttendanceStatus, applyAttendanceStatusBatch } from "../../domains
 import { ATTENDANCE_STATUSES, ATTENDANCE_STATUS_LABEL, isLeaveStatus, isValidAttendanceStatus } from "../../domains/ponto/attendance-status";
 import { AttendanceCertificateDialog } from "../../domains/ponto/components/AttendanceCertificateDialog.jsx";
 import { calculateAttendanceDayCost } from "../../domains/ponto/payroll";
+import { resolveApproverEmail } from "../../domains/ponto/approver-email.js";
+import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
 import { canAccessCompanyAttendanceArchive, canManageAttendanceWorkforce, resolveEmployeeAttendanceObraId } from "../../domains/ponto/permissions";
 import { calculateTimekeeping, formatMinutes } from "../../domains/ponto/timekeeping";
 import { AttendancePayMode } from "../../domains/rh/components/AttendancePayMode.jsx";
@@ -151,7 +153,7 @@ function WorkerMovementModal({ data, showToast, employee, initialMode = "transfe
           </>
         )}
         <div style={{ display: "flex", gap: "var(--arcd-space-2)" }}>
-          <Btn v="ghost" onClick={onClose} full>Cancelar</Btn>
+          <Btn v="secondary" onClick={onClose} full>Cancelar</Btn>
           <Btn v={mode === "transfer" ? "warning" : "danger"} onClick={mode === "transfer" ? saveTransfer : saveDismissal} full>
             <Ic n="check" /> {mode === "transfer" ? "Confirmar transferência" : "Confirmar desligamento"}
           </Btn>
@@ -161,11 +163,12 @@ function WorkerMovementModal({ data, showToast, employee, initialMode = "transfe
   );
 }
 
-function UnlockRequestModal({ data, dispatchAttendanceCommand, showToast, obraId, date, employee, onClose }) {
+export function UnlockRequestModal({ data, dispatchAttendanceCommand, showToast, obraId, date, employee, onClose, currentUser = null, onTab }) {
   const [reason, setReason] = useState("");
-  const obra = data.obras.find(o => o.id === obraId);
+  const obra = (data.obras || []).find(o => o.id === obraId);
   const obraName = obra?.name || "-";
-  const approverEmail = data.config.approverEmail || "hygorlp@gmail.com";
+  const { email: approverEmail, source: approverSource } = resolveApproverEmail(data);
+  const canOpenSettings = Boolean(onTab) && podeAcessarAba(currentUser, "config");
 
   const sendRequest = async () => {
     if (!reason.trim()) {
@@ -181,6 +184,12 @@ function UnlockRequestModal({ data, dispatchAttendanceCommand, showToast, obraId
     });
     if(!result?.ok){showToast(result?.reason||"A solicitação não foi registrada.","error");return;}
 
+    // O pedido fica registrado no servidor mesmo sem e-mail; o e-mail é só um aviso extra.
+    if (!approverEmail) {
+      showToast("Solicitação registrada. O administrador verá o pedido em Ajustes › Liberações do ponto.");
+      onClose();
+      return;
+    }
     window.location.href = buildPermissionEmail({
       to: approverEmail,
       obraName,
@@ -201,12 +210,20 @@ function UnlockRequestModal({ data, dispatchAttendanceCommand, showToast, obraId
           <p style={{ fontFamily:"var(--arcd-font-sans)", fontWeight:"var(--arcd-font-weight-semibold)", fontSize: "var(--arcd-type-section-title)" }}>{obraName}</p>
           <p style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)" }}>Data bloqueada: {fmtDateFull(date)}</p>
           {employee?.name && <p style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)" }}>Trabalhador: {employee.name}</p>}
-          <p style={{ color: "var(--arcd-text-muted)", fontSize: "var(--arcd-type-body)", marginTop: "var(--arcd-space-1)" }}>A solicitação será enviada para {approverEmail}.</p>
+          {approverEmail && <p style={{ color: "var(--arcd-text-muted)", fontSize: "var(--arcd-type-body)", marginTop: "var(--arcd-space-1)" }}>
+            A solicitação será enviada para {approverEmail}{approverSource === "admin" ? " (administrador cadastrado, porque o e-mail aprovador não foi configurado)" : ""}.
+          </p>}
         </div>
+        {!approverEmail && <div role="status" className="flex flex-col items-start gap-2">
+          <ScopeNote title="Sem envio de e-mail">
+            o pedido fica registrado no sistema e o administrador verá o pedido em Ajustes › Liberações do ponto. Nenhum e-mail será preparado.
+          </ScopeNote>
+          {canOpenSettings && <Btn v="secondary" onClick={() => { onClose(); onTab("config"); }}><Ic n="sliders" /> Configurar e-mail aprovador</Btn>}
+        </div>}
         <Inp label="Motivo da alteração *" value={reason} onChange={setReason} multiline placeholder="Ex.: ponto lançado errado, funcionário em obra diferente, ajuste solicitado pelo responsável..." />
         <div style={{ display: "flex", gap: "var(--arcd-space-2)" }}>
-          <Btn v="ghost" onClick={onClose} full>Cancelar</Btn>
-          <Btn v="warning" onClick={sendRequest} full><Ic n="mail" /> Enviar solicitação</Btn>
+          <Btn v="secondary" onClick={onClose} full>Cancelar</Btn>
+          <Btn v="primary" onClick={sendRequest} full><Ic n="mail" /> Enviar solicitação</Btn>
         </div>
       </div>
     </Modal>
@@ -428,8 +445,8 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
           </p>
         </div>
         {podeArquivar&&<div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap"}}>
-          <Btn v="ghost" size="sm" onClick={verArquivo} disabled={arqBusy}><Ic n="calendar"/> Ver arquivo</Btn>
-          {currentUser?.role==="admin"&&<Btn v="warning" size="sm" onClick={restaurarArquivo} disabled={arqBusy}><Ic n="unlock"/> Restaurar</Btn>}
+          <Btn v="secondary" size="sm" onClick={verArquivo} disabled={arqBusy}><Ic n="calendar"/> Ver arquivo</Btn>
+          {currentUser?.role==="admin"&&<Btn v="secondary" size="sm" onClick={restaurarArquivo} disabled={arqBusy}><Ic n="unlock"/> Restaurar</Btn>}
         </div>}
       </div>
     ) : podeArquivar ? (
@@ -439,7 +456,7 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
             ? "Após conferir e pagar a folha, selecione Todos e Todas as obras para arquivar e bloquear a edição da quinzena."
             : "A quinzena ainda está em andamento. Finalize somente após o último dia do ciclo e o pagamento da folha."}
         </p>
-        <Btn v="warning" size="sm" onClick={finalizarQuinzena} aria-label="Finalizar e arquivar quinzena" disabled={arqBusy||!quinzenaEncerrada||laborGroup!=='all'||filterObra!=='all'}
+        <Btn v="secondary" size="sm" onClick={finalizarQuinzena} aria-label="Finalizar e arquivar quinzena" disabled={arqBusy||!quinzenaEncerrada||laborGroup!=='all'||filterObra!=='all'}
           title={laborGroup!=='all'||filterObra!=='all'?'Selecione Todos e Todas as obras':quinzenaEncerrada?"":"Disponível após o fim da quinzena"}>
           <Ic n="lock"/> {arqBusy?"Arquivando...":"Finalizar e arquivar quinzena"}
         </Btn>
@@ -965,7 +982,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
             <p className="obra-attendance__daily-check-title">Conferência rápida da equipe</p>
             <p>O primeiro ponto confirma a equipe automaticamente. Use esta ação somente quando não houver lançamentos hoje.</p>
           </div>
-          <Btn v="ghost" size="sm" onClick={confirmTeamWithoutChanges} full>Confirmar equipe sem alterações</Btn>
+          <Btn v="secondary" size="sm" onClick={confirmTeamWithoutChanges} full>Confirmar equipe sem alterações</Btn>
         </div>
       )}
 
@@ -984,7 +1001,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
             </span>
           </div>
           {selectedObraLocked ? (
-            <Btn v="warning" size="sm" onClick={() => setUnlockModal({ obraId: selectedObra.id, date: selDate, employee: null })}><Ic n="mail" /> Solicitar permissão</Btn>
+            <Btn v="secondary" size="sm" onClick={() => setUnlockModal({ obraId: selectedObra.id, date: selDate, employee: null })}><Ic n="mail" /> Solicitar permissão</Btn>
           ) : (
             <Btn size="sm" onClick={finalizeObraAttendance} disabled={laborGroup!=='all'}><Ic n="lock" /> Finalizar ponto</Btn>
           )}
@@ -1009,8 +1026,8 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
       <TaskDisclosure enabled={isMobile} summary="Ações em lote">
       <ScopeNote title={isMobile?"Alcance do lote":"Ações em lote"}>A busca e a paginação organizam a leitura. Os lotes continuam abrangendo os {list.length} funcionários da obra e do grupo selecionados.</ScopeNote>
       <div className="obra-attendance__bulk">
-        <Btn v="success" size="sm" onClick={() => markAll("P")} disabled={filterObra==="all"||!selectedObraCanEdit||list.length===0} full title={filterObra==="all"?"Selecione uma obra para usar ações em lote":undefined}><Ic n="check" /> Todos presentes</Btn>
-        <Btn v="danger" size="sm" onClick={() => markAll("F")} disabled={filterObra==="all"||!selectedObraCanEdit||list.length===0} full title={filterObra==="all"?"Selecione uma obra para usar ações em lote":undefined}><Ic n="x" /> Todos com falta</Btn>
+        <Btn v="primary" size="sm" onClick={() => markAll("P")} disabled={filterObra==="all"||!selectedObraCanEdit||list.length===0} full title={filterObra==="all"?"Selecione uma obra para usar ações em lote":undefined}><Ic n="check" /> Todos presentes</Btn>
+        <Btn v="destructive" size="sm" onClick={() => markAll("F")} disabled={filterObra==="all"||!selectedObraCanEdit||list.length===0} full title={filterObra==="all"?"Selecione uma obra para usar ações em lote":undefined}><Ic n="x" /> Todos com falta</Btn>
       </div>
       </TaskDisclosure>
 
@@ -1058,7 +1075,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
             {note && <p className="obra-attendance-card__note">“{note}”</p>}
 
             {cardLocked ? (
-              <Btn v="warning" size="sm" full onClick={() => setUnlockModal({ obraId: obraIdPonto, date: selDate, employee: e })}><Ic n="mail" /> Solicitar permissão</Btn>
+              <Btn v="secondary" size="sm" full onClick={() => setUnlockModal({ obraId: obraIdPonto, date: selDate, employee: e })}><Ic n="mail" /> Solicitar permissão</Btn>
             ) : (
               <>
                 {/* Ação principal: presença. Três botões grandes e claros. */}
@@ -1078,16 +1095,16 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
                   <div className="obra-attendance-card__details">
                     <div className="obra-attendance-card__statuses" role="group" aria-label={`Outras situações de ${e.name}`}>{statusChoices.slice(3).map(statusButton)}</div>
                     <div className="obra-attendance-card__secondary">
-                      <Btn v="ghost" size="sm" full onClick={() => openTimekeeping(e)}><Ic n="calendar" /> Jornada</Btn>
-                      <Btn v="ghost" size="sm" full onClick={() => { if (requireDailyCheck()) return; if (requireUnlocked(e)) return; setOtModal(e.id); setOtHours(String(ot)); }}><Ic n="clock" /> Hora extra</Btn>
-                      <Btn v="ghost" size="sm" full onClick={() => { if (requireDailyCheck()) return; if (requireUnlocked(e)) return; setNoteModal(e.id); setNoteText(note); }}><Ic n="edit" /> Observação</Btn>
-                      <Btn v="ghost" size="sm" full onClick={() => { if (requireDailyCheck()) return; if (requireUnlocked(e)) return; setRoleModal(e.id); setRoleText(roleDoDia || e.role || ""); }}><Ic n="edit" /> Função do dia</Btn>
+                      <Btn v="secondary" size="sm" full onClick={() => openTimekeeping(e)}><Ic n="calendar" /> Jornada</Btn>
+                      <Btn v="secondary" size="sm" full onClick={() => { if (requireDailyCheck()) return; if (requireUnlocked(e)) return; setOtModal(e.id); setOtHours(String(ot)); }}><Ic n="clock" /> Hora extra</Btn>
+                      <Btn v="secondary" size="sm" full onClick={() => { if (requireDailyCheck()) return; if (requireUnlocked(e)) return; setNoteModal(e.id); setNoteText(note); }}><Ic n="edit" /> Observação</Btn>
+                      <Btn v="secondary" size="sm" full onClick={() => { if (requireDailyCheck()) return; if (requireUnlocked(e)) return; setRoleModal(e.id); setRoleText(roleDoDia || e.role || ""); }}><Ic n="edit" /> Função do dia</Btn>
                     </div>
                   </div>
                 )}
                 {podeMovimentarEquipe && <div className="obra-attendance-card__workforce">
-                  <Btn v="ghost" size="sm" full onClick={() => setMovementModal({ emp: e, mode: "transfer" })}>Transferir</Btn>
-                  <Btn v="danger" size="sm" full onClick={() => setMovementModal({ emp: e, mode: "dismiss" })}>Desligar</Btn>
+                  <Btn v="secondary" size="sm" full onClick={() => setMovementModal({ emp: e, mode: "transfer" })}>Transferir</Btn>
+                  <Btn v="destructive" size="sm" full onClick={() => setMovementModal({ emp: e, mode: "dismiss" })}>Desligar</Btn>
                 </div>}
               </>
             )}
@@ -1097,7 +1114,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
       </div>
 
       {movementModal && <WorkerMovementModal data={data} showToast={showToast} employee={movementModal.emp} initialMode={movementModal.mode} onClose={() => setMovementModal(null)} dispatchAttendanceCommand={dispatchAttendanceCommand} dispatchCommand={dispatchCommand} />}
-      {unlockModal && <UnlockRequestModal data={data} dispatchAttendanceCommand={dispatchAttendanceCommand} showToast={showToast} obraId={unlockModal.obraId} date={unlockModal.date} employee={unlockModal.employee} onClose={() => setUnlockModal(null)} />}
+      {unlockModal && <UnlockRequestModal currentUser={currentUser} onTab={onTab} data={data} dispatchAttendanceCommand={dispatchAttendanceCommand} showToast={showToast} obraId={unlockModal.obraId} date={unlockModal.date} employee={unlockModal.employee} onClose={() => setUnlockModal(null)} />}
 
       {certificate&&<AttendanceCertificateDialog {...certificate} onClose={()=>setCertificate(null)}
         onSave={()=>setAtt(certificate.employee.id,"AT",certificate.obraId)}/>}
@@ -1105,7 +1122,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
         <Modal title="Observação" onClose={() => setNoteModal(null)}>
           <Inp label="Observação" value={noteText} onChange={setNoteText} multiline />
           <div style={{ display: "flex", gap: "var(--arcd-space-2)", marginTop: "var(--arcd-space-3)" }}>
-            <Btn v="ghost" onClick={() => setNoteModal(null)} full>Cancelar</Btn>
+            <Btn v="secondary" onClick={() => setNoteModal(null)} full>Cancelar</Btn>
             <Btn onClick={saveNote} full><Ic n="check" /> Salvar</Btn>
           </div>
         </Modal>
@@ -1120,7 +1137,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
           </p>
           <Inp label="Função nesta data" value={roleText} onChange={setRoleText} placeholder="Ex.: Azulejista" />
           <div style={{ display: "flex", gap: "var(--arcd-space-2)", marginTop: "var(--arcd-space-3)" }}>
-            <Btn v="ghost" onClick={() => setRoleModal(null)} full>Cancelar</Btn>
+            <Btn v="secondary" onClick={() => setRoleModal(null)} full>Cancelar</Btn>
             <Btn onClick={saveRole} full><Ic n="check" /> Salvar</Btn>
           </div>
         </Modal>
@@ -1130,8 +1147,8 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
         <Modal title="Horas extras" onClose={() => setOtModal(null)}>
           <Inp label="Quantidade de horas" type="number" value={otHours} onChange={setOtHours} />
           <div style={{ display: "flex", gap: "var(--arcd-space-2)", marginTop: "var(--arcd-space-3)" }}>
-            <Btn v="ghost" onClick={() => setOtModal(null)} full>Cancelar</Btn>
-            <Btn v="info" onClick={saveOT} full><Ic n="check" /> Registrar</Btn>
+            <Btn v="secondary" onClick={() => setOtModal(null)} full>Cancelar</Btn>
+            <Btn v="primary" onClick={saveOT} full><Ic n="check" /> Registrar</Btn>
           </div>
         </Modal>
       )}
@@ -1153,7 +1170,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
               : <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-danger-text)"}}>{timekeepingPreview?.error}</p>}
           </div>
           <div style={{display:"flex",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-3)"}}>
-            <Btn v="ghost" onClick={()=>setTimeModal(null)} full>Cancelar</Btn>
+            <Btn v="secondary" onClick={()=>setTimeModal(null)} full>Cancelar</Btn>
             <Btn onClick={saveTimekeeping} full><Ic n="check"/> Salvar jornada</Btn>
           </div>
         </Modal>

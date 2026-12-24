@@ -84,7 +84,7 @@ export function DesktopSidebar({
             >
               <Ic n={group.icon} s={17}/>
               {badge && (
-                <span style={{ position:"absolute", top:7, right:8, width:6, height:6, borderRadius:"var(--arcd-radius-pill)", background:group.color }}/>
+                <span role="img" aria-label="Há pendências neste grupo" style={{ position:"absolute", top:7, right:8, width:6, height:6, borderRadius:"var(--arcd-radius-pill)", background:group.color }}/>
               )}
             </button>
           );
@@ -111,7 +111,7 @@ export function DesktopSidebar({
               >
                 <Ic n={group.icon} s={13}/>
                 <span>{group.label}</span>
-                {badge && <span className="nav-dot" style={{ marginLeft:"auto" }}/>}
+                {badge && <span className="nav-dot" role="img" aria-label="Há pendências neste grupo" title="Há pendências neste grupo" style={{ marginLeft:"auto" }}/>}
                 {!badge && !aberto && contémAtiva &&
                   <span style={{ marginLeft:"auto", width:5, height:5, borderRadius:"var(--arcd-radius-pill)",
                                  background:"var(--gc)" }}/>}
@@ -137,7 +137,7 @@ export function DesktopSidebar({
                         <span>{meta.label}</span>
                         {temPend && (typeof temPend==="number"
                           ? <span className="nav-pending-count" role="img" aria-label={contar(temPend,"pendência","pendências")} data-count={temPend>99?"99+":temPend}/>
-                          : <span className="nav-dot"/>)}
+                          : <span className="nav-dot" role="img" aria-label="Há pendências nesta tela" title="Há pendências nesta tela"/>)}
                       </button>
                     );
                   })}
@@ -177,7 +177,7 @@ export function DesktopSidebar({
             <button onClick={sairDoSistema} title="Sair do sistema" aria-label="Sair do sistema" style={{
               width:30, height:28, background:"transparent", border:0, color:"var(--arcd-text-secondary)",
               fontSize:"var(--arcd-type-control)", cursor:"pointer", lineHeight:1,
-            }}>x</button>
+            }}><Ic n="logout" s={14}/></button>
           </div>
         ) : (
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:"var(--arcd-space-1)" }}>
@@ -196,8 +196,8 @@ export function DesktopSidebar({
             </div>
           </div>
           <div style={{display:"flex",gap:"var(--arcd-space-half)",flexShrink:0}}>
-            <Btn v="ghost" iconOnly onClick={trocarDeUsuario} title="Trocar usuário (tablet compartilhado)" ariaLabel="Trocar usuário"><Ic n="users"/></Btn>
-            <Btn v="ghost" iconOnly onClick={sairDoSistema} title="Sair do sistema" ariaLabel="Sair do sistema"><Ic n="x"/></Btn>
+            <Btn v="secondary" iconOnly onClick={trocarDeUsuario} title="Trocar usuário (tablet compartilhado)" ariaLabel="Trocar usuário"><Ic n="users"/></Btn>
+            <Btn v="secondary" iconOnly onClick={sairDoSistema} title="Sair do sistema" ariaLabel="Sair do sistema"><Ic n="logout"/></Btn>
           </div>
         </div>
         )}

@@ -1,6 +1,9 @@
 // @ts-check
 import { useState } from "react";
 import { PageHeader } from "../../../design-system/patterns/PageHeader.jsx";
+import { Tabs as UiTabs, TabsList as UiTabsList, TabsTrigger as UiTabsTrigger } from "../../../components/ui/tabs.jsx";
+// Componentes de abas sem tipos declarados: mesma base usada no resto da Administração.
+const Tabs = /** @type {any} */ (UiTabs), TabsList = /** @type {any} */ (UiTabsList), TabsTrigger = /** @type {any} */ (UiTabsTrigger);
 import { useBreakpoint } from "../../../hooks/useBreakpoint.js";
 import { fmt, fmtDate, uid } from "../../../legacy/format.js";
 import { C } from "../../../legacy/palette.js";
@@ -41,33 +44,24 @@ export function Obsoletos({ data, update, showToast, onTab, dispatchCommand }) {
   };
 
   const STATUS_OBRA = {
-    done:   { l: "Concluida", c: C.green },
+    done:   { l: "Concluída", c: C.muted },
     paused: { l: "Pausada",   c: C.orange },
   };
 
   return (
     <div className="anim" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
-      <PageHeader className="workspace-header" title="Telas antigas" description="Obras inativas e funcionários desligados para consulta e reativação."/>
-      <div style={{ display: "flex", gap: "var(--arcd-space-1)" }}>
-        {/** @type {const} */ ([["obras", `Obras (${obrasInativas.length})`], ["equipe", `Equipe (${equipeInativa.length})`]]).map(([id, lbl]) => (
-          <button key={id} onClick={() => setVisao(id)} style={{
-            padding: "var(--arcd-space-2) var(--arcd-space-3)", borderRadius: "var(--arcd-radius-control)", cursor: "pointer",
-            border: `1.5px solid ${visao === id ? C.yellow : C.border}`,
-            background: visao === id ? `${C.yellow}18` : "transparent",
-            color: visao === id ? C.yellowD : "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-control)", fontWeight:600,
-          }}>{lbl}</button>
-        ))}
-      </div>
-
-      <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", lineHeight: 1.5, padding: "0 var(--arcd-space-half)" }}>
-        Aqui ficam obras concluídas ou pausadas e funcionários desligados. Nada foi
-        apagado - ponto, DRE e contratos seguem preservados para consulta.
-      </p>
+      <PageHeader className="workspace-header" title="Arquivo de obras e pessoas" description="Obras concluídas ou pausadas e funcionários desligados, para consulta e reativação. Nada aqui foi apagado: ponto, DRE e contratos continuam preservados."/>
+      <Tabs value={visao} onValueChange={/** @param {string} id */ id => setVisao(id === "equipe" ? "equipe" : "obras")}>
+        <TabsList className="mrc-submenu" aria-label="Itens do arquivo">
+          <TabsTrigger value="obras">Obras · {obrasInativas.length}</TabsTrigger>
+          <TabsTrigger value="equipe">Pessoas · {equipeInativa.length}</TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       {/* OBRAS INATIVAS */}
       {visao === "obras" && (
         obrasInativas.length === 0
-          ? <VazioObs texto="Nenhuma obra concluida ou pausada." />
+          ? <VazioObs texto="Nenhuma obra concluída ou pausada no arquivo." />
           : (
             <div style={{ display: "grid", gridTemplateColumns: cols(1, 1, 2), gap: "var(--arcd-space-2)" }}>
               {obrasInativas.map(o => {
@@ -90,8 +84,8 @@ export function Obsoletos({ data, update, showToast, onTab, dispatchCommand }) {
                       {o.engineer && <span style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>{o.engineer}</span>}
                     </div>
                     <div style={{ display: "flex", gap: "var(--arcd-space-1)", marginTop: "var(--arcd-space-3)" }}>
-                      <Btn v="ghost" size="sm" onClick={() => { onTab?.("obras"); }}>Ver dados</Btn>
-                      <Btn v="ghost" size="sm" onClick={() => reativarObra(o.id)}>Reativar</Btn>
+                      <Btn v="secondary" size="sm" onClick={() => { onTab?.("obras"); }}>Ver dados</Btn>
+                      <Btn v="secondary" size="sm" onClick={() => reativarObra(o.id)}>Reativar</Btn>
                     </div>
                   </div>
                 );
@@ -103,7 +97,7 @@ export function Obsoletos({ data, update, showToast, onTab, dispatchCommand }) {
       {/* EQUIPE INATIVA */}
       {visao === "equipe" && (
         equipeInativa.length === 0
-          ? <VazioObs texto="Nenhum funcionário desligado." />
+          ? <VazioObs texto="Nenhum funcionário desligado no arquivo." />
           : (
             <div style={{ background: "var(--arcd-surface-card)", border: `var(--arcd-border-width) solid var(--arcd-border-default)`, borderRadius: "var(--arcd-box-radius)", overflow: "hidden" }}>
               {equipeInativa.map(e => (
@@ -118,11 +112,11 @@ export function Obsoletos({ data, update, showToast, onTab, dispatchCommand }) {
                     </div>
                   </div>
                   <div style={{display:"flex",gap:"var(--arcd-space-1)",alignItems:"center",flexShrink:0}}>
-                    <Btn v="ghost" size="sm" onClick={()=>{
+                    <Btn v="secondary" size="sm" onClick={()=>{
                       sessionContext.setItem("arcd_editar_funcionario",e.id);
                       onTab?.("equipe");
                     }}><Ic n="edit"/> Editar</Btn>
-                    <Btn v="ghost" size="sm" onClick={() => reativarEmp(e.id)}>Readmitir</Btn>
+                    <Btn v="secondary" size="sm" onClick={() => reativarEmp(e.id)}>Readmitir</Btn>
                   </div>
                 </div>
               ))}

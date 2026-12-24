@@ -1,12 +1,11 @@
 import { createDreCalculations } from "../src/domains/dre/calculations.js";
 import { buildDreMemorial } from "./dre-memorial.js";
-import { companyDreRentalRecognition } from "./company-dre-rental-receipts.js";
 import {
   COMPANY_EXPENSE_CATEGORIES,
   COMPANY_EXPENSE_GROUPS,
   emptyCompanyExpenseGroupTotals,
 } from "../src/domains/dre/expense-taxonomy.js";
-import { calcEquipCustoObra, calcEquipMes } from "../src/domains/equipamentos/calculations.js";
+import { calcEquipCustoObra, calcEquipFaturamentoEmpresa } from "../src/domains/equipamentos/calculations.js";
 import { active } from "../src/domains/financeiro/ledger.js";
 import { createLaborCostEngine } from "../src/domains/financeiro/labor-cost-engine.js";
 import {
@@ -61,34 +60,14 @@ const thirdCompanyWork = (data,obraId,start,end) => (data?.pagsTerceiros||[])
 const purchases = (data,obraId,start,end) => (data?.pedidos||[])
   .filter(item=>active(item)&&item.obraId===obraId&&item.status!=="rascunho"&&item.data>=start&&item.data<=end)
   .reduce((sum,item)=>sum+totalPurchase(item),0);
-const equipmentCompany = (data,ym) => {
-  const equipmentIds=new Set([
-    ...(data?.equipamentos||[]).map(equipment=>equipment.id),
-    ...(data?.locacoesEquip||[]).map(rental=>rental.equipamentoId),
-  ].filter(Boolean));
-  const rows=[...equipmentIds].map(equipmentId=>({
-    equipment:(data?.equipamentos||[]).find(item=>item.id===equipmentId),
-    financial:calcEquipMes(data,equipmentId,ym),
-  }));
-  const total=rows.reduce((acc,{equipment,financial})=>({
-    receita:acc.receita+financial.receita,
-    // O repasse só existe para equipamento de terceiro e já vem de
-    // calcEquipMes com o mesmo valor líquido da locação.
-    custoDono:acc.custoDono+(equipment?.proprietarioId?financial.custoDono:0),
-    manut:acc.manut+financial.manut,
-    descontos:acc.descontos+financial.descontos,
-  }),{receita:0,custoDono:0,manut:0,descontos:0});
-  return {...total,lucro:total.receita-total.custoDono-total.manut,
-    receitaBruta:total.receita+total.descontos,receitaProprios:0,receitaTerceiros:0};
-};
-
 const makeCalculations=(canonicalEvents=[],asOf="")=>createDreCalculations({
   canonicalEvents,
   getDays:asOf?(year,month)=>getDays(year,month).filter(day=>day<=asOf):getDays,getQ,monthName:month=>String(month+1),
   calcObraLaborCost:laborCost,calcObraTercCost:thirdWork,
   calcTercEmpresaCost:thirdCompany,calcObraTercEmpresaCost:thirdCompanyWork,
   calcObraComprasCost:purchases,calcEquipCustoObra,
-  calcEquipFaturamentoEmpresa:equipmentCompany,
+  // Mesmo adaptador de equipamentos do cliente (calculation-engine.js).
+  calcEquipFaturamentoEmpresa,
 });
 const calculations=makeCalculations();
 
@@ -118,9 +97,10 @@ const companyDre = (data,year,month,engine=calculations,includeMemorial=false) =
   const faturamentoObras=workRevenue;
   const receitaCorporativa=(base.ledger?.events||[]).filter(event=>!event.obraId&&event.competence===ym&&event.effect==="revenue"&&event.category!=="receita_locacoes")
     .reduce((sum,event)=>sum+Number(event.amountCents||0)/100,0);
-  const rentalRecognition=companyDreRentalRecognition(data,ym,base.ledger?.events);
-  const confirmedRentalCents=rentalRecognition.receipts.reduce((sum,row)=>sum+row.receipt.amountCents,0);
-  const receitaLocacoes=(confirmedRentalCents+rentalRecognition.standalone.reduce((sum,event)=>sum+Number(event.amountCents||0),0))/100;
+  // Receita e custo da frota vêm do consolidado (recognizeRentalRevenue no
+  // motor compartilhado): a DRE da empresa e o DRE por obra usam a mesma base.
+  const rentalRecognition=base.rentalRecognition;
+  const receitaLocacoes=Number(base.equipReceita||0);
   const descontoLocacoes=0; // A baixa já traz o valor líquido do desconto da fatura.
   const faturamentoTotal=faturamentoObras+receitaLocacoes+receitaCorporativa;
   const recebidoObras=base.entradasCaixa;
@@ -133,9 +113,9 @@ const companyDre = (data,year,month,engine=calculations,includeMemorial=false) =
   const laborTotal=base.laborCost,benefTotal=base.benefitCost,tercTotal=base.tercCost;
   const rescTotal=base.rescTotal;
   const outrasDiretas=base.outrasTotal+base.comprasCost+Number(base.transferCost||0)+base.equipCostObras;
-  const repasseEquipamentosTerceiros=rentalRecognition.receipts.reduce((sum,row)=>sum+row.repasseCents,0)/100;
+  const repasseEquipamentosTerceiros=Number(base.equipRepasseTerceiros||0);
   const manutencaoLocacoes=Number(base.equipManutencao||0);
-  const custoLocacoes=repasseEquipamentosTerceiros+manutencaoLocacoes;
+  const custoLocacoes=Number(base.equipCustoEmpresa||0);
   const unassignedLaborCost=corporateCosts.filter(event=>event.sourceType==="ponto")
     .reduce((sum,event)=>sum+signedAmount(event),0);
   const totalCSP=workCosts+custoLocacoes+unassignedLaborCost;

@@ -10,15 +10,6 @@
   [data-theme] .arcd-main .equipment-scope-bar--map { grid-template-columns: minmax(0, 220px) minmax(0, 1fr) minmax(0, 1fr); }
 
   .equipment-term { display: inline-flex; align-items: center; gap: var(--arcd-space-1); }
-  [data-theme] .arcd-main .equipment-term__trigger {
-    min-inline-size: var(--arcd-icon-size-md);
-    min-block-size: var(--arcd-icon-size-md);
-    inline-size: auto;
-    block-size: auto;
-    padding: 0;
-    color: var(--arcd-text-secondary);
-  }
-  .equipment-term__trigger svg { inline-size: var(--arcd-icon-size-sm); block-size: var(--arcd-icon-size-sm); }
 
   /* Menu de cadastros no cabeçalho: ancorado pela direita do botão (receita da
      base RecordMore), para não passar da borda da tela no celular. */
@@ -154,6 +145,5 @@
     [data-theme] .arcd-main .equipment-scope-bar,
     [data-theme] .arcd-main .equipment-scope-bar--map { grid-template-columns: minmax(0, 1fr); }
     [data-theme] .arcd-main .equipment-calendar .equipment-calendar__equipment { min-inline-size: 128px; max-inline-size: 128px; }
-    [data-theme] .arcd-main .equipment-term__trigger { min-inline-size: var(--arcd-touch-target-min); min-block-size: var(--arcd-touch-target-min); margin-block: calc(var(--arcd-space-3) * -1); }
   }
 }

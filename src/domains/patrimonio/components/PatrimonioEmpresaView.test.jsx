@@ -54,3 +54,22 @@ it("fecha quando o foco sai do menu", async () => {
 it("mostra o valor de aquisição alinhado na linha", () => {
   expect(container.querySelector(".patrimonio-lista__linha .patrimonio-lista__num").textContent).toMatch(/1\.500,00/);
 });
+
+it("todos os bens baixados: sem Limpar filtros inútil, com vazio que diz isso e leva para Todos", async () => {
+  const baixado = { ...asset, id: "a2", name: "Betoneira antiga", status: "baixado", active: false };
+  await act(async () => root.render(<PatrimonioEmpresaView data={{ companyAssets: [baixado] }} showToast={vi.fn()} dispatchCommand={vi.fn()} />));
+  expect(container.textContent).toContain("Nenhum bem ativo");
+  expect(container.textContent).toContain("1 bem cadastrado, nenhum ativo");
+  expect(porRotulo("Limpar filtros")).toBeUndefined();
+  await act(async () => porRotulo("Ver todos os bens").click());
+  expect(container.textContent).toContain("Betoneira antiga");
+});
+
+it("com busca sem resultado, Limpar filtros aparece e restaura a lista", async () => {
+  const campo = container.querySelector("input");
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+  await act(async () => { setter.call(campo, "inexistente"); campo.dispatchEvent(new Event("input", { bubbles: true })); });
+  expect(container.textContent).toContain("Nenhum bem com estes filtros");
+  await act(async () => porRotulo("Limpar filtros").click());
+  expect(container.textContent).toContain("Serra mármore 110mm");
+});

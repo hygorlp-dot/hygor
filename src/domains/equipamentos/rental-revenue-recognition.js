@@ -1,12 +1,21 @@
-import { isIssuedRentalInvoice } from "../src/domains/equipamentos/rental-invoices.js";
-import { isMrcRentalDestination, isRentalCompetenceInCompany } from "../src/domains/equipamentos/rental-archive.js";
-import { isFinancialDate } from "../src/domains/financeiro/dates.js";
-import { active, toCents } from "../src/domains/financeiro/facts.js";
+import { isIssuedRentalInvoice } from "./rental-invoices.js";
+import { isMrcRentalDestination, isRentalCompetenceInCompany } from "./rental-archive.js";
+import { isFinancialDate } from "../financeiro/dates.js";
+import { active, toCents } from "../financeiro/facts.js";
+
+// Receita de locação reconhecida pelo RECEBIDO (decisão do responsável em
+// 24/12/2026): entra no resultado só a baixa confirmada da fatura de locação
+// (conciliada ao crédito bancário) da competência, mais o recebimento avulso
+// classificado como receita de locação. Vale para todas as visões: DRE por
+// obra consolidado, Dashboard e DRE da empresa. A locação interna (frota
+// própria para obra própria) não é eliminada: o custo entra na obra pelo
+// período de uso e a receita da frota entra quando recebida.
+// Fonte única: createDreCalculations (cliente e servidor) chama esta função.
 
 // Identidade conferida na migração de titularidade de 02/12/2026.
 const mrcFormerOwnFleetOwnerId = "e9jbl0l6ybsa";
 
-export function companyDreRentalRecognition(data, competence, ledgerEvents = []) {
+export function recognizeRentalRevenue(data, competence, ledgerEvents = []) {
   const invoices = new Map((data.rentalInvoices || [])
     .filter(invoice => isIssuedRentalInvoice(invoice) && active(invoice))
     .map(invoice => [invoice.id, invoice]));

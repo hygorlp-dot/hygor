@@ -49,7 +49,7 @@ describe("Central de locação (EQ-1, EQ-2, EQ-3)", () => {
     expect(norm(kpi(root, "Receita de locação (pelo uso)").querySelector(".mrc-kpi__value").textContent)).toBe("R$ 3.100,00");
     const labelsWith3100 = [...root.querySelectorAll(".mrc-kpi-strip__item")].filter(item => norm(item.querySelector(".mrc-kpi__value").textContent) === "R$ 3.100,00");
     expect(labelsWith3100).toHaveLength(1);
-    expect(root.querySelector('[aria-label="Como ler: Receita de locação (pelo uso)"]')).not.toBeNull();
+    expect(root.querySelector('[aria-label="O que é Receita de locação (pelo uso)?"]')).not.toBeNull();
   });
 
   it("uma ação principal no cabeçalho; cadastros no menu", () => {

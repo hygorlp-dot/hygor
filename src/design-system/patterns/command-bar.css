@@ -68,4 +68,6 @@
 
 /* O alinhamento inclui a altura real: padding não pode aumentar o controle. */
 [data-theme] .arcd-main .workspace-command-bar .mrc-button{min-height:var(--arcd-control-height);padding-block:0;}
+/* As regras de "@media screen" não valem no papel: sem isto, a impressão muda. */
+@media print{[data-theme] .arcd-main .workspace-command-bar .mrc-button{min-height:var(--arcd-control-height)!important}}
 [data-theme] .arcd-main .workspace-command-bar :is(.arcd-field,.workspace-command-bar__controls>label){gap:var(--arcd-space-2);}

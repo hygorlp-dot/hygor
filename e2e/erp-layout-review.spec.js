@@ -9,7 +9,8 @@ import {selectFinanceArea} from '../scripts/finance-browser-navigation.mjs';
 const source=readFileSync(new URL('../src/domains/administracao/LegacySettings.jsx',import.meta.url),'utf8').split('export const TAB_META_BASE = {')[1].split('\n};')[0];
 const labels=Object.fromEntries([...source.matchAll(/\b(\w+)\s*:\s*\{\s*label:\s*"([^"]+)"/g)].map(([,id,label])=>[id,label]));
 const tabs=ROLE_TABS.admin.map(id=>({id,label:labels[id]??id}));
-const sharedTableAreas=new Set(['cmp','fin','conferencia','config','equip_fin','fornecedores','ponto_geral','com_management','com_relatorios']);
+// Ajustes (config) saiu: abre em Preferências pessoais, sem tabela; a lista de usuários fica na Central (24/12/2026).
+const sharedTableAreas=new Set(['cmp','fin','conferencia','equip_fin','fornecedores','ponto_geral','com_management','com_relatorios']);
 
 async function enter(page,id,extraData={}){
   let data=structuredClone({...fixture,...extraData});

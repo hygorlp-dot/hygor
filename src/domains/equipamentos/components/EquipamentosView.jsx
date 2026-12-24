@@ -1,5 +1,6 @@
 import {RENTAL_CLIENT_PREFIX,rentalProjectOptions} from "../company-rental-links.js";
 import {RecordListPagination} from '../../../design-system/data/RecordListPagination.jsx';
+import { TermoDica } from "../../../design-system/patterns/Termo.jsx";
 import {useRecordPage} from '../../../design-system/data/useRecordPage.js';
 import { contar } from "../../../design-system/copy.js";
 import { FlowTabs, useWorkflow } from "../../../features/workflow/WorkflowNavigation.jsx";
@@ -53,10 +54,8 @@ import RentalDiscountRevisionDialog from "./RentalDiscountRevisionDialog.jsx";
 import { rentalInvoiceOpenCents, rentalWorkId } from "../rental-invoices.js";
 import { RecordAction } from "../../../design-system/primitives/RecordAction.jsx";
 import { RecordMore } from "../../../design-system/primitives/RecordMore.jsx";
-import { Tooltip } from "../../../design-system/primitives/Tooltip.jsx";
 import { Button } from "../../../design-system/primitives/Button.jsx";
 import { Badge as StatusPill } from "../../../design-system/primitives/Badge.jsx";
-import { Info } from "lucide-react";
 import { equipmentPhysicalWorkIds, fleetAvailabilityBadge, fleetPeakUsage, isWeekend, summarizeRentalCalendar, weekdayShort } from "../fleet-occupancy.js";
 import "./equipment-occupancy.css";
 
@@ -85,11 +84,9 @@ function EquipmentImage({equipment,preview=false}) {
   </figure>;
 }
 
-// Termo com explicação curta: o texto fica visível e o botão (i) abre a dica.
+// Termo com explicação curta: o texto fica visível e o (i) da base abre a dica (foco, ponteiro e toque).
 function TermHelp({label,help}) {
-  return <span className="equipment-term">{label}
-    <Tooltip content={help}><Button variant="quiet" size="icon" className="equipment-term__trigger" aria-label={`Como ler: ${label}`}><Info aria-hidden="true"/></Button></Tooltip>
-  </span>;
+  return <span className="equipment-term">{label}<TermoDica termo={label} dica={help}/></span>;
 }
 
 const REVENUE_HELP="Receita pelo uso: dias de locação no mês × tarifa contratada, já com descontos. Não é lucro: não desconta repasse ao proprietário, manutenção nem depreciação.";

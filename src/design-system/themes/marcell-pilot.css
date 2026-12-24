@@ -11,9 +11,6 @@
     width: 100%;
   }
 
-
-
-
   /* Bridge the three incumbent button APIs without changing their commands. */
   .arcd-main[data-workspace] :is(.arcd-btn, .arcd-button, [data-slot="button"]):not(.financial-metric__value) {
     min-height: var(--arcd-control-height);
@@ -99,15 +96,7 @@
   /* Quatro indicadores de decisão à vista; os demais abrem em "Mais indicadores", em qualquer largura. */
   .dashboard-indicators-toggle { display: inline-flex; align-self: flex-start; margin-top: -.25rem; min-height: var(--arcd-button-height-sm); color: var(--arcd-action-primary); }
   .dashboard-tech-hero time { margin-left: var(--arcd-space-2); }
-  .dashboard-work-grid { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(17rem, 1fr); gap: var(--arcd-space-3); align-items: start; }
-  .dashboard-work-grid > *, .dashboard-work-grid__aside { min-width: 0; }
-  .dashboard-work-grid__aside { display: flex; flex-direction: column; gap: var(--arcd-space-3); }
-  .arcd-main[data-workspace] .dashboard-mission-rows { grid-template-columns: 1fr !important; }
-  .arcd-main[data-workspace] .dashboard-mission-rows > button { border-right: 0; }
-  .arcd-main[data-workspace] .dashboard-actions-header { background: var(--arcd-surface-card); padding: var(--arcd-space-3) var(--arcd-space-4); }
-  .arcd-main[data-workspace] .dashboard-work-grid .gav { padding: var(--arcd-space-4); }
-  .dashboard-work-grid .gav__topo { align-items: flex-start; gap: var(--arcd-space-3); }
-  .dashboard-work-grid .gav-placar__item { min-width: 4.25rem; padding: var(--arcd-space-2); }
+
   .arcd-main[data-workspace] .dashboard-quick-action { min-height: var(--arcd-control-height) !important; display: flex; flex-direction: row !important; align-items: center !important; justify-content: flex-start !important; gap: var(--arcd-space-2); padding: var(--arcd-space-2) var(--arcd-space-3) !important; }
   .arcd-main[data-workspace] .dashboard-quick-action > span { width: 1.25rem !important; height: 1.25rem !important; background: transparent !important; }
   .workspace-disclosure { min-width: 0; border: var(--arcd-border-width) solid var(--arcd-border-default); background: var(--arcd-surface-card); border-radius: var(--arcd-radius-lg); padding: var(--arcd-space-1) var(--arcd-space-4); }
@@ -116,8 +105,7 @@
   .arcd-main[data-workspace] .dashboard-tech-motion > section { animation: none; }
 
   @media (max-width: 1199px) {
-    .dashboard-work-grid { grid-template-columns: minmax(0, 1fr); }
-    .dashboard-work-grid__aside { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+
     .workspace-header .arcd-page-header__actions { flex: 1 1 25rem; justify-content: flex-end; }
   }
 
@@ -149,7 +137,7 @@
     .finance-today__row > strong { text-align: right; }
     .arcd-main[data-workspace] .finance-today__row button { grid-column: 1/-1; width: 100%; }
     .dashboard-indicators-toggle { display: inline-flex; align-self: flex-start; margin-top: -.5rem; }
-    .dashboard-work-grid__aside { display: flex; }
+
     .dashboard-tech-hero .arcd-page-header__description time { display: block; margin: 0; }
     .dashboard-tech-hero .arcd-page-header__actions > [data-slot="button"]:last-child { flex: 1; }
     .dashboard-context > span:last-child { line-height: 1.5; }

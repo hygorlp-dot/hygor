@@ -1,5 +1,5 @@
 import {selectDRE,selectCashFlow,selectAccountsPayable,selectAccountsReceivable} from './ledger.js';
-import {financialEntry,positionEntries,overviewEntries} from './workspace.js';
+import {financialEntry,positionEntries,overviewEntries,rentalRevenueExcludedEventIds} from './workspace.js';
 import {COMPANY_EXPENSE_CATEGORIES} from '../dre/expense-taxonomy.js';
 import {isFinancialDate as dateValid} from './dates.js';
 import {financialSearchText as norm} from './search.js';
@@ -30,17 +30,18 @@ export function createReportLedger(data,calcPeriod,filters) {
  const months=[];
  if(filters.kind==='due')months.push(filters.asOf.slice(0,7));
  else for(let month=filters.start.slice(0,7);month<=filters.end.slice(0,7);){months.push(month);const y=Number(month.slice(0,4)),m=Number(month.slice(5,7));month=m===12?`${y+1}-01`:`${y}-${String(m+1).padStart(2,'0')}`;}
- const events=new Map(),issues=new Map(),extra=[];
+ const events=new Map(),issues=new Map(),extra=[],excluded=new Set();
  for(const month of months){
   const view=calcPeriod(data,Number(month.slice(0,4)),Number(month.slice(5,7))-1,filters.obraId);
   for(const event of view.selected.ledger.events)events.set(event.id,event);
   for(const issue of view.selected.ledger.issues||[])issues.set(JSON.stringify(issue),issue);
+  if(filters.obraId==='all')for(const id of rentalRevenueExcludedEventIds(view.selected))excluded.add(id);
   if(filters.kind==='result')for(const item of overviewEntries(data,view.selected,filters.obraId,'result').filter(item=>item.id.startsWith('equipment:'))){
    const direction=item.id.endsWith('revenue')?'in':'out';
    extra.push({...item,id:`${item.id}:${month}`,category:'equipamentos',direction,amountCents:direction==='in'?item.amountCents:-item.amountCents});
   }
  }
- return {ledger:{events:[...events.values()],issues:[...issues.values()]},extra};
+ return {ledger:{events:[...events.values()],issues:[...issues.values()]},extra,excluded};
 }
 
 export function buildFinancialReport(data,bundle,filters,generatedAt=new Date().toISOString()) {
@@ -52,9 +53,9 @@ export function buildFinancialReport(data,bundle,filters,generatedAt=new Date().
  if(filters.kind==='due'){
   entries=[...positionEntries(data,selectAccountsReceivable(bundle.ledger,{...scoped,asOfDate:filters.asOf})).map(item=>({...item,direction:'in'})),...positionEntries(data,selectAccountsPayable(bundle.ledger,{...scoped,asOfDate:filters.asOf})).map(item=>({...item,direction:'out'}))];
  }else{
-  const events=filters.kind==='result'?selectDRE(bundle.ledger,{...scoped,startDate:filters.start.slice(0,7),endDate:filters.end.slice(0,7)}).events:selectCashFlow(bundle.ledger,{...scoped,startDate:filters.start,endDate:filters.end}).events;
+  const events=filters.kind==='result'?selectDRE(bundle.ledger,{...scoped,startDate:filters.start.slice(0,7),endDate:filters.end.slice(0,7)}).events.filter(event=>!bundle.excluded?.has(event.id)):selectCashFlow(bundle.ledger,{...scoped,startDate:filters.start,endDate:filters.end}).events;
   entries=events.map(event=>({...financialEntry(data,event),direction:['revenue','revenue_reversal','cash_in'].includes(event.effect)?'in':'out',amountCents:event.amountCents*(event.effect.endsWith('_reversal')?-1:1),status:event.effect.endsWith('_reversal')?'Estorno':filters.kind==='result'?'Reconhecido':'Realizado'}));
-  if(filters.kind==='result')entries.push(...bundle.extra.map(item=>({...item,status:'Calculado pelo módulo de equipamentos'})));
+  if(filters.kind==='result')entries.push(...bundle.extra.map(item=>({...item,status:item.id.startsWith('equipment:revenue')?'Recebido':'Reconhecido'})));
  }
  entries=entries.map(item=>{
   const accountId=transactions.get(item.transactionId||item.metadata?.movimentoBancario?.id)?.contaBancariaId||'';

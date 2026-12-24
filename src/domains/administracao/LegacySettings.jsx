@@ -50,7 +50,7 @@ export const ROLES = [
 export const ACCESS_SECTORS=[
   {id:"engenharia",label:"Engenharia",tabs:[
     ["obras","Obras"],["orc","Orçamento"],["plan","Planejamento"],["plan_suprimentos","Marcos e Curva A"],["rdo","Diário de obra"],["conferencia","Conferência"],["med","Avanço físico"],
-    ["equip","Equipamentos"],["licenca","Licenciamento"],["obsoletos","Obsoletos"],
+    ["equip","Equipamentos"],["licenca","Licenciamento"],["obsoletos","Arquivo de obras e pessoas"],
   ]},
   {id:"compras",label:"Compras",tabs:[
     ["cmp","Compras e solicitações"],["fornecedores","Fornecedores e ranking"],["est","Estoque"],
@@ -694,14 +694,14 @@ export const TAB_META_BASE = {
   cmp:      { label: "Compras",     icon: "cart" },
   fornecedores: { label: "Fornecedores", icon: "handshake" },
   suprimentos: { label: "Curva e preços", icon: "trending" },
-  cad:      { label: "Cadastros",   icon: "settings" },
+  cad:      { label: "Cadastros",   icon: "list" },
   medicoes: { label: "Medições a faturar", icon: "ruler" },
   caixa:    { label: "Caixa da obra", icon: "wallet" },
   relat:    { label: "Relatórios", icon: "trending" },
   ia:     { label: "IA",         icon: "ia"  },
-  ia_config: { label: "Configurar Gemini", icon: "settings" },
-  config: { label: "Ajustes",    icon: "settings" },
-  obsoletos: { label: "Telas antigas", icon: "trash" },
+  ia_config: { label: "Integração de IA", icon: "key" },
+  config: { label: "Ajustes",    icon: "sliders" },
+  obsoletos: { label: "Arquivo de obras e pessoas", icon: "archive" },
 };
 
 

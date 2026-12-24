@@ -42,7 +42,10 @@ for(const theme of ['marcell','noite','vidro'])test(`panorama mantém leitura pa
   await page.clock.install();
   await entrar(page,true,{panorama:true,theme});
   const summary=page.getByRole('region',{name:'Resumo do panorama'});
-  await expect(summary.getByText('Pendências técnicas',{exact:true}).locator('..').getByText('1',{exact:true})).toBeVisible();
+  // Desde VG-3 (24/12/2026) o resumo usa as pendências do Dashboard (painel-pendencias.js).
+  const pendenciasTV=summary.getByText('Pendências de hoje',{exact:true}).locator('..').locator('p').nth(1);
+  await expect(pendenciasTV).toHaveText(/^\d+$/);
+  const totalTV=Number(await pendenciasTV.textContent());
   const nav=page.getByRole('group',{name:'Navegação do panorama'});
   const total=page.viewportSize().width>=1100?2:3;
   await expect(nav.getByText(`Página 1 de ${total}`)).toBeVisible();
@@ -57,6 +60,12 @@ for(const theme of ['marcell','noite','vidro'])test(`panorama mantém leitura pa
   await expect(nav.getByText(`Página 2 de ${total}`)).toBeVisible();
   await page.screenshot({path:info.outputPath('panorama.png'),animations:'disabled'});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  // O Dashboard mostra o mesmo número de pendências de hoje.
+  await page.evaluate(()=>{location.hash='#/home';});
+  const resumo=page.getByTestId('pendencias-resumo');
+  await expect(resumo).toBeVisible();
+  const totalDashboard=Number(((await resumo.textContent())||'').match(/^(\d+)/)?.[1]??0);
+  expect(totalDashboard).toBe(totalTV);
 });
 
 test('panorama inicia com rotação pausada quando a preferência reduz movimento',async({page})=>{

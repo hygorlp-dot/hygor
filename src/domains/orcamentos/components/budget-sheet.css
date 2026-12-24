@@ -396,3 +396,11 @@ textarea.budget-cell { display: block; resize: none; overflow: hidden; white-spa
   padding-block-start: var(--arcd-space-2);
   border-block-start: var(--arcd-border-width) solid var(--arcd-border-default);
 }
+
+/* As regras de "@media screen" não valem no papel: sem isto, a impressão muda. */
+@media print and (max-width: 767px) {
+  .budget-line-row {
+    display: flex !important; align-items: flex-start !important;
+    gap: var(--arcd-space-1) var(--arcd-space-2) !important; padding: var(--arcd-space-2) var(--arcd-space-3) !important;
+  }
+}

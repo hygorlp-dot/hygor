@@ -410,31 +410,28 @@ test('Relatórios mensais de mão de obra seguem o carimbo, inclusive em "Todas 
 for(const theme of ['marcell','noite','vidro'])test(`Relatórios exibem os filtros que afetam cada consulta · ${theme}`,async({page},info)=>{
   const errors=await enter(page,'relat',data,theme);
   const main=page.locator('main');
+  // Mês e ano ficam num seletor só desde VG-9 (24/12/2026).
   const month=main.getByLabel('Mês do relatório',{exact:true});
-  const year=main.getByLabel('Ano do relatório',{exact:true});
   const view=main.getByLabel('Selecionar visão',{exact:true});
   async function openReport(value,name){
     if(await view.isVisible())await view.selectOption(value);
     else await main.getByRole('button',{name,exact:true}).click();
   }
-  await month.selectOption('9');
+  await month.selectOption('2026-9');
   await stamp(page).selectOption('b');
   await expect(main.getByRole('note').filter({hasText:'Indicadores e exportação'})).toContainText(/Residencial Horizonte.*outubro 2026/i);
   await page.screenshot({path:info.outputPath('painel-analitico.png'),animations:'disabled'});
   await openReport('caixa','Caixa de obra');
   await expect(month).toHaveCount(0);
-  await expect(year).toHaveCount(0);
   await expect(main.getByRole('note').filter({hasText:'Escopo do caixa de obra'})).toContainText('Saldo acumulado');
   await openReport('compras','Relatório de compras');
   await expect(month).toHaveCount(0);
-  await expect(year).toHaveCount(0);
   await expect(main.getByLabel('De',{exact:true})).toBeVisible();
   await expect(main.getByLabel('Até',{exact:true})).toBeVisible();
   await expect(main.getByLabel('Quem pagou',{exact:true})).toBeVisible();
   await page.screenshot({path:info.outputPath('relatorio-de-compras.png'),animations:'disabled'});
   await openReport('custos','Painel analítico');
-  await expect(month).toHaveValue('9');
-  await expect(year).toHaveValue('2026');
+  await expect(month).toHaveValue('2026-9');
   await expect(stamp(page)).toHaveValue('b');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   expect(errors).toEqual([]);

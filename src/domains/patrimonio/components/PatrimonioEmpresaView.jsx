@@ -4,6 +4,8 @@ import {TaskDisclosure} from "../../../design-system/patterns/TaskDisclosure.jsx
 import {RecordListPagination} from "../../../design-system/data/RecordListPagination.jsx";
 import {useRecordPage} from "../../../design-system/data/useRecordPage.js";
 import {RecordAction} from "../../../design-system/primitives/RecordAction.jsx";
+import {EmptyState} from "../../../design-system/patterns/FeedbackState.jsx";
+import {contar} from "../../../design-system/copy.js";
 import {useEffect,useMemo,useState} from "react";
 import { Badge, Btn, Ic, Inp, Modal, PageHero, Sel } from "../../../legacy/ui.jsx";
 import { C } from "../../../legacy/palette.js";
@@ -70,7 +72,7 @@ function AssetForm({asset,setAsset,onSave,onClose,busy,showToast}){
     </div>
     <div style={card}><b>Nota fiscal</b><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>{asset.invoice?.number?"NF "+asset.invoice.number+" · "+(asset.invoice.supplierName||"Fornecedor"):"Sem nota vinculada"}</p>{asset.invoice?.document?.path&&<button type="button" onClick={async()=>{const tab=window.open("about:blank","_blank");const r=await obterDocumentoPatrimonio(asset.invoice.document.path);if(r.ok&&r.url&&tab){tab.location.href=r.url;}else{tab?.close();}}} style={{border:0,background:"transparent",padding:0,color:C.blue,textAlign:"left",cursor:"pointer"}}>Abrir documento fiscal</button>}</div>
     <Inp label="Observações" value={asset.notes||""} onChange={F("notes")}/>
-    <div style={{display:"flex",justifyContent:"flex-end",gap:"var(--arcd-space-2)"}}><Btn v="ghost" onClick={onClose}>Cancelar</Btn><Btn onClick={onSave} disabled={busy||!String(asset.name||"").trim()}>{busy?"Salvando...":"Salvar"}</Btn></div>
+    <div style={{display:"flex",justifyContent:"flex-end",gap:"var(--arcd-space-2)"}}><Btn v="secondary" onClick={onClose}>Cancelar</Btn><Btn onClick={onSave} disabled={busy||!String(asset.name||"").trim()}>{busy?"Salvando...":"Salvar"}</Btn></div>
   </div></Modal>;
 }
 
@@ -122,7 +124,7 @@ function ImportInvoice({data,dispatchCommand,showToast,onClose}){
       const operationKey=key("asset-import");
       const r=await dispatchCommand({type:OPERATIONAL_COMMAND.ASSETS_IMPORTED,idempotencyKey:operationKey,payload:{assets,invoiceAccessKey:digits(proposal.invoice?.chave)}});
       if(!r.ok)throw new Error(r.reason||"Falha ao cadastrar os bens da nota.");
-      showToast(String(assets.length)+" bem(ns) incluído(s) no patrimônio da empresa.");onClose();
+      showToast(`${contar(assets.length,"bem incluído","bens incluídos")} no patrimônio da empresa.`);onClose();
     }catch(e){showToast(e.message||"Falha ao gravar patrimônio.","error");}finally{setBusy(false);}
   };
   return <Modal title="Importar NF para patrimônio" onClose={onClose}><div style={{display:"grid",gap:"var(--arcd-space-2)"}}>
@@ -132,7 +134,7 @@ function ImportInvoice({data,dispatchCommand,showToast,onClose}){
     <div style={{display:"grid",gap:"var(--arcd-space-2)",maxHeight:"44vh",overflowY:"auto"}}>{(proposal.items||[]).map((i,index)=><div key={index} style={{...card,borderColor:i.patrimonial?C.green:"var(--arcd-border-default)"}}>
       <label style={{display:"flex",gap:"var(--arcd-space-2)"}}><input type="checkbox" checked={!!i.patrimonial} onChange={e=>patch(index,{patrimonial:e.target.checked})}/><span><b>{i.descricao||"Item"}</b><small style={{display:"block",color:"var(--arcd-text-secondary)"}}>{String(i.quantidade||1)+" un. · "+money(i.valorUnitario||i.valorTotal)}</small></span></label>
       {i.patrimonial&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}><Sel label="Categoria" value={i.categoria||"Outros"} onChange={v=>patch(index,{categoria:v})} options={CATEGORIAS.map(v=>({v,l:v}))}/><Inp label="Qtd. patrimonial" type="number" value={i.quantidade||1} onChange={v=>patch(index,{quantidade:v})}/><Inp label="Marca" value={i.marca||""} onChange={v=>patch(index,{marca:v})}/><Inp label="Modelo" value={i.modelo||""} onChange={v=>patch(index,{modelo:v})}/><Inp label="Série" value={i.numeroSerie||""} onChange={v=>patch(index,{numeroSerie:v})}/><Inp label="IMEI" value={i.imei||""} onChange={v=>patch(index,{imei:v})}/></div>}
-    </div>)}</div><div style={{display:"flex",justifyContent:"flex-end",gap:"var(--arcd-space-2)"}}><Btn v="ghost" onClick={onClose}>Cancelar</Btn><Btn onClick={save} disabled={busy}>{busy?"Salvando...":"Cadastrar selecionados"}</Btn></div></>}
+    </div>)}</div><div style={{display:"flex",justifyContent:"flex-end",gap:"var(--arcd-space-2)"}}><Btn v="secondary" onClick={onClose}>Cancelar</Btn><Btn onClick={save} disabled={busy}>{busy?"Salvando...":"Cadastrar selecionados"}</Btn></div></>}
   </div></Modal>;
 }
 
@@ -177,13 +179,13 @@ export default function PatrimonioEmpresaView({data,showToast,dispatchCommand}){
   const newAsset=<Btn onClick={()=>setEditor(vazio())}><Ic n="plus"/> Novo bem</Btn>;
   return <div className="anim patrimony-workspace" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
     <PageHero title="Patrimônio da empresa" description="Cadastre bens e consulte a localização e o histórico." statsDisclosure={isMobile}
-      stats={[{label:"Bens ativos",value:String(active.length),color:C.green},{label:"Valor de aquisição",value:money(total)},{label:"Com nota/documento",value:String(docs)+"/"+String(active.length),color:docs===active.length?C.green:C.orange}]}
-      actions={<div className="flex flex-wrap gap-2">
+      stats={[{label:"Bens ativos",value:String(active.length),detail:assets.length>active.length?`${contar(assets.length-active.length,"bem baixado","bens baixados")} fora da conta`:"Em uso ou guardados"},{label:"Valor de aquisição",value:money(total),detail:"Soma dos bens ativos"},{label:"Com nota fiscal ou documento",value:active.length?`${docs} de ${active.length}`:"Sem bens ativos",detail:active.length&&docs<active.length?contar(active.length-docs,"bem sem documento","bens sem documento"):active.length?"Todos com documento":"Cadastre ou importe um bem",color:active.length&&docs<active.length?C.orange:undefined}]}
+      actions={<div className={isMobile?"flex flex-col items-start gap-2":"flex flex-wrap gap-2"}>
         {isMobile&&newAsset}
         <TaskDisclosure enabled={isMobile} summary="Relatório e importação">
           <div className="flex flex-wrap gap-2">
-            <Btn v="ghost" onClick={gerarRelatorio}><Ic n="fileText"/> Relatório</Btn>
-            <Btn v="ghost" onClick={()=>setImporting(true)}><Ic n="receipt"/> Importar NF</Btn>
+            <Btn v="secondary" onClick={gerarRelatorio}><Ic n="fileText"/> Relatório</Btn>
+            <Btn v="secondary" onClick={()=>setImporting(true)}><Ic n="receipt"/> Importar NF</Btn>
           </div>
         </TaskDisclosure>
         {!isMobile&&newAsset}
@@ -192,18 +194,22 @@ export default function PatrimonioEmpresaView({data,showToast,dispatchCommand}){
     {/* Nome abre o cadastro; movimentação fica junto ao registro. */}
     <section className="patrimonio-lista" aria-label="Bens patrimoniais">
       <p className="patrimonio-lista__nota">O bem pertence à empresa. Uma obra pode aparecer apenas como localização temporária.</p>
-      {!filtered.length?<p className="patrimonio-lista__vazio">Nenhum patrimônio encontrado.</p>:<>
+      {!filtered.length?(assets.length
+        ?(search.trim()||status!=="ativos"
+          ?<EmptyState headingLevel={3} title="Nenhum bem com estes filtros" description="Mude a busca ou a situação para ver os demais bens." action={<Btn v="secondary" onClick={()=>{setSearch("");setStatus("ativos");}}>Limpar filtros</Btn>}/>
+          :<EmptyState headingLevel={3} title="Nenhum bem ativo" description={`${contar(assets.length,"bem cadastrado","bens cadastrados")}, nenhum ativo: os bens baixados aparecem em Situação › Todos.`} action={<Btn v="secondary" onClick={()=>setStatus("todos")}>Ver todos os bens</Btn>}/>)
+        :<EmptyState headingLevel={3} title="Nenhum bem cadastrado" description="Cadastre um bem por vez ou importe os itens de uma nota fiscal." action={<div className="flex flex-wrap gap-2 justify-center"><Btn v="secondary" onClick={()=>setEditor(vazio())}><Ic n="plus"/> Novo bem</Btn><Btn v="secondary" onClick={()=>setImporting(true)}><Ic n="receipt"/> Importar NF</Btn></div>}/>):<>
         {!isMobile&&<div className="patrimonio-lista__cabecalho" aria-hidden="true"><span>Bem</span><span>Situação</span><span>Local e nota fiscal</span><span className="patrimonio-lista__num">Valor de aquisição</span><span/></div>}
         {isMobile&&<RecordListPagination pagination={assetPage} label="bens patrimoniais"/>}
         {(isMobile?assetPage.rows:filtered).map(a=>{const aberto=menuAberto===a.id;const fechar=()=>setMenuAberto("");return <div key={a.id} className="patrimonio-lista__linha" data-mobile={isMobile||undefined}>
           <div className="patrimonio-lista__bem"><RecordAction className="patrimonio-lista__nome" aria-label={`Abrir cadastro de ${a.name}`} onClick={()=>setEditor(JSON.parse(JSON.stringify(a)))}>{a.name}</RecordAction><span className="patrimonio-lista__meta">{a.assetTag||"Sem código"}{a.serialNumber?", série "+a.serialNumber:""}{a.imei?", IMEI "+a.imei:""}</span></div>
-          <div><Badge color={a.status==="baixado"?C.muted:a.status==="extraviado"?C.red:a.status==="manutencao"?C.orange:C.green}>{STATUS.find(s=>s.v===a.status)?.l||a.status}</Badge></div>
+          <div><Badge color={a.status==="baixado"?C.muted:a.status==="extraviado"?C.red:a.status==="manutencao"?C.orange:C.muted}>{STATUS.find(s=>s.v===a.status)?.l||a.status}</Badge></div>
           <div className="patrimonio-lista__local"><span>{a.location?.label||"Sede"}</span><span className="patrimonio-lista__meta">{a.invoice?.number?"NF "+a.invoice.number:"Sem NF"}</span></div>
           <div className="patrimonio-lista__num"><span className="patrimony-value-label">Valor de aquisição</span>{money(a.acquisitionValue)}</div>
           <div className="patrimonio-lista__acoes" onKeyDown={e=>{if(e.key==="Escape"&&aberto){fechar();e.currentTarget.querySelector("[aria-haspopup]")?.focus();}}} onBlur={e=>{if(aberto&&!e.currentTarget.contains(e.relatedTarget))fechar();}}>
-            {a.active!==false&&<Btn size="sm" v="ghost" onClick={()=>setMove({...JSON.parse(JSON.stringify(a)),reason:""})}>Mover</Btn>}
+            {a.active!==false&&<Btn size="sm" v="secondary" onClick={()=>setMove({...JSON.parse(JSON.stringify(a)),reason:""})}>Mover</Btn>}
             <div className="patrimonio-lista__menu">
-              <Btn size="sm" v="ghost" ariaLabel={"Mais ações de "+a.name} aria-expanded={aberto} aria-haspopup="menu" onClick={()=>setMenuAberto(aberto?"":a.id)}><Ic n="more"/></Btn>
+              <Btn size="sm" v="secondary" ariaLabel={"Mais ações de "+a.name} aria-expanded={aberto} aria-haspopup="menu" onClick={()=>setMenuAberto(aberto?"":a.id)}><Ic n="more"/></Btn>
               {aberto&&<div role="menu" className="patrimonio-lista__popover" data-menu-de={a.id}>
                 {a.photo?.path&&<button type="button" role="menuitem" onClick={async()=>{fechar();const tab=window.open("about:blank","_blank");const r=await obterDocumentoPatrimonio(a.photo.path);if(r.ok&&r.url&&tab){tab.location.href=r.url;}else{tab?.close();showToast(r.error||"Não foi possível abrir a foto.","error");}}}>Foto</button>}
                 <button type="button" role="menuitem" onClick={()=>{fechar();setHistory(a);}}>Histórico</button>
@@ -222,13 +228,13 @@ export default function PatrimonioEmpresaView({data,showToast,dispatchCommand}){
       <Inp label="Local atual" value={move.location?.label||""} onChange={v=>setMove(s=>({...s,location:{...(s.location||{}),label:v}}))} placeholder="Ex.: Sede, almoxarifado, H2 04"/>
       <Inp label="Responsável pelo bem" value={move.custodian?.name||""} onChange={v=>setMove(s=>({...s,custodian:{...(s.custodian||{}),name:v,type:v?"external":""}}))}/>
       <Inp label="Motivo / observação" value={move.reason||""} onChange={v=>setMove(s=>({...s,reason:v}))}/>
-      <div style={{display:"flex",justifyContent:"flex-end",gap:"var(--arcd-space-2)"}}><Btn v="ghost" onClick={()=>setMove(null)}>Cancelar</Btn><Btn onClick={saveMove} disabled={busy}>{busy?"Salvando...":"Registrar movimentação"}</Btn></div>
+      <div style={{display:"flex",justifyContent:"flex-end",gap:"var(--arcd-space-2)"}}><Btn v="secondary" onClick={()=>setMove(null)}>Cancelar</Btn><Btn onClick={saveMove} disabled={busy}>{busy?"Salvando...":"Registrar movimentação"}</Btn></div>
     </div></Modal>}
     {statusEdit&&<Modal title="Alterar situação patrimonial" onClose={()=>setStatusEdit(null)}><div style={{display:"grid",gap:"var(--arcd-space-2)"}}>
       <b>{statusEdit.name}</b>
       <Sel label="Nova situação" value={statusEdit.nextStatus||"ativo"} onChange={v=>setStatusEdit(s=>({...s,nextStatus:v}))} options={STATUS}/>
       <Inp label="Motivo" value={statusEdit.reason||""} onChange={v=>setStatusEdit(s=>({...s,reason:v}))} placeholder="Obrigatório para baixa ou extravio"/>
-      <div style={{display:"flex",justifyContent:"flex-end",gap:"var(--arcd-space-2)"}}><Btn v="ghost" onClick={()=>setStatusEdit(null)}>Cancelar</Btn><Btn onClick={saveStatus} disabled={busy}>{busy?"Salvando...":"Confirmar"}</Btn></div>
+      <div style={{display:"flex",justifyContent:"flex-end",gap:"var(--arcd-space-2)"}}><Btn v="secondary" onClick={()=>setStatusEdit(null)}>Cancelar</Btn><Btn onClick={saveStatus} disabled={busy}>{busy?"Salvando...":"Confirmar"}</Btn></div>
     </div></Modal>}
     {history&&<Modal title={"Histórico · "+history.name} onClose={()=>setHistory(null)}><div style={{display:"grid",gap:"var(--arcd-space-2)",maxHeight:"60vh",overflowY:"auto"}}>
       {!(history.operationalHistory||[]).length?<p style={{color:"var(--arcd-text-secondary)"}}>Sem eventos registrados.</p>:[...(history.operationalHistory||[])].reverse().map(event=><div key={event.id} style={card}><b style={{fontSize:"var(--arcd-type-body)"}}>{event.type}</b><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{event.at?new Date(event.at).toLocaleString("pt-BR"):""}{event.actorName?" · "+event.actorName:""}</p>{event.after?.reason&&<p style={{fontSize:"var(--arcd-type-label)",marginTop:"var(--arcd-space-1)"}}>{event.after.reason}</p>}</div>)}

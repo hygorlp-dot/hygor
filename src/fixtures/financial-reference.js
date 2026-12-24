@@ -14,6 +14,10 @@ export const financialReference = Object.freeze({
     payments:[{id:"rec-a",obraId:"obra-a",date:"2026-07-20",amount:500}],
     rescisoes:[{id:"resc-a",obraName:"Obra A",demissao:"2026-07-15",totalLiquido:100}],
     outrasDesp:[{id:"desp-a",obraId:"obra-a",competencia:"2026-07",valor:300},{id:"desp-b",obraId:"obra-b",competencia:"2026-07",valor:200}],
+    // Locação da frota recebida no mês (a receita de locação entra pelo recebido).
+    rentalInvoices:[{id:"fat-loc",rentalId:"loc-ext",workId:"cliente-ext",competence:"2026-07",status:"paid",netAmountCents:15000}],
+    rentalInvoiceReceipts:[{id:"baixa-loc",invoiceId:"fat-loc",rentalId:"loc-ext",workId:"cliente-ext",transactionId:"pix-loc",status:"confirmed",amountCents:15000,paymentDate:"2026-07-25"}],
+    transacoes:[{id:"pix-loc",valor:150,status:"conciliado"}],
   },
   labor:{"obra-a":{laborCost:1000,benefitCost:100},"obra-b":{laborCost:500,benefitCost:50}},
   terc:{"obra-a":200,"obra-b":100}, compras:{"obra-a":400,"obra-b":300}, equipamento:{"obra-a":100,"obra-b":50},
@@ -22,8 +26,8 @@ export const financialReference = Object.freeze({
 export const financialGoldenExpected = Object.freeze({
   obraA:{faturamento:4000,recebido:3000,aReceber:1500,totalCustos:1600,lucroBruto:2400,saldoCaixa:3000,backlog:6000},
   obraB:{faturamento:2000,recebido:0,aReceber:2000,totalCustos:800,lucroBruto:1200,saldoCaixa:0,backlog:4000},
-  // Locação externa é apresentada pelo bruto: R$ 150 de receita e R$ 50 de
-  // custo, preservando os mesmos R$ 100 de resultado sem esconder o giro.
+  // Locação externa é apresentada pelo bruto: R$ 150 recebidos de receita e
+  // R$ 50 de manutenção da frota, preservando os mesmos R$ 100 de resultado.
   consolidado:{faturamento:6150,recebido:3000,aReceber:3500,totalCustos:2450,lucroBruto:3700,saldoCaixa:3000,backlog:10000},
 });
 
@@ -34,5 +38,5 @@ export const createFinancialGoldenRules = () => createDreCalculations({
   calcTercEmpresaCost:()=>75,calcObraTercEmpresaCost:()=>0,
   calcObraComprasCost:(_,obraId)=>financialReference.compras[obraId]||0,
   calcEquipCustoObra:(_,obraId)=>financialReference.equipamento[obraId]||0,
-  calcEquipFaturamentoEmpresa:()=>({receita:150,lucro:100}),
+  calcEquipFaturamentoEmpresa:()=>({receita:150,manut:50,lucro:100}),
 });

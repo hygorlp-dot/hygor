@@ -64,17 +64,31 @@ export function todayQueues(data,ledger,obraId,today,options){
     {id:'later',label:'Depois',items:all.filter(p=>p.dueDate>until)},
   ].map(q=>({...q,items:q.items.sort((a,b)=>String(a.dueDate).localeCompare(String(b.dueDate))),amountCents:q.items.reduce((s,p)=>s+p.amountCents,0)}));
 }
+// Receita de locação sem obra no razão: no consolidado, só o recebimento avulso
+// reconhecido por recognizeRentalRevenue conta (os espelhos de baixa já estão
+// na receita das faturas). Devolve os ids que não podem ser somados de novo.
+export function rentalRevenueExcludedEventIds(selected){
+  const standalone=new Set((selected?.rentalRecognition?.standalone||[]).map(event=>event.id));
+  return new Set((selected?.ledger?.events||[]).filter(event=>!event.obraId&&event.effect==='revenue'
+    &&event.category==='receita_locacoes'&&!standalone.has(event.id)).map(event=>event.id));
+}
+const RENTAL_RECEIPTS_NOTE='Locação de equipamentos recebida: baixas confirmadas das faturas de locação da competência. Recebimentos avulsos de locação aparecem como lançamentos próprios.';
+const RENTAL_COSTS_NOTE='Repasse a donos de equipamentos de terceiros, calculado sobre as baixas, e manutenção paga pela empresa no mês.';
 export function overviewEntries(data,selected,obraId,key){
   const filters={...(obraId==='all'?{}:{obraId}),startDate:selected.per0,endDate:selected.perF,competence:selected.per0.slice(0,7)};
   const positionFilters={...(obraId==='all'?{}:{obraId}),asOfDate:selected.perF};
   if(['payable','receivable','committed'].includes(key))return positionEntries(data,({payable:selectAccountsPayable,receivable:selectAccountsReceivable,committed:selectCommitments}[key])(selected.ledger,positionFilters));
   const cash=key==='cashIn'||key==='cashOut';
   const events=cash?selectCashFlow(selected.ledger,{...filters,competence:undefined}).events:selectDRE(selected.ledger,filters).events;
-  const filtered=events.filter(e=>key==='result'||(key==='revenue'?e.effect.startsWith('revenue'):key==='costs'?e.effect.startsWith('cost'):e.effect===(key==='cashIn'?'cash_in':'cash_out')));
+  const excluded=obraId==='all'&&!cash?rentalRevenueExcludedEventIds(selected):new Set();
+  const filtered=events.filter(e=>!excluded.has(e.id)).filter(e=>key==='result'||(key==='revenue'?e.effect.startsWith('revenue'):key==='costs'?e.effect.startsWith('cost'):e.effect===(key==='cashIn'?'cash_in':'cash_out')));
   const entries=filtered.map(e=>({...financialEntry(data,e),amountCents:e.amountCents*(e.effect.endsWith('_reversal')?-1:1)*(key==='result'&&e.effect.startsWith('cost')?-1:1)}));
   if(obraId==='all'&&!cash){
-    for(const [kind,value] of [['revenue',selected.equipReceita],['costs',selected.equipCustoEmpresa]]){
-      if((key===kind||key==='result')&&value)entries.push({id:`equipment:${kind}`,description:kind==='revenue'?'Receita de equipamentos':'Custos de equipamentos',amountCents:Math.round(value*100)*(key==='result'&&kind==='costs'?-1:1),obra:'Empresa',competence:filters.competence,sourceType:'equipamentos',record:{locacoes:(data.locacoesEquip||[]).filter(r=>r.status!=='cancelada'&&r.inicio<=selected.perF&&(!r.fim||r.fim>=selected.per0)),manutencoes:(data.manutencoesEquip||[]).filter(r=>String(r.data||'').slice(0,7)===filters.competence)},note:'Composição calculada pelo módulo de equipamentos; consulte as datas de cada registro.'});
+    // Receita das baixas (o avulso já veio do razão acima) e custo da frota.
+    const receiptsRevenue=selected.rentalRecognition?Number(selected.equipReceitaBaixas||0):Number(selected.equipReceita||0);
+    const receipts=(selected.rentalRecognition?.receipts||[]).map(({invoice,receipt,repasseCents})=>({invoiceId:invoice.id,rentalId:invoice.rentalId,workId:invoice.workId,receiptId:receipt.id,paymentDate:receipt.paymentDate,amountCents:receipt.amountCents,repasseCents,transactionId:receipt.transactionId}));
+    for(const [kind,value] of [['revenue',receiptsRevenue],['costs',selected.equipCustoEmpresa]]){
+      if((key===kind||key==='result')&&value)entries.push({id:`equipment:${kind}`,description:kind==='revenue'?'Locação de equipamentos recebida':'Repasse e manutenção de equipamentos',amountCents:Math.round(value*100)*(key==='result'&&kind==='costs'?-1:1),obra:'Empresa',competence:filters.competence,sourceType:'equipamentos',record:{baixas:receipts,...(kind==='costs'?{manutencoes:(data.manutencoesEquip||[]).filter(r=>String(r.data||'').slice(0,7)===filters.competence)}:{})},note:kind==='revenue'?RENTAL_RECEIPTS_NOTE:RENTAL_COSTS_NOTE});
     }
   }
   return entries;
