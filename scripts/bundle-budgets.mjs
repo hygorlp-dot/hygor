@@ -170,7 +170,13 @@ export const BUNDLE_BUDGETS = Object.freeze({
   // 1.916.865 bytes gzip (-12.942 bytes / -12,64 KiB; charts -7.412,
   // spreadsheet-tools -5.522). Teto mantido em 1.885 KiB para ampliar a folga
   // de 0,42 KiB para 13,06 KiB e evitar ajustes de +1 KiB a cada PR.
-  totalGzipBytes: 1_885 * 1024,
+  // 24/12/2026 (PR #369 e roteiro de UX até 90%): a primeira leva de telas
+  // corrigidas (Visão gerencial, Comercial, Equipamentos, Administração) traz
+  // ajuda revisada, estados vazios e textos novos. Medido local contra a main
+  // 38e9ab1: VG +0,6 KiB (já com −0,5 KiB de CSS órfão apagado), Comercial
+  // +6,6, Administração +4,3, Equipamentos +1,5. O responsável aprovou +16 KiB
+  // em 24/12/2026 para esta leva. Limites por chunk e de mídia permanecem iguais.
+  totalGzipBytes: 1_901 * 1024,
   genericJavaScriptGzipBytes: 200 * 1024,
   staticMediaTotalBytes: 4 * 1024 * 1024,
   genericStaticMediaBytes: 1 * 1024 * 1024,
