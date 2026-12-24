@@ -385,3 +385,11 @@ Os ganhos são estimativas do revisor.
 | 4 | Rodar na CI a jornada completa e os três arquivos com PostgreSQL, com falha se forem pulados. Conferir recibos em produção, por leitura. | 0,06 |
 
 Esta rodada não mediu latência em rede móvel real e não consultou dados de produção. Nenhum código da aplicação mudou, então a ajuda, o manual e o cálculo do DRE seguem como estavam.
+
+### Trava entre domínios e testes de banco na CI
+
+O `npm run architecture:check` passou a barrar direções novas de dependência entre domínios. A [linha de base](../scripts/domain-boundaries-baseline.json) registra 183 direções e 116 imports de `domains` para `features`, que só podem diminuir. Uma direção nova exige edição manual da linha de base e aparece na revisão. Mais imports numa direção já registrada continuam permitidos.
+
+O job `rep-p-arp-postgres` passou a rodar a jornada do navegador até o banco, o histórico fiscal, a ponte de custos de locação e o ciclo do RH. O [conferidor](../scripts/check-pg-tests-ran.mjs) procura todos os arquivos de teste com PostgreSQL do repositório e falha se algum não rodar ou tiver caso pulado.
+
+A nota não foi recalculada. A ampliação da checagem estrita ficou para outra rodada: só 3 dos 164 módulos restantes do servidor passam sem anotação de tipos.
