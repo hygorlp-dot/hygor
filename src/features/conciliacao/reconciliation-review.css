@@ -106,3 +106,7 @@
 
 .reconciliation-row[data-direction="in"] :is(.reconciliation-movement__title p,.reconciliation-movement__direction) {color:var(--arcd-success-text);}
 .reconciliation-row[data-direction="out"] :is(.reconciliation-movement__title p,.reconciliation-movement__direction) {color:var(--arcd-danger-text);}
+/* "⋯" da fila: mesma altura dos botões da barra; no celular, abrir o menu rola acima da barra fixa de navegação. */
+.record-more.reconciliation-queue-more>summary{min-block-size:var(--arcd-control-height);min-inline-size:var(--arcd-control-height)}
+.record-more.reconciliation-queue-more>:is(summary,div){scroll-margin-block-end:calc(var(--arcd-mobile-nav-height) + var(--arcd-space-4) + env(safe-area-inset-bottom))}
+@media(max-width:767px){.record-more.reconciliation-queue-more>div{inset-inline-end:auto;inset-inline-start:0}}

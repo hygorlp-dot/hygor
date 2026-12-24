@@ -394,11 +394,12 @@ it("leva Ignorar fila ao menu da fila e mostra data com ano e saída com sinal",
  expect(ignoreAll.closest("details.record-more")).toBeTruthy();
  expect(ignoreAll.closest("details").querySelector("summary").getAttribute("aria-label")).toBe("Mais ações da fila");
  act(()=>ignoreAll.click());
- expect(container.querySelector('[role="dialog"]')?.textContent).toContain("Ignorar fila de revisão");
+ expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Ignorar fila de revisão");
+ act(()=>button("Cancelar",document.querySelector('[role="dialog"]')).click());
  expect(mocks.bank).not.toHaveBeenCalled();
  const row=container.querySelector(".reconciliation-table tbody tr");
  expect(row.querySelector(".reconciliation-cell--date").textContent).toBe("15/10/2026");
- expect(row.querySelector(".reconciliation-cell--value").textContent).toMatch(/^-R\$\s?300,00$/);
+ expect(row.querySelector(".reconciliation-cell--value").textContent).toMatch(/^\u2212 R\$\s?300,00$/);
  const primary=row.querySelector(".reconciliation-actions__primary");
  expect([...primary.querySelectorAll("button")].map(b=>b.textContent)).not.toContain("Documentos do movimento");
 });
@@ -411,4 +412,21 @@ it("resume a fila na faixa única sem pintar zero e sem chamar ignorados de conc
  expect(items[2].hasAttribute("data-tone")).toBe(false);
  expect(items[2].textContent).toContain("50%");
  expect(items[2].textContent).toContain("1 conciliado ou ignorado de 2");
+});
+
+// FI-R1: o botão do menu some quando o "⋯" fecha; Esc e Cancelar devolvem o foco ao resumo do menu.
+it.each(["Escape","Cancelar"])("ao fechar Ignorar fila com %s, o foco volta ao ⋯ da fila",async modo=>{
+ mount({...base(),transacoes:[transaction()]});
+ const menu=container.querySelector('details.reconciliation-queue-more');
+ const summary=menu.querySelector("summary");
+ act(()=>{menu.open=true;});
+ const ignoreAll=[...menu.querySelectorAll("button")].find(item=>item.textContent.startsWith("Ignorar fila de revisão"));
+ act(()=>{ignoreAll.focus();ignoreAll.click();});
+ expect(menu.open).toBe(false);
+ const dialog=document.querySelector('[role="dialog"]');
+ expect(dialog.textContent).toContain("Ignorar fila de revisão");
+ if(modo==="Escape")act(()=>{window.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));});
+ else act(()=>button("Cancelar",dialog).click());
+ expect(document.querySelector('[role="dialog"]')).toBeNull();
+ expect(document.activeElement).toBe(summary);
 });

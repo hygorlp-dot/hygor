@@ -6,9 +6,9 @@ import MedicoesView from './MedicoesView.jsx';
 let root,container;
 beforeEach(()=>vi.stubGlobal('matchMedia',vi.fn(()=>({matches:false,addEventListener:vi.fn(),removeEventListener:vi.fn()}))));
 afterEach(()=>{act(()=>root?.unmount());container?.remove();root=null;vi.unstubAllGlobals();});
-const mount=obra=>{
+const mount=(obra,medicoes=[])=>{
   container=document.createElement('div');document.body.append(container);root=createRoot(container);
-  act(()=>root.render(<MedicoesView data={{obras:[obra],medicoes:[],medicoesObra:[]}} currentUser={{id:'u',role:'admin'}} showToast={()=>{}}/>));
+  act(()=>root.render(<MedicoesView data={{obras:[obra],medicoes,medicoesObra:[]}} currentUser={{id:'u',role:'admin'}} showToast={()=>{}}/>));
 };
 const kpi=label=>[...container.querySelectorAll('.mrc-kpi-strip__item')].find(item=>item.querySelector('dt')?.textContent===label);
 
@@ -28,4 +28,10 @@ it('com contrato informado mostra o saldo e o vigente',()=>{
   mount({id:'o',name:'Obra A',contractType:'fixed_labor',billingType:'livre',contractValue:1000});
   expect(kpi('Saldo do contrato').querySelector('dd').textContent).toMatch(/R\$\s?1\.000,00/);
   expect(kpi('Saldo do contrato').hasAttribute('data-tone')).toBe(false);
+});
+it('saldo negativo do contrato fica em vermelho com o vigente no contexto',()=>{
+  mount({id:'o',name:'Obra A',contractType:'fixed_labor_admin',billingType:'livre',contractValue:1000},[{id:'m',obraId:'o',competencia:'2026-11',tipo:'livre',valorPrevisto:1500,recebimentos:[{id:'r',valor:1500,data:'2026-11-20'}]}]);
+  expect(container.textContent).toContain('Mão de obra (MO) + taxa de administração');
+  expect(kpi('Saldo do contrato').getAttribute('data-tone')).toBe('danger');
+  expect(kpi('Saldo do contrato').textContent).toMatch(/-R\$\s?500,00/);
 });

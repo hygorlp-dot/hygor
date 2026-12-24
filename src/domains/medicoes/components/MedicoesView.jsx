@@ -42,12 +42,6 @@ const BILLING_LABELS = {
   livre:       "Livre",
 };
 
-// Modalidade em palavras do escritório; a chave do contrato (fixed_labor etc.) continua a mesma.
-const CONTRACT_PLAIN = {
-  fixed_labor:       "Somente mão de obra (MO)",
-  admin_only:        "Somente taxa de administração",
-  fixed_labor_admin: "Mão de obra (MO) + taxa de administração",
-};
 const pct0=value=>`${new Intl.NumberFormat("pt-BR",{maximumFractionDigits:0}).format(Number(value)||0)}%`;
 
 const saldoReceber=medicao=>Math.max(0,Number(medicao.valorPrevisto||0)-totalRecebidoMedicao(medicao));
@@ -611,7 +605,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
             <div style={{flex:1}}>
               <p style={{fontWeight:600,fontSize:"var(--arcd-type-card-title)",color:"var(--arcd-text-primary)"}}>{obra.name}</p>
               <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
-                {[CONTRACT_PLAIN[obra.contractType]||CONTRACT_LABELS[obra.contractType],BILLING_LABELS[obra.billingType],obra.billingType==="mensal_fixo"&&obra.parcelaMensal>0&&`${fmt(obra.parcelaMensal)}/mês`].filter(Boolean).join(" · ")}
+                {[CONTRACT_LABELS[obra.contractType],BILLING_LABELS[obra.billingType],obra.billingType==="mensal_fixo"&&obra.parcelaMensal>0&&`${fmt(obra.parcelaMensal)}/mês`].filter(Boolean).join(" · ")}
               </p>
               {/* Período do contrato */}
               {obra.contractStart && (
@@ -661,9 +655,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
                   <div style={{height:"100%",width:`${Math.min(pctRecebido,100)}%`,background:C.green,borderRadius:"var(--arcd-radius-pill)"}}/>
                 </div>
                 <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>
-                  <span style={{color:C.blue}}></span> Prazo
-                  <span style={{color:C.yellow}}></span> Faturado {pct0(pctFaturado)}
-                  <span style={{color:C.green}}></span> Recebido {pct0(pctRecebido)}
+                  Barras, de cima para baixo: prazo usado {pct0(contratoInfo.pctTempo)} · faturado {pct0(pctFaturado)} · recebido {pct0(pctRecebido)} do contrato
                 </p>
               </div>
             </div>

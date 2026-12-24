@@ -13,7 +13,7 @@ import {amendmentWarnings} from "../contract-amendments.js";
 import { useState } from "react";
 import { Btn, Inp, Modal } from "../../../legacy/ui.jsx";
 import { C } from "../../../legacy/palette.js";
-import { fmt, fmtDate, uid } from "../../../legacy/format.js";
+import { fmt, fmtDateFull, uid } from "../../../legacy/format.js";
 import { OPERATIONAL_COMMAND } from "../../sync/operational-commands";
 import { AMENDMENT_STATUS, fimContratoVigente, valorContratoVigente } from "../contract-amendments";
 
@@ -73,7 +73,7 @@ export function AditivosContrato({ obra, data={}, currentUser, dispatchCommand, 
     <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:"var(--arcd-space-2)", flexWrap:"wrap" }}>
       <div>
         <p style={{ fontSize:"var(--arcd-type-body)", fontWeight:"var(--arcd-font-weight-semibold)", color:"var(--arcd-text-primary)" }}>Mudanças e aditivos</p>
-        <p style={{ fontSize:"var(--arcd-type-label)", color:"var(--arcd-text-secondary)" }}>{valorContratoVigente(obra)>0||Number(obra?.contractValue||0)>0?`Contrato vigente ${fmt(valorContratoVigente(obra))} (original ${fmt(obra?.contractValue || 0)})`:"Valor do contrato não informado no cadastro da obra"}{fimContratoVigente(obra) ? ` · término ${fmtDate(fimContratoVigente(obra))}` : ""}</p>
+        <p style={{ fontSize:"var(--arcd-type-label)", color:"var(--arcd-text-secondary)" }}>{valorContratoVigente(obra)>0||Number(obra?.contractValue||0)>0?`Contrato vigente ${fmt(valorContratoVigente(obra))} (original ${fmt(obra?.contractValue || 0)})`:"Valor do contrato não informado no cadastro da obra"}{fimContratoVigente(obra) ? ` · término ${fmtDateFull(fimContratoVigente(obra))}` : ""}</p>
       </div>
       <HelpButton pageId="obra_aditivos" allowedTabs={["obras","fin"]} label="Ajuda de mudanças"/>
       {podeRegistrar && <Btn v="secondary" size="sm" onClick={() => setForm({ id:uid(), descricao:"", justificativa:"", valor:"", prazoDias:"" })}>Nova mudança ou aditivo</Btn>}

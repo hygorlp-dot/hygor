@@ -16,7 +16,7 @@ it('troca a fila e abre o memorial do título selecionado',()=>{
   act(()=>[...document.body.querySelectorAll('button')].find(b=>b.textContent==='Voltar à fila').click());
   expect(onOpen.mock.calls[0][0].items).toEqual([item]);
   choose('Movimentação','A receber');
-  expect(container.textContent).toContain('Nenhum título em todos os prazos');
+  expect(container.textContent).toContain('Nenhum título em aberto');
   expect(container.querySelectorAll('tbody tr')).toHaveLength(0);
 });
 it('cada valor principal abre a composição correta',()=>{
@@ -28,9 +28,9 @@ it('oferece vencidos sem trocar silenciosamente uma fila vazia',()=>{
  const item={id:'past',description:'NF vencida',obra:'Obra A',amountCents:100,dueDate:'2026-01-01'};
  render(<FinanceToday today="2026-01-20" work="Obra A" queues={[{id:'payToday',label:'Pagar hoje',items:[],amountCents:0},{id:'overdue',label:'Vencidos',items:[item],amountCents:100}]} onOpen={()=>{}}/>);
  act(()=>[...document.body.querySelectorAll('button')].find(b=>b.textContent.startsWith('Hoje ·')).click());
- expect(container.textContent).toContain('Nenhum título em hoje');
+ expect(container.textContent).toContain('Nenhum título para hoje');
  act(()=>[...document.body.querySelectorAll('button')].find(b=>b.textContent==='Conferir vencidos').click());
- expect(container.textContent).toContain('NF vencida');expect(container.textContent).not.toContain('Nenhum título em hoje');
+ expect(container.textContent).toContain('NF vencida');expect(container.textContent).not.toContain('Nenhum título para hoje');
 });
 it('abre a revisão contextual sem substituir a consulta do memorial',()=>{
  const item={id:'n',description:'NF parcial',obra:'Obra A',amountCents:7000},onAction=vi.fn(),onOpen=vi.fn();
@@ -65,7 +65,7 @@ it('revalida a ficha na fila atual e não oferece ação para registro removido'
 it('vazio de Todas as obras não diz "esta obra", sem cabeçalho solto e com a ação recebida',()=>{
  render(<FinanceToday today="2026-01-20" work="Todas as obras" emptyAction={<button type="button">Receber documento fiscal</button>} queues={[{id:'payToday',label:'Pagar hoje',items:[],amountCents:0}]} onOpen={()=>{}}/>);
  const empty=container.querySelector('.finance-today__empty');
- expect(empty.textContent).toContain('Nenhum título em todos os prazos · Todas as obras.');
+ expect(empty.textContent).toContain('Nenhum título em aberto · Todas as obras.');
  expect(empty.textContent).not.toContain('esta obra');
  expect(empty.textContent).toContain('Notas fiscais, pedidos e folha lançados aparecem aqui.');
  expect([...empty.querySelectorAll('button')].map(b=>b.textContent)).toEqual(['Receber documento fiscal']);
@@ -76,7 +76,7 @@ it('vazio de uma obra indica como ampliar para Todas as obras e zeros ficam marc
  render(<FinanceToday today="2026-01-20" work="Obra A" queues={[{id:'payToday',label:'Pagar hoje',items:[],amountCents:0},{id:'later',label:'Depois',items:[item],amountCents:500}]} onOpen={()=>{}}/>);
  act(()=>[...document.body.querySelectorAll('button')].find(b=>b.textContent.startsWith('Hoje ·')).click());
  const empty=container.querySelector('.finance-today__empty');
- expect(empty.textContent).toContain('Nenhum título em hoje · Obra A.');
+ expect(empty.textContent).toContain('Nenhum título para hoje · Obra A.');
  expect(empty.textContent).toContain('escolha Todas as obras em Filtros');
  const chips=[...container.querySelectorAll('.finance-today__filters > button')];
  expect(chips.find(b=>b.textContent.startsWith('Depois')).hasAttribute('data-empty')).toBe(false);

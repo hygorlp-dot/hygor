@@ -45,7 +45,7 @@
     "src/domains/rh/components/EmployeeCosts.jsx": 1,
     "src/domains/rh/payroll-readiness.js": 1,
     "src/domains/sync/operational-commands.js": 4,
-    "src/features/conciliacao/ConciliacaoView.jsx": 5,
+    "src/features/conciliacao/ConciliacaoView.jsx": 4,
     "src/features/financeiro/Financeiro.jsx": 1,
     "src/features/financeiro/FinancialReportCenter.jsx": 1,
     "src/features/financeiro/LegacyDocumentTools.jsx": 1,

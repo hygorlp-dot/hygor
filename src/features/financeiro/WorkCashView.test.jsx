@@ -22,7 +22,7 @@ it('sem caixa ativado, Abrir Obras leva ao cadastro das obras',()=>{
   expect(navigate).toHaveBeenCalledWith('obras');
 });
 it('quem não acessa Obras recebe a orientação sem botão',()=>{
-  mount({id:'u',role:'financeiro',abasPermitidas:['caixa']},vi.fn());
+  mount({id:'u',role:'financeiro',accessTabs:['caixa','conc']},vi.fn());
   expect([...container.querySelectorAll('button')].some(b=>b.textContent==='Abrir Obras')).toBe(false);
   expect(container.textContent).toContain('Peça a quem cadastra obras');
 });

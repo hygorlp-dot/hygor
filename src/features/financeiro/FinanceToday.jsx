@@ -31,7 +31,8 @@ const duePeriods=[
 ];
 const ALL_WORKS='Todas as obras';
 /** Título do vazio com o recorte real da tela (uma obra ou todas): não diz "esta obra" quando o filtro é Todas as obras. */
-export const todayEmptyTitle=({label,work,filtered})=>filtered?'Nenhum título para os filtros selecionados.':`Nenhum título em ${String(label).toLocaleLowerCase('pt-BR')} · ${work}.`;
+const EMPTY_BY_QUEUE={all:'Nenhum título em aberto',overdue:'Nenhum título vencido',payToday:'Nenhum título para hoje',receiveToday:'Nenhum título para hoje',nextWeek:'Nenhum título para os próximos 7 dias',later:'Nenhum título com vencimento depois dos próximos 7 dias',undated:'Nenhum título sem vencimento'};
+export const todayEmptyTitle=({id,label,work,filtered})=>filtered?'Nenhum título para os filtros selecionados.':`${EMPTY_BY_QUEUE[id]||`Nenhum título em ${String(label).toLocaleLowerCase('pt-BR')}`} · ${work}.`;
 /** O que fazer a seguir, conforme o motivo do vazio. */
 export const todayEmptyHint=({needle,dueRange,work,direction})=>needle?'Revise a busca ou limpe o campo para ver todos os registros.'
   :dueRange?'Escolha outro período de vencimento ou consulte todos os períodos.'
@@ -117,6 +118,6 @@ export default function FinanceToday({queues,today,work,scope=work,scopeControl,
         <div className="mrc-record-panel__actions"><Button variant="secondary" onClick={()=>onOpen({title:selected.description,items:selected.rentalInvoices||[selected],context:`Posição em ${today} · ${selected.direction}`})}>Consultar detalhamento</Button><Button variant="secondary" onClick={()=>setSelection(null)}>Voltar à fila</Button></div>
       </>:<p role="status">O título saiu deste recorte ou não está mais disponível. Volte à fila para conferir os saldos atuais.</p>}
     </RecordPanel>}
-    {prefs.layout!=='kanban'&&!queue.items.length&&<div className="finance-today__empty" role="status"><strong>{todayEmptyTitle({label:queue.label,work,filtered:Boolean(dueRange)})}</strong><p>{todayEmptyHint({needle,dueRange,work,direction:prefs.direction})}</p>{!needle&&!dueRange&&emptyAction}</div>}
+    {prefs.layout!=='kanban'&&!queue.items.length&&<div className="finance-today__empty" role="status"><strong>{todayEmptyTitle({id:queue.id,label:queue.label,work,filtered:Boolean(dueRange)})}</strong><p>{todayEmptyHint({needle,dueRange,work,direction:prefs.direction})}</p>{!needle&&!dueRange&&emptyAction}</div>}
   </section>;
 }
