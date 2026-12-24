@@ -17,7 +17,6 @@
 .commercial-report-card dt{color:var(--arcd-text-secondary);font-size:var(--arcd-type-caption)}
 .commercial-report-card dd{margin:0;color:var(--arcd-text-primary);font-size:var(--arcd-type-label);font-variant-numeric:tabular-nums}
 .commercial-report-card>div:first-child{grid-column:1/-1}
-.term-hint{vertical-align:middle;color:var(--arcd-text-secondary)}
 @media(max-width:640px){.commercial-lead-row{grid-template-columns:1fr}.commercial-lead-row__side{align-items:flex-start;text-align:start}}
 .commercial-kpi-item{position:relative}
 .commercial-kpi-hint{position:absolute;inset-block-end:var(--arcd-space-1);inset-inline-end:var(--arcd-space-1)}

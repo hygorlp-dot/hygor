@@ -38,9 +38,8 @@ import {TaskDisclosure} from '../../../design-system/patterns/TaskDisclosure.jsx
 import {ScopeNote} from '../../../design-system/patterns/ScopeNote.jsx';
 import {PipelineList} from './PipelineList.jsx';
 import {PipelineBoard} from './PipelineBoard.jsx';
-import {podeAcessarAba} from '../../administracao/abas-acesso.js';
 import './commercial.css';
-import {TermHint} from './TermHint.jsx';
+import { TermoDica } from '../../../design-system/patterns/Termo.jsx';
 import {Select as FieldSelect} from '../../../design-system/primitives/Select.jsx';
 import {Input as FieldInput} from '../../../design-system/primitives/Input.jsx';
 import {FilterBar} from '../../../design-system/patterns/FilterBar.jsx';
@@ -54,7 +53,9 @@ const ContractWorkspace=lazy(()=>import('../contracts/ContractWorkspace.jsx'));
 const TituloNivel=createContext(1);
 const Titulo=({titulo,sub,acao,headingLevel})=>{const nivel=useContext(TituloNivel);return <PageHero title={titulo} description={sub} actions={acao} headingLevel={headingLevel||nivel}/>;};
 
-export default function Comercial({data,update,dispatchCommand,showToast,currentUser,view,onTab}){
+export default function Comercial({data,update,dispatchCommand,showToast,currentUser,view,onTab,allowedTabs=[]}){
+  // Atalho para outra tela só aparece para quem tem acesso a ela (lista vem do app, já filtrada pelo perfil).
+  const podeAcessarAba=(_usuario,tab)=>allowedTabs.includes(tab);
   const {cols,formGrid,isMobile}=useBreakpoint();const com=migrateCommercial(data.comercial||{});
   // Os 5 destinos atuais do menu (com_workspace/com_pipeline/com_relationships/
   // com_deals/com_management) são traduzidos aqui para a tela legada
@@ -692,7 +693,7 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
         {sub && <small className="mrc-kpi__detail">{sub}</small>}
       </Button>;
     // A definição fica num botão próprio, fora do que navega: no toque, abrir a dica não troca de tela.
-    return <div className="mrc-kpi-strip__item commercial-kpi-item">{action}{definicao&&<span className="commercial-kpi-hint"><TermHint term={definicao.termo} definition={definicao.texto}/></span>}</div>;
+    return <div className="mrc-kpi-strip__item commercial-kpi-item">{action}{definicao&&<span className="commercial-kpi-hint"><TermoDica termo={definicao.termo} dica={definicao.texto}/></span>}</div>;
   };
 
   let conteudo = null;
@@ -1465,8 +1466,8 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
         <table className="arcd-data-table__table" aria-label={`Desempenho por vendedor · ${rel.rotulo}`}>
           <thead><tr>
             <th scope="col">Vendedor</th><th scope="col" data-align="end">Leads</th><th scope="col" data-align="end">Vendas</th>
-            <th scope="col" data-align="end">Receita <TermHint term="receita" definition={DEFINICOES.receita}/></th>
-            <th scope="col" data-align="end">Conversão <TermHint term="conversão" definition={DEFINICOES.conversao}/></th>
+            <th scope="col" data-align="end">Receita <TermoDica termo="receita" dica={DEFINICOES.receita}/></th>
+            <th scope="col" data-align="end">Conversão <TermoDica termo="conversão" dica={DEFINICOES.conversao}/></th>
           </tr></thead>
           <tbody>{rel.vendedores.map(v=><tr key={v.id}>
             <th scope="row">{v.nome}</th><td data-align="end">{v.leads}</td><td data-align="end">{v.vendas}</td>
@@ -1521,7 +1522,7 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
     {showRealEstateHub&&<><PageHeader className="workspace-header" title="Venda de imóveis" description="Disponibilidade, reservas e vendas do portfólio."/><WorkspaceNavigation label="Áreas dos imóveis" active={activeCommercialSection} onChange={id=>openCommercialSection(COM_IMOBILIARIO_SECTIONS.find(section=>section.id===id))} items={COM_IMOBILIARIO_SECTIONS.filter(section=>!COM_IMOBILIARIO_TOOLS.includes(section.id))} tools={COM_IMOBILIARIO_SECTIONS.filter(section=>COM_IMOBILIARIO_TOOLS.includes(section.id))} toolsLabel="Cadastros e relatórios"/></>}
     {activeSubNav&&<PageHeader className="workspace-header" title={activeSubNav===dealsSections?"Propostas e contratos":"Gestão comercial"} description={activeSubNav===dealsSections?"Propostas, negociações, contratos, clientes e parceiros que indicam obras.":"Relatórios, metas, comissões e motivos de perda da equipe comercial."}/>}
     {activeSubNav&&<WorkspaceNavigation label="Áreas do comercial" active={commercialView} onChange={onTab} items={activeSubNav.map(section=>({id:section.id,label:section.l}))}/>}
-    {showRealEstateHub?<Suspense fallback={<LoadingState label="gestão imobiliária"/>}><LazyRealEstateCommercial section={activeCommercialSection} commercial={com} appData={data} currentUser={currentUser} showToast={showToast} onSave={(next,message)=>persistirComercial(next,{mensagem:message})} onUploadFile={anexarArquivoImobiliario} onLegacyNavigate={onTab} onSection={setRealEstateSection}/></Suspense>:conteudo}
+    {showRealEstateHub?<Suspense fallback={<LoadingState label="gestão imobiliária"/>}><LazyRealEstateCommercial section={activeCommercialSection} commercial={com} appData={data} currentUser={currentUser} allowedTabs={allowedTabs} showToast={showToast} onSave={(next,message)=>persistirComercial(next,{mensagem:message})} onUploadFile={anexarArquivoImobiliario} onLegacyNavigate={onTab} onSection={setRealEstateSection}/></Suspense>:conteudo}
     {npsForm&&<Modal title="Pesquisa de satisfação na entrega" onClose={()=>setNpsForm(null)}>
       <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
         <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",lineHeight:1.5}}>

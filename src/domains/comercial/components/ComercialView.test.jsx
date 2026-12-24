@@ -68,13 +68,13 @@ it('relatórios: o período muda as tabelas e a exportação',async()=>{
 
 it('atalho para outra tela some para perfil sem acesso a ela (M4)',()=>{
  const comercial={empreendimentos:[],unidadesImobiliarias:[],imoveisAvulsos:[],corretores:[],reservasImobiliarias:[],vendasImobiliarias:[],visitasImobiliarias:[],leads:[]};
- const props={commercial:comercial,appData:{obras:[],usuarios:[]},onSave:vi.fn(),onLegacyNavigate:vi.fn()};
- const semParceiros={id:'c',nome:'C',role:'comercial',accessTabs:['com_real_estate']};
- let el=render(<RealEstateCommercial {...props} section="brokers" currentUser={semParceiros}/>);
+ const props={commercial:comercial,appData:{obras:[],usuarios:[]},onSave:vi.fn(),onLegacyNavigate:vi.fn(),currentUser:{id:'c',nome:'C',role:'comercial'}};
+ // A lista de abas vem do app, já filtrada pelo perfil no LegacyApp.
+ let el=render(<RealEstateCommercial {...props} section="brokers" allowedTabs={['com_real_estate']}/>);
  expect(el.textContent).not.toContain('Abrir Parceiros de obra');
- act(()=>root.render(<RealEstateCommercial {...props} section="brokers" currentUser={{...semParceiros,accessTabs:undefined}}/>));
+ act(()=>root.render(<RealEstateCommercial {...props} section="brokers" allowedTabs={['com_real_estate','com_parceiros']}/>));
  expect(el.textContent).toContain('Abrir Parceiros de obra');
- act(()=>root.render(<RealEstateCommercial {...props} section="reports" currentUser={semParceiros}/>));
+ act(()=>root.render(<RealEstateCommercial {...props} section="reports" allowedTabs={['com_real_estate']}/>));
  expect(el.textContent).not.toContain('Abrir relatórios da equipe');
 });
 

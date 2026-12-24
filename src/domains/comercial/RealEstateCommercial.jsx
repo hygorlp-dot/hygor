@@ -13,8 +13,7 @@ import {
 } from "./real-estate.js";
 import { DEFINICOES, fatiasDoGrafico, percentualComercial } from "./commercial-overview.js";
 import { CHART_SERIES } from "../../design-system/foundations.js";
-import { podeAcessarAba } from "../administracao/abas-acesso.js";
-import { TermHint } from "./components/TermHint.jsx";
+import { TermoDica } from "../../design-system/patterns/Termo.jsx";
 import { ArcdChartTooltip, ChartPanel } from "../../legacy/ui.jsx";
 import { EmptyState } from "../../design-system/patterns/FeedbackState.jsx";
 import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
@@ -93,10 +92,10 @@ function PropertyDossier({commercial,onSave,onUploadFile,requestConfirm}){
   return <section className="re-dossier"><header><div><span>DOSSIÊ DIGITAL</span><h3>Arquivos por imóvel</h3><p>Fotos, propostas, contratos, plantas e documentos organizados em um único lugar.</p></div><Select value={assetKey} onChange={event=>setAssetKey(event.target.value)} options={assets.map(item=>({value:`${item.collection}:${item.record.id}`,label:item.label}))}/></header><div className="re-upload-categories">{FILE_CATEGORIES.map(category=><label key={category.id} className={uploading?"re-upload-action re-upload-action--disabled":"re-upload-action"}><Plus size={15}/><span>{uploading===category.id?"Enviando...":category.label}</span><input type="file" accept={category.accept} disabled={!!uploading} onChange={event=>{const file=event.target.files?.[0];event.target.value="";attach(category,file);}}/></label>)}</div><div className="re-dossier-files">{FILE_CATEGORIES.map(category=>{const rows=documents.filter(document=>(document.categoria||"documento_imovel")===category.id);return <article key={category.id}><h4>{category.label}<b>{rows.length}</b></h4>{rows.map(document=><div key={document.id}><FileText size={16}/><span><strong>{document.nome}</strong><small>{date(document.enviadoEm)} · {document.enviadoPor||"MARCELL"}</small></span>{document.url&&<a href={document.url} target="_blank" rel="noreferrer">Abrir</a>}<Button type="button" onClick={()=>unlink(document)} aria-label="Remover arquivo"><X size={14}/></Button></div>)}{!rows.length&&<p>Nenhum arquivo.</p>}</article>})}</div></section>;
 }
 
-export function RealEstateCommercial({section,commercial,appData,currentUser,onSave,onUploadFile,onLegacyNavigate,onSection,showToast}){
+export function RealEstateCommercial({section,commercial,appData,currentUser,allowedTabs=[],onSave,onUploadFile,onLegacyNavigate,onSection,showToast}){
   const clean=useMemo(()=>releaseExpiredReservations(commercial),[commercial]);
   // Atalho para outra tela só aparece para quem tem acesso a ela.
-  const pode=tab=>podeAcessarAba(currentUser,tab);
+  const pode=tab=>allowedTabs.includes(tab);
   const [modal,setModal]=useState(null);const [form,setForm]=useState({});const [query,setQuery]=useState("");
   const [filters,setFilters]=useState({empreendimentoId:"",status:"",tipo:"",corretorId:""});
   // Achado P2 da auditoria de 18/08/2026: este componente não recebia
@@ -151,7 +150,7 @@ export function RealEstateCommercial({section,commercial,appData,currentUser,onS
     const vgvByDevelopment=dashboard.developments.map(dev=>({name:dev.nome,vgv:dashboard.units.filter(unit=>unit.empreendimentoId===dev.id).reduce((sum,unit)=>sum+number(unit.valorTabela),0)})).filter(item=>item.vgv>0);
     const salesByMonth=Object.values(dashboard.sales.reduce((map,sale)=>{const month=String(sale.fechadaEm||sale.createdAt||"").slice(0,7)||"Sem data";map[month]??={month,value:0};map[month].value+=number(sale.valor);return map;},{}));
     const leadOrigins=Object.values((clean.leads||[]).reduce((map,lead)=>{const origin=lead.origem||"Não informada";map[origin]??={name:origin,value:0};map[origin].value++;return map;},{}));
-    const kpi=item=><article className="mrc-kpi-strip__item" key={item.id}><span className="mrc-kpi__label">{item.label}{item.term&&<TermHint term={item.label} definition={DEFINICOES[item.term]}/>}</span><strong className="mrc-kpi__value">{item.value}</strong>{item.detail&&<small className="mrc-kpi__detail">{item.detail}</small>}</article>;
+    const kpi=item=><article className="mrc-kpi-strip__item" key={item.id}><span className="mrc-kpi__label">{item.label}{item.term&&<TermoDica termo={item.label} dica={DEFINICOES[item.term]}/>}</span><strong className="mrc-kpi__value">{item.value}</strong>{item.detail&&<small className="mrc-kpi__detail">{item.detail}</small>}</article>;
     const goTo=id=>onSection?.(id);
     const share=rows=>fatiasDoGrafico(rows,COLORS.length).map(item=>({...item,color:COLORS[item.indice]}));
     const pct=percentualComercial;
