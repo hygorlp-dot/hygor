@@ -174,11 +174,34 @@ describe("domínio do DRE", () => {
         receita:1000, custoDono:400, manut:200, lucro:400,
       }),
     });
-    const dre = comLocacao.calcDREConsolidado(data, 2026, 6);
-    expect(dre.faturamento).toBe(6000);
+    // Receita de locação pelo recebido: R$ 1.000 da frota própria (sem
+    // repasse) e R$ 400 de equipamento de terceiro (repasse integral).
+    const comBaixas = {
+      ...data,
+      equipamentos:[{ id:"eq-proprio" }, { id:"eq-terceiro", proprietarioId:"dono-1" }],
+      locacoesEquip:[{ id:"loc-1", equipamentoId:"eq-proprio" }, { id:"loc-2", equipamentoId:"eq-terceiro" }],
+      rentalInvoices:[
+        { id:"fat-1", rentalId:"loc-1", workId:"cli", competence:"2026-07", status:"paid" },
+        { id:"fat-2", rentalId:"loc-2", workId:"cli", competence:"2026-07", status:"paid" },
+      ],
+      rentalInvoiceReceipts:[
+        { id:"bx-1", invoiceId:"fat-1", rentalId:"loc-1", workId:"cli", transactionId:"pix-1", status:"confirmed", amountCents:100000, paymentDate:"2026-07-20" },
+        { id:"bx-2", invoiceId:"fat-2", rentalId:"loc-2", workId:"cli", transactionId:"pix-2", status:"confirmed", amountCents:40000, paymentDate:"2026-07-21" },
+      ],
+    };
+    const dre = comLocacao.calcDREConsolidado(comBaixas, 2026, 6);
+    expect(dre.equipReceita).toBe(1400);
+    expect(dre.equipRepasseTerceiros).toBe(400);
+    expect(dre.equipManutencao).toBe(200);
+    expect(dre.faturamento).toBe(6400);
     expect(dre.totalCustos).toBe(1500);
-    expect(dre.lucroBruto).toBe(4500);
+    expect(dre.lucroBruto).toBe(4900);
     expect(dre.reconciliation.diferencaCents).toBe(0);
+    // Sem baixa, a locação calculada fica só como referência.
+    const semBaixa = comLocacao.calcDREConsolidado(data, 2026, 6);
+    expect(semBaixa).toMatchObject({ equipReceita:0, equipReceitaCompetencia:1000, equipManutencao:200 });
+    expect(semBaixa.faturamento).toBe(5000);
+    expect(semBaixa.totalCustos).toBe(1100);
   });
 
   test("consolidado inclui caixa e obrigações sem obra vinculada", () => {
@@ -486,23 +509,38 @@ describe("corte de novembro das locações da MRC", () => {
       { id: "spanning", equipamentoId: "fleet", inicio: "2026-10-31", fim: "2026-11-01", quantidade: 1, status: "ativa", descontoPct: 10 },
       { id: "third-spanning", equipamentoId: "third", inicio: "2026-10-31", fim: "2026-11-01", quantidade: 1, status: "ativa" },
     ],
+    rentalInvoices: [
+      { id: "inv-oct", rentalId: "third-spanning", workId: "w1", competence: "2026-10", status: "paid", netAmountCents: 8000 },
+      { id: "inv-nov", rentalId: "third-spanning", workId: "w1", competence: "2026-11", status: "paid", netAmountCents: 8000 },
+    ],
+    rentalInvoiceReceipts: [
+      { id: "rec-oct", invoiceId: "inv-oct", rentalId: "third-spanning", workId: "w1", transactionId: "pix-oct", status: "confirmed", amountCents: 8000, paymentDate: "2026-11-05" },
+      { id: "rec-nov", invoiceId: "inv-nov", rentalId: "third-spanning", workId: "w1", transactionId: "pix-nov", status: "confirmed", amountCents: 8000, paymentDate: "2026-11-10" },
+    ],
+    transacoes: [
+      { id: "pix-oct", valor: 80, status: "conciliado" },
+      { id: "pix-nov", valor: 80, status: "conciliado" },
+    ],
     manutencoesEquip: [{ id: "maintenance", equipamentoId: "fleet", data: "2026-10-31", custo: 30 }],
     payments: [{ id: "registered", date: "2026-10-31", competencia: "2026-10", amount: 50, categoria: "receita_locacoes", efeitoDRE: "vinculado" }],
   });
 
-  test("MRC exclui receita e repasse calculados antes de 11/2026 e preserva manutenção e caixa", () => {
+  // A receita de locação entra pelo recebido (baixa confirmada da fatura da
+  // competência): R$ 80 da fatura do terceiro, com repasse integral. A locação
+  // da frota própria sem fatura recebida fica só como referência (170 em nov.).
+  test("MRC exclui receita e repasse antes de 11/2026 e preserva manutenção e caixa", () => {
     const october = motor.calcDREConsolidado(cenario(), 2026, 9);
     const november = motor.calcDREConsolidado(cenario(), 2026, 10);
     expect(october).toMatchObject({
-      equipReceita: 0, equipReceitaBruta: 0, equipDescontos: 0,
+      equipReceita: 0, equipReceitaCompetencia: 0,
       equipRepasseTerceiros: 0, equipManutencao: 30, equipCustoEmpresa: 30,
       equipLucro: -30, faturamento: 0, totalCustos: 30, recebido: 50, lucroBruto: -30,
     });
     expect(october.reconciliation.diferencaCents).toBe(0);
     expect(november).toMatchObject({
-      equipReceita: 170, equipReceitaBruta: 180, equipDescontos: 10,
+      equipReceita: 80, equipReceitaCompetencia: 170,
       equipRepasseTerceiros: 80, equipManutencao: 0, equipCustoEmpresa: 80,
-      equipLucro: 90, faturamento: 170, totalCustos: 80, recebido: 0, lucroBruto: 90,
+      equipLucro: 0, faturamento: 80, totalCustos: 80, recebido: 0, lucroBruto: 0,
     });
     expect(november.reconciliation.diferencaCents).toBe(0);
   });
@@ -515,16 +553,16 @@ describe("corte de novembro das locações da MRC", () => {
       { rentalCompanyTransfer: undefined },
     ]) {
       expect(motor.calcDREConsolidado({ ...base, ...override }, 2026, 9)).toMatchObject({
-        equipReceita: 170, equipReceitaBruta: 180, equipDescontos: 10,
+        equipReceita: 80, equipReceitaCompetencia: 170,
         equipRepasseTerceiros: 80, equipManutencao: 30, equipCustoEmpresa: 110,
-        equipLucro: 60, faturamento: 170, totalCustos: 110, recebido: 50, lucroBruto: 60,
+        equipLucro: -30, faturamento: 80, totalCustos: 110, recebido: 50, lucroBruto: -30,
       });
     }
   });
 
   test("histórico consolidado da MRC aplica o corte em outubro e mantém novembro", () => {
     const hist = motor.calcDREHistorico(cenario(), 2026, 10, 2);
-    expect(hist.map(row => row.equipReceita)).toEqual([0, 170]);
+    expect(hist.map(row => row.equipReceita)).toEqual([0, 80]);
     expect(hist.map(row => row.equipRepasseTerceiros)).toEqual([0, 80]);
     expect(hist.map(row => row.equipManutencao)).toEqual([30, 0]);
   });

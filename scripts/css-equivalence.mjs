@@ -7,7 +7,8 @@
 // A captura entra com um perfil fictício e dados de exemplo locais (a API é
 // simulada no navegador, nada sai da máquina) e percorre todas as abas do
 // menu nos temas habilitados, em 1440 px e 390 px. Com --states, também lê cada
-// elemento clicável com hover e foco forçados (só em 1440 px). Com --selectors <lista.json>,
+// elemento clicável com hover e foco forçados (só em 1440 px). Com --print, lê cada tela também
+// em modo de impressão, onde as regras de "@media screen" não valem. Com --selectors <lista.json>,
 // grava em coverage.json.txt quais seletores da lista acharam algum elemento.
 import { createServer } from "node:http";
 import { readFile, writeFile, mkdir, readdir } from "node:fs/promises";
@@ -103,6 +104,11 @@ async function snapshot(page) {
   }, PROPS);
 }
 
+// Transições e animações desligadas só durante a leitura de estados e de impressão: o valor
+// precisa ser o final, não o do meio da transição (senão duas capturas iguais divergem).
+const freeze = page => page.addStyleTag({ content: "*,*::before,*::after{transition:none!important;animation:none!important}" }).then(h => h.evaluate(el => el.setAttribute("data-css-equivalence", "")));
+const unfreeze = page => page.evaluate(() => document.querySelector("style[data-css-equivalence]")?.remove());
+
 // Estados de interação: força :hover, :focus e :focus-visible (como o DevTools faz) em cada
 // elemento clicável e lê os estilos de novo. Só no desktop, onde há ponteiro.
 const INTERACTIVE = "a[href],button,input,select,textarea,summary,label,[role=button],[role=tab],[role=menuitem],[tabindex]";
@@ -110,9 +116,7 @@ async function snapshotStates(page, cdp) {
   const { root } = await cdp.send("DOM.getDocument", { depth: 0 });
   const { nodeIds } = await cdp.send("DOM.querySelectorAll", { nodeId: root.nodeId, selector: INTERACTIVE });
   const out = {};
-  // Transições e animações desligadas só durante esta leitura: o estado forçado precisa ser lido
-  // no valor final, não no meio da transição (senão duas capturas iguais divergem).
-  await page.addStyleTag({ content: "*,*::before,*::after{transition:none!important;animation:none!important}" }).then(h => h.evaluate(el => el.setAttribute("data-css-equivalence", "")));
+  await freeze(page);
   for (const nodeId of nodeIds) {
     await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: ["hover", "focus", "focus-visible", "focus-within"] });
     const { object } = await cdp.send("DOM.resolveNode", { nodeId });
@@ -124,11 +128,11 @@ async function snapshotStates(page, cdp) {
     await cdp.send("Runtime.releaseObject", { objectId: object.objectId });
     if (result.value) out[result.value[0]] = result.value[1];
   }
-  await page.evaluate(() => document.querySelector("style[data-css-equivalence]")?.remove());
+  await unfreeze(page);
   return out;
 }
 
-async function capture({ dist, out, themes, chrome, selectors, states }) {
+async function capture({ dist, out, themes, chrome, selectors, states, print }) {
   const wanted = selectors ? JSON.parse(await readFile(selectors, "utf8")) : null;
   const covered = new Set();
   const { chromium } = await import("@playwright/test");
@@ -179,6 +183,11 @@ async function capture({ dist, out, themes, chrome, selectors, states }) {
         await page.waitForTimeout(400); await settle(page);
         result[hash] = await snapshot(page);
         if (states && !vp.isMobile) Object.assign(result[hash], await snapshotStates(page, cdp));
+        if (print) {
+          await freeze(page); await page.emulateMedia({ media: "print" }); await settle(page);
+          for (const [key, row] of Object.entries(await snapshot(page))) result[hash][`${key}::impressão`] = row;
+          await page.emulateMedia({ media: "screen" }); await unfreeze(page); await settle(page);
+        }
         if (wanted) for (const sel of await page.evaluate(list => list.filter(sel => {
           // Pseudoelementos e estados de interação não entram em querySelector: confere o elemento-base.
           const base = sel.replace(/::?(before|after|placeholder|backdrop|marker|selection|file-selector-button|-webkit-[a-z-]+)\b/g, "");
@@ -223,6 +232,6 @@ async function compare(a, b) {
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = name => { const i = rest.indexOf(name); return i >= 0 ? rest[i + 1] : undefined; };
 if (cmd === "capture") await capture({ dist: opt("--dist") || "dist", out: opt("--out"), chrome: opt("--chrome"),
-  themes: (opt("--themes") || "marcell,noite,vidro").split(","), selectors: opt("--selectors"), states: rest.includes("--states") });
+  themes: (opt("--themes") || "marcell,noite,vidro").split(","), selectors: opt("--selectors"), states: rest.includes("--states"), print: rest.includes("--print") });
 else if (cmd === "compare") await compare(rest[0], rest[1]);
 else { console.error("Uso: capture --dist <pasta> --out <pasta> | compare <antes> <depois>"); process.exitCode = 2; }

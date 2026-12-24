@@ -2808,6 +2808,12 @@ canvas {
 }
 .works-card-cover[data-has-image="false"]>span[aria-hidden="true"]{display:none}
 .works-card-body{padding:var(--arcd-space-3) var(--arcd-space-4) var(--arcd-space-3);gap:var(--arcd-space-3)!important}
+/* As regras de "@media screen" não valem no papel: sem isto, a impressão muda. */
+@media print{
+  .works-card{border-radius:var(--arcd-radius-control)!important}
+  .works-card-body{padding:var(--arcd-space-3) var(--arcd-space-4)!important}
+  .page-hero{padding:var(--arcd-panel-padding)!important}
+}
 .works-card-body p,.works-card-body small{overflow-wrap:anywhere}
 .works-card-metrics{border-block:var(--arcd-border-width) solid var(--works-line)}
 .works-card-metrics>div{background:transparent!important;border:0!important;border-inline-end:var(--arcd-border-width) solid var(--works-line)!important;border-radius:0!important}

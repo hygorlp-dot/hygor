@@ -1706,6 +1706,7 @@ Escolha o período e confira a abrangência da análise. Se aparecer Não foi po
 9. Para conferir receitas de locações, compare a referência do extrato no memorial. Uma entrada pode quitar várias faturas. O DRE considera uma baixa por fatura e pelo mesmo Pix, e não soma receita avulsa acima do saldo do crédito já rateado. Se as baixas excederem o valor do extrato, confira as faturas e o rateio na origem.
 10. No DRE mensal ou anual, abra o valor e expanda um lançamento. Com acesso à Conciliação, confira data e valor em Vínculos com o extrato. Use Ver na Conciliação para abrir só o movimento vinculado, com a automação pausada.
 11. Em Evolução dos últimos seis meses, confira os valores de cada mês. O gráfico identifica o mês atual como parcial enquanto estiver em andamento. Meses sem dados são indicados no cabeçalho do gráfico. Um valor de R$ 0,00 significa que houve apuração com resultado zero.
+12. Em Receitas de locação após recebimento, entra o que foi recebido das faturas de locação da competência (baixa confirmada no extrato) e os créditos classificados como receita de locação. O custo da locação usada pelas obras, mesmo com equipamento da própria empresa, está em (-) Outras despesas diretas de obra; (-) Repasse dos equipamentos de terceiros e (-) Manutenção das locações paga pela empresa aparecem em linhas próprias. O DRE obras consolidado e o Dashboard mostram o mesmo resultado.
 
 ### Como conferir se deu certo
 
@@ -1735,9 +1736,10 @@ Selecione a obra e a competência desejada.
 6. Na lista, confira o intervalo de resultados. Anterior e Próxima mostram até 12 registros por página; a busca considera toda a lista disponível, não só a página atual. Alterar o recorte volta à primeira página. Totais e relatórios continuam usando o conjunto completo.
 7. Confira Recorte deste DRE para identificar a obra, o mês e a apuração exibidos. Em Resumo por obra, use Pesquisar obra no resumo do DRE. A busca e a página não mudam os indicadores consolidados nem o relatório exportado.
 8. Se aparecer Cálculo local da obra, os valores foram calculados com os dados disponíveis no app. Use Tentar novamente. DRE PDF fica indisponível até o razão financeiro retornar o demonstrativo da obra e do período selecionados.
-9. Na DRE de locações da MRC (consolidado e empresa), receita e repasse calculados ou faturados anteriores a novembro de 2026 ficam fora; manutenção, lançamentos e recebimentos registrados permanecem. Antes de 11/2026, o custo segue na obra da ARCD.
+9. Na DRE de locações da MRC (consolidado e empresa), receita e repasse recebidos de faturas anteriores a novembro de 2026 ficam fora; manutenção, lançamentos e recebimentos registrados permanecem. Antes de 11/2026, o custo segue na obra da ARCD.
 10. No celular, abra Demonstrativo consolidado completo para consultar todas as linhas do resultado. Os indicadores permanecem disponíveis; recolher o demonstrativo apenas organiza a leitura.
 11. Na visão Obra, selecione a obra e abra Conciliação integrada ao DRE. Administradores e usuários do Financeiro sem restrição por obra podem consultar a Chave da NF-e e o ID do Pix. Se houver saldo disponível, use Filtrar registros da nota ou Selecionar esse movimento. Confira Movimento bancário, Registro existente no DRE e Valor a vincular antes de Confirmar vínculo. Para pagamentos diretos do cliente, consulte a baixa registrada. A consulta usa os registros do ERP e não cria pagamentos, notas ou entradas de estoque.
+12. Locação de equipamentos no DRE: o custo entra na obra que usou o equipamento, pelos dias de uso no período, na linha (-) Locação de equipamentos — também quando o equipamento é da própria empresa. A receita da frota só entra quando a locação é recebida, isto é, quando a fatura de locação da competência tem a baixa confirmada no extrato bancário, ou quando um crédito é classificado como receita de locação. No consolidado, ela aparece na linha Locação de equipamentos recebida. Por isso, uma locação para obra própria ainda não recebida deixa o consolidado negativo nesse valor; depois do recebimento, receita e custo se compensam. O PDF e o Excel trazem as mesmas linhas, e elas somam o faturamento total e o total de custos. Despesa paga pelo caixa da obra sem nota, pedido ou medição aparece em (-) Despesas do caixa da obra sem nota. Se aparecer (-) Outros custos sem linha própria (confira as origens), há custo no razão sem linha específica: abra o indicador Total de custos para ver os movimentos.
 
 ### Como conferir se deu certo
 
@@ -1745,7 +1747,7 @@ O resultado pode ser explicado pelos registros apresentados.
 
 ### O que merece atenção
 
-Receita de uma competência pode ser recebida em outra data. Confira o regime da consulta. Confira o aviso de recorte e os filtros do próprio demonstrativo. Obra em foco é preservada para as telas operacionais e não substitui os filtros do DRE. O atalho financeiro do Dashboard leva o mês selecionado e o recorte consolidado; isso não altera lançamentos.
+Receita de uma competência pode ser recebida em outra data. Confira o regime da consulta. Confira o aviso de recorte e os filtros do próprio demonstrativo. Obra em foco é preservada para as telas operacionais e não substitui os filtros do DRE. O atalho financeiro do Dashboard leva o mês selecionado e o recorte consolidado; isso não altera lançamentos. O consolidado, o Dashboard e o DRE empresa usam a mesma base para a locação de equipamentos: custo pelo uso na obra e receita pelo recebido. A locação calculada pelo uso que ainda não foi recebida não entra como receita.
 
 <a id="guia-fin"></a>
 
@@ -2286,6 +2288,7 @@ Defina a pergunta e escolha qual relatório responde a ela.
 4. Em Caixa de obra, confira o saldo acumulado das obras com caixa ativo.
 5. Em Relatório de compras, use De e Até para filtrar pela data do pedido. Use Obra e Quem pagou para refinar a consulta.
 6. Quando houver impressão ou exportação, confira a prévia antes de compartilhar.
+7. Em Painel analítico, Custo total de mão de obra soma a mão de obra própria e os benefícios VT/VR (vale-transporte e vale-refeição) do período. Não inclui materiais, terceirizados nem equipamentos: para o custo completo da obra, use o DRE obras.
 
 ### Como conferir se deu certo
 

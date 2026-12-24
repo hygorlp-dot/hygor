@@ -132,17 +132,39 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Concorrência real da ARP (NSR único, idempotência, rollback)
-        run: npx vitest run server/ponto-eletronico/arp/arp-concorrencia.pg.test.js
+        run: npx vitest run server/ponto-eletronico/arp/arp-concorrencia.pg.test.js --reporter=default --reporter=json --outputFile.json=artifacts/pg-arp.json
       - name: Gravação de jsonb pelo driver postgres (objeto, não texto)
-        run: npx vitest run server/jsonb-gravacao.test.js server/orcamentos-linha-propria.pg.test.js
-      - name: Recibos de gravação, concorrência e rollback
-        run: npx vitest run server/legacy-save-receipts.pg.test.js
+        run: npx vitest run server/jsonb-gravacao.test.js server/orcamentos-linha-propria.pg.test.js --reporter=default --reporter=json --outputFile.json=artifacts/pg-jsonb.json
       - name: Fechamento contra ponto e equipamentos (locks reais)
+        run: npx vitest run server/closed-dre-locking.pg.test.js --maxWorkers=2 --reporter=default --reporter=json --outputFile.json=artifacts/pg-fechamento.json
+      # Estes dois recusam qualquer banco que não tenha o nome isolado esperado.
+      - name: Bancos isolados do histórico fiscal e da ponte de locações
         run: |
-          npx vitest run server/closed-dre-locking.pg.test.js --maxWorkers=2 --reporter=json --outputFile=closed-dre-locking.json
-          node -e "const r=require('./closed-dre-locking.json'); if (r.numPassedTests !== 2) { console.error('os dois testes de fechamento concorrente precisam rodar'); process.exit(1); }"
-      - name: Confere que o teste rodou (não foi pulado)
-        run: npx vitest run server/ponto-eletronico/arp/arp-concorrencia.pg.test.js --reporter=json --outputFile=concorrencia.json && node -e "const r=require('./concorrencia.json'); if (r.numPassedTests < 5) { console.error('teste de concorrência não rodou'); process.exit(1); }"
+          psql "$PONTO_PG_URL" -c "create database k110_isolado"
+          psql "$PONTO_PG_URL" -c "create database rental_test"
+      - name: Histórico fiscal com aparelhos concorrentes
+        env:
+          PONTO_PG_URL: postgres://ponto:ponto@localhost:5432/k110_isolado
+        run: npx vitest run server/ponto-eletronico/fiscal/historico-concorrencia.pg.test.js --reporter=default --reporter=json --outputFile.json=artifacts/pg-historico.json
+      - name: Custo de locação entre MRC e ARCD contra o fechamento
+        env:
+          RENTAL_TEST_PG_URL: postgres://ponto:ponto@localhost:5432/rental_test
+        run: npx vitest run server/rental-cost-bridge.pg.test.js --reporter=default --reporter=json --outputFile.json=artifacts/pg-locacao.json
+      - name: Instalar Chromium homologado
+        run: npx playwright install --with-deps chromium
+      - name: Compilar o app testado
+        run: npm run build:local
+      - name: Recibos, concorrência, rollback e jornada do navegador até o banco
+        env:
+          MRC_AUDIT_BUILD_DIR: ${{ github.workspace }}/dist
+        run: npx vitest run server/legacy-save-receipts.pg.test.js --reporter=default --reporter=json --outputFile.json=artifacts/pg-recibos.json
+      # O ensaio cria o próprio contêiner e o reinicia para conferir a releitura.
+      - name: Ciclo completo do RH com reinício do banco
+        run: |
+          docker pull postgres:17-alpine
+          npm run rh:teste:integrado:local
+      - name: Confere que todos os testes de banco rodaram (nenhum pulado)
+        run: node scripts/check-pg-tests-ran.mjs artifacts/pg-*.json artifacts/rh-acceptance/tests.json artifacts/rh-acceptance/tests-readback.json
 
   # Os ~775 testes de navegador levavam 45-56 min numa máquina só. Divididos
   # em 4 partes paralelas contra o app compilado, a rodada fica em ~15 min.

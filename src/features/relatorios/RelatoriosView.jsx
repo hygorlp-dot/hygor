@@ -674,7 +674,7 @@ function RelatoriosMensais({ data, showToast }) {
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(165px,1fr))",gap:"var(--arcd-space-2)"}}>
         <ReportMetric label="Mão de obra" value={fmt(totals.laborCost)} detail={`${totals.trabalhadores} profissionais ativos`} color={C.yellow} icon="users"/>
         <ReportMetric label="Custo por m²" value={totals.areaM2>0?fmt(totalLaborCostPerM2):"Sem área"} detail={`${totals.areaM2.toLocaleString("pt-BR")} m² analisados`} color={totals.areaM2>0?C.green:C.muted} icon="ruler"/>
-        <ReportMetric label="Custo total" value={fmt(totals.totalCost)} detail={`${fmt(totals.benefitCost)} em VT/VR`} color={C.blue} icon="wallet"/>
+        <ReportMetric label="Custo total de mão de obra" value={fmt(totals.totalCost)} detail={`Inclui ${fmt(totals.benefitCost)} em VT/VR`} color={C.blue} icon="wallet"/>
         <ReportMetric label="Registros críticos" value={totals.faltas+totals.semRegistro} detail={`${totals.faltas} faltas · ${totals.semRegistro} sem registro`} color={(totals.faltas+totals.semRegistro)>0?C.red:C.green} icon="alert"/>
       </div>
 
@@ -708,7 +708,7 @@ function RelatoriosMensais({ data, showToast }) {
               {[
                 ["Feriados pagos", fmt(r.holidayPay), C.green],
                 [<Termo key="vtvr" dica="Vale-transporte e vale-refeição pagos à equipe no mês.">VT/VR</Termo>, fmt(r.benefitCost), C.blue],
-                ["Total", fmt(r.totalCost), C.yellow],
+                ["Total de mão de obra", fmt(r.totalCost), C.yellow],
               ].map(([label, value, color], posicao) => (
                 <div key={posicao} style={{ background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-2) var(--arcd-space-2)" }}>
                   <p style={{ fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",fontWeight:600,letterSpacing:.5 }}>{label}</p>

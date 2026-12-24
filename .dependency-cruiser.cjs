@@ -53,7 +53,7 @@ module.exports = {
       ],
     },
     enhancedResolveOptions: {
-      extensions: [".js", ".jsx", ".mjs", ".cjs", ".json"],
+      extensions: [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".json"],
     },
   },
 };
