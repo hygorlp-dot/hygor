@@ -27,3 +27,4 @@
 .pipeline-board__facts dd[data-tone=danger],.pipeline-board__error{color:var(--arcd-danger-text);font-size:var(--arcd-type-caption)}
 .pipeline-board__move{display:flex;gap:var(--arcd-space-1);align-items:center}
 .pipeline-board__move select{flex:1;min-width:0}
+@media(max-width:640px){.pipeline-board__column{width:min(16rem,calc(100vw - 6rem))}.pipeline-board__facts{grid-template-columns:1fr}.pipeline-board__move{flex-wrap:wrap}.pipeline-board__move select{flex-basis:100%}}

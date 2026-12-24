@@ -2691,8 +2691,8 @@ Confira o cliente, o responsável e o período, quando disponíveis.
 2. Abra o grupo ou registro que explica o resultado.
 3. Acompanhe a próxima ação na área responsável.
 4. Confira o resumo de vendas e a meta mensal. Em Distribuição das oportunidades, as barras mostram a proporção de oportunidades ativas por etapa. Abra Como são contados os indicadores comerciais. Vendas no mês usa registros de venda e data de fechamento; Conversão geral divide todas as vendas por todos os leads carregados. Valor provável de venda pondera o orçamento estimado pela probabilidade. Esses valores não são recebimento nem receita reconhecida no DRE. Sem assinatura consulta apenas os contratos anteriores; consulte os contratos atuais na central.
-5. O título e os indicadores dizem o período: Vendas no mês e a meta usam o mês atual escrito por extenso (por exemplo, dezembro de 2026); Funil ativo e Valor provável de venda mostram a situação de hoje; Conversão geral usa todo o histórico. Passe o mouse ou toque em Vendas no mês e Conversão geral para ler o que é receita, conversão e ticket médio.
-6. Em Distribuição das oportunidades, cada fase (Captura, Qualificação, Reunião, Proposta, Contrato e Cliente) lista as etapas do Pipeline que reúne, com a quantidade de cada uma. Abrir Pipeline mostra as mesmas fases no Quadro.
+5. O título e os indicadores dizem o período: Vendas no mês e a meta usam o mês atual escrito por extenso (por exemplo, dezembro de 2026); Funil ativo e Valor provável de venda mostram a situação de hoje; Conversão geral usa todo o histórico. Para ler o que é receita, conversão e ticket médio, use o ícone de informação no canto de Vendas no mês e de Conversão geral: passe o mouse, toque ou chegue nele com a tecla Tab. Tocar no restante do indicador abre a tela correspondente.
+6. Em Distribuição das oportunidades, cada fase (Captura, Qualificação, Reunião, Proposta, Contrato e Cliente) lista as etapas do Pipeline que reúne, com a quantidade de cada uma. O painel conta só oportunidades ativas: Transferido para engenharia, Perdido e Arquivado ficam de fora. Abrir Pipeline mostra as mesmas fases no Quadro.
 
 ### Como conferir se deu certo
 
@@ -2718,8 +2718,8 @@ Confira o cliente, o responsável e o período, quando disponíveis.
 2. Abra o cliente, oportunidade ou atividade desejada.
 3. Atualize a próxima ação e confira o registro.
 4. Confira o resumo de vendas e a meta mensal. Em Distribuição das oportunidades, as barras mostram a proporção de oportunidades ativas por etapa. Abra Como são contados os indicadores comerciais. Vendas no mês usa registros de venda e data de fechamento; Conversão geral divide todas as vendas por todos os leads carregados. Valor provável de venda pondera o orçamento estimado pela probabilidade. Esses valores não são recebimento nem receita reconhecida no DRE. Sem assinatura consulta apenas os contratos anteriores; consulte os contratos atuais na central.
-5. O título e os indicadores dizem o período: Vendas no mês e a meta usam o mês atual escrito por extenso (por exemplo, dezembro de 2026); Funil ativo e Valor provável de venda mostram a situação de hoje; Conversão geral usa todo o histórico. Passe o mouse ou toque em Vendas no mês e Conversão geral para ler o que é receita, conversão e ticket médio.
-6. Em Distribuição das oportunidades, cada fase (Captura, Qualificação, Reunião, Proposta, Contrato e Cliente) lista as etapas do Pipeline que reúne, com a quantidade de cada uma. Abrir Pipeline mostra as mesmas fases no Quadro.
+5. O título e os indicadores dizem o período: Vendas no mês e a meta usam o mês atual escrito por extenso (por exemplo, dezembro de 2026); Funil ativo e Valor provável de venda mostram a situação de hoje; Conversão geral usa todo o histórico. Para ler o que é receita, conversão e ticket médio, use o ícone de informação no canto de Vendas no mês e de Conversão geral: passe o mouse, toque ou chegue nele com a tecla Tab. Tocar no restante do indicador abre a tela correspondente.
+6. Em Distribuição das oportunidades, cada fase (Captura, Qualificação, Reunião, Proposta, Contrato e Cliente) lista as etapas do Pipeline que reúne, com a quantidade de cada uma. O painel conta só oportunidades ativas: Transferido para engenharia, Perdido e Arquivado ficam de fora. Abrir Pipeline mostra as mesmas fases no Quadro.
 
 ### Como conferir se deu certo
 
@@ -2745,9 +2745,9 @@ Confira o cliente, o responsável e o período, quando disponíveis.
 2. Confira disponibilidade, cliente e negociação.
 3. Use a ação disponível e acompanhe o negócio até a etapa contratual.
 4. Em Imóveis avulsos ou Unidades, use Buscar imóveis ou unidades. Para editar um cadastro, preencha as informações e use Salvar. Cancelar ou fechar o formulário descarta as alterações ainda não salvas.
-5. Em Visão geral, a faixa mostra VGV disponível, VGV vendido, Saldo a receber e Conversão; abra Mais indicadores para ver reservas, propostas, ticket médio e comissões. O ícone de informação ao lado de VGV e Conversão explica o termo. O texto acima da faixa diz o período: estoque de hoje e vendas de todo o histórico.
-6. Gráfico sem dado mostra o que fazer e um botão para a área de cadastro. Com uma categoria só, o gráfico vira uma frase. A legenda de Origem dos leads e de Unidades por situação mostra quantidade e percentual.
-7. Corretores e parceiros, Arquivos dos imóveis e Relatórios dos imóveis ficam no menu Cadastros e relatórios, à direita das abas. Relatórios dos imóveis mostra os números por empreendimento; o desempenho por vendedor e origem fica em Gestão comercial › Relatórios. Corretores e parceiros reúne quem vende imóveis; quem indica clientes de obra fica em Propostas e contratos › Parceiros. Agenda e visitas guarda visitas a imóveis; reuniões e tarefas ficam na Agenda comercial.
+5. Em Visão geral, a faixa mostra VGV disponível, VGV vendido, Saldo a receber e Conversão; abra Mais indicadores para ver reservas, propostas, ticket médio e comissões. O ícone de informação ao lado de VGV disponível e Conversão explica o termo: passe o mouse, toque ou use a tecla Tab. O texto acima da faixa diz o período: estoque de hoje e vendas de todo o histórico.
+6. Gráfico sem dado mostra o que fazer e um botão para a área de cadastro. Com uma categoria só, o gráfico vira uma frase. A legenda de Origem dos leads e de Unidades por situação mostra quantidade e percentual. Com mais de oito categorias, as menores ficam juntas em Outras, e a legenda lista quais são.
+7. Corretores e parceiros, Arquivos dos imóveis e Relatórios dos imóveis ficam no menu Cadastros e relatórios, à direita das abas. Relatórios dos imóveis mostra os números por empreendimento; o desempenho por vendedor e origem fica em Gestão comercial › Relatórios. Corretores e parceiros reúne quem vende imóveis; quem indica clientes de obra fica em Propostas e contratos › Parceiros. Agenda e visitas guarda visitas a imóveis; reuniões e tarefas ficam na Agenda comercial. Os botões que abrem essas outras telas só aparecem para quem tem acesso a elas.
 
 ### Como conferir se deu certo
 
@@ -2775,7 +2775,7 @@ Confira o cliente, o responsável e o período, quando disponíveis.
 4. Confira a etapa, o responsável e a próxima ação.
 5. Atualize a oportunidade conforme o avanço real da negociação.
 6. No Quadro por fase e etapa, as etapas seguem da esquerda para a direita, agrupadas nas seis fases do painel do Comercial e, no fim, Encerradas (Perdido). Role o quadro para o lado com o mouse, o dedo ou as setas do teclado depois de clicar nele.
-7. Cada cartão mostra Responsável, Probabilidade, Temperatura, Tempo na etapa e Próxima ação. Para mudar a etapa, escolha a nova etapa na lista do cartão e use Mover; arrastar o cartão para outra coluna continua funcionando. O número ao lado do nome da etapa abre o resumo de quem está nela.
+7. Cada cartão mostra Responsável, Probabilidade, Temperatura, Tempo na etapa e Próxima ação. Para mudar a etapa, escolha a nova etapa na lista do cartão e use Mover; arrastar o cartão para outra coluna continua funcionando. Depois de Mover, o cursor volta para o nome do lead na nova coluna e o leitor de tela anuncia a mudança. Escolher a etapa atual ou soltar o cartão na mesma coluna não grava nada. O número ao lado do nome da etapa abre o resumo de quem está nela.
 
 ### Como conferir se deu certo
 
@@ -2851,7 +2851,7 @@ Confira o cliente, o responsável e o período, quando disponíveis.
 1. Escolha a consulta e o período.
 2. Compare resultados, metas e pendências.
 3. Abra os registros de origem para orientar as próximas ações.
-4. Em Relatórios comerciais, escolha o Período: Todo o histórico, um dos últimos 12 meses ou o ano. Leads contam pela data de cadastro e vendas pela data de fechamento; o período aparece no título de cada tabela. Leads sem data de cadastro só entram em Todo o histórico, e a tela avisa quantos são.
+4. Em Relatórios comerciais, escolha o Período: Todo o histórico, um dos últimos 12 meses ou o ano. Leads contam pela data de cadastro e vendas pela data de fechamento; o período aparece no título de cada tabela. Leads sem data de cadastro só entram em Todo o histórico, e a tela avisa quantos são. A conversão de um mês pode passar de 100% quando o vendedor fecha vendas de leads cadastrados em meses anteriores; a tela avisa quando isso acontece.
 5. As tabelas mostram Por vendedor, Por origem e Funil por fase (as mesmas fases do painel e do Pipeline). No celular, cada linha vira um cartão com todos os valores, sem coluna escondida. Exportar Excel baixa a tabela por vendedor do período escolhido.
 
 ### Como conferir se deu certo
@@ -2937,7 +2937,7 @@ Confira o cliente, o responsável e o período, quando disponíveis.
 4. Abra os detalhes e confira responsável e próxima ação.
 5. Atualize a etapa conforme o que foi confirmado com o cliente.
 6. No Quadro por fase e etapa, as etapas seguem da esquerda para a direita, agrupadas nas seis fases do painel do Comercial e, no fim, Encerradas (Perdido). Role o quadro para o lado com o mouse, o dedo ou as setas do teclado depois de clicar nele.
-7. Cada cartão mostra Responsável, Probabilidade, Temperatura, Tempo na etapa e Próxima ação. Para mudar a etapa, escolha a nova etapa na lista do cartão e use Mover; arrastar o cartão para outra coluna continua funcionando. O número ao lado do nome da etapa abre o resumo de quem está nela.
+7. Cada cartão mostra Responsável, Probabilidade, Temperatura, Tempo na etapa e Próxima ação. Para mudar a etapa, escolha a nova etapa na lista do cartão e use Mover; arrastar o cartão para outra coluna continua funcionando. Depois de Mover, o cursor volta para o nome do lead na nova coluna e o leitor de tela anuncia a mudança. Escolher a etapa atual ou soltar o cartão na mesma coluna não grava nada. O número ao lado do nome da etapa abre o resumo de quem está nela.
 
 ### Como conferir se deu certo
 
@@ -3238,7 +3238,7 @@ Confira o cliente, o responsável e o período, quando disponíveis.
 1. Escolha o relatório e o período.
 2. Ajuste os filtros de responsável, etapa ou origem disponíveis.
 3. Confira os detalhes e use a saída de relatório quando disponível.
-4. Em Relatórios comerciais, escolha o Período: Todo o histórico, um dos últimos 12 meses ou o ano. Leads contam pela data de cadastro e vendas pela data de fechamento; o período aparece no título de cada tabela. Leads sem data de cadastro só entram em Todo o histórico, e a tela avisa quantos são.
+4. Em Relatórios comerciais, escolha o Período: Todo o histórico, um dos últimos 12 meses ou o ano. Leads contam pela data de cadastro e vendas pela data de fechamento; o período aparece no título de cada tabela. Leads sem data de cadastro só entram em Todo o histórico, e a tela avisa quantos são. A conversão de um mês pode passar de 100% quando o vendedor fecha vendas de leads cadastrados em meses anteriores; a tela avisa quando isso acontece.
 5. As tabelas mostram Por vendedor, Por origem e Funil por fase (as mesmas fases do painel e do Pipeline). No celular, cada linha vira um cartão com todos os valores, sem coluna escondida. Exportar Excel baixa a tabela por vendedor do período escolhido.
 
 ### Como conferir se deu certo

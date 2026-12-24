@@ -16,6 +16,9 @@ export const GRUPO_ENCERRADAS = Object.freeze({ id:"encerradas", label:"Encerrad
 
 const rotuloEtapa = new Map(COM_ETAPAS);
 
+/** Etapas que o painel não conta como oportunidade ativa (leadAtivos do painel). */
+export const ETAPAS_FORA_DO_PAINEL = Object.freeze(["transferido", "perdido", "arquivado"]);
+
 /**
  * Agrupa as etapas do Pipeline nas seis fases do painel (COM_JORNADA), na ordem
  * da jornada. Cada fase lista as próprias etapas, com os leads de cada uma.
@@ -80,12 +83,15 @@ export function dataNoPeriodo(data, periodo) {
 /**
  * Relatório comercial do período: leads pela data de cadastro, vendas pela data
  * de fechamento. Leads sem data de cadastro entram só em "Todo o histórico" e
- * são contados em `leadsSemData`, para a tela avisar.
+ * são contados em `leadsSemData`, para a tela avisar. `todosLeads` (inclusive
+ * excluídos) serve só para achar a origem das vendas.
  */
-export function relatorioComercial({ leads = [], vendas = [], usuarios = [], periodo = "tudo" }) {
+export function relatorioComercial({ leads = [], todosLeads = leads, vendas = [], usuarios = [], periodo = "tudo" }) {
   const leadsPeriodo = leads.filter(lead => dataNoPeriodo(lead.createdAt, periodo));
   const vendasPeriodo = vendas.filter(venda => dataNoPeriodo(venda.fechadaEm, periodo));
-  const leadPorId = new Map(leads.map(lead => [lead.id, lead]));
+  // A origem da venda vem do lead vinculado, mesmo que ele tenha sido retirado
+  // da operação (excluído): só a contagem de leads usa a lista visível.
+  const leadPorId = new Map(todosLeads.map(lead => [lead.id, lead]));
   const vendedores = usuarios.map(usuario => {
     const ls = leadsPeriodo.filter(lead => lead.responsavelId === usuario.id);
     const vs = vendasPeriodo.filter(venda => venda.responsavelId === usuario.id);
@@ -126,3 +132,18 @@ export const DEFINICOES = Object.freeze({
   ticket: "Ticket médio: valor das vendas dividido pela quantidade de vendas do período.",
   conversao: "Conversão: quantidade de vendas dividida pela quantidade de leads do mesmo período, em percentual.",
 });
+
+// ---------------------------------------------------------------- gráficos
+/**
+ * Fatias de um gráfico de pizza: maior para menor, com percentual. Acima de
+ * `limite` categorias (uma cor de tema para cada), as menores viram "Outras",
+ * e `inclui` lista os nomes agrupados para a legenda.
+ */
+export function fatiasDoGrafico(linhas = [], limite = 8) {
+  const total = linhas.reduce((soma, linha) => soma + (Number(linha.value) || 0), 0);
+  const ordenadas = [...linhas].sort((a, b) => b.value - a.value);
+  const visiveis = ordenadas.length > limite ? ordenadas.slice(0, limite - 1) : ordenadas;
+  const resto = ordenadas.length > limite ? ordenadas.slice(limite - 1) : [];
+  const fatias = resto.length ? [...visiveis, { name: "Outras", value: resto.reduce((s, l) => s + l.value, 0), inclui: resto.map(l => l.name) }] : visiveis;
+  return fatias.map((fatia, indice) => ({ ...fatia, indice, pct: total ? fatia.value / total * 100 : 0 }));
+}

@@ -50,3 +50,29 @@ it('paginação usa o singular quando há um resultado (CO-7)',()=>{
  expect(UI_TEXT.pagination.range(1,1,1,'oportunidades','oportunidade')).toBe('1–1 de 1 oportunidade');
  expect(UI_TEXT.pagination.range(1,2,2,'oportunidades','oportunidade')).toBe('1–2 de 2 oportunidades');
 });
+
+it('depois de Mover pelo teclado, o foco volta ao cartão na nova etapa e a mudança é anunciada (R4)',async()=>{
+ let leads=[lead];const onMove=vi.fn(async(l,etapa)=>{leads=[{...l,etapa}];return true;});
+ const el=render(<PipelineBoard leads={leads} onOpen={vi.fn()} onMove={onMove}/>);
+ const select=el.querySelector('select[aria-label="Nova etapa de Cliente Exemplo"]');
+ act(()=>{select.value='qualificacao';select.dispatchEvent(new Event('change',{bubbles:true}));});
+ await act(async()=>[...el.querySelectorAll('button')].find(b=>b.textContent==='Mover').click());
+ act(()=>root.render(<PipelineBoard leads={leads} onOpen={vi.fn()} onMove={onMove}/>));
+ const coluna=[...el.querySelectorAll('.pipeline-board__column')].find(c=>c.querySelector('h3').textContent==='Em qualificação');
+ expect(document.activeElement).toBe(coluna.querySelector('.mrc-record-action'));
+ expect(el.querySelector('[role=status]').textContent).toBe('Cliente Exemplo movido para Em qualificação.');
+});
+
+it('soltar na mesma etapa ou com gravação em andamento não chama a gravação (M1)',()=>{
+ const onMove=vi.fn(async()=>true);
+ const drop=(el,etapa)=>{const coluna=[...el.querySelectorAll('.pipeline-board__column')].find(c=>c.querySelector('h3').textContent===etapa);const event=new Event('drop',{bubbles:true});event.dataTransfer={getData:()=>'a'};act(()=>coluna.dispatchEvent(event));};
+ let el=render(<PipelineBoard leads={[lead]} onOpen={vi.fn()} onMove={onMove}/>);
+ drop(el,'Novo lead');
+ expect(onMove).not.toHaveBeenCalled();
+ act(()=>root.render(<PipelineBoard leads={[lead]} onOpen={vi.fn()} onMove={onMove} busy/>));
+ drop(el,'Primeiro contato');
+ expect(onMove).not.toHaveBeenCalled();
+ act(()=>root.render(<PipelineBoard leads={[lead]} onOpen={vi.fn()} onMove={onMove}/>));
+ drop(el,'Primeiro contato');
+ expect(onMove).toHaveBeenCalledWith(lead,'primeiro_contato');
+});

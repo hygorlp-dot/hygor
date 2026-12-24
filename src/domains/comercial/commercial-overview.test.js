@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COM_ETAPAS, COM_JORNADA } from "./legacy-model.js";
-import { dataNoPeriodo, filtrarLeads, gruposDoPipeline, percentualComercial, periodosRelatorio, relatorioComercial, rotuloMes, rotuloPeriodo } from "./commercial-overview.js";
+import { dataNoPeriodo, fatiasDoGrafico, filtrarLeads, gruposDoPipeline, percentualComercial, periodosRelatorio, relatorioComercial, rotuloMes, rotuloPeriodo } from "./commercial-overview.js";
 
 describe("agrupamento das etapas (CO-1)", () => {
   it("cada fase do painel lista suas etapas do Pipeline, na ordem, e conta os leads de cada uma", () => {
@@ -59,5 +59,23 @@ describe("percentual e filtros", () => {
     expect(filtrarLeads(leads, { etapa:"qualificacao" }).map(l => l.id)).toEqual(["b"]);
     expect(filtrarLeads(leads, { responsavelId:"sem" }).map(l => l.id)).toEqual(["b"]);
     expect(filtrarLeads(leads, { temperatura:"morno" }).map(l => l.id)).toEqual(["a"]);
+  });
+});
+
+describe("revisão de 24/12/2026", () => {
+  it("venda de lead excluído mantém a origem do lead (R1), sem contar o lead excluído", () => {
+    const excluido = { id:"x", origem:"Site", etapa:"novo", deletedAt:"2026-12-20", createdAt:"2026-12-01" };
+    const visivel = { id:"y", origem:"Indicação", etapa:"novo", createdAt:"2026-12-01" };
+    const vendas = [{ id:"v", leadId:"x", valor:500, fechadaEm:"2026-12-05" }];
+    const rel = relatorioComercial({ leads:[visivel], todosLeads:[excluido, visivel], vendas, periodo:"tudo" });
+    expect(rel.origens).toEqual([{ origem:"Indicação", leads:1, vendas:0, receita:0 }, { origem:"Site", leads:0, vendas:1, receita:500 }]);
+  });
+  it("pizza com mais categorias que cores agrupa as menores em Outras e lista quais são (R2)", () => {
+    const linhas = Array.from({ length:10 }, (_, i) => ({ name:`O${i + 1}`, value:10 - i }));
+    const fatias = fatiasDoGrafico(linhas, 8);
+    expect(fatias).toHaveLength(8);
+    expect(new Set(fatias.map(f => f.indice)).size).toBe(8);
+    expect(fatias.at(-1)).toMatchObject({ name:"Outras", value:3 + 2 + 1, inclui:["O8", "O9", "O10"] });
+    expect(fatias[0].pct).toBeCloseTo(10 / 55 * 100);
   });
 });

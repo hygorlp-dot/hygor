@@ -19,3 +19,6 @@
 .commercial-report-card>div:first-child{grid-column:1/-1}
 .term-hint{vertical-align:middle;color:var(--arcd-text-secondary)}
 @media(max-width:640px){.commercial-lead-row{grid-template-columns:1fr}.commercial-lead-row__side{align-items:flex-start;text-align:start}}
+.commercial-kpi-item{position:relative}
+.commercial-kpi-hint{position:absolute;inset-block-end:var(--arcd-space-1);inset-inline-end:var(--arcd-space-1)}
+@media(max-width:640px){.commercial-panel-head{flex-wrap:wrap}}

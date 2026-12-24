@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../design-system/primitives/Button.jsx";
 import { RecordAction } from "../../../design-system/primitives/RecordAction.jsx";
 import { SelectControl } from "../../../design-system/primitives/Select.jsx";
@@ -10,9 +10,12 @@ import "./pipeline-board.css";
 
 const TEMPERATURA = { frio:"Frio", morno:"Morno", quente:"Quente" };
 
-function PipelineCard({ lead, owner, onOpen, onMove, busy, now }) {
+function PipelineCard({ lead, owner, onOpen, onMove, busy, now, focusOnMount }) {
   const [target, setTarget] = useState(lead.etapa);
   const [moving, setMoving] = useState(false), [error, setError] = useState(""), inFlight = useRef(false);
+  const nameRef = useRef(null);
+  // Depois de "Mover", o cartão nasce na coluna de destino: o foco volta para ele.
+  useEffect(() => { if (focusOnMount) nameRef.current?.focus(); }, [focusOnMount]);
   const dias = comDias(lead.etapaDesde);
   const atrasada = !!lead.proximaAtividadeEm && Date.parse(lead.proximaAtividadeEm) < now;
   const move = async () => {
@@ -23,7 +26,7 @@ function PipelineCard({ lead, owner, onOpen, onMove, busy, now }) {
   };
   return <li className="pipeline-board__card" draggable onDragStart={event => event.dataTransfer.setData("leadId", lead.id)}>
     <div className="pipeline-board__card-head">
-      <RecordAction onClick={() => onOpen(lead)}>{lead.nome}</RecordAction>
+      <RecordAction ref={nameRef} onClick={() => onOpen(lead)}>{lead.nome}</RecordAction>
       <span className="pipeline-board__value">{fmt(lead.orcamentoEstimado)}</span>
     </div>
     {lead.servico && <p className="pipeline-board__service">{lead.servico}</p>}
@@ -53,10 +56,23 @@ function PipelineCard({ lead, owner, onOpen, onMove, busy, now }) {
  * (teclado e toque) e continua aceitando arrastar e soltar.
  */
 export function PipelineBoard({ leads, users = [], onOpen, onMove, busy = false, onStageSummary, now = Date.now() }) {
+  const [moved, setMoved] = useState(null), [aviso, setAviso] = useState(""), moving = useRef(false);
+  const rotulo = id => COM_ETAPAS.find(([value]) => value === id)?.[1] || id;
+  // Mesma guarda para o botão e para arrastar: nada acontece com gravação em
+  // andamento nem quando a etapa de destino é a atual (não grava histórico à toa).
+  const mover = async (lead, etapa) => {
+    if (busy || moving.current || !lead || etapa === lead.etapa) return false;
+    moving.current = true;
+    try {
+      const ok = await onMove(lead, etapa);
+      if (ok) { setMoved({ id: lead.id, etapa }); setAviso(`${lead.nome} movido para ${rotulo(etapa)}.`); }
+      return ok;
+    } finally { moving.current = false; }
+  };
   const grupos = gruposDoPipeline(leads, { incluirEncerradas:true });
   const owner = id => users.find(user => user.id === id)?.nome;
   const leadById = id => leads.find(lead => lead.id === id);
-  return <div className="pipeline-board" role="region" aria-label="Quadro do Pipeline por fase e etapa" tabIndex={0}>
+  return <><p role="status" className="sr-only">{aviso}</p><div className="pipeline-board" role="region" aria-label="Quadro do Pipeline por fase e etapa" tabIndex={0}>
     {grupos.map(grupo => <section key={grupo.id} className="pipeline-board__group" aria-labelledby={`pipeline-fase-${grupo.id}`}>
       <header className="pipeline-board__group-head">
         <h2 id={`pipeline-fase-${grupo.id}`}>{grupo.label}</h2>
@@ -65,7 +81,7 @@ export function PipelineBoard({ leads, users = [], onOpen, onMove, busy = false,
       <div className="pipeline-board__columns">
         {grupo.etapas.map(etapa => <div key={etapa.id} className="pipeline-board__column" data-empty={!etapa.qtd || undefined}
           onDragOver={event => event.preventDefault()}
-          onDrop={event => { const lead = leadById(event.dataTransfer.getData("leadId")); if (lead) onMove(lead, etapa.id); }}>
+          onDrop={event => { event.preventDefault(); mover(leadById(event.dataTransfer.getData("leadId")), etapa.id); }}>
           <div className="pipeline-board__column-head">
             <h3>{etapa.label}</h3>
             {onStageSummary && etapa.qtd > 0
@@ -74,10 +90,10 @@ export function PipelineBoard({ leads, users = [], onOpen, onMove, busy = false,
           </div>
           {etapa.valor > 0 && <p className="pipeline-board__column-sum">{fmt(etapa.valor)}</p>}
           {etapa.qtd
-            ? <ul>{etapa.leads.map(lead => <PipelineCard key={`${lead.id}:${lead.etapa}`} lead={lead} owner={owner(lead.responsavelId)} onOpen={onOpen} onMove={onMove} busy={busy} now={now}/>)}</ul>
+            ? <ul>{etapa.leads.map(lead => <PipelineCard key={`${lead.id}:${lead.etapa}`} lead={lead} owner={owner(lead.responsavelId)} onOpen={onOpen} onMove={mover} busy={busy} now={now} focusOnMount={moved?.id === lead.id && moved?.etapa === lead.etapa}/>)}</ul>
             : <p className="pipeline-board__empty">Nenhuma oportunidade</p>}
         </div>)}
       </div>
     </section>)}
-  </div>;
+  </div></>;
 }

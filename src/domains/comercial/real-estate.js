@@ -1,4 +1,5 @@
 import { toLocalISODate } from "../ponto/attendance-engine.js";
+import { percentualComercial } from "./commercial-overview.js";
 const REAL_ESTATE_SCHEMA_VERSION=1;
 
 export const DEVELOPMENT_STATUSES=Object.freeze([
@@ -174,7 +175,7 @@ export const realEstateLabel=value=>{
 };
 
 const brl=value=>Number(value||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
-const pct=value=>`${new Intl.NumberFormat("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1}).format(Number(value)||0)}%`;
+const pct=percentualComercial;
 
 /**
  * Indicadores da Visão geral de Venda de imóveis: os que pedem decisão ficam à
