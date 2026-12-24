@@ -1,17 +1,17 @@
 import {test,expect} from '@playwright/test';
 import {data,profile} from '../scripts/fixtures/workflow-priorities-data.mjs';
 
-async function enter(page,tab){
+async function enter(page,tab,extra={}){
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.addInitScript(({tab,user})=>{sessionStorage.setItem(`arcd-section:${user}`,tab);localStorage.setItem('arcd-theme','marcell');},{tab,user:profile.id});
  await page.route('https://**/*',r=>r.abort());
  await page.route('**/api/**',r=>r.fulfill({json:{ok:true,items:[],bases:[],presencas:[],connected:false}}));
- await page.route('**/api/data',r=>r.fulfill({json:{ok:true,usuarios:[profile],precisaSetup:false,usuario:profile,data,current:null,history:[],accessToken:'local-modules',refreshToken:'local-modules'}}));
+ await page.route('**/api/data',r=>r.fulfill({json:{ok:true,usuarios:[profile],precisaSetup:false,usuario:profile,data:{...data,...extra},current:null,history:[],accessToken:'local-modules',refreshToken:'local-modules'}}));
  await page.goto('/');await page.locator('#login-email').fill(profile.email);await page.locator('#login-senha').fill('local-modules');await page.getByRole('button',{name:'Acessar central MARCELL',exact:true}).click();
  await expect(page.locator('.arcd-main')).toBeVisible();return errors;
 }
 test('Projetos: filtros alinhados e abertura do formulário',async({page})=>{
- const errors=await enter(page,'projetos');const filters=page.getByRole('region',{name:'Filtros dos projetos',exact:true});
+ const errors=await enter(page,'projetos',{engineeringProjects:[{id:'p-e2e',name:'Projeto da ponte',status:'ativo',sessions:[],links:[]}]});const filters=page.getByRole('region',{name:'Filtros dos projetos',exact:true});
  await expect(filters.getByRole('combobox')).toHaveCount(4);
  const search=filters.getByLabel('Buscar projetos',{exact:true});await search.fill('ponte');
  await page.getByRole('button',{name:'Ajuda',exact:true}).click();await page.getByRole('button',{name:'Fechar ajuda',exact:true}).click();await expect(search).toHaveValue('ponte');

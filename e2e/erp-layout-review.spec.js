@@ -72,7 +72,9 @@ for(const tab of tabs)test(`${tab.id} · ${tab.label}`,async({page},info)=>{
   }
   if(sharedTableAreas.has(tab.id)){
     const tables=page.locator('.arcd-main table:visible');
-    if(geometry.width>=1100)expect.soft(await tables.count(),`Tabelas de ${tab.id}`).toBeGreaterThan(0);
+    // Conferência sem vistorias mostra uma frase no lugar do ranking vazio de dez colunas.
+    const rankingVazio=tab.id==='conferencia'&&await page.getByText('Ainda não há vistorias no período',{exact:false}).isVisible();
+    if(geometry.width>=1100&&!rankingVazio)expect.soft(await tables.count(),`Tabelas de ${tab.id}`).toBeGreaterThan(0);
     for(const table of await tables.all()){
       await expect.soft(table).toHaveClass(/\barcd-data-table__table\b/);
       const cells=await table.locator(':scope > :is(thead, tbody) > tr > :is(th, td):visible').evaluateAll(elements=>{

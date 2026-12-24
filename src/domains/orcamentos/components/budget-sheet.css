@@ -272,10 +272,17 @@ textarea.budget-cell { display: block; resize: none; overflow: hidden; white-spa
    Indicadores numa faixa só, participação da etapa no total, uma barra de
    ações com uma ação principal e, no celular, cada item vira um cartão. */
 .budget-kpis button.budget-kpi {
+  display: grid;
+  justify-content: stretch;
+  justify-items: start;
+  text-align: start;
+  white-space: normal;
   height: auto;
   border-radius: 0;
 }
 .budget-kpis > .budget-kpi--total { background: var(--arcd-surface-muted); }
+/* Valor em reais nunca quebra no meio ("R$ 1.162,5 / 0"). */
+.budget-kpis .mrc-kpi__value { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
 @media (max-width: 767px) {
   .budget-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .budget-kpis > .budget-kpi:nth-child(even) { border-inline-end: 0; }

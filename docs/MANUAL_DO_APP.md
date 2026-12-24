@@ -143,7 +143,7 @@ Conteúdo gerado de `src/features/help/help-content.js`, a mesma fonte da ajuda 
 - [Retomar trabalho salvo](#guia-fin_recuperacao)
 - [Retomar trabalho salvo](#guia-cmp_recuperacao)
 - [Recuperar salvamento](#guia-home_recuperacao)
-- [Planejamento · Linha de base aprovada e SPI](#guia-plan_baseline)
+- [Planejamento · Linha de base aprovada e índice de prazo (SPI)](#guia-plan_baseline)
 - [Previsões · Indicadores contábeis](#guia-fin_previsoes_accounting)
 - [Previsões · Bases contábeis e conferência](#guia-fin_previsoes_accounting_base)
 - [Relatórios · Identidade do documento](#guia-report_identity)
@@ -236,7 +236,7 @@ Use perfil administrador ou financeiro. Confira orçamento de controle, início 
 8. Abra Conferir atividades, marcos e semanas. Em Memória do prazo por atividade, confira identificação, datas vigentes, avanço, diário e data da medição. Corrija as datas no Planejamento e faça o levantamento no Diário de obra; conclua o relatório com revisão técnica para que a medição seja reaproveitada. Consultar os indicadores não grava nem conclui o diário.
 9. Confira Marcos do planejamento e Confiabilidade semanal do planejamento. Uma data de marco passada exige confirmação da entrega na origem. O percentual de planos concluídos (PPC) usa compromissos elegíveis no prazo, apenas de semanas inteiras encerradas e verificadas; bloqueados e fechamentos pendentes ficam separados.
 10. No cabeçalho Relatório executivo por obra, abra Exportar relatório. Escolha Exportar relatório executivo CSV para baixar as 25 seções do relatório, incluindo SPI, SPI itens, Prazos, Atividades prazo, Marcos prazo, Inadimplência, Compromissos, Variação custo, Funções, Terceirizados, Evolução pessoal e Comparação pessoal, ou Preparar apresentação / PDF para abrir o documento. No documento, use Imprimir / salvar PDF para escolher a impressão ou o PDF no navegador. O painel de opções fecha após a escolha. Exportar relatório fica disponível em qualquer seção quando o recorte é válido; não é preciso voltar ao Resumo do CEO para exportar. Ambos incluem todas as obras do recorte e as pendências com providências, independentemente da seção aberta; Obra do detalhamento executivo altera somente o detalhe na tela.
-11. Em SPI da obra, confira a versão aprovada, o valor planejado (PV), o valor agregado (EV), SPI e SV. Abra Conferir memória do SPI para conferir item, peso orçamentário, diário e data de medição. Para preparar, aprovar ou consultar outra versão, use Linha de base aprovada e SPI no Planejamento. O relatório usa a última aprovação até a referência; a fotografia legada não calcula SPI.
+11. Em SPI da obra, confira a versão aprovada, o valor planejado (PV), o valor agregado (EV), SPI e SV. Abra Conferir memória do SPI para conferir item, peso orçamentário, diário e data de medição. Para preparar, aprovar ou consultar outra versão, use Linha de base aprovada e índice de prazo (SPI) no Planejamento. O relatório usa a última aprovação até a referência; a fotografia legada não calcula SPI.
 
 ### Como conferir se deu certo
 
@@ -268,7 +268,7 @@ Use perfil administrador ou financeiro. Confira orçamento de controle, diários
 8. Abra Conferir atividades, marcos e semanas. Em Memória do prazo por atividade, confira identificação, datas vigentes, avanço, diário e data da medição. Corrija as datas no Planejamento e faça o levantamento no Diário de obra; conclua o relatório com revisão técnica para que a medição seja reaproveitada. Consultar os indicadores não grava nem conclui o diário.
 9. Confira Marcos do planejamento e Confiabilidade semanal do planejamento. Uma data de marco passada exige confirmação da entrega na origem. O percentual de planos concluídos (PPC) usa compromissos elegíveis no prazo, apenas de semanas inteiras encerradas e verificadas; bloqueados e fechamentos pendentes ficam separados.
 10. Use Exportar indicadores da obra para guardar o CSV com período, fontes, fórmulas e pendências. Corrija os registros nas áreas de origem quando necessário.
-11. Em SPI da obra, confira a versão aprovada, o valor planejado (PV), o valor agregado (EV), SPI e SV. Abra Conferir memória do SPI para conferir item, peso orçamentário, diário e data de medição. Para preparar, aprovar ou consultar outra versão, use Linha de base aprovada e SPI no Planejamento. O relatório usa a última aprovação até a referência; a fotografia legada não calcula SPI.
+11. Em SPI da obra, confira a versão aprovada, o valor planejado (PV), o valor agregado (EV), SPI e SV. Abra Conferir memória do SPI para conferir item, peso orçamentário, diário e data de medição. Para preparar, aprovar ou consultar outra versão, use Linha de base aprovada e índice de prazo (SPI) no Planejamento. O relatório usa a última aprovação até a referência; a fotografia legada não calcula SPI.
 
 ### Como conferir se deu certo
 
@@ -705,7 +705,8 @@ Confira o nome da obra no cabeçalho.
 3. Em Avanço por etapa, veja as etapas vinculadas ao planejamento. Use Abrir planejamento para conferir vínculos e atrasos.
 4. Use Próximas ações para abrir a área de uma pendência da obra.
 5. Expanda Previsão executiva da obra, Mudanças e aditivos se precisar dos detalhes. Use as abas Detalhes gerais, Dados do cliente, Financeiro e as demais para consultar cada assunto logo abaixo da faixa.
-6. Em Próximos recebimentos, consulte as medições da obra que ainda têm valor a receber do cliente. Use Abrir Medições a faturar para conferir as cobranças. Em Obra → Medição física, acompanhe o avanço dos serviços. Ao escolher um grupo do menu, sua primeira tela abre imediatamente.
+6. Em Próximos recebimentos, consulte as medições da obra que ainda têm valor a receber do cliente. Use Abrir Medições a faturar para conferir as cobranças. Em Obra → Avanço físico, acompanhe o avanço dos serviços. Ao escolher um grupo do menu, sua primeira tela abre imediatamente.
+7. Em Próximas ações, Completar o cadastro da obra mostra as mesmas pendências da Central de obras e abre a edição. No celular, troque a parte da visão geral em Seção da visão geral.
 
 ### Como conferir se deu certo
 
@@ -771,8 +772,9 @@ Confirme a obra e o orçamento usado no planejamento.
 5. Defina datas e duração no cronograma.
 6. Compare Evolução informada e Valor do avanço informado com Medição aprovada. Consulte o boletim em Avanço físico e confira os vínculos por item, mesmo com 100% por valor. Em Resultado no DRE, consulte o custo do mês, se tiver acesso.
 7. Em Materiais e compras, escolha a etapa e confira necessidade, insumos e estoque livre. Em Pedidos da etapa, veja previsão e recebimento dos pedidos vinculados à solicitação. Use Abrir pedido para conferir as remessas em Compras. Estoque e pedidos por material abrangem a obra inteira.
-8. Para aprovação e versões preservadas, abra Linha de base aprovada e SPI. Prepare uma proposta, confira os itens e calendário e solicite aprovação ao administrador ou à diretoria. A Ajuda passa a mostrar o guia específico enquanto essa área estiver aberta. Fotografias legadas de datas não calculam SPI.
-9. Evolução informada acompanha os percentuais do planejamento. O avanço oficial depende de boletins técnicos aprovados, disponíveis em Medição física. Abra Escala, calendário e colunas quando precisar ajustar a visualização.
+8. Para aprovação e versões preservadas, abra Linha de base aprovada e índice de prazo (SPI). Prepare uma proposta, confira os itens e calendário e solicite aprovação ao administrador ou à diretoria. A Ajuda passa a mostrar o guia específico enquanto essa área estiver aberta. Fotografias legadas de datas não calculam SPI.
+9. Evolução informada acompanha os percentuais do planejamento. O avanço oficial depende de boletins técnicos aprovados, disponíveis em Avanço físico. Abra Escala, calendário e colunas quando precisar ajustar a visualização.
+10. Com o cronograma vazio, use o botão do próprio cronograma para trazer as etapas do orçamento; depois ajuste as datas.
 
 ### Como conferir se deu certo
 
@@ -804,6 +806,7 @@ Confira a obra, o orçamento com insumos vinculados e o cronograma. A aprovaçã
 3. Escolha o Perfil de fornecimento e use Gerar planos dos itens A depois da aprovação.
 4. Consulte Insumos A, Gantt de suprimentos e Detalhe para conferir necessidade, prazo sugerido e compromisso.
 5. Em Configuração, confira os limites das classes A e B e os perfis de prazo de fornecimento.
+6. Se os itens do orçamento não têm composição com materiais, Gerar proposta ABC fica bloqueado e o aviso diz o que detalhar no Orçamento.
 
 ### Como conferir se deu certo
 
@@ -828,6 +831,7 @@ Confira o projeto, a obra e seu responsável.
 1. Localize ou cadastre o projeto, conforme seu acesso.
 2. Abra o projeto para consultar tarefas, documentos e registros disponíveis.
 3. Atualize a atividade ou o acompanhamento e confira o retorno.
+4. Os filtros e a Visualização da carteira (Quadro por etapa ou Lista) aparecem a partir do primeiro projeto.
 
 ### Como conferir se deu certo
 
@@ -863,6 +867,7 @@ O engenheiro deve conferir a obra, a data, o planejamento, o orçamento de contr
 12. Após concluir, use Consultar no histórico para conferir Produção do dia, Unidade registrada, Item do orçamento, Progresso acumulado e horas de cada pessoa. PDF abre a impressão com os mesmos dados. Horas de atividade única identificam o ponto consultado e a data; divisões explícitas aparecem como apropriação registrada. Registros antigos mostram Não informado quando não possuem o dado.
 13. Em Previsões gerenciais, os dados confirmados alimentam automaticamente saldo a executar, produtividade e dimensionamento.
 14. Em Novo serviço, confira Orçamento de controle da obra antes de escolher o item e informar a produção. Se a base estiver ausente, confira a versão aprovada em Obras → Orçamento.
+15. Se só a obra escolhida não tem diário, use Ver diários de todas as obras.
 
 ### Como conferir se deu certo
 
@@ -917,6 +922,7 @@ Confira a obra, o período e os serviços do orçamento. Se aparecer Nenhuma obr
 4. Revise os totais e salve a medição na competência correta.
 5. Use Buscar serviço da medição para localizar um serviço sem alterar os demais. Evolução por valor pondera o valor dos serviços; sem valores vinculados, mostra Sem base de valor. No Planejamento, a média pondera a duração. O avanço oficial depende dos boletins técnicos aprovados; informar percentuais não substitui essa aprovação.
 6. Na lista, confira o intervalo de resultados. Anterior e Próxima mostram até 12 registros por página; a busca considera toda a lista disponível, não só a página atual. Alterar o recorte volta à primeira página. Totais e relatórios continuam usando o conjunto completo.
+7. Sem serviços no Planejamento, Confirmar medição fica bloqueado com o motivo ao lado; use Abrir Planejamento ou Medir terceirizados.
 
 ### Como conferir se deu certo
 
@@ -3348,7 +3354,7 @@ Confirme a obra em Obra dos arquivos e escolha Arquivos e pastas em Área da doc
 ### Como fazer
 
 1. Abra ou crie a pasta e a subpasta de destino.
-2. Use Adicionar documento para enviar um arquivo de até 3 MB ou cadastrar um link; confira título e revisão antes de salvar.
+2. Use Adicionar arquivos para enviar vários arquivos de uma vez ou Adicionar link ou documento para um só arquivo de até 3 MB, com detalhes, ou um link; confira título e revisão antes de salvar.
 3. Selecione o documento e abra Visualizar para consultar o original no MARCELL ou adicionar uma nova revisão.
 4. Como administrador, entre na pasta e use Permissões desta pasta: herde o acesso ou escolha Sem acesso, Leitura ou Leitura e edição para cada pessoa.
 5. Na obra e pasta corretas, arraste um arquivo do computador para a área Documentos da obra. O formulário abre com arquivo, título e pasta preenchidos; confira Identificação da revisão e use Salvar documento. Arrastar não envia nem salva automaticamente. No celular, use Adicionar documento, escolha Enviar arquivo em Tipo de documento e toque em Selecionar arquivo.
@@ -3439,6 +3445,7 @@ Selecione a obra e confira o tipo de licença, os órgãos e o condomínio envol
 4. Use Anexar documento na exigência correta. Abra Protocolo e emissão para consultar ou preencher seus campos. Quando o modelo exigir, abra Verificação e liberação. No computador, as seções aparecem abertas.
 5. Em Arquivos, escolha Dossiê de licenciamento para cadastrar responsável, validade e aplicabilidade, revisar anexos e consultar a documentação faltante.
 6. Prepare o ZIP final quando estiver completo ou um ZIP parcial INCOMPLETO com a relação de pendências; confira o pacote antes de encaminhar ao órgão.
+7. Escolha a situação de cada documento no seletor ao lado do nome. Para vários documentos sem responsável, escolha a pessoa no seletor do topo e use Aplicar a todos.
 
 ### Como conferir se deu certo
 
@@ -3665,7 +3672,7 @@ A proteção depende do armazenamento local e não é backup. Sem armazenamento,
 
 <a id="guia-plan_baseline"></a>
 
-## Planejamento · Linha de base aprovada e SPI
+## Planejamento · Linha de base aprovada e índice de prazo (SPI)
 
 Aprovar uma versão conferível de datas, calendário e orçamento para comparar o planejado com o executado.
 
@@ -3675,12 +3682,12 @@ Confira a obra, um único plano, o orçamento de controle aprovado e bloqueado, 
 
 ### Como fazer
 
-1. No Planejamento, abra Linha de base aprovada e SPI. Confira a proposta atual e a premissa: os valores são distribuídos linearmente pelos dias trabalhados do calendário congelado.
+1. No Planejamento, abra Linha de base aprovada e índice de prazo (SPI). Confira a proposta atual e a premissa: os valores são distribuídos linearmente pelos dias trabalhados do calendário congelado.
 2. Preencha Justificativa da proposta ou revisão com pelo menos 10 caracteres e use Preparar proposta de linha de base. Engenharia e planejamento podem propor; propor ainda não libera o SPI.
 3. Em Versão da linha de base, escolha a proposta. Abra Conferir itens e calendário congelados e confira quantidade, unidade, atividade, datas, peso orçamentário, dias da semana e feriados. Leia a justificativa e o Histórico das linhas de base.
 4. Como administrador ou diretoria, use Aprovar linha de base V seguida do número. Se datas, calendário ou orçamento mudaram desde a proposta, prepare uma nova proposta: a aprovação desatualizada é bloqueada. A aprovação registra autor e data pelo servidor, sem campo para retroagir.
 5. Para revisar, ajuste a origem, registre a justificativa e prepare outra proposta. A nova aprovação passa a valer para consultas a partir do dia de aprovação; versões anteriores continuam íntegras e consultáveis. Uma proposta ligada a versão ultrapassada não pode ser aprovada.
-6. Selecione uma versão aprovada e ajuste Referência do SPI para conferir SPI da versão consultada. No Financeiro, abra Previsões gerenciais → Indicadores da obra ou Relatório para diretoria → Execução; confira SPI da obra e Conferir memória do SPI. A consulta automática usa a última aprovação até a referência.
+6. Selecione uma versão aprovada e ajuste Data de referência do índice de prazo para conferir Índice de prazo (SPI) da versão consultada. No Financeiro, abra Previsões gerenciais → Indicadores da obra ou Relatório para diretoria → Execução; confira SPI da obra e Conferir memória do SPI. A consulta automática usa a última aprovação até a referência.
 
 ### Como conferir se deu certo
 

@@ -47,9 +47,9 @@ export const preRequisitosOk = (check, pre) => {
 
 
 export const CONTRACT_LABELS = {
-  fixed_labor:       "Somente MO",
-  admin_only:        "Só Administração",
-  fixed_labor_admin: "MO + Admin %",
+  fixed_labor:       "Só mão de obra",
+  admin_only:        "Só administração",
+  fixed_labor_admin: "Mão de obra + administração",
 };
 
 
