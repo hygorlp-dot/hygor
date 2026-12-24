@@ -352,7 +352,7 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         // (só checa ausência de erro) não pegava isso - só um conteúdo real
         // esperado pega. Corrigido trocando `view` por `commercialView` nos
         // ramos de renderização.
-        await expect(page.getByRole("heading",{name:"Propostas"})).toBeVisible();
+        await expect(page.getByRole("heading",{name:"Propostas",exact:true})).toBeVisible();
         // Sub-navegação adicionada em 18/08/2026: antes deste ponto,
         // "Contratos"/"Clientes"/"Parceiros" só eram alcançáveis por atalho
         // indireto do dashboard - agora têm pill própria dentro do destino

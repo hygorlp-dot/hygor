@@ -58,7 +58,7 @@ function RevisionSummary({row,data}){
 }
 
 
-export default function ContractWorkspace({data,currentUser,dispatchCommand,showToast,pageId='com_contratos',legacyContracts=[],onLegacyOpen,onFiles,leadContext=null,onClearLead,onReturnLead}){
+export default function ContractWorkspace({data,currentUser,dispatchCommand,showToast,pageId='com_contratos',legacyContracts=[],onLegacyOpen,onFiles,leadContext=null,onClearLead,onReturnLead,section=false}){
   const {isMobile}=useBreakpoint();
   const [area,setArea]=useState('records'),[selected,setSelected]=useState(null),[filters,setFilters]=useState({search:'',status:'',work:'',owner:'',from:'',to:''}),[companyOpen,setCompanyOpen]=useState(false);
   useHelpTopic(pageId,area==='models'?'com_contratos_modelos':'com_contratos');
@@ -91,7 +91,7 @@ export default function ContractWorkspace({data,currentUser,dispatchCommand,show
     <Select label="Obra" value={filters.work} onChange={e=>filter('work',e.target.value)} options={[{value:'',label:'Todas'},...(data.obras||[]).map(w=>({value:w.id,label:w.name}))]}/>
   </FilterBar>;
   return <div className="contract-record-workspace">
-    <PageHeader title="Contratos" description={leadContext?undefined:'Cadastro, conferência e acompanhamento por cliente e obra.'} primaryAction={area==='records'?<Button onClick={openNewContract}>{leadContext?'Novo contrato na central':'Novo contrato'}</Button>:undefined}/>
+    <PageHeader section={section} title="Contratos" description={leadContext?undefined:'Cadastro, conferência e acompanhamento por cliente e obra.'} primaryAction={area==='records'?<Button onClick={openNewContract}>{leadContext?'Novo contrato na central':'Novo contrato'}</Button>:undefined}/>
     {area==='records'&&<ScopeNote title="Obra na lista">{workNames.get(filters.work)||'Todas as obras disponíveis'}</ScopeNote>}
     {onReturnLead&&<Button variant="secondary" onClick={onReturnLead}>Voltar à ficha do lead</Button>}
     {leadContext&&<ScopeNote title="Contratos do lead">{leadContext.nome}. <Button variant="ghost" onClick={onClearLead}>Consultar toda a central</Button></ScopeNote>}

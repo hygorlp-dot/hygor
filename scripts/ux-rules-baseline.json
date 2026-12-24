@@ -55,8 +55,7 @@
   "percentual-com-ponto": {
     "src/components/charts/CubChart.jsx": 3,
     "src/components/charts/DreMargemChart.jsx": 2,
-    "src/domains/comercial/RealEstateCommercial.jsx": 1,
-    "src/domains/comercial/components/ComercialView.jsx": 4,
+    "src/domains/comercial/components/ComercialView.jsx": 3,
     "src/domains/comercial/legacy-model.js": 1,
     "src/domains/compras/calculations.js": 1,
     "src/domains/compras/components/ComprasView.jsx": 9,
@@ -104,7 +103,6 @@
     "src/domains/arquivos/FolderAccessForm.jsx": 1,
     "src/domains/arquivos/PdfReader.jsx": 2,
     "src/domains/arquivos/RevisionPane.jsx": 2,
-    "src/domains/comercial/components/ComercialView.jsx": 30,
     "src/domains/comercial/contracts/ContractWorkspace.jsx": 1,
     "src/domains/compras/LegacySupport.jsx": 2,
     "src/domains/compras/components/CompletedPurchaseDialog.jsx": 2,
