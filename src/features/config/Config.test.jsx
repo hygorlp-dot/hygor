@@ -96,3 +96,32 @@ it('usuários e IA não são duplicados: viram atalhos para a tela dona, e não 
   await act(async()=>button('Integração de IA').click());
   expect(navigate).toHaveBeenCalledWith('ia_config',{});
 });
+
+it('alíquota com muitas casas não perde precisão ao exibir nem ao salvar sem editar',async()=>{
+  expect(formatAliquotaInput(0.123456)).toBe('0,123456');
+  const data=base({companyName:'MRC',aliquotaISS:2.0123456789,aliquotaPIS:0.123456});
+  const dispatchCommand=vi.fn(async()=>({ok:true}));
+  await render(data,{dispatchCommand});
+  await open('Tributação');
+  expect(input('PIS (%)').value).toBe('0,123456');
+  expect(input('ISS (%)').value).toBe('2,0123456789');
+  await act(async()=>type(input('COFINS (%)'),'3'));
+  await act(async()=>button('Salvar alíquotas').click());
+  const config=dispatchCommand.mock.calls[0][0](data).payload.config;
+  expect(config.aliquotaPIS).toBe(0.123456);
+  expect(config.aliquotaISS).toBe(2.0123456789);
+  expect(config.aliquotaCOFINS).toBe(3);
+});
+
+it('salvar Dados da empresa não descarta alíquotas digitadas e ainda não salvas',async()=>{
+  const data=base({companyName:'MRC',aliquotaPIS:0.65,version:1});
+  const dispatchCommand=vi.fn(async()=>({ok:true,data:{config:{...data.config,companyName:'MRC Nova',version:2}}}));
+  await render(data,{dispatchCommand});
+  await open('Tributação');
+  await act(async()=>type(input('PIS (%)'),'1,2'));
+  await open('Dados da empresa');
+  await act(async()=>button('Salvar dados da empresa').click());
+  expect(dispatchCommand.mock.calls[0][0](data).payload.config.aliquotaPIS).toBe(0.65);
+  await open('Tributação');
+  expect(input('PIS (%)').value).toBe('1,2');
+});

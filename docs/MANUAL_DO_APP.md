@@ -1373,7 +1373,7 @@ Escolha Pessoal de obra, Administrativo ou Todos; depois confira a obra e o per�
 1. Confira a data. O nome abre a ficha conforme seu acesso.
 2. Marque Presente, Meio dia ou Falta. Mais opções reúne outras situações, jornada e observações. Para atestado, abra Mais opções e escolha Atestado. Confira funcionário e data, use Selecionar imagem do atestado e depois Confirmar e anexar. Se a imagem ainda não estiver disponível, use Registrar AT e anexar depois. Para completar um atestado já marcado, abra Anexar atestado.
 3. Transferir e Desligar ficam no cartão quando permitidos. Confira e confirme; Cancelar não grava.
-4. Em dia já finalizado, o pedido de liberação mostra para qual e-mail vai: o E-mail aprovador de Ajustes ou, sem ele, o do administrador cadastrado. Sem nenhum dos dois, Enviar solicitação fica indisponível e o administrador usa Abrir Ajustes para configurar.
+4. Em dia já finalizado, use Solicitar permissão, escreva o motivo e use Enviar solicitação. O pedido sempre fica registrado e o administrador o vê em Ajustes, Liberações do ponto. Quando o e-mail aprovador está disponível para o seu perfil, a tela mostra o endereço e também prepara um e-mail; sem ele, aparece Sem envio de e-mail e só o registro é feito.
 5. Na lista, confira o intervalo de resultados. Anterior e Próxima mostram até 12 registros por página; a busca considera toda a lista disponível, não só a página atual. Alterar o recorte volta à primeira página. Totais e relatórios continuam usando o conjunto completo.
 6. No celular, abra Obras com ponto pendente para escolher uma obra que precisa de conferência. Pesquisar no ponto consulta todo o recorte em páginas de até seis pessoas. Abra Ações em lote para ler o alcance e usar Todos presentes ou Todos com falta.
 
@@ -2635,7 +2635,7 @@ Os dados aparecem nos documentos e avisos da empresa.
 
 ### O que merece atenção
 
-Sem E-mail aprovador, os pedidos de liberação vão para o administrador ativo com e-mail cadastrado; sem nenhum dos dois, o Ponto pede para configurar antes de enviar.
+Os pedidos de liberação sempre ficam registrados em Liberações do ponto. O E-mail aprovador só acrescenta um aviso por e-mail, preparado quando quem pede tem acesso a esse endereço; sem ele, vale o e-mail do administrador ativo cadastrado, e sem nenhum dos dois nenhum e-mail é preparado.
 
 <a id="guia-config_tributacao"></a>
 

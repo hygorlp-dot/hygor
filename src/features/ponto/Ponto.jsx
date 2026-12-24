@@ -171,10 +171,6 @@ export function UnlockRequestModal({ data, dispatchAttendanceCommand, showToast,
   const canOpenSettings = Boolean(onTab) && podeAcessarAba(currentUser, "config");
 
   const sendRequest = async () => {
-    if (!approverEmail) {
-      showToast("Configure o e-mail aprovador antes de enviar a solicitação.", "error");
-      return;
-    }
     if (!reason.trim()) {
       showToast("Informe o motivo da solicitação.", "error");
       return;
@@ -188,6 +184,12 @@ export function UnlockRequestModal({ data, dispatchAttendanceCommand, showToast,
     });
     if(!result?.ok){showToast(result?.reason||"A solicitação não foi registrada.","error");return;}
 
+    // O pedido fica registrado no servidor mesmo sem e-mail; o e-mail é só um aviso extra.
+    if (!approverEmail) {
+      showToast("Solicitação registrada. O administrador verá o pedido em Ajustes › Liberações do ponto.");
+      onClose();
+      return;
+    }
     window.location.href = buildPermissionEmail({
       to: approverEmail,
       obraName,
@@ -212,18 +214,16 @@ export function UnlockRequestModal({ data, dispatchAttendanceCommand, showToast,
             A solicitação será enviada para {approverEmail}{approverSource === "admin" ? " (administrador cadastrado, porque o e-mail aprovador não foi configurado)" : ""}.
           </p>}
         </div>
-        {!approverEmail && <div role="alert" className="flex flex-col items-start gap-2">
-          <ScopeNote title="Sem e-mail aprovador">
-            Nenhum e-mail aprovador nem administrador com e-mail está cadastrado. A solicitação não pode ser enviada até que alguém configure o e-mail aprovador em Ajustes › Dados da empresa.
+        {!approverEmail && <div role="status" className="flex flex-col items-start gap-2">
+          <ScopeNote title="Sem envio de e-mail">
+            o pedido fica registrado no sistema e o administrador verá o pedido em Ajustes › Liberações do ponto. Nenhum e-mail será preparado.
           </ScopeNote>
-          {canOpenSettings
-            ? <Btn v="secondary" onClick={() => { onClose(); onTab("config"); }}><Ic n="sliders" /> Abrir Ajustes</Btn>
-            : <ScopeNote title="O que fazer">peça ao administrador da empresa para configurar esse e-mail.</ScopeNote>}
+          {canOpenSettings && <Btn v="secondary" onClick={() => { onClose(); onTab("config"); }}><Ic n="sliders" /> Configurar e-mail aprovador</Btn>}
         </div>}
         <Inp label="Motivo da alteração *" value={reason} onChange={setReason} multiline placeholder="Ex.: ponto lançado errado, funcionário em obra diferente, ajuste solicitado pelo responsável..." />
         <div style={{ display: "flex", gap: "var(--arcd-space-2)" }}>
           <Btn v="secondary" onClick={onClose} full>Cancelar</Btn>
-          <Btn v="primary" onClick={sendRequest} full disabled={!approverEmail}><Ic n="mail" /> Enviar solicitação</Btn>
+          <Btn v="primary" onClick={sendRequest} full><Ic n="mail" /> Enviar solicitação</Btn>
         </div>
       </div>
     </Modal>

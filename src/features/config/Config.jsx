@@ -31,17 +31,22 @@ export function Config({ data, showToast, currentUser, dispatchAttendanceCommand
   const { navigate } = useWorkflow();
   const [form, setForm] = useState(data.config);
   const [aliquotas, setAliquotas] = useState(() => aliquotasDoFormulario(data.config));
+  // Só o que foi digitado é convertido e enviado; o valor salvo não é regravado à toa.
+  const [aliquotasEditadas, setAliquotasEditadas] = useState(() => new Set());
   const [secao, setSecao] = useWorkspaceState("config", "secao", "preferencias");
   const [holidayYear, setHolidayYear] = useState(new Date().getFullYear());
   useHelpTopic("config", `config_${secao}`, 5);
   const setField = key => value => setForm(f => ({ ...f, [key]: value }));
-  const setAliquota = key => value => setAliquotas(a => ({ ...a, [key]: value }));
+  const setAliquota = key => value => {
+    setAliquotas(a => ({ ...a, [key]: value }));
+    setAliquotasEditadas(edited => new Set(edited).add(key));
+  };
   const holidays = getPayrollHolidays(data, holidayYear);
-  const aliquotaNumbers = Object.fromEntries(ALIQUOTA_FIELDS.map(field => [field, parseAliquotaInput(aliquotas[field])]));
+  const aliquotaNumbers = Object.fromEntries(ALIQUOTA_FIELDS.map(field => [field, aliquotasEditadas.has(field) ? parseAliquotaInput(aliquotas[field]) : Number(form[field] || 0)]));
   const aliquotaErrors = Object.fromEntries(ALIQUOTA_FIELDS.map(field => [field, Number.isFinite(aliquotaNumbers[field]) ? "" : "Use só números, com vírgula para decimais. Ex.: 0,65"]));
   const somaAliquotas = (...fields) => fields.reduce((total, field) => total + (Number.isFinite(aliquotaNumbers[field]) ? aliquotaNumbers[field] : 0), 0);
 
-  const saveConfig = async (fields, successMessage) => {
+  const saveConfig = async (fields, successMessage, { resetAliquotas = false } = {}) => {
     const result=await dispatchCommand(atual=>({
       type:OPERATIONAL_COMMAND.COMPANY_CONFIG_SAVED,
       idempotencyKey:`configuracao-empresa-${uid()}`,
@@ -52,7 +57,14 @@ export function Config({ data, showToast, currentUser, dispatchAttendanceCommand
       showToast(result?.reason||"As configurações não foram confirmadas pelo servidor.","error");
       return;
     }
-    if(result.data?.config){setForm(result.data.config);setAliquotas(aliquotasDoFormulario(result.data.config));}
+    if(result.data?.config){
+      setForm(result.data.config);
+      // Salvar outra seção não descarta alíquotas digitadas e ainda não salvas.
+      if(resetAliquotas){setAliquotas(aliquotasDoFormulario(result.data.config));setAliquotasEditadas(new Set());}
+    }else{
+      setForm(f=>({...f,...fields}));
+      if(resetAliquotas)setAliquotasEditadas(new Set());
+    }
     showToast(successMessage);
   };
   const saveCompany = () => saveConfig({}, "Dados da empresa salvos.");
@@ -61,7 +73,8 @@ export function Config({ data, showToast, currentUser, dispatchAttendanceCommand
       showToast("Confira as alíquotas destacadas antes de salvar.", "error");
       return;
     }
-    saveConfig(aliquotaNumbers, "Alíquotas salvas.");
+    const changed = Object.fromEntries([...aliquotasEditadas].map(field => [field, aliquotaNumbers[field]]));
+    saveConfig(changed, "Alíquotas salvas.", { resetAliquotas: true });
   };
 
   const approveRequest = async id => {
@@ -136,7 +149,7 @@ export function Config({ data, showToast, currentUser, dispatchAttendanceCommand
           <Inp label="E-mail RH" type="email" value={form.hrEmail} onChange={setField("hrEmail")} />
           <Inp label="WhatsApp RH" inputMode="tel" value={form.hrPhone} onChange={setField("hrPhone")} description="Só números, com DDI 55 e DDD. Ex.: 5581999990000" />
           <Inp label="WhatsApp de Compras" inputMode="tel" value={form.whatsappCompras} onChange={setField("whatsappCompras")} description="Só números, com DDI e DDD." />
-          <Inp label="E-mail aprovador" type="email" value={form.approverEmail} onChange={setField("approverEmail")} description="Recebe os pedidos de liberação do ponto. Vazio: vai para o administrador cadastrado." />
+          <Inp label="E-mail aprovador" type="email" value={form.approverEmail} onChange={setField("approverEmail")} description="Recebe um e-mail com o pedido de liberação do ponto quando o perfil de quem pede tem acesso a este endereço. Os pedidos sempre ficam em Liberações do ponto." />
         </div>
         <div style={{ marginTop: "var(--arcd-space-3)" }}><Btn v="primary" onClick={saveCompany}><Ic n="check" /> Salvar dados da empresa</Btn></div>
       </FormSection>}

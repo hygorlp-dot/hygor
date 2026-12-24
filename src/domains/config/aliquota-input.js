@@ -5,7 +5,7 @@
 export function formatAliquotaInput(value) {
   const number = Number(value);
   if (value === "" || value == null || !Number.isFinite(number) || number === 0) return "";
-  return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4, useGrouping: false }).format(number);
+  return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 10, useGrouping: false }).format(number);
 }
 
 /**

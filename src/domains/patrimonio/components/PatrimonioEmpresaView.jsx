@@ -195,7 +195,9 @@ export default function PatrimonioEmpresaView({data,showToast,dispatchCommand}){
     <section className="patrimonio-lista" aria-label="Bens patrimoniais">
       <p className="patrimonio-lista__nota">O bem pertence à empresa. Uma obra pode aparecer apenas como localização temporária.</p>
       {!filtered.length?(assets.length
-        ?<EmptyState headingLevel={3} title="Nenhum bem com estes filtros" description="Mude a busca ou a situação para ver os demais bens." action={<Btn v="secondary" onClick={()=>{setSearch("");setStatus("ativos");}}>Limpar filtros</Btn>}/>
+        ?(search.trim()||status!=="ativos"
+          ?<EmptyState headingLevel={3} title="Nenhum bem com estes filtros" description="Mude a busca ou a situação para ver os demais bens." action={<Btn v="secondary" onClick={()=>{setSearch("");setStatus("ativos");}}>Limpar filtros</Btn>}/>
+          :<EmptyState headingLevel={3} title="Nenhum bem ativo" description={`${contar(assets.length,"bem cadastrado","bens cadastrados")}, nenhum ativo: os bens baixados aparecem em Situação › Todos.`} action={<Btn v="secondary" onClick={()=>setStatus("todos")}>Ver todos os bens</Btn>}/>)
         :<EmptyState headingLevel={3} title="Nenhum bem cadastrado" description="Cadastre um bem por vez ou importe os itens de uma nota fiscal." action={<div className="flex flex-wrap gap-2 justify-center"><Btn v="secondary" onClick={()=>setEditor(vazio())}><Ic n="plus"/> Novo bem</Btn><Btn v="secondary" onClick={()=>setImporting(true)}><Ic n="receipt"/> Importar NF</Btn></div>}/>):<>
         {!isMobile&&<div className="patrimonio-lista__cabecalho" aria-hidden="true"><span>Bem</span><span>Situação</span><span>Local e nota fiscal</span><span className="patrimonio-lista__num">Valor de aquisição</span><span/></div>}
         {isMobile&&<RecordListPagination pagination={assetPage} label="bens patrimoniais"/>}
