@@ -96,6 +96,7 @@ export default defineConfig({
     mobileProject("mobile-430x932", 430, 932),
     mobileProject("tablet-768x1024", 768, 1024),
     mobileProject("mobile-landscape-844x390", 844, 390),
+    { name:"css-layers", testMatch:/css-layers\.spec\.js/, use:{browserName:"chromium",viewport:{width:1440,height:900}} },
     {
       name: "desktop-module-smoke",
       testMatch: /modules-smoke\.spec\.js/,
