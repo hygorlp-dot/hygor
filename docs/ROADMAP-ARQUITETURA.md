@@ -393,3 +393,5 @@ O `npm run architecture:check` passou a barrar direções novas de dependência 
 O job `rep-p-arp-postgres` passou a rodar a jornada do navegador até o banco, o histórico fiscal, a ponte de custos de locação e o ciclo do RH. O [conferidor](../scripts/check-pg-tests-ran.mjs) procura todos os arquivos de teste com PostgreSQL do repositório e falha se algum não rodar ou tiver caso pulado.
 
 A nota não foi recalculada. A ampliação da checagem estrita ficou para outra rodada: só 3 dos 164 módulos restantes do servidor passam sem anotação de tipos.
+
+Uma consulta de leitura em produção, em 24/12/2026, encontrou exatamente um evento de auditoria para cada recibo de gravação, nas duas empresas, e nenhuma gravação por seções sem recibo desde 16/12. Isso cobre a conferência de recibos pedida em Integridade. A leitura de uma capa autorizada em produção continua sem comprovação.
