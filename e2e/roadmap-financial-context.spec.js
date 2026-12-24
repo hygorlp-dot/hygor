@@ -56,7 +56,7 @@ for(const width of [390,1440])test.describe(`${width}px`,()=>{
  });
  test('indicadores distinguem caixa de competência e levam o mês correto ao demonstrativo',async({page})=>{
   const app=await enter(page,'home');await expect(page.getByRole('heading',{name:'Dashboard',exact:true})).toBeVisible();
-  await stamp(page).selectOption('b');await expect(page.getByRole('note').filter({hasText:'Escopo dos indicadores'})).toContainText('não filtra este painel');
+  await stamp(page).selectOption('b');await expect(page.getByRole('note').filter({hasText:'O que este mês muda'})).toContainText('não filtra este painel');
   const cards=page.locator('#dashboard-indicators');const initial=await cards.locator('.dashboard-kpi__value').allTextContents();
   await stamp(page).selectOption('a');await expect(cards.locator('.dashboard-kpi__value')).toHaveText(initial);
   await expect(cards).toContainText('Entradas de caixa');await expect(cards).toContainText('Custos reconhecidos');await expect(cards).toContainText('Movimento líquido de caixa');

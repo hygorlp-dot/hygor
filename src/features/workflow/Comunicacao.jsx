@@ -7,7 +7,6 @@ import { FormSection } from "../../design-system/patterns/FormSection.jsx";
 import { Button } from "../../design-system/primitives/Button.jsx";
 import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
 import { getObraAttendanceSummary } from "../../domains/ponto/attendance-engine.js";
-import { useBreakpoint } from "../../hooks/useBreakpoint.js";
 import { fmtDateFull, today } from "../../legacy/format.js";
 import { C } from "../../legacy/palette.js";
 import { Btn, Ic, Inp, Modal, PageHero, TabRow } from "../../legacy/ui.jsx";
@@ -23,7 +22,7 @@ const ehAdminDe = user => user?.role === "admin";
 
 /** @param {import("./communication-contract").CommunicationProps} props */
 export function Comunicacao({ data, currentUser, showToast }) {
-  useBreakpoint();
+
   const {navigate}=/** @type {{navigate: null | ((tabId: string, scope: object, options?: object) => void)}} */ (useWorkflow());
   const [aba, setAba] = useState("notificacoes");
   const podeCadastrarUsuario = ehAdminDe(currentUser) && podeAcessarAba(currentUser, "admin_central");

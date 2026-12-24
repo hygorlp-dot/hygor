@@ -11,7 +11,7 @@ import { useBreakpoint } from "../../hooks/useBreakpoint";
 import { DesktopTVWork } from "../../domains/dashboard/components/DesktopTVWork.jsx";
 import { openConferenceFindings } from "../../domains/qualidade/conference-workflow.js";
 import { desvioTarefaAuto } from "../../domains/planejamento/legacy-engine.js";
-import { dashboardActiveWorks, SITUACOES } from "../../domains/dashboard/gestao-a-vista.js";
+import { dashboardActiveWorks, emOperacao, SITUACOES } from "../../domains/dashboard/gestao-a-vista.js";
 import { usePendenciasPainel, usePlacarObras } from "../dashboard/painel-dados.js";
 
 const EquipeObrasTV = lazy(() => import("../../domains/ponto-eletronico/components/EquipeObrasTV.jsx"));
@@ -82,6 +82,7 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
   const progressoGeral=linhasPlanejadas.length?Math.round(linhasPlanejadas.reduce((s,o)=>s+o.progresso,0)/linhasPlanejadas.length):0;
   const planejadoGeral=linhasPlanejadas.length?Math.round(linhasPlanejadas.reduce((s,o)=>s+o.planejado,0)/linhasPlanejadas.length):0;
   const contagem=placar.resumo?.contagem;
+  const emOperacaoTotal=linhas.filter(l=>emOperacao(l.obra)).length,pausadasTotal=linhas.length-emOperacaoTotal;
   const obrasAtencao=contagem?contagem.atencao+contagem.critico:linhas.filter(o=>o.severidade>=2).length;
   const obrasCriticas=contagem?contagem.critico:linhas.filter(o=>o.severidade===3).length;
 
@@ -95,7 +96,7 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
   const alternarTelaCheia=async()=>{if(document.fullscreenElement)await document.exitFullscreen?.();else await raizRef.current?.requestFullscreen?.();};
 
   const resumo=[
-    {rotulo:"Obras em operação",valor:linhas.length,detalhe:"carteira ativa"},
+    {rotulo:"Obras em operação",valor:emOperacaoTotal,detalhe:pausadasTotal?`carteira ativa · ${contar(pausadasTotal,"pausada fora da conta","pausadas fora da conta")}`:"carteira ativa"},
     {rotulo:"Planejado × executado",valor:linhasPlanejadas.length?`${planejadoGeral}% · ${progressoGeral}%`:"—",detalhe:linhasPlanejadas.length?`${progressoGeral-planejadoGeral>=0?"+":"-"}${contar(Math.abs(progressoGeral-planejadoGeral),"ponto","pontos")} do previsto`:"sem cronograma",tom:linhasPlanejadas.length>0&&progressoGeral<planejadoGeral?"warning":undefined},
     {rotulo:"Pendências de hoje",valor:pendenciasPainel.total,detalhe:pendenciasPainel.total?contar(pendenciasPainel.criticas,"crítica","críticas"):"nada pendente no seu acesso",tom:pendenciasPainel.criticas?"critical":undefined},
     {rotulo:"Obras em atenção",valor:obrasAtencao,detalhe:obrasCriticas?contar(obrasCriticas,"crítica","críticas"):"critério do Placar das obras",tom:obrasCriticas?"critical":obrasAtencao?"warning":undefined},

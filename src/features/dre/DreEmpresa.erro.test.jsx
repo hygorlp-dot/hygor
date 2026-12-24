@@ -32,7 +32,9 @@ it('o erro do DRE mensal explica a causa, leva à Conciliação e mostra a últi
   expect(erro).not.toBeNull();
   const texto=erro.textContent;
   expect(texto).toMatch(/Não foi possível montar o DRE de/);
-  expect(texto).toContain('Confira a Conciliação');
+  // Erro do servidor não sugere causa de lançamento (V-08).
+  expect(texto).toContain('O servidor respondeu com erro');
+  expect(texto).not.toContain('Conciliação está em dia');
   expect(texto).not.toContain('razão');
   expect(texto).toMatch(/Última leitura deste mês com sucesso: hoje às \d{2}:\d{2}\./);
   const acao=texto=>[...erro.querySelectorAll('button')].find(b=>b.textContent.trim()===texto);
@@ -47,4 +49,13 @@ it('sem resposta do servidor, o aviso pede para conferir a internet e não inven
   const erro=container.querySelector('[role="alert"][data-state="error"]');
   expect(erro.textContent).toContain('O servidor não respondeu');
   expect(erro.textContent).toContain('Nenhuma leitura deste mês deu certo nesta sessão.');
+});
+
+it('resposta válida sem demonstrativo aponta lançamentos e Conciliação como o que conferir',async()=>{
+  api.consultarDreEmpresaCanonico.mockResolvedValueOnce({status:200,source:'sincronizacao_pendente'});
+  await render(vi.fn());
+  const erro=container.querySelector('[role="alert"][data-state="error"]');
+  expect(erro.textContent).toContain('não há demonstrativo para este mês');
+  expect(erro.textContent).toContain('Conciliação está em dia');
+  expect(erro.textContent).not.toContain('respondeu com erro');
 });

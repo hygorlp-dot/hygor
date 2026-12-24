@@ -32,7 +32,6 @@ import {WorkContextStamp} from './features/workflow/WorkContextStamp.jsx';
 import {ScopeNote} from './design-system/patterns/ScopeNote.jsx';
 import {DashboardFinancialReading} from './domains/dashboard/components/DashboardFinancialReading.jsx';
 import {DashboardDailyOperation} from './domains/dashboard/components/DashboardDailyOperation.jsx';
-import {DashboardPriorities} from './domains/dashboard/components/DashboardPriorities.jsx';
 import {Comunicacao} from './features/workflow/Comunicacao.jsx';
 import {useRecordPage} from './design-system/data/useRecordPage.js';
 import {RecordListPagination} from './design-system/data/RecordListPagination.jsx';

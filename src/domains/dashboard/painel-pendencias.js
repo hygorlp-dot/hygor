@@ -43,20 +43,34 @@ export function alertasComplementares(data, { abas, hoje, alertasBase = [] }) {
 }
 
 /**
- * Lista única de pendências: a fila do operador e, depois, os alertas sobre telas que a
- * fila não cobre. Um alerta que aponta para uma tela já presente na fila é a mesma
- * pendência vista de outro ângulo e não entra de novo.
+ * Lista única de pendências: a fila do operador e, depois, os alertas que ela não cobre.
+ * Um alerta é a mesma pendência de uma linha da fila quando aponta para a mesma tela e
+ * para a mesma obra (ou quando um dos dois não é de obra específica). Nesse caso ele não
+ * entra de novo, mas a linha da fila fica com a maior gravidade dos dois. Alerta de outra
+ * obra continua na lista (V-07).
  * @param {import("./operator-priorities.js").OperatorPriority[]} fila
  * @param {{sev: number, texto: string, tab: string, obraId?: string}[]} alertas
  */
 export function consolidarPendencias(fila, alertas = []) {
-  const cobertas = new Set(fila.map(item => grupo(item.tab)));
-  const extras = alertas.filter(a => !cobertas.has(grupo(a.tab))).map((a, indice) => ({
+  const linhas = fila.map(item => ({ ...item }));
+  const cobre = (item, alerta) => {
+    if (grupo(item.tab) !== grupo(alerta.tab)) return false;
+    const obrasDaLinha = (item.obraIds || []).map(String).concat(item.obraId ? [String(item.obraId)] : []);
+    return !alerta.obraId || !obrasDaLinha.length || obrasDaLinha.includes(String(alerta.obraId));
+  };
+  const naoCobertos = alertas.filter(alerta => {
+    const linha = linhas.find(item => cobre(item, alerta));
+    if (!linha) return true;
+    const gravidade = Math.min(3, Math.max(1, Number(alerta.sev) || 1));
+    if (gravidade > linha.severidade) linha.severidade = /** @type {1|2|3} */ (gravidade);
+    return false;
+  });
+  const extras = naoCobertos.map((a, indice) => ({
     id: `alerta-${a.tab}-${indice}`, setor: setorDaAba(a.tab), titulo: a.texto, detalhe: "",
     quantidade: 1, severidade: /** @type {1|2|3} */ (Math.min(3, Math.max(1, Number(a.sev) || 1))),
     tab: a.tab, icon: "alert", obraId: a.obraId || "",
   }));
-  const itens = [...fila, ...extras].sort((a, b) => b.severidade - a.severidade || b.quantidade - a.quantidade);
+  const itens = [...linhas, ...extras].sort((a, b) => b.severidade - a.severidade || b.quantidade - a.quantidade);
   const criticas = itens.filter(item => item.severidade === 3).length;
   return { itens, total: itens.length, criticas, registros: itens.reduce((soma, item) => soma + (Number(item.quantidade) || 0), 0) };
 }

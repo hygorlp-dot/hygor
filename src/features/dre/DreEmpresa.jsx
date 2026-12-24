@@ -143,9 +143,11 @@ function DREEmpresaMensal({ data, showToast, currentUser=null, dispatchCommand=n
       const valido=report?.status===200&&["canonical_ledger","closed_snapshot"].includes(report.source)
         &&["faturamentoTotal","receitaLiquida","ebitda","lucroLiquido"].every(field=>Number.isFinite(report.current?.[field]));
       if(valido)setUltimasLeituras(lidas=>({...lidas,[`${consulta.year}-${consulta.month}`]:new Date()}));
-      setRespostaRazao(valido?{consulta,report}:{consulta,erro:report?.error||"",semConexao:false});
+      // Causa só quando se sabe: servidor com erro (status 5xx ou sem status) ≠ resposta válida sem demonstrativo.
+      const causa=Number(report?.status)>=500||!report?.status?"servidor":"sem_demonstrativo";
+      setRespostaRazao(valido?{consulta,report}:{consulta,erro:report?.error||"",causa});
     }).catch(()=>{
-      if(ativo)setRespostaRazao({consulta,erro:"",semConexao:true});
+      if(ativo)setRespostaRazao({consulta,erro:"",causa:"rede"});
     });
     return()=>{ativo=false;};
   },[consulta]);
@@ -523,10 +525,12 @@ td.val{text-align:right;font-weight:700;min-width:110px}
 
       {razaoCarregando?<LoadingState label="o DRE mensal"/>:!razaoEmpresa?<ErrorState headingLevel={2}
         title={`Não foi possível montar o DRE de ${period}`}
-        description={<>{respostaAtual.semConexao
-          ?"O servidor não respondeu. Confira a internet e tente de novo."
-          :"O sistema não conseguiu somar os lançamentos deste mês. Costuma acontecer quando há movimentos do banco ainda sem obra ou categoria, ou quando o mês ainda não tem lançamentos."}
-          {" "}Confira a Conciliação e tente de novo. Os números do Dashboard e dos relatórios não mudam por causa deste aviso.
+        description={<>{({
+          rede:"O servidor não respondeu. Confira a internet e use Tentar novamente.",
+          servidor:"O servidor respondeu com erro ao montar o demonstrativo. Use Tentar novamente em alguns minutos; se continuar, avise o administrador.",
+          sem_demonstrativo:"O servidor respondeu, mas não há demonstrativo para este mês. Confira se o mês tem lançamentos e se a Conciliação está em dia, e use Tentar novamente.",
+        })[respostaAtual.causa]||"Use Tentar novamente."}
+          {" "}Os números do Dashboard e dos relatórios não mudam por causa deste aviso.
           {respostaAtual.erro?<><br/>Motivo informado pelo servidor: {respostaAtual.erro}</>:null}
           <br/>{ultimasLeituras[`${year}-${month}`]?`Última leitura deste mês com sucesso: hoje às ${ultimasLeituras[`${year}-${month}`].toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}.`:"Nenhuma leitura deste mês deu certo nesta sessão."}</>}
         action={<span className="dre-company-error-actions">

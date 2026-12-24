@@ -141,11 +141,18 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
 
   const abrirPainel = () => { setAberto(true); setNaoLidas(0); setTemMencaoNaoLida(false); };
   // Outras telas (Comunicação) pedem para abrir a conversa sem duplicar o chat.
+  // Ao abrir assim, o foco vai para o campo Mensagem (V-06), para a pessoa já poder escrever.
+  const focarMensagem = useRef(false);
   useEffect(() => {
-    const abrir = () => abrirPainel();
+    const abrir = () => { focarMensagem.current = true; abrirPainel(); };
     window.addEventListener(ABRIR_CHAT_EVENT, abrir);
     return () => window.removeEventListener(ABRIR_CHAT_EVENT, abrir);
   }, []);
+  useEffect(() => {
+    if (!aberto || !focarMensagem.current) return;
+    focarMensagem.current = false;
+    inputRef.current?.focus();
+  }, [aberto]);
 
   const euEstouMutado = mutados.some(m => m.userId === currentUser?.id);
 

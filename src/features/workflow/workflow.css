@@ -2,3 +2,7 @@
 
 .dre-integration__disclosure>summary{font-size:var(--arcd-type-body);font-weight:600;cursor:pointer;min-height:24px;line-height:24px;color:var(--arcd-text-primary)}.dre-integration__disclosure[open]>summary{margin-bottom:var(--arcd-space-3)}.dre-integration__disclosure>summary:focus-visible{outline:2px solid var(--arcd-focus-ring);outline-offset:3px}
 @media(max-width:700px){.module-workflow{padding:var(--arcd-space-2) var(--arcd-space-3);margin-bottom:var(--arcd-space-3)}.module-workflow .workflow-description,.module-workflow__heading>span{display:none}.module-workflow__heading{margin-bottom:var(--arcd-space-1)}.module-workflow .workflow-tools{margin-bottom:0}.dre-integration{margin:var(--arcd-space-1) 0;padding:var(--arcd-space-2) var(--arcd-space-3)}}
+
+/* Lista de tarefas de conferência (Comunicação): recebe o foco ao mostrar as tarefas em aberto (V-04). */
+.sector-tasks__lista { display: flex; flex-direction: column; gap: var(--arcd-space-2); }
+.sector-tasks__lista:focus-visible { outline: 2px solid var(--arcd-focus-ring); outline-offset: var(--arcd-space-1); border-radius: var(--arcd-box-radius); }

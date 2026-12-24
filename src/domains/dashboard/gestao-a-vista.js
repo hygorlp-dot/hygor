@@ -18,6 +18,14 @@ export const SITUACOES = Object.freeze({ critico: "Crítico", atencao: "Atençã
 const ENCERRADAS = new Set(["done", "concluida", "concluido", "cancelada", "cancelado", "arquivada", "arquivado"]);
 export const dashboardActiveWorks = (data, workId) => (data.obras || []).filter(obra =>
   obra?.id && !ENCERRADAS.has(String(obra.status || '').toLowerCase()) && (!workId || String(obra.id) === String(workId)));
+// Obra pausada fica no placar (para não sumir da vista), mas não conta como em operação:
+// o indicador "Obras ativas" do Dashboard e "Obras em operação" do Modo TV usam esta regra.
+export const emOperacao = obra => String(obra?.status || "").toLowerCase() !== "paused";
+/** Linhas do placar das obras em operação (sem as pausadas). */
+export const linhasEmOperacao = (resumo, obras = []) => {
+  const pausadas = new Set(obras.filter(obra => !emOperacao(obra)).map(obra => String(obra.id)));
+  return (resumo?.linhas || []).filter(linha => !pausadas.has(String(linha.id)));
+};
 const dia = 86400000;
 const diasEntre = (de, ate) => Math.round((Date.parse(`${ate}T12:00:00Z`) - Date.parse(`${de}T12:00:00Z`)) / dia);
 const ultimoDiaUtil = hoje => {

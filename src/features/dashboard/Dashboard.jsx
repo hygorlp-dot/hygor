@@ -14,7 +14,7 @@ import { DashboardFinancialReading } from "../../domains/dashboard/components/Da
 import { DashboardPendencias } from "../../domains/dashboard/components/DashboardPendencias.jsx";
 import GestaoAVistaObras from "../../domains/dashboard/components/GestaoAVistaObras.jsx";
 import { WORK_SCORE_SEARCH_ID } from "../../domains/dashboard/components/GestaoAVistaObras.jsx";
-import { dashboardActiveWorks } from "../../domains/dashboard/gestao-a-vista.js";
+import { dashboardActiveWorks, linhasEmOperacao } from "../../domains/dashboard/gestao-a-vista.js";
 import { obrasDoDiarioNoDashboard } from "../../domains/dashboard/operator-priorities.js";
 import { OPEN_FIELD_REPORT_DAY } from "../../domains/obras/field-report-workflow.js";
 import { SAVE_QUEUE_STATE } from "../../domains/sync/save-queue";
@@ -196,6 +196,7 @@ export function Dashboard({ data, update, showToast, onTab, onAbrirObra, ultimaS
   // indicadores não muda esta lista (ela é sempre a de hoje).
   const pendencias=usePendenciasPainel(data,currentUser);
   const placar=usePlacarObras({data,currentUser,tabs:abasPermitidas,hoje,ultimaSync});
+  const operando=useMemo(()=>linhasEmOperacao(placar.resumo,data.obras||[]),[placar.resumo,data.obras]);
   // Resumo diário (clima + notícias do setor): carrega uma vez por sessão de
   // dashboard, cacheado 15min no servidor — não precisa refazer a cada render.
   const [resumoDiario,setResumoDiario]=useState({carregando:true,clima:null,noticias:[],noticiasCbicPe:[],cub:null});
@@ -229,7 +230,7 @@ export function Dashboard({ data, update, showToast, onTab, onAbrirObra, ultimaS
         <Button type="button" variant="ghost" size="icon" aria-label="Mês anterior" onClick={()=>irMes(-1)}><ChevronLeft/></Button>
         <span>{fullMonth(month)} {year}</span><Button type="button" variant="ghost" size="icon" aria-label="Próximo mês" onClick={()=>irMes(1)} disabled={ehAtual}><ChevronRight/></Button>
       </div>
-      <ScopeNote title="O que este mês muda">Só os indicadores e a leitura financeira abaixo, somando todas as obras do seu acesso, por <Termo dica="Mês a que a receita ou o custo pertence, pela data do serviço, mesmo que o pagamento caia em outro mês.">competência</Termo>. As pendências e o Placar das obras acima são sempre os de hoje.</ScopeNote>
+      <ScopeNote title="O que este mês muda">Só os indicadores e a leitura financeira abaixo, somando todas as obras do seu acesso, por <Termo dica="Mês a que a receita ou o custo pertence, pela data do serviço, mesmo que o pagamento caia em outro mês.">competência</Termo>. As pendências e o Placar das obras acima são sempre os de hoje. A seleção Obra em foco não filtra este painel.</ScopeNote>
     </FilterBar>
     <section id="dashboard-indicators" className="dashboard-executive-grid" data-expanded={todosIndicadores}>
       {[
@@ -241,7 +242,8 @@ export function Dashboard({ data, update, showToast, onTab, onAbrirObra, ultimaS
         // Mesma lista da caixa "Pendências de hoje" e do Modo TV (painel-pendencias.js).
         {label:"Pendências críticas",value:pendencias.criticas,detail:`de ${contar(pendencias.total,"pendência","pendências")} de hoje no seu acesso`,icon:"alert",color:pendencias.criticas?C.red:C.muted},
         {label:"Compras pendentes",value:exec.comprasPendentes+exec.solicitacoesAbertas,detail:`${exec.solicitacoesAbertas} aguardando análise`,icon:"cart",color:exec.comprasPendentes+exec.solicitacoesAbertas?C.orange:C.muted,tab:"cmp"},
-        {label:"Obras ativas",value:placar.resumo?placar.resumo.linhas.length:exec.obrasAtivas,detail:placar.resumo?`${contar(placar.resumo.contagem.atencao+placar.resumo.contagem.critico,"em atenção ou crítica","em atenção ou críticas")} no Placar das obras`:"Placar das obras fora do seu acesso",icon:"building",color:C.muted,tab:"obras"},
+        // Sem as pausadas, como antes e como "Obras em operação" no Modo TV.
+        {label:"Obras ativas",value:placar.resumo?operando.length:exec.obrasAtivas,detail:placar.resumo?`${contar(operando.filter(l=>l.situacao!=="ok").length,"em atenção ou crítica","em atenção ou críticas")} no Placar das obras`:"Placar das obras fora do seu acesso",icon:"building",color:C.muted,tab:"obras"},
         {label:"Entradas de caixa",value:fmt(exec.dre.recebido),detail:`Faturamento por competência: ${fmt(exec.dre.faturamento)}`,icon:"trending",color:C.muted,tab:"dre"},
         {label:"Custos reconhecidos",value:fmt(exec.dre.totalCustos),detail:exec.dre.faturamento>0?`${pct0(exec.dre.totalCustos/exec.dre.faturamento*100)} do faturamento por competência`:"Sem faturamento positivo; percentual não se aplica",icon:"receipt",color:C.muted,tab:"dre_emp"},
         {label:"Leads em andamento",value:exec.leadsAtivos,detail:`${contar(novosLeads,"novo","novos")} no mês`,icon:"funnel",color:C.muted,tab:"com_funil"},

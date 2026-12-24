@@ -1,5 +1,5 @@
 // @ts-check
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { obterProjecaoMaoObra } from "../../api.js";
 import { contar } from "../../design-system/copy.js";
 import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
@@ -629,6 +629,8 @@ function RelatoriosMensais({ data, showToast }) {
   /** @param {string} v */
   const escolherEscopoObra = v => { setFilterObra(v); setHighlightObra(v === "all" ? "" : v); };
   useSyncedWorkObra(filterObra, escolherEscopoObra, { allowedIds: (data.obras || []).map(o => o.id), allValue: "all" });
+  // Destaque de uma obra que saiu do filtro não tem o que destacar: limpa sozinho (V-08).
+  useEffect(() => { if (highlightObra && !filteredRows.some(r => r.id === highlightObra)) setHighlightObra(""); }, [highlightObra, filteredRows]);
 
   return (
     <div className="anim" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>

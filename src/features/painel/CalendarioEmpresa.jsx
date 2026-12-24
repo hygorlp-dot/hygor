@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { contar } from "../../design-system/copy.js";
 import { Btn, Ic, Inp, Modal, Sel } from "../../legacy/ui.jsx";
 import { C, TYPO } from "../../legacy/palette.js";
 import { fmtDate, today, uid } from "../../legacy/format.js";
@@ -22,7 +23,16 @@ export function CalendarioEmpresa({data,update,showToast,currentUser}){
   const eventSaveLock=useRef(false);
   const eventos=data.eventosEmpresa||[];
   // Sem evento futuro, o calendário fica recolhido numa linha (VG-4): a grade vazia ocupava ~420 px.
-  const [gradeAberta,setGradeAberta]=useState(()=>eventos.some(e=>e.data>=today()));
+  // A regra é derivada dos eventos a cada render (um evento salvo ou sincronizado abre a grade);
+  // a escolha da pessoa em "Ver o mês"/"Recolher o mês" prevalece depois que ela usa o botão.
+  const futuros=eventos.filter(e=>e.data>=today()).length;
+  const [gradeEscolhida,setGradeEscolhida]=useState(/** @type {boolean|null} */ (null));
+  const gradeAberta=gradeEscolhida??futuros>0;
+  const gradeId=useId();
+  const gradeRef=useRef(null);
+  const focarGrade=useRef(false);
+  useEffect(()=>{if(gradeAberta&&focarGrade.current){focarGrade.current=false;gradeRef.current?.focus();}},[gradeAberta]);
+  const alternarGrade=()=>{focarGrade.current=!gradeAberta;setGradeEscolhida(!gradeAberta);};
 
   const salvarEvento=async()=>{
     if(eventSaveLock.current)return;
@@ -70,12 +80,12 @@ export function CalendarioEmpresa({data,update,showToast,currentUser}){
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"var(--arcd-space-3)",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}>
       <h3 style={TYPO.h3}>Calendário da empresa</h3>
       <span className="calendario-empresa__acoes">
-        {!gradeAberta&&<Btn v="quiet" size="sm" onClick={()=>setGradeAberta(true)}>Ver o mês</Btn>}
+        <Btn v="quiet" size="sm" onClick={alternarGrade} aria-expanded={gradeAberta} aria-controls={gradeId}>{gradeAberta?"Recolher o mês":"Ver o mês"}</Btn>
         <Btn v="secondary" size="sm" onClick={()=>setEventoForm({id:"",titulo:"",data:diaSelecionado||today(),tipo:"outro",descricao:""})}><Ic n="plus"/> Novo evento</Btn>
       </span>
     </div>
-    {!gradeAberta&&<p className="calendario-empresa__vazio">Nenhum evento futuro. Cadastre aniversários, reuniões e feriados em Novo evento.</p>}
-    {gradeAberta&&<div style={{display:"grid",gridTemplateColumns:isDesktop?"minmax(0,1fr) 220px":"1fr",gap:"var(--arcd-space-4)"}}>
+    {!gradeAberta&&<p className="calendario-empresa__vazio">{futuros?`${contar(futuros,"evento futuro","eventos futuros")}. Use Ver o mês para abrir a grade.`:"Nenhum evento futuro. Cadastre aniversários, reuniões e feriados em Novo evento."}</p>}
+    {gradeAberta&&<div id={gradeId} ref={gradeRef} tabIndex={-1} role="group" aria-label={`Calendário de ${calRef.toLocaleDateString("pt-BR",{month:"long",year:"numeric"})}`} className="calendario-empresa__grade" style={{display:"grid",gridTemplateColumns:isDesktop?"minmax(0,1fr) 220px":"1fr",gap:"var(--arcd-space-4)"}}>
       <div>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"var(--arcd-space-2)"}}>
           <button type="button" aria-label="Mês anterior" onClick={()=>setMesOffset(m=>m-1)} style={{background:"transparent",border:0,cursor:"pointer",color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-control)",padding:"var(--arcd-space-half) var(--arcd-space-2)",minWidth:44,minHeight:44}}>‹</button>
