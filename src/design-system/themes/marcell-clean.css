@@ -20,7 +20,7 @@
   }
 
   [data-theme] .arcd-main thead th {
-    font-size: var(--arcd-type-caption) !important;
+    font-size: var(--arcd-type-caption);
     font-weight: 500 !important;
     text-transform: none !important;
     letter-spacing: normal !important;
@@ -62,7 +62,7 @@
   }
 
   [data-theme] .arcd-sidebar .nav-body p {
-    color: var(--arcd-nav-text) !important;
+    color: var(--arcd-nav-text);
   }
 
 
@@ -135,7 +135,7 @@
   /* Botões: três aparências apenas. */
   [data-theme] .arcd-btn {
     min-height: 40px;
-    border-radius: var(--arcd-box-radius) !important;
+    border-radius: var(--arcd-box-radius);
     font-weight: 400 !important;
     letter-spacing: 0 !important;
   }

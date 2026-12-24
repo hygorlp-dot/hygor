@@ -2,24 +2,24 @@
    Presentation comes from theme roles; operational records stay untouched. */
 @media screen {
   [data-theme] .arcd-main[data-workspace] .mrc-screen-header {
-    background:var(--arcd-workspace-header-surface) !important;
-    padding:var(--arcd-workspace-header-padding) !important;
-    border:0 !important;border-bottom:var(--arcd-border-width) solid var(--arcd-border-default) !important;
-    border-radius:0 !important;box-shadow:none !important;min-width:0;
+    background:var(--arcd-workspace-header-surface);
+    padding:var(--arcd-workspace-header-padding);
+    border:0;border-bottom:var(--arcd-border-width) solid var(--arcd-border-default);
+    border-radius:0;box-shadow:none;min-width:0;
   }
   [data-theme] .arcd-main .mrc-screen-header :is(.arcd-page-header__title,.page-hero__title) {
-    margin:0 !important;font-size:var(--arcd-type-page-title) !important;
+    margin:0;font-size:var(--arcd-type-page-title) !important;
     font-weight:var(--arcd-heading-weight) !important;line-height:1.25 !important;
   }
   [data-theme] .arcd-main[data-workspace] :is(.page-hero__title,.arcd-page-header__title)[data-heading-level="2"] {
-    font-size: var(--arcd-type-section-title) !important;
+    font-size: var(--arcd-type-section-title);
   }
   [data-theme] .arcd-main[data-workspace] :is(.page-hero__title,.arcd-page-header__title)[data-heading-level="3"] {
     font-size: var(--arcd-type-card-title) !important;
   }
   [data-theme] .arcd-main .mrc-screen-header :is(.arcd-page-header__description,.page-hero__description) {
-    margin:var(--arcd-space-1) 0 0 !important;max-width:70ch;
-    font-size:var(--arcd-type-body) !important;line-height:var(--arcd-line-height-normal) !important;color:var(--arcd-text-secondary);
+    margin:var(--arcd-space-1) 0 0;max-width:70ch;
+    font-size:var(--arcd-type-body);line-height:var(--arcd-line-height-normal);color:var(--arcd-text-secondary);
   }
   [data-theme] .mrc-screen-header :is(.arcd-page-header__actions,.page-hero-actions) {
     display:flex;gap:var(--arcd-layout-gap);align-items:flex-end;flex-wrap:wrap;min-width:0;
@@ -37,11 +37,11 @@
     border:var(--arcd-border-width) solid var(--arcd-border-default);border-radius:var(--arcd-radius-lg);
     background:var(--arcd-surface-card);padding:var(--arcd-panel-padding);min-width:0;
   }
-  [data-theme] .mrc-section-heading { flex-wrap:wrap;gap:var(--arcd-box-header-gap);align-items:flex-end !important; }
+  [data-theme] .mrc-section-heading { flex-wrap:wrap;gap:var(--arcd-box-header-gap);align-items:flex-end; }
   [data-theme] .mrc-section-heading h2 { font-size:var(--arcd-type-section-title); }
   [data-theme] .mrc-mini-kpi {
-    border-top-width:var(--arcd-mini-kpi-border-width) !important;
-    border-radius:var(--arcd-radius-lg) !important;padding:var(--arcd-panel-padding) !important;min-width:0;
+    border-top-width:var(--arcd-mini-kpi-border-width);
+    border-radius:var(--arcd-radius-lg);padding:var(--arcd-panel-padding) !important;min-width:0;
   }
   [data-theme] .mrc-mini-kpi>p:first-child { text-transform:none !important;letter-spacing:normal !important; }
   [data-theme] :is(.arcd-feedback-state,.mrc-empty-state) {
@@ -61,7 +61,7 @@
   [data-theme] .supply-actions>.arcd-field { margin:0;min-width:min(100%,14rem); }
   [data-theme] .pe-tabs>button { min-height:var(--arcd-control-height);font-family:var(--arcd-font-sans);font-size:var(--arcd-type-control); }
   [data-theme] :is(.supplier-toolbar,.patrimony-filters).arcd-filter-bar[data-layout=grid] { margin:0; }
-  [data-theme] .ponto-geral-controls { display:grid !important;grid-template-columns:minmax(0,1fr) auto !important;gap:var(--arcd-layout-gap) !important;align-items:center; }
+  [data-theme] .ponto-geral-controls { display:grid;grid-template-columns:minmax(0,1fr) auto !important;gap:var(--arcd-layout-gap);align-items:center; }
   [data-theme] .arcd-main .ponto-geral-controls .ponto-geral-filters {
     grid-column:1 / -1;grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,.65fr) repeat(2,minmax(0,1.4fr));
     padding:0;background:transparent;
@@ -72,7 +72,7 @@
       padding-block-start:0;
     }
     [data-theme] .arcd-main[data-workspace] .mrc-screen-header:has(h1) {
-      padding-block:var(--arcd-space-2) !important;
+      padding-block:var(--arcd-space-2);
       align-items:flex-start;
     }
     [data-theme] .arcd-main[data-workspace] .mrc-screen-header:has(h1) :is(.page-hero__main,.arcd-page-header__actions,.page-hero-actions) {

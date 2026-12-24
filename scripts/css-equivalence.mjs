@@ -6,7 +6,9 @@
 //   node scripts/css-equivalence.mjs compare /tmp/antes /tmp/depois
 // A captura entra com um perfil fictício e dados de exemplo locais (a API é
 // simulada no navegador, nada sai da máquina) e percorre todas as abas do
-// menu nos temas habilitados, em 1440 px e 390 px.
+// menu nos temas habilitados, em 1440 px e 390 px. Com --states, também lê cada
+// elemento clicável com hover e foco forçados (só em 1440 px). Com --selectors <lista.json>,
+// grava em coverage.json.txt quais seletores da lista acharam algum elemento.
 import { createServer } from "node:http";
 import { readFile, writeFile, mkdir, readdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -101,7 +103,34 @@ async function snapshot(page) {
   }, PROPS);
 }
 
-async function capture({ dist, out, themes, chrome }) {
+// Estados de interação: força :hover, :focus e :focus-visible (como o DevTools faz) em cada
+// elemento clicável e lê os estilos de novo. Só no desktop, onde há ponteiro.
+const INTERACTIVE = "a[href],button,input,select,textarea,summary,label,[role=button],[role=tab],[role=menuitem],[tabindex]";
+async function snapshotStates(page, cdp) {
+  const { root } = await cdp.send("DOM.getDocument", { depth: 0 });
+  const { nodeIds } = await cdp.send("DOM.querySelectorAll", { nodeId: root.nodeId, selector: INTERACTIVE });
+  const out = {};
+  // Transições e animações desligadas só durante esta leitura: o estado forçado precisa ser lido
+  // no valor final, não no meio da transição (senão duas capturas iguais divergem).
+  await page.addStyleTag({ content: "*,*::before,*::after{transition:none!important;animation:none!important}" }).then(h => h.evaluate(el => el.setAttribute("data-css-equivalence", "")));
+  for (const nodeId of nodeIds) {
+    await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: ["hover", "focus", "focus-visible", "focus-within"] });
+    const { object } = await cdp.send("DOM.resolveNode", { nodeId });
+    const { result } = await cdp.send("Runtime.callFunctionOn", { objectId: object.objectId, returnByValue: true, arguments: [{ value: PROPS }],
+      functionDeclaration: `function(props){ const r=this.getBoundingClientRect(); if(!r.width&&!r.height) return null;
+        const parts=[]; for(let n=this;n&&n.nodeType===1&&n!==document.documentElement;n=n.parentElement){let i=1;for(let s=n.previousElementSibling;s;s=s.previousElementSibling)if(s.tagName===n.tagName)i++;parts.unshift(n.tagName.toLowerCase()+(i>1?":"+i:""));}
+        const cs=getComputedStyle(this),row={};for(const p of props)row[p]=cs.getPropertyValue(p).replaceAll(location.origin,"");return [parts.join(">")+"::estado",row]; }` });
+    await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: [] });
+    await cdp.send("Runtime.releaseObject", { objectId: object.objectId });
+    if (result.value) out[result.value[0]] = result.value[1];
+  }
+  await page.evaluate(() => document.querySelector("style[data-css-equivalence]")?.remove());
+  return out;
+}
+
+async function capture({ dist, out, themes, chrome, selectors, states }) {
+  const wanted = selectors ? JSON.parse(await readFile(selectors, "utf8")) : null;
+  const covered = new Set();
   const { chromium } = await import("@playwright/test");
   const { server, url } = await serve(dist);
   const browser = await chromium.launch({ executablePath: chrome || process.env.CHROME_PATH || undefined });
@@ -117,6 +146,8 @@ async function capture({ dist, out, themes, chrome }) {
       await context.addInitScript(() => { const fixed = new Date("2026-12-01T12:00:00-03:00").getTime(); const D = Date;
         globalThis.Date = class extends D { constructor(...a) { super(...(a.length ? a : [fixed])); } static now() { return fixed; } }; });
       const page = await context.newPage();
+      const cdp = states ? await context.newCDPSession(page) : null;
+      if (cdp) { await cdp.send("DOM.enable"); await cdp.send("CSS.enable"); }
       const errors = []; page.on("pageerror", e => errors.push(e.message));
       await mockApi(page);
       await page.goto(url + "/");
@@ -124,13 +155,16 @@ async function capture({ dist, out, themes, chrome }) {
       await page.locator("#login-senha").fill("senha-local");
       await page.getByRole("button", { name:"Acessar central MARCELL" }).click();
       await page.locator("main.arcd-main").waitFor();
+      // Abre todos os grupos do menu lateral em toda captura, para o menu ficar igual em
+      // qualquer tema e em qualquer ordem de temas.
+      for (const grp of await page.locator(".arcd-sidebar .nav-grp-hd").all()) {
+        if (!await grp.isVisible().catch(() => false)) continue;
+        const body = grp.locator("xpath=following-sibling::*[contains(@class,'nav-body')][1]");
+        if (!await body.isVisible().catch(() => false)) await grp.click();
+      }
       if (!tabs) {
         // Descobre as abas pelo menu lateral (desktop) e guarda o endereço de cada uma.
         tabs = [];
-        for (const grp of await page.locator(".arcd-sidebar .nav-grp-hd").all()) {
-          const body = grp.locator("xpath=following-sibling::*[contains(@class,'nav-body')][1]");
-          if (!await body.isVisible().catch(() => false)) await grp.click();
-        }
         for (const item of await page.locator(".arcd-sidebar .nav-item").all()) {
           if (!await item.isVisible()) continue;
           await item.click(); await settle(page);
@@ -144,11 +178,18 @@ async function capture({ dist, out, themes, chrome }) {
         await page.waitForFunction(h => location.hash === h, hash);
         await page.waitForTimeout(400); await settle(page);
         result[hash] = await snapshot(page);
+        if (states && !vp.isMobile) Object.assign(result[hash], await snapshotStates(page, cdp));
+        if (wanted) for (const sel of await page.evaluate(list => list.filter(sel => {
+          // Pseudoelementos e estados de interação não entram em querySelector: confere o elemento-base.
+          const base = sel.replace(/::?(before|after|placeholder|backdrop|marker|selection|file-selector-button|-webkit-[a-z-]+)\b/g, "");
+          try { return !!document.querySelector(base || "*"); } catch { return false; }
+        }), wanted)) covered.add(sel);
       }
       await writeFile(join(out, `${theme}-${vp.name}.json`), JSON.stringify({ tabs, errors, result }));
       console.log(`${theme} ${vp.name}: ${tabs.length} telas, ${Object.values(result).reduce((n, r) => n + Object.keys(r).length, 0)} elementos, ${errors.length} erros`);
       await context.close();
     }
+    if (wanted) await writeFile(join(out, "coverage.json.txt"), JSON.stringify([...covered]));
   } finally { await browser.close(); server.close(); }
 }
 
@@ -182,6 +223,6 @@ async function compare(a, b) {
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = name => { const i = rest.indexOf(name); return i >= 0 ? rest[i + 1] : undefined; };
 if (cmd === "capture") await capture({ dist: opt("--dist") || "dist", out: opt("--out"), chrome: opt("--chrome"),
-  themes: (opt("--themes") || "marcell,noite,vidro").split(",") });
+  themes: (opt("--themes") || "marcell,noite,vidro").split(","), selectors: opt("--selectors"), states: rest.includes("--states") });
 else if (cmd === "compare") await compare(rest[0], rest[1]);
 else { console.error("Uso: capture --dist <pasta> --out <pasta> | compare <antes> <depois>"); process.exitCode = 2; }

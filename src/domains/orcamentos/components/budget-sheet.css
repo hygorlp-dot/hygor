@@ -143,7 +143,7 @@ button.budget-kpi:hover { background: var(--arcd-surface-muted); }
    célula ficar na mesma altura (leitura em faixa, como numa tabela). */
 .budget-line-row {
   min-height: var(--bs-row); border-top: var(--arcd-border-width) solid var(--bs-line); border-left: 3px solid transparent;
-  gap: 0 !important; align-items: stretch !important; padding: 0 var(--arcd-space-2) !important; overflow: visible !important;
+  gap: 0; align-items: stretch; padding: 0 var(--arcd-space-2); overflow: visible;
   font-size: var(--bs-fs-body); line-height: var(--bs-lh);
 }
 .budget-line-row:hover { background: var(--bs-hover); }
@@ -273,7 +273,7 @@ textarea.budget-cell { display: block; resize: none; overflow: hidden; white-spa
    ações com uma ação principal e, no celular, cada item vira um cartão. */
 .budget-kpis button.budget-kpi {
   height: auto;
-  border-radius: 0 !important;
+  border-radius: 0;
 }
 .budget-kpis > .budget-kpi--total { background: var(--arcd-surface-muted); }
 @media (max-width: 767px) {
@@ -313,8 +313,8 @@ textarea.budget-cell { display: block; resize: none; overflow: hidden; white-spa
   .budget-stage__head { flex-wrap: wrap; padding-block: var(--arcd-space-1); }
   .budget-stage__bar, .budget-stage__head .budget-drag-handle { display: none; }
   .budget-line-row {
-    display: flex !important; flex-wrap: wrap; align-items: flex-start !important;
-    gap: var(--arcd-space-1) var(--arcd-space-2) !important; padding: var(--arcd-space-2) var(--arcd-space-3) !important;
+    display: flex; flex-wrap: wrap; align-items: flex-start;
+    gap: var(--arcd-space-1) var(--arcd-space-2); padding: var(--arcd-space-2) var(--arcd-space-3);
   }
   .budget-line-row > * { border-right: 0; }
   .budget-line-row .budget-c-handle { display: none; }
