@@ -67,6 +67,7 @@ não comprovam integração com banco; registre o que ficou sem executar.
 | API, autenticação ou permissões | Testes do handler e consumidores, incluindo negação/403 e isolamento por empresa/obra quando aplicável. |
 | Migration ou concorrência SQL | PGlite executando SQL; PostgreSQL real descartável quando locks, driver ou concorrência exigirem. Preservar `.down.sql` e ordem de implantação. |
 | Interface, navegação ou ajuda | Skills obrigatórias, design/manual e navegação real nos temas Preciso e Noite, desktop 1440 px e celular 390 px; foco, teclado e estados. |
+| Reorganização de CSS sem mudança visual (camadas, retirada de `!important`) | Compilar antes e depois com `npm run build:local` e comparar os estilos calculados: `npm run css:equivalence -- capture --dist <antes> --out <pasta-a>`, o mesmo para depois, e `npm run css:equivalence -- compare <pasta-a> <pasta-b>`. A captura percorre todas as abas do menu com dados de exemplo locais, nos temas habilitados, em 1440 px e 390 px; o esperado é zero diferenças. Não cobre diálogos abertos, impressão nem o portal do cliente. |
 | Ponto de Obra | Seguir `apps/ponto-obra/AGENTS.md` e o escopo do release check; não executar EAS, publicação ou mudanças REP-P fora da autorização. |
 
 Para navegador, inspecione o spec e o `playwright.*.config.*` escolhido antes

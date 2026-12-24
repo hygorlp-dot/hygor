@@ -9,6 +9,12 @@
     <link rel="apple-touch-icon" href="/brand/marcell/icon-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="preload" href="/fonts/marcell/NimbusSans-Regular.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- Ordem das camadas de CSS (F10). Precisa ser a primeira folha da página: a
+         primeira declaração fixa a prioridade das camadas, da menor para a maior.
+         properties e theme são internas do Tailwind; tokens guarda só variáveis
+         (--arcd-*); as demais ficam reservadas para os próximos passos. CSS fora de
+         camada (utilitários e o legado ainda não migrado) continua vencendo todas. -->
+    <style>@layer properties, theme, tokens, base, components, domains, themes, legacy;</style>
     <title>MARCELL</title>
   </head>
   <body>
