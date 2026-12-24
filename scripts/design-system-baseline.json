@@ -177,10 +177,10 @@
     },
     "src/domains/comercial/components/ComercialView.jsx": {
       "literal-spacing": 4,
-      "literal-typography": 48,
+      "literal-typography": 43,
       "native-control": 17,
       "plural-parenthesis": 1,
-      "inline-style": 256
+      "inline-style": 227
     },
     "src/domains/compras/LegacySupport.jsx": {
       "inline-style": 33,

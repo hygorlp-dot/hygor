@@ -1,5 +1,5 @@
 // Fonte única da ajuda no app e do manual gerado. Revise junto com cada fluxo.
-export const HELP_REVIEWED_AT = '23/12/2026';
+export const HELP_REVIEWED_AT = '24/12/2026';
 export const HELP_INTERFACE_GUIDE = [
  ['Achar na cotação o insumo criado em Cadastros','Em Compras, em Adicionar cotação, use Pesquisar no catálogo: digite parte do nome ou o código do insumo cadastrado em Cadastros, em Insumos, e selecione-o. Ele ocupa a primeira linha de item ainda vazia ou cria outra. A lista Insumo de cada linha continua mostrando todos os insumos ativos; os inativos não aparecem.'],
  ['Entrar no ERP com e-mail','Abra o endereço principal do ERP. Preencha E-mail corporativo e Senha e use Acessar central MARCELL. Depois de validar a senha, o ERP abre a empresa em que seu cadastro está ativo. Se você tiver acesso às duas empresas, o ERP usa a empresa já selecionada. Confira a empresa indicada no cabeçalho. Se não conseguir entrar, informe a mensagem exibida ao administrador da sua empresa.'],
@@ -637,7 +637,7 @@ HELP_GUIDES.find(item=>item.id==='dre').steps.push('Se aparecer Cálculo local d
 HELP_GUIDES.find(item=>item.id==='dre').steps.push('Na DRE de locações da MRC (consolidado e empresa), receita e repasse calculados ou faturados anteriores a novembro de 2026 ficam fora; manutenção, lançamentos e recebimentos registrados permanecem. Antes de 11/2026, o custo segue na obra da ARCD.');
 for(const id of ['com_funil','com_pipeline']){
  const topic=HELP_GUIDES.find(item=>item.id===id);
- if(topic){topic.steps.unshift('No celular, a Lista abre com a busca e os primeiros cartões. Pesquisar no Pipeline considera nome, serviço e contato. Abra Visualização e prioridade para consultar atividades vencidas ou sem data, ou trocar para Quadro por etapa. No computador, use Visualização do Pipeline diretamente.','Abra o nome para consultar a ficha. No celular, abra Mover etapa no cartão. Selecione a nova etapa e use Mover lead. Aguarde a confirmação; Perdido continua exigindo os dados da perda. Quadro por etapa mantém a consulta anterior e o arraste.');topic.attention+=' A lista mantém o histórico e as regras existentes. Se a gravação falhar, confira o aviso de salvamento antes de repetir a ação.';}
+ if(topic){topic.steps.unshift('No celular, a Lista abre com a busca e os primeiros cartões. Pesquisar no Pipeline considera nome, serviço e contato. Abra Visualização e prioridade para consultar atividades vencidas ou sem data, ou trocar para Quadro por fase e etapa. No computador, use Visualização do Pipeline diretamente.','Abra o nome para consultar a ficha. No celular, abra Mover etapa no cartão. Selecione a nova etapa e use Mover lead. Aguarde a confirmação; Perdido continua exigindo os dados da perda.');topic.attention+=' A lista mantém o histórico e as regras existentes. Se a gravação falhar, confira o aviso de salvamento antes de repetir a ação.';}
 }
 for(const id of ['terc','terc_medicao']){
  const topic=HELP_GUIDES.find(item=>item.id===id);
@@ -779,6 +779,23 @@ for (const id of ['com_propostas', 'com_negociacoes']) {
  HELP_BY_ID[id].steps.push('Na proposta aceita, use Abrir cadastro do contrato para consultar o cadastro vinculado ou abrir o formulário preenchido com os dados da proposta. O documento do contrato é preparado fora do ERP.');
 }
 
+// Comercial: crítica de 24/12/2026 (fases, período, rótulos e atalhos entre telas).
+for(const id of ['com_dash','com_workspace']){
+ HELP_BY_ID[id]?.steps.push('O título e os indicadores dizem o período: Vendas no mês e a meta usam o mês atual escrito por extenso (por exemplo, dezembro de 2026); Funil ativo e Valor provável de venda mostram a situação de hoje; Conversão geral usa todo o histórico. Passe o mouse ou toque em Vendas no mês e Conversão geral para ler o que é receita, conversão e ticket médio.','Em Distribuição das oportunidades, cada fase (Captura, Qualificação, Reunião, Proposta, Contrato e Cliente) lista as etapas do Pipeline que reúne, com a quantidade de cada uma. Abrir Pipeline mostra as mesmas fases no Quadro.');
+}
+for(const id of ['com_funil','com_pipeline']){
+ HELP_BY_ID[id]?.steps.push('No Quadro por fase e etapa, as etapas seguem da esquerda para a direita, agrupadas nas seis fases do painel do Comercial e, no fim, Encerradas (Perdido). Role o quadro para o lado com o mouse, o dedo ou as setas do teclado depois de clicar nele.','Cada cartão mostra Responsável, Probabilidade, Temperatura, Tempo na etapa e Próxima ação. Para mudar a etapa, escolha a nova etapa na lista do cartão e use Mover; arrastar o cartão para outra coluna continua funcionando. O número ao lado do nome da etapa abre o resumo de quem está nela.');
+}
+for(const id of ['com_leads','com_relationships']){
+ HELP_BY_ID[id]?.steps.unshift('Em Relacionamentos, use Pesquisar leads e os filtros Etapa, Responsável e Temperatura para reduzir a lista. Cada linha mostra Serviço, Cidade, Origem, Etapa, Responsável, Próxima ação, Probabilidade e Temperatura. Se nada aparecer, use Limpar filtros. Novo lead abre o cadastro.');
+}
+HELP_BY_ID.com_real_estate?.steps.push('Em Visão geral, a faixa mostra VGV disponível, VGV vendido, Saldo a receber e Conversão; abra Mais indicadores para ver reservas, propostas, ticket médio e comissões. O ícone de informação ao lado de VGV e Conversão explica o termo. O texto acima da faixa diz o período: estoque de hoje e vendas de todo o histórico.','Gráfico sem dado mostra o que fazer e um botão para a área de cadastro. Com uma categoria só, o gráfico vira uma frase. A legenda de Origem dos leads e de Unidades por situação mostra quantidade e percentual.','Corretores e parceiros, Arquivos dos imóveis e Relatórios dos imóveis ficam no menu Cadastros e relatórios, à direita das abas. Relatórios dos imóveis mostra os números por empreendimento; o desempenho por vendedor e origem fica em Gestão comercial › Relatórios. Corretores e parceiros reúne quem vende imóveis; quem indica clientes de obra fica em Propostas e contratos › Parceiros. Agenda e visitas guarda visitas a imóveis; reuniões e tarefas ficam na Agenda comercial.');
+for(const id of ['com_relatorios','com_management']){
+ HELP_BY_ID[id]?.steps.push('Em Relatórios comerciais, escolha o Período: Todo o histórico, um dos últimos 12 meses ou o ano. Leads contam pela data de cadastro e vendas pela data de fechamento; o período aparece no título de cada tabela. Leads sem data de cadastro só entram em Todo o histórico, e a tela avisa quantos são.','As tabelas mostram Por vendedor, Por origem e Funil por fase (as mesmas fases do painel e do Pipeline). No celular, cada linha vira um cartão com todos os valores, sem coluna escondida. Exportar Excel baixa a tabela por vendedor do período escolhido.');
+}
+for(const id of ['com_deals','com_propostas']){
+ HELP_BY_ID[id]?.steps.push('Propostas e contratos tem o título no topo e as abas Propostas, Negociações, Contratos, Clientes e Parceiros logo abaixo. Sem proposta cadastrada, a tela explica o próximo passo: Nova proposta, se houver lead ativo, ou Abrir Relacionamentos para cadastrar o lead primeiro.');
+}
 const rentalCollectionsHelp=HELP_GUIDES.find(item=>item.id==='conc_receitas_locacao');
 const rentalReversalHelp='Para corrigir um Pix vinculado a várias faturas, o administrador abre Conciliados, escolhe Desfazer no movimento e confere o valor e a quantidade de faturas. Informe o motivo e selecione Confirmar estorno. O Pix volta para Revisar, as parcelas desse recebimento voltam a A receber e a receita correspondente sai do DRE da competência das faturas. As outras baixas permanecem no histórico. Se houver divergência ou período fechado, o ERP bloqueia o estorno de todo o lote.';
 HELP_BY_ID.conc.steps.push(rentalReversalHelp);

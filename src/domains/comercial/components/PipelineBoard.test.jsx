@@ -1,0 +1,52 @@
+import {act} from 'react';
+import {createRoot} from 'react-dom/client';
+import {afterEach,expect,it,vi} from 'vitest';
+import {PipelineBoard} from './PipelineBoard.jsx';
+import {realEstateKpis,realEstateLabel} from '../real-estate.js';
+import {UI_TEXT} from '../../../design-system/copy.js';
+
+let host,root;
+afterEach(()=>{act(()=>root?.unmount());host?.remove();root=null;});
+const render=ui=>{host=document.createElement('div');document.body.append(host);root=createRoot(host);act(()=>root.render(ui));return host;};
+const lead={id:'a',nome:'Cliente Exemplo',etapa:'novo',probabilidade:10,temperatura:'morno',responsavelId:'u',etapaDesde:new Date().toISOString()};
+
+it('agrupa as colunas nas fases do painel, na ordem, com nomes completos e rótulos no cartão (CO-1, CO-4)',()=>{
+ const el=render(<PipelineBoard leads={[lead]} users={[{id:'u',nome:'Ana'}]} onOpen={vi.fn()} onMove={vi.fn()}/>);
+ expect([...el.querySelectorAll('h2')].map(h=>h.textContent)).toEqual(['Captura','Qualificação','Reunião','Proposta','Contrato','Cliente','Encerradas']);
+ const etapas=[...el.querySelectorAll('h3')].map(h=>h.textContent);
+ expect(etapas.slice(0,2)).toEqual(['Novo lead','Primeiro contato']);
+ expect(etapas).toContain('Aguardando pagamento da entrada');
+ const card=el.querySelector('.pipeline-board__card').textContent;
+ expect(card).toContain('Probabilidade10%');
+ expect(card).toContain('Há 0 dias');
+ expect(card).toContain('Sem próxima ação definida');
+ expect(el.querySelectorAll('.pipeline-board__empty').length).toBe(18);
+ expect(el.textContent).not.toContain('Solte aqui');
+});
+
+it('move de etapa por botão, sem arrastar',async()=>{
+ const onMove=vi.fn(async()=>true);
+ const el=render(<PipelineBoard leads={[lead]} onOpen={vi.fn()} onMove={onMove}/>);
+ const select=el.querySelector('select[aria-label="Nova etapa de Cliente Exemplo"]');
+ const button=[...el.querySelectorAll('button')].find(b=>b.textContent==='Mover');
+ expect(button.disabled).toBe(true);
+ act(()=>{select.value='qualificacao';select.dispatchEvent(new Event('change',{bubbles:true}));});
+ await act(async()=>button.click());
+ expect(onMove).toHaveBeenCalledWith(lead,'qualificacao');
+});
+
+it('Venda de imóveis: quatro indicadores à vista, percentual com vírgula e situação com acento (CO-3)',()=>{
+ const {main,more}=realEstateKpis({conversionRate:12.5,availableUnits:1,vgvAvailable:1000});
+ expect(main.map(k=>k.label)).toEqual(['VGV disponível','VGV vendido','Saldo a receber','Conversão']);
+ expect(main.find(k=>k.id==='conversionRate').value).toBe('12,5%');
+ expect(realEstateKpis({}).main[3].value).toBe('0,0%');
+ expect(main[0].detail).toBe('1 unidade disponível hoje');
+ expect(more.length).toBe(8);
+ expect(realEstateLabel('disponivel')).toBe('Disponível');
+ expect(realEstateLabel('em_negociacao')).toBe('Em negociação');
+});
+
+it('paginação usa o singular quando há um resultado (CO-7)',()=>{
+ expect(UI_TEXT.pagination.range(1,1,1,'oportunidades','oportunidade')).toBe('1–1 de 1 oportunidade');
+ expect(UI_TEXT.pagination.range(1,2,2,'oportunidades','oportunidade')).toBe('1–2 de 2 oportunidades');
+});

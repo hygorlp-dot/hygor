@@ -156,3 +156,49 @@ export const selectRealEstateDashboard=(commercial,filters={})=>{
     commissionExpected:sum(sales,"comissaoPrevista"),commissionPaid:sum(sales,"comissaoPaga"),
   }};
 };
+
+// Rótulos de tela dos códigos gravados (o código continua o mesmo no banco).
+export const REAL_ESTATE_LABELS=Object.freeze({
+  estudo:"Em estudo",pre_lancamento:"Pré-lançamento",lancamento:"Lançamento",em_construcao:"Em construção",pronto:"Pronto",entregue:"Entregue",encerrado:"Encerrado",suspenso:"Suspenso",
+  disponivel:"Disponível",em_atendimento:"Em atendimento",em_negociacao:"Em negociação",proposta:"Proposta",reservada:"Reservada",vendida:"Vendida",bloqueada:"Bloqueada",permutada:"Permutada",indisponivel:"Indisponível",distratada:"Distratada",
+  casa:"Casa",apartamento:"Apartamento",terreno:"Terreno",lote:"Lote",sala_comercial:"Sala comercial",loja:"Loja",galpao:"Galpão",predio:"Prédio",propriedade_rural:"Propriedade rural",outro:"Outro",
+  proprio:"Próprio",parceiro:"Parceiro",terceiro:"Terceiro",permuta:"Permuta",administracao_exclusiva:"Administração exclusiva",captacao_sem_exclusividade:"Captação sem exclusividade",
+  ativa:"Ativa",expirada:"Expirada",cancelada:"Cancelada",convertida:"Convertida",agendada:"Agendada",realizada:"Realizada",interno:"Interno",externo:"Externo",
+});
+/** Código gravado → rótulo de tela em caixa de frase, com acento. */
+export const realEstateLabel=value=>{
+  const key=String(value||"");
+  if(REAL_ESTATE_LABELS[key])return REAL_ESTATE_LABELS[key];
+  const text=key.replaceAll("_"," ");
+  return text.charAt(0).toLocaleUpperCase("pt-BR")+text.slice(1);
+};
+
+const brl=value=>Number(value||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const pct=value=>`${new Intl.NumberFormat("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1}).format(Number(value)||0)}%`;
+
+/**
+ * Indicadores da Visão geral de Venda de imóveis: os que pedem decisão ficam à
+ * vista; o resto vai para "Mais indicadores". `term` liga o indicador à
+ * definição mostrada na primeira aparição.
+ */
+export function realEstateKpis(metrics){
+  const m=metrics||{};
+  return {
+    main:[
+      {id:"vgvAvailable",label:"VGV disponível",value:brl(m.vgvAvailable),detail:`${m.availableUnits||0} ${m.availableUnits===1?"unidade disponível":"unidades disponíveis"} hoje`,term:"vgv"},
+      {id:"vgvSold",label:"VGV vendido",value:brl(m.vgvSold),detail:`${m.salesCount||0} ${m.salesCount===1?"venda":"vendas"} · todo o histórico`},
+      {id:"receivable",label:"Saldo a receber",value:brl(m.receivable),detail:`Recebido ${brl(m.received)} · todo o histórico`},
+      {id:"conversionRate",label:"Conversão",value:pct(m.conversionRate),detail:`${m.activeLeads||0} ${m.activeLeads===1?"lead ativo":"leads ativos"} · todo o histórico`,term:"conversao"},
+    ],
+    more:[
+      {id:"vgvReserved",label:"VGV reservado",value:brl(m.vgvReserved)},
+      {id:"vgvNegotiation",label:"Em negociação",value:brl(m.vgvNegotiation)},
+      {id:"reservedUnits",label:"Unidades reservadas",value:String(m.reservedUnits||0)},
+      {id:"soldUnits",label:"Unidades vendidas",value:String(m.soldUnits||0)},
+      {id:"openProposals",label:"Propostas abertas",value:String(m.openProposals||0)},
+      {id:"averageTicket",label:"Ticket médio",value:brl(m.averageTicket),term:"ticket"},
+      {id:"commissionExpected",label:"Comissão prevista",value:brl(m.commissionExpected)},
+      {id:"commissionPaid",label:"Comissão paga",value:brl(m.commissionPaid)},
+    ],
+  };
+}

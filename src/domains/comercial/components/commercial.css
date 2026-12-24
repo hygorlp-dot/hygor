@@ -1,0 +1,21 @@
+/* Composições do Comercial da empresa (crítica de 24/12/2026). Só tokens da base. */
+.commercial-panel-note{margin-top:var(--arcd-space-half);color:var(--arcd-text-secondary);font-size:var(--arcd-type-caption)}
+.commercial-pipeline>button{display:flex;flex-direction:column;justify-content:flex-start}
+.commercial-pipeline .commercial-pipeline__stages{margin-top:var(--arcd-space-2);white-space:normal;overflow:visible;color:var(--arcd-text-muted)}
+.commercial-result-count{color:var(--arcd-text-secondary);font-size:var(--arcd-type-label)}
+.commercial-lead-list{display:flex;flex-direction:column;gap:var(--arcd-space-1);margin:0;padding:0;list-style:none}
+.commercial-lead-row{display:grid;width:100%;grid-template-columns:minmax(0,1fr) auto;gap:var(--arcd-space-3);padding:var(--arcd-space-2) var(--arcd-space-3);border:var(--arcd-border-width) solid var(--arcd-border-default);border-radius:var(--arcd-box-radius);background:var(--arcd-surface-card);color:var(--arcd-text-primary);text-align:start;cursor:pointer;font:inherit}
+.commercial-lead-row:hover{background:var(--arcd-surface-subtle)}
+.commercial-lead-row:focus-visible{outline:2px solid var(--arcd-focus-ring);outline-offset:var(--arcd-space-half)}
+.commercial-lead-row__main,.commercial-lead-row__side{display:flex;flex-direction:column;gap:var(--arcd-space-half);min-width:0}
+.commercial-lead-row__side{align-items:flex-end;text-align:end}
+.commercial-lead-row b{font-size:var(--arcd-type-body);font-weight:600;font-variant-numeric:tabular-nums}
+.commercial-lead-row span>span,.commercial-lead-row__side>span{color:var(--arcd-text-secondary);font-size:var(--arcd-type-label);overflow-wrap:anywhere}
+.commercial-report-section{display:flex;flex-direction:column;gap:var(--arcd-space-2)}
+.commercial-report-section>h3{color:var(--arcd-text-primary);font-size:var(--arcd-type-card-title);font-weight:600}
+.commercial-report-card{display:grid;grid-template-columns:1fr 1fr;gap:var(--arcd-space-2);margin:0;padding:var(--arcd-box-padding);border:var(--arcd-border-width) solid var(--arcd-border-default);border-radius:var(--arcd-box-radius);background:var(--arcd-surface-card)}
+.commercial-report-card dt{color:var(--arcd-text-secondary);font-size:var(--arcd-type-caption)}
+.commercial-report-card dd{margin:0;color:var(--arcd-text-primary);font-size:var(--arcd-type-label);font-variant-numeric:tabular-nums}
+.commercial-report-card>div:first-child{grid-column:1/-1}
+.term-hint{vertical-align:middle;color:var(--arcd-text-secondary)}
+@media(max-width:640px){.commercial-lead-row{grid-template-columns:1fr}.commercial-lead-row__side{align-items:flex-start;text-align:start}}
