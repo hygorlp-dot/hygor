@@ -97,13 +97,19 @@ Conteúdo gerado de `src/features/help/help-content.js`, a mesma fonte da ajuda 
 - [Patrimônio da empresa](#guia-patrimonio)
 - [Cadastros](#guia-cad)
 - [IA](#guia-ia)
-- [Configurar Gemini](#guia-ia_config)
+- [Integração de IA](#guia-ia_config)
 - [Minha equipe · Restrições por ação](#guia-config_perfis_acoes)
 - [Minha equipe · Ações liberadas](#guia-config_acoes_liberadas)
-- [Ajustes · Minha equipe](#guia-config_membros)
+- [Central do administrador · Minha equipe](#guia-config_membros)
 - [Financeiro · Relatório completo por obra](#guia-fin_relatorios_obra)
 - [Ajustes](#guia-config)
-- [Telas antigas](#guia-obsoletos)
+- [Ajustes · Preferências pessoais](#guia-config_preferencias)
+- [Ajustes · Dados da empresa](#guia-config_empresa)
+- [Ajustes · Tributação](#guia-config_tributacao)
+- [Ajustes · Liberações do ponto](#guia-config_liberacoes)
+- [Ajustes · Feriados](#guia-config_feriados)
+- [Ajustes · Backup](#guia-config_backup)
+- [Arquivo de obras e pessoas](#guia-obsoletos)
 - [FVS / FVM](#guia-obra_qualidade)
 - [Segurança da obra](#guia-obra_seguranca)
 - [Portal do cliente](#guia-obra_portal)
@@ -639,10 +645,10 @@ Entre com um perfil autorizado para administração.
 
 ### Como fazer
 
-1. Escolha o painel em Áreas da administração. Na auditoria, use Pesquisar e abra Filtros para refinar. Anterior e Próxima percorrem todos os resultados. Abra Indicadores e ferramentas da auditoria para consultar o resumo ou exportar.
+1. Escolha o painel em Áreas da administração. Na auditoria, use Pesquisar e abra Filtros para refinar. Anterior e Próxima percorrem todos os resultados. Abra Indicadores e ferramentas da auditoria para consultar o resumo ou exportar. Gerar resumo por IA fica indisponível, com o motivo, quando não há alterações no recorte ou a IA não está configurada. Se um filtro não encontrar nada, use Limpar filtros.
 2. Abra a pendência e confira o usuário, a obra ou o registro de origem.
 3. Trate o problema na função correspondente e confira o retorno.
-4. Em Referências e ferramentas técnicas, abra Núcleo relacional e use Copiar caixa e notas para as tabelas novas. A cópia vale para a empresa aberta: para copiar a outra empresa, troque a empresa no cabeçalho e use o botão de novo. Confira se Caixa da obra e Notas fiscais mostram 0 divergências.
+4. Em Ferramentas técnicas, abra Núcleo relacional e use Copiar caixa e notas para as tabelas novas. A cópia vale para a empresa aberta: para copiar a outra empresa, troque a empresa no cabeçalho e use o botão de novo. Confira se Caixa da obra e Notas fiscais mostram 0 divergências.
 
 ### Como conferir se deu certo
 
@@ -1367,8 +1373,9 @@ Escolha Pessoal de obra, Administrativo ou Todos; depois confira a obra e o per�
 1. Confira a data. O nome abre a ficha conforme seu acesso.
 2. Marque Presente, Meio dia ou Falta. Mais opções reúne outras situações, jornada e observações. Para atestado, abra Mais opções e escolha Atestado. Confira funcionário e data, use Selecionar imagem do atestado e depois Confirmar e anexar. Se a imagem ainda não estiver disponível, use Registrar AT e anexar depois. Para completar um atestado já marcado, abra Anexar atestado.
 3. Transferir e Desligar ficam no cartão quando permitidos. Confira e confirme; Cancelar não grava.
-4. Na lista, confira o intervalo de resultados. Anterior e Próxima mostram até 12 registros por página; a busca considera toda a lista disponível, não só a página atual. Alterar o recorte volta à primeira página. Totais e relatórios continuam usando o conjunto completo.
-5. No celular, abra Obras com ponto pendente para escolher uma obra que precisa de conferência. Pesquisar no ponto consulta todo o recorte em páginas de até seis pessoas. Abra Ações em lote para ler o alcance e usar Todos presentes ou Todos com falta.
+4. Em dia já finalizado, o pedido de liberação mostra para qual e-mail vai: o E-mail aprovador de Ajustes ou, sem ele, o do administrador cadastrado. Sem nenhum dos dois, Enviar solicitação fica indisponível e o administrador usa Abrir Ajustes para configurar.
+5. Na lista, confira o intervalo de resultados. Anterior e Próxima mostram até 12 registros por página; a busca considera toda a lista disponível, não só a página atual. Alterar o recorte volta à primeira página. Totais e relatórios continuam usando o conjunto completo.
+6. No celular, abra Obras com ponto pendente para escolher uma obra que precisa de conferência. Pesquisar no ponto consulta todo o recorte em páginas de até seis pessoas. Abra Ações em lote para ler o alcance e usar Todos presentes ou Todos com falta.
 
 ### Como conferir se deu certo
 
@@ -2361,13 +2368,13 @@ Tenha identificação do bem e responsável atual.
 
 ### Como fazer
 
-1. Pesquise o bem e use Anterior ou Próxima para percorrer os resultados no celular. O nome do bem abre o cadastro. Relatório e importação reúne Relatório e Importar NF no celular.
+1. Pesquise o bem e use Anterior ou Próxima para percorrer os resultados no celular. O nome do bem abre o cadastro. Relatório e importação reúne Relatório e Importar NF no celular. Sem nenhum bem, use Novo bem ou Importar NF na própria lista.
 2. Use Mover na linha para alterar local ou responsável e Registrar movimentação para confirmar. Cancelar não grava.
 3. Mais ações reúne Histórico e Alterar status…. Confira documentos e identificação antes de salvar.
 
 ### Como conferir se deu certo
 
-Confira local e responsável após salvar.
+Confira local e responsável após salvar. Com nota fiscal ou documento mostra quantos bens ativos têm documento.
 
 ### O que merece atenção
 
@@ -2377,7 +2384,7 @@ Patrimônio identifica o bem; estoque acompanha materiais e quantidades.
 
 ## Cadastros
 
-Manter as informações usadas pelos outros módulos.
+Manter as tabelas de referência usadas pelos outros módulos.
 
 ### Antes de começar
 
@@ -2385,11 +2392,12 @@ Escolha o tipo de cadastro e pesquise se o registro já existe.
 
 ### Como fazer
 
-1. Abra a categoria de cadastro desejada.
+1. Escolha um cartão, como Unidades de medida ou Insumos. Cada cartão mostra a quantidade e Abrir.
 2. Inclua ou edite os dados permitidos, conferindo documentos, nomes e unidades.
 3. Em Composições, selecione a composição da empresa para abrir o editor. Confira a origem e o custo unitário.
 4. Use Adicionar item manual para incluir um insumo. Em telas estreitas, role a tabela para acessar os demais campos.
 5. Selecione Salvar no cadastro e confira a composição na lista. Use Cancelar para fechar sem gravar.
+6. Obras, Equipes e Usuários têm tela própria: os cartões de baixo abrem essas telas.
 
 ### Como conferir se deu certo
 
@@ -2411,9 +2419,10 @@ Defina sua pergunta e a obra ou período de interesse.
 
 ### Como fazer
 
-1. Escreva uma pergunta com contexto e objetivo claros.
-2. Leia a resposta e confira os registros ou fontes indicados.
-3. Verifique os dados na tela de origem antes de tomar uma decisão.
+1. Use uma das Perguntas rápidas ou escreva em Sua pergunta e use Enviar.
+2. Leia a resposta. Abaixo dela, Respondido por mostra o motor: IA generativa (Gemini) ou Análise local automática, feita por regras do sistema sobre os dados cadastrados.
+3. Use os atalhos da resposta, como Abrir Equipes ou Abrir Obras, para corrigir na tela de origem.
+4. Depois da primeira pergunta, Copiar última resposta copia o texto.
 
 ### Como conferir se deu certo
 
@@ -2421,31 +2430,32 @@ A resposta ajuda a localizar ou compreender a informação.
 
 ### O que merece atenção
 
-A IA pode errar. Uma sugestão não substitui a confirmação de uma operação no sistema.
+A IA pode errar. Uma sugestão não substitui a confirmação na tela de origem. Se aparecer IA generativa não configurada, as respostas vêm só da análise local; o administrador configura a chave em Integração de IA.
 
 <a id="guia-ia_config"></a>
 
-## Configurar Gemini
+## Integração de IA
 
-Configurar a integração de inteligência artificial.
+Conectar a chave do Google Gemini usada pelas funções de IA do MARCELL.
 
 ### Antes de começar
 
-Use um perfil autorizado e tenha os dados da integração.
+Use perfil de administrador e crie a chave no Google AI Studio.
 
 ### Como fazer
 
-1. Abra as opções de configuração disponíveis.
-2. Informe os dados solicitados sem compartilhar credenciais em mensagens.
-3. Salve e confira o estado da conexão ou teste disponível.
+1. Abra Integração de IA em Administração.
+2. Cole a chave em Chave da API Gemini. O botão Validar e conectar só fica ativo com a chave colada.
+3. Use Validar e conectar e confira o selo de situação e o modelo informado.
+4. Para trocar, cole a nova chave e use Validar e substituir. Desconectar remove a chave configurada pelo administrador.
 
 ### Como conferir se deu certo
 
-O sistema informa se a integração está disponível.
+O selo mostra Gemini conectado e o modelo em uso.
 
 ### O que merece atenção
 
-Se a conexão falhar, confira a configuração com o administrador; não publique credenciais.
+Não envie a chave por mensagem ou e-mail. Depois de validada, ela fica só no servidor e não aparece de novo. O nível gratuito do Google tem limites de uso.
 
 <a id="guia-config_perfis_acoes"></a>
 
@@ -2503,7 +2513,7 @@ Importar extrato bancário e consultar o Banco Inter também permite ler os movi
 
 <a id="guia-config_membros"></a>
 
-## Ajustes · Minha equipe
+## Central do administrador · Minha equipe
 
 Consultar os membros e administrar os acessos da empresa.
 
@@ -2514,7 +2524,7 @@ Confira o perfil e as obras que cada pessoa deve acessar. Alterações de acesso
 ### Como fazer
 
 1. Em Minha equipe, use Restrição por obra para localizar membros vinculados a uma obra específica. Escolha Sem restrição de obra para ver os membros cujo cadastro permite consultar todas as obras que o perfil autoriza. Combine com a busca, a situação e o perfil.
-2. Em Ajustes, use Minha equipe. Busque por nome ou e-mail e refine Situação do membro e Perfil do membro.
+2. Na Central do administrador, escolha Usuários e permissões (em Ajustes, o atalho Usuários e permissões abre essa área). Busque por nome ou e-mail e refine Situação do membro e Perfil do membro.
 3. Como administrador, use Adicionar membro ou clique no nome para editar. Confira Dados do membro e Permissões de acesso.
 4. Revise as telas marcadas, o perfil e a restrição de obra. Use Salvar e aguarde a confirmação.
 5. No menu Ações do membro, localize Restrições por ação, Ações liberadas, Ativar login ou Redefinir senha, Definir PIN, Liberar todas as obras e Ativar membro ou Inativar membro, conforme o registro.
@@ -2526,7 +2536,7 @@ O cadastro mostra o perfil e a situação esperados após a confirmação.
 
 ### O que merece atenção
 
-PIN é o código de identificação do operador. Administrador restrito a uma obra cadastra, edita, ativa login e define PIN somente de membros dela; os demais ficam com o administrador de acesso geral. Inativar o acesso do membro não registra desligamento do funcionário. Última atividade depende das sessões disponíveis; use Atualizar on-line para consultar novamente.
+PIN é o código de identificação do operador. Administrador restrito a uma obra cadastra, edita, ativa login e define PIN somente de membros dela; os demais ficam com o administrador de acesso geral. Inativar o acesso do membro não registra desligamento do funcionário. Última atividade depende das sessões disponíveis; use Atualizar on-line para consultar novamente. Quem esqueceu a senha recebe uma senha temporária por Redefinir senha.
 
 <a id="guia-fin_relatorios_obra"></a>
 
@@ -2557,50 +2567,197 @@ Custos reconhecidos e pagamentos são análises diferentes. Componentes ausentes
 
 ## Ajustes
 
-Manter parâmetros e configurações da empresa.
+Manter as preferências pessoais e os parâmetros da empresa, um assunto por vez.
 
 ### Antes de começar
 
-Identifique qual configuração precisa mudar e quem é responsável.
+Saiba qual assunto quer mudar. Ajustes que valem para toda a empresa exigem administrador.
 
 ### Como fazer
 
-1. No celular, toque no grupo de configurações para expandi-lo, como Empresa ou DRE e tributação. Recolher a seção conserva o preenchimento enquanto a tela está aberta.
-2. Confira os valores atuais antes de editar.
-3. Para ajustar permissões individuais de um membro, abra Minha equipe e use Restrições por ação ou Ações liberadas no menu Ações (somente administrador sem restrição por obra).
-4. Salve e verifique a confirmação e o comportamento afetado.
+1. Escolha o assunto em Assuntos dos ajustes: Preferências pessoais, Dados da empresa, Tributação, Liberações do ponto, Feriados ou Backup. No celular, o mesmo seletor aparece como lista.
+2. Confira os valores atuais antes de editar. Cada assunto tem um só botão principal, como Salvar dados da empresa ou Salvar alíquotas.
+3. Salve e aguarde a confirmação na tela.
+4. Usuários e a chave de IA têm tela própria: em Ajustes em outras telas, use Usuários e permissões para abrir a Central do administrador ou Integração de IA para configurar a chave.
 
 ### Como conferir se deu certo
 
-O parâmetro apresenta o valor esperado após a confirmação.
+O assunto mostra o valor salvo depois da confirmação.
 
 ### O que merece atenção
 
-Confira o alcance de uma alteração que afeta toda a empresa.
+Mudanças em Dados da empresa e Tributação valem para toda a empresa. Para sair do sistema, use Sair do sistema no rodapé do menu lateral.
+
+<a id="guia-config_preferencias"></a>
+
+## Ajustes · Preferências pessoais
+
+Escolher o tema e o espaço entre os controles da sua tela.
+
+### Antes de começar
+
+Nada a preparar: a preferência vale só para você, neste navegador.
+
+### Como fazer
+
+1. Em Ajustes, escolha Preferências pessoais.
+2. Escolha o Tema e a Densidade. A tela muda na hora.
+3. Use Restaurar padrão para voltar ao MARCELL Preciso com densidade padrão.
+
+### Como conferir se deu certo
+
+A aparência escolhida fica salva neste navegador.
+
+### O que merece atenção
+
+Aparência não altera dados, permissões nem regras.
+
+<a id="guia-config_empresa"></a>
+
+## Ajustes · Dados da empresa
+
+Manter nome, CNPJ e contatos usados em documentos, avisos e solicitações.
+
+### Antes de começar
+
+Tenha o CNPJ, os e-mails e os números de WhatsApp com DDI e DDD.
+
+### Como fazer
+
+1. Em Ajustes, escolha Dados da empresa.
+2. Preencha os campos. O texto abaixo de cada campo mostra o formato: CNPJ com 14 dígitos e WhatsApp só com números, como 5581999990000. Ao sair do CNPJ, os dados da Receita são buscados.
+3. Em E-mail aprovador, informe quem recebe os pedidos de liberação do ponto.
+4. Use Salvar dados da empresa e aguarde a confirmação.
+
+### Como conferir se deu certo
+
+Os dados aparecem nos documentos e avisos da empresa.
+
+### O que merece atenção
+
+Sem E-mail aprovador, os pedidos de liberação vão para o administrador ativo com e-mail cadastrado; sem nenhum dos dois, o Ponto pede para configurar antes de enviar.
+
+<a id="guia-config_tributacao"></a>
+
+## Ajustes · Tributação
+
+Informar as alíquotas usadas no cálculo automático do DRE (Demonstração do Resultado) da empresa.
+
+### Antes de começar
+
+Tenha as alíquotas informadas pela contabilidade.
+
+### Como fazer
+
+1. Em Ajustes, escolha Tributação.
+2. Preencha ISS, PIS e COFINS sobre o faturamento e, se houver, IR estimado e CSLL estimada. Use vírgula para decimais, como 0,65.
+3. Confira a Carga sobre faturamento calculada abaixo dos campos.
+4. Use Salvar alíquotas e aguarde a confirmação.
+
+### Como conferir se deu certo
+
+O DRE da empresa passa a usar as alíquotas salvas.
+
+### O que merece atenção
+
+No Simples Nacional, preencha só o ISS com a alíquota efetiva total e deixe os demais vazios, para não somar o imposto duas vezes. Campo com letra ou símbolo mostra o erro e não é salvo.
+
+<a id="guia-config_liberacoes"></a>
+
+## Ajustes · Liberações do ponto
+
+Decidir os pedidos para alterar um ponto já finalizado.
+
+### Antes de começar
+
+Leia o motivo informado por quem pediu.
+
+### Como fazer
+
+1. Em Ajustes, escolha Liberações do ponto. O número ao lado do nome mostra quantos pedidos aguardam.
+2. Em cada pedido, confira obra, data, trabalhador e motivo.
+3. Use Liberar por 30 min para permitir a correção ou Recusar.
+4. Confira o resultado em Histórico de liberações.
+
+### Como conferir se deu certo
+
+O pedido sai da lista e aparece no histórico como Aprovada ou Recusada.
+
+### O que merece atenção
+
+A liberação vale por 30 minutos; depois o ponto volta a ficar bloqueado.
+
+<a id="guia-config_feriados"></a>
+
+## Ajustes · Feriados
+
+Conferir os feriados considerados no ponto e na data de pagamento.
+
+### Antes de começar
+
+Escolha o ano que quer conferir.
+
+### Como fazer
+
+1. Em Ajustes, escolha Feriados.
+2. Em Ano, escolha o ano.
+3. Confira a lista de datas.
+
+### Como conferir se deu certo
+
+Você vê os feriados que o ponto e a folha consideram.
+
+### O que merece atenção
+
+A lista reúne feriados nacionais, de Pernambuco e de Caruaru e os incluídos pela empresa.
+
+<a id="guia-config_backup"></a>
+
+## Ajustes · Backup
+
+Guardar uma cópia dos dados da empresa fora do sistema.
+
+### Antes de começar
+
+Tenha um local seguro para guardar o arquivo.
+
+### Como fazer
+
+1. Em Ajustes, escolha Backup.
+2. Use Exportar backup. O navegador baixa um arquivo JSON.
+3. Guarde o arquivo em local seguro.
+
+### Como conferir se deu certo
+
+O arquivo com os dados da empresa fica no seu computador.
+
+### O que merece atenção
+
+O arquivo contém dados pessoais da equipe: não envie por e-mail nem compartilhe sem necessidade.
 
 <a id="guia-obsoletos"></a>
 
-## Telas antigas
+## Arquivo de obras e pessoas
 
-Consultar funções antigas preservadas no sistema.
+Consultar obras concluídas ou pausadas e funcionários desligados, e reativá-los quando preciso.
 
 ### Antes de começar
 
-Confira se existe uma tela atual para a mesma tarefa.
+Confira se a obra ou a pessoa deve mesmo voltar à operação.
 
 ### Como fazer
 
-1. Localize a função antiga necessária.
-2. Leia as orientações e confira os registros existentes.
-3. Use o módulo atual indicado para continuar o trabalho, quando houver.
+1. Em Itens do arquivo, escolha Obras ou Pessoas. O número ao lado mostra quantos itens há.
+2. Em uma obra, use Ver dados para abrir Obras ou Reativar para devolvê-la à lista de obras ativas.
+3. Em uma pessoa, use Editar para abrir o cadastro em Equipes ou Readmitir para reativá-la.
 
 ### Como conferir se deu certo
 
-Você identificou a informação antiga e o caminho atual para a tarefa.
+O item reativado volta para a tela de operação.
 
 ### O que merece atenção
 
-Evite manter o mesmo lançamento em duas telas; confira a origem antes de registrar.
+Nada aqui foi apagado: ponto, DRE e contratos continuam preservados para consulta.
 
 <a id="guia-obra_qualidade"></a>
 
@@ -4868,7 +5025,7 @@ O fornecedor abre o link enviado por Compras, confere os itens, informa Seu nome
 
 ### Entrar na plataforma
 
-Em Entrar na plataforma, escolha E-mail e senha ou PIN de acesso. Preencha E-mail corporativo e Senha e use Acessar central MARCELL. Em dispositivo pessoal, marque Manter conectado neste dispositivo para reabrir a ERP sem digitar a senha por até sete dias. Use Sair do sistema para encerrar o acesso. Para mudar a senha, selecione Alterar senha ao lado do rótulo Senha, preencha o e-mail, a senha atual e a nova senha duas vezes, depois selecione Salvar nova senha. Entre novamente com a nova senha. Se esqueceu a senha ou precisa pedir acesso, fale com o administrador da empresa. Para usar o PIN, informe E-mail ou nome completo e selecione Continuar com PIN. Use o teclado da tela. Com quatro ou cinco dígitos, selecione Confirmar acesso. Com seis, a verificação começa ao digitar o último dígito.
+Em Entrar na plataforma, escolha E-mail e senha ou PIN de acesso. Preencha E-mail corporativo e Senha e use Acessar central MARCELL. Em dispositivo pessoal, marque Manter conectado neste dispositivo para reabrir a ERP sem digitar a senha por até sete dias. Use Sair do sistema para encerrar o acesso. Para mudar a senha quando sabe a atual, selecione Alterar senha ao lado do rótulo Senha, preencha o e-mail, a senha atual e a nova senha duas vezes, depois selecione Salvar nova senha. Entre novamente com a nova senha. Não há recuperação automática: se esqueceu a senha, peça ao administrador da empresa para redefinir em Central do administrador, Usuários e permissões; ele entrega uma senha temporária. Quem ainda não tem acesso também é cadastrado ali pelo administrador. Para usar o PIN, informe E-mail ou nome completo e selecione Continuar com PIN. Use o teclado da tela. Com quatro ou cinco dígitos, selecione Confirmar acesso. Com seis, a verificação começa ao digitar o último dígito.
 
 ### Arquivos privados por empresa
 

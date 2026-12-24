@@ -2,41 +2,66 @@ import { useState } from "react";
 import { Badge, Btn, CampoCNPJ, Ic, Inp, PageHero, Sel } from "../../legacy/ui.jsx";
 import { C } from "../../legacy/palette.js";
 import { fmtDateFull, pct1, today, uid } from "../../legacy/format.js";
-import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
+import { contar } from "../../design-system/copy.js";
+import { FormSection } from "../../design-system/patterns/FormSection.jsx";
+import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
 import { ThemeSettings } from "../../design-system/theme/ThemeSettings";
 import { useBreakpoint } from "../../hooks/useBreakpoint";
-import { GestaoUsuarios, ROLES } from "../../domains/administracao/LegacySettings.jsx";
 import { getPayrollHolidays } from "../../domains/ponto/attendance-engine";
 import { OPERATIONAL_COMMAND } from "../../domains/sync/operational-commands";
-import { IntegracaoGemini } from "../ia/AgenteIA.jsx";
+import { ALIQUOTA_FIELDS, formatAliquotaInput, parseAliquotaInput } from "../../domains/config/aliquota-input.js";
+import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
+import { useHelpTopic } from "../help/HelpContext.jsx";
+import { FlowTabs, useWorkflow } from "../workflow/WorkflowNavigation.jsx";
+import { useWorkspaceState } from "../workflow/workspace-session.jsx";
 
 const pct2 = valor => `${new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(valor) || 0)}%`;
 // Mesmo identificador de operação do ponto usado no LegacyApp.
 const pointOperationId = () => crypto.randomUUID();
+const STATUS_LABEL = { approved: "Aprovada", rejected: "Recusada", pending: "Pendente" };
+
+const aliquotasDoFormulario = config => Object.fromEntries(ALIQUOTA_FIELDS.map(field => [field, formatAliquotaInput(config?.[field])]));
 
 //
-// Configurações / aprovações
+// Ajustes da empresa. Cada assunto tem a sua seção e a sua única ação principal.
+// Usuários e a chave de IA têm tela própria; aqui ficam só os atalhos.
 //
-export function Config({ data, update, showToast, currentUser, onLogout, dispatchAttendanceCommand, dispatchCommand }) {
-  const { formGrid, isMobile } = useBreakpoint();
+export function Config({ data, showToast, currentUser, dispatchAttendanceCommand, dispatchCommand, onTab }) {
+  const { formGrid } = useBreakpoint();
+  const { navigate } = useWorkflow();
   const [form, setForm] = useState(data.config);
+  const [aliquotas, setAliquotas] = useState(() => aliquotasDoFormulario(data.config));
+  const [secao, setSecao] = useWorkspaceState("config", "secao", "preferencias");
   const [holidayYear, setHolidayYear] = useState(new Date().getFullYear());
+  useHelpTopic("config", `config_${secao}`, 5);
   const setField = key => value => setForm(f => ({ ...f, [key]: value }));
+  const setAliquota = key => value => setAliquotas(a => ({ ...a, [key]: value }));
   const holidays = getPayrollHolidays(data, holidayYear);
+  const aliquotaNumbers = Object.fromEntries(ALIQUOTA_FIELDS.map(field => [field, parseAliquotaInput(aliquotas[field])]));
+  const aliquotaErrors = Object.fromEntries(ALIQUOTA_FIELDS.map(field => [field, Number.isFinite(aliquotaNumbers[field]) ? "" : "Use só números, com vírgula para decimais. Ex.: 0,65"]));
+  const somaAliquotas = (...fields) => fields.reduce((total, field) => total + (Number.isFinite(aliquotaNumbers[field]) ? aliquotaNumbers[field] : 0), 0);
 
-  const saveConfig = async () => {
+  const saveConfig = async (fields, successMessage) => {
     const result=await dispatchCommand(atual=>({
       type:OPERATIONAL_COMMAND.COMPANY_CONFIG_SAVED,
       idempotencyKey:`configuracao-empresa-${uid()}`,
       expectedVersion:Number(form.version||0),
-      payload:{config:{...atual.config,...form}},
+      payload:{config:{...atual.config,...form,...fields}},
     }));
     if(!result?.ok){
       showToast(result?.reason||"As configurações não foram confirmadas pelo servidor.","error");
       return;
     }
-    if(result.data?.config)setForm(result.data.config);
-    showToast("Configurações salvas.");
+    if(result.data?.config){setForm(result.data.config);setAliquotas(aliquotasDoFormulario(result.data.config));}
+    showToast(successMessage);
+  };
+  const saveCompany = () => saveConfig({}, "Dados da empresa salvos.");
+  const saveAliquotas = () => {
+    if (ALIQUOTA_FIELDS.some(field => aliquotaErrors[field])) {
+      showToast("Confira as alíquotas destacadas antes de salvar.", "error");
+      return;
+    }
+    saveConfig(aliquotaNumbers, "Alíquotas salvas.");
   };
 
   const approveRequest = async id => {
@@ -66,7 +91,7 @@ export function Config({ data, update, showToast, currentUser, onLogout, dispatc
   };
 
   const pending = (data.unlockRequests||[]).filter(r => r.status === "pending").slice().reverse();
-  const recent = data.unlockRequests.slice().reverse().slice(0, 12);
+  const recent = (data.unlockRequests||[]).slice().reverse().slice(0, 12);
 
   const exportBackup = () => {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
@@ -81,132 +106,104 @@ export function Config({ data, update, showToast, currentUser, onLogout, dispatc
     showToast("Backup exportado.");
   };
 
+  const openUsers = () => navigate ? navigate("admin_central", {}, { action: "open-users" }) : onTab?.("admin_central");
+  const openIntegration = () => navigate ? navigate("ia_config", {}) : onTab?.("ia_config");
+  const canOpenCentral = podeAcessarAba(currentUser, "admin_central");
+  const canOpenIntegration = podeAcessarAba(currentUser, "ia_config");
+
+  const steps = [
+    { id: "preferencias", label: "Preferências pessoais", description: "Tema e espaçamento da tela. Valem só para você, neste navegador." },
+    { id: "empresa", label: "Dados da empresa", description: "Nome, CNPJ e contatos usados em documentos, avisos e solicitações." },
+    { id: "tributacao", label: "Tributação", description: "Alíquotas usadas no cálculo automático do DRE da empresa." },
+    { id: "liberacoes", label: "Liberações do ponto", count: pending.length || null, description: "Pedidos para alterar um ponto já finalizado." },
+    { id: "feriados", label: "Feriados", description: "Feriados considerados no ponto e na data de pagamento." },
+    { id: "backup", label: "Backup", description: "Cópia dos dados da empresa em arquivo, para guardar fora do sistema." },
+  ];
+
   return (
     <div className="anim" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
-      <PageHero
-        eyebrow="Sistema"
-        title="Configurações"
-        description="Aparência, dados da empresa, aprovações e calendário."
-      />
+      <PageHero title="Ajustes" description="Preferências pessoais e parâmetros da empresa, um assunto por vez." />
+      <FlowTabs label="Assuntos dos ajustes" active={secao} onChange={setSecao} steps={steps} />
 
-      <TaskDisclosure enabled={isMobile} summary="Aparência">
-        <ThemeSettings />
-      </TaskDisclosure>
+      {secao === "preferencias" && <ThemeSettings />}
 
-      <TaskDisclosure enabled={isMobile} summary="Empresa">
-      <div style={{ background: "var(--arcd-surface-card)", border: `var(--arcd-border-width) solid var(--arcd-border-default)`, padding: "var(--arcd-space-3)" }}>
-        <h3 style={{ fontFamily:"var(--arcd-font-sans)", color: C.yellow, textTransform: "uppercase", marginBottom: "var(--arcd-space-2)" }}>Empresa</h3>
-        <div style={{ display: "grid", gridTemplateColumns:formGrid(2), gap: "var(--arcd-space-2)" }}>
+      {secao === "empresa" && <FormSection title="Dados da empresa">
+        <div style={{ display: "grid", gridTemplateColumns:formGrid(2), gap: "var(--arcd-space-3)", alignItems: "start" }}>
           <Inp label="Empresa" value={form.companyName} onChange={setField("companyName")} />
-          <Inp label="Produto" value={form.productName} onChange={setField("productName")} />
+          <Inp label="Produto" value={form.productName} onChange={setField("productName")} description="Nome do sistema mostrado nos documentos." />
           <CampoCNPJ value={form.cnpj} onChange={setField("cnpj")} onEncontrado={d=>setForm(f=>({...f, companyName: f.companyName||d.razaoSocial||d.nome }))}/>
           <Inp label="Responsável RH" value={form.hrName} onChange={setField("hrName")} />
-          <Inp label="E-mail RH" value={form.hrEmail} onChange={setField("hrEmail")} />
-          <Inp label="WhatsApp RH (c/ DDI)" value={form.hrPhone} onChange={setField("hrPhone")} placeholder="5581999990000" />
-          <Inp label="WhatsApp de Compras (c/ DDI)" value={form.whatsappCompras} onChange={setField("whatsappCompras")} placeholder="5581999990000" />
-          <Inp label="E-mail aprovador" value={form.approverEmail} onChange={setField("approverEmail")} />
+          <Inp label="E-mail RH" type="email" value={form.hrEmail} onChange={setField("hrEmail")} />
+          <Inp label="WhatsApp RH" inputMode="tel" value={form.hrPhone} onChange={setField("hrPhone")} description="Só números, com DDI 55 e DDD. Ex.: 5581999990000" />
+          <Inp label="WhatsApp de Compras" inputMode="tel" value={form.whatsappCompras} onChange={setField("whatsappCompras")} description="Só números, com DDI e DDD." />
+          <Inp label="E-mail aprovador" type="email" value={form.approverEmail} onChange={setField("approverEmail")} description="Recebe os pedidos de liberação do ponto. Vazio: vai para o administrador cadastrado." />
         </div>
-        <div style={{ marginTop: "var(--arcd-space-3)" }}><Btn onClick={saveConfig}><Ic n="check" /> Salvar configurações</Btn></div>
-      </div>
-      </TaskDisclosure>
+        <div style={{ marginTop: "var(--arcd-space-3)" }}><Btn v="primary" onClick={saveCompany}><Ic n="check" /> Salvar dados da empresa</Btn></div>
+      </FormSection>}
 
-      <TaskDisclosure enabled={isMobile} summary="Integração Gemini">
-        <IntegracaoGemini showToast={showToast}/>
-      </TaskDisclosure>
-
-      {/* DRE - Alíquotas e tributação */}
-      <TaskDisclosure enabled={isMobile} summary="DRE e tributação">
-      <div style={{ background:"var(--arcd-surface-card)", border:`var(--arcd-border-width) solid var(--arcd-border-default)`, borderRadius:"var(--arcd-box-radius)", padding:"var(--arcd-space-3)" }}>
-        <h3 style={{ fontFamily:"var(--arcd-font-sans)", fontWeight:600, color:C.yellow, textTransform:"uppercase", letterSpacing:.5, marginBottom:"var(--arcd-space-1)", fontSize:"var(--arcd-type-body)" }}>DRE - Tributação</h3>
-        <p style={{ fontSize:"var(--arcd-type-label)", color:"var(--arcd-text-secondary)", marginBottom:"var(--arcd-space-3)" }}>Configure as alíquotas para o cálculo automático do DRE da empresa.</p>
-        <div style={{ display:"grid", gridTemplateColumns:formGrid(2), gap:"var(--arcd-space-2)" }}>
-          <Inp label="ISS (%)" type="number" value={String(form.aliquotaISS||"")} onChange={v=>setField("aliquotaISS")(v)} placeholder="Ex.: 5"/>
-          <Inp label="PIS (%)" type="number" value={String(form.aliquotaPIS||"")} onChange={v=>setField("aliquotaPIS")(v)} placeholder="Ex.: 0.65"/>
-          <Inp label="COFINS (%)" type="number" value={String(form.aliquotaCOFINS||"")} onChange={v=>setField("aliquotaCOFINS")(v)} placeholder="Ex.: 3"/>
-          <div style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)",display:"flex",alignItems:"center"}}>
-            <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Simples Nacional: use ISS apenas (alíquota efetiva total)</p>
-          </div>
-          <Inp label="IR - Alíquota estimada (%)" type="number" value={String(form.aliquotaIR||"")} onChange={v=>setField("aliquotaIR")(v)} placeholder="Ex.: 15"/>
-          <Inp label="CSLL - Alíquota estimada (%)" type="number" value={String(form.aliquotaCSLL||"")} onChange={v=>setField("aliquotaCSLL")(v)} placeholder="Ex.: 9"/>
+      {secao === "tributacao" && <FormSection title="Tributação do DRE" description="Percentuais sobre o faturamento. Use vírgula para decimais, como em 0,65.">
+        <ScopeNote title="Simples Nacional">preencha só o ISS com a alíquota efetiva total do Simples e deixe PIS, COFINS, IR e CSLL vazios, para não somar o imposto duas vezes.</ScopeNote>
+        <div style={{ display:"grid", gridTemplateColumns:formGrid(2), gap:"var(--arcd-space-3)", marginTop:"var(--arcd-space-3)", alignItems:"start" }}>
+          <Inp label="ISS (%)" inputMode="decimal" value={aliquotas.aliquotaISS} onChange={setAliquota("aliquotaISS")} error={aliquotaErrors.aliquotaISS} description="Ex.: 5"/>
+          <Inp label="PIS (%)" inputMode="decimal" value={aliquotas.aliquotaPIS} onChange={setAliquota("aliquotaPIS")} error={aliquotaErrors.aliquotaPIS} description="Ex.: 0,65"/>
+          <Inp label="COFINS (%)" inputMode="decimal" value={aliquotas.aliquotaCOFINS} onChange={setAliquota("aliquotaCOFINS")} error={aliquotaErrors.aliquotaCOFINS} description="Ex.: 3"/>
+          <Inp label="IR estimado (%)" inputMode="decimal" value={aliquotas.aliquotaIR} onChange={setAliquota("aliquotaIR")} error={aliquotaErrors.aliquotaIR} description="Provisão sobre o faturamento. Ex.: 1,2"/>
+          <Inp label="CSLL estimada (%)" inputMode="decimal" value={aliquotas.aliquotaCSLL} onChange={setAliquota("aliquotaCSLL")} error={aliquotaErrors.aliquotaCSLL} description="Provisão sobre o faturamento. Ex.: 1,08"/>
         </div>
-        {(Number(form.aliquotaISS||0)+Number(form.aliquotaPIS||0)+Number(form.aliquotaCOFINS||0))>0&&(
-          <div style={{marginTop:"var(--arcd-space-2)",background:`${C.yellow}10`,border:`var(--arcd-border-width) solid ${C.yellow}33`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
-            <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>
-              Carga sobre faturamento: <strong style={{color:C.yellow}}>{pct2(Number(form.aliquotaISS||0)+Number(form.aliquotaPIS||0)+Number(form.aliquotaCOFINS||0))}</strong>
-              {(Number(form.aliquotaIR||0)+Number(form.aliquotaCSLL||0))>0&&<>  Provisão IR+CSLL: <strong style={{color:C.yellow}}>{pct1(Number(form.aliquotaIR||0)+Number(form.aliquotaCSLL||0))}</strong></>}
-            </p>
-          </div>
+        {somaAliquotas("aliquotaISS","aliquotaPIS","aliquotaCOFINS")>0&&(
+          <p role="status" style={{marginTop:"var(--arcd-space-3)",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>
+            Carga sobre faturamento: <strong>{pct2(somaAliquotas("aliquotaISS","aliquotaPIS","aliquotaCOFINS"))}</strong>
+            {somaAliquotas("aliquotaIR","aliquotaCSLL")>0&&<> · Provisão IR+CSLL: <strong>{pct1(somaAliquotas("aliquotaIR","aliquotaCSLL"))}</strong></>}
+          </p>
         )}
-        <div style={{marginTop:"var(--arcd-space-2)"}}><Btn onClick={saveConfig}><Ic n="check"/> Salvar alíquotas</Btn></div>
-      </div>
-      </TaskDisclosure>
+        <div style={{marginTop:"var(--arcd-space-3)"}}><Btn v="primary" onClick={saveAliquotas}><Ic n="check"/> Salvar alíquotas</Btn></div>
+      </FormSection>}
 
-      <TaskDisclosure enabled={isMobile} summary={`Solicitações pendentes · ${pending.length}`}>
-      <div style={{ background: "var(--arcd-surface-card)", border: `var(--arcd-border-width) solid var(--arcd-border-default)`, padding: "var(--arcd-space-3)" }}>
-        <h3 style={{ fontFamily:"var(--arcd-font-sans)", color: C.yellow, textTransform: "uppercase", marginBottom: "var(--arcd-space-2)" }}>Solicitações pendentes</h3>
-        {pending.length === 0 && <p style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)" }}>Nenhuma solicitação pendente.</p>}
-        {pending.map(r => (
-          <div key={r.id} style={{ background: "var(--arcd-surface-card)", border: `var(--arcd-border-width) solid var(--arcd-border-default)`, borderLeft: `var(--arcd-border-width) solid ${C.yellow}`, padding: "var(--arcd-space-3)", marginBottom: "var(--arcd-space-2)" }}>
-            <p style={{ fontWeight:600 }}>{r.obraName}  {fmtDateFull(r.date)}</p>
-            <p style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)" }}>{r.employeeName || "Todos / obra"}</p>
-            <p style={{ color: "var(--arcd-text-muted)", fontSize: "var(--arcd-type-body)", marginTop: "var(--arcd-space-1)" }}>{r.reason}</p>
-            <div style={{ display: "flex", gap: "var(--arcd-space-2)", marginTop: "var(--arcd-space-2)" }}>
-              <Btn v="success" size="sm" onClick={() => approveRequest(r.id)}><Ic n="unlock" /> Aprovar 30 min</Btn>
-              <Btn v="danger" size="sm" onClick={() => rejectRequest(r.id)}><Ic n="x" /> Recusar</Btn>
+      {secao === "liberacoes" && <>
+        <FormSection title="Pedidos aguardando decisão" description={pending.length ? contar(pending.length, "pedido aguardando", "pedidos aguardando") : undefined}>
+          {pending.length === 0 && <p style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)" }}>Nenhum pedido de liberação aguardando decisão.</p>}
+          {pending.map(r => (
+            <div key={r.id} className="mrc-box mrc-box--padded" style={{ marginBottom: "var(--arcd-space-2)" }}>
+              <p style={{ fontWeight:600 }}>{r.obraName} · {fmtDateFull(r.date)}</p>
+              <p style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)" }}>{r.employeeName || "Toda a obra"}</p>
+              <p style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)", marginTop: "var(--arcd-space-1)" }}>{r.reason}</p>
+              <div style={{ display: "flex", gap: "var(--arcd-space-2)", marginTop: "var(--arcd-space-2)", flexWrap: "wrap" }}>
+                <Btn v="secondary" size="sm" onClick={() => approveRequest(r.id)}><Ic n="unlock" /> Liberar por 30 min</Btn>
+                <Btn v="quiet" size="sm" onClick={() => rejectRequest(r.id)}><Ic n="x" /> Recusar</Btn>
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
-      </TaskDisclosure>
+          ))}
+        </FormSection>
+        <FormSection title="Histórico de liberações">
+          {recent.length === 0 && <p style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)" }}>Nenhum pedido registrado.</p>}
+          {recent.map(r => (
+            <div key={r.id} style={{ borderBottom: `var(--arcd-border-width) solid var(--arcd-border-default)`, padding: "var(--arcd-space-2) 0" }}>
+              <p style={{ fontWeight:600, fontSize: "var(--arcd-type-body)" }}>
+                <Badge color={r.status === "rejected" ? C.red : r.status === "approved" ? C.muted : C.orange}>{STATUS_LABEL[r.status] || STATUS_LABEL.pending}</Badge> {r.obraName} · {fmtDateFull(r.date)}
+              </p>
+              <p style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)" }}>{r.employeeName || "Toda a obra"} · {r.reason}</p>
+            </div>
+          ))}
+        </FormSection>
+      </>}
 
-      <TaskDisclosure enabled={isMobile} summary="Histórico de permissões">
-      <div style={{ background: "var(--arcd-surface-card)", border: `var(--arcd-border-width) solid var(--arcd-border-default)`, padding: "var(--arcd-space-3)" }}>
-        <h3 style={{ fontFamily:"var(--arcd-font-sans)", color: C.yellow, textTransform: "uppercase", marginBottom: "var(--arcd-space-2)" }}>Histórico de permissões</h3>
-        {recent.length === 0 && <p style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)" }}>Sem solicitações registradas.</p>}
-        {recent.map(r => (
-          <div key={r.id} style={{ borderBottom: `var(--arcd-border-width) solid var(--arcd-border-default)`, padding: "var(--arcd-space-2) 0" }}>
-            <p style={{ color: r.status === "approved" ? C.green : r.status === "rejected" ? C.red : C.yellow, fontWeight:600, fontSize: "var(--arcd-type-body)" }}>{String(r.status || "pending").toUpperCase()}  {r.obraName}  {fmtDateFull(r.date)}</p>
-            <p style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)" }}>{r.employeeName || "Todos / obra"}  {r.reason}</p>
-          </div>
-        ))}
-      </div>
-      </TaskDisclosure>
+      {secao === "feriados" && <FormSection title="Feriados considerados" description="Nacionais, de Pernambuco e de Caruaru, mais os incluídos pela empresa.">
+        <Sel label="Ano" value={String(holidayYear)} onChange={v => setHolidayYear(Number(v))} options={Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - 1 + i).map(y => ({ v: String(y), l: String(y) }))} />
+        <ul aria-label={`Feriados de ${holidayYear}`} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(8rem, 1fr))", gap: "var(--arcd-space-1)", marginTop: "var(--arcd-space-3)", listStyle: "none", padding: 0 }}>
+          {holidays.map(h => <li key={h}><Badge color={C.muted}>{fmtDateFull(h)}</Badge></li>)}
+        </ul>
+      </FormSection>}
 
-      <TaskDisclosure enabled={isMobile} summary="Feriados considerados">
-      <div style={{ background: "var(--arcd-surface-card)", border: `var(--arcd-border-width) solid var(--arcd-border-default)`, padding: "var(--arcd-space-3)" }}>
-        <h3 style={{ fontFamily:"var(--arcd-font-sans)", color: C.yellow, textTransform: "uppercase", marginBottom: "var(--arcd-space-2)" }}>Feriados considerados</h3>
-          <Sel aria-label="Ano dos feriados" value={String(holidayYear)} onChange={v => setHolidayYear(Number(v))} options={Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - 1 + i).map(y => ({ v: String(y), l: String(y) }))} />
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))", gap: "var(--arcd-space-1)", marginTop: "var(--arcd-space-2)" }}>
-          {holidays.map(h => <Badge key={h} color={C.blue}>{fmtDateFull(h)}</Badge>)}
+      {secao === "backup" && <FormSection title="Backup" description="Baixa um arquivo JSON com todos os dados da empresa. Guarde em local seguro: ele contém dados pessoais da equipe.">
+        <Btn v="secondary" onClick={exportBackup}><Ic n="download"/> Exportar backup</Btn>
+      </FormSection>}
+
+      {(canOpenCentral || canOpenIntegration) && <FormSection title="Ajustes em outras telas" description="Estes assuntos têm tela própria em Administração.">
+        <div style={{ display: "flex", gap: "var(--arcd-space-2)", flexWrap: "wrap" }}>
+          {canOpenCentral && <Btn v="secondary" onClick={openUsers}><Ic n="users"/> Usuários e permissões</Btn>}
+          {canOpenIntegration && <Btn v="secondary" onClick={openIntegration}><Ic n="key"/> Integração de IA</Btn>}
         </div>
-      </div>
-      </TaskDisclosure>
-
-      <TaskDisclosure enabled={isMobile} summary="Backup">
-      <div style={{ background:"var(--arcd-surface-card)", border:`var(--arcd-border-width) solid var(--arcd-border-default)`, padding:"var(--arcd-space-3)", borderRadius:"var(--arcd-box-radius)" }}>
-        <h3 style={{ fontFamily:"var(--arcd-font-sans)", color:C.yellow, textTransform:"uppercase", marginBottom:"var(--arcd-space-2)", fontSize:"var(--arcd-type-body)", fontWeight:600 }}>Backup</h3>
-        <Btn v="ghost" onClick={exportBackup}><Ic n="download"/> Exportar backup JSON</Btn>
-      </div>
-      </TaskDisclosure>
-
-      {/* Gestão de usuários */}
-      <TaskDisclosure enabled={isMobile} summary="Usuários e permissões">
-      <div style={{ background:"var(--arcd-surface-card)", border:`var(--arcd-border-width) solid var(--arcd-border-default)`, padding:"var(--arcd-space-3)", borderRadius:"var(--arcd-box-radius)" }}>
-        <h3 style={{ fontFamily:"var(--arcd-font-sans)", color:C.yellow, textTransform:"uppercase", marginBottom:"var(--arcd-space-3)", fontSize:"var(--arcd-type-body)", fontWeight:600 }}>Usuários e Permissões</h3>
-        <GestaoUsuarios data={data} update={update} showToast={showToast} currentUser={currentUser}/>
-      </div>
-      </TaskDisclosure>
-
-      {/* Logout */}
-      <div style={{ background:"var(--arcd-surface-card)", border:`1.5px solid var(--arcd-border-default)`, padding:"var(--arcd-space-3)", borderRadius:"var(--arcd-box-radius)" }}>
-        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"var(--arcd-space-2)" }}>
-          <div>
-            <p style={{ fontWeight:600, fontSize:"var(--arcd-type-body)", color:"var(--arcd-text-primary)" }}>{currentUser?.nome||"-"}</p>
-            <p style={{ fontSize:"var(--arcd-type-label)", color:"var(--arcd-text-secondary)", marginTop:"var(--arcd-space-half)" }}>{ROLES.find(r=>r.v===currentUser?.role)?.l||"-"}</p>
-          </div>
-          <Btn v="danger" size="sm" onClick={onLogout}>Sair</Btn>
-        </div>
-      </div>
+      </FormSection>}
     </div>
   );
 }

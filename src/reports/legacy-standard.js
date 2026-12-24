@@ -23,7 +23,7 @@ import { isLeaveStatus } from "../domains/ponto/attendance-status";
 // - Cadastro de obras, equipe, ponto, folha, relatórios e configurações
 // - Transferência/demissão individual no ponto
 // - Bloqueio do ponto por obra/data após finalização
-// - Solicitação de permissão por e-mail para hygorlp@gmail.com
+// - Solicitação de permissão por e-mail para o aprovador configurado em Ajustes
 // - Link de aprovação temporária por 30 minutos
 // - Pagamento dia 20 para 1ª quinzena e dia 05 do mês seguinte para 2ª quinzena
 // - Ajuste de pagamento por sábado/domingo/feriados

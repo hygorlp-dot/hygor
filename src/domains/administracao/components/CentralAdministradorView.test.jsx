@@ -1,0 +1,61 @@
+import {afterEach,beforeEach,expect,it,vi} from 'vitest';
+import {act} from 'react';
+import {createRoot} from 'react-dom/client';
+
+vi.mock('../../../api',async importOriginal=>({...await importOriginal(),
+  chamarIA:vi.fn(async()=>({ok:false})),
+  verificarStatusIA:vi.fn(async()=>({ok:true,configured:false})),
+  listarPresencas:vi.fn(async()=>({ok:true,presencas:[]})),
+}));
+vi.mock('./BasesPrecoAdmin',()=>({default:()=>null}));
+vi.mock('./NucleoRelacionalAdmin',()=>({default:()=>null}));
+vi.mock('./FinanceiroCanonicoAdmin',()=>({default:()=>null}));
+vi.mock('./ClientPortalAccess.jsx',()=>({default:()=>null}));
+
+const {default:CentralAdministrador}=await import('./CentralAdministradorView.jsx');
+const {WorkflowContext}=await import('../../../features/workflow/WorkflowNavigation.jsx');
+
+globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+let container,root;
+beforeEach(()=>{container=document.createElement('div');document.body.append(container);root=createRoot(container);});
+afterEach(()=>{act(()=>root.unmount());container.remove();});
+
+const admin={id:'a',nome:'Admin',role:'admin'};
+const data=changeLog=>({usuarios:[admin],obras:[],changeLog});
+const flush=()=>act(async()=>{await new Promise(resolve=>setTimeout(resolve,0));});
+const button=label=>[...container.querySelectorAll('button')].find(b=>b.textContent.includes(label));
+const render=async(d,intent=null)=>{await act(async()=>root.render(<WorkflowContext.Provider value={{navigate:null,views:null,intent}}>
+  <CentralAdministrador data={d} update={vi.fn()} showToast={vi.fn()} currentUser={admin}/></WorkflowContext.Provider>));await flush();};
+const type=(el,value)=>{const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;setter.call(el,value);el.dispatchEvent(new Event('input',{bubbles:true}));};
+const search=()=>{const l=[...container.querySelectorAll('label')].find(x=>x.textContent.trim()==='Pesquisar');return document.getElementById(l.htmlFor);};
+
+it('sem registros e sem filtro: um vazio só, sem falar de filtros, e resumo por IA indisponível com motivo',async()=>{
+  await render(data([]));
+  const texto=container.textContent;
+  expect(container.querySelector('h1').textContent).toBe('Central do administrador');
+  expect(texto).toContain('Nenhuma alteração registrada');
+  expect(texto).not.toContain('Nenhum resultado em');
+  expect(texto).not.toContain('com estes filtros');
+  expect(button('Limpar filtros')).toBeUndefined();
+  const resumo=button('Gerar resumo por IA');
+  expect(resumo.getAttribute('aria-disabled')).toBe('true');
+  expect(resumo.getAttribute('data-mrc-role')).toBe('secondary');
+  const {chamarIA}=await import('../../../api');
+  await act(async()=>resumo.click());
+  expect(chamarIA).not.toHaveBeenCalled();
+});
+
+it('com filtro ativo sem resultado: o vazio fala do filtro e Limpar filtros restaura a lista',async()=>{
+  await render(data([{id:'l1',at:'2026-12-20T10:00:00',message:'Obra Aurora alterada',operadorId:'a'}]));
+  expect(container.textContent).toContain('Obra Aurora alterada');
+  await act(async()=>type(search(),'inexistente'));
+  expect(container.textContent).toContain('Nenhuma alteração com estes filtros');
+  await act(async()=>button('Limpar filtros').click());
+  expect(container.textContent).toContain('Obra Aurora alterada');
+  expect(container.textContent).not.toContain('com estes filtros');
+});
+
+it('o atalho vindo de Ajustes abre Usuários e permissões',async()=>{
+  await render(data([]),{tabId:'admin_central',action:'open-users',sequence:1,scope:{}});
+  expect(container.querySelector('[aria-current="page"]')?.textContent).toContain('Usuários e permissões');
+});

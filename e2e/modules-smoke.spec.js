@@ -20,7 +20,7 @@ const groups = [
     "Terceirizados", "Folha", "Rescisão", "Indicadores"]],
   ["Comercial", ["Comercial da empresa", "Venda de imóveis", "Pipeline", "Relacionamentos",
     "Propostas e contratos", "Gestão comercial"]],
-  ["Administração", ["Central do administrador", "Cadastros", "Ajustes", "IA", "Configurar Gemini", "Telas antigas"]],
+  ["Administração", ["Central do administrador", "Cadastros", "Ajustes", "IA", "Integração de IA", "Arquivo de obras e pessoas"]],
 ];
 
 const escaped = value => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

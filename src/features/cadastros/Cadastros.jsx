@@ -14,6 +14,8 @@ import { ModalComposicao, ModalMaterial } from "../../domains/estoque/LegacyEdit
 import { VazioObs } from "../../domains/administracao/components/Obsoletos.jsx";
 import { DEFAULT_WORK_EXPENSE_CATEGORIES as OUTRAS_CATEGORIAS, workExpenseCategories as categoriasDesp } from "../../domains/dre/work-expense-categories.js";
 import { OPERATIONAL_COMMAND } from "../../domains/sync/operational-commands";
+import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
+import { useWorkflow } from "../workflow/WorkflowNavigation.jsx";
 
 function CadastroLinha({ titulo, sub, onEdit, onDel }) {
   return <div className="flex items-center gap-[var(--arcd-space-1)] rounded-[var(--arcd-box-radius)] border border-[var(--arcd-border-default)] bg-[var(--arcd-surface-card)]">
@@ -23,7 +25,7 @@ function CadastroLinha({ titulo, sub, onEdit, onDel }) {
     </RecordAction>
     {onDel && <div className="shrink-0 pe-[var(--arcd-space-2)]">
       <RecordMore label={`Mais ações de ${titulo}`}>
-        <Btn size="sm" v="danger" onClick={onDel}>Excluir cadastro</Btn>
+        <Btn size="sm" v="destructive" onClick={onDel}>Excluir cadastro</Btn>
       </RecordMore>
     </div>}
   </div>;
@@ -77,7 +79,7 @@ function CompositionItemsTable({ items, onChange }) {
           <td className="whitespace-nowrap tabular-nums" style={{ textAlign: "end" }}>
             {fmt(Number(item.coeficiente || 0) * Number(item.precoUnit || 0))}
           </td>
-          <td><Btn v="danger" size="sm" iconOnly ariaLabel={`Remover item ${row}`}
+          <td><Btn v="destructive" size="sm" iconOnly ariaLabel={`Remover item ${row}`}
             onClick={() => onChange(current => current.filter(value => value.id !== item.id))}>
             <Ic n="trash" />
           </Btn></td>
@@ -88,6 +90,9 @@ function CompositionItemsTable({ items, onChange }) {
 }
 
 export function Cadastros({ data, update, showToast, onTab, currentUser, dispatchCommand }) {
+  const { navigate } = useWorkflow();
+  // Usuários moram na Central do administrador; o atalho abre direto essa área.
+  const abrirAtalho = tab => tab === "admin_central" && navigate ? navigate(tab, {}, { action: "open-users" }) : onTab?.(tab);
   const { cols, formGrid } = useBreakpoint();
   const [sec,   setSec]   = useState("menu");
   const [busca, setBusca] = useState("");
@@ -291,9 +296,11 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
     }}>← Cadastros</button>
   );
 
-  const Card = ({ id, icone, titulo, qtd, sub, atalho }) => (
+  const Card = ({ id, icone, titulo, qtd, sub, atalho, destino }) => (
     <button
-      onClick={() => atalho ? onTab(atalho) : setSec(id)}
+      type="button"
+      aria-label={`${titulo}: ${qtd}. ${atalho ? `Abrir em ${destino}` : "Abrir cadastro"}`}
+      onClick={() => atalho ? abrirAtalho(atalho) : setSec(id)}
       style={{
         background:"var(--arcd-surface-card)", border:`var(--arcd-border-width) solid var(--arcd-border-default)`, borderRadius:"var(--arcd-box-radius)",
         padding:"var(--arcd-space-3) var(--arcd-space-3)", cursor:"pointer", textAlign:"left", width:"100%",
@@ -306,9 +313,9 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
           <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)",lineHeight:1.4}}>{sub}</p>
         </div>
         <div style={{textAlign:"right",flexShrink:0}}>
-          <p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:600,color:C.yellow,
-                     fontFamily:"var(--arcd-font-sans)"}}>{qtd}</p>
-          {atalho && <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>abrir →</p>}
+          <p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:600,color:"var(--arcd-text-primary)",
+                     fontFamily:"var(--arcd-font-sans)",fontVariantNumeric:"tabular-nums"}}>{qtd}</p>
+          <p aria-hidden="true" style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)",whiteSpace:"nowrap"}}>{atalho ? `Abrir em ${destino} →` : "Abrir →"}</p>
         </div>
       </div>
     </button>
@@ -316,14 +323,10 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
 
   return (
     <div className="anim" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
-      <PageHeader className="workspace-header" title="Cadastros" description="Referências utilizadas no orçamento, estoque, compras e folha."/>
+      <PageHeader className="workspace-header" title="Cadastros" description="Tabelas de referência que alimentam orçamento, estoque, compras e folha."/>
 
       {/*  MENU  */}
       {sec === "menu" && (<>
-        <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",lineHeight:1.55}}>
-          As tabelas de referência do sistema. O que você cadastra aqui alimenta
-          orçamento, estoque, compras e folha.
-        </p>
 
         <div style={{display:"grid",gridTemplateColumns:cols(1,2,2),gap:"var(--arcd-space-2)"}}>
           <Card id="unidades" icone="" titulo="Unidades de medida"
@@ -350,18 +353,18 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
         </div>
 
         <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)",lineHeight:1.5}}>
-          Obras, Equipe e Usuários têm cadastro próprio, com regras de contrato,
-          CLT e permissão. Ficam nas abas deles - duplicar aqui só criaria dois
-          lugares para o mesmo bug.
+          Obras, Equipes e Usuários têm cadastro próprio, com regras de contrato,
+          CLT e permissão. Para não haver duas versões do mesmo dado, edite-os
+          nas telas deles.
         </p>
 
         <div style={{display:"grid",gridTemplateColumns:cols(1,3,3),gap:"var(--arcd-space-2)"}}>
-          <Card icone="" titulo="Obras" qtd={(data.obras||[]).length}
-                sub="contratos, Kanban" atalho="obras"/>
-          <Card icone="" titulo="Equipe" qtd={(data.employees||[]).filter(e=>e.active!==false).length}
-                sub="funcionários CLT" atalho="equipe"/>
-          <Card icone="" titulo="Usuários" qtd={(data.usuarios||[]).length}
-                sub="acesso e papéis" atalho="config"/>
+          {podeAcessarAba(currentUser,"obras")&&<Card icone="" titulo="Obras" qtd={(data.obras||[]).length}
+                sub="contratos, Kanban" atalho="obras" destino="Obras"/>}
+          {podeAcessarAba(currentUser,"equipe")&&<Card icone="" titulo="Equipes" qtd={(data.employees||[]).filter(e=>e.active!==false).length}
+                sub="funcionários ativos" atalho="equipe" destino="Equipes"/>}
+          {podeAcessarAba(currentUser,"admin_central")&&<Card icone="" titulo="Usuários" qtd={(data.usuarios||[]).length}
+                sub="acesso e papéis" atalho="admin_central" destino="Central"/>}
         </div>
       </>)}
 
@@ -439,7 +442,7 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
         </div>
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"var(--arcd-space-2)",flexWrap:"wrap",marginTop:"var(--arcd-space-half)"}}>
           <div><p style={{fontSize:"var(--arcd-type-body)",fontWeight:600,color:C.blue}}>COMPOSIÇÕES DA EMPRESA PARA ORÇAMENTO</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Catálogo comum a todas as obras e orçamentos.</p></div>
-          <Btn size="sm" v="ghost" onClick={()=>onTab("orc")}>PESQUISAR E CLONAR SINAPI/ORSE →</Btn>
+          <Btn size="sm" v="secondary" onClick={()=>onTab("orc")}>PESQUISAR E CLONAR SINAPI/ORSE →</Btn>
         </div>
         {compsEmpresa.map(c => {
           const custo=(c.itens||[]).reduce((s,i)=>s+Number(i.coeficiente||0)*Number(i.precoUnit||0),0);
@@ -482,7 +485,7 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
             </span>
           </div>
         ))}
-        <Btn v="ghost" onClick={()=>onTab("obras")} full>Abrir o quadro de obras →</Btn>
+        <Btn v="secondary" onClick={()=>onTab("obras")} full>Abrir o quadro de obras →</Btn>
       </>)}
 
       {/*  CATEGORIAS DO DRE  */}
@@ -522,7 +525,7 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
             <Inp label="Nome da categoria *" value={catModal.l}
                  onChange={v=>setCatModal(f=>({...f,l:v}))} placeholder="Ex.: Combustivel"/>
             <div style={{display:"flex",gap:"var(--arcd-space-2)"}}>
-              <Btn v="ghost" onClick={()=>setCatModal(null)} full>Cancelar</Btn>
+              <Btn v="secondary" onClick={()=>setCatModal(null)} full>Cancelar</Btn>
               <Btn onClick={()=>salvarCategoria(catModal)} full><Ic n="check"/> Salvar</Btn>
             </div>
           </div>
@@ -539,7 +542,7 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
                    onChange={v=>setUniModal(f=>({...f,nome:v}))} placeholder="Saco"/>
             </div>
             <div style={{display:"flex",gap:"var(--arcd-space-2)"}}>
-              <Btn v="ghost" onClick={()=>setUniModal(null)} full>Cancelar</Btn>
+              <Btn v="secondary" onClick={()=>setUniModal(null)} full>Cancelar</Btn>
               <Btn onClick={()=>salvarUnidade(uniModal)} full><Ic n="check"/> Salvar</Btn>
             </div>
           </div>
@@ -613,7 +616,7 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
                              ...(data.obras||[]).map(o=>({v:o.id,l:o.name}))]}/>
             </div>
             <div style={{gridColumn:"1/-1",display:"flex",gap:"var(--arcd-space-2)"}}>
-              <Btn v="ghost" onClick={()=>setTercModal(null)} full>Cancelar</Btn>
+              <Btn v="secondary" onClick={()=>setTercModal(null)} full>Cancelar</Btn>
               <Btn onClick={()=>salvarTerc(tercModal)} full><Ic n="check"/> Salvar</Btn>
             </div>
           </div>
