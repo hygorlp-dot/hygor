@@ -229,10 +229,10 @@
 }
 /* Celular: alvos de toque de 44 px nos filtros da Central de ações e nas setas do calendário do Dashboard. */
 @media screen and (max-width: 690px) {
-  [data-theme] .arcd-main .dashboard-action-filters > button { min-width: 44px; min-height: 44px; }
+
   [data-theme] .arcd-main .dashboard-command-center button[aria-label*="mês"] { min-width: 44px; min-height: 44px; }
 }
 @media screen {
   /* Chips da Central de ações: não encolhem abaixo do texto; rolam para o lado. */
-  [data-theme] .arcd-main .dashboard-action-filters > button { flex: none !important; white-space: nowrap; }
+
 }

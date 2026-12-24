@@ -108,12 +108,12 @@ try {
   await page.evaluate(() => { document.documentElement.style.fontSize = "100%"; });
   await page.setViewportSize({ width:390, height:844 });
   await open("Dashboard", "Visão gerencial");
-  await capture("dashboard-mobile", page.locator(".dashboard-mission-rows > button").first());
+  await capture("dashboard-mobile", page.locator(".dashboard-pendencias").first());
   await page.getByRole("button", { name:"Mais indicadores", exact:true }).click();
   assert.equal(await page.locator('.dashboard-executive-grid > span').nth(7).isVisible(), true);
   await page.getByRole("button", { name:"Menos indicadores", exact:true }).click();
   await page.setViewportSize({ width:320, height:844 });
-  await capture("dashboard-320", page.locator(".dashboard-mission-rows > button").first());
+  await capture("dashboard-320", page.locator(".dashboard-pendencias").first());
   assert.equal(await page.locator('.mobile-subnav').count(), 0);
   await page.getByRole("combobox", { name:"Telas de Visão gerencial", exact:true }).selectOption("dre_emp");
   await page.locator('.arcd-app-shell[data-tab="dre_emp"]').waitFor();

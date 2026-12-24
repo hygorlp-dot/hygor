@@ -19,7 +19,7 @@
   /* ---------- Caixas de vidro ---------- */
   :is([data-theme="noite"],[data-theme="cristal"],[data-theme="marcell"],[data-theme="plataforma"]) .arcd-main :is(
     .page-hero__stats, .dre-kpi-grid, .dashboard-executive-grid, .finance-today__filters, .purchase-queue-metrics, .mrc-kpi-strip,
-    .gav, .dashboard-mission-queue, .works-card, .works-filter-bar, .payroll-controls, .payroll-checklist,
+    .gav, .works-card, .works-filter-bar, .payroll-controls, .payroll-checklist,
     .payroll-summary-strip, .workspace-disclosure, .finance-today__table-scroll, .dre-toolbar,
     .purchase-queue-table, .purchase-by-work, .workspace-command-bar, .mrc-box,
     [style*="background: var(--arcd-surface-card)"], [style*="background-color: var(--arcd-surface-card)"]
