@@ -2650,7 +2650,7 @@ Tenha as alíquotas informadas pela contabilidade.
 ### Como fazer
 
 1. Em Ajustes, escolha Tributação.
-2. Preencha ISS, PIS e COFINS sobre o faturamento e, se houver, IR estimado e CSLL estimada. Use vírgula para decimais, como 0,65.
+2. Preencha ISS, PIS e COFINS sobre o faturamento e, se houver, IR estimado e CSLL estimada, que o DRE aplica sobre o lucro antes do IR (LAIR), não sobre o faturamento. Use vírgula para decimais, como 0,65.
 3. Confira a Carga sobre faturamento calculada abaixo dos campos.
 4. Use Salvar alíquotas e aguarde a confirmação.
 

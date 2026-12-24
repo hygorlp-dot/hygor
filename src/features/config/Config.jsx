@@ -154,14 +154,14 @@ export function Config({ data, showToast, currentUser, dispatchAttendanceCommand
         <div style={{ marginTop: "var(--arcd-space-3)" }}><Btn v="primary" onClick={saveCompany}><Ic n="check" /> Salvar dados da empresa</Btn></div>
       </FormSection>}
 
-      {secao === "tributacao" && <FormSection title="Tributação do DRE" description="Percentuais sobre o faturamento. Use vírgula para decimais, como em 0,65.">
+      {secao === "tributacao" && <FormSection title="Tributação do DRE" description="ISS, PIS e COFINS incidem sobre o faturamento; IR e CSLL, sobre o lucro antes do IR (LAIR). Use vírgula para decimais, como em 0,65.">
         <ScopeNote title="Simples Nacional">preencha só o ISS com a alíquota efetiva total do Simples e deixe PIS, COFINS, IR e CSLL vazios, para não somar o imposto duas vezes.</ScopeNote>
         <div style={{ display:"grid", gridTemplateColumns:formGrid(2), gap:"var(--arcd-space-3)", marginTop:"var(--arcd-space-3)", alignItems:"start" }}>
           <Inp label="ISS (%)" inputMode="decimal" value={aliquotas.aliquotaISS} onChange={setAliquota("aliquotaISS")} error={aliquotaErrors.aliquotaISS} description="Ex.: 5"/>
           <Inp label="PIS (%)" inputMode="decimal" value={aliquotas.aliquotaPIS} onChange={setAliquota("aliquotaPIS")} error={aliquotaErrors.aliquotaPIS} description="Ex.: 0,65"/>
           <Inp label="COFINS (%)" inputMode="decimal" value={aliquotas.aliquotaCOFINS} onChange={setAliquota("aliquotaCOFINS")} error={aliquotaErrors.aliquotaCOFINS} description="Ex.: 3"/>
-          <Inp label="IR estimado (%)" inputMode="decimal" value={aliquotas.aliquotaIR} onChange={setAliquota("aliquotaIR")} error={aliquotaErrors.aliquotaIR} description="Provisão sobre o faturamento. Ex.: 1,2"/>
-          <Inp label="CSLL estimada (%)" inputMode="decimal" value={aliquotas.aliquotaCSLL} onChange={setAliquota("aliquotaCSLL")} error={aliquotaErrors.aliquotaCSLL} description="Provisão sobre o faturamento. Ex.: 1,08"/>
+          <Inp label="IR estimado (%)" inputMode="decimal" value={aliquotas.aliquotaIR} onChange={setAliquota("aliquotaIR")} error={aliquotaErrors.aliquotaIR} description="Provisão sobre o lucro antes do IR (LAIR). Ex.: 15"/>
+          <Inp label="CSLL estimada (%)" inputMode="decimal" value={aliquotas.aliquotaCSLL} onChange={setAliquota("aliquotaCSLL")} error={aliquotaErrors.aliquotaCSLL} description="Provisão sobre o lucro antes do IR (LAIR). Ex.: 9"/>
         </div>
         {somaAliquotas("aliquotaISS","aliquotaPIS","aliquotaCOFINS")>0&&(
           <p role="status" style={{marginTop:"var(--arcd-space-3)",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>
