@@ -18,6 +18,7 @@ import { PROJECT_EXPENSE_ROLES } from "../../domains/financeiro/expense-commands
 import { active as activeFinancialRecord } from "../../domains/financeiro/facts.js";
 import { selectFinancialMovements } from "../../domains/financeiro/ledger";
 import { calcDREConsolidado, calcDREHistorico, calcDREObra } from "../../domains/financeiro/legacy-calculations.js";
+import { dreCostLines, dreReferenceLines, dreRevenueLines } from "../../domains/dre/statement-lines.js";
 import { CONTRACT_LABELS } from "../../domains/licenciamento/legacy-checklists.js";
 import { orcamentoDaObra } from "../../domains/planejamento/legacy-engine.js";
 import { attStatus } from "../../domains/ponto/attendance-engine";
@@ -420,6 +421,13 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
       <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color,textTransform:"uppercase",letterSpacing:1}}>{title}</p>
     </div>
   );
+  // Linha de referência: informa a origem do desembolso e não entra na soma.
+  const DREReferenceRow = ({label,value}) => (
+    <div style={{padding:"var(--arcd-space-1) var(--arcd-space-3) var(--arcd-space-1) var(--arcd-space-6)",display:"flex",justifyContent:"space-between",alignItems:"center",opacity:.75}}>
+      <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",fontStyle:"italic"}}>{label}</p>
+      <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",fontWeight:600}}>{fmt(value)}</p>
+    </div>
+  );
   const DRESeparator = () => <div style={{height:1,background:`linear-gradient(90deg,transparent,${C.line},transparent)`,margin:"var(--arcd-space-1) 0"}}/>;
 
   //  DRE de uma obra (card)
@@ -450,7 +458,6 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
         <div style={{padding:"var(--arcd-space-2) 0"}}>
           <DRESection title="Receitas" color={C.green}/>
           <DRERow label="Faturamento emitido" value={d.faturamento} color={C.green} bold/>
-          {d.equipReceita>0&&<DRERow label="↳ inclui locação de equip. (líq.)" value={d.equipLucro} color={C.blue} indent={1}/>}
           <DRERow label="Recebido em caixa"   value={d.recebido}    color={C.blue}  indent={1}/>
           <DRERow label="A receber"            value={d.aReceber}    color={d.aReceber>0?C.orange:C.muted} indent={1}/>
 
@@ -458,24 +465,14 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
           <DRERow label={`(-) MO própria · ${d.days?.length||0} dias no período`} value={d.moData.laborCost} color={C.orange} indent={1}/>
           <DRERow label="(-) Benefícios VT/VR" value={d.moData.benefitCost} color={C.muted}   indent={1}/>
           <DRERow label="(-) Terceirizados (obra)" value={d.tercCost}          color={C.purple}  indent={1}/>
-          {d.tercPago>0&&(
-            <div style={{padding:"var(--arcd-space-1) var(--arcd-space-3) var(--arcd-space-1) var(--arcd-space-6)",display:"flex",justifyContent:"space-between",alignItems:"center",opacity:.75}}>
-              <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",fontStyle:"italic"}}>↳ já pago em caixa (referência, não afeta a margem desta obra)</p>
-              <p style={{fontSize:"var(--arcd-type-label)",color:C.green,fontWeight:600}}>{fmt(d.tercPago)}</p>
-            </div>
-          )}
+          {d.tercPago>0&&<DREReferenceRow label="↳ já pago em caixa (referência, não afeta a margem desta obra)" value={d.tercPago}/>}
           {d.comprasCost>0&&<DRERow label="(-) Materiais reconhecidos por nota fiscal" value={d.comprasCost} color={C.yellowD} indent={1}/>}
           {Math.abs(d.transferCost||0)>0.004&&<DRERow label={d.transferCost>0?"(-) Material recebido de outra obra":"(+) Material enviado a outra obra"} value={Math.abs(d.transferCost)} color={C.yellowD} indent={1}/>}
           {d.rescTotal>0&&<DRERow label="(-) Rescisões" value={d.rescTotal} color={C.red} indent={1}/>}
           {d.equipCost>0&&<DRERow label="(-) Locação de equipamentos" value={d.equipCost} color={C.blue} indent={1}/>}
           {d.outrasTotal>0&&<DRERow label="(-) Outras despesas" value={d.outrasTotal} color={C.orange} indent={1}/>}
           <DRERow label="Total custos" value={d.totalCustos} color={C.red} bold/>
-          {d.tercEmpresaObra>0&&(
-            <div style={{padding:"var(--arcd-space-1) var(--arcd-space-3) var(--arcd-space-1) var(--arcd-space-6)",display:"flex",justifyContent:"space-between",alignItems:"center",opacity:.75}}>
-              <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",fontStyle:"italic"}}>Terceirizados pagos pela empresa (referência, não afeta a margem desta obra)</p>
-              <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",fontWeight:600}}>{fmt(d.tercEmpresaObra)}</p>
-            </div>
-          )}
+          {d.tercEmpresaObra>0&&<DREReferenceRow label="Terceirizados pagos pela empresa (referência, não afeta a margem desta obra)" value={d.tercEmpresaObra}/>}
 
           <DRESeparator/>
           <DRERow label="Lucro Bruto" value={d.lucroBruto} color={lucroCor} bold pct={d.margemBruta} marginBase={d.faturamento}/>
@@ -527,23 +524,18 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
     const resumoPdf = isConsolidado ? dre : dreObra;
     const titulo = isConsolidado ? `DRE Consolidado - ${period}` : `DRE ${dreObra.obra?.name||""} - ${period}`;
 
-    const dreTableRows = (obj,cashBase) => `
+    const dreTableRows = (obj,cashBase) => {
+      const receitas=dreRevenueLines(obj);
+      const composicao=receitas.length>1||receitas[0]?.key!=="faturamento";
+      return `
       <tr class="sec"><td colspan="2">RECEITAS</td></tr>
-      <tr class="entry"><td>Faturamento emitido (medições)</td><td class="val pos">R$ ${fmt2(obj.faturamento)}</td></tr>
+      <tr class="entry"><td>${composicao?"Faturamento total":"Faturamento emitido (medições)"}</td><td class="val pos">R$ ${fmt2(obj.faturamento)}</td></tr>
+      ${composicao?receitas.map(linha=>`<tr class="entry sub"><td>&nbsp;&nbsp;${escapeHtml(linha.label)}</td><td class="val">R$ ${fmt2(linha.value)}</td></tr>`).join(""):""}
       <tr class="entry sub"><td>&nbsp;&nbsp;Recebido em caixa</td><td class="val">R$ ${fmt2(obj.recebido||0)}</td></tr>
       <tr class="entry sub"><td>&nbsp;&nbsp;A receber</td><td class="val warn">R$ ${fmt2(obj.aReceber||0)}</td></tr>
-      ${(obj.equipReceita||0)>0?`<tr class="entry sub"><td>&nbsp;&nbsp;↳ inclui locação de equip. (líq.)</td><td class="val">R$ ${fmt2(obj.equipLucro||0)}</td></tr>`:""}
       <tr class="sec"><td colspan="2">CUSTOS DIRETOS</td></tr>
-      <tr class="entry"><td>(-) Mão de obra própria</td><td class="val neg">R$ ${fmt2(obj.laborCost||obj.moData?.laborCost||0)}</td></tr>
-      <tr class="entry sub"><td>&nbsp;&nbsp;(-) Benefícios (VT/VR)</td><td class="val">R$ ${fmt2(obj.benefitCost||obj.moData?.benefitCost||0)}</td></tr>
-      <tr class="entry"><td>(-) Terceirizados${obj.tercEmpresa!==undefined?" (obras)":""}</td><td class="val neg">R$ ${fmt2(obj.tercCost||0)}</td></tr>
-      ${(obj.tercEmpresa||0)>0?`<tr class="entry"><td>(-) Terceirizados (empresa)</td><td class="val neg">R$ ${fmt2(obj.tercEmpresa)}</td></tr>`:""}
-      ${(obj.comprasCost||0)>0?`<tr class="entry"><td>(-) Materiais reconhecidos por nota fiscal</td><td class="val neg">R$ ${fmt2(obj.comprasCost)}</td></tr>`:""}
-      ${Math.abs(obj.transferCost||0)>0.004?`<tr class="entry"><td>${obj.transferCost>0?"(-) Material recebido de outra obra":"(+) Material enviado a outra obra"}</td><td class="val neg">R$ ${fmt2(Math.abs(obj.transferCost))}</td></tr>`:""}
-      ${(obj.tercEmpresaObra||0)>0?`<tr class="entry sub"><td>&nbsp;&nbsp;Terceirizados (empresa, referência)</td><td class="val">R$ ${fmt2(obj.tercEmpresaObra)}</td></tr>`:""}
-      ${(obj.rescTotal||0)>0?`<tr class="entry"><td>(-) Rescisões</td><td class="val neg">R$ ${fmt2(obj.rescTotal)}</td></tr>`:""}
-      ${(obj.equipCost||0)>0?`<tr class="entry"><td>(-) Locação de equipamentos</td><td class="val neg">R$ ${fmt2(obj.equipCost)}</td></tr>`:""}
-      ${(obj.outrasTotal||0)>0?`<tr class="entry"><td>(-) Outras despesas</td><td class="val neg">R$ ${fmt2(obj.outrasTotal)}</td></tr>`:""}
+      ${dreCostLines(obj).map(linha=>`<tr class="entry"><td>${escapeHtml(linha.label)}</td><td class="val neg">R$ ${fmt2(linha.display)}</td></tr>`).join("")}
+      ${dreReferenceLines(obj).map(linha=>`<tr class="entry sub"><td>&nbsp;&nbsp;${escapeHtml(linha.label)}</td><td class="val">R$ ${fmt2(linha.value)}</td></tr>`).join("")}
       <tr class="subtotal"><td>Total Custos</td><td class="val neg">R$ ${fmt2(obj.totalCustos||0)}</td></tr>
       <tr class="result ${(obj.lucroBruto||0)>=0?"pos":"neg"}">
         <td><strong>LUCRO BRUTO</strong></td>
@@ -553,6 +545,7 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
         <td>Saldo de Caixa</td>
         <td class="val">R$ ${fmt2(obj.saldoCaixa||0)} (${dreMargin(cashBase,obj.margemCaixa)})</td>
       </tr>`;
+    };
 
     const obrasSect = isConsolidado ? dre.obras.map(o=>`
       <h3 style="font-size:13px;margin:18px 0 6px;border-bottom:1px solid var(--arcd-print-border-default);padding-bottom:4px">${escapeHtml(o.obra?.name||"")}</h3>
@@ -623,20 +616,14 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
     const wb = XLSX.utils.book_new();
     const dreRows = (obj,cashBase) => [
       ["RECEITAS"],
-      ["Faturamento emitido", obj.faturamento],
+      ["Faturamento total",   obj.faturamento],
+      ...dreRevenueLines(obj).filter(linha=>linha.key!=="faturamento").map(linha=>[`  ${linha.label}`, linha.value]),
       ["Recebido em caixa",   obj.recebido||0],
       ["A receber",           obj.aReceber||0],
       ["CUSTOS DIRETOS"],
-      ["(-) MO própria",      obj.laborCost||obj.moData?.laborCost||0],
-      ["(-) Benefícios",      obj.benefitCost||obj.moData?.benefitCost||0],
-      ["(-) Terceirizados",   obj.tercCost||0],
-      ...((obj.tercEmpresa||0)>0 ? [["(-) Terceirizados (empresa)", obj.tercEmpresa]] : []),
-      ...((obj.comprasCost||0)>0 ? [["(-) Materiais reconhecidos por nota fiscal", obj.comprasCost]] : []),
-      ...(Math.abs(obj.transferCost||0)>0.004 ? [[obj.transferCost>0?"(-) Material recebido de outra obra":"(+) Material enviado a outra obra", Math.abs(obj.transferCost)]] : []),
-      ...((obj.tercEmpresaObra||0)>0 ? [["Terceirizados (empresa, referência)", obj.tercEmpresaObra]] : []),
-      ["(-) Rescisões",       obj.rescTotal||0],
-      ["(-) Outras despesas", obj.outrasTotal||0],
+      ...dreCostLines(obj).map(linha=>[linha.label, linha.display]),
       ["Total Custos",        obj.totalCustos||0],
+      ...dreReferenceLines(obj).map(linha=>[linha.label, linha.value]),
       ["LUCRO BRUTO",         obj.lucroBruto||0],
       ["Margem Bruta %",      dreMargin(obj.faturamento,obj.margemBruta)],
       ["Saldo de Caixa",      obj.saldoCaixa||0],
@@ -759,18 +746,13 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
             </div>
             <DRESection title="Receitas" color={C.green}/>
             <DRERow label="Faturamento total" value={dre.faturamento} color={C.green} bold/>
+            {dreRevenueLines(dre).map(linha=><DRERow key={linha.key} label={linha.label} value={linha.value} indent={1}/>)}
             <DRERow label="Recebido em caixa"  value={dre.recebido}    color={C.blue}  indent={1}/>
             <DRERow label="A receber"           value={dre.aReceber}    color={dre.aReceber>0?C.orange:C.muted} indent={1}/>
             <DRESection title="Custos Diretos" color={C.red}/>
-            <DRERow label={`(-) MO própria · ${dre.days?.length||0} dias no período`} value={dre.laborCost} color={C.orange} indent={1}/>
-            <DRERow label="(-) Benefícios VT/VR" value={dre.benefitCost}  color={C.muted}  indent={1}/>
-            <DRERow label="(-) Terceirizados (obras)" value={dre.tercCost}     color={C.purple} indent={1}/>
-            {dre.tercEmpresa>0&&<DRERow label="(-) Terceirizados (empresa)" value={dre.tercEmpresa} color={C.purple} indent={1}/>}
-            {dre.comprasCost>0&&<DRERow label="(-) Materiais reconhecidos por nota fiscal" value={dre.comprasCost} color={C.yellowD} indent={1}/>}
-            {Math.abs(dre.transferCost||0)>0.004&&<DRERow label={dre.transferCost>0?"(-) Material recebido de outra obra":"(+) Material enviado a outra obra"} value={Math.abs(dre.transferCost)} color={C.yellowD} indent={1}/>}
-            {dre.rescTotal>0&&<DRERow label="(-) Rescisões" value={dre.rescTotal} color={C.red} indent={1}/>}
-            {dre.outrasTotal>0&&<DRERow label="(-) Outras despesas" value={dre.outrasTotal} color={C.orange} indent={1}/>}
+            {dreCostLines(dre).map(linha=><DRERow key={linha.key} label={linha.key==="laborCost"?`${linha.label} · ${dre.days?.length||0} dias no período`:linha.label} value={linha.display} indent={1}/>)}
             <DRERow label="Total custos" value={dre.totalCustos} color={C.red} bold/>
+            {dreReferenceLines(dre).map(linha=><DREReferenceRow key={linha.key} label={linha.label} value={linha.value}/>)}
             <DRESeparator/>
             <DRERow label="LUCRO BRUTO" value={dre.lucroBruto} color={(dre.lucroBruto>0?C.green:dre.lucroBruto<0?C.red:C.muted)} bold pct={dre.margemBruta} marginBase={dre.faturamento}/>
             <DRERow label="Saldo de Caixa" value={dre.saldoCaixa} color={dre.saldoCaixa>=0?C.blue:C.red} bold pct={dre.margemCaixa} marginBase={dre.entradasCaixa}/>

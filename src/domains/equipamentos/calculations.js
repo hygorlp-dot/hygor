@@ -163,7 +163,13 @@ export const calcEquipamentosMes = (data,ym) => {
   const rentalsInPeriod=(data?.locacoesEquip||[]).filter(locacao=>
     locacao?.status!=="cancelada"&&diasLocacaoNoPeriodo(locacao,inicio,fim)>0);
   const rentedIds=new Set(rentalsInPeriod.map(locacao=>locacao.equipamentoId).filter(Boolean));
-  const registered=(data?.equipamentos||[]).filter(e=>e?.ativo!==false||rentedIds.has(e.id));
+  // Equipamento inativo com manutenção paga pela empresa no mês continua na
+  // conta: a manutenção é custo da frota mesmo sem locação (o DRE do servidor
+  // já somava esse custo; cliente e servidor agora usam esta mesma função).
+  const maintainedIds=new Set((data?.manutencoesEquip||[])
+    .filter(m=>m?.status!=="cancelada"&&String(m?.data||"").slice(0,7)===ym&&m?.pagoPor!=="proprietario")
+    .map(m=>m.equipamentoId).filter(Boolean));
+  const registered=(data?.equipamentos||[]).filter(e=>e?.ativo!==false||rentedIds.has(e.id)||maintainedIds.has(e.id));
   const registeredIds=new Set(registered.map(e=>e.id));
   const missing=[...rentedIds].filter(id=>!registeredIds.has(id)).map(id=>({
     id,nome:"Equipamento sem cadastro",ativo:false,cadastroAusente:true,

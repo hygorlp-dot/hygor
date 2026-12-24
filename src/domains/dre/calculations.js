@@ -1,6 +1,7 @@
 import { valorContratoVigente } from "../obras/contract-amendments.js";
 import { isApprovedTechnicalMeasurement } from "../medicoes/constants.js";
 import { isRentalCompetenceInCompany } from "../equipamentos/rental-archive.js";
+import { recognizeRentalRevenue } from "../equipamentos/rental-revenue-recognition.js";
 import {
   buildFinancialLedger,
   selectDRE,
@@ -247,25 +248,41 @@ export const createDreCalculations = ({
     const corporateEvents = ledger.events.filter(event =>
       !event.obraId && event.competence >= ctx.per0.slice(0,7) && event.competence <= ctx.perF.slice(0,7)
       && ["revenue","revenue_reversal","cost","cost_reversal"].includes(event.effect));
+    // A receita de locação sem obra (recebimento avulso classificado como
+    // locação) é reconhecida junto com as baixas de fatura, logo abaixo, para
+    // não entrar duas vezes nem escapar do filtro de espelhos da mesma baixa.
+    const isRentalRevenueEvent = event => event.effect === "revenue" && event.category === "receita_locacoes";
     const corporateRevenueCents = corporateEvents.reduce((total,event)=>
-      total + (event.effect==="revenue"?event.amountCents:event.effect==="revenue_reversal"?-event.amountCents:0),0);
+      total + (isRentalRevenueEvent(event)?0:event.effect==="revenue"?event.amountCents:event.effect==="revenue_reversal"?-event.amountCents:0),0);
     const corporateCostCents = corporateEvents.reduce((total,event)=>
       total + (event.effect==="cost"?event.amountCents:event.effect==="cost_reversal"?-event.amountCents:0),0);
     const unassignedCost = category => fromCents(unassignedLaborEvents
       .filter(event=>event.category===category).reduce((total,event)=>total+event.amountCents,0));
-    const calculatedEquipment = calcEquipFaturamentoEmpresa(data, ctx.ym) || {receita:0,lucro:0};
-    const equipment = isRentalCompetenceInCompany(data, ctx.ym) ? calculatedEquipment
-      : {receita:0,custoDono:0,manut:calculatedEquipment.manut};
-    const equipmentRevenue = Number(equipment.receita || 0);
-    const equipmentCost = Number.isFinite(Number(equipment.custoDono)) || Number.isFinite(Number(equipment.manut))
-      ? Number(equipment.custoDono || 0) + Number(equipment.manut || 0)
-      : equipmentRevenue - Number(equipment.lucro || 0);
+    const unassignedLaborCents = unassignedLaborEvents.reduce((total,event)=>total+event.amountCents,0);
+    // Locação de equipamentos (decisão do responsável em 24/12/2026): a receita
+    // da frota entra pelo RECEBIDO (baixa confirmada da fatura da competência
+    // ou recebimento avulso de locação), a mesma base da DRE da empresa. A
+    // locação interna (frota própria em obra própria) não é eliminada: o custo
+    // fica na obra (equipCost) e a receita aparece quando for recebida. O
+    // valor calculado por competência fica só como referência informativa.
+    const calculatedEquipment = calcEquipFaturamentoEmpresa(data, ctx.ym) || {};
+    const rentalRecognition = recognizeRentalRevenue(data, ctx.ym, ledger.events);
+    const rentalReceiptCents = rentalRecognition.receipts.reduce((total,row)=>total+row.receipt.amountCents,0);
+    const rentalStandaloneCents = rentalRecognition.standalone.reduce((total,event)=>total+Number(event.amountCents||0),0);
+    const rentalRepasseCents = rentalRecognition.receipts.reduce((total,row)=>total+row.repasseCents,0);
+    const equipmentRevenue = fromCents(rentalReceiptCents + rentalStandaloneCents);
+    const equipmentMaintenance = Number(calculatedEquipment.manut || 0);
+    const equipmentRepasse = fromCents(rentalRepasseCents);
+    const equipmentCost = equipmentRepasse + equipmentMaintenance;
     const resultadoObras = sum("lucroBruto");
     const resultadoCorporativo = fromCents(corporateRevenueCents-corporateCostCents);
     const resultadoEquipamentosExternos = equipmentRevenue - equipmentCost;
     const eliminacoesInternas = 0;
     const resultadoConsolidado = resultadoObras + resultadoCorporativo + resultadoEquipamentosExternos - eliminacoesInternas;
-    const faturamento = sum("faturamento") + fromCents(corporateRevenueCents) + equipmentRevenue;
+    const faturamentoObras = sum("faturamento");
+    const receitaCorporativa = fromCents(corporateRevenueCents);
+    const faturamento = faturamentoObras + receitaCorporativa + equipmentRevenue;
+    const custosCorporativos = fromCents(corporateCostCents - unassignedLaborCents);
     const totalCustos = sum("totalCustos") + fromCents(corporateCostCents) + equipmentCost;
     const cash = selectCashFlow(ledger, { startDate:ctx.per0, endDate:ctx.perF, includeCorporate:true });
     const cashAccumulated = selectCashFlow(ledger, { endDate:ctx.perF, includeCorporate:true });
@@ -295,11 +312,16 @@ export const createDreCalculations = ({
       rescTotal:sum("rescTotal"), outrasTotal:sum("outrasTotal"), comprasCost:sum("comprasCost"),
       transferCost:sum("transferCost"),
       equipCostObras:sum("equipCost"), equipReceita:equipmentRevenue,
-      equipReceitaBruta:Number(equipment.receitaBruta??equipmentRevenue),
-      equipDescontos:Number(equipment.descontos||0),
-      equipRepasseTerceiros:Number(equipment.custoDono||0),
-      equipManutencao:Number(equipment.manut||0),
+      // A baixa já vem líquida do desconto da fatura: bruto = líquido.
+      equipReceitaBruta:equipmentRevenue, equipDescontos:0,
+      equipReceitaBaixas:fromCents(rentalReceiptCents), equipReceitaAvulsa:fromCents(rentalStandaloneCents),
+      // Referência: locação calculada por período de uso no mês (não entra no resultado).
+      equipReceitaCompetencia:isRentalCompetenceInCompany(data, ctx.ym) ? Number(calculatedEquipment.receita || 0) : 0,
+      equipRepasseTerceiros:equipmentRepasse,
+      equipManutencao:equipmentMaintenance,
       equipCustoEmpresa:equipmentCost, equipLucro:resultadoEquipamentosExternos,
+      faturamentoObras, receitaCorporativa, custosCorporativos,
+      rentalRecognition,
       totalCustos, lucroBruto:resultadoConsolidado, saldoCaixa:entradasCaixa-saidasCaixa,
       faturadoAcum:sum("faturadoAcum"), recebidoAcum:cashAccumulated.cashIn, backlog:sum("backlog"),
       margemBruta:faturamento?resultadoConsolidado/faturamento*100:0,
