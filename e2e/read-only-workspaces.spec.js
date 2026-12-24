@@ -221,7 +221,7 @@ test('seleção de telas tem largura suficiente e preserva o acesso aos módulos
   await expect(menu).toBeVisible();
   expect((await menu.boundingBox()).width).toBeGreaterThan(260);
   await menu.selectOption('admin_central');
-  await expect(page.getByRole('heading', { name: 'Central do Administrador' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Central do administrador' })).toBeVisible();
   expect(await page.locator('.mobile-primary-nav__label').evaluateAll(labels =>
     labels.every(label => label.scrollWidth <= label.clientWidth))).toBe(true);
   await capture(page, 'menu');

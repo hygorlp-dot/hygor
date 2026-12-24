@@ -996,10 +996,10 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
               <div className="app-user-badge" style={{ display: isDesktop ? "none" : "flex", alignItems:"center", gap:"var(--arcd-space-1)", padding:"var(--arcd-space-1) var(--arcd-space-2)", background:"var(--arcd-surface-card)", borderRadius:"var(--arcd-box-radius)", border:`var(--arcd-border-width) solid var(--arcd-border-default)` }}>
                 <div style={{ width:7, height:7, borderRadius:"var(--arcd-radius-pill)", background:ROLES.find(r=>r.v===currentUser?.role)?.color||C.yellow, flexShrink:0 }}/>
                 <p style={{ fontSize:"var(--arcd-type-label)", fontWeight:600, color:"var(--arcd-text-primary)", maxWidth:80, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{currentUser?.nome}</p>
-                <button onClick={sairDoSistema} style={{
+                <button type="button" onClick={sairDoSistema} aria-label="Sair do sistema" style={{
                   background:"transparent", border:0, color:"var(--arcd-text-secondary)", fontSize:"var(--arcd-type-control)",
                   cursor:"pointer", lineHeight:1, padding:"0 var(--arcd-space-half)",
-                }} title="Sair">x</button>
+                }} title="Sair do sistema"><Ic n="logout" s={14}/></button>
               </div>
 
               {/* Ponto rápido */}
@@ -1097,9 +1097,9 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
           {tab === "medicoes" && <Suspense fallback={<LoadingState label="medições"/>}><MedicoesView data={data} showToast={showToast} currentUser={currentUser} dispatchCommand={dispatchOperationalCommand} /></Suspense>}
           {tab === "caixa" && <CaixaObra data={data} showToast={showToast} currentUser={currentUser} dispatchCommand={dispatchOperationalCommand}/>}
           {tab === "relat"    && <Relatorios   data={data} showToast={showToast} currentUser={currentUser} />}
-          {tab === "ia"     && <AgenteIA    data={data} showToast={showToast} onTab={irPara} />}
+          {tab === "ia"     && <AgenteIA    data={data} showToast={showToast} onTab={irPara} currentUser={currentUser} />}
           {tab === "ia_config" && <ConfiguracaoIA showToast={showToast}/>}
-          {tab === "config" && <Config      data={data} update={update} showToast={showToast} currentUser={currentUser} onLogout={sairDoSistema} dispatchAttendanceCommand={dispatchAttendanceCommand} dispatchCommand={dispatchOperationalCommand} />}
+          {tab === "config" && <Config      data={data} update={update} showToast={showToast} currentUser={currentUser} onTab={irPara} dispatchAttendanceCommand={dispatchAttendanceCommand} dispatchCommand={dispatchOperationalCommand} />}
           {["dre_emp","conc"].includes(tab)&&<DreReconciliationManager data={data} update={update} currentUser={currentUser}/>}
           </WorkflowContext.Provider>
         </main>

@@ -180,22 +180,22 @@ for (const width of [390, 1440]) test.describe(`${width}px`, () => {
     await check('patrimonio');
   });
 
-  test('Ajustes conserva a edição ao recolher uma seção', async ({ page }) => {
+  test('Ajustes conserva a edição ao trocar de assunto', async ({ page }) => {
     const check = await enter(page, 'config');
+    const choose = async label => {
+      const select = page.getByRole('combobox', { name: 'Assuntos dos ajustes' });
+      if (await select.isVisible()) await select.selectOption({ label });
+      else await page.getByRole('navigation', { name: 'Assuntos dos ajustes' }).getByRole('button', { name: label, exact: true }).click();
+    };
+    await check('ajustes-preferencias');
+    await choose('Dados da empresa');
     const company = page.getByRole('textbox', { name: 'Empresa', exact: true });
-    const section = page.locator('summary').filter({ hasText: /^Empresa$/ });
-    if (width < 768) {
-      await expect(company).toBeHidden();
-      await check('ajustes-fechados');
-      await section.click();
-    }
     await company.fill('Empresa editada QA');
-    if (width < 768) {
-      await section.click();
-      await section.click();
-    }
+    await choose('Tributação');
+    await expect(company).toBeHidden();
+    await choose('Dados da empresa');
     await expect(company).toHaveValue('Empresa editada QA');
-    await expect(page.getByRole('button', { name: 'Salvar configurações' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Salvar dados da empresa' })).toBeVisible();
     await check('ajustes-empresa');
   });
 
