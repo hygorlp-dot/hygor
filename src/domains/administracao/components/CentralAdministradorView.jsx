@@ -30,7 +30,10 @@ import ClientPortalAccess from "./ClientPortalAccess.jsx";
 
 export default function CentralAdministrador({data,update,showToast,currentUser}){
   const {cols,isDesktop}=useBreakpoint();
-  const [secao,setSecao]=useState("auditoria");
+  const {intent}=useWorkflow();
+  // "Cadastrar engenheiro" (Comunicação) e o atalho de Ajustes abrem direto a área de usuários.
+  const [secao,setSecao]=useState(()=>intent?.tabId==="admin_central"&&intent.action==="open-users"?"usuarios":"auditoria");
+  useEffect(()=>{if(intent?.tabId==="admin_central"&&intent.action==="open-users")setSecao("usuarios");},[intent?.sequence]);
   const [usuario,setUsuario]=useState("todos");
   const [obra,setObra]=useState("todas");
   const [tipo,setTipo]=useState("todos");
@@ -40,9 +43,6 @@ export default function CentralAdministrador({data,update,showToast,currentUser}
   const [resumoIA,setResumoIA]=useState("");
   const [analisando,setAnalisando]=useState(false);
   const [iaConfigurada,setIaConfigurada]=useState(null);
-  const {intent}=useWorkflow();
-  // Atalho vindo de Ajustes: abre direto em Usuários e permissões.
-  useEffect(()=>{if(intent?.tabId==="admin_central"&&intent.action==="open-users")setSecao("usuarios");},[intent?.sequence]);
   useEffect(()=>{let ativo=true;verificarStatusIA().then(r=>{if(ativo)setIaConfigurada(Boolean(r?.ok&&r.configured));}).catch(()=>{if(ativo)setIaConfigurada(false);});return()=>{ativo=false;};},[]);
   const usuariosPorId=useMemo(()=>new Map((data.usuarios||[]).map(u=>[u.id,u])),[data.usuarios]);
   const obrasPorId=useMemo(()=>new Map((data.obras||[]).map(o=>[o.id,o])),[data.obras]);

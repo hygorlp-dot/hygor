@@ -74,7 +74,7 @@
 
   /* 8.1 Toda caixa da operação usa o mesmo raio. Lista = caixas conhecidas do ERP (as mesmas que recebem vidro). */
   [data-theme] .arcd-main :is(
-    .gav, .dashboard-mission-queue, .works-card, .works-filter-bar, .payroll-controls, .payroll-checklist,
+    .gav, .works-card, .works-filter-bar, .payroll-controls, .payroll-checklist,
     .workspace-disclosure, .finance-today__table-scroll, .dre-toolbar,
     .purchase-queue-table, .purchase-by-work, .workspace-command-bar
   ) { border-radius: var(--arcd-box-radius); }

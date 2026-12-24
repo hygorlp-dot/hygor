@@ -127,7 +127,7 @@
       font-size: var(--arcd-type-body);
       line-height: var(--arcd-line-height-normal);
     }
-    [data-density="compact"] .arcd-app-shell:not([data-tab="tv"]) .arcd-main :is(.dashboard-priorities, .dashboard-daily, .gav) {
+    [data-density="compact"] .arcd-app-shell:not([data-tab="tv"]) .arcd-main :is(.dashboard-pendencias, .dashboard-daily, .gav) {
       padding-inline: var(--arcd-box-padding);
     }
     [data-density="compact"] .arcd-app-shell:not([data-tab="tv"]) .arcd-main .gav-linha:not(.gav-linha--cabecalho) {

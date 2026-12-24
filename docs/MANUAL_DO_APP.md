@@ -535,14 +535,15 @@ O painel mostra as informações liberadas para o seu perfil. Obra em foco não 
 
 ### Como fazer
 
-1. Comece por Atenção agora, quando houver destaques. Leia a obra ou área, o motivo e a data disponível. Selecione Abrir para entrar na tela responsável ou Ver todas as pendências para ir à lista.
+1. Comece por Pendências de hoje. A linha de resumo diz quantas pendências existem no seu acesso hoje e quantas são críticas. Cada pendência aparece uma vez, da mais grave para a menos grave, com a obra ou área, o motivo e a data. Selecione Abrir para entrar na tela responsável. Quando houver Ver registros, abra para ir direto a cada registro da pendência. Use Todas, RH, Engenharia e as outras áreas para filtrar a lista.
 2. Em Operação em campo, compare presenças, faltas e diários de Hoje e Ontem.
 3. Use Buscar obra no placar no cabeçalho para ir direto ao campo Buscar obra. Digite parte do nome para localizar a obra. A busca funciona junto com o filtro de situação. Selecione Hoje ou Ontem para mudar o dia do ponto e do diário. Leia o motivo em Situação da obra e confira presenças e faltas na coluna do Ponto.
 4. No celular, use Ver indicadores na obra para consultar etapa, avanço, custo e prazo. Use Ocultar indicadores para recolher. Em qualquer tela, selecione o nome da obra para abri-la, se o seu perfil puder.
 5. No Desafio dos diários, veja quantos dias faltam para o próximo marco de 1, 3 ou 5. O placar conta um dia por data com diário concluído, nos últimos sete dias.
 6. Na linha da obra, use Abrir rascunho ou Preparar diário para abrir o Diário de obra na data selecionada. Consultar cancelamento abre o diário cancelado somente para leitura. Use Voltar a Dashboard para retomar a data, a busca e o filtro do placar.
-7. Em Principais pendências, filtre por área para ver a fila. Na faixa dos indicadores mensais, escolha o mês e abra Como ler os indicadores.
-8. Se Atualizar falhar, a consulta mantém os dados exibidos. Sem conexão, reconecte-se antes de tentar novamente. A mensagem só menciona edição protegida quando houver edição pendente; atualizar não reenvia uma confirmação operacional.
+7. Em Mês dos indicadores, use as setas para escolher o mês. Ele muda só os indicadores e a leitura financeira abaixo dele; as pendências e o Placar das obras são sempre os de hoje, e a Obra em foco não filtra o painel. Obras ativas não conta as obras pausadas, que continuam no Placar. Abra Como ler os indicadores para entender cada número. O indicador Pendências críticas conta as pendências marcadas como Crítica na lista.
+8. O Calendário da empresa fica recolhido quando não há evento futuro e abre sozinho quando um evento futuro é cadastrado. Use Ver o mês para abrir a grade, Recolher o mês para fechar e Novo evento para cadastrar.
+9. Se Atualizar falhar, a consulta mantém os dados exibidos. Sem conexão, reconecte-se antes de tentar novamente. A mensagem só menciona edição protegida quando houver edição pendente; atualizar não reenvia uma confirmação operacional.
 
 ### Como conferir se deu certo
 
@@ -550,34 +551,35 @@ Você encontra a próxima ação, compara o ponto e acompanha o avanço das obra
 
 ### O que merece atenção
 
-A falta entra na contagem quando é lançada no Ponto. Consulte Como é calculada a situação da obra para ver os critérios do selo. Hoje e Ontem não mudam a janela do desafio. Os custos do placar vêm do DRE até o último mês fechado.
+O Modo TV mostra as mesmas pendências e as mesmas obras em atenção deste painel. Competência é o mês a que a receita ou o custo pertence, mesmo que o pagamento caia em outro mês. A falta entra na contagem quando é lançada no Ponto. Consulte Como é calculada a situação da obra para ver os critérios do selo. Hoje e Ontem não mudam a janela do desafio. Os custos do placar vêm do DRE até o último mês fechado.
 
 <a id="guia-tv"></a>
 
 ## Modo TV
 
-Acompanhar os indicadores em uma tela de apresentação.
+Acompanhar os indicadores em uma tela de apresentação, como uma TV no escritório.
 
 ### Antes de começar
 
-Confirme a data da última atualização.
+Confirme a hora de Última sincronização, no rodapé. O painel se atualiza sozinho a cada minuto e meio.
 
 ### Como fazer
 
-1. Escolha a visão disponível para apresentação.
-2. Use Abrir em tela cheia para apresentar o painel e Sair da tela cheia para voltar.
-3. Leia os dados e os alertas apresentados.
-4. Use a atualização disponível quando precisar de dados recentes.
-5. No Panorama executivo, use Pausar rotação para manter a página e as fotos atuais. Use Página anterior e Próxima página para navegar. Retomar rotação volta a alternar as obras e as fotos. As atualizações de dados continuam durante a pausa.
-6. No computador, leia os totais na faixa superior. Em cada obra, compare o avanço executado com o planejado e confira o diário, os atrasos, a qualidade e as compras. A primeira pendência e o prazo aparecem no rodapé do quadro da obra.
+1. Escolha Panorama executivo ou Equipe nas Obras, quando o seu perfil tiver acesso.
+2. Use Tela cheia para ocupar a tela inteira, sem o menu e o cabeçalho do sistema. Use Sair da tela cheia ou a tecla Esc para voltar.
+3. Leia o resumo: Obras em operação, Planejado × executado, Pendências de hoje e Obras em atenção. Pendências de hoje e Obras em atenção são os mesmos números do Dashboard e do Placar das obras. Obras em operação não conta as obras pausadas.
+4. Em cada obra, a primeira linha diz a situação do Placar (Em dia, Atenção ou Crítico) e o motivo.
+5. Com várias obras, as páginas passam sozinhas. Use Pausar rotação para parar numa página e Retomar rotação para voltar a girar; as setas trocam de página.
+6. No Panorama executivo, use Pausar rotação para manter a página e as fotos atuais. Use Página anterior e Próxima página para navegar. Retomar rotação volta a alternar as obras e as fotos. As atualizações de dados continuam durante a pausa.
+7. No computador, leia os totais na faixa superior. Em cada obra, compare o avanço executado com o planejado e confira o diário, os atrasos, a qualidade e as compras. A primeira pendência e o prazo aparecem no rodapé do quadro da obra.
 
 ### Como conferir se deu certo
 
-A visão está pronta para acompanhamento.
+A visão está pronta para acompanhamento, igual no computador e no celular.
 
 ### O que merece atenção
 
-Esta tela é de consulta; alterações são feitas nos módulos de origem.
+Esta tela é só de consulta; alterações são feitas nos módulos de origem.
 
 <a id="guia-chat"></a>
 
@@ -1696,7 +1698,7 @@ Entender o resultado da empresa por mês de referência. Se a receita líquida n
 
 ### Antes de começar
 
-Escolha o período e confira a abrangência da análise. Se o DRE mensal estiver indisponível, use Tentar novamente ou escolha outro mês. Os resultados, parecer e exportação ficam disponíveis após uma consulta válida.
+Escolha o período e confira a abrangência da análise. Se aparecer Não foi possível montar o DRE, leia o motivo: confira a Conciliação (movimentos do banco sem obra ou categoria) e use Tentar novamente ou Abrir Conciliação. O aviso diz se o servidor não respondeu, se respondeu com erro ou se o mês não tem demonstrativo, e mostra a hora da última leitura do mês que deu certo nesta sessão. Os resultados, parecer e exportação ficam disponíveis após uma consulta válida.
 
 ### Como fazer
 
@@ -2287,20 +2289,21 @@ Defina a pergunta e escolha qual relatório responde a ela.
 
 ### Como fazer
 
-1. Em Painel analítico, escolha Mês do relatório, Ano do relatório e Escopo da análise. Exportar base usa a mesma obra e o mesmo período dos indicadores.
-2. Em Relatório executivo e Recebimento por administração, escolha Mês do relatório e Ano do relatório.
-3. Em Caixa de obra, confira o saldo acumulado das obras com caixa ativo.
-4. Em Relatório de compras, use De e Até para filtrar pela data do pedido. Use Obra e Quem pagou para refinar a consulta.
-5. Quando houver impressão ou exportação, confira a prévia antes de compartilhar.
-6. Em Painel analítico, Custo total de mão de obra soma a mão de obra própria e os benefícios VT/VR (vale-transporte e vale-refeição) do período. Não inclui materiais, terceirizados nem equipamentos: para o custo completo da obra, use o DRE obras.
+1. Em Painel analítico, escolha Mês do relatório (mês e ano juntos) e Escopo da análise. Exportar base usa a mesma obra e o mesmo período dos indicadores.
+2. Em Estrutura de custos, sem custo lançado no mês, o gráfico vira uma frase. Com mais de uma obra, selecione uma barra para destacar a obra e use Limpar destaque para voltar. Se o filtro deixar de fora a obra destacada, o destaque sai sozinho.
+3. Em Relatório executivo e Recebimento por administração, escolha Mês do relatório.
+4. Em Caixa de obra, confira o saldo acumulado das obras com caixa ativo.
+5. Em Relatório de compras, use De e Até para filtrar pela data do pedido. Use Obra e Quem pagou para refinar a consulta.
+6. Quando houver impressão ou exportação, confira a prévia antes de compartilhar.
+7. Em Painel analítico, Custo total de mão de obra soma a mão de obra própria e os benefícios VT/VR (vale-transporte e vale-refeição) do período. Não inclui materiais, terceirizados nem equipamentos: para o custo completo da obra, use o DRE obras.
 
 ### Como conferir se deu certo
 
-Você consulta ou exporta os dados conforme o recorte de cada relatório.
+Você consulta ou exporta os dados da obra e do mês escolhidos em cada relatório.
 
 ### O que merece atenção
 
-Confira a obra e o período antes de comparar totais de relatórios diferentes.
+Confira a obra e o período antes de comparar totais de relatórios diferentes. VT/VR é vale-transporte e vale-refeição.
 
 <a id="guia-equip"></a>
 

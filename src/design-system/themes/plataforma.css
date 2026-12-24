@@ -38,11 +38,7 @@
   [data-theme="plataforma"] .dashboard-command-center {
     gap: var(--arcd-box-gap) !important;
   }
-  [data-theme="plataforma"] .dashboard-action-filters button[data-active="true"] {
-    background: var(--arcd-action-primary-subtle) !important;
-    border-color: var(--arcd-border-strong) !important;
-    color: var(--arcd-text-primary) !important;
-  }
+
   @media (min-width: 1100px) {
     [data-theme="plataforma"] .arcd-sidebar {
       top: var(--arcd-space-4) !important;
