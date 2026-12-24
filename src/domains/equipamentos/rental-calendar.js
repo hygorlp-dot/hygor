@@ -22,12 +22,21 @@ export function rentalCalendarRow({ rentals = [], equipment, days, workId = "all
     .filter(contract => contract.daysInPeriod > 0);
   const events = equipmentEvents.filter(event => matchesWork(eventWork(event)) && isActiveUnavailability(event));
 
-  const grade = days.map(day => ({
-    data: day,
-    locado: contracts.some(({ rental }) => includesDay(rental.inicio, rental.fim, day)),
-    eventos: events.filter(event => includesDay(event.startDate, event.endDate, day)),
-  }));
+  // Ocupação por unidade: numa frota de 2, uma unidade locada no mês inteiro
+  // ocupa metade, não 100%. A quantidade vem da própria locação.
+  const unidadesTotal = Math.max(1, Math.trunc(Number(equipment?.quantidadeTotal || 1)) || 1);
+  const grade = days.map(day => {
+    const covering = contracts.filter(({ rental }) => includesDay(rental.inicio, rental.fim, day));
+    return {
+      data: day,
+      locado: covering.length > 0,
+      unidadesLocadas: covering.reduce((sum, { rental }) => sum + Math.max(1, Math.trunc(Number(rental.quantidade || 1)) || 1), 0),
+      eventos: events.filter(event => includesDay(event.startDate, event.endDate, day)),
+    };
+  });
   const diasLocado = grade.filter(day => day.locado).length;
+  const unidadeDiasPossiveis = unidadesTotal * days.length;
+  const unidadeDiasLocados = grade.reduce((sum, day) => sum + Math.min(unidadesTotal, day.unidadesLocadas), 0);
   const receitaCentavos = contracts.reduce((total, { rental, daysInPeriod }) =>
     total + Math.round(cobrancaLocacao(rental, equipment, daysInPeriod).liquido * 100), 0);
   const receita = receitaCentavos / 100;
@@ -37,7 +46,10 @@ export function rentalCalendarRow({ rentals = [], equipment, days, workId = "all
     grade,
     diasLocado,
     diasOciosos: days.length - diasLocado,
-    ocupacaoPct: days.length ? (diasLocado / days.length) * 100 : 0,
+    unidadesTotal,
+    unidadeDiasLocados,
+    unidadeDiasPossiveis,
+    ocupacaoPct: unidadeDiasPossiveis ? (unidadeDiasLocados / unidadeDiasPossiveis) * 100 : 0,
     receita,
     custo,
     resultado: receita - custo,

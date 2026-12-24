@@ -30,7 +30,7 @@ import { consolidateReferenceBases as consolidarBasesReferencia } from "../../or
 import { getDays } from "../../ponto/attendance-engine";
 import {
   calcEquipamentosMes, calcEquipamentosPorObra, calcEquipMes, cobrancaLocacao,
-  diasLocacaoNoPeriodo, disponibilidadeNoDia, melhorTarifa, PACOTES_TARIFA,
+  diasLocacaoNoPeriodo, melhorTarifa, PACOTES_TARIFA,
   picoUsoNoPeriodo, tarifasDaLocacao, textoComposicao,
 } from "../calculations";
 import {
@@ -52,6 +52,13 @@ import RentalOperationsPanel from "./RentalOperationsPanel";
 import RentalDiscountRevisionDialog from "./RentalDiscountRevisionDialog.jsx";
 import { rentalInvoiceOpenCents, rentalWorkId } from "../rental-invoices.js";
 import { RecordAction } from "../../../design-system/primitives/RecordAction.jsx";
+import { RecordMore } from "../../../design-system/primitives/RecordMore.jsx";
+import { Tooltip } from "../../../design-system/primitives/Tooltip.jsx";
+import { Button } from "../../../design-system/primitives/Button.jsx";
+import { Badge as StatusPill } from "../../../design-system/primitives/Badge.jsx";
+import { Info } from "lucide-react";
+import { fleetAvailabilityBadge, fleetPeakUsage, isWeekend, summarizeRentalCalendar, weekdayShort } from "../fleet-occupancy.js";
+import "./equipment-occupancy.css";
 
 const formatCalendarPercent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 0 });
 import { rentalOperationalView } from "../rental-archive.js";
@@ -60,6 +67,8 @@ const LazyRentalHistoryConsultation = lazy(() => import("./RentalHistoryConsulta
 
 function EquipmentImage({equipment,preview=false}) {
   const visual=equipmentImageFor(equipment);
+  // No cartão, só o tipo curto (foto real ou ilustração); a origem detalhada fica no cadastro.
+  const caption=preview?visual.label:visual.source==="original"?"Foto":"Ilustração";
   return <figure className={`equipment-photo${preview?" equipment-photo--preview":""}`} data-source={visual.source}>
     <div className="equipment-photo__placeholder" aria-hidden="true">
       <Ic n="wrench" s={preview?24:20}/>
@@ -72,9 +81,22 @@ function EquipmentImage({equipment,preview=false}) {
       loading={preview?"eager":"lazy"}
       onError={event=>{event.currentTarget.hidden=true;event.currentTarget.parentElement.dataset.source="missing";}}
     />}
-    <figcaption>{visual.label}</figcaption>
+    <figcaption>{caption}</figcaption>
   </figure>;
 }
+
+// Termo com explicação curta: o texto fica visível e o botão (i) abre a dica.
+function TermHelp({label,help}) {
+  return <span className="equipment-term">{label}
+    <Tooltip content={help}><Button variant="quiet" size="icon" className="equipment-term__trigger" aria-label={`Como ler: ${label}`}><Info aria-hidden="true"/></Button></Tooltip>
+  </span>;
+}
+
+const REVENUE_HELP="Receita pelo uso: dias de locação no mês × tarifa contratada, já com descontos. Não é lucro: não desconta repasse ao proprietário, manutenção nem depreciação.";
+const RESULT_HELP="Resultado do mês: receita pelo uso menos o repasse ao proprietário e a manutenção paga pela empresa. Depreciação e outros custos ficam no DRE.";
+const PASSTHROUGH_HELP="Repasse: valor devido ao proprietário pelos equipamentos de terceiros locados no mês. Equipamento próprio não tem repasse.";
+const PEAK_HELP="Maior número de unidades ocupadas num mesmo dia do mês (locação, reserva, manutenção ou bloqueio), contando a frota toda.";
+const OCCUPANCY_HELP="Ocupação por unidade: soma dos dias em que cada unidade esteve locada, dividida pelos dias do mês vezes as unidades da frota.";
 
 export default function Equipamentos({ data: sourceData, update, showToast, currentUser, dispatchCommand, obraIdFixo="", contexto="engenharia" }) {
   const data=useMemo(()=>rentalOperationalView(sourceData),[sourceData]);
@@ -143,15 +165,11 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
   const eventsByEquipment=useMemo(()=>indexEquipmentUnavailability(data),[
     data.equipamentos,data.locacoesEquip,data.manutencoesEquip,data.transferenciasEquip,data.equipmentUnavailability,
   ]);
-  const showOccupancyStats=contexto==="financeiro"&&aba!=="locacoes"&&aba!=="relatorio";
-  const totalUnidades=equipamentosAtivos.reduce((soma,equipamento)=>soma+Math.max(1,Number(equipamento.quantidadeTotal||1)),0);
   const periodRentals=(data.locacoesEquip||[]).filter(locacao=>
     locacao.status!=="cancelada"&&diasLocacaoNoPeriodo(locacao,fleetPeriodDays[0],fleetPeriodDays.at(-1))>0);
-  const periodPeakUsage=useMemo(()=>showOccupancyStats?fleetPeriodDays.reduce((peak,iso)=>Math.max(peak,
-    equipamentosAtivos.reduce((sum,equipamento)=>sum+disponibilidadeNoDia(data,equipamento,iso,
-      eventsByEquipment.get(String(equipamento.id))||[]).emUso,0)),0):0,
-  [showOccupancyStats,fleetPeriodDays,equipamentosAtivos,eventsByEquipment]);
-  const periodFreeUnits=Math.max(0,totalUnidades-periodPeakUsage);
+  const periodPeak=useMemo(()=>aba==="gestao"?fleetPeakUsage(fleetPeriodDays,iso=>equipamentosAtivos.map(equipamento=>
+    availabilityOnDate(data,equipamento,iso,eventsByEquipment.get(String(equipamento.id))||[]))):null,
+  [aba,fleetPeriodDays,equipamentosAtivos,eventsByEquipment]);
   const locacoesAtivas=(data.locacoesEquip||[]).filter(locacao=>locacao.status!=="cancelada"&&!locacao.fim);
   const physicalRegistry=useMemo(()=>deriveEquipmentLocations(data,today()),[data]);
   const physicalMigration=Number(data.equipmentRegistryMigration?.version||0)>=1;
@@ -881,30 +899,33 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
   return (
     <div className={`equipment-center ${contexto==="financeiro"?"is-financial":""}`} style={{display:"flex",flexDirection:"column",gap:"var(--arcd-box-gap)"}}>
 
-      <PageHero
+      {(()=>{
+        // Uma ação principal por tela: Nova locação na central e nas locações;
+        // Novo equipamento no cadastro da frota. Os demais cadastros ficam no menu.
+        const rentalFirst=contexto==="financeiro"||aba==="locacoes"||aba==="gestao";
+        const novoCliente=()=>setClienteModal({id:`${RENTAL_CLIENT_PREFIX}${uid()}`,label:"",documento:"",endereco:"",telefone:"",email:""});
+        return <PageHero
         eyebrow={contexto==="financeiro"?"Financeiro · ativos e locações":"Engenharia"}
         title={contexto==="financeiro"?"Central de locação de equipamentos":"Equipamentos"}
-        statsDisclosure={isMobile&&aba==="frota"}
         description={contexto==="financeiro"
-          ?"Disponibilidade, alocação, manutenção e cobrança por obra em uma única operação auditável."
+          ?"Disponibilidade, locações, manutenção e cobrança por obra."
           :`${contar(equipamentosAtivos.length,"equipamento ativo","equipamentos ativos")} · custos integrados à obra.`}
-        stats={showOccupancyStats?[
-          {label:"Frota ativa",value:`${totalUnidades} un.`,detail:`${contar(equipamentosAtivos.length,"cadastro","cadastros")}`,color:C.text},
-          {label:"Em uso no mês",value:`${periodPeakUsage} un.`,detail:`${periodRentals.length} locação(ões) em ${mesLabel}`,color:periodPeakUsage?C.blue:C.muted},
-          {label:"Livres no mês",value:`${periodFreeUnits} un.`,detail:"Disponibilidade no pico de ocupação",color:periodFreeUnits?C.green:C.orange},
-          {label:"Receita no mês",value:fmt(rel.total.receita),detail:mesLabel,color:C.green},
-        ]:undefined}
         actions={<>
-          {(contexto==="financeiro"||aba==="locacoes")&&<Btn size="sm" disabled={fleetTransferred||!equipamentosAtivos.length} onClick={()=>setLocModal(locVazio)}
-            title={equipamentosAtivos.length?"Criar uma nova locação":"Cadastre um equipamento antes de criar a locação"}>
-            <Ic n="plus"/> Nova locação
-          </Btn>}
-          {(contexto==="financeiro"||aba==="locacoes")&&<Btn size="sm" v="ghost" disabled={fleetTransferred} onClick={()=>setClienteModal({id:`${RENTAL_CLIENT_PREFIX}${uid()}`,label:"",documento:"",endereco:"",telefone:"",email:""})}><Ic n="user"/> Novo cliente</Btn>}
-          {contexto==="financeiro"&&<Btn size="sm" v="ghost" disabled={!equipamentosAtivos.length} onClick={()=>setIndispModal(indispVazio)}><Ic n="calendar"/> Reservar / bloquear</Btn>}
-          <Btn size="sm" disabled={fleetTransferred} v={contexto==="financeiro"||aba==="locacoes"?"ghost":"primary"} onClick={()=>setEquipModal(equipVazio)}><Ic n="wrench"/> Novo equipamento</Btn>
-          <Btn size="sm" disabled={fleetTransferred} v="ghost" onClick={()=>setDonoModal(donoVazio)}><Ic n="user"/> Proprietários</Btn>
+          {rentalFirst
+            ?<Btn size="sm" disabled={fleetTransferred||!equipamentosAtivos.length} onClick={()=>setLocModal(locVazio)}
+              title={equipamentosAtivos.length?"Criar uma nova locação":"Cadastre um equipamento antes de criar a locação"}>
+              <Ic n="plus"/> Nova locação
+            </Btn>
+            :<Btn size="sm" disabled={fleetTransferred} onClick={()=>setEquipModal(equipVazio)}><Ic n="plus"/> Novo equipamento</Btn>}
+          {contexto==="financeiro"&&<Btn size="sm" v="secondary" disabled={!equipamentosAtivos.length} onClick={()=>setIndispModal(indispVazio)}><Ic n="calendar"/> Reservar ou bloquear</Btn>}
+          <RecordMore label="Cadastros da frota e da locadora" text="Cadastros" className="equipment-registry-menu">
+            {rentalFirst&&<Button variant="quiet" disabled={fleetTransferred} onClick={()=>setEquipModal(equipVazio)}>Novo equipamento</Button>}
+            {(contexto==="financeiro"||aba==="locacoes")&&<Button variant="quiet" disabled={fleetTransferred} onClick={novoCliente}>Novo cliente da locadora</Button>}
+            <Button variant="quiet" disabled={fleetTransferred} onClick={()=>setDonoModal(donoVazio)}>Proprietários de equipamentos</Button>
+          </RecordMore>
         </>}
-      />
+      />;
+      })()}
       {fleetTransferred&&<ScopeNote title="Locações na MRC">A frota e as locações ficam na empresa MRC. Selecione MRC no cabeçalho para administrar equipamentos e cobranças; sem acesso à MRC, peça a liberação ao administrador. O custo das locações continua no DRE de cada obra da ARCD.</ScopeNote>}
       {fleetTransferred&&contexto==="financeiro"&&!currentUser?.obraId&&data.rentalHistoryConsultation?.length>0&&<Suspense fallback={<LoadingState label="histórico de locações"/>}>
         <LazyRentalHistoryConsultation records={data.rentalHistoryConsultation}/>
@@ -912,24 +933,26 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
       {!fleetTransferred&&(data.rentalClientWorks?.length>0||data.rentalClientSites?.length>0)&&<ScopeNote title="Obras próprias e clientes">As opções com prefixo ARCD são obras ativas da ARCD atendidas como clientes da locadora. O custo de cada locação entra no DRE da obra na ARCD.</ScopeNote>}
       {obraIdFixo&&<ScopeNote title="Obra de referência">{rentalProjectOptions(data).find(obra=>obra.id===obraIdFixo)?.name||"Obra atual"}. As novas locações desta tela já vêm com a obra preenchida.</ScopeNote>}
 
-      {/* Abas internas */}
-      <TaskDisclosure enabled={isMobile&&aba==="frota"} summary={`Período de referência · ${mesLabel}`}>
-        <div className="equipment-workflow-context"><Sel label="Período de referência" value={ym} onChange={setYm} options={mesesOpts}/></div>
-      </TaskDisclosure>
-      <FlowTabs label="Fluxo de equipamentos e locações" active={aba} onChange={setAba} steps={[
-        {id:"gestao",label:"Mapa de ocupação",count:locacoesAtivas.length,description:"Confira a disponibilidade antes de reservar ou contratar."},
-        {id:"locacoes",label:"Locações",count:(data.locacoesEquip||[]).length,description:"Acompanhe contratos, equipamentos em obra e devoluções."},
-        {id:"relatorio",label:"Cobrança por obra",description:"Selecione competência e obra, confira a cobrança e exporte o documento para o cliente."},
-      ]} tools={[
-        {id:"frota",label:"Frota",count:equipamentosAtivos.length},
-        {id:"fisico",label:"Cadastro físico",count:physicalRegistry.units.length+physicalRegistry.lots.length},
-        {id:"manutencao",label:"Manutenção",count:(data.manutencoesEquip||[]).length},
-      ]} toolsLabel="Frota, cadastros e manutenção"/>
+      {/* Abas internas: na central, o fluxo da locação; em Equipamentos, a frota vem primeiro. */}
+      {(()=>{
+        const mapa={id:"gestao",label:"Mapa de ocupação",count:locacoesAtivas.length,description:"Confira a disponibilidade antes de reservar ou contratar."};
+        const locacoes={id:"locacoes",label:"Locações",count:(data.locacoesEquip||[]).length,description:"Acompanhe contratos, equipamentos em obra e devoluções."};
+        const cobranca={id:"relatorio",label:"Cobrança por obra",description:"Selecione competência e obra, confira a cobrança e exporte o documento para o cliente."};
+        const frota={id:"frota",label:"Frota",count:equipamentosAtivos.length,description:"Consulte situação, tarifas e receita de cada equipamento no mês."};
+        const fisico={id:"fisico",label:"Cadastro físico",count:physicalRegistry.units.length+physicalRegistry.lots.length};
+        const manutencao={id:"manutencao",label:"Manutenção",count:(data.manutencoesEquip||[]).length};
+        return contexto==="financeiro"
+          ?<FlowTabs label="Fluxo de equipamentos e locações" active={aba} onChange={setAba} steps={[mapa,locacoes,cobranca]}
+            tools={[frota,fisico,manutencao]} toolsLabel="Frota, cadastros e manutenção"/>
+          :<FlowTabs label="Fluxo de equipamentos" active={aba} onChange={setAba} steps={[frota,mapa,manutencao]}
+            tools={[locacoes,cobranca,fisico]} toolsLabel="Locações, cobrança e cadastro físico"/>;
+      })()}
 
       {/* ---------- FROTA ---------- */}
       {aba==="frota" && <>
-        <div className="equipment-toolbar">
-          <Inp label="Pesquisar na frota" value={busca} onChange={setBusca} placeholder="Nome, categoria, patrimônio ou proprietário..."/>
+        <div className="equipment-scope-bar" role="group" aria-label="Mês e pesquisa da frota">
+          <Sel label="Mês" value={ym} onChange={setYm} options={mesesOpts}/>
+          <Inp label="Pesquisar na frota" value={busca} onChange={setBusca} placeholder="Nome, patrimônio ou dono"/>
         </div>
         {!isDesktop&&<RecordListPagination pagination={fleetPage} label="equipamentos na frota"/>}
         {equipamentos.length===0
@@ -940,73 +963,54 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
             </div>
           : <div className="equipment-fleet-grid" style={{gridTemplateColumns:formGrid(2)}}>
             {(isDesktop?equipamentos:fleetPage.rows).map(e=>{
-              const st = STATUS_EQUIP[e.status]||STATUS_EQUIP.disponivel;
               const proprio = !e.proprietarioId;
               const fin = calcEquipMes(data, e.id, ym);
+              const eventosEquip=eventsByEquipment.get(String(e.id))||[];
+              const hoje=availabilityOnDate(data,e,today(),eventosEquip);
+              const selo=fleetAvailabilityBadge(e,hoje);
+              const dp = picoUsoNoPeriodo(data,e,fleetPeriodDays,eventosEquip);
+              const tf = e.tarifas || {};
+              const tarifas = PACOTES_TARIFA.filter(p=>Number(tf[p.id]||0)>0).map(p=>`${p.label} ${fmt(tf[p.id])}`).join(" · ");
+              const temCusto=fin.custo>0;
               return (
                 <article key={e.id} className="equipment-fleet-card" data-status={e.status||"disponivel"} data-compact={isMobile||undefined}>
                   {!isMobile&&<EquipmentImage equipment={e}/>}
                   <div className="equipment-fleet-card__body">
-                  <div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",marginBottom:"var(--arcd-space-1)"}}>
-                    <div style={{minWidth:0}}>
+                  <div className="equipment-fleet-card__head">
+                    <div className="equipment-fleet-card__identity">
                       <RecordAction className="equipment-fleet-card__name" aria-label={`Abrir cadastro de ${e.nome}`} onClick={()=>setEquipModal(e)}>{e.nome}</RecordAction>
-                      <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{e.categoria||"Sem categoria"}{e.patrimonio?` · ${e.patrimonio}`:""}</p>
+                      <p className="equipment-fleet-card__meta">{e.categoria||"Sem categoria"}{e.patrimonio?` · ${e.patrimonio}`:""} · {proprio?"Próprio":`De ${donoName(e.proprietarioId)}`}</p>
                     </div>
-                    <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:st.c,background:`${st.c}14`,padding:"var(--arcd-space-half) var(--arcd-space-2)",borderRadius:"var(--arcd-radius-pill)",flexShrink:0,textTransform:"uppercase",height:"fit-content"}}>{st.l}</span>
+                    <StatusPill tone={selo.tone} data-state={selo.state}>{selo.label}</StatusPill>
                   </div>
-                  {isMobile&&e.status==="locado"&&e.obraAtualId&&<p>Em {obraName(e.obraAtualId)}</p>}
-                  <TaskDisclosure enabled={isMobile} summary="Detalhes do equipamento">
-                  {isMobile&&equipmentImageFor(e).src&&<EquipmentImage equipment={e}/>}
-                  <div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap",marginBottom:"var(--arcd-space-2)"}}>
-                    <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:proprio?C.green:C.purple,background:`${proprio?C.green:C.purple}12`,padding:"var(--arcd-space-half) var(--arcd-space-1)",borderRadius:"var(--arcd-radius-control)"}}>{proprio?"PRÓPRIO":`DE ${donoName(e.proprietarioId).toUpperCase()}`}</span>
-                    {e.sinapiCodigo&&<span style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:C.blue,background:`${C.blue}0C`,border:`var(--arcd-border-width) solid ${C.blue}28`,padding:"var(--arcd-space-half) var(--arcd-space-1)",borderRadius:"var(--arcd-radius-control)"}}>SINAPI {e.sinapiCodigo}</span>}
-                    {!isMobile&&e.status==="locado" && e.obraAtualId && <span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",padding:"var(--arcd-space-half) 0"}}>em {obraName(e.obraAtualId)}</span>}
-                  </div>
+                  {e.obraAtualId&&hoje.locado>0&&<p className="equipment-fleet-card__meta">Em {obraName(e.obraAtualId)}</p>}
+                  {/* Estoque do item: total, em uso no pico e livres no pico */}
+                  {dp.total > 1 && <p className="equipment-fleet-card__stock">
+                    {dp.total} un. no total · {dp.pico} em uso no pico do mês · <span data-tone={dp.livreNoPico<=0?"warning":undefined}>{contar(Math.max(0,dp.livreNoPico),"livre","livres")}</span>
+                    {dp.excedido&&<StatusPill tone="danger">Alocado além do que existe</StatusPill>}
+                  </p>}
+                  <dl className="equipment-fleet-card__money">
+                    <div><dt>Tarifa</dt><dd>{tarifas||<span data-tone="warning">Sem tarifa</span>}</dd></div>
+                    <div><dt><TermHelp label="Receita no mês" help={REVENUE_HELP}/></dt><dd>{fmt(fin.receita)}</dd></div>
+                    {temCusto&&<div><dt><TermHelp label="Resultado no mês" help={RESULT_HELP}/></dt><dd data-tone={fin.lucro<0?"danger":undefined}>{fmt(fin.lucro)}</dd></div>}
+                  </dl>
+                  {e.sinapiCodigo&&<TaskDisclosure enabled={isMobile} summary="Referência SINAPI">
+                  {e.sinapiCodigo&&<p className="equipment-fleet-card__meta">Referência SINAPI {e.sinapiCodigo}</p>}
                   {e.sinapiCodigo&&Number(e.valorAquisicao||0)>0&&Number(e.sinapiPreco||0)>0&&(()=>{
                     const variacao=(Number(e.valorAquisicao)-Number(e.sinapiPreco))/Number(e.sinapiPreco)*100;
-                    return <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginBottom:"var(--arcd-space-2)"}}>Compra <b style={{color:variacao>0?C.red:C.green}}>{Math.abs(variacao).toFixed(1)}% {variacao>0?"acima":"abaixo"}</b> da referência SINAPI.</p>;
+                    return <p className="equipment-fleet-card__meta">Compra <b data-tone={variacao>0?"danger":undefined}>{new Intl.NumberFormat("pt-BR",{maximumFractionDigits:1,minimumFractionDigits:1}).format(Math.abs(variacao))}% {variacao>0?"acima":"abaixo"}</b> da referência SINAPI.</p>;
                   })()}
-                  {(() => {
-                    const dp = picoUsoNoPeriodo(data,e,fleetPeriodDays,eventsByEquipment.get(String(e.id))||[]);
-                    const tf = e.tarifas || {};
-                    const menor = PACOTES_TARIFA.filter(p=>Number(tf[p.id]||0)>0)
-                      .map(p=>`${p.label} ${fmt(tf[p.id])}`).join(" · ");
-                    return (<>
-                      {/* Estoque do item: total, quantos na rua e quantos livres */}
-                      {dp.total > 1 && (
-                        <div style={{display:"flex",gap:"var(--arcd-space-1)",marginBottom:"var(--arcd-space-2)",flexWrap:"wrap"}}>
-                          {[["Total",dp.total,C.muted],["Em uso",dp.pico,C.blue],
-                            ["Livre",dp.livreNoPico,dp.livreNoPico<0?C.red:dp.livreNoPico===0?C.orange:C.green]].map(([l,v,cor])=>(
-                            <span key={l} style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",background:"var(--arcd-surface-card)",
-                                  border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-half) var(--arcd-space-2)"}}>
-                              {l} <b style={{color:cor,fontSize:"var(--arcd-type-label)"}}>{v}</b>
-                            </span>
-                          ))}
-                          {dp.excedido && (
-                            <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:C.red,background:`${C.red}12`,
-                                  borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-half) var(--arcd-space-2)"}}>alocado além do que existe</span>
-                          )}
-                        </div>
-                      )}
-                      <div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",paddingTop:"var(--arcd-space-1)",borderTop:`var(--arcd-border-width) solid var(--arcd-border-subtle)`}}>
-                        <span style={{minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>
-                          {menor || <span style={{color:C.orange}}>sem tarifa</span>}
-                        </span>
-                        <span style={{whiteSpace:"nowrap"}}>Lucro no mês <b style={{color:fin.lucro>=0?C.green:C.red}}>{fmt(fin.lucro)}</b></span>
-                      </div>
-                    </>);
-                  })()}
-                  </TaskDisclosure>
+                  </TaskDisclosure>}
                   <div className="equipment-card-actions">
-                    <Btn size="sm" v="ghost" onClick={()=>setLocModal({...locVazio, equipamentoId:e.id, valorDiaria:e.valorDiaria, custoDiaria:e.custoDiaria, obraId:e.obraAtualId})}>Locar</Btn>
-                    <Btn size="sm" v="ghost" onClick={()=>{
+                    <Btn size="sm" v="secondary" onClick={()=>setLocModal({...locVazio, equipamentoId:e.id, valorDiaria:e.valorDiaria, custoDiaria:e.custoDiaria, obraId:e.obraAtualId})}>Locar</Btn>
+                    <Btn size="sm" v="secondary" onClick={()=>{
                       const lot=physicalRegistry.lots.find(item=>String(item.legacySourceId||item.sourceEquipmentId||"")===String(e.id));
                       const unit=physicalRegistry.units.find(item=>String(item.legacySourceId||item.sourceEquipmentId||"")===String(e.id));
                       const assetId=lot?.id||unit?.id;
                       const position=physicalRegistry.allocations.find(item=>(item.lotId||item.unitId)===assetId);
                       setTransfModal({...transfVazio,equipamentoId:e.id,equipmentLotId:lot?.id||"",equipmentUnitIds:unit?[unit.id]:[],deLocationId:position?.locationId||"depot"});
                     }}>Transferir</Btn>
-                    <Btn size="sm" v="ghost" onClick={()=>setManutModal({...manutVazio, equipamentoId:e.id})}>Manutenção</Btn>
+                    <Btn size="sm" v="secondary" onClick={()=>setManutModal({...manutVazio, equipamentoId:e.id})}>Manutenção</Btn>
                   </div>
                   </div>
                 </article>
@@ -1043,7 +1047,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
           <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:C.orange}}>Registros que exigem revisão</p>
           <div style={{display:"grid",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}>{physicalRegistry.report.manualReview.map(item=>{
             const source=(data.equipamentos||[]).find(equipment=>String(equipment.id)===String(item.equipmentId));
-            return <div key={item.equipmentId} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}><span><b style={{color:"var(--arcd-text-primary)"}}>{source?.nome||item.equipmentId}</b> — {item.reason}</span>{physicalMigration&&currentUser?.role==="admin"&&<Btn size="sm" v="ghost" onClick={()=>setPhysicalReview({equipmentId:item.equipmentId,kind:Number(source?.quantidadeTotal||1)>1?"lot":"unit",lotCode:`LOTE-${item.equipmentId}`,unit:"un",assetTags:source?.patrimonio||""})}>Revisar</Btn>}</div>;
+            return <div key={item.equipmentId} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}><span><b style={{color:"var(--arcd-text-primary)"}}>{source?.nome||item.equipmentId}</b> — {item.reason}</span>{physicalMigration&&currentUser?.role==="admin"&&<Btn size="sm" v="secondary" onClick={()=>setPhysicalReview({equipmentId:item.equipmentId,kind:Number(source?.quantidadeTotal||1)>1?"lot":"unit",lotCode:`LOTE-${item.equipmentId}`,unit:"un",assetTags:source?.patrimonio||""})}>Revisar</Btn>}</div>;
           })}</div>
         </div>}
 
@@ -1078,7 +1082,6 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
         const [ano,mes] = ym.split("-").map(Number);
         const diasMes = getDays(ano, mes-1);
         const siglaTipo={rental:"L",reservation:"R",maintenance:"M",inspection:"I",transport:"T",damage:"A",administrative_block:"B",quarantine:"Q"};
-        const corTipo={rental:C.blue,reservation:C.purple,maintenance:C.orange,inspection:C.yellowD,transport:C.green,damage:C.red,administrative_block:C.red,quarantine:C.muted};
         const filtroObraEfetivo = obraIdFixo || filtroObraGestao;
         const linhas = equipamentos.map(eq => ({
           eq,
@@ -1103,123 +1106,129 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
           calendarActions.set(`${eq.id}/${day.data}`, () => open(target));
         }
         const activeCalendarCell = calendarActions.has(calendarFocus) ? calendarFocus : calendarActions.keys().next().value;
-        const tot = linhas.reduce((a,l)=>({
-          receita:a.receita+l.r.receita, custo:a.custo+l.r.custo,
-          locado:a.locado+l.r.diasLocado, ocioso:a.ocioso+l.r.diasOciosos,
-        }),{receita:0,custo:0,locado:0,ocioso:0});
-        const ocupGeral = (tot.locado+tot.ocioso)>0 ? (tot.locado/(tot.locado+tot.ocioso))*100 : 0;
+        const resumo = summarizeRentalCalendar(linhas.map(l=>l.r));
+        const ocupacaoTexto = formatCalendarPercent.format(resumo.ocupacaoPct / 100);
+        const nLocacoes = new Set(linhas.flatMap(l=>(data.locacoesEquip||[])
+          .filter(loc=>loc.equipamentoId===l.eq.id&&loc.status!=="cancelada"&&diasLocacaoNoPeriodo(loc,diasMes[0],diasMes.at(-1))>0
+            &&((obraIdFixo||filtroObraGestao)==="all"||rentalWorkId(loc)===(obraIdFixo||filtroObraGestao))).map(loc=>loc.id))).size;
         const diaCurto = iso => iso.slice(8,10);
-        const ehFimSemana = iso => { const d=new Date(iso+"T00:00:00").getDay(); return d===0||d===6; };
+        const hojeIso = today();
 
         return (<>
-          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:"var(--arcd-space-2)"}}>
+          <div className="equipment-scope-bar equipment-scope-bar--map" role="group" aria-label="Mês, obra e pesquisa do mapa">
             <Sel label="Mês" value={ym} onChange={setYm} options={mesesOpts}/>
             {obraIdFixo
               ? <Inp label="Obra" value={rentalProjectOptions(data).find(o=>o.id===obraIdFixo)?.name||"Obra atual"} onChange={()=>{}} disabled/>
               : <Sel label="Obra" value={filtroObraGestao} onChange={setFiltroObraGestao}
                    options={[{v:"all",l:"Todas as obras e clientes"},...rentalProjectOptions(data).map(o=>({v:o.id,l:o.name}))]}/>
             }
-            <Inp label="Buscar" value={busca} onChange={setBusca} placeholder="Nome, categoria, patrimônio..."/>
+            <Inp label="Pesquisar equipamento" value={busca} onChange={setBusca} placeholder="Nome ou patrimônio"/>
           </div>
 
-          <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
-            <MiniKpi label="Ocupação no recorte" value={formatCalendarPercent.format(ocupGeral / 100)}
-                     cor={ocupGeral>=70?C.green:ocupGeral>=40?C.orange:C.red}
-                     sub={contar(tot.locado,"dia com locação","dias com locação")}/>
-            <MiniKpi label="Dias sem locação" value={String(tot.ocioso)} cor={tot.ocioso>0?C.orange:C.green}
-                     sub="no recorte"/>
-            <MiniKpi label="Receita do período" value={fmt(tot.receita)} cor={C.green}/>
-            <MiniKpi label="Resultado" value={fmt(tot.receita-tot.custo)}
-                     cor={(tot.receita-tot.custo)>=0?C.green:C.red} sub="receita - custo de terceiro"/>
-          </div>
+          <dl className="mrc-kpi-strip mrc-kpi-strip--summary equipment-kpis" aria-label={`Indicadores de ${mesLabel}`}>
+            <div className="mrc-kpi-strip__item">
+              <dt className="mrc-kpi__label"><TermHelp label="Ocupação no mês" help={OCCUPANCY_HELP}/></dt>
+              <dd className="mrc-kpi__value">{ocupacaoTexto}</dd>
+              <dd className="mrc-kpi__detail">{resumo.unidadeDiasLocados} de {resumo.unidadeDiasPossiveis} diárias de unidade locadas</dd>
+            </div>
+            <div className="mrc-kpi-strip__item" data-tone={periodPeak&&periodPeak.total>0&&periodPeak.freeAtPeak===0?"warning":undefined}>
+              <dt className="mrc-kpi__label"><TermHelp label="Em uso no pico" help={PEAK_HELP}/></dt>
+              <dd className="mrc-kpi__value">{periodPeak?`${periodPeak.peak} de ${periodPeak.total} un.`:"—"}</dd>
+              <dd className="mrc-kpi__detail">{periodPeak?`${contar(periodPeak.freeAtPeak,"unidade livre","unidades livres")} no dia de maior uso (frota toda)`:""}</dd>
+            </div>
+            <div className="mrc-kpi-strip__item">
+              <dt className="mrc-kpi__label"><TermHelp label="Receita de locação (pelo uso)" help={REVENUE_HELP}/></dt>
+              <dd className="mrc-kpi__value">{fmt(resumo.receita)}</dd>
+              <dd className="mrc-kpi__detail">{nLocacoes?`${contar(nLocacoes,"locação","locações")} em ${mesLabel}`:`Sem locação em ${mesLabel}`}</dd>
+            </div>
+            <div className="mrc-kpi-strip__item">
+              <dt className="mrc-kpi__label"><TermHelp label="Repasse a proprietários" help={PASSTHROUGH_HELP}/></dt>
+              <dd className="mrc-kpi__value">{fmt(resumo.repasse)}</dd>
+              <dd className="mrc-kpi__detail">{resumo.repasse>0?`Após repasse: ${fmt(resumo.resultadoAposRepasse)}`:"Sem equipamento de terceiro locado"}</dd>
+            </div>
+          </dl>
 
-          <p id={calendarHelpId} style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",padding:"0 var(--arcd-space-half)",lineHeight:1.5}}>
-            Valores e eventos seguem a obra; unidades livres, a frota toda. Setas navegam e Enter abre o registro.
-          </p>
+          <ul className="equipment-calendar-legend" aria-label="Legenda do mapa">
+            {Object.entries(siglaTipo).map(([type,sigla])=><li key={type}><span className="equipment-calendar-swatch" data-state={type} aria-hidden="true">{sigla}</span>{EQUIPMENT_UNAVAILABILITY_LABEL[type]}</li>)}
+            <li><span className="equipment-calendar-swatch" aria-hidden="true">—</span>Livre</li>
+            <li><span className="equipment-calendar-swatch" data-state="conflict" aria-hidden="true">!</span>Alocado além da frota</li>
+          </ul>
 
           {linhas.length===0
-            ? <div style={{padding:"var(--arcd-space-6)",textAlign:"center",color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-body)"}}>Nenhum equipamento no filtro.</div>
-            : <div tabIndex={0} role="region" aria-label="Demonstrativo financeiro dos equipamentos" style={{overflow:"auto",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",background:"var(--arcd-surface-card)",maxHeight:"70vh"}}>
-              <table className="arcd-data-table__table" data-table-layout="matrix" onKeyDown={navigateRentalCalendar}>
+            ? <div className="equipment-empty-state"><div><p>Nenhum equipamento no filtro.</p><small>Troque a obra ou limpe a pesquisa.</small></div></div>
+            : <div tabIndex={0} role="region" aria-label={`Mapa de ocupação de ${mesLabel}, com rolagem lateral`} className="equipment-calendar-scroll">
+              <table className="arcd-data-table__table equipment-calendar" data-table-layout="matrix" onKeyDown={navigateRentalCalendar}>
                 <thead className="arcd-sticky-table-header-cells">
                   <tr>
-                    <th style={{left:0,zIndex:3,background:"var(--arcd-surface-card)",textAlign:"left",
-                                padding:"var(--arcd-space-2) var(--arcd-space-2)",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRight:`var(--arcd-border-width) solid var(--arcd-border-default)`,
-                                minWidth:150,fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",textTransform:"uppercase"}}>Equipamento</th>
+                    <th scope="col" className="equipment-calendar__equipment">Equipamento</th>
                     {diasMes.map(d=>(
-                      <th key={d} style={{zIndex:2,background:ehFimSemana(d)?`${C.blue}10`:"var(--arcd-surface-card)",
-                                          padding:"var(--arcd-space-2) 0",minWidth:42,borderBottom:`var(--arcd-border-width) solid var(--arcd-border-default)`,
-                                          fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",fontWeight:600}}>{diaCurto(d)}</th>
+                      <th key={d} scope="col" className="equipment-calendar__day" data-weekend={isWeekend(d)||undefined} data-today={d===hojeIso||undefined}>
+                        <span>{diaCurto(d)}</span><small>{weekdayShort(d)}</small>
+                      </th>
                     ))}
-                    {["Dias","Ocup.","Receita","Result."].map(h=>(
-                      <th key={h} style={{zIndex:2,background:"var(--arcd-surface-card)",padding:"var(--arcd-space-2) var(--arcd-space-2)",
-                                          borderBottom:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderLeft:`var(--arcd-border-width) solid var(--arcd-border-default)`,
-                                          fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",whiteSpace:"nowrap"}}>{h}</th>
+                    {[["Dias","Dias com locação"],["Ocup.","Ocupação por unidade"],["Receita","Receita pelo uso"],["Repasse","Repasse ao proprietário"]].map(([h,t])=>(
+                      <th key={h} scope="col" className="equipment-calendar__total" data-align={h==="Dias"||h==="Ocup."?undefined:"end"} title={t}>{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {linhas.map(({eq,r},rowIndex)=>(
                     <tr key={eq.id}>
-                      <td
-                          style={{position:"sticky",left:0,zIndex:1,background:"var(--arcd-surface-card)",padding:"var(--arcd-space-1) var(--arcd-space-2)",
-                                  borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,borderRight:`var(--arcd-border-width) solid var(--arcd-border-default)`}}>
+                      <th scope="row" className="equipment-calendar__equipment">
                         <RecordAction className="w-full text-left" data-rental-calendar-cell="" data-calendar-row={rowIndex} data-calendar-day="-1"
                           tabIndex={eq.id===activeCalendarCell?0:-1} aria-label={`Abrir equipamento ${eq.nome}`}
                           aria-describedby={calendarHelpId} onFocus={()=>setCalendarFocus(eq.id)} onClick={calendarActions.get(eq.id)}>
-                          <span style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-text-primary)",display:"block",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",maxWidth:150}}>{eq.nome}</span>
-                          <span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",display:"block",whiteSpace:"nowrap"}}>
+                          <span className="equipment-calendar__name" title={eq.nome}>{eq.nome}</span>
+                          <span className="equipment-calendar__owner">
                           {donoName(eq.proprietarioId)}
                           {Number(eq.quantidadeTotal||1)>1 && (()=>{
                             const pk = picoUsoNoPeriodo(data,eq,diasMes,eventsByEquipment.get(String(eq.id))||[]);
-                            return <span style={{color:pk.excedido?C.red:"var(--arcd-text-secondary)"}}>
-                              {" · "}pico geral {pk.pico}/{pk.total}{pk.excedido?" (estourou)":""}
+                            return <span data-tone={pk.excedido?"danger":undefined}>
+                              {" · "}pico {pk.pico} de {pk.total}{pk.excedido?" (além da frota)":""}
                             </span>;
                           })()}
                           {r.obras.length>1?` · ${contar(r.obras.length,"obra","obras")}`:""}
-                        </span>
+                          </span>
                         </RecordAction>
-                      </td>
+                      </th>
                       {r.grade.map((g,dayIndex)=>{
                         const eventos=g.eventos;
                         const disponibilidade=availabilityOnDate(data,eq,g.data,eventsByEquipment.get(String(eq.id))||[]);
                         const estourou=disponibilidade.livre===0&&disponibilidade.conflicts.reduce((sum,event)=>sum+Number(event.quantity||0),0)>disponibilidade.total;
+                        const varias=disponibilidade.total>1;
                         const resumoTipos=["rental","reservation","maintenance","inspection","transport","damage","administrative_block","quarantine"]
-                          .map(type=>{const qtd=eventos.filter(event=>event.type===type).reduce((sum,event)=>sum+Number(event.quantity||0),0);return qtd?`${siglaTipo[type]}${qtd}`:"";}).filter(Boolean);
-                        const titulo=`${fmtDateFull(g.data)} · ${eventos.length?eventos.map(event=>`${EQUIPMENT_UNAVAILABILITY_LABEL[event.type]||event.type}: ${event.reason}`).join(" · ") :"Livre"} · ${disponibilidade.livre}/${disponibilidade.total} livres na frota`;
+                          .map(type=>{const qtd=eventos.filter(event=>event.type===type).reduce((sum,event)=>sum+Number(event.quantity||0),0);return qtd?`${siglaTipo[type]}${varias?qtd:""}`:"";}).filter(Boolean);
+                        const titulo=`${fmtDateFull(g.data)} · ${eventos.length?eventos.map(event=>`${EQUIPMENT_UNAVAILABILITY_LABEL[event.type]||event.type}: ${event.reason}`).join(" · ") :"Livre"} · ${disponibilidade.livre} de ${disponibilidade.total} ${disponibilidade.livre===1?"livre":"livres"} na frota${estourou?" · alocado além da frota":""}`;
                         const principal=eventos.find(event=>event.affectsCapacity!==false)||eventos[0];
                         const cellKey = `${eq.id}/${g.data}`;
                         const open = calendarActions.get(cellKey);
                         const contents = <>
-                          <span style={{display:"block",fontSize:"var(--arcd-type-caption)",fontWeight:600,color:estourou?C.red:principal?(corTipo[principal.type]||C.text):"var(--arcd-text-secondary)"}}>{resumoTipos.join(" ")||"—"}</span>
-                          <span style={{display:"block",fontSize:"var(--arcd-type-caption)",color:disponibilidade.livre?C.green:C.red}}>{disponibilidade.livre}</span>
+                          <span className="equipment-calendar__code" aria-hidden="true">{resumoTipos.join(" ")||"—"}</span>
+                          {varias&&<span className="equipment-calendar__free" aria-hidden="true">{disponibilidade.livre}</span>}
+                          {!open&&<span className="sr-only">{titulo}</span>}
                         </>;
                         return (
-                          <td key={g.data} title={titulo}
-                              style={{textAlign:"center",padding:"var(--arcd-space-1) 0",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,
-                                      background:estourou?`${C.red}35`:principal?`${corTipo[principal.type]||C.muted}24`:ehFimSemana(g.data)?`${C.blue}08`:"transparent"}}>
+                          <td key={g.data} title={titulo} className="equipment-calendar__cell"
+                              data-state={estourou?"conflict":principal?principal.type:undefined}
+                              data-weekend={isWeekend(g.data)||undefined} data-today={g.data===hojeIso||undefined}>
                             {open ? <RecordAction className="w-full" data-rental-calendar-cell="" data-calendar-row={rowIndex} data-calendar-day={dayIndex}
                               tabIndex={cellKey===activeCalendarCell?0:-1} aria-label={`Abrir registro de ${eq.nome} · ${titulo}`}
                               aria-describedby={calendarHelpId} onFocus={()=>setCalendarFocus(cellKey)} onClick={open}>{contents}</RecordAction> : contents}
                           </td>
                         );
                       })}
-                      <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"center",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,borderLeft:`var(--arcd-border-width) solid var(--arcd-border-default)`,fontWeight:600,color:"var(--arcd-text-primary)"}}>{r.diasLocado}</td>
-                      <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"center",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,
-                                  color:r.ocupacaoPct>=70?C.green:r.ocupacaoPct>=40?C.orange:C.red,fontWeight:600}}>{formatCalendarPercent.format(r.ocupacaoPct / 100)}</td>
-                      <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,color:C.green,fontWeight:600,whiteSpace:"nowrap"}}>{fmt(r.receita)}</td>
-                      <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,
-                                  color:r.resultado>=0?"var(--arcd-text-primary)":C.red,fontWeight:600,whiteSpace:"nowrap"}}>{fmt(r.resultado)}</td>
+                      <td className="equipment-calendar__total">{r.diasLocado}</td>
+                      <td className="equipment-calendar__total">{formatCalendarPercent.format(r.ocupacaoPct / 100)}</td>
+                      <td className="equipment-calendar__total" data-align="end">{fmt(r.receita)}</td>
+                      <td className="equipment-calendar__total" data-align="end">{r.custo>0?fmt(r.custo):"—"}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>}
-
-          <div style={{display:"flex",gap:"var(--arcd-space-2)",flexWrap:"wrap",padding:"0 var(--arcd-space-half)"}}>
-            {Object.entries(siglaTipo).map(([type,sigla])=><span key={type} style={{fontSize:"var(--arcd-type-caption)",color:corTipo[type]||C.muted,fontWeight:600}}>{sigla} = {EQUIPMENT_UNAVAILABILITY_LABEL[type]}</span>)}
-            <span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:600}}>Número abaixo da sigla = unidades livres no dia</span>
-          </div>
+          <p id={calendarHelpId} className="equipment-calendar-help">
+            A sigla mostra o que ocupa o dia e quantas unidades; o número abaixo, as unidades livres na frota toda. Valores seguem a obra filtrada. Role a grade para o lado para ver todos os dias; setas navegam e Enter abre o registro.
+          </p>
         </>);
       })()}
 
@@ -1255,8 +1264,8 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                     </div>
                   </div>
                   <div className="equipment-record-actions">
-                    {!cancelada&&<Btn size="sm" v="ghost" onClick={()=>setManutModal(m)}><Ic n="edit"/> Editar</Btn>}
-                    {!cancelada&&<Btn size="sm" v="danger" disabled={!!salvandoEquipamento} onClick={()=>excluirManut(m)}><Ic n="trash"/> Excluir</Btn>}
+                    {!cancelada&&<Btn size="sm" v="secondary" onClick={()=>setManutModal(m)}><Ic n="edit"/> Editar</Btn>}
+                    {!cancelada&&<Btn size="sm" v="destructive" disabled={!!salvandoEquipamento} onClick={()=>excluirManut(m)}><Ic n="trash"/> Excluir</Btn>}
                     {/* Achado de 02/09/2026: um equipamento que quebra durante a
                         manutenção (sem conserto viável) só podia ser descartado
                         indo até a aba Frota. Reaproveita exatamente o mesmo
@@ -1264,7 +1273,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                         confirmação, mesmo bloqueio de locação aberta, mesmo
                         comando EQUIPMENT_DEACTIVATED - só disponível também
                         aqui, de onde a quebra é descoberta na prática. */}
-                    {!jaDescartado&&equipamento&&<Btn size="sm" v="danger" disabled={!!salvandoEquipamento} onClick={()=>excluirEquip(equipamento)} title="Marcar este equipamento como descartado - saiu de serviço, sem conserto viável">
+                    {!jaDescartado&&equipamento&&<Btn size="sm" v="destructive" disabled={!!salvandoEquipamento} onClick={()=>excluirEquip(equipamento)} title="Marcar este equipamento como descartado - saiu de serviço, sem conserto viável">
                       <Ic n="trash"/> Descartar equipamento
                     </Btn>}
                   </div>
@@ -1352,15 +1361,15 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                   <p>A imagem automática acompanha o nome do equipamento. Se houver uma foto real de catálogo em fundo branco, informe a URL e ela terá prioridade.</p>
                 </div>
                 <div className="equipment-image-editor__fields">
-                  <Sel label="Imagem automática" value={equipModal.imagemTipo||"auto"}
+                  <Sel label="Ilustração" value={equipModal.imagemTipo||"auto"}
                     onChange={v=>setEquipModal(f=>({...f,imagemTipo:v}))}
                     options={EQUIPMENT_IMAGE_OPTIONS}/>
                   <Inp label="URL da foto original (opcional)" type="url" value={equipModal.imagemUrl||""}
                     onChange={v=>setEquipModal(f=>({...f,imagemUrl:v}))}
                     placeholder="https://.../equipamento.webp"/>
                 </div>
-                {!!equipModal.imagemUrl&&<Btn size="sm" v="ghost" onClick={()=>setEquipModal(f=>({...f,imagemUrl:""}))}>
-                  Usar novamente a imagem IA
+                {!!equipModal.imagemUrl&&<Btn size="sm" v="secondary" onClick={()=>setEquipModal(f=>({...f,imagemUrl:""}))}>
+                  Usar novamente a ilustração
                 </Btn>}
               </div>
             </section>
@@ -1417,7 +1426,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
             <Inp label="Valor de aquisição (R$)" type="number" value={equipModal.valorAquisicao} onChange={v=>setEquipModal(f=>({...f,valorAquisicao:v}))}/>
             <div style={{gridColumn:"1/-1"}}><Inp label="Observações" value={equipModal.obs} onChange={v=>setEquipModal(f=>({...f,obs:v}))} multiline/></div>
             <div style={{gridColumn:"1/-1",display:"grid",gridTemplateColumns:equipModal.id?"minmax(140px,.35fr) minmax(200px,1fr)":"1fr",gap:"var(--arcd-space-2)"}}>
-              {equipModal.id&&<Btn full v="danger" loading={salvandoEquipamento==="exclusao"} disabled={!!salvandoEquipamento}
+              {equipModal.id&&<Btn full v="destructive" loading={salvandoEquipamento==="exclusao"} disabled={!!salvandoEquipamento}
                 onClick={()=>excluirEquip(equipModal)}><Ic n="trash"/> {salvandoEquipamento==="exclusao"?"Excluindo...":"Excluir equipamento"}</Btn>}
               <Btn full loading={salvandoEquipamento==="equipamento"} disabled={!!salvandoEquipamento}
                 onClick={()=>salvarEquip(equipModal)}>{salvandoEquipamento==="equipamento"?"Salvando equipamento...":"Salvar equipamento"}</Btn>
@@ -1461,7 +1470,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
       {physicalReview&&(()=>{const source=(data.equipamentos||[]).find(item=>String(item.id)===String(physicalReview.equipmentId));const expected=Math.max(1,Number(source?.quantidadeTotal||1));return <Modal title={`Revisar cadastro físico · ${source?.nome||"Equipamento"}`} onClose={()=>setPhysicalReview(null)}>
         <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
           <Sel label="Classificação *" value={physicalReview.kind} onChange={v=>setPhysicalReview(form=>({...form,kind:v}))} options={[{v:"lot",l:"Lote controlado por quantidade"},{v:"unit",l:"Unidades físicas individualizadas"}]}/>
-          {physicalReview.kind==="lot"?<><Inp label="Identificação do lote *" value={physicalReview.lotCode} onChange={v=>setPhysicalReview(form=>({...form,lotCode:v}))}/><Inp label="Unidade de controle" value={physicalReview.unit} onChange={v=>setPhysicalReview(form=>({...form,unit:v}))}/><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>Quantidade preservada do cadastro: <b>{expected}</b>.</p></>:<><Inp label={`Patrimônios / séries (${expected}) *`} value={physicalReview.assetTags} onChange={v=>setPhysicalReview(form=>({...form,assetTags:v}))} multiline placeholder="Separe por vírgula ou uma linha por unidade"/><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>Informe exatamente {expected} identificação(ões) única(s).</p></>}
+          {physicalReview.kind==="lot"?<><Inp label="Identificação do lote *" value={physicalReview.lotCode} onChange={v=>setPhysicalReview(form=>({...form,lotCode:v}))}/><Inp label="Unidade de controle" value={physicalReview.unit} onChange={v=>setPhysicalReview(form=>({...form,unit:v}))}/><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>Quantidade preservada do cadastro: <b>{expected}</b>.</p></>:<><Inp label={`Patrimônios / séries (${expected}) *`} value={physicalReview.assetTags} onChange={v=>setPhysicalReview(form=>({...form,assetTags:v}))} multiline placeholder="Separe por vírgula ou uma linha por unidade"/><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>Informe exatamente {contar(Number(expected)||0,"identificação única","identificações únicas")}.</p></>}
           <Btn full disabled={!!salvandoEquipamento} onClick={()=>salvarRevisaoFisica(physicalReview)}>{salvandoEquipamento===`revisao-fisica-${physicalReview.equipmentId}`?"Salvando...":"Salvar classificação física"}</Btn>
         </div>
       </Modal>;})()}
@@ -1475,7 +1484,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
           <Inp label="Vencimento *" type="date" value={rentalInvoiceModal.dueDate} onChange={v=>setRentalInvoiceModal(form=>({...form,dueDate:v}))}/>
           <div style={{gridColumn:"1/-1",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:"var(--arcd-text-primary)"}}>LINHAS DA FATURA</p>{eligible.map(item=>{const checked=(rentalInvoiceModal.chargeItemIds||[]).includes(item.id);return <label key={item.id} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2) 0",fontSize:"var(--arcd-type-label)",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`}}><span><input type="checkbox" checked={checked} onChange={()=>setRentalInvoiceModal(form=>({...form,chargeItemIds:checked?form.chargeItemIds.filter(id=>id!==item.id):[...form.chargeItemIds,item.id]}))} style={{marginRight:"var(--arcd-space-2)"}}/>{item.description}</span><b>{fmt(Number(item.netAmountCents||0)/100)}</b></label>;})}</div>
           <div style={{gridColumn:"1/-1",display:"flex",justifyContent:"space-between",fontSize:"var(--arcd-type-body)",fontWeight:600,color:"var(--arcd-warning-text)"}}><span>Total faturado</span><span>{fmt(total/100)}</span></div>
-          <div style={{gridColumn:"1/-1",display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)"}}><Btn v="ghost" full onClick={()=>setRentalInvoiceModal(null)}>Cancelar</Btn><Btn full disabled={!!salvandoEquipamento||!selected.length||total<=0} loading={salvandoEquipamento===`fatura-${rentalInvoiceModal.rentalId}`} onClick={()=>salvarFaturaLocacao(rentalInvoiceModal)}>Emitir com saldo aberto</Btn></div>
+          <div style={{gridColumn:"1/-1",display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)"}}><Btn v="secondary" full onClick={()=>setRentalInvoiceModal(null)}>Cancelar</Btn><Btn full disabled={!!salvandoEquipamento||!selected.length||total<=0} loading={salvandoEquipamento===`fatura-${rentalInvoiceModal.rentalId}`} onClick={()=>salvarFaturaLocacao(rentalInvoiceModal)}>Emitir com saldo aberto</Btn></div>
         </div>
       </Modal>;})()}
 
@@ -1499,7 +1508,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
           <Inp label="Valor recebido (R$) *" value={rentalReceiptModal.amount} onChange={v=>setRentalReceiptModal(form=>({...form,amount:v}))}/>
           <Inp label="Data do recebimento *" type="date" value={rentalReceiptModal.paymentDate} onChange={v=>setRentalReceiptModal(form=>({...form,paymentDate:v}))}/>
           <div style={{gridColumn:"1/-1"}}><Inp label="Observação" value={rentalReceiptModal.notes} onChange={v=>setRentalReceiptModal(form=>({...form,notes:v}))}/></div>
-          <div style={{gridColumn:"1/-1",display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)"}}><Btn v="ghost" full onClick={()=>setRentalReceiptModal(null)}>Cancelar</Btn><Btn full disabled={!!salvandoEquipamento||!rentalReceiptModal.transactionId} loading={salvandoEquipamento===`recebimento-${rentalReceiptModal.invoiceId}`} onClick={()=>salvarRecebimentoFatura(rentalReceiptModal)}>Vincular recebimento</Btn></div>
+          <div style={{gridColumn:"1/-1",display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)"}}><Btn v="secondary" full onClick={()=>setRentalReceiptModal(null)}>Cancelar</Btn><Btn full disabled={!!salvandoEquipamento||!rentalReceiptModal.transactionId} loading={salvandoEquipamento===`recebimento-${rentalReceiptModal.invoiceId}`} onClick={()=>salvarRecebimentoFatura(rentalReceiptModal)}>Vincular recebimento</Btn></div>
         </div>
       </Modal>;})()}
 
@@ -1511,7 +1520,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
           <Inp label="Início da utilização *" type="date" value={rentalMeasurementModal.utilizationStart} onChange={v=>setRentalMeasurementModal(form=>({...form,utilizationStart:v}))}/>
           <Inp label="Fim da utilização *" type="date" value={rentalMeasurementModal.utilizationEnd} onChange={v=>setRentalMeasurementModal(form=>({...form,utilizationEnd:v}))}/>
           <div style={{gridColumn:"1/-1",padding:"var(--arcd-space-2) var(--arcd-space-3)",border:`var(--arcd-border-width) solid ${preview.ok?"var(--arcd-success-border)":"var(--arcd-danger-border)"}`,borderRadius:"var(--arcd-box-radius)"}}>{preview.ok?<><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>Regra: {preview.record.billingRule} · bruto {fmt(preview.record.grossAmountCents/100)} · descontos {fmt(preview.record.discountAmountCents/100)}</p><p style={{fontSize:"var(--arcd-type-body)",fontWeight:600,color:"var(--arcd-success-text)",marginTop:"var(--arcd-space-half)"}}>Líquido medido: {fmt(preview.record.netAmountCents/100)}</p></>:<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-danger-text)"}}>{preview.reason}</p>}</div>
-          <div style={{gridColumn:"1/-1",display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)"}}><Btn v="ghost" full onClick={()=>setRentalMeasurementModal(null)}>Cancelar</Btn><Btn full disabled={!!salvandoEquipamento||!preview.ok} loading={salvandoEquipamento===`medicao-${rentalMeasurementModal.rentalId}`} onClick={()=>salvarMedicaoLocacao(rentalMeasurementModal)}>Confirmar medição</Btn></div>
+          <div style={{gridColumn:"1/-1",display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)"}}><Btn v="secondary" full onClick={()=>setRentalMeasurementModal(null)}>Cancelar</Btn><Btn full disabled={!!salvandoEquipamento||!preview.ok} loading={salvandoEquipamento===`medicao-${rentalMeasurementModal.rentalId}`} onClick={()=>salvarMedicaoLocacao(rentalMeasurementModal)}>Confirmar medição</Btn></div>
         </div>
       </Modal>;})()}
 
@@ -1527,7 +1536,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
           <Inp label="Desconto (R$)" value={rentalChargeModal.discountAmount} onChange={v=>setRentalChargeModal(form=>({...form,discountAmount:v}))}/>
           <Inp label="Imposto (R$)" value={rentalChargeModal.taxAmount} onChange={v=>setRentalChargeModal(form=>({...form,taxAmount:v}))}/>
           <div style={{display:"flex",alignItems:"end",justifyContent:"flex-end",fontSize:"var(--arcd-type-body)",fontWeight:600,color:["discount","reversal"].includes(rentalChargeModal.type)?"var(--arcd-danger-text)":"var(--arcd-success-text)"}}>Líquido previsto: {fmt(["discount","reversal"].includes(rentalChargeModal.type)?-Math.max(0,preview):Math.max(0,preview))}</div>
-          <div style={{gridColumn:"1/-1",display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)"}}><Btn v="ghost" full onClick={()=>setRentalChargeModal(null)}>Cancelar</Btn><Btn full disabled={!!salvandoEquipamento} loading={salvandoEquipamento===`cobranca-${rentalChargeModal.rentalId}`} onClick={()=>salvarLinhaCobranca(rentalChargeModal)}>Salvar linha</Btn></div>
+          <div style={{gridColumn:"1/-1",display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)"}}><Btn v="secondary" full onClick={()=>setRentalChargeModal(null)}>Cancelar</Btn><Btn full disabled={!!salvandoEquipamento} loading={salvandoEquipamento===`cobranca-${rentalChargeModal.rentalId}`} onClick={()=>salvarLinhaCobranca(rentalChargeModal)}>Salvar linha</Btn></div>
         </div>
       </Modal>;})()}
 
@@ -1544,7 +1553,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
             ?<Inp label="Novo término planejado *" type="date" value={rentalAmendmentModal.newEndDate} onChange={v=>setRentalAmendmentModal(form=>({...form,newEndDate:v}))}/>
             :<><Inp label="Início da renovação *" type="date" value={rentalAmendmentModal.startDate} onChange={v=>setRentalAmendmentModal(form=>({...form,startDate:v}))}/><Inp label="Fim da renovação *" type="date" value={rentalAmendmentModal.endDate} onChange={v=>setRentalAmendmentModal(form=>({...form,endDate:v}))}/></>}
           <div style={{gridColumn:"1/-1"}}><Inp label="Motivo" value={rentalAmendmentModal.reason} onChange={v=>setRentalAmendmentModal(form=>({...form,reason:v}))} multiline/></div>
-          <div style={{gridColumn:"1/-1",display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)"}}><Btn v="ghost" full onClick={()=>setRentalAmendmentModal(null)}>Cancelar</Btn><Btn full disabled={!!salvandoEquipamento} loading={salvandoEquipamento===`aditivo-${rentalAmendmentModal.rentalId}`} onClick={()=>salvarAditivoLocacao(rentalAmendmentModal)}>Salvar aditivo</Btn></div>
+          <div style={{gridColumn:"1/-1",display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)"}}><Btn v="secondary" full onClick={()=>setRentalAmendmentModal(null)}>Cancelar</Btn><Btn full disabled={!!salvandoEquipamento} loading={salvandoEquipamento===`aditivo-${rentalAmendmentModal.rentalId}`} onClick={()=>salvarAditivoLocacao(rentalAmendmentModal)}>Salvar aditivo</Btn></div>
         </div>
       </Modal>;})()}
 
@@ -1555,7 +1564,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
           <Inp label="Data *" type="date" value={rentalReplacementModal.date} onChange={v=>setRentalReplacementModal(form=>({...form,date:v}))}/>
           <Inp label="Motivo *" value={rentalReplacementModal.reason} onChange={v=>setRentalReplacementModal(form=>({...form,reason:v}))}/>
           <div style={{gridColumn:"1/-1"}}><Inp label="Observações" value={rentalReplacementModal.notes} onChange={v=>setRentalReplacementModal(form=>({...form,notes:v}))} multiline/></div>
-          <div style={{gridColumn:"1/-1",display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)"}}><Btn v="ghost" full onClick={()=>setRentalReplacementModal(null)}>Cancelar</Btn><Btn full disabled={!!salvandoEquipamento} onClick={()=>salvarSubstituicaoLocacao(rentalReplacementModal)}>Confirmar substituição</Btn></div>
+          <div style={{gridColumn:"1/-1",display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)"}}><Btn v="secondary" full onClick={()=>setRentalReplacementModal(null)}>Cancelar</Btn><Btn full disabled={!!salvandoEquipamento} onClick={()=>salvarSubstituicaoLocacao(rentalReplacementModal)}>Confirmar substituição</Btn></div>
         </div>
       </Modal>;})()}
 
@@ -1578,7 +1587,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
           {returnFlow&&<><Sel label="Limpeza" value={rentalCheckpointModal.cleaning} onChange={v=>setRentalCheckpointModal(form=>({...form,cleaning:v}))} options={[{v:"",l:"Não informado"},{v:"dispensada",l:"Dispensada"},{v:"realizada",l:"Realizada"},{v:"necessária",l:"Necessária"}]}/><Sel label="Necessita ajuste" value={String(rentalCheckpointModal.needsAdjustment)} onChange={v=>setRentalCheckpointModal(form=>({...form,needsAdjustment:v}))} options={[{v:"false",l:"Não"},{v:"true",l:"Sim"}]}/><Inp label="Avarias" value={rentalCheckpointModal.damages} onChange={v=>setRentalCheckpointModal(form=>({...form,damages:v}))} placeholder="Separe por vírgula"/><Inp label="Itens faltantes" value={rentalCheckpointModal.missingItems} onChange={v=>setRentalCheckpointModal(form=>({...form,missingItems:v}))} placeholder="Separe por vírgula"/></>}
           <div style={{gridColumn:"1/-1"}}><Inp label="Fotos (uma URL por linha)" value={rentalCheckpointModal.photos} onChange={v=>setRentalCheckpointModal(form=>({...form,photos:v}))} multiline/></div>
           <div style={{gridColumn:"1/-1"}}><Inp label="Observações" value={rentalCheckpointModal.notes} onChange={v=>setRentalCheckpointModal(form=>({...form,notes:v}))} multiline/></div>
-          <div style={{gridColumn:"1/-1",display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)"}}><Btn v="ghost" full onClick={()=>setRentalCheckpointModal(null)}>Cancelar</Btn><Btn full disabled={!!salvandoEquipamento} loading={salvandoEquipamento===`checklist-${rentalCheckpointModal.rentalId}`} onClick={()=>salvarChecklistLocacao(rentalCheckpointModal)}>Salvar checklist</Btn></div>
+          <div style={{gridColumn:"1/-1",display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)"}}><Btn v="secondary" full onClick={()=>setRentalCheckpointModal(null)}>Cancelar</Btn><Btn full disabled={!!salvandoEquipamento} loading={salvandoEquipamento===`checklist-${rentalCheckpointModal.rentalId}`} onClick={()=>salvarChecklistLocacao(rentalCheckpointModal)}>Salvar checklist</Btn></div>
         </div>
       </Modal>;})()}
 
@@ -1616,8 +1625,8 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                                  borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
                       <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",letterSpacing:.5,fontWeight:600}}>Disponibilidade de {periodo}</p>
                       <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-half)"}}>
-                        <b>{total}</b> total · <b>{emUsoOutros}</b> locada(s) · <b>{unavailable}</b> indisponível(is) ·{" "}
-                        <b style={{color:livre>0?C.green:C.red}}>{livre}</b> livre(s)
+                        <b>{total}</b> total · {contar(emUsoOutros,"locada","locadas")} · {contar(unavailable,"indisponível","indisponíveis")} ·{" "}
+                        <b style={{color:livre>0?"var(--arcd-text-primary)":"var(--arcd-danger-text)"}}>{contar(livre,"livre","livres")}</b>
                       </p>
                       {estoura && (
                         <p style={{fontSize:"var(--arcd-type-label)",color:C.red,fontWeight:600,marginTop:"var(--arcd-space-1)",lineHeight:1.4}}>
@@ -1692,7 +1701,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                         {commercialEligibility.invoices?.length>0&&["financeiro","admin"].includes(currentUser?.role)&&
                           <p>Para corrigir o saldo de uma fatura, use Revisar desconto no menu da locação.</p>}
                       </div>
-                      {currentUser?.role==="admin"&&<Btn v="ghost" disabled={!commercialEligibility.allowed} onClick={()=>abrirEdicaoCondicoesComerciais(locModal)}>Editar condições comerciais</Btn>}
+                      {currentUser?.role==="admin"&&<Btn v="secondary" disabled={!commercialEligibility.allowed} onClick={()=>abrirEdicaoCondicoesComerciais(locModal)}>Editar condições comerciais</Btn>}
                     </div> : usaProprias ? (
                       <div style={{display:"grid",gridTemplateColumns:formGrid(4),gap:"var(--arcd-space-2)"}}>
                         {[["dia","Por dia"],["semana","Por semana"],["quinzena","Por quinzena"],["mes","Por mês"]].map(([k,l])=>(
@@ -1778,7 +1787,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
             {preview.desconto>0.005&&<p style={{fontSize:"var(--arcd-type-caption)",color:C.orange,marginTop:"var(--arcd-space-half)"}}>Desconto total: {fmt(preview.desconto)}</p>}
           </div>
           <div style={{gridColumn:"1/-1",display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)"}}>
-            <Btn v="ghost" full onClick={()=>setRentalCommercialModal(null)}>Cancelar</Btn>
+            <Btn v="secondary" full onClick={()=>setRentalCommercialModal(null)}>Cancelar</Btn>
             <Btn full disabled={!!salvandoEquipamento} loading={salvandoEquipamento===`condicoes-comerciais-${rentalCommercialModal.rentalId}`} onClick={()=>salvarCondicoesComerciais(rentalCommercialModal)}>Substituir condições</Btn>
           </div>
         </div>
@@ -1833,7 +1842,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
             <Sel label="Obra (opcional)" value={indispModal.workId||""} onChange={v=>setIndispModal(f=>({...f,workId:v}))} options={obraOpts}/>
             <div style={{gridColumn:"1/-1"}}><Inp label="Motivo *" value={indispModal.reason} onChange={v=>setIndispModal(f=>({...f,reason:v}))} multiline/></div>
             <div style={{gridColumn:"1/-1",display:"flex",gap:"var(--arcd-space-2)",justifyContent:"flex-end"}}>
-              {indispModal.id&&isActiveUnavailability(indispModal)&&<Btn v="danger" disabled={!!salvandoEquipamento} onClick={()=>cancelarIndisponibilidade(indispModal)}><Ic n="trash"/> Cancelar</Btn>}
+              {indispModal.id&&isActiveUnavailability(indispModal)&&<Btn v="destructive" disabled={!!salvandoEquipamento} onClick={()=>cancelarIndisponibilidade(indispModal)}><Ic n="trash"/> Cancelar</Btn>}
               <Btn disabled={!!salvandoEquipamento} onClick={()=>salvarIndisponibilidade(indispModal)}><Ic n="check"/> {salvandoEquipamento==="indisponibilidade"?"Salvando...":"Salvar"}</Btn>
             </div>
           </div>
@@ -1857,7 +1866,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
               const locationOptions=[...new Set(positions.map(item=>item.locationId))].map(id=>({v:id,l:id==="depot"?"Depósito":obraName(id)}));
               return <div style={{padding:"var(--arcd-space-2) var(--arcd-space-2)",border:`var(--arcd-border-width) solid ${C.blue}38`,borderRadius:"var(--arcd-box-radius)",background:`${C.blue}07`,display:"grid",gap:"var(--arcd-space-2)"}}>
                 {lots.length>0&&<Sel label="Lote" value={transfModal.equipmentLotId||lots[0]?.id||""} onChange={v=>setTransfModal(form=>({...form,equipmentLotId:v,equipmentUnitIds:[]}))} options={lots.map(lot=>({v:lot.id,l:`${lot.lotCode||lot.id} · ${lot.quantity} ${lot.unit||"un"}`}))}/>}
-                {units.length>0&&<div><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:"var(--arcd-text-primary)",marginBottom:"var(--arcd-space-1)"}}>Patrimônio(s)</p><div style={{display:"flex",flexWrap:"wrap",gap:"var(--arcd-space-1)"}}>{units.map(unit=>{const selected=(transfModal.equipmentUnitIds||[]).includes(unit.id);return <label key={unit.id} style={{fontSize:"var(--arcd-type-label)",padding:"var(--arcd-space-1) var(--arcd-space-2)",border:`var(--arcd-border-width) solid ${selected?C.blue:C.border}`,borderRadius:"var(--arcd-radius-control)",cursor:"pointer"}}><input type="checkbox" checked={selected} onChange={()=>setTransfModal(form=>{const current=form.equipmentUnitIds||[];const next=selected?current.filter(id=>id!==unit.id):[...current,unit.id];const firstPosition=physicalRegistry.allocations.find(item=>item.unitId===next[0]);return {...form,equipmentUnitIds:next,equipmentLotId:"",quantidade:Math.max(1,next.length),deLocationId:firstPosition?.locationId||"depot"};})} style={{accentColor:C.blue,marginRight:"var(--arcd-space-1)"}}/>{unit.assetTag||unit.id}</label>;})}</div></div>}
+                {units.length>0&&<div><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:"var(--arcd-text-primary)",marginBottom:"var(--arcd-space-1)"}}>Patrimônios</p><div style={{display:"flex",flexWrap:"wrap",gap:"var(--arcd-space-1)"}}>{units.map(unit=>{const selected=(transfModal.equipmentUnitIds||[]).includes(unit.id);return <label key={unit.id} style={{fontSize:"var(--arcd-type-label)",padding:"var(--arcd-space-1) var(--arcd-space-2)",border:`var(--arcd-border-width) solid ${selected?C.blue:C.border}`,borderRadius:"var(--arcd-radius-control)",cursor:"pointer"}}><input type="checkbox" checked={selected} onChange={()=>setTransfModal(form=>{const current=form.equipmentUnitIds||[];const next=selected?current.filter(id=>id!==unit.id):[...current,unit.id];const firstPosition=physicalRegistry.allocations.find(item=>item.unitId===next[0]);return {...form,equipmentUnitIds:next,equipmentLotId:"",quantidade:Math.max(1,next.length),deLocationId:firstPosition?.locationId||"depot"};})} style={{accentColor:C.blue,marginRight:"var(--arcd-space-1)"}}/>{unit.assetTag||unit.id}</label>;})}</div></div>}
                 <Inp label="Quantidade" type="number" min="1" disabled={units.length>0} value={transfModal.quantidade||1} onChange={v=>setTransfModal(form=>({...form,quantidade:v}))}/>
                 <Sel label="Origem física" value={transfModal.deLocationId||locationOptions[0]?.v||"depot"} onChange={v=>setTransfModal(form=>({...form,deLocationId:v}))} options={locationOptions.length?locationOptions:[{v:"depot",l:"Depósito"}]}/>
               </div>;
@@ -1876,7 +1885,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
           <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
             <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-muted)",lineHeight:1.5,whiteSpace:"pre-line"}}>{confirmModal.mensagem}</p>
             <div style={{display:"flex",gap:"var(--arcd-space-2)"}}>
-              <Btn v="ghost" onClick={()=>setConfirmModal(null)} style={{flex:1}}>Cancelar</Btn>
+              <Btn v="secondary" onClick={()=>setConfirmModal(null)} style={{flex:1}}>Cancelar</Btn>
               <Btn v={confirmModal.tom==="danger"?"danger":undefined} style={{flex:1}}
                 onClick={()=>{const acao=confirmModal.onConfirmar;setConfirmModal(null);acao();}}>
                 {confirmModal.confirmLabel||"Confirmar"}
@@ -1895,7 +1904,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
             <Inp label="Data de término" type="date" value={encerrarLocModal.data}
               onChange={v=>setEncerrarLocModal(f=>({...f,data:v}))}/>
             <div style={{display:"flex",gap:"var(--arcd-space-2)"}}>
-              <Btn v="ghost" onClick={()=>setEncerrarLocModal(null)} style={{flex:1}}>Cancelar</Btn>
+              <Btn v="secondary" onClick={()=>setEncerrarLocModal(null)} style={{flex:1}}>Cancelar</Btn>
               <Btn disabled={!!salvandoEquipamento} onClick={confirmarEncerrarLoc} style={{flex:1}}>
                 {salvandoEquipamento===`encerrar-${encerrarLocModal.locacao.id}`?"Encerrando...":"Encerrar locação"}
               </Btn>
