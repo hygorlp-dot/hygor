@@ -20,8 +20,9 @@
   }
   .equipment-term__trigger svg { inline-size: var(--arcd-icon-size-sm); block-size: var(--arcd-icon-size-sm); }
 
-  /* Menu de cadastros no cabeçalho: abre para a direita, sem sair da tela. */
-  .equipment-registry-menu > div { inset-inline-end: auto; inset-inline-start: 0; display: grid; gap: var(--arcd-space-half); }
+  /* Menu de cadastros no cabeçalho: ancorado pela direita do botão (receita da
+     base RecordMore), para não passar da borda da tela no celular. */
+  .equipment-registry-menu > div { gap: var(--arcd-space-half); }
   .equipment-registry-menu > div > button { justify-content: flex-start; }
 
   /* Legenda junto do mapa */
@@ -112,21 +113,21 @@
   [data-theme] .arcd-main .equipment-calendar .equipment-calendar__total[data-align="end"] { text-align: end; }
 
   /* Estados: cada um com cor e marca próprias (preenchido, tracejado ou listrado), nunca só cor. */
-  [data-theme] .arcd-main [data-state="rental"]:is(td, .equipment-calendar-swatch) { background: var(--arcd-info-surface); color: var(--arcd-info-text); border-color: var(--arcd-info-border); }
-  [data-theme] .arcd-main [data-state="reservation"]:is(td, .equipment-calendar-swatch) { background: transparent; color: var(--arcd-info-text); outline: var(--arcd-border-width) dashed var(--arcd-info-border); outline-offset: -3px; }
-  [data-theme] .arcd-main [data-state="maintenance"]:is(td, .equipment-calendar-swatch) { background: var(--arcd-warning-surface); color: var(--arcd-warning-text); border-color: var(--arcd-warning-border); }
-  [data-theme] .arcd-main [data-state="inspection"]:is(td, .equipment-calendar-swatch) { background: transparent; color: var(--arcd-warning-text); outline: var(--arcd-border-width) dashed var(--arcd-warning-border); outline-offset: -3px; }
-  [data-theme] .arcd-main [data-state="transport"]:is(td, .equipment-calendar-swatch) { background: var(--arcd-success-surface); color: var(--arcd-success-text); border-color: var(--arcd-success-border); }
-  [data-theme] .arcd-main [data-state="damage"]:is(td, .equipment-calendar-swatch) { background: var(--arcd-danger-surface); color: var(--arcd-danger-text); border-color: var(--arcd-danger-border); }
-  [data-theme] .arcd-main [data-state="administrative_block"]:is(td, .equipment-calendar-swatch) {
+  [data-theme] .arcd-main :is(.equipment-calendar td, .equipment-calendar-legend .equipment-calendar-swatch)[data-state="rental"] { background: var(--arcd-occupancy-rental-surface); color: var(--arcd-info-text); border-color: var(--arcd-info-border); box-shadow: inset 0 -3px 0 var(--arcd-occupancy-rental-edge); }
+  [data-theme] .arcd-main :is(.equipment-calendar td, .equipment-calendar-legend .equipment-calendar-swatch)[data-state="reservation"] { background: transparent; color: var(--arcd-info-text); outline: var(--arcd-border-width) dashed var(--arcd-info-border); outline-offset: -3px; }
+  [data-theme] .arcd-main :is(.equipment-calendar td, .equipment-calendar-legend .equipment-calendar-swatch)[data-state="maintenance"] { background: var(--arcd-warning-surface); color: var(--arcd-warning-text); border-color: var(--arcd-warning-border); }
+  [data-theme] .arcd-main :is(.equipment-calendar td, .equipment-calendar-legend .equipment-calendar-swatch)[data-state="inspection"] { background: transparent; color: var(--arcd-warning-text); outline: var(--arcd-border-width) dashed var(--arcd-warning-border); outline-offset: -3px; }
+  [data-theme] .arcd-main :is(.equipment-calendar td, .equipment-calendar-legend .equipment-calendar-swatch)[data-state="transport"] { background: var(--arcd-success-surface); color: var(--arcd-success-text); border-color: var(--arcd-success-border); }
+  [data-theme] .arcd-main :is(.equipment-calendar td, .equipment-calendar-legend .equipment-calendar-swatch)[data-state="damage"] { background: var(--arcd-danger-surface); color: var(--arcd-danger-text); border-color: var(--arcd-danger-border); }
+  [data-theme] .arcd-main :is(.equipment-calendar td, .equipment-calendar-legend .equipment-calendar-swatch)[data-state="administrative_block"] {
     background: repeating-linear-gradient(135deg, var(--arcd-surface-muted) 0 4px, var(--arcd-surface-card) 4px 8px);
     color: var(--arcd-text-primary);
     border-color: var(--arcd-border-strong);
   }
-  [data-theme] .arcd-main [data-state="quarantine"]:is(td, .equipment-calendar-swatch) { background: var(--arcd-surface-muted); color: var(--arcd-text-secondary); outline: var(--arcd-border-width) dashed var(--arcd-border-strong); outline-offset: -3px; }
-  [data-theme] .arcd-main [data-state="conflict"]:is(td, .equipment-calendar-swatch) { background: var(--arcd-danger-surface); color: var(--arcd-danger-text); box-shadow: inset 0 0 0 2px var(--arcd-danger-border); }
-  [data-theme] .arcd-main td[data-state] .equipment-calendar__code,
-  [data-theme] .arcd-main td[data-state] .equipment-calendar__free { color: inherit; }
+  [data-theme] .arcd-main :is(.equipment-calendar td, .equipment-calendar-legend .equipment-calendar-swatch)[data-state="quarantine"] { background: var(--arcd-surface-muted); color: var(--arcd-text-secondary); outline: var(--arcd-border-width) dashed var(--arcd-border-strong); outline-offset: -3px; }
+  [data-theme] .arcd-main :is(.equipment-calendar td, .equipment-calendar-legend .equipment-calendar-swatch)[data-state="conflict"] { background: var(--arcd-danger-surface); color: var(--arcd-danger-text); box-shadow: inset 0 0 0 2px var(--arcd-danger-border); }
+  [data-theme] .arcd-main .equipment-calendar td[data-state] .equipment-calendar__code,
+  [data-theme] .arcd-main .equipment-calendar td[data-state] .equipment-calendar__free { color: inherit; }
 
   /* Cartão da frota */
   .equipment-fleet-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--arcd-space-2); margin-block-end: var(--arcd-space-1); }

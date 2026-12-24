@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { availabilityOnDate, indexEquipmentUnavailability } from "./availability.js";
-import { fleetAvailabilityBadge, fleetPeakUsage, summarizeRentalCalendar, weekdayShort } from "./fleet-occupancy.js";
+import { equipmentPhysicalWorkIds, fleetAvailabilityBadge, fleetPeakUsage, summarizeRentalCalendar, weekdayShort } from "./fleet-occupancy.js";
 
 const betoneira = { id: "b", status: "disponivel", quantidadeTotal: 2 };
 const rental = { id: "r", equipamentoId: "b", obraId: "o", inicio: "2026-12-01", fim: "", quantidade: 1, status: "ativa" };
@@ -42,5 +42,26 @@ describe("resumo do mapa", () => {
   it("dia da semana do cabeçalho", () => {
     expect(weekdayShort("2026-12-05")).toBe("sáb");
     expect(weekdayShort("2026-12-07")).toBe("seg");
+  });
+});
+
+describe("local físico do equipamento (EQ-R2)", () => {
+  const andaime = { id: "and", nome: "Andaime fachadeiro", quantidadeTotal: 1, obraAtualId: "serra-verde" };
+  it("sem locação ativa, o local vem de obraAtualId (o selo continua pela locação)", () => {
+    expect(equipmentPhysicalWorkIds(andaime, { lots: [], units: [], allocations: [] })).toEqual(["serra-verde"]);
+    expect(equipmentPhysicalWorkIds({ ...andaime, obraAtualId: "" }, {})).toEqual([]);
+  });
+  it("posição em obra do cadastro físico tem precedência e não repete a obra", () => {
+    const registry = {
+      units: [{ id: "u1", legacySourceId: "and" }, { id: "u2", legacySourceId: "and" }, { id: "x", legacySourceId: "outro" }],
+      lots: [],
+      allocations: [
+        { unitId: "u1", type: "work", locationId: "alameda", quantity: 1 },
+        { unitId: "u2", type: "work", locationId: "alameda", quantity: 1 },
+        { unitId: "x", type: "work", locationId: "longe", quantity: 1 },
+        { unitId: "u2", type: "depot", locationId: "depot", quantity: 1 },
+      ],
+    };
+    expect(equipmentPhysicalWorkIds(andaime, registry)).toEqual(["alameda"]);
   });
 });

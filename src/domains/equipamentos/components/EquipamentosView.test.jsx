@@ -78,3 +78,54 @@ describe("Equipamentos (EQ-1, EQ-2, EQ-5)", () => {
     expect(monthSelects(root)).toHaveLength(1);
   });
 });
+
+// Revisão independente de 24/12/2026 (EQ-R1, R2, R3, R6 e dia de hoje).
+const andaimeData = () => ({
+  obras: [{ id: "obra-sv", name: "Condomínio Serra Verde", status: "active" }],
+  equipamentos: [{ id: "eq-and", nome: "Andaime fachadeiro", ativo: true, status: "disponivel", quantidadeTotal: 1,
+    obraAtualId: "obra-sv", imagemUrl: "https://exemplo.test/andaime.jpg", tarifas: { dia: 50 } }],
+  locacoesEquip: [{ id: "loc-and", equipamentoId: "eq-and", obraId: "obra-sv", inicio: "2026-12-01", fim: "2026-12-10", quantidade: 1, status: "encerrada", lifecycleState: "closed", tarifas: { dia: 50 } }],
+  manutencoesEquip: [],
+});
+
+describe("Revisão independente (EQ-R1 a EQ-R6)", () => {
+  afterEach(() => { window.innerWidth = 1440; });
+
+  it("EQ-R2: locação encerrada deixa o selo Disponível e mantém onde o equipamento está", () => {
+    const root = render({ contexto: "engenharia", data: andaimeData() });
+    const card = root.querySelector(".equipment-fleet-card");
+    expect(norm(card.querySelector(".arcd-badge").textContent)).toBe("Disponível");
+    expect(norm(card.textContent)).toMatch(/Está em Condomínio Serra Verde/);
+  });
+
+  it("EQ-R3: no celular o cartão mostra a foto", () => {
+    window.innerWidth = 390;
+    const root = render({ contexto: "engenharia", data: andaimeData() });
+    const card = root.querySelector(".equipment-fleet-card");
+    expect(card.dataset.compact).toBe("true");
+    expect(card.querySelector(".equipment-photo img")?.getAttribute("alt")).toBe("Uma unidade de Andaime fachadeiro");
+  });
+
+  it("EQ-R1: escolher um cadastro fecha o menu e, ao fechar o diálogo, o foco volta ao botão Cadastros", async () => {
+    const root = render({ contexto: "financeiro" });
+    const details = root.querySelector("details.equipment-registry-menu");
+    const summary = details.querySelector("summary");
+    act(() => { details.open = true; });
+    const item = [...details.querySelectorAll("button")].find(button => norm(button.textContent) === "Proprietários de equipamentos");
+    item.focus();
+    act(() => item.click());
+    expect(details.open).toBe(false);
+    expect(document.querySelector('[role="dialog"]')).toBeTruthy();
+    act(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(summary);
+  });
+
+  it("EQ-R6 e hoje: o indicador conta as locações da grade e o dia de hoje tem aria-current", () => {
+    const root = render({ contexto: "financeiro" });
+    expect(norm(kpi(root, "Receita de locação (pelo uso)").querySelector(".mrc-kpi__detail").textContent)).toMatch(/^1 locação em /);
+    const today = root.querySelectorAll('.equipment-calendar thead [aria-current="date"]');
+    expect(today).toHaveLength(1);
+    expect(norm(today[0].textContent)).toMatch(/^24/);
+  });
+});

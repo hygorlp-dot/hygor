@@ -54,5 +54,9 @@ export function rentalCalendarRow({ rentals = [], equipment, days, workId = "all
     custo,
     resultado: receita - custo,
     obras: [...new Set(contracts.map(({ rental }) => rentalWorkId(rental)).filter(Boolean))],
+    // Locações que entram na grade e na receita da linha (mesmo filtro), para a
+    // tela contar contratos sem repetir a regra.
+    rentalIds: contracts.map(({ rental }) => rental.id),
+    contratos: contracts.length,
   };
 }

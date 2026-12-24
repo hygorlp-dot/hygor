@@ -68,3 +68,17 @@ describe("ocupação por unidade (EQ-2)", () => {
     expect(rentalCalendarRow({ rentals, equipment: one, days: days3 }).ocupacaoPct).toBe(100);
   });
 });
+
+describe("contagem de locações da grade (EQ-R6)", () => {
+  it("rentalIds e contratos seguem o mesmo filtro da receita: obra, período e cancelada", () => {
+    const rentals = [selected, other,
+      rental("cancelled", "p108", days[0], days[2], { status: "cancelada" }),
+      rental("outside", "p108", "2026-10-01", "2026-10-15")];
+    const all = rentalCalendarRow({ rentals, equipment, days, equipmentEvents: [] });
+    expect(all.rentalIds).toEqual(["selected", "other"]);
+    expect(all.contratos).toBe(2);
+    const onlyWork = rentalCalendarRow({ rentals, equipment, days, workId: "p108", equipmentEvents: [] });
+    expect(onlyWork.rentalIds).toEqual(["selected"]);
+    expect(onlyWork.contratos).toBe(1);
+  });
+});

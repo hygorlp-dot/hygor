@@ -57,7 +57,7 @@ import { Tooltip } from "../../../design-system/primitives/Tooltip.jsx";
 import { Button } from "../../../design-system/primitives/Button.jsx";
 import { Badge as StatusPill } from "../../../design-system/primitives/Badge.jsx";
 import { Info } from "lucide-react";
-import { fleetAvailabilityBadge, fleetPeakUsage, isWeekend, summarizeRentalCalendar, weekdayShort } from "../fleet-occupancy.js";
+import { equipmentPhysicalWorkIds, fleetAvailabilityBadge, fleetPeakUsage, isWeekend, summarizeRentalCalendar, weekdayShort } from "../fleet-occupancy.js";
 import "./equipment-occupancy.css";
 
 const formatCalendarPercent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 0 });
@@ -974,7 +974,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
               const temCusto=fin.custo>0;
               return (
                 <article key={e.id} className="equipment-fleet-card" data-status={e.status||"disponivel"} data-compact={isMobile||undefined}>
-                  {!isMobile&&<EquipmentImage equipment={e}/>}
+                  {(!isMobile||equipmentImageFor(e).src)&&<EquipmentImage equipment={e}/>}
                   <div className="equipment-fleet-card__body">
                   <div className="equipment-fleet-card__head">
                     <div className="equipment-fleet-card__identity">
@@ -983,7 +983,8 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                     </div>
                     <StatusPill tone={selo.tone} data-state={selo.state}>{selo.label}</StatusPill>
                   </div>
-                  {e.obraAtualId&&hoje.locado>0&&<p className="equipment-fleet-card__meta">Em {obraName(e.obraAtualId)}</p>}
+                  {/* Selo pela locação; local físico pelo cadastro, mesmo com a locação já encerrada. */}
+                  {(()=>{const locais=equipmentPhysicalWorkIds(e,physicalRegistry);return locais.length>0&&<p className="equipment-fleet-card__meta">Está em {locais.map(obraName).join(", ")}</p>;})()}
                   {/* Estoque do item: total, em uso no pico e livres no pico */}
                   {dp.total > 1 && <p className="equipment-fleet-card__stock">
                     {dp.total} un. no total · {dp.pico} em uso no pico do mês · <span data-tone={dp.livreNoPico<=0?"warning":undefined}>{contar(Math.max(0,dp.livreNoPico),"livre","livres")}</span>
@@ -1108,9 +1109,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
         const activeCalendarCell = calendarActions.has(calendarFocus) ? calendarFocus : calendarActions.keys().next().value;
         const resumo = summarizeRentalCalendar(linhas.map(l=>l.r));
         const ocupacaoTexto = formatCalendarPercent.format(resumo.ocupacaoPct / 100);
-        const nLocacoes = new Set(linhas.flatMap(l=>(data.locacoesEquip||[])
-          .filter(loc=>loc.equipamentoId===l.eq.id&&loc.status!=="cancelada"&&diasLocacaoNoPeriodo(loc,diasMes[0],diasMes.at(-1))>0
-            &&((obraIdFixo||filtroObraGestao)==="all"||rentalWorkId(loc)===(obraIdFixo||filtroObraGestao))).map(loc=>loc.id))).size;
+        const nLocacoes = new Set(linhas.flatMap(l=>l.r.rentalIds)).size;
         const diaCurto = iso => iso.slice(8,10);
         const hojeIso = today();
 
@@ -1162,7 +1161,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                   <tr>
                     <th scope="col" className="equipment-calendar__equipment">Equipamento</th>
                     {diasMes.map(d=>(
-                      <th key={d} scope="col" className="equipment-calendar__day" data-weekend={isWeekend(d)||undefined} data-today={d===hojeIso||undefined}>
+                      <th key={d} scope="col" className="equipment-calendar__day" data-weekend={isWeekend(d)||undefined} data-today={d===hojeIso||undefined} aria-current={d===hojeIso?"date":undefined}>
                         <span>{diaCurto(d)}</span><small>{weekdayShort(d)}</small>
                       </th>
                     ))}
@@ -1176,8 +1175,10 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                     <tr key={eq.id}>
                       <th scope="row" className="equipment-calendar__equipment">
                         <RecordAction className="w-full text-left" data-rental-calendar-cell="" data-calendar-row={rowIndex} data-calendar-day="-1"
-                          tabIndex={eq.id===activeCalendarCell?0:-1} aria-label={`Abrir equipamento ${eq.nome}`}
+                          tabIndex={eq.id===activeCalendarCell?0:-1}
                           aria-describedby={calendarHelpId} onFocus={()=>setCalendarFocus(eq.id)} onClick={calendarActions.get(eq.id)}>
+                          {/* Nome acessível pelo conteúdo: contém o texto visível (WCAG 2.5.3). */}
+                          <span className="sr-only">Abrir equipamento </span>
                           <span className="equipment-calendar__name" title={eq.nome}>{eq.nome}</span>
                           <span className="equipment-calendar__owner">
                           {donoName(eq.proprietarioId)}
@@ -1202,17 +1203,19 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                         const principal=eventos.find(event=>event.affectsCapacity!==false)||eventos[0];
                         const cellKey = `${eq.id}/${g.data}`;
                         const open = calendarActions.get(cellKey);
+                        // Com registro, o nome do botão vem do conteúdo e inclui a sigla visível (WCAG 2.5.3).
                         const contents = <>
-                          <span className="equipment-calendar__code" aria-hidden="true">{resumoTipos.join(" ")||"—"}</span>
-                          {varias&&<span className="equipment-calendar__free" aria-hidden="true">{disponibilidade.livre}</span>}
-                          {!open&&<span className="sr-only">{titulo}</span>}
+                          {open&&<span className="sr-only">Abrir registro de {eq.nome} · </span>}
+                          <span className="equipment-calendar__code" aria-hidden={open?undefined:"true"}>{resumoTipos.join(" ")||"—"}</span>
+                          {varias&&<span className="equipment-calendar__free" aria-hidden={open?undefined:"true"}>{disponibilidade.livre}</span>}
+                          <span className="sr-only">{open?` · ${titulo}`:titulo}</span>
                         </>;
                         return (
                           <td key={g.data} title={titulo} className="equipment-calendar__cell"
                               data-state={estourou?"conflict":principal?principal.type:undefined}
                               data-weekend={isWeekend(g.data)||undefined} data-today={g.data===hojeIso||undefined}>
                             {open ? <RecordAction className="w-full" data-rental-calendar-cell="" data-calendar-row={rowIndex} data-calendar-day={dayIndex}
-                              tabIndex={cellKey===activeCalendarCell?0:-1} aria-label={`Abrir registro de ${eq.nome} · ${titulo}`}
+                              tabIndex={cellKey===activeCalendarCell?0:-1}
                               aria-describedby={calendarHelpId} onFocus={()=>setCalendarFocus(cellKey)} onClick={open}>{contents}</RecordAction> : contents}
                           </td>
                         );

@@ -39,6 +39,8 @@ const shared = Object.freeze({
   "--arcd-warning-text":"#805517", "--arcd-warning-surface":"#fff7e8", "--arcd-warning-border":"#d8b36f",
   "--arcd-danger-text":"#a2323b", "--arcd-danger-surface":"#fff0f1", "--arcd-danger-border":"#d8949b",
   "--arcd-info-text":"#285c91", "--arcd-info-surface":"#eef5fc", "--arcd-info-border":"#94b7dd",
+  // Célula ocupada por locação no mapa de equipamentos: fundo e marca inferior.
+  "--arcd-occupancy-rental-surface":"var(--arcd-info-surface)", "--arcd-occupancy-rental-edge":"var(--arcd-info-text)",
   "--arcd-neutral-text":"#526174", "--arcd-neutral-surface":"#f0f2f5", "--arcd-neutral-border":"#dce1e7",
   "--arcd-radius-control":".375rem", "--arcd-radius-lg":".5rem",
   "--arcd-workspace-header-surface":"transparent", "--arcd-workspace-header-padding":"0",
@@ -115,6 +117,9 @@ export const themeRegistry = Object.freeze({
     "--arcd-warning-text":"#ff8c42", "--arcd-warning-surface":"#361a08", "--arcd-warning-border":"#a24d1a",
     "--arcd-danger-text":"#ffb4ab", "--arcd-danger-surface":"#321619", "--arcd-danger-border":"#7c3a3f",
     "--arcd-info-text":"#b1c9ef", "--arcd-info-surface":"#13233a", "--arcd-info-border":"#3b5b88",
+    // No Noite o fundo informativo quase some no cartão (1,13:1): a locação ganha
+    // fundo próprio (1,98:1 com o cartão, 1,72:1 com o fim de semana; texto 5,36:1).
+    "--arcd-occupancy-rental-surface":"#244a78",
     "--arcd-neutral-text":"#c3ccd7", "--arcd-neutral-surface":"#172234", "--arcd-neutral-border":"#2c3a50",
     "--arcd-radius-lg":".875rem", "--arcd-table-stripe-surface":"#0d1727",
     "--arcd-secondary-button-text":"#e8ecf2", "--arcd-secondary-button-border":"rgb(226 197 143 / 55%)",

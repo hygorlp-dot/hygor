@@ -73,3 +73,23 @@ export function fleetPeakUsage(days = [], availabilityForDay) {
 const WEEKDAY = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 export const weekdayShort = iso => WEEKDAY[new Date(`${iso}T12:00:00`).getDay()];
 export const isWeekend = iso => { const day = new Date(`${iso}T12:00:00`).getDay(); return day === 0 || day === 6; };
+
+/**
+ * Onde o equipamento está fisicamente, independente de locação ativa: a
+ * disponibilidade (selo) vem da locação; o local vem do cadastro físico
+ * (alocações em obra derivadas por deriveEquipmentLocations) e, sem posição em
+ * obra ali, do campo obraAtualId mantido pelos comandos de locação, devolução e
+ * transferência. Devolve os identificadores das obras, sem repetição.
+ * @param {{id:string,obraAtualId?:string}} equipment
+ * @param {{lots?:any[],units?:any[],allocations?:any[]}} [registry]
+ */
+export function equipmentPhysicalWorkIds(equipment = {}, registry = {}) {
+  const source = item => String(item?.legacySourceId || item?.sourceEquipmentId || "");
+  const own = new Set([...(registry.lots || []), ...(registry.units || [])]
+    .filter(item => source(item) === String(equipment.id)).map(item => String(item.id)));
+  const works = (registry.allocations || [])
+    .filter(item => item.type === "work" && Number(item.quantity || 0) > 0 && own.has(String(item.lotId || item.unitId)))
+    .map(item => String(item.locationId || "")).filter(Boolean);
+  if (works.length) return [...new Set(works)];
+  return equipment.obraAtualId ? [String(equipment.obraAtualId)] : [];
+}
