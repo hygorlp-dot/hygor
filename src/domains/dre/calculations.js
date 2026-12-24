@@ -192,6 +192,13 @@ export const createDreCalculations = ({
       .filter(event => event.sourceType === "transferencia_estoque" && ["cost", "cost_reversal"].includes(event.effect))
       .reduce((sum, event) => sum + (event.effect === "cost_reversal" ? -1 : 1) * event.amountCents, 0));
     const equipCost = fromCents(supplemental.equipmentCents);
+    // Despesa lançada direto no caixa da obra sem nota/pedido/medição (custo
+    // reconhecido pelo lançamento manual). Terceirizado e rescisão já entram
+    // pela categoria nas linhas próprias.
+    const caixaObraCost = fromCents(events
+      .filter(event => event.sourceType === "caixa_obra" && ["cost","cost_reversal"].includes(event.effect)
+        && !["terceirizado","rescisao"].includes(event.category))
+      .reduce((sum, event) => sum + (event.effect === "cost_reversal" ? -1 : 1) * event.amountCents, 0));
     const aReceber = fromCents(receivable.balanceCents);
     const contasPagar = fromCents(payable.balanceCents);
     const comprometido = fromCents(commitments.balanceCents);
@@ -223,7 +230,7 @@ export const createDreCalculations = ({
       obra, ym:ctx.ym, periodo, days:ctx.days, per0:ctx.per0, perF:ctx.perF,
       faturamento, recebido, aReceber, medDoMes,
       moData:supplemental.labor, tercCost, tercPago, tercEmpresaObra,
-      rescTotal, outrasTotal, outrasDesp, equipCost, comprasCost, transferCost,
+      rescTotal, outrasTotal, outrasDesp, equipCost, comprasCost, transferCost, caixaObraCost,
       totalCustos, lucroBruto, margemBruta:dre.margin,
       saldoCaixa, margemCaixa:recebido ? saldoCaixa/recebido*100 : 0,
       contratoTotal, faturadoAcum, recebidoAcum,
@@ -310,7 +317,7 @@ export const createDreCalculations = ({
       benefitCost:sum("benefitCost","moData")+unassignedCost("beneficios"),
       tercCost:sum("tercCost"), tercEmpresa:sum("tercEmpresaObra"), tercEmpresaObras:sum("tercEmpresaObra"),
       rescTotal:sum("rescTotal"), outrasTotal:sum("outrasTotal"), comprasCost:sum("comprasCost"),
-      transferCost:sum("transferCost"),
+      transferCost:sum("transferCost"), caixaObraCost:sum("caixaObraCost"),
       equipCostObras:sum("equipCost"), equipReceita:equipmentRevenue,
       // A baixa já vem líquida do desconto da fatura: bruto = líquido.
       equipReceitaBruta:equipmentRevenue, equipDescontos:0,

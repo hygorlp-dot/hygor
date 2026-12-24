@@ -26,7 +26,7 @@ export const dreRevenueLines = dre => {
 export const dreCostLines = dre => {
   const consolidado = isConsolidatedStatement(dre);
   const transfer = numero(dre?.transferCost);
-  return [
+  const lines = [
     { key:"laborCost", label:"(-) Mão de obra própria", value:numero(dre?.laborCost ?? dre?.moData?.laborCost), always:true },
     { key:"benefitCost", label:"(-) Benefícios (VT/VR)", value:numero(dre?.benefitCost ?? dre?.moData?.benefitCost), always:true },
     { key:"tercCost", label:consolidado ? "(-) Terceirizados (obras)" : "(-) Terceirizados", value:numero(dre?.tercCost), always:true },
@@ -41,19 +41,28 @@ export const dreCostLines = dre => {
       { key:"equipRepasseTerceiros", label:"(-) Repasse a donos de equipamentos de terceiros", value:numero(dre.equipRepasseTerceiros) },
       { key:"equipManutencao", label:"(-) Manutenção de equipamentos", value:numero(dre.equipManutencao) },
     ] : []),
+    { key:"caixaObraCost", label:"(-) Despesas do caixa da obra sem nota", value:numero(dre?.caixaObraCost) },
     { key:"outrasTotal", label:"(-) Outras despesas", value:numero(dre?.outrasTotal), always:true },
     ...(consolidado ? [
       { key:"custosCorporativos", label:"(-) Despesas da empresa", value:numero(dre.custosCorporativos) },
     ] : []),
   ].filter(line => line.always || temValor(line.value))
     .map(line => ({ ...line, display:line.display ?? line.value }));
+  // Salvaguarda: custo reconhecido no razão que não tem linha própria (ou
+  // categoria contada em duas linhas) aparece como diferença explícita, para
+  // o demonstrativo nunca esconder valor nem deixar de fechar com o total.
+  if (dre?.totalCustos !== undefined) {
+    const residual = Math.round((numero(dre.totalCustos) - lines.reduce((total, line) => total + line.value, 0)) * 100) / 100;
+    if (temValor(residual)) lines.push({ key:"semLinha", label:"(-) Outros custos sem linha própria (confira as origens)", value:residual, display:residual });
+  }
+  return lines;
 };
 
 // Referências que não entram na soma (só informam a origem do desembolso).
 export const dreReferenceLines = dre => {
   const tercEmpresa = numero(dre?.tercEmpresaObra ?? dre?.tercEmpresaObras);
   return temValor(tercEmpresa)
-    ? [{ key:"tercEmpresa", label:"Terceirizados pagos pela empresa (referência, já incluídos acima)", value:tercEmpresa }]
+    ? [{ key:"tercEmpresa", label:"Terceirizados pagos pela empresa no período (referência, não entra na soma)", value:tercEmpresa }]
     : [];
 };
 
@@ -65,7 +74,7 @@ const COST_GROUPS = [
   { id:"materiais", name:"Materiais", keys:["comprasCost", "transferCost"] },
   { id:"equipamentos", name:"Equipamentos", keys:["equipCost", "equipRepasseTerceiros", "equipManutencao"] },
   { id:"rescisoes", name:"Rescisões", keys:["rescTotal"] },
-  { id:"outras", name:"Outras despesas", keys:["outrasTotal", "custosCorporativos"] },
+  { id:"outras", name:"Outras despesas", keys:["outrasTotal", "caixaObraCost", "custosCorporativos", "semLinha"] },
 ];
 
 export const dreCostGroups = dre => {

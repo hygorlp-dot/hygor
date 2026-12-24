@@ -50,4 +50,32 @@ describe("linhas do demonstrativo do DRE (tela, PDF e Excel)", () => {
     expect(dreReferenceLines({ tercEmpresaObras: 40 })).toHaveLength(1);
     expect(dreReferenceLines({ tercEmpresaObra: 0 })).toHaveLength(0);
   });
+
+  test("razão real (medição, nota, terceiro, despesa, caixa da obra, locação): linhas fecham na obra e no consolidado", () => {
+    const data = {
+      ...internalRentalScenario({ received:true }),
+      obras:[{ id:"obra-1", name:"Obra própria", status:"active" }, { id:"obra-2", name:"Obra B", status:"active" }],
+      medicoes:[{ id:"med", obraId:"obra-1", competencia:"2026-07", dataEmissao:"2026-07-05", valorPrevisto:10000 }],
+      notasFiscais:[{ id:"nf", obraId:"obra-1", numero:"1", status:"aprovada", emissao:"2026-07-03", competencia:"2026-07", vencimento:"2026-07-30", valorBruto:800 }],
+      pagsTerceiros:[{ id:"terc", obraId:"obra-2", date:"2026-07-12", amount:600 }],
+      outrasDesp:[{ id:"desp", obraId:"obra-2", competencia:"2026-07", data:"2026-07-09", valor:150 }],
+      caixaObra:[{ id:"cx", obraId:"obra-2", tipo:"despesa", data:"2026-07-15", valor:250, descricao:"Compra no balcão" }],
+      despesasEmpresa:[{ id:"corp", competencia:"2026-07", data:"2026-07-08", valor:90, categoria:"administrativo" }],
+    };
+    const dre = motor.calcDREConsolidado(data, INTERNAL_RENTAL_YEAR, INTERNAL_RENTAL_MONTH);
+    const obraB = dre.obras.find(row => row.obra.id === "obra-2");
+    expect(obraB.caixaObraCost).toBe(250);
+    expect(dreCostLines(obraB).find(linha => linha.key === "caixaObraCost")).toMatchObject({ label:"(-) Despesas do caixa da obra sem nota", value:250 });
+    for (const row of [...dre.obras, dre]) {
+      expect(row.totalCustos).toBeGreaterThan(0);
+      expect(soma(dreRevenueLines(row))).toBe(row.faturamento);
+      expect(soma(dreCostLines(row))).toBe(row.totalCustos);
+      expect(dreCostLines(row).some(linha => linha.key === "semLinha")).toBe(false);
+    }
+    expect(dre).toMatchObject({ comprasCost:800, tercCost:600, caixaObraCost:250, equipCostObras:3100, custosCorporativos:90, equipReceita:3100 });
+  });
+
+  test("custo sem linha própria aparece como diferença explícita", () => {
+    expect(dreCostLines({ totalCustos:120, laborCost:100 }).at(-1)).toMatchObject({ key:"semLinha", value:20 });
+  });
 });

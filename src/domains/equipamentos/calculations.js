@@ -158,20 +158,28 @@ export const calcEquipMes = (data,equipId,ym) => {
     diasContrato,unidadeDias,diasTotais:diasContrato,locacoes:locacoesPeriodo};
 };
 
+// Manutenções da frota que entram no custo da empresa no mês: não canceladas,
+// pagas pela empresa (não pelo proprietário) e de um equipamento conhecido
+// (cadastrado ou referenciado por alguma locação). Fonte única para o DRE
+// (calcEquipamentosMes) e para o memorial do servidor.
+export const fleetMaintenanceRecords = (data,ym) => {
+  const ids=new Set([...(data?.equipamentos||[]).map(item=>item.id),...(data?.locacoesEquip||[]).map(item=>item.equipamentoId)].filter(Boolean));
+  return (data?.manutencoesEquip||[]).filter(m=>ids.has(m?.equipamentoId)&&m?.status!=="cancelada"
+    &&String(m?.data||"").slice(0,7)===ym&&m?.pagoPor!=="proprietario");
+};
+
 export const calcEquipamentosMes = (data,ym) => {
   const {inicio,fim}=limitesDoMes(ym);
   const rentalsInPeriod=(data?.locacoesEquip||[]).filter(locacao=>
     locacao?.status!=="cancelada"&&diasLocacaoNoPeriodo(locacao,inicio,fim)>0);
   const rentedIds=new Set(rentalsInPeriod.map(locacao=>locacao.equipamentoId).filter(Boolean));
-  // Equipamento inativo com manutenção paga pela empresa no mês continua na
-  // conta: a manutenção é custo da frota mesmo sem locação (o DRE do servidor
-  // já somava esse custo; cliente e servidor agora usam esta mesma função).
-  const maintainedIds=new Set((data?.manutencoesEquip||[])
-    .filter(m=>m?.status!=="cancelada"&&String(m?.data||"").slice(0,7)===ym&&m?.pagoPor!=="proprietario")
-    .map(m=>m.equipamentoId).filter(Boolean));
+  // Equipamento inativo (ou só referenciado por uma locação antiga) com
+  // manutenção paga pela empresa no mês continua na conta: a manutenção é custo
+  // da frota mesmo sem locação. Mesmo critério do memorial do servidor.
+  const maintainedIds=new Set(fleetMaintenanceRecords(data,ym).map(m=>m.equipamentoId));
   const registered=(data?.equipamentos||[]).filter(e=>e?.ativo!==false||rentedIds.has(e.id)||maintainedIds.has(e.id));
   const registeredIds=new Set(registered.map(e=>e.id));
-  const missing=[...rentedIds].filter(id=>!registeredIds.has(id)).map(id=>({
+  const missing=[...new Set([...rentedIds,...maintainedIds])].filter(id=>!registeredIds.has(id)).map(id=>({
     id,nome:"Equipamento sem cadastro",ativo:false,cadastroAusente:true,
   }));
   const equips=[...registered,...missing];

@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { chamarIA, consultarDreCanonico } from "../../api";
 import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
 import { Input as StandardInput } from "../../components/ui/input.jsx";
@@ -462,17 +462,12 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
           <DRERow label="A receber"            value={d.aReceber}    color={d.aReceber>0?C.orange:C.muted} indent={1}/>
 
           <DRESection title="Custos Diretos" color={C.red}/>
-          <DRERow label={`(-) MO própria · ${d.days?.length||0} dias no período`} value={d.moData.laborCost} color={C.orange} indent={1}/>
-          <DRERow label="(-) Benefícios VT/VR" value={d.moData.benefitCost} color={C.muted}   indent={1}/>
-          <DRERow label="(-) Terceirizados (obra)" value={d.tercCost}          color={C.purple}  indent={1}/>
-          {d.tercPago>0&&<DREReferenceRow label="↳ já pago em caixa (referência, não afeta a margem desta obra)" value={d.tercPago}/>}
-          {d.comprasCost>0&&<DRERow label="(-) Materiais reconhecidos por nota fiscal" value={d.comprasCost} color={C.yellowD} indent={1}/>}
-          {Math.abs(d.transferCost||0)>0.004&&<DRERow label={d.transferCost>0?"(-) Material recebido de outra obra":"(+) Material enviado a outra obra"} value={Math.abs(d.transferCost)} color={C.yellowD} indent={1}/>}
-          {d.rescTotal>0&&<DRERow label="(-) Rescisões" value={d.rescTotal} color={C.red} indent={1}/>}
-          {d.equipCost>0&&<DRERow label="(-) Locação de equipamentos" value={d.equipCost} color={C.blue} indent={1}/>}
-          {d.outrasTotal>0&&<DRERow label="(-) Outras despesas" value={d.outrasTotal} color={C.orange} indent={1}/>}
+          {dreCostLines(d).map(linha=><Fragment key={linha.key}>
+            <DRERow label={linha.key==="laborCost"?`${linha.label} · ${d.days?.length||0} dias no período`:linha.label} value={linha.display} indent={1}/>
+            {linha.key==="tercCost"&&d.tercPago>0&&<DREReferenceRow label="↳ já pago em caixa (referência, não afeta a margem desta obra)" value={d.tercPago}/>}
+          </Fragment>)}
           <DRERow label="Total custos" value={d.totalCustos} color={C.red} bold/>
-          {d.tercEmpresaObra>0&&<DREReferenceRow label="Terceirizados pagos pela empresa (referência, não afeta a margem desta obra)" value={d.tercEmpresaObra}/>}
+          {dreReferenceLines(d).map(linha=><DREReferenceRow key={linha.key} label={linha.label} value={linha.value}/>)}
 
           <DRESeparator/>
           <DRERow label="Lucro Bruto" value={d.lucroBruto} color={lucroCor} bold pct={d.margemBruta} marginBase={d.faturamento}/>

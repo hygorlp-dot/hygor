@@ -23,6 +23,21 @@ describe("memorial do DRE",()=>{
     expect(report.manutencaoLocacoes).toBe(100);
     expect(data).toEqual(untouched);
   });
+  it("manutenção de equipamento só referenciado por locação antiga, de inativo e sem cadastro: memorial e DRE usam o mesmo critério",()=>{
+    const data={
+      equipamentos:[{id:"inativo",ativo:false}],
+      locacoesEquip:[{id:"antiga",equipamentoId:"orfao",inicio:"2026-01-01",fim:"2026-01-31",status:"encerrada"}],
+      manutencoesEquip:[
+        {id:"m-orfao",equipamentoId:"orfao",data:"2026-07-04",custo:40,pagoPor:"empresa"},
+        {id:"m-inativo",equipamentoId:"inativo",data:"2026-07-05",custo:60,pagoPor:"empresa"},
+        {id:"m-desconhecido",equipamentoId:"nunca-existiu",data:"2026-07-06",custo:500,pagoPor:"empresa"},
+      ],
+    };
+    const report=project(data);
+    expect(report.memorial.manutencaoLocacoes.map(item=>item.sourceId).sort()).toEqual(["m-inativo","m-orfao"]);
+    expect(report.manutencaoLocacoes).toBe(100);
+    expect(report.memorial.manutencaoLocacoes.reduce((sum,item)=>sum+item.amountCents,0)).toBe(annualSourceValues(report).manutencaoLocacoes);
+  });
   it("rastreia medição, nota, anexos e estorno sem contar pagamentos novamente",()=>{
     const doc={url:"https://example.com/nota.pdf",nome:"NF 20"};
     const data={obras:[{id:"o1",name:"Obra A"}],config:{},

@@ -266,4 +266,15 @@ describe("motor financeiro de equipamentos", () => {
     expect(calcEquipFaturamentoEmpresa(dados, "2026-07")).toMatchObject({ manut:120, receita:0 });
     expect(calcEquipFaturamentoEmpresa(dados, "2026-06").manut).toBe(0);
   });
+
+  it("manutenção de equipamento só referenciado por uma locação fora do período entra; sem referência alguma, não", () => {
+    const dados = {
+      locacoesEquip:[{ id:"antiga", equipamentoId:"orfao", inicio:"2026-01-01", fim:"2026-01-31", status:"encerrada" }],
+      manutencoesEquip:[
+        { id:"m1", equipamentoId:"orfao", data:"2026-07-04", custo:40 },
+        { id:"m2", equipamentoId:"nunca-existiu", data:"2026-07-05", custo:500 },
+      ],
+    };
+    expect(calcEquipFaturamentoEmpresa(dados, "2026-07")).toMatchObject({ manut:40, receita:0 });
+  });
 });
