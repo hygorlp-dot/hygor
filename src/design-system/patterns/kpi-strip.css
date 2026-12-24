@@ -227,12 +227,7 @@
     [data-theme] .arcd-main :is(.finance-today__filters,.purchase-queue-metrics,.mrc-kpi-strip) > button:nth-child(n+3) { border-top: var(--arcd-border-width) solid var(--arcd-border-default); }
   }
 }
-/* Celular: alvos de toque de 44 px nos filtros da Central de ações e nas setas do calendário do Dashboard. */
+/* Celular: alvos de toque de 44 px nas setas do calendário do Dashboard. */
 @media screen and (max-width: 690px) {
-
   [data-theme] .arcd-main .dashboard-command-center button[aria-label*="mês"] { min-width: 44px; min-height: 44px; }
-}
-@media screen {
-  /* Chips da Central de ações: não encolhem abaixo do texto; rolam para o lado. */
-
 }
