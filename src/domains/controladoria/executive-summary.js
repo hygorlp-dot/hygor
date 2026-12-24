@@ -1,3 +1,5 @@
+import { contar } from "../../design-system/copy.js";
+
 const safeArray = value => Array.isArray(value) ? value : [];
 
 export const createExecutiveSummaryEngine = ({
@@ -38,13 +40,13 @@ export const createExecutiveSummaryEngine = ({
       const forecast = new Date(`${order.previsao}T00:00:00`);
       if (forecast < currentDate) {
         const days = Math.floor((currentDate - forecast) / 86400000);
-        push(days >= 5 ? 3 : 2, `Pedido ${order.numero || ""} atrasado ha ${days} dia(s)${order.fornecedor ? ` - ${order.fornecedor}` : ""}`, "cmp");
+        push(days >= 5 ? 3 : 2, `Pedido ${order.numero || ""} atrasado há ${contar(days, "dia", "dias")}${order.fornecedor ? ` · ${order.fornecedor}` : ""}`, "cmp");
       }
     });
     const pendingRequests = safeArray(data?.solicitacoesCompra)
       .filter(request => request?.status === "enviada").length;
     if (pendingRequests > 0) {
-      push(1, `${pendingRequests} solicitacao(oes) de compra aguardando`, "cmp");
+      push(1, `${contar(pendingRequests, "solicitação de compra aguardando", "solicitações de compra aguardando")}`, "cmp");
     }
     safeArray(data?.comercial?.contratos).forEach(contract => {
       if (["rascunho","aguardando","aguardando_assinatura","pendente"].includes(contract?.status)) {
@@ -62,8 +64,8 @@ export const createExecutiveSummaryEngine = ({
         overdueLeads += 1;
       }
     });
-    if (overdueLeads > 0) push(2, `${overdueLeads} lead(s) com follow-up vencido`, "com_funil");
-    if (leadsWithoutFollowUp > 0) push(1, `${leadsWithoutFollowUp} lead(s) sem proxima atividade`, "com_leads");
+    if (overdueLeads > 0) push(2, `${contar(overdueLeads, "lead com retorno vencido", "leads com retorno vencido")}`, "com_funil");
+    if (leadsWithoutFollowUp > 0) push(1, `${contar(leadsWithoutFollowUp, "lead sem próxima atividade", "leads sem próxima atividade")}`, "com_leads");
 
     let expiredDocuments = 0;
     safeArray(data?.terceirizados).forEach(contractor =>
@@ -71,7 +73,7 @@ export const createExecutiveSummaryEngine = ({
         if (document?.validade && new Date(document.validade) < currentDate) expiredDocuments += 1;
       }));
     if (expiredDocuments > 0) {
-      push(2, `${expiredDocuments} documento(s) de terceiro vencido(s)`, "terc");
+      push(2, `${contar(expiredDocuments, "documento de terceirizado vencido", "documentos de terceirizados vencidos")}`, "terc");
     }
     return alerts.sort((left, right) => right.sev - left.sev);
   };

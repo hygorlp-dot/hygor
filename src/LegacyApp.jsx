@@ -32,7 +32,6 @@ import {WorkContextStamp} from './features/workflow/WorkContextStamp.jsx';
 import {ScopeNote} from './design-system/patterns/ScopeNote.jsx';
 import {DashboardFinancialReading} from './domains/dashboard/components/DashboardFinancialReading.jsx';
 import {DashboardDailyOperation} from './domains/dashboard/components/DashboardDailyOperation.jsx';
-import {DashboardPriorities} from './domains/dashboard/components/DashboardPriorities.jsx';
 import {Comunicacao} from './features/workflow/Comunicacao.jsx';
 import {useRecordPage} from './design-system/data/useRecordPage.js';
 import {RecordListPagination} from './design-system/data/RecordListPagination.jsx';
@@ -1050,7 +1049,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
             ? <DashboardEngenheiro data={data} update={update} showToast={showToast} onTab={irPara} ultimaSync={ultimaSync} currentUser={currentUser} saveState={estadoSalvar}/>
             : <Dashboard data={data} update={update} showToast={showToast} onTab={irPara} onAbrirObra={obraId=>irPara("obras",obraId)} ultimaSync={ultimaSync} currentUser={currentUser}
                               onBuscar={()=>setBuscaAberta(true)} onAtualizar={descartarMinhaVersao} saveState={estadoSalvar} />)}
-          {tab === "tv" && <PainelTV data={data} ultimaSync={ultimaSync} onAtualizar={atualizarPainelTV} allowedTabs={allowedTabs}/>}
+          {tab === "tv" && <PainelTV data={data} ultimaSync={ultimaSync} onAtualizar={atualizarPainelTV} allowedTabs={allowedTabs} currentUser={currentUser}/>}
           {tab === "chat" && <Comunicacao data={data} currentUser={currentUser} showToast={showToast}/>}
           {tab === "admin_central" && <Suspense fallback={<LoadingState label="central do administrador"/>}><CentralAdministrador data={data} update={update} showToast={showToast} currentUser={currentUser}/></Suspense>}
           {tab === "aprov_pend" && <Suspense fallback={<LoadingState label="aprovações"/>}><AprovacoesPendentesView data={data} showToast={showToast} currentUser={currentUser} dispatchCommand={dispatchOperationalCommand}/></Suspense>}

@@ -1,8 +1,9 @@
 // @ts-check
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { obterProjecaoMaoObra } from "../../api.js";
 import { contar } from "../../design-system/copy.js";
 import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
+import { Termo } from "../../design-system/patterns/Termo.jsx";
 import { origemPagamentoLabel, statusPagamentoPedido } from "../../domains/compras/calculations.js";
 import { calcObraLaborCost, calcProjecaoContratoObra, calcRelatorioMensal } from "../../domains/financeiro/legacy-calculations.js";
 import { calculateWorkCash as calcCaixaObra } from "../../domains/financeiro/work-cash.js";
@@ -65,7 +66,7 @@ function ReportMetric({ label, value, detail, color=C.yellow, icon="chart", acti
     appearance:"none",textAlign:"left",width:"100%",background:active?`${color}0D`:"var(--arcd-surface-card)",
     border:`var(--arcd-border-width) solid ${active?color:C.line}`,borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-2) var(--arcd-space-3)",cursor:onClick?"pointer":"default",
     boxShadow:active?`0 0 0 2px ${color}12`:C.shHair,position:"relative",overflow:"hidden",
-  }}><span style={{position:"absolute",left:0,top:0,bottom:0,width:3,background:color}}/><div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"var(--arcd-space-2)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,letterSpacing:.8,textTransform:"uppercase",color:"var(--arcd-text-secondary)"}}>{label}</p><span style={{width:24,height:24,borderRadius:"var(--arcd-radius-control)",display:"grid",placeItems:"center",background:`${color}10`,color}}><Ic n={icon} s={12} color={color}/></span></div><p style={{fontFamily:FONT_DISPLAY,fontSize:"var(--arcd-type-kpi)",fontWeight:600,letterSpacing:-.55,color:"var(--arcd-text-primary)",lineHeight:1,marginTop:"var(--arcd-space-2)"}}>{value}</p>{detail&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>{detail}</p>}</Comp>;
+  }}>{/* Sem filete colorido nem ícone pintado pela categoria: cor só para desvio (REGRAS-UX-UI §1.2). */}<div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"var(--arcd-space-2)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,letterSpacing:.8,textTransform:"uppercase",color:"var(--arcd-text-secondary)"}}>{label}</p><span style={{width:24,height:24,borderRadius:"var(--arcd-radius-control)",display:"grid",placeItems:"center",background:"var(--arcd-surface-muted)",color:"var(--arcd-text-secondary)"}}><Ic n={icon} s={12} color="var(--arcd-text-secondary)"/></span></div><p style={{fontFamily:FONT_DISPLAY,fontSize:"var(--arcd-type-kpi)",fontWeight:600,letterSpacing:-.55,color:"var(--arcd-text-primary)",lineHeight:1,marginTop:"var(--arcd-space-2)"}}>{value}</p>{detail&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>{detail}</p>}</Comp>;
 }
 
 //
@@ -628,19 +629,22 @@ function RelatoriosMensais({ data, showToast }) {
   /** @param {string} v */
   const escolherEscopoObra = v => { setFilterObra(v); setHighlightObra(v === "all" ? "" : v); };
   useSyncedWorkObra(filterObra, escolherEscopoObra, { allowedIds: (data.obras || []).map(o => o.id), allValue: "all" });
+  // Destaque de uma obra que saiu do filtro não tem o que destacar: limpa sozinho (V-08).
+  useEffect(() => { if (highlightObra && !filteredRows.some(r => r.id === highlightObra)) setHighlightObra(""); }, [highlightObra, filteredRows]);
 
   return (
     <div className="anim" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
       <PageHero
-        title="Relatórios e inteligência"
+        title="Relatórios"
         description="Consulte custos, presença, caixa e compras."
       />
 
       <div className="no-print" style={{display:"flex",flexWrap:"wrap",gap:"var(--arcd-space-2)",alignItems:"end"}}>
         <TabRow tabs={[["custos","Painel analítico"],["relatorio","Relatório executivo"],["caixa","Caixa de obra"],["compras","Relatório de compras"],["administracao","Recebimento por administração"]]} active={view} onChange={setView}/>
         {usesMonthlyPeriod && <div style={{display:"flex",gap:"var(--arcd-space-2)",marginInlineStart:"auto"}}>
-          <Sel label="Mês do relatório" value={String(month)} onChange={v => setMonth(Number(v))} options={Array.from({ length: 12 }, (_, i) => ({ v: String(i), l: fullMonth(i) }))} />
-          <Sel label="Ano do relatório" value={String(year)} onChange={v => setYear(Number(v))} options={Array.from({ length: 4 }, (_, i) => new Date().getFullYear() - 1 + i).map(y => ({ v: String(y), l: String(y) }))} />
+          {/* Mês e ano num seletor só (VG-9): no celular eram dois seletores a mais na pilha. */}
+          <Sel label="Mês do relatório" value={`${year}-${month}`} onChange={v => { const [y, m] = v.split("-").map(Number); setYear(y); setMonth(m); }}
+            options={Array.from({ length: 4 }, (_, i) => new Date().getFullYear() - 1 + i).flatMap(y => Array.from({ length: 12 }, (_, m) => ({ v: `${y}-${m}`, l: `${fullMonth(m)} ${y}` })))} />
         </div>}
       </div>
 
@@ -670,16 +674,16 @@ function RelatoriosMensais({ data, showToast }) {
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(165px,1fr))",gap:"var(--arcd-space-2)"}}>
         <ReportMetric label="Mão de obra" value={fmt(totals.laborCost)} detail={`${totals.trabalhadores} profissionais ativos`} color={C.yellow} icon="users"/>
         <ReportMetric label="Custo por m²" value={totals.areaM2>0?fmt(totalLaborCostPerM2):"Sem área"} detail={`${totals.areaM2.toLocaleString("pt-BR")} m² analisados`} color={totals.areaM2>0?C.green:C.muted} icon="ruler"/>
-        <ReportMetric label="Custo total" value={fmt(totals.totalCost)} detail={`${fmt(totals.benefitCost)} em VT/VR`} color={C.blue} icon="wallet"/>
+        <ReportMetric label="Custo total de mão de obra" value={fmt(totals.totalCost)} detail={`Inclui ${fmt(totals.benefitCost)} em VT/VR`} color={C.blue} icon="wallet"/>
         <ReportMetric label="Registros críticos" value={totals.faltas+totals.semRegistro} detail={`${totals.faltas} faltas · ${totals.semRegistro} sem registro`} color={(totals.faltas+totals.semRegistro)>0?C.red:C.green} icon="alert"/>
       </div>
 
       <Suspense fallback={<LoadingState label="gráfico"/>}>
-        <LazyRelatoriosChartPanel byObra={byObra} chartMode={chartMode} setChartMode={setChartMode} highlightObra={highlightObra} setHighlightObra={setHighlightObra}/>
+        <LazyRelatoriosChartPanel byObra={byObra} chartMode={chartMode} setChartMode={setChartMode} highlightObra={highlightObra} setHighlightObra={setHighlightObra} period={`${fullMonth(month)} ${year}`}/>
       </Suspense>
 
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-2)" }}>
-        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"var(--arcd-space-2)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,letterSpacing:1,textTransform:"uppercase",color:"var(--arcd-text-secondary)"}}>Leitura técnica por obra</p>{highlightObra&&<button onClick={()=>setHighlightObra("")} style={{border:0,background:"transparent",color:C.yellowD,fontSize:"var(--arcd-type-control)",fontWeight:600,cursor:"pointer"}}>Limpar destaque</button>}</div>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"var(--arcd-space-2)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,letterSpacing:1,textTransform:"uppercase",color:"var(--arcd-text-secondary)"}}>Leitura técnica por obra</p>{highlightObra&&filteredRows.length>1&&<button onClick={()=>setHighlightObra("")} style={{border:0,background:"transparent",color:C.yellowD,fontSize:"var(--arcd-type-control)",fontWeight:600,cursor:"pointer"}}>Limpar destaque</button>}</div>
         {[...filteredRows].sort((a,b)=>Number(b.id===highlightObra)-Number(a.id===highlightObra)).map(r => (
           <div key={r.id} onClick={()=>setHighlightObra(r.id)} className="lift-card" style={{ background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid ${highlightObra===r.id?C.yellow:C.line}`,borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3)",cursor:"pointer",opacity:highlightObra&&highlightObra!==r.id?0.72:1,boxShadow:highlightObra===r.id?`0 8px 24px ${C.yellow}12`:C.shHair }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--arcd-space-2)", alignItems: "flex-start" }}>
@@ -693,9 +697,9 @@ function RelatoriosMensais({ data, showToast }) {
                 </p>
               </div>
               <div style={{ textAlign: "right" }}>
-                <p style={{ color: C.yellow, fontWeight:600 }}>{fmt(r.laborCost)}</p>
-                <p style={{ color: r.areaM2 > 0 ? C.green : "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)", fontWeight:600 }}>
-                  {r.areaM2 > 0 ? `${fmt(r.laborCostPerM2)}/m` : "sem m"}
+                <p style={{ color: "var(--arcd-text-primary)", fontWeight:600 }}>{fmt(r.laborCost)}</p>
+                <p style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)", fontWeight:600 }}>
+                  {r.areaM2 > 0 ? `${fmt(r.laborCostPerM2)}/m²` : "sem m²"}
                 </p>
               </div>
             </div>
@@ -703,10 +707,10 @@ function RelatoriosMensais({ data, showToast }) {
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "var(--arcd-space-1)", marginTop: "var(--arcd-space-2)" }}>
               {[
                 ["Feriados pagos", fmt(r.holidayPay), C.green],
-                ["VT/VR", fmt(r.benefitCost), C.blue],
-                ["Total", fmt(r.totalCost), C.yellow],
-              ].map(([label, value, color]) => (
-                <div key={label} style={{ background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-2) var(--arcd-space-2)" }}>
+                [<Termo key="vtvr" dica="Vale-transporte e vale-refeição pagos à equipe no mês.">VT/VR</Termo>, fmt(r.benefitCost), C.blue],
+                ["Total de mão de obra", fmt(r.totalCost), C.yellow],
+              ].map(([label, value, color], posicao) => (
+                <div key={posicao} style={{ background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-2) var(--arcd-space-2)" }}>
                   <p style={{ fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",fontWeight:600,letterSpacing:.5 }}>{label}</p>
                   <p style={{ color:"var(--arcd-text-primary)",fontWeight:600,fontSize:"var(--arcd-type-body)",marginTop:"var(--arcd-space-half)" }}>{value}</p>
                 </div>
@@ -717,12 +721,12 @@ function RelatoriosMensais({ data, showToast }) {
       </div>
 
       <div style={{ background: "var(--arcd-surface-card)", border: `var(--arcd-border-width) solid var(--arcd-border-default)`, padding: "var(--arcd-space-3)" }}>
-        <h3 style={{ fontFamily:FONT_DISPLAY, color: C.yellow, textTransform: "uppercase", marginBottom: "var(--arcd-space-2)" }}>Top custos do mês</h3>
+        <h3 style={{ fontFamily:FONT_DISPLAY, color: "var(--arcd-text-primary)", marginBottom: "var(--arcd-space-2)" }}>Maiores custos do mês</h3>
         {topCost.length === 0 && <p style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)" }}>Nenhum custo lançado no período.</p>}
         {topCost.map(i => (
           <div key={`${i.name}-${i.obra}`} style={{ borderTop: `var(--arcd-border-width) solid var(--arcd-border-default)`, padding: "var(--arcd-space-2) 0", display: "flex", justifyContent: "space-between" }}>
             <div><p style={{ fontWeight:600 }}>{i.name}</p><p style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)" }}>{i.obra}</p></div>
-            <p style={{ color: C.yellow, fontWeight:600 }}>{fmt(i.total)}</p>
+            <p style={{ color: "var(--arcd-text-primary)", fontWeight:600 }}>{fmt(i.total)}</p>
           </div>
         ))}
       </div>
@@ -1004,7 +1008,7 @@ function RelatorioMensal({ data, year, month, showToast }) {
         {/** @type {SummaryRow[]} */ ([
           ["Receita recebida",  tot.received,          C.green],
           ["Receita esperada",  tot.revenueEsp,        C.subtle],
-          ["MO própria",        tot.laborCost,         C.orange],
+          ["Mão de obra própria", tot.laborCost,       C.orange],
           ["Benefícios",        tot.benefitCost,       C.muted],
           ["Terceirizados",     tot.tercCost,          C.purple],
           ["Rescisões",         tot.rescTotal,         C.red],

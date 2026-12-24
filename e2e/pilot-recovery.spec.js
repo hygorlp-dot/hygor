@@ -272,7 +272,7 @@ test('Recuperação integral: troca de conta não expõe nem reenvia a edição 
  async function exit(){if(page.viewportSize().width<768)await page.getByRole('button',{name:'Abrir mais módulos',exact:true}).click();await page.getByRole('button',{name:'Sair do sistema',exact:true}).click();await expect(page.locator('#login-email')).toBeVisible();}
  async function login(){await page.locator('#login-email').fill(app.account.email);await page.locator('#login-senha').fill('local');await page.getByRole('button',{name:'Acessar central MARCELL',exact:true}).click();}
  await exit();app.account.id='other-user';app.account.nome='Outra conta';await login();
- await expect(page.getByRole('heading',{name:'Visão gerencial',exact:true})).toBeVisible();await expect(page.getByTestId('save-recovery')).toHaveCount(0);expect(app.saves).toHaveLength(4);
+ await expect(page.getByRole('heading',{name:'Dashboard',exact:true})).toBeVisible();await expect(page.getByTestId('save-recovery')).toHaveCount(0);expect(app.saves).toHaveLength(4);
  await exit();app.account.id=profile.id;app.account.nome=profile.nome;await login();await expect(page.getByTestId('save-recovery')).toBeVisible();expect(app.saves).toHaveLength(4);app.check();
 });
 

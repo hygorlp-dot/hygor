@@ -2,8 +2,8 @@ import {describe,expect,it} from "vitest";
 import {buildDreProjectionRows,buildRequestedDreProjectionRows} from "./dre-projection.js";
 
 // Mesmo cenário e valores de src/domains/dre/calculations.test.js:
-// MRC só inclui receita e repasse calculados (scope: "empresa") ou faturados
-// (scope: "company_dre") de locação a partir de 11/2026; manutenção e caixa
+// MRC só inclui receita e repasse de locação recebidos (scope "empresa" e
+// "company_dre", mesma base) a partir de 11/2026; manutenção e caixa
 // permanecem em outubro, e a ARCD (origem) continua enxergando o mês inteiro.
 describe("buildRequestedDreProjectionRows — corte de novembro das locações da MRC", () => {
   it("separa a locação calculada e as faturas da MRC no corte de novembro sem mover manutenção nem caixa", () => {
@@ -37,21 +37,22 @@ describe("buildRequestedDreProjectionRows — corte de novembro das locações d
     };
     const requests = [9, 10].map(month => ({year: 2026, month, scope: "empresa"}));
     const [october, november] = buildRequestedDreProjectionRows(data, requests).map(row => row.payload);
+    // Receita de locação pelo recebido, igual à DRE da empresa abaixo.
     expect(october).toMatchObject({
-      equipReceita: 0, equipReceitaBruta: 0, equipDescontos: 0,
+      equipReceita: 0, equipReceitaCompetencia: 0,
       equipRepasseTerceiros: 0, equipManutencao: 30, equipCustoEmpresa: 30,
       equipLucro: -30, faturamento: 0, totalCustos: 30, recebido: 50, lucroBruto: -30,
     });
     expect(november).toMatchObject({
-      equipReceita: 170, equipReceitaBruta: 180, equipDescontos: 10,
+      equipReceita: 80, equipReceitaCompetencia: 170,
       equipRepasseTerceiros: 80, equipManutencao: 0, equipCustoEmpresa: 80,
-      equipLucro: 90, faturamento: 170, totalCustos: 80, recebido: 0, lucroBruto: 90,
+      equipLucro: 0, faturamento: 80, totalCustos: 80, recebido: 0, lucroBruto: 0,
     });
     const [arcdOctober] = buildRequestedDreProjectionRows({...data, rentalCompanyTransfer: {...transfer, role: "source"}}, requests);
     expect(arcdOctober.payload).toMatchObject({
-      equipReceita: 170, equipReceitaBruta: 180, equipDescontos: 10,
+      equipReceita: 80, equipReceitaCompetencia: 170,
       equipRepasseTerceiros: 80, equipManutencao: 30, equipCustoEmpresa: 110,
-      equipLucro: 60, faturamento: 170, totalCustos: 110, recebido: 50, lucroBruto: 60,
+      equipLucro: -30, faturamento: 80, totalCustos: 110, recebido: 50, lucroBruto: -30,
     });
     const [companyOctober, companyNovember] = buildRequestedDreProjectionRows(data, [
       {year: 2026, month: 9, scope: "company_dre"},

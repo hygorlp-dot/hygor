@@ -1,26 +1,26 @@
 import { ChevronLeft, ChevronRight, RefreshCw, Search } from "lucide-react";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { buscarResumoDiario, consultarCustoAcumuladoObras } from "../../api";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { buscarResumoDiario } from "../../api";
 import { Button } from "../../components/ui/button";
 import { contar } from "../../design-system/copy.js";
 import { FilterBar } from "../../design-system/patterns/FilterBar.jsx";
 import { PageHeader } from "../../design-system/patterns/PageHeader.jsx";
 import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
+import { Termo } from "../../design-system/patterns/Termo.jsx";
 import { Button as DesignSystemButton } from "../../design-system/primitives/Button.jsx";
 import { allowedTabsForUser } from "../../domains/administracao/abas-acesso.js";
-import { statusRecebimentoMedicao } from "../../domains/conciliacao/index.js";
 import { DashboardDailyOperation } from "../../domains/dashboard/components/DashboardDailyOperation.jsx";
 import { DashboardFinancialReading } from "../../domains/dashboard/components/DashboardFinancialReading.jsx";
-import { DashboardPriorities } from "../../domains/dashboard/components/DashboardPriorities.jsx";
-import { DashboardTasks } from "../../domains/dashboard/components/DashboardTasks.jsx";
+import { DashboardPendencias } from "../../domains/dashboard/components/DashboardPendencias.jsx";
 import GestaoAVistaObras from "../../domains/dashboard/components/GestaoAVistaObras.jsx";
 import { WORK_SCORE_SEARCH_ID } from "../../domains/dashboard/components/GestaoAVistaObras.jsx";
-import { dashboardActiveWorks, resumoGestaoAVista, ultimoMesFechado } from "../../domains/dashboard/gestao-a-vista.js";
-import { construirFilaOperador, obrasDoDiarioNoDashboard } from "../../domains/dashboard/operator-priorities.js";
+import { dashboardActiveWorks, linhasEmOperacao } from "../../domains/dashboard/gestao-a-vista.js";
+import { obrasDoDiarioNoDashboard } from "../../domains/dashboard/operator-priorities.js";
 import { OPEN_FIELD_REPORT_DAY } from "../../domains/obras/field-report-workflow.js";
-import { resolveEmployeeAttendanceObraId } from "../../domains/ponto/permissions";
 import { SAVE_QUEUE_STATE } from "../../domains/sync/save-queue";
 import { CalendarioEmpresa } from "../painel/CalendarioEmpresa.jsx";
+import { usePendenciasPainel, usePlacarObras } from "./painel-dados.js";
+import "./dashboard.css";
 import { useWorkflow } from "../workflow/WorkflowNavigation.jsx";
 import { setWorkContextObra } from "../workflow/work-context.js";
 import { useWorkspaceState } from "../workflow/workspace-session.jsx";
@@ -38,7 +38,6 @@ import { lazyWithCssRetry as lazy } from "../../lib/lazy-with-css-retry.js";
 const LazyCubChart = lazy(() => import("../../components/charts/CubChart.jsx"));
 
 const {
-  calcAlertas,
   calcResumoExecutivo,
 } = createExecutiveSummaryEngine({
   calcDREObra,
@@ -76,7 +75,7 @@ function DashboardTechHero({currentUser,ultimaSync,onBuscar,onAtualizar,buscaObr
     [SAVE_QUEUE_STATE.CONFLICT]:"Conflito aguardando resolução",
     [SAVE_QUEUE_STATE.FAILED]:"Alterações não sincronizadas",
   }[saveState];
-  return <PageHeader className="workspace-header dashboard-tech-hero" title="Visão gerencial"
+  return <PageHeader className="workspace-header dashboard-tech-hero" title="Dashboard"
     description={<>{saudacao}, {nome}. <time dateTime={today()}>{agora.toLocaleDateString("pt-BR",{weekday:"long",day:"2-digit",month:"long"})}</time></>}
     secondaryActions={<>{buscaObras&&<Button type="button" variant="secondary" onClick={()=>document.getElementById(WORK_SCORE_SEARCH_ID)?.focus()}>Buscar obra no placar</Button>}
     {onBuscar&&<Button variant="outline" size="icon" aria-label="Buscar no sistema" onClick={onBuscar}><Search/></Button>}
@@ -98,23 +97,6 @@ function abrirPendenciaDashboard(onTab,item,registro=null){
   if(!obraId)return onTab(item.tab,"",registro?.abrir||{});
   setWorkContextObra(obraId);
   return onTab(item.tab,item.tab==="obras"?obraId:"",{scope:{obraId},...(registro?.abrir||{})});
-}
-
-function FilaOperador({fila,onTab}){
-  const [filtro,setFiltro]=useState("todas");
-  const setores=[...new Set(fila.map(x=>x.setor))];
-  const setorAtivo=setores.includes(filtro)?filtro:"todas";
-  const lista=setorAtivo==="todas"?fila:fila.filter(x=>x.setor===setorAtivo);
-  return <section id="dashboard-missoes" tabIndex={-1} className="dashboard-mission-queue" style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",overflow:"hidden",boxShadow:"none"}}>
-    <div className="dashboard-actions-header" style={{padding:"var(--arcd-space-3) var(--arcd-space-4)",display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",flexWrap:"wrap",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`}}>
-      <div><h3 style={{...TYPO.h3,marginTop:"var(--arcd-space-half)"}}>Principais pendências</h3></div>
-      {setores.length>1&&<div className="dashboard-queue-filters" role="group" aria-label="Filtrar pendências por área">{["todas",...setores].map(setor=><Button key={setor} type="button" variant={setorAtivo===setor?"secondary":"ghost"} size="sm" onClick={()=>setFiltro(setor)} aria-pressed={setorAtivo===setor}>{setor==="todas"?"Todas":setor}</Button>)}</div>}
-    </div>
-    {!lista.length
-      ? <div style={{padding:"var(--arcd-space-6)",textAlign:"center",color:C.green,fontSize:"var(--arcd-type-label)"}}><Ic n="check" color={C.green}/> Nenhuma pendência no seu escopo.</div>
-      : <div className="dashboard-mission-rows" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(280px,1fr))"}}>{lista.map((m,i)=>{const cor=m.severidade===3?C.red:C.muted;return <button key={m.id} onClick={()=>onTab(m.tab)} style={{"--row-i":i,display:"grid",gridTemplateColumns:"38px minmax(0,1fr) auto",alignItems:"center",gap:"var(--arcd-space-2)",textAlign:"left",border:0,borderRight:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,background:"transparent",padding:"var(--arcd-space-3) var(--arcd-space-4)",cursor:"pointer",color:"var(--arcd-text-primary)"}}><span className="dashboard-mission-icon" style={{width:36,height:36,borderRadius:"var(--arcd-box-radius)",display:"grid",placeItems:"center",background:`${cor}12`,border:`var(--arcd-border-width) solid ${cor}35`,color:cor}}><Ic n={m.icon} s={15} color={C.muted}/></span><span style={{minWidth:0}}><b style={{display:"block",fontSize:"var(--arcd-type-label)",fontWeight:600,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{m.titulo}</b><small style={{display:"block",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{m.detalhe}</small></span><span className="dashboard-mission-count" style={{minWidth:27,height:27,borderRadius:"var(--arcd-box-radius)",display:"grid",placeItems:"center",fontSize:"var(--arcd-type-label)",fontWeight:600,color:cor,background:`${cor}12`}}>{m.quantidade}</span></button>;})}</div>}
-    <DashboardTasks queue={lista} onOpen={(item,registro)=>abrirPendenciaDashboard(onTab,item,registro)}/>
-  </section>;
 }
 
 // Lista de notícias genérica (setor nacional ou regional CBIC/Sinduscon-PE):
@@ -149,42 +131,18 @@ function NoticiasSetor({carregando,noticias,titulo="Notícias do setor",subtitul
 
 
 // O placar só agrega registros autorizados. O custo oficial continua vindo do DRE fechado.
-function DashboardWorkOverview({data,currentUser,ultimaSync,hoje,onAbrirObra,tabs}){
+// O resumo vem de usePlacarObras, o mesmo que o Modo TV lê.
+function DashboardWorkOverview({data,currentUser,hoje,onAbrirObra,tabs,placar}){
   const {navigate}=useWorkflow();
-  const veObras=tabs.includes("obras");
-  const veCusto=tabs.includes("dre")||tabs.includes("dre_emp");
-  const showAttendance=tabs.includes("ponto")||tabs.includes("ponto_geral");
   const showDiaries=tabs.includes("rdo");
   const canPrepare=showDiaries&&["admin","engenheiro","engenheiro_auditor"].includes(currentUser?.role);
   const workId=currentUser?.obraId;
   const works=useMemo(()=>dashboardActiveWorks(data,workId),[data,workId]);
   const diaryWorks=useMemo(()=>obrasDoDiarioNoDashboard(data,currentUser),[data,currentUser]);
-  const [custosObras,setCustosObras]=useState({status:"carregando",obras:{},custoAte:""});
-  const custoBuscadoEm=useRef({chave:"",em:0});
-  useEffect(()=>{
-    if(!veObras)return;
-    if(!veCusto){setCustosObras({status:"sem-acesso",obras:{},custoAte:""});return;}
-    const {ano,mes}=ultimoMesFechado(hoje);
-    const chave=`${ano}-${mes}`,agoraMs=Date.now();
-    if(custoBuscadoEm.current.chave===chave&&agoraMs-custoBuscadoEm.current.em<5*60*1000)return;
-    custoBuscadoEm.current={chave,em:agoraMs};
-    let ativo=true,concluida=false;
-    consultarCustoAcumuladoObras({year:ano,month:mes}).then(r=>{
-      concluida=true;
-      if(!ativo)return;
-      if(!r?.ok)custoBuscadoEm.current={chave:"",em:0};
-      setCustosObras(r?.ok?{status:"ok",obras:r.obras||{},custoAte:r.custoAte||""}:{status:"erro",obras:{},custoAte:""});
-    });
-    // Resposta descartada no meio do caminho não pode travar a próxima busca.
-    return ()=>{ativo=false;if(!concluida)custoBuscadoEm.current={chave:"",em:0};};
-  },[veObras,veCusto,hoje,ultimaSync]);
-  const gestaoAVista=useMemo(()=>veObras?resumoGestaoAVista(data,{hoje,workId,showAttendance,custoAcumulado:(_,obraId)=>veCusto?custosObras.obras[obraId]??null:null,
-    obraDoDia:(employee,date,record)=>resolveEmployeeAttendanceObraId({data,employee,date,record})}):null,[data,hoje,workId,showAttendance,veObras,veCusto,custosObras]);
-
-  if(!veObras&&!showAttendance&&!showDiaries)return null;
-  return <GestaoAVistaObras resumo={gestaoAVista} hoje={hoje} onAbrirObra={veObras?onAbrirObra:undefined} custoStatus={veCusto?custosObras.status:"sem-acesso"}
+  if(!placar.veObras&&!placar.showAttendance&&!showDiaries)return null;
+  return <GestaoAVistaObras resumo={placar.resumo} hoje={hoje} onAbrirObra={placar.veObras?onAbrirObra:undefined} custoStatus={placar.custoStatus}
     onAbrirDiario={canPrepare&&navigate?(obraId,date,reportId)=>navigate("rdo",{obraId},{action:OPEN_FIELD_REPORT_DAY,record:{date,reportId}}):undefined}
-    data={data} works={works} diaryWorks={diaryWorks} workId={workId} showAttendance={showAttendance} showDiaries={showDiaries}/>;
+    data={data} works={works} diaryWorks={diaryWorks} workId={workId} showAttendance={placar.showAttendance} showDiaries={showDiaries}/>;
 }
 
 export function DashboardEngenheiro({data,update,showToast,onTab,currentUser,ultimaSync,saveState}){
@@ -201,16 +159,16 @@ export function DashboardEngenheiro({data,update,showToast,onTab,currentUser,ult
   const criticas=abertas.filter(x=>x.p.impacto==="critico").length;
   const aguardandoValidacao=ehAuditor?abertas.filter(x=>x.p.status==="aguardando_validacao").length:0;
   const aguardandoCorrecao=!ehAuditor?abertas.filter(x=>["aberta","em_ajuste"].includes(x.p.status)).length:0;
-  const fila=useMemo(()=>construirFilaOperador(data,currentUser,C,today()),[data,currentUser]);
+  const pendencias=usePendenciasPainel(data,currentUser);
+  const placar=usePlacarObras({data,currentUser,tabs,hoje:today(),ultimaSync});
   const abrir=c=>{setWorkContextObra(c.obraId);sessionContext.setItem("arcd_conferencia_obra",c.obraId);onTab("conferencia");};
   // Impacto "alto" usa a cor de erro do tema (decisão do responsável em 23/12/2026, F19).
   const impacto={baixo:{color:C.green},medio:{color:C.orange},alto:{tone:"danger"},critico:{color:C.red}};
   return <div className="anim dashboard-tech-motion" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-4)"}}>
     <DashboardTechHero currentUser={currentUser} ultimaSync={ultimaSync} buscaObras={dashboardHasWorkSearch(data,currentUser,tabs)} saveState={saveState}/>
-    <DashboardPriorities queue={fila} onOpen={item=>abrirPendenciaDashboard(onTab,item)}/>
+    <DashboardPendencias pendencias={pendencias} onOpen={item=>abrirPendenciaDashboard(onTab,item)} onOpenRecord={(item,registro)=>abrirPendenciaDashboard(onTab,item,registro)}/>
     <DashboardDailyOperation data={data} workId={currentUser?.obraId} diaryWorks={obrasDoDiarioNoDashboard(data,currentUser)} tabs={tabs} onTab={onTab}/>
-    <DashboardWorkOverview data={data} currentUser={currentUser} ultimaSync={ultimaSync} hoje={today()} onAbrirObra={obraId=>onTab("obras",obraId)} tabs={tabs}/>
-    <FilaOperador fila={fila} onTab={onTab}/>
+    <DashboardWorkOverview data={data} currentUser={currentUser} hoje={today()} onAbrirObra={obraId=>onTab("obras",obraId)} tabs={tabs} placar={placar}/>
     <div><p style={{...TYPO.eyebrow,color:C.blue}}>{ehAuditor?"Auditoria de engenharia":"Engenharia de campo"}</p><h2 style={{...TYPO.h2,marginTop:"var(--arcd-space-1)"}}>{ehAuditor?"Vistorias e validações":"Correções e evidências"}</h2><p style={{...TYPO.bodyMuted,marginTop:"var(--arcd-space-1)"}}>{ehAuditor?"Crie vistorias, registre os achados e valide as evidências enviadas pelos engenheiros de campo.":"Acesse apenas as pendências atribuídas a você e envie a foto da correção para validação do auditor."}</p></div>
     <div className="dashboard-kpi-grid" style={{display:"grid",gridTemplateColumns:cols(2,3,4),gap:"var(--arcd-space-2)"}}>{(ehAuditor?[["Pendências auditadas",abertas.length,C.blue,"clipboard"],["Críticas",criticas,C.red,"alert"],["Para sua validação",aguardandoValidacao,C.green,"check"],["Vistorias sob sua responsabilidade",conferencias.length,C.purple,"building"]]:[["Pendências para corrigir",abertas.length,C.blue,"clipboard"],["Críticas",criticas,C.red,"alert"],["Aguardando sua correção",aguardandoCorrecao,C.orange,"camera"]]).map(([l,v,c,i],idx)=><span key={l} style={{"--row-i":idx}}><KpiCard label={l} value={v} icon={i} color={c}/></span>)}</div>
     <div style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",boxShadow:"none",display:"flex",gap:"var(--arcd-space-2)",alignItems:"end",flexWrap:"wrap",padding:"var(--arcd-space-3)"}}><div style={{minWidth:240,flex:1}}><Sel label="Filtrar conferências por obra" value={obraFiltro} onChange={setObraFiltro} options={[{v:"all",l:"Todas as obras disponíveis"},...obras.map(o=>({v:o.id,l:o.name}))]}/></div><Btn v="ghost" onClick={()=>onTab("obras")}><Ic n="building"/> Abrir todas as obras</Btn>{currentUser?.obraId&&<p style={{width:"100%",fontSize:"var(--arcd-type-caption)",color:C.orange}}>Seu cadastro está restrito a uma obra. O administrador pode liberar “Todas as obras” na Central do Administrador.</p>}</div>
@@ -232,11 +190,13 @@ export function Dashboard({ data, update, showToast, onTab, onAbrirObra, ultimaS
   const ehAtual=year===agora.getFullYear()&&month===agora.getMonth();
   const irMes=delta=>setPeriodo(p=>{const d=new Date(p.y,p.m+delta,1);if(d>new Date(agora.getFullYear(),agora.getMonth(),1))return p;return{y:d.getFullYear(),m:d.getMonth()};});
   const exec=useMemo(()=>calcResumoExecutivo(data,year,month),[data,year,month]);
-  const alertasBase=useMemo(()=>calcAlertas(data,year,month),[data,year,month]);
   const hoje=today();
-  const fimMes=`${ym}-${String(new Date(year,month+1,0).getDate()).padStart(2,"0")}`;
   const abasPermitidas=allowedTabsForUser(currentUser);
-  const filaOperador=useMemo(()=>construirFilaOperador(data,currentUser,C,today()),[data,currentUser]);
+  // Pendências e placar vêm das mesmas funções do Modo TV; o mês escolhido nos
+  // indicadores não muda esta lista (ela é sempre a de hoje).
+  const pendencias=usePendenciasPainel(data,currentUser);
+  const placar=usePlacarObras({data,currentUser,tabs:abasPermitidas,hoje,ultimaSync});
+  const operando=useMemo(()=>linhasEmOperacao(placar.resumo,data.obras||[]),[placar.resumo,data.obras]);
   // Resumo diário (clima + notícias do setor): carrega uma vez por sessão de
   // dashboard, cacheado 15min no servidor — não precisa refazer a cada render.
   const [resumoDiario,setResumoDiario]=useState({carregando:true,clima:null,noticias:[],noticiasCbicPe:[],cub:null});
@@ -256,38 +216,21 @@ export function Dashboard({ data, update, showToast, onTab, onAbrirObra, ultimaS
   const propostasAbertas=(comercial.propostas||[]).filter(p=>!["aceita","aceito","rejeitada","rejeitado","cancelada"].includes(p.status)).length;
   const contratosPendentes=(comercial.contratos||[]).filter(k=>["enviado","aguardando","aguardando_assinatura","pendente"].includes(k.status)).length;
   const vendasMes=(comercial.vendas||[]).filter(v=>(v.fechadaEm||"").slice(0,7)===ym).reduce((s,v)=>s+Number(v.valor||0),0);
-  const medicoesPendentes=(data.medicoes||[]).filter(m=>statusRecebimentoMedicao(m)!=="recebida"&&m.dataVencimento&&m.dataVencimento<=fimMes).length;
-  const pontoPendente=(data.employees||[]).some(e=>e.active!==false)&&data.dailyCheckDate!==hoje;
-  const conferenciasCriticas=(data.conferencias||[]).flatMap(c=>(c.pendencias||[]).filter(p=>p.status!=="resolvida"&&p.impacto==="critico").map(p=>({sev:3,texto:`${(data.obras||[]).find(o=>o.id===c.obraId)?.name||"Obra"}: ${p.descricao}`,tab:"conferencia"})));
-  const atividadesAtrasadas=(comercial.atividades||[]).filter(a=>a.status!=="concluida"&&a.dataHora&&a.dataHora<new Date().toISOString()).length;
-  const prioridades=[
-    ...conferenciasCriticas,
-    ...(pontoPendente?[{sev:2,texto:"Verificação e distribuição da equipe ainda não concluídas",tab:"ponto"}]:[]),
-    ...(medicoesPendentes?[{sev:2,texto:`${medicoesPendentes} medição(ões) aguardando recebimento`,tab:"medicoes"}]:[]),
-    ...(atividadesAtrasadas?[{sev:2,texto:`${contar(atividadesAtrasadas,"atividade","atividades")} comercial(is) atrasada(s)`,tab:"com_tarefas"}]:[]),
-    ...alertasBase,
-  ].filter(a=>abasPermitidas.includes(a.tab)).filter((a,i,arr)=>arr.findIndex(x=>x.texto===a.texto)===i).sort((a,b)=>b.sev-a.sev);
-
   const Titulo=({children,acao})=><div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"var(--arcd-space-2)",marginBottom:"var(--arcd-space-3)"}}><div><h3 style={TYPO.h3}>{children}</h3></div>{acao}</div>;
   const superficie={background:C.card,border:`1px solid ${C.border}`,borderRadius:"var(--arcd-box-radius)",boxShadow:"none"};
 
   return <div className="anim dashboard-tech-motion dashboard-command-center" style={{position:"relative",display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)",paddingBottom:"var(--arcd-space-4)"}}>
     <DashboardTechHero currentUser={currentUser} ultimaSync={ultimaSync} onBuscar={onBuscar} onAtualizar={onAtualizar} buscaObras={dashboardHasWorkSearch(data,currentUser,abasPermitidas)} clima={resumoDiario.clima} saveState={saveState}/>
-    <DashboardPriorities queue={filaOperador} onOpen={item=>abrirPendenciaDashboard(onTab,item)}/>
+    <DashboardPendencias pendencias={pendencias} onOpen={item=>abrirPendenciaDashboard(onTab,item)} onOpenRecord={(item,registro)=>abrirPendenciaDashboard(onTab,item,registro)}/>
     <DashboardDailyOperation data={data} workId={currentUser?.obraId} diaryWorks={obrasDoDiarioNoDashboard(data,currentUser)} tabs={abasPermitidas} onTab={onTab}/>
-    <DashboardWorkOverview data={data} currentUser={currentUser} ultimaSync={ultimaSync} hoje={hoje} onAbrirObra={onAbrirObra} tabs={abasPermitidas}/>
-      <div className="dashboard-work-grid__aside"><FilaOperador fila={filaOperador} onTab={onTab}/><details className="workspace-disclosure"><summary>Outras pendências ({prioridades.length})</summary><section id="dashboard-prioridades" style={{position:"relative",zIndex:1,padding:isDesktop?"var(--arcd-space-2)":"var(--arcd-space-1)"}}>
-      <Titulo acao={<span style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:prioridades.length?C.red:C.green,background:`${prioridades.length?C.red:C.green}0D`,padding:"var(--arcd-space-1) var(--arcd-space-2)",borderRadius:"var(--arcd-radius-pill)"}}>{prioridades.length?`${prioridades.length} para revisar`:"Tudo em ordem"}</span>}>Pendências que exigem atenção</Titulo>
-      {!prioridades.length?<div style={{padding:"var(--arcd-space-4) var(--arcd-space-1)",display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",color:C.green}}><span style={{width:30,height:30,borderRadius:"var(--arcd-box-radius)",display:"grid",placeItems:"center",background:`${C.green}10`}}><Ic n="check"/></span><div><p style={{fontSize:"var(--arcd-type-body)",fontWeight:600,color:"var(--arcd-text-primary)"}}>Nenhuma pendência prioritária</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>A operação está sob controle.</p></div></div>:<div style={{display:"grid",gridTemplateColumns:isDesktop&&prioridades.length>3?"1fr 1fr":"1fr",columnGap:"var(--arcd-space-5)"}}>{prioridades.slice(0,8).map((a,i)=>{const cor=a.sev===3?C.red:a.sev===2?C.orange:C.blue;return <button key={`${a.texto}-${i}`} onClick={()=>onTab(a.tab)} style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-3)",width:"100%",textAlign:"left",border:0,borderTop:i>=(isDesktop&&prioridades.length>3?2:1)?"var(--arcd-border-width) solid var(--arcd-border-subtle)":"none",background:"transparent",padding:"var(--arcd-space-3) var(--arcd-space-half)",cursor:"pointer"}}><span style={{width:8,height:8,borderRadius:"var(--arcd-radius-pill)",background:cor,boxShadow:`0 0 0 5px ${cor}0D`,flexShrink:0}}/><span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",lineHeight:1.35,flex:1}}>{a.texto}</span><span style={{fontSize:"var(--arcd-type-card-title)",color:"var(--arcd-text-secondary)"}}>›</span></button>;})}</div>}
-    </section></details>
-    </div>
-
+    <DashboardWorkOverview data={data} currentUser={currentUser} hoje={hoje} onAbrirObra={onAbrirObra} tabs={abasPermitidas} placar={placar}/>
     <FilterBar label="Filtros dos indicadores mensais" align="start">
-      <div className="workspace-period" role="group" aria-label="Competência dos indicadores">
+      <span className="dashboard-period-label" id="dashboard-period-label">Mês dos indicadores</span>
+      <div className="workspace-period" role="group" aria-labelledby="dashboard-period-label">
         <Button type="button" variant="ghost" size="icon" aria-label="Mês anterior" onClick={()=>irMes(-1)}><ChevronLeft/></Button>
         <span>{fullMonth(month)} {year}</span><Button type="button" variant="ghost" size="icon" aria-label="Próximo mês" onClick={()=>irMes(1)} disabled={ehAtual}><ChevronRight/></Button>
       </div>
-      <ScopeNote title="Escopo dos indicadores">Consolidado do seu acesso. A seleção Obra em foco não filtra este painel. No Placar das obras, Hoje e Ontem alteram o ponto e o diário.</ScopeNote>
+      <ScopeNote title="O que este mês muda">Só os indicadores e a leitura financeira abaixo, somando todas as obras do seu acesso, por <Termo dica="Mês a que a receita ou o custo pertence, pela data do serviço, mesmo que o pagamento caia em outro mês.">competência</Termo>. As pendências e o Placar das obras acima são sempre os de hoje. A seleção Obra em foco não filtra este painel.</ScopeNote>
     </FilterBar>
     <section id="dashboard-indicators" className="dashboard-executive-grid" data-expanded={todosIndicadores}>
       {[
@@ -296,9 +239,11 @@ export function Dashboard({ data, update, showToast, onTab, onAbrirObra, ultimaS
         {label:"Resultado por competência",value:fmt(exec.dre.lucroBruto),detail:exec.dre.faturamento>0?`Margem sobre o faturamento: ${pct1(exec.dre.margemBruta)}`:"Sem faturamento positivo; margem não se aplica",icon:"chart",color:exec.dre.lucroBruto<0?C.red:exec.dre.lucroBruto>0?C.green:C.muted,tab:"dre_emp"},
         {label:"Movimento líquido de caixa",value:fmt(exec.dre.saldoCaixa),detail:"Entradas menos saídas no mês",icon:"wallet",color:exec.dre.saldoCaixa<0?C.red:C.muted,tab:"dre"},
         // Uma contagem só para "crítico": alertas graves + ações urgentes da Central (a mesma que aparece em vermelho lá).
-        {label:"Pendências críticas",value:prioridades.filter(a=>a.sev===3).length+filaOperador.filter(m=>m.severidade===3).length,detail:`${contar(filaOperador.filter(m=>m.severidade===3).length,"urgente","urgentes")} na Central · ${contar(prioridades.length,"alerta","alertas")}`,icon:"alert",color:(prioridades.some(a=>a.sev===3)||filaOperador.some(m=>m.severidade===3))?C.red:prioridades.length?C.orange:C.muted},
+        // Mesma lista da caixa "Pendências de hoje" e do Modo TV (painel-pendencias.js).
+        {label:"Pendências críticas",value:pendencias.criticas,detail:`de ${contar(pendencias.total,"pendência","pendências")} de hoje no seu acesso`,icon:"alert",color:pendencias.criticas?C.red:C.muted},
         {label:"Compras pendentes",value:exec.comprasPendentes+exec.solicitacoesAbertas,detail:`${exec.solicitacoesAbertas} aguardando análise`,icon:"cart",color:exec.comprasPendentes+exec.solicitacoesAbertas?C.orange:C.muted,tab:"cmp"},
-        {label:"Obras ativas",value:exec.obrasAtivas,detail:exec.obrasCriticas?`${contar(exec.obrasCriticas,"crítica","críticas")} no cadastro completo`:"Sem críticas no critério executivo",icon:"building",color:exec.obrasCriticas?C.red:C.muted,tab:"obras"},
+        // Sem as pausadas, como antes e como "Obras em operação" no Modo TV.
+        {label:"Obras ativas",value:placar.resumo?operando.length:exec.obrasAtivas,detail:placar.resumo?`${contar(operando.filter(l=>l.situacao!=="ok").length,"em atenção ou crítica","em atenção ou críticas")} no Placar das obras`:"Placar das obras fora do seu acesso",icon:"building",color:C.muted,tab:"obras"},
         {label:"Entradas de caixa",value:fmt(exec.dre.recebido),detail:`Faturamento por competência: ${fmt(exec.dre.faturamento)}`,icon:"trending",color:C.muted,tab:"dre"},
         {label:"Custos reconhecidos",value:fmt(exec.dre.totalCustos),detail:exec.dre.faturamento>0?`${pct0(exec.dre.totalCustos/exec.dre.faturamento*100)} do faturamento por competência`:"Sem faturamento positivo; percentual não se aplica",icon:"receipt",color:C.muted,tab:"dre_emp"},
         {label:"Leads em andamento",value:exec.leadsAtivos,detail:`${contar(novosLeads,"novo","novos")} no mês`,icon:"funnel",color:C.muted,tab:"com_funil"},

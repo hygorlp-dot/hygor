@@ -1,4 +1,5 @@
 import {useEffect,useMemo,useState} from 'react';
+import { Termo } from "../../design-system/patterns/Termo.jsx";
 import {assetAuthorizationKey,consultarSaldoInter} from '../../api.js';
 import {Button} from '../../components/ui/button.jsx';
 import {PageHeader} from '../../design-system/patterns/PageHeader.jsx';
@@ -75,6 +76,6 @@ export default function DreBankPosition({data,year,month,today,selectedAccount,o
         {hasPeriod&&position.incoming!==null&&position.movements===0&&<p>Sem movimentos importados neste período.</p>}
         {hasPeriod&&position.incoming!==null&&position.contributions===null&&<p>Os valores classificados como aporte precisam de conferência.</p>}
       </div>
-    </>:<p className="dre-bank-position__note">Saldo indisponível. Vincule uma conta na Conciliação ou confira se há um OFX com saldo bancário que cubra o período.</p>}
+    </>:<p className="dre-bank-position__note">Saldo indisponível. Vincule uma conta na Conciliação ou confira se há um extrato <Termo dica="Arquivo de extrato que o banco exporta (internet banking). É importado na Conciliação.">OFX</Termo> com o saldo do banco que cubra o mês.</p>}
   </section>;
 }
