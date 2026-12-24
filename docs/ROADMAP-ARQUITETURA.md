@@ -348,3 +348,40 @@ No painel de uma obra com capa, o menu **Mais ações da capa** oferece **Remove
 O comando operacional reutiliza a autorização de edição de obras. Confere a referência da imagem no estado corrente antes de limpar somente `capaUrl`, preservando os demais campos, o vínculo da pasta, os documentos e outras obras. Se a capa mudar entre a abertura da confirmação e a gravação, o servidor recusa a operação. A chamada idempotente repete o recibo de uma operação confirmada. Nenhuma chamada de upload, lixeira ou exclusão é feita. A alteração visual não cria nem remove fatos financeiros e não altera o DRE.
 
 No build local, passaram 12 cenários Playwright a 390 e 1.440 px nos temas Preciso e Noite, com dados fictícios. Foram conferidos cancelamento, persistência após recarga, outra obra intacta, perfil restrito e leitura das capas existentes. A rodada dirigida de 89 testes confirmou também no handler da API o 403 do perfil restrito, o 409 por capa desatualizada e uma única gravação no reenvio. Tipagem, arquitetura, manual, verificações de design e teto do bundle passaram. A versão ficou local.
+
+## Reavaliação de 24/12/2026
+
+A média ponderada ficou em **9,18/10**, ante 9,13 no fim de novembro. Faltam **0,32 ponto** para a meta de 9,5. A incerteza estimada é de ±0,15, maior que o ganho, por isso o resultado indica estabilidade. A avaliação usa os pesos da primeira auditoria, foi feita por um revisor independente e se refere ao commit `2011ce35`. A comparação parte do commit `ba50875b`, publicado em 26/11.
+
+| Critério | Peso | Anterior | Atual | Evidência e lacuna |
+| --- | ---: | ---: | ---: | --- |
+| Modularidade | 30% | 8,8 | **9,1** | `LegacyApp.jsx` passou de 11.074 para 1.196 linhas e o grafo não tem ciclos. `OrcamentoView.jsx` tem 6.018 linhas, `ComprasView.jsx` 3.139 e `api/data.js` 3.128, todos maiores que em novembro. Os arquivos acima de 800 linhas passaram de 18 para 29. |
+| Testabilidade | 25% | 9,6 | **9,6** | Suíte, navegador e PostgreSQL aprovados. A jornada do navegador até o banco é pulada na CI, e três arquivos de teste com PostgreSQL ficam fora dela. |
+| Integridade e persistência | 20% | 9,4 | **9,4** | Reenvio, concorrência, rollback e travas do DRE aprovados em banco descartável. Falta conferir recibos e uma capa autorizada em produção. |
+| Desempenho | 15% | 9,1 | **8,9** | A entrada ficou menor. O total de JS e CSS cresceu 36 KiB desde novembro e o teto passou de 1.866 para 1.885 KiB. |
+| Tipagem e fronteiras | 10% | 8,4 | **8,3** | A checagem estrita tem 28 entradas e cobre cerca de 4% das linhas. As cinco regras de fronteira não tratam da dependência entre domínios. |
+
+### Verificações
+
+| Verificação | Resultado |
+| --- | --- |
+| Suíte local | 7.495 testes aprovados, 56 pulados e nenhuma falha. |
+| CI | A execução 51582995486 terminou verde, com cerca de 820 cenários de navegador e API simulada. |
+| PostgreSQL 17 descartável | 44 testes aprovados: recibos e auditoria (10, com a jornada do navegador até o banco a 390 e 1.440 px), travas do DRE (2), orçamentos (7), JSONB (2), ARP (5), histórico fiscal (5), ponte de custos de locação (2) e ciclo do RH (11). |
+| Gates locais | Lint, manual, arquitetura, tipagem e build passaram. |
+| Dependências | 539 imports entre domínios, 41 pares de domínios com dependência mútua e 116 imports de `domains` para `features`. Os maiores pares são Compras e Financeiro, Ponto e RH. |
+| Bundle | 1.883,31 KiB gzip, com 1,69 KiB de folga. No commit `ce00d713`, com a segunda parte da limpeza de CSS, 1.883,19 KiB. |
+| Entrada sem sessão | 5 arquivos e 237.432 bytes gzip a 390 e 1.440 px. |
+
+### Próximos passos até 9,5
+
+Os ganhos são estimativas do revisor.
+
+| Ordem | Trabalho | Ganho estimado |
+| --- | --- | ---: |
+| 1 | Criar regras de dependência entre domínios, com o legado registrado e só redução permitida, começando por `domains` para `features`. Ampliar a checagem estrita nos módulos já extraídos do servidor. | 0,10 |
+| 2 | Retirar da rota `api/data.js` os fluxos de gravação, o comando financeiro e as quinzenas. Dividir `OrcamentoView.jsx` por disciplina. | 0,09 |
+| 3 | Recuperar folga no bundle sem subir o teto. | 0,07 |
+| 4 | Rodar na CI a jornada completa e os três arquivos com PostgreSQL, com falha se forem pulados. Conferir recibos em produção, por leitura. | 0,06 |
+
+Esta rodada não mediu latência em rede móvel real e não consultou dados de produção. Nenhum código da aplicação mudou, então a ajuda, o manual e o cálculo do DRE seguem como estavam.
