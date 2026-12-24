@@ -55,7 +55,7 @@ for(const width of [390,1440])test.describe(`${width}px`,()=>{
   await fit(page);app.check();
  });
  test('indicadores distinguem caixa de competência e levam o mês correto ao demonstrativo',async({page})=>{
-  const app=await enter(page,'home');await expect(page.getByRole('heading',{name:'Visão gerencial',exact:true})).toBeVisible();
+  const app=await enter(page,'home');await expect(page.getByRole('heading',{name:'Dashboard',exact:true})).toBeVisible();
   await stamp(page).selectOption('b');await expect(page.getByRole('note').filter({hasText:'Escopo dos indicadores'})).toContainText('não filtra este painel');
   const cards=page.locator('#dashboard-indicators');const initial=await cards.locator('.dashboard-kpi__value').allTextContents();
   await stamp(page).selectOption('a');await expect(cards.locator('.dashboard-kpi__value')).toHaveText(initial);
@@ -63,12 +63,12 @@ for(const width of [390,1440])test.describe(`${width}px`,()=>{
   await page.getByText('Como ler os indicadores',{exact:true}).click();await expect(page.getByRole('note').filter({hasText:'Movimento de caixa:'})).toContainText('não é o saldo acumulado');
   await page.screenshot({path:`artifacts/roadmap-usabilidade-etapa2/dashboard-${process.env.ROADMAP_MODE||'dev'}-${width}.png`,animations:'disabled'});
   await page.getByRole('button',{name:'Mês anterior',exact:true}).click();await cards.getByRole('button',{name:/^Custos reconhecidos/}).click();
-  await expect(page.getByRole('heading',{name:'DRE Gerencial',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'DRE empresa',exact:true})).toBeVisible();
   await expect(page.getByRole('combobox',{name:'Mês',exact:true})).toHaveValue('9');await expect(page.getByRole('combobox',{name:'Ano',exact:true})).toHaveValue('2026');
   await expect(stamp(page)).toHaveValue('a');await expect(page.getByRole('note').filter({hasText:'Escopo do demonstrativo'})).toContainText('Obra em foco não filtra');
   await page.screenshot({path:`artifacts/roadmap-usabilidade-etapa2/dre-mes-vinculado-${process.env.ROADMAP_MODE||'dev'}-${width}.png`,animations:'disabled'});
   await page.getByRole('navigation',{name:'Retornar ao contexto anterior'}).getByRole('button').click();
-  await expect(page.getByRole('heading',{name:'Visão gerencial',exact:true})).toBeVisible();await expect(page.getByRole('group',{name:'Competência dos indicadores'})).toContainText('Outubro 2026');
+  await expect(page.getByRole('heading',{name:'Dashboard',exact:true})).toBeVisible();await expect(page.getByRole('group',{name:'Mês dos indicadores'})).toContainText('Outubro 2026');
   await fit(page);app.check();
  });
  test('fila de cobranças e ranking identificam seu escopo geral',async({page})=>{
@@ -83,11 +83,11 @@ for(const width of [390,1440])test.describe(`${width}px`,()=>{
   await fit(page);app.check();
  });
  test('sem faturamento não há percentual enganoso e sem acesso financeiro não há explicação monetária',async({page})=>{
-  const app=await enter(page,'home',{noRevenue:true});await expect(page.getByRole('heading',{name:'Visão gerencial',exact:true})).toBeVisible();
+  const app=await enter(page,'home',{noRevenue:true});await expect(page.getByRole('heading',{name:'Dashboard',exact:true})).toBeVisible();
   await expect(page.locator('#dashboard-indicators')).toContainText('Sem faturamento positivo; percentual não se aplica');app.check();await fit(page);
  });
  test('o perfil sem DRE não ganha acesso aos dados pela explicação dos indicadores',async({page})=>{
-  const app=await enter(page,'home',{noFinance:true});await expect(page.getByRole('heading',{name:'Visão gerencial',exact:true})).toBeVisible();
+  const app=await enter(page,'home',{noFinance:true});await expect(page.getByRole('heading',{name:'Dashboard',exact:true})).toBeVisible();
   await expect(page.getByText('Como ler os indicadores',{exact:true})).toHaveCount(0);await expect(page.getByText('Custos reconhecidos',{exact:true})).toHaveCount(0);app.check();await fit(page);
  });
 });

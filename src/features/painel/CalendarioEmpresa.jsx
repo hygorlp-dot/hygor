@@ -3,6 +3,7 @@ import { Btn, Ic, Inp, Modal, Sel } from "../../legacy/ui.jsx";
 import { C, TYPO } from "../../legacy/palette.js";
 import { fmtDate, today, uid } from "../../legacy/format.js";
 import { useBreakpoint } from "../../hooks/useBreakpoint";
+import "./calendario-empresa.css";
 
 const TIPO_EVENTO_EMPRESA={
   aniversario:{l:"Aniversário",c:C.purple}, reuniao:{l:"Reunião",c:C.blue},
@@ -20,6 +21,8 @@ export function CalendarioEmpresa({data,update,showToast,currentUser}){
   const [eventoForm,setEventoForm]=useState(null);
   const eventSaveLock=useRef(false);
   const eventos=data.eventosEmpresa||[];
+  // Sem evento futuro, o calendário fica recolhido numa linha (VG-4): a grade vazia ocupava ~420 px.
+  const [gradeAberta,setGradeAberta]=useState(()=>eventos.some(e=>e.data>=today()));
 
   const salvarEvento=async()=>{
     if(eventSaveLock.current)return;
@@ -66,9 +69,13 @@ export function CalendarioEmpresa({data,update,showToast,currentUser}){
   return <div style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",boxShadow:"none",padding:"var(--arcd-space-4)"}}>
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"var(--arcd-space-3)",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}>
       <h3 style={TYPO.h3}>Calendário da empresa</h3>
-      <Btn size="sm" onClick={()=>setEventoForm({id:"",titulo:"",data:diaSelecionado||today(),tipo:"outro",descricao:""})}><Ic n="plus"/> Novo evento</Btn>
+      <span className="calendario-empresa__acoes">
+        {!gradeAberta&&<Btn v="quiet" size="sm" onClick={()=>setGradeAberta(true)}>Ver o mês</Btn>}
+        <Btn v="secondary" size="sm" onClick={()=>setEventoForm({id:"",titulo:"",data:diaSelecionado||today(),tipo:"outro",descricao:""})}><Ic n="plus"/> Novo evento</Btn>
+      </span>
     </div>
-    <div style={{display:"grid",gridTemplateColumns:isDesktop?"minmax(0,1fr) 220px":"1fr",gap:"var(--arcd-space-4)"}}>
+    {!gradeAberta&&<p className="calendario-empresa__vazio">Nenhum evento futuro. Cadastre aniversários, reuniões e feriados em Novo evento.</p>}
+    {gradeAberta&&<div style={{display:"grid",gridTemplateColumns:isDesktop?"minmax(0,1fr) 220px":"1fr",gap:"var(--arcd-space-4)"}}>
       <div>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"var(--arcd-space-2)"}}>
           <button type="button" aria-label="Mês anterior" onClick={()=>setMesOffset(m=>m-1)} style={{background:"transparent",border:0,cursor:"pointer",color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-control)",padding:"var(--arcd-space-half) var(--arcd-space-2)",minWidth:44,minHeight:44}}>‹</button>
@@ -122,7 +129,7 @@ export function CalendarioEmpresa({data,update,showToast,currentUser}){
           {!proximos.length&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Nenhum evento futuro.</p>}
         </div>
       </div>
-    </div>
+    </div>}
     {eventoForm&&<Modal title={eventoForm.id?"Editar evento":"Novo evento"} onClose={()=>setEventoForm(null)}>
       <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
         <Inp label="Título *" value={eventoForm.titulo} onChange={v=>setEventoForm(f=>({...f,titulo:v}))}/>

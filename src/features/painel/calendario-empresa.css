@@ -1,0 +1,3 @@
+/* Calendário da empresa recolhido quando não há evento futuro (VG-4). */
+.calendario-empresa__acoes { display: flex; flex-wrap: wrap; gap: var(--arcd-space-2); }
+.calendario-empresa__vazio { margin: 0; color: var(--arcd-text-secondary); font-size: var(--arcd-type-label); }

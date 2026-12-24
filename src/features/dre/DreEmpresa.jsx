@@ -1,10 +1,11 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { chamarIA, consultarDreEmpresaCanonico } from "../../api";
-import { Alert, AlertDescription } from "../../components/ui/alert";
 import { Button } from "../../components/ui/button";
 import { contar } from "../../design-system/copy.js";
 import { FilterBar } from "../../design-system/patterns/FilterBar.jsx";
+import { ErrorState } from "../../design-system/patterns/FeedbackState.jsx";
 import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
+import { Termo } from "../../design-system/patterns/Termo.jsx";
 import { Input as DesignSystemInput } from "../../design-system/primitives/Input.jsx";
 import { Select as DesignSystemSelect } from "../../design-system/primitives/Select.jsx";
 import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
@@ -94,6 +95,8 @@ function DREEmpresaMensal({ data, showToast, currentUser=null, dispatchCommand=n
   const [novaConsulta,setNovaConsulta]=useState(0);
   const consulta=useMemo(()=>({year,month,includeBankAudit:seeBankPosition}),[data,year,month,novaConsulta,seeBankPosition]);
   const [respostaRazao,setRespostaRazao]=useState(null);
+  // Horário da última leitura válida de cada mês nesta sessão, mostrado quando a consulta seguinte falha (VG-5).
+  const [ultimasLeituras,setUltimasLeituras]=useState({});
   const respostaAtual=respostaRazao?.consulta===consulta?respostaRazao:null;
   const razaoEmpresa=respostaAtual?.report||null;
   const razaoCarregando=!respostaAtual;
@@ -139,9 +142,10 @@ function DREEmpresaMensal({ data, showToast, currentUser=null, dispatchCommand=n
       if(!ativo)return;
       const valido=report?.status===200&&["canonical_ledger","closed_snapshot"].includes(report.source)
         &&["faturamentoTotal","receitaLiquida","ebitda","lucroLiquido"].every(field=>Number.isFinite(report.current?.[field]));
-      setRespostaRazao(valido?{consulta,report}:{consulta,erro:report?.error||"O razão não retornou o demonstrativo deste período."});
+      if(valido)setUltimasLeituras(lidas=>({...lidas,[`${consulta.year}-${consulta.month}`]:new Date()}));
+      setRespostaRazao(valido?{consulta,report}:{consulta,erro:report?.error||"",semConexao:false});
     }).catch(()=>{
-      if(ativo)setRespostaRazao({consulta,erro:"Confira a conexão e tente novamente."});
+      if(ativo)setRespostaRazao({consulta,erro:"",semConexao:true});
     });
     return()=>{ativo=false;};
   },[consulta]);
@@ -490,8 +494,8 @@ td.val{text-align:right;font-weight:700;min-width:110px}
 
       <PageHero
         eyebrow="Controladoria · Resultado da empresa"
-        title="DRE Gerencial"
-        description="Todas as receitas da empresa, com obras e locações conciliadas separadamente."
+        title="DRE empresa"
+        description={<>Resultado da empresa no mês, pelo <Termo dica="Demonstração do Resultado: receitas menos custos e despesas do período.">DRE</Termo>, com obras e locações separadas.</>}
         actions={razaoEmpresa&&<>
           <Btn v="ghost" size="sm" onClick={copiarParecer}><Ic n="copy" s={13}/> Copiar parecer</Btn>
           {analiseIA&&<Btn v="ghost" size="sm" onClick={imprimirRelatorioIA}><Ic n="file" s={13}/> PDF da análise</Btn>}
@@ -517,13 +521,18 @@ td.val{text-align:right;font-weight:700;min-width:110px}
       {seeBankPosition&&<DreBankPosition data={data} year={year} month={month} today={today()} selectedAccount={bankAccount} onAccountChange={setBankAccount}
         onReconcile={record=>navigate?.('conc',{year,month},{action:'review-financial-origin',record:record||{label:'Saldo em conta'}})}/>}
 
-      {razaoCarregando?<LoadingState label="o DRE mensal"/>:!razaoEmpresa?<Alert variant="warning" role="alert">
-        <AlertDescription>
-          <strong>DRE mensal indisponível para {period}</strong>
-          <p>{respostaAtual.erro}</p>
-        </AlertDescription>
-        <Button variant="outline" onClick={()=>setNovaConsulta(n=>n+1)}>Tentar novamente</Button>
-      </Alert>:<>
+      {razaoCarregando?<LoadingState label="o DRE mensal"/>:!razaoEmpresa?<ErrorState headingLevel={2}
+        title={`Não foi possível montar o DRE de ${period}`}
+        description={<>{respostaAtual.semConexao
+          ?"O servidor não respondeu. Confira a internet e tente de novo."
+          :"O sistema não conseguiu somar os lançamentos deste mês. Costuma acontecer quando há movimentos do banco ainda sem obra ou categoria, ou quando o mês ainda não tem lançamentos."}
+          {" "}Confira a Conciliação e tente de novo. Os números do Dashboard e dos relatórios não mudam por causa deste aviso.
+          {respostaAtual.erro?<><br/>Motivo informado pelo servidor: {respostaAtual.erro}</>:null}
+          <br/>{ultimasLeituras[`${year}-${month}`]?`Última leitura deste mês com sucesso: hoje às ${ultimasLeituras[`${year}-${month}`].toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}.`:"Nenhuma leitura deste mês deu certo nesta sessão."}</>}
+        action={<span className="dre-company-error-actions">
+          <Button variant="secondary" onClick={()=>setNovaConsulta(n=>n+1)}>Tentar novamente</Button>
+          {podeAcessarAba(currentUser,"conc")&&navigate&&<Button variant="quiet" onClick={()=>navigate("conc",{year,month})}>Abrir Conciliação</Button>}
+        </span>}/>:<>
       {/* KPI bar */}
       <div className="dre-company-kpis mrc-kpi-strip mrc-kpi-strip--summary">
         {[
@@ -708,8 +717,8 @@ td.val{text-align:right;font-weight:700;min-width:110px}
                 {dre.porObra.map(o => (
                   <tr key={o.id} style={{borderTop:`var(--arcd-border-width) solid var(--arcd-border-subtle)`}}>
                     <td style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",color:"var(--arcd-text-primary)",fontWeight:600}}>{o.name}</td>
-                    <td style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",textAlign:"right",color:C.green}}>{fmt(o.receita)}</td>
-                    <td style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",textAlign:"right",color:C.orange}} title={`MO ${fmt(o.laborCost)} + Benef ${fmt(o.benefitCost)} + Terc ${fmt(o.terc)} + Outras ${fmt(o.outras)}`}>{fmt(o.despesa)}</td>
+                    <td style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",textAlign:"right",color:"var(--arcd-text-primary)"}}>{fmt(o.receita)}</td>
+                    <td style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",textAlign:"right",color:"var(--arcd-text-primary)"}} title={`Mão de obra ${fmt(o.laborCost)} + benefícios ${fmt(o.benefitCost)} + terceirizados ${fmt(o.terc)} + outras ${fmt(o.outras)}`}>{fmt(o.despesa)}</td>
                     <td style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",textAlign:"right",fontWeight:600,color:(o.resultado>0?C.green:o.resultado<0?C.red:C.muted)}}>{fmt(o.resultado)}</td>
                     <td style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",textAlign:"right",color:o.margemPct==null?"var(--arcd-text-secondary)":(o.margemPct>0?C.green:o.margemPct<0?C.red:C.muted)}}>
                       {o.margemPct==null?"-":`${o.margemPct.toFixed(0)}%`}

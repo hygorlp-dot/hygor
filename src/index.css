@@ -3007,6 +3007,8 @@ canvas {
   margin-inline:auto;
   padding-bottom:var(--arcd-space-6);
 }
+/* Ações do aviso de DRE indisponível (VG-5): tentar de novo e ir à Conciliação. */
+.dre-company-error-actions{display:flex;flex-wrap:wrap;gap:var(--arcd-space-2)}
 .dre-company-toolbar{
   display:flex;align-items:flex-end;justify-content:space-between;gap:var(--arcd-space-3);
   padding:var(--arcd-space-1);border:var(--arcd-border-width) solid var(--ledger-line);border-radius:var(--arcd-box-radius);background:var(--ledger-concrete);

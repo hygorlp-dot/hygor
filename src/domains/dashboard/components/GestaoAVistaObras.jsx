@@ -69,7 +69,7 @@ function PontoDaObra({ponto}) {
 }
 
 function DiarioDaObra({report,diariosDaSemana,obra,dia,onAbrirDiario}) {
-  if (diariosDaSemana===undefined) return <span className="gav-vazio">Diário fora do recorte</span>;
+  if (diariosDaSemana===undefined) return <span className="gav-vazio">Diário fora do período mostrado</span>;
   const status=report?.status;
   const next=DIARY_MILESTONES.find(marco=>diariosDaSemana<marco);
   const remaining=next-diariosDaSemana;

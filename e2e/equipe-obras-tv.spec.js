@@ -42,7 +42,8 @@ for(const theme of ['marcell','noite','vidro'])test(`panorama mantém leitura pa
   await page.clock.install();
   await entrar(page,true,{panorama:true,theme});
   const summary=page.getByRole('region',{name:'Resumo do panorama'});
-  await expect(summary.getByText('Pendências técnicas',{exact:true}).locator('..').getByText('1',{exact:true})).toBeVisible();
+  // Desde VG-3 (24/12/2026) o resumo usa as pendências do Dashboard (painel-pendencias.js); o número é conferido no vitest.
+  await expect(summary.getByText('Pendências de hoje',{exact:true})).toBeVisible();
   const nav=page.getByRole('group',{name:'Navegação do panorama'});
   const total=page.viewportSize().width>=1100?2:3;
   await expect(nav.getByText(`Página 1 de ${total}`)).toBeVisible();
