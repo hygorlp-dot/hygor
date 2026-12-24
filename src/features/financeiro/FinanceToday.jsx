@@ -29,7 +29,15 @@ const duePeriods=[
   {value:'quarter',label:'Este trimestre'}, {value:'semester',label:'Este semestre'},
   {value:'year',label:'Este ano'},
 ];
-export default function FinanceToday({queues,today,work,scope=work,scopeControl,onOpen,onAllocate,resolveAction,onAction,active:controlledActive,onActiveChange,preferences={},onPreferencesChange,user,config,unified=false,onSaveDue,onReconcile,update,onReceivableSaved,duePeriod='all',dueRange,onDuePeriodChange}){
+const ALL_WORKS='Todas as obras';
+/** Título do vazio com o recorte real da tela (uma obra ou todas): não diz "esta obra" quando o filtro é Todas as obras. */
+export const todayEmptyTitle=({label,work,filtered})=>filtered?'Nenhum título para os filtros selecionados.':`Nenhum título em ${String(label).toLocaleLowerCase('pt-BR')} · ${work}.`;
+/** O que fazer a seguir, conforme o motivo do vazio. */
+export const todayEmptyHint=({needle,dueRange,work,direction})=>needle?'Revise a busca ou limpe o campo para ver todos os registros.'
+  :dueRange?'Escolha outro período de vencimento ou consulte todos os períodos.'
+  :work===ALL_WORKS?(direction==='A receber'?'Nenhuma obra tem valor a receber em aberto. Medições faturadas e valores a receber cadastrados aparecem aqui.':'Nenhuma obra tem conta a pagar em aberto. Notas fiscais, pedidos e folha lançados aparecem aqui.')
+  :`Consulte outra fila ou escolha ${ALL_WORKS} em Filtros, no campo Obra.`;
+export default function FinanceToday({queues,today,work,scope=work,scopeControl,onOpen,onAllocate,resolveAction,onAction,active:controlledActive,onActiveChange,preferences={},onPreferencesChange,user,config,unified=false,onSaveDue,onReconcile,update,onReceivableSaved,duePeriod='all',dueRange,onDuePeriodChange,emptyAction}){
   const [creating,setCreating]=useState(false);
   const columns=useTableColumns(tableFields,tableColumnsKey(user,config,'fin-today'));
   const [localActive,setLocalActive]=useState('all');
@@ -63,9 +71,9 @@ export default function FinanceToday({queues,today,work,scope=work,scopeControl,
   const late=item=>Boolean(item.dueDate&&item.dueDate<today);
   const date=item=><time dateTime={item.dueDate||undefined} data-late={late(item)||undefined}>{item.dueDate?item.dueDate.split('-').reverse().join('/'):'Sem vencimento'}{item.differentDueDates&&<span> · primeiro vencimento</span>}{late(item)&&<span className="finance-today__late"> · vencido</span>}</time>;
   const actions=item=>{
-    if(item.sourceType==='company_receivable')return onReconcile?<Button variant="outline" onClick={()=>onReconcile(item)}>Conferir na Conciliação</Button>:<p>Aguardar recebimento.</p>;
-    if(item.rentalInvoices)return <Button variant="outline" onClick={()=>setSelection(String(item.id))}>Ver cobrança</Button>;
-    const action=onAction&&resolveAction?.(item);return <div className="finance-today__actions">{action?<><Button variant="outline" onClick={()=>onAction(item)}>{action.label}</Button><p>{action.reason}</p></>:<p>Consulta pelo nome do registro.</p>}</div>;};
+    if(item.sourceType==='company_receivable')return onReconcile?<Button variant="secondary" onClick={()=>onReconcile(item)}>Conferir na Conciliação</Button>:<p>Aguardar recebimento.</p>;
+    if(item.rentalInvoices)return <Button variant="secondary" onClick={()=>setSelection(String(item.id))}>Ver cobrança</Button>;
+    const action=onAction&&resolveAction?.(item);return <div className="finance-today__actions">{action?<><Button variant="secondary" onClick={()=>onAction(item)}>{action.label}</Button><p>{action.reason}</p></>:<p>Consulta pelo nome do registro.</p>}</div>;};
   const renderItem=item=><div className="finance-today__row">{identity(item)}{date(item)}<strong>{money(item.amountCents)}</strong>{actions(item)}</div>;
   const presentation=<>
     <Select label="Visualização" value={prefs.layout} onChange={event=>change({layout:event.target.value})} options={[{value:'table',label:'Tabela'},{value:'kanban',label:'Kanban'}]}/>
@@ -82,15 +90,15 @@ export default function FinanceToday({queues,today,work,scope=work,scopeControl,
     </WorkspaceCommandBar>
     {creating&&<Suspense fallback={<p role="status">Abrindo cadastro…</p>}><CompanyReceivableDialog user={user} today={today} update={update} onClose={()=>setCreating(false)} onSaved={()=>{setCreating(false);setActive('all');setQueries({...queries,'A receber':''});onReceivableSaved?.();}}/></Suspense>}
     {remindersDue.length>0&&<details className="workspace-disclosure"><summary>Lembretes para conferir</summary><ul>{remindersDue.map(item=><li key={item.id}><RecordAction onClick={()=>setSelection(String(item.id))}>{item.description} · {item.obra}</RecordAction></li>)}</ul></details>}
-    {overdue?.items.length>0&&!['all','overdue'].includes(queue.id)&&<div className="finance-today__attention" role="status"><p><strong>{contar(overdue.items.length,"título vencido","títulos vencidos")} · {money(overdue.amountCents)}</strong> para conferir neste recorte.</p><Button variant="outline" onClick={()=>setActive('overdue')}>Conferir vencidos</Button></div>}
-    <div className="finance-today__filters" role="group" aria-label="Filtrar fila de hoje">{visible.map(q=><Button key={q.id} variant={active===q.id?'default':'outline'} aria-pressed={active===q.id} data-tone={q.id==='overdue'&&q.items.length?'danger':undefined} onClick={()=>setActive(q.id)}>
+    {overdue?.items.length>0&&!['all','overdue'].includes(queue.id)&&<div className="finance-today__attention" role="status"><p><strong>{contar(overdue.items.length,"título vencido","títulos vencidos")} · {money(overdue.amountCents)}</strong> para conferir neste recorte.</p><Button variant="secondary" onClick={()=>setActive('overdue')}>Conferir vencidos</Button></div>}
+    <div className="finance-today__filters" role="group" aria-label="Filtrar fila de hoje">{visible.map(q=><Button key={q.id} variant={active===q.id?'default':'outline'} aria-pressed={active===q.id} data-tone={q.id==='overdue'&&q.items.length?'danger':undefined} data-empty={q.items.length?undefined:true} onClick={()=>setActive(q.id)}>
       <span>{q.label} · {q.items.length}</span><strong>{money(q.amountCents)}</strong>
     </Button>)}</div>
     <div className="finance-today__results"><h2 id="finance-today-title">{queue.label}</h2><strong className="finance-today__total">{money(queue.amountCents)}</strong><p>{dueRange&&<>Vencimento{dueRange.start===dueRange.end?' em ':' de '}{financialDateLabel(dueRange.start)}{dueRange.start!==dueRange.end&&` a ${financialDateLabel(dueRange.end)}`}. </>}{contar(queue.items.length,"título","títulos")} · saldo em aberto, sem representar saldo de caixa. Posição em {today.split('-').reverse().join('/')} · {work}.</p>{provisional>0&&<p>Inclui {money(provisional)} de folha provisória.</p>}</div>
     {prefs.layout==='kanban'?<>
       <p className="mrc-queue-note">Quadro por vencimento. Use a ação do registro para continuar.</p>
       <WorkQueueBoard label="Compromissos por vencimento" groups={visible.filter(q=>q.id!=='all').filter(q=>queue.id==='all'||q.id===queue.id).map(q=>({...q,summary:money(q.amountCents)}))} itemKey={item=>String(item.id)} renderItem={renderItem}/>
-    </>:<div className="finance-today__table-scroll" role="region" aria-label="Compromissos da tabela" tabIndex={0}><table className="arcd-data-table__table finance-today__table" data-column-layout="queue"><caption className="sr-only">{prefs.direction} · {queue.label} · {work}</caption><colgroup>{tableFields.filter(c=>columns.visible.includes(c.key)).map(c=><col key={c.key} data-column={c.key}/>)}</colgroup><thead><tr>{tableFields.filter(c=>columns.visible.includes(c.key)).map(c=><th key={c.key} scope="col" data-align={c.key==='amount'?'end':undefined}>{c.header}</th>)}</tr></thead><tbody>{queue.items.map(item=><tr key={item.id} data-record={String(item.id)}>{columns.visible.includes('record')&&<td data-label="Registro / obra">{identity(item)}</td>}{columns.visible.includes('date')&&<td data-label="Vencimento">{date(item)}</td>}{columns.visible.includes('amount')&&<td data-label="Saldo em aberto" data-align="end"><strong>{money(item.amountCents)}</strong></td>}{columns.visible.includes('actions')&&<td data-label="Próxima ação">{actions(item)}</td>}</tr>)}</tbody></table></div>}
+    </>:queue.items.length>0&&<div className="finance-today__table-scroll" role="region" aria-label="Compromissos da tabela" tabIndex={0}><table className="arcd-data-table__table finance-today__table" data-column-layout="queue"><caption className="sr-only">{prefs.direction} · {queue.label} · {work}</caption><colgroup>{tableFields.filter(c=>columns.visible.includes(c.key)).map(c=><col key={c.key} data-column={c.key}/>)}</colgroup><thead><tr>{tableFields.filter(c=>columns.visible.includes(c.key)).map(c=><th key={c.key} scope="col" data-align={c.key==='amount'?'end':undefined}>{c.header}</th>)}</tr></thead><tbody>{queue.items.map(item=><tr key={item.id} data-record={String(item.id)}>{columns.visible.includes('record')&&<td data-label="Registro / obra">{identity(item)}</td>}{columns.visible.includes('date')&&<td data-label="Vencimento">{date(item)}</td>}{columns.visible.includes('amount')&&<td data-label="Saldo em aberto" data-align="end"><strong>{money(item.amountCents)}</strong></td>}{columns.visible.includes('actions')&&<td data-label="Próxima ação">{actions(item)}</td>}</tr>)}</tbody></table></div>}
     {selection&&<RecordPanel key={`${scope}:${selection}`} recordKey={selection} title={selected?'Ficha financeira':'Título indisponível'} pageId="fin" onClose={()=>setSelection(null)}>
       {selected?<>
         <h4>{selected.description}</h4>
@@ -103,12 +111,12 @@ export default function FinanceToday({queues,today,work,scope=work,scopeControl,
           <h4>Faturas da cobrança</h4>
           <ul>{selected.rentalInvoices.map(invoice=><li key={invoice.id}>
             <strong>{invoice.documentNumber||invoice.description}</strong> · {money(invoice.amountCents)} · {date(invoice)}
-            {resolveAction?.(invoice)&&<Button variant="ghost" onClick={()=>onAction?.(invoice)}>Conferir fatura na Conciliação</Button>}
+            {resolveAction?.(invoice)&&<Button variant="quiet" onClick={()=>onAction?.(invoice)}>Conferir fatura na Conciliação</Button>}
           </li>)}</ul>
         </section>:<section><h4>Próxima ação</h4>{selected.sourceType==='company_receivable'||(onAction&&resolveAction?.(selected))?actions(selected):<p>Não há ação operacional disponível para este título e perfil. Consulte o detalhamento para conferir a origem.</p>}</section>}
         <div className="mrc-record-panel__actions"><Button variant="secondary" onClick={()=>onOpen({title:selected.description,items:selected.rentalInvoices||[selected],context:`Posição em ${today} · ${selected.direction}`})}>Consultar detalhamento</Button><Button variant="secondary" onClick={()=>setSelection(null)}>Voltar à fila</Button></div>
       </>:<p role="status">O título saiu deste recorte ou não está mais disponível. Volte à fila para conferir os saldos atuais.</p>}
     </RecordPanel>}
-    {prefs.layout!=='kanban'&&!queue.items.length&&<div className="finance-today__empty" role="status"><strong>{dueRange?'Nenhum título para os filtros selecionados.':`Nenhum título em ${queue.label.toLocaleLowerCase('pt-BR')} para esta obra.`}</strong><p>{needle?'Revise a busca ou limpe o campo para ver todos os registros.':dueRange?'Escolha outro período de vencimento ou consulte todos os períodos.':'Consulte outra fila ou altere a obra selecionada.'}</p></div>}
+    {prefs.layout!=='kanban'&&!queue.items.length&&<div className="finance-today__empty" role="status"><strong>{todayEmptyTitle({label:queue.label,work,filtered:Boolean(dueRange)})}</strong><p>{todayEmptyHint({needle,dueRange,work,direction:prefs.direction})}</p>{!needle&&!dueRange&&emptyAction}</div>}
   </section>;
 }

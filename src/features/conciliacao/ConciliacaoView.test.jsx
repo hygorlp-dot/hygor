@@ -385,3 +385,30 @@ it("continua lendo XLSX, inclusive quando o arquivo vem com a extensão .xls",as
   expect(preview.textContent).toContain("1.234,56");
  }
 },60000);
+
+// FI-5..FI-8: ação em massa fora da barra, data com ano, saída com sinal e indicadores neutros na faixa única.
+it("leva Ignorar fila ao menu da fila e mostra data com ano e saída com sinal",()=>{
+ mount({...base(),transacoes:[transaction()]});
+ const commands=container.querySelector('[aria-label="Comandos da conciliação"]');
+ const ignoreAll=[...commands.querySelectorAll("button")].find(item=>item.textContent.startsWith("Ignorar fila de revisão"));
+ expect(ignoreAll.closest("details.record-more")).toBeTruthy();
+ expect(ignoreAll.closest("details").querySelector("summary").getAttribute("aria-label")).toBe("Mais ações da fila");
+ act(()=>ignoreAll.click());
+ expect(container.querySelector('[role="dialog"]')?.textContent).toContain("Ignorar fila de revisão");
+ expect(mocks.bank).not.toHaveBeenCalled();
+ const row=container.querySelector(".reconciliation-table tbody tr");
+ expect(row.querySelector(".reconciliation-cell--date").textContent).toBe("15/10/2026");
+ expect(row.querySelector(".reconciliation-cell--value").textContent).toMatch(/^-R\$\s?300,00$/);
+ const primary=row.querySelector(".reconciliation-actions__primary");
+ expect([...primary.querySelectorAll("button")].map(b=>b.textContent)).not.toContain("Documentos do movimento");
+});
+it("resume a fila na faixa única sem pintar zero e sem chamar ignorados de conciliados",()=>{
+ mount({...base(),transacoes:[transaction(),transaction({id:"ign",status:"ignorado"})]});
+ const strip=container.querySelector('dl.mrc-kpi-strip[aria-label="Resumo da conciliação"]');
+ const items=[...strip.querySelectorAll(".mrc-kpi-strip__item")];
+ expect(items.map(item=>item.querySelector("dt").textContent)).toEqual(["Pendentes","A classificar","Revisado"]);
+ expect(items[0].getAttribute("data-tone")).toBe("warning");
+ expect(items[2].hasAttribute("data-tone")).toBe(false);
+ expect(items[2].textContent).toContain("50%");
+ expect(items[2].textContent).toContain("1 conciliado ou ignorado de 2");
+});
