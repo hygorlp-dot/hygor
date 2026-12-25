@@ -202,11 +202,15 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
     faixa.toggleAttribute("data-more-start", faixa.scrollLeft > 1);
     faixa.toggleAttribute("data-more-end", faixa.scrollLeft + faixa.clientWidth < faixa.scrollWidth - 1);
   }, []);
+  // Observa só a faixa (que existe na visão geral); não registra nada a cada render.
   useEffect(() => {
+    const faixa = faixaVisaoGeral.current;
     marcarRolagemFaixa();
-    window.addEventListener("resize", marcarRolagemFaixa);
-    return () => window.removeEventListener("resize", marcarRolagemFaixa);
-  });
+    if (!faixa || typeof ResizeObserver === "undefined") return undefined;
+    const observador = new ResizeObserver(marcarRolagemFaixa);
+    observador.observe(faixa);
+    return () => observador.disconnect();
+  }, [marcarRolagemFaixa, abaConteudo, obraId]);
   useLayoutEffect(() => {
     const faixa = faixaVisaoGeral.current;
     const ativa = faixa?.querySelector('[aria-selected="true"]');
@@ -669,11 +673,22 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
     setAbaConteudo(destino);
   };
 
-  const pendenciasCadastro = projectRegistrationAlerts(obra, projectDaysToDeadline(obra, today()));
+  // Mesmas pendências da carteira, separadas entre o que se completa no cadastro
+  // e os alertas de situação ou prazo (obra pausada, prazo vencido).
+  const alertasObra = projectRegistrationAlerts(obra, projectDaysToDeadline(obra, today()));
+  const alertaDeSituacao = alerta => alerta === "Obra pausada" || alerta.startsWith("Prazo vencido");
+  const pendenciasCadastro = alertasObra.filter(alerta => !alertaDeSituacao(alerta));
+  const alertasSituacao = alertasObra.filter(alertaDeSituacao);
+  const listaAlertas = lista => `${contar(lista.length, "pendência", "pendências")}: ${lista.join(", ").toLocaleLowerCase("pt-BR")}`;
   const acoesVisaoGeral = [
     pendenciasCadastro.length > 0 && {
       destino: "cadastro", texto: "Completar o cadastro da obra",
-      detalhe: `${contar(pendenciasCadastro.length, "pendência", "pendências")}: ${pendenciasCadastro.join(", ").toLocaleLowerCase("pt-BR")}`,
+      detalhe: listaAlertas(pendenciasCadastro),
+      abrir: podeEditarObra ? onEditarObra : null,
+    },
+    alertasSituacao.length > 0 && {
+      destino: "situacao", texto: "Revisar situação e prazo da obra",
+      detalhe: listaAlertas(alertasSituacao),
       abrir: podeEditarObra ? onEditarObra : null,
     },
     previsaoObra.custos.temOrcamento && previsaoObra.custos.saldo < 0 && {
@@ -802,7 +817,7 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
       <TabsContent value="resumo" className="work-overview-tabs__summary">
       <div className="page-hero__stats work-overview-metrics" role="group" aria-label="Indicadores da obra">
         {[
-          ["Orçado", previsaoObra.custos.temOrcamento ? fmt(previsaoObra.custos.orcado) : null, (data.orcamentos || []).some(o => o.obraId === obraId) ? "Orçamento em rascunho, ainda sem aprovação" : "Sem orçamento"],
+          ["Orçado", previsaoObra.custos.temOrcamento ? fmt(previsaoObra.custos.orcado) : null, (data.orcamentos || []).some(o => o.obraId === obraId) ? "Sem orçamento de controle aprovado" : "Sem orçamento"],
           ["Comprometido em compras", fmt(resumo.cmp.comprado)],
           ["Custo reconhecido", fmt(resumo.despesas)],
           ["Avanço físico", previsaoObra.temBaseAvanco ? pct1(previsaoObra.progresso) : null, "Sem base de valor"],

@@ -34,9 +34,27 @@ it('sem documento concluído, Gerar dossiê não é a ação principal e o respo
   expect(dossie.getAttribute('data-variant')).toBe('secondary');
   const lote=host.querySelector('select[aria-label="Responsável dos documentos sem responsável"]');
   await act(async()=>{lote.value='u2';lote.dispatchEvent(new Event('change',{bubbles:true}));});
-  await act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent.trim()==='Aplicar a todos').click());
+  await act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent.trim()==='Aplicar aos sem responsável').click());
   expect(dispatchCommand).toHaveBeenCalledTimes(1);
   const itens=Object.values(comandoDe(dispatchCommand).itens);
   expect(itens.length).toBeGreaterThan(1);
   expect(itens.every(i=>i.responsavelId==='u2')).toBe(true);
+});
+
+it('se a gravação em lote falhar, a escolha do responsável continua no seletor',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:false,reason:'Sem conexão'}));
+  await montar(dispatchCommand);
+  const lote=host.querySelector('select[aria-label="Responsável dos documentos sem responsável"]');
+  await act(async()=>{lote.value='u2';lote.dispatchEvent(new Event('change',{bubbles:true}));});
+  await act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent.trim()==='Aplicar aos sem responsável').click());
+  expect(dispatchCommand).toHaveBeenCalledTimes(1);
+  expect(host.querySelector('select[aria-label="Responsável dos documentos sem responsável"]').value).toBe('u2');
+});
+
+it('Aprovados com zero fica neutro',async()=>{
+  await montar(vi.fn(async()=>({ok:true})));
+  const grupo=host.querySelector('[aria-label="Situação dos documentos"]');
+  const aprovados=[...grupo.querySelectorAll('span')].find(s=>s.textContent.startsWith('Aprovados')).querySelector('b');
+  expect(aprovados.textContent).toBe('0');
+  expect(aprovados.getAttribute('style')).toBeNull();
 });

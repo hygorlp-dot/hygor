@@ -547,7 +547,7 @@ for(const id of ['cliente_administracao_equipe','cliente_financeiro']){
 {
  const topic=HELP_GUIDES.find(item=>item.id==='arquivos');
  if(topic){
-  topic.steps.push('Na obra e pasta corretas, arraste um arquivo do computador para a área Documentos da obra. O formulário abre com arquivo, título e pasta preenchidos; confira Identificação da revisão e use Salvar documento. Arrastar não envia nem salva automaticamente. No celular, use Adicionar documento, escolha Enviar arquivo em Tipo de documento e toque em Selecionar arquivo.');
+  topic.steps.push('Na obra e pasta corretas, arraste um arquivo do computador para a área Documentos da obra. O formulário abre com arquivo, título e pasta preenchidos; confira Identificação da revisão e use Salvar documento. Arrastar não envia nem salva automaticamente. No celular, use Adicionar link ou documento, escolha Enviar arquivo em Tipo de documento e toque em Selecionar arquivo.');
   topic.steps.push('Use Criar pastas padrão para completar a estrutura sem apagar pastas ou documentos existentes. Projetos contém Projetos de Arquitetura e Projetos de Engenharia. A ação reaproveita a pasta Projetos existente e não duplica subpastas; nomes diferentes não são associados automaticamente.');
   topic.attention+=' Para envio em lote, arraste até 20 arquivos de uma vez, com até 3 MB por arquivo. Para arquivos maiores, use um link da nuvem. Pastas arrastadas não são aceitas. Soltar em uma pasta sem permissão ou nos vínculos dos módulos não cria documento. Se houver uma edição aberta, conclua ou cancele antes de adicionar outro documento; no formulário de documento, arrastar troca o arquivo selecionado. Cancelar não envia o arquivo. Uploads continuam no OneDrive e precisam de conexão disponível. Anexar arquivos ou criar pastas não cria compromisso, estoque, custo no DRE nem pagamento.';
  }
@@ -821,13 +821,13 @@ HELP_BY_ID.relat.steps.push('Em Painel analítico, Custo total de mão de obra s
 
 // Revisão de 24/12/2026: Obras e projetos (vazios, bloqueios e lote).
 for (const [id, step] of Object.entries({
- obra_geral:'Em Próximas ações, Completar o cadastro da obra mostra as mesmas pendências da Central de obras e abre a edição. No celular, troque a parte da visão geral em Seção da visão geral.',
- plan:'Com o cronograma vazio, use o botão do próprio cronograma para trazer as etapas do orçamento; depois ajuste as datas.',
+ obra_geral:'Em Próximas ações, Completar o cadastro da obra e Revisar situação e prazo da obra mostram as mesmas pendências da Central de obras e abrem a edição. Sem permissão de edição, a ação mostra Peça ao administrador para completar. No celular, troque a parte da visão geral em Seção da visão geral.',
+ plan:'Com o cronograma vazio, use Atualizar cronograma pelo orçamento no próprio cronograma; se o plano já está alinhado ao orçamento, use Adicionar etapa do orçamento. Depois ajuste as datas.',
  plan_suprimentos:'Se os itens do orçamento não têm composição com materiais, Gerar proposta ABC fica bloqueado e o aviso diz o que detalhar no Orçamento.',
  med:'Sem serviços no Planejamento, Confirmar medição fica bloqueado com o motivo ao lado; use Abrir Planejamento ou Medir terceirizados.',
- licenca:'Escolha a situação de cada documento no seletor ao lado do nome. Para vários documentos sem responsável, escolha a pessoa no seletor do topo e use Aplicar a todos.',
+ licenca:'Escolha a situação de cada documento no seletor ao lado do nome. Para vários documentos sem responsável, escolha a pessoa no seletor do topo e use Aplicar aos sem responsável.',
  rdo:'Se só a obra escolhida não tem diário, use Ver diários de todas as obras.',
- projetos:'Os filtros e a Visualização da carteira (Quadro por etapa ou Lista) aparecem a partir do primeiro projeto.',
+ projetos:'Os filtros e a Visualização da carteira (Quadro por etapa ou Lista) aparecem a partir do primeiro projeto. Atividades usa o mesmo Quadro por etapa.',
 })) {
  const topic=HELP_GUIDES.find(item=>item.id===id);
  if(topic)topic.steps.push(step);

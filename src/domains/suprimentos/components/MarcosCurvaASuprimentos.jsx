@@ -8,7 +8,7 @@ import { useMemo, useState } from "react";
 import { useSyncedWorkObra } from "../../../features/workflow/work-context.js";
 import { getPlanningBudget } from "../../orcamentos/calculations";
 import {
-  buildBudgetMaterialDemand, createAbcSnapshot, createSupplyPlan, defaultSupplySettings,
+  buildBudgetMaterialDemand, cancelled, createAbcSnapshot, createSupplyPlan, defaultSupplySettings,
   DEFAULT_LEAD_PROFILES,
 } from "../calculations";
 
@@ -17,7 +17,7 @@ const id = prefix => `${prefix}-${globalThis.crypto?.randomUUID?.() || `${Date.n
 const money = value => Number(value || 0).toLocaleString("pt-BR", { style:"currency", currency:"BRL" });
 const date = value => value ? new Intl.DateTimeFormat("pt-BR", { timeZone:"UTC" }).format(new Date(`${value}T00:00:00Z`)) : "—";
 const colorRisk = risk => ({ critico:"var(--arcd-danger-text)", alto:"var(--arcd-warning-text)", medio:"var(--arcd-warning-text)", baixo:"var(--arcd-success-text)" }[risk] || "var(--arcd-text-secondary)");
-const semComposicao = budget => (budget?.itens || []).filter(item => item?.tipo !== "titulo").length;
+const semComposicao = budget => (budget?.itens || []).filter(item => item?.tipo !== "titulo" && !cancelled(item)).length;
 const canApprove = user => ["admin", "engenheiro_auditor"].includes(user?.role);
 
 const Shell = ({children}) => <div className="supply-workspace" style={{width:"100%",minWidth:0,color:"var(--arcd-text-primary)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>{children}</div>;

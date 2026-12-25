@@ -13,7 +13,7 @@ afterEach(async()=>{await act(async()=>root.unmount());host.remove();});
 
 it('orçamento sem composição explica por que não há insumos e bloqueia a proposta ABC',async()=>{
   const data={obras:[{id:'o1',name:'Obra teste'}],
-    orcamentos:[{id:'orc1',obraId:'o1',versionStatus:'rascunho',etapas:[{id:'e1',nome:'Fundações'}],itens:[{id:'i1',etapaId:'e1',descricao:'Concreto',quantidade:10,precoUnit:500}]}]};
+    orcamentos:[{id:'orc1',obraId:'o1',versionStatus:'rascunho',etapas:[{id:'e1',nome:'Fundações'}],itens:[{id:'i1',etapaId:'e1',descricao:'Concreto',quantidade:10,precoUnit:500},{id:'i2',etapaId:'e1',descricao:'Aço cancelado',quantidade:1,precoUnit:10,status:'cancelado'}]}]};
   const update=vi.fn(),showToast=vi.fn();
   await act(async()=>root.render(<MarcosCurvaASuprimentos data={data} update={update} showToast={showToast} currentUser={{role:'admin'}}/>));
   expect(host.textContent).toContain('Nenhum insumo para a Curva A.');

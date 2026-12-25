@@ -484,3 +484,6 @@ body.no-scroll .app-header-chat-slot{display:none}
   .purchase-quote-filters .workspace-filters__fields { grid-column: 1 / -1; }
   .purchase-quote-filters .workspace-filters__toggle { width: auto; }
 }
+
+/* Na impressão vale a faixa de abas; o seletor do celular não aparece. */
+@media print { .work-overview-tabs__mobile { display: none; } }

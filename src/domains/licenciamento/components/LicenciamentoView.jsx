@@ -25,9 +25,9 @@ import {Badge, Btn, Ic, Inp, Modal, PageHero, Sel} from "../../../legacy/ui.jsx"
 import {C} from "../../../legacy/palette.js";
 import {LICENCAS, LIC_STATUS, LIC_TERRAS_ALPHA_VERIFICACAO, licStatusInfo, licencaPorId, preRequisitosOk, progressoChecklist} from "../legacy-checklists.js";
 import {escapeHtml, fmtDate, today, uid} from "../../../legacy/format.js";
-const pct0=v=>`${Math.round(Number(v)||0).toLocaleString("pt-BR")}%`;
 import { OPERATIONAL_COMMAND } from "../../sync/operational-commands";
 import { LICENSING_UPLOAD_MAX_BYTES, LICENSING_UPLOAD_MAX_MB } from "../../../onedrive-upload-policy.js";
+const pct0=v=>`${Math.round(Number(v)||0).toLocaleString("pt-BR")}%`;
 
 // ============================================================================
 //  EQUIPAMENTOS LOCADOS
@@ -39,6 +39,7 @@ export default function Licenciamento({ data, showToast, obraIdFixo="", currentU
   const [obraSel,setObraSel]=useState(obraIdFixo);
   const [itemModal,setItemModal]=useState(null);
   const [responsavelLote,setResponsavelLote]=useState("");
+  const [gravandoLote,setGravandoLote]=useState(false);
   const [anexandoId,setAnexandoId]=useState("");
   const [gestaoCondo,setGestaoCondo]=useState(false);
   const condoVazio={id:"",nome:"",cidade:"",uf:"PE",cep:"",endereco:"",contato:"",telefone:"",email:"",checklistTipo:"generico",atendimento:"",observacoes:"",ativo:true};
@@ -78,7 +79,8 @@ export default function Licenciamento({ data, showToast, obraIdFixo="", currentU
   const setItem=(docId,campos,obra={})=>salvar({itens:{...check.itens,[docId]:{...(check.itens?.[docId]||{}),...campos}}},obra);
   const definirStatus=(docId,status)=>setItem(docId,{status,data:["entregue","aprovado"].includes(status)?today():""});
   const semResponsavel=lic.docs.filter(d=>{const est=check.itens?.[d.id]||{};return est.status!=="na"&&!est.responsavelId;});
-  const aplicarResponsavelLote=()=>{if(!responsavelLote||!semResponsavel.length)return;const itens={...check.itens};semResponsavel.forEach(d=>{itens[d.id]={...(itens[d.id]||{}),responsavelId:responsavelLote};});salvar({itens});setResponsavelLote("");};
+  // A escolha só é limpa depois que a gravação confirma; se falhar, fica para tentar de novo.
+  const aplicarResponsavelLote=async()=>{if(!responsavelLote||!semResponsavel.length||gravandoLote)return;const itens={...check.itens};semResponsavel.forEach(d=>{itens[d.id]={...(itens[d.id]||{}),responsavelId:responsavelLote};});setGravandoLote(true);try{if(await salvar({itens}))setResponsavelLote("");}finally{setGravandoLote(false);}};
 
   const vincularCondominio=async id=>{
     const condo=condominios.find(x=>x.id===id);
@@ -142,8 +144,8 @@ export default function Licenciamento({ data, showToast, obraIdFixo="", currentU
     />
 
     {obraControl}
-    <div role="group" aria-label="Situação dos documentos" style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-box-padding)"}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",marginBottom:"var(--arcd-space-1)"}}><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{prog.concluidos} de {prog.aplicaveis} documentos</p><b style={{fontSize:"var(--arcd-type-card-title)",color:prog.pronto?"var(--arcd-success-text)":"var(--arcd-text-primary)"}}>{pct0(prog.pct)} concluído</b></div><div style={{height:8,background:"var(--arcd-border-default)",borderRadius:"var(--arcd-radius-pill)",overflow:"hidden"}}><div style={{height:"100%",width:`${prog.pct}%`,background:prog.pronto?"var(--arcd-success-text)":"var(--arcd-action-primary)"}}/></div><div style={{display:"flex",gap:"var(--arcd-space-3)",marginTop:"var(--arcd-space-2)",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}><span>Pendentes <b>{prog.pendentes}</b></span><span>Aprovados <b style={{color:"var(--arcd-success-text)"}}>{prog.aprovados}</b></span><span>Anexos <b>{Object.values(check.itens||{}).reduce((s,x)=>s+(x.documentos?.length||0),0)}</b></span></div></div>
-    {semResponsavel.length>1&&(data.usuarios||[]).length>0&&<div role="group" aria-label="Responsável em lote" style={{display:"grid",gridTemplateColumns:isMobile?"minmax(0,1fr)":"auto minmax(0,20rem) auto",justifyContent:"start",alignItems:"center",gap:"var(--arcd-space-2)"}}><span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{contar(semResponsavel.length,"documento sem responsável","documentos sem responsável")}</span><SelectControl aria-label="Responsável dos documentos sem responsável" value={responsavelLote} onChange={e=>setResponsavelLote(e.target.value)}><option value="">Escolha o responsável</option>{(data.usuarios||[]).filter(u=>u.active!==false&&u.ativo!==false).map(u=><option key={u.id} value={u.id}>{u.nome}</option>)}</SelectControl><Btn v="secondary" disabled={!responsavelLote} onClick={aplicarResponsavelLote}>Aplicar a todos</Btn></div>}
+    <div role="group" aria-label="Situação dos documentos" style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-box-padding)"}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",marginBottom:"var(--arcd-space-1)"}}><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{prog.concluidos} de {prog.aplicaveis} documentos</p><b style={{fontSize:"var(--arcd-type-card-title)",color:prog.pronto?"var(--arcd-success-text)":"var(--arcd-text-primary)"}}>{pct0(prog.pct)} concluído</b></div><div style={{height:8,background:"var(--arcd-border-default)",borderRadius:"var(--arcd-radius-pill)",overflow:"hidden"}}><div style={{height:"100%",width:`${prog.pct}%`,background:prog.pronto?"var(--arcd-success-text)":"var(--arcd-action-primary)"}}/></div><div style={{display:"flex",gap:"var(--arcd-space-3)",marginTop:"var(--arcd-space-2)",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}><span>Pendentes <b>{prog.pendentes}</b></span><span>Aprovados <b style={prog.aprovados>0?{color:"var(--arcd-success-text)"}:undefined}>{prog.aprovados}</b></span><span>Anexos <b>{Object.values(check.itens||{}).reduce((s,x)=>s+(x.documentos?.length||0),0)}</b></span></div></div>
+    {semResponsavel.length>1&&(data.usuarios||[]).length>0&&<div role="group" aria-label="Responsável em lote" style={{display:"grid",gridTemplateColumns:isMobile?"minmax(0,1fr)":"auto minmax(0,20rem) auto",justifyContent:"start",alignItems:"center",gap:"var(--arcd-space-2)"}}><span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{contar(semResponsavel.length,"documento sem responsável","documentos sem responsável")}</span><SelectControl aria-label="Responsável dos documentos sem responsável" disabled={gravandoLote} value={responsavelLote} onChange={e=>setResponsavelLote(e.target.value)}><option value="">Escolha o responsável</option>{(data.usuarios||[]).filter(u=>u.active!==false&&u.ativo!==false).map(u=><option key={u.id} value={u.id}>{u.nome}</option>)}</SelectControl><Btn v="secondary" disabled={!responsavelLote||gravandoLote} loading={gravandoLote?"Aplicando…":false} onClick={aplicarResponsavelLote}>Aplicar aos sem responsável</Btn></div>}
     <TaskDisclosure key={obraId} enabled={isMobile} summary="Condomínio e procedimento">
     <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}><Sel label="Condomínio da obra" value={obra.condominioId||""} onChange={vincularCondominio} options={[{v:"",l:"Fora de condomínio / ainda não informado"},...condominios.map(c=>({v:c.id,l:`${c.nome}${c.cidade?` · ${c.cidade}/${c.uf}`:""}`}))]}/></div>
 

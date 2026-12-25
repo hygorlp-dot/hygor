@@ -712,7 +712,7 @@ Confira o nome da obra no cabeçalho.
 4. Use Próximas ações para abrir a área de uma pendência da obra.
 5. Expanda Previsão executiva da obra, Mudanças e aditivos se precisar dos detalhes. Use as abas Detalhes gerais, Dados do cliente, Financeiro e as demais para consultar cada assunto logo abaixo da faixa.
 6. Em Próximos recebimentos, consulte as medições da obra que ainda têm valor a receber do cliente. Use Abrir Medições a faturar para conferir as cobranças. Em Obra → Avanço físico, acompanhe o avanço dos serviços. Ao escolher um grupo do menu, sua primeira tela abre imediatamente.
-7. Em Próximas ações, Completar o cadastro da obra mostra as mesmas pendências da Central de obras e abre a edição. No celular, troque a parte da visão geral em Seção da visão geral.
+7. Em Próximas ações, Completar o cadastro da obra e Revisar situação e prazo da obra mostram as mesmas pendências da Central de obras e abrem a edição. Sem permissão de edição, a ação mostra Peça ao administrador para completar. No celular, troque a parte da visão geral em Seção da visão geral.
 
 ### Como conferir se deu certo
 
@@ -780,7 +780,7 @@ Confirme a obra e o orçamento usado no planejamento.
 7. Em Materiais e compras, escolha a etapa e confira necessidade, insumos e estoque livre. Em Pedidos da etapa, veja previsão e recebimento dos pedidos vinculados à solicitação. Use Abrir pedido para conferir as remessas em Compras. Estoque e pedidos por material abrangem a obra inteira.
 8. Para aprovação e versões preservadas, abra Linha de base aprovada e índice de prazo (SPI). Prepare uma proposta, confira os itens e calendário e solicite aprovação ao administrador ou à diretoria. A Ajuda passa a mostrar o guia específico enquanto essa área estiver aberta. Fotografias legadas de datas não calculam SPI.
 9. Evolução informada acompanha os percentuais do planejamento. O avanço oficial depende de boletins técnicos aprovados, disponíveis em Avanço físico. Abra Escala, calendário e colunas quando precisar ajustar a visualização.
-10. Com o cronograma vazio, use o botão do próprio cronograma para trazer as etapas do orçamento; depois ajuste as datas.
+10. Com o cronograma vazio, use Atualizar cronograma pelo orçamento no próprio cronograma; se o plano já está alinhado ao orçamento, use Adicionar etapa do orçamento. Depois ajuste as datas.
 
 ### Como conferir se deu certo
 
@@ -837,7 +837,7 @@ Confira o projeto, a obra e seu responsável.
 1. Localize ou cadastre o projeto, conforme seu acesso.
 2. Abra o projeto para consultar tarefas, documentos e registros disponíveis.
 3. Atualize a atividade ou o acompanhamento e confira o retorno.
-4. Os filtros e a Visualização da carteira (Quadro por etapa ou Lista) aparecem a partir do primeiro projeto.
+4. Os filtros e a Visualização da carteira (Quadro por etapa ou Lista) aparecem a partir do primeiro projeto. Atividades usa o mesmo Quadro por etapa.
 
 ### Como conferir se deu certo
 
@@ -3538,7 +3538,7 @@ Confirme a obra em Obra dos arquivos e escolha Arquivos e pastas em Área da doc
 2. Use Adicionar arquivos para enviar vários arquivos de uma vez ou Adicionar link ou documento para um só arquivo de até 3 MB, com detalhes, ou um link; confira título e revisão antes de salvar.
 3. Selecione o documento e abra Visualizar para consultar o original no MARCELL ou adicionar uma nova revisão.
 4. Como administrador, entre na pasta e use Permissões desta pasta: herde o acesso ou escolha Sem acesso, Leitura ou Leitura e edição para cada pessoa.
-5. Na obra e pasta corretas, arraste um arquivo do computador para a área Documentos da obra. O formulário abre com arquivo, título e pasta preenchidos; confira Identificação da revisão e use Salvar documento. Arrastar não envia nem salva automaticamente. No celular, use Adicionar documento, escolha Enviar arquivo em Tipo de documento e toque em Selecionar arquivo.
+5. Na obra e pasta corretas, arraste um arquivo do computador para a área Documentos da obra. O formulário abre com arquivo, título e pasta preenchidos; confira Identificação da revisão e use Salvar documento. Arrastar não envia nem salva automaticamente. No celular, use Adicionar link ou documento, escolha Enviar arquivo em Tipo de documento e toque em Selecionar arquivo.
 6. Use Criar pastas padrão para completar a estrutura sem apagar pastas ou documentos existentes. Projetos contém Projetos de Arquitetura e Projetos de Engenharia. A ação reaproveita a pasta Projetos existente e não duplica subpastas; nomes diferentes não são associados automaticamente.
 7. Para vários documentos, abra a pasta e arraste até 20 arquivos juntos. No celular ou pelo teclado, use Adicionar arquivos e Selecionar arquivos. Confira Destino e Arquivos do lote e use Enviar arquivos uma vez. Os nomes dos arquivos viram os títulos, todos com revisão R01. Não é necessário cadastrar cada um.
 8. Para excluir, abra o documento da central e use Excluir documento. Confira o nome, a obra, a pasta e a quantidade de revisões. Cancelar fecha a confirmação sem iniciar a exclusão; Excluir documento confirma todas as revisões. Os arquivos vão para a lixeira do OneDrive, os links externos saem apenas da central e o histórico permanece.
@@ -3626,7 +3626,7 @@ Selecione a obra e confira o tipo de licença, os órgãos e o condomínio envol
 4. Use Anexar documento na exigência correta. Abra Protocolo e emissão para consultar ou preencher seus campos. Quando o modelo exigir, abra Verificação e liberação. No computador, as seções aparecem abertas.
 5. Em Arquivos, escolha Dossiê de licenciamento para cadastrar responsável, validade e aplicabilidade, revisar anexos e consultar a documentação faltante.
 6. Prepare o ZIP final quando estiver completo ou um ZIP parcial INCOMPLETO com a relação de pendências; confira o pacote antes de encaminhar ao órgão.
-7. Escolha a situação de cada documento no seletor ao lado do nome. Para vários documentos sem responsável, escolha a pessoa no seletor do topo e use Aplicar a todos.
+7. Escolha a situação de cada documento no seletor ao lado do nome. Para vários documentos sem responsável, escolha a pessoa no seletor do topo e use Aplicar aos sem responsável.
 
 ### Como conferir se deu certo
 
