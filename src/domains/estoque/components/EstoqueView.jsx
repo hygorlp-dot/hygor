@@ -1,4 +1,7 @@
-import { contar } from "../../../design-system/copy.js";
+import { contar, DICA_DRE } from "../../../design-system/copy.js";
+import { ArrowLeftRight, Plus } from "lucide-react";
+import { EmptyState } from "../../../design-system/patterns/FeedbackState.jsx";
+import { Termo } from "../../../design-system/patterns/Termo.jsx";
 // ===================================================================
 // EstoqueView — tela de Estoque de Materiais, extraída de
 // src/LegacyApp.jsx em 2026-08-26 (Onda 7 do raio-X). Mesmo padrão já
@@ -63,7 +66,7 @@ function ModalMovimento({ form, setForm, onSave, obras, materiais, data }) {
                placeholder="NF 1234, fornecedor..."/>
         </div>
         <div style={{gridColumn:"1/-1",display:"flex",gap:"var(--arcd-space-2)"}}>
-          <Btn v="ghost" onClick={()=>setForm(null)} full>Cancelar</Btn>
+          <Btn v="secondary" onClick={()=>setForm(null)} full>Cancelar</Btn>
           <Btn onClick={()=>onSave(form)} full><Ic n="check"/> Registrar</Btn>
         </div>
       </div>
@@ -149,7 +152,7 @@ function ModalExecutar({ onClose, onRun, composicoes, obras, obraAtual, materiai
           )}
 
           <div style={{display:"flex",gap:"var(--arcd-space-2)"}}>
-            <Btn v="ghost" onClick={onClose} full>Cancelar</Btn>
+            <Btn v="secondary" onClick={onClose} full>Cancelar</Btn>
             <Btn onClick={()=>onRun(compId, obraId, qtd, quando, etapa, tarefaId)} full
                  disabled={temFalta || !Number(qtd) || faltaTarefa}>
               <Ic n="check"/> Baixar do estoque
@@ -190,7 +193,7 @@ function ModalTransferencia({ form, setForm, onSave, obras, materiais, saldos, m
             : `Custo médio ${fmt(custo)}/${material.unidade}${qtd>0?` · ${fmt(qtd*custo)} saem da obra de origem e entram na de destino quando a chegada for confirmada`:""}.`}
         </p>}
         <div className="stock-transfer-actions">
-          <Btn v="ghost" onClick={()=>setForm(null)} full>Cancelar</Btn>
+          <Btn v="secondary" onClick={()=>setForm(null)} full>Cancelar</Btn>
           <Btn onClick={()=>onSave(form)} full><Ic n="check"/> Enviar</Btn>
         </div>
       </div>
@@ -213,7 +216,7 @@ function ModalChegadaTransferencia({ saida, onClose, onConfirm, nomeObra, materi
         </p>
         <Inp label="Data da chegada" type="date" value={quando} onChange={setQuando}/>
         <div className="stock-transfer-actions">
-          <Btn v="ghost" onClick={onClose} full>Cancelar</Btn>
+          <Btn v="secondary" onClick={onClose} full>Cancelar</Btn>
           <Btn onClick={()=>onConfirm(saida, quando)} full><Ic n="check"/> Chegou</Btn>
         </div>
       </div>
@@ -297,30 +300,33 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
   );
 
   //  Saldo da obra selecionada
-  const linhasSaldo = useMemo(() => {
-    const termo = busca.trim().toLowerCase();
-    return materiais
+  // Linhas da obra sem a busca: a faixa de indicadores descreve a obra inteira.
+  const linhasObra = useMemo(() => materiais
       .map(m => ({
         m,
         saldo: saldoDe(saldos, obraAtual, m.id),
         critico: saldoDe(saldos, obraAtual, m.id) < Number(m.estoqueMin || 0),
       }))
-      .filter(l => l.saldo !== 0 || l.critico)   // material nunca usado não polui a lista
+      .filter(l => l.saldo !== 0 || l.critico),   // material nunca usado não polui a lista
+    [materiais, saldos, obraAtual]);
+  const linhasSaldo = useMemo(() => {
+    const termo = busca.trim().toLowerCase();
+    return linhasObra
       .filter(l => !termo ||
         l.m.descricao.toLowerCase().includes(termo) ||
         String(l.m.codigo).toLowerCase().includes(termo))
       .sort((a, b) => (b.critico ? 1 : 0) - (a.critico ? 1 : 0) ||
                       a.m.descricao.localeCompare(b.m.descricao));
-  }, [materiais, saldos, obraAtual, busca]);
+  }, [linhasObra, busca]);
 
   const criticos = useMemo(
-    () => linhasSaldo.filter(l => l.critico).length,
-    [linhasSaldo]
+    () => linhasObra.filter(l => l.critico).length,
+    [linhasObra]
   );
 
   const valorEmObra = useMemo(
-    () => linhasSaldo.reduce((s, l) => s + l.saldo * Number(l.m.precoMedio || 0), 0),
-    [linhasSaldo]
+    () => linhasObra.reduce((s, l) => s + l.saldo * Number(l.m.precoMedio || 0), 0),
+    [linhasObra]
   );
 
   const abc = useMemo(
@@ -551,21 +557,24 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
   };
 
   const nomeObra = (id) => obras.find(o => o.id === id)?.name || "-";
+  // Entrada é o movimento mais comum (e o único que cria saldo fora de Compras): o formulário abre nela.
+  const novaEntrada = () => setMovModal({tipo:"entrada",obraId:obraAtual,materialId:"",qtd:"",valorUnit:"",data:today(),descricao:"",etapa:""});
 
   return (
     <div className="stock-workspace" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-box-gap)"}}>
       <PageHeader className="workspace-header" headingLevel={obraIdFixo?2:1} title="Estoque" description="Controle físico dos materiais por obra, com alerta de reposição abaixo do mínimo."
-        primaryAction={<Btn onClick={()=>setSrvModal(true)}><Ic n="check"/> Executei um serviço</Btn>}
-        secondaryActions={<><Btn v="ghost" onClick={()=>setTransfModal({obraOrigemId:obraAtual,obraDestinoId:"",materialId:"",qtd:"",data:today(),descricao:""})}><Ic n="chevR"/> Transferir para outra obra</Btn><Btn v="ghost" onClick={()=>setMovModal({tipo:"entrada",obraId:obraAtual,materialId:"",qtd:"",valorUnit:"",data:today(),descricao:"",etapa:""})}><Ic n="plus"/> Movimento avulso</Btn></>}/>
+        primaryAction={<Button onClick={novaEntrada}><Plus size={14} aria-hidden="true"/> Registrar movimento</Button>}
+        secondaryActions={<><Button variant="secondary" onClick={()=>setTransfModal({obraOrigemId:obraAtual,obraDestinoId:"",materialId:"",qtd:"",data:today(),descricao:""})}><ArrowLeftRight size={14} aria-hidden="true"/> Transferir para outra obra</Button><Button variant="secondary" onClick={()=>setSrvModal(true)}>Executei um serviço</Button></>}/>
 
 
       {obraIdFixo&&<ScopeNote title="Obra do estoque">{nomeObra(obraIdFixo)}</ScopeNote>}
       <div className="stock-overview">
         {!obraIdFixo && <Sel label="Obra" value={obraAtual} onChange={setObraSel} options={obras.map(o=>({v:o.id,l:o.name}))}/>}
-        <dl className="stock-summary">
-          <div><dt>Itens em estoque</dt><dd>{linhasSaldo.filter(l=>l.saldo>0).length}</dd></div>
-          <div><dt>Abaixo do mínimo</dt><dd style={{color:criticos?C.red:C.green}}>{criticos}</dd></div>
-          <div><dt>Valor na obra</dt><dd>{fmt(valorEmObra)}</dd></div>
+        <dl className="stock-summary mrc-kpi-strip mrc-kpi-strip--summary" aria-label="Resumo do estoque">
+          <div className="mrc-kpi-strip__item"><dt className="mrc-kpi__label">Itens em estoque</dt><dd className="mrc-kpi__value">{linhasObra.filter(l=>l.saldo>0).length}</dd></div>
+          {/* Cor só para desvio: zero fica neutro; acima de zero, vermelho com a palavra "repor". */}
+          <div className="mrc-kpi-strip__item" data-tone={criticos?"danger":undefined}><dt className="mrc-kpi__label">Abaixo do mínimo</dt><dd className="mrc-kpi__value">{criticos}</dd><dd className="mrc-kpi__detail">{criticos?contar(criticos,"item a repor","itens a repor"):"Nada a repor"}</dd></div>
+          <div className="mrc-kpi-strip__item"><dt className="mrc-kpi__label">Valor na obra</dt><dd className="mrc-kpi__value">{fmt(valorEmObra)}</dd></div>
         </dl>
       </div>
 
@@ -585,7 +594,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
             {abaixoMin.length>8&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-muted)",marginTop:"var(--arcd-space-half)"}}>Mais {contar(abaixoMin.length-8,"item","itens")}</p>}
           </div>
           <div style={{marginTop:"var(--arcd-space-2)"}}>
-            <Btn size="sm" v="warning" onClick={gerarReposicao} full>
+            <Btn size="sm" v="secondary" onClick={gerarReposicao} full>
               <Ic n="cart"/> Gerar solicitação de reposição
             </Btn>
           </div>
@@ -605,7 +614,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
                 <small>{nomeObra(t.obraId)} → {nomeObra(t.obraDestinoId)} · enviado em {fmtDate(t.data)} · {fmt(Number(t.qtd||0)*Number(t.valorUnit||0))}</small></div>
               {chega
                 ? <Btn size="sm" onClick={()=>setChegadaModal(t)} ariaLabel={`Confirmar chegada de ${m?.descricao || "material"} vindo de ${nomeObra(t.obraId)}`}><Ic n="check"/> Confirmar chegada</Btn>
-                : <Btn size="sm" v="ghost" onClick={()=>excluirMov(t.id)} ariaLabel={`Cancelar envio de ${m?.descricao || "material"} para ${nomeObra(t.obraDestinoId)}`}>Cancelar envio</Btn>}
+                : <Btn size="sm" v="secondary" onClick={()=>excluirMov(t.id)} ariaLabel={`Cancelar envio de ${m?.descricao || "material"} para ${nomeObra(t.obraDestinoId)}`}>Cancelar envio</Btn>}
             </li>;
           })}</ul>
         </section>
@@ -619,13 +628,12 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
       {/*  SALDO  */}
       {aba === "saldo" && (
         linhasSaldo.length === 0
-          ? <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)",textAlign:"center",padding:"var(--arcd-space-5)"}}>
-              Nenhum material com saldo nesta obra. Registre uma entrada.
-            </p>
+          ? <EmptyState headingLevel={obraIdFixo?3:2} title={busca.trim()?`Nenhum insumo com saldo para “${busca.trim()}”`:"Nenhum material com saldo nesta obra"}
+              description={busca.trim()?"Apague a busca para ver todo o saldo da obra.":"O saldo nasce do recebimento de um pedido em Compras ou de um movimento do tipo Entrada."}
+              action={busca.trim()?<Button variant="secondary" onClick={()=>setBusca("")}>Limpar busca</Button>:<Button variant="secondary" onClick={novaEntrada}>Registrar entrada</Button>}/>
           : linhasSaldo.map(({m, saldo, critico}) => (
             <div key={m.id} className="stock-balance-row" style={{
-              background:"var(--arcd-surface-card)", border:`var(--arcd-border-width) solid ${critico ? C.red : C.border}`,
-              borderLeft:`var(--arcd-border-width) solid ${critico ? C.red : C.green}`,
+              background:"var(--arcd-surface-card)", border:`var(--arcd-border-width) solid ${critico ? "var(--arcd-danger-border)" : "var(--arcd-border-default)"}`,
               borderRadius:"var(--arcd-radius-control)", padding:"var(--arcd-space-2) var(--arcd-space-3)",
             }}>
               <div className="fluid-grid" style={{display:"grid",gridTemplateColumns:"1fr auto",gap:"var(--arcd-space-2)",alignItems:"center"}}>
@@ -638,11 +646,11 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
                 </div>
                 <div style={{textAlign:"right",flexShrink:0}}>
                   <p style={{fontFamily:"var(--arcd-font-sans)",fontSize:"var(--arcd-type-card-title)",fontWeight:600,
-                             color: critico ? C.red : "var(--arcd-text-primary)", whiteSpace:"nowrap"}}>
-                    {saldo.toFixed(2)} <span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{m.unidade}</span>
+                             color: critico ? "var(--arcd-danger-text)" : "var(--arcd-text-primary)", whiteSpace:"nowrap"}}>
+                    {saldo.toLocaleString("pt-BR",{maximumFractionDigits:2})} <span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{m.unidade}</span>
                   </p>
                   {critico && (
-                    <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:C.red,marginTop:1}}>! REPOR</p>
+                    <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:"var(--arcd-danger-text)",marginTop:"var(--arcd-space-half)"}}>Repor</p>
                   )}
                 </div>
               </div>
@@ -653,7 +661,9 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
       {/*  MOVIMENTOS  */}
       {aba === "movs" && (
         movs.length === 0
-          ? <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)",textAlign:"center",padding:"var(--arcd-space-5)"}}>Nenhum movimento.</p>
+          ? <EmptyState headingLevel={obraIdFixo?3:2} title={busca.trim()?`Nenhum movimento para “${busca.trim()}”`:"Nenhum movimento nesta obra"}
+              description={busca.trim()?"Apague a busca para ver todos os movimentos da obra.":"Entradas, consumos, perdas e transferências aparecem aqui, do mais recente para o mais antigo."}
+              action={busca.trim()&&<Button variant="secondary" onClick={()=>setBusca("")}>Limpar busca</Button>}/>
           : movs.map(x => {
             const t = TIPOS_MOV.find(t => t.v === x.tipo) || TIPOS_MOV[0];
             const m = matPorId(x.materialId);
@@ -673,7 +683,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
                     {x.descricao && (
                       <p className="brk" style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-muted)",marginTop:"var(--arcd-space-half)"}}>{x.descricao}</p>
                     )}
-                    {pedido&&<Button size="sm" variant="ghost" onClick={()=>navigate("cmp",{obraId:pedido.obraId},{action:"open-order",record:{pedidoId:pedido.id,origin:"estoque"}})}>
+                    {pedido&&<Button size="sm" variant="quiet" onClick={()=>navigate("cmp",{obraId:pedido.obraId},{action:"open-order",record:{pedidoId:pedido.id,origin:"estoque"}})}>
                       {pedido.numero?`Abrir pedido ${pedido.numero}`:"Abrir pedido de origem"}
                     </Button>}
                   </div>
@@ -694,7 +704,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
 
       {/*  INSUMOS  */}
       {aba === "materiais" && (<>
-        <Btn v="ghost" onClick={()=>setMatModal({id:"",codigo:proximoCodigoArcd(data),descricao:"",unidade:"un",
+        <Btn v="secondary" onClick={()=>setMatModal({id:"",codigo:proximoCodigoArcd(data),descricao:"",unidade:"un",
           categoria:"estrutural",estoqueMin:"",precoMedio:""})} full>
           <Ic n="plus"/> Novo insumo
         </Btn>
@@ -724,7 +734,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
             Por isso estes números vêm de você.
           </p>
         </div>
-        <Btn v="ghost" onClick={()=>setCompModal({id:"",codigo:proximoCodigoArcd(data),nome:"",unidade:"m2",itens:[{materialId:"",coef:""}]})} full>
+        <Btn v="secondary" onClick={()=>setCompModal({id:"",codigo:proximoCodigoArcd(data),nome:"",unidade:"m2",itens:[{materialId:"",coef:""}]})} full>
           <Ic n="plus"/> Nova composição
         </Btn>
         {(data.composicoes||[]).map(c => (
@@ -735,8 +745,8 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
                 <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:1}}>por 1 {c.unidade}</p>
               </div>
               <div style={{display:"flex",gap:"var(--arcd-space-1)",flexShrink:0}}>
-                <Btn size="sm" v="ghost" onClick={()=>setCompModal({...c, itens: c.itens.map(i=>({...i,coef:String(i.coef)}))})}></Btn>
-                <Btn size="sm" v="danger" onClick={()=>excluirComposicao(c.id)}>x</Btn>
+                <Btn size="sm" v="secondary" onClick={()=>setCompModal({...c, itens: c.itens.map(i=>({...i,coef:String(i.coef)}))})}></Btn>
+                <Btn size="sm" v="destructive" onClick={()=>excluirComposicao(c.id)}>x</Btn>
               </div>
             </div>
             <div style={{marginTop:"var(--arcd-space-2)",paddingTop:"var(--arcd-space-2)",borderTop:`var(--arcd-border-width) solid var(--arcd-border-subtle)`}}>
@@ -820,10 +830,10 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
       })()}
 
       <details className="workspace-disclosure stock-accounting-note">
-        <summary>Como o estoque se relaciona com o DRE</summary>
-      <div style={{background:`${C.blue}0A`,border:`var(--arcd-border-width) solid ${C.blue}44`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
+        <summary>Como o estoque entra no resultado da obra (DRE)</summary>
+      <div>
         <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-muted)",lineHeight:1.55}}>
-          <strong style={{color:C.blue}}>Controle físico.</strong> O custo do material já entra no DRE
+          <strong>Controle físico.</strong> O custo do material já entra no <Termo dica={DICA_DRE}>DRE</Termo>
           pela Conciliação, no momento da compra. O estoque não lança nada de novo - se lançasse,
           o mesmo material contaria duas vezes. A única exceção é a transferência entre obras: quando a obra
           de destino confirma a chegada, o valor (quantidade × custo médio) sai da DRE da origem e entra na do destino.

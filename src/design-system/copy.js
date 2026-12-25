@@ -27,3 +27,10 @@ export const contarDecimal = (quantidade, singular, plural) => {
   const n = Number(quantidade) || 0;
   return `${umaCasa.format(n)} ${Math.abs(n) > 0 && Math.abs(n) <= 1 ? singular : plural}`;
 };
+
+// Seletor de obra ligado à Obra em foco: trocar aqui troca a obra das outras telas.
+// Curto de propósito: a descrição fica na linha do rótulo (control-contract.css).
+export const OBRA_EM_FOCO_DESCRICAO = "Muda a Obra em foco";
+
+// Explicação curta da sigla DRE, para Termo/TermoDica na primeira vez que aparece na tela.
+export const DICA_DRE = "Demonstração do Resultado: receitas menos custos e despesas do período.";

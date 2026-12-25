@@ -82,7 +82,6 @@
   .arcd-main[data-workspace] .purchase-queue-table :is(td, th) { padding: var(--arcd-space-3) var(--arcd-space-4); }
   .arcd-main[data-workspace] .purchase-queue-table td { font-size: var(--arcd-type-table); }
   .arcd-main[data-workspace] .purchase-queue-table th { text-transform: none; letter-spacing: normal; }
-  .arcd-main[data-workspace] .purchase-empty { padding: var(--arcd-space-8) var(--arcd-space-4); gap: var(--arcd-space-2); }
 
   .arcd-main[data-workspace] .finance-today { padding: var(--arcd-space-1) 0 0; gap: var(--arcd-space-3); }
   .finance-today__mobile, .finance-today__total { display: none; }

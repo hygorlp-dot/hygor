@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import { EmptyState } from "../../../design-system/patterns/FeedbackState.jsx";
 import { contar } from "../../../design-system/copy.js";
 import { Button } from "../../../design-system/primitives/Button";
 import { Input } from "../../../design-system/primitives/Input";
@@ -82,21 +83,18 @@ export function PurchaseDocumentList({
         {filtered ? `${contar(documents.length, singular, plural)} de ${total}` : contar(total, singular, plural)}
       </p>
       <span className="purchase-clear-actions">
-        {searching && <Button variant="ghost" size="sm" onClick={clearSearch}>Limpar busca</Button>}
+        {searching && <Button variant="quiet" size="sm" onClick={clearSearch}>Limpar busca</Button>}
         {countActions}
       </span>
     </div>}
 
-    {!total ? <div className="purchase-empty purchase-document-empty"><h4>{emptyTitle}</h4>{emptyText && <p>{emptyText}</p>}</div>
-      : !documents.length ? <div className="purchase-empty purchase-document-empty" role="status">
-        <Search size={28} aria-hidden="true"/>
-        <h4>{searching ? `Nada encontrado para “${String(query).trim()}”` : `Nenhum resultado com estes filtros`}</h4>
-        <p>{searching ? "Procure pelo código (com ou sem hífen), pelo título, por um material, fornecedor ou obra." : "Altere ou limpe os filtros para ver os demais documentos."}</p>
-        <span className="purchase-clear-actions">
+    {!total ? <EmptyState headingLevel={3} title={emptyTitle} description={emptyText}/>
+      : !documents.length ? <EmptyState headingLevel={3} title={searching ? `Nada encontrado para “${String(query).trim()}”` : `Nenhum resultado com estes filtros`}
+        description={searching ? "Procure pelo código (com ou sem hífen), pelo título, por um material, fornecedor ou obra." : "Altere ou limpe os filtros para ver os demais documentos."}
+        action={<span className="purchase-clear-actions">
           {searching && <Button variant="secondary" onClick={clearSearch}>Limpar busca</Button>}
-          {filtersActive && onClearFilters && <Button variant="ghost" onClick={onClearFilters}>Limpar filtros</Button>}
-        </span>
-      </div>
+          {filtersActive && onClearFilters && <Button variant="quiet" onClick={onClearFilters}>Limpar filtros</Button>}
+        </span>}/>
         : isMobile ? <ul className="purchase-document-cards" aria-label={label}>
           {visible.map(doc => <li key={doc.id} id={`purchase-record-${doc.id}`} tabIndex={-1}
             data-purchase-highlight={highlightId === doc.id} data-record={recordKey(doc.id)}>

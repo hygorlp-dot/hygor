@@ -24,7 +24,7 @@ try {
  for(const [label,id] of [['Estoque','est'],['Equipamentos','equip'],['Fornecedores','fornecedores'],['Patrimônio da empresa','patrimonio']]){await page.setViewportSize({width:1440,height:1000});await open(label);for(const width of [1440,768,390,320]){await page.setViewportSize({width,height:width>767?1000:844});await capture(`${id}-${width}`);}}
  if(phase!=='before') {
   await open('Estoque');
-  await page.getByRole('button',{name:'Movimento avulso',exact:true}).click();
+  await page.getByRole('button',{name:'Registrar movimento',exact:true}).click();
   await page.getByText('Movimento de estoque',{exact:true}).waitFor();await capture('stock-movement-320');
   await page.getByRole('button',{name:'Cancelar',exact:true}).click();
   await page.getByRole('combobox',{name:'Áreas do estoque'}).selectOption('movs');await capture('stock-movements-320');
@@ -32,7 +32,7 @@ try {
   await page.getByRole('combobox',{name:'Áreas do estoque'}).selectOption('saldo');
   await page.locator('.stock-accounting-note > summary').click();await capture('stock-accounting-320');
   await page.getByLabel('Obra',{exact:true}).selectOption('b');await capture('stock-low-balance-320');
-  await page.getByLabel('Buscar insumo',{exact:true}).fill('inexistente');await page.getByText('Nenhum material com saldo nesta obra. Registre uma entrada.',{exact:true}).waitFor();await capture('stock-empty-320');
+  await page.getByLabel('Buscar insumo',{exact:true}).fill('inexistente');await page.getByRole('heading',{name:'Nenhum insumo com saldo para “inexistente”',exact:true}).waitFor();await capture('stock-empty-320');
   await open('Equipamentos');
   if(await page.getByRole('combobox',{name:'Período de referência',exact:true}).count()!==1)throw new Error('Período de equipamentos duplicado');
   await page.getByRole('textbox',{name:'Pesquisar na frota'}).fill('inexistente');await page.getByText('Nenhum equipamento encontrado',{exact:true}).waitFor();await capture('equipment-empty-320');

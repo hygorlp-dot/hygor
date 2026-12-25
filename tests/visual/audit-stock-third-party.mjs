@@ -15,7 +15,7 @@ const verifyRegression = process.env.MARCELL_UI_VERIFY === '1';
 const themes = process.env.MARCELL_UI_THEME ? [process.env.MARCELL_UI_THEME] : ['marcell','noite'];
 const widths = process.env.MARCELL_UI_WIDTH ? [Number(process.env.MARCELL_UI_WIDTH)] : [390,1440];
 const scenarios = [
-  { id:'D35', tab:'est', title:'Movimento de estoque', trigger:'Movimento avulso' },
+  { id:'D35', tab:'est', title:'Movimento de estoque', trigger:'Registrar movimento' },
   { id:'D36', tab:'est', title:'Executei um serviço', trigger:'Executei um serviço' },
   { id:'D45', tab:'terc', title:'Novo contrato de terceirizado', trigger:'Novo contrato' },
 ].filter(item => !requested.length || requested.includes(item.id));
