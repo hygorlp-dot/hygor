@@ -289,3 +289,22 @@ it('a obra do carimbo filtra a folha sem mudar o valor, e o usuário vinculado f
   expect(filtro().value).toBe('o1');
   expect(workContextObraId()).toBe('o2');
 });
+
+it("diz que a conferência conta os dias até hoje e o selo, a quinzena inteira, sem mudar o líquido",()=>{
+  vi.useFakeTimers();vi.setSystemTime(new Date(2026,10,10,12));
+  const data={config:{},employees:[{id:"e",name:"Diarista do meio do ciclo",obra:"a",active:true,dailyRate:100,pixKey:"pix"}],
+    obras:[{id:"a",name:"Obra A"}],attendance:{e:{"2026-11-09":{status:"P",obraId:"a"}}},advances:[],changeLog:[]};
+  container=document.createElement("div");document.body.append(container);root=createRoot(container);
+  act(()=>root.render(<Folha data={data} showToast={()=>{}} currentUser={{id:"u",role:"admin"}}/>));
+  const checklist=container.querySelector('[aria-label="Conferência da folha"]').textContent;
+  expect(checklist).toContain("2 dias sem registro até hoje");
+  const selo=container.querySelector(".payroll-person__signals").textContent;
+  const naQuinzena=Number(selo.match(/(\d+) dias sem registro na quinzena/)?.[1]);
+  expect(naQuinzena).toBeGreaterThan(2);
+  // Uma diária e o feriado de 20/11 pago pela obra do último dia trabalhado: os rótulos não mudam o valor.
+  expect(container.querySelector(".payroll-summary-strip__net strong").textContent).toMatch(/200,00/);
+  // O desconto por atraso fica no fechamento, onde a escolha é registrada, com o alcance dito.
+  const fechamento=container.querySelector('[aria-label="Fechamento da quinzena"]');
+  expect(fechamento.textContent).toContain("Não descontar atrasos nesta quinzena");
+  expect(fechamento.textContent).toContain("todas as obras");
+});

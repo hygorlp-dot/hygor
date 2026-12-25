@@ -102,8 +102,22 @@ describe("consulta de batidas", () => {
     renderizar();
     expect(container.textContent).toContain("Não foi possível carregar as batidas deste dia");
     expect(container.querySelector(".pe-day-totals")).toBeNull();
-    await clicar(botao("Tentar novamente"));
+    await clicar(botao("Tentar de novo"));
     expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("com todas as consultas em falha mostra um só erro, com uma ação para tentar de novo", async () => {
+    const falha = () => recurso(null, { success: false, lastUpdated: null, error: "Servidor indisponível." });
+    snapshot = dadosDoHook({ dispositivos: falha(), marcacoes: falha(), biometrias: falha(), responsaveis: falha(), estabelecimentos: falha() });
+    renderizar();
+    expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    expect(container.querySelector('[role="alert"]').textContent).toContain("Não foi possível consultar o ponto eletrônico");
+    expect(container.textContent).not.toContain("Consulta falhou");
+    expect(container.textContent).not.toContain("Conexão dos aparelhos indisponível");
+    expect(container.querySelector(".pe-update").hidden).toBe(true);
+    expect(botao("Atualizar")).toBeUndefined();
+    await clicar(botao("Tentar de novo"));
+    expect(snapshot.refresh).toHaveBeenCalledOnce();
   });
 
   it("preserva o snapshot da mesma consulta e informa a atualização que falhou", () => {

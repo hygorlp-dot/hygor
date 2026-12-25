@@ -20,7 +20,7 @@ export function useEquipeObras() {
       // HTTP 200 não garante um snapshot utilizável. Publicar um corpo
       // incompleto aqui faz a view falhar em .find/.length/.map e derruba o app.
       if (!Array.isArray(r.pessoas) || !Array.isArray(r.obras) || !Array.isArray(r.limitacoes)) {
-        throw new Error("A consulta da equipe retornou uma resposta inválida. Tente atualizar novamente.");
+        throw new Error("O servidor devolveu uma consulta incompleta da equipe. Nada foi alterado.");
       }
       if (ativo.current) { setSnapshot(r); setErro(""); }
     } catch (e) { if (ativo.current) setErro(e.message || "Falha de conexão."); }

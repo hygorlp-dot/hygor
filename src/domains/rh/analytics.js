@@ -1,6 +1,7 @@
 import { employeeLifecycleStatus } from "./employee-commands";
 import { employeeComplianceStatus } from "./compliance";
 import { isAdvanceActive } from "./advance-commands";
+import { WORKER_TRAINING_TYPES } from "../seguranca/constants";
 
 const monthOf = dateStr => String(dateStr || "").slice(0, 7);
 
@@ -43,5 +44,8 @@ export const rhOpenAdvancesSummary = (advances = []) => {
 export const rhComplianceSummary = (employees = [], asOf = "") => {
   const active = (employees || []).filter(employee => employeeLifecycleStatus(employee, asOf) === "ativo");
   const withExpired = active.filter(employee => employeeComplianceStatus(employee, asOf).expired.length > 0);
-  return { activeCount: active.length, withExpiredCount: withExpired.length };
+  // Sem nenhuma validade (ASO ou NR) cadastrada, o vencimento não tem como ser conferido.
+  const withoutDates = active.filter(employee => !employee.examExpiresAt
+    && !WORKER_TRAINING_TYPES.some(type => employee.trainings?.[type.key]?.expiresAt));
+  return { activeCount: active.length, withExpiredCount: withExpired.length, withoutDatesCount: withoutDates.length };
 };

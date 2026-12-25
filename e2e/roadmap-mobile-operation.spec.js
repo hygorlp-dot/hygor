@@ -131,13 +131,10 @@ for(const width of [390,1440])test.describe(`${width}px`,()=>{
  ])test(`${tab}: busca alcança registro fora da primeira página sem gravar`,async({page})=>{
   const app=await enter(page,tab);const results=page.getByRole('region',{name:`Resultados de ${label}`,exact:true});await expect(results).toBeVisible();const compactPoint=tab==='ponto'&&width<768;
   if(compactPoint){
-   const bulk=page.locator('summary').filter({hasText:'Ações em lote'});
-   const markAll=page.getByRole('button',{name:'Todos presentes',exact:true});
-   await expect(markAll).toBeHidden();
-   await bulk.click();
-   await expect(markAll).toBeVisible();
-   await expect(page.getByRole('note').filter({hasText:'Alcance do lote'})).toContainText('funcionários da obra e do grupo selecionados');
-   await bulk.click();
+   // Em Todas as obras o lote não aparece: a tela diz que é preciso escolher uma obra.
+   await expect(page.locator('summary').filter({hasText:'Ações em lote'})).toHaveCount(0);
+   await expect(page.getByRole('button',{name:'Todos presentes',exact:true})).toHaveCount(0);
+   await expect(page.locator('main')).toContainText('Para marcar todos de uma vez ou finalizar o ponto, selecione uma obra.');
   }
   const search=tab==='obras'?page.getByRole('textbox',{name:queryName,exact:true}):page.getByPlaceholder(queryName,{exact:true});
   await expect(results).toContainText(compactPoint?'1–6 de':'1–12 de');await results.getByRole('button',{name:'Próxima',exact:true}).click();await expect(results).toContainText(compactPoint?'7–':'13–');await search.fill(query);await expect(results).toContainText('1–1 de 1');await expect((tab==='obras'?page.locator('.works-card'):page.locator('main')).getByText(expected,{exact:false}).first()).toBeVisible();
