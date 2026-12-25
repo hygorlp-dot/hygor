@@ -24,6 +24,7 @@
 .employee-directory__table small{display:block;margin-top:var(--arcd-space-1);font-variant-numeric:tabular-nums}
 .employee-directory__warning{color:var(--arcd-warning-text)}
 .employee-directory__actions{display:flex;align-items:center;justify-content:flex-end;gap:var(--arcd-space-2);flex-wrap:wrap}
+.employee-directory__actions>.record-more>summary{min-block-size:var(--arcd-control-height);min-inline-size:var(--arcd-control-height)}
 .employee-directory__pagination{padding:var(--arcd-space-3) var(--arcd-box-padding);border-top:var(--arcd-border-width) solid var(--arcd-border-default)}
 .employee-directory__pagination>section{display:flex;align-items:center;justify-content:space-between;gap:var(--arcd-space-3);flex-wrap:wrap}
 .employee-directory-detail,.employee-directory-detail__section{display:grid;gap:var(--arcd-space-3)}
@@ -56,6 +57,7 @@
  .employee-directory__identity :is(.mrc-record-action,p){white-space:normal;overflow-wrap:anywhere}
  .employee-directory__actions{justify-content:stretch}
  .employee-directory__actions>*{flex:1}
+ .employee-directory__actions>.record-more{flex:0 0 auto}
  .employee-directory__heading{align-items:flex-start}
 }
 @media(max-width:479px){

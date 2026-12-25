@@ -29,7 +29,8 @@
 .equipe-obras__fora details { padding: var(--arcd-space-4) 0; border-bottom: var(--arcd-border-width) solid var(--arcd-border-default); }
 .equipe-obras summary { cursor: pointer; min-height: 44px; padding: var(--arcd-space-3) 0; font-weight: var(--arcd-font-weight-semibold); }
 .equipe-obras__limites { font-size: var(--arcd-type-caption); color: var(--arcd-text-secondary); }
-.equipe-obras__erro { background: var(--arcd-danger-surface); color: var(--arcd-danger-text); padding: var(--arcd-space-3); }
+.equipe-obras__erro { display: flex; flex-wrap: wrap; align-items: center; gap: var(--arcd-space-2); background: var(--arcd-danger-surface); color: var(--arcd-danger-text); padding: var(--arcd-space-3); border-radius: var(--arcd-box-radius); }
+.equipe-obras__erro > span { flex: 1 1 24ch; }
 .equipe-obras__detalhe { display: grid; gap: var(--arcd-space-3); }
 .equipe-obras__detalhe li { padding: var(--arcd-space-2) 0; }
 .equipe-obras__acoes { display: flex; flex-wrap: wrap; gap: var(--arcd-space-3); }

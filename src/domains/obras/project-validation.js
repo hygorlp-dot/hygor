@@ -49,3 +49,25 @@ export const projectAlertAction=alert=>{
   if(text.includes("contrato"))return {label:"Revisar contrato",field:"contractValue"};
   return {label:"Revisar cadastro",field:"name"};
 };
+
+// Pendências de cadastro de uma obra. Fonte única para a carteira e o detalhe,
+// para que as duas telas mostrem a mesma contagem.
+/** @param {Record<string,any>} project @param {number|null} [daysToDeadline] @returns {string[]} */
+export const projectRegistrationAlerts=(project={},daysToDeadline=null)=>{
+  const alerts=[];
+  if(project.status!=="done"&&!project.engineerId&&!project.engineer)alerts.push("Sem engenheiro responsável");
+  if(project.status!=="done"&&!project.clienteId&&!project.cliente)alerts.push("Cliente não vinculado");
+  if(project.status!=="done"&&!project.address)alerts.push("Endereço incompleto");
+  if(project.status==="paused")alerts.push("Obra pausada");
+  if(project.status!=="done"&&daysToDeadline!==null&&daysToDeadline<0)alerts.push(`Prazo vencido há ${Math.abs(daysToDeadline)} dias`);
+  return alerts;
+};
+
+/** @param {Record<string,any>} project @param {string} todayIso @returns {number|null} */
+export const projectDaysToDeadline=(project={},todayIso="")=>{
+  if(!project.contractEnd||!todayIso)return null;
+  const end=new Date(`${project.contractEnd}T12:00:00`);
+  const now=new Date(`${todayIso}T12:00:00`);
+  if(Number.isNaN(end.getTime())||Number.isNaN(now.getTime()))return null;
+  return Math.ceil((end.getTime()-now.getTime())/86400000);
+};

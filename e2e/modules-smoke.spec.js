@@ -421,8 +421,14 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         const contractCard=page.locator(".terceiros-registry-contract").filter({hasText:"Elétrica Modelo"});
         const contractSummary=contractCard.locator(".terceiros-registry-contract__summary");
         if((await contractSummary.getAttribute("aria-expanded"))!=="true") await contractSummary.click();
+        // Inativar e Cancelar contrato ficam no menu ⋯ do contrato, longe das ações comuns.
+        const maisContrato=contractCard.getByLabel(/^Mais ações do contrato/);
         const excluirContrato=contractCard.getByRole("button",{name:"Cancelar contrato"});
+        await expect(excluirContrato).toBeHidden();
+        await maisContrato.click();
         await expect(excluirContrato).toBeVisible();
+        await expect(contractCard.getByRole("button",{name:"Inativar"})).toBeVisible();
+        await maisContrato.click();
         await expect(page.getByLabel("Especialidade")).toBeVisible();
         await expect(page.getByRole("button",{name:/Alessandro Ângelo da Silva/})).toBeVisible();
         await page.getByRole("button",{name:"Novo contrato"}).click();
@@ -439,6 +445,7 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         await page.getByRole('combobox',{name:'Contrato',exact:true}).selectOption("third-party-2");
         await expect(page.getByText("Medição 1 · 20/07/2026")).toBeVisible();
         await tabsTerceiros.getByRole("button",{name:/^Cadastro/}).click();
+        await maisContrato.click();
         await excluirContrato.click();
         await page.getByLabel("Motivo do cancelamento *").fill("Encerramento antecipado - smoke test");
         await page.getByRole("dialog",{name:"Cancelar contrato e preservar histórico"}).getByRole("button",{name:"Cancelar contrato"}).click();

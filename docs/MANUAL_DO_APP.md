@@ -149,7 +149,7 @@ Conteúdo gerado de `src/features/help/help-content.js`, a mesma fonte da ajuda 
 - [Retomar trabalho salvo](#guia-fin_recuperacao)
 - [Retomar trabalho salvo](#guia-cmp_recuperacao)
 - [Recuperar salvamento](#guia-home_recuperacao)
-- [Planejamento · Linha de base aprovada e SPI](#guia-plan_baseline)
+- [Planejamento · Linha de base aprovada e índice de prazo (SPI)](#guia-plan_baseline)
 - [Previsões · Indicadores contábeis](#guia-fin_previsoes_accounting)
 - [Previsões · Bases contábeis e conferência](#guia-fin_previsoes_accounting_base)
 - [Relatórios · Identidade do documento](#guia-report_identity)
@@ -242,7 +242,7 @@ Use perfil administrador ou financeiro. Confira orçamento de controle, início 
 8. Abra Conferir atividades, marcos e semanas. Em Memória do prazo por atividade, confira identificação, datas vigentes, avanço, diário e data da medição. Corrija as datas no Planejamento e faça o levantamento no Diário de obra; conclua o relatório com revisão técnica para que a medição seja reaproveitada. Consultar os indicadores não grava nem conclui o diário.
 9. Confira Marcos do planejamento e Confiabilidade semanal do planejamento. Uma data de marco passada exige confirmação da entrega na origem. O percentual de planos concluídos (PPC) usa compromissos elegíveis no prazo, apenas de semanas inteiras encerradas e verificadas; bloqueados e fechamentos pendentes ficam separados.
 10. No cabeçalho Relatório executivo por obra, abra Exportar relatório. Escolha Exportar relatório executivo CSV para baixar as 25 seções do relatório, incluindo SPI, SPI itens, Prazos, Atividades prazo, Marcos prazo, Inadimplência, Compromissos, Variação custo, Funções, Terceirizados, Evolução pessoal e Comparação pessoal, ou Preparar apresentação / PDF para abrir o documento. No documento, use Imprimir / salvar PDF para escolher a impressão ou o PDF no navegador. O painel de opções fecha após a escolha. Exportar relatório fica disponível em qualquer seção quando o recorte é válido; não é preciso voltar ao Resumo do CEO para exportar. Ambos incluem todas as obras do recorte e as pendências com providências, independentemente da seção aberta; Obra do detalhamento executivo altera somente o detalhe na tela.
-11. Em SPI da obra, confira a versão aprovada, o valor planejado (PV), o valor agregado (EV), SPI e SV. Abra Conferir memória do SPI para conferir item, peso orçamentário, diário e data de medição. Para preparar, aprovar ou consultar outra versão, use Linha de base aprovada e SPI no Planejamento. O relatório usa a última aprovação até a referência; a fotografia legada não calcula SPI.
+11. Em SPI da obra, confira a versão aprovada, o valor planejado (PV), o valor agregado (EV), SPI e SV. Abra Conferir memória do SPI para conferir item, peso orçamentário, diário e data de medição. Para preparar, aprovar ou consultar outra versão, use Linha de base aprovada e índice de prazo (SPI) no Planejamento. O relatório usa a última aprovação até a referência; a fotografia legada não calcula SPI.
 
 ### Como conferir se deu certo
 
@@ -274,7 +274,7 @@ Use perfil administrador ou financeiro. Confira orçamento de controle, diários
 8. Abra Conferir atividades, marcos e semanas. Em Memória do prazo por atividade, confira identificação, datas vigentes, avanço, diário e data da medição. Corrija as datas no Planejamento e faça o levantamento no Diário de obra; conclua o relatório com revisão técnica para que a medição seja reaproveitada. Consultar os indicadores não grava nem conclui o diário.
 9. Confira Marcos do planejamento e Confiabilidade semanal do planejamento. Uma data de marco passada exige confirmação da entrega na origem. O percentual de planos concluídos (PPC) usa compromissos elegíveis no prazo, apenas de semanas inteiras encerradas e verificadas; bloqueados e fechamentos pendentes ficam separados.
 10. Use Exportar indicadores da obra para guardar o CSV com período, fontes, fórmulas e pendências. Corrija os registros nas áreas de origem quando necessário.
-11. Em SPI da obra, confira a versão aprovada, o valor planejado (PV), o valor agregado (EV), SPI e SV. Abra Conferir memória do SPI para conferir item, peso orçamentário, diário e data de medição. Para preparar, aprovar ou consultar outra versão, use Linha de base aprovada e SPI no Planejamento. O relatório usa a última aprovação até a referência; a fotografia legada não calcula SPI.
+11. Em SPI da obra, confira a versão aprovada, o valor planejado (PV), o valor agregado (EV), SPI e SV. Abra Conferir memória do SPI para conferir item, peso orçamentário, diário e data de medição. Para preparar, aprovar ou consultar outra versão, use Linha de base aprovada e índice de prazo (SPI) no Planejamento. O relatório usa a última aprovação até a referência; a fotografia legada não calcula SPI.
 
 ### Como conferir se deu certo
 
@@ -711,7 +711,8 @@ Confira o nome da obra no cabeçalho.
 3. Em Avanço por etapa, veja as etapas vinculadas ao planejamento. Use Abrir planejamento para conferir vínculos e atrasos.
 4. Use Próximas ações para abrir a área de uma pendência da obra.
 5. Expanda Previsão executiva da obra, Mudanças e aditivos se precisar dos detalhes. Use as abas Detalhes gerais, Dados do cliente, Financeiro e as demais para consultar cada assunto logo abaixo da faixa.
-6. Em Próximos recebimentos, consulte as medições da obra que ainda têm valor a receber do cliente. Use Abrir Medições a faturar para conferir as cobranças. Em Obra → Medição física, acompanhe o avanço dos serviços. Ao escolher um grupo do menu, sua primeira tela abre imediatamente.
+6. Em Próximos recebimentos, consulte as medições da obra que ainda têm valor a receber do cliente. Use Abrir Medições a faturar para conferir as cobranças. Em Obra → Avanço físico, acompanhe o avanço dos serviços. Ao escolher um grupo do menu, sua primeira tela abre imediatamente.
+7. Em Próximas ações, Completar o cadastro da obra e Revisar situação e prazo da obra mostram as mesmas pendências da Central de obras e abrem a edição. Sem permissão de edição, a ação mostra Peça ao administrador para completar. No celular, troque a parte da visão geral em Seção da visão geral.
 
 ### Como conferir se deu certo
 
@@ -777,8 +778,9 @@ Confirme a obra e o orçamento usado no planejamento.
 5. Defina datas e duração no cronograma.
 6. Compare Evolução informada e Valor do avanço informado com Medição aprovada. Consulte o boletim em Avanço físico e confira os vínculos por item, mesmo com 100% por valor. Em Resultado no DRE, consulte o custo do mês, se tiver acesso.
 7. Em Materiais e compras, escolha a etapa e confira necessidade, insumos e estoque livre. Em Pedidos da etapa, veja previsão e recebimento dos pedidos vinculados à solicitação. Use Abrir pedido para conferir as remessas em Compras. Estoque e pedidos por material abrangem a obra inteira.
-8. Para aprovação e versões preservadas, abra Linha de base aprovada e SPI. Prepare uma proposta, confira os itens e calendário e solicite aprovação ao administrador ou à diretoria. A Ajuda passa a mostrar o guia específico enquanto essa área estiver aberta. Fotografias legadas de datas não calculam SPI.
-9. Evolução informada acompanha os percentuais do planejamento. O avanço oficial depende de boletins técnicos aprovados, disponíveis em Medição física. Abra Escala, calendário e colunas quando precisar ajustar a visualização.
+8. Para aprovação e versões preservadas, abra Linha de base aprovada e índice de prazo (SPI). Prepare uma proposta, confira os itens e calendário e solicite aprovação ao administrador ou à diretoria. A Ajuda passa a mostrar o guia específico enquanto essa área estiver aberta. Fotografias legadas de datas não calculam SPI.
+9. Evolução informada acompanha os percentuais do planejamento. O avanço oficial depende de boletins técnicos aprovados, disponíveis em Avanço físico. Abra Escala, calendário e colunas quando precisar ajustar a visualização.
+10. Com o cronograma vazio, use Atualizar cronograma pelo orçamento no próprio cronograma; se o plano já está alinhado ao orçamento, use Adicionar etapa do orçamento. Depois ajuste as datas.
 
 ### Como conferir se deu certo
 
@@ -810,6 +812,7 @@ Confira a obra, o orçamento com insumos vinculados e o cronograma. A aprovaçã
 3. Escolha o Perfil de fornecimento e use Gerar planos dos itens A depois da aprovação.
 4. Consulte Insumos A, Gantt de suprimentos e Detalhe para conferir necessidade, prazo sugerido e compromisso.
 5. Em Configuração, confira os limites das classes A e B e os perfis de prazo de fornecimento.
+6. Se os itens do orçamento não têm composição com materiais, Gerar proposta ABC fica bloqueado e o aviso diz o que detalhar no Orçamento.
 
 ### Como conferir se deu certo
 
@@ -834,6 +837,7 @@ Confira o projeto, a obra e seu responsável.
 1. Localize ou cadastre o projeto, conforme seu acesso.
 2. Abra o projeto para consultar tarefas, documentos e registros disponíveis.
 3. Atualize a atividade ou o acompanhamento e confira o retorno.
+4. Os filtros e a Visualização da carteira (Quadro por etapa ou Lista) aparecem a partir do primeiro projeto. Atividades usa o mesmo Quadro por etapa.
 
 ### Como conferir se deu certo
 
@@ -869,6 +873,7 @@ O engenheiro deve conferir a obra, a data, o planejamento, o orçamento de contr
 12. Após concluir, use Consultar no histórico para conferir Produção do dia, Unidade registrada, Item do orçamento, Progresso acumulado e horas de cada pessoa. PDF abre a impressão com os mesmos dados. Horas de atividade única identificam o ponto consultado e a data; divisões explícitas aparecem como apropriação registrada. Registros antigos mostram Não informado quando não possuem o dado.
 13. Em Previsões gerenciais, os dados confirmados alimentam automaticamente saldo a executar, produtividade e dimensionamento.
 14. Em Novo serviço, confira Orçamento de controle da obra antes de escolher o item e informar a produção. Se a base estiver ausente, confira a versão aprovada em Obras → Orçamento.
+15. Se só a obra escolhida não tem diário, use Ver diários de todas as obras.
 
 ### Como conferir se deu certo
 
@@ -923,6 +928,7 @@ Confira a obra, o período e os serviços do orçamento. Se aparecer Nenhuma obr
 4. Revise os totais e salve a medição na competência correta.
 5. Use Buscar serviço da medição para localizar um serviço sem alterar os demais. Evolução por valor pondera o valor dos serviços; sem valores vinculados, mostra Sem base de valor. No Planejamento, a média pondera a duração. O avanço oficial depende dos boletins técnicos aprovados; informar percentuais não substitui essa aprovação.
 6. Na lista, confira o intervalo de resultados. Anterior e Próxima mostram até 12 registros por página; a busca considera toda a lista disponível, não só a página atual. Alterar o recorte volta à primeira página. Totais e relatórios continuam usando o conjunto completo.
+7. Sem serviços no Planejamento, Confirmar medição fica bloqueado com o motivo ao lado; use Abrir Planejamento ou Medir terceirizados.
 
 ### Como conferir se deu certo
 
@@ -1379,10 +1385,11 @@ Escolha Pessoal de obra, Administrativo ou Todos; depois confira a obra e o per�
 
 1. Confira a data. O nome abre a ficha conforme seu acesso.
 2. Marque Presente, Meio dia ou Falta. Mais opções reúne outras situações, jornada e observações. Para atestado, abra Mais opções e escolha Atestado. Confira funcionário e data, use Selecionar imagem do atestado e depois Confirmar e anexar. Se a imagem ainda não estiver disponível, use Registrar AT e anexar depois. Para completar um atestado já marcado, abra Anexar atestado.
-3. Transferir e Desligar ficam no cartão quando permitidos. Confira e confirme; Cancelar não grava.
-4. Em dia já finalizado, use Solicitar permissão, escreva o motivo e use Enviar solicitação. O pedido sempre fica registrado e o administrador o vê em Ajustes, Liberações do ponto. Quando o e-mail aprovador está disponível para o seu perfil, a tela mostra o endereço e também prepara um e-mail; sem ele, aparece Sem envio de e-mail e só o registro é feito.
-5. Na lista, confira o intervalo de resultados. Anterior e Próxima mostram até 12 registros por página; a busca considera toda a lista disponível, não só a página atual. Alterar o recorte volta à primeira página. Totais e relatórios continuam usando o conjunto completo.
-6. No celular, abra Obras com ponto pendente para escolher uma obra que precisa de conferência. Pesquisar no ponto consulta todo o recorte em páginas de até seis pessoas. Abra Ações em lote para ler o alcance e usar Todos presentes ou Todos com falta.
+3. Com uma obra selecionada, Todos presentes marca a equipe toda; Todos com falta fica no menu ⋯ do lote e pede confirmação. Use Confirmar equipe sem alterações só quando não houver lançamentos no dia.
+4. Transferir fica no cartão; Desligar fica no menu ⋯ ao lado, quando permitido. Confira e confirme; Cancelar não grava.
+5. Em dia já finalizado, use Solicitar permissão, escreva o motivo e use Enviar solicitação. O pedido sempre fica registrado e o administrador o vê em Ajustes, Liberações do ponto. Quando o e-mail aprovador está disponível para o seu perfil, a tela mostra o endereço e também prepara um e-mail; sem ele, aparece Sem envio de e-mail e só o registro é feito.
+6. Na lista, confira o intervalo de resultados. Anterior e Próxima mostram até 12 registros por página; a busca considera toda a lista disponível, não só a página atual. Alterar o recorte volta à primeira página. Totais e relatórios continuam usando o conjunto completo.
+7. No celular, abra Obras com ponto pendente para escolher uma obra que precisa de conferência. Pesquisar no ponto consulta todo o recorte em páginas de até seis pessoas. Abra Ações em lote para ler o alcance e usar Todos presentes ou Todos com falta.
 
 ### Como conferir se deu certo
 
@@ -1407,7 +1414,7 @@ Escolha Pessoal de obra, Administrativo ou Todos; depois selecione o período e 
 1. Ao chegar de Revisar ponto na Folha, confira a obra, o mês, o ciclo e o grupo preenchidos. Use Voltar a Folha para retomar a conferência. Se a célula estiver Sem registro, confira o dia antes de marcar uma falta.
 2. Localize as situações que precisam de conferência. Se nenhum funcionário aparecer, confira o grupo, período, obra e busca.
 3. Abra os registros e compare horários, origem e informações disponíveis.
-4. Para alterar a situação, selecione a célula do dia. Use Trocar obra ou selecione o nome da obra exibida para mudar a obra daquele registro. Pelo teclado, use Tab para chegar ao controle e Enter para abri-lo.
+4. Para alterar a situação, selecione a célula do dia. Use Trocar obra ou selecione o nome da obra exibida para mudar a obra daquele registro. Pelo teclado, use Tab para chegar ao controle e Enter para abri-lo. A grade vai de segunda a sexta; o ponto (·) indica dia sem registro.
 5. Ao chegar em Atestado na célula do dia, confira funcionário e data. Selecione uma imagem JPEG ou PNG de até 3 MB e use Confirmar e anexar. Se estiver sem a imagem, use Registrar AT e anexar depois. Use Marcar folga apenas se o dia foi de folga. Nos dias já lançados como atestado, use Anexar atestado. O arquivo fica no prontuário do funcionário, acessível a RH e administradores.
 6. Trate as pendências pelas ações autorizadas e confira o resultado.
 7. Para corrigir um atestado já registrado, toque em AT, escolha a Nova situação e use Salvar correção. Escolha Sem marcação para limpar o dia. Se o dia estiver bloqueado, obtenha liberação no Ponto por obra. O anexo já enviado fica no prontuário.
@@ -1434,7 +1441,7 @@ Confira a obra, o aparelho e a conexão Microsoft.
 
 1. Leia Escopo do ponto. A consulta usa a Obra selecionada nesta tela, independentemente de Obra em foco. Trocar a consulta não transfere funcionários nem altera batidas.
 2. Consulte os aparelhos e a sincronização.
-3. Confira batidas e fotos.
+3. Confira batidas e fotos. Se nenhuma consulta responder, a tela mostra um só aviso: use Tentar de novo. Consulta falhou ao lado de um cadastro indica que só aquela consulta não respondeu.
 4. Trate as pendências permitidas ao seu perfil.
 
 ### Como conferir se deu certo
@@ -1458,10 +1465,10 @@ Confira a empresa e a obra em foco. Para remuneração, pagamentos e gestão de 
 ### Como fazer
 
 1. Use Pesquisar na equipe. No celular, abra Filtros para combinar Situação da equipe, Filtrar por lotação, Regime da equipe e Pendências da equipe. O resumo continua visível ao recolher os seletores; o contador de Filtros indica escolhas diferentes do padrão. Recolher não apaga escolhas. No computador, os seletores permanecem na barra de comandos.
-2. No recorte, Ativos, A conferir e Sem lotação resumem a busca, a lotação e o regime. A lista aplica também a situação e as pendências escolhidas; por isso pode conter menos funcionários que o resumo.
+2. Todas as situações, Ativos, A conferir e Sem lotação resumem a busca, a lotação e o regime. A lista aplica também a situação e as pendências escolhidas; por isso pode conter menos funcionários que o resumo.
 3. Confira função, regime e unidade da remuneração, lotação, admissão, pendências e situação. Não informada indica ausência de valor válido; não significa remuneração zero. CLT mensal e Contrato MEI mostram o valor mensal cadastrado.
 4. O nome abre a ficha para RH e administradores; outros perfis abrem o PDF. Consultar abre um painel lateral no computador e uma ficha de tela inteira no celular. Voltar à equipe conserva busca, filtros, página e posição.
-5. Use Desligar na linha, sem abrir a consulta. Informe Último dia trabalhado e Tipo de desligamento e use Confirmar desligamento. Cancelar não grava. Rever saída altera agendamentos; Ver saída consulta uma saída registrada.
+5. Desligar fica no menu ⋯ da linha, sem abrir a consulta. Informe Último dia trabalhado e Tipo de desligamento e use Confirmar desligamento. Cancelar não grava. Rever saída altera agendamentos; Ver saída consulta uma saída registrada.
 6. Se o ERP já protegeu uma alteração pendente que afeta somente Equipamentos, confirme o desligamento na mesma sessão. A pendência pode ser consultada em Resolver salvamento. Se a pendência também afetar o cadastro ou o ponto, resolva-a antes de confirmar.
 7. Na lista, confira o intervalo de resultados. Anterior e Próxima mostram até 12 registros por página; a busca considera toda a lista disponível, não só a página atual. Alterar o recorte volta à primeira página. Totais e relatórios continuam usando o conjunto completo.
 
@@ -1471,7 +1478,7 @@ A lista mantém os acessos diretos e a consulta apresenta informações compleme
 
 ### O que merece atenção
 
-O último dia trabalhado é inclusivo. Ponto e pagamentos são preservados. Validades não informadas não confirma documentação regular. O grupo Administrativo não substitui a lotação real na obra. Quem tem acesso restrito a uma obra cadastra e edita somente funcionários dela; para transferir alguém para outra obra ou deixar sem lotação, peça a um RH ou administrador com acesso a todas as obras.
+O último dia trabalhado é inclusivo. Ponto e pagamentos são preservados. ASO e NR sem validade informada não confirma documentação regular. O grupo Administrativo não substitui a lotação real na obra. Quem tem acesso restrito a uma obra cadastra e edita somente funcionários dela; para transferir alguém para outra obra ou deixar sem lotação, peça a um RH ou administrador com acesso a todas as obras.
 
 <a id="guia-equipe_ficha"></a>
 
@@ -1490,7 +1497,7 @@ Abra Consultar na linha correta. Valores e ações de gestão exigem acesso de R
 3. Entram liquidações de títulos e pagamentos de folha com vínculo explícito confirmado, inclusive associações parciais do caixa. Rateios por obra e espelhos não multiplicam o recebido. Sugestões por nome ou chave Pix e registros sem confirmação não entram.
 4. Pagamentos com devolução vinculada ficam fora do total até conferência na Conciliação, mesmo quando a devolução for parcial. Confira avisos de registros fora do total com o Financeiro. Ausência de pagamento conciliado identificado não confirma que o funcionário não recebeu.
 5. Confira Documentação e cadastro e as validades registradas. Adiantamentos cadastrados mostram valores originais dos registros; descontos e quitações são conferidos na folha.
-6. Editar cadastro abre a edição extensa; Ficha em PDF abre o documento. Desligar e Rever saída permanecem acessíveis. Outras ações do cadastro contém Arquivar cadastro e, quando disponível, Desvincular da obra.
+6. Editar cadastro abre a edição extensa; Ficha em PDF abre o documento. Rever saída e Reativar ficam à vista. Outras ações do cadastro (⋯) contém Desligar, Arquivar cadastro e, quando disponível, Desvincular da obra.
 7. Na Conciliação, use Voltar a Equipes para retornar à consulta do funcionário, com o mês expandido, a posição de leitura e os filtros preservados. Use Voltar à equipe ou Escape para fechar a consulta e continuar na lista.
 
 ### Como conferir se deu certo
@@ -1513,7 +1520,7 @@ Confira obra, data e sincronização.
 
 ### Como fazer
 
-1. Consulte a distribuição por obra.
+1. Consulte a distribuição por obra. Se a consulta falhar antes de carregar, a tela mostra só o aviso e Tentar de novo; com uma consulta anterior, o aviso diz o horário mostrado.
 2. Confira lotação e batidas.
 3. Encaminhe as divergências ao responsável.
 4. A visão inicial oculta obras sem funcionários no recorte consultado. Abra Obras vazias neste filtro e use Mostrar obras vazias para incluí-las. Os funcionários sem registro continuam na consulta de ausências; ausência de batida não confirma falta.
@@ -1545,7 +1552,7 @@ Confira a obra, o prestador e o contrato.
 1. Confira Resumo e filas. Na central, os totais e as filas incluem todas as obras disponíveis no seu acesso. Obra do cadastro filtra o Quadro e o Cadastro. Em Obras, o resumo e as filas acompanham a obra aberta.
 2. Localize ou cadastre o contrato conforme sua permissão.
 3. Confira escopo, valores, itens e documentos.
-4. Acompanhe medições e saldos no contrato correto. Vincular e conferir exige nota fiscal e medição da mesma obra, inclusive nos rateios.
+4. Acompanhe medições e saldos no contrato correto. Custo semanal mostra Não se aplica quando nenhum contrato é pago por semana. Vincular e conferir exige nota fiscal e medição da mesma obra, inclusive nos rateios.
 5. No celular, a consulta começa pela lista de contratos. Use os filtros de contratos também no Kanban. Abra Aprovações pendentes para revisar a fila. Saldo das etapas usa os valores das etapas cadastradas; se houver divergência com o contrato, confira a origem antes de corrigir o cadastro.
 6. Os perfis Administração, Engenharia, RH, Financeiro e Suprimentos podem lançar contratos. Use Novo contrato, escolha a obra, preencha o prestador, o tipo de contrato e os valores e salve. Para o mesmo prestador em outra obra, use Outra obra no cartão do contrato. Suprimentos não lança medições nem pagamentos: as medições ficam com a Engenharia, e a aprovação e o pagamento, com o Financeiro.
 7. Os percentuais mostram até duas casas decimais, com vírgula, para facilitar a leitura. Ao entrar no campo, a precisão completa é apresentada. Sair sem editar não arredonda o valor usado no cálculo. Digite com ponto ou vírgula, ou ajuste a barra deslizante. O valor anterior e a diferença continuam baseados na medição original.
@@ -1624,15 +1631,16 @@ Escolha Pessoal de obra, Administrativo ou Todos e selecione a competência, ist
 2. Em Projeção da quinzena, confira as diárias em Memória de cálculo. Sem equipe no corte, dias em branco ficam pendentes com reserva zero. Para datas futuras, vale a equipe do dia. Pontos confirmados e salários fixos mantêm seu valor.
 3. Abra o cartão do funcionário. Em Composição do valor bruto, confira dias e valores de trabalho, atestados e feriados pagos. A data abaixo de Atestados é a do dia lançado no ponto.
 4. No celular, abra Competência e escopo para trocar o período ou a obra. Use Buscar funcionário na folha e Próxima para localizar pessoas sem alterar os totais.
-5. Se o RH decidir dispensar os descontos de entrada, marque Não descontar atrasos nesta quinzena. A prévia recalcula a folha dos diaristas de todas as obras, mesmo se houver filtro. A opção já vem desmarcada.
-6. Use Gerar PDF para consultar a seção Composição do valor bruto ou Exportar Excel para abrir a aba Composição do bruto. Os dois mostram as datas dos atestados e os valores no recorte escolhido.
-7. Confira o líquido em Composição do pagamento. Selecione Todos e Todas as obras, abra Fechamento da quinzena, use Fechar quinzena e revise os valores em Confirmar fechamento.
-8. Depois que um funcionário fica sem obra em Equipes, os dias sem ponto aparecem em Todas as obras. Confira essas pendências nesse recorte antes do fechamento.
-9. Em Fechamento da quinzena, abra Ver atestados pendentes para conferir os nomes e as datas. Anexe as imagens no ponto e use Conferir anexos novamente. O ERP libera o fechamento quando todos os atestados tiverem imagem e as demais pendências forem resolvidas.
-10. Use Revisar ponto para abrir Gestão do ponto com a mesma obra, o mesmo mês, ciclo e grupo. Use Voltar a Folha para voltar com a consulta preservada.
-11. No celular, Buscar funcionário na folha consulta todo o recorte em páginas de até seis pessoas. Abra Indicadores da área para consultar os totais e Pendências para conferir para ver a lista de alertas da quinzena, quando houver.
-12. Em Confirmar fechamento, confira o valor líquido de cada pessoa e os valores distribuídos por obra. A soma por obra precisa coincidir com o líquido até o centavo. Se houver aviso de valores divergentes ou título duplicado, atualize a tela e confira a folha antes de tentar novamente.
-13. Em Holerites CLT, revise, confirme e use Salvar demonstrativo. Em Título a pagar, use Gerar título a pagar para colocar o líquido na carteira. Confira o saldo no mesmo holerite. Para corrigir um título, desfaça a conciliação quando houver baixa, use Cancelar título CLT e informe o motivo antes de revisar e gerar novamente.
+5. Com bloqueio no fechamento, Revisar ponto é a ação principal. Em Pendências para conferir, dias sem registro até hoje conta só dias já passados; o selo do funcionário, dias sem registro na quinzena, inclui os dias que ainda não chegaram.
+6. Em Fechamento da quinzena, Desconto por atraso: se o RH decidir dispensar os descontos de entrada, marque Não descontar atrasos nesta quinzena. A prévia recalcula a folha dos diaristas de todas as obras, mesmo se houver filtro. A opção já vem desmarcada.
+7. Use Gerar PDF para consultar a seção Composição do valor bruto ou Exportar Excel para abrir a aba Composição do bruto. Os dois mostram as datas dos atestados e os valores no recorte escolhido.
+8. Abra Composição do pagamento para conferir o líquido. Selecione Todos e Todas as obras, abra Fechamento da quinzena, use Fechar quinzena e revise os valores em Confirmar fechamento.
+9. Depois que um funcionário fica sem obra em Equipes, os dias sem ponto aparecem em Todas as obras. Confira essas pendências nesse recorte antes do fechamento.
+10. Em Fechamento da quinzena, abra Ver atestados pendentes para conferir os nomes e as datas. Anexe as imagens no ponto e use Conferir anexos novamente. O ERP libera o fechamento quando todos os atestados tiverem imagem e as demais pendências forem resolvidas.
+11. Use Revisar ponto para abrir Gestão do ponto com a mesma obra, o mesmo mês, ciclo e grupo. Use Voltar a Folha para voltar com a consulta preservada.
+12. No celular, Buscar funcionário na folha consulta todo o recorte em páginas de até seis pessoas. Abra Indicadores da área para consultar os totais e Pendências para conferir para ver a lista de alertas da quinzena, quando houver.
+13. Em Confirmar fechamento, confira o valor líquido de cada pessoa e os valores distribuídos por obra. A soma por obra precisa coincidir com o líquido até o centavo. Se houver aviso de valores divergentes ou título duplicado, atualize a tela e confira a folha antes de tentar novamente.
+14. Em Holerites CLT, revise, confirme e use Salvar demonstrativo. Em Título a pagar, use Gerar título a pagar para colocar o líquido na carteira. Confira o saldo no mesmo holerite. Para corrigir um título, desfaça a conciliação quando houver baixa, use Cancelar título CLT e informe o motivo antes de revisar e gerar novamente.
 
 ### Como conferir se deu certo
 
@@ -1660,7 +1668,7 @@ Tenha a pessoa, a data e o motivo do desligamento.
 
 1. Confira funcionário, parcelas e descontos.
 2. Limpar cálculo pede confirmação. Continuar editando mantém o rascunho; o histórico é preservado.
-3. Revise com o RH antes de Salvar no histórico.
+3. Revise com o RH antes de Salvar no histórico, a ação principal. Gerar PDF e Salvar no histórico ficam disponíveis depois do cálculo.
 
 ### Como conferir se deu certo
 
@@ -1668,7 +1676,7 @@ Confira o registro salvo no histórico.
 
 ### O que merece atenção
 
-Confirme os valores com o RH.
+Confirme os valores com o RH. Aviso prévio indenizado usa 30 dias fixos: um valor mensal, ou metade no acordo. Os 3 dias por ano de casa da Lei 12.506/2011 não entram no cálculo.
 
 <a id="guia-rh_indic"></a>
 
@@ -1682,10 +1690,11 @@ Confirme período, obra e demais filtros.
 
 ### Como fazer
 
-1. Escolha o indicador que deseja acompanhar.
-2. Confira os totais e a lista que explica o resultado, quando disponível.
-3. Abra o cadastro ou registro de origem para esclarecer divergências.
-4. Este painel mostra quadro, movimentação, adiantamentos e documentação. Para valores de folha, use Consultar Folha quando disponível e escolha obra e período. Custos reconhecidos por competência são consultados no DRE conforme seu perfil; pagamento não deve duplicar custo.
+1. A faixa mostra ativos, saídas agendadas, adiantamentos em aberto e documentação vencida; admissões e desligamentos do mês ficam logo abaixo.
+2. Documentação vencida 0 com ativos sem validade informada não significa documentação em dia: cadastre as validades em Equipes.
+3. Confira os totais e a lista que explica o resultado, quando disponível.
+4. Abra o cadastro ou registro de origem para esclarecer divergências.
+5. Este painel mostra quadro, movimentação, adiantamentos e documentação. Para valores de folha, use Consultar Folha quando disponível e escolha obra e período. Custos reconhecidos por competência são consultados no DRE conforme seu perfil; pagamento não deve duplicar custo.
 
 ### Como conferir se deu certo
 
@@ -3534,10 +3543,10 @@ Confirme a obra em Obra dos arquivos e escolha Arquivos e pastas em Área da doc
 ### Como fazer
 
 1. Abra ou crie a pasta e a subpasta de destino.
-2. Use Adicionar documento para enviar um arquivo de até 3 MB ou cadastrar um link; confira título e revisão antes de salvar.
+2. Use Adicionar arquivos para enviar vários arquivos de uma vez ou Adicionar link ou documento para um só arquivo de até 3 MB, com detalhes, ou um link; confira título e revisão antes de salvar.
 3. Selecione o documento e abra Visualizar para consultar o original no MARCELL ou adicionar uma nova revisão.
 4. Como administrador, entre na pasta e use Permissões desta pasta: herde o acesso ou escolha Sem acesso, Leitura ou Leitura e edição para cada pessoa.
-5. Na obra e pasta corretas, arraste um arquivo do computador para a área Documentos da obra. O formulário abre com arquivo, título e pasta preenchidos; confira Identificação da revisão e use Salvar documento. Arrastar não envia nem salva automaticamente. No celular, use Adicionar documento, escolha Enviar arquivo em Tipo de documento e toque em Selecionar arquivo.
+5. Na obra e pasta corretas, arraste um arquivo do computador para a área Documentos da obra. O formulário abre com arquivo, título e pasta preenchidos; confira Identificação da revisão e use Salvar documento. Arrastar não envia nem salva automaticamente. No celular, use Adicionar link ou documento, escolha Enviar arquivo em Tipo de documento e toque em Selecionar arquivo.
 6. Use Criar pastas padrão para completar a estrutura sem apagar pastas ou documentos existentes. Projetos contém Projetos de Arquitetura e Projetos de Engenharia. A ação reaproveita a pasta Projetos existente e não duplica subpastas; nomes diferentes não são associados automaticamente.
 7. Para vários documentos, abra a pasta e arraste até 20 arquivos juntos. No celular ou pelo teclado, use Adicionar arquivos e Selecionar arquivos. Confira Destino e Arquivos do lote e use Enviar arquivos uma vez. Os nomes dos arquivos viram os títulos, todos com revisão R01. Não é necessário cadastrar cada um.
 8. Para excluir, abra o documento da central e use Excluir documento. Confira o nome, a obra, a pasta e a quantidade de revisões. Cancelar fecha a confirmação sem iniciar a exclusão; Excluir documento confirma todas as revisões. Os arquivos vão para a lixeira do OneDrive, os links externos saem apenas da central e o histórico permanece.
@@ -3625,6 +3634,7 @@ Selecione a obra e confira o tipo de licença, os órgãos e o condomínio envol
 4. Use Anexar documento na exigência correta. Abra Protocolo e emissão para consultar ou preencher seus campos. Quando o modelo exigir, abra Verificação e liberação. No computador, as seções aparecem abertas.
 5. Em Arquivos, escolha Dossiê de licenciamento para cadastrar responsável, validade e aplicabilidade, revisar anexos e consultar a documentação faltante.
 6. Prepare o ZIP final quando estiver completo ou um ZIP parcial INCOMPLETO com a relação de pendências; confira o pacote antes de encaminhar ao órgão.
+7. Escolha a situação de cada documento no seletor ao lado do nome. Para vários documentos sem responsável, escolha a pessoa no seletor do topo e use Aplicar aos sem responsável.
 
 ### Como conferir se deu certo
 
@@ -3851,7 +3861,7 @@ A proteção depende do armazenamento local e não é backup. Sem armazenamento,
 
 <a id="guia-plan_baseline"></a>
 
-## Planejamento · Linha de base aprovada e SPI
+## Planejamento · Linha de base aprovada e índice de prazo (SPI)
 
 Aprovar uma versão conferível de datas, calendário e orçamento para comparar o planejado com o executado.
 
@@ -3861,12 +3871,12 @@ Confira a obra, um único plano, o orçamento de controle aprovado e bloqueado, 
 
 ### Como fazer
 
-1. No Planejamento, abra Linha de base aprovada e SPI. Confira a proposta atual e a premissa: os valores são distribuídos linearmente pelos dias trabalhados do calendário congelado.
+1. No Planejamento, abra Linha de base aprovada e índice de prazo (SPI). Confira a proposta atual e a premissa: os valores são distribuídos linearmente pelos dias trabalhados do calendário congelado.
 2. Preencha Justificativa da proposta ou revisão com pelo menos 10 caracteres e use Preparar proposta de linha de base. Engenharia e planejamento podem propor; propor ainda não libera o SPI.
 3. Em Versão da linha de base, escolha a proposta. Abra Conferir itens e calendário congelados e confira quantidade, unidade, atividade, datas, peso orçamentário, dias da semana e feriados. Leia a justificativa e o Histórico das linhas de base.
 4. Como administrador ou diretoria, use Aprovar linha de base V seguida do número. Se datas, calendário ou orçamento mudaram desde a proposta, prepare uma nova proposta: a aprovação desatualizada é bloqueada. A aprovação registra autor e data pelo servidor, sem campo para retroagir.
 5. Para revisar, ajuste a origem, registre a justificativa e prepare outra proposta. A nova aprovação passa a valer para consultas a partir do dia de aprovação; versões anteriores continuam íntegras e consultáveis. Uma proposta ligada a versão ultrapassada não pode ser aprovada.
-6. Selecione uma versão aprovada e ajuste Referência do SPI para conferir SPI da versão consultada. No Financeiro, abra Previsões gerenciais → Indicadores da obra ou Relatório para diretoria → Execução; confira SPI da obra e Conferir memória do SPI. A consulta automática usa a última aprovação até a referência.
+6. Selecione uma versão aprovada e ajuste Data de referência do índice de prazo para conferir Índice de prazo (SPI) da versão consultada. No Financeiro, abra Previsões gerenciais → Indicadores da obra ou Relatório para diretoria → Execução; confira SPI da obra e Conferir memória do SPI. A consulta automática usa a última aprovação até a referência.
 
 ### Como conferir se deu certo
 

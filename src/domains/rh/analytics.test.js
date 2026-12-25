@@ -54,13 +54,22 @@ describe("rhComplianceSummary", () => {
       { id: "2", active: true, examExpiresAt: "2027-01-01" },
       { id: "3", active: false, endDate: "2026-01-01", examExpiresAt: "2026-01-01" },
     ];
-    expect(rhComplianceSummary(employees, "2026-08-20")).toEqual({ activeCount: 2, withExpiredCount: 1 });
+    expect(rhComplianceSummary(employees, "2026-08-20")).toEqual({ activeCount: 2, withExpiredCount: 1, withoutDatesCount: 0 });
   });
 
   it("conta treinamento NR vencido do mesmo jeito que ASO vencido", () => {
     const employees = [
       { id: "1", active: true, trainings: { nr35: { expiresAt: "2026-01-01" } } },
     ];
-    expect(rhComplianceSummary(employees, "2026-08-20")).toEqual({ activeCount: 1, withExpiredCount: 1 });
+    expect(rhComplianceSummary(employees, "2026-08-20")).toEqual({ activeCount: 1, withExpiredCount: 1, withoutDatesCount: 0 });
+  });
+
+  it("separa quem não tem validade informada: zero vencido não significa documentação em dia", () => {
+    const employees = [
+      { id: "1", active: true },
+      { id: "2", active: true, trainings: { nr18: { expiresAt: "2027-01-01" } } },
+      { id: "3", active: false, endDate: "2026-01-01" },
+    ];
+    expect(rhComplianceSummary(employees, "2026-08-20")).toEqual({ activeCount: 2, withExpiredCount: 0, withoutDatesCount: 1 });
   });
 });

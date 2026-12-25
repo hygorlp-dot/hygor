@@ -25,6 +25,8 @@ import {
 } from "../../../components/charts/LazyRecharts";
 import { useBreakpoint } from "../../../hooks/useBreakpoint";
 import { Badge, Btn, CampoCNPJ, Ic, Inp, Modal, PageHero, Sel, TabRow } from "../../../legacy/ui.jsx";
+import { RecordMore } from "../../../design-system/primitives/RecordMore.jsx";
+import { ConfirmDialog } from "../../../design-system/patterns/ConfirmDialog.jsx";
 import { CampoCEP } from "../../compras/LegacySupport.jsx";
 import { C } from "../../../legacy/palette.js";
 import { compLabel, fmt, fmtDateFull, today, uid } from "../../../legacy/format.js";
@@ -100,6 +102,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
   const [searchTerc,  setSearchTerc]  = useState("");
   const [expanded,    setExpanded]    = useState(null);
   const [cancelContract,setCancelContract]=useState(null);
+  const [inactivateContract,setInactivateContract]=useState(null);
   const [cancelReason,setCancelReason]=useState("");
   const [reversePayment,setReversePayment]=useState(null);
   const [reverseReason,setReverseReason]=useState("");
@@ -1015,7 +1018,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
   ];
   const resumoTerceiros = [
     ["Ativos", activeTerc.length, "Contratos em execução"],
-    ["Custo semanal", fmt(totalWeekly), "Previsão recorrente"],
+    totalWeekly > 0 ? ["Custo semanal", fmt(totalWeekly), "Previsão recorrente"] : ["Custo semanal", "Não se aplica", "Nenhum contrato pago por semana"],
     ["Contratado", fmt(totalContracts), `${contar(kanbanTerc.length,"contrato","contratos")}`],
     semPagamentos
       ? ["Documentos críticos", documentosPendentes.length, "Vencidos ou a vencer"]
@@ -1265,7 +1268,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
             <span className="terceiros-empty__icon"><Ic n="users" s={22}/></span>
             <h3>Nenhum contrato neste filtro</h3>
             <p>Altere os filtros ou cadastre um prestador para vinculá-lo a uma obra.</p>
-            <Btn v="ghost" onClick={()=>{setSearchTerc("");setFilterSpec("all");if(!obraIdFixo)setFilterObra("all");}}>Limpar filtros</Btn>
+            <Btn v="secondary" onClick={()=>{setSearchTerc("");setFilterSpec("all");if(!obraIdFixo)setFilterObra("all");}}>Limpar filtros</Btn>
           </section>
         )}
 
@@ -1361,7 +1364,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                               </div>
                               <div>
                                 <strong>{fmt(p.amount)}</strong>
-                                <Btn v="danger" size="sm" onClick={()=>removePay(p.id)}><Ic n="x"/> Estornar</Btn>
+                                <Btn v="destructive" size="sm" onClick={()=>removePay(p.id)}><Ic n="x"/> Estornar</Btn>
                               </div>
                             </div>;
                           })}
@@ -1369,18 +1372,19 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                             <p className="terceiros-registry-contract__empty">Nenhum pagamento registrado.</p>
                           )}
                           <div className="terceiros-registry-contract__actions">
-                            {podeGerenciarMedicoes && <Btn size="sm" v="info" onClick={()=>abrirMedicoesDe(t.id)}>
+                            {podeGerenciarMedicoes && <Btn size="sm" v="primary" onClick={()=>abrirMedicoesDe(t.id)}>
                               <Ic n="medicoes"/> {(t.etapas||[]).length ? "Medições" : "Dividir em etapas"}
                             </Btn>}
-                            {podeGerenciarPagamentos && (["semanal","diaria"].includes(t.tipoContrato)||(!t.tipoContrato&&Number(t.weeklyRate)>0)) && <Btn size="sm" v="warning" onClick={()=>{setPayModal(t);setPayAmount(String(t.weeklyRate||""));setPaySource("");}}>
+                            {podeGerenciarPagamentos && (["semanal","diaria"].includes(t.tipoContrato)||(!t.tipoContrato&&Number(t.weeklyRate)>0)) && <Btn size="sm" v="secondary" onClick={()=>{setPayModal(t);setPayAmount(String(t.weeklyRate||""));setPaySource("");}}>
                               <Ic n="dollar"/> Registrar pagamento
                             </Btn>}
-                            {podeGerenciarContratos && <Btn size="sm" v="ghost" onClick={()=>editarTerc(t)}><Ic n="edit"/> Editar</Btn>}
-                            {podeGerenciarContratos && <Btn size="sm" v="info" onClick={()=>novoContratoDoPrestador(t)}><Ic n="plus"/> Outra obra</Btn>}
-                            {podeGerenciarContratos && <Btn size="sm" v={t.active===false?"success":"dark"} onClick={()=>toggleActive(t.id)}>
-                              {t.active===false?"Reativar":"Inativar"}
-                            </Btn>}
-                            {podeGerenciarContratos && <Btn size="sm" v="danger" onClick={()=>removeTerc(t.id)}><Ic n="x"/> Cancelar contrato</Btn>}
+                            {podeGerenciarContratos && <Btn size="sm" v="secondary" onClick={()=>editarTerc(t)}><Ic n="edit"/> Editar</Btn>}
+                            {podeGerenciarContratos && <Btn size="sm" v="secondary" onClick={()=>novoContratoDoPrestador(t)}><Ic n="plus"/> Outra obra</Btn>}
+                            {podeGerenciarContratos && t.active===false && <Btn size="sm" v="secondary" onClick={()=>toggleActive(t.id)}>Reativar</Btn>}
+                            {podeGerenciarContratos && <RecordMore label={`Mais ações do contrato de ${t.name}`}>
+                              {t.active!==false && <Btn size="sm" v="destructive" onClick={()=>setInactivateContract(t)}>Inativar</Btn>}
+                              <Btn size="sm" v="destructive" onClick={()=>removeTerc(t.id)}><Ic n="x"/> Cancelar contrato</Btn>
+                            </RecordMore>}
                           </div>
                         </div>
                       )}
@@ -1407,8 +1411,8 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                     <p>{sp.l} · nenhuma obra vinculada</p>
                   </div>
                   {podeGerenciarContratos && <div>
-                      <Btn size="sm" v="info" onClick={()=>novoContratoDoPrestador(t)}><Ic n="plus"/></Btn>
-                      <Btn size="sm" v="ghost" onClick={()=>editarTerc(t)}><Ic n="edit"/></Btn>
+                      <Btn size="sm" v="secondary" ariaLabel={`Novo contrato de ${t.name} em outra obra`} onClick={()=>novoContratoDoPrestador(t)}><Ic n="plus"/></Btn>
+                      <Btn size="sm" v="secondary" ariaLabel={`Editar ${t.name}`} onClick={()=>editarTerc(t)}><Ic n="edit"/></Btn>
                   </div>}
                 </div>
               );
@@ -1440,8 +1444,8 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                     </div>
                     <div style={{ display:"flex", gap:"var(--arcd-space-2)", alignItems:"center" }}>
                       <b style={{ fontSize:"var(--arcd-type-body)", color:"var(--arcd-text-primary)" }}>{fmt(m.total)}</b>
-                      <Btn size="sm" v="success" onClick={()=>aprovarMedicao(m)} disabled={thirdPartyCommandPending}>Aprovar</Btn>
-                      <Btn size="sm" v="danger" onClick={()=>{setMedRejeitarModal(m);setMotivoRejeicao("");}}>Rejeitar</Btn>
+                      <Btn size="sm" v="primary" onClick={()=>aprovarMedicao(m)} disabled={thirdPartyCommandPending}>Aprovar</Btn>
+                      <Btn size="sm" v="destructive" onClick={()=>{setMedRejeitarModal(m);setMotivoRejeicao("");}}>Rejeitar</Btn>
                     </div>
                   </div>
                 );
@@ -1480,8 +1484,8 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                   </div>
                   <div style={{ display:"flex", gap:"var(--arcd-space-1)", alignItems:"flex-start" }}>
                     <span style={{ fontSize:"var(--arcd-type-label)", fontWeight:"var(--arcd-font-weight-semibold)", color:col.cor, background:`${col.cor}18`, borderRadius:"var(--arcd-radius-pill)", padding:"var(--arcd-space-1) var(--arcd-space-2)", whiteSpace:"nowrap" }}>{col.l}</span>
-                    <Btn size="sm" v="info" onClick={()=>novoContratoDoPrestador(tercAtual)}>Outra obra</Btn>
-                    <Btn size="sm" v="ghost" onClick={()=>editarTerc(tercAtual)}>Editar</Btn>
+                    <Btn size="sm" v="secondary" onClick={()=>novoContratoDoPrestador(tercAtual)}>Outra obra</Btn>
+                    <Btn size="sm" v="secondary" onClick={()=>editarTerc(tercAtual)}>Editar</Btn>
                   </div>
                 </div>
                 <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))", gap:"var(--arcd-space-1) var(--arcd-space-3)", marginTop:"var(--arcd-space-2)" }}>
@@ -1575,7 +1579,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
               Etapas do contrato ({etapasTerc.length})
             </p>
             <div>
-              <Btn size="sm" v="ghost" onClick={sugerirEtapas}>Sugerir etapas</Btn>
+              <Btn size="sm" v="secondary" onClick={sugerirEtapas}>Sugerir etapas</Btn>
               <Btn size="sm" onClick={()=>abrirMedicao()} disabled={!podeRegistrarEvidencia}><Ic n="plus"/> Nova medição</Btn>
             </div>
           </div>
@@ -1626,7 +1630,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
             <Inp label="Valor da etapa" value={etapaForm.valor}
               onChange={v=>setEtapaForm(f=>({...f,valor:v}))} placeholder="0,00"/>
             <div style={{ display:"flex", gap:"var(--arcd-space-2)", gridColumn:"1 / -1" }}>
-              {etapaForm.id && <Btn v="ghost" full onClick={()=>setEtapaForm({id:"",nome:"",valor:""})}>Cancelar</Btn>}
+              {etapaForm.id && <Btn v="secondary" full onClick={()=>setEtapaForm({id:"",nome:"",valor:""})}>Cancelar</Btn>}
               <Btn full onClick={salvarEtapa}><Ic n="check"/> {etapaForm.id?"Salvar etapa":"Adicionar etapa"}</Btn>
             </div>
           </div>
@@ -1725,12 +1729,12 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                 <div style={{ display:"flex", gap:"var(--arcd-space-2)", marginTop:"var(--arcd-space-2)", justifyContent:"flex-end", flexWrap:"wrap" }}>
                   {m.notaFiscalId
                     ? <Badge color={C.blue}>NF VINCULADA</Badge>
-                    : <Btn size="sm" v="ghost" onClick={()=>{setNotaTercModal(m);setNotaTercId("");}}>Vincular NF</Btn>}
-                  {podeGerenciarPagamentos&&m.status==="rascunho"&&<Btn size="sm" v="success" onClick={()=>aprovarMedicao(m)} disabled={thirdPartyCommandPending}>Aprovar</Btn>}
-                  {podeGerenciarPagamentos&&m.status==="rascunho"&&<Btn size="sm" v="danger" onClick={()=>{setMedRejeitarModal(m);setMotivoRejeicao("");}}>Rejeitar</Btn>}
-                  {podeRegistrarEvidencia&&m.status==="rejeitada"&&<Btn size="sm" v="warning" onClick={()=>abrirMedicao(m)}>Corrigir e reenviar</Btn>}
-                  {!m.pagamentoId && m.status==="aprovada" && technicalRetentionCents(m)<Math.round(Number(m.total)*100) && <Btn size="sm" v="success" onClick={()=>abrirPagamentoMedicao(m)}>Registrar pagamento</Btn>}
-                  <Btn size="sm" v="ghost" onClick={()=>removerMedicao(m)}>Remover</Btn>
+                    : <Btn size="sm" v="secondary" onClick={()=>{setNotaTercModal(m);setNotaTercId("");}}>Vincular NF</Btn>}
+                  {podeGerenciarPagamentos&&m.status==="rascunho"&&<Btn size="sm" v="primary" onClick={()=>aprovarMedicao(m)} disabled={thirdPartyCommandPending}>Aprovar</Btn>}
+                  {podeGerenciarPagamentos&&m.status==="rascunho"&&<Btn size="sm" v="destructive" onClick={()=>{setMedRejeitarModal(m);setMotivoRejeicao("");}}>Rejeitar</Btn>}
+                  {podeRegistrarEvidencia&&m.status==="rejeitada"&&<Btn size="sm" v="secondary" onClick={()=>abrirMedicao(m)}>Corrigir e reenviar</Btn>}
+                  {!m.pagamentoId && m.status==="aprovada" && technicalRetentionCents(m)<Math.round(Number(m.total)*100) && <Btn size="sm" v="primary" onClick={()=>abrirPagamentoMedicao(m)}>Registrar pagamento</Btn>}
+                  <Btn size="sm" v="secondary" onClick={()=>removerMedicao(m)}>Remover</Btn>
                 </div>
               </div>
               );
@@ -1853,11 +1857,11 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                 </div>
                 <div className="terceiros-payment-row__action">
                   {!paid ? (
-                    <Btn v="warning" onClick={()=>{setPayModal(t);setPayAmount(String(t.weeklyRate||""));setPaySource("");}}>
+                    <Btn v="secondary" onClick={()=>{setPayModal(t);setPayAmount(String(t.weeklyRate||""));setPaySource("");}}>
                       <Ic n="dollar"/> Pagar
                     </Btn>
                   ) : (
-                    <Btn v="ghost" size="sm" onClick={()=>paidEntry&&removePay(paidEntry.id)}>
+                    <Btn v="secondary" size="sm" onClick={()=>paidEntry&&removePay(paidEntry.id)}>
                       <Ic n="x"/> Estornar
                     </Btn>
                   )}
@@ -2046,7 +2050,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
             </p>
           </div>
           <div className="terceiros-form-actions">
-            <Btn v="ghost" onClick={closeContractModal} full>{form.id?"Cancelar":"Salvar rascunho e sair"}</Btn>
+            <Btn v="secondary" onClick={closeContractModal} full>{form.id?"Cancelar":"Salvar rascunho e sair"}</Btn>
             <Btn onClick={saveTerc} full><Ic n="check"/> {form.id?"Salvar alterações":"Criar contrato"}</Btn>
           </div>
         </Modal>
@@ -2058,18 +2062,18 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
         <Modal title={medEditId?`Corrigir medição - ${tercAtual.name}`:`Medição ${medicoesTercAtual.length + 1} - ${tercAtual.name}`}
           onClose={fecharMedicao} wide panelClass="measurement-entry-modal"
           footer={<div className="measurement-entry-actions">
-            <Btn v="ghost" full onClick={fecharMedicao} disabled={subindoFotosMed||thirdPartyCommandPending}>Cancelar</Btn>
+            <Btn v="secondary" full onClick={fecharMedicao} disabled={subindoFotosMed||thirdPartyCommandPending}>Cancelar</Btn>
             <Btn full onClick={salvarMedicao} disabled={!podeRegistrarEvidencia||subindoFotosMed||thirdPartyCommandPending||measurementDraft.session?.blocked||(!measurementDraft.session?.attempt&&(measurementDraft.outdated||medHasDecrease))}><Ic n="check"/> {thirdPartyCommandPending?"Confirmando...":measurementDraft.session?.attempt?"Repetir confirmação":medEditId?"Corrigir e reenviar":"Confirmar e enviar para aprovação"}</Btn>
           </div>}>
           <div style={{ display:"flex", flexDirection:"column", gap:"var(--arcd-space-3)" }}>
             <Alert role={measurementDraft.persistence.state==='error'?'alert':'status'} variant={measurementDraft.persistence.state==='error'?'destructive':'default'}><AlertDescription>
               {measurementDraft.persistence.state==='error'?measurementDraft.persistence.error:measurementDraft.persistence.state==='saved'?'Rascunho salvo neste aparelho. Fechar mantém percentuais, observação e fotos já enviadas.':'Salvando rascunho neste aparelho…'}
               {measurementDraft.session?.restored&&<p>Rascunho recuperado. Confira os dados antes de confirmar.</p>}
-              {measurementDraft.persistence.state==='error'&&<StandardButton variant="outline" onClick={measurementDraft.flush}>Tentar salvar rascunho</StandardButton>}
+              {measurementDraft.persistence.state==='error'&&<StandardButton variant="secondary" onClick={measurementDraft.flush}>Tentar salvar rascunho</StandardButton>}
             </AlertDescription></Alert>
             {measurementDraft.session?.attempt&&<Alert variant="warning"><AlertDescription>A confirmação anterior está pendente. Os campos ficam protegidos. Use Repetir confirmação para reenviar a mesma tentativa. Se ela já foi aceita, o servidor retorna a confirmação sem duplicar a medição. Não há reenvio automático ao recarregar.</AlertDescription></Alert>}
             {measurementDraft.outdated&&!measurementDraft.session?.attempt&&<Alert variant="warning"><AlertDescription>A base da medição mudou. O rascunho foi mantido; confira os percentuais e o contrato. Para começar pela base atual, use Descartar rascunho e abra Nova medição novamente.</AlertDescription></Alert>}
-            {!measurementDraft.session?.attempt&&<StandardButton variant="outline" disabled={subindoFotosMed||thirdPartyCommandPending} onClick={()=>{if(window.confirm('Descartar percentuais, observação e referências das fotos deste rascunho? As fotos já enviadas ao OneDrive não serão excluídas.')&&measurementDraft.discard()){setMedModal(false);setMedEditId('');}}}>Descartar rascunho</StandardButton>}
+            {!measurementDraft.session?.attempt&&<StandardButton variant="secondary" disabled={subindoFotosMed||thirdPartyCommandPending} onClick={()=>{if(window.confirm('Descartar percentuais, observação e referências das fotos deste rascunho? As fotos já enviadas ao OneDrive não serão excluídas.')&&measurementDraft.discard()){setMedModal(false);setMedEditId('');}}}>Descartar rascunho</StandardButton>}
 
             <p style={{ fontSize:"var(--arcd-type-label)", color:"var(--arcd-text-secondary)", lineHeight:"var(--arcd-line-height-normal)" }}>
               Informe o percentual <b>acumulado</b> de cada etapa - o total executado até hoje, não o avanço da semana.
@@ -2103,7 +2107,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                     </div>
                     {evidenciaDiario[e.id]&&(()=>{const ev=evidenciaDiario[e.id],dias=ev.dias+ev.meios,usar=ev.sugestaoPct!=null&&ev.sugestaoPct>anterior&&String(medForm.pcts?.[e.id]??anterior)!==String(ev.sugestaoPct);return <div className="measurement-entry-evidence" role="note">
                       <p>Diário de obra aprovado: {contar(dias,"dia","dias")} nesta etapa no período desta medição, o último em {fmtDateFull(ev.ultimaData)}.{ev.servicos.length>0&&<> {ev.servicos.length===1?"Serviço lançado":"Serviços lançados"}: {ev.servicos.map(s=>`${s.descricao} (${formatProgress(s.progressoAte)}%)`).join(" · ")}.</>}{ev.servicos.length>1&&" Há mais de um serviço; informe o percentual da etapa."}{ev.servicos.length===1&&ev.sugestaoPct==null&&(ev.servicos[0].exclusivo?" A etapa já teve outro serviço no histórico; informe o percentual da etapa.":" O serviço também teve equipe própria ou outro terceirizado; o avanço é do serviço inteiro, não só deste contrato.")}{ev.servicos.length===0&&" Nenhum serviço do diário cita este contrato nesses dias."}{ev.sugestaoPct!=null&&ev.sugestaoPct<=anterior&&" O avanço do diário não passa do já medido."}</p>
-                      {usar&&<Btn size="sm" v="ghost" disabled={medLocked} onClick={()=>setMedForm(f=>({...f,pcts:{...f.pcts,[e.id]:String(ev.sugestaoPct)}}))}>Usar {formatProgress(ev.sugestaoPct)}% do diário</Btn>}
+                      {usar&&<Btn size="sm" v="secondary" disabled={medLocked} onClick={()=>setMedForm(f=>({...f,pcts:{...f.pcts,[e.id]:String(ev.sugestaoPct)}}))}>Usar {formatProgress(ev.sugestaoPct)}% do diário</Btn>}
                     </div>;})()}
                   </div>
                 );
@@ -2135,8 +2139,8 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}>
                 <div><p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",textTransform:"uppercase"}}>Evidência fotográfica obrigatória</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>As imagens ficam na pasta de fotos da obra e identificam o engenheiro responsável.</p></div>
                 <div className="flex flex-wrap gap-2">
-                  <Btn size="sm" v="ghost" onClick={()=>inputFotosMedRef.current?.click()} disabled={subindoFotosMed||medLocked}>{subindoFotosMed?"Enviando...":"Escolher da galeria"}</Btn>
-                  <Btn size="sm" v="ghost" onClick={()=>inputCameraMedRef.current?.click()} disabled={subindoFotosMed||medLocked}>Tirar foto</Btn>
+                  <Btn size="sm" v="secondary" onClick={()=>inputFotosMedRef.current?.click()} disabled={subindoFotosMed||medLocked}>{subindoFotosMed?"Enviando...":"Escolher da galeria"}</Btn>
+                  <Btn size="sm" v="secondary" onClick={()=>inputCameraMedRef.current?.click()} disabled={subindoFotosMed||medLocked}>Tirar foto</Btn>
                 </div>
                 <input ref={inputFotosMedRef} aria-label="Fotos da galeria para a medição" type="file" accept="image/*" multiple disabled={subindoFotosMed||medLocked} style={{display:"none"}} onChange={e=>{void anexarFotosMedicao(e.target.files);e.target.value="";}}/>
                 <input ref={inputCameraMedRef} aria-label="Foto da câmera para a medição" type="file" accept="image/*" capture="environment" disabled={subindoFotosMed||medLocked} style={{display:"none"}} onChange={e=>{void anexarFotosMedicao(e.target.files);e.target.value="";}}/>
@@ -2159,7 +2163,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
             <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>A nota será evidência fiscal da medição; não criará um segundo custo.</p>
           </div>
           <Sel label="Nota fiscal" value={notaTercId} onChange={setNotaTercId} options={[{v:"",l:"Selecione"},...(data.notasFiscais||[]).filter(n=>!n.medicaoTercId&&n.obraId===notaTercModal.obraId&&!["cancelada","rejeitada"].includes(n.status)).map(n=>({v:n.id,l:`${n.numero||"NF"} · ${fmt(n.valorBruto)} · ${n.fornecedorNome||"Fornecedor"}`}))]}/>
-          <div style={{display:"flex",gap:"var(--arcd-space-2)"}}><Btn v="ghost" full onClick={()=>{setNotaTercModal(null);setNotaTercId("");}}>Cancelar</Btn><Btn full onClick={confirmarVinculoNotaTerceiro} disabled={!notaTercId}>Vincular e conferir</Btn></div>
+          <div style={{display:"flex",gap:"var(--arcd-space-2)"}}><Btn v="secondary" full onClick={()=>{setNotaTercModal(null);setNotaTercId("");}}>Cancelar</Btn><Btn full onClick={confirmarVinculoNotaTerceiro} disabled={!notaTercId}>Vincular e conferir</Btn></div>
         </div>
       </Modal>}
 
@@ -2171,8 +2175,8 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
           <Inp label="Motivo da rejeição" value={motivoRejeicao} onChange={setMotivoRejeicao}
             placeholder="Ex.: percentual não confere com a obra"/>
           <div style={{display:"flex",gap:"var(--arcd-space-2)"}}>
-            <Btn v="ghost" full onClick={()=>{setMedRejeitarModal(null);setMotivoRejeicao("");}}>Cancelar</Btn>
-            <Btn v="danger" full onClick={confirmarRejeicaoMedicao} disabled={!motivoRejeicao.trim()||thirdPartyCommandPending}>Confirmar rejeição</Btn>
+            <Btn v="secondary" full onClick={()=>{setMedRejeitarModal(null);setMotivoRejeicao("");}}>Cancelar</Btn>
+            <Btn v="destructive" full onClick={confirmarRejeicaoMedicao} disabled={!motivoRejeicao.trim()||thirdPartyCommandPending}>Confirmar rejeição</Btn>
           </div>
         </div>
       </Modal>}
@@ -2208,8 +2212,8 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                 </div>
               </div>
               <div style={{ display:"flex", gap:"var(--arcd-space-2)" }}>
-                <Btn v="ghost" onClick={()=>{setMedPayModal(null);setPaySource("");setRiscoSemFotoAceito(false);}} full>Cancelar</Btn>
-                <Btn v="success" onClick={confirmarPagamentoMedicao} disabled={!(medPayModal.fotos||[]).length&&!riscoSemFotoAceito} full><Ic n="check"/> Confirmar pagamento</Btn>
+                <Btn v="secondary" onClick={()=>{setMedPayModal(null);setPaySource("");setRiscoSemFotoAceito(false);}} full>Cancelar</Btn>
+                <Btn v="primary" onClick={confirmarPagamentoMedicao} disabled={!(medPayModal.fotos||[]).length&&!riscoSemFotoAceito} full><Ic n="check"/> Confirmar pagamento</Btn>
               </div>
             </div>
           </Modal>
@@ -2237,13 +2241,17 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
             <Inp label="Valor (R$) *" type="number" value={payAmount} onChange={setPayAmount} placeholder={`Sugerido: ${fmt(payModal.weeklyRate)}`}/>
             <Inp label="Descrição" value={payDesc} onChange={setPayDesc} placeholder={`Pagamento semanal ${fmtDateFull(friday)}`}/>
             <div style={{ display:"flex", gap:"var(--arcd-space-2)" }}>
-              <Btn v="ghost" onClick={()=>{setPayModal(null);setPaySource("");}} full>Cancelar</Btn>
-              <Btn v="warning" onClick={()=>savePay(payModal)} full><Ic n="check"/> Confirmar pagamento</Btn>
+              <Btn v="secondary" onClick={()=>{setPayModal(null);setPaySource("");}} full>Cancelar</Btn>
+              <Btn v="primary" onClick={()=>savePay(payModal)} full><Ic n="check"/> Confirmar pagamento</Btn>
             </div>
           </div>
         </Modal>
       )}
 
+      <ConfirmDialog open={Boolean(inactivateContract)} onOpenChange={open=>{if(!open)setInactivateContract(null);}} tone="danger"
+        title={`Inativar o contrato de ${inactivateContract?.name||""}?`}
+        description="O contrato sai do quadro de ativos. Medições, documentos e pagamentos ficam guardados, e Reativar o traz de volta."
+        confirmLabel="Inativar" onConfirm={async()=>{const id=inactivateContract?.id;setInactivateContract(null);if(id)await toggleActive(id);}}/>
       {cancelContract && (()=>{
         const meds=(data.medicoesTerc||[]).filter(m=>registroTerceiroAtivo(m)&&m.tercId===cancelContract.id);
         const pags=(data.pagsTerceiros||[]).filter(p=>registroTerceiroAtivo(p)&&p.tercId===cancelContract.id);
@@ -2253,7 +2261,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
             <dl><div><dt>Contrato</dt><dd>{fmt(cancelContract.contractValue)}</dd></div><div><dt>Medições</dt><dd>{meds.length} · {fmt(meds.reduce((s,m)=>s+Number(m.total||0),0))}</dd></div><div><dt>Pagamentos</dt><dd>{pags.length} · {fmt(pags.reduce((s,p)=>s+Number(p.amount||0),0))}</dd></div></dl>
             <p className="terceiros-audit-confirm__notice">O contrato sairá do fluxo ativo. Medições, pagamentos e reflexos históricos no DRE serão preservados para auditoria.</p>
             <Inp label="Motivo do cancelamento *" value={cancelReason} onChange={setCancelReason} multiline placeholder="Explique por que o contrato está sendo encerrado"/>
-            <div><Btn v="ghost" full onClick={()=>setCancelContract(null)}>Voltar</Btn><Btn v="danger" full onClick={confirmRemoveTerc}>Cancelar contrato</Btn></div>
+            <div><Btn v="secondary" full onClick={()=>setCancelContract(null)}>Voltar</Btn><Btn v="destructive" full onClick={confirmRemoveTerc}>Cancelar contrato</Btn></div>
           </div>
         </Modal>;
       })()}
@@ -2263,7 +2271,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
           <p><b>{fmt(reversePayment.amount)}</b> · {fmtDateFull(reversePayment.date)} · {reversePayment.description}</p>
           <p className="terceiros-audit-confirm__notice">O lançamento sairá dos totais vigentes, mas continuará preservado no histórico de auditoria.</p>
           <Inp label="Motivo do estorno *" value={reverseReason} onChange={setReverseReason} multiline placeholder="Informe o motivo e a referência da correção"/>
-          <div><Btn v="ghost" full onClick={()=>setReversePayment(null)}>Voltar</Btn><Btn v="danger" full onClick={confirmRemovePay} disabled={thirdPartyCommandPending}>{thirdPartyCommandPending?"Estornando...":"Confirmar estorno"}</Btn></div>
+          <div><Btn v="secondary" full onClick={()=>setReversePayment(null)}>Voltar</Btn><Btn v="destructive" full onClick={confirmRemovePay} disabled={thirdPartyCommandPending}>{thirdPartyCommandPending?"Estornando...":"Confirmar estorno"}</Btn></div>
         </div>
       </Modal>}
 
@@ -2271,7 +2279,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
         <div className="terceiros-audit-confirm">
           <p>Remover <b>{stageToRemove.nome}</b>, no valor de <b>{fmt(stageToRemove.valor)}</b>?</p>
           <p className="terceiros-audit-confirm__notice">A soma das etapas pode deixar de coincidir com o contrato. Esta ação só está disponível porque a etapa ainda não foi medida.</p>
-          <div><Btn v="ghost" full onClick={()=>setStageToRemove(null)}>Manter etapa</Btn><Btn v="danger" full onClick={confirmarRemocaoEtapa} disabled={thirdPartyCommandPending}>Remover etapa</Btn></div>
+          <div><Btn v="secondary" full onClick={()=>setStageToRemove(null)}>Manter etapa</Btn><Btn v="destructive" full onClick={confirmarRemocaoEtapa} disabled={thirdPartyCommandPending}>Remover etapa</Btn></div>
         </div>
       </Modal>}
     </div>

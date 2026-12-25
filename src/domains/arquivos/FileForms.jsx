@@ -14,7 +14,7 @@ export function FolderForm({folder,folders,parentId,busy,onSave,onCancel}) {
     <h2>{folder?'Editar pasta':'Nova pasta'}</h2>
     <Input label="Nome da pasta" required maxLength={200} value={name} onChange={event=>setName(event.target.value)} />
     <Select label="Pasta superior" value={parent} onChange={event=>setParent(event.target.value)}><option value="">Raiz da obra</option>{folders.filter(item=>!folderPath(folders,item.id).some(ancestor=>ancestor.id===folder?.id)).map(item=><option key={item.id} value={item.id}>{folderPath(folders,item.id).map(part=>part.name).join(' / ')}</option>)}</Select>
-    <div className="work-files-actions"><Button disabled={busy} type="submit">Salvar pasta</Button><Button disabled={busy} type="button" variant="outline" onClick={onCancel}>Cancelar</Button></div>
+    <div className="work-files-actions"><Button disabled={busy} type="submit">Salvar pasta</Button><Button disabled={busy} type="button" variant="secondary" onClick={onCancel}>Cancelar</Button></div>
   </form>;
 }
 export function DocumentForm({document,initialFile,folders,folderId,busy,onSave,onCancel}) {
@@ -25,7 +25,7 @@ export function DocumentForm({document,initialFile,folders,folderId,busy,onSave,
   useEffect(()=>{if(initialFile){titleInput.current?.focus();titleInput.current?.scrollIntoView?.({block:'center',behavior:'instant'});}},[initialFile]);
   function selectFile(next){const invalid=fileValidation(next);if(invalid){setError(invalid);return;}if(!name||name===file?.name)setName(next.name);setFile(next);setKind('file');setError('');}
   return <form className="work-files-form" onDragOver={event=>{if(isFileDrag(event.dataTransfer))event.preventDefault();}} onDrop={event=>{if(!isFileDrag(event.dataTransfer))return;event.preventDefault();event.stopPropagation();if(busy)return;const result=droppedFile(event.dataTransfer);if(result.error){setError(result.error);return;}selectFile(result.file);}} onSubmit={event=>{event.preventDefault();if(kind==='file'){const invalid=fileValidation(file);if(invalid){setError(invalid);return;}}onSave({id,revisionId,kind,name:name||file?.name||'',url,label,note,folderId:folder},file);}}>
-    <h2>{document?`Nova revisão · ${document.name}`:'Adicionar documento'}</h2>
+    <h2>{document?`Nova revisão · ${document.name}`:'Adicionar link ou documento'}</h2>
     {!document&&<Input ref={titleInput} label="Título do documento" required maxLength={200} value={name} onChange={event=>setName(event.target.value)} />}
     <Select label="Tipo de documento" value={kind} onChange={event=>setKind(event.target.value)} options={[{value:'link',label:'Link da internet ou da nuvem'},{value:'file',label:'Enviar arquivo'}]} />
     {kind==='link'?<Input label="Endereço do link" required type="url" value={url} onChange={event=>setUrl(event.target.value)} placeholder="https://" />:<FilePicker accept={FILE_ACCEPT} disabled={busy} buttonLabel={file?'Trocar arquivo':'Selecionar arquivo'} inputProps={{'aria-label':'Arquivo para upload'}} onChange={event=>{const next=event.target.files?.[0];if(next)selectFile(next);event.target.value='';}}><p>{file?`Arquivo selecionado: ${file.name}`:'Selecione ou arraste um arquivo para este formulário.'}</p><p>Até 3 MB por arquivo. Para arquivos maiores, use um link da nuvem.</p></FilePicker>}
@@ -33,6 +33,6 @@ export function DocumentForm({document,initialFile,folders,folderId,busy,onSave,
     <Input label="Descrição da revisão" maxLength={2000} value={note} onChange={event=>setNote(event.target.value)} placeholder="O que foi incluído ou alterado?" />
     {error&&<Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
     <p>As revisões anteriores permanecem disponíveis no histórico.</p>
-    <div className="work-files-actions"><Button type="submit" disabled={busy}>{busy?'Salvando…':document?'Salvar revisão':'Salvar documento'}</Button><Button type="button" variant="outline" disabled={busy} onClick={onCancel}>Cancelar</Button></div>
+    <div className="work-files-actions"><Button type="submit" disabled={busy}>{busy?'Salvando…':document?'Salvar revisão':'Salvar documento'}</Button><Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>Cancelar</Button></div>
   </form>;
 }

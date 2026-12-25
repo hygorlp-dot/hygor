@@ -416,7 +416,7 @@ test("não deixa atualizar a página enquanto o salvamento ainda está em trâns
   // A navegação restaura a última aba; a recarga deve ler o ponto salvo
   // diretamente, sem depender de uma passagem pelo Dashboard.
   await expect(page.locator(".arcd-app-shell")).toHaveAttribute("data-tab", "ponto");
-  await expect(page.getByText("1/1 lançados")).toBeVisible();
+  await expect(page.getByText("1 de 1 lançados")).toBeVisible();
 });
 
 test("engenheiro salva, recarrega e finaliza o ponto da própria obra no mobile", async ({ page }) => {
@@ -432,7 +432,7 @@ test("engenheiro salva, recarrega e finaliza o ponto da própria obra no mobile"
   // com a presença, sem obrigar o engenheiro a executar uma etapa anterior.
   await expect(page.getByRole("button", { name: "Confirmar equipe sem alterações" })).toBeVisible();
   await page.getByRole("button", { name: "Presente", exact: true }).click();
-  await expect(page.getByText("1/1 lançados")).toBeVisible();
+  await expect(page.getByText("1 de 1 lançados")).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirmar equipe sem alterações" })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Mais opções" }).click();
@@ -496,7 +496,7 @@ test("engenheiro salva, recarrega e finaliza o ponto da própria obra no mobile"
   await expect(page.getByTestId("save-status")).toHaveAttribute("data-state", "idle");
   await page.reload();
   await expect(page.locator(".arcd-app-shell")).toHaveAttribute("data-tab", "ponto");
-  await expect(page.getByText("1/1 lançados")).toBeVisible();
+  await expect(page.getByText("1 de 1 lançados")).toBeVisible();
   await expect(page.getByText("8h45")).toBeVisible();
   await expect(page.getByText("15 min atraso")).toBeVisible();
   const present=page.getByRole('button',{name:'Presente',exact:true});

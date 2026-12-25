@@ -539,7 +539,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
     return <div className="anim" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
       <PageHero
         eyebrow="Engenharia de campo"
-        title="Diário de Obra"
+        title="Diário de obra"
         description={contar((data.rdos||[]).length,"relatório registrado","relatórios registrados")}
         actions={<Btn onClick={novoRdo}><Ic n="plus"/> Novo relatório</Btn>}
       />
@@ -561,11 +561,14 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
           {item.status==="cancelado"&&<p className="rdo-cancel-reason"><b>Motivo do cancelamento:</b> {item.motivoCancelamento||"Não informado"}</p>}
           {(item.fotos||[]).length>0&&<div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}>{item.fotos.slice(0,4).map((foto,i)=><StandardButton variant="secondary" key={foto.url} onClick={()=>setFotoPreviewRdo({foto,item,index:i})} title="Ver foto" className="rdo-history-photo"><CompanyAssetImage src={foto.url} alt={foto.legenda||`Foto ${i+1}`} style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}/>{i===3&&item.fotos.length>4&&<span style={{position:"absolute",inset:0,display:"flex",alignItems:"center",justifyContent:"center",background:"var(--arcd-surface-overlay)",color:"var(--arcd-text-inverse)",fontWeight:"var(--arcd-font-weight-semibold)"}}>+{item.fotos.length-4}</span>}</StandardButton>)}</div>}
           <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-2)"}}>{contar((item.fotos||[]).length,'foto','fotos')} · {contar((item.anexos||[]).length,'documento','documentos')}</p>
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-2)"}}><Btn size="sm" v="ghost" onClick={()=>abrirRdo(item)}><Ic n={fieldReportIsReadOnly(item)?"eye":"edit"}/> {fieldReportIsReadOnly(item)?"Consultar":"Abrir e editar"}</Btn><Btn size="sm" v="ghost" onClick={()=>imprimirRdo(item)}><Ic n="fileText"/> PDF</Btn><Btn size="sm" v="ghost" onClick={()=>duplicarRdo(item)}><Ic n="copy"/> Duplicar</Btn>{item.status!=="cancelado"&&<Btn size="sm" v="danger" onClick={()=>excluirRdo(item)}><Ic n="x"/> Cancelar RDO</Btn>}</div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-2)"}}><Btn size="sm" v="secondary" onClick={()=>abrirRdo(item)}><Ic n={fieldReportIsReadOnly(item)?"eye":"edit"}/> {fieldReportIsReadOnly(item)?"Consultar":"Abrir e editar"}</Btn><Btn size="sm" v="secondary" onClick={()=>imprimirRdo(item)}><Ic n="fileText"/> PDF</Btn><Btn size="sm" v="secondary" onClick={()=>duplicarRdo(item)}><Ic n="copy"/> Duplicar</Btn>{item.status!=="cancelado"&&<Btn size="sm" v="destructive" onClick={()=>excluirRdo(item)}><Ic n="x"/> Cancelar RDO</Btn>}</div>
         </article>})}
-        {!rdosFiltrados.length&&<div className="rdo-empty"><strong>Nenhum diário encontrado</strong><p>Ajuste os filtros ou limpe a pesquisa para ver outros registros.</p><Btn v="ghost" onClick={()=>{setInicioRdo("");setFimRdo("");setFiltroObraRdo("all");setFiltroStatusRdo("all");setFiltroClimaRdo("all");setBuscaRdo("");}}>Limpar filtros</Btn></div>}
+        {!rdosFiltrados.length&&(()=>{const total=(data.rdos||[]).length;const soObra=!inicioRdo&&!fimRdo&&filtroStatusRdo==="all"&&filtroClimaRdo==="all"&&!buscaRdo;
+          if(!total)return <div className="rdo-empty"><strong>Nenhum diário registrado ainda</strong><p>O diário registra o dia na obra: equipe, clima, serviços e fotos. Use Novo relatório para começar.</p></div>;
+          if(soObra&&filtroObraRdo!=="all")return <div className="rdo-empty"><strong>Nenhum diário desta obra ainda</strong><p>Use Novo relatório para registrar o primeiro dia desta obra.</p><Btn v="secondary" onClick={()=>setFiltroObraRdo("all")}>Ver diários de todas as obras</Btn></div>;
+          return <div className="rdo-empty"><strong>Nenhum diário encontrado</strong><p>Ajuste os filtros ou limpe a pesquisa para ver outros registros.</p><Btn v="secondary" onClick={()=>{setInicioRdo("");setFimRdo("");setFiltroObraRdo("all");setFiltroStatusRdo("all");setFiltroClimaRdo("all");setBuscaRdo("");}}>Limpar filtros</Btn></div>;})()}
       </div>
-      {fotoPreviewRdo&&<Modal title={`RDO-${String(fotoPreviewRdo.item.codigo||0).padStart(3,"0")} · Foto ${fotoPreviewRdo.index+1}`} onClose={()=>setFotoPreviewRdo(null)} wide><CompanyAssetImage src={fotoPreviewRdo.foto.url} alt={fotoPreviewRdo.foto.legenda||"Foto do diário"} style={{display:"block",width:"100%",maxHeight:"70vh",objectFit:"contain",background:"var(--arcd-surface-inverse)",borderRadius:"var(--arcd-radius-control)"}}/>{fotoPreviewRdo.foto.legenda&&<p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-2)"}}>{fotoPreviewRdo.foto.legenda}</p>}<Btn full v="ghost" onClick={()=>setFotoPreviewRdo(null)} style={{marginTop:"var(--arcd-space-2)"}}>Fechar</Btn></Modal>}
+      {fotoPreviewRdo&&<Modal title={`RDO-${String(fotoPreviewRdo.item.codigo||0).padStart(3,"0")} · Foto ${fotoPreviewRdo.index+1}`} onClose={()=>setFotoPreviewRdo(null)} wide><CompanyAssetImage src={fotoPreviewRdo.foto.url} alt={fotoPreviewRdo.foto.legenda||"Foto do diário"} style={{display:"block",width:"100%",maxHeight:"70vh",objectFit:"contain",background:"var(--arcd-surface-inverse)",borderRadius:"var(--arcd-radius-control)"}}/>{fotoPreviewRdo.foto.legenda&&<p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-2)"}}>{fotoPreviewRdo.foto.legenda}</p>}<Btn full v="secondary" onClick={()=>setFotoPreviewRdo(null)} style={{marginTop:"var(--arcd-space-2)"}}>Fechar</Btn></Modal>}
     </div>;
   }
 
@@ -575,9 +578,9 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}>
         <StandardButton variant="secondary" onClick={voltarHistoricoRdo}>← Histórico dos diários</StandardButton>
         <div style={{display:"flex",gap:"var(--arcd-space-1)"}}>
-          {rdo.id&&!somenteLeituraRdo&&<Btn size="sm" v="danger" onClick={async()=>{if(await excluirRdo(rdo))setModoRdo("lista");}}><Ic n="x"/> Cancelar RDO</Btn>}
-          {rdo.id&&<Btn size="sm" v="ghost" onClick={()=>imprimirRdo(rdo)}><Ic n="fileText"/> PDF</Btn>}
-          {rdo.status==="concluido"&&currentUser?.role==="admin"&&<Btn size="sm" v="warning" onClick={reabrirRdo}><Ic n="edit"/> Reabrir como administrador</Btn>}
+          {rdo.id&&!somenteLeituraRdo&&<Btn size="sm" v="destructive" onClick={async()=>{if(await excluirRdo(rdo))setModoRdo("lista");}}><Ic n="x"/> Cancelar RDO</Btn>}
+          {rdo.id&&<Btn size="sm" v="secondary" onClick={()=>imprimirRdo(rdo)}><Ic n="fileText"/> PDF</Btn>}
+          {rdo.status==="concluido"&&currentUser?.role==="admin"&&<Btn size="sm" v="secondary" onClick={reabrirRdo}><Ic n="edit"/> Reabrir como administrador</Btn>}
           {!somenteLeituraRdo&&<Btn size="sm" v="primary" aria-label="Concluir relatório" onClick={concluirRdo} disabled={!completionRdo.complete} title={!completionRdo.complete?`Pendente: ${completionRdo.pending.map(item=>item.label).join(", ")}`:"Concluir e bloquear o RDO"}><Ic n="check"/> Concluir relatório</Btn>}
         </div>
       </div>
@@ -645,7 +648,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
 
       {/* SERVICOS EXECUTADOS */}
       <Bloco id="rdo-etapa-execucao" titulo="Serviços executados · obrigatório"
-             acao={<Btn v="ghost" size="sm" onClick={() => setServicoModal({ novo: true })}>+ Serviço</Btn>}>
+             acao={<Btn v="secondary" size="sm" onClick={() => setServicoModal({ novo: true })}>+ Serviço</Btn>}>
         {atividadesPrevistas.length>0&&<div><p>Atividades previstas no planejamento para este dia — confirme o que foi realmente executado:</p>{atividadesPrevistas.filter(task=>!(rdo.servicos||[]).some(service=>service.tarefaId===task.id)).map(task=><StandardButton key={task.id} variant="secondary" onClick={()=>setServicoModal({novo:true,tarefaId:task.id})}>Levantar {task.nome}</StandardButton>)}</div>}
         <p>O engenheiro levanta as atividades diariamente. Produção, equipe e horários alimentam as previsões após conclusão e revisão técnica.</p>
         <p>Ponto do dia: {contar(pontoDoDia.filter(row=>['P','M'].includes(row.status)).length,'pessoa','pessoas')} com presença; {pontoDoDia.filter(row=>row.hours!==null).reduce((total,row)=>total+row.hours,0).toLocaleString('pt-BR')} horas com horários completos. Presenças já registradas aparecem na equipe sem digitação repetida.</p>
@@ -690,7 +693,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
       </Bloco>
 
       {/* EFETIVO / PONTO */}
-      <Bloco titulo={`Efetivo e presenças${presentes ? ` (${presentes} presentes${meios ? ` + ${meios} meio período` : ""})` : ""}`} acao={empregadosObra.length?<Btn size="sm" v="ghost" onClick={marcarTodosPresentesRdo}>Marcar todos presentes</Btn>:null}>
+      <Bloco titulo={`Efetivo e presenças${presentes ? ` (${presentes} presentes${meios ? ` + ${meios} meio período` : ""})` : ""}`} acao={empregadosObra.length?<Btn size="sm" v="secondary" onClick={marcarTodosPresentesRdo}>Marcar todos presentes</Btn>:null}>
         <p className="rdo-help">Escolha um estado explícito para cada pessoa. A presença já lançada no ponto aparece como sugestão; o diário não altera o ponto nem a folha.</p>
         {divergenciasPonto.length>0&&<Alert variant="warning" role="status"><AlertDescription>{contar(divergenciasPonto.length,"presença diferente do ponto","presenças diferentes do ponto")}: {divergenciasPonto.map(d=>`${d.name} (diário: ${d.diario}; ponto: ${d.ponto})`).join(" · ")}. Corrija o ponto em Ponto por obra ou ajuste o diário.</AlertDescription></Alert>}
         {empregadosObra.length>8&&<StandardInput className="rdo-list-search" value={buscaEquipeRdo} onChange={e=>setBuscaEquipeRdo(e.target.value)} placeholder="Pesquisar funcionário..." aria-label="Pesquisar funcionário no efetivo"/>}
@@ -993,7 +996,7 @@ function ModalServicoRDO({ data, report, initialTaskId="", servico, tarefas, jaL
         {erro&&<p role="alert" style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-danger-text)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{erro}</p>}
         <div style={{ display: "flex", gap: "var(--arcd-space-2)" }}>
           <Btn full onClick={salvar} disabled={!tarefaId}>Salvar</Btn>
-          {onRemover && <Btn v="danger" onClick={onRemover} aria-label="Remover serviço executado"><Ic n="trash" /></Btn>}
+          {onRemover && <Btn v="destructive" onClick={onRemover} aria-label="Remover serviço executado"><Ic n="trash" /></Btn>}
         </div>
       </div>
     </Modal>

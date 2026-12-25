@@ -38,7 +38,7 @@ export default function ApprovedBaselinePanel({data,obraId,currentUser,dispatchC
   }catch(error){setMessage(error.message||'Falha ao gravar a linha de base. Tente novamente.');}finally{setBusy(false);}
  }
  return <details open={state.open} onToggle={event=>{if(event.currentTarget.open!==state.open)update({open:event.currentTarget.open});}}>
-  <summary>Linha de base aprovada e SPI</summary>
+  <summary>Linha de base aprovada e índice de prazo (SPI)</summary>
   <FormSection title="Versões da linha de base" description="Congele datas, calendário e pesos do orçamento aprovado. Propor não aprova; somente administrador ou diretoria podem aprovar. Cada revisão preserva as versões anteriores.">
    {message&&<Alert><AlertDescription>{message}</AlertDescription></Alert>}
    {!proposal.ok&&<Alert variant="warning"><AlertDescription>{proposal.reason} Ajuste a origem antes de preparar a proposta.</AlertDescription></Alert>}
@@ -50,7 +50,7 @@ export default function ApprovedBaselinePanel({data,obraId,currentUser,dispatchC
    {records.length?<>
     <FilterBar label="Consulta das versões da linha de base" layout="grid">
      <Select label="Versão da linha de base" value={selected?.id||''} onChange={event=>update({selected:event.target.value})} options={records.map(row=>({value:row.id,label:`V${row.number} · ${row.status==='aprovada'?'Aprovada':'Proposta'}${latest?.id===row.id?' · vigente':''}`}))}/>
-     <Input label="Referência do SPI" type="date" value={state.asOf} onChange={event=>update({asOf:event.target.value})}/>
+     <Input label="Data de referência do índice de prazo" type="date" value={state.asOf} onChange={event=>update({asOf:event.target.value})}/>
     </FilterBar>
     <p>V{selected?.number} · {selected?.reason} · proposta por {selected?.createdBy||'Autor não informado'} em {date(selected?.createdAt)}. {selected?.status==='aprovada'?`Aprovada por ${selected.approvedBy} em ${date(selected.approvedAt)}. Conteúdo imutável.`:'Proposta ainda sem efeito no SPI.'}</p>
     {selected?.status==='rascunho'&&canApprove&&<Button disabled={busy||!proposal.ok||proposal.signature!==selected.sourceSignature} onClick={()=>command(BASELINE_COMMAND.SCHEDULE_BASELINE_APPROVED)}>Aprovar linha de base V{selected.number}</Button>}
@@ -60,7 +60,7 @@ export default function ApprovedBaselinePanel({data,obraId,currentUser,dispatchC
      <p>Dias da semana trabalhados: {selected?.snapshot.calendar.weekdays.map(day=>['domingo','segunda','terça','quarta','quinta','sexta','sábado'][day]).join(', ')}. Feriados excluídos: {selected?.snapshot.calendar.holidays.map(date).join(', ')||'Nenhum'}. Atividades sem valor não afetam o SPI.</p>
      <BaselineTable title="Itens congelados da versão" headers={['Item / atividade','Início','Fim','Quantidade','Peso orçamentário']} rows={(selected?.snapshot.items||[]).map(item=>[`${item.name} · ${item.id} / ${item.taskId}`,date(item.start),date(item.finish),`${item.quantity} ${item.unit}`,money(item.budgetCents)])}/>
     </details>
-    {selected?.status==='aprovada'&&<><h3>SPI da versão consultada</h3><p>SPI: {spi.spi===null?'Não disponível':spi.spi.toLocaleString('pt-BR',{maximumFractionDigits:3})} · valor planejado: {money(spi.pv)} · valor agregado: {money(spi.ev)}. {spi.reason||'Abaixo de 1: valor agregado inferior ao planejado. Acima de 1: superior. Não converte desempenho em dias de atraso.'}</p></>}
+    {selected?.status==='aprovada'&&<><h3>Índice de prazo (SPI) da versão consultada</h3><p>SPI: {spi.spi===null?'Não disponível':spi.spi.toLocaleString('pt-BR',{maximumFractionDigits:3})} · valor planejado: {money(spi.pv)} · valor agregado: {money(spi.ev)}. {spi.reason||'Abaixo de 1: valor agregado inferior ao planejado. Acima de 1: superior. Não converte desempenho em dias de atraso.'}</p></>}
    </>:<p>Nenhuma versão registrada. Prepare uma proposta, confira os itens e solicite aprovação. Fotografias antigas de datas não são convertidas automaticamente em versões aprovadas.</p>}
   </FormSection>
  </details>;

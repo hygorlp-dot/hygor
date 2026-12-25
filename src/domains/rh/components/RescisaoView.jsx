@@ -314,8 +314,8 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
       />
 
       {/* Selecionar funcionário */}
-      <div style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderTop:"3px solid var(--arcd-action-primary)",padding:"var(--arcd-space-3)",borderRadius:"var(--arcd-box-radius)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
-        <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)"}}> Trabalhador</p>
+      <div style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",padding:"var(--arcd-space-3)",borderRadius:"var(--arcd-box-radius)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
+        <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Trabalhador</p>
         <Sel label="Selecionar da lista (ou preencha manualmente abaixo)"
           value={form.empId}
           onChange={selectEmp}
@@ -323,15 +323,15 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
         />
         <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
           <Inp label="Nome completo *" value={form.empName} onChange={F("empName")} placeholder="Nome do trabalhador"/>
-          <Inp label="CPF" value={form.empCPF} onChange={v=>F("empCPF")(fmtCPF(v))} placeholder="000.000.000-00"/>
+          <Inp label="CPF (sai no documento)" value={form.empCPF} onChange={v=>F("empCPF")(fmtCPF(v))} placeholder="000.000.000-00"/>
           <Inp label="Função" value={form.empFuncao} onChange={F("empFuncao")} placeholder="Pedreiro, servente..."/>
           <Inp label="Obra" value={form.obraName} onChange={F("obraName")} placeholder="Nome da obra"/>
         </div>
       </div>
 
       {/* Datas e valores */}
-      <div style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderTop:"3px solid var(--arcd-warning-text)",padding:"var(--arcd-space-3)",borderRadius:"var(--arcd-box-radius)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
-        <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-warning-text)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)"}}> Período e Valores</p>
+      <div style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",padding:"var(--arcd-space-3)",borderRadius:"var(--arcd-box-radius)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
+        <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Período e valores</p>
         <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
           <Inp label="Data de admissão *"  type="date" value={form.admissao}    onChange={F("admissao")}/>
           <Inp label="Data de rescisão *"  type="date" value={form.demissao}    onChange={F("demissao")}/>
@@ -373,7 +373,7 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
         {form.admissao && form.demissao && calc && (
           <div style={{background:"color-mix(in srgb, var(--arcd-action-primary) 7%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 20%, transparent)",padding:"var(--arcd-space-2) var(--arcd-space-3)",borderRadius:"var(--arcd-box-radius)"}}>
             <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>
-               {calc.anos > 0 ? `${contar(calc.anos,"ano","anos")}, ` : ""}{calc.totalMeses % 12} mês(es) e {contar(calc.diasResto,"dia","dias")} de serviço
+               {calc.anos > 0 ? `${contar(calc.anos,"ano","anos")}, ` : ""}{contar(calc.totalMeses % 12,"mês","meses")} e {contar(calc.diasResto,"dia","dias")} de serviço
                <span style={{color:"var(--arcd-text-muted)"}}>{contar(calc.avos13,"avo","avos")} para 13º e férias</span>
             </p>
           </div>
@@ -382,13 +382,13 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
 
       {/* Verbas rescisórias - ocultar no acordo interno */}
       {form.tipo !== "acordo_interno" && (
-      <div style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderTop:"3px solid var(--arcd-success-text)",padding:"var(--arcd-space-3)",borderRadius:"var(--arcd-box-radius)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
-        <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-success-text)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)"}}> Verbas rescisórias</p>
+      <div style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",padding:"var(--arcd-space-3)",borderRadius:"var(--arcd-box-radius)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
+        <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Verbas rescisórias</p>
         {[
           ["incluirSaldo",  "Saldo de salário",              true],
           ["incluir13",     "13º salário proporcional",      true],
           ["incluirFerias", "Férias proporcionais + 1/3",    true],
-          ["incluirAviso",  "Aviso prévio (30 dias)",        false],
+          ["incluirAviso",  "Aviso prévio indenizado (30 dias)", false],
         ].map(([key, label, def]) => (
           <label key={key} style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",cursor:"pointer",padding:"var(--arcd-space-2)",background:form[key]?"color-mix(in srgb, var(--arcd-success-text) 5%, transparent)":"transparent",borderRadius:"var(--arcd-box-radius)",border:`var(--arcd-border-width) solid ${form[key]?"var(--arcd-success-text)"+"33":"var(--arcd-border-default)"}`}}>
             <div onClick={()=>F(key)(!form[key])} style={{width:20,height:20,border:`2px solid ${form[key]?"var(--arcd-success-text)":"var(--arcd-text-secondary)"}`,background:form[key]?"var(--arcd-success-text)":"transparent",borderRadius:"var(--arcd-radius-control)",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,cursor:"pointer"}}>
@@ -401,19 +401,20 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
                   {key==="incluirSaldo"  && `${form.diasNoMes||0} dias x R$ ${Number((Number(form.valorMensal||0)/30)).toFixed(2)} = ${fmt(calc.saldoSalario)}`}
                   {key==="incluir13"     && `${calc.avos13}/12 x ${fmt(Number(form.valorMensal||0))} = ${fmt(calc.dec13)}`}
                   {key==="incluirFerias" && `${calc.avosFerias}/12 x ${fmt(Number(form.valorMensal||0))} x 4/3 = ${fmt(calc.feriasTotal)}`}
-                  {key==="incluirAviso"  && (form.tipo==="sem_justa_causa"||form.tipo==="acordo_mutuo") && `${fmt(calc.avisoPrevio)}`}
+                  {key==="incluirAviso"  && (form.tipo==="sem_justa_causa"||form.tipo==="acordo_mutuo") && `${form.tipo==="acordo_mutuo"?"Metade do valor mensal":"Um valor mensal"} = ${fmt(calc.avisoPrevio)}`}
                   {key==="incluirAviso"  && form.tipo!=="sem_justa_causa" && form.tipo!=="acordo_mutuo" && <span style={{color:"var(--arcd-danger-text)"}}>não aplicável neste tipo de rescisão</span>}
                 </p>
               )}
             </div>
           </label>
         ))}
+        <p className="arcd-field__description">Aviso prévio com 30 dias fixos: um valor mensal (metade no acordo). Os 3 dias por ano de casa da Lei 12.506/2011 não entram; confira antes de assinar.</p>
       </div>
       )} {/* fim {form.tipo !== "acordo_interno"} */}
 
       {/* Descontos */}
-      <div style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderTop:"3px solid var(--arcd-danger-text)",padding:"var(--arcd-space-3)",borderRadius:"var(--arcd-box-radius)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
-        <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-danger-text)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)"}}> Descontos</p>
+      <div style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",padding:"var(--arcd-space-3)",borderRadius:"var(--arcd-box-radius)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
+        <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Descontos</p>
         <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
           <Inp label="Adiantamentos (R$)" type="number" value={form.descAdiantamento} onChange={F("descAdiantamento")} placeholder="0,00"/>
           <Inp label="Outros descontos (R$)" type="number" value={form.descOutros} onChange={F("descOutros")} placeholder="0,00"/>
@@ -449,11 +450,12 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
       {/* Observações e ações */}
       <Inp label="Observações (aparece no documento)" value={form.obs} onChange={F("obs")} multiline placeholder="Informações adicionais, acordos, pendências..."/>
 
-      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)"}}>
-        <Btn v="ghost" onClick={resetDraft.requestClose} disabled={salvando} full><Ic n="x"/> Limpar cálculo</Btn>
-        <Btn v="ghost" onClick={()=>gerarPDF()} full disabled={!calc}><Ic n="file"/> Gerar PDF</Btn>
+      <div className="mrc-dialog-actions">
+        <Btn v="quiet" onClick={resetDraft.requestClose} disabled={salvando}><Ic n="x"/> Limpar cálculo</Btn>
+        <Btn v="secondary" onClick={()=>gerarPDF()} disabled={!calc}><Ic n="file"/> Gerar PDF</Btn>
+        <Btn v="primary" onClick={salvar} disabled={!calc||salvando}><Ic n="check"/> {salvando?"Salvando e auditando...":"Salvar no histórico"}</Btn>
       </div>
-      <Btn onClick={salvar} full disabled={!calc||salvando}><Ic n="check"/> {salvando?"Salvando e auditando...":"Salvar no histórico"}</Btn>
+      {!calc&&<p className="arcd-field__description">Gerar PDF e Salvar no histórico ficam disponíveis depois do cálculo.</p>}
 
       {/* Histórico */}
       <StandardButton variant="secondary" onClick={()=>setHistory(h=>!h)} aria-expanded={history} className="justify-start text-left">
@@ -492,19 +494,19 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
                 auditoria de 20/08/2026). Para corrigir uma rescisão ativa, o
                 caminho correto é cancelar (com motivo e trilha de auditoria)
                 e então reabrir o cancelado. */}
-            {String(r.status||"").toLowerCase()==="cancelada"&&<Btn size="sm" v="ghost" onClick={()=>{setForm({...r,id:uid()});setHistory(false);}}>
+            {String(r.status||"").toLowerCase()==="cancelada"&&<Btn size="sm" v="secondary" onClick={()=>{setForm({...r,id:uid()});setHistory(false);}}>
               <Ic n="edit"/> Reabrir
             </Btn>}
-            <Btn size="sm" v="ghost" onClick={()=>gerarPDF(r)}>
+            <Btn size="sm" v="secondary" onClick={()=>gerarPDF(r)}>
               <Ic n="file"/> PDF
             </Btn>
-            {String(r.status||"").toLowerCase()!=="cancelada"&&<Btn size="sm" v="danger" disabled={salvando} onClick={()=>cancelarRescisao(r)}><Ic n="trash"/></Btn>}
+            {String(r.status||"").toLowerCase()!=="cancelada"&&<Btn size="sm" v="destructive" disabled={salvando} onClick={()=>cancelarRescisao(r)}><Ic n="trash"/></Btn>}
           </div>
         </div>
       ))}
 
       <UnsavedChangesPrompt guard={resetDraft} title="Limpar cálculo?" description="Limpa só o rascunho. Rescisões do histórico são preservadas." confirmLabel="Limpar cálculo"/>
-      {rescCancelModal&&<Modal title="Cancelar rescisão" onClose={()=>setRescCancelModal(null)}><div className="team-confirm"><p>Cancele a rescisão de <strong>{rescCancelModal.empName}</strong>. O registro é preservado no histórico para auditoria.</p><Inp label="Motivo do cancelamento *" value={rescCancelReason} onChange={setRescCancelReason} multiline placeholder="Explique por que esta rescisão está sendo cancelada"/><div><Btn v="ghost" full onClick={()=>setRescCancelModal(null)}>Cancelar</Btn><Btn v="danger" full loading={salvando} onClick={confirmCancelarRescisao}>Confirmar cancelamento</Btn></div></div></Modal>}
+      {rescCancelModal&&<Modal title="Cancelar rescisão" onClose={()=>setRescCancelModal(null)}><div className="team-confirm"><p>Cancele a rescisão de <strong>{rescCancelModal.empName}</strong>. O registro é preservado no histórico para auditoria.</p><Inp label="Motivo do cancelamento *" value={rescCancelReason} onChange={setRescCancelReason} multiline placeholder="Explique por que esta rescisão está sendo cancelada"/><div><Btn v="secondary" full onClick={()=>setRescCancelModal(null)}>Cancelar</Btn><Btn v="destructive" full loading={salvando} onClick={confirmCancelarRescisao}>Confirmar cancelamento</Btn></div></div></Modal>}
     </div>
   );
 }
