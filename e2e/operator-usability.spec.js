@@ -94,7 +94,7 @@ for(const width of [390,1440])test.describe(`${width}px`,()=>{
   // Reload the existing session into Obras, retaining the selected work context.
   await page.evaluate(id=>sessionStorage.setItem(`arcd-section:${id}`,'obras'),profile.id);await page.reload();
   await page.getByRole('heading',{name:'Residencial Horizonte',exact:true}).click();
-  await navigate('med','Obra','Medição física');
+  await navigate('med','Obra','Avanço físico');
   await expect(page.getByText('Sem base de valor',{exact:true})).toBeVisible();
   await expect(page.getByRole('textbox',{name:'Buscar serviço da medição',exact:true})).toBeVisible();
   await page.getByRole('textbox',{name:'Buscar serviço da medição',exact:true}).fill('serviço inexistente');

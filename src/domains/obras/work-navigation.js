@@ -2,7 +2,7 @@
 export function workNavigationGroups(admin=false) {
   return [
     {id:'geral',label:'Geral',itens:[['geral','Visão geral',null]]},
-    {id:'obra',label:'Obra',itens:[['orc','Orçamento','orc'],['plan','Planejamento','plan'],['rdo','Diário de obra','rdo'],['med','Medição física','med'],['seguranca','Segurança',null]]},
+    {id:'obra',label:'Obra',itens:[['orc','Orçamento','orc'],['plan','Planejamento','plan'],['rdo','Diário de obra','rdo'],['med','Avanço físico','med'],['seguranca','Segurança',null]]},
     {id:'qualidade',label:'Gestão da qualidade',itens:[['qualidade','FVS / FVM',null],['conferencia','Conferência','conferencia']]},
     {id:'suprimentos',label:'Suprimentos',itens:[['cmp','Compras','cmp'],['est','Estoque','est']]},
     {id:'financeiro',label:'Financeiro',itens:[['dre','DRE da obra','dre']]},

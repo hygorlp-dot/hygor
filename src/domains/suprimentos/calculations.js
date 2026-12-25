@@ -7,7 +7,7 @@ const number = value => Number(value || 0);
 const dayMs = 24 * 60 * 60 * 1000;
 // Mesma lista de status inativos do estoque (estornada incluída): o mesmo
 // movimento não pode contar de um lado e não contar do outro.
-const cancelled = record => ["cancelado", "cancelada", "estornado", "estornada", "rejeitado", "rejeitada", "arquivado", "arquivada"]
+export const cancelled = record => ["cancelado", "cancelada", "estornado", "estornada", "rejeitado", "rejeitada", "arquivado", "arquivada"]
   .includes(String(record?.status || "").toLowerCase());
 
 export const parseLocalDate = value => {

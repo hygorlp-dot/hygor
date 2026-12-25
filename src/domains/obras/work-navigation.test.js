@@ -4,7 +4,7 @@ import {workNavigationGroups,workNavigationTarget} from './work-navigation.js';
 describe('destinos da obra',()=>{
  it('separa a cobrança do cliente do avanço físico',()=>{
   expect(workNavigationTarget('medicoes')).toMatchObject({id:'medicoes',global:true,label:'Medições a faturar'});
-  expect(workNavigationTarget('med')).toMatchObject({id:'med',global:false,group:'obra',label:'Medição física'});
+  expect(workNavigationTarget('med')).toMatchObject({id:'med',global:false,group:'obra',label:'Avanço físico'});
  });
  it('todos os destinos internos têm um grupo e identidade única',()=>{
   const items=workNavigationGroups(true).flatMap(group=>group.itens.map(([id])=>({id,group:group.id})));

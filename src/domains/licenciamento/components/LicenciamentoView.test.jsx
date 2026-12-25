@@ -1,0 +1,60 @@
+// @vitest-environment jsdom
+import {act} from 'react';
+import {createRoot} from 'react-dom/client';
+import {afterEach,beforeEach,expect,it,vi} from 'vitest';
+import Licenciamento from './LicenciamentoView.jsx';
+
+let host,root;
+beforeEach(()=>{
+  globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+  window.matchMedia||=()=>({matches:false,addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}});
+  host=document.body.appendChild(document.createElement('div'));root=createRoot(host);
+});
+afterEach(async()=>{await act(async()=>root.unmount());host.remove();});
+
+const data={obras:[{id:'o1',name:'Obra teste',status:'active'}],usuarios:[{id:'u1',nome:'Ana'},{id:'u2',nome:'Bruno'}],licencas:[]};
+const montar=async dispatchCommand=>act(async()=>root.render(<Licenciamento data={data} obraIdFixo="o1" showToast={vi.fn()} currentUser={{id:'u1',nome:'Ana',role:'admin'}} dispatchCommand={dispatchCommand}/>));
+const comandoDe=dispatchCommand=>dispatchCommand.mock.calls.at(-1)[0](data).payload.license;
+
+it('a situação de cada documento é um seletor com rótulo e grava o status escolhido',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true}));
+  await montar(dispatchCommand);
+  const situacao=host.querySelector('select[aria-label="Situação de Taxa administrativa"]');
+  expect(situacao.value).toBe('pendente');
+  await act(async()=>{situacao.value='entregue';situacao.dispatchEvent(new Event('change',{bubbles:true}));});
+  const item=Object.values(comandoDe(dispatchCommand).itens)[0];
+  expect(item.status).toBe('entregue');
+  expect(item.data).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+});
+
+it('sem documento concluído, Gerar dossiê não é a ação principal e o responsável pode ser definido em lote',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true}));
+  await montar(dispatchCommand);
+  const dossie=[...host.querySelectorAll('button')].find(b=>b.textContent.includes('Gerar dossiê'));
+  expect(dossie.getAttribute('data-variant')).toBe('secondary');
+  const lote=host.querySelector('select[aria-label="Responsável dos documentos sem responsável"]');
+  await act(async()=>{lote.value='u2';lote.dispatchEvent(new Event('change',{bubbles:true}));});
+  await act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent.trim()==='Aplicar aos sem responsável').click());
+  expect(dispatchCommand).toHaveBeenCalledTimes(1);
+  const itens=Object.values(comandoDe(dispatchCommand).itens);
+  expect(itens.length).toBeGreaterThan(1);
+  expect(itens.every(i=>i.responsavelId==='u2')).toBe(true);
+});
+
+it('se a gravação em lote falhar, a escolha do responsável continua no seletor',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:false,reason:'Sem conexão'}));
+  await montar(dispatchCommand);
+  const lote=host.querySelector('select[aria-label="Responsável dos documentos sem responsável"]');
+  await act(async()=>{lote.value='u2';lote.dispatchEvent(new Event('change',{bubbles:true}));});
+  await act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent.trim()==='Aplicar aos sem responsável').click());
+  expect(dispatchCommand).toHaveBeenCalledTimes(1);
+  expect(host.querySelector('select[aria-label="Responsável dos documentos sem responsável"]').value).toBe('u2');
+});
+
+it('Aprovados com zero fica neutro',async()=>{
+  await montar(vi.fn(async()=>({ok:true})));
+  const grupo=host.querySelector('[aria-label="Situação dos documentos"]');
+  const aprovados=[...grupo.querySelectorAll('span')].find(s=>s.textContent.startsWith('Aprovados')).querySelector('b');
+  expect(aprovados.textContent).toBe('0');
+  expect(aprovados.getAttribute('style')).toBeNull();
+});
