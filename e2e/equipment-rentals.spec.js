@@ -351,8 +351,10 @@ for (const [width,height,theme] of [[1440,900,"marcell"],[1440,900,"noite"],[390
     await page.setViewportSize({width,height});
     await page.addInitScript(value => localStorage.setItem("arcd-theme",value), theme);
     await abrirCentral(page,{comandos:true,direto:width<700});
-    const open=page.getByRole("button",{name:"Novo cliente"});
+    // Novo cliente da locadora fica no menu Cadastros (uma ação principal no cabeçalho).
+    const open=page.locator("details.equipment-registry-menu > summary");
     await open.click();
+    await page.getByRole("button",{name:"Novo cliente da locadora"}).click();
     const dialog=page.getByRole("dialog",{name:"Novo cliente da locadora"});
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button",{name:"Salvar cliente"}).click();
@@ -381,7 +383,7 @@ for (const theme of ["marcell", "noite"]) for (const width of [1440, 390]) {
     await abrirCentral(page, { direto: width < 700 });
     if (width < 700) await page.getByRole("combobox",{name:"Fluxo de equipamentos e locações",exact:true}).selectOption("gestao");
     else await page.getByRole("button", { name:/^Mapa de ocupação/ }).click();
-    const grade = page.getByRole("region", { name:"Demonstrativo financeiro dos equipamentos" });
+    const grade = page.getByRole("region", { name:/^Mapa de ocupação de / });
     await expect(grade).toBeVisible();
 
     await page.getByRole("combobox", { name:"Obra" }).selectOption("ob-a");

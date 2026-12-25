@@ -6,4 +6,17 @@
   cursor: help;
 }
 .mrc-termo:focus-visible { outline: 2px solid var(--arcd-focus-ring); outline-offset: 2px; border-radius: var(--arcd-radius-control); }
-.mrc-termo-dica { vertical-align: middle; color: var(--arcd-text-secondary); }
+/* Ícone "o que é?" ao lado de um termo: discreto no desktop, alvo de toque no celular. */
+[data-theme] .mrc-termo-dica {
+  vertical-align: middle;
+  min-inline-size: var(--arcd-icon-size-md);
+  min-block-size: var(--arcd-icon-size-md);
+  inline-size: auto;
+  block-size: auto;
+  padding: 0;
+  color: var(--arcd-text-secondary);
+}
+.mrc-termo-dica svg { inline-size: var(--arcd-icon-size-sm); block-size: var(--arcd-icon-size-sm); }
+@media (pointer: coarse), (max-width: 767px) {
+  [data-theme] .mrc-termo-dica { min-inline-size: var(--arcd-touch-target-min); min-block-size: var(--arcd-touch-target-min); margin-block: calc(var(--arcd-space-3) * -1); }
+}
