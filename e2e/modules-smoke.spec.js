@@ -190,15 +190,18 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         await migrateDialog.getByRole("button",{name:"Criar cadastro físico"}).click();
         await expect(page.getByText("Cadastro físico criado. Equipamentos e históricos legados foram preservados.")).toBeVisible();
         await page.getByRole("button",{name:/Mapa de ocupação/}).click();
-        await expect(page.getByText("R = Reserva")).toBeVisible();
+        // Legenda junto da grade (24/12/2026): cada item traz a sigla e o significado.
+        const legenda=page.getByRole("list",{name:"Legenda do mapa"});
+        await expect(legenda.getByRole("listitem").filter({hasText:/^RReserva$/})).toBeVisible();
+        await expect(legenda.getByRole("listitem").filter({hasText:/^LLocação$/})).toBeVisible();
         // A célula do dia mostra só o número de unidades livres (sem repetir a
         // palavra "livre" em cada uma das 24+ colunas por linha - achado de
-        // auditoria de design corrigido em 17/08/2026); a legenda explica o
-        // número uma única vez, fora da grade.
-        await expect(page.getByText("Número abaixo da sigla = unidades livres no dia")).toBeVisible();
-        await page.getByLabel("Mês").selectOption("2026-07");
+        // auditoria de design corrigido em 17/08/2026); o texto abaixo da grade
+        // explica o número uma única vez.
+        await expect(page.getByText(/o número abaixo, as unidades livres na frota toda/)).toBeVisible();
+        await page.getByLabel("Mês",{exact:true}).selectOption("2026-07");
         await expect(page.getByText("R1").first()).toBeVisible();
-        await page.getByRole("button",{name:/Reservar \/ bloquear/}).click();
+        await page.getByRole("button",{name:/Reservar ou bloquear/}).click();
         const reservationDialog=page.getByRole("dialog",{name:"Reservar ou bloquear equipamento"});
         await expect(reservationDialog).toBeVisible();
         await reservationDialog.getByLabel("Equipamento *").selectOption("eq-qa");
@@ -312,7 +315,9 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         // pipeline de comandos e `salvarManut` não tinha try/catch/trava.
         // Cobre a lacuna registrada em docs/AUDITORIA_EQUIPAMENTOS.md
         // ("integração UI→comando→toast não tem rede de segurança").
-        await page.getByRole("button",{name:"Proprietários"}).click();
+        // Proprietários fica no menu Cadastros do cabeçalho desde 24/12/2026.
+        await page.locator("details.equipment-registry-menu > summary").click();
+        await page.getByRole("button",{name:"Proprietários de equipamentos"}).click();
         const ownerDialog=page.getByRole("dialog",{name:"Novo proprietário (terceiro)"});
         await ownerDialog.getByLabel("Nome *").fill("Locadora QA Ltda");
         await ownerDialog.getByRole("button",{name:"Salvar proprietário"}).click();

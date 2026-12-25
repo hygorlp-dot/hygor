@@ -69,7 +69,7 @@ export const equipmentImageFor=equipment=>{
     src:IMAGE_FILES[type],
     source:"ai",
     type,
-    label:manual==="auto"?"Imagem IA automática":"Imagem IA selecionada",
+    label:manual==="auto"?"Ilustração automática":"Ilustração escolhida",
     approximate:manual==="auto"&&!!inferred,
   };
 };

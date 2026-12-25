@@ -337,11 +337,14 @@
 
 @media screen and (max-width: 767px) {
   .arcd-main[data-workspace] .equipment-fleet-card > .equipment-photo { width: 72px; grid-column: 1; grid-row: 1; }
+  /* Na foto compacta, a etiqueta Foto/Ilustração usa a largura toda, sem reticências. */
+  .arcd-main[data-workspace] .equipment-fleet-card > .equipment-photo figcaption { inset-inline: var(--arcd-space-half); bottom: var(--arcd-space-half); max-width: none; padding-inline: var(--arcd-space-half); text-align: center; }
   .equipment-fleet-card__body { display: contents; }
   .equipment-fleet-card__body > * { grid-column: 1 / -1; }
   .equipment-fleet-card__body > div:first-child { grid-column: 2; grid-row: 1; }
-  .arcd-main[data-workspace] .equipment-fleet-card[data-compact] { grid-template-columns: minmax(0, 1fr); }
-  .equipment-fleet-card[data-compact] .equipment-fleet-card__body > div:first-child { grid-column: 1; }
+  /* Celular: a foto fica compacta (72 px) ao lado do nome; sem foto, o cartão usa a largura toda. */
+  .arcd-main[data-workspace] .equipment-fleet-card[data-compact]:not(:has(> .equipment-photo)) { grid-template-columns: minmax(0, 1fr); }
+  .equipment-fleet-card[data-compact]:not(:has(> .equipment-photo)) .equipment-fleet-card__body > div:first-child { grid-column: 1; }
 }
 @media screen and (max-width: 640px) {
   .arcd-main[data-workspace] .supplier-table tr { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--arcd-space-2); }

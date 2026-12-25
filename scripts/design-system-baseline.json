@@ -253,11 +253,10 @@
       "plural-parenthesis": 6
     },
     "src/domains/equipamentos/components/EquipamentosView.jsx": {
-      "literal-spacing": 3,
-      "literal-typography": 61,
+      "literal-spacing": 1,
+      "literal-typography": 47,
       "native-control": 7,
-      "inline-style": 252,
-      "plural-parenthesis": 6
+      "inline-style": 211
     },
     "src/domains/equipamentos/components/RentalOperationsPanel.jsx": {
       "native-control": 5,
