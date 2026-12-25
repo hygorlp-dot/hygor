@@ -160,6 +160,9 @@ for(const role of ['admin','engenheiro'])test(`remover capa respeita a confirma√
     await dialog.getByRole('button',{name:'Cancelar',exact:true}).click();
     await expect(dialog).toBeHidden();
     expect(saves).toHaveLength(0);
+    // Escolher um item fecha o menu e o foco volta ao bot√£o do menu (RecordMore).
+    await expect(menu).toBeFocused();
+    await menu.click();
     await page.getByRole('button',{name:'Remover capa',exact:true}).click();
     await dialog.getByRole('button',{name:'Remover capa',exact:true}).click();
     await expect(dialog).toBeHidden();
