@@ -11,6 +11,8 @@ import { Input } from "../../../design-system/primitives/Input.jsx";
 import { Select } from "../../../design-system/primitives/Select.jsx";
 import { Dialog } from "../../../design-system/primitives/Dialog.jsx";
 import { PageHeader, SummaryCard } from "../../../design-system/patterns";
+import { ErrorState } from "../../../design-system/patterns/FeedbackState.jsx";
+import { UI_TEXT } from "../../../design-system/copy.js";
 import { filtrarEquipeObras, SITUACOES_EQUIPE } from "../equipe-obras";
 import { TIPOS_EVENTO_JORNADA } from "../evento";
 import "./equipe-obras.css";
@@ -28,7 +30,7 @@ export function Avatar({ pessoa }) {
     : <span className="equipe-obras__avatar" aria-hidden="true">{iniciais}</span>;
 }
 function Pessoa({ pessoa, fuso, onOpen }) {
-  return <StandardButton variant="secondary" type="button" className="equipe-obras__pessoa" onClick={() => onOpen(pessoa.id)} aria-label={`Ver jornada de ${pessoa.nome}: ${SITUACOES_EQUIPE[pessoa.situacao]}`}>
+  return <StandardButton variant="secondary" type="button" className="equipe-obras__pessoa" onClick={() => onOpen(pessoa.id)}>
     <Avatar pessoa={pessoa} /><strong>{pessoa.nome}</strong><span>{pessoa.funcao || "Função não informada"}</span>
     <span key={`${pessoa.situacao}:${pessoa.horario}`} className="equipe-obras__status" data-status={pessoa.situacao}>{SITUACOES_EQUIPE[pessoa.situacao]}</span>
     {pessoa.horario && <time dateTime={pessoa.horario}>{hora(pessoa.horario, fuso)}</time>}
@@ -70,12 +72,15 @@ export default function EquipeObrasView({ onTab, allowedTabs = [] }) {
   const contar = status => filtrado.pessoas.filter(p => p.situacao === status).length;
   const abrir = id => setSelecionado(id);
   const mudarDetalhe = useCallback(aberto => { if (!aberto) setSelecionado(null); }, []);
-  const data = snapshot ? new Date(`${snapshot.dia}T12:00:00Z`).toLocaleDateString("pt-BR", { timeZone: snapshot.fuso, weekday: "long", day: "2-digit", month: "long", year: "numeric" }) : "Carregando data do servidor";
+  const data = snapshot ? new Date(`${snapshot.dia}T12:00:00Z`).toLocaleDateString("pt-BR", { timeZone: snapshot.fuso, weekday: "long", day: "2-digit", month: "long", year: "numeric" }) : erro ? "Consulta não concluída" : "Carregando data do servidor";
   return <div className="equipe-obras">
     <PageHeader title="Equipe nas Obras" description={data} primaryAction={<Button variant="secondary" onClick={carregar} loading={carregando} disabled={!online}><RefreshCw size={16} /> Atualizar</Button>} />
-    <div className="equipe-obras__conexao" role="status">{online && !erro ? <Wifi size={16} /> : <WifiOff size={16} />}<span>{!online ? "Sem conexão — os dados podem estar desatualizados" : erro ? "Falha na atualização — mantendo a última consulta" : "Consulta automática a cada 20 segundos"}{snapshot && ` · Atualizado às ${hora(snapshot.servidorMs, snapshot.fuso)}`}</span></div>
+    {/* Sem consulta válida, o erro é o único estado da tela: sem indicadores "—" nem avisos repetidos. */}
+    {!snapshot && erro ? <ErrorState title="Não foi possível consultar a equipe nas obras" description={online ? erro : "Sem conexão. Conecte-se e tente de novo."}
+      action={<Button variant="secondary" onClick={carregar} loading={carregando} disabled={!online}>{UI_TEXT.actions.retry}</Button>} /> : <>
+    {erro ? <div role="alert" className="equipe-obras__erro"><WifiOff size={16} aria-hidden="true" /><span>{erro} Mostrando a consulta das {hora(snapshot.servidorMs, snapshot.fuso)}.</span><Button variant="secondary" onClick={carregar} loading={carregando} disabled={!online}>{UI_TEXT.actions.retry}</Button></div>
+      : <div className="equipe-obras__conexao" role="status">{online ? <Wifi size={16} /> : <WifiOff size={16} />}<span>{!online ? "Sem conexão — os dados podem estar desatualizados" : "Consulta automática a cada 20 segundos"}{snapshot && ` · Atualizado às ${hora(snapshot.servidorMs, snapshot.fuso)}`}</span></div>}
     <p className="equipe-obras__nota">Posição baseada na obra dos registros de ponto recebidos. Batidas offline aparecem após a sincronização.</p>
-    {erro && <div role="alert" className="equipe-obras__erro">{erro} <Button variant="ghost" onClick={carregar} disabled={!online}>Tentar novamente</Button></div>}
     <div className="equipe-obras__filtros">
       <Input label="Buscar funcionário ou obra" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Nome do funcionário ou da obra" type="search" />
       <Select label="Obra" value={obraId} onChange={e => setObraId(e.target.value)} options={[{ value: "", label: "Todas as obras" }, ...(snapshot?.obras || []).map(o => ({ value: o.id, label: o.name }))]} />
@@ -88,7 +93,7 @@ export default function EquipeObrasView({ onTab, allowedTabs = [] }) {
       <SummaryCard label="Faltas confirmadas" value={snapshot ? contar("falta") : "—"} detail="Confirmadas na gestão do ponto" />
       <SummaryCard label="Obras em atividade" value={snapshot ? new Set(filtrado.pessoas.filter(p => p.situacao === "atividade").map(p => p.obraId)).size : "—"} detail="Conforme os filtros aplicados" />
     </div>
-    {!snapshot && (online&&carregando?<LoadingState label="obras e jornadas"/>:<p role="status">{online?"Aguardando consulta. Use Atualizar para tentar novamente.":"Conecte-se para carregar a equipe."}</p>)}
+    {!snapshot && (online&&carregando?<LoadingState label="obras e jornadas"/>:<p role="status">{online?"Consultando a equipe…":"Conecte-se para carregar a equipe."}</p>)}
     {snapshot && <>
       {!snapshot.obras.length && <p>Nenhuma obra disponível para seu acesso.</p>}
       {!snapshot.pessoas.length && <p>Nenhum funcionário disponível para seu acesso.</p>}
@@ -110,6 +115,7 @@ export default function EquipeObrasView({ onTab, allowedTabs = [] }) {
         {!filtrado.pessoas.some(p => !p.obraId) && <p>Nenhum funcionário fora das obras nos filtros atuais.</p>}
       </section>
       <details className="equipe-obras__limites"><summary>Como este painel interpreta os registros</summary><ul>{snapshot.limitacoes.map(l => <li key={l}>{l}</li>)}</ul></details>
+    </>}
     </>}
     <Dialog className="equipe-obras__dialog" open={detalheAberto} onOpenChange={mudarDetalhe} title={detalhe?.nome || "Jornada"}>
       {detalhe && <div className="equipe-obras__detalhe"><Avatar pessoa={detalhe} /><p>{detalhe.funcao}</p><strong>{SITUACOES_EQUIPE[detalhe.situacao]}</strong><p>Obra registrada: {nomeObra(detalhe.obraRegistradaId)}</p>

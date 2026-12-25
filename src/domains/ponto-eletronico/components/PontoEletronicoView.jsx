@@ -4,7 +4,8 @@ import {ChoiceControl} from '../../../design-system/primitives/ChoiceControl.jsx
 import {Input as StandardInput} from '../../../components/ui/input.jsx';
 import {PageHeader} from "../../../design-system/patterns/PageHeader.jsx";
 import {ScopeNote} from '../../../design-system/patterns/ScopeNote.jsx';
-import {EmptyState} from "../../../design-system/patterns/FeedbackState.jsx";
+import {EmptyState, ErrorState} from "../../../design-system/patterns/FeedbackState.jsx";
+import {UI_TEXT} from "../../../design-system/copy.js";
 // A consulta preserva as batidas originais; a integração exige conferência explícita do RH.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chamarPontoEletronico } from "../../../api";
@@ -37,7 +38,7 @@ const instanteLegivel = iso => iso && Number.isFinite(Date.parse(iso))
   : "não informado";
 const quantidade = (valor, singular, plural) => `${valor} ${valor === 1 ? singular : plural}`;
 const rotuloRecurso = (recurso, resumo) => !recurso.success
-  ? (recurso.error ? "Não disponível" : "Carregando…")
+  ? (recurso.error ? "Consulta falhou" : "Carregando…")
   : recurso.error ? `${resumo} · atualização pendente` : resumo;
 
 function EstadoRecurso({ recurso, nome }) {
@@ -46,7 +47,7 @@ function EstadoRecurso({ recurso, nome }) {
       <strong>{recurso.success ? `Não foi possível atualizar ${nome}.` : `Não foi possível carregar ${nome}.`}</strong>
       <p>{recurso.error} {recurso.success ? `Exibindo a consulta de ${instanteLegivel(recurso.lastUpdated)}.` : "Tente novamente para consultar os registros."}</p>
     </div>
-    <Btn v="ghost" onClick={() => recurso.refresh()} loading={recurso.loading ? "Tentando…" : false}>Tentar novamente</Btn>
+    <Btn v="secondary" onClick={() => recurso.refresh()} loading={recurso.loading ? "Tentando…" : false}>{UI_TEXT.actions.retry}</Btn>
   </div>;
   if (!recurso.success) return <LoadingState label={nome}/>;
   return null;
@@ -97,6 +98,9 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
   const responsaveis = recursos.responsaveis.data || VAZIO;
   const estabelecimentos = recursos.estabelecimentos.data?.estabelecimentos || VAZIO;
   const repP = recursos.estabelecimentos.data?.repP;
+  // Todas as consultas ativas falharam antes da primeira resposta: um só estado de erro, com uma ação.
+  const consultasAtivas = Object.values(recursos).filter(r => r.loading || r.error || r.success);
+  const falhaGeral = consultasAtivas.length > 0 && consultasAtivas.every(r => r.error && !r.success && !r.loading);
 
   const funcionarios = useMemo(() => funcionariosDaObra(data?.employees, obraId), [data?.employees, obraId]);
   const nomeFuncionario = useMemo(() => new Map((data?.employees || []).map(e => [String(e.id), e.name])), [data?.employees]);
@@ -294,11 +298,11 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
       <div className="pe-work-selector"><Sel label="Obra" value={obraId} onChange={setObraId} disabled={ocupado} options={obras.map(o => ({ v: String(o.id), l: o.name }))} /></div>
       {aba === "batidas" && <>
         <div className="pe-day-selector"><Inp label="Dia" type="date" value={dia} onChange={v => v && setDia(v)} disabled={ocupado} /></div>
-        <div className="pe-update">
+        <div className="pe-update" hidden={falhaGeral}>
           <p role="status">{recursos.marcacoes.lastUpdated ? `Última consulta: ${instanteLegivel(recursos.marcacoes.lastUpdated)}` : recursos.marcacoes.error ? "Consulta ainda não concluída" : "Consultando as batidas…"}</p>
           <span>Horários de {FUSOS[FUSO_OBRA] || FUSO_OBRA}</span>
         </div>
-        <Btn v="ghost" onClick={() => refresh()} loading={carregando ? "Atualizando…" : false} disabled={ocupado}><Ic n="refresh" /> Atualizar</Btn>
+        <Btn v="secondary" onClick={() => refresh()} loading={carregando ? "Atualizando…" : false} disabled={ocupado}><Ic n="refresh" /> Atualizar</Btn>
       </>}
     </div>
 
@@ -310,6 +314,8 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
     </div>
     <div id="pe-panel-batidas" className="pe-batidas-panel" role="tabpanel" aria-labelledby="pe-tab-batidas" tabIndex={0} hidden={aba !== "batidas"}>
       {erroAcao && !pareamento && !pinModal && !estabModal && <div className="pe-inline-error" role="alert">{erroAcao}</div>}
+      {falhaGeral ? <ErrorState title="Não foi possível consultar o ponto eletrônico" description="Batidas, aparelhos e cadastros não responderam. Nada foi alterado; as batidas continuam guardadas nos aparelhos."
+        action={<Btn v="secondary" onClick={() => refresh()} loading={carregando ? "Tentando…" : false}>{UI_TEXT.actions.retry}</Btn>}/> : <>
       <section className="pe-sync" aria-label="Recebimento e conexão dos aparelhos">
         <Ic n="smartphone" />
         <div className="pe-sync-copy">
@@ -321,7 +327,7 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
           <p>Batidas guardadas no aparelho aparecem aqui após a sincronização.{recursos.dispositivos.error && recursos.dispositivos.success ? " A consulta de aparelhos precisa ser atualizada." : ""}</p>
           {recursos.estabelecimentos.success && !estabDaObra && <p className="pe-warning">Vínculo fiscal pendente. As batidas ficam no aparelho até o estabelecimento ser vinculado.</p>}
         </div>
-        <div className="pe-actions"><Btn v="ghost" onClick={() => abrirSecao(aparelhosRef)}>Ver aparelhos</Btn>{recursos.estabelecimentos.success && !estabDaObra && <Btn v="ghost" onClick={() => abrirSecao(fiscalRef)}>Ver vínculo fiscal</Btn>}</div>
+        <div className="pe-actions"><Btn v="secondary" onClick={() => abrirSecao(aparelhosRef)}>Ver aparelhos</Btn>{recursos.estabelecimentos.success && !estabDaObra && <Btn v="secondary" onClick={() => abrirSecao(fiscalRef)}>Ver vínculo fiscal</Btn>}</div>
       </section>
 
       <EstadoRecurso recurso={recursos.marcacoes} nome="as batidas deste dia" />
@@ -351,7 +357,7 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
                     {fila && <p className={fila.alerta ? "pe-warning" : "pe-muted"}>{fila.texto}{filaEm ? ` Informado em ${instanteLegivel(filaEm)}.` : ""}</p>}
                     {!!fila?.arquivadas && <p className="pe-warning">{fila.arquivadas}</p>}
                   </div><Badge color={corDoTom[s.tom]}>{s.rotulo}</Badge>
-                  {podeGerir && d.status === "ativo" && <Btn v="ghost" ariaLabel={`Desativar aparelho ${d.nome}`} disabled={ocupado} loading={acaoEmCurso === `desativar:${d.id}` ? "Desativando…" : false} onClick={() => desativar(d)}>Desativar</Btn>}
+                  {podeGerir && d.status === "ativo" && <Btn v="secondary" ariaLabel={`Desativar aparelho ${d.nome}`} disabled={ocupado} loading={acaoEmCurso === `desativar:${d.id}` ? "Desativando…" : false} onClick={() => desativar(d)}>Desativar</Btn>}
                 </div>;
               })}</div>)}
             {podeGerir && <Btn onClick={abrirPareamento} disabled={ocupado || recursos.dispositivos.loading}><Ic n="plus" />Parear aparelho</Btn>}
@@ -370,7 +376,7 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
                   const b = bioPorFuncionario.get(String(f.id));
                   return <div key={f.id} className="pe-record"><div className="pe-record-main"><strong>{f.nome}</strong>{b && <p>Cadastrada em {new Date(b.cadastradaEm).toLocaleDateString("pt-BR", { timeZone: FUSO_OBRA })} por {nomeUsuario.get(String(b.cadastradoPor)) || "responsável"}</p>}</div>
                     {!b && <Badge color={C.orange}>Pendente</Badge>}
-                    {b && podeGerir && <Btn v="ghost" ariaLabel={`Excluir biometria de ${f.nome}`} disabled={ocupado} loading={acaoEmCurso === `biometria:${f.id}` ? "Excluindo…" : false} onClick={() => excluirBiometria(f)}>Excluir biometria</Btn>}
+                    {b && podeGerir && <Btn v="secondary" ariaLabel={`Excluir biometria de ${f.nome}`} disabled={ocupado} loading={acaoEmCurso === `biometria:${f.id}` ? "Excluindo…" : false} onClick={() => excluirBiometria(f)}>Excluir biometria</Btn>}
                   </div>;
                 })}</div>}
             </>}
@@ -391,7 +397,7 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
                   <Btn onClick={vincularObra} disabled={ocupado || vinculoSelecionado === (estabDaObra?.id || "")} loading={acaoEmCurso === "vinculo" ? "Salvando…" : false}>Salvar vínculo</Btn>
                 </div>
                 <p className="pe-muted pe-caption">A escolha só será aplicada ao salvar. Aparelhos que já têm registros em outro estabelecimento precisam ser pareados de novo antes da troca.</p>
-                <div className="pe-actions">{estabDaObra && <Btn v="ghost" onClick={() => abrirEstabelecimento(estabDaObra)} disabled={ocupado}>Editar estabelecimento</Btn>}<Btn v="ghost" onClick={() => abrirEstabelecimento()} disabled={ocupado}><Ic n="plus" />Novo estabelecimento</Btn></div>
+                <div className="pe-actions">{estabDaObra && <Btn v="secondary" onClick={() => abrirEstabelecimento(estabDaObra)} disabled={ocupado}>Editar estabelecimento</Btn>}<Btn v="secondary" onClick={() => abrirEstabelecimento()} disabled={ocupado}><Ic n="plus" />Novo estabelecimento</Btn></div>
               </>}
             </>}
             {podeFiscal && !currentUser?.obraId && <DocumentosFiscais key={`${currentUser?.id}:${estabDaObra?.id || ""}`} estabelecimentoId={estabDaObra?.id} dia={dia} />}
@@ -403,11 +409,12 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
           <div className="pe-disclosure-body"><p className="pe-muted">Responsáveis podem cadastrar rostos e identificar um funcionário quando o reconhecimento falhar. O PIN do app é separado do PIN do MARCELL.</p>
             <EstadoRecurso recurso={recursos.responsaveis} nome="os responsáveis com PIN" />
             {recursos.responsaveis.success && (!responsaveis.length ? <p className="pe-empty">Nenhum responsável com PIN do app cadastrado.</p>
-              : <div className="pe-record-list">{responsaveis.map(r => <div key={r.userId} className="pe-record"><div className="pe-record-main"><strong>{r.nome}</strong><p>{r.obras?.length ? r.obras.map(id => nomeObra.get(String(id)) || id).join(", ") : "Todas as obras"}</p></div><Btn v="ghost" ariaLabel={`Trocar PIN de ${r.nome}`} onClick={() => abrirPin(r)} disabled={ocupado}>Trocar PIN</Btn></div>)}</div>)}
-            <Btn v="ghost" onClick={() => abrirPin()} disabled={ocupado || recursos.responsaveis.loading}><Ic n="plus" />Definir PIN de um responsável</Btn>
+              : <div className="pe-record-list">{responsaveis.map(r => <div key={r.userId} className="pe-record"><div className="pe-record-main"><strong>{r.nome}</strong><p>{r.obras?.length ? r.obras.map(id => nomeObra.get(String(id)) || id).join(", ") : "Todas as obras"}</p></div><Btn v="secondary" ariaLabel={`Trocar PIN de ${r.nome}`} onClick={() => abrirPin(r)} disabled={ocupado}>Trocar PIN</Btn></div>)}</div>)}
+            <Btn v="secondary" onClick={() => abrirPin()} disabled={ocupado || recursos.responsaveis.loading}><Ic n="plus" />Definir PIN de um responsável</Btn>
           </div>
         </details>}
       </section>
+      </>}
     </div>
 
     {pareamento && <Modal title="Parear aparelho da obra" panelClass="pe-modal" onClose={() => { if (!mutacaoRef.current) setPareamento(null); }}>
@@ -421,7 +428,7 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
           <p className="pe-muted">No celular da obra, abra o app Ponto de Obra e digite:</p>
           <p className={`pe-pairing-code${codigoExpirado ? " pe-pairing-code--expired" : ""}`}>{pareamento.codigo.replace(/(\d{4})(\d{4})/, "$1 $2")}</p>
           <p role="status" className={codigoExpirado ? "pe-warning" : "pe-muted"}>{codigoExpirado ? "Código expirado. Gere outro para parear o aparelho." : `Válido até ${instanteLegivel(pareamento.expiraEm)} (horário de Recife). Após o pareamento, o aparelho aparece na lista na próxima consulta.`}</p>
-          <div className="pe-actions"><Btn v={codigoExpirado ? "primary" : "ghost"} onClick={gerarCodigo} disabled={ocupado} loading={acaoEmCurso === "parear" ? "Gerando código…" : false}>Gerar outro código</Btn><Btn v="ghost" disabled={ocupado} onClick={() => { setPareamento(null); refreshRecurso("dispositivos"); }}>Concluir</Btn></div>
+          <div className="pe-actions"><Btn v={codigoExpirado ? "primary" : "ghost"} onClick={gerarCodigo} disabled={ocupado} loading={acaoEmCurso === "parear" ? "Gerando código…" : false}>Gerar outro código</Btn><Btn v="secondary" disabled={ocupado} onClick={() => { setPareamento(null); refreshRecurso("dispositivos"); }}>Concluir</Btn></div>
         </>}
       </div>
     </Modal>}
@@ -460,7 +467,7 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
       <div className="pe-detail">
         {detalhe.carregandoFoto ? <LoadingState label="foto"/>
           : detalhe.fotoUrl ? <img src={detalhe.fotoUrl} alt={`Foto registrada na ${detalhe.marcacao.tipoRegistro === "acesso_terceiro" ? "entrada" : "batida"} de ${nomeDaMarcacao(detalhe.marcacao)}`} className="pe-photo" />
-            : <div><p className={detalhe.erroFoto ? "pe-warning" : "pe-muted"}>{detalhe.erroFoto || "Sem foto neste registro."}</p>{detalhe.erroFoto && <Btn v="ghost" onClick={() => abrirDetalhe(detalhe.marcacao)}>Tentar carregar a foto novamente</Btn>}</div>}
+            : <div><p className={detalhe.erroFoto ? "pe-warning" : "pe-muted"}>{detalhe.erroFoto || "Sem foto neste registro."}</p>{detalhe.erroFoto && <Btn v="secondary" onClick={() => abrirDetalhe(detalhe.marcacao)}>Tentar carregar a foto novamente</Btn>}</div>}
         <dl><div><dt>Horário</dt><dd>{diaLegivel(dataLocal(detalhe.marcacao.marcadoEm))} {horaLocal(detalhe.marcacao.marcadoEm)} · {FUSOS[FUSO_OBRA] || FUSO_OBRA}</dd></div>
           <div><dt>Identificação</dt><dd>{detalhe.marcacao.metodo === "facial" ? `Reconhecimento facial${detalhe.marcacao.confianca != null ? ` (${Math.round(detalhe.marcacao.confianca * 100)}%)` : ""}` : `Pelo encarregado ${nomeUsuario.get(String(detalhe.marcacao.encarregadoId)) || ""}`}</dd></div>
           <div><dt>Referência da hora</dt><dd>{detalhe.marcacao.horaConfiavel ? "Confirmada pela hora do servidor" : "Relógio do celular; aparelho sem sincronizar desde que ligou"}{detalhe.marcacao.relogioAlterado ? ". O relógio do celular estava alterado; a batida usou a hora do servidor." : ""}</dd></div>

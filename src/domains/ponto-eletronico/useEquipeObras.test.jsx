@@ -20,7 +20,7 @@ describe('atualização da equipe nas obras',()=>{
     chamarPontoEletronico.mockResolvedValue({ok:true});
     await mount();
     expect(current.snapshot).toBeNull();
-    expect(current.erro).toMatch(/resposta inválida/i);
+    expect(current.erro).toMatch(/consulta incompleta/i);
     expect(current.carregando).toBe(false);
   });
   it('mantém a última consulta válida quando uma atualização vem corrompida',async()=>{
@@ -29,7 +29,7 @@ describe('atualização da equipe nas obras',()=>{
     await mount();
     await act(async()=>current.carregar());
     expect(current.snapshot).toEqual(snapshot);
-    expect(current.erro).toMatch(/resposta inválida/i);
+    expect(current.erro).toMatch(/consulta incompleta/i);
   });
   it('permite tentar novamente e remove o erro após resposta válida',async()=>{
     chamarPontoEletronico.mockResolvedValueOnce({...valid(),obras:{}}).mockResolvedValueOnce(valid());

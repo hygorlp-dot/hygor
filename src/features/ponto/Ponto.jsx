@@ -9,6 +9,8 @@ import { FilterBar } from "../../design-system/patterns/FilterBar.jsx";
 import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
 import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
 import { Dialog as DesignSystemDialog } from "../../design-system/primitives/Dialog.jsx";
+import { ConfirmDialog } from "../../design-system/patterns/ConfirmDialog.jsx";
+import { RecordMore, fecharMenu } from "../../design-system/primitives/RecordMore.jsx";
 import { RecordAction } from "../../design-system/primitives/RecordAction.jsx";
 import { Select as DesignSystemSelect, SelectControl } from "../../design-system/primitives/Select.jsx";
 import { attStatus, buildPermissionEmail, canEditAttendance, employeeRelevantInPeriod, employeeRelevantOnDate, getAtt, getAttendanceCompletionMessage, getObraAttendanceSummary, getPayrollHolidays, getPlanningHolidays, getQ, isAttendanceLocked, isEmployeeEmployedOnDate, prIsWeekdayIso, prParseIso, prUniqueDates } from "../../domains/ponto/attendance-engine";
@@ -471,9 +473,9 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
     {employees.length ? <><div className="ponto-geral-legend">
       <span className="ponto-legend-title">Selecione a célula para alterar o status</span>
       {["P","M","F"].map(st=><span className="ponto-legend-chip" key={st}><span aria-hidden="true" data-record-status-tone={tomStatus(st)}/>{ATTENDANCE_STATUS_LABEL[st]}</span>)}
-      <span className="ponto-legend-chip"><span aria-hidden="true"/>Sem registro</span>
+      <span className="ponto-legend-chip"><span aria-hidden="true"/>Sem registro (·)</span>
       <span className="ponto-legend-chip"><span aria-hidden="true" style={{background:"var(--arcd-surface-inverse)"}}/>Feriado</span>
-      <span className="ponto-legend-help">Para mudar a obra do dia, selecione Trocar obra ou o nome da obra abaixo da situação.</span>
+      <span className="ponto-legend-help">A grade vai de segunda a sexta. Para mudar a obra do dia, selecione Trocar obra ou o nome da obra abaixo da situação.</span>
     </div>
 
     <div className="ponto-geral-table-wrap" role="region" aria-label="Registros de ponto da quinzena" tabIndex={0} style={{overflow:"auto",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",background:"var(--arcd-surface-card)",maxHeight:"70vh"}}>
@@ -636,6 +638,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
     entrada:"", intervaloSaida:"", intervaloRetorno:"", saida:"",
   });
   const [movementModal, setMovementModal] = useState(null);
+  const [faltaLote, setFaltaLote] = useState(false);
   const [unlockModal, setUnlockModal] = useState(null);
   const [lastAllDoneNotification, setLastAllDoneNotification] = useState("");
   const [expandedCard, setExpandedCard] = useState(null);   // card com "mais opções" aberto
@@ -882,7 +885,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
     if(ok)setTimeModal(null);
   };
 
-  const markAll = async status => {
+  const markAll = async (status, confirmado = false) => {
     if (filterObra === "all") {
       showToast("Selecione uma obra específica para marcar todos.", "error");
       return;
@@ -892,9 +895,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
       showToast("Este ponto já foi finalizado. Solicite permissão para alterar.", "warn");
       return;
     }
-    if (status === "F" && !window.confirm(`Marcar falta para ${list.length} trabalhador(es) de "${selectedObra?.name || "esta obra"}"?`)) {
-      return;
-    }
+    if (status === "F" && !confirmado) { setFaltaLote(true); return; }
 
     const next=applyAttendanceStatusBatch({
       data,
@@ -926,13 +927,12 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
 
   return (
     <div className="anim obra-attendance">
+      <PageHero
+        title="Ponto por obra"
+        description={`${selectedObra?.name || "Todas as obras"} · ${fmtDateFull(selDate)} · ${registeredCount} de ${list.length} lançados`}
+      />
       <LaborAreaTabs value={laborGroup} onChange={setLaborGroup}/>
       <AttendancePayMode data={data} currentUser={currentUser} dispatchCommand={dispatchCommand} showToast={showToast} onTab={onTab}/>
-      <PageHero
-        eyebrow="Registro de ponto"
-        title={selectedObra?.name || "Todas as obras"}
-        description={`${fmtDateFull(selDate)} · ${registeredCount}/${list.length} lançados`}
-      />
 
       {/* Data e obra lado a lado: a primeira decisão de quem vai lançar. */}
       <div className="obra-attendance__toolbar">
@@ -982,13 +982,13 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
             <p className="obra-attendance__daily-check-title">Conferência rápida da equipe</p>
             <p>O primeiro ponto confirma a equipe automaticamente. Use esta ação somente quando não houver lançamentos hoje.</p>
           </div>
-          <Btn v="secondary" size="sm" onClick={confirmTeamWithoutChanges} full>Confirmar equipe sem alterações</Btn>
+          <Btn v="quiet" size="sm" onClick={confirmTeamWithoutChanges}>Confirmar equipe sem alterações</Btn>
         </div>
       )}
 
       {filterObra === "all" && (
         <p className="obra-attendance__helper">
-          Em todas as obras, cada ponto vai para a obra de lotação do trabalhador. Se alguém foi emprestado a outro canteiro, filtre por aquela obra antes de marcar — o custo segue para lá. Selecione uma obra para marcar todos de uma vez e finalizar o ponto.
+          Em todas as obras, cada ponto vai para a obra de lotação do trabalhador. Se alguém foi emprestado a outro canteiro, filtre por aquela obra antes de marcar — o custo segue para lá. Para marcar todos de uma vez ou finalizar o ponto, selecione uma obra.
         </p>
       )}
 
@@ -1023,13 +1023,16 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
         ))}
       </section>
 
-      <TaskDisclosure enabled={isMobile} summary="Ações em lote">
-      <ScopeNote title={isMobile?"Alcance do lote":"Ações em lote"}>A busca e a paginação organizam a leitura. Os lotes continuam abrangendo os {list.length} funcionários da obra e do grupo selecionados.</ScopeNote>
+      {filterObra !== "all" && list.length > 0 && <TaskDisclosure enabled={isMobile} summary="Ações em lote">
+      <ScopeNote title={isMobile?"Alcance do lote":"Ações em lote"}>Valem para {contar(list.length,"funcionário","funcionários")} da obra e do grupo, mesmo com busca ou paginação.</ScopeNote>
       <div className="obra-attendance__bulk">
-        <Btn v="primary" size="sm" onClick={() => markAll("P")} disabled={filterObra==="all"||!selectedObraCanEdit||list.length===0} full title={filterObra==="all"?"Selecione uma obra para usar ações em lote":undefined}><Ic n="check" /> Todos presentes</Btn>
-        <Btn v="destructive" size="sm" onClick={() => markAll("F")} disabled={filterObra==="all"||!selectedObraCanEdit||list.length===0} full title={filterObra==="all"?"Selecione uma obra para usar ações em lote":undefined}><Ic n="x" /> Todos com falta</Btn>
+        <Btn v="secondary" size="sm" onClick={() => markAll("P")} disabled={!selectedObraCanEdit}><Ic n="check" /> Todos presentes</Btn>
+        <RecordMore label="Mais ações do lote"><Btn v="destructive" size="sm" onClick={event => { fecharMenu(event); markAll("F"); }} disabled={!selectedObraCanEdit}><Ic n="x" /> Todos com falta</Btn></RecordMore>
       </div>
-      </TaskDisclosure>
+      </TaskDisclosure>}
+      <ConfirmDialog open={faltaLote} onOpenChange={setFaltaLote} tone="danger" title="Marcar falta para todos?"
+        description={`${contar(list.length,"funcionário","funcionários")} de ${selectedObra?.name || "esta obra"} ficam com falta em ${fmtDateFull(selDate)}.`}
+        confirmLabel="Marcar falta" onConfirm={() => { setFaltaLote(false); markAll("F", true); }}/>
 
       {list.length === 0 && <div className="obra-attendance__empty">Nenhum trabalhador ativo nesta seleção.</div>}
 
@@ -1053,7 +1056,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
         const obraIdPonto=obraDoPonto(e);
         const cardLocked = isAttendanceLocked(data, obraIdPonto, selDate) && !canEditAttendance(data, obraIdPonto, selDate, currentUser?.id);
         const aberto = expandedCard === e.id;
-        const statusChoices=[["P","check","Presente"],["M","money","Meio dia"],["F","x","Falta"],["FE","calendar","Férias"],["AT","file","Atestado"],["FG","clock","Folga"]];
+        const statusChoices=[["P","check","Presente"],["M","half","Meio dia"],["F","x","Falta"],["FE","calendar","Férias"],["AT","file","Atestado"],["FG","clock","Folga"]];
         const statusButton=([st,icon,label])=><RecordAction key={st} type="button" onClick={()=>setAtt(e.id,st)} className="obra-attendance-card__status" data-tone={st} data-selected={status===st} aria-pressed={status===st}><Ic n={icon} s={14}/> {label}</RecordAction>;
 
         return (
@@ -1104,7 +1107,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
                 )}
                 {podeMovimentarEquipe && <div className="obra-attendance-card__workforce">
                   <Btn v="secondary" size="sm" full onClick={() => setMovementModal({ emp: e, mode: "transfer" })}>Transferir</Btn>
-                  <Btn v="destructive" size="sm" full onClick={() => setMovementModal({ emp: e, mode: "dismiss" })}>Desligar</Btn>
+                  <RecordMore label={`Mais ações de ${e.name}`}><Btn v="destructive" size="sm" onClick={event => { fecharMenu(event); setMovementModal({ emp: e, mode: "dismiss" }); }}>Desligar</Btn></RecordMore>
                 </div>}
               </>
             )}

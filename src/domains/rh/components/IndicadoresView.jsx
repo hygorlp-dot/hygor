@@ -8,8 +8,7 @@ import { contar } from "../../../design-system/copy.js";
 // employeeComplianceStatus), sem reimplementar nenhuma regra aqui.
 // ===================================================================
 
-import { useBreakpoint } from "../../../hooks/useBreakpoint";
-import { Badge, MiniKpi, PageHero } from "../../../legacy/ui.jsx";
+import { Badge, PageHero } from "../../../legacy/ui.jsx";
 import { C, TYPO } from "../../../legacy/palette.js";
 import { fmt, fmtDateFull, today } from "../../../legacy/format.js";
 import {
@@ -26,7 +25,6 @@ import {Button} from '../../../design-system/primitives/Button.jsx';
 
 function Indicadores({ data,currentUser }) {
   const {navigate}=useWorkflow();
-  const { cols } = useBreakpoint();
   const asOf = today();
   const monthStr = asOf.slice(0, 7);
   const employees = data.employees || [];
@@ -50,18 +48,23 @@ function Indicadores({ data,currentUser }) {
         description="Visão consolidada de quadro, movimentação, adiantamentos e documentação da equipe."
       />
 
-      <div style={{ display: "grid", gridTemplateColumns: cols(2, 3, 3), gap: "var(--arcd-space-2)" }}>
-        <MiniKpi label="Funcionários ativos" value={headcount.ativo} cor={C.blue} sub={`${headcount.total} no total`} />
-        <MiniKpi label="Desligamento agendado" value={headcount.desligamento_agendado} cor={headcount.desligamento_agendado ? C.orange : C.muted} />
-        <MiniKpi label="Admissões no mês" value={turnover.admissions} cor={turnover.admissions ? C.green : C.muted} />
-        <MiniKpi label="Desligamentos no mês" value={turnover.terminations} cor={turnover.terminations ? C.orange : C.muted} />
-        <MiniKpi label="Adiantamentos em aberto" value={fmt(advances.total)} cor={advances.total ? C.red : C.muted} sub={`${contar(advances.count,"lançamento","lançamentos")}`} />
-        <MiniKpi label="Documentação vencida" value={compliance.withExpiredCount} cor={compliance.withExpiredCount ? C.red : C.green} sub={`de ${compliance.activeCount} ativos`} />
+      <div className="mrc-kpi-strip mrc-kpi-strip--summary" role="group" aria-label="Indicadores da equipe">
+        {[
+          ["Funcionários ativos", headcount.ativo, contar(headcount.total, "cadastro no total", "cadastros no total")],
+          ["Saídas agendadas", headcount.desligamento_agendado, "Último dia já informado", headcount.desligamento_agendado ? "warning" : undefined],
+          ["Adiantamentos em aberto", fmt(advances.total), contar(advances.count, "lançamento", "lançamentos"), advances.total ? "warning" : undefined],
+          ["Documentação vencida", compliance.withExpiredCount, compliance.withoutDatesCount
+            ? contar(compliance.withoutDatesCount, "ativo sem validade informada", "ativos sem validade informada")
+            : `de ${contar(compliance.activeCount, "ativo", "ativos")}`, compliance.withExpiredCount ? "danger" : undefined],
+        ].map(([label, value, detail, tone]) => <div key={label} className="mrc-kpi-strip__item" data-tone={tone}>
+          <span className="mrc-kpi__label">{label}</span><strong className="mrc-kpi__value">{value}</strong><small className="mrc-kpi__detail">{detail}</small>
+        </div>)}
       </div>
+      <p style={{ fontSize: "var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>No mês: {contar(turnover.admissions, "admissão", "admissões")} e {contar(turnover.terminations, "desligamento", "desligamentos")}.</p>
 
       <div style={{ background: "var(--arcd-surface-card)", border: "var(--arcd-border-width) solid var(--arcd-border-default)", borderRadius: "var(--arcd-box-radius)", padding: "var(--arcd-space-3)" }}>
         <p style={TYPO.eyebrow}>Documentos e certificações vencidos</p>
-        {pendentes.length === 0 && <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", marginTop: "var(--arcd-space-2)" }}>Nenhum funcionário ativo com ASO ou treinamento (NR) vencido.</p>}
+        {pendentes.length === 0 && <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", marginTop: "var(--arcd-space-2)" }}>Nenhum funcionário ativo com ASO ou treinamento (NR) vencido.{compliance.withoutDatesCount ? ` ${contar(compliance.withoutDatesCount, "ativo ainda não tem", "ativos ainda não têm")} validade cadastrada em Equipes: sem a data, o vencimento não é conferido.` : ""}</p>}
         {pendentes.length > 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-1)", marginTop: "var(--arcd-space-2)" }}>
             {pendentes.map(({ employee, expired }) => (
