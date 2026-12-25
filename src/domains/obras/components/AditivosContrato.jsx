@@ -13,7 +13,7 @@ import {amendmentWarnings} from "../contract-amendments.js";
 import { useState } from "react";
 import { Btn, Inp, Modal } from "../../../legacy/ui.jsx";
 import { C } from "../../../legacy/palette.js";
-import { fmt, fmtDate, uid } from "../../../legacy/format.js";
+import { fmt, fmtDateFull, uid } from "../../../legacy/format.js";
 import { OPERATIONAL_COMMAND } from "../../sync/operational-commands";
 import { AMENDMENT_STATUS, fimContratoVigente, valorContratoVigente } from "../contract-amendments";
 
@@ -73,10 +73,10 @@ export function AditivosContrato({ obra, data={}, currentUser, dispatchCommand, 
     <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:"var(--arcd-space-2)", flexWrap:"wrap" }}>
       <div>
         <p style={{ fontSize:"var(--arcd-type-body)", fontWeight:"var(--arcd-font-weight-semibold)", color:"var(--arcd-text-primary)" }}>Mudanças e aditivos</p>
-        <p style={{ fontSize:"var(--arcd-type-label)", color:"var(--arcd-text-secondary)" }}>Contrato vigente {fmt(valorContratoVigente(obra))} (original {fmt(obra?.contractValue || 0)}){fimContratoVigente(obra) ? ` · término ${fmtDate(fimContratoVigente(obra))}` : ""}</p>
+        <p style={{ fontSize:"var(--arcd-type-label)", color:"var(--arcd-text-secondary)" }}>{valorContratoVigente(obra)>0||Number(obra?.contractValue||0)>0?`Contrato vigente ${fmt(valorContratoVigente(obra))} (original ${fmt(obra?.contractValue || 0)})`:"Valor do contrato não informado no cadastro da obra"}{fimContratoVigente(obra) ? ` · término ${fmtDateFull(fimContratoVigente(obra))}` : ""}</p>
       </div>
       <HelpButton pageId="obra_aditivos" allowedTabs={["obras","fin"]} label="Ajuda de mudanças"/>
-      {podeRegistrar && <Btn v="ghost" size="sm" onClick={() => setForm({ id:uid(), descricao:"", justificativa:"", valor:"", prazoDias:"" })}>Nova mudança ou aditivo</Btn>}
+      {podeRegistrar && <Btn v="secondary" size="sm" onClick={() => setForm({ id:uid(), descricao:"", justificativa:"", valor:"", prazoDias:"" })}>Nova mudança ou aditivo</Btn>}
     </div>
     {notice&&<p role="status">{notice}</p>}
     <p style={{color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-label)"}}>Contrato e custo são valores diferentes. Informe apenas o custo que ainda falta incorrer. Se já estiver na previsão da etapa, escolha Já incluído. Pendências geram avisos e permitem continuar.</p>
@@ -90,10 +90,10 @@ export function AditivosContrato({ obra, data={}, currentUser, dispatchCommand, 
         {amendmentWarnings(item).map((w,i)=><p role="status" key={i} style={{color:"var(--arcd-warning-text)",fontSize:"var(--arcd-type-caption)"}}>{w.message}</p>)}
       </div>
       <div style={{ display:"flex", gap:"var(--arcd-space-1)",flexWrap:"wrap" }}>
-        {podeRegistrar && item.status!==AMENDMENT_STATUS.PROPOSED&&<Btn v="ghost" size="sm" onClick={()=>setForm({...item,operationalOnly:true})}>Atualizar acompanhamento</Btn>}
-        {item.status === AMENDMENT_STATUS.PROPOSED && podeRegistrar && <Btn v="ghost" size="sm" onClick={() => setForm({ ...item, valor:String(item.valor), prazoDias:String(item.prazoDias || "") })}>Editar</Btn>}
+        {podeRegistrar && item.status!==AMENDMENT_STATUS.PROPOSED&&<Btn v="secondary" size="sm" onClick={()=>setForm({...item,operationalOnly:true})}>Atualizar acompanhamento</Btn>}
+        {item.status === AMENDMENT_STATUS.PROPOSED && podeRegistrar && <Btn v="secondary" size="sm" onClick={() => setForm({ ...item, valor:String(item.valor), prazoDias:String(item.prazoDias || "") })}>Editar</Btn>}
         {item.status === AMENDMENT_STATUS.PROPOSED && podeDecidir && <Btn size="sm" onClick={() => setDecisao({ item, decision:AMENDMENT_STATUS.APPROVED, evidencia:"" })}>Registrar decisão</Btn>}
-        {item.status !== AMENDMENT_STATUS.CANCELLED && podeCancelar && <Btn v="ghost" size="sm" onClick={() => cancelar(item)}>Cancelar</Btn>}
+        {item.status !== AMENDMENT_STATUS.CANCELLED && podeCancelar && <Btn v="secondary" size="sm" onClick={() => cancelar(item)}>Cancelar</Btn>}
       </div>
     </div>)}
 
@@ -112,7 +112,7 @@ export function AditivosContrato({ obra, data={}, currentUser, dispatchCommand, 
         <Inp label="Impacto no custo restante (R$) — negativo para economia" type="number" value={form.impactoCustoRestante??""} onChange={v=>setForm(f=>({...f,impactoCustoRestante:v}))}/>
         <label>Como considerar na previsão<SelectControl value={form.impactoNaPrevisao||"nao_incluir"} onChange={e=>setForm(f=>({...f,impactoNaPrevisao:e.target.value}))}><option value="nao_incluir">Não incluir — apenas acompanhar</option><option value="adicional">Somar como custo restante adicional</option><option value="ja_incluido">Já incluído no restante da etapa</option></SelectControl></label>
         <p role="status">A falta de responsável, etapa ou evidência gera aviso. Uma mudança pode ser acompanhada sem alterar o valor ou prazo contratual.</p>
-        <div style={{ display:"flex", gap:"var(--arcd-space-2)" }}><Btn v="ghost" full onClick={() => setForm(null)}>Cancelar</Btn><Btn full disabled={salvando} onClick={salvar}>{salvando ? "Salvando…" : "Salvar mudança"}</Btn></div>
+        <div style={{ display:"flex", gap:"var(--arcd-space-2)" }}><Btn v="secondary" full onClick={() => setForm(null)}>Cancelar</Btn><Btn full disabled={salvando} onClick={salvar}>{salvando ? "Salvando…" : "Salvar mudança"}</Btn></div>
       </div>
     </Modal>}
 

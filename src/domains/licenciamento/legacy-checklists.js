@@ -46,10 +46,11 @@ export const preRequisitosOk = (check, pre) => {
 };
 
 
+// Modalidade do contrato em palavras do escritório (a chave gravada na obra não muda).
 export const CONTRACT_LABELS = {
-  fixed_labor:       "Somente MO",
-  admin_only:        "Só Administração",
-  fixed_labor_admin: "MO + Admin %",
+  fixed_labor:       "Somente mão de obra (MO)",
+  admin_only:        "Somente taxa de administração",
+  fixed_labor_admin: "Mão de obra (MO) + taxa de administração",
 };
 
 

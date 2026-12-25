@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import {Button as StandardButton} from '../../components/ui/button.jsx';
 import {Input as StandardInput} from '../../components/ui/input.jsx';
 import {SelectControl} from '../../design-system/primitives/Select.jsx';
@@ -104,7 +105,7 @@ export default function DreReconciliationManager({ data, currentUser, update, ob
   };
   return <section className="dre-reconciliation" aria-label="Gestor de conciliação do DRE">
     <StandardButton variant="secondary" type="button" className="dre-reconciliation__toggle" onClick={()=>setOpen(value=>!value)} aria-expanded={open} aria-controls={`${id}-panel`}>
-      <span><strong>Conciliação integrada ao DRE</strong><small>Vincule movimentos a registros existentes, inclusive por valores parciais.</small></span><span aria-hidden="true">{open?"−":"+"}</span>
+      <span><strong>Conciliação integrada ao DRE</strong><small>Ligue um movimento do extrato a registros que já estão no DRE, inteiro ou em partes. Não cria pagamento, receita nem custo.</small></span><ChevronDown className="dre-reconciliation__chevron" data-open={open||undefined} aria-hidden="true" focusable="false"/>
     </StandardButton>
     {open&&<div id={`${id}-panel`} className="dre-reconciliation__body">
       {obraId&&<p><strong>Obra {workName(obraId)}</strong></p>}
@@ -124,7 +125,7 @@ export default function DreReconciliationManager({ data, currentUser, update, ob
           <label className="dre-reconciliation__field">Tipo de movimento<SelectControl value={direction} onChange={event=>{setDirection(event.target.value);setBankId("");setEventId("");setAmount("");setCategory("");}}><option value="">Entradas e saídas</option><option value="in">Entradas</option><option value="out">Saídas</option></SelectControl></label>
           <CategoryCombobox label="Categoria do registro" value={category} options={categoryOptions} onChange={value=>{setCategory(value);setEventId("");setAmount("");}} clearable/>
         </div>
-        {note&&<div className="dre-reconciliation__actions"><p>Registros da NF-e {note.numero||note.id}</p><StandardButton type="button" variant="ghost" onClick={()=>{setNote(null);setEventId("");setAmount("");}}>Remover filtro da NF-e</StandardButton></div>}
+        {note&&<div className="dre-reconciliation__actions"><p>Registros da NF-e {note.numero||note.id}</p><StandardButton type="button" variant="quiet" onClick={()=>{setNote(null);setEventId("");setAmount("");}}>Remover filtro da NF-e</StandardButton></div>}
         <form ref={linkForm} onSubmit={event=>{event.preventDefault();save("LINK_PARTIAL_CASH",{transactionId:bankId,eventId,amount:Number(amount)});}}>
           <div className="dre-reconciliation__grid">
             <label className="dre-reconciliation__field">1. Movimento bancário<SelectControl required disabled={busy||loading} value={bankId} onChange={event=>{setBankId(event.target.value);setEventId("");setAmount("");}}><option value="">Selecione uma entrada ou saída</option>{available.map(item=><option key={item.id} value={item.id}>{item.date} · {item.direction==="in"?"Entrada":"Saída"} · {item.description} · saldo {money(item.remainingCents)}</option>)}</SelectControl></label>

@@ -10,9 +10,9 @@ const closeMenu = (details, { focusSummary = true } = {}) => {
 // Escolher um item fecha o menu e põe o foco no botão do menu antes da ação: um
 // diálogo aberto pelo item guarda esse botão como retorno, porque o item some
 // junto com o menu fechado.
-export function RecordMore({ label, text = "", children, className = "" }) {
+export function RecordMore({ label, text = "", children, className = "", onToggle = undefined }) {
   return (
-    <details className={`record-more ${className}`.trim()} onKeyDown={event => {
+    <details className={`record-more ${className}`.trim()} onToggle={onToggle} onKeyDown={event => {
       if (event.key !== "Escape" || !event.currentTarget.open) return;
       event.stopPropagation();
       closeMenu(event.currentTarget);
