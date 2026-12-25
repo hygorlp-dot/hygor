@@ -68,3 +68,5 @@
 @media(max-width:767px){
   [data-theme] .arcd-main .finance-today[data-unified] .finance-today__filters{display:none}
 }
+/* Celular: o período de vencimento ocupa a linha inteira para não cortar "Todos os períodos". */
+@media(max-width:767px){.finance-today .workspace-command-bar__controls>.arcd-field:has(select){grid-column:1/-1}}

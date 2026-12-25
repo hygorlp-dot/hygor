@@ -34,6 +34,7 @@ export default function WorkCashView({data,currentUser,dispatchCommand,showToast
   const scoped=!currentUser?.obraId || currentUser.obraId===selected;
   const canManage=scoped && podeAcessarAba(currentUser,"caixa") && ["admin","financeiro"].includes(currentUser?.role);
   const canBank=scoped && navigate && podeAcessarAba(currentUser,"conc") && ["admin","financeiro"].includes(currentUser?.role);
+  const canOpenWorks=Boolean(navigate) && podeAcessarAba(currentUser,"obras");
   const opening=intent?.tabId==="caixa" && intent.action==="review-work-cash" ? intent.record?.movementId : null;
   const focused=cash.movimentos.find(item=>item.id===opening);
   const rows=focused ? [focused,...cash.movimentos.filter(item=>item.id!==focused.id)] : cash.movimentos;
@@ -79,7 +80,7 @@ export default function WorkCashView({data,currentUser,dispatchCommand,showToast
   const history=(data.caixaObra||[]).filter(item=>item.obraId===obra?.id&&!active(item));
   return <div className="work-cash">
     <PageHeader className="workspace-header" title="Caixa da obra" description="Saldo, movimentações e comprovantes por obra."/>
-    {!enabled.length ? <EmptyState title="Nenhuma obra com caixa ativado" description="No cadastro da obra, confira a opção Esta obra possui caixa de obra."/> : <>
+    {!enabled.length ? <EmptyState title="Nenhuma obra com caixa ativado" description={canOpenWorks?"O caixa da obra guarda o dinheiro entregue ao mestre ou ao encarregado para pequenas despesas. Para usar, abra Obras, edite a obra e marque Esta obra possui caixa de obra.":"O caixa da obra guarda o dinheiro entregue ao mestre ou ao encarregado para pequenas despesas. Peça a quem cadastra obras para marcar Esta obra possui caixa de obra."} action={canOpenWorks&&<Button variant="secondary" onClick={()=>navigate("obras")}>Abrir Obras</Button>}/> : <>
       <Select label="Obra do caixa" value={selected} disabled={Boolean(form)} onChange={event=>setSelected(event.target.value)}>
         {!obra&&<option value={selected} disabled>{works.find(work=>work.id===selected)?.name || "Obra não disponível"} · Caixa não ativado</option>}
         {enabled.map(work=><option key={work.id} value={work.id}>{work.name}</option>)}
@@ -91,11 +92,11 @@ export default function WorkCashView({data,currentUser,dispatchCommand,showToast
         </dl>
         {canManage&&<div className="work-cash__actions">
           <Button disabled={pending} onClick={()=>setForm(newMovement("despesa"))}>Registrar despesa</Button>
-          <Button variant="outline" disabled={pending} onClick={()=>setForm(newMovement("aporte"))}>Registrar aporte</Button>
+          <Button variant="secondary" disabled={pending} onClick={()=>setForm(newMovement("aporte"))}>Registrar aporte</Button>
         </div>}
         <section className="work-cash__panel" aria-label="Extrato do caixa">
           <header className="work-cash__row"><h2>Extrato do caixa</h2>
-            {rows.length>0&&<Button variant="ghost" onClick={()=>onReport(obra,cash)}>PDF do extrato</Button>}
+            {rows.length>0&&<Button variant="quiet" onClick={()=>onReport(obra,cash)}>PDF do extrato</Button>}
           </header>
           {opening&&!focused&&<p role="status">O movimento de origem não está disponível neste caixa.</p>}
           {!rows.length&&<EmptyState title="Nenhum movimento no caixa" description="Para recursos que passaram pelo banco, comece na Conciliação. A transferência aparece aqui com o vínculo bancário."/>}
@@ -120,12 +121,12 @@ export default function WorkCashView({data,currentUser,dispatchCommand,showToast
                 })}</ul> : !movement.comprovante&&<p>Sem comprovante vinculado.</p>}
                 <p>{movement.tipo==="despesa"?(linked?"O custo é apurado no registro de origem.":"A despesa é reconhecida no DRE da obra."):"Movimento de caixa sem efeito no resultado."}</p>
                 <div className="work-cash__actions">
-                  {bankId&&canBank&&<Button variant="outline" onClick={()=>navigate("conc",{obraId:obra.id},{
+                  {bankId&&canBank&&<Button variant="secondary" onClick={()=>navigate("conc",{obraId:obra.id},{
                     action:"review-financial-origin",record:{transactionIds:[bankId],accountId:transaction.contaBancariaId||"",label:movement.descricao||nature},
                   })}>Ver na Conciliação</Button>}
-                  {navigate&&scoped&&podeAcessarAba(currentUser,"dre")&&isFinancialDate(date)&&<Button variant="ghost"
+                  {navigate&&scoped&&podeAcessarAba(currentUser,"dre")&&isFinancialDate(date)&&<Button variant="quiet"
                     onClick={()=>navigate("dre",{obraId:obra.id,year:Number(date.slice(0,4)),month:Number(date.slice(5,7))-1})}>Ver DRE por obra</Button>}
-                  {canManage&&!linked&&!movement.transacaoId&&<Button variant="ghost" disabled={pending} onClick={()=>cancel(movement)}>Cancelar lançamento</Button>}
+                  {canManage&&!linked&&!movement.transacaoId&&<Button variant="quiet" disabled={pending} onClick={()=>cancel(movement)}>Cancelar lançamento</Button>}
                 </div>
               </TaskDisclosure>
             </article>;
@@ -136,7 +137,7 @@ export default function WorkCashView({data,currentUser,dispatchCommand,showToast
         </TaskDisclosure>}
       </>}
       <TaskDisclosure summary="Saldos das obras">
-        {enabled.map(work=><Button key={work.id} variant="ghost" aria-pressed={work.id===selected} disabled={Boolean(form)} onClick={()=>setSelected(work.id)}>
+        {enabled.map(work=><Button key={work.id} variant="quiet" aria-pressed={work.id===selected} disabled={Boolean(form)} onClick={()=>setSelected(work.id)}>
           {work.name} · {fmt(calculateWorkCash(data,work.id).saldo)}
         </Button>)}
       </TaskDisclosure>
@@ -154,7 +155,7 @@ export default function WorkCashView({data,currentUser,dispatchCommand,showToast
         {amount>0&&<p role="status">Saldo após o lançamento <strong>{fmt(nextBalance)}</strong>{toCents(nextBalance)<0&&". A despesa supera o saldo disponível."}</p>}
         <p>{form.tipo==="aporte"?"Se o valor veio do banco, registre o vínculo pela Conciliação.":"Se a despesa já veio de Compras ou da Conciliação, consulte o registro de origem antes de lançar."}</p>
         <div className="work-cash__actions">
-          <Button variant="ghost" disabled={pending} onClick={()=>setForm(null)}>Cancelar</Button>
+          <Button variant="quiet" disabled={pending} onClick={()=>setForm(null)}>Cancelar</Button>
           <Button type="submit" disabled={!canSave||pending}>Confirmar lançamento</Button>
         </div>
       </form>
