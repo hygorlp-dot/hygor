@@ -2022,7 +2022,7 @@ for(const theme of ['marcell','noite'])test(`Curva e preços explica vínculos a
   await expect(page.getByText('Vínculos do orçamento e planejamento por obra',{exact:true})).toBeInViewport();
   const work=page.getByRole('listitem').filter({hasText:'Residencial Horizonte'});
   const withoutBudget=page.getByRole('listitem').filter({hasText:'Obra sem orçamento'});
-  await expect(work.getByText('Sem orçamento de controle disponível · Sem planejamento da obra')).toBeVisible();
+  await expect(work.getByText('Sem orçamento de controle disponível; sem planejamento da obra')).toBeVisible();
   await expect(work.getByRole('button',{name:'Abrir Orçamento',exact:true})).toBeVisible();
   await expect(withoutBudget.getByRole('button',{name:'Abrir Planejamento',exact:true})).toHaveCount(0);
   await page.screenshot({path:info.outputPath('vinculos-curva.png')});
@@ -2231,7 +2231,7 @@ for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440
   await expect(history).toContainText(/R\$\s*11,00/);
   await history.getByLabel('Data inicial').fill('2026-10-23');
   await expect(history).toContainText('Nenhuma compra neste recorte.');
-  await expect(history.getByRole('button',{name:'Exportar histórico filtrado para Excel'})).toBeDisabled();
+  await expect(history.getByRole('button',{name:'Exportar histórico filtrado para Excel'})).toHaveCount(0);
   await history.getByRole('button',{name:'Voltar ao panorama por insumo'}).click();
   await expect(search).toHaveValue('MAT-1');await expect(heading).toBeFocused();
   if(width===1440&&theme==='marcell'){

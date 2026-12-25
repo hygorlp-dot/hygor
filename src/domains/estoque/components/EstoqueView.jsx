@@ -300,30 +300,33 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
   );
 
   //  Saldo da obra selecionada
-  const linhasSaldo = useMemo(() => {
-    const termo = busca.trim().toLowerCase();
-    return materiais
+  // Linhas da obra sem a busca: a faixa de indicadores descreve a obra inteira.
+  const linhasObra = useMemo(() => materiais
       .map(m => ({
         m,
         saldo: saldoDe(saldos, obraAtual, m.id),
         critico: saldoDe(saldos, obraAtual, m.id) < Number(m.estoqueMin || 0),
       }))
-      .filter(l => l.saldo !== 0 || l.critico)   // material nunca usado não polui a lista
+      .filter(l => l.saldo !== 0 || l.critico),   // material nunca usado não polui a lista
+    [materiais, saldos, obraAtual]);
+  const linhasSaldo = useMemo(() => {
+    const termo = busca.trim().toLowerCase();
+    return linhasObra
       .filter(l => !termo ||
         l.m.descricao.toLowerCase().includes(termo) ||
         String(l.m.codigo).toLowerCase().includes(termo))
       .sort((a, b) => (b.critico ? 1 : 0) - (a.critico ? 1 : 0) ||
                       a.m.descricao.localeCompare(b.m.descricao));
-  }, [materiais, saldos, obraAtual, busca]);
+  }, [linhasObra, busca]);
 
   const criticos = useMemo(
-    () => linhasSaldo.filter(l => l.critico).length,
-    [linhasSaldo]
+    () => linhasObra.filter(l => l.critico).length,
+    [linhasObra]
   );
 
   const valorEmObra = useMemo(
-    () => linhasSaldo.reduce((s, l) => s + l.saldo * Number(l.m.precoMedio || 0), 0),
-    [linhasSaldo]
+    () => linhasObra.reduce((s, l) => s + l.saldo * Number(l.m.precoMedio || 0), 0),
+    [linhasObra]
   );
 
   const abc = useMemo(
@@ -568,7 +571,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
       <div className="stock-overview">
         {!obraIdFixo && <Sel label="Obra" value={obraAtual} onChange={setObraSel} options={obras.map(o=>({v:o.id,l:o.name}))}/>}
         <dl className="stock-summary mrc-kpi-strip mrc-kpi-strip--summary" aria-label="Resumo do estoque">
-          <div className="mrc-kpi-strip__item"><dt className="mrc-kpi__label">Itens em estoque</dt><dd className="mrc-kpi__value">{linhasSaldo.filter(l=>l.saldo>0).length}</dd></div>
+          <div className="mrc-kpi-strip__item"><dt className="mrc-kpi__label">Itens em estoque</dt><dd className="mrc-kpi__value">{linhasObra.filter(l=>l.saldo>0).length}</dd></div>
           {/* Cor só para desvio: zero fica neutro; acima de zero, vermelho com a palavra "repor". */}
           <div className="mrc-kpi-strip__item" data-tone={criticos?"danger":undefined}><dt className="mrc-kpi__label">Abaixo do mínimo</dt><dd className="mrc-kpi__value">{criticos}</dd><dd className="mrc-kpi__detail">{criticos?contar(criticos,"item a repor","itens a repor"):"Nada a repor"}</dd></div>
           <div className="mrc-kpi-strip__item"><dt className="mrc-kpi__label">Valor na obra</dt><dd className="mrc-kpi__value">{fmt(valorEmObra)}</dd></div>
@@ -658,7 +661,9 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
       {/*  MOVIMENTOS  */}
       {aba === "movs" && (
         movs.length === 0
-          ? <EmptyState headingLevel={obraIdFixo?3:2} title="Nenhum movimento nesta obra" description="Entradas, consumos, perdas e transferências aparecem aqui, do mais recente para o mais antigo."/>
+          ? <EmptyState headingLevel={obraIdFixo?3:2} title={busca.trim()?`Nenhum movimento para “${busca.trim()}”`:"Nenhum movimento nesta obra"}
+              description={busca.trim()?"Apague a busca para ver todos os movimentos da obra.":"Entradas, consumos, perdas e transferências aparecem aqui, do mais recente para o mais antigo."}
+              action={busca.trim()&&<Button variant="secondary" onClick={()=>setBusca("")}>Limpar busca</Button>}/>
           : movs.map(x => {
             const t = TIPOS_MOV.find(t => t.v === x.tipo) || TIPOS_MOV[0];
             const m = matPorId(x.materialId);

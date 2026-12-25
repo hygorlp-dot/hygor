@@ -197,7 +197,9 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
 
   // Uma obra pendente e curva vazia: a causa sobe para o vazio, sem repetir a lista abaixo.
   const unicaPendencia=curva.linhas.length===0&&curva.pendencias.length===1?curva.pendencias[0]:null;
-  const causaPendencia=({orcamento,planejamento,podePlanejar})=>[orcamento,planejamento,!podePlanejar&&"prepare o orçamento para começar o planejamento"].filter(Boolean).join(" · ");
+  // Frase única: a primeira parte em maiúscula, as seguintes em minúscula, separadas por ";".
+  const causaPendencia=({orcamento,planejamento,podePlanejar})=>[orcamento,planejamento,!podePlanejar&&"prepare o orçamento para começar o planejamento"].filter(Boolean)
+    .map((parte,i)=>i?parte.charAt(0).toLocaleLowerCase("pt-BR")+parte.slice(1):parte.charAt(0).toLocaleUpperCase("pt-BR")+parte.slice(1)).join("; ");
   const acoesPendencia=({obra,orcamento,planejamento,podePlanejar})=>{
     const abrirOrc=orcamento&&navigate&&podeAcessarAba(currentUser,"orc"),abrirPlan=planejamento&&podePlanejar&&navigate&&podeAcessarAba(currentUser,"plan");
     if(!abrirOrc&&!abrirPlan)return null;

@@ -160,7 +160,7 @@ export function RankingFornecedores({data,showToast,currentUser,dispatchCommand}
     {lista.length>0&&<RecordListPagination pagination={suppliersPage} label="fornecedores"/>}
     <section className="supplier-ranking-card">
       <div className="supplier-card-title"><h2>Ranking geral</h2><span>{nomeObra(obraId)||(obraId?"Obra selecionada":"Todas as obras")} · {periodoLabel}</span></div>
-      {!lista.length?<EmptyState headingLevel={3}
+      {!lista.length?<EmptyState inset headingLevel={3}
         title={termo?`Nenhum fornecedor para “${busca.trim()}”`:"Nenhum fornecedor cadastrado"}
         description={termo?"Procure pelo nome, CNPJ ou ramo, ou apague a busca para ver todos.":"Cadastre o primeiro fornecedor em Novo fornecedor. O ranking aparece aqui com as propostas e os pedidos dele."}
         action={termo&&<DesignSystemButton variant="secondary" onClick={()=>setBusca("")}>Limpar busca</DesignSystemButton>}/>

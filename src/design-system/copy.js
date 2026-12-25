@@ -30,7 +30,7 @@ export const contarDecimal = (quantidade, singular, plural) => {
 
 // Seletor de obra ligado à Obra em foco: trocar aqui troca a obra das outras telas.
 // Curto de propósito: a descrição fica na linha do rótulo (control-contract.css).
-export const OBRA_EM_FOCO_DESCRICAO = "Vale para todas as telas";
+export const OBRA_EM_FOCO_DESCRICAO = "Muda a Obra em foco";
 
 // Explicação curta da sigla DRE, para Termo/TermoDica na primeira vez que aparece na tela.
 export const DICA_DRE = "Demonstração do Resultado: receitas menos custos e despesas do período.";

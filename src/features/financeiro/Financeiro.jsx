@@ -4,7 +4,7 @@ import { consultarSombraFinanceira, enviarArquivoOneDrive, executarComandoFinanc
 import { Alert, AlertDescription } from "../../components/ui/alert";
 import { Button } from "../../components/ui/button";
 import { Button as StandardButton } from "../../components/ui/button.jsx";
-import { contar } from "../../design-system/copy.js";
+import { contar, OBRA_EM_FOCO_DESCRICAO } from "../../design-system/copy.js";
 import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
 import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
 import { WorkspaceCommandBar, WorkspaceHeading } from "../../design-system/patterns/WorkspaceCommandBar.jsx";
@@ -777,7 +777,7 @@ export function Financeiro({ data, update, showToast, currentUser, onOpenWork, d
     if(action.kind==='invoice'){conferirNota(action.id);return;}
     setDocumentMonth(row.period||'');setDocumentView({query:'',filter:'all',selected:row.id});setAreaFinanceira('documentos');
   };
-  const workFilter=<Sel label="Obra" description="Segue a Obra em foco" value={filterObra} onChange={setFilterObra} options={[{v:"all",l:"Todas as obras"},...data.obras.map(o=>({v:o.id,l:o.name}))]}/>;
+  const workFilter=<Sel label="Obra" description={OBRA_EM_FOCO_DESCRICAO} value={filterObra} onChange={setFilterObra} options={[{v:"all",l:"Todas as obras"},...data.obras.map(o=>({v:o.id,l:o.name}))]}/>;
 
 
   // Gráfico: receita vs custo MO por obra

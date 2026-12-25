@@ -1010,7 +1010,7 @@ Confirme a obra e o material necessário.
 9. Use Exportar para Excel para baixar as abas Panorama por insumo e Origens por insumo com a busca atual. Se houver orçamento de controle, a aba por etapa mantém o recorte completo da obra. No histórico, Exportar histórico filtrado para Excel usa o período, a base e os filtros da consulta.
 10. Em Pagamentos, se o seu perfil permitir, use Conferir despesas administrativas para abrir Despesas operacionais no DRE Empresa. Confira a categoria e o centro de custo no registro original. Use Voltar a Compras para retomar a consulta.
 11. Na Fila de trabalho, abra o registro e use a Próxima ação. Analisar solicitação fecha a ficha de consulta e posiciona a solicitação exata em Solicitar; confira o número destacado antes de agir.
-12. O campo Obra da barra muda a Obra em foco: as outras telas passam a abrir na mesma obra. Sem compras na fila, o aviso Nenhuma compra em andamento traz Começar uma solicitação, que abre o mesmo formulário de Nova solicitação: é o primeiro passo de toda compra.
+12. O campo Obra da barra (Muda a Obra em foco) troca também a obra das telas que seguem a Obra em foco, como Financeiro, Estoque, Planejamento e Diário de obra. Algumas telas, como Dashboard e DRE empresa, não seguem essa escolha. Sem compras na fila, o aviso Nenhuma compra em andamento traz Começar uma solicitação, que abre o mesmo formulário de Nova solicitação: é o primeiro passo de toda compra.
 
 ### Como conferir se deu certo
 

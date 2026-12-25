@@ -54,7 +54,7 @@
   [data-theme] .arcd-feedback-state__title { font-size:var(--arcd-type-card-title);color:var(--arcd-text-primary); }
   [data-theme] .arcd-feedback-state__description { max-width:65ch; }
   /* Vazio que ocupa o lugar da lista dentro de uma caixa: sem segunda borda (caixa dentro de caixa). */
-  [data-theme] :is(.purchase-queue-panel,.supplier-ranking-card)>.arcd-feedback-state:not(.arcd-feedback-state--error) { border-color:transparent;background:transparent; }
+  [data-theme] .arcd-feedback-state--inset { border-color:transparent;background:transparent; }
   [data-theme] .arcd-main .tab-row {
     background:var(--arcd-workspace-nav-surface);padding:var(--arcd-workspace-nav-padding);
     border-radius:0;min-width:0;

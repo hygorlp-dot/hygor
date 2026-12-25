@@ -32,7 +32,7 @@ try {
   await page.getByRole('combobox',{name:'Áreas do estoque'}).selectOption('saldo');
   await page.locator('.stock-accounting-note > summary').click();await capture('stock-accounting-320');
   await page.getByLabel('Obra',{exact:true}).selectOption('b');await capture('stock-low-balance-320');
-  await page.getByLabel('Buscar insumo',{exact:true}).fill('inexistente');await page.getByText('Nenhum material com saldo nesta obra. Registre uma entrada.',{exact:true}).waitFor();await capture('stock-empty-320');
+  await page.getByLabel('Buscar insumo',{exact:true}).fill('inexistente');await page.getByRole('heading',{name:'Nenhum insumo com saldo para “inexistente”',exact:true}).waitFor();await capture('stock-empty-320');
   await open('Equipamentos');
   if(await page.getByRole('combobox',{name:'Período de referência',exact:true}).count()!==1)throw new Error('Período de equipamentos duplicado');
   await page.getByRole('textbox',{name:'Pesquisar na frota'}).fill('inexistente');await page.getByText('Nenhum equipamento encontrado',{exact:true}).waitFor();await capture('equipment-empty-320');

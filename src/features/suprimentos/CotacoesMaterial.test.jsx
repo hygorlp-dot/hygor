@@ -15,7 +15,7 @@ it('obra sem orçamento e sem planejamento aparece como pendência e a curva fic
   expect(container.textContent).toContain('Curva de compra e preços');
   expect(container.textContent).toContain('Nenhum material na curva');
   expect(container.textContent).toContain('Obra Alfa');
-  expect(container.textContent).toContain('Sem planejamento da obra');
+  expect(container.textContent.toLowerCase()).toContain('sem planejamento da obra');
 });
 
 it('com uma obra pendente, a causa e o caminho ficam no próprio vazio, sem lista repetida abaixo',async()=>{

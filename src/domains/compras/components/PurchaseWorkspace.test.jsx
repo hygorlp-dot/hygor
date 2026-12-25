@@ -37,3 +37,8 @@ it('aprovações vazias não oferecem criar solicitação',async()=>{
   expect(estado.textContent).toContain('Nenhuma aprovação aguardando');
   expect(estado.querySelector('button')).toBeNull();
 });
+
+it('o vazio dentro da caixa da fila usa o modificador inset da base',async()=>{
+  await render({});
+  expect(container.querySelector('.arcd-feedback-state').classList.contains('arcd-feedback-state--inset')).toBe(true);
+});

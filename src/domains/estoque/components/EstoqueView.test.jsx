@@ -45,3 +45,31 @@ it('Abaixo do mínimo zero fica neutro; com item a repor, ganha tom de perigo e 
   expect(item().getAttribute('data-tone')).toBe('danger');
   expect(item().textContent).toContain('1 item a repor');
 });
+
+const comSaldo={...vazio,materiais:[{id:'m1',descricao:'Cimento',unidade:'sc',estoqueMin:10,precoMedio:30},{id:'m2',descricao:'Areia',unidade:'m3',estoqueMin:0,precoMedio:100}],
+  movEstoque:[{id:'mv1',obraId:'o1',materialId:'m1',tipo:'entrada',qtd:2,valorUnit:30,data:'2026-12-01'},{id:'mv2',obraId:'o1',materialId:'m2',tipo:'entrada',qtd:1234.5,valorUnit:100,data:'2026-12-02'}]};
+const buscar=async termo=>{const campo=[...container.querySelectorAll('input')].find(i=>i.placeholder?.startsWith('Nome ou código'));
+  const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;
+  await act(async()=>{setter.call(campo,termo);campo.dispatchEvent(new Event('input',{bubbles:true}));});};
+
+it('a faixa descreve a obra inteira, mesmo com a busca ativa',async()=>{
+  await render(comSaldo);
+  await buscar('areia');
+  const item=rotulo=>[...container.querySelectorAll('.mrc-kpi-strip__item')].find(el=>el.textContent.includes(rotulo));
+  expect(item('Itens em estoque').querySelector('.mrc-kpi__value').textContent).toBe('2');
+  expect(item('Abaixo do mínimo').textContent).toContain('1 item a repor');
+  expect(item('Valor na obra').textContent).toContain('123.510,00');
+  expect(container.textContent).toContain('1.234,5');
+});
+
+it('Movimentos com busca sem resultado dizem a busca e oferecem Limpar busca',async()=>{
+  await render(comSaldo);
+  const areas=[...container.querySelectorAll('button')].find(b=>b.textContent.trim()==='Movimentos');
+  await act(async()=>areas.click());
+  await buscar('zzz');
+  const estado=container.querySelector('.arcd-feedback-state[data-state="empty"]');
+  expect(estado.textContent).toContain('Nenhum movimento para “zzz”');
+  expect(estado.textContent).not.toContain('nesta obra');
+  await act(async()=>[...estado.querySelectorAll('button')].find(b=>b.textContent==='Limpar busca').click());
+  expect(container.querySelector('.arcd-feedback-state[data-state="empty"]')).toBeNull();
+});
