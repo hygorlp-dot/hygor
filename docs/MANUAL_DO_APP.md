@@ -97,13 +97,19 @@ Conteúdo gerado de `src/features/help/help-content.js`, a mesma fonte da ajuda 
 - [Patrimônio da empresa](#guia-patrimonio)
 - [Cadastros](#guia-cad)
 - [IA](#guia-ia)
-- [Configurar Gemini](#guia-ia_config)
+- [Integração de IA](#guia-ia_config)
 - [Minha equipe · Restrições por ação](#guia-config_perfis_acoes)
 - [Minha equipe · Ações liberadas](#guia-config_acoes_liberadas)
-- [Ajustes · Minha equipe](#guia-config_membros)
+- [Central do administrador · Minha equipe](#guia-config_membros)
 - [Financeiro · Relatório completo por obra](#guia-fin_relatorios_obra)
 - [Ajustes](#guia-config)
-- [Telas antigas](#guia-obsoletos)
+- [Ajustes · Preferências pessoais](#guia-config_preferencias)
+- [Ajustes · Dados da empresa](#guia-config_empresa)
+- [Ajustes · Tributação](#guia-config_tributacao)
+- [Ajustes · Liberações do ponto](#guia-config_liberacoes)
+- [Ajustes · Feriados](#guia-config_feriados)
+- [Ajustes · Backup](#guia-config_backup)
+- [Arquivo de obras e pessoas](#guia-obsoletos)
 - [FVS / FVM](#guia-obra_qualidade)
 - [Segurança da obra](#guia-obra_seguranca)
 - [Portal do cliente](#guia-obra_portal)
@@ -641,10 +647,10 @@ Entre com um perfil autorizado para administração.
 
 ### Como fazer
 
-1. Escolha o painel em Áreas da administração. Na auditoria, use Pesquisar e abra Filtros para refinar. Anterior e Próxima percorrem todos os resultados. Abra Indicadores e ferramentas da auditoria para consultar o resumo ou exportar.
+1. Escolha o painel em Áreas da administração. Na auditoria, use Pesquisar e abra Filtros para refinar. Anterior e Próxima percorrem todos os resultados. Abra Indicadores e ferramentas da auditoria para consultar o resumo ou exportar. Gerar resumo por IA fica indisponível, com o motivo, quando não há alterações no recorte ou a IA não está configurada. Se um filtro não encontrar nada, use Limpar filtros.
 2. Abra a pendência e confira o usuário, a obra ou o registro de origem.
 3. Trate o problema na função correspondente e confira o retorno.
-4. Em Referências e ferramentas técnicas, abra Núcleo relacional e use Copiar caixa e notas para as tabelas novas. A cópia vale para a empresa aberta: para copiar a outra empresa, troque a empresa no cabeçalho e use o botão de novo. Confira se Caixa da obra e Notas fiscais mostram 0 divergências.
+4. Em Ferramentas técnicas, abra Núcleo relacional e use Copiar caixa e notas para as tabelas novas. A cópia vale para a empresa aberta: para copiar a outra empresa, troque a empresa no cabeçalho e use o botão de novo. Confira se Caixa da obra e Notas fiscais mostram 0 divergências.
 
 ### Como conferir se deu certo
 
@@ -1375,8 +1381,9 @@ Escolha Pessoal de obra, Administrativo ou Todos; depois confira a obra e o per�
 1. Confira a data. O nome abre a ficha conforme seu acesso.
 2. Marque Presente, Meio dia ou Falta. Mais opções reúne outras situações, jornada e observações. Para atestado, abra Mais opções e escolha Atestado. Confira funcionário e data, use Selecionar imagem do atestado e depois Confirmar e anexar. Se a imagem ainda não estiver disponível, use Registrar AT e anexar depois. Para completar um atestado já marcado, abra Anexar atestado.
 3. Transferir e Desligar ficam no cartão quando permitidos. Confira e confirme; Cancelar não grava.
-4. Na lista, confira o intervalo de resultados. Anterior e Próxima mostram até 12 registros por página; a busca considera toda a lista disponível, não só a página atual. Alterar o recorte volta à primeira página. Totais e relatórios continuam usando o conjunto completo.
-5. No celular, abra Obras com ponto pendente para escolher uma obra que precisa de conferência. Pesquisar no ponto consulta todo o recorte em páginas de até seis pessoas. Abra Ações em lote para ler o alcance e usar Todos presentes ou Todos com falta.
+4. Em dia já finalizado, use Solicitar permissão, escreva o motivo e use Enviar solicitação. O pedido sempre fica registrado e o administrador o vê em Ajustes, Liberações do ponto. Quando o e-mail aprovador está disponível para o seu perfil, a tela mostra o endereço e também prepara um e-mail; sem ele, aparece Sem envio de e-mail e só o registro é feito.
+5. Na lista, confira o intervalo de resultados. Anterior e Próxima mostram até 12 registros por página; a busca considera toda a lista disponível, não só a página atual. Alterar o recorte volta à primeira página. Totais e relatórios continuam usando o conjunto completo.
+6. No celular, abra Obras com ponto pendente para escolher uma obra que precisa de conferência. Pesquisar no ponto consulta todo o recorte em páginas de até seis pessoas. Abra Ações em lote para ler o alcance e usar Todos presentes ou Todos com falta.
 
 ### Como conferir se deu certo
 
@@ -1798,8 +1805,9 @@ Confira data e obra. Saldo em aberto não é saldo de caixa.
 5. Em Próxima ação, o botão vem antes da orientação que explica o que conferir. Use essa ação para revisar a origem ou registrar a operação permitida. Clique no nome para abrir a ficha rápida; Consultar detalhamento mostra a origem e os documentos. Em uma despesa da obra sem baixa, use Informar vencimento e Salvar vencimento para levá-la ao Caixa de 13 semanas. A despesa mantém o valor e a competência originais.
 6. Em A receber, abra Ver cobrança para consultar o total das locações da obra. Confira cada fatura e seu vencimento antes de cobrar. A previsão de caixa usa as datas das faturas. Cobrar pelo WhatsApp prepara o texto para você conferir e enviar.
 7. Use Criar lembrete, escolha a data e salve. O aviso aparece na fila do seu usuário, neste navegador. Feche a ficha para retomar a fila.
-8. Use Colunas na tabela para mostrar ou ocultar campos opcionais. Em custos, use Colunas dos custos por etapa. Restaurar colunas padrão recupera a apresentação inicial; fichas, valores e exportações não mudam.
-9. Em A receber, escolha Novo valor a receber. Informe quem vai pagar, o valor de cada cobrança e o primeiro vencimento. Escolha Rateio da sala para reembolso de despesas compartilhadas, Aporte de sócio para entrada de capital ou Serviço ou projeto para um serviço ainda sem cobrança. Descreva o serviço. Para repetir, escolha Mensal e informe quantos meses. Confira o último vencimento antes de confirmar. Cada mês terá uma cobrança própria.
+8. Quando a fila está vazia, a mensagem diz se o recorte é de uma obra ou de Todas as obras. Com uma obra escolhida, abra Filtros e escolha Todas as obras no campo Obra para ampliar a consulta. Em A pagar sem títulos, Receber documento fiscal abre o cadastro da nota; a conta passa a aparecer aqui depois de salva. Para o saldo das contas bancárias, use a área Caixa por conta.
+9. Use Colunas na tabela para mostrar ou ocultar campos opcionais. Em custos, use Colunas dos custos por etapa. Restaurar colunas padrão recupera a apresentação inicial; fichas, valores e exportações não mudam.
+10. Em A receber, escolha Novo valor a receber. Informe quem vai pagar, o valor de cada cobrança e o primeiro vencimento. Escolha Rateio da sala para reembolso de despesas compartilhadas, Aporte de sócio para entrada de capital ou Serviço ou projeto para um serviço ainda sem cobrança. Descreva o serviço. Para repetir, escolha Mensal e informe quantos meses. Confira o último vencimento antes de confirmar. Cada mês terá uma cobrança própria.
 
 ### Como conferir se deu certo
 
@@ -2189,27 +2197,29 @@ Confira banco, conta e período do extrato.
 4. O resumo Consultas e automação mantém visíveis o estado da automação e o aviso de falhas. Expanda para conferir as opções e use Abrir piloto de conferência ou, se tiver acesso ao DRE da empresa, abra Espelho do DRE e escolha Ano e Mês. Confira as linhas na mesma ordem do DRE, inclusive as zeradas, e abra um valor para consultar sua composição. A consulta usa o mês de reconhecimento e preserva o extrato, que segue a data bancária. As linhas calculadas podem não ter movimento próprio.
 5. Em Conferência do extrato e do fechamento, compare a movimentação bancária com o resultado e confira os vínculos desta e de outras competências, os aportes, as pendências e a referência do fechamento. Abra a composição da linha e expanda um lançamento para procurar Vínculos com o extrato. A tela só considera vínculos identificados. Como administrador, use Abrir fechamento mensal. Na prévia, os custos calculados da Folha e de equipamentos integram o resumo do razão. Confira a origem no memorial da DRE. No perfil Financeiro, use Reabrir para revisão e confirme com motivo e senha da própria conta. Faça os ajustes na origem. Em Revisões do fechamento, confira autor, data, motivo e versões.
 6. Na barra Comandos da conciliação, use Buscar na conciliação. Abra Filtros para escolher Conta da fila, Motivo da revisão, Tipo de movimento e Filtrar categoria, conforme a visão disponível. Recolher Filtros preserva as escolhas. Selecionar todas apenas marca as linhas elegíveis.
-7. O texto do movimento e o rótulo Entrada aparecem em verde; Saída aparece em vermelho. Confira também o rótulo e o sinal do valor, pois a cor não confirma conciliação. A ação principal aparece primeiro em cada movimento. Use Comparar e buscar para conferir os registros existentes; o botão de outras ações mantém as operações complementares disponíveis. Compare valor, data, contraparte e documento antes de vincular.
+7. O texto do movimento e o rótulo Entrada aparecem em verde; Saída aparece em vermelho. A coluna Valor mostra + R$ na entrada e − R$ na saída; confira o rótulo e o sinal, pois a cor não confirma conciliação. A data aparece com dia, mês e ano. A ação do movimento (por exemplo, Classificar saída ou Validar entrada) aparece primeiro em cada linha, com aparência de botão secundário: a única ação principal da tela é Importar extrato. Use Comparar e buscar para conferir os registros existentes; o botão de outras ações (•••) reúne Rateio manual, Transferência, Estorno, Documentos do movimento e Ignorar. Compare valor, data, contraparte e documento antes de vincular.
 8. Em Validar entrada bancária, ao escolher Parcela ou medição, confira o Saldo da parcela abaixo do campo. Com baixa sem vínculo, use Comparar e buscar antes de confirmar nova entrada.
 9. Em Conciliados, a entrada registrada diretamente na parcela aparece como Recebimento de medição. Quando Desfazer remove o vínculo de uma baixa já registrada, a confirmação informa que a baixa foi mantida. Se também precisar estornar a baixa, faça isso na ficha de origem. O perfil pode ter acesso ao histórico e restrição para desfazer o vínculo. Nesse caso, peça a conferência do acesso ao administrador.
 10. Se o prestador atende várias obras, confirme obra, contrato e obrigação. Uma identidade coincidente não escolhe a obrigação nem junta pagamentos.
 11. Confira extratos arquivados antes de reabrir ou reimportar. Arquivar não autoriza repetir pagamentos.
 12. Em Transferência, use Transferir para o caixa da obra na saída ou Registrar devolução do caixa da obra na entrada. Selecione a obra, use Vincular ao caixa e confira em Ver no Caixa da obra.
 13. Em Mais opções, abra Extratos e use Vincular à conta. Confira datas, cobertura e saldo com o extrato oficial. Escolha a conta ativa correspondente ou use Cadastrar conta do extrato e confirme no lote. Os movimentos importados são preservados.
-14. Na linha do extrato, abra Documentos do movimento para anexar um comprovante ou nota fiscal, vincular uma nota existente e rubricar a conferência.
-15. Em Mais opções, abra Histórico e busque pelo identificador do registro.
-16. Para importar OFX ou QFX, confira Importar para a conta e compare com o original do banco. O mesmo identificador em contas diferentes pode corresponder a movimentos distintos. Se a prévia mostrar Importação bloqueada, resolva o motivo indicado e selecione o arquivo novamente. Se o mesmo original aparecer em outra conta ou sem conta atribuída, confira o lote em Extratos. Se a data ou o valor divergir, confira com o banco. Para linhas semelhantes sem identificador bancário, obtenha um OFX com os identificadores dos movimentos.
-17. Para importar uma planilha, use Importar extrato com um arquivo CSV ou XLSX que tenha colunas de data, descrição e valor, ou de crédito e débito. No CSV, as colunas podem ser separadas por ponto e vírgula ou vírgula, e os valores podem vir como 1.234,56. Na prévia, confira a data, o sinal e os centavos de cada linha. Linhas de saldo ou total aparecem como Linha de saldo ou total e não são importadas. Se uma linha aparecer como Inválida, corrija o arquivo e selecione-o de novo; nada é gravado antes disso. O formato .xls antigo não é lido: abra o arquivo no Excel e salve como .csv. Use sempre o mesmo formato para cada conta: o ERP não reconhece como repetido um movimento importado antes por OFX e depois por CSV ou XLSX. Se a prévia avisar que há movimentos com a mesma data e o mesmo valor de outros já registrados, compare com Extratos e use Cancelar prévia se o período já tiver sido importado.
-18. Em Revisar, filtre Possível duplicidade em Motivo da revisão. Abra Conferir pagamentos existentes para comparar a saída com despesas pagas antes de criar outra.
-19. Em Conciliados, use o mesmo filtro e abra Revisar duplicidade para comparar a classificação do extrato com a despesa original e conferir o efeito da correção no DRE e no caixa.
-20. Em planilhas CSV ou XLSX, se o banco separa crédito e débito em uma coluna D/C, ela define a entrada ou a saída. Linha com valor ou sinal que o ERP não reconhece aparece como Inválida e bloqueia o lote.
-21. Antes de importar qualquer extrato, compare Entradas e Saídas da prévia com os totais do banco. Eles somam o arquivo inteiro, inclusive os duplicados. Se o CSV ou XLSX traz o saldo em cada linha, o ERP confere a conta quando possível. Se avisar que os valores não acompanham a coluna de saldo, confira o movimento da linha indicada e cancele a prévia se houver erro. Saldo final no arquivo aparece no OFX que informa o saldo e na planilha em que a conta fecha.
-22. Ao confirmar uma baixa de nota ou pedido pelo extrato, confira a data da saída. Se o movimento tiver data futura no horário da Bahia, aguarde a liquidação antes de confirmar.
-23. Para o líquido CLT, use Revisar folha no débito e confira o título pelo funcionário, competência e saldo. Para um adiantamento já cadastrado, abra a apropriação da saída, selecione o funcionário e escolha Adiantamento registrado. Confira data, valor e comprovante antes de confirmar. O débito entra no caixa na data bancária. A compensação no holerite reduz o líquido e conserva o custo no DRE.
-24. Para aluguel ou locação, use Recebimento de locação: vincule a fatura já cadastrada ou escolha Registrar receita nova de locação. Em Conciliados, Editar classificação atualiza o mesmo lançamento do DRE, preservando valor, data bancária e identificadores.
-25. Quando chegar de Equipes por Ver na Conciliação, a origem identifica o funcionário e a fila mostra apenas o movimento escolhido. A automação fica pausada; abrir o atalho não grava, aprova nem desfaz pagamentos. Se o movimento não estiver mais disponível no seu acesso, a tela avisa. Use Voltar a Equipes no início da tela para retomar a consulta anterior.
-26. Para corrigir um Pix vinculado a várias faturas, o administrador abre Conciliados, escolhe Desfazer no movimento e confere o valor e a quantidade de faturas. Informe o motivo e selecione Confirmar estorno. O Pix volta para Revisar, as parcelas desse recebimento voltam a A receber e a receita correspondente sai do DRE da competência das faturas. As outras baixas permanecem no histórico. Se houver divergência ou período fechado, o ERP bloqueia o estorno de todo o lote.
-27. Em Revisar, abra Validar entrada no Pix recebido e selecione Valor a receber cadastrado em Origem da entrada. Confira o pagador, o vencimento e o saldo após a baixa. Use Confirmar entrada. Para serviço ou projeto, somente a parte recebida vira receita no mês do crédito. Rateio da sala e aporte movimentam apenas o caixa. Se o serviço já tiver medição ou contrato com cobrança, vincule o Pix à origem existente.
+14. Na linha do extrato, abra Documentos do movimento para anexar um comprovante ou nota fiscal, vincular uma nota existente e rubricar a conferência. Nos movimentos em Revisar, o botão fica em outras ações (•••).
+15. No topo, Pendentes conta os movimentos que aguardam revisão, A classificar soma o valor deles sem sinal e Revisado mostra quantos já foram conciliados ou ignorados, do total importado.
+16. Ignorar fila de revisão fica no botão Mais ações da fila (•••), no fim da barra de comandos da conciliação, porque afeta todos os movimentos da fila. Ele abre a confirmação com a quantidade e o valor, e exige o motivo. Ao cancelar ou fechar, o foco volta ao botão •••. Os movimentos ignorados podem ser reabertos em Mais opções, Ignoradas.
+17. Em Mais opções, abra Histórico e busque pelo identificador do registro.
+18. Para importar OFX ou QFX, confira Importar para a conta e compare com o original do banco. O mesmo identificador em contas diferentes pode corresponder a movimentos distintos. Se a prévia mostrar Importação bloqueada, resolva o motivo indicado e selecione o arquivo novamente. Se o mesmo original aparecer em outra conta ou sem conta atribuída, confira o lote em Extratos. Se a data ou o valor divergir, confira com o banco. Para linhas semelhantes sem identificador bancário, obtenha um OFX com os identificadores dos movimentos.
+19. Para importar uma planilha, use Importar extrato com um arquivo CSV ou XLSX que tenha colunas de data, descrição e valor, ou de crédito e débito. No CSV, as colunas podem ser separadas por ponto e vírgula ou vírgula, e os valores podem vir como 1.234,56. Na prévia, confira a data, o sinal e os centavos de cada linha. Linhas de saldo ou total aparecem como Linha de saldo ou total e não são importadas. Se uma linha aparecer como Inválida, corrija o arquivo e selecione-o de novo; nada é gravado antes disso. O formato .xls antigo não é lido: abra o arquivo no Excel e salve como .csv. Use sempre o mesmo formato para cada conta: o ERP não reconhece como repetido um movimento importado antes por OFX e depois por CSV ou XLSX. Se a prévia avisar que há movimentos com a mesma data e o mesmo valor de outros já registrados, compare com Extratos e use Cancelar prévia se o período já tiver sido importado.
+20. Em Revisar, filtre Possível duplicidade em Motivo da revisão. Abra Conferir pagamentos existentes para comparar a saída com despesas pagas antes de criar outra.
+21. Em Conciliados, use o mesmo filtro e abra Revisar duplicidade para comparar a classificação do extrato com a despesa original e conferir o efeito da correção no DRE e no caixa.
+22. Em planilhas CSV ou XLSX, se o banco separa crédito e débito em uma coluna D/C, ela define a entrada ou a saída. Linha com valor ou sinal que o ERP não reconhece aparece como Inválida e bloqueia o lote.
+23. Antes de importar qualquer extrato, compare Entradas e Saídas da prévia com os totais do banco. Eles somam o arquivo inteiro, inclusive os duplicados. Se o CSV ou XLSX traz o saldo em cada linha, o ERP confere a conta quando possível. Se avisar que os valores não acompanham a coluna de saldo, confira o movimento da linha indicada e cancele a prévia se houver erro. Saldo final no arquivo aparece no OFX que informa o saldo e na planilha em que a conta fecha.
+24. Ao confirmar uma baixa de nota ou pedido pelo extrato, confira a data da saída. Se o movimento tiver data futura no horário da Bahia, aguarde a liquidação antes de confirmar.
+25. Para o líquido CLT, use Revisar folha no débito e confira o título pelo funcionário, competência e saldo. Para um adiantamento já cadastrado, abra a apropriação da saída, selecione o funcionário e escolha Adiantamento registrado. Confira data, valor e comprovante antes de confirmar. O débito entra no caixa na data bancária. A compensação no holerite reduz o líquido e conserva o custo no DRE.
+26. Para aluguel ou locação, use Recebimento de locação: vincule a fatura já cadastrada ou escolha Registrar receita nova de locação. Em Conciliados, Editar classificação atualiza o mesmo lançamento do DRE, preservando valor, data bancária e identificadores.
+27. Quando chegar de Equipes por Ver na Conciliação, a origem identifica o funcionário e a fila mostra apenas o movimento escolhido. A automação fica pausada; abrir o atalho não grava, aprova nem desfaz pagamentos. Se o movimento não estiver mais disponível no seu acesso, a tela avisa. Use Voltar a Equipes no início da tela para retomar a consulta anterior.
+28. Para corrigir um Pix vinculado a várias faturas, o administrador abre Conciliados, escolhe Desfazer no movimento e confere o valor e a quantidade de faturas. Informe o motivo e selecione Confirmar estorno. O Pix volta para Revisar, as parcelas desse recebimento voltam a A receber e a receita correspondente sai do DRE da competência das faturas. As outras baixas permanecem no histórico. Se houver divergência ou período fechado, o ERP bloqueia o estorno de todo o lote.
+29. Em Revisar, abra Validar entrada no Pix recebido e selecione Valor a receber cadastrado em Origem da entrada. Confira o pagador, o vencimento e o saldo após a baixa. Use Confirmar entrada. Para serviço ou projeto, somente a parte recebida vira receita no mês do crédito. Rateio da sala e aporte movimentam apenas o caixa. Se o serviço já tiver medição ou contrato com cobrança, vincule o Pix à origem existente.
 
 ### Como conferir se deu certo
 
@@ -2235,13 +2245,14 @@ Tenha o boletim aprovado, o número da nota ou fatura, o vencimento e o valor ef
 
 ### Como fazer
 
-1. Escolha a Obra das medições. Se houver boletins aprovados sem faturamento, use Abrir medições da obra para conferir o boletim de origem. Ver cobrança abre a parcela. Voltar a Avanço físico retoma a obra.
-2. Na parcela, abra Origem, documento e recebimentos. Use Editar dados da cobrança para informar documento, emissão, vencimento e retenção conforme a nota ou fatura.
-3. Consultar, registrar e estornar são permissões distintas. Para registrar ou estornar, é preciso ter acesso à aba Medições a faturar, à obra e à ação. Se a opção esperada estiver indisponível, peça ao administrador que confira seu acesso. Use Registrar recebimento e confirme somente o valor que entrou e a data real. Confira Saldo após a baixa antes de confirmar.
-4. Use Ver na Conciliação para consultar os movimentos já vinculados. Para desfazer uma baixa manual, use Estornar recebimentos e informe o motivo.
-5. Após estornar e reabrir a parcela, confira o saldo em aberto e o histórico de recebimentos. A baixa estornada permanece no histórico. Confira o caixa na data da baixa e o faturamento na competência da medição.
-6. Ao gerar a entrada programada de um contrato, confira o valor previsto. Em Editar dados da cobrança, informe o documento e a emissão quando a cobrança existir. Uma Entrada em preparação fica fora do saldo a receber até a emissão. O recebimento antecipado entra no caixa na data da baixa e fica fora do faturamento por competência. Confira a entrega e sua medição de origem para reconhecer o serviço.
-7. Confira Obra das medições no início. Cobranças próximas e vencidas · Todas as obras disponíveis é uma fila geral, independente dessa seleção; cada linha identifica sua obra e o saldo restante, descontados os recebimentos registrados. Cobranças quitadas ou canceladas não entram nessa fila. Registrar recebimento abre a conferência com o saldo a receber nesta consulta; só conclua após verificar obra, saldo, origem financeira e data. O servidor reconfere o saldo ao confirmar. Essa tela trata cobranças do cliente; avanço físico e medições de terceirizados são fluxos separados.
+1. Escolha a Obra das medições. Abaixo do nome aparecem a modalidade do contrato (por exemplo, Somente mão de obra (MO)) e a forma de cobrança. Os indicadores mostram Faturado (cobranças lançadas), Recebido (baixas confirmadas), Pendente (faturado ainda não recebido) e Saldo do contrato. Sem valor de contrato no cadastro da obra, o saldo aparece como Contrato não informado: ajuste o cadastro em Obras.
+2. Sem medições, use Nova medição a faturar para lançar a primeira cobrança; Gerar parcelas cria as parcelas fixas do contrato. Se houver boletins aprovados sem faturamento, use Abrir medições da obra para conferir o boletim de origem. Ver cobrança abre a parcela. Voltar a Avanço físico retoma a obra.
+3. Na parcela, abra Origem, documento e recebimentos. Use Editar dados da cobrança para informar documento, emissão, vencimento e retenção conforme a nota ou fatura.
+4. Consultar, registrar e estornar são permissões distintas. Para registrar ou estornar, é preciso ter acesso à aba Medições a faturar, à obra e à ação. Se a opção esperada estiver indisponível, peça ao administrador que confira seu acesso. Use Registrar recebimento e confirme somente o valor que entrou e a data real. Confira Saldo após a baixa antes de confirmar.
+5. Use Ver na Conciliação para consultar os movimentos já vinculados. Para desfazer uma baixa manual, use Estornar recebimentos e informe o motivo.
+6. Após estornar e reabrir a parcela, confira o saldo em aberto e o histórico de recebimentos. A baixa estornada permanece no histórico. Confira o caixa na data da baixa e o faturamento na competência da medição.
+7. Ao gerar a entrada programada de um contrato, confira o valor previsto. Em Editar dados da cobrança, informe o documento e a emissão quando a cobrança existir. Uma Entrada em preparação fica fora do saldo a receber até a emissão. O recebimento antecipado entra no caixa na data da baixa e fica fora do faturamento por competência. Confira a entrega e sua medição de origem para reconhecer o serviço.
+8. Confira Obra das medições no início. Cobranças próximas e vencidas · Todas as obras disponíveis é uma fila geral, independente dessa seleção; cada linha identifica sua obra e o saldo restante, descontados os recebimentos registrados. Cobranças quitadas ou canceladas não entram nessa fila. Registrar recebimento abre a conferência com o saldo a receber nesta consulta; só conclua após verificar obra, saldo, origem financeira e data. O servidor reconfere o saldo ao confirmar. Essa tela trata cobranças do cliente; avanço físico e medições de terceirizados são fluxos separados.
 
 ### Como conferir se deu certo
 
@@ -2263,10 +2274,11 @@ Confirme a obra, a data e a referência da nota ou comprovante.
 
 ### Como fazer
 
-1. Escolha Obra do caixa e confira Saldo em caixa, Entradas, Despesas e Devoluções.
-2. Para recursos que passaram pelo banco, use Transferência na Conciliação e escolha o caixa da obra. Confira o extrato do caixa depois de vincular.
-3. Use Registrar despesa quando o caixa da obra tiver pago diretamente. Informe categoria, data, valor e a referência da nota ou comprovante. Confira Saldo após o lançamento antes de confirmar.
-4. Abra Origem, comprovante e DRE na linha do extrato. Consulte o documento quando disponível, o movimento vinculado na Conciliação e o DRE da competência. Saldos das obras mostra os outros caixas disponíveis.
+1. Se aparecer Nenhuma obra com caixa ativado, use Abrir Obras, edite a obra e marque Esta obra possui caixa de obra. Sem acesso a Obras, peça a quem cadastra as obras.
+2. Escolha Obra do caixa e confira Saldo em caixa, Entradas, Despesas e Devoluções.
+3. Para recursos que passaram pelo banco, use Transferência na Conciliação e escolha o caixa da obra. Confira o extrato do caixa depois de vincular.
+4. Use Registrar despesa quando o caixa da obra tiver pago diretamente. Informe categoria, data, valor e a referência da nota ou comprovante. Confira Saldo após o lançamento antes de confirmar.
+5. Abra Origem, comprovante e DRE na linha do extrato. Consulte o documento quando disponível, o movimento vinculado na Conciliação e o DRE da competência. Saldos das obras mostra os outros caixas disponíveis.
 
 ### Como conferir se deu certo
 
@@ -2370,13 +2382,13 @@ Tenha identificação do bem e responsável atual.
 
 ### Como fazer
 
-1. Pesquise o bem e use Anterior ou Próxima para percorrer os resultados no celular. O nome do bem abre o cadastro. Relatório e importação reúne Relatório e Importar NF no celular.
+1. Pesquise o bem e use Anterior ou Próxima para percorrer os resultados no celular. O nome do bem abre o cadastro. Relatório e importação reúne Relatório e Importar NF no celular. Sem nenhum bem, use Novo bem ou Importar NF na própria lista.
 2. Use Mover na linha para alterar local ou responsável e Registrar movimentação para confirmar. Cancelar não grava.
 3. Mais ações reúne Histórico e Alterar status…. Confira documentos e identificação antes de salvar.
 
 ### Como conferir se deu certo
 
-Confira local e responsável após salvar.
+Confira local e responsável após salvar. Com nota fiscal ou documento mostra quantos bens ativos têm documento.
 
 ### O que merece atenção
 
@@ -2386,7 +2398,7 @@ Patrimônio identifica o bem; estoque acompanha materiais e quantidades.
 
 ## Cadastros
 
-Manter as informações usadas pelos outros módulos.
+Manter as tabelas de referência usadas pelos outros módulos.
 
 ### Antes de começar
 
@@ -2394,11 +2406,12 @@ Escolha o tipo de cadastro e pesquise se o registro já existe.
 
 ### Como fazer
 
-1. Abra a categoria de cadastro desejada.
+1. Escolha um cartão, como Unidades de medida ou Insumos. Cada cartão mostra a quantidade e Abrir.
 2. Inclua ou edite os dados permitidos, conferindo documentos, nomes e unidades.
 3. Em Composições, selecione a composição da empresa para abrir o editor. Confira a origem e o custo unitário.
 4. Use Adicionar item manual para incluir um insumo. Em telas estreitas, role a tabela para acessar os demais campos.
 5. Selecione Salvar no cadastro e confira a composição na lista. Use Cancelar para fechar sem gravar.
+6. Obras, Equipes e Usuários têm tela própria: os cartões de baixo abrem essas telas.
 
 ### Como conferir se deu certo
 
@@ -2420,9 +2433,10 @@ Defina sua pergunta e a obra ou período de interesse.
 
 ### Como fazer
 
-1. Escreva uma pergunta com contexto e objetivo claros.
-2. Leia a resposta e confira os registros ou fontes indicados.
-3. Verifique os dados na tela de origem antes de tomar uma decisão.
+1. Use uma das Perguntas rápidas ou escreva em Sua pergunta e use Enviar.
+2. Leia a resposta. Abaixo dela, Respondido por mostra o motor: IA generativa (Gemini) ou Análise local automática, feita por regras do sistema sobre os dados cadastrados.
+3. Use os atalhos da resposta, como Abrir Equipes ou Abrir Obras, para corrigir na tela de origem.
+4. Depois da primeira pergunta, Copiar última resposta copia o texto.
 
 ### Como conferir se deu certo
 
@@ -2430,31 +2444,32 @@ A resposta ajuda a localizar ou compreender a informação.
 
 ### O que merece atenção
 
-A IA pode errar. Uma sugestão não substitui a confirmação de uma operação no sistema.
+A IA pode errar. Uma sugestão não substitui a confirmação na tela de origem. Se aparecer IA generativa não configurada, as respostas vêm só da análise local; o administrador configura a chave em Integração de IA.
 
 <a id="guia-ia_config"></a>
 
-## Configurar Gemini
+## Integração de IA
 
-Configurar a integração de inteligência artificial.
+Conectar a chave do Google Gemini usada pelas funções de IA do MARCELL.
 
 ### Antes de começar
 
-Use um perfil autorizado e tenha os dados da integração.
+Use perfil de administrador e crie a chave no Google AI Studio.
 
 ### Como fazer
 
-1. Abra as opções de configuração disponíveis.
-2. Informe os dados solicitados sem compartilhar credenciais em mensagens.
-3. Salve e confira o estado da conexão ou teste disponível.
+1. Abra Integração de IA em Administração.
+2. Cole a chave em Chave da API Gemini. O botão Validar e conectar só fica ativo com a chave colada.
+3. Use Validar e conectar e confira o selo de situação e o modelo informado.
+4. Para trocar, cole a nova chave e use Validar e substituir. Desconectar remove a chave configurada pelo administrador.
 
 ### Como conferir se deu certo
 
-O sistema informa se a integração está disponível.
+O selo mostra Gemini conectado e o modelo em uso.
 
 ### O que merece atenção
 
-Se a conexão falhar, confira a configuração com o administrador; não publique credenciais.
+Não envie a chave por mensagem ou e-mail. Depois de validada, ela fica só no servidor e não aparece de novo. O nível gratuito do Google tem limites de uso.
 
 <a id="guia-config_perfis_acoes"></a>
 
@@ -2512,7 +2527,7 @@ Importar extrato bancário e consultar o Banco Inter também permite ler os movi
 
 <a id="guia-config_membros"></a>
 
-## Ajustes · Minha equipe
+## Central do administrador · Minha equipe
 
 Consultar os membros e administrar os acessos da empresa.
 
@@ -2523,7 +2538,7 @@ Confira o perfil e as obras que cada pessoa deve acessar. Alterações de acesso
 ### Como fazer
 
 1. Em Minha equipe, use Restrição por obra para localizar membros vinculados a uma obra específica. Escolha Sem restrição de obra para ver os membros cujo cadastro permite consultar todas as obras que o perfil autoriza. Combine com a busca, a situação e o perfil.
-2. Em Ajustes, use Minha equipe. Busque por nome ou e-mail e refine Situação do membro e Perfil do membro.
+2. Na Central do administrador, escolha Usuários e permissões (em Ajustes, o atalho Usuários e permissões abre essa área). Busque por nome ou e-mail e refine Situação do membro e Perfil do membro.
 3. Como administrador, use Adicionar membro ou clique no nome para editar. Confira Dados do membro e Permissões de acesso.
 4. Revise as telas marcadas, o perfil e a restrição de obra. Use Salvar e aguarde a confirmação.
 5. No menu Ações do membro, localize Restrições por ação, Ações liberadas, Ativar login ou Redefinir senha, Definir PIN, Liberar todas as obras e Ativar membro ou Inativar membro, conforme o registro.
@@ -2535,7 +2550,7 @@ O cadastro mostra o perfil e a situação esperados após a confirmação.
 
 ### O que merece atenção
 
-PIN é o código de identificação do operador. Administrador restrito a uma obra cadastra, edita, ativa login e define PIN somente de membros dela; os demais ficam com o administrador de acesso geral. Inativar o acesso do membro não registra desligamento do funcionário. Última atividade depende das sessões disponíveis; use Atualizar on-line para consultar novamente.
+PIN é o código de identificação do operador. Administrador restrito a uma obra cadastra, edita, ativa login e define PIN somente de membros dela; os demais ficam com o administrador de acesso geral. Inativar o acesso do membro não registra desligamento do funcionário. Última atividade depende das sessões disponíveis; use Atualizar on-line para consultar novamente. Quem esqueceu a senha recebe uma senha temporária por Redefinir senha.
 
 <a id="guia-fin_relatorios_obra"></a>
 
@@ -2566,50 +2581,197 @@ Custos reconhecidos e pagamentos são análises diferentes. Componentes ausentes
 
 ## Ajustes
 
-Manter parâmetros e configurações da empresa.
+Manter as preferências pessoais e os parâmetros da empresa, um assunto por vez.
 
 ### Antes de começar
 
-Identifique qual configuração precisa mudar e quem é responsável.
+Saiba qual assunto quer mudar. Ajustes que valem para toda a empresa exigem administrador.
 
 ### Como fazer
 
-1. No celular, toque no grupo de configurações para expandi-lo, como Empresa ou DRE e tributação. Recolher a seção conserva o preenchimento enquanto a tela está aberta.
-2. Confira os valores atuais antes de editar.
-3. Para ajustar permissões individuais de um membro, abra Minha equipe e use Restrições por ação ou Ações liberadas no menu Ações (somente administrador sem restrição por obra).
-4. Salve e verifique a confirmação e o comportamento afetado.
+1. Escolha o assunto em Assuntos dos ajustes: Preferências pessoais, Dados da empresa, Tributação, Liberações do ponto, Feriados ou Backup. No celular, o mesmo seletor aparece como lista.
+2. Confira os valores atuais antes de editar. Cada assunto tem um só botão principal, como Salvar dados da empresa ou Salvar alíquotas.
+3. Salve e aguarde a confirmação na tela.
+4. Usuários e a chave de IA têm tela própria: em Ajustes em outras telas, use Usuários e permissões para abrir a Central do administrador ou Integração de IA para configurar a chave.
 
 ### Como conferir se deu certo
 
-O parâmetro apresenta o valor esperado após a confirmação.
+O assunto mostra o valor salvo depois da confirmação.
 
 ### O que merece atenção
 
-Confira o alcance de uma alteração que afeta toda a empresa.
+Mudanças em Dados da empresa e Tributação valem para toda a empresa. Para sair do sistema, use Sair do sistema no rodapé do menu lateral.
+
+<a id="guia-config_preferencias"></a>
+
+## Ajustes · Preferências pessoais
+
+Escolher o tema e o espaço entre os controles da sua tela.
+
+### Antes de começar
+
+Nada a preparar: a preferência vale só para você, neste navegador.
+
+### Como fazer
+
+1. Em Ajustes, escolha Preferências pessoais.
+2. Escolha o Tema e a Densidade. A tela muda na hora.
+3. Use Restaurar padrão para voltar ao MARCELL Preciso com densidade padrão.
+
+### Como conferir se deu certo
+
+A aparência escolhida fica salva neste navegador.
+
+### O que merece atenção
+
+Aparência não altera dados, permissões nem regras.
+
+<a id="guia-config_empresa"></a>
+
+## Ajustes · Dados da empresa
+
+Manter nome, CNPJ e contatos usados em documentos, avisos e solicitações.
+
+### Antes de começar
+
+Tenha o CNPJ, os e-mails e os números de WhatsApp com DDI e DDD.
+
+### Como fazer
+
+1. Em Ajustes, escolha Dados da empresa.
+2. Preencha os campos. O texto abaixo de cada campo mostra o formato: CNPJ com 14 dígitos e WhatsApp só com números, como 5581999990000. Ao sair do CNPJ, os dados da Receita são buscados.
+3. Em E-mail aprovador, informe quem recebe os pedidos de liberação do ponto.
+4. Use Salvar dados da empresa e aguarde a confirmação.
+
+### Como conferir se deu certo
+
+Os dados aparecem nos documentos e avisos da empresa.
+
+### O que merece atenção
+
+Os pedidos de liberação sempre ficam registrados em Liberações do ponto. O E-mail aprovador só acrescenta um aviso por e-mail, preparado quando quem pede tem acesso a esse endereço; sem ele, vale o e-mail do administrador ativo cadastrado, e sem nenhum dos dois nenhum e-mail é preparado.
+
+<a id="guia-config_tributacao"></a>
+
+## Ajustes · Tributação
+
+Informar as alíquotas usadas no cálculo automático do DRE (Demonstração do Resultado) da empresa.
+
+### Antes de começar
+
+Tenha as alíquotas informadas pela contabilidade.
+
+### Como fazer
+
+1. Em Ajustes, escolha Tributação.
+2. Preencha ISS, PIS e COFINS sobre o faturamento e, se houver, IR estimado e CSLL estimada, que o DRE aplica sobre o lucro antes do IR (LAIR), não sobre o faturamento. Use vírgula para decimais, como 0,65.
+3. Confira a Carga sobre faturamento calculada abaixo dos campos.
+4. Use Salvar alíquotas e aguarde a confirmação.
+
+### Como conferir se deu certo
+
+O DRE da empresa passa a usar as alíquotas salvas.
+
+### O que merece atenção
+
+No Simples Nacional, preencha só o ISS com a alíquota efetiva total e deixe os demais vazios, para não somar o imposto duas vezes. Campo com letra ou símbolo mostra o erro e não é salvo.
+
+<a id="guia-config_liberacoes"></a>
+
+## Ajustes · Liberações do ponto
+
+Decidir os pedidos para alterar um ponto já finalizado.
+
+### Antes de começar
+
+Leia o motivo informado por quem pediu.
+
+### Como fazer
+
+1. Em Ajustes, escolha Liberações do ponto. O número ao lado do nome mostra quantos pedidos aguardam.
+2. Em cada pedido, confira obra, data, trabalhador e motivo.
+3. Use Liberar por 30 min para permitir a correção ou Recusar.
+4. Confira o resultado em Histórico de liberações.
+
+### Como conferir se deu certo
+
+O pedido sai da lista e aparece no histórico como Aprovada ou Recusada.
+
+### O que merece atenção
+
+A liberação vale por 30 minutos; depois o ponto volta a ficar bloqueado.
+
+<a id="guia-config_feriados"></a>
+
+## Ajustes · Feriados
+
+Conferir os feriados considerados no ponto e na data de pagamento.
+
+### Antes de começar
+
+Escolha o ano que quer conferir.
+
+### Como fazer
+
+1. Em Ajustes, escolha Feriados.
+2. Em Ano, escolha o ano.
+3. Confira a lista de datas.
+
+### Como conferir se deu certo
+
+Você vê os feriados que o ponto e a folha consideram.
+
+### O que merece atenção
+
+A lista reúne feriados nacionais, de Pernambuco e de Caruaru e os incluídos pela empresa.
+
+<a id="guia-config_backup"></a>
+
+## Ajustes · Backup
+
+Guardar uma cópia dos dados da empresa fora do sistema.
+
+### Antes de começar
+
+Tenha um local seguro para guardar o arquivo.
+
+### Como fazer
+
+1. Em Ajustes, escolha Backup.
+2. Use Exportar backup. O navegador baixa um arquivo JSON.
+3. Guarde o arquivo em local seguro.
+
+### Como conferir se deu certo
+
+O arquivo com os dados da empresa fica no seu computador.
+
+### O que merece atenção
+
+O arquivo contém dados pessoais da equipe: não envie por e-mail nem compartilhe sem necessidade.
 
 <a id="guia-obsoletos"></a>
 
-## Telas antigas
+## Arquivo de obras e pessoas
 
-Consultar funções antigas preservadas no sistema.
+Consultar obras concluídas ou pausadas e funcionários desligados, e reativá-los quando preciso.
 
 ### Antes de começar
 
-Confira se existe uma tela atual para a mesma tarefa.
+Confira se a obra ou a pessoa deve mesmo voltar à operação.
 
 ### Como fazer
 
-1. Localize a função antiga necessária.
-2. Leia as orientações e confira os registros existentes.
-3. Use o módulo atual indicado para continuar o trabalho, quando houver.
+1. Em Itens do arquivo, escolha Obras ou Pessoas. O número ao lado mostra quantos itens há.
+2. Em uma obra, use Ver dados para abrir Obras ou Reativar para devolvê-la à lista de obras ativas.
+3. Em uma pessoa, use Editar para abrir o cadastro em Equipes ou Readmitir para reativá-la.
 
 ### Como conferir se deu certo
 
-Você identificou a informação antiga e o caminho atual para a tarefa.
+O item reativado volta para a tela de operação.
 
 ### O que merece atenção
 
-Evite manter o mesmo lançamento em duas telas; confira a origem antes de registrar.
+Nada aqui foi apagado: ponto, DRE e contratos continuam preservados para consulta.
 
 <a id="guia-obra_qualidade"></a>
 
@@ -2703,6 +2865,8 @@ Confira o cliente, o responsável e o período, quando disponíveis.
 2. Abra o grupo ou registro que explica o resultado.
 3. Acompanhe a próxima ação na área responsável.
 4. Confira o resumo de vendas e a meta mensal. Em Distribuição das oportunidades, as barras mostram a proporção de oportunidades ativas por etapa. Abra Como são contados os indicadores comerciais. Vendas no mês usa registros de venda e data de fechamento; Conversão geral divide todas as vendas por todos os leads carregados. Valor provável de venda pondera o orçamento estimado pela probabilidade. Esses valores não são recebimento nem receita reconhecida no DRE. Sem assinatura consulta apenas os contratos anteriores; consulte os contratos atuais na central.
+5. O título e os indicadores dizem o período: Vendas no mês e a meta usam o mês atual escrito por extenso (por exemplo, dezembro de 2026); Funil ativo e Valor provável de venda mostram a situação de hoje; Conversão geral usa todo o histórico. Para ler o que é receita, conversão e ticket médio, use o ícone de informação no canto de Vendas no mês e de Conversão geral: passe o mouse, toque ou chegue nele com a tecla Tab. Tocar no restante do indicador abre a tela correspondente.
+6. Em Distribuição das oportunidades, cada fase (Captura, Qualificação, Reunião, Proposta, Contrato e Cliente) lista as etapas do Pipeline que reúne, com a quantidade de cada uma. O painel conta só oportunidades ativas: Transferido para engenharia, Perdido e Arquivado ficam de fora. Abrir Pipeline mostra as mesmas fases no Quadro.
 
 ### Como conferir se deu certo
 
@@ -2728,6 +2892,8 @@ Confira o cliente, o responsável e o período, quando disponíveis.
 2. Abra o cliente, oportunidade ou atividade desejada.
 3. Atualize a próxima ação e confira o registro.
 4. Confira o resumo de vendas e a meta mensal. Em Distribuição das oportunidades, as barras mostram a proporção de oportunidades ativas por etapa. Abra Como são contados os indicadores comerciais. Vendas no mês usa registros de venda e data de fechamento; Conversão geral divide todas as vendas por todos os leads carregados. Valor provável de venda pondera o orçamento estimado pela probabilidade. Esses valores não são recebimento nem receita reconhecida no DRE. Sem assinatura consulta apenas os contratos anteriores; consulte os contratos atuais na central.
+5. O título e os indicadores dizem o período: Vendas no mês e a meta usam o mês atual escrito por extenso (por exemplo, dezembro de 2026); Funil ativo e Valor provável de venda mostram a situação de hoje; Conversão geral usa todo o histórico. Para ler o que é receita, conversão e ticket médio, use o ícone de informação no canto de Vendas no mês e de Conversão geral: passe o mouse, toque ou chegue nele com a tecla Tab. Tocar no restante do indicador abre a tela correspondente.
+6. Em Distribuição das oportunidades, cada fase (Captura, Qualificação, Reunião, Proposta, Contrato e Cliente) lista as etapas do Pipeline que reúne, com a quantidade de cada uma. O painel conta só oportunidades ativas: Transferido para engenharia, Perdido e Arquivado ficam de fora. Abrir Pipeline mostra as mesmas fases no Quadro.
 
 ### Como conferir se deu certo
 
@@ -2753,6 +2919,9 @@ Confira o cliente, o responsável e o período, quando disponíveis.
 2. Confira disponibilidade, cliente e negociação.
 3. Use a ação disponível e acompanhe o negócio até a etapa contratual.
 4. Em Imóveis avulsos ou Unidades, use Buscar imóveis ou unidades. Para editar um cadastro, preencha as informações e use Salvar. Cancelar ou fechar o formulário descarta as alterações ainda não salvas.
+5. Em Visão geral, a faixa mostra VGV disponível, VGV vendido, Saldo a receber e Conversão; abra Mais indicadores para ver reservas, propostas, ticket médio e comissões. O ícone de informação ao lado de VGV disponível e Conversão explica o termo: passe o mouse, toque ou use a tecla Tab. O texto acima da faixa diz o período: estoque de hoje e vendas de todo o histórico.
+6. Gráfico sem dado mostra o que fazer e um botão para a área de cadastro. Com uma categoria só, o gráfico vira uma frase. A legenda de Origem dos leads e de Unidades por situação mostra quantidade e percentual. Com mais de oito categorias, as menores ficam juntas em Outras, e a legenda lista quais são.
+7. Corretores e parceiros, Arquivos dos imóveis e Relatórios dos imóveis ficam no menu Cadastros e relatórios, à direita das abas. Relatórios dos imóveis mostra os números por empreendimento; o desempenho por vendedor e origem fica em Gestão comercial › Relatórios. Corretores e parceiros reúne quem vende imóveis; quem indica clientes de obra fica em Propostas e contratos › Parceiros. Agenda e visitas guarda visitas a imóveis; reuniões e tarefas ficam na Agenda comercial. Os botões que abrem essas outras telas só aparecem para quem tem acesso a elas.
 
 ### Como conferir se deu certo
 
@@ -2774,11 +2943,13 @@ Confira o cliente, o responsável e o período, quando disponíveis.
 
 ### Como fazer
 
-1. No celular, a Lista abre com a busca e os primeiros cartões. Pesquisar no Pipeline considera nome, serviço e contato. Abra Visualização e prioridade para consultar atividades vencidas ou sem data, ou trocar para Quadro por etapa. No computador, use Visualização do Pipeline diretamente.
-2. Abra o nome para consultar a ficha. No celular, abra Mover etapa no cartão. Selecione a nova etapa e use Mover lead. Aguarde a confirmação; Perdido continua exigindo os dados da perda. Quadro por etapa mantém a consulta anterior e o arraste.
+1. No celular, a Lista abre com a busca e os primeiros cartões. Pesquisar no Pipeline considera nome, serviço e contato. Abra Visualização e prioridade para consultar atividades vencidas ou sem data, ou trocar para Quadro por fase e etapa. No computador, use Visualização do Pipeline diretamente.
+2. Abra o nome para consultar a ficha. No celular, abra Mover etapa no cartão. Selecione a nova etapa e use Mover lead. Aguarde a confirmação; Perdido continua exigindo os dados da perda.
 3. Escolha a oportunidade no quadro.
 4. Confira a etapa, o responsável e a próxima ação.
 5. Atualize a oportunidade conforme o avanço real da negociação.
+6. No Quadro por fase e etapa, as etapas seguem da esquerda para a direita, agrupadas nas seis fases do painel do Comercial e, no fim, Encerradas (Perdido). Role o quadro para o lado com o mouse, o dedo ou as setas do teclado depois de clicar nele.
+7. Cada cartão mostra Responsável, Probabilidade, Temperatura, Tempo na etapa e Próxima ação. Para mudar a etapa, escolha a nova etapa na lista do cartão e use Mover; arrastar o cartão para outra coluna continua funcionando. Depois de Mover, o cursor volta para o nome do lead na nova coluna e o leitor de tela anuncia a mudança. Escolher a etapa atual ou soltar o cartão na mesma coluna não grava nada. O número ao lado do nome da etapa abre o resumo de quem está nela.
 
 ### Como conferir se deu certo
 
@@ -2800,10 +2971,11 @@ Confira o cliente, o responsável e o período, quando disponíveis.
 
 ### Como fazer
 
-1. Pesquise a pessoa ou empresa.
-2. Confira os dados de contato e os vínculos.
-3. Registre a atualização ou abra a oportunidade relacionada.
-4. Na ficha de um lead salvo, abra Contratos. Os contratos atuais usam o vínculo com a proposta deste lead; contratos anteriores usam o vínculo direto. Abrir contratos deste lead leva à central nesse recorte. Voltar à ficha do lead recupera a ficha e suas edições ainda não salvas nesta sessão. A navegação não salva o lead.
+1. Em Relacionamentos, use Pesquisar leads e os filtros Etapa, Responsável e Temperatura para reduzir a lista. Cada linha mostra Serviço, Cidade, Origem, Etapa, Responsável, Próxima ação, Probabilidade e Temperatura. Se nada aparecer, use Limpar filtros. Novo lead abre o cadastro.
+2. Pesquise a pessoa ou empresa.
+3. Confira os dados de contato e os vínculos.
+4. Registre a atualização ou abra a oportunidade relacionada.
+5. Na ficha de um lead salvo, abra Contratos. Os contratos atuais usam o vínculo com a proposta deste lead; contratos anteriores usam o vínculo direto. Abrir contratos deste lead leva à central nesse recorte. Voltar à ficha do lead recupera a ficha e suas edições ainda não salvas nesta sessão. A navegação não salva o lead.
 
 ### Como conferir se deu certo
 
@@ -2828,6 +3000,7 @@ Confira o cliente, o responsável e o período, quando disponíveis.
 1. Localize o negócio.
 2. Confira a proposta, as condições e o contrato relacionado.
 3. Registre o avanço pela ação disponível e confira os documentos.
+4. Propostas e contratos tem o título no topo e as abas Propostas, Negociações, Contratos, Clientes e Parceiros logo abaixo. Sem proposta cadastrada, a tela explica o próximo passo: Nova proposta, se houver lead ativo, ou Abrir Relacionamentos para cadastrar o lead primeiro.
 
 ### Como conferir se deu certo
 
@@ -2852,6 +3025,8 @@ Confira o cliente, o responsável e o período, quando disponíveis.
 1. Escolha a consulta e o período.
 2. Compare resultados, metas e pendências.
 3. Abra os registros de origem para orientar as próximas ações.
+4. Em Relatórios comerciais, escolha o Período: Todo o histórico, um dos últimos 12 meses ou o ano. Leads contam pela data de cadastro e vendas pela data de fechamento; o período aparece no título de cada tabela. Leads sem data de cadastro só entram em Todo o histórico, e a tela avisa quantos são. A conversão de um mês pode passar de 100% quando o vendedor fecha vendas de leads cadastrados em meses anteriores; a tela avisa quando isso acontece.
+5. As tabelas mostram Por vendedor, Por origem e Funil por fase (as mesmas fases do painel e do Pipeline). No celular, cada linha vira um cartão com todos os valores, sem coluna escondida. Exportar Excel baixa a tabela por vendedor do período escolhido.
 
 ### Como conferir se deu certo
 
@@ -2899,11 +3074,12 @@ Confira o cliente, o responsável e o período, quando disponíveis.
 
 ### Como fazer
 
-1. Pesquise o contato para evitar duplicidade.
-2. Cadastre ou revise nome, contato, origem e responsável.
-3. Registre a próxima ação e acompanhe a qualificação.
-4. Na ficha de um lead salvo, abra Contratos. Os contratos atuais usam o vínculo com a proposta deste lead; contratos anteriores usam o vínculo direto. Abrir contratos deste lead leva à central nesse recorte. Voltar à ficha do lead recupera a ficha e suas edições ainda não salvas nesta sessão. A navegação não salva o lead.
-5. Na ficha, escolha Áreas do lead no celular para acessar Visão geral, Contratos e as demais áreas. No computador, use os mesmos nomes na navegação. Trocar de área conserva o preenchimento da ficha; confirme somente após conferir os dados.
+1. Em Relacionamentos, use Pesquisar leads e os filtros Etapa, Responsável e Temperatura para reduzir a lista. Cada linha mostra Serviço, Cidade, Origem, Etapa, Responsável, Próxima ação, Probabilidade e Temperatura. Se nada aparecer, use Limpar filtros. Novo lead abre o cadastro.
+2. Pesquise o contato para evitar duplicidade.
+3. Cadastre ou revise nome, contato, origem e responsável.
+4. Registre a próxima ação e acompanhe a qualificação.
+5. Na ficha de um lead salvo, abra Contratos. Os contratos atuais usam o vínculo com a proposta deste lead; contratos anteriores usam o vínculo direto. Abrir contratos deste lead leva à central nesse recorte. Voltar à ficha do lead recupera a ficha e suas edições ainda não salvas nesta sessão. A navegação não salva o lead.
+6. Na ficha, escolha Áreas do lead no celular para acessar Visão geral, Contratos e as demais áreas. No computador, use os mesmos nomes na navegação. Trocar de área conserva o preenchimento da ficha; confirme somente após conferir os dados.
 
 ### Como conferir se deu certo
 
@@ -2929,11 +3105,13 @@ Confira o cliente, o responsável e o período, quando disponíveis.
 
 ### Como fazer
 
-1. No celular, a Lista abre com a busca e os primeiros cartões. Pesquisar no Pipeline considera nome, serviço e contato. Abra Visualização e prioridade para consultar atividades vencidas ou sem data, ou trocar para Quadro por etapa. No computador, use Visualização do Pipeline diretamente.
-2. Abra o nome para consultar a ficha. No celular, abra Mover etapa no cartão. Selecione a nova etapa e use Mover lead. Aguarde a confirmação; Perdido continua exigindo os dados da perda. Quadro por etapa mantém a consulta anterior e o arraste.
+1. No celular, a Lista abre com a busca e os primeiros cartões. Pesquisar no Pipeline considera nome, serviço e contato. Abra Visualização e prioridade para consultar atividades vencidas ou sem data, ou trocar para Quadro por fase e etapa. No computador, use Visualização do Pipeline diretamente.
+2. Abra o nome para consultar a ficha. No celular, abra Mover etapa no cartão. Selecione a nova etapa e use Mover lead. Aguarde a confirmação; Perdido continua exigindo os dados da perda.
 3. Localize a oportunidade no quadro.
 4. Abra os detalhes e confira responsável e próxima ação.
 5. Atualize a etapa conforme o que foi confirmado com o cliente.
+6. No Quadro por fase e etapa, as etapas seguem da esquerda para a direita, agrupadas nas seis fases do painel do Comercial e, no fim, Encerradas (Perdido). Role o quadro para o lado com o mouse, o dedo ou as setas do teclado depois de clicar nele.
+7. Cada cartão mostra Responsável, Probabilidade, Temperatura, Tempo na etapa e Próxima ação. Para mudar a etapa, escolha a nova etapa na lista do cartão e use Mover; arrastar o cartão para outra coluna continua funcionando. Depois de Mover, o cursor volta para o nome do lead na nova coluna e o leitor de tela anuncia a mudança. Escolher a etapa atual ou soltar o cartão na mesma coluna não grava nada. O número ao lado do nome da etapa abre o resumo de quem está nela.
 
 ### Como conferir se deu certo
 
@@ -3055,6 +3233,7 @@ Confira o cliente, o responsável e o período, quando disponíveis.
 2. Preencha escopo, valores, prazo e condições da proposta.
 3. Revise a versão antes de emitir ou encaminhar pela ação disponível.
 4. Na proposta aceita, use Abrir cadastro do contrato para consultar o cadastro vinculado ou abrir o formulário preenchido com os dados da proposta. O documento do contrato é preparado fora do ERP.
+5. Propostas e contratos tem o título no topo e as abas Propostas, Negociações, Contratos, Clientes e Parceiros logo abaixo. Sem proposta cadastrada, a tela explica o próximo passo: Nova proposta, se houver lead ativo, ou Abrir Relacionamentos para cadastrar o lead primeiro.
 
 ### Como conferir se deu certo
 
@@ -3233,6 +3412,8 @@ Confira o cliente, o responsável e o período, quando disponíveis.
 1. Escolha o relatório e o período.
 2. Ajuste os filtros de responsável, etapa ou origem disponíveis.
 3. Confira os detalhes e use a saída de relatório quando disponível.
+4. Em Relatórios comerciais, escolha o Período: Todo o histórico, um dos últimos 12 meses ou o ano. Leads contam pela data de cadastro e vendas pela data de fechamento; o período aparece no título de cada tabela. Leads sem data de cadastro só entram em Todo o histórico, e a tela avisa quantos são. A conversão de um mês pode passar de 100% quando o vendedor fecha vendas de leads cadastrados em meses anteriores; a tela avisa quando isso acontece.
+5. As tabelas mostram Por vendedor, Por origem e Funil por fase (as mesmas fases do painel e do Pipeline). No celular, cada linha vira um cartão com todos os valores, sem coluna escondida. Exportar Excel baixa a tabela por vendedor do período escolhido.
 
 ### Como conferir se deu certo
 
@@ -4771,7 +4952,7 @@ Tenha o comprovante, o arquivo da nota ou o número da nota já cadastrada. O ac
 
 ### Como fazer
 
-1. Na linha do extrato, clique em Documentos do movimento.
+1. Na linha do extrato, clique em Documentos do movimento. Em movimentos ainda em Revisar, abra antes o botão de outras ações (•••).
 2. Em O que registrar, escolha Comprovante ou Arquivo de nota fiscal. Selecione um PDF, JPEG ou PNG de até 3 MB e use Anexar arquivo.
 3. Para usar um cadastro existente, escolha Nota fiscal vinculada, procure pelo número ou fornecedor e use Vincular nota fiscal.
 4. Escolha Rubrica de conferência, escreva uma observação se desejar e use Rubricar conferência.
@@ -4878,7 +5059,7 @@ O fornecedor abre o link enviado por Compras, confere os itens, informa Seu nome
 
 ### Entrar na plataforma
 
-Em Entrar na plataforma, escolha E-mail e senha ou PIN de acesso. Preencha E-mail corporativo e Senha e use Acessar central MARCELL. Em dispositivo pessoal, marque Manter conectado neste dispositivo para reabrir a ERP sem digitar a senha por até sete dias. Use Sair do sistema para encerrar o acesso. Para mudar a senha, selecione Alterar senha ao lado do rótulo Senha, preencha o e-mail, a senha atual e a nova senha duas vezes, depois selecione Salvar nova senha. Entre novamente com a nova senha. Se esqueceu a senha ou precisa pedir acesso, fale com o administrador da empresa. Para usar o PIN, informe E-mail ou nome completo e selecione Continuar com PIN. Use o teclado da tela. Com quatro ou cinco dígitos, selecione Confirmar acesso. Com seis, a verificação começa ao digitar o último dígito.
+Em Entrar na plataforma, escolha E-mail e senha ou PIN de acesso. Preencha E-mail corporativo e Senha e use Acessar central MARCELL. Em dispositivo pessoal, marque Manter conectado neste dispositivo para reabrir a ERP sem digitar a senha por até sete dias. Use Sair do sistema para encerrar o acesso. Para mudar a senha quando sabe a atual, selecione Alterar senha ao lado do rótulo Senha, preencha o e-mail, a senha atual e a nova senha duas vezes, depois selecione Salvar nova senha. Entre novamente com a nova senha. Não há recuperação automática: se esqueceu a senha, peça ao administrador da empresa para redefinir em Central do administrador, Usuários e permissões; ele entrega uma senha temporária. Quem ainda não tem acesso também é cadastrado ali pelo administrador. Para usar o PIN, informe E-mail ou nome completo e selecione Continuar com PIN. Use o teclado da tela. Com quatro ou cinco dígitos, selecione Confirmar acesso. Com seis, a verificação começa ao digitar o último dígito.
 
 ### Arquivos privados por empresa
 

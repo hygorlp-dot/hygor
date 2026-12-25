@@ -45,9 +45,9 @@ const CORES_FASE = [
 ];
 
 const CONTRACT_TYPES = [
-  { v: "fixed_labor",       l: "Só mão de obra · entrada e parcelas fixas"                },
-  { v: "admin_only",        l: "Só administração · % sobre todos os custos"      },
-  { v: "fixed_labor_admin", l: "Misto · mão de obra fixa e % sobre materiais e terceirizados"  },
+  { v: "fixed_labor",       l: `${CONTRACT_LABELS.fixed_labor} · entrada + parcelas fixas` },
+  { v: "admin_only",        l: `${CONTRACT_LABELS.admin_only} · % sobre todos os custos` },
+  { v: "fixed_labor_admin", l: `${CONTRACT_LABELS.fixed_labor_admin} · MO fixa + % sobre materiais e terceirizados` },
 ];
 
 // Frequência de cobrança

@@ -18,19 +18,64 @@ beforeEach(()=>{container=document.createElement('div');document.body.append(con
 afterEach(()=>{act(()=>root.unmount());container.remove();vi.clearAllMocks();});
 
 const data={obras:[],funcionarios:[],attendance:{},config:{}};
+const flush=()=>act(async()=>{await new Promise(resolve=>setTimeout(resolve,0));});
+const button=label=>[...container.querySelectorAll('button')].find(b=>b.textContent.includes(label));
+const engines=()=>[...container.querySelectorAll('[data-agent-engine]')].map(el=>el.textContent);
 
-it('agente abre com resposta local, sem chamar a IA remota',async()=>{
+it('agente abre com resposta local marcada como tal, sem chamar a IA remota e sem Copiar',async()=>{
   await act(async()=>root.render(<AgenteIA data={data} showToast={()=>{}} onTab={()=>{}}/>));
-  expect(container.textContent).toContain('Sou o Agente IA da ArcD Obras');
-  expect(container.querySelectorAll('textarea,input').length).toBeGreaterThan(0);
+  await flush();
+  expect(container.textContent).toContain('Sou o agente de IA do MARCELL');
+  expect(container.textContent).not.toMatch(/ArcD|\/api\/ai-agent/);
+  expect(engines()).toEqual(['Respondido por: Análise local automática']);
+  expect(button('Copiar')).toBeUndefined();
   expect(api.chamarIA).not.toHaveBeenCalled();
 });
 
-it('configuração da IA mostra o Gemini conectado e o modelo vindo do servidor',async()=>{
+it('a resposta da IA generativa mostra o motor e libera Copiar',async()=>{
+  api.chamarIA.mockResolvedValueOnce({ok:true,answer:'Tudo em dia.'});
+  await act(async()=>root.render(<AgenteIA data={data} showToast={()=>{}} onTab={()=>{}}/>));
+  await act(async()=>button('Resumo da folha e pagamento').click());
+  await flush();
+  expect(container.textContent).toContain('Tudo em dia.');
+  expect(engines().at(-1)).toBe('Respondido por: IA generativa (Gemini)');
+  expect(button('Copiar última resposta')).toBeTruthy();
+});
+
+it('sem resposta da IA, usa a análise local e diz o motivo',async()=>{
+  api.chamarIA.mockResolvedValueOnce({ok:false,error:'Cota atingida.'});
+  await act(async()=>root.render(<AgenteIA data={data} showToast={()=>{}} onTab={()=>{}}/>));
+  await act(async()=>button('Resumo da folha e pagamento').click());
+  await flush();
+  expect(engines().at(-1)).toBe('Respondido por: Análise local automática · a IA generativa não respondeu: Cota atingida.');
+});
+
+it('IA não configurada: avisa e leva para a Integração de IA',async()=>{
+  api.verificarStatusIA.mockResolvedValueOnce({ok:true,configured:false});
+  const onTab=vi.fn();
+  await act(async()=>root.render(<AgenteIA data={data} showToast={()=>{}} onTab={onTab} currentUser={{id:'a',role:'admin'}}/>));
+  await flush();
+  expect(container.textContent).toContain('IA generativa não configurada');
+  await act(async()=>button('Abrir Integração de IA').click());
+  expect(onTab).toHaveBeenCalledWith('ia_config');
+});
+
+it('prioridade de cadastro traz o nome e o atalho para a tela que resolve',async()=>{
+  const onTab=vi.fn();
+  const comPendencia={...data,obras:[{id:'o1',name:'Obra Aurora',status:'active'}],employees:[{id:'e1',name:'Joana Pedreira',obra:'o1',active:true}]};
+  await act(async()=>root.render(<AgenteIA data={comPendencia} showToast={()=>{}} onTab={onTab} currentUser={{id:'a',role:'admin'}}/>));
+  await flush();
+  expect(container.textContent).toContain('Joana Pedreira (falta função, data de admissão, diária)');
+  expect(container.textContent).toContain('área (m²)');
+  await act(async()=>button('Abrir Equipes').click());
+  expect(onTab).toHaveBeenCalledWith('equipe');
+});
+
+it('integração de IA mostra o Gemini conectado e o modelo vindo do servidor',async()=>{
   await act(async()=>root.render(<ConfiguracaoIA showToast={()=>{}}/>));
-  await act(async()=>{await new Promise(resolve=>setTimeout(resolve,0));});
+  await flush();
   expect(api.verificarStatusIA).toHaveBeenCalledTimes(1);
-  expect(container.textContent).toContain('Configurar Gemini');
+  expect(container.textContent).toContain('Integração de IA');
   expect(container.textContent).toMatch(/Gemini conectado/i);
   expect(container.textContent).toContain('gemini-test');
   expect(container.textContent).toContain('Desconectar');

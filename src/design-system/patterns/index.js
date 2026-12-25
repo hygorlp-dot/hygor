@@ -6,4 +6,4 @@ export { ModuleLayout } from "./ModuleLayout.jsx";
 export { PageHeader } from "./PageHeader.jsx";
 export { StatusBadge, statusCatalog } from "./StatusBadge.jsx";
 export { SummaryCard } from "./SummaryCard.jsx";
-export { Termo } from "./Termo.jsx";
+export { Termo, TermoDica } from "./Termo.jsx";

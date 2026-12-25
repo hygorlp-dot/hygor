@@ -13,6 +13,7 @@ import {EmptyState} from '../../../design-system/patterns/FeedbackState.jsx';
 import {useBreakpoint} from '../../../hooks/useBreakpoint.js';
 import {COM_ETAPAS,comEtapaLabel} from '../legacy-model.js';
 import {fmt,fmtDateFull} from '../../../legacy/format.js';
+import {SEM_PROXIMA_ACAO} from '../commercial-overview.js';
 
 const priorities=[
  {value:'all',label:'Todas as oportunidades'},
@@ -33,7 +34,7 @@ function LeadRow({lead,owner,onOpen,onMove,busy,isMobile}){
  const move=async()=>{if(inFlight.current)return;inFlight.current=true;setMoving(true);setError('');try{await onMove(lead,target);}catch{setError('Não foi possível confirmar a mudança. Confira a conexão e tente novamente.');}finally{inFlight.current=false;setMoving(false);}};
  return <FormSection title={<RecordAction onClick={()=>onOpen(lead)}>{lead.nome}</RecordAction>} description={`${comEtapaLabel(lead.etapa)} · ${fmt(lead.orcamentoEstimado)}`}>
   <p>Responsável: {owner||'Não informado'}</p>
-  <p>Próxima ação: {lead.proximaAtividade||'Definir próximo contato'} · {lead.proximaAtividadeEm?fmtDateFull(lead.proximaAtividadeEm.slice(0,10)):'Sem data'}</p>
+  <p>Próxima ação: {lead.proximaAtividade||SEM_PROXIMA_ACAO}{lead.proximaAtividadeEm?` · ${fmtDateFull(lead.proximaAtividadeEm.slice(0,10))}`:lead.proximaAtividade?' · sem data':''}</p>
   <TaskDisclosure enabled={isMobile} summary="Mover etapa">
    <Select label={`Mover etapa de ${lead.nome}`} value={target} disabled={busy||moving} onChange={e=>setTarget(e.target.value)} options={COM_ETAPAS.map(([value,label])=>({value,label}))}/>
    {error&&<p role="alert">{error}</p>}
@@ -58,7 +59,7 @@ export function PipelineList({leads,users,onOpen,onMove,busy=false,viewControl})
    {viewControl}
    {priorityControl}
   </TaskDisclosure>}
-  <RecordListPagination pagination={pagination} label="oportunidades"/>
+  <RecordListPagination pagination={pagination} label="oportunidades" singular="oportunidade"/>
   {!rows.length&&<EmptyState title="Nenhuma oportunidade neste recorte" description="Ajuste a prioridade ou limpe a busca para consultar as demais oportunidades." action={<Button variant="secondary" onClick={()=>{setQuery('');setPriority('all');}}>Limpar filtros do Pipeline</Button>}/>}
   {pagination.rows.map(lead=><LeadRow key={`${lead.id}:${lead.etapa}`} lead={lead} owner={users.find(u=>u.id===lead.responsavelId)?.nome} onOpen={onOpen} onMove={onMove} busy={busy} isMobile={isMobile}/>)}
  </>;

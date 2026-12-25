@@ -50,7 +50,8 @@ export const DEFAULT = () => ({
     aliquotaCOFINS: 0,
     aliquotaIR: 0,
     aliquotaCSLL: 0,
-    approverEmail: companyIsolationActive() ? "" : "hygorlp@gmail.com",
+    // Sem endereço fixo: vazio até a empresa configurar (ver resolveApproverEmail).
+    approverEmail: "",
     // Pasta geral compartilhada pelo administrador. Os arquivos continuam no
     // OneDrive; o banco guarda apenas este link e o link de cada obra.
     oneDriveRootUrl: companyIsolationActive() ? "" : "https://1drv.ms/f/c/a55d2e2d0945f9e2/IgBoeuUoNoRhQ7ZCB6BqyWItATrPGETdoIzn_C95Np35poA?e=zfeVfe",
@@ -144,7 +145,7 @@ export const normalizeData = incoming => {
     config: {
       ...base.config,
       ...(d.config || {}),
-      approverEmail: d.config?.approverEmail || (companyIsolationActive() ? "" : "hygorlp@gmail.com"),
+      approverEmail: d.config?.approverEmail || "",
       oneDriveRootUrl: d.config?.oneDriveRootUrl ?? (companyIsolationActive() ? "" : base.config.oneDriveRootUrl),
       hrPhone: d.config?.hrPhone || "",
       whatsappCompras: d.config?.whatsappCompras || "",

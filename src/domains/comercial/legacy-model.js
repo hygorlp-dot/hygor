@@ -222,7 +222,10 @@ export const COM_IMOBILIARIO_SECTIONS=[
   {id:"visits",label:"Agenda e visitas",icon:"calendar"},
   {id:"brokers",label:"Corretores e parceiros",icon:"users"},
   {id:"documents",label:"Arquivos dos imóveis",icon:"file"},
-  {id:"reports",label:"Relatórios",icon:"trending"},
+  {id:"reports",label:"Relatórios dos imóveis",icon:"trending"},
 ];
+// Áreas de consulta e cadastro de apoio: ficam no menu "Cadastros e relatórios",
+// para as abas de trabalho caberem numa linha só.
+export const COM_IMOBILIARIO_TOOLS=Object.freeze(["brokers","documents","reports"]);
 
 export const COM_ROUTE_SECTION={com_funil:"crm",com_leads:"crm",com_propostas:"proposals",com_negociacoes:"proposals",com_metas:"commissions"};
