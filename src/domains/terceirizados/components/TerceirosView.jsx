@@ -25,6 +25,8 @@ import {
 } from "../../../components/charts/LazyRecharts";
 import { useBreakpoint } from "../../../hooks/useBreakpoint";
 import { Badge, Btn, CampoCNPJ, Ic, Inp, Modal, PageHero, Sel, TabRow } from "../../../legacy/ui.jsx";
+import { RecordMore } from "../../../design-system/primitives/RecordMore.jsx";
+import { ConfirmDialog } from "../../../design-system/patterns/ConfirmDialog.jsx";
 import { CampoCEP } from "../../compras/LegacySupport.jsx";
 import { C } from "../../../legacy/palette.js";
 import { compLabel, fmt, fmtDateFull, today, uid } from "../../../legacy/format.js";
@@ -100,6 +102,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
   const [searchTerc,  setSearchTerc]  = useState("");
   const [expanded,    setExpanded]    = useState(null);
   const [cancelContract,setCancelContract]=useState(null);
+  const [inactivateContract,setInactivateContract]=useState(null);
   const [cancelReason,setCancelReason]=useState("");
   const [reversePayment,setReversePayment]=useState(null);
   const [reverseReason,setReverseReason]=useState("");
@@ -1376,11 +1379,12 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                               <Ic n="dollar"/> Registrar pagamento
                             </Btn>}
                             {podeGerenciarContratos && <Btn size="sm" v="secondary" onClick={()=>editarTerc(t)}><Ic n="edit"/> Editar</Btn>}
-                            {podeGerenciarContratos && <Btn size="sm" v="primary" onClick={()=>novoContratoDoPrestador(t)}><Ic n="plus"/> Outra obra</Btn>}
-                            {podeGerenciarContratos && <Btn size="sm" v={t.active===false?"success":"dark"} onClick={()=>toggleActive(t.id)}>
-                              {t.active===false?"Reativar":"Inativar"}
-                            </Btn>}
-                            {podeGerenciarContratos && <Btn size="sm" v="destructive" onClick={()=>removeTerc(t.id)}><Ic n="x"/> Cancelar contrato</Btn>}
+                            {podeGerenciarContratos && <Btn size="sm" v="secondary" onClick={()=>novoContratoDoPrestador(t)}><Ic n="plus"/> Outra obra</Btn>}
+                            {podeGerenciarContratos && t.active===false && <Btn size="sm" v="secondary" onClick={()=>toggleActive(t.id)}>Reativar</Btn>}
+                            {podeGerenciarContratos && <RecordMore label={`Mais ações do contrato de ${t.name}`}>
+                              {t.active!==false && <Btn size="sm" v="destructive" onClick={()=>setInactivateContract(t)}>Inativar</Btn>}
+                              <Btn size="sm" v="destructive" onClick={()=>removeTerc(t.id)}><Ic n="x"/> Cancelar contrato</Btn>
+                            </RecordMore>}
                           </div>
                         </div>
                       )}
@@ -1407,8 +1411,8 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                     <p>{sp.l} · nenhuma obra vinculada</p>
                   </div>
                   {podeGerenciarContratos && <div>
-                      <Btn size="sm" v="primary" onClick={()=>novoContratoDoPrestador(t)}><Ic n="plus"/></Btn>
-                      <Btn size="sm" v="secondary" onClick={()=>editarTerc(t)}><Ic n="edit"/></Btn>
+                      <Btn size="sm" v="secondary" ariaLabel={`Novo contrato de ${t.name} em outra obra`} onClick={()=>novoContratoDoPrestador(t)}><Ic n="plus"/></Btn>
+                      <Btn size="sm" v="secondary" ariaLabel={`Editar ${t.name}`} onClick={()=>editarTerc(t)}><Ic n="edit"/></Btn>
                   </div>}
                 </div>
               );
@@ -1480,7 +1484,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                   </div>
                   <div style={{ display:"flex", gap:"var(--arcd-space-1)", alignItems:"flex-start" }}>
                     <span style={{ fontSize:"var(--arcd-type-label)", fontWeight:"var(--arcd-font-weight-semibold)", color:col.cor, background:`${col.cor}18`, borderRadius:"var(--arcd-radius-pill)", padding:"var(--arcd-space-1) var(--arcd-space-2)", whiteSpace:"nowrap" }}>{col.l}</span>
-                    <Btn size="sm" v="primary" onClick={()=>novoContratoDoPrestador(tercAtual)}>Outra obra</Btn>
+                    <Btn size="sm" v="secondary" onClick={()=>novoContratoDoPrestador(tercAtual)}>Outra obra</Btn>
                     <Btn size="sm" v="secondary" onClick={()=>editarTerc(tercAtual)}>Editar</Btn>
                   </div>
                 </div>
@@ -2238,12 +2242,16 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
             <Inp label="Descrição" value={payDesc} onChange={setPayDesc} placeholder={`Pagamento semanal ${fmtDateFull(friday)}`}/>
             <div style={{ display:"flex", gap:"var(--arcd-space-2)" }}>
               <Btn v="secondary" onClick={()=>{setPayModal(null);setPaySource("");}} full>Cancelar</Btn>
-              <Btn v="secondary" onClick={()=>savePay(payModal)} full><Ic n="check"/> Confirmar pagamento</Btn>
+              <Btn v="primary" onClick={()=>savePay(payModal)} full><Ic n="check"/> Confirmar pagamento</Btn>
             </div>
           </div>
         </Modal>
       )}
 
+      <ConfirmDialog open={Boolean(inactivateContract)} onOpenChange={open=>{if(!open)setInactivateContract(null);}} tone="danger"
+        title={`Inativar o contrato de ${inactivateContract?.name||""}?`}
+        description="O contrato sai do quadro de ativos. Medições, documentos e pagamentos ficam guardados, e Reativar o traz de volta."
+        confirmLabel="Inativar" onConfirm={async()=>{const id=inactivateContract?.id;setInactivateContract(null);if(id)await toggleActive(id);}}/>
       {cancelContract && (()=>{
         const meds=(data.medicoesTerc||[]).filter(m=>registroTerceiroAtivo(m)&&m.tercId===cancelContract.id);
         const pags=(data.pagsTerceiros||[]).filter(p=>registroTerceiroAtivo(p)&&p.tercId===cancelContract.id);

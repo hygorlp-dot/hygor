@@ -33,20 +33,20 @@ test("painel responsivo: filtros, detalhes, atualização e reconexão", async (
   await buscaGlobal.fill("Equipe nas Obras");
   await page.getByText("Equipe nas Obras", { exact: true }).last().click();
   await expect(page.getByRole("heading", { name: "Equipe nas Obras", exact: true })).toBeVisible();
-  await expect(page.locator(".equipe-obras__pessoa").filter({ hasText: "José" }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^José/ })).toBeVisible();
   // Obras sem equipe ficam ocultas até o usuário pedir para mostrá-las.
   await expect(page.getByText("Sem funcionários em atividade", { exact: true })).toHaveCount(0);
   await page.locator("details.mrc-task-disclosure > summary").filter({ hasText: "Obras vazias neste filtro" }).click();
   await page.getByRole("button", { name: "Mostrar obras vazias", exact: true }).click();
   await expect(page.getByText("Sem funcionários em atividade", { exact: true })).toBeVisible();
   await expect(page.getByText("Faltas confirmadas (1)")).toBeVisible();
-  await page.locator(".equipe-obras__pessoa").filter({ hasText: "José" }).first().click();
+  await page.getByRole("button", { name: /^José/ }).click();
   await expect(page.getByRole("dialog")).toContainText("Entrada");
   await page.keyboard.press("Escape");
   await page.getByLabel("Buscar funcionário ou obra").fill("José");
   marcacoes.push({ ...marcacoes[0], eventId: "2", tipoEvento: "intervalo", marcadoEm: "2026-10-28T15:00:00Z" });
   await page.getByRole("button", { name: "Atualizar", exact: true }).click();
-  await expect(page.locator(".equipe-obras__pessoa").filter({ hasText: "José" }).filter({ hasText: "Em intervalo" }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^José.*Em intervalo/ })).toBeVisible();
   await expect(page.getByLabel("Buscar funcionário ou obra")).toHaveValue("José");
   await page.evaluate(() => window.dispatchEvent(new Event("offline")));
   // O evento real do navegador define navigator.onLine; aqui simulamos a rede.
@@ -61,10 +61,10 @@ test("painel responsivo: filtros, detalhes, atualização e reconexão", async (
   const filtroObra = page.locator(".equipe-obras").getByLabel("Obra", { exact: true });
   await carimbo.selectOption("b");
   await expect(filtroObra).toHaveValue("b");
-  await expect(page.locator(".equipe-obras__pessoa").filter({ hasText: "José" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^José/ })).toHaveCount(0);
   await filtroObra.selectOption("");
   await expect(carimbo).toHaveValue("");
-  await expect(page.locator(".equipe-obras__pessoa").filter({ hasText: "José" }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^José/ })).toBeVisible();
   await expect(page.locator(".equipe-obras")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("equipe-obras.png"), fullPage: true });

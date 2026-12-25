@@ -176,7 +176,13 @@ export const BUNDLE_BUDGETS = Object.freeze({
   // 38e9ab1: VG +0,6 KiB (já com −0,5 KiB de CSS órfão apagado), Comercial
   // +6,6, Administração +4,3, Equipamentos +1,5. O responsável aprovou +16 KiB
   // em 24/12/2026 para esta leva. Limites por chunk e de mídia permanecem iguais.
-  totalGzipBytes: 1_901 * 1024,
+  // 25/12/2026 (roteiro de UX até 90%, segunda leva): com VG, Comercial,
+  // Administração e Financeiro na main, a CI mediu 1.898,99 KiB (folga de ~2 KiB).
+  // Faltam Equipamentos (~+1,5 KiB), Obras (~+1,5), Pessoas e Compras (~+2 a 3
+  // cada), quase tudo ajuda revisada e estados vazios. O responsável aprovou mais
+  // +12 KiB em 24/12/2026 para terminar a leva por módulo. Limites por chunk e
+  // de mídia permanecem iguais.
+  totalGzipBytes: 1_913 * 1024,
   genericJavaScriptGzipBytes: 200 * 1024,
   staticMediaTotalBytes: 4 * 1024 * 1024,
   genericStaticMediaBytes: 1 * 1024 * 1024,

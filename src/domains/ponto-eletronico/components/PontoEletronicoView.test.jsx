@@ -115,6 +115,7 @@ describe("consulta de batidas", () => {
     expect(container.textContent).not.toContain("Consulta falhou");
     expect(container.textContent).not.toContain("Conexão dos aparelhos indisponível");
     expect(container.querySelector(".pe-update").hidden).toBe(true);
+    expect(botao("Atualizar")).toBeUndefined();
     await clicar(botao("Tentar de novo"));
     expect(snapshot.refresh).toHaveBeenCalledOnce();
   });

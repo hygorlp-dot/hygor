@@ -23,6 +23,7 @@ it("sem consulta válida mostra só o erro, com Tentar de novo, sem indicadores 
   expect(container.textContent).not.toContain("Aguardando consulta");
   expect(container.textContent).not.toContain("Em atividade");
   expect(container.textContent).toContain("Consulta não concluída");
+  expect(botao("Atualizar")).toBeUndefined();
   act(() => botao("Tentar de novo").click());
   expect(carregar).toHaveBeenCalledOnce();
 });

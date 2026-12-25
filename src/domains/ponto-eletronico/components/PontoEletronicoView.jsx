@@ -302,7 +302,7 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
           <p role="status">{recursos.marcacoes.lastUpdated ? `Última consulta: ${instanteLegivel(recursos.marcacoes.lastUpdated)}` : recursos.marcacoes.error ? "Consulta ainda não concluída" : "Consultando as batidas…"}</p>
           <span>Horários de {FUSOS[FUSO_OBRA] || FUSO_OBRA}</span>
         </div>
-        <Btn v="secondary" onClick={() => refresh()} loading={carregando ? "Atualizando…" : false} disabled={ocupado}><Ic n="refresh" /> Atualizar</Btn>
+        {!falhaGeral && <Btn v="secondary" onClick={() => refresh()} loading={carregando ? "Atualizando…" : false} disabled={ocupado}><Ic n="refresh" /> Atualizar</Btn>}
       </>}
     </div>
 

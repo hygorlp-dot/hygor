@@ -10,7 +10,7 @@ import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
 import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
 import { Dialog as DesignSystemDialog } from "../../design-system/primitives/Dialog.jsx";
 import { ConfirmDialog } from "../../design-system/patterns/ConfirmDialog.jsx";
-import { RecordMore, fecharMenu } from "../../design-system/primitives/RecordMore.jsx";
+import { RecordMore } from "../../design-system/primitives/RecordMore.jsx";
 import { RecordAction } from "../../design-system/primitives/RecordAction.jsx";
 import { Select as DesignSystemSelect, SelectControl } from "../../design-system/primitives/Select.jsx";
 import { attStatus, buildPermissionEmail, canEditAttendance, employeeRelevantInPeriod, employeeRelevantOnDate, getAtt, getAttendanceCompletionMessage, getObraAttendanceSummary, getPayrollHolidays, getPlanningHolidays, getQ, isAttendanceLocked, isEmployeeEmployedOnDate, prIsWeekdayIso, prParseIso, prUniqueDates } from "../../domains/ponto/attendance-engine";
@@ -1027,7 +1027,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
       <ScopeNote title={isMobile?"Alcance do lote":"Ações em lote"}>Valem para {contar(list.length,"funcionário","funcionários")} da obra e do grupo, mesmo com busca ou paginação.</ScopeNote>
       <div className="obra-attendance__bulk">
         <Btn v="secondary" size="sm" onClick={() => markAll("P")} disabled={!selectedObraCanEdit}><Ic n="check" /> Todos presentes</Btn>
-        <RecordMore label="Mais ações do lote"><Btn v="destructive" size="sm" onClick={event => { fecharMenu(event); markAll("F"); }} disabled={!selectedObraCanEdit}><Ic n="x" /> Todos com falta</Btn></RecordMore>
+        <RecordMore label="Mais ações do lote"><Btn v="destructive" size="sm" onClick={()=>markAll("F")} disabled={!selectedObraCanEdit}><Ic n="x" /> Todos com falta</Btn></RecordMore>
       </div>
       </TaskDisclosure>}
       <ConfirmDialog open={faltaLote} onOpenChange={setFaltaLote} tone="danger" title="Marcar falta para todos?"
@@ -1107,7 +1107,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
                 )}
                 {podeMovimentarEquipe && <div className="obra-attendance-card__workforce">
                   <Btn v="secondary" size="sm" full onClick={() => setMovementModal({ emp: e, mode: "transfer" })}>Transferir</Btn>
-                  <RecordMore label={`Mais ações de ${e.name}`}><Btn v="destructive" size="sm" onClick={event => { fecharMenu(event); setMovementModal({ emp: e, mode: "dismiss" }); }}>Desligar</Btn></RecordMore>
+                  <RecordMore label={`Mais ações de ${e.name}`}><Btn v="destructive" size="sm" onClick={() => setMovementModal({ emp: e, mode: "dismiss" })}>Desligar</Btn></RecordMore>
                 </div>}
               </>
             )}

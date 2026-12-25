@@ -74,7 +74,7 @@ export default function EquipeObrasView({ onTab, allowedTabs = [] }) {
   const mudarDetalhe = useCallback(aberto => { if (!aberto) setSelecionado(null); }, []);
   const data = snapshot ? new Date(`${snapshot.dia}T12:00:00Z`).toLocaleDateString("pt-BR", { timeZone: snapshot.fuso, weekday: "long", day: "2-digit", month: "long", year: "numeric" }) : erro ? "Consulta não concluída" : "Carregando data do servidor";
   return <div className="equipe-obras">
-    <PageHeader title="Equipe nas Obras" description={data} primaryAction={<Button variant="secondary" onClick={carregar} loading={carregando} disabled={!online}><RefreshCw size={16} /> Atualizar</Button>} />
+    <PageHeader title="Equipe nas Obras" description={data} primaryAction={!snapshot && erro ? undefined : <Button variant="secondary" onClick={carregar} loading={carregando} disabled={!online}><RefreshCw size={16} /> Atualizar</Button>} />
     {/* Sem consulta válida, o erro é o único estado da tela: sem indicadores "—" nem avisos repetidos. */}
     {!snapshot && erro ? <ErrorState title="Não foi possível consultar a equipe nas obras" description={online ? erro : "Sem conexão. Conecte-se e tente de novo."}
       action={<Button variant="secondary" onClick={carregar} loading={carregando} disabled={!online}>{UI_TEXT.actions.retry}</Button>} /> : <>

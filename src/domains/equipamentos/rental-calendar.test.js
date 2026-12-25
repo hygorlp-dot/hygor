@@ -48,3 +48,37 @@ describe("grade de locações", () => {
     expect(row.grade.map(day => day.eventos.map(event => event.rentalId))).toEqual([["cliente"], ["cliente"], []]);
   });
 });
+
+describe("ocupação por unidade (EQ-2)", () => {
+  it("frota de 2 com 1 unidade locada o mês todo ocupa 50%, não 100%", () => {
+    const month = Array.from({ length: 31 }, (_, i) => `2026-12-${String(i + 1).padStart(2, "0")}`);
+    const betoneira = { id: "b", quantidadeTotal: 2, tarifas: { dia: 100 } };
+    const rentals = [{ id: "r", equipamentoId: "b", obraId: "o", inicio: "2026-09-01", fim: "", quantidade: 1, status: "ativa" }];
+    const row = rentalCalendarRow({ rentals, equipment: betoneira, days: month, equipmentEvents: [] });
+
+    expect(row.diasLocado).toBe(31);
+    expect(row).toMatchObject({ unidadesTotal: 2, unidadeDiasLocados: 31, unidadeDiasPossiveis: 62 });
+    expect(row.ocupacaoPct).toBe(50);
+  });
+
+  it("não passa de 100% quando a locação pede mais unidades do que existem", () => {
+    const days3 = ["2026-12-01", "2026-12-02"];
+    const one = { id: "u", quantidadeTotal: 1 };
+    const rentals = [{ id: "r", equipamentoId: "u", inicio: "2026-12-01", fim: "2026-12-02", quantidade: 3, status: "ativa" }];
+    expect(rentalCalendarRow({ rentals, equipment: one, days: days3 }).ocupacaoPct).toBe(100);
+  });
+});
+
+describe("contagem de locações da grade (EQ-R6)", () => {
+  it("rentalIds e contratos seguem o mesmo filtro da receita: obra, período e cancelada", () => {
+    const rentals = [selected, other,
+      rental("cancelled", "p108", days[0], days[2], { status: "cancelada" }),
+      rental("outside", "p108", "2026-10-01", "2026-10-15")];
+    const all = rentalCalendarRow({ rentals, equipment, days, equipmentEvents: [] });
+    expect(all.rentalIds).toEqual(["selected", "other"]);
+    expect(all.contratos).toBe(2);
+    const onlyWork = rentalCalendarRow({ rentals, equipment, days, workId: "p108", equipmentEvents: [] });
+    expect(onlyWork.rentalIds).toEqual(["selected"]);
+    expect(onlyWork.contratos).toBe(1);
+  });
+});

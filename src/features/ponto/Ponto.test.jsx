@@ -6,7 +6,7 @@ import {Ponto,PontoGeral} from './Ponto.jsx';
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 let container,root;
 beforeEach(()=>{container=document.createElement('div');document.body.append(container);root=createRoot(container);});
-afterEach(()=>{act(()=>root.unmount());container.remove();});
+afterEach(()=>{act(()=>root.unmount());container.remove();vi.restoreAllMocks();});
 
 const data=()=>({
   obras:[{id:'o1',name:'Obra Aurora',status:'andamento'}],

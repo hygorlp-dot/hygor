@@ -1181,10 +1181,10 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
       {closingModal==="reopen"&&(
         <Modal title={`Reabrir ${periodLabel}`} onClose={()=>setClosingModal("")}>
           <div className="payroll-review">
-            <p>Os {contar(closedTitles.length,"pagamento","pagamentos")} em aberto desta quinzena serão cancelados. Feche de novo depois de corrigir o ponto.</p>
+            <p>Pagamentos em aberto desta quinzena que serão cancelados: {closedTitles.length}. Feche de novo depois de corrigir o ponto.</p>
             <Inp label="Motivo da reabertura" value={reopenReason} onChange={setReopenReason}/>
             <div className="payroll-review__actions">
-              <Btn v="secondary" disabled={savingClosing||!reopenReason.trim()} onClick={reopenFortnight}>{savingClosing?"Reabrindo…":"Reabrir quinzena"}</Btn>
+              <Btn v="destructive" disabled={savingClosing||!reopenReason.trim()} onClick={reopenFortnight}>{savingClosing?"Reabrindo…":"Reabrir quinzena"}</Btn>
               <Btn v="secondary" onClick={()=>setClosingModal("")}>Cancelar</Btn>
             </div>
           </div>
