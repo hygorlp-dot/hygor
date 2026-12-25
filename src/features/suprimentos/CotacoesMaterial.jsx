@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Button as StandardButton } from "../../components/ui/button.jsx";
+import { Button } from "../../design-system/primitives/Button.jsx";
 import { Btn, Ic, Inp, MiniKpi, Modal, PageHero, Sel, TabRow } from "../../legacy/ui.jsx";
 import { C } from "../../legacy/palette.js";
 import { fmt, fmtCompact, fmtDate, today, uid } from "../../legacy/format.js";
@@ -195,28 +195,41 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
     .slice(0, 20)
     .map(l => ({ descricao: l.descricao, qtd: Number(l.quantidade.toFixed(2)), unidade: l.unidade || "" }));
 
+  // Uma obra pendente e curva vazia: a causa sobe para o vazio, sem repetir a lista abaixo.
+  const unicaPendencia=curva.linhas.length===0&&curva.pendencias.length===1?curva.pendencias[0]:null;
+  const causaPendencia=({orcamento,planejamento,podePlanejar})=>[orcamento,planejamento,!podePlanejar&&"prepare o orçamento para começar o planejamento"].filter(Boolean).join(" · ");
+  const acoesPendencia=({obra,orcamento,planejamento,podePlanejar})=>{
+    const abrirOrc=orcamento&&navigate&&podeAcessarAba(currentUser,"orc"),abrirPlan=planejamento&&podePlanejar&&navigate&&podeAcessarAba(currentUser,"plan");
+    if(!abrirOrc&&!abrirPlan)return null;
+    return <div className="flex flex-wrap gap-2">
+      {abrirOrc&&<Button variant="secondary" onClick={()=>navigate("orc",{obraId:obra.id},{action:"review-supply-origin"})}>Abrir Orçamento</Button>}
+      {abrirPlan&&<Button variant="secondary" onClick={()=>navigate("plan",{obraId:obra.id})}>Abrir Planejamento</Button>}
+    </div>;
+  };
+
   return (
     <div className="anim" style={{ display:"flex", flexDirection:"column", gap:"var(--arcd-space-3)" }}>
       <PageHero
         eyebrow="Compras"
         title="Curva de compra e preços"
-        description={`${curva.linhas.length} materiais na carteira de obras · ${curva.alertasPesquisa.length} a pesquisar`}
-        actions={itensUrgentes.length>0&&<Btn size="sm" v="warning" onClick={()=>setCotWppS(true)}><Ic n="cart"/> Cotar urgentes ({itensUrgentes.length})</Btn>}
+        description={`${contar(curva.linhas.length,"material","materiais")} na carteira de obras · ${curva.alertasPesquisa.length} a pesquisar`}
+        actions={itensUrgentes.length>0&&<Btn size="sm" v="secondary" onClick={()=>setCotWppS(true)}><Ic n="cart"/> Cotar urgentes ({itensUrgentes.length})</Btn>}
       />
       {cotWppS&&<ModalCotacaoWhatsApp titulo={`Cotação · ${contar(itensUrgentes.length,"item urgente","itens urgentes")} da carteira`}
         itens={itensUrgentes} fornecedores={fornecedores} pedidos={data.pedidos} materiais={data.materiais} data={data}
         onClose={()=>setCotWppS(false)}/>}
 
-      {curva.linhas.length===0&&<EmptyState title="Nenhum material na curva" description="Confira a origem do orçamento e as datas do planejamento de cada obra."/>}
-      {curva.pendencias.length>0&&<TaskDisclosure summary="Vínculos do orçamento e planejamento por obra" defaultOpen={curva.linhas.length===0}>
-        <ul className="grid gap-3">{curva.pendencias.map(({obra,orcamento,planejamento,podePlanejar})=><li key={obra.id}>
-          <strong>{obra.name||obra.id}</strong>
-          <p>{[orcamento,planejamento].filter(Boolean).join(" · ")}</p>
-          {!podePlanejar&&<p>Prepare o orçamento da obra para começar o planejamento.</p>}
-          <div className="flex flex-wrap gap-2">
-            {orcamento&&navigate&&podeAcessarAba(currentUser,"orc")&&<StandardButton variant="outline" onClick={()=>navigate("orc",{obraId:obra.id},{action:"review-supply-origin"})}>Abrir Orçamento</StandardButton>}
-            {planejamento&&podePlanejar&&navigate&&podeAcessarAba(currentUser,"plan")&&<StandardButton variant="outline" onClick={()=>navigate("plan",{obraId:obra.id})}>Abrir Planejamento</StandardButton>}
-          </div>
+      {/* A causa vem no próprio vazio: com uma obra pendente, o vazio diz o que falta e leva à tela certa. */}
+      {curva.linhas.length===0&&<EmptyState title="Nenhum material na curva"
+        description={unicaPendencia?`${unicaPendencia.obra.name||unicaPendencia.obra.id}: ${causaPendencia(unicaPendencia)}. A curva cruza o orçamento (o que comprar) com o planejamento (quando comprar).`
+          :curva.pendencias.length?`${contar(new Set(curva.pendencias.map(p=>p.obra.id)).size,"obra precisa","obras precisam")} de orçamento ou planejamento. Veja abaixo o que falta em cada uma.`
+          :"Cadastre uma obra com orçamento e planejamento para montar a curva."}
+        action={unicaPendencia&&acoesPendencia(unicaPendencia)}/>}
+      {curva.pendencias.length>0&&!unicaPendencia&&<TaskDisclosure summary="Vínculos do orçamento e planejamento por obra" defaultOpen={curva.linhas.length===0}>
+        <ul className="grid gap-3">{curva.pendencias.map(pendencia=><li key={`${pendencia.obra.id}-${pendencia.planejamento}`}>
+          <strong>{pendencia.obra.name||pendencia.obra.id}</strong>
+          <p>{causaPendencia(pendencia)}</p>
+          {acoesPendencia(pendencia)}
         </li>)}</ul>
       </TaskDisclosure>}
 
@@ -225,7 +238,7 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
       <div style={{ display:"grid", gridTemplateColumns:formGrid(2), gap:"var(--arcd-space-2)" }}>
         <MiniKpi label="Comprar já (atrasado)" value={totalAtrasado} cor={totalAtrasado?C.red:C.muted}/>
         <MiniKpi label="Comprar em breve" value={totalUrgente} cor={totalUrgente?C.orange:C.muted}/>
-        <MiniKpi label="A pesquisar preço" value={curva.alertasPesquisa.length} cor={curva.alertasPesquisa.length?C.orange:C.green}/>
+        <MiniKpi label="A pesquisar preço" value={curva.alertasPesquisa.length} cor={curva.alertasPesquisa.length?C.orange:C.muted}/>
         <MiniKpi label="Economia potencial" value={fmtCompact(economiaPotencial)} cor={C.green}/>
       </div>
 
@@ -302,7 +315,7 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
                     <b style={{ fontSize:"var(--arcd-type-body)", color:"var(--arcd-text-primary)" }}>{l.descricao}</b>
                     <div style={{ fontSize:"var(--arcd-type-caption)", color:"var(--arcd-text-secondary)", marginTop:1 }}>{l.fonte} {l.codigo} · {l.unidade}</div>
                   </div>
-                  <Btn size="sm" v="ghost" onClick={()=>setCotModal({ codigo:l.codigo, descricao:l.descricao, unidade:l.unidade, fornecedorId:"", fornecedorNome:"", preco:"", data:today(), obs:"" })}>
+                  <Btn size="sm" v="secondary" onClick={()=>setCotModal({ codigo:l.codigo, descricao:l.descricao, unidade:l.unidade, fornecedorId:"", fornecedorNome:"", preco:"", data:today(), obs:"" })}>
                     <Ic n="plus"/> Cotação
                   </Btn>
                 </div>

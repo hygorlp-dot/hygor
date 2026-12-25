@@ -5,6 +5,8 @@ import { createContext, useContext, useEffect, useId, useRef, useState } from "r
 import { consultarDreCanonico, consultarDreEmpresaCanonico } from "../../api.js";
 import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
 import { dreImpactMetrics, normalizeWorkflowScope, visibleModuleFlow } from "./workflow-model.js";
+import { Termo } from "../../design-system/patterns/Termo.jsx";
+import { DICA_DRE } from "../../design-system/copy.js";
 import "./workflow.css";
 
 export const WorkflowContext=createContext({navigate:null,intent:null,scopes:{},rememberScope:null,views:null,returnTo:null,goBack:null});
@@ -19,12 +21,12 @@ export function FlowTabs({label,steps,tools=[],active,onChange,toolsLabel="Consu
   const selected=[...steps,...tools].find(item=>item.id===active);
   return <section className="workflow-tabs" aria-label={label}>
     <div className="workflow-tabs__mobile"><Select label={label} value={active} onChange={event=>onChange(event.target.value)}><optgroup label="Áreas de trabalho">{steps.map(item=><option key={item.id} value={item.id}>{item.label}{item.count!=null?` · ${item.count}`:""}</option>)}</optgroup>{tools.length>0&&<optgroup label={toolsLabel}>{tools.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</optgroup>}</Select></div>
-    <nav aria-label={label}>{steps.map(item=><Button variant="ghost" key={item.id} type="button" aria-current={active===item.id?"page":undefined} onClick={()=>onChange(item.id)} aria-label={item.count!=null?`${item.label} ${item.count}`:item.label}>
+    <nav aria-label={label}>{steps.map(item=><Button variant="quiet" key={item.id} type="button" aria-current={active===item.id?"page":undefined} onClick={()=>onChange(item.id)} aria-label={item.count!=null?`${item.label} ${item.count}`:item.label}>
       <span>{item.label}</span>{item.count!=null&&<small>{' '}{item.count}</small>}
     </Button>)}</nav>
     {tools.length>0&&<details className="workflow-tools" key={active} open={tools.some(item=>item.id===active)}>
       <summary><span>{toolsLabel}{tools.some(item=>item.id===active)?` · ${selected.label}`:""}</span><ChevronDown aria-hidden="true" /></summary>
-      <nav aria-label={toolsLabel}>{tools.map(item=><Button variant="ghost" key={item.id} type="button" aria-current={active===item.id?"page":undefined} onClick={()=>onChange(item.id)}>
+      <nav aria-label={toolsLabel}>{tools.map(item=><Button variant="quiet" key={item.id} type="button" aria-current={active===item.id?"page":undefined} onClick={()=>onChange(item.id)}>
         <span>{item.label}</span>{item.count!=null&&<small>{' '}{item.count}</small>}
       </Button>)}</nav>
     </details>}
@@ -77,7 +79,7 @@ export function DreIntegration({kind,currentUser,obraId="",year,month,period="me
   const canNavigate=navigate&&allowed&&(target==="dre"||(!scope.obraId&&period==="mes"));
   return <section className="dre-integration" aria-label="Integração com o DRE">
     <details className="dre-integration__disclosure"><summary>Resultado no DRE{validPeriod?` · ${String(scope.month+1).padStart(2,"0")}/${scope.year}`:""}</summary>
-    <div className="dre-integration__intro"><div><strong>Como este fluxo aparece no DRE</strong><p>{notes[kind]}</p></div>{children}</div>
+    <div className="dre-integration__intro"><div><strong>Como este fluxo aparece no <Termo dica={DICA_DRE}>DRE</Termo></strong><p>{notes[kind]}</p></div>{children}</div>
     {allowed&&validPeriod&&<div className="dre-integration__actions"><Button variant="secondary" type="button" onClick={()=>setOpen(value=>!value)} aria-expanded={open} aria-controls={id}>{open?"Ocultar valores do DRE":"Consultar valores no DRE"}</Button>
       {canNavigate&&<Button variant="secondary" type="button" onClick={()=>navigate(target,scope)}>Abrir DRE neste recorte</Button>}
     </div>}

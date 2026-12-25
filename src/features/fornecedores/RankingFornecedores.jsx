@@ -8,6 +8,7 @@ import { Button as DesignSystemButton } from "../../design-system/primitives/But
 import { Dialog as DesignSystemDialog } from "../../design-system/primitives/Dialog.jsx";
 import { FilterBar } from "../../design-system/patterns/FilterBar.jsx";
 import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
+import { EmptyState } from "../../design-system/patterns/FeedbackState.jsx";
 import { MobileRecordList } from "../../design-system/data/MobileRecordList.jsx";
 import { RecordListPagination } from "../../design-system/data/RecordListPagination.jsx";
 import { useRecordPage } from "../../design-system/data/useRecordPage.js";
@@ -156,10 +157,14 @@ export function RankingFornecedores({data,showToast,currentUser,dispatchCommand}
       <div className="mrc-kpi-strip__item"><span className="mrc-kpi__label">Entregas no prazo</span><strong className="mrc-kpi__value">{entregasTotal?`${Math.round(noPrazoTotal/entregasTotal*100)}%`:"—"}<small>{entregasTotal?` ${noPrazoTotal}/${entregasTotal}`:" sem histórico"}</small></strong></div>
     </section>
     </TaskDisclosure>
-    <RecordListPagination pagination={suppliersPage} label="fornecedores"/>
+    {lista.length>0&&<RecordListPagination pagination={suppliersPage} label="fornecedores"/>}
     <section className="supplier-ranking-card">
       <div className="supplier-card-title"><h2>Ranking geral</h2><span>{nomeObra(obraId)||(obraId?"Obra selecionada":"Todas as obras")} · {periodoLabel}</span></div>
-      {isMobile?<MobileRecordList
+      {!lista.length?<EmptyState headingLevel={3}
+        title={termo?`Nenhum fornecedor para “${busca.trim()}”`:"Nenhum fornecedor cadastrado"}
+        description={termo?"Procure pelo nome, CNPJ ou ramo, ou apague a busca para ver todos.":"Cadastre o primeiro fornecedor em Novo fornecedor. O ranking aparece aqui com as propostas e os pedidos dele."}
+        action={termo&&<DesignSystemButton variant="secondary" onClick={()=>setBusca("")}>Limpar busca</DesignSystemButton>}/>
+      :isMobile?<MobileRecordList
         rows={suppliersPage.rows.map((row,index)=>({...row,id:row.fornecedor.id,posicao:suppliersPage.start+index}))}
         columns={[{key:"geral",header:"Nota geral",render:row=>nota(row.geral)}]}
         config={{
@@ -179,7 +184,6 @@ export function RankingFornecedores({data,showToast,currentUser,dispatchCommand}
           <td><button className="supplier-row-action" onClick={e=>{e.stopPropagation();setSelecionadoId(r.fornecedor.id)}} aria-label={`Ver detalhes de ${r.fornecedor.nome}`}><Ic n="chevronRight"/></button></td>
         </tr>)}</tbody>
       </table></div>}
-      {!lista.length&&<div className="supplier-empty"><Ic n="search" s={22}/><b>Nenhum fornecedor encontrado</b><span>Ajuste os filtros ou cadastre o primeiro fornecedor.</span></div>}
     </section>
     <TaskDisclosure enabled={isMobile} summary="Como a nota é calculada">
       <section className="supplier-method"><Ic n="ia"/><div>{!isMobile&&<b>Como a nota é calculada</b>}<p>Preço 35% · Frete 15% · Prazo 25% · Qualidade 25%</p><p>Preço compara propostas do mesmo item. Prazo combina o prazo informado na proposta e as remessas recebidas. Qualidade considera quantidade atendida e divergências. Frete usa valores, condições de transporte e CT-e. A nota usa os critérios com dados disponíveis.</p></div></section>
@@ -202,7 +206,7 @@ export function RankingFornecedores({data,showToast,currentUser,dispatchCommand}
         }}>Abrir pedido {order.numero||"sem número"}</DesignSystemButton>}
       </TaskDisclosure>)}
       </section>
-      <div className="supplier-detail-actions"><DesignSystemButton variant="ghost" onClick={()=>{setSelecionadoId("");setFornModal({...selecionado.fornecedor,categorias:selecionado.fornecedor.categorias||[]});}}><Ic n="edit"/> Editar cadastro</DesignSystemButton></div>
+      <div className="supplier-detail-actions"><DesignSystemButton variant="quiet" onClick={()=>{setSelecionadoId("");setFornModal({...selecionado.fornecedor,categorias:selecionado.fornecedor.categorias||[]});}}><Ic n="edit"/> Editar cadastro</DesignSystemButton></div>
     </DesignSystemDialog>}
     {fornModal&&<FornecedorEditorPilot form={fornModal} setForm={setFornModal} onSave={salvarForn}/>}
   </div>;

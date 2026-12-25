@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 24/12/2026.
+Revisão do conteúdo: 25/12/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -949,6 +949,9 @@ Confira a obra, o material e a unidade de medida.
 3. Confira o saldo e a movimentação após a confirmação.
 4. Em Movimentos, use Abrir pedido seguido do número para consultar a compra de origem. A ação aparece quando a entrada tem um pedido vinculado e seu perfil pode abrir Compras. Na tela geral, confira todas as obras listadas antes de gerar reposição.
 5. Em Cadastros e análises, abra Insumos ou Composições. Ao cadastrar ou editar, use Salvar ou Cancelar no rodapé.
+6. Para lançar uma entrada, perda, devolução ou ajuste, use Registrar movimento no alto da tela. O formulário abre com o tipo Entrada; troque o Tipo se for outro movimento. Material comprado pela empresa entra pelo recebimento do pedido em Compras: não registre de novo aqui.
+7. Executei um serviço baixa de uma vez os insumos de uma composição. Transferir para outra obra envia o material; o saldo muda na obra de destino quando ela confirmar a chegada.
+8. Abaixo do mínimo fica em vermelho só quando há itens a repor.
 
 ### Como conferir se deu certo
 
@@ -1001,6 +1004,7 @@ Confirme a obra e o material necessário.
 9. Use Exportar para Excel para baixar as abas Panorama por insumo e Origens por insumo com a busca atual. Se houver orçamento de controle, a aba por etapa mantém o recorte completo da obra. No histórico, Exportar histórico filtrado para Excel usa o período, a base e os filtros da consulta.
 10. Em Pagamentos, se o seu perfil permitir, use Conferir despesas administrativas para abrir Despesas operacionais no DRE Empresa. Confira a categoria e o centro de custo no registro original. Use Voltar a Compras para retomar a consulta.
 11. Na Fila de trabalho, abra o registro e use a Próxima ação. Analisar solicitação fecha a ficha de consulta e posiciona a solicitação exata em Solicitar; confira o número destacado antes de agir.
+12. O campo Obra da barra muda a Obra em foco: as outras telas passam a abrir na mesma obra. Sem compras na fila, o aviso Nenhuma compra em andamento traz Começar uma solicitação, que abre o mesmo formulário de Nova solicitação: é o primeiro passo de toda compra.
 
 ### Como conferir se deu certo
 
@@ -1327,6 +1331,7 @@ Tenha nome ou documento do fornecedor para evitar duplicidade.
 3. Consulte as avaliações e o histórico para apoiar a escolha na compra.
 4. Na lista, confira o intervalo de resultados. Anterior e Próxima mostram até 12 registros por página; a busca considera toda a lista disponível, não só a página atual. Alterar o recorte volta à primeira página. Totais e relatórios continuam usando o conjunto completo.
 5. No celular, use Buscar fornecedor e abra Obra e período para alterar o recorte. Em Ranking geral, confira o período e a quantidade de pedidos. Toque no nome do fornecedor para ver a nota, as propostas e os documentos de frete da amostra. Em Pedidos da amostra, expanda um pedido para conferir o valor, a cotação vinculada, o prazo cotado e as remessas recebidas com data prevista. Use Abrir pedido, quando disponível, para consultar os itens e os recebimentos na ficha de Compras. Abra Como a nota é calculada para consultar os critérios. Uma nota com poucos registros tem uma base limitada.
+6. Sem fornecedores ativos, o ranking mostra Nenhum fornecedor cadastrado; use Novo fornecedor. Se a busca não achar ninguém, use Limpar busca. Obra e Período mudam as notas, não quais fornecedores aparecem.
 
 ### Como conferir se deu certo
 
@@ -1349,7 +1354,7 @@ Selecione a obra e os materiais que quer analisar.
 ### Como fazer
 
 1. Escolha a consulta de curva, preços ou alertas.
-2. Em Vínculos do orçamento e planejamento por obra, confira os registros ou datas em falta. Use Abrir Orçamento ou Abrir Planejamento para consultar a obra, se seu perfil permitir.
+2. Se a curva estiver vazia por causa de uma só obra, o aviso Nenhum material na curva diz o que falta nela. Com várias obras, abra Vínculos do orçamento e planejamento por obra e confira cada uma. Use Abrir Orçamento ou Abrir Planejamento para consultar a obra, se seu perfil permitir.
 3. Localize o material e confira unidade, período e fornecedor. Compare registros equivalentes e consulte a origem quando houver diferença.
 
 ### Como conferir se deu certo
@@ -5148,7 +5153,7 @@ Nas células de texto, Enter confirma a edição e Escape descarta o texto que a
 
 ### Exportar a fila de Compras
 
-Na Fila de trabalho, use Exportar para Excel na barra de comandos, também no celular. A planilha acompanha a busca, os filtros e a obra da consulta. Confira o recorte antes de baixar; exportar não altera os registros.
+Na Fila de trabalho, use Exportar para Excel na barra de comandos, também no celular. A planilha acompanha a busca, os filtros e a obra da consulta. Com a lista vazia, o botão não aparece. Confira o recorte antes de baixar; exportar não altera os registros.
 
 ### Selecionar anexos pelo teclado
 

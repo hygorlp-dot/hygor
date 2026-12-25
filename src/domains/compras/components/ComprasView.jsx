@@ -1,5 +1,6 @@
 import {purchasePriceBasisKey,purchaseHistoryByBasis} from '../price-comparison.js';
-import { contar } from "../../../design-system/copy.js";
+import { contar, OBRA_EM_FOCO_DESCRICAO } from "../../../design-system/copy.js";
+import { EmptyState } from "../../../design-system/patterns/FeedbackState.jsx";
 import {activeCompany,companyIsolationActive} from '../../../lib/company-scope.js';
 import {openReportPreview} from '../../../reports/report-preview.js';
 import {WorkspaceCommandBar,WorkspaceHeading} from '../../../design-system/patterns/WorkspaceCommandBar.jsx';
@@ -269,7 +270,7 @@ function ModalSolicitacaoCompra({form,setForm,onSave,onOpenExisting,basesReferen
 
   const resumo=purchaseRequestSummary(form);
   return <Modal title={form.id?`Editar solicitação ${form.numero||""}`:"Solicitar materiais para Compras"} onClose={fechar} wide panelClass="purchase-request-modal" footer={<>
-    <Btn v="ghost" onClick={fechar} disabled={salvando||recovering}>Cancelar</Btn>
+    <Btn v="secondary" onClick={fechar} disabled={salvando||recovering}>Cancelar</Btn>
     <Btn onClick={enviar} loading={salvando&&"Formalizando..."}><Ic n="check"/> {recovering?"Conferir envio anterior":form.id?"Salvar alterações":"Formalizar e enviar para Compras"}</Btn>
   </>}><div className="purchase-request-flow">
     {recovering&&<p role="status">O servidor ainda não confirmou o envio. Confira o envio anterior para retomar a mesma solicitação.</p>}
@@ -301,13 +302,13 @@ function ModalSolicitacaoCompra({form,setForm,onSave,onOpenExisting,basesReferen
       <Inp label="Código ou descrição" value={busca} onChange={setBusca} placeholder="Ex.: cimento, bloco, aço..."/>
       {form.referenciaId&&busca.trim().length===1&&<p className="purchase-request-hint">Digite pelo menos 2 caracteres para pesquisar.</p>}
       {form.referenciaId&&(loading||aviso||resultados.length>0||busca.trim().length>=2)&&<div style={{maxHeight:220,overflowY:"auto",background:"var(--arcd-surface-page)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-1)"}}>
-        {loading&&<p className="purchase-request-hint" role="status">Pesquisando na base selecionada...</p>}{aviso&&<div className="purchase-request-search-error" role="alert"><span>{aviso}</span><Btn size="sm" v="ghost" onClick={()=>setTentativaBusca(n=>n+1)}>Tentar novamente</Btn></div>}
+        {loading&&<p className="purchase-request-hint" role="status">Pesquisando na base selecionada...</p>}{aviso&&<div className="purchase-request-search-error" role="alert"><span>{aviso}</span><Btn size="sm" v="secondary" onClick={()=>setTentativaBusca(n=>n+1)}>Tentar novamente</Btn></div>}
         {resultados.map((item,index)=><RecordAction className="purchase-request-result" key={`${item.fonte}-${item.codigo}-${index}`} onClick={()=>addReferencia(item)} title={item.descricao}><b>{item.fonte} {item.codigo}</b><span>{item.descricao}</span><strong>{fmt(precoRef(item))}/{item.unidade}</strong></RecordAction>)}
         {!loading&&!resultados.length&&!aviso&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",textAlign:"center",padding:"var(--arcd-space-2)"}}>Nenhum insumo encontrado.</p>}
       </div>}
     </div>
     </details>
-    <div className="purchase-request-material-head"><h4>Materiais da solicitação</h4><div><Btn size="sm" v="ghost" onClick={addProprio}><Ic n="plus"/> Adicionar somente a esta solicitação</Btn>{data&&<Btn size="sm" v="warning" onClick={abrirNovoInsumo}><Ic n="plus"/> Cadastrar no catálogo e adicionar</Btn>}</div></div>
+    <div className="purchase-request-material-head"><h4>Materiais da solicitação</h4><div><Btn size="sm" v="secondary" onClick={addProprio}><Ic n="plus"/> Adicionar somente a esta solicitação</Btn>{data&&<Btn size="sm" v="secondary" onClick={abrirNovoInsumo}><Ic n="plus"/> Cadastrar no catálogo e adicionar</Btn>}</div></div>
     {novoInsumo&&<div style={{background:"color-mix(in srgb, var(--arcd-warning-text) 4%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-warning-text) 33%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
       <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-warning-text)"}}>NOVO INSUMO NO CATÁLOGO</p>
       <div style={{display:"grid",gridTemplateColumns:formGrid(3),gap:"var(--arcd-space-2)"}}>
@@ -316,7 +317,7 @@ function ModalSolicitacaoCompra({form,setForm,onSave,onOpenExisting,basesReferen
         <Sel label="Categoria" value={novoInsumo.categoria} onChange={v=>setNovoInsumo(f=>({...f,categoria:v}))} options={CATS_MATERIAL}/>
       </div>
       <Inp label="Preço médio (R$)" type="number" value={novoInsumo.precoMedio} onChange={v=>setNovoInsumo(f=>({...f,precoMedio:v}))} placeholder="0,00"/>
-      <div style={{display:"flex",gap:"var(--arcd-space-2)"}}><Btn size="sm" v="ghost" onClick={()=>setNovoInsumo(null)} full>Cancelar</Btn><Btn size="sm" onClick={salvarNovoInsumo} full><Ic n="check"/> Adicionar à solicitação</Btn></div>
+      <div style={{display:"flex",gap:"var(--arcd-space-2)"}}><Btn size="sm" v="secondary" onClick={()=>setNovoInsumo(null)} full>Cancelar</Btn><Btn size="sm" onClick={salvarNovoInsumo} full><Ic n="check"/> Adicionar à solicitação</Btn></div>
     </div>}
     {removido&&<div className="purchase-request-undo" role="status"><span>Material removido da solicitação.</span><StandardButton variant="secondary" type="button" onClick={desfazerRemocao}>Desfazer</StandardButton></div>}
     <div className="purchase-request-items">{form.itens.map((item,itemIndex)=>{const itemErrors=erros.items?.find(e=>e.id===item.id)?.errors||{};return <article key={item.id} data-request-item={item.id} className="purchase-request-item">
@@ -328,7 +329,7 @@ function ModalSolicitacaoCompra({form,setForm,onSave,onOpenExisting,basesReferen
         <Inp label="Descrição *" value={item.descricaoRef} onChange={v=>setItem(item.id,"descricaoRef",v)} error={itemErrors.descricaoRef}/>
         <Inp label="Unidade *" value={item.unidadeRef} onChange={v=>setItem(item.id,"unidadeRef",v)} error={itemErrors.unidadeRef} disabled={item.budgetReferenceQuantity!=null}/>
         <Inp label="Quantidade de compra *" type="number" min="0.0001" value={item.quantidade} onChange={v=>setItem(item.id,"quantidade",v)} error={itemErrors.quantidade}/>
-        <Btn v="ghost" size="sm" iconOnly title="Duplicar item" ariaLabel="Duplicar item" onClick={()=>duplicarItem(item.id)}><Ic n="copy" s={12}/></Btn>
+        <Btn v="secondary" size="sm" iconOnly title="Duplicar item" ariaLabel="Duplicar item" onClick={()=>duplicarItem(item.id)}><Ic n="copy" s={12}/></Btn>
         <StandardButton variant="secondary" type="button" className="purchase-request-remove" aria-label={`Remover ${item.descricaoRef||`material ${itemIndex+1}`}`} onClick={()=>removerItem(item.id)}><Ic n="trash" s={14}/><span>Remover</span></StandardButton>
       </div>
       {(()=>{const unidadeCompra=purchaseUnitOf(item),unidadeRef=String(item.unidadeRef||"UN").toUpperCase();
@@ -367,7 +368,7 @@ function ModalSolicitacaoCompra({form,setForm,onSave,onOpenExisting,basesReferen
     </fieldset>
     {confirmarSaida&&<Modal title={confirmarSaida.id?"Abrir solicitação existente?":"Descartar alterações?"} onClose={()=>setConfirmarSaida(false)}
       footer={<><Button variant="secondary" onClick={()=>setConfirmarSaida(false)}>Continuar editando</Button>
-      <Button variant="danger" onClick={()=>confirmarSaida.id?onOpenExisting(confirmarSaida):setForm(null)}>{confirmarSaida.id?"Descartar rascunho e abrir":"Descartar alterações"}</Button></>}>
+      <Button variant="destructive" onClick={()=>confirmarSaida.id?onOpenExisting(confirmarSaida):setForm(null)}>{confirmarSaida.id?"Descartar rascunho e abrir":"Descartar alterações"}</Button></>}>
       <p>As alterações desta solicitação ainda não foram formalizadas.</p></Modal>}
     <PurchaseSaveNotice save={save}/>
   </div></Modal>;
@@ -463,7 +464,7 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
 
   return (
     <Modal title={form.id ? `Pedido ${form.numero}` : "Novo pedido"} onClose={fechar} wide panelClass="purchase-form-panel" footer={<>
-      <Btn v="ghost" onClick={fechar} disabled={salvando}>Cancelar</Btn>
+      <Btn v="secondary" onClick={fechar} disabled={salvando}>Cancelar</Btn>
       <Btn onClick={enviar} disabled={salvando} loading={salvando&&"Salvando…"}><Ic n="check"/> {form.status==="rascunho"?"Salvar rascunho":"Salvar pedido"}</Btn>
     </>}>
       <fieldset disabled={salvando} style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
@@ -540,7 +541,7 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
             {contratos.flatMap(c=>(c.itens||[]).map(ci=>{const saldo=saldoItemContrato(data,c,ci.id,{excetoPedidoId:form.id});const usado=(form.itens||[]).some(x=>x.contratoId===c.id&&x.contratoItemId===ci.id);
               return <div key={`${c.id}-${ci.id}`} style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"center",marginTop:"var(--arcd-space-1)",flexWrap:"wrap"}}>
                 <span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",minWidth:0}} className="brk">{c.numero} · {nomeInsumo(ci.materialId)} · {fmt(ci.precoUnit)}/{purchaseUnitOf(ci)} · saldo {saldo.toLocaleString("pt-BR")} {purchaseUnitOf(ci)}</span>
-                <Btn size="sm" v="ghost" disabled={usado||saldo<=0} onClick={()=>setForm(f=>({...f,itens:[...(f.itens||[]).filter(x=>x.materialId||x.qtd),{id:uid(),materialId:ci.materialId,qtd:"",precoUnit:String(ci.precoUnit),qtdRecebida:0,orcItemId:"",orcNivel1Id:"",referenciaId:"",fonteRef:"",codigoRef:"",descricaoRef:"",unidadeRef:ci.unidadeRef||"",unidadeCompra:purchaseUnitOf(ci),fatorConversao:Number(ci.fatorConversao||1),precoRef:0,dataBaseRef:"",ufRef:"",contratoId:c.id,contratoItemId:ci.id}]}))}>{usado?"No pedido":"Usar"}</Btn>
+                <Btn size="sm" v="secondary" disabled={usado||saldo<=0} onClick={()=>setForm(f=>({...f,itens:[...(f.itens||[]).filter(x=>x.materialId||x.qtd),{id:uid(),materialId:ci.materialId,qtd:"",precoUnit:String(ci.precoUnit),qtdRecebida:0,orcItemId:"",orcNivel1Id:"",referenciaId:"",fonteRef:"",codigoRef:"",descricaoRef:"",unidadeRef:ci.unidadeRef||"",unidadeCompra:purchaseUnitOf(ci),fatorConversao:Number(ci.fatorConversao||1),precoRef:0,dataBaseRef:"",ufRef:"",contratoId:c.id,contratoItemId:ci.id}]}))}>{usado?"No pedido":"Usar"}</Btn>
               </div>;}))}
           </div>;})()}
 
@@ -615,7 +616,7 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
                 {!(it.remessas||[]).length ? (
                   <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)",alignItems:"end"}}>
                     <Inp label="Entrega deste item" type="date" value={it.previsao||""} onChange={v=>setItem(i,"previsao",v)}/>
-                    <Btn size="sm" v="ghost" onClick={()=>setItem(i,"remessas",[{id:uid(),data:it.previsao||form.previsao||"",qtd:String(it.qtd||"")}])}>Programar remessas</Btn>
+                    <Btn size="sm" v="secondary" onClick={()=>setItem(i,"remessas",[{id:uid(),data:it.previsao||form.previsao||"",qtd:String(it.qtd||"")}])}>Programar remessas</Btn>
                     {!it.previsao&&<p style={{gridColumn:"1/-1",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>Sem data própria, vale a previsão do pedido.</p>}
                   </div>
                 ) : (
@@ -629,7 +630,7 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
                       </div>
                     ))}
                     {(()=>{const soma=(it.remessas||[]).reduce((t,r)=>t+Number(r.qtd||0),0),total=Number(it.qtd||0);return <p style={{fontSize:"var(--arcd-type-caption)",marginTop:"var(--arcd-space-1)",color:soma>total+1e-6?"var(--arcd-danger-text)":"var(--arcd-text-secondary)"}}>{soma.toLocaleString("pt-BR")} de {total.toLocaleString("pt-BR")} {purchaseUnitOf(it)} programados{soma>total+1e-6?" · passa da quantidade do item":soma<total-1e-6?" · o restante segue a data do item ou do pedido":""}</p>;})()}
-                    <Btn size="sm" v="ghost" onClick={()=>setItem(i,"remessas",[...(it.remessas||[]),{id:uid(),data:"",qtd:""}])}><Ic n="plus"/> Remessa</Btn>
+                    <Btn size="sm" v="secondary" onClick={()=>setItem(i,"remessas",[...(it.remessas||[]),{id:uid(),data:"",qtd:""}])}><Ic n="plus"/> Remessa</Btn>
                   </div>
                 )}
               </div>
@@ -658,7 +659,7 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
           </div>
         ))}
 
-        <Btn v="ghost" onClick={addItem} full><Ic n="plus"/> Adicionar item</Btn>
+        <Btn v="secondary" onClick={addItem} full><Ic n="plus"/> Adicionar item</Btn>
 
         <div style={{background:"var(--arcd-surface-muted)",border:"1.5px solid var(--arcd-action-primary)",borderRadius:"var(--arcd-radius-control)",
                      padding:"var(--arcd-space-2) var(--arcd-space-3)",display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:"var(--arcd-space-2)"}}>
@@ -676,7 +677,7 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
           </div>;})()}
       </fieldset>
       <PurchaseSaveNotice save={save}/>
-      {confirmarSaida&&<Modal title="Descartar alterações do pedido?" onClose={()=>setConfirmarSaida(false)} footer={<><Button variant="secondary" onClick={()=>setConfirmarSaida(false)}>Continuar editando</Button><Button variant="danger" onClick={()=>setForm(null)}>Descartar alterações</Button></>}><p>As alterações ainda não foram salvas.</p></Modal>}
+      {confirmarSaida&&<Modal title="Descartar alterações do pedido?" onClose={()=>setConfirmarSaida(false)} footer={<><Button variant="secondary" onClick={()=>setConfirmarSaida(false)}>Continuar editando</Button><Button variant="destructive" onClick={()=>setForm(null)}>Descartar alterações</Button></>}><p>As alterações ainda não foram salvas.</p></Modal>}
     </Modal>
   );
 }
@@ -722,7 +723,7 @@ function BuscaItensCotacao({busca,total}){
     <Input label="Buscar nos itens desta cotação" type="search" name="purchase-quote-item-search" autoComplete="off" value={termo}
       onChange={event=>setTermo(event.target.value)} placeholder="Material ou código…"
       aria-describedby="purchase-quote-item-search-hint"/>
-    {visiveis&&<Button variant="ghost" onClick={()=>setTermo("")}>Limpar busca</Button>}
+    {visiveis&&<Button variant="quiet" onClick={()=>setTermo("")}>Limpar busca</Button>}
     <p id="purchase-quote-item-search-hint">Filtra só o que aparece na tela. Itens e preços fora da busca continuam na cotação.</p>
     <p className="sr-only" role="status">{visiveis?`${visiveis.length} de ${contar(total,"item","itens")}`:""}</p>
   </div>;
@@ -778,7 +779,7 @@ function ModalCotacao({ form, setForm, onSave, fornecedores, materiais, linhasOr
 
   return (
     <DialogSurface open legacy size="media" title={form.id?"Mapa de cotação":"Nova cotação"} onOpenChange={()=>fechar?.()} className="purchase-form-panel" footer={<>
-      <Btn v="ghost" onClick={fechar} disabled={salvando}>Cancelar</Btn>
+      <Btn v="secondary" onClick={fechar} disabled={salvando}>Cancelar</Btn>
       <Btn onClick={enviar} disabled={salvando} loading={salvando&&"Salvando..."}><Ic n="check"/> Salvar cotação</Btn>
     </>}>
       <fieldset disabled={salvando} className="purchase-quote-form">
@@ -799,7 +800,7 @@ function ModalCotacao({ form, setForm, onSave, fornecedores, materiais, linhasOr
                   options={[{value:"",label:"Selecione..."},...materiais.map(m=>({value:m.id,label:`${m.descricao} (${m.unidade})`}))]}/>
                 <Input label={`Quantidade (${purchaseUnitOf(item)})`} type="number" min="0" inputMode="decimal" value={item.qtd} disabled={travado}
                   onChange={event=>setItem(item.id,{qtd:event.target.value})} placeholder="0"/>
-                {itens.length>1&&!travado&&<Button variant="ghost" aria-label={`Remover item ${r+1} da cotação`} onClick={()=>delItem(item.id)}>Remover item</Button>}
+                {itens.length>1&&!travado&&<Button variant="quiet" aria-label={`Remover item ${r+1} da cotação`} onClick={()=>delItem(item.id)}>Remover item</Button>}
                 <div className="purchase-quote-item__notes">
                   <StageSplitNote item={item} origem={solicitacao?.itens?.find(i=>i.id===item.solicitacaoItemId)} linhasOrc={linhasOrc}/>
                   {purchaseUnitOf(item)!==String(item.unidadeRef||"").toUpperCase()&&<p>1 {purchaseUnitOf(item)} = {Number(item.fatorConversao||0).toLocaleString("pt-BR")} {item.unidadeRef}</p>}
@@ -817,7 +818,7 @@ function ModalCotacao({ form, setForm, onSave, fornecedores, materiais, linhasOr
         <ResumoDaCotacao quote={form} nomeFornecedor={nomeFornecedor}/>
       </fieldset>
       <PurchaseSaveNotice save={save}/>
-      {confirmarSaida&&<Modal title="Descartar alterações da cotação?" onClose={()=>setConfirmarSaida(false)} footer={<><Button variant="secondary" onClick={()=>setConfirmarSaida(false)}>Continuar editando</Button><Button variant="danger" onClick={()=>setForm(null)}>Descartar alterações</Button></>}><p>As alterações do mapa ainda não foram salvas.</p></Modal>}
+      {confirmarSaida&&<Modal title="Descartar alterações da cotação?" onClose={()=>setConfirmarSaida(false)} footer={<><Button variant="secondary" onClick={()=>setConfirmarSaida(false)}>Continuar editando</Button><Button variant="destructive" onClick={()=>setForm(null)}>Descartar alterações</Button></>}><p>As alterações do mapa ainda não foram salvas.</p></Modal>}
     </DialogSurface>
   );
 }
@@ -829,7 +830,7 @@ function ModalConsultaCotacao({cotacao,codigo,selecao,onSelecao,podeDecidir,onDe
   const busca=useBuscaItensCotacao(itens,materiais);
   const escolhidos=Object.keys(selecao).length;
   return <DialogSurface open legacy size="media" title={`Mapa da cotação ${codigo}`} onOpenChange={()=>onClose?.()} className="purchase-form-panel" footer={<>
-    <Button variant="ghost" onClick={onClose}>Fechar</Button>
+    <Button variant="quiet" onClick={onClose}>Fechar</Button>
     {onEditar&&<Button variant="secondary" onClick={onEditar}>Editar mapa</Button>}
     {podeDecidir&&<Button disabled={!escolhidos} onClick={onDecidir}>{escolhidos?`Revisar decisão de ${contar(escolhidos,"item","itens")}`:"Revisar decisão"}</Button>}
   </>}>
@@ -841,7 +842,7 @@ function ModalConsultaCotacao({cotacao,codigo,selecao,onSelecao,podeDecidir,onDe
         <p>{escolhidos?"Nada é gravado até você gerar os pedidos na próxima etapa.":"Escolha o fornecedor de cada item para revisar a decisão. Itens sem escolha ficam pendentes."}</p>
         <span className="purchase-clear-actions">
           <Button variant="secondary" size="sm" onClick={()=>onSelecao(sugestaoDeEscolhas(cotacao))}>Usar a sugestão</Button>
-          {escolhidos>0&&<Button variant="ghost" size="sm" onClick={()=>onSelecao({})}>Limpar escolhas</Button>}
+          {escolhidos>0&&<Button variant="quiet" size="sm" onClick={()=>onSelecao({})}>Limpar escolhas</Button>}
         </span>
       </div>}
       <QuoteMatrix value={cotacao} readOnly fornecedores={fornecedoresDoMapa(cotacao,fornecedores)} materiais={materiais}
@@ -2092,8 +2093,9 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
     }catch{showToast?.("Não foi possível gerar a planilha. Tente novamente.","error");}
     finally{setExportando("");}
   };
-  const botaoExportar=(assunto,planilhas,rotulo,temLinhas)=> <Button variant="secondary" size="sm" className="purchase-export"
-    disabled={!!exportando||!(temLinhas??planilhas.some(p=>p.linhas.length))} onClick={()=>exportarExcel(assunto,planilhas)}
+  // Lista vazia não tem o que exportar: o botão some em vez de ficar cinza (desabilitado parecia ativo no Noite).
+  const botaoExportar=(assunto,planilhas,rotulo,temLinhas)=>exportando!==assunto&&!(temLinhas??planilhas.some(p=>p.linhas.length))?null:<Button variant="secondary" size="sm" className="purchase-export"
+    disabled={!!exportando} onClick={()=>exportarExcel(assunto,planilhas)}
     aria-label={rotulo}>{exportando===assunto?"Gerando planilha…":"Exportar para Excel"}</Button>;
   const abrirRegistroFluxo=(row,{onCancel,openOverlay=action=>action()}={})=>{
     if(!canActOnPurchaseQueue(currentUser,row)){showToast("Seu perfil permite consultar este registro, mas não executar esta ação.","error");return;}
@@ -2204,7 +2206,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
   const escopoComandos=<div className="purchase-context-bar">
           <div className="compras-project-picker">{obraIdFixo
             ? <Inp label="Obra" value={obras.find(o=>o.id===obraIdFixo)?.name||"Obra atual"} onChange={()=>{}} disabled/>
-            : <Select label="Obra" description="Segue a Obra em foco" value={todasObras?"all":obraAtual} onChange={event=>{const v=event.target.value;
+            : <Select label="Obra" description={OBRA_EM_FOCO_DESCRICAO} value={todasObras?"all":obraAtual} onChange={event=>{const v=event.target.value;
                 setRegistroFoco("");setRetornosCompra([]);
                 if(v==="all"){setEscopoMapa("empresa");return;}
                 setEscopoMapa("obra");setObraSel(v);
@@ -2319,7 +2321,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
           <span className="purchase-request-item-code">{[item.fonteRef,item.codigoRef].filter(Boolean).join(" ")||"Sem código"}</span>
           <span>{item.descricaoRef||"Material sem descrição"}</span>
           <b>{Number(item.quantidade||0).toLocaleString("pt-BR")} {purchaseUnitOf(item)}{purchaseUnitOf(item)!==String(item.unidadeRef||"").toUpperCase()?<small>{referenceQuantityOf(item).toLocaleString("pt-BR",{maximumFractionDigits:4})} {item.unidadeRef}</small>:null}</b>
-          {cotavel?<Button variant="ghost" size="sm" aria-label={`Cotar item · ${item.descricaoRef||item.codigoRef||"material"}`} onClick={()=>abrirCotacaoDaSolicitacao(sol,item)}>Cotar item</Button>:<span/>}
+          {cotavel?<Button variant="quiet" size="sm" aria-label={`Cotar item · ${item.descricaoRef||item.codigoRef||"material"}`} onClick={()=>abrirCotacaoDaSolicitacao(sol,item)}>Cotar item</Button>:<span/>}
         </li>)}</ul>
       </section>
       {sol.observacao&&<p>{sol.observacao}</p>}
@@ -2450,13 +2452,14 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
       <div id="compras-area-atual" className="purchase-area-heading" tabIndex={-1}
         data-compact={["fila","aprovacoes","recebimentos","cotacoes"].includes(aba)||undefined}>
         <h3>{PURCHASE_AREA_LABELS[aba]||comprasAbas.find(([id])=>id===aba)?.[1]}</h3>
-        {aba!=="fila"&&aba!=="cotacoes"&&<Button variant="ghost" size="sm" onClick={()=>irParaArea("fila")}>Voltar à fila</Button>}
+        {aba!=="fila"&&aba!=="cotacoes"&&<Button variant="quiet" size="sm" onClick={()=>irParaArea("fila")}>Voltar à fila</Button>}
       </div>
       {["fila","aprovacoes","recebimentos"].includes(aba)&&<PurchaseWorkspace model={fluxoCompras} area={aba} scope={escopoFluxo} scopeKey={`${aba}:${obraIdsMapa.join("|")}`}
         scopeControl={escopoComandos} commandActions={acoesComandos} canAct={row=>canActOnPurchaseQueue(currentUser,row)} filters={filtrosFluxo} onFiltersChange={setFiltrosFluxo} onOpen={abrirRegistroFluxo}
         layout={filaLayout} onLayoutChange={setFilaLayout} onMove={podeProcessar?(key,stage)=>moverCardKanban(key,({solicitacoes:'demanda',cotacoes:'cotacao',aprovacoes:'aprovacoes',pedidos:'pedido',recebimentos:'entrega'})[stage]):undefined}
         supplierName={nomeForn} supplierChargeLink={linkCobrancaDoGrupo}
         exportButton={linhas=>botaoExportar(aba,[planilhaFila(linhas)],`Exportar para Excel os ${contar(linhas.length,"registro","registros")} da lista`)}
+        emptyAction={<Button variant="secondary" onClick={abrirNovaSolicitacao}>Começar uma solicitação</Button>}
         afterMetrics={porObra&&porObra.linhas.length>1?<PurchasesByWork model={porObra} onOpenWork={id=>abrirObra(id,"fila")}/>:null}/>}
 
       {aba==="mapa"&&<div className="compras-management-map" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
@@ -2529,7 +2532,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
                 <div style={{minWidth:0}}><b className="brk" style={{display:"block",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>{nomeForn(p.fornecedorId)}</b><span className="brk" style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{obraPorId.get(p.obraId)?.name||"Obra não informada"} · {(p.itens||[]).length} item(ns)</span></div>
                 {isDesktop&&<div><Badge tone={meta.tone} color={meta.c}>{meta.l}</Badge><span style={{display:"block",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{statusPagamentoPedido(p)==="pago"?"Pagamento concluído":`${fmt(saldoPagamentoPedido(p))} a pagar`}</span></div>}
                 <b style={{fontSize:"var(--arcd-type-label)",textAlign:"right",whiteSpace:"nowrap"}}>{fmt(totalPedido(p))}</b>
-                <Btn size="sm" v="ghost" onClick={()=>irParaPedidos(p.numero||"")} ariaLabel={`Abrir o pedido ${p.numero||""} na aba Pedidos`}>Abrir</Btn>
+                <Btn size="sm" v="secondary" onClick={()=>irParaPedidos(p.numero||"")} ariaLabel={`Abrir o pedido ${p.numero||""} na aba Pedidos`}>Abrir</Btn>
               </div>;
             })}
           </div>}
@@ -2566,7 +2569,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
         {navigate&&["admin","financeiro"].includes(currentUser?.role)&&!currentUser?.obraId&&podeAcessarAba(currentUser,"dre_emp")&&
           <div className="grid gap-2">
             <p>Despesas administrativas da empresa são classificadas por categoria e centro de custo no DRE da empresa.</p>
-            <StandardButton variant="outline" onClick={()=>navigate("dre_emp",{},{action:"review-company-purchase-expenses"})}>Conferir despesas administrativas</StandardButton>
+            <StandardButton variant="secondary" onClick={()=>navigate("dre_emp",{},{action:"review-company-purchase-expenses"})}>Conferir despesas administrativas</StandardButton>
           </div>}
         <section className="compras-finance-summary" style={{display:"grid",gridTemplateColumns:isDesktop?"minmax(180px,.8fr) repeat(3,minmax(120px,1fr))":"1fr 1fr",background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",overflow:"hidden"}}>
           <div style={{gridColumn:isDesktop?"auto":"1/-1",padding:"var(--arcd-space-3) var(--arcd-space-3)",background:resumoFinanceiro.aPagar?"color-mix(in srgb, var(--arcd-danger-text) 3%, transparent)":"var(--arcd-surface-muted)",borderRight:isDesktop?"var(--arcd-border-width) solid var(--arcd-border-default)":"none",borderBottom:!isDesktop?"var(--arcd-border-width) solid var(--arcd-border-default)":"none"}}><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)",textTransform:"uppercase"}}>Total a pagar</p><p style={{fontSize:"var(--arcd-type-section-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:resumoFinanceiro.aPagar?"var(--arcd-danger-text)":"var(--arcd-text-primary)",marginTop:"var(--arcd-space-half)",fontVariantNumeric:"tabular-nums"}}>{fmt(resumoFinanceiro.aPagar)}</p></div>
@@ -2575,11 +2578,11 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
         <div className="compras-funding" style={{display:"grid",gridTemplateColumns:cols(1,3,3),gap:"var(--arcd-space-1)"}}>{[["Conta da empresa",resumoFinanceiro.empresa,C.blue],["Caixa da obra",resumoFinanceiro.caixaObra,C.yellowD],["Cliente direto",resumoFinanceiro.cliente,C.purple]].map(([l,v,c])=><div key={l} style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-2)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",background:"var(--arcd-surface-muted)"}}><span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{l}</span><b style={{fontSize:"var(--arcd-type-label)",color:c}}>{fmt(v)}</b></div>)}</div>
         {obraTemCaixa&&<div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"center",flexWrap:"wrap",padding:"var(--arcd-space-2) var(--arcd-space-3)",border:`var(--arcd-border-width) solid ${caixaPagamento.baixo?"var(--arcd-warning-text)":"var(--arcd-success-text)"}`,borderLeft:`var(--arcd-border-width) solid ${caixaPagamento.baixo?"var(--arcd-warning-text)":"var(--arcd-success-text)"}`,borderRadius:"var(--arcd-box-radius)",background:caixaPagamento.baixo?"color-mix(in srgb, var(--arcd-warning-text) 4%, transparent)":"color-mix(in srgb, var(--arcd-success-text) 3%, transparent)"}}><div><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:caixaPagamento.baixo?"var(--arcd-warning-text)":"var(--arcd-success-text)",textTransform:"uppercase"}}>{caixaPagamento.baixo?"Alerta · caixa da obra baixo":"Caixa da obra disponível"}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Aportes {fmt(caixaPagamento.aportes)} · despesas {fmt(caixaPagamento.despesas)} · reserva recomendada {fmt(caixaPagamento.limiteBaixo)}</p></div><b style={{fontSize:"var(--arcd-type-card-title)",color:caixaPagamento.saldo>=0?"var(--arcd-success-text)":"var(--arcd-danger-text)"}}>{fmt(caixaPagamento.saldo)}</b></div>}
         <TabRow tabs={[["pendentes","Pendentes"],["liberados","Liberados"],["nao_conciliados","Sem conciliação"],["todos","Todos"]]} active={filtroFinanceiro} onChange={setFiltroFinanceiro}/>
-        {pedidosFinanceiros.length===0?<div className="compras-empty" style={{padding:"var(--arcd-space-6)",textAlign:"center",border:"var(--arcd-border-width) dashed var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)"}}><Ic n="check" s={22} color={C.green}/><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-2)"}}>Nenhuma pendência neste filtro</p></div>:pedidosFinanceiros.map(p=>{const st=statusPagamentoPedido(p),saldo=saldoPagamentoPedido(p),recebido=statusPedido(p)==="recebido",cor=st==="pago"?C.green:st==="parcial"?C.orange:C.red;return <div className="compras-payment-card" data-status={st} key={p.id} style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid ${cor}55`,borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3) var(--arcd-space-3)"}}>
+        {pedidosFinanceiros.length===0?<EmptyState headingLevel={3} title="Nenhum pedido nesta situação" description={`Recorte: ${escopoFluxo}. Escolha outra situação acima para ver os demais pedidos.`}/>:pedidosFinanceiros.map(p=>{const st=statusPagamentoPedido(p),saldo=saldoPagamentoPedido(p),recebido=statusPedido(p)==="recebido",cor=st==="pago"?C.green:st==="parcial"?C.orange:C.red;return <div className="compras-payment-card" data-status={st} key={p.id} style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid ${cor}55`,borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3) var(--arcd-space-3)"}}>
           <div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"flex-start",flexWrap:"wrap"}}><div style={{minWidth:0}}><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{p.numero} · {nomeForn(p.fornecedorId)}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{(p.itens||[]).map(i=>`${nomeMat(i.materialId)} (${Number(i.qtd||0).toLocaleString("pt-BR")} ${purchaseUnitOf(i)})`).join(" · ")}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>Pedido {fmtDate(p.data)}{p.previsao?` · entrega prevista ${fmtDate(p.previsao)}`:""}</p></div><div style={{textAlign:"right"}}><Badge color={cor}>{st==="pago"?"QUITADO / LIBERADO":st==="parcial"?"PAGAMENTO PARCIAL":"AGUARDANDO PAGAMENTO"}</Badge><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-1)"}}>{fmt(totalPedido(p))}</p>{saldo>0&&<p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-danger-text)"}}>saldo {fmt(saldo)}</p>}</div></div>
           {(p.pagamentos||[]).length>0&&<div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap",marginTop:"var(--arcd-space-2)"}}>{p.pagamentos.map(pg=><div key={pg.id} style={{display:"inline-flex",alignItems:"center",gap:"var(--arcd-space-1)",fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:pg.conciliado?"var(--arcd-success-text)":"var(--arcd-warning-text)",background:pg.conciliado?"color-mix(in srgb, var(--arcd-success-text) 5%, transparent)":"color-mix(in srgb, var(--arcd-warning-text) 5%, transparent)",border:`var(--arcd-border-width) solid ${pg.conciliado?"var(--arcd-success-text)":"var(--arcd-warning-text)"}`,borderRadius:"var(--arcd-radius-pill)",padding:"var(--arcd-space-half) var(--arcd-space-1) var(--arcd-space-half) var(--arcd-space-2)"}}><span>{fmt(pg.valor)} · {origemPagamentoLabel(pg.origem)} · {pg.conciliado?"conciliado":"a conciliar"}</span>{(pg.comprovantes||[]).map(a=><a key={a.id} href={a.url} target="_blank" rel="noreferrer" style={{color:"var(--arcd-action-primary)",textDecoration:"underline",fontWeight:"var(--arcd-font-weight-semibold)"}} title={a.legenda||a.nome}>comprovante ↗</a>)}{canManagePurchases(currentUser?.role)&&<StandardButton variant="secondary" size="icon" type="button" onClick={()=>excluirPagamento(p,pg)} title="Excluir pagamento" aria-label={`Excluir pagamento de ${fmt(pg.valor)}`}><Ic n="trash"/></StandardButton>}</div>)}</div>}
           {recebido&&st!=="pago"&&<p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-danger-text)",marginTop:"var(--arcd-space-2)"}}>Registro legado: material recebido sem quitação vinculada. Regularize o financeiro para encerrar a inconsistência.</p>}
-          <div style={{display:"flex",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)",flexWrap:"wrap"}}>{saldo>0&&canManagePurchases(currentUser?.role)&&<Btn size="sm" onClick={()=>abrirPagamento(p)}>Registrar pagamento</Btn>}{st==="pago"&&!recebido&&<Btn size="sm" v="success" onClick={()=>setRecModal(p)}><Ic n="check"/> Receber na obra</Btn>}<Btn size="sm" v="ghost" onClick={()=>irParaPedidos(p.numero)}>Abrir pedido</Btn>{podeExcluirCompra&&<Btn size="sm" v="danger" onClick={()=>abrirExclusaoCompra(p)}><Ic n="trash"/> Excluir compra</Btn>}</div>
+          <div style={{display:"flex",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)",flexWrap:"wrap"}}>{saldo>0&&canManagePurchases(currentUser?.role)&&<Btn size="sm" onClick={()=>abrirPagamento(p)}>Registrar pagamento</Btn>}{st==="pago"&&!recebido&&<Btn size="sm" v="primary" onClick={()=>setRecModal(p)}><Ic n="check"/> Receber na obra</Btn>}<Btn size="sm" v="secondary" onClick={()=>irParaPedidos(p.numero)}>Abrir pedido</Btn>{podeExcluirCompra&&<Btn size="sm" v="destructive" onClick={()=>abrirExclusaoCompra(p)}><Ic n="trash"/> Excluir compra</Btn>}</div>
         </div>})}
       </>}
 
@@ -2624,7 +2627,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
           <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}><b style={{color:"var(--arcd-text-primary)"}}>{contar(comprasHistoricoFiltradas.length,"compra","compras")}</b> · total <b style={{color:"var(--arcd-text-primary)"}}>{fmt(comprasHistoricoFiltradas.reduce((s,p)=>s+totalPedido(p),0))}</b> · empresa <b style={{color:"var(--arcd-action-primary)"}}>{fmt(comprasHistoricoFiltradas.reduce((s,p)=>s+(p.pagamentos||[]).filter(pg=>pg.origem==="empresa").reduce((a,pg)=>a+Number(pg.valor||0),0),0))}</b> · caixa das obras <b style={{color:"var(--arcd-action-primary)"}}>{fmt(comprasHistoricoFiltradas.reduce((s,p)=>s+(p.pagamentos||[]).filter(pg=>pg.origem==="caixa_obra").reduce((a,pg)=>a+Number(pg.valor||0),0),0))}</b> · cliente direto <b style={{color:"var(--arcd-action-primary)"}}>{fmt(comprasHistoricoFiltradas.reduce((s,p)=>s+(p.pagamentos||[]).filter(pg=>pg.origem==="cliente_direto").reduce((a,pg)=>a+Number(pg.valor||0),0),0))}</b></p>
           {!obraIdFixo&&<div className="mrc-submenu" role="group" aria-label="Abrangência do histórico">{[["obra","Obra atual"],["todas","Todas visíveis"]].map(([v,l])=><StandardButton variant="secondary" key={v} aria-pressed={escopoHistorico===v} onClick={()=>setEscopoHistorico(v)} style={{}}>{l}</StandardButton>)}</div>}
         </div>
-        {!comprasHistoricoFiltradas.length?<div style={{padding:"var(--arcd-space-6)",textAlign:"center",background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) dashed var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)"}}><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Nenhuma compra encontrada</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Altere os filtros ou amplie o período.</p></div>:
+        {!comprasHistoricoFiltradas.length?<EmptyState headingLevel={3} title="Nenhuma compra encontrada" description="Altere os filtros ou amplie o período."/>:
           <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
             {comprasHistoricoFiltradas.map(p=>{
               const st=statusPedido(p),meta=STATUS_PEDIDO[st]||{l:st,c:C.muted};
@@ -2670,8 +2673,8 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
                   <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{ultimoAjuste?`Último ajuste: ${ultimoAjuste.usuario||"Operador"} · ${new Date(ultimoAjuste.criadoEm).toLocaleString("pt-BR")} · ${ultimoAjuste.motivo}`:"Sem ajustes registrados"}</p>
                   <div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap"}}>
                     <Button variant="secondary" onClick={()=>setFichaCompra({pedidoId:p.id})}>Ficha completa · notas e anexos</Button>
-                    {st!=="cancelado"&&<Btn size="sm" v="ghost" onClick={()=>setPedModal({...p,motivoAjuste:"",itens:p.itens.map(i=>({...i,qtd:String(i.qtd),precoUnit:String(i.precoUnit)}))})}><Ic n="edit"/> Ajustar compra</Btn>}
-                    {podeExcluirCompra&&<Btn size="sm" v="danger" onClick={()=>abrirExclusaoCompra(p)}><Ic n="trash"/> Excluir</Btn>}
+                    {st!=="cancelado"&&<Btn size="sm" v="secondary" onClick={()=>setPedModal({...p,motivoAjuste:"",itens:p.itens.map(i=>({...i,qtd:String(i.qtd),precoUnit:String(i.precoUnit)}))})}><Ic n="edit"/> Ajustar compra</Btn>}
+                    {podeExcluirCompra&&<Btn size="sm" v="destructive" onClick={()=>abrirExclusaoCompra(p)}><Ic n="trash"/> Excluir</Btn>}
                   </div>
                 </div>
               </article>;
@@ -2682,11 +2685,11 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
       {/*  PEDIDOS  */}
       {aba === "pedidos" && (<>
         {atrasados.length>0&&(
-          <div className="purchase-delivery-attention" role="status"><div><strong>{quantityLabel(atrasados.length,'pedido')} com entrega atrasada</strong><p>{atrasados.slice(0,3).map(x=>[x.pedido.numero,nomeForn(x.pedido.fornecedorId),quantityLabel(x.diasAtraso,'dia')].join(" · ")).join(" · ")}</p></div><Button variant="outline" size="sm" aria-pressed={filtroPedidos.atrasados} onClick={()=>patchFiltroPedidos({atrasados:!filtroPedidos.atrasados})}>{filtroPedidos.atrasados?"Mostrar todos os pedidos":"Ver só os atrasados"}</Button></div>
+          <div className="purchase-delivery-attention" role="status"><div><strong>{quantityLabel(atrasados.length,'pedido')} com entrega atrasada</strong><p>{atrasados.slice(0,3).map(x=>[x.pedido.numero,nomeForn(x.pedido.fornecedorId),quantityLabel(x.diasAtraso,'dia')].join(" · ")).join(" · ")}</p></div><Button variant="secondary" size="sm" aria-pressed={filtroPedidos.atrasados} onClick={()=>patchFiltroPedidos({atrasados:!filtroPedidos.atrasados})}>{filtroPedidos.atrasados?"Mostrar todos os pedidos":"Ver só os atrasados"}</Button></div>
         )}
         {Array.isArray(filtroPedidos.ids)&&<p className="purchase-order-origin" role="note">
           Mostrando os pedidos de <strong>{filtroPedidos.origem||"um recorte selecionado"}</strong>
-          <Button variant="ghost" size="sm" onClick={()=>patchFiltroPedidos({ids:null,origem:""})}>Ver todos os pedidos</Button></p>}
+          <Button variant="quiet" size="sm" onClick={()=>patchFiltroPedidos({ids:null,origem:""})}>Ver todos os pedidos</Button></p>}
 
         <PurchaseDocumentList id="pedidos" label="Pedidos de compra" noun={["pedido","pedidos"]}
           documents={pedidosVisiveis.map(documentoPedido)} allDocuments={pedidosDaObra.map(documentoPedido)} total={pedidosDaObra.length}
@@ -2703,7 +2706,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
             {obrasDosPedidos.length>1&&<Select label="Obra" value={filtroPedidos.obraId} onChange={e=>patchFiltroPedidos({obraId:e.target.value})}
               options={[{value:"",label:"Todas as obras"},...obrasDosPedidos]}/>}
             <label className="purchase-order-filters__toggle"><ChoiceControl type="checkbox" checked={filtroPedidos.atrasados} onChange={e=>patchFiltroPedidos({atrasados:e.target.checked})}/> Só entregas atrasadas ({qtdAtrasadosNaLista})</label>
-            {filtrosPedidosAtivos(filtroPedidos)&&<Button variant="ghost" onClick={()=>setFiltroPedidos(FILTROS_PEDIDOS_VAZIOS)}>Limpar filtros</Button>}
+            {filtrosPedidosAtivos(filtroPedidos)&&<Button variant="quiet" onClick={()=>setFiltroPedidos(FILTROS_PEDIDOS_VAZIOS)}>Limpar filtros</Button>}
           </WorkspaceFilters></div>
           )}
           countActions={<>{botaoExportar("pedidos",()=>planilhasAuditoriaPedidos(data,pedidosVisiveis,{asOf:today(),
@@ -2892,7 +2895,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
           <WorkspaceFilters activeCount={[inicioCotacao,fimCotacao].filter(Boolean).length}>
             <Inp label="Data inicial" type="date" value={inicioCotacao} onChange={setInicioCotacao}/>
             <Inp label="Data final" type="date" value={fimCotacao} onChange={setFimCotacao}/>
-            <Btn size="sm" v="ghost" onClick={()=>{setBuscaCotacao("");setInicioCotacao("");setFimCotacao("");setStatusCotacao("todas");}}>Limpar filtros</Btn>
+            <Btn size="sm" v="secondary" onClick={()=>{setBuscaCotacao("");setInicioCotacao("");setFimCotacao("");setStatusCotacao("todas");}}>Limpar filtros</Btn>
           </WorkspaceFilters>
         </div>
 
@@ -2901,12 +2904,12 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
           {value:'aberta',label:`Em decisão (${cotacoes.filter(c=>c.status==='aberta').length})`},
           {value:'decidida',label:`Decisão concluída (${cotacoes.filter(c=>c.status==='decidida').length})`},
         ]}/><p role="status">{quantityLabel(cotacoesFiltradas.length,'cotação','cotações')}{buscaCotacao.trim()?` de ${cotacoes.length}`:""} neste recorte. Itens sem decisão continuam na cotação.</p>
-        {buscaCotacao.trim()&&<Button variant="ghost" size="sm" onClick={()=>setBuscaCotacao("")}>Limpar busca</Button>}</div>
+        {buscaCotacao.trim()&&<Button variant="quiet" size="sm" onClick={()=>setBuscaCotacao("")}>Limpar busca</Button>}</div>
         {registroFoco===cotacaoExpandida&&cotacoes.some(c=>c.id===registroFoco)&&!cotacoesFiltradas.some(c=>c.id===registroFoco)&&<div className="purchase-flow-return" role="status"><p>A cotação de origem está fora dos filtros atuais. O recorte foi preservado.</p><Button variant="secondary" onClick={()=>{const id=registroFoco;setBuscaCotacao('');setStatusCotacao('todas');setInicioCotacao('');setFimCotacao('');setRegistroFoco('');requestAnimationFrame(()=>setRegistroFoco(id));}}>Mostrar cotação de origem</Button></div>}
 
         <SupplierResponseQueue quotes={cotacoesFiltradas} data={data} onOpen={id=>{setCotacaoExpandida(id);requestAnimationFrame(()=>{const row=document.getElementById(`purchase-record-${id}`);row?.scrollIntoView({block:"start"});row?.focus({preventScroll:true});});}}/>
         {!cotacoesFiltradas.length
-          ? <div style={{padding:"var(--arcd-space-8)",textAlign:"center",border:"var(--arcd-border-width) dashed var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",background:"var(--arcd-surface-card)"}}><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Nenhuma cotação encontrada</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{buscaCotacao.trim()?`Nada corresponde a “${buscaCotacao.trim()}”. Procure pelo código (com ou sem hífen), pelo título da solicitação, por um material ou fornecedor.`:"Ajuste os filtros ou adicione uma nova cotação."}</p>{buscaCotacao.trim()&&<Button variant="secondary" onClick={()=>setBuscaCotacao("")}>Limpar busca</Button>}</div>
+          ? <EmptyState headingLevel={3} title="Nenhuma cotação encontrada" description={buscaCotacao.trim()?`Nada corresponde a “${buscaCotacao.trim()}”. Procure pelo código (com ou sem hífen), pelo título da solicitação, por um material ou fornecedor.`:"Ajuste os filtros ou adicione uma nova cotação."} action={buscaCotacao.trim()&&<Button variant="secondary" onClick={()=>setBuscaCotacao("")}>Limpar busca</Button>}/>
           : <div className="purchase-quotes-list" style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",overflow:"auto"}}>
             {isDesktop&&<div className="purchase-quotes-list__header" style={{display:"grid",gridTemplateColumns:"90px minmax(220px,1.5fr) 100px 115px 105px 100px 132px",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-3)",background:"var(--arcd-surface-muted)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)",fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase"}}><span>Código</span><span>Insumo</span><span>Fornecedores</span><span>Necessidade</span><span>Status</span><span>Prioridade</span><span>Ações</span></div>}
             {cotacoesFiltradas.map((c,index)=>{
@@ -2918,7 +2921,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
               return <div id={`purchase-record-${c.id}`} tabIndex={-1} data-purchase-highlight={registroFoco===c.id} key={c.id} style={{borderTop:index?"var(--arcd-border-width) solid var(--arcd-border-default)":"none"}}>
                 <div className="purchase-quote-row" style={{display:"grid",gridTemplateColumns:isDesktop?"90px minmax(220px,1.5fr) 100px 115px 105px 100px 132px":"1fr auto",gap:"var(--arcd-space-2)",width:"100%",alignItems:"center",padding:isDesktop?"var(--arcd-space-3)":"var(--arcd-space-3)",border:0,background:expandida?"color-mix(in srgb, var(--arcd-action-primary) 2%, transparent)":"transparent",textAlign:"left"}}>
                   {isDesktop&&<b style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-action-primary)"}}>{codigo}</b>}
-                  <Button variant="ghost" className="purchase-quote-open" aria-label={`${expandida?"Recolher análise":"Comparar propostas"} · ${codigo}`} aria-expanded={expandida} aria-controls={expandida?`quote-comparison-${c.id}`:undefined} onClick={()=>setCotacaoExpandida(expandida?"":c.id)}>
+                  <Button variant="quiet" className="purchase-quote-open" aria-label={`${expandida?"Recolher análise":"Comparar propostas"} · ${codigo}`} aria-expanded={expandida} aria-controls={expandida?`quote-comparison-${c.id}`:undefined} onClick={()=>setCotacaoExpandida(expandida?"":c.id)}>
                     <b className="brk">{sol?.titulo?sol.titulo:multi?`${mapa.linhas.length} ${mapa.linhas.length===1?"item":"itens"} · ${nomeMat(c.materialId)}${mapa.linhas.length>1?" e outros":""}`:nomeMat(c.materialId)}</b>
                     <span>{sol?.titulo&&multi?`${contar(mapa.linhas.length,"item","itens")} · `:""}{multi?`${mapa.linhas.length-pendentes} de ${contar(mapa.linhas.length,"decidido","decididos")}`:`${Number(c.qtd||0).toLocaleString("pt-BR")} ${unidMat(c.materialId)}`}{sol?.numero?` · ${sol.numero}`:""}{!isDesktop?` · ${codigo}`:""}</span>
                     <span>{expandida?"Recolher análise":"Comparar propostas"}</span>
@@ -2942,7 +2945,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
                     <span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{c.economia>0?`Economia registrada: ${fmt(c.economia||0)}`:"Escolha a proposta de cada item considerando preço, prazo e documentação."}</span>
                     <div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap"}}>
                       <Button variant="secondary" size="sm" aria-label={`Abrir mapa completo · ${codigo}`} onClick={()=>setCotConsulta({cotacaoId:c.id,selecao:{}})}>Abrir mapa completo</Button>
-                      {podeProcessar&&c.status==="aberta"&&<Btn size="sm" v="ghost" onClick={()=>setCotModal(formularioDaCotacao(c))}>Editar mapa</Btn>}
+                      {podeProcessar&&c.status==="aberta"&&<Btn size="sm" v="secondary" onClick={()=>setCotModal(formularioDaCotacao(c))}>Editar mapa</Btn>}
                     </div>
                   </div>
                 </div>}
@@ -3001,7 +3004,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
           <Sel label="Período" value={periodoHistorico} onChange={setPeriodoHistorico} options={[["6","Últimos 6 meses"],["12","Últimos 12 meses"],["24","Últimos 24 meses"],["todos","Todo o histórico"]].map(([v,l])=>({v,l}))}/>
           {!obraIdFixo&&<div><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",marginBottom:"var(--arcd-space-1)"}}>Abrangência</p><div className="mrc-submenu" role="group" aria-label="Abrangência do histórico">{[["obra","Obra atual"],["todas","Todas visíveis"]].map(([v,l])=><StandardButton variant="secondary" key={v} aria-pressed={escopoHistorico===v} onClick={()=>setEscopoHistorico(v)} style={{flex:1}}>{l}</StandardButton>)}</div></div>}
         </div>
-        {resumoFornecedoresHistorico.length===0?<div style={{padding:"var(--arcd-space-6)",textAlign:"center",background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) dashed var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)"}}><Ic n="box" s={22} color={C.muted}/><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-2)"}}>Nenhuma compra encontrada</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Ajuste o período, a obra ou o termo pesquisado.</p></div>:
+        {resumoFornecedoresHistorico.length===0?<EmptyState headingLevel={3} title="Nenhuma compra encontrada" description="Ajuste o período, a obra ou o termo pesquisado."/>:
         <div style={{display:"grid",gridTemplateColumns:pick("1fr","minmax(230px,.8fr) minmax(0,1.2fr)","minmax(270px,.72fr) minmax(0,1.55fr)"),gap:"var(--arcd-space-2)",alignItems:"start"}}>
           <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)",maxHeight:570,overflowY:"auto",paddingRight:"var(--arcd-space-half)"}}>
             {resumoFornecedoresHistorico.map((r,idx)=>{const ativo=r.fornecedorId===fornecedorHistoricoAtualId;return <StandardButton variant="secondary" key={r.fornecedorId} aria-pressed={ativo} onClick={()=>setFornecedorHistoricoId(r.fornecedorId)} className="w-full justify-start text-left"><div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"flex-start"}}><div style={{minWidth:0}}><p className="brk" style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{r.fornecedor?.nome||"Fornecedor não cadastrado"}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{contar(r.pedidos,"pedido","pedidos")} · {contar(r.obras.size,"obra","obras")} · {contar(r.materiais.size,"insumo","insumos")}</p></div><span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:idx<3?"var(--arcd-action-primary)":"var(--arcd-text-secondary)"}}>#{idx+1}</span></div><div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-2)",paddingTop:"var(--arcd-space-2)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)"}}><span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>Recebido</span><b style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>{fmt(r.recebido)}</b></div></StandardButton>})}
@@ -3062,13 +3065,13 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
           <pre style={{whiteSpace:"pre-wrap",fontFamily:"var(--arcd-font-sans)",fontSize:"var(--arcd-type-label)",background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)",color:"var(--arcd-text-primary)",maxHeight:260,overflow:"auto"}}>{texto}</pre>
           <div style={{display:"flex",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}>
             {forn?.telefone?<a href={linkWhatsApp(forn.telefone,texto)} target="_blank" rel="noreferrer" style={{textDecoration:"none"}} onClick={()=>registrarEnvioPedido(p,"whatsapp",forn.telefone)}><Btn size="sm">WhatsApp</Btn></a>:<Btn size="sm" disabled title="Fornecedor sem telefone">WhatsApp</Btn>}
-            {forn?.email?<a href={linkEmailPedido(forn.email,assunto,texto)} style={{textDecoration:"none"}} onClick={()=>registrarEnvioPedido(p,"email",forn.email)}><Btn size="sm" v="ghost">E-mail</Btn></a>:<Btn size="sm" v="ghost" disabled title="Fornecedor sem e-mail">E-mail</Btn>}
-            <Btn size="sm" v="ghost" onClick={async()=>{if(await imprimirPedido(p))registrarEnvioPedido(p,"impresso");}}>Imprimir / PDF</Btn>
-            {!p.aceiteFornecedor?.nome&&<Btn size="sm" v="ghost" disabled={gerandoLinkAceite||!!link} loading={gerandoLinkAceite&&"Gerando..."} onClick={()=>gerarLinkAceite(p)}>{link?"Link de aceite incluído":"Gerar link de aceite"}</Btn>}
+            {forn?.email?<a href={linkEmailPedido(forn.email,assunto,texto)} style={{textDecoration:"none"}} onClick={()=>registrarEnvioPedido(p,"email",forn.email)}><Btn size="sm" v="secondary">E-mail</Btn></a>:<Btn size="sm" v="secondary" disabled title="Fornecedor sem e-mail">E-mail</Btn>}
+            <Btn size="sm" v="secondary" onClick={async()=>{if(await imprimirPedido(p))registrarEnvioPedido(p,"impresso");}}>Imprimir / PDF</Btn>
+            {!p.aceiteFornecedor?.nome&&<Btn size="sm" v="secondary" disabled={gerandoLinkAceite||!!link} loading={gerandoLinkAceite&&"Gerando..."} onClick={()=>gerarLinkAceite(p)}>{link?"Link de aceite incluído":"Gerar link de aceite"}</Btn>}
           </div>
           {link&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>O fornecedor confirma pelo link, sem login, até {fmtDate(String(link.expiraEm).slice(0,10))}. Se o pedido for alterado, o link deixa de valer e é preciso gerar outro.</p>}
           {(p.envios||[]).length>0&&<div style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{p.envios.map(e=><p key={e.id}>{({whatsapp:"WhatsApp",email:"E-mail",impresso:"Impresso/PDF"})[e.canal]||e.canal} · {new Date(e.enviadoEm).toLocaleString("pt-BR")} · {e.enviadoPor}</p>)}</div>}
-          <Btn v="ghost" full onClick={()=>{setEnvioPedido(null);setLinkAceite(null);}}>Fechar</Btn>
+          <Btn v="secondary" full onClick={()=>{setEnvioPedido(null);setLinkAceite(null);}}>Fechar</Btn>
         </div></Modal>;})()}
       {aceitePedido&&<Modal title={`Aceite do pedido ${aceitePedido.pedido.numero}`} onClose={()=>setAceitePedido(null)}><div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
         <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Registre quem confirmou o pedido no fornecedor e o prazo de entrega que ele assumiu.</p>
@@ -3077,7 +3080,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
         <Sel label="Canal *" value={aceitePedido.canal} onChange={v=>setAceitePedido(f=>({...f,canal:v}))} options={[{v:"whatsapp",l:"WhatsApp"},{v:"email",l:"E-mail"},{v:"telefone",l:"Telefone"},{v:"presencial",l:"Presencial"},{v:"documento",l:"Documento assinado"}]}/>
         <Inp label="Entrega confirmada" type="date" value={aceitePedido.previsao} onChange={v=>setAceitePedido(f=>({...f,previsao:v}))}/>
         <Inp label="Observação" value={aceitePedido.obs} onChange={v=>setAceitePedido(f=>({...f,obs:v}))} multiline/>
-        <div style={{display:"flex",gap:"var(--arcd-space-2)"}}><Btn v="ghost" full onClick={()=>setAceitePedido(null)}>Cancelar</Btn><Btn full onClick={salvarAceitePedido}><Ic n="check"/> Registrar aceite</Btn></div>
+        <div style={{display:"flex",gap:"var(--arcd-space-2)"}}><Btn v="secondary" full onClick={()=>setAceitePedido(null)}>Cancelar</Btn><Btn full onClick={salvarAceitePedido}><Ic n="check"/> Registrar aceite</Btn></div>
       </div></Modal>}
       {cotDecisao&&(()=>{const cot=(data.cotacoes||[]).find(c=>c.id===cotDecisao.cotacaoId);if(!cot)return null;
         const pendentesCot=itensPendentesDaCotacao(cot),escolhas=cotDecisao.escolhas||{},just=cotDecisao.justificativas||{};
@@ -3086,7 +3089,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
         const outdated=versionChanged||Number(cot.version||0)!==cotDecisao.version||cot.status!=="aberta";
         const confirmDisabled=busy||cotDecisao.attempt.context.companyId!==activeCompany()||(!recovering&&(outdated||Boolean(avaliacao.erro)));
         return <Modal title="Decisão do mapa de cotação" onClose={fecharDecisaoCotacao} wide footer={<>
-          <Btn v="ghost" disabled={busy} onClick={fecharDecisaoCotacao}>{recovering?"Fechar":"Cancelar"}</Btn>
+          <Btn v="secondary" disabled={busy} onClick={fecharDecisaoCotacao}>{recovering?"Fechar":"Cancelar"}</Btn>
           <Btn onClick={()=>decidirCotacao(cot,escolhas,just)} loading={busy&&"Confirmando…"} disabled={confirmDisabled}>{recovering?"Conferir envio anterior":"Gerar pedidos"}</Btn>
         </>}><div className="quote-decision">
           {recovering?<p role="status">Aguardando confirmação dos pedidos. Use Conferir envio anterior ou Retomar trabalho salvo.</p>
@@ -3132,7 +3135,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
         </div>
         <Inp label="Motivo da exclusão *" value={excluirCompraModal.motivo} onChange={v=>setExcluirCompraModal(f=>({...f,motivo:v}))} multiline placeholder="Ex.: compra duplicada, obra incorreta ou pedido criado por engano"/>
         <Inp label={`Digite ${excluirCompraModal.pedido.numero} para confirmar *`} value={excluirCompraModal.confirmacao} onChange={v=>setExcluirCompraModal(f=>({...f,confirmacao:v}))}/>
-        <div style={{display:"flex",gap:"var(--arcd-space-2)"}}><Btn v="ghost" full disabled={cancelandoCompra} onClick={()=>setExcluirCompraModal(null)}>Manter compra</Btn><Btn v="danger" full disabled={cancelandoCompra} onClick={excluirCompraDefinitivamente}><Ic n="trash"/> {cancelandoCompra?"Cancelando...":"Excluir compra"}</Btn></div>
+        <div style={{display:"flex",gap:"var(--arcd-space-2)"}}><Btn v="secondary" full disabled={cancelandoCompra} onClick={()=>setExcluirCompraModal(null)}>Manter compra</Btn><Btn v="destructive" full disabled={cancelandoCompra} onClick={excluirCompraDefinitivamente}><Ic n="trash"/> {cancelandoCompra?"Cancelando...":"Excluir compra"}</Btn></div>
       </div></Modal>}
     </div>
   );

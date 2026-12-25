@@ -2408,7 +2408,7 @@ test("transferência entre obras: sai da origem, fica em trânsito e entra no de
   await chegada.getByRole("button",{name:/Chegou/}).click();
   await expect(estoque.locator(".stock-transit")).toHaveCount(0);
   expect(app.state().movEstoque.find(m=>m.tipo==="transferencia_entrada")).toMatchObject({obraId:"b",obraOrigemId:"a",qtd:10});
-  await expect(estoque.locator(".stock-balance-row").filter({hasText:"CIMENTO CP II"})).toContainText("10.00");
+  await expect(estoque.locator(".stock-balance-row").filter({hasText:"CIMENTO CP II"})).toContainText(/(?<![\d.,])10 /);
   expect(app.errors).toEqual([]);
 });
 

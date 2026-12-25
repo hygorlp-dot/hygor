@@ -5,7 +5,8 @@ import {RecordPanel} from '../../../features/workflow/RecordPanel.jsx';
 import {useWorkspaceState,useQueuePosition} from '../../../features/workflow/workspace-session.jsx';
 import {WorkQueueBoard} from '../../../design-system/patterns/WorkQueueBoard.jsx';
 import {RecordAction} from '../../../design-system/primitives/RecordAction.jsx';
-import { ArrowRight, CheckCircle2, ClipboardList, Search } from "lucide-react";
+import { ArrowRight, ClipboardList } from "lucide-react";
+import { EmptyState } from "../../../design-system/patterns/FeedbackState.jsx";
 import { Button } from "../../../design-system/primitives/Button";
 import { Input } from "../../../design-system/primitives/Input";
 import { Select } from "../../../design-system/primitives/Select";
@@ -26,6 +27,10 @@ export function PurchaseNavigation({ area, onNavigate, counts, financeCount, ord
     toolsLabel="Consultas e cadastros" toolsClassName="purchase-tools" tools={[["historico_compras","Histórico de compras"],["precos","Preços por material"],...otherAreas].map(([id,label]) => ({id,label}))}/>;
 }
 
+// Vazio sem filtro: diz o que falta e por onde começa (a ação fica no próprio vazio, na fila).
+const EMPTY_TITLE = {fila:"Nenhuma compra em andamento", aprovacoes:"Nenhuma aprovação aguardando", recebimentos:"Nenhuma entrega aguardando"};
+const EMPTY_TEXT = {fila:"Toda compra começa por uma solicitação de material; depois passa por cotação, aprovação, pedido e recebimento.",
+  aprovacoes:"Solicitações e cotações que exigem alçada aparecem aqui.", recebimentos:"Pedidos enviados ao fornecedor aparecem aqui até a chegada na obra."};
 const stageLabels = {solicitacoes:"Solicitação", cotacoes:"Cotação", aprovacoes:"Aprovação", pedidos:"Pedido", recebimentos:"Recebimento"};
 const money = value => new Intl.NumberFormat("pt-BR", {style:"currency", currency:"BRL"}).format(value);
 const dateLabel = value => isFinancialDate(value) ? new Date(`${value}T12:00:00`).toLocaleDateString("pt-BR") : value ? "Data inválida: confira o registro" : "Data não informada";
@@ -33,7 +38,7 @@ const dateLabel = value => isFinancialDate(value) ? new Date(`${value}T12:00:00`
 // `supplierName(id)` dá o nome do fornecedor; `supplierChargeLink(grupo)` devolve
 // o link de cobrança das entregas atrasadas do grupo (ou null, sem telefone).
 export function PurchaseWorkspace({ model, area, filters, onFiltersChange, onOpen, scope, scopeKey=scope, afterMetrics = null, scopeControl,commandActions,
-  supplierName = id => id, supplierChargeLink = () => null, exportButton = null, layout='table', onLayoutChange, onMove, canAct=()=>true }) {
+  supplierName = id => id, supplierChargeLink = () => null, exportButton = null, emptyAction = null, layout='table', onLayoutChange, onMove, canAct=()=>true }) {
   const [page, setPage] = useWorkspaceState("cmp","queuePage",0,scopeKey);
   const queueRef=useQueuePosition("cmp",scopeKey);
   const [selection,setSelection]=useWorkspaceState("cmp","quickRecord",null,scopeKey);
@@ -101,8 +106,8 @@ export function PurchaseWorkspace({ model, area, filters, onFiltersChange, onOpe
       <div className="purchase-order-count-row">
         <p className="purchase-result-count" role="status">{contar(rows.length,"registro","registros")}{filtered ? ` de ${source.length}` : ""}{moneyHint(resumoDaFila(rows).valor)} · {groups.length && layout==='table' ? `${contar(groups.length,"grupo","grupos")}, mais atrasados primeiro` : "prioridades por prazo"}</p>
         {filtered && <span className="purchase-clear-actions">
-          {filters.query && <Button variant="ghost" size="sm" onClick={clearSearch}>Limpar busca</Button>}
-          {otherFilters && <Button variant="ghost" size="sm" onClick={clear}>Limpar filtros</Button>}
+          {filters.query && <Button variant="quiet" size="sm" onClick={clearSearch}>Limpar busca</Button>}
+          {otherFilters && <Button variant="quiet" size="sm" onClick={clear}>Limpar filtros</Button>}
         </span>}
       </div>
       {rows.length ? layout==='kanban'?<>
@@ -127,10 +132,9 @@ export function PurchaseWorkspace({ model, area, filters, onFiltersChange, onOpe
             {group.linhas.map(renderRow)}
           </tbody>;
         }) : <tbody>{rows.slice(currentPage * 20, currentPage * 20 + 20).map(renderRow)}</tbody>}
-      </table></div> : <div className="purchase-empty">{filtered ? <Search size={28} aria-hidden="true"/> : <CheckCircle2 size={28} aria-hidden="true"/>}
-        <h4>{filtered ? (filters.query && !otherFilters ? `Nada encontrado para “${filters.query.trim()}”` : "Nenhum resultado para estes filtros") : "Nenhuma pendência nesta fila"}</h4>
-        <p>{filtered ? "Procure pelo código (SC-0002 ou SC0002), pelo título, por um material, fornecedor ou obra. Também é possível alterar o prazo ou limpar os filtros." : "Os registros desta obra aparecerão aqui conforme o fluxo avançar."}</p>
-        {filtered && (filters.query && !otherFilters ? <Button variant="secondary" onClick={clearSearch}>Limpar busca</Button> : <Button variant="secondary" onClick={clear}>Mostrar todos os registros</Button>)}</div>}
+      </table></div> : <EmptyState headingLevel={3} title={filtered ? (filters.query && !otherFilters ? `Nada encontrado para “${filters.query.trim()}”` : "Nenhum resultado para estes filtros") : EMPTY_TITLE[area]}
+        description={filtered ? "Procure pelo código (SC-0002 ou SC0002), pelo título, por um material, fornecedor ou obra. Também é possível alterar o prazo ou limpar os filtros." : `${EMPTY_TEXT[area]}${scope ? ` Recorte: ${scope}.` : ""}`}
+        action={filtered ? (filters.query && !otherFilters ? <Button variant="secondary" onClick={clearSearch}>Limpar busca</Button> : <Button variant="secondary" onClick={clear}>Mostrar todos os registros</Button>) : area === "fila" ? emptyAction : null}/>}
       {layout!=='kanban' && !groups.length && rows.length > 20 && <div className="purchase-pagination"><Button variant="secondary" size="sm" disabled={!currentPage} onClick={() => setPage(currentPage - 1)}>Anterior</Button><span>Página {currentPage + 1} de {Math.ceil(rows.length / 20)}</span><Button variant="secondary" size="sm" disabled={(currentPage + 1) * 20 >= rows.length} onClick={() => setPage(currentPage + 1)}>Próxima</Button></div>}
     </div>
     {selection&&<RecordPanel key={`${scopeKey}:${selection}`} recordKey={selection} positionKey={`cmp:${scopeKey}:${selection}`} title={selected?`Compra · ${selected.code}`:'Compra indisponível'} pageId="cmp" onClose={()=>setSelection(null)}>
