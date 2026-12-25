@@ -17,3 +17,11 @@ describe("validação do cadastro da obra",()=>{
   });
   it("transforma pendência em ação contextual",()=>expect(projectAlertAction("Engenheiro não definido")).toEqual({label:"Definir engenheiro",field:"engineerId"}));
 });
+
+import {projectDaysToDeadline,projectRegistrationAlerts} from './project-validation.js';
+it('pendências de cadastro vêm de uma função só, usada pela carteira e pelo detalhe',()=>{
+  expect(projectRegistrationAlerts({status:'active'})).toEqual(['Sem engenheiro responsável','Cliente não vinculado','Endereço incompleto']);
+  expect(projectRegistrationAlerts({status:'done'})).toEqual([]);
+  expect(projectDaysToDeadline({contractEnd:'2026-12-20'},'2026-12-24')).toBe(-4);
+  expect(projectRegistrationAlerts({status:'active',engineer:'E',cliente:'C',address:'R'},-4)).toEqual(['Prazo vencido há 4 dias']);
+});

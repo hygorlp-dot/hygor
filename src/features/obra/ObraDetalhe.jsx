@@ -29,6 +29,7 @@ import { MedicaoEvolucao } from "../../domains/medicoes/components/MedicaoEvoluc
 import { resumoMedicao } from "../../domains/medicoes/evolution-summary.js";
 import { AditivosContrato } from "../../domains/obras/components/AditivosContrato.jsx";
 import { prazoObra } from "../../domains/obras/legacy-deadline.js";
+import { projectDaysToDeadline, projectRegistrationAlerts } from "../../domains/obras/project-validation.js";
 import { dadosDaObraIsolados, recomporDadosDaObra } from "../../domains/obras/work-data-snapshot.js";
 import { workNavigationGroups, workNavigationTarget } from "../../domains/obras/work-navigation.js";
 import { calcControleCustosOrcamento } from "../../domains/orcamentos/legacy-reference.js";
@@ -194,6 +195,22 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
   const exibindoOrcamento = abaConteudo === "orc" || orcamentoNaVisaoGeral;
   useHelpTopic('obras', exibindoOrcamento ? "orc" : WORK_HELP[abaConteudo] || abaConteudo);
   const faixaVisaoGeral = useRef(null);
+  // Marca se há abas escondidas à direita ou à esquerda, para a borda esmaecida.
+  const marcarRolagemFaixa = useCallback(() => {
+    const faixa = faixaVisaoGeral.current;
+    if (!faixa) return;
+    faixa.toggleAttribute("data-more-start", faixa.scrollLeft > 1);
+    faixa.toggleAttribute("data-more-end", faixa.scrollLeft + faixa.clientWidth < faixa.scrollWidth - 1);
+  }, []);
+  // Observa só a faixa (que existe na visão geral); não registra nada a cada render.
+  useEffect(() => {
+    const faixa = faixaVisaoGeral.current;
+    marcarRolagemFaixa();
+    if (!faixa || typeof ResizeObserver === "undefined") return undefined;
+    const observador = new ResizeObserver(marcarRolagemFaixa);
+    observador.observe(faixa);
+    return () => observador.disconnect();
+  }, [marcarRolagemFaixa, abaConteudo, obraId]);
   useLayoutEffect(() => {
     const faixa = faixaVisaoGeral.current;
     const ativa = faixa?.querySelector('[aria-selected="true"]');
@@ -586,7 +603,7 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
     return (
       <div style={{padding:"var(--arcd-space-5)",textAlign:"center"}}>
         <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)"}}>Obra não encontrada.</p>
-        <Btn v="ghost" onClick={onVoltar} full style={{marginTop:"var(--arcd-space-3)"}}>← Voltar</Btn>
+        <Btn v="secondary" onClick={onVoltar} full style={{marginTop:"var(--arcd-space-3)"}}>← Voltar</Btn>
       </div>
     );
   }
@@ -631,7 +648,7 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
       </div>
       <div style={{display:"flex",flexWrap:"wrap",gap:"var(--arcd-space-2)",alignItems:"end",minWidth:0}}>
         <div style={{flex:"1 1 260px",minWidth:0}}><Inp label={`Nova pasta em ${pastaAtual?.nome||"Arquivos da obra"}`} value={novaPasta} onChange={setNovaPasta} placeholder="Ex.: Projetos estruturais"/></div>
-        <Btn v="info" onClick={criarSubpasta} disabled={!novaPasta.trim()||criandoPasta} style={{flex:"0 0 auto",maxWidth:"100%"}}><Ic n="folder"/> {criandoPasta?"Criando...":"Criar pasta"}</Btn>
+        <Btn v="primary" onClick={criarSubpasta} disabled={!novaPasta.trim()||criandoPasta} style={{flex:"0 0 auto",maxWidth:"100%"}}><Ic n="folder"/> {criandoPasta?"Criando...":"Criar pasta"}</Btn>
       </div>
       <div style={{borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)",paddingTop:"var(--arcd-space-3)",minWidth:0}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",marginBottom:"var(--arcd-space-2)"}}><p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase"}}>Conteúdo da pasta</p>{!carregandoPasta&&<span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",whiteSpace:"nowrap"}}>{contar(pastas.length,"pasta","pastas")} · {contar(arquivos.length||arquivosFallback.length,"arquivo","arquivos")}</span>}</div>
@@ -656,7 +673,24 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
     setAbaConteudo(destino);
   };
 
+  // Mesmas pendências da carteira, separadas entre o que se completa no cadastro
+  // e os alertas de situação ou prazo (obra pausada, prazo vencido).
+  const alertasObra = projectRegistrationAlerts(obra, projectDaysToDeadline(obra, today()));
+  const alertaDeSituacao = alerta => alerta === "Obra pausada" || alerta.startsWith("Prazo vencido");
+  const pendenciasCadastro = alertasObra.filter(alerta => !alertaDeSituacao(alerta));
+  const alertasSituacao = alertasObra.filter(alertaDeSituacao);
+  const listaAlertas = lista => `${contar(lista.length, "pendência", "pendências")}: ${lista.join(", ").toLocaleLowerCase("pt-BR")}`;
   const acoesVisaoGeral = [
+    pendenciasCadastro.length > 0 && {
+      destino: "cadastro", texto: "Completar o cadastro da obra",
+      detalhe: listaAlertas(pendenciasCadastro),
+      abrir: podeEditarObra ? onEditarObra : null,
+    },
+    alertasSituacao.length > 0 && {
+      destino: "situacao", texto: "Revisar situação e prazo da obra",
+      detalhe: listaAlertas(alertasSituacao),
+      abrir: podeEditarObra ? onEditarObra : null,
+    },
     previsaoObra.custos.temOrcamento && previsaoObra.custos.saldo < 0 && {
       destino: "dre", texto: "Conferir risco de estouro do orçamento",
       detalhe: `${fmt(Math.abs(previsaoObra.custos.saldo))} acima do orçamento na previsão`,
@@ -728,9 +762,9 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
   );
   const mostraResumoAberto = abaConteudo === "geral" && !orcamentoNaVisaoGeral;
   const acoesCapa = <>
-    <Btn v="ghost" onClick={()=>inputCapaRef.current?.click()} disabled={enviandoCapa||removendoCapa}>{enviandoCapa?"Enviando...":obra.capaUrl?"Alterar imagem":"Adicionar imagem"}</Btn>
+    <Btn v="secondary" onClick={()=>inputCapaRef.current?.click()} disabled={enviandoCapa||removendoCapa}>{enviandoCapa?"Enviando...":obra.capaUrl?"Alterar imagem":"Adicionar imagem"}</Btn>
     {ehAdmin && dispatchCommand && obra.capaUrl && <RecordMore label="Mais ações da capa">
-      <Btn v="danger" size="sm" disabled={enviandoCapa||removendoCapa} onClick={()=>setCapaParaRemover({obraId,url:obra.capaUrl})}>Remover capa</Btn>
+      <Btn v="destructive" size="sm" disabled={enviandoCapa||removendoCapa} onClick={()=>setCapaParaRemover({obraId,url:obra.capaUrl})}>Remover capa</Btn>
     </RecordMore>}
   </>;
   const resumoAcoesObra = (abaConteudo!=="geral" || obra.capaUrl)&&<details className="work-detail-summary" data-overview={mostraResumoAberto} open={mostraResumoAberto}><summary>Resumo e ações da obra</summary>
@@ -742,9 +776,9 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
     <div className="anim work-detail-workspace" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
       <div className="work-detail-context">
         {exibindoOrcamento ? <div className="work-detail-budget-context">
-          <Btn v="ghost" onClick={onVoltar}>Todas as obras</Btn>
+          <Btn v="secondary" onClick={onVoltar}>Todas as obras</Btn>
           {resumoAcoesObra}
-        </div> : <Btn v="ghost" onClick={onVoltar}>Todas as obras</Btn>}
+        </div> : <Btn v="secondary" onClick={onVoltar}>Todas as obras</Btn>}
         <PageHeader className="workspace-header" title={obra.name}
           description={[obra.cliente,obra.engineer&&`Eng. ${obra.engineer}`].filter(Boolean).join(" · ")}
           primaryAction={abaConteudo==="geral"&&podeEditarObra&&<Btn onClick={onEditarObra}><Ic n="edit" s={14}/> Editar obra</Btn>}
@@ -757,7 +791,7 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
           onOpenChange={()=>{if(!removendoCapa)setCapaParaRemover(null);}}
           footer={<>
             <DesignSystemButton variant="secondary" disabled={removendoCapa} onClick={()=>setCapaParaRemover(null)}>Cancelar</DesignSystemButton>
-            <DesignSystemButton variant="danger" disabled={removendoCapa} loading={removendoCapa} onClick={removerCapa}>Remover capa</DesignSystemButton>
+            <DesignSystemButton variant="destructive" disabled={removendoCapa} loading={removendoCapa} onClick={removerCapa}>Remover capa</DesignSystemButton>
           </>}>
           <p>A obra {obra.name} volta a exibir o fundo padrão. O arquivo da imagem continua no local de armazenamento.</p>
         </DesignSystemDialog>}
@@ -776,13 +810,14 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
       {!workNavigationTarget(abaConteudo,ehAdmin)&&<div role="alert"><p>Esta tela da obra não está disponível.</p><StandardButton onClick={()=>abrirModuloDaObra("geral")}>Voltar à visão geral</StandardButton></div>}
       {abaConteudo==="medicoes"&&<StandardButton onClick={()=>abrirModuloDaObra("medicoes")}>Abrir medições a faturar</StandardButton>}
       {abaConteudo==="geral"?<Tabs value={secaoAtual} onValueChange={setSecaoVisaoGeral} activationMode="manual" className="work-overview-tabs">
-        <TabsList ref={faixaVisaoGeral} aria-label="Informações da obra" className="work-overview-tabs__list">
+        <label className="work-overview-tabs__mobile"><span>Seção da visão geral</span><SelectControl aria-label="Seção da visão geral" value={secaoAtual} onChange={event=>setSecaoVisaoGeral(event.target.value)}>{secoesVisaoGeral.map(([id, titulo]) => <option key={id} value={id}>{titulo}</option>)}</SelectControl></label>
+        <TabsList ref={faixaVisaoGeral} aria-label="Informações da obra" className="work-overview-tabs__list" onScroll={marcarRolagemFaixa}>
           {secoesVisaoGeral.map(([id, titulo]) => <TabsTrigger key={id} value={id} className="work-overview-tabs__trigger">{titulo}</TabsTrigger>)}
         </TabsList>
       <TabsContent value="resumo" className="work-overview-tabs__summary">
       <div className="page-hero__stats work-overview-metrics" role="group" aria-label="Indicadores da obra">
         {[
-          ["Orçado", previsaoObra.custos.temOrcamento ? fmt(previsaoObra.custos.orcado) : null, "Sem orçamento aprovado"],
+          ["Orçado", previsaoObra.custos.temOrcamento ? fmt(previsaoObra.custos.orcado) : null, (data.orcamentos || []).some(o => o.obraId === obraId) ? "Sem orçamento de controle aprovado" : "Sem orçamento"],
           ["Comprometido em compras", fmt(resumo.cmp.comprado)],
           ["Custo reconhecido", fmt(resumo.despesas)],
           ["Avanço físico", previsaoObra.temBaseAvanco ? pct1(previsaoObra.progresso) : null, "Sem base de valor"],
@@ -814,10 +849,11 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
         <section className="mrc-box" aria-labelledby="work-next-heading">
           <header className="mrc-box__header"><h2 id="work-next-heading">Próximas ações</h2></header>
           {acoesVisaoGeral.length ? <ul className="work-overview-actions">
-            {acoesVisaoGeral.map(({destino, texto, detalhe}) => <li key={destino}>
-              <RecordAction layout="row" style={{"--record-columns":"minmax(0, 1fr) auto"}} onClick={() => abrirModuloDaObra(destino)}>
+            {acoesVisaoGeral.map(({destino, texto, detalhe, abrir}) => <li key={destino}>
+              {abrir === null ? <p className="work-overview-panel__message"><strong>{texto}</strong> <small>{detalhe}. Peça ao administrador para completar.</small></p>
+              : <RecordAction layout="row" style={{"--record-columns":"minmax(0, 1fr) auto"}} onClick={() => abrir ? abrir() : abrirModuloDaObra(destino)}>
                 <span><strong>{texto}</strong><small>{detalhe}</small></span><span aria-hidden="true">›</span>
-              </RecordAction>
+              </RecordAction>}
             </li>)}
           </ul> : <p className="work-overview-panel__message">Nenhuma ação prioritária registrada.</p>}
         </section>
@@ -825,7 +861,7 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
 
       <TaskDisclosure summary="Previsão executiva da obra">
       <div style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderLeft:`var(--arcd-border-width) solid ${previsaoObra.prazo.atrasadas||previsaoObra.custos.saldo<0?"var(--arcd-danger-text)":"var(--arcd-action-primary)"}`,borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3)",marginBottom:"var(--arcd-space-3)"}}>
-        <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}><div><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Previsão executiva da obra</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>O avanço oficial vem do boletim técnico aprovado. A evolução informada no Planejamento pode ser diferente.</p></div><Btn size="sm" v="ghost" onClick={()=>abrirModuloDaObra("plan")}>Abrir planejamento</Btn></div>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}><div><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Previsão executiva da obra</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>O avanço oficial vem do boletim técnico aprovado. A evolução informada no Planejamento pode ser diferente.</p></div><Btn size="sm" v="secondary" onClick={()=>abrirModuloDaObra("plan")}>Abrir planejamento</Btn></div>
         {!previsaoObra.temPlano?<div style={{marginTop:"var(--arcd-space-2)",background:"color-mix(in srgb, var(--arcd-warning-text) 4%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-warning-text) 33%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}><p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-warning-text)"}}>A obra ainda não possui cronograma executável.</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Crie ou sincronize o planejamento com o orçamento para habilitar previsão de prazo e avanço ponderado.</p></div>:<>
           <div style={{display:"grid",gridTemplateColumns:cols(2,4,4),gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-2)"}}>{[
             ["Avanço físico",`${previsaoObra.progresso}%`,C.blue],
@@ -900,7 +936,7 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
       </TabsContent>
 
       {renderSecao("detalhes", <>
-        {podeEditarObra&&<div style={{display:"flex",justifyContent:"flex-end",marginBottom:"var(--arcd-space-2)"}}><Btn size="sm" v="ghost" onClick={onEditarObra}><Ic n="edit"/> Editar dados da obra</Btn></div>}
+        {podeEditarObra&&<div style={{display:"flex",justifyContent:"flex-end",marginBottom:"var(--arcd-space-2)"}}><Btn size="sm" v="secondary" onClick={onEditarObra}><Ic n="edit"/> Editar dados da obra</Btn></div>}
         <div style={{display:"grid",gridTemplateColumns:cols(2,3,3),gap:"var(--arcd-space-2)"}}>
           {[["Tipo de contrato", CONTRACT_LABELS[obra.contractType]||obra.contractType],
             ["Valor do contrato", obra.contractValue>0?fmt(obra.contractValue):"-"],
@@ -936,12 +972,12 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
             <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)",marginBottom:"var(--arcd-space-2)"}}>
               Projetos, contratos e documentos desta obra ficam armazenados e editáveis no OneDrive.
             </p>
-            <Btn v="ghost" full onClick={() => abrirOneDrive(obra.oneDriveUrl)}>
+            <Btn v="secondary" full onClick={() => abrirOneDrive(obra.oneDriveUrl)}>
               <Ic n="folder" /> Abrir pasta da obra ↗
             </Btn>
             <div style={{display:"flex",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}>
               <Inp value={novaPasta} onChange={setNovaPasta} placeholder="Nome da nova pasta" />
-              <Btn v="ghost" onClick={criarSubpasta}>Criar pasta</Btn>
+              <Btn v="secondary" onClick={criarSubpasta}>Criar pasta</Btn>
             </div>
             <Btn full onClick={()=>inputDocumentoRef.current?.click()} disabled={enviandoDocumento} style={{marginTop:"var(--arcd-space-2)"}}>
               <Ic n="file" /> {enviandoDocumento?"Enviando...":"Enviar documento"}
@@ -953,13 +989,13 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
             <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)",marginBottom:"var(--arcd-space-2)"}}>
               Esta obra ainda não tem uma subpasta vinculada. Abra a pasta geral, crie a pasta da obra e depois cole o link ao editar o cadastro.
             </p>
-            <Btn v="ghost" full onClick={() => abrirOneDrive(data.config?.oneDriveRootUrl)}>
+            <Btn v="secondary" full onClick={() => abrirOneDrive(data.config?.oneDriveRootUrl)}>
               <Ic n="folder" /> Abrir pasta geral ↗
             </Btn>
           </>
         ) : <>
           <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)",marginBottom:"var(--arcd-space-2)"}}>Você pode criar pastas e enviar documentos pelo ArcD. A abertura e a navegação direta no OneDrive são exclusivas da administração.</p>
-          <div style={{display:"flex",gap:"var(--arcd-space-1)"}}><Inp value={novaPasta} onChange={setNovaPasta} placeholder="Nome da nova pasta"/><Btn v="ghost" onClick={criarSubpasta}>Criar pasta</Btn></div>
+          <div style={{display:"flex",gap:"var(--arcd-space-1)"}}><Inp value={novaPasta} onChange={setNovaPasta} placeholder="Nome da nova pasta"/><Btn v="secondary" onClick={criarSubpasta}>Criar pasta</Btn></div>
           <Btn full onClick={()=>inputDocumentoRef.current?.click()} disabled={enviandoDocumento} style={{marginTop:"var(--arcd-space-2)"}}><Ic n="file"/> {enviandoDocumento?"Enviando...":"Enviar documento"}</Btn>
           <input ref={inputDocumentoRef} type="file" style={{display:"none"}} onChange={e=>{enviarDocumento(e.target.files?.[0]);e.target.value="";}}/>
         </>}
@@ -977,7 +1013,7 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
       {renderSecao("cliente", (() => {
         const cli = obra.clienteId ? (data.comercial?.clientes||[]).find(item=>item.id===obra.clienteId) : undefined;
         if (!obra.cliente && !cli) return (
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Cliente não informado.</p><Btn size="sm" v="info" onClick={onEditarObra}><Ic n="plus"/> Cadastrar cliente</Btn></div>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Cliente não informado.</p><Btn size="sm" v="primary" onClick={onEditarObra}><Ic n="plus"/> Cadastrar cliente</Btn></div>
         );
         return (
             <>{!cli&&<ScopeNote title="Contato cadastral">Confira o campo Cliente contratante nos detalhes da obra para consultar os contatos vinculados.</ScopeNote>}<div style={{display:"grid",gridTemplateColumns:cols(1,2,2),gap:"var(--arcd-space-2)"}}>
@@ -990,7 +1026,7 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
                   <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-half)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{v}</p>
                 </div>
               ))}
-            </div>{podeEditarObra&&<div style={{display:"flex",justifyContent:"flex-end",marginTop:"var(--arcd-space-2)"}}><Btn size="sm" v="info" onClick={onEditarObra}><Ic n="edit"/> Editar obra ou cliente</Btn></div>}</>
+            </div>{podeEditarObra&&<div style={{display:"flex",justifyContent:"flex-end",marginTop:"var(--arcd-space-2)"}}><Btn size="sm" v="primary" onClick={onEditarObra}><Ic n="edit"/> Editar obra ou cliente</Btn></div>}</>
         );
       })())}
 
@@ -1148,7 +1184,7 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
               ["publicarCompras","Compras","Pedidos, itens e entregas",!!portal.publicarCompras],
               ["publicarCotacoes","Cotações","Propostas, preços e prazos",!!portal.publicarCotacoes],
             ].map(([k,l,sub,checked])=><label key={k} style={{display:"grid",gridTemplateColumns:"18px minmax(0,1fr)",columnGap:"var(--arcd-space-2)",alignItems:"start",padding:"var(--arcd-space-2) var(--arcd-space-3)",minHeight:58,border:`var(--arcd-border-width) solid ${checked?"var(--arcd-action-primary)":"var(--arcd-border-default)"}`,borderRadius:"var(--arcd-box-radius)",background:checked?"color-mix(in srgb, var(--arcd-action-primary) 3%, transparent)":"var(--arcd-surface-muted)",cursor:"pointer",color:"var(--arcd-text-primary)"}}><ChoiceControl type="checkbox" checked={checked} onChange={e=>atualizarPortal({[k]:e.target.checked})} style={{marginTop:"var(--arcd-space-half)"}}/><span><b style={{display:"block",fontSize:"var(--arcd-type-label)"}}>{l}</b><small style={{display:"block",marginTop:"var(--arcd-space-half)",fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-medium)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)"}}>{sub}</small></span></label>)}</div></div>
-            <div style={{display:"flex",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-3)",flexWrap:"wrap"}}><Btn onClick={copiarLinkPortal}><Ic n="link"/> Copiar link de login</Btn><Btn v="primary" onClick={()=>window.open(linkNovoPortal,"_blank","noopener,noreferrer")}><Ic n="lock"/> Abrir login do cliente</Btn><Btn v="ghost" onClick={conferirPublicacaoPortal} disabled={portalBusy||!portal.ativo}><Ic n="refresh"/> Atualizar dados publicados</Btn><DesignSystemButton ref={portalPreviewTriggerRef} variant="secondary" onClick={()=>setPortalPreviewOpen(true)} disabled={!portal.ativo}>Ver como o cliente</DesignSystemButton></div>
+            <div style={{display:"flex",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-3)",flexWrap:"wrap"}}><Btn onClick={copiarLinkPortal}><Ic n="link"/> Copiar link de login</Btn><Btn v="primary" onClick={()=>window.open(linkNovoPortal,"_blank","noopener,noreferrer")}><Ic n="lock"/> Abrir login do cliente</Btn><Btn v="secondary" onClick={conferirPublicacaoPortal} disabled={portalBusy||!portal.ativo}><Ic n="refresh"/> Atualizar dados publicados</Btn><DesignSystemButton ref={portalPreviewTriggerRef} variant="secondary" onClick={()=>setPortalPreviewOpen(true)} disabled={!portal.ativo}>Ver como o cliente</DesignSystemButton></div>
             <p style={{marginTop:"var(--arcd-space-2)",fontSize:"var(--arcd-type-label)",lineHeight:"var(--arcd-line-height-normal)",color:"var(--arcd-text-secondary)"}}>O endereço de login exige acesso individual. Salve as opções antes de Atualizar dados publicados. Criar acesso não publica conteúdo. A visualização e a revogação de link anterior abaixo atendem somente ao legado.</p>
           </div>
           <div style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-4)"}}>
@@ -1158,17 +1194,17 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
               <label style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>E-mail<StandardInput value={portalForm.email} onChange={e=>setPortalForm(form=>({...form,email:e.target.value}))} type="email" placeholder="cliente@email.com" style={{display:"block",width:"100%",marginTop:"var(--arcd-space-1)",padding:"var(--arcd-space-2)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)"}}/></label>
               <label style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Telefone<StandardInput value={portalForm.phone} onChange={e=>setPortalForm(form=>({...form,phone:e.target.value}))} placeholder="(81) 99999-9999" style={{display:"block",width:"100%",marginTop:"var(--arcd-space-1)",padding:"var(--arcd-space-2)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)"}}/></label>
               <label style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Perfil<SelectControl value={portalForm.profile} onChange={e=>setPortalForm(form=>({...form,profile:e.target.value}))} className="mt-[var(--arcd-space-1)]"><option value="owner">Proprietário</option><option value="spouse">Cônjuge</option><option value="representative">Representante</option><option value="financial">Financeiro</option><option value="external_architect">Arquiteto externo</option><option value="observer">Observador</option></SelectControl></label>
-              <label style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Senha inicial<div style={{display:"flex",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-1)"}}><StandardInput value={portalForm.password} onChange={e=>setPortalForm(form=>({...form,password:e.target.value}))} style={{width:"100%",padding:"var(--arcd-space-2)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)"}}/><Btn size="sm" v="ghost" onClick={gerarSenhaPortal}>Gerar</Btn></div></label>
+              <label style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Senha inicial<div style={{display:"flex",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-1)"}}><StandardInput value={portalForm.password} onChange={e=>setPortalForm(form=>({...form,password:e.target.value}))} style={{width:"100%",padding:"var(--arcd-space-2)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)"}}/><Btn size="sm" v="secondary" onClick={gerarSenhaPortal}>Gerar</Btn></div></label>
             </div>
-            <div style={{display:"flex",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-3)",flexWrap:"wrap"}}><Btn onClick={cadastrarAcessoPortal} disabled={portalBusy||!portalForm.email||!portalForm.password}><Ic n="user"/> {portalBusy?"Salvando...":"Criar ou atualizar acesso"}</Btn>{portalForm.password&&<Btn v="ghost" onClick={()=>navigator.clipboard.writeText(`Portal MARCELL: ${linkNovoPortal}\nE-mail: ${portalForm.email}\nSenha inicial: ${portalForm.password}`)}><Ic n="copy"/> Copiar convite</Btn>}</div>
-            <div style={{marginTop:"var(--arcd-space-3)"}}>{!acessosPortal.length?<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Nenhum cliente com acesso individual nesta obra.</p>:acessosPortal.map(acesso=><div key={acesso.id} style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-0)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)",fontSize:"var(--arcd-type-label)"}}><div style={{flex:1}}><strong style={{color:"var(--arcd-text-primary)"}}>{acesso.email}</strong><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{acesso.profile} · {acesso.active?"Ativo":"Revogado"}{acesso.lastLoginAt?` · último acesso ${new Date(acesso.lastLoginAt).toLocaleString("pt-BR")}`:""}</p></div>{acesso.active&&<Btn size="sm" v="danger" onClick={()=>revogarAcessoPortal(acesso.id)} disabled={portalBusy}><Ic n="x"/> Revogar</Btn>}</div>)}</div>
+            <div style={{display:"flex",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-3)",flexWrap:"wrap"}}><Btn onClick={cadastrarAcessoPortal} disabled={portalBusy||!portalForm.email||!portalForm.password}><Ic n="user"/> {portalBusy?"Salvando...":"Criar ou atualizar acesso"}</Btn>{portalForm.password&&<Btn v="secondary" onClick={()=>navigator.clipboard.writeText(`Portal MARCELL: ${linkNovoPortal}\nE-mail: ${portalForm.email}\nSenha inicial: ${portalForm.password}`)}><Ic n="copy"/> Copiar convite</Btn>}</div>
+            <div style={{marginTop:"var(--arcd-space-3)"}}>{!acessosPortal.length?<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Nenhum cliente com acesso individual nesta obra.</p>:acessosPortal.map(acesso=><div key={acesso.id} style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-0)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)",fontSize:"var(--arcd-type-label)"}}><div style={{flex:1}}><strong style={{color:"var(--arcd-text-primary)"}}>{acesso.email}</strong><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{acesso.profile} · {acesso.active?"Ativo":"Revogado"}{acesso.lastLoginAt?` · último acesso ${new Date(acesso.lastLoginAt).toLocaleString("pt-BR")}`:""}</p></div>{acesso.active&&<Btn size="sm" v="destructive" onClick={()=>revogarAcessoPortal(acesso.id)} disabled={portalBusy}><Ic n="x"/> Revogar</Btn>}</div>)}</div>
           </div>
           <div style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-4)"}}><h3 style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)"}}>Documentos liberados ao cliente</h3><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",margin:"var(--arcd-space-half) var(--arcd-space-0) var(--arcd-space-2)"}}>O documento só aparece no portal quando marcado individualmente.</p>{!(obra.documentosOneDrive||[]).length?<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Nenhum documento enviado.</p>:(obra.documentosOneDrive||[]).map(doc=><label key={doc.id} style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-0)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}><ChoiceControl type="checkbox" checked={doc.publicarCliente===true} onChange={e=>update({...data,obras:(data.obras||[]).map(o=>o.id===obraId?{...o,documentosOneDrive:(o.documentosOneDrive||[]).map(d=>d.id===doc.id?{...d,publicarCliente:e.target.checked}:d)}:o)})}/><Ic n="file"/><span style={{flex:1}}>{doc.nome}</span><span style={{color:doc.publicarCliente?"var(--arcd-success-text)":"var(--arcd-text-secondary)"}}>{doc.publicarCliente?"Publicado":"Interno"}</span></label>)}</div>
         </div>}
         {abaConteudo==="arquivos"&&<div style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-panel-padding)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)",minWidth:0}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)",flexWrap:"wrap",minWidth:0}}>
             <div style={{flex:"1 1 320px",minWidth:0}}><h2 style={{fontSize:"var(--arcd-type-section-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Pastas do OneDrive</h2><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)",lineHeight:"var(--arcd-line-height-normal)"}}>{ehAdmin?"Pastas físicas do OneDrive desta obra. Para documentos com revisões e permissões da central, use Abrir central de documentos.":"Navegue, crie subpastas e envie arquivos pelo ArcD. O acesso direto ao OneDrive permanece protegido."}</p>{podeAcessarAba(currentUser,"arquivos")&&<StandardButton onClick={()=>{setWorkContextObra(obraId);onTab("arquivos");}}>Abrir central de documentos</StandardButton>}</div>
-            <div style={{display:"flex",gap:"var(--arcd-space-2)",flexWrap:"wrap",maxWidth:"100%"}}>{ehAdmin&&obra.oneDriveUrl&&<Btn v="ghost" onClick={()=>abrirOneDrive(obra.oneDriveUrl)}><Ic n="folder"/> Abrir no OneDrive</Btn>}<Btn onClick={()=>inputDocumentoRef.current?.click()} disabled={enviandoDocumento}><Ic n="file"/> {enviandoDocumento?"Enviando...":"Carregar arquivo"}</Btn><input ref={inputDocumentoRef} type="file" style={{display:"none"}} onChange={e=>{enviarDocumento(e.target.files?.[0]);e.target.value="";}}/></div>
+            <div style={{display:"flex",gap:"var(--arcd-space-2)",flexWrap:"wrap",maxWidth:"100%"}}>{ehAdmin&&obra.oneDriveUrl&&<Btn v="secondary" onClick={()=>abrirOneDrive(obra.oneDriveUrl)}><Ic n="folder"/> Abrir no OneDrive</Btn>}<Btn onClick={()=>inputDocumentoRef.current?.click()} disabled={enviandoDocumento}><Ic n="file"/> {enviandoDocumento?"Enviando...":"Carregar arquivo"}</Btn><input ref={inputDocumentoRef} type="file" style={{display:"none"}} onChange={e=>{enviarDocumento(e.target.files?.[0]);e.target.value="";}}/></div>
           </div>
           {renderExploradorArquivos()}
         </div>}

@@ -226,7 +226,7 @@ for(const theme of ['marcell','noite','vidro'])test(`Obras mantém o contexto em
   if(mobile)await screen.selectOption('med');
   else {
     await main.getByRole('button',{name:'Obra',exact:true}).click();
-    await main.getByRole('button',{name:'Medição física',exact:true}).click();
+    await main.getByRole('button',{name:'Avanço físico',exact:true}).click();
   }
   const measurement=main.getByRole('note').filter({hasText:'Orçamento de controle da medição'});
   await expect(measurement).toContainText(`V3 · ${budget.nome}`);
