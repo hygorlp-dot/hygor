@@ -29,7 +29,7 @@ export default function KanbanBoard({ label, columns, items, columnOf, titleOf, 
   const move = async (item, column, beforeId, commit = onMove, focus = true) => {
     const from = columnOf(item), lane = items.filter(entry => columnOf(entry) === from), next = lane[lane.indexOf(item) + 1]?.id;
     if (!await commit(item, column, beforeId || "")) return;
-    setNotice({ text: `${titleOf(item)} movido para ${columns.find(entry => entry.id === column)?.label}.`, id: item.id, from, next, undo: from !== column });
+    setNotice({ text: `${titleOf(item)} movido para ${columns.find(entry => entry.id === column)?.label}.`, id: item.id, from, to: from !== column && column, next });
     reveal(column, focus && item.id);
   };
   const undo = async () => {
@@ -89,7 +89,7 @@ export default function KanbanBoard({ label, columns, items, columnOf, titleOf, 
   }, [Boolean(drag)]);
   return <>
     <p className="engineering-help">Arraste pelo puxador. Você também pode usar “Mover para” e os botões de ordem em cada cartão.</p>
-    <div className="engineering-actions" role="status">{notice && <><span>{notice.text}</span>{notice.undo && <Button variant="secondary" size="sm" disabled={busy} onClick={undo}>Desfazer</Button>}</>}</div>
+    <div className="engineering-actions" role="status">{notice && <><span>{notice.text}</span>{/* Some se alguém moveu o cartão depois. */}{items.some(entry => entry.id === notice.id && columnOf(entry) === notice.to) && <Button variant="secondary" size="sm" disabled={busy} onClick={undo}>Desfazer</Button>}</>}</div>
     <div ref={board} className="engineering-kanban" role="region" aria-label={label} tabIndex={0} aria-busy={busy}>
       {columns.map(column => {
         const cards = items.filter(item => columnOf(item) === column.id);

@@ -94,6 +94,10 @@ async function mover(destino){
 it('mover um documento oferece Desfazer, que devolve à pasta anterior',async()=>{
  await mover('contrato');
  expect(el.querySelector('.work-files-status').textContent).toContain('Movido para CONTRATO.');
+ const levarPara=folderId=>{data={...data,workFileCabinets:[{...data.workFileCabinets[0],documents:[{...planta,folderId}]}]};mount();};
+ // Outra pessoa moveu depois: não há o que desfazer aqui.
+ levarPara('outra');expect(find('Desfazer')).toBeUndefined();
+ levarPara('contrato');
  await act(async()=>find('Desfazer').click());
  expect(dispatch.mock.calls[1][0]).toMatchObject({type:dispatch.mock.calls[0][0].type,payload:{id:'d1',folderId:''}});
  expect(find('Desfazer')).toBeUndefined();

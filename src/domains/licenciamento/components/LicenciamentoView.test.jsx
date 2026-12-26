@@ -14,7 +14,7 @@ beforeEach(()=>{
 afterEach(async()=>{await act(async()=>root.unmount());host.remove();});
 
 const data={obras:[{id:'o1',name:'Obra teste',status:'active'}],usuarios:[{id:'u1',nome:'Ana'},{id:'u2',nome:'Bruno'}],licencas:[]};
-const montar=async dispatchCommand=>act(async()=>root.render(<Licenciamento data={data} obraIdFixo="o1" showToast={vi.fn()} currentUser={{id:'u1',nome:'Ana',role:'admin'}} dispatchCommand={dispatchCommand}/>));
+const montar=async(dispatchCommand,dados=data)=>act(async()=>root.render(<Licenciamento data={dados} obraIdFixo="o1" showToast={vi.fn()} currentUser={{id:'u1',nome:'Ana',role:'admin'}} dispatchCommand={dispatchCommand}/>));
 const comandoDe=dispatchCommand=>dispatchCommand.mock.calls.at(-1)[0](data).payload.license;
 
 it('a situação de cada documento é um seletor com rótulo e grava o status escolhido',async()=>{
@@ -128,9 +128,21 @@ it('trocar a situação oferece Desfazer, que grava a situação anterior',async
   await montar(dispatchCommand);
   await escolher(situacaoDaTaxa(),'entregue');
   expect(host.textContent).toContain('Situação alterada.');
+  const gravado={...data,licencas:[comandoDe(dispatchCommand)]};
+  await montar(dispatchCommand,gravado);
   await act(async()=>botaoPor('Desfazer').click());
   expect(dispatchCommand).toHaveBeenCalledTimes(2);
   expect(comandoDe(dispatchCommand).itens.taxa).toMatchObject({status:'pendente',data:''});
+  expect(botaoPor('Desfazer')).toBeUndefined();
+});
+it('Desfazer some quando outra pessoa muda o documento depois',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true}));
+  await montar(dispatchCommand);
+  await escolher(situacaoDaTaxa(),'entregue');
+  const gravada=comandoDe(dispatchCommand);
+  await montar(dispatchCommand,{...data,licencas:[gravada]});
+  expect(botaoPor('Desfazer')).toBeTruthy();
+  await montar(dispatchCommand,{...data,licencas:[{...gravada,itens:{...gravada.itens,taxa:{...gravada.itens.taxa,status:'aprovado'}}}]});
   expect(botaoPor('Desfazer')).toBeUndefined();
 });
 

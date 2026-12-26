@@ -63,7 +63,7 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
   const [salvando, setSalvando] = useState(false);
   const [rescCancelModal, setRescCancelModal] = useState(null);
   const [rescCancelReason, setRescCancelReason] = useState("");
-  const resetDraft=useUnsavedChanges(form,()=>setForm(emptyForm),{identity:"rescission-calculation",busy:salvando});
+  const resetDraft=useUnsavedChanges(form,()=>setForm(emptyForm),{identity:"rescission-calculation",busy:salvando,naTela:true});
   const F = k => v => setForm(f => ({ ...f, [k]: v }));
   // Depois de salvar, o foco vai para o registro no histórico, onde está Gerar PDF.
   useEffect(() => { if (history && salva) { campos.current[salva]?.focus(); setSalva(""); } }, [history, salva]);

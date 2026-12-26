@@ -78,8 +78,10 @@ const campo=rotulo=>[...host.querySelectorAll('label')].find(l=>l.textContent.st
 
 it('mover no quadro falha com Tentar de novo e, depois de movido, dá para desfazer',async()=>{
   let ok=false;const comandos=[];
+  let sincronizar;
   function App(){
     const [projects,setProjects]=useState([{...base,id:'p1',name:'Ponte',stage:'Levantamento'}]);
+    sincronizar=stage=>setProjects(lista=>lista.map(p=>({...p,stage})));
     const enviar=async comando=>{comandos.push(comando);if(!ok)return {ok:false,reason:'Sem conexão'};
       setProjects(lista=>lista.map(p=>({...p,stage:comando.payload.stage??comando.payload.column,version:p.version+1})));return {ok:true};};
     return <ProjetosView data={{obras:[],usuarios:[],engineeringProjects:projects}} currentUser={{id:'u1',nome:'Admin',role:'admin'}} dispatchCommand={enviar} showToast={vi.fn()} onRefresh={vi.fn()}/>;
@@ -93,6 +95,9 @@ it('mover no quadro falha com Tentar de novo e, depois de movido, dá para desfa
   expect(mover().value).toBe(destino);expect(comandos[1].idempotencyKey).toBe(comandos[0].idempotencyKey);
   const outro=[...mover().options].find(o=>![origem,destino].includes(o.value)).value;
   await trocar(mover(),outro);expect(mover().value).toBe(outro);
+  // Outra pessoa moveu o cartão depois: Desfazer some até ele voltar ao lugar que o aviso descreve.
+  await act(async()=>sincronizar(origem));expect(botao('Desfazer')).toBeUndefined();
+  await act(async()=>sincronizar(outro));
   await act(async()=>botao('Desfazer').click());
   expect(mover().value).toBe(destino);expect(botao('Desfazer')).toBeUndefined();
   expect(comandos.at(-1).expectedVersion).toBe(3);

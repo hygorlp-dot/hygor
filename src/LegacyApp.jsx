@@ -1,6 +1,6 @@
 
 
-import {hasWorkspaceEditor} from './features/workflow/editing-scope.js';
+import {hasUnsavedScreen,hasWorkspaceEditor} from './features/workflow/editing-scope.js';
 import {ChatFlutuante} from './features/workflow/ChatFlutuante.jsx';
 import {AgenteIA,ConfiguracaoIA} from './features/ia/AgenteIA.jsx';
 import {Cadastros} from './features/cadastros/Cadastros.jsx';
@@ -900,15 +900,16 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
     ()=>trocarPerfilOperacional(currentUser.role==="financeiro"?"compras":"financeiro"),onProfileChanged
   );
   const sairDoSistema = async () => {
-    if (!window.confirm("Sair do sistema?")) return;
+    if (!window.confirm(hasUnsavedScreen()?"Sair sem salvar? As alterações desta tela serão descartadas.":"Sair do sistema?")) return;
     if(!prepararTrocaDeConta())return;
     await encerrarPresenca();
     await encerrarSessao();
     onSessionEnded();
   };
 
-  // Tablet compartilhado na obra: troca quem opera, sem a pergunta de confirmação.
+  // Tablet compartilhado na obra: troca quem opera; só pergunta se a tela tem algo por salvar.
   const trocarDeUsuario = async () => {
+    if(hasUnsavedScreen()&&!window.confirm("Trocar de usuário sem salvar? As alterações desta tela serão descartadas."))return;
     if(!prepararTrocaDeConta())return;
     await encerrarPresenca();
     await encerrarSessao();
