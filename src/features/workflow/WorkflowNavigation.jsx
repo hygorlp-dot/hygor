@@ -47,7 +47,7 @@ export function FlowTabs({label,steps,tools=[],active,onChange,toolsLabel="Consu
       <span>{item.label}</span>{item.count!=null&&<small>{' '}{item.count}</small>}
     </Button>)}</nav>
     {tools.length>0&&<details className="workflow-tools" key={active} open={tools.some(item=>item.id===active)}>
-      <summary><span>{toolsLabel}{tools.some(item=>item.id===active)?` · ${selected.label}`:""}</span><ChevronDown aria-hidden="true" /></summary>
+      <summary data-disclosure-marker="own"><span>{toolsLabel}{tools.some(item=>item.id===active)?` · ${selected.label}`:""}</span><ChevronDown aria-hidden="true" /></summary>
       <nav aria-label={toolsLabel}>{tools.map(item=><Button variant="quiet" key={item.id} type="button" aria-current={active===item.id?"page":undefined} onClick={()=>onChange(item.id)}>
         <span>{item.label}</span>{item.count!=null&&<small>{' '}{item.count}</small>}
       </Button>)}</nav>

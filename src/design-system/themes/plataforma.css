@@ -1,5 +1,7 @@
 /* Referência aprovada: azul-ardósia, malha de projeto e vidro claro.
-   A composição, os controles e a densidade continuam na base MARCELL. */
+   A composição, os controles e a densidade continuam na base MARCELL.
+   Tema desligado desde 23/12/2026 (enabled:false). O emblema grande ao fundo abaixo é anterior à
+   decisão de 25/12/2026 (marca d'água discreta, só na área livre, em vidro-erp.css); alinhe antes de religar. */
 @media screen {
   [data-theme="plataforma"] {
     --plataforma-grid: rgb(13 27 46 / 2%);

@@ -1,4 +1,5 @@
 import { contar } from "../../../design-system/copy.js";
+import { EmptyState } from "../../../design-system/patterns/FeedbackState.jsx";
 import {openReportPreview} from '../../../reports/report-preview.js';
 import {Spinner} from '../../../design-system/primitives/Spinner.jsx';
 import {ColorSwatch} from '../../../design-system/primitives/ColorSwatch.jsx';
@@ -502,7 +503,7 @@ export default function Conferencia({ data, showToast, currentUser, obraIdFixo="
     </FilterBar>
     {ehEngenheiro&&<div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 27%, transparent)",borderRadius:"var(--arcd-box-radius)",background:"color-mix(in srgb, var(--arcd-action-primary) 3%, transparent)",fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)"}}>Como engenheiro de campo, você visualiza somente as pendências atribuídas a você e envia a foto da correção. A criação e a validação da vistoria pertencem ao administrador e ao engenheiro auditor.</div>}
     {(ehAdmin||ehAuditor)&&<RankingQualidade data={data} conferencias={conferenciasVisiveis} obraIdFixo={obraIdFixo} onSelecionarObra={id=>setObraFiltro(id)}/>}
-    {!lista.length?<div style={{padding:"var(--arcd-space-8) var(--arcd-space-4)",textAlign:"center",border:"var(--arcd-border-width) dashed var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",background:"var(--arcd-surface-muted)"}}><Ic n="clipboard" s={26} color={C.muted}/><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-2)"}}>Nenhuma conferência nesta obra</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>Crie a primeira vistoria técnica para começar a rastrear ajustes.</p></div>:
+    {!lista.length?<EmptyState title="Nenhuma conferência nesta obra" description="Crie a primeira vistoria técnica para começar a rastrear ajustes."/>:
     <div style={{display:"grid",gridTemplateColumns:cols(1,2,3),gap:"var(--arcd-space-2)"}}>{lista.map(c=>{
       const abertas=(c.pendencias||[]).filter(p=>!["resolvida","cancelada"].includes(p.status)).length;
       return <StandardButton variant="secondary" className="conference-list-item" key={c.id} onClick={()=>{setLinkedFinding('');setSelecionadaId(c.id);}}>

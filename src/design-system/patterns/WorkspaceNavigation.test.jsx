@@ -61,3 +61,10 @@ it("groups keep every destination available on desktop and mobile with the selec
   act(()=>{selector.value="ia";selector.dispatchEvent(new Event("change",{bubbles:true}));});
   expect(onChange.mock.calls).toEqual([["hoje"],["ia"]]);
 });
+
+it("o resumo das ferramentas declara marcador próprio, para a seção recolhível da base não somar outro chevron",()=>{
+  render(<WorkspaceNavigation label="Fluxo" active="fila" onChange={()=>{}} items={[{id:'fila',label:'Fila'}]} tools={[{id:'cadastros',label:'Cadastros'}]}/>);
+  const summary=container.querySelector('details > summary');
+  expect(summary.getAttribute('data-disclosure-marker')).toBe('own');
+  expect(summary.querySelector('svg')).not.toBeNull();
+});
