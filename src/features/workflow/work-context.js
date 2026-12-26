@@ -35,6 +35,10 @@ export const useWorkContextObra=()=>useSyncExternalStore(subscribe,workContextOb
 // - paused: segue, mas está travada agora (ação em curso); o topo mostra a obra
 //   da tela sem deixar trocar.
 // - passthrough: a tela lê o carimbo à sua maneira; o topo mostra o carimbo.
+// - company: a tela é da empresa e não segue o carimbo; o topo só diz
+//   "Empresa · todas as obras", sem escolha.
+// allowedIds: obras que a tela aceita; o topo só oferece estas. archivedIds:
+// obras fora da lista do topo (concluídas) que a tela ainda deixa escolher.
 // Vale a última tela aberta. O detalhe da obra se registra depois das abas
 // filhas (os efeitos dos filhos rodam antes) e manda nelas.
 const screens=new Map();
@@ -48,16 +52,17 @@ const subscribeScreens=listener=>{screenListeners.add(listener);return()=>screen
 const readActiveScreen=()=>activeScreen;
 export const useActiveWorkContextScreen=()=>useSyncExternalStore(subscribeScreens,readActiveScreen,readActiveScreen);
 
-export function useWorkContextScreen({mode='passthrough',obraId='',allowAll=true}={}){
+/** @param {{mode?:'follow'|'locked'|'paused'|'passthrough'|'company',obraId?:string,allowAll?:boolean,allowedIds?:string[]|null,archivedIds?:string[]}} [screen] */
+export function useWorkContextScreen({mode='passthrough',obraId='',allowAll=true,allowedIds=null,archivedIds=[]}={}){
   const id=useId();
+  const key=[mode,obraId,allowAll,allowedIds?.join('|'),archivedIds.join('|')].join('#');
   useEffect(()=>()=>{screens.delete(id);publishScreens();},[id]);
   useEffect(()=>{
-    const previous=screens.get(id);
-    if(previous&&previous.mode===mode&&previous.obraId===obraId&&previous.allowAll===allowAll)return;
+    if(screens.get(id)?.key===key)return;
     // Atualizar sem reordenar: só abrir ou fechar telas muda qual manda.
-    screens.set(id,{mode,obraId:String(obraId||''),allowAll});
+    screens.set(id,{key,mode,obraId:String(obraId||''),allowAll,allowedIds,archivedIds});
     publishScreens();
-  },[id,mode,obraId,allowAll]);
+  },[id,key]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 // Liga a obra local de uma tela ao carimbo, nos dois sentidos.
@@ -75,16 +80,20 @@ export function useWorkContextScreen({mode='passthrough',obraId='',allowAll=true
  * @param {(id:string)=>void} setObraId
  * fixedShows: com `fixed` que não é uma obra (pausa), o topo mostra o carimbo
  * ('carimbo', padrão) ou a obra da tela sem deixar trocar ('local').
- * @param {{allowedIds?:string[], fixed?:string, allValue?:string|null, fixedShows?:'carimbo'|'local'}} [options]
+ * archivedIds: obras fora da lista do topo (concluídas) que o topo ainda oferece
+ * para esta tela, porque ela não tem outro seletor.
+ * company: a tela está agora numa área da empresa (por exemplo, outra aba); o
+ * topo só diz isso, e a obra local continua ligada para quando ela voltar.
+ * @param {{allowedIds?:string[], archivedIds?:string[], fixed?:string, allValue?:string|null, fixedShows?:'carimbo'|'local', company?:boolean}} [options]
  */
-export function useSyncedWorkObra(obraId,setObraId,{allowedIds=[],fixed='',allValue=null,fixedShows='carimbo'}={}){
+export function useSyncedWorkObra(obraId,setObraId,{allowedIds=[],archivedIds=[],fixed='',allValue=null,fixedShows='carimbo',company=false}={}){
   const stamped=useWorkContextObra();
   const allowed=allowedIds.join('|');
   const fixedObra=Boolean(fixed)&&allowedIds.includes(fixed);
   const local=allValue!==null&&obraId===allValue?'':obraId;
-  useWorkContextScreen(fixedObra?{mode:'locked',obraId:fixed,allowAll:false}
-    :fixed?(fixedShows==='local'?{mode:'paused',obraId:local,allowAll:allValue!==null}:{mode:'passthrough'})
-    :{mode:'follow',obraId:local,allowAll:allValue!==null});
+  useWorkContextScreen(company?{mode:'company'}:fixedObra?{mode:'locked',obraId:fixed,allowAll:false}
+    :fixed?(fixedShows==='local'?{mode:'paused',obraId:local,allowAll:allValue!==null,allowedIds,archivedIds}:{mode:'passthrough'})
+    :{mode:'follow',obraId:local,allowAll:allValue!==null,allowedIds,archivedIds});
   const previous=useRef(obraId);
   useEffect(()=>{
     if(fixed||stamped===obraId)return;

@@ -1,30 +1,48 @@
 import {SelectControl} from '../../design-system/primitives/Select.jsx';
+import {UI_TEXT} from '../../design-system/copy.js';
 import {setWorkContextObra,useActiveWorkContextScreen,useWorkContextObra} from './work-context.js';
 import './work-context-stamp.css';
 
+const T=UI_TEXT.workScope;
+const text=(label,value)=><p className="work-context-stamp" data-testid="work-context-stamp"><span>{label}</span><strong title={value}>{value}</strong></p>;
+const options=list=>list.map(obra=><option key={obra.id} value={obra.id}>{obra.name}</option>);
+
 // Carimbo no topo: a obra em foco é escolhida uma vez e as telas que seguem o
 // carimbo obedecem. O topo mostra a obra que a tela usa de fato e some nas telas
-// que não o seguem. Quem só enxerga uma obra, ou está dentro de uma obra, vê o
-// nome dela, sem escolha.
-export function WorkContextStamp({obras=[],todasObras=obras}){
+// que não o seguem. Telas da empresa dizem isso, sem escolha. Dentro de uma
+// obra, ou para quem é vinculado a uma obra (obraUsuario), aparece só o nome.
+// O topo oferece só as obras que a tela aceita (allowedIds) e, quando a tela
+// pede, as concluídas que ela ainda deixa escolher (archivedIds).
+export function WorkContextStamp({obras=[],todasObras=obras,obraUsuario=''}){
   const stamped=useWorkContextObra();
   const tela=useActiveWorkContextScreen();
-  if(!obras.length||!tela)return null;
+  if(!tela)return null;
+  if(tela.mode==='company')return text(T.title,T.company);
   const nome=id=>todasObras.find(obra=>obra.id===id)?.name||'';
-  const fixa=tela.mode==='locked'?tela.obraId:obras.length===1?obras[0].id:'';
-  if(fixa)return nome(fixa)?<p className="work-context-stamp" data-testid="work-context-stamp"><span>Obra</span><strong>{nome(fixa)}</strong></p>:null;
+  // Ids comparados como texto: algumas telas registram ids numéricos.
+  const aceita=obra=>!tela.allowedIds||tela.allowedIds.some(id=>String(id)===String(obra.id));
+  const ativas=obras.filter(aceita);
+  const concluidas=todasObras.filter(obra=>tela.archivedIds?.includes(obra.id)&&aceita(obra)&&!ativas.includes(obra)&&(!obraUsuario||obra.id===obraUsuario));
+  const opcoes=[...ativas,...concluidas];
+  const tem=id=>opcoes.some(obra=>obra.id===id);
+  if(!opcoes.length&&tela.mode!=='locked')return null;
   const daTela=tela.mode==='follow'||tela.mode==='paused';
-  const value=daTela?tela.obraId:obras.some(obra=>obra.id===stamped)?stamped:'';
   const todas=!daTela||tela.allowAll;
+  // Só fixa o nome dentro da obra, para quem é vinculado a uma obra, ou quando a
+  // tela não aceita "Todas" e só há uma obra. Com a tela em "Todas" o topo diz isso.
+  const fixa=tela.mode==='locked'?tela.obraId:obraUsuario&&tem(obraUsuario)?obraUsuario:!todas&&opcoes.length===1?opcoes[0].id:'';
+  if(fixa)return nome(fixa)?text('Obra',nome(fixa)):null;
+  const value=daTela?tela.obraId:tem(stamped)?stamped:'';
   // Obra da tela fora da lista do topo (por exemplo, pausada): aparece como opção para o topo não mentir.
-  const extra=value&&!obras.some(obra=>obra.id===value)&&nome(value);
+  const extra=value&&!tem(value)&&nome(value);
   return <label className="work-context-stamp" data-testid="work-context-stamp">
-    <span>Obra em foco</span>
-    <SelectControl value={value} title={nome(value)||undefined} disabled={tela.mode==='paused'} onChange={event=>setWorkContextObra(event.target.value)}>
-      {todas&&<option value="">Todas as obras</option>}
+    <span>{T.focus}</span>
+    <SelectControl value={value} title={nome(value)||T.allWorks} disabled={tela.mode==='paused'} onChange={event=>setWorkContextObra(event.target.value)}>
+      {todas&&<option value="">{T.allWorks}</option>}
       {!todas&&!value&&<option value="" disabled>Escolha a obra</option>}
       {extra&&<option value={value}>{extra}</option>}
-      {obras.map(obra=><option key={obra.id} value={obra.id}>{obra.name}</option>)}
+      {options(ativas)}
+      {concluidas.length>0&&<optgroup label={T.done}>{options(concluidas)}</optgroup>}
     </SelectControl>
   </label>;
 }

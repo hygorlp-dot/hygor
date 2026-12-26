@@ -8,6 +8,8 @@ export const UI_TEXT = Object.freeze({
   feedback:Object.freeze({refreshFailure:({offline=false,protectedEdit=false}={})=>`${offline?"Sem conexão. Reconecte-se e tente atualizar novamente.":"Não foi possível atualizar. Tente novamente."} ${protectedEdit?"A edição protegida foi mantida.":"Os dados exibidos foram mantidos."}`,recordUnavailable:"Registro indisponível",workUnavailable:"Nenhuma obra disponível",loading:"Carregando"}),
   discardEdits:Object.freeze({title:"Descartar o que foi digitado?",description:"As alterações desta janela ainda não foram salvas.",confirmLabel:"Descartar alterações",cancelLabel:"Continuar editando",tone:"danger"}),
   confirmation:Object.freeze({reason:"Motivo",reasonRequired:"Informe o motivo para continuar."}),
+  // Escopo de exibição (WorkScopeNote, topo e vazios). Não são valores gravados.
+  workScope:Object.freeze({title:"Escopo",focus:"Obra em foco",work:name=>`Obra ${name}`,allWorks:"Todas as obras",allWorksWithDone:"Todas as obras, inclusive concluídas",company:"Empresa · todas as obras",follows:"segue a Obra em foco",local:"filtro desta tela; a Obra em foco não muda",notFiltered:"A Obra em foco não filtra esta tela",done:"Concluídas"}),
   pagination:Object.freeze({label:"Paginação",page:(current,total)=>`Página ${current} de ${total}`,results:label=>`Resultados de ${label}`,range:(start,end,count,label,singular)=>`${start}–${end} de ${count} ${count===1&&singular?singular:label}`,empty:label=>`Nenhum resultado em ${label}`}),
 });
 
@@ -28,10 +30,6 @@ export const contarDecimal = (quantidade, singular, plural) => {
   const n = Number(quantidade) || 0;
   return `${umaCasa.format(n)} ${Math.abs(n) > 0 && Math.abs(n) <= 1 ? singular : plural}`;
 };
-
-// Seletor de obra ligado à Obra em foco: trocar aqui troca a obra das outras telas.
-// Curto de propósito: a descrição fica na linha do rótulo (control-contract.css).
-export const OBRA_EM_FOCO_DESCRICAO = "Muda a Obra em foco";
 
 // Explicação curta da sigla DRE, para Termo/TermoDica na primeira vez que aparece na tela.
 export const DICA_DRE = "Demonstração do Resultado: receitas menos custos e despesas do período.";
