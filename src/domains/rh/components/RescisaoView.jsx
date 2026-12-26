@@ -72,6 +72,16 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
   // Protege a saída da tela com rascunho; Limpar cálculo pergunta pela confirmação da base.
   useUnsavedChanges(form,()=>{envio.current="";setForm(emptyForm);},{identity:"rescission-calculation",busy:salvando,naTela:true});
   const F = k => v => setForm(f => ({ ...f, [k]: v }));
+  // Pedido do responsável em 26/12/2026: na justa causa, 13º e férias proporcionais vêm
+  // desmarcados ao escolher o motivo; quem preenche pode marcá-los à mão. Ao sair da justa
+  // causa, voltam ao padrão marcado. Só muda o padrão das caixas, não o cálculo.
+  const comMotivo = (f, tipo) => {
+    if (tipo === f.tipo) return { ...f, tipo };
+    if (tipo === "justa_causa") return { ...f, tipo, incluir13: false, incluirFerias: false };
+    if (f.tipo === "justa_causa") return { ...f, tipo, incluir13: true, incluirFerias: true }; // inclusive ao limpar o motivo
+    return { ...f, tipo };
+  };
+  const escolherMotivo = tipo => setForm(f => comMotivo(f, tipo));
   // Depois de salvar, o foco vai para o registro no histórico, onde está Gerar PDF.
   useEffect(() => { if (history && salva) { campos.current[salva]?.focus(); setSalva(""); } }, [history, salva]);
   const semHerdado = f => f.tipoHerdado && f.tipoHerdado === f.tipo ? "" : f.tipo;
@@ -79,7 +89,7 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
   // Ao selecionar funcionário da lista
   const selectEmp = empId => {
     if (empId !== form.empId) envio.current = "";
-    if (!empId) { setForm(f => ({ ...f, empId:"", empName:"", empCPF:"", empFuncao:"", obraId:"", obraName:"", admissao:"", valorMensal:"", diasNoMes:"", tipo:semHerdado(f), tipoHerdado:"" })); return; }
+    if (!empId) { setForm(f => comMotivo({ ...f, empId:"", empName:"", empCPF:"", empFuncao:"", obraId:"", obraName:"", admissao:"", valorMensal:"", diasNoMes:"", tipoHerdado:"" }, semHerdado(f))); return; }
     const emp = data.employees.find(e => e.id === empId);
     if (!emp) return;
     const obra = data.obras.find(o => o.id === emp.obra);
@@ -95,16 +105,18 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
     // migração retroativa.
     const tipoHerdado = RESCISSION_TYPES.some(item => item.v === emp.terminationType) ? emp.terminationType : "";
     // Trocar de pessoa recomeça o cálculo: dias, descontos e observações são de quem estava antes.
-    setForm(f => ({
-      ...(f.empId && f.empId !== empId ? { ...emptyForm, demissao: f.demissao } : f),
-      empId, empName: emp.name, empCPF: emp.cpf||"",
-      empFuncao: emp.role||"", obraId: obra?.id||"", obraName: obra?.name||"",
-      admissao: emp.startDate||"",
-      valorMensal: String(Math.round(vm)),
-      descAdiantamento: pendAdv > 0 ? String(pendAdv) : "",
-      tipo: tipoHerdado || semHerdado(f),
-      tipoHerdado,
-    }));
+    setForm(f => {
+      const base = f.empId && f.empId !== empId ? { ...emptyForm, demissao: f.demissao } : f;
+      return comMotivo({
+        ...base,
+        empId, empName: emp.name, empCPF: emp.cpf||"",
+        empFuncao: emp.role||"", obraId: obra?.id||"", obraName: obra?.name||"",
+        admissao: emp.startDate||"",
+        valorMensal: String(Math.round(vm)),
+        descAdiantamento: pendAdv > 0 ? String(pendAdv) : "",
+        tipoHerdado,
+      }, tipoHerdado || semHerdado(f));
+    });
   };
 
   const calc = calculateRescission(form);
@@ -384,7 +396,7 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
           <span>Último dia cadastrado em Equipes: {fmtDateFull(cadastro.endDate)}.</span>
           <Btn v="secondary" size="sm" onClick={()=>F("demissao")(cadastro.endDate)}>Usar esta data</Btn>
         </div>}
-        <div ref={el=>{campos.current.tipo=el?.querySelector("select");}}><Sel label="Motivo da rescisão *" value={form.tipo} onChange={F("tipo")} options={[{v:"",l:"Selecione o motivo"},...RESCISSION_TYPES]} description="Acordo interno paga o valor fixo combinado por mês trabalhado, sem 13º, férias e aviso."/></div>
+        <div ref={el=>{campos.current.tipo=el?.querySelector("select");}}><Sel label="Motivo da rescisão *" value={form.tipo} onChange={escolherMotivo} options={[{v:"",l:"Selecione o motivo"},...RESCISSION_TYPES]} description="Acordo interno paga o valor fixo combinado por mês trabalhado, sem 13º, férias e aviso."/></div>
         {form.tipoHerdado && form.tipoHerdado === form.tipo && (
           <p style={NOTA}>Herdado do desligamento registrado em Equipes. Revise se necessário.</p>
         )}

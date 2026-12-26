@@ -1656,7 +1656,7 @@ Tenha a pessoa, a data e o motivo do desligamento.
 
 ### Como fazer
 
-1. Escolha o motivo da rescisão; sem ele não é possível salvar nem gerar o PDF. Até lá, 13º, férias e aviso ficam bloqueados e fora do total. Confira funcionário, parcelas e descontos.
+1. Escolha o motivo da rescisão; sem ele não é possível salvar nem gerar o PDF. Até lá, 13º, férias e aviso ficam bloqueados e fora do total. Na justa causa, 13º e férias vêm desmarcados; marque-os se forem devidos. Confira funcionário, parcelas e descontos.
 2. Limpar cálculo fica abaixo das ações e pede confirmação. Continuar editando mantém o rascunho; o histórico é preservado.
 3. Revise com o RH antes de Salvar no histórico, a ação principal. Gerar PDF e Salvar no histórico dizem o que falta preencher. Se houver último dia em Equipes, use Usar esta data.
 
