@@ -8,6 +8,7 @@ import { COM_ETAPAS, comDias } from "../legacy-model.js";
 import { ETAPAS_FORA_DO_PAINEL, ETAPA_ANTIGA, SEM_PROXIMA_ACAO, gruposDoPipeline, nomeDaEtapa } from "../commercial-overview.js";
 import { fmt, fmtDateFull } from "../../../legacy/format.js";
 import { Alert } from "../../../components/ui/alert.jsx";
+import { useScrollEdges } from "../../../hooks/useScrollEdges.js";
 import "./pipeline-board.css";
 
 /**
@@ -82,6 +83,9 @@ export function PipelineBoard({ leads, users = [], onOpen, onMove, busy = false,
   const owner = id => users.find(user => user.id === id)?.nome;
   const leadById = id => leads.find(lead => lead.id === id);
   const comLeads = grupos.filter(grupo => grupo.qtd), semLeads = grupos.filter(grupo => !grupo.qtd);
+  // Bordas esmaecidas só do lado em que ainda há fase escondida (mesmo padrão das abas de fluxo).
+  const quadro = useRef(null);
+  useScrollEdges(quadro, [grupos.map(grupo => `${grupo.id}:${grupo.qtd}`).join("|")]);
   const coluna = etapa => <div key={etapa.id} className="pipeline-board__column" data-empty={!etapa.qtd || undefined} data-drop={alvo === etapa.id && alvo ? true : undefined}
     onDragOver={event => { if (!etapa.id) return; event.preventDefault(); if (alvo !== etapa.id) setAlvo(etapa.id); }}
     onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget)) setAlvo(""); }}
@@ -103,7 +107,7 @@ export function PipelineBoard({ leads, users = [], onOpen, onMove, busy = false,
     <div className="pipeline-board__empties">{grupo.etapas.filter(etapa => !etapa.qtd).map(coluna)}</div>
   </section>; };
   return <>{comLeads.length > 1 && <nav className="pipeline-board__jump" aria-label="Ir para a fase">{comLeads.map(grupo => <Button key={grupo.id} variant="secondary" size="sm" onClick={() => document.getElementById(`pipeline-fase-${grupo.id}`)?.closest("section").scrollIntoView({ inline:"start", block:"nearest" })}>{grupo.label} ({grupo.qtd})</Button>)}</nav>}
-    {aviso}{grupos.length > 0 && <div className="pipeline-board" role="region" aria-label="Quadro do Pipeline por fase e etapa" tabIndex={0}>
+    {aviso}{grupos.length > 0 && <div ref={quadro} className="pipeline-board mrc-scroll-edges" role="region" aria-label="Quadro do Pipeline por fase e etapa" tabIndex={0}>
     {comLeads.map(secao)}
     {semLeads.length > 0 && <div className="pipeline-board__idle" onDragEnter={event => { event.currentTarget.querySelector("details").open = true; }}><TaskDisclosure summary={contar(semLeads.length, "fase sem oportunidade", "fases sem oportunidade")}>{semLeads.map(secao)}</TaskDisclosure></div>}
   </div>}</>;

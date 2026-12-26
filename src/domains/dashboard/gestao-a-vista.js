@@ -33,6 +33,13 @@ const ultimoDiaUtil = hoje => {
   do d.setUTCDate(d.getUTCDate() - 1); while ([0, 6].includes(d.getUTCDay()));
   return d.toISOString().slice(0, 10);
 };
+// Quem é da equipe da obra numa data: ativo, lotado nela (cadastro + transferências, sem a
+// última obra guardada depois de desvincular, como em labor-projection.js), fora do regime MEI
+// e já admitido. O Placar ("sem ponto no último dia útil") e o Modo TV ("pessoas na equipe")
+// usam esta mesma regra. `lotacao(employee, date)` devolve a obra do dia.
+export const membroDaEquipe = (emp, obraId, date, lotacao) => emp?.active !== false
+  && String(lotacao({ ...emp, lastObra: "" }, date) || "") === String(obraId)
+  && remunerationModeOnDate(emp, date) !== "mei" && (!emp.startDate || emp.startDate <= date);
 const umaCasa = valor => valor === null ? null : Math.round(valor * 10) / 10;
 const statusDe = registro => (typeof registro === "string" ? registro : registro?.status) || "";
 
@@ -79,8 +86,7 @@ export function resumoGestaoAVista(data, { hoje, custoAcumulado, obraDoDia, work
     const entrega = /^\d{4}-\d{2}-\d{2}$/.test(String(obra.contractEnd || "")) ? obra.contractEnd : null;
     const diasEntrega = entrega ? diasEntre(hoje, entrega) : null;
     const equipe = showAttendance ? data.employees || [] : [];
-    const lotados = equipe.filter(emp => emp.active !== false && obraDoDia(emp, ontemUtil, null) === obra.id
-      && remunerationModeOnDate(emp, ontemUtil) !== "mei" && (!emp.startDate || emp.startDate <= ontemUtil));
+    const lotados = equipe.filter(emp => membroDaEquipe(emp, obra.id, ontemUtil, (pessoa, quando) => obraDoDia(pessoa, quando, null)));
     const pendenciasPonto = lotados.filter(emp => !statusDe(data.attendance?.[emp.id]?.[ontemUtil])).length;
     const equipeHoje = equipe.filter(emp => {
       const registro = data.attendance?.[emp.id]?.[hoje];
