@@ -8,7 +8,7 @@ import {FormSection} from '../../../design-system/patterns/FormSection.jsx';
 import {FilterBar} from '../../../design-system/patterns/FilterBar.jsx';
 import {Alert,AlertDescription} from '../../../components/ui/alert.jsx';
 import {useHelpTopic} from '../../../features/help/HelpContext.jsx';
-import {useWorkspaceState} from '../../../features/workflow/workspace-session.jsx';
+import {useWorkspaceState} from '../../../navigation/workspace-session.jsx';
 import {BASELINE_COMMAND,baselineRecords,approvedVersions,proposeBaselineSnapshot,scheduleSpi} from '../approved-baseline.js';
 import {uid,today} from '../../../legacy/format.js';
 import {contar} from '../../../design-system/copy.js';

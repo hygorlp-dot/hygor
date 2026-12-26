@@ -1,3 +1,4 @@
+import { confirmar } from "../../../design-system/confirmacao.js";
 import { contar } from "../../../design-system/copy.js";
 // ===================================================================
 // BasesPrecoAdmin — cadastro/gestão das bases de preço SINAPI e ORSE,
@@ -136,8 +137,7 @@ export default function BasesPrecoAdmin({ currentUser, data, update }) {
       setProgressoSinapi(46); setEtapaSinapi("Criando a referência segura no servidor...");
       let inicio = await iniciarBaseReferencia({ fonte: "SINAPI", dataBase, uf: sinapiUf, desonerado: sinapiDesonerado, arquivo: file.name });
       if (!inicio.ok && inicio.duplicate && inicio.base?.id) {
-        const confirmar = window.confirm(`Já existe SINAPI ${dataBase} · ${sinapiUf} · ${sinapiDesonerado ? "desonerada" : "não desonerada"}. Deseja reparar essa mesma base com o analítico do arquivo oficial? Os vínculos dos orçamentos serão preservados.`);
-        if (!confirmar) { setImportandoSinapi(false); return; }
+        if (!await confirmar({title:`Reparar a base SINAPI ${dataBase}?`,description:`Já existe SINAPI ${dataBase} · ${sinapiUf} · ${sinapiDesonerado ? "desonerada" : "não desonerada"}. O arquivo oficial completa essa mesma base e os orçamentos continuam vinculados.`,confirmLabel:"Reparar base"})) { setImportandoSinapi(false); return; }
         inicio = await iniciarBaseReferencia({ fonte: "SINAPI", dataBase, uf: sinapiUf, desonerado: sinapiDesonerado, arquivo: file.name, reimportar: true });
         baseReutilizada = !!inicio.ok;
       }
@@ -193,8 +193,7 @@ export default function BasesPrecoAdmin({ currentUser, data, update }) {
         // cadastrada à moda antiga (mode "official", 0 itens, pesquisa ao
         // vivo) - reaproveitar o mesmo id preserva os orçamentos já
         // vinculados a ela.
-        const confirmar = window.confirm(`Já existe ORSE ${dataBase} cadastrada${inicio.base.status === "ready" && inicio.base.total > 0 ? " com itens" : " (pesquisa ao vivo, sem itens ainda)"}. Deseja substituir pelos arquivos enviados agora? Os vínculos dos orçamentos serão preservados.`);
-        if (!confirmar) { setImportandoOrse(false); return; }
+        if (!await confirmar({title:`Substituir a base ORSE ${dataBase}?`,description:`Já existe ORSE ${dataBase}${inicio.base.status === "ready" && inicio.base.total > 0 ? " com itens" : ", ainda sem itens"}. Os arquivos enviados agora ficam no lugar e os orçamentos continuam vinculados.`,confirmLabel:"Substituir base"})) { setImportandoOrse(false); return; }
         inicio = await iniciarBaseReferencia({ fonte: "ORSE", dataBase, arquivo: SLOTS_ORSE.map(slot => arquivosOrse[slot].name).join(" + "), reimportar: true });
         baseReutilizada = !!inicio.ok;
       }
@@ -239,19 +238,19 @@ export default function BasesPrecoAdmin({ currentUser, data, update }) {
     const avisoVinculo = orcamentosVinculados
       ? substituta ? ` Ela será substituída pela cópia equivalente em ${contar(orcamentosVinculados,"orçamento","orçamentos")}.` : ` Ela será desvinculada de ${contar(orcamentosVinculados,"orçamento","orçamentos")}, que ficarão sem essa fonte de preço.`
       : "";
-    if (!window.confirm(`Excluir definitivamente a base ${base.fonte} ${base.dataBase}${base.uf ? ` · ${base.uf}` : ""}?${avisoVinculo}`)) return;
+    if (!await confirmar({title:`Excluir a base ${base.fonte} ${base.dataBase}${base.uf ? ` · ${base.uf}` : ""}?`,description:`A exclusão é definitiva.${avisoVinculo}`,confirmLabel:"Excluir base",tone:"danger"})) return;
 
     const resultado = await removerBaseReferencia(base.id);
     if (!resultado.ok) { mostrarToast(resultado.error || "Falha ao excluir a base.", "error"); return; }
 
     const restantes = bases.filter(item => item.id !== base.id);
-    const orcamentos = (data.orcamentos || []).map(item => {
+    const trocarBase = item => {
       if (!(item.referencias || []).includes(base.id)) return item;
       let referencias = (item.referencias || []).filter(id => id !== base.id);
       if (substituta && !referencias.includes(substituta.id)) referencias = [...referencias, substituta.id];
       return { ...item, referencias, fonte: recalcularFonteOrc(referencias, restantes) };
-    });
-    update({ ...data, orcamentos });
+    };
+    update(atual => ({ ...atual, orcamentos: (atual.orcamentos || []).map(trocarBase) }));
     setBases(restantes);
     mostrarToast(`Base removida.${avisoVinculo}`);
   };

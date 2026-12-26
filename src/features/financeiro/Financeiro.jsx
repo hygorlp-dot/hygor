@@ -67,11 +67,12 @@ import { useWorkflow } from "../workflow/WorkflowNavigation.jsx";
 import { useQueuePreferences } from "../workflow/useQueuePreferences.js";
 import { useUnsavedChanges } from "../workflow/useUnsavedChanges.js";
 import { useSyncedWorkObra } from "../workflow/work-context.js";
-import { useWorkspaceScroll, useWorkspaceState } from "../workflow/workspace-session.jsx";
+import { useWorkspaceScroll, useWorkspaceState } from "../../navigation/workspace-session.jsx";
 import { useBreakpoint } from "../../hooks/useBreakpoint";
 import { XLSX, arquivoComoDataUrl, carregarXLSX } from "../../legacy/files.js";
 import { fmt, fmtDate, fmtDateFull, fullMonth, pct1, today, uid } from "../../legacy/format.js";
 import { C, C_ARCD_SETOR } from "../../legacy/palette.js";
+import { confirmar, pedirMotivo } from "../../design-system/confirmacao.js";
 import { Badge, Btn, Ic, Inp, LoadingState, Modal, PageHero, Sel, TabRow } from "../../legacy/ui.jsx";
 import { FluxoCaixa } from "./FluxoCaixa.jsx";
 import { workExpenseCategories } from "../../domains/dre/work-expense-categories.js";
@@ -209,9 +210,10 @@ function CentralFiscal({data,update,showToast,currentUser,obraIdFiltro="all",onO
     }
   };
   const rejeitar=async n=>{
-    const motivo=window.prompt(`Motivo da rejeição da nota ${n.numero}:`);
-    if(!String(motivo||"").trim())return;
     if(!dispatchCommand||invoiceCommandPending)return;
+    const motivo=await pedirMotivo({title:`Rejeitar a nota ${n.numero}?`,confirmLabel:"Rejeitar nota",
+      description:`${n.fornecedorNome||"Fornecedor não informado"} · ${fmt(n.valorBruto)}. O custo e a conta a pagar dela saem do DRE; o registro fica no histórico.`});
+    if(!motivo)return;
     setInvoiceCommandPending(true);
     try{
       const result=await dispatchCommand(atual=>{
@@ -221,7 +223,7 @@ function CentralFiscal({data,update,showToast,currentUser,obraIdFiltro="all",onO
           idempotencyKey:`invoice-reject-${n.id}-${uid()}`,
           expectedVersion:Number(vigente?.version||0),
           actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
-          payload:{invoiceId:n.id,reason:String(motivo).trim()},
+          payload:{invoiceId:n.id,reason:motivo},
         };
       });
       if(!result?.ok)throw new Error(result?.reason||"O servidor não confirmou a rejeição.");
@@ -501,7 +503,7 @@ function HomologacaoFinanceira({data,showToast,C=C_ARCD_SETOR}){
   },[showToast]);
   useEffect(()=>{carregar();},[carregar]);
   const preparar=async()=>{
-    if(!window.confirm("Aplicar a migration FIN-002 versionada no Supabase? Ela é atômica, idempotente e ainda não ativa o motor financeiro."))return;
+    if(!await confirmar({title:"Preparar o banco para a homologação?",description:"Aplica a preparação FIN-002 uma única vez, por inteiro. Repetir não duplica nada e o motor financeiro continua desligado.",confirmLabel:"Preparar banco"}))return;
     setMigrando(true);
     const resposta=await prepararSombraFinanceira();
     setMigrando(false);
@@ -510,7 +512,7 @@ function HomologacaoFinanceira({data,showToast,C=C_ARCD_SETOR}){
     await carregar();
   };
   const sincronizar=async()=>{
-    if(!window.confirm("Executar a carga idempotente do legado no razão canônico? Esta ação grava a sincronização dos registros de origem e não altera a ativação do motor. Confira as divergências antes de continuar."))return;
+    if(!await confirmar({title:"Sincronizar os registros com o razão financeiro?",description:"Grava a cópia dos registros de origem no razão. Repetir não duplica nada e o motor financeiro não é ligado. Confira as divergências antes de continuar.",confirmLabel:"Sincronizar registros"}))return;
     setSincronizando(true);
     const resposta=await sincronizarSombraFinanceira();
     setSincronizando(false);
@@ -563,8 +565,9 @@ function FechamentoFinanceiroMensal({data,update,showToast,currentUser,onMemoria
     if(!ready)return;
     const snapshot=createMonthlyClosingSnapshot(data,{competencia,actor:currentUser});
     if(!snapshot.ok){showToast(snapshot.error||"A competência não pode ser fechada.","error");return;}
-    if(!window.confirm(`Fechar ${competencia}? Novas liquidações neste período serão bloqueadas no servidor.`))return;
-    closingLock.current=true;setProcessando(true);setClosingError('');setClosingStatus(0);setClosingNotice('');
+    closingLock.current=true;
+    if(!await confirmar({title:`Fechar a competência ${competencia.split("-").reverse().join("/")}?`,description:"Os valores ficam congelados e o servidor recusa novos pagamentos e recebimentos com data neste mês.",confirmLabel:"Fechar competência"})){closingLock.current=false;return;}
+    setProcessando(true);setClosingError('');setClosingStatus(0);setClosingNotice('');
     const closingKey=closingKeys[attemptScope]||`close-${competencia}-${uid()}`;
     setClosingKeys(previous=>({...previous,[attemptScope]:closingKey}));
     try{
@@ -820,8 +823,10 @@ export function Financeiro({ data, update, showToast, currentUser, onOpenWork, d
 
   const removePayment = async id => {
     if(paymentCommandPending)return;
-    const motivo=window.prompt("Motivo do estorno do recebimento:");
-    if(!String(motivo||"").trim())return;
+    const recebimento=(data.payments||[]).find(item=>item.id===id);
+    const motivo=await pedirMotivo({title:"Estornar este recebimento?",confirmLabel:"Estornar recebimento",
+      description:`${recebimento?.description||"Recebimento sem descrição"} · ${fmt(recebimento?.amount)} · ${obraName(recebimento?.obraId)}. O valor sai dos recebimentos e o registro fica no histórico.`});
+    if(!motivo)return;
     setPaymentCommandPending(true);
     try {
       const result=await dispatchCommand(atual=>{
@@ -1018,7 +1023,7 @@ export function Financeiro({ data, update, showToast, currentUser, onOpenWork, d
                           {fmt(r.receivedTotal)} de {fmt(r.contractValue)}
                           {prz && Math.abs(evoFin - prz.pct) >= 12 && (
                             <span style={{color: evoFin < prz.pct ? "var(--arcd-danger-text)" : "var(--arcd-warning-text)", fontWeight:"var(--arcd-font-weight-semibold)"}}>
-                              {" - "}{evoFin < prz.pct ? "recebimento atras do prazo" : "recebimento adiantado"}
+                              {" - "}{evoFin < prz.pct ? "recebimento atrás do prazo" : "recebimento adiantado"}
                             </span>
                           )}
                         </p>
@@ -1033,22 +1038,22 @@ export function Financeiro({ data, update, showToast, currentUser, onOpenWork, d
               <div style={{borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)",padding:"var(--arcd-space-3) var(--arcd-space-4)",background:"var(--arcd-surface-muted)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
                 <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:"var(--arcd-space-2)"}}>
                   {[
-                    ["Contrato",fmt(r.contractValue),C.subtle],
-                    ["Admin %",r.adminPercentage>0?`${r.adminPercentage}%`:"-",C.subtle],
-                    ["Área",r.areaM2>0?`${r.areaM2.toLocaleString("pt-BR")} m`:"-",C.subtle],
-                    ["Custo MO própria",fmt(r.laborCost),C.orange],
-                    ["Custo terceiros",fmt(r.tercCost),C.purple],
-                    ["Total trabalho",fmt(r.totalLaborAll),C.red],
-                    ["Benefícios",fmt(r.benefitCost),C.muted],
-                    ["Custos incorridos",fmt(r.costs),C.red],
-                    ["Compras reconhecidas (NF)",fmt(r.comprasCost),C.yellowD],
-                    ["Equipamentos",fmt(r.equipCost),C.yellowD],
-                    ["Total recebido",fmt(r.receivedTotal),C.blue],
-                    ["Contas a receber",fmt(r.receivable),C.purple],
-                    ["Contas a pagar",fmt(r.payable),C.yellowD],
-                    ["Receita reconhecida",fmt(r.revenue),C.green],
-                    ["Resultado competência",fmt(r.margin),(r.margin>0?C.green:r.margin<0?C.red:C.muted)],
-                    ["Custos comprometidos",fmt(r.committed),C.orange],
+                    ["Contrato",fmt(r.contractValue)],
+                    ["Administração",r.adminPercentage>0?`${r.adminPercentage}%`:"-"],
+                    ["Área",r.areaM2>0?`${r.areaM2.toLocaleString("pt-BR")} m²`:"-"],
+                    ["Mão de obra própria",fmt(r.laborCost)],
+                    ["Custo terceiros",fmt(r.tercCost)],
+                    ["Total trabalho",fmt(r.totalLaborAll)],
+                    ["Benefícios",fmt(r.benefitCost)],
+                    ["Custos incorridos",fmt(r.costs)],
+                    ["Compras reconhecidas (NF)",fmt(r.comprasCost)],
+                    ["Equipamentos",fmt(r.equipCost)],
+                    ["Total recebido",fmt(r.receivedTotal)],
+                    ["Contas a receber",fmt(r.receivable)],
+                    ["Contas a pagar",fmt(r.payable)],
+                    ["Receita reconhecida",fmt(r.revenue)],
+                    ["Resultado competência",fmt(r.margin),r.margin<0?"var(--arcd-danger-text)":undefined],
+                    ["Custos comprometidos",fmt(r.committed)],
                   ].map(([l,v,c])=>(
                     <div key={l} style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",padding:"var(--arcd-space-2)",borderRadius:"var(--arcd-box-radius)"}}>
                       <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",fontWeight:"var(--arcd-font-weight-semibold)",marginBottom:"var(--arcd-space-half)"}}>{l}</p>
@@ -1080,13 +1085,13 @@ export function Financeiro({ data, update, showToast, currentUser, onOpenWork, d
           <div style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)"}}>
             <p style={{fontFamily:"var(--arcd-font-sans)",fontWeight:"var(--arcd-font-weight-semibold)",fontSize:"var(--arcd-type-section-title)",color:"var(--arcd-success-text)",letterSpacing:"var(--arcd-letter-spacing-body)"}}>{fmt(p.amount)}</p>
             <Btn v="secondary" size="sm" onClick={()=>setMemorial({title:p.description,items:[financialEntry(data,p)],context:"Recebimento · data do movimento"})}>Ver memorial</Btn>{p.removable
-              ? <Btn v="destructive" size="sm" disabled={paymentCommandPending} onClick={()=>removePayment(p.sourceId)}><Ic n="trash"/></Btn>
+              ? <Btn v="destructive" size="sm" disabled={paymentCommandPending} onClick={()=>removePayment(p.sourceId)}>Estornar</Btn>
               : <Badge color={C.muted}>Vinculado</Badge>}
           </div>
         </div>
       ))}
 
-      <Btn onClick={exportXLS} v="primary" full><Ic n="download"/> Exportar Excel (KPIs + Recebimentos)</Btn>
+      <Btn onClick={exportXLS} v="secondary" full><Ic n="download"/> Exportar Excel (KPIs + Recebimentos)</Btn>
 
       {payModal&&(
         <Modal title="Registrar recebimento" onClose={()=>setPayModal(false)}>

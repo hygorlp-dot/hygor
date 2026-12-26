@@ -141,7 +141,7 @@ for(const [kind,theme] of [['servico','marcell'],['servico','noite'],['rateio_sa
   await planning('Caixa de 13 semanas');
   await expect(page.locator('dt').filter({hasText:'Entradas previstas'}).locator('..')).toContainText('2.460,00');
   await openFinanceModule(page,'Conciliação');
-  await page.locator('.reconciliation-row').filter({hasText:pixDescription}).getByRole('button',{name:'Validar entrada',exact:true}).click();
+  await page.locator('.reconciliation-row').filter({hasText:pixDescription}).getByRole('button',{name:'Classificar entrada',exact:true}).click();
   await dialog.getByLabel('Origem da entrada').selectOption('companyReceivable');
   await dialog.getByLabel('Valor a receber',{exact:true}).selectOption(app.state().companyReceivables[0].id);
   await expect(dialog).toContainText(/Saldo após a baixa: R\$\s*0,00/);
@@ -196,7 +196,7 @@ test("menu de categorias tem superfície opaca e seleção acessível no tema re
 test("categoria de entrada preserva competência distinta e classificação após recarregar", async ({page}, testInfo) => {
   const app=await enter(page);
   const row=page.locator(".reconciliation-row").filter({hasText:"Crédito por serviço novo"});
-  await row.getByRole("button",{name:"Validar entrada",exact:true}).click();
+  await row.getByRole("button",{name:"Classificar entrada",exact:true}).click();
   await page.getByRole("button",{name:"Classificar por categoria / ratear entrada"}).click();
   const dialog=page.getByRole("dialog");
   await dialog.getByRole("combobox",{name:"Vai para",exact:true}).selectOption("empresa");

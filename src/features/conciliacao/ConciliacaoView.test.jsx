@@ -141,7 +141,7 @@ it("expõe o saldo integral da parcela selecionada na descrição do seletor", (
   mount({ ...base(), medicoes: [{ id: "med", obraId: "obra", descricao: "Parcela de faturamento com descrição muito longa", valorPrevisto: 1000, recebimentos: [{ id: "r", valor: 400 }] }],
     transacoes: [transaction({ valor: 600 })],
   });
-  act(() => button("Validar entrada").click());
+  act(() => button("Classificar entrada").click());
   const dialog = container.querySelector('[role="dialog"]');
   change(field("Origem da entrada", dialog), "medicao");
   change(field("Obra", dialog), "obra");
@@ -169,7 +169,7 @@ it("mostra a medição como recebida e preserva a categoria da entrada ainda sem
 
 it("classifica receita com busca de entrada e envia competência independente da data do extrato", async () => {
   mount({ ...base(), transacoes: [transaction({ valor: 300 })] });
-  act(() => button("Validar entrada").click());
+  act(() => button("Classificar entrada").click());
   act(() => button("Classificar por categoria / ratear entrada").click());
   const dialog = container.querySelector('[role="dialog"]');
   change(field("Vai para", dialog), "empresa");
@@ -412,6 +412,7 @@ it("resume a fila na faixa única sem pintar zero e sem chamar ignorados de conc
  expect(items[2].hasAttribute("data-tone")).toBe(false);
  expect(items[2].textContent).toContain("50%");
  expect(items[2].textContent).toContain("1 conciliado ou ignorado de 2");
+ expect(items[1].textContent).toMatch(/Entradas R\$\s[\d.,]+ · Saídas R\$\s[\d.,]+/);
 });
 
 // FI-R1: o botão do menu some quando o "⋯" fecha; Esc e Cancelar devolvem o foco ao resumo do menu.
@@ -429,4 +430,63 @@ it.each(["Escape","Cancelar"])("ao fechar Ignorar fila com %s, o foco volta ao �
  else act(()=>button("Cancelar",dialog).click());
  expect(document.querySelector('[role="dialog"]')).toBeNull();
  expect(document.activeElement).toBe(summary);
+});
+
+// A pergunta não para a página: desistir não grava e, ao confirmar, a gravação parte dos dados atuais.
+const abrirDados=()=>{const tab=[...container.querySelectorAll("nav button")].find(item=>item.textContent.startsWith("Fechamento"));expect(tab).toBeTruthy();act(()=>tab.click());};
+it("reabrir fechamento exige motivo e grava sobre os dados atuais", async () => {
+  const fechamento={id:"f",contaBancariaId:"c",dataInicio:"2026-10-01",dataFim:"2026-10-15",status:"fechado",pendencias:[]};
+  const data={...base(),contasBancarias:[{id:"c",nome:"Conta principal",ativa:true}],fechamentosBancarios:[fechamento]};
+  const prompt=vi.spyOn(window,"prompt").mockReturnValueOnce(null).mockReturnValueOnce("  Extrato corrigido  ");
+  mount(data); abrirDados();
+  await act(async()=>button("Reabrir").click());
+  expect(prompt.mock.calls[0][0]).toContain("Conta principal");
+  expect(update).not.toHaveBeenCalled();
+  await act(async()=>button("Reabrir").click());
+  const next=update.mock.calls[0][0]({...data,obras:[{id:"nova"}]});
+  expect(next.obras).toEqual([{id:"nova"}]);
+  expect(next.fechamentosBancarios[0]).toMatchObject({status:"reaberto",motivoReabertura:"Extrato corrigido",reabertoPorId:"operator"});
+  prompt.mockRestore();
+});
+
+it("fechar o período não esconde pendências que chegaram durante a pergunta", async () => {
+  const data={...base(),contasBancarias:[{id:"c",nome:"Conta principal",ativa:true,criadoEm:"2020-01-01"}],transacoes:[transaction({contaBancariaId:"c",data:"2020-01-02"})]};
+  const confirm=vi.spyOn(window,"confirm").mockReturnValue(true);
+  const chegou={...data,transacoes:[...data.transacoes,transaction({id:"novo",contaBancariaId:"c",data:"2020-01-02"})]};
+  let gravado; update.mockImplementation(next=>{gravado=next(chegou);return Promise.resolve({ok:true});});
+  mount(data); abrirDados();
+  act(()=>button("Fechar período · Conta principal").click());
+  await act(async()=>[...container.querySelectorAll("button")].filter(b=>b.textContent.trim()==="Fechar período").at(-1).click());
+  expect(confirm.mock.calls[0][0]).toContain("1 transação pendente");
+  expect(gravado).toBe(chegou);
+  expect(toast).toHaveBeenLastCalledWith(expect.stringContaining("Chegaram novas pendências"),"warn");
+  update.mockImplementation(next=>{gravado=next(data);return Promise.resolve({ok:true});});
+  await act(async()=>[...container.querySelectorAll("button")].filter(b=>b.textContent.trim()==="Fechar período").at(-1).click());
+  expect(gravado.fechamentosBancarios).toHaveLength(1);
+  expect(gravado.fechamentosBancarios[0]).toMatchObject({status:"fechado",pendencias:["bank"],debitosCentavos:30000});
+  confirm.mockRestore();
+});
+
+it("sem extrato importado, o vazio leva à importação", () => {
+  mount(base());
+  expect(container.textContent).toContain("Nenhum extrato importado");
+  expect(button("Escolher arquivo do extrato")).toBeTruthy();
+  mount({...base(),transacoes:[transaction({status:"conciliado"})]});
+  expect(container.textContent).not.toContain("Nenhum extrato importado");
+});
+it("pergunta antes de apropriar quando a obra já tem documento em aberto do mesmo valor", async () => {
+  const confirm=vi.spyOn(window,"confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+  mount({...base(),transacoes:[transaction()],fornecedores:[{id:"f1",nome:"Cimentos Silva"}],
+    notasFiscais:[{id:"n1",numero:"10",obraId:"obra",fornecedorId:"f1",status:"recebida",valorBruto:300,valorLiquido:300,pagamentos:[]}]});
+  act(()=>button("Classificar saída").click());
+  const dialog=container.querySelector('[role="dialog"]');
+  if(field("Vai para",dialog).value!=="obra")change(field("Vai para",dialog),"obra");
+  const obra=field("Obra",dialog);if(obra)change(obra,"obra");
+  chooseCategory(field("Categoria de saída",dialog),"concreto","Concreto estrutural especial");
+  await act(async()=>button("Confirmar conciliação").click());
+  expect(confirm.mock.calls[0][0]).toContain("NF 10");
+  expect(mocks.command).not.toHaveBeenCalled();
+  await act(async()=>button("Confirmar conciliação").click());
+  expect(mocks.command).toHaveBeenCalledWith(expect.objectContaining({type:"CONFIRM_ALLOCATION"}));
+  confirm.mockRestore();
 });

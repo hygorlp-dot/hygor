@@ -5,7 +5,7 @@
 }
 
 .dashboard-daily {
-  padding: var(--arcd-space-2) var(--arcd-space-4);
+  padding: var(--arcd-space-2) var(--arcd-box-padding);
   border: var(--arcd-border-width) solid var(--arcd-border-default);
   border-radius: var(--arcd-box-radius);
   background: var(--arcd-material-panel-surface);

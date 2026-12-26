@@ -20,7 +20,7 @@ export function WorkContextStamp({obras=[],todasObras=obras}){
   const extra=value&&!obras.some(obra=>obra.id===value)&&nome(value);
   return <label className="work-context-stamp" data-testid="work-context-stamp">
     <span>Obra em foco</span>
-    <SelectControl value={value} disabled={tela.mode==='paused'} onChange={event=>setWorkContextObra(event.target.value)}>
+    <SelectControl value={value} title={nome(value)||undefined} disabled={tela.mode==='paused'} onChange={event=>setWorkContextObra(event.target.value)}>
       {todas&&<option value="">Todas as obras</option>}
       {!todas&&!value&&<option value="" disabled>Escolha a obra</option>}
       {extra&&<option value={value}>{extra}</option>}

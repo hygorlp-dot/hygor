@@ -619,7 +619,7 @@ for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440
   expect((await new AxeBuilder({page}).include('.dre-company-expenses').analyze()).violations).toEqual([]);
   await center.scrollIntoViewIfNeeded();
   await page.screenshot({path:info.outputPath('classificacao-administrativa.png'),animations:'disabled'});
-  const edit=page.locator('.dre-company-expenses').getByRole('button',{name:'Editar',exact:true});
+  const edit=page.locator('.dre-company-expenses').getByRole('button',{name:/^Editar /});
   await edit.scrollIntoViewIfNeeded();
   await expect(edit).toBeInViewport();
   await edit.click();
@@ -990,8 +990,10 @@ for(const width of [390,1440])test.describe(`Pedidos em ${width} px`,()=>{
   const draft=await abrirPedido(page,'PC-002');
   await press(draft.getByRole('button',{name:'Mais ações do pedido PC-002',exact:true}));
   const reason='Fornecedor não atende à necessidade da obra';
-  page.once('dialog',dialog=>dialog.accept(reason));
   await press(draft.getByRole('menuitem',{name:/^Cancelar pedido/}));
+  const cancelar=page.getByRole('dialog',{name:'Cancelar o pedido PC-002?',exact:true});
+  await cancelar.getByLabel('Motivo').fill(reason);
+  await press(cancelar.getByRole('button',{name:'Cancelar pedido',exact:true}));
   await expect(draft.getByRole('region',{name:'Andamento de PC-002',exact:true})).toContainText('Pedido cancelado');
   await expect(draft.getByRole('button',{name:'Revisar pedido',exact:true})).toHaveCount(0);
   await press(draft.getByRole('button',{name:'Ficha completa · notas e anexos',exact:true}));
@@ -1170,13 +1172,10 @@ test("fila por obra, múltiplas palavras, aprovação e retorno preservam o cont
   await expect(page.getByLabel("Buscar na fila")).toHaveValue("central cimento");
   await page.getByRole("button",{name:"Limpar busca",exact:true}).click();
   await expect(page.getByLabel("Buscar na fila")).toHaveValue("");
-  const approvalMetric=page.getByRole("button",{name:/Em aprovação/});
-  if(await approvalMetric.isVisible())await approvalMetric.click();
-  else {
-    const queue=page.locator('.purchase-queue-filters');
-    await queue.getByRole('button',{name:/^Filtros/}).click();
-    await queue.getByLabel('Etapa do fluxo').selectOption('aprovacoes');
-  }
+  const queue=page.getByRole('group',{name:'Comandos de Compras'});
+  const filtros=queue.getByRole('button',{name:/^Filtros/});
+  if(await filtros.isVisible())await filtros.click();
+  await queue.getByLabel('Etapa do fluxo').selectOption('aprovacoes');
   await expect(page.locator('.purchase-context-bar').getByLabel('Obra',{exact:true})).toHaveValue('a');
   await expect(page.locator(".purchase-queue-table tbody tr")).toHaveCount(1);
   await navigate(page,"Receber");
@@ -2019,10 +2018,10 @@ for(const theme of ['marcell','noite'])test(`Curva e preços explica vínculos a
     state.orcamentos.push({id:'draft-b',obraId:'b',nome:'Rascunho Horizonte',status:'rascunho',etapas:[],itens:[]});
   }});
   await page.getByRole('combobox',{name:'Telas de Compras e suprimentos'}).selectOption({label:'Curva e preços'});
-  await expect(page.getByText('Vínculos do orçamento e planejamento por obra',{exact:true})).toBeInViewport();
+  await expect(page.getByText('O que falta em cada obra',{exact:true})).toBeInViewport();
   const work=page.getByRole('listitem').filter({hasText:'Residencial Horizonte'});
   const withoutBudget=page.getByRole('listitem').filter({hasText:'Obra sem orçamento'});
-  await expect(work.getByText('Sem orçamento de controle disponível; sem planejamento da obra')).toBeVisible();
+  await expect(work.getByText('Esta obra ainda não tem orçamento aprovado para cotar; sem planejamento da obra')).toBeVisible();
   await expect(work.getByRole('button',{name:'Abrir Orçamento',exact:true})).toBeVisible();
   await expect(withoutBudget.getByRole('button',{name:'Abrir Planejamento',exact:true})).toHaveCount(0);
   await page.screenshot({path:info.outputPath('vinculos-curva.png')});
@@ -2032,7 +2031,7 @@ for(const theme of ['marcell','noite'])test(`Curva e preços explica vínculos a
   await page.getByRole('navigation',{name:'Retornar ao contexto anterior'}).getByRole('button').click();
   await work.getByRole('button',{name:'Abrir Planejamento',exact:true}).click();
   await expect(page.locator('.arcd-app-shell')).toHaveAttribute('data-tab','plan');
-  await expect(page.getByRole('combobox',{name:'Obra',exact:true}).locator('option:checked')).toHaveText('Residencial Horizonte');
+  await expect(page.getByRole('combobox',{name:'Obra em foco'}).locator('option:checked')).toHaveText('Residencial Horizonte');
   expect(app.commands).toEqual([]);
   expect(app.errors).toEqual([]);
 });
@@ -2388,6 +2387,8 @@ test("transferência entre obras: sai da origem, fica em trânsito e entra no de
   await abrirEstoque();
   const estoque=page.locator(".stock-workspace");
   await estoque.locator(".stock-overview").getByLabel("Obra",{exact:true}).selectOption("a");
+  const maisAcoes=estoque.locator('summary[aria-label="Mais ações do estoque"]');
+  if(await maisAcoes.isVisible())await maisAcoes.click();
   await estoque.getByRole("button",{name:/Transferir para outra obra/}).click();
   const modal=page.getByRole("dialog",{name:"Transferir material para outra obra"});
   await modal.getByLabel("Obra de destino *").selectOption("b");

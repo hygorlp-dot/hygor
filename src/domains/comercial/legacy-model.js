@@ -210,7 +210,7 @@ export const comEtapaLabel=id=>COM_ETAPAS.find(([v])=>v===id)?.[1]||id;
 
 export const comDias=iso=>iso?Math.max(0,Math.floor((Date.now()-new Date(iso).getTime())/86400000)):0;
 
-export const comDateTime=iso=>iso?new Date(iso).toLocaleString("pt-BR"):"-";
+export const comDateTime=iso=>iso?new Date(iso).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):"-";
 
 export const COM_IMOBILIARIO_SECTIONS=[
   {id:"overview",label:"Visão geral",icon:"chart"},

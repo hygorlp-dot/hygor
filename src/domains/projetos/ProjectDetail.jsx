@@ -16,7 +16,7 @@ function ProjectLink({ url, children }) {
   return safe ? <a href={safe} target="_blank" rel="noopener noreferrer">{children}<ExternalLink size={14} aria-hidden="true" /></a> : <span>Link indisponível</span>;
 }
 
-export default function ProjectDetail({ project, data, currentUser, now, active, busy, send, onEdit }) {
+export default function ProjectDetail({ project, data, currentUser, now, active, busy, send, onEdit, onEdited, leaveForm }) {
   const [tab, setTab] = useState("overview");
   const [editor, setEditor] = useState(null);
   const [note, setNote] = useState("");
@@ -31,10 +31,10 @@ export default function ProjectDetail({ project, data, currentUser, now, active,
     if (editor.kind === "review") payload = { ...form, revisionId: editor.record.id };
     if (editor.kind === "adjust") payload = { sessionId: editor.record.id, seconds: Number(form.minutes) * 60, reason: form.reason };
     const result = await send(type, project.id, payload, editor.version);
-    if (result) setEditor(null);
+    if (result) leaveForm(() => setEditor(null), true);
   }
-  const open = (kind, record) => setEditor({ kind, record, version: project.version });
-  const changeTab = value => { setTab(value); setEditor(null); };
+  const open = (kind, record) => leaveForm(() => setEditor({ kind, record, version: project.version }));
+  const changeTab = value => leaveForm(() => { setTab(value); setEditor(null); });
   const hoursByUser = (project.sessions || []).reduce((totals, session) => ({ ...totals, [session.userId]: (totals[session.userId] || 0) + sessionSeconds(session, now) }), {});
 
   return <section className="engineering-detail" aria-label={`Projeto ${project.name}`}>
@@ -45,7 +45,7 @@ export default function ProjectDetail({ project, data, currentUser, now, active,
       {activeHere ? <><output className="engineering-duration" aria-label="Tempo da sessão">{formatDuration(sessionSeconds(active.session, now))}</output><Button disabled={busy} onClick={() => send(CMD.ENG_TIMER_STOPPED, project.id, { sessionId: active.session.id })}><Pause data-icon="inline-start" size={16} />Pausar cronômetro</Button></> : <>
         <Select label="Atividade do cronômetro" value={taskId} onChange={event => setTaskId(event.target.value)}><option value="">Trabalho geral do projeto</option>{(project.tasks || []).map(task => <option key={task.id} value={task.id}>{task.title}</option>)}</Select>
         <Input label="Nota da sessão" value={note} maxLength={1000} onChange={event => setNote(event.target.value)} />
-        <Button disabled={busy || Boolean(active) || !editable} onClick={() => send(CMD.ENG_TIMER_STARTED, project.id, { taskId, note })}><Play data-icon="inline-start" size={16} />Iniciar cronômetro</Button>
+        <Button disabled={busy || Boolean(active) || !editable} disabledReason={busy ? undefined : active ? `Pause antes o cronômetro de ${active.project.name}.` : "Só projetos em andamento registram tempo. Mude a situação em Editar projeto."} onClick={() => send(CMD.ENG_TIMER_STARTED, project.id, { taskId, note })}><Play data-icon="inline-start" size={16} />Iniciar cronômetro</Button>
       </>}
     </div>
     <Tabs value={tab} onValueChange={changeTab}>
@@ -82,6 +82,6 @@ export default function ProjectDetail({ project, data, currentUser, now, active,
         </article>)}
       </TabsContent>
     </Tabs>
-    {editor && <RecordForm key={`${editor.kind}-${editor.record?.id || "new"}`} kind={editor.kind} record={editor.record} project={project} data={data} currentUser={currentUser} busy={busy} onSave={saveRecord} onCancel={() => setEditor(null)} />}
+    {editor && <RecordForm key={`${editor.kind}-${editor.record?.id || "new"}`} kind={editor.kind} record={editor.record} project={project} data={data} currentUser={currentUser} busy={busy} onEdited={onEdited} onSave={saveRecord} onCancel={() => leaveForm(() => setEditor(null), true)} />}
   </section>;
 }

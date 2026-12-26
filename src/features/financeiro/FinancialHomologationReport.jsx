@@ -10,7 +10,7 @@ import {TaskDisclosure} from '../../design-system/patterns/TaskDisclosure.jsx';
 import {RecordListPagination} from '../../design-system/data/RecordListPagination.jsx';
 import {useRecordPage} from '../../design-system/data/useRecordPage.js';
 import {useBreakpoint} from '../../hooks/useBreakpoint.js';
-import {useWorkspaceState} from '../workflow/workspace-session.jsx';
+import {useWorkspaceState} from '../../navigation/workspace-session.jsx';
 import {homologationReport,homologationGroups,projectionFindingTypes} from './homologation-report.js';
 import './document-center.css';
 import './record-continuity.css';

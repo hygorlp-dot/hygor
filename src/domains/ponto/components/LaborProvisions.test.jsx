@@ -87,9 +87,9 @@ describe("provisões trabalhistas", () => {
     await act(async () => { button("Salvar provisões").click(); });
     expect(showToast).toHaveBeenCalledWith("Versão desatualizada", "error");
     const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
-    act(() => { button("Ajustar Paula Reis").click(); });
+    await act(async () => { button("Ajustar Paula Reis").click(); });
     expect(norm(document.body.textContent)).toContain("Reserva de Iveson Alves");
-    act(() => { button("Ajustar Paula Reis").click(); });
+    await act(async () => { button("Ajustar Paula Reis").click(); });
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(norm(document.body.textContent)).toContain("Reserva de Paula Reis");
   });

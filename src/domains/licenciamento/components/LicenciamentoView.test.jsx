@@ -3,6 +3,7 @@ import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import Licenciamento from './LicenciamentoView.jsx';
+import {licencaPorId} from '../legacy-checklists.js';
 
 let host,root;
 beforeEach(()=>{
@@ -57,4 +58,49 @@ it('Aprovados com zero fica neutro',async()=>{
   const aprovados=[...grupo.querySelectorAll('span')].find(s=>s.textContent.startsWith('Aprovados')).querySelector('b');
   expect(aprovados.textContent).toBe('0');
   expect(aprovados.getAttribute('style')).toBeNull();
+});
+
+const digitar=async(campo,valor)=>act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(campo,valor);campo.dispatchEvent(new Event('input',{bubbles:true}));});
+const protocolo=()=>[...host.querySelectorAll('label')].find(l=>l.textContent.startsWith('Nº do protocolo')).control;
+
+it('condições já atendidas ficam recolhidas; pendentes abrem no computador',async()=>{
+  const largura=window.innerWidth;window.innerWidth=1440;
+  const bloco=()=>[...host.querySelectorAll('details')].find(d=>d.textContent.startsWith('Condições de entrada'));
+  await montar(vi.fn());
+  expect(bloco().open).toBe(true);
+  const pre=Object.fromEntries(licencaPorId('simplificada').pre.map(p=>[p.id,true]));
+  await act(async()=>root.render(null));
+  await act(async()=>root.render(<Licenciamento data={{...data,licencas:[{id:'l1',obraId:'o1',tipo:'simplificada',pre,itens:{}}]}} obraIdFixo="o1" showToast={vi.fn()} currentUser={{id:'u1',nome:'Ana',role:'admin'}} dispatchCommand={vi.fn()}/>));
+  expect(bloco().open).toBe(false);
+  window.innerWidth=largura;
+});
+
+it('o protocolo é gravado uma vez, ao sair do campo, sem desfazer o que outra pessoa gravou',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true}));
+  await montar(dispatchCommand);
+  await digitar(protocolo(),'12');await digitar(protocolo(),'123');
+  expect(dispatchCommand).not.toHaveBeenCalled();
+  await act(async()=>protocolo().dispatchEvent(new FocusEvent('focusout',{bubbles:true})));
+  expect(dispatchCommand).toHaveBeenCalledTimes(1);
+  const licenca=dispatchCommand.mock.calls[0][0]({...data,licencas:[{id:'l1',obraId:'o1',version:3,observacoes:'De outra pessoa',itens:{}}]}).payload.license;
+  expect(licenca).toMatchObject({id:'l1',protocolo:'123',observacoes:'De outra pessoa'});
+  expect(host.textContent).toContain('Salvo às');
+});
+
+it('sair da tela sem sair do campo ainda grava a última edição',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true}));
+  await montar(dispatchCommand);
+  await digitar(protocolo(),'789');
+  await act(async()=>root.render(null));
+  expect(dispatchCommand).toHaveBeenCalledTimes(1);
+  expect(comandoDe(dispatchCommand).protocolo).toBe('789');
+});
+
+it('se a gravação falhar, o texto continua no campo com aviso',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:false,reason:'Sem conexão'}));
+  await montar(dispatchCommand);
+  await digitar(protocolo(),'456');
+  await act(async()=>protocolo().dispatchEvent(new FocusEvent('focusout',{bubbles:true})));
+  expect(protocolo().value).toBe('456');
+  expect(host.textContent).toContain('Não foi salvo.');
 });

@@ -7,3 +7,5 @@ export { PageHeader } from "./PageHeader.jsx";
 export { StatusBadge, statusCatalog } from "./StatusBadge.jsx";
 export { SummaryCard } from "./SummaryCard.jsx";
 export { Termo, TermoDica } from "./Termo.jsx";
+export { ConfirmacaoHost } from "./ConfirmacaoHost.jsx";
+export { confirmar, pedirMotivo } from "../confirmacao.js";

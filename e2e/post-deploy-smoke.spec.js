@@ -77,7 +77,7 @@ const CRITICAL_SCREENS = [
     item: 'Gestão do ponto',
     verify: async (page, {mode, company}) => {
       await expect(page.locator('.ponto-geral')).toBeVisible();
-      await expect(page.getByRole('heading', {name: 'Ponto da quinzena', exact: true})).toBeVisible();
+      await expect(page.getByRole('heading', {name: 'Gestão do ponto', exact: true})).toBeVisible();
       if (mode === 'local') {
         const current = COMPANY_FIXTURES[company];
         const other = COMPANY_FIXTURES[company === 'arcd' ? 'mrc' : 'arcd'];

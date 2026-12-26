@@ -36,3 +36,22 @@ it('o engenheiro restrito a uma obra só filtra as conferências por ela, sem gr
   expect(opcoes).not.toContain('Obra Boreal');
   expect(update).not.toHaveBeenCalled();
 });
+
+it('mostra as 5 pendências mais graves e abre o resto em Ver todas; a falha do resumo diário tem nova tentativa',async()=>{
+  const {buscarResumoDiario}=await import('../../api');
+  vi.mocked(buscarResumoDiario).mockResolvedValueOnce({ok:false});
+  const base={...data(),employees:[{id:'e1',active:true}],transacoes:[{id:'t',status:'pendente'}],solicitacoesCompra:[{id:'s',status:'enviada',obraId:'o1'}],pedidos:[{id:'p',status:'enviado',obraId:'o1'}],
+    comercial:{leads:[{id:'l',etapa:'novo'}],atividades:[{id:'at',status:'aberta'}]}};
+  await act(async()=>root.render(<Dashboard data={base} update={vi.fn()} showToast={vi.fn()} onTab={vi.fn()} onAbrirObra={vi.fn()} ultimaSync={null} currentUser={{id:'a',nome:'Admin',role:'admin'}} onBuscar={vi.fn()} onAtualizar={vi.fn()}/>));
+  const visiveis=()=>container.querySelectorAll('.dashboard-pendencias__item:not([hidden])').length;
+  const botao=trecho=>[...container.querySelectorAll('button')].find(b=>b.textContent.includes(trecho));
+  const total=container.querySelectorAll('.dashboard-pendencias__item').length;
+  expect(total).toBeGreaterThan(5);expect(visiveis()).toBe(5);
+  await act(async()=>botao(`Ver todas (${total})`).click());
+  expect(visiveis()).toBe(total);
+  expect(container.textContent).toContain('1 oportunidade precisa de data');
+  expect(container.textContent).not.toMatch(/\b0 (títulos|com recebimento|sem lotação)/);
+  expect(container.textContent).toContain('Clima, notícias e índices não carregaram');
+  await act(async()=>botao('Tentar de novo').click());
+  expect(container.textContent).not.toContain('Clima, notícias e índices não carregaram');
+});

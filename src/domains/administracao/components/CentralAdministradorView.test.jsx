@@ -29,7 +29,7 @@ const render=async(d,intent=null)=>{await act(async()=>root.render(<WorkflowCont
 const type=(el,value)=>{const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;setter.call(el,value);el.dispatchEvent(new Event('input',{bubbles:true}));};
 const search=()=>{const l=[...container.querySelectorAll('label')].find(x=>x.textContent.trim()==='Pesquisar');return document.getElementById(l.htmlFor);};
 
-it('sem registros e sem filtro: um vazio só, sem falar de filtros, e resumo por IA indisponível com motivo',async()=>{
+it('sem registros e sem filtro: um vazio só, sem falar de filtros, e sem pesquisa, indicador ou botão desabilitado',async()=>{
   await render(data([]));
   const texto=container.textContent;
   expect(container.querySelector('h1').textContent).toBe('Central do administrador');
@@ -37,12 +37,9 @@ it('sem registros e sem filtro: um vazio só, sem falar de filtros, e resumo por
   expect(texto).not.toContain('Nenhum resultado em');
   expect(texto).not.toContain('com estes filtros');
   expect(button('Limpar filtros')).toBeUndefined();
-  const resumo=button('Gerar resumo por IA');
-  expect(resumo.getAttribute('aria-disabled')).toBe('true');
-  expect(resumo.getAttribute('data-mrc-role')).toBe('secondary');
-  const {chamarIA}=await import('../../../api');
-  await act(async()=>resumo.click());
-  expect(chamarIA).not.toHaveBeenCalled();
+  expect(button('Gerar resumo por IA')).toBeUndefined();
+  expect(button('Exportar auditoria')).toBeUndefined();
+  expect(container.querySelector('dl')).toBeNull();
 });
 
 it('com filtro ativo sem resultado: o vazio fala do filtro e Limpar filtros restaura a lista',async()=>{
@@ -50,6 +47,13 @@ it('com filtro ativo sem resultado: o vazio fala do filtro e Limpar filtros rest
   expect(container.textContent).toContain('Obra Aurora alterada');
   await act(async()=>type(search(),'inexistente'));
   expect(container.textContent).toContain('Nenhuma alteração com estes filtros');
+  const resumo=button('Gerar resumo por IA');
+  expect(resumo.getAttribute('aria-disabled')).toBe('true');
+  expect(resumo.getAttribute('data-mrc-role')).toBe('secondary');
+  expect(container.textContent).toContain('Não há alterações para resumir ou exportar.');
+  const {chamarIA}=await import('../../../api');
+  await act(async()=>resumo.click());
+  expect(chamarIA).not.toHaveBeenCalled();
   await act(async()=>button('Limpar filtros').click());
   expect(container.textContent).toContain('Obra Aurora alterada');
   expect(container.textContent).not.toContain('com estes filtros');
@@ -58,4 +62,36 @@ it('com filtro ativo sem resultado: o vazio fala do filtro e Limpar filtros rest
 it('o atalho vindo de Ajustes abre Usuários e permissões',async()=>{
   await render(data([]),{tabId:'admin_central',action:'open-users',sequence:1,scope:{}});
   expect(container.querySelector('[aria-current="page"]')?.textContent).toContain('Usuários e permissões');
+});
+
+it('sem resposta da IA, o resumo diz que é automático e Tentar com IA troca pelo texto da IA',async()=>{
+  const api=await import('../../../api');
+  api.verificarStatusIA.mockResolvedValue({ok:true,configured:true});
+  await render(data([{id:'l1',at:'2026-12-20T10:00:00',message:'Mudança',operadorId:'a',type:'salary_change'}]));
+  await act(async()=>button('Gerar resumo por IA').click());
+  expect(container.textContent).toContain('Resumo automático (a IA não respondeu)');
+  expect(container.textContent).not.toMatch(/Resumo executivo por IA/i);
+  api.chamarIA.mockResolvedValueOnce({ok:true,answer:'Texto da IA.'});
+  await act(async()=>button('Tentar com IA').click());
+  expect(container.textContent).toContain('Resumo executivo por IA');
+  expect(container.textContent).toContain('Texto da IA.');
+  expect(button('Tentar com IA')).toBeUndefined();
+  api.verificarStatusIA.mockResolvedValue({ok:true,configured:false});
+});
+
+it('tipo de evento aparece com nome, e código desconhecido vira Outra alteração',async()=>{
+  await render(data([{id:'l1',at:'2026-12-20T10:00:00',message:'A',type:'salary_change'},{id:'l2',at:'2026-12-20T11:00:00',message:'B',type:'xpto_novo'}]));
+  const opcoes=[...container.querySelectorAll('option')].map(o=>o.textContent);
+  expect(opcoes).toContain('Mudança de salário');
+  expect(opcoes).toContain('Outra alteração (xpto novo)');
+  expect(container.textContent).not.toMatch(/salary_change|xpto_novo/);
+});
+
+it('período invertido mostra o erro no campo Até',async()=>{
+  await render(data([{id:'l1',at:'2026-12-20T10:00:00',message:'A'}]));
+  const campo=nome=>document.getElementById([...container.querySelectorAll('label')].find(l=>l.textContent.trim()===nome).htmlFor);
+  await act(async()=>type(campo('Desde'),'2026-12-20'));
+  await act(async()=>type(campo('Até'),'2026-12-01'));
+  expect(campo('Até').getAttribute('aria-invalid')).toBe('true');
+  expect(container.textContent).toContain('A data final vem antes da inicial.');
 });

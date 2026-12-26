@@ -6,7 +6,7 @@ import { Button } from "../../../design-system/primitives/Button";
 import { Input } from "../../../design-system/primitives/Input";
 import { RecordAction } from "../../../design-system/primitives/RecordAction.jsx";
 import { RecordPanel } from "../../../features/workflow/RecordPanel.jsx";
-import { useWorkspaceState } from "../../../features/workflow/workspace-session.jsx";
+import { useWorkspaceState } from "../../../navigation/workspace-session.jsx";
 import { useBreakpoint } from "../../../hooks/useBreakpoint";
 import "./purchase-document-list.css";
 

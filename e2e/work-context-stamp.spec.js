@@ -59,7 +59,7 @@ test('Materiais e compras abre o pedido recebido da etapa',async({page},info)=>{
     itens:[{id:'order-line',materialId:'steel',qtd:10,qtdRecebida:10,recebimentos:[{data:'2026-11-04',qtd:10}]}]}];
   const theme=page.viewportSize().width<768?'noite':'marcell';
   const errors=await enter(page,'plan',state,theme);
-  await screenObra(page).selectOption('a');
+  await stamp(page).selectOption('a');
   await page.getByRole('button',{name:'Materiais e compras',exact:true}).click();
   const panel=page.getByRole('region',{name:'Materiais e compras da etapa'});
   const stageSelect=panel.getByLabel('Etapa do planejamento');
@@ -93,19 +93,20 @@ test('separa avanço, boletim e custo reconhecido da obra no mês',async({page},
   state.notasFiscais=[{id:'cost',obraId:'a',numero:'77',status:'aprovada',valorBruto:731,competencia:'2026-11',emissao:'2026-11-01'}];
   const theme=page.viewportSize().width<768?'noite':'marcell';
   const errors=await enter(page,'plan',state,theme);
-  await screenObra(page).selectOption('a');
+  await stamp(page).selectOption('a');
   const summary=page.getByRole('group',{name:'Avanço e orçamento'});
   await expect(summary).toContainText('Valor do avanço informado');
   await expect(summary).toContainText('31,25%');
   await expect(summary).toContainText('Medição 1 · 22/10/2026');
   await expect(summary).not.toContainText('99%');
+  await page.getByText('Mais detalhes: orçamento em uso, linha de base e DRE',{exact:true}).click();
   await expect(page.getByRole('note').filter({hasText:'Vínculos por item com valor'})).toBeVisible();
   await summary.screenshot({path:info.outputPath(`planejamento-avanco-${theme}.png`)});
   const dre=page.getByRole('region',{name:'Integração com o DRE'});
   await dre.getByText('Resultado no DRE · 11/2026',{exact:true}).click();
   await dre.getByRole('button',{name:'Consultar valores no DRE'}).click();
   await expect(dre).toContainText(/R\$\s*1\.531,00/);
-  await screenObra(page).selectOption('b');
+  await stamp(page).selectOption('b');
   await expect(summary).toContainText('Sem boletim aprovado');
   await expect(dre).not.toContainText('1.531,00');
   await dre.getByText('Resultado no DRE · 11/2026',{exact:true}).click();
@@ -123,13 +124,13 @@ test('o calendário indica dias trabalhados e distingue feriados por ano',async(
   plan.feriados=[{data:'2026-12-25',nome:'Natal'},{data:'2027-12-25',nome:'Natal'}];
   const theme=page.viewportSize().width<768?'noite':'marcell';
   const errors=await enter(page,'plan',state,theme);
-  await screenObra(page).selectOption('a');
+  await stamp(page).selectOption('a');
   const days=page.getByRole('button',{name:'Dias',exact:true});
   if(!await days.isVisible())await page.getByText('Escala, calendário e colunas',{exact:true}).click();
   await days.click();
-  const dialog=page.getByRole('dialog',{name:'Calendario de trabalho',exact:true});
+  const dialog=page.getByRole('dialog',{name:'Calendário de trabalho',exact:true});
   const sunday=dialog.getByRole('button',{name:'Dom',exact:true});
-  const saturday=dialog.getByRole('button',{name:'Sab',exact:true});
+  const saturday=dialog.getByRole('button',{name:'Sáb',exact:true});
   await expect(sunday).toHaveAttribute('aria-pressed','false');
   await expect(saturday).toHaveAttribute('aria-pressed','true');
   expect(await saturday.evaluate(el=>getComputedStyle(el).backgroundColor)).not.toBe(
@@ -155,11 +156,12 @@ test('o cronograma identifica o orçamento de controle ou o rascunho vinculado',
   const theme=page.viewportSize().width<768?'noite':'marcell';
   const errors=await enter(page,'plan',state,theme);
   const source=page.getByRole('note').filter({hasText:'Orçamento em uso no cronograma'});
-  await screenObra(page).selectOption('a');
+  await stamp(page).selectOption('a');
+  await page.getByText('Mais detalhes: orçamento em uso, linha de base e DRE',{exact:true}).click();
   await expect(source).toContainText(`V1 · ${original.nome} · Rascunho vinculado ao plano.`);
   await expect(source).not.toContainText('Revisão R02');
   await source.screenshot({path:info.outputPath(`planejamento-origem-${theme}.png`)});
-  await screenObra(page).selectOption('b');
+  await stamp(page).selectOption('b');
   await expect(source).toContainText(`V3 · ${approved.nome} · Orçamento de controle ativo.`);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   expect(errors).toEqual([]);
@@ -181,6 +183,7 @@ for(const theme of ['marcell','noite','vidro'])test(`Obras mantém a versão de 
   await expect(main.getByText('V3 · APROVADA',{exact:true})).toBeVisible();
   if(mobile)await screen.selectOption('plan');
   else await main.getByRole('button',{name:'Planejamento',exact:true}).click();
+  await page.getByText('Mais detalhes: orçamento em uso, linha de base e DRE',{exact:true}).click();
   const note=main.getByRole('note').filter({hasText:'Orçamento em uso no cronograma'});
   await expect(note).toContainText(`V3 · ${budget.nome} · Orçamento de controle ativo.`);
   await note.screenshot({path:info.outputPath(`planejamento-controle-${theme}.png`)});
@@ -278,7 +281,9 @@ test('a obra do carimbo vale para Planejamento e Avanço físico, nos dois senti
   const errors=await enter(page,'plan');
   await expect(stamp(page)).toBeVisible();
   await stamp(page).selectOption('b');
-  await expect(screenObra(page)).toHaveValue('b');
+  await expect(stamp(page)).toHaveValue('b');
+  // O Planejamento só tem obras ativas aqui: a escolha fica no topo, sem seletor repetido.
+  await expect(screenObra(page)).toHaveCount(0);
   // Outra tela que segue o carimbo abre já na obra escolhida.
   await page.evaluate(()=>{sessionStorage.setItem('arcd_med_obra','');});
   await page.keyboard.press('Control+k');
@@ -286,9 +291,10 @@ test('a obra do carimbo vale para Planejamento e Avanço físico, nos dois senti
   await search.fill('Avanço físico');
   await search.locator('xpath=../..').getByRole('button').filter({hasText:'Avanço físico'}).first().click();
   await expect(page.getByRole('heading',{name:'Avanço físico',exact:true})).toBeVisible();
-  await expect(screenObra(page)).toHaveValue('b');
-  // Trocar a obra na tela muda o carimbo.
-  await screenObra(page).selectOption('a');
+  // Sem obra concluída, a tela não repete o seletor: a obra do topo vale ao chegar e ao trocar.
+  await expect(screenObra(page)).toHaveCount(0);
+  await expect(stamp(page)).toHaveValue('b');
+  await stamp(page).selectOption('a');
   await expect(stamp(page)).toHaveValue('a');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   expect(errors).toEqual([]);
@@ -362,7 +368,10 @@ test('Estoque, Licenciamento, Marcos e Curva A e Terceirizados seguem o carimbo'
   await stamp(page).selectOption('b');
   for(const label of ['Estoque','Licenciamento','Marcos e Curva A','Terceirizados']){
     await open(label);
-    await expect(label==='Terceirizados'?cadastroObra:screenObra(page),label).toHaveValue('b');
+    await expect(stamp(page),label).toHaveValue('b');
+    // Licenciamento e Marcos só mostram seletor próprio quando há obra concluída.
+    if(['Licenciamento','Marcos e Curva A'].includes(label))await expect(screenObra(page),label).toHaveCount(0);
+    else await expect(label==='Terceirizados'?cadastroObra:screenObra(page),label).toHaveValue('b');
   }
   // "Todas as obras" nos Terceirizados limpa o carimbo. Com o carimbo vazio o
   // Estoque abre na primeira obra; trocar a obra nele grava o carimbo.
@@ -380,9 +389,10 @@ test('Estoque, Licenciamento, Marcos e Curva A e Terceirizados seguem o carimbo'
 test('o nome da obra no topo aparece inteiro, também no celular',async({page})=>{
   const errors=await enter(page,'cmp');
   await stamp(page).selectOption('b');
-  // Largura natural = a de uma cópia sem limite de largura (cabe a maior obra da lista).
+  // Largura natural = a de uma cópia sem limite, só com a obra escolhida. Nome maior que a tela fica inteiro na dica.
+  await expect(stamp(page)).toHaveAttribute('title','Residencial Horizonte');
   const largura=await stamp(page).evaluate(el=>{
-    const copia=el.cloneNode(true);copia.style.cssText='position:absolute;visibility:hidden;width:auto;max-width:none;min-width:0;flex:none';
+    const copia=el.cloneNode(false);copia.append(el.selectedOptions[0].cloneNode(true));copia.style.cssText='position:absolute;visibility:hidden;width:auto;max-width:none;min-width:0;flex:none';
     el.parentNode.appendChild(copia);const natural=copia.getBoundingClientRect().width;copia.remove();
     return {natural:Math.ceil(natural),atual:Math.floor(el.getBoundingClientRect().width)};
   });
@@ -419,7 +429,7 @@ for(const theme of ['marcell','noite','vidro'])test(`Relatórios exibem os filtr
   }
   await month.selectOption('2026-9');
   await stamp(page).selectOption('b');
-  await expect(main.getByRole('note').filter({hasText:'Indicadores e exportação'})).toContainText(/Residencial Horizonte.*outubro 2026/i);
+  await expect(main.getByLabel('Escopo da análise',{exact:true})).toHaveValue('b');
   await page.screenshot({path:info.outputPath('painel-analitico.png'),animations:'disabled'});
   await openReport('caixa','Caixa de obra');
   await expect(month).toHaveCount(0);
@@ -472,7 +482,7 @@ for(const theme of ['marcell','noite','vidro'])test(`Folha leva obra, quinzena e
   const revealScope=async()=>{
     if(!await payrollScope.isVisible())await payroll.locator('summary').filter({hasText:'Competência e escopo'}).click();
   };
-  await payroll.getByRole('heading',{name:'Folha de Pagamento'}).waitFor();
+  await payroll.getByRole('heading',{name:'Folha de pagamento'}).waitFor();
   await revealScope();
   await payrollScope.getByLabel('Mês de referência',{exact:true}).selectOption('9');
   await payrollScope.getByLabel('Ciclo da folha',{exact:true}).selectOption('2');
@@ -486,14 +496,14 @@ for(const theme of ['marcell','noite','vidro'])test(`Folha leva obra, quinzena e
   await expect(point.getByLabel('Ciclo',{exact:true})).toHaveValue('2');
   await expect(point.getByLabel('Obra',{exact:true})).toHaveValue('a');
   await expect(point.getByRole('button',{name:'Pessoal de obra',exact:true})).toHaveAttribute('aria-current','page');
-  await expect(point.getByRole('heading',{name:'Ponto da quinzena'})).toBeVisible();
+  await expect(point.getByRole('heading',{name:'Gestão do ponto'})).toBeVisible();
   const employeeRow=point.getByRole('row').filter({hasText:employee.name});
   await expect(employeeRow.getByTitle('Presente',{exact:true})).toHaveCount(1);
   await expect(employeeRow.getByTitle('Falta',{exact:true})).toHaveCount(1);
   expect(await employeeRow.getByTitle('Sem registro',{exact:true}).count()).toBeGreaterThan(0);
   await page.screenshot({path:info.outputPath('ponto-mesmo-recorte.png'),animations:'disabled'});
   await page.getByRole('button',{name:/^Voltar a Folha$/}).click();
-  await payroll.getByRole('heading',{name:'Folha de Pagamento'}).waitFor();
+  await payroll.getByRole('heading',{name:'Folha de pagamento'}).waitFor();
   await revealScope();
   await expect(payrollScope.getByLabel('Obra',{exact:true})).toHaveValue('a');
   await expect(payrollScope.getByLabel('Mês de referência',{exact:true})).toHaveValue('9');

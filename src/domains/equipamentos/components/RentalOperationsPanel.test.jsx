@@ -744,7 +744,7 @@ describe("responsividade pelo modelo (sem depender de pixels)", () => {
       expect(row.querySelector(".ro-inline-period").textContent).toContain("→");
     });
     const venceRow = container.querySelector('tr[data-row-id="L1"]');
-    expect(norm(venceRow.querySelector(".ro-inline-period").textContent)).toContain("Vence em 3 dia(s)"); // o alerta de prazo também acompanha
+    expect(norm(venceRow.querySelector(".ro-inline-period").textContent)).toContain("Vence em 3 dias"); // o alerta de prazo também acompanha
   });
 
   it("o CSS responde à largura do painel (container query) e não à da janela", () => {

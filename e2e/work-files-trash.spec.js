@@ -14,10 +14,10 @@ for(const width of [390,1440])test.describe(`${width}px`,()=>{
   if(route.request().postDataJSON()?.action!=='trash-document')return route.continue();
   calls++;if(calls===1){await route.fetch();return route.fulfill({status:503,json:{error:'Resposta perdida na conexão. Tente concluir a exclusão.'}});}return route.continue();
  });
- await page.getByRole('button',{name:'Excluir documento',exact:true}).click();
+ await page.locator('summary[aria-label="Mais ações do documento"]').click();await page.getByRole('button',{name:'Excluir documento',exact:true}).click();
  let dialog=page.getByRole('dialog',{name:'Excluir documento?',exact:true});await expect(dialog).toContainText(name);await expect(dialog).toContainText('2 revisões');
- if(width===1440){await page.keyboard.press('Escape');await expect(page.getByRole('button',{name:'Excluir documento',exact:true})).toBeFocused();}else await dialog.getByRole('button',{name:'Cancelar',exact:true}).click();expect(calls).toBe(0);await expect(page.getByRole('button',{name,exact:true})).toBeVisible();
- await page.getByRole('button',{name:'Excluir documento',exact:true}).click();
+ if(width===1440){await page.keyboard.press('Escape');await expect(page.locator('summary[aria-label="Mais ações do documento"]')).toBeFocused();}else await dialog.getByRole('button',{name:'Cancelar',exact:true}).click();expect(calls).toBe(0);await expect(page.getByRole('button',{name,exact:true})).toBeVisible();
+ await page.locator('summary[aria-label="Mais ações do documento"]').click();await page.getByRole('button',{name:'Excluir documento',exact:true}).click();
  await expect(dialog).toHaveCSS('opacity','1');
  if(width===390){for(const label of ['Cancelar','Excluir documento']){const box=await dialog.getByRole('button',{name:label,exact:true}).boundingBox();expect(box.height).toBeGreaterThanOrEqual(44);}}
  await page.screenshot({path:`artifacts/files-trash-confirm-${width}.png`,fullPage:false,animations:'disabled'});

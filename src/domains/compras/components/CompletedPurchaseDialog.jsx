@@ -94,7 +94,7 @@ export default function CompletedPurchaseDialog({data,obras,obraId,user,dispatch
   setError(attempt.current.command?UNCONFIRMED_COMMAND:result?.reason||'Confira os dados e tente novamente.');
  }
  return <>
-  <Modal title="Registrar compra já realizada" onClose={guard.requestClose} wide panelClass="purchase-form-panel" footer={<>
+  <Modal title="Registrar compra já realizada" guardEdits={false} onClose={guard.requestClose} wide panelClass="purchase-form-panel" footer={<>
    {error&&<p role="alert" className="arcd-dialog__error">{error}</p>}
    <Button variant="secondary" disabled={busy} onClick={guard.requestClose}>Cancelar</Button>
    <Button disabled={busy} onClick={submit}>{busy?'Registrando…':retry?'Reenviar registro':'Confirmar compra'}</Button>

@@ -77,7 +77,7 @@ for (const width of [390, 1440]) test.describe(`${width}px`, () => {
       await expect(revenue).toHaveCount(0);
       await expect(page.getByText('Despesa QA da obra A', { exact: true })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'DRE PDF', exact: true })).toBeDisabled();
-      await expect(page.getByRole('button', { name: 'Excel Completo', exact: true })).toBeDisabled();
+      await expect(page.getByRole('button', { name: 'Excel completo', exact: true })).toBeDisabled();
       await check('dre-carregando');
       await work.selectOption('a');
       await expect(revenue).toContainText('111.111,00');
@@ -128,7 +128,7 @@ for (const width of [390, 1440]) test.describe(`${width}px`, () => {
     await expect(notice).toBeVisible();
     await expect(revenue).not.toContainText('111.111,00');
     await expect(pdf).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Excel Completo' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Excel completo' })).toBeEnabled();
     await check('dre-calculo-local');
 
     responseMode = 'incomplete';

@@ -21,7 +21,6 @@ it('orçamento sem composição explica por que não há insumos e bloqueia a pr
   const gerar=[...host.querySelectorAll('button')].find(b=>b.textContent.trim()==='Gerar proposta ABC');
   expect(gerar.disabled).toBe(true);
   expect(gerar.getAttribute('aria-describedby')).toBe('abc-sem-insumos');
-  const zero=[...host.querySelectorAll('.page-hero__stat-label')].find(p=>p.textContent==='Sem pedido').nextElementSibling;
-  expect(zero.textContent).toBe('0');
-  expect(zero.getAttribute('style')).toBeNull();
+  // Sem curva aprovada não há o que contar: a faixa de zeros não aparece.
+  expect(host.querySelector('[aria-label="Indicadores da Curva A"]')).toBeNull();
 });

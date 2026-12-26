@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import {ArrowLeft} from "lucide-react";
-import {Button} from "../../design-system/primitives/Button.jsx";
-import {useWorkflow} from "./WorkflowNavigation.jsx";
+import {Button} from "../design-system/primitives/Button.jsx";
+import {useWorkflow} from "../features/workflow/WorkflowNavigation.jsx";
 
 // View preferences live only in this user's mounted app session, never in the API.
 export function useWorkspaceState(screen,key,initial,instance=""){

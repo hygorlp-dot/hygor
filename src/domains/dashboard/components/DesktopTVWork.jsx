@@ -7,11 +7,14 @@ export function DesktopTVWork({ item, photo }) {
   const progress = Math.max(0, Math.min(100, item.progresso));
   const semAvanco = !item.temPlanejamento && !(Number(item.progresso) > 0);
   const indicators = [
-    ["Diário de obra", item.diarioHoje ? "Concluído" : "Pendente", !item.diarioHoje && item.equipe > 0],
+    ["Diário de obra", item.diarioHoje ? "Concluído" : item.equipe ? "Pendente" : "Sem equipe", !item.diarioHoje && item.equipe > 0],
     ["Atrasos", item.atrasadas, item.atrasadas > 0],
     ["Qualidade", item.qualidade, item.qualidade > 0],
     ["Compras", item.compras, item.compras > 0],
   ];
+
+  // O diário pendente já aparece nos indicadores acima; o rodapé mostra só o que falta dizer.
+  const pendencias = item.necessidades.filter(texto => texto !== "Diário de hoje pendente");
 
   return (
     <article className="desktop-tv-work">
@@ -21,7 +24,7 @@ export function DesktopTVWork({ item, photo }) {
             {item.situacaoRotulo ? `${item.situacaoRotulo}${item.motivo ? ` · ${item.motivo}` : ""}` : STATUS[item.severidade]}
           </p>
           <h2>{item.obra.name}</h2>
-          <p>{contar(item.equipe, "pessoa", "pessoas")} em campo{item.obra.engineer && ` · Eng. ${item.obra.engineer}`}</p>
+          <p>{item.pausada && "Pausada · "}{contar(item.equipe, "pessoa", "pessoas")} na equipe{item.obra.engineer && ` · Eng. ${item.obra.engineer}`}</p>
         </div>
         {photo && <img key={photo.url} src={photo.url} alt={photo.legenda} onError={event => { event.currentTarget.hidden = true; }} />}
       </header>
@@ -30,7 +33,7 @@ export function DesktopTVWork({ item, photo }) {
       {semAvanco
         ? <div className="desktop-tv-work__progress" data-empty="true">
           <div>
-            <strong>— <span>sem avanço medido</span></strong>
+            <strong><span>Sem avanço lançado</span></strong>
             <span>Sem cronograma</span>
           </div>
         </div>
@@ -52,7 +55,7 @@ export function DesktopTVWork({ item, photo }) {
         ))}
       </dl>
       <footer>
-        <span>{item.necessidades[0] || "Sem pendências operacionais"}{item.necessidades.length > 1 && ` · +${item.necessidades.length - 1}`}</span>
+        <span>{pendencias.slice(0, 2).join(" · ") || !item.necessidades.length && "Sem pendências operacionais"}{pendencias.length > 2 && ` · mais ${pendencias.length - 2}`}</span>
         {item.prazo !== null && <span data-tone={item.prazo < 0 ? "critical" : undefined}>
           {item.prazo < 0
             ? `Prazo vencido há ${contar(-item.prazo, "dia", "dias")}`

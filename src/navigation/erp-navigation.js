@@ -41,5 +41,10 @@ export function visibleErpModules(allowedTabs=[],colors={}) {
   }).filter(group=>group.tabs.length);
 }
 
+// Subáreas de "Propostas e contratos" e "Gestão comercial" não têm item próprio
+// no menu: o item da tela que as reúne fica marcado.
+const MENU_DA_SUBAREA={com_propostas:"com_deals",com_negociacoes:"com_deals",com_contratos:"com_deals",com_clientes:"com_deals",com_parceiros:"com_deals",com_relatorios:"com_management",com_metas:"com_management",com_perdas:"com_management"};
+export const menuTabFor = (tabId,groupTabs=[]) => !groupTabs.includes(tabId)&&groupTabs.includes(MENU_DA_SUBAREA[tabId])?MENU_DA_SUBAREA[tabId]:tabId;
+
 export const activeErpModule = (groups,tabId) =>
   groups.find(group=>group.id===moduleForTab(tabId)?.id)||groups[0];

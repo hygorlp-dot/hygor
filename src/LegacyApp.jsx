@@ -16,7 +16,7 @@ import { Ponto, PontoGeral, pointOperationId } from './features/ponto/Ponto.jsx'
 import { ObraDetalhe } from './features/obra/ObraDetalhe.jsx';
 import { Dashboard, DashboardEngenheiro } from './features/dashboard/Dashboard.jsx';
 import { DEFAULT, normalizeData } from './domains/data/normalize-data.js';
-import { LEGACY_GLOBAL_CSS as G } from './features/shell/global-styles.js';
+import G from './features/shell/legacy-global.css?inline';
 import { BrandMark } from './features/shell/BrandMark.jsx';
 import { DesktopSidebar } from './features/shell/DesktopSidebar.jsx';
 import {DREEmpresa} from './features/dre/DreEmpresa.jsx';
@@ -29,6 +29,7 @@ import {PublicationReview} from "./client-portal/components/PublicationReview.js
 import {ReportIdentityDialog} from './reports/ReportIdentityDialog.jsx';
 import { WorkspaceCommandBar } from './design-system/patterns/WorkspaceCommandBar.jsx';
 import {WorkContextStamp} from './features/workflow/WorkContextStamp.jsx';
+import {ConfirmacaoHost} from './design-system/patterns/ConfirmacaoHost.jsx';
 import {ScopeNote} from './design-system/patterns/ScopeNote.jsx';
 import {DashboardFinancialReading} from './domains/dashboard/components/DashboardFinancialReading.jsx';
 import {DashboardDailyOperation} from './domains/dashboard/components/DashboardDailyOperation.jsx';
@@ -120,6 +121,7 @@ import { BRAND } from "./brand/identity.js";
 import { FinancialOverviewMetrics } from "./features/financeiro/FinancialOverviewMetrics.jsx";
 import { PageHeader } from "./design-system/patterns/PageHeader.jsx";
 import { contar, UI_TEXT } from "./design-system/copy.js";
+import {menuTabFor} from './navigation/erp-navigation.js';
 import { WorkspaceNavigation } from "./design-system/patterns/WorkspaceNavigation.jsx";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { lazyWithCssRetry as lazy } from "./lib/lazy-with-css-retry.js";
@@ -128,8 +130,9 @@ import { useWorkspaceNavigation } from "./navigation/use-workspace-navigation.js
 import { buildGlobalSearchIndex } from "./navigation/global-search.js";
 import { BuscaGlobal } from "./navigation/BuscaGlobal.jsx";
 import { Obsoletos } from "./domains/administracao/components/Obsoletos.jsx";
+import { podeAcessarAba } from "./domains/administracao/abas-acesso.js";
 import { WorkflowContext } from "./features/workflow/WorkflowNavigation.jsx";
-import { WorkflowReturn } from "./features/workflow/workspace-session.jsx";
+import { WorkflowReturn } from "./navigation/workspace-session.jsx";
 import {LaborAreaTabs} from './domains/rh/components/LaborAreaTabs.jsx';
 
 import MonthlyDreMemorial from "./features/financeiro/MonthlyDreMemorial.jsx";
@@ -755,6 +758,11 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
     .filter(o => o.status==="active" && (!currentUser?.obraId || o.id===currentUser.obraId))
     .sort((a,b)=>a.name.localeCompare(b.name)),
     [data?.obras, currentUser?.obraId]);
+  // O topo lista também as pausadas: as telas que o seguem trabalham com elas. Concluídas ficam no arquivo.
+  const obrasDoTopo = useMemo(() => (data?.obras||[])
+    .filter(o => o.status!=="done" && (!currentUser?.obraId || o.id===currentUser.obraId))
+    .sort((a,b)=>a.name.localeCompare(b.name)),
+    [data?.obras, currentUser?.obraId]);
   // Usuário vinculado a uma obra: o topo mostra só o nome dela, sem escolha. O
   // carimbo vazio levaria as telas com "Todas as obras" para fora da obra dele,
   // e o de outra pessoa (tablet compartilhado, "Trocar de usuário") mostraria
@@ -966,7 +974,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
               {currentUser.financeAccess===true&&<StandardButton variant="secondary" size="sm" onClick={trocarPerfil} disabled={switchingCompany}>
                 {currentUser.role==="financeiro"?"Voltar a Compras":"Entrar em Financeiro"}
               </StandardButton>}
-              <WorkContextStamp obras={obrasMenuEngenharia} todasObras={data?.obras||[]}/>
+              <WorkContextStamp obras={obrasDoTopo} todasObras={data?.obras||[]}/>
             </div>
 
             {/* Usuário logado + ponto rápido */}
@@ -1001,7 +1009,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
               )}
             </div>
             {!isDesktop&&operationalWorkspace&&<div className="workspace-mobile-navigation">
-              <SelectControl key={activeGroup?.id} className="workspace-module-select" aria-label={activeGroup?`Telas de ${activeGroup.label}`:"Telas disponíveis"} value={tab==="obras"&&obrasMenuEngenharia.some(obra=>obra.id===obraAberta)?`obra:${obraAberta}`:tab} onChange={event=>event.target.value.startsWith("obra:")?irPara("obras",event.target.value.slice(5)):irPara(event.target.value)}>
+              <SelectControl key={activeGroup?.id} className="workspace-module-select" aria-label={activeGroup?`Telas de ${activeGroup.label}`:"Telas disponíveis"} value={tab==="obras"&&obrasMenuEngenharia.some(obra=>obra.id===obraAberta)?`obra:${obraAberta}`:menuTabFor(tab,activeGroup?.tabs)} onChange={event=>event.target.value.startsWith("obra:")?irPara("obras",event.target.value.slice(5)):irPara(event.target.value)}>
                 {activeGroup?.tabs.map(id=><option key={id} value={id}>{TAB_META[id]?.label||id}</option>)}
                 {activeGroup?.id==="eng_grp"&&obrasMenuEngenharia.length>0&&<optgroup label="Obras ativas">{obrasMenuEngenharia.map(obra=><option key={obra.id} value={`obra:${obra.id}`}>{obra.name}</option>)}</optgroup>}
               </SelectControl>
@@ -1050,7 +1058,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
           {tab === "projetos" && <Suspense fallback={<LoadingState label="projetos"/>}><ProjetosEngenharia data={data} currentUser={currentUser} dispatchCommand={dispatchOperationalCommand} showToast={showToast} onRefresh={async()=>{const fresh=await loadDataWithMeta();if(!fresh?.data)throw new Error("Falha ao atualizar projetos.");await update({__adotarServidorPatch:true,sections:{engineeringProjects:fresh.data.engineeringProjects||[]},updatedAt:fresh.updatedAt});}} /></Suspense>}
           {tab === "arquivos" && <Suspense fallback={<LoadingState label="arquivos"/>}><ArquivosObra data={data} initialWorkId={obraAberta} currentUser={currentUser} dispatchCommand={dispatchOperationalCommand} onRefresh={async()=>{const fresh=await loadDataWithMeta();if(!fresh?.data)throw new Error("Falha ao atualizar arquivos.");await update({__adotarServidorPatch:true,sections:{workFileCabinets:fresh.data.workFileCabinets||[]},updatedAt:fresh.updatedAt});}} /></Suspense>}
           {tab === "plan"   && <Suspense fallback={<LoadingState label="planejamento"/>}><Planejamento data={data} update={update} showToast={showToast} currentUser={currentUser} dispatchCommand={dispatchOperationalCommand} /></Suspense>}
-          {tab === "plan_suprimentos" && <Suspense fallback={<LoadingState label="suprimentos"/>}><LazyMarcosCurvaASuprimentos data={data} update={update} showToast={showToast} currentUser={currentUser} /></Suspense>}
+          {tab === "plan_suprimentos" && <Suspense fallback={<LoadingState label="suprimentos"/>}><LazyMarcosCurvaASuprimentos data={data} update={update} showToast={showToast} currentUser={currentUser} onAbrirOrcamento={podeAcessarAba(currentUser,"orc")?obraId=>navigateWorkflow("orc",{obraId}):undefined} /></Suspense>}
           {tab === "rdo"    && <Suspense fallback={<LoadingState label="diário de obra"/>}><DiarioObra data={data} showToast={showToast} currentUser={currentUser} dispatchCommand={dispatchOperationalCommand} /></Suspense>}
           {tab === "conferencia" && <Suspense fallback={<LoadingState label="conferência"/>}><Conferencia data={data} showToast={showToast} currentUser={currentUser} dispatchCommand={dispatchOperationalCommand} /></Suspense>}
           {tab === "med"    && <MedicaoEvolucao data={data} update={update} showToast={showToast} currentUser={currentUser} dispatchCommand={dispatchOperationalCommand} onAbrirPlanejamento={()=>irPara("plan")}/>}
@@ -1106,7 +1114,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
               }}>
                 {activeGroup?.tabs.map(tabId => {
                   const meta = TAB_META[tabId];
-                  const isActive = tab === tabId;
+                  const isActive = menuTabFor(tab,activeGroup.tabs) === tabId;
                   return (
                     <button key={tabId} data-active={isActive} onClick={() => irPara(tabId)} style={{
                       flexShrink:0,
@@ -1166,6 +1174,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
         )}
       </div>
       <ReportIdentityDialog pageId={tab} allowedTabs={allowedTabs}/>
+      <ConfirmacaoHost/>
       <Toast toast={toast} onDismiss={dismissToast} onPause={pauseToast} onResume={resumeToast}/>
       {buscaAberta && currentUser && (
         <BuscaGlobal indice={indiceBusca} allowedTabs={allowedTabs} onIr={irPara} onFechar={()=>setBuscaAberta(false)}/>

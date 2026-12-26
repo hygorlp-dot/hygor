@@ -6,7 +6,7 @@ const employees = [{ id: "e1", name: "José Silva", obra: "a", active: true }];
 const obras = [{ id: "a", name: "Alameda" }, { id: "b", name: "Galpão" }];
 const evento = (tipoEvento, hora, obraId = "a") => ({ eventId: `${tipoEvento}-${hora}`, employeeId: "e1", tipoRegistro: "ponto", tipoEvento, marcadoEm: `2026-10-28T${hora}:00Z`, obraId, horaConfiavel: true });
 const montar = (marcacoes = [], extra = {}) => montarEquipeObras({ employees, obras, marcacoes, agora, ...extra });
-describe("Equipe nas Obras: projeção da jornada", () => {
+describe("Equipe nas obras: projeção da jornada", () => {
   it("entrada, intervalo, retorno e saída deslocam uma única representação", () => {
     const eventos = [evento("entrada", "10:00"), evento("intervalo", "15:00"), evento("retorno", "16:00"), evento("saida", "19:00")];
     expect(montar(eventos.slice(0, 1))[0]).toMatchObject({ situacao: "atividade", obraId: "a" });

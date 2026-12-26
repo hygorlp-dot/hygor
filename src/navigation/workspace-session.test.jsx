@@ -1,7 +1,7 @@
 import {act} from "react";
 import {createRoot} from "react-dom/client";
 import {afterEach,expect,it} from "vitest";
-import {WorkflowContext} from "./WorkflowNavigation.jsx";
+import {WorkflowContext} from "../features/workflow/WorkflowNavigation.jsx";
 import {useWorkspaceState} from "./workspace-session.jsx";
 let root,container;
 afterEach(()=>{act(()=>root?.unmount());container?.remove();root=null;container=null;});

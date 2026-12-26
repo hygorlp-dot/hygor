@@ -12,12 +12,15 @@ import {Input} from "../ui/input";
 import {Label} from "../ui/label";
 import {Tabs, TabsContent, TabsList, TabsTrigger} from "../ui/tabs";
 
-function AccessError({message}) {
+function AccessError({message,id=undefined}) {
   if (!message) return null;
-  return <Alert variant="destructive" className="mrc-access__notice">
+  return <Alert id={id} variant="destructive" className="mrc-access__notice">
     <AlertDescription>{message}</AlertDescription>
   </Alert>;
 }
+
+// Marca o campo recusado e o liga à mensagem de erro e à dica.
+const marcar=(campo,id,erroId,dica="")=>({"aria-invalid":campo===id||undefined,"aria-describedby":[dica,campo===id&&erroId].filter(Boolean).join(" ")||undefined});
 
 function PasswordChangeDialog({email, onClose, onChanged, triggerRef}) {
   const [account,setAccount]=useState(email);
@@ -25,17 +28,20 @@ function PasswordChangeDialog({email, onClose, onChanged, triggerRef}) {
   const [next,setNext]=useState("");
   const [confirmation,setConfirmation]=useState("");
   const [error,setError]=useState("");
+  const [campo,setCampo]=useState("");
   const [saving,setSaving]=useState(false);
 
   async function submit(event){
     event.preventDefault();
     if(saving)return;
     if(next.length<8||next!==confirmation){
+      const alvo=next.length<8?"change-next":"change-confirmation";
+      setCampo(alvo);document.getElementById(alvo)?.focus();
       setError(next.length<8?"Use pelo menos 8 caracteres na nova senha.":"A confirmação deve ser igual à nova senha.");
       return;
     }
     setSaving(true);
-    setError("");
+    setError("");setCampo("");
     const result=await alterarMinhaSenha(account.trim(),current,next);
     if(result.ok)onChanged(account.trim());
     else {setSaving(false);setError(result.erro);}
@@ -58,13 +64,14 @@ function PasswordChangeDialog({email, onClose, onChanged, triggerRef}) {
       </div>
       <div className="mrc-access__field">
         <Label htmlFor="change-next">Nova senha</Label>
-        <Input id="change-next" required type="password" autoComplete="new-password" value={next} onChange={event=>setNext(event.target.value)}/>
+        <Input id="change-next" required type="password" autoComplete="new-password" {...marcar(campo,"change-next","change-erro","change-dica")} value={next} onChange={event=>{setNext(event.target.value);setCampo("");}}/>
+        <p id="change-dica" className="mrc-access__hint">Pelo menos 8 caracteres.</p>
       </div>
       <div className="mrc-access__field">
         <Label htmlFor="change-confirmation">Confirmar nova senha</Label>
-        <Input id="change-confirmation" required type="password" autoComplete="new-password" value={confirmation} onChange={event=>setConfirmation(event.target.value)}/>
+        <Input id="change-confirmation" required type="password" autoComplete="new-password" {...marcar(campo,"change-confirmation","change-erro")} value={confirmation} onChange={event=>{setConfirmation(event.target.value);setCampo("");}}/>
       </div>
-      <AccessError message={error}/>
+      <AccessError id="change-erro" message={error}/>
     </form>
   </Dialog>;
 }
@@ -78,37 +85,43 @@ export default function LoginScreen({ onLogin, erroInicial="", precisaSetup=fals
   const [identificador,setIdentificador]=useState("");
   const [pin,setPin]=useState("");
   const [erro,setErro]=useState("");
+  const [campoErro,setCampoErro]=useState("");
   const [loading,setLoading]=useState(false);
   const [rememberMe,setRememberMe]=useState(false);
   const [changingPassword,setChangingPassword]=useState(false);
   const [changedPassword,setChangedPassword]=useState(false);
   const [setupForm,setSetupForm]=useState({nome:"",email:"",pin:"",confirmacao:""});
   const identifierField=useRef(null);
-  const firstPinKey=useRef(null);
+  const pinArea=useRef(null);
   const changePasswordTrigger=useRef(null);
 
   useEffect(()=>{
-    const target=step==="pin"?firstPinKey.current:identifierField.current;
+    const target=step==="pin"?pinArea.current:identifierField.current;
     target?.focus();
   },[step]);
 
-  const handleBackspace=()=>setPin(p=>p.slice(0,-1));
+  const recusar=(campo,mensagem)=>{setCampoErro(campo);setErro(mensagem);document.getElementById(campo)?.focus();};
+  const handleBackspace=()=>{if(!loading)setPin(p=>p.slice(0,-1));};
   const iniciarPin=()=>{
-    if(!identificador.trim()){setErro("Informe seu e-mail ou nome completo.");return;}
+    if(!identificador.trim()){recusar("login-identificador","Informe seu e-mail ou nome completo.");return;}
     setStep("pin");setPin("");setErro("");
   };
   const tentarEntrar=async valor=>{
     if(!identificador.trim())return;
-    if(valor.length<4){setErro("O PIN tem no mínimo 4 dígitos.");return;}
+    if(valor.length<4){setErro("O PIN tem no mínimo 4 dígitos.");pinArea.current?.focus();return;}
     setLoading(true);setErro("");
     const r=await entrarComPin(identificador.trim(),valor);
-    if(!r.ok){setErro(r.erro||"Identificação ou PIN incorretos.");setPin("");setLoading(false);return;}
+    if(!r.ok){setErro(r.erro||"Identificação ou PIN incorretos.");setPin("");setLoading(false);pinArea.current?.focus();return;}
     onLogin(r.usuario,r.data);setLoading(false);
   };
   const handleLogin=()=>tentarEntrar(pin);
   const tentarEmail=async()=>{
-    if(!email.trim()||!senha){setErro("Informe e-mail e senha.");return;}
-    setLoading(true);setErro("");setChangedPassword(false);
+    // Diz qual campo falta e leva o foco até ele.
+    const falta=!email.trim()?["login-email",senha?"Informe o e-mail.":"Informe e-mail e senha."]
+      :!/^\S+@\S+$/.test(email.trim())?["login-email","Confira o e-mail. Ex.: nome@empresa.com.br"]
+        :!senha?["login-senha","Informe a senha."]:null;
+    if(falta){recusar(...falta);return;}
+    setCampoErro("");setLoading(true);setErro("");setChangedPassword(false);
     const r=await entrarComEmail(email.trim(),senha,{rememberMe});
     if(!r.ok){setErro(r.erro||"E-mail ou senha inválidos.");setLoading(false);return;}
     onLogin(r.usuario,r.data);setLoading(false);
@@ -118,13 +131,24 @@ export default function LoginScreen({ onLogin, erroInicial="", precisaSetup=fals
     const novo=pin.length<6?pin+d:pin;setPin(novo);setErro("");
     if(novo.length===6)tentarEntrar(novo);
   };
-  const trocarMetodo=v=>{setMetodo(v);setStep("select");setErro("");setPin("");};
+  // Teclado físico no PIN. Os dígitos vão só para o estado da tela, como no clique.
+  // Ao digitar, o foco vai para a área do PIN: assim Enter confirma, em vez de repetir o botão focado.
+  const handlePinKey=event=>{
+    if(event.ctrlKey||event.metaKey||event.altKey)return;
+    if(/^[0-9]$/.test(event.key)){if(!event.repeat)handleDigit(event.key);}
+    else if(event.key==="Backspace")handleBackspace();
+    else if(event.key==="Enter"&&event.target===event.currentTarget){if(!loading)handleLogin();}
+    else return;
+    event.preventDefault();
+    event.currentTarget.focus();
+  };
+  const trocarMetodo=v=>{setMetodo(v);setStep("select");setErro("");setCampoErro("");setPin("");};
   const concluirPrimeiroAcesso=async()=>{
     const nome=setupForm.nome.trim(),email=setupForm.email.trim().toLowerCase(),pin=setupForm.pin;
-    if(!nome){setErro("Informe o nome do administrador.");return;}
-    if(pin.length<4){setErro("O PIN tem no mínimo 4 dígitos.");return;}
-    if(pin!==setupForm.confirmacao){setErro("Os PINs não coincidem.");return;}
-    setLoading(true);setErro("");
+    if(!nome){recusar("setup-nome","Informe o nome do administrador.");return;}
+    if(pin.length<4){recusar("setup-pin","O PIN tem no mínimo 4 dígitos.");return;}
+    if(pin!==setupForm.confirmacao){recusar("setup-confirmacao","Os PINs não coincidem.");return;}
+    setCampoErro("");setLoading(true);setErro("");
     try{
       const usuario={id:uid(),nome,role:"admin",email,pinPlain:pin,active:true,createdAt:new Date().toISOString()};
       const criado=await criarPrimeiroAdmin({usuarios:[usuario]});
@@ -159,7 +183,7 @@ export default function LoginScreen({ onLogin, erroInicial="", precisaSetup=fals
             <form className="mrc-access__fields" noValidate onSubmit={event=>{event.preventDefault();if(!loading)concluirPrimeiroAcesso();}}>
               <div className="mrc-access__field">
                 <Label htmlFor="setup-nome">Nome do administrador</Label>
-                <Input id="setup-nome" autoComplete="name" value={setupForm.nome}
+                <Input id="setup-nome" autoComplete="name" {...marcar(campoErro,"setup-nome","login-erro")} value={setupForm.nome}
                   onChange={event=>setSetupForm(form=>({...form,nome:event.target.value}))}/>
               </div>
               <div className="mrc-access__field">
@@ -170,17 +194,17 @@ export default function LoginScreen({ onLogin, erroInicial="", precisaSetup=fals
               <div className="mrc-access__setup-pins">
                 <div className="mrc-access__field">
                   <Label htmlFor="setup-pin">PIN</Label>
-                  <Input id="setup-pin" type="password" inputMode="numeric" value={setupForm.pin}
+                  <Input id="setup-pin" type="password" inputMode="numeric" {...marcar(campoErro,"setup-pin","login-erro","setup-dica")} value={setupForm.pin}
                     onChange={event=>setSetupForm(form=>({...form,pin:event.target.value}))}/>
                 </div>
                 <div className="mrc-access__field">
                   <Label htmlFor="setup-confirmacao">Confirmar PIN</Label>
-                  <Input id="setup-confirmacao" type="password" inputMode="numeric" value={setupForm.confirmacao}
+                  <Input id="setup-confirmacao" type="password" inputMode="numeric" {...marcar(campoErro,"setup-confirmacao","login-erro")} value={setupForm.confirmacao}
                     onChange={event=>setSetupForm(form=>({...form,confirmacao:event.target.value}))}/>
                 </div>
               </div>
-              <p className="mrc-access__hint">Os dados existentes da empresa serão preservados.</p>
-              <AccessError message={erro}/>
+              <p id="setup-dica" className="mrc-access__hint">PIN de 4 a 6 números. Os dados existentes da empresa serão preservados.</p>
+              <AccessError id="login-erro" message={erro}/>
               <Button type="submit" size="lg" loading={loading} loadingLabel="Criando administrador…">
                 Criar administrador e entrar
               </Button>
@@ -198,7 +222,8 @@ export default function LoginScreen({ onLogin, erroInicial="", precisaSetup=fals
                     <div className="mrc-access__field">
                       <Label htmlFor="login-email">E-mail corporativo</Label>
                       <Input id="login-email" type="email" autoComplete="username" autoCapitalize="none"
-                        spellCheck={false} value={email} onChange={event=>setEmail(event.target.value)}
+                        spellCheck={false} {...marcar(campoErro,"login-email","login-erro")}
+                        value={email} onChange={event=>{setEmail(event.target.value);setCampoErro("");}}
                         placeholder="nome@empresa.com.br"/>
                     </div>
                     <div className="mrc-access__field">
@@ -209,7 +234,7 @@ export default function LoginScreen({ onLogin, erroInicial="", precisaSetup=fals
                       </div>
                       <div className="mrc-access__password">
                         <Input id="login-senha" type={mostrarSenha ? "text" : "password"}
-                          autoComplete="current-password" aria-describedby="login-senha-esqueci" value={senha} onChange={event=>setSenha(event.target.value)}/>
+                          autoComplete="current-password" {...marcar(campoErro,"login-senha","login-erro","login-senha-esqueci")} value={senha} onChange={event=>{setSenha(event.target.value);setCampoErro("");}}/>
                         <Button type="button" variant="quiet" size="icon" onClick={()=>setMostrarSenha(visible=>!visible)}
                           aria-label={mostrarSenha ? "Ocultar senha" : "Mostrar senha"}>
                           {mostrarSenha ? <EyeOff data-icon="inline-start"/> : <Eye data-icon="inline-start"/>}
@@ -224,7 +249,7 @@ export default function LoginScreen({ onLogin, erroInicial="", precisaSetup=fals
                         <span id="login-remember-label">Manter conectado neste dispositivo</span>
                         <small id="login-remember-note" className="mrc-access__hint">Até 7 dias. Use apenas em dispositivo pessoal.</small>
                       </span>}/>
-                    <AccessError message={erro}/>
+                    <AccessError id="login-erro" message={erro}/>
                     {changedPassword&&<Alert role="status" className="mrc-access__notice"><AlertDescription>Senha alterada. Entre com a nova senha.</AlertDescription></Alert>}
                     <Button type="submit" size="lg" loading={loading} loadingLabel="Verificando acesso…">
                       Acessar central MARCELL
@@ -238,30 +263,31 @@ export default function LoginScreen({ onLogin, erroInicial="", precisaSetup=fals
                       <div className="mrc-access__field">
                         <Label htmlFor="login-identificador">E-mail ou nome completo</Label>
                         <Input id="login-identificador" ref={identifierField} autoComplete="username" autoCapitalize="none" spellCheck={false}
-                          value={identificador} onChange={event=>{setIdentificador(event.target.value);setErro("");}}/>
+                          {...marcar(campoErro,"login-identificador","login-erro")}
+                          value={identificador} onChange={event=>{setIdentificador(event.target.value);setErro("");setCampoErro("");}}/>
                       </div>
-                      <AccessError message={erro}/>
+                      <AccessError id="login-erro" message={erro}/>
                       <Button type="submit" size="lg">Continuar com PIN</Button>
                     </form>
                   ) : (
-                    <div className="mrc-access__fields">
+                    <div ref={pinArea} className="mrc-access__fields" role="group" aria-label="PIN de acesso" aria-describedby={erro?"login-erro":undefined} tabIndex={-1} onKeyDown={handlePinKey}>
                       <Button type="button" variant="quiet" disabled={loading}
                         className="mrc-access__back" onClick={()=>{setStep("select");setPin("");setErro("");}}>
                         <ChevronLeft data-icon="inline-start"/> Alterar identificação
                       </Button>
                       <div className="mrc-access__pin-identity">
                         <strong>{identificador.trim()}</strong>
-                        <p className="mrc-access__hint">Informe seu PIN de acesso.</p>
+                        <p className="mrc-access__hint">PIN de 4 a 6 números. Digite no teclado ou use os botões.</p>
                       </div>
                       <div className="mrc-access__pin-dots" role="status" aria-label={`${pin.length} de 6 dígitos informados`}>
                         {Array.from({length:6},(_,index)=>(
                           <span key={index} data-filled={index<pin.length} aria-hidden="true"/>
                         ))}
                       </div>
-                      <AccessError message={erro}/>
+                      <AccessError id="login-erro" message={erro}/>
                       <div className="mrc-access__keypad" role="group" aria-label="Teclado do PIN">
                         {[1,2,3,4,5,6,7,8,9,0].map(digit=>(
-                          <Button key={digit} ref={digit===1?firstPinKey:undefined} type="button" variant="secondary" disabled={loading}
+                          <Button key={digit} type="button" variant="secondary" disabled={loading}
                             onClick={()=>handleDigit(String(digit))}>{digit}</Button>
                         ))}
                         <Button type="button" variant="secondary" disabled={loading} aria-label="Apagar último dígito"

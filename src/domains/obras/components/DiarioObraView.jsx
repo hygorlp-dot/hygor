@@ -16,6 +16,10 @@ import {Button as StandardButton} from '../../../components/ui/button.jsx';
 import {TextareaControl} from '../../../design-system/primitives/Textarea.jsx';
 import {SelectControl} from '../../../design-system/primitives/Select.jsx';
 import {RecordAction} from '../../../design-system/primitives/RecordAction.jsx';
+import {RecordMore} from '../../../design-system/primitives/RecordMore.jsx';
+import {useRecordPage} from '../../../design-system/data/useRecordPage.js';
+import {RecordListPagination} from '../../../design-system/data/RecordListPagination.jsx';
+import {confirmar,pedirMotivo} from '../../../design-system/confirmacao.js';
 import {Input as StandardInput} from '../../../components/ui/input.jsx';
 import {ChoiceControl} from '../../../design-system/primitives/ChoiceControl.jsx';
 import { sessionContext } from "../../../lib/session-context.js";
@@ -33,11 +37,12 @@ import { useWorkflow } from "../../../features/workflow/WorkflowNavigation.jsx";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useBreakpoint } from "../../../hooks/useBreakpoint";
+import { useEnvioUnico } from "../../../hooks/useEnvioUnico.js";
 import { chamarIA, enviarArquivoOneDrive } from "../../../api";
 import { Badge, Bloco, Btn, Ic, Inp, Modal, PageHero, Sel } from "../../../legacy/ui.jsx";
 import { C } from "../../../legacy/palette.js";
 import { comprimirImagem } from "../../../legacy/files.js";
-import { escapeHtml, fmt, fmtDate, obraContextoSalvo, today, uid } from "../../../legacy/format.js";
+import { escapeHtml, fmt, fmtDateFull as fmtDate, obraContextoSalvo, today, uid } from "../../../legacy/format.js";
 import { OPERATIONAL_COMMAND } from "../../sync/operational-commands";
 import { fieldReportCompletion, fieldReportDayTarget, fieldReportIsReadOnly, findFieldReportForDay } from "../field-report-workflow.js";
 import { reviewableFieldReportSuggestion } from "../field-report-suggestion.js";
@@ -48,7 +53,7 @@ const CLIMA_OPC = [
   { v: "bom",          l: "Bom",          c: C.green  },
   { v: "nublado",      l: "Nublado",      c: C.muted  },
   { v: "chuva",        l: "Chuva",        c: C.blue   },
-  { v: "impraticavel", l: "Impraticavel", c: C.red    },
+  { v: "impraticavel", l: "Impraticável", c: C.red    },
 ];
 
 export default function DiarioObra({ data, showToast, currentUser, obraIdFixo="", dispatchCommand=null }) {
@@ -175,7 +180,8 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
   const valorCampoRdo=(campo,original=rdo[campo])=>Object.prototype.hasOwnProperty.call(camposRdoLocais,campo)?camposRdoLocais[campo]:(original||"");
   const salvarCampoRdoPendente=async(campo,valor)=>{
     timersCamposRdoRef.current.delete(campo);
-    const result=await (campo.startsWith("legenda:")?setLegenda(campo.slice("legenda:".length),valor):setCampoRdo(campo,valor));
+    const [tipo]=campo.split(":"),alvo=campo.slice(tipo.length+1);
+    const result=await (tipo==="legenda"?setLegenda(alvo,valor):tipo==="horas"?setEquipHoras(alvo,valor):setCampoRdo(campo,valor));
     if(result?.ok&&camposRdoLocaisRef.current[campo]===valor){
       const next={...camposRdoLocaisRef.current};
       delete next[campo];
@@ -186,8 +192,14 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
   const editarCampoRdo=(campo,valor)=>{const next={...camposRdoLocaisRef.current,[campo]:valor};camposRdoLocaisRef.current=next;setCamposRdoLocais(next);setSalvamentoRdo({status:"local",at:"",message:"Alterações locais aguardando sincronização."});const antigo=timersCamposRdoRef.current.get(campo);if(antigo)window.clearTimeout(antigo);timersCamposRdoRef.current.set(campo,window.setTimeout(()=>salvarCampoRdoPendente(campo,valor),650));};
   const confirmarCampoRdo=campo=>{const timer=timersCamposRdoRef.current.get(campo);if(!timer)return;window.clearTimeout(timer);salvarCampoRdoPendente(campo,camposRdoLocaisRef.current[campo]);};
   const sincronizarCamposRdo=async()=>{const entries=Object.entries(camposRdoLocaisRef.current);if(!entries.length)return {ok:true};entries.forEach(([campo])=>{const timer=timersCamposRdoRef.current.get(campo);if(timer)window.clearTimeout(timer);});const results=await Promise.all(entries.map(([campo,valor])=>salvarCampoRdoPendente(campo,valor)));return {ok:results.every(result=>result?.ok)};};
-  useEffect(()=>()=>timersCamposRdoRef.current.forEach(timer=>window.clearTimeout(timer)),[]);
-  useEffect(()=>{timersCamposRdoRef.current.forEach(timer=>window.clearTimeout(timer));timersCamposRdoRef.current.clear();camposRdoLocaisRef.current={};setCamposRdoLocais({});},[obraId,dataRDO,relatorioId]);
+  // Sair da tela grava a última edição e encerra a gravação de voz em curso.
+  const aoSairRef=useRef(null);
+  const gravarCamposPendentes=()=>[...timersCamposRdoRef.current.keys()].forEach(confirmarCampoRdo);
+  aoSairRef.current=()=>{gravarCamposPendentes();if(mediaRecorderRdoRef.current)pararVoz();};
+  useEffect(()=>()=>aoSairRef.current(),[]);
+  useEffect(()=>{timersCamposRdoRef.current.forEach(timer=>window.clearTimeout(timer));timersCamposRdoRef.current.clear();camposRdoLocaisRef.current={};setCamposRdoLocais({});
+    // A repetição de uma falha vale só para o diário em que ela ocorreu.
+    if(ultimoSalvamentoFalhoRdoRef.current){ultimoSalvamentoFalhoRdoRef.current=null;setSalvamentoRdo({status:"idle",at:"",message:""});}},[obraId,dataRDO,relatorioId]);
   const trocarContextoRdo=async(tipo,valor)=>{const result=await sincronizarCamposRdo();const pending=await filaSalvamentoRdoRef.current;if(!result.ok||!pending?.ok){showToast?.("A troca foi bloqueada porque há alterações que ainda não foram salvas.","error");return false;}setRelatorioId("");if(tipo==="obra")setObraId(valor);else setDataRDO(valor);return true;};
 
   // Carimbo de contexto: na lista, o filtro de obra segue o carimbo (vazio é
@@ -203,7 +215,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
     if(!editorNoCarimbo||!destino||destino===obraId||!obras.some(o=>o.id===destino))return;
     trocarContextoRdo("obra",destino).then(ok=>{if(!ok)setWorkContextObra(obraId);});
   },[carimboObra]); // eslint-disable-line react-hooks/exhaustive-deps
-  const abrirRdo = item => { setRelatorioId(item.id); setObraId(item.obraId); setDataRDO(item.data); setModoRdo("editor"); };
+  const abrirRdo = item => { gravarCamposPendentes(); setRelatorioId(item.id); setObraId(item.obraId); setDataRDO(item.data); setModoRdo("editor"); };
   const novoRdo = () => abrirRdo({id:"",obraId:filtroObraRdo!=="all"?filtroObraRdo:(obraId||obras[0]?.id||""),data:today()});
   const concluirRdo = async () => {
     if(!["engenheiro","engenheiro_auditor"].includes(currentUser?.role)){showToast?.("Somente um engenheiro pode revisar e concluir o diário.","error");return;}
@@ -215,29 +227,31 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
     const result=await salvarRDO(r=>({...r,status:"concluido",concluidoEm:new Date().toISOString(),atualizadoEm:new Date().toISOString()}));
     if(result?.ok)showToast?.("RDO concluído e bloqueado para edição.");
   };
+  const nomeRdo=item=>`RDO-${String(item.codigo||0).padStart(3,"0")} de ${fmtDate(item.data)}`;
+  const menuCancelar=(item,depois,antes)=><RecordMore label={`Mais ações do ${nomeRdo(item)}`}>{antes}{item.status!=="cancelado"&&<Btn size="sm" v="destructive" onClick={async()=>{if(await excluirRdo(item))depois?.();}}><Ic n="x"/> Cancelar RDO</Btn>}</RecordMore>;
   const reabrirRdo=async()=>{
     if(currentUser?.role!=="admin"||!rdo.id||!dispatchCommand)return;
-    const motivo=window.prompt("Justificativa administrativa para reabrir este RDO:");
-    if(String(motivo||"").trim().length<8){if(motivo!=null)showToast?.("Informe uma justificativa com pelo menos 8 caracteres.","error");return;}
+    const motivo=await pedirMotivo({title:`Reabrir o ${nomeRdo(rdo)}?`,description:"O diário volta para edição e a revisão técnica atual perde a validade. Escreva pelo menos 8 caracteres.",reasonLabel:"Justificativa administrativa",confirmLabel:"Reabrir RDO",tone:"primary"});
+    if(motivo.length<8){if(motivo)showToast?.("Informe uma justificativa com pelo menos 8 caracteres.","error");return;}
     setSalvamentoRdo({status:"saving",at:"",message:"Reabrindo diário..."});
-    const result=await dispatchCommand(atual=>{const vigente=(atual.rdos||[]).find(item=>item.id===rdo.id);return {type:OPERATIONAL_COMMAND.FIELD_REPORT_REOPENED,idempotencyKey:`rdo-reabertura-${rdo.id}-${uid()}`,expectedVersion:Number(vigente?.version||0),actorId:currentUser?.id||"",actorName:currentUser?.nome||"",actorRole:currentUser?.role||"",payload:{reportId:rdo.id,reason:String(motivo).trim()}};});
+    const result=await dispatchCommand(atual=>{const vigente=(atual.rdos||[]).find(item=>item.id===rdo.id);return {type:OPERATIONAL_COMMAND.FIELD_REPORT_REOPENED,idempotencyKey:`rdo-reabertura-${rdo.id}-${uid()}`,expectedVersion:Number(vigente?.version||0),actorId:currentUser?.id||"",actorName:currentUser?.nome||"",actorRole:currentUser?.role||"",payload:{reportId:rdo.id,reason:motivo}};});
     if(!result?.ok){setSalvamentoRdo({status:"error",at:"",message:result?.reason||"Não foi possível reabrir o diário."});showToast?.(result?.reason||"Não foi possível reabrir o diário.","error");return;}
     setSalvamentoRdo({status:"saved",at:new Date().toISOString(),message:"Diário reaberto para correção."});showToast?.("RDO reaberto. A revisão técnica anterior foi invalidada.");
   };
   const excluirRdo = async item => {
-    if(!window.confirm(`Cancelar o RDO ${item.codigo||""} de ${fmtDate(item.data)}? O documento será bloqueado e continuará disponível no histórico.`))return false;
-    const motivo=window.prompt(`Motivo do cancelamento do RDO ${item.codigo||""} de ${fmtDate(item.data)}:`);
-    if(!String(motivo||"").trim())return false;
+    const motivo=await pedirMotivo({title:`Cancelar o ${nomeRdo(item)}?`,description:`${obraPorIdRdo.get(item.obraId)?.name||"Obra removida"}. O diário fica bloqueado para edição e continua no histórico com o motivo.`,reasonLabel:"Motivo do cancelamento",confirmLabel:"Cancelar RDO",cancelLabel:"Manter RDO"});
+    if(!motivo)return false;
     if(!dispatchCommand){showToast?.("Cancelar o diário de obra exige conexão com o servidor.","error");return false;}
     const result=await dispatchCommand(atual=>{
       const vigente=(atual.rdos||[]).find(x=>x.id===item.id);
       return {type:OPERATIONAL_COMMAND.FIELD_REPORT_CANCELLED,idempotencyKey:`rdo-cancelamento-${item.id}-${uid()}`,
         expectedVersion:Number(vigente?.version||0),actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
-        payload:{reportId:item.id,reason:String(motivo).trim()}};
+        payload:{reportId:item.id,reason:motivo}};
     });
     if(!result?.ok){showToast?.(result?.reason||"Não foi possível cancelar o diário.","error");return false;}
     showToast?.("Diário cancelado e preservado no histórico."); return true;
   };
+  const [duplicando,enviarCopia]=useEnvioUnico();
   const duplicarRdo = async item => {
     const codigo=Math.max(0,...(data.rdos||[]).map(x=>Number(x.codigo||0)))+1;
     let novaData=today(); while((data.rdos||[]).some(x=>x.obraId===item.obraId&&x.data===novaData)){const d=new Date(`${novaData}T12:00:00`);d.setDate(d.getDate()+1);novaData=d.toISOString().slice(0,10);}
@@ -274,6 +288,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
     const climas=Object.values(item.clima||{});
     return (filtroObraRdo==="all"||item.obraId===filtroObraRdo)&&(filtroStatusRdo==="all"||item.status===filtroStatusRdo)&&(filtroClimaRdo==="all"||climas.includes(filtroClimaRdo))&&(!inicioRdo||item.data>=inicioRdo)&&(!fimRdo||item.data<=fimRdo)&&(!q||String(item.codigo||"").includes(q)||String(item.descricao||item.ocorrencias||item.pendencias||"").toLocaleLowerCase("pt-BR").includes(q)||String(obra?.name||"").toLocaleLowerCase("pt-BR").includes(q));
   }).sort((a,b)=>(b.data||"").localeCompare(a.data||"")||Number(b.codigo||0)-Number(a.codigo||0)),[data.rdos,data.obras,buscaRdo,filtroObraRdo,filtroStatusRdo,filtroClimaRdo,inicioRdo,fimRdo]);
+  const paginaRdos=useRecordPage("rdo",rdosFiltrados,JSON.stringify([buscaRdo,filtroObraRdo,filtroStatusRdo,filtroClimaRdo,inicioRdo,fimRdo]));
 
 
   // ---- Equipamentos na obra (do cadastro de Equipamentos) ----
@@ -315,10 +330,15 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
     r.atualizadoEm = atualizadoEm;
     return r;
   });
-  const removerServico = (tarefaId) => salvarRDO(r => {
-    r.servicos = (r.servicos || []).filter(x => x.tarefaId !== tarefaId);
-    return r;
-  });
+  // Remover grava na hora e oferece Desfazer no mesmo lugar (o arquivo continua no OneDrive).
+  const [removido,setRemovido]=useState(null);
+  const removerDoRdo=async(lista,item)=>{
+    const chave=x=>x.tarefaId||x.id||x.url;
+    let indice=0;
+    const result=await salvarRDO(r=>{const itens=r[lista]||[];indice=itens.findIndex(x=>chave(x)===chave(item));return {...r,[lista]:itens.filter(x=>chave(x)!==chave(item))};});
+    if(result?.ok)setRemovido({lista,escopo:escopoFoto,desfazer:()=>salvarRDO(r=>{const itens=r[lista]||[];return itens.some(x=>chave(x)===chave(item))?r:{...r,[lista]:[...itens.slice(0,Math.max(0,indice)),item,...itens.slice(Math.max(0,indice))]};})});
+  };
+  const avisoRemovido=(lista,texto)=>removido?.lista===lista&&removido.escopo===escopoFoto&&!fieldReportIsReadOnly(rdo)&&<div className="rdo-save-state" role="status"><p>{texto}</p><StandardButton variant="secondary" onClick={async()=>{if((await removido.desfazer())?.ok)setRemovido(null);}}>Desfazer</StandardButton></div>;
 
   // ---- Presencas (ponto direto no diario) ----
   const pontoDoDia=dailyWorkforce(data,obraId,dataRDO);
@@ -357,31 +377,39 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
   // ---- Voz e áudio ----
   // O reconhecimento ocorre no próprio navegador durante a gravação. O áudio
   // original é enviado ao OneDrive para manter a evidência junto ao RDO.
+  const destinoDiario=()=>({obraName:obraSelecionada?.name||"Obra",driveId:obraSelecionada?.oneDriveDriveId,folderId:obraSelecionada?.oneDriveFolderId,folders:obraSelecionada?.oneDriveFolders,category:"diario",date:dataRDO});
   const blobParaDataUrl=blob=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});
-  const enviarAudioRdo=async(blob,nome)=>{
-    setEnviandoAudio(true);
+  // Se o envio ou o salvamento falhar, a gravação fica na tela para tentar de novo ou
+  // baixar. O envio guarda a obra e a data de origem, mesmo que a tela mude de diário.
+  const [audiosFalhos,setAudiosFalhos]=useState([]);
+  const enviarAudioRdo=async envio=>{
+    setEnviandoAudio(true);setAudiosFalhos(lista=>lista.filter(x=>x!==envio));
     try{
-      const dataUrl=await blobParaDataUrl(blob);const obraAtual=(data.obras||[]).find(o=>o.id===obraId);
-      const resp=await enviarArquivoOneDrive({dataUrl,obraName:obraAtual?.name||"Obra",driveId:obraAtual?.oneDriveDriveId,folderId:obraAtual?.oneDriveFolderId,folders:obraAtual?.oneDriveFolders,category:"diario",date:dataRDO,fileName:nome});
-      if(!resp.ok&&!resp.url)throw new Error(resp.error||"Não foi possível enviar o áudio.");
-      salvarRDO(r=>({...r,audios:[...(r.audios||[]),{id:resp.item?.id||uid(),nome:resp.item?.name||nome,url:resp.item?.webUrl||resp.url,path:resp.path||"",criadoEm:new Date().toISOString()}],atualizadoEm:new Date().toISOString()}));
+      if(!envio.audio){
+        const resp=await enviarArquivoOneDrive({...envio.destino,dataUrl:await blobParaDataUrl(envio.blob),fileName:envio.nome});
+        if(!resp.ok&&!resp.url)throw new Error(resp.error||"Não foi possível enviar o áudio.");
+        envio.audio={id:resp.item?.id||uid(),nome:resp.item?.name||envio.nome,url:resp.item?.webUrl||resp.url,path:resp.path||"",criadoEm:new Date().toISOString()};
+      }
+      const result=await envio.salvar(r=>(r.audios||[]).some(a=>a.id===envio.audio.id)?r:{...r,audios:[...(r.audios||[]),envio.audio],atualizadoEm:new Date().toISOString()});
+      if(!result?.ok)throw new Error("O áudio foi enviado, mas o diário não confirmou o salvamento.");
       showToast?.("Áudio e transcrição adicionados ao diário.");
-    }catch(err){showToast?.(err.message||"Falha ao enviar o áudio.","error");}finally{setEnviandoAudio(false);}
+    }catch(err){envio.erro=err.message||"Falha ao enviar o áudio.";envio.link||=URL.createObjectURL(envio.blob);setAudiosFalhos(lista=>[...lista,envio]);showToast?.(envio.erro,"error");}finally{setEnviandoAudio(false);}
   };
+  const novoAudio=(blob,nome)=>{const destino=destinoDiario();return enviarAudioRdo({blob,nome,destino,salvar:salvarRDO,origem:`${destino.obraName}, ${fmtDate(dataRDO)}`});};
   const iniciarVoz=async()=>{
     if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){showToast?.("Este navegador não permite gravar áudio.","error");return;}
     try{
       const stream=await navigator.mediaDevices.getUserMedia({audio:true});
       const recorder=new MediaRecorder(stream);audioChunksRdoRef.current=[];
       recorder.ondataavailable=e=>{if(e.data?.size)audioChunksRdoRef.current.push(e.data);};
-      recorder.onstop=()=>{const tipo=recorder.mimeType||"audio/webm";const blob=new Blob(audioChunksRdoRef.current,{type:tipo});stream.getTracks().forEach(t=>t.stop());if(blob.size)enviarAudioRdo(blob,`relato-${Date.now()}.${tipo.includes("mp4")?"m4a":"webm"}`);};
+      recorder.onstop=()=>{const tipo=recorder.mimeType||"audio/webm";const blob=new Blob(audioChunksRdoRef.current,{type:tipo});stream.getTracks().forEach(t=>t.stop());if(blob.size)novoAudio(blob,`relato-${Date.now()}.${tipo.includes("mp4")?"m4a":"webm"}`);};
       const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
       if(SpeechRecognition){const recognition=new SpeechRecognition();recognition.lang="pt-BR";recognition.continuous=true;recognition.interimResults=false;recognition.onresult=evento=>{let texto="";for(let i=evento.resultIndex;i<evento.results.length;i++)if(evento.results[i].isFinal)texto+=`${evento.results[i][0].transcript} `;if(texto.trim())salvarRDO(r=>({...r,transcricaoVoz:`${r.transcricaoVoz||""}${r.transcricaoVoz?" ":""}${texto.trim()}`,atualizadoEm:new Date().toISOString()}));};try{recognition.start();recognitionRdoRef.current=recognition;}catch{}}
       recorder.start();mediaRecorderRdoRef.current=recorder;setGravandoVoz(true);
     }catch{showToast?.("Autorize o microfone para registrar o relato.","error");}
   };
   const pararVoz=()=>{try{recognitionRdoRef.current?.stop();}catch{}try{if(mediaRecorderRdoRef.current?.state!=="inactive")mediaRecorderRdoRef.current?.stop();}catch{}recognitionRdoRef.current=null;mediaRecorderRdoRef.current=null;setGravandoVoz(false);};
-  const escolherAudioRdo=async e=>{const file=e.target.files?.[0];if(!file)return;await enviarAudioRdo(file,file.name||`relato-${Date.now()}.webm`);e.target.value="";};
+  const escolherAudioRdo=async e=>{const file=e.target.files?.[0];e.target.value="";if(file)await novoAudio(file,file.name||`relato-${Date.now()}.webm`);};
 
   // ---- Foto ----
   const enviarFoto = async envio => {
@@ -426,22 +454,14 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
     const arquivo=e.target.files?.[0];
     e.target.value="";
     if(!arquivo||envioFotoRef.current?.enviando)return;
-    const obraAtual=(data.obras||[]).find(o=>o.id===obraId);
-    const envio={arquivo,id:`${uid()}-${Date.now()}`,escopo:escopoFoto,destino:{
-      obraName:obraAtual?.name||"Obra",driveId:obraAtual?.oneDriveDriveId,folderId:obraAtual?.oneDriveFolderId,
-      folders:obraAtual?.oneDriveFolders,category:"diario",date:dataRDO,
-    }};
+    const envio={arquivo,id:`${uid()}-${Date.now()}`,escopo:escopoFoto,destino:destinoDiario()};
     envioFotoRef.current=envio;
     void enviarFoto(envio);
   };
   const escolherAnexoRdo = async e => {
     const file=e.target.files?.[0]; if(!file)return; setSubindoAnexo(true);
-    try{const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});const obraAtual=(data.obras||[]).find(o=>o.id===obraId);const resp=await enviarArquivoOneDrive({dataUrl,obraName:obraAtual?.name||"Obra",driveId:obraAtual?.oneDriveDriveId,folderId:obraAtual?.oneDriveFolderId,folders:obraAtual?.oneDriveFolders,category:"diario",date:dataRDO,fileName:file.name});if(!resp.ok)throw new Error(resp.error||"Falha no envio.");salvarRDO(r=>({...r,anexos:[...(r.anexos||[]),{id:resp.item.id,nome:resp.item.name,url:resp.item.webUrl,tipo:file.type,tamanho:file.size}]}));showToast?.("Anexo enviado ao OneDrive.");}catch(err){showToast?.(err.message||"Falha ao enviar anexo.","error");}finally{setSubindoAnexo(false);e.target.value="";}
+    try{const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});const resp=await enviarArquivoOneDrive({...destinoDiario(),dataUrl,fileName:file.name});if(!resp.ok)throw new Error(resp.error||"Falha no envio.");if((await salvarRDO(r=>({...r,anexos:[...(r.anexos||[]),{id:resp.item.id,nome:resp.item.name,url:resp.item.webUrl,tipo:file.type,tamanho:file.size}]})))?.ok)showToast?.("Anexo salvo no diário.");}catch(err){showToast?.(err.message||"Falha ao enviar anexo.","error");}finally{setSubindoAnexo(false);e.target.value="";}
   };
-  const removerFoto = (url) => salvarRDO(r => {
-    r.fotos = (r.fotos || []).filter(f => f.url !== url);
-    return r;
-  });
   const setLegenda = (url, legenda) => salvarRDO(r => {
     r.fotos = (r.fotos || []).map(f => f.url === url ? { ...f, legenda } : f);
     return r;
@@ -527,7 +547,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
   const somenteLeituraRdo=fieldReportIsReadOnly(rdo);
   const salvarNovamenteRdo=()=>ultimoSalvamentoFalhoRdoRef.current&&salvarRDO(ultimoSalvamentoFalhoRdoRef.current);
   const irParaEtapa=id=>document.getElementById(`rdo-etapa-${id}`)?.scrollIntoView({behavior:"smooth",block:"start"});
-  const voltarHistoricoRdo=async()=>{const result=await sincronizarCamposRdo();if(result.ok)setModoRdo("lista");else showToast?.("Há alterações que ainda não foram confirmadas. Tente novamente antes de sair.","error");};
+  const voltarHistoricoRdo=async()=>{const result=await sincronizarCamposRdo();if(result.ok&&ultimoSalvamentoFalhoRdoRef.current&&salvamentoRdo.status==="error"&&!await confirmar({title:"Sair sem salvar a última alteração?",description:"Ela não foi confirmada pelo servidor. Use Tentar novamente antes de sair para não perdê-la.",confirmLabel:"Sair sem salvar",tone:"danger"}))return;if(result.ok)setModoRdo("lista");else showToast?.("Há alterações que ainda não foram confirmadas. Tente novamente antes de sair.","error");};
 
   if (!obras.length) {
     return <EmptyState title={UI_TEXT.feedback.workUnavailable} description="Cadastre uma obra para abrir o diário."/>;
@@ -535,6 +555,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
 
   if (modoRdo === "lista") {
     const activeFilters=[inicioRdo,fimRdo,filtroObraRdo!=="all",filtroStatusRdo!=="all",filtroClimaRdo!=="all"].filter(Boolean).length;
+    const limpar=<Btn v="secondary" onClick={()=>{setInicioRdo("");setFimRdo("");setFiltroObraRdo("all");setFiltroStatusRdo("all");setFiltroClimaRdo("all");setBuscaRdo("");}}>Limpar filtros</Btn>;
     const search=<Inp value={buscaRdo} onChange={setBuscaRdo} label="Pesquisar" placeholder="Código, obra ou descrição"/>;
     return <div className="anim" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
       <PageHero
@@ -546,27 +567,29 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
       {!isDesktop&&search}
       <TaskDisclosure enabled={!isDesktop} summary={activeFilters?`Filtros · ${contar(activeFilters,"ativo","ativos")}`:"Filtros"}>
       <div style={{display:"grid",gridTemplateColumns:cols(1,2,4),gap:"var(--arcd-space-2)",background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-2)"}}>
+        {isDesktop&&search}
         <Inp value={inicioRdo} onChange={setInicioRdo} type="date" label="Data inicial"/>
         <Inp value={fimRdo} onChange={setFimRdo} type="date" label="Data final"/>
         <Sel value={filtroObraRdo} onChange={setFiltroObraRdo} label="Obra" options={[{v:"all",l:"Todas"},...(data.obras||[]).map(o=>({v:o.id,l:o.name}))]}/>
         <Sel value={filtroStatusRdo} onChange={setFiltroStatusRdo} label="Status" options={[{v:"all",l:"Todos"},{v:"preparacao",l:"Em preparação"},{v:"concluido",l:"Concluído"},{v:"cancelado",l:"Cancelado"}]}/>
         <Sel value={filtroClimaRdo} onChange={setFiltroClimaRdo} label="Clima" options={[{v:"all",l:"Todos"},...CLIMA_OPC.map(o=>({v:o.v,l:o.l}))]}/>
-        {isDesktop&&search}
       </div>
       </TaskDisclosure>
+      {(activeFilters>0||buscaRdo)&&rdosFiltrados.length>0&&<div>{limpar}</div>}
+      {paginaRdos.pageCount>1&&<RecordListPagination pagination={paginaRdos} label="relatórios" singular={/** @type {any} */ ("relatório")}/>}
       <div style={{display:"grid",gridTemplateColumns:cols(1,2,3),gap:"var(--arcd-space-2)"}}>
-        {rdosFiltrados.map(item=>{const obra=obraPorIdRdo.get(item.obraId);const statusLabel=item.status==="concluido"?"Concluído":item.status==="cancelado"?"Cancelado":"Em preparação";const statusColor=item.status==="concluido"?C.green:item.status==="cancelado"?C.red:C.orange;return <article key={item.id} className="rdo-history-card" data-status={item.status||"preparacao"}>
+        {paginaRdos.rows.map(item=>{const obra=obraPorIdRdo.get(item.obraId);const statusLabel=item.status==="concluido"?"Concluído":item.status==="cancelado"?"Cancelado":"Em preparação";const statusColor=item.status==="concluido"?C.muted:item.status==="cancelado"?C.red:C.orange;return <article key={item.id} className="rdo-history-card" data-status={item.status||"preparacao"}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)"}}><div><b style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)"}}>RDO-{String(item.codigo||0).padStart(3,"0")} · {fmtDate(item.data)}</b><p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{obra?.name||"Obra removida"}</p></div><Badge color={statusColor}>{statusLabel}</Badge></div>
-          <p className="brk" style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-muted)",marginTop:"var(--arcd-space-2)",minHeight:28,lineHeight:"var(--arcd-line-height-normal)"}}>{[item.descricao,item.ocorrencias,item.pendencias].filter(Boolean).join(" · ")||item.responsavel||"Sem descrição informada."}</p>
+          <p className="brk" style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-muted)",marginTop:"var(--arcd-space-2)",lineHeight:"var(--arcd-line-height-normal)"}}>{[item.descricao,item.ocorrencias,item.pendencias].filter(Boolean).join(" · ")||item.responsavel||"Sem descrição informada."}</p>
           {item.status==="cancelado"&&<p className="rdo-cancel-reason"><b>Motivo do cancelamento:</b> {item.motivoCancelamento||"Não informado"}</p>}
           {(item.fotos||[]).length>0&&<div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}>{item.fotos.slice(0,4).map((foto,i)=><StandardButton variant="secondary" key={foto.url} onClick={()=>setFotoPreviewRdo({foto,item,index:i})} title="Ver foto" className="rdo-history-photo"><CompanyAssetImage src={foto.url} alt={foto.legenda||`Foto ${i+1}`} style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}/>{i===3&&item.fotos.length>4&&<span style={{position:"absolute",inset:0,display:"flex",alignItems:"center",justifyContent:"center",background:"var(--arcd-surface-overlay)",color:"var(--arcd-text-inverse)",fontWeight:"var(--arcd-font-weight-semibold)"}}>+{item.fotos.length-4}</span>}</StandardButton>)}</div>}
-          <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-2)"}}>{contar((item.fotos||[]).length,'foto','fotos')} · {contar((item.anexos||[]).length,'documento','documentos')}</p>
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-2)"}}><Btn size="sm" v="secondary" onClick={()=>abrirRdo(item)}><Ic n={fieldReportIsReadOnly(item)?"eye":"edit"}/> {fieldReportIsReadOnly(item)?"Consultar":"Abrir e editar"}</Btn><Btn size="sm" v="secondary" onClick={()=>imprimirRdo(item)}><Ic n="fileText"/> PDF</Btn><Btn size="sm" v="secondary" onClick={()=>duplicarRdo(item)}><Ic n="copy"/> Duplicar</Btn>{item.status!=="cancelado"&&<Btn size="sm" v="destructive" onClick={()=>excluirRdo(item)}><Ic n="x"/> Cancelar RDO</Btn>}</div>
+          {<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-2)"}}>{[[...new Set(Object.values(item.clima||{}).filter(Boolean))].map(v=>CLIMA_OPC.find(o=>o.v===v)?.l||v).join(" e "),item.servicos?.length&&contar(item.servicos.length,"serviço","serviços"),item.fotos?.length&&contar(item.fotos.length,'foto','fotos'),item.anexos?.length&&contar(item.anexos.length,'documento','documentos')].filter(Boolean).join(' · ')}</p>}
+          <div style={{display:"flex",flexWrap:"wrap",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-2)"}}><Btn size="sm" v="secondary" onClick={()=>abrirRdo(item)}><Ic n={fieldReportIsReadOnly(item)?"eye":"edit"}/> {fieldReportIsReadOnly(item)?"Consultar":"Abrir e editar"}</Btn><Btn size="sm" v="secondary" onClick={()=>imprimirRdo(item)}><Ic n="fileText"/> PDF</Btn>{menuCancelar(item,undefined,<Btn size="sm" v="secondary" loading={duplicando===item.id} onClick={()=>enviarCopia(item.id,()=>duplicarRdo(item))}><Ic n="copy"/> Duplicar</Btn>)}</div>
         </article>})}
         {!rdosFiltrados.length&&(()=>{const total=(data.rdos||[]).length;const soObra=!inicioRdo&&!fimRdo&&filtroStatusRdo==="all"&&filtroClimaRdo==="all"&&!buscaRdo;
           if(!total)return <EmptyState span title="Nenhum diário registrado ainda" description="O diário registra o dia na obra: equipe, clima, serviços e fotos. Use Novo relatório para começar."/>;
           if(soObra&&filtroObraRdo!=="all")return <EmptyState span title="Nenhum diário desta obra ainda" description="Use Novo relatório para registrar o primeiro dia desta obra." action={<Btn v="secondary" onClick={()=>setFiltroObraRdo("all")}>Ver diários de todas as obras</Btn>}/>;
-          return <EmptyState span title="Nenhum diário encontrado" description="Ajuste os filtros ou limpe a pesquisa para ver outros registros." action={<Btn v="secondary" onClick={()=>{setInicioRdo("");setFimRdo("");setFiltroObraRdo("all");setFiltroStatusRdo("all");setFiltroClimaRdo("all");setBuscaRdo("");}}>Limpar filtros</Btn>}/>;})()}
+          return <EmptyState span title="Nenhum diário encontrado" description="Ajuste os filtros ou limpe a pesquisa para ver outros registros." action={limpar}/>;})()}
       </div>
       {fotoPreviewRdo&&<Modal title={`RDO-${String(fotoPreviewRdo.item.codigo||0).padStart(3,"0")} · Foto ${fotoPreviewRdo.index+1}`} onClose={()=>setFotoPreviewRdo(null)} wide><CompanyAssetImage src={fotoPreviewRdo.foto.url} alt={fotoPreviewRdo.foto.legenda||"Foto do diário"} style={{display:"block",width:"100%",maxHeight:"70vh",objectFit:"contain",background:"var(--arcd-surface-inverse)",borderRadius:"var(--arcd-radius-control)"}}/>{fotoPreviewRdo.foto.legenda&&<p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-2)"}}>{fotoPreviewRdo.foto.legenda}</p>}<Btn full v="secondary" onClick={()=>setFotoPreviewRdo(null)} style={{marginTop:"var(--arcd-space-2)"}}>Fechar</Btn></Modal>}
     </div>;
@@ -578,10 +601,10 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}>
         <StandardButton variant="secondary" onClick={voltarHistoricoRdo}>← Histórico dos diários</StandardButton>
         <div style={{display:"flex",gap:"var(--arcd-space-1)"}}>
-          {rdo.id&&!somenteLeituraRdo&&<Btn size="sm" v="destructive" onClick={async()=>{if(await excluirRdo(rdo))setModoRdo("lista");}}><Ic n="x"/> Cancelar RDO</Btn>}
           {rdo.id&&<Btn size="sm" v="secondary" onClick={()=>imprimirRdo(rdo)}><Ic n="fileText"/> PDF</Btn>}
           {rdo.status==="concluido"&&currentUser?.role==="admin"&&<Btn size="sm" v="secondary" onClick={reabrirRdo}><Ic n="edit"/> Reabrir como administrador</Btn>}
           {!somenteLeituraRdo&&<Btn size="sm" v="primary" aria-label="Concluir relatório" onClick={concluirRdo} disabled={!completionRdo.complete} title={!completionRdo.complete?`Pendente: ${completionRdo.pending.map(item=>item.label).join(", ")}`:"Concluir e bloquear o RDO"}><Ic n="check"/> Concluir relatório</Btn>}
+          {rdo.id&&!somenteLeituraRdo&&menuCancelar(rdo,()=>setModoRdo("lista"))}
         </div>
       </div>
       <div className="rdo-document-status" data-status={rdo.status||"preparacao"}>
@@ -610,11 +633,13 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
         <label className="rdo-field-label" htmlFor="rdo-descricao">Relato do dia <span>obrigatório</span></label><TextareaControl id="rdo-descricao" value={valorCampoRdo("descricao")} onChange={e=>editarCampoRdo("descricao",e.target.value)} onBlur={()=>confirmarCampoRdo("descricao")} placeholder="Objetivo da visita, serviços planejados, verificações, decisões e evolução observada..." rows={5} className="rdo-textarea"/>
       </Bloco>
 
-      <Bloco titulo="Relato por voz · opcional" acao={<div style={{display:"flex",gap:"var(--arcd-space-1)"}}><Btn size="sm" v={gravandoVoz?"danger":"info"} onClick={gravandoVoz?pararVoz:iniciarVoz} disabled={enviandoAudio}><Ic n={gravandoVoz?"stop":"mic"}/> {gravandoVoz?"Parar e salvar":"Gravar relato"}</Btn><FilePicker buttonLabel="Selecionar áudio" accept="audio/*" onChange={escolherAudioRdo} className="rdo-file-action"></FilePicker></div>}>
+      <Bloco titulo="Relato por voz · opcional" acao={<div style={{display:"flex",gap:"var(--arcd-space-1)"}}><Btn size="sm" v={gravandoVoz?"danger":"info"} onClick={gravandoVoz?pararVoz:iniciarVoz} disabled={enviandoAudio}><Ic n={gravandoVoz?"stop":"mic"}/> {gravandoVoz?"Parar e salvar":"Gravar relato"}</Btn><FilePicker buttonLabel="Selecionar áudio" accept="audio/*" disabled={enviandoAudio} onChange={escolherAudioRdo} className="rdo-file-action"></FilePicker></div>}>
         {gravandoVoz&&<div style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",color:"var(--arcd-danger-text)",fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",marginBottom:"var(--arcd-space-2)"}}><span style={{width:9,height:9,borderRadius:"var(--arcd-radius-pill)",background:"var(--arcd-danger-text)",boxShadow:"0 0 0 5px color-mix(in srgb, var(--arcd-danger-text) 9%, transparent)"}}/>Gravando e transcrevendo em português...</div>}
         <label className="rdo-field-label" htmlFor="rdo-transcricao">Transcrição revisável</label><TextareaControl id="rdo-transcricao" value={valorCampoRdo("transcricaoVoz")} onChange={e=>editarCampoRdo("transcricaoVoz",e.target.value)} onBlur={()=>confirmarCampoRdo("transcricaoVoz")} placeholder="A transcrição aparece aqui. Você também pode revisar ou complementar o relato antes da análise." rows={4} className="rdo-textarea"/>
-        {(rdo.audios||[]).length>0&&<div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}>{rdo.audios.map(a=><div key={a.id||a.url} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2)",background:"var(--arcd-surface-muted)",borderRadius:"var(--arcd-radius-control)"}}><a href={a.url} target="_blank" rel="noreferrer" style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>▶ {a.nome}</a><StandardButton variant="secondary" aria-label={`Remover áudio ${a.nome}`} onClick={()=>salvarRDO(r=>({...r,audios:(r.audios||[]).filter(x=>(x.id||x.url)!==(a.id||a.url))}))}>×</StandardButton></div>)}</div>}
+        {(rdo.audios||[]).length>0&&<div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}>{rdo.audios.map(a=><div key={a.id||a.url} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2)",background:"var(--arcd-surface-muted)",borderRadius:"var(--arcd-radius-control)"}}><a href={a.url} target="_blank" rel="noreferrer" style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>▶ {a.nome}</a><StandardButton variant="secondary" aria-label={`Remover áudio ${a.nome}`} onClick={()=>removerDoRdo("audios",a)}>×</StandardButton></div>)}</div>}
         {enviandoAudio&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",marginTop:"var(--arcd-space-2)"}}>Enviando áudio para a pasta do diário no OneDrive...</p>}
+        {audiosFalhos.map(envio=><div key={envio.link} className="rdo-save-state" data-state="error"><p role="alert">{envio.erro} Gravação de {envio.origem}.</p><StandardButton variant="secondary" disabled={enviandoAudio} onClick={()=>enviarAudioRdo(envio)}>Tentar enviar áudio novamente</StandardButton><a href={envio.link} download={envio.nome}>Baixar áudio</a></div>)}
+        {avisoRemovido("audios","Áudio removido do diário.")}
       </Bloco>
 
       {!rdoExistente && (
@@ -649,6 +674,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
       {/* SERVICOS EXECUTADOS */}
       <Bloco id="rdo-etapa-execucao" titulo="Serviços executados · obrigatório"
              acao={<Btn v="secondary" size="sm" onClick={() => setServicoModal({ novo: true })}>+ Serviço</Btn>}>
+        {avisoRemovido("servicos","Serviço removido do diário.")}
         {atividadesPrevistas.length>0&&<div><p>Atividades previstas no planejamento para este dia — confirme o que foi realmente executado:</p>{atividadesPrevistas.filter(task=>!(rdo.servicos||[]).some(service=>service.tarefaId===task.id)).map(task=><StandardButton key={task.id} variant="secondary" onClick={()=>setServicoModal({novo:true,tarefaId:task.id})}>Levantar {task.nome}</StandardButton>)}</div>}
         <p>O engenheiro levanta as atividades diariamente. Produção, equipe e horários alimentam as previsões após conclusão e revisão técnica.</p>
         <p>Ponto do dia: {contar(pontoDoDia.filter(row=>['P','M'].includes(row.status)).length,'pessoa','pessoas')} com presença; {pontoDoDia.filter(row=>row.hours!==null).reduce((total,row)=>total+row.hours,0).toLocaleString('pt-BR')} horas com horários completos. Presenças já registradas aparecem na equipe sem digitação repetida.</p>
@@ -783,7 +809,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
                   {ativo && (
                     <div style={{ display: "flex", alignItems: "center", gap: "var(--arcd-space-2)", marginTop: "var(--arcd-space-2)" }}>
                       <span style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>Horas trabalhadas:</span>
-                      <StandardInput type="number" value={noRdo.horas || ""} onChange={e => setEquipHoras(eq.id, e.target.value)}
+                      <StandardInput type="number" aria-label={`Horas trabalhadas de ${eq.nome}`} value={valorCampoRdo(`horas:${eq.id}`,noRdo.horas)} onChange={e => editarCampoRdo(`horas:${eq.id}`, e.target.value)} onBlur={() => confirmarCampoRdo(`horas:${eq.id}`)}
                         placeholder="0" style={{ width: 80, padding: "var(--arcd-space-1) var(--arcd-space-2)", borderRadius: "var(--arcd-radius-control)",
                           border: "var(--arcd-border-width) solid var(--arcd-border-default)", background: "var(--arcd-surface-card)", color: "var(--arcd-text-primary)", fontSize:"var(--arcd-type-control)" }} />
                     </div>
@@ -798,7 +824,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
       {/* OCORRENCIAS */}
       <Bloco titulo="Ocorrências e observações · opcional">
         <label className="rdo-field-label" htmlFor="rdo-ocorrencias">Fatos relevantes, impedimentos e decisões</label><TextareaControl id="rdo-ocorrencias" value={valorCampoRdo("ocorrencias")} onChange={e=>editarCampoRdo("ocorrencias",e.target.value)} onBlur={()=>confirmarCampoRdo("ocorrencias")}
-                  placeholder="Atrasos, impedimentos, visitas, acidentes, decisoes tomadas..."
+                  placeholder="Atrasos, impedimentos, visitas, acidentes, decisões tomadas..."
                   rows={3} style={{ width: "100%", padding: "var(--arcd-space-2) var(--arcd-space-3)", borderRadius: "var(--arcd-radius-control)",
                            border: "var(--arcd-border-width) solid var(--arcd-border-default)", background: "var(--arcd-surface-card)", color: "var(--arcd-text-primary)",
                            fontSize: "var(--arcd-type-control)", fontFamily: "var(--arcd-font-sans)", resize: "vertical" }} />
@@ -813,7 +839,8 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
       </Bloco>
 
       <Bloco titulo={`Documentos e anexos${(rdo.anexos||[]).length?` (${rdo.anexos.length})`:""}`}>
-        {(rdo.anexos||[]).map(a=><div key={a.id||a.url} style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-0)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}><a href={a.url} target="_blank" rel="noreferrer" style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{a.nome} ↗</a><StandardButton variant="secondary" aria-label={`Remover documento ${a.nome}`} onClick={()=>salvarRDO(r=>({...r,anexos:(r.anexos||[]).filter(x=>(x.id||x.url)!==(a.id||a.url))}))}>×</StandardButton></div>)}
+        {(rdo.anexos||[]).map(a=><div key={a.id||a.url} style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-0)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}><a href={a.url} target="_blank" rel="noreferrer" style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{a.nome} ↗</a><StandardButton variant="secondary" aria-label={`Remover documento ${a.nome}`} onClick={()=>removerDoRdo("anexos",a)}>×</StandardButton></div>)}
+        {avisoRemovido("anexos","Documento removido do diário.")}
         <FilePicker buttonLabel="Selecionar anexo" onChange={escolherAnexoRdo} disabled={subindoAnexo} style={{display:"inline-flex",alignItems:"center",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)",padding:"var(--arcd-space-2)",border:"var(--arcd-border-width) dashed var(--arcd-action-primary)",borderRadius:"var(--arcd-radius-control)",color:"var(--arcd-action-primary)",fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",cursor:subindoAnexo?"wait":"pointer"}}></FilePicker>
       </Bloco>
 
@@ -825,7 +852,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
                                       border: "var(--arcd-border-width) solid var(--arcd-border-default)" }}>
               <CompanyAssetImage src={f.url} alt={f.legenda || "Foto"} style={{ width: "100%", height: 100,
                    objectFit: "cover", display: "block" }} />
-              <StandardButton variant="secondary" onClick={() => removerFoto(f.url)} aria-label={`Remover foto ${f.legenda||"sem legenda"}`} className="rdo-photo-remove">×</StandardButton>
+              <StandardButton variant="secondary" onClick={() => removerDoRdo("fotos",f)} aria-label={`Remover foto ${f.legenda||"sem legenda"}`} className="rdo-photo-remove">×</StandardButton>
               <div className="rdo-photo-caption">
                 <TextareaControl className="arcd-textarea-autosize" rows={3} value={valorCampoRdo(`legenda:${f.url}`,f.legenda)}
                   onChange={e=>editarCampoRdo(`legenda:${f.url}`,e.target.value)} onBlur={()=>confirmarCampoRdo(`legenda:${f.url}`)}
@@ -837,6 +864,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
           <FilePicker buttonLabel="Usar câmera" accept="image/*" onChange={escolherFoto} disabled={subindo} inputProps={{"capture":"environment"}} style={estiloSeletorFoto}/>
           <FilePicker buttonLabel="Escolher da galeria" accept="image/*" onChange={escolherFoto} disabled={subindo} style={estiloSeletorFoto}/>
         </div>
+        {avisoRemovido("fotos","Foto removida do diário.")}
         {subindo&&<p role="status">Enviando e salvando a foto…</p>}
         {falhaFoto&&<div className="rdo-save-state" data-state="error">
           <p role="alert">{falhaFoto}</p>
@@ -887,7 +915,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
           presencas={rdo.presencas || []}
           presencasTerc={rdo.terceirizados || []}
           onSalvar={async(s) => { const result=await upsertServico(s);if(result?.ok)setServicoModal(null); }}
-          onRemover={servicoModal.servico ? () => { removerServico(servicoModal.servico.tarefaId); setServicoModal(null); } : null}
+          onRemover={servicoModal.servico ? () => { removerDoRdo("servicos",servicoModal.servico); setServicoModal(null); } : null}
           onClose={() => setServicoModal(null)}
         />
       )}
@@ -922,6 +950,7 @@ function ModalServicoRDO({ data, report, initialTaskId="", servico, tarefas, jaL
   const toggle = (lista, setLista, id) =>
     setLista(lista.includes(id) ? lista.filter(x => x !== id) : [...lista, id]);
 
+  const [salvando,enviar]=useEnvioUnico();
   const salvar = () => {
     if (!tarefaId) return;
     if(Number(prog||0)<=0&&!String(obs||"").trim()){setErro("Informe avanço maior que 0% ou descreva o serviço realizado sem avanço físico.");return;}
@@ -932,7 +961,7 @@ function ModalServicoRDO({ data, report, initialTaskId="", servico, tarefas, jaL
     payload.horasPorPessoa=Object.fromEntries(Object.entries(payload.horasPorPessoa||{}).filter(([id])=>equipe.includes(id)));
     const check={...report,productionVersion:1,servicos:[...(report.servicos||[]).filter(row=>row.tarefaId!==tarefaId),payload]};
     const errors=validateProduction(data,check,{onlyTaskId:tarefaId});if(errors.length){setErro(errors.join(' '));return;}
-    onSalvar(payload);
+    enviar('servico',()=>onSalvar(payload));
   };
 
   return (
@@ -995,7 +1024,7 @@ function ModalServicoRDO({ data, report, initialTaskId="", servico, tarefas, jaL
         <Inp label="Observação (opcional)" value={obs} onChange={setObs} multiline />
         {erro&&<p role="alert" style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-danger-text)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{erro}</p>}
         <div style={{ display: "flex", gap: "var(--arcd-space-2)" }}>
-          <Btn full onClick={salvar} disabled={!tarefaId}>Salvar</Btn>
+          <Btn full onClick={salvar} loading={salvando?"Salvando…":false} disabled={!tarefaId}>Salvar</Btn>
           {onRemover && <Btn v="destructive" onClick={onRemover} aria-label="Remover serviço executado"><Ic n="trash" /></Btn>}
         </div>
       </div>

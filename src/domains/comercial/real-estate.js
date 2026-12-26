@@ -186,10 +186,10 @@ export function realEstateKpis(metrics){
   const m=metrics||{};
   return {
     main:[
-      {id:"vgvAvailable",label:"VGV disponível",value:brl(m.vgvAvailable),detail:`${m.availableUnits||0} ${m.availableUnits===1?"unidade disponível":"unidades disponíveis"} hoje`,term:"vgv"},
+      {id:"vgvAvailable",label:"VGV disponível",value:brl(m.vgvAvailable),detail:`Valor geral de vendas · ${m.availableUnits||0} ${m.availableUnits===1?"unidade disponível":"unidades disponíveis"} hoje`,term:"vgv"},
       {id:"vgvSold",label:"VGV vendido",value:brl(m.vgvSold),detail:`${m.salesCount||0} ${m.salesCount===1?"venda":"vendas"} · todo o histórico`},
       {id:"receivable",label:"Saldo a receber",value:brl(m.receivable),detail:`Recebido ${brl(m.received)} · todo o histórico`},
-      {id:"conversionRate",label:"Conversão",value:pct(m.conversionRate),detail:`${m.activeLeads||0} ${m.activeLeads===1?"lead ativo":"leads ativos"} · todo o histórico`,term:"conversao"},
+      {id:"conversionRate",label:"Conversão",value:m.conversionRate?pct(m.conversionRate):m.salesCount?"Sem leads":"Sem vendas",detail:`${m.activeLeads||0} ${m.activeLeads===1?"lead ativo":"leads ativos"} · todo o histórico`,term:"conversao"},
     ],
     more:[
       {id:"vgvReserved",label:"VGV reservado",value:brl(m.vgvReserved)},
@@ -197,7 +197,7 @@ export function realEstateKpis(metrics){
       {id:"reservedUnits",label:"Unidades reservadas",value:String(m.reservedUnits||0)},
       {id:"soldUnits",label:"Unidades vendidas",value:String(m.soldUnits||0)},
       {id:"openProposals",label:"Propostas abertas",value:String(m.openProposals||0)},
-      {id:"averageTicket",label:"Ticket médio",value:brl(m.averageTicket),term:"ticket"},
+      {id:"averageTicket",label:"Ticket médio",value:m.averageTicket?brl(m.averageTicket):"Sem vendas",term:"ticket"},
       {id:"commissionExpected",label:"Comissão prevista",value:brl(m.commissionExpected)},
       {id:"commissionPaid",label:"Comissão paga",value:brl(m.commissionPaid)},
     ],

@@ -1,5 +1,15 @@
+import {digitsOnly,validateCPF} from '../data/brazilian-documents.js';
 import {normalizeRemunerationMode} from './remuneration-mode.js';
 const text=value=>value==null?'':String(value);
+// Aviso no campo, sem bloquear: cadastros antigos podem ter CPF incompleto ou repetido.
+export const avisoCPF=(cpf,employees=[],id='')=>{
+  const digits=digitsOnly(cpf);
+  if(!digits)return '';
+  if(!validateCPF(digits))return 'Atenção: CPF incompleto ou com dígito errado. Confira antes de salvar.';
+  const outro=employees.find(item=>item.id!==id&&digitsOnly(item.cpf)===digits);
+  return outro?`Atenção: este CPF já está no cadastro de ${outro.name}.`:'';
+};
+
 export function employeeEditDraft(employee={}){
   const profile=employee.cltPayroll?.profile||{};
   return {...employee,

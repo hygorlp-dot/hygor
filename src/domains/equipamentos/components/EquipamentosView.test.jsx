@@ -151,3 +151,80 @@ describe("Revisão independente (EQ-R1 a EQ-R6)", () => {
     expect(livre.dataset.tone).toBe("danger");
   });
 });
+
+describe("Devolução atrasada, vazios e legenda (25/12/2026)", () => {
+  const comPrazo = dataPrevista => { const d = data(); d.locacoesEquip[0].plannedEndDate = dataPrevista; return d; };
+  const clicar = (root, texto) => act(() => [...root.querySelectorAll("button")].find(b => norm(b.textContent) === texto).click());
+
+  it("cartão e mapa mostram a devolução atrasada, e o mapa abre a locação", () => {
+    const frota = render({ contexto: "engenharia", data: comPrazo("2026-12-20") });
+    expect(norm(frota.querySelector(".equipment-fleet-card").textContent)).toContain("Devolução atrasada há 4 dias");
+    const mapa = render({ contexto: "financeiro", data: comPrazo("2026-12-20") });
+    expect(norm(mapa.textContent)).toContain("1 devolução atrasadaBetoneira QA em Residencial Alameda, há 4 dias");
+    clicar(mapa, "Ver locação");
+    expect(document.querySelector('[role="dialog"]').textContent).toContain("Editar locação");
+  });
+
+  it("dentro do prazo não há aviso de atraso", () => {
+    expect(render({ contexto: "financeiro", data: comPrazo("2026-12-26") }).textContent).not.toMatch(/atrasada/);
+  });
+
+  it("a legenda traz só as siglas do mês e some sem equipamento", () => {
+    const itens = [...render({ contexto: "financeiro" }).querySelectorAll(".equipment-calendar-legend li")].map(li => norm(li.textContent));
+    expect(itens).toEqual(["LLocação", "—Livre", "Número após a sigla: unidades ocupadas (ex.: L1 = 1 unidade em locação). Número em vermelho abaixo: unidades livres, só quando a frota não basta."]);
+    const vazia = render({ contexto: "financeiro", data: { ...data(), equipamentos: [], locacoesEquip: [] } });
+    expect(vazia.querySelector(".equipment-calendar-legend")).toBeNull();
+    expect(vazia.textContent).toContain("Nenhum equipamento cadastrado");
+    expect(vazia.textContent).not.toContain("com estes filtros");
+    // Motivo do bloqueio escrito na tela, não só na dica.
+    expect(vazia.querySelector(".page-hero").textContent).toContain("Cadastre um equipamento para liberar locações e reservas.");
+    clicar(vazia, "Cadastrar equipamento");
+    expect(document.querySelector('[role="dialog"]').textContent).toContain("Novo equipamento");
+  });
+
+  it("situação filtra a frota e Limpar filtros traz tudo de volta", () => {
+    const root = render({ contexto: "engenharia" });
+    const label = [...root.querySelectorAll("label")].find(l => norm(l.textContent) === "Situação hoje");
+    const select = document.getElementById(label.htmlFor);
+    act(() => { select.value = "manutencao"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(root.querySelectorAll(".equipment-fleet-card")).toHaveLength(0);
+    clicar(root, "Limpar filtros");
+    expect(root.querySelectorAll(".equipment-fleet-card")).toHaveLength(1);
+  });
+});
+
+describe("Erros no campo e devolução pelo cartão", () => {
+  const clicar = (alvo, texto) => act(() => [...alvo.querySelectorAll("button")].filter(botao => norm(botao.textContent) === texto).at(-1).click());
+  const aberto = () => document.querySelector('[role="dialog"]');
+
+  it("locação incompleta marca cada campo que falta e não envia comando", async () => {
+    const dispatchCommand = vi.fn(), showToast = vi.fn();
+    const root = render({ contexto: "financeiro", dispatchCommand, showToast });
+    clicar(root, "Nova locação");
+    clicar(aberto(), "Salvar locação");
+    expect(aberto().querySelectorAll('[aria-invalid="true"]')).toHaveLength(2);
+    expect(norm(aberto().textContent)).toMatch(/Selecione o equipamento\..*Selecione a obra ou o cliente\./);
+    expect(dispatchCommand).not.toHaveBeenCalled();
+    expect(showToast).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(document.activeElement).toBe(aberto().querySelector('[aria-invalid="true"]')));
+  });
+
+  const atrasada = extra => { const base = data(); Object.assign(base.locacoesEquip[0], { quantidade: 2, plannedEndDate: "2026-12-20" }, extra); return base; };
+
+  it("com atraso e retirada solicitada, o cartão abre o checklist de devolução", () => {
+    const root = render({ contexto: "engenharia", data: atrasada({ lifecycleState: "pickup_requested" }) });
+    const card = root.querySelector(".equipment-fleet-card");
+    expect(norm(card.textContent)).toMatch(/R\$ 100,00 por dia/);
+    expect(norm(card.textContent)).toMatch(/Sem unidade livre hoje/);
+    clicar(card, "Registrar devolução");
+    expect(norm(aberto().textContent)).toMatch(/Devolução · Betoneira QA/);
+  });
+
+  it("fora da etapa de devolução, ou sem permissão, o cartão leva à locação", () => {
+    for (const props of [{ data: atrasada() }, { data: atrasada({ lifecycleState: "pickup_requested" }), currentUser: { id: "u", role: "visualizador" } }]) {
+      const card = render({ contexto: "engenharia", ...props }).querySelector(".equipment-fleet-card");
+      expect(norm(card.textContent)).toMatch(/Ver locação/);
+      expect(norm(card.textContent)).not.toMatch(/Registrar devolução/);
+    }
+  });
+});

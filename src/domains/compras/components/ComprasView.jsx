@@ -1,5 +1,6 @@
 import {purchasePriceBasisKey,purchaseHistoryByBasis} from '../price-comparison.js';
 import { contar, OBRA_EM_FOCO_DESCRICAO } from "../../../design-system/copy.js";
+import { confirmar, pedirMotivo } from "../../../design-system/confirmacao.js";
 import { EmptyState } from "../../../design-system/patterns/FeedbackState.jsx";
 import {activeCompany,companyIsolationActive} from '../../../lib/company-scope.js';
 import {openReportPreview} from '../../../reports/report-preview.js';
@@ -22,7 +23,7 @@ import {planningPurchaseNeeds,planningRequestDraft} from "../../planejamento/pur
 import {budgetRequestDraft,budgetRequestSource} from "../budget-request-origin.js";
 import {useHelpTopic} from '../../../features/help/HelpContext.jsx';
 import {PURCHASE_HELP} from '../../../features/help/help-topics.js';
-import {useWorkspaceState,useWorkspaceScroll} from "../../../features/workflow/workspace-session.jsx";
+import {useWorkspaceState,useWorkspaceScroll} from "../../../navigation/workspace-session.jsx";
 import SupplierResponseQueue from "./SupplierResponseQueue";
 import {OrderTermsFields} from "./OrderConditions";
 import {ORDER_TERM_FIELDS} from "../order-terms";
@@ -269,7 +270,7 @@ function ModalSolicitacaoCompra({form,setForm,onSave,onOpenExisting,basesReferen
   const addProprio=()=>setForm(f=>({...f,itens:[...f.itens,{id:uid(),materialId:"",referenciaId:"",fonteRef:"PRÓPRIO",codigoRef:"",descricaoRef:"",unidadeRef:"UN",unidadeCompra:"UN",fatorConversao:1,quantidade:"",precoRef:0,dataBaseRef:"",ufRef:"",orcItemId:"",orcNivel1Id:"",observacao:""}]}));
 
   const resumo=purchaseRequestSummary(form);
-  return <Modal title={form.id?`Editar solicitação ${form.numero||""}`:"Solicitar materiais para Compras"} onClose={fechar} wide panelClass="purchase-request-modal" footer={<>
+  return <Modal title={form.id?`Editar solicitação ${form.numero||""}`:"Solicitar materiais para Compras"} guardEdits={false} onClose={fechar} wide panelClass="purchase-request-modal" footer={<>
     <Btn v="secondary" onClick={fechar} disabled={salvando||recovering}>Cancelar</Btn>
     <Btn onClick={enviar} loading={salvando&&"Formalizando..."}><Ic n="check"/> {recovering?"Conferir envio anterior":form.id?"Salvar alterações":"Formalizar e enviar para Compras"}</Btn>
   </>}><div className="purchase-request-flow">
@@ -463,7 +464,7 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
   const totalReferencia = (form.itens||[]).reduce((s,i) => s + referenceTotalOf(i,i.qtd), 0);
 
   return (
-    <Modal title={form.id ? `Pedido ${form.numero}` : "Novo pedido"} onClose={fechar} wide panelClass="purchase-form-panel" footer={<>
+    <Modal title={form.id ? `Pedido ${form.numero}` : "Novo pedido"} guardEdits={false} onClose={fechar} wide panelClass="purchase-form-panel" footer={<>
       <Btn v="secondary" onClick={fechar} disabled={salvando}>Cancelar</Btn>
       <Btn onClick={enviar} disabled={salvando} loading={salvando&&"Salvando…"}><Ic n="check"/> {form.status==="rascunho"?"Salvar rascunho":"Salvar pedido"}</Btn>
     </>}>
@@ -778,7 +779,7 @@ function ModalCotacao({ form, setForm, onSave, fornecedores, materiais, linhasOr
   const incompletos=itens.filter(itemCotacaoIncompleto).length;
 
   return (
-    <DialogSurface open legacy size="media" title={form.id?"Mapa de cotação":"Nova cotação"} onOpenChange={()=>fechar?.()} className="purchase-form-panel" footer={<>
+    <DialogSurface open legacy guardEdits={false} size="media" title={form.id?"Mapa de cotação":"Nova cotação"} onOpenChange={()=>fechar?.()} className="purchase-form-panel" footer={<>
       <Btn v="secondary" onClick={fechar} disabled={salvando}>Cancelar</Btn>
       <Btn onClick={enviar} disabled={salvando} loading={salvando&&"Salvando..."}><Ic n="check"/> Salvar cotação</Btn>
     </>}>
@@ -975,10 +976,6 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
   useSyncedWorkObra(escopoCarimbo,definirEscopoCarimbo,{allowedIds:obras.map(o=>o.id),fixed:obraIdFixo,allValue:"all"});
   const materiais   = useMemo(() => (data.materiais||[]).filter(m => m.ativo !== false), [data.materiais]);
   const fornecedores= useMemo(() => (data.fornecedores||[]).filter(f => f.ativo !== false), [data.fornecedores]);
-  // Historico de preco de TODOS os materiais numa unica passada por
-  // data.pedidos (usado na aba "Histórico de preços" - antes rescaneava
-  // data.pedidos inteiro por material, a cada render).
-  const historicoPorMaterial = useMemo(() => historicoPrecoTodos(data.pedidos), [data.pedidos]);
 
   useEffect(()=>{
     let ativo=true;
@@ -1252,7 +1249,6 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
   },[pedidosFornecedorAtual]);
   //  Fornecedor
   const salvarForn = async (f) => {
-    if (!f.nome.trim()) { showToast("Informe o nome do fornecedor.", "error"); return; }
     const p = { ...f, id: f.id || uid(), nome: f.nome.trim(),
       categorias: Array.isArray(f.categorias) ? f.categorias : [], ativo: f.ativo !== false };
     delete p.ramosSugeridos;
@@ -1451,7 +1447,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
     // ele é elegível para a etapa (approval-commands.js).
     const result=await dispatchCommand(()=>({
       type:OPERATIONAL_COMMAND.APPROVAL_DECISION_RECORDED,
-      idempotencyKey:`aprovacao-${instancia.id}-${etapaId}-${uid()}`,
+      idempotencyKey:`aprovacao-${instancia.id}-${etapaId}-${currentUser?.id||""}-${decisao}`,
       actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
       payload:{instanciaId:instancia.id,etapaId,decisao,justificativa:String(justificativa||"").trim()},
     }));
@@ -1492,8 +1488,8 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
   };
 
   const cancelarSolicitacao=async sol=>{
-    const motivo=window.prompt(`Motivo do cancelamento de ${sol.numero}:`);
-    if(!String(motivo||"").trim())return;
+    const motivo=await pedirMotivo({title:`Cancelar a solicitação ${sol.numero}?`,description:`${obraNomeDe(sol.obraId)} · ${contar((sol.itens||[]).length,"item","itens")}. Ela sai da fila de compras e continua no histórico.`,confirmLabel:"Cancelar solicitação",cancelLabel:"Voltar"});
+    if(!motivo)return;
     if(!dispatchCommand){showToast("O cancelamento seguro da solicitação exige conexão com o servidor.","error");return;}
     const result=await dispatchCommand(atual=>{
       const vigente=(atual.solicitacoesCompra||[]).find(item=>item.id===sol.id);
@@ -1502,7 +1498,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
         idempotencyKey:`purchase-request-cancel-${sol.id}-${uid()}`,
         expectedVersion:Number(vigente?.version||0),
         actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
-        payload:{requestId:sol.id,reason:String(motivo).trim()},
+        payload:{requestId:sol.id,reason:motivo},
       };
     });
     if(!result?.ok){showToast(result?.reason||"Não foi possível cancelar a solicitação.","error");return;}
@@ -1611,7 +1607,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
     // C3.2: pedido que estoura o orçamento só segue com confirmação explícita.
     const estouros=alertasOrcamentoDoPedido(data,pedidoDoFormulario({...f,itens}))
       .filter(a=>a.alerta==="estourou"&&f.status!=="rascunho");
-    if(estouros.length&&!window.confirm(`Este pedido estoura o orçamento de ${estouros.map(a=>a.descricao).join(", ")}. Salvar mesmo assim?`))return;
+    if(estouros.length&&!await confirmar({title:"O pedido estoura o orçamento. Salvar mesmo assim?",description:`Passa do orçado em ${estouros.map(a=>a.descricao).join(", ")}. Total do pedido: ${fmt(totalNovo)}.`,confirmLabel:"Salvar pedido",cancelLabel:"Voltar ao pedido"}))return;
 
     const p = {
       ...Object.fromEntries(Object.keys(ORDER_TERM_FIELDS).map(key=>[key,f[key]||""])),
@@ -1665,7 +1661,6 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
     const pagamento=(pedido.pagamentos||[]).find(pg=>pg.id===pagamentoId);
     if(!pagamento||pagamento.origem===novaOrigem)return;
     const rotulos={empresa:"Conta da empresa",caixa_obra:"Caixa da obra",cliente_direto:"Cliente direto"};
-    if(!window.confirm(`Mover o pagamento de ${fmt(pagamento.valor)} de "${rotulos[pagamento.origem]||pagamento.origem}" para "${rotulos[novaOrigem]}"?`))return;
     const obra=(data.obras||[]).find(o=>o.id===pedido.obraId);
     if(novaOrigem==="caixa_obra"){
       if(!obra?.hasCaixa){showToast("O caixa desta obra não está ativado. Ative-o antes de mover o pagamento.","error");return;}
@@ -1674,6 +1669,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
         showToast(`O caixa possui ${fmt(caixa.saldo)} e não comporta este pagamento de ${fmt(pagamento.valor)}.`,"error");return;
       }
     }
+    if(!await confirmar({title:`Mover o pagamento de ${fmt(pagamento.valor)}?`,description:`Pedido ${pedido.numero||"sem número"} · ${obraNomeDe(pedido.obraId)}. Sai de ${rotulos[pagamento.origem]||pagamento.origem} e passa para ${rotulos[novaOrigem]}.`,confirmLabel:"Mover pagamento"}))return;
     setSubindoComprovantePagamento(true);
     let result;
     try{
@@ -1701,8 +1697,8 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
     if(!canManagePurchases(currentUser?.role)){
       showToast("Somente Administração, Compras ou Financeiro podem excluir pagamentos.","error");return;
     }
-    const motivo=window.prompt(`Motivo do estorno do pagamento de ${fmt(pagamento.valor)}:`);
-    if(!String(motivo||"").trim())return;
+    const motivo=await pedirMotivo({title:`Estornar o pagamento de ${fmt(pagamento.valor)}?`,description:`Pedido ${pedido.numero||"sem número"} · ${obraNomeDe(pedido.obraId)}. O valor volta a ficar em aberto no pedido.`,confirmLabel:"Estornar pagamento"});
+    if(!motivo)return;
     setSubindoComprovantePagamento(true);
     let result;
     try{
@@ -1715,7 +1711,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
           actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
           payload:{
             targetType:"pedido",targetId:pedido.id,paymentId:pagamento.id,
-            reason:String(motivo).trim(),adjustmentId:uid(),
+            reason:motivo,adjustmentId:uid(),
           },
         };
       });
@@ -1771,8 +1767,8 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
       showToast("Pedido já tem material recebido. Estorne pelo Estoque antes.", "error");
       return;
     }
-    const motivo=window.prompt(`Motivo do cancelamento do pedido ${p.numero}:`);
-    if(!String(motivo||"").trim())return;
+    const motivo=await pedirMotivo({title:`Cancelar o pedido ${p.numero||"sem número"}?`,description:`${nomeForn(p.fornecedorId)} · ${obraNomeDe(p.obraId)} · ${fmt(totalPedido(p))}. O pedido deixa de contar como compra e continua no histórico.`,confirmLabel:"Cancelar pedido",cancelLabel:"Voltar"});
+    if(!motivo)return;
     setCancelandoCompra(true);
     let result;
     try{
@@ -1783,7 +1779,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
           idempotencyKey:`purchase-cancel-${p.id}-${uid()}`,
           expectedVersion:Number(vigente?.version||0),
           actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
-          payload:{orderId:p.id,reason:String(motivo).trim()},
+          payload:{orderId:p.id,reason:motivo},
         };
       });
     }catch(error){result={ok:false,reason:error?.message};}
@@ -1899,9 +1895,9 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
       showToast("Somente Administração ou Compras podem excluir cotações.","error");return;
     }
     const pedidoVinculado=(data.pedidos||[]).find(p=>p.id===cotacao.pedidoId||p.cotacaoId===cotacao.id);
-    const aviso=pedidoVinculado?`\n\nO pedido ${pedidoVinculado.numero} será mantido, apenas sem o vínculo com esta cotação.`:"";
-    const motivo=window.prompt(`Motivo do cancelamento da cotação de ${nomeMat(cotacao.materialId)}:${aviso}`);
-    if(!String(motivo||"").trim())return;
+    const aviso=pedidoVinculado?` O pedido ${pedidoVinculado.numero} é mantido, sem o vínculo com ela.`:"";
+    const motivo=await pedirMotivo({title:`Cancelar a cotação de ${nomeMat(cotacao.materialId)}?`,description:`${obraNomeDe(cotacao.obraId)}. A cotação sai da comparação e continua no histórico.${aviso}`,confirmLabel:"Cancelar cotação",cancelLabel:"Voltar"});
+    if(!motivo)return;
     if(!dispatchCommand){showToast("O cancelamento seguro da cotação exige conexão com o servidor.","error");return;}
     const result=await dispatchCommand(atual=>{
       const pedido=(atual.pedidos||[]).find(p=>
@@ -1910,7 +1906,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
         type:OPERATIONAL_COMMAND.PURCHASE_QUOTE_CANCELLED,
         idempotencyKey:`purchase-quote-cancel-${cotacao.id}-${uid()}`,
         actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
-        payload:{quoteId:cotacao.id,reason:String(motivo).trim(),
+        payload:{quoteId:cotacao.id,reason:motivo,
           expectedOrderVersion:pedido?Number(pedido.version||0):null},
       };
     });
@@ -2306,7 +2302,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
       {etapasApr.length>0&&<section aria-label="Aprovação pendente"><h4>Aguardando sua aprovação · {etapasApr[0].etapa.nome}</h4>
         <div className="mrc-record-panel__actions">
           <Button variant="secondary" onClick={()=>decidirAprovacao(instanciaApr,etapasApr[0].etapa.id,"aprovado")}>Aprovar</Button>
-          <Button variant="secondary" onClick={()=>{const motivo=window.prompt("Motivo da reprovação:");if(motivo)decidirAprovacao(instanciaApr,etapasApr[0].etapa.id,"reprovado",motivo);}}>Reprovar</Button>
+          <Button variant="secondary" onClick={async()=>{const motivo=await pedirMotivo({title:`Reprovar a solicitação ${sol.numero}?`,description:`${obraNomeDe(sol.obraId)} · etapa ${etapasApr[0].etapa.nome}. Quem pediu vê o motivo.`,confirmLabel:"Reprovar"});if(motivo)decidirAprovacao(instanciaApr,etapasApr[0].etapa.id,"reprovado",motivo);}}>Reprovar</Button>
         </div></section>}
       <div className="mrc-record-panel__actions purchase-request-quote-all">
         {cotavel&&itens.length>1&&<Button onClick={()=>abrirCotacaoDaSolicitacao(sol)}>Cotar todos os itens ({itens.length})</Button>}

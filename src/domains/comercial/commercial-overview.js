@@ -6,7 +6,7 @@ import { COM_ETAPAS, COM_JORNADA } from "./legacy-model.js";
 import { pct1 } from "../../legacy/format.js";
 
 /** Texto único para lead ou cartão sem próxima ação registrada. */
-export const SEM_PROXIMA_ACAO = "Sem próxima ação definida";
+export const SEM_PROXIMA_ACAO = "Sem próxima ação";
 
 /** Percentual do Comercial: sempre com uma casa e vírgula ("0,0%", "12,5%"). */
 export const percentualComercial = valor => pct1(Number.isFinite(Number(valor)) ? Number(valor) : 0);
@@ -23,18 +23,21 @@ export const ETAPAS_FORA_DO_PAINEL = Object.freeze(["transferido", "perdido", "a
  * Agrupa as etapas do Pipeline nas seis fases do painel (COM_JORNADA), na ordem
  * da jornada. Cada fase lista as próprias etapas, com os leads de cada uma.
  * `incluirEncerradas` acrescenta a fase "Encerradas" (Perdido), que o Pipeline
- * mostra e o painel não conta como oportunidade ativa.
+ * mostra e o painel não conta como oportunidade ativa. Lead com etapa que o sistema
+ * não reconhece abre a lista num grupo próprio, para o total bater; Arquivado sai de propósito.
  */
 export function gruposDoPipeline(leads = [], { incluirEncerradas = false } = {}) {
   const grupos = incluirEncerradas ? [...COM_JORNADA, GRUPO_ENCERRADAS] : COM_JORNADA;
-  return grupos.map(grupo => {
+  const soltos = leads.filter(lead => lead.etapa !== "arquivado" && !rotuloEtapa.has(lead.etapa));
+  const semEtapa = { id: "sem-etapa", label: "Etapa não reconhecida", desc: "Escolha uma etapa para cada oportunidade", etapas: [{ id: "", label: "Escolha uma etapa", leads: soltos, qtd: soltos.length, valor: somaOrcamento(soltos) }], qtd: soltos.length, valor: somaOrcamento(soltos) };
+  return [...(soltos.length ? [semEtapa] : []), ...grupos.map(grupo => {
     const etapas = grupo.etapas.map(id => {
       const lista = leads.filter(lead => lead.etapa === id);
       return { id, label: rotuloEtapa.get(id) || id, leads: lista, qtd: lista.length, valor: somaOrcamento(lista) };
     });
     const todos = etapas.flatMap(etapa => etapa.leads);
     return { id: grupo.id, label: grupo.label, desc: grupo.desc, etapas, qtd: todos.length, valor: somaOrcamento(todos) };
-  });
+  })];
 }
 
 const somaOrcamento = lista => lista.reduce((soma, lead) => soma + (Number(lead.orcamentoEstimado) || 0), 0);
@@ -115,13 +118,22 @@ export const TEMPERATURAS = Object.freeze([
 
 const normalizar = texto => String(texto || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
 
-/** Filtro da tela Relacionamentos: busca livre, etapa, responsável e temperatura. */
-export function filtrarLeads(leads = [], { busca = "", etapa = "", responsavelId = "", temperatura = "" } = {}) {
+/** Pendência da próxima ação do lead: "sem" (sem data), "atrasada" ou "" (em dia, ou lead encerrado). */
+export function situacaoDaAcao(lead, agora = Date.now()) {
+  if (ETAPAS_FORA_DO_PAINEL.includes(lead.etapa) || lead.status === "arquivado") return "";
+  if (!lead.proximaAtividadeEm) return "sem";
+  return Date.parse(lead.proximaAtividadeEm) < agora ? "atrasada" : "";
+}
+
+/** Filtro da tela Relacionamentos: busca livre, próxima ação, etapa, responsável e temperatura. Ação atrasada primeiro. */
+export function filtrarLeads(leads = [], { busca = "", etapa = "", responsavelId = "", temperatura = "", acao = "" } = {}, agora = Date.now()) {
   const termo = normalizar(busca).trim();
   return leads.filter(lead => (!termo || normalizar([lead.nome, lead.telefone, lead.email, lead.cidade, lead.servico, lead.origem].join(" ")).includes(termo))
     && (!etapa || lead.etapa === etapa)
     && (!responsavelId || (responsavelId === "sem" ? !lead.responsavelId : lead.responsavelId === responsavelId))
-    && (!temperatura || lead.temperatura === temperatura));
+    && (!temperatura || lead.temperatura === temperatura)
+    && (!acao || situacaoDaAcao(lead, agora) === acao))
+    .sort((a, b) => (situacaoDaAcao(b, agora) === "atrasada") - (situacaoDaAcao(a, agora) === "atrasada"));
 }
 
 // ---------------------------------------------------------------- termos

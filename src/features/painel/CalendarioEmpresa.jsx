@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { confirmar } from "../../design-system/confirmacao.js";
 import { contar } from "../../design-system/copy.js";
 import { Btn, Ic, Inp, Modal, Sel } from "../../legacy/ui.jsx";
 import { C, TYPO } from "../../legacy/palette.js";
-import { fmtDate, today, uid } from "../../legacy/format.js";
+import { fmtDate, fmtDateFull, today, uid } from "../../legacy/format.js";
 import { useBreakpoint } from "../../hooks/useBreakpoint";
 import "./calendario-empresa.css";
 
@@ -21,6 +22,7 @@ export function CalendarioEmpresa({data,update,showToast,currentUser}){
   const [diaSelecionado,setDiaSelecionado]=useState("");
   const [eventoForm,setEventoForm]=useState(null);
   const eventSaveLock=useRef(false);
+  const [salvando,setSalvando]=useState(false);
   const eventos=data.eventosEmpresa||[];
   // Sem evento futuro, o calendário fica recolhido numa linha (VG-4): a grade vazia ocupava ~420 px.
   // A regra é derivada dos eventos a cada render (um evento salvo ou sincronizado abre a grade);
@@ -47,20 +49,20 @@ export function CalendarioEmpresa({data,update,showToast,currentUser}){
       criadoEm:f.criadoEm||agora,
     };
     const lista=eventos.some(e=>e.id===registro.id)?eventos.map(e=>e.id===registro.id?registro:e):[...eventos,registro];
-    eventSaveLock.current=true;
+    eventSaveLock.current=true;setSalvando(true);
     setEventoForm(previous=>previous?{...previous,id:registro.id}:previous);
     try{
     const result=await update({...data,eventosEmpresa:lista});
     if(result&&result.ok===false){showToast(result.reason||"Não foi possível salvar o evento.",result.deferred?"info":"error");return;}
     setEventoForm(null);
     showToast(f.id?"Evento atualizado.":"Evento cadastrado.");
-    }finally{eventSaveLock.current=false;}
+    }finally{eventSaveLock.current=false;setSalvando(false);}
   };
 
   const excluirEvento=async evento=>{
-    if(!window.confirm(`Excluir o evento "${evento.titulo}"?`))return;
-    const result=await update({...data,eventosEmpresa:eventos.filter(e=>e.id!==evento.id)});
-    if(result&&result.ok===false){showToast("Não foi possível excluir o evento.","error");return;}
+    if(!await confirmar({title:`Excluir o evento ${evento.titulo}?`,description:`${fmtDateFull(evento.data)}. Ele sai do calendário de toda a empresa.`,confirmLabel:"Excluir evento",tone:"danger"}))return;
+    const result=await update(atual=>({...atual,eventosEmpresa:(atual.eventosEmpresa||[]).filter(e=>e.id!==evento.id)}));
+    if(result&&result.ok===false){showToast(result.reason||"Não foi possível excluir o evento.",result.deferred?"info":"error");return;}
     showToast("Evento excluído.");
   };
 
@@ -76,7 +78,7 @@ export function CalendarioEmpresa({data,update,showToast,currentUser}){
   })];
   const proximos=eventos.filter(e=>e.data>=today()).sort((a,b)=>a.data.localeCompare(b.data)).slice(0,8);
 
-  return <div style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",boxShadow:"none",padding:"var(--arcd-space-4)"}}>
+  return <div style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",boxShadow:"none",padding:"var(--arcd-box-padding)"}}>
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"var(--arcd-space-3)",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}>
       <h3 style={TYPO.h3}>Calendário da empresa</h3>
       <span className="calendario-empresa__acoes">
@@ -148,7 +150,7 @@ export function CalendarioEmpresa({data,update,showToast,currentUser}){
         <Inp label="Descrição" value={eventoForm.descricao} onChange={v=>setEventoForm(f=>({...f,descricao:v}))}/>
         <div style={{display:"flex",gap:"var(--arcd-space-2)"}}>
           <Btn v="ghost" full onClick={()=>setEventoForm(null)}>Cancelar</Btn>
-          <Btn full onClick={salvarEvento}><Ic n="check"/> Salvar</Btn>
+          <Btn full loading={salvando&&"Salvando…"} onClick={salvarEvento}><Ic n="check"/> Salvar</Btn>
         </div>
       </div>
     </Modal>}

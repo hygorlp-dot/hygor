@@ -137,7 +137,7 @@ export default function InterMrcStatement({today,onClose,resolveLink,renderRevie
       setJustImported(!response.idempotent);
     }catch{setImportError("Não foi possível importar agora. Tente novamente.");}
   }
-  return <><Dialog open title={selected?"Movimento do Inter":"Consultar Inter"} size="wide"
+  return <><Dialog open guardEdits={false} title={selected?"Movimento do Inter":"Consultar Inter"} size="wide"
     closeLabel={selected?"Fechar detalhes":"Fechar"} closeDisabled={reviewBusy} onOpenChange={open=>{if(!open)close();}}
     footer={selected?<><Button variant="outline" disabled={reviewBusy} onClick={close}>Voltar ao extrato</Button>
       {canImport&&<Button disabled={reviewBusy} onClick={importOne}>{reviewBusy?"Importando…":"Importar e revisar"}</Button>}

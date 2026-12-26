@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 describe("Central do Administrador — gate FIN 9.6",()=>{
   it("expõe o diagnóstico financeiro como ferramenta administrativa",()=>{
     const central=readFileSync("src/domains/administracao/components/CentralAdministradorView.jsx","utf8");
-    expect(central).toContain('id:"financeiro",label:"Motor financeiro"');
+    expect(central).toContain('id:"financeiro",label:"Cálculo financeiro"');
     expect(central).toContain("<FinanceiroCanonicoAdmin");
   });
 

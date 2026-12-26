@@ -16,6 +16,8 @@ import {FilterBar} from '../../../design-system/patterns/FilterBar.jsx';
 import {FormSection} from '../../../design-system/patterns/FormSection.jsx';
 import {WorkspaceNavigation,WorkspaceFilters} from '../../../design-system/patterns/WorkspaceNavigation.jsx';
 import {EmptyState} from '../../../design-system/patterns/FeedbackState.jsx';
+import {useRecordPage} from '../../../design-system/data/useRecordPage.js';
+import {RecordListPagination} from '../../../design-system/data/RecordListPagination.jsx';
 import {LoadingState} from '../../../design-system/patterns/LoadingState.jsx';
 import {Alert,AlertDescription} from '../../../components/ui/alert.jsx';
 import {Modal} from '../../../legacy/ui.jsx';
@@ -26,7 +28,6 @@ import './records.css';
 import {contractsForLead} from './lead-contract-links.js';
 import {ScopeNote} from '../../../design-system/patterns/ScopeNote.jsx';
 import {TaskDisclosure} from '../../../design-system/patterns/TaskDisclosure.jsx';
-import {useBreakpoint} from '../../../hooks/useBreakpoint.js';
 
 const id=()=>crypto.randomUUID();
 const options=rows=>rows.map(([value,label])=>({value,label}));
@@ -58,11 +59,16 @@ function RevisionSummary({row,data}){
 }
 
 
-export default function ContractWorkspace({data,currentUser,dispatchCommand,showToast,pageId='com_contratos',legacyContracts=[],onLegacyOpen,onFiles,leadContext=null,onClearLead,onReturnLead,section=false}){
-  const {isMobile}=useBreakpoint();
-  const [area,setArea]=useState('records'),[selected,setSelected]=useState(null),[filters,setFilters]=useState({search:'',status:'',work:'',owner:'',from:'',to:''}),[companyOpen,setCompanyOpen]=useState(false);
+const NO_FILTERS={search:'',status:'',work:'',owner:'',from:'',to:''};
+
+export default function ContractWorkspace(props){
+  if(!['admin','comercial'].includes(props.currentUser?.role))return <EmptyState title="Acesso indisponível" description="Contratos exige perfil Comercial ou Administrador."/>;
+  return <ContractList {...props}/>;
+}
+
+function ContractList({data,currentUser,dispatchCommand,showToast,pageId='com_contratos',legacyContracts=[],onLegacyOpen,onFiles,leadContext=null,onClearLead,onReturnLead,section=false}){
+  const [area,setArea]=useState('records'),[selected,setSelected]=useState(null),[filters,setFilters]=useState(NO_FILTERS),[companyOpen,setCompanyOpen]=useState(false);
   useHelpTopic(pageId,area==='models'?'com_contratos_modelos':'com_contratos');
-  if(!currentUser||!['admin','comercial'].includes(currentUser.role))return <EmptyState title="Acesso indisponível" description="Contratos exige perfil Comercial ou Administrador."/>;
   const linked=leadContext?contractsForLead(data,leadContext.id,currentUser):null;
   const records=linked?.records||(data.commercialContractRecords||[]).filter(row=>mayReadContract(row,currentUser));
   const previousContracts=linked?.legacy||legacyContracts;
@@ -79,7 +85,8 @@ export default function ContractWorkspace({data,currentUser,dispatchCommand,show
     const proposal=proposalsById.get(row.propostaId);
     return !search||[row.number,row.titulo,row.modelo?.name,clientNames.get(row.clienteId),workNames.get(row.obraId),proposal?.numero,proposal?.objeto]
       .join(' ').toLocaleLowerCase('pt-BR').includes(search);
-  });
+  }).sort((a,b)=>String(b.updatedAt||b.createdAt||'').localeCompare(String(a.updatedAt||a.createdAt||'')));
+  const pagination=useRecordPage(pageId,rows,JSON.stringify([filters,leadContext?.id]));
   const filter=(key,value)=>setFilters(old=>({...old,[key]:value}));
   const openNewContract=()=>{
     if(leadContext)onClearLead?.();
@@ -91,14 +98,11 @@ export default function ContractWorkspace({data,currentUser,dispatchCommand,show
     <Select label="Obra" value={filters.work} onChange={e=>filter('work',e.target.value)} options={[{value:'',label:'Todas'},...(data.obras||[]).map(w=>({value:w.id,label:w.name}))]}/>
   </FilterBar>;
   return <div className="contract-record-workspace">
-    <PageHeader section={section} title="Contratos" description={leadContext?undefined:'Cadastro, conferência e acompanhamento por cliente e obra.'} primaryAction={area==='records'?<Button onClick={openNewContract}>{leadContext?'Novo contrato na central':'Novo contrato'}</Button>:undefined}/>
-    {area==='records'&&<ScopeNote title="Obra na lista">{workNames.get(filters.work)||'Todas as obras disponíveis'}</ScopeNote>}
+    <PageHeader section={section} title="Contratos" description={leadContext?undefined:'Cadastro, conferência e acompanhamento por cliente e obra.'} primaryAction={area==='records'?<Button onClick={openNewContract}>{leadContext?'Novo contrato na central':'Novo contrato'}</Button>:undefined}
+      secondaryActions={currentUser.role==='admin'&&!leadContext?<Button variant="secondary" onClick={()=>setArea(area==='records'?'models':'records')}>{area==='records'?'Modelos de contrato':'Voltar aos contratos'}</Button>:undefined}/>
     {onReturnLead&&<Button variant="secondary" onClick={onReturnLead}>Voltar à ficha do lead</Button>}
     {leadContext&&<ScopeNote title="Contratos do lead">{leadContext.nome}. <Button variant="ghost" onClick={onClearLead}>Consultar toda a central</Button></ScopeNote>}
-    {currentUser.role==='admin'&&!leadContext&&<WorkspaceNavigation label="Áreas dos contratos" active={area} onChange={setArea} items={[{id:'records',label:'Contratos'},{id:'models',label:'Modelos de contrato'}]}/>}
-    <TaskDisclosure enabled={Boolean(leadContext)||isMobile} summary="Emissão de documentos indisponível">
-      <Alert variant="warning"><AlertDescription>{emissionNotice}</AlertDescription></Alert>
-    </TaskDisclosure>
+    <TaskDisclosure summary="Emissão de documentos indisponível"><p>{emissionNotice}</p></TaskDisclosure>
     {area==='models'?<>
       <FormSection title={template.name} description={`Versão ${template.version} · Texto protegido, importado para revisão. Não há edição de cláusulas nem publicação de variantes nesta entrega.`}>
         <p>Pessoa jurídica, múltiplos contratantes e obra sem loteamento exigem variante aprovada. A aprovação cadastral não publica um modelo.</p>
@@ -115,8 +119,8 @@ export default function ContractWorkspace({data,currentUser,dispatchCommand,show
         <Input label="Criado desde" type="date" value={filters.from} onChange={e=>filter('from',e.target.value)}/><Input label="Criado até" type="date" value={filters.to} onChange={e=>filter('to',e.target.value)}/>
        </FilterBar>
       </WorkspaceFilters>
-      <p role="status">{rows.length} {rows.length===1?'contrato':'contratos'} no recorte</p>
-      {rows.map(row=>{
+      <RecordListPagination pagination={pagination} label="contratos" singular="contrato"/>
+      {pagination.rows.map(row=>{
         const proposal=proposalsById.get(row.propostaId);
         return <section className="contract-record-row" key={row.id}>
           <div><RecordAction onClick={()=>setSelected(copied(row))}>{row.number} · {row.titulo}</RecordAction>
@@ -127,7 +131,7 @@ export default function ContractWorkspace({data,currentUser,dispatchCommand,show
           <div><Badge tone={row.status==='assinado'?'success':'neutral'}>{stateName(row.status)}</Badge><Button variant="secondary" onClick={()=>setSelected(copied(row))}>Abrir contrato</Button></div>
         </section>;
       })}
-      {!rows.length&&<EmptyState title={records.length?'Nenhum contrato neste recorte':leadContext?'Nenhum contrato atual vinculado a este lead':'Nenhum contrato cadastrado'} description={leadContext?'O vínculo dos contratos atuais usa a proposta deste lead. Consulte toda a central para ver os demais registros; nomes iguais não vinculam contratos.':'Use Novo contrato para iniciar. É possível salvar antes de cadastrar a obra.'}/>}
+      {!rows.length&&<EmptyState title={records.length?'Nenhum contrato com estes filtros':leadContext?'Nenhum contrato atual vinculado a este lead':'Nenhum contrato cadastrado'} description={leadContext?'O vínculo dos contratos atuais usa a proposta deste lead. Consulte toda a central para ver os demais registros; nomes iguais não vinculam contratos.':records.length?'Limpe os filtros para ver todos os contratos.':'Use Novo contrato para iniciar. É possível salvar antes de cadastrar a obra.'} action={records.length?<Button variant="secondary" onClick={()=>setFilters(NO_FILTERS)}>Limpar filtros</Button>:leadContext?undefined:<Button variant="secondary" onClick={openNewContract}>Cadastrar primeiro contrato</Button>}/>}
       {previousContracts.length>0&&<details><summary>Contratos anteriores ({previousContracts.length})</summary><p>Os registros anteriores conservam o fluxo existente. Não são convertidos em instrumentos deste modelo.</p>{previousContracts.map(row=><p key={row.id}><RecordAction onClick={()=>onLegacyOpen(row)}>{row.numero} · {row.contratante||row.objeto||'Contrato anterior'}</RecordAction></p>)}</details>}
     </>}
     {selected&&<ContractEditor key={selected.id} initial={selected} data={data} user={currentUser} dispatchCommand={dispatchCommand} onClose={()=>setSelected(null)} onFiles={onFiles} onDuplicate={value=>setSelected(value)} pageId={pageId}/>}
@@ -139,7 +143,7 @@ function CompanyEditor({initial,dispatchCommand,onClose,showToast}){
   const [form,setForm]=useState(copied(initial)),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const guard=useUnsavedChanges(form,onClose,{busy});
   const save=async()=>{setBusy(true);try{const result=await dispatchCommand(()=>({type:RECORD_COMMANDS.COMPANY,idempotencyKey:`contract-company-${id()}`,expectedVersion:initial.version,payload:{company:form}}));if(!result.ok){setError(result.reason);return;}showToast?.('Cadastro da contratada salvo. Contratos anteriores foram preservados.');onClose();}finally{setBusy(false);}};
-  return <><Modal title="Cadastro central da contratada" onClose={guard.requestClose}><fieldset disabled={busy} className="contract-record-fieldset"><ValuesFields rows={COMPANY_FIELDS} value={form} onChange={(key,value)=>setForm(old=>({...old,[key]:value}))}/></fieldset>{error&&<p role="alert">{error}</p>}<Button disabled={busy} onClick={save}>Salvar cadastro da contratada</Button></Modal><UnsavedChangesPrompt guard={guard}/></>;
+  return <><Modal title="Cadastro central da contratada" guardEdits={false} onClose={guard.requestClose}><fieldset disabled={busy} className="contract-record-fieldset"><ValuesFields rows={COMPANY_FIELDS} value={form} onChange={(key,value)=>setForm(old=>({...old,[key]:value}))}/></fieldset>{error&&<p role="alert">{error}</p>}<Button disabled={busy} onClick={save}>Salvar cadastro da contratada</Button></Modal><UnsavedChangesPrompt guard={guard}/></>;
 }
 
 function ContractEditor({initial,data,user,dispatchCommand,onClose,onDuplicate,pageId,onFiles}){
@@ -184,7 +188,7 @@ function ContractEditor({initial,data,user,dispatchCommand,onClose,onDuplicate,p
     for(const key of reuse){const [group,field]=key.split('.');fresh.dados[group][field]=form.dados[group]?.[field];}
     onDuplicate(fresh);
   };
-  return <><Modal wide title={`${form.number||'Novo contrato'} · revisão ${form.revision}`} onClose={guard.requestClose} panelClass="contract-record-editor">
+  return <><Modal wide title={`${form.number||'Novo contrato'} · revisão ${form.revision}`} guardEdits={false} onClose={guard.requestClose} panelClass="contract-record-editor">
     <div className="contract-record-stack">
       <Alert variant="warning"><AlertDescription>{emissionNotice}</AlertDescription></Alert>
       <div className="contract-record-actions"><Badge>{stateName(form.status)}</Badge><span role="status">{busy?'Salvando ou processando…':dirty?'Alterações ainda não confirmadas':form.version?'Dados confirmados':'Rascunho ainda não salvo'}</span><Button disabled={!canEdit||busy||(!dirty&&form.version>0)} onClick={save}>Salvar rascunho</Button><Button disabled aria-describedby="contract-emission-disabled">Gerar PDF</Button><Button disabled aria-describedby="contract-emission-disabled">Exportar DOCX</Button></div>

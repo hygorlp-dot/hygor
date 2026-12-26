@@ -4,6 +4,7 @@ import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {CalendarioEmpresa} from './CalendarioEmpresa.jsx';
+import {registrarConfirmacao} from '../../design-system/confirmacao.js';
 import {today} from '../../legacy/format.js';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
@@ -43,4 +44,21 @@ it('Ver o mês continua na tela, alterna aria-expanded e leva o foco à grade',a
   await act(async()=>alternar.click());
   expect(container.querySelector('[role="group"][aria-label^="Calendário de"]')).toBeNull();
   expect(alternar.getAttribute('aria-expanded')).toBe('false');
+});
+
+it('excluir evento só grava depois do sim, sobre os dados atuais, e mostra o motivo da recusa',async()=>{
+  const pedidos=[],desligar=registrarConfirmacao(p=>pedidos.push(p));
+  const update=vi.fn(async()=>({ok:false,reason:'Seu perfil não pode alterar eventos.'})),showToast=vi.fn();
+  const evento={id:'e1',titulo:'Reunião geral',data:today(),tipo:'reuniao'};
+  await act(async()=>root.render(<CalendarioEmpresa data={{eventosEmpresa:[evento]}} update={update} showToast={showToast} currentUser={{id:'a'}}/>));
+  await act(async()=>[...container.querySelectorAll('button')].find(b=>b.textContent.trim()===String(Number(today().slice(8)))).click());
+  await act(async()=>botao('Excluir').click());
+  expect(pedidos[0].title).toBe('Excluir o evento Reunião geral?');
+  await act(async()=>pedidos[0].resolver(null));
+  expect(update).not.toHaveBeenCalled();
+  await act(async()=>botao('Excluir').click());
+  await act(async()=>pedidos[1].resolver(''));
+  expect(update.mock.calls[0][0]({eventosEmpresa:[evento,{id:'novo'}]}).eventosEmpresa).toEqual([{id:'novo'}]);
+  expect(showToast).toHaveBeenCalledWith('Seu perfil não pode alterar eventos.','error');
+  desligar();
 });

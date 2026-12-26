@@ -59,7 +59,7 @@ for(const theme of ['marcell','noite','vidro'])test(`Contratos pesquisa pela pro
   const search=page.getByLabel('Pesquisar contrato',{exact:true});
   await search.fill('PROP-0081');
   await expect(page.getByText('Proposta · PROP-0081',{exact:true})).toBeVisible();
-  await expect(page.getByText('1 contrato no recorte',{exact:true})).toBeVisible();
+  await expect(page.getByText('Proposta · PROP-0081',{exact:true})).toBeVisible();
   if(page.viewportSize().width===390){
     const status=await page.getByLabel('Situação',{exact:true}).boundingBox();
     const work=await page.getByLabel('Obra',{exact:true}).boundingBox();
@@ -68,9 +68,9 @@ for(const theme of ['marcell','noite','vidro'])test(`Contratos pesquisa pela pro
   await page.screenshot({path:info.outputPath('proposta-vinculada.png'),animations:'disabled'});
   await page.locator('.contract-record-row').screenshot({path:info.outputPath('contrato-encontrado.png'),animations:'disabled'});
   await search.fill('PROP-0082');
-  await expect(page.getByText('0 contratos no recorte',{exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Nenhum contrato com estes filtros',exact:true})).toBeVisible();
   await search.fill('Ampliação de teste');
-  await expect(page.getByText('1 contrato no recorte',{exact:true})).toBeVisible();
+  await expect(page.getByText('Proposta · PROP-0081',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Abrir contrato',exact:true}).click();
   await expect(page.getByLabel('Proposta vinculada',{exact:true})).toHaveValue('linked');
   await expect(page.getByLabel('Obra vinculada',{exact:true})).toHaveValue('w1');
@@ -82,7 +82,7 @@ test('Contratos respeita o acesso limitado a outra obra',async({page})=>{
   await setup(page,{...seller,obraId:'w2'},{seed:true,linkedProposal:true,theme:'noite'});
   const search=page.getByLabel('Pesquisar contrato',{exact:true});
   await search.fill('PROP-0081');
-  await expect(page.getByText('0 contratos no recorte',{exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:/^Nenhum contrato/})).toBeVisible();
   await expect(page.getByRole('button',{name:'Abrir contrato',exact:true})).toHaveCount(0);
   const work=page.getByRole('region',{name:'Filtros dos contratos'}).getByLabel('Obra',{exact:true});
   await expect(work.locator('option[value="w1"]')).toHaveCount(0);
@@ -153,9 +153,7 @@ test('autosalva sem obra, preserva edição após falha e duplica somente as con
 
 test('administrador mantém cadastro central e consulta o modelo sem alterar cláusulas',async({page},testInfo)=>{
   const state=await setup(page,admin);
-  const nav=page.getByRole('navigation',{name:'Áreas dos contratos'});
-  if(page.viewportSize().width>=768)await nav.getByRole('button',{name:'Modelos de contrato',exact:true}).click();
-  else await page.getByRole('combobox',{name:'Áreas dos contratos',exact:true}).selectOption('models');
+  await page.getByRole('button',{name:'Modelos de contrato',exact:true}).click();
   await page.getByRole('button',{name:'Editar cadastro da contratada',exact:true}).click();
   await page.getByLabel('Razão social',{exact:true}).fill('Empresa de teste atualizada');
   await page.getByRole('button',{name:'Salvar cadastro da contratada',exact:true}).click();

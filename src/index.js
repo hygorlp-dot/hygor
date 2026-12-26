@@ -14,7 +14,6 @@ import "./design-system/patterns/kpi-strip.css";
 import "./design-system/themes/noite.css";
 import "./design-system/themes/vidro-erp.css";
 import "./design-system/themes/box-contract.css";
-import "./design-system/themes/plataforma.css";
 import "./design-system/themes/module-standard.css";
 import "./design-system/themes/material.css";
 import "./design-system/data/styles.css";

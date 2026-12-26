@@ -51,6 +51,27 @@ it('sem resposta do servidor, o aviso pede para conferir a internet e não inven
   expect(erro.textContent).toContain('Nenhuma leitura deste mês deu certo nesta sessão.');
 });
 
+it('mês sem demonstrativo é um vazio, não um erro, e aponta o que conferir',async()=>{
+  api.consultarDreEmpresaCanonico.mockResolvedValueOnce({status:200,source:'sincronizacao_pendente'});
+  await render(vi.fn());
+  expect(container.querySelector('[data-state="error"]')).toBeNull();
+  expect(container.textContent).toMatch(/O servidor não devolveu o demonstrativo de \S+ \d{4}/);
+  expect(container.textContent).toContain('confira na Conciliação');
+  expect(botao('Tentar novamente')).toBeTruthy();
+});
+
+it('mês que ainda não começou diz isso e leva ao mês atual; o título vem antes da escolha da visão',async()=>{
+  api.consultarDreEmpresaCanonico.mockResolvedValue({status:200,source:'sincronizacao_pendente'});
+  await render(vi.fn());
+  const titulo=container.querySelector('h1'),visao=container.querySelector('[aria-label="Visão do DRE"]');
+  expect(titulo.compareDocumentPosition(visao)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(botao('Ver o mês anterior')).toBeTruthy();
+  await act(async()=>botao('Próximo mês').click());
+  expect(container.textContent).toContain('Este mês ainda não começou');
+  await act(async()=>botao('Ir para o mês atual').click());
+  expect(botao('Tentar novamente')).toBeTruthy();
+});
+
 // Crítica de 25/12/2026 (P1 números): mês sem demonstrativo calculado não é erro vermelho.
 it('resposta válida sem demonstrativo vira estado vazio neutro que explica a diferença para a DRE obras',async()=>{
   const navigate=vi.fn();

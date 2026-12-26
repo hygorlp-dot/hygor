@@ -1,11 +1,13 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { chamarIA, consultarDreEmpresaCanonico } from "../../api";
 import { Button } from "../../components/ui/button";
+import { pedirMotivo } from "../../design-system/confirmacao.js";
 import { contar } from "../../design-system/copy.js";
 import { FilterBar } from "../../design-system/patterns/FilterBar.jsx";
 import { EmptyState, ErrorState } from "../../design-system/patterns/FeedbackState.jsx";
 import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
 import { Termo } from "../../design-system/patterns/Termo.jsx";
+import { Checkbox } from "../../design-system/primitives/Checkbox.jsx";
 import { Input as DesignSystemInput } from "../../design-system/primitives/Input.jsx";
 import { Select as DesignSystemSelect } from "../../design-system/primitives/Select.jsx";
 import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
@@ -19,7 +21,7 @@ import FinancialPreview from "../financeiro/FinancialPreview.jsx";
 import { jsonDaRespostaIA } from "../financeiro/LegacyDocumentTools.jsx";
 import MonthlyDreMemorial from "../financeiro/MonthlyDreMemorial.jsx";
 import { useRememberWorkflowScope, useWorkflow } from "../workflow/WorkflowNavigation.jsx";
-import { useWorkspaceScroll, useWorkspaceState } from "../workflow/workspace-session.jsx";
+import { useWorkspaceScroll, useWorkspaceState } from "../../navigation/workspace-session.jsx";
 import { useBreakpoint } from "../../hooks/useBreakpoint";
 import { escapeHtml, fmt, fmtDate, fullMonth, pct1, today, uid } from "../../legacy/format.js";
 import { C } from "../../legacy/palette.js";
@@ -59,10 +61,14 @@ export function DREEmpresa(props) {
   const openBank=["admin","financeiro"].includes(user?.role)&&!user?.obraId&&podeAcessarAba(user,"conc")
     ? id=>navigate("conc",{},{action:"review-financial-origin",record:{transactionIds:[id],label:"Memorial do DRE"}})
     : undefined;
-  return <><div className="annual-dre__view-switch" aria-label="Visão do DRE"><button type="button" aria-pressed={!annual} onClick={()=>setAnnual(false)}>DRE mensal e lançamentos</button><button type="button" aria-pressed={annual} onClick={()=>setAnnual(true)}>DRE anual ajustável</button></div>{annual?<AnnualDre update={props.update} onOpenWork={props.onOpenWork} onOpenBank={openBank}/>:<DREEmpresaMensal {...props} onOpenBank={openBank}/>}</>;
+  const visao=<div className="annual-dre__view-switch" aria-label="Visão do DRE"><button type="button" aria-pressed={!annual} onClick={()=>setAnnual(false)}>DRE mensal e lançamentos</button><button type="button" aria-pressed={annual} onClick={()=>setAnnual(true)}>DRE anual ajustável</button></div>;
+  // O título vem antes da escolha entre mensal e anual, como nas outras telas.
+  return annual?<><PageHero eyebrow="Controladoria · Resultado da empresa" title="DRE empresa"/>{visao}<AnnualDre update={props.update} onOpenWork={props.onOpenWork} onOpenBank={openBank}/></>:<DREEmpresaMensal {...props} onOpenBank={openBank} visao={visao}/>;
 }
 
-function DREEmpresaMensal({ data, showToast, currentUser=null, dispatchCommand=null, onOpenWork, onOpenBank }) {
+const ROTULOS_DIAGNOSTICO={resultado:"Resultado",caixa:"Caixa",custos:"Custos",maoDeObra:"Mão de obra",tendencia:"Tendência"};
+
+function DREEmpresaMensal({ data, showToast, currentUser=null, dispatchCommand=null, onOpenWork, onOpenBank, visao }) {
   const {intent,navigate}=useWorkflow();
   const useSessionState=(key,initial)=>useWorkspaceState("dre_emp",key,initial);
   useWorkspaceScroll("dre_emp");
@@ -190,6 +196,7 @@ function DREEmpresaMensal({ data, showToast, currentUser=null, dispatchCommand=n
   },[dre.despEmp]);
   const period  = `${fullMonth(month)} ${year}`;
   const years   = Array.from({length:4},(_,i)=>now.getFullYear()-2+i).map(y=>({v:String(y),l:String(y)}));
+  const mudarMes=passo=>{const d=new Date(year,month+passo,1);setYear(d.getFullYear());setMonth(d.getMonth());};
   const fmt2    = n => Number(n||0).toFixed(2).replace(".",",");
 
   const currentMonth = today().slice(0,7);
@@ -214,10 +221,10 @@ function DREEmpresaMensal({ data, showToast, currentUser=null, dispatchCommand=n
     const conversao=dre.faturamentoObras>0?dre.recebidoObras/dre.faturamentoObras*100:0;
     const pesoCSP=dre.receitaLiquida>0?dre.totalCSP/dre.receitaLiquida*100:0;
     const pesoOp=dre.receitaLiquida>0?dre.totalDespOp/dre.receitaLiquida*100:0;
-    if(conversao<70&&dre.faturamentoObras>0)alertas.push({nivel:"critico",titulo:"Caixa abaixo do faturamento",texto:`Apenas ${conversao.toFixed(0)}% do faturado entrou em caixa.`,acao:"Priorizar cobrança das medições vencidas e confirmar datas de recebimento."});
+    if(conversao<70&&dre.faturamentoObras>0)alertas.push({nivel:"critico",titulo:"Caixa abaixo do faturamento",texto:`Apenas ${Math.round(conversao)}% do faturado entrou em caixa.`,acao:"Priorizar cobrança das medições vencidas e confirmar datas de recebimento."});
     if(dre.receitaLiquida>0&&dre.margemEbitda<10)alertas.push({nivel:dre.ebitda<0?"critico":"atencao",titulo:"Resultado operacional pressionado",texto:`Margem EBITDA de ${dreMargin(dre.receitaLiquida,dre.margemEbitda)}.`,acao:"Atacar primeiro custos das obras negativas e despesas administrativas recorrentes."});
-    if(pesoCSP>75)alertas.push({nivel:"atencao",titulo:"Custos diretos elevados",texto:`O CSP consome ${pesoCSP.toFixed(0)}% da receita líquida.`,acao:"Revisar produtividade de mão de obra, terceiros e despesas diretas por obra."});
-    if(pesoOp>15)alertas.push({nivel:"atencao",titulo:"Estrutura administrativa pesada",texto:`Despesas operacionais representam ${pesoOp.toFixed(0)}% da receita líquida.`,acao:"Revisar contratos recorrentes e separar despesas que pertencem às obras."});
+    if(pesoCSP>75)alertas.push({nivel:"atencao",titulo:"Custos diretos elevados",texto:`O CSP consome ${Math.round(pesoCSP)}% da receita líquida.`,acao:"Revisar produtividade de mão de obra, terceiros e despesas diretas por obra."});
+    if(pesoOp>15)alertas.push({nivel:"atencao",titulo:"Estrutura administrativa pesada",texto:`Despesas operacionais representam ${Math.round(pesoOp)}% da receita líquida.`,acao:"Revisar contratos recorrentes e separar despesas que pertencem às obras."});
     const criticos=acoesObra.filter(o=>o.nivel==="critico").length;
     const atencao=acoesObra.filter(o=>o.nivel==="atencao").length;
     const score=Math.max(0,Math.min(100,100-criticos*18-atencao*8-(dre.ebitda<0?20:0)-(conversao<70?12:0)));
@@ -252,14 +259,14 @@ Regras: não inclua faturamento, folha, compras ou custos de execução das obra
       if(!resposta.ok)throw new Error(resposta.error||"A IA não respondeu.");
       const estruturada=jsonDaRespostaIA(resposta.reply||resposta.answer);
       setAnaliseIA({consulta,resultado:{...estruturada,geradoEm:new Date().toISOString()}});
-      showToast("Avaliação do CFO gerada pelo Gemini.");
+      showToast("Análise automática gerada.");
     }catch(error){showToast(error.message||"Não foi possível gerar o parecer.","error");}
     finally{setAnalisandoIA(false);}
   };
 
   const copiarParecer = async () => {
     const linhas=[
-      `AVALIAÇÃO DO CFO · ${period}`,
+      `ANÁLISE FINANCEIRA · ${period}`,
       analiseIA?.resumoExecutivo||analiseIA?.resumo||`Saúde financeira ${diagnosticoGerencial.score}/100.`,
       analiseIA?.diagnosticoEmpresa?.resultado&&`\nRESULTADO\n${analiseIA.diagnosticoEmpresa.resultado}`,
       analiseIA?.diagnosticoEmpresa?.caixa&&`\nCAIXA\n${analiseIA.diagnosticoEmpresa.caixa}`,
@@ -274,7 +281,7 @@ Regras: não inclua faturamento, folha, compras ou custos de execução das obra
   };
 
   const imprimirRelatorioIA = () => {
-    if(!analiseIA){showToast("Gere a Avaliação do CFO com o Gemini primeiro.","warn");return;}
+    if(!analiseIA){showToast("Gere a análise automática primeiro.","warn");return;}
     const lista=(itens=[])=>`<ul>${itens.map(x=>`<li>${escapeHtml(typeof x==="string"?x:x.acao||x.titulo||"")}</li>`).join("")}</ul>`;
     const obras=(analiseIA.obras||[]).map(o=>`<section class="obra">
       <h3>${escapeHtml(data.obras.find(x=>x.id===o.obraId)?.name||"Obra")}</h3>
@@ -286,15 +293,15 @@ Regras: não inclua faturamento, folha, compras ou custos de execução das obra
     const html=`<!doctype html><html><head><meta charset="utf-8"><title>Relatório gerencial DRE · ${escapeHtml(period)}</title><style>
 ${printPaletteCss()}*{box-sizing:border-box}body{color:var(--arcd-print-text-primary);background:var(--arcd-print-surface);margin:0;padding:28px;font-size:11px}.toolbar{position:fixed;right:14px;top:12px}.toolbar button{padding:9px 14px;border:0;background:var(--mrc-gold);color:var(--mrc-navy);font-weight:700}.head{border-bottom:3px solid var(--mrc-gold);padding-bottom:14px;margin-bottom:18px}.head small{color:var(--arcd-print-text-secondary);font-weight:700}.head h1{margin:4px 0}.head p{color:var(--arcd-print-text-secondary)}.summary{font-size:13px;line-height:1.55;background:var(--arcd-print-surface-subtle);padding:13px;border-left:3px solid var(--mrc-gold)}.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:15px 0}.box,.obra{border:1px solid var(--arcd-print-border-default);padding:11px;break-inside:avoid}.box h2,.obra h3{font-size:12px;margin:0 0 6px}.box p,.obra p{line-height:1.45;margin:4px 0}h2.sec{font-size:14px;margin:20px 0 8px;border-bottom:1px solid var(--arcd-print-border-default);padding-bottom:5px}ul{padding-left:17px;margin:6px 0;line-height:1.45}.plan{width:100%;border-collapse:collapse}.plan th,.plan td{border-bottom:1px solid var(--arcd-print-border-default);padding:7px;text-align:left}.plan th{background:var(--arcd-print-surface-muted);font-size:9px}.foot{margin-top:20px;color:var(--arcd-print-text-secondary);font-size:9px;border-top:1px solid var(--arcd-print-border-subtle);padding-top:8px}@media print{.toolbar{display:none}@page{size:A4;margin:10mm}body{padding:0}}</style></head><body>
 <div class="toolbar"><button onclick="window.print()">Imprimir / salvar PDF</button></div>
-<header class="head"><small>MARCELL · DIREÇÃO FINANCEIRA</small><h1>Avaliação do CFO</h1><p>${escapeHtml(period)} · Gemini · Veredicto: ${escapeHtml(analiseIA.veredicto||"inconclusivo")} · ${escapeHtml(new Date(analiseIA.geradoEm).toLocaleString("pt-BR"))}</p></header>
+<header class="head"><small>MARCELL · DIREÇÃO FINANCEIRA</small><h1>Análise financeira automática</h1><p>${escapeHtml(period)} · Gerada por IA · Veredicto: ${escapeHtml(analiseIA.veredicto||"inconclusivo")} · ${escapeHtml(new Date(analiseIA.geradoEm).toLocaleString("pt-BR"))}</p></header>
 <p class="summary">${escapeHtml(analiseIA.resumoExecutivo||analiseIA.resumo||"")}</p>
-<div class="grid">${Object.entries(analiseIA.diagnosticoEmpresa||{}).map(([k,v])=>`<div class="box"><h2>${escapeHtml(k.toUpperCase())}</h2><p>${escapeHtml(v)}</p></div>`).join("")}</div>
+<div class="grid">${Object.entries(analiseIA.diagnosticoEmpresa||{}).map(([k,v])=>`<div class="box"><h2>${escapeHtml(ROTULOS_DIAGNOSTICO[k]||k)}</h2><p>${escapeHtml(v)}</p></div>`).join("")}</div>
 <h2 class="sec">Prioridades</h2>${(analiseIA.prioridades||[]).map((x,i)=>`<div class="box"><h2>${i+1}. ${escapeHtml(x.titulo||"")}</h2><p>${escapeHtml(x.evidencia||"")}</p><p><b>Ação:</b> ${escapeHtml(x.acao||"")} · ${escapeHtml(x.prazo||"")}</p></div>`).join("")}
 <h2 class="sec">Análise por obra</h2><div class="grid">${obras}</div>
 <h2 class="sec">Plano de 30 dias</h2><table class="plan"><thead><tr><th>PRAZO</th><th>AÇÃO</th><th>RESPONSÁVEL</th><th>INDICADOR</th></tr></thead><tbody>${(analiseIA.plano30Dias||[]).map(x=>`<tr><td>${escapeHtml(x.prazo||"")}</td><td>${escapeHtml(x.acao||"")}</td><td>${escapeHtml(x.responsavelSugerido||"")}</td><td>${escapeHtml(x.indicador||"")}</td></tr>`).join("")}</tbody></table>
 <h2 class="sec">Oportunidades</h2>${lista(analiseIA.oportunidades)}
 <h2 class="sec">Limitações e dados a conferir</h2>${lista(analiseIA.inconsistenciasDados)}
-<h2 class="sec">Veredicto do CFO</h2><p>${escapeHtml(analiseIA.conclusao||"")}</p>
+<h2 class="sec">Conclusão</h2><p>${escapeHtml(analiseIA.conclusao||"")}</p>
 <p class="foot">Relatório gerencial baseado nos dados disponíveis no MARCELL. Não substitui validação contábil, fiscal ou documental.</p></body></html>`;
     openReportPreview(html);
   };
@@ -350,10 +357,15 @@ ${printPaletteCss()}*{box-sizing:border-box}body{color:var(--arcd-print-text-pri
     }
   };
 
-  const delDesp = async id => {
-    const motivo=window.prompt("Motivo do cancelamento da despesa:");
-    if(!String(motivo||"").trim())return;
+  const delDesp = async despesa => {
+    const {id}=despesa;
     if(!dispatchCommand||expenseCommandPending)return;
+    const motivo=await pedirMotivo({
+      title:"Cancelar esta despesa?",
+      description:`${despesa.descricao||companyExpenseCategory(despesa.categoria).label} · ${fmt(despesa.valor)}${despesa.fornecedor?` · ${despesa.fornecedor}`:""}\nEla sai do DRE e continua guardada no histórico com o motivo.`,
+      confirmLabel:"Cancelar despesa",
+    });
+    if(!motivo)return;
     setExpenseCommandPending(true);
     try{
       const result=await dispatchCommand(atual=>{
@@ -474,7 +486,7 @@ td.val{text-align:right;font-weight:700;min-width:110px}
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:`${bold?"8px":"5px"} 0 5px ${indent*14}px`,borderBottom:noBorder?"none":`var(--arcd-border-width) solid var(--arcd-border-subtle)22`,background:bold?`${c}05`:"transparent"}}>
         <p style={{fontSize:bold?"var(--arcd-type-body)":"var(--arcd-type-body)",color:bold?c:"var(--arcd-text-secondary)",fontWeight:bold?600:400}}>{label}</p>
         <div style={{textAlign:"right",flexShrink:0}}>
-          <p style={{fontSize:bold?"var(--arcd-type-card-title)":"var(--arcd-type-body)",color:c,fontWeight:600}}>{sources?<Button variant="ghost" className="dre-monthly-memorial-trigger" disabled={razaoCarregando||!razaoEmpresa?.current} aria-label={`Consultar memorial: ${label}`} onClick={()=>setMemorialDetail({row:{label,sources},month:dre,period,value})}>{value<0?`(${fmt(Math.abs(value))})`:fmt(value)}</Button>:value<0?`(${fmt(Math.abs(value))})`:fmt(value)}</p>
+          <p style={{fontSize:bold?"var(--arcd-type-card-title)":"var(--arcd-type-body)",color:c,fontWeight:600}}>{sources?<Button variant="ghost" className="dre-monthly-memorial-trigger" disabled={razaoCarregando||!razaoEmpresa?.current} aria-label={`Consultar memorial: ${label}`} onClick={()=>setMemorialDetail({row:{label,sources},month:dre,period,value})}>{fmt(value)}</Button>:fmt(value)}</p>
           {pct!==null&&<p style={{fontSize:"var(--arcd-type-caption)",color:c,marginTop:1}}>{pct1(pct)}</p>}
         </div>
       </div>
@@ -482,15 +494,15 @@ td.val{text-align:right;font-weight:700;min-width:110px}
   };
   const DSec=({title,color=C.yellow,value=null})=>(
     <div style={{background:color==="separator"?"var(--arcd-border-subtle)":"var(--arcd-surface-card)",borderLeft:`var(--arcd-border-width) solid ${color==="separator"?C.line:color}`,padding:"var(--arcd-space-1) var(--arcd-space-2)",marginTop:"var(--arcd-space-2)",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-      <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:color==="separator"?"var(--arcd-text-secondary)":color,textTransform:"uppercase",letterSpacing:1}}>{title}</p>
-      {value!==null&&<p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:value<0?C.red:C.green}}>{value<0?`(${fmt(Math.abs(value))})`:fmt(value)}</p>}
+      <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:color==="separator"?"var(--arcd-text-secondary)":color,}}>{title}</p>
+      {value!==null&&<p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:value<0?C.red:C.green}}>{fmt(value)}</p>}
     </div>
   );
   const DResult=({label,value,pct,size=1})=>(
     <div style={{background:value>=0?`${C.green}08`:`${C.red}08`,border:`var(--arcd-border-width) solid ${(value>0?C.green:value<0?C.red:C.muted)}55`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)",marginTop:"var(--arcd-space-1)",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-      <p style={{fontSize:"var(--arcd-type-label)"+size,fontWeight:600,color:(value>0?C.green:value<0?C.red:C.muted)}}>{label}</p>
+      <p style={{fontSize:size>1?"var(--arcd-type-card-title)":"var(--arcd-type-body)",fontWeight:600,color:(value>0?C.green:value<0?C.red:C.muted)}}>{label}</p>
       <div style={{textAlign:"right"}}>
-        <p style={{fontSize:14+size,fontWeight:600,color:(value>0?C.green:value<0?C.red:C.muted)}}>{value<0?`(${fmt(Math.abs(value))})`:fmt(value)}</p>
+        <p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:600,color:(value>0?C.green:value<0?C.red:C.muted)}}>{fmt(value)}</p>
         {pct!==undefined&&<p style={{fontSize:"var(--arcd-type-label)",color:((value>0?C.green:value<0?C.red:C.muted))}}>{dreMargin(dre.receitaLiquida,pct)}</p>}
       </div>
     </div>
@@ -511,6 +523,8 @@ td.val{text-align:right;font-weight:700;min-width:110px}
         </>}
       />
 
+      {visao}
+
       <ScopeNote title="Escopo do demonstrativo">Consolidado da empresa no seu acesso · {fullMonth(month)} {year}. Obra em foco não filtra este demonstrativo.</ScopeNote>
 
       <div className="dre-company-toolbar">
@@ -520,29 +534,25 @@ td.val{text-align:right;font-weight:700;min-width:110px}
           { v:"obras", l:"Análise por obra", icon:"building" },
           { v:"despesas", l:"Despesas operacionais", icon:"wallet" },
         ]} active={abaDRE} onChange={setAbaDRE}/>
-        <div className="dre-company-period">
+        <div className="dre-company-period" style={{gridTemplateColumns:"auto auto"}}>
           <Sel label="Ano" value={String(year)} onChange={v=>setYear(Number(v))} options={years}/>
           <Sel label="Mês" value={String(month)} onChange={v=>setMonth(Number(v))} options={Array.from({length:12},(_,i)=>({v:String(i),l:fullMonth(i)}))}/>
+          <Btn v="quiet" size="sm" disabled={month===0&&String(year)===years[0].v} onClick={()=>mudarMes(-1)}><Ic n="chevL"/> Mês anterior</Btn>
+          <Btn v="quiet" size="sm" disabled={month===11&&String(year)===years.at(-1).v} onClick={()=>mudarMes(1)}>Próximo mês <Ic n="chevR"/></Btn>
         </div>
       </div>
 
-      {seeBankPosition&&<DreBankPosition data={data} year={year} month={month} today={today()} selectedAccount={bankAccount} onAccountChange={setBankAccount}
-        onReconcile={record=>navigate?.('conc',{year,month},{action:'review-financial-origin',record:record||{label:'Saldo em conta'}})}/>}
-
-      {razaoCarregando?<LoadingState label="o DRE mensal"/>:!razaoEmpresa?(respostaAtual.causa==="sem_demonstrativo"
-        // Mês sem demonstrativo calculado pelo servidor: estado vazio neutro, em linguagem simples.
-        // A DRE da empresa não recalcula no navegador; a DRE obras e o Dashboard podem mostrar
-        // uma estimativa local dos lançamentos enquanto o servidor não devolve o demonstrativo.
-        ?<EmptyState headingLevel={2}
-          title={`O servidor não devolveu o demonstrativo de ${period}`}
-          description={<>Este demonstrativo só mostra números do servidor, que respondeu sem demonstrativo para este mês.
+      {razaoCarregando?<LoadingState label="o DRE mensal"/>:respostaAtual.causa==="sem_demonstrativo"?<EmptyState headingLevel={2}
+          title={ym>currentMonth?`Sem demonstrativo em ${period}`:`O servidor não devolveu o demonstrativo de ${period}`}
+          description={ym>currentMonth?"Este mês ainda não começou, por isso não tem demonstrativo.":<>Este demonstrativo só mostra números do servidor, que respondeu sem demonstrativo para este mês.
             {" "}A DRE obras e o Dashboard podem mostrar valores deste mês: eles usam uma estimativa feita na tela com os lançamentos.
             {" "}O que fazer: use Tentar novamente. Se continuar sem resultado, confira na Conciliação se os movimentos do mês têm obra e categoria.</>}
-          action={<span className="dre-company-error-actions">
-            <Button variant="secondary" onClick={()=>setNovaConsulta(n=>n+1)}>Tentar novamente</Button>
-            {podeAcessarAba(currentUser,"conc")&&navigate&&<Button variant="quiet" onClick={()=>navigate("conc",{year,month})}>Abrir Conciliação</Button>}
-          </span>}/>
-        :<ErrorState headingLevel={2}
+          action={<span className="dre-company-error-actions">{ym>currentMonth
+            ?<Button variant="secondary" onClick={()=>{setYear(now.getFullYear());setMonth(now.getMonth());}}>Ir para o mês atual</Button>
+            :<><Button variant="secondary" onClick={()=>setNovaConsulta(n=>n+1)}>Tentar novamente</Button>
+              {podeAcessarAba(currentUser,"conc")&&navigate&&<Button variant="quiet" onClick={()=>navigate("conc",{year,month})}>Abrir Conciliação</Button>}
+              <Button variant="quiet" onClick={()=>mudarMes(-1)}>Ver o mês anterior</Button></>}</span>}/>
+        :!razaoEmpresa?<ErrorState headingLevel={2}
         title={`Não foi possível montar o DRE de ${period}`}
         description={<>{({
           rede:"O servidor não respondeu. Confira a internet e use Tentar novamente.",
@@ -555,18 +565,18 @@ td.val{text-align:right;font-weight:700;min-width:110px}
         action={<span className="dre-company-error-actions">
           <Button variant="secondary" onClick={()=>setNovaConsulta(n=>n+1)}>Tentar novamente</Button>
           {podeAcessarAba(currentUser,"conc")&&navigate&&<Button variant="quiet" onClick={()=>navigate("conc",{year,month})}>Abrir Conciliação</Button>}
-        </span>}/>):<>
+        </span>}/>:<>
       {/* KPI bar */}
       <div className="dre-company-kpis mrc-kpi-strip mrc-kpi-strip--summary">
         {[
           ["Faturamento",dre.faturamentoTotal,`Obras ${fmt(dre.faturamentoObras)} · locações ${fmt(dre.receitaLocacoes)}`],
-          ["Receita líquida",dre.receitaLiquida,`${((dre.totalDeducoes/Math.max(dre.faturamentoTotal,1))*100).toFixed(1)}% em deduções`],
-          ["EBITDA",dre.ebitda,`Margem ${dreMargin(dre.receitaLiquida,dre.margemEbitda)}`],
+          ["Receita líquida",dre.receitaLiquida,`${pct1(dre.totalDeducoes/Math.max(dre.faturamentoTotal,1)*100)} em deduções`],
+          [<Termo key="ebitda" dica="Resultado da operação antes de juros e impostos sobre o lucro.">EBITDA</Termo>,dre.ebitda,`Margem ${dreMargin(dre.receitaLiquida,dre.margemEbitda)}`],
           ["Lucro líquido",dre.lucroLiquido,`Margem ${dreMargin(dre.receitaLiquida,dre.margemLiquida)}`],
-        ].map(([l,v,s])=>(
-          <div className="mrc-kpi-strip__item" key={l} data-negative={v<0} data-tone={v<0?"danger":undefined}>
+        ].map(([l,v,s],i)=>(
+          <div className="mrc-kpi-strip__item" key={i} data-negative={v<0} data-tone={v<0?"danger":undefined}>
             <span className="mrc-kpi__label">{l}</span>
-            <strong className={razaoCarregando?"mrc-kpi__value dre-kpi-loading":"mrc-kpi__value"}>{razaoCarregando?"":(v<0?`(${fmt(Math.abs(v))})`:fmt(v))}</strong>
+            <strong className={razaoCarregando?"mrc-kpi__value dre-kpi-loading":"mrc-kpi__value"}>{razaoCarregando?"":fmt(v)}</strong>
             <span className="mrc-kpi__detail">{s}</span>
           </div>
         ))}
@@ -588,15 +598,15 @@ td.val{text-align:right;font-weight:700;min-width:110px}
               :dre.margemEbitda<10?"A operação é positiva, mas a margem está pressionada."
               :"A operação está positiva; preserve margem e acelere recebimentos."
             )}</h2>
-            <span>Conversão em caixa {diagnosticoGerencial.conversao.toFixed(0)}% · CSP {diagnosticoGerencial.pesoCSP.toFixed(0)}% da receita líquida · estrutura {diagnosticoGerencial.pesoOp.toFixed(0)}%</span>
+            <span>Conversão em caixa {Math.round(diagnosticoGerencial.conversao)}% · <Termo dica="Custo dos serviços prestados: mão de obra, terceiros e gastos diretos das obras.">CSP</Termo> {Math.round(diagnosticoGerencial.pesoCSP)}% da receita líquida · estrutura {Math.round(diagnosticoGerencial.pesoOp)}%</span>
           </div>
           <button type="button" onClick={executarAnaliseIA} disabled={analisandoIA}>
-            <Ic n="brain" s={15}/>{analisandoIA?"CFO analisando...":analiseIA?"Atualizar Avaliação do CFO":"Gerar Avaliação do CFO"}
+            <Ic n="brain" s={15}/>{analisandoIA?"Analisando…":analiseIA?"Atualizar análise automática (IA)":"Gerar análise automática (IA)"}
           </button>
         </div>
 
         <div className="dre-ai-priorities">
-          <div className="dre-ai-section-head"><div><p>Ordem de ação</p><h3>O que fazer agora</h3></div><span>{(analiseIA?.prioridades||diagnosticoGerencial.alertas).length} recomendação(ões)</span></div>
+          <div className="dre-ai-section-head"><div><p>Ordem de ação</p><h3>O que fazer agora</h3></div><span>{contar((analiseIA?.prioridades||diagnosticoGerencial.alertas).length,"recomendação","recomendações")}</span></div>
           <div className="dre-ai-priority-list">
             {(analiseIA?.prioridades||diagnosticoGerencial.alertas).length
               ? (analiseIA?.prioridades||diagnosticoGerencial.alertas).map((x,i)=><article key={`${x.titulo}-${i}`} data-level={x.nivel}>
@@ -615,7 +625,7 @@ td.val{text-align:right;font-weight:700;min-width:110px}
             titulo:x.diagnostico,acao:(x.acoes||[])[0]||x.acao||"Revisar no fechamento gerencial.",
             resultado:dre.porObra.find(o=>o.id===x.obraId)?.resultado||0,margemPct:dre.porObra.find(o=>o.id===x.obraId)?.margemPct,
           })) : diagnosticoGerencial.acoesObra).map(o=><article key={o.id||o.obraId} data-level={o.nivel}>
-            <header><div><span>{o.nivel}</span><h4>{o.name}</h4></div><strong>{fmt(o.resultado)}</strong></header>
+            <header><div><span>{{critico:"Crítico",atencao:"Atenção",saudavel:"Saudável"}[o.nivel]||o.nivel}</span><h4>{o.name}</h4></div><strong>{fmt(o.resultado)}</strong></header>
             <p>{o.titulo||o.diagnostico}</p>
             <small>{o.acao}</small>
             <footer><span>Margem {dreMargin(o.receita,o.margemPct)}</span><span>Verificar no fechamento</span></footer>
@@ -623,12 +633,12 @@ td.val{text-align:right;font-weight:700;min-width:110px}
         </div>
         {analiseIA&&<section className="dre-ai-full-report">
           <header>
-            <div><p>Gemini · direção financeira</p><h3>Avaliação do CFO</h3></div>
+            <div><p>Inteligência artificial, sem revisão humana</p><h3>Análise financeira automática</h3></div>
             <button type="button" onClick={imprimirRelatorioIA}><Ic n="file" s={12}/> Imprimir / PDF</button>
           </header>
           <div className="dre-ai-diagnosis-grid">
             {Object.entries(analiseIA.diagnosticoEmpresa||{}).map(([chave,texto])=><article key={chave}>
-              <span>{chave}</span><p>{texto}</p>
+              <span>{ROTULOS_DIAGNOSTICO[chave]||chave}</span><p>{texto}</p>
             </article>)}
           </div>
           {(analiseIA.indicadores||[]).length>0&&<div className="dre-ai-indicators">
@@ -650,34 +660,34 @@ td.val{text-align:right;font-weight:700;min-width:110px}
               <ul>{(analiseIA.inconsistenciasDados||analiseIA.perguntas||[]).map((x,i)=><li key={i}>{x}</li>)}</ul>
             </div>
           </div>
-          {analiseIA.conclusao&&<div className="dre-ai-conclusion"><span>Veredicto do CFO · {analiseIA.veredicto||"inconclusivo"}</span><p>{analiseIA.conclusao}</p></div>}
+          {analiseIA.conclusao&&<div className="dre-ai-conclusion"><span>Veredicto · {analiseIA.veredicto||"inconclusivo"}</span><p>{analiseIA.conclusao}</p></div>}
         </section>}
-        {analiseIA?.geradoEm&&<p className="dre-ai-disclaimer">Relatório gerado pelo Gemini em {new Date(analiseIA.geradoEm).toLocaleString("pt-BR")}. Confirme competência, contrato e documentos antes de decidir.</p>}
+        {analiseIA?.geradoEm&&<p className="dre-ai-disclaimer">Relatório gerado por IA em {new Date(analiseIA.geradoEm).toLocaleString("pt-BR")}. Confirme competência, contrato e documentos antes de decidir.</p>}
       </section>
 
       {/* DRE estruturado */}
       <div className="dre-company-panel dre-company-statement" style={{background:"var(--arcd-surface-page)",border:`1.5px solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",overflow:"hidden",boxShadow:`0 1px 4px ${C.shadow}`}}>
         <div style={{background:"var(--arcd-surface-card)",padding:"var(--arcd-space-2) var(--arcd-space-3)",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-default)`}}>
-          <p style={{fontWeight:600,fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)",textTransform:"uppercase",letterSpacing:.5}}>DRE - {period}</p>
+          <p style={{fontWeight:600,fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)",}}>DRE · {period}</p>
         </div>
         <div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
           <p className="annual-dre__note">Clique nos valores dos lançamentos para consultar obras, datas e notas fiscais.</p>
 
-          <DSec title="Receita Bruta da Empresa" color={C.green} value={dre.faturamentoTotal}/>
+          <DSec title="Receita bruta da empresa" color={C.green} value={dre.faturamentoTotal}/>
           <DRow label="Faturamento de obras (medições emitidas)" sources={["faturamentoObras"]} value={dre.faturamentoObras} indent={1}/>
           <DRow label={dre.rentalRevenueBasis?"Receitas de locação após recebimento":"Locação de equipamentos da empresa"} sources={["receitaLocacoes"]} value={dre.receitaLocacoes} color={C.green} indent={1}/>
           {dre.receitaCorporativa>0&&<DRow label="Outras receitas reconhecidas" sources={["receitaCorporativa"]} value={dre.receitaCorporativa} color={C.green} indent={1}/>}
           <DRow label="Recebido em caixa (referência)" value={dre.recebidoObras} color={C.muted} indent={1}/>
 
-          <DSec title="(-) Deduções da Receita" color={C.red} value={-dre.totalDeducoes}/>
+          <DSec title="(-) Deduções da receita" color={C.red} value={-dre.totalDeducoes}/>
           {dre.descontoLocacoes>0&&<DRow label="(-) Descontos comerciais das locações" sources={["descontoLocacoes"]} value={-dre.descontoLocacoes} indent={1}/>}
           {dre.deducaoISS>0    && <DRow label={`(-) ISS ${data.config.aliquotaISS}%`}     sources={["deducaoISS"]} value={-dre.deducaoISS}    indent={1}/>}
           {dre.deducaoPIS>0    && <DRow label={`(-) PIS ${data.config.aliquotaPIS}%`}     sources={["deducaoPIS"]} value={-dre.deducaoPIS}    indent={1}/>}
           {dre.deducaoCOFINS>0 && <DRow label={`(-) COFINS ${data.config.aliquotaCOFINS}%`} sources={["deducaoCOFINS"]} value={-dre.deducaoCOFINS} indent={1}/>}
           {dre.totalDeducoes===0&&<DRow label="Configure as alíquotas em Ajustes → DRE" value={0} color={C.muted} indent={1}/>}
-          <DResult label="= Receita Líquida de Serviços" value={dre.receitaLiquida}/>
+          <DResult label="= Receita líquida de serviços" value={dre.receitaLiquida}/>
 
-          <DSec title="(-) Custo dos Serviços Prestados (CSP)" color={C.red} value={-dre.totalCSP}/>
+          <DSec title="(-) Custo dos serviços prestados (CSP)" color={C.red} value={-dre.totalCSP}/>
           <DRow label="(-) Mão de obra direta (folha)" sources={["laborTotal"]} value={-dre.laborTotal} indent={1}/>
           {dre.benefTotal>0     && <DRow label="(-) Encargos e benefícios (VT/VR)" sources={["benefTotal"]} value={-dre.benefTotal} indent={1}/>}
           {dre.tercTotal>0      && <DRow label="(-) Terceirizados pagos" sources={["tercTotal"]} value={-dre.tercTotal} indent={1}/>}
@@ -687,7 +697,7 @@ td.val{text-align:right;font-weight:700;min-width:110px}
           {dre.manutencaoLocacoes>0&&<DRow label="(-) Manutenção das locações paga pela empresa" sources={["manutencaoLocacoes"]} value={-dre.manutencaoLocacoes} indent={1}/>}
           <DResult label="= Lucro bruto" value={dre.lucroBruto} pct={dre.margemBruta} size={1}/>
 
-          <DSec title="(-) Despesas Operacionais" color={C.orange} value={-dre.totalDespOp}/>
+          <DSec title="(-) Despesas operacionais" color={C.orange} value={-dre.totalDespOp}/>
           {GRUPOS_DESP.filter(group=>expenseGroupTotals[group.v]>0).map(group=><div key={group.v}>
             <DRow sources={CATS_DESP.filter(category=>category.grupo===group.v).map(category=>`category:${category.v}`)} label={`(-) ${group.l}`} value={-expenseGroupTotals[group.v]} color={C.text} indent={1}/>
             {CATS_DESP.filter(category=>category.grupo===group.v&&Number(dre.despPorCat?.[category.v]||0)>0).map(category=>(
@@ -697,9 +707,9 @@ td.val{text-align:right;font-weight:700;min-width:110px}
           {dre.totalDespOp===0&&<DRow label="Nenhuma despesa lançada neste mês" value={0} color={C.muted} indent={1}/>}
           <DResult label="= EBITDA (resultado operacional)" value={dre.ebitda} pct={dre.margemEbitda} size={1}/>
 
-          <DSec title="(+/-) Resultado Financeiro" color={C.blue} value={0}/>
+          <DSec title="(+/-) Resultado financeiro" color={C.blue} value={0}/>
           <DRow label="Receitas e encargos financeiros" value={0} color={C.muted} indent={1}/>
-          <DResult label="= LAIR (lucro antes do IR)" value={dre.lair}/>
+          <DResult label="= Lucro antes do imposto de renda (LAIR)" value={dre.lair}/>
 
           {dre.totalImpostoLucro>0&&(<>
             <DSec title="(-) Provisão IR + CSLL" color={C.red} value={-dre.totalImpostoLucro}/>
@@ -722,8 +732,8 @@ td.val{text-align:right;font-weight:700;min-width:110px}
       {dre.porObra.length > 0 && (
         <div className="dre-company-panel dre-company-works" style={{background:"var(--arcd-surface-page)",border:`1.5px solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",overflow:"hidden",boxShadow:`0 1px 4px ${C.shadow}`}}>
           <div style={{background:"var(--arcd-surface-card)",padding:"var(--arcd-space-2) var(--arcd-space-3)",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-default)`}}>
-            <p style={{fontWeight:600,fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)",textTransform:"uppercase",letterSpacing:.5}}>Receitas e despesas por obra - {period}</p>
-            <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Quem contribui e quem drena o resultado no mes. Ordenado pelo resultado.</p>
+            <p style={{fontWeight:600,fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)",}}>Receitas e despesas por obra · {period}</p>
+            <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Quem contribui e quem reduz o resultado no mês. Ordenado pelo resultado.</p>
           </div>
           <div style={{overflowX:"auto"}}>
             <table className="arcd-data-table__table" style={{width:"100%",borderCollapse:"collapse",minWidth:520}}>
@@ -741,10 +751,13 @@ td.val{text-align:right;font-weight:700;min-width:110px}
                   <tr key={o.id} style={{borderTop:`var(--arcd-border-width) solid var(--arcd-border-subtle)`}}>
                     <td style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",color:"var(--arcd-text-primary)",fontWeight:600}}>{o.name}</td>
                     <td style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",textAlign:"right",color:"var(--arcd-text-primary)"}}>{fmt(o.receita)}</td>
-                    <td style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",textAlign:"right",color:"var(--arcd-text-primary)"}} title={`Mão de obra ${fmt(o.laborCost)} + benefícios ${fmt(o.benefitCost)} + terceirizados ${fmt(o.terc)} + outras ${fmt(o.outras)}`}>{fmt(o.despesa)}</td>
+                    <td style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",textAlign:"right",color:"var(--arcd-text-primary)"}}>
+                      <details><summary aria-label={`Composição da despesa de ${o.name}: ${fmt(o.despesa)}`} style={{cursor:"pointer"}}>{fmt(o.despesa)}</summary>
+                        <small>Mão de obra {fmt(o.laborCost)}<br/>Benefícios {fmt(o.benefitCost)}<br/>Terceirizados {fmt(o.terc)}<br/>Outras {fmt(o.outras)}</small></details>
+                    </td>
                     <td style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",textAlign:"right",fontWeight:600,color:(o.resultado>0?C.green:o.resultado<0?C.red:C.muted)}}>{fmt(o.resultado)}</td>
                     <td style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",textAlign:"right",color:o.margemPct==null?"var(--arcd-text-secondary)":(o.margemPct>0?C.green:o.margemPct<0?C.red:C.muted)}}>
-                      {o.margemPct==null?"-":`${o.margemPct.toFixed(0)}%`}
+                      {o.margemPct==null?"—":pct1(o.margemPct)}
                     </td>
                   </tr>
                 ))}
@@ -761,8 +774,8 @@ td.val{text-align:right;font-weight:700;min-width:110px}
             </table>
           </div>
           <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",padding:"var(--arcd-space-2) var(--arcd-space-3)",lineHeight:1.5}}>
-            Despesa por obra = mao de obra + beneficios + terceiros + outras despesas diretas do mes.
-            Passe o mouse sobre a despesa para ver a composicao.
+            Despesa por obra é a soma de mão de obra, benefícios, terceiros e outras despesas diretas do mês.
+            Abra o valor da despesa para ver a composição.
           </p>
         </div>
       )}
@@ -784,12 +797,12 @@ td.val{text-align:right;font-weight:700;min-width:110px}
 
         <div style={{display:"grid",gridTemplateColumns:cols(2,4,4),borderBottom:`var(--arcd-border-width) solid var(--arcd-border-default)`,background:"var(--arcd-surface-page)"}}>
           {[
-            ["Despesas do mês",dre.totalDespOp,C.red],
-            ["Pagas",expenseControl.paid,C.green],
-            ["Em aberto",expenseControl.open,C.orange],
-            ["Vencidas",expenseControl.overdue,expenseControl.overdue?C.red:C.muted],
+            ["Despesas do mês",dre.totalDespOp,C.text],
+            ["Pagas",expenseControl.paid,C.text],
+            ["Em aberto",expenseControl.open,C.text],
+            ["Vencidas",expenseControl.overdue,expenseControl.overdue?C.red:C.text],
           ].map(([label,value,color],index)=><div key={label} style={{padding:"var(--arcd-space-3) var(--arcd-space-3)",borderRight:index<3?`var(--arcd-border-width) solid var(--arcd-border-subtle)`:"none"}}>
-            <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,textTransform:"uppercase",letterSpacing:.7,color:"var(--arcd-text-secondary)"}}>{label}</p>
+            <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:"var(--arcd-text-secondary)"}}>{label}</p>
             <p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:600,color,marginTop:"var(--arcd-space-half)"}}>{fmt(value)}</p>
           </div>)}
         </div>
@@ -830,37 +843,37 @@ td.val{text-align:right;font-weight:700;min-width:110px}
             <div style={{minWidth:0,gridColumn:isMobile?"1/-1":undefined}}>
               <div style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-1)"}}>
                 <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-text-primary)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{d.descricao||category.label}</p>
-                {d.recorrente&&<span style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,background:`${C.blue}12`,color:C.blue,padding:"var(--arcd-space-half) var(--arcd-space-1)",borderRadius:"var(--arcd-radius-control)"}}>RECORRENTE</span>}
-                <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,background:d.pago?`${C.green}12`:`${overdue?C.red:C.orange}12`,color:d.pago?C.green:overdue?C.red:C.orange,padding:"var(--arcd-space-half) var(--arcd-space-1)",borderRadius:"var(--arcd-radius-control)"}}>{d.pago?"PAGA":overdue?"VENCIDA":"EM ABERTO"}</span>
+                {d.recorrente&&<span style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,background:`${C.blue}12`,color:C.blue,padding:"var(--arcd-space-half) var(--arcd-space-1)",borderRadius:"var(--arcd-radius-control)"}}>Recorrente</span>}
+                <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,background:d.pago?`${C.green}12`:`${overdue?C.red:C.orange}12`,color:d.pago?C.green:overdue?C.red:C.orange,padding:"var(--arcd-space-half) var(--arcd-space-1)",borderRadius:"var(--arcd-radius-control)"}}>{d.pago?"Paga":overdue?"Vencida":"Em aberto"}</span>
               </div>
               <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{group.shortLabel} · {category.label}{d.fornecedor?` · ${d.fornecedor}`:""}</p>
               <p>{companyCostCenterLabel(d.centroCusto)}</p>
             </div>
             <div style={{minWidth:0}}>
-              <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:"var(--arcd-text-secondary)"}}>PAGAMENTO</p>
+              <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:"var(--arcd-text-secondary)"}}>Pagamento</p>
               <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-half)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{payment}{d.cartao?` · ${d.cartao}`:""}</p>
               <p style={{fontSize:"var(--arcd-type-caption)",color:overdue?C.red:"var(--arcd-text-secondary)",marginTop:1}}>{d.pago&&d.dataPagamento?`Pago em ${fmtDate(d.dataPagamento)}`:d.vencimento?`Vence em ${fmtDate(d.vencimento)}`:"Sem vencimento"}</p>
             </div>
             <div>
-              <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:"var(--arcd-text-secondary)"}}>VALOR</p>
-              <p style={{fontSize:"var(--arcd-type-body)",fontWeight:600,color:C.red,marginTop:"var(--arcd-space-half)"}}>({fmt(d.valor)})</p>
+              <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:"var(--arcd-text-secondary)"}}>Valor</p>
+              <p style={{fontSize:"var(--arcd-type-body)",fontWeight:600,marginTop:"var(--arcd-space-half)"}}>{fmt(d.valor)}</p>
               {Number(d.parcelas||1)>1&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{d.parcelas} parcelas</p>}
             </div>
             <div style={{display:"flex",gap:"var(--arcd-space-1)",alignItems:"center",justifyContent:"flex-end",gridColumn:isMobile?"1/-1":undefined}}>
-              {d.native?<span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Gerido pelo título de origem</span>:<><Btn size="sm" v="ghost" title="Editar" onClick={()=>openEditCompanyExpense(d)}><Ic n="edit"/></Btn>
-              <Btn size="sm" v="danger" disabled={expenseCommandPending} title="Excluir" onClick={()=>delDesp(d.id)}><Ic n="trash"/></Btn></>}
+              {d.native?<span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Gerido pelo título de origem</span>:<><Btn size="sm" v="ghost" title="Editar" ariaLabel={`Editar ${d.descricao||category.label}`} onClick={()=>openEditCompanyExpense(d)}><Ic n="edit"/></Btn>
+              <Btn size="sm" v="danger" disabled={expenseCommandPending} title="Cancelar despesa" ariaLabel={`Cancelar despesa ${d.descricao||category.label}`} onClick={()=>delDesp(d)}><Ic n="trash"/></Btn></>}
             </div>
           </div>;
         })}
 
         <div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",background:"var(--arcd-surface-card)",display:"flex",justifyContent:"space-between"}}>
           <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-text-primary)"}}>Total despesas operacionais</p>
-          <p style={{fontSize:"var(--arcd-type-body)",fontWeight:600,color:C.red}}>({fmt(dre.totalDespOp)})</p>
+          <p style={{fontSize:"var(--arcd-type-body)",fontWeight:600}}>{fmt(dre.totalDespOp)}</p>
         </div>
       </div>
 
       {/* Exportar PDF */}
-      <div className="dre-company-panel dre-company-pdf"><Btn onClick={gerarPDF} v="secondary" full><Ic n="file"/> Gerar DRE PDF - {period}</Btn></div>
+      <div className="dre-company-panel dre-company-pdf"><Btn onClick={gerarPDF} v="secondary" full><Ic n="file"/> Gerar DRE PDF · {period}</Btn></div>
 
       {/* Modal despesa */}
       {recurrencePreview&&<Modal title="Prévia de despesas recorrentes" wide onClose={()=>!expenseCommandPending&&setRecurrencePreview(null)}>
@@ -892,20 +905,8 @@ td.val{text-align:right;font-weight:700;min-width:110px}
             <Inp label="Quantidade de parcelas" type="number" min="1" max="120" value={despForm.parcelas} onChange={DF("parcelas")}/>
             <div style={{gridColumn:"1/-1"}}><Inp label="Observações" value={despForm.observacao} onChange={DF("observacao")} placeholder="Informações complementares para conferência"/></div>
 
-            <label style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",cursor:"pointer",padding:"var(--arcd-space-2) var(--arcd-space-3)",background:despForm.recorrente?`${C.blue}08`:"transparent",borderRadius:"var(--arcd-radius-control)",border:`1.5px solid ${despForm.recorrente?C.blue+"55":C.border}`}}>
-              <div onClick={()=>DF("recorrente")(!despForm.recorrente)} style={{width:18,height:18,border:`2px solid ${despForm.recorrente?C.blue:C.muted}`,background:despForm.recorrente?C.blue:"transparent",borderRadius:"var(--arcd-radius-control)",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,cursor:"pointer"}}>
-                {despForm.recorrente&&<span style={{color:"var(--arcd-text-inverse)",fontSize:"var(--arcd-type-label)",fontWeight:600}}>ok</span>}
-              </div>
-              <div>
-                <p style={{fontSize:"var(--arcd-type-body)",fontWeight:600,color:despForm.recorrente?C.blue:"var(--arcd-text-secondary)"}}>Despesa recorrente</p>
-                <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Aparece no botão "Replicar" do próximo mês</p>
-              </div>
-            </label>
-
-            <label style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",cursor:"pointer",padding:"var(--arcd-space-2) var(--arcd-space-3)",background:despForm.pago?`${C.green}08`:"transparent",borderRadius:"var(--arcd-radius-control)",border:`1.5px solid ${despForm.pago?C.green+"55":C.border}`}}>
-              <input type="checkbox" checked={despForm.pago===true} onChange={event=>DF("pago")(event.target.checked)} style={{width:18,height:18,accentColor:C.green}}/>
-              <div><p style={{fontSize:"var(--arcd-type-body)",fontWeight:600,color:despForm.pago?C.green:"var(--arcd-text-secondary)"}}>Despesa já paga</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Se não estiver paga, permanece como conta a pagar.</p></div>
-            </label>
+            <Checkbox label={<span>Despesa recorrente<br/><small>Aparece no botão Replicar do próximo mês.</small></span>} checked={despForm.recorrente===true} onChange={event=>DF("recorrente")(event.target.checked)}/>
+            <Checkbox label={<span>Despesa já paga<br/><small>Se não estiver paga, permanece como conta a pagar.</small></span>} checked={despForm.pago===true} onChange={event=>DF("pago")(event.target.checked)}/>
             {despForm.pago&&<Inp label="Data do pagamento *" type="date" value={despForm.dataPagamento} onChange={DF("dataPagamento")}/>}
 
             <div style={{display:"flex",gap:"var(--arcd-space-2)",gridColumn:"1/-1"}}>
@@ -916,6 +917,8 @@ td.val{text-align:right;font-weight:700;min-width:110px}
         </Modal>
       )}
       </>}
+      {seeBankPosition&&<DreBankPosition data={data} year={year} month={month} today={today()} selectedAccount={bankAccount} onAccountChange={setBankAccount}
+        onReconcile={record=>navigate?.('conc',{year,month},{action:'review-financial-origin',record:record||{label:'Saldo em conta'}})}/>}
     </div>
   );
 }

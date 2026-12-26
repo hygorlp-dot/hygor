@@ -12,18 +12,6 @@ exports[`regressão visual leve (estrutura DOM) das telas de gráfico > CubChart
 }
 `;
 
-exports[`regressão visual leve (estrutura DOM) das telas de gráfico > DreDistribuicaoCustosChart 1`] = `
-{
-  "circles": 0,
-  "hasSvg": true,
-  "lines": 0,
-  "paths": 5,
-  "rects": 1,
-  "svgCount": 1,
-  "texts": 0,
-}
-`;
-
 exports[`regressão visual leve (estrutura DOM) das telas de gráfico > DreEmpresaHistoricoChart 1`] = `
 {
   "circles": 0,
@@ -80,7 +68,7 @@ exports[`regressão visual leve (estrutura DOM) das telas de gráfico > Relatori
   "paths": 6,
   "rects": 1,
   "svgCount": 1,
-  "texts": 2,
+  "texts": 4,
 }
 `;
 
@@ -92,6 +80,6 @@ exports[`regressão visual leve (estrutura DOM) das telas de gráfico > Relatori
   "paths": 6,
   "rects": 1,
   "svgCount": 1,
-  "texts": 2,
+  "texts": 4,
 }
 `;

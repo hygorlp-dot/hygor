@@ -185,19 +185,18 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         // Submissão real do fluxo "exemplar" citado na auditoria - confirma
         // que o confirmModal (que substituiu window.confirm) e o comando
         // versionado funcionam de ponta a ponta, não só a UI de leitura.
-        await page.getByRole("button",{name:"Materializar cadastro"}).click();
+        await page.getByRole("button",{name:"Criar cadastro físico"}).click();
         const migrateDialog=page.getByRole("dialog",{name:"Criar cadastro físico separado?"});
         await migrateDialog.getByRole("button",{name:"Criar cadastro físico"}).click();
         await expect(page.getByText("Cadastro físico criado. Equipamentos e históricos legados foram preservados.")).toBeVisible();
         await page.getByRole("button",{name:/Mapa de ocupação/}).click();
-        // Legenda junto da grade (24/12/2026): cada item traz a sigla e o significado.
+        // Legenda junto da grade: só as siglas em uso no mês, cada uma com o significado.
+        await page.getByLabel("Mês",{exact:true}).selectOption("2026-07");
         const legenda=page.getByRole("list",{name:"Legenda do mapa"});
         await expect(legenda.getByRole("listitem").filter({hasText:/^RReserva$/})).toBeVisible();
-        await expect(legenda.getByRole("listitem").filter({hasText:/^LLocação$/})).toBeVisible();
-        // Crítica de 25/12/2026: a legenda fixa explica o número junto da sigla, e o número
-        // de livres só aparece quando a frota não basta.
-        await expect(page.getByText(/o número junto dela, quantas unidades/)).toBeVisible();
-        await page.getByLabel("Mês",{exact:true}).selectOption("2026-07");
+        await expect(legenda.getByRole("listitem").filter({hasText:/^LLocação$/})).toHaveCount(0); // sem locação em julho
+        // A legenda explica o número uma única vez.
+        await expect(page.getByText(/Número após a sigla: unidades ocupadas/)).toBeVisible();
         await expect(page.getByText("R1").first()).toBeVisible();
         await page.getByRole("button",{name:/Reservar ou bloquear/}).click();
         const reservationDialog=page.getByRole("dialog",{name:"Reservar ou bloquear equipamento"});
@@ -341,7 +340,7 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         // docs/AUDITORIA_COMERCIAL.md.
         await page.getByText("Cliente Duplicado QA").click();
         await page.getByRole("button",{name:"EXCLUIR LEAD"}).click();
-        const excluirLeadDialog=page.getByRole("dialog",{name:"Excluir lead?"});
+        const excluirLeadDialog=page.getByRole("dialog",{name:"Excluir o lead Cliente Duplicado QA?"});
         await expect(excluirLeadDialog).toBeVisible();
         await excluirLeadDialog.getByRole("button",{name:"Excluir lead"}).click();
         await expect(page.getByText("Lead excluído. O histórico e os vínculos foram preservados.")).toBeVisible();
@@ -363,7 +362,7 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         await page.getByRole("button",{name:"Contratos",exact:true}).click();
         await expect(page.getByRole("heading",{name:"Contratos",exact:true})).toBeVisible();
         await expect(page.getByRole("button",{name:"Novo contrato",exact:true})).toBeEnabled();
-        await expect(page.getByRole("alert").filter({hasText:"Emissão de PDF/DOCX indisponível"})).toBeVisible();
+        await expect(page.getByText("Emissão de documentos indisponível",{exact:true})).toBeVisible();
         await page.getByRole("button",{name:"Clientes",exact:true}).click();
         await expect(page.getByText("Qualificação completa para propostas, contratos e documentos")).toBeVisible();
       }
@@ -375,7 +374,7 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         await expect(page.getByText("Análise, concorrentes e reativação futura")).toBeVisible();
       }
       if(["Gestão do ponto","Terceirizados"].includes(item)) {
-        const selector=item==="Gestão do ponto"?"button.ponto-employee-name":".terceiros-kanban-card__actions button";
+        const selector=item==="Gestão do ponto"?"button.ponto-employee-name":".terceiros-kanban-card__actions summary";
         for(const width of [1440,390]) {
           await page.setViewportSize({width,height:900});
           const buttons=page.locator(selector);

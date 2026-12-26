@@ -286,6 +286,7 @@ test.describe("ações críticas", () => {
     await abrirOrcamento(page);
     await page.locator('.budget-management > summary').click();
     await page.getByRole("button", { name:"Aprovar e adotar baseline" }).click();
+    await page.getByRole("dialog").getByRole("button", { name:"Aprovar baseline", exact:true }).click();
     await expect(page.getByText(/Versão aprovada e adotada como baseline/)).toBeVisible();
     await expect(page.getByText("Orçamento não encontrado")).toHaveCount(0);
   });

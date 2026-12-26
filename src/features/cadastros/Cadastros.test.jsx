@@ -68,3 +68,97 @@ it('novo insumo vai ao servidor como MATERIAL_SAVED com a versão vigente',async
   expect(comando).toMatchObject({expectedVersion:0,actorId:'a'});
   expect(showToast).toHaveBeenCalledWith('Insumo cadastrado e confirmado pelo servidor.');
 });
+
+const montar=async(extra={},dados=data)=>{
+  const p={data:dados,update:vi.fn(async()=>({ok:true})),showToast:vi.fn(),onTab:()=>{},currentUser:{id:'a',role:'admin'},dispatchCommand:vi.fn(async()=>({ok:true})),...extra};
+  await act(async()=>root.render(<Cadastros {...p}/>));return p;
+};
+const clicar=texto=>act(async()=>botao(texto).click());
+const excluirPeloMenu=async rotulo=>{
+  const menu=document.querySelector(`summary[aria-label="Mais ações de ${rotulo}"]`).parentElement;menu.open=true;
+  await act(async()=>[...menu.querySelectorAll('button')].find(b=>b.textContent.includes('Excluir cadastro')).click());
+};
+
+it('busca fornecedor pelo CNPJ sem pontuação e pelo nome sem acento; sem resultado oferece limpar',async()=>{
+  await montar({},{...data,fornecedores:[{id:'f1',nome:'Depósito Caruaru',cnpj:'12.345.678/0001-90'},{id:'f2',nome:'Areia Boa',cnpj:'99.999.999/0001-99'}]});
+  await clicar('Fornecedores');
+  const campo=()=>campoPorRotulo('Pesquisar fornecedores');
+  await digitar(campo(),'12345678');
+  expect(container.textContent).toContain('Depósito Caruaru');
+  expect(container.textContent).not.toContain('Areia Boa');
+  await digitar(campo(),'deposito');
+  expect(container.textContent).toContain('Depósito Caruaru');
+  await digitar(campo(),'zzz');
+  expect(container.textContent).toContain('Nenhum resultado para esta pesquisa');
+  await clicar('Limpar pesquisa');
+  expect(container.textContent).toContain('Areia Boa');
+});
+
+it('lista vazia diz que não há cadastro e tem um só caminho para criar',async()=>{
+  await montar();
+  await clicar('Terceirizados');
+  expect(container.textContent).toContain('Ainda não há terceirizados');
+  expect([...container.querySelectorAll('button')].filter(b=>b.textContent.includes('Novo terceirizado'))).toHaveLength(1);
+});
+
+it('sigla repetida mostra o erro no campo e não grava',async()=>{
+  const p=await montar();
+  await clicar('Unidades de medida');await clicar('Nova unidade');
+  await digitar(campoPorRotulo('Sigla'),'SC');await clicar('Salvar');
+  expect(campoPorRotulo('Sigla').getAttribute('aria-invalid')).toBe('true');
+  expect(document.querySelector('[role="dialog"]').textContent).toContain('A sigla "sc" já existe.');
+  expect(p.update).not.toHaveBeenCalled();
+});
+
+it('dois cliques em Salvar gravam uma vez só',async()=>{
+  let concluir;
+  const p=await montar({update:vi.fn(()=>new Promise(r=>{concluir=r;}))});
+  await clicar('Unidades de medida');await clicar('Nova unidade');
+  await digitar(campoPorRotulo('Sigla'),'kg');
+  const salvar=botao('Salvar');
+  await act(async()=>{salvar.click();salvar.click();});
+  expect(p.update).toHaveBeenCalledTimes(1);
+  await act(async()=>concluir({ok:true}));
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
+it('excluir pergunta pelo nome, só grava se confirmado e recalcula o uso na hora de gravar',async()=>{
+  const pergunta=vi.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+  const emUso={...data,materiais:[...data.materiais,{id:'m9',unidade:'m3'}]};
+  const p=await montar({update:vi.fn(async fn=>{expect(fn(emUso)).toBe(emUso);return {ok:true};})});
+  await clicar('Unidades de medida');
+  await excluirPeloMenu('m3');
+  expect(pergunta.mock.calls[0][0]).toContain('Excluir a unidade m3?');
+  expect(p.update).not.toHaveBeenCalled();
+  await excluirPeloMenu('m3');
+  expect(p.update).toHaveBeenCalledTimes(1);
+  expect(p.showToast.mock.calls).toEqual([['"m3" está em uso por 1 item. Troque-os antes.','error']]);
+});
+
+it('categoria é editada pelo nome e excluída pelo menu; Outros não oferece exclusão',async()=>{
+  vi.spyOn(window,'confirm').mockReturnValue(true);
+  const p=await montar({},{...data,categoriasDesp:[{v:'epi',l:'EPI'},{v:'outros',l:'Outros'}],outrasDesp:[]});
+  await clicar('Categorias do DRE');
+  expect(document.querySelector('summary[aria-label="Mais ações de Outros"]')).toBeNull();
+  expect(document.querySelector('button[aria-label="Editar EPI"]')).toBeTruthy();
+  await excluirPeloMenu('EPI');
+  expect(p.update.mock.calls[0][0]({categoriasDesp:[{v:'epi',l:'EPI'},{v:'outros',l:'Outros'}]}).categoriasDesp).toEqual([{v:'outros',l:'Outros'}]);
+  expect(p.showToast).toHaveBeenCalledWith('Categoria removida e alteração salva.');
+});
+
+it('composição da empresa: item removido volta com Desfazer e o erro de itens aparece no próprio diálogo',async()=>{
+  const comp={id:'c1',codigo:'C1',descricao:'Alvenaria',unidade:'m2',itens:[{id:'i1',descricao:'Bloco',unidade:'un',coeficiente:0,precoUnit:2},{id:'i2',descricao:'Cimento',unidade:'kg',coeficiente:1,precoUnit:1}]};
+  const p=await montar({},{...data,composicoesEmpresa:[comp]});
+  await clicar('Composições');
+  await act(async()=>document.querySelector('button[aria-label="Editar C1 · Alvenaria"]')?.click()??[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Alvenaria')).click());
+  const dialogo=()=>document.querySelector('[role="dialog"]');
+  const itens=()=>dialogo().querySelectorAll('tbody tr').length;
+  await act(async()=>dialogo().querySelector('button[aria-label="Remover item 2"]').click());
+  expect(itens()).toBe(1);
+  await clicar('Desfazer');
+  expect(itens()).toBe(2);
+  await clicar('Salvar');
+  expect(dialogo().querySelector('[role="alert"]').textContent).toContain('coeficiente maior que zero');
+  expect([...dialogo().querySelectorAll('[aria-invalid="true"]')].map(i=>i.getAttribute('aria-label'))).toEqual(['Coeficiente do item 1']);
+  expect(p.update).not.toHaveBeenCalled();
+});

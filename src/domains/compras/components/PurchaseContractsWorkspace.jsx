@@ -9,7 +9,7 @@ import {Input} from "../../../design-system/primitives/Input";
 import {Select} from "../../../design-system/primitives/Select";
 import {podeAcessarAba} from "../../administracao/abas-acesso";
 import {useWorkflow} from "../../../features/workflow/WorkflowNavigation.jsx";
-import {useWorkspaceState} from "../../../features/workflow/workspace-session.jsx";
+import {useWorkspaceState} from "../../../navigation/workspace-session.jsx";
 import {serviceContractPositions,serviceContractsTotals} from "../service-contract-position";
 import {isVisibleThirdPartyContract} from "../../terceirizados/lifecycle.js";
 import {pedidoVivo} from "../purchase-position";

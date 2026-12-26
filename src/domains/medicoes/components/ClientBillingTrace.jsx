@@ -9,7 +9,7 @@ import { active } from "../../financeiro/facts.js";
 import { recebimentosDaMedicao } from "../../financeiro/ledger.js";
 import "./client-billing.css";
 
-export function ClientBillingTrace({ measurement, data, user, onEdit, children, defaultOpen=false }) {
+export function ClientBillingTrace({ measurement, data, user, onEdit, defaultOpen=false }) {
   const { navigate } = useWorkflow();
   const m = measurement;
   const details = m.billingDetails || {};
@@ -49,7 +49,6 @@ export function ClientBillingTrace({ measurement, data, user, onEdit, children, 
         })}>Ver na Conciliação</Button>}
       </div>
       {receipts.length > 0 && !transactionIds.length && <p>Sem movimento bancário vinculado.</p>}
-      {children}
     </div>
   </TaskDisclosure>;
 }

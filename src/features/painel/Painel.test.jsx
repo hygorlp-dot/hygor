@@ -40,3 +40,39 @@ it('painel da TV usa os tokens --arcd-tv-* e o dourado da marca, sem o dourado a
   const antigos=['212, 175, 55','212,175,55','17, 20, 18','27, 28, 24','23, 26, 23','14, 16, 15','rgba(0, 0, 0','rgba(4, 5, 6','rgba(5, 8, 10','rgba(6, 8, 9','rgba(255, 255, 255','rgba(245, 243, 238','rgba(18, 18, 18','#000'];
   for(const estilo of estilos)for(const antigo of antigos)expect(estilo,`${antigo} em: ${estilo}`).not.toContain(antigo);
 });
+
+const obraTV=(id,extra={})=>({id,name:`Obra ${id}`,status:'active',...extra});
+const abrirTV=(obras,props={})=>act(async()=>root.render(<PainelTV data={{obras,employees:[],planos:[],rdos:[],conferencias:[],qualidadeRegistros:[],solicitacoesCompra:[]}} ultimaSync={null} onAtualizar={()=>{}} allowedTabs={[]} {...props}/>));
+
+it('painel da TV avisa quando os dados pararam de atualizar',async()=>{
+  await abrirTV([],{ultimaSync:new Date()});
+  expect(container.textContent).not.toContain('Sem atualizar');
+  await abrirTV([],{ultimaSync:new Date(Date.now()-12*60000)});
+  expect(container.querySelector('.arcd-tv-footer [data-tone="warning"]').textContent).toMatch(/Sem atualizar há 1[12] minutos/);
+});
+
+it('painel da TV só oferece rotação quando há o que girar, e as setas trocam a página',async()=>{
+  await abrirTV([obraTV('1')]);
+  expect(botao('rotação')).toBeUndefined();
+  await abrirTV(['1','2','3','4','5'].map(id=>obraTV(id)));
+  expect(botao('rotação')).toBeTruthy();
+  expect(container.textContent).toContain('Página 1 de');
+  await act(async()=>{document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));});
+  expect(container.textContent).toContain('Página 2 de');
+  await act(async()=>{document.body.dispatchEvent(new KeyboardEvent('keydown',{key:' ',bubbles:true,cancelable:true}));});
+  expect(botao('Retomar rotação')||botao('Pausar rotação')).toBeTruthy();
+});
+
+it('painel da TV fala em equipe da obra, marca a pausada e não repete o diário pendente no rodapé',async()=>{
+  await act(async()=>root.render(<PainelTV data={{obras:[obraTV('1',{status:'paused',engineer:'Rui'})],employees:[{id:'e',active:true,obra:'1'}],planos:[],rdos:[],conferencias:[],qualidadeRegistros:[],solicitacoesCompra:[]}} ultimaSync={null} onAtualizar={()=>{}} allowedTabs={[]}/>));
+  const cartao=container.querySelector('.desktop-tv-work');
+  expect(cartao.textContent).toContain('Pausada · 1 pessoa na equipe');
+  expect(cartao.textContent).not.toContain('Diário de hoje pendente');
+  expect(cartao.querySelector('footer').textContent).not.toContain('Sem pendências');
+});
+
+it('painel da TV avisa quando o navegador recusa a tela cheia',async()=>{
+  await abrirTV([obraTV('1')]);
+  await act(async()=>container.querySelector('[aria-label="Abrir em tela cheia"]').click());
+  expect(container.querySelector('.arcd-tv-footer').textContent).toContain('não abriu a tela cheia');
+});

@@ -11,6 +11,11 @@ describe("agrupamento das etapas (CO-1)", () => {
     expect(grupos[0]).toMatchObject({ qtd:2, valor:150 });
     expect(grupos[3].qtd).toBe(1);
   });
+  it("etapa desconhecida abre um grupo próprio e entra no total", () => {
+    const grupos = gruposDoPipeline([{ id:"a", etapa:"etapa_antiga" }, { id:"b", etapa:"novo" }, { id:"c", etapa:"arquivado" }]);
+    expect(grupos[0]).toMatchObject({ label:"Etapa não reconhecida", qtd:1 });
+    expect(grupos.reduce((s, g) => s + g.qtd, 0)).toBe(2);
+  });
   it("com as encerradas, toda etapa visível no Pipeline (menos Arquivado) pertence a exatamente uma fase", () => {
     const etapas = gruposDoPipeline([], { incluirEncerradas:true }).flatMap(g => g.etapas.map(e => e.id));
     const pipeline = COM_ETAPAS.map(([id]) => id).filter(id => id !== "arquivado");
@@ -58,6 +63,10 @@ describe("percentual e filtros", () => {
     expect(filtrarLeads(leads, { busca:"jose" }).map(l => l.id)).toEqual(["a"]);
     expect(filtrarLeads(leads, { etapa:"qualificacao" }).map(l => l.id)).toEqual(["b"]);
     expect(filtrarLeads(leads, { responsavelId:"sem" }).map(l => l.id)).toEqual(["b"]);
+    const agora = Date.parse("2026-12-26"), acoes = [{ id:"dia", etapa:"novo", proximaAtividadeEm:"2027-01-01" }, { id:"atr", etapa:"novo", proximaAtividadeEm:"2026-12-01" }, { id:"sem", etapa:"novo" }, { id:"fim", etapa:"perdido" }];
+    expect(filtrarLeads(acoes, {}, agora).map(l => l.id)).toEqual(["atr", "dia", "sem", "fim"]);
+    expect(filtrarLeads(acoes, { acao:"sem" }, agora).map(l => l.id)).toEqual(["sem"]);
+    expect(filtrarLeads(acoes, { acao:"atrasada" }, agora).map(l => l.id)).toEqual(["atr"]);
     expect(filtrarLeads(leads, { temperatura:"morno" }).map(l => l.id)).toEqual(["a"]);
   });
 });

@@ -43,8 +43,7 @@ for(const width of [390,1440])test.describe(`${width}px`,()=>{
    await expect(page.getByRole('heading',{name:'Obra com equipe',exact:true})).toBeVisible();
    await expect(page.getByRole('heading',{name:'Obra vazia',exact:true})).toHaveCount(0);
    await page.locator('summary').filter({hasText:'Obras vazias neste filtro'}).click();
-   await page.getByRole('button',{name:'Mostrar obras vazias',exact:true}).click();
-   await expect(page.getByRole('heading',{name:'Obra vazia',exact:true})).toBeVisible();
+   await expect(page.locator('details').getByText('Obra vazia',{exact:true})).toBeVisible();
    await expect(page.getByText('Funcionário sem registro',{exact:true})).toBeVisible();
   }
   await page.getByRole('button',{name:'Ajuda',exact:true}).click();

@@ -372,6 +372,7 @@ test("prontuário privado: envia, lista e arquiva preservando o histórico",asyn
 
 async function openAttendancePayMode(page){
   await expect(page.locator(".arcd-app-shell")).toBeVisible();await page.keyboard.press("Control+k");const search=page.getByPlaceholder("Buscar obra, lead, pedido, funcionário, tela...");await search.fill("ponto");await search.locator("xpath=../..").getByRole("button").filter({hasText:"Gestão do ponto"}).click();
+  await page.getByLabel("Mais ações da gestão do ponto",{exact:true}).click();
   await page.getByRole("button",{name:"Definir diária ou CLT pelo ponto",exact:true}).click();
   await page.getByRole("combobox",{name:"Funcionário para definir pagamento",exact:true}).selectOption("emp");
 }

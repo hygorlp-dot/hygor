@@ -7,8 +7,8 @@ const html = read("index.html");
 const css = read("src/index.css");
 const primitives = read("src/design-system/primitives/styles.css");
 const typography = read("src/design-system/tokens/typography.css");
-// O CSS global saiu de LegacyApp.jsx em 14/12/2026 para src/features/shell/global-styles.js.
-const app = read("src/LegacyApp.jsx") + "\n" + read("src/features/shell/global-styles.js");
+// O CSS global saiu de LegacyApp.jsx em 14/12/2026 para src/features/shell/legacy-global.css.
+const app = read("src/LegacyApp.jsx") + "\n" + read("src/features/shell/legacy-global.css");
 const shared = read("src/legacy/ui.jsx");
 const dialogSurface = read("src/design-system/primitives/Dialog.jsx");
 

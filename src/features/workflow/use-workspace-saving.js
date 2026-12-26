@@ -243,6 +243,8 @@ export function useWorkspaceSaving({initialData,data,setData,currentUser,showToa
     // orçamento da mesma edição seria desfeito.
     const {dados:normalized,bloqueadas}=separarSecoesSemPermissao(currentUser?.role,baseServidorRef.current,normalizeData(base));
     if(bloqueadas.length)showToast(`Seu perfil não pode alterar ${protectedEditAreas({changes:Object.fromEntries(bloqueadas.map(key=>[key,true]))})} por aqui. Essa parte voltou à versão salva; o restante segue para o servidor.`,"error");
+    // Só havia o que o perfil não grava: quem chamou não pode anunciar sucesso.
+    if(bloqueadas.length&&!Object.keys(snapshotChanges(ultimoDataRef.current||rendered,normalized)).length)return {ok:false,reason:"Seu perfil não pode gravar esta alteração. Nada foi alterado."};
     replaceLocalSnapshot(normalized);
 
     // Enfileira: se ja ha um save em voo, este estado apenas substitui o

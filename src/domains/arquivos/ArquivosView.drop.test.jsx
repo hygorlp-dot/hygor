@@ -53,3 +53,13 @@ it('resposta de gravação perdida permite repetir o mesmo lote após atualizar 
  await act(async()=>{find('Enviar arquivos').click();await vi.waitFor(()=>expect(dispatch).toHaveBeenCalledTimes(2));});
  expect(enviarArquivoOneDrive).toHaveBeenCalledTimes(2);expect(dispatch.mock.calls[1][0].idempotencyKey).toBe(first.idempotencyKey);expect(dispatch.mock.calls[1][0].expectedVersion).toBe(1);expect(dispatch.mock.calls[1][0].payload.documents).toEqual(first.payload.documents);
 });
+
+it('trocar de pasta com arquivo escolhido pergunta antes de descartar',async()=>{
+ const pergunta=vi.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+ mount();drop([new File(['x'],'a.pdf')]);
+ await act(async()=>find('CONTRATO').click());
+ expect(el.querySelector('form')).not.toBeNull();
+ await act(async()=>find('CONTRATO').click());
+ expect(el.querySelector('form')).toBeNull();expect(pergunta).toHaveBeenCalledTimes(2);
+ pergunta.mockRestore();
+});

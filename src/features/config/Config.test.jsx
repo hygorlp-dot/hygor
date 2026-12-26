@@ -77,7 +77,7 @@ it('dados da empresa: um botão principal, sem placeholder que pareça valor, e 
   await open('Dados da empresa');
   const placeholders=[...container.querySelectorAll('input')].map(i=>i.placeholder).filter(Boolean);
   expect(placeholders).toEqual([]);
-  expect(container.textContent).toContain('Só números, com DDI 55 e DDD');
+  expect(container.textContent).toContain('Com DDI 55 e DDD');
   await act(async()=>button('Salvar dados da empresa').click());
   expect(dispatchCommand.mock.calls[0][0](data).type).toBe(OPERATIONAL_COMMAND.COMPANY_CONFIG_SAVED);
   expect(update).not.toHaveBeenCalled();
@@ -124,4 +124,56 @@ it('salvar Dados da empresa não descarta alíquotas digitadas e ainda não salv
   expect(dispatchCommand.mock.calls[0][0](data).payload.config.aliquotaPIS).toBe(0.65);
   await open('Tributação');
   expect(input('PIS (%)').value).toBe('1,2');
+});
+
+it('liberar ou recusar o ponto pergunta antes e só age se confirmado',async()=>{
+  const pergunta=vi.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+  const dispatchAttendanceCommand=vi.fn(async()=>({ok:true}));
+  const data={...base({companyName:'MRC'}),unlockRequests:[{id:'r1',status:'pending',obraName:'Obra Sol',employeeName:'Ana',date:'2026-12-20',reason:'Erro'}]};
+  await act(async()=>root.render(<WorkflowContext.Provider value={{navigate:null,views:null}}><Config data={data} showToast={vi.fn()} currentUser={admin} dispatchAttendanceCommand={dispatchAttendanceCommand} dispatchCommand={vi.fn()}/></WorkflowContext.Provider>));
+  await open('Liberações do ponto');
+  await act(async()=>button('Liberar por 30 min').click());
+  expect(pergunta.mock.calls[0][0]).toContain('Ana · Obra Sol');
+  expect(dispatchAttendanceCommand).not.toHaveBeenCalled();
+  await act(async()=>button('Recusar').click());
+  expect(dispatchAttendanceCommand).toHaveBeenCalledTimes(1);
+  expect(dispatchAttendanceCommand.mock.calls[0][0]).toMatchObject({action:'attendance-unlock-reject',requestId:'r1'});
+  pergunta.mockRestore();
+});
+
+it('e-mail inválido mostra erro no campo e não grava; dois cliques gravam uma vez; aviso de não salvo some ao salvar',async()=>{
+  let concluir;
+  const dispatchCommand=vi.fn(()=>new Promise(r=>{concluir=r;}));
+  await render(base({companyName:'MRC'}),{dispatchCommand});
+  await open('Dados da empresa');
+  expect(container.textContent).not.toContain('Há alterações não salvas');
+  await act(async()=>type(input('E-mail RH'),'rh'));
+  expect(container.textContent).toContain('Há alterações não salvas');
+  await act(async()=>button('Salvar dados da empresa').click());
+  expect(input('E-mail RH').getAttribute('aria-invalid')).toBe('true');
+  expect(dispatchCommand).not.toHaveBeenCalled();
+  await act(async()=>type(input('E-mail RH'),'rh@mrc.test'));
+  const salvar=button('Salvar dados da empresa');
+  await act(async()=>salvar.click());
+  await act(async()=>salvar.click());
+  expect(dispatchCommand).toHaveBeenCalledTimes(1);
+  await act(async()=>concluir({ok:true}));
+  expect(container.textContent).not.toContain('Há alterações não salvas');
+});
+
+it('WhatsApp fora do formato fica marcado, recebe o foco e não é enviado; com DDI e DDD é aceito',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true}));
+  await render(base({companyName:'MRC'}),{dispatchCommand});
+  await open('Dados da empresa');
+  const campo=()=>[...container.querySelectorAll('input')].find(i=>i.closest('[data-slot="field"],label,div')?.textContent.includes('Compras'));
+  const alvo=campo();
+  await act(async()=>type(alvo,'81 99999-0000'));
+  await act(async()=>button('Salvar dados da empresa').click());
+  expect(dispatchCommand).not.toHaveBeenCalled();
+  expect(alvo.getAttribute('aria-invalid')).toBe('true');
+  expect(document.activeElement).toBe(alvo);
+  await act(async()=>type(alvo,'+55 (81) 99999-0000'));
+  expect(alvo.getAttribute('aria-invalid')).not.toBe('true');
+  await act(async()=>button('Salvar dados da empresa').click());
+  expect(dispatchCommand).toHaveBeenCalledTimes(1);
 });

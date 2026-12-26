@@ -11,7 +11,7 @@ import {WorkspaceCommandBar} from '../../design-system/patterns/WorkspaceCommand
 import {Alert,AlertDescription} from '../../components/ui/alert.jsx';
 import {UNALLOCATED_ORDER_PAYMENT} from '../../domains/financeiro/workspace.js';
 import {RecordPanel} from '../workflow/RecordPanel.jsx';
-import {useWorkspaceState,useQueuePosition} from '../workflow/workspace-session.jsx';
+import {useWorkspaceState,useQueuePosition} from '../../navigation/workspace-session.jsx';
 import {RecordAction} from '../../design-system/primitives/RecordAction.jsx';
 import {WorkQueueBoard} from '../../design-system/patterns/WorkQueueBoard.jsx';
 import {Suspense,useState} from 'react';
@@ -22,6 +22,8 @@ import {Select} from '../../design-system/primitives/Select.jsx';
 import './financial-overview.css';
 const tableFields=[{key:'record',header:'Registro / obra',hideable:false},{key:'date',header:'Vencimento'},{key:'amount',header:'Saldo em aberto'},{key:'actions',header:'Próxima ação',hideable:false}];
 const money=v=>(v/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+/** "2026-10-Q2" (chave da quinzena) vira texto só na tela. */
+const titulo=item=>String(item.description||'').replace(/(\d{4})-(\d\d)-Q([12])/,'$3ª quinzena de $2/$1');
 const CompanyReceivableDialog=lazyWithCssRetry(()=>import('./CompanyReceivableDialog.jsx'));
 const duePeriods=[
   {value:'all',label:'Todos os períodos'}, {value:'day',label:'Hoje'},
@@ -50,7 +52,7 @@ export default function FinanceToday({queues,today,work,scope=work,scopeControl,
   const [queries,setQueries]=useState({});
   const query=queries[prefs.direction]||'';
   const needle=financialSearchText(query).trim();
-  const matches=item=>!needle||financialSearchText([item.description,item.obra,item.counterparty,item.documentNumber,...(item.rentalInvoices||[]).map(invoice=>invoice.documentNumber)].join(' ')).includes(needle);
+  const matches=item=>!needle||financialSearchText([titulo(item),item.obra,item.counterparty,item.documentNumber,...(item.rentalInvoices||[]).map(invoice=>invoice.documentNumber)].join(' ')).includes(needle);
   const opposite=prefs.direction==='A pagar'?'receiveToday':'payToday';
   const scoped=queues.filter(q=>q.id!==opposite).map(q=>{const items=q.items.filter(item=>!item.direction||item.direction===prefs.direction);return {...q,label:['payToday','receiveToday'].includes(q.id)?'Hoje':q.label,items,amountCents:items.reduce((sum,item)=>sum+item.amountCents,0)};});
   const ordered=['overdue',prefs.direction==='A pagar'?'payToday':'receiveToday','nextWeek','later','undated'].map(id=>scoped.find(q=>q.id===id)).filter(Boolean);
@@ -68,13 +70,13 @@ export default function FinanceToday({queues,today,work,scope=work,scopeControl,
   const queueRef=useQueuePosition("fin",scope);
   const [selection,setSelection]=useWorkspaceState('fin','quickRecord',null,scope);
   const selected=allItems.find(item=>String(item.id)===selection);
-  const identity=item=><div><RecordAction aria-label={`Consultar ${item.description}${item.rentalInvoices?' · '+item.obra:''}`} onClick={()=>setSelection(String(item.id))}>{item.description}</RecordAction><p>{item.obra}{item.rentalInvoices?` · ${contar(item.rentalInvoices.length,'fatura','faturas')}`:item.counterparty?` · ${item.counterparty}`:''}</p></div>;
+  const identity=item=><div><RecordAction aria-label={`Consultar ${titulo(item)}${item.rentalInvoices?' · '+item.obra:''}`} onClick={()=>setSelection(String(item.id))}>{titulo(item)}</RecordAction><p>{item.obra}{item.rentalInvoices?` · ${contar(item.rentalInvoices.length,'fatura','faturas')}`:item.counterparty?` · ${item.counterparty}`:''}</p></div>;
   const late=item=>Boolean(item.dueDate&&item.dueDate<today);
   const date=item=><time dateTime={item.dueDate||undefined} data-late={late(item)||undefined}>{item.dueDate?item.dueDate.split('-').reverse().join('/'):'Sem vencimento'}{item.differentDueDates&&<span> · primeiro vencimento</span>}{late(item)&&<span className="finance-today__late"> · vencido</span>}</time>;
   const actions=item=>{
     if(item.sourceType==='company_receivable')return onReconcile?<Button variant="secondary" onClick={()=>onReconcile(item)}>Conferir na Conciliação</Button>:<p>Aguardar recebimento.</p>;
     if(item.rentalInvoices)return <Button variant="secondary" onClick={()=>setSelection(String(item.id))}>Ver cobrança</Button>;
-    const action=onAction&&resolveAction?.(item);return <div className="finance-today__actions">{action?<><Button variant="secondary" onClick={()=>onAction(item)}>{action.label}</Button><p>{action.reason}</p></>:<p>Consulta pelo nome do registro.</p>}</div>;};
+    const action=onAction&&resolveAction?.(item);return <div className="finance-today__actions">{action?<><Button variant="secondary" onClick={()=>onAction(item)}>{action.label}</Button><p>{action.reason}</p></>:<Button variant="secondary" onClick={()=>setSelection(String(item.id))}>Ver ficha</Button>}</div>;};
   const renderItem=item=><div className="finance-today__row">{identity(item)}{date(item)}<strong>{money(item.amountCents)}</strong>{actions(item)}</div>;
   const presentation=<>
     <Select label="Visualização" value={prefs.layout} onChange={event=>change({layout:event.target.value})} options={[{value:'table',label:'Tabela'},{value:'kanban',label:'Kanban'}]}/>
@@ -90,7 +92,7 @@ export default function FinanceToday({queues,today,work,scope=work,scopeControl,
       options={visible.map(q=>({value:q.id,label:`${q.label} (${q.items.length})`}))}/></div>
     </WorkspaceCommandBar>
     {creating&&<Suspense fallback={<p role="status">Abrindo cadastro…</p>}><CompanyReceivableDialog user={user} today={today} update={update} onClose={()=>setCreating(false)} onSaved={()=>{setCreating(false);setActive('all');setQueries({...queries,'A receber':''});onReceivableSaved?.();}}/></Suspense>}
-    {remindersDue.length>0&&<details className="workspace-disclosure"><summary>Lembretes para conferir</summary><ul>{remindersDue.map(item=><li key={item.id}><RecordAction onClick={()=>setSelection(String(item.id))}>{item.description} · {item.obra}</RecordAction></li>)}</ul></details>}
+    {remindersDue.length>0&&<details className="workspace-disclosure"><summary>Lembretes para conferir</summary><ul>{remindersDue.map(item=><li key={item.id}><RecordAction onClick={()=>setSelection(String(item.id))}>{titulo(item)} · {item.obra}</RecordAction></li>)}</ul></details>}
     {overdue?.items.length>0&&!['all','overdue'].includes(queue.id)&&<div className="finance-today__attention" role="status"><p><strong>{contar(overdue.items.length,"título vencido","títulos vencidos")} · {money(overdue.amountCents)}</strong> para conferir neste recorte.</p><Button variant="secondary" onClick={()=>setActive('overdue')}>Conferir vencidos</Button></div>}
     <div className="finance-today__filters" role="group" aria-label="Filtrar fila de hoje">{visible.map(q=><Button key={q.id} variant={active===q.id?'default':'outline'} aria-pressed={active===q.id} data-tone={q.id==='overdue'&&q.items.length?'danger':undefined} data-empty={q.items.length?undefined:true} onClick={()=>setActive(q.id)}>
       <span>{q.label} · {q.items.length}</span><strong>{money(q.amountCents)}</strong>
@@ -102,7 +104,7 @@ export default function FinanceToday({queues,today,work,scope=work,scopeControl,
     </>:queue.items.length>0&&<div className="finance-today__table-scroll" role="region" aria-label="Compromissos da tabela" tabIndex={0}><table className="arcd-data-table__table finance-today__table" data-column-layout="queue"><caption className="sr-only">{prefs.direction} · {queue.label} · {work}</caption><colgroup>{tableFields.filter(c=>columns.visible.includes(c.key)).map(c=><col key={c.key} data-column={c.key}/>)}</colgroup><thead><tr>{tableFields.filter(c=>columns.visible.includes(c.key)).map(c=><th key={c.key} scope="col" data-align={c.key==='amount'?'end':undefined}>{c.header}</th>)}</tr></thead><tbody>{queue.items.map(item=><tr key={item.id} data-record={String(item.id)}>{columns.visible.includes('record')&&<td data-label="Registro / obra">{identity(item)}</td>}{columns.visible.includes('date')&&<td data-label="Vencimento">{date(item)}</td>}{columns.visible.includes('amount')&&<td data-label="Saldo em aberto" data-align="end"><strong>{money(item.amountCents)}</strong></td>}{columns.visible.includes('actions')&&<td data-label="Próxima ação">{actions(item)}</td>}</tr>)}</tbody></table></div>}
     {selection&&<RecordPanel key={`${scope}:${selection}`} recordKey={selection} title={selected?'Ficha financeira':'Título indisponível'} pageId="fin" onClose={()=>setSelection(null)}>
       {selected?<>
-        <h4>{selected.description}</h4>
+        <h4>{titulo(selected)}</h4>
         <dl className="mrc-record-panel__facts">{[['Obra',selected.obra],['Cliente / fornecedor',selected.counterparty||'Não informado'],['Movimentação',selected.direction],['Vencimento',date(selected)],...(selected.metadata?.valorOriginal!=null?[['Valor original',money(Math.round(selected.metadata.valorOriginal*100))],['Liquidado',money(Math.round(selected.metadata.liquidado*100))]]:[]),['Saldo em aberto',money(selected.amountCents)],['Documento',selected.documentNumber||'Não informado']].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
         {selected.metadata?.pagamentoPedidoNaoAlocado&&<Alert variant="warning" role="status"><AlertDescription>{UNALLOCATED_ORDER_PAYMENT}</AlertDescription></Alert>}
         {selected.metadata?.vencimentoInvalido&&<p role="status">O vencimento de origem é inválido. Confira a data no registro; este título está em Sem vencimento.</p>}
@@ -118,6 +120,6 @@ export default function FinanceToday({queues,today,work,scope=work,scopeControl,
         <div className="mrc-record-panel__actions"><Button variant="secondary" onClick={()=>onOpen({title:selected.description,items:selected.rentalInvoices||[selected],context:`Posição em ${today} · ${selected.direction}`})}>Consultar detalhamento</Button><Button variant="secondary" onClick={()=>setSelection(null)}>Voltar à fila</Button></div>
       </>:<p role="status">O título saiu deste recorte ou não está mais disponível. Volte à fila para conferir os saldos atuais.</p>}
     </RecordPanel>}
-    {prefs.layout!=='kanban'&&!queue.items.length&&<div className="finance-today__empty" role="status"><strong>{todayEmptyTitle({id:queue.id,label:queue.label,work,filtered:Boolean(dueRange)})}</strong><p>{todayEmptyHint({needle,dueRange,work,direction:prefs.direction})}</p>{!needle&&!dueRange&&emptyAction}</div>}
+    {prefs.layout!=='kanban'&&!queue.items.length&&<div className="finance-today__empty" role="status"><strong>{todayEmptyTitle({id:queue.id,label:queue.label,work,filtered:Boolean(needle||dueRange)})}</strong><p>{todayEmptyHint({needle,dueRange,work,direction:prefs.direction})}</p>{needle?<Button variant="secondary" onClick={()=>setQueries({...queries,[prefs.direction]:''})}>Limpar busca</Button>:!dueRange&&emptyAction}</div>}
   </section>;
 }

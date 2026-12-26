@@ -5,7 +5,7 @@ import {Badge} from '../../../design-system/primitives/Badge.jsx';
 import {Button} from '../../../components/ui/button';
 import {Alert,AlertDescription} from '../../../components/ui/alert';
 import {payrollReadiness} from '../payroll-readiness.js';
-import {useWorkspaceState} from '../../../features/workflow/workspace-session.jsx';
+import {useWorkspaceState} from '../../../navigation/workspace-session.jsx';
 import './payroll-readiness.css';
 
 export function PayrollReadiness({data,year,month,onOpen}){

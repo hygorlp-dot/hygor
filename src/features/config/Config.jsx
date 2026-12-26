@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Badge, Btn, CampoCNPJ, Ic, Inp, PageHero, Sel } from "../../legacy/ui.jsx";
 import { C } from "../../legacy/palette.js";
 import { fmtDateFull, pct1, today, uid } from "../../legacy/format.js";
 import { contar } from "../../design-system/copy.js";
+import { confirmar } from "../../design-system/confirmacao.js";
+import { registerWorkspaceEditor } from "../workflow/editing-scope.js";
 import { FormSection } from "../../design-system/patterns/FormSection.jsx";
 import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
 import { ThemeSettings } from "../../design-system/theme/ThemeSettings";
@@ -13,12 +15,19 @@ import { ALIQUOTA_FIELDS, formatAliquotaInput, parseAliquotaInput } from "../../
 import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
 import { useHelpTopic } from "../help/HelpContext.jsx";
 import { FlowTabs, useWorkflow } from "../workflow/WorkflowNavigation.jsx";
-import { useWorkspaceState } from "../workflow/workspace-session.jsx";
+import { useWorkspaceState } from "../../navigation/workspace-session.jsx";
 
 const pct2 = valor => `${new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(valor) || 0)}%`;
 // Mesmo identificador de operação do ponto usado no LegacyApp.
 const pointOperationId = () => crypto.randomUUID();
 const STATUS_LABEL = { approved: "Aprovada", rejected: "Recusada", pending: "Pendente" };
+
+const EMAIL_VALIDO = /^\S+@\S+\.\S+$/;
+// Aceita mais de um destinatário, separados por vírgula ou ponto e vírgula.
+const erroEmail = valor => valor && !String(valor).split(/[,;]/).every(email => EMAIL_VALIDO.test(email.trim())) ? "Confira o e-mail. Ex.: nome@empresa.com.br" : "";
+
+// WhatsApp brasileiro: DDI 55, DDD e 8 ou 9 dígitos. Pontuação é aceita.
+const erroWhatsapp = valor => valor && !/^55[1-9]\d9?\d{8}$/.test(String(valor).replace(/[\s()+-]/g, "")) ? "Confira o número: 55, DDD e telefone. Ex.: 5581999990000" : "";
 
 const aliquotasDoFormulario = config => Object.fromEntries(ALIQUOTA_FIELDS.map(field => [field, formatAliquotaInput(config?.[field])]));
 
@@ -30,6 +39,8 @@ export function Config({ data, showToast, currentUser, dispatchAttendanceCommand
   const { formGrid } = useBreakpoint();
   const { navigate } = useWorkflow();
   const [form, setForm] = useState(data.config);
+  const [salvo, setSalvo] = useState(data.config);
+  const [ocupado, setOcupado] = useState("");
   const [aliquotas, setAliquotas] = useState(() => aliquotasDoFormulario(data.config));
   // Só o que foi digitado é convertido e enviado; o valor salvo não é regravado à toa.
   const [aliquotasEditadas, setAliquotasEditadas] = useState(() => new Set());
@@ -46,6 +57,25 @@ export function Config({ data, showToast, currentUser, dispatchAttendanceCommand
   const aliquotaErrors = Object.fromEntries(ALIQUOTA_FIELDS.map(field => [field, Number.isFinite(aliquotaNumbers[field]) ? "" : "Use só números, com vírgula para decimais. Ex.: 0,65"]));
   const somaAliquotas = (...fields) => fields.reduce((total, field) => total + (Number.isFinite(aliquotaNumbers[field]) ? aliquotaNumbers[field] : 0), 0);
 
+  // Edição em aberto: avisa na tela, ao fechar o navegador e ao trocar de empresa.
+  const naoSalvo = aliquotasEditadas.size > 0 || JSON.stringify(form) !== JSON.stringify(salvo);
+  useEffect(() => {
+    if (!naoSalvo) return;
+    const liberar = registerWorkspaceEditor();
+    const avisar = event => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", avisar);
+    return () => { liberar(); window.removeEventListener("beforeunload", avisar); };
+  }, [naoSalvo]);
+  const avisoNaoSalvo = naoSalvo && <p role="status" className="arcd-body-muted">Há alterações não salvas. Salve antes de trocar de tela.</p>;
+  // Uma decisão ou gravação por vez; queda de rede vira aviso, não silêncio.
+  const executar = async (id, acao) => {
+    if (ocupado) return;
+    setOcupado(id);
+    try { await acao(); }
+    catch { showToast("O servidor não respondeu. Confira antes de tentar de novo.", "error"); }
+    finally { setOcupado(""); }
+  };
+
   const saveConfig = async (fields, successMessage, { resetAliquotas = false } = {}) => {
     const result=await dispatchCommand(atual=>({
       type:OPERATIONAL_COMMAND.COMPANY_CONFIG_SAVED,
@@ -58,25 +88,40 @@ export function Config({ data, showToast, currentUser, dispatchAttendanceCommand
       return;
     }
     if(result.data?.config){
-      setForm(result.data.config);
+      setForm(result.data.config);setSalvo(result.data.config);
       // Salvar outra seção não descarta alíquotas digitadas e ainda não salvas.
       if(resetAliquotas){setAliquotas(aliquotasDoFormulario(result.data.config));setAliquotasEditadas(new Set());}
     }else{
-      setForm(f=>({...f,...fields}));
+      setForm(f=>({...f,...fields}));setSalvo({...form,...fields});
       if(resetAliquotas)setAliquotasEditadas(new Set());
     }
     showToast(successMessage);
   };
-  const saveCompany = () => saveConfig({}, "Dados da empresa salvos.");
+  const erroHrEmail = erroEmail(form.hrEmail), erroApproverEmail = erroEmail(form.approverEmail);
+  const erroHrPhone = erroWhatsapp(form.hrPhone), erroCompras = erroWhatsapp(form.whatsappCompras);
+  const saveCompany = () => {
+    // Valor antigo fora do formato só avisa: quem não mexeu nele consegue salvar o resto.
+    const barra = (erro, campo) => erro && form[campo] !== salvo[campo];
+    if (barra(erroHrEmail,"hrEmail") || barra(erroApproverEmail,"approverEmail") || barra(erroHrPhone,"hrPhone") || barra(erroCompras,"whatsappCompras")) { document.querySelector('main [aria-invalid="true"], [aria-invalid="true"]')?.focus(); showToast("Confira os campos destacados antes de salvar.", "error"); return; }
+    executar("empresa", () => saveConfig({}, "Dados da empresa salvos."));
+  };
   const saveAliquotas = () => {
     if (ALIQUOTA_FIELDS.some(field => aliquotaErrors[field])) {
       showToast("Confira as alíquotas destacadas antes de salvar.", "error");
       return;
     }
     const changed = Object.fromEntries([...aliquotasEditadas].map(field => [field, aliquotaNumbers[field]]));
-    saveConfig(changed, "Alíquotas salvas.", { resetAliquotas: true });
+    executar("aliquotas", () => saveConfig(changed, "Alíquotas salvas.", { resetAliquotas: true }));
   };
 
+  const decidir = async (r, aprovar) => {
+    if (ocupado) return;
+    const alvo = `${r.employeeName || "Toda a obra"} · ${r.obraName} · ${fmtDateFull(r.date)}`;
+    if (!await confirmar(aprovar
+      ? { title: "Liberar o ponto por 30 minutos?", description: `${alvo}\n\nDurante 30 minutos o ponto finalizado poderá ser alterado.`, confirmLabel: "Liberar por 30 min" }
+      : { title: "Recusar o pedido de liberação?", description: `${alvo}\n\nO ponto continua finalizado e fechado para alteração.`, confirmLabel: "Recusar pedido", tone: "danger" })) return;
+    await executar(r.id + aprovar, () => (aprovar ? approveRequest : rejectRequest)(r.id));
+  };
   const approveRequest = async id => {
     const result=await dispatchAttendanceCommand({
       action:"attendance-unlock-approve",
@@ -111,12 +156,12 @@ export function Config({ data, showToast, currentUser, dispatchAttendanceCommand
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `arcd-obras-backup-${today()}.json`;
+    a.download = `marcell-backup-${today()}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    showToast("Backup exportado.");
+    showToast("Cópia dos dados baixada.");
   };
 
   const openUsers = () => navigate ? navigate("admin_central", {}, { action: "open-users" }) : onTab?.("admin_central");
@@ -125,7 +170,7 @@ export function Config({ data, showToast, currentUser, dispatchAttendanceCommand
   const canOpenIntegration = podeAcessarAba(currentUser, "ia_config");
 
   const steps = [
-    { id: "preferencias", label: "Preferências pessoais", description: "Tema e espaçamento da tela. Valem só para você, neste navegador." },
+    { id: "preferencias", label: "Preferências pessoais", description: "Tema e espaçamento da tela." },
     { id: "empresa", label: "Dados da empresa", description: "Nome, CNPJ e contatos usados em documentos, avisos e solicitações." },
     { id: "tributacao", label: "Tributação", description: "Alíquotas usadas no cálculo automático do DRE da empresa." },
     { id: "liberacoes", label: "Liberações do ponto", count: pending.length || null, description: "Pedidos para alterar um ponto já finalizado." },
@@ -143,15 +188,15 @@ export function Config({ data, showToast, currentUser, dispatchAttendanceCommand
       {secao === "empresa" && <FormSection title="Dados da empresa">
         <div style={{ display: "grid", gridTemplateColumns:formGrid(2), gap: "var(--arcd-space-3)", alignItems: "start" }}>
           <Inp label="Empresa" value={form.companyName} onChange={setField("companyName")} />
-          <Inp label="Produto" value={form.productName} onChange={setField("productName")} description="Nome do sistema mostrado nos documentos." />
+          <Inp label="Nome do sistema" value={form.productName} onChange={setField("productName")} description="Aparece nos documentos gerados." />
           <CampoCNPJ value={form.cnpj} onChange={setField("cnpj")} onEncontrado={d=>setForm(f=>({...f, companyName: f.companyName||d.razaoSocial||d.nome }))}/>
           <Inp label="Responsável RH" value={form.hrName} onChange={setField("hrName")} />
-          <Inp label="E-mail RH" type="email" value={form.hrEmail} onChange={setField("hrEmail")} />
-          <Inp label="WhatsApp RH" inputMode="tel" value={form.hrPhone} onChange={setField("hrPhone")} description="Só números, com DDI 55 e DDD. Ex.: 5581999990000" />
-          <Inp label="WhatsApp de Compras" inputMode="tel" value={form.whatsappCompras} onChange={setField("whatsappCompras")} description="Só números, com DDI e DDD." />
-          <Inp label="E-mail aprovador" type="email" value={form.approverEmail} onChange={setField("approverEmail")} description="Recebe um e-mail com o pedido de liberação do ponto quando o perfil de quem pede tem acesso a este endereço. Os pedidos sempre ficam em Liberações do ponto." />
+          <Inp label="E-mail RH" type="email" value={form.hrEmail} onChange={setField("hrEmail")} error={erroHrEmail} />
+          <Inp label="WhatsApp RH" inputMode="tel" value={form.hrPhone} onChange={setField("hrPhone")} error={erroHrPhone} description="Com DDI 55 e DDD. Ex.: 5581999990000" />
+          <Inp label="WhatsApp de Compras" inputMode="tel" value={form.whatsappCompras} onChange={setField("whatsappCompras")} error={erroCompras} description="Com DDI 55 e DDD." />
+          <Inp label="E-mail aprovador" type="email" value={form.approverEmail} onChange={setField("approverEmail")} error={erroApproverEmail} description="Recebe um e-mail com o pedido de liberação do ponto quando o perfil de quem pede tem acesso a este endereço. Os pedidos sempre ficam em Liberações do ponto." />
         </div>
-        <div style={{ marginTop: "var(--arcd-space-3)" }}><Btn v="primary" onClick={saveCompany}><Ic n="check" /> Salvar dados da empresa</Btn></div>
+        <div style={{ marginTop: "var(--arcd-space-3)" }}>{avisoNaoSalvo}<Btn v="primary" onClick={saveCompany} loading={ocupado === "empresa" && "Salvando…"}><Ic n="check" /> Salvar dados da empresa</Btn></div>
       </FormSection>}
 
       {secao === "tributacao" && <FormSection title="Tributação do DRE" description="ISS, PIS e COFINS incidem sobre o faturamento; IR e CSLL, sobre o lucro antes do IR (LAIR). Use vírgula para decimais, como em 0,65.">
@@ -169,7 +214,7 @@ export function Config({ data, showToast, currentUser, dispatchAttendanceCommand
             {somaAliquotas("aliquotaIR","aliquotaCSLL")>0&&<> · Provisão IR+CSLL: <strong>{pct1(somaAliquotas("aliquotaIR","aliquotaCSLL"))}</strong></>}
           </p>
         )}
-        <div style={{marginTop:"var(--arcd-space-3)"}}><Btn v="primary" onClick={saveAliquotas}><Ic n="check"/> Salvar alíquotas</Btn></div>
+        <div style={{marginTop:"var(--arcd-space-3)"}}>{avisoNaoSalvo}<Btn v="primary" onClick={saveAliquotas} loading={ocupado === "aliquotas" && "Salvando…"}><Ic n="check"/> Salvar alíquotas</Btn></div>
       </FormSection>}
 
       {secao === "liberacoes" && <>
@@ -181,8 +226,8 @@ export function Config({ data, showToast, currentUser, dispatchAttendanceCommand
               <p style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)" }}>{r.employeeName || "Toda a obra"}</p>
               <p style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)", marginTop: "var(--arcd-space-1)" }}>{r.reason}</p>
               <div style={{ display: "flex", gap: "var(--arcd-space-2)", marginTop: "var(--arcd-space-2)", flexWrap: "wrap" }}>
-                <Btn v="secondary" size="sm" onClick={() => approveRequest(r.id)}><Ic n="unlock" /> Liberar por 30 min</Btn>
-                <Btn v="quiet" size="sm" onClick={() => rejectRequest(r.id)}><Ic n="x" /> Recusar</Btn>
+                <Btn v="secondary" size="sm" loading={ocupado === r.id + true} onClick={() => decidir(r, true)}><Ic n="unlock" /> Liberar por 30 min</Btn>
+                <Btn v="quiet" size="sm" loading={ocupado === r.id + false} onClick={() => decidir(r, false)}><Ic n="x" /> Recusar</Btn>
               </div>
             </div>
           ))}
@@ -207,11 +252,11 @@ export function Config({ data, showToast, currentUser, dispatchAttendanceCommand
         </ul>
       </FormSection>}
 
-      {secao === "backup" && <FormSection title="Backup" description="Baixa um arquivo JSON com todos os dados da empresa. Guarde em local seguro: ele contém dados pessoais da equipe.">
-        <Btn v="secondary" onClick={exportBackup}><Ic n="download"/> Exportar backup</Btn>
+      {secao === "backup" && <FormSection title="Backup" description="Baixa um arquivo com todos os dados da empresa. Guarde em local seguro: ele contém dados pessoais da equipe.">
+        <Btn v="secondary" onClick={exportBackup}><Ic n="download"/> Baixar cópia dos dados</Btn>
       </FormSection>}
 
-      {(canOpenCentral || canOpenIntegration) && <FormSection title="Ajustes em outras telas" description="Estes assuntos têm tela própria em Administração.">
+      {secao === "preferencias" && (canOpenCentral || canOpenIntegration) && <FormSection title="Ajustes em outras telas" description="Estes assuntos têm tela própria em Administração.">
         <div style={{ display: "flex", gap: "var(--arcd-space-2)", flexWrap: "wrap" }}>
           {canOpenCentral && <Btn v="secondary" onClick={openUsers}><Ic n="users"/> Usuários e permissões</Btn>}
           {canOpenIntegration && <Btn v="secondary" onClick={openIntegration}><Ic n="key"/> Integração de IA</Btn>}

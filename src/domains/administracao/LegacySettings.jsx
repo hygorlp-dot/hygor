@@ -60,7 +60,7 @@ export const ACCESS_SECTORS=[
     ["equip_fin","Locação de equipamentos"],["medicoes","Medições a faturar"],["caixa","Caixa da obra"],["relat","Relatórios"],
   ]},
   {id:"rh",label:"Recursos Humanos",tabs:[
-    ["equipe","Equipes"],["equipe_obras","Equipe nas Obras"],["ponto","Ponto por obra"],["ponto_geral","Gestão geral do ponto"],["ponto_app","Ponto eletrônico (app)"],["terc","Terceirizados"],["folha","Folha de pagamento"],["resc","Rescisões"],["rh_indic","Indicadores"],["conc","Conciliação da folha"],
+    ["equipe","Equipes"],["equipe_obras","Equipe nas obras"],["ponto","Ponto por obra"],["ponto_geral","Gestão geral do ponto"],["ponto_app","Ponto eletrônico (app)"],["terc","Terceirizados"],["folha","Folha de pagamento"],["resc","Rescisões"],["rh_indic","Indicadores"],["conc","Conciliação da folha"],
   ]},
   {id:"comercial",label:"Comercial",tabs:[
     ["com_workspace","Comercial da empresa"],["com_real_estate","Venda de imóveis"],["com_pipeline","Pipeline"],["com_relationships","Relacionamentos"],["com_deals","Propostas e contratos"],["com_management","Gestão comercial"],
@@ -637,7 +637,7 @@ export function GestaoAprovacoes({ data, update, showToast, currentUser }) {
 
 // Os módulos compartilham os mesmos destinos e permissões da aplicação.
 export const TAB_META_BASE = {
-  equipe_obras: { label: "Equipe nas Obras", icon: "users" },
+  equipe_obras: { label: "Equipe nas obras", icon: "users" },
   admin_central:{ label:"Central do administrador", icon:"shield" },
   aprov_pend:{ label:"Minhas aprovações", icon:"check" },
   home:   { label: "Dashboard",  icon: "home"   },

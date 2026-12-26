@@ -82,3 +82,14 @@ it('vazio de uma obra indica como ampliar para Todas as obras e zeros ficam marc
  expect(chips.find(b=>b.textContent.startsWith('Depois')).hasAttribute('data-empty')).toBe(false);
  expect(chips.find(b=>b.textContent.startsWith('Hoje')).getAttribute('data-empty')).toBe('true');
 });
+
+it('busca sem resultado oferece limpar e a quinzena da folha aparece por extenso',()=>{
+ const item={id:'folha',description:'Folha provisória · 2026-10-Q2',amountCents:100,obra:'Obra A',dueDate:'2026-01-20',direction:'A pagar'};
+ render(<FinanceToday unified today="2026-01-20" work="Obra A" queues={[{id:'payToday',label:'Pagar hoje',items:[item],amountCents:100}]}/>);
+ expect(container.textContent).toContain('Folha provisória · 2ª quinzena de 10/2026');
+ const search=container.querySelector('input[type=search]')||container.querySelector('input');
+ act(()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(search,'inexistente');search.dispatchEvent(new Event('input',{bubbles:true}));});
+ expect(container.textContent).not.toContain('2ª quinzena');
+ act(()=>[...container.querySelectorAll('button')].find(b=>b.textContent==='Limpar busca').click());
+ expect(container.textContent).toContain('2ª quinzena de 10/2026');
+});

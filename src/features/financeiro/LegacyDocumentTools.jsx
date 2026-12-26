@@ -1,4 +1,5 @@
 import { contar } from "../../design-system/copy.js";
+import { confirmar } from "../../design-system/confirmacao.js";
 import {FilePicker} from '../../design-system/patterns/FilePicker.jsx';
 // Declarações extraídas literalmente da entrada legada; não importar LegacyApp aqui.
 import { C, C_ARCD_SETOR } from "../../legacy/palette.js";
@@ -107,7 +108,8 @@ export function ModoIADocumento({modulo,data,update,showToast,currentUser,onClos
   const aceitar=async()=>{
     const destino=destinos.find(d=>d.id===form.destinoId);
     if(!arquivo||!dataUrl||!String(form.legendaDocumento||"").trim()||(!destino&&(!form.obraId||Number(form.valorBruto)<=0))){showToast("Confirme destino, obra, legenda e valor antes de aceitar.","error");return;}
-    if(!window.confirm(destino?`Vincular o documento a “${destino.label}”?`:`Criar o lançamento sugerido de ${fmt(Number(form.valorBruto))}?`))return;
+    if(!await confirmar(destino?{title:"Vincular o documento a este registro?",description:`${destino.label}. O arquivo ${arquivo.name} é salvo no OneDrive da obra.`,confirmLabel:"Vincular documento"}
+      :{title:`Criar o lançamento de ${fmt(Number(form.valorBruto))}?`,description:`${form.fornecedorNome||"Fornecedor não informado"} · ${obras.find(o=>o.id===form.obraId)?.name||""}. O arquivo ${arquivo.name} é salvo no OneDrive da obra.`,confirmLabel:"Criar lançamento"}))return;
     setSalvando(true);
     try{
       const obraUploadId=destino?.obraId||form.obraId;const obra=obras.find(o=>o.id===obraUploadId)||(data.obras||[]).find(o=>o.id===obraUploadId);
@@ -115,11 +117,10 @@ export function ModoIADocumento({modulo,data,update,showToast,currentUser,onClos
       const resp=await enviarArquivoOneDrive({dataUrl,obraName:obra?.name||"Administrativo",driveId:obra?.oneDriveDriveId,folderId:obra?.oneDriveFolderId,folders:obra?.oneDriveFolders,category:modulo==="compras"?"compras":"financeiro",subfolder:destino?.pasta||pastaNova,date:form.emissao||today(),fileName:arquivo.name});
       if(!resp.ok&&!resp.url)throw new Error(resp.error||"Falha ao salvar no OneDrive.");
       const agora=new Date().toISOString();const doc={id:resp.item?.id||uid(),nome:resp.item?.name||arquivo.name,legenda:String(form.legendaDocumento).trim(),url:resp.item?.webUrl||resp.url,path:resp.path||"",tipo:arquivo.type,tamanho:arquivo.size||0,enviadoEm:agora,enviadoPorId:currentUser?.id||"",enviadoPor:currentUser?.nome||""};
-      const obrasAtualizadas=(data.obras||[]).map(o=>o.id===obraUploadId?{...o,oneDriveDriveId:resp.workspace?.driveId||o.oneDriveDriveId,oneDriveFolderId:resp.workspace?.folderId||o.oneDriveFolderId,oneDriveFolders:resp.workspace?.folders||o.oneDriveFolders,oneDriveUrl:resp.workspace?.webUrl||o.oneDriveUrl}:o);
+      const comObra=base=>(base.obras||[]).map(o=>o.id===obraUploadId?{...o,oneDriveDriveId:resp.workspace?.driveId||o.oneDriveDriveId,oneDriveFolderId:resp.workspace?.folderId||o.oneDriveFolderId,oneDriveFolders:resp.workspace?.folders||o.oneDriveFolders,oneDriveUrl:resp.workspace?.webUrl||o.oneDriveUrl}:o);
       const analiseIA={...sugestao,confianca:Number(sugestao?.confianca||0),revisadoPorId:currentUser?.id||"",revisadoPor:currentUser?.nome||"",revisadoEm:agora};
       if(destino){
         if(modulo==="financeiro"){
-          let commandData=data;
           if(destino.entidade==="nota"){
             if(!dispatchCommand)throw new Error("Comando fiscal indisponível.");
             const result=await dispatchCommand(atual=>{
@@ -135,21 +136,18 @@ export function ModoIADocumento({modulo,data,update,showToast,currentUser,onClos
               };
             });
             if(!result?.ok)throw new Error(result?.reason||"O servidor não confirmou o vínculo à nota.");
-            commandData=result.data;
           }
-          const registros=commandData.documentosMovimentacoes||[];
-          const registro=registros.find(r=>r.movimentoId===destino.id);
-          const documentosMovimentacoes=registro
-            ?registros.map(r=>r.movimentoId===destino.id
-              ?{...r,documentos:[...(r.documentos||[]),doc]}:r)
-            :[...registros,{id:uid(),movimentoId:destino.id,
-              obraId:destino.obraId||"",tipo:destino.label.split(" · ")[0],
-              documentos:[doc]}];
-          update({...commandData,obras:(commandData.obras||[]).map(o=>
-            o.id===obraUploadId?obrasAtualizadas.find(item=>item.id===o.id)||o:o),
-            documentosMovimentacoes});
+          update(atual=>{
+            const registros=atual.documentosMovimentacoes||[];
+            return {...atual,obras:comObra(atual),documentosMovimentacoes:registros.some(r=>r.movimentoId===destino.id)
+              ?registros.map(r=>r.movimentoId===destino.id
+                ?{...r,documentos:[...(r.documentos||[]),doc]}:r)
+              :[...registros,{id:uid(),movimentoId:destino.id,
+                obraId:destino.obraId||"",tipo:destino.label.split(" · ")[0],
+                documentos:[doc]}]};
+          });
         }else if(destino.entidade==="cotacao"){
-          update({...data,obras:obrasAtualizadas,cotacoes:(data.cotacoes||[]).map(c=>c.id===destino.entidadeId?{...c,propostas:(c.propostas||[]).map(p=>p.id===destino.propostaId?{...p,documentos:[...(p.documentos||[]),doc]}:p)}:c)});
+          update(atual=>({...atual,obras:comObra(atual),cotacoes:(atual.cotacoes||[]).map(c=>c.id===destino.entidadeId?{...c,propostas:(c.propostas||[]).map(p=>p.id===destino.propostaId?{...p,documentos:[...(p.documentos||[]),doc]}:p)}:c)}));
         }else{
           if(!dispatchCommand)throw new Error("Comando de compras indisponível.");
           const result=await dispatchCommand(atual=>{
@@ -163,8 +161,7 @@ export function ModoIADocumento({modulo,data,update,showToast,currentUser,onClos
             };
           });
           if(!result?.ok)throw new Error(result?.reason||"O servidor não confirmou o vínculo ao pedido.");
-          update({...result.data,obras:(result.data.obras||[]).map(o=>
-            o.id===obraUploadId?obrasAtualizadas.find(item=>item.id===o.id)||o:o)});
+          update(atual=>({...atual,obras:comObra(atual)}));
         }
         showToast("Documento analisado, salvo no diretório correto e vinculado ao item selecionado.");concluirDocumentoAtivo();return;
       }
@@ -179,12 +176,9 @@ export function ModoIADocumento({modulo,data,update,showToast,currentUser,onClos
           payload:{invoice:nota},
         }));
         if(!result?.ok)throw new Error(result?.reason||"O servidor não confirmou a nota.");
-        const documentosMovimentacoes=[...(result.data.documentosMovimentacoes||[]),{
+        update(atual=>({...atual,obras:comObra(atual),documentosMovimentacoes:[...(atual.documentosMovimentacoes||[]),{
           id:uid(),movimentoId:`nf-${notaId}`,obraId:form.obraId,
-          tipo:"Nota fiscal",documentos:[doc]}];
-        update({...result.data,obras:(result.data.obras||[]).map(o=>
-          o.id===obraUploadId?obrasAtualizadas.find(item=>item.id===o.id)||o:o),
-          documentosMovimentacoes});
+          tipo:"Nota fiscal",documentos:[doc]}]}));
       }else{
         if(!dispatchCommand)throw new Error("Comando de compras indisponível.");
         const norm=v=>String(v||"").replace(/\D/g,"");
@@ -205,8 +199,7 @@ export function ModoIADocumento({modulo,data,update,showToast,currentUser,onClos
           payload:{order:pedido,newSupplier:novoFornecedor,newMaterials:[material]},
         }));
         if(!result?.ok)throw new Error(result?.reason||"O servidor não confirmou o novo pedido.");
-        update({...result.data,obras:(result.data.obras||[]).map(o=>
-          o.id===obraUploadId?obrasAtualizadas.find(item=>item.id===o.id)||o:o)});
+        update(atual=>({...atual,obras:comObra(atual)}));
       }
       showToast(modulo==="financeiro"?"Documento salvo, vinculado à nova nota e enviado para conferência fiscal.":"Documento salvo e vinculado ao novo pedido em rascunho.");concluirDocumentoAtivo();
     }catch(err){showToast(err.message||"Não foi possível concluir o lançamento.","error");}finally{setSalvando(false);}

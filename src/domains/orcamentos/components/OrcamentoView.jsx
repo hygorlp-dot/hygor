@@ -3,6 +3,8 @@ import {budgetWorkDefaults} from '../work-defaults.js';
 import {openReportPreview} from '../../../reports/report-preview.js';
 import {activeCompany} from '../../../lib/company-scope.js';
 import {contar} from '../../../design-system/copy.js';
+import {confirmar} from '../../../design-system/confirmacao.js';
+import {EmptyState} from '../../../design-system/patterns/FeedbackState.jsx';
 import {FormSection} from '../../../design-system/patterns/FormSection.jsx';
 import {Alert,AlertDescription} from '../../../components/ui/alert.jsx';
 import {budgetHierarchyError} from '../hierarchy.js';
@@ -17,7 +19,7 @@ import {Select,SelectControl} from '../../../design-system/primitives/Select.jsx
 import {ChoiceControl} from '../../../design-system/primitives/ChoiceControl.jsx';
 import {RecordAction} from '../../../design-system/primitives/RecordAction.jsx';
 import {TextareaControl} from '../../../design-system/primitives/Textarea.jsx';
-import {useWorkspaceState,useWorkspaceScroll} from "../../../features/workflow/workspace-session.jsx";
+import {useWorkspaceState,useWorkspaceScroll} from "../../../navigation/workspace-session.jsx";
 import {useRememberWorkflowScope,useWorkflow} from "../../../features/workflow/WorkflowNavigation.jsx";
 import {podeAcessarAba} from "../../administracao/abas-acesso.js";
 import {setWorkContextObra,useWorkContextObra,useWorkContextScreen} from "../../../features/workflow/work-context.js";
@@ -71,7 +73,7 @@ import { C } from "../../../legacy/palette.js";
 import { XLSX, carregarXLSX } from "../../../legacy/files.js";
 import { budgetOwnCompositionPrintHtml, budgetOwnCompositionRows, budgetOwnCompositionWorkbook, loadBudgetOwnCompositionRows } from "../budget-own-compositions-export.js";
 import { jsonDaRespostaIA } from "../../../features/financeiro/LegacyDocumentTools.jsx";
-import { obraContextoSalvo, maiusculoOrcamento, proximoCodigoArcd, escapeHtml, fmt, today, uid } from "../../../legacy/format.js";
+import { obraContextoSalvo, maiusculoOrcamento, proximoCodigoArcd, escapeHtml, fmt, fmtMesAno, today, uid } from "../../../legacy/format.js";
 import { ETAPAS_PADRAO, MAX_NIVEL, CLASSE_ABC, calcControleCustosOrcamento } from "../legacy-reference.js";
 import {
   calculateBudget as calcularOrcamentoCanonico,
@@ -486,6 +488,8 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
   const [compForm,setCompForm]=useState(compFormVazio());
   const [clonandoComposicao,setClonandoComposicao]=useState("");
   const [compBusca,setCompBusca]=useState("");
+  const [novoInsumo,setNovoInsumo]=useState(null); // {descricao,unidade,preco,erro,salvando}
+  const [copiando,setCopiando]=useState(false);
   const [buscaComposicoesSalvas,setBuscaComposicoesSalvas]=useState("");
   const buscaCompRef=useRef(null);   // foco no campo ao clicar em "importar da base"
   const [compBuscaDebounced,setCompBuscaDebounced]=useState("");
@@ -522,7 +526,6 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
   const [buscaDebounced, setBuscaDebounced] = useState("");
   const [etapaAlvo, setEtapaAlvo] = useState("");
   const [novoModal, setNovoModal] = useState(false);
-  const [ajudaModal, setAjudaModal] = useState(false);
   // Confirmação de exclusão (orçamento/etapa) via ConfirmDialog do design
   // system, em vez de window.confirm nativo - consistente com o resto da
   // interface e permite descrever o impacto real da exclusão.
@@ -718,7 +721,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
     if(!orc)return[];
     const atuais=[
       ...(auditoriaResultado?.achados||[]).map(a=>({...a,id:`sys-${a.id}`,origem:"sistema"})),
-      ...(confResultado?.alertas||[]).map(a=>({id:`dim-${a.chave}`,titulo:`Quantitativo de ${a.nome}`,detalhe:`Lançado ${a.qtd.toFixed(1)} m²; referência aproximada ${a.esperado.toFixed(1)} m²; desvio ${a.difPct.toFixed(0)}%. ${a.obs||""}`,nivel:a.status==="alto"?"critico":"atencao",acaoSugerida:"Conferir a memória de cálculo e o projeto antes de alterar a quantidade.",origem:"dimensional"})),
+      ...(confResultado?.alertas||[]).map(a=>({id:`dim-${a.chave}`,titulo:`Quantitativo de ${a.nome}`,detalhe:`Lançado ${fmtNum(a.qtd,1)} m²; referência aproximada ${fmtNum(a.esperado,1)} m²; desvio ${fmtPct(a.difPct,0)}. ${a.obs||""}`,nivel:a.status==="alto"?"critico":"atencao",acaoSugerida:"Conferir a memória de cálculo e o projeto antes de alterar a quantidade.",origem:"dimensional"})),
       ...(confIA?.achados||[]).map(a=>({...a,id:a.id.startsWith("ai-")?a.id:`ai-${a.id}`,origem:"ia"})),
     ];
     const salvos=new Map((orc.auditoriaChecklist||[]).map(item=>[item.id,item]));
@@ -993,7 +996,16 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
   // destino, com ids novos. Se a obra de origem já tiver um cronograma
   // (plano) montado, copia junto - remapeado para as novas etapas e com as
   // datas deslocadas para começar hoje.
-  const confirmarCopiaDeObra = () => {
+  const copiaRef = useRef({});
+  // Grava e só devolve true com a confirmação; a falha é avisada aqui.
+  const gravar = async mudar => {
+    let salvo;
+    try { salvo = await update(mudar); } catch (error) { salvo = {reason:error?.message}; }
+    if (!salvo?.ok) showToast(salvo?.reason||"Ainda sem confirmação do servidor. A edição está guardada e será enviada; confira antes de repetir.","error");
+    return Boolean(salvo?.ok);
+  };
+  const confirmarCopiaDeObra = async () => {
+    if(copiando)return;
     const obraDestinoId = obraIdFixo || form.obraId;
     if (!copiarModal?.orcOrigemId) { showToast("Selecione o orçamento de origem.","error"); return; }
     if (!obraDestinoId) { showToast("Selecione a obra de destino.","error"); return; }
@@ -1003,12 +1015,16 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
     const planoOrigem = planosParaCopia.find(p => p.obraId === copiarModal.obraOrigemId);
     const planoDestinoExistente = planosParaCopia.find(p => p.obraId === obraDestinoId);
     if (planoDestinoExistente?.tarefas?.length && planoOrigem?.tarefas?.length
-        && !window.confirm("A obra de destino já tem um cronograma com tarefas. Substituir pelo cronograma copiado?")) {
+        && !await confirmar({title:`Substituir o cronograma de ${(data.obras||[]).find(o=>o.id===obraDestinoId)?.name||"destino"}?`,
+          description:`${contar(planoDestinoExistente.tarefas.length,"tarefa sai","tarefas saem")} do cronograma atual, com as datas e o progresso, e as da obra de origem entram no lugar.`,confirmLabel:"Substituir cronograma",tone:"danger"})) {
       return;
     }
 
     const agora = new Date().toISOString();
-    const id = uid();
+    // Repetir a mesma cópia depois de uma resposta perdida usa o mesmo id.
+    const chave = JSON.stringify([copiarModal.orcOrigemId,obraDestinoId,!!copiarModal.repetirQuantidades,form.nome]);
+    const id = copiaRef.current.chave===chave ? copiaRef.current.id : uid();
+    copiaRef.current = {chave,id};
     // A cópia tolera item sem etapa; ciclo e id duplicado continuam barrados aqui.
     let copia;
     try { copia = clonarEstruturaOrcamento(orcOrigem, uid, { zerarQuantidades: !copiarModal.repetirQuantidades }); }
@@ -1027,11 +1043,10 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
       etapas, itens,
     };
 
-    let planos = data.planos||[];
-    let copiouCronograma = false;
+    let planoNovo = null;
     if (planoOrigem?.tarefas?.length) {
       const { tarefas, marcos } = clonarCronogramaPlano(planoOrigem, etapaIdMap, { hoje: today(), gerarId: uid });
-      const planoNovo = {
+      planoNovo = {
         id: uid(), obraId: obraDestinoId, budgetId: id, budgetVersionId: id,
         inicio: today(), tarefas, marcos,
         diasSemana: planoOrigem.diasSemana||[1,2,3,4,5,6],
@@ -1039,17 +1054,24 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
         usarFeriadosCadastrados: planoOrigem.usarFeriadosCadastrados||false,
         feriados: planoOrigem.feriados||[],
       };
-      planos = planoDestinoExistente ? planos.map(p => p.obraId===obraDestinoId ? planoNovo : p) : [...planos, planoNovo];
-      copiouCronograma = true;
     }
 
-    update({ ...data, orcamentos:[...todosOrcamentos, novo], planos });
+    setCopiando(true);
+    const salvo = await gravar(atual => {
+      if ((atual.orcamentos||[]).some(o=>o.id===id)) return atual;
+      const planos = atual.planos||[];
+      return { ...atual, orcamentos:[...(atual.orcamentos||[]), novo], planos: !planoNovo ? planos
+        : planos.some(p=>p.obraId===obraDestinoId) ? planos.map(p => p.obraId===obraDestinoId ? planoNovo : p) : [...planos, planoNovo] };
+    });
+    setCopiando(false);
+    if (!salvo) return;
+    copiaRef.current = {};
     setCopiarModal(null);
     setForm(emptyOrc);
     setSelOrc(novo.id);
     setView("editor");
     const avisoSemEtapa = itensSemEtapa ? ` ${contar(itensSemEtapa,"item estava sem etapa na origem e foi reunido","itens estavam sem etapa na origem e foram reunidos")} em "${ETAPA_SEM_ETAPA}": mova para a etapa correta.` : "";
-    showToast((copiouCronograma
+    showToast((planoNovo
       ? `Orçamento e cronograma copiados de "${obrasParaCopia.find(o=>o.id===copiarModal.obraOrigemId)?.name||"outra obra"}".`
       : `Orçamento copiado de "${obrasParaCopia.find(o=>o.id===copiarModal.obraOrigemId)?.name||"outra obra"}". A obra de origem não tinha cronograma para copiar.`)+avisoSemEtapa, itensSemEtapa?"warn":undefined);
   };
@@ -1232,7 +1254,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
     try {
       const salvo = await salvarOrc({itens:resultado.budget.itens,memoriaCalculo:resultado.budget.memoriaCalculo});
       if (!salvo?.ok) { showToast(salvo?.reason||"Não foi possível confirmar o salvamento das quantidades.","error"); return false; }
-      showToast(`${resultado.count} item(ns) atualizado(s) com os quantitativos da memória.`);
+      showToast(`${contar(resultado.count,"item atualizado","itens atualizados")} com os quantitativos da memória.`);
       return true;
     } catch (error) { showToast(error?.message||"Falha ao aplicar quantitativos.","error"); return false; }
   };
@@ -1651,7 +1673,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
       if (mc[destination]?.laje?.volumeM3) existentes.push("laje");
       const trazNesteImport = pdfPreviewCompleto.pilares[pav]?.length || pdfPreviewCompleto.pilaresAcoPorBitola[pav]
         || pdfPreviewCompleto.vigasAcoPorBitola[pav] || pdfPreviewCompleto.lajesAcoPorBitola[pav] || pdfPreviewCompleto.resumos?.[pav];
-      if (existentes.length && trazNesteImport) partes.push(`${destinationLabel} já tem ${existentes.join("/")} preenchido(s)`);
+      if (existentes.length && trazNesteImport) partes.push(`${destinationLabel} já tem dados de ${existentes.join(", ")}`);
     }
     if (!partes.length) return "Nenhum dado anterior será perdido - esses pavimentos ainda estão vazios na memória de cálculo.";
     return `${partes.join("; ")} - tudo isso será substituído pelo que este PDF trouxer. Você pode desfazer a última alteração após salvar.`;
@@ -1998,12 +2020,21 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
   // Bug real (29/09/2026): o botão do editor passava esta função direto ao
   // onClick, e o evento do clique chegava como budgetId (o valor padrão só vale para
   // undefined) - a aprovação sempre dizia "Orçamento não encontrado".
-  const aprovarEAdotarBaseline = (budgetId) => {
+  const aprovarEAdotarBaseline = async (budgetId) => {
     if (!ehAdmin) { showToast("Somente o administrador pode aprovar e trocar a baseline.","error"); return; }
-    const resultado=adoptBudgetBaseline(data,typeof budgetId==="string"&&budgetId?budgetId:selOrc,{id:uid(),now:new Date().toISOString(),actorId:currentUser?.id||"",actorName:currentUser?.nome||currentUser?.email||"",purpose:"controle"});
-    if (!resultado.ok) { showToast(resultado.reason||"Não foi possível aprovar o orçamento.","error"); return; }
-    update(resultado.data);
-    showToast("Versão aprovada e adotada como baseline da obra. Ela agora é imutável.");
+    const alvoId=typeof budgetId==="string"&&budgetId?budgetId:selOrc;
+    const adotar=atual=>adoptBudgetBaseline(atual,alvoId,{id:uid(),now:new Date().toISOString(),actorId:currentUser?.id||"",actorName:currentUser?.nome||currentUser?.email||"",purpose:"controle"});
+    const previa=adotar(data);
+    if (!previa.ok) { showToast(previa.reason||"Não foi possível aprovar o orçamento.","error"); return; }
+    const alvo=todosOrcamentos.find(o=>o.id===alvoId),aprovada=budgetIsImmutable(alvo),total=calcOrcamento(alvo).total;
+    if (!await confirmar({title:`${aprovada?"Adotar":"Aprovar"} “${alvo?.nome||"este orçamento"}” como baseline?`,confirmLabel:aprovada?"Adotar baseline":"Aprovar baseline",tone:"primary",
+      description:`${(data.obras||[]).find(o=>o.id===alvo?.obraId)?.name||"Obra"}, ${fmt(total)}. Planejamento, medições e comparativos passam a usar esta versão${aprovada?"":", que não poderá mais ser editada. Para mudar valores depois, crie uma revisão"}.`})) return;
+    if (await gravar(atual=>{
+      if (calcOrcamento((atual.orcamentos||[]).find(o=>o.id===alvoId)||{}).total!==total) throw new Error("O valor do orçamento mudou enquanto você confirmava. Confira e aprove de novo.");
+      const resultado=adotar(atual);
+      if (!resultado.ok) throw new Error(resultado.reason);
+      return resultado.data;
+    })) showToast("Versão aprovada e adotada como baseline da obra. Ela agora é imutável.");
   };
 
   const recalcularFonteOrc = (ids, bases=basesRemotas) => {
@@ -2258,20 +2289,27 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
   };
 
   const criarInsumoDaBusca = async () => {
-    const descricao=maiusculoOrcamento(compBusca).trim();
-    if(!descricao){showToast("Digite a descrição do novo insumo.","error");return;}
-    const existente=(data.materiais||[]).find(item=>maiusculoOrcamento(item.descricao).trim()===descricao);
-    if(existente){showToast(`O insumo ${existente.codigo} já está cadastrado.`,"warn");return;}
-    if(!window.confirm(`Deseja realmente criar o insumo “${descricao}” no cadastro da empresa?`))return;
-    const unidade=maiusculoOrcamento(window.prompt("Informe a unidade do insumo:","UN")||"").trim();
-    if(!unidade){showToast("Criação cancelada: informe uma unidade.","error");return;}
-    const precoTexto=window.prompt("Informe o preço unitário inicial (pode ser alterado depois):","0");
-    if(precoTexto===null)return;
-    const preco=Number(String(precoTexto).replace(/\./g,"").replace(",","."));
-    if(!Number.isFinite(preco)||preco<0){showToast("Informe um preço unitário válido.","error");return;}
-    const material={id:uid(),codigo:proximoCodigoArcd(data),descricao,unidade:unidade.toLowerCase(),categoria:"outros",estoqueMin:0,precoMedio:preco,ativo:true};
-    const result=await update({...data,materiais:[...(data.materiais||[]),material]});
-    if(!result?.ok){showToast(result?.reason||"O insumo não foi confirmado pelo servidor.","error");return;}
+    if(novoInsumo.salvando)return;
+    const descricao=maiusculoOrcamento(novoInsumo.descricao).trim(),unidade=maiusculoOrcamento(novoInsumo.unidade).trim();
+    const texto=String(novoInsumo.preco).replace(/R\$|\s/g,"");
+    const preco=!texto?NaN:Number(texto.includes(",")||/^[1-9]\d{0,2}(\.\d{3})+$/.test(texto)?texto.replace(/\./g,"").replace(",","."):texto);
+    const igual=lista=>(lista||[]).find(item=>maiusculoOrcamento(item.descricao).trim()===descricao);
+    const existente=igual(data.materiais);
+    const erro=!descricao?{descricao:"Informe a descrição."}:existente?{descricao:`O insumo ${existente.codigo} já tem esta descrição.`}
+      :!unidade?{unidade:"Informe a unidade."}:!Number.isFinite(preco)||preco<0?{preco:"Informe um preço válido, ou 0 para definir depois."}:null;
+    if(erro){setNovoInsumo(form=>({...form,erro}));return;}
+    setNovoInsumo(form=>({...form,erro:null,salvando:true}));
+    let material,result;
+    try{
+      result=await update(atual=>{
+        const repetido=igual(atual.materiais);
+        if(repetido)throw new Error(`O insumo ${repetido.codigo} já tem esta descrição.`);
+        material={id:uid(),codigo:proximoCodigoArcd(atual),descricao,unidade:unidade.toLowerCase(),categoria:"outros",estoqueMin:0,precoMedio:preco,ativo:true};
+        return {...atual,materiais:[...(atual.materiais||[]),material]};
+      });
+    }catch(error){result={ok:false,reason:error?.message};}
+    if(!result?.ok){setNovoInsumo(form=>form&&({...form,salvando:false,erro:{geral:result?.reason||"O insumo não foi confirmado pelo servidor."}}));return;}
+    setNovoInsumo(null);
     adicionarItemComposicao({fonte:"PRÓPRIA",tipoItem:"INSUMO",codigo:material.codigo,descricao,unidade,precoUnit:preco});
     showToast(`Insumo ${material.codigo} criado e incluído na composição.`);
   };
@@ -2389,12 +2427,12 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
           descricao:item.descricao||"",unidade:item.unidade||"UN",coeficiente:Number(item.coeficiente||0),
           precoUnit:Number(item.precoUnit||precoDoItem(item,orc)||0),dataBase:item.dataBase||referencia.dataBase||"",uf:item.uf||referencia.uf||""}))}));
       setOrcAba("proprias");setCompTipoBusca("COMPOSICAO");
-      setCompBusca("");setCompResultados([]);showToast(`Composição ${fonte} ${codigoOrigem} copiada com ${diretos.length} item(ns). Ajuste os coeficientes e salve.`);
+      setCompBusca("");setCompResultados([]);showToast(`Composição ${fonte} ${codigoOrigem} copiada com ${contar(diretos.length,"item","itens")}. Ajuste os coeficientes e salve.`);
     }catch(error){showToast(error?.message||"Não foi possível copiar a composição.","error");}
     finally{setClonandoComposicao("");}
   };
 
-  const salvarComposicaoPropria = () => {
+  const salvarComposicaoPropria = async () => {
     const codigo=normalizarCodigoRef(compForm.codigo);const descricao=String(compForm.descricao||"").trim();
     if(!codigo||!descricao||!String(compForm.unidade||"").trim()){showToast("Informe código, descrição e unidade.","error");return;}
     if(!(compForm.itens||[]).length||compForm.itens.some(item=>!(Number(item.coeficiente)>0))){showToast("Adicione insumos com coeficientes válidos.","error");return;}
@@ -2405,16 +2443,17 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
       (normalizarCodigoRef(item.codigo)===codigo||normalizarCodigoRef(item.codigo)===normalizarCodigoRef(antiga?.codigo))));
     favoritos.push({fonte:"PRÓPRIA",codigo,descricao,unidade:comp.unidade,precoUnit:custoCompForm,
       composicao:JSON.stringify(comp.itens),externa:true});
-    update({...data,composicoesEmpresa:comps,baseFavoritos:favoritos});
+    if(!await gravar({...data,composicoesEmpresa:comps,baseFavoritos:favoritos}))return;
     novaComposicao();showToast("Composição salva na biblioteca. Use Aplicar composição própria no item que deseja atualizar.");
   };
 
-  const excluirComposicaoPropria = comp => {
-    if(!window.confirm(`Excluir a composição ${comp.codigo}?`))return;
-    const comps=(data.composicoesEmpresa||[]).filter(item=>item.id!==comp.id);
-    const favoritos=(data.baseFavoritos||[]).filter(item=>!(String(item.fonte||"").toUpperCase()==="PRÓPRIA"&&normalizarCodigoRef(item.codigo)===normalizarCodigoRef(comp.codigo)));
-    update({...data,composicoesEmpresa:comps,baseFavoritos:favoritos,orcamentos:todosOrcamentos.map(item=>item.id===selOrc?{...item,composicoesProprias:(item.composicoesProprias||[]).filter(def=>def.id!==comp.id)}:item)});
-    if(compForm.id===comp.id)novaComposicao();
+  const excluirComposicaoPropria = async comp => {
+    if(!await confirmar({title:`Excluir a composição ${comp.codigo}?`,description:`${comp.descricao||"Sem descrição"}. Sai da biblioteca da empresa e da lista deste orçamento.`,confirmLabel:"Excluir composição",tone:"danger"}))return;
+    const salvo=await gravar(atual=>({...atual,
+      composicoesEmpresa:(atual.composicoesEmpresa||[]).filter(item=>item.id!==comp.id),
+      baseFavoritos:(atual.baseFavoritos||[]).filter(item=>!(String(item.fonte||"").toUpperCase()==="PRÓPRIA"&&normalizarCodigoRef(item.codigo)===normalizarCodigoRef(comp.codigo))),
+      orcamentos:(atual.orcamentos||[]).map(item=>item.id===selOrc?{...item,composicoesProprias:(item.composicoesProprias||[]).filter(def=>def.id!==comp.id)}:item)}));
+    if(salvo&&compForm.id===comp.id)novaComposicao();
   };
 
   const exportarABCInsumos = async () => {
@@ -2454,19 +2493,20 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
     if (budgetIsImmutable(alvo)||(data.budgetBaselines||[]).some(b=>b.budgetId===id&&b.ativo!==false)) { showToast("Versão aprovada ou baseline não pode ser excluída. Crie uma revisão ou adote outra baseline.","error"); return; }
     setConfirmDelOrc({ id, nome: alvo?.nome || "" });
   };
-  const executarDelOrc = (id) => {
+  const executarDelOrc = async (id) => {
     const alvo = todosOrcamentos.find(o=>o.id===id);
-    update({ ...data, orcamentos: todosOrcamentos.filter(o=>o.id!==id) });
+    if (!await gravar(atual => ({ ...atual, orcamentos: (atual.orcamentos||[]).filter(o=>o.id!==id) }))) return;
     if (selOrc===id) { setSelOrc(null); setView("lista"); }
     setUndoOrc({ orc: alvo });
     window.clearTimeout(undoOrcTimeoutRef.current);
     undoOrcTimeoutRef.current = window.setTimeout(()=>setUndoOrc(null), 8000);
     showToast("Orçamento removido.");
   };
-  const desfazerDelOrc = () => {
+  const desfazerDelOrc = async () => {
     if (!undoOrc) return;
     window.clearTimeout(undoOrcTimeoutRef.current);
-    update({ ...data, orcamentos: [...(data.orcamentos||[]), undoOrc.orc] });
+    const {orc:removido} = undoOrc;
+    if (!await gravar(atual => (atual.orcamentos||[]).some(o=>o.id===removido.id) ? atual : ({ ...atual, orcamentos: [...(atual.orcamentos||[]), removido] }))) return;
     setUndoOrc(null);
     showToast("Orçamento restaurado.");
   };
@@ -2675,7 +2715,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
       bdiParams: params,
     });
     setBdiModal(false);
-    showToast(`BDI de ${Number(valor).toFixed(2)}% aplicado ao orçamento.`);
+    showToast(`BDI de ${fmtPct(valor,2)} aplicado ao orçamento.`);
   };
 
   //  Título: linha de texto puro dentro da planilha
@@ -2803,8 +2843,8 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
     let aviso = `Excluir a etapa "${etapa.nome}"?`;
     if (nSub || nItens) {
       aviso += " Isto também remove:";
-      if (nSub)   aviso += ` ${nSub} subnível(is)`;
-      if (nItens) aviso += `${nSub?" e":""} ${nItens} item(ns) do orçamento`;
+      if (nSub)   aviso += ` ${contar(nSub,"subnível","subníveis")}`;
+      if (nItens) aviso += `${nSub?" e":""} ${contar(nItens,"item","itens")} do orçamento`;
       aviso += ".";
     }
     aviso += " Dá para desfazer logo em seguida.";
@@ -2926,7 +2966,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
     aoa.push([]);
     aoa.push(["OBRA:",     orc.nome,                 "", "CLIENTE:",   orc.cliente || "-"]);
     if (orc.descricao) aoa.push(["DESCRIÇÃO:", orc.descricao]);
-    aoa.push(["LOCAL:",    orc.local || "-",         "", "ÁREA (m):", orc.areaM2 || "-"]);
+    aoa.push(["LOCAL:",    orc.local || "-",         "", "ÁREA (m²):", orc.areaM2 || "-"]);
     aoa.push(["BASE:",     `${orc.fonte} ${orc.uf}`, "", "DATA-BASE:", orc.dataBase || "-"]);
     aoa.push(["ENCARGOS:", orc.desonerado ? "Desonerado" : "Não desonerado", "", "BDI:", `${orc.bdi}%`]);
     aoa.push([]);
@@ -3061,7 +3101,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
         return aplicarReferencia(it, ref, orcVigente);
       });
       salvarOrcAssincrono({itens});
-      showToast(`${atualizados} item(ns) atualizado(s) pelas bases vinculadas${naoEncontrados ? `; ${naoEncontrados} sem correspondência` : ""}.`);
+      showToast(`${contar(atualizados,"item atualizado","itens atualizados")} pelas bases vinculadas${naoEncontrados ? `; ${naoEncontrados} sem correspondência` : ""}.`);
     } catch (error) {
       showToast(error?.message || "Não foi possível atualizar os preços.", "error");
     } finally {
@@ -3579,16 +3619,16 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
 
   //  VIEW: LISTA
   if (view === "lista" || !orc || !calc) {
+    const novoOrcamento=<Btn onClick={()=>{setForm(budgetWorkDefaults({...emptyOrc,obraId:""},obraIdFixo,data.obras||[]));setNovoModal(true);}}><Ic n="plus"/> Novo orçamento</Btn>;
+    const copiarDeObra=obrasParaCopia.some(o=>o.id!==obraIdFixo)&&<Btn v="ghost" onClick={()=>{setForm({...emptyOrc,obraId:obraIdFixo});setCopiarModal({obraOrigemId:"",orcOrigemId:"",repetirQuantidades:true});}}><Ic n="copy"/> Copiar de outra obra</Btn>;
+    const vazio=orcamentos.length===0;
     return (
       <div className="anim budget-workspace" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
         <PageHeader headingLevel={obraIdFixo?2:1} className="workspace-header"
           title="Orçamentos"
           description="Planilha orçamentária com BDI e exportação."
-          primaryAction={<Btn onClick={()=>{setForm(budgetWorkDefaults({...emptyOrc,obraId:""},obraIdFixo,data.obras||[]));setNovoModal(true);}}><Ic n="plus"/> Novo orçamento</Btn>}
-          secondaryActions={<>
-            <Btn v="ghost" title="Como funciona esta tela" ariaLabel="Guia do orçamento" onClick={()=>setAjudaModal(true)}><Ic n="info"/> Guia do orçamento</Btn>
-            {obrasParaCopia.some(o=>o.id!==obraIdFixo)&&<Btn v="ghost" onClick={()=>{setForm({...emptyOrc,obraId:obraIdFixo});setCopiarModal({obraOrigemId:"",orcOrigemId:"",repetirQuantidades:true});}}><Ic n="copy"/> Copiar de outra obra</Btn>}
-          </>}
+          primaryAction={vazio?undefined:novoOrcamento}
+          secondaryActions={!vazio&&copiarDeObra}
         />
 
         {undoOrc && (
@@ -3598,43 +3638,14 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
           </div>
         )}
 
-        {ajudaModal && (
-          <Modal title="Como funciona o Orçamento" onClose={()=>setAjudaModal(false)} wide>
-            <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)",fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)",lineHeight:"var(--arcd-line-height-normal)"}}>
-              <div>
-                <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",marginBottom:"var(--arcd-space-half)"}}>Bases de preços</p>
-                <p>Vincule uma base <b>SINAPI</b> ou <b>ORSE</b> (ou as duas) ao orçamento para pesquisar composições e insumos por código ou descrição. Sem base vinculada, só é possível lançar itens avulsos ou favoritos já salvos.</p>
-              </div>
-              <div>
-                <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",marginBottom:"var(--arcd-space-half)"}}>BDI</p>
-                <p>O selo colorido ao lado do BDI mostra se o percentual está dentro da faixa auditável do TCU (Acórdão 2622/2013) para o tipo de obra escolhido. Fora da faixa não bloqueia o orçamento, mas fica sinalizado para justificar em auditoria.</p>
-              </div>
-              <div>
-                <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",marginBottom:"var(--arcd-space-half)"}}>Versão e baseline</p>
-                <p>Um orçamento <b>aprovado</b> fica bloqueado para edição - crie uma <b>revisão</b> para alterar valores depois disso. A <b>baseline</b> é a versão que planejamento, medições e comparativos usam como referência da obra; sem baseline definida, essas telas não têm o que comparar.</p>
-              </div>
-              <div>
-                <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",marginBottom:"var(--arcd-space-half)"}}>Copiar de outra obra</p>
-                <p>Traz a estrutura de etapas, itens e (se existir) o cronograma de um orçamento de outra obra. Você escolhe se as quantidades vêm repetidas (útil para obras quase idênticas) ou zeradas (a estrutura e o preço de referência vêm, você lança a medida real desta obra). As datas do cronograma copiado são deslocadas para começar hoje.</p>
-              </div>
-              <Btn v="ghost" onClick={()=>setAjudaModal(false)} full>Fechar</Btn>
-            </div>
-          </Modal>
-        )}
-
         {obraIdFixo&&!getActiveBudgetBaseline(data,obraIdFixo,"controle").budget&&orcamentos.length>0&&(
           <div style={{background:"color-mix(in srgb, var(--arcd-warning-text) 5%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-warning-text) 40%, transparent)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-2) var(--arcd-space-3)",fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)",lineHeight:"var(--arcd-line-height-normal)"}}>
             <b style={{color:"var(--arcd-warning-text)"}}>Baseline ainda não definida.</b> Abra a versão correta e use <b>“Aprovar e adotar baseline”</b>. Enquanto isso, planejamento, medições, qualidade e comparativos não usarão nenhum orçamento desta obra.
           </div>
         )}
 
-        {orcamentos.length===0 && (
-          <div style={{background:"var(--arcd-surface-page)",border:"1.5px solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-8)",textAlign:"center",boxShadow:`0 1px 4px ${C.shadow}`}}>
-            <div style={{display:"flex",justifyContent:"center",marginBottom:"var(--arcd-space-2)"}}><Ic n="fileText" s={38} color={C.muted}/></div>
-            <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginBottom:"var(--arcd-space-1)"}}>Nenhum orçamento criado</p>
-            <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)"}}>Crie um orçamento, importe a base SINAPI ou ORSE<br/>e monte a planilha por etapas.</p>
-          </div>
-        )}
+        {vazio && <EmptyState title="Nenhum orçamento criado" description="Comece um orçamento com as bases SINAPI ou ORSE, ou aproveite a planilha de outra obra."
+          action={<div style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:"var(--arcd-space-2)"}}>{novoOrcamento}{copiarDeObra}</div>}/>}
 
         {gruposOrcamento.map(grupo => <section key={grupo.id} className="budget-list-group" aria-label={grupo.titulo||"Orçamentos"}>
           {grupo.titulo&&<h2 className="budget-list-group__title">{grupo.titulo}</h2>}
@@ -3645,15 +3656,13 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
           const ehBaseline=(data.budgetBaselines||[]).some(b=>b.ativo!==false&&b.tipo==="controle"&&b.budgetId===o.id);
           const bloqueado=budgetIsImmutable(o);
           return (
-            <div key={o.id} style={{background:"var(--arcd-surface-page)",border:"1.5px solid var(--arcd-border-default)",borderLeft:"var(--arcd-border-width) solid var(--arcd-border-strong)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3)",boxShadow:`0 1px 4px ${C.shadow}`}}>
+            <div key={o.id} style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3)"}}>
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)"}}>
                 <div style={{flex:1,minWidth:0}}>
                   <p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{o.nome}</p>
                   {o.descricao && <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-muted)",marginTop:"var(--arcd-space-half)",lineHeight:"var(--arcd-line-height-normal)"}}>{o.descricao}</p>}
                   <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
-                    {o.cliente && `${o.cliente}  `}
-                    {obraNome && `${obraNome}  `}
-                    {o.fonte} {o.uf}{o.dataBase && ` · ${o.dataBase}`} · BDI {fmtPct(o.bdi)}
+                    {[o.cliente,obraNome,`${o.fonte} ${o.uf}`,/^\d{4}-\d{2}/.test(o.dataBase||"")?fmtMesAno(`${o.dataBase.slice(0,7)}-01`):o.dataBase,`BDI ${fmtPct(o.bdi)}`].filter(Boolean).join(" · ")}
                   </p>
                   <div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap",marginTop:"var(--arcd-space-1)"}}>{ehBaseline&&<Badge>Baseline ativa</Badge>}<Badge>V{o.versionNumber||1} · {bloqueado?"Aprovada":"Rascunho"}</Badge></div>
                   <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
@@ -3668,10 +3677,10 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
               {/* Uma ação principal (Abrir). Aprovar baseline é irreversível: botão secundário e confirmação.
                   Excluir fica afastado, na ponta, para não ser clicado no lugar de Abrir. */}
               <div style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-2)",flexWrap:"wrap"}}>
-                <Btn size="sm" v="secondary" onClick={()=>{setSelOrc(o.id);setView("editor");}}><Ic n="edit"/> Abrir</Btn>
+                <Btn size="sm" v="secondary" onClick={()=>{setSelOrc(o.id);setView("editor");}}>Abrir</Btn>
                 {/* Aprovar baseline (fica imutável) e excluir moram no menu "⋯": decisões raras e de risco, longe de Abrir. */}
                 {((ehAdmin && o.obraId && !ehBaseline) || !bloqueado) && <RecordMore label="Mais ações do orçamento" className="record-more--end">
-                  {ehAdmin && o.obraId && !ehBaseline && <Btn size="sm" v="secondary" onClick={()=>{if(window.confirm(`${bloqueado?"Adotar":"Aprovar"} "${o.nome||"este orçamento"}" como baseline da obra? A versão fica imutável depois disso.`))aprovarEAdotarBaseline(o.id);}}><Ic n="lock"/> {bloqueado ? "Adotar como baseline…" : "Aprovar baseline…"}</Btn>}
+                  {ehAdmin && o.obraId && !ehBaseline && <Btn size="sm" v="secondary" onClick={()=>aprovarEAdotarBaseline(o.id)}><Ic n="lock"/> {bloqueado ? "Adotar como baseline…" : "Aprovar baseline…"}</Btn>}
                   {!bloqueado&&<Btn size="sm" v="danger" title="Excluir orçamento" ariaLabel="Excluir orçamento" onClick={()=>delOrc(o.id)}><Ic n="trash"/> Excluir orçamento</Btn>}
                 </RecordMore>}
               </div>
@@ -3696,7 +3705,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
               }
               <div className="mrc-dialog-fields__row">
                 <Inp label="Cliente" value={form.cliente} onChange={F("cliente")} placeholder="Nome do contratante"/>
-                <Inp label="Área construída (m)" type="number" value={form.areaM2} onChange={F("areaM2")} placeholder="Ex.: 388"/>
+                <Inp label="Área construída (m²)" type="number" value={form.areaM2} onChange={F("areaM2")} placeholder="Ex.: 388"/>
               </div>
               <Inp label="Local / Endereço" value={form.local} onChange={F("local")} placeholder="Ex.: Caruaru/PE"/>
               <div style={{height:1,background:"var(--arcd-border-default)",margin:"var(--arcd-space-half) var(--arcd-space-0)"}}/>
@@ -4257,7 +4266,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
           {orcAba==="orcamento"&&<details className="budget-analysis"><summary>Análises e ferramentas{budgetIssues.length>0?` · ${contar(budgetIssues.length,"ocorrência","ocorrências")}`:""}</summary><div className="budget-tabs__chips">
             <StandardButton variant="secondary" type="button" className="budget-tool" aria-expanded={ferramentasOrcAberto} onClick={()=>setFerramentasOrcAberto(v=>!v)} title="Importar, analisar e exportar">Ferramentas do orçamento</StandardButton>
             <StandardButton variant="secondary" type="button" className="budget-tool" aria-expanded={controleCustosAberto} onClick={()=>setControleCustosAberto(v=>!v)} title="Orçamento, compras, recebimento, aplicação e pagamento por etapa de 1º nível">Controle de custos</StandardButton>
-            <StandardButton variant="secondary" type="button" className="budget-tool" aria-expanded={confAberta} onClick={()=>setConfAberta(v=>!v)} title="Escopo, preços, cotações, itens esquecidos, interfaces e quantitativos">Auditoria técnica{checklistAuditoria.filter(item=>item.status==="pendente").length>0?` · ${checklistAuditoria.filter(item=>item.status==="pendente").length} pendente(s)`:""}</StandardButton>
+            <StandardButton variant="secondary" type="button" className="budget-tool" aria-expanded={confAberta} onClick={()=>setConfAberta(v=>!v)} title="Escopo, preços, cotações, itens esquecidos, interfaces e quantitativos">Auditoria técnica{checklistAuditoria.filter(item=>item.status==="pendente").length>0?` · ${contar(checklistAuditoria.filter(item=>item.status==="pendente").length,"pendente","pendentes")}`:""}</StandardButton>
             <StandardButton variant="secondary" type="button" className="budget-tool" aria-expanded={basesPainelAberto} onClick={()=>setBasesPainelAberto(v=>!v)} title="Bases de referência SINAPI e ORSE vinculadas">Bases e preços · {basesVinculadas.length}{totalBasesDuplicadas>0?` · ${contar(totalBasesDuplicadas,"repetida","repetidas")}`:""}</StandardButton>
       <BudgetAuditPanel key={orc.id} issues={budgetIssues} stages={achatarArvore(calc.arvore).filter(row=>row.tipo==='etapa')} onNavigate={abrirOcorrenciaOrcamento} readOnly={budgetIsImmutable(orc)} onChangeScope={changeItemScope} onRemoveLink={source=>salvarOrc({memoriaCalculo:{...orc.memoriaCalculo,vinculosEstruturais:{...orc.memoriaCalculo?.vinculosEstruturais,[source]:''}}})}/>
           </div></details>}
@@ -4313,7 +4322,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
               <Btn v="ghost" size="sm" full onClick={analisarDimensionalIA} disabled={confIALoad||!(orc.itens||[]).some(item=>item.tipo!=="titulo")}>
                 {confIALoad ? "Auditando orçamento..." : (<><Ic n="brain" s={14}/> Pedir segunda análise da IA</>)}
               </Btn>
-              {confIA && <div style={{marginTop:"var(--arcd-space-2)",background:"color-mix(in srgb, var(--arcd-action-primary) 3%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 20%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-muted)",lineHeight:"var(--arcd-line-height-normal)"}}>{confIA.resumo}</p>{confIA.achados?.length>0&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-1)"}}>{contar(confIA.achados.length,"novo","novos")} item(ns) incluído(s) no checklist acima.</p>}{confIA.perguntas?.map((pergunta,i)=><p key={i} style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>• {pergunta}</p>)}</div>}
+              {confIA && <div style={{marginTop:"var(--arcd-space-2)",background:"color-mix(in srgb, var(--arcd-action-primary) 3%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 20%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-muted)",lineHeight:"var(--arcd-line-height-normal)"}}>{confIA.resumo}</p>{confIA.achados?.length>0&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-1)"}}>{contar(confIA.achados.length,"item novo incluído","itens novos incluídos")} no checklist acima.</p>}{confIA.perguntas?.map((pergunta,i)=><p key={i} style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>• {pergunta}</p>)}</div>}
             </div>
 
             <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-3)",marginBottom:"var(--arcd-space-1)",textTransform:"uppercase"}}>Conferência dimensional</p>
@@ -4344,12 +4353,12 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                           <div style={{minWidth:0,flex:1}}>
                             <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",textTransform:"capitalize"}}>{l.nome}</p>
                             <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-0)"}}>
-                              lancado {l.qtd.toLocaleString("pt-BR",{maximumFractionDigits:1})} m2
-                              {" - "}esperado ~{l.esperado.toLocaleString("pt-BR",{maximumFractionDigits:0})} m2
+                              lançado {l.qtd.toLocaleString("pt-BR",{maximumFractionDigits:1})} m²
+                              {" - "}esperado ~{l.esperado.toLocaleString("pt-BR",{maximumFractionDigits:0})} m²
                             </p>
                           </div>
                           <span style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:cor,flexShrink:0}}>
-                            {l.difPct > 0 ? "+" : ""}{l.difPct.toFixed(0)}%
+                            {l.difPct > 0 ? "+" : ""}{fmtPct(l.difPct,0)}
                           </span>
                         </div>
                         {l.status !== "ok" && (
@@ -4404,7 +4413,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
         <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)"}}>Ao alterar um código na linha, fonte, descrição, unidade e custo unitário são consultados e atualizados automaticamente. Cadastro de novas bases é feito pelo administrador em Central do Administrador → Bases de preço.</p>
         {(data.baseFavoritos||[]).length > 0 && (
           <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",paddingTop:"var(--arcd-space-2)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>
-            {(data.baseFavoritos||[]).length} composição(ões) na sua base de favoritos (sempre disponível, sem depender de nenhuma base vinculada)
+            {contar((data.baseFavoritos||[]).length,"composição","composições")} na sua base de favoritos (sempre disponível, sem depender de nenhuma base vinculada)
           </p>
         )}
       </div>
@@ -4788,7 +4797,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                       <StandardButton variant="secondary" key={l} onClick={()=>aplicarBDI(val, bdiTipo, null)}>
                         <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)"}}>{l}</p>
                         <p style={{fontFamily:"var(--arcd-font-sans)",fontVariantNumeric:"tabular-nums",fontSize:"var(--arcd-type-section-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:cor,marginTop:"var(--arcd-space-half)",lineHeight:"var(--arcd-line-height-normal)"}}>
-                          {val.toFixed(2)}%
+                          {fmtPct(val,2)}
                         </p>
                         <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{sub}</p>
                         {atual && <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:cor,marginTop:"var(--arcd-space-half)",display:"flex",alignItems:"center",justifyContent:"center",gap:"var(--arcd-space-half)"}}><Ic n="check" s={10} color={cor}/> EM USO</p>}
@@ -4865,10 +4874,10 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
                     <div>
                       <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)"}}>BDI calculado</p>
-                      <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Tributos (I) = {r.tributos.toFixed(2)}%</p>
+                      <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Tributos (I) = {fmtPct(r.tributos,2)}</p>
                     </div>
                     <p style={{fontFamily:"var(--arcd-font-mono)",fontVariantNumeric:"tabular-nums",fontSize:"var(--arcd-type-page-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:sit.cor,lineHeight:"var(--arcd-line-height-normal)"}}>
-                      {r.erro ? "-" : `${r.bdi.toFixed(2)}%`}
+                      {r.erro ? "-" : fmtPct(r.bdi,2)}
                     </p>
                   </div>
                   <div style={{marginTop:"var(--arcd-space-2)",paddingTop:"var(--arcd-space-2)",borderTop:`var(--arcd-border-width) solid ${sit.cor}33`}}>
@@ -4886,7 +4895,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
 
                 <Btn v="primary" full disabled={!!r.erro}
                   onClick={()=>aplicarBDI(r.bdi, bdiTipo, bdiP)}>
-                  <Ic n="check"/> Aplicar {r.erro ? "" : `${r.bdi.toFixed(2)}%`} ao orçamento
+                  <Ic n="check"/> Aplicar {r.erro ? "" : fmtPct(r.bdi,2)} ao orçamento
                 </Btn>
               </>)}
 
@@ -5151,7 +5160,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                   title="Ver só as composições não abertas"
                   className="justify-start text-left">
                   <b style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:linha.fonte==="ORSE"?"var(--arcd-action-primary)":"var(--arcd-action-primary)"}}>{linha.fonte}</b>
-                  <span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginLeft:"var(--arcd-space-1)"}}>{linha.qtd} composição(ões) · {fmt(linha.custo)}</span>
+                  <span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginLeft:"var(--arcd-space-1)"}}>{contar(linha.qtd,"composição","composições")} · {fmt(linha.custo)}</span>
                 </StandardButton>
               ))}
             </div>
@@ -5200,8 +5209,8 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                 <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",color:"var(--arcd-text-primary)"}}>{item.quantidade.toLocaleString("pt-BR",{maximumFractionDigits:6})}</td>
                 <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",color:item.precoUnit?"var(--arcd-text-primary)":"var(--arcd-danger-text)"}}>{fmt(item.precoUnit)}</td>
                 <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{fmt(item.custo)}</td>
-                <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",color:"var(--arcd-text-secondary)"}}>{item.pct.toFixed(2)}%</td>
-                <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",fontWeight:"var(--arcd-font-weight-semibold)",color:CLASSE_ABC[item.classe].cor}}>{item.pctAcum.toFixed(2)}%</td>
+                <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",color:"var(--arcd-text-secondary)"}}>{fmtPct(item.pct,2)}</td>
+                <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",fontWeight:"var(--arcd-font-weight-semibold)",color:CLASSE_ABC[item.classe].cor}}>{fmtPct(item.pctAcum,2)}</td>
               </tr>)}</tbody>
             </table>
             {!abcInsumosCurva.itens.length&&!detalhesLoading&&<p style={{padding:"var(--arcd-space-5)",textAlign:"center",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{abcInsumos.linhas.length?"Nenhuma linha nesta família. Troque o filtro acima.":"Nenhum quantitativo calculado. Confira se os itens possuem código, quantidade e custo unitário."}</p>}
@@ -5233,7 +5242,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                 <tbody>{(abc?.itens||[]).filter(item=>abcFiltro==="todas"||item.classe===abcFiltro).map(item=><tr key={`${item.codigo}-${item.ordem}`} style={{borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>
                   <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",fontWeight:"var(--arcd-font-weight-semibold)",color:CLASSE_ABC[item.classe].cor}}>{item.classe}</td><td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",fontWeight:"var(--arcd-font-weight-semibold)",color:item.fonte==="ORSE"?"var(--arcd-action-primary)":"var(--arcd-action-primary)"}}>{item.fonte||"-"}</td><td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",color:"var(--arcd-text-primary)"}}>{item.codigo}</td>
                   <td title={item.descricao} style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",color:"var(--arcd-text-primary)",maxWidth:440,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{item.descricao}</td><td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",color:"var(--arcd-text-secondary)"}}>{item.unidade}</td>
-                  <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right"}}>{Number(item.quantidade||0).toLocaleString("pt-BR",{maximumFractionDigits:6})}</td><td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right"}}>{fmt(item.precoUnit)}</td><td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",fontWeight:"var(--arcd-font-weight-semibold)"}}>{fmt(item.custoDireto)}</td><td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",color:"var(--arcd-text-secondary)"}}>{item.pct.toFixed(2)}%</td><td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",fontWeight:"var(--arcd-font-weight-semibold)",color:CLASSE_ABC[item.classe].cor}}>{item.pctAcum.toFixed(2)}%</td>
+                  <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right"}}>{Number(item.quantidade||0).toLocaleString("pt-BR",{maximumFractionDigits:6})}</td><td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right"}}>{fmt(item.precoUnit)}</td><td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",fontWeight:"var(--arcd-font-weight-semibold)"}}>{fmt(item.custoDireto)}</td><td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",color:"var(--arcd-text-secondary)"}}>{fmtPct(item.pct,2)}</td><td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",fontWeight:"var(--arcd-font-weight-semibold)",color:CLASSE_ABC[item.classe].cor}}>{fmtPct(item.pctAcum,2)}</td>
                 </tr>)}</tbody>
               </table>
               {!(abc?.itens||[]).length&&<p style={{padding:"var(--arcd-space-5)",textAlign:"center",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Nenhuma composição com quantidade e preço foi encontrada no orçamento.</p>}
@@ -5309,7 +5318,21 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                 </div>)}
                 {!compBuscaLoading&&!compResultados.length&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",textAlign:"center",padding:"var(--arcd-space-2)"}}>Nenhum resultado.</p>}
               </div>}
-              {compBusca.trim()&&compTipoBusca!=="COMPOSICAO"&&<StandardButton variant="secondary" onClick={criarInsumoDaBusca} className="mt-[var(--arcd-space-1)]"><Ic n="plus"/> Criar insumo “{compBusca.trim().slice(0,55)}{compBusca.trim().length>55?"…":""}”</StandardButton>}
+              {compBusca.trim()&&compTipoBusca!=="COMPOSICAO"&&<StandardButton variant="secondary" onClick={()=>setNovoInsumo({descricao:compBusca.trim(),unidade:"UN",preco:"0"})} className="mt-[var(--arcd-space-1)]"><Ic n="plus"/> Criar insumo “{compBusca.trim().slice(0,55)}{compBusca.trim().length>55?"…":""}”</StandardButton>}
+              {novoInsumo&&<Modal title="Criar insumo" onClose={()=>{if(!novoInsumo.salvando)setNovoInsumo(null);}} footer={<>
+                <Btn v="secondary" disabled={novoInsumo.salvando} onClick={()=>setNovoInsumo(null)}>Cancelar</Btn>
+                <Btn loading={novoInsumo.salvando} onClick={criarInsumoDaBusca}>Criar insumo</Btn>
+              </>}>
+                <div className="mrc-dialog-fields">
+                  <p style={{color:"var(--arcd-text-secondary)"}}>Entra no cadastro de materiais da empresa e nesta composição.</p>
+                  <Inp label="Descrição" value={novoInsumo.descricao} error={novoInsumo.erro?.descricao} onChange={v=>setNovoInsumo(f=>({...f,descricao:v}))}/>
+                  <div className="mrc-dialog-fields__row">
+                    <Inp label="Unidade" value={novoInsumo.unidade} error={novoInsumo.erro?.unidade} onChange={v=>setNovoInsumo(f=>({...f,unidade:v}))}/>
+                    <Inp label="Preço unitário (R$)" value={novoInsumo.preco} error={novoInsumo.erro?.preco} onChange={v=>setNovoInsumo(f=>({...f,preco:v}))}/>
+                  </div>
+                  {novoInsumo.erro?.geral&&<p role="alert" style={{color:"var(--arcd-danger-text)"}}>{novoInsumo.erro.geral}</p>}
+                </div>
+              </Modal>}
             </div>
             <div style={{overflowX:"auto",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)"}}><table className="arcd-data-table__table" style={{width:"100%",minWidth:750,borderCollapse:"collapse"}}>
               <thead><tr style={{background:"var(--arcd-surface-muted)"}}>{["TIPO","FONTE","CÓDIGO","DESCRIÇÃO","UN.","COEFICIENTE","PREÇO UNIT.","TOTAL",""] .map(h=><th key={h} style={{padding:"var(--arcd-space-1)",textAlign:h.includes("PREÇO")||h==="TOTAL"||h==="COEFICIENTE"?"right":"left",color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-label)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>{h}</th>)}</tr></thead>
@@ -5875,7 +5898,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                     return (
                       <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)"}}>
                         <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>
-                          {associados} de {matchIA.itens.length} item(ns) com composição sugerida.
+                          {associados} de {contar(matchIA.itens.length,"item","itens")} com composição sugerida.
                           {associados>0&&<span style={{fontWeight:"var(--arcd-font-weight-medium)",color:"var(--arcd-text-secondary)"}}> ({porRegra} por candidato único, {porIA} desempatados pela IA)</span>}
                         </p>
                         <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)",maxHeight:420,overflow:"auto"}}>

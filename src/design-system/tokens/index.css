@@ -7,7 +7,6 @@
 @import "./shadows.css" layer(tokens);
 @import "./motion.css" layer(tokens);
 @import "./touch.css";
-@import "./safe-area.css";
 @import "./viewport.css";
 @import "./density.css";
 @import "./elevation.css" layer(tokens);

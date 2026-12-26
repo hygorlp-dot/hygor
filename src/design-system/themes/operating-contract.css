@@ -54,7 +54,6 @@
   [data-theme] :is(input,textarea) { caret-color:var(--arcd-action-primary); }
   [data-theme] .arcd-main a { text-underline-offset:.2em; }
   /* A label is part of a field; actions align with the control below it. */
-  [data-theme] .arcd-main .workspace-header.purchase-header { align-items:end; }
   [data-theme] .workspace-header .arcd-page-header__actions { align-items:flex-end; }
   [data-theme] .workspace-header .arcd-field { margin:0; }
   [data-theme] .workspace-header .purchase-header-actions { align-self:end;align-items:flex-end; }

@@ -206,18 +206,24 @@ test("Gestão do ponto usa a geometria comum e troca a obra sem alterar a situa�
     :root { --arcd-radius-control:11px !important; --arcd-touch-target:56px !important; }
     [data-density] .arcd-app-shell { --arcd-control-height:56px !important; }
   `});
-  const trocarObra=table.getByRole("cell").filter({has:page.getByRole("button",{name:"P",exact:true})})
-    .getByRole("button",{name:"Trocar obra",exact:true});
-  for(const control of [present,trocarObra]){
+  await present.press("Enter");
+  const situacoes=page.getByRole("dialog",{name:/^Situação de .* em 23\/11\/2026$/});
+  await expect(situacoes).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(situacoes).toHaveCount(0);
+  await expect(present).toBeFocused();
+  await present.press("Enter");
+  await situacoes.getByRole("button",{name:"Trocar obra",exact:true}).press("Enter");
+  const selector=table.getByRole("combobox",{name:"Obra do dia",exact:true});
+  await expect(selector).toBeFocused();
+  await selector.selectOption("outra-obra");
+  const outraObra=table.getByRole("button",{name:"Outra obra de teste",exact:true});
+  await expect(outraObra).toHaveAttribute("data-cell-tone","warning");
+  for(const control of [present,outraObra]){
     await expect(control).toHaveCSS("min-height","56px");
     await expect(control).toHaveCSS("border-radius","11px");
   }
   await tokens.evaluate(tag=>tag.remove());
-  await trocarObra.press("Enter");
-  const selector=table.getByRole("combobox",{name:"Obra do dia",exact:true});
-  await expect(selector).toBeFocused();
-  await selector.selectOption("outra-obra");
-  await expect(table.getByRole("button",{name:"Outra obra de teste",exact:true})).toHaveAttribute("data-cell-tone","warning");
   await expect(present).toBeVisible();
   const positions=await present.evaluate(button=>[...button.closest("tr").querySelectorAll('.ponto-dia-cell > [data-record-layout="cell"]:first-child')].map(control=>control.getBoundingClientRect().top));
   expect(positions.length).toBeGreaterThan(1);
@@ -253,6 +259,7 @@ test("Gestão do ponto corrige AT diretamente, sem lançar folga nem reenviar at
     });
   }
   await ferias.click();
+  await page.getByRole("dialog",{name:/^Situação de /}).getByRole("button",{name:"Atestado",exact:true}).click();
   const upload=page.getByRole("dialog",{name:"Confirmar atestado"});
   await upload.locator('input[type="file"]').setInputFiles({
     name:"atestado-teste.png",mimeType:"image/png",
@@ -303,6 +310,7 @@ test("Gestão do ponto registra AT sem imagem e volta a Sem marcação",async({p
     });
   }
   await ferias.click();
+  await page.getByRole("dialog",{name:/^Situação de /}).getByRole("button",{name:"Atestado",exact:true}).click();
   const upload=page.getByRole("dialog",{name:"Confirmar atestado"});
   await expect(upload.getByRole("button",{name:"Registrar AT e anexar depois"})).toBeEnabled();
   const column=await ferias.evaluate(button=>button.closest("td").cellIndex);
@@ -435,7 +443,7 @@ test("engenheiro salva, recarrega e finaliza o ponto da própria obra no mobile"
   await expect(page.getByText("1 de 1 lançados")).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirmar equipe sem alterações" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Mais opções" }).click();
+  await page.getByLabel(/^Mais ações de /).click();
   await page.getByRole("button", { name: "Jornada" }).click();
   await page.getByLabel("Entrada").fill("07:15");
   await page.getByLabel("Saída para intervalo").fill("12:00");
@@ -449,6 +457,7 @@ test("engenheiro salva, recarrega e finaliza o ponto da própria obra no mobile"
   await expect(page.getByText("8h45")).toBeVisible();
   await expect(page.getByText("15 min atraso")).toBeVisible();
 
+  await page.getByLabel(/^Mais ações de /).click();
   await page.getByRole("button", { name: "Hora extra" }).click();
   await page.getByLabel("Quantidade de horas").fill("2");
   await page.getByRole("button", { name: "Registrar" }).click();
@@ -483,6 +492,7 @@ test("engenheiro salva, recarrega e finaliza o ponto da própria obra no mobile"
   await expect(page.getByText("8h45")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Presente", exact: true }).click();
+  await page.getByLabel(/^Mais ações de /).click();
   await page.getByRole("button", { name: "Jornada" }).click();
   await page.getByLabel("Entrada").fill("07:15");
   await page.getByLabel("Saída para intervalo").fill("12:00");
@@ -509,8 +519,8 @@ test("engenheiro salva, recarrega e finaliza o ponto da própria obra no mobile"
     return color.fillStyle===expected;
   })).toBe(true);
 
-  page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: "Finalizar ponto" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Finalizar ponto", exact: true }).click();
   await expect(page.getByText("Ponto finalizado e bloqueado")).toBeVisible();
   await expect.poll(() => Object.values(backend.getState().attendanceLocks || {}).length)
     .toBe(1);

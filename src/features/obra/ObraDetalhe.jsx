@@ -44,7 +44,7 @@ import { Qualidade, SegurancaObra } from "./QualidadeSeguranca.jsx";
 import { Ponto } from "../ponto/Ponto.jsx";
 import { dispatchConfirmedAttempt } from "../workflow/command-attempt.js";
 import { setWorkContextObra, useWorkContextScreen } from "../workflow/work-context.js";
-import { useWorkspaceState } from "../workflow/workspace-session.jsx";
+import { useWorkspaceState } from "../../navigation/workspace-session.jsx";
 import { useBreakpoint } from "../../hooks/useBreakpoint";
 import { comprimirImagem } from "../../legacy/files.js";
 import { fmt, fmtDate, pct1, today, uid } from "../../legacy/format.js";

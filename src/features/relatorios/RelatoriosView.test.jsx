@@ -1,31 +1,68 @@
-// Crítica de 25/12/2026: em Relatórios, "Maiores custos do mês — Nenhum custo lançado" e
-// "Mão de obra" × "Custo total de mão de obra" levavam a ler que não houve custo nenhum
-// (a DRE mostrava equipamento) e que os dois números eram a mesma coisa.
-import {afterEach,beforeEach,expect,it,vi} from 'vitest';
-import {act} from 'react';
-import {createRoot} from 'react-dom/client';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-vi.mock('../../api.js',async original=>({...await original(),obterProjecaoMaoObra:vi.fn(async()=>({ok:true}))}));
-const {default:Relatorios}=await import('./RelatoriosView.jsx');
+const xlsx = vi.hoisted(() => ({ carregar: vi.fn() }));
+vi.mock('../../legacy/files.js', async importOriginal => ({ ...await importOriginal(), carregarXLSX: xlsx.carregar }));
+vi.mock('../../components/charts/RelatoriosChartPanel.jsx', () => ({ default: () => null }));
+import RelatoriosView from './RelatoriosView.jsx';
+import { WorkflowContext } from '../workflow/WorkflowNavigation.jsx';
 
-globalThis.IS_REACT_ACT_ENVIRONMENT=true;
-let container,root;
-beforeEach(()=>{container=document.createElement('div');document.body.append(container);root=createRoot(container);});
-afterEach(()=>{act(()=>root.unmount());container.remove();});
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let container, root;
+beforeEach(() => { container = document.createElement('div'); document.body.append(container); root = createRoot(container); xlsx.carregar.mockReset(); });
+afterEach(() => { act(() => root.unmount()); container.remove(); });
+const data = { obras: [{ id: 'o1', name: 'Alameda', areaM2: 100 }, { id: 'o2', name: 'Horizonte' }], employees: [], attendance: {}, config: {} };
+const botao = texto => [...container.querySelectorAll('button')].find(b => b.textContent.includes(texto));
+const render = showToast => act(async () => root.render(<RelatoriosView data={data} showToast={showToast} currentUser={{ id: 'e', role: 'engenheiro' }}/>));
 
-const data={obras:[{id:'obra-qa',name:'Residencial Alameda',status:'active'}],
-  employees:[{id:'employee-qa',name:'Funcionário Exemplo',obraId:'obra-qa',obra:'obra-qa',status:'active'}],
-  attendance:{},config:{},pedidos:[],notasFiscais:[],outrasDesp:[],medicoes:[],payments:[]};
+it('a obra é destacada por um botão que também desfaz o destaque', async () => {
+  await render(vi.fn());
+  await act(async () => botao('Alameda').click());
+  expect(botao('Alameda').getAttribute('aria-pressed')).toBe('true');
+  await act(async () => botao('Alameda').click());
+  expect(botao('Alameda').getAttribute('aria-pressed')).toBe('false');
+  expect(container.textContent).toContain('Faltas e dias sem ponto');
+  expect(container.textContent).not.toContain('Registros críticos');
+});
+
+it('a obra destacada leva ao DRE e ao ponto dela, no mês do relatório', async () => {
+  const navigate = vi.fn();
+  await act(async () => root.render(<WorkflowContext.Provider value={{ navigate, scopes: {}, intent: null }}>
+    <RelatoriosView data={data} showToast={vi.fn()} currentUser={{ id: 'a', role: 'admin' }}/></WorkflowContext.Provider>));
+  // O título vem antes das áreas: a projeção é uma aba da mesma tela.
+  expect(container.textContent.indexOf('Relatórios')).toBeLessThan(container.textContent.indexOf('Projeção de mão de obra'));
+  expect(botao('Abrir DRE da obra')).toBeUndefined();
+  await act(async () => botao('Alameda').click());
+  await act(async () => botao('Abrir DRE da obra').click());
+  expect(navigate).toHaveBeenCalledWith('dre', expect.objectContaining({ obraId: 'o1' }));
+  expect(botao('Abrir ponto')).toBeTruthy();
+  expect(container.textContent).not.toContain('0 meios períodos');
+});
+
+it('exportar mostra andamento, ignora o segundo clique e avisa quando falha', async () => {
+  let falhar;
+  xlsx.carregar.mockImplementation(() => new Promise((_, reject) => { falhar = reject; }));
+  const showToast = vi.fn();
+  await render(showToast);
+  const exportar = botao('Exportar Excel');
+  await act(async () => { exportar.click(); });
+  expect(botao('Gerando…').getAttribute('aria-busy')).toBe('true');
+  await act(async () => { exportar.click(); });
+  expect(xlsx.carregar).toHaveBeenCalledTimes(1);
+  await act(async () => { falhar(new Error('sem rede')); });
+  expect(showToast).toHaveBeenCalledWith('Não foi possível gerar o Excel. Tente de novo.', 'error');
+  expect(botao('Exportar Excel').disabled).toBe(false);
+});
 
 it('os rótulos dizem que é mão de obra e a diferença entre os dois totais',async()=>{
-  await act(async()=>root.render(<Relatorios data={data} showToast={vi.fn()} currentUser={{id:'u',role:'admin'}}/>));
+  await render(vi.fn());
   const texto=container.textContent;
   expect(texto).toContain('Maiores custos de mão de obra do mês, por profissional');
   expect(texto).toContain('Nenhum custo de mão de obra lançado no período');
   expect(texto).toContain('confira o custo completo no DRE obras');
   expect(texto).not.toContain('Maiores custos do mês');
-  expect(texto).toContain('Mão de obra sem VT/VR');
   expect(texto).toContain('Mão de obra com VT/VR');
-  expect(texto).toContain('Inclui encargos e provisões');
+  expect(texto).toContain('Com encargos e provisões');
   expect(texto).not.toContain('Custo total de mão de obra');
 });

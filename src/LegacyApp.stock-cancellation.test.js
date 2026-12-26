@@ -16,7 +16,7 @@ describe("DATA-002 — estorno de movimento de estoque",()=>{
 
   it("a tela exige motivo e delega o estorno ao comando, sem filtrar o registro localmente",()=>{
     const block=estoqueViewSource.slice(estoqueViewSource.indexOf("const excluirMov ="),estoqueViewSource.indexOf("//  Composição",estoqueViewSource.indexOf("const excluirMov =")));
-    expect(block).toContain("Motivo do estorno do movimento de estoque");
+    expect(block).toContain("await pedirMotivo(");
     expect(block).toContain("STOCK_COMMAND.MATERIAL_MOVEMENT_REVERSED");
     expect(block).not.toContain("movEstoque: (data.movEstoque||[]).filter");
   });

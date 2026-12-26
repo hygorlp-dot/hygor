@@ -100,7 +100,7 @@ export function DreIntegration({kind,currentUser,obraId="",year,month,period="me
   // A DRE empresarial é mensal e não está disponível para perfil de obra.
   const canNavigate=navigate&&allowed&&(target==="dre"||(!scope.obraId&&period==="mes"));
   return <section className="dre-integration" aria-label="Integração com o DRE">
-    <details className="dre-integration__disclosure"><summary>Resultado no DRE{validPeriod?` · ${String(scope.month+1).padStart(2,"0")}/${scope.year}`:""}</summary>
+    <details className="workspace-disclosure"><summary>Resultado no DRE{validPeriod?` · ${String(scope.month+1).padStart(2,"0")}/${scope.year}`:""}</summary>
     <div className="dre-integration__intro"><div><strong>Como este fluxo aparece no <Termo dica={DICA_DRE}>DRE</Termo></strong><p>{notes[kind]}</p></div>{children}</div>
     {allowed&&validPeriod&&<div className="dre-integration__actions"><Button variant="secondary" type="button" onClick={()=>setOpen(value=>!value)} aria-expanded={open} aria-controls={id}>{open?"Ocultar valores do DRE":"Consultar valores no DRE"}</Button>
       {canNavigate&&<Button variant="secondary" type="button" onClick={()=>navigate(target,scope)}>Abrir DRE neste recorte</Button>}

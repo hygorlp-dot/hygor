@@ -69,7 +69,7 @@ function RetentionEditor({data,model,user,dispatchCommand,onClose}){
    onClose();
   }catch(e){setError(e.message);}finally{setBusy(false);}
  };
- return <><Modal title={'Garantia técnica · '+label(m)} onClose={guard.requestClose}>
+ return <><Modal title={'Garantia técnica · '+label(m)} guardEdits={false} onClose={guard.requestClose}>
   <HelpButton pageId="terc_garantia" allowedTabs={['terc','fin']} label="Ajuda da garantia técnica"/>
   <p>{contract?.name||'Contrato indisponível'} · {(initial.data.obras||[]).find(w=>w.id===m.obraId)?.name||m.obraId}. Beneficiário: {retention?.beneficiaryName||contract?.name||'Não disponível'}.</p>
   <FormSection title="Valores da origem" description="Bruto, tributos e beneficiário são reaproveitados; não há outro cadastro de contrato.">

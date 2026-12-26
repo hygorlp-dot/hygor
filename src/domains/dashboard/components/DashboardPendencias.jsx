@@ -1,10 +1,13 @@
-import { useState } from 'react';
 import { Button } from '../../../components/ui/button.jsx';
 import { contar } from '../../../design-system/copy.js';
 import { Badge } from '../../../design-system/primitives/Badge.jsx';
 import { RecordAction } from '../../../design-system/primitives/RecordAction.jsx';
 import { fmtDate } from '../../../legacy/format.js';
+import { useWorkspaceState } from '../../../navigation/workspace-session.jsx';
 import './dashboard-pendencias.css';
+
+// A lista já chega da mais grave para a menos grave; o resto abre em "Ver todas".
+const A_VISTA = 5;
 
 function WorkLabel({item}) {
   if (!item.names?.length) return item.setor;
@@ -23,7 +26,8 @@ export function resumoPendenciasTexto({total, criticas}) {
 // "Principais pendências", "Minhas tarefas por registro" e "Outras pendências": cada
 // pendência aparece uma vez, com os registros dela dentro da própria linha.
 export function DashboardPendencias({pendencias, onOpen, onOpenRecord}) {
-  const [filtro, setFiltro] = useState('todas');
+  const [filtro, setFiltro] = useWorkspaceState('home', 'pendenciasArea', 'todas');
+  const [todas, setTodas] = useWorkspaceState('home', 'pendenciasTodas', false);
   const setores = [...new Set(pendencias.itens.map(item => item.setor))];
   const setorAtivo = setores.includes(filtro) ? filtro : 'todas';
   const lista = setorAtivo === 'todas' ? pendencias.itens : pendencias.itens.filter(item => item.setor === setorAtivo);
@@ -41,7 +45,7 @@ export function DashboardPendencias({pendencias, onOpen, onOpenRecord}) {
     {!lista.length
       ? <p className="dashboard-pendencias__vazio">Nenhuma pendência no seu acesso hoje.</p>
       : <ol className="dashboard-pendencias__lista">
-        {lista.map((item, index) => <li key={item.id} className="dashboard-pendencias__item" data-critical={item.severidade === 3}>
+        {lista.map((item, index) => <li key={item.id} className="dashboard-pendencias__item" data-critical={item.severidade === 3} hidden={!todas && index >= A_VISTA}>
           <div className="dashboard-pendencias__linha">
             <div className="dashboard-pendencias__detalhe">
               <strong>{item.titulo}{item.severidade === 3 && <> <Badge tone="danger">Crítica</Badge></>}</strong>
@@ -66,5 +70,6 @@ export function DashboardPendencias({pendencias, onOpen, onOpenRecord}) {
           </details>}
         </li>)}
       </ol>}
+    {lista.length > A_VISTA && <Button type="button" variant="quiet" size="sm" aria-expanded={todas} onClick={() => setTodas(valor => !valor)}>{todas ? `Ver só as ${A_VISTA} primeiras` : `Ver todas (${lista.length})`}</Button>}
   </section>;
 }

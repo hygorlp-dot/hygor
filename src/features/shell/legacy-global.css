@@ -1,5 +1,4 @@
-// CSS global legado do ERP, injetado por <style>. Saiu de LegacyApp.jsx em 14/12/2026.
-export const LEGACY_GLOBAL_CSS = `
+/* CSS global legado do ERP. LegacyApp o injeta por <style>, depois da folha principal: importe com ?inline. */
 @keyframes chatMentionPulse{0%,100%{box-shadow:var(--arcd-shadow-md)}50%{box-shadow:0 0 0 8px color-mix(in srgb, var(--arcd-focus-ring) 28%, transparent), var(--arcd-shadow-md)}}
 @keyframes chatMessageFlash{0%,100%{outline-color:transparent}35%{outline-color:var(--arcd-focus-ring)}}
 .chat-mention-pulse{animation:chatMentionPulse 1.4s ease-in-out infinite}
@@ -57,7 +56,8 @@ body{
    hierarquia sem apagar KPIs e números de operação. */
 main h1{font-family:var(--type-display)!important;font-size:var(--fs-page-title)!important;font-weight:600!important;line-height:1.12!important;letter-spacing:-.55px!important}
 main h2:not(.page-hero__title){font-family:var(--type-display)!important;font-size:var(--fs-section-title)!important;font-weight:600!important;line-height:1.18!important;letter-spacing:-.32px!important}
-main h3:not(.arcd-dialog__title):not(.arcd-heading-page){font-family:var(--type-display)!important;font-size:var(--fs-card-title)!important;font-weight:600!important;line-height:1.24!important;letter-spacing:-.12px!important}
+/* A exceção repetida só mantém o peso que a regra sempre teve. */
+main h3:not(.arcd-heading-page):not(.arcd-heading-page){font-family:var(--type-display)!important;font-size:var(--fs-card-title)!important;font-weight:600!important;line-height:1.24!important;letter-spacing:-.12px!important}
 main table{font-size:var(--arcd-type-table);font-variant-numeric:tabular-nums}
 main th{font-size:var(--arcd-type-label);font-weight:600;letter-spacing:.1px;text-transform:none;color:var(--arcd-text-secondary)}
 main input:not([type="checkbox"]):not([type="radio"]),main select,main textarea{font-size:var(--arcd-type-control)!important;line-height:1.5}
@@ -347,4 +347,3 @@ div::-webkit-scrollbar{height:0;width:0}
 @media(max-width:767px){
     .ponto-legend-help{margin-left:0;width:100%}
 }
-`;

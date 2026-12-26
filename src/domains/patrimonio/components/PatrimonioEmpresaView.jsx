@@ -22,6 +22,12 @@ const CATEGORIAS=["Informática","Telefonia","Ferramentas","Máquinas","Móveis"
 const STATUS=[{v:"ativo",l:"Ativo"},{v:"em_uso",l:"Em uso"},{v:"manutencao",l:"Manutenção"},{v:"extraviado",l:"Extraviado"},{v:"baixado",l:"Baixado"}];
 const LOCAIS=[{v:"empresa",l:"Sede / empresa"},{v:"almoxarifado",l:"Almoxarifado"},{v:"obra",l:"Obra (somente localização)"},{v:"funcionario",l:"Com funcionário"},{v:"outro",l:"Outro"}];
 const card={background:C.card,border:"1px solid "+C.border,borderRadius:"var(--arcd-box-radius)",padding:14};
+const SEM_DOCUMENTO={v:"sem_documento",l:"Sem nota ou documento"};
+const temDocumento=a=>Boolean(a.invoice?.document?.path||a.invoice?.number);
+const EVENTOS={ASSET_CREATED:"Bem cadastrado",ASSET_UPDATED:"Cadastro alterado",ASSET_MOVED:"Local ou responsável alterado",ASSET_STATUS_CHANGED:"Situação alterada"};
+// O servidor exige motivo com pelo menos 5 letras para tirar o bem de uso.
+const exigeMotivo=status=>status==="baixado"||status==="extraviado";
+const Falha=({children})=>children?<p role="alert" style={{color:"var(--arcd-danger-text)"}}>{children}</p>:null;
 const money=v=>Number(v||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const digits=v=>String(v||"").replace(/\D/g,"");
 const key=prefix=>(prefix+"-"+(globalThis.crypto?.randomUUID?.()||Date.now()+"-"+Math.random().toString(36).slice(2))).replace(/[^a-zA-Z0-9_-]/g,"").slice(0,160);
@@ -37,7 +43,7 @@ const vazio=()=>({id:uid(),assetTag:"",name:"",category:"Outros",description:"",
   invoice:{number:"",series:"",accessKey:"",issueDate:"",supplierName:"",supplierDocument:"",supplierId:"",totalValue:0,itemNumber:0,unitIndex:1,sourceQuantity:1,itemDescription:"",itemValue:0,source:"manual",confidence:0,document:{}},
   photo:{name:"",url:"",path:"",mime:"",size:0},notes:"",version:0});
 
-function AssetForm({asset,setAsset,onSave,onClose,busy,showToast}){
+function AssetForm({asset,setAsset,onSave,onClose,busy,erro,showToast}){
   const F=k=>v=>setAsset(s=>({...s,[k]:v}));
   const selectPhoto=async f=>{
     if(!f)return;
@@ -61,7 +67,7 @@ function AssetForm({asset,setAsset,onSave,onClose,busy,showToast}){
       <Inp label="Local inicial" value={asset.location?.label||""} onChange={v=>setAsset(s=>({...s,location:{...(s.location||{}),label:v}}))} placeholder="Sede, almoxarifado ou local atual"/>
       <Inp label="Responsável inicial pelo bem" value={asset.custodian?.name||""} onChange={v=>setAsset(s=>({...s,custodian:{...(s.custodian||{}),name:v,type:v?"external":""}}))}/>
     </>}
-    {!!asset.version&&<div style={card}><b>Controle operacional</b><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>Situação: {STATUS.find(s=>s.v===asset.status)?.l||asset.status} · Local: {asset.location?.label||"Sede"}. Use as ações "Mover" e "Status" na lista para manter o histórico auditável.</p></div>}
+    {!!asset.version&&<div style={card}><b>Controle operacional</b><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>Situação: {STATUS.find(s=>s.v===asset.status)?.l||asset.status} · Local: {asset.location?.label||"Sede"}. Use Mover e Alterar situação, na lista, para manter o histórico.</p></div>}
     <div style={card}>
       <b>Foto do bem</b>
       <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>Tire uma foto ou escolha da galeria. JPG, PNG ou WEBP, até {PATRIMONY_DOCUMENT_MAX_MB} MB.</p>
@@ -70,9 +76,10 @@ function AssetForm({asset,setAsset,onSave,onClose,busy,showToast}){
       <input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>selectPhoto(e.target.files?.[0]||null)} style={{marginTop:"var(--arcd-space-2)"}}/>
       {asset._photoUpload&&<p style={{fontSize:"var(--arcd-type-caption)",color:C.green,marginTop:"var(--arcd-space-1)"}}>Nova foto pronta para salvar.</p>}
     </div>
-    <div style={card}><b>Nota fiscal</b><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>{asset.invoice?.number?"NF "+asset.invoice.number+" · "+(asset.invoice.supplierName||"Fornecedor"):"Sem nota vinculada"}</p>{asset.invoice?.document?.path&&<button type="button" onClick={async()=>{const tab=window.open("about:blank","_blank");const r=await obterDocumentoPatrimonio(asset.invoice.document.path);if(r.ok&&r.url&&tab){tab.location.href=r.url;}else{tab?.close();}}} style={{border:0,background:"transparent",padding:0,color:C.blue,textAlign:"left",cursor:"pointer"}}>Abrir documento fiscal</button>}</div>
+    <div style={card}><b>Nota fiscal</b><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>{asset.invoice?.number?"NF "+asset.invoice.number+" · "+(asset.invoice.supplierName||"Fornecedor"):"Sem nota vinculada"}</p>{asset.invoice?.document?.path&&<button type="button" onClick={async()=>{const tab=window.open("about:blank","_blank");const r=await obterDocumentoPatrimonio(asset.invoice.document.path);if(r.ok&&r.url&&tab){tab.location.href=r.url;}else{tab?.close();showToast(r.error||"Não foi possível abrir o documento.","error");}}} style={{border:0,background:"transparent",padding:0,color:C.blue,textAlign:"left",cursor:"pointer"}}>Abrir documento fiscal</button>}</div>
     <Inp label="Observações" value={asset.notes||""} onChange={F("notes")}/>
-    <div style={{display:"flex",justifyContent:"flex-end",gap:"var(--arcd-space-2)"}}><Btn v="secondary" onClick={onClose}>Cancelar</Btn><Btn onClick={onSave} disabled={busy||!String(asset.name||"").trim()}>{busy?"Salvando...":"Salvar"}</Btn></div>
+    <Falha>{erro}</Falha>
+    <div style={{display:"flex",justifyContent:"flex-end",alignItems:"center",flexWrap:"wrap",gap:"var(--arcd-space-2)"}}>{!String(asset.name||"").trim()&&<span className="arcd-body-muted">Informe o bem para salvar.</span>}<Btn v="secondary" onClick={onClose}>Cancelar</Btn><Btn onClick={onSave} loading={busy&&"Salvando…"} disabled={!String(asset.name||"").trim()} disabledReason="Informe o bem para salvar.">Salvar</Btn></div>
   </div></Modal>;
 }
 
@@ -140,16 +147,18 @@ function ImportInvoice({data,dispatchCommand,showToast,onClose}){
 
 export default function PatrimonioEmpresaView({data,showToast,dispatchCommand}){
   const {isMobile}=useBreakpoint();
-  const [search,setSearch]=useState(""),[status,setStatus]=useState("ativos"),[editor,setEditor]=useState(null),[importing,setImporting]=useState(false),[busy,setBusy]=useState(false);
+  const [search,setSearch]=useState(""),[status,setStatus]=useState("ativos"),[editor,setEditor]=useState(null),[importing,setImporting]=useState(false),[busy,setBusy]=useState(false),[gerando,setGerando]=useState(false);
+  const [erro,setErro]=useState("");   // falha da gravação, mostrada no próprio diálogo
   const [move,setMove]=useState(null),[statusEdit,setStatusEdit]=useState(null),[history,setHistory]=useState(null);
   const [menuAberto,setMenuAberto]=useState("");
+  useEffect(()=>setErro(""),[editor?.id,move?.id,statusEdit?.id]);
   // Ao abrir o menu "Mais ações", o foco vai para o primeiro item (só na abertura).
   useEffect(()=>{if(!menuAberto)return;const menu=[...document.querySelectorAll("[data-menu-de]")].find(el=>el.dataset.menuDe===String(menuAberto));menu?.querySelector("[role=menuitem]")?.focus();},[menuAberto]);
   const assets=Array.isArray(data?.companyAssets)?data.companyAssets:[];
-  const filtered=useMemo(()=>assets.filter(a=>(status==="todos"||status==="ativos"&&a.active!==false||a.status===status)&&(!search.trim()||[a.assetTag,a.name,a.category,a.serialNumber,a.imei,a.invoice?.number,a.invoice?.supplierName].some(v=>String(v||"").toLowerCase().includes(search.toLowerCase())))),[assets,search,status]);
+  const filtered=useMemo(()=>assets.filter(a=>(status==="todos"||status==="ativos"&&a.active!==false||status===SEM_DOCUMENTO.v&&a.active!==false&&!temDocumento(a)||a.status===status)&&(!search.trim()||[a.assetTag,a.name,a.category,a.serialNumber,a.imei,a.invoice?.number,a.invoice?.supplierName].some(v=>String(v||"").toLowerCase().includes(search.toLowerCase())))),[assets,search,status]);
   const assetPage=useRecordPage("patrimonio",filtered,JSON.stringify([search,status]));
-  const active=assets.filter(a=>a.active!==false),total=active.reduce((s,a)=>s+Number(a.acquisitionValue||0),0),docs=active.filter(a=>a.invoice?.document?.path||a.invoice?.number).length;
-  const save=async()=>{setBusy(true);try{
+  const active=assets.filter(a=>a.active!==false),total=active.reduce((s,a)=>s+Number(a.acquisitionValue||0),0),docs=active.filter(temDocumento).length;
+  const save=async()=>{setBusy(true);setErro("");try{
     const {_photoUpload,_photoPreview,...assetBase}=editor||{};
     let assetToSave=assetBase;
     if(_photoUpload){
@@ -160,13 +169,15 @@ export default function PatrimonioEmpresaView({data,showToast,dispatchCommand}){
     const r=await dispatchCommand({type:OPERATIONAL_COMMAND.ASSET_SAVED,idempotencyKey:key("asset-save"),expectedVersion:Number(editor?.version||0),payload:{asset:assetToSave}});
     if(!r.ok)throw new Error(r.reason||"Falha ao salvar.");
     showToast(editor.version?"Patrimônio atualizado.":"Patrimônio cadastrado.");setEditor(null);
-  }catch(e){showToast(e.message,"error");}finally{setBusy(false);}};
-  const saveMove=async()=>{setBusy(true);try{const r=await dispatchCommand({type:OPERATIONAL_COMMAND.ASSET_MOVED,idempotencyKey:key("asset-move"),expectedVersion:Number(move?.version||0),payload:{assetId:move.id,location:move.location,custodian:move.custodian,reason:move.reason||""}});if(!r.ok)throw new Error(r.reason||"Falha ao movimentar patrimônio.");showToast("Movimentação patrimonial registrada.");setMove(null);}catch(e){showToast(e.message||"Falha ao movimentar.","error");}finally{setBusy(false);}};
-  const saveStatus=async()=>{setBusy(true);try{const r=await dispatchCommand({type:OPERATIONAL_COMMAND.ASSET_STATUS_CHANGED,idempotencyKey:key("asset-status"),expectedVersion:Number(statusEdit?.version||0),payload:{assetId:statusEdit.id,status:statusEdit.nextStatus,reason:statusEdit.reason||""}});if(!r.ok)throw new Error(r.reason||"Falha ao alterar situação.");showToast("Situação patrimonial atualizada.");setStatusEdit(null);}catch(e){showToast(e.message||"Falha ao alterar situação.","error");}finally{setBusy(false);}};
+  }catch(e){setErro(e.message||"Não foi possível salvar. Tente de novo.");}finally{setBusy(false);}};
+  const saveMove=async()=>{setBusy(true);setErro("");try{const r=await dispatchCommand({type:OPERATIONAL_COMMAND.ASSET_MOVED,idempotencyKey:key("asset-move"),expectedVersion:Number(move?.version||0),payload:{assetId:move.id,location:move.location,custodian:move.custodian,reason:move.reason||""}});if(!r.ok)throw new Error(r.reason||"Falha ao movimentar patrimônio.");showToast("Movimentação patrimonial registrada.");setMove(null);}catch(e){setErro(e.message||"Falha ao movimentar. Tente de novo.");}finally{setBusy(false);}};
+  const saveStatus=async()=>{setBusy(true);setErro("");try{const r=await dispatchCommand({type:OPERATIONAL_COMMAND.ASSET_STATUS_CHANGED,idempotencyKey:key("asset-status"),expectedVersion:Number(statusEdit?.version||0),payload:{assetId:statusEdit.id,status:statusEdit.nextStatus,reason:statusEdit.reason||""}});if(!r.ok)throw new Error(r.reason||"Falha ao alterar situação.");showToast("Situação patrimonial atualizada.");setStatusEdit(null);}catch(e){setErro(e.message||"Falha ao alterar situação. Tente de novo.");}finally{setBusy(false);}};
   const gerarRelatorio=async()=>{
-    if(!filtered.length){showToast("Nenhum patrimônio no recorte atual para gerar o relatório.","error");return;}
-    const statusLabel=status==="todos"?"Todos os bens":status==="ativos"?"Bens ativos":(STATUS.find(item=>item.v===status)?.l||status);
+    if(!filtered.length){showToast("Nenhum bem com estes filtros para gerar o relatório.","error");return;}
+    const statusLabel=status==="todos"?"Todos os bens":status==="ativos"?"Bens ativos":([SEM_DOCUMENTO,...STATUS].find(item=>item.v===status)?.l||status);
     const filtro="Recorte: "+statusLabel+(search.trim()?' · Busca: "'+search.trim()+'"':"");
+    setGerando(true);
+    try{
     const photos=await loadPatrimonyPhotos(filtered,obterDocumentoPatrimonio);
     const html=buildPatrimonyReportHtml({
       assets:filtered,
@@ -175,22 +186,23 @@ export default function PatrimonioEmpresaView({data,showToast,dispatchCommand}){
       photos,
     });
     openReportPreview(html);
+    }catch{showToast("Não foi possível gerar o relatório. Tente de novo.","error");}finally{setGerando(false);}
   };
   const newAsset=<Btn onClick={()=>setEditor(vazio())}><Ic n="plus"/> Novo bem</Btn>;
   return <div className="anim patrimony-workspace" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
     <PageHero title="Patrimônio da empresa" description="Cadastre bens e consulte a localização e o histórico." statsDisclosure={isMobile}
-      stats={[{label:"Bens ativos",value:String(active.length),detail:assets.length>active.length?`${contar(assets.length-active.length,"bem baixado","bens baixados")} fora da conta`:"Em uso ou guardados"},{label:"Valor de aquisição",value:money(total),detail:"Soma dos bens ativos"},{label:"Com nota fiscal ou documento",value:active.length?`${docs} de ${active.length}`:"Sem bens ativos",detail:active.length&&docs<active.length?contar(active.length-docs,"bem sem documento","bens sem documento"):active.length?"Todos com documento":"Cadastre ou importe um bem",color:active.length&&docs<active.length?C.orange:undefined}]}
+      stats={[{label:"Bens ativos",value:String(active.length),detail:assets.length>active.length?`${contar(assets.length-active.length,"bem baixado","bens baixados")} fora da conta`:"Em uso ou guardados"},{label:"Valor de aquisição",value:money(total),detail:"Soma dos bens ativos"},{label:"Com nota fiscal ou documento",value:active.length?`${docs} de ${active.length}`:"Sem bens ativos",detail:active.length&&docs<active.length?<RecordAction onClick={()=>{setSearch("");setStatus(SEM_DOCUMENTO.v);}}>{contar(active.length-docs,"bem sem documento","bens sem documento")}</RecordAction>:active.length?"Todos com documento":"Cadastre ou importe um bem",color:active.length&&docs<active.length?C.orange:undefined}]}
       actions={<div className={isMobile?"flex flex-col items-start gap-2":"flex flex-wrap gap-2"}>
         {isMobile&&newAsset}
         <TaskDisclosure enabled={isMobile} summary="Relatório e importação">
           <div className="flex flex-wrap gap-2">
-            <Btn v="secondary" onClick={gerarRelatorio}><Ic n="fileText"/> Relatório</Btn>
+            <Btn v="secondary" onClick={gerarRelatorio} loading={gerando&&"Preparando fotos…"}><Ic n="fileText"/> Relatório</Btn>
             <Btn v="secondary" onClick={()=>setImporting(true)}><Ic n="receipt"/> Importar NF</Btn>
           </div>
         </TaskDisclosure>
         {!isMobile&&newAsset}
       </div>}/>
-    <FilterBar layout="grid" label="Filtros do patrimônio" className="patrimony-filters"><div><Inp label="Buscar" value={search} onChange={setSearch} placeholder="Código, bem, série, IMEI, NF ou fornecedor"/></div><div><Sel label="Situação" value={status} onChange={setStatus} options={[{v:"ativos",l:"Ativos"},{v:"todos",l:"Todos"}].concat(STATUS)}/></div></FilterBar>
+    <FilterBar layout="grid" label="Filtros do patrimônio" className="patrimony-filters"><div><Inp label="Buscar" value={search} onChange={setSearch} placeholder="Código, bem, série, IMEI, NF ou fornecedor"/></div><div><Sel label="Situação" value={status} onChange={setStatus} options={[{v:"ativos",l:"Ativos"},{v:"todos",l:"Todos"}].concat(SEM_DOCUMENTO,STATUS)}/></div></FilterBar>
     {/* Nome abre o cadastro; movimentação fica junto ao registro. */}
     <section className="patrimonio-lista" aria-label="Bens patrimoniais">
       <p className="patrimonio-lista__nota">O bem pertence à empresa. Uma obra pode aparecer apenas como localização temporária.</p>
@@ -204,7 +216,7 @@ export default function PatrimonioEmpresaView({data,showToast,dispatchCommand}){
         {(isMobile?assetPage.rows:filtered).map(a=>{const aberto=menuAberto===a.id;const fechar=()=>setMenuAberto("");return <div key={a.id} className="patrimonio-lista__linha" data-mobile={isMobile||undefined}>
           <div className="patrimonio-lista__bem"><RecordAction className="patrimonio-lista__nome" aria-label={`Abrir cadastro de ${a.name}`} onClick={()=>setEditor(JSON.parse(JSON.stringify(a)))}>{a.name}</RecordAction><span className="patrimonio-lista__meta">{a.assetTag||"Sem código"}{a.serialNumber?", série "+a.serialNumber:""}{a.imei?", IMEI "+a.imei:""}</span></div>
           <div><Badge color={a.status==="baixado"?C.muted:a.status==="extraviado"?C.red:a.status==="manutencao"?C.orange:C.muted}>{STATUS.find(s=>s.v===a.status)?.l||a.status}</Badge></div>
-          <div className="patrimonio-lista__local"><span>{a.location?.label||"Sede"}</span><span className="patrimonio-lista__meta">{a.invoice?.number?"NF "+a.invoice.number:"Sem NF"}</span></div>
+          <div className="patrimonio-lista__local"><span>{a.location?.label||"Sede"}</span><span className="patrimonio-lista__meta">{a.custodian?.name?`Com ${a.custodian.name} · `:""}{a.invoice?.number?"NF "+a.invoice.number:"Sem NF"}</span></div>
           <div className="patrimonio-lista__num"><span className="patrimony-value-label">Valor de aquisição</span>{money(a.acquisitionValue)}</div>
           <div className="patrimonio-lista__acoes" onKeyDown={e=>{if(e.key==="Escape"&&aberto){fechar();e.currentTarget.querySelector("[aria-haspopup]")?.focus();}}} onBlur={e=>{if(aberto&&!e.currentTarget.contains(e.relatedTarget))fechar();}}>
             {a.active!==false&&<Btn size="sm" v="secondary" onClick={()=>setMove({...JSON.parse(JSON.stringify(a)),reason:""})}>Mover</Btn>}
@@ -213,14 +225,14 @@ export default function PatrimonioEmpresaView({data,showToast,dispatchCommand}){
               {aberto&&<div role="menu" className="patrimonio-lista__popover" data-menu-de={a.id}>
                 {a.photo?.path&&<button type="button" role="menuitem" onClick={async()=>{fechar();const tab=window.open("about:blank","_blank");const r=await obterDocumentoPatrimonio(a.photo.path);if(r.ok&&r.url&&tab){tab.location.href=r.url;}else{tab?.close();showToast(r.error||"Não foi possível abrir a foto.","error");}}}>Foto</button>}
                 <button type="button" role="menuitem" onClick={()=>{fechar();setHistory(a);}}>Histórico</button>
-                {a.active!==false&&<button type="button" role="menuitem" onClick={()=>{fechar();setStatusEdit({...a,nextStatus:a.status,reason:""});}}>Alterar status…</button>}
+                {a.active!==false&&<button type="button" role="menuitem" onClick={()=>{fechar();setStatusEdit({...a,nextStatus:a.status,reason:""});}}>Alterar situação…</button>}
               </div>}
             </div>
           </div>
         </div>;})}
       </>}
     </section>
-    {editor&&<AssetForm asset={editor} setAsset={setEditor} onSave={save} onClose={()=>setEditor(null)} busy={busy} showToast={showToast}/>}
+    {editor&&<AssetForm asset={editor} setAsset={setEditor} onSave={save} onClose={()=>setEditor(null)} busy={busy} erro={erro} showToast={showToast}/>}
     {importing&&<ImportInvoice data={data} dispatchCommand={dispatchCommand} showToast={showToast} onClose={()=>setImporting(false)}/>}
     {move&&<Modal title="Movimentar patrimônio" onClose={()=>setMove(null)}><div style={{display:"grid",gap:"var(--arcd-space-2)"}}>
       <b>{move.name}</b>
@@ -228,16 +240,19 @@ export default function PatrimonioEmpresaView({data,showToast,dispatchCommand}){
       <Inp label="Local atual" value={move.location?.label||""} onChange={v=>setMove(s=>({...s,location:{...(s.location||{}),label:v}}))} placeholder="Ex.: Sede, almoxarifado, H2 04"/>
       <Inp label="Responsável pelo bem" value={move.custodian?.name||""} onChange={v=>setMove(s=>({...s,custodian:{...(s.custodian||{}),name:v,type:v?"external":""}}))}/>
       <Inp label="Motivo / observação" value={move.reason||""} onChange={v=>setMove(s=>({...s,reason:v}))}/>
-      <div style={{display:"flex",justifyContent:"flex-end",gap:"var(--arcd-space-2)"}}><Btn v="secondary" onClick={()=>setMove(null)}>Cancelar</Btn><Btn onClick={saveMove} disabled={busy}>{busy?"Salvando...":"Registrar movimentação"}</Btn></div>
+      <Falha>{erro}</Falha>
+      <div style={{display:"flex",justifyContent:"flex-end",gap:"var(--arcd-space-2)"}}><Btn v="secondary" onClick={()=>setMove(null)}>Cancelar</Btn><Btn onClick={saveMove} loading={busy&&"Salvando…"}>Registrar movimentação</Btn></div>
     </div></Modal>}
-    {statusEdit&&<Modal title="Alterar situação patrimonial" onClose={()=>setStatusEdit(null)}><div style={{display:"grid",gap:"var(--arcd-space-2)"}}>
+    {statusEdit&&(()=>{const baixa=statusEdit.nextStatus==="baixado",falta=exigeMotivo(statusEdit.nextStatus)&&String(statusEdit.reason||"").trim().length<5?"Escreva o motivo para continuar.":"";return <Modal title="Alterar situação patrimonial" onClose={()=>setStatusEdit(null)}><div style={{display:"grid",gap:"var(--arcd-space-2)"}}>
       <b>{statusEdit.name}</b>
       <Sel label="Nova situação" value={statusEdit.nextStatus||"ativo"} onChange={v=>setStatusEdit(s=>({...s,nextStatus:v}))} options={STATUS}/>
-      <Inp label="Motivo" value={statusEdit.reason||""} onChange={v=>setStatusEdit(s=>({...s,reason:v}))} placeholder="Obrigatório para baixa ou extravio"/>
-      <div style={{display:"flex",justifyContent:"flex-end",gap:"var(--arcd-space-2)"}}><Btn v="secondary" onClick={()=>setStatusEdit(null)}>Cancelar</Btn><Btn onClick={saveStatus} disabled={busy}>{busy?"Salvando...":"Confirmar"}</Btn></div>
-    </div></Modal>}
+      {baixa&&<p>O bem sai da lista de ativos e o histórico é mantido. A baixa não pode ser desfeita.</p>}
+      <Inp label={exigeMotivo(statusEdit.nextStatus)?"Motivo *":"Motivo"} value={statusEdit.reason||""} onChange={v=>setStatusEdit(s=>({...s,reason:v}))} description={exigeMotivo(statusEdit.nextStatus)?"Obrigatório para baixa ou extravio.":undefined}/>
+      <Falha>{erro}</Falha>
+      <div style={{display:"flex",justifyContent:"flex-end",alignItems:"center",flexWrap:"wrap",gap:"var(--arcd-space-2)"}}>{falta&&<span className="arcd-body-muted">{falta}</span>}<Btn v="secondary" onClick={()=>setStatusEdit(null)}>Cancelar</Btn><Btn v={baixa?"destructive":"primary"} onClick={saveStatus} loading={busy&&"Salvando…"} disabled={Boolean(falta)} disabledReason={falta}>{baixa?"Dar baixa no bem":"Salvar situação"}</Btn></div>
+    </div></Modal>;})()}
     {history&&<Modal title={"Histórico · "+history.name} onClose={()=>setHistory(null)}><div style={{display:"grid",gap:"var(--arcd-space-2)",maxHeight:"60vh",overflowY:"auto"}}>
-      {!(history.operationalHistory||[]).length?<p style={{color:"var(--arcd-text-secondary)"}}>Sem eventos registrados.</p>:[...(history.operationalHistory||[])].reverse().map(event=><div key={event.id} style={card}><b style={{fontSize:"var(--arcd-type-body)"}}>{event.type}</b><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{event.at?new Date(event.at).toLocaleString("pt-BR"):""}{event.actorName?" · "+event.actorName:""}</p>{event.after?.reason&&<p style={{fontSize:"var(--arcd-type-label)",marginTop:"var(--arcd-space-1)"}}>{event.after.reason}</p>}</div>)}
+      {!(history.operationalHistory||[]).length?<p className="arcd-body-muted">Sem eventos registrados.</p>:[...(history.operationalHistory||[])].reverse().map(event=><div key={event.id} style={card}><b style={{fontSize:"var(--arcd-type-body)"}}>{EVENTOS[event.type]||"Outra alteração"}{event.type==="ASSET_STATUS_CHANGED"&&event.after?.status?`: ${STATUS.find(s=>s.v===event.after.status)?.l||event.after.status}`:""}</b><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{event.at?new Date(event.at).toLocaleString("pt-BR"):""}{event.actorName?" · "+event.actorName:""}</p>{event.after?.reason&&<p style={{fontSize:"var(--arcd-type-label)",marginTop:"var(--arcd-space-1)"}}>{event.after.reason}</p>}</div>)}
     </div></Modal>}
   </div>;
 }

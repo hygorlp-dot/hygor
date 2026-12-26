@@ -1,3 +1,4 @@
+import { contar } from "../../design-system/copy.js";
 import { rentalProjectOptions } from "./company-rental-links.js";
 // Central operacional de locações (aba "Locações" da Central de locação de
 // equipamentos). Domínio puro: não depende de React, DOM ou API.
@@ -89,6 +90,16 @@ const groupBy = (items, pick) => {
   return map;
 };
 
+// Prazo da locação em aberto: vencida, perto de vencer ou sem alerta. É a fonte
+// única do atraso na lista, no cartão da frota e no mapa.
+export const rentalDueStatus = (rental, hoje) => {
+  const plannedEnd = rental.plannedEndDate || rental.dataPrevistaFim || "";
+  if (rental.fim || !isIso(plannedEnd) || rentalSituation(rental, hoje) !== RENTAL_SITUATION.ACTIVE) return null;
+  const restantes = daysBetween(hoje, plannedEnd);
+  if (restantes < 0) return { tipo: "vencida", dias: -restantes };
+  return restantes <= 7 ? { tipo: "vence", dias: restantes } : null;
+};
+
 // Uma linha por locação, já com tudo que a tabela, os filtros e o detalhe
 // precisam. `periodo` só decide o recorte de valor/dias; nada aqui grava.
 export const buildRentalRows = (data = {}, { periodo, hoje }) => {
@@ -122,12 +133,7 @@ export const buildRentalRows = (data = {}, { periodo, hoje }) => {
     const cobContrato = diasContrato && !cancelada ? cobrancaLocacao(rental, equipment, diasContrato) : null;
 
     const plannedEnd = rental.plannedEndDate || rental.dataPrevistaFim || "";
-    let vencimento = null;
-    if (situacao === RENTAL_SITUATION.ACTIVE && !rental.fim && isIso(plannedEnd)) {
-      const restantes = daysBetween(hoje, plannedEnd);
-      if (restantes < 0) vencimento = { tipo: "vencida", dias: -restantes };
-      else if (restantes <= 7) vencimento = { tipo: "vence", dias: restantes };
-    }
+    const vencimento = rentalDueStatus(rental, hoje);
 
     const unitTags = (rental.equipmentUnitIds || []).map(id => units.get(String(id))?.assetTag).filter(Boolean);
     const row = {
@@ -454,8 +460,8 @@ export const rentalPeriodText = row => `${formatDate(row.inicio)} → ${row.canc
 
 export const vencimentoText = vencimento => {
   if (!vencimento) return "";
-  if (vencimento.tipo === "vencida") return `Vencida há ${vencimento.dias} dia(s)`;
-  return vencimento.dias === 0 ? "Vence hoje" : `Vence em ${vencimento.dias} dia(s)`;
+  if (vencimento.tipo === "vencida") return `Vencida há ${contar(vencimento.dias, "dia", "dias")}`;
+  return vencimento.dias === 0 ? "Vence hoje" : `Vence em ${contar(vencimento.dias, "dia", "dias")}`;
 };
 
 // Valor da célula "Valor no período": o número, ou o motivo de não haver um.
@@ -464,7 +470,7 @@ export const rentalValueCell = row => {
   if (row.diasNoPeriodo === 0) return { kind: "fora", amount: null, note: row.situacao === "programada" ? `inicia em ${formatDate(row.inicio)}` : "sem dias no período" };
   if (row.semTarifa) return { kind: "sem_tarifa", amount: null, note: "" };
   const composition = row.composicao && !/^\d+ dias?$/.test(row.composicao) ? ` · ${row.composicao}` : "";
-  return { kind: "valor", amount: row.valorPeriodo, note: `${row.diasNoPeriodo} dia(s)${composition}` };
+  return { kind: "valor", amount: row.valorPeriodo, note: `${contar(row.diasNoPeriodo, "dia", "dias")}${composition}` };
 };
 
 // Nota sob a cobrança: de onde vem o valor mostrado (fatura emitida x só medido).

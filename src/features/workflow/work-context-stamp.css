@@ -2,7 +2,7 @@
 .work-context-stamp{display:flex;align-items:center;gap:var(--arcd-space-2);min-width:0;margin:0;}
 .work-context-stamp>span{font-size:var(--arcd-type-label);font-weight:600;color:var(--arcd-text-secondary);white-space:nowrap;}
 .work-context-stamp>strong{font-size:var(--arcd-type-body);font-weight:600;color:var(--arcd-text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.work-context-stamp>.arcd-select{min-width:0;max-width:16rem;}
+.work-context-stamp>.arcd-select{min-width:0;max-width:23rem;}
 /* No celular a linha do topo já tem marca, tela e cinco ações: espremida ali a obra
    mostrava só a primeira letra. O carimbo desce para uma linha própria, na largura
    toda (o contexto vira "contents" para o carimbo ser item da linha do topo). */

@@ -33,7 +33,7 @@ export default function BankImportReversal({data,statementId,user,dispatchComman
   }catch(e){setError(e.message);}finally{setBusy(false);}
  };
  const download=()=>{const a=document.createElement('a');a.href=plan.statement.originalFile.dataUrl;a.download=plan.statement.arquivo;a.click();};
- return <><Dialog open onOpenChange={open=>{if(!open)guard.requestClose();}} title="Reverter importação bancária">
+ return <><Dialog open guardEdits={false} onOpenChange={open=>{if(!open)guard.requestClose();}} title="Reverter importação bancária">
   <HelpButton pageId="conc_reverter" allowedTabs={['conc']} label="Ajuda da reversão"/>
   <FormSection title={plan.statement?.arquivo||'Extrato indisponível'} description="Somente extratos bancários. Demais origens de importação exigem revisão específica nesta etapa.">
    <p>{contar(plan.eligible.length,'movimento reversível','movimentos reversíveis')} · {contar(plan.rows.length-plan.eligible.length,'movimento protegido','movimentos protegidos')}. Reverter retira apenas pendências sem uso; não estorna pagamento, conciliação, receita ou custo no DRE. O original e os registros permanecem auditáveis.</p>

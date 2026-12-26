@@ -1,0 +1,88 @@
+// @vitest-environment jsdom
+import {act,useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import {afterEach,beforeEach,expect,it,vi} from 'vitest';
+import {today} from '../../../legacy/format.js';
+import {ConfirmacaoHost} from '../../../design-system/patterns/ConfirmacaoHost.jsx';
+import Planejamento from './PlanejamentoView.jsx';
+
+let host,root,latest,update,showToast,falhar;
+const inicial=()=>({obras:[{id:'o1',name:'Obra teste',status:'active'}],
+  orcamentos:[{id:'orc1',obraId:'o1',versionStatus:'rascunho',etapas:[{id:'e1',nome:'Fundações'}],itens:[{id:'i1',etapaId:'e1',descricao:'Concreto',quantidade:10,precoUnit:500}]}],
+  planos:[{id:'p1',obraId:'o1',budgetId:'orc1',budgetVersionId:'orc1',inicio:'2025-01-06',marcos:[],tarefas:[{id:'t1',etapaId:'e1',nome:'Fundações',inicio:'2025-01-06',fim:'2025-01-17',progresso:10,depende:[]}]}]});
+function App(){
+  const [data,setData]=useState(()=>latest);
+  update.mockImplementation(async next=>{
+    if(falhar)return {ok:false,reason:'Sem conexão'};
+    latest=typeof next==='function'?next(latest):next;setData(latest);return {ok:true};
+  });
+  return <><Planejamento data={data} update={update} showToast={showToast} obraIdFixo="o1" currentUser={{id:'u1',nome:'Admin',role:'admin'}}/><ConfirmacaoHost/></>;
+}
+const botao=(texto,base=document.body)=>[...base.querySelectorAll('button')].find(b=>b.textContent.trim()===texto);
+const clicar=el=>act(async()=>el.click());
+const tarefa=()=>latest.planos[0].tarefas[0];
+beforeEach(async()=>{
+  globalThis.IS_REACT_ACT_ENVIRONMENT=true;sessionStorage.clear();falhar=false;latest=inicial();update=vi.fn();showToast=vi.fn();
+  window.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}});
+  host=document.body.appendChild(document.createElement('div'));root=createRoot(host);
+  await act(async()=>root.render(<App/>));
+});
+afterEach(async()=>{await act(async()=>root.unmount());host.remove();});
+
+it('põe o cronograma logo após os indicadores e o contexto em um só Mais detalhes',async()=>{
+  const indicadores=host.querySelector('[aria-label="Avanço e orçamento"]'),gantt=host.querySelector('.planning-gantt');
+  expect(indicadores.nextElementSibling).toBe(gantt);
+  expect(host.textContent).not.toContain('Vínculos por item com valor');
+  const detalhes=[...host.querySelectorAll('details')].find(d=>d.textContent.startsWith('Mais detalhes'));
+  await act(async()=>{detalhes.open=true;detalhes.dispatchEvent(new Event('toggle'));});
+  expect(host.textContent).toContain('Vínculos por item com valor');
+  expect(host.textContent).toContain('Orçamento em uso no cronograma');
+});
+
+it('escreve Atrasada na linha, mostra a legenda e abre a tarefa pelo teclado',async()=>{
+  const linha=host.querySelector('.planning-gantt [role=button][tabindex="0"]');
+  expect(linha.textContent).toMatch(/Atrasada/);
+  expect(linha.textContent).toContain('Sem antecessora');
+  const legenda=host.querySelector('.planning-legend');
+  expect(legenda.closest('details')).toBeNull();
+  for(const item of ['A iniciar','Em andamento','Concluída','Crítica','Feriado','Hoje'])expect(legenda.textContent).toContain(item);
+  await act(async()=>linha.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true})));
+  expect(document.body.querySelector('[role=dialog]')).not.toBeNull();
+});
+
+const mudarFim=valor=>act(async()=>{
+  const campo=[...host.querySelectorAll('.planning-gantt input')].find(i=>i.value==='2025-01-17');
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(campo,valor);
+  campo.dispatchEvent(new Event('input',{bubbles:true}));campo.dispatchEvent(new Event('change',{bubbles:true}));campo.dispatchEvent(new FocusEvent('focusout',{bubbles:true}));
+});
+it('desfaz a última alteração de datas',async()=>{
+  await mudarFim('2025-01-22');
+  expect(tarefa().fim).toBe('2025-01-22');
+  await clicar(botao('Desfazer'));
+  expect(tarefa().fim).toBe('2025-01-17');
+  expect(botao('Desfazer')).toBeUndefined();
+});
+it('não oferece desfazer quando a data não foi gravada',async()=>{
+  falhar=true;await mudarFim('2025-01-22');
+  expect(tarefa().fim).toBe('2025-01-17');expect(botao('Desfazer')).toBeUndefined();
+});
+
+it('só remove a tarefa depois de confirmar',async()=>{
+  const abrir=async()=>clicar(host.querySelector('.planning-gantt [role=button][tabindex="0"]'));
+  const ultimo=()=>[...document.body.querySelectorAll('[role=dialog]')].at(-1);
+  await abrir();await clicar(botao('Remover'));
+  expect(ultimo().textContent).toContain('Remover “Fundações” do cronograma?');
+  await clicar(botao('Cancelar',ultimo()));
+  expect(latest.planos[0].tarefas).toHaveLength(1);
+  await clicar(botao('Remover'));await clicar(botao('Remover tarefa'));
+  expect(latest.planos[0].tarefas).toHaveLength(0);
+});
+
+it('a fotografia de datas só é anunciada quando o servidor confirma',async()=>{
+  await clicar([...host.querySelectorAll('button')].find(b=>b.textContent.trim()==='Planejado × Realizado'));
+  const salvar=()=>[...host.querySelectorAll('button')].find(b=>/fotografia|linha de base/i.test(b.textContent));
+  falhar=true;await clicar(salvar());expect(showToast).not.toHaveBeenCalled();
+  falhar=false;await clicar(salvar());
+  expect(latest.planos[0].baseline).toHaveLength(1);expect(latest.planos[0].baselineData).toBe(today());
+  expect(showToast).toHaveBeenCalledWith(expect.stringContaining('1 tarefa'));
+});

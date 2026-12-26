@@ -8,7 +8,7 @@ for(const width of [1440,390])test(`arrastar, confirmar e recuperar documento em
  await drop(page,name);await expect(page.getByLabel('Título do documento',{exact:false})).toHaveValue(name);await expect(page.getByRole('button',{name:'Trocar arquivo',exact:true})).toBeVisible();expect(uploads).toBe(0);
  await expect(page.getByLabel('Tipo de documento',{exact:true})).toHaveValue('file');await expect.poll(async()=>{const box=await page.getByLabel('Título do documento',{exact:false}).boundingBox();return box.y+box.height;}).toBeLessThan(820);await page.screenshot({path:`artifacts/files-drop-form-${width}.png`,fullPage:false});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- await page.getByRole('button',{name:'Salvar documento',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'Alteração salva.'})).toBeVisible();expect(uploads).toBe(1);
+ await page.getByRole('button',{name:'Salvar documento',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'Documento adicionado.'})).toBeVisible();expect(uploads).toBe(1);
  await page.reload();await expect(page.getByRole('button',{name,exact:true})).toBeVisible();expect(errors).toEqual([]);
 });
 test('modelo completa subpastas sem duplicar e preserva documentos',async({page})=>{

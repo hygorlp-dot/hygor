@@ -203,7 +203,7 @@ for(const view of ["anual","mensal","mensal fechado"])test(`abre o memorial, doc
   await dialog.locator("summary").filter({hasText:"Medição de janeiro"}).click();
   if(view==="mensal fechado"){
     await dialog.getByRole('button',{name:'Ver na Conciliação'}).click();
-    await expect(page.getByRole('heading',{name:'Conciliação Bancária'})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Conciliação bancária'})).toBeVisible();
     await expect(page.getByText('Crédito do memorial QA',{exact:true})).toBeVisible();
     await expect(page.getByText('Crédito alheio QA',{exact:true})).toHaveCount(0);
     await expect(page.getByText('Origem: Memorial do DRE · Automação pausada',{exact:true})).toBeVisible();

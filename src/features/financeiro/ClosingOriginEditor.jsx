@@ -28,7 +28,7 @@ export default function ClosingOriginEditor({row,data,user,dispatch,onClose,onAd
   if(!command)return;lock.current=true;setPending(true);setError('');
   try{const result=await dispatch(command);if(!result?.ok){recovery.fail(result);return;}onClose();}catch(err){recovery.fail(err);}finally{lock.current=false;setPending(false);}
  };
- return <><Modal title="Corrigir origem do fechamento" wide onClose={exit.requestClose}><div className="closing-origin-editor">
+ return <><Modal title="Corrigir origem do fechamento" wide guardEdits={false} onClose={exit.requestClose}><div className="closing-origin-editor">
   <p><strong>{row.label} · {row.record.numero||row.record.descricao||row.record.id}</strong></p><p>Obra: {row.entry.obra} · Competência: {row.period||'não informada'}. Esta correção mantém valores, pagamentos e identidade do registro.</p>
   <fieldset disabled={pending} className="closing-origin-editor__fields"><legend>Dados da conferência</legend>
   {['despesa_empresa','outra_despesa'].includes(row.type)&&<Select label="Categoria da origem" value={draft.categoria||''} onChange={e=>setDraft(d=>({...d,categoria:e.target.value}))} options={[{value:'',label:'Selecione a categoria'},...categories]}/>}

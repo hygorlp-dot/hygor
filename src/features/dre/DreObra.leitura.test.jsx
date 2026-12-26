@@ -1,6 +1,6 @@
 // Crítica de 25/12/2026 (P1 números que levam à leitura errada) no DRE obras:
 // o tipo de contrato não pode parecer a composição do custo, "Lucro bruto" tem uma grafia,
-// a legenda do gráfico de barras é de barra e a obra única não repete o consolidado aberto.
+// a legenda do gráfico de barras é de barra e a lista de obras não repete o consolidado.
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {act} from 'react';
 import {createRoot} from 'react-dom/client';
@@ -23,6 +23,9 @@ const user={id:'a',nome:'Admin',role:'admin'};
 
 it('o card da obra diz que a modalidade é do contrato e mostra a composição real do custo',async()=>{
   await act(async()=>root.render(<DRE data={data} update={vi.fn()} showToast={vi.fn()} currentUser={user} dispatchCommand={vi.fn()}/>));
+  // Na lista, a obra aparece uma vez, sem repetir o consolidado; o cartão abre ao escolher a obra.
+  expect(container.querySelector('[data-dre-contract]')).toBeNull();
+  await act(async()=>[...container.querySelectorAll('button')].find(b=>b.textContent.includes('Residencial Alameda')).click());
   const contrato=container.querySelector('[data-dre-contract]');
   expect(contrato?.textContent).toBe('Contrato: somente mão de obra (MO)');
   expect(container.querySelector('[data-dre-cost-composition]').textContent).toBe('Custo do período: todo em Equipamentos');
@@ -30,13 +33,6 @@ it('o card da obra diz que a modalidade é do contrato e mostra a composição r
   expect(container.textContent).not.toContain('MO + terceiros + outros');
   expect(container.textContent).not.toMatch(/LUCRO BRUTO|Lucro Bruto/);
   expect(container.textContent).not.toContain('Backlog');
-  // Obra única com os mesmos totais do consolidado: o card fica recolhido, não repetido aberto.
-  const resumo=[...container.querySelectorAll('details > summary')].find(s=>s.textContent.includes('as mesmas do consolidado'));
-  expect(resumo).toBeTruthy();
-  expect(resumo.parentElement.open).toBe(false);
-  // Revisão de 25/12/2026: modalidade, contrato e composição ficam fora do recolhido.
-  expect(resumo.parentElement.contains(contrato)).toBe(false);
-  expect(resumo.parentElement.contains(container.querySelector('[data-dre-cost-composition]'))).toBe(false);
 });
 
 it('legenda de gráfico de barras desenha barra, e a de linha continua linha',async()=>{

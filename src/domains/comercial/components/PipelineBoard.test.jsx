@@ -19,7 +19,7 @@ it('agrupa as colunas nas fases do painel, na ordem, com nomes completos e rótu
  const card=el.querySelector('.pipeline-board__card').textContent;
  expect(card).toContain('Probabilidade10%');
  expect(card).toContain('Há 0 dias');
- expect(card).toContain('Sem próxima ação definida');
+ expect(card).toContain('Sem próxima ação');
  expect(el.querySelectorAll('.pipeline-board__empty').length).toBe(18);
  expect(el.textContent).not.toContain('Solte aqui');
 });
@@ -39,8 +39,8 @@ it('Venda de imóveis: quatro indicadores à vista, percentual com vírgula e si
  const {main,more}=realEstateKpis({conversionRate:12.5,availableUnits:1,vgvAvailable:1000});
  expect(main.map(k=>k.label)).toEqual(['VGV disponível','VGV vendido','Saldo a receber','Conversão']);
  expect(main.find(k=>k.id==='conversionRate').value).toBe('12,5%');
- expect(realEstateKpis({}).main[3].value).toBe('0,0%');
- expect(main[0].detail).toBe('1 unidade disponível hoje');
+ expect(realEstateKpis({}).main[3].value).toBe('Sem vendas');
+ expect(main[0].detail).toBe('Valor geral de vendas · 1 unidade disponível hoje');
  expect(more.length).toBe(8);
  expect(realEstateLabel('disponivel')).toBe('Disponível');
  expect(realEstateLabel('em_negociacao')).toBe('Em negociação');

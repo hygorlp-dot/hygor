@@ -1,4 +1,4 @@
-// Onda 8 do raio-X (26/08/2026): regressão visual leve para os 7 componentes
+// Onda 8 do raio-X (26/08/2026): regressão visual leve para os 6 componentes
 // de gráfico extraídos na Onda 4 (item 12). Sem dependência nova (nada de
 // Playwright/Chromatic) e sem screenshot de verdade - renderiza cada
 // componente de verdade (react-dom/client, mesmo padrão de
@@ -17,14 +17,12 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CubChart from "./CubChart.jsx";
-import DreDistribuicaoCustosChart from "./DreDistribuicaoCustosChart.jsx";
 import DreEmpresaHistoricoChart from "./DreEmpresaHistoricoChart.jsx";
 import DreFaturamentoResultadoChart from "./DreFaturamentoResultadoChart.jsx";
 import DreMargemChart from "./DreMargemChart.jsx";
 import FinanceiroCharts from "./FinanceiroCharts.jsx";
 import RelatoriosChartPanel from "./RelatoriosChartPanel.jsx";
 import cubMeta from "./CubChart.stories.jsx";
-import dreDistribuicaoMeta from "./DreDistribuicaoCustosChart.stories.jsx";
 import dreEmpresaMeta from "./DreEmpresaHistoricoChart.stories.jsx";
 import dreFaturamentoMeta from "./DreFaturamentoResultadoChart.stories.jsx";
 import dreMargemMeta from "./DreMargemChart.stories.jsx";
@@ -111,11 +109,6 @@ describe("regressão visual leve (estrutura DOM) das telas de gráfico", () => {
 
   it("DreEmpresaHistoricoChart", async () => {
     const container = await renderSettled(<DreEmpresaHistoricoChart {...dreEmpresaMeta.args} />);
-    expect(summarizeChart(container)).toMatchSnapshot();
-  });
-
-  it("DreDistribuicaoCustosChart", async () => {
-    const container = await renderSettled(<DreDistribuicaoCustosChart {...dreDistribuicaoMeta.args} />);
     expect(summarizeChart(container)).toMatchSnapshot();
   });
 

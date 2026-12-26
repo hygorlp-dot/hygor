@@ -387,11 +387,11 @@ describe("modelo de tela (estado -> domínio -> view model)", () => {
     const { rows } = context(buildRentalData());
     const l1 = rows.find(row => row.id === "L1");
     expect(rentalPeriodText(l1)).toBe("01/09/26 → em andamento");
-    expect(vencimentoText(l1.vencimento)).toBe("Vence em 3 dia(s)");
-    expect(vencimentoText({ tipo: "vencida", dias: 2 })).toBe("Vencida há 2 dia(s)");
+    expect(vencimentoText(l1.vencimento)).toBe("Vence em 3 dias");
+    expect(vencimentoText({ tipo: "vencida", dias: 2 })).toBe("Vencida há 2 dias");
     expect(billingNote(l1)).toBe(`medido, sem fatura ${(1500).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`);
     expect(billingNote(rows.find(row => row.id === "L7"))).toMatch(/^saldo da fatura R\$/);
     expect(rentalValueCell(rows.find(row => row.id === "L5"))).toMatchObject({ kind: "cancelada" });
-    expect(rentalValueCell(l1)).toMatchObject({ kind: "valor", note: "30 dia(s) · 1 mês" });
+    expect(rentalValueCell(l1)).toMatchObject({ kind: "valor", note: "30 dias · 1 mês" });
   });
 });

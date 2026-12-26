@@ -6,7 +6,7 @@ import InvoiceConference from '../../../features/financeiro/InvoiceConference.js
 import FinancialMemorial from '../../../features/financeiro/FinancialMemorial.jsx';
 import {obterLinkArquivoOneDrive} from '../../../api.js';
 import {purchaseConference,purchaseMatchLabels} from '../purchase-conference.js';
-import {useWorkspaceState} from '../../../features/workflow/workspace-session.jsx';
+import {useWorkspaceState} from '../../../navigation/workspace-session.jsx';
 import {isFinancialDate} from '../../financeiro/dates.js';
 import PurchaseQuantityReview from './PurchaseQuantityReview.jsx';
 

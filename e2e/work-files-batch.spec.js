@@ -11,6 +11,6 @@ for(const width of [1440,390])test(`lote com falha, retomada e persistência em 
  const queue=page.getByRole('list',{name:'Lista de arquivos do lote',exact:true});for(const name of names)await expect(queue).toContainText(name);expect(uploads).toBe(0);
  await page.getByRole('button',{name:'Enviar arquivos',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Falha simulada');expect(uploads).toBe(2);expect(commands).toBe(0);
  await page.screenshot({path:`artifacts/files-batch-${width}.png`,fullPage:false});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- await page.getByRole('button',{name:'Enviar arquivos',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'Alteração salva.'})).toBeVisible();expect(uploads).toBe(4);expect(commands).toBe(1);
+ await page.getByRole('button',{name:'Enviar arquivos',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'Arquivos adicionados.'})).toBeVisible();expect(uploads).toBe(4);expect(commands).toBe(1);
  await page.reload();for(const name of names)await expect(page.getByRole('button',{name,exact:true})).toHaveCount(1);await expect(page.getByRole('button',{name:'Memorial descritivo · Exemplo fictício',exact:true})).toBeVisible();expect(errors).toEqual([]);
 });

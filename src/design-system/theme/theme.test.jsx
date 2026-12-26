@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ThemeProvider, useTheme } from "./ThemeProvider.jsx";
 import { ThemeSettings } from "./ThemeSettings.jsx";
 import { DEFAULT_THEME, themeRegistry, enabledThemeIds } from "../themes/themeRegistry.js";
+import { temasDesligados } from "../themes/temas-desligados.js";
 import { THEME_STORAGE_KEYS } from "./themeStorage.js";
 import { DEFAULT_DENSITY, isValidThemeColor, normalizeDensity, normalizeTheme, validateThemeTokens } from "./themeValidation.js";
 import { readFileSync } from "node:fs";
@@ -24,7 +25,8 @@ afterEach(() => {
 describe("ARCD Theme Engine", () => {
   it.each(["cristal","operacional","saas","plataforma"])("F12 · tema desligado %s salvo volta ao Preciso e some da lista", theme => {
     expect(enabledThemeIds).not.toContain(theme);
-    expect(themeRegistry[theme].enabled).toBe(false);
+    expect(themeRegistry[theme]).toBeUndefined();
+    expect(temasDesligados[theme].enabled).toBe(false);
     localStorage.setItem(THEME_STORAGE_KEYS.theme,theme);
     const container=render(<ThemeProvider><Probe/></ThemeProvider>);
     expect(container.querySelector('[data-testid="theme"]').textContent).toBe(DEFAULT_THEME);

@@ -35,7 +35,7 @@ export default function ServiceLinkEditor({data,ledger,work,budget,contract,user
    onClose();
   }catch(e){setError(e.message);}finally{setBusy(false);}
  };
- return <><Modal title={`Vínculo da previsão · ${contract.name||'Terceirizado'}`} onClose={guard.requestClose}>
+ return <><Modal title={`Vínculo da previsão · ${contract.name||'Terceirizado'}`} guardEdits={false} onClose={guard.requestClose}>
   <HelpButton pageId="fin_vinculos" allowedTabs={['fin']} label="Ajuda do vínculo"/>
   <form onSubmit={e=>{e.preventDefault();void save(false);}}>
    <fieldset disabled={busy}><legend>Contrato e orçamento</legend>
