@@ -3830,11 +3830,6 @@ canvas {
   color: var(--arcd-text-primary);
 }
 
-.terceiros-tabs .tab-row__tab[data-active="true"] .tab-row__count {
-  background: var(--arcd-surface-card);
-  color: var(--arcd-text-primary);
-}
-
 .terceiros-kanban-card__actions {
   display: flex;
   flex-wrap: wrap;

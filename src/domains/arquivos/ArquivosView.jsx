@@ -44,7 +44,7 @@ export default function ArquivosView({data,currentUser,dispatchCommand,onRefresh
   const work=works.find(item=>item.id===obraId);
   return <div className="work-files"><PageHeader title="Arquivos" description="Central de documentos com revisões, permissões e documentos ligados às outras telas. As pastas físicas do OneDrive ficam em Obras → Recursos." />
     <FilterBar layout="grid" label="Contexto dos arquivos">
-    {works.some(item=>item.status!=='active')&&<Select label="Obra dos arquivos" value={obraId} disabled={pending} onChange={event=>setWorkId(event.target.value)}>{works.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</Select>}
+    {works.some(item=>item.status==='done')&&<Select label="Obra dos arquivos" value={obraId} disabled={pending} onChange={event=>setWorkId(event.target.value)}>{works.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</Select>}
     <Select label="Área da documentação" disabled={pending} value={section} onChange={event=>setSection(event.target.value)} options={[{value:'files',label:'Arquivos e pastas'},...(podeAcessarAba(currentUser,'licenca')?[{value:'dossier',label:'Dossiê de licenciamento'}]:[])]} />
         </FilterBar>
     {work&&section==='dossier'?<DossierView key={work.id} {...{data,currentUser,dispatchCommand,work}} onBusyChange={setPending} />:work?<FileExplorer key={work.id} {...{data,currentUser,dispatchCommand,onRefresh,work}} onBusyChange={setPending} />:<EmptyState title="Nenhuma obra disponível" description="Cadastre uma obra ou solicite acesso para organizar seus documentos." />}

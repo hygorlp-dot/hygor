@@ -84,7 +84,7 @@ const pontoObrasSteps=[
  'Revise os registros das pessoas do grupo. Use Todos para conferir a empresa completa.',
  pontoObrasPasso4,
 ];
-const pontoObrasAttention='O grupo é um filtro de consulta; não transfere pessoas nem altera o histórico. Finalizar ponto exige Todos; arquivar a quinzena exige também Todas as obras.';
+const pontoObrasAttention='O grupo é um filtro de consulta; não transfere pessoas nem altera o histórico. Finalizar ponto exige Todos; arquivar a quinzena exige também Todas as obras. Finalizar e arquivar, Sincronizar batidas do app e Definir diária ou CLT ficam em Mais ações.';
 const pontoGeralObrasPasso1='Ao chegar de Revisar ponto na Folha, confira a obra, o mês, o ciclo e o grupo preenchidos. Use Voltar a Folha para retomar a conferência. Se a célula estiver Sem registro, confira o dia antes de marcar uma falta.';
 const pontoGeralObrasPasso5='Para corrigir um atestado já registrado, toque em AT, escolha a Nova situação e use Salvar correção. Escolha Sem marcação para limpar o dia. Se o dia estiver bloqueado, obtenha liberação no Ponto por obra. O anexo já enviado fica no prontuário.';
 const pontoGeralObrasSteps=[
@@ -94,7 +94,7 @@ const pontoGeralObrasSteps=[
  'Revise os registros das pessoas do grupo. Use Todos para conferir a empresa completa.',
  pontoGeralObrasPasso5,
 ];
-const pontoGeralObrasAttention='O grupo é um filtro de consulta; não transfere pessoas nem altera o histórico. Finalizar ponto exige Todos; arquivar a quinzena exige também Todas as obras. Ver arquivo e Finalizar e arquivar quinzena exigem RH ou administrador com acesso à Gestão do ponto da empresa inteira. A opção Restaurar é do administrador com esse acesso.';
+const pontoGeralObrasAttention='O grupo é um filtro de consulta; não transfere pessoas nem altera o histórico. Finalizar ponto exige Todos; arquivar a quinzena exige também Todas as obras. Finalizar e arquivar, Sincronizar batidas do app e Definir diária ou CLT ficam em Mais ações. Ver arquivo e Finalizar e arquivar quinzena exigem RH ou administrador com acesso à Gestão do ponto da empresa inteira. A opção Restaurar é do administrador com esse acesso.';
 const folhaObrasPasso5='No celular, abra Competência e escopo para trocar o período ou a obra. Buscar funcionário na folha consulta todo o recorte sem alterar os totais. Indicadores da área mostra os totais e N pessoas a conferir, os alertas da quinzena.';
 const folhaObrasPasso7='Quando um funcionário fica sem obra em Equipes, os dias sem ponto aparecem em Todas as obras. Confira esse recorte antes do fechamento.';
 const folhaObrasPasso8='Em Fechamento da quinzena, abra Ver atestados pendentes, anexe as imagens no ponto e use Conferir anexos novamente. O fechamento só é liberado com todos os atestados anexados e as demais pendências resolvidas.';
@@ -166,7 +166,7 @@ const comContratosSteps=[
  'Em Anexos e revisão, vincule revisões dos Arquivos da mesma obra. Confirme cada arquivo após conferir seu conteúdo.',
  'Use Enviar para revisão. O administrador pode devolver com motivo ou aprovar a revisão externa quando todas as pendências forem atendidas.',
  'Consulte o histórico. Depois da aprovação, use Abrir nova revisão com motivo para alterar dados; a versão anterior fica preservada.',
- 'Emissão de documentos indisponível explica como vincular uma via preparada fora do ERP. Modelos de contrato é exclusivo do administrador.',
+ 'Modelos de contrato e Voltar aos contratos ficam no cabeçalho. Emissão de documentos indisponível explica como vincular uma via preparada fora do ERP. Modelos de contrato é exclusivo do administrador.',
 ];
 const comContratosResult='O cadastro conserva modelo, cópia da contratada, dados, anexos e histórico. Os filtros da lista permanecem ao fechar a ficha.';
 const comContratosAttention='Gerar PDF e Exportar DOCX estão desativados: não há emissão de documentos nesta entrega. Para aprovação, o administrador precisa conferir externamente o documento e seus anexos. Pessoa jurídica, múltiplos contratantes e obra sem loteamento exigem variante aprovada ainda indisponível. CGR (Custo Gerencial de Referência), taxa e teto são independentes; valor cadastrado na obra não define esses campos automaticamente. Dados da obra não atualizam cópias aprovadas ou assinadas.';
@@ -473,6 +473,7 @@ export const HELP_GUIDES = [
    'Em Análises e ferramentas, abra Conferência do orçamento inteiro. Use Tipo de ocorrência para ver A medir, A cotar ou Fora do escopo e selecione a ocorrência para revisar a linha.',
    'Em uma versão editável, use Excluir do escopo somente depois de confirmar que o serviço não faz parte da obra. Informe o Motivo da exclusão. Fora do escopo mostra o responsável e permite Reincluir no escopo. Enquanto houver serviços a medir ou a cotar, o valor aparece como Total parcial na tela, no PDF e no Excel.',
    'Para comprar um item da planilha da obra, abra Mais ações do item e escolha Preparar solicitação em Compras. Confira os materiais vinculados, informe a data em que a obra precisa receber, a quantidade e a unidade de compra e formalize. Se a versão da obra mudou, repita na versão atual.',
+   'Sem uma base SINAPI ou ORSE vinculada, só entram itens avulsos ou favoritos. O selo do BDI mostra se o percentual está na faixa do TCU (Acórdão 2622/2013) e não bloqueia. Orçamento aprovado não é editado: crie uma revisão.',
    'Para o PDF do orçamento, escolha Gerar relatório e confira obra, versão, base de preços e totais na prévia. Em Configurar PDF do orçamento, marque o conteúdo, as colunas e a página e use Aplicar à prévia. Conclua em Imprimir / salvar PDF. Ocultar o BDI muda só a apresentação; os preços continuam os mesmos.',
    'Em Composições próprias, use Exportar em Excel ou Exportar em PDF na área Exportar composições do orçamento. Em Configurar PDF das composições, ajuste papel, texto, colunas e Uma composição por página. Cada ficha mostra os componentes, coeficientes e custos de um item. Composições SINAPI e ORSE aparecem com fonte e código; o detalhe delas é consultado na fonte. Auxiliares próprias explicam o custo do item: não some os níveis de novo. Confira os avisos de preço ausente, memória própria indisponível, referência circular ou parcela adaptada antes de entregar ao auditor.',
    'Nos dois PDFs, Salvar como padrão guarda os ajustes para as próximas exportações do seu usuário e empresa neste navegador. Orçamento e composições têm padrões separados. Restaurar padrão recupera os ajustes iniciais; para mantê-los, use Salvar como padrão em seguida.',
@@ -510,7 +511,7 @@ export const HELP_GUIDES = [
   purpose:'Relacionar os insumos de maior impacto do orçamento aos prazos da obra.',
   before:'Confira a obra, o orçamento com insumos vinculados e o cronograma. A aprovação da proposta exige administrador ou engenheiro auditor.',
   steps:[
-   'Selecione a Obra. No celular, use Áreas dos suprimentos estratégicos para escolher a consulta.',
+   'Escolha a obra em Obra em foco, no topo. No celular, use Áreas dos suprimentos estratégicos para escolher a consulta.',
    'Em Visão geral, use Gerar proposta ABC revise e, se o seu perfil permitir, use Aprovar proposta e confirme obra, valor e itens A.',
    'Escolha o Perfil de fornecimento e use Gerar planos dos itens A depois da aprovação.',
    'Depois de gerar os planos, consulte Insumos A, Linha do tempo e Detalhe para conferir necessidade, prazo sugerido e compromisso.',
@@ -552,7 +553,7 @@ export const HELP_GUIDES = [
    'Em Reflexão técnica por IA, use Sugerir pendência após salvar o relato ou uma legenda. Confira o trecho da evidência e edite Pendência sugerida em uma só linha. Use Aplicar pendência ao rascunho ou Rejeitar sugestão. Se o diário mudar, solicite outra proposta.',
    'Faça a revisão técnica e use Concluir relatório. Apenas o engenheiro pode revisar e concluir.',
    'Após concluir, use Consultar no histórico para conferir produção, item do orçamento, progresso e horas de cada pessoa. PDF abre a impressão; rascunhos saem com a indicação Rascunho / não concluído. Registros antigos mostram Não informado quando não possuem o dado.',
-   'Se só a obra escolhida não tem diário, use Ver diários de todas as obras. Cancelar RDO fica no menu ⋯ e pede o motivo. Ao remover um item, use Desfazer se foi engano. Se o áudio falhar, use Tentar enviar áudio novamente ou Baixar áudio antes de sair da tela.',
+   'Se só a obra escolhida não tem diário, use Ver diários de todas as obras. Duplicar e Cancelar RDO ficam no menu ⋯; cancelar pede o motivo. Ao remover um item, use Desfazer se foi engano. Se o áudio falhar, use Tentar enviar áudio novamente ou Baixar áudio antes de sair da tela.',
   ],
   result:'O levantamento fica vinculado à atividade, ao item do orçamento, às pessoas e à data. As previsões consultam somente os diários concluídos e revisados.',
   attention:'RDO significa Relatório Diário de Obra. O ponto não comprova qual atividade foi executada nem sua quantidade; o engenheiro registra esses fatos. Diário com ponto incompleto pode ser documentado, mas sua produtividade fica pendente. Alterar serviços invalida a revisão anterior. Reabertura ou cancelamento retira a produção da previsão. Duplicar um diário cria um rascunho sem copiar produção, equipe ou uso de equipamento de outro dia. Fotos, voz e sugestões de IA exigem revisão e não viram medição confirmada automaticamente.',
@@ -959,7 +960,7 @@ export const HELP_GUIDES = [
   id:'rh_indic',
   title:'Indicadores de RH',
   purpose:'Consultar os indicadores da equipe e do período.',
-  before:'Os números são da empresa inteira, na data de hoje.',
+  before:'Escolha a obra ou Todas as obras. Os números são de hoje; o mês escolhido vale para admissões e desligamentos.',
   steps:[
    'A faixa mostra ativos, saídas agendadas, adiantamentos em aberto e documentação vencida; admissões e desligamentos do mês ficam logo abaixo.',
    'Documentação vencida 0 com ativos sem validade informada não significa documentação em dia: cadastre as validades em Equipes.',
@@ -2047,12 +2048,12 @@ export const HELP_GUIDES = [
   before:'Selecione a obra e confira o tipo de licença, os órgãos e o condomínio envolvidos. Se aparecer Nenhuma obra disponível, confirme o cadastro e seu acesso à obra.',
   steps:[
    'Confira a obra e a Situação dos documentos no início da tela. No celular, abra Condomínio e procedimento para revisar os dados e as exigências.',
-   'No celular, selecione a Obra e confira o progresso. Abra Condomínio e procedimento para ver os dados do processo e Condições de entrada para conferir os pré-requisitos.',
+   'Escolha a obra em Obra em foco, no topo, e confira o progresso. Abra Condomínio e procedimento para ver os dados do processo e Condições de entrada para conferir os pré-requisitos.',
    'Abra o grupo de documentos desejado. O resumo do grupo mostra quantos itens aplicáveis foram concluídos. Use Editar exigência para abrir o item e atualizar a situação conforme a evidência.',
-   'Use Anexar documento na exigência correta. Abra Protocolo e emissão para consultar ou preencher seus campos. Quando o modelo exigir, abra Verificação e liberação. No computador, as seções aparecem abertas.',
+   'Use Anexar documento na exigência correta. Abra Protocolo e emissão para consultar ou preencher seus campos. Quando o modelo exigir, abra Verificação e liberação. No computador, Condomínio e Condições de entrada já preenchidos aparecem recolhidos.',
    'Em Arquivos, escolha Dossiê de licenciamento para cadastrar responsável, validade e aplicabilidade, revisar anexos e consultar a documentação faltante.',
    'Prepare o ZIP final quando estiver completo ou um ZIP parcial INCOMPLETO com a relação de pendências; confira o pacote antes de encaminhar ao órgão.',
-   'Escolha a situação de cada documento no seletor ao lado do nome. Para vários documentos sem responsável, escolha a pessoa no seletor do topo e use Aplicar aos sem responsável. Protocolo, datas e observações são gravados ao sair do campo; Salvo às mostra o horário.',
+   'Escolha a situação de cada documento no seletor abaixo do nome. Para vários documentos sem responsável, escolha a pessoa no seletor do topo e use Aplicar aos sem responsável. Protocolo, datas e observações são gravados ao sair do campo; Salvo às mostra o horário.',
   ],
   result:'Cada etapa mostra a situação e os anexos correspondentes, compartilhados com o dossiê em Arquivos.',
   attention:'Anexar um documento ou concluir a conferência interna não comprova aprovação do órgão. O ZIP é baixado para conferência e envio manual; o sistema não protocola a documentação automaticamente.',

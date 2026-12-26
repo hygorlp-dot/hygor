@@ -10,6 +10,7 @@ type CommunicationData = Record<string, unknown> & {
   obras?: { id: string; engineerId?: string; status?: string }[];
   rdos?: { obraId: string; data: string }[];
   conferencias?: {
+    obraId: string;
     status?: string;
     pendencias?: { status: string; responsavelAjusteId?: string }[];
   }[];
