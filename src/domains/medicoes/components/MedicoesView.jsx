@@ -677,13 +677,11 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
 
         {/* Lista de medições */}
         {medicoes.length===0 && (
-          <div style={{background:"var(--arcd-surface-card)",border:`1.5px solid var(--arcd-border-default)`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-5)",textAlign:"center"}}>
-            <p style={{color:"var(--arcd-text-primary)",fontSize:"var(--arcd-type-body)",fontWeight:600}}>Nenhuma medição registrada nesta obra.</p>
-            <p style={{color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-body)",marginBottom:"var(--arcd-space-2)"}}>{canManage?"Use Nova medição a faturar para lançar a primeira cobrança ao cliente. Ela entra em A receber no Financeiro.":"Quando o Financeiro lançar uma cobrança desta obra, ela aparece aqui."}</p>
-            {canManage && obra.billingType==="mensal_fixo" && obra.parcelaMensal>0 && obra.contractStart && (
+          <EmptyState title="Nenhuma medição registrada nesta obra."
+            description={canManage?"Use Nova medição a faturar para lançar a primeira cobrança ao cliente. Ela entra em A receber no Financeiro.":"Quando o Financeiro lançar uma cobrança desta obra, ela aparece aqui."}
+            action={canManage && obra.billingType==="mensal_fixo" && obra.parcelaMensal>0 && obra.contractStart && (
               <Btn onClick={()=>setGerarModal(true)} v="secondary">Gerar todas as parcelas automaticamente</Btn>
-            )}
-          </div>
+            )}/>
         )}
 
         {medicoes.length>1 && <Sel label="Situação da cobrança" value={situacao} onChange={setSituacao} options={[{v:"",l:"Todas"},{v:"vencida",l:"Vencidas"},{v:"aberta",l:"A vencer ou sem vencimento"},{v:"recebida",l:"Recebidas"}]}/>}

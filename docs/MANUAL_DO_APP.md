@@ -5113,7 +5113,7 @@ O cabeçalho mostra a finalidade da tela e as ações principais. Confira a obra
 
 ### Escolher a aparência
 
-Use o botão Alterar aparência, com ícone de paleta no cabeçalho, para escolher MARCELL Preciso (padrão, claro), MARCELL Noite (escuro) ou MARCELL Vidro (translúcido) e ajustar a densidade. Compacta aproxima títulos e controles; Confortável aumenta textos e espaçamentos. Os temas Operacional, Claro, Cristal e Plataforma saíram da lista em 23/12/2026. Impressão e PDF saem sempre claros. A preferência fica neste navegador; a troca mantém seus filtros e dados.
+Use o botão Alterar aparência, com ícone de paleta no cabeçalho, para escolher MARCELL Preciso (padrão, claro), MARCELL Noite (escuro) ou MARCELL Vidro (translúcido) e ajustar a densidade. Compacta aproxima títulos e controles; Confortável aumenta textos e espaçamentos. Os temas Operacional, Claro, Cristal e Plataforma saíram da lista em 23/12/2026. Impressão e PDF saem sempre claros. No celular, os botões do cabeçalho têm um rótulo curto e o salvamento aparece como Salvo 21:16; confira antes de sair da tela. A preferência fica neste navegador; a troca mantém seus filtros e dados.
 
 ### Encontrar consultas e opções adicionais
 

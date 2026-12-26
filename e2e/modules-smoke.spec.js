@@ -194,7 +194,7 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         await page.getByLabel("Mês",{exact:true}).selectOption("2026-07");
         const legenda=page.getByRole("list",{name:"Legenda do mapa"});
         await expect(legenda.getByRole("listitem").filter({hasText:/^RReserva$/})).toBeVisible();
-        await expect(legenda.getByRole("listitem").filter({hasText:/^LLocação$/})).toBeVisible();
+        await expect(legenda.getByRole("listitem").filter({hasText:/^LLocação$/})).toHaveCount(0); // sem locação em julho
         // A célula do dia mostra só o número de unidades livres (sem repetir a
         // palavra "livre" em cada uma das 24+ colunas por linha - achado de
         // auditoria de design corrigido em 17/08/2026); o texto abaixo da grade

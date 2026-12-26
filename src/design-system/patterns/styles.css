@@ -83,6 +83,8 @@ fieldset.arcd-filter-bar > legend {
 .page-hero__stat-value { color: var(--summary-accent, var(--arcd-neutral-text)); }
 .dashboard-kpi[data-tone="danger"] .dashboard-kpi__value { color: var(--arcd-danger-text); }
 .arcd-feedback-state { display: grid; justify-items: start; gap: var(--arcd-space-2); border: var(--arcd-border-width) dashed var(--arcd-color-border-strong); border-radius: var(--arcd-radius-lg); background: var(--arcd-color-surface-muted); padding: var(--arcd-space-8); color: var(--arcd-color-text); }
+/* `span`: dentro de uma grade de cartões, o vazio ocupa a linha toda. */
+.arcd-feedback-state--span { grid-column: 1 / -1; }
 .arcd-feedback-state__title { margin: 0; font-size: var(--arcd-font-size-lg); }
 .arcd-feedback-state__description { max-width: 36rem; margin: 0; color: var(--arcd-color-text-muted); font-size: var(--arcd-font-size-sm); }
 .arcd-feedback-state__icon { width: var(--arcd-icon-size-lg); height: var(--arcd-icon-size-lg); color: var(--arcd-text-secondary); }

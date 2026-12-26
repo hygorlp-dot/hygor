@@ -13,6 +13,8 @@ export const foundationTokens = Object.freeze({
   "--arcd-box-gap":"var(--arcd-space-4)", "--arcd-box-header-gap":"var(--arcd-space-3)",
   "--arcd-sheet-row-height":"1.625rem", "--arcd-sheet-line-height":"1.125rem",
   "--arcd-sheet-cell-padding":"var(--arcd-space-1)", "--arcd-sheet-type-body":"var(--arcd-type-caption)",
+  // Seção recolhível (details/summary, patterns/disclosure.css): um chevron, um tamanho e um traço.
+  "--arcd-disclosure-chevron-size":".45em", "--arcd-disclosure-chevron-weight":"1.5px",
 });
 
 // Séries de gráfico, na ordem de uso. As cores vêm do tema (themeRegistry, --arcd-chart-1 a 8);

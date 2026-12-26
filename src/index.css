@@ -3569,8 +3569,6 @@ canvas {
 .rdo-history-card{min-width:0;border:var(--arcd-border-width) solid var(--arcd-border-default);border-radius:var(--arcd-radius-control);padding:var(--arcd-space-3);background:var(--arcd-surface-primary)}
 .rdo-history-card[data-status="cancelado"]{border-color:var(--arcd-danger-border);background:var(--arcd-danger-surface)}
 .rdo-cancel-reason{margin-top:var(--arcd-space-2);border-block:var(--arcd-border-width) solid var(--arcd-danger-border);padding:var(--arcd-space-2) 0;color:var(--arcd-danger-text);font-size:var(--arcd-type-label);line-height:1.5}
-.rdo-empty{grid-column:1/-1;display:grid;justify-items:center;gap:var(--arcd-space-2);padding:var(--arcd-space-8);text-align:center;color:var(--arcd-text-secondary)}
-.rdo-empty strong{color:var(--arcd-text-primary);font-size:var(--arcd-type-card-title)}.rdo-empty p{font-size:var(--arcd-type-body)}
 .rdo-document-status{display:flex;justify-content:space-between;align-items:center;gap:var(--arcd-space-3);border:var(--arcd-border-width) solid var(--arcd-warning-border);border-radius:var(--arcd-radius-control);padding:var(--arcd-space-3) var(--arcd-space-3);background:var(--arcd-warning-surface)}
 .rdo-document-status[data-status="concluido"]{border-color:var(--arcd-success-border);background:var(--arcd-success-surface)}
 .rdo-document-status[data-status="cancelado"]{border-color:var(--arcd-danger-border);background:var(--arcd-danger-surface)}

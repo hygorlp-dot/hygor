@@ -20,6 +20,8 @@ it('sem valor de contrato mostra Contrato não informado e explica a modalidade'
   expect(kpi('Falta receber do contrato').textContent).toContain('Informe o valor no cadastro da obra');
   expect(['Faturado','Recebido','Pendente'].map(label=>kpi(label).getAttribute('data-tone'))).toEqual([null,null,null]);
   expect(container.textContent).toContain('Nenhuma medição registrada nesta obra.');
+  // Padrão único de vazio (EmptyState da base): ícone, texto e ação no mesmo cartão.
+  expect([...container.querySelectorAll('.arcd-feedback-state[data-state="empty"]')].some(el=>el.textContent.includes('Nenhuma medição registrada nesta obra.'))).toBe(true);
   expect(container.textContent).toContain('Use Nova medição a faturar');
   expect(container.textContent).toContain('Valor do contrato não informado no cadastro da obra');
   expect(container.textContent).toContain('Duplicidade é o mesmo custo contado duas vezes');
