@@ -15,6 +15,14 @@ export const composicaoCustos = dre => {
   if (!grupos.length) return "Sem custo no período";
   const total = grupos.reduce((soma, grupo) => soma + grupo.value, 0);
   const nome = grupo => GRUPO_CURTO[grupo.id] || grupo.name;
-  if (grupos.length === 1) return `Custo do período: todo em ${nome(grupos[0])}`;
-  return `Custo do período: ${grupos.slice(0, 3).map(grupo => `${nome(grupo)} ${total > 0 ? pct1(grupo.value / total * 100) : fmt(grupo.value)}`).join(" · ")}${grupos.length > 3 ? " · outros" : ""}`;
+  const visiveis = grupos.slice(0, 3).map(grupo => ({ ...grupo, nome:nome(grupo) }));
+  const resto = grupos.length > 3 ? " · outros" : "";
+  if (grupos.length === 1 && grupos[0].value > 0) return `Custo do período: todo em ${visiveis[0].nome}`;
+  // Grupo negativo (transferência líquida enviada) ou total não positivo faz percentual passar de 100%
+  // ou perder sentido: mostra os valores em reais.
+  const negativo = grupos.some(grupo => grupo.value < 0);
+  if (negativo || total <= 0) {
+    return `Custo do período: ${visiveis.map(grupo => `${grupo.nome} ${fmt(grupo.value)}`).join(" · ")}${resto}${negativo ? " · inclui transferência líquida negativa" : ""}`;
+  }
+  return `Custo do período: ${visiveis.map(grupo => `${grupo.nome} ${pct1(grupo.value / total * 100)}`).join(" · ")}${resto}`;
 };

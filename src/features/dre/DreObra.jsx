@@ -432,7 +432,7 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
   const DRESeparator = () => <div style={{height:1,background:`linear-gradient(90deg,transparent,${C.line},transparent)`,margin:"var(--arcd-space-1) 0"}}/>;
 
   //  DRE de uma obra (card)
-  const renderObraDRE = (d, compact=false) => {
+  const renderObraDRE = (d, compact=false, recolherCorpo=false) => {
     if(!d.obra) return null;
     const lucroCor = (d.lucroBruto>0?C.green:d.lucroBruto<0?C.red:C.muted);
     const caixaCor = d.saldoCaixa>=0?C.blue:C.red;
@@ -456,6 +456,9 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
           </div>
         </div>
 
+        {/* Com uma obra só, o cabeçalho (modalidade, contrato, avanço, composição) fica à vista e só as
+            linhas, que repetem o consolidado, ficam recolhidas. */}
+        <TaskDisclosure enabled={recolherCorpo} summary="Linhas do demonstrativo da obra (as mesmas do consolidado acima)">
         {/* DRE */}
         <div style={{padding:"var(--arcd-space-2) 0"}}>
           <DRESection title="Receitas" color={C.green}/>
@@ -510,6 +513,7 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
             </div>
           )}
         </div>
+        </TaskDisclosure>
       </div>
     );
   };
@@ -777,10 +781,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
           <Inp label="Pesquisar obra no resumo do DRE" value={dreWorkSearch} onChange={setDreWorkSearch}/>
           <ScopeNote title="Resumo por obra">A busca e a paginação não alteram os totais consolidados nem o relatório exportado.</ScopeNote>
           <RecordListPagination pagination={dreWorksPage} label="obras no DRE"/>
-          {dreWorksPage.rows.map(o=>isDesktop?(obraUnica&&Math.abs(Number(dre.totalCustos||0)-Number(o.totalCustos||0))<0.01&&Math.abs(Number(dre.faturamento||0)-Number(o.faturamento||0))<0.01
-            // Só uma obra no período: o card repetiria o consolidado linha a linha. Fica recolhido.
-            ?<TaskDisclosure key={o.obra?.id||"obra"} summary={`Demonstrativo de ${o.obra?.name||"obra"} (igual ao consolidado: é a única obra do período)`}>{renderObraDRE(o,true)}</TaskDisclosure>
-            :renderObraDRE(o,true)):o.obra&&
+          {dreWorksPage.rows.map(o=>isDesktop?renderObraDRE(o,true,obraUnica&&Math.abs(Number(dre.totalCustos||0)-Number(o.totalCustos||0))<0.01&&Math.abs(Number(dre.faturamento||0)-Number(o.faturamento||0))<0.01):o.obra&&
             <RecordAction key={o.obra.id} className="w-full" onClick={()=>{
               setSelObra(o.obra.id);mudarVisaoDRE("obra");
               requestAnimationFrame(()=>dreControls.current?.querySelector("select")?.focus());

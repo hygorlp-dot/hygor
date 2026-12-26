@@ -26,5 +26,6 @@ it('os rótulos dizem que é mão de obra e a diferença entre os dois totais',a
   expect(texto).not.toContain('Maiores custos do mês');
   expect(texto).toContain('Mão de obra sem VT/VR');
   expect(texto).toContain('Mão de obra com VT/VR');
+  expect(texto).toContain('Inclui encargos e provisões');
   expect(texto).not.toContain('Custo total de mão de obra');
 });

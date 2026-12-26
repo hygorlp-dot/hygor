@@ -672,7 +672,7 @@ function RelatoriosMensais({ data, showToast }) {
       <ScopeNote title="Indicadores e exportação">{filterObra === "all" ? "Todas as obras" : obraName(filterObra)} · {fullMonth(month)} {year}.</ScopeNote>
 
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(165px,1fr))",gap:"var(--arcd-space-2)"}}>
-        <ReportMetric label="Mão de obra sem VT/VR" value={fmt(totals.laborCost)} detail={contar(totals.trabalhadores,"profissional ativo","profissionais ativos")} color={C.yellow} icon="users"/>
+        <ReportMetric label="Mão de obra sem VT/VR" value={fmt(totals.laborCost)} detail={`Inclui encargos e provisões · ${contar(totals.trabalhadores,"profissional ativo","profissionais ativos")}`} color={C.yellow} icon="users"/>
         <ReportMetric label="Custo por m²" value={totals.areaM2>0?fmt(totalLaborCostPerM2):"Sem área"} detail={`${totals.areaM2.toLocaleString("pt-BR")} m² analisados`} color={totals.areaM2>0?C.green:C.muted} icon="ruler"/>
         <ReportMetric label="Mão de obra com VT/VR" value={fmt(totals.totalCost)} detail={`Sem VT/VR + ${fmt(totals.benefitCost)} em VT/VR`} color={C.blue} icon="wallet"/>
         <ReportMetric label="Registros críticos" value={totals.faltas+totals.semRegistro} detail={`${totals.faltas} faltas · ${totals.semRegistro} sem registro`} color={(totals.faltas+totals.semRegistro)>0?C.red:C.green} icon="alert"/>

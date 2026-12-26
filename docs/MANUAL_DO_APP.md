@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 26/12/2026.
+Revisão do conteúdo: 25/12/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -1694,11 +1694,11 @@ Confirme período, obra e demais filtros.
 ### Como fazer
 
 1. A faixa mostra ativos, saídas agendadas, adiantamentos em aberto e documentação vencida; admissões e desligamentos do mês ficam logo abaixo.
-2. Documentação vencida 0 com ativos sem validade informada não significa documentação em dia: cadastre as validades em Equipes.
+2. Zero vencido com ativos sem validade informada não significa documentação em dia: cadastre as validades em Equipes.
 3. Confira os totais e a lista que explica o resultado, quando disponível.
 4. Abra o cadastro ou registro de origem para esclarecer divergências.
 5. Este painel mostra quadro, movimentação, adiantamentos e documentação. Para valores de folha, use Consultar Folha quando disponível e escolha obra e período. Custos reconhecidos por competência são consultados no DRE conforme seu perfil; pagamento não deve duplicar custo.
-6. Sem vencidos, mas com ativos sem nenhuma validade cadastrada, Documentação mostra quantos estão sem validade. Ver em Equipes abre essa lista.
+6. Sem vencidos, mas com ativos sem nenhuma validade cadastrada, Documentação mostra quantos estão sem validade, e Ver sem validade em Equipes abre essa lista. Com vencidos, Ver vencidos em Equipes abre a lista de validade vencida.
 
 ### Como conferir se deu certo
 
@@ -2319,7 +2319,7 @@ Defina a pergunta e escolha qual relatório responde a ela.
 4. Em Caixa de obra, confira o saldo acumulado das obras com caixa ativo.
 5. Em Relatório de compras, use De e Até para filtrar pela data do pedido. Use Obra e Quem pagou para refinar a consulta.
 6. Quando houver impressão ou exportação, confira a prévia antes de compartilhar.
-7. Em Painel analítico, Mão de obra com VT/VR soma a Mão de obra sem VT/VR os benefícios VT/VR (vale-transporte e vale-refeição). Não inclui materiais, terceirizados nem equipamentos: para o custo completo da obra, use o DRE obras.
+7. Em Painel analítico, Mão de obra sem VT/VR inclui encargos e provisões; Mão de obra com VT/VR soma a ela os benefícios VT/VR (vale-transporte e vale-refeição). Não inclui materiais, terceirizados nem equipamentos: para o custo completo da obra, use o DRE obras.
 
 ### Como conferir se deu certo
 
@@ -2372,9 +2372,9 @@ Tenha o equipamento, fornecedor, obra e período da locação.
 4. Em Locações, use Mais filtros, Desconto do contrato e Com desconto. Confira o valor na lista. Para retirar, zere o desconto percentual e o fixo nas condições comerciais. Em contrato já salvo, a edição exige administrador. Se já houver fatura, use Mais ações da locação e escolha Revisar desconto da fatura pelo número. Financeiro ou administrador informa o novo desconto total em reais, digita o motivo e confirma em Registrar revisão. Use zero para retirar.
 5. Para a conferência em campo, escolha o Período em Locações e clique em Imprimir checklist de equipamentos. Marque as obras, escolha Preparar checklist e depois Gerar relatório. Na prévia, use Imprimir checklist. Cada coluna é uma obra e cada linha é um tipo de equipamento. A ficha reúne a frota ativa e os equipamentos vinculados às obras no período, com uma linha por tipo. Total na frota soma as unidades cadastradas na frota ativa de cada tipo. Preencha somente as colunas das obras. Se precisar acrescentar uma obra à mão, use a coluna Outra obra e escreva seu nome no cabeçalho. A ficha sai em A4 na horizontal. Se a lista ocupar mais de uma página, os cabeçalhos se repetem. Preencha à mão os dias trabalhados, a quantidade de andaimes ou os furos executados. Registre o uso em qualquer obra, inclusive quando ele ainda não estiver cadastrado na ERP. Use as linhas livres para outros equipamentos e o campo Manutenção para anotar o equipamento e o serviço necessário. A impressão não grava medições nem muda faturamento ou DRE.
 6. Em Detalhes da locação, consulte Faturas para ver valor original, saldo revisado, autor, data e motivo. A revisão atualiza o saldo a receber na Conciliação. A fatura emitida, o que já foi recebido e o cálculo do DRE são preservados.
-7. Em Mapa de ocupação, escolha Mês, Obra e, se quiser, Pesquisar equipamento na mesma barra. A faixa logo abaixo mostra quatro indicadores: Ocupação no mês, por unidade (uma de duas unidades locadas o mês todo dá 50%); Em uso no pico, com as unidades livres no dia de maior uso; Receita de locação (pelo uso); e Repasse a proprietários, com o valor que sobra após o repasse. A legenda fica junto da grade: L Locação, R Reserva, M Manutenção, I Inspeção, T Transporte, A Avaria, B Bloqueio administrativo, Q Quarentena e — Livre; cada estado tem cor e marca próprias, e a Locação tem fundo próprio com uma faixa na base da célula. O dia de hoje fica sublinhado no cabeçalho. Em equipamento com mais de uma unidade, o número junto da sigla é a quantidade ocupada e o número abaixo é a quantidade livre na frota toda. O cabeçalho mostra o dia e o dia da semana, e os fins de semana livres ficam sombreados. Role a grade para o lado para ver todos os dias do mês. Os valores e eventos seguem a Obra escolhida, inclusive obras de clientes; as unidades livres contam a frota toda. Use as setas para andar na grade e Enter para abrir o registro.
+7. Em Mapa de ocupação, escolha Mês, Obra e, se quiser, Pesquisar equipamento na mesma barra. A faixa logo abaixo mostra quatro indicadores: Ocupação no mês, por unidade (uma de duas unidades locadas o mês todo dá 50%); Em uso no pico, com as unidades livres no dia de maior uso; Receita de locação (pelo uso); e Repasse a proprietários, com o valor que sobra após o repasse. A legenda fica junto da grade: L Locação, R Reserva, M Manutenção, I Inspeção, T Transporte, A Avaria, B Bloqueio administrativo, Q Quarentena e — Livre; cada estado tem cor e marca próprias, e a Locação tem fundo próprio com uma faixa na base da célula. O dia de hoje fica sublinhado no cabeçalho. Em equipamento com mais de uma unidade, o número junto da sigla é a quantidade ocupada (L1: uma unidade em locação); as unidades livres só aparecem abaixo, em vermelho, no dia em que a frota não basta. O cabeçalho mostra o dia e o dia da semana, e os fins de semana livres ficam sombreados. Role a grade para o lado para ver todos os dias do mês. Os valores e eventos seguem a Obra escolhida, inclusive obras de clientes; as unidades livres contam a frota toda. Use as setas para andar na grade e Enter para abrir o registro.
 8. Na ARCD, em Locação de equipamentos, abra Histórico de locações até outubro para consultar contratos arquivados por obra ou cliente, equipamento ou código usando Buscar no histórico. Use Anterior e Próxima para percorrer as páginas. O arquivo é somente leitura.
-9. No Mapa de ocupação, o número junto da sigla é a quantidade de unidades (L1: uma em locação). Unidades livres só aparecem, em vermelho, quando a frota não basta.
+9. Para ver o detalhe de um dia do Mapa de ocupação, passe o mouse sobre ele ou, no toque e no teclado, abra o registro do dia com toque ou Enter.
 
 ### Como conferir se deu certo
 

@@ -31,13 +31,28 @@ it('o card da obra diz que a modalidade é do contrato e mostra a composição r
   expect(container.textContent).not.toMatch(/LUCRO BRUTO|Lucro Bruto/);
   expect(container.textContent).not.toContain('Backlog');
   // Obra única com os mesmos totais do consolidado: o card fica recolhido, não repetido aberto.
-  const resumo=[...container.querySelectorAll('details > summary')].find(s=>s.textContent.includes('única obra do período'));
+  const resumo=[...container.querySelectorAll('details > summary')].find(s=>s.textContent.includes('as mesmas do consolidado'));
   expect(resumo).toBeTruthy();
   expect(resumo.parentElement.open).toBe(false);
+  // Revisão de 25/12/2026: modalidade, contrato e composição ficam fora do recolhido.
+  expect(resumo.parentElement.contains(contrato)).toBe(false);
+  expect(resumo.parentElement.contains(container.querySelector('[data-dre-cost-composition]'))).toBe(false);
 });
 
 it('legenda de gráfico de barras desenha barra, e a de linha continua linha',async()=>{
   await act(async()=>root.render(<ChartLegend items={[{label:'Faturamento',color:'red',shape:'bar'},{label:'Margem',color:'blue'}]}/>));
   const marcas=[...container.querySelectorAll('i[data-shape]')].map(i=>i.dataset.shape);
   expect(marcas).toEqual(['bar','line']);
+});
+
+// Revisão de 25/12/2026: com grupo negativo, percentual passaria de 100%; mostra reais.
+it('composição com transferência líquida negativa mostra valores em reais, sem percentual',async()=>{
+  const {composicaoCustos}=await import('./dre-labels.js');
+  const texto=composicaoCustos({laborCost:1000,transferCost:-300,totalCustos:700});
+  expect(texto).not.toMatch(/%/);
+  expect(texto).toContain('MO própria');
+  expect(texto).toMatch(/R\$\s?1\.000,00/);
+  expect(texto).toMatch(/-R\$\s?300,00|R\$\s?-300,00/);
+  expect(texto).toContain('inclui transferência líquida negativa');
+  expect(composicaoCustos({laborCost:600,equipCost:400,totalCustos:1000})).toBe('Custo do período: MO própria 60,0% · Equipamentos 40,0%');
 });

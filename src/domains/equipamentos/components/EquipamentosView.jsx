@@ -1230,7 +1230,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
               </table>
             </div>}
           <p id={calendarHelpId} className="equipment-calendar-help">
-            A sigla mostra o que ocupa o dia; o número junto dela, quantas unidades. Quando a frota não basta, o número de unidades livres aparece abaixo, em vermelho. Passe o mouse sobre o dia para ver o detalhe. Valores seguem a obra filtrada. Role a grade para o lado para ver todos os dias; setas navegam e Enter abre o registro.
+            A sigla mostra o que ocupa o dia; o número junto dela, quantas unidades. Quando a frota não basta, o número de unidades livres aparece abaixo, em vermelho. Para ver o detalhe do dia, passe o mouse sobre ele ou abra o registro com toque ou Enter. Valores seguem a obra filtrada. Role a grade para o lado para ver todos os dias; setas navegam e Enter abre o registro.
           </p>
         </>);
       })()}

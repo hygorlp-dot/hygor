@@ -29,8 +29,10 @@ export function useScrollEdges(ref,deps=[]){
     };
     marcar();
     faixa.addEventListener("scroll",marcar,{passive:true});
+    // Observa a faixa e cada aba: rótulo ou contador que muda de largura também reavalia as bordas.
     const observador=typeof ResizeObserver==="undefined"?null:new ResizeObserver(marcar);
     observador?.observe(faixa);
+    [...faixa.children].forEach(item=>observador?.observe(item));
     return()=>{faixa.removeEventListener("scroll",marcar);observador?.disconnect();};
   },deps);
 }
@@ -38,7 +40,7 @@ export function useScrollEdges(ref,deps=[]){
 export function FlowTabs({label,steps,tools=[],active,onChange,toolsLabel="Consultas e configurações"}){
   const selected=[...steps,...tools].find(item=>item.id===active);
   const faixa=useRef(null);
-  useScrollEdges(faixa,[steps.length,active]);
+  useScrollEdges(faixa,[steps.map(item=>`${item.id}:${item.label}:${item.count??""}`).join("|"),active]);
   return <section className="workflow-tabs" aria-label={label}>
     <div className="workflow-tabs__mobile"><Select label={label} value={active} onChange={event=>onChange(event.target.value)}><optgroup label="Áreas de trabalho">{steps.map(item=><option key={item.id} value={item.id}>{item.label}{item.count!=null?` · ${item.count}`:""}</option>)}</optgroup>{tools.length>0&&<optgroup label={toolsLabel}>{tools.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</optgroup>}</Select></div>
     <nav ref={faixa} aria-label={label}>{steps.map(item=><Button variant="quiet" key={item.id} type="button" aria-current={active===item.id?"page":undefined} onClick={()=>onChange(item.id)} aria-label={item.count!=null?`${item.label} ${item.count}`:item.label}>

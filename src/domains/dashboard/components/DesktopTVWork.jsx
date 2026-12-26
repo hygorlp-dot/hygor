@@ -30,7 +30,7 @@ export function DesktopTVWork({ item, photo }) {
       {semAvanco
         ? <div className="desktop-tv-work__progress" data-empty="true">
           <div>
-            <strong aria-label="Avanço não medido">— <span>sem avanço medido</span></strong>
+            <strong>— <span>sem avanço medido</span></strong>
             <span>Sem cronograma</span>
           </div>
         </div>

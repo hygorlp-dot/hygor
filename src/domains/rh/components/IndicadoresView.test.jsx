@@ -24,15 +24,20 @@ it("zero vencido sem validade cadastrada vira alerta de falta de validade, com a
   expect(item.textContent).not.toContain("Documentação vencida");
   expect(container.querySelectorAll(".mrc-kpi-strip__item")).toHaveLength(4);
   expect(container.textContent).toContain("1 ativo ainda não tem validade cadastrada");
-  const atalho = [...item.querySelectorAll("button")].find(b => b.textContent === "Ver em Equipes");
+  const atalho = [...item.querySelectorAll("button")].find(b => b.textContent === "Ver sem validade em Equipes");
   act(() => atalho.click());
   expect(navigate).toHaveBeenCalledWith("equipe", {}, { action: "review-missing-document-dates" });
 });
 
-it("com vencido, o indicador continua sendo o de documentação vencida, em perigo", () => {
-  montar({ employees: [{ id: "e1", name: "Ana", active: true, examExpiresAt: "2020-01-01" }], advances: [] });
+it("com vencido, o indicador continua sendo o de documentação vencida, em perigo, e o atalho abre os vencidos", () => {
+  const navigate = vi.fn();
+  montar({ employees: [{ id: "e1", name: "Ana", active: true, examExpiresAt: "2020-01-01" }, { id: "e2", name: "Bia", active: true }], advances: [] }, navigate);
   const item = documentacao();
   expect(item.querySelector(".mrc-kpi__label").textContent).toBe("Documentação vencida");
   expect(item.querySelector(".mrc-kpi__value").textContent).toBe("1");
   expect(item.dataset.tone).toBe("danger");
+  const botoes = [...item.querySelectorAll("button")].map(b => b.textContent);
+  expect(botoes).toEqual(["Ver vencidos em Equipes"]);
+  act(() => item.querySelector("button").click());
+  expect(navigate).toHaveBeenCalledWith("equipe", {}, { action: "review-expired-documents" });
 });
