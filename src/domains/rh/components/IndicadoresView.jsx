@@ -28,6 +28,7 @@ import { employeeLifecycleStatus } from "../employee-commands";
 import {useWorkflow} from '../../../features/workflow/WorkflowNavigation.jsx';
 import {podeAcessarAba} from '../../administracao/abas-acesso.js';
 import {Button} from '../../../design-system/primitives/Button.jsx';
+import {Alert} from '../../../components/ui/alert.jsx';
 
 // Consulta de Equipes sem recorte; cada indicador troca só o que o compõe.
 const CONSULTA = { search: "", work: "all", status: "ativo", pending: "all", mode: "all", selectedEmployee: null };
@@ -97,24 +98,29 @@ function Indicadores({ data,currentUser }) {
       </TaskDisclosure>}
       <div className="mrc-kpi-strip mrc-kpi-strip--summary" role="group" aria-label="Indicadores da equipe">
         {[
-          ["Funcionários ativos", headcount.ativo, contar(headcount.total, "cadastro no total", "cadastros no total"), undefined, ["ativo"]],
-          ["Saídas agendadas", headcount.desligamento_agendado, "Último dia já informado", undefined, ["desligamento_agendado"]],
-          ["Adiantamentos em aberto", fmt(advances.total), contar(advances.count, "lançamento", "lançamentos"), advances.total ? "warning" : undefined, ["admin", "rh"].includes(currentUser?.role) && ["todos", "advances"]],
+          ["Funcionários ativos", headcount.ativo, contar(headcount.total, "cadastro no total", "cadastros no total"), undefined, ["ativo"], "Ver os ativos"],
+          ["Saídas agendadas", headcount.desligamento_agendado, "Último dia já informado", undefined, ["desligamento_agendado"], "Ver as saídas"],
+          ["Adiantamentos em aberto", fmt(advances.total), contar(advances.count, "lançamento", "lançamentos"), advances.total ? "warning" : undefined, ["admin", "rh"].includes(currentUser?.role) && ["todos", "advances"], "Ver quem tem adiantamento"],
           // Zero vencido sem nenhuma validade cadastrada não é "em dia": o alerta é a falta da data.
           semValidadeEmDestaque
-            ? ["Documentação", contar(compliance.withoutDatesCount, "sem validade", "sem validade"), "Vencimento não conferido", "warning", ["ativo", "no_dates"]]
+            ? ["Documentação", contar(compliance.withoutDatesCount, "sem validade", "sem validade"), "Vencimento não conferido", "warning", ["ativo", "no_dates"], "Ver quem está sem validade"]
             : ["Documentação vencida", compliance.withExpiredCount, compliance.withoutDatesCount
             ? contar(compliance.withoutDatesCount, "ativo sem validade informada", "ativos sem validade informada")
-            : `de ${contar(compliance.activeCount, "ativo", "ativos")}`, compliance.withExpiredCount ? "danger" : undefined, ["ativo", "documents"]],
-        ].map(([label, value, detail, tone, lista]) => {
-          const conteudo = <><span className="mrc-kpi__label">{label}</span><strong className="mrc-kpi__value">{value}</strong><small className="mrc-kpi__detail">{detail}</small>{lista && abrirEquipe && <span className="mrc-kpi__detail underline">Ver lista</span>}</>;
+            : `de ${contar(compliance.activeCount, "ativo", "ativos")}`, compliance.withExpiredCount ? "danger" : undefined, ["ativo", "documents"], "Ver os vencidos"],
+        ].map(([label, value, detail, tone, lista, verLista]) => {
+          // Cada atalho diz qual lista abre: quatro "Ver lista" iguais não se distinguem.
+          const conteudo = <><span className="mrc-kpi__label">{label}</span><strong className="mrc-kpi__value">{value}</strong><small className="mrc-kpi__detail">{detail}</small>{lista && abrirEquipe && <span className="mrc-kpi__detail underline">{verLista}</span>}</>;
           return <div key={label} className="mrc-kpi-strip__item" data-tone={tone}>{lista && abrirEquipe
             ? <Button variant="quiet" className="mrc-kpi__action" onClick={() => abrirEquipe(...lista)}>{conteudo}</Button> : conteudo}</div>;
         })}
       </div>
       <div style={{ background: "var(--arcd-surface-card)", border: "var(--arcd-border-width) solid var(--arcd-border-default)", borderRadius: "var(--arcd-box-radius)", padding: "var(--arcd-space-3)" }}>
         <h2 style={{ fontSize: "var(--arcd-type-section-title)", fontWeight: "var(--arcd-font-weight-semibold)" }}>Documentos e certificações</h2>
-        <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", marginTop: "var(--arcd-space-2)" }}>{pendentes.length ? contar(pendentes.length, "ativo", "ativos") : "Nenhum funcionário ativo"} com ASO ou treinamento (NR) vencido.{compliance.withoutDatesCount ? " Sem a validade cadastrada em Equipes, o vencimento não é conferido." : ""}</p>
+        {/* Sem validade cadastrada, "nenhum vencido" não é garantia: o desvio abre o cartão. */}
+        {compliance.withoutDatesCount > 0 && <Alert variant="warning" role="status" data-tone="warning" className="mt-2 font-semibold">{contar(compliance.withoutDatesCount, "sem validade de ASO/NR", "sem validade de ASO/NR")} — vencimento desconhecido</Alert>}
+        <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", marginTop: "var(--arcd-space-2)" }}>{pendentes.length ? `${contar(pendentes.length, "ativo", "ativos")} com ASO ou treinamento (NR) vencido.`
+          : compliance.withoutDatesCount ? "Entre os que têm validade cadastrada, nenhum ASO ou treinamento (NR) vencido."
+          : "Nenhum funcionário ativo com ASO ou treinamento (NR) vencido."}{compliance.withoutDatesCount ? " Sem a validade cadastrada em Equipes, o vencimento não é conferido." : ""}</p>
         {abrirEquipe && <div className="flex flex-wrap gap-2 mt-2">
           {aVencer > 0 && <Button variant="secondary" onClick={() => abrirEquipe("ativo", "expiring")}>Ver {contar(aVencer, "ativo", "ativos")} com validade a vencer em 30 dias</Button>}
           {/* Em destaque no indicador, o atalho já está lá. */}

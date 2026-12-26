@@ -1373,7 +1373,7 @@ Escolha Pessoal de obra, Administrativo ou Todos; depois confira a obra e o per�
 
 1. Confira a data. O nome abre a ficha conforme seu acesso.
 2. Marque Presente, Meio dia ou Falta. Férias e mais, no cartão, reúne outras situações, jornada e observações. Jornada, hora extra, observação e função exigem a equipe conferida; jornada e hora extra também exigem Presente ou Meio dia. Para atestado, abra Férias e mais e escolha Atestado. Confira funcionário e data, use Selecionar imagem do atestado e depois Confirmar e anexar. Se a imagem ainda não estiver disponível, use Registrar AT e anexar depois. Para completar um atestado já marcado, abra Anexar atestado.
-3. Com uma obra selecionada, Todos presentes marca a equipe toda; se alguém já tiver falta, férias, atestado ou outra situação, a tela mostra os nomes e pede confirmação antes de trocar. Todos com falta fica no menu ⋯ do lote e sempre pede confirmação. Use A equipe está certa só quando não houver lançamentos no dia.
+3. Com uma obra selecionada, Todos presentes marca a equipe toda; se alguém já tiver falta, férias, atestado ou outra situação, a tela mostra os nomes e pede confirmação antes de trocar. Todos com falta fica no menu ⋯ do lote e sempre pede confirmação. Confirmar equipe sem mudanças grava só a conferência do dia, sem ponto; use-o só sem lançamentos no dia. No celular, a conferência fica recolhida acima da lista.
 4. Transferir e Desligar ficam em Férias e mais, no cartão, quando permitido. Confira e confirme; Cancelar não grava.
 5. Em dia já finalizado, use Solicitar permissão, escreva o motivo e use Enviar solicitação. O pedido sempre fica registrado e o administrador o vê em Ajustes, Liberações do ponto. Quando há e-mail aprovador para o seu perfil, a tela também prepara um e-mail.
 6. Na lista, Anterior e Próxima mostram até 12 registros por página. A busca, os totais e os relatórios consideram a lista completa.
@@ -1618,7 +1618,7 @@ Escolha Pessoal de obra, Administrativo ou Todos e selecione a competência, ist
 
 1. Para RH e administradores, Organizar pendências do RH reúne cadastro, ponto, holerite e provisões.
 2. Em Projeção da quinzena, confira as diárias em Memória de cálculo. Sem equipe no corte, dias em branco ficam pendentes com reserva zero. Para datas futuras, vale a equipe do dia. Pontos confirmados e salários fixos mantêm seu valor.
-3. Abra o cartão do funcionário. Em Composição do valor bruto, confira dias e valores de trabalho, atestados e feriados pagos. A data abaixo de Atestados é a do dia lançado no ponto.
+3. Abra o cartão do funcionário. Em Composição do valor bruto, confira dias e valores de trabalho, atestados e feriados pagos. A data abaixo de Atestados é a do dia lançado no ponto. Feriado pago sem valor: diária não informada pede a diária em Equipes.
 4. No celular, abra Mês e equipe para trocar o período ou a obra. Buscar funcionário na folha consulta todo o recorte sem alterar os totais. Indicadores da área mostra os totais e Pessoas a conferir, os alertas da quinzena.
 5. Com bloqueio no fechamento, Revisar ponto é a ação principal. Revisar ponto abre Gestão do ponto com a mesma obra, mês, ciclo e grupo. Use Voltar a Folha para retomar a consulta. Os dias sem registro contam só até hoje e não somam valor: lance o ponto para que o dia seja pago. Cada motivo que impede fechar traz ao lado a ação que o resolve.
 6. Em Fechamento da quinzena, Desconto por atraso: se o RH decidir dispensar os descontos de entrada, marque Não descontar atrasos nesta quinzena. A prévia recalcula a folha dos diaristas de todas as obras, mesmo se houver filtro. A opção já vem desmarcada.
@@ -1653,8 +1653,8 @@ Tenha a pessoa, a data e o motivo do desligamento.
 
 ### Como fazer
 
-1. Escolha o motivo da rescisão; sem ele não é possível salvar nem gerar o PDF. Confira funcionário, parcelas e descontos.
-2. Limpar cálculo pede confirmação. Continuar editando mantém o rascunho; o histórico é preservado.
+1. Escolha o motivo da rescisão; sem ele não é possível salvar nem gerar o PDF. Até lá, 13º, férias e aviso ficam bloqueados e fora do total. Confira funcionário, parcelas e descontos.
+2. Limpar cálculo fica abaixo das ações e pede confirmação. Continuar editando mantém o rascunho; o histórico é preservado.
 3. Revise com o RH antes de Salvar no histórico, a ação principal. Gerar PDF e Salvar no histórico dizem o que falta preencher. Se houver último dia em Equipes, use Usar esta data.
 
 ### Como conferir se deu certo
@@ -1677,8 +1677,8 @@ Escolha a obra ou Todas as obras. Os números são de hoje; o mês escolhido val
 
 ### Como fazer
 
-1. A faixa mostra ativos, saídas agendadas, adiantamentos em aberto e documentação vencida; admissões e desligamentos ficam ao lado do mês escolhido. Ver lista abre em Equipes quem compõe o número.
-2. Sem nenhum vencido, mas com ativos sem validade cadastrada, o indicador mostra quantos estão sem validade. Selecione-o para abrir a lista em Equipes.
+1. A faixa mostra ativos, saídas agendadas, adiantamentos em aberto e documentação vencida; admissões e desligamentos ficam ao lado do mês escolhido. Cada atalho diz qual lista abre em Equipes.
+2. Sem nenhum vencido, mas com ativos sem validade cadastrada, o indicador mostra quantos estão sem validade. Selecione-o para abrir a lista em Equipes. Em Documentos e certificações, a primeira linha diz quantos estão sem validade de ASO (exame ocupacional) ou NR (treinamento): vencimento desconhecido.
 3. Confira os totais e a lista que explica o resultado, quando disponível.
 4. Abra o cadastro ou registro de origem para esclarecer divergências.
 5. Este painel mostra quadro, movimentação, adiantamentos e documentação. Para valores de folha, use Consultar Folha quando disponível e escolha obra e período. Custos reconhecidos por competência são consultados no DRE conforme seu perfil; pagamento não deve duplicar custo.

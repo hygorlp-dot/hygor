@@ -257,9 +257,9 @@ const espera=()=>{let concluir;const comando=vi.fn(()=>new Promise(resolve=>{con
 const digitar=(campo,valor)=>act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(campo,valor);campo.dispatchEvent(new Event('input',{bubbles:true}));});
 const quadro=()=>act(async()=>new Promise(resolve=>requestAnimationFrame(resolve)));
 
-it('Todos presentes, Finalizar ponto e A equipe está certa mostram Salvando… e gravam uma vez só',()=>noDia(async()=>{
+it('Todos presentes, Finalizar ponto e Confirmar equipe sem mudanças mostram Salvando… e gravam uma vez só',()=>noDia(async()=>{
   vi.spyOn(window,'confirm').mockReturnValue(true);
-  for(const [nome,acao] of [['Todos presentes','attendance-batch-upsert'],['Finalizar ponto','attendance-lock'],['A equipe está certa','attendance-daily-check']]){
+  for(const [nome,acao] of [['Todos presentes','attendance-batch-upsert'],['Finalizar ponto','attendance-lock'],['Confirmar equipe sem mudanças','attendance-daily-check']]){
     const {comando,concluir}=espera();
     await abrirObra(equipeMista({Ana:null}),{dispatchAttendanceCommand:comando});
     const botao=naTela(nome);
@@ -354,4 +354,23 @@ it('na Gestão do ponto a troca gravada é dita acima da grade',()=>noDia(async(
   await abrirGeral({dispatchAttendanceCommand:comando},base);
   await tecla(container.querySelector('.ponto-dia-cell button[title="Presente"]'),'f');
   expect(container.textContent).toContain('Salvo: Joana Pedreira, 23/11, de Presente para Falta.');
+}));
+
+// Crítica de 26/12/2026: no celular, Presente/Meio dia/Falta ficavam abaixo da conferência da equipe.
+it('no celular a conferência da equipe fica recolhida antes da lista e abre pelo menu do cartão',()=>noDia(async()=>{
+  const largura=window.innerWidth;window.innerWidth=390;
+  try{
+    await abrirObra(comPresenca());
+    const conferencia=container.querySelector('.obra-attendance__daily-check');
+    const recolhida=conferencia.closest('details.mrc-task-disclosure');
+    expect(recolhida).toBeTruthy();expect(recolhida.open).toBe(false);
+    expect(recolhida.querySelector('summary').textContent).toBe('Conferência da equipe pendente');
+    expect(recolhida.compareDocumentPosition(container.querySelector('.obra-attendance-card__status'))&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await act(async()=>naTela('Ir para a conferência').click());
+    expect(recolhida.open).toBe(true);
+    expect(document.activeElement).toBe(conferencia);
+  }finally{window.innerWidth=largura;}
+  act(()=>root.unmount());root=createRoot(container);
+  await abrirObra(comPresenca());
+  expect(container.querySelector('.obra-attendance__daily-check').closest('details.mrc-task-disclosure')).toBeNull();
 }));

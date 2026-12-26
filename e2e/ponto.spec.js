@@ -438,10 +438,11 @@ test("engenheiro salva, recarrega e finaliza o ponto da própria obra no mobile"
 
   // O primeiro clique deve bastar: a conferência diária é registrada junto
   // com a presença, sem obrigar o engenheiro a executar uma etapa anterior.
-  await expect(page.getByRole("button", { name: "A equipe está certa" })).toBeVisible();
+  // No celular a conferência fica recolhida, para a lista subir; o botão existe.
+  await expect(page.getByRole("button", { name: "Confirmar equipe sem mudanças", includeHidden: true })).toHaveCount(1);
   await page.getByRole("button", { name: "Presente", exact: true }).click();
   await expect(page.getByText("1 de 1 lançados")).toBeVisible();
-  await expect(page.getByRole("button", { name: "A equipe está certa" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Confirmar equipe sem mudanças", includeHidden: true })).toHaveCount(0);
 
   await page.getByLabel(/^Férias e mais ações de /).click();
   await page.getByRole("button", { name: "Jornada" }).click();
