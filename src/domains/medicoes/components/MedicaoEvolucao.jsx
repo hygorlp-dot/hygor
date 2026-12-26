@@ -221,13 +221,14 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
   const [fatModal,setFatModal]=useState(/** @type {import("../evolution-contract").TechnicalMeasurement | null} */ (null));
   const [fatForm,setFatForm]=useState({competencia:today().slice(0,7),dataVencimento:""});
   const [billingPending,setBillingPending]=useState(false);
-  const [escolherTerceiro, setEscolherTerceiro] = useState(false);
+  // Escolha do contrato: "medir" (registrar o percentual) ou "dividir" (cadastrar as etapas).
+  const [escolherTerceiro, setEscolherTerceiro] = useState(/** @type {"" | "medir" | "dividir"} */ (""));
   const [terceiroLocal, setTerceiroLocal] = useState(/** @type {{contratoId: string, novaMedicao: boolean} | null} */ (null));
   /** @type {import("../evolution-contract").ContractOverview[]} */
   const contratosMedicao = thirdPartyMeasurementsForProject(data, obraId);
   /** @param {string} contratoId @param {boolean} novaMedicao */
   const abrirTerceiro = (contratoId, novaMedicao) => {
-    setEscolherTerceiro(false);
+    setEscolherTerceiro("");
     if (onAbrirTerceiro) onAbrirTerceiro(contratoId, novaMedicao);
     else setTerceiroLocal({contratoId, novaMedicao});
   };
@@ -236,13 +237,13 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
   const contratosSemEtapas = contratosMedicao.length - contratosComEtapas.length;
   const dividirEmEtapas = () => {
     if (contratosMedicao.length === 1) abrirTerceiro(contratosMedicao[0].id, false);
-    else setEscolherTerceiro(true);
+    else setEscolherTerceiro("dividir");
   };
   const iniciarMedicaoTerceiro = () => {
     if (contratosMedicao.length === 1) {
       const contrato = contratosMedicao[0];
       abrirTerceiro(contrato.id, contrato.etapas.length > 0);
-    } else setEscolherTerceiro(true);
+    } else setEscolherTerceiro("medir");
   };
 
   // Medições de obra já confirmadas desta obra, em ordem.
@@ -429,7 +430,7 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
               <p>{contratosComEtapas.length
                 ? "Enquanto isso, você já pode medir as etapas dos contratos de terceirizados."
                 : contratosSemEtapas
-                  ? `${contratosSemEtapas === 1 ? "O contrato de terceirizado desta obra ainda não tem etapas" : `${contar(contratosSemEtapas,"contrato","contratos")} de terceirizados desta obra ainda não têm etapas`}. Divida o contrato em etapas para poder medir.`
+                  ? "O contrato de terceirizado ainda não tem etapas: divida-o para poder medir."
                   : "Para medir terceirizados, cadastre o contrato por medição e as etapas em RH → Terceiros."}</p>
               <div className="flex flex-wrap gap-2">
                 {onAbrirPlanejamento && <Btn size="sm" onClick={()=>onAbrirPlanejamento(obraId)}>Abrir Planejamento</Btn>}
@@ -529,9 +530,9 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
       {obraId && <TerceirosNaMedicao nivel={nivel} data={data} obraId={obraId} tarefas={tarefas} currentUser={currentUser}
           dispatchCommand={dispatchCommand} showToast={showToast} onAbrirTerceiro={abrirTerceiro} />}
 
-      {escolherTerceiro && <Modal title="Medir terceirizado" panelClass="measurement-entry-modal" onClose={()=>setEscolherTerceiro(false)}>
+      {escolherTerceiro && <Modal title={escolherTerceiro === "dividir" ? "Dividir contrato em etapas" : "Medir terceirizado"} panelClass="measurement-entry-modal" onClose={()=>setEscolherTerceiro("")}>
         <div className="measurement-contract-choices">
-          <p>Escolha o contrato para registrar o percentual executado de cada etapa.</p>
+          <p>{escolherTerceiro === "dividir" ? "Escolha o contrato a dividir." : "Escolha o contrato para registrar o percentual executado de cada etapa."}</p>
           {contratosMedicao.map(contrato=><Btn key={contrato.id} v="secondary" full onClick={()=>abrirTerceiro(contrato.id, contrato.etapas.length > 0)}>
             <span>{contrato.nome}<small style={{display:"block"}}>{contrato.etapas.length ? `${pct1(contrato.avancoAprovado)} aprovado · ${contar(contrato.etapas.length,"etapa","etapas")}` : "Cadastrar etapas antes de medir"}</small></span>
             <Ic n="chevR" />

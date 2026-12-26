@@ -43,3 +43,14 @@ it('com etapas, mantém Medir terceirizados e Nova medição',async()=>{
   expect(abrir).toHaveBeenCalledWith('t1',true);
   expect(botoes('Nova medição')).toHaveLength(1);
 });
+
+it('com vários contratos sem etapas, Dividir em etapas abre a escolha com o texto de dividir',async()=>{
+  const abrir=await montar(dados([contrato(),contrato({id:'t2',name:'Hidráulica'})]));
+  await act(async()=>botoes('Dividir em etapas')[0].click());
+  const dialogo=document.body.querySelector('[role="dialog"]');
+  expect(dialogo.textContent).toContain('Dividir contrato em etapas');
+  expect(dialogo.textContent).not.toContain('registrar o percentual');
+  await act(async()=>[...dialogo.querySelectorAll('button')].find(b=>b.textContent.includes('Hidráulica')).click());
+  expect(abrir).toHaveBeenCalledWith('t2',false);
+});
+

@@ -4,6 +4,14 @@ import {createRoot} from 'react-dom/client';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import Orcamento from './OrcamentoView';
 
+// A planilha é capturada antes de virar arquivo: o teste confere o texto exportado.
+const planilhas=vi.hoisted(()=>[]);
+vi.mock('../../../legacy/files.js',async original=>({
+  ...(await original()),
+  carregarXLSX:async()=>{},
+  XLSX:{utils:{book_new:()=>({}),aoa_to_sheet:aoa=>{planilhas.push(aoa);return {};},json_to_sheet:()=>({}),book_append_sheet:()=>{},encode_cell:({r,c})=>`${r}:${c}`},writeFile:async()=>{}},
+}));
+
 let host,root;
 const dados=()=>({obras:[{id:'o',name:'Residencial Alameda'}],employees:[],attendance:{},config:{},materiais:[],budgetBaselines:[],
   orcamentos:[{id:'b',obraId:'o',nome:'Casa',fonte:'SINAPI',uf:'PE',dataBase:'2026-08',bdi:23.25,etapas:[{id:'s',nome:'Etapa'}],
@@ -36,3 +44,17 @@ it('item SINAPI sem código mostra o aviso por extenso, ligado ao campo de códi
   const campo=host.querySelector('[aria-label="Código do item 1.1"]')||[...host.querySelectorAll('input')].find(i=>/^Código do item/.test(i.getAttribute('aria-label')||''));
   expect(campo.getAttribute('aria-describedby')).toBe(aviso.id);
 });
+
+it('BDI digitado com mais de duas casas aparece inteiro na tela e no Excel completo',async()=>{
+  planilhas.length=0;
+  const base=dados();
+  await montar({...base,orcamentos:[{...base.orcamentos[0],bdi:23.255}]});
+  await clicar([...host.querySelectorAll('button')].find(b=>b.textContent.trim()==='Abrir'));
+  expect(host.textContent).toContain('BDI 23,255%');
+  await clicar([...host.querySelectorAll('button')].find(b=>b.textContent.trim()==='Ferramentas do orçamento'));
+  await clicar([...host.querySelectorAll('button')].find(b=>b.textContent.trim()==='Excel completo'));
+  const orcamento=planilhas.find(aoa=>aoa.some(linha=>linha[0]==='ENCARGOS:'));
+  expect(orcamento.find(linha=>linha[0]==='ENCARGOS:')[4]).toBe('23,255%');
+  expect(orcamento.some(linha=>linha[4]==='BDI (23,255%)')).toBe(true);
+});
+

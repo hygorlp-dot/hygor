@@ -40,3 +40,21 @@ it('pessoa de outra obra não entra na equipe deste cartão',async()=>{
   await renderTV(dados([{id:'e2',name:'Outro',obra:'outra-obra',status:'active'}]));
   expect(cartao()).toContain('0 pessoas na equipe');
 });
+
+it('desvinculado legado (só a última obra guardada) não entra na equipe nem na falta de ponto',async()=>{
+  await renderTV(dados([{id:'e3',name:'Desvinculado',obra:'',lastObra:'obra-qa',status:'active'}]));
+  const texto=cartao();
+  expect(texto).toContain('0 pessoas na equipe');
+  expect(texto).not.toContain('sem ponto no último dia útil');
+});
+
+it('MEI e admissão futura ficam fora da equipe, como no Placar',async()=>{
+  await renderTV(dados([
+    {id:'e4',name:'Prestador MEI',obra:'obra-qa',status:'active',remunerationMode:'mei',startDate:'2020-01-01'},
+    {id:'e5',name:'Admissão futura',obra:'obra-qa',status:'active',startDate:'2999-01-01'},
+    {id:'e6',name:'Pedreiro',obra:'obra-qa',status:'active'},
+  ]));
+  const texto=cartao();
+  expect(texto).toContain('1 pessoa na equipe');
+  expect(texto).toContain('1 pessoa sem ponto no último dia útil');
+});

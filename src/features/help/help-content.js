@@ -145,7 +145,7 @@ const comDashPasso6='Em Distribuição das oportunidades, cada fase (Captura, Qu
 const comDashAttention='Proposta, contrato, assinatura e recebimento são etapas diferentes. Confira a situação antes de avançar.';
 const comPipelinePasso1='Pesquisar no Pipeline considera nome, serviço e contato; a busca e os filtros valem para a Lista e o Quadro. Abra Visualização e prioridade para consultar atividades vencidas ou sem data, ou trocar para Quadro por fase e etapa. No computador, use Visualização, Prioridade e Responsável diretamente.';
 const comPipelinePasso2='Abra o nome para consultar a ficha. No celular, abra Mover etapa no cartão. Selecione a nova etapa e use Mover. Aguarde a confirmação; Perdido continua exigindo os dados da perda.';
-const comPipelinePasso6='No Quadro por fase e etapa, as etapas seguem da esquerda para a direita, agrupadas nas seis fases do painel do Comercial e, no fim, Encerradas (Perdido). Etapas vazias ficam numa faixa estreita e recebem o cartão arrastado. A borda esmaecida indica mais fases: role o quadro para o lado.';
+const comPipelinePasso6='No Quadro por fase e etapa, as etapas seguem da esquerda para a direita, agrupadas nas seis fases do painel do Comercial e, no fim, Encerradas (Perdido). Role o quadro para o lado para ver todas.';
 const comPipelinePasso7='Cada cartão mostra Responsável, Probabilidade, Temperatura, Tempo na etapa e Próxima ação. Para mudar a etapa, abra Mover etapa no cartão, escolha a etapa e use Mover, ou arraste o cartão para outra coluna. O número ao lado do nome da etapa abre o resumo de quem está nela.';
 const comPipelineAttention='Proposta, contrato, assinatura e recebimento são etapas diferentes. Confira a situação antes de avançar. Se a gravação falhar, confira o aviso de salvamento antes de repetir a ação.';
 const comRelationshipsPasso1='Em Relacionamentos, use Pesquisar leads e os filtros Etapa, Responsável, Temperatura e Próxima ação para reduzir a lista. Cada linha mostra os dados preenchidos; ação vencida aparece como Atrasada. Se nada aparecer, use Limpar filtros. Novo lead abre o cadastro.';
@@ -364,7 +364,7 @@ export const HELP_GUIDES = [
    'Escolha Panorama executivo ou Equipe nas obras, quando o seu perfil tiver acesso.',
    'Use Tela cheia para ocupar a tela inteira, sem o menu e o cabeçalho do sistema. Use Sair da tela cheia ou a tecla Esc para voltar.',
    'Leia o resumo: Obras em operação, Avanço executado, Pendências de hoje e Obras em atenção. Pendências de hoje e Obras em atenção são os mesmos números do Dashboard e do Placar das obras. Obras em operação não conta as obras pausadas.',
-   'Em cada obra, a primeira linha diz a situação do Placar (Em dia, Atenção, Crítico ou Pausada) e o motivo. Pessoas na equipe usa a mesma lotação de sem ponto.',
+   'Em cada obra, a primeira linha diz a situação do Placar (Em dia, Atenção, Crítico ou Pausada) e o motivo.',
    'Com várias obras, as páginas passam sozinhas. Use Pausar rotação para parar numa página e Retomar rotação para voltar a girar; as setas trocam de página, também no teclado, e a tecla espaço pausa. Se aparecer Sem atualizar há alguns minutos, confira a internet da tela.',
    'No Panorama executivo, use Pausar rotação para manter a página e as fotos atuais. Use Página anterior e Próxima página para navegar. Retomar rotação volta a alternar as obras e as fotos. O estado, ligada ou pausada, aparece ao lado. As atualizações de dados continuam durante a pausa.',
    'No computador, leia os totais na faixa superior. Em cada obra, compare o avanço executado com o planejado e confira o diário, os atrasos, a qualidade e as compras. As primeiras pendências e o prazo aparecem no rodapé do quadro da obra.',
@@ -469,7 +469,7 @@ export const HELP_GUIDES = [
    'Cadastre até seis níveis de etapas.',
    'Para incluir um serviço, use + Adicionar item na barra da planilha e escolha a Etapa que recebe o item, ou use Mais ações da etapa → Adicionar item, que já traz a etapa escolhida.',
    'Revise unidade, quantidade, composição e preço. Unit. sem BDI é o custo que você digita; Unit. com BDI e Total com BDI são calculados com o BDI (Benefícios e Despesas Indiretas) da linha. Use Ver composição, junto ao total, para conferir custo direto, BDI e valor por metro quadrado.',
-   'Use Buscar itens por código ou descrição para localizar um item; os totais continuam sendo do orçamento completo. No celular, esses comandos ficam em Opções da planilha. Item sem código mostra o aviso SINAPI sem código.',
+   'Use Buscar itens por código ou descrição para localizar um item; os totais continuam sendo do orçamento completo. No celular, esses comandos ficam em Opções da planilha. Item sem código mostra o aviso da fonte sem código.',
    'Em Análises e ferramentas, abra Conferência do orçamento inteiro. Use Tipo de ocorrência para ver A medir, A cotar ou Fora do escopo e selecione a ocorrência para revisar a linha.',
    'Em uma versão editável, use Excluir do escopo somente depois de confirmar que o serviço não faz parte da obra. Informe o Motivo da exclusão. Fora do escopo mostra o responsável e permite Reincluir no escopo. Enquanto houver serviços a medir ou a cotar, o valor aparece como Total parcial na tela, no PDF e no Excel.',
    'Para comprar um item da planilha da obra, abra Mais ações do item e escolha Preparar solicitação em Compras. Confira os materiais vinculados, informe a data em que a obra precisa receber, a quantidade e a unidade de compra e formalize. Se a versão da obra mudou, repita na versão atual.',
@@ -586,7 +586,7 @@ export const HELP_GUIDES = [
    'Revise os totais e salve a medição na competência correta.',
    'Use Buscar serviço da medição para localizar um serviço sem alterar os demais. Evolução por valor pondera o valor dos serviços; sem valores vinculados, mostra Sem base de valor. No Planejamento, a média pondera a duração. O avanço oficial depende dos boletins técnicos aprovados; informar percentuais não substitui essa aprovação.',
    obrasPasso9,
-   'Sem serviços no Planejamento, Confirmar medição fica bloqueado e o aviso mostra o motivo; use Abrir Planejamento. Contrato sem etapas: use Dividir em etapas.',
+   'Sem serviços no Planejamento, Confirmar medição fica bloqueado e o aviso mostra o motivo; use Abrir Planejamento. Com etapas no contrato, use Medir terceirizados; sem etapas, Dividir em etapas.',
    'Para corrigir o avanço, confirme um novo boletim. Cancelar boletim fica no menu ⋯ do último boletim válido.',
   ],
   result:'A evolução registrada corresponde ao serviço conferido.',

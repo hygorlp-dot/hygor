@@ -7,8 +7,9 @@
 .pipeline-board__group-head p{margin-top:var(--arcd-space-half);color:var(--arcd-text-secondary);font-size:var(--arcd-type-caption)}
 .pipeline-board__columns{display:flex;gap:var(--arcd-space-2);align-items:flex-start}
 .pipeline-board__column{width:16rem;display:flex;flex-direction:column;gap:var(--arcd-space-1);padding:var(--arcd-space-2);border-radius:var(--arcd-box-radius);background:var(--arcd-surface-subtle)}
-/* Etapas vazias: faixa compacta, uma etapa por linha com o nome na horizontal; cada linha recebe o cartão solto. */
-.pipeline-board__empty{width:12rem;display:flex;flex-direction:column;gap:var(--arcd-space-1)}
+/* Etapas vazias: faixa compacta, uma etapa por linha com o nome na horizontal; cada linha recebe o cartão solto.
+   No celular a fase não passa da largura da tela (max-width da caixa): a faixa desce para baixo das colunas. */
+.pipeline-board__empty{flex:0 0 auto;width:12rem;display:flex;flex-direction:column;gap:var(--arcd-space-1)}
 .pipeline-board__column[data-empty]{width:auto;padding:var(--arcd-space-1) var(--arcd-space-2);background:transparent;border:var(--arcd-border-width) solid var(--arcd-border-default)}
 .pipeline-board__column[data-empty] .pipeline-board__column-head{align-items:baseline}
 .pipeline-board__column[data-empty] h3{font-weight:400;overflow-wrap:normal}
@@ -33,4 +34,4 @@
 .pipeline-board__facts dd[data-tone=danger],.pipeline-board__error{color:var(--arcd-danger-text);font-size:var(--arcd-type-caption)}
 .pipeline-board__move{display:flex;flex-wrap:wrap;gap:var(--arcd-space-1);align-items:center}
 .pipeline-board__move select{flex:1 1 100%;min-width:0}
-@media(max-width:640px){.pipeline-board__column{width:min(16rem,calc(100vw - 6rem))}.pipeline-board__empty{width:min(12rem,calc(100vw - 6rem))}.pipeline-board__facts{grid-template-columns:1fr}}
+@media(max-width:640px){.pipeline-board__column{width:min(16rem,calc(100vw - 6rem))}.pipeline-board__columns{flex-wrap:wrap}.pipeline-board__empty{width:min(12rem,calc(100vw - 6rem))}.pipeline-board__facts{grid-template-columns:1fr}}

@@ -100,7 +100,7 @@ fieldset.arcd-filter-bar > legend {
 .mrc-loading-state>.arcd-spinner{flex-shrink:0}
 
 /* Região com rolagem lateral (quadros, faixas): a borda esmaece só do lado com conteúdo escondido.
-   useScrollEdges (features/workflow) marca data-more-start/data-more-end; é o mesmo sinal das abas
+   useScrollEdges (src/hooks/useScrollEdges.js) marca data-more-start/data-more-end; é o mesmo sinal das abas
    de fluxo em submenus.css. Com o foco do teclado na região, a borda não esmaece. */
 @media screen {
   .mrc-scroll-edges { scroll-padding-inline: var(--arcd-space-8); }

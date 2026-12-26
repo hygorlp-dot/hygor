@@ -169,15 +169,22 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
   const [enviando, enviar] = useEnvioUnico();
   const [cotModal, setCotModal] = useState(null);   // {codigo, descricao, unidade}
 
-  const curva = useMemo(() => calcCurvaMateriais(data, today()),
+  const curvaTodas = useMemo(() => calcCurvaMateriais(data, today()),
     [data.obras, data.planos, data.orcamentos, data.cotacoesMaterial]);
+  // Com o filtro Obra, a curva é recalculada só com a obra: quantidades, classe ABC,
+  // indicadores e contagem do cabeçalho passam a valer para ela. Filtro de uma obra que
+  // saiu da curva é ignorado, para os filtros não sumirem com a lista vazia.
+  const obraFiltro = obraNome && curvaTodas.linhas.some(l => l.obras.includes(obraNome)) ? obraNome : "";
+  const curva = useMemo(() => obraFiltro
+    ? calcCurvaMateriais({ ...data, obras:(data.obras||[]).filter(obra => (obra.name || obra.id) === obraFiltro) }, today())
+    : curvaTodas,
+  [curvaTodas, obraFiltro, data.obras, data.planos, data.orcamentos, data.cotacoesMaterial]);
 
-  // A curva soma as obras cadastradas (a mesma lista que calcCurvaMateriais percorre); o
-  // cabeçalho diz quais, como o Estoque mostra a obra, para o total não parecer geral.
-  const obrasAnalise = (data.obras||[]).map(obra => obra.name || obra.id);
-  const escopoCurva = obraNome ? `${obraNome} (filtro aplicado)`
-    : obrasAnalise.length <= 3 ? obrasAnalise.join(", ")
-    : `${contar(obrasAnalise.length,"obra","obras")} · ${obrasAnalise.slice(0,3).join(", ")} e mais ${obrasAnalise.length-3}`;
+  // O cabeçalho diz quais obras entraram de fato na curva, como o Estoque mostra a obra,
+  // para o total não parecer geral.
+  const naCurva = new Set(curva.linhas.flatMap(l => l.obras));
+  const obrasAnalise = [...new Set((data.obras||[]).map(obra => obra.name || obra.id))].filter(nome => naCurva.has(nome));
+  const escopoCurva = obraFiltro ? `${obraFiltro} (filtro aplicado)` : obrasAnalise.join(", ");
 
   const fornecedores = data.fornecedores || [];
   const fornName = id => fornecedores.find(f=>f.id===id)?.nome || "";
@@ -194,15 +201,16 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
   const linhasFiltradas = curva.linhas
     .filter(l => filtroClasse==="todas" || l.classe===filtroClasse)
     .filter(l => !situacao || l.statusCompra===situacao)
-    .filter(l => !obraNome || l.obras.includes(obraNome))
+    .filter(l => !obraFiltro || l.obras.includes(obraFiltro))
     .filter(l => [l.codigo,l.descricao].join(" ").toLowerCase().includes(busca.trim().toLowerCase()));
   const pesquisasVencidas = linhasFiltradas.filter(l => l.pesquisaVencida);
-  const filtrado = Boolean(busca.trim()) || filtroClasse!=="todas" || Boolean(obraNome) || Boolean(situacao);
-  const pagina = useRecordPage("supr", aba==="alertas"?pesquisasVencidas:linhasFiltradas, JSON.stringify([busca,filtroClasse,obraNome,situacao]), aba);
+  const filtrado = Boolean(busca.trim()) || filtroClasse!=="todas" || Boolean(obraFiltro) || Boolean(situacao);
+  const pagina = useRecordPage("supr", aba==="alertas"?pesquisasVencidas:linhasFiltradas, JSON.stringify([busca,filtroClasse,obraFiltro,situacao]), aba);
   const limparFiltros = () => { setBusca(""); setFiltroClasse("todas"); setObraNome(""); setSituacao(""); };
   const botaoLimpar = filtrado && <Button variant="secondary" onClick={limparFiltros}>Limpar filtros</Button>;
-  // Os indicadores contam a curva inteira: abrir um deles tira os outros filtros para a lista bater com o número.
-  const abrirLista = (area, status) => { limparFiltros(); setSituacao(status); setAba(area); };
+  // Os indicadores contam a curva da obra em análise: abrir um deles tira os outros filtros
+  // (menos a obra) para a lista bater com o número.
+  const abrirLista = (area, status) => { setBusca(""); setFiltroClasse("todas"); setSituacao(status); setAba(area); };
 
   // Ordena a curva por urgência de compra (atrasado > urgente > ...), depois classe.
   const ordemStatus = { atrasado:0, urgente:1, proximo:2, ok:3, sem_data:4 };
@@ -259,10 +267,10 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
     <div className="anim" style={{ display:"flex", flexDirection:"column", gap:"var(--arcd-space-3)" }}>
       <PageHero
         title="Curva e preços"
-        description={`Quando comprar cada material e quanto ele custa · ${contar(curva.linhas.length,"material do orçamento","materiais do orçamento")} ${obrasAnalise.length===1?"desta obra":"das obras em análise"}`}
+        description={`Quando comprar cada material e quanto ele custa · ${contar(curva.linhas.length,"material do orçamento","materiais do orçamento")}${obrasAnalise.length===1?" desta obra":obrasAnalise.length?" das obras em análise":""}`}
         actions={itensUrgentes.length>0&&<Btn size="sm" v="secondary" onClick={()=>setCotWppS(true)}><Ic n="cart"/> Cotar {urgentes.length>20?`20 de ${urgentes.length} urgentes`:contar(urgentes.length,"urgente","urgentes")}</Btn>}
       />
-      {obrasAnalise.length>0&&<ScopeNote title={obrasAnalise.length===1||obraNome?"Obra em análise":"Obras em análise"}>{escopoCurva}</ScopeNote>}
+      {obrasAnalise.length>0&&<ScopeNote title={obrasAnalise.length===1||obraFiltro?"Obra em análise":"Obras em análise"}>{escopoCurva}</ScopeNote>}
       {cotWppS&&<ModalCotacaoWhatsApp titulo={`Cotação · ${contar(itensUrgentes.length,"item urgente","itens urgentes")}`}
         itens={itensUrgentes} fornecedores={fornecedores} pedidos={data.pedidos} materiais={data.materiais} data={data}
         onClose={()=>setCotWppS(false)}/>}
@@ -292,17 +300,17 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
       {/* filtros comuns */}
       <FilterBar label="Filtros dos materiais" layout="grid">
         <Inp label="Buscar material" value={busca} onChange={setBusca} placeholder="Nome ou código"/>
-        <Sel label="Obra" value={obraNome} onChange={setObraNome} options={[{v:"",l:"Todas as obras"},...[...new Set([...curva.linhas.flatMap(l=>l.obras),...(obraNome?[obraNome]:[])])].map(o=>({v:o,l:o}))]}/>
+        <Sel label="Obra" value={obraFiltro} onChange={setObraNome} options={[{v:"",l:"Todas as obras"},...[...new Set(curvaTodas.linhas.flatMap(l=>l.obras))].map(o=>({v:o,l:o}))]}/>
         <Sel label="Classe" value={filtroClasse} onChange={setFiltroClasse} options={[{v:"todas",l:"Todas as classes"},{v:"A",l:"Classe A"},{v:"B",l:"Classe B"},{v:"C",l:"Classe C"}]}/>
         <Sel label="Situação da compra" value={situacao} onChange={setSituacao} options={[{v:"",l:"Todas"},...Object.entries(STAT).map(([v,s])=>({v,l:s.label}))]}/>
       </FilterBar>
-      <p style={legenda}>Classe A: materiais que somam 80% do valor. B: os 15% seguintes. C: os demais.{obraNome&&" As quantidades somam todas as obras que usam o material."}{urgentes.length>20&&" A mensagem de cotação leva 20 itens por vez; filtre por obra ou classe para cotar os demais."}</p>
+      <p style={legenda}>Classe A: materiais que somam 80% do valor. B: os 15% seguintes. C: os demais.{obraFiltro&&" Valores só da obra filtrada."}{urgentes.length>20&&" A mensagem de cotação leva 20 itens por vez; filtre por obra ou classe para cotar os demais."}</p>
       {filtrado&&!linhasFiltradas.length&&aba!=="alertas"&&<EmptyState title="Nenhum material neste filtro" description="Procure por outro nome ou código, outra obra, classe ou situação." action={botaoLimpar}/>}
 
       </>}
 
       {/* ---------- CURVA DE NECESSIDADE ---------- */}
-      {aba==="curva" && linhasCurva.length>0 && <DataTable key={`${busca}|${filtroClasse}|${obraNome}|${situacao}`} rowKey="codigo" data={linhasCurva}
+      {aba==="curva" && linhasCurva.length>0 && <DataTable key={`${busca}|${filtroClasse}|${obraFiltro}|${situacao}`} rowKey="codigo" data={linhasCurva}
         columns={[
           {key:"descricao",header:"Material",hideable:false,render:l=><><b>{l.descricao}</b><div style={detalhe}>{l.fonte} {l.codigo}</div></>},
           {key:"classe",header:"Classe",hideable:false,render:l=><Badge>{l.classe}</Badge>},

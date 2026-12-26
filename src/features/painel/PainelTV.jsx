@@ -12,7 +12,7 @@ import { useBreakpoint } from "../../hooks/useBreakpoint";
 import { DesktopTVWork } from "../../domains/dashboard/components/DesktopTVWork.jsx";
 import { openConferenceFindings } from "../../domains/qualidade/conference-workflow.js";
 import { desvioTarefaAuto } from "../../domains/planejamento/legacy-engine.js";
-import { dashboardActiveWorks, emOperacao, SITUACOES } from "../../domains/dashboard/gestao-a-vista.js";
+import { dashboardActiveWorks, emOperacao, membroDaEquipe, SITUACOES } from "../../domains/dashboard/gestao-a-vista.js";
 import { usePendenciasPainel, usePlacarObras } from "../dashboard/painel-dados.js";
 import { resolveHistoricalEmployeeObraId } from "../../domains/ponto/permissions.js";
 
@@ -51,10 +51,10 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
     const tarefasComDatas=executivas.filter(t=>t.inicio&&t.fim);
     const planejado=tarefasComDatas.length?Math.round(tarefasComDatas.reduce((s,t)=>s+Number(desvioTarefaAuto(t,dia).pctPrevisto||0),0)/tarefasComDatas.length):null;
     const atrasadas=tarefas.filter(t=>t.fim&&t.fim<dia&&Number(t.progresso||0)<100);
-    // Mesma lotação que o Placar usa para "sem ponto no último dia útil" (cadastro + transferências),
-    // aqui na data de hoje: antes só o campo obra contava, e o cartão dizia "0 pessoas" e "1 sem ponto".
-    const equipe=(data.employees||[]).filter(e=>e.active!==false
-      &&resolveHistoricalEmployeeObraId({employee:e,date:dia,transferEvents:data.changeLog||[],obras:data.obras||[]})===String(obra.id));
+    // Mesma regra de equipe do Placar ("sem ponto no último dia útil"), aqui na data de hoje: antes
+    // só o campo obra contava, e o cartão dizia "0 pessoas na equipe" e "1 pessoa sem ponto".
+    const lotacao=(employee,date)=>resolveHistoricalEmployeeObraId({employee,date,transferEvents:data.changeLog||[],obras:data.obras||[]});
+    const equipe=(data.employees||[]).filter(e=>membroDaEquipe(e,obra.id,dia,lotacao));
     const diarioHoje=(data.rdos||[]).find(r=>r.obraId===obra.id&&r.data===dia&&r.status==="concluido");
     const pendencias=(data.conferencias||[]).filter(c=>c.obraId===obra.id&&c.status!=="cancelada")
       .flatMap(openConferenceFindings);
