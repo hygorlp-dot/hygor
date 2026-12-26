@@ -5,6 +5,7 @@ import {previewImportedAccount} from '../../domains/financeiro/account-cash-prev
 import {accountMovementEntries,accountMoneyCents} from '../../domains/financeiro/account-cash.js';
 import AccountCashPosition from './AccountCashPosition.jsx';
 import BankFreshness from './BankFreshness.jsx';
+import './local-account-preview.css';
 
 export default function LocalAccountCashPreview({data,ledger,today,obraId,onOpen,state:controlledState,onStateChange}){
  const preview=useMemo(()=>previewImportedAccount(data),[data]);

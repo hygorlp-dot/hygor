@@ -27,9 +27,6 @@
 .arcd-client-progress strong {font-size:var(--arcd-type-page-title)}
 .arcd-client-progressbar,.arcd-client-progress [role=progressbar] {height:var(--arcd-space-2);overflow:hidden;border-radius:var(--arcd-radius-lg);background:var(--arcd-surface-muted)}
 .arcd-client-progressbar i,.arcd-client-progress [role=progressbar] i {display:block;height:100%;background:var(--arcd-action-primary)}
-.arcd-client-pending {display:grid;gap:var(--arcd-space-2);margin:0;padding:0;list-style:none}
-.arcd-client-pending li {display:flex;gap:var(--arcd-space-3);align-items:baseline}
-.arcd-client-pending strong {font-size:var(--arcd-type-section-title)}
 .arcd-client-actions {display:flex;flex-wrap:wrap;gap:var(--arcd-space-3);align-items:end}
 .arcd-client-actions>* {max-width:100%}
 .arcd-client-financial-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:var(--arcd-space-4)}
@@ -48,13 +45,6 @@
 .arcd-client-options {display:grid;gap:var(--arcd-space-2);padding:0;list-style:none}
 .arcd-client-options li {display:grid;gap:var(--arcd-space-1);padding:var(--arcd-space-3);background:var(--arcd-surface-muted);border-radius:var(--arcd-radius-lg)}
 .arcd-client-note {padding:var(--arcd-space-3);background:var(--arcd-surface-muted)}
-.arcd-client-ledger {display:grid}
-.arcd-client-ledger article {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--arcd-space-3);padding-block:var(--arcd-space-3);border-bottom:var(--arcd-border-width) solid var(--arcd-border-default)}
-.arcd-client-ledger article>div {display:grid;gap:var(--arcd-space-1);min-width:0;overflow-wrap:anywhere}
-.arcd-client-ledger article>div:last-child {text-align:right}
-.arcd-client-ledger span {color:var(--arcd-text-secondary);font-size:var(--arcd-type-caption)}
-.arcd-client-ledger strong[data-kind=in] {color:var(--arcd-success-text)}
-.arcd-client-ledger strong[data-kind=out] {color:var(--arcd-danger-text)}
 .arcd-client-amount[data-kind=in] {color:var(--arcd-success-text)}
 .arcd-client-amount[data-kind=out] {color:var(--arcd-danger-text)}
 .arcd-client-cash-overview {grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:start}
@@ -92,8 +82,7 @@
  .arcd-client-cash-overview {grid-template-columns:minmax(0,1fr);gap:var(--arcd-space-2)}
  .arcd-client-shell {padding:var(--arcd-space-2)}
  .arcd-client-header,.arcd-client-navigation,.arcd-client-content {padding-inline:var(--arcd-page-padding-mobile)}
- .arcd-client-record__heading,.arcd-client-ledger article,.arcd-client-disclosure summary {display:grid;grid-template-columns:minmax(0,1fr)}
- .arcd-client-ledger article>div:last-child {text-align:left}
+ .arcd-client-record__heading,.arcd-client-disclosure summary {display:grid;grid-template-columns:minmax(0,1fr)}
  .arcd-client-media-grid {grid-template-columns:minmax(0,1fr)}
  .arcd-client-disclosure summary {grid-template-columns:minmax(0,1fr) auto}
  .arcd-client-disclosure summary>div {grid-column:1/-1}

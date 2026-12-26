@@ -5,7 +5,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState } from "r
 import { consultarDreCanonico, consultarDreEmpresaCanonico } from "../../api.js";
 import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
 import { useScrollEdges } from "../../hooks/useScrollEdges.js";
-import { dreImpactMetrics, normalizeWorkflowScope, visibleModuleFlow } from "./workflow-model.js";
+import { dreImpactMetrics, normalizeWorkflowScope } from "./workflow-model.js";
 import { Termo } from "../../design-system/patterns/Termo.jsx";
 import { DICA_DRE } from "../../design-system/copy.js";
 import "./workflow.css";
@@ -39,17 +39,6 @@ export function FlowTabs({label,steps,tools=[],active,onChange,toolsLabel="Consu
   </section>;
 }
 
-export function ModuleWorkflow({moduleId,allowedTabs,active,meta,onNavigate}){
-  const flow=visibleModuleFlow(moduleId,allowedTabs);
-  if(!flow)return null;
-  const steps=flow.steps.map(([id,label,description])=>({id,label,description}));
-  const tools=flow.tools.map(id=>({id,label:meta[id]?.label||id}));
-  // A permissão personalizada pode apontar apenas para uma tela antiga.
-  if(!steps.some(item=>item.id===active)&&!tools.some(item=>item.id===active)&&meta[active])tools.push({id:active,label:meta[active].label});
-  return <div className="module-workflow no-print"><div className="module-workflow__heading"><span>Fluxo do módulo</span><strong>{flow.title}</strong></div>
-    <FlowTabs label="Etapas do módulo" steps={steps} tools={tools} active={active} onChange={onNavigate} toolsLabel="Outras áreas do módulo"/>
-  </div>;
-}
 
 const notes={
   purchases:"Pedido representa compromisso. O custo segue os documentos reconhecidos no razão; pagar ou receber material não cria esse custo novamente.",
