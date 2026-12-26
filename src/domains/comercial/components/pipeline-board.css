@@ -7,31 +7,28 @@
 .pipeline-board__group-head p{margin-top:var(--arcd-space-half);color:var(--arcd-text-secondary);font-size:var(--arcd-type-caption)}
 .pipeline-board__columns{display:flex;gap:var(--arcd-space-2);align-items:flex-start}
 .pipeline-board__column{width:16rem;display:flex;flex-direction:column;gap:var(--arcd-space-1);padding:var(--arcd-space-2);border-radius:var(--arcd-box-radius);background:var(--arcd-surface-subtle)}
-/* Etapas vazias: faixa compacta, uma etapa por linha com o nome na horizontal; cada linha recebe o cartão solto.
-   No celular a fase não passa da largura da tela (max-width da caixa): a faixa desce para baixo das colunas. */
-.pipeline-board__empty{flex:0 0 auto;width:12rem;display:flex;flex-direction:column;gap:var(--arcd-space-1)}
-.pipeline-board__column[data-empty]{width:auto;padding:var(--arcd-space-1) var(--arcd-space-2);background:transparent;border:var(--arcd-border-width) solid var(--arcd-border-default)}
-.pipeline-board__column[data-empty] .pipeline-board__column-head{align-items:baseline}
-.pipeline-board__column[data-empty] h3{font-weight:400;overflow-wrap:normal}
+/* Etapa vazia: uma linha com nome e zero, que ainda recebe o cartão solto. */
+.pipeline-board__column[data-empty]{width:auto;padding:var(--arcd-space-1) var(--arcd-space-2);background:transparent;border:var(--arcd-border-width) solid var(--arcd-border-subtle)}
+.pipeline-board__column[data-empty] h3{color:var(--arcd-text-secondary);font-weight:400}
+/* As etapas vazias acompanham a largura da fase, sem alargá-la. */
+.pipeline-board__empties{display:flex;flex-direction:column;gap:var(--arcd-space-half);width:0;min-width:100%}
+.pipeline-board__empties:empty{display:none}
+.pipeline-board__idle{flex:0 0 16rem;display:flex;flex-direction:column;gap:var(--arcd-space-2);color:var(--arcd-text-secondary);font-size:var(--arcd-type-caption)}
+.pipeline-board__notice{display:flex;flex-wrap:wrap;align-items:center;gap:var(--arcd-space-2)}
+.pipeline-board__notice>:first-child{flex:1 1 16rem}
 .pipeline-board__jump{display:flex;flex-wrap:wrap;gap:var(--arcd-space-1)}
 .pipeline-board__column[data-drop]{outline:2px solid var(--arcd-focus-ring);outline-offset:calc(var(--arcd-space-half) * -1)}
 .pipeline-board__column-head{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--arcd-space-2)}
 .pipeline-board__column-head h3{margin:0;color:var(--arcd-text-primary);font-size:var(--arcd-type-label);font-weight:600;overflow-wrap:anywhere}
 .pipeline-board__column-head>span,.pipeline-board__column-head>button{flex-shrink:0;color:var(--arcd-text-secondary);font-size:var(--arcd-type-label);font-variant-numeric:tabular-nums}
-.pipeline-board__column-sum{color:var(--arcd-text-secondary);font-size:var(--arcd-type-caption);font-variant-numeric:tabular-nums}
 .pipeline-board__column ul{display:flex;flex-direction:column;gap:var(--arcd-space-2);margin:0;padding:0;list-style:none}
 .pipeline-board__card{display:flex;flex-direction:column;gap:var(--arcd-space-2);padding:var(--arcd-space-2) var(--arcd-space-3);border:var(--arcd-border-width) solid var(--arcd-border-default);border-radius:var(--arcd-radius-control);background:var(--arcd-surface-card)}
 .pipeline-board__card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--arcd-space-2)}
 .pipeline-board__card-head .mrc-record-action{min-width:0;overflow-wrap:anywhere}
 .pipeline-board__value{flex-shrink:0;color:var(--arcd-text-primary);font-size:var(--arcd-type-caption);font-variant-numeric:tabular-nums}
-.pipeline-board__service{color:var(--arcd-text-secondary);font-size:var(--arcd-type-caption)}
-.pipeline-board__facts{display:grid;grid-template-columns:1fr 1fr;gap:var(--arcd-space-1) var(--arcd-space-2);margin:0}
-.pipeline-board__facts>div{min-width:0}
-.pipeline-board__fact--wide{grid-column:1/-1}
-.pipeline-board__facts dt{color:var(--arcd-text-muted);font-size:var(--arcd-type-caption)}
-.pipeline-board__facts dd{margin:0;color:var(--arcd-text-primary);font-size:var(--arcd-type-caption);overflow-wrap:anywhere}
-.pipeline-board__facts dd[data-tone=warning]{color:var(--arcd-warning-text)}
-.pipeline-board__facts dd[data-tone=danger],.pipeline-board__error{color:var(--arcd-danger-text);font-size:var(--arcd-type-caption)}
+.pipeline-board__card>p{color:var(--arcd-text-secondary);font-size:var(--arcd-type-caption);overflow-wrap:anywhere}
+.pipeline-board__card>p[data-tone=warning]{color:var(--arcd-warning-text)}
+.pipeline-board__card>:is(p[data-tone=danger],.pipeline-board__error){color:var(--arcd-danger-text)}
 .pipeline-board__move{display:flex;flex-wrap:wrap;gap:var(--arcd-space-1);align-items:center}
 .pipeline-board__move select{flex:1 1 100%;min-width:0}
-@media(max-width:640px){.pipeline-board__column{width:min(16rem,calc(100vw - 6rem))}.pipeline-board__columns{flex-wrap:wrap}.pipeline-board__empty{width:min(12rem,calc(100vw - 6rem))}.pipeline-board__facts{grid-template-columns:1fr}}
+@media(max-width:640px){.pipeline-board__column{width:min(16rem,calc(100vw - 6rem))}}

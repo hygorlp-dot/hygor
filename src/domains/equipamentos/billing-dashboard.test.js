@@ -170,8 +170,8 @@ describe("atenção necessária e fechamento", () => {
     expect(closing.checks.map(check => check.label)).toEqual([
       "5/6 locações com tarifa e cobrança calculada",
       "Repasses de terceiros acompanham o valor líquido das locações",
-      "1 desconto(s) elevado(s) para revisar",
-      "1 fatura(s) vencida(s) no ciclo de cobrança",
+      "1 desconto elevado para revisar",
+      "1 fatura vencida no ciclo de cobrança",
     ]);
   });
 

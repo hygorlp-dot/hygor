@@ -9,6 +9,7 @@ import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
 import { Termo } from "../../design-system/patterns/Termo.jsx";
 import { Checkbox } from "../../design-system/primitives/Checkbox.jsx";
 import { Input as DesignSystemInput } from "../../design-system/primitives/Input.jsx";
+import { RecordMore } from "../../design-system/primitives/RecordMore.jsx";
 import { Select as DesignSystemSelect } from "../../design-system/primitives/Select.jsx";
 import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
 import { expenseAmount } from "../../domains/dre/mutations.js";
@@ -31,6 +32,7 @@ import { openReportPreview } from "../../reports/report-preview.js";
 import { printPaletteCss } from "../../design-system/themes/print-palette.js";
 import { lazyWithCssRetry as lazy } from "../../lib/lazy-with-css-retry.js";
 import { dreMargin } from "./dre-margin.js";
+import { chaveDaTentativa } from "../../lib/tentativa.js";
 
 const LazyDreEmpresaHistoricoChart = lazy(() => import("../../components/charts/DreEmpresaHistoricoChart.jsx"));
 
@@ -95,6 +97,7 @@ function DREEmpresaMensal({ data, showToast, currentUser=null, dispatchCommand=n
   const [expenseCommandPending,setExpenseCommandPending]=useState(false);
   const [editDesp,  setEditDesp]  = useState(null);
   const [despForm,  setDespForm]  = useState(emptyCompanyExpenseForm(""));
+  const tentativa=useRef(null);
   const [recurrencePreview,setRecurrencePreview]=useState(null);
   const [expenseGroupFilter,setExpenseGroupFilter]=useSessionState("expenseGroupFilter","all");
   const [expenseCenterFilter,setExpenseCenterFilter]=useSessionState("expenseCenterFilter","all");
@@ -114,13 +117,13 @@ function DREEmpresaMensal({ data, showToast, currentUser=null, dispatchCommand=n
 
   const ym      = `${year}-${String(month+1).padStart(2,"0")}`;
   const openNewCompanyExpense=()=>{
-    setErros({});
-    setDespForm(emptyCompanyExpenseForm(ym));
+    setErros({});tentativa.current=null;
+    setDespForm({...emptyCompanyExpenseForm(ym),id:uid()});
     setEditDesp(null);
     setDespModal(true);
   };
   const openEditCompanyExpense=expense=>{
-    setErros({});
+    setErros({});tentativa.current=null;
     const persisted=(data.despesasEmpresa||[]).find(item=>item.id===expense.id)||{};
     setDespForm({
       ...emptyCompanyExpenseForm(expense.competencia||ym),
@@ -128,7 +131,7 @@ function DREEmpresaMensal({ data, showToast, currentUser=null, dispatchCommand=n
       valor:String(expense.valor??persisted.valor??""),
       parcelas:String(expense.parcelas??persisted.parcelas??1),
       recorrente:expense.recorrente===true||persisted.recorrente===true,
-      pago:expense.pago===true||persisted.pago===true,
+      pago:expense.pago===true||persisted.pago===true,id:expense.id,
     });
     setEditDesp(expense.id);
     setDespModal(true);
@@ -346,22 +349,21 @@ ${printPaletteCss()}*{box-sizing:border-box}body{color:var(--arcd-print-text-pri
     };
     setErros(faltas);
     if(Object.keys(faltas).length){requestAnimationFrame(()=>document.querySelector('[role="dialog"] [aria-invalid="true"]')?.focus());return;}
-    const id=editDesp||uid();
+    const {id}=despForm,idempotencyKey=chaveDaTentativa(tentativa,`company-expense-save-${id}`,despForm);
     setExpenseCommandPending(true);
     try{
       const result=await dispatchCommand(atual=>{
         const vigente=(atual.despesasEmpresa||[]).find(item=>item.id===id);
         return {
           type:OPERATIONAL_COMMAND.COMPANY_EXPENSE_SAVED,
-          idempotencyKey:`company-expense-save-${id}-${uid()}`,
+          idempotencyKey,
           expectedVersion:Number(vigente?.version||0),
           actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
-          payload:{expense:{...despForm,id}},
+          payload:{expense:despForm},
         };
       });
       if(!result?.ok)throw new Error(result?.reason||"O servidor não confirmou a despesa.");
       setDespModal(false);setEditDesp(null);
-      setDespForm(emptyCompanyExpenseForm(""));
       showToast(editDesp?"Despesa atualizada.":"Despesa registrada.");
     }catch(error){
       showToast(error.message||"Não foi possível registrar a despesa.","error");
@@ -496,7 +498,7 @@ td.val{text-align:right;font-weight:700;min-width:110px}
   const DRow = ({label,value,color,bold=false,indent=0,pct=null,noBorder=false,sources})=>{
     const c = color||(value>=0?C.text:C.red);
     return (
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:`${bold?"8px":"5px"} 0 5px ${indent*14}px`,borderBottom:noBorder?"none":`var(--arcd-border-width) solid var(--arcd-border-subtle)22`,background:bold?`${c}05`:"transparent"}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:`${bold?"8px":"5px"} 0 5px ${indent*14}px`,borderBottom:noBorder?"none":`var(--arcd-border-width) solid var(--arcd-border-subtle)`,background:bold?`${c}05`:"transparent"}}>
         <p style={{fontSize:"var(--arcd-type-body)",color:bold?c:"var(--arcd-text-secondary)",fontWeight:bold?600:400}}>{label}</p>
         <div style={{textAlign:"right",flexShrink:0}}>
           <p style={{fontSize:bold?"var(--arcd-type-card-title)":"var(--arcd-type-body)",color:c,fontWeight:600}}>{sources?<Button variant="ghost" className="dre-monthly-memorial-trigger" disabled={!razaoEmpresa?.current} aria-label={`Consultar memorial: ${label}`} onClick={()=>setMemorialDetail({row:{label,sources},month:dre,period,value})}>{fmt(value)}</Button>:fmt(value)}</p>
@@ -540,43 +542,43 @@ td.val{text-align:right;font-weight:700;min-width:110px}
 
       <ScopeNote title="Escopo do demonstrativo"><Termo dica="Demonstração do Resultado: receitas menos custos e despesas do período.">DRE</Termo> de toda a empresa, com obras e locações separadas. Obra em foco não filtra este demonstrativo.</ScopeNote>
 
-      <div className="dre-company-toolbar">
+      <div className="dre-company-toolbar" style={{flexDirection:"column",alignItems:"stretch"}}>
+        <div className="dre-company-period" style={{gridTemplateColumns:isMobile?"1fr 1fr":"repeat(4,max-content)",alignItems:"end"}}>
+          <Sel label="Ano" value={String(year)} onChange={v=>setYear(Number(v))} options={years}/>
+          <Sel label="Mês" value={String(month)} onChange={v=>setMonth(Number(v))} options={Array.from({length:12},(_,i)=>({v:String(i),l:fullMonth(i)}))}/>
+          <Btn v="quiet" size="sm" disabled={month===0&&String(year)===years[0].v} onClick={()=>mudarMes(-1)}><Ic n="chevL"/> Mês anterior</Btn>
+          <Btn v="quiet" size="sm" disabled={month===11&&String(year)===years.at(-1).v} onClick={()=>mudarMes(1)}>Próximo mês <Ic n="chevR"/></Btn>
+        </div>
         <TabRow tabs={[
           { v:"inteligencia", l:"Visão gerencial", icon:"brain" },
           { v:"demonstrativo", l:"Demonstrativo", icon:"receipt" },
           { v:"obras", l:"Análise por obra", icon:"building" },
           { v:"despesas", l:"Despesas operacionais", icon:"wallet" },
         ]} active={abaDRE} onChange={setAbaDRE}/>
-        <div className="dre-company-period" style={{gridTemplateColumns:"auto auto"}}>
-          <Sel label="Ano" value={String(year)} onChange={v=>setYear(Number(v))} options={years}/>
-          <Sel label="Mês" value={String(month)} onChange={v=>setMonth(Number(v))} options={Array.from({length:12},(_,i)=>({v:String(i),l:fullMonth(i)}))}/>
-          <Btn v="quiet" size="sm" disabled={month===0&&String(year)===years[0].v} onClick={()=>mudarMes(-1)}><Ic n="chevL"/> Mês anterior</Btn>
-          <Btn v="quiet" size="sm" disabled={month===11&&String(year)===years.at(-1).v} onClick={()=>mudarMes(1)}>Próximo mês <Ic n="chevR"/></Btn>
-        </div>
       </div>
 
       {razaoCarregando?<LoadingState label="o DRE mensal"/>:respostaAtual.causa==="sem_demonstrativo"?<EmptyState headingLevel={2}
           title={ym>currentMonth?`Sem demonstrativo em ${period}`:`O servidor não devolveu o demonstrativo de ${period}`}
           description={ym>currentMonth?"Este mês ainda não começou, por isso não tem demonstrativo.":<>Este demonstrativo só mostra números do servidor, que respondeu sem demonstrativo para este mês.
             {" "}A DRE obras e o Dashboard podem mostrar valores deste mês: eles usam uma estimativa feita na tela com os lançamentos.
-            {" "}O que fazer: use Tentar novamente. Se continuar sem resultado, confira na Conciliação se os movimentos do mês têm obra e categoria.</>}
+            {" "}O que fazer: use Tentar de novo. Se continuar sem resultado, confira na Conciliação se os movimentos do mês têm obra e categoria.</>}
           action={<span className="dre-company-error-actions">{ym>currentMonth
             ?<Button variant="secondary" onClick={()=>{setYear(now.getFullYear());setMonth(now.getMonth());}}>Ir para o mês atual</Button>
-            :<><Button variant="secondary" onClick={()=>setNovaConsulta(n=>n+1)}>Tentar novamente</Button>
+            :<><Button variant="secondary" onClick={()=>setNovaConsulta(n=>n+1)}>Tentar de novo</Button>
               {podeAcessarAba(currentUser,"conc")&&navigate&&<Button variant="quiet" onClick={()=>navigate("conc",{year,month})}>Abrir Conciliação</Button>}
               <Button variant="quiet" onClick={()=>mudarMes(-1)}>Ver o mês anterior</Button></>}</span>}/>
         :!razaoEmpresa?<ErrorState headingLevel={2}
         title={`Não foi possível montar o DRE de ${period}`}
         description={<>{({
-          rede:"O servidor não respondeu. Confira a internet e use Tentar novamente.",
-          servidor:"O servidor respondeu com erro ao montar o demonstrativo. Use Tentar novamente em alguns minutos; se continuar, avise o administrador.",
+          rede:"O servidor não respondeu. Confira a internet e use Tentar de novo.",
+          servidor:"O servidor respondeu com erro ao montar o demonstrativo. Use Tentar de novo em alguns minutos; se continuar, avise o administrador.",
           recusado:"O servidor recusou a consulta deste demonstrativo. Confira o período e o seu acesso; se o motivo abaixo não ajudar, avise o administrador.",
-        })[respostaAtual.causa]||"Use Tentar novamente."}
+        })[respostaAtual.causa]||"Use Tentar de novo."}
           {" "}Os números do Dashboard e dos relatórios não mudam por causa deste aviso.
           {respostaAtual.erro?<><br/>Motivo informado pelo servidor: {respostaAtual.erro}</>:null}
           <br/>{ultimasLeituras[`${year}-${month}`]?`Última leitura deste mês com sucesso: hoje às ${ultimasLeituras[`${year}-${month}`].toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}.`:"Nenhuma leitura deste mês deu certo nesta sessão."}</>}
         action={<span className="dre-company-error-actions">
-          <Button variant="secondary" onClick={()=>setNovaConsulta(n=>n+1)}>Tentar novamente</Button>
+          <Button variant="secondary" onClick={()=>setNovaConsulta(n=>n+1)}>Tentar de novo</Button>
           {podeAcessarAba(currentUser,"conc")&&navigate&&<Button variant="quiet" onClick={()=>navigate("conc",{year,month})}>Abrir Conciliação</Button>}
         </span>}/>:<>
       {/* KPI bar */}
@@ -794,8 +796,8 @@ td.val{text-align:right;font-weight:700;min-width:110px}
       )}
 
       {/* Gestão de despesas operacionais */}
-      <div className="dre-company-panel dre-company-expenses" style={{background:"var(--arcd-surface-page)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",overflow:"hidden",boxShadow:C.shHair}}>
-        <div style={{background:"var(--arcd-surface-card)",padding:"var(--arcd-space-3)",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-default)`,display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-3)",flexWrap:"wrap"}}>
+      <div className="dre-company-panel dre-company-expenses" style={{background:"var(--arcd-surface-page)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",boxShadow:C.shHair}}>
+        <div style={{background:"var(--arcd-surface-card)",borderStartStartRadius:"var(--arcd-box-radius)",borderStartEndRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3)",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-default)`,display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-3)",flexWrap:"wrap"}}>
           <div>
             <p style={{fontWeight:600,fontSize:"var(--arcd-type-card-title)",color:"var(--arcd-text-primary)"}}>Central de despesas operacionais</p>
             <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Competência, pagamento e classificação do DRE em uma única página · {period}</p>
@@ -814,8 +816,8 @@ td.val{text-align:right;font-weight:700;min-width:110px}
         </div>
 
         <div style={{display:"grid",gridTemplateColumns:cols(2,4,4),gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-3)",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-default)`,background:"var(--arcd-surface-card)"}}>
-          {GRUPOS_DESP.map(group=><button key={group.v} type="button" onClick={()=>setExpenseGroupFilter(current=>current===group.v?"all":group.v)}
-            style={{textAlign:"left",padding:"var(--arcd-space-2) var(--arcd-space-2)",borderRadius:"var(--arcd-box-radius)",cursor:"pointer",border:`var(--arcd-border-width) solid ${expenseGroupFilter===group.v?C.yellowD:C.line}`,background:expenseGroupFilter===group.v?`${C.yellow}14`:"var(--arcd-surface-page)",color:"var(--arcd-text-primary)"}}>
+          {GRUPOS_DESP.map(group=><button key={group.v} type="button" aria-pressed={expenseGroupFilter===group.v} onClick={()=>setExpenseGroupFilter(current=>current===group.v?"all":group.v)}
+            style={{textAlign:"left",padding:"var(--arcd-space-2) var(--arcd-space-2)",borderRadius:"var(--arcd-box-radius)",cursor:"pointer",border:`var(--arcd-border-width) solid var(--arcd-${expenseGroupFilter===group.v?"text-primary":"border-default"})`,background:"var(--arcd-surface-page)",color:"var(--arcd-text-primary)"}}>
             <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:"var(--arcd-text-secondary)"}}>{group.shortLabel}</span>
             <strong style={{display:"block",fontSize:"var(--arcd-type-body)",marginTop:"var(--arcd-space-half)"}}>{fmt(expenseGroupTotals[group.v])}</strong>
           </button>)}
@@ -867,12 +869,12 @@ td.val{text-align:right;font-weight:700;min-width:110px}
             </div>
             <div style={{display:"flex",gap:"var(--arcd-space-1)",alignItems:"center",justifyContent:"flex-end",gridColumn:isMobile?"1/-1":undefined}}>
               {d.native?<span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Gerido pelo título de origem</span>:<><Btn size="sm" v="ghost" title="Editar" ariaLabel={`Editar ${d.descricao||category.label}`} onClick={()=>openEditCompanyExpense(d)}><Ic n="edit"/></Btn>
-              <Btn size="sm" v="danger" disabled={expenseCommandPending} title="Cancelar despesa" ariaLabel={`Cancelar despesa ${d.descricao||category.label}`} onClick={()=>delDesp(d)}><Ic n="trash"/></Btn></>}
+              <RecordMore label={`Mais ações da despesa ${d.descricao||category.label}`}><Btn size="sm" v="danger" disabled={expenseCommandPending} onClick={()=>delDesp(d)}>Cancelar despesa</Btn></RecordMore></>}
             </div>
           </div>;
         })}
 
-        <div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",background:"var(--arcd-surface-card)",display:"flex",justifyContent:"space-between"}}>
+        <div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",background:"var(--arcd-surface-card)",borderEndStartRadius:"var(--arcd-box-radius)",borderEndEndRadius:"var(--arcd-box-radius)",display:"flex",justifyContent:"space-between"}}>
           <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-text-primary)"}}>Total despesas operacionais</p>
           <p style={{fontSize:"var(--arcd-type-body)",fontWeight:600}}>{fmt(dre.totalDespOp)}</p>
         </div>

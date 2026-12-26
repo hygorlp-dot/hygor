@@ -41,7 +41,7 @@ export function EmployeeDocumentPreview({id,employeeId,document,onClose}){
       <h4 id={`${id}-title`} ref={heading} tabIndex={-1}>Prévia de {document.name}</h4>
       <Button variant="secondary" onClick={onClose}>Fechar prévia</Button>
     </div>
-    {error ? <div><p role="status">{error}</p><Button variant="secondary" onClick={retry}>Tentar novamente</Button></div>
+    {error ? <div><p role="status">{error}</p><Button variant="secondary" onClick={retry}>Tentar de novo</Button></div>
       : !resource ? <LoadingState label="prévia do documento"/>
       : resource.mime==='application/pdf' ? <Suspense fallback={<LoadingState label="leitor de PDF"/>}>
         <PdfDocumentPreview url={resource.url} name={document.name} onError={fail}/>

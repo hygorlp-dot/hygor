@@ -109,7 +109,7 @@ export const applyAdvanceCommand=(data={},command={},now=new Date().toISOString(
   if(command.type===ADVANCE_COMMAND.PAYROLL_ADVANCE_CREATED){
     const raw=command.payload?.advance||{};
     const id=String(raw.id||"").trim(),empId=String(raw.empId||"").trim();
-    if(!id||advances.some(item=>String(item.id)===id))return fail("O adiantamento já existe ou não possui identificação.");
+    if(!id||advances.some(item=>String(item.id)===id))return fail("Este adiantamento já foi registrado. Confira a lista antes de lançar de novo.");
     const employee=(data.employees||[]).find(item=>String(item.id)===empId&&item.active!==false);
     if(!employee)return fail("Selecione um funcionário ativo, de campo ou administrativo.");
     const amount=Number(raw.amount||0),installmentCount=Number(raw.installmentCount||1);

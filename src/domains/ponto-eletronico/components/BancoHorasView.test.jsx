@@ -159,7 +159,7 @@ describe("BancoHorasView: consulta e cobertura", () => {
     expect(tabelaEquipe()).toBeNull();
     expect(totais()).toEqual([]);
     vi.mocked(chamarPontoEletronico).mockResolvedValueOnce(resposta({ marcacoes: [] }));
-    await clicar(botao("Tentar novamente"));
+    await clicar(botao("Tentar de novo"));
     expect(chamarPontoEletronico).toHaveBeenCalledTimes(2);
     expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(totais()).toEqual(["—", "—", "—", "0"]);
@@ -173,7 +173,7 @@ describe("BancoHorasView: consulta e cobertura", () => {
     expect(container.querySelector('[role="alert"]').textContent).toContain("não confirmou a cobertura do período");
     expect(totais()).toEqual([]);
     vi.mocked(chamarPontoEletronico).mockResolvedValueOnce(resposta({ cobertura: { completa: false } }));
-    await clicar(botao("Tentar novamente"));
+    await clicar(botao("Tentar de novo"));
     expect(container.textContent).toContain("A cobertura da consulta está incompleta");
     expect(totais().slice(0, 3)).toEqual(["—", "—", "—"]);
     expect(celulas(linhaEquipe("Pessoa Alfa"))[2]).toBe("—");
@@ -260,7 +260,7 @@ describe("BancoHorasView: consulta e cobertura", () => {
     expect(container.textContent).toContain("Exibindo a última consulta concluída deste mesmo período.");
     expect(totais()[0]).toBe("−1h00");
     vi.mocked(chamarPontoEletronico).mockResolvedValueOnce(resposta({ marcacoes: [] }));
-    await clicar(botao("Tentar novamente"));
+    await clicar(botao("Tentar de novo"));
     expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(totais()[0]).toBe("—");
   });

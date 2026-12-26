@@ -25,13 +25,13 @@ test('Arquivos: agrupamento preserva a obra selecionada ao consultar ajuda',asyn
 });
 test('Patrimônio: busca e estado sem resultados mantêm o contexto',async({page})=>{
  const errors=await enter(page,'patrimonio');const filters=page.getByRole('region',{name:'Filtros do patrimônio',exact:true});
- await filters.getByLabel('Buscar',{exact:true}).fill('identificador-inexistente');await expect(page.getByText('Nenhum patrimônio encontrado.',{exact:true})).toBeVisible();
- await page.getByRole('button',{name:'Ajuda',exact:true}).click();await page.getByRole('button',{name:'Fechar ajuda',exact:true}).click();await expect(filters.getByLabel('Buscar',{exact:true})).toHaveValue('identificador-inexistente');expect(errors).toEqual([]);
+ await filters.getByLabel('Pesquisar',{exact:true}).fill('identificador-inexistente');await expect(page.getByText('Nenhum patrimônio encontrado.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Ajuda',exact:true}).click();await page.getByRole('button',{name:'Fechar ajuda',exact:true}).click();await expect(filters.getByLabel('Pesquisar',{exact:true})).toHaveValue('identificador-inexistente');expect(errors).toEqual([]);
 });
 test('Marcos e Curva A: controles compartilhados mantêm parâmetros e áreas',async({page})=>{
  const errors=await enter(page,'plan_suprimentos');
  await expect(page.getByRole('heading',{name:'Marcos e Curva A',exact:true})).toBeVisible();
- const label='Áreas dos suprimentos estratégicos';
+ const label='Áreas de Marcos e Curva A';
  if(page.viewportSize().width<1100)await page.getByRole('combobox',{name:label,exact:true}).selectOption('config');
  else await page.getByRole('navigation',{name:label,exact:true}).getByRole('button',{name:'Configuração',exact:true}).click();
  await expect(page.getByLabel('Limite da classe A (%)',{exact:true})).toHaveAttribute('max','94');await expect(page.getByLabel('Limite da classe B (%)',{exact:true})).toHaveAttribute('max','100');expect(errors).toEqual([]);
@@ -41,7 +41,7 @@ test('Orçamento: ação explícita abre o formulário sem gravar',async({page})
 });
 
 test('Conciliação: botão de importação abre o seletor pelo teclado',async({page})=>{
- const errors=await enter(page,'conc');const button=page.getByRole('button',{name:'Importar extrato',exact:true});
+ const errors=await enter(page,'conc');const button=page.getByRole('button',{name:'Importar extrato',exact:true}).first();
  await button.focus();const chooser=page.waitForEvent('filechooser');await button.press('Enter');await chooser;
  await expect(button).toBeFocused();expect(errors).toEqual([]);
 });

@@ -28,7 +28,8 @@ afterEach(async()=>{await act(async()=>root.unmount());host.remove();vi.unstubAl
 
 it('mostra o BDI com a precisão usada no cálculo, na lista e na planilha',async()=>{
   await montar(dados());
-  expect([...host.querySelectorAll('p')].map(p=>p.textContent.trim())).toContain('SINAPI PE · ago/26 · BDI 23,25%');
+  // A linha leva a dica do Termo depois do texto (rodada 6): confere o começo.
+  expect([...host.querySelectorAll('p')].some(p=>p.textContent.trim().startsWith('SINAPI PE · ago/26 · BDI 23,25%'))).toBe(true);
   await clicar([...host.querySelectorAll('button')].find(b=>b.textContent.trim()==='Abrir'));
   expect(host.textContent).toContain('BDI 23,25%');
   expect(host.textContent).not.toMatch(/BDI 23,3%/);

@@ -31,10 +31,10 @@ export default function ProjectDetail({ project, data, currentUser, now, active,
     if (editor.kind === "task") payload = { task: { ...form, checklist: (form.checklist || []).filter(item=>item.text.trim()) } };
     if (editor.kind === "review") payload = { ...form, revisionId: editor.record.id };
     if (editor.kind === "adjust") payload = { sessionId: editor.record.id, seconds: Number(form.minutes) * 60, reason: form.reason };
-    const result = await send(type, project.id, payload, editor.version);
+    const result = await send(type, project.id, payload, editor.project);
     if (result) leaveForm(() => setEditor(null), true);
   }
-  const open = (kind, record) => leaveForm(() => setEditor({ kind, record, version: project.version }));
+  const open = (kind, record) => leaveForm(() => setEditor({ kind, record, project }));
   const changeTab = value => leaveForm(() => { setTab(value); setEditor(null); });
   const hoursByUser = (project.sessions || []).reduce((totals, session) => ({ ...totals, [session.userId]: (totals[session.userId] || 0) + sessionSeconds(session, now) }), {});
 

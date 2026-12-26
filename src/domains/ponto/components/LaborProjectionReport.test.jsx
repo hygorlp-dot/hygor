@@ -96,7 +96,7 @@ describe("LaborProjectionReport", () => {
     expect(container.querySelector('[role="alert"]').textContent).toContain("A atualização não foi concluída");
     expect(text(container.querySelector('[data-metric="projectedCost"]'))).toBe("R$ 1.440,00");
     expect(container.textContent).toContain("seu período e filtros originais");
-    await click(button("Tentar novamente"));
+    await click(button("Tentar de novo"));
     expect(container.textContent).toContain("Acesso negado");
     expect(container.querySelector(".lp-kpis")).toBeNull();
     expect(container.textContent).not.toContain("Pessoa Sintética Alfa");

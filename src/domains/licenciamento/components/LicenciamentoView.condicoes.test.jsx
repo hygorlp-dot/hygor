@@ -32,3 +32,15 @@ it('com uma condição confirmada o plural acompanha, e com todas o aviso some',
   await montar({...base,licencas:[{id:'l1',obraId:'o1',tipo:'simplificada',pre:Object.fromEntries(ids.map(id=>[id,true])),itens:{}}]});
   expect(aviso()).toBeNull();
 });
+
+it('no celular o aviso entra no bloco Condomínio e procedimento e o resumo mostra a contagem',async()=>{
+  const largura=window.innerWidth;
+  Object.defineProperty(window,'innerWidth',{configurable:true,value:390});
+  try{
+    await montar(base);
+    const bloco=[...host.querySelectorAll('details')].find(d=>d.querySelector('summary').textContent.startsWith('Condomínio e procedimento'));
+    expect(bloco.querySelector('summary').textContent).toContain('0/6 condições');
+    expect(bloco.contains(aviso())).toBe(true);
+  }finally{Object.defineProperty(window,'innerWidth',{configurable:true,value:largura});}
+});
+

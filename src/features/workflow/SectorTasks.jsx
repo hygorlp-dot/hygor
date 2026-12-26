@@ -10,6 +10,7 @@ import {Button} from '../../design-system/primitives/Button.jsx';
 import {FilterBar} from '../../design-system/patterns/FilterBar.jsx';
 import {FormSection} from '../../design-system/patterns/FormSection.jsx';
 import {EmptyState} from '../../design-system/patterns/FeedbackState.jsx';
+import {TaskDisclosure} from '../../design-system/patterns/TaskDisclosure.jsx';
 import {useBreakpoint} from '../../hooks/useBreakpoint.js';
 import {fmtDateFull} from '../../legacy/format.js';
 
@@ -41,11 +42,13 @@ export function SectorTasks({data,user}){
      action={<Button variant="secondary" onClick={()=>{focarLista.current=true;setStatus('open');setSearch('');}}>Mostrar tarefas em aberto</Button>}/>)}
   {page.rows.map(t=><div key={`${t.conferenceId}:${t.findingId}`} className="mrc-box mrc-box--padded">
    <h3>{t.title}</h3>
-   <p>{t.code} · {t.work}</p>
+   <p>{t.code} · {t.work} · <strong>{({aberta:'Aberta',em_ajuste:'Correção solicitada',aguardando_validacao:'Aguardando validação',resolvida:'Conforme',cancelada:'Cancelada'})[t.status]||t.status}</strong></p>
    <p>Responsável pelo ajuste: <strong>{t.owner}</strong> · Prazo: {t.deadline?fmtDateFull(t.deadline.slice(0,10)):'Não definido'}</p>
-   <p>Situação: <strong>{({aberta:'Aberta',em_ajuste:'Correção solicitada',aguardando_validacao:'Aguardando validação',resolvida:'Conforme',cancelada:'Cancelada'})[t.status]||t.status}</strong> · Validação: {t.reviewer}</p>
+   <TaskDisclosure summary="Próxima ação e validação">
+   <p>Validação: {t.reviewer}</p>
    <p>Próxima ação: {t.terminal?'Consultar o encerramento e o histórico na vistoria.':t.status==='aguardando_validacao'?'O vistoriador confere a evidência e registra Conforme ou Não conforme.':'O responsável envia a evidência da correção na pendência.'}</p>
    {t.status==='resolvida'&&<p>Conclusão: {t.resolvedAt?fmtDateFull(t.resolvedAt.slice(0,10)):'Data não informada'}{t.resolvedBy?` · ${t.resolvedBy}`:''}</p>}
+   </TaskDisclosure>
    {navigate&&<Button variant="secondary" onClick={()=>navigate('conferencia',{obraId:t.workId},{record:{type:'conferenceFinding',id:t.findingId,conferenceId:t.conferenceId}})}>Abrir pendência · {t.code}</Button>}
   </div>)}
   </div>

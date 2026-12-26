@@ -271,14 +271,14 @@ describe("visão por obra e memória", () => {
 });
 
 describe("erro e acessibilidade", () => {
-  it("falha de cálculo não mostra zero: mostra erro e 'Tentar novamente'", () => {
+  it("falha de cálculo não mostra zero: mostra erro e 'Tentar de novo'", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const data = buildBillingData();
     data.locacoesEquip = [null];
     const { container } = render({ data });
     expect(container.textContent).toContain("Não foi possível calcular os indicadores desta competência.");
     expect(container.querySelector(".bc-equation")).toBeNull();
-    expect(byText(container, "button", "Tentar novamente")).toBeTruthy();
+    expect(byText(container, "button", "Tentar de novo")).toBeTruthy();
   });
 
   it("filtros rotulados, visões como abas e tabelas com legenda", () => {

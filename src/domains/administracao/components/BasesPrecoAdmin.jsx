@@ -170,7 +170,7 @@ export default function BasesPrecoAdmin({ currentUser, data, update }) {
       proximos[slot] = file;
     });
     setArquivosOrse(proximos);
-    if (ignorados.length) mostrarToast(`Arquivo(s) não reconhecido(s), ignorado(s): ${ignorados.join(", ")}.`, "warn");
+    if (ignorados.length) mostrarToast(`${contar(ignorados.length,"arquivo ignorado porque não foi reconhecido","arquivos ignorados porque não foram reconhecidos")}: ${ignorados.join(", ")}.`, "warn");
   };
 
   const importarOrse = async () => {
@@ -342,7 +342,7 @@ export default function BasesPrecoAdmin({ currentUser, data, update }) {
 
       <div style={{ background: "var(--arcd-surface-card)", border: `var(--arcd-border-width) solid var(--arcd-border-default)`, borderRadius: "var(--arcd-box-radius)", padding: "var(--arcd-space-3)" }}>
         <p style={{ fontSize: "var(--arcd-type-body)", fontWeight:600, color: "var(--arcd-text-primary)", marginBottom: "var(--arcd-space-2)" }}>
-          Bases cadastradas · {contar(bases.length,"registro","registros")}{duplicadas ? ` · ${duplicadas} repetição(ões)` : ""}
+          Bases cadastradas · {contar(bases.length,"registro","registros")}{duplicadas ? ` · ${contar(duplicadas,"repetição","repetições")}` : ""}
         </p>
         {carregando ? <LoadingState label="bases de preços"/>
           : bases.length === 0 ? <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>Nenhuma base cadastrada ainda.</p>

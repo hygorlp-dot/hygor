@@ -7,7 +7,7 @@ import { OPERATIONAL_COMMAND } from '../../sync/operational-commands';
 import { uid, fmt, pct1, obraContextoSalvo, today, fmtDateFull } from '../../../legacy/format.js';
 import { C } from '../../../legacy/palette.js';
 import { contar, UI_TEXT } from '../../../design-system/copy.js';
-import { pedirMotivo } from '../../../design-system/confirmacao.js';
+import { confirmar, pedirMotivo } from '../../../design-system/confirmacao.js';
 import { formatProgress } from '../progress-presentation.js';
 import { RecordMore } from '../../../design-system/primitives/RecordMore.jsx';
 import { EmptyState } from '../../../design-system/patterns/FeedbackState.jsx';
@@ -21,7 +21,6 @@ import { useWorkflow } from '../../../features/workflow/WorkflowNavigation.jsx';
 import { podeAcessarAba } from '../../administracao/abas-acesso.js';
 import { active } from '../../financeiro/facts.js';
 import { useRecordPage } from '../../../design-system/data/useRecordPage.js';
-import { rebuildTechnicalMeasurementProjection } from '../projections.js';
 import { createBillingFromTechnicalMeasurement } from '../../financeiro/workflows.js';
 import { PageHeader } from '../../../design-system/patterns/PageHeader.jsx';
 import { ScopeNote } from '../../../design-system/patterns/ScopeNote.jsx';
@@ -31,6 +30,27 @@ import { Button as StandardButton } from '../../../components/ui/button.jsx';
 import { ProgressPercentageField } from './ProgressPercentageField.jsx';
 
 const Terceiros = lazy(() => import('../../terceirizados/components/TerceirosView'));
+
+// Repetir um envio sem resposta usa a mesma chave; conteúdo diferente ou envio concluído pede outra.
+function useChaveDeTentativa() {
+  const atual = useRef({conteudo:"",chave:""});
+  return {
+    /** @param {string} prefixo @param {unknown[]} conteudo */
+    chave: (prefixo, conteudo) => {
+      const texto = JSON.stringify([prefixo, conteudo]);
+      if (atual.current.conteudo !== texto) atual.current = {conteudo:texto, chave:`${prefixo}-${uid()}`};
+      return atual.current.chave;
+    },
+    concluir: () => { atual.current = {conteudo:"",chave:""}; },
+  };
+}
+
+/** @param {{currentUser?: import("../evolution-contract").MeasurementEvolutionProps["currentUser"], obraId: string}} props */
+function AbrirTerceiros({ currentUser, obraId }) {
+  const { navigate } = /** @type {{navigate: ((tabId: string, scope: {obraId: string}) => void) | null}} */ (useWorkflow());
+  return navigate && podeAcessarAba(currentUser, "terc")
+    ? <Btn v="secondary" onClick={() => navigate("terc", {obraId})}>Abrir Terceiros</Btn> : null;
+}
 
 // Caixa com o mesmo título e a mesma descrição nas três seções da tela.
 /** @param {{titulo:string, descricao:string, nivel:2|3, busca?:import("react").ReactNode, children:import("react").ReactNode}} props */
@@ -56,6 +76,7 @@ export function TerceirosNaMedicao({ data, obraId, tarefas, currentUser, dispatc
   /** @type {import("../evolution-contract").ContractOverview[]} */
   const contratos = useMemo(() => thirdPartyMeasurementsForProject(data, obraId), [data.terceirizados, data.medicoesTerc, obraId]);
   const [salvando, setSalvando] = useState("");
+  const tentativa = useChaveDeTentativa();
   const podeVincular = ["admin","engenheiro","engenheiro_auditor"].includes(currentUser?.role ?? "") && !!dispatchCommand;
   const tarefasPorId = new Map(tarefas.map(t => [t.id, t]));
 
@@ -63,18 +84,20 @@ export function TerceirosNaMedicao({ data, obraId, tarefas, currentUser, dispatc
   const vincular = async (contratoId, etapaId, tarefaId) => {
     if (!podeVincular || !dispatchCommand || salvando) return;
     setSalvando(`${contratoId}:${etapaId}`);
+    const idempotencyKey = tentativa.chave(`third-contract-stage-link-${contratoId}-${etapaId}`, [tarefaId]);
     try {
       const result = await dispatchCommand(atual => {
         const contrato = (atual.terceirizados || []).find(item => item.id === contratoId);
         return {
           type: OPERATIONAL_COMMAND.THIRD_PARTY_CONTRACT_STAGES_SAVED,
-          idempotencyKey: `third-contract-stage-link-${contratoId}-${etapaId}-${uid()}`,
+          idempotencyKey,
           expectedVersion: Number(contrato?.version || 0),
           actorId: currentUser?.id || "", actorName: currentUser?.nome || "",
           payload: { contractId: contratoId, stages: linkStageToTask(contrato, etapaId, tarefaId) },
         };
       });
       if (!result?.ok) throw new Error(result?.reason || "O servidor não confirmou o vínculo.");
+      tentativa.concluir();
       showToast?.(tarefaId ? "Etapa vinculada ao serviço do planejamento." : "Vínculo da etapa removido.");
     } catch (error) {
       showToast?.(/** @type {Error} */ (error).message || "Não foi possível salvar o vínculo.", "error");
@@ -88,7 +111,8 @@ export function TerceirosNaMedicao({ data, obraId, tarefas, currentUser, dispatc
   return (
     <Secao nivel={nivel} titulo="Terceirizados desta obra" descricao="Avanço das etapas contratadas, medido pelo engenheiro e aprovado pelo financeiro">
       {contratos.length === 0 ? (
-        <EmptyState inset title="Nenhum contrato de terceirizado por medição nesta obra"/>
+        <EmptyState inset title="Nenhum contrato de terceirizado por medição nesta obra" description="Cadastre o contrato e suas etapas em Terceiros."
+          action={<AbrirTerceiros currentUser={currentUser} obraId={obraId}/>}/>
       ) : contratos.map(c => {
         const esp = specInfo(c.especialidade);
         return (
@@ -104,7 +128,7 @@ export function TerceirosNaMedicao({ data, obraId, tarefas, currentUser, dispatc
               <div style={{ textAlign: isMobile ? "left" : "right" }}>
                 <p style={{ fontSize: "var(--arcd-type-card-title)", fontWeight:"var(--arcd-font-weight-semibold)" }}>{pct1(c.avancoAprovado)}</p>
                 <p style={{ fontSize:"var(--arcd-type-caption)", color: "var(--arcd-text-secondary)" }}>
-                  físico aprovado{c.avancoEnviado > c.avancoAprovado + 0.001 ? ` · ${pct1(c.avancoEnviado)} com os pendentes` : ""}
+                  avanço aprovado{c.avancoEnviado > c.avancoAprovado + 0.001 ? ` · ${pct1(c.avancoEnviado)} com os pendentes` : ""}
                 </p>
               </div>
             </div>
@@ -112,12 +136,12 @@ export function TerceirosNaMedicao({ data, obraId, tarefas, currentUser, dispatc
               <div style={{ display: "flex", gap: "var(--arcd-space-1)", flexWrap: "wrap" }}>
                 {c.contagem.aguardando > 0 && chip(`${c.contagem.aguardando} aguardando aprovação`, "warning")}
                 {c.contagem.rejeitadas > 0 && chip(`${contar(c.contagem.rejeitadas,"rejeitada","rejeitadas")}`, "danger")}
-                {c.contagem.aPagar > 0 && chip(`${contar(c.contagem.aPagar,"aprovada","aprovadas")} a pagar`, "info")}
+                {c.contagem.aPagar > 0 && chip(`${contar(c.contagem.aPagar,"aprovada","aprovadas")} a pagar`, "neutral")}
                 {c.contagem.pagas > 0 && chip(`${contar(c.contagem.pagas,"paga","pagas")}`, "success")}
               </div>
             )}
             {c.etapas.length === 0 ? (
-              <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>Contrato ainda sem etapas. Use Dividir em etapas para poder medir.</p>
+              <p id={`sem-etapas-${c.id}`} style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>Contrato ainda sem etapas. Abra Ver medições e divida-o em etapas para poder medir.</p>
             ) : (
               <div style={{ border: "var(--arcd-border-width) solid var(--arcd-border-default)", borderRadius: "var(--arcd-radius-control)", overflow: "hidden" }}>
                 {c.etapas.map((e, i) => {
@@ -133,16 +157,16 @@ export function TerceirosNaMedicao({ data, obraId, tarefas, currentUser, dispatc
                           <div style={{ position: "absolute", inset: 0, width: `${e.pctAprovado}%`, background: "var(--arcd-text-secondary)" }} />
                         </div>
                       </div>
-                      {tarefas.length > 0 ? (
+                      {tarefas.length > 0 ? <div style={{ gridColumn: isMobile ? "1 / -1" : undefined, gridRow: isMobile ? 2 : undefined }}>
+                        <span aria-hidden="true" style={{ fontSize:"var(--arcd-type-caption)", color: "var(--arcd-text-secondary)" }}>Serviço do planejamento</span>
                         <SelectControl aria-label={`Serviço do planejamento para a etapa ${e.nome}`} value={orfa ? "" : e.tarefaId}
                           disabled={!podeVincular || salvando === `${c.id}:${e.id}`}
                           onChange={ev => vincular(c.id, e.id, ev.target.value)}
-                          aria-invalid={orfa || undefined}
-                          style={{ gridColumn: isMobile ? "1 / -1" : undefined, gridRow: isMobile ? 2 : undefined }}>
+                          aria-invalid={orfa || undefined}>
                           <option value="">{orfa ? "Serviço removido — vincular de novo" : "Sem vínculo com o planejamento"}</option>
                           {tarefas.map(t => <option key={t.id} value={t.id}>{t.nome}</option>)}
                         </SelectControl>
-                      ) : <span style={{ gridColumn: isMobile ? "1 / -1" : undefined, gridRow: isMobile ? 2 : undefined, fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>Sem serviços no planejamento</span>}
+                      </div> : <span style={{ gridColumn: isMobile ? "1 / -1" : undefined, gridRow: isMobile ? 2 : undefined, fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>Sem serviços no planejamento</span>}
                       <span style={{ gridColumn: isMobile ? 2 : undefined, gridRow: isMobile ? 1 : undefined, fontSize: "var(--arcd-type-body)", fontWeight:"var(--arcd-font-weight-semibold)", textAlign: "right", color: "var(--arcd-text-primary)" }}>
                         {pct1(e.pctAprovado)}
                         {e.pctEnviado > e.pctAprovado && <span style={{ display: "block", fontSize:"var(--arcd-type-caption)", fontWeight: "var(--arcd-font-weight-semibold)", color: "var(--arcd-warning-text)" }}>{pct1(e.pctEnviado)} enviado</span>}
@@ -159,10 +183,8 @@ export function TerceirosNaMedicao({ data, obraId, tarefas, currentUser, dispatc
             )}
             {onAbrirTerceiro && (
               <div style={{ display: "flex", gap: "var(--arcd-space-1)", justifyContent: "flex-end", flexWrap: "wrap" }}>
-                {c.etapas.length ? <>
-                  <Btn size="sm" v="secondary" onClick={() => onAbrirTerceiro(c.id, false)}>Ver medições</Btn>
-                  <Btn size="sm" v="secondary" onClick={() => onAbrirTerceiro(c.id, true)}><Ic n="plus" /> Nova medição</Btn>
-                </> : <Btn size="sm" v="secondary" onClick={() => onAbrirTerceiro(c.id, false)}>Dividir em etapas</Btn>}
+                <Btn size="sm" v="secondary" onClick={() => onAbrirTerceiro(c.id, false)}>Ver medições</Btn>
+                <Btn size="sm" v="secondary" onClick={() => onAbrirTerceiro(c.id, true)} disabled={!c.etapas.length} aria-describedby={c.etapas.length ? undefined : `sem-etapas-${c.id}`}><Ic n="plus" /> Nova medição</Btn>
               </div>
             )}
           </div>
@@ -259,12 +281,18 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
     setConfModal(uid());
   };
 
-  const tentativaRef = useRef({conteudo:"",chave:""});
+  const tentativa = useChaveDeTentativa();
   const salvarConfirmacao = async () => {
     if (confirmandoRef.current) return;
-    confirmandoRef.current = true; setConfirmando(true);
-    try { await enviarConfirmacao(); }
-    catch (error) { showToast?.(/** @type {Error} */ (error).message || "Não foi possível confirmar a medição.", "error"); }
+    confirmandoRef.current = true;
+    try {
+      const nomes = emBranco.map(t => t.nome);
+      if (nomes.length && !await confirmar({title:`Gravar ${contar(nomes.length,"serviço em branco","serviços em branco")} com 0%?`,confirmLabel:"Gravar com 0%",tone:"danger",
+        description:`${nomes.slice(0,8).join(", ")}${nomes.length>8?` e mais ${nomes.length-8}`:""}. No boletim oficial, em branco vale 0% de avanço. Volte e preencha o que já foi executado.`})) return;
+      setConfirmando(true);
+      await enviarConfirmacao();
+    }
+    catch (error) { showToast?.(/** @type {Error} */ (error).message || "Não foi possível confirmar o boletim.", "error"); }
     finally { confirmandoRef.current = false; setConfirmando(false); }
   };
 
@@ -294,19 +322,13 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
     // A medição é o fato oficial: ela é confirmada primeiro pelo comando
     // versionado. O reflexo no planejamento é uma projeção operacional, sem
     // alterar diários já concluídos.
-    if(dispatchCommand){
-      // A mesma confirmação repetida usa a mesma chave; se um campo mudou, é outro comando.
-      const conteudo=JSON.stringify([medicao.id,confData,confResp,confObs,confPct]);
-      if(tentativaRef.current.conteudo!==conteudo)tentativaRef.current={conteudo,chave:`medicao-criacao-${medicao.id}-${uid()}`};
-      const result=await dispatchCommand({type:OPERATIONAL_COMMAND.TECHNICAL_MEASUREMENT_CREATED,
-        idempotencyKey:tentativaRef.current.chave,expectedVersion:0,
-        actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{measurement:medicao}});
-      if(!result?.ok){showToast?.(result?.reason||"Não foi possível confirmar a medição.","error");return;}
-    }else{
-      update(atual => rebuildTechnicalMeasurementProjection({ ...atual, medicoesObra: [...(atual.medicoesObra || []), medicao] }, obraId, new Date().toISOString()));
-    }
+    if(!dispatchCommand)return;
+    const result=await dispatchCommand({type:OPERATIONAL_COMMAND.TECHNICAL_MEASUREMENT_CREATED,
+      idempotencyKey:tentativa.chave(`medicao-criacao-${medicao.id}`,[confData,confResp,confObs,confPct]),expectedVersion:0,
+      actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{measurement:medicao}});
+    if(!result?.ok){showToast?.(result?.reason||"Não foi possível confirmar o boletim.","error");return;}
     setConfModal("");
-    showToast?.(`Medição ${medicao.numero} confirmada: ${pct1(avancoFisico)} físico.`);
+    showToast?.(`Boletim ${medicao.numero} confirmado: ${pct1(avancoFisico)} de avanço físico.`);
   };
 
   /** @param {{status?:string}} m */
@@ -314,33 +336,28 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
   /** @param {import("../evolution-contract").TechnicalMeasurement} m */
   const removerMedicaoObra = async (m) => {
     if((data.medicoes||[]).some(item=>item.medicaoTecnicaId===m.id&&!["cancelada","cancelado"].includes(item.status))){
-      showToast?.("A medição já possui faturamento. Cancele o documento financeiro antes.","error");return;
+      showToast?.("Este boletim já tem faturamento. Cancele o documento financeiro antes.","error");return;
     }
     const motivo=await pedirMotivo({title:`Cancelar o boletim ${m.numero}?`,confirmLabel:"Cancelar boletim",
       description:`${obras.find(o=>o.id===obraId)?.name||"Obra"} · ${fmtDateFull(m.data)} · ${pct1(m.avancoFisico)} de avanço físico. ${medicoesObra.filter(ativo).length>1?"O avanço oficial volta ao boletim anterior":"Sem outro boletim, o avanço oficial volta a zero"}, e este fica no histórico.`});
     if(!motivo)return;
-    const agora=new Date().toISOString();
-    if(dispatchCommand){
-      const result=await dispatchCommand(atual=>{
-        const vigente=(atual.medicoesObra||[]).find(item=>item.id===m.id);
-        return {type:OPERATIONAL_COMMAND.TECHNICAL_MEASUREMENT_CANCELLED,idempotencyKey:`medicao-cancelamento-${m.id}-${uid()}`,
-          expectedVersion:Number(vigente?.version||0),actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
-          payload:{measurementId:m.id,reason:motivo}};
-      });
-      if(!result?.ok){showToast?.(result?.reason||"Não foi possível cancelar a medição.","error");return;}
-    }else {
-      update(atual=>rebuildTechnicalMeasurementProjection({ ...atual, medicoesObra: (atual.medicoesObra || []).map(x => x.id!==m.id?x:{
-      ...x,status:"cancelada",motivoCancelamento:motivo,canceladaEm:agora,
-      canceladaPorId:currentUser?.id||"",canceladaPor:currentUser?.nome||"",
-      }) }, obraId, agora));
-    }
-    showToast?.("Medição cancelada e preservada no histórico.");
+    if(!dispatchCommand)return;
+    const idempotencyKey=tentativa.chave(`medicao-cancelamento-${m.id}`,[motivo]);
+    const result=await dispatchCommand(atual=>{
+      const vigente=(atual.medicoesObra||[]).find(item=>item.id===m.id);
+      return {type:OPERATIONAL_COMMAND.TECHNICAL_MEASUREMENT_CANCELLED,idempotencyKey,
+        expectedVersion:Number(vigente?.version||0),actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
+        payload:{measurementId:m.id,reason:motivo}};
+    });
+    if(!result?.ok){showToast?.(result?.reason||"Não foi possível cancelar o boletim.","error");return;}
+    tentativa.concluir();
+    showToast?.("Boletim cancelado e preservado no histórico.");
   };
 
   /** @param {import("../evolution-contract").TechnicalMeasurement} m */
   const abrirFaturamento=m=>{
     if((data.medicoes||[]).some(item=>item.medicaoTecnicaId===m.id&&item.status!=="cancelada")){
-      showToast?.("Esta medição técnica já foi faturada.","warn");return;
+      showToast?.("Este boletim já foi faturado.","warn");return;
     }
     const preview=createBillingFromTechnicalMeasurement(data,{medicaoTecnicaId:m.id,competencia:String(m.data||today()).slice(0,7)});
     if(!preview.ok){showToast?.(/** @type {string} */ (preview.error),"error");return;}
@@ -356,9 +373,10 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
     setBillingPending(true);
     try{
       const technicalId=fatModal?.id;
+      const idempotencyKey=tentativa.chave(`client-measurement-billing-${technicalId}`,[fatForm]);
       const result=await dispatchCommand(()=>({
         type:OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_BILLED,
-        idempotencyKey:`client-measurement-billing-${technicalId}-${uid()}`,
+        idempotencyKey,
         actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
         payload:{
           id:`fat-${technicalId}`,medicaoTecnicaId:technicalId,
@@ -366,9 +384,10 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
         },
       }));
       if(!result?.ok)throw new Error(result?.reason||"O servidor não confirmou o faturamento.");
+      tentativa.concluir();
       const billing=(result.data?.medicoes||[]).find(item=>item.medicaoTecnicaId===technicalId&&item.status!=="cancelada");
       setFatModal(null);
-      showToast?.(`Faturamento de ${fmt(billing?.valorPrevisto||0)} gerado a partir da medição técnica.`);
+      showToast?.(`Faturamento de ${fmt(billing?.valorPrevisto||0)} gerado a partir do boletim.`);
     }catch(error){
       showToast?.(/** @type {Error} */ (error).message||"Não foi possível gerar o faturamento.","error");
     }finally{
@@ -379,11 +398,11 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
   // O plano é uma projeção do boletim aprovado. Não há sobrescrita manual do
   // fato técnico: uma correção cria novo boletim e mantém a trilha auditável.
   const nivel = obraIdFixo ? 3 : 2;
-  const emBranco = tarefas.filter(t => String(confPct[t.id] ?? "").trim() === "").length;
+  const emBranco = tarefas.filter(t => String(confPct[t.id] ?? "").trim() === "");
   const ultimoBoletimAtivo = medicoesObra.filter(ativo).at(-1);
   /** @type {[string, string | number, string][]} */
   const indicadores = [
-    ["Evolução por valor", resumo.temBaseValor ? pct1(resumo.avancoFisico) : "Sem base de valor", "Ponderada pelo custo dos serviços"],
+    ["Avanço por valor", resumo.temBaseValor ? pct1(resumo.avancoFisico) : "Sem base de valor", "Ponderada pelo custo dos serviços"],
     ["Serviços", resumo.total, "Cadastrados no Planejamento"],
     ["Medidos pelo diário", resumo.peloDiario, `${contar(resumo.total - resumo.peloDiario,"serviço","serviços")} por outra origem`],
     ["Dias trabalhados", resumo.diasTotais, "Somados nos diários de obra"],
@@ -406,7 +425,7 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
       <PageHeader headingLevel={obraIdFixo?2:1} className="workspace-header" title="Avanço físico" description="O diário e os terceirizados sugerem o avanço; o oficial é o do boletim confirmado."
         secondaryActions={tarefas.length>0&&onAbrirPlanejamento && <Btn v="secondary" onClick={()=>onAbrirPlanejamento(obraId)}>Abrir Planejamento</Btn>}
         primaryAction={<Btn v={tarefas.length?"primary":"secondary"} onClick={abrirConfirmacao} disabled={!tarefas.length} aria-describedby={tarefas.length?undefined:"medicao-sem-servicos"}>
-          <Ic n="check" /> Confirmar medição
+          <Ic n="check" /> Confirmar boletim
         </Btn>} />
       <ScopeNote title="Orçamento de controle da medição">
         {orc ? `V${orc.versionNumber||1} · ${orc.nome||orc.codigo||"Orçamento sem nome"}` : "Sem orçamento de controle ativo"}
@@ -423,16 +442,15 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
         <Alert role="status" aria-label="Como iniciar a medição">
           <AlertDescription>
             <div className="flex flex-col gap-3">
-              <p id="medicao-sem-servicos"><strong>Esta obra ainda não tem serviços no Planejamento.</strong> Confirmar medição fica bloqueado: o boletim precisa deles. Cadastre os serviços no Planejamento e vincule as etapas dos contratos.</p>
-              {/* Sem contrato por medição, Medir terceirizados abre o aviso de cadastro. */}
-              {(contratosComEtapas.length || contratosSemEtapas > 0) && <p>{contratosComEtapas.length
+              <p id="medicao-sem-servicos"><strong>Esta obra ainda não tem serviços no Planejamento.</strong> Confirmar boletim fica bloqueado: o boletim precisa deles. Cadastre os serviços no Planejamento e vincule as etapas dos contratos.</p>
+              {contratosMedicao.length>0&&<p>{contratosComEtapas.length
                 ? "Enquanto isso, você já pode medir as etapas dos contratos de terceirizados."
                 : `${contar(contratosSemEtapas,"contrato","contratos")} de terceirizado sem etapas: divida em etapas para medir.`}</p>}
               <div className="flex flex-wrap gap-2">
                 {onAbrirPlanejamento && <Btn size="sm" onClick={()=>onAbrirPlanejamento(obraId)}>Abrir Planejamento</Btn>}
-                {contratosComEtapas.length || !contratosSemEtapas
+                {contratosMedicao.length>0&&(contratosComEtapas.length
                   ? <Btn size="sm" v="secondary" onClick={()=>escolherContrato("medir")}>Medir terceirizados</Btn>
-                  : <Btn size="sm" v="secondary" onClick={()=>escolherContrato("dividir")}>Dividir em etapas</Btn>}
+                  : <Btn size="sm" v="secondary" onClick={()=>escolherContrato("dividir")}>Dividir em etapas</Btn>)}
               </div>
             </div>
           </AlertDescription>
@@ -440,8 +458,8 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
       )}
 
       {/* Tabela de evolucao */}
-      {tarefas.length>0&&<Secao nivel={nivel} titulo="Evolução por serviço" descricao="A evolução por valor pondera o custo dos serviços vinculados. O Planejamento acompanha o avanço pela duração das tarefas."
-        busca={<div style={{marginTop:"var(--arcd-space-3)"}}><Inp label="Buscar serviço da medição" value={serviceSearch} onChange={setServiceSearch} placeholder="Nome do serviço"/><RecordListPagination pagination={servicesPage} label="serviços"/></div>}>
+      {tarefas.length>0&&<Secao nivel={nivel} titulo="Avanço por serviço" descricao="O avanço por valor pondera o custo dos serviços vinculados. O Planejamento acompanha o avanço pela duração das tarefas."
+        busca={<div style={{marginTop:"var(--arcd-space-3)"}}><Inp label="Buscar serviço da medição" value={serviceSearch} onChange={setServiceSearch} placeholder="Nome do serviço"/>{servicesPage.pageCount>1&&<RecordListPagination pagination={servicesPage} label="serviços"/>}</div>}>
         {visibleServices.length === 0 ? (
           <EmptyState inset title="Nenhum serviço corresponde à busca" action={<Btn v="secondary" onClick={()=>setServiceSearch("")}>Limpar busca</Btn>}/>
         ) : servicesPage.rows.map(t => {
@@ -472,10 +490,10 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
               </div>
               <span style={{ fontSize: "var(--arcd-type-card-title)", fontWeight:"var(--arcd-font-weight-semibold)" }}>{pct1(t.progresso)}</span>
             </div>
-            <div style={{ marginTop: "var(--arcd-space-2)", height: 6, background: "var(--arcd-border-default)", borderRadius: "var(--arcd-radius-pill)", overflow: "hidden" }}>
+            {t.progresso < 100 && <div style={{ marginTop: "var(--arcd-space-2)", height: 6, background: "var(--arcd-border-default)", borderRadius: "var(--arcd-radius-pill)", overflow: "hidden" }}>
               <div style={{ height: "100%", width: `${t.progresso}%`,
                             background: "var(--arcd-text-secondary)", borderRadius: "var(--arcd-radius-pill)" }} />
-            </div>
+            </div>}
           </div>;
         })}
       </Secao>}
@@ -483,7 +501,7 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
       {/* Boletim de medição: confirma o avanço contra o diário */}
       {(tarefas.length>0||medicoesObra.length>0)&&<Secao nivel={nivel} titulo="Boletins de medição" descricao="Registram o avanço físico oficial da obra em cada data. Para corrigir, confirme um novo boletim.">
         {medicoesObra.length === 0 ? (
-          <EmptyState inset title="Nenhum boletim confirmado" description="O boletim registra o avanço aceito numa data." action={<Btn v="secondary" onClick={abrirConfirmacao}>Registrar o primeiro boletim</Btn>}/>
+          <EmptyState inset title="Nenhum boletim confirmado" description="Use Confirmar boletim, no topo, para registrar o avanço aceito numa data."/>
         ) : (
           [...medicoesObra].reverse().map(m => {
             const divergentes = m.itens.filter(i => Math.abs(i.pctConfirmado - i.pctDiario) > 0.01).length;
@@ -503,7 +521,7 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
                   </div>
                   <div style={{ textAlign: "right" }}>
                     <p style={{ fontSize: "var(--arcd-type-card-title)", fontWeight:"var(--arcd-font-weight-semibold)" }}>{pct1(m.avancoFisico)}</p>
-                    <p style={{ fontSize:"var(--arcd-type-caption)", color: "var(--arcd-text-secondary)" }}>{cancelada?"não vale para o avanço":"físico confirmado"}</p>
+                    <p style={{ fontSize:"var(--arcd-type-caption)", color: "var(--arcd-text-secondary)" }}>{cancelada?"não vale para o avanço":"avanço confirmado"}</p>
                   </div>
                 </div>
                 {m.observacao && <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", fontStyle: "italic", marginTop: "var(--arcd-space-1)" }}>"{m.observacao}"</p>}
@@ -533,7 +551,6 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
             <span>{contrato.nome}<small style={{display:"block"}}>{contrato.etapas.length ? `${pct1(contrato.avancoAprovado)} aprovado · ${contar(contrato.etapas.length,"etapa","etapas")}` : "Cadastrar etapas antes de medir"}</small></span>
             <Ic n="chevR" />
           </Btn>)}
-          {!contratosMedicao.length && <p>Nenhum contrato de terceirizado por medição nesta obra. Cadastre o contrato e suas etapas em RH → Terceiros.</p>}
         </div>
       </Modal>}
 
@@ -578,7 +595,7 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
                  placeholder="Engenheiro / fiscal" />
             <Inp label="Observação" value={confObs} onChange={setConfObs} multiline
                  placeholder="Ex.: alvenaria do 2º pavimento medida a 60%, pendente verga" />
-            {emBranco > 0 && <p role="status" style={{ color: "var(--arcd-warning-text)" }}>{contar(emBranco,"serviço em branco será gravado","serviços em branco serão gravados")} com 0%.</p>}
+            {emBranco.length > 0 && <p role="status" style={{ color: "var(--arcd-warning-text)" }}>{contar(emBranco.length,"serviço em branco será gravado","serviços em branco serão gravados")} com 0%.</p>}
           </div>
         </Modal>
       )}

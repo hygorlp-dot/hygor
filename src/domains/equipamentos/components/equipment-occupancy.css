@@ -13,6 +13,7 @@
 
   /* Menu de cadastros no cabeçalho: ancorado pela direita do botão (receita da
      base RecordMore), para não passar da borda da tela no celular. */
+  .equipment-registry-menu > summary { border-color: var(--arcd-border-strong); }
   .equipment-registry-menu > div { gap: var(--arcd-space-half); }
   .equipment-registry-menu > div > button { justify-content: flex-start; }
 
@@ -105,6 +106,11 @@
 
   [data-theme] .arcd-main .equipment-calendar .equipment-calendar__total { padding: var(--arcd-space-1) var(--arcd-space-2); text-align: center; color: var(--arcd-text-primary); white-space: nowrap; border-inline-start: var(--arcd-border-width) solid var(--arcd-border-subtle); }
   [data-theme] .arcd-main .equipment-calendar .equipment-calendar__total[data-align="end"] { text-align: right; }
+  /* A receita fica à vista em qualquer dia do mês; no celular a largura é dos dias. */
+  @media (min-width: 768px) {
+    [data-theme] .arcd-main .equipment-calendar tr > .equipment-calendar__total:last-child { position: sticky; inset-inline-end: 0; z-index: 1; background: var(--arcd-surface-elevated); }
+    [data-theme] .arcd-main .equipment-calendar thead tr > .equipment-calendar__total:last-child { z-index: 3; }
+  }
 
   /* Estados: cada um com cor e marca próprias (preenchido, tracejado ou listrado), nunca só cor. */
   [data-theme] .arcd-main :is(.equipment-calendar td, .equipment-calendar-legend .equipment-calendar-swatch)[data-state="rental"] { background: var(--arcd-occupancy-rental-surface); color: var(--arcd-info-text); border-color: var(--arcd-info-border); box-shadow: inset 0 -3px 0 var(--arcd-occupancy-rental-edge); }
@@ -124,6 +130,8 @@
   [data-theme] .arcd-main .equipment-calendar td[data-state] .equipment-calendar__free { color: inherit; }
 
   /* Cartão da frota */
+  /* O "⋯" acompanha a altura do botão ao lado. */
+  :is(.equipment-card-actions, .equipment-record-actions) > .record-more > summary { block-size: 100%; }
   .equipment-card-actions > span { align-self: center; grid-column: 1 / -1; }
   .equipment-fleet-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--arcd-space-2); margin-block-end: var(--arcd-space-1); }
   .equipment-fleet-card__head > .arcd-badge { flex-shrink: 0; }

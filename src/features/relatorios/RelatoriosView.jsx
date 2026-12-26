@@ -3,6 +3,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { obterProjecaoMaoObra } from "../../api.js";
 import { contar } from "../../design-system/copy.js";
 import { EmptyState } from "../../design-system/patterns/FeedbackState.jsx";
+import { FilterBar } from "../../design-system/patterns/FilterBar.jsx";
 import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
 import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
 import { Termo } from "../../design-system/patterns/Termo.jsx";
@@ -650,7 +651,7 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
   return (
     <div className="anim" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
       <TabRow tabs={[["custos","Painel analítico"],["relatorio","Relatório executivo"],["caixa","Caixa de obra"],["compras","Relatório de compras"],["administracao","Recebimento por administração"]]} active={view} onChange={setView}/>
-      {usesMonthlyPeriod && <TaskDisclosure enabled={isMobile} summary={<>{view === "custos" ? "Período e obra" : "Período"} · {fullMonth(month)} {year}{view === "custos" && filterObra !== "all" && ` · ${obraName(filterObra)}`}</>}><div className="no-print" style={{display:"flex",flexWrap:"wrap",gap:"var(--arcd-space-2)",alignItems:"end"}}>
+      {usesMonthlyPeriod && <TaskDisclosure enabled={isMobile} summary={<>{view === "custos" ? "Período e obra" : "Período"} · {fullMonth(month)} {year}{view === "custos" && filterObra !== "all" && ` · ${obraName(filterObra)}`}</>}><FilterBar className="no-print" label="Período e obra do relatório" legend={undefined} disabled={undefined}>
         {/* Mês e ano num seletor só (VG-9): no celular eram dois seletores a mais na pilha. */}
         <Sel label="Mês do relatório" value={`${year}-${month}`} onChange={v => { const [y, m] = v.split("-").map(Number); setYear(y); setMonth(m); }}
           options={Array.from({ length: 4 }, (_, i) => anoInicial + i).flatMap(y => Array.from({ length: 12 }, (_, m) => ({ v: `${y}-${m}`, l: `${fullMonth(m)} ${y}` })))} />
@@ -660,7 +661,7 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
           <Sel label="Escopo da análise" value={filterObra} onChange={escolherEscopoObra} options={[{ v: "all", l: "Todas as obras" }, ...data.obras.map(o => ({ v: o.id, l: o.name }))]}/>
           <Btn onClick={exportObraCosts} v="ghost" loading={exportando&&"Gerando…"}><Ic n="download" s={14}/> Exportar Excel</Btn>
         </>}
-      </div></TaskDisclosure>}
+      </FilterBar></TaskDisclosure>}
       {usesMonthlyPeriod && new Date(year, month, 1) > new Date() && <p role="status">Este mês ainda não começou: os números abaixo podem estar zerados ou incompletos.</p>}
 
       {/*  RELATÓRIO MENSAL COMPLETO  */}
@@ -683,7 +684,8 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
       <Indicadores itens={[
         { label:"Mão de obra com VT/VR", value:fmt(totals.totalCost), detail:totals.benefitCost ? <>{fmt(totals.laborCost)} sem VT/VR, com encargos e provisões, e {fmt(totals.benefitCost)} de <Termo dica="Vale-transporte e vale-refeição pagos à equipe no mês.">VT/VR</Termo></> : `Com encargos e provisões · ${contar(totals.trabalhadores,"profissional ativo","profissionais ativos")}` },
         { label:"Mão de obra por m²", value:totals.areaM2>0?fmt(totalLaborCostPerM2):"Sem área", detail:`${totals.areaM2.toLocaleString("pt-BR")} m² analisados, sem VT/VR` },
-        { label:"Faltas e dias sem ponto", value:`${totals.faltas} · ${totals.semRegistro}`, detail:`${contar(totals.faltas,"falta","faltas")} e ${contar(totals.semRegistro,"dia sem ponto","dias sem ponto")}, contando os dias que ainda não chegaram` },
+        { label:"Faltas", value:totals.faltas, detail:"registradas no ponto do mês" },
+        { label:"Dias sem ponto", value:totals.semRegistro, detail:"inclui os dias que ainda não chegaram" },
       ]}/>
 
       <Suspense fallback={<LoadingState label="gráfico"/>}>
@@ -830,7 +832,7 @@ function RelatorioMensal({ data, year, month, showToast }) {
     // Aba 1 - Resumo consolidado
     const ws1 = XLSX.utils.aoa_to_sheet([
       [`Relatório Mensal - ${period}`],
-      [`Empresa: ${data.config.companyName||"ArcD"}`],
+      [`Empresa: ${data.config.companyName||"MARCELL"}`],
       [],
       ["Indicador","Valor"],
       ["Receita recebida",        tot.received],

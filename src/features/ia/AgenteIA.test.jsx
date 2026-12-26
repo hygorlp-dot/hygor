@@ -164,3 +164,19 @@ it('o aviso de privacidade do nível gratuito aparece em destaque antes do campo
   const campo=container.querySelector('input[type="password"]');
   expect(aviso.compareDocumentPosition(campo)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
+
+it('sem a IA do Google, a resposta diz o que foi entendido quando a pergunta é vaga ou tem dois assuntos',async()=>{
+  await act(async()=>root.render(<AgenteIA data={data} showToast={()=>{}} onTab={()=>{}}/>));
+  await flush();
+  const perguntar=async texto=>{
+    const campo=container.querySelector('form input');
+    await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(campo,texto);campo.dispatchEvent(new Event('input',{bubbles:true}));});
+    await act(async()=>button('Enviar').click());await flush();
+    return container.querySelector('[role="log"]').lastElementChild.textContent;
+  };
+  expect(await perguntar('como estão as obras?')).toContain('Entendi que a pergunta é sobre custo por obra. Também respondo sobre');
+  expect(await perguntar('ponto e folha')).toContain('Entendi que a pergunta é sobre ponto. Para folha, pergunte em separado.');
+  expect(await perguntar('resumo da folha')).not.toContain('Entendi');
+  // "Obra" não esconde mais o assunto que a pergunta traz.
+  expect(await perguntar('folha das obras')).not.toContain('custo por obra');
+});

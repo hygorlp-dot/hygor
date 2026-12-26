@@ -80,7 +80,7 @@ fieldset.arcd-filter-bar > legend {
 :is(.arcd-summary-card,.dashboard-kpi,.page-hero__stat-value)[data-tone="danger"] { --summary-accent: var(--arcd-danger-text); }
 :is(.arcd-summary-card,.dashboard-kpi,.page-hero__stat-value)[data-tone="info"] { --summary-accent: var(--arcd-info-text); }
 :is(.arcd-summary-card,.dashboard-kpi,.page-hero__stat-value)[data-tone="auxiliary"] { --summary-accent: var(--arcd-auxiliary-text); }
-.page-hero__stat-value { color: var(--summary-accent, var(--arcd-neutral-text)); }
+.page-hero__stat-value { color: var(--summary-accent, var(--arcd-text-primary)); }
 .dashboard-kpi[data-tone="danger"] .dashboard-kpi__value { color: var(--arcd-danger-text); }
 .arcd-feedback-state { display: grid; justify-items: start; gap: var(--arcd-space-2); border: var(--arcd-border-width) dashed var(--arcd-color-border-strong); border-radius: var(--arcd-radius-lg); background: var(--arcd-color-surface-muted); padding: var(--arcd-space-8); color: var(--arcd-color-text); }
 /* `span`: dentro de uma grade de cartões, o vazio ocupa a linha toda. */

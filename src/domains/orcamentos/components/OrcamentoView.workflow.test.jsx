@@ -52,6 +52,7 @@ it('abre a planilha real, reordena uma etapa e desfaz pelo controle geral',async
   await act(async()=>form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
   expect(latest.orcamentos[0].etapas[0]).toMatchObject({nome:'Acesso',nivelM:-1.2,pavimentoId:'terreo'});
   expect(latest.orcamentos[0].memoriaCalculo.cadastroPavimentos.terreo.nome).toBe('Acesso');
+  await act(async()=>[...container.querySelectorAll('button')].find(b=>b.textContent.startsWith('Conferência do orçamento inteiro')).click());
   const warning=[...container.querySelectorAll('.memory-audit-link')].find(b=>b.textContent.includes('Destino removido'));
   await act(async()=>{warning.click();await new Promise(resolve=>setTimeout(resolve,40));});
   expect(document.getElementById('terreo-pilares')).not.toBeNull();

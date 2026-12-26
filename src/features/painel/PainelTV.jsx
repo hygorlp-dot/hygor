@@ -119,7 +119,7 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
 
   const resumo=[
     {rotulo:"Obras em operação",valor:emOperacaoTotal,detalhe:pausadasTotal?`carteira ativa · ${contar(pausadasTotal,"pausada fora da conta","pausadas fora da conta")}`:"carteira ativa"},
-    {rotulo:"Avanço executado",valor:linhasPlanejadas.length?`${progressoGeral}%`:"—",detalhe:linhasPlanejadas.length?`previsto ${planejadoGeral}% · ${progressoGeral===planejadoGeral?"no previsto":`${contar(Math.abs(progressoGeral-planejadoGeral),"ponto","pontos")} ${progressoGeral>planejadoGeral?"acima":"abaixo"}`}`:"sem cronograma",tom:linhasPlanejadas.length>0&&progressoGeral<planejadoGeral?"warning":undefined},
+    {rotulo:"Avanço executado",valor:linhasPlanejadas.length?`${progressoGeral}%`:"—",detalhe:linhasPlanejadas.length?`${linhasPlanejadas.length<linhas.length?`${linhasPlanejadas.length} de ${contar(linhas.length,"obra","obras")} com cronograma · `:""}previsto ${planejadoGeral}% · ${progressoGeral===planejadoGeral?"no previsto":`${contar(Math.abs(progressoGeral-planejadoGeral),"ponto","pontos")} ${progressoGeral>planejadoGeral?"acima":"abaixo"}`}`:"sem cronograma",tom:linhasPlanejadas.length>0&&progressoGeral<planejadoGeral?"warning":undefined},
     {rotulo:"Pendências de hoje",valor:pendenciasPainel.total,detalhe:pendenciasPainel.total?contar(pendenciasPainel.criticas,"crítica","críticas"):"nada pendente no seu acesso",tomDetalhe:pendenciasPainel.criticas?"critical":undefined},
     {rotulo:"Obras em atenção",valor:obrasAtencao,detalhe:obrasCriticas?contar(obrasCriticas,"crítica","críticas"):"critério do Placar das obras",tom:obrasAtencao?"warning":undefined,tomDetalhe:obrasCriticas?"critical":undefined},
   ];

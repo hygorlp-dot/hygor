@@ -21,19 +21,21 @@ it('contrato sem etapas não promete medir: oferece Dividir em etapas, que abre 
   expect(aviso().textContent).not.toContain('já pode medir');
   expect(aviso().textContent).toContain('1 contrato de terceirizado sem etapas: divida em etapas');
   expect(botoes('Medir terceirizados')).toHaveLength(0);
-  // O cartão do contrato também troca o Nova medição desabilitado pela ação possível.
-  expect(botoes('Nova medição')).toHaveLength(0);
+  // No cartão do contrato, Nova medição fica desabilitada e aponta o motivo (versão da main).
+  const nova=botoes('Nova medição')[0];
+  expect(nova.disabled).toBe(true);
+  expect(document.getElementById(nova.getAttribute('aria-describedby')).textContent).toContain('ainda sem etapas');
   const dividir=botoes('Dividir em etapas');
   expect(dividir.length).toBeGreaterThan(0);
   await act(async()=>dividir[0].click());
   expect(abrir).toHaveBeenCalledWith('t1',false);
 });
 
-it('Confirmar medição bloqueado nomeia o motivo no aviso ligado ao botão',async()=>{
+it('Confirmar boletim bloqueado nomeia o motivo no aviso ligado ao botão',async()=>{
   await montar(dados([contrato()]));
-  const confirmar=[...container.querySelectorAll('button')].find(b=>b.textContent.includes('Confirmar medição'));
+  const confirmar=[...container.querySelectorAll('button')].find(b=>b.textContent.includes('Confirmar boletim'));
   const motivo=document.getElementById(confirmar.getAttribute('aria-describedby'));
-  expect(motivo.textContent).toContain('Confirmar medição fica bloqueado');
+  expect(motivo.textContent).toContain('Confirmar boletim fica bloqueado');
 });
 
 it('com etapas, mantém Medir terceirizados e Nova medição',async()=>{

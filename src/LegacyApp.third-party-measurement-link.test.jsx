@@ -64,21 +64,21 @@ test("sem planejamento, a seção explica como ligar as etapas ao avanço físic
   expect(container.querySelector("select")).toBeNull();
 }, 60000);
 
-test("sem serviços, Confirmar medição fica bloqueado com motivo e Medir terceirizados abre o único contrato", async () => {
+test("sem serviços, Confirmar boletim fica bloqueado com motivo e Medir terceirizados abre o único contrato", async () => {
   const update = vi.fn(), dispatchCommand = vi.fn(), abrirPlano = vi.fn(), abrirTerceiro = vi.fn();
   container = document.createElement("div"); document.body.append(container); root = createRoot(container);
   await act(async () => root.render(<MedicaoEvolucao data={data} obraIdFixo="ca106" update={update}
     currentUser={{role:"engenheiro"}} dispatchCommand={dispatchCommand}
     onAbrirPlanejamento={abrirPlano} onAbrirTerceiro={abrirTerceiro} />));
   const button = label => [...container.querySelectorAll("button")].find(b => b.textContent.trim() === label);
-  const confirmar = [...container.querySelectorAll("button")].find(b => b.textContent.includes("Confirmar medição"));
+  const confirmar = [...container.querySelectorAll("button")].find(b => b.textContent.includes("Confirmar boletim"));
   expect(confirmar.disabled).toBe(true);
   expect(document.getElementById(confirmar.getAttribute("aria-describedby")).textContent).toContain("não tem serviços no Planejamento");
   expect(container.textContent).toContain("Esta obra ainda não tem serviços no Planejamento.");
   expect(container.textContent).not.toContain("Buscar serviço da medição");
   await act(async () => confirmar.click());
   expect(abrirTerceiro).not.toHaveBeenCalled();
-  expect(container.textContent).not.toContain("Confirmar boletim");
+  expect(document.body.querySelector('[role="dialog"]')).toBeNull();
   expect(update).not.toHaveBeenCalled();
   expect(dispatchCommand).not.toHaveBeenCalled();
   await act(async () => button("Abrir Planejamento").click());
@@ -104,19 +104,19 @@ test("sem planejamento, vários contratos exigem escolher o terceirizado da obra
   expect(abrirTerceiro).toHaveBeenCalledWith("segundo",true);
 }, 60000);
 
-test("sem contratos, o botão explica o cadastro necessário", async () => {
+test("sem contratos, a tela não oferece medir terceirizados e diz onde cadastrar", async () => {
   container = document.createElement("div"); document.body.append(container); root = createRoot(container);
   await act(async () => root.render(<MedicaoEvolucao data={{...data,terceirizados:[]}} obraIdFixo="ca106" update={vi.fn()} />));
-  await act(async () => [...container.querySelectorAll("button")].find(b=>b.textContent.trim()==="Medir terceirizados").click());
-  expect(document.body.querySelector('[role="dialog"]').textContent).toContain("Nenhum contrato de terceirizado por medição nesta obra");
+  expect([...container.querySelectorAll("button")].some(b=>b.textContent.trim()==="Medir terceirizados")).toBe(false);
+  expect(container.textContent).toContain("Cadastre o contrato e suas etapas em Terceiros.");
 }, 60000);
 
-test("com serviços, Confirmar medição abre o boletim como antes", async () => {
+test("com serviços, Confirmar boletim abre o boletim como antes", async () => {
   container = document.createElement("div"); document.body.append(container); root = createRoot(container);
   const plannedData = {...data, planos:[{obraId:"ca106", tarefas:[{id:"t1",nome:"Instalações",progresso:25}]}]};
   await act(async () => root.render(<MedicaoEvolucao data={plannedData} obraIdFixo="ca106" update={vi.fn()} />));
   expect(container.querySelector('[aria-label="Como iniciar a medição"]')).toBeNull();
-  await act(async () => [...container.querySelectorAll("button")].find(b => b.textContent.includes("Confirmar medição")).click());
+  await act(async () => [...container.querySelectorAll("button")].find(b => b.textContent.includes("Confirmar boletim")).click());
   expect(document.body.querySelector('[role="dialog"]').textContent).toContain("Confirmar boletim");
   expect(container.textContent).toContain("Instalações");
 }, 60000);

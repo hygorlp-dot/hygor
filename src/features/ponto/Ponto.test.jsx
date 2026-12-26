@@ -3,6 +3,7 @@ import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {registrarConfirmacao} from '../../design-system/confirmacao.js';
 import {Ponto,PontoGeral} from './Ponto.jsx';
+import {OPERATIONAL_COMMAND} from '../../domains/sync/operational-commands';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 let container,root;
@@ -237,13 +238,47 @@ it('arquivar fica em Mais ações, com o motivo do bloqueio escrito',()=>noDia(a
 it('sem a equipe conferida, jornada e hora extra ficam bloqueadas com o motivo no menu',()=>noDia(async()=>{
   const base=comPresenca();
   await act(async()=>root.render(<Ponto data={base} update={vi.fn()} showToast={vi.fn()} obraIdFixo="o1" currentUser={admin} dispatchAttendanceCommand={vi.fn()} dispatchCommand={vi.fn()}/>));
-  expect(container.textContent).toContain('Ponto de hoje lançado');
+  expect(container.textContent).toContain('Tudo lançado. Falta confirmar a equipe.');
   expect(naTela('Jornada').disabled).toBe(true);
   expect(document.getElementById(naTela('Jornada').getAttribute('aria-describedby')).textContent).toContain('Confirme a equipe de hoje');
   await act(async()=>naTela('Ir para a conferência').click());
   expect(document.activeElement).toBe(container.querySelector('.obra-attendance__daily-check'));
   await act(async()=>root.render(<Ponto data={{...base,dailyCheckDate:'2026-11-23'}} update={vi.fn()} showToast={vi.fn()} obraIdFixo="o1" currentUser={admin} dispatchAttendanceCommand={vi.fn()} dispatchCommand={vi.fn()}/>));
   expect(naTela('Jornada').disabled).toBe(false);
+}));
+
+it('com a equipe conferida e presença, Jornada e Hora extra ficam à vista; sem presença, no menu',()=>noDia(async()=>{
+  await abrirObra({...equipeMista({Ana:'P'}),dailyCheckDate:'2026-11-23'});
+  for(const nome of ['Jornada','Hora extra'])expect(naTela(nome).closest('details.record-more')).toBeNull();
+  await abrirObra({...equipeMista({Ana:'F'}),dailyCheckDate:'2026-11-23'});
+  for(const nome of ['Jornada','Hora extra']){expect(naTela(nome).closest('details.record-more')).toBeTruthy();expect(naTela(nome).disabled).toBe(true);}
+}));
+
+it('Sem registro mostra só quem falta lançar e volta a mostrar todos; com zero não é botão',()=>noDia(async()=>{
+  const cartoes=()=>container.querySelectorAll('.obra-attendance-card').length;
+  const filtro=()=>[...container.querySelectorAll('[aria-label="Resumo do ponto"] button')];
+  await abrirObra(equipeMista({Ana:'P',Bia:null,Caio:'F'}));
+  expect(cartoes()).toBe(3);expect(filtro()).toHaveLength(1);
+  await act(async()=>filtro()[0].click());
+  expect(cartoes()).toBe(1);expect(container.querySelector('.obra-attendance-card').textContent).toContain('Bia');
+  expect(filtro()[0].getAttribute('aria-pressed')).toBe('true');
+  await act(async()=>filtro()[0].click());
+  expect(cartoes()).toBe(3);
+  await act(async()=>filtro()[0].click());
+  await abrirObra(equipeMista({Ana:'P',Bia:'P',Caio:'F'}));
+  expect(cartoes()).toBe(3);expect(filtro()).toHaveLength(0);
+}));
+
+it('no cartão, P, M e F marcam; a mesma situação e Atestado não gravam pela tecla',()=>noDia(async()=>{
+  const dispatchAttendanceCommand=vi.fn(async()=>({ok:true}));
+  const teclar=key=>act(async()=>container.querySelector('[aria-label="Ponto de Ana"] button').dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true})));
+  await abrirObra(equipeMista({Ana:'P'}),{dispatchAttendanceCommand});
+  await teclar('p');expect(dispatchAttendanceCommand).not.toHaveBeenCalled();
+  await teclar('m');expect(dispatchAttendanceCommand).toHaveBeenCalledOnce();
+  expect(JSON.stringify(dispatchAttendanceCommand.mock.calls[0][0])).toContain('"status":"M"');
+  dispatchAttendanceCommand.mockClear();
+  await abrirObra(equipeMista({Ana:'AT'}),{dispatchAttendanceCommand});
+  await teclar('f');expect(dispatchAttendanceCommand).not.toHaveBeenCalled();
 }));
 
 it('em Todas as obras, a obra completa abre direto para finalizar',()=>noDia(async()=>{
@@ -354,6 +389,90 @@ it('na Gestão do ponto a troca gravada é dita acima da grade',()=>noDia(async(
   await abrirGeral({dispatchAttendanceCommand:comando},base);
   await tecla(container.querySelector('.ponto-dia-cell button[title="Presente"]'),'f');
   expect(container.textContent).toContain('Salvo: Joana Pedreira, 23/11, de Presente para Falta.');
+}));
+
+it('desmarcar ou trocar para Falta só apaga jornada e hora extra depois da confirmação',()=>noDia(async()=>{
+  const confirm=vi.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValueOnce(false).mockReturnValueOnce(true);
+  const dispatchAttendanceCommand=vi.fn(async()=>({ok:true}));
+  const base=equipeMista({Ana:'P'});Object.assign(base.attendance.e0['2026-11-23'],{entrada:'07:00',saida:'17:00',ot:1});
+  await abrirObra(base,{dispatchAttendanceCommand});
+  const situacao=nome=>[...container.querySelectorAll('button')].find(b=>b.textContent.trim()===nome&&b.hasAttribute('aria-pressed'));
+  await act(async()=>situacao('Presente').click());
+  await act(async()=>situacao('Falta').click());
+  expect(confirm).toHaveBeenCalledTimes(2);
+  expect(confirm.mock.calls[0][0]).toContain('Apagar a jornada de Ana');
+  expect(dispatchAttendanceCommand).not.toHaveBeenCalled();
+  await act(async()=>situacao('Falta').click());
+  expect(dispatchAttendanceCommand.mock.calls[0][0].record).toMatchObject({status:'F',ot:0,entrada:''});
+}));
+
+it('se o dia mudou em outro aparelho enquanto a pergunta estava aberta, avisa e não grava',()=>noDia(async()=>{
+  const dispatchAttendanceCommand=vi.fn(async()=>({ok:true}));
+  const base=equipeMista({Ana:'P'});Object.assign(base.attendance.e0['2026-11-23'],{entrada:'07:00',saida:'17:00',ot:1});
+  await abrirObra(base,{dispatchAttendanceCommand});
+  const outra=structuredClone(base);Object.assign(outra.attendance.e0['2026-11-23'],{ot:3});
+  let pergunta;const soltar=registrarConfirmacao(pedido=>{pergunta=pedido;});
+  await act(async()=>[...container.querySelectorAll('button')].find(b=>b.textContent.trim()==='Falta'&&b.hasAttribute('aria-pressed')).click());
+  expect(pergunta.title).toContain('Apagar a jornada de Ana');
+  await abrirObra(outra,{dispatchAttendanceCommand});
+  await act(async()=>pergunta.resolver(''));soltar();
+  expect(dispatchAttendanceCommand).not.toHaveBeenCalled();
+}));
+
+it('transferência salva com a conferência falha: tentar de novo repete só a conferência, com o mesmo comando',()=>noDia(async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true})),showToast=vi.fn();
+  const conferencia=vi.fn().mockResolvedValueOnce({ok:false,reason:'Sem conexão.'}).mockResolvedValueOnce({ok:true});
+  const base=equipeMista({Ana:'P'});base.obras.push({id:'o2',name:'Obra Boreal',status:'andamento'});
+  base.employees[0].obra='o1';
+  await abrirObra(base,{dispatchCommand,dispatchAttendanceCommand:conferencia,showToast});
+  await act(async()=>naTela('Transferir').click());
+  const destino=document.querySelector('[role="dialog"] select');
+  await act(async()=>{destino.value='o2';destino.dispatchEvent(new Event('change',{bubbles:true}));});
+  await act(async()=>naTela('Confirmar transferência').click());
+  const janela=document.querySelector('[role="dialog"]');
+  expect(janela.textContent).toContain('transferido para Obra Boreal. Falta a conferência da equipe de hoje. Sem conexão.');
+  expect(janela.querySelector('select')).toBeNull();
+  await act(async()=>[...janela.querySelectorAll('button')].find(b=>b.textContent.trim()==='Tentar de novo').click());
+  expect(dispatchCommand).toHaveBeenCalledOnce();
+  expect(dispatchCommand.mock.calls[0][0](base)).toMatchObject({type:OPERATIONAL_COMMAND.EMPLOYEE_SAVED,
+    payload:{employee:{obra:'o2',lastObra:'o1',active:true,obraHistory:[{date:'2026-11-23',fromObraId:'o1',toObraId:'o2'}]}}});
+  expect(conferencia).toHaveBeenCalledTimes(2);
+  expect(conferencia.mock.calls[1]).toEqual(conferencia.mock.calls[0]);
+  expect(showToast).toHaveBeenCalledWith(expect.stringContaining('transferido para Obra Boreal'));
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+}));
+
+it('na Gestão do ponto Desfazer regrava o dia como estava e some se o dia mudou depois',()=>noDia(async()=>{
+  const base=comPresenca();Object.assign(base.attendance.e1['2026-11-23'],{entrada:'07:00',saida:'16:00',ot:1});
+  const comando=vi.fn(async()=>({ok:true}));
+  await abrirGeral({dispatchAttendanceCommand:comando},base);
+  await tecla(container.querySelector('.ponto-dia-cell button[title="Presente"]'),'f');
+  const comStatus=status=>{const novo=structuredClone(base);novo.attendance.e1['2026-11-23']={status,ot:0,obraId:'o1'};return novo;};
+  const desfazer=()=>[...container.querySelectorAll('button')].find(b=>b.textContent.trim()==='Desfazer');
+  await abrirGeral({dispatchAttendanceCommand:comando},comStatus('M'));
+  expect(desfazer()).toBeUndefined();
+  // Outra pessoa manteve a falta, mas anotou algo ou trocou a obra: desfazer apagaria isso.
+  for(const mudanca of [{note:'Avisou antes'},{obraId:'o2'}]){
+    const novo=comStatus('F');Object.assign(novo.attendance.e1['2026-11-23'],mudanca);
+    await abrirGeral({dispatchAttendanceCommand:comando},novo);
+    expect(desfazer()).toBeUndefined();
+  }
+  await abrirGeral({dispatchAttendanceCommand:comando},comStatus('F'));
+  await act(async()=>desfazer().click());
+  expect(comando.mock.calls[1][0]).toMatchObject({action:'attendance-upsert',date:'2026-11-23',record:{status:'P',entrada:'07:00',saida:'16:00',ot:1}});
+}));
+
+it('desligar pelo ponto grava o cadastro sobre os dados atuais e depois confere a equipe',()=>noDia(async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true})),conferencia=vi.fn(async()=>({ok:true}));
+  const base=equipeMista({Ana:'P'});
+  await abrirObra(base,{dispatchCommand,dispatchAttendanceCommand:conferencia});
+  await act(async()=>naTela('Desligar').click());
+  await act(async()=>naTela('Confirmar desligamento').click());
+  const [criar,opcoes]=dispatchCommand.mock.calls[0];
+  expect(criar(base).payload.employee).toMatchObject({id:'e0',active:false,status:'desligado',endDate:'2026-11-23',terminationReason:'Demitido',lastObra:'o1'});
+  expect(opcoes).toEqual({isolateEquipmentFailure:true});
+  expect(conferencia.mock.calls[0][0]).toMatchObject({action:'attendance-daily-check',date:'2026-11-23'});
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
 }));
 
 // Crítica de 26/12/2026: no celular, Presente/Meio dia/Falta ficavam abaixo da conferência da equipe.

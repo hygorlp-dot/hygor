@@ -27,3 +27,17 @@ it('filtra por responsável, limpa o filtro e o vazio traz o cadastro',()=>{
  montar([]);
  expect([...host.querySelectorAll('button')].some(b=>b.textContent==='Novo lead')).toBe(true);
 });
+
+it('com busca e resultados na tela, Limpar filtros aparece e desfaz a busca',()=>{
+ host=document.createElement('div');document.body.append(host);root=createRoot(host);
+ act(()=>root.render(<PipelineList leads={[lead,{...lead,id:'b',nome:'Bruno'}]} users={[]} onMove={vi.fn()} onOpen={vi.fn()}/>));
+ const limpar=()=>[...host.querySelectorAll('button')].filter(b=>b.textContent==='Limpar filtros');
+ expect(limpar()).toHaveLength(0);
+ const campo=host.querySelector('input');
+ act(()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(campo,'bruno');campo.dispatchEvent(new Event('input',{bubbles:true}));});
+ expect(host.textContent).toContain('1–1 de 1');
+ expect(limpar()).toHaveLength(1);
+ act(()=>limpar()[0].click());
+ expect(host.textContent).toContain('1–2 de 2');
+ expect(limpar()).toHaveLength(0);
+});

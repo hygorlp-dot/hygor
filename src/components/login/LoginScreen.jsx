@@ -237,10 +237,10 @@ export default function LoginScreen({ onLogin, erroInicial="", precisaSetup=fals
                         </Button>
                       </div>
                     </div>
-                    <div className="mrc-access__field-heading">
+                    <div className="mrc-access__field">
                       <p id="login-senha-esqueci" className="mrc-access__hint">Esqueceu a senha? Peça ao administrador uma nova.</p>
-                      <Button ref={changePasswordTrigger} type="button" variant="link" size="sm" disabled={loading}
-                        aria-haspopup="dialog" onClick={()=>{setChangedPassword(false);setChangingPassword(true);}}>Alterar senha</Button>
+                      <div><Button ref={changePasswordTrigger} type="button" variant="link" size="sm" disabled={loading}
+                        aria-haspopup="dialog" onClick={()=>{setChangedPassword(false);setChangingPassword(true);}}>Alterar senha</Button></div>
                     </div>
                     <Checkbox className="mrc-access__preferences" checked={rememberMe}
                       onChange={event=>setRememberMe(event.target.checked)} disabled={loading}

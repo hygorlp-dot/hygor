@@ -364,7 +364,7 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         await page.getByRole("button",{name:"Contratos",exact:true}).click();
         await expect(page.getByRole("heading",{name:"Contratos",exact:true})).toBeVisible();
         await expect(page.getByRole("button",{name:"Novo contrato",exact:true}).first()).toBeEnabled();
-        await expect(page.getByText("O PDF é preparado fora do ERP e vinculado aqui.",{exact:true})).toBeVisible();
+        await expect(page.getByText("O PDF é preparado fora do ERP e vinculado aqui.")).toBeVisible();
         await page.getByRole("button",{name:"Clientes",exact:true}).click();
         await expect(page.getByText("Qualificação completa para propostas, contratos e documentos")).toBeVisible();
       }

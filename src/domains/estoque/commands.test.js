@@ -76,6 +76,15 @@ describe("comandos de estoque", () => {
       { id: "e2", obraId: "obra1", materialId: "cimento", tipo: "entrada", qtd: 100 },
     ] };
 
+    it("reenvio corrigido de um serviço já baixado diz isso, em vez de mandar executar de novo", () => {
+      const enviar = (base, idempotencyKey, qtdExecutada) => applyStockCommand(base, { type: STOCK_COMMAND.SERVICE_EXECUTION_RECORDED, idempotencyKey,
+        payload: { compositionId: "comp1", obraId: "obra1", qtdExecutada, entries: [
+          { id: "r-0", materialId: "bloco", qtd: qtdExecutada * 10 }, { id: "r-1", materialId: "cimento", qtd: qtdExecutada * 2 }] } });
+      const primeiro = enviar(withComp, "exec-a001", 4);
+      expect(primeiro.ok).toBe(true);
+      expect(enviar(primeiro.data, "exec-a002", 3)).toMatchObject({ ok: false, reason: expect.stringContaining("já foi baixado") });
+    });
+
     it("baixa todos os insumos da composição de uma vez quando há saldo", () => {
       const command = {
         type: STOCK_COMMAND.SERVICE_EXECUTION_RECORDED,

@@ -115,11 +115,11 @@ export function Comunicacao({ data, currentUser, showToast }) {
       {aba === "notificacoes" && (
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-2)" }}>
           {/* A tela abre na conversa (VG-6); as tarefas de conferência vêm depois, como seção secundária. */}
-          <FormSection title="Conversa da equipe" description="O chat abre ao lado desta tela. Uma mensagem não aprova nem valida nada: registre a decisão na área responsável.">
+          <FormSection title="Conversa da equipe" description="O chat abre sem sair desta tela. Uma mensagem não aprova nem valida nada: registre a decisão na área responsável.">
             <span><Button variant="primary" onClick={() => window.dispatchEvent(new CustomEvent(ABRIR_CHAT_EVENT))}>Abrir conversa da equipe</Button></span>
           </FormSection>
           <FormSection title="Prioridades da equipe" description="Situação de hoje por engenheiro de campo: ponto, diário de obra e conferências.">
-          {!checklistPorUsuario.length && <EmptyState headingLevel={3} title="Nenhum engenheiro de campo cadastrado"
+          {!checklistPorUsuario.length && <EmptyState inset headingLevel={3} title="Nenhum engenheiro de campo cadastrado"
             description={podeCadastrarUsuario?"Cadastre o usuário com o perfil Engenheiro e escolha as obras dele para acompanhar o ponto, o diário e as conferências aqui.":"Peça ao administrador para cadastrar os engenheiros de campo na Central do administrador."}
             action={podeCadastrarUsuario&&navigate?<Button variant="secondary" onClick={() => navigate("admin_central", {}, { action: "open-users" })}>Cadastrar engenheiro</Button>:null}/>}
           {checklistPorUsuario.map(c => (

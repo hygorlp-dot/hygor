@@ -1,4 +1,5 @@
 import { contar } from "../../design-system/copy.js";
+import { confirmar } from "../../design-system/confirmacao.js";
 import {RecordAction} from '../../design-system/primitives/RecordAction.jsx';
 import {Input as StandardInput} from '../../components/ui/input.jsx';
 import {Button as StandardButton} from '../../components/ui/button.jsx';
@@ -39,7 +40,12 @@ export default function AnnualDre({update,onOpenWork,onOpenBank,mirror=false,cur
   const matrix=useMemo(()=>report?buildAnnualStatement(report.months,report.layout):[],[report]);
   const edited=draft?.find(row=>row.id===selected);
   const patch=changes=>setDraft(rows=>rows.map(row=>row.id===selected?{...row,...changes}:row));
-  const close=()=>{if(saving.current)return;dialog.current?.close();setDraft(null);setDetail(null);};
+  const close=async()=>{
+    if(saving.current)return;
+    // O <dialog> nativo cobre a pergunta: fecha enquanto ela está aberta e volta se a pessoa desistir.
+    dialog.current?.close();
+    if(draft&&JSON.stringify(draft)!==JSON.stringify(report.layout.rows)&&!await confirmar({title:"Descartar os ajustes do DRE?",description:"Os nomes, a ordem e as fontes que você mudou não serão salvos.",confirmLabel:"Descartar",cancelLabel:"Continuar ajustando",tone:"danger"})){dialog.current?.showModal();return;}
+    setDraft(null);setDetail(null);};
   const move=direction=>setDraft(rows=>{
     const peers=rows.filter(row=>row.group===edited.group),index=peers.findIndex(row=>row.id===selected),other=peers[index+direction];
     if(!other)return rows;

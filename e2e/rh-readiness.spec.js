@@ -24,7 +24,7 @@ async function enter(page,{saved=false,role='rh',prepare}={}){
 }
 test('pendências e atalhos reaproveitam cadastro, holerite e provisões sem gravar',async({page},info)=>{
   const {check}=await enter(page);
-  await page.getByRole('button',{name:'Organizar pendências do RH',exact:true}).click();
+  await selectWorkspaceArea(page,'Áreas da folha','Pendências do RH');
   if(page.viewportSize().width>=768){
     const nav=page.getByRole('navigation',{name:'Áreas da folha',exact:true});
     expect(await nav.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
@@ -49,7 +49,7 @@ test('atalhos abrem data, obra e funcionário corretos e mantêm estimativa salv
   await page.keyboard.press('Control+k');search=page.getByPlaceholder('Buscar obra, lead, pedido, funcionário, tela...');await search.fill('Folha');await search.locator('xpath=../..').getByRole('button').filter({hasText:'Folha'}).click();
   await selectWorkspaceArea(page,'Áreas da folha','Pendências do RH');await page.getByRole('button',{name:'Abrir provisões',exact:true}).click();await expect(page.getByLabel('Base mensal para provisões (R$)',{exact:true})).toHaveValue('3500');await expect(page.getByLabel('Reserva existente antes desse mês (R$)',{exact:true})).toHaveValue('0');check();
 });
-test('perfil financeiro não recebe atalhos de alteração do RH',async({page})=>{const {check}=await enter(page,{role:'financeiro'});await expect(page.getByRole('button',{name:'Pendências do RH',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Organizar pendências do RH',exact:true})).toHaveCount(0);check();});
+test('perfil financeiro não recebe atalhos de alteração do RH',async({page})=>{const {check}=await enter(page,{role:'financeiro'});await expect(page.getByRole('button',{name:'Pendências do RH',exact:true})).toHaveCount(0);check();});
 
 test('ajuda e retorno conservam funcionário e mês, inclusive a quinzena que atravessa o ano',async({page},info)=>{
   const {check}=await enter(page,{prepare:data=>data.employees.push({...data.employees[0],id:'engineer',name:'Engenheira QA',role:'Engenheira civil',remunerationEffectiveFrom:'2025-01-01',startDate:'2025-01-01'})});

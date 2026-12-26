@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
 import { Button } from "../../components/ui/button.jsx";
 import { Select } from "../../design-system/primitives/Select.jsx";
+import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
+import { useWorkspaceState } from "../../navigation/workspace-session.jsx";
 
 // A pointer handle supports mouse, pen and touch. Native select/order controls
 // expose the same operations to keyboards and assistive technology.
@@ -12,6 +14,8 @@ export default function KanbanBoard({ label, columns, items, columnOf, titleOf, 
   const positioned = useRef(false);
   const [drag, setDrag] = useState(null);
   const [notice, setNotice] = useState(null);
+  // A dica de arrastar sai depois do primeiro cartão movido.
+  const [moved, setMoved] = useWorkspaceState("projetos", "kanbanMoved", false);
   function reveal(column, itemId) {
     requestAnimationFrame(() => {
       const lane = [...(board.current?.children || [])].find(element => element.dataset.kanbanColumn === column);
@@ -29,6 +33,7 @@ export default function KanbanBoard({ label, columns, items, columnOf, titleOf, 
   const move = async (item, column, beforeId, commit = onMove, focus = true) => {
     const from = columnOf(item), lane = items.filter(entry => columnOf(entry) === from), next = lane[lane.indexOf(item) + 1]?.id;
     if (!await commit(item, column, beforeId || "")) return;
+    setMoved(true);
     setNotice({ text: `${titleOf(item)} movido para ${columns.find(entry => entry.id === column)?.label}.`, id: item.id, from, to: from !== column && column, next });
     reveal(column, focus && item.id);
   };
@@ -88,7 +93,7 @@ export default function KanbanBoard({ label, columns, items, columnOf, titleOf, 
     return () => cancelAnimationFrame(frame);
   }, [Boolean(drag)]);
   return <>
-    <p className="engineering-help">Arraste pelo puxador. Você também pode usar “Mover para” e os botões de ordem em cada cartão.</p>
+    {!moved && <p className="engineering-help">Arraste pelo puxador. Sem arrastar, abra “Mover ou reordenar” no cartão.</p>}
     <div className="engineering-actions" role="status">{notice && <><span>{notice.text}</span>{/* Some se alguém moveu o cartão depois. */}{items.some(entry => entry.id === notice.id && columnOf(entry) === notice.to) && <Button variant="secondary" size="sm" disabled={busy} onClick={undo}>Desfazer</Button>}</>}</div>
     <div ref={board} className="engineering-kanban" role="region" aria-label={label} tabIndex={0} aria-busy={busy}>
       {columns.map(column => {
@@ -98,11 +103,11 @@ export default function KanbanBoard({ label, columns, items, columnOf, titleOf, 
         return <section key={column.id} className="engineering-lane" data-kanban-column={column.id} data-over={drag?.target?.column === column.id || undefined} aria-label={`${column.label} · ${contar(cards.length,"cartão","cartões")}`}>
           <header className="engineering-lane-heading"><Heading>{column.label}</Heading><span>{cards.length !== total ? `${cards.length} de ${total}` : total}{limit ? ` · limite ${limit}` : ""}</span></header>
           {limit > 0 && total >= limit && <p className="engineering-capacity" role="status">{total > limit ? "Acima do limite" : "Limite atingido"}</p>}
-          {!cards.length && <p className="engineering-drop-empty">Solte um cartão aqui</p>}
+          {!cards.length && <p className="engineering-drop-empty">{items.some(canMove) ? "Solte um cartão aqui" : "Nenhum cartão"}</p>}
           {cards.map((item, index) => <article key={item.id} className="engineering-kanban-card" data-kanban-card={item.id} data-dragging={drag?.id === item.id || undefined} data-before={drag?.target?.beforeId === item.id || undefined} aria-label={titleOf(item)}>
             <StandardButton variant="secondary" type="button" className="engineering-drag-handle" aria-label={`Arrastar ${titleOf(item)}`} disabled={busy || !canMove(item)} onPointerDown={event => pointerDown(event, item)} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={() => { pointer.current = null; setDrag(null); }} onKeyDown={event => { if (event.key === "Escape") { pointer.current = null; setDrag(null); } }}><GripVertical size={18} aria-hidden="true" /><span>Mover cartão</span></StandardButton>
             {renderCard(item)}
-            <div className="engineering-card-move"><Select label={`Mover para · ${titleOf(item)}`} value={column.id} disabled={busy || !canMove(item)} onChange={event => move(item, event.target.value)} options={columns.map(entry => ({ value: entry.id, label: entry.label }))} /><div className="engineering-actions"><Button type="button" variant="ghost" size="icon" aria-label={`Subir ${titleOf(item)}`} disabled={busy || !canMove(item) || index === 0} onClick={() => move(item, column.id, cards[index - 1].id)}><ArrowUp size={16} /></Button><Button type="button" variant="ghost" size="icon" aria-label={`Descer ${titleOf(item)}`} disabled={busy || !canMove(item) || index === cards.length - 1} onClick={() => move(item, column.id, cards[index + 2]?.id)}><ArrowDown size={16} /></Button></div></div>
+            <TaskDisclosure summary="Mover ou reordenar"><div className="engineering-card-move"><Select label={`Mover para · ${titleOf(item)}`} value={column.id} disabled={busy || !canMove(item)} onChange={event => move(item, event.target.value)} options={columns.map(entry => ({ value: entry.id, label: entry.label }))} /><div className="engineering-actions"><Button type="button" variant="ghost" size="icon" aria-label={`Subir ${titleOf(item)}`} disabled={busy || !canMove(item) || index === 0} onClick={() => move(item, column.id, cards[index - 1].id)}><ArrowUp size={16} /></Button><Button type="button" variant="ghost" size="icon" aria-label={`Descer ${titleOf(item)}`} disabled={busy || !canMove(item) || index === cards.length - 1} onClick={() => move(item, column.id, cards[index + 2]?.id)}><ArrowDown size={16} /></Button></div></div></TaskDisclosure>
           </article>)}
         </section>;
       })}

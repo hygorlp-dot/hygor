@@ -187,7 +187,7 @@ for(const theme of ["marcell","noite"])test(`tema MARCELL mantém leitura com am
   await search.locator("xpath=../..").getByRole("button").filter({hasText:"Gestão financeira"}).click();
   await selectWorkspaceArea(page,'Áreas do financeiro','Visão financeira');
   await expect(page.locator(".financial-summary")).toBeVisible();
-  const title=page.getByRole('heading',{name:'Financeiro',exact:true,level:1});
+  const title=page.getByRole('heading',{name:'Gestão financeira',exact:true,level:1});
   await expect(title).toBeVisible();
   await expect(title).toHaveCSS("font-family",/Inter/);
   const normalSize=await tokenSize(title,"--arcd-type-page-title");

@@ -156,7 +156,6 @@
 
 /* Patrimônio da empresa: tabela alinhada com uma ação direta e menu. */
 .patrimonio-lista { border: var(--arcd-border-width) solid var(--arcd-border-default); background: var(--arcd-surface-card); border-radius: var(--arcd-box-radius); padding: var(--arcd-space-2) var(--arcd-box-padding) var(--arcd-space-1); }
-.patrimonio-lista__nota { margin: var(--arcd-space-2) 0 var(--arcd-space-1); font-size: .8125rem; color: var(--arcd-text-secondary); }
 
 .patrimonio-lista__cabecalho,
 .patrimonio-lista__linha {
@@ -177,6 +176,7 @@
 .patrimonio-lista__local > span:first-child { font-size: .875rem; }
 .patrimonio-lista__num { text-align: right; font-variant-numeric: tabular-nums; font-size: .875rem; }
 .patrimonio-lista__acoes { display: flex; justify-content: flex-end; gap: var(--arcd-space-1); }
+.patrimonio-lista__acoes > .record-more > summary { block-size: 100%; }
 .patrimonio-lista__cabecalho .patrimonio-lista__num { font-size: inherit; }
 
 /* Abas de fluxo (FlowTabs: Folha, Compras e outros) no mesmo padrão sublinhado. */

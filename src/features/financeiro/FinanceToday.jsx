@@ -53,7 +53,7 @@ export default function FinanceToday({queues,today,work,scope=work,scopeControl,
   const [localPreferences,setLocalPreferences]=useState({direction:'A pagar',layout:'table'});
   const prefs={...localPreferences,...preferences};
   const change=patch=>{if(patch.direction&&['payToday','receiveToday'].includes(active))setActive(patch.direction==='A pagar'?'payToday':'receiveToday');const next={...prefs,...patch};setLocalPreferences(next);onPreferencesChange?.(next);};
-  const [queries,setQueries]=useState({});
+  const [queries,setQueries]=useWorkspaceState('fin','todayQueries',{});
   const [ordem,setOrdem]=useState({key:'date',dir:1});
   const query=queries[prefs.direction]||'';
   const needle=financialSearchText(query).trim();
@@ -105,7 +105,7 @@ export default function FinanceToday({queues,today,work,scope=work,scopeControl,
     <div className="finance-today__filters" role="group" aria-label="Filtrar fila de hoje">{visible.filter(q=>q.items.length||q.id===active||!['nextWeek','later','undated'].includes(q.id)).map(q=><Button key={q.id} variant={active===q.id?'default':'outline'} aria-pressed={active===q.id} data-tone={q.id==='overdue'&&q.items.length?'danger':undefined} data-empty={q.items.length?undefined:true} onClick={()=>setActive(q.id)}>
       <span>{q.label} · {q.items.length}</span><strong>{money(q.amountCents)}</strong>
     </Button>)}</div>
-    <div className="finance-today__results"><h2 id="finance-today-title">{queue.label}</h2><strong className="finance-today__total">{money(queue.amountCents)}</strong><p>{dueRange&&<>Vencimento{dueRange.start===dueRange.end?' em ':' de '}{financialDateLabel(dueRange.start)}{dueRange.start!==dueRange.end&&` a ${financialDateLabel(dueRange.end)}`}. </>}{contar(queue.items.length,"título","títulos")} · saldo em aberto, sem representar saldo de caixa. Posição em {financialDateLabel(today)} · {work}.{provisional>0&&` Inclui ${money(provisional)} de folha provisória.`}</p></div>
+    <div className="finance-today__results"><h2 id="finance-today-title">{queue.label}</h2><strong className="finance-today__total">{money(queue.amountCents)}</strong><p>{dueRange&&<>Vencimento{dueRange.start===dueRange.end?' em ':' de '}{financialDateLabel(dueRange.start)}{dueRange.start!==dueRange.end&&` a ${financialDateLabel(dueRange.end)}`}. </>}{contar(queue.items.length,"título","títulos")} · saldo em aberto em {financialDateLabel(today).slice(0,5)} · {work}.{provisional>0&&` Inclui ${money(provisional)} de folha provisória.`}</p></div>
     {prefs.layout==='kanban'?<>
       <p className="mrc-queue-note">Quadro por vencimento. Use a ação do registro para continuar.</p>
       <WorkQueueBoard label="Compromissos por vencimento" groups={visible.filter(q=>q.id!=='all').filter(q=>queue.id==='all'||q.id===queue.id).map(q=>({...q,summary:money(q.amountCents)}))} itemKey={item=>String(item.id)} renderItem={renderItem}/>
@@ -125,7 +125,7 @@ export default function FinanceToday({queues,today,work,scope=work,scopeControl,
             <strong>{invoice.documentNumber||invoice.description}</strong> · {money(invoice.amountCents)} · {date(invoice)}
             {resolveAction?.(invoice)&&<Button variant="quiet" onClick={()=>onAction?.(invoice)}>Conferir fatura na Conciliação</Button>}
           </li>)}</ul>
-        </section>:<section><h4>Próxima ação</h4>{selected.sourceType==='company_receivable'||(onAction&&resolveAction?.(selected))?actions(selected):<p>Não há ação operacional disponível para este título e perfil. Consulte o detalhamento para conferir a origem.</p>}</section>}
+        </section>:<section><h4>Próxima ação</h4>{selected.sourceType==='company_receivable'||(onAction&&resolveAction?.(selected))?actions(selected):<p>{['admin','financeiro'].includes(user?.role)?'Este título é tratado no registro de origem. Use Consultar detalhamento para localizá-lo.':'Só a administração e o financeiro tratam este título. Peça a uma dessas pessoas ou consulte o detalhamento.'}</p>}</section>}
         <div className="mrc-record-panel__actions"><Button variant="secondary" onClick={()=>onOpen({title:selected.description,items:selected.rentalInvoices||[selected],context:`Posição em ${financialDateLabel(today)} · ${selected.direction}`})}>Consultar detalhamento</Button><Button variant="secondary" onClick={()=>setSelection(null)}>Voltar à fila</Button></div>
       </>:<p role="status">O título saiu deste recorte ou não está mais disponível. Volte à fila para conferir os saldos atuais.</p>}
     </RecordPanel>}

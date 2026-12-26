@@ -126,6 +126,7 @@ export const applyStockCommand = (data = {}, command = {}, now = new Date().toIS
     if (!comp) return fail("Composição não encontrada.");
     if (!obraId || !(data.obras || []).some(item => String(item.id) === obraId)) return fail("Selecione uma obra válida para o serviço.");
     if (!(qtdExecutada > 0)) return fail("Informe a quantidade executada.");
+    if (entries.some(entry => entry?.id && movEstoque.some(item => item.id === entry.id))) return fail("Este serviço já foi baixado. Confira os movimentos antes de lançar de novo.");
     const esperado = baixarPorComposicao(comp, qtdExecutada);
     if (entries.length !== esperado.length || entries.some(entry => {
       const ids = new Set(movEstoque.map(item => item.id));

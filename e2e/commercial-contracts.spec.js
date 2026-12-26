@@ -52,7 +52,7 @@ async function setup(page,actor,{seed=false,linkedProposal=false,theme='marcell'
   await expect(page.getByRole('heading',{name:'Contratos',exact:true})).toBeVisible();
   return {getData:()=>data,failOnce:()=>{failNext=true;}};
 }
-async function step(page,value){const nav=page.getByRole('navigation',{name:'Etapas do contrato'});if(page.viewportSize().width>=768)await nav.getByRole('button').filter({hasText:new RegExp(`^${String.fromCharCode(65+value)}\\.`)}).click();else await page.getByRole('combobox',{name:'Etapas do contrato',exact:true}).selectOption(String(value));}
+async function step(page,value){const nav=page.getByRole('navigation',{name:'Etapas do contrato'});if(page.viewportSize().width>=768)await nav.getByRole('button').filter({hasText:new RegExp(`^${value+1}\\.`)}).click();else await page.getByRole('combobox',{name:'Etapas do contrato',exact:true}).selectOption(String(value));}
 
 for(const theme of ['marcell','noite','vidro'])test(`Contratos pesquisa pela proposta vinculada · ${theme}`,async({page},info)=>{
   await setup(page,seller,{seed:true,linkedProposal:true,theme});
@@ -115,7 +115,7 @@ test('administrador aprova revisão externa, registra via assinada e abre revis�
   await page.getByRole('button',{name:'Aprovar revisão externa para assinatura',exact:true}).click();await expect.poll(()=>state.getData().commercialContractRecords[0].status).toBe('aprovado');
   await page.getByLabel('Motivo da decisão, mudança de situação ou nova revisão',{exact:true}).fill('Documento encaminhado externamente');await page.getByRole('button',{name:'Registrar aguardando assinatura',exact:true}).click();await expect.poll(()=>state.getData().commercialContractRecords[0].status).toBe('aguardando_assinatura');
   await page.getByLabel('Via assinada',{exact:true}).selectOption('doc6|rev6');await page.getByRole('checkbox',{name:'Conferi as assinaturas na via vinculada',exact:true}).locator('..').click();await page.getByLabel('Motivo da decisão, mudança de situação ou nova revisão',{exact:true}).fill('Assinaturas conferidas');await page.getByRole('button',{name:'Registrar contrato assinado',exact:true}).click();await expect.poll(()=>state.getData().commercialContractRecords[0].status).toBe('assinado');
-  await page.getByLabel('Motivo da decisão, mudança de situação ou nova revisão',{exact:true}).fill('Ajuste cadastral posterior');await page.getByRole('button',{name:'Abrir nova revisão',exact:true}).click();await expect.poll(()=>state.getData().commercialContractRecords[0].revision).toBe(2);expect(state.getData().commercialContractRecords[0].revisions[0].status).toBe('assinado');
+  await page.getByLabel('Motivo da decisão, mudança de situação ou nova revisão',{exact:true}).fill('Ajuste cadastral posterior');await page.getByRole('button',{name:'Abrir nova revisão',exact:true}).click();await page.getByRole('dialog',{name:/^Abrir nova revisão de /}).getByRole('button',{name:'Abrir nova revisão',exact:true}).click();await expect.poll(()=>state.getData().commercialContractRecords[0].revision).toBe(2);expect(state.getData().commercialContractRecords[0].revisions[0].status).toBe('assinado');
   await page.getByRole('dialog').first().evaluate(el=>{el.scrollTop=0;for(const node of el.querySelectorAll('*'))if(node.scrollTop)node.scrollTop=0;});await page.screenshot({path:testInfo.outputPath('revision-preserved.png'),fullPage:false});
   await page.getByText('Consultar histórico e revisões preservadas',{exact:true}).click();
   await page.getByText('Revisão 1 · Assinado',{exact:true}).click();

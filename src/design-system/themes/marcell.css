@@ -143,12 +143,6 @@
 }
 
 .mrc-access__field {gap:var(--arcd-space-2);}
-.mrc-access__field-heading {
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:var(--arcd-space-2);
-}
 .arcd-check.mrc-access__preferences {align-items:flex-start;}
 .mrc-access__preferences > .arcd-check__box {flex:none;margin-block-start:var(--arcd-space-half);}
 .mrc-access__preferences-copy {display:grid;gap:var(--arcd-space-1);min-inline-size:0;}

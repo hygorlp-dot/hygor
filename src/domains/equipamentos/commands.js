@@ -6,6 +6,7 @@ import {
 } from "./availability.js";
 import { diasLocacaoNoPeriodo, validateRentalDiscounts } from "./calculations.js";
 import { isValidIsoDate } from "./date.js";
+import { contar } from "../../design-system/copy.js";
 import { buildEquipmentRegistry,deriveEquipmentLocations,migrateLegacyEquipmentRegistry } from "./registry.js";
 import { validateRentalClosure,validateRentalTransition } from "./rental-lifecycle.js";
 import { validateRentalCheckpoint } from "./rental-checkpoints.js";
@@ -51,7 +52,7 @@ const upsertUnavailability=(data,record)=>{
 };
 const unavailabilityConflict=availability=>{
   const reasons=[...new Set(availability.conflicts.map(item=>item.reason).filter(Boolean))].join(", ")||"capacidade insuficiente";
-  return `Equipamento indisponível (${reasons}) no período ${availability.start} a ${availability.end}: ${availability.locado} locada(s), ${availability.reservado} reservada(s), ${availability.manutencao} em manutenção, ${availability.bloqueado} bloqueada(s), ${availability.free} livre(s) e ${availability.requested} solicitada(s).`;
+  return `Equipamento indisponível (${reasons}) no período ${availability.start} a ${availability.end}: ${contar(availability.locado,"locada","locadas")}, ${contar(availability.reservado,"reservada","reservadas")}, ${availability.manutencao} em manutenção, ${contar(availability.bloqueado,"bloqueada","bloqueadas")}, ${contar(availability.free,"livre","livres")} e ${contar(availability.requested,"solicitada","solicitadas")}.`;
 };
 
 const normalizeEquipment=input=>({
@@ -261,7 +262,7 @@ export const applyEquipmentCommand=(data={},command={},now=new Date().toISOStrin
       const requested=Array.isArray(payload.units)?payload.units:[];
       const expected=Math.max(1,Math.trunc(Number(equipment.quantidadeTotal)||1));
       const tags=requested.map(item=>String(item.assetTag||"").trim()).filter(Boolean);
-      if(requested.length!==expected||tags.length!==expected||new Set(tags.map(tag=>tag.toUpperCase())).size!==expected)return fail(`Informe ${expected} patrimônio(s) único(s) para individualizar este equipamento.`);
+      if(requested.length!==expected||tags.length!==expected||new Set(tags.map(tag=>tag.toUpperCase())).size!==expected)return fail(`Informe um patrimônio diferente para cada unidade deste equipamento (total: ${expected}).`);
       lots=lots.map(item=>String(item.legacySourceId||item.sourceEquipmentId||"")===equipmentId?{...item,status:"superseded",supersededAt:now}:item);
       const otherUnits=units.filter(item=>String(item.legacySourceId||item.sourceEquipmentId||"")!==equipmentId);
       units=[...otherUnits,...requested.map((item,index)=>({...item,id:String(item.id||`unit:${equipmentId}:${index+1}`),modelId:model.id,

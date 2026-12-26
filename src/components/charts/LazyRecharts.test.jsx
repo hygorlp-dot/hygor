@@ -45,7 +45,8 @@ describe("fronteira de import do Recharts",()=>{
     ["domains/compras/components/ComprasView.jsx","domains/orcamentos/components/OrcamentoView.jsx","domains/terceirizados/components/TerceirosView.jsx"].forEach(rel=>{
       const source=fs.readFileSync(path.join(process.cwd(),"src",rel),"utf8");
       expect(source).not.toContain('from "recharts"');
-      expect(source).toContain("LazyRecharts");
+      // O Orçamento não tem mais gráfico: o único estava num bloco desligado, removido em 26/12/2026.
+      if(!rel.includes("OrcamentoView"))expect(source).toContain("LazyRecharts");
     });
   });
 });

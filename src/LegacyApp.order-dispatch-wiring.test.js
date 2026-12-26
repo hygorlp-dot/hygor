@@ -13,7 +13,7 @@ describe("tela de envio do pedido ao fornecedor (C2.5)",()=>{
     expect(compras).toMatch(/linkWhatsApp\(forn\.telefone,texto\)/);
     expect(compras).toMatch(/linkEmailPedido\(forn\.email,assunto,texto\)/);
     expect(compras).toMatch(/Imprimir \/ PDF/);
-    expect(compras).toMatch(/ACEITO · \{p\.aceiteFornecedor\.nome\}/);
+    expect(compras).toMatch(/Aceito · \{p\.aceiteFornecedor\.nome\}/);
     expect(compras).toMatch(/const podeEnviarPedido=\["admin","compras"\]\.includes/);
   });
 });

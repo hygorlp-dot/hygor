@@ -46,10 +46,10 @@ describe("Central de locação (EQ-1, EQ-2, EQ-3)", () => {
     const text = norm(root.textContent);
     expect(text).not.toMatch(/Lucro/);
     expect(text).not.toMatch(/\(ões\)|\(s\)/);
-    expect(norm(kpi(root, "Receita de locação (pelo uso)").querySelector(".mrc-kpi__value").textContent)).toBe("R$ 3.100,00");
+    expect(norm(kpi(root, "Receita no mês").querySelector(".mrc-kpi__value").textContent)).toBe("R$ 3.100,00");
     const labelsWith3100 = [...root.querySelectorAll(".mrc-kpi-strip__item")].filter(item => norm(item.querySelector(".mrc-kpi__value").textContent) === "R$ 3.100,00");
     expect(labelsWith3100).toHaveLength(1);
-    expect(root.querySelector('[aria-label="O que é Receita de locação (pelo uso)?"]')).not.toBeNull();
+    expect(root.querySelector('[aria-label="O que é Receita no mês?"]')).not.toBeNull();
   });
 
   it("uma ação principal no cabeçalho; cadastros no menu", () => {
@@ -123,7 +123,10 @@ describe("Revisão independente (EQ-R1 a EQ-R6)", () => {
 
   it("EQ-R6 e hoje: o indicador conta as locações da grade e o dia de hoje tem aria-current", () => {
     const root = render({ contexto: "financeiro" });
-    expect(norm(kpi(root, "Receita de locação (pelo uso)").querySelector(".mrc-kpi__detail").textContent)).toMatch(/^1 locação em /);
+    expect(norm(kpi(root, "Receita no mês").querySelector(".mrc-kpi__detail").textContent)).toMatch(/^1 locação em /);
+    // A receita é a última coluna, a que fica fixa ao rolar os dias.
+    expect(norm(root.querySelector(".equipment-calendar thead th:last-child").textContent)).toBe("Receita");
+    expect(norm(root.querySelector(".equipment-calendar tbody td:last-child").textContent)).toBe("R$ 3.100,00");
     const today = root.querySelectorAll('.equipment-calendar thead [aria-current="date"]');
     expect(today).toHaveLength(1);
     expect(norm(today[0].textContent)).toMatch(/^24/);
@@ -171,7 +174,7 @@ describe("Devolução atrasada, vazios e legenda (25/12/2026)", () => {
 
   it("a legenda traz só as siglas do mês e some sem equipamento", () => {
     const itens = [...render({ contexto: "financeiro" }).querySelectorAll(".equipment-calendar-legend li")].map(li => norm(li.textContent));
-    expect(itens).toEqual(["LLocação", "—Livre", "L2 = 2 unidades em locação. Sem número: item único. Em vermelho: unidades que faltam no dia."]);
+    expect(itens).toEqual(["LLocação", "—Livre", "O número ao lado da letra é a quantidade: L2 = 2 unidades em locação. Em vermelho, quantas faltam no dia."]);
     const vazia = render({ contexto: "financeiro", data: { ...data(), equipamentos: [], locacoesEquip: [] } });
     expect(vazia.querySelector(".equipment-calendar-legend")).toBeNull();
     // Sem frota nem locação, a faixa só de zeros não aparece.
@@ -180,8 +183,23 @@ describe("Devolução atrasada, vazios e legenda (25/12/2026)", () => {
     expect(vazia.textContent).not.toContain("com estes filtros");
     // Motivo do bloqueio escrito na tela, não só na dica.
     expect(vazia.querySelector(".page-hero").textContent).toContain("Cadastre um equipamento para liberar locações e reservas.");
-    clicar(vazia, "Cadastrar equipamento");
+    clicar(vazia, "Novo equipamento");
     expect(document.querySelector('[role="dialog"]').textContent).toContain("Novo equipamento");
+  });
+
+  it("frota vazia não repete o Novo equipamento do cabeçalho", () => {
+    const vazia = render({ contexto: "engenharia", data: { ...data(), equipamentos: [], locacoesEquip: [] } });
+    expect(vazia.textContent).toContain("Nenhum equipamento cadastrado");
+    expect([...vazia.querySelectorAll("button")].filter(b => /Novo equipamento|Cadastrar equipamento/.test(b.textContent))).toHaveLength(1);
+  });
+
+  it("na manutenção, excluir e descartar ficam no menu e continuam pedindo confirmação", async () => {
+    const root = render({ contexto: "engenharia", data: { ...data(), locacoesEquip: [], manutencoesEquip: [{ id: "m1", equipamentoId: "eq-b", descricao: "Troca de correia", data: "2026-12-10", custo: 100, status: "concluida" }] } });
+    act(() => [...root.querySelectorAll("button")].find(b => /^Manutenção/.test(norm(b.textContent))).click());
+    const menu = root.querySelector('summary[aria-label="Mais ações da manutenção de Betoneira QA"]').parentElement;
+    expect([...menu.querySelectorAll("button")].map(b => norm(b.textContent))).toEqual(["Excluir manutenção", "Descartar equipamento"]);
+    await act(async () => clicar(menu, "Descartar equipamento"));
+    expect(document.querySelector('[role="dialog"], [role="alertdialog"]').textContent).toContain("Betoneira QA");
   });
 
   it("situação filtra a frota e Limpar filtros traz tudo de volta", () => {

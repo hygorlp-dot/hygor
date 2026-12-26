@@ -122,6 +122,7 @@ function AprovacoesPendentes({ data, showToast, currentUser, dispatchCommand = n
     {visiveis.map(({instancia,etapas,sol,rotulo})=><div key={instancia.id} className="mrc-box mrc-box--padded flex flex-col gap-[var(--arcd-space-3)]">
       <h2 style={{fontSize:"var(--arcd-type-card-title)"}}>{rotulo}</h2>
       {sol&&<ResumoSolicitacao sol={sol}/>}
+      {sol&&!(totalDe(sol)>0)&&<p>Sem preço: peça a cotação em Compras antes de aprovar.</p>}
       {sol&&podeAcessarAba(currentUser,'cmp')&&navigate&&<span><Button variant="secondary" aria-label={`Abrir solicitação · ${sol.numero}`} onClick={()=>abrirSolicitacao(sol)}>Abrir solicitação</Button></span>}
       {sol?.itens?.length>0&&<TaskDisclosure summary="Ver itens"><ul>{sol.itens.map((item,i)=><li key={item.id||i}>{[item.descricao||item.nome||"Item sem descrição",`${Number(item.quantidade??item.qtd??0).toLocaleString("pt-BR")} ${purchaseUnitOf(item)}`.trim(),preco(referenceTotalOf(item))].join(" · ")}</li>)}</ul></TaskDisclosure>}
       {etapas.map(({etapa,resultado})=>{const chave=`${instancia.id}:${etapa.id}`;return <div key={etapa.id} style={{borderTop:"var(--arcd-border-width) solid var(--arcd-border-subtle)",paddingTop:"var(--arcd-space-3)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
@@ -136,8 +137,8 @@ function AprovacoesPendentes({ data, showToast, currentUser, dispatchCommand = n
     </div>)}
     {decididas.length>0&&<TaskDisclosure summary={`Decididos por você hoje (${decididas.length})`}><ul>{decididas.map(d=><li key={d.id}>{[d.decisao==="aprovado"?"Aprovado":"Reprovado",rotuloEntidadeAprovacao(d.instancia,data),d.justificativa].filter(Boolean).join(" · ")}</li>)}</ul></TaskDisclosure>}
     {semFluxo.length>0&&<TaskDisclosure defaultOpen={!pendentes.length} summary={`Solicitações sem regra de aprovação (${semFluxo.length})`}>
-     <p>Sem regra da empresa, não dá para decidir por aqui. {admin?"Confira a regra em Aprovações, na Central do administrador.":"Peça ao administrador para conferir a regra em Aprovações."}</p>
-     {admin&&navigate&&<span><Button variant="secondary" onClick={()=>navigate("admin_central",{},{action:"open-approvals"})}>Abrir regras de aprovação</Button></span>}
+     <div className="mrc-box mrc-box--padded flex flex-col gap-[var(--arcd-space-2)]"><p>Sem regra da empresa, não dá para decidir por aqui. {admin?"Confira a regra em Aprovações, na Central do administrador.":"Peça ao administrador para conferir a regra em Aprovações."}</p>
+     {admin&&navigate&&<span><Button variant={pendentes.length?"secondary":"primary"} onClick={()=>navigate("admin_central",{},{action:"open-approvals"})}>Abrir regras de aprovação</Button></span>}</div>
      {semFluxo.map(sol=><FormSection key={sol.id} title={sol.numero} description={(data.obras||[]).find(o=>o.id===sol.obraId)?.name||'Obra não disponível'}>
       <ResumoSolicitacao sol={sol} comTotal/>
       {navigate&&<Button variant="secondary" style={{marginTop:"var(--arcd-space-3)"}} aria-label={`Abrir solicitação · ${sol.numero}`} onClick={()=>abrirSolicitacao(sol)}>Abrir solicitação</Button>}

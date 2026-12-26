@@ -40,7 +40,7 @@ export default function BankImportPreview({data,prepared,onCancel,onConfirm,pend
     : 'Período não informado';
   return <FinancialPreview description={<>{arquivo} · Conta: {account?.nome||'Sem conta atribuída'} · {period}</>}
     columns={['Linha','Data','Descrição','Valor','Resultado']} rows={rows} error={error} pending={pending} disabled={!plan.imported&&!prepared.retryError}
-    onCancel={onCancel} onConfirm={onConfirm} confirmLabel={prepared.retryError?"Tentar novamente":`Importar ${contar(plan.imported,"novo movimento","novos movimentos")}`}>
+    onCancel={onCancel} onConfirm={onConfirm} confirmLabel={prepared.retryError?"Tentar de novo":`Importar ${contar(plan.imported,"novo movimento","novos movimentos")}`}>
     {prepared.retryError&&<Alert variant="warning"><AlertDescription>{prepared.retryError}</AlertDescription></Alert>}
     {!error&&<StatementTotals totals={statementTotals(prepared.transactions)} balance={balance} duplicates={plan.duplicates}/>}
     {!error&&balance?.matches===false&&<Alert variant="warning"><AlertDescription>Os valores não acompanham a coluna de saldo do arquivo na linha {balance.line}. Pode haver entrada e saída trocadas, valor faltando ou movimentos fora de ordem no arquivo.</AlertDescription></Alert>}

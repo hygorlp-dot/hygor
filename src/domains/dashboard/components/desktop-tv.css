@@ -40,18 +40,19 @@
   }
   .arcd-tv .arcd-tv-summary p:nth-child(2) { margin-top: var(--arcd-space-1); font-size: var(--arcd-type-distance-title); font-weight: var(--arcd-font-weight-semibold); line-height: 1; font-variant-numeric: tabular-nums; }
   .arcd-tv .arcd-tv-summary p:first-child,
-  .arcd-tv .arcd-tv-summary p:last-child { font-size: var(--arcd-type-caption); }
+  .arcd-tv .arcd-tv-summary p:last-child { font-size: var(--arcd-type-card-title); }
   .arcd-tv .arcd-tv-summary p:last-child { margin-top: var(--arcd-space-1); }
-  /* Uma obra ocupa a largura toda; várias se dividem em colunas de no mínimo 26rem. */
+  /* Colunas de no mínimo 26rem; a última obra de um número ímpar ocupa o resto da linha. */
   .arcd-tv .arcd-tv-grid {
     position: relative;
     z-index: 1;
-    display: grid;
+    display: flex;
+    flex-wrap: wrap;
     flex: 1;
     min-height: 0;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
   }
-  .arcd-tv .arcd-tv-empty { grid-column: 1 / -1; display: grid; place-items: center; border: var(--arcd-border-width) dashed var(--arcd-tv-border); }
+  .arcd-tv .arcd-tv-grid > * { flex: 1 1 min(100%, 26rem); }
+  .arcd-tv .arcd-tv-empty { display: grid; place-items: center; border: var(--arcd-border-width) dashed var(--arcd-tv-border); }
   .arcd-main .arcd-tv {
     background: var(--arcd-tv-canvas) !important;
     color: var(--arcd-tv-text) !important;

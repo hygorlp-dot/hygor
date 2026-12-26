@@ -36,8 +36,8 @@ export default function BudgetAuditPanel({issues,stages=[],onNavigate,onRemoveLi
     }catch(err){setError(err.message);}
     finally{savingRef.current=false;setSaving(false);}
   };
-  return <details className="memory-disclosure">
-    <summary>Conferência do orçamento inteiro · {contar(issues.length,"ocorrência","ocorrências")}</summary>
+  return <section>
+    <h3>Conferência do orçamento inteiro</h3>
     <div className="budget-workflow-bar">
       <StandardInput aria-label="Buscar ocorrência" placeholder="Item, pavimento ou problema" value={search} onChange={e=>{setSearch(e.target.value);setLimit(50);}}/>
       <SelectControl aria-label="Tipo de ocorrência" value={kind} onChange={e=>{setKind(e.target.value);setLimit(50);}}><option value="">Todas</option><option value="measure">A medir</option><option value="quote">A cotar</option><option value="excluded">Fora do escopo</option><option value="budget">Itens da planilha</option><option value="memory">Vínculos do memorial</option><option value="item-memory">Memorial item a item</option></SelectControl>
@@ -69,5 +69,5 @@ export default function BudgetAuditPanel({issues,stages=[],onNavigate,onRemoveLi
         </div>
       </form>}
     </Dialog>
-  </details>;
+  </section>;
 }

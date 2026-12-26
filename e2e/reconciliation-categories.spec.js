@@ -197,7 +197,7 @@ test("categoria de entrada preserva competência distinta e classificação apó
   const app=await enter(page);
   const row=page.locator(".reconciliation-row").filter({hasText:"Crédito por serviço novo"});
   await row.getByRole("button",{name:"Classificar entrada",exact:true}).click();
-  await page.getByRole("button",{name:"Classificar por categoria / ratear entrada"}).click();
+  await page.getByRole("button",{name:"Dividir ou criar lançamento"}).click();
   const dialog=page.getByRole("dialog");
   await dialog.getByRole("combobox",{name:"Vai para",exact:true}).selectOption("empresa");
   const category=dialog.getByRole("combobox",{name:/Categoria de entrada/});

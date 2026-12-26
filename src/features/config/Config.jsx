@@ -171,7 +171,7 @@ export function Config({ data, showToast, currentUser, dispatchAttendanceCommand
   const canOpenIntegration = podeAcessarAba(currentUser, "ia_config");
 
   const steps = [
-    { id: "preferencias", label: "Preferências pessoais", description: "Tema e espaçamento da tela." },
+    { id: "preferencias", label: "Preferências pessoais" },
     { id: "empresa", label: "Dados da empresa", description: "Nome, CNPJ e contatos usados em documentos, avisos e solicitações." },
     { id: "tributacao", label: "Tributação", description: "Alíquotas usadas no cálculo automático do DRE da empresa." },
     { id: "liberacoes", label: "Liberações do ponto", count: pending.length || null, description: "Pedidos para alterar um ponto já finalizado." },
@@ -246,7 +246,7 @@ export function Config({ data, showToast, currentUser, dispatchAttendanceCommand
         </FormSection>
       </>}
 
-      {secao === "feriados" && <FormSection title="Feriados considerados" description="Nacionais, de Pernambuco e de Caruaru, mais os incluídos pela empresa.">
+      {secao === "feriados" && <FormSection title="Feriados considerados" description="Nacionais, de Pernambuco e de Caruaru, mais os já registrados para a empresa. A lista é só para consulta: ainda não há tela para incluir outros.">
         <Sel label="Ano" value={String(holidayYear)} onChange={v => setHolidayYear(Number(v))} options={Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - 1 + i).map(y => ({ v: String(y), l: String(y) }))} />
         <ul aria-label={`Feriados de ${holidayYear}`} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(8rem, 1fr))", gap: "var(--arcd-space-1)", marginTop: "var(--arcd-space-3)", listStyle: "none", padding: 0 }}>
           {holidays.map(h => <li key={h}><Badge color={C.muted}>{fmtDateFull(h)} · {new Date(`${h}T12:00:00`).toLocaleDateString("pt-BR",{weekday:"short"}).replace(".","")}</Badge></li>)}

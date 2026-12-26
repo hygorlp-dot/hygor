@@ -91,6 +91,7 @@ it('Materiais A busca, ordena e filtra atrasados; a escolha volta ao reabrir a t
   const views=new Map(),tela=()=>act(async()=>root.render(<WorkflowContext.Provider value={{views}}><App role="admin"/></WorkflowContext.Provider>));
   const nomes=()=>[...host.querySelectorAll('tbody tr')].map(linha=>linha.querySelector('button').textContent);
   await tela();await clicar(botao('Materiais A'));
+  expect(host.querySelectorAll('thead th')).toHaveLength(6);
   expect(nomes()).toEqual(['Cimento','Brita','Aço']);
   await digitar(seletor('valor'),'valor');expect(nomes()).toEqual(['Brita','Cimento','Aço']);
   await clicar(host.querySelector('input[type=checkbox]'));expect(nomes()).toEqual(['Brita']);
@@ -110,4 +111,11 @@ it('limite inválido aparece no próprio campo e não grava',async()=>{
   await digitar(campo,'99');await clicar(botao('Salvar parâmetros'));
   expect(campo.getAttribute('aria-invalid')).toBe('true');expect(host.textContent).toContain('menor que o da classe B');expect(update).not.toHaveBeenCalled();
   await digitar(campo,'70');expect(campo.getAttribute('aria-invalid')).not.toBe('true');
+});
+
+it('o detalhe explica por que o material entrou na Curva A',async()=>{
+  latest={...inicial(),curvaAbcSnapshots:[{id:'s1',obraId:'o1',status:'aprovado',itens:[{materialId:'a',custoTotal:10,classeFinanceira:'C'}]}],
+    planosSuprimento:[{id:'a',obraId:'o1',snapshotId:'s1',materialId:'a',descricao:'Aço',dataInicioSugerido:'2099-01-01',dataCompromissada:'2099-02-03',etapas:[],risco:'baixo'}]};
+  await montar('admin');await clicar(botao('Materiais A'));await clicar(botao('Aço'));
+  expect(host.textContent).toContain('Classe C, incluído por ser estratégico');expect(host.textContent).toContain('03/02/2099');
 });

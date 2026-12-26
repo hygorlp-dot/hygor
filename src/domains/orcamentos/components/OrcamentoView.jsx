@@ -4,6 +4,7 @@ import {openReportPreview} from '../../../reports/report-preview.js';
 import {activeCompany} from '../../../lib/company-scope.js';
 import {contar} from '../../../design-system/copy.js';
 import {confirmar} from '../../../design-system/confirmacao.js';
+import {useEnvioUnico} from '../../../hooks/useEnvioUnico.js';
 import {EmptyState} from '../../../design-system/patterns/FeedbackState.jsx';
 import {FormSection} from '../../../design-system/patterns/FormSection.jsx';
 import {Alert,AlertDescription} from '../../../components/ui/alert.jsx';
@@ -37,6 +38,7 @@ import ApplyBudgetCompositionDialog from './ApplyBudgetCompositionDialog.jsx';
 import {componentSnapshot} from '../budget-own-composition-details.js';
 import {budgetRevisionFamily} from '../budget-revision-comparison.js';
 import {budgetCompletion,changeBudgetScopeExclusion,budgetScopeExclusion} from '../budget-pending.js';
+import {Termo} from '../../../design-system/patterns/Termo.jsx';
 import {ScopeNote} from '../../../design-system/patterns/ScopeNote.jsx';
 import { budgetChangeReceipt, undoBudgetChange, repositionBudgetItem, auditWholeBudget } from '../budget-workflow';
 import { mergeStructuralImportSources, extractStructuralSources, quantitativeSourcePages, trackManualStructuralChanges } from '../structural-provenance';
@@ -61,9 +63,6 @@ import { extrairProjetoEstrutural, aplicarQuantitativosEstruturais } from "../st
 // ===================================================================
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import {
-  Bar, CartesianGrid, Cell, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis,
-} from "../../../components/charts/LazyRecharts";
 import { useBreakpoint } from "../../../hooks/useBreakpoint";
 import { PageHeader, ConfirmDialog } from "../../../design-system/patterns";
 import { TaskDisclosure } from "../../../design-system/patterns/TaskDisclosure.jsx";
@@ -162,25 +161,25 @@ const DENSIDADE_TABELA_SAPATAS = {
 const COLUNAS_SAPATAS = [
   { chave:"tipo", rotulo:"Pilares", largura:180, grupo:null },
   { chave:"qtd", rotulo:"Peças", largura:80, grupo:null },
-  { chave:"largura", rotulo:"Largura (m)", largura:80, grupo:"DIMENSÕES" },
-  { chave:"comprimento", rotulo:"Compr. (m)", largura:80, grupo:"DIMENSÕES" },
-  { chave:"alturaBase", rotulo:"Base (m)", largura:80, grupo:"DIMENSÕES" },
-  { chave:"alturaTronco", rotulo:"Tronco (m)", largura:80, grupo:"DIMENSÕES" },
-  { chave:"folgaEscavacao", rotulo:"Folga (m)", largura:80, grupo:"ESCAVAÇÃO" },
-  { chave:"profundidadeEscavacao", rotulo:"Profund. (m)", largura:80, grupo:"ESCAVAÇÃO" },
-  { chave:"volEscavacao", rotulo:"Volume (m³)", largura:80, grupo:"ESCAVAÇÃO" },
-  { chave:"concMagro", rotulo:"Lastro (m²)", largura:80, grupo:"CONCRETO" },
-  { chave:"formas", rotulo:"Fôrma (m²)", largura:80, grupo:"CONCRETO" },
-  { chave:"concrBase", rotulo:"Base (m³)", largura:80, grupo:"CONCRETO" },
-  { chave:"concrTronco", rotulo:"Tronco (m³)", largura:80, grupo:"CONCRETO" },
-  { chave:"concrSapata", rotulo:"Sapata (m³)", largura:80, grupo:"CONCRETO" },
-  { chave:"reaterro", rotulo:"Reaterro (m³)", largura:80, grupo:"CONCRETO" },
-  { chave:"armXBitola", rotulo:"Ø (mm)", largura:80, grupo:"ARMADURA X" },
-  { chave:"armXQtd", rotulo:"Barras", largura:80, grupo:"ARMADURA X" },
-  { chave:"armXCompr", rotulo:"Compr. (m)", largura:80, grupo:"ARMADURA X" },
-  { chave:"armYBitola", rotulo:"Ø (mm)", largura:80, grupo:"ARMADURA Y" },
-  { chave:"armYQtd", rotulo:"Barras", largura:80, grupo:"ARMADURA Y" },
-  { chave:"armYCompr", rotulo:"Compr. (m)", largura:80, grupo:"ARMADURA Y" },
+  { chave:"largura", rotulo:"Largura (m)", largura:80, grupo:"Dimensões" },
+  { chave:"comprimento", rotulo:"Compr. (m)", largura:80, grupo:"Dimensões" },
+  { chave:"alturaBase", rotulo:"Base (m)", largura:80, grupo:"Dimensões" },
+  { chave:"alturaTronco", rotulo:"Tronco (m)", largura:80, grupo:"Dimensões" },
+  { chave:"folgaEscavacao", rotulo:"Folga (m)", largura:80, grupo:"Escavação" },
+  { chave:"profundidadeEscavacao", rotulo:"Profund. (m)", largura:80, grupo:"Escavação" },
+  { chave:"volEscavacao", rotulo:"Volume (m³)", largura:80, grupo:"Escavação" },
+  { chave:"concMagro", rotulo:"Lastro (m²)", largura:80, grupo:"Concreto" },
+  { chave:"formas", rotulo:"Fôrma (m²)", largura:80, grupo:"Concreto" },
+  { chave:"concrBase", rotulo:"Base (m³)", largura:80, grupo:"Concreto" },
+  { chave:"concrTronco", rotulo:"Tronco (m³)", largura:80, grupo:"Concreto" },
+  { chave:"concrSapata", rotulo:"Sapata (m³)", largura:80, grupo:"Concreto" },
+  { chave:"reaterro", rotulo:"Reaterro (m³)", largura:80, grupo:"Concreto" },
+  { chave:"armXBitola", rotulo:"Ø (mm)", largura:80, grupo:"Armadura X" },
+  { chave:"armXQtd", rotulo:"Barras", largura:80, grupo:"Armadura X" },
+  { chave:"armXCompr", rotulo:"Compr. (m)", largura:80, grupo:"Armadura X" },
+  { chave:"armYBitola", rotulo:"Ø (mm)", largura:80, grupo:"Armadura Y" },
+  { chave:"armYQtd", rotulo:"Barras", largura:80, grupo:"Armadura Y" },
+  { chave:"armYCompr", rotulo:"Compr. (m)", largura:80, grupo:"Armadura Y" },
   { chave:"pesoAco", rotulo:"Aço (kg)", largura:80, grupo:null },
   { chave:"acoes", rotulo:"Ações", largura:100, grupo:null },
 ];
@@ -216,7 +215,7 @@ const PAVIMENTOS_ESTRUTURA = [["terreo","TÉRREO"],["pavimento1","1º PAVIMENTO"
 // projeto real não quebra os quantitativos por pavimento (a folha "Tabelas
 // e Detalhes" já consolida a obra inteira), por isso não usa o mesmo
 // aninhamento por pavimento do Estrutural.
-const DISCIPLINAS_MEMORIA = [["itens","ITEM A ITEM"],["caixas","CAIXAS E RESERVATÓRIOS"],["estrutural","ESTRUTURAL"],["hidrossanitario","HIDROSSANITÁRIO"]];
+const DISCIPLINAS_MEMORIA = [["itens","Item a item"],["caixas","Caixas e reservatórios"],["estrutural","Estrutural"],["hidrossanitario","Hidrossanitário"]];
 
 // ===================================================================
 // Design system da Memória de Cálculo Navegável (28/08/2026, pedido
@@ -241,10 +240,12 @@ const Metric = ({ label, value, unit }) => (
   </div>
 );
 
-const FaixaDesfazer = ({ texto, onDesfazer }) => (
+const DICA_CONTROLE = "Planejamento, medições e comparativos da obra passam a usar esta versão.";
+const DICA_BASE = "SINAPI e ORSE são tabelas públicas de custo. O BDI soma despesas indiretas, impostos e lucro.";
+const FaixaDesfazer = ({ texto, onDesfazer, disabled=false }) => (
   <div className="arcd-tint" style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)"}}>
     <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)"}}>{texto}</p>
-    <Btn size="sm" v="ghost" onClick={onDesfazer}><Ic n="refresh" s={13}/> Desfazer</Btn>
+    <Btn size="sm" v="ghost" disabled={disabled} onClick={onDesfazer}><Ic n="refresh" s={13}/> Desfazer</Btn>
   </div>
 );
 
@@ -426,7 +427,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
   const [viewChoice, setView] = useSessionState("view", obraIdFixo ? null : "lista");
   const [buscaPlanilha, setBuscaPlanilha] = useState({ budgetId: null, texto: "" });
   const [exportandoComposicoes, setExportandoComposicoes] = useState(false);
-  const [orcAba,    setOrcAba]    = useSessionState("orcAba","orcamento"); // orçamento | insumos | próprias | memoria
+  const [orcAba,    setOrcAba]    = useSessionState("orcAba","orcamento"); // orçamento | insumos | próprias | memoria | ferramentas | custos | auditoria | bases | conferencia
   const [disciplinaMemoria,setDisciplinaMemoria]=useSessionState("disciplinaMemoria","estrutural"); // estrutural (única disciplina por enquanto)
   // Memória de Cálculo Navegável (28/08/2026, pedido detalhado do usuário):
   // índice lateral com destaque de leitura atual (scroll-spy) + accordion
@@ -496,7 +497,6 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
   const [buscaRemotaLoading, setBuscaRemotaLoading] = useState(false);
   const [buscaRemotaAviso, setBuscaRemotaAviso] = useState("");
   const [atualizandoPrecos, setAtualizandoPrecos] = useState(false);
-  const [basesPainelAberto,setBasesPainelAberto]=useState(false);
   const [codigoAtualizando, setCodigoAtualizando] = useState("");
   const [componentesDetalhados,setComponentesDetalhados]=useState([]);
   const [detalhesLoading,setDetalhesLoading]=useState(false);
@@ -553,16 +553,13 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
   // Desfazer exclusão - janela curta para reverter sem precisar reconstruir
   // etapas/itens na mão. Guarda o estado ANTES da exclusão, não um diff.
   const [undoOrc, setUndoOrc] = useState(null); // {orc}
-  const [undoEtapa, setUndoEtapa] = useState(null); // {etapasAntes, itensAntes, nome}
-  const undoOrcTimeoutRef = useRef(null);
-  const undoEtapaTimeoutRef = useRef(null);
+  const [removido, setRemovido] = useState(null); // {id do orçamento, texto} da última exclusão no editor
   // Copiar orçamento (e cronograma, se a obra de origem já tiver um) de
   // outra obra - pedido do usuário em 26/08/2026, em vez de montar tudo do
   // zero a cada obra parecida.
   const [copiarModal, setCopiarModal] = useState(null); // {obraOrigemId, orcOrigemId}
   const [editMetaModal, setEditMetaModal] = useState(false);
   // Conferencia dimensional (IA): painel aberto e resposta da IA.
-  const [confAberta, setConfAberta] = useState(false);
   const [confIA,      setConfIA]     = useState(null);   // resposta estruturada da IA
   const [confIALoad,  setConfIALoad] = useState(false);
   const [checkFiltro, setCheckFiltro]= useState("pendente");
@@ -579,14 +576,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
   const [etapaNome, setEtapaNome] = useState("");
   const [stageSaving,setStageSaving]=useState(false);
   const [etapasFechadas, setEtapasFechadas] = useState({});
-  // Curva ABC: painel aberto, agrupamento por codigo e classe filtrada.
-  const [abcAberta,  setAbcAberta]  = useState(false);
-  const [ferramentasOrcAberto,setFerramentasOrcAberto]=useState(false);
-  // Fechado por padrão: a crítica de design apontou 5 painéis empilhados
-  // antes da planilha aparecer - este era o mais pesado (tabela por etapa
-  // de 1º nível) e o único que abria sozinho.
-  const [controleCustosAberto,setControleCustosAberto]=useState(false);
-  const [abcAgrupar, setAbcAgrupar] = useState(true);
+  // Curva ABC: classe filtrada.
   const [abcFiltro,  setAbcFiltro]  = useState("todas");   // "todas" | "A" | "B" | "C"
   // Importacao do orcamento (codigo + qtd) cruzada com a base.
   const [impModal, setImpModal] = useState(null);   // {linhas, stats, substituir, incluirPend}
@@ -646,7 +636,9 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
   };
   const [form, setForm] = useState(emptyOrc);
   const [erroNome, setErroNome] = useState("");
-  const nomeRef = useRef(null);
+  const nomeRef = useRef(null), novoIdRef = useRef("");
+  const [enviandoOrc, enviarOrc] = useEnvioUnico();
+  const [compErro, setCompErro] = useState(false);
   const [buscaLista, setBuscaLista] = useSessionState("buscaLista","");
   const [ordemLista, setOrdemLista] = useSessionState("ordemLista","");
   const opcoesUf = [...new Set([form.uf||"",...SINAPI_UFS])].map(v=>({v,l:v||"- Selecione -"}));
@@ -719,8 +711,8 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
   // A curva so e recalculada quando o orcamento ou o agrupamento mudam -
   // ordenar milhares de itens a cada render travaria a tela.
   const abc = useMemo(
-    () => orc ? projectBudgetABC(orc, { group:abcAgrupar }) : null,
-    [orc, abcAgrupar]
+    () => orc ? projectBudgetABC(orc, { group:true }) : null,
+    [orc]
   );
 
   // Area de referencia para a conferencia dimensional: a do orcamento; se ela
@@ -994,9 +986,11 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
   },[compBuscaDebounced,compTipoBusca,orcAba,referenciaKey,selOrc,data.materiais,composicoesEmpresa]);
 
   //  CRUD orçamento
-  const criarOrc = () => {
+  const focarErro = () => requestAnimationFrame(()=>document.querySelector('[role="dialog"] [aria-invalid="true"]')?.focus());
+  const criarOrc = async () => {
     if (!form.nome.trim()) { setErroNome("Informe o nome do orçamento."); nomeRef.current?.focus(); return; }
-    const id=uid(), agora=new Date().toISOString();
+    // O id nasce ao abrir a janela: criar de novo depois de uma falha troca o mesmo orçamento, não soma outro.
+    const id=novoIdRef.current, agora=new Date().toISOString();
     const novo = {
       id, versionId:id, versionNumber:1, revisionOf:"", versionStatus:"rascunho",
       ...form,
@@ -1008,7 +1002,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
       etapas: ETAPAS_PADRAO.map(nome => ({ id:uid(), nome, parentId:"" })),
       itens: [],
     };
-    update({ ...data, orcamentos:[...todosOrcamentos, novo] });
+    if (!await gravar(atual => ({ ...atual, orcamentos:[...(atual.orcamentos||[]).filter(o=>o.id!==id), novo] }))) return;
     setNovoModal(false);
     setForm(emptyOrc);
     setSelOrc(novo.id);
@@ -1116,6 +1110,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
     if(patch.etapas||patch.itens){const error=budgetHierarchyError(next);if(error){showToast(error,'error');return Promise.resolve({ok:false,reason:error});}}
     const receipt=budgetChangeReceipt(before,next);
     if(receipt.keys.length)setBudgetReceipt(receipt);
+    setRemovido(null);
     const sequence = ++memorySaveSequence.current;
     setMemorySave({id:selOrc,state:'saving'});
     if(structural) {
@@ -1144,7 +1139,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
       const saved=await update(next);
       if(sequence===memorySaveSequence.current){
         setMemorySave({id:selOrc,state:saved?.ok?'saved':'error',message:saved?.reason});
-        if(saved?.ok){setBudgetReceipt(null);setMemoryReceipt(null);setUndoEtapa(null);}
+        if(saved?.ok){setBudgetReceipt(null);setMemoryReceipt(null);setRemovido(null);}
       }
     } catch(error){showToast(error.message,'warn');setMemorySave({id:selOrc,state:'error',message:error.message});}
   };
@@ -1311,8 +1306,8 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
       <div style={{display:"flex",flexDirection:"column",gap:0}}>
         {lista.length>0&&(
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 22px",gap:"var(--arcd-space-1)",padding:"var(--arcd-space-0) var(--arcd-space-half) var(--arcd-space-1)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)",marginBottom:"var(--arcd-space-1)"}}>
-            <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-muted)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)"}}>Bitola</span>
-            <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-muted)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",textAlign:"right"}}>Peso</span>
+            <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-muted)",letterSpacing:"var(--arcd-letter-spacing-body)"}}>Bitola</span>
+            <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-muted)",letterSpacing:"var(--arcd-letter-spacing-body)",textAlign:"right"}}>Peso</span>
             <span/>
           </div>
         )}
@@ -1342,9 +1337,9 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
   // colunas, bem menos cramped que as 23 das sapatas, não precisa disso.
   const renderCardAlvenaria = pav => {
     const key = `${pav}-alvenaria`;
-    return <StructuralElementSection id={key} sectionRef={registrarSecaoMemoria(key)} title="ALVENARIA"
+    return <StructuralElementSection id={key} sectionRef={registrarSecaoMemoria(key)} title="Alvenaria"
       open={elementoEstaAberto(key,false)} onToggle={()=>alternarElementoMemoria(key,false)}>
-      <EditableField label="ÁREA LÍQUIDA DE ALVENARIA (M²)" value={orc?.memoriaCalculo?.[pav]?.alvenaria?.areaM2 || 0}
+      <EditableField label="Área líquida de alvenaria (m²)" value={orc?.memoriaCalculo?.[pav]?.alvenaria?.areaM2 || 0}
         onChange={areaM2=>salvarOrc({memoriaCalculo:{...orc.memoriaCalculo,[pav]:{...orc.memoriaCalculo?.[pav],alvenaria:{areaM2}}}})}/>
       <p>Informe a área de paredes descontando os vãos. Vincule à composição correspondente do pavimento.</p>
       {renderDestinosMemoria(key)}
@@ -1368,8 +1363,8 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
         <div>
           <p style={LABEL_GRUPO}>Parâmetros</p>
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,190px))",gap:"var(--arcd-space-2)"}}>
-            <EditableField label="CONCRETO (M³)" ariaLabel="Concreto dos pilares" value={pilar.concretoM3} onChange={v=>salvarPilarDoPavimento(pav,{concretoM3:v})}/>
-            <EditableField label="FÔRMA (M²)" ariaLabel="Fôrma dos pilares" value={pilar.formaM2} onChange={v=>salvarPilarDoPavimento(pav,{formaM2:v})}/>
+            <EditableField label="Concreto (m³)" ariaLabel="Concreto dos pilares" value={pilar.concretoM3} onChange={v=>salvarPilarDoPavimento(pav,{concretoM3:v})}/>
+            <EditableField label="Fôrma (m²)" ariaLabel="Fôrma dos pilares" value={pilar.formaM2} onChange={v=>salvarPilarDoPavimento(pav,{formaM2:v})}/>
           </div>
         </div>
         <div>
@@ -1393,7 +1388,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
     const comprimento = viga.larguraVigaM>0 ? viga.areaPlantaVigasM2/viga.larguraVigaM : 0;
     return (
       <StructuralElementSection id={chave} sectionRef={registrarSecaoMemoria(chave)}
-        title="VIGAS" subtitle={viga.avisoConcretoIncorreto ? "⚠ Volume pendente de conferência" : undefined} open={aberto} onToggle={()=>alternarElementoMemoria(chave,false)}
+        title="Vigas" subtitle={viga.avisoConcretoIncorreto ? "⚠ Volume pendente de conferência" : undefined} open={aberto} onToggle={()=>alternarElementoMemoria(chave,false)}
         resumo={<>
           <Metric label="Concreto" value={fmtNum(viga.concretoM3)} unit="m³"/>
           <Metric label="Fôrma" value={fmtNum(viga.formaM2)} unit="m²"/>
@@ -1404,17 +1399,17 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
         <div>
           <p style={LABEL_GRUPO}>Parâmetros</p>
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,190px))",gap:"var(--arcd-space-2)"}}>
-            <EditableField label="CONCRETO (M³)" ariaLabel="Concreto das vigas" value={viga.concretoM3} onChange={v=>salvarVigaDoPavimento(pav,{concretoM3:v})}/>
-            <EditableField label="FÔRMA (M²)" ariaLabel="Fôrma das vigas" value={viga.formaM2} onChange={v=>salvarVigaDoPavimento(pav,{formaM2:v})}/>
+            <EditableField label="Concreto (m³)" ariaLabel="Concreto das vigas" value={viga.concretoM3} onChange={v=>salvarVigaDoPavimento(pav,{concretoM3:v})}/>
+            <EditableField label="Fôrma (m²)" ariaLabel="Fôrma das vigas" value={viga.formaM2} onChange={v=>salvarVigaDoPavimento(pav,{formaM2:v})}/>
           </div>
         </div>
         {(pav==="terreo" || floors.find(f=>f.id===pav)?.origem==="terreo")&&(
           <div>
             <p style={LABEL_GRUPO}>Concreto magro (lastro sob a viga baldrame)</p>
             <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,190px))",gap:"var(--arcd-space-2)"}}>
-              <EditableField label="LARGURA DA VIGA (M)" ariaLabel="Largura da viga" value={viga.larguraVigaM} onChange={v=>salvarVigaDoPavimento(pav,{larguraVigaM:v})}/>
-              <EditableField label="ACRÉSCIMO DE CADA LADO (M)" ariaLabel="Largura a acrescer no magro, de cada lado" value={viga.magroLarguraAcrescidaM} onChange={v=>salvarVigaDoPavimento(pav,{magroLarguraAcrescidaM:v})}/>
-              <EditableField label="ESPESSURA DO LASTRO" unit="cm" ariaLabel="Espessura do lastro de concreto magro em centímetros" value={viga.magroEspessuraCm} onChange={v=>salvarVigaDoPavimento(pav,{magroEspessuraCm:v})}/>
+              <EditableField label="Largura da viga (m)" ariaLabel="Largura da viga" value={viga.larguraVigaM} onChange={v=>salvarVigaDoPavimento(pav,{larguraVigaM:v})}/>
+              <EditableField label="Acréscimo de cada lado (m)" ariaLabel="Largura a acrescer no magro, de cada lado" value={viga.magroLarguraAcrescidaM} onChange={v=>salvarVigaDoPavimento(pav,{magroLarguraAcrescidaM:v})}/>
+              <EditableField label="Espessura do lastro" unit="cm" ariaLabel="Espessura do lastro de concreto magro em centímetros" value={viga.magroEspessuraCm} onChange={v=>salvarVigaDoPavimento(pav,{magroEspessuraCm:v})}/>
             </div>
             <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-2)"}}>Informe a espessura do lastro em centímetros. O volume vinculado ao orçamento é a área do lastro × espessura em metros (cm ÷ 100).</p>
             <div style={{marginTop:"var(--arcd-space-2)"}}><CalculatedValue label="Volume do magro" value={Number(viga.magroEspessuraCm)>0?fmtNum(magro,4):"Informe a espessura"} unit={Number(viga.magroEspessuraCm)>0?"m³":undefined}/><CalculatedValue label="Área do lastro" value={fmtNum(areaMagro)} unit="m²"/></div>
@@ -1442,7 +1437,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
     const semAreaImportada = !laje.areaMacicaM2 && !laje.areaVigotaM2 && laje.volumeM3>0;
     return (
       <StructuralElementSection id={chave} sectionRef={registrarSecaoMemoria(chave)}
-        title="LAJE" subtitle={laje.acoSemBitolas ? "⚠ Aço sem discriminação por bitola" : undefined} open={aberto} onToggle={()=>alternarElementoMemoria(chave,false)}
+        title="Laje" subtitle={laje.acoSemBitolas ? "⚠ Aço sem discriminação por bitola" : undefined} open={aberto} onToggle={()=>alternarElementoMemoria(chave,false)}
         resumo={<>
           <Metric label="Volume" value={fmtNum(laje.volumeM3)} unit="m³"/>
           <Metric label={laje.acoSemBitolas?"Aço do projeto (sem bitolas)":"Aço maciça"} value={fmtNum(laje.acoSemBitolas?laje.acoTotalProjetoKg:acoMacica,1)} unit="kg"/>
@@ -1455,17 +1450,17 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
         <div>
           <p style={LABEL_GRUPO}>Volumes</p>
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(120px,1fr))",gap:"var(--arcd-space-2)"}}>
-            <EditableField label="VOLUME TOTAL" unit="m³" ariaLabel="Volume total de laje" value={laje.volumeM3} onChange={v=>salvarLajeDoPavimento(pav,{volumeM3:v})}/>
-            <EditableField label="MACIÇA" unit="m³" ariaLabel="Volume de laje maciça" value={laje.volumeMacicasM3} onChange={v=>salvarLajeDoPavimento(pav,{volumeMacicasM3:v})}/>
-            <EditableField label="VIGOTA" unit="m³" ariaLabel="Volume de laje vigota" value={laje.volumeVigotasM3} onChange={v=>salvarLajeDoPavimento(pav,{volumeVigotasM3:v})}/>
+            <EditableField label="Volume total" unit="m³" ariaLabel="Volume total de laje" value={laje.volumeM3} onChange={v=>salvarLajeDoPavimento(pav,{volumeM3:v})}/>
+            <EditableField label="Maciça" unit="m³" ariaLabel="Volume de laje maciça" value={laje.volumeMacicasM3} onChange={v=>salvarLajeDoPavimento(pav,{volumeMacicasM3:v})}/>
+            <EditableField label="Vigota" unit="m³" ariaLabel="Volume de laje vigota" value={laje.volumeVigotasM3} onChange={v=>salvarLajeDoPavimento(pav,{volumeVigotasM3:v})}/>
           </div>
         </div>
 
         <div>
           <p style={LABEL_GRUPO}>Áreas</p>
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(120px,1fr))",gap:"var(--arcd-space-2)"}}>
-            <EditableField label="ÁREA MACIÇA" unit="m²" ariaLabel="Área de laje maciça" value={laje.areaMacicaM2} onChange={v=>salvarLajeDoPavimento(pav,{areaMacicaM2:v})}/>
-            <EditableField label="ÁREA VIGOTA" unit="m²" ariaLabel="Área de laje vigota" value={laje.areaVigotaM2} onChange={v=>salvarLajeDoPavimento(pav,{areaVigotaM2:v})}/>
+            <EditableField label="Área maciça" unit="m²" ariaLabel="Área de laje maciça" value={laje.areaMacicaM2} onChange={v=>salvarLajeDoPavimento(pav,{areaMacicaM2:v})}/>
+            <EditableField label="Área vigota" unit="m²" ariaLabel="Área de laje vigota" value={laje.areaVigotaM2} onChange={v=>salvarLajeDoPavimento(pav,{areaVigotaM2:v})}/>
           </div>
           {semAreaImportada&&<div style={{marginTop:"var(--arcd-space-1)"}}><Warning>Área ainda não importada (0 m²) - o volume deste pavimento veio de uma importação anterior ao PDF de Quantitativos trazer esse dado. Reimporte o PDF de Quantitativos (seção "Importar projeto" acima) para calcular o aço da vigota.</Warning></div>}
         </div>
@@ -1998,12 +1993,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
   // abrir. O operador ainda vê a composição/preço e confirma a quantidade
   // antes de qualquer gravação - nada é aplicado sozinho.
   const abrirAplicarMatchIA = (match, item) => {
-    // Achado do teste ao vivo de 30/08/2026: o modal de quantidade só é
-    // montado dentro do bloco `orcAba==="orcamento"` (aba Itens) - chamado
-    // daqui (aba Memória de Cálculo), setQtdModal ficava com o estado
-    // certo mas nada aparecia na tela, porque a árvore que contém o modal
-    // nem estava montada. Trocar de aba junto resolve e ainda faz sentido
-    // para o operador: ele é levado direto pra onde o item vai cair.
+    // Leva o operador para a planilha, onde o item vai cair.
     setOrcAba("orcamento");
     setEtapaAlvo(etapaSugeridaParaCategoria(item.categoria));
     setQtdModal({ fonte:match.fonte, codigo:match.codigo, descricao:match.descricao, unidade:match.unidade, precoUnit:match.precoUnit });
@@ -2043,7 +2033,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
       </span>
     </label>
   );
-  const tiposDaBusca = <div style={{display:"flex",gap:"var(--arcd-space-1)"}}>{[["TODOS","TODOS"],["INSUMO","INSUMOS"],["COMPOSICAO","COMPOSIÇÕES"]].map(([valor,label])=><StandardButton variant="secondary" aria-pressed={compTipoBusca===valor} key={valor} onClick={()=>setCompTipoBusca(valor)}>{label}</StandardButton>)}</div>;
+  const tiposDaBusca = <div style={{display:"flex",gap:"var(--arcd-space-1)"}}>{[["TODOS","Todos"],["INSUMO","Insumos"],["COMPOSICAO","Composições"]].map(([valor,label])=><StandardButton variant="secondary" aria-pressed={compTipoBusca===valor} key={valor} onClick={()=>setCompTipoBusca(valor)}>{label}</StandardButton>)}</div>;
   const dadosDoItem = item => <><span><b style={{display:"block",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-action-primary)"}}>{item.fonte} {item.codigo}</b><small style={{fontSize:"var(--arcd-type-caption)",color:item.tipoItem==="COMPOSICAO"?"var(--arcd-success-text)":"var(--arcd-warning-text)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{item.tipoItem==="COMPOSICAO"?"COMPOSIÇÃO":"INSUMO"}</small></span><span title={item.descricao} style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{item.descricao}</span><span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",textAlign:"right"}}>{fmt(precoDoItem(item,orc))}/{item.unidade}</span></>;
   const seletorPdf = disciplina => <><FilePicker buttonLabel="Selecionar PDF" accept=".pdf" disabled={pdfProcessando} onChange={e=>{const arquivo=e.target.files?.[0];e.target.value="";if(arquivo)processarPdfProjeto(arquivo,disciplina);}} onDragOver={e=>{e.preventDefault();setPdfArrastando(true);}} onDragLeave={()=>setPdfArrastando(false)}
               onDrop={e=>{e.preventDefault();setPdfArrastando(false);const arquivo=e.dataTransfer.files?.[0];if(arquivo)processarPdfProjeto(arquivo,disciplina);}}
@@ -2317,8 +2307,10 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
   // Codigo automatico: toda composicao nova ja nasce numerada. So no momento em
   // que o formulario e zerado - nunca durante a digitacao, senao apagar o campo
   // para escrever um codigo proprio viraria uma briga com o preenchimento.
-  const novaComposicao = useCallback((extra={}) =>
-    setCompForm(compFormVazio({codigo:proximoCodigoProprio(), ...extra})), [proximoCodigoProprio]);
+  const novaComposicao = useCallback((extra={}) => {
+    setCompErro(false);
+    setCompForm(compFormVazio({codigo:proximoCodigoProprio(), ...extra}));
+  }, [proximoCodigoProprio]);
 
   useEffect(()=>{
     if(orcAba!=="proprias")return;
@@ -2487,7 +2479,8 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
 
   const salvarComposicaoPropria = async () => {
     const codigo=normalizarCodigoRef(compForm.codigo);const descricao=String(compForm.descricao||"").trim();
-    if(!codigo||!descricao||!String(compForm.unidade||"").trim()){showToast("Informe código, descrição e unidade.","error");return;}
+    if(!codigo){showToast("Informe o código da composição.","error");return;}
+    if(!descricao||!String(compForm.unidade||"").trim()){setCompErro(true);return;}
     if(!(compForm.itens||[]).length||compForm.itens.some(item=>!(Number(item.coeficiente)>0))){showToast("Adicione insumos com coeficientes válidos.","error");return;}
     const antiga=composicoesEmpresa.find(item=>item.id===compForm.id);
     const comp={...compForm,id:compForm.id||uid(),codigo,descricao,unidade:compForm.unidade,itens:compForm.itens};
@@ -2525,18 +2518,21 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
       ...emptyOrc, ...orc,
       areaM2:String(orc.areaM2||""), bdi:String(orc.bdi??""),
     });
-    setEditMetaModal(true);
+    setErroNome("");setEditMetaModal(true);
   };
 
-  const salvarDadosOrc = () => {
-    if (!String(form.nome||"").trim()) { showToast("Informe o nome do orçamento.","error"); return; }
-    salvarOrc({
+  const salvarDadosOrc = async () => {
+    if (!String(form.nome||"").trim()) { setErroNome("Informe o nome do orçamento."); nomeRef.current?.focus(); return; }
+    let salvo;
+    try { salvo = await salvarOrc({
       nome:String(form.nome).trim(), descricao:String(form.descricao||"").trim(),
       obraId:form.obraId||"", cliente:String(form.cliente||"").trim(), local:String(form.local||"").trim(),
       areaM2:parseBR(form.areaM2)||0, fonte:form.fonte||"SINAPI", uf:String(form.uf||"PE").trim().toUpperCase(),
       dataBase:String(form.dataBase||"").trim(), desonerado:form.desonerado!==false,
       bdi:parseBR(form.bdi)||0, status:form.status||orc.status||"rascunho",
-    });
+    }); } catch (error) { salvo = {reason:error?.message}; }
+    if (!salvo) return;   // versão bloqueada: salvarOrc já explicou
+    if (!salvo.ok) { showToast(salvo.reason||"Ainda sem confirmação do servidor. O que você digitou continua aqui.","error"); return; }
     setEditMetaModal(false);
     showToast("Dados do orçamento atualizados.");
   };
@@ -2551,13 +2547,9 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
     if (!await gravar(atual => ({ ...atual, orcamentos: (atual.orcamentos||[]).filter(o=>o.id!==id) }))) return;
     if (selOrc===id) { setSelOrc(null); setView("lista"); }
     setUndoOrc({ orc: alvo });
-    window.clearTimeout(undoOrcTimeoutRef.current);
-    undoOrcTimeoutRef.current = window.setTimeout(()=>setUndoOrc(null), 8000);
-    showToast("Orçamento excluído.");
   };
   const desfazerDelOrc = async () => {
     if (!undoOrc) return;
-    window.clearTimeout(undoOrcTimeoutRef.current);
     const {orc:removido} = undoOrc;
     if (!await gravar(atual => (atual.orcamentos||[]).some(o=>o.id===removido.id) ? atual : ({ ...atual, orcamentos: [...(atual.orcamentos||[]), removido] }))) return;
     setUndoOrc(null);
@@ -2573,11 +2565,11 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
     setEtapaAlvo((orc?.etapas||[]).some(e=>e.id===destino) ? destino : "");
     setBusca(""); setBuscaModal(true);
   };
-  const addItem = () => {
+  const addItem = async () => {
     if (!qtdModal || !orc) return;
     if (!(orc.etapas||[]).some(e=>e.id===etapaAlvo)) { showToast("Escolha a etapa que vai receber o item.","error"); return; }
     const q = Number(qtd);
-    if (!q || q <= 0) { showToast("Informe uma quantidade válida.","error"); return; }
+    if (!q || q <= 0) { setQtdModal(m=>({...m,tentou:true})); focarErro(); return; }
 
     const preco = precoDoItem(qtdModal, orc);
     if (!preco || preco <= 0) { showToast("Esta composição não tem preço na base.","error"); return; }
@@ -2616,7 +2608,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
       detailUrl:qtdModal.detailUrl || "",
     }];
 
-    update({
+    const gravado = gravar({
       ...data,
       baseFavoritos: novosFavs,
       orcamentos: todosOrcamentos.map(o => {
@@ -2628,7 +2620,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
       }),
     });
     setQtdModal(null); setQtd(""); setBusca("");
-    showToast("Item adicionado ao orçamento.");
+    if (await gravado) showToast("Item adicionado ao orçamento.");
   };
 
   const abrirExterno = (etapaId) => {
@@ -2637,14 +2629,12 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
     setExternoModal(true);
   };
 
-  const salvarExterno = () => {
+  const salvarExterno = async () => {
     if (!orc) return;
     const descricao = String(externoForm.descricao||"").trim();
     const quantidade = parseBR(externoForm.quantidade)||0;
     const precoUnit = parseBR(externoForm.precoUnit)||0;
-    if (!descricao) { showToast("Informe a descrição.","error"); return; }
-    if (!(quantidade > 0)) { showToast("Informe uma quantidade válida.","error"); return; }
-    if (!(precoUnit > 0)) { showToast("Informe o custo unitário da cotação/composição.","error"); return; }
+    if (!descricao || !(quantidade > 0) || !(precoUnit > 0)) { setExternoForm(f=>({...f,tentou:true})); focarErro(); return; }
     const codigo = String(externoForm.codigo||"").trim().toUpperCase();
     const item = {
       id:uid(), etapaId:etapaAlvo, tipo:"item", codigo,
@@ -2660,10 +2650,10 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
       codigo, fonte:item.fonte, descricao, unidade:item.unidade, precoUnit,
       composicao:item.composicao, externa:true,
     }] : favoritos;
-    update({...data, baseFavoritos:novosFavoritos,
+    const gravado = gravar({...data, baseFavoritos:novosFavoritos,
       orcamentos:todosOrcamentos.map(o=>o.id===selOrc?{...o,itens:[...o.itens,item]}:o)});
     setExternoModal(false);
-    showToast("Composição externa/cotação adicionada.");
+    if (await gravado) showToast("Composição externa/cotação adicionada.");
   };
 
   const updItemQtd = (itemId, novaQtd) => {
@@ -2741,9 +2731,17 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
     showToast("Item atualizado.");
   };
 
+  // A faixa fica até a próxima alteração; desfazer usa o recibo de salvarOrc,
+  // que recusa a volta se outra pessoa mudou os mesmos dados.
+  const remover = (patch, texto) => {
+    const antes = memorySaveSequence.current;
+    salvarOrc(patch);
+    if (memorySaveSequence.current !== antes) setRemovido({ id: selOrc, texto });
+  };
   const delItem = (itemId) => {
-    salvarOrc({ itens: orc.itens.filter(it => it.id!==itemId) });
-    showToast("Linha removida.");
+    const item = orc.itens.find(it => it.id===itemId);
+    remover({ itens: orc.itens.filter(it => it.id!==itemId) },
+      `${item?.tipo==="titulo"?"Título":"Item"} "${item?.descricao||"sem descrição"}" removido.`);
   };
 
   //  BDI (Acórdão 2622/2013)
@@ -2846,7 +2844,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
     if (!it || !(Number(it.precoRef) > 0)) return;
     salvarOrc({ itens: orc.itens.map(x =>
       x.id === itemId ? { ...x, precoUnit: Number(it.precoRef) } : x) });
-    showToast("Preco restaurado para o valor da base.");
+    showToast("Preço restaurado para o valor da base.");
   };
 
   // True quando o usuario editou o custo unitario e ele diverge da base.
@@ -2900,28 +2898,15 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
       if (nItens) aviso += `${nSub?" e":""} ${contar(nItens,"item","itens")} do orçamento`;
       aviso += ".";
     }
-    aviso += " Dá para desfazer logo em seguida.";
+    aviso += " Dá para desfazer até a próxima alteração.";
     setConfirmDelEtapa({ ids, aviso });
   };
   const executarDelEtapa = () => {
     const { ids } = confirmDelEtapa;
-    const etapasAntes = orc.etapas;
-    const itensAntes = orc.itens || [];
-    salvarOrc({
-      etapas: etapasAntes.filter(e => !ids.includes(e.id)),
-      itens:  itensAntes.filter(it => !ids.includes(it.etapaId)),
-    });
-    setUndoEtapa({ etapasAntes, itensAntes });
-    window.clearTimeout(undoEtapaTimeoutRef.current);
-    undoEtapaTimeoutRef.current = window.setTimeout(()=>setUndoEtapa(null), 8000);
-    showToast("Etapa removida.");
-  };
-  const desfazerDelEtapa = () => {
-    if (!undoEtapa) return;
-    window.clearTimeout(undoEtapaTimeoutRef.current);
-    salvarOrc({ etapas: undoEtapa.etapasAntes, itens: undoEtapa.itensAntes });
-    setUndoEtapa(null);
-    showToast("Etapa restaurada.");
+    remover({
+      etapas: orc.etapas.filter(e => !ids.includes(e.id)),
+      itens:  (orc.itens||[]).filter(it => !ids.includes(it.etapaId)),
+    }, "Etapa removida.");
   };
 
   // Na base ORSE alguns identificadores chegam como "codigo/ORSE". A fonte ja
@@ -3253,7 +3238,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
       const {etapas,itens,skipped}=applyBudgetImport(current,linhas,{replace:substituir,includePending:incluirPend,createId:uid});
       const saved=await salvarOrc({etapas,itens});
       if(!saved?.ok)throw Error(saved?.reason||'Não foi possível salvar. Confira a prévia e tente novamente.');
-      setImpModal(null);
+      setImpModal(null);setOrcAba('orcamento');
       showToast(`Importado: ${contar(itens.length,'linha','linhas')} no orçamento${skipped?` · ${contar(skipped,'pendência ignorada','pendências ignoradas')}`:''}.`);
     }catch(error){setImpModal(current=>current?{...current,error:error.message}:current);}finally{setImpSaving(false);}
   };
@@ -3314,7 +3299,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
     if (!abc) return;
     const aoa = [
       [`Curva ABC - ${orc.nome}`],
-      [`${orc.fonte} ${orc.uf} · ${orc.dataBase||"sem data-base"} · BDI ${formatBdiRate(orc.bdi)} · ${abcAgrupar?"itens agrupados por código":"itens sem agrupamento"}`],
+      [`${orc.fonte} ${orc.uf} · ${orc.dataBase||"sem data-base"} · BDI ${formatBdiRate(orc.bdi)} · itens agrupados por código`],
       [],
       ["CLASSE","QTD. ITENS","% DOS ITENS","CUSTO DIRETO","% DO VALOR"],
       ...abc.resumo.map(r => [r.classe, r.qtd, r.pctItens/100, r.custoDireto, r.pctValor/100]),
@@ -3672,7 +3657,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
 
   //  VIEW: LISTA
   if (view === "lista" || !orc || !calc) {
-    const novoOrcamento=<Btn onClick={()=>{setForm(budgetWorkDefaults({...emptyOrc,obraId:""},obraIdFixo,data.obras||[]));setErroNome("");setNovoModal(true);}}><Ic n="plus"/> Novo orçamento</Btn>;
+    const novoOrcamento=<Btn onClick={()=>{setForm(budgetWorkDefaults({...emptyOrc,obraId:""},obraIdFixo,data.obras||[]));setErroNome("");novoIdRef.current=uid();setNovoModal(true);}}><Ic n="plus"/> Novo orçamento</Btn>;
     const copiarDeObra=obrasParaCopia.some(o=>o.id!==obraIdFixo)&&<Btn v="ghost" onClick={()=>{setForm({...emptyOrc,obraId:obraIdFixo});setCopiarModal({obraOrigemId:"",orcOrigemId:"",repetirQuantidades:true});}}><Ic n="copy"/> Copiar de outra obra</Btn>;
     const vazio=orcamentos.length===0;
     return (
@@ -3697,8 +3682,8 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
         {vazio && <EmptyState title="Nenhum orçamento criado" description="Comece um orçamento com as bases SINAPI ou ORSE, ou aproveite a planilha de outra obra."
           action={<div style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:"var(--arcd-space-2)"}}>{novoOrcamento}{copiarDeObra}</div>}/>}
 
-        {orcamentos.length>1&&<div className="mrc-dialog-fields__row">
-          {orcamentos.length>8&&<Inp label="Buscar orçamento" value={buscaLista} onChange={setBuscaLista} placeholder="Nome, obra ou cliente"/>}
+        {orcamentos.length>8&&<div className="mrc-dialog-fields__row">
+          <Inp label="Buscar orçamento" value={buscaLista} onChange={setBuscaLista} placeholder="Nome, obra ou cliente"/>
           <Sel label="Ordenar por" value={ordemLista} onChange={setOrdemLista} options={[{v:"",l:"Ordem de cadastro"},{v:"data",l:"Alterados há menos tempo"},{v:"valor",l:"Maior valor"},{v:"nome",l:"Nome"}]}/>
         </div>}
         {gruposOrcamento.map(grupo => {
@@ -3718,32 +3703,32 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
           const abrir=()=>{setSelOrc(o.id);setView("editor");};
           return (
             <div key={o.id} style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3)"}}>
-              <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)"}}>
-                <div style={{flex:1,minWidth:0}}>
+              <div style={{display:"flex",flexWrap:"wrap",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)"}}>
+                <div style={{flex:"1 1 16rem",minWidth:0}}>
                   <RecordAction onClick={abrir}><span style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{o.nome||"Orçamento sem nome"}</span></RecordAction>
                   {o.descricao && <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-muted)",marginTop:"var(--arcd-space-half)",lineHeight:"var(--arcd-line-height-normal)"}}>{o.descricao}</p>}
                   <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
                     {[o.cliente,obraNome].filter(Boolean).join(" · ")}
                   </p>
                   <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
-                    {[`${o.fonte} ${o.uf}`,/^\d{4}-\d{2}/.test(o.dataBase||"")?fmtMesAno(`${o.dataBase.slice(0,7)}-01`):o.dataBase,`BDI ${formatBdiRate(o.bdi)}`].filter(Boolean).join(" · ")}
+                    <Termo dica={DICA_BASE}>{[`${o.fonte} ${o.uf}`,/^\d{4}-\d{2}/.test(o.dataBase||"")?fmtMesAno(`${o.dataBase.slice(0,7)}-01`):o.dataBase,`BDI ${formatBdiRate(o.bdi)}`].filter(Boolean).join(" · ")}</Termo>
                   </p>
-                  <div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap",marginTop:"var(--arcd-space-1)"}}>{ehBaseline&&<Badge>Orçamento de controle</Badge>}<Badge>V{o.versionNumber||1} · {bloqueado?"Aprovada":"Rascunho"}</Badge></div>
+                  <div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap",marginTop:"var(--arcd-space-1)"}}>{ehBaseline&&<Badge>Orçamento de controle</Badge>}<Badge>Versão {o.versionNumber||1} · {bloqueado?"Aprovada":"Rascunho"}</Badge></div>
                   <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
-                    {contar(c.qtdItens,"item","itens")}{o.areaM2>0 && ` · ${fmtNum(o.areaM2)} m² · ${fmt(c.porM2)}/m²`}{bloqueado && " · Valores bloqueados: use Criar revisão."}
+                    {contar(c.qtdItens,"item","itens")}{o.areaM2>0 && ` · ${fmtNum(o.areaM2)} m² · ${fmt(c.porM2)}/m²`}{bloqueado && " · Valores bloqueados. Para mudar, crie uma revisão."}
                   </p>
                 </div>
-                <div style={{textAlign:"right",flexShrink:0}}>
+                <div style={{textAlign:"right",marginLeft:"auto"}}>
                   <p style={{fontFamily:"var(--arcd-font-sans)",fontVariantNumeric:"tabular-nums",fontSize:"var(--arcd-type-section-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{fmt(c.total)}</p>
                   <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>com BDI</p>
                   {/* Aprovar (fica imutável) e excluir moram no menu "⋯": decisões raras e de risco, longe de Abrir. */}
                   <div style={{display:"flex",justifyContent:"flex-end",alignItems:"center",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-2)"}}>
+                    {bloqueado&&<Btn size="sm" v="ghost" onClick={()=>criarRevisaoOrc(o.id)}>Criar revisão</Btn>}
                     <Btn size="sm" v="secondary" onClick={abrir}>Abrir</Btn>
-                    <RecordMore label="Mais ações do orçamento">
-                      {bloqueado&&<Btn size="sm" v="secondary" onClick={()=>criarRevisaoOrc(o.id)}><Ic n="copy"/> Criar revisão</Btn>}
-                      {ehAdmin && o.obraId && !ehBaseline && <Btn size="sm" v="secondary" onClick={()=>aprovarEAdotarBaseline(o.id)}><Ic n="lock"/> {bloqueado ? "Adotar para controle…" : "Aprovar para controle…"}</Btn>}
+                    {(!bloqueado||(ehAdmin&&o.obraId&&!ehBaseline))&&<RecordMore label="Mais ações do orçamento">
+                      {ehAdmin && o.obraId && !ehBaseline && <Btn size="sm" v="secondary" title={DICA_CONTROLE} onClick={()=>aprovarEAdotarBaseline(o.id)}><Ic n="lock"/> {bloqueado ? "Adotar para controle…" : "Aprovar para controle…"}</Btn>}
                       {!bloqueado&&<Btn size="sm" v="danger" onClick={()=>delOrc(o.id)}><Ic n="trash"/> Excluir orçamento</Btn>}
-                    </RecordMore>
+                    </RecordMore>}
                   </div>
                 </div>
               </div>
@@ -3754,9 +3739,9 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
 
         {/* Modal novo orçamento */}
         {novoModal && (
-          <Modal title="Novo orçamento" onClose={()=>setNovoModal(false)} footer={<>
-            <Btn v="ghost" onClick={()=>setNovoModal(false)}>Cancelar</Btn>
-            <Btn onClick={criarOrc}><Ic n="check"/> Criar</Btn>
+          <Modal title="Novo orçamento" onClose={()=>enviandoOrc||setNovoModal(false)} footer={<>
+            <Btn v="ghost" disabled={!!enviandoOrc} onClick={()=>setNovoModal(false)}>Cancelar</Btn>
+            <Btn loading={enviandoOrc?"Criando…":false} onClick={()=>enviarOrc("criar",criarOrc)}><Ic n="check"/> Criar</Btn>
           </>}>
             <div className="mrc-dialog-fields">
               <Inp label="Nome do orçamento *" value={form.nome} inputRef={nomeRef} error={erroNome} onChange={v=>{setErroNome("");F("nome")(v);}} placeholder="Ex.: Residência Terras Alpha - CA1-13"/>
@@ -3772,8 +3757,8 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
               </div>
               <Inp label="Local / Endereço" value={form.local} onChange={F("local")} placeholder="Ex.: Caruaru/PE"/>
               <div style={{height:1,background:"var(--arcd-border-default)",margin:"var(--arcd-space-half) var(--arcd-space-0)"}}/>
-              <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)"}}>Base de preços</p>
-              <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>SINAPI e ORSE são tabelas públicas de custo. O BDI soma despesas indiretas, impostos e lucro.</p>
+              <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",letterSpacing:"var(--arcd-letter-spacing-body)"}}>Base de preços</p>
+              <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{DICA_BASE}</p>
               <div className="mrc-dialog-fields__row">
                 <Sel label="Fonte" value={form.fonte} onChange={F("fonte")} options={[
                   {v:"SINAPI",l:"SINAPI"},{v:"ORSE",l:"ORSE"},{v:"MISTO",l:"Misto (SINAPI + ORSE)"},
@@ -3845,7 +3830,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
 
         <ConfirmDialog open={!!confirmDelOrc} onOpenChange={aberto=>!aberto&&setConfirmDelOrc(null)}
           title="Excluir orçamento" tone="danger" confirmLabel="Excluir"
-          description={`Excluir "${confirmDelOrc?.nome}"? Você pode desfazer logo em seguida, mas a opção some depois de alguns segundos.`}
+          description={`Excluir "${confirmDelOrc?.nome}"? Você pode desfazer enquanto estiver nesta tela.`}
           onConfirm={()=>executarDelOrc(confirmDelOrc.id)}/>
       </div>
     );
@@ -4186,7 +4171,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                 <div style={{position:"absolute",top:"100%",right:0,marginTop:"var(--arcd-space-1)",zIndex:41,
                              background:"var(--arcd-surface-page)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",
                              boxShadow:`0 4px 12px ${C.shadow}`,padding:"var(--arcd-space-2) var(--arcd-space-3)",minWidth:190}}>
-                  <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",marginBottom:"var(--arcd-space-2)"}}>Colunas visíveis</p>
+                  <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",letterSpacing:"var(--arcd-letter-spacing-body)",marginBottom:"var(--arcd-space-2)"}}>Colunas visíveis</p>
                   {[["codigo","Código"],["unidade","Unidade"],["custoUnit","Unitário sem BDI"],["bdi","BDI por item"],["unitBdi","Unitário com BDI"],["total","Total com BDI"]].map(([k,l])=>(
                     <label key={k} style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-1) var(--arcd-space-0)",cursor:"pointer",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>
                       <ChoiceControl type="checkbox" checked={k==="unitBdi"?(colsOrc.unitBdi ?? true):!!colsOrc[k]}
@@ -4244,6 +4229,9 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
   };
 
   const budgetMetadata = <span className="budget-bar__meta">{orc.fonte} {orc.uf} · {orc.dataBase||<span className="budget-bar__warn">Data-base não informada</span>} · {orc.desonerado?"Desonerado":"Não desonerado"} · BDI {formatBdiRate(orc.bdi)}</span>;
+  const podeDesfazer = budgetReceipt?.budgetId===selOrc && memorySave?.state==='saved' && !budgetIsImmutable(orc);
+  const areaPrincipal = ["orcamento","insumos","proprias","memoria"].includes(orcAba);
+  const auditoriaPendente = checklistAuditoria.filter(item=>item.status==="pendente").length;
   const compactWorkSheet = Boolean(obraIdFixo&&isMobile&&orcAba==='orcamento');
   return (
     <div className="anim budget-workspace" data-work-budget={obraIdFixo ? "" : undefined} style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
@@ -4261,13 +4249,6 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
         <Inp label="Posição na etapa" type="number" value={itemPosition.position} onChange={position=>setItemPosition({...itemPosition,position})}/>
         <Btn onClick={()=>{try{const stageId=itemPosition.stageId ?? orc.itens.find(i=>i.id===itemPosition.id)?.etapaId;if(!orc.etapas.some(s=>s.id===stageId))throw new Error('Selecione uma etapa.');salvarOrc({itens:repositionBudgetItem(orc.itens,itemPosition.id,itemPosition.position,stageId)});setItemPosition(null);}catch(error){showToast(error.message,'warn');}}}>Mover</Btn>
       </Modal>}
-      {undoEtapa && (
-        <div style={{background:"color-mix(in srgb, var(--arcd-action-primary) 5%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 33%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-1) var(--arcd-space-2)",display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)"}}>
-          <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-primary)"}}>Etapa removida.</p>
-          <StandardButton variant="secondary" type="button" className="budget-tool" onClick={desfazerDelEtapa}>Desfazer</StandardButton>
-        </div>
-      )}
-
       {/* Barra única: identidade, estado e ações do orçamento. A descrição
           fica numa linha só; o resto que era card vira a faixa de totais. */}
       <div style={{display:"flex",flexDirection:"column"}}>
@@ -4276,20 +4257,20 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
           {obraIdFixo?<h2 className="budget-bar__name" title={orc.nome}>{orc.nome}</h2>:<h1 className="budget-bar__name" title={orc.nome}>{orc.nome}</h1>}
           {!compactWorkSheet&&budgetMetadata}
           {baselineAtiva.budget?.id===orc.id&&<span className="budget-badge" style={{background:"var(--arcd-surface-muted)",color:"var(--arcd-text-primary)"}}>Controle ativo</span>}
-          <span className="budget-badge" title={budgetIsImmutable(orc)?"Versão aprovada e bloqueada para edição":"Rascunho editável"} style={{background:budgetIsImmutable(orc)?"color-mix(in srgb, var(--arcd-success-text) 12%, transparent)":"var(--arcd-surface-muted)",color:budgetIsImmutable(orc)?"var(--arcd-success-text)":"var(--arcd-text-secondary)"}}>V{orc.versionNumber||1} · {budgetIsImmutable(orc)?"Aprovada":"Rascunho"}</span>
-          {baselineAtiva.budget&&baselineAtiva.budget.id!==orc.id&&<span className="budget-bar__status">Controle ativo: V{baselineAtiva.budget.versionNumber||1} · {baselineAtiva.budget.nome||baselineAtiva.budget.codigo||"Orçamento sem nome"}</span>}
+          <span className="budget-badge" title={budgetIsImmutable(orc)?"Versão aprovada e bloqueada para edição":"Rascunho editável"} style={{background:budgetIsImmutable(orc)?"color-mix(in srgb, var(--arcd-success-text) 12%, transparent)":"var(--arcd-surface-muted)",color:budgetIsImmutable(orc)?"var(--arcd-success-text)":"var(--arcd-text-secondary)"}}>Versão {orc.versionNumber||1} · {budgetIsImmutable(orc)?"Aprovada":"Rascunho"}</span>
+          {baselineAtiva.budget&&baselineAtiva.budget.id!==orc.id&&<span className="budget-bar__status">Controle ativo: versão {baselineAtiva.budget.versionNumber||1} · {baselineAtiva.budget.nome||baselineAtiva.budget.codigo||"Orçamento sem nome"}</span>}
           {obraIdFixo && !baselineAtiva.budget && <span className="budget-bar__warn">Sem orçamento de controle aprovado</span>}
           <span className="budget-bar__spacer"/>
           {memorySave?.id===selOrc && <span className="budget-bar__status" role="status">{memorySave.state==='saving'?'Salvando…':memorySave.state==='saved'?'Salvo':'Falha ao salvar'}</span>}
           {memorySave?.id===selOrc && memorySave.message && <span className="budget-bar__status">{memorySave.message}</span>}
+          {!budgetIsImmutable(orc) && <StandardButton variant="secondary" type="button" className="budget-tool" disabled={!podeDesfazer} disabledReason={memorySave?.state==='saving'?'Aguarde o salvamento terminar.':'Nenhuma alteração salva para desfazer desde que você abriu o orçamento.'} onClick={desfazerAlteracaoOrcamento}>Desfazer última alteração</StandardButton>}
           <details className="budget-management"><summary>Dados e versões</summary><div className="budget-management__actions">
           {compactWorkSheet&&budgetMetadata}
-          <StandardButton variant="secondary" type="button" className="budget-tool" disabled={!budgetReceipt || budgetReceipt.budgetId!==selOrc || memorySave?.state!=='saved' || budgetIsImmutable(orc)} onClick={desfazerAlteracaoOrcamento}>Desfazer última alteração</StandardButton>
           <StandardButton variant="secondary" type="button" className="budget-tool" disabled={budgetIsImmutable(orc)} onClick={()=>setFloorEditorOpen(true)}>Gerenciar pavimentos</StandardButton>
           {!budgetIsImmutable(orc)&&<StandardButton variant="secondary" type="button" className="budget-tool" onClick={abrirEdicaoOrc}>Dados</StandardButton>}
           {budgetIsImmutable(orc)&&<StandardButton variant="secondary" type="button" className="budget-tool" onClick={criarRevisaoOrc}>Criar revisão</StandardButton>}
           <StandardButton variant="secondary" type="button" className="budget-tool" onClick={()=>setComparisonBudgetId(orc.id)}>Comparar revisões</StandardButton>
-          {ehAdmin&&orc.obraId&&baselineAtiva.budget?.id!==orc.id&&<StandardButton variant="primary" type="button" className="budget-tool budget-tool--primary" onClick={()=>aprovarEAdotarBaseline(orc.id)}>{budgetIsImmutable(orc)?"Adotar para controle":"Aprovar para controle"}</StandardButton>}
+          {ehAdmin&&orc.obraId&&baselineAtiva.budget?.id!==orc.id&&<StandardButton variant="primary" type="button" className="budget-tool budget-tool--primary" title={DICA_CONTROLE} onClick={()=>aprovarEAdotarBaseline(orc.id)}>{budgetIsImmutable(orc)?"Adotar para controle":"Aprovar para controle"}</StandardButton>}
           </div></details>
           {orc.descricao && <span className="budget-bar__meta" title={orc.descricao} style={{flexBasis:"100%",minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{orc.descricao}</span>}
         </div>
@@ -4325,37 +4306,31 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
           {id:"insumos",label:"Insumos e Curva ABC"},
           {id:"proprias",label:"Composições próprias"},
           {id:"memoria",label:"Memória de cálculo"},
+        ]} toolsLabel={`Análises e ferramentas${budgetIssues.length&&areaPrincipal?` · ${contar(budgetIssues.length,"ocorrência","ocorrências")}`:""}`} tools={[
+          {id:"conferencia",label:"Conferência do orçamento inteiro"},
+          {id:"auditoria",label:`Auditoria técnica${auditoriaPendente?` · ${contar(auditoriaPendente,"pendente","pendentes")}`:""}`},
+          {id:"custos",label:"Controle de custos"},
+          {id:"bases",label:`Bases e preços${totalBasesDuplicadas?` · ${contar(totalBasesDuplicadas,"repetida","repetidas")}`:""}`},
+          {id:"ferramentas",label:"Ferramentas do orçamento"},
         ]}/>
         {obraIdFixo && orcAba === "orcamento" && renderPlanilha()}
-        <div className="budget-tabs">
-          {orcAba==="orcamento"&&<details className="budget-analysis"><summary>Análises e ferramentas{budgetIssues.length>0?` · ${contar(budgetIssues.length,"ocorrência","ocorrências")}`:""}</summary><div className="budget-tabs__chips">
-            <StandardButton variant="secondary" type="button" className="budget-tool" aria-expanded={ferramentasOrcAberto} onClick={()=>setFerramentasOrcAberto(v=>!v)} title="Importar, analisar e exportar">Ferramentas do orçamento</StandardButton>
-            <StandardButton variant="secondary" type="button" className="budget-tool" aria-expanded={controleCustosAberto} onClick={()=>setControleCustosAberto(v=>!v)} title="Orçamento, compras, recebimento, aplicação e pagamento por etapa de 1º nível">Controle de custos</StandardButton>
-            <StandardButton variant="secondary" type="button" className="budget-tool" aria-expanded={confAberta} onClick={()=>setConfAberta(v=>!v)} title="Escopo, preços, cotações, itens esquecidos, interfaces e quantitativos">Auditoria técnica{checklistAuditoria.filter(item=>item.status==="pendente").length>0?` · ${contar(checklistAuditoria.filter(item=>item.status==="pendente").length,"pendente","pendentes")}`:""}</StandardButton>
-            <StandardButton variant="secondary" type="button" className="budget-tool" aria-expanded={basesPainelAberto} onClick={()=>setBasesPainelAberto(v=>!v)} title="Bases de referência SINAPI e ORSE vinculadas">Bases e preços · {basesVinculadas.length}{totalBasesDuplicadas>0?` · ${contar(totalBasesDuplicadas,"repetida","repetidas")}`:""}</StandardButton>
-      <BudgetAuditPanel key={orc.id} issues={budgetIssues} stages={achatarArvore(calc.arvore).filter(row=>row.tipo==='etapa')} onNavigate={abrirOcorrenciaOrcamento} readOnly={budgetIsImmutable(orc)} onChangeScope={changeItemScope} onRemoveLink={source=>salvarOrc({memoriaCalculo:{...orc.memoriaCalculo,vinculosEstruturais:{...orc.memoriaCalculo?.vinculosEstruturais,[source]:''}}})}/>
-          </div></details>}
-        </div>
+        {orcAba==="conferencia"&&<div className="budget-panel"><BudgetAuditPanel key={orc.id} issues={budgetIssues} stages={achatarArvore(calc.arvore).filter(row=>row.tipo==='etapa')} onNavigate={abrirOcorrenciaOrcamento} readOnly={budgetIsImmutable(orc)} onChangeScope={changeItemScope} onRemoveLink={source=>salvarOrc({memoriaCalculo:{...orc.memoriaCalculo,vinculosEstruturais:{...orc.memoriaCalculo?.vinculosEstruturais,[source]:''}}})}/></div>}
       </div>
 
+      {orcAba==="ferramentas"&&<div className="budget-panel"><div style={{display:"grid",gridTemplateColumns:cols(2,3,5),gap:"var(--arcd-space-1)"}}><FilePicker buttonLabel="Importar planilha" accept=".xlsx,.xls" disabled={budgetIsImmutable(orc)||impLoad} onChange={e=>{importarOrcamentoXLSX(e.target.files?.[0]);e.target.value="";}} style={{display:"flex"}}></FilePicker><Btn size="sm" v="ghost" onClick={exportPDF}><Ic n="file"/> PDF</Btn><Btn size="sm" v="ghost" onClick={exportXLSX}><Ic n="download"/> Excel completo</Btn><Btn size="sm" v="ghost" onClick={exportXLSXExportado}><Ic n="download"/> Excel padrão</Btn><Btn size="sm" v="ghost" onClick={exportXLSXCurvaABC}><Ic n="download"/> Excel ABC</Btn></div></div>}
 
-
-      {orcAba==="orcamento"&&ferramentasOrcAberto&&<div className="budget-panel"><div style={{display:"grid",gridTemplateColumns:cols(2,3,6),gap:"var(--arcd-space-1)"}}><FilePicker buttonLabel="Importar planilha" accept=".xlsx,.xls" disabled={budgetIsImmutable(orc)||impLoad} onChange={e=>{importarOrcamentoXLSX(e.target.files?.[0]);e.target.value="";}} style={{display:"flex"}}></FilePicker><Btn size="sm" v="ghost" onClick={()=>setOrcAba("insumos")}><Ic n="chart"/> Curva ABC</Btn><Btn size="sm" v="danger" onClick={exportPDF}><Ic n="file"/> PDF</Btn><Btn size="sm" v="success" onClick={exportXLSX}><Ic n="download"/> Excel completo</Btn><Btn size="sm" v="success" onClick={exportXLSXExportado}><Ic n="download"/> Excel padrão</Btn><Btn size="sm" v="ghost" onClick={exportXLSXCurvaABC}><Ic n="download"/> Excel ABC</Btn></div></div>}
-
-      {orcAba==="orcamento"&&controleCustosAberto&&<div className="budget-panel">
+      {orcAba==="custos"&&<div className="budget-panel">
         <div>
           <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginBottom:"var(--arcd-space-1)"}}>Controle integrado de custos <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-regular)",color:"var(--arcd-text-secondary)"}}>· orçamento, compras, recebimento, aplicação e pagamento por etapa de 1º nível</span></p>
-          <div style={{display:"grid",gridTemplateColumns:cols(2,4,4),gap:"var(--arcd-space-1)",marginBottom:"var(--arcd-space-2)"}}>{[["Orçado",controleCustos.total.orcado,C.blue],["Comprometido",controleCustos.total.comprometido,C.orange],["Saldo",controleCustos.total.saldo,controleCustos.total.saldo<0?C.red:C.green],["Projeção",controleCustos.total.projecao,controleCustos.total.projecao>controleCustos.total.orcado?C.red:C.purple]].map(([l,v,c])=><div key={l} style={{background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderTop:`3px solid ${c}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-bold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase"}}>{l}</p><p style={{fontFamily:"var(--arcd-font-mono)",fontVariantNumeric:"tabular-nums",fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-bold)",color:c,marginTop:"var(--arcd-space-half)"}}>{fmt(v)}</p></div>)}</div>
+          <div style={{display:"grid",gridTemplateColumns:cols(2,4,4),gap:"var(--arcd-space-1)",marginBottom:"var(--arcd-space-2)"}}>{[["Orçado",controleCustos.total.orcado,C.blue],["Comprometido",controleCustos.total.comprometido,C.orange],["Saldo",controleCustos.total.saldo,controleCustos.total.saldo<0?C.red:C.green],["Projeção",controleCustos.total.projecao,controleCustos.total.projecao>controleCustos.total.orcado?C.red:C.purple]].map(([l,v,c])=><div key={l} style={{background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderTop:`3px solid ${c}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-bold)",color:"var(--arcd-text-secondary)"}}>{l}</p><p style={{fontFamily:"var(--arcd-font-mono)",fontVariantNumeric:"tabular-nums",fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-bold)",color:c,marginTop:"var(--arcd-space-half)"}}>{fmt(v)}</p></div>)}</div>
           <div style={{overflowX:"auto",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)"}}><table className="arcd-data-table__table" style={{width:"100%",minWidth:850,borderCollapse:"collapse"}}><thead><tr style={{background:"var(--arcd-surface-muted)",color:"var(--arcd-text-secondary)",textAlign:"right"}}>{["Etapa de 1º nível","Orçado","Solicitado","Comprometido","Recebido","Aplicado","Pago","Saldo"].map((h,i)=><th key={h} style={{padding:"var(--arcd-space-2)",textAlign:i?"right":"left",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead><tbody>{controleCustos.etapas.map(l=><tr key={l.id} style={{borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)"}}><td style={{padding:"var(--arcd-space-2)",fontWeight:"var(--arcd-font-weight-bold)",color:"var(--arcd-text-primary)"}}>{l.nome}</td>{[l.orcado,l.solicitado,l.comprometido,l.recebido,l.aplicado,l.pago,l.saldo].map((v,i)=><td key={i} style={{padding:"var(--arcd-space-2)",textAlign:"right",whiteSpace:"nowrap",fontFamily:"var(--arcd-font-mono)",fontVariantNumeric:"tabular-nums",fontWeight:i===6?850:600,color:i===6&&v<0?"var(--arcd-danger-text)":"var(--arcd-text-primary)"}}>{fmt(v)}</td>)}</tr>)}</tbody></table></div>
           {Object.values(controleCustos.semApropriacao).some(v=>v>0)&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-warning-text)",marginTop:"var(--arcd-space-2)",lineHeight:"var(--arcd-line-height-normal)"}}>Atenção: existem valores sem linha orçamentária vinculada — solicitado {fmt(controleCustos.semApropriacao.solicitado)}, comprometido {fmt(controleCustos.semApropriacao.comprometido)}, recebido {fmt(controleCustos.semApropriacao.recebido)} e aplicado {fmt(controleCustos.semApropriacao.aplicado)}. Eles não foram distribuídos artificialmente entre as etapas.</p>}
           <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>Projeção atual = maior valor entre orçamento e compromissos assumidos. “Pago” exige pedido vinculado a uma transação conciliada.</p>
         </div>
       </div>}
 
-      {orcAba==="orcamento" && <>
       {/* CONFERENCIA DIMENSIONAL (IA) - forro x area construida etc */}
-      <>
-        {confAberta && (
+        {orcAba==="auditoria" && (
           <div className="budget-panel">
             <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Auditoria técnica do orçamento <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-regular)",color:"var(--arcd-text-secondary)"}}>· escopo, preços, cotações, itens esquecidos, interfaces e quantitativos</span></p>
             <div style={{display:"grid",gridTemplateColumns:cols(2,4,4),gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}>
@@ -4364,7 +4339,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                 ["Atenções",auditoriaResultado?.resumo.atencoes||0,C.orange],
                 ["Cotações",auditoriaResultado?.resumo.cotacoes||0,C.blue],
                 ["Confirmar escopo",auditoriaResultado?.resumo.escopo||0,C.purple],
-              ].map(([label,value,color])=><div key={label} style={{background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderTop:`3px solid ${color}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase"}}>{label}</p><p style={{fontSize:"var(--arcd-type-section-title)",fontWeight:"var(--arcd-font-weight-semibold)",color}}>{value}</p></div>)}
+              ].map(([label,value,color])=><div key={label} style={{background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderTop:`3px solid ${color}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)"}}>{label}</p><p style={{fontSize:"var(--arcd-type-section-title)",fontWeight:"var(--arcd-font-weight-semibold)",color}}>{value}</p></div>)}
             </div>
 
             <div style={{display:"flex",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)",overflowX:"auto"}}>
@@ -4376,9 +4351,9 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
             <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}>
               {checklistAuditoria.filter(item=>checkFiltro==="todos"||item.status===checkFiltro).map(achado=>{
                 const cor=achado.nivel==="critico"?C.red:achado.nivel==="atencao"?C.orange:achado.nivel==="cotacao"?C.blue:C.purple;
-                const rotulo=achado.nivel==="critico"?"FALHA PROVÁVEL":achado.nivel==="atencao"?"ATENÇÃO":achado.nivel==="cotacao"?"COTAÇÃO":"CONFIRMAR ESCOPO";
+                const rotulo=achado.nivel==="critico"?"Falha provável":achado.nivel==="atencao"?"Atenção":achado.nivel==="cotacao"?"Cotação":"Confirmar escopo";
                 const corStatus=achado.status==="corrigido"?C.green:achado.status==="ignorado"?C.muted:C.orange;
-                return <div key={achado.id} style={{background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderLeft:`var(--arcd-border-width) solid ${cor}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2)",opacity:achado.ativo===false?.72:1}}><div style={{display:"flex",gap:"var(--arcd-space-2)",alignItems:"center",flexWrap:"wrap"}}><span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:cor,background:`${cor}12`,padding:"var(--arcd-space-half) var(--arcd-space-1)",borderRadius:"var(--arcd-radius-control)"}}>{rotulo}</span><span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:corStatus,background:`${corStatus}12`,padding:"var(--arcd-space-half) var(--arcd-space-1)",borderRadius:"var(--arcd-radius-control)"}}>{achado.status==="corrigido"?"CORRIGIDO":achado.status==="ignorado"?"IGNORADO":"PENDENTE"}</span>{achado.origem==="ia"&&<span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)"}}>IA</span>}<p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",flex:"1 1 220px"}}>{achado.titulo}</p><Btn size="sm" v="ghost" onClick={()=>setCheckEdit({...achado})}>Revisar</Btn></div><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)",marginTop:"var(--arcd-space-half)"}}>{achado.detalhe}</p>{achado.acaoSugerida&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-muted)",lineHeight:"var(--arcd-line-height-normal)",marginTop:"var(--arcd-space-1)"}}><b>Próxima ação:</b> {achado.acaoSugerida}</p>}{achado.observacao&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-1)",padding:"var(--arcd-space-1) var(--arcd-space-2)",background:"var(--arcd-surface-card)",borderRadius:"var(--arcd-radius-control)"}}><b>Decisão:</b> {achado.observacao}{achado.atualizadoPor?` · ${achado.atualizadoPor}`:""}</p>}</div>;
+                return <div key={achado.id} style={{background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderLeft:`var(--arcd-border-width) solid ${cor}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2)",opacity:achado.ativo===false?.72:1}}><div style={{display:"flex",gap:"var(--arcd-space-2)",alignItems:"center",flexWrap:"wrap"}}><span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:cor,background:`${cor}12`,padding:"var(--arcd-space-half) var(--arcd-space-1)",borderRadius:"var(--arcd-radius-control)"}}>{rotulo}</span><span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:corStatus,background:`${corStatus}12`,padding:"var(--arcd-space-half) var(--arcd-space-1)",borderRadius:"var(--arcd-radius-control)"}}>{achado.status==="corrigido"?"Corrigido":achado.status==="ignorado"?"Ignorado":"Pendente"}</span>{achado.origem==="ia"&&<span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)"}}>IA</span>}<p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",flex:"1 1 220px"}}>{achado.titulo}</p><Btn size="sm" v="ghost" onClick={()=>setCheckEdit({...achado})}>Revisar</Btn></div><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)",marginTop:"var(--arcd-space-half)"}}>{achado.detalhe}</p>{achado.acaoSugerida&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-muted)",lineHeight:"var(--arcd-line-height-normal)",marginTop:"var(--arcd-space-1)"}}><b>Próxima ação:</b> {achado.acaoSugerida}</p>}{achado.observacao&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-1)",padding:"var(--arcd-space-1) var(--arcd-space-2)",background:"var(--arcd-surface-card)",borderRadius:"var(--arcd-radius-control)"}}><b>Decisão:</b> {achado.observacao}{achado.atualizadoPor?` · ${achado.atualizadoPor}`:""}</p>}</div>;
               })}
               {checklistAuditoria.filter(item=>checkFiltro==="todos"||item.status===checkFiltro).length===0&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",padding:"var(--arcd-space-2)",textAlign:"center"}}>Nenhum item neste estado.</p>}
             </div>
@@ -4390,7 +4365,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
               {confIA && <div className="arcd-tint" style={{marginTop:"var(--arcd-space-2)"}}><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-muted)",lineHeight:"var(--arcd-line-height-normal)"}}>{confIA.resumo}</p>{confIA.achados?.length>0&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-1)"}}>{contar(confIA.achados.length,"item novo incluído","itens novos incluídos")} no checklist acima.</p>}{confIA.perguntas?.map((pergunta,i)=><p key={i} style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>• {pergunta}</p>)}</div>}
             </div>
 
-            <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-3)",marginBottom:"var(--arcd-space-1)",textTransform:"uppercase"}}>Conferência dimensional</p>
+            <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-3)",marginBottom:"var(--arcd-space-1)"}}>Conferência dimensional</p>
             {!confResultado?.temArea ? (
               <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)",marginTop:"var(--arcd-space-2)"}}>
                 Para conferir, cadastre a <strong>área construída</strong> no orçamento (campo
@@ -4442,14 +4417,13 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
             )}
           </div>
         )}
-      </>
 
-      {basesPainelAberto&&<>
+      {orcAba==="bases"&&<>
       {/* Cadastro/importação de bases (SINAPI/ORSE) é exclusivo do
           administrador agora, em BasesPrecoAdmin (Central do Administrador).
           Aqui fica só pesquisa, vínculo a uma base já cadastrada e reprecificação -
           disponível para qualquer usuário com acesso ao orçamento. O painel abre
-          pelo chip "Bases e preços" da barra de abas. */}
+          por Análises e ferramentas > Bases e preços. */}
       <div className="budget-panel" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}>
           <div style={{minWidth:0,flex:1}}>
@@ -4486,176 +4460,6 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
 
 
       {!obraIdFixo && orcAba === "orcamento" && renderPlanilha()}
-
-      {false&&<>
-      {/*  CURVA ABC  */}
-      <div style={{background:"var(--arcd-surface-page)",border:"1.5px solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",overflow:"hidden",boxShadow:`0 1px 4px ${C.shadow}`}}>
-        <StandardButton variant="secondary" onClick={()=>setAbcAberta(a=>!a)}
-                className="w-full justify-between" aria-expanded={abcAberta}>
-          <div>
-            <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)"}}>Análise de Pareto</p>
-            <p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-0)"}}>Curva ABC</p>
-          </div>
-          <div style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)"}}>
-            {abc && abc.itens.length>0 && (
-              <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",textAlign:"right"}}>
-                <b style={{color:CLASSE_ABC.A.cor}}>{contar(abc.resumo[0].qtd,"item","itens")}</b> = {fmtPct(abc.resumo[0].pctValor)} do custo
-              </p>
-            )}
-            <span style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)"}}>{abcAberta ? "-" : "+"}</span>
-          </div>
-        </StandardButton>
-
-        {abcAberta && (!abc || abc.itens.length===0) && (
-          <div style={{padding:"var(--arcd-space-4)",textAlign:"center"}}>
-            <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)"}}>
-              A curva ABC precisa de itens com quantidade e preço.<br/>Adicione composições ao orçamento para vê-la.
-            </p>
-          </div>
-        )}
-
-        {abcAberta && abc && abc.itens.length>0 && (() => {
-          const listaAbc = abcFiltro==="todas" ? abc.itens : abc.itens.filter(i=>i.classe===abcFiltro);
-          const grafico  = abc.itens.slice(0, 20).map(i => ({
-            nome: (i.descricao||"").slice(0,28) + ((i.descricao||"").length>28?"…":""),
-            custo: Number(i.custoDireto.toFixed(2)),
-            acum:  Number(i.pctAcum.toFixed(1)),
-            cor:   CLASSE_ABC[i.classe].cor,
-          }));
-          return (
-            <div style={{padding:"var(--arcd-space-3) var(--arcd-space-4)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
-
-              {/* Resumo por classe */}
-              <div style={{display:"grid",gridTemplateColumns:cols(1,3,3),gap:"var(--arcd-space-2)"}}>
-                {abc.resumo.map(r => (
-                  <StandardButton variant="secondary" key={r.classe} onClick={()=>setAbcFiltro(f=>f===r.classe?"todas":r.classe)}
-                          className="justify-start">
-                    <div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:"var(--arcd-space-1)"}}>
-                      <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:r.cor}}>Classe {r.classe}</p>
-                      <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{contar(r.qtd,"item","itens")} · {fmtPct(r.pctItens,0)}</p>
-                    </div>
-                    <p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-half)"}}>{fmtPct(r.pctValor)}</p>
-                    <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-0)"}}>{fmt(r.custoDireto)} de custo direto</p>
-                  </StandardButton>
-                ))}
-              </div>
-
-              {/* Grafico: barras = custo, linha = % acumulado */}
-              <div style={{background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-3) var(--arcd-space-2) var(--arcd-space-1)"}}>
-                <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",paddingLeft:"var(--arcd-space-1)",marginBottom:"var(--arcd-space-1)"}}>
-                  20 itens de maior custo  linha = % acumulado
-                </p>
-                <div style={{height:250}}>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <ComposedChart data={grafico} margin={{top:4,right:8,left:0,bottom:4}}>
-                      <CartesianGrid strokeDasharray="3 3" stroke={C.line}/>
-                      <XAxis dataKey="nome" tick={false} axisLine={{stroke:C.border}} height={6}/>
-                      <YAxis yAxisId="l" tick={{fontSize:"var(--arcd-type-label)",fill:C.muted}} axisLine={false} tickLine={false}
-                             tickFormatter={v=>`${Math.round(v/1000)}k`}/>
-                      <YAxis yAxisId="r" orientation="right" domain={[0,100]} tick={{fontSize:"var(--arcd-type-label)",fill:C.muted}}
-                             axisLine={false} tickLine={false} tickFormatter={v=>`${v}%`}/>
-                      <Tooltip
-                        contentStyle={{background:C.bg,border:`1px solid ${C.border}`,borderRadius:"var(--arcd-radius-control)",fontSize:"var(--arcd-type-body)"}}
-                        formatter={(v,n)=> n==="acum" ? [`${v}%`,"Acumulado"] : [fmt(v),"Custo direto"]}/>
-                      <Bar yAxisId="l" dataKey="custo" radius={[3,3,0,0]}>
-                        {grafico.map((g,i)=><Cell key={i} fill={g.cor}/>)}
-                      </Bar>
-                      <Line yAxisId="r" type="monotone" dataKey="acum" stroke={C.yellow} strokeWidth={2} dot={false}/>
-                    </ComposedChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-
-              {/* Controles */}
-              <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:"var(--arcd-space-2)",justifyContent:"space-between"}}>
-                <label style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",cursor:"pointer"}}>
-                  <div onClick={()=>setAbcAgrupar(v=>!v)}
-                       style={{width:18,height:18,borderRadius:"var(--arcd-radius-control)",flexShrink:0,cursor:"pointer",
-                               border:`2px solid ${abcAgrupar?"var(--arcd-success-text)":"var(--arcd-text-secondary)"}`,background:abcAgrupar?"var(--arcd-success-text)":"transparent",
-                               display:"flex",alignItems:"center",justifyContent:"center"}}>
-                    {abcAgrupar && <span style={{color:"var(--arcd-text-inverse)",fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)"}}>ok</span>}
-                  </div>
-                  <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-muted)"}}>Agrupar o mesmo código somado entre etapas</p>
-                </label>
-                {abcFiltro!=="todas" && (
-                  <StandardButton variant="secondary" onClick={()=>setAbcFiltro("todas")}>
-                    Mostrando classe {abcFiltro}  limpar filtro
-                  </StandardButton>
-                )}
-              </div>
-
-              {/* Tabela */}
-              <div style={{border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",overflow:"hidden"}}>
-                <div className="scroll-x" style={{maxHeight:360,overflowY:"auto"}}>
-                  <table className="arcd-data-table__table" style={{width:"100%",borderCollapse:"collapse",minWidth:660}}>
-                    <thead className="arcd-sticky-table-header" style={{zIndex:1}}>
-                      <tr style={{background:"var(--arcd-surface-muted)"}}>
-                        {["#","Cl.","Código","Descrição","Un.","Qtd.","Custo direto","% item","% acum."].map((h,i)=>(
-                          <th key={h} style={{padding:"var(--arcd-space-2)",textAlign:i>=4?"right":"left",fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",
-                                              color:"var(--arcd-text-secondary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",
-                                              borderBottom:"1.5px solid var(--arcd-border-default)",whiteSpace:"nowrap"}}>{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {listaAbc.map(i => (
-                        <tr key={`${i.codigo}-${i.ordem}`} style={{borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>
-                          <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",color:"var(--arcd-text-secondary)"}}>{i.ordem}</td>
-                          <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)"}}>
-                            <span style={{display:"inline-block",minWidth:17,textAlign:"center",padding:"var(--arcd-space-0) var(--arcd-space-1)",borderRadius:"var(--arcd-radius-control)",
-                                          background:`${CLASSE_ABC[i.classe].cor}18`,color:CLASSE_ABC[i.classe].cor,
-                                          fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{i.classe}</span>
-                          </td>
-                          <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",color:"var(--arcd-text-muted)",whiteSpace:"nowrap"}}>{i.codigo||"-"}</td>
-                          <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",color:"var(--arcd-text-primary)",minWidth:230}}>
-                            {i.descricao}
-                            {i.ocorrencias>1 && (
-                              <span style={{marginLeft:"var(--arcd-space-1)",fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)"}}>({i.ocorrencias}x)</span>
-                            )}
-                          </td>
-                          <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",color:"var(--arcd-text-secondary)"}}>{i.unidade}</td>
-                          <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",color:"var(--arcd-text-muted)",whiteSpace:"nowrap"}}>
-                            {i.quantidade.toLocaleString("pt-BR",{maximumFractionDigits:2})}
-                          </td>
-                          <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",whiteSpace:"nowrap"}}>{fmt(i.custoDireto)}</td>
-                          <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",color:"var(--arcd-text-secondary)"}}>{fmtPct(i.pct,2)}</td>
-                          <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",fontWeight:"var(--arcd-font-weight-semibold)",color:CLASSE_ABC[i.classe].cor}}>{fmtPct(i.pctAcum)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)"}}>
-                Classe A: itens até 80% do custo acumulado  B: até 95%  C: o restante.
-                Os valores são de <b>custo direto</b>, sem BDI. Negociar preço nos itens A
-                move o orçamento; nos itens C, quase não muda.
-              </p>
-            </div>
-          );
-        })()}
-      </div>
-
-      {/* Importar planilha do orçamento (código + qtd) */}
-      <div style={{background:"var(--arcd-surface-page)",border:"1.5px solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3) var(--arcd-space-4)",boxShadow:`0 1px 4px ${C.shadow}`}}>
-        <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginBottom:"var(--arcd-space-half)"}}>Importar planilha do orçamento</p>
-        <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginBottom:"var(--arcd-space-2)",lineHeight:"var(--arcd-line-height-normal)"}}>
-          A planilha precisa das colunas <b>Código</b> e <b>Qtd.</b> - descrição, unidade e preço
-          vêm da base {orc.fonte} já carregada, na data-base deste orçamento.
-          {basePorCodigo.size === 0
-            ? <span style={{color:"var(--arcd-danger-text)",fontWeight:"var(--arcd-font-weight-semibold)"}}> Nenhuma referência carregada. A prévia mostrará os preços como pendentes.</span>
-            : <> Base ativa: <b>{basePorCodigo.size.toLocaleString("pt-BR")}</b> códigos.</>}
-        </p>
-        <div style={{display:"flex",flexWrap:"wrap",gap:"var(--arcd-space-2)",alignItems:"center"}}>
-          <FilePicker buttonLabel="Importar planilha" accept=".xlsx,.xls" disabled={budgetIsImmutable(orc)||impLoad} onChange={e=>{ importarOrcamentoXLSX(e.target.files?.[0]); e.target.value=""; }} style={{display:"inline-block",opacity: budgetIsImmutable(orc) || impLoad ? .5 : 1}}></FilePicker>
-          <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>
-            Use o <b>Excel padrão</b> abaixo como modelo do layout.
-          </p>
-        </div>
-      </div>
-
-      </>}
 
       {/* Importação compartilhada pelas abas Orçamento e Insumos. */}
       {/* Modal: confirmar onde está cada coluna antes de qualquer linha ser lida */}
@@ -4749,21 +4553,21 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
       {orcAba==="insumos" && <>
       {/* Exportar */}
       <div style={{display:"grid",gridTemplateColumns:cols("1fr 1fr","1fr 1fr","200px 200px"),gap:"var(--arcd-space-2)"}}>
-        <Btn onClick={exportPDF}  v="danger"  full><Ic n="file"/> PDF</Btn>
-        <Btn onClick={exportXLSX} v="success" full><Ic n="download"/> Excel completo</Btn>
-        <Btn onClick={exportXLSXExportado} v="success" full><Ic n="download"/> Excel padrão</Btn>
+        <Btn onClick={exportPDF}  v="ghost"  full><Ic n="file"/> PDF</Btn>
+        <Btn onClick={exportXLSX} v="ghost" full><Ic n="download"/> Excel completo</Btn>
+        <Btn onClick={exportXLSXExportado} v="ghost" full><Ic n="download"/> Excel padrão</Btn>
         <Btn onClick={exportXLSXCurvaABC} v="ghost" full><Ic n="download"/> Curva ABC</Btn>
       </div>
       </>}
 
       {/* Modal: BDI - Acórdão 2622/2013-TCU */}
       {editMetaModal && (
-        <Modal title="Editar dados do orçamento" onClose={()=>setEditMetaModal(false)} wide footer={<>
-          <Btn v="ghost" onClick={()=>setEditMetaModal(false)}>Cancelar</Btn>
-          <Btn onClick={salvarDadosOrc}><Ic n="check"/> Salvar dados</Btn>
+        <Modal title="Editar dados do orçamento" onClose={()=>enviandoOrc||setEditMetaModal(false)} wide footer={<>
+          <Btn v="ghost" disabled={!!enviandoOrc} onClick={()=>setEditMetaModal(false)}>Cancelar</Btn>
+          <Btn loading={enviandoOrc?"Salvando…":false} onClick={()=>enviarOrc("dados",salvarDadosOrc)}><Ic n="check"/> Salvar dados</Btn>
         </>}>
           <div className="mrc-dialog-fields">
-            <Inp label="Nome do orçamento *" value={form.nome} onChange={F("nome")}/>
+            <Inp label="Nome do orçamento *" value={form.nome} inputRef={nomeRef} error={erroNome} onChange={v=>{setErroNome("");F("nome")(v);}}/>
             <Inp label="Descrição" value={form.descricao||""} onChange={F("descricao")} multiline placeholder="Escopo, objetivo ou observações do orçamento"/>
             <Sel label="Obra vinculada" value={form.obraId} onChange={F("obraId")}
               options={[{v:"",l:"- Nenhuma -"},...(data.obras||[]).map(o=>({v:o.id,l:o.name}))]}/>
@@ -4857,12 +4661,12 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                     const atual = Math.abs(Number(orc.bdi) - val) < 0.005;
                     return (
                       <StandardButton variant="secondary" key={l} onClick={()=>aplicarBDI(val, bdiTipo, null)}>
-                        <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)"}}>{l}</p>
+                        <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",letterSpacing:"var(--arcd-letter-spacing-body)"}}>{l}</p>
                         <p style={{fontFamily:"var(--arcd-font-sans)",fontVariantNumeric:"tabular-nums",fontSize:"var(--arcd-type-section-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:cor,marginTop:"var(--arcd-space-half)",lineHeight:"var(--arcd-line-height-normal)"}}>
                           {fmtPct(val,2)}
                         </p>
                         <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{sub}</p>
-                        {atual && <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:cor,marginTop:"var(--arcd-space-half)",display:"flex",alignItems:"center",justifyContent:"center",gap:"var(--arcd-space-half)"}}><Ic n="check" s={10} color={cor}/> EM USO</p>}
+                        {atual && <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:cor,marginTop:"var(--arcd-space-half)",display:"flex",alignItems:"center",justifyContent:"center",gap:"var(--arcd-space-half)"}}><Ic n="check" s={10} color={cor}/> Em uso</p>}
                       </StandardButton>
                     );
                   })}
@@ -4880,13 +4684,13 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
               {/*  ABA: CÁLCULO DETALHADO  */}
               {bdiAba === "detalhado" && (<>
                 <div style={{background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
-                  <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",marginBottom:"var(--arcd-space-half)"}}>Fórmula do TCU</p>
+                  <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",letterSpacing:"var(--arcd-letter-spacing-body)",marginBottom:"var(--arcd-space-half)"}}>Fórmula do TCU</p>
                   <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",fontFamily:"var(--arcd-font-mono)",lineHeight:"var(--arcd-line-height-normal)"}}>
                     BDI = [ (1+AC+S+R+G) x (1+DF) x (1+L)  (1I) ]  1
                   </p>
                 </div>
 
-                <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)"}}>Componentes</p>
+                <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",letterSpacing:"var(--arcd-letter-spacing-body)"}}>Componentes</p>
                 <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)"}}>
                   {pct("AC - Administração Central", "ac")}
                   {pct("S - Seguro", "seguro")}
@@ -4896,7 +4700,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                   {pct("L - Lucro", "lucro")}
                 </div>
 
-                <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",marginTop:"var(--arcd-space-half)"}}>
+                <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",letterSpacing:"var(--arcd-letter-spacing-body)",marginTop:"var(--arcd-space-half)"}}>
                   I - Tributos sobre o faturamento
                 </p>
                 <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)"}}>
@@ -4926,7 +4730,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                 <div style={{background:`${sit.cor}0A`,border:`2px solid ${sit.cor}`,borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3) var(--arcd-space-4)"}}>
                   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
                     <div>
-                      <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)"}}>BDI calculado</p>
+                      <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",letterSpacing:"var(--arcd-letter-spacing-body)"}}>BDI calculado</p>
                       <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Tributos (I) = {fmtPct(r.tributos,2)}</p>
                     </div>
                     <p style={{fontFamily:"var(--arcd-font-mono)",fontVariantNumeric:"tabular-nums",fontSize:"var(--arcd-type-page-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:sit.cor,lineHeight:"var(--arcd-line-height-normal)"}}>
@@ -4987,7 +4791,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
               const nivelPai = nivelDaEtapa(orc.etapas, etapaModal.paiId);
               return (
                 <div style={{background:"var(--arcd-surface-muted)",border:"1.5px solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
-                  <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",fontWeight:"var(--arcd-font-weight-semibold)",letterSpacing:"var(--arcd-letter-spacing-body)"}}>Dentro de</p>
+                  <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)",letterSpacing:"var(--arcd-letter-spacing-body)"}}>Dentro de</p>
                   <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-half)"}}>{pai?.nome}</p>
                   <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
                     Será o nível {nivelPai+1} de {MAX_NIVEL}
@@ -5023,7 +4827,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
             {buscaRemotaAviso && <div className="arcd-tint is-warning"><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-warning-text)"}}>{buscaRemotaAviso}</p></div>}
 
             {!busca && baseBusca.some(i=>i._fav) && (
-              <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",display:"flex",alignItems:"center",gap:"var(--arcd-space-1)"}}><Ic n="star" s={11} color={C.yellow}/> Seus favoritos</p>
+              <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",letterSpacing:"var(--arcd-letter-spacing-body)",display:"flex",alignItems:"center",gap:"var(--arcd-space-1)"}}><Ic n="star" s={11} color={C.yellow}/> Seus favoritos</p>
             )}
 
             <div style={{maxHeight:340,overflowY:"auto",display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)"}}>
@@ -5073,7 +4877,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                     </p>
                   )}
                 </div>
-                <Inp label={`Quantidade (${qtdModal.unidade}) *`} type="number" value={qtd} onChange={setQtd} placeholder="0,00"/>
+                <Inp label={`Quantidade (${qtdModal.unidade}) *`} type="number" value={qtd} onChange={setQtd} error={qtdModal.tentou&&!(Number(qtd)>0)?"Informe uma quantidade maior que zero.":""} placeholder="0,00"/>
                 {qtd && Number(qtd)>0 && (
                   <div className="arcd-tint">
                     <div style={{display:"flex",justifyContent:"space-between",marginBottom:"var(--arcd-space-half)"}}>
@@ -5135,10 +4939,10 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
             <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
               <Inp label="Código (opcional)" value={externoForm.codigo} onChange={v=>setExternoForm(f=>({...f,codigo:v}))}/>
               <Inp label="Fonte" value={externoForm.fonte} onChange={v=>setExternoForm(f=>({...f,fonte:v}))} placeholder="EXTERNO ou COTAÇÃO"/>
-              <Inp label="Descrição *" value={externoForm.descricao} onChange={v=>setExternoForm(f=>({...f,descricao:v}))}/>
+              <Inp label="Descrição *" error={externoForm.tentou&&!String(externoForm.descricao||"").trim()?"Informe a descrição.":""} value={externoForm.descricao} onChange={v=>setExternoForm(f=>({...f,descricao:v}))}/>
               <Inp label="Unidade *" value={externoForm.unidade} onChange={v=>setExternoForm(f=>({...f,unidade:v}))}/>
-              <Inp label="Quantidade *" type="number" value={externoForm.quantidade} onChange={v=>setExternoForm(f=>({...f,quantidade:v}))}/>
-              <Inp label="Custo unitário sem BDI *" type="number" value={externoForm.precoUnit} onChange={v=>setExternoForm(f=>({...f,precoUnit:v}))}/>
+              <Inp label="Quantidade *" type="number" error={externoForm.tentou&&!(parseBR(externoForm.quantidade)>0)?"Informe uma quantidade maior que zero.":""} value={externoForm.quantidade} onChange={v=>setExternoForm(f=>({...f,quantidade:v}))}/>
+              <Inp label="Custo unitário sem BDI *" type="number" error={externoForm.tentou&&!(parseBR(externoForm.precoUnit)>0)?"Informe o custo da cotação ou composição.":""} value={externoForm.precoUnit} onChange={v=>setExternoForm(f=>({...f,precoUnit:v}))}/>
             </div>
             <AreaTexto label="Composição / detalhes da cotação" value={externoForm.composicao} onChange={v=>setExternoForm(f=>({...f,composicao:v}))}
               placeholder="Materiais, mão de obra, fornecedor, validade, coeficientes..."/>
@@ -5149,18 +4953,17 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
           </div>
         </Modal>
       )}
-      </>}
 
       {orcAba==="insumos" && (
         <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
           <div style={{background:"var(--arcd-surface-page)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderLeft:"var(--arcd-border-width) solid var(--arcd-action-primary)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2)"}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",flexWrap:"wrap",marginBottom:"var(--arcd-space-2)"}}>
-              <div><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>CONSULTA ANALÍTICA DAS BASES</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Pesquise e abra separadamente os insumos ou as composições SINAPI/ORSE vinculadas.</p></div>
+              <div><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Consulta analítica das bases</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Pesquise e abra separadamente os insumos ou as composições SINAPI/ORSE vinculadas.</p></div>
               {tiposDaBusca}
             </div>
             <Inp value={compBusca} onChange={setCompBusca} placeholder={compTipoBusca==="INSUMO"?"Pesquisar insumo por código ou descrição...":compTipoBusca==="COMPOSICAO"?"Pesquisar composição por código ou descrição...":"Pesquisar insumo ou composição por código ou descrição..."}/>
             {(compBusca.trim().length>=2||compBuscaLoading)&&<div style={{marginTop:"var(--arcd-space-1)",maxHeight:250,overflowY:"auto",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)"}}>
-              {compBuscaLoading&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",padding:"var(--arcd-space-2)",fontWeight:"var(--arcd-font-weight-semibold)"}}>PESQUISANDO...</p>}
+              {compBuscaLoading&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",padding:"var(--arcd-space-2)",fontWeight:"var(--arcd-font-weight-semibold)"}}>Pesquisando...</p>}
               {compBuscaAviso&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-warning-text)",padding:"var(--arcd-space-2)"}}>{compBuscaAviso}</p>}
               {compResultados.map((item,index)=><div key={`${item.fonte}-${item.codigo}-${index}`} style={{display:"grid",gridTemplateColumns:"115px minmax(0,1fr) 95px auto",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2)",borderTop:index?"var(--arcd-border-width) solid var(--arcd-border-default)":"none",alignItems:"center"}}>
                 {dadosDoItem(item)}
@@ -5171,18 +4974,18 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
           </div>
 
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-1)",background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-1)"}}>
-            {[["insumos","CURVA ABC DE INSUMOS"],["composicoes","CURVA ABC DE COMPOSIÇÕES"]].map(([valor,label])=><StandardButton variant="secondary" key={valor} onClick={()=>{setAbcTipo(valor);setAbcFiltro("todas");setAbcInsumoFiltro("todas");}}>{label}</StandardButton>)}
+            {[["insumos","Curva ABC de insumos"],["composicoes","Curva ABC de composições"]].map(([valor,label])=><StandardButton variant="secondary" key={valor} onClick={()=>{setAbcTipo(valor);setAbcFiltro("todas");setAbcInsumoFiltro("todas");}}>{label}</StandardButton>)}
           </div>
 
           {abcTipo==="insumos"&&<>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}>
             <div>
-              <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>QUANTITATIVOS DE INSUMOS</p>
+              <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Quantitativos de insumos</p>
               <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Expansão analítica das composições SINAPI, ORSE e próprias conforme as quantidades do orçamento. O que a base não abre em insumos fica marcado como COMPOSIÇÃO e não entra na curva de insumos.</p>
             </div>
             <div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap"}}>
-              <Btn size="sm" v="info" onClick={carregarDetalhesComposicoes} disabled={detalhesLoading}>{detalhesLoading?"CARREGANDO...":"ATUALIZAR INSUMOS"}</Btn>
-              <Btn size="sm" v="success" onClick={exportarABCInsumos}>EXCEL</Btn>
+              <Btn size="sm" v="info" onClick={carregarDetalhesComposicoes} disabled={detalhesLoading}>{detalhesLoading?"Carregando...":"Atualizar insumos"}</Btn>
+              <Btn size="sm" v="ghost" onClick={exportarABCInsumos}>Excel</Btn>
             </div>
           </div>
           {detalhesAviso&&<div className="arcd-tint is-warning" style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-warning-text)"}}>{detalhesAviso}</div>}
@@ -5192,7 +4995,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
               especifica precisa ir buscar/importar na base analitica. Ordenada por
               custo para a mais cara (mais urgente) aparecer primeiro. */}
           {composicoesNaoDocumentadas.length>0&&<div className="arcd-tint is-warning">
-            <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-warning-text)"}}>⚠ COMPOSIÇÕES SEM DOCUMENTAÇÃO ANALÍTICA - BUSQUE A COMPOSIÇÃO CORRESPONDENTE</p>
+            <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-warning-text)"}}>⚠ Composições sem documentação analítica - busque a composição correspondente</p>
             <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)",marginTop:"var(--arcd-space-half)"}}>
               Estas composições entraram inteiras na curva (marcadas como COMPOSIÇÃO) porque a base vinculada não tem a relação delas com insumos.
               Localize o código na fonte oficial (SINAPI ou ORSE) e reenvie a planilha/tabelas analíticas em Administração → Bases de preço para documentá-las.
@@ -5209,7 +5012,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
             </div>
             <div style={{marginTop:"var(--arcd-space-2)",maxHeight:180,overflowY:"auto",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-warning-text) 20%, transparent)",borderRadius:"var(--arcd-radius-control)"}}>
               <table className="arcd-data-table__table" style={{width:"100%",borderCollapse:"collapse"}}>
-                <thead><tr style={{background:"var(--arcd-surface-page)"}}>{["FONTE","CÓDIGO","DESCRIÇÃO","CUSTO NO ORÇAMENTO"].map(h=><th key={h} className="arcd-sticky-table-header" style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:h==="CUSTO NO ORÇAMENTO"?"right":"left",color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-label)",background:"var(--arcd-surface-page)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>{h}</th>)}</tr></thead>
+                <thead><tr style={{background:"var(--arcd-surface-page)"}}>{["Fonte","Código","Descrição","Custo no orçamento"].map(h=><th key={h} className="arcd-sticky-table-header" style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:h==="Custo no orçamento"?"right":"left",color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-label)",background:"var(--arcd-surface-page)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>{h}</th>)}</tr></thead>
                 <tbody>{composicoesNaoDocumentadas.map(item=><tr key={`${item.fonte}-${item.codigo}`} style={{borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>
                   <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",fontWeight:"var(--arcd-font-weight-semibold)",color:item.fonte==="ORSE"?"var(--arcd-action-primary)":"var(--arcd-action-primary)"}}>{item.fonte}</td>
                   <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",color:"var(--arcd-text-primary)"}}>{item.codigo}</td>
@@ -5221,30 +5024,30 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
           </div>}
           <div style={{display:"grid",gridTemplateColumns:cols(2,4,4),gap:"var(--arcd-space-2)"}}>
             {[
-              [abcInsumos.qtdInsumos,"INSUMOS CONSOLIDADOS",C.blue],
-              [abcInsumos.qtdComposicoes,"COMPOSIÇÕES NÃO ABERTAS",abcInsumos.qtdComposicoes?C.orange:C.green],
-              [fmt(abcInsumosCurva.total),abcInsumoTipo==="INSUMO"?"CUSTO EM INSUMOS":abcInsumoTipo==="COMPOSICAO"?"CUSTO EM COMPOSIÇÕES":"CUSTO ANALÍTICO",C.yellow],
-              [abcInsumos.semPreco.length,"SEM PREÇO",abcInsumos.semPreco.length?C.red:C.green],
+              [abcInsumos.qtdInsumos,"Insumos consolidados",C.blue],
+              [abcInsumos.qtdComposicoes,"Composições não abertas",abcInsumos.qtdComposicoes?C.orange:C.green],
+              [fmt(abcInsumosCurva.total),abcInsumoTipo==="INSUMO"?"Custo em insumos":abcInsumoTipo==="COMPOSICAO"?"Custo em composições":"Custo analítico",C.yellow],
+              [abcInsumos.semPreco.length,"Sem preço",abcInsumos.semPreco.length?C.red:C.green],
             ].map(([valor,label,cor])=><div key={label} style={{background:"var(--arcd-surface-page)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderTop:`3px solid ${cor}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
               <p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:cor}}>{valor}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-half)"}}>{label}</p>
             </div>)}
           </div>
           {/* Familia primeiro: a curva e recalculada dentro do que voce escolheu. */}
           <div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap",alignItems:"center"}}>
-            <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",letterSpacing:"var(--arcd-letter-spacing-body)"}}>MOSTRAR</span>
-            {[["INSUMO","SÓ INSUMOS"],["COMPOSICAO","SÓ COMPOSIÇÕES"],["TODOS","TUDO JUNTO"]].map(([valor,label])=>(
+            <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",letterSpacing:"var(--arcd-letter-spacing-body)"}}>Mostrar</span>
+            {[["INSUMO","Só insumos"],["COMPOSICAO","Só composições"],["TODOS","Tudo junto"]].map(([valor,label])=>(
               <StandardButton variant="secondary" key={valor} onClick={()=>{setAbcInsumoTipo(valor);setAbcInsumoFiltro("todas");}}>{label}</StandardButton>
             ))}
           </div>
           <div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap"}}>
-            {["todas","A","B","C"].map(classe=><StandardButton variant="secondary" key={classe} onClick={()=>setAbcInsumoFiltro(classe)}>{classe==="todas"?"TODAS":`CLASSE ${classe}`}</StandardButton>)}
+            {["todas","A","B","C"].map(classe=><StandardButton variant="secondary" key={classe} onClick={()=>setAbcInsumoFiltro(classe)}>{classe==="todas"?"Todas":`CLASSE ${classe}`}</StandardButton>)}
           </div>
           <div style={{overflowX:"auto",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",background:"var(--arcd-surface-page)"}}>
             <table className="arcd-data-table__table" style={{width:"100%",minWidth:940,borderCollapse:"collapse"}}>
-              <thead><tr style={{background:"var(--arcd-surface-muted)"}}>{["CL.","TIPO","FONTE","CÓDIGO","DESCRIÇÃO","UN.","QUANTIDADE","CUSTO UNIT.","CUSTO TOTAL","%","% ACUM."].map(h=><th key={h} style={{padding:"var(--arcd-space-2)",textAlign:h.includes("CUSTO")||h.includes("%")||h==="QUANTIDADE"?"right":"left",color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-label)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
+              <thead><tr style={{background:"var(--arcd-surface-muted)"}}>{["CL.","Tipo","Fonte","Código","Descrição","UN.","Quantidade","Custo unit.","Custo total","%","% acum."].map(h=><th key={h} style={{padding:"var(--arcd-space-2)",textAlign:h.includes("Custo")||h.includes("%")||h==="Quantidade"?"right":"left",color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-label)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
               <tbody>{abcInsumosCurva.itens.filter(item=>abcInsumoFiltro==="todas"||item.classe===abcInsumoFiltro).map(item=><tr key={`${item.tipo}-${item.fonte}-${item.codigo}-${item.unidade}`} style={{borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>
                 <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",fontWeight:"var(--arcd-font-weight-semibold)",color:CLASSE_ABC[item.classe].cor}}>{item.classe}</td>
-                <td title={item.tipo==="COMPOSICAO"?"Composição que a base analítica não abriu em insumos":"Insumo"} style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",fontWeight:"var(--arcd-font-weight-semibold)",fontSize:"var(--arcd-type-table)",color:item.tipo==="COMPOSICAO"?"var(--arcd-success-text)":"var(--arcd-warning-text)"}}>{item.tipo==="COMPOSICAO"?"COMPOSIÇÃO":"INSUMO"}</td>
+                <td title={item.tipo==="COMPOSICAO"?"Composição que a base analítica não abriu em insumos":"Insumo"} style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",fontWeight:"var(--arcd-font-weight-semibold)",fontSize:"var(--arcd-type-table)",color:item.tipo==="COMPOSICAO"?"var(--arcd-success-text)":"var(--arcd-warning-text)"}}>{item.tipo==="COMPOSICAO"?"Composição":"Insumo"}</td>
                 <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",fontWeight:"var(--arcd-font-weight-semibold)",color:item.fonte==="ORSE"?"var(--arcd-action-primary)":"var(--arcd-action-primary)"}}>{item.fonte}</td>
                 <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",color:"var(--arcd-text-primary)"}}>{item.codigo}</td>
                 <td title={item.descricao} style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",color:"var(--arcd-text-primary)",maxWidth:440,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{item.descricao}</td>
@@ -5262,26 +5065,26 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
               acionavel acima ja mostra a mesma informacao com codigo, descricao
               e custo, que e o que importa para ir buscar a composicao certa. */}
           {abcInsumos.semPreco.length>0&&<div style={{background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
-            <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-danger-text)",lineHeight:"var(--arcd-line-height-normal)"}}><b>SEM PREÇO:</b> {abcInsumos.semPreco.slice(0,20).join(", ")}{abcInsumos.semPreco.length>20?"...":""}</p>
+            <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-danger-text)",lineHeight:"var(--arcd-line-height-normal)"}}><b>Sem preço:</b> {abcInsumos.semPreco.slice(0,20).join(", ")}{abcInsumos.semPreco.length>20?"...":""}</p>
           </div>}
           </>}
 
           {abcTipo==="composicoes"&&<>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}>
-              <div><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>CURVA ABC DE COMPOSIÇÕES</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Somente serviços e composições lançados no orçamento. Insumos analíticos não entram nesta curva.</p></div>
-              <Btn size="sm" v="success" onClick={exportXLSXCurvaABC}>EXCEL</Btn>
+              <div><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Curva ABC de composições</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Somente serviços e composições lançados no orçamento. Insumos analíticos não entram nesta curva.</p></div>
+              <Btn size="sm" v="ghost" onClick={exportXLSXCurvaABC}>Excel</Btn>
             </div>
             <div style={{display:"grid",gridTemplateColumns:cols(2,4,4),gap:"var(--arcd-space-2)"}}>
-              <div style={{background:"var(--arcd-surface-page)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderTop:"3px solid var(--arcd-action-primary)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}><p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)"}}>{abc?.itens?.length||0}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-half)"}}>COMPOSIÇÕES CONSOLIDADAS</p></div>
-              <div style={{background:"var(--arcd-surface-page)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderTop:"3px solid var(--arcd-action-primary)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}><p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)"}}>{fmt(abc?.totalCD||0)}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-half)"}}>CUSTO DIRETO DAS COMPOSIÇÕES</p></div>
+              <div style={{background:"var(--arcd-surface-page)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderTop:"3px solid var(--arcd-action-primary)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}><p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)"}}>{abc?.itens?.length||0}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-half)"}}>Composições consolidadas</p></div>
+              <div style={{background:"var(--arcd-surface-page)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderTop:"3px solid var(--arcd-action-primary)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}><p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)"}}>{fmt(abc?.totalCD||0)}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-half)"}}>Custo direto das composições</p></div>
               {(abc?.resumo||[]).map(r=><div key={r.classe} style={{background:"var(--arcd-surface-page)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderTop:`3px solid ${r.cor}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}><p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:r.cor}}>{r.qtd}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-half)"}}>CLASSE {r.classe} · {fmtPct(r.pctValor)}</p></div>)}
             </div>
             <div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap"}}>
-              {["todas","A","B","C"].map(classe=><StandardButton variant="secondary" key={classe} onClick={()=>setAbcFiltro(classe)}>{classe==="todas"?"TODAS":`CLASSE ${classe}`}</StandardButton>)}
+              {["todas","A","B","C"].map(classe=><StandardButton variant="secondary" key={classe} onClick={()=>setAbcFiltro(classe)}>{classe==="todas"?"Todas":`CLASSE ${classe}`}</StandardButton>)}
             </div>
             <div style={{overflowX:"auto",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",background:"var(--arcd-surface-page)"}}>
               <table className="arcd-data-table__table" style={{width:"100%",minWidth:940,borderCollapse:"collapse"}}>
-                <thead><tr style={{background:"var(--arcd-surface-muted)"}}>{["CL.","FONTE","CÓDIGO","DESCRIÇÃO DA COMPOSIÇÃO","UN.","QUANTIDADE","CUSTO UNIT.","CUSTO TOTAL","%","% ACUM."].map(h=><th key={h} style={{padding:"var(--arcd-space-2)",textAlign:h.includes("CUSTO")||h.includes("%")||h==="QUANTIDADE"?"right":"left",color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-label)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
+                <thead><tr style={{background:"var(--arcd-surface-muted)"}}>{["CL.","Fonte","Código","Descrição da composição","UN.","Quantidade","Custo unit.","Custo total","%","% acum."].map(h=><th key={h} style={{padding:"var(--arcd-space-2)",textAlign:h.includes("Custo")||h.includes("%")||h==="Quantidade"?"right":"left",color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-label)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
                 <tbody>{(abc?.itens||[]).filter(item=>abcFiltro==="todas"||item.classe===abcFiltro).map(item=><tr key={`${item.codigo}-${item.ordem}`} style={{borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>
                   <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",fontWeight:"var(--arcd-font-weight-semibold)",color:CLASSE_ABC[item.classe].cor}}>{item.classe}</td><td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",fontWeight:"var(--arcd-font-weight-semibold)",color:item.fonte==="ORSE"?"var(--arcd-action-primary)":"var(--arcd-action-primary)"}}>{item.fonte||"-"}</td><td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",color:"var(--arcd-text-primary)"}}>{item.codigo}</td>
                   <td title={item.descricao} style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",color:"var(--arcd-text-primary)",maxWidth:440,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{item.descricao}</td><td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",color:"var(--arcd-text-secondary)"}}>{item.unidade}</td>
@@ -5307,8 +5110,8 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
         <div style={{display:"grid",gridTemplateColumns:cols("1fr","1fr","300px minmax(0,1fr)"),gap:"var(--arcd-space-2)",alignItems:"start"}}>
           <div style={{background:"var(--arcd-surface-page)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2)"}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-1)",marginBottom:"var(--arcd-space-2)"}}>
-              <div><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>COMPOSIÇÕES SALVAS</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{contar(composicoesEmpresa.length,"cadastrada","cadastradas")} na empresa</p></div>
-              <Btn size="sm" v="ghost" onClick={()=>novaComposicao()}>NOVA</Btn>
+              <div><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Composições salvas</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{contar(composicoesEmpresa.length,"cadastrada","cadastradas")} na empresa</p></div>
+              <Btn size="sm" v="ghost" onClick={()=>novaComposicao()}>Nova</Btn>
             </div>
             <Inp label="Buscar nas composições salvas" value={buscaComposicoesSalvas} onChange={setBuscaComposicoesSalvas} placeholder="Ex.: baldrame concreto — palavras em qualquer ordem"/>
             <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)"}}>{composicoesEmpresa.filter(comp=>correspondeBuscaComposicao(comp,buscaComposicoesSalvas)).map(comp=>{
@@ -5329,34 +5132,34 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
           </div>
           <div style={{background:"var(--arcd-surface-page)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-3)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}>
-              <div><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{compForm.id?"EDITAR COMPOSIÇÃO":"NOVA COMPOSIÇÃO PRÓPRIA"}</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Comece do zero ou traga uma composição pronta da base e ajuste coeficientes e preços. O custo unitário é calculado pelos coeficientes.</p></div>
+              <div><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{compForm.id?"Editar composição":"Nova composição própria"}</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Comece do zero ou traga uma composição pronta da base e ajuste coeficientes e preços. O custo unitário é calculado pelos coeficientes.</p></div>
               <Btn size="sm" v="info" onClick={()=>{setCompTipoBusca("COMPOSICAO");buscaCompRef.current?.focus();}}>
                 <Ic n="copy"/> IMPORTAR DA BASE
               </Btn>
             </div>
             <div style={{display:"grid",gridTemplateColumns:formGrid(3),gap:"var(--arcd-space-2)"}}>
               <Inp label="Código automático" value={compForm.codigo} onChange={()=>{}} disabled/>
-              <Inp label="Unidade *" value={compForm.unidade} onChange={valor=>setCompForm(form=>({...form,unidade:valor}))} placeholder="M2"/>
-              <div className="arcd-tint"><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>CUSTO UNITÁRIO</p><p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",marginTop:"var(--arcd-space-half)"}}>{fmt(custoCompForm)}</p></div>
+              <Inp label="Unidade *" error={compErro&&!String(compForm.unidade||"").trim()?"Informe a unidade.":""} value={compForm.unidade} onChange={valor=>setCompForm(form=>({...form,unidade:valor}))} placeholder="M2"/>
+              <div className="arcd-tint"><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>Custo unitário</p><p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",marginTop:"var(--arcd-space-half)"}}>{fmt(custoCompForm)}</p></div>
             </div>
-            <Inp label="Descrição *" value={compForm.descricao} onChange={valor=>setCompForm(form=>({...form,descricao:valor}))} placeholder="DESCRIÇÃO DA COMPOSIÇÃO"/>
-            {compForm.origemCodigo&&<div className="arcd-tint"><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>COMPOSIÇÃO COPIADA DE</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-half)"}}>{compForm.origemFonte} {compForm.origemCodigo}{compForm.origemDataBase?` · ${compForm.origemDataBase}`:""}{compForm.origemUf?` · ${compForm.origemUf}`:""}</p></div>}
+            <Inp label="Descrição *" error={compErro&&!String(compForm.descricao||"").trim()?"Informe a descrição.":""} value={compForm.descricao} onChange={valor=>setCompForm(form=>({...form,descricao:valor}))} placeholder="Descrição da composição"/>
+            {compForm.origemCodigo&&<div className="arcd-tint"><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>Composição copiada de</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-half)"}}>{compForm.origemFonte} {compForm.origemCodigo}{compForm.origemDataBase?` · ${compForm.origemDataBase}`:""}{compForm.origemUf?` · ${compForm.origemUf}`:""}</p></div>}
             <div style={{position:"relative"}}>
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"end",gap:"var(--arcd-space-2)",flexWrap:"wrap",marginBottom:"var(--arcd-space-1)"}}>
-                <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase"}}>Pesquisar nas bases vinculadas</p>
+                <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)"}}>Pesquisar nas bases vinculadas</p>
                 {tiposDaBusca}
               </div>
               <Inp inputRef={buscaCompRef} value={compBusca} onChange={setCompBusca} placeholder={compTipoBusca==="INSUMO"?"Pesquisar insumo por código ou descrição...":compTipoBusca==="COMPOSICAO"?"Pesquisar composição pronta para importar...":"Pesquisar insumo ou composição..."}/>
               {compItemSubstituirId&&<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-1)",padding:"var(--arcd-space-1) var(--arcd-space-2)",borderRadius:"var(--arcd-radius-control)",background:"color-mix(in srgb, var(--arcd-warning-text) 6%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-warning-text) 27%, transparent)",fontSize:"var(--arcd-type-label)",color:"var(--arcd-warning-text)"}}><span>Selecione abaixo o insumo que substituirá a linha escolhida.</span><StandardButton variant="secondary" onClick={()=>{setCompItemSubstituirId("");setCompBusca("");}}>Cancelar</StandardButton></div>}
               {(compBusca.trim().length>=2||compBuscaLoading)&&<div style={{marginTop:"var(--arcd-space-1)",maxHeight:240,overflowY:"auto",border:"var(--arcd-border-width) solid var(--arcd-action-primary)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-1)"}}>
-                {compBuscaLoading&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",padding:"var(--arcd-space-1)"}}>PESQUISANDO...</p>}
+                {compBuscaLoading&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",padding:"var(--arcd-space-1)"}}>Pesquisando...</p>}
                 {compBuscaAviso&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-warning-text)",padding:"var(--arcd-space-1)"}}>{compBuscaAviso}</p>}
                 {compResultados.map((item,index)=><div key={`${item.fonte}-${item.codigo}-${index}`} style={{display:"grid",gridTemplateColumns:"105px minmax(0,1fr) 82px auto",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-1) var(--arcd-space-2)",borderTop:index?"var(--arcd-border-width) solid var(--arcd-border-default)":"none",alignItems:"center"}}>
                   {dadosDoItem(item)}
                   <span style={{display:"flex",gap:"var(--arcd-space-1)"}}>
                     <StandardButton variant="secondary" onClick={()=>analisarItemReferencia(item)}>Analisar</StandardButton>
                     <StandardButton variant="secondary" onClick={()=>adicionarItemComposicao(item)} title={item.tipoItem==="COMPOSICAO"?"Usar como composição auxiliar":"Adicionar insumo"}>+</StandardButton>
-                    {item.tipoItem==="COMPOSICAO"&&<StandardButton variant="secondary" disabled={!!clonandoComposicao} onClick={()=>clonarComposicaoReferencia(item)} style={{whiteSpace:"nowrap"}}>{clonandoComposicao===`${item.fonte}|${item.codigo}`?"COPIANDO...":"CLONAR"}</StandardButton>}
+                    {item.tipoItem==="COMPOSICAO"&&<StandardButton variant="secondary" disabled={!!clonandoComposicao} onClick={()=>clonarComposicaoReferencia(item)} style={{whiteSpace:"nowrap"}}>{clonandoComposicao===`${item.fonte}|${item.codigo}`?"Copiando...":"Clonar"}</StandardButton>}
                   </span>
                 </div>)}
                 {!compBuscaLoading&&!compResultados.length&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",textAlign:"center",padding:"var(--arcd-space-2)"}}>Nenhum resultado.</p>}
@@ -5378,7 +5181,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
               </Modal>}
             </div>
             <div style={{overflowX:"auto",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)"}}><table className="arcd-data-table__table" style={{width:"100%",minWidth:750,borderCollapse:"collapse"}}>
-              <thead><tr style={{background:"var(--arcd-surface-muted)"}}>{["TIPO","FONTE","CÓDIGO","DESCRIÇÃO","UN.","COEFICIENTE","PREÇO UNIT.","TOTAL",""] .map(h=><th key={h} style={{padding:"var(--arcd-space-1)",textAlign:h.includes("PREÇO")||h==="TOTAL"||h==="COEFICIENTE"?"right":"left",color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-label)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>{h}</th>)}</tr></thead>
+              <thead><tr style={{background:"var(--arcd-surface-muted)"}}>{["Tipo","Fonte","Código","Descrição","UN.","Coeficiente","Preço unit.","Total",""] .map(h=><th key={h} style={{padding:"var(--arcd-space-1)",textAlign:h.includes("Preço")||h==="Total"||h==="Coeficiente"?"right":"left",color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-label)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>{h}</th>)}</tr></thead>
               <tbody>{(compForm.itens||[]).map(item=><tr key={item.id} style={{borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>
                 <td style={{padding:"var(--arcd-space-1)",color:"var(--arcd-text-secondary)"}}>{item.tipoItem}</td><td style={{padding:"var(--arcd-space-1)",fontWeight:"var(--arcd-font-weight-semibold)",color:item.fonte==="ORSE"?"var(--arcd-action-primary)":"var(--arcd-action-primary)"}}>{item.fonte}</td><td style={{padding:"var(--arcd-space-1)"}}>{item.codigo}</td>
                 <td style={{padding:"var(--arcd-space-1)",maxWidth:300}}><StandardInput title="Edite para pesquisar e substituir este insumo" value={compItemSubstituirId===item.id?compBusca:item.descricao} onFocus={()=>{setCompItemSubstituirId(item.id);setCompTipoBusca("INSUMO");setCompBusca(item.descricao||"");}} onChange={e=>{setCompItemSubstituirId(item.id);setCompTipoBusca("INSUMO");setCompBusca(e.target.value);}} style={{width:"100%",boxSizing:"border-box",padding:"var(--arcd-space-1)",border:`var(--arcd-border-width) solid ${compItemSubstituirId===item.id?"var(--arcd-action-primary)":"var(--arcd-border-default)"}`,borderRadius:"var(--arcd-radius-control)",background:"var(--arcd-surface-page)",color:"var(--arcd-text-primary)",fontSize:"var(--arcd-type-control)"}}/></td><td style={{padding:"var(--arcd-space-1)"}}>{item.unidade}</td>
@@ -5387,7 +5190,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                 <td style={{padding:"var(--arcd-space-1)",textAlign:"right",fontWeight:"var(--arcd-font-weight-semibold)"}}>{fmt(Number(item.coeficiente||0)*Number(item.precoUnit||0))}</td><td style={{padding:"var(--arcd-space-1)"}}><StandardButton variant="secondary" onClick={()=>setCompForm(form=>({...form,itens:form.itens.filter(x=>x.id!==item.id)}))}>x</StandardButton></td>
               </tr>)}</tbody>
             </table>{!(compForm.itens||[]).length&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",textAlign:"center",padding:"var(--arcd-space-3)"}}>Pesquise e adicione os insumos.</p>}</div>
-            <div style={{display:"flex",gap:"var(--arcd-space-2)",justifyContent:"flex-end"}}><Btn v="ghost" onClick={()=>novaComposicao()}>LIMPAR</Btn><Btn onClick={salvarComposicaoPropria}><Ic n="check"/> SALVAR COMPOSIÇÃO</Btn></div>
+            <div style={{display:"flex",gap:"var(--arcd-space-2)",justifyContent:"flex-end"}}><Btn v="ghost" onClick={()=>novaComposicao()}>Limpar</Btn><Btn onClick={salvarComposicaoPropria}><Ic n="check"/> Salvar composição</Btn></div>
           </div>
         </div>
       </>}
@@ -5493,7 +5296,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
           <details className="memory-disclosure">
             <summary>Importar projeto PDF</summary>
             <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
-            <div><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>IMPORTAR PROJETO (PDF)</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Sinalize qual documento é e o sistema tenta preencher a memória de cálculo sozinho - você sempre confere antes de aplicar.</p></div>
+            <div><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Importar projeto (PDF)</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Sinalize qual documento é e o sistema tenta preencher a memória de cálculo sozinho - você sempre confere antes de aplicar.</p></div>
             <SelectControl aria-label="Tipo de documento do PDF" value={pdfTipoDocumento} onChange={e=>setPdfTipoDocumento(e.target.value)} className="max-w-[22.5rem]">
               <option value="estrutural-completo">Projeto estrutural completo - Fundação, Pilares, Vigas e Laje</option>
               <option value="quantitativos">Quantitativos de superfícies e volumes - concreto/fôrma de vigas e laje</option>
@@ -5552,7 +5355,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                   </p>;
                 })}
               </div>
-              <div style={{display:"flex",gap:"var(--arcd-space-2)"}}><Btn size="sm" v="ghost" onClick={()=>setPdfPreviewCompleto(null)}>DESCARTAR</Btn><Btn size="sm" onClick={()=>setConfirmarAplicarPdf(true)}><Ic n="check"/> APLICAR (SUBSTITUI A VERSÃO ANTERIOR)</Btn></div>
+              <div style={{display:"flex",gap:"var(--arcd-space-2)"}}><Btn size="sm" v="ghost" onClick={()=>setPdfPreviewCompleto(null)}>Descartar</Btn><Btn size="sm" onClick={()=>setConfirmarAplicarPdf(true)}><Ic n="check"/> Aplicar (substitui a versão anterior)</Btn></div>
             </div>}
 
             {pdfPreviewQuantitativos&&<div style={CAIXA_CONFERENCIA}>
@@ -5564,7 +5367,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                   {grupo.areaMacicaLajeM2||grupo.areaVigotaLajeM2?` · área da laje ${grupo.areaMacicaLajeM2?.toFixed(2)}m² maciça + ${grupo.areaVigotaLajeM2?.toFixed(2)}m² vigota`:""}
                 </p>)}
               </div>
-              <div style={{display:"flex",gap:"var(--arcd-space-2)"}}><Btn size="sm" v="ghost" onClick={()=>setPdfPreviewQuantitativos(null)}>DESCARTAR</Btn><Btn size="sm" onClick={()=>setConfirmarAplicarQuantitativos(true)}><Ic n="check"/> APLICAR NAS TABELAS</Btn></div>
+              <div style={{display:"flex",gap:"var(--arcd-space-2)"}}><Btn size="sm" v="ghost" onClick={()=>setPdfPreviewQuantitativos(null)}>Descartar</Btn><Btn size="sm" onClick={()=>setConfirmarAplicarQuantitativos(true)}><Ic n="check"/> Aplicar nas tabelas</Btn></div>
             </div>}
           </div>
           </details>
@@ -5613,7 +5416,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
             )}
 
             <div style={{flex:1,minWidth:0,display:"flex",flexDirection:"column",gap:"var(--arcd-space-6)"}}>
-              <FloorSection id="fundacao" sectionRef={registrarSecaoMemoria("fundacao")} title="FUNDAÇÃO"
+              <FloorSection id="fundacao" sectionRef={registrarSecaoMemoria("fundacao")} title="Fundação"
                 resumo={<>
                   <Metric label="Escavação" value={fmtNum(resumoSapatasFundacao.totais.volumeEscavacao)} unit="m³"/>
                   <Metric label="Concreto" value={fmtNum(resumoSapatasFundacao.totais.volumeSapata)} unit="m³"/>
@@ -5624,16 +5427,16 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                   <summary>Dimensões, armaduras e conferência das sapatas · {sapatasFundacao.length} tipos</summary>
             <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}>
-                <div><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>SAPATAS</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Uma linha por tipo de sapata (peças com a mesma dimensão), com a quantidade de peças daquele tipo - mesmo agrupamento que o próprio projeto estrutural já usa.</p></div>
+                <div><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Sapatas</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Uma linha por tipo de sapata (peças com a mesma dimensão), com a quantidade de peças daquele tipo - mesmo agrupamento que o próprio projeto estrutural já usa.</p></div>
                 <div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap",alignItems:"center"}}>
                   <div title="Espaçamento das colunas na tela - vale para a memória de cálculo de todos os orçamentos até você trocar de novo" style={{display:"flex",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",overflow:"hidden"}}>
-                    {[["compacto","COMPACTO"],["normal","NORMAL"],["confortavel","CONFORTÁVEL"]].map(([valor,label])=>(
+                    {[["compacto","Compacto"],["normal","Normal"],["confortavel","Confortável"]].map(([valor,label])=>(
                       <StandardButton variant="secondary" key={valor} aria-pressed={densidadeMemoria===valor} onClick={()=>salvarDensidadeMemoria(valor)}>{label}</StandardButton>
                     ))}
                   </div>
-                  <Btn size="sm" v="ghost" onClick={exportPDFSapatas} title="Gera uma versão em A3 paisagem para imprimir ou salvar como PDF"><Ic n="file"/> PDF / IMPRIMIR</Btn>
-                  <Btn size="sm" v="success" onClick={exportXLSXSapatas}><Ic n="download"/> EXCEL</Btn>
-                  <Btn size="sm" v="info" onClick={adicionarSapataTipo}><Ic n="plus"/> NOVO TIPO</Btn>
+                  <Btn size="sm" v="ghost" onClick={exportPDFSapatas} title="Gera uma versão em A3 paisagem para imprimir ou salvar como PDF"><Ic n="file"/> PDF / imprimir</Btn>
+                  <Btn size="sm" v="ghost" onClick={exportXLSXSapatas}><Ic n="download"/> Excel</Btn>
+                  <Btn size="sm" v="info" onClick={adicionarSapataTipo}><Ic n="plus"/> Novo tipo</Btn>
                 </div>
               </div>
 
@@ -5660,16 +5463,16 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                 <div style={{display:"flex",gap:"var(--arcd-space-2)",flexWrap:"wrap",alignItems:"flex-end"}}>
                   <label style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-half)"}}><span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)"}}>FOLGA PADRÃO (m)</span><StandardInput type="number" step="any" min="0" value={padraoEscavacaoFundacao.folga} onChange={e=>salvarPadraoEscavacaoFundacao({folga:e.target.value.replace(",",".")})} style={{width:80,padding:"var(--arcd-space-1) var(--arcd-space-2)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",background:"var(--arcd-surface-card)",color:"var(--arcd-text-primary)",textAlign:"right"}}/></label>
                   <label style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-half)"}}><span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)"}}>PROFUNDIDADE PADRÃO (m)</span><StandardInput type="number" step="any" min="0" value={padraoEscavacaoFundacao.profundidade} onChange={e=>salvarPadraoEscavacaoFundacao({profundidade:e.target.value.replace(",",".")})} style={{width:90,padding:"var(--arcd-space-1) var(--arcd-space-2)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",background:"var(--arcd-surface-card)",color:"var(--arcd-text-primary)",textAlign:"right"}}/></label>
-                  <Btn size="sm" onClick={aplicarPadraoEscavacaoATodos} disabled={!sapatasFundacao.length}><Ic n="check"/> APLICAR A TODOS OS TIPOS</Btn>
+                  <Btn size="sm" onClick={aplicarPadraoEscavacaoATodos} disabled={!sapatasFundacao.length}><Ic n="check"/> Aplicar a todos os tipos</Btn>
                 </div>
               </div>
 
               <details open={larguraColunasAberto} onToggle={e=>setLarguraColunasAberto(e.target.open)} style={{background:"var(--arcd-surface-page)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
-                <summary style={{cursor:"pointer",fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>AJUSTAR LARGURA DAS COLUNAS <span style={{fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)"}}>(vale pra empresa inteira, até você trocar de novo)</span></summary>
+                <summary style={{cursor:"pointer",fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Ajustar largura das colunas <span style={{fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)"}}>(vale pra empresa inteira, até você trocar de novo)</span></summary>
                 <div style={{display:"flex",flexWrap:"wrap",gap:"var(--arcd-space-1) var(--arcd-space-2)",marginTop:"var(--arcd-space-2)",maxHeight:180,overflowY:"auto"}}>
                   {COLUNAS_SAPATAS.filter(col=>col.chave!=="acoes").map(col=>(
                     <label key={col.chave} style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-1)"}}>
-                      <span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",minWidth:98}}>{col.rotulo||"AÇÕES"}</span>
+                      <span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",minWidth:98}}>{col.rotulo||"Ações"}</span>
                       <StandardInput type="number" min={col.largura} step="1" value={larguraColunaEfetiva(col.chave)} onChange={e=>salvarLarguraColunaSapatas(col.chave,e.target.value)}
                         style={{width:52,padding:"var(--arcd-space-half) var(--arcd-space-1)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",background:"var(--arcd-surface-card)",color:"var(--arcd-text-primary)",textAlign:"right",fontSize:"var(--arcd-type-control)"}}/>
                     </label>
@@ -5782,7 +5585,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                   </tbody>
                   {resumoSapatasFundacao.linhas.length>0&&<tfoot>
                     <tr style={{background:"var(--arcd-surface-muted)",fontWeight:"var(--arcd-font-weight-semibold)"}}>
-                      <td style={{padding:dSapatas.padHeader,position:"sticky",left:0,zIndex:1,background:"var(--arcd-surface-muted)"}}>TOTAIS</td>
+                      <td style={{padding:dSapatas.padHeader,position:"sticky",left:0,zIndex:1,background:"var(--arcd-surface-muted)"}}>Totais</td>
                       <td style={{position:"sticky",left:larguraColunaEfetiva("tipo"),zIndex:1,background:"var(--arcd-surface-muted)",borderRight:"var(--arcd-border-width) solid var(--arcd-border-default)"}}/>
                       <td/><td/><td/><td/><td/><td/>
                       <td style={{padding:dSapatas.padHeader,textAlign:"right",color:"var(--arcd-action-primary)"}}>{resumoSapatasFundacao.totais.volumeEscavacao.toFixed(2)}</td>
@@ -5798,7 +5601,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                     </tr>
                   </tfoot>}
                 </table>
-                {!resumoSapatasFundacao.linhas.length&&<p style={{padding:"var(--arcd-space-5)",textAlign:"center",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Nenhum tipo de sapata cadastrado. Clique em "NOVO TIPO" para começar.</p>}
+                {!resumoSapatasFundacao.linhas.length&&<p style={{padding:"var(--arcd-space-5)",textAlign:"center",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Nenhum tipo de sapata cadastrado. Clique em "Novo tipo" para começar.</p>}
               </div>
 
               <details className="memory-disclosure sapata-technical-details"><summary>Referências do projeto e armaduras superiores</summary>
@@ -5811,12 +5614,12 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                 </div>}
                 {s.alturasProjetoCm&&!s.geometriaProjeto&&<>
                   <p>Alturas impressas: {s.alturasProjetoCm} cm. Informe os quantitativos conferidos por peça, considerando o topo inclinado. As colunas de base/tronco não decompõem esse volume conferido.</p>
-                  <EditableField label="CONCRETO CONFERIDO (M³/PEÇA)" value={s.volumeConferidoM3??""} onChange={v=>atualizarSapataTipo(s.id,{volumeConferidoM3:v,geometriaPendente:!(v!==""&&Number(v)>0&&Number(s.formaConferidaM2)>0)})}/>
-                  <EditableField label="FÔRMA CONFERIDA (M²/PEÇA)" value={s.formaConferidaM2??""} onChange={v=>atualizarSapataTipo(s.id,{formaConferidaM2:v,geometriaPendente:!(v!==""&&Number(v)>0&&Number(s.volumeConferidoM3)>0)})}/>
+                  <EditableField label="Concreto conferido (m³/peça)" value={s.volumeConferidoM3??""} onChange={v=>atualizarSapataTipo(s.id,{volumeConferidoM3:v,geometriaPendente:!(v!==""&&Number(v)>0&&Number(s.formaConferidaM2)>0)})}/>
+                  <EditableField label="Fôrma conferida (m²/peça)" value={s.formaConferidaM2??""} onChange={v=>atualizarSapataTipo(s.id,{formaConferidaM2:v,geometriaPendente:!(v!==""&&Number(v)>0&&Number(s.volumeConferidoM3)>0)})}/>
                 </>}
                 {(s.armadurasSuperiores||[]).map((a,i)=><div key={i}>
                   <p>Armadura superior {i===0?"X":"Y"}: {a.quantidade} barras Ø{a.bitola}. Comprimento médio, conferir barras variáveis.</p>
-                  <EditableField label="COMPRIMENTO SUPERIOR (M)" value={a.comprimento} onChange={v=>atualizarSapataTipo(s.id,{armadurasSuperiores:s.armadurasSuperiores.map((arm,j)=>j===i?{...arm,comprimento:v}:arm)})}/>
+                  <EditableField label="Comprimento superior (m)" value={a.comprimento} onChange={v=>atualizarSapataTipo(s.id,{armadurasSuperiores:s.armadurasSuperiores.map((arm,j)=>j===i?{...arm,comprimento:v}:arm)})}/>
                 </div>)}
               </details>)}
               </details>
@@ -5827,7 +5630,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                     <b style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>∅{l.bitola}mm</b><span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginLeft:"var(--arcd-space-1)"}}>{l.kg.toFixed(1)} kg</span>
                   </div>)}
                   <div style={{border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 33%, transparent)",background:"color-mix(in srgb, var(--arcd-action-primary) 5%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-1) var(--arcd-space-2)"}}>
-                    <b style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)"}}>TOTAL</b><span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",marginLeft:"var(--arcd-space-1)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{resumoSapatasFundacao.totais.pesoAco.toFixed(1)} kg</span>
+                    <b style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)"}}>Total</b><span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",marginLeft:"var(--arcd-space-1)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{resumoSapatasFundacao.totais.pesoAco.toFixed(1)} kg</span>
                   </div>
                 </div>
               </div>}
@@ -5882,7 +5685,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
             return (
               <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
                 <div style={{background:"var(--arcd-surface-page)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-3)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
-                  <div><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>IMPORTAR PROJETO HIDROSSANITÁRIO (PDF)</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Lê a folha "Tabelas e Detalhes" do projeto (a que consolida o quantitativo da obra inteira) e preenche as 8 tabelas abaixo - você sempre confere antes de aplicar.</p></div>
+                  <div><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Importar projeto hidrossanitário (PDF)</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Lê a folha "Tabelas e Detalhes" do projeto (a que consolida o quantitativo da obra inteira) e preenche as 8 tabelas abaixo - você sempre confere antes de aplicar.</p></div>
                   {seletorPdf("hidrossanitario")}
                   {pdfPreviewHidrossanitario&&<div style={CAIXA_CONFERENCIA}>
                     <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-success-text)"}}>Encontrado - confira antes de aplicar.</p>
@@ -5894,7 +5697,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                         <p key={chave} style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-primary)"}}><b>{label}:</b> {contar(pdfPreviewHidrossanitario[chave].length,"linha","linhas")}</p>
                       ))}
                     </div>
-                    <div style={{display:"flex",gap:"var(--arcd-space-2)"}}><Btn size="sm" v="ghost" onClick={()=>setPdfPreviewHidrossanitario(null)}>DESCARTAR</Btn><Btn size="sm" onClick={()=>setConfirmarAplicarHidrossanitario(true)}><Ic n="check"/> APLICAR (SUBSTITUI A VERSÃO ANTERIOR)</Btn></div>
+                    <div style={{display:"flex",gap:"var(--arcd-space-2)"}}><Btn size="sm" v="ghost" onClick={()=>setPdfPreviewHidrossanitario(null)}>Descartar</Btn><Btn size="sm" onClick={()=>setConfirmarAplicarHidrossanitario(true)}><Ic n="check"/> Aplicar (substitui a versão anterior)</Btn></div>
                   </div>}
                 </div>
 
@@ -5906,7 +5709,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                 <div style={{background:"var(--arcd-surface-page)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-3)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
                   <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}>
                     <div>
-                      <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>ASSOCIAR ÀS COMPOSIÇÕES (IA)</p>
+                      <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Associar às composições (IA)</p>
                       <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)",maxWidth:520}}>Busca a composição SINAPI/ORSE mais próxima nas bases vinculadas a este orçamento para cada peça/conexão/tubo já lançado - associa direto quando só existe um candidato compatível, e só chama a IA para desempatar quando sobra mais de uma opção plausível. Só propõe - nada é adicionado ao orçamento sozinho, você confere e adiciona manualmente na aba Itens.</p>
                     </div>
                     <Btn size="sm" onClick={executarAssociacaoIA} disabled={matchIACarregando}>
@@ -5933,7 +5736,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                               <div key={item.id} style={{border:`var(--arcd-border-width) solid ${associado?"var(--arcd-success-text)"+"44":"var(--arcd-warning-text)"+"44"}`,background:associado?"color-mix(in srgb, var(--arcd-success-text) 3%, transparent)":"color-mix(in srgb, var(--arcd-warning-text) 3%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-half)"}}>
                                 <div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"baseline"}}>
                                   <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{item.descricao} <span style={{color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-medium)"}}>({fmtNum(item.quantidade)} {item.unidade})</span></p>
-                                  <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:associado?"var(--arcd-success-text)":"var(--arcd-warning-text)",whiteSpace:"nowrap"}}>{associado?"ASSOCIADO":"PENDENTE"}</span>
+                                  <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:associado?"var(--arcd-success-text)":"var(--arcd-warning-text)",whiteSpace:"nowrap"}}>{associado?"Associado":"Pendente"}</span>
                                 </div>
                                 {associado ? (
                                   <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>
@@ -5957,7 +5760,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                   })()}
                 </div>
 
-                <FloorSection id="hidrossanitario" sectionRef={registrarSecaoMemoria("hidrossanitario")} title="HIDROSSANITÁRIO"
+                <FloorSection id="hidrossanitario" sectionRef={registrarSecaoMemoria("hidrossanitario")} title="Hidrossanitário"
                   resumo={<>
                     <Metric label="Peças e conexões" value={fmtNum(totalPecas,0)} unit="un"/>
                     <Metric label="Tubulação" value={fmtNum(totalMetrosTubo)} unit="m"/>
@@ -5998,7 +5801,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
       {checkEdit&&<Modal title="Revisar item do orçamento" onClose={()=>setCheckEdit(null)} wide>
         <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
           <div style={{background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{checkEdit.titulo}</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)",marginTop:"var(--arcd-space-1)"}}>{checkEdit.detalhe}</p>{checkEdit.acaoSugerida&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-muted)",lineHeight:"var(--arcd-line-height-normal)",marginTop:"var(--arcd-space-1)"}}><b>Próxima ação sugerida:</b> {checkEdit.acaoSugerida}</p>}</div>
-          <div><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",marginBottom:"var(--arcd-space-1)"}}>Decisão do operador</p><div style={{display:"grid",gridTemplateColumns:formGrid(3),gap:"var(--arcd-space-1)"}}>{[["pendente","Pendente",C.orange],["corrigido","Corrigido",C.green],["ignorado","Ignorar",C.muted]].map(([status,label,color])=><StandardButton variant="secondary" key={status} onClick={()=>setCheckEdit(item=>({...item,status}))}>{label}</StandardButton>)}</div></div>
+          <div><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",marginBottom:"var(--arcd-space-1)"}}>Decisão do operador</p><div style={{display:"grid",gridTemplateColumns:formGrid(3),gap:"var(--arcd-space-1)"}}>{[["pendente","Pendente",C.orange],["corrigido","Corrigido",C.green],["ignorado","Ignorar",C.muted]].map(([status,label,color])=><StandardButton variant="secondary" key={status} onClick={()=>setCheckEdit(item=>({...item,status}))}>{label}</StandardButton>)}</div></div>
           <label style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)"}}><span style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Observação {checkEdit.status==="ignorado"?"*":""}</span><TextareaControl rows={4} value={checkEdit.observacao||""} onChange={e=>setCheckEdit(item=>({...item,observacao:e.target.value}))} placeholder={checkEdit.status==="corrigido"?"Descreva o que foi corrigido e onde conferir.":checkEdit.status==="ignorado"?"Justifique por que o item não se aplica ao escopo.":"Registre a dúvida, responsável ou ação combinada."} style={{background:"var(--arcd-surface-page)",border:"1.5px solid var(--arcd-border-default)",color:"var(--arcd-text-primary)",padding:"var(--arcd-space-2)",borderRadius:"var(--arcd-radius-control)",fontSize:"var(--arcd-type-control)",outline:"none",resize:"vertical",fontFamily:"var(--arcd-font-sans)"}}/></label>
           <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>A decisão ficará vinculada a este orçamento com operador e data. A IA nunca marca um item como corrigido ou ignorado automaticamente.</p>
           <div style={{display:"flex",gap:"var(--arcd-space-2)"}}><Btn v="ghost" onClick={()=>setCheckEdit(null)} full>Cancelar</Btn><Btn onClick={salvarRevisaoChecklist} full><Ic n="check"/> Salvar revisão</Btn></div>
@@ -6022,18 +5825,18 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
             </div>
           </div>
 
-          {analiseReferenciaLoading&&<p style={{padding:"var(--arcd-space-4)",textAlign:"center",fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>CARREGANDO ANÁLISE...</p>}
+          {analiseReferenciaLoading&&<p style={{padding:"var(--arcd-space-4)",textAlign:"center",fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>Carregando análise...</p>}
           {analiseReferenciaAviso&&<div className="arcd-tint is-warning" style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-warning-text)"}}>{analiseReferenciaAviso}</div>}
 
           {analiseReferencia.memoriaTexto&&<div style={{background:"var(--arcd-surface-page)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
-            <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginBottom:"var(--arcd-space-1)"}}>MEMÓRIA DE PREÇOS DO ITEM</p>
+            <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginBottom:"var(--arcd-space-1)"}}>Memória de preços do item</p>
             <pre style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)",whiteSpace:"pre-wrap",fontFamily:"var(--arcd-font-sans)",margin:0}}>{analiseReferencia.memoriaTexto}</pre>
           </div>}
 
           {analiseReferencia.tipoItem==="COMPOSICAO"&&!analiseReferenciaLoading&&analiseComponentes.length>0&&<>
-            <div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"center"}}><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>COMPOSIÇÃO ANALÍTICA DIRETA</p><b style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-action-primary)"}}>{fmt(analiseComponentes.reduce((s,item)=>s+Number(item.coeficiente||0)*precoDoItem(item,orc),0))}</b></div>
+            <div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"center"}}><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Composição analítica direta</p><b style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-action-primary)"}}>{fmt(analiseComponentes.reduce((s,item)=>s+Number(item.coeficiente||0)*precoDoItem(item,orc),0))}</b></div>
             <div style={{overflowX:"auto",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",maxHeight:390,overflowY:"auto"}}><table className="arcd-data-table__table" style={{width:"100%",minWidth:760,borderCollapse:"collapse"}}>
-              <thead className="arcd-sticky-table-header" style={{zIndex:1}}><tr style={{background:"var(--arcd-surface-muted)"}}>{["TIPO","FONTE","CÓDIGO","DESCRIÇÃO","UN.","COEFICIENTE","PREÇO UNIT.","TOTAL"].map(h=><th key={h} style={{padding:"var(--arcd-space-2) var(--arcd-space-1)",textAlign:["COEFICIENTE","PREÇO UNIT.","TOTAL"].includes(h)?"right":"left",color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-label)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>{h}</th>)}</tr></thead>
+              <thead className="arcd-sticky-table-header" style={{zIndex:1}}><tr style={{background:"var(--arcd-surface-muted)"}}>{["Tipo","Fonte","Código","Descrição","UN.","Coeficiente","Preço unit.","Total"].map(h=><th key={h} style={{padding:"var(--arcd-space-2) var(--arcd-space-1)",textAlign:["Coeficiente","Preço unit.","Total"].includes(h)?"right":"left",color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-label)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>{h}</th>)}</tr></thead>
               <tbody>{analiseComponentes.map((item,index)=><tr key={`${item.itemType}-${item.itemCode}-${index}`} style={{borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>
                 <td style={{padding:"var(--arcd-space-1)",color:item.itemType==="COMPOSICAO"?"var(--arcd-success-text)":"var(--arcd-warning-text)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{item.itemType}</td>
                 <td style={{padding:"var(--arcd-space-1)",fontWeight:"var(--arcd-font-weight-semibold)",color:item.fonte==="ORSE"?"var(--arcd-action-primary)":"var(--arcd-action-primary)"}}>{item.fonte}</td><td style={{padding:"var(--arcd-space-1)"}}>{item.itemCode}</td>
@@ -6050,11 +5853,15 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
             {analiseReferencia.tipoItem==="COMPOSICAO"
               && !/^(PR[ÓO]PRIA|EXTERNO|COTA[CÇ][AÃ]O)$/.test(String(analiseReferencia.fonte||"").toUpperCase())
               && !analiseReferencia.memoriaTexto
-              && <Btn v="success" onClick={()=>{const item=analiseReferencia;setAnaliseReferencia(null);clonarComposicaoReferencia(item);}}>CLONAR PARA A EMPRESA</Btn>}
-            <Btn v="ghost" onClick={()=>{setAnaliseReferencia(null);setAnaliseComponentes([]);setAnaliseReferenciaAviso("");}}>FECHAR</Btn>
+              && <Btn v="success" onClick={()=>{const item=analiseReferencia;setAnaliseReferencia(null);clonarComposicaoReferencia(item);}}>Clonar para a empresa</Btn>}
+            <Btn v="ghost" onClick={()=>{setAnaliseReferencia(null);setAnaliseComponentes([]);setAnaliseReferenciaAviso("");}}>Fechar</Btn>
           </div>
         </div>
       </Modal>}
+
+      {removido?.id===selOrc && memorySave?.state!=='error' && <div className="budget-undo" role="status">
+        <FaixaDesfazer texto={removido.texto} onDesfazer={desfazerAlteracaoOrcamento} disabled={!podeDesfazer}/>
+      </div>}
 
       <ConfirmDialog open={!!confirmDelEtapa} onOpenChange={aberto=>!aberto&&setConfirmDelEtapa(null)}
         title="Excluir etapa" tone="danger" confirmLabel="Excluir"

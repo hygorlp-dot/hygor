@@ -1,4 +1,5 @@
 import { rentalProjectOptions } from "./company-rental-links.js";
+import { contar } from "../../design-system/copy.js";
 // Central de cobranças (aba "Cobrança por obra"). Domínio puro, sem React.
 //
 // Esta camada NÃO cria regra financeira. Toda grandeza vem de uma autoridade
@@ -231,8 +232,8 @@ export const buildBillingDashboard = (data = {}, { ym, hoje, filters = DEFAULT_B
     checks: rows.length === 0 ? [] : [
       { ok: countPending(PENDING_TYPE.NO_RATE) === 0, label: `${rows.length - countPending(PENDING_TYPE.NO_RATE)}/${rows.length} locações com tarifa e cobrança calculada` },
       { ok: true, label: "Repasses de terceiros acompanham o valor líquido das locações" },
-      { ok: countPending(PENDING_TYPE.HIGH_DISCOUNT) === 0, label: countPending(PENDING_TYPE.HIGH_DISCOUNT) ? `${countPending(PENDING_TYPE.HIGH_DISCOUNT)} desconto(s) elevado(s) para revisar` : "Nenhum desconto elevado", warning: true },
-      { ok: billing.faturasVencidas === 0, label: billing.faturasVencidas ? `${billing.faturasVencidas} fatura(s) vencida(s) no ciclo de cobrança` : "Nenhuma fatura vencida no ciclo de cobrança", warning: true },
+      { ok: countPending(PENDING_TYPE.HIGH_DISCOUNT) === 0, label: countPending(PENDING_TYPE.HIGH_DISCOUNT) ? `${contar(countPending(PENDING_TYPE.HIGH_DISCOUNT), "desconto elevado", "descontos elevados")} para revisar` : "Nenhum desconto elevado", warning: true },
+      { ok: billing.faturasVencidas === 0, label: billing.faturasVencidas ? `${contar(billing.faturasVencidas, "fatura vencida", "faturas vencidas")} no ciclo de cobrança` : "Nenhuma fatura vencida no ciclo de cobrança", warning: true },
     ],
   };
 
