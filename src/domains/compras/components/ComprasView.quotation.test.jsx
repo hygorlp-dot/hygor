@@ -53,7 +53,8 @@ const abrirMapa = async () => {
   return dialogo(/^Mapa da cotação CT-/);
 };
 const editar = async () => { await clicar(botao("Editar mapa", await abrirMapa())); return dialogo("Mapa de cotação"); };
-const esperar = condicao => act(async () => { await vi.waitFor(() => { if (!condicao()) throw new Error("ainda não"); }); });
+// O padrão de 1 s do vi.waitFor estoura com a suíte inteira rodando em paralelo (pre-push); 5 s cobre a carga sem mascarar travamento.
+const esperar = condicao => act(async () => { await vi.waitFor(() => { if (!condicao()) throw new Error("ainda não"); }, { timeout: 5000 }); });
 const salvar = async form => { const enviados = comandos.length; await clicar(botao("Salvar cotação", form)); await esperar(() => comandos.length > enviados && !todos("button", "Salvando...").length); };
 const ultimoAviso = () => avisos.at(-1)?.[0];
 
