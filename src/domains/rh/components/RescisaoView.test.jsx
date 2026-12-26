@@ -271,6 +271,7 @@ it('Limpar cálculo depois de um envio sem resposta começa outra rescisão, com
   await montar({dispatchCommand});await preencher();
   await act(async()=>botao('Salvar no histórico').click());
   await act(async()=>botao('Limpar cálculo').click());
+  expect(window.confirm.mock.calls.at(-1)[0]).toContain('confira o Histórico antes de lançar de novo');
   await preencher();
   await act(async()=>botao('Salvar no histórico').click());
   expect(ids).toHaveLength(2);expect(ids[1]).not.toBe(ids[0]);

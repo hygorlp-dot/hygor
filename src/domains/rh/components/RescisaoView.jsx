@@ -131,7 +131,7 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
   const temDados = JSON.stringify(form) !== JSON.stringify(emptyForm);
   const limparCalculo = async () => {
     if (salvando) return;
-    if (temDados && !await confirmar({ title: "Limpar cálculo?", description: "Limpa só o rascunho. Rescisões do histórico são preservadas.",
+    if (temDados && !await confirmar({ title: "Limpar cálculo?", description: `Limpa só o rascunho. Rescisões do histórico são preservadas.${envio.current ? " O último envio não foi confirmado: confira o Histórico antes de lançar de novo." : ""}`,
       confirmLabel: "Limpar cálculo", cancelLabel: "Continuar editando", tone: "danger" })) return;
     envio.current = ""; setForm(emptyForm);
   };

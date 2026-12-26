@@ -766,8 +766,9 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
       {consolidadoLocal&&<Alert variant="warning" role="status">
         <AlertTitle>Cálculo local do consolidado</AlertTitle>
         <AlertDescription>
-          <p>Os números abaixo foram calculados nesta tela com os lançamentos carregados, sem o demonstrativo do servidor. O DRE PDF sai com estes mesmos números.</p>
-          <Btn v="quiet" onClick={()=>setTentativaDRE(tentativa=>tentativa+1)}>Tentar de novo</Btn>
+          <p>Os números abaixo foram calculados nesta tela com os lançamentos carregados, sem o demonstrativo do servidor. O DRE PDF sai com estes mesmos números.{currentUser?.obraId&&" O servidor só entrega o consolidado a quem acessa todas as obras; o demonstrativo da sua fica em Por obra."}</p>
+          {currentUser?.obraId?<Btn v="quiet" onClick={()=>mudarVisaoDRE("obra")}>Ver por obra</Btn>
+            :<Btn v="quiet" onClick={()=>setTentativaDRE(tentativa=>tentativa+1)}>Tentar de novo</Btn>}
         </AlertDescription>
       </Alert>}
       {carregandoObra?<LoadingState label="o DRE da obra"/>:<>

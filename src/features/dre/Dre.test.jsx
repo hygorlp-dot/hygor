@@ -226,6 +226,12 @@ it('o consolidado sem resposta do servidor avisa que o cálculo é local; com o 
   const api=await import('../../api');
   await act(async()=>root.render(<DRE key="sem" data={comObra} update={vi.fn()} showToast={vi.fn()} currentUser={user} dispatchCommand={vi.fn()}/>));
   expect(container.textContent).toContain('Cálculo local do consolidado');
+  expect(botaoComTexto('Tentar de novo')).toBeTruthy();
+  // Acesso de uma só obra: o servidor sempre recusa o consolidado; tentar de novo não resolveria.
+  await act(async()=>root.render(<DRE key="uma" data={comObra} update={vi.fn()} showToast={vi.fn()} currentUser={{...user,role:'compras',obraId:'o1'}} dispatchCommand={vi.fn()}/>));
+  expect(botaoComTexto('Tentar de novo')).toBeFalsy();
+  await act(async()=>botaoComTexto('Ver por obra').click());
+  expect(container.textContent).not.toContain('Cálculo local do consolidado');
   api.consultarDreCanonico.mockResolvedValue({status:200,source:'canonical_ledger',current:{faturamento:1000,recebido:0,totalCustos:0,lucroBruto:1000},history:[]});
   await act(async()=>root.render(<DRE key="com" data={comObra} update={vi.fn()} showToast={vi.fn()} currentUser={user} dispatchCommand={vi.fn()}/>));
   expect(container.textContent).not.toContain('Cálculo local do consolidado');
