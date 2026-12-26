@@ -107,6 +107,8 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
   const salarioCadastro = cadastro?.remunerationMode === "clt" ? Number(cadastro.monthlySalary) || 0 : 0;
   const erroRescisao = form.admissao && form.demissao && form.demissao < form.admissao ? "A rescisão não pode ser anterior à admissão." : "";
   const erroDias = form.diasNoMes !== "" && !(Number(form.diasNoMes) >= 0 && Number(form.diasNoMes) <= 31) ? "Informe de 0 a 31 dias." : "";
+  // Mesmo teste do cálculo e do servidor: só um motivo da lista libera as verbas (tipo legado fica bloqueado).
+  const motivoValido = RESCISSION_TYPES.some(item => item.v === form.tipo);
   const usaSaldo = form.tipo !== "acordo_interno" && form.incluirSaldo;
   const pendencias = [
     !form.empName.trim() && ["empName", "Informe o nome do trabalhador."],
@@ -114,12 +116,12 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
     !form.demissao && ["demissao", "Informe a data de rescisão."],
     erroRescisao && ["demissao", erroRescisao],
     !(Number(form.valorMensal) > 0 || Number(form.valorFixoAcordo) > 0) && ["valorMensal", "Informe o valor mensal."],
-    !form.tipo && ["tipo", "Escolha o motivo da rescisão."],
+    !motivoValido && ["tipo", "Escolha o motivo da rescisão."],
     usaSaldo && String(form.diasNoMes) === "" && ["diasNoMes", "Informe os dias trabalhados no mês ou desmarque Saldo de salário."],
     usaSaldo && erroDias && ["diasNoMes", `Dias trabalhados no mês: ${erroDias.toLowerCase()}`],
   ].filter(Boolean);
   const avisoAplica = ["sem_justa_causa", "acordo_mutuo"].includes(form.tipo);
-  const verbaLiberada = key => key === "incluirAviso" ? avisoAplica : !VERBAS_DO_MOTIVO.includes(key) || Boolean(form.tipo);
+  const verbaLiberada = key => key === "incluirAviso" ? avisoAplica : !VERBAS_DO_MOTIVO.includes(key) || motivoValido;
   const temDados = JSON.stringify(form) !== JSON.stringify(emptyForm);
   const limparCalculo = async () => {
     if (salvando) return;
@@ -424,7 +426,7 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
         ].map(([key, label]) => (
           <div key={key} style={{padding:"var(--arcd-space-2)",borderRadius:"var(--arcd-box-radius)",border:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>
               <Checkbox className="w-full" label={label} checked={form[key]&&verbaLiberada(key)} disabled={!verbaLiberada(key)} onChange={event=>F(key)(event.target.checked)} aria-describedby={(calc&&form[key])||!verbaLiberada(key)?`rescisao-${key}`:undefined}/>
-              {!verbaLiberada(key) ? <p id={`rescisao-${key}`} style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{form.tipo?"Não se aplica a este motivo.":ESCOLHA_O_MOTIVO}</p>
+              {!verbaLiberada(key) ? <p id={`rescisao-${key}`} style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{motivoValido?"Não se aplica a este motivo.":ESCOLHA_O_MOTIVO}</p>
               : calc && form[key] && (
                 <p id={`rescisao-${key}`} style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>
                   {key==="incluirSaldo"  && `${form.diasNoMes||0} dias x ${fmt(Number(form.valorMensal||0)/30)} = ${fmt(calc.saldoSalario)}`}

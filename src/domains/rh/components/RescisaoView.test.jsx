@@ -188,3 +188,17 @@ it('Limpar cálculo fica longe de Gerar PDF e só limpa um rascunho com dados de
   await act(async()=>botao('Limpar cálculo').click());
   expect(campo('Nome completo').value).toBe('');
 });
+
+it('um motivo legado fora da lista, vindo de um registro reaberto, mantém 13º e férias bloqueados e pede o motivo',async()=>{
+  const base=data();
+  base.rescisoes=[{id:'r1',empId:'e1',empName:'Ana Souza',admissao:'2026-01-10',demissao:'2026-07-15',valorMensal:'3000',diasNoMes:'0',
+    tipo:'motivo_legado',incluirSaldo:true,incluir13:true,incluirFerias:true,incluirAviso:false,status:'cancelada',totalLiquido:0,createdAt:'2026-07-15T12:00:00Z'}];
+  await montar({data:base});
+  await act(async()=>[...container.querySelectorAll('button')].find(b=>b.textContent.trim().startsWith('Histórico')).click());
+  await act(async()=>botao('Reabrir').click());
+  for(const nome of ['13º salário proporcional','Férias proporcionais + 1/3']){
+    expect(campo(nome).checked).toBe(false);expect(campo(nome).disabled).toBe(true);
+    expect(document.getElementById(campo(nome).getAttribute('aria-describedby')).textContent).toBe('Escolha o motivo da rescisão para liberar.');
+  }
+  expect(botao('Escolha o motivo da rescisão.')).toBeTruthy();
+});
