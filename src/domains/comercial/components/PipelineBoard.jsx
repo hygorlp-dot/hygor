@@ -46,7 +46,7 @@ function PipelineCard({ lead, owner, onOpen, onMove, busy, now, focusOnMount }) 
   const move = async () => {
     if (inFlight.current) return;
     inFlight.current = true; setMoving(true); setError("");
-    try { await onMove(lead, target); } catch { setError("Não foi possível confirmar a mudança. Confira a conexão e tente novamente."); }
+    try { await onMove(lead, target); } catch { setError("Não foi possível confirmar a mudança. Confira a conexão e tente de novo."); }
     finally { inFlight.current = false; setMoving(false); }
   };
   return <li className="pipeline-board__card" draggable onDragStart={event => event.dataTransfer.setData("leadId", lead.id)}>
@@ -71,7 +71,7 @@ function PipelineCard({ lead, owner, onOpen, onMove, busy, now, focusOnMount }) 
 /**
  * Quadro do Pipeline: as etapas seguem da esquerda para a direita, agrupadas
  * nas mesmas seis fases do painel do Comercial (gruposDoPipeline). As fases sem
- * oportunidade ficam juntas no fim. Rola na horizontal dentro da própria região;
+ * oportunidade ficam recolhidas no fim e se abrem quando um cartão é arrastado até elas. Rola na horizontal dentro da própria região;
  * cada cartão move de etapa por botão (teclado e toque) e continua aceitando
  * arrastar e soltar. `fase` mostra só a fase escolhida no filtro.
  */
@@ -105,6 +105,6 @@ export function PipelineBoard({ leads, users = [], onOpen, onMove, busy = false,
   return <>{comLeads.length > 1 && <nav className="pipeline-board__jump" aria-label="Ir para a fase">{comLeads.map(grupo => <Button key={grupo.id} variant="secondary" size="sm" onClick={() => document.getElementById(`pipeline-fase-${grupo.id}`)?.closest("section").scrollIntoView({ inline:"start", block:"nearest" })}>{grupo.label} ({grupo.qtd})</Button>)}</nav>}
     {aviso}{grupos.length > 0 && <div className="pipeline-board" role="region" aria-label="Quadro do Pipeline por fase e etapa" tabIndex={0}>
     {comLeads.map(secao)}
-    {semLeads.length > 0 && <div className="pipeline-board__idle"><p>Fases sem oportunidade</p>{semLeads.map(secao)}</div>}
+    {semLeads.length > 0 && <div className="pipeline-board__idle" onDragEnter={event => { event.currentTarget.querySelector("details").open = true; }}><TaskDisclosure summary={contar(semLeads.length, "fase sem oportunidade", "fases sem oportunidade")}>{semLeads.map(secao)}</TaskDisclosure></div>}
   </div>}</>;
 }

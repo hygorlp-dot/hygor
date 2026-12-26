@@ -55,7 +55,7 @@ export function DialogSurface({ id, open, onOpenChange, title, children, trigger
         <X size={16} aria-hidden="true"/>
       </Button>
     </div>
-    {legacy&&<div className="arcd-modal-notice"/>}
+    <div className="arcd-modal-notice"/>
     <div className={legacy?"arcd-dialog__body arcd-modal-body":"arcd-dialog__body"}>
       {protectEdits?<><SaveRecoveryShortcut stale={stale}/><fieldset disabled={stale} className="m-0 min-w-0 border-0 p-0">{children}</fieldset></>:children}
     </div>

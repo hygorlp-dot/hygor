@@ -104,11 +104,11 @@ test("sem planejamento, vários contratos exigem escolher o terceirizado da obra
   expect(abrirTerceiro).toHaveBeenCalledWith("segundo",true);
 }, 60000);
 
-test("sem contratos, o botão explica o cadastro necessário", async () => {
+test("sem contratos, a tela não oferece medir terceirizados e diz onde cadastrar", async () => {
   container = document.createElement("div"); document.body.append(container); root = createRoot(container);
   await act(async () => root.render(<MedicaoEvolucao data={{...data,terceirizados:[]}} obraIdFixo="ca106" update={vi.fn()} />));
-  await act(async () => [...container.querySelectorAll("button")].find(b=>b.textContent.trim()==="Medir terceirizados").click());
-  expect(document.body.querySelector('[role="dialog"]').textContent).toContain("Nenhum contrato de terceirizado por medição nesta obra");
+  expect([...container.querySelectorAll("button")].some(b=>b.textContent.trim()==="Medir terceirizados")).toBe(false);
+  expect(container.textContent).toContain("Cadastre o contrato e suas etapas em Terceiros.");
 }, 60000);
 
 test("com serviços, Confirmar boletim abre o boletim como antes", async () => {

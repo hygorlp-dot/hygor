@@ -179,7 +179,7 @@ for(const theme of ['marcell','noite','vidro'])test(`Obras mantém a versão de 
   if(mobile)await screen.selectOption('orc');
   else await main.getByRole('button',{name:'Obra',exact:true}).click();
   await expect(main.getByText('Controle ativo',{exact:true})).toBeVisible();
-  await expect(main.getByText('V3 · Aprovada',{exact:true})).toBeVisible();
+  await expect(main.getByText('Versão 3 · Aprovada',{exact:true})).toBeVisible();
   if(mobile)await screen.selectOption('plan');
   else await main.getByRole('button',{name:'Planejamento',exact:true}).click();
   await page.getByText('Mais detalhes: orçamento em uso, linha de base e DRE',{exact:true}).click();
@@ -327,12 +327,13 @@ test('Compras e Financeiro seguem o carimbo, inclusive em "Todas as obras"',asyn
 test('o Diário segue o carimbo na lista e no editor',async({page})=>{
   // Os filtros só aparecem quando existe diário para filtrar.
   const errors=await enter(page,'rdo',{...data,rdos:[{id:'rdo-a',codigo:1,version:1,obraId:'a',data:'2026-10-30',status:'preparacao'}]});
-  await expect(screenObra(page)).toHaveValue('all');
+  // Sem obra concluída, a lista não repete o seletor do topo.
+  await expect(screenObra(page)).toHaveCount(0);
+  await expect(page.locator('main').getByText('RDO-001')).toBeVisible();
   await stamp(page).selectOption('b');
-  await expect(screenObra(page)).toHaveValue('b');
-  // "Todas" no filtro da lista limpa o carimbo; escolher de novo volta a obra.
-  if(!await screenObra(page).isVisible())await page.locator('main details > summary').filter({hasText:/^Filtros/}).click();
-  await screenObra(page).selectOption('all');
+  await expect(page.locator('main').getByText('Nenhum diário desta obra ainda')).toBeVisible();
+  // Ver todas limpa o carimbo; escolher de novo volta a obra.
+  await page.locator('main').getByRole('button',{name:'Ver diários de todas as obras'}).click();
   await expect(stamp(page)).toHaveValue('');
   await stamp(page).selectOption('b');
   // O diário novo abre na obra do carimbo, e trocar o carimbo troca a obra do editor.

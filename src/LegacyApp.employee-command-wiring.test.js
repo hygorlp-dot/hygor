@@ -14,9 +14,9 @@ const equipeSource = readFileSync(resolve(process.cwd(), "src/domains/rh/compone
 describe("persistência transacional dos funcionários", () => {
   it("não mantém escritor de employees pelo snapshot legado", () => {
     expect(equipeSource).toContain("OPERATIONAL_COMMAND.EMPLOYEE_SAVED");
-    const total = (source.match(/OPERATIONAL_COMMAND\.EMPLOYEE_SAVED/g)?.length || 0)
-      + (equipeSource.match(/OPERATIONAL_COMMAND\.EMPLOYEE_SAVED/g)?.length || 0);
-    expect(total).toBeGreaterThanOrEqual(7);
+    // Desligar, arquivar, desvincular, reativar e transferir são conferidos pelo comando
+    // enviado em EquipeView.test.jsx e Ponto.test.jsx, não pela contagem no texto.
+    expect(source).toContain("OPERATIONAL_COMMAND.EMPLOYEE_SAVED");
     expect(source).not.toMatch(/update\s*\(\s*\{[^}]*employees\s*:/s);
     expect(equipeSource).not.toMatch(/update\s*\(\s*\{[^}]*employees\s*:/s);
   });

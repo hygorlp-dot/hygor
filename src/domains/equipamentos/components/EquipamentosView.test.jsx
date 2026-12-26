@@ -183,8 +183,23 @@ describe("Devolução atrasada, vazios e legenda (25/12/2026)", () => {
     expect(vazia.textContent).not.toContain("com estes filtros");
     // Motivo do bloqueio escrito na tela, não só na dica.
     expect(vazia.querySelector(".page-hero").textContent).toContain("Cadastre um equipamento para liberar locações e reservas.");
-    clicar(vazia, "Cadastrar equipamento");
+    clicar(vazia, "Novo equipamento");
     expect(document.querySelector('[role="dialog"]').textContent).toContain("Novo equipamento");
+  });
+
+  it("frota vazia não repete o Novo equipamento do cabeçalho", () => {
+    const vazia = render({ contexto: "engenharia", data: { ...data(), equipamentos: [], locacoesEquip: [] } });
+    expect(vazia.textContent).toContain("Nenhum equipamento cadastrado");
+    expect([...vazia.querySelectorAll("button")].filter(b => /Novo equipamento|Cadastrar equipamento/.test(b.textContent))).toHaveLength(1);
+  });
+
+  it("na manutenção, excluir e descartar ficam no menu e continuam pedindo confirmação", async () => {
+    const root = render({ contexto: "engenharia", data: { ...data(), locacoesEquip: [], manutencoesEquip: [{ id: "m1", equipamentoId: "eq-b", descricao: "Troca de correia", data: "2026-12-10", custo: 100, status: "concluida" }] } });
+    act(() => [...root.querySelectorAll("button")].find(b => /^Manutenção/.test(norm(b.textContent))).click());
+    const menu = root.querySelector('summary[aria-label="Mais ações da manutenção de Betoneira QA"]').parentElement;
+    expect([...menu.querySelectorAll("button")].map(b => norm(b.textContent))).toEqual(["Excluir manutenção", "Descartar equipamento"]);
+    await act(async () => clicar(menu, "Descartar equipamento"));
+    expect(document.querySelector('[role="dialog"], [role="alertdialog"]').textContent).toContain("Betoneira QA");
   });
 
   it("situação filtra a frota e Limpar filtros traz tudo de volta", () => {

@@ -162,3 +162,14 @@ it('a recusa ao salvar a cotação mostra o motivo do servidor',async()=>{
   expect(update).toHaveBeenCalledOnce();
   expect(showToast).toHaveBeenCalledWith('Outra pessoa alterou as cotações.','error');
 });
+
+it('com uma obra filtrada, a quantidade diz que soma todas as obras quando o material está em mais de uma',async()=>{
+  const orc=id=>({...curvaData.orcamentos[0],id,obraId:id});
+  await abrirCurva({...curvaData,obras:[{id:'o1',name:'Obra Alfa'},{id:'o2',name:'Obra Beta'}],planos:['o1','o2'].map(obraId=>({...curvaData.planos[0],obraId})),
+    orcamentos:['o1','o2'].map(orc),budgetBaselines:['o1','o2'].map(id=>({id,obraId:id,tipo:'controle',ativo:true,budgetId:id}))});
+  await act(async()=>achar(container,'Curva de necessidade').click());
+  await escrever([...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='Obra Beta')),'');
+  expect(container.textContent).not.toContain('em todas as obras');
+  await escrever([...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='Obra Beta')),'Obra Beta');
+  expect(container.textContent).toContain('20 KG em todas as obras');
+});

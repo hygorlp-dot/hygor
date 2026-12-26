@@ -1,4 +1,4 @@
-import { uid } from "../../legacy/format.js";
+import { uid } from "../legacy/format.js";
 
 // A mesma gravação repetida (resposta perdida, novo clique) reenvia a mesma chave, e o servidor
 // não lança duas vezes; se um campo ou o id (no prefixo) mudou, é outro comando. Zere a ref ao abrir o formulário.

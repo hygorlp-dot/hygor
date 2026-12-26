@@ -103,7 +103,7 @@ export default function KanbanBoard({ label, columns, items, columnOf, titleOf, 
         return <section key={column.id} className="engineering-lane" data-kanban-column={column.id} data-over={drag?.target?.column === column.id || undefined} aria-label={`${column.label} · ${contar(cards.length,"cartão","cartões")}`}>
           <header className="engineering-lane-heading"><Heading>{column.label}</Heading><span>{cards.length !== total ? `${cards.length} de ${total}` : total}{limit ? ` · limite ${limit}` : ""}</span></header>
           {limit > 0 && total >= limit && <p className="engineering-capacity" role="status">{total > limit ? "Acima do limite" : "Limite atingido"}</p>}
-          {!cards.length && <p className="engineering-drop-empty">Solte um cartão aqui</p>}
+          {!cards.length && <p className="engineering-drop-empty">{items.some(canMove) ? "Solte um cartão aqui" : "Nenhum cartão"}</p>}
           {cards.map((item, index) => <article key={item.id} className="engineering-kanban-card" data-kanban-card={item.id} data-dragging={drag?.id === item.id || undefined} data-before={drag?.target?.beforeId === item.id || undefined} aria-label={titleOf(item)}>
             <StandardButton variant="secondary" type="button" className="engineering-drag-handle" aria-label={`Arrastar ${titleOf(item)}`} disabled={busy || !canMove(item)} onPointerDown={event => pointerDown(event, item)} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={() => { pointer.current = null; setDrag(null); }} onKeyDown={event => { if (event.key === "Escape") { pointer.current = null; setDrag(null); } }}><GripVertical size={18} aria-hidden="true" /><span>Mover cartão</span></StandardButton>
             {renderCard(item)}

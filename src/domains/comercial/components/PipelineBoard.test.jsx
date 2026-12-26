@@ -109,3 +109,12 @@ it('Desfazer volta o lead à etapa anterior e some quando ele muda depois; as fa
  await mover('perdido');
  expect(desfazer()).toBeUndefined();
 });
+
+it('fases sem oportunidade começam recolhidas e se abrem ao arrastar um cartão até elas',()=>{
+ const el=render(<PipelineBoard leads={[lead]} onOpen={vi.fn()} onMove={vi.fn()}/>);
+ const recolhidas=el.querySelector('.pipeline-board__idle details');
+ expect(recolhidas.querySelector('summary').textContent).toBe('6 fases sem oportunidade');
+ expect(recolhidas.open).toBe(false);
+ act(()=>{recolhidas.querySelector('summary').dispatchEvent(new Event('dragenter',{bubbles:true}));});
+ expect(recolhidas.open).toBe(true);
+});

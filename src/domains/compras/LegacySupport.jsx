@@ -10,6 +10,8 @@ import { useRef, useState } from "react";
 import { digitsOnly as soDigitos } from "../data/brazilian-documents";
 import { pedidosComItensAtrasados } from "./delivery-schedule";
 import { features } from "../../config/features";
+import { OPERATIONAL_COMMAND } from "../sync/operational-commands";
+import { chaveDaTentativa } from "../../lib/tentativa.js";
 import { Suspense } from "react";
 import { useBreakpoint } from "../../hooks/useBreakpoint";
 import { SUPPLIER_CATEGORIES as RAMOS_FORNECIMENTO, supplierCategoriesForMaterial } from "../suppliers/categories";
@@ -448,6 +450,18 @@ export function ModalCotacaoWhatsApp({ titulo, itens, obraNome, prazo, fornecedo
   </Modal>;
 }
 
+
+// Repetir o envio leva o mesmo id e, com o conteúdo igual, a mesma chave: resposta perdida não cria outro fornecedor.
+export const comandoFornecedor = (tentativa, form, usuario) => {
+  const supplier = { ...form, id:form.id || form.rascunhoId, nome:form.nome.trim(),
+    categorias:Array.isArray(form.categorias) ? form.categorias : [], ativo:form.ativo !== false };
+  delete supplier.ramosSugeridos;
+  delete supplier.rascunhoId;
+  const idempotencyKey = chaveDaTentativa(tentativa, `fornecedor-${supplier.id}`, supplier);
+  return atual => ({ type:OPERATIONAL_COMMAND.SUPPLIER_SAVED, idempotencyKey,
+    expectedVersion:form.id ? Number((atual.fornecedores || []).find(x => x.id === form.id)?.version || 0) : 0,
+    actorId:usuario?.id || "", actorName:usuario?.nome || "", payload:{ supplier } });
+};
 
 export function FornecedorEditorPilot({ form, setForm, onSave, busy = false }) {
   if (!features.newSupplierEditor) return <ModalFornecedor form={form} setForm={setForm} onSave={onSave} busy={busy} />;

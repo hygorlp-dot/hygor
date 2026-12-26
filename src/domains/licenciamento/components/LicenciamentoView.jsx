@@ -1,6 +1,7 @@
 import { contar, UI_TEXT } from "../../../design-system/copy.js";
 import {openReportPreview} from '../../../reports/report-preview.js';
 import {FilePicker} from '../../../design-system/patterns/FilePicker.jsx';
+import {Badge} from "../../../design-system/primitives/Badge.jsx";
 import {EmptyState} from '../../../design-system/patterns/FeedbackState.jsx';
 import {Button as StandardButton} from '../../../components/ui/button.jsx';
 import {FilterBar} from '../../../design-system/patterns/FilterBar.jsx';
@@ -34,6 +35,12 @@ import { LICENSING_UPLOAD_MAX_BYTES, LICENSING_UPLOAD_MAX_MB } from "../../../on
 const CAIXA={background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3)"};
 const SECOES={className:"licensing-box",style:{...CAIXA,paddingBlock:0}};
 const ROTULO={display:"grid",gap:"var(--arcd-space-half)",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"};
+// Mesma janela de 30 dias do aviso no painel. Só lê a data que já está no checklist.
+const avisoValidade=validade=>{
+  if(!validade)return "";
+  const dias=Math.round((Date.parse(`${validade}T12:00:00Z`)-Date.parse(`${today()}T12:00:00Z`))/86400000);
+  return dias<0?`Vencida em ${fmtDate(validade)}`:!dias?"Vence hoje":dias<=30?`Vence em ${contar(dias,"dia","dias")}`:"";
+};
 const pct0=v=>`${Math.round(Number(v)||0).toLocaleString("pt-BR")}%`;
 
 // Grava ao sair do campo, não a cada tecla. Se a tela ou a obra mudar antes disso,
@@ -89,6 +96,7 @@ export default function Licenciamento({ data, showToast, obraIdFixo="", currentU
   const check=(data.licencas||[]).find(l=>l.obraId===obraId)||{id:"",obraId,tipo:tipoSugerido,pre:{},itens:{},verificacao:{},modoAprovacao:"nova",protocolo:"",dataProtocolo:"",dataEmissao:"",validade:"",numeroAprovacao:"",dataAprovacao:"",observacoes:""};
   const lic=licencaPorId(check.tipo);
   const prog=progressoChecklist(check,lic.docs);
+  const validade=avisoValidade(check.validade);
   const pre=preRequisitosOk(check,lic.pre);
   // No computador os blocos já preenchidos abrem recolhidos; marcar um item não os fecha na mão de quem usa.
   const abrirProtocolo=useMemo(()=>prog.pronto||!!check.protocolo,[obraId]),abrirCondicoes=useMemo(()=>!pre.ok,[obraId,check.tipo]);
@@ -136,8 +144,10 @@ export default function Licenciamento({ data, showToast, obraIdFixo="", currentU
   const termo=busca.trim().toLocaleLowerCase("pt-BR"),filtrando=filtro!=="todos"||!!termo;
   // O documento com aviso continua à vista mesmo que a nova situação o tire do filtro.
   const docsVisiveis=g=>lic.docs.filter(d=>(d.grupo||"Outros")===g&&d.nome.toLocaleLowerCase("pt-BR").includes(termo)&&(filtro==="todos"||d.id===aviso?.id||(filtro==="pendentes"?(check.itens?.[d.id]?.status||"pendente")==="pendente":semResponsavel.includes(d))));
+  // Só troca quem ainda está como a pessoa viu: Aplicar e Desfazer não passam por cima de mudança posterior.
+  const trocarResponsavel=(docs,de,para)=>salvar(base=>{const itens={...base.itens};docs.forEach(d=>{if((itens[d.id]?.responsavelId||"")===de)itens[d.id]={...itens[d.id],responsavelId:para};});return {itens};});
   // A escolha só é limpa depois que a gravação confirma; se falhar, fica para tentar de novo.
-  const aplicarResponsavelLote=async()=>{if(!responsavelLote||!semResponsavel.length||gravandoLote)return;setGravandoLote(true);try{if(await salvar(base=>{const itens={...base.itens};semResponsavel.forEach(d=>{if(!itens[d.id]?.responsavelId)itens[d.id]={...itens[d.id],responsavelId:responsavelLote};});return {itens};}))setResponsavelLote("");}finally{setGravandoLote(false);}};
+  const aplicarResponsavelLote=async()=>{if(!responsavelLote||!semResponsavel.length||gravandoLote)return;setGravandoLote(true);setAviso(null);try{if(await trocarResponsavel(semResponsavel,"",responsavelLote)){setAviso({obraId,lote:semResponsavel,para:responsavelLote});setResponsavelLote("");}}finally{setGravandoLote(false);}};
 
   // A lista troca, mas nada é apagado: as marcações ficam guardadas no checklist da obra.
   const confirmarTroca=tipo=>tipo===check.tipo||!Object.keys(check.itens||{}).length||confirmar({title:`Trocar o procedimento para ${licencaPorId(tipo).nome}?`,description:"A lista de documentos muda. O que já foi preenchido na lista atual continua guardado e volta se você retornar a ela.",confirmLabel:"Trocar procedimento"});
@@ -167,17 +177,22 @@ export default function Licenciamento({ data, showToast, obraIdFixo="", currentU
     setCondForm(condoVazio);showToast?.("Condomínio salvo.");
   });
 
-  const anexarDocumento=async(doc,file,grupo)=>{
+  // `enviado`: o arquivo já está no OneDrive e só falta registrar; repetir não envia outra cópia.
+  const anexarDocumento=async(doc,file,grupo,enviado=null)=>{
     if(!file||!obra)return;
-    if(file.size>LICENSING_UPLOAD_MAX_BYTES){showToast?.(`O arquivo deve ter no máximo ${LICENSING_UPLOAD_MAX_MB} MB.`,"error");return;}
-    setAnexandoId(doc.id);
+    if(file.size>LICENSING_UPLOAD_MAX_BYTES){setAviso({obraId,id:doc.id,texto:`${file.name} não foi anexado: o limite é ${LICENSING_UPLOAD_MAX_MB} MB.`});return;}
+    setAviso(null);setAnexandoId(doc.id);
     try{
+      if(!enviado){
       const resp=await enviarArquivoOneDriveEmPartes({file,obraName:obra.name,driveId:obra.oneDriveDriveId,folderId:obra.oneDriveFolderId,folders:obra.oneDriveFolders,category:"licenciamento",subfolder:`${lic.orgao}/${grupo}`});
       if(!resp.ok&&!resp.url)throw new Error(resp.error||"Falha no envio ao OneDrive.");
-      const anexo={id:resp.item?.id||uid(),nome:resp.item?.name||file.name,url:resp.url||resp.item?.webUrl||"",path:resp.path||"",tipo:file.type,tamanho:file.size,enviadoEm:new Date().toISOString()};
-      const salvo=await setItem(doc.id,item=>({documentos:[...(item.documentos||[]),anexo],status:!item.status||item.status==="pendente"?"em_andamento":item.status}),resp.workspace?{workspace:resp.workspace}:{});
-      if(salvo)showToast?.("Documento anexado à etapa e salvo no OneDrive.");
-    }catch(e){showToast?.(e.message||"Não foi possível anexar o documento.","error");}finally{setAnexandoId("");}
+      enviado={workspace:resp.workspace,anexo:{id:resp.item?.id||uid(),nome:resp.item?.name||file.name,url:resp.url||resp.item?.webUrl||"",path:resp.path||"",tipo:file.type,tamanho:file.size,enviadoEm:new Date().toISOString()}};
+      }
+      const {anexo,workspace}=enviado;
+      const salvo=await setItem(doc.id,item=>({documentos:[...(item.documentos||[]).filter(a=>a.id!==anexo.id),anexo],status:!item.status||item.status==="pendente"?"em_andamento":item.status}),workspace?{workspace}:{});
+      if(!salvo)throw new Error("O arquivo foi enviado, mas não ficou registrado neste documento.");
+      showToast?.("Documento anexado à etapa e salvo no OneDrive.");
+    }catch(e){setAviso({obraId,id:doc.id,texto:e.message||"Não foi possível anexar o documento.",acao:"Tentar de novo",repetir:()=>anexarDocumento(doc,file,grupo,enviado)});}finally{setAnexandoId("");}
   };
 
   const removerAnexo=async(docId,anexo)=>{
@@ -200,7 +215,7 @@ export default function Licenciamento({ data, showToast, obraIdFixo="", currentU
 
   const obraControl=obraIdFixo?<Inp label="Obra" value={obra.name} onChange={()=>{}} disabled/>:(data.obras||[]).some(o=>o.status==="done")&&<Sel label="Obra" value={obraId} onChange={setObraSel} options={(data.obras||[]).map(o=>({v:o.id,l:o.name}))}/>;
 
-  const primeiro=!prog.concluidos&&lic.docs.find(d=>(check.itens?.[d.id]?.status||"pendente")==="pendente");
+  const proximo=lic.docs.find(d=>(check.itens?.[d.id]?.status||"pendente")==="pendente");
   const rotulo={fontSize:"var(--arcd-type-label)",lineHeight:"var(--arcd-line-height-normal)"},apoio={...rotulo,color:"var(--arcd-text-secondary)"};
   const linha={display:"flex",alignItems:"flex-start",gap:"var(--arcd-space-2)",cursor:"pointer"},duas={display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"};
   const lista={display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)"};
@@ -209,11 +224,11 @@ export default function Licenciamento({ data, showToast, obraIdFixo="", currentU
       headingLevel={obraIdFixo?2:1}
       title="Licenciamento da obra"
       description={etapas.map(([nome],i)=><span key={nome} aria-current={i===etapaAtual?"step":undefined}>{i>0&&" → "}{i===etapaAtual?<b>{nome} (etapa atual)</b>:nome}</span>)}
-      actions={<><Btn v="secondary" title="Relatório com a situação e os anexos de cada documento" onClick={gerarDossie}><Ic n="fileText"/> Gerar dossiê</Btn>{primeiro&&<Btn onClick={()=>editar(primeiro)}>Começar pelo primeiro documento</Btn>}</>}
+      actions={<><Btn v="secondary" title="Relatório com a situação e os anexos de cada documento" onClick={gerarDossie}><Ic n="fileText"/> Gerar dossiê</Btn>{proximo&&<Btn onClick={()=>editar(proximo)}>{prog.concluidos?"Continuar no próximo pendente":"Começar pelo primeiro documento"}</Btn>}</>}
     />
 
     {obraControl}
-    <div role="group" aria-label="Situação dos documentos" style={{...CAIXA,padding:"var(--arcd-box-padding)"}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",marginBottom:"var(--arcd-space-1)"}}><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{prog.concluidos} de {prog.aplicaveis} documentos</p><b style={{fontSize:"var(--arcd-type-card-title)",color:prog.pronto?"var(--arcd-success-text)":"var(--arcd-text-primary)"}}>{pct0(prog.pct)} concluído</b></div>{salvoAs&&<p role="status">Salvo às {salvoAs}</p>}<div style={{height:8,background:"var(--arcd-border-default)",borderRadius:"var(--arcd-radius-pill)",overflow:"hidden"}}><div style={{height:"100%",width:`${prog.pct}%`,background:"var(--arcd-text-secondary)"}}/></div><div style={{...apoio,display:"flex",gap:"var(--arcd-space-3)",marginTop:"var(--arcd-space-2)"}}><span>Pendentes <b>{prog.pendentes}</b></span><span>Aprovados <b>{prog.aprovados}</b></span><span>Anexos <b>{Object.values(check.itens||{}).reduce((s,x)=>s+(x.documentos?.length||0),0)}</b></span></div></div>
+    <div role="group" aria-label="Situação dos documentos" style={{...CAIXA,padding:"var(--arcd-box-padding)"}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",marginBottom:"var(--arcd-space-1)"}}><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{prog.concluidos} de {prog.aplicaveis} documentos</p><b style={{fontSize:"var(--arcd-type-card-title)",color:prog.pronto?"var(--arcd-success-text)":"var(--arcd-text-primary)"}}>{pct0(prog.pct)} concluído</b></div>{validade&&<p><Badge tone={validade.startsWith("Vencida")?"danger":"warning"}>Licença: {validade.toLowerCase()}</Badge></p>}{salvoAs&&<p role="status">Salvo às {salvoAs}</p>}<div style={{height:8,background:"var(--arcd-border-default)",borderRadius:"var(--arcd-radius-pill)",overflow:"hidden"}}><div style={{height:"100%",width:`${prog.pct}%`,background:"var(--arcd-text-secondary)"}}/></div><div style={{...apoio,display:"flex",gap:"var(--arcd-space-3)",marginTop:"var(--arcd-space-2)"}}><span>Pendentes <b>{prog.pendentes}</b></span><span>Aprovados <b>{prog.aprovados}</b></span><span>Anexos <b>{Object.values(check.itens||{}).reduce((s,x)=>s+(x.documentos?.length||0),0)}</b></span></div></div>
 
     <div {...SECOES}>
       <TaskDisclosure key={obraId} summary={`Condomínio e procedimento · ${condominio?.nome||"sem condomínio informado"} · ${lic.nome}`}>
@@ -222,6 +237,7 @@ export default function Licenciamento({ data, showToast, obraIdFixo="", currentU
           <div style={{alignSelf:"end"}}><Btn v="secondary" onClick={()=>setGestaoCondo(true)}><Ic n="building"/> Cadastrar ou editar condomínios</Btn></div>
           <Sel label="Procedimento aplicável" value={check.tipo} onChange={async v=>{if(await confirmarTroca(v))salvar({tipo:v});}} options={LICENCAS.map(l=>({v:l.id,l:l.nome}))}/>
           <Sel label="Situação inicial" value={check.modoAprovacao||"nova"} onChange={v=>salvar({modoAprovacao:v})} options={[{v:"nova",l:"Novo processo"},{v:"ja_aprovada",l:"Obra já aprovada"}]}/>
+          {check.modoAprovacao==="ja_aprovada"&&<><CampoAoSair key={`n${obraId}`} label="Nº da aprovação / licença" value={check.numeroAprovacao} onSave={v=>salvar({numeroAprovacao:v})}/><CampoAoSair key={`d${obraId}`} label="Data da aprovação" type="date" value={check.dataAprovacao} onSave={v=>salvar({dataAprovacao:v})}/></>}
         </div>
         {condominio&&<p style={apoio}>{condominio.endereco||`${condominio.cidade}/${condominio.uf}`} · {condominio.atendimento||"Atendimento não informado."}{condominio.email&&<> · <a href={`mailto:${condominio.email}`} style={{color:"var(--arcd-action-primary)"}}>{condominio.email}</a></>}</p>}
         <p style={apoio}>{lic.orgao}. {lic.finalidade} Prazo: <b>{lic.prazo}</b></p>
@@ -237,26 +253,26 @@ export default function Licenciamento({ data, showToast, obraIdFixo="", currentU
       <Sel label="Mostrar documentos" value={filtro} onChange={v=>{setAviso(null);setFiltro(v);}} options={[{v:"todos",l:"Todos"},{v:"pendentes",l:"Pendentes"},{v:"sem_responsavel",l:"Sem responsável"}]}/>
     </FilterBar>
     {!grupos.some(g=>docsVisiveis(g).length)?<EmptyState title="Nenhum documento neste filtro" action={<Btn v="secondary" onClick={()=>{setFiltro("todos");setBusca("");}}>Limpar filtros</Btn>}/>:<div {...SECOES}>
+    {semResponsavel.length>1&&(data.usuarios||[]).length>0&&<TaskDisclosure summary={`Falta responsável em ${contar(semResponsavel.length,"documento","documentos")} · Definir`}>
+      <div role="group" aria-label="Responsável em lote" style={{display:"flex",flexWrap:"wrap",gap:"var(--arcd-space-2)"}}><div><SelectControl aria-label="Responsável dos documentos sem responsável" disabled={gravandoLote} value={responsavelLote} onChange={e=>setResponsavelLote(e.target.value)}><option value="">Escolha o responsável</option>{usuariosAtivos.map(u=><option key={u.id} value={u.id}>{u.nome}</option>)}</SelectControl></div><Btn v="secondary" disabled={!responsavelLote} disabledReason="Escolha a pessoa primeiro" loading={gravandoLote?"Aplicando…":false} onClick={aplicarResponsavelLote}>Aplicar aos sem responsável</Btn></div>
+    </TaskDisclosure>}
+    {aviso?.lote&&<p role="status" style={rotulo}>Responsável definido em {contar(aviso.lote.length,"documento","documentos")}. <StandardButton variant="secondary" size="sm" onClick={async()=>{if(await trocarResponsavel(aviso.lote,aviso.para,""))setAviso(null);}}>Desfazer</StandardButton></p>}
     {grupos.map((g,indice)=>{
       const docsGrupo=lic.docs.filter(doc=>(doc.grupo||"Outros")===g),visiveis=docsVisiveis(g);
       if(!visiveis.length)return null;
       const progresso=progressoChecklist(check,docsGrupo);
       return <TaskDisclosure key={`${obraId}-${g}-${filtrando}`} defaultOpen={filtrando||(!isMobile&&!indice)} summary={`${g} · ${progresso.concluidos} de ${contar(progresso.aplicaveis,"documento","documentos")}`}>
-        <div>{visiveis.map((d,i)=>{const est=check.itens?.[d.id]||{},si=licStatusInfo(est.status||"pendente"),na=est.status==="na",docs=est.documentos||[];return <div key={d.id} style={{paddingBlock:"var(--arcd-space-2)",borderTop:i?"var(--arcd-border-width) solid var(--arcd-border-default)":"none",opacity:na?.55:1}}><div style={{display:"grid",gridTemplateColumns:isMobile?"minmax(0,1fr)":"minmax(0,1fr) auto",gap:"var(--arcd-space-2)",alignItems:"start"}}><div style={{minWidth:0}}><p style={{...rotulo,fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",textDecoration:na?"line-through":"none"}}>{d.nome}</p>{d.cond&&<p style={apoio}>{d.cond}</p>}{d.obs&&<p style={apoio}>{d.obs}</p>}<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,12rem),1fr))",alignItems:"end",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-1)"}}><label style={ROTULO}>Situação<SelectControl aria-label={`Situação de ${d.nome}`} value={si.v} onChange={e=>definirStatus(d.id,e.target.value)}>{LIC_STATUS.map(o=><option key={o.v} value={o.v}>{o.l}</option>)}</SelectControl></label>{!na&&<label style={ROTULO}>Responsável<SelectControl aria-label={`Responsável por ${d.nome}`} value={est.responsavelId||""} onChange={e=>gravarNaLinha(d.id,{responsavelId:e.target.value})} data-tone={est.responsavelId?undefined:"warning"}><option value="">Sem responsável</option>{usuariosAtivos.map(u=><option key={u.id} value={u.id}>{u.nome}</option>)}</SelectControl></label>}{docs.slice(0,2).map(a=><a key={a.id} href={a.url} target="_blank" rel="noreferrer" style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-action-primary)",textDecoration:"none"}}><Ic n="file" s={10}/> {a.nome}</a>)}{docs.length>2&&<StandardButton variant="secondary" onClick={()=>editar(d)}>+{contar(docs.length-2,"arquivo","arquivos")}</StandardButton>}</div>{aviso?.id===d.id&&<p role={aviso.acao==="Desfazer"?"status":"alert"} style={{...rotulo,marginTop:"var(--arcd-space-1)"}}>{aviso.texto} {retrato(est)===aviso.retrato&&<StandardButton variant="secondary" size="sm" onClick={()=>gravarNaLinha(d.id,aviso.campos,aviso.anterior)}>{aviso.acao}</StandardButton>}</p>}</div><div style={{display:"flex",gap:"var(--arcd-space-1)",alignItems:"center"}}><FilePicker buttonLabel="Anexar documento" disabled={anexandoId===d.id} onChange={e=>{anexarDocumento(d,e.target.files?.[0],g);e.target.value="";}}></FilePicker><StandardButton variant="secondary" size="sm" title={`Editar exigência: ${d.nome}`} aria-label={`Editar exigência: ${d.nome}`} onClick={()=>editar(d)}><Ic n="edit"/> Editar</StandardButton></div></div></div>;})}</div>
+        <div>{visiveis.map((d,i)=>{const est=check.itens?.[d.id]||{},si=licStatusInfo(est.status||"pendente"),na=est.status==="na",docs=est.documentos||[];return <div key={d.id} style={{paddingBlock:"var(--arcd-space-2)",borderTop:i?"var(--arcd-border-width) solid var(--arcd-border-default)":"none",opacity:na?.55:1}}><div style={{display:"grid",gridTemplateColumns:isMobile?"minmax(0,1fr)":"minmax(0,1fr) auto",gap:"var(--arcd-space-2)",alignItems:"start"}}><div style={{minWidth:0}}><p style={{...rotulo,fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",textDecoration:na?"line-through":"none"}}>{d.nome}</p>{d.cond&&<p style={apoio}>{d.cond}</p>}{d.obs&&<p style={apoio}>{d.obs}</p>}<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,12rem),1fr))",alignItems:"end",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-1)"}}><label style={ROTULO}>Situação<SelectControl aria-label={`Situação de ${d.nome}`} value={si.v} onChange={e=>definirStatus(d.id,e.target.value)}>{LIC_STATUS.map(o=><option key={o.v} value={o.v}>{o.l}</option>)}</SelectControl></label>{!na&&<label style={ROTULO}>Responsável<SelectControl aria-label={`Responsável por ${d.nome}`} value={est.responsavelId||""} onChange={e=>gravarNaLinha(d.id,{responsavelId:e.target.value})} data-tone={est.responsavelId?undefined:"warning"}><option value="">Sem responsável</option>{usuariosAtivos.map(u=><option key={u.id} value={u.id}>{u.nome}</option>)}</SelectControl></label>}{docs.slice(0,2).map(a=><a key={a.id} href={a.url} target="_blank" rel="noreferrer" style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-action-primary)",textDecoration:"none"}}><Ic n="file" s={10}/> {a.nome}</a>)}{docs.length>2&&<StandardButton variant="secondary" onClick={()=>editar(d)}>+{contar(docs.length-2,"arquivo","arquivos")}</StandardButton>}</div>{aviso?.id===d.id&&<p role={aviso.acao==="Desfazer"?"status":"alert"} style={{...rotulo,marginTop:"var(--arcd-space-1)"}}>{aviso.texto} {(aviso.repetir||retrato(est)===aviso.retrato)&&<StandardButton variant="secondary" size="sm" onClick={aviso.repetir||(()=>gravarNaLinha(d.id,aviso.campos,aviso.anterior))}>{aviso.acao}</StandardButton>}</p>}</div><div style={{display:"flex",gap:"var(--arcd-space-1)",alignItems:"center"}}><FilePicker buttonLabel="Anexar documento" disabled={anexandoId===d.id} onChange={e=>{anexarDocumento(d,e.target.files?.[0],g);e.target.value="";}}></FilePicker><StandardButton variant="secondary" size="sm" title={`Editar exigência: ${d.nome}`} aria-label={`Editar exigência: ${d.nome}`} onClick={()=>editar(d)}><Ic n="edit"/> Editar</StandardButton></div></div></div>;})}</div>
       </TaskDisclosure>;
     })}
-    {semResponsavel.length>1&&(data.usuarios||[]).length>0&&<TaskDisclosure summary={`Falta responsável em ${contar(semResponsavel.length,"documento","documentos")} · Definir`}>
-      <div role="group" aria-label="Responsável em lote" style={{display:"flex",flexWrap:"wrap",gap:"var(--arcd-space-2)"}}><div><SelectControl aria-label="Responsável dos documentos sem responsável" disabled={gravandoLote} value={responsavelLote} onChange={e=>setResponsavelLote(e.target.value)}><option value="">Escolha o responsável</option>{usuariosAtivos.map(u=><option key={u.id} value={u.id}>{u.nome}</option>)}</SelectControl></div><Btn v="secondary" disabled={!responsavelLote} disabledReason="Escolha a pessoa primeiro" loading={gravandoLote?"Aplicando…":false} onClick={aplicarResponsavelLote}>Aplicar aos sem responsável</Btn></div>
-    </TaskDisclosure>}
     </div>}
 
     <div {...SECOES}>
       {verificacoes.length>0&&<TaskDisclosure summary={`Verificação e liberação · ${verificadas} de ${verificacoes.length}`}>
         <p style={apoio}>A entrega é presencial. Depois da aprovação do condomínio, protocole na Prefeitura. Com a licença municipal, devolva a licença e as vias aprovadas à Associação, que emite a liberação da obra.</p>
         <div style={lista}>{verificacoes.map(v=>{const est=check.verificacao?.[v.id]||{};return <label key={v.id} style={linha}><ChoiceControl type="checkbox" checked={!!est.ok} onChange={e=>{const ok=e.target.checked;salvar(base=>({verificacao:{...base.verificacao,[v.id]:{...est,ok,data:ok?today():""}}}));}}/><span style={{...(est.ok?rotulo:apoio),flex:1}}>{v.nome}</span>{est.data&&<span style={apoio}>{fmtDate(est.data)}</span>}</label>;})}</div>
-        {check.modoAprovacao==="ja_aprovada"&&<div style={duas}><CampoAoSair key={`n${obraId}`} label="Nº da aprovação / licença" value={check.numeroAprovacao} onSave={v=>salvar({numeroAprovacao:v})}/><CampoAoSair key={`d${obraId}`} label="Data da aprovação" type="date" value={check.dataAprovacao} onSave={v=>salvar({dataAprovacao:v})}/></div>}
       </TaskDisclosure>}
-      <TaskDisclosure key={`p${obraId}`} defaultOpen={!isMobile&&abrirProtocolo} summary={`Protocolo e emissão${check.protocolo?` · nº ${check.protocolo}`:""}`}>
+      <TaskDisclosure key={`p${obraId}`} defaultOpen={!isMobile&&abrirProtocolo} summary={`Protocolo e emissão${check.protocolo?` · nº ${check.protocolo}`:""}${validade?` · ${validade}`:""}`}>
         <div key={obraId} style={duas}><CampoAoSair label="Nº do protocolo" value={check.protocolo} onSave={v=>salvar({protocolo:v})}/><CampoAoSair label="Data do protocolo" type="date" value={check.dataProtocolo} onSave={v=>salvar({dataProtocolo:v})}/><CampoAoSair label="Data de emissão" type="date" value={check.dataEmissao} onSave={v=>salvar({dataEmissao:v})}/><CampoAoSair label="Validade" type="date" value={check.validade} onSave={v=>salvar({validade:v})} description={check.validade&&check.validade<check.dataEmissao?"Atenção: a validade é anterior à data de emissão.":undefined}/><div style={{gridColumn:"1/-1"}}><CampoAoSair label="Observações e exigências" value={check.observacoes} onSave={v=>salvar({observacoes:v})} multiline placeholder="Pendências, contatos, exigências e próximos passos..."/></div></div>
       </TaskDisclosure>
     </div>

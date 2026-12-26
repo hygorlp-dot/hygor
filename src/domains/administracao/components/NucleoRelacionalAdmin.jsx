@@ -222,7 +222,7 @@ export default function NucleoRelacionalAdmin({ currentUser }) {
                 <div key={secao} style={{ background: "var(--arcd-surface-card)", border: `var(--arcd-border-width) solid var(--arcd-border-default)`, borderRadius: "var(--arcd-box-radius)", padding: "var(--arcd-space-3)" }}>
                   <p style={{ fontSize:"var(--arcd-type-caption)", fontWeight:600, color: "var(--arcd-text-secondary)", textTransform: "uppercase", letterSpacing: 0.3 }}>{dominio.rotuloSecao[secao]}</p>
                   <p style={{ fontSize: "var(--arcd-type-section-title)", fontWeight:600, color: "var(--arcd-text-primary)", marginTop: "var(--arcd-space-1)" }}>{relatorio.liveCounts?.[secao] ?? 0}</p>
-                  <p style={{ fontSize:"var(--arcd-type-caption)", color: "var(--arcd-text-secondary)", marginTop: "var(--arcd-space-half)" }}>linha(s) ativa(s)</p>
+                  <p style={{ fontSize:"var(--arcd-type-caption)", color: "var(--arcd-text-secondary)", marginTop: "var(--arcd-space-half)" }}>{relatorio.liveCounts?.[secao]===1?"linha ativa":"linhas ativas"}</p>
                   {!!amostra.length && (
                     <>
                       <button

@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import {Badge, Btn, Inp, Modal, Sel} from "../../../legacy/ui.jsx";
 import {C} from "../../../legacy/palette.js";
 import { Alert, AlertDescription } from "../../../components/ui/alert.jsx";
+import { sessionContext } from "../../../lib/session-context.js";
 import { inspectDay, CLOCK_FIELDS, CLOCK_LABELS, EVENT_TYPES, localClock, sourceSignature, recordSignature } from "../conferencia.js";
 import { calculateTimekeeping, formatMinutes } from "../../ponto/timekeeping.js";
 const pointOperationId = () => crypto.randomUUID();
@@ -38,7 +39,7 @@ function Review({ person, date, data, obraId, dispatchAttendanceCommand, onClose
       const result=await dispatchAttendanceCommand({action:"attendance-review-punches",operationId:pointOperationId(),
         employeeId:person.id,date,selectedObraId,status,clocks,reason,expectedRecord,breakMode:parcial?decisao:scheduledBreak?'schedule':'recorded',
         sourceSignature:sourceSignature(day.batidas),scheduleSignature:JSON.stringify(day.schedule)});
-      if(!result?.ok){setError(result?.reason || "Não foi possível integrar. Tente novamente.");return;}
+      if(!result?.ok){setError(result?.reason || "Não foi possível integrar. Tente de novo.");return;}
       showToast?.("Conferência salva e integrada à Gestão do ponto.");onClose();
     } catch {setError("Não conseguimos confirmar o envio. Atualize e confira antes de tentar de novo.");}
     finally {setBusy(false);}
@@ -88,13 +89,13 @@ export default function ConferenciaBatidas({ data, events, date, obraId, current
   return <section className="punch-conference" aria-labelledby="punch-title">
     <div className="punch-conference__heading"><h3 id="punch-title">Batidas de {date.split("-").reverse().join("/")}</h3>{onTab&&<Btn v="ghost" onClick={()=>onTab("ponto_geral")}>Abrir Gestão do ponto</Btn>}</div>
     <p className="pe-day-totals">Batidas recebidas: {people.reduce((n,p)=>n+p.day.batidas.length,0)}</p>
-    <p>Integração automática conforme a escala. Pendências exigem RH.</p>
+    <p>As batidas entram sozinhas na Gestão do ponto quando seguem a escala. As outras esperam o RH.</p>
     <div className="punch-conference__filters"><Inp label="Buscar funcionário" value={search} onChange={setSearch} placeholder="Nome ou função"/><Sel label="Situação da conferência" value={filter} onChange={setFilter} options={[{v:"",l:`Todos (${people.length})`},...Object.entries(labels).map(([v,l])=>({v,l:`${l} (${people.filter(p=>p.state===v).length})`}))]}/></div>
     {filtered.length===0?<p role="status">Nenhum funcionário encontrado.{(search||filter)&&<> <Btn v="secondary" size="sm" onClick={()=>{setSearch("");setFilter("");}}>Limpar filtros</Btn></>}</p>:<div className="punch-conference__table"><table className="arcd-data-table__table">
       <caption className="pe-sr-only">Batidas na obra {(data.obras||[]).find(o=>String(o.id)===String(obraId))?.name} em {date.split("-").reverse().join("/")}</caption>
       <thead><tr><th scope="col">Funcionário e escala</th><th scope="col">Batidas recebidas</th><th scope="col">Conferência e integração</th></tr></thead>
       <tbody>{filtered.map(p=><tr key={p.id}>
-        <th scope="row"><strong>{p.name}</strong><p>{p.role}</p><p className="punch-caption">{!p.day.schedule?"Escala pendente no RH":p.day.schedule.working?`${p.day.schedule.entrada}–${p.day.schedule.intervaloSaida} / ${p.day.schedule.intervaloRetorno}–${p.day.schedule.saida}`:"Sem expediente previsto"}</p>{!p.day.schedule&&canReview&&onTab&&<Btn v="ghost" size="sm" onClick={()=>{sessionStorage.setItem("arcd_editar_funcionario",p.id);onTab("equipe");}}>Definir escala no RH</Btn>}</th>
+        <th scope="row"><strong>{p.name}</strong><p>{p.role}</p><p className="punch-caption">{!p.day.schedule?"Escala pendente no RH":p.day.schedule.working?`${p.day.schedule.entrada}–${p.day.schedule.intervaloSaida} / ${p.day.schedule.intervaloRetorno}–${p.day.schedule.saida}`:"Sem expediente previsto"}</p>{!p.day.schedule&&canReview&&onTab&&<Btn v="ghost" size="sm" onClick={()=>{sessionContext.setItem("arcd_editar_funcionario",p.id);onTab("equipe");}}>Definir escala no RH</Btn>}</th>
         <td><div className="punch-conference__events">{p.day.batidas.map(b=><Btn key={b.eventId||b.id} v="ghost" size="sm" ariaLabel={`Ver batida de ${p.name} às ${localClock(b.marcadoEm)} em ${date.split("-").reverse().join("/")}${p.day.duplicidades.some(d=>d.repetida===b)?' · possível repetição':''}`} onClick={()=>abrirDetalhe(b)}>{localClock(b.marcadoEm)} · {CLOCK_LABELS[EVENT_TYPES.indexOf(b.tipoEvento)] || "Sem tipo"}{p.day.duplicidades.some(d=>d.repetida===b)?' · Possível repetição':''}</Btn>)}</div>{p.day.duplicidades.length>0&&<p className="punch-caption">Possível batida duplicada. Confira no RH; não gera jornada automaticamente.</p>}{!p.day.batidas.length&&<span>Sem registro recebido; não confirma falta.</span>}</td>
         <td><Badge color={p.state==="integrado"?C.green:p.state==="sem_batida"?C.muted:C.orange}>{labels[p.state]}</Badge>
           {p.record?.pontoReview&&<p className="punch-caption">{p.record.pontoReview.automatic?"Integrado automaticamente":"Conferido por "+p.record.pontoReview.reviewedByName} em {new Date(p.record.pontoReview.reviewedAt).toLocaleString("pt-BR",{timeZone:"America/Bahia"})}</p>}

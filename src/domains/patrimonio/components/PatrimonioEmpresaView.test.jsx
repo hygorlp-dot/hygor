@@ -105,6 +105,21 @@ it("o aviso de bens sem documento leva à lista filtrada", async () => {
   expect(porRotulo("Abrir cadastro de Betoneira")).toBeUndefined();
 });
 
+it("sem nenhum bem, o vazio não repete os botões do cabeçalho", async () => {
+  await act(async () => root.render(<PatrimonioEmpresaView data={{ companyAssets: [] }} showToast={vi.fn()} dispatchCommand={vi.fn()} />));
+  for (const nome of ["Novo bem", "Importar nota fiscal"]) expect(botoes().filter(b => b.textContent.trim() === nome)).toHaveLength(1);
+});
+
+it("o botão da importação diz quantos bens serão cadastrados", async () => {
+  await act(async () => porRotulo("Importar nota fiscal").click());
+  const dialogo = document.querySelector('[role="dialog"]'), campo = dialogo.querySelector("input[type=file]");
+  const { extrairNotaPatrimonioIA } = await import("../../../api");
+  extrairNotaPatrimonioIA.mockResolvedValue({ ok: true, invoice: { numero: "9" }, items: [{ descricao: "Furadeira", quantidade: 3, patrimonial: true }, { descricao: "Prego", quantidade: 50, patrimonial: false }] });
+  Object.defineProperty(campo, "files", { value: [new File(["x"], "nota.png", { type: "image/png" })] });
+  await act(async () => { campo.dispatchEvent(new Event("change", { bubbles: true })); await new Promise(r => setTimeout(r, 50)); });
+  expect(dialogo.textContent).toContain("Cadastrar 3 bens");
+});
+
 it("nota que não pode ser lida explica o motivo no próprio diálogo", async () => {
   await act(async () => porRotulo("Importar nota fiscal").click());
   const dialogo = document.querySelector('[role="dialog"]'), campo = dialogo.querySelector("input[type=file]");

@@ -110,6 +110,14 @@ it('imóveis: sem portfólio a visão geral mostra só o próximo passo; unidade
  expect(el.querySelector('.re-unit').textContent).toContain('202');
 });
 
+it('imóveis: unidade de empreendimento que não existe mais continua na lista',()=>{
+ const orfa={...imoveis,unidadesImobiliarias:[...imoveis.unidadesImobiliarias,{id:'u3',empreendimentoId:'apagado',codigo:'303',status:'disponivel',valorTabela:1}]};
+ const el=render(<RealEstateCommercial appData={{obras:[],usuarios:[admin]}} currentUser={admin} onSave={vi.fn()} onSection={vi.fn()} onLegacyNavigate={vi.fn()} section="units" commercial={orfa}/>);
+ const grupo=[...el.querySelectorAll('.re-unit-group')].at(-1);
+ expect(grupo.querySelector('h3').textContent).toBe('Sem empreendimento');
+ expect(grupo.textContent).toContain('303');
+});
+
 it('propostas: cada cartão tem uma ação à vista e a busca vazia oferece Limpar filtros',async()=>{
  const el=render(<Comercial data={base} update={vi.fn()} showToast={vi.fn()} currentUser={admin} view="com_propostas" onTab={vi.fn()}/>);
  const acoes=el.querySelector('.commercial-proposal__actions');
@@ -221,7 +229,7 @@ it('venda de imóveis: filtros da visão geral têm rótulo e Limpar filtros',as
 it('indicações: resumo na faixa comum, pesquisa com nota marcada e sem percentual com ponto',async()=>{
  const el=render(<Comercial data={{...base,obras:[{id:'o1',name:'Obra Sol',status:'done'}],comercial:{...base.comercial,pesquisas:[{id:'p1',obraId:'o1',nota:4,comentario:'Atrasou',data:'2026-12-01'}]}}} update={vi.fn()} showToast={vi.fn()} currentUser={admin} view="com_indicacoes" onTab={vi.fn()}/>);
  expect(el.querySelectorAll('.mrc-kpi-strip .mrc-kpi-strip__item')).toHaveLength(4);
- expect(el.querySelector('.commercial-proposal [data-tone="danger"]').textContent).toBe('Nota 4 · detrator');
+ expect(el.querySelector('.commercial-proposal [data-tone="danger"]').textContent).toBe('Nota 4 · não indicaria');
  expect(el.textContent).toContain('“Atrasou”');
  await clicar(el,'Pesquisa');
  await clicar(dialogo(),'Salvar');
@@ -230,7 +238,7 @@ it('indicações: resumo na faixa comum, pesquisa com nota marcada e sem percent
  await clicar(dialogo(),'10');
  expect(dialogo().textContent).not.toContain('Informe a nota');
  expect(dialogo().querySelector('[aria-pressed="true"]').textContent).toBe('10');
- expect(dialogo().textContent).toContain('Promotor: peça indicação');
+ expect(dialogo().textContent).toContain('Indicaria: peça indicação');
 });
 
 const comercial=(view,dados={},props={})=>render(<Comercial data={{...base,comercial:{...base.comercial,...dados}}} update={vi.fn()} showToast={vi.fn()} currentUser={admin} view={view} onTab={vi.fn()} {...props}/>);
@@ -366,4 +374,83 @@ it('agenda: Concluir avisa quando o servidor recusa',async()=>{
  const el=render(<Comercial data={dados} update={update} showToast={showToast} currentUser={admin} view="com_agenda" onTab={vi.fn()}/>);
  await clicar(el,'Concluir');
  expect(showToast).toHaveBeenCalledWith(expect.stringContaining('Sem conexão.'),'error');
+});
+
+const dialogos=()=>[...document.querySelectorAll('[role="dialog"],[role="alertdialog"]')];
+const comTexto=texto=>dialogos().findLast(d=>d.textContent.includes(texto));
+const abrirFicha=async(update,showToast=vi.fn())=>{
+ const el=render(<Comercial data={base} update={update} showToast={showToast} currentUser={admin} view="com_relationships" onTab={vi.fn()}/>);
+ await act(async()=>el.querySelector('.commercial-lead-row').click());
+ return comTexto('Lead · Maria');
+};
+
+it('ficha do lead: marcar como perdido pede o motivo e grava junto o que foi digitado',async()=>{
+ const update=vi.fn(async()=>({ok:true})),ficha=await abrirFicha(update);
+ digitar(campoPor(ficha,'Nome'),'Maria Souza');
+ escolher(campoPor(ficha,'Etapa'),'perdido');
+ await clicar(ficha,'Salvar lead');
+ const perda=comTexto('Registrar a perda de Maria Souza');
+ expect(perda).toBeTruthy();
+ await clicar(perda,'Confirmar perda');
+ expect(perda.textContent).toContain('Informe o motivo da perda.');
+ expect(update).not.toHaveBeenCalled();
+ // Desistir da perda devolve a ficha com o que foi digitado.
+ await clicar(perda,'Cancelar');
+ expect(campoPor(comTexto('Lead · Maria'),'Nome').value).toBe('Maria Souza');
+ await clicar(comTexto('Lead · Maria'),'Salvar lead');
+ const denovo=comTexto('Registrar a perda de'),motivo=campoPor(denovo,'Motivo');
+ escolher(motivo,motivo.options[1].value);
+ await clicar(denovo,'Confirmar perda');
+ expect(update).toHaveBeenCalledOnce();
+ const [gravado]=update.mock.calls[0][0](base).comercial.leads;
+ expect(gravado).toMatchObject({nome:'Maria Souza',etapa:'perdido',status:'perdido',motivo:motivo.options[1].value});
+ expect(gravado.historico.at(-1).tipo).toBe('perda');
+ expect(gravado).not.toHaveProperty('ficha');
+ expect(dialogos()).toHaveLength(0);
+});
+
+it('ficha do lead: arquivar e contratar pedem a mesma confirmação do quadro',async()=>{
+ const update=vi.fn(async()=>({ok:true})),ficha=await abrirFicha(update);
+ escolher(campoPor(ficha,'Etapa'),'contratado');
+ await clicar(ficha,'Salvar lead');
+ await clicar(comTexto('Marcar Maria como contratado?'),'Cancelar');
+ expect(update).not.toHaveBeenCalled();
+ escolher(campoPor(ficha,'Etapa'),'arquivado');
+ await clicar(ficha,'Salvar lead');
+ await clicar(comTexto('Arquivar Maria?'),'Arquivar');
+ expect(update.mock.calls[0][0](base).comercial.leads[0]).toMatchObject({etapa:'arquivado',status:'arquivado'});
+});
+
+it('negociação sem valor mostra o erro no campo e não grava',async()=>{
+ const update=vi.fn(async()=>({ok:true}));
+ const el=render(<Comercial data={base} update={update} showToast={vi.fn()} currentUser={admin} view="com_deals" onTab={vi.fn()}/>);
+ await clicar(el,'Negociar');
+ digitar(campoPor(dialogo(),'Valor negociado'),'');
+ await clicar(dialogo(),'Salvar negociação');
+ expect(dialogo().textContent).toContain('Informe um valor maior que zero.');
+ expect(update).not.toHaveBeenCalled();
+ digitar(campoPor(dialogo(),'Valor negociado'),'900');
+ await clicar(dialogo(),'Salvar negociação');
+ expect(update.mock.calls[0][0](base).comercial.propostas[0]).toMatchObject({valor:900,status:'negociacao'});
+});
+
+it('salvar proposta avisa para qual etapa o lead passou',async()=>{
+ const showToast=vi.fn(),update=vi.fn(async()=>({ok:true}));
+ const el=render(<Comercial data={base} update={update} showToast={showToast} currentUser={admin} view="com_deals" onTab={vi.fn()}/>);
+ await clicar(el,'Nova proposta');
+ await clicar(dialogo(),'Salvar rascunho');
+ expect(showToast.mock.calls[0][0]).toMatch(/^Proposta salva\. O lead Maria passou para .+\.$/);
+ expect(update.mock.calls[0][0](base).comercial.leads[0].etapa).toBe('proposta_elaboracao');
+});
+
+it('perda pelo quadro sem observação não apaga as observações do lead',async()=>{
+ const update=vi.fn(async()=>({ok:true}));
+ const dados={...base,comercial:{...base.comercial,leads:base.comercial.leads.map(l=>({...l,observacoes:'Prefere contato à tarde'}))}};
+ const el=render(<Comercial data={dados} update={update} showToast={vi.fn()} currentUser={admin} view="com_pipeline" onTab={vi.fn()}/>);
+ escolher(el.querySelector('[aria-label^="Nova etapa de"]'),'perdido');
+ await clicar(el,'Mover');
+ const perda=comTexto('Registrar a perda de'),motivo=campoPor(perda,'Motivo');
+ escolher(motivo,motivo.options[1].value);
+ await clicar(perda,'Confirmar perda');
+ expect(update.mock.calls[0][0](dados).comercial.leads[0]).toMatchObject({etapa:'perdido',observacoes:'Prefere contato à tarde'});
 });

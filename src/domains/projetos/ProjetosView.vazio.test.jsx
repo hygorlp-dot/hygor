@@ -124,3 +124,60 @@ it('falha ao salvar o formulário oferece Tentar de novo com a mesma chave e o t
   expect(comandos).toHaveLength(2);expect(comandos[1].idempotencyKey).toBe(comandos[0].idempotencyKey);
   expect(comandos[1].payload.project.name).toBe('Reforma');expect(host.querySelector('form')).toBeNull();
 });
+
+// Servidor de mentira que recusa versão antiga, como o reducer real.
+const comServidor=async(inicial)=>{
+  const servidor={projeto:inicial},comandos=[];
+  let publicar;
+  function App(){
+    const [projeto,setProjeto]=useState(inicial);publicar=setProjeto;
+    const enviar=async pedido=>{
+      const comando=typeof pedido==='function'?pedido({engineeringProjects:[servidor.projeto]}):pedido;comandos.push(comando);
+      if(comando.expectedVersion!==servidor.projeto.version)return {ok:false,reason:'O projeto foi alterado. Atualize a tela antes de salvar novamente.'};
+      const {stage,project}=comando.payload;
+      servidor.projeto={...servidor.projeto,...(stage?{stage}:{}),...project,version:servidor.projeto.version+1};publicar(servidor.projeto);return {ok:true};
+    };
+    return <ProjetosView data={{obras:[],usuarios:[{id:'u1',nome:'Admin'}],engineeringProjects:[projeto]}} currentUser={{id:'u1',nome:'Admin',role:'admin'}} dispatchCommand={enviar} showToast={vi.fn()} onRefresh={async()=>publicar(servidor.projeto)}/>;
+  }
+  await act(async()=>root.render(<App/>));
+  return {servidor,comandos};
+};
+
+it('conflito de versão: Tentar de novo usa a versão atual quando o cartão não mudou de lugar',async()=>{
+  const {servidor,comandos}=await comServidor({...base,id:'p1',name:'Ponte',stage:'Levantamento'});
+  servidor.projeto={...servidor.projeto,client:'Prefeitura',version:4};
+  await trocar(campo('Mover para'),'Executivo');
+  await act(async()=>botao('Tentar de novo').click());
+  expect(comandos.map(c=>c.expectedVersion)).toEqual([1,4]);
+  expect(servidor.projeto).toMatchObject({stage:'Executivo',client:'Prefeitura',version:5});
+  expect(host.querySelector('[role=alert]')).toBeNull();
+});
+
+it('conflito de versão: se outra pessoa moveu o mesmo cartão, nada é gravado e a tela pede para conferir',async()=>{
+  const {servidor,comandos}=await comServidor({...base,id:'p1',name:'Ponte',stage:'Levantamento'});
+  servidor.projeto={...servidor.projeto,stage:'Anteprojeto',version:2};
+  await trocar(campo('Mover para'),'Executivo');
+  await act(async()=>botao('Tentar de novo').click());
+  expect(comandos).toHaveLength(1);
+  expect(host.querySelector('[role=alert]').textContent).toContain('Outra pessoa alterou este item e nada foi gravado');
+  expect(botao('Tentar de novo')).toBeUndefined();expect(servidor.projeto.stage).toBe('Anteprojeto');
+});
+
+it.each([['stage','Anteprojeto'],['name','Ponte nova']])('conflito no formulário: mudança de %s por outra pessoa',async(chave,valor)=>{
+  const {servidor}=await comServidor({...base,id:'p1',name:'Ponte',client:'',responsibleId:'u1',discipline:'Arquitetura',stage:'Levantamento'});
+  await act(async()=>botao('Ponte').click());await act(async()=>botao('Editar projeto').click());
+  servidor.projeto={...servidor.projeto,[chave]:valor,version:7};
+  await act(async()=>host.querySelector('form').requestSubmit());
+  await act(async()=>botao('Tentar de novo').click());
+  expect(host.querySelector('[role=alert]').textContent).toContain('cancele e abra de novo');
+  expect(host.querySelector('form')).toBeTruthy();expect(servidor.projeto).toMatchObject({[chave]:valor,version:7});
+});
+
+it('conflito no formulário: mudança em outra parte do projeto não impede salvar o cadastro',async()=>{
+  const {servidor}=await comServidor({...base,id:'p1',name:'Ponte',client:'',responsibleId:'u1',discipline:'Arquitetura',stage:'Levantamento'});
+  await act(async()=>botao('Ponte').click());await act(async()=>botao('Editar projeto').click());
+  servidor.projeto={...servidor.projeto,version:7};
+  await act(async()=>host.querySelector('form').requestSubmit());
+  await act(async()=>botao('Tentar de novo').click());
+  expect(host.querySelector('form')).toBeNull();expect(servidor.projeto.version).toBe(8);
+});

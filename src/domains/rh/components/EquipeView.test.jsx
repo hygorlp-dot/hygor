@@ -2,6 +2,8 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import Equipe from "./EquipeView.jsx";
+import { applyAdvanceCommand } from "../advance-commands";
+import { OPERATIONAL_COMMAND } from "../../sync/operational-commands";
 import { WorkflowContext } from "../../../features/workflow/WorkflowNavigation.jsx";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -86,4 +88,84 @@ it("repetir o cadastro que falhou reenvia o mesmo id e a mesma chave; corrigir o
   expect(dois).toEqual(um);
   expect(tres.payload.employee.id).toBe(um.payload.employee.id);
   expect(tres.idempotencyKey).not.toBe(um.idempotencyKey);
+});
+
+const montarCom = props => {
+  container = document.createElement("div"); document.body.append(container); root = createRoot(container);
+  return act(async () => root.render(<Equipe data={data} update={vi.fn()} showToast={vi.fn()} currentUser={{ id: "u", role: "admin" }} {...props} />));
+};
+const ultimoBotao = texto => [...document.querySelectorAll("button")].filter(b => b.textContent.trim() === texto).at(-1);
+const abrirDetalhe = async nome => {
+  const linha = [...container.querySelectorAll(".employee-directory__row")].find(l => l.textContent.includes(nome));
+  await act(async () => [...linha.querySelectorAll("button")].find(b => b.textContent.trim() === "Consultar").click());
+};
+
+it("adiantamento: repetir reenvia id e chave, corrigir troca só a chave, e o servidor recusa o segundo; outro lançamento igual tem id novo", async () => {
+  let resposta = { ok: false, reason: "Sem resposta." };
+  const dispatchCommand = vi.fn(async () => resposta);
+  await montarCom({ dispatchCommand });
+  await abrirDetalhe("Ana Souza");
+  const valor = texto => act(async () => {
+    const alvo = [...document.querySelectorAll('[role="dialog"] label')].find(l => l.textContent.startsWith("Valor")).control;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(alvo, texto); alvo.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const abrir = () => act(async () => ultimoBotao("Registrar adiantamento").click());
+  const gravar = () => act(async () => [...document.querySelectorAll('[role="dialog"] button')].filter(b => b.textContent.trim() === "Registrar adiantamento").at(-1).click());
+  await abrir(); await valor("100"); await gravar(); await gravar();
+  await valor("120"); resposta = { ok: true }; await gravar();
+  await abrir(); await valor("120"); await gravar();
+  const [um, dois, tres, quatro] = dispatchCommand.mock.calls.map(([comando]) => comando);
+  expect(dois).toEqual(um);
+  expect(tres.payload.advance.id).toBe(um.payload.advance.id);
+  expect(tres.idempotencyKey).not.toBe(um.idempotencyKey);
+  expect(quatro.payload.advance.id).not.toBe(tres.payload.advance.id);
+  const gravado = applyAdvanceCommand(data, um).data;
+  expect(applyAdvanceCommand(gravado, tres)).toMatchObject({ ok: false, reason: expect.stringContaining("já foi registrado") });
+  expect(applyAdvanceCommand(applyAdvanceCommand(data, tres).data, quatro).data.advances).toHaveLength(2);
+});
+
+it("Reativar diz o que se apaga do desligamento e só grava depois da confirmação", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+  const dispatchCommand = vi.fn(async () => ({ ok: true }));
+  const desligada = { ...data, employees: [{ ...data.employees[0], active: false, status: "desligado", endDate: "2026-11-20", terminationReason: "Pedido de demissão" }] };
+  await montarCom({ data: desligada, dispatchCommand });
+  const situacao = [...container.querySelectorAll("select")].find(s => [...s.options].some(o => o.value === "desligado"));
+  await act(async () => { situacao.value = "desligado"; situacao.dispatchEvent(new Event("change", { bubbles: true })); });
+  await abrirDetalhe("Ana Souza");
+  await act(async () => ultimoBotao("Reativar").click());
+  expect(confirm.mock.calls[0][0]).toMatch(/Reativar Ana Souza\?[\s\S]*20\/11\/2026[\s\S]*motivo, tipo e observações/);
+  expect(dispatchCommand).not.toHaveBeenCalled();
+  await act(async () => ultimoBotao("Reativar").click());
+  expect(dispatchCommand.mock.calls[0][0](desligada).payload.employee).toMatchObject({ active: true, endDate: "" });
+  confirm.mockRestore();
+});
+
+it("desligar, arquivar e desvincular gravam pelo comando versionado, sobre os dados atuais, sem usar update", async () => {
+  const dispatchCommand = vi.fn(async () => ({ ok: true })), update = vi.fn();
+  const base = { ...data, employees: [{ ...data.employees[0], version: 3 }] };
+  const atual = { ...base, employees: [{ ...base.employees[0], phone: "mudou" }] };
+  await montarCom({ data: base, update, dispatchCommand });
+  const gravado = () => {
+    const [criar, opcoes] = dispatchCommand.mock.calls.at(-1), comando = criar(atual);
+    expect(comando).toMatchObject({ type: OPERATIONAL_COMMAND.EMPLOYEE_SAVED, expectedVersion: 3, payload: { employee: { id: "e1", phone: "mudou", lastObra: "a" } } });
+    return [comando.payload.employee, opcoes];
+  };
+  await abrirDetalhe("Ana Souza");
+  await act(async () => ultimoBotao("Desvincular da obra").click());
+  await act(async () => ultimoBotao("Confirmar desvinculação").click());
+  expect(gravado()[0].obra).toBe("");
+  await act(async () => ultimoBotao("Desligar").click());
+  await act(async () => ultimoBotao("Confirmar desligamento").click());
+  const [desligado, opcoes] = gravado();
+  expect(desligado).toMatchObject({ active: false, status: "desligado", terminationReason: "Demissão sem justa causa", terminationType: "sem_justa_causa" });
+  expect(opcoes).toEqual({ isolateEquipmentFailure: true });
+  await act(async () => { const s = [...container.querySelectorAll("select")].find(x => [...x.options].some(o => o.value === "desligado")); s.value = "ativo"; s.dispatchEvent(new Event("change", { bubbles: true })); });
+  await abrirDetalhe("Ana Souza");
+  await act(async () => ultimoBotao("Arquivar cadastro").click());
+  const motivo = document.querySelector('.team-confirm textarea');
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(motivo, "Duplicado"); motivo.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(async () => [...document.querySelectorAll('.team-confirm button')].find(b => b.textContent.trim() === "Arquivar cadastro").click());
+  expect(gravado()[0]).toMatchObject({ status: "arquivado", active: false, motivoCancelamento: "Duplicado" });
+  expect(dispatchCommand).toHaveBeenCalledTimes(3);
+  expect(update).not.toHaveBeenCalled();
 });

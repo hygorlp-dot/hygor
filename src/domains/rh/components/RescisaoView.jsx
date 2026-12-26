@@ -21,6 +21,7 @@ import { Combobox } from "../../../design-system/primitives/Combobox.jsx";
 import { RecordMore } from "../../../design-system/primitives/RecordMore.jsx";
 import { RecordAction } from "../../../design-system/primitives/RecordAction.jsx";
 import { confirmar } from "../../../design-system/confirmacao.js";
+import { chaveDaTentativa } from "../../../lib/tentativa.js";
 import { useWorkspaceState } from "../../../navigation/workspace-session.jsx";
 import { escapeHtml, fmt, fmtDateFull, today, uid } from "../../../legacy/format.js";
 import { OPERATIONAL_COMMAND } from "../../sync/operational-commands";
@@ -40,7 +41,7 @@ const cancelada = registro => String(registro.status||"").toLowerCase()==="cance
 function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
   const { formGrid, isDesktop } = useBreakpoint();
   const campos = useRef({});
-  const envio = useRef({});
+  const envio = useRef(""), tentativa = useRef(null);
   const campo = k => el => { campos.current[k] = el; };
   const emptyForm = {
     empId: "", empName: "", empCPF: "", empFuncao: "", obraId: "", obraName: "",
@@ -66,7 +67,7 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
   const [salvando, setSalvando] = useState(false);
   const [rescCancelModal, setRescCancelModal] = useState(null);
   const [rescCancelReason, setRescCancelReason] = useState("");
-  const resetDraft=useUnsavedChanges(form,()=>setForm(emptyForm),{identity:"rescission-calculation",busy:salvando,naTela:true});
+  const resetDraft=useUnsavedChanges(form,()=>{envio.current="";setForm(emptyForm);},{identity:"rescission-calculation",busy:salvando,naTela:true});
   const F = k => v => setForm(f => ({ ...f, [k]: v }));
   // Depois de salvar, o foco vai para o registro no histórico, onde está Gerar PDF.
   useEffect(() => { if (history && salva) { campos.current[salva]?.focus(); setSalva(""); } }, [history, salva]);
@@ -74,6 +75,7 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
 
   // Ao selecionar funcionário da lista
   const selectEmp = empId => {
+    if (empId !== form.empId) envio.current = "";
     if (!empId) { setForm(f => ({ ...f, empId:"", empName:"", empCPF:"", empFuncao:"", obraId:"", obraName:"", admissao:"", valorMensal:"", diasNoMes:"", tipo:semHerdado(f), tipoHerdado:"" })); return; }
     const emp = data.employees.find(e => e.id === empId);
     if (!emp) return;
@@ -124,7 +126,7 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
   const reabrir = async registro => {
     if ((form.empName || form.valorMensal) && !await confirmar({ title: `Reabrir a rescisão de ${registro.empName}?`,
       description: "O rascunho atual é substituído. As rescisões do histórico são preservadas.", confirmLabel: "Substituir rascunho", cancelLabel: "Continuar editando", tone: "danger" })) return;
-    setForm({ ...registro, id: uid() }); setHistory(false);
+    envio.current = ""; setForm({ ...registro, id: uid() }); setHistory(false);
   };
 
   // Salvar rescisão
@@ -134,15 +136,14 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
     if (!await confirmar({ title: `Salvar a rescisão de ${form.empName.trim()}?`, confirmLabel: "Salvar rescisão", cancelLabel: "Continuar editando",
       description: `Rescisão em ${fmtDateFull(form.demissao)} · líquido de ${fmt(calc.totalLiquido)}. Depois de salva, a correção é cancelar o registro e reabrir.` })) return;
     setSalvando(true);
-    // Repetir o mesmo cálculo depois de uma falha reenvia o mesmo registro, sem duplicar.
-    const conteudo = JSON.stringify(form);
-    if (envio.current.conteudo !== conteudo) envio.current = { conteudo, id: uid() };
-    const { id } = envio.current;
+    // Repetir depois de uma falha mantém o id do cálculo; corrigir troca só a chave, e o servidor recusa o segundo registro.
+    const id = envio.current ||= uid();
+    const idempotencyKey = chaveDaTentativa(tentativa, `rescisao-criar-${id}`, form);
     let result;
     try{
       result=await dispatchCommand(() => ({
         type:OPERATIONAL_COMMAND.PAYROLL_RESCISSION_CREATED,
-        idempotencyKey:`rescisao-criar-${id}`,
+        idempotencyKey,
         expectedVersion:0,
         actorId:currentUser?.id||"",
         actorName:currentUser?.nome||"",
@@ -154,7 +155,7 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
       setSalvando(false);
     }
     if (!result.ok) { showToast(result.reason||"Não foi possível salvar a rescisão.", "error"); return; }
-    envio.current = {};
+    envio.current = "";
     setForm(emptyForm);
     setBusca(""); setSituacao("todas"); setSalva(id); setHistory(true);
     showToast(`Rescisão de ${form.empName.trim()} salva no histórico.`);
@@ -437,7 +438,8 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
       <div style={CAIXA}>
         <h2 style={TITULO}>Descontos</h2>
         <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
-          <Inp label="Adiantamentos (R$)" type="number" value={form.descAdiantamento} onChange={F("descAdiantamento")} placeholder="0,00"/>
+          <Inp label="Adiantamentos (R$)" type="number" value={form.descAdiantamento} onChange={F("descAdiantamento")} placeholder="0,00"
+            description={Number(form.descAdiantamento) > 0 ? "Soma dos valores originais, sem abater as parcelas já descontadas na folha. Confira na Folha e corrija." : undefined}/>
           <Inp label="Outros descontos (R$)" type="number" value={form.descOutros} onChange={F("descOutros")} placeholder="0,00"/>
         </div>
         {Number(form.descOutros||0)>0 && <Inp label="Descrição dos outros descontos" value={form.obsDesc} onChange={F("obsDesc")} placeholder="Ex.: materiais, equipamentos..."/>}
@@ -497,7 +499,7 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
               <p style={NOTA}>{new Date(r.createdAt).toLocaleDateString("pt-BR")}</p>
             </div>
           </div>
-          <div style={{display:"flex",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}>
+          <div className="flex gap-1 mt-2">
             {/* "Reabrir" só existe para registro cancelado - salvar() sempre
                 cria uma rescisão NOVA (id:uid(), único comando é
                 PAYROLL_RESCISSION_CREATED, não existe comando de edição).

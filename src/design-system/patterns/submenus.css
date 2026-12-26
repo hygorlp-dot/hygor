@@ -165,7 +165,7 @@
 @media screen {
   /* Aba focada pelo teclado não para embaixo da borda esmaecida. */
   /* Abas e menu de ferramentas na mesma linha; a descrição e o menu aberto ocupam a de baixo. */
-  .arcd-main .workflow-tabs { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: var(--arcd-space-3); }
+  .arcd-main .workflow-tabs { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--arcd-space-3); }
   .arcd-main .workflow-tabs > nav { flex: 1 1 auto; }
   .arcd-main .workflow-tabs > :is(details[open], p, div) { flex-basis: 100%; }
   :root[data-theme] .arcd-main .workflow-tabs > nav { scroll-padding-inline: var(--arcd-space-8); }

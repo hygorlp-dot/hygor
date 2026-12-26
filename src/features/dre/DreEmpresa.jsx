@@ -32,7 +32,7 @@ import { openReportPreview } from "../../reports/report-preview.js";
 import { printPaletteCss } from "../../design-system/themes/print-palette.js";
 import { lazyWithCssRetry as lazy } from "../../lib/lazy-with-css-retry.js";
 import { dreMargin } from "./dre-margin.js";
-import { chaveDaTentativa } from "./tentativa-despesa.js";
+import { chaveDaTentativa } from "../../lib/tentativa.js";
 
 const LazyDreEmpresaHistoricoChart = lazy(() => import("../../components/charts/DreEmpresaHistoricoChart.jsx"));
 
@@ -498,7 +498,7 @@ td.val{text-align:right;font-weight:700;min-width:110px}
   const DRow = ({label,value,color,bold=false,indent=0,pct=null,noBorder=false,sources})=>{
     const c = color||(value>=0?C.text:C.red);
     return (
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:`${bold?"8px":"5px"} 0 5px ${indent*14}px`,borderBottom:noBorder?"none":`var(--arcd-border-width) solid var(--arcd-border-subtle)22`,background:bold?`${c}05`:"transparent"}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:`${bold?"8px":"5px"} 0 5px ${indent*14}px`,borderBottom:noBorder?"none":`var(--arcd-border-width) solid var(--arcd-border-subtle)`,background:bold?`${c}05`:"transparent"}}>
         <p style={{fontSize:"var(--arcd-type-body)",color:bold?c:"var(--arcd-text-secondary)",fontWeight:bold?600:400}}>{label}</p>
         <div style={{textAlign:"right",flexShrink:0}}>
           <p style={{fontSize:bold?"var(--arcd-type-card-title)":"var(--arcd-type-body)",color:c,fontWeight:600}}>{sources?<Button variant="ghost" className="dre-monthly-memorial-trigger" disabled={!razaoEmpresa?.current} aria-label={`Consultar memorial: ${label}`} onClick={()=>setMemorialDetail({row:{label,sources},month:dre,period,value})}>{fmt(value)}</Button>:fmt(value)}</p>
@@ -561,24 +561,24 @@ td.val{text-align:right;font-weight:700;min-width:110px}
           title={ym>currentMonth?`Sem demonstrativo em ${period}`:`O servidor não devolveu o demonstrativo de ${period}`}
           description={ym>currentMonth?"Este mês ainda não começou, por isso não tem demonstrativo.":<>Este demonstrativo só mostra números do servidor, que respondeu sem demonstrativo para este mês.
             {" "}A DRE obras e o Dashboard podem mostrar valores deste mês: eles usam uma estimativa feita na tela com os lançamentos.
-            {" "}O que fazer: use Tentar novamente. Se continuar sem resultado, confira na Conciliação se os movimentos do mês têm obra e categoria.</>}
+            {" "}O que fazer: use Tentar de novo. Se continuar sem resultado, confira na Conciliação se os movimentos do mês têm obra e categoria.</>}
           action={<span className="dre-company-error-actions">{ym>currentMonth
             ?<Button variant="secondary" onClick={()=>{setYear(now.getFullYear());setMonth(now.getMonth());}}>Ir para o mês atual</Button>
-            :<><Button variant="secondary" onClick={()=>setNovaConsulta(n=>n+1)}>Tentar novamente</Button>
+            :<><Button variant="secondary" onClick={()=>setNovaConsulta(n=>n+1)}>Tentar de novo</Button>
               {podeAcessarAba(currentUser,"conc")&&navigate&&<Button variant="quiet" onClick={()=>navigate("conc",{year,month})}>Abrir Conciliação</Button>}
               <Button variant="quiet" onClick={()=>mudarMes(-1)}>Ver o mês anterior</Button></>}</span>}/>
         :!razaoEmpresa?<ErrorState headingLevel={2}
         title={`Não foi possível montar o DRE de ${period}`}
         description={<>{({
-          rede:"O servidor não respondeu. Confira a internet e use Tentar novamente.",
-          servidor:"O servidor respondeu com erro ao montar o demonstrativo. Use Tentar novamente em alguns minutos; se continuar, avise o administrador.",
+          rede:"O servidor não respondeu. Confira a internet e use Tentar de novo.",
+          servidor:"O servidor respondeu com erro ao montar o demonstrativo. Use Tentar de novo em alguns minutos; se continuar, avise o administrador.",
           recusado:"O servidor recusou a consulta deste demonstrativo. Confira o período e o seu acesso; se o motivo abaixo não ajudar, avise o administrador.",
-        })[respostaAtual.causa]||"Use Tentar novamente."}
+        })[respostaAtual.causa]||"Use Tentar de novo."}
           {" "}Os números do Dashboard e dos relatórios não mudam por causa deste aviso.
           {respostaAtual.erro?<><br/>Motivo informado pelo servidor: {respostaAtual.erro}</>:null}
           <br/>{ultimasLeituras[`${year}-${month}`]?`Última leitura deste mês com sucesso: hoje às ${ultimasLeituras[`${year}-${month}`].toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}.`:"Nenhuma leitura deste mês deu certo nesta sessão."}</>}
         action={<span className="dre-company-error-actions">
-          <Button variant="secondary" onClick={()=>setNovaConsulta(n=>n+1)}>Tentar novamente</Button>
+          <Button variant="secondary" onClick={()=>setNovaConsulta(n=>n+1)}>Tentar de novo</Button>
           {podeAcessarAba(currentUser,"conc")&&navigate&&<Button variant="quiet" onClick={()=>navigate("conc",{year,month})}>Abrir Conciliação</Button>}
         </span>}/>:<>
       {/* KPI bar */}

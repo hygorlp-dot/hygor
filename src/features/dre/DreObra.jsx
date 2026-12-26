@@ -43,7 +43,7 @@ import { printPaletteCss } from "../../design-system/themes/print-palette.js";
 import { lazyWithCssRetry as lazy } from "../../lib/lazy-with-css-retry.js";
 import { composicaoCustos, rotuloContrato } from "./dre-labels.js";
 import { dreMargin, textoMargem } from "./dre-margin.js";
-import { chaveDaTentativa } from "./tentativa-despesa.js";
+import { chaveDaTentativa } from "../../lib/tentativa.js";
 
 const LazyDreFaturamentoResultadoChart = lazy(() => import("../../components/charts/DreFaturamentoResultadoChart.jsx"));
 const LazyDreMargemChart = lazy(() => import("../../components/charts/DreMargemChart.jsx"));
@@ -318,7 +318,6 @@ function DRELegado({ data, showToast, currentUser=null, dispatchCommand=null, up
   const years = Array.from({length:4},(_,i)=>now.getFullYear()-2+i).map(y=>({v:String(y),l:String(y)}));
   const mudarMes=passo=>{const d=new Date(year,month+passo,1);setYear(d.getFullYear());setMonth(d.getMonth());};
   const period = `${periodoDRE==="q1"?"1ª quinzena (06–20) · ":periodoDRE==="q2"?"2ª quinzena (21–05) · ":""}${fullMonth(month)} ${year}`;
-  const fmt2 = n=>Number(n||0).toFixed(2).replace(".",",");
 
   useEffect(()=>{
     setAvaliacaoCFOObra(null);
@@ -449,7 +448,7 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
     <div style={{
       display:"flex",justifyContent:"space-between",alignItems:"center",
       padding:`${bold?"8px":"5px"} 12px 5px ${12+indent*12}px`,
-      borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)22`,
+      borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,
       background:bold?"var(--arcd-surface-subtle)":"transparent",
     }}>
       <p style={{fontSize:"var(--arcd-type-body)",color:bold?"var(--arcd-text-primary)":"var(--arcd-text-secondary)",fontWeight:bold?600:400}}>{label}</p>
@@ -570,21 +569,21 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
       const composicao=receitas.length>1||receitas[0]?.key!=="faturamento";
       return `
       <tr class="sec"><td colspan="2">RECEITAS</td></tr>
-      <tr class="entry"><td>${composicao?"Faturamento total":"Faturamento emitido (medições)"}</td><td class="val pos">R$ ${fmt2(obj.faturamento)}</td></tr>
-      ${composicao?receitas.map(linha=>`<tr class="entry sub"><td>&nbsp;&nbsp;${escapeHtml(linha.label)}</td><td class="val">R$ ${fmt2(linha.value)}</td></tr>`).join(""):""}
-      <tr class="entry sub"><td>&nbsp;&nbsp;Recebido em caixa</td><td class="val">R$ ${fmt2(obj.recebido||0)}</td></tr>
-      <tr class="entry sub"><td>&nbsp;&nbsp;A receber</td><td class="val warn">R$ ${fmt2(obj.aReceber||0)}</td></tr>
-      <tr class="sec"><td colspan="2">CUSTOS DIRETOS</td></tr>
-      ${dreCostLines(obj).map(linha=>`<tr class="entry"><td>${escapeHtml(linha.label)}</td><td class="val neg">R$ ${fmt2(linha.display)}</td></tr>`).join("")}
-      ${dreReferenceLines(obj).map(linha=>`<tr class="entry sub"><td>&nbsp;&nbsp;${escapeHtml(linha.label)}</td><td class="val">R$ ${fmt2(linha.value)}</td></tr>`).join("")}
-      <tr class="subtotal"><td>Total Custos</td><td class="val neg">R$ ${fmt2(obj.totalCustos||0)}</td></tr>
+      <tr class="entry"><td>${composicao?"Faturamento total":"Faturamento emitido (medições)"}</td><td class="val pos">${fmt(obj.faturamento)}</td></tr>
+      ${composicao?receitas.map(linha=>`<tr class="entry sub"><td>&nbsp;&nbsp;${escapeHtml(linha.label)}</td><td class="val">${fmt(linha.value)}</td></tr>`).join(""):""}
+      <tr class="entry sub"><td>&nbsp;&nbsp;Recebido em caixa</td><td class="val">${fmt(obj.recebido||0)}</td></tr>
+      <tr class="entry sub"><td>&nbsp;&nbsp;A receber</td><td class="val warn">${fmt(obj.aReceber||0)}</td></tr>
+      <tr class="sec"><td colspan="2">Custos diretos</td></tr>
+      ${dreCostLines(obj).map(linha=>`<tr class="entry"><td>${escapeHtml(linha.label)}</td><td class="val neg">${fmt(linha.display)}</td></tr>`).join("")}
+      ${dreReferenceLines(obj).map(linha=>`<tr class="entry sub"><td>&nbsp;&nbsp;${escapeHtml(linha.label)}</td><td class="val">${fmt(linha.value)}</td></tr>`).join("")}
+      <tr class="subtotal"><td>Total de custos</td><td class="val neg">${fmt(obj.totalCustos||0)}</td></tr>
       <tr class="result ${(obj.lucroBruto||0)>=0?"pos":"neg"}">
         <td><strong>Lucro bruto</strong></td>
-        <td class="val"><strong>R$ ${fmt2(obj.lucroBruto||0)} (${dreMargin(obj.faturamento,obj.margemBruta)})</strong></td>
+        <td class="val"><strong>${fmt(obj.lucroBruto||0)} (${dreMargin(obj.faturamento,obj.margemBruta)})</strong></td>
       </tr>
       <tr class="result ${(obj.saldoCaixa||0)>=0?"caixa":"neg"}">
         <td>Saldo de caixa</td>
-        <td class="val">R$ ${fmt2(obj.saldoCaixa||0)} (${dreMargin(cashBase,obj.margemCaixa)})</td>
+        <td class="val">${fmt(obj.saldoCaixa||0)} (${dreMargin(cashBase,obj.margemCaixa)})</td>
       </tr>`;
     };
 
@@ -635,13 +634,13 @@ h3{font-size:12px;font-weight:900;color:var(--arcd-print-info-text)}
 </div>
 
 <div class="kpis">
-  <div class="kpi green"><p class="kpi-l">Faturamento</p><p class="kpi-v">R$ ${fmt2(resumoPdf.faturamento)}</p></div>
-  <div class="kpi blue"><p class="kpi-l">Recebido</p><p class="kpi-v">R$ ${fmt2(resumoPdf.recebido)}</p></div>
-  <div class="kpi red"><p class="kpi-l">Total Custos</p><p class="kpi-v">R$ ${fmt2(resumoPdf.totalCustos)}</p></div>
-  <div class="kpi ${resumoPdf.lucroBruto>=0?"green":"red"}"><p class="kpi-l">Lucro bruto</p><p class="kpi-v">R$ ${fmt2(resumoPdf.lucroBruto)}</p></div>
+  <div class="kpi green"><p class="kpi-l">Faturamento</p><p class="kpi-v">${fmt(resumoPdf.faturamento)}</p></div>
+  <div class="kpi blue"><p class="kpi-l">Recebido</p><p class="kpi-v">${fmt(resumoPdf.recebido)}</p></div>
+  <div class="kpi red"><p class="kpi-l">Total de custos</p><p class="kpi-v">${fmt(resumoPdf.totalCustos)}</p></div>
+  <div class="kpi ${resumoPdf.lucroBruto>=0?"green":"red"}"><p class="kpi-l">Lucro bruto</p><p class="kpi-v">${fmt(resumoPdf.lucroBruto)}</p></div>
 </div>
 
-<h2>${isConsolidado?"DRE Consolidado":"DRE - "+escapeHtml(dreObra.obra?.name||"")}</h2>
+<h2>${isConsolidado?"DRE consolidado":"DRE · "+escapeHtml(dreObra.obra?.name||"")}</h2>
 <table class="dre-table"><tbody>${dreTableRows(resumoPdf, isConsolidado?resumoPdf.entradasCaixa:resumoPdf.recebido)}</tbody></table>
 
 ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`:""}
@@ -722,7 +721,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
         eyebrow="Demonstrativo gerencial"
         title="DRE obras"
         actions={<>
-          <Btn onClick={gerarPDF} disabled={bloquearPdfObra} v="secondary"><Ic n="file"/> DRE PDF</Btn>
+          <Btn onClick={gerarPDF} disabled={bloquearPdfObra} disabledReason="O PDF espera o DRE desta obra carregar." v="secondary"><Ic n="file"/> DRE PDF</Btn>
           <Btn onClick={exportXLS} disabled={carregandoObra} loading={gerandoXLS&&"Gerando…"} v="secondary"><Ic n="download"/> Excel completo</Btn>
           {podeLancarDespesa&&<Btn disabled={carregandoObra} onClick={()=>{setErros({});tentativa.current=null;setDespForm({id:uid(),obraId:obraFinanceiraId||data.obras[0]?.id||"",competencia:`${year}-${String(month+1).padStart(2,"0")}`,categoria:"material",descricao:"",valor:""});setDespModal(true);}}><Ic n="plus"/> Lançar despesa</Btn>}
         </>}
@@ -759,7 +758,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
         <AlertTitle>Cálculo local da obra</AlertTitle>
         <AlertDescription>
           <p>O servidor não devolveu os valores desta obra no período. Os números abaixo foram calculados nesta tela com os lançamentos carregados. O PDF é liberado quando o servidor devolver o demonstrativo.</p>
-          <Btn v="ghost" onClick={()=>setTentativaDRE(tentativa=>tentativa+1)}>Tentar novamente</Btn>
+          <Btn v="ghost" onClick={()=>setTentativaDRE(tentativa=>tentativa+1)}>Tentar de novo</Btn>
         </AlertDescription>
       </Alert>}
       {carregandoObra?<LoadingState label="o DRE da obra"/>:<>
@@ -851,10 +850,10 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
               <div><span>Histórico analisado</span><strong>6 meses</strong><small>faturamento, caixa, custo e margem</small></div>
             </div>
             {!avaliacaoCFOObra?<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",lineHeight:1.55,marginTop:"var(--arcd-space-2)"}}>A análise cruza resultado, caixa, custo da equipe, homem-dias e evolução mensal. Quando faltarem avanço físico ou produção executada, ela indicará que não há base para afirmar excesso de pessoal.</p>:<>
-              <div className="dre-ai-conclusion" style={{marginTop:"var(--arcd-space-2)"}}><span>Veredicto · {avaliacaoCFOObra.veredicto||"inconclusivo"}</span><p>{avaliacaoCFOObra.avaliacao}</p></div>
+              <div className="dre-ai-conclusion" style={{marginTop:"var(--arcd-space-2)"}}><span>Conclusão · {avaliacaoCFOObra.veredicto||"faltam dados"}</span><p>{avaliacaoCFOObra.avaliacao}</p></div>
               <div className="dre-ai-diagnosis-grid">
-                <article><span>Mão de obra · {avaliacaoCFOObra.maoDeObra?.veredicto||"inconclusivo"}</span><p>{avaliacaoCFOObra.maoDeObra?.analise}</p><small>{avaliacaoCFOObra.maoDeObra?.decisao}</small></article>
-                <article><span>Evolução mês a mês · {avaliacaoCFOObra.historico?.tendencia||"inconclusiva"}</span><p>{avaliacaoCFOObra.historico?.leitura}</p><small>Melhor: {avaliacaoCFOObra.historico?.melhorMes||"—"} · Pior: {avaliacaoCFOObra.historico?.piorMes||"—"}</small></article>
+                <article><span>Mão de obra · {avaliacaoCFOObra.maoDeObra?.veredicto||"faltam dados"}</span><p>{avaliacaoCFOObra.maoDeObra?.analise}</p><small>{avaliacaoCFOObra.maoDeObra?.decisao}</small></article>
+                <article><span>Evolução mês a mês · {avaliacaoCFOObra.historico?.tendencia||"faltam dados"}</span><p>{avaliacaoCFOObra.historico?.leitura}</p><small>Melhor: {avaliacaoCFOObra.historico?.melhorMes||"—"} · Pior: {avaliacaoCFOObra.historico?.piorMes||"—"}</small></article>
               </div>
               <p className="dre-ai-report-label">Decisões recomendadas</p>
               <div className="dre-ai-action-plan">{(avaliacaoCFOObra.decisoes||[]).map((x,i)=><article key={`${x.prioridade}-${i}`}><span>{x.prazo}</span><div><strong>{x.prioridade}. {x.acao}</strong><small>{x.impactoEsperado} · Indicador: {x.indicador}</small></div></article>)}</div>
@@ -871,25 +870,17 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
       {/*  VIEW: HISTÓRICO  */}
       {view==="historico"&&(
         <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
-          <div className="mrc-box">
-            <div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr 1fr",gap:"var(--arcd-space-1)"}}>
-              {["Mês","Faturamento","Recebido","Lucro","Margem"].map(h=>(
-                <p key={h} style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:"var(--arcd-text-secondary)"}}>{h}</p>
-              ))}
-            </div>
-            {hist.map((h,i)=>(
-              <div key={i} style={{
-                padding:"var(--arcd-space-2) var(--arcd-space-3)",borderBottom:i<hist.length-1?`var(--arcd-border-width) solid var(--arcd-border-subtle)22`:"none",
-                display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr 1fr",gap:"var(--arcd-space-1)",
-                background:h.m===month&&h.y===year?`${C.yellow}0a`:"transparent",
-              }}>
-                <p style={{fontSize:"var(--arcd-type-body)",fontWeight:h.m===month&&h.y===year?600:500,color:h.m===month&&h.y===year?C.yellowD:"var(--arcd-text-primary)"}}>{h.mes}</p>
-                <p style={{fontSize:"var(--arcd-type-body)",fontWeight:600}}>{fmt(h.faturamento)}</p>
-                <p style={{fontSize:"var(--arcd-type-body)"}}>{fmt(h.recebido)}</p>
-                <p style={{fontSize:"var(--arcd-type-body)",color:h.lucroBruto<0?C.red:C.text,fontWeight:600}}>{fmt(h.lucroBruto)}</p>
-                <p style={{fontSize:"var(--arcd-type-body)",color:h.faturamento>0&&h.margemBruta<0?C.red:C.text,fontWeight:600}}>{dreMargin(h.faturamento,h.margemBruta)}</p>
-              </div>
-            ))}
+          <div className="scroll-x mrc-box" role="region" aria-label="Evolução mensal" tabIndex={0}>
+            <table className="arcd-data-table__table">
+              <thead><tr>{["Mês","Faturamento","Recebido","Lucro","Margem"].map((h,i)=><th key={h} scope="col" data-align={i?"right":undefined}>{h}</th>)}</tr></thead>
+              <tbody>{hist.map(h=><tr key={h.mes} aria-current={h.m===month&&h.y===year?"date":undefined}>
+                <th scope="row">{h.mes}</th>
+                <td data-align="right">{fmt(h.faturamento)}</td>
+                <td data-align="right">{fmt(h.recebido)}</td>
+                <td data-align="right" style={{color:h.lucroBruto<0?C.red:undefined}}>{fmt(h.lucroBruto)}</td>
+                <td data-align="right" style={{color:h.faturamento>0&&h.margemBruta<0?C.red:undefined}}>{dreMargin(h.faturamento,h.margemBruta)}</td>
+              </tr>)}</tbody>
+            </table>
           </div>
           {/* Gráfico margem */}
           <Suspense fallback={<LoadingState label="gráfico"/>}>
@@ -905,7 +896,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
           {!despesasVisiveis.length&&<p style={{padding:"var(--arcd-space-3)",color:"var(--arcd-text-secondary)"}}>Nenhuma despesa lançada neste período.</p>}
           <TaskDisclosure enabled={despesasVisiveis.length>3} summary={`Ver ${contar(despesasVisiveis.length,"despesa","despesas")}`}>
           {despesasVisiveis.map(d=>(
-            <div key={d.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"var(--arcd-space-2) var(--arcd-space-3)",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)22`}}>
+            <div key={d.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"var(--arcd-space-2) var(--arcd-space-3)",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`}}>
               <div>
                 <p style={{fontSize:"var(--arcd-type-body)",fontWeight:600}}>{d.descricao||d.categoria}</p>
                 <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{rotuloCategoria(data, d.categoria)} · {data.obras.find(o=>o.id===d.obraId)?.name||"-"}</p>

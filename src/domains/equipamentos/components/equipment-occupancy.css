@@ -130,6 +130,8 @@
   [data-theme] .arcd-main .equipment-calendar td[data-state] .equipment-calendar__free { color: inherit; }
 
   /* Cartão da frota */
+  /* O "⋯" acompanha a altura do botão ao lado. */
+  :is(.equipment-card-actions, .equipment-record-actions) > .record-more > summary { block-size: 100%; }
   .equipment-card-actions > span { align-self: center; grid-column: 1 / -1; }
   .equipment-fleet-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--arcd-space-2); margin-block-end: var(--arcd-space-1); }
   .equipment-fleet-card__head > .arcd-badge { flex-shrink: 0; }

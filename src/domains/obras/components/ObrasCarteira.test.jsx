@@ -83,3 +83,14 @@ it('cadastro inválido leva ao primeiro campo com erro',async()=>{
   expect(document.activeElement).toBe(dialogo.querySelector('[aria-invalid="true"]'));
   expect(document.activeElement.tagName).not.toBe('BODY');
 });
+
+it('enquanto a mudança de fase é gravada, o cartão fica ocupado e um segundo movimento não é enviado',async()=>{
+  let responder;dispatchCommand.mockImplementationOnce(()=>new Promise(r=>{responder=r;}));
+  await act(async()=>botao('Quadro por fase').click());
+  await act(async()=>botao('Estudo').click());
+  expect(host.querySelectorAll('[aria-busy="true"]')).toHaveLength(1);
+  await act(async()=>botao('Estudo').click());
+  expect(dispatchCommand).toHaveBeenCalledTimes(1);
+  await act(async()=>responder({ok:true}));
+  expect(host.querySelector('[aria-busy="true"]')).toBeNull();
+});

@@ -101,7 +101,7 @@ it('o cartão aprovado cria a revisão, preserva a versão aprovada e só avanç
   expect(showToast).toHaveBeenLastCalledWith('Sem conexão','error');expect(latest.orcamentos).toHaveLength(1);expect(botao('Casa')).toBeTruthy();
   falhar=false;await criar();
   expect(latest.orcamentos.map(o=>[o.versionNumber,o.versionStatus])).toEqual([[1,'aprovado'],[2,'rascunho']]);
-  expect(showToast).toHaveBeenLastCalledWith(expect.stringContaining('Revisão V2 criada'));expect(host.textContent).toContain('V2 · Rascunho');
+  expect(showToast).toHaveBeenLastCalledWith(expect.stringContaining('Revisão V2 criada'));expect(host.textContent).toContain('Versão 2 · Rascunho');
 });
 
 it('Ordenar por reorganiza a lista por nome e por valor',async()=>{
@@ -138,4 +138,34 @@ it('uma ferramenta abre o painel direto, sem outro nível para expandir',async()
   await montar();await clicar(botao('Abrir'));
   await clicar(botao('Ferramentas do orçamento'));
   for(const nome of ['PDF','Excel padrão'])expect(botao(nome).closest('details')).toBeNull();
+});
+
+const dialogo=()=>document.body.querySelector('[role=dialog]');
+it('criar só anuncia e abre depois do servidor; a falha mantém a janela e repetir não duplica',async()=>{
+  await montar();await clicar(botao('Novo orçamento'));
+  await escrever(dialogo().querySelector('input'),'Galpão');
+  falhar=true;await clicar(botao('Criar'));
+  expect(dialogo().querySelector('input').value).toBe('Galpão');expect(showToast).toHaveBeenLastCalledWith('Sem conexão','error');
+  const primeiro=update.mock.calls[0][0](latest).orcamentos.at(-1).id;
+  falhar=false;liberar={};liberar.promessa=new Promise(r=>{liberar.soltar=r;});
+  await clicar(botao('Criar'));
+  expect(showToast).not.toHaveBeenCalledWith(expect.stringContaining('Orçamento criado'));
+  // A primeira tentativa ficou na fila e chegou antes: a segunda troca, não soma.
+  latest={...latest,orcamentos:[...latest.orcamentos,{id:primeiro,nome:'Galpão',etapas:[],itens:[]}]};
+  await act(async()=>liberar.soltar());
+  expect(showToast).toHaveBeenLastCalledWith('Orçamento criado com as 16 etapas padrão.');
+  expect(latest.orcamentos.filter(o=>o.nome==='Galpão')).toHaveLength(1);expect(latest.orcamentos.at(-1).etapas).toHaveLength(16);
+  expect(dialogo()).toBeNull();
+});
+
+it('Dados do orçamento: nome vazio marca o campo e a falha não anuncia nem fecha',async()=>{
+  await montar();await clicar(botao('Abrir'));await clicar(botao('Dados'));
+  await escrever(dialogo().querySelector('input'),'');await clicar(botao('Salvar dados'));
+  expect(dialogo().querySelector('input').getAttribute('aria-invalid')).toBe('true');expect(update).not.toHaveBeenCalled();
+  await escrever(dialogo().querySelector('input'),'Casa nova');
+  falhar=true;await clicar(botao('Salvar dados'));
+  expect(showToast).toHaveBeenLastCalledWith('Sem conexão','error');expect(dialogo().querySelector('input').value).toBe('Casa nova');
+  falhar=false;await clicar(botao('Salvar dados'));
+  expect(latest.orcamentos[0].nome).toBe('Casa nova');expect(dialogo()).toBeNull();
+  expect(showToast).toHaveBeenLastCalledWith('Dados do orçamento atualizados.');
 });

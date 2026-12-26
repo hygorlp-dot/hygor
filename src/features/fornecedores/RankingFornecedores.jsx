@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Btn, Ic, Inp, PageHero, Sel } from "../../legacy/ui.jsx";
 import { fmt, fmtDate, rotuloRamo, uid } from "../../legacy/format.js";
 import { contar } from "../../design-system/copy.js";
@@ -13,10 +13,9 @@ import { MobileRecordList } from "../../design-system/data/MobileRecordList.jsx"
 import { RecordListPagination } from "../../design-system/data/RecordListPagination.jsx";
 import { useRecordPage } from "../../design-system/data/useRecordPage.js";
 import { RecordAction } from "../../design-system/primitives/RecordAction.jsx";
-import { FornecedorEditorPilot } from "../../domains/compras/LegacySupport.jsx";
+import { FornecedorEditorPilot, comandoFornecedor } from "../../domains/compras/LegacySupport.jsx";
 import { STATUS_PEDIDO, statusPedido, totalPedido } from "../../domains/compras/calculations";
 import { supplierOrderEvidence, supplierQuoteSamples } from "../../domains/compras/supplier-ranking-evidence.js";
-import { OPERATIONAL_COMMAND } from "../../domains/sync/operational-commands";
 import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
 import { confirmar } from "../../design-system/confirmacao.js";
 import { useEnvioUnico } from "../../hooks/useEnvioUnico.js";
@@ -41,6 +40,7 @@ export function RankingFornecedores({data,showToast,currentUser,dispatchCommand}
   const [selecionadoId,setSelecionadoId]=useState("");
   const [fornModal,setFornModal]=useState(null);
   const [enviando,enviar]=useEnvioUnico();
+  const tentativa=useRef(null);
   const fornecedores=data.fornecedores||[];
   const cotacoes=data.cotacoes||[];
   const pedidos=data.pedidos||[];
@@ -135,15 +135,17 @@ export function RankingFornecedores({data,showToast,currentUser,dispatchCommand}
   const avaliados=ranking.filter(r=>r.geral!==null);
   const entregasTotal=ranking.reduce((s,r)=>s+r.entregas,0);
   const noPrazoTotal=ranking.reduce((s,r)=>s+r.noPrazo,0);
-  const novoFornecedor=()=>({id:"",nome:"",razaoSocial:"",nomeFantasia:"",cnpj:"",contato:"",telefone:"",email:"",categorias:[],cep:"",endereco:"",numero:"",complemento:"",bairro:"",cidade:"",uf:"",obs:"",ativo:true});
+  const novoFornecedor=()=>({id:"",rascunhoId:uid(),nome:"",razaoSocial:"",nomeFantasia:"",cnpj:"",contato:"",telefone:"",email:"",categorias:[],cep:"",endereco:"",numero:"",complemento:"",bairro:"",cidade:"",uf:"",obs:"",ativo:true});
   const salvarForn=async f=>{
-    const salvo={...f,id:f.id||uid(),nome:f.nome.trim(),categorias:Array.isArray(f.categorias)?f.categorias:[],ativo:f.ativo!==false};
-    delete salvo.ramosSugeridos;
     if(!dispatchCommand){showToast("O cadastro seguro do fornecedor exige conexão com o servidor.","error");return;}
-    const cnpj=String(salvo.cnpj||"").replace(/\D/g,"");
-    const repetido=cnpj&&fornecedores.find(x=>x.id!==salvo.id&&x.ativo!==false&&String(x.cnpj||"").replace(/\D/g,"")===cnpj);
-    if(repetido&&!await confirmar({title:`Salvar ${salvo.nome} mesmo assim?`,description:`O CNPJ ${salvo.cnpj} já está em ${repetido.nome}. Dois cadastros da mesma empresa dividem o histórico e a nota.`,confirmLabel:"Salvar mesmo assim"}))return;
-    const result=await dispatchCommand(atual=>{const vigente=(atual.fornecedores||[]).find(x=>x.id===salvo.id);return {type:OPERATIONAL_COMMAND.SUPPLIER_SAVED,idempotencyKey:`fornecedor-${salvo.id}-${uid()}`,expectedVersion:Number(vigente?.version||0),actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{supplier:salvo}};});
+    // O servidor recusa CNPJ repetido, inclusive de inativo: a saída é o cadastro que já existe.
+    const cnpj=String(f.cnpj||"").replace(/\D/g,"");
+    const repetido=cnpj&&fornecedores.find(x=>x.id!==(f.id||f.rascunhoId)&&String(x.cnpj||"").replace(/\D/g,"")===cnpj);
+    if(repetido){
+      if(await confirmar({title:`Abrir o cadastro de ${repetido.nome}?`,description:`O CNPJ ${f.cnpj} já está em ${repetido.nome}${repetido.ativo===false?", que está inativo":""}, e cada CNPJ tem um só cadastro. Ao abrir, o que foi digitado aqui não é salvo.`,confirmLabel:"Abrir cadastro existente",cancelLabel:"Voltar e corrigir"}))editar(repetido);
+      return;
+    }
+    const result=await dispatchCommand(comandoFornecedor(tentativa,f,currentUser));
     if(!result?.ok){showToast(result?.reason||"O fornecedor não foi confirmado pelo servidor.","error");return;}
     setFornModal(null);showToast(f.id?"Fornecedor atualizado.":"Fornecedor cadastrado.");
   };

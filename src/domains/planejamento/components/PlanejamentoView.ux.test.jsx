@@ -155,3 +155,11 @@ it('repetir o compromisso que falhou reenvia o mesmo comando; corrigir a meta tr
   expect(enviados[2].idempotencyKey).not.toBe(enviados[0].idempotencyKey);
   expect(enviados[2].payload.commitment.id).toBe(enviados[0].payload.commitment.id);
 });
+
+it('com o orçamento à frente do cronograma, atualizar é a única ação principal',async()=>{
+  const base=inicial();base.orcamentos[0].etapas.push({id:'e2',nome:'Alvenaria'});latest=base;
+  await act(async()=>root.render(<App key="desatualizado"/>));
+  const principais=[...host.querySelectorAll('button')].filter(b=>b.dataset.mrcRole==='primary').map(b=>b.textContent.trim());
+  expect(principais).toEqual(['Atualizar cronograma pelo orçamento']);
+  expect(host.textContent).toContain('do orçamento no cronograma');
+});

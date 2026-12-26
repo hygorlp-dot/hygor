@@ -2,6 +2,7 @@
 import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
+import {setWorkContextObra} from '../../../features/workflow/work-context.js';
 import DiarioObra from './DiarioObraView.jsx';
 
 let host,root;
@@ -10,7 +11,7 @@ beforeEach(()=>{
   window.matchMedia||=()=>({matches:false,addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}});
   host=document.body.appendChild(document.createElement('div'));root=createRoot(host);
 });
-afterEach(async()=>{await act(async()=>root.unmount());host.remove();});
+afterEach(async()=>{await act(async()=>root.unmount());host.remove();setWorkContextObra('');});
 const render=data=>act(async()=>root.render(<DiarioObra data={data} showToast={vi.fn()} currentUser={{id:'u1',nome:'Eng',role:'engenheiro'}}/>));
 
 it('sem nenhum diário, o vazio orienta o primeiro registro e não culpa os filtros',async()=>{
@@ -30,8 +31,9 @@ it('sem nenhum diário, o vazio orienta o primeiro registro e não culpa os filt
 it('com diários de outra obra, o vazio da obra oferece ver todas as obras',async()=>{
   await render({obras:[{id:'o1',name:'Obra teste',status:'active'},{id:'o2',name:'Outra',status:'active'}],
     rdos:[{id:'r1',obraId:'o2',codigo:1,data:'2026-12-01',status:'concluido',descricao:'Concretagem'}]});
-  const obra=[...host.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='o1'));
-  await act(async()=>{obra.value='o1';obra.dispatchEvent(new Event('change',{bubbles:true}));});
+  // A obra vem da Obra em foco, no topo; sem obra concluída, a lista não repete o seletor.
+  expect([...host.querySelectorAll('select')].some(s=>[...s.options].some(o=>o.value==='o1'))).toBe(false);
+  await act(async()=>setWorkContextObra('o1'));
   expect(host.textContent).toContain('Nenhum diário desta obra ainda');
   // Padrão único de vazio (EmptyState da base): ícone, texto e ação no mesmo cartão.
   expect([...host.querySelectorAll('.arcd-feedback-state[data-state="empty"]')].some(el=>el.textContent.includes('Nenhum diário desta obra ainda'))).toBe(true);
@@ -59,4 +61,10 @@ it('Ordenar por mais antigos inverte a lista, e a sigla RDO é explicada na tela
   const ordem=[...host.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='antigos'));
   await act(async()=>{ordem.value='antigos';ordem.dispatchEvent(new Event('change',{bubbles:true}));});
   expect(host.querySelector('article').textContent).toContain('RDO-001');
+});
+
+it('com obra concluída, que o topo não lista, o filtro Obra continua na lista',async()=>{
+  await render({obras:[{id:'o1',name:'Obra teste',status:'active'},{id:'o2',name:'Entregue',status:'done'}],
+    rdos:[{id:'r1',obraId:'o2',codigo:1,data:'2026-12-01',status:'concluido',descricao:'Concretagem'}]});
+  expect([...host.querySelectorAll('select')].some(s=>[...s.options].some(o=>o.value==='o2'))).toBe(true);
 });

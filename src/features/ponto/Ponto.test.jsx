@@ -3,6 +3,7 @@ import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {registrarConfirmacao} from '../../design-system/confirmacao.js';
 import {Ponto,PontoGeral} from './Ponto.jsx';
+import {OPERATIONAL_COMMAND} from '../../domains/sync/operational-commands';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 let container,root;
@@ -416,4 +417,54 @@ it('se o dia mudou em outro aparelho enquanto a pergunta estava aberta, avisa e 
   await abrirObra(outra,{dispatchAttendanceCommand});
   await act(async()=>pergunta.resolver(''));soltar();
   expect(dispatchAttendanceCommand).not.toHaveBeenCalled();
+}));
+
+it('transferência salva com a conferência falha: tentar de novo repete só a conferência, com o mesmo comando',()=>noDia(async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true})),showToast=vi.fn();
+  const conferencia=vi.fn().mockResolvedValueOnce({ok:false,reason:'Sem conexão.'}).mockResolvedValueOnce({ok:true});
+  const base=equipeMista({Ana:'P'});base.obras.push({id:'o2',name:'Obra Boreal',status:'andamento'});
+  base.employees[0].obra='o1';
+  await abrirObra(base,{dispatchCommand,dispatchAttendanceCommand:conferencia,showToast});
+  await act(async()=>naTela('Transferir').click());
+  const destino=document.querySelector('[role="dialog"] select');
+  await act(async()=>{destino.value='o2';destino.dispatchEvent(new Event('change',{bubbles:true}));});
+  await act(async()=>naTela('Confirmar transferência').click());
+  const janela=document.querySelector('[role="dialog"]');
+  expect(janela.textContent).toContain('transferido para Obra Boreal. Falta a conferência da equipe de hoje. Sem conexão.');
+  expect(janela.querySelector('select')).toBeNull();
+  await act(async()=>[...janela.querySelectorAll('button')].find(b=>b.textContent.trim()==='Tentar de novo').click());
+  expect(dispatchCommand).toHaveBeenCalledOnce();
+  expect(dispatchCommand.mock.calls[0][0](base)).toMatchObject({type:OPERATIONAL_COMMAND.EMPLOYEE_SAVED,
+    payload:{employee:{obra:'o2',lastObra:'o1',active:true,obraHistory:[{date:'2026-11-23',fromObraId:'o1',toObraId:'o2'}]}}});
+  expect(conferencia).toHaveBeenCalledTimes(2);
+  expect(conferencia.mock.calls[1]).toEqual(conferencia.mock.calls[0]);
+  expect(showToast).toHaveBeenCalledWith(expect.stringContaining('transferido para Obra Boreal'));
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+}));
+
+it('na Gestão do ponto Desfazer regrava o dia como estava e some se o dia mudou depois',()=>noDia(async()=>{
+  const base=comPresenca();Object.assign(base.attendance.e1['2026-11-23'],{entrada:'07:00',saida:'16:00',ot:1});
+  const comando=vi.fn(async()=>({ok:true}));
+  await abrirGeral({dispatchAttendanceCommand:comando},base);
+  await tecla(container.querySelector('.ponto-dia-cell button[title="Presente"]'),'f');
+  const comStatus=status=>{const novo=structuredClone(base);novo.attendance.e1['2026-11-23']={status,ot:0,obraId:'o1'};return novo;};
+  const desfazer=()=>[...container.querySelectorAll('button')].find(b=>b.textContent.trim()==='Desfazer');
+  await abrirGeral({dispatchAttendanceCommand:comando},comStatus('M'));
+  expect(desfazer()).toBeUndefined();
+  await abrirGeral({dispatchAttendanceCommand:comando},comStatus('F'));
+  await act(async()=>desfazer().click());
+  expect(comando.mock.calls[1][0]).toMatchObject({action:'attendance-upsert',date:'2026-11-23',record:{status:'P',entrada:'07:00',saida:'16:00',ot:1}});
+}));
+
+it('desligar pelo ponto grava o cadastro sobre os dados atuais e depois confere a equipe',()=>noDia(async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true})),conferencia=vi.fn(async()=>({ok:true}));
+  const base=equipeMista({Ana:'P'});
+  await abrirObra(base,{dispatchCommand,dispatchAttendanceCommand:conferencia});
+  await act(async()=>naTela('Desligar').click());
+  await act(async()=>naTela('Confirmar desligamento').click());
+  const [criar,opcoes]=dispatchCommand.mock.calls[0];
+  expect(criar(base).payload.employee).toMatchObject({id:'e0',active:false,status:'desligado',endDate:'2026-11-23',terminationReason:'Demitido',lastObra:'o1'});
+  expect(opcoes).toEqual({isolateEquipmentFailure:true});
+  expect(conferencia.mock.calls[0][0]).toMatchObject({action:'attendance-daily-check',date:'2026-11-23'});
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
 }));

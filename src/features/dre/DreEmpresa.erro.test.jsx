@@ -38,7 +38,7 @@ it('o erro do DRE mensal explica a causa, leva à Conciliação e mostra a últi
   expect(texto).not.toContain('razão');
   expect(texto).toMatch(/Última leitura deste mês com sucesso: hoje às \d{2}:\d{2}\./);
   const acao=texto=>[...erro.querySelectorAll('button')].find(b=>b.textContent.trim()===texto);
-  expect(acao('Tentar novamente')).toBeTruthy();
+  expect(acao('Tentar de novo')).toBeTruthy();
   await act(async()=>acao('Abrir Conciliação').click());
   expect(navigate).toHaveBeenCalledWith('conc',expect.objectContaining({year:expect.any(Number),month:expect.any(Number)}));
 });
@@ -57,7 +57,7 @@ it('mês sem demonstrativo é um vazio, não um erro, e aponta o que conferir',a
   expect(container.querySelector('[data-state="error"]')).toBeNull();
   expect(container.textContent).toMatch(/O servidor não devolveu o demonstrativo de \S+ \d{4}/);
   expect(container.textContent).toContain('confira na Conciliação');
-  expect(botao('Tentar novamente')).toBeTruthy();
+  expect(botao('Tentar de novo')).toBeTruthy();
 });
 
 it('mês que ainda não começou diz isso e leva ao mês atual; o título vem antes da escolha da visão',async()=>{
@@ -69,7 +69,7 @@ it('mês que ainda não começou diz isso e leva ao mês atual; o título vem an
   await act(async()=>botao('Próximo mês').click());
   expect(container.textContent).toContain('Este mês ainda não começou');
   await act(async()=>botao('Ir para o mês atual').click());
-  expect(botao('Tentar novamente')).toBeTruthy();
+  expect(botao('Tentar de novo')).toBeTruthy();
 });
 
 // Crítica de 25/12/2026 (P1 números): mês sem demonstrativo calculado não é erro vermelho.
@@ -86,7 +86,7 @@ it('resposta válida sem demonstrativo vira estado vazio neutro que explica a di
   expect(vazio.textContent).not.toContain('O servidor respondeu, mas');
   expect(vazio.textContent).not.toContain('Nenhuma leitura deste mês');
   const acao=t=>[...vazio.querySelectorAll('button')].find(b=>b.textContent.trim()===t);
-  expect(acao('Tentar novamente')).toBeTruthy();
+  expect(acao('Tentar de novo')).toBeTruthy();
   await act(async()=>acao('Abrir Conciliação').click());
   expect(navigate).toHaveBeenCalledWith('conc',expect.any(Object));
 });

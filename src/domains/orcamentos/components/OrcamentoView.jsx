@@ -4,6 +4,7 @@ import {openReportPreview} from '../../../reports/report-preview.js';
 import {activeCompany} from '../../../lib/company-scope.js';
 import {contar} from '../../../design-system/copy.js';
 import {confirmar} from '../../../design-system/confirmacao.js';
+import {useEnvioUnico} from '../../../hooks/useEnvioUnico.js';
 import {EmptyState} from '../../../design-system/patterns/FeedbackState.jsx';
 import {FormSection} from '../../../design-system/patterns/FormSection.jsx';
 import {Alert,AlertDescription} from '../../../components/ui/alert.jsx';
@@ -239,6 +240,7 @@ const Metric = ({ label, value, unit }) => (
   </div>
 );
 
+const DICA_CONTROLE = "Planejamento, medições e comparativos da obra passam a usar esta versão.";
 const DICA_BASE = "SINAPI e ORSE são tabelas públicas de custo. O BDI soma despesas indiretas, impostos e lucro.";
 const FaixaDesfazer = ({ texto, onDesfazer, disabled=false }) => (
   <div className="arcd-tint" style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)"}}>
@@ -634,7 +636,9 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
   };
   const [form, setForm] = useState(emptyOrc);
   const [erroNome, setErroNome] = useState("");
-  const nomeRef = useRef(null);
+  const nomeRef = useRef(null), novoIdRef = useRef("");
+  const [enviandoOrc, enviarOrc] = useEnvioUnico();
+  const [compErro, setCompErro] = useState(false);
   const [buscaLista, setBuscaLista] = useSessionState("buscaLista","");
   const [ordemLista, setOrdemLista] = useSessionState("ordemLista","");
   const opcoesUf = [...new Set([form.uf||"",...SINAPI_UFS])].map(v=>({v,l:v||"- Selecione -"}));
@@ -982,9 +986,11 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
   },[compBuscaDebounced,compTipoBusca,orcAba,referenciaKey,selOrc,data.materiais,composicoesEmpresa]);
 
   //  CRUD orçamento
-  const criarOrc = () => {
+  const focarErro = () => requestAnimationFrame(()=>document.querySelector('[role="dialog"] [aria-invalid="true"]')?.focus());
+  const criarOrc = async () => {
     if (!form.nome.trim()) { setErroNome("Informe o nome do orçamento."); nomeRef.current?.focus(); return; }
-    const id=uid(), agora=new Date().toISOString();
+    // O id nasce ao abrir a janela: criar de novo depois de uma falha troca o mesmo orçamento, não soma outro.
+    const id=novoIdRef.current, agora=new Date().toISOString();
     const novo = {
       id, versionId:id, versionNumber:1, revisionOf:"", versionStatus:"rascunho",
       ...form,
@@ -996,7 +1002,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
       etapas: ETAPAS_PADRAO.map(nome => ({ id:uid(), nome, parentId:"" })),
       itens: [],
     };
-    update({ ...data, orcamentos:[...todosOrcamentos, novo] });
+    if (!await gravar(atual => ({ ...atual, orcamentos:[...(atual.orcamentos||[]).filter(o=>o.id!==id), novo] }))) return;
     setNovoModal(false);
     setForm(emptyOrc);
     setSelOrc(novo.id);
@@ -2301,8 +2307,10 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
   // Codigo automatico: toda composicao nova ja nasce numerada. So no momento em
   // que o formulario e zerado - nunca durante a digitacao, senao apagar o campo
   // para escrever um codigo proprio viraria uma briga com o preenchimento.
-  const novaComposicao = useCallback((extra={}) =>
-    setCompForm(compFormVazio({codigo:proximoCodigoProprio(), ...extra})), [proximoCodigoProprio]);
+  const novaComposicao = useCallback((extra={}) => {
+    setCompErro(false);
+    setCompForm(compFormVazio({codigo:proximoCodigoProprio(), ...extra}));
+  }, [proximoCodigoProprio]);
 
   useEffect(()=>{
     if(orcAba!=="proprias")return;
@@ -2471,7 +2479,8 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
 
   const salvarComposicaoPropria = async () => {
     const codigo=normalizarCodigoRef(compForm.codigo);const descricao=String(compForm.descricao||"").trim();
-    if(!codigo||!descricao||!String(compForm.unidade||"").trim()){showToast("Informe código, descrição e unidade.","error");return;}
+    if(!codigo){showToast("Informe o código da composição.","error");return;}
+    if(!descricao||!String(compForm.unidade||"").trim()){setCompErro(true);return;}
     if(!(compForm.itens||[]).length||compForm.itens.some(item=>!(Number(item.coeficiente)>0))){showToast("Adicione insumos com coeficientes válidos.","error");return;}
     const antiga=composicoesEmpresa.find(item=>item.id===compForm.id);
     const comp={...compForm,id:compForm.id||uid(),codigo,descricao,unidade:compForm.unidade,itens:compForm.itens};
@@ -2509,18 +2518,21 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
       ...emptyOrc, ...orc,
       areaM2:String(orc.areaM2||""), bdi:String(orc.bdi??""),
     });
-    setEditMetaModal(true);
+    setErroNome("");setEditMetaModal(true);
   };
 
-  const salvarDadosOrc = () => {
-    if (!String(form.nome||"").trim()) { showToast("Informe o nome do orçamento.","error"); return; }
-    salvarOrc({
+  const salvarDadosOrc = async () => {
+    if (!String(form.nome||"").trim()) { setErroNome("Informe o nome do orçamento."); nomeRef.current?.focus(); return; }
+    let salvo;
+    try { salvo = await salvarOrc({
       nome:String(form.nome).trim(), descricao:String(form.descricao||"").trim(),
       obraId:form.obraId||"", cliente:String(form.cliente||"").trim(), local:String(form.local||"").trim(),
       areaM2:parseBR(form.areaM2)||0, fonte:form.fonte||"SINAPI", uf:String(form.uf||"PE").trim().toUpperCase(),
       dataBase:String(form.dataBase||"").trim(), desonerado:form.desonerado!==false,
       bdi:parseBR(form.bdi)||0, status:form.status||orc.status||"rascunho",
-    });
+    }); } catch (error) { salvo = {reason:error?.message}; }
+    if (!salvo) return;   // versão bloqueada: salvarOrc já explicou
+    if (!salvo.ok) { showToast(salvo.reason||"Ainda sem confirmação do servidor. O que você digitou continua aqui.","error"); return; }
     setEditMetaModal(false);
     showToast("Dados do orçamento atualizados.");
   };
@@ -2553,11 +2565,11 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
     setEtapaAlvo((orc?.etapas||[]).some(e=>e.id===destino) ? destino : "");
     setBusca(""); setBuscaModal(true);
   };
-  const addItem = () => {
+  const addItem = async () => {
     if (!qtdModal || !orc) return;
     if (!(orc.etapas||[]).some(e=>e.id===etapaAlvo)) { showToast("Escolha a etapa que vai receber o item.","error"); return; }
     const q = Number(qtd);
-    if (!q || q <= 0) { showToast("Informe uma quantidade válida.","error"); return; }
+    if (!q || q <= 0) { setQtdModal(m=>({...m,tentou:true})); focarErro(); return; }
 
     const preco = precoDoItem(qtdModal, orc);
     if (!preco || preco <= 0) { showToast("Esta composição não tem preço na base.","error"); return; }
@@ -2596,7 +2608,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
       detailUrl:qtdModal.detailUrl || "",
     }];
 
-    update({
+    const gravado = gravar({
       ...data,
       baseFavoritos: novosFavs,
       orcamentos: todosOrcamentos.map(o => {
@@ -2608,7 +2620,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
       }),
     });
     setQtdModal(null); setQtd(""); setBusca("");
-    showToast("Item adicionado ao orçamento.");
+    if (await gravado) showToast("Item adicionado ao orçamento.");
   };
 
   const abrirExterno = (etapaId) => {
@@ -2617,14 +2629,12 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
     setExternoModal(true);
   };
 
-  const salvarExterno = () => {
+  const salvarExterno = async () => {
     if (!orc) return;
     const descricao = String(externoForm.descricao||"").trim();
     const quantidade = parseBR(externoForm.quantidade)||0;
     const precoUnit = parseBR(externoForm.precoUnit)||0;
-    if (!descricao) { showToast("Informe a descrição.","error"); return; }
-    if (!(quantidade > 0)) { showToast("Informe uma quantidade válida.","error"); return; }
-    if (!(precoUnit > 0)) { showToast("Informe o custo unitário da cotação/composição.","error"); return; }
+    if (!descricao || !(quantidade > 0) || !(precoUnit > 0)) { setExternoForm(f=>({...f,tentou:true})); focarErro(); return; }
     const codigo = String(externoForm.codigo||"").trim().toUpperCase();
     const item = {
       id:uid(), etapaId:etapaAlvo, tipo:"item", codigo,
@@ -2640,10 +2650,10 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
       codigo, fonte:item.fonte, descricao, unidade:item.unidade, precoUnit,
       composicao:item.composicao, externa:true,
     }] : favoritos;
-    update({...data, baseFavoritos:novosFavoritos,
+    const gravado = gravar({...data, baseFavoritos:novosFavoritos,
       orcamentos:todosOrcamentos.map(o=>o.id===selOrc?{...o,itens:[...o.itens,item]}:o)});
     setExternoModal(false);
-    showToast("Composição externa/cotação adicionada.");
+    if (await gravado) showToast("Composição externa/cotação adicionada.");
   };
 
   const updItemQtd = (itemId, novaQtd) => {
@@ -2834,7 +2844,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
     if (!it || !(Number(it.precoRef) > 0)) return;
     salvarOrc({ itens: orc.itens.map(x =>
       x.id === itemId ? { ...x, precoUnit: Number(it.precoRef) } : x) });
-    showToast("Preco restaurado para o valor da base.");
+    showToast("Preço restaurado para o valor da base.");
   };
 
   // True quando o usuario editou o custo unitario e ele diverge da base.
@@ -3647,7 +3657,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
 
   //  VIEW: LISTA
   if (view === "lista" || !orc || !calc) {
-    const novoOrcamento=<Btn onClick={()=>{setForm(budgetWorkDefaults({...emptyOrc,obraId:""},obraIdFixo,data.obras||[]));setErroNome("");setNovoModal(true);}}><Ic n="plus"/> Novo orçamento</Btn>;
+    const novoOrcamento=<Btn onClick={()=>{setForm(budgetWorkDefaults({...emptyOrc,obraId:""},obraIdFixo,data.obras||[]));setErroNome("");novoIdRef.current=uid();setNovoModal(true);}}><Ic n="plus"/> Novo orçamento</Btn>;
     const copiarDeObra=obrasParaCopia.some(o=>o.id!==obraIdFixo)&&<Btn v="ghost" onClick={()=>{setForm({...emptyOrc,obraId:obraIdFixo});setCopiarModal({obraOrigemId:"",orcOrigemId:"",repetirQuantidades:true});}}><Ic n="copy"/> Copiar de outra obra</Btn>;
     const vazio=orcamentos.length===0;
     return (
@@ -3693,8 +3703,8 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
           const abrir=()=>{setSelOrc(o.id);setView("editor");};
           return (
             <div key={o.id} style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3)"}}>
-              <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)"}}>
-                <div style={{flex:1,minWidth:0}}>
+              <div style={{display:"flex",flexWrap:"wrap",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)"}}>
+                <div style={{flex:"1 1 16rem",minWidth:0}}>
                   <RecordAction onClick={abrir}><span style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{o.nome||"Orçamento sem nome"}</span></RecordAction>
                   {o.descricao && <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-muted)",marginTop:"var(--arcd-space-half)",lineHeight:"var(--arcd-line-height-normal)"}}>{o.descricao}</p>}
                   <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
@@ -3703,12 +3713,12 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                   <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
                     <Termo dica={DICA_BASE}>{[`${o.fonte} ${o.uf}`,/^\d{4}-\d{2}/.test(o.dataBase||"")?fmtMesAno(`${o.dataBase.slice(0,7)}-01`):o.dataBase,`BDI ${fmtPct(o.bdi)}`].filter(Boolean).join(" · ")}</Termo>
                   </p>
-                  <div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap",marginTop:"var(--arcd-space-1)"}}>{ehBaseline&&<Badge>Orçamento de controle</Badge>}<Badge>V{o.versionNumber||1} · {bloqueado?"Aprovada":"Rascunho"}</Badge></div>
+                  <div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap",marginTop:"var(--arcd-space-1)"}}>{ehBaseline&&<Badge>Orçamento de controle</Badge>}<Badge>Versão {o.versionNumber||1} · {bloqueado?"Aprovada":"Rascunho"}</Badge></div>
                   <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
                     {contar(c.qtdItens,"item","itens")}{o.areaM2>0 && ` · ${fmtNum(o.areaM2)} m² · ${fmt(c.porM2)}/m²`}{bloqueado && " · Valores bloqueados. Para mudar, crie uma revisão."}
                   </p>
                 </div>
-                <div style={{textAlign:"right",flexShrink:0}}>
+                <div style={{textAlign:"right",marginLeft:"auto"}}>
                   <p style={{fontFamily:"var(--arcd-font-sans)",fontVariantNumeric:"tabular-nums",fontSize:"var(--arcd-type-section-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{fmt(c.total)}</p>
                   <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>com BDI</p>
                   {/* Aprovar (fica imutável) e excluir moram no menu "⋯": decisões raras e de risco, longe de Abrir. */}
@@ -3716,7 +3726,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                     {bloqueado&&<Btn size="sm" v="ghost" onClick={()=>criarRevisaoOrc(o.id)}>Criar revisão</Btn>}
                     <Btn size="sm" v="secondary" onClick={abrir}>Abrir</Btn>
                     {(!bloqueado||(ehAdmin&&o.obraId&&!ehBaseline))&&<RecordMore label="Mais ações do orçamento">
-                      {ehAdmin && o.obraId && !ehBaseline && <Btn size="sm" v="secondary" onClick={()=>aprovarEAdotarBaseline(o.id)}><Ic n="lock"/> {bloqueado ? "Adotar para controle…" : "Aprovar para controle…"}</Btn>}
+                      {ehAdmin && o.obraId && !ehBaseline && <Btn size="sm" v="secondary" title={DICA_CONTROLE} onClick={()=>aprovarEAdotarBaseline(o.id)}><Ic n="lock"/> {bloqueado ? "Adotar para controle…" : "Aprovar para controle…"}</Btn>}
                       {!bloqueado&&<Btn size="sm" v="danger" onClick={()=>delOrc(o.id)}><Ic n="trash"/> Excluir orçamento</Btn>}
                     </RecordMore>}
                   </div>
@@ -3730,8 +3740,8 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
         {/* Modal novo orçamento */}
         {novoModal && (
           <Modal title="Novo orçamento" onClose={()=>setNovoModal(false)} footer={<>
-            <Btn v="ghost" onClick={()=>setNovoModal(false)}>Cancelar</Btn>
-            <Btn onClick={criarOrc}><Ic n="check"/> Criar</Btn>
+            <Btn v="ghost" disabled={!!enviandoOrc} onClick={()=>setNovoModal(false)}>Cancelar</Btn>
+            <Btn loading={enviandoOrc?"Criando…":false} onClick={()=>enviarOrc("criar",criarOrc)}><Ic n="check"/> Criar</Btn>
           </>}>
             <div className="mrc-dialog-fields">
               <Inp label="Nome do orçamento *" value={form.nome} inputRef={nomeRef} error={erroNome} onChange={v=>{setErroNome("");F("nome")(v);}} placeholder="Ex.: Residência Terras Alpha - CA1-13"/>
@@ -4242,8 +4252,8 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
           {obraIdFixo?<h2 className="budget-bar__name" title={orc.nome}>{orc.nome}</h2>:<h1 className="budget-bar__name" title={orc.nome}>{orc.nome}</h1>}
           {!compactWorkSheet&&budgetMetadata}
           {baselineAtiva.budget?.id===orc.id&&<span className="budget-badge" style={{background:"var(--arcd-surface-muted)",color:"var(--arcd-text-primary)"}}>Controle ativo</span>}
-          <span className="budget-badge" title={budgetIsImmutable(orc)?"Versão aprovada e bloqueada para edição":"Rascunho editável"} style={{background:budgetIsImmutable(orc)?"color-mix(in srgb, var(--arcd-success-text) 12%, transparent)":"var(--arcd-surface-muted)",color:budgetIsImmutable(orc)?"var(--arcd-success-text)":"var(--arcd-text-secondary)"}}>V{orc.versionNumber||1} · {budgetIsImmutable(orc)?"Aprovada":"Rascunho"}</span>
-          {baselineAtiva.budget&&baselineAtiva.budget.id!==orc.id&&<span className="budget-bar__status">Controle ativo: V{baselineAtiva.budget.versionNumber||1} · {baselineAtiva.budget.nome||baselineAtiva.budget.codigo||"Orçamento sem nome"}</span>}
+          <span className="budget-badge" title={budgetIsImmutable(orc)?"Versão aprovada e bloqueada para edição":"Rascunho editável"} style={{background:budgetIsImmutable(orc)?"color-mix(in srgb, var(--arcd-success-text) 12%, transparent)":"var(--arcd-surface-muted)",color:budgetIsImmutable(orc)?"var(--arcd-success-text)":"var(--arcd-text-secondary)"}}>Versão {orc.versionNumber||1} · {budgetIsImmutable(orc)?"Aprovada":"Rascunho"}</span>
+          {baselineAtiva.budget&&baselineAtiva.budget.id!==orc.id&&<span className="budget-bar__status">Controle ativo: versão {baselineAtiva.budget.versionNumber||1} · {baselineAtiva.budget.nome||baselineAtiva.budget.codigo||"Orçamento sem nome"}</span>}
           {obraIdFixo && !baselineAtiva.budget && <span className="budget-bar__warn">Sem orçamento de controle aprovado</span>}
           <span className="budget-bar__spacer"/>
           {memorySave?.id===selOrc && <span className="budget-bar__status" role="status">{memorySave.state==='saving'?'Salvando…':memorySave.state==='saved'?'Salvo':'Falha ao salvar'}</span>}
@@ -4255,7 +4265,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
           {!budgetIsImmutable(orc)&&<StandardButton variant="secondary" type="button" className="budget-tool" onClick={abrirEdicaoOrc}>Dados</StandardButton>}
           {budgetIsImmutable(orc)&&<StandardButton variant="secondary" type="button" className="budget-tool" onClick={criarRevisaoOrc}>Criar revisão</StandardButton>}
           <StandardButton variant="secondary" type="button" className="budget-tool" onClick={()=>setComparisonBudgetId(orc.id)}>Comparar revisões</StandardButton>
-          {ehAdmin&&orc.obraId&&baselineAtiva.budget?.id!==orc.id&&<StandardButton variant="primary" type="button" className="budget-tool budget-tool--primary" onClick={()=>aprovarEAdotarBaseline(orc.id)}>{budgetIsImmutable(orc)?"Adotar para controle":"Aprovar para controle"}</StandardButton>}
+          {ehAdmin&&orc.obraId&&baselineAtiva.budget?.id!==orc.id&&<StandardButton variant="primary" type="button" className="budget-tool budget-tool--primary" title={DICA_CONTROLE} onClick={()=>aprovarEAdotarBaseline(orc.id)}>{budgetIsImmutable(orc)?"Adotar para controle":"Aprovar para controle"}</StandardButton>}
           </div></details>
           {orc.descricao && <span className="budget-bar__meta" title={orc.descricao} style={{flexBasis:"100%",minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{orc.descricao}</span>}
         </div>
@@ -4549,10 +4559,10 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
       {editMetaModal && (
         <Modal title="Editar dados do orçamento" onClose={()=>setEditMetaModal(false)} wide footer={<>
           <Btn v="ghost" onClick={()=>setEditMetaModal(false)}>Cancelar</Btn>
-          <Btn onClick={salvarDadosOrc}><Ic n="check"/> Salvar dados</Btn>
+          <Btn loading={enviandoOrc?"Salvando…":false} onClick={()=>enviarOrc("dados",salvarDadosOrc)}><Ic n="check"/> Salvar dados</Btn>
         </>}>
           <div className="mrc-dialog-fields">
-            <Inp label="Nome do orçamento *" value={form.nome} onChange={F("nome")}/>
+            <Inp label="Nome do orçamento *" value={form.nome} inputRef={nomeRef} error={erroNome} onChange={v=>{setErroNome("");F("nome")(v);}}/>
             <Inp label="Descrição" value={form.descricao||""} onChange={F("descricao")} multiline placeholder="Escopo, objetivo ou observações do orçamento"/>
             <Sel label="Obra vinculada" value={form.obraId} onChange={F("obraId")}
               options={[{v:"",l:"- Nenhuma -"},...(data.obras||[]).map(o=>({v:o.id,l:o.name}))]}/>
@@ -4862,7 +4872,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                     </p>
                   )}
                 </div>
-                <Inp label={`Quantidade (${qtdModal.unidade}) *`} type="number" value={qtd} onChange={setQtd} placeholder="0,00"/>
+                <Inp label={`Quantidade (${qtdModal.unidade}) *`} type="number" value={qtd} onChange={setQtd} error={qtdModal.tentou&&!(Number(qtd)>0)?"Informe uma quantidade maior que zero.":""} placeholder="0,00"/>
                 {qtd && Number(qtd)>0 && (
                   <div className="arcd-tint">
                     <div style={{display:"flex",justifyContent:"space-between",marginBottom:"var(--arcd-space-half)"}}>
@@ -4924,10 +4934,10 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
             <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
               <Inp label="Código (opcional)" value={externoForm.codigo} onChange={v=>setExternoForm(f=>({...f,codigo:v}))}/>
               <Inp label="Fonte" value={externoForm.fonte} onChange={v=>setExternoForm(f=>({...f,fonte:v}))} placeholder="EXTERNO ou COTAÇÃO"/>
-              <Inp label="Descrição *" value={externoForm.descricao} onChange={v=>setExternoForm(f=>({...f,descricao:v}))}/>
+              <Inp label="Descrição *" error={externoForm.tentou&&!String(externoForm.descricao||"").trim()?"Informe a descrição.":""} value={externoForm.descricao} onChange={v=>setExternoForm(f=>({...f,descricao:v}))}/>
               <Inp label="Unidade *" value={externoForm.unidade} onChange={v=>setExternoForm(f=>({...f,unidade:v}))}/>
-              <Inp label="Quantidade *" type="number" value={externoForm.quantidade} onChange={v=>setExternoForm(f=>({...f,quantidade:v}))}/>
-              <Inp label="Custo unitário sem BDI *" type="number" value={externoForm.precoUnit} onChange={v=>setExternoForm(f=>({...f,precoUnit:v}))}/>
+              <Inp label="Quantidade *" type="number" error={externoForm.tentou&&!(parseBR(externoForm.quantidade)>0)?"Informe uma quantidade maior que zero.":""} value={externoForm.quantidade} onChange={v=>setExternoForm(f=>({...f,quantidade:v}))}/>
+              <Inp label="Custo unitário sem BDI *" type="number" error={externoForm.tentou&&!(parseBR(externoForm.precoUnit)>0)?"Informe o custo da cotação ou composição.":""} value={externoForm.precoUnit} onChange={v=>setExternoForm(f=>({...f,precoUnit:v}))}/>
             </div>
             <AreaTexto label="Composição / detalhes da cotação" value={externoForm.composicao} onChange={v=>setExternoForm(f=>({...f,composicao:v}))}
               placeholder="Materiais, mão de obra, fornecedor, validade, coeficientes..."/>
@@ -5124,10 +5134,10 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
             </div>
             <div style={{display:"grid",gridTemplateColumns:formGrid(3),gap:"var(--arcd-space-2)"}}>
               <Inp label="Código automático" value={compForm.codigo} onChange={()=>{}} disabled/>
-              <Inp label="Unidade *" value={compForm.unidade} onChange={valor=>setCompForm(form=>({...form,unidade:valor}))} placeholder="M2"/>
+              <Inp label="Unidade *" error={compErro&&!String(compForm.unidade||"").trim()?"Informe a unidade.":""} value={compForm.unidade} onChange={valor=>setCompForm(form=>({...form,unidade:valor}))} placeholder="M2"/>
               <div className="arcd-tint"><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>Custo unitário</p><p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",marginTop:"var(--arcd-space-half)"}}>{fmt(custoCompForm)}</p></div>
             </div>
-            <Inp label="Descrição *" value={compForm.descricao} onChange={valor=>setCompForm(form=>({...form,descricao:valor}))} placeholder="Descrição da composição"/>
+            <Inp label="Descrição *" error={compErro&&!String(compForm.descricao||"").trim()?"Informe a descrição.":""} value={compForm.descricao} onChange={valor=>setCompForm(form=>({...form,descricao:valor}))} placeholder="Descrição da composição"/>
             {compForm.origemCodigo&&<div className="arcd-tint"><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>Composição copiada de</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-half)"}}>{compForm.origemFonte} {compForm.origemCodigo}{compForm.origemDataBase?` · ${compForm.origemDataBase}`:""}{compForm.origemUf?` · ${compForm.origemUf}`:""}</p></div>}
             <div style={{position:"relative"}}>
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"end",gap:"var(--arcd-space-2)",flexWrap:"wrap",marginBottom:"var(--arcd-space-1)"}}>

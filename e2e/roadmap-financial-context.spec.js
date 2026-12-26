@@ -77,7 +77,7 @@ for(const width of [390,1440])test.describe(`${width}px`,()=>{
   const expanded=queue.locator('..');await expect(expanded).toContainText('Cobrança a');await expect(expanded).toContainText('Cobrança b');await expect(expanded).not.toContainText('Cobrança já quitada');await expect(expanded).not.toContainText('Cobrança cancelada');await expect(queue).toContainText('275,00');
   await queue.scrollIntoViewIfNeeded();await page.screenshot({path:`artifacts/roadmap-usabilidade-etapa2/cobrancas-saldos-${process.env.ROADMAP_MODE||'dev'}-${width}.png`,animations:'disabled'});
   await expanded.getByRole('button',{name:'Registrar recebimento',exact:true}).first().click();const modal=page.getByRole('dialog',{name:'Confirmar recebimento',exact:true});await expect(modal).toContainText(app.data.obras[0].name);await expect(modal).toContainText('75,00');await modal.getByRole('button',{name:'Cancelar',exact:true}).click();
-  await openScreen(page,'Conferência');await expect(page.getByRole('note').filter({hasText:'Escopo do ranking'})).toContainText('não filtra este ranking');
+  await openScreen(page,'Conferência');await expect(page.getByRole('note').filter({hasText:'O que entra no ranking'})).toContainText('não filtra este ranking');
   await expect(page.locator('main').getByRole('combobox',{name:'Obra',exact:true})).toHaveValue('b');
   await page.screenshot({path:`artifacts/roadmap-usabilidade-etapa2/ranking-${process.env.ROADMAP_MODE||'dev'}-${width}.png`,animations:'disabled'});
   await fit(page);app.check();

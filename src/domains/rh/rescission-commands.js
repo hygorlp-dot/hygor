@@ -36,7 +36,7 @@ export const rescissionCommandObraId = (data = {}, command = {}) => {
 const createRescission = (data, command, now) => {
   const raw = command.payload?.rescission || {};
   const id = String(raw.id || "");
-  if (!id || byId(data, id)) return fail("A rescisão precisa de uma identificação única.");
+  if (!id || byId(data, id)) return fail("Esta rescisão já foi registrada. Confira o histórico antes de salvar de novo.");
   if (!String(command.actorId || "")) return fail("Sessão do usuário indisponível para registrar a rescisão.");
   const employee = (data.employees || []).find(item => String(item.id) === String(raw.empId || ""));
   if (raw.empId && !employee) return fail("O funcionário informado não existe.");

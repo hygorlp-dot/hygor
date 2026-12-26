@@ -287,7 +287,7 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
         <Sel label="Classe" value={filtroClasse} onChange={setFiltroClasse} options={[{v:"todas",l:"Todas as classes"},{v:"A",l:"Classe A"},{v:"B",l:"Classe B"},{v:"C",l:"Classe C"}]}/>
         <Sel label="Situação da compra" value={situacao} onChange={setSituacao} options={[{v:"",l:"Todas"},...Object.entries(STAT).map(([v,s])=>({v,l:s.label})),{v:"economia",l:"Abaixo da base"}]}/>
       </FilterBar>
-      <p style={legenda}>Classe A: materiais que somam 80% do valor. B: os 15% seguintes. C: os demais.{obraNome&&" As quantidades somam todas as obras que usam o material."}{urgentes.length>20&&" A mensagem de cotação leva 20 itens por vez; filtre por obra ou classe para cotar os demais."}</p>
+      <p style={legenda}>Classe A: materiais que somam 80% do valor. B: os 15% seguintes. C: os demais.{urgentes.length>20&&" A mensagem de cotação leva 20 itens por vez; filtre por obra ou classe para cotar os demais."}</p>
       {filtrado&&!linhasFiltradas.length&&aba!=="alertas"&&<EmptyState title="Nenhum material neste filtro" action={botaoLimpar}/>}
 
       </>}
@@ -297,7 +297,7 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
         columns={[
           {key:"descricao",header:"Material",hideable:false,render:l=><><b>{l.descricao}</b><div style={detalhe}>{l.fonte} {l.codigo}</div></>},
           {key:"classe",header:"Classe",hideable:false,render:l=><Badge>{l.classe}</Badge>},
-          {key:"quantidade",header:"Quantidade",align:"end",sortable:false,hideable:false,render:l=>`${l.quantidade.toLocaleString("pt-BR")} ${l.unidade}`},
+          {key:"quantidade",header:"Quantidade",align:"end",sortable:false,hideable:false,render:l=>`${l.quantidade.toLocaleString("pt-BR")} ${l.unidade}${obraNome&&l.obras.length>1?" em todas as obras":""}`},
           {key:"dataCompra",header:"Comprar até",hideable:false,render:l=>l.dataCompra?<><b>{fmtDateFull(l.dataCompra)}</b><div style={detalhe}>{l.diasAteComprar<0?`há ${contar(-l.diasAteComprar,"dia","dias")}`:l.diasAteComprar?`em ${contar(l.diasAteComprar,"dia","dias")}`:"hoje"}</div></>:"—"},
           {key:"statusCompra",header:"Situação",hideable:false,sortValue:l=>ordemStatus[l.statusCompra],render:l=><StatusBadge status={l.statusCompra} catalog={STAT}/>},
           {key:"obras",header:"Obras",hideable:false,render:l=>l.obras.join(", ")},
@@ -318,7 +318,7 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
               <div><p style={detalhe}>Base{l.fonte?` (${l.fonte})`:""}</p><p style={forte}>{fmt(l.precoBase)}</p></div>
               <div><p style={detalhe}>Menor cotação</p>{cot?<><p style={tom}>{fmt(cot.preco)}</p><p style={detalhe}>{cot.fornecedorNome} · {fmtDateFull(cot.data)}</p></>:<p style={legenda}>Sem cotação</p>}</div>
               <div><p style={detalhe}>Diferença</p>{cot?<><p style={tom}>{l.economiaVsBase?`${maisBarato?"−":"+"}${fmt(Math.abs(l.economiaVsBase))} (${Math.round(Math.abs(l.economiaPct))}%)`:"Mesmo preço"}</p>
-                {maisBarato&&<p style={detalhe}>Economia de {fmt(l.economiaVsBase*l.quantidade)} no total</p>}</>:<p style={legenda}>—</p>}</div>
+                {maisBarato&&<p style={detalhe}>Economia de {fmt(l.economiaVsBase*l.quantidade)} {obraNome?"em todas as obras":"no total"}</p>}</>:<p style={legenda}>—</p>}</div>
             </div>
             {historico(l)}
           </div>;

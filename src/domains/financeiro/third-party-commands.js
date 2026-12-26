@@ -115,7 +115,7 @@ const recordPayment=(data,command,now)=>{
   if(validation.error)return fail(validation.error);
   const contract=validation.contract;
   const id=String(raw.id||"");
-  if(!id||paymentById(data,id))return fail("Pagamento de terceiro sem identificação única.");
+  if(!id||paymentById(data,id))return fail("Este pagamento já foi registrado. Confira a lista antes de lançar de novo.");
   const amount=Number(raw.amount),date=String(raw.date||"");
   if(!(amount>0)||!Number.isFinite(amount))return fail("Informe um valor positivo para o pagamento.");
   if(!validDate(date))return fail("Informe uma data válida para o pagamento.");
@@ -346,7 +346,7 @@ const payMeasurement=(data,command,now)=>{
   if(!sameVersion(measurement,command.expectedVersion)){
     return fail("A medição foi alterada por outra pessoa. Atualize a tela.");
   }
-  if(!paymentId||paymentById(data,paymentId))return fail("Pagamento de terceiro sem identificação única.");
+  if(!paymentId||paymentById(data,paymentId))return fail("Este pagamento já foi registrado. Confira a lista antes de lançar de novo.");
   // validateContract (não contractById puro) para ficar igual a recordPayment:
   // um contrato arquivado/cancelado/estornado depois da medição aprovada não
   // pode virar pagamento por esta via só porque a outra (registro manual) já

@@ -936,8 +936,9 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
     ...(tarefas.some(t=>!t.titulo)?[{id:"desempenho",label:"Desempenho"}]:[])];
   const area=areas.some(item=>item.id===areaSalva)?areaSalva:"cronograma";
 
-  const novaEtapa=<Btn onClick={()=>setTarefaModal({modo:"addEtapa"})}>+ Etapa</Btn>;
-  const novoMarco=<Btn v={etapasLivres.length?"secondary":"primary"} onClick={()=>setMarcoModal({modo:"novo",marco:{tipo:"compra",data:today()}})}>+ Marco</Btn>;
+  const atualizarPrimeiro=needsBudgetSync&&canSyncBudget;
+  const novaEtapa=<Btn v={atualizarPrimeiro?"secondary":"primary"} onClick={()=>setTarefaModal({modo:"addEtapa"})}>+ Etapa</Btn>;
+  const novoMarco=<Btn v={etapasLivres.length||atualizarPrimeiro?"secondary":"primary"} onClick={()=>setMarcoModal({modo:"novo",marco:{tipo:"compra",data:today()}})}>+ Marco</Btn>;
 
   return (
     <div className="anim planning-workspace" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
@@ -948,7 +949,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
         <AlertDescription>
           {etapasNovas?`${contar(etapasNovas,"etapa do orçamento ainda não está","etapas do orçamento ainda não estão")} no cronograma.`:"A ordem ou a versão das etapas mudou no orçamento."} As tarefas existentes, suas datas e o progresso serão preservados.
         </AlertDescription>
-        {canSyncBudget&&<Button variant="secondary" className="mt-2" onClick={syncBudget} disabled={!canSavePlan||syncingBudget}>
+        {canSyncBudget&&<Button className="mt-2" onClick={syncBudget} disabled={!canSavePlan||syncingBudget}>
           {syncingBudget?"Atualizando cronograma…":"Atualizar cronograma pelo orçamento"}
         </Button>}
       </Alert>}
@@ -961,7 +962,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
           ["Medição aprovada", boletim ? `${formatProgress(boletim.avancoFisico)}%` : "Sem boletim aprovado",
             boletim ? `Medição ${boletim.numero} · ${fmtDateFull(boletim.dataMedicao || boletim.data)}` : navigate&&podeAcessarAba(currentUser,"med")
               ? <Button variant="link" size="sm" onClick={()=>navigate("med",{obraId})}>Abrir Avanço físico</Button> : "Consulte Avanço físico"],
-          ["Planejado", fmt(resumo.planejado), orc ? `${planejamentoOrcamento.source==="baseline"?"Orçamento de controle":"Rascunho, valor preliminar"} · ${Math.round(resumo.coberto)}% de cobertura` : "Sem orçamento"],
+          ["Planejado", fmt(resumo.planejado), orc ? `${planejamentoOrcamento.source==="baseline"?"Orçamento de controle":"Rascunho, valor preliminar"} · ${Math.round(resumo.coberto)}% do orçamento no cronograma` : "Sem orçamento"],
         ]}/>
       {/* ==== GANTT ==== */}
       {supplyTaskId&&<PlanningPurchaseNeeds data={data} obraId={obraId} tasks={tarefas} taskId={supplyTaskId} onTask={setSupplyTaskId} onClose={()=>setSupplyTaskId("")}
@@ -1096,7 +1097,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                             {t.fim && t.fimReal && t.fimReal>t.fim ? " · atrasou" : ""}
                           </>
                         ) : (
-                          <>{conflitoVinculo?"Conflito de data · ":""}{colsCrono.inicio?(t.custo>0?fmt(t.custo):"Sem custo"):`${fmtDate(t.inicio)} a ${fmtDate(t.fim)} · ${Math.round(t.progresso||0)}%`}{ant.length>0&&` · depende de ${contar(ant.length,"tarefa","tarefas")}`}</>
+                          <>{conflitoVinculo?"Conflito de data · ":""}{colsCrono.inicio?`${t.custo>0?fmt(t.custo):"Sem custo"}${colsCrono.progresso?"":` · ${Math.round(t.progresso||0)}%`}`:`${fmtDate(t.inicio)} a ${fmtDate(t.fim)} · ${Math.round(t.progresso||0)}%`}{ant.length>0&&` · depende de ${contar(ant.length,"tarefa","tarefas")}`}</>
                         )}
                       </p>
                     </div>
@@ -1388,7 +1389,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
           <div className="planning-legend" style={{display:"flex",flexWrap:"wrap",gap:"var(--arcd-space-1) var(--arcd-space-3)",padding:"var(--arcd-space-2) var(--arcd-space-3)",
                        fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>
             {[...[["A iniciar",corTarefa({})],["Em andamento",corTarefa({progresso:1})],["Concluída",corTarefa({progresso:100})]].filter(([,cor])=>tarefas.some(t=>!t.titulo&&!estaAtrasada(t)&&corTarefa(t)===cor)),
-              tarefas.some(estaAtrasada)&&["Atrasada: medição abaixo do previsto para hoje","var(--arcd-danger-text)"],
+              tarefas.some(estaAtrasada)&&["Atrasada: avanço abaixo do previsto para hoje","var(--arcd-danger-text)"],
               critico.criticas.length&&["Crítica (contorno): atrasar esta tarefa atrasa a obra",""],
               cal.pularFeriados&&cal.feriados.length&&["Feriado","color-mix(in srgb, var(--arcd-warning-text) 27%, transparent)"],
               cal.diasSemana.length<7&&["Não trabalhado","color-mix(in srgb, var(--arcd-text-secondary) 13%, transparent)"]].filter(Boolean).map(([rotulo,cor])=>

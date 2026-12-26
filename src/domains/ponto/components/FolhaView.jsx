@@ -311,7 +311,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
     const campos = [];
     if (!String(e.pixKey || "").trim()) campos.push("PIX");
     if (!temObraNoPeriodo && !e.obra && !e.lastObra) campos.push("obra");
-    if (!(Number(e.dailyRate || 0) > 0)) campos.push("valor da diaria");
+    if (!(Number(e.dailyRate || 0) > 0)) campos.push("valor da diária");
     return {
       id: e.id,
       nome: e.name || "Funcionário sem nome",
@@ -543,7 +543,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
     const valorVT = feriado ? 0 : Number(r.vtDaily || 0) * equivalente;
     const valorVR = feriado ? 0 : Number(r.vrDaily || 0) * equivalente;
     return {
-      data:d, diaSemana:["Domingo","Segunda","Terca","Quarta","Quinta","Sexta","Sabado"][new Date(d+"T00:00:00").getDay()],
+      data:d, diaSemana:["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"][new Date(d+"T00:00:00").getDay()],
       funcionario:r.name, cargo:r.role || "", obraId,
       obraName:data.obras.find(o => o.id === obraId)?.name || "Sem obra identificada",
       status:st, equivalente, ot:Number(a?.ot || 0), diaria:Number(r.dailyRate || 0),
@@ -1013,7 +1013,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
       </TaskDisclosure>
       <div className="payroll-list-heading">
         <h3>Funcionários da quinzena</h3>
-        <span>{contar(rows.length,"registro","registros")}</span>
+        <span>{contar(rows.length,"funcionário","funcionários")}</span>
       </div>
 
       {rows.length === 0 && <EmptyState title="Nenhuma movimentação nesta quinzena" description="Confira o mês, o grupo e a obra." action={canOpenPoint&&<Btn v="secondary" onClick={openPointForPayroll}>Revisar ponto</Btn>}/>}

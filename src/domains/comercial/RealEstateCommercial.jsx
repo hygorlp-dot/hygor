@@ -162,7 +162,9 @@ export function RealEstateCommercial({section,commercial,appData,currentUser,all
   const contem=(...textos)=>textos.join(" ").toLowerCase().includes(query.toLowerCase());
   const unitRows=clean.unidadesImobiliarias.filter(item=>naSituacao(item,"units")&&contem(item.codigo,item.numero,item.tipologia));
   const propertyRows=clean.imoveisAvulsos.filter(item=>naSituacao(item,"properties")&&contem(item.codigo,item.titulo,item.endereco));
-  const groupedUnits=clean.empreendimentos.map(development=>({development,units:unitRows.filter(unit=>unit.empreendimentoId===development.id)})).filter(group=>group.units.length);
+  // Unidade sem empreendimento, ou de um que não existe mais, continua visível no fim da lista.
+  const comEmpreendimento=new Set(clean.empreendimentos.map(item=>item.id));
+  const groupedUnits=[...clean.empreendimentos,{id:"",nome:"Sem empreendimento"}].map(development=>({development,units:unitRows.filter(unit=>development.id?unit.empreendimentoId===development.id:!comEmpreendimento.has(unit.empreendimentoId))})).filter(group=>group.units.length);
 
   const searchBar=(area,rows,alvo="imóveis ou unidades")=><FilterBar layout="grid" label="Busca e situação"><FilterInput label={`Pesquisar ${alvo}`} value={query} onChange={event=>setQuery(event.target.value)}/>{rows.length>0&&<FilterSelect label="Situação" value={situacao[area]||""} onChange={event=>setSituacao({...situacao,[area]:event.target.value})} options={[{value:"",label:"Todas as situações"},...[...new Set([...rows.map(item=>item.status||"disponivel"),situacao[area]].filter(Boolean))].map(value=>({value,label:label(value)}))]}/>}</FilterBar>;
   const limparFiltros=area=>(query||situacao[area])&&<Button className="re-btn" onClick={()=>{setQuery("");setSituacao({...situacao,[area]:""});}}>Limpar filtros</Button>;

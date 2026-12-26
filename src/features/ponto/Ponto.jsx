@@ -56,13 +56,37 @@ function WorkerMovementModal({ data, showToast, employee, initialMode = "transfe
   const [reason, setReason] = useState("Demitido");
   const [saving, setSaving] = useState(false);
   const [erro, setErro] = useState("");
+  // Cadastro já gravado: daqui em diante só a conferência se repete, com o mesmo comando.
+  const [gravado, setGravado] = useState(null);
   const apontar = texto => { setErro(texto); focarErro(); };
+  const conferir = async etapa => {
+    setGravado(etapa); setErro("");
+    const checked = await dispatchAttendanceCommand(etapa.comando).catch(() => null);
+    if (!checked?.ok) { setErro(checked?.reason || "O servidor não confirmou a conferência."); return; }
+    showToast(etapa.mensagem);
+    onClose();
+  };
 
   const activeObras = data.obras.filter(o => o.status !== "done");
   const obraName = id => data.obras.find(o => o.id === id)?.name || "-";
 
+  const gravar = async (acao, mudar, falha, mensagem, opcoes=undefined) => {
+    const saved=await dispatchCommand(atual=>{
+      const vigente=(atual.employees||[]).find(item=>item.id===employee.id);
+      return {
+        type:OPERATIONAL_COMMAND.EMPLOYEE_SAVED,
+        idempotencyKey:`funcionario-${acao}-${employee.id}-${uid()}`,
+        expectedVersion:Number(employee.version||0),
+        payload:{employee:{...vigente,lastObra:vigente?.obra||vigente?.lastObra||"",...mudar(vigente)}},
+      };
+    },opcoes);
+    if(!saved?.ok){showToast(saved?.reason||falha,"error");return;}
+    await conferir({mensagem,comando:{action:"attendance-daily-check",operationId:pointOperationId(),date:today()}});
+  };
+
   const saveTransfer = async () => {
-    if (!newObra) {
+    const obraDestino = data.obras.find(o => o.id === newObra);
+    if (!obraDestino) {
       apontar("Selecione a nova obra.");
       return;
     }
@@ -70,39 +94,13 @@ function WorkerMovementModal({ data, showToast, employee, initialMode = "transfe
       showToast("Este trabalhador não tem obra atual definida. Edite o cadastro dele em Equipes.", "error");
       return;
     }
-    const obraDestino = data.obras.find(o => o.id === newObra);
-    if (!obraDestino) {
-      showToast("Obra de destino não encontrada. Atualize a página.", "error");
-      return;
-    }
-
-    const to = obraName(newObra);
-    const saved=await dispatchCommand(atual=>{
-      const vigente=(atual.employees||[]).find(item=>item.id===employee.id);
-      return {
-        type:OPERATIONAL_COMMAND.EMPLOYEE_SAVED,
-        idempotencyKey:`funcionario-transferir-${employee.id}-${uid()}`,
-        expectedVersion:Number(employee.version||0),
-        payload:{employee:{
-          ...vigente,
-          obra:newObra,
-          lastObra:vigente?.obra||vigente?.lastObra||"",
-          obraHistory:[...(vigente?.obraHistory||[]),{
-            date:today(),fromObraId:vigente?.obra||"",toObraId:newObra,
-          }],
-          active:true,
-          endDate:"",
-          terminationReason:"",
-        }},
-      };
-    });
-    if(!saved?.ok){showToast(saved?.reason||"A transferência não foi confirmada pelo servidor.","error");return;}
-    const checked=await dispatchAttendanceCommand({
-      action:"attendance-daily-check",operationId:pointOperationId(),date:today(),
-    });
-    if(!checked?.ok){showToast(checked?.reason||"A transferência foi salva, mas a conferência diária não foi confirmada.","error");return;}
-    showToast(`${employee.name} transferido para ${to}.`);
-    onClose();
+    await gravar("transferir",vigente=>({
+      obra:newObra,
+      obraHistory:[...(vigente?.obraHistory||[]),{date:today(),fromObraId:vigente?.obra||"",toObraId:newObra}],
+      active:true,
+      endDate:"",
+      terminationReason:"",
+    }),"A transferência não foi confirmada pelo servidor.",`${employee.name} transferido para ${obraDestino.name}.`);
   };
 
   const saveDismissal = async () => {
@@ -113,44 +111,29 @@ function WorkerMovementModal({ data, showToast, employee, initialMode = "transfe
 
     if(endDate<employee.startDate){apontar(`O último dia não pode ser antes da admissão, em ${fmtDateFull(employee.startDate)}.`);return;}
     const scheduled=endDate>today();
-    const saved=await dispatchCommand(atual=>{
-      const vigente=(atual.employees||[]).find(item=>item.id===employee.id);
-      return {
-        type:OPERATIONAL_COMMAND.EMPLOYEE_SAVED,
-        idempotencyKey:`funcionario-demitir-${employee.id}-${uid()}`,
-        expectedVersion:Number(employee.version||0),
-        payload:{employee:{
-          ...vigente,
-          active:scheduled,
-          status:scheduled?"desligamento_agendado":"desligado",
-          endDate,
-          terminationReason:reason||"Demitido",
-          lastObra:vigente?.obra||vigente?.lastObra||"",
-        }},
-      };
-    },{isolateEquipmentFailure:true});
-    if(!saved?.ok){showToast(saved?.reason||"A demissão não foi confirmada pelo servidor.","error");return;}
-    const checked=await dispatchAttendanceCommand({
-      action:"attendance-daily-check",operationId:pointOperationId(),date:today(),
-    });
-    if(!checked?.ok){showToast(checked?.reason||"A demissão foi salva, mas a conferência diária não foi confirmada.","error");return;}
-    showToast(scheduled?`Desligamento agendado. Último dia trabalhado: ${fmtDateFull(endDate)}.`:`${employee.name} desligado. Último dia trabalhado: ${fmtDateFull(endDate)}.`);
-    onClose();
+    await gravar("demitir",()=>({
+      active:scheduled,
+      status:scheduled?"desligamento_agendado":"desligado",
+      endDate,
+      terminationReason:reason||"Demitido",
+    }),"A demissão não foi confirmada pelo servidor.",
+    scheduled?`Desligamento agendado. Último dia trabalhado: ${fmtDateFull(endDate)}.`:`${employee.name} desligado. Último dia trabalhado: ${fmtDateFull(endDate)}.`,{isolateEquipmentFailure:true});
   };
 
   const enviar = async () => {
     if (saving) return;
     setSaving(true);
-    try { await (mode === "transfer" ? saveTransfer() : saveDismissal()); } finally { setSaving(false); }
+    try { await (gravado ? conferir(gravado) : mode === "transfer" ? saveTransfer() : saveDismissal()); } finally { setSaving(false); }
   };
 
   return (
-    <Modal title={mode === "transfer" ? "Transferir trabalhador" : "Registrar desligamento"} guardEdits={!saving} onClose={() => { if (!saving) onClose(); }}>
+    <Modal title={mode === "transfer" ? "Transferir trabalhador" : "Registrar desligamento"} guardEdits={!saving && !gravado} onClose={() => { if (!saving) onClose(); }}>
       <div className="flex flex-col gap-3">
         <div className="rounded-(--arcd-box-radius) border border-(--arcd-border-default) bg-(--arcd-surface-card) p-3">
           <p className="font-semibold">{employee.name}</p>
           <p className="text-sm text-muted-foreground">Obra atual: {obraName(employee.obra)}{employee.role ? `  ${employee.role}` : ""}</p>
         </div>
+        {gravado ? <Alert variant={erro ? "destructive" : undefined}>{gravado.mensagem} Falta a conferência da equipe de hoje. {erro}</Alert> : <>
         <div style={{ display: "grid", gridTemplateColumns:formGrid(2), gap: "var(--arcd-space-2)" }}>
           <Btn v={mode === "transfer" ? "warning" : "ghost"} disabled={saving} onClick={() => { setMode("transfer"); setErro(""); }} full>Transferir</Btn>
           <Btn v={mode === "dismiss" ? "danger" : "ghost"} disabled={saving} onClick={() => { setMode("dismiss"); setErro(""); }} full>Desligar</Btn>
@@ -163,10 +146,11 @@ function WorkerMovementModal({ data, showToast, employee, initialMode = "transfe
             <Inp label="Motivo" value={reason} onChange={setReason} />
           </>
         )}
+        </>}
         <div className="flex gap-2">
-          <Btn v="secondary" disabled={saving} onClick={onClose} full>Cancelar</Btn>
-          <Btn v={mode === "transfer" ? "warning" : "danger"} loading={saving && "Salvando…"} onClick={enviar} full>
-            <Ic n="check" /> {mode === "transfer" ? "Confirmar transferência" : "Confirmar desligamento"}
+          <Btn v="secondary" disabled={saving} onClick={onClose} full>{gravado ? "Fechar" : "Cancelar"}</Btn>
+          <Btn v={gravado ? "primary" : mode === "transfer" ? "warning" : "danger"} loading={saving && "Salvando…"} onClick={enviar} full>
+            <Ic n="check" /> {gravado ? "Tentar de novo" : mode === "transfer" ? "Confirmar transferência" : "Confirmar desligamento"}
           </Btn>
         </div>
       </div>
@@ -487,6 +471,9 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
     if(atual&&!["P","M","F"].includes(atual))abrirCelula(event.currentTarget,employee,date);
     else if(atual!==status&&!pendingCellsRef.current.has(cellKeyFor(employee.id,date)))void salvarCelula(employee,date,{status});
   };
+  // Volta o dia como estava, se ninguém mexeu depois. Atestado tem arquivo próprio e fica de fora.
+  const podeDesfazer=ultima&&diasCiclo.includes(ultima.date)&&![ultima.anterior?.status,ultima.registro.status].includes("AT")
+    &&(attendanceFor(ultima.emp.id,ultima.date)?.status||null)===(ultima.registro.status||null);
   const situacaoDoMenu=menu&&(attendanceFor(menu.employee.id,menu.date)?.status||null);
   const diasTexto=n=>n.toLocaleString("pt-BR",{maximumFractionDigits:1});
   const larguraNome=isMobile?128:220,larguraDias=isMobile?48:64;
@@ -563,6 +550,7 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
     {!arqMeta&&<div className="flex min-h-(--arcd-control-height) flex-wrap items-center gap-2 text-sm">
       <span role="status">{pendingCellsRef.current.size?"Salvando…":ultima?`Salvo: ${ultima.emp.name}, ${diaLabel(ultima.date)}, ${ultima.registro.status===(ultima.anterior?.status||null)?"obra do dia trocada"
         :`de ${rotuloSituacao(ultima.anterior?.status)} para ${rotuloSituacao(ultima.registro.status)}`}.`:"Cada marcação é salva na hora."}</span>
+      {podeDesfazer&&<Btn v="secondary" size="sm" ariaLabel={`Desfazer a marcação de ${ultima.emp.name} em ${diaLabel(ultima.date)}`} onClick={()=>void salvarCelula(ultima.emp,ultima.date,ultima.anterior||{status:null})}>Desfazer</Btn>}
     </div>}
 
     <div className="ponto-geral-table-wrap" role="region" aria-label="Registros de ponto da quinzena" tabIndex={0} style={{overflow:"auto",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",background:"var(--arcd-surface-card)",maxHeight:"70vh"}}>
@@ -1185,6 +1173,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
         : attendancePage.rows.length ? (attendancePage.pageCount > 1 || attendanceSearch) && <RecordListPagination pagination={attendancePage} label="funcionários no ponto"/>
         : <EmptyState title="Nenhum funcionário com esta busca" action={<Btn v="secondary" onClick={()=>setAttendanceSearch("")}>Limpar busca</Btn>}/>}
 
+      {!isMobile&&list.length>0&&<p className="obra-attendance__helper">Teclado: com um cartão em foco, P, M e F marcam a situação.</p>}
       <div className="obra-attendance__employees">
       {attendancePage.rows.map(e => {
         const att = getAtt(data, e.id, selDate);
@@ -1254,7 +1243,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
             <div className="mb-2 flex flex-wrap items-center gap-2 empty:hidden">
               {timekeeping.valid&&!timekeeping.empty&&<Badge color={C.blue}>{formatMinutes(timekeeping.workedMinutes)}</Badge>}
               {timekeeping.valid&&timekeeping.delayMinutes>0&&<Badge color={C.orange}>{timekeeping.delayMinutes} min atraso</Badge>}
-              {ot > 0 && <Badge color={C.purple}>{ot}h extra</Badge>}
+              {ot > 0 && <Badge color={C.purple}>{String(ot).replace(".", ",")}h extra</Badge>}
               {tempoNoCartao && botoesTempo}
             </div>
 

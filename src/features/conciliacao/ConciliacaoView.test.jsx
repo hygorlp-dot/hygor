@@ -404,7 +404,7 @@ it("leva Ignorar fila ao menu da fila e mostra data com ano e saída com sinal",
  expect(mocks.bank).not.toHaveBeenCalled();
  const row=container.querySelector(".reconciliation-table tbody tr");
  expect(row.querySelector(".reconciliation-cell--date").textContent).toBe("15/10/2026");
- expect(row.querySelector(".reconciliation-cell--value").textContent).toMatch(/^\u2212 R\$\s?300,00$/);
+ expect(row.querySelector(".reconciliation-cell--value").textContent).toMatch(/^-R\$\s?300,00$/);
  const primary=row.querySelector(".reconciliation-actions__primary");
  expect([...primary.querySelectorAll("button")].map(b=>b.textContent)).not.toContain("Documentos do movimento");
 });
@@ -412,7 +412,7 @@ it("resume a fila na faixa única sem pintar zero e sem chamar ignorados de conc
  mount({...base(),transacoes:[transaction(),transaction({id:"ign",status:"ignorado"})]});
  const strip=container.querySelector('dl.mrc-kpi-strip[aria-label="Resumo da conciliação"]');
  const items=[...strip.querySelectorAll(".mrc-kpi-strip__item")];
- expect(items.map(item=>item.querySelector("dt").textContent)).toEqual(["A classificar","Revisado"]);
+ expect(items.map(item=>item.querySelector("dt").textContent)).toEqual(["A revisar","Revisado"]);
  expect(items[0].getAttribute("data-tone")).toBe("warning");
  expect(items[1].hasAttribute("data-tone")).toBe(false);
  expect(items[1].textContent).toContain("50%");

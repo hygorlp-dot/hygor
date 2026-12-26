@@ -1305,7 +1305,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
 
       <dl className="mrc-kpi-strip mrc-kpi-strip--summary reconciliation-kpis" aria-label="Resumo da conciliação">
         {[
-          ["A classificar",fmt(calc.valorPendente),calc.pendentes>0?"warning":undefined,`${contar(calc.pendentes,"movimento","movimentos")} · Entradas ${fmt(entradasPendentes)} · Saídas ${fmt(calc.valorPendente-entradasPendentes)}`],
+          ["A revisar",fmt(calc.valorPendente),calc.pendentes>0?"warning":undefined,`${contar(calc.pendentes,"movimento","movimentos")} · Entradas ${fmt(entradasPendentes)} · Saídas ${fmt(calc.valorPendente-entradasPendentes)}`],
           ["Revisado",!calc.total?"Sem movimentos":`${new Intl.NumberFormat("pt-BR",{maximumFractionDigits:0}).format(calc.pct||0)}%`,undefined,!calc.total?"Importe um extrato para começar":`${contar(calc.conciliadas+calc.ignoradas,"conciliado ou ignorado","conciliados ou ignorados")} de ${calc.total}`],
         ].map(([label,value,tone,detail])=><div key={label} className="mrc-kpi-strip__item" data-tone={tone}>
           <dt className="mrc-kpi__label">{label}</dt>
@@ -1322,7 +1322,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
         ?[["pendentes",`PIX a confirmar · ${calc.pendentes}`],["quinzena","Quinzena"],["conciliadas",`Confirmados · ${calc.conciliadas}`],["historico","Histórico"]]
         :[["pendentes",`Revisar · ${revisar.length + parciais.length}`],["identificados",`Identificados · ${identificados.length + automaticasConcluidas.length}`],["conciliadas",`Conciliados · ${calc.conciliadas}`]]} active={aba} onChange={setAba}/>
       {!["extratos","regras","fechamentos"].includes(aba)&&<WorkspaceCommandBar label="Comandos da conciliação">
-        <FilterInput fieldClassName="reconciliation-search" label="Buscar na conciliação" value={buscaConc} onChange={e=>setBuscaConc(e.target.value)} placeholder={aba==="historico"?"Buscar ação, operador ou transação...":"Buscar categoria, obra, fornecedor, funcionário ou data..."}/>
+        <FilterInput fieldClassName="reconciliation-search" label="Buscar na conciliação" value={buscaConc} onChange={e=>setBuscaConc(e.target.value)} placeholder={aba==="historico"?"Buscar ação, operador ou transação...":"Obra, fornecedor ou valor"}/>
         <WorkspaceFilters>
           {!modoConciliacaoRh&&accountsReview.length>0&&<FilterSelect label="Conta da fila" value={accountFilter} onChange={event=>setAccountFilter(event.target.value)} options={[{value:"",label:"Todas as contas"},...accountsReview.map(account=>({value:account.id,label:`${account.nome} · ${contar(account.pending,"pendente","pendentes")}`}))]}/>}
           {(filaPendente||historicReview)&&<FilterSelect label="Motivo da revisão" value={visibleDivergence} onChange={event=>{setDivergence(event.target.value);setLimiteVisivel(30);setSelecionadas([]);}} options={divergenceOptions.map(([value,label])=>({value,label:`${label} · ${transacoes.filter(tr=>hasDivergence(tr,value)).length}`}))}/>}
@@ -1419,7 +1419,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
                               : (tr.vinculo?<span>{classificacaoConfirmada?.categories.length?classificacaoConfirmada.categories.map(id=>id==="receita"&&tr.vinculo.tipo==="medicao"?"Recebimento de medição":categoriasFila.find(category=>category.id===id)?.label||id).join(" · "):`Vinculada · ${tr.vinculo.tipo}`}{classificacaoConfirmada?.works.length>0&&<small style={{display:"block",marginTop:"var(--arcd-space-half)"}}>{classificacaoConfirmada.works.map(nomeObra).join(" · ")}</small>}</span>:"Conciliada"))
                           : <span title={tr.ignoradoMotivo} style={{color:C.orange}}>{tr.ignoradoMotivo||"Sem motivo registrado"}</span>}
                       </td>}
-                  <td className="reconciliation-cell reconciliation-cell--value" data-align="end">{entrada?"+ ":"\u2212 "}{fmt(Math.abs(tr.valor))}</td>
+                  <td className="reconciliation-cell reconciliation-cell--value" data-align="end">{entrada?"+ ":"-"}{fmt(Math.abs(tr.valor))}</td>
                   <td className="reconciliation-cell reconciliation-cell--actions">
                     <div className="reconciliation-actions">
                     {tr.status==="parcial"&&<><span>Parcial · saldo {fmt(tr.saldoNaoVinculado||0)}</span><Btn size="sm" v="secondary" disabled={reviewLocked} onClick={()=>openReview(tr.id)}>Completar vínculos</Btn></>}
@@ -1507,7 +1507,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Btn size="sm" v="secondary" disabled={!!data.localCompanySimulation?.enabled||conciliando||reviewSaving} onClick={() => setAutomacaoAtiva(value => !value)}>{automacaoAtiva ? "Pausar automação" : "Retomar automação"}</Btn>
-          {Object.keys(falhasAutomaticas).length > 0 && <Btn size="sm" v="secondary" disabled={conciliando||reviewSaving} onClick={() => {Object.keys(falhasAutomaticas).forEach(id => tentativasAutomaticas.current.delete(id));setFalhasAutomaticas({});}}>Tentar novamente as falhas</Btn>}
+          {Object.keys(falhasAutomaticas).length > 0 && <Btn size="sm" v="secondary" disabled={conciliando||reviewSaving} onClick={() => {Object.keys(falhasAutomaticas).forEach(id => tentativasAutomaticas.current.delete(id));setFalhasAutomaticas({});}}>Tentar de novo as falhas</Btn>}
         </div>
       </section>
       <DreReconciliationMirror currentUser={currentUser} update={update}/>
@@ -1700,7 +1700,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
                       <b style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>{tr.descricao}</b>
                       <div style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-1)"}}>
                         <Badge color={pronta?C.green:C.blue}>{pronta?"Pronta":"Revisar"}</Badge>
-                        <b style={{fontSize:"var(--arcd-type-label)",whiteSpace:"nowrap"}}>{tr.valor>0?"+ ":"\u2212 "}{fmt(Math.abs(tr.valor))}</b>
+                        <b style={{fontSize:"var(--arcd-type-label)",whiteSpace:"nowrap"}}>{tr.valor>0?"+ ":"-"}{fmt(Math.abs(tr.valor))}</b>
                       </div>
                     </div>
                     <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{fmtDateFull(tr.data)} → {c?.titulo||"Sugestão"}{c?.subtitulo?` · ${c.subtitulo}`:""}</p>

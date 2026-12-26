@@ -50,7 +50,7 @@ export default function RelatoriosObraView({data,obraId,currentUser,dia}){
    <label className="bh-campo"><span>Visualização do relatório</span><SelectControl value={visao} onChange={e=>mudar(setVisao,e.target.value)}><option value="batidas">Batidas</option><option value="banco">Banco de horas</option></SelectControl></label>
   </div>
   {erro&&<p role="alert">{erro}</p>}
-  {recurso.error&&<ErrorState headingLevel={3} title="Não foi possível atualizar o relatório" description={recurso.error} action={<Button type="button" onClick={()=>recurso.refresh()}>Tentar novamente</Button>}/>}
+  {recurso.error&&<ErrorState headingLevel={3} title="Não foi possível atualizar o relatório" description={recurso.error} action={<Button type="button" onClick={()=>recurso.refresh()}>Tentar de novo</Button>}/>}
   {!recurso.success&&!recurso.error&&<LoadingState label="Consultando o período"/>}
   {relatorio&&<>
    <p role="status">Período consultado: {periodo.de.split('-').reverse().join('/')} a {periodo.ate.split('-').reverse().join('/')} · {total} {total===1?'registro':'registros'} nesta visão.{alterado?' Datas alteradas: use Gerar relatório antes de exportar.':''}{exportando?' Preparando exportação…':''}</p>

@@ -2,6 +2,7 @@ import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import Terceiros from './TerceirosView.jsx';
+import {applyThirdPartyCommand} from '../../financeiro/third-party-commands.js';
 import {WorkflowContext} from '../../../features/workflow/WorkflowNavigation.jsx';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
@@ -190,4 +191,46 @@ it('medição a pagar aparece no cartão com o valor devido e abre Medições; s
   await act(async()=>container.querySelector('.terceiros-pending').click());
   expect(aba('Medições').getAttribute('aria-current')||aba('Medições').getAttribute('aria-selected')).toBeTruthy();
   expect([...container.querySelectorAll('select')].some(campo=>campo.value==='t1')).toBe(true);
+});
+
+it('pagamento avulso: repetir reenvia id e chave, corrigir troca só a chave, valor vazio não grava e outra janela tem id novo',async()=>{
+  const [ativo]=data().terceirizados,base={...data([{...ativo,tipoContrato:'semanal',weeklyRate:500}]),pagsTerceiros:[]};
+  let resposta={ok:false,reason:'Sem resposta.'};
+  const dispatchCommand=vi.fn(async()=>resposta);
+  await montar({data:base,dispatchCommand});
+  await act(async()=>aba('Pagamentos').click());
+  const valor=texto=>act(async()=>{
+    const alvo=document.querySelector('[role="dialog"] input[type="number"]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(alvo,texto);alvo.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  const abrir=async()=>{
+    await act(async()=>botao('Pagar',container).click());
+    await act(async()=>[...document.querySelectorAll('[role="dialog"] button')].find(b=>b.textContent.startsWith('Empresa')).click());
+  };
+  const gravar=()=>act(async()=>botao('Confirmar pagamento').click());
+  await abrir();await valor('');await gravar();
+  expect(document.querySelector('[role="dialog"]').textContent).toContain('Informe o valor pago.');
+  expect(dispatchCommand).not.toHaveBeenCalled();
+  await valor('500');await gravar();await gravar();
+  await valor('450');resposta={ok:true};await gravar();
+  await abrir();await gravar();
+  const [um,dois,tres,quatro]=dispatchCommand.mock.calls.map(([criar])=>criar());
+  expect(dois).toEqual(um);
+  expect(tres.payload.payment.id).toBe(um.payload.payment.id);
+  expect(tres.idempotencyKey).not.toBe(um.idempotencyKey);
+  expect(quatro.payload.payment.id).not.toBe(tres.payload.payment.id);
+  const primeiro=applyThirdPartyCommand(base,um);
+  expect(primeiro.ok).toBe(true);
+  expect(applyThirdPartyCommand(primeiro.data,tres).ok).toBe(false);
+  expect(applyThirdPartyCommand(primeiro.data,quatro).ok).toBe(true);
+});
+
+it('contrato sem valor não desenha barra e leva ao cadastro; quem não edita contrato não vê o atalho',async()=>{
+  const [ativo]=data().terceirizados,semValor=data([{...ativo,contractValue:0}]);
+  await montar({data:semValor,currentUser:{id:'m',role:'mestre'}});
+  expect(botao('Completar contrato',container)).toBeUndefined();
+  await montar({data:semValor});
+  expect(container.querySelector('.terceiros-kanban-card [role="progressbar"]')).toBeNull();
+  await act(async()=>botao('Completar contrato',container).click());
+  expect(container.querySelector('#terceiros-detalhes-t1')).toBeTruthy();
 });

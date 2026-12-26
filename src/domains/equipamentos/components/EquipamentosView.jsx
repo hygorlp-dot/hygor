@@ -219,9 +219,13 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
   // Motivo único para o que não pode ser criado agora; aparece escrito ao lado dos botões.
   const motivoSemLocacao=fleetTransferred?"A frota e as locações ficam na empresa MRC."
     :equipamentosAtivos.length?"":"Cadastre um equipamento para liberar locações e reservas.";
+  // Uma ação principal por tela: Nova locação na central e nas locações;
+  // Novo equipamento no cadastro da frota. Os demais cadastros ficam no menu.
+  const rentalFirst=contexto==="financeiro"||aba==="locacoes"||aba==="gestao";
+  // Na frota, Novo equipamento já está no cabeçalho: o vazio não repete o botão.
   const semFrota=<EmptyState headingLevel={3} title="Nenhum equipamento cadastrado"
     description={fleetTransferred?motivoSemLocacao:"Cadastre o primeiro item da frota para controlar locações, ocupação e cobrança."}
-    action={!fleetTransferred&&<Btn v="secondary" onClick={()=>setEquipModal(equipVazio)}><Ic n="plus"/> Cadastrar equipamento</Btn>}/>;
+    action={!fleetTransferred&&rentalFirst&&<Btn v="secondary" onClick={()=>setEquipModal(equipVazio)}><Ic n="plus"/> Novo equipamento</Btn>}/>;
   const physicalRegistry=useMemo(()=>deriveEquipmentLocations(data,today()),[data]);
   const physicalMigration=Number(data.equipmentRegistryMigration?.version||0)>=1;
 
@@ -943,9 +947,6 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
     <div className={`equipment-center ${contexto==="financeiro"?"is-financial":""}`} style={{display:"flex",flexDirection:"column",gap:"var(--arcd-box-gap)"}}>
 
       {(()=>{
-        // Uma ação principal por tela: Nova locação na central e nas locações;
-        // Novo equipamento no cadastro da frota. Os demais cadastros ficam no menu.
-        const rentalFirst=contexto==="financeiro"||aba==="locacoes"||aba==="gestao";
         const novoCliente=()=>setClienteModal({id:`${RENTAL_CLIENT_PREFIX}${uid()}`,label:"",documento:"",endereco:"",telefone:"",email:""});
         return <PageHero
         eyebrow={contexto==="financeiro"?"Financeiro · ativos e locações":"Engenharia"}
@@ -968,7 +969,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
         </>}
       />;
       })()}
-      {!fleetTransferred&&motivoSemLocacao&&(contexto==="financeiro"||aba==="locacoes"||aba==="gestao")&&<p className="arcd-body-muted">{motivoSemLocacao}</p>}
+      {!fleetTransferred&&motivoSemLocacao&&rentalFirst&&<p className="arcd-body-muted">{motivoSemLocacao}</p>}
       {fleetTransferred&&<ScopeNote title="Locações na MRC">A frota e as locações ficam na empresa MRC. Selecione MRC no cabeçalho para administrar equipamentos e cobranças; sem acesso à MRC, peça a liberação ao administrador. O custo das locações continua no DRE de cada obra da ARCD.</ScopeNote>}
       {fleetTransferred&&contexto==="financeiro"&&!currentUser?.obraId&&data.rentalHistoryConsultation?.length>0&&<Suspense fallback={<LoadingState label="histórico de locações"/>}>
         <LazyRentalHistoryConsultation records={data.rentalHistoryConsultation}/>
@@ -1227,8 +1228,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
           {!equipamentosAtivos.length?semFrota:linhas.length===0
             ? <EmptyState headingLevel={3} title="Nenhum equipamento com estes filtros" description="Troque a obra ou limpe a pesquisa para ver o mapa."
                 action={(busca||filtroObraEfetivo!==(obraIdFixo||"all"))&&<Btn v="secondary" onClick={()=>{setBusca("");setFiltroObraGestao(obraIdFixo||"all");}}>Limpar filtros</Btn>}/>
-            : <><p id={calendarHelpId} className="equipment-calendar-help">Role a grade para ver todos os dias; setas navegam e Enter abre o registro. Os valores seguem a obra filtrada.</p>
-            <div ref={abrirNoDiaDeHoje} tabIndex={0} role="region" aria-label={`Mapa de ocupação de ${mesTexto}, com rolagem lateral`} className="equipment-calendar-scroll">
+            : <><div ref={abrirNoDiaDeHoje} tabIndex={0} role="region" aria-label={`Mapa de ocupação de ${mesTexto}, com rolagem lateral`} className="equipment-calendar-scroll">
               <table className="arcd-data-table__table equipment-calendar" data-table-layout="matrix" onKeyDown={navigateRentalCalendar}>
                 <thead className="arcd-sticky-table-header-cells">
                   <tr>
@@ -1301,7 +1301,8 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                   ))}
                 </tbody>
               </table>
-            </div></>}
+            </div>
+            <p id={calendarHelpId} className="equipment-calendar-help">Role a grade para ver todos os dias; setas navegam e Enter abre o registro. Os valores seguem a obra filtrada.</p></>}
         </>);
       })()}
 
@@ -1338,7 +1339,8 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                   </div>
                   <div className="equipment-record-actions">
                     {!cancelada&&<Btn size="sm" v="secondary" onClick={()=>setManutModal(m)}><Ic n="edit"/> Editar</Btn>}
-                    {!cancelada&&<Btn size="sm" v="destructive" disabled={!!salvandoEquipamento} onClick={()=>excluirManut(m)}><Ic n="trash"/> Excluir</Btn>}
+                    {(!cancelada||!jaDescartado)&&<RecordMore label={`Mais ações da manutenção de ${equipName(m.equipamentoId)}`}>
+                    {!cancelada&&<Btn size="sm" v="destructive" disabled={!!salvandoEquipamento} onClick={()=>excluirManut(m)}>Excluir manutenção</Btn>}
                     {/* Achado de 02/09/2026: um equipamento que quebra durante a
                         manutenção (sem conserto viável) só podia ser descartado
                         indo até a aba Frota. Reaproveita exatamente o mesmo
@@ -1346,9 +1348,8 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                         confirmação, mesmo bloqueio de locação aberta, mesmo
                         comando EQUIPMENT_DEACTIVATED - só disponível também
                         aqui, de onde a quebra é descoberta na prática. */}
-                    {!jaDescartado&&equipamento&&<Btn size="sm" v="destructive" disabled={!!salvandoEquipamento} onClick={()=>excluirEquip(equipamento)} title="Marcar este equipamento como descartado - saiu de serviço, sem conserto viável">
-                      <Ic n="trash"/> Descartar equipamento
-                    </Btn>}
+                    {!jaDescartado&&<Btn size="sm" v="destructive" disabled={!!salvandoEquipamento} onClick={()=>excluirEquip(equipamento)}>Descartar equipamento</Btn>}
+                    </RecordMore>}
                   </div>
                 </article>
               );

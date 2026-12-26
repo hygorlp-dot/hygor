@@ -54,11 +54,11 @@ it('só o último boletim válido pode ser cancelado, e o cancelado aparece como
   await act(async()=>botoes('Cancelar boletim')[0].click());
   expect(dispatch.mock.calls[0][0]({medicoesObra:[boletim(2,{version:7})]})).toMatchObject({expectedVersion:7,payload:{measurementId:'b2',reason:'Percentual errado'}});
 });
-it('as três seções têm título de mesmo nível, o percentual tem uma casa e o vazio leva ao primeiro boletim',()=>{
+it('as três seções têm título de mesmo nível, o percentual tem uma casa e só o cabeçalho confirma boletim',()=>{
   mount(base(),vi.fn());
-  expect([...container.querySelectorAll('h3.arcd-heading-section')].map(h=>h.textContent)).toEqual(['Evolução por serviço','Boletins de medição','Terceirizados desta obra']);
+  expect([...container.querySelectorAll('h3.arcd-heading-section')].map(h=>h.textContent)).toEqual(['Avanço por serviço','Boletins de medição','Terceirizados desta obra']);
   expect(container.textContent).toContain('25,0%');
-  act(()=>botoes('Confirmar boletim').at(-1).click());
+  expect(botoes('Confirmar boletim')).toHaveLength(1);act(()=>botoes('Confirmar boletim')[0].click());
   expect(noDialogo('Confirmar boletim')).toHaveLength(1);
 });
 it('sem serviços, some o que ficaria zerado e fica o aviso de como começar',()=>{
@@ -86,4 +86,23 @@ it('sem contrato de terceirizado, o vazio leva a Terceiros com a obra',()=>{
   act(()=>root.render(<WorkflowContext.Provider value={{navigate}}><MedicaoEvolucao data={base()} obraIdFixo="o" update={vi.fn()} showToast={vi.fn()} currentUser={{id:'u',nome:'Ana',role:'admin'}} dispatchCommand={vi.fn()}/></WorkflowContext.Provider>));
   act(()=>botoes('Abrir Terceiros')[0].click());
   expect(navigate).toHaveBeenCalledWith('terc',{obraId:'o'});
+});
+it('serviço em branco pede confirmação com quantidade e nome; desistir não grava e aceitar grava 0%',async()=>{
+  const dispatch=vi.fn(async()=>({ok:true})),pergunta=vi.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+  mount(base(),dispatch);
+  act(()=>botoes('Confirmar boletim')[0].click());
+  const campo=document.body.querySelector('[role=dialog] input[inputmode=decimal]');
+  act(()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(campo,'');campo.dispatchEvent(new Event('input',{bubbles:true}));});
+  await act(async()=>noDialogo('Confirmar boletim')[0].click());
+  expect(pergunta.mock.calls[0][0]).toContain('Gravar 1 serviço em branco com 0%?');expect(pergunta.mock.calls[0][0]).toContain('Alvenaria');
+  expect(dispatch).not.toHaveBeenCalled();expect(noDialogo('Confirmar boletim')).toHaveLength(1);
+  await act(async()=>noDialogo('Confirmar boletim')[0].click());
+  expect(dispatch.mock.calls[0][0].payload.measurement.itens[0].pctConfirmado).toBe(0);
+});
+it('com todos os serviços preenchidos, confirmar não pergunta nada',async()=>{
+  const dispatch=vi.fn(async()=>({ok:true})),pergunta=vi.spyOn(window,'confirm');
+  mount(base(),dispatch);
+  act(()=>botoes('Confirmar boletim')[0].click());
+  await act(async()=>noDialogo('Confirmar boletim')[0].click());
+  expect(pergunta).not.toHaveBeenCalled();expect(dispatch).toHaveBeenCalledTimes(1);
 });

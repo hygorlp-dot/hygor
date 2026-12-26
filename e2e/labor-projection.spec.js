@@ -175,7 +175,7 @@ test("RH consulta a quinzena, filtra e exporta a mesma fotografia em PDF e Excel
   await report.getByRole("button", { name: "Atualizar", exact: true }).click();
   await expect(report.getByRole("alert")).toContainText("Os dados mudaram durante a consulta");
   await expect(report.locator('[data-metric="projectedCost"]')).toHaveText(money(app.snapshot().totals.projectedCost));
-  await report.getByRole("button", { name: "Tentar novamente", exact: true }).click();
+  await report.getByRole("button", { name: "Tentar de novo", exact: true }).click();
   await expect(report.getByRole("alert")).toHaveCount(0);
   await report.getByRole("button", { name: "Limpar filtros", exact: true }).click();
   await expect(report.getByRole("button", { name: "Ver memória de Pessoa de campo QA", exact: true })).toBeVisible();

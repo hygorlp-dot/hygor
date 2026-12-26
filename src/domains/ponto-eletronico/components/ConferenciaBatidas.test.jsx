@@ -2,6 +2,8 @@ import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import ConferenciaBatidas from './ConferenciaBatidas.jsx';
+import {setActiveCompany} from '../../../lib/company-scope.js';
+import {sessionContext} from '../../../lib/session-context.js';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 let container,root;
@@ -33,4 +35,16 @@ it('o diálogo diz por que não confirma, mostra Cancelar e não envia nada',asy
   expect(dialogo().textContent).toContain('Para confirmar: Escreva a justificativa');
   await act(async()=>botao('Cancelar').click());
   expect(comando).not.toHaveBeenCalled();
+});
+
+it('Definir escala no RH deixa a pessoa onde Equipes lê, também na MRC',async()=>{
+  setActiveCompany('mrc');
+  try{
+    const onTab=vi.fn();
+    await act(async()=>root.render(<ConferenciaBatidas date="2026-11-23" obraId="o1" currentUser={{id:'a',role:'admin'}} onTab={onTab} abrirDetalhe={vi.fn()}
+      data={{obras:[{id:'o1',name:'Obra Aurora'}],employees:[{id:'e1',name:'Ana',obra:'o1',active:true}]}} events={[]}/>));
+    await act(async()=>botao('Definir escala no RH').click());
+    expect(onTab).toHaveBeenCalledWith('equipe');
+    expect(sessionContext.getItem('arcd_editar_funcionario')).toBe('e1');
+  }finally{sessionContext.removeItem('arcd_editar_funcionario');setActiveCompany('arcd');}
 });

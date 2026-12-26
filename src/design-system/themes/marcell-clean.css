@@ -176,6 +176,7 @@
 .patrimonio-lista__local > span:first-child { font-size: .875rem; }
 .patrimonio-lista__num { text-align: right; font-variant-numeric: tabular-nums; font-size: .875rem; }
 .patrimonio-lista__acoes { display: flex; justify-content: flex-end; gap: var(--arcd-space-1); }
+.patrimonio-lista__acoes > .record-more > summary { block-size: 100%; }
 .patrimonio-lista__cabecalho .patrimonio-lista__num { font-size: inherit; }
 
 /* Abas de fluxo (FlowTabs: Folha, Compras e outros) no mesmo padrão sublinhado. */

@@ -689,7 +689,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
           const statusLabel = {
             pago:"Recebida", vencido:`Vencida há ${contar(Math.abs(diffDias),"dia","dias")}`,
             alerta:diffDias===0?"Vence hoje":`Vence em ${contar(diffDias,"dia","dias")}`,
-            normal:`Vence em ${financialDateLabel(m.dataVencimento)}`,sem_data:"Sem vencimento válido",inativa:"Inativa",preparacao:"Entrada em preparação",
+            normal:`Vence em ${financialDateLabel(m.dataVencimento)}`,sem_data:"Falta o vencimento",inativa:"Inativa",preparacao:"Entrada em preparação",
           }[statusVenc];
 
           // Previsão do percentual de administração para a competência da

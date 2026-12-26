@@ -109,6 +109,7 @@ export default function CentralAdministrador({data,update,showToast,currentUser}
   return <div className="anim" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
     <PageHero
       title="Central do administrador"
+      description="Usuários, aprovações e histórico do que mudou no ERP."
     />
     <FlowTabs label="Áreas da administração" active={secao} onChange={setSecao} steps={[
       {id:"auditoria",label:"Histórico de alterações",description:"Consulte quem alterou cada registro e quando."},

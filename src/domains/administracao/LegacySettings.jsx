@@ -5,7 +5,7 @@ import { uid, today, fmtDateFull } from "../../legacy/format.js";
 import { C } from "../../legacy/palette.js";
 import { Btn, Ic, Modal, Inp, Sel, Badge } from "../../legacy/ui.jsx";
 import { ROLE_TABS } from "./abas-acesso.js";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { definirPinOperador } from "../../api";
 import { provisionarContaEmail } from "../../api";
 import { useCallback } from "react";
@@ -28,6 +28,18 @@ import {activeCompany,COMPANY_OPTIONS} from "../../lib/company-scope.js";
 import {Tabs,TabsList,TabsTrigger,TabsContent} from "../../components/ui/tabs.jsx";
 import { moduleForTab } from "../../navigation/erp-navigation.js";
 import { Checkbox } from "../../design-system/primitives/Checkbox.jsx";
+import { confirmar } from "../../design-system/confirmacao.js";
+import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
+
+// O aviso de sucesso só aparece depois que o servidor confirma. Na recusa, quem
+// chamou mantém a janela aberta com o que foi digitado.
+const gravar=async(update,showToast,mudanca,mensagem)=>{
+  const r=await update(mudanca);
+  if(r?.ok)showToast(mensagem);
+  else showToast(r?.reason||"O servidor não confirmou a gravação. Tente de novo.","error");
+  return !!r?.ok;
+};
+const trocarOuIncluir=(lista=[],item)=>lista.some(x=>x.id===item.id)?lista.map(x=>x.id===item.id?item:x):[...lista,item];
 
 
 //
@@ -76,7 +88,9 @@ export const ACCESS_SECTORS=[
 export function GestaoUsuarios({ data, update, showToast, currentUser, pageId="config" }) {
   useHelpTopic(pageId,"config_membros",10);
   const emptyU = { id:"", nome:"", role:"engenheiro", email:"", obraId:currentUser?.obraId||"", maxDesconto:10, active:true, accessTabs:[...ROLE_TABS.engenheiro] };
-  const [modal,   setModal]   = useState(false);
+  const [modal,   setModal]   = useState(""); // "novo" | "editar"
+  const [gravando,setGravando]= useState(false);
+  const [erro,    setErro]    = useState("");
   const [restrictionMember,setRestrictionMember]=useState(null);
   const [grantedMember,setGrantedMember]=useState(null);
   const [editorTab,setEditorTab]=useState("dados");
@@ -101,25 +115,29 @@ export function GestaoUsuarios({ data, update, showToast, currentUser, pageId="c
   });
 
   const saveUser = async () => {
-    if (!form.nome.trim()) { showToast("Nome obrigatório.","error"); return; }
+    if(gravando)return;
+    if (!form.nome.trim()) { setEditorTab("dados"); setErro("nome"); return; }
     if(form.id===currentUser?.id&&form.role!=="admin"){showToast("O administrador logado não pode retirar o próprio acesso administrativo.","error");return;}
+    const novo=modal==="novo";
     const accessTabs=form.role==="admin"?[...ROLE_TABS.admin]:[...new Set(["home",...(form.accessTabs||[])])].filter(tab=>ROLE_TABS.admin.includes(tab)&&tab!=="config");
-    const payload = { ...form,accessTabs,financeAccess:form.role==="compras"&&form.financeAccess===true,maxDesconto:Math.max(0,Math.min(100,Number(form.maxDesconto||0))), id: form.id||uid(), createdAt: form.createdAt||new Date().toISOString() };
+    const payload = { ...form,accessTabs,financeAccess:form.role==="compras"&&form.financeAccess===true,maxDesconto:Math.max(0,Math.min(100,Number(form.maxDesconto||0))), createdAt: form.createdAt||new Date().toISOString() };
     // PIN só é definido via modal separado
-    if (!form.id) payload.pin = ""; // novo usuário sem PIN → admin define depois
-    const usuarios = form.id
-      ? (data.usuarios||[]).map(u=>u.id===form.id?payload:u)
-      : [...(data.usuarios||[]), payload];
-    const obras=(data.obras||[]).map(o=>o.engineerId===payload.id?{...o,engineer:payload.role==="engenheiro"&&payload.active!==false?payload.nome:"",engineerId:payload.role==="engenheiro"&&payload.active!==false?payload.id:""}:o);
-    update({...data, usuarios, obras});
-    setModal(false);
-    showToast(form.id?"Usuário atualizado.":"Usuário cadastrado. Defina o PIN agora.");
-    if (!form.id) setPinModal(payload.id);
+    if (novo) payload.pin = ""; // novo usuário sem PIN → admin define depois
+    setGravando(true);
+    // O id nasce ao abrir a janela: repetir depois de uma falha não cria a pessoa duas vezes.
+    const ok=await gravar(update,showToast,atual=>({...atual,
+      usuarios:novo?trocarOuIncluir(atual.usuarios,payload):(atual.usuarios||[]).map(u=>u.id===payload.id?payload:u),
+      obras:(atual.obras||[]).map(o=>o.engineerId===payload.id?{...o,engineer:payload.role==="engenheiro"&&payload.active!==false?payload.nome:"",engineerId:payload.role==="engenheiro"&&payload.active!==false?payload.id:""}:o),
+    }),novo?"Usuário cadastrado. Defina o PIN agora.":"Usuário atualizado.");
+    setGravando(false);
+    if(!ok)return;
+    setModal("");
+    if (novo) setPinModal(payload.id);
   };
 
   const savePin = async (userId) => {
-    if (newPin.length < 4) { showToast("PIN mínimo 4 dígitos.","error"); return; }
-    if (newPin !== newPin2) { showToast("PINs não coincidem.","error"); return; }
+    if (newPin.length < 4) { setErro("pin"); return; }
+    if (newPin !== newPin2) { setErro("pin2"); return; }
     const sincronizado=await update({__aguardarFila:true});
     if(!sincronizado?.ok){showToast("Conclua o salvamento pendente antes de definir o PIN.","error");return;}
     const resultado=await definirPinOperador(userId,newPin);
@@ -130,8 +148,8 @@ export function GestaoUsuarios({ data, update, showToast, currentUser, pageId="c
   };
 
   const ativarContaEmail=async()=>{
-    if(senhaTemp.length<8){showToast("A senha temporária deve ter ao menos 8 caracteres.","error");return;}
-    if(senhaTemp!==senhaTemp2){showToast("As senhas não coincidem.","error");return;}
+    if(senhaTemp.length<8){setErro("senha");return;}
+    if(senhaTemp!==senhaTemp2){setErro("senha2");return;}
     const sincronizado=await update({__aguardarFila:true});
     if(!sincronizado?.ok){showToast("Conclua o salvamento pendente antes de ativar a conta.","error");return;}
     setAtivandoConta(true);
@@ -142,10 +160,16 @@ export function GestaoUsuarios({ data, update, showToast, currentUser, pageId="c
     setContaModal(null);setSenhaTemp("");setSenhaTemp2("");showToast("Conta de e-mail ativada. Entregue a senha temporária ao operador.");
   };
 
-  const toggleActive = (id) => {
-    const usuarios = (data.usuarios||[]).map(u=>u.id===id?{...u,active:!u.active}:u);
-    update({...data,usuarios});
-    showToast("Status atualizado.");
+  const mudarUsuario=(id,campos,mensagem)=>gravar(update,showToast,atual=>({...atual,usuarios:(atual.usuarios||[]).map(u=>u.id===id?{...u,...campos}:u)}),mensagem);
+  const toggleActive = async id => {
+    const u=(data.usuarios||[]).find(x=>x.id===id),active=u.active===false;
+    if(!active&&!await confirmar({title:`Inativar ${u.nome}?`,description:"A pessoa deixa de entrar no ERP. O cadastro e o histórico ficam guardados, e você pode ativar de novo quando precisar.",confirmLabel:"Inativar",tone:"danger"}))return;
+    mudarUsuario(id,{active},`${u.nome} agora está ${active?"ativo":"inativo"} no ERP.`);
+  };
+  const liberarObras = async u => {
+    const obra=(data.obras||[]).find(o=>o.id===u.obraId)?.name;
+    if(!await confirmar({title:`Liberar todas as obras para ${u.nome}?`,description:`Hoje o acesso é só ${obra?`à obra ${obra}`:"a uma obra"}. Depois de liberar, a pessoa vê os dados de todas as obras nas telas que o perfil permite.`,confirmLabel:"Liberar todas as obras"}))return;
+    mudarUsuario(u.id,{obraId:""},`${u.nome} agora pode acessar todas as obras.`);
   };
 
   const carregarPresencas = useCallback(async () => {
@@ -190,13 +214,13 @@ export function GestaoUsuarios({ data, update, showToast, currentUser, pageId="c
   return (
     <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
       <UserDirectory users={data.usuarios||[]} works={data.obras||[]} roles={ROLES} currentUser={currentUser} presences={presencasPorUsuario} onRefresh={carregarPresencas} refreshing={presencaBusy} presenceError={presencaErro} formatActivity={fmtUltimaAtividade}
-        onAdd={()=>{setForm(emptyU);setEditorTab("dados");setModal(true);}}
-        onEdit={u=>{setForm({...u,accessTabs:[...allowedTabsForUser(u)]});setEditorTab("dados");setModal(true);}}
-        onLogin={u=>{if(!u.email){showToast("Cadastre o e-mail do operador antes de ativar a conta.","error");return;}setContaModal(u.id);setSenhaTemp("");setSenhaTemp2("");}}
-        onPin={u=>setPinModal(u.id)} onToggle={toggleActive}
+        onAdd={()=>{setForm({...emptyU,id:uid()});setErro("");setEditorTab("dados");setModal("novo");}}
+        onEdit={u=>{setForm({...u,accessTabs:[...allowedTabsForUser(u)]});setErro("");setEditorTab("dados");setModal("editar");}}
+        onLogin={u=>{if(!u.email){showToast("Cadastre o e-mail do operador antes de ativar a conta.","error");return;}setErro("");setContaModal(u.id);setSenhaTemp("");setSenhaTemp2("");}}
+        onPin={u=>{setErro("");setPinModal(u.id);}} onToggle={toggleActive}
         onRestrictions={manageRestrictions?user=>setRestrictionMember({id:user.id,companyId}):undefined}
         onGrantedCommands={manageRestrictions?user=>setGrantedMember({id:user.id,companyId}):undefined}
-        onAllWorks={u=>{update({...data,usuarios:(data.usuarios||[]).map(x=>x.id===u.id?{...x,obraId:""}:x)});showToast(`${u.nome} agora pode acessar todas as obras.`);}} />
+        onAllWorks={liberarObras} />
 
       {manageRestrictions&&restrictionMember?.companyId===companyId&&
         <D4RestrictionsDialog key={companyId+":"+restrictionMember.id} memberId={restrictionMember.id} companyId={companyId}
@@ -215,9 +239,9 @@ export function GestaoUsuarios({ data, update, showToast, currentUser, pageId="c
 
       {/* Modal: cadastro de usuário */}
       {modal&&(
-        <Modal title={form.id?"Editar usuário":"Novo usuário"} onClose={()=>setModal(false)} wide>
+        <Modal title={modal==="editar"?"Editar usuário":"Novo usuário"} onClose={()=>setModal("")} wide>
           <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
-            <Tabs value={editorTab} onValueChange={setEditorTab}><TabsList aria-label="Cadastro do membro"><TabsTrigger value="dados">Dados do membro</TabsTrigger><TabsTrigger value="permissoes">Permissões de acesso</TabsTrigger></TabsList><TabsContent value="dados"><div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}><Inp label="Nome completo *" value={form.nome} onChange={F("nome")} placeholder="Nome do usuário"/>
+            <Tabs value={editorTab} onValueChange={setEditorTab}><TabsList aria-label="Cadastro do membro"><TabsTrigger value="dados">Dados do membro</TabsTrigger><TabsTrigger value="permissoes">Permissões de acesso</TabsTrigger></TabsList><TabsContent value="dados"><div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}><Inp label="Nome completo *" value={form.nome} onChange={F("nome")} placeholder="Nome do usuário" error={erro==="nome"&&!form.nome.trim()?"Informe o nome.":undefined}/>
             <Sel label="Perfil-base *" value={form.role} onChange={mudarPerfil} options={ROLES.map(r=>({v:r.v,l:r.l}))}/>
             <Inp label="E-mail" value={form.email} onChange={F("email")} placeholder="email@empresa.com"/>
             <Inp label="Limite de desconto comercial (%)" type="number" value={form.maxDesconto??10} onChange={F("maxDesconto")} placeholder="10"/>
@@ -241,8 +265,8 @@ export function GestaoUsuarios({ data, update, showToast, currentUser, pageId="c
               })}
             </div>}
             </div></TabsContent></Tabs><div style={{display:"flex",gap:"var(--arcd-space-2)"}}>
-              <Btn v="ghost" onClick={()=>setModal(false)} full>Cancelar</Btn>
-              <Btn onClick={saveUser} full><Ic n="check"/> Salvar</Btn>
+              <Btn v="ghost" onClick={()=>setModal("")} full>Cancelar</Btn>
+              <Btn onClick={saveUser} loading={gravando&&"Salvando…"} full><Ic n="check"/> Salvar</Btn>
             </div>
           </div>
         </Modal>
@@ -256,8 +280,8 @@ export function GestaoUsuarios({ data, update, showToast, currentUser, pageId="c
               <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)"}}>Usuário: <strong style={{color:"var(--arcd-text-primary)"}}>{(data.usuarios||[]).find(u=>u.id===pinModal)?.nome||"-"}</strong></p>
               <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>O PIN é pessoal e deve ter entre 4 e 6 dígitos numéricos.</p>
             </div>
-            <Inp label="Novo PIN *" type="password" value={newPin} onChange={setNewPin} placeholder="4 a 6 dígitos"/>
-            <Inp label="Confirmar PIN *" type="password" value={newPin2} onChange={setNewPin2} placeholder="Repita o PIN"/>
+            <Inp label="Novo PIN *" type="password" value={newPin} onChange={setNewPin} placeholder="4 a 6 dígitos" error={erro==="pin"&&newPin.length<4?"Use ao menos 4 dígitos.":undefined}/>
+            <Inp label="Confirmar PIN *" type="password" value={newPin2} onChange={setNewPin2} placeholder="Repita o PIN" error={erro==="pin2"&&newPin!==newPin2?"Os dois PINs estão diferentes.":undefined}/>
             <div style={{display:"flex",gap:"var(--arcd-space-2)"}}>
               <Btn v="ghost" onClick={()=>{setPinModal(null);setNewPin("");setNewPin2("");}} full>Cancelar</Btn>
               <Btn v="primary" onClick={()=>savePin(pinModal)} full><Ic n="check"/> Definir PIN</Btn>
@@ -266,7 +290,7 @@ export function GestaoUsuarios({ data, update, showToast, currentUser, pageId="c
         </Modal>
       )}
 
-      {contaModal&&<Modal title={(data.usuarios||[]).find(u=>u.id===contaModal)?.authUserId?"Redefinir senha do operador":"Ativar acesso por e-mail"} onClose={()=>setContaModal(null)}><div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}><div style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}><p style={{fontSize:"var(--arcd-type-body)",fontWeight:600,color:"var(--arcd-text-primary)"}}>{(data.usuarios||[]).find(u=>u.id===contaModal)?.nome}</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{(data.usuarios||[]).find(u=>u.id===contaModal)?.email}</p></div><Inp label="Senha temporária *" type="password" value={senhaTemp} onChange={setSenhaTemp} placeholder="Mínimo 8 caracteres"/><Inp label="Confirmar senha *" type="password" value={senhaTemp2} onChange={setSenhaTemp2} placeholder="Repita a senha"/><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",lineHeight:1.45}}>O operador usará seu e-mail e esta senha na nova tela de login. O PIN continuará disponível somente durante a transição.</p><div style={{display:"flex",gap:"var(--arcd-space-2)"}}><Btn v="ghost" full onClick={()=>setContaModal(null)}>Cancelar</Btn><Btn full onClick={ativarContaEmail} disabled={ativandoConta}>{ativandoConta?"Ativando...":"Ativar conta"}</Btn></div></div></Modal>}
+      {contaModal&&<Modal title={(data.usuarios||[]).find(u=>u.id===contaModal)?.authUserId?"Redefinir senha do operador":"Ativar acesso por e-mail"} onClose={()=>setContaModal(null)}><div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}><div style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}><p style={{fontSize:"var(--arcd-type-body)",fontWeight:600,color:"var(--arcd-text-primary)"}}>{(data.usuarios||[]).find(u=>u.id===contaModal)?.nome}</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{(data.usuarios||[]).find(u=>u.id===contaModal)?.email}</p></div><Inp label="Senha temporária *" type="password" value={senhaTemp} onChange={setSenhaTemp} placeholder="Mínimo 8 caracteres" error={erro==="senha"&&senhaTemp.length<8?"Use ao menos 8 caracteres.":undefined}/><Inp label="Confirmar senha *" type="password" value={senhaTemp2} onChange={setSenhaTemp2} placeholder="Repita a senha" error={erro==="senha2"&&senhaTemp!==senhaTemp2?"As duas senhas estão diferentes.":undefined}/><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",lineHeight:1.45}}>O operador usará seu e-mail e esta senha na nova tela de login. O PIN continuará disponível somente durante a transição.</p><div style={{display:"flex",gap:"var(--arcd-space-2)"}}><Btn v="ghost" full onClick={()=>setContaModal(null)}>Cancelar</Btn><Btn full onClick={ativarContaEmail} disabled={ativandoConta}>{ativandoConta?"Ativando...":"Ativar conta"}</Btn></div></div></Modal>}
     </div>
   );
 }
@@ -313,11 +337,11 @@ export const ROTULOS_OPERADOR_APROVACAO = {
   contem:"contém o texto", pertence_lista:"está na lista", nao_pertence_lista:"não está na lista",
 };
 
-export const ROTULOS_MODO_QUORUM = { qualquer:"Qualquer um decide", todos:"Todos precisam aprovar", minimo:"Quantidade mínima" };
+export const ROTULOS_MODO_QUORUM = { qualquer:"Qualquer um decide", todos:"Todos precisam aprovar", minimo:"Uma quantidade mínima" };
 
 export const ROTULOS_SEM_APROVADOR = { enviar_administrador:"Enviar para o administrador", pular_etapa:"Pular etapa (segue sem aprovação)", auto_aprovar_etapa:"Aprovar automaticamente", bloquear:"Bloquear até intervenção manual" };
 
-export const ROTULOS_ACAO_VENCIMENTO = { escalonar:"Escalonar para substituto/administrador", aprovar_automatico:"Aprovar automaticamente", bloquear:"Bloquear até intervenção manual", retornar_solicitante:"Devolver ao solicitante" };
+export const ROTULOS_ACAO_VENCIMENTO = { escalonar:"Passar para o substituto ou o administrador", aprovar_automatico:"Aprovar automaticamente", bloquear:"Bloquear até intervenção manual", retornar_solicitante:"Devolver ao solicitante" };
 
 export const ROTULOS_AUTOAPROVACAO = { proibida:"Nunca permitir", sempre:"Sempre permitir", abaixo_valor:"Permitir abaixo de um valor", perfis_especificos:"Permitir para perfis específicos", sem_outro_elegivel:"Permitir só quando não houver outro aprovador" };
 
@@ -381,7 +405,7 @@ export function EditorCondicaoAprovacao({ condicao, data, onChange, onRemove }) 
     <Sel label="Campo" value={condicao.campo} onChange={v=>onChange({...condicao,campo:v,valor:""})} options={CAMPOS_CONTEXTO_APROVACAO}/>
     <Sel label="Condição" value={condicao.operador} onChange={v=>onChange({...condicao,operador:v})} options={OPERADORES.map(op=>({v:op,l:ROTULOS_OPERADOR_APROVACAO[op]||op}))}/>
     {valorInput}
-    <Btn size="sm" v="ghost" onClick={onRemove}><Ic n="trash"/></Btn>
+    <Btn size="sm" v="ghost" ariaLabel="Remover condição" onClick={onRemove}><Ic n="trash"/></Btn>
   </div>;
 }
 
@@ -400,7 +424,7 @@ export function EditorEtapaAprovacao({ etapa, data, onChange, onRemove }) {
       <Inp label="Ordem" type="number" value={etapa.ordem} onChange={v=>onChange({...etapa,ordem:Number(v||0)})}/>
       <Btn size="sm" v="ghost" onClick={onRemove}><Ic n="trash"/> Remover etapa</Btn>
     </div>
-    <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>Etapas com a mesma ordem rodam em paralelo; ordens diferentes rodam em sequência.</p>
+    <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>Etapas com a mesma ordem acontecem juntas; ordens diferentes, uma depois da outra.</p>
     <Sel label="Quem aprova" value={etapa.tipoAprovador} onChange={v=>onChange({...etapa,tipoAprovador:v,referenciasAprovadores:[]})} options={TIPOS_APROVADOR_APROVACAO}/>
     {tipoDef?.refs && <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(160px,1fr))",gap:"var(--arcd-space-1)"}}>
       {refOptions.map(o=><label key={o.id} style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-1)",border:`var(--arcd-border-width) solid ${etapa.referenciasAprovadores.includes(o.id)?C.blue:C.border}`,background:etapa.referenciasAprovadores.includes(o.id)?`${C.blue}0B`:"var(--arcd-surface-page)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-1) var(--arcd-space-2)",cursor:"pointer"}}>
@@ -410,7 +434,7 @@ export function EditorEtapaAprovacao({ etapa, data, onChange, onRemove }) {
       {!refOptions.length && <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>Nenhuma opção cadastrada.</p>}
     </div>}
     <div style={{display:"grid",gridTemplateColumns:cols(2,4,4),gap:"var(--arcd-space-1)"}}>
-      <Sel label="Quórum" value={etapa.modoQuorum} onChange={v=>onChange({...etapa,modoQuorum:v})} options={Object.entries(ROTULOS_MODO_QUORUM).map(([v,l])=>({v,l}))}/>
+      <Sel label="Quantos precisam aprovar" value={etapa.modoQuorum} onChange={v=>onChange({...etapa,modoQuorum:v})} options={Object.entries(ROTULOS_MODO_QUORUM).map(([v,l])=>({v,l}))}/>
       {etapa.modoQuorum==="minimo" && <Inp label="Quantidade mínima" type="number" value={etapa.quantidadeMinima} onChange={v=>onChange({...etapa,quantidadeMinima:Math.max(1,Number(v||1))})}/>}
       <Inp label="Prazo" type="number" value={etapa.prazoValor} onChange={v=>onChange({...etapa,prazoValor:Math.max(0,Number(v||0))})}/>
       <Sel label="Unidade do prazo" value={etapa.prazoUnidade} onChange={v=>onChange({...etapa,prazoUnidade:v})} options={[{v:"dias_uteis",l:"Dias úteis"},{v:"horas",l:"Horas"}]}/>
@@ -419,7 +443,7 @@ export function EditorEtapaAprovacao({ etapa, data, onChange, onRemove }) {
       <Sel label="Aprovador repetido na próxima etapa" value={etapa.consolidarAprovadorRepetido} onChange={v=>onChange({...etapa,consolidarAprovadorRepetido:v})} options={[{v:"manter",l:"Manter separado"},{v:"consolidar",l:"Uma decisão conclui as duas"},{v:"ignorar",l:"Pular a próxima automaticamente"}]}/>
     </div>
     <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)"}}>
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><span style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:"var(--arcd-text-secondary)"}}>CONDIÇÕES DA ETAPA (opcional - sem condição, a etapa sempre roda)</span><Btn size="sm" v="ghost" onClick={()=>onChange({...etapa,condicoes:[...etapa.condicoes,novaCondicaoAprovacao()]})}><Ic n="plus"/> Condição</Btn></div>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><span style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:"var(--arcd-text-secondary)"}}>Condições da etapa (opcional; sem condição, ela sempre vale)</span><Btn size="sm" v="ghost" onClick={()=>onChange({...etapa,condicoes:[...etapa.condicoes,novaCondicaoAprovacao()]})}><Ic n="plus"/> Condição</Btn></div>
       {etapa.condicoes.map(c=><EditorCondicaoAprovacao key={c.id} condicao={c} data={data} onChange={nc=>onChange({...etapa,condicoes:etapa.condicoes.map(x=>x.id===nc.id?nc:x)})} onRemove={()=>onChange({...etapa,condicoes:etapa.condicoes.filter(x=>x.id!==c.id)})}/>)}
     </div>
   </div>;
@@ -433,40 +457,47 @@ export function GestaoAprovacoes({ data, update, showToast, currentUser }) {
   const [contextoSim, setContextoSim] = useState({ valorTotal:"", obraId:"", categoria:"", urgencia:"normal", solicitanteId:"" });
   const [resultadoSim, setResultadoSim] = useState(null);
   const politicas = data.politicasAprovacao || [];
+  // Ids que valem até o servidor confirmar: repetir depois de uma falha não duplica o registro.
+  const novaPolitica = useRef(""), novaDelegacao = useRef(uid());
+  const [gravando, setGravando] = useState(false);
+  const salvarNoServidor = async (mudanca, mensagem) => {
+    setGravando(true);
+    const ok = await gravar(update, showToast, mudanca, mensagem);
+    setGravando(false);
+    return ok;
+  };
 
   const podeAdministrar = podeAdministrarPoliticas(currentUser?.role);
 
-  const abrirNova = () => setModal(novaPoliticaAprovacao());
+  const abrirNova = (politica = novaPoliticaAprovacao()) => { novaPolitica.current = uid(); setModal(politica); };
   const abrirEditar = p => setModal(JSON.parse(JSON.stringify(p)));
 
-  const validacaoAtual = modal ? validarPolitica(modal, { politicasExistentes: politicas }) : null;
+  const validacaoAtual = modal ? validarPolitica({ ...modal, id: modal.id || novaPolitica.current }, { politicasExistentes: politicas }) : null;
 
-  const salvar = () => {
+  const salvar = async () => {
+    if (gravando) return;
     if (!validacaoAtual.valida) { showToast(validacaoAtual.erros[0], "error"); return; }
     const agora = new Date().toISOString();
     const existente = modal.id && politicas.some(p => p.id === modal.id);
     const payload = {
-      ...modal, id: modal.id || uid(),
+      ...modal, id: modal.id || novaPolitica.current,
       versao: existente ? Number(modal.versao||1) + 1 : 1,
       criadoPorId: modal.criadoPorId || currentUser?.id || "", criadoPor: modal.criadoPor || currentUser?.nome || "",
       criadoEm: modal.criadoEm || agora, atualizadoPor: currentUser?.nome || "", atualizadoEm: agora,
     };
-    const politicasAprovacao = existente ? politicas.map(p => p.id === payload.id ? payload : p) : [...politicas, payload];
-    update({ ...data, politicasAprovacao });
+    if (!await salvarNoServidor(atual => ({ ...atual, politicasAprovacao: trocarOuIncluir(atual.politicasAprovacao, payload) }), existente ? `Política atualizada para a versão ${payload.versao}. Processos já em andamento continuam na versão anterior.` : "Política criada.")) return;
     setModal(null);
-    showToast(existente ? `Política atualizada para a versão ${payload.versao}. Processos já em andamento continuam na versão anterior.` : "Política criada.");
     if (validacaoAtual.alertas.length) showToast(validacaoAtual.alertas[0], "warn");
   };
 
   const alternarAtiva = p => {
-    update({ ...data, politicasAprovacao: politicas.map(x => x.id === p.id ? { ...x, ativa: !x.ativa, atualizadoPor: currentUser?.nome || "", atualizadoEm: new Date().toISOString() } : x) });
-    showToast(p.ativa ? "Política desativada." : "Política ativada.");
+    salvarNoServidor(atual => ({ ...atual, politicasAprovacao: (atual.politicasAprovacao || []).map(x => x.id === p.id ? { ...x, ativa: !p.ativa, atualizadoPor: currentUser?.nome || "", atualizadoEm: new Date().toISOString() } : x) }), p.ativa ? "Política desativada." : "Política ativada.");
   };
 
   const abrirSimulador = p => { setSimulando(p); setResultadoSim(null); };
   const executarSimulacao = () => {
     const motor = MOTORES_APROVACAO_POR_ENTIDADE[simulando.entidadeTipo]?.();
-    if (!motor) { showToast("Nenhum motor de execução cadastrado para este tipo de processo.", "error"); return; }
+    if (!motor) { showToast("Este tipo de processo ainda não pode ser simulado.", "error"); return; }
     const contexto = { valorTotal:Number(contextoSim.valorTotal||0), obraId:contextoSim.obraId, categoria:contextoSim.categoria, urgencia:contextoSim.urgencia, solicitanteId:contextoSim.solicitanteId||currentUser?.id||"" };
     setResultadoSim(motor.simularPolitica(simulando, contexto, data));
   };
@@ -480,50 +511,49 @@ export function GestaoAprovacoes({ data, update, showToast, currentUser }) {
   if (!podeAdministrar) return <div style={{padding:"var(--arcd-space-6)",textAlign:"center",color:C.red}}>Acesso exclusivo da administração.</div>;
 
   const mudarComportamentoSemPolitica = v => {
-    update({ ...data, configAprovacao: { ...data.configAprovacao, comportamentoSemPolitica: v } });
-    showToast("Comportamento padrão atualizado.");
+    salvarNoServidor(atual => ({ ...atual, configAprovacao: { ...atual.configAprovacao, comportamentoSemPolitica: v } }), "Comportamento padrão atualizado.");
   };
 
-  const criarDelegacao = () => {
+  const criarDelegacao = async () => {
+    if (gravando) return;
     if (!delegForm.usuarioOrigemId || !delegForm.usuarioDestinoId) { showToast("Selecione quem está ausente e quem vai substituir.", "error"); return; }
     if (delegForm.usuarioOrigemId === delegForm.usuarioDestinoId) { showToast("O substituto não pode ser o mesmo usuário ausente.", "error"); return; }
     if (!delegForm.inicio) { showToast("Informe a data de início da delegação.", "error"); return; }
     if (delegForm.fim && delegForm.fim < delegForm.inicio) { showToast("A data final não pode ser anterior ao início.", "error"); return; }
     const destino = (data.usuarios||[]).find(u => u.id === delegForm.usuarioDestinoId);
-    const registro = { id: uid(), usuarioOrigemId: delegForm.usuarioOrigemId, usuarioDestinoId: delegForm.usuarioDestinoId, usuarioDestinoNome: destino?.nome||"", inicio: delegForm.inicio, fim: delegForm.fim||"", escopo: delegForm.escopo||"", ativo: true, criadoEm: new Date().toISOString() };
-    update({ ...data, delegacoesAprovacao: [...delegacoes, registro] });
+    const registro = { id: novaDelegacao.current, usuarioOrigemId: delegForm.usuarioOrigemId, usuarioDestinoId: delegForm.usuarioDestinoId, usuarioDestinoNome: destino?.nome||"", inicio: delegForm.inicio, fim: delegForm.fim||"", escopo: delegForm.escopo||"", ativo: true, criadoEm: new Date().toISOString() };
+    if (!await salvarNoServidor(atual => ({ ...atual, delegacoesAprovacao: trocarOuIncluir(atual.delegacoesAprovacao, registro) }), "Delegação criada.")) return;
+    novaDelegacao.current = uid();
     setDelegForm({ usuarioOrigemId:"", usuarioDestinoId:"", inicio:today(), fim:"", escopo:"" });
-    showToast("Delegação criada.");
   };
   const revogarDelegacao = id => {
-    update({ ...data, delegacoesAprovacao: delegacoes.map(d => d.id===id ? { ...d, ativo:false } : d) });
-    showToast("Delegação revogada.");
+    salvarNoServidor(atual => ({ ...atual, delegacoesAprovacao: (atual.delegacoesAprovacao || []).map(d => d.id===id ? { ...d, ativo:false } : d) }), "Delegação revogada.");
   };
 
   return <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
     <div style={{background:`${C.yellow}0B`,border:`var(--arcd-border-width) solid ${C.yellow}44`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
-      <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Quando nenhuma política ativa se aplicar a um processo, o app nunca trava sozinho - ele segue o comportamento padrão abaixo. Hoje só o setor de Compras tem aprovadores conectados ao motor; outros setores exigem trabalho de desenvolvimento antes de aparecerem aqui.</p>
+      <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Quando nenhuma política ativa se aplicar a um processo, vale o comportamento padrão abaixo.</p>
       <div style={{maxWidth:340}}><Sel label="Comportamento sem política aplicável" value={data.configAprovacao?.comportamentoSemPolitica||"auto_aprovar"} onChange={mudarComportamentoSemPolitica} options={[{v:"auto_aprovar",l:"Aprovar automaticamente"},{v:"fila_administrativa",l:"Enviar à fila do administrador"},{v:"bloquear",l:"Bloquear até intervenção manual"}]}/></div>
     </div>
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:"var(--arcd-space-2)"}}>
       <b style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)"}}>{contar(politicas.length,"política de aprovação cadastrada","políticas de aprovação cadastradas")}</b>
       <div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap"}}>
-        <Btn v="ghost" onClick={()=>setModal(MODELOS_PORTE_APROVACAO.enxuto())}>Modelo enxuto</Btn>
-        <Btn v="ghost" onClick={()=>setModal(MODELOS_PORTE_APROVACAO.intermediario())}>Modelo intermediário</Btn>
-        <Btn v="ghost" onClick={()=>setModal(MODELOS_PORTE_APROVACAO.segregado())}>Modelo segregado</Btn>
-        <Btn onClick={abrirNova}><Ic n="plus"/> Do zero</Btn>
+        <Btn v="ghost" onClick={()=>abrirNova(MODELOS_PORTE_APROVACAO.enxuto())}>Só o administrador</Btn>
+        <Btn v="ghost" onClick={()=>abrirNova(MODELOS_PORTE_APROVACAO.intermediario())}>Obra e financeiro</Btn>
+        <Btn v="ghost" onClick={()=>abrirNova(MODELOS_PORTE_APROVACAO.segregado())}>Obra, financeiro e administrador</Btn>
+        <Btn onClick={()=>abrirNova()}><Ic n="plus"/> Nova política</Btn>
       </div>
     </div>
-    <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:-6}}>Os modelos só preenchem o formulário como ponto de partida - nada é salvo até você revisar e confirmar, e tudo continua editável depois.</p>
+    <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:-6}}>Os três primeiros botões abrem um modelo pronto, com quem aprova em cada etapa. Nada é salvo até você revisar e confirmar.</p>
     <div style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",overflow:"hidden"}}>
       {politicas.map((p,i)=><div key={p.id} style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-3) var(--arcd-space-3)",borderTop:i?`var(--arcd-border-width) solid var(--arcd-border-subtle)`:"none",alignItems:"center"}}>
         <div style={{minWidth:0}}>
           <div style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}>
             <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-text-primary)"}}>{p.nome||"Sem nome"}</p>
-            <Badge color={p.ativa?C.green:C.muted}>{p.ativa?"ATIVA":"INATIVA"}</Badge>
+            <Badge color={p.ativa?C.green:C.muted}>{p.ativa?"Ativa":"Inativa"}</Badge>
             <Badge color={C.blue}>v{p.versao}</Badge>
           </div>
-          <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{SETORES_APROVACAO.find(s=>s.v===p.entidadeTipo)?.l||p.entidadeTipo} · prioridade {p.prioridade} · {contar(p.etapas.length,"etapa","etapas")}{p.condicoes.length?` · ${p.condicoes.length} condição(ões)`:" · sem condição (aplica sempre que ativa)"}</p>
+          <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{SETORES_APROVACAO.find(s=>s.v===p.entidadeTipo)?.l||p.entidadeTipo} · prioridade {p.prioridade} · {contar(p.etapas.length,"etapa","etapas")}{p.condicoes.length?` · ${contar(p.condicoes.length,"condição","condições")}`:" · sem condição (aplica sempre que ativa)"}</p>
         </div>
         <div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap",justifyContent:"flex-end"}}>
           <Btn size="sm" v="ghost" onClick={()=>abrirSimulador(p)}><Ic n="eye"/> Simular</Btn>
@@ -534,8 +564,7 @@ export function GestaoAprovacoes({ data, update, showToast, currentUser }) {
       {!politicas.length && <p style={{padding:"var(--arcd-space-8)",textAlign:"center",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Nenhuma política cadastrada ainda. Enquanto isso, tudo segue o comportamento padrão acima.</p>}
     </div>
 
-    {podeDelegar && <>
-      <b style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-1)"}}>Delegações (férias, afastamento, substituição)</b>
+    {podeDelegar && <TaskDisclosure summary="Delegações (férias, afastamento, substituição)" defaultOpen={delegacoes.some(d=>d.ativo)}>
       <div style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
         <div style={{display:"grid",gridTemplateColumns:cols(1,2,4),gap:"var(--arcd-space-1)"}}>
           <Sel label="Usuário ausente" value={delegForm.usuarioOrigemId} onChange={v=>setDelegForm({...delegForm,usuarioOrigemId:v})} options={[{v:"",l:"Selecione"},...(data.usuarios||[]).map(u=>({v:u.id,l:u.nome}))]}/>
@@ -544,11 +573,11 @@ export function GestaoAprovacoes({ data, update, showToast, currentUser }) {
           <Inp label="Fim (opcional)" type="date" value={delegForm.fim} onChange={v=>setDelegForm({...delegForm,fim:v})}/>
         </div>
         <Inp label="Escopo/motivo (anotação - ainda não filtra por setor)" value={delegForm.escopo} onChange={v=>setDelegForm({...delegForm,escopo:v})} placeholder="Ex.: férias, cobre só Compras"/>
-        <Btn onClick={criarDelegacao}><Ic n="plus"/> Criar delegação</Btn>
+        <Btn v="secondary" loading={gravando} onClick={criarDelegacao}><Ic n="plus"/> Criar delegação</Btn>
         <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-1)"}}>
           {delegacoes.map(d=><div key={d.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-2)"}}>
             <div style={{minWidth:0}}>
-              <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>{(data.usuarios||[]).find(u=>u.id===d.usuarioOrigemId)?.nome||"Usuário removido"} → {d.usuarioDestinoNome||"?"} <Badge color={d.ativo?C.green:C.muted}>{d.ativo?"ATIVA":"REVOGADA"}</Badge></p>
+              <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>{(data.usuarios||[]).find(u=>u.id===d.usuarioOrigemId)?.nome||"Usuário removido"} → {d.usuarioDestinoNome||"?"} <Badge color={d.ativo?C.green:C.muted}>{d.ativo?"Ativa":"Revogada"}</Badge></p>
               <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{fmtDateFull(d.inicio)}{d.fim?` até ${fmtDateFull(d.fim)}`:" · sem data de fim"}{d.escopo?` · ${d.escopo}`:""}</p>
             </div>
             {d.ativo && <Btn size="sm" v="ghost" onClick={()=>revogarDelegacao(d.id)}>Revogar</Btn>}
@@ -556,16 +585,16 @@ export function GestaoAprovacoes({ data, update, showToast, currentUser }) {
           {!delegacoes.length && <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Nenhuma delegação cadastrada.</p>}
         </div>
       </div>
-    </>}
+    </TaskDisclosure>}
 
-    <b style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-1)"}}>Auditoria de aprovações</b>
+    <TaskDisclosure summary="Auditoria de aprovações">
     <div style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",overflow:"hidden"}}>
       {eventosAuditoria.map((e,i)=><div key={e.id||i} style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-3)",borderTop:i?`var(--arcd-border-width) solid var(--arcd-border-subtle)`:"none"}}>
         <div style={{minWidth:0}}><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>{e.motivo||e.evento}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{e.evento}{e.usuario?` · ${e.usuario}`:""}{e.instanciaId?` · ${e.instanciaId}`:""}</p></div>
         <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",whiteSpace:"nowrap"}}>{e.data?new Date(e.data).toLocaleString("pt-BR"):""}</p>
       </div>)}
       {!eventosAuditoria.length && <p style={{padding:"var(--arcd-space-5)",textAlign:"center",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Nenhum evento de aprovação registrado ainda.</p>}
-    </div>
+    </div></TaskDisclosure>
 
     {modal && <Modal wide title={modal.id?`Editar política · v${modal.versao||1}`:"Nova política de aprovação"} onClose={()=>setModal(null)}>
       <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
@@ -604,7 +633,7 @@ export function GestaoAprovacoes({ data, update, showToast, currentUser }) {
 
         <div style={{display:"flex",gap:"var(--arcd-space-2)"}}>
           <Btn v="ghost" full onClick={()=>setModal(null)}>Cancelar</Btn>
-          <Btn full onClick={salvar} disabled={!validacaoAtual.valida}><Ic n="check"/> {modal.id?"Salvar nova versão":"Criar política"}</Btn>
+          <Btn full onClick={salvar} loading={gravando&&"Salvando…"} disabled={!validacaoAtual.valida}><Ic n="check"/> {modal.id?"Salvar nova versão":"Criar política"}</Btn>
         </div>
       </div>
     </Modal>}

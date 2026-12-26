@@ -71,3 +71,33 @@ it('em conflito, copia o que foi digitado e abre a versão atual só depois de c
   await act(async()=>no(pergunta,'Abrir versão atual').click());
   expect(titulo().value).toBe('Título da colega');
 });
+
+it('cancelar, encerrar e abrir nova revisão pedem motivo e confirmação com o nome do contrato',async()=>{
+  const abrir=async status=>{
+    const linha={...contrato(1),status,version:1,dados:{obra:{},comercial:{},prazos:{}},confirmacoes:{},contratada:{},anexos:[]};
+    const dispatch=vi.fn(async()=>({ok:false,reason:'Recusado pelo servidor.'}));
+    await act(async()=>root.render(null));
+    await act(async()=>root.render(<><ContractWorkspace data={{obras:[],usuarios:[admin],comercial:{},commercialContractRecords:[linha]}} currentUser={admin} dispatchCommand={dispatch} showToast={vi.fn()}/><ConfirmacaoHost/></>));
+    await act(async()=>botao('Abrir contrato').click());
+    return dispatch;
+  };
+  const dialogos=()=>[...document.querySelectorAll('[role=dialog],[role=alertdialog]')];
+  const no=(raiz,nome)=>[...raiz.querySelectorAll('button')].find(b=>b.textContent.trim()===nome);
+  for(const [status,nome,titulo,enviado] of [
+    ['rascunho','Cancelar contrato','Cancelar CT-1 · Contrato 1?',{status:'cancelado'}],
+    ['assinado','Encerrar contrato','Encerrar CT-1 · Contrato 1?',{status:'encerrado'}],
+    ['aprovado','Abrir nova revisão','Abrir nova revisão de CT-1 · Contrato 1?',{}],
+  ]){
+    const dispatch=await abrir(status),editor=dialogos()[0],motivo=[...editor.querySelectorAll('textarea')].at(-1);
+    expect(editor.textContent).toContain('Escreva o motivo para liberar:');
+    expect(motivo.compareDocumentPosition(no(editor,nome))&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(no(editor,nome).disabled||no(editor,nome).getAttribute('aria-disabled')==='true').toBe(true);
+    await act(async()=>{Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(motivo,'Pedido do cliente');motivo.dispatchEvent(new Event('input',{bubbles:true}));});
+    await act(async()=>no(editor,nome).click());
+    const pergunta=dialogos().find(d=>d.textContent.includes(titulo));
+    expect(pergunta).toBeTruthy();
+    expect(dispatch).not.toHaveBeenCalled();
+    await act(async()=>no(pergunta,nome).click());
+    expect(dispatch.mock.calls[0][0]().payload).toEqual({id:'c1',reason:'Pedido do cliente',...enviado});
+  }
+});

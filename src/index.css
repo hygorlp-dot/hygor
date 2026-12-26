@@ -3942,14 +3942,6 @@ canvas {
   font-size: var(--arcd-font-size-xs);
 }
 
-.terceiros-kanban-help {
-  max-width: 72ch;
-  margin: 0 auto;
-  color: var(--arcd-text-secondary);
-  font-size: var(--arcd-font-size-xs);
-  line-height: var(--arcd-line-height-normal);
-  text-align: center;
-}
 
 .terceiros-contract-metrics {
   display: grid;

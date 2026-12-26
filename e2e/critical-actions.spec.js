@@ -298,7 +298,7 @@ test.describe("ações críticas", () => {
     if (await areas.isVisible()) await areas.selectOption("memoria");
     else await page.getByRole("button", { name:"Memória de cálculo", exact:true }).click();
     await page.locator("summary").filter({hasText:"Dimensões, armaduras e conferência das sapatas"}).click();
-    const printButton = page.getByRole("button", {name:"PDF / Imprimir", exact:true});
+    const printButton = page.getByRole("button", {name:/^PDF \/ imprimir$/i});
     await expect(printButton).toHaveAttribute("title", /A3 paisagem/);
     const report = await conteudoDaJanela(page, () => printButton.click({timeout:8000}));
     await expect(report.getByRole("heading", {name:"Memória de Cálculo - Fundação (Sapatas)"})).toBeVisible();

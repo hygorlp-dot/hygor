@@ -59,7 +59,7 @@ import RecordRecoveryPanel from "./RecordRecoveryPanel.jsx";
 import { SessionRenewalFields } from "./RecordRecoveryPanel.jsx";
 import WorkStageCosts from "./WorkStageCosts.jsx";
 import { captureFinancePosition, restoreFinancePosition } from "./navigation-context.js";
-import { chaveDaTentativa } from "../dre/tentativa-despesa.js";
+import { chaveDaTentativa } from "../../lib/tentativa.js";
 import { formatInvoiceEditor, invoiceRecoveryFields } from "./record-recovery.js";
 import { useRecordRecovery } from "./useRecordRecovery.js";
 import { useHelpTopic } from "../help/HelpContext.jsx";

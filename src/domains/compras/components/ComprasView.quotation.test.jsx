@@ -18,7 +18,7 @@ vi.mock("../../../hooks/useBreakpoint.js", () => ({
 
 const COMPRAS = { id: "u-compras", nome: "Compras QA", role: "compras", active: true };
 const [ALFA, BETA, GAMA, , EPSILON] = NOMES_FORNECEDORES;
-let estado, comandos, avisos, antesDeAplicar;
+let estado, comandos, avisos, antesDeAplicar, perderResposta;
 
 function App({ usuario }) {
   const [data, setData] = useState(estado);
@@ -29,13 +29,14 @@ function App({ usuario }) {
     await new Promise(resolve => setTimeout(resolve, 5));
     const resultado = applyOperationalCommand(estado, comando);
     if (resultado.ok) { estado = resultado.data; setData(estado); }
+    if (perderResposta) { perderResposta = false; return { ok: false, status: 0 }; }
     return { ...resultado, status: resultado.ok ? 200 : 409 };
   };
   return <Compras data={data} currentUser={usuario} update={() => {}} showToast={(...aviso) => avisos.push(aviso)} dispatchCommand={dispatch} />;
 }
 const abrirTela = async (dados, usuario = COMPRAS) => {
   estado = { condominios: [], orcamentos: [], budgetBaselines: [], movEstoque: [], notasFiscais: [], transacoes: [], config: { paymentHolidays: [] }, usuarios: [usuario], ...dados };
-  comandos = []; avisos = []; antesDeAplicar = null;
+  comandos = []; avisos = []; antesDeAplicar = null; perderResposta = false;
   await montar(<App usuario={usuario} />);
 };
 const comCotacao = quote => {
@@ -357,5 +358,51 @@ describe("pedido", () => {
     await salvarPedido();
     expect(texto(form)).toContain("Selecione o material.");
     expect(comandos).toHaveLength(0);
+  });
+});
+
+describe("reenvio depois de resposta perdida", () => {
+  const enviar = async (form, nome) => { const enviados = comandos.length; await clicar(botao(nome, form)); await esperar(() => comandos.length > enviados && !todos("button", /^(Salvando|Enviando|Formalizando)/).length); };
+  const casos = [
+    ["pedido", "Pedidos", "Novo pedido", /^Salvar pedido$/, "pedidos", async form => {
+      const seletor = valor => [...form.querySelectorAll("select")].find(s => [...s.options].some(o => o.value === valor));
+      await preencher(seletor(fornecedorId(0)), fornecedorId(0));
+      await preencher(seletor(materialId(0)), materialId(0));
+      await preencher(todos("input", /^(Qtd|Quantidade)/, form)[0], 2);
+    }],
+    ["solicitação", "Solicitar", "Nova solicitação", /^(Formalizar|Enviar)/, "solicitacoesCompra", async form => {
+      await preencher(campo("Data necessária na obra *", form), "2026-12-28");
+      await clicar(botao("Adicionar somente a esta solicitação", form));
+      await preencher(campo("Descrição *", form), "Grelha sob medida");
+      await preencher(campo("Unidade *", form), "UN");
+      await preencher(campo("Quantidade de compra *", form), 2);
+    }],
+  ];
+  it.each(casos)("%s: igual não duplica, corrigido é recusado e janela nova grava outro", async (_nome, area, abre, grava, lista, preencherForm) => {
+    await abrirTela(baseSc0002());
+    await irPara(area);
+    const antes = estado[lista]?.length || 0, novos = () => estado[lista].length - antes;
+    const abrir = async () => { await clicar(todos("button", abre)[0]); const form = dialogos().at(-1); await preencherForm(form); return form; };
+    let form = await abrir();
+    perderResposta = true; await enviar(form, grava);
+    expect(novos()).toBe(1);
+    await enviar(form, grava);
+    expect(dialogos()).toHaveLength(0);
+    expect(novos()).toBe(1);
+    const [a, b] = comandos;
+    expect(b.idempotencyKey).toBe(a.idempotencyKey);
+    const ids = c => (c.payload.order || c.payload.request).itens.map(i => [i.id, i.materialId]);
+    expect(ids(b)).toEqual(ids(a));
+    // Dois registros iguais e confirmados continuam sendo dois.
+    form = await abrir(); await enviar(form, grava);
+    expect(dialogos()).toHaveLength(0);
+    expect(novos()).toBe(2);
+    form = await abrir();
+    perderResposta = true; await enviar(form, grava);
+    await preencher(todos("input", /^(Qtd|Quantidade)/, form)[0], 5);
+    await enviar(form, grava);
+    expect(comandos.at(-1).idempotencyKey).not.toBe(comandos.at(-2).idempotencyKey);
+    expect(dialogos()).toHaveLength(1);
+    expect(novos()).toBe(3);
   });
 });

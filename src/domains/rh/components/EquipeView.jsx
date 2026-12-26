@@ -33,6 +33,8 @@ import {avisoCPF,employeeEditDraft} from '../employee-edit-draft.js';
 import {formatBrazilianDocument} from '../../data/brazilian-documents';
 import './employee-edit.css';
 import { employeeLifecycleStatus } from "../employee-commands";
+import { confirmar } from "../../../design-system/confirmacao.js";
+import { chaveDaTentativa } from "../../../lib/tentativa.js";
 
 // Estado inicial dos documentos/certificações de cada funcionário: um mapa
 // key->{expiresAt} com uma entrada por NR do catálogo (ver
@@ -60,19 +62,15 @@ const DISMISSAL_TO_RESCISSION_TYPE = {
   termino_contrato: "termino_contrato",
   outro: "sem_justa_causa",
 };
-// Inverso do mapa acima, usado só para reabrir o formulário de Equipe (ex.:
-// "Corrigir agendamento") a partir de um terminationType já salvo no
-// vocabulário de RESCISSION_TYPES. Valores que só existem em Rescisão
-// (acordo_mutuo/acordo_interno) não têm equivalente em Equipe e caem em
-// "outro".
-const RESCISSION_TYPE_TO_DISMISSAL = {
-  sem_justa_causa: "demissao_sem_justa_causa",
-  justa_causa: "demissao_justa_causa",
-  pedido_demissao: "pedido_demissao",
-  termino_contrato: "termino_contrato",
-  acordo_mutuo: "outro",
-  acordo_interno: "outro",
-};
+const MOTIVOS_DESLIGAMENTO=[
+  {v:"demissao_sem_justa_causa",l:"Demissão sem justa causa"},
+  {v:"pedido_demissao",l:"Pedido de demissão"},
+  {v:"demissao_justa_causa",l:"Demissão por justa causa"},
+  {v:"termino_contrato",l:"Término de contrato"},
+  {v:"outro",l:"Outro motivo"},
+];
+// Inverso, para reabrir o desligamento salvo; acordos só existem na Rescisão e caem em "outro".
+const motivoDaRescisao=tipo=>Object.keys(DISMISSAL_TO_RESCISSION_TYPE).find(motivo=>DISMISSAL_TO_RESCISSION_TYPE[motivo]===tipo)||"outro";
 
 function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, currentUser=null, onTab=null }) {
   const {navigate,intent}=useWorkflow();
@@ -135,14 +133,13 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
   const [erro,setErro]=useState({});
   const apontar=(campo,texto)=>{setErro({[campo]:texto});window.setTimeout(()=>{const invalidos=document.querySelectorAll('[role="dialog"] [aria-invalid="true"]');/** @type {HTMLElement|undefined} */(invalidos[invalidos.length-1])?.focus();},0);};
   const nameInputRef = useRef(null);
-  const [advForm, setAdvForm] = useState({
-    amount:"",description:"",date:today(),installmentCount:"1",
-    frequency:"quinzenal",firstDueDate:today(),
-  });
+  // O id nasce com a janela: corrigir e repetir troca só a chave, e o servidor recusa o segundo registro.
+  const novoAdiantamento=()=>({id:uid(),amount:"",description:"",date:today(),installmentCount:"1",frequency:"quinzenal",firstDueDate:today()});
+  const [advForm, setAdvForm] = useState(novoAdiantamento);
 
   // Repetir o mesmo cadastro (resposta perdida) reenvia o mesmo id e a mesma chave: não cria outra pessoa.
-  const tentativa=useRef(/** @type {{id?:string,texto?:string,chave?:string}} */ ({}));
-  const openEmployee=employee=>{tentativa.current={};setForm({...employeeEditDraft(employee),trainings:{...EMPTY_TRAININGS,...(employee.trainings||{})}});setFormErrors({});setEmployeeSaveError('');setModal(true);};
+  const tentativa=useRef(null),novoId=useRef("");
+  const openEmployee=employee=>{tentativa.current=null;setForm({...employeeEditDraft(employee),trainings:{...EMPTY_TRAININGS,...(employee.trainings||{})}});setFormErrors({});setEmployeeSaveError('');setModal(true);};
   useEffect(() => {
     const empId = sessionContext.getItem("arcd_editar_funcionario");
     if (!empId) return;
@@ -184,7 +181,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
     const before = data.employees.find(e => e.id === form.id);
     const payload = {
       ...form,
-      id: form.id || (tentativa.current.id||=uid()),
+      id: form.id || novoId.current,
       dailyRate: Number(form.dailyRate || 0),
       remunerationMode: ["clt","mei"].includes(form.remunerationMode)?form.remunerationMode:"daily",
       meiMonthlyValue: Number(form.meiMonthlyValue || 0),
@@ -205,9 +202,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
       lastObra: form.lastObra || before?.lastObra || "",
     };
 
-    const texto=JSON.stringify(payload);
-    if(tentativa.current.texto!==texto)Object.assign(tentativa.current,{texto,chave:`funcionario-salvar-${payload.id}-${uid()}`});
-    const {chave}=tentativa.current;
+    const chave=chaveDaTentativa(tentativa,`funcionario-salvar-${payload.id}`,payload);
     setSavingEmployee(true);
     try{
     const result=await dispatchCommand(atual=>{
@@ -230,11 +225,27 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
     finally{setSavingEmployee(false);}
   };
 
+  const mudarFuncionario=async(emp,acao,pendente,mudar,falha,opcoes=undefined)=>{
+    setPendingAction(pendente);
+    const result=await dispatchCommand(atual=>{
+      const vigente=(atual.employees||[]).find(item=>item.id===emp.id);
+      return {
+        type:OPERATIONAL_COMMAND.EMPLOYEE_SAVED,
+        idempotencyKey:`funcionario-${acao}-${emp.id}-${uid()}`,
+        expectedVersion:Number(emp.version||0),
+        payload:{employee:{...vigente,...mudar(vigente)}},
+      };
+    },opcoes);
+    setPendingAction("");
+    if(!result?.ok)showToast(result?.reason||falha,"error");
+    return Boolean(result?.ok);
+  };
+
   const archiveEmp = id => {
     const emp = data.employees.find(e => e.id === id);
     if (!emp) return;
     setErro({}); setDismissalModal(emp);
-    setDismissalForm(emp.endDate?{endDate:emp.endDate,reason:RESCISSION_TYPE_TO_DISMISSAL[emp.terminationType]||"outro",notes:emp.terminationNotes||""}:{endDate:today(),reason:"demissao_sem_justa_causa",notes:""});
+    setDismissalForm(emp.endDate?{endDate:emp.endDate,reason:motivoDaRescisao(emp.terminationType),notes:emp.terminationNotes||""}:{endDate:today(),reason:"demissao_sem_justa_causa",notes:""});
   };
 
   const confirmDismissal = async () => {
@@ -245,35 +256,17 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
     if(dismissalForm.reason==="outro"&&!String(dismissalForm.notes||"").trim()){
       apontar("notes","Descreva o motivo quando selecionar Outro motivo.");return;
     }
-    const reasonLabels={
-      demissao_sem_justa_causa:"Demissão sem justa causa",
-      pedido_demissao:"Pedido de demissão",
-      demissao_justa_causa:"Demissão por justa causa",
-      termino_contrato:"Término de contrato",
-      outro:"Outro motivo",
-    };
-    const terminationReason=reasonLabels[dismissalForm.reason]||"Desligamento";
+    const terminationReason=MOTIVOS_DESLIGAMENTO.find(motivo=>motivo.v===dismissalForm.reason)?.l||"Desligamento";
 
     const scheduled=dismissalForm.endDate>today();
-    setPendingAction("dismissal");
-    const result=await dispatchCommand(atual=>{
-      const vigente=(atual.employees||[]).find(item=>item.id===emp.id);
-      return {
-        type:OPERATIONAL_COMMAND.EMPLOYEE_SAVED,
-        idempotencyKey:`funcionario-demitir-${emp.id}-${uid()}`,
-        expectedVersion:Number(emp.version||0),
-        payload:{employee:{
-          ...vigente,active:scheduled,status:scheduled?"desligamento_agendado":"desligado",endDate:dismissalForm.endDate,
-          terminationReason,terminationType:DISMISSAL_TO_RESCISSION_TYPE[dismissalForm.reason]||"sem_justa_causa",
-          terminationNotes:String(dismissalForm.notes||"").trim(),
-          lastObra:vigente?.obra||vigente?.lastObra||"",
-          terminationRegisteredBy:currentUser?.nome||"Usuário autenticado",
-          terminationRegisteredAt:new Date().toISOString(),
-        }},
-      };
-    },{isolateEquipmentFailure:true});
-    setPendingAction("");
-    if(!result?.ok){showToast(result?.reason||"O desligamento não foi confirmado pelo servidor.","error");return;}
+    if(!await mudarFuncionario(emp,"demitir","dismissal",vigente=>({
+      active:scheduled,status:scheduled?"desligamento_agendado":"desligado",endDate:dismissalForm.endDate,
+      terminationReason,terminationType:DISMISSAL_TO_RESCISSION_TYPE[dismissalForm.reason]||"sem_justa_causa",
+      terminationNotes:String(dismissalForm.notes||"").trim(),
+      lastObra:vigente?.obra||vigente?.lastObra||"",
+      terminationRegisteredBy:currentUser?.nome||"Usuário autenticado",
+      terminationRegisteredAt:new Date().toISOString(),
+    }),"O desligamento não foi confirmado pelo servidor.",{isolateEquipmentFailure:true}))return;
     setDismissalModal(null);
     setModal(false);
     setExpandedId(null);
@@ -287,24 +280,13 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
     const emp = archiveModal;
     if (!emp) return;
     if(!archiveReason.trim()){apontar("archive","Informe o motivo do arquivamento.");return;}
-    setPendingAction("archive");
-    const result=await dispatchCommand(atual=>{
-      const vigente=(atual.employees||[]).find(item=>item.id===emp.id);
-      return {
-        type:OPERATIONAL_COMMAND.EMPLOYEE_SAVED,
-        idempotencyKey:`funcionario-arquivar-${emp.id}-${uid()}`,
-        expectedVersion:Number(emp.version||0),
-        payload:{employee:{
-          ...vigente,status:"arquivado",active:false,
-          endDate:vigente?.endDate||today(),
-          terminationReason:archiveReason.trim(),
-          motivoCancelamento:archiveReason.trim(),
-          lastObra:vigente?.obra||vigente?.lastObra||"",
-        }},
-      };
-    });
-    setPendingAction("");
-    if(!result?.ok){showToast(result?.reason||"O cadastro não foi arquivado.","error");return;}
+    if(!await mudarFuncionario(emp,"arquivar","archive",vigente=>({
+      status:"arquivado",active:false,
+      endDate:vigente?.endDate||today(),
+      terminationReason:archiveReason.trim(),
+      motivoCancelamento:archiveReason.trim(),
+      lastObra:vigente?.obra||vigente?.lastObra||"",
+    }),"O cadastro não foi arquivado."))return;
     setArchiveModal(null); setArchiveReason(""); setStatusFilter("arquivado");
     setExpandedId(null);
     showToast(`${emp.name} arquivado com histórico preservado.`);
@@ -315,30 +297,15 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
   const desvincularObra = async () => {
     const emp = unlinkModal;
     if (!emp || !emp.obra) return;
-    setPendingAction("unlink");
-    const result=await dispatchCommand(atual=>{
-      const vigente=(atual.employees||[]).find(item=>item.id===emp.id);
-      return {
-        type:OPERATIONAL_COMMAND.EMPLOYEE_SAVED,
-        idempotencyKey:`funcionario-desvincular-${emp.id}-${uid()}`,
-        expectedVersion:Number(emp.version||0),
-        payload:{employee:{...vigente,obra:"",lastObra:vigente?.obra||vigente?.lastObra||""}},
-      };
-    });
-    setPendingAction("");
-    if(!result?.ok){showToast(result?.reason||"O funcionário não foi desvinculado.","error");return;}
+    if(!await mudarFuncionario(emp,"desvincular","unlink",vigente=>({obra:"",lastObra:vigente?.obra||vigente?.lastObra||""}),"O funcionário não foi desvinculado."))return;
     setUnlinkModal(null);
     showToast(`${emp.name} desvinculado da obra.`);
   };
 
   const reactivateEmp=async emp=>{
-    setPendingAction(`reactivate-${emp.id}`);
-    const result=await dispatchCommand(atual=>{
-      const vigente=(atual.employees||[]).find(item=>item.id===emp.id);
-      return {type:OPERATIONAL_COMMAND.EMPLOYEE_SAVED,idempotencyKey:`funcionario-reativar-${emp.id}-${uid()}`,expectedVersion:Number(emp.version||0),payload:{employee:{...vigente,active:true,status:"ativo",endDate:"",terminationReason:"",terminationType:"",terminationNotes:""}}};
-    });
-    setPendingAction("");
-    if(!result?.ok){showToast(result?.reason||"A reativação não foi confirmada.","error");return;}
+    if(!await confirmar({title:`Reativar ${emp.name}?`,confirmLabel:"Reativar",
+      description:`Apaga os dados do desligamento: último dia${emp.endDate?` (${fmtDateFull(emp.endDate)})`:""}, motivo, tipo e observações.`}))return;
+    if(!await mudarFuncionario(emp,"reativar",`reactivate-${emp.id}`,()=>({active:true,status:"ativo",endDate:"",terminationReason:"",terminationType:"",terminationNotes:""}),"A reativação não foi confirmada."))return;
     setStatusFilter("ativo"); setExpandedId(emp.id); showToast(`${emp.name} reativado com histórico preservado.`);
   };
 
@@ -353,25 +320,24 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
       apontar("installments","Informe entre 1 e 24 parcelas.");
       return;
     }
-    const advanceId=uid();
+    const advance={
+      id:advForm.id,empId:advModal,date:advForm.date||today(),
+      amount:Number(advForm.amount),description:advForm.description||"Adiantamento",
+      installmentCount,frequency:advForm.frequency,
+      firstDueDate:advForm.firstDueDate||advForm.date||today(),
+    };
     setSavingAdv(true);
     const result=await dispatchCommand({
       type:OPERATIONAL_COMMAND.PAYROLL_ADVANCE_CREATED,
-      idempotencyKey:`adiantamento-criar-${advanceId}-${uid()}`,
+      idempotencyKey:chaveDaTentativa(tentativa,`adiantamento-criar-${advance.id}`,advance),
       expectedVersion:0,
-      payload:{advance:{
-        id:advanceId,empId:advModal,date:advForm.date||today(),
-        amount:Number(advForm.amount),description:advForm.description||"Adiantamento",
-        installmentCount,frequency:advForm.frequency,
-        firstDueDate:advForm.firstDueDate||advForm.date||today(),
-      }},
+      payload:{advance},
     }).finally(()=>setSavingAdv(false));
     if(!result?.ok){
       showToast(result?.reason||"O adiantamento não foi confirmado pelo servidor.","error");
       return;
     }
     setAdvModal(null);
-    setAdvForm({amount:"",description:"",date:today(),installmentCount:"1",frequency:"quinzenal",firstDueDate:today()});
     showToast(`Adiantamento registrado em ${contar(installmentCount,"parcela","parcelas")}.`);
   };
 
@@ -405,7 +371,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
   const directoryFilter=(key,value)=>({search:setSearch,work:setFilterObra,status:setStatusFilter,pending:setPendingFilter,mode:setModeFilter}[key]?.(value));
   const directoryEmployee=directory.all.find(row=>row.employee.id===expandedId);
 
-  const novoFuncionario=()=>{tentativa.current={};setForm({...emptyEmp,obra:obraIdFixo||null});setFormErrors({});setEmployeeSaveError('');setModal(true);};
+  const novoFuncionario=()=>{tentativa.current=null;novoId.current=uid();setForm({...emptyEmp,obra:obraIdFixo||null});setFormErrors({});setEmployeeSaveError('');setModal(true);};
   return (
     <div className="anim people-workspace" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
       <PageHeader headingLevel={obraIdFixo?2:1} className="workspace-header"
@@ -422,7 +388,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
       {expandedId&&<EmployeeDirectoryDetails row={directoryEmployee} data={data} advances={podeGerenciarEquipe?empAdvances(expandedId):[]} canManage={podeGerenciarEquipe} pendingAction={pendingAction}
         onBank={navigate&&podeAcessarAba(currentUser,'conc')?payment=>navigate('conc',{}, {action:'review-financial-origin',record:{transactionIds:[payment.transactionId],accountId:(data.transacoes||[]).find(item=>String(item.id)===String(payment.transactionId))?.contaBancariaId||'',label:`Pagamento de ${directoryEmployee?.employee.name||'funcionário'}`}}):undefined}
         onClose={()=>setExpandedId(null)} onOpen={openEmployee} onPdf={employee=>gerarFichaFuncionarioPDF(data,employee,showToast)} onDismiss={archiveEmp}
-        onArchive={employee=>{setErro({});setArchiveModal(employee);setArchiveReason("");}} onReactivate={reactivateEmp} onUnlink={setUnlinkModal} onAdvance={id=>{setErro({});setAdvModal(id);}} onCancelAdvance={removeAdv}/>}
+        onArchive={employee=>{setErro({});setArchiveModal(employee);setArchiveReason("");}} onReactivate={reactivateEmp} onUnlink={setUnlinkModal} onAdvance={id=>{setErro({});setAdvForm(novoAdiantamento());setAdvModal(id);}} onCancelAdvance={removeAdv}/>}
 
       {modal && (
         <Modal title={form.id ? "Editar funcionário" : "Cadastrar funcionário"} onClose={() => {if(!savingEmployee)setModal(false);}} wide panelClass="employee-edit-modal" footer={<><p className="employee-edit-feedback" role={employeeSaveError?'alert':'status'}>{employeeSaveError||(savingEmployee?'Salvando funcionário…':'')}</p><div className="employee-edit-actions"><Btn v="ghost" disabled={savingEmployee} onClick={()=>setModal(false)}>Cancelar</Btn><Btn disabled={savingEmployee} onClick={saveEmp}><Ic n="check"/> {savingEmployee?'Salvando…':'Salvar'}</Btn></div></>}>
@@ -433,8 +399,8 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
             <div className="employee-employment__actions">{podeGerenciarEquipe&&savedLifecycle==='ativo'&&<Btn v="danger" disabled={savingEmployee} onClick={()=>archiveEmp(savedEmployee.id)}>Registrar desligamento</Btn>}<Btn v="secondary" disabled={savingEmployee} onClick={()=>gerarFichaFuncionarioPDF(data,savedEmployee,showToast)}>Ficha em PDF</Btn></div>
           </section>}
           <fieldset disabled={savingEmployee} style={{border:0,padding:0,margin:0,minWidth:0}} aria-label="Dados do funcionário">
-          <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-4)" }}>
-            <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-2)" }}>
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
               <p style={TYPO.eyebrow}>Identificação</p>
               <div style={{ display: "grid", gridTemplateColumns:formGrid(2), gap: "var(--arcd-space-3)" }}>
                 <div style={{ gridColumn: "1/-1" }}><Inp label="Nome completo *" value={form.name} onChange={F("name")} inputRef={nameInputRef} error={formErrors.name}/></div>
@@ -444,7 +410,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
                 <Inp label="Telefone" value={form.phone} onChange={v => F("phone")(fmtPhone(v))} />
               </div>
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-2)" }}>
+            <div className="flex flex-col gap-2">
               <p style={TYPO.eyebrow}>Lotação</p>
               <div style={{ display: "grid", gridTemplateColumns:formGrid(2), gap: "var(--arcd-space-3)" }}>
                 <Sel label="Área de atuação" value={form.workArea||"campo"} onChange={value=>setForm(current=>({...current,workArea:value,...(value==="administrativo"?{obra:""}:{})}))} options={[{v:"campo",l:"Campo / obra"},{v:"administrativo",l:"Administração Central"}]}/>
@@ -454,7 +420,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
                   :<Inp label="Lotação" value="Administração Central" onChange={()=>{}} disabled/>}
               </div>
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-2)" }}>
+            <div className="flex flex-col gap-2">
               <p style={TYPO.eyebrow}>Remuneração</p><p className="employee-edit-hint">Valores cadastrados são mantidos, inclusive zero. Dados salvos no perfil do holerite são reaproveitados. Salário mensal, matrícula e CBO sem registro ficam em branco; a diária não é convertida em salário mensal.</p>
               <div style={{ display: "grid", gridTemplateColumns:formGrid(2), gap: "var(--arcd-space-3)" }}>
                 <Sel label="Modalidade de remuneração" value={form.remunerationMode||"daily"} onChange={v=>setForm(f=>({...f,remunerationMode:v,remunerationEffectiveFrom:today()}))} options={[{v:"daily",l:"Diária"},{v:"clt",l:"CLT mensal"},{v:"mei",l:"MEI · valor fixo mensal"}]}/>
@@ -479,7 +445,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
               {form.remunerationMode==="mei"&&<p style={{color:"var(--arcd-text-muted)",fontSize:"var(--arcd-type-label)"}}>O MEI recebe metade do valor mensal em cada quinzena, junto com a folha, proporcional aos dias de contrato. Não bate ponto, não tem encargos, VT ou VR, e o custo vai para a obra de lotação.</p>}
               {form.remunerationMode==="clt"&&<p style={{color:"var(--arcd-text-muted)",fontSize:"var(--arcd-type-label)"}}>O salário contratual alimenta o holerite mensal. A diária de referência mantém o custeio dos apontamentos no DRE; não define o salário CLT nem representa um novo pagamento. Alterar a modalidade não recalcula folhas anteriores.</p>}
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-2)" }}>
+            <div className="flex flex-col gap-2">
               <p style={TYPO.eyebrow}>PIX</p>
               <div style={{ display: "grid", gridTemplateColumns:formGrid(2), gap: "var(--arcd-space-3)" }}>
                 <Inp label="Instruções de pagamento (se não usar PIX)" value={form.paymentInstructions||""} onChange={F("paymentInstructions")}/>
@@ -488,7 +454,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
                 <div style={{ gridColumn: "1/-1" }}><Inp label="Chave PIX" value={form.pixKey} onChange={F("pixKey")} /></div>
               </div>
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-2)" }}>
+            <div className="flex flex-col gap-2">
               <p style={TYPO.eyebrow}>Documentos e certificações</p>
               <div style={{ display: "grid", gridTemplateColumns:formGrid(2), gap: "var(--arcd-space-3)" }}>
                 <Inp label="Validade do ASO (exame ocupacional)" type="date" value={form.examExpiresAt} onChange={F("examExpiresAt")} />
@@ -506,27 +472,21 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
         const openAdvances=empAdvances(dismissalModal.id).filter(isAdvanceActive);
         const openAdvanceTotal=openAdvances.reduce((sum,item)=>sum+Number(item.amount||0),0);
         return <Modal title={dismissalModal.status==="desligamento_agendado"?"Corrigir desligamento":"Registrar desligamento"} onClose={()=>setDismissalModal(null)}>
-          <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
+          <div className="flex flex-col gap-3">
             <div className="arcd-tint is-danger">
               <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{dismissalModal.name}</p>
               <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{dismissalModal.role||"Função não informada"} · {dismissalModal.workArea==="administrativo"?"Administração Central":obraName(dismissalModal.obra)}</p>
             </div>
             {modal&&<p>O desligamento usa os dados salvos. Outras alterações deste cadastro não serão salvas ao confirmar.</p>}
             <Inp label="Último dia trabalhado *" type="date" min={dismissalModal.startDate} value={dismissalForm.endDate} error={erro.endDate} onChange={value=>{setErro({});setDismissalForm(form=>({...form,endDate:value}));}}/>
-            <Sel label="Tipo de desligamento *" value={dismissalForm.reason} onChange={value=>{setErro({});setDismissalForm(form=>({...form,reason:value}));}} options={[
-              {v:"demissao_sem_justa_causa",l:"Demissão sem justa causa"},
-              {v:"pedido_demissao",l:"Pedido de demissão"},
-              {v:"demissao_justa_causa",l:"Demissão por justa causa"},
-              {v:"termino_contrato",l:"Término de contrato"},
-              {v:"outro",l:"Outro motivo"},
-            ]}/>
+            <Sel label="Tipo de desligamento *" value={dismissalForm.reason} onChange={value=>{setErro({});setDismissalForm(form=>({...form,reason:value}));}} options={MOTIVOS_DESLIGAMENTO}/>
             <Inp label={dismissalForm.reason==="outro"?"Observações *":"Observações"} value={dismissalForm.notes} error={erro.notes} onChange={value=>{setErro({});setDismissalForm(form=>({...form,notes:value}));}} multiline placeholder="Aviso-prévio, documentos pendentes ou referência interna"/>
             {openAdvanceTotal>0&&<div className="arcd-tint is-warning">
               <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-warning-text)"}}>Atenção: existem {contar(openAdvances.length,"adiantamento","adiantamentos")}, totalizando {fmt(openAdvanceTotal)}.</p>
               <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Os lançamentos serão preservados para conferência no acerto da rescisão.</p>{onTab&&<Btn v="ghost" size="sm" onClick={()=>{setDismissalModal(null);onTab("resc");}}>Ir para Rescisões</Btn>}
             </div>}
             <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)"}}>A data informada é inclusiva. O funcionário permanece na folha e no ponto até o último dia trabalhado e sai a partir do dia seguinte. Datas futuras ficam agendadas. Todo o histórico é preservado.</p>
-            <div style={{display:"flex",gap:"var(--arcd-space-2)"}}><Btn v="ghost" full onClick={()=>setDismissalModal(null)}>Cancelar</Btn><Btn v="danger" full loading={pendingAction==="dismissal"} onClick={confirmDismissal}><Ic n="check"/> Confirmar desligamento</Btn></div>
+            <div className="flex gap-2"><Btn v="ghost" full onClick={()=>setDismissalModal(null)}>Cancelar</Btn><Btn v="danger" full loading={pendingAction==="dismissal"} onClick={confirmDismissal}><Ic n="check"/> Confirmar desligamento</Btn></div>
           </div>
         </Modal>;
       })()}
@@ -539,7 +499,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
 
       {advModal && (
         <Modal title="Registrar adiantamento" guardEdits={!savingAdv} onClose={() => { if (!savingAdv) setAdvModal(null); }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
+          <div className="flex flex-col gap-3">
             <Inp label="Valor *" type="number" value={advForm.amount} error={erro.amount} onChange={v => { setErro({}); setAdvForm(f => ({ ...f, amount: v })); }} />
             <Inp label="Descrição" value={advForm.description} onChange={v => setAdvForm(f => ({ ...f, description: v }))} />
             <Inp label="Data da solicitação/liberação" type="date" value={advForm.date} onChange={v => setAdvForm(f => ({ ...f, date: v }))} />
@@ -555,7 +515,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
                 firstDueDate:advForm.firstDueDate,frequency:advForm.frequency,
               }).map(item=>`${item.number}ª ${fmt(item.amount)} · ${fmtDate(item.dueDate)}`).join("  |  ")||"Informe uma data válida."}</p>
             </div>}
-            <div style={{ display: "flex", gap: "var(--arcd-space-2)" }}>
+            <div className="flex gap-2">
               <Btn v="ghost" disabled={savingAdv} onClick={() => setAdvModal(null)} full>Cancelar</Btn>
               <Btn v="warning" loading={savingAdv} onClick={saveAdv} full><Ic n="check" /> Registrar adiantamento</Btn>
             </div>

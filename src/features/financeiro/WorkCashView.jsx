@@ -1,5 +1,5 @@
 import {useMemo,useRef,useState} from "react";
-import {chaveDaTentativa} from "../dre/tentativa-despesa.js";
+import {chaveDaTentativa} from "../../lib/tentativa.js";
 import {Button} from "../../design-system/primitives/Button.jsx";
 import {Dialog} from "../../design-system/primitives/Dialog.jsx";
 import {Input} from "../../design-system/primitives/Input.jsx";
@@ -160,7 +160,7 @@ function WorkCash({data,currentUser,dispatchCommand,showToast,categories,onRepor
             return <article className="work-cash__movement" key={movement.id}>
               <div className="work-cash__row">
                 <div><h3>{movement.descricao || nature}</h3><p>{nature} · {financialDateLabel(date)}</p></div>
-                <div className="work-cash__amount"><strong>{movement.tipo==="aporte"?"+":"−"} {fmt(movement.valor)}</strong><p>Saldo após {fmt(movement.saldoAcumulado)}</p></div>
+                <div className="work-cash__amount"><strong>{movement.tipo==="aporte"?`+ ${fmt(movement.valor)}`:fmt(-movement.valor)}</strong><p>Saldo após {fmt(movement.saldoAcumulado)}</p></div>
                 {canManage&&!linked&&!movement.transacaoId&&<RecordMore className="record-more--end" label={`Mais ações de ${movement.descricao||nature}`}><Button variant="destructive" disabled={pending} onClick={()=>cancel(movement)}>Cancelar lançamento</Button></RecordMore>}
               </div>
               <TaskDisclosure key={movement.id+String(movement.id===opening)} defaultOpen={movement.id===opening} summary="Origem, comprovante e DRE">

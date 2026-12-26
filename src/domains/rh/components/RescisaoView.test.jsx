@@ -132,16 +132,19 @@ it('depois de salvar abre o histórico com o foco no registro novo',async()=>{
   expect(document.activeElement.textContent).toContain('Ana Souza');
 });
 
-it('repetir depois de uma falha reenvia o mesmo registro; mudar o cálculo gera outro',async()=>{
+it('repetir depois de uma falha reenvia o mesmo registro; corrigir mantém o id e troca só a chave; outra pessoa tem id novo',async()=>{
   vi.spyOn(window,'confirm').mockReturnValue(true);
   const envios=[],dispatchCommand=vi.fn(async criar=>{const c=criar();envios.push([c.idempotencyKey,c.payload.rescission.id]);return {ok:false,reason:'Sem resposta'};});
-  await montar({dispatchCommand});await escolherAna();
+  const base=data();base.employees.push({...base.employees[0],id:'e2',name:'Bia Reis'});
+  await montar({data:base,dispatchCommand});await escolherAna();
   await escrever(campo('Motivo da rescisão'),'pedido_demissao');await escrever(campo('Dias trabalhados no mês'),'10');
   const salvar=()=>act(async()=>botao('Salvar no histórico').click());
   await salvar();await salvar();
   await escrever(campo('Dias trabalhados no mês'),'11');await salvar();
   expect(envios[1]).toEqual(envios[0]);
-  expect(envios[2][0]).not.toBe(envios[0][0]);expect(envios[2][1]).not.toBe(envios[0][1]);
+  expect(envios[2][0]).not.toBe(envios[0][0]);expect(envios[2][1]).toBe(envios[0][1]);
+  await escolher('Bia Reis');await escrever(campo('Motivo da rescisão'),'pedido_demissao');await escrever(campo('Dias trabalhados no mês'),'11');await salvar();
+  expect(envios[3][1]).not.toBe(envios[0][1]);
 });
 
 it('dias do mês fora de 0 a 31 são apontados no campo e não deixam salvar',async()=>{
@@ -176,4 +179,14 @@ it('trocar de funcionário não leva dias e descontos de uma pessoa para a outra
   await escolher('Bia Reis');
   expect(campo('Nome completo').value).toBe('Bia Reis');
   expect(campo('Dias trabalhados no mês').value).toBe('');
+});
+
+it('Adiantamentos avisa que o valor é o original e não abate parcelas; sem adiantamento não há aviso',async()=>{
+  const base=data();await montar({data:base});await escolherAna();
+  expect(container.textContent).not.toContain('valores originais');
+  base.advances=[{id:'a1',empId:'e1',amount:300,status:'ativo'}];
+  base.employees.push({...base.employees[0],id:'e2',name:'Bia Reis'});
+  await montar({data:base});await escolher('Bia Reis');await escolherAna();
+  expect(campo('Adiantamentos').value).toBe('300');
+  expect(container.textContent).toContain('Soma dos valores originais, sem abater as parcelas já descontadas na folha.');
 });

@@ -56,7 +56,7 @@ export default function FinanceiroCanonicoAdmin({currentUser}){
   if(estado==="erro"){
     return <div style={{background:`${C.red}0C`,border:`var(--arcd-border-width) solid ${C.red}44`,borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3)"}}>
       <p style={{fontSize:"var(--arcd-type-label)",color:C.red,fontWeight:600}}>{erro}</p>
-      <Btn size="sm" v="ghost" onClick={carregar} style={{marginTop:"var(--arcd-space-2)"}}><Ic n="refresh"/> Tentar novamente</Btn>
+      <Btn size="sm" v="ghost" onClick={carregar} style={{marginTop:"var(--arcd-space-2)"}}><Ic n="refresh"/> Tentar de novo</Btn>
     </div>;
   }
 

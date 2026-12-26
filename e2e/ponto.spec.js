@@ -198,8 +198,8 @@ test("Gestão do ponto usa a geometria comum e troca a obra sem alterar a situa�
     expect(colors.border,`borda da marcação ${label}`).toBe(colors.tone);
     expect(colors.text,`texto da marcação ${label}`).toBe(colors.inverse);
     if(label!=="Atestado"){
-      const marker=page.locator(".ponto-geral-legend").getByText(label,{exact:true}).locator('[aria-hidden="true"]');
-      await expect(marker).toHaveCSS("background-color",colors.tone);
+      const marker=page.locator(".ponto-legend-chip").filter({hasText:label}).locator("strong");
+      await expect(marker).toHaveCSS("color",colors.tone);
     }
   }
   const tokens=await page.addStyleTag({content:`

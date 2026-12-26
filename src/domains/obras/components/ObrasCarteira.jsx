@@ -157,6 +157,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
   const [savingProject,setSavingProject]=useState(false);
   const [projectErrors,setProjectErrors]=useState(/** @type {Record<string,string>} */ ({}));
   const [reviewingProject,setReviewingProject]=useState(false);
+  const [movendo,setMovendo]=useState("");
   const [undoMove,setUndoMove]=useState(/** @type {{obraId:string,obraName:string,from:string,to:string}|null} */ (null));
   const [expandedAlerts,setExpandedAlerts]=useState(new Set(/** @type {string[]} */ ([])));
   const ehAdmin=currentUser?.role==="admin";
@@ -265,10 +266,11 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
   /** @param {string} obraId @param {string} faseId */
   const moverObra = async (obraId, faseId) => {
     const obra = (data.obras || []).find(o => o.id === obraId);
-    if (!obra || obra.faseId === faseId) return;
+    if (!obra || obra.faseId === faseId || movendo) return;
     const fase = fases.find(f => f.id === faseId);
     const anterior=obra.faseId||"";
-    const result=await dispatchCommand(atual=>{const vigente=(atual.obras||[]).find(o=>o.id===obraId);return {type:OPERATIONAL_COMMAND.PROJECT_SAVED,idempotencyKey:`obra-mover-${obraId}-${uid()}`,expectedVersion:Number(vigente?.version||0),payload:{project:{...vigente,faseId}}};});
+    setMovendo(obraId);
+    const result=await dispatchCommand(atual=>{const vigente=(atual.obras||[]).find(o=>o.id===obraId);return {type:OPERATIONAL_COMMAND.PROJECT_SAVED,idempotencyKey:`obra-mover-${obraId}-${uid()}`,expectedVersion:Number(vigente?.version||0),payload:{project:{...vigente,faseId}}};}).finally(()=>setMovendo(""));
     if(!result?.ok){showToast(result?.reason||"Não foi possível mover a obra.","error");return;}
     setUndoMove({obraId,obraName:obra.name,from:anterior,to:faseId});
     showToast(`"${obra.name}" movida para ${fase?.nome || "-"}.`);
@@ -500,7 +502,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
   /** @type {[keyof typeof contagensObras,string][]} */
   const categoriasObras = [
     ["todas","Todas"], ["atencao","Cadastro com pendência"], ["planejamento","Planejamento"],
-    ["execucao","Em execução"], ["prazo","Prazo próximo"], ["concluidas","Concluídas"],
+    ["execucao","Em execução"], ["prazo","Prazo vencido ou até 30 dias"], ["concluidas","Concluídas"],
   ];
   /** @param {WorkSummary} o */
   const correspondeCategoria = o => categoria === "todas"
@@ -532,7 +534,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
         stats={[
           {label:"Obras ativas",value:obrasComando.filter(o=>o.status==="active").length,detail:"Em operação"},
           {label:"Cadastro com pendência",value:contagensObras.atencao,detail:"Dados da obra a completar",color:contagensObras.atencao?C.orange:undefined},
-          {label:"Vencem em até 30 dias",value:contagensObras.prazo,detail:"Inclui prazo já vencido",color:contagensObras.prazo?C.orange:undefined},
+          {label:"Prazo vencido ou até 30 dias",value:contagensObras.prazo,detail:"Obras não concluídas",color:contagensObras.prazo?C.orange:undefined},
           {label:"Carteira em aberto",value:totalCarteira>0?fmt(totalCarteira):"Sem valor",detail:semValorContrato?contar(semValorContrato,"obra sem valor de contrato","obras sem valor de contrato"):`Contratos de ${contar(contagensObras.todas-contagensObras.concluidas,"obra não concluída","obras não concluídas")}`},
         ]}
         actions={<>
@@ -621,13 +623,13 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
                     const count = data.employees.filter(e => e.active!==false && e.obra===o.id).length;
                     return (
                       <div key={o.id}
-                        draggable={ehAdmin}
+                        draggable={ehAdmin&&!movendo} aria-busy={movendo===o.id||undefined}
                         onDragStart={() => setArrastando(o.id)}
                         onDragEnd={() => { setArrastando(null); setSobreFase(null); }}
                         style={{
                           ...KB.card(null),
                           border:"var(--arcd-border-width) solid var(--arcd-border-default)",
-                          opacity: arrastando===o.id ? .4 : 1,
+                          opacity: arrastando===o.id||movendo===o.id ? .4 : 1,
                           position:"relative",
                         }}>
                         <div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-1)"}}>
@@ -700,13 +702,12 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
           const st = statusMap[o.status] || statusMap.active;
           const prazo = prazoObra(o);
           const risco = o._alertas.length > 0;
-          // Mesmo recorte do indicador "Vencem em até 30 dias".
+          // Mesmo limite do indicador de prazo.
           const venceLogo = o.status !== "done" && prazo && prazo.restam >= 0 && prazo.restam <= 30;
           return <article data-risk={risco} key={o.id} className="lift-card works-card" style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid ${risco?"color-mix(in srgb, var(--arcd-danger-text) 40%, transparent)":"var(--arcd-border-default)"}`,borderRadius:"var(--arcd-box-radius)",overflow:"hidden",boxShadow:"var(--arcd-shadow-lg)",display:"flex",flexDirection:"column",minWidth:0}}>
             <CapaObra reference={o.capaUrl} onOpen={()=>onAbrirObra?.(o.id)}>
               <div style={{position:"absolute",inset:0,padding:"var(--arcd-space-3)",display:"flex",flexDirection:"column",justifyContent:"space-between"}}>
-                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)"}}>
-                  <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",letterSpacing:"var(--arcd-letter-spacing-body)",color:"var(--arcd-action-primary-subtle)"}}>MARCELL</span>
+                <div style={{display:"flex",justifyContent:"flex-end"}}>
                   <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",color:st.c,background:"color-mix(in srgb, var(--arcd-text-inverse) 94%, transparent)",borderRadius:"var(--arcd-radius-pill)",padding:"var(--arcd-space-1) var(--arcd-space-2)"}}>{st.l}</span>
                 </div>
                 <div style={{position:"relative"}}>
