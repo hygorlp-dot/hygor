@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { chamarIA, consultarDreEmpresaCanonico } from "../../api";
 import { Button } from "../../components/ui/button";
 import { pedirMotivo } from "../../design-system/confirmacao.js";
@@ -103,6 +103,7 @@ function DREEmpresaMensal({ data, showToast, currentUser=null, dispatchCommand=n
   const [respostaRazao,setRespostaRazao]=useState(null);
   // Horário da última leitura válida de cada mês nesta sessão, mostrado quando a consulta seguinte falha (VG-5).
   const [ultimasLeituras,setUltimasLeituras]=useState({});
+  const leiturasValidas=useRef(new Set());
   const respostaAtual=respostaRazao?.consulta===consulta?respostaRazao:null;
   const razaoEmpresa=respostaAtual?.report||null;
   const razaoCarregando=!respostaAtual;
@@ -146,11 +147,16 @@ function DREEmpresaMensal({ data, showToast, currentUser=null, dispatchCommand=n
     setMemorialDetail(null);
     consultarDreEmpresaCanonico(consulta).then(report=>{
       if(!ativo)return;
+      const chave=`${consulta.year}-${consulta.month}`;
       const valido=report?.status===200&&["canonical_ledger","closed_snapshot"].includes(report.source)
         &&["faturamentoTotal","receitaLiquida","ebitda","lucroLiquido"].every(field=>Number.isFinite(report.current?.[field]));
-      if(valido)setUltimasLeituras(lidas=>({...lidas,[`${consulta.year}-${consulta.month}`]:new Date()}));
-      // Causa só quando se sabe: servidor com erro (status 5xx ou sem status) ≠ resposta válida sem demonstrativo.
-      const causa=Number(report?.status)>=500||!report?.status?"servidor":"sem_demonstrativo";
+      if(valido){leiturasValidas.current.add(chave);setUltimasLeituras(lidas=>({...lidas,[chave]:new Date()}));}
+      // Causa só quando se sabe. Vazio neutro apenas para 200 sem demonstrativo (current ausente) num mês
+      // que nunca teve leitura válida nesta sessão. Demonstrativo com valor não numérico, origem inesperada
+      // ou sumiço depois de uma leitura boa é erro do servidor; 4xx é recusa; sem status é servidor.
+      const status=Number(report?.status);
+      const semDemonstrativo=status===200&&report?.current==null&&!leiturasValidas.current.has(chave);
+      const causa=status>=400&&status<500?"recusado":semDemonstrativo?"sem_demonstrativo":"servidor";
       setRespostaRazao(valido?{consulta,report}:{consulta,erro:report?.error||"",causa});
     }).catch(()=>{
       if(ativo)setRespostaRazao({consulta,erro:"",causa:"rede"});
@@ -424,24 +430,24 @@ td.val{text-align:right;font-weight:700;min-width:110px}
   <div class="period">${period}</div>
 </div>
 <div class="kpis">
-  <div class="kpi gold"><p class="kpi-l">Faturamento Bruto</p><p class="kpi-v">R$ ${fmt2(d.faturamentoTotal)}</p></div>
-  <div class="kpi blue"><p class="kpi-l">Lucro Bruto</p><p class="kpi-v ${d.lucroBruto<0?'neg':'pos'}">R$ ${fmt2(d.lucroBruto)}</p></div>
+  <div class="kpi gold"><p class="kpi-l">Faturamento bruto</p><p class="kpi-v">R$ ${fmt2(d.faturamentoTotal)}</p></div>
+  <div class="kpi blue"><p class="kpi-l">Lucro bruto</p><p class="kpi-v ${d.lucroBruto<0?'neg':'pos'}">R$ ${fmt2(d.lucroBruto)}</p></div>
   <div class="kpi green"><p class="kpi-l">EBITDA</p><p class="kpi-v ${d.ebitda<0?'neg':'pos'}">R$ ${fmt2(d.ebitda)}</p></div>
-  <div class="kpi ${d.lucroLiquido>=0?'green':'red'}"><p class="kpi-l">Lucro Líquido</p><p class="kpi-v ${d.lucroLiquido<0?'neg':'pos'}">R$ ${fmt2(d.lucroLiquido)}</p></div>
+  <div class="kpi ${d.lucroLiquido>=0?'green':'red'}"><p class="kpi-l">Lucro líquido</p><p class="kpi-v ${d.lucroLiquido<0?'neg':'pos'}">R$ ${fmt2(d.lucroLiquido)}</p></div>
 </div>
 <table><tbody>
-  <tr class="sec"><td>RECEITA BRUTA DA EMPRESA</td><td class="val">R$ ${fmt2(d.faturamentoTotal)}</td></tr>
+  <tr class="sec"><td>Receita bruta da empresa</td><td class="val">R$ ${fmt2(d.faturamentoTotal)}</td></tr>
   ${row("Faturamento de obras (medições emitidas)",d.faturamentoObras,"sub")}
   ${row(d.rentalRevenueBasis?"Receitas de locação após recebimento":"Locação de equipamentos da empresa",d.receitaLocacoes,"sub")}
   ${d.receitaCorporativa>0?row("Outras receitas reconhecidas",d.receitaCorporativa,"sub"):""}
-  <tr class="sec"><td>(-) DEDUÇÕES DA RECEITA</td><td class="val neg">(R$ ${fmt2(d.totalDeducoes)})</td></tr>
+  <tr class="sec"><td>(-) Deduções da receita</td><td class="val neg">(R$ ${fmt2(d.totalDeducoes)})</td></tr>
   ${d.descontoLocacoes>0?row("(-) Descontos comerciais das locações",-d.descontoLocacoes,"sub"):""}
   ${d.deducaoISS>0?row("(-) ISS "+data.config.aliquotaISS+"%",-d.deducaoISS,"sub"):""}
   ${d.deducaoPIS>0?row("(-) PIS "+data.config.aliquotaPIS+"%",-d.deducaoPIS,"sub"):""}
   ${d.deducaoCOFINS>0?row("(-) COFINS "+data.config.aliquotaCOFINS+"%",-d.deducaoCOFINS,"sub"):""}
-  <tr class="subtot"><td>= RECEITA LÍQUIDA DE SERVIÇOS</td><td class="val ${d.receitaLiquida<0?'neg':'pos'}">R$ ${fmt2(d.receitaLiquida)}</td></tr>
+  <tr class="subtot"><td>= Receita líquida de serviços</td><td class="val ${d.receitaLiquida<0?'neg':'pos'}">R$ ${fmt2(d.receitaLiquida)}</td></tr>
 
-  <tr class="sec"><td>(-) CUSTO DOS SERVIÇOS PRESTADOS (CSP)</td><td class="val neg">(R$ ${fmt2(d.totalCSP)})</td></tr>
+  <tr class="sec"><td>(-) Custo dos serviços prestados (CSP)</td><td class="val neg">(R$ ${fmt2(d.totalCSP)})</td></tr>
   ${row("(-) Mão de obra direta (folha)",-d.laborTotal,"sub")}
   ${d.benefTotal>0?row("(-) Encargos e benefícios (VT/VR)",-d.benefTotal,"sub"):""}
   ${d.tercTotal>0?row("(-) Terceirizados",-d.tercTotal,"sub"):""}
@@ -449,24 +455,24 @@ td.val{text-align:right;font-weight:700;min-width:110px}
   ${d.outrasDiretas>0?row("(-) Outras despesas diretas de obra",-d.outrasDiretas,"sub"):""}
   ${d.repasseEquipamentosTerceiros>0?row("(-) Repasse dos equipamentos de terceiros",-d.repasseEquipamentosTerceiros,"sub"):""}
   ${d.manutencaoLocacoes>0?row("(-) Manutenção das locações paga pela empresa",-d.manutencaoLocacoes,"sub"):""}
-  <tr class="result"><td>= LUCRO BRUTO</td><td class="val ${d.lucroBruto<0?'neg':'pos'}">R$ ${fmt2(d.lucroBruto)} (${dreMargin(d.receitaLiquida,d.margemBruta)})</td></tr>
+  <tr class="result"><td>= Lucro bruto</td><td class="val ${d.lucroBruto<0?'neg':'pos'}">R$ ${fmt2(d.lucroBruto)} (${dreMargin(d.receitaLiquida,d.margemBruta)})</td></tr>
 
-  <tr class="sec"><td>(-) DESPESAS OPERACIONAIS</td><td class="val neg">(R$ ${fmt2(d.totalDespOp)})</td></tr>
+  <tr class="sec"><td>(-) Despesas operacionais</td><td class="val neg">(R$ ${fmt2(d.totalDespOp)})</td></tr>
   ${GRUPOS_DESP.filter(group=>expenseGroupTotals[group.v]>0).map(group=>`
     <tr class="sub"><td>${escapeHtml(group.l)}</td><td class="val neg">(R$ ${fmt2(expenseGroupTotals[group.v])})</td></tr>
     ${CATS_DESP.filter(category=>category.grupo===group.v&&Number(d.despPorCat?.[category.v]||0)>0)
       .map(category=>row("(-) "+category.l,-d.despPorCat[category.v],"sub")).join("")}
   `).join("")}
-  <tr class="result"><td>= EBITDA (Resultado Operacional)</td><td class="val ${d.ebitda<0?'neg':'pos'}">R$ ${fmt2(d.ebitda)} (${dreMargin(d.receitaLiquida,d.margemEbitda)})</td></tr>
+  <tr class="result"><td>= EBITDA (resultado operacional)</td><td class="val ${d.ebitda<0?'neg':'pos'}">R$ ${fmt2(d.ebitda)} (${dreMargin(d.receitaLiquida,d.margemEbitda)})</td></tr>
 
-  <tr class="sec"><td>(+/-) RESULTADO FINANCEIRO</td><td class="val">-</td></tr>
-  <tr class="subtot"><td>= LAIR (Lucro Antes do IR)</td><td class="val ${d.lair<0?'neg':'pos'}">R$ ${fmt2(d.lair)}</td></tr>
+  <tr class="sec"><td>(+/-) Resultado financeiro</td><td class="val">-</td></tr>
+  <tr class="subtot"><td>= LAIR (lucro antes do IR)</td><td class="val ${d.lair<0?'neg':'pos'}">R$ ${fmt2(d.lair)}</td></tr>
 
-  ${d.totalImpostoLucro>0?`<tr class="sec"><td>(-) PROVISÃO PARA IR + CSLL</td><td class="val neg">(R$ ${fmt2(d.totalImpostoLucro)})</td></tr>`:""}
+  ${d.totalImpostoLucro>0?`<tr class="sec"><td>(-) Provisão para IR + CSLL</td><td class="val neg">(R$ ${fmt2(d.totalImpostoLucro)})</td></tr>`:""}
   ${d.provisaoIR>0?row("(-) IR "+data.config.aliquotaIR+"%",-d.provisaoIR,"sub"):""}
   ${d.provisaoCSLL>0?row("(-) CSLL "+data.config.aliquotaCSLL+"%",-d.provisaoCSLL,"sub"):""}
 
-  <tr class="result liq"><td>= LUCRO / PREJUÍZO LÍQUIDO</td><td class="val ${d.lucroLiquido<0?'neg':'pos'}">R$ ${fmt2(d.lucroLiquido)} (${dreMargin(d.receitaLiquida,d.margemLiquida)})</td></tr>
+  <tr class="result liq"><td>= Lucro ou prejuízo líquido</td><td class="val ${d.lucroLiquido<0?'neg':'pos'}">R$ ${fmt2(d.lucroLiquido)} (${dreMargin(d.receitaLiquida,d.margemLiquida)})</td></tr>
 </tbody></table>
 <div class="footer">Gerado por MARCELL Ponto PRO · ${new Date().toLocaleString("pt-BR")} - uso gerencial, não substitui o balanço contábil oficial</div>
 </body></html>`;
@@ -536,16 +542,22 @@ td.val{text-align:right;font-weight:700;min-width:110px}
         </div>
       </div>
 
-      {razaoCarregando?<LoadingState label="o DRE mensal"/>:respostaAtual.causa==="sem_demonstrativo"&&!respostaAtual.erro?<EmptyState headingLevel={2} title={`Sem demonstrativo em ${period}`}
-        description={ym>currentMonth?"Este mês ainda não começou, por isso não tem demonstrativo.":"Ainda não há demonstrativo para este mês. Confira se o mês tem lançamentos e se a Conciliação está em dia. O DRE aparece aqui depois disso."}
-        action={<span className="dre-company-error-actions">{ym>currentMonth
-          ?<Button variant="secondary" onClick={()=>{setYear(now.getFullYear());setMonth(now.getMonth());}}>Ir para o mês atual</Button>
-          :<><Button variant="secondary" onClick={()=>setNovaConsulta(n=>n+1)}>Conferir de novo</Button><Button variant="quiet" onClick={()=>mudarMes(-1)}>Ver o mês anterior</Button></>}</span>}/>:!razaoEmpresa?<ErrorState headingLevel={2}
+      {razaoCarregando?<LoadingState label="o DRE mensal"/>:respostaAtual.causa==="sem_demonstrativo"?<EmptyState headingLevel={2}
+          title={ym>currentMonth?`Sem demonstrativo em ${period}`:`O servidor não devolveu o demonstrativo de ${period}`}
+          description={ym>currentMonth?"Este mês ainda não começou, por isso não tem demonstrativo.":<>Este demonstrativo só mostra números do servidor, que respondeu sem demonstrativo para este mês.
+            {" "}A DRE obras e o Dashboard podem mostrar valores deste mês: eles usam uma estimativa feita na tela com os lançamentos.
+            {" "}O que fazer: use Tentar novamente. Se continuar sem resultado, confira na Conciliação se os movimentos do mês têm obra e categoria.</>}
+          action={<span className="dre-company-error-actions">{ym>currentMonth
+            ?<Button variant="secondary" onClick={()=>{setYear(now.getFullYear());setMonth(now.getMonth());}}>Ir para o mês atual</Button>
+            :<><Button variant="secondary" onClick={()=>setNovaConsulta(n=>n+1)}>Tentar novamente</Button>
+              {podeAcessarAba(currentUser,"conc")&&navigate&&<Button variant="quiet" onClick={()=>navigate("conc",{year,month})}>Abrir Conciliação</Button>}
+              <Button variant="quiet" onClick={()=>mudarMes(-1)}>Ver o mês anterior</Button></>}</span>}/>
+        :!razaoEmpresa?<ErrorState headingLevel={2}
         title={`Não foi possível montar o DRE de ${period}`}
         description={<>{({
           rede:"O servidor não respondeu. Confira a internet e use Tentar novamente.",
           servidor:"O servidor respondeu com erro ao montar o demonstrativo. Use Tentar novamente em alguns minutos; se continuar, avise o administrador.",
-          sem_demonstrativo:"O servidor respondeu, mas não há demonstrativo para este mês. Confira se o mês tem lançamentos e se a Conciliação está em dia, e use Tentar novamente.",
+          recusado:"O servidor recusou a consulta deste demonstrativo. Confira o período e o seu acesso; se o motivo abaixo não ajudar, avise o administrador.",
         })[respostaAtual.causa]||"Use Tentar novamente."}
           {" "}Os números do Dashboard e dos relatórios não mudam por causa deste aviso.
           {respostaAtual.erro?<><br/>Motivo informado pelo servidor: {respostaAtual.erro}</>:null}

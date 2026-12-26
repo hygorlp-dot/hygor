@@ -54,3 +54,15 @@ it('exportar mostra andamento, ignora o segundo clique e avisa quando falha', as
   expect(showToast).toHaveBeenCalledWith('Não foi possível gerar o Excel. Tente de novo.', 'error');
   expect(botao('Exportar Excel').disabled).toBe(false);
 });
+
+it('os rótulos dizem que é mão de obra e a diferença entre os dois totais',async()=>{
+  await render(vi.fn());
+  const texto=container.textContent;
+  expect(texto).toContain('Maiores custos de mão de obra do mês, por profissional');
+  expect(texto).toContain('Nenhum custo de mão de obra lançado no período');
+  expect(texto).toContain('confira o custo completo no DRE obras');
+  expect(texto).not.toContain('Maiores custos do mês');
+  expect(texto).toContain('Mão de obra com VT/VR');
+  expect(texto).toContain('Com encargos e provisões');
+  expect(texto).not.toContain('Custo total de mão de obra');
+});

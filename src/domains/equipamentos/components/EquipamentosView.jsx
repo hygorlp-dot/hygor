@@ -1215,7 +1215,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
             {Object.entries(siglaTipo).filter(([type])=>siglasEmUso.has(type)).map(([type,sigla])=><li key={type}><span className="equipment-calendar-swatch" data-state={type} aria-hidden="true">{sigla}</span>{EQUIPMENT_UNAVAILABILITY_LABEL[type]}</li>)}
             <li><span className="equipment-calendar-swatch" aria-hidden="true">—</span>Livre</li>
             {siglasEmUso.has("conflict")&&<li><span className="equipment-calendar-swatch" data-state="conflict" aria-hidden="true">!</span>Alocado além da frota</li>}
-            {linhas.some(({eq})=>Number(eq.quantidadeTotal||1)>1)&&<li>Com várias unidades: L2 = 2 locadas; o número abaixo = unidades livres na frota</li>}
+            {linhas.some(({eq})=>Number(eq.quantidadeTotal||1)>1)&&<li data-calendar-legend="count">Número após a sigla: unidades ocupadas (ex.: L1 = 1 unidade em locação). Número em vermelho abaixo: unidades livres, só quando a frota não basta.</li>}
           </ul>}
 
           {!equipamentosAtivos.length?semFrota:linhas.length===0
@@ -1272,7 +1272,8 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                         const contents = <>
                           {open&&<span className="sr-only">Abrir registro de {eq.nome} · </span>}
                           <span className="equipment-calendar__code" aria-hidden={open?undefined:"true"}>{resumoTipos.join(" ")||"—"}</span>
-                          {varias&&<span className="equipment-calendar__free" aria-hidden={open?undefined:"true"}>{disponibilidade.livre}</span>}
+                          {/* Livres só aparecem quando há conflito: no dia normal o número repetido só confundia. */}
+                          {varias&&estourou&&<span className="equipment-calendar__free" data-tone="danger" aria-hidden={open?undefined:"true"}>{disponibilidade.livre}</span>}
                           <span className="sr-only">{open?` · ${titulo}`:titulo}</span>
                         </>;
                         return (

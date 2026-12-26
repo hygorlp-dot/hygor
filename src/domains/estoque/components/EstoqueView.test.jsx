@@ -21,6 +21,9 @@ it('a ação principal registra movimento; serviço executado e transferência f
   const servico=botoes().find(b=>b.textContent.includes('Baixar materiais de um serviço'));
   expect(servico).toBeTruthy();
   expect(servico.getAttribute('data-mrc-role')).not.toBe('primary');
+  expect(botoes().some(b=>b.textContent.includes('Executei um serviço'))).toBe(false);
+  await act(async()=>servico.click());
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Baixar materiais de um serviço executado');
   expect(botoes().some(b=>b.textContent.includes('Movimento avulso'))).toBe(false);
 });
 

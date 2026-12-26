@@ -195,11 +195,8 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         const legenda=page.getByRole("list",{name:"Legenda do mapa"});
         await expect(legenda.getByRole("listitem").filter({hasText:/^RReserva$/})).toBeVisible();
         await expect(legenda.getByRole("listitem").filter({hasText:/^LLocação$/})).toHaveCount(0); // sem locação em julho
-        // A célula do dia mostra só o número de unidades livres (sem repetir a
-        // palavra "livre" em cada uma das 24+ colunas por linha - achado de
-        // auditoria de design corrigido em 17/08/2026); o texto abaixo da grade
-        // explica o número uma única vez.
-        await expect(page.getByText(/o número abaixo, as unidades livres na frota toda/)).toBeVisible();
+        // A legenda explica o número uma única vez.
+        await expect(page.getByText(/Número após a sigla: unidades ocupadas/)).toBeVisible();
         await expect(page.getByText("R1").first()).toBeVisible();
         await page.getByRole("button",{name:/Reservar ou bloquear/}).click();
         const reservationDialog=page.getByRole("dialog",{name:"Reservar ou bloquear equipamento"});

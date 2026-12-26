@@ -46,7 +46,7 @@ it('o Modo TV mostra as mesmas obras em atenção e as mesmas pendências do Das
   await renderDashboard(data);
   const placar=Object.fromEntries([...container.querySelectorAll('.gav-placar__item')].map(b=>[b.className.match(/is-(\w+)/)[1],Number(b.querySelector('b').textContent)]));
   const linhasPendencia=container.querySelectorAll('.dashboard-pendencias__item').length;
-  const criticasDashboard=kpi('Pendências críticas').valor;
+  const criticasDashboard=kpi('Pendências críticas hoje').valor;
   expect(placar.atencao+placar.critico).toBeGreaterThan(0);
 
   await renderTV(data);
@@ -73,8 +73,30 @@ it('o Dashboard lista cada pendência uma vez e o indicador de críticas conta a
   // O alerta executivo do lead repetia a linha da fila; agora fica só a da fila.
   expect(pagina).not.toMatch(/lead\(s\)|sem proxima atividade/);
   const criticasNaLista=container.querySelectorAll('.dashboard-pendencias__item[data-critical="true"]').length;
-  const {valor,detalhe}=kpi('Pendências críticas');
+  const {valor,detalhe}=kpi('Pendências críticas hoje');
   expect(valor).toBe(criticasNaLista);
   expect(detalhe).toContain(`de ${titulos.length} pendências`);
+  // Crítica de 25/12/2026: dentro da faixa do mês, o indicador diz que é de hoje.
+  expect(detalhe).toContain('Não muda com o mês');
   expect(texto(container.querySelector('[data-testid="pendencias-resumo"]'))).toBe(`${titulos.length} pendências no seu acesso hoje · ${criticasNaLista===1?'1 crítica':`${criticasNaLista} críticas`}`);
+});
+
+// Crítica de 25/12/2026: uma entrada só para buscar obra no Placar; a pendência de hoje diz que é de hoje.
+it('o Dashboard tem um campo só para buscar obra e o indicador de pendências diz que é de hoje',async()=>{
+  await renderDashboard(dados());
+  expect([...container.querySelectorAll('button')].some(b=>b.textContent.includes('Buscar obra no placar'))).toBe(false);
+  const campos=[...container.querySelectorAll('input[type="search"]')].filter(i=>i.id==='buscar-obra-no-placar');
+  expect(campos).toHaveLength(1);
+  expect(container.querySelector('.dashboard-kpi__label')&&[...container.querySelectorAll('.dashboard-kpi__label')].map(el=>el.textContent)).toContain('Pendências críticas hoje');
+});
+
+it('o Modo TV diz se a rotação está pausada ou ligada',async()=>{
+  await renderTV(dados());
+  const estado=()=>container.querySelector('.arcd-tv-rotation-state');
+  const inicial=estado().textContent;
+  const botao=[...container.querySelectorAll('button')].find(b=>/rotação/.test(b.textContent));
+  await act(async()=>botao.click());
+  expect(estado().textContent).not.toBe(inicial);
+  expect([inicial,estado().textContent].sort()).toEqual(['Rotação ligada','Rotação pausada']);
+  expect(botao.textContent).toBe(estado().textContent==='Rotação pausada'?'Retomar rotação':'Pausar rotação');
 });

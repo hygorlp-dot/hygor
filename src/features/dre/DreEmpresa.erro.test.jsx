@@ -57,7 +57,7 @@ it('mês sem demonstrativo é um vazio, não um erro, e aponta o que conferir',a
   expect(container.querySelector('[data-state="error"]')).toBeNull();
   expect(container.textContent).toMatch(/Sem demonstrativo em \S+ \d{4}/);
   expect(container.textContent).toContain('Conciliação está em dia');
-  expect(botao('Conferir de novo')).toBeTruthy();
+  expect(botao('Tentar novamente')).toBeTruthy();
 });
 
 it('mês que ainda não começou diz isso e leva ao mês atual; o título vem antes da escolha da visão',async()=>{
@@ -69,5 +69,58 @@ it('mês que ainda não começou diz isso e leva ao mês atual; o título vem an
   await act(async()=>botao('Próximo mês').click());
   expect(container.textContent).toContain('Este mês ainda não começou');
   await act(async()=>botao('Ir para o mês atual').click());
-  expect(botao('Conferir de novo')).toBeTruthy();
+  expect(botao('Tentar novamente')).toBeTruthy();
+});
+
+// Crítica de 25/12/2026 (P1 números): mês sem demonstrativo calculado não é erro vermelho.
+it('resposta válida sem demonstrativo vira estado vazio neutro que explica a diferença para a DRE obras',async()=>{
+  const navigate=vi.fn();
+  api.consultarDreEmpresaCanonico.mockResolvedValueOnce({status:200,source:'canonical_ledger'});
+  await render(navigate);
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  const vazio=container.querySelector('[data-state="empty"]');
+  expect(vazio).not.toBeNull();
+  expect(vazio.textContent).toMatch(/O servidor não devolveu o demonstrativo de .+/);
+  expect(vazio.textContent).not.toContain('ainda não foi calculado');
+  expect(vazio.textContent).toContain('DRE obras e o Dashboard podem mostrar valores');
+  expect(vazio.textContent).not.toContain('O servidor respondeu, mas');
+  expect(vazio.textContent).not.toContain('Nenhuma leitura deste mês');
+  const acao=t=>[...vazio.querySelectorAll('button')].find(b=>b.textContent.trim()===t);
+  expect(acao('Tentar novamente')).toBeTruthy();
+  await act(async()=>acao('Abrir Conciliação').click());
+  expect(navigate).toHaveBeenCalledWith('conc',expect.any(Object));
+});
+
+it('recusa do servidor (4xx) continua erro e não é tratada como mês sem demonstrativo',async()=>{
+  api.consultarDreEmpresaCanonico.mockResolvedValueOnce({status:403,error:'Este perfil não tem acesso à DRE.'});
+  await render(vi.fn());
+  const erro=container.querySelector('[role="alert"][data-state="error"]');
+  expect(erro).not.toBeNull();
+  expect(erro.textContent).toContain('recusou a consulta');
+  expect(erro.textContent).toContain('Este perfil não tem acesso à DRE.');
+  expect(container.querySelector('[data-state="empty"]')).toBeNull();
+});
+
+// Revisão de 25/12/2026: só é vazio quando o demonstrativo não veio; demonstrativo quebrado é erro.
+for(const [caso,resposta] of [
+  ['current vazio',{status:200,source:'canonical_ledger',current:{}}],
+  ['ebitda nulo',{status:200,source:'canonical_ledger',current:{faturamentoTotal:1,receitaLiquida:1,ebitda:null,lucroLiquido:1}}],
+  ['origem inesperada',{status:200,source:'outra',current:{faturamentoTotal:1,receitaLiquida:1,ebitda:1,lucroLiquido:1},error:'Origem desconhecida'}],
+])it(`200 com ${caso} é erro do servidor, não vazio`,async()=>{
+  api.consultarDreEmpresaCanonico.mockResolvedValueOnce(resposta);
+  await render(vi.fn());
+  const erro=container.querySelector('[role="alert"][data-state="error"]');
+  expect(erro).not.toBeNull();
+  expect(erro.textContent).toContain('O servidor respondeu com erro');
+  if(resposta.error)expect(erro.textContent).toContain(resposta.error);
+  expect(container.querySelector('[data-state="empty"]')).toBeNull();
+});
+
+it('mês que já teve leitura válida e volta sem demonstrativo é erro, não vazio',async()=>{
+  api.consultarDreEmpresaCanonico.mockResolvedValueOnce({status:200,source:'canonical_ledger',current:{faturamentoTotal:1000,receitaLiquida:900,ebitda:100,lucroLiquido:50}});
+  await render(vi.fn());
+  api.consultarDreEmpresaCanonico.mockResolvedValueOnce({status:200,source:'canonical_ledger'});
+  await render(vi.fn(),{...data});
+  expect(container.querySelector('[role="alert"][data-state="error"]')).not.toBeNull();
+  expect(container.querySelector('[data-state="empty"]')).toBeNull();
 });

@@ -9,6 +9,7 @@ import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
 import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
 import { useBreakpoint } from "../../hooks/useBreakpoint";
 import { useWorkspaceState } from "../../navigation/workspace-session.jsx";
+import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
 import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
 import { calcObraLaborCost } from "../../domains/financeiro/legacy-calculations.js";
 import { contar } from "../../design-system/copy.js";
@@ -492,8 +493,11 @@ export function IntegracaoGemini({ showToast, standalone=false }) {
       <li>Crie uma chave de acesso e copie.</li>
       <li>Cole a chave abaixo e valide.</li>
     </ol>
-    <p className="arcd-body-muted" style={{maxWidth:"72ch"}}>No nível gratuito, o Google informa que pode usar entradas e respostas para melhorar seus produtos. Avalie antes de enviar dados pessoais ou sigilosos.</p>
-    <TaskDisclosure summary="Saiba mais"><p className="arcd-body-muted" style={{maxWidth:"72ch"}}>A chave atende Compras, Financeiro, Diário de obra, Orçamento, Planejamento, auditoria e o agente. Ela fica guardada no servidor e não aparece de novo. O nível gratuito tem limites de uso.</p></TaskDisclosure>
+    <Alert variant="warning" role="note" data-ia-privacy-notice>
+      <AlertTitle>Antes de conectar: privacidade no nível gratuito</AlertTitle>
+      <AlertDescription>No nível gratuito do Gemini, o Google informa que entradas e respostas podem ser usadas para melhorar os produtos dele, e há limites de uso. Avalie isso antes de enviar documentos sigilosos ou dados pessoais pelas funções de IA.</AlertDescription>
+    </Alert>
+      <TaskDisclosure summary="Saiba mais"><p className="arcd-body-muted" style={{maxWidth:"72ch"}}>A chave atende Compras, Financeiro, Diário de obra, Orçamento, Planejamento, auditoria e o agente. Ela fica guardada no servidor e não aparece de novo. O nível gratuito tem limites de uso.</p></TaskDisclosure>
     <div style={{maxWidth:"72ch"}}><Inp label={aiStatus.configured?"Substituir chave de acesso":"Chave de acesso do Gemini"} type="password" autoComplete="off" value={geminiKey} onChange={setGeminiKey} error={erroChave} description="Cole a chave criada no Google AI Studio. Não envie a chave por mensagem ou e-mail."/></div>
     <div className="flex flex-wrap gap-2"><Btn v="primary" onClick={salvarIntegracaoIA} loading={salvandoIA&&"Validando…"} disabled={!geminiKey.trim()||Boolean(erroChave)} disabledReason={erroChave||"Cole a chave para validar."}><Ic n="check"/> {aiStatus.configured?"Validar e substituir":"Validar e conectar"}</Btn>{aiStatus.source==="admin"&&<Btn v="destructive" onClick={desconectarIntegracaoIA} disabled={salvandoIA}>Desconectar</Btn>}</div>
   </div>;

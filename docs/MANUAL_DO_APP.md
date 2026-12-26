@@ -535,11 +535,11 @@ O painel mostra as informações liberadas para o seu perfil. Obra em foco não 
 
 1. Comece por Pendências de hoje. A linha de resumo diz quantas pendências existem no seu acesso hoje e quantas são críticas. A lista mostra as cinco mais graves, com a obra ou área, o motivo e a data; use Ver todas para abrir o resto. Quando houver Ver registros, abra para ir direto a cada registro da pendência. Use Todas, RH, Engenharia e as outras áreas para filtrar a lista.
 2. Em Operação em campo, compare presenças, faltas e diários de Hoje e Ontem.
-3. Use Buscar obra no placar no cabeçalho para ir direto ao campo Buscar obra. Digite parte do nome para localizar a obra. A busca funciona junto com o filtro de situação. Selecione Hoje ou Ontem para mudar o dia do ponto e do diário. Leia o motivo em Situação da obra e confira presenças e faltas na coluna do Ponto.
+3. No Placar das obras, use Buscar obra e digite parte do nome. A busca funciona junto com o filtro de situação. Selecione Hoje ou Ontem para mudar o dia do ponto e do diário. Leia o motivo em Situação da obra e confira presenças e faltas na coluna do Ponto.
 4. No celular, use Ver indicadores na obra para consultar etapa, avanço, custo e prazo. Use Ocultar indicadores para recolher. Em qualquer tela, selecione o nome da obra para abri-la, se o seu perfil puder.
 5. No Desafio dos diários, veja quantos dias faltam para o próximo marco de 1, 3 ou 5. O placar conta um dia por data com diário concluído, nos últimos sete dias.
 6. Na linha da obra, use Abrir rascunho ou Preparar diário para abrir o Diário de obra na data selecionada. Consultar cancelamento abre o diário cancelado somente para leitura. Use Voltar a Dashboard para retomar a data, a busca e o filtro do placar.
-7. Em Mês dos indicadores, use as setas para escolher o mês. Ele muda só os indicadores e a leitura financeira abaixo dele; as pendências e o Placar das obras são sempre os de hoje. Obras ativas não conta as obras pausadas, que continuam no Placar. Abra Como ler os indicadores para entender cada número. O indicador Pendências críticas conta as pendências marcadas como Crítica na lista.
+7. Em Mês dos indicadores, use as setas para escolher o mês. Ele muda só os indicadores e a leitura financeira abaixo dele; as pendências e o Placar das obras são sempre os de hoje. Obras ativas não conta as obras pausadas, que continuam no Placar. Abra Como ler os indicadores para entender cada número. O indicador Pendências críticas hoje conta as pendências marcadas como Crítica na lista.
 8. O Calendário da empresa fica recolhido quando não há evento futuro e abre sozinho quando um evento futuro é cadastrado. Use Ver o mês para abrir a grade, Recolher o mês para fechar e Novo evento para cadastrar.
 9. Se Atualizar falhar, a tela mantém os dados exibidos. Sem conexão, reconecte-se antes de tentar novamente.
 
@@ -568,7 +568,7 @@ Confirme a hora de Última sincronização, no rodapé. O painel se atualiza soz
 3. Leia o resumo: Obras em operação, Planejado × executado, Pendências de hoje e Obras em atenção. Pendências de hoje e Obras em atenção são os mesmos números do Dashboard e do Placar das obras. Obras em operação não conta as obras pausadas.
 4. Em cada obra, a primeira linha diz a situação do Placar (Em dia, Atenção ou Crítico) e o motivo.
 5. Com várias obras, as páginas passam sozinhas. Use Pausar rotação para parar numa página e Retomar rotação para voltar a girar; as setas trocam de página, também no teclado, e a tecla espaço pausa. Se aparecer Sem atualizar há alguns minutos, confira a internet da tela.
-6. No Panorama executivo, use Pausar rotação para manter a página e as fotos atuais. Use Página anterior e Próxima página para navegar. Retomar rotação volta a alternar as obras e as fotos. As atualizações de dados continuam durante a pausa.
+6. No Panorama executivo, use Pausar rotação para manter a página e as fotos atuais. Use Página anterior e Próxima página para navegar. Retomar rotação volta a alternar as obras e as fotos. O estado, ligada ou pausada, aparece ao lado. As atualizações de dados continuam durante a pausa.
 7. No computador, leia os totais na faixa superior. Em cada obra, compare o avanço executado com o planejado e confira o diário, os atrasos, a qualidade e as compras. As primeiras pendências e o prazo aparecem no rodapé do quadro da obra.
 
 ### Como conferir se deu certo
@@ -1620,7 +1620,7 @@ Escolha Pessoal de obra, Administrativo ou Todos e selecione a competência, ist
 2. Em Projeção da quinzena, confira as diárias em Memória de cálculo. Sem equipe no corte, dias em branco ficam pendentes com reserva zero. Para datas futuras, vale a equipe do dia. Pontos confirmados e salários fixos mantêm seu valor.
 3. Abra o cartão do funcionário. Em Composição do valor bruto, confira dias e valores de trabalho, atestados e feriados pagos. A data abaixo de Atestados é a do dia lançado no ponto.
 4. No celular, abra Competência e escopo para trocar o período ou a obra. Buscar funcionário na folha consulta todo o recorte sem alterar os totais. Indicadores da área mostra os totais e N pessoas a conferir, os alertas da quinzena.
-5. Com bloqueio no fechamento, Revisar ponto é a ação principal. Revisar ponto abre Gestão do ponto com a mesma obra, mês, ciclo e grupo. Use Voltar a Folha para retomar a consulta. Os dias sem registro contam só até hoje, no selo da linha e na conferência. Cada motivo que impede fechar traz ao lado a ação que o resolve.
+5. Com bloqueio no fechamento, Revisar ponto é a ação principal. Revisar ponto abre Gestão do ponto com a mesma obra, mês, ciclo e grupo. Use Voltar a Folha para retomar a consulta. Os dias sem registro contam só até hoje e não somam valor: lance o ponto para que o dia seja pago. Cada motivo que impede fechar traz ao lado a ação que o resolve.
 6. Em Fechamento da quinzena, Desconto por atraso: se o RH decidir dispensar os descontos de entrada, marque Não descontar atrasos nesta quinzena. A prévia recalcula a folha dos diaristas de todas as obras, mesmo se houver filtro. A opção já vem desmarcada.
 7. Quando um funcionário fica sem obra em Equipes, os dias sem ponto aparecem em Todas as obras. Confira esse recorte antes do fechamento.
 8. Em Fechamento da quinzena, abra Ver atestados pendentes, anexe as imagens no ponto e use Conferir anexos novamente. O fechamento só é liberado com todos os atestados anexados e as demais pendências resolvidas.
@@ -1678,7 +1678,7 @@ Escolha a obra ou Todas as obras. Os números são de hoje; o mês escolhido val
 ### Como fazer
 
 1. A faixa mostra ativos, saídas agendadas, adiantamentos em aberto e documentação vencida; admissões e desligamentos do mês ficam logo abaixo.
-2. Documentação vencida 0 com ativos sem validade informada não significa documentação em dia: cadastre as validades em Equipes.
+2. Sem nenhum vencido, mas com ativos sem validade cadastrada, o indicador mostra quantos estão sem validade. Selecione-o para abrir a lista em Equipes.
 3. Confira os totais e a lista que explica o resultado, quando disponível.
 4. Abra o cadastro ou registro de origem para esclarecer divergências.
 5. Este painel mostra quadro, movimentação, adiantamentos e documentação. Para valores de folha, use Consultar Folha quando disponível e escolha obra e período. Custos reconhecidos por competência são consultados no DRE conforme seu perfil; pagamento não deve duplicar custo.
@@ -1699,7 +1699,7 @@ Entender o resultado da empresa por mês de referência. Se a receita líquida n
 
 ### Antes de começar
 
-Escolha o período e confira a abrangência. Se aparecer Não foi possível montar o DRE, leia o motivo, confira na Conciliação os movimentos sem obra ou categoria e use Tentar novamente. Mês sem demonstrativo não é erro: confira os lançamentos e a Conciliação e use Conferir de novo.
+Escolha o período e confira a abrangência. Se aparecer Não foi possível montar o DRE, leia o motivo, confira na Conciliação os movimentos sem obra ou categoria e use Tentar novamente. O servidor não devolveu o demonstrativo não é erro: use Tentar novamente ou Abrir Conciliação. A DRE obras e o Dashboard podem já mostrar uma estimativa desse mês.
 
 ### Como fazer
 
@@ -1744,6 +1744,7 @@ Selecione a obra e a competência desejada.
 9. Locação de equipamentos: o custo entra na obra que usou o equipamento, pelos dias de uso, na linha (-) Locação de equipamentos, mesmo quando o equipamento é da própria empresa. A receita só entra quando é recebida: fatura com baixa confirmada no extrato ou crédito classificado como receita de locação. No consolidado, ela aparece em Locação de equipamentos recebida. Por isso, uma locação para obra própria ainda não recebida deixa o consolidado negativo nesse valor.
 10. Na DRE de locações da MRC (consolidado e empresa), receita e repasse recebidos de faturas anteriores a novembro de 2026 ficam fora; manutenção, lançamentos e recebimentos registrados permanecem. Antes de 11/2026, o custo segue na obra da ARCD.
 11. Despesa paga pelo caixa da obra sem nota, pedido ou medição aparece em (-) Despesas do caixa da obra sem nota. Se aparecer (-) Outros custos sem linha própria (confira as origens), abra o indicador Total de custos para ver os movimentos.
+12. No cartão da obra, Contrato é a modalidade do contrato, não o custo; Custo do período mostra os grupos do custo. Saldo do contrato a faturar é o que falta faturar.
 
 ### Como conferir se deu certo
 
@@ -2283,7 +2284,7 @@ Defina a pergunta e escolha qual relatório responde a ela.
 4. Em Caixa de obra, confira o saldo acumulado das obras com caixa ativo.
 5. Em Relatório de compras, use De e Até para filtrar pela data do pedido. Use Obra e Quem pagou para refinar a consulta.
 6. Quando houver impressão ou exportação, confira a prévia antes de compartilhar.
-7. Em Painel analítico, Custo total de mão de obra soma a mão de obra própria e os benefícios VT/VR (vale-transporte e vale-refeição) do período. Não inclui materiais, terceirizados nem equipamentos: para o custo completo da obra, use o DRE obras.
+7. Em Painel analítico, Mão de obra com VT/VR soma a mão de obra própria, com encargos e provisões, e os benefícios VT/VR (vale-transporte e vale-refeição) do período. Não inclui materiais, terceirizados nem equipamentos: para o custo completo da obra, use o DRE obras.
 
 ### Como conferir se deu certo
 
@@ -2336,7 +2337,7 @@ Tenha o equipamento, fornecedor, obra e período da locação.
 4. Em Locações, use Mais filtros, Desconto do contrato e Com desconto. Confira o valor na lista. Para retirar, zere o desconto percentual e o fixo nas condições comerciais. Em contrato já salvo, a edição exige administrador. Se já houver fatura, use Mais ações da locação e escolha Revisar desconto da fatura pelo número. Financeiro ou administrador informa o novo desconto total em reais, digita o motivo e confirma em Registrar revisão. Use zero para retirar.
 5. Em Detalhes da locação, consulte Faturas para ver valor original, saldo revisado, autor, data e motivo. A revisão atualiza o saldo a receber na Conciliação; a fatura emitida, o que já foi recebido e o cálculo do DRE são preservados.
 6. Para a conferência em campo, escolha o Período em Locações e clique em Imprimir checklist de equipamentos. Marque as obras, escolha Preparar checklist e depois Gerar relatório. Cada coluna é uma obra e cada linha é um tipo de equipamento. Preencha à mão os dias trabalhados, a quantidade de andaimes ou os furos. Use Outra obra para acrescentar uma obra e Manutenção para anotar o serviço necessário. A impressão não grava medições.
-7. Em Mapa de ocupação, escolha Mês, Obra e, se quiser, Pesquisar equipamento. Os indicadores mostram Ocupação no mês, por unidade (uma de duas unidades locadas o mês todo dá 50%); Em uso no pico; Receita de locação (pelo uso); e Repasse a proprietários. A legenda mostra só as siglas em uso no mês: L Locação, R Reserva, M Manutenção, I Inspeção, T Transporte, A Avaria, B Bloqueio administrativo, Q Quarentena e — Livre. Com mais de uma unidade, o número junto da sigla é a quantidade ocupada e o de baixo, a livre na frota toda. Role a grade para ver o mês inteiro; use as setas para andar e Enter para abrir o registro.
+7. Em Mapa de ocupação, escolha Mês, Obra e, se quiser, Pesquisar equipamento. Os indicadores mostram Ocupação no mês, por unidade (uma de duas unidades locadas o mês todo dá 50%); Em uso no pico; Receita de locação (pelo uso); e Repasse a proprietários. A legenda mostra só as siglas em uso no mês: L Locação, R Reserva, M Manutenção, I Inspeção, T Transporte, A Avaria, B Bloqueio administrativo, Q Quarentena e — Livre. Com mais de uma unidade, o número junto da sigla é a quantidade ocupada; as unidades livres só aparecem abaixo, em vermelho, no dia em que a frota não basta. Role a grade para ver o mês inteiro; use as setas para andar e Enter para abrir o registro.
 8. Na ARCD, em Locação de equipamentos, abra Histórico de locações até outubro para consultar contratos arquivados por obra ou cliente, equipamento ou código usando Buscar no histórico.
 
 ### Como conferir se deu certo
@@ -3764,7 +3765,7 @@ A confirmação atualiza o registro; abrir o rascunho não grava.
 
 ### O que merece atenção
 
-A recarga não envia automaticamente. Não é backup: depende dos dados deste navegador; sem armazenamento, o envio é bloqueado. Abas compartilham o rascunho. Registro indisponível mantém o trabalho salvo; confira a origem e as permissões. Se o armazenamento falhar na retomada, mantenha a ficha aberta e confira o histórico antes de outra operação.
+A recarga não envia automaticamente. Não é backup: depende dos dados deste navegador; sem armazenamento, o envio é bloqueado. Abas compartilham o rascunho. Registro indisponível mantém o trabalho salvo; confira a origem e as permissões. Se o armazenamento falhar na retomada, mantenha a ficha aberta e confira o histórico antes de outra operação. Em abas antigas, copie as edições não salvas antes de recarregar após uma atualização do ERP.
 
 <a id="guia-cmp_recuperacao"></a>
 
@@ -3788,7 +3789,7 @@ A confirmação atualiza o registro; abrir o rascunho não grava.
 
 ### O que merece atenção
 
-A recarga não envia automaticamente. Não é backup: depende dos dados deste navegador; sem armazenamento, o envio é bloqueado. Abas compartilham o rascunho. Registro indisponível mantém o trabalho salvo; confira a origem e as permissões. Se o armazenamento falhar na retomada, mantenha a ficha aberta e confira o histórico antes de outra operação.
+A recarga não envia automaticamente. Não é backup: depende dos dados deste navegador; sem armazenamento, o envio é bloqueado. Abas compartilham o rascunho. Registro indisponível mantém o trabalho salvo; confira a origem e as permissões. Se o armazenamento falhar na retomada, mantenha a ficha aberta e confira o histórico antes de outra operação. Em abas antigas, copie as edições não salvas antes de recarregar após uma atualização do ERP.
 
 <a id="guia-home_recuperacao"></a>
 

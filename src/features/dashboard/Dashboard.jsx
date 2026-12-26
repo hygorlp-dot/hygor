@@ -14,7 +14,6 @@ import { DashboardDailyOperation } from "../../domains/dashboard/components/Dash
 import { DashboardFinancialReading } from "../../domains/dashboard/components/DashboardFinancialReading.jsx";
 import { DashboardPendencias } from "../../domains/dashboard/components/DashboardPendencias.jsx";
 import GestaoAVistaObras from "../../domains/dashboard/components/GestaoAVistaObras.jsx";
-import { WORK_SCORE_SEARCH_ID } from "../../domains/dashboard/components/GestaoAVistaObras.jsx";
 import { dashboardActiveWorks, linhasEmOperacao } from "../../domains/dashboard/gestao-a-vista.js";
 import { obrasDoDiarioNoDashboard } from "../../domains/dashboard/operator-priorities.js";
 import { OPEN_FIELD_REPORT_DAY } from "../../domains/obras/field-report-workflow.js";
@@ -65,7 +64,7 @@ function KpiCard({label,value,detail,icon,color=C.blue,onClick,animate=true}){
 }
 
 
-function DashboardTechHero({currentUser,ultimaSync,onBuscar,onAtualizar,buscaObras,clima,saveState=SAVE_QUEUE_STATE.IDLE}){
+function DashboardTechHero({currentUser,ultimaSync,onBuscar,onAtualizar,clima,saveState=SAVE_QUEUE_STATE.IDLE}){
   const agora=new Date(),nome=(currentUser?.nome||"operador").trim().split(/\s+/)[0];
   const saudacao=agora.getHours()<12?"Bom dia":agora.getHours()<18?"Boa tarde":"Boa noite";
   const syncLabel={
@@ -78,8 +77,8 @@ function DashboardTechHero({currentUser,ultimaSync,onBuscar,onAtualizar,buscaObr
   }[saveState];
   return <PageHeader className="workspace-header dashboard-tech-hero" title="Dashboard"
     description={<>{saudacao}, {nome}. <time dateTime={today()}>{agora.toLocaleDateString("pt-BR",{weekday:"long",day:"2-digit",month:"long"})}</time></>}
-    secondaryActions={<>{buscaObras&&<Button type="button" variant="secondary" onClick={()=>document.getElementById(WORK_SCORE_SEARCH_ID)?.focus()}>Buscar obra no placar</Button>}
-    {onBuscar&&<Button variant="outline" size="icon" aria-label="Buscar no sistema" onClick={onBuscar}><Search/></Button>}
+    // A busca de obra fica só no campo Buscar obra do Placar.
+    secondaryActions={<>{onBuscar&&<Button variant="outline" size="icon" aria-label="Buscar no sistema" onClick={onBuscar}><Search/></Button>}
     {onAtualizar&&<Button variant="outline" onClick={onAtualizar}><RefreshCw/> Atualizar</Button>}</>}>
     <div className="dashboard-context"><span role="status">{syncLabel}</span>
       {clima&&<span>Caruaru: {clima.temperatura} °C · vento {clima.vento} km/h</span>}
@@ -87,9 +86,6 @@ function DashboardTechHero({currentUser,ultimaSync,onBuscar,onAtualizar,buscaObr
   </PageHeader>;
 }
 
-function dashboardHasWorkSearch(data,currentUser,tabs){
-  return tabs.some(tab=>["obras","ponto","ponto_geral","rdo"].includes(tab))&&dashboardActiveWorks(data,currentUser?.obraId).length>0;
-}
 
 // `registro` (opcional) é uma linha de "Minhas tarefas": usa a obra dele e, quando a tela
 // sabe abrir o registro, leva a ação junto.
@@ -166,7 +162,7 @@ export function DashboardEngenheiro({data,update,showToast,onTab,currentUser,ult
   // Impacto "alto" usa a cor de erro do tema (decisão do responsável em 23/12/2026, F19).
   const impacto={baixo:{color:C.green},medio:{color:C.orange},alto:{tone:"danger"},critico:{color:C.red}};
   return <div className="anim dashboard-tech-motion" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-4)"}}>
-    <DashboardTechHero currentUser={currentUser} ultimaSync={ultimaSync} buscaObras={dashboardHasWorkSearch(data,currentUser,tabs)} saveState={saveState}/>
+    <DashboardTechHero currentUser={currentUser} ultimaSync={ultimaSync} saveState={saveState}/>
     <DashboardPendencias pendencias={pendencias} onOpen={item=>abrirPendenciaDashboard(onTab,item)} onOpenRecord={(item,registro)=>abrirPendenciaDashboard(onTab,item,registro)}/>
     <DashboardDailyOperation data={data} workId={currentUser?.obraId} diaryWorks={obrasDoDiarioNoDashboard(data,currentUser)} tabs={tabs} onTab={onTab}/>
     <DashboardWorkOverview data={data} currentUser={currentUser} hoje={today()} onAbrirObra={obraId=>onTab("obras",obraId)} tabs={tabs} placar={placar}/>
@@ -220,7 +216,7 @@ export function Dashboard({ data, update, showToast, onTab, onAbrirObra, ultimaS
   const superficie={background:C.card,border:`1px solid ${C.border}`,borderRadius:"var(--arcd-box-radius)",boxShadow:"none"};
 
   return <div className="anim dashboard-tech-motion dashboard-command-center" style={{position:"relative",display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)",paddingBottom:"var(--arcd-space-4)"}}>
-    <DashboardTechHero currentUser={currentUser} ultimaSync={ultimaSync} onBuscar={isDesktop?undefined:onBuscar /* no computador a busca já está no menu lateral */} onAtualizar={onAtualizar} buscaObras={dashboardHasWorkSearch(data,currentUser,abasPermitidas)} clima={resumoDiario.clima} saveState={saveState}/>
+    <DashboardTechHero currentUser={currentUser} ultimaSync={ultimaSync} onBuscar={isDesktop?undefined:onBuscar /* no computador a busca já está no menu lateral */} onAtualizar={onAtualizar} clima={resumoDiario.clima} saveState={saveState}/>
     <DashboardPendencias pendencias={pendencias} onOpen={item=>abrirPendenciaDashboard(onTab,item)} onOpenRecord={(item,registro)=>abrirPendenciaDashboard(onTab,item,registro)}/>
     <DashboardDailyOperation data={data} workId={currentUser?.obraId} diaryWorks={obrasDoDiarioNoDashboard(data,currentUser)} tabs={abasPermitidas} onTab={onTab}/>
     <DashboardWorkOverview data={data} currentUser={currentUser} hoje={hoje} onAbrirObra={onAbrirObra} tabs={abasPermitidas} placar={placar}/>
@@ -240,7 +236,8 @@ export function Dashboard({ data, update, showToast, onTab, onAbrirObra, ultimaS
         {label:"Movimento líquido de caixa",value:fmt(exec.dre.saldoCaixa),detail:"Entradas menos saídas no mês",icon:"wallet",color:exec.dre.saldoCaixa<0?C.red:C.muted,tab:"dre"},
         // Uma contagem só para "crítico": alertas graves + ações urgentes da Central (a mesma que aparece em vermelho lá).
         // Mesma lista da caixa "Pendências de hoje" e do Modo TV (painel-pendencias.js).
-        {label:"Pendências críticas",value:pendencias.criticas,detail:`de ${contar(pendencias.total,"pendência","pendências")} de hoje no seu acesso`,icon:"alert",color:pendencias.criticas?C.red:C.muted},
+        // Pendência é sempre de hoje: o rótulo diz isso, para não parecer número do mês escolhido acima.
+        {label:"Pendências críticas hoje",value:pendencias.criticas,detail:`Não muda com o mês · de ${contar(pendencias.total,"pendência","pendências")} no seu acesso`,icon:"alert",color:pendencias.criticas?C.red:C.muted},
         {label:"Compras pendentes",value:exec.comprasPendentes+exec.solicitacoesAbertas,detail:`${exec.solicitacoesAbertas} aguardando análise`,icon:"cart",color:exec.comprasPendentes+exec.solicitacoesAbertas?C.orange:C.muted,tab:"cmp"},
         // Sem as pausadas, como antes e como "Obras em operação" no Modo TV.
         {label:"Obras ativas",value:placar.resumo?operando.length:exec.obrasAtivas,detail:placar.resumo?`${contar(operando.filter(l=>l.situacao!=="ok").length,"em atenção ou crítica","em atenção ou críticas")} no Placar das obras`:"Placar das obras fora do seu acesso",icon:"building",color:C.muted,tab:"obras"},

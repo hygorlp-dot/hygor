@@ -22,7 +22,6 @@ import { active as activeFinancialRecord } from "../../domains/financeiro/facts.
 import { selectFinancialMovements } from "../../domains/financeiro/ledger";
 import { calcDREConsolidado, calcDREHistorico, calcDREObra } from "../../domains/financeiro/legacy-calculations.js";
 import { dreCostGroups, dreCostLines, dreReferenceLines, dreRevenueLines } from "../../domains/dre/statement-lines.js";
-import { CONTRACT_LABELS } from "../../domains/licenciamento/legacy-checklists.js";
 import { orcamentoDaObra } from "../../domains/planejamento/legacy-engine.js";
 import { attStatus } from "../../domains/ponto/attendance-engine";
 import { resolveEmployeeAttendanceObraId } from "../../domains/ponto/permissions";
@@ -42,6 +41,7 @@ import { Btn, Ic, Inp, LoadingState, Modal, PageHero, Sel, TabRow } from "../../
 import { openReportPreview } from "../../reports/report-preview.js";
 import { printPaletteCss } from "../../design-system/themes/print-palette.js";
 import { lazyWithCssRetry as lazy } from "../../lib/lazy-with-css-retry.js";
+import { composicaoCustos, rotuloContrato } from "./dre-labels.js";
 import { dreMargin } from "./dre-margin.js";
 
 const LazyDreFaturamentoResultadoChart = lazy(() => import("../../components/charts/DreFaturamentoResultadoChart.jsx"));
@@ -91,8 +91,10 @@ function FinanceiroObraPainel({data,showToast,currentUser=null,obraId,dispatchCo
   const [busca,setBusca]=useState("");
   const [despModal,setDespModal]=useState(false);
   const [expenseCommandPending,setExpenseCommandPending]=useState(false);
-  const [erros,setErros]=useState({});
+  const [tentados,setErros]=useState({});
   const [despForm,setDespForm]=useState({obraId,competencia:periodo,categoria:"material",descricao:"",valor:""});
+  // O aviso some assim que o campo fica certo, sem esperar outra tentativa de salvar.
+  const erros=Object.fromEntries(Object.entries(tentados).filter(([campo])=>errosDaDespesa({...despForm,obraId,competencia:despForm.competencia||periodo})[campo]));
   const obra=(data.obras||[]).find(o=>o.id===obraId);
   const [ano,mes]=periodo.split("-").map(Number);
   const dre=useMemo(()=>calcDREObra(data,obraId,ano,mes-1),[data,obraId,ano,mes]);
@@ -207,8 +209,10 @@ function DRELegado({ data, showToast, currentUser=null, dispatchCommand=null, up
   useRememberWorkflowScope("dre",{obraId:view==="obra"?selObra:"",year,month,period:periodoDRE});
   const [despModal, setDespModal] = useState(false);
   const [expenseCommandPending,setExpenseCommandPending]=useState(false);
-  const [erros,setErros]=useState({});
+  const [tentados,setErros]=useState({});
   const [despForm,  setDespForm]  = useState({ obraId:"", competencia:"", categoria:"material", descricao:"", valor:"" });
+  // O aviso some assim que o campo fica certo, sem esperar outra tentativa de salvar.
+  const erros=Object.fromEntries(Object.entries(tentados).filter(([campo])=>errosDaDespesa(despForm)[campo]));
   const [detalheNormal, setDetalheKpi] = useState("");
   const [origemCusto,setOrigemCusto]=useState(null);
   const custoDaOrigem=origemCusto&&view==="obra"&&periodoDRE==="mes"&&origemCusto.obraId===selObra&&
@@ -478,10 +482,11 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
           <div>
             <p style={{fontFamily:"var(--arcd-font-sans)",fontWeight:600,fontSize:"var(--arcd-type-card-title)"}}>{d.obra.name}</p>
             <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
-              {CONTRACT_LABELS[d.obra.contractType]||"Contrato"}
-              {d.obra.contractValue>0&&`  ${fmt(d.obra.contractValue)}`}
-              {d.pctAvanco>0&&`  ${d.pctAvanco}% executado`}
+              <span data-dre-contract>{rotuloContrato(d.obra.contractType)}</span>
+              {d.obra.contractValue>0&&` · ${fmt(d.obra.contractValue)}`}
+              {d.pctAvanco>0&&` · ${d.pctAvanco}% executado`}
             </p>
+            <p data-dre-cost-composition style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{composicaoCustos(d)}</p>
           </div>
           <div style={{textAlign:"right",flexShrink:0}}>
             <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:600}}>Lucro bruto</p>
@@ -515,7 +520,7 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
             <DRERow label="Faturado acumulado" value={d.faturadoAcum}  pct={d.pctFaturado}/>
             <DRERow label="Recebido acumulado" value={d.recebidoAcum} pct={d.pctRecebido}/>
             <DRERow label="A receber (acum.)"  value={d.aReceberAcum}/>
-            <DRERow label="Saldo a faturar"  value={d.backlog}/>
+            <DRERow label="Saldo do contrato a faturar"  value={d.backlog}/>
             {/* Barra de progresso do contrato */}
             <div style={{padding:"var(--arcd-space-2) var(--arcd-space-3) var(--arcd-space-1)"}}>
               <div style={{height:5,background:"var(--arcd-surface-card)",borderRadius:"var(--arcd-radius-pill)",overflow:"hidden",marginBottom:"var(--arcd-space-half)"}}>
@@ -569,11 +574,11 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
       ${dreReferenceLines(obj).map(linha=>`<tr class="entry sub"><td>&nbsp;&nbsp;${escapeHtml(linha.label)}</td><td class="val">R$ ${fmt2(linha.value)}</td></tr>`).join("")}
       <tr class="subtotal"><td>Total Custos</td><td class="val neg">R$ ${fmt2(obj.totalCustos||0)}</td></tr>
       <tr class="result ${(obj.lucroBruto||0)>=0?"pos":"neg"}">
-        <td><strong>LUCRO BRUTO</strong></td>
+        <td><strong>Lucro bruto</strong></td>
         <td class="val"><strong>R$ ${fmt2(obj.lucroBruto||0)} (${dreMargin(obj.faturamento,obj.margemBruta)})</strong></td>
       </tr>
       <tr class="result ${(obj.saldoCaixa||0)>=0?"caixa":"neg"}">
-        <td>Saldo de Caixa</td>
+        <td>Saldo de caixa</td>
         <td class="val">R$ ${fmt2(obj.saldoCaixa||0)} (${dreMargin(cashBase,obj.margemCaixa)})</td>
       </tr>`;
     };
@@ -628,7 +633,7 @@ h3{font-size:12px;font-weight:900;color:var(--arcd-print-info-text)}
   <div class="kpi green"><p class="kpi-l">Faturamento</p><p class="kpi-v">R$ ${fmt2(resumoPdf.faturamento)}</p></div>
   <div class="kpi blue"><p class="kpi-l">Recebido</p><p class="kpi-v">R$ ${fmt2(resumoPdf.recebido)}</p></div>
   <div class="kpi red"><p class="kpi-l">Total Custos</p><p class="kpi-v">R$ ${fmt2(resumoPdf.totalCustos)}</p></div>
-  <div class="kpi ${resumoPdf.lucroBruto>=0?"green":"red"}"><p class="kpi-l">Lucro Bruto</p><p class="kpi-v">R$ ${fmt2(resumoPdf.lucroBruto)}</p></div>
+  <div class="kpi ${resumoPdf.lucroBruto>=0?"green":"red"}"><p class="kpi-l">Lucro bruto</p><p class="kpi-v">R$ ${fmt2(resumoPdf.lucroBruto)}</p></div>
 </div>
 
 <h2>${isConsolidado?"DRE Consolidado":"DRE - "+escapeHtml(dreObra.obra?.name||"")}</h2>
@@ -659,9 +664,9 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
       ...dreCostLines(obj).map(linha=>[linha.label, linha.display]),
       ["Total Custos",        obj.totalCustos||0],
       ...dreReferenceLines(obj).map(linha=>[linha.label, linha.value]),
-      ["LUCRO BRUTO",         obj.lucroBruto||0],
+      ["Lucro bruto",         obj.lucroBruto||0],
       ["Margem Bruta %",      dreMargin(obj.faturamento,obj.margemBruta)],
-      ["Saldo de Caixa",      obj.saldoCaixa||0],
+      ["Saldo de caixa",      obj.saldoCaixa||0],
       ["Margem de Caixa %",   dreMargin(cashBase,obj.margemCaixa)],
     ];
     const ws1=XLSX.utils.aoa_to_sheet([[`DRE Consolidado - ${period}`],[],["Linha","Valor"],...dreRows(dre,dre.entradasCaixa)]);
@@ -677,7 +682,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
     });
 
     // Histórico
-    const histHeader=["Mês","Faturamento","Recebido","Custos","Lucro Bruto","Margem %"];
+    const histHeader=["Mês","Faturamento","Recebido","Custos","Lucro bruto","Margem %"];
     const histBody=hist.map(h=>[h.mes,h.faturamento,h.recebido,h.totalCustos,h.lucroBruto,dreMargin(h.faturamento,h.margemBruta)]);
     const wsH=XLSX.utils.aoa_to_sheet([["Histórico 6 meses"],[],histHeader,...histBody]);
     wsH["!cols"]=[14,14,12,12,14,10].map(w=>({wch:w}));
@@ -764,7 +769,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
         {[
           ["faturamento","Faturamento",  dreResumo.faturamento,  `${period}`],
           ["recebido","Recebido",     dreResumo.recebido,     `A receber: ${fmt(dreResumo.aReceber)}`],
-          ["custos","Total de custos", dreResumo.totalCustos,  "Mão de obra, terceiros e outros"],
+          ["custos","Total de custos", dreResumo.totalCustos,  composicaoCustos(dreResumo)],
           ["lucro","Lucro bruto",  dreResumo.lucroBruto,   `Margem ${dreMargin(dreResumo.faturamento,dreResumo.margemBruta).toLowerCase()}`],
         ].map(([k,l,v,s])=>(
           <button type="button" className="dre-kpi-card" key={l} onClick={()=>{setDetalheKpi(k);setFiltroDetalhe({busca:"",categoria:"todos",obra:"todas",ordem:"data_desc"});}}>
@@ -798,7 +803,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
             <DRESection title="Posição acumulada (todas as obras)"/>
             <DRERow label="Faturado acumulado" value={dre.faturadoAcum}/>
             <DRERow label="Recebido acumulado" value={dre.recebidoAcum}/>
-            <DRERow label="Saldo a faturar"  value={dre.backlog}/>
+            <DRERow label="Saldo do contrato a faturar"  value={dre.backlog}/>
           </div>
 
           </TaskDisclosure>

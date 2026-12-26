@@ -128,6 +128,28 @@ describe("Revisão independente (EQ-R1 a EQ-R6)", () => {
     expect(today).toHaveLength(1);
     expect(norm(today[0].textContent)).toMatch(/^24/);
   });
+
+  // Crítica de 25/12/2026: "L1" com "1" embaixo era críptico. A legenda fixa explica o número,
+  // e o número de livres só aparece no dia em que a frota não basta.
+  it("a legenda explica a sigla com número e o dia normal não repete as unidades livres", () => {
+    const root = render({ contexto: "financeiro" });
+    const legenda = root.querySelector('[data-calendar-legend="count"]');
+    expect(norm(legenda?.textContent)).toContain("L1 = 1 unidade em locação");
+    const celula = root.querySelector(".equipment-calendar tbody td.equipment-calendar__cell");
+    expect(norm(celula.querySelector(".equipment-calendar__code").textContent)).toBe("L1");
+    expect(celula.querySelector(".equipment-calendar__free")).toBeNull();
+    // O leitor de tela continua ouvindo quantas unidades estão livres.
+    expect(celula.textContent).toContain("1 de 2 livre na frota");
+  });
+
+  it("no dia com mais unidades alocadas que a frota, o número de livres aparece em destaque", () => {
+    const sobra = data();
+    sobra.locacoesEquip.push({ id: "loc-2", equipamentoId: "eq-b", obraId: "obra-a", inicio: "2026-09-01", fim: "", quantidade: 2, status: "ativa", lifecycleState: "active", tarifas: { dia: 100 } });
+    const root = render({ contexto: "financeiro", data: sobra });
+    const livre = root.querySelector('.equipment-calendar td[data-state="conflict"] .equipment-calendar__free');
+    expect(livre).not.toBeNull();
+    expect(livre.dataset.tone).toBe("danger");
+  });
 });
 
 describe("Devolução atrasada, vazios e legenda (25/12/2026)", () => {

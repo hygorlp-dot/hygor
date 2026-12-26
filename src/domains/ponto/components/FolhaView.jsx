@@ -324,6 +324,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
     [funcionariosParaConferencia, data.attendance, data.changeLog, data.obras, days, holidaysInPeriod, filterObra, hojeConferencia]);
 
   const totalDiasSemRegistro = pendenciasRelatorio.reduce((s, p) => s + p.semRegistro.length, 0);
+  // Mesma conta do topo (até hoje), por funcionário, para o cartão mostrar o número que vale agora.
   const totalSemPix = pendenciasRelatorio.filter(p => p.campos.includes("PIX")).length;
 
   const T = {
@@ -1019,6 +1020,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
       <TaskDisclosure summary={pendenciasRelatorio.length?`${contar(pendenciasRelatorio.length,"pessoa","pessoas")} a conferir`:"Conferência da quinzena"}>
       <section className="payroll-checklist" aria-label="Conferência da folha">
         <p>{contar(totalDiasSemRegistro,"dia sem registro até hoje","dias sem registro até hoje")} · {contar(totalSemPix,"PIX ausente","PIX ausentes")}.</p>
+        {totalDiasSemRegistro>0&&<p data-payroll-no-record-note>Dia sem registro não soma valor ao pagamento: lance o ponto para que o dia seja pago.</p>}
         <p>Abra cada funcionário abaixo para conferir a composição. Gerar o relatório não registra um pagamento.</p>
         {canOpenPoint&&pendenciasRelatorio.length>0&&<Btn v="secondary" onClick={openPointForPayroll}>Abrir gestão do ponto</Btn>}
         {totalSemPix>0&&canOpenEmployees&&<Btn v="secondary" onClick={()=>onTab("equipe")}>Abrir Equipes</Btn>}
@@ -1060,7 +1062,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
               {(v.presentes>0||!r.meiTotal)&&<span data-tone="neutral">{contar(v.presentes,"presença","presenças")}</span>}
               {v.meiodia>0&&<span data-tone="neutral">{contar(v.meiodia,"meio dia","meios dias")}</span>}
               {v.faltas>0&&<span data-tone="danger">{contar(v.faltas,"falta","faltas")}</span>}
-              {semPonto.length>0&&<span data-tone="danger">{contar(semPonto.length,"dia sem registro até hoje","dias sem registro até hoje")}</span>}
+              {semPonto.length>0&&<span data-tone="danger" data-payroll-no-record="today">{contar(semPonto.length,"dia sem registro até hoje","dias sem registro até hoje")} · sem valor</span>}
               {!v.semRegistro&&!v.faltas&&!r.meiTotal&&<span data-tone="neutral">Ponto conferido</span>}
             </div>
             <div className="payroll-person__amount">

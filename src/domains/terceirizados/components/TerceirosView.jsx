@@ -1281,7 +1281,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                 <header className="terceiros-registry-group__header">
                   <div>
                     <h3 id={`terceiros-obra-${obra.id}`}>{obra.name}</h3>
-                    <p>{contar(obraTerc.length,"contrato","contratos")} {obraWeekly>0&&` · ${fmt(obraWeekly)}/semana`}{!semPagamentos&&` · ${fmt(obraPago)} pago`}</p>
+                    <p data-terc-weekly>{contar(obraTerc.length,"contrato","contratos")} · {obraWeekly>0?`${fmt(obraWeekly)}/semana`:"sem pagamento semanal"}{!semPagamentos&&` · ${fmt(obraPago)} pago`}</p>
                   </div>
                   <span>{contar(obraTerc.filter(t=>t.active!==false).length,"ativo","ativos")}</span>
                 </header>

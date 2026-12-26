@@ -48,6 +48,7 @@ function Indicadores({ data,currentUser }) {
   const compliance = rhComplianceSummary(employees, asOf);
 
   const aVencer = employees.filter(e => employeeLifecycleStatus(e, asOf) === "ativo" && employeeComplianceStatus(e, asOf).expiring.length > 0).length;
+  const semValidadeEmDestaque = compliance.withExpiredCount === 0 && compliance.withoutDatesCount > 0;
   const pendentes = employees
     .filter(e => employeeLifecycleStatus(e, asOf) === "ativo")
     .map(e => ({ employee: e, expired: employeeComplianceStatus(e, asOf).expired }))
@@ -86,7 +87,10 @@ function Indicadores({ data,currentUser }) {
           ["Funcionários ativos", headcount.ativo, contar(headcount.total, "cadastro no total", "cadastros no total"), undefined, ["ativo"]],
           ["Saídas agendadas", headcount.desligamento_agendado, "Último dia já informado", undefined, ["desligamento_agendado"]],
           ["Adiantamentos em aberto", fmt(advances.total), contar(advances.count, "lançamento", "lançamentos"), advances.total ? "warning" : undefined],
-          ["Documentação vencida", compliance.withExpiredCount, compliance.withoutDatesCount
+          // Zero vencido sem nenhuma validade cadastrada não é "em dia": o alerta é a falta da data.
+          semValidadeEmDestaque
+            ? ["Documentação", contar(compliance.withoutDatesCount, "sem validade", "sem validade"), "Vencimento não conferido", "warning", ["ativo", "no_dates"]]
+            : ["Documentação vencida", compliance.withExpiredCount, compliance.withoutDatesCount
             ? contar(compliance.withoutDatesCount, "ativo sem validade informada", "ativos sem validade informada")
             : `de ${contar(compliance.activeCount, "ativo", "ativos")}`, compliance.withExpiredCount ? "danger" : undefined, ["ativo", "documents"]],
         ].map(([label, value, detail, tone, lista]) => {
@@ -102,7 +106,7 @@ function Indicadores({ data,currentUser }) {
         {pendentes.length === 0 && <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", marginTop: "var(--arcd-space-2)" }}>Nenhum funcionário ativo com ASO ou treinamento (NR) vencido.{compliance.withoutDatesCount ? ` ${contar(compliance.withoutDatesCount, "ativo ainda não tem", "ativos ainda não têm")} validade cadastrada em Equipes: sem a data, o vencimento não é conferido.` : ""}</p>}
         {abrirEquipe && <div className="flex flex-wrap gap-2 mt-2">
           {aVencer > 0 && <Button variant="secondary" onClick={() => abrirEquipe("ativo", "expiring")}>Ver {contar(aVencer, "ativo", "ativos")} com validade a vencer em 30 dias</Button>}
-          {compliance.withoutDatesCount > 0 && <Button variant="secondary" onClick={() => abrirEquipe("ativo", "undated")}>Ver {contar(compliance.withoutDatesCount, "ativo", "ativos")} sem validade informada</Button>}
+          {compliance.withoutDatesCount > 0 && <Button variant="secondary" onClick={() => abrirEquipe("ativo", "no_dates")}>Ver {contar(compliance.withoutDatesCount, "ativo", "ativos")} sem validade informada</Button>}
         </div>}
         {pendentes.length > 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-1)", marginTop: "var(--arcd-space-2)" }}>

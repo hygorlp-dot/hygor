@@ -52,6 +52,9 @@ it('o PDF da DRE da empresa usa a paleta de impressão do registro',async()=>{
   expect(previewHtml).toHaveLength(1);
   conferirDocumento(previewHtml[0]);
   expect(previewHtml[0]).toContain('var(--mrc-gold)');
+  // Caixa de frase uniforme no PDF (revisão de 25/12/2026).
+  for(const rotulo of ['Faturamento bruto','Lucro bruto','Lucro líquido','= Lucro ou prejuízo líquido'])expect(previewHtml[0]).toContain(rotulo);
+  expect(previewHtml[0]).not.toMatch(/Faturamento Bruto|Lucro Líquido|LUCRO|RECEITA BRUTA/);
   api.consultarDreEmpresaCanonico.mockResolvedValue({ok:true,rows:[]});
 });
 

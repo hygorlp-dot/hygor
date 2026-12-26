@@ -145,7 +145,7 @@ export function Comunicacao({ data, currentUser, showToast }) {
           {erroRanking && <ErrorState headingLevel={2} title="Os ajustes do ranking não carregaram" description="Os totais abaixo podem estar sem os pontos dados ou descontados pelo administrador." action={<Button variant="secondary" onClick={carregarRanking}>Tentar de novo</Button>}/>}
           {!ranking.length && <EmptyState headingLevel={2} title="Ninguém no ranking ainda" description="O ranking reúne os engenheiros de campo ativos. Quando houver um cadastrado, os pontos do dia aparecem aqui."/>}
           {ranking.map((r, idx) => (
-            <div key={r.usuario.id} className="mrc-box mrc-box--padded" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--arcd-space-2)" }}>
+            <div key={r.usuario.id} className="mrc-box mrc-box--padded flex items-center justify-between gap-2">
               <div style={{ display: "flex", alignItems: "center", gap: "var(--arcd-space-2)", minWidth: 0 }}>
                 <span style={{ fontSize: "var(--arcd-type-body)", fontWeight:600, color: "var(--arcd-text-secondary)", width: 20 }}>{idx + 1}º</span>
                 <div style={{ minWidth: 0 }}>

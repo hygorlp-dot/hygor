@@ -298,8 +298,9 @@ it("a conferência e o selo da linha contam os mesmos dias, até hoje, sem mudar
   act(()=>root.render(<Folha data={data} showToast={()=>{}} currentUser={{id:"u",role:"admin"}}/>));
   const checklist=container.querySelector('[aria-label="Conferência da folha"]').textContent;
   expect(checklist).toContain("2 dias sem registro até hoje");
+  expect(checklist).toContain("Dia sem registro não soma valor ao pagamento");
   const selo=container.querySelector(".payroll-person__signals").textContent;
-  expect(selo).toContain("2 dias sem registro até hoje");
+  expect(selo).toContain("2 dias sem registro até hoje · sem valor");
   expect(container.querySelector(".payroll-person__work").textContent).toContain("1 feriado pago");
   // Uma diária e o feriado de 20/11 pago pela obra do último dia trabalhado: os rótulos não mudam o valor.
   expect(container.querySelector(".payroll-summary-strip__net strong").textContent).toMatch(/200,00/);

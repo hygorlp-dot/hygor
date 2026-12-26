@@ -74,7 +74,7 @@ const RESCISSION_TYPE_TO_DISMISSAL = {
 };
 
 function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, currentUser=null, onTab=null }) {
-  const {navigate}=useWorkflow();
+  const {navigate,intent}=useWorkflow();
   useWorkspaceScroll('equipe',obraIdFixo);
   const { formGrid } = useBreakpoint();
   const podeGerenciarEquipe=["admin","rh"].includes(currentUser?.role);

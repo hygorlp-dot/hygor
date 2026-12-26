@@ -23,7 +23,7 @@ import '../../../design-system/data/styles.css';
 const money=row=>row.amount===null?'Não informada':`${fmt(row.amount)} / ${row.unit}`;
 const options=(values)=>values.map(([value,label])=>({value,label}));
 const date=value=>value?fmtDateFull(value):'Não informada';
-const PENDENCIAS={attention:'A conferir',documents:'Validade vencida',expiring:'Validade a vencer em 30 dias',undated:'Sem validade informada',unassigned:'Sem lotação'};
+const PENDENCIAS={attention:'A conferir',documents:'Validade vencida',expiring:'Validade a vencer em 30 dias',no_dates:'Sem validade cadastrada',unassigned:'Sem lotação'};
 const statusTone=status=>status==='desligamento_agendado'?'warning':'neutral';
 const privateDocument=value=>String(value||'').replace(/\D/g,'').length===11?`***.***.***-${String(value).replace(/\D/g,'').slice(-2)}`:'Não informado';
 

@@ -18,6 +18,7 @@ import { formatBrazilianDocument } from "../../data/brazilian-documents";
 import { avisoCPF } from "../employee-edit-draft.js";
 import { Checkbox } from "../../../design-system/primitives/Checkbox.jsx";
 import { RecordMore } from "../../../design-system/primitives/RecordMore.jsx";
+import { RecordAction } from "../../../design-system/primitives/RecordAction.jsx";
 import { confirmar } from "../../../design-system/confirmacao.js";
 import { escapeHtml, fmt, fmtDateFull, today, uid } from "../../../legacy/format.js";
 import { OPERATIONAL_COMMAND } from "../../sync/operational-commands";
@@ -438,7 +439,7 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
 
       {pendencias.length>0&&<div style={{fontSize:"var(--arcd-type-label)"}}>
         <p>Falta para gerar o PDF ou salvar:</p>
-        {pendencias.map(([k,texto])=><Btn key={k} v="quiet" size="sm" style={{whiteSpace:"normal",textAlign:"start",height:"auto"}} onClick={()=>campos.current[k]?.focus()}>{texto}</Btn>)}
+        {pendencias.map(([k,texto])=><RecordAction key={k} onClick={()=>campos.current[k]?.focus()}>{texto}</RecordAction>)}
       </div>}
 
       <div className="mrc-dialog-actions">

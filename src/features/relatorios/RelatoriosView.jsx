@@ -104,7 +104,7 @@ function RelatorioCaixaObra({ data, showToast }) {
       ]}/>
       <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
         {linhas.map(l => (
-          <div key={l.obra.id} className="mrc-box mrc-box--padded" style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}>
+          <div key={l.obra.id} className="mrc-box mrc-box--padded flex flex-wrap items-center justify-between gap-2">
             <div>
               <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-text-primary)"}}>{l.obra.name}</p>
               <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{contar(l.movimentos.length,"lançamento","lançamentos")} · entradas {fmt(l.totalAportes)} · despesas {fmt(l.totalDespesas)} · devoluções {fmt(l.totalDevolucoes)}</p>
@@ -671,7 +671,7 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
       {/*  INDICADORES (view padrão)  */}
       {view === "custos" && <>
       <Indicadores itens={[
-        { label:"Custo total de mão de obra", value:fmt(totals.totalCost), detail:totals.benefitCost ? <>{fmt(totals.laborCost)} de mão de obra e {fmt(totals.benefitCost)} de <Termo dica="Vale-transporte e vale-refeição pagos à equipe no mês.">VT/VR</Termo></> : contar(totals.trabalhadores,"profissional ativo","profissionais ativos") },
+        { label:"Mão de obra com VT/VR", value:fmt(totals.totalCost), detail:totals.benefitCost ? <>{fmt(totals.laborCost)} sem VT/VR, com encargos e provisões, e {fmt(totals.benefitCost)} de <Termo dica="Vale-transporte e vale-refeição pagos à equipe no mês.">VT/VR</Termo></> : `Com encargos e provisões · ${contar(totals.trabalhadores,"profissional ativo","profissionais ativos")}` },
         { label:"Mão de obra por m²", value:totals.areaM2>0?fmt(totalLaborCostPerM2):"Sem área", detail:`${totals.areaM2.toLocaleString("pt-BR")} m² analisados, sem VT/VR` },
         { label:"Faltas e dias sem ponto", value:totals.faltas+totals.semRegistro, detail:`${contar(totals.faltas,"falta","faltas")} · ${contar(totals.semRegistro,"dia sem ponto","dias sem ponto")}, contando os que ainda não chegaram` },
       ]}/>
@@ -704,8 +704,8 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
       </div>
 
       <div className="mrc-box mrc-box--padded">
-        <h3 style={{ fontFamily:FONT_DISPLAY, color: "var(--arcd-text-primary)", marginBottom: "var(--arcd-space-2)" }}>Maiores custos do mês</h3>
-        {topCost.length === 0 && <p style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)" }}>Nenhum custo lançado no período.</p>}
+        <h3 style={{ fontFamily:FONT_DISPLAY, color: "var(--arcd-text-primary)", marginBottom: "var(--arcd-space-2)" }}>Maiores custos de mão de obra do mês, por profissional</h3>
+        {topCost.length === 0 && <p style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)" }}>Nenhum custo de mão de obra lançado no período. Materiais, terceirizados e equipamentos não entram aqui: confira o custo completo no DRE obras.</p>}
         {topCost.map(i => (
           <div key={`${i.name}-${i.obra}`} style={{ borderTop: `var(--arcd-border-width) solid var(--arcd-border-default)`, padding: "var(--arcd-space-2) 0", display: "flex", justifyContent: "space-between" }}>
             <div><p style={{ fontWeight:600 }}>{i.name}</p><p style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)" }}>{i.obra}</p></div>

@@ -139,3 +139,15 @@ it('sem pendência, a abertura diz o que foi conferido e o que ficou de fora',as
   expect(container.textContent).toContain('Sem pendência de ponto, liberação ou cadastro. Compras e Comercial não entram nesta checagem.');
   expect(container.textContent).not.toContain('alertas críticos');
 });
+
+// Crítica de 25/12/2026: o aviso de privacidade do nível gratuito vem em destaque, antes do campo da chave.
+it('o aviso de privacidade do nível gratuito aparece em destaque antes do campo da chave',async()=>{
+  await act(async()=>root.render(<ConfiguracaoIA showToast={()=>{}}/>));
+  await flush();
+  const aviso=container.querySelector('[data-ia-privacy-notice]');
+  expect(aviso).not.toBeNull();
+  expect(aviso.textContent).toContain('entradas e respostas podem ser usadas');
+  expect(aviso.querySelector('[data-alert-icon]')).not.toBeNull();
+  const campo=container.querySelector('input[type="password"]');
+  expect(aviso.compareDocumentPosition(campo)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
