@@ -61,7 +61,7 @@ function Indicadores({ data,currentUser }) {
     navigate("equipe", { obraId: employee.obra || "" });
   } : null;
 
-  // Cada número abre em Equipes a lista que o compõe.
+  // Cada número abre em Equipes a lista que o compõe. CONSULTA é fixa: a ordem dos hooks não muda.
   const filtros = Object.entries(CONSULTA).map(([chave, inicial]) => [chave, useWorkspaceState("equipe", chave, inicial)[1]]);
   const abrirEquipe = abreEquipe ? (status, pending = "all") => {
     const consulta = { ...CONSULTA, work: obraId, status, pending };
@@ -87,7 +87,7 @@ function Indicadores({ data,currentUser }) {
         {[
           ["Funcionários ativos", headcount.ativo, contar(headcount.total, "cadastro no total", "cadastros no total"), undefined, ["ativo"]],
           ["Saídas agendadas", headcount.desligamento_agendado, "Último dia já informado", undefined, ["desligamento_agendado"]],
-          ["Adiantamentos em aberto", fmt(advances.total), contar(advances.count, "lançamento", "lançamentos"), advances.total ? "warning" : undefined, ["todos", "advances"]],
+          ["Adiantamentos em aberto", fmt(advances.total), contar(advances.count, "lançamento", "lançamentos"), advances.total ? "warning" : undefined, ["admin", "rh"].includes(currentUser?.role) && ["todos", "advances"]],
           // Zero vencido sem nenhuma validade cadastrada não é "em dia": o alerta é a falta da data.
           semValidadeEmDestaque
             ? ["Documentação", contar(compliance.withoutDatesCount, "sem validade", "sem validade"), "Vencimento não conferido", "warning", ["ativo", "no_dates"]]

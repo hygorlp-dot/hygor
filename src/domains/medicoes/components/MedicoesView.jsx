@@ -325,7 +325,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
       // Mesmo recorte que o servidor cancela ao substituir (saveGeneratedClientMeasurements).
       const chave = m => `${m.numeroParcela||""}|${m.dataVencimento||""}`;
       const chaves = new Set(novas.map(chave));
-      const trocadas = medicoes.filter(m=>active(m)&&(m.origem==="geracao_contrato"||chaves.has(chave(m))));
+      const trocadas = medicoes.filter(m=>isClientMeasurementMutable(m)&&(m.origem==="geracao_contrato"||chaves.has(chave(m))));
       if (trocadas.length && !await confirmar({title:`Substituir ${contar(trocadas.length,"medição","medições")} de ${obra.name}?`,confirmLabel:"Substituir medições",tone:"danger",
         description:`${fmt(trocadas.reduce((s,m)=>s+Number(m.valorPrevisto||0),0))} em cobranças lançadas serão cancelados e ficam no histórico. ${contar(novas.length,"parcela nova entra","parcelas novas entram")} no lugar.`})) return;
     }

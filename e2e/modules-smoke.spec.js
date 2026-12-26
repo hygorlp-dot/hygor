@@ -196,7 +196,7 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         await expect(legenda.getByRole("listitem").filter({hasText:/^RReserva$/})).toBeVisible();
         await expect(legenda.getByRole("listitem").filter({hasText:/^LLocação$/})).toHaveCount(0); // sem locação em julho
         // A legenda explica o número uma única vez.
-        await expect(page.getByText(/Número após a sigla: unidades ocupadas/)).toBeVisible();
+        await expect(page.getByText(/L1 = 1 unidade em locação/)).toBeVisible();
         await expect(page.getByText("R1").first()).toBeVisible();
         await page.getByRole("button",{name:/Reservar ou bloquear/}).click();
         const reservationDialog=page.getByRole("dialog",{name:"Reservar ou bloquear equipamento"});

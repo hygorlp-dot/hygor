@@ -73,9 +73,9 @@ for(const tab of tabs)test(`${tab.id} · ${tab.label}`,async({page},info)=>{
   }
   if(sharedTableAreas.has(tab.id)){
     const tables=page.locator('.arcd-main table:visible');
-    // Conferência sem vistorias mostra uma frase no lugar do ranking vazio de dez colunas.
-    const rankingVazio=tab.id==='conferencia'&&await page.getByText('Ainda não há vistorias no período',{exact:false}).isVisible();
-    if(geometry.width>=1100&&!rankingVazio)expect.soft(await tables.count(),`Tabelas de ${tab.id}`).toBeGreaterThan(0);
+    // Sem registros, estas telas mostram o próximo passo no lugar de uma tabela só com cabeçalho.
+    const semRegistros=['conferencia','com_relatorios','com_management'].includes(tab.id)&&await page.locator('.arcd-main .arcd-feedback-state[data-state="empty"]').first().isVisible();
+    if(geometry.width>=1100&&!semRegistros)expect.soft(await tables.count(),`Tabelas de ${tab.id}`).toBeGreaterThan(0);
     for(const table of await tables.all()){
       await expect.soft(table).toHaveClass(/\barcd-data-table__table\b/);
       const cells=await table.locator(':scope > :is(thead, tbody) > tr > :is(th, td):visible').evaluateAll(elements=>{
@@ -540,7 +540,7 @@ for (const [area, selector, checkPadding] of [
   }`});
   await expect(panel).toHaveCSS('border-top-width', '2px');
   await expect(panel).toHaveCSS('border-top-color', 'rgb(10, 77, 119)');
-  await expect(panel).toHaveCSS('border-radius', checkPadding ? '18px' : '20px');
+  await expect(panel).toHaveCSS('border-radius', '20px');
   if (checkPadding) await expect(panel).toHaveCSS('padding-left', '20px');
   expect(errors).toEqual([]);
 });

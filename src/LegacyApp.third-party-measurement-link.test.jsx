@@ -73,7 +73,7 @@ test("sem serviços, Confirmar medição fica bloqueado com motivo e Medir terce
   const button = label => [...container.querySelectorAll("button")].find(b => b.textContent.trim() === label);
   const confirmar = [...container.querySelectorAll("button")].find(b => b.textContent.includes("Confirmar medição"));
   expect(confirmar.disabled).toBe(true);
-  expect(document.getElementById(confirmar.getAttribute("aria-describedby")).textContent).toContain("precisa dos serviços do Planejamento");
+  expect(document.getElementById(confirmar.getAttribute("aria-describedby")).textContent).toContain("não tem serviços no Planejamento");
   expect(container.textContent).toContain("Esta obra ainda não tem serviços no Planejamento.");
   expect(container.textContent).not.toContain("Buscar serviço da medição");
   await act(async () => confirmar.click());

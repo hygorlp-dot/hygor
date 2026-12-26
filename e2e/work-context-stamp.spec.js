@@ -361,7 +361,7 @@ test('Estoque, Licenciamento, Marcos e Curva A e Terceirizados seguem o carimbo'
     // O filtro de obra dos Terceirizados fica na aba Cadastro.
     // No celular as abas viram o seletor "Selecionar visão".
     if(label==='Terceirizados'){
-      const visao=page.locator('main').getByLabel('Selecionar visão');
+      const visao=page.locator('main').getByRole('combobox',{name:'Selecionar visão',exact:true});
       if(await visao.isVisible())await visao.selectOption({label:'Cadastro'});
       else await page.locator('main').getByRole('tab',{name:'Cadastro',exact:true}).or(page.locator('main').getByRole('button',{name:'Cadastro',exact:true})).first().click();
     }

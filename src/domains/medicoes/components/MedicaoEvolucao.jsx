@@ -4,7 +4,7 @@ import { useBreakpoint } from '../../../hooks/useBreakpoint';
 import { thirdPartyMeasurementsForProject, linkStageToTask, thirdPartyProgressByTask } from '../../terceirizados/obra-measurements';
 import { thirdPartySpecialty as specInfo } from '../../terceirizados/catalog';
 import { OPERATIONAL_COMMAND } from '../../sync/operational-commands';
-import { uid, fmt, obraContextoSalvo, today, fmtDateFull } from '../../../legacy/format.js';
+import { uid, fmt, pct1, obraContextoSalvo, today, fmtDateFull } from '../../../legacy/format.js';
 import { C } from '../../../legacy/palette.js';
 import { contar, UI_TEXT } from '../../../design-system/copy.js';
 import { pedirMotivo } from '../../../design-system/confirmacao.js';
@@ -30,8 +30,6 @@ import { RecordListPagination } from '../../../design-system/data/RecordListPagi
 import { Button as StandardButton } from '../../../components/ui/button.jsx';
 import { ProgressPercentageField } from './ProgressPercentageField.jsx';
 
-/** @param {number | string | undefined} v */
-const pct = v => `${formatProgress(v || 0)}%`;
 const Terceiros = lazy(() => import('../../terceirizados/components/TerceirosView'));
 
 // Contratos de terceirizados por medição desta obra, dentro da aba Medição.
@@ -100,9 +98,9 @@ export function TerceirosNaMedicao({ data, obraId, tarefas, currentUser, dispatc
                 </p>
               </div>
               <div style={{ textAlign: isMobile ? "left" : "right" }}>
-                <p style={{ fontSize: "var(--arcd-type-card-title)", fontWeight:"var(--arcd-font-weight-semibold)" }}>{pct(c.avancoAprovado)}</p>
+                <p style={{ fontSize: "var(--arcd-type-card-title)", fontWeight:"var(--arcd-font-weight-semibold)" }}>{pct1(c.avancoAprovado)}</p>
                 <p style={{ fontSize:"var(--arcd-type-caption)", color: "var(--arcd-text-secondary)" }}>
-                  físico aprovado{c.avancoEnviado > c.avancoAprovado + 0.001 ? ` · ${pct(c.avancoEnviado)} com os pendentes` : ""}
+                  físico aprovado{c.avancoEnviado > c.avancoAprovado + 0.001 ? ` · ${pct1(c.avancoEnviado)} com os pendentes` : ""}
                 </p>
               </div>
             </div>
@@ -297,7 +295,7 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
       update(atual => rebuildTechnicalMeasurementProjection({ ...atual, medicoesObra: [...(atual.medicoesObra || []), medicao] }, obraId, new Date().toISOString()));
     }
     setConfModal("");
-    showToast?.(`Medição ${medicao.numero} confirmada: ${pct(avancoFisico)} físico.`);
+    showToast?.(`Medição ${medicao.numero} confirmada: ${pct1(avancoFisico)} físico.`);
   };
 
   /** @param {{status?:string}} m */
@@ -308,7 +306,7 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
       showToast?.("A medição já possui faturamento. Cancele o documento financeiro antes.","error");return;
     }
     const motivo=await pedirMotivo({title:`Cancelar o boletim ${m.numero}?`,confirmLabel:"Cancelar boletim",
-      description:`${obras.find(o=>o.id===obraId)?.name||"Obra"} · ${fmtDateFull(m.data)} · ${pct(m.avancoFisico)} de avanço físico. ${medicoesObra.filter(ativo).length>1?"O avanço oficial volta ao boletim anterior":"Sem outro boletim, o avanço oficial volta a zero"}, e este fica no histórico.`});
+      description:`${obras.find(o=>o.id===obraId)?.name||"Obra"} · ${fmtDateFull(m.data)} · ${pct1(m.avancoFisico)} de avanço físico. ${medicoesObra.filter(ativo).length>1?"O avanço oficial volta ao boletim anterior":"Sem outro boletim, o avanço oficial volta a zero"}, e este fica no histórico.`});
     if(!motivo)return;
     const agora=new Date().toISOString();
     if(dispatchCommand){
@@ -372,7 +370,7 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
   const ultimoBoletimAtivo = medicoesObra.filter(ativo).at(-1);
   /** @type {[string, string | number, string][]} */
   const indicadores = [
-    ["Evolução por valor", resumo.temBaseValor ? pct(resumo.avancoFisico) : "Sem base de valor", "Ponderada pelo custo dos serviços"],
+    ["Evolução por valor", resumo.temBaseValor ? pct1(resumo.avancoFisico) : "Sem base de valor", "Ponderada pelo custo dos serviços"],
     ["Serviços", resumo.total, "Cadastrados no Planejamento"],
     ["Medidos pelo diário", resumo.peloDiario, `${contar(resumo.total - resumo.peloDiario,"serviço","serviços")} por outra origem`],
     ["Dias trabalhados", resumo.diasTotais, "Somados nos diários de obra"],
@@ -506,7 +504,7 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
                     </p>
                   </div>
                   <div style={{ textAlign: "right" }}>
-                    <p style={{ fontSize: "var(--arcd-type-card-title)", fontWeight:"var(--arcd-font-weight-semibold)" }}>{pct(m.avancoFisico)}</p>
+                    <p style={{ fontSize: "var(--arcd-type-card-title)", fontWeight:"var(--arcd-font-weight-semibold)" }}>{pct1(m.avancoFisico)}</p>
                     <p style={{ fontSize:"var(--arcd-type-caption)", color: "var(--arcd-text-secondary)" }}>{cancelada?"não vale para o avanço":"físico confirmado"}</p>
                   </div>
                 </div>
@@ -536,7 +534,7 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
         <div className="measurement-contract-choices">
           <p>Escolha o contrato para registrar o percentual executado de cada etapa.</p>
           {contratosMedicao.map(contrato=><Btn key={contrato.id} v="secondary" full onClick={()=>abrirTerceiro(contrato.id, contrato.etapas.length > 0)}>
-            <span>{contrato.nome}<small style={{display:"block"}}>{contrato.etapas.length ? `${pct(contrato.avancoAprovado)} aprovado · ${contar(contrato.etapas.length,"etapa","etapas")}` : "Cadastrar etapas antes de medir"}</small></span>
+            <span>{contrato.nome}<small style={{display:"block"}}>{contrato.etapas.length ? `${pct1(contrato.avancoAprovado)} aprovado · ${contar(contrato.etapas.length,"etapa","etapas")}` : "Cadastrar etapas antes de medir"}</small></span>
             <Ic n="chevR" />
           </Btn>)}
           {!contratosMedicao.length && <p>Nenhum contrato de terceirizado por medição nesta obra. Cadastre o contrato e suas etapas em RH → Terceiros.</p>}
@@ -591,7 +589,7 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
       )}
       {fatModal&&<Modal title={`Faturar medição técnica ${fatModal.numero}`} onClose={()=>setFatModal(null)}>
         <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
-          <ScopeNote title="Avanço físico confirmado">{pct(fatModal.avancoFisico)}</ScopeNote>
+          <ScopeNote title="Avanço físico confirmado">{pct1(fatModal.avancoFisico)}</ScopeNote>
           {faturamentoPreview?.ok&&"measurement" in faturamentoPreview&&faturamentoPreview.measurement
             ? <ScopeNote title="Valor a faturar">{fmt(faturamentoPreview.measurement.valorPrevisto)} · conforme o contrato e o avanço ainda não faturado</ScopeNote>
             : <p role="alert">{faturamentoPreview?.error}</p>}
