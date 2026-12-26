@@ -54,10 +54,14 @@ test('F13 · Noite: fundo, luzes e vidro do cabeçalho vêm dos tokens', async (
     shell: getComputedStyle(document.querySelector('.arcd-app-shell')).backgroundImage,
     top: getComputedStyle(document.querySelector('#top')).backgroundImage,
     number: getComputedStyle(document.querySelector('#n')).color,
+    mark: (s => ({ backgroundImage: s.backgroundImage, opacity: s.opacity }))(getComputedStyle(document.querySelector('.arcd-main'),'::after')),
   }));
   expect(look.html).toBe(hexToRgb(themeRegistry.noite.tokens['--arcd-surface-page']));
+  expect(look.mark.backgroundImage).toContain('emblem-marca-dagua-noite.svg');
+  expect(Number(look.mark.opacity)).toBeLessThan(1);
   // Mesmo fundo que a main calculava antes de as cores irem para o registro.
-  expect(look.shell).toMatch(/^url\(".*\/brand\/marcell\/emblem-marca-dagua-noite\.svg"\), linear-gradient\(150deg, rgb\(16, 34, 58\) 0%, rgb\(10, 21, 38\) 38%, rgb\(7, 13, 24\) 70%, rgb\(13, 20, 32\) 100%\)$/);
+  // Desde 25/12/2026 o emblema sai do fundo fixo e vai para o fim da área de trabalho (main::after, discreto).
+  expect(look.shell).toMatch(/^linear-gradient\(150deg, rgb\(16, 34, 58\) 0%, rgb\(10, 21, 38\) 38%, rgb\(7, 13, 24\) 70%, rgb\(13, 20, 32\) 100%\)$/);
   expect(look.top).toContain('linear-gradient');
   expect(look.number).toBe(hexToRgb('#f6f8fb'));
 });
@@ -101,7 +105,7 @@ test('F13 · Preciso: fundo, caixa de vidro e cabeçalho iguais aos de antes, vi
     box: getComputedStyle(document.querySelector('#box')).backgroundImage,
     top: getComputedStyle(document.querySelector('#top')).backgroundColor,
   }));
-  expect(look.shell).toMatch(/emblem-marca-dagua-clara\.svg"\), radial-gradient\(70vmax 50vmax at 88% 12%, rgba\(185, 152, 91, 0\.12\), rgba\(0, 0, 0, 0\) 60%\), radial-gradient\(60vmax 50vmax at 8% 92%, rgba\(58, 90, 133, 0\.14\), rgba\(0, 0, 0, 0\) 60%\), none$/);
+  expect(look.shell).toMatch(/^radial-gradient\(70vmax 50vmax at 88% 12%, rgba\(185, 152, 91, 0\.12\), rgba\(0, 0, 0, 0\) 60%\), radial-gradient\(60vmax 50vmax at 8% 92%, rgba\(58, 90, 133, 0\.14\), rgba\(0, 0, 0, 0\) 60%\), none$/);
   expect(look.shellColor).toBe('rgb(233, 237, 241)');
   expect(look.box).toBe('linear-gradient(135deg, rgba(255, 255, 255, 0.66), rgba(255, 255, 255, 0.5) 55%, rgba(255, 255, 255, 0.6))');
   expect(look.top).toBe('rgba(255, 255, 255, 0.55)');

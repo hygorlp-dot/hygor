@@ -26,7 +26,7 @@ export function WorkspaceNavigation({ label, active, onChange, items = [], group
       {tools.length > 0 && <details className={`workspace-navigation__tools ${toolsClassName}`.trim()} key={active} onKeyDown={event => {
         if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); }
       }}>
-        <summary><span>{selectedTool ? `${toolsLabel} · ${selectedTool.label}` : toolsLabel}</span><ChevronDown aria-hidden="true" /></summary>
+        <summary data-disclosure-marker="own"><span>{selectedTool ? `${toolsLabel} · ${selectedTool.label}` : toolsLabel}</span><ChevronDown aria-hidden="true" /></summary>
         <nav aria-label={toolsLabel}>{tools.map(item => <Button key={item.id} variant="quiet" aria-current={active === item.id ? "page" : undefined}
           onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); onChange(item.id); }}>{item.label}</Button>)}</nav>
       </details>}

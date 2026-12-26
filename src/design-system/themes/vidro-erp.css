@@ -6,15 +6,36 @@
 
 @media screen {
   /* ---------- Fundo: gradiente leve da marca ---------- */
-  /* Emblema oficial como marca d'água: arquivos com a transparência embutida (public/brand/marcell/emblem-marca-dagua-*.svg),
-     camada fixa, sem pseudoelemento — não interfere no empilhamento nem no clique.
-     html + :not([data-tab="tv"]) supera o fundo sólido de marcell-workspaces.css; o Modo TV fica fora. */
-  /* Fundo de cada tema: token --arcd-app-canvas no themeRegistry.js (F13). */
+  /* Fundo de cada tema: token --arcd-app-canvas no themeRegistry.js (F13), só gradiente, sem emblema.
+     html + :not([data-tab="tv"]) supera o fundo sólido de marcell-workspaces.css; o Modo TV fica fora.
+     O emblema virou a marca d'água discreta logo abaixo (.arcd-main::after). */
   html:is([data-theme="noite"],[data-theme="marcell"],[data-theme="plataforma"],[data-theme="cristal"]) .arcd-app-shell:not([data-tab="tv"]) {
     background: var(--arcd-app-canvas) !important;
     background-attachment: fixed !important;
   }
   :is([data-theme="noite"],[data-theme="cristal"],[data-theme="marcell"],[data-theme="plataforma"]) .arcd-main { background: transparent !important; }
+  /* Marca d'água discreta (decisão de 25/12/2026): emblema fixo no canto inferior direito, só quando
+     a área de trabalho tem espaço livre ali (data-watermark="livre", medido por use-watermark-space.js).
+     Fora do fluxo: não soma altura nem rolagem, nunca fica atrás de tabelas, indicadores ou cartões e não
+     recebe clique. Tamanho e opacidade: tokens --arcd-app-watermark, --arcd-watermark-opacity e
+     --arcd-watermark-height (themeRegistry.js). No celular não cabe na margem e sai. */
+  html:is([data-theme="noite"],[data-theme="marcell"]) .arcd-app-shell:not([data-tab="tv"]) .arcd-main::after {
+    content: "";
+    position: fixed;
+    inset-inline-end: var(--arcd-page-padding);
+    inset-block-end: var(--arcd-page-padding);
+    z-index: 0;
+    inline-size: calc(var(--arcd-watermark-height) * 1.3);
+    block-size: var(--arcd-watermark-height);
+    background: var(--arcd-app-watermark) no-repeat right bottom / contain;
+    opacity: var(--arcd-watermark-opacity);
+    visibility: hidden;
+    pointer-events: none;
+  }
+  html:is([data-theme="noite"],[data-theme="marcell"]) .arcd-app-shell:not([data-tab="tv"]) .arcd-main[data-watermark="livre"]::after { visibility: visible; }
+  @media (max-width: 767px) {
+    html:is([data-theme="noite"],[data-theme="marcell"]) .arcd-app-shell:not([data-tab="tv"]) .arcd-main::after { content: none; display: none; }
+  }
 
   /* ---------- Caixas de vidro ---------- */
   :is([data-theme="noite"],[data-theme="cristal"],[data-theme="marcell"],[data-theme="plataforma"]) .arcd-main :is(
@@ -36,14 +57,14 @@
   }
 
   /* Material do vidro por tema: tokens --arcd-glass-* no themeRegistry.js (F13). */
-  /* Preciso: menu lateral azul-marinho sólido (leitura) com item ativo marcado em dourado; cabeçalho em vidro claro. */
+  /* Preciso: menu lateral azul-marinho sólido (leitura); cabeçalho em vidro claro. */
   :is([data-theme="marcell"],[data-theme="plataforma"]) .arcd-topbar {
     background: var(--arcd-chrome-glass) !important;
     border-color: var(--arcd-chrome-border) !important;
     -webkit-backdrop-filter: blur(20px) saturate(140%);
     backdrop-filter: blur(20px) saturate(140%);
   }
-  :is([data-theme="marcell"],[data-theme="plataforma"]) .arcd-sidebar [aria-current="page"] { box-shadow: inset 2px 0 0 var(--mrc-gold); }
+  /* O filete do item atual do menu vem da base (marcell.css), igual em todos os temas. */
   /* Barra inferior do celular: opaca. O cartão é translúcido nestes temas e o operating-contract.css proíbe desfoque nela;
      sem isto, o texto da lista aparece por baixo dos destinos. */
   html:is(:is([data-theme="marcell"],[data-theme="plataforma"]),[data-theme="noite"]) .arcd-mobile-nav { background: var(--arcd-surface-elevated) !important; }
@@ -69,4 +90,5 @@
 /* Impressão e PDF: sem marca d'água nem vidro. */
 @media print {
   html:is([data-theme="noite"],[data-theme="marcell"],[data-theme="plataforma"]) .arcd-app-shell:not([data-tab="tv"]) { background: var(--arcd-print-surface) !important; }
+  html:is([data-theme="noite"],[data-theme="marcell"]) .arcd-app-shell:not([data-tab="tv"]) .arcd-main::after { content: none; display: none; }
 }

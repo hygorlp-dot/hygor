@@ -178,6 +178,8 @@ import { reconciliationCategories } from "./domains/conciliacao/categories.js";
 
 import { gerarRelatorioCaixaObraPDF } from "./reports/work-cash-report.js";
 import { SAVE_QUEUE_STATE } from "./domains/sync/save-queue";
+import { SaveStatus } from "./features/shell/SaveStatus.jsx";
+import { useWatermarkSpace } from "./features/shell/use-watermark-space.js";
 import { useWorkspaceSaving } from "./features/workflow/use-workspace-saving.js";
 import { OPERATIONAL_COMMAND } from "./domains/sync/operational-commands";
 import { createOfflineOperationStore } from "./domains/campo-offline/local-store";
@@ -772,6 +774,8 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
 
   // Layout responsivo
   const { isDesktop, pick } = useBreakpoint();
+  // Marca d'água só na área livre da tela (medida a cada troca de tela e de tamanho).
+  useWatermarkSpace("arcd-main-content", `${tab}:${obraAberta}:${currentUser?.id||""}`);
   const operationalWorkspace=tab!=="tv";
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth();
   const [sidebarResizing, setSidebarResizing] = useState(false);
@@ -788,17 +792,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
   const pontoPending = data
     ? getObraAttendanceSummary(data, today()).some(o => o.hasTeam && !o.completed)
     : false;
-  const syncStatus = {
-    [SAVE_QUEUE_STATE.IDLE]:{
-      label:recoveryAvailable?"Edição protegida pendente":ultimaSync?`Salvo às ${ultimaSync.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}`:"Dados sincronizados",
-      color:recoveryAvailable?C.orange:C.green,
-    },
-    [SAVE_QUEUE_STATE.SAVING]:{label:"Salvando alterações...",color:C.yellowD},
-    [SAVE_QUEUE_STATE.RETRY_SCHEDULED]:{label:"Tentando salvar novamente...",color:C.orange},
-    [SAVE_QUEUE_STATE.OFFLINE]:{label:"Sem conexão · não salvo",color:C.orange},
-    [SAVE_QUEUE_STATE.CONFLICT]:{label:"Conflito de salvamento",color:C.red},
-    [SAVE_QUEUE_STATE.FAILED]:{label:"Alterações ainda não salvas",color:C.red},
-  }[estadoSalvar]||{label:"Verificando salvamento...",color:C.muted};
+
 
   // Alerta: terceiros a pagar esta sexta?
   const tercPending = data ? (() => {
@@ -980,18 +974,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
               <ThemeMenu />
               <HelpButton pageId={tab} allowedTabs={allowedTabs}/>
               <div className="app-header-chat-slot" data-chat-launcher-slot/>
-              <div
-                className="app-save-status"
-                data-testid="save-status"
-                data-state={estadoSalvar}
-                role="status"
-                aria-live="polite"
-                title={syncStatus.label}
-                style={{"--save-status-color":syncStatus.color}}
-              >
-                <span aria-hidden="true" className="app-save-status-dot"/>
-                <span className="app-save-status-label">{syncStatus.label}</span>
-              </div>
+              <SaveStatus state={estadoSalvar} lastSavedAt={ultimaSync} recoveryAvailable={recoveryAvailable}/>
               {/* Badge do usuário - no desktop já aparece no rodapé da sidebar */}
               <div className="app-user-badge" style={{ display: isDesktop ? "none" : "flex", alignItems:"center", gap:"var(--arcd-space-1)", padding:"var(--arcd-space-1) var(--arcd-space-2)", background:"var(--arcd-surface-card)", borderRadius:"var(--arcd-box-radius)", border:`var(--arcd-border-width) solid var(--arcd-border-default)` }}>
                 <div style={{ width:7, height:7, borderRadius:"var(--arcd-radius-pill)", background:ROLES.find(r=>r.v===currentUser?.role)?.color||C.yellow, flexShrink:0 }}/>

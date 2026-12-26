@@ -30,6 +30,12 @@ describe("F5 · vazio, carregando e erro se distinguem além da cor", () => {
     expect(errorIcon.getAttribute("class")).not.toBe(emptyIcon.getAttribute("class"));
   });
 
+  it("só o vazio com span ocupa a linha toda de uma grade", () => {
+    const view = render(<div style={{display:"grid"}}><EmptyState span title="Nenhum diário" /><EmptyState title="Nenhum registro" /></div>);
+    const [comSpan, semSpan] = view.querySelectorAll(".arcd-feedback-state");
+    expect(comSpan.classList.contains("arcd-feedback-state--span")).toBe(true);
+    expect(semSpan.classList.contains("arcd-feedback-state--span")).toBe(false);
+  });
   it("carregando anuncia o estado e mostra o indicador, sem o ícone de vazio", () => {
     vi.useFakeTimers();
     const view = render(<LoadingState label="os registros" />);

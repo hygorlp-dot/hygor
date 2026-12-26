@@ -11,6 +11,8 @@ export const DISTANCE_VIEW_COLORS = Object.freeze({
 const shared = Object.freeze({
   ...foundationTokens,
   "--arcd-nav-focus":"#235bb0",
+  // Filete do item atual do menu lateral (marcell.css): igual em todos os temas.
+  "--arcd-nav-active-marker-width":"3px",
   "--arcd-surface-card":"#ffffff", "--arcd-surface-elevated":"#ffffff",
   "--arcd-tv-canvas":"#101a28", "--arcd-tv-panel":"#1a2636", "--arcd-tv-border":"#405064",
   "--arcd-tv-text":DISTANCE_VIEW_COLORS.text, "--arcd-tv-secondary":DISTANCE_VIEW_COLORS.muted,
@@ -24,6 +26,10 @@ const shared = Object.freeze({
   "--arcd-selection-surface":"#e3d1ae", "--arcd-selection-text":"#0d1b2e",
   // Fundo da área de trabalho, caixas de vidro (vidro-erp.css) e cabeçalho em vidro; números em destaque.
   "--arcd-app-canvas":"var(--arcd-surface-page)", "--arcd-app-canvas-tv":"none",
+  // Marca d'água (decisão do responsável em 25/12/2026: "bem mais discreta"): o emblema sai do fundo
+  // fixo e vai para o fim da área de trabalho, depois do conteúdo (vidro-erp.css), sem passar por trás
+  // de tabelas, indicadores e cartões. A opacidade multiplica a do próprio arquivo (6% claro, 4,5% noite).
+  "--arcd-app-watermark":"none", "--arcd-watermark-opacity":".6", "--arcd-watermark-height":"clamp(7.5rem, 22vh, 13.75rem)",
   "--arcd-glass-surface":"var(--arcd-surface-card)", "--arcd-glass-border":"var(--arcd-border-default)", "--arcd-glass-shadow":"none", "--arcd-glass-solid":"var(--arcd-surface-card)",
   "--arcd-chrome-glass":"var(--arcd-nav-surface)", "--arcd-chrome-border":"var(--arcd-border-default)",
   "--arcd-text-emphasis":"var(--arcd-text-primary)",
@@ -64,7 +70,8 @@ const theme = (id,label,description,tokens,{enabled=true}={}) => Object.freeze({
 // conferia. Os tokens ficam para religar; quem os tinha salvo volta ao padrão (normalizeTheme).
 const desligado = {enabled:false};
 const preciseTokens = Object.freeze({
-  "--arcd-app-canvas":"url('/brand/marcell/emblem-marca-dagua-clara.svg') no-repeat right -6vw top 14vh / min(64vw, 1100px) auto, radial-gradient(70vmax 50vmax at 88% 12%, rgb(185 152 91 / 12%), transparent 60%), radial-gradient(60vmax 50vmax at 8% 92%, rgb(58 90 133 / 14%), transparent 60%), #e9edf1",
+  "--arcd-app-watermark":"url('/brand/marcell/emblem-marca-dagua-clara.svg')",
+  "--arcd-app-canvas":"radial-gradient(70vmax 50vmax at 88% 12%, rgb(185 152 91 / 12%), transparent 60%), radial-gradient(60vmax 50vmax at 8% 92%, rgb(58 90 133 / 14%), transparent 60%), #e9edf1",
   "--arcd-glass-surface":"linear-gradient(135deg, rgb(255 255 255 / 66%), rgb(255 255 255 / 50%) 55%, rgb(255 255 255 / 60%))", "--arcd-glass-border":"rgb(255 255 255 / 78%)",
   "--arcd-glass-shadow":"0 18px 40px -24px rgb(13 27 46 / 32%), inset 0 1px 0 rgb(255 255 255 / 85%)", "--arcd-glass-solid":"#f8fafc",
   "--arcd-chrome-glass":"rgb(255 255 255 / 55%)", "--arcd-chrome-border":"rgb(255 255 255 / 75%)",
@@ -107,7 +114,8 @@ export const themeRegistry = Object.freeze({
     "--arcd-action-primary":"#e2c58f", "--arcd-action-primary-hover":"#efd9ad", "--arcd-action-primary-active":"#c9a46a",
     "--arcd-action-primary-fill":"linear-gradient(135deg,#efd9ad,#c9a46a)",
     "--arcd-app-canvas-tv":"radial-gradient(60vmax 60vmax at 105% -10%, rgb(226 197 143 / 16%), transparent 60%), radial-gradient(55vmax 55vmax at -10% 110%, rgb(64 118 196 / 18%), transparent 60%), #070d18",
-    "--arcd-app-canvas":"url('/brand/marcell/emblem-marca-dagua-noite.svg') no-repeat right -6vw top 14vh / min(64vw, 1100px) auto, linear-gradient(150deg, #10223a 0%, #0a1526 38%, #070d18 70%, #0d1420 100%)",
+    "--arcd-app-watermark":"url('/brand/marcell/emblem-marca-dagua-noite.svg')",
+    "--arcd-app-canvas":"linear-gradient(150deg, #10223a 0%, #0a1526 38%, #070d18 70%, #0d1420 100%)",
     "--arcd-glass-surface":"linear-gradient(135deg, rgb(255 255 255 / 9%), rgb(255 255 255 / 3%) 55%, rgb(255 255 255 / 6%))", "--arcd-glass-border":"rgb(255 255 255 / 14%)",
     "--arcd-glass-shadow":"0 18px 48px rgb(0 0 0 / 28%), inset 0 1px 0 rgb(255 255 255 / 14%)", "--arcd-glass-solid":"#111c2e",
     "--arcd-chrome-glass":"linear-gradient(180deg,rgb(255 255 255 / 6%),rgb(255 255 255 / 2%)),rgb(9 16 29 / 72%)",
@@ -182,8 +190,9 @@ export const themeRegistry = Object.freeze({
     "--arcd-nav-active-surface":"#edf3fc", "--arcd-nav-hover-surface":"#f0f2f5", "--arcd-nav-hover-text":"#202c3d",
     "--arcd-nav-border":"#e4e8ee", "--arcd-nav-brand-text":"#0d1b2e",
   },desligado),
-  // 19/11/2026 (direção Plataforma): caixas de vidro sobre o emblema claro (vidro-erp.css), ação principal em azul-marinho.
-  marcell:theme("marcell","MARCELL Preciso","Menu azul-marinho, caixas de vidro sobre o emblema e ações em azul-marinho.",preciseTokens),
+  // 19/11/2026 (direção Plataforma): caixas de vidro sobre o fundo da marca (vidro-erp.css), ação principal em azul-marinho.
+  // Desde 25/12/2026 o emblema é uma marca d'água discreta, só na área livre da tela (--arcd-app-watermark).
+  marcell:theme("marcell","MARCELL Preciso","Menu azul-marinho, caixas de vidro sobre o fundo da marca e ações em azul-marinho.",preciseTokens),
   plataforma:theme("plataforma","MARCELL Plataforma","Menu azul-ardósia, malha de projeto e caixas de vidro claro sobre a marca MARCELL.",{
     "--arcd-app-canvas":"url('/brand/marcell/emblem-marca-dagua-clara.svg') no-repeat right -6vw top 14vh / min(64vw, 1100px) auto, radial-gradient(70vmax 50vmax at 88% 12%, rgb(185 152 91 / 12%), transparent 60%), radial-gradient(60vmax 50vmax at 8% 92%, rgb(58 90 133 / 14%), transparent 60%), #e9edf1",
     "--arcd-glass-surface":"linear-gradient(135deg, rgb(255 255 255 / 66%), rgb(255 255 255 / 50%) 55%, rgb(255 255 255 / 60%))", "--arcd-glass-border":"rgb(255 255 255 / 78%)",

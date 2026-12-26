@@ -1,5 +1,6 @@
 // @ts-check
 import { useState } from "react";
+import { EmptyState } from "../../../design-system/patterns/FeedbackState.jsx";
 import { PageHeader } from "../../../design-system/patterns/PageHeader.jsx";
 import { Tabs as UiTabs, TabsList as UiTabsList, TabsTrigger as UiTabsTrigger } from "../../../components/ui/tabs.jsx";
 // Componentes de abas sem tipos declarados: mesma base usada no resto da Administração.
@@ -130,9 +131,6 @@ export function Obsoletos({ data, update, showToast, onTab, dispatchCommand }) {
 /** @param {{texto: string}} props */
 export function VazioObs({ texto }) {
   return (
-    <div style={{ padding: "var(--arcd-space-6)", textAlign: "center", background: "var(--arcd-surface-card)",
-                  border: `var(--arcd-border-width) solid var(--arcd-border-default)`, borderRadius: "var(--arcd-box-radius)" }}>
-      <p style={{ fontSize: "var(--arcd-type-body)", color: "var(--arcd-text-secondary)" }}>{texto}</p>
-    </div>
+    <EmptyState description={texto}/>
   );
 }
