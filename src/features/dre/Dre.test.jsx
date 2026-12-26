@@ -165,7 +165,7 @@ it('despesa que não aparece por causa do filtro volta com Limpar filtros',async
 
 it('o resultado financeiro diz que não é apurado, em vez de mostrar R$ 0,00',async()=>{
   await dreEmpresa();
-  expect(container.textContent).toContain('Receitas e encargos financeiros não são apurados neste demonstrativo.');
+  expect(container.textContent).toContain('Tarifas, juros e taxas já estão nas despesas operacionais. Receitas financeiras não são apuradas aqui.');
 });
 
 it('o DRE obras anda de mês pelos botões e o detalhe filtrado oferece Limpar filtros',async()=>{

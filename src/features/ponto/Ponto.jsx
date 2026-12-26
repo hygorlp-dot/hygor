@@ -274,7 +274,7 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
   const [correcaoAtestado,setCorrecaoAtestado]=useState(null);
   const pendingCellsRef=useRef(new Map());
   const [,setPendingCellsRevision]=useState(0);
-  const [ultima,setUltima]=useState(null);        // última troca gravada, para "Desfazer"
+  const [ultima,setUltima]=useState(null);        // última troca gravada, dita acima da grade
   const [falhas,setFalhas]=useState([]);          // gravações não confirmadas, para repetir o mesmo comando
   const {intent:rhIntent,navigate:navigateEmployee}=useWorkflow();
   useEffect(()=>{
@@ -437,19 +437,6 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
     },JSON.stringify(attendanceFor(emp.id,date)||null));
   };
 
-  // Desfazer é marcar de novo o que havia antes. Fica de fora o atestado, que tem
-  // diálogo próprio, e "Sem marcação", que apaga o registro inteiro do dia.
-  const podeDesfazer=ultima&&diasCiclo.includes(ultima.date)&&ultima.registro.status&&ultima.registro.status!==(ultima.anterior?.status||null)
-    &&![ultima.registro.status,ultima.anterior?.status].includes("AT");
-  const desfazer=()=>{
-    const {emp,date,anterior,registro}=ultima,atual=attendanceFor(emp.id,date);
-    setUltima(null);
-    if(atual?.status!==registro.status||(atual.note||"")!==(registro.note||"")){
-      showToast("O ponto deste dia mudou depois. Confira a célula antes de marcar de novo.","error");return;
-    }
-    void salvarCelula(emp,date,anterior||{status:null});
-  };
-
   const openCertificate=(employee,date,alreadyMarked=false)=>{
     if(bloqueadoPorArquivo())return;
     const obraId=obraDoRegistro(employee,date,attendanceFor(employee.id,date));
@@ -576,7 +563,6 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
     {!arqMeta&&<div className="flex min-h-(--arcd-control-height) flex-wrap items-center gap-2 text-sm">
       <span role="status">{pendingCellsRef.current.size?"Salvando…":ultima?`Salvo: ${ultima.emp.name}, ${diaLabel(ultima.date)}, ${ultima.registro.status===(ultima.anterior?.status||null)?"obra do dia trocada"
         :`de ${rotuloSituacao(ultima.anterior?.status)} para ${rotuloSituacao(ultima.registro.status)}`}.`:"Cada marcação é salva na hora."}</span>
-      {podeDesfazer&&<Btn v="secondary" size="sm" onClick={desfazer}>Desfazer</Btn>}
     </div>}
 
     <div className="ponto-geral-table-wrap" role="region" aria-label="Registros de ponto da quinzena" tabIndex={0} style={{overflow:"auto",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",background:"var(--arcd-surface-card)",maxHeight:"70vh"}}>

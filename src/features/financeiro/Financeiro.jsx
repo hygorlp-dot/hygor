@@ -199,8 +199,8 @@ function CentralFiscal({data,update,showToast,currentUser,obraIdFiltro="all",onO
         return {
           type:OPERATIONAL_COMMAND.INVOICE_APPROVED,
           idempotencyKey:`invoice-approve-${n.id}-${uid()}`,
-          // Aceite de divergência vale só para a versão lida na pergunta.
-          expectedVersion:Number((riskAccepted?n:vigente)?.version||0),
+          // Divergência aceita, ou surgida depois do clique, só vale para a versão que a pessoa leu.
+          expectedVersion:Number((riskAccepted||vigente?.divergencias?.length?n:vigente)?.version||0),
           actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
           payload:{invoiceId:n.id,riskAccepted},
         };

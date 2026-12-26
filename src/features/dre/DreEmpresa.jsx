@@ -721,7 +721,7 @@ td.val{text-align:right;font-weight:700;min-width:110px}
           <DResult label="= EBITDA (resultado operacional)" value={dre.ebitda} pct={dre.margemEbitda} size={1}/>
 
           <DSec title="(+/-) Resultado financeiro" color={C.blue}/>
-          <p className="annual-dre__note">Receitas e encargos financeiros não são apurados neste demonstrativo.</p>
+          <p className="annual-dre__note">Tarifas, juros e taxas já estão nas despesas operacionais. Receitas financeiras não são apuradas aqui.</p>
           <DResult label="= Lucro antes do imposto de renda (LAIR)" value={dre.lair}/>
 
           {dre.totalImpostoLucro>0&&(<>

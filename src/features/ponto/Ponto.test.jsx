@@ -348,28 +348,10 @@ it('no celular o resumo é uma linha, a busca espera uma lista longa e o menu fi
   }finally{window.innerWidth=largura;}
 }));
 
-it('na Gestão do ponto a troca é dita acima da grade e Desfazer regrava o que havia',()=>noDia(async()=>{
+it('na Gestão do ponto a troca gravada é dita acima da grade',()=>noDia(async()=>{
   const base=comPresenca();Object.assign(base.attendance.e1['2026-11-23'],{entrada:'07:00',saida:'16:00',ot:1});
   const comando=vi.fn(async()=>({ok:true}));
   await abrirGeral({dispatchAttendanceCommand:comando},base);
   await tecla(container.querySelector('.ponto-dia-cell button[title="Presente"]'),'f');
   expect(container.textContent).toContain('Salvo: Joana Pedreira, 23/11, de Presente para Falta.');
-  const depois=comPresenca();depois.attendance.e1['2026-11-23'].status='F';
-  await abrirGeral({dispatchAttendanceCommand:comando},depois);
-  await act(async()=>naTela('Desfazer').click());
-  expect(comando).toHaveBeenCalledTimes(2);
-  expect(comando.mock.calls[1][0]).toMatchObject({action:'attendance-upsert',date:'2026-11-23',record:{status:'P',entrada:'07:00',saida:'16:00',ot:1}});
-}));
-
-it('Desfazer não grava por cima de quem mudou o dia depois, nem aparece ao apagar o dia',()=>noDia(async()=>{
-  const comando=vi.fn(async()=>({ok:true})),showToast=vi.fn();
-  await abrirGeral({dispatchAttendanceCommand:comando,showToast});
-  await tecla(container.querySelector('.ponto-dia-cell button[title="Presente"]'),'f');
-  const outro=comPresenca();outro.attendance.e1['2026-11-23'].status='M';
-  await abrirGeral({dispatchAttendanceCommand:comando,showToast},outro);
-  await act(async()=>naTela('Desfazer').click());
-  expect(comando).toHaveBeenCalledOnce();expect(showToast.mock.calls.at(-1)[0]).toContain('mudou depois');
-  await act(async()=>container.querySelector('.ponto-dia-cell button[title="Meio dia"]').click());
-  await act(async()=>[...document.querySelectorAll('[role="dialog"] button')].find(b=>b.textContent.includes('Sem marcação')).click());
-  expect(comando).toHaveBeenCalledTimes(2);expect(naTela('Desfazer')).toBeUndefined();
 }));

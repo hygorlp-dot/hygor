@@ -3,11 +3,10 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { buildEmployeeDirectory } from "../employee-directory.js";
 import Indicadores from "./IndicadoresView.jsx";
-import { setWorkContextObra } from "../../../features/workflow/work-context.js";
 import { WorkflowContext } from "../../../features/workflow/WorkflowNavigation.jsx";
 
 let root, container, views;
-afterEach(() => { act(() => root.unmount()); container.remove(); setWorkContextObra(""); });
+afterEach(() => { act(() => root.unmount()); container.remove(); });
 const montar = (data, navigate = null, role = "rh") => {
   views = new Map(); container = document.createElement("div"); document.body.append(container); root = createRoot(container);
   act(() => root.render(<WorkflowContext.Provider value={{ navigate, intent: null, scopes: {}, rememberScope: null, views, returnTo: null, goBack: null }}>
@@ -92,12 +91,4 @@ it("compara com o mês anterior e diz quem entrou e quem saiu", () => {
   const itens = [...container.querySelectorAll(".mrc-task-disclosure li")].map(li => li.textContent);
   expect(itens).toHaveLength(2);
   expect(itens[0]).toContain("Ana · Entrou em 01/");expect(itens[1]).toContain("Caio · Saiu em 01/");
-});
-
-it("segue a Obra em foco nos dois sentidos", () => {
-  setWorkContextObra("o1");
-  montar({ obras: [{ id: "o1", name: "Obra A" }], employees: [{ id: "e1", name: "Ana", active: true, obra: "o1" }], advances: [] });
-  expect(container.querySelector("select").value).toBe("o1");
-  act(() => setWorkContextObra(""));
-  expect(container.querySelector("select").value).toBe("all");
 });

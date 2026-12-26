@@ -803,7 +803,7 @@ export const HELP_GUIDES = [
    pontoGeralObrasPasso1,
    'Localize as situações que precisam de conferência. Se nenhum funcionário aparecer, confira o grupo, período, obra e busca.',
    'Abra os registros e compare horários, origem e informações disponíveis.',
-   'Para alterar a situação, selecione a célula do dia e escolha no menu; nada é gravado antes da escolha. A marcação é salva na hora, e a linha acima da grade mostra a troca. Desfazer volta à situação anterior, exceto em atestado e Sem marcação. Para mudar a obra, use Trocar obra no mesmo menu ou selecione o nome da obra. Pelo teclado, com a célula em foco, P, M e F marcam, as setas mudam de célula e Enter abre o menu. A grade vai de segunda a sexta; o ponto (·) indica dia sem registro.',
+   'Para alterar a situação, selecione a célula do dia e escolha no menu; nada é gravado antes da escolha. A marcação é salva na hora, e a linha acima da grade mostra a troca, de qual situação para qual. Para corrigir, marque a célula de novo. Para mudar a obra, use Trocar obra no mesmo menu ou selecione o nome da obra. Pelo teclado, com a célula em foco, P, M e F marcam, as setas mudam de célula e Enter abre o menu. A grade vai de segunda a sexta; o ponto (·) indica dia sem registro.',
    'Ao escolher Atestado no menu, confira funcionário e data. Selecione uma imagem JPEG ou PNG de até 3 MB e use Confirmar e anexar. Se estiver sem a imagem, use Registrar AT e anexar depois. Use Marcar folga apenas se o dia foi de folga. Nos dias já lançados como atestado, use Anexar atestado. O arquivo fica no prontuário do funcionário, acessível a RH e administradores.',
    'Trate as pendências pelas ações autorizadas e confira o resultado.',
    pontoGeralObrasPasso5,

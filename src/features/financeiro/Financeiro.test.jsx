@@ -45,6 +45,8 @@ it('nota sem divergência conclui sem pergunta',async()=>{
   await act(async()=>botao('Concluir conferência fiscal').click());
   expect(perguntar).not.toHaveBeenCalled();
   expect(dispatchCommand.mock.calls[0][0]({notasFiscais:[{...nota,version:4}]})).toMatchObject({expectedVersion:4,payload:{riskAccepted:false}});
+  // Divergência que surgiu depois do clique não foi lida: vai a versão antiga, e o servidor recusa.
+  expect(dispatchCommand.mock.calls[0][0]({notasFiscais:[{...nota,version:4,divergencias:['Pedido cancelado']}]})).toMatchObject({expectedVersion:3,payload:{riskAccepted:false}});
   perguntar.mockRestore();
 });
 it('nota sem obra, número e valor marca os três campos, foca o primeiro e não grava',async()=>{
