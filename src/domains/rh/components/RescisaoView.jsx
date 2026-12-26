@@ -1,3 +1,4 @@
+import { valorPorExtenso } from '../valor-por-extenso.js';
 import { contar } from "../../../design-system/copy.js";
 import {openReportPreview} from '../../../reports/report-preview.js';
 import {useUnsavedChanges} from '../../../features/workflow/useUnsavedChanges.js';
@@ -278,33 +279,6 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
 </body></html>`;
     openReportPreview(html);
   };
-
-  // Valor por extenso (simplificado até 999.999,99)
-  function valorPorExtenso(n) {
-    if(!n||isNaN(n)) return "zero reais";
-    const inteiro = Math.floor(n);
-    const centavos = Math.round((n - inteiro)*100);
-    const u = ["","um","dois","três","quatro","cinco","seis","sete","oito","nove","dez","onze","doze","treze","quatorze","quinze","dezesseis","dezessete","dezoito","dezenove"];
-    const d = ["","","vinte","trinta","quarenta","cinquenta","sessenta","setenta","oitenta","noventa"];
-    const c = ["","cem","duzentos","trezentos","quatrocentos","quinhentos","seiscentos","setecentos","oitocentos","novecentos"];
-    function grupo(n) {
-      if(n===0) return "";
-      if(n===100) return "cem";
-      const cent = Math.floor(n/100), dez = Math.floor((n%100)/10), un = n%10;
-      const parts = [];
-      if(cent) parts.push(c[cent]);
-      if(dez>=2){ parts.push(d[dez]); if(un) parts.push(u[un]); }
-      else if(dez===1||un) parts.push(u[Math.floor(n%100)>19?un:n%100]);
-      return parts.join(" e ");
-    }
-    const mil = Math.floor(inteiro/1000), resto = inteiro%1000;
-    const partes = [];
-    if(mil>0) partes.push((mil===1?"mil":grupo(mil)+" mil"));
-    if(resto>0) partes.push(grupo(resto)+(resto===1?" real":" reais"));
-    if(partes.length===0) partes.push("zero reais");
-    if(centavos>0) partes.push(grupo(centavos)+(centavos===1?" centavo":" centavos"));
-    return partes.join(" e ");
-  }
 
   // Bug real de fluxo encontrado na auditoria de 20/08/2026 (persona "Riley",
   // crítica de design do módulo RH): o seletor só listava funcionários

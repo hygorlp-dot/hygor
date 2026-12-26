@@ -73,10 +73,11 @@
 .pe-table :is(th, td) { padding: var(--arcd-space-3); vertical-align: middle; text-align: start; border-bottom: var(--arcd-border-width) solid var(--arcd-border-default); }
 
 
-/* O tema trata todo th como cabeçalho de coluna;
-
+/* O tema trata todo th como cabeçalho de coluna; aqui há cabeçalhos de linha. */
+[data-theme] .arcd-main .pe-table tbody th { background: transparent !important; font-size: var(--arcd-type-table) !important; }
+.pe-table tbody td:nth-child(2) { width: 23%; }
 .pe-table tbody tr:last-child :is(th, td) { border-bottom: 0; }
-
+.pe-table tbody tr:hover { background: var(--arcd-surface-subtle); }
 .pe-punch {
   display: inline-flex;
   min-width: 4rem;
