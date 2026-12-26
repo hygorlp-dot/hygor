@@ -263,3 +263,54 @@ it("reconstrói diários, orçamento e ponto separados e confere toda a simulaç
     expect(incomplete.dailyReports).toHaveLength(14);
   }finally{vi.useRealTimers();}
 });
+it("administrador de uma obra só não redefine a senha de quem também acessa outra obra",async()=>{
+  const provision=(obraId,password,who)=>executeClientPortalAdmin({db,companyId:"arcd",data,actor:who,body:{operation:"provision",obraId,email:"cliente@example.com",password,profile:"owner"}});
+  const recusado=await provision("b","SenhaDeTerceiro1234",{...actor,obraId:"b"});
+  expect(recusado.status).toBe(403);expect(recusado.error).toContain("administrador geral");
+  const hash=async()=>(await db.pg.query("select password_hash from client_portal_users")).rows[0].password_hash;
+  expect(verifyPortalPassword("SenhaInicial1234",await hash())).toBe(true);
+  expect((await db.pg.query("select project_id from client_portal_project_memberships")).rows).toEqual([{project_id:"a"}]);
+  expect((await provision("a","SenhaRenovada1234",{...actor,obraId:"a"})).status).toBe(200);
+  expect(verifyPortalPassword("SenhaRenovada1234",await hash())).toBe(true);
+  expect((await provision("b","SenhaGeral12345678",actor)).status).toBe(200);
+});
+it("bloqueio de tentativas guardado no banco recusa a senha certa e as falhas ficam registradas nele",async()=>{
+  const original=db.rpc,calls=[];let blocked=false;
+  db.rpc=(name,args)=>name.startsWith("auth_rate_limit_")?(calls.push([name,args.p_company_id]),Promise.resolve({data:[{blocked:name==="auth_rate_limit_status"&&blocked,retry_after_seconds:60}],error:null})):original(name,args);
+  try{
+    expect((await request("auth/login",{method:"POST",body:{email:"cliente@example.com",password:"SenhaErrada123456"}})).code).toBe(401);
+    expect(calls.map(([name])=>name)).toEqual(["auth_rate_limit_status","auth_rate_limit_failure"]);expect(calls[0][1]).toBe("arcd");
+    blocked=true;
+    const recusado=await request("auth/login",{method:"POST",body:{email:"cliente@example.com",password:"SenhaInicial1234"}});
+    expect(recusado.code).toBe(401);expect(recusado.headers["Set-Cookie"]).toBeUndefined();
+    blocked=false;calls.length=0;
+    const cookie=await login();expect(calls.map(([name])=>name)).toEqual(["auth_rate_limit_status","auth_rate_limit_success"]);
+    blocked=true;
+    expect((await request("auth/password",{cookie,method:"POST",body:{currentPassword:"SenhaInicial1234",password:"SenhaNova123456"}})).code).toBe(401);
+    expect((await request("auth/session",{cookie})).code).toBe(200);
+  }finally{db.rpc=original;}
+});
+it("e-mail sem cadastro também passa pela conferência de senha, para o tempo de resposta não revelar quem tem conta",async()=>{
+  const crypto=(await import("node:crypto")).default,spy=vi.spyOn(crypto,"scryptSync");
+  try{
+    const result=await request("auth/login",{method:"POST",body:{email:"ninguem@example.com",password:"QualquerSenha1234"}});
+    expect(result.code).toBe(401);expect(result.body).toEqual({error:"E-mail ou senha inválidos."});
+    expect(spy.mock.calls.some(([password])=>password==="QualquerSenha1234")).toBe(true);
+  }finally{spy.mockRestore();}
+});
+it("foto e documento de outra obra, ou sem a permissão do perfil, respondem 403 sem consultar o arquivo",async()=>{
+  const source=portalFixture();
+  source.rdos[0].fotos[0].url="/api/microsoft/onedrive?action=file&driveId=drive-privado&itemId=foto-privada";
+  source.obras[0].documentosOneDrive=[{id:"doc-obra",nome:"Documento da obra.pdf",publicarCliente:true,url:"/api/microsoft/onedrive?action=file&driveId=drive-privado&itemId=documento-privado"}];
+  await seedPortalSource(db,source);
+  for(const operation of ["provision","publish"])await executeClientPortalAdmin({db,companyId:"arcd",data:source,actor,body:{operation,obraId:"obra-local",email:"cliente@example.com",password:"SenhaInicial1234",profile:"owner"}});
+  const cookie=await login(),calls=graph.mock.calls.length;
+  expect((await request("projects/outra-obra/media/foto1",{cookie})).code).toBe(403);
+  expect((await request("projects/outra-obra/documents/doc-obra",{cookie})).code).toBe(403);
+  expect((await request("projects/obra-local/media/foto1")).code).toBe(401);
+  expect((await request("projects/obra-local/documents/doc-obra")).code).toBe(401);
+  await db.pg.query("update client_portal_project_memberships set revokes=$1::jsonb where project_id='obra-local'",[JSON.stringify(["downloadDocuments","viewMedia","viewWeeklyUpdates"])]);
+  expect((await request("projects/obra-local/media/foto1",{cookie})).code).toBe(403);
+  expect((await request("projects/obra-local/documents/doc-obra",{cookie})).code).toBe(403);
+  expect(graph.mock.calls.length).toBe(calls);
+});
