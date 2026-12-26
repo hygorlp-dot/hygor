@@ -527,9 +527,10 @@ export const HELP_GUIDES = [
   purpose:'Organizar o acompanhamento dos projetos de engenharia.',
   before:'Confira o projeto, a obra e seu responsável.',
   steps:[
-   'Localize ou cadastre o projeto, conforme seu acesso.',
-   'Abra o projeto para consultar tarefas, documentos e registros disponíveis.',
-   'Atualize a atividade ou o acompanhamento e confira o retorno.',
+   'Use Buscar projetos ou os filtros de situação, obra e responsável. Para cadastrar, use Novo projeto, conforme seu acesso.',
+   'Abra o projeto para ver atividades, links e revisões. Nova atividade cria uma tarefa; Adicionar link guarda o endereço de um arquivo; Editar projeto corrige os dados.',
+   'Na atividade, marque os itens da checklist e use Mover ou reordenar para trocar de etapa. Iniciar cronômetro conta as horas; Pausar cronômetro encerra a contagem. Se outra pessoa mudou o item antes, confira a versão atual e refaça a mudança.',
+   'Em Enviar revisão, escolha uma entrega já guardada em Links e entregas; quem revisa usa Registrar parecer.',
    'Os filtros e a Visualização da carteira (Quadro por etapa ou Lista) aparecem a partir do primeiro projeto. Atividades usa o mesmo Quadro por etapa.',
   ],
   result:'O projeto apresenta a informação atualizada na área correta.',
