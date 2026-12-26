@@ -19,3 +19,5 @@ export function portalDaysLate(dueDate,asOf){
   const late=Math.round((day(asOf)-day(dueDate))/86400000);
   return Number.isFinite(late)&&late>0?late:0;
 }
+// Contato do Financeiro, igual em todas as telas do portal.
+export const PORTAL_FINANCE_CONTACT="Financeiro · financeiro@marcelleng.com.br · (81) 98975-1300";

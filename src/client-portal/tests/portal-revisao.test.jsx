@@ -124,12 +124,12 @@ it("Decisões mostra só as alterações aprovadas e pede a permissão financeir
   expect(canOpenPortalPage(page,{viewDecisions:true,viewChanges:true})).toBe(false);
   const data={decisions:[{id:"d",title:"Decisão pendente"}],approvedChanges:[{id:"c",title:"Aditivo 1",status:"Aprovado",financialImpact:4850,scheduleImpactDays:3}]};
   const node=await open("decisoes",data,{viewFinancial:true,viewChanges:true});
-  expect(node.querySelector("main h2").textContent).toBe("Alterações aprovadas do contrato");
+  expect(node.querySelector("main h2").textContent).toBe("Alterações do contrato");
   expect(node.textContent).toContain("Alteração · Aprovado");expect(node.textContent).toMatch(/R\$\s4\.850,00/);expect(node.textContent).toContain("3 dias");
   expect(node.textContent).not.toContain("Decisões em acompanhamento");expect(node.textContent).not.toContain("Decisão pendente");
   const observer=await open("decisoes",data,{viewChanges:true,viewDecisions:true});
   expect(observer.textContent).toContain("Área indisponível");expect(observer.textContent).not.toContain("Aditivo 1");
-  expect([...observer.querySelectorAll("button,option")].map(item=>item.textContent)).not.toContain("Decisões");
+  expect([...observer.querySelectorAll("button,option")].map(item=>item.textContent)).not.toContain("Alterações do contrato");
 });
 
 it("Pedidos mostra as cotações liberadas com situação em português; o endereço antigo abre o Caixa",async()=>{

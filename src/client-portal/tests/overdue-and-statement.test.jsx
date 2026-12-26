@@ -19,18 +19,22 @@ it('conta os dias de atraso pela data da posição publicada, sem atraso antes o
   expect(portalDaysLate('2026-11-20',undefined)).toBe(0);
 });
 
-it('mostra a quinzena vencida com palavra e dias de atraso',()=>{
+it('mostra o pagamento vencido na voz do cliente, com palavra, data e dias de atraso',()=>{
   const host=render(<ClientContractSummary position={position('2026-12-17','2026-11-20')}/>);
-  expect(host.textContent).toContain('Quinzena vencida');
-  expect(host.textContent).toContain('Vencida há 27 dias');
-  expect(host.textContent).not.toContain('Quinzena a pagar');
+  expect(host.textContent).toContain('Você tem um pagamento vencido');
+  expect(host.textContent).toContain('Vencido há 27 dias');
+  expect(host.textContent).toContain('Medição da quinzena · venceu em 20 de nov. de 2026');
+  expect(host.textContent.replace(/\s/g,' ')).toContain('Valor da cobrança R$ 10.000,00 · você pagou R$ 3.400,00');
+  expect(host.textContent).toContain('Dúvidas sobre o pagamento: Financeiro · financeiro@marcelleng.com.br · (81) 98975-1300.');
+  expect(host.textContent).not.toContain('Você tem a pagar');
+  for(const texto of ['Quinzena vencida','recebido','Valor emitido'])expect(host.textContent).not.toContain(texto);
 });
 
-it('mantém a quinzena a pagar sem alerta antes do vencimento ou com parcela sem data',()=>{
+it('mantém o valor a pagar sem alerta antes do vencimento ou com parcela sem data',()=>{
   const beforeDue=render(<ClientContractSummary position={position('2026-11-15','2026-11-20')}/>);
-  expect(beforeDue.textContent).toContain('Quinzena a pagar');expect(beforeDue.textContent).not.toContain('Vencida');
+  expect(beforeDue.textContent).toContain('Você tem a pagar');expect(beforeDue.textContent).toContain('vence em 20 de nov. de 2026');expect(beforeDue.textContent).not.toContain('encid');
   const noDate=render(<ClientContractSummary position={position('2026-12-17',null)}/>);
-  expect(noDate.textContent).toContain('A confirmar');expect(noDate.textContent).not.toContain('Vencida');
+  expect(noDate.textContent).toContain('vencimento a confirmar');expect(noDate.textContent).not.toContain('encid');
 });
 
 it('sinaliza só as medições não recebidas que passaram do vencimento',()=>{

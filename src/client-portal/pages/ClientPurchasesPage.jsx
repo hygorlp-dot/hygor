@@ -23,7 +23,7 @@ export function ClientPurchasesPage({data,onNavigate}){
     {orders.length>limit&&<Button variant="secondary" onClick={()=>setLimit(value=>value+20)}>Mostrar mais pedidos</Button>}
     {data.quotations?.length>0&&<section className="arcd-client-section"><h3>Cotações</h3>{data.quotations.map(quotation=><details key={quotation.id} className="arcd-client-disclosure"><summary><div><strong>{quotation.material||"Cotação"}</strong><span>{portalDate(quotation.date)} · {portalNumber(quotation.quantity)} {quotation.unit} · {quoteStatus(quotation.status)}</span></div><strong>{contar(quotation.proposals?.length||0,"proposta","propostas")}</strong><span className="arcd-client-disclosure__action"><span className="arcd-client-disclosure__show">Ver propostas</span><span className="arcd-client-disclosure__hide">Recolher cotação</span><ChevronDown aria-hidden="true"/></span></summary><div className="arcd-client-disclosure__body"><ul>{quotation.proposals?.map((proposal,index)=><li key={index}>{proposal.supplierName} · {portalMoney(proposal.total)} · prazo de {contar(proposal.leadTimeDays||0,"dia","dias")}{proposal.selected?" · proposta escolhida":""}</li>)}</ul></div></details>)}</section>}
     {standalone>0&&<p>{contar(standalone,"nota fiscal","notas fiscais")} sem pedido vinculado {standalone===1?"está":"estão"} em Notas fiscais.{onNavigate&&<> <Button variant="secondary" onClick={()=>onNavigate("invoices")}>Abrir Notas fiscais</Button></>}</p>}
-    <p className="arcd-client-muted">Pedido representa compromisso de compra e não é somado como custo; consulte Gastos por categoria para o custo reconhecido.</p>
+    <p className="arcd-client-muted">Pedido representa compromisso de compra e não é somado como custo; consulte Gastos por categoria para o custo da obra.</p>
   </section>;
 }
 
@@ -36,6 +36,6 @@ export function ClientInvoicesPage({data}){
     <Input label="Pesquisar nota ou fornecedor" type="search" value={query} onChange={event=>{setQuery(event.target.value);setLimit(20);}}/>
     {invoices.length?<div className="arcd-client-stack">{invoices.slice(0,limit).map(invoice=><ClientInvoiceRecord key={invoice.id} heading="h3" invoice={invoice} orderNumber={orderNumbers.get(invoice.orderId)||""}/>)}</div>:<EmptyState title="Nenhuma nota fiscal neste recorte" description="Revise a busca ou aguarde a liberação pela equipe."/>}
     {invoices.length>limit&&<Button variant="secondary" onClick={()=>setLimit(value=>value+20)}>Mostrar mais notas</Button>}
-    <p className="arcd-client-muted">A ausência de anexo não confirma ausência de compra. Notas não são somadas como custos; consulte Gastos por categoria para o custo reconhecido.</p>
+    <p className="arcd-client-muted">A ausência de anexo não confirma ausência de compra. Notas não são somadas como custos; consulte Gastos por categoria para o custo da obra.</p>
   </section>;
 }

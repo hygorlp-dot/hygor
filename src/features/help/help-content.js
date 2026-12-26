@@ -177,7 +177,7 @@ const finRecuperacaoSteps=[
 ];
 const finRecuperacaoAttention='A recarga não envia automaticamente. Não é backup: depende dos dados deste navegador; sem armazenamento, o envio é bloqueado. Abas compartilham o rascunho. Registro indisponível mantém o trabalho salvo; confira a origem e as permissões. Se o armazenamento falhar na retomada, mantenha a ficha aberta e confira o histórico antes de outra operação. Em abas antigas, copie as edições não salvas antes de recarregar após uma atualização do ERP.';
 const clienteComprasBefore='Confira a obra e seu perfil de acesso. Para anexos, é necessária a permissão de documentos.';
-const clienteAdministracaoEquipePasso8='No fim da tela, em Prestação de contas em PDF, confira Período do arquivo e use Baixar prestação de contas. Em Financeiro, o relatório usa o mês atual até a data do download.';
+const clienteAdministracaoEquipePasso8='Em Prestação de contas em PDF, confira Período do arquivo e use Baixar prestação de contas. No Início e em Contrato e pagamentos, o relatório usa o mês atual até a data do download.';
 const clienteAdministracaoEquipePasso9='Compartilhar PDF abre o compartilhamento do aparelho; escolha o WhatsApp e confira a conversa. No computador sem essa função, o PDF é baixado para anexar. Preparar e-mail com PDF baixa um rascunho com o anexo: abra na conta correta, confira o destinatário e conclua o envio no aplicativo de e-mail.';
 
 export const HELP_GUIDES = [
@@ -2366,7 +2366,7 @@ export const HELP_GUIDES = [
    'Confira o nome da obra. Se houver mais de uma, escolha Obra em acompanhamento.',
   ],
   result:'A obra vinculada aparece com as abas permitidas ao seu perfil.',
-  attention:'Se esqueceu a senha, peça a redefinição à equipe. Não há envio automático de e-mail nem cadastro aberto. Links compartilhados antigos não substituem o login individual.',
+  attention:'Se esqueceu a senha, peça a redefinição pelo contato do Financeiro mostrado abaixo do formulário. Não há envio automático de e-mail nem cadastro aberto. Links compartilhados antigos não substituem o login individual.',
  },
  {
   id:'cliente_inicio',
@@ -2374,13 +2374,14 @@ export const HELP_GUIDES = [
   purpose:'Consultar o resumo e escolher a área desejada.',
   before:'Confira a obra selecionada e a data do resumo.',
   steps:[
-   'Confira primeiro Avanço físico, fase, previsão de término e a data de atualização. Sem informação, o avanço não aparece como zero. Estimativa pelo cronograma é identificada e pode ser diferente de uma medição confirmada. Se a fase não estiver informada, solicite a conferência à equipe. Use Ver diário e fotos para abrir os registros diários.',
-   'Depois leia Contrato e quinzena, o Percentual acumulado do contrato, seu valor correspondente e a parcela emitida ainda a pagar. Se o vencimento já passou na data da posição, o cartão mostra Quinzena vencida e Vencida há, com o número de dias. Use Ver contrato e recebimentos junto à cobrança para consultar suas medições e recebimentos. Confira também Mão de obra até a data indicada.',
-   'As abas estão agrupadas em Evolução da obra e Custos e compras. Escolha a área desejada. No celular, use Abas do portal do cliente.',
+   'Confira primeiro Avanço físico, fase, previsão de término e a data de atualização. Se a previsão já passou na data dos dados, aparece Prazo previsto vencido há, com os dias. Sem informação, o avanço não aparece como zero. Estimativa pelo cronograma é identificada e pode ser diferente de uma medição confirmada. Se a fase não estiver informada, solicite a conferência à equipe. Use Ver diário e fotos para abrir os registros diários.',
+   'Depois leia Pagamentos do contrato: Você tem a pagar mostra o saldo da cobrança emitida, o vencimento, quanto você já pagou e o contato do Financeiro. Se o vencimento já passou na data da posição, o cartão mostra Você tem um pagamento vencido e Vencido há, com o número de dias. Use Ver contrato e pagamentos para consultar as medições. Quem pode baixar documentos e ver custos encontra logo abaixo Baixar prestação de contas.',
+   'No fim, confira Custo da obra (o que a obra já consumiu, pago ou não), Você pagou à construtora (parcelas do contrato já pagas) e Saldo do caixa da obra (entradas menos saídas do caixa).',
+   'As abas estão agrupadas em Evolução da obra e Custos e compras. Escolha a área desejada. No celular, use Páginas do portal. Administração e equipe só aparece depois de liberada.',
    'Use Atualizar consulta para buscar os dados atuais. Use Ajuda para consultar as orientações sem sair da tela.',
   ],
   result:'O conteúdo corresponde à obra e às permissões do seu acesso. O tema MARCELL Vidro usa painéis translúcidos; a residência ao fundo é ilustrativa e não altera as fotos dos diários.',
-  attention:'Resumo e documentos avulsos são publicados pela equipe; as demais áreas mostram os registros atuais, quando liberadas. O percentual acumulado não é uma nova cobrança: Quinzena a pagar é o saldo da parcela emitida, após recebimentos. Sem medição emitida, aparece Aguardando medição. Contrato por valor indica que as medições não informam percentual acumulado. Uma parcela sem vencimento continua em aberto, com data A confirmar; peça a conferência à equipe. Um recebimento excedente não reduz automaticamente o saldo de outra parcela. Mão de obra própria e benefícios usam os dias registrados até a data da consulta.',
+  attention:'Resumo e documentos avulsos são publicados pela equipe; as demais áreas mostram os registros atuais, quando liberadas. O percentual acumulado não é uma nova cobrança: Você tem a pagar é o saldo da parcela emitida, após os pagamentos. Sem medição emitida, aparece Aguardando medição. Contrato por valor indica que as medições não informam percentual acumulado. Uma parcela sem vencimento continua em aberto, com data A confirmar; peça a conferência à equipe. Um recebimento excedente não reduz automaticamente o saldo de outra parcela. Mão de obra própria e benefícios usam os dias registrados até a data da consulta.',
  },
  {
   id:'cliente_fotos',
@@ -2404,7 +2405,7 @@ export const HELP_GUIDES = [
   steps:[
    'Abra Avanço físico.',
    'Leia os percentuais, as datas planejadas e a situação das etapas.',
-   'Confira as atualizações da equipe. Para os registros e fotos por dia, abra Diário da obra.',
+   'Confira as três atualizações mais recentes da equipe. Para as demais e para as fotos por dia, use Ver diário da obra.',
   ],
   result:'A execução compartilhada aparece por etapa e no resumo da obra.',
   attention:'O avanço usa a mesma regra oficial do ERP: percentual acumulado confirmado das medições técnicas aprovadas; sem elas, medição percentual de cobrança. Sem ambas, usa o cronograma, ponderado pela duração das etapas, como o painel de gestão do ERP. Cada etapa mostra o avanço mais recente, inclusive o lançado no diário de obra, com o nome da etapa do orçamento. Previsão de término inclui o prazo dos aditivos aprovados e não é garantia contratual nem comprovação de pagamento.',
@@ -2416,11 +2417,11 @@ export const HELP_GUIDES = [
   before:'Confira a obra e a data da consulta.',
   steps:[
    'Abra Gastos por categoria.',
-   'Compare Custo reconhecido e Pagamentos registrados; depois confira Mão de obra até a data indicada e os benefícios.',
-   'Leia cada categoria, da maior para a menor. Parte do custo mostra quanto a categoria representa do custo reconhecido. Se aparecer Custos em conferência, peça à equipe a revisão da base e atualize a consulta depois.',
+   'Compare Custo da obra e Custo já pago; depois confira Mão de obra até a data indicada e os benefícios.',
+   'Leia cada categoria, da maior para a menor. Parte do custo mostra quanto a categoria representa do custo da obra. Se aparecer Custos em conferência, peça à equipe a revisão da base e atualize a consulta depois.',
   ],
   result:'Os totais usam a mesma origem financeira do ERP, sem nomes ou salários individuais.',
-  attention:'Materiais e outras fontes seguem a competência registrada até o mês da consulta. Mão de obra própria e benefícios ficam limitados aos dias até a data de consulta, conforme o motor do ERP, incluindo encargos e feriados devidos. Pagamento segue sua data real, inclusive quando feito diretamente pelo cliente ao fornecedor. Pedido é compromisso e entrega é estoque; não some esses fatos ao custo reconhecido.',
+  attention:'Materiais e outras fontes seguem a competência registrada até o mês da consulta. Mão de obra própria e benefícios ficam limitados aos dias até a data de consulta, conforme o motor do ERP, incluindo encargos e feriados devidos. Pagamento segue sua data real, inclusive quando feito diretamente pelo cliente ao fornecedor. Pedido é compromisso e entrega é estoque; não some esses fatos ao custo da obra.',
  },
  {
   id:'cliente_caixa',
@@ -2440,11 +2441,11 @@ export const HELP_GUIDES = [
  {
   id:'cliente_orcamento',
   title:'Cliente · Previsto e realizado por etapa',
-  purpose:'Comparar a previsão aprovada com o custo reconhecido e o valor pago.',
+  purpose:'Comparar a previsão aprovada com o custo da obra e o valor pago.',
   before:'Confira a obra e o orçamento de controle aprovado.',
   steps:[
    'Abra Previsto e realizado.',
-   'Leia Previsto, Realizado (custo), Pago e Previsto menos realizado para cada etapa.',
+   'Leia Previsto, Realizado (custo), Pago e Diferença para o previsto em cada etapa. A diferença diz Acima do previsto ou Abaixo do previsto junto do valor.',
    'Confira Etapa ainda não informada. Se o previsto estiver indisponível, solicite a conferência da versão aprovada do orçamento.',
   ],
   result:'A comparação apresenta cada etapa sem somar previsão, custo e pagamento.',
@@ -2501,7 +2502,7 @@ export const HELP_GUIDES = [
   steps:[
    'Abra Administração e equipe em Custos e compras. Escolha Mês da consulta; mês em andamento considera os registros até a data indicada.',
    'Confira Administração a emitir, Taxa do contrato e Já emitido como administração. Abra Como chegamos ao valor para conferir a base. O valor a emitir é uma estimativa; a consulta não cria cobrança.',
-   'Leia Custos da equipe para repasse. O custo reconhecido já contém encargos e provisões. Os complementos somam somente a diferença que ainda falta para a reserva do mês, sem repetir a mesma reserva.',
+   'Leia Custos da equipe para repasse. Já no custo da obra contém encargos e provisões. Os complementos somam somente a diferença que ainda falta para a reserva do mês, sem repetir a mesma reserva.',
    'Em Detalhes da equipe, escolha Folha detalhada, Provisionamentos ou Folha de ponto. Use Buscar funcionário ou função e Ver detalhes no nome desejado. No celular, use o seletor Detalhes da equipe.',
    'Na Folha detalhada, confira remuneração, benefícios, encargos, custo, reserva adicional e repasse previsto. Líquido de folha fechada só aparece quando houver fechamento e rateio para a obra; não confirma pagamento.',
    'Em Provisionamentos, confira 13º, férias e adicional de um terço, FGTS, multa e outras reservas. No mês em andamento os valores podem mudar. Funcionário sem reserva ou sem base precisa de conferência no ERP.',
@@ -2510,17 +2511,17 @@ export const HELP_GUIDES = [
    clienteAdministracaoEquipePasso9,
   ],
   result:'A taxa usa as categorias do contrato. Quando a mão de obra integra a base, a reserva adicional também compõe a base prevista. Todos os custos reconhecidos da equipe, inclusive rescisões e históricos sem detalhe, permanecem no repasse.',
-  attention:'Base incompleta aparece Em apuração, não como zero. Encargos complementares e reserva adicional são previsões de cobrança, não custo reconhecido nem pagamento. EPI e exames seguem as despesas reais da obra e não entram de novo na reserva. Valor emitido não equivale a recebido, e líquido fechado não equivale a pago. Motivos médicos, CPF, PIX e dados de outras obras não são publicados. No PDF, o saldo do caixa vai até o dia da consulta: relatórios de dias diferentes podem ter saldos diferentes. Nenhuma cobrança ou mensagem é enviada automaticamente. O WhatsApp do financeiro é (81) 98975-1300. As notas originais ficam em Notas fiscais. Se o custo não estiver liberado ou estiver em conferência, o download é bloqueado.',
+  attention:'Base incompleta aparece Em apuração, não como zero. Encargos complementares e reserva adicional são previsões de cobrança, não custo da obra nem pagamento. EPI e exames seguem as despesas reais da obra e não entram de novo na reserva. Valor emitido não equivale a recebido, e líquido fechado não equivale a pago. Motivos médicos, CPF, PIX e dados de outras obras não são publicados. No PDF, o saldo do caixa vai até o dia da consulta: relatórios de dias diferentes podem ter saldos diferentes. Nenhuma cobrança ou mensagem é enviada automaticamente. O WhatsApp do financeiro é (81) 98975-1300. As notas originais ficam em Notas fiscais. Se o custo não estiver liberado ou estiver em conferência, o download é bloqueado.',
  },
  {
   id:'cliente_financeiro',
-  title:'Cliente · Contrato e recebimentos',
+  title:'Cliente · Contrato e pagamentos',
   purpose:'Consultar o resumo contratual compartilhado.',
   before:'Confira a obra e as condições do contrato.',
   steps:[
-   'No Início, use Ver contrato e recebimentos junto à cobrança, ou escolha Financeiro em Documentos, contrato e conta.',
-   'Na tela Contrato e recebimentos, confira Percentual acumulado do contrato e Valor correspondente. Em Quinzena a pagar, confira valor emitido, recebido e vencimento. Depois do vencimento, o cartão passa a Quinzena vencida e mostra Vencida há com os dias de atraso; em Medições publicadas, a medição ainda não recebida também mostra Vencida há. Compare depois o resumo contratual e as medições.',
-   'Leia as medições e os recebimentos publicados. Data do recebimento é o dia em que o valor entrou, não o vencimento. Contrato por valor e Medição por valor, sem percentual informado explicam a ausência do percentual. Parcela sem vencimento continua no saldo, com data A confirmar. Recebido e Em aberto contam as baixas das medições e os pagamentos avulsos vinculados à parcela, como PIX. Aportes aparecem em Caixa da obra, não como pagamento do contrato.',
+   'No Início, use Ver contrato e pagamentos junto à cobrança, ou escolha Financeiro em Documentos, contrato e conta.',
+   'Na tela Contrato e pagamentos, confira em Você tem a pagar o saldo, o valor da cobrança, quanto você pagou e o vencimento. Depois do vencimento, o cartão passa a Você tem um pagamento vencido e mostra Vencido há com os dias de atraso; em Medições publicadas, a medição ainda não paga mostra Vencida há. Esta medição é o percentual do contrato cobrado nela; Acumulado até ela soma as medições anteriores. Confira também Percentual acumulado do contrato e Valor correspondente.',
+   'Leia as medições e Seus pagamentos. Data do pagamento é o dia em que o valor entrou, não o vencimento. Contrato por valor e Medição por valor, sem percentual informado explicam a ausência do percentual. Parcela sem vencimento continua no saldo, com data A confirmar. Pago e Em aberto contam as baixas das medições e os pagamentos avulsos vinculados à parcela, como PIX. Aportes aparecem em Caixa da obra, não como pagamento do contrato.',
    clienteAdministracaoEquipePasso8,
    clienteAdministracaoEquipePasso9,
   ],
@@ -2542,11 +2543,11 @@ export const HELP_GUIDES = [
  },
  {
   id:'cliente_decisoes',
-  title:'Cliente · Alterações aprovadas do contrato',
+  title:'Cliente · Alterações do contrato',
   purpose:'Consultar os aditivos aprovados, com valor e prazo. A aba aparece para quem consulta o financeiro do contrato.',
   before:'Confira a obra e os documentos do contrato.',
   steps:[
-   'Em Documentos, contrato e conta, escolha Decisões.',
+   'Em Documentos, contrato e conta, escolha Alterações do contrato.',
    'Leia a situação, o valor e o prazo informados em cada alteração.',
    'Combine a aprovação formal com a equipe pelo canal previsto no contrato.',
   ],

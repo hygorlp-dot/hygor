@@ -11,5 +11,5 @@ function Decision({ item, label }) {
 
 export function ClientDecisionsPage({ data = {} }) {
   const changes = data.approvedChanges || [];
-  return <div className="arcd-client-page"><header className="arcd-client-page__header"><p>Alinhamentos</p><h2>Alterações aprovadas do contrato</h2><span>Aditivos aprovados, com valor e prazo informados pela equipe. Aprovações formais seguem o canal indicado no contrato.</span></header><section className="arcd-client-section">{changes.length ? <div className="arcd-client-stack">{changes.map(item => <Decision key={item.id} item={item} label="Alteração" />)}</div> : <p className="arcd-client-muted">Não há alterações contratuais publicadas.</p>}</section></div>;
+  return <div className="arcd-client-page"><header className="arcd-client-page__header"><p>Alinhamentos</p><h2>Alterações do contrato</h2><span>Aditivos aprovados, com valor e prazo informados pela equipe. Aprovações formais seguem o canal indicado no contrato.</span></header><section className="arcd-client-section">{changes.length ? <div className="arcd-client-stack">{changes.map(item => <Decision key={item.id} item={item} label="Alteração" />)}</div> : <p className="arcd-client-muted">Não há alterações contratuais publicadas.</p>}</section></div>;
 }

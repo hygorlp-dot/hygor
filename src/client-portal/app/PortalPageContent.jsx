@@ -25,7 +25,7 @@ export function PortalPageContent({active,allowed,portalData,permissions={},navi
     : active==="purchases" ? <ClientPurchasesPage data={portalData} onNavigate={navigate}/>
     : active==="invoices" ? <ClientInvoicesPage data={portalData}/>
     : active==="home" ? <ClientDashboard data={portalData} permissions={permissions} onNavigate={navigate}/>
-      : active==="progress" ? <ClientProgressPage data={portalData}/>
+      : active==="progress" ? <ClientProgressPage data={portalData} onOpenDiary={permissions.viewMedia||permissions.viewWeeklyUpdates?()=>navigate("photos"):undefined}/>
         : active==="decisions" ? <ClientDecisionsPage data={portalData}/>
           : active==="documents" ? <ClientDocumentsPage data={portalData}/>
             : active==="account" ? <ClientAccountPage onSessionEnded={onLogout}/>

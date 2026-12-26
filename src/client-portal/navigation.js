@@ -8,8 +8,8 @@ export const PORTAL_PAGES = Object.freeze([
   {id:"purchases",path:"pedidos",label:"Pedidos",help:"cliente_compras",capabilities:["viewProcurement"]},
   {id:"invoices",path:"notas-fiscais",label:"Notas fiscais",help:"cliente_notas",capabilities:["viewProcurement"]},
   {id:"administration",path:"administracao-equipe",label:"Administração e equipe",help:"cliente_administracao_equipe",capabilities:["viewAdministrationTeam"]},
-  {id:"decisions",path:"decisoes",label:"Decisões",help:"cliente_decisoes",capabilities:["viewFinancial"],requires:["viewChanges"]},
-  {id:"financial",path:"financeiro",label:"Financeiro",help:"cliente_financeiro",capabilities:["viewFinancial"]},
+  {id:"decisions",path:"decisoes",label:"Alterações do contrato",help:"cliente_decisoes",capabilities:["viewFinancial"],requires:["viewChanges"]},
+  {id:"financial",path:"financeiro",label:"Contrato e pagamentos",help:"cliente_financeiro",capabilities:["viewFinancial"]},
   {id:"documents",path:"documentos",label:"Documentos",help:"cliente_documentos",capabilities:["downloadDocuments"]},
   {id:"account",path:"conta",label:"Minha conta",help:"cliente_conta"},
 ]);

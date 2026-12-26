@@ -17,5 +17,7 @@ export function ClientPortalRouter({portalData,permissions={},...sessionProps}) 
     navigatePortal(portalProjectPath(sessionProps.selectedProject||route.projectId||portalData.project.id,next.path));
   };
   const content=<PortalPageContent active={active} allowed={allowed} portalData={portalData} permissions={permissions} navigate={navigate} onLogout={sessionProps.onLogout}/>;
-  return <ClientPortalShell project={portalData.project} active={active} permissions={permissions} onNavigate={navigate} {...sessionProps}>{content}</ClientPortalShell>;
+  // Sem dado liberado, Administração e equipe sai do menu; o endereço direto continua explicando.
+  const hidden=portalData.administrationTeam?.[0]||active==="administration"?[]:["administration"];
+  return <ClientPortalShell project={portalData.project} active={active} permissions={permissions} onNavigate={navigate} hiddenPages={hidden} {...sessionProps}>{content}</ClientPortalShell>;
 }

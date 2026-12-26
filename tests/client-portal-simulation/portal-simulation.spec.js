@@ -33,7 +33,7 @@ for(const width of [1440,390])test(`prestação de contas leva o mês no arquivo
   await page.getByRole('textbox',{name:'E-mail'}).fill('cliente@example.test');
   await page.getByLabel('Senha',{exact:false}).fill('ClienteLocal1234');
   await page.getByRole('button',{name:'Entrar no portal',exact:true}).click();
-  await page.getByRole('button',{name:'Ver contrato e recebimentos',exact:true}).click();
+  await page.getByRole('button',{name:'Ver contrato e pagamentos',exact:true}).click();
   const actions=page.getByRole('region',{name:'Prestação de contas',exact:true});
   await expect(actions.getByRole('note')).toContainText('Mês atual, até a data do download');
   const response=page.waitForResponse(result=>result.url().includes('/statement?format=pdf'));
@@ -64,11 +64,11 @@ for(const width of [1440,390])test(`confere a obra simulada por todas as abas em
   expect(portal.dailyReports).toHaveLength(14);expect(portal.publishedMedia).toHaveLength(13);
   expect(portal.contractPositions[0]).toMatchObject({contractCurrent:110000,accumulatedPercentage:50,accumulatedAmount:55000});
   await expect(page.getByText("78%",{exact:true})).toBeVisible();await expect(page.getByText(brl.format(cut.laborToDate),{exact:true})).toBeVisible();await expect(page.getByText(brl.format(cut.recognized),{exact:true})).toBeVisible();
-  await page.getByRole("button",{name:"Ver contrato e recebimentos",exact:true}).click();await expect(page).toHaveURL(/\/financeiro$/);await expect(page.getByRole("heading",{name:"Contrato e recebimentos",exact:true})).toBeVisible();await expect(page.getByText("Percentual contratual informado: 40,91%",{exact:false})).toBeVisible();await expect(page.getByText("novembro de 2026",{exact:false}).first()).toBeVisible();await page.goBack();await expect(page.getByRole("heading",{name:"Acompanhamento da obra",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Ver contrato e pagamentos",exact:true}).click();await expect(page).toHaveURL(/\/financeiro$/);await expect(page.getByRole("heading",{name:"Contrato e pagamentos",exact:true})).toBeVisible();await expect(page.getByText("Acumulado até ela: 40,91%",{exact:false})).toBeVisible();await expect(page.getByText("novembro de 2026",{exact:false}).first()).toBeVisible();await page.goBack();await expect(page.getByRole("heading",{name:"Acompanhamento da obra",exact:true})).toBeVisible();
   await expect(page.locator(".arcd-client-financial-grid article").first()).toHaveCSS("background-color","rgba(248, 251, 253, 0.76)");
   await page.screenshot({path:`artifacts/portal-simulation-overview-${width}.png`,fullPage:true});
   const visit=async(id,label)=>{
-    if(width===390)await page.getByRole("combobox",{name:"Abas do portal do cliente",exact:true}).selectOption(id);
+    if(width===390)await page.getByRole("combobox",{name:"Páginas do portal",exact:true}).selectOption(id);
     else{const button=page.getByRole("button",{name:label,exact:true});if(!await button.isVisible())await page.locator(".workspace-navigation__tools>summary").click();await button.click();}
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   };
@@ -103,10 +103,12 @@ for(const width of [1440,390])test(`confere a obra simulada por todas as abas em
   await expect(page.getByText("10 de nov. de 2026 · R$ 2.500,00 · Pedido PC-SIM-002",{exact:true})).toBeVisible();await expect(page.getByText("5 de nov. de 2026 · R$ 1.000,00 · Pedido PC-001",{exact:true})).toBeVisible();
   await expect(page.getByRole("link",{name:"Nota fiscal ilustrativa 2002.pdf",exact:true})).toHaveAttribute("href","https://files.example.test/nota-2002.pdf");
   await page.screenshot({path:`artifacts/portal-simulation-invoices-${width}.png`,fullPage:true});
-  await visit("financial","Financeiro");await expect(page.getByRole("heading",{name:"Contrato e recebimentos",exact:true})).toBeVisible();await expect(page.getByText(brl.format(afterThirdDay?48400:47500),{exact:true})).toBeVisible();await expect(page.getByText(brl.format(afterThirdDay?6600:7500),{exact:true}).first()).toBeVisible();
+  await visit("financial","Contrato e pagamentos");await expect(page.getByRole("heading",{name:"Contrato e pagamentos",exact:true})).toBeVisible();await expect(page.getByText(brl.format(afterThirdDay?48400:47500),{exact:true})).toBeVisible();await expect(page.getByText(brl.format(afterThirdDay?6600:7500),{exact:true}).first()).toBeVisible();
   await page.screenshot({path:`artifacts/portal-simulation-contract-${width}.png`,fullPage:true});
   await visit("documents","Documentos");await expect(page.getByRole("heading",{name:"Cronograma ilustrativo.pdf",exact:true})).toBeVisible();
-  await visit("decisions","Decisões");await expect(page.getByText("Ampliação de escopo ilustrativa",{exact:true})).toBeVisible();await expect(page.getByRole("heading",{name:"Alterações aprovadas do contrato",exact:true})).toBeVisible();await expect(page.getByText("Alteração · Aprovado",{exact:true})).toBeVisible();await expect(page.getByText("Decisões em acompanhamento",{exact:true})).toHaveCount(0);
+  await visit("decisions","Alterações do contrato");await expect(page.getByText("Ampliação de escopo ilustrativa",{exact:true})).toBeVisible();await expect(page.getByRole("heading",{name:"Alterações aprovadas do contrato",exact:true})).toBeVisible();await expect(page.getByText("Alteração · Aprovado",{exact:true})).toBeVisible();await expect(page.getByText("Decisões em acompanhamento",{exact:true})).toHaveCount(0);
+  // A divisória separa os itens; depois do último não sobra linha.
+  expect(await page.locator("article.arcd-client-record").last().evaluate(item=>getComputedStyle(item).borderBottomWidth)).toBe("0px");
   await visit("account","Minha conta");await expect(page.getByRole("button",{name:"Alterar senha",exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Ajuda",exact:true}).click();await expect(page.getByRole("heading",{name:"Cliente · Alterar senha e sair",exact:true})).toBeVisible();await page.getByRole("button",{name:"Fechar ajuda",exact:true}).click();
 });

@@ -172,9 +172,9 @@ Conteúdo gerado de `src/features/help/help-content.js`, a mesma fonte da ajuda 
 - [Cliente · Notas fiscais](#guia-cliente_notas)
 - [Folha · Reservas no repasse ao cliente](#guia-folha_repasse)
 - [Cliente · Administração e equipe](#guia-cliente_administracao_equipe)
-- [Cliente · Contrato e recebimentos](#guia-cliente_financeiro)
+- [Cliente · Contrato e pagamentos](#guia-cliente_financeiro)
 - [Cliente · Documentos da obra](#guia-cliente_documentos)
-- [Cliente · Alterações aprovadas do contrato](#guia-cliente_decisoes)
+- [Cliente · Alterações do contrato](#guia-cliente_decisoes)
 - [Cliente · Alterar senha e sair](#guia-cliente_conta)
 - [Administrador · Login e senha dos clientes](#guia-cliente_acessos)
 - [Conciliação · Vincular extrato à conta](#guia-conc_vincular_ofx)
@@ -4164,7 +4164,7 @@ A obra vinculada aparece com as abas permitidas ao seu perfil.
 
 ### O que merece atenção
 
-Se esqueceu a senha, peça a redefinição à equipe. Não há envio automático de e-mail nem cadastro aberto. Links compartilhados antigos não substituem o login individual.
+Se esqueceu a senha, peça a redefinição pelo contato do Financeiro mostrado abaixo do formulário. Não há envio automático de e-mail nem cadastro aberto. Links compartilhados antigos não substituem o login individual.
 
 <a id="guia-cliente_inicio"></a>
 
@@ -4178,10 +4178,11 @@ Confira a obra selecionada e a data do resumo.
 
 ### Como fazer
 
-1. Confira primeiro Avanço físico, fase, previsão de término e a data de atualização. Sem informação, o avanço não aparece como zero. Estimativa pelo cronograma é identificada e pode ser diferente de uma medição confirmada. Se a fase não estiver informada, solicite a conferência à equipe. Use Ver diário e fotos para abrir os registros diários.
-2. Depois leia Contrato e quinzena, o Percentual acumulado do contrato, seu valor correspondente e a parcela emitida ainda a pagar. Se o vencimento já passou na data da posição, o cartão mostra Quinzena vencida e Vencida há, com o número de dias. Use Ver contrato e recebimentos junto à cobrança para consultar suas medições e recebimentos. Confira também Mão de obra até a data indicada.
-3. As abas estão agrupadas em Evolução da obra e Custos e compras. Escolha a área desejada. No celular, use Abas do portal do cliente.
-4. Use Atualizar consulta para buscar os dados atuais. Use Ajuda para consultar as orientações sem sair da tela.
+1. Confira primeiro Avanço físico, fase, previsão de término e a data de atualização. Se a previsão já passou na data dos dados, aparece Prazo previsto vencido há, com os dias. Sem informação, o avanço não aparece como zero. Estimativa pelo cronograma é identificada e pode ser diferente de uma medição confirmada. Se a fase não estiver informada, solicite a conferência à equipe. Use Ver diário e fotos para abrir os registros diários.
+2. Depois leia Pagamentos do contrato: Você tem a pagar mostra o saldo da cobrança emitida, o vencimento, quanto você já pagou e o contato do Financeiro. Se o vencimento já passou na data da posição, o cartão mostra Você tem um pagamento vencido e Vencido há, com o número de dias. Use Ver contrato e pagamentos para consultar as medições. Quem pode baixar documentos e ver custos encontra logo abaixo Baixar prestação de contas.
+3. No fim, confira Custo da obra (o que a obra já consumiu, pago ou não), Você pagou à construtora (parcelas do contrato já pagas) e Saldo do caixa da obra (entradas menos saídas do caixa).
+4. As abas estão agrupadas em Evolução da obra e Custos e compras. Escolha a área desejada. No celular, use Páginas do portal. Administração e equipe só aparece depois de liberada.
+5. Use Atualizar consulta para buscar os dados atuais. Use Ajuda para consultar as orientações sem sair da tela.
 
 ### Como conferir se deu certo
 
@@ -4189,7 +4190,7 @@ O conteúdo corresponde à obra e às permissões do seu acesso. O tema MARCELL 
 
 ### O que merece atenção
 
-Resumo e documentos avulsos são publicados pela equipe; as demais áreas mostram os registros atuais, quando liberadas. O percentual acumulado não é uma nova cobrança: Quinzena a pagar é o saldo da parcela emitida, após recebimentos. Sem medição emitida, aparece Aguardando medição. Contrato por valor indica que as medições não informam percentual acumulado. Uma parcela sem vencimento continua em aberto, com data A confirmar; peça a conferência à equipe. Um recebimento excedente não reduz automaticamente o saldo de outra parcela. Mão de obra própria e benefícios usam os dias registrados até a data da consulta.
+Resumo e documentos avulsos são publicados pela equipe; as demais áreas mostram os registros atuais, quando liberadas. O percentual acumulado não é uma nova cobrança: Você tem a pagar é o saldo da parcela emitida, após os pagamentos. Sem medição emitida, aparece Aguardando medição. Contrato por valor indica que as medições não informam percentual acumulado. Uma parcela sem vencimento continua em aberto, com data A confirmar; peça a conferência à equipe. Um recebimento excedente não reduz automaticamente o saldo de outra parcela. Mão de obra própria e benefícios usam os dias registrados até a data da consulta.
 
 <a id="guia-cliente_fotos"></a>
 
@@ -4230,7 +4231,7 @@ Confira a obra e a data de publicação do resumo.
 
 1. Abra Avanço físico.
 2. Leia os percentuais, as datas planejadas e a situação das etapas.
-3. Confira as atualizações da equipe. Para os registros e fotos por dia, abra Diário da obra.
+3. Confira as três atualizações mais recentes da equipe. Para as demais e para as fotos por dia, use Ver diário da obra.
 
 ### Como conferir se deu certo
 
@@ -4253,8 +4254,8 @@ Confira a obra e a data da consulta.
 ### Como fazer
 
 1. Abra Gastos por categoria.
-2. Compare Custo reconhecido e Pagamentos registrados; depois confira Mão de obra até a data indicada e os benefícios.
-3. Leia cada categoria, da maior para a menor. Parte do custo mostra quanto a categoria representa do custo reconhecido. Se aparecer Custos em conferência, peça à equipe a revisão da base e atualize a consulta depois.
+2. Compare Custo da obra e Custo já pago; depois confira Mão de obra até a data indicada e os benefícios.
+3. Leia cada categoria, da maior para a menor. Parte do custo mostra quanto a categoria representa do custo da obra. Se aparecer Custos em conferência, peça à equipe a revisão da base e atualize a consulta depois.
 
 ### Como conferir se deu certo
 
@@ -4262,7 +4263,7 @@ Os totais usam a mesma origem financeira do ERP, sem nomes ou salários individu
 
 ### O que merece atenção
 
-Materiais e outras fontes seguem a competência registrada até o mês da consulta. Mão de obra própria e benefícios ficam limitados aos dias até a data de consulta, conforme o motor do ERP, incluindo encargos e feriados devidos. Pagamento segue sua data real, inclusive quando feito diretamente pelo cliente ao fornecedor. Pedido é compromisso e entrega é estoque; não some esses fatos ao custo reconhecido.
+Materiais e outras fontes seguem a competência registrada até o mês da consulta. Mão de obra própria e benefícios ficam limitados aos dias até a data de consulta, conforme o motor do ERP, incluindo encargos e feriados devidos. Pagamento segue sua data real, inclusive quando feito diretamente pelo cliente ao fornecedor. Pedido é compromisso e entrega é estoque; não some esses fatos ao custo da obra.
 
 <a id="guia-cliente_caixa"></a>
 
@@ -4294,7 +4295,7 @@ O saldo de cada linha é a posição após aquele movimento; os filtros não rec
 
 ## Cliente · Previsto e realizado por etapa
 
-Comparar a previsão aprovada com o custo reconhecido e o valor pago.
+Comparar a previsão aprovada com o custo da obra e o valor pago.
 
 ### Antes de começar
 
@@ -4303,7 +4304,7 @@ Confira a obra e o orçamento de controle aprovado.
 ### Como fazer
 
 1. Abra Previsto e realizado.
-2. Leia Previsto, Realizado (custo), Pago e Previsto menos realizado para cada etapa.
+2. Leia Previsto, Realizado (custo), Pago e Diferença para o previsto em cada etapa. A diferença diz Acima do previsto ou Abaixo do previsto junto do valor.
 3. Confira Etapa ainda não informada. Se o previsto estiver indisponível, solicite a conferência da versão aprovada do orçamento.
 
 ### Como conferir se deu certo
@@ -4404,12 +4405,12 @@ Confira a obra, a liberação da área e o mês. Nomes e valores individuais exi
 
 1. Abra Administração e equipe em Custos e compras. Escolha Mês da consulta; mês em andamento considera os registros até a data indicada.
 2. Confira Administração a emitir, Taxa do contrato e Já emitido como administração. Abra Como chegamos ao valor para conferir a base. O valor a emitir é uma estimativa; a consulta não cria cobrança.
-3. Leia Custos da equipe para repasse. O custo reconhecido já contém encargos e provisões. Os complementos somam somente a diferença que ainda falta para a reserva do mês, sem repetir a mesma reserva.
+3. Leia Custos da equipe para repasse. Já no custo da obra contém encargos e provisões. Os complementos somam somente a diferença que ainda falta para a reserva do mês, sem repetir a mesma reserva.
 4. Em Detalhes da equipe, escolha Folha detalhada, Provisionamentos ou Folha de ponto. Use Buscar funcionário ou função e Ver detalhes no nome desejado. No celular, use o seletor Detalhes da equipe.
 5. Na Folha detalhada, confira remuneração, benefícios, encargos, custo, reserva adicional e repasse previsto. Líquido de folha fechada só aparece quando houver fechamento e rateio para a obra; não confirma pagamento.
 6. Em Provisionamentos, confira 13º, férias e adicional de um terço, FGTS, multa e outras reservas. No mês em andamento os valores podem mudar. Funcionário sem reserva ou sem base precisa de conferência no ERP.
 7. Na Folha de ponto, confira os dias, a situação, os horários e as horas extras vinculados à obra. Horário vazio não é jornada cumprida.
-8. No fim da tela, em Prestação de contas em PDF, confira Período do arquivo e use Baixar prestação de contas. Em Financeiro, o relatório usa o mês atual até a data do download.
+8. Em Prestação de contas em PDF, confira Período do arquivo e use Baixar prestação de contas. No Início e em Contrato e pagamentos, o relatório usa o mês atual até a data do download.
 9. Compartilhar PDF abre o compartilhamento do aparelho; escolha o WhatsApp e confira a conversa. No computador sem essa função, o PDF é baixado para anexar. Preparar e-mail com PDF baixa um rascunho com o anexo: abra na conta correta, confira o destinatário e conclua o envio no aplicativo de e-mail.
 
 ### Como conferir se deu certo
@@ -4418,11 +4419,11 @@ A taxa usa as categorias do contrato. Quando a mão de obra integra a base, a re
 
 ### O que merece atenção
 
-Base incompleta aparece Em apuração, não como zero. Encargos complementares e reserva adicional são previsões de cobrança, não custo reconhecido nem pagamento. EPI e exames seguem as despesas reais da obra e não entram de novo na reserva. Valor emitido não equivale a recebido, e líquido fechado não equivale a pago. Motivos médicos, CPF, PIX e dados de outras obras não são publicados. No PDF, o saldo do caixa vai até o dia da consulta: relatórios de dias diferentes podem ter saldos diferentes. Nenhuma cobrança ou mensagem é enviada automaticamente. O WhatsApp do financeiro é (81) 98975-1300. As notas originais ficam em Notas fiscais. Se o custo não estiver liberado ou estiver em conferência, o download é bloqueado.
+Base incompleta aparece Em apuração, não como zero. Encargos complementares e reserva adicional são previsões de cobrança, não custo da obra nem pagamento. EPI e exames seguem as despesas reais da obra e não entram de novo na reserva. Valor emitido não equivale a recebido, e líquido fechado não equivale a pago. Motivos médicos, CPF, PIX e dados de outras obras não são publicados. No PDF, o saldo do caixa vai até o dia da consulta: relatórios de dias diferentes podem ter saldos diferentes. Nenhuma cobrança ou mensagem é enviada automaticamente. O WhatsApp do financeiro é (81) 98975-1300. As notas originais ficam em Notas fiscais. Se o custo não estiver liberado ou estiver em conferência, o download é bloqueado.
 
 <a id="guia-cliente_financeiro"></a>
 
-## Cliente · Contrato e recebimentos
+## Cliente · Contrato e pagamentos
 
 Consultar o resumo contratual compartilhado.
 
@@ -4432,10 +4433,10 @@ Confira a obra e as condições do contrato.
 
 ### Como fazer
 
-1. No Início, use Ver contrato e recebimentos junto à cobrança, ou escolha Financeiro em Documentos, contrato e conta.
-2. Na tela Contrato e recebimentos, confira Percentual acumulado do contrato e Valor correspondente. Em Quinzena a pagar, confira valor emitido, recebido e vencimento. Depois do vencimento, o cartão passa a Quinzena vencida e mostra Vencida há com os dias de atraso; em Medições publicadas, a medição ainda não recebida também mostra Vencida há. Compare depois o resumo contratual e as medições.
-3. Leia as medições e os recebimentos publicados. Data do recebimento é o dia em que o valor entrou, não o vencimento. Contrato por valor e Medição por valor, sem percentual informado explicam a ausência do percentual. Parcela sem vencimento continua no saldo, com data A confirmar. Recebido e Em aberto contam as baixas das medições e os pagamentos avulsos vinculados à parcela, como PIX. Aportes aparecem em Caixa da obra, não como pagamento do contrato.
-4. No fim da tela, em Prestação de contas em PDF, confira Período do arquivo e use Baixar prestação de contas. Em Financeiro, o relatório usa o mês atual até a data do download.
+1. No Início, use Ver contrato e pagamentos junto à cobrança, ou escolha Financeiro em Documentos, contrato e conta.
+2. Na tela Contrato e pagamentos, confira em Você tem a pagar o saldo, o valor da cobrança, quanto você pagou e o vencimento. Depois do vencimento, o cartão passa a Você tem um pagamento vencido e mostra Vencido há com os dias de atraso; em Medições publicadas, a medição ainda não paga mostra Vencida há. Esta medição é o percentual do contrato cobrado nela; Acumulado até ela soma as medições anteriores. Confira também Percentual acumulado do contrato e Valor correspondente.
+3. Leia as medições e Seus pagamentos. Data do pagamento é o dia em que o valor entrou, não o vencimento. Contrato por valor e Medição por valor, sem percentual informado explicam a ausência do percentual. Parcela sem vencimento continua no saldo, com data A confirmar. Pago e Em aberto contam as baixas das medições e os pagamentos avulsos vinculados à parcela, como PIX. Aportes aparecem em Caixa da obra, não como pagamento do contrato.
+4. Em Prestação de contas em PDF, confira Período do arquivo e use Baixar prestação de contas. No Início e em Contrato e pagamentos, o relatório usa o mês atual até a data do download.
 5. Compartilhar PDF abre o compartilhamento do aparelho; escolha o WhatsApp e confira a conversa. No computador sem essa função, o PDF é baixado para anexar. Preparar e-mail com PDF baixa um rascunho com o anexo: abra na conta correta, confira o destinatário e conclua o envio no aplicativo de e-mail.
 
 ### Como conferir se deu certo
@@ -4472,7 +4473,7 @@ Um arquivo pode exigir acesso ao provedor ou ter endereço expirado. Peça à eq
 
 <a id="guia-cliente_decisoes"></a>
 
-## Cliente · Alterações aprovadas do contrato
+## Cliente · Alterações do contrato
 
 Consultar os aditivos aprovados, com valor e prazo. A aba aparece para quem consulta o financeiro do contrato.
 
@@ -4482,7 +4483,7 @@ Confira a obra e os documentos do contrato.
 
 ### Como fazer
 
-1. Em Documentos, contrato e conta, escolha Decisões.
+1. Em Documentos, contrato e conta, escolha Alterações do contrato.
 2. Leia a situação, o valor e o prazo informados em cada alteração.
 3. Combine a aprovação formal com a equipe pelo canal previsto no contrato.
 
