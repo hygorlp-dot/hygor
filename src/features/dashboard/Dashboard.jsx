@@ -6,7 +6,7 @@ import { contar } from "../../design-system/copy.js";
 import { ErrorState } from "../../design-system/patterns/FeedbackState.jsx";
 import { FilterBar } from "../../design-system/patterns/FilterBar.jsx";
 import { PageHeader } from "../../design-system/patterns/PageHeader.jsx";
-import { WorkScopeNote } from "../../design-system/patterns/WorkScopeNote.jsx";
+import { WorkScopeNote, companyScope } from "../../design-system/patterns/WorkScopeNote.jsx";
 import { Termo } from "../../design-system/patterns/Termo.jsx";
 import { Button as DesignSystemButton } from "../../design-system/primitives/Button.jsx";
 import { allowedTabsForUser } from "../../domains/administracao/abas-acesso.js";
@@ -228,7 +228,7 @@ export function Dashboard({ data, update, showToast, onTab, onAbrirObra, ultimaS
         <Button type="button" variant="ghost" size="icon" aria-label="Mês anterior" onClick={()=>irMes(-1)}><ChevronLeft/></Button>
         <span>{fullMonth(month)} {year}</span><Button type="button" variant="ghost" size="icon" aria-label="Próximo mês" onClick={()=>irMes(1)} disabled={ehAtual}><ChevronRight/></Button>
       </div>
-      <WorkScopeNote id="dashboard-escopo" kind="empresa" source="empresa" extra={<>O mês muda só os indicadores abaixo, por <Termo dica="Mês a que a receita ou o custo pertence, pela data do serviço, mesmo que o pagamento caia em outro mês.">competência</Termo>. O resto é de hoje.</>}/>
+      <WorkScopeNote id="dashboard-escopo" {...companyScope(currentUser?.obraId&&(data.obras||[]).find(o=>o.id===currentUser.obraId)?.name)} source="empresa" extra={<>O mês muda só os indicadores abaixo, por <Termo dica="Mês a que a receita ou o custo pertence, pela data do serviço, mesmo que o pagamento caia em outro mês.">competência</Termo>. O resto é de hoje.</>}/>
     </FilterBar>
     <section id="dashboard-indicators" className="dashboard-executive-grid" data-expanded={todosIndicadores} aria-describedby="dashboard-escopo">
       {[

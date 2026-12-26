@@ -1,3 +1,10 @@
+// APOSENTADO em 26/12/2026 (Etapa B, escopo de obra). Não está em nenhuma
+// configuração do Playwright e já falhava 6 de 10 na main antes desta etapa:
+// procura textos e botões que não existem mais (por exemplo, "Saldo em caixa - …",
+// "Registrar aporte", "O que este mês muda"). O escopo de obra agora é coberto por
+// e2e/work-context-stamp.spec.js (Compras, Financeiro, Caixa, Relatórios, DRE e
+// Dashboard) e pelos testes de tela (WorkCashView, Financeiro, RelatoriosView).
+// Mantido só como histórico; reescreva antes de incluir numa configuração.
 import {test,expect} from '@playwright/test';
 import {data as fixture,profile} from '../scripts/fixtures/workflow-priorities-data.mjs';
 import {buildFinancialLedger,selectDRE,selectCashFlow} from '../src/domains/financeiro/ledger.js';

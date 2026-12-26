@@ -5,7 +5,7 @@ import { pedirMotivo } from "../../design-system/confirmacao.js";
 import { contar } from "../../design-system/copy.js";
 import { FilterBar } from "../../design-system/patterns/FilterBar.jsx";
 import { EmptyState, ErrorState } from "../../design-system/patterns/FeedbackState.jsx";
-import { WorkScopeNote } from "../../design-system/patterns/WorkScopeNote.jsx";
+import { WorkScopeNote, companyScope } from "../../design-system/patterns/WorkScopeNote.jsx";
 import { useWorkContextScreen } from "../workflow/work-context.js";
 import { Termo } from "../../design-system/patterns/Termo.jsx";
 import { Checkbox } from "../../design-system/primitives/Checkbox.jsx";
@@ -543,7 +543,7 @@ td.val{text-align:right;font-weight:700;min-width:110px}
 
       {visao}
 
-      <WorkScopeNote id="dre-emp-escopo" kind="empresa" source="empresa" extra={<><Termo dica="Demonstração do Resultado: receitas menos custos e despesas do período.">DRE</Termo> com obras e locações separadas.</>}/>
+      <WorkScopeNote id="dre-emp-escopo" {...companyScope(currentUser?.obraId&&(data.obras||[]).find(o=>o.id===currentUser.obraId)?.name)} source="empresa" extra={<><Termo dica="Demonstração do Resultado: receitas menos custos e despesas do período.">DRE</Termo> com obras e locações separadas.</>}/>
 
       <div className="dre-company-toolbar" style={{flexDirection:"column",alignItems:"stretch"}}>
         <div className="dre-company-period" style={{gridTemplateColumns:isMobile?"1fr 1fr":"repeat(4,max-content)",alignItems:"end"}}>

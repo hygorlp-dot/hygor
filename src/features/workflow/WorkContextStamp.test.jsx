@@ -91,8 +91,23 @@ it('o topo só oferece as obras que a tela aceita e as concluídas que ela deixa
   expect(container.querySelector('[data-testid="tela"]').textContent).toBe('c');
 });
 
-it('usuário vinculado a uma obra vê só o nome dela, mesmo em tela que aceita "Todas"',()=>{
+it('usuário vinculado a uma obra escolhe entre ela e "Todas" onde a tela aceita, e vê só o nome onde não aceita',()=>{
   act(()=>root.render(<><WorkContextStamp obras={[obras[0]]} obraUsuario="a"/><Tela inicial="all" allValue="all"/></>));
+  expect(select().value).toBe('');
+  expect(opcoes()).toEqual(['Todas as obras','Alameda']);
+  // Escolher a obra e voltar a "Todas" pelo topo leva a tela junto.
+  act(()=>{select().value='a';select().dispatchEvent(new Event('change',{bubbles:true}));});
+  expect(container.querySelector('[data-testid="tela"]').textContent).toBe('a');
+  act(()=>{select().value='';select().dispatchEvent(new Event('change',{bubbles:true}));});
+  expect(container.querySelector('[data-testid="tela"]').textContent).toBe('all');
+  act(()=>root.render(<><WorkContextStamp obras={[obras[0]]} obraUsuario="a"/><Tela/></>));
   expect(select()).toBeNull();
   expect(topo().textContent).toBe('ObraAlameda');
+});
+
+it('tela da empresa para usuário vinculado diz "Seu acesso", não a empresa toda',()=>{
+  function TelaEmpresa(){useWorkContextScreen({mode:'company'});return null;}
+  act(()=>root.render(<><WorkContextStamp obras={[obras[0]]} todasObras={obras} obraUsuario="a"/><TelaEmpresa/></>));
+  expect(select()).toBeNull();
+  expect(topo().textContent).toBe('EscopoSeu acesso · obra Alameda');
 });

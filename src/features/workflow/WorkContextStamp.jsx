@@ -9,28 +9,30 @@ const options=list=>list.map(obra=><option key={obra.id} value={obra.id}>{obra.n
 
 // Carimbo no topo: a obra em foco é escolhida uma vez e as telas que seguem o
 // carimbo obedecem. O topo mostra a obra que a tela usa de fato e some nas telas
-// que não o seguem. Telas da empresa dizem isso, sem escolha. Dentro de uma
-// obra, ou para quem é vinculado a uma obra (obraUsuario), aparece só o nome.
+// que não o seguem. Telas da empresa dizem isso, sem escolha (para quem é
+// vinculado a uma obra, "Seu acesso"). Dentro de uma obra aparece só o nome.
+// Quem é vinculado a uma obra escolhe entre ela e "Todas", onde a tela aceita.
 // O topo oferece só as obras que a tela aceita (allowedIds) e, quando a tela
 // pede, as concluídas que ela ainda deixa escolher (archivedIds).
 export function WorkContextStamp({obras=[],todasObras=obras,obraUsuario=''}){
   const stamped=useWorkContextObra();
   const tela=useActiveWorkContextScreen();
   if(!tela)return null;
-  if(tela.mode==='company')return text(T.title,T.company);
   const nome=id=>todasObras.find(obra=>obra.id===id)?.name||'';
+  if(tela.mode==='company')return text(T.title,obraUsuario&&nome(obraUsuario)?T.access(nome(obraUsuario)):T.company);
+  const mesma=(lista,obra)=>lista?.some(id=>String(id)===String(obra.id));
   // Ids comparados como texto: algumas telas registram ids numéricos.
-  const aceita=obra=>!tela.allowedIds||tela.allowedIds.some(id=>String(id)===String(obra.id));
+  const aceita=obra=>!tela.allowedIds||mesma(tela.allowedIds,obra);
   const ativas=obras.filter(aceita);
-  const concluidas=todasObras.filter(obra=>tela.archivedIds?.includes(obra.id)&&aceita(obra)&&!ativas.includes(obra)&&(!obraUsuario||obra.id===obraUsuario));
+  const concluidas=todasObras.filter(obra=>mesma(tela.archivedIds,obra)&&aceita(obra)&&!ativas.includes(obra)&&(!obraUsuario||obra.id===obraUsuario));
   const opcoes=[...ativas,...concluidas];
   const tem=id=>opcoes.some(obra=>obra.id===id);
   if(!opcoes.length&&tela.mode!=='locked')return null;
   const daTela=tela.mode==='follow'||tela.mode==='paused';
   const todas=!daTela||tela.allowAll;
-  // Só fixa o nome dentro da obra, para quem é vinculado a uma obra, ou quando a
-  // tela não aceita "Todas" e só há uma obra. Com a tela em "Todas" o topo diz isso.
-  const fixa=tela.mode==='locked'?tela.obraId:obraUsuario&&tem(obraUsuario)?obraUsuario:!todas&&opcoes.length===1?opcoes[0].id:'';
+  // Só fixa o nome dentro da obra ou quando a tela não aceita "Todas" e só há uma
+  // obra. Com a tela em "Todas" o topo diz isso e deixa voltar a uma obra.
+  const fixa=tela.mode==='locked'?tela.obraId:!todas&&opcoes.length===1?opcoes[0].id:'';
   if(fixa)return nome(fixa)?text('Obra',nome(fixa)):null;
   const value=daTela?tela.obraId:tem(stamped)?stamped:'';
   // Obra da tela fora da lista do topo (por exemplo, pausada): aparece como opção para o topo não mentir.

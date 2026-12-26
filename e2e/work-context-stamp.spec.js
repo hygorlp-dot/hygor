@@ -662,13 +662,14 @@ test('o topo mostra a obra que a tela usa de fato e some onde não vale',async({
 });
 
 test('usuário vinculado a uma obra trabalha nela nas telas que seguem o carimbo',async({page})=>{
-  // O topo mostra só o nome da obra (não há escolha); as telas não podem cair em
-  // "Todas as obras" nem herdar a obra deixada por outra pessoa no mesmo navegador.
+  // As telas abrem na obra dele, sem cair em "Todas as obras" nem herdar a obra
+  // deixada por outra pessoa no mesmo navegador.
   await page.addInitScript(()=>{if(!sessionStorage.getItem('arcd_obra_contexto_teste')){sessionStorage.setItem('arcd_obra_contexto','b');sessionStorage.setItem('arcd_obra_contexto_teste','1');}});
   const errors=await enter(page,'cmp',data,'marcell',{...profile,id:'obra-a',role:'compras',obraId:'a'});
-  await expect(page.getByTestId('work-context-stamp')).toContainText('Residencial Alameda');
   await expect(page.getByRole('group',{name:'Comandos de Compras'}).locator('#cmp-escopo')).toContainText('Obra Residencial Alameda');
-  await expect(stamp(page)).toHaveCount(0);
+  // Onde a tela aceita "Todas", o topo deixa escolher entre a obra dele e Todas; abre na obra dele.
+  await expect(stamp(page)).toHaveValue('a');
+  await expect(stamp(page).locator('option')).toHaveText(['Todas as obras','Residencial Alameda']);
   expect(await page.evaluate(()=>sessionStorage.getItem('arcd_obra_contexto'))).toBe('a');
   expect(errors).toEqual([]);
 });

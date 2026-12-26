@@ -529,7 +529,7 @@ Identificar o que precisa de atenção e acompanhar as obras.
 
 ### Antes de começar
 
-O painel mostra o que seu perfil acessa, de todas as obras. Obra em foco não filtra o painel.
+O painel mostra o que seu perfil acessa (todas as obras ou só a sua). Obra em foco não o filtra.
 
 ### Como fazer
 
@@ -996,7 +996,7 @@ Confirme a obra e o material necessário.
 
 ### Como fazer
 
-1. Na Fila de trabalho, abra Filtros e escolha Tabela ou Kanban em Visualização. Na Tabela sem agrupamento, clique em Registro / obra ou Prazo para mudar a ordem. Busca, obra, etapa e prazo valem para as duas. A obra vem de Obra em foco, no topo, e vale também para Financeiro, Estoque, Planejamento e Diário de obra; Escopo, acima da fila, diz qual obra está na tela.
+1. Na Fila de trabalho, abra Filtros e escolha Tabela ou Kanban em Visualização. Na Tabela sem agrupamento, clique em Registro / obra ou Prazo para mudar a ordem. Busca, obra, etapa e prazo valem para as duas. A obra vem do topo (Obra em foco) e vale também para Financeiro, Estoque, Planejamento e Diário de obra; Escopo, acima da fila, diz a obra da tela.
 2. Sem compras na fila, use Começar uma solicitação: é o primeiro passo de toda compra. Antes, confira o estoque e os pedidos em aberto.
 3. Clique no código para abrir a ficha rápida e use a Próxima ação para continuar. Analisar solicitação leva à solicitação em Solicitar; confira o número destacado antes de agir.
 4. Compare as propostas e condições, registre a decisão e acompanhe o pedido. Aprovações pendentes ficam sinalizadas, sem impedir o andamento.
@@ -1765,7 +1765,7 @@ Organizar a rotina de documentos, pagamentos, caixa e resultado.
 
 ### Antes de começar
 
-Escolha a obra em Obra em foco, no topo, e confira Escopo e o período.
+Escolha a obra no topo e confira Escopo e o período.
 
 ### Como fazer
 
@@ -1996,7 +1996,7 @@ Comparar resultado, entradas, saídas e saldos por obra.
 
 ### Antes de começar
 
-Selecione a obra, o ano e o mês.
+Escolha a obra no topo, o ano e o mês. Todas as obras inclui concluídas.
 
 ### Como fazer
 
@@ -2256,7 +2256,7 @@ Confirme a obra, a data e a referência da nota ou comprovante.
 ### Como fazer
 
 1. Se aparecer Nenhuma obra com caixa ativado, use Abrir Obras, edite a obra e marque Esta obra possui caixa de obra. Sem acesso a Obras, peça a quem cadastra as obras.
-2. Escolha em Obra em foco, no topo, a obra com caixa e confira Saldo em caixa, Entradas, Despesas e Devoluções.
+2. Escolha no topo a obra com caixa e confira Saldo em caixa, Entradas, Despesas e Devoluções.
 3. Para recursos que passaram pelo banco, use Transferência na Conciliação e escolha o caixa da obra. Confira o extrato do caixa depois de vincular.
 4. Use Registrar despesa quando o caixa da obra tiver pago diretamente. Informe categoria, data, valor e a referência da nota ou comprovante. Confira Saldo após o lançamento antes de confirmar.
 5. Abra Origem, comprovante e DRE na linha do extrato. Consulte o documento quando disponível, o movimento vinculado na Conciliação e o DRE da competência. Saldos das obras, no início da tela, mostra os outros caixas.
@@ -2281,7 +2281,7 @@ Defina a pergunta e escolha qual relatório responde a ela.
 
 ### Como fazer
 
-1. Em Painel analítico, escolha Mês do relatório (mês e ano juntos) e a obra em Obra em foco, no topo. No celular, toque em Período. Exportar Excel usa a obra e o período dos indicadores.
+1. Em Painel analítico, escolha Mês do relatório (mês e ano juntos) e a obra no topo (Obra em foco). No celular, toque em Período. Exportar Excel usa a obra e o período dos indicadores.
 2. Em Custo de mão de obra por obra, sem custo lançado no mês, o gráfico vira uma frase. Com mais de uma obra, selecione uma barra para destacar a obra e selecione de novo ou use Limpar destaque para voltar.
 3. Em Relatório executivo e Recebimento por administração, escolha Mês do relatório.
 4. Em Caixa de obra, confira o saldo acumulado das obras com caixa ativo.
@@ -5110,7 +5110,7 @@ Use Selecionar arquivo, Selecionar imagens e documentos ou Selecionar comprovant
 
 ### Usar a barra de comandos
 
-A barra reúne Obra, busca, Visualização, Filtros e as ações da tela, como Exportar para Excel, que acompanha o recorte da consulta. Em Compras, Visualização fica dentro de Filtros e Exportar fica junto da contagem de registros; os indicadores abaixo dela filtram prioridades; Vence em até 3 dias inclui hoje. Em Financeiro, a barra muda conforme a área: Hoje, Pagamentos, Caixa por conta ou Documentos. Clique no nome de um registro para abrir a ficha; use a próxima ação para operar.
+A barra reúne Escopo (obra do topo), busca, Visualização, Filtros e as ações da tela, como Exportar para Excel, que acompanha o recorte da consulta. Em Compras, Visualização fica dentro de Filtros e Exportar fica junto da contagem de registros; os indicadores abaixo dela filtram prioridades; Vence em até 3 dias inclui hoje. Em Financeiro, a barra muda conforme a área: Hoje, Pagamentos, Caixa por conta ou Documentos. Clique no nome de um registro para abrir a ficha; use a próxima ação para operar.
 
 ### Reconhecer o padrão das telas
 

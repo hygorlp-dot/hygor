@@ -43,7 +43,7 @@ export const HELP_INTERFACE_GUIDE = [
  ['Documentos do funcionário','No prontuário, escolha a categoria e as datas, use Selecionar documento do prontuário e confira o arquivo. Use Salvar documento para concluir o envio.'],
  ['Editar a planilha do orçamento','Nas células de texto, Enter confirma a edição e Escape descarta o texto que ainda está sendo editado. Confira a versão, a etapa e a unidade antes de alterar quantidades ou preços.'],
  ['Selecionar anexos pelo teclado','Use Selecionar arquivo, Selecionar imagens e documentos ou Selecionar comprovante, conforme a tela. Os botões também funcionam com Tab e Enter. Confira o nome, os formatos e o limite indicados antes de salvar; escolher um arquivo não confirma pagamento nem aceita uma sugestão da IA.'],
- ['Usar a barra de comandos','A barra reúne Obra, busca, Visualização, Filtros e as ações da tela, como Exportar para Excel, que acompanha o recorte da consulta. Em Compras, Visualização fica dentro de Filtros e Exportar fica junto da contagem de registros; os indicadores abaixo dela filtram prioridades; Vence em até 3 dias inclui hoje. Em Financeiro, a barra muda conforme a área: Hoje, Pagamentos, Caixa por conta ou Documentos. Clique no nome de um registro para abrir a ficha; use a próxima ação para operar.'],
+ ['Usar a barra de comandos','A barra reúne Escopo (obra do topo), busca, Visualização, Filtros e as ações da tela, como Exportar para Excel, que acompanha o recorte da consulta. Em Compras, Visualização fica dentro de Filtros e Exportar fica junto da contagem de registros; os indicadores abaixo dela filtram prioridades; Vence em até 3 dias inclui hoje. Em Financeiro, a barra muda conforme a área: Hoje, Pagamentos, Caixa por conta ou Documentos. Clique no nome de um registro para abrir a ficha; use a próxima ação para operar.'],
  ['Reconhecer o padrão das telas','O cabeçalho mostra a finalidade da tela e as ações principais. Confira a obra, o período e os filtros antes de usar a lista. Tabelas largas têm sua própria rolagem.'],
  ['Escolher a aparência','Use o botão Alterar aparência, com ícone de paleta no cabeçalho, para escolher MARCELL Preciso (padrão, claro), MARCELL Noite (escuro) ou MARCELL Vidro (translúcido) e ajustar a densidade. Compacta aproxima títulos e controles; Confortável aumenta textos e espaçamentos. Impressão e PDF saem sempre claros. A preferência fica neste navegador; a troca mantém seus filtros e dados.'],
  ['Encontrar consultas e opções adicionais','No computador, Consultas e cadastros em Compras e Mais áreas no Financeiro abrem opções complementares. Clique novamente ou use Escape para recolher o menu. No celular, use o seletor de áreas do módulo.'],
@@ -340,7 +340,7 @@ export const HELP_GUIDES = [
   id:'home',
   title:'Dashboard',
   purpose:'Identificar o que precisa de atenção e acompanhar as obras.',
-  before:'O painel mostra o que seu perfil acessa, de todas as obras. Obra em foco não filtra o painel.',
+  before:'O painel mostra o que seu perfil acessa (todas as obras ou só a sua). Obra em foco não o filtra.',
   steps:[
    'Comece por Pendências de hoje. A linha de resumo diz quantas pendências existem no seu acesso hoje e quantas são críticas. A lista mostra as cinco mais graves, com a obra ou área, o motivo e a data; use Ver todas para abrir o resto. Quando houver Ver registros, abra para ir direto a cada registro da pendência. Use Todas, RH, Engenharia e as outras áreas para filtrar a lista.',
    'Abra Operação em campo para comparar presenças, faltas e diários de Hoje e Ontem; recolhida, ela mostra o resumo de hoje.',
@@ -621,7 +621,7 @@ export const HELP_GUIDES = [
   purpose:'Acompanhar a compra desde a necessidade até a entrega.',
   before:'Confirme a obra e o material necessário.',
   steps:[
-   'Na Fila de trabalho, abra Filtros e escolha Tabela ou Kanban em Visualização. Na Tabela sem agrupamento, clique em Registro / obra ou Prazo para mudar a ordem. Busca, obra, etapa e prazo valem para as duas. A obra vem de Obra em foco, no topo, e vale também para Financeiro, Estoque, Planejamento e Diário de obra; Escopo, acima da fila, diz qual obra está na tela.',
+   'Na Fila de trabalho, abra Filtros e escolha Tabela ou Kanban em Visualização. Na Tabela sem agrupamento, clique em Registro / obra ou Prazo para mudar a ordem. Busca, obra, etapa e prazo valem para as duas. A obra vem do topo (Obra em foco) e vale também para Financeiro, Estoque, Planejamento e Diário de obra; Escopo, acima da fila, diz a obra da tela.',
    'Sem compras na fila, use Começar uma solicitação: é o primeiro passo de toda compra. Antes, confira o estoque e os pedidos em aberto.',
    'Clique no código para abrir a ficha rápida e use a Próxima ação para continuar. Analisar solicitação leva à solicitação em Solicitar; confira o número destacado antes de agir.',
    'Compare as propostas e condições, registre a decisão e acompanhe o pedido. Aprovações pendentes ficam sinalizadas, sem impedir o andamento.',
@@ -1018,7 +1018,7 @@ export const HELP_GUIDES = [
   id:'fin',
   title:'Gestão financeira',
   purpose:'Organizar a rotina de documentos, pagamentos, caixa e resultado.',
-  before:'Escolha a obra em Obra em foco, no topo, e confira Escopo e o período.',
+  before:'Escolha a obra no topo e confira Escopo e o período.',
   steps:[
    'Use Hoje, Caixa por conta, Documentos ou Pagamentos para a rotina. No computador, abra Mais áreas para análises, notas fiscais e fechamento; no celular, escolha pelo seletor Áreas do financeiro.',
    'Abra uma pendência e confira o documento ou lançamento de origem.',
@@ -1133,7 +1133,7 @@ export const HELP_GUIDES = [
   id:'fin_visao',
   title:'Financeiro · Visão financeira',
   purpose:'Comparar resultado, entradas, saídas e saldos por obra.',
-  before:'Selecione a obra, o ano e o mês.',
+  before:'Escolha a obra no topo, o ano e o mês. Todas as obras inclui concluídas.',
   steps:[
    'Leia o resumo e identifique o valor que deseja conferir.',
    'Abra o detalhamento e confira as movimentações que compõem o valor.',
@@ -1289,7 +1289,7 @@ export const HELP_GUIDES = [
   before:'Confirme a obra, a data e a referência da nota ou comprovante.',
   steps:[
    'Se aparecer Nenhuma obra com caixa ativado, use Abrir Obras, edite a obra e marque Esta obra possui caixa de obra. Sem acesso a Obras, peça a quem cadastra as obras.',
-   'Escolha em Obra em foco, no topo, a obra com caixa e confira Saldo em caixa, Entradas, Despesas e Devoluções.',
+   'Escolha no topo a obra com caixa e confira Saldo em caixa, Entradas, Despesas e Devoluções.',
    'Para recursos que passaram pelo banco, use Transferência na Conciliação e escolha o caixa da obra. Confira o extrato do caixa depois de vincular.',
    'Use Registrar despesa quando o caixa da obra tiver pago diretamente. Informe categoria, data, valor e a referência da nota ou comprovante. Confira Saldo após o lançamento antes de confirmar.',
    'Abra Origem, comprovante e DRE na linha do extrato. Consulte o documento quando disponível, o movimento vinculado na Conciliação e o DRE da competência. Saldos das obras, no início da tela, mostra os outros caixas.',
@@ -1303,7 +1303,7 @@ export const HELP_GUIDES = [
   purpose:'Consultar e emitir relatórios para acompanhamento.',
   before:'Defina a pergunta e escolha qual relatório responde a ela.',
   steps:[
-   'Em Painel analítico, escolha Mês do relatório (mês e ano juntos) e a obra em Obra em foco, no topo. No celular, toque em Período. Exportar Excel usa a obra e o período dos indicadores.',
+   'Em Painel analítico, escolha Mês do relatório (mês e ano juntos) e a obra no topo (Obra em foco). No celular, toque em Período. Exportar Excel usa a obra e o período dos indicadores.',
    'Em Custo de mão de obra por obra, sem custo lançado no mês, o gráfico vira uma frase. Com mais de uma obra, selecione uma barra para destacar a obra e selecione de novo ou use Limpar destaque para voltar.',
    'Em Relatório executivo e Recebimento por administração, escolha Mês do relatório.',
    'Em Caixa de obra, confira o saldo acumulado das obras com caixa ativo.',

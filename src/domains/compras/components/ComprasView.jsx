@@ -975,6 +975,13 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
     if(!request){showToast?.('A solicitação não está disponível no seu acesso.','warn');return;}
     setAba('solicitacoes');setRegistroFoco(request.id);
   },[intent?.sequence,obraIdFixo]);
+  // Trocar a obra (pelo topo) tira o destaque de um registro que ficou fora do
+  // escopo, como fazia o seletor local. Registro da obra escolhida continua.
+  useEffect(()=>{
+    if(!registroFoco)return;
+    const registro=[...(data.solicitacoesCompra||[]),...(data.pedidos||[]),...(data.cotacoes||[])].find(item=>item.id===registroFoco);
+    if(registro?.obraId&&!obraIdsMapa.includes(registro.obraId))setRegistroFoco("");
+  },[obraIdsMapa]); // eslint-disable-line react-hooks/exhaustive-deps
   const todasObras = escopoMapa==="empresa"&&!obraIdFixo;
   const escopoCarimbo=todasObras?"all":obraAtual;
   const definirEscopoCarimbo=useCallback(v=>{if(v==="all"){setEscopoMapa("empresa");return;}setEscopoMapa("obra");setObraSel(v);},[setEscopoMapa,setObraSel]);
@@ -2195,7 +2202,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
   const escopoDre={obraId:todasObras?"":obraAtual,year:Number(competenciaDre.slice(0,4)),month:Number(competenciaDre.slice(5,7))-1,period:"mes"};
   useRememberWorkflowScope("cmp",escopoDre);
   // Obra em Compras vem do topo (Obra em foco) ou da obra fixa; a nota diz qual.
-  const escopoNota=todasObras?{kind:"todas"}:{kind:"obra",name:obraPorId.get(obraIdFixo||obraAtual)?.name||"Obra atual"};
+  const escopoNota=todasObras?{kind:"todas"}:{kind:"obra",name:obraPorId.get(obraIdFixo||obraAtual)?.name||""};
   const escopoFluxo=workScopeLabel(escopoNota);
   const abrirNovoPedido=()=>setPedModal({id:"",numero:"",titulo:"",obraId:obraAtual,fornecedorId:"",
           data:today(),previsao:"",status:"enviado",

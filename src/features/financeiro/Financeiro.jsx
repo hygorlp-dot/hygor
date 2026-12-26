@@ -760,7 +760,7 @@ export function Financeiro({ data, update, showToast, currentUser, onOpenWork, d
     if(!result?.ok)throw new Error(result?.reason||"O servidor não confirmou o vencimento.");
     showToast("Vencimento atualizado na previsão.");
   };
-  const openMetric=key=>setMemorial({title:({result:"Resultado",revenue:"Receita reconhecida",costs:"Custos incorridos",cashIn:"Entradas de caixa",cashOut:"Saídas de caixa",receivable:"Contas a receber",payable:"Contas a pagar"})[key],items:overviewEntries(data,financialView.selected,filterObra,key),totalCents:Math.round(T[key]*100),context:`${fullMonth(month)} ${year} · ${workScope} · ${["receivable","payable"].includes(key)?"Posição acumulada até o fim do mês":["cashIn","cashOut"].includes(key)?"Data do movimento":"Competência"}`});
+  const openMetric=key=>setMemorial({title:({result:"Resultado",revenue:"Receita reconhecida",costs:"Custos incorridos",cashIn:"Entradas de caixa",cashOut:"Saídas de caixa",receivable:"Contas a receber",payable:"Contas a pagar"})[key],items:overviewEntries(data,financialView.selected,filterObra,key),totalCents:Math.round(T[key]*100),context:`${fullMonth(month)} ${year} · ${workScopeLabel(escopoMes)} · ${["receivable","payable"].includes(key)?"Posição acumulada até o fim do mês":["cashIn","cashOut"].includes(key)?"Data do movimento":"Competência"}`});
   const openSecondaryMetric=index=>{
     const titles=["Custos comprometidos","Recebimentos não alocados","Pagamentos não alocados","Estornos e cancelamentos"];
     const keys=["committed","unallocatedReceipts","unallocatedPayments","reversals"];
@@ -793,11 +793,12 @@ export function Financeiro({ data, update, showToast, currentUser, onOpenWork, d
     if(action.kind==='invoice'){conferirNota(action.id);return;}
     setDocumentMonth(row.period||'');setDocumentView({query:'',filter:'all',selected:row.id});setAreaFinanceira('documentos');
   };
-  // Só apresentação: "Todas as obras" já soma as concluídas (calcVisaoFinanceira);
-  // o rótulo diz isso quando alguma concluída tem movimento no mês.
-  const escopoFin=filterObra==="all"
-    ?{kind:"todas",includesDone:financialView.rows.some(row=>row.status==="done"&&Boolean(row.revenue||row.costs||row.received||row.paid||row.receivable||row.payable))}
-    :{kind:"obra",name:(data.obras||[]).find(o=>o.id===filterObra)?.name||"-"};
+  // Só apresentação. Hoje, Pagamentos, Caixa e Documentos mostram posições, não o
+  // mês: o rótulo é só "Todas as obras". Na visão mensal, "Todas as obras" já soma
+  // as concluídas (calcVisaoFinanceira) e o rótulo diz isso quando alguma tem
+  // movimento ou compromisso no mês.
+  const escopoFin=filterObra==="all"?{kind:"todas"}:{kind:"obra",name:(data.obras||[]).find(o=>o.id===filterObra)?.name||""};
+  const escopoMes={...escopoFin,includesDone:filterObra==="all"&&financialView.rows.some(row=>row.status==="done"&&Boolean(row.revenue||row.costs||row.received||row.paid||row.receivable||row.payable||row.committed))};
   const workScope=workScopeLabel(escopoFin);
   const workFilter=<WorkScopeNote id="fin-escopo" source="foco" {...escopoFin}/>;
 
@@ -942,7 +943,7 @@ export function Financeiro({ data, update, showToast, currentUser, onOpenWork, d
         <Sel label="Ano" value={String(year)} onChange={v=>setYear(Number(v))} options={years}/>
         <Sel label="Mês" value={String(month)} onChange={v=>setMonth(Number(v))} options={Array.from({length:12},(_,i)=>({v:String(i),l:fullMonth(i)}))}/>
       </div>
-      {workFilter}
+      <WorkScopeNote id="fin-escopo" source="foco" {...escopoMes}/>
 
       <FinancialOverviewMetrics describedBy="fin-escopo" totals={T} margin={totalMarginPct} onSelect={openMetric}/>{memorialPanel}
       <div className="mrc-kpi-strip mrc-kpi-strip--summary" aria-describedby="fin-escopo">

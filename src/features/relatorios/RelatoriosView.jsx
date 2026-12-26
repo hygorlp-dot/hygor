@@ -4,7 +4,7 @@ import { obterProjecaoMaoObra } from "../../api.js";
 import { contar } from "../../design-system/copy.js";
 import { EmptyState } from "../../design-system/patterns/FeedbackState.jsx";
 import { FilterBar } from "../../design-system/patterns/FilterBar.jsx";
-import { WorkScopeNote } from "../../design-system/patterns/WorkScopeNote.jsx";
+import { WorkScopeNote, companyScope } from "../../design-system/patterns/WorkScopeNote.jsx";
 import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
 import { Termo } from "../../design-system/patterns/Termo.jsx";
 import { RecordAction } from "../../design-system/primitives/RecordAction.jsx";
@@ -402,7 +402,7 @@ function RelatorioAdministracao({ data, year, month, showToast }) {
   );
 }
 
-/** @param {ReportProps & {currentUser?:{role?:string}}} props */
+/** @param {ReportProps & {currentUser?:{role?:string, obraId?:string}}} props */
 export default function Relatorios({ data, showToast, currentUser }) {
   const [section,setSection]=useWorkspaceState("relat","section","monthly");
   const canViewProjection=["admin","rh","financeiro"].includes(currentUser?.role ?? "");
@@ -416,7 +416,7 @@ export default function Relatorios({ data, showToast, currentUser }) {
   </div>;
 }
 
-/** @param {ReportProps & {currentUser?:{role?:string}}} props */
+/** @param {ReportProps & {currentUser?:{role?:string, obraId?:string}}} props */
 function RelatoriosMensais({ data, showToast, currentUser }) {
   const { navigate } = /** @type {{navigate: null | ((tabId: string, scope: object) => void)}} */ (useWorkflow());
   const { isMobile } = useBreakpoint();
@@ -671,7 +671,7 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
 
       {/*  CAIXA DE OBRA  */}
       {view === "caixa" && <>
-        <WorkScopeNote kind="empresa" source="empresa" extra="Saldo acumulado das obras com caixa ativo."/>
+        <WorkScopeNote id="relat-caixa-escopo" {...companyScope(currentUser?.obraId && obraName(currentUser.obraId))} source="empresa" extra="Saldo acumulado das obras com caixa ativo."/>
         <RelatorioCaixaObra data={data} showToast={showToast}/>
       </>}
 
