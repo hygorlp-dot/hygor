@@ -1,5 +1,7 @@
 /* Referência aprovada: azul-ardósia, malha de projeto e vidro claro.
-   A composição, os controles e a densidade continuam na base MARCELL. */
+   A composição, os controles e a densidade continuam na base MARCELL.
+   Tema desligado desde 23/12/2026 (enabled:false). O emblema grande ao fundo abaixo é anterior à
+   decisão de 25/12/2026 (marca d'água discreta, só na área livre, em vidro-erp.css); alinhe antes de religar. */
 @media screen {
   [data-theme="plataforma"] {
     --plataforma-grid: rgb(13 27 46 / 2%);
@@ -66,4 +68,19 @@
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   [data-theme="plataforma"] { --arcd-glass-surface: var(--arcd-surface-elevated) !important; }
+}
+/* Vindos de density.css e vidro-erp.css quando os temas saíram do pacote (26/12/2026). */
+@media screen {
+  [data-theme="plataforma"][data-density="compact"] {
+    --arcd-panel-padding: var(--arcd-space-2);
+    --arcd-layout-gap: var(--arcd-space-2);
+  }
+
+  /* Cabeçalho e menu lateral do tema claro também em vidro. */
+  [data-theme="cristal"] :is(.arcd-topbar,.arcd-sidebar) {
+    background: var(--arcd-chrome-glass) !important;
+    border-color: var(--arcd-chrome-border) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    backdrop-filter: blur(20px) saturate(140%);
+  }
 }

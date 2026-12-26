@@ -32,11 +32,6 @@
 
 /* Escala compacta da operação e dos diálogos abertos pela área. */
 @media screen {
-  [data-theme="plataforma"][data-density="compact"] {
-    --arcd-panel-padding: var(--arcd-space-2);
-    --arcd-layout-gap: var(--arcd-space-2);
-  }
-
   [data-density="compact"] :is(.arcd-app-shell:not([data-tab="tv"]), body:has(.arcd-app-shell:not([data-tab="tv"])) > :is(.arcd-dialog-backdrop,.arcd-modal-overlay)) {
     --arcd-type-page-title: var(--arcd-type-compact-title);
     --arcd-type-section-title: var(--arcd-type-compact-heading);

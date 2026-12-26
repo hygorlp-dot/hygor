@@ -76,7 +76,7 @@ diz como usá-los; o `DESIGN.md` guarda o histórico das decisões visuais.
 ## 7. Temas
 
 1. **Toda mudança visual é conferida no MARCELL Preciso e no MARCELL Noite**, em 1440 px e em 390 px; no portal do cliente, também no MARCELL Vidro. Desde 23/12/2026 só esses três temas ficam disponíveis (Operacional, Claro, Cristal e Plataforma estão com `enabled:false` no `themeRegistry.js`).
-2. **Vidro (Preciso, Noite e Vidro) só sobre o fundo da marca** (gradiente leve e emblema em marca d'água), nunca sobre foto
+2. **Vidro (Preciso, Noite e Vidro) só sobre o fundo da marca** (gradiente leve; emblema em marca d'água discreta só na área livre da tela), nunca sobre foto
    ou forma colorida, e nunca vidro sobre vidro.
    A receita fica em `src/design-system/themes/vidro-erp.css`; caixa nova de tela entra na lista dela. Sem desfoque
    ou com "reduzir transparência", as caixas voltam a ser sólidas.

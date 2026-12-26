@@ -1,5 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {themeRegistry,DISTANCE_VIEW_COLORS} from '../themes/themeRegistry.js';
+import {temasDesligados} from '../themes/temas-desligados.js';
+const todosOsTemas=[...Object.values(themeRegistry),...Object.values(temasDesligados)];
 import {validateThemeTokens} from './themeValidation.js';
 
 const color=value=>{
@@ -21,13 +23,13 @@ it('Modo TV conserva leitura das cores semânticas sobre sua superfície escura'
 });
 describe('contrato visual dos temas',()=>{
   it('todos os temas implementam os mesmos papéis semânticos',()=>{
-    const themes=Object.values(themeRegistry);
+    const themes=todosOsTemas;
     for(const theme of themes){
       expect(Object.keys(theme.tokens).sort()).toEqual(Object.keys(themes[0].tokens).sort());
       expect(validateThemeTokens(token=>theme.tokens[token]).valid).toBe(true);
     }
   });
-  for(const theme of Object.values(themeRegistry)){
+  for(const theme of todosOsTemas){
     it(`${theme.label} mantém contraste de texto e ações nos pares previstos`,()=>{
       const pairs=[['text-primary','surface-page'],['text-secondary','surface-card'],['text-muted','surface-page'],['action-primary-text','action-primary'],['nav-text','nav-surface'],['nav-active-text','nav-active-surface'],...['success','warning','danger','info'].map(tone=>[`${tone}-text`,`${tone}-surface`])];
       for(const [text,surface] of pairs)for(const backdrop of [[0,0,0],[255,255,255]])expect(contrast(theme.tokens[`--arcd-${text}`],theme.tokens[`--arcd-${surface}`],backdrop),`${text} / ${surface}`).toBeGreaterThanOrEqual(4.5);

@@ -263,6 +263,8 @@ test('Recuperação integral: segunda edição fica protegida enquanto a primeir
  expect(app.saves).toHaveLength(4);
  const first=page.getByRole('dialog').last();await first.getByRole('button',{name:'Consultar versão atual',exact:true}).click();await first.getByRole('button',{name:'Salvar alterações revisadas',exact:true}).click();
  await expect(page.getByRole('dialog')).toHaveCount(1);await editor.getByRole('button',{name:'Fechar',exact:true}).click();
+ // Fechar com texto digitado pergunta antes; a edição já enviada segue guardada para revisão.
+ await page.getByRole('button',{name:'Descartar alterações',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);
  const second=await reviewGeneral(page);await expect(second).toContainText('Segundo trabalho protegido');await second.getByRole('button',{name:'Salvar alterações revisadas',exact:true}).click();
  await expect(page.getByTestId('save-recovery')).toHaveCount(0);await expect.poll(()=>app.getData().eventosEmpresa.map(e=>e.titulo).sort()).toEqual(['Revisão de obra preservada','Segundo trabalho protegido'].sort());expect(app.saves).toHaveLength(6);app.check();
 });

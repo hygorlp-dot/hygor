@@ -76,7 +76,7 @@ test("RH restrito à obra consulta a folha sem ações de fechamento da empresa"
   await search.fill("Gestão do ponto");
   await search.locator("xpath=../..").getByRole("button").filter({hasText:"Gestão do ponto"}).click();
   await expect(page.getByRole("heading",{name:"Gestão do ponto"})).toBeVisible();
-  await expect(page.getByText("QUINZENA FINALIZADA E ARQUIVADA",{exact:true})).toBeVisible();
+  await expect(page.getByText("Quinzena finalizada e arquivada",{exact:true})).toBeVisible();
   await expect(page.getByRole("button",{name:"Ver arquivo",exact:true,includeHidden:true})).toHaveCount(0);
   await expect(page.getByRole("button",{name:"Restaurar",exact:true,includeHidden:true})).toHaveCount(0);
   await page.screenshot({path:info.outputPath("arquivo-ponto-acesso-por-obra.png")});

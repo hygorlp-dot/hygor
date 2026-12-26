@@ -1,6 +1,5 @@
 // @ts-check
 import { useState } from "react";
-import { PageHeader } from "../../../design-system/patterns/PageHeader.jsx";
 import { EmptyState } from "../../../design-system/patterns/FeedbackState.jsx";
 import { useRecordPage } from "../../../design-system/data/useRecordPage.js";
 import { RecordListPagination } from "../../../design-system/data/RecordListPagination.jsx";
