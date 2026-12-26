@@ -1,0 +1,5 @@
+/* Prévia local da conta (só em desenvolvimento: CashWorkspace a carrega com import.meta.env.DEV). */
+.local-account-preview{margin-block:var(--arcd-space-5);padding-block:var(--arcd-space-4);border-block:var(--arcd-border-width) solid var(--arcd-border-default)}
+.local-account-preview p{max-width:75ch;color:var(--arcd-text-secondary)}
+.local-account-preview ul{padding-inline-start:var(--arcd-space-5);overflow-wrap:anywhere}
+.local-account-preview .account-cash{scroll-margin-block-start:80px}

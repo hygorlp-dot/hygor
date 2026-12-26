@@ -254,14 +254,13 @@
 .gav-etapas__passo.is-feita { background: var(--arcd-text-primary); }
 .gav-etapas__passo.is-atual { background: var(--arcd-action-primary); }
 .gav-etapas__nome { font-size: var(--arcd-type-caption); color: var(--arcd-text-secondary); }
-.gav-desafio, .gav-periodo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--arcd-space-2); padding-block: var(--arcd-space-2); border-block-start: var(--arcd-border-width) solid var(--arcd-border-subtle); }
-.gav-desafio h3 { margin: 0; font-size: var(--arcd-type-card-title); }
-.gav-desafio p, .gav-periodo time { margin: 0; font-size: var(--arcd-type-caption); color: var(--arcd-text-secondary); }
+.gav-periodo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--arcd-space-2); padding-block: var(--arcd-space-2); border-block-start: var(--arcd-border-width) solid var(--arcd-border-subtle); }
+.gav-periodo time { margin: 0; font-size: var(--arcd-type-caption); color: var(--arcd-text-secondary); }
 .gav-periodo.arcd-filter-bar { align-items: flex-end; }
 .gav-busca { flex: 1 1 14rem; max-inline-size: 24rem; min-inline-size: 0; }
 .gav-periodo__data { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--arcd-space-2); }
 .gav-resultado { margin-block: 0 var(--arcd-space-2); }
-.gav-desafio strong, .gav-diario strong { color: var(--arcd-text-primary); }
+.gav-diario strong { color: var(--arcd-text-primary); }
 .gav-ponto, .gav-diario { display: grid; gap: var(--arcd-space-1); font-variant-numeric: tabular-nums; }
 .gav-ponto [data-absence="true"] { color: var(--arcd-danger-text); font-weight: var(--arcd-font-weight-semibold); }
 .gav-diario__trilho { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--arcd-space-1); }
