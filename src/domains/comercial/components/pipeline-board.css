@@ -1,17 +1,17 @@
 /* Quadro do Pipeline: fases da jornada lado a lado, rolagem lateral só nesta região. */
-.pipeline-board{display:flex;gap:var(--arcd-box-gap);align-items:flex-start;overflow-x:auto;padding-bottom:var(--arcd-space-2);scroll-snap-type:x proximity;overscroll-behavior-x:contain;padding-inline-end:var(--arcd-space-5)}
-/* O fim da região esmaece para mostrar que há mais fases ao lado; some quando ela recebe foco. */
-.pipeline-board:not(:focus-visible){mask-image:linear-gradient(to left,transparent,var(--arcd-text-primary) var(--arcd-space-5))}
+/* As bordas esmaecem só do lado com fase escondida (data-more-start/end, padrão .mrc-scroll-edges em patterns/styles.css). */
+.pipeline-board{display:flex;gap:var(--arcd-box-gap);align-items:flex-start;overflow-x:auto;padding-bottom:var(--arcd-space-2);scroll-snap-type:x proximity;overscroll-behavior-x:contain}
 .pipeline-board:focus-visible{outline:2px solid var(--arcd-focus-ring);outline-offset:var(--arcd-space-half)}
 .pipeline-board__group{flex:0 0 auto;display:flex;flex-direction:column;gap:var(--arcd-space-2);padding:var(--arcd-box-padding);border:var(--arcd-border-width) solid var(--arcd-border-default);border-radius:var(--arcd-box-radius);background:var(--arcd-surface-card);scroll-snap-align:start}
 .pipeline-board__group-head h2{margin:0;color:var(--arcd-text-primary);font-size:var(--arcd-type-card-title);font-weight:600}
 .pipeline-board__group-head p{margin-top:var(--arcd-space-half);color:var(--arcd-text-secondary);font-size:var(--arcd-type-caption)}
 .pipeline-board__columns{display:flex;gap:var(--arcd-space-2);align-items:flex-start}
 .pipeline-board__column{width:16rem;display:flex;flex-direction:column;gap:var(--arcd-space-1);padding:var(--arcd-space-2);border-radius:var(--arcd-box-radius);background:var(--arcd-surface-subtle)}
-.pipeline-board__column[data-empty]{width:auto;align-self:stretch;background:transparent;border:var(--arcd-border-width) solid var(--arcd-border-default)}
-/* Etapa vazia: faixa estreita com o nome na vertical, que ainda recebe o cartão solto. */
-.pipeline-board__column[data-empty] .pipeline-board__column-head{flex-direction:column-reverse;justify-content:flex-end;align-items:center}
-.pipeline-board__column[data-empty] h3{writing-mode:vertical-rl;white-space:nowrap;font-weight:400}
+/* Etapas vazias: faixa compacta, uma etapa por linha com o nome na horizontal; cada linha recebe o cartão solto. */
+.pipeline-board__empty{width:12rem;display:flex;flex-direction:column;gap:var(--arcd-space-1)}
+.pipeline-board__column[data-empty]{width:auto;padding:var(--arcd-space-1) var(--arcd-space-2);background:transparent;border:var(--arcd-border-width) solid var(--arcd-border-default)}
+.pipeline-board__column[data-empty] .pipeline-board__column-head{align-items:baseline}
+.pipeline-board__column[data-empty] h3{font-weight:400;overflow-wrap:normal}
 .pipeline-board__jump{display:flex;flex-wrap:wrap;gap:var(--arcd-space-1)}
 .pipeline-board__column[data-drop]{outline:2px solid var(--arcd-focus-ring);outline-offset:calc(var(--arcd-space-half) * -1)}
 .pipeline-board__column-head{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--arcd-space-2)}
@@ -33,4 +33,4 @@
 .pipeline-board__facts dd[data-tone=danger],.pipeline-board__error{color:var(--arcd-danger-text);font-size:var(--arcd-type-caption)}
 .pipeline-board__move{display:flex;flex-wrap:wrap;gap:var(--arcd-space-1);align-items:center}
 .pipeline-board__move select{flex:1 1 100%;min-width:0}
-@media(max-width:640px){.pipeline-board__column{width:min(16rem,calc(100vw - 6rem))}.pipeline-board__facts{grid-template-columns:1fr}}
+@media(max-width:640px){.pipeline-board__column{width:min(16rem,calc(100vw - 6rem))}.pipeline-board__empty{width:min(12rem,calc(100vw - 6rem))}.pipeline-board__facts{grid-template-columns:1fr}}

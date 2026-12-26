@@ -3,6 +3,7 @@ import {openReportPreview} from '../../../reports/report-preview.js';
 import {FilePicker} from '../../../design-system/patterns/FilePicker.jsx';
 import {EmptyState} from '../../../design-system/patterns/FeedbackState.jsx';
 import {Button as StandardButton} from '../../../components/ui/button.jsx';
+import {Alert, AlertDescription} from '../../../components/ui/alert.jsx';
 import {FilterBar} from '../../../design-system/patterns/FilterBar.jsx';
 import {TaskDisclosure} from "../../../design-system/patterns/TaskDisclosure.jsx";
 import {ChoiceControl} from '../../../design-system/primitives/ChoiceControl.jsx';
@@ -200,6 +201,8 @@ export default function Licenciamento({ data, showToast, obraIdFixo="", currentU
 
   const obraControl=obraIdFixo?<Inp label="Obra" value={obra.name} onChange={()=>{}} disabled/>:(data.obras||[]).some(o=>o.status==="done")&&<Sel label="Obra" value={obraId} onChange={setObraSel} options={(data.obras||[]).map(o=>({v:o.id,l:o.name}))}/>;
 
+  // Procedimento sem as condições de entrada: o aviso fica junto do resumo, não só dentro do bloco recolhido.
+  const avisoCondicoes=!pre.ok&&pre.total>0?`${lic.id==="simplificada"?"Rito simplificado":lic.nome} exige as ${contar(pre.total,"condição","condições")} · ${contar(pre.marcados,"confirmada","confirmadas")}`:"";
   const primeiro=!prog.concluidos&&lic.docs.find(d=>(check.itens?.[d.id]?.status||"pendente")==="pendente");
   const rotulo={fontSize:"var(--arcd-type-label)",lineHeight:"var(--arcd-line-height-normal)"},apoio={...rotulo,color:"var(--arcd-text-secondary)"};
   const linha={display:"flex",alignItems:"flex-start",gap:"var(--arcd-space-2)",cursor:"pointer"},duas={display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"};
@@ -215,6 +218,7 @@ export default function Licenciamento({ data, showToast, obraIdFixo="", currentU
     {obraControl}
     <div role="group" aria-label="Situação dos documentos" style={{...CAIXA,padding:"var(--arcd-box-padding)"}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",marginBottom:"var(--arcd-space-1)"}}><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{prog.concluidos} de {prog.aplicaveis} documentos</p><b style={{fontSize:"var(--arcd-type-card-title)",color:prog.pronto?"var(--arcd-success-text)":"var(--arcd-text-primary)"}}>{pct0(prog.pct)} concluído</b></div>{salvoAs&&<p role="status">Salvo às {salvoAs}</p>}<div style={{height:8,background:"var(--arcd-border-default)",borderRadius:"var(--arcd-radius-pill)",overflow:"hidden"}}><div style={{height:"100%",width:`${prog.pct}%`,background:"var(--arcd-text-secondary)"}}/></div><div style={{...apoio,display:"flex",gap:"var(--arcd-space-3)",marginTop:"var(--arcd-space-2)"}}><span>Pendentes <b>{prog.pendentes}</b></span><span>Aprovados <b>{prog.aprovados}</b></span><span>Anexos <b>{Object.values(check.itens||{}).reduce((s,x)=>s+(x.documentos?.length||0),0)}</b></span></div></div>
 
+    {avisoCondicoes&&<Alert variant="warning" role="status" aria-label="Condições de entrada pendentes"><AlertDescription><p><b>{avisoCondicoes}</b></p><p>Confira em Condições de entrada antes de protocolar.</p></AlertDescription></Alert>}
     <div {...SECOES}>
       <TaskDisclosure key={obraId} summary={`Condomínio e procedimento · ${condominio?.nome||"sem condomínio informado"} · ${lic.nome}`}>
         <div style={duas}>
@@ -228,7 +232,6 @@ export default function Licenciamento({ data, showToast, obraIdFixo="", currentU
       </TaskDisclosure>
       <TaskDisclosure key={`pre-${obraId}`} defaultOpen={!isMobile&&abrirCondicoes} summary={`Condições de entrada · ${pre.marcados} de ${pre.total}`}>
         <div style={lista}>{lic.pre.map(p=>{const marcado=!!check.pre?.[p.id];return <label key={p.id} style={linha}><ChoiceControl type="checkbox" checked={marcado} onChange={()=>salvar(base=>({pre:{...base.pre,[p.id]:!marcado}}))}/><span style={marcado?rotulo:apoio}>{p.texto}</span></label>;})}</div>
-        {!pre.ok&&<p style={apoio}>Confira antes de protocolar: o procedimento exige todas as condições.</p>}
       </TaskDisclosure>
     </div>
 

@@ -14,6 +14,7 @@ import { openConferenceFindings } from "../../domains/qualidade/conference-workf
 import { desvioTarefaAuto } from "../../domains/planejamento/legacy-engine.js";
 import { dashboardActiveWorks, emOperacao, SITUACOES } from "../../domains/dashboard/gestao-a-vista.js";
 import { usePendenciasPainel, usePlacarObras } from "../dashboard/painel-dados.js";
+import { resolveHistoricalEmployeeObraId } from "../../domains/ponto/permissions.js";
 
 const EquipeObrasTV = lazy(() => import("../../domains/ponto-eletronico/components/EquipeObrasTV.jsx"));
 
@@ -50,7 +51,10 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
     const tarefasComDatas=executivas.filter(t=>t.inicio&&t.fim);
     const planejado=tarefasComDatas.length?Math.round(tarefasComDatas.reduce((s,t)=>s+Number(desvioTarefaAuto(t,dia).pctPrevisto||0),0)/tarefasComDatas.length):null;
     const atrasadas=tarefas.filter(t=>t.fim&&t.fim<dia&&Number(t.progresso||0)<100);
-    const equipe=(data.employees||[]).filter(e=>e.active!==false&&e.obra===obra.id);
+    // Mesma lotação que o Placar usa para "sem ponto no último dia útil" (cadastro + transferências),
+    // aqui na data de hoje: antes só o campo obra contava, e o cartão dizia "0 pessoas" e "1 sem ponto".
+    const equipe=(data.employees||[]).filter(e=>e.active!==false
+      &&resolveHistoricalEmployeeObraId({employee:e,date:dia,transferEvents:data.changeLog||[],obras:data.obras||[]})===String(obra.id));
     const diarioHoje=(data.rdos||[]).find(r=>r.obraId===obra.id&&r.data===dia&&r.status==="concluido");
     const pendencias=(data.conferencias||[]).filter(c=>c.obraId===obra.id&&c.status!=="cancelada")
       .flatMap(openConferenceFindings);
@@ -77,7 +81,7 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
     const imagens=[...(obra.capaUrl?[{url:obra.capaUrl,tipo:"capa",legenda:"Imagem da obra",data:"",codigo:""}]:[]),...fotosRdo]
       .filter((foto,indice,lista)=>lista.findIndex(x=>x.url===foto.url)===indice);
     return {obra,pausada:!emOperacao(obra),progresso,planejado,temPlanejamento:planejado!==null,desvioFisico:planejado===null?null:progresso-planejado,equipe:equipe.length,diarioHoje:!!diarioHoje,atrasadas:atrasadas.length,pendencias:pendencias.length,criticas,qualidade:qualidade.length,compras:compras.length,necessidades,prazo,severidade,imagens,situacao,situacaoRotulo:situacao?SITUACOES[situacao]:"",motivo:linhaPlacar?.motivo||""};
-  }).sort((a,b)=>b.severidade-a.severidade||b.pendencias-a.pendencias||String(a.obra.name||"").localeCompare(String(b.obra.name||""))),[obras,data.planos,data.employees,data.rdos,data.conferencias,data.qualidadeRegistros,data.solicitacoesCompra,dia,situacaoPorObra]);
+  }).sort((a,b)=>b.severidade-a.severidade||b.pendencias-a.pendencias||String(a.obra.name||"").localeCompare(String(b.obra.name||""))),[obras,data.planos,data.employees,data.changeLog,data.obras,data.rdos,data.conferencias,data.qualidadeRegistros,data.solicitacoesCompra,dia,situacaoPorObra]);
   const porPagina=isDesktop?4:2,totalPaginas=Math.max(1,Math.ceil(linhas.length/porPagina));
   const visiveis=linhas.slice(pagina*porPagina,pagina*porPagina+porPagina);
   const temRotacao=totalPaginas>1||linhas.some(l=>l.imagens.length>1);

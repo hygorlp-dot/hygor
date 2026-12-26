@@ -4,6 +4,7 @@ import { ChevronDown } from "lucide-react";
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { consultarDreCanonico, consultarDreEmpresaCanonico } from "../../api.js";
 import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
+import { useScrollEdges } from "../../hooks/useScrollEdges.js";
 import { dreImpactMetrics, normalizeWorkflowScope, visibleModuleFlow } from "./workflow-model.js";
 import { Termo } from "../../design-system/patterns/Termo.jsx";
 import { DICA_DRE } from "../../design-system/copy.js";
@@ -17,25 +18,8 @@ export function useRememberWorkflowScope(screen,scope){
   useEffect(()=>{rememberScope?.(screen,scope);},[screen,serialized,rememberScope]);
 }
 
-// Marca a faixa de abas quando há abas escondidas à esquerda ou à direita, para a borda
-// esmaecida avisar que dá para rolar (crítica de 25/12/2026: "Prontu…" cortado sem sinal).
-export function useScrollEdges(ref,deps=[]){
-  useEffect(()=>{
-    const faixa=ref.current;
-    if(!faixa)return undefined;
-    const marcar=()=>{
-      faixa.toggleAttribute("data-more-start",faixa.scrollLeft>1);
-      faixa.toggleAttribute("data-more-end",faixa.scrollLeft+faixa.clientWidth<faixa.scrollWidth-1);
-    };
-    marcar();
-    faixa.addEventListener("scroll",marcar,{passive:true});
-    // Observa a faixa e cada aba: rótulo ou contador que muda de largura também reavalia as bordas.
-    const observador=typeof ResizeObserver==="undefined"?null:new ResizeObserver(marcar);
-    observador?.observe(faixa);
-    [...faixa.children].forEach(item=>observador?.observe(item));
-    return()=>{faixa.removeEventListener("scroll",marcar);observador?.disconnect();};
-  },deps);
-}
+// A marcação das bordas da faixa saiu para src/hooks/useScrollEdges.js (compartilhada com o Pipeline).
+export { useScrollEdges };
 
 export function FlowTabs({label,steps,tools=[],active,onChange,toolsLabel="Consultas e configurações"}){
   const selected=[...steps,...tools].find(item=>item.id===active);

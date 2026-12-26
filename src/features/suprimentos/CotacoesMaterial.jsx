@@ -14,6 +14,7 @@ import { EmptyState } from "../../design-system/patterns/FeedbackState.jsx";
 import { RecordListPagination } from "../../design-system/data/RecordListPagination.jsx";
 import { useRecordPage } from "../../design-system/data/useRecordPage.js";
 import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
+import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
 import { ModalCotacaoWhatsApp } from "../../domains/compras/LegacySupport.jsx";
 import { getPlanningBudget } from "../../domains/orcamentos/calculations.js";
 import { orcamentoDaObra, somaDias } from "../../domains/planejamento/legacy-engine.js";
@@ -171,6 +172,13 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
   const curva = useMemo(() => calcCurvaMateriais(data, today()),
     [data.obras, data.planos, data.orcamentos, data.cotacoesMaterial]);
 
+  // A curva soma as obras cadastradas (a mesma lista que calcCurvaMateriais percorre); o
+  // cabeçalho diz quais, como o Estoque mostra a obra, para o total não parecer geral.
+  const obrasAnalise = (data.obras||[]).map(obra => obra.name || obra.id);
+  const escopoCurva = obraNome ? `${obraNome} (filtro aplicado)`
+    : obrasAnalise.length <= 3 ? obrasAnalise.join(", ")
+    : `${contar(obrasAnalise.length,"obra","obras")} · ${obrasAnalise.slice(0,3).join(", ")} e mais ${obrasAnalise.length-3}`;
+
   const fornecedores = data.fornecedores || [];
   const fornName = id => fornecedores.find(f=>f.id===id)?.nome || "";
 
@@ -251,9 +259,10 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
     <div className="anim" style={{ display:"flex", flexDirection:"column", gap:"var(--arcd-space-3)" }}>
       <PageHero
         title="Curva e preços"
-        description={`Quando comprar cada material e quanto ele custa · ${contar(curva.linhas.length,"material do orçamento","materiais do orçamento")}`}
+        description={`Quando comprar cada material e quanto ele custa · ${contar(curva.linhas.length,"material do orçamento","materiais do orçamento")} ${obrasAnalise.length===1?"desta obra":"das obras em análise"}`}
         actions={itensUrgentes.length>0&&<Btn size="sm" v="secondary" onClick={()=>setCotWppS(true)}><Ic n="cart"/> Cotar {urgentes.length>20?`20 de ${urgentes.length} urgentes`:contar(urgentes.length,"urgente","urgentes")}</Btn>}
       />
+      {obrasAnalise.length>0&&<ScopeNote title={obrasAnalise.length===1||obraNome?"Obra em análise":"Obras em análise"}>{escopoCurva}</ScopeNote>}
       {cotWppS&&<ModalCotacaoWhatsApp titulo={`Cotação · ${contar(itensUrgentes.length,"item urgente","itens urgentes")}`}
         itens={itensUrgentes} fornecedores={fornecedores} pedidos={data.pedidos} materiais={data.materiais} data={data}
         onClose={()=>setCotWppS(false)}/>}

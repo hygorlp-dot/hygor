@@ -1,0 +1,45 @@
+import {act} from 'react';
+import {createRoot} from 'react-dom/client';
+import {afterEach,beforeEach,expect,it,vi} from 'vitest';
+import {MedicaoEvolucao} from './MedicaoEvolucao.jsx';
+
+let root,container;
+const contrato=(extra={})=>({id:'t1',name:'Eletricista',specialty:'eletricista',obraId:'o',tipoContrato:'medicao',contractValue:6000,etapas:[],...extra});
+const dados=terceirizados=>({obras:[{id:'o',name:'Residencial Alameda'}],terceirizados,medicoesTerc:[]});
+beforeEach(()=>vi.stubGlobal('matchMedia',vi.fn(()=>({matches:false,addEventListener:vi.fn(),removeEventListener:vi.fn()}))));
+afterEach(()=>{act(()=>root?.unmount());container?.remove();root=null;vi.unstubAllGlobals();});
+const montar=async(data,abrirTerceiro=vi.fn())=>{
+  container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  await act(async()=>root.render(<MedicaoEvolucao data={data} obraIdFixo="o" update={vi.fn()} currentUser={{role:'engenheiro'}} onAbrirTerceiro={abrirTerceiro}/>));
+  return abrirTerceiro;
+};
+const botoes=texto=>[...container.querySelectorAll('button')].filter(b=>b.textContent.trim()===texto);
+const aviso=()=>container.querySelector('[aria-label="Como iniciar a medição"]');
+
+it('contrato sem etapas não promete medir: oferece Dividir em etapas, que abre o contrato sem nova medição',async()=>{
+  const abrir=await montar(dados([contrato()]));
+  expect(aviso().textContent).not.toContain('já pode medir');
+  expect(aviso().textContent).toContain('ainda não tem etapas');
+  expect(botoes('Medir terceirizados')).toHaveLength(0);
+  // O cartão do contrato também troca o Nova medição desabilitado pela ação possível.
+  expect(botoes('Nova medição')).toHaveLength(0);
+  const dividir=botoes('Dividir em etapas');
+  expect(dividir.length).toBeGreaterThan(0);
+  await act(async()=>dividir[0].click());
+  expect(abrir).toHaveBeenCalledWith('t1',false);
+});
+
+it('Confirmar medição bloqueado nomeia o motivo no aviso ligado ao botão',async()=>{
+  await montar(dados([contrato()]));
+  const confirmar=[...container.querySelectorAll('button')].find(b=>b.textContent.includes('Confirmar medição'));
+  const motivo=document.getElementById(confirmar.getAttribute('aria-describedby'));
+  expect(motivo.textContent).toContain('Confirmar medição fica bloqueado');
+});
+
+it('com etapas, mantém Medir terceirizados e Nova medição',async()=>{
+  const abrir=await montar(dados([contrato({etapas:[{id:'e1',nome:'Infra',valor:6000,ordem:0}]})]));
+  expect(aviso().textContent).toContain('já pode medir');
+  await act(async()=>botoes('Medir terceirizados')[0].click());
+  expect(abrir).toHaveBeenCalledWith('t1',true);
+  expect(botoes('Nova medição')).toHaveLength(1);
+});

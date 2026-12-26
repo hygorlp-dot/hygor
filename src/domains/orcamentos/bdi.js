@@ -24,7 +24,14 @@ export function calculateBdi(parameters = {}) {
   return { bdi, tributos:taxes * 100, erro:null };
 }
 
-export const formatBdiPercent = value => `${Number(value || 0).toFixed(2).replace(".", ",")}%`;
+const bdiFixed = new Intl.NumberFormat("pt-BR", { minimumFractionDigits:2, maximumFractionDigits:2 });
+// Exibição do BDI na tela e nas planilhas: mostra a precisão real (até duas
+// casas, o mesmo valor que entra no cálculo), sem arredondar 23,25 para 23,3.
+const bdiDisplay = new Intl.NumberFormat("pt-BR", { minimumFractionDigits:1, maximumFractionDigits:2 });
+const finiteOrZero = value => (Number.isFinite(Number(value)) ? Number(value) : 0);
+
+export const formatBdiPercent = value => `${bdiFixed.format(finiteOrZero(value))}%`;
+export const formatBdiRate = value => `${bdiDisplay.format(finiteOrZero(value))}%`;
 
 export function classifyBdi(bdi, type) {
   const range = BDI_TCU.find(item => item.v === type) || BDI_TCU[0];

@@ -98,3 +98,13 @@ fieldset.arcd-filter-bar > legend {
 
 .mrc-loading-state{display:flex;align-items:center;gap:var(--arcd-space-2);padding:var(--arcd-space-3);min-height:var(--arcd-control-height);color:var(--arcd-text-secondary);font-size:var(--arcd-type-body);overflow-wrap:anywhere}
 .mrc-loading-state>.arcd-spinner{flex-shrink:0}
+
+/* Região com rolagem lateral (quadros, faixas): a borda esmaece só do lado com conteúdo escondido.
+   useScrollEdges (features/workflow) marca data-more-start/data-more-end; é o mesmo sinal das abas
+   de fluxo em submenus.css. Com o foco do teclado na região, a borda não esmaece. */
+@media screen {
+  .mrc-scroll-edges { scroll-padding-inline: var(--arcd-space-8); }
+  .mrc-scroll-edges:not(:focus-visible)[data-more-end] { mask-image: linear-gradient(to right, var(--arcd-text-primary) calc(100% - var(--arcd-space-8)), transparent); }
+  .mrc-scroll-edges:not(:focus-visible)[data-more-start] { mask-image: linear-gradient(to right, transparent, var(--arcd-text-primary) var(--arcd-space-8)); }
+  .mrc-scroll-edges:not(:focus-visible)[data-more-start][data-more-end] { mask-image: linear-gradient(to right, transparent, var(--arcd-text-primary) var(--arcd-space-8), var(--arcd-text-primary) calc(100% - var(--arcd-space-8)), transparent); }
+}

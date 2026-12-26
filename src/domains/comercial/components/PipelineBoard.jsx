@@ -8,9 +8,18 @@ import { COM_ETAPAS, comDias } from "../legacy-model.js";
 import { SEM_PROXIMA_ACAO, gruposDoPipeline, nomeDaEtapa } from "../commercial-overview.js";
 import { fmt, fmtDateFull } from "../../../legacy/format.js";
 import { Alert } from "../../../components/ui/alert.jsx";
+import { useScrollEdges } from "../../../hooks/useScrollEdges.js";
 import "./pipeline-board.css";
 
 const TEMPERATURA = { frio:"Frio", morno:"Morno", quente:"Quente" };
+
+// Agrupa etapas vizinhas pela presença de oportunidades, sem mudar a ordem da jornada.
+const trechos = etapas => etapas.reduce((lista, etapa) => {
+  const vazio = !etapa.qtd, ultimo = lista.at(-1);
+  if (ultimo && ultimo.vazio === vazio) ultimo.etapas.push(etapa);
+  else lista.push({ vazio, etapas:[etapa] });
+  return lista;
+}, []);
 
 function PipelineCard({ lead, owner, onOpen, onMove, busy, now, focusOnMount }) {
   const [target, setTarget] = useState(COM_ETAPAS.some(([etapa]) => etapa === lead.etapa) ? lead.etapa : "");
@@ -74,27 +83,35 @@ export function PipelineBoard({ leads, users = [], onOpen, onMove, busy = false,
   const owner = id => users.find(user => user.id === id)?.nome;
   const leadById = id => leads.find(lead => lead.id === id);
   const comLeads = grupos.filter(grupo => grupo.qtd);
+  // Bordas esmaecidas só do lado em que ainda há fase escondida (mesmo padrão das abas de fluxo).
+  const quadro = useRef(null);
+  useScrollEdges(quadro, [grupos.map(grupo => `${grupo.id}:${grupo.etapas.map(etapa => etapa.qtd).join(",")}`).join("|")]);
+  const coluna = etapa => <div key={etapa.id} className="pipeline-board__column" title={etapa.qtd ? undefined : `${etapa.label}: nenhuma oportunidade`} data-empty={!etapa.qtd || undefined} data-drop={alvo === etapa.id && alvo ? true : undefined}
+    onDragOver={event => { if (!etapa.id) return; event.preventDefault(); if (alvo !== etapa.id) setAlvo(etapa.id); }}
+    onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget)) setAlvo(""); }}
+    onDrop={event => { event.preventDefault(); setAlvo(""); if (etapa.id) mover(leadById(event.dataTransfer.getData("leadId")), etapa.id); }}>
+    <div className="pipeline-board__column-head">
+      <h3>{etapa.label}</h3>
+      {onStageSummary && etapa.qtd > 0
+        ? <RecordAction aria-label={`Resumo de ${etapa.label}: ${contar(etapa.qtd, "oportunidade", "oportunidades")}`} onClick={() => onStageSummary({ label:etapa.label, leads:etapa.leads })}>{etapa.qtd}</RecordAction>
+        : <span aria-label={contar(etapa.qtd, "oportunidade", "oportunidades")}>{etapa.qtd}</span>}
+    </div>
+    {etapa.valor > 0 && <p className="pipeline-board__column-sum">{fmt(etapa.valor)}</p>}
+    {etapa.qtd > 0 && <ul>{etapa.leads.map(lead => <PipelineCard key={`${lead.id}:${lead.etapa}`} lead={lead} owner={owner(lead.responsavelId)} onOpen={onOpen} onMove={mover} busy={busy} now={now} focusOnMount={moved?.id === lead.id && moved?.etapa === lead.etapa}/>)}</ul>}
+  </div>;
   return <>{comLeads.length > 1 && <nav className="pipeline-board__jump" aria-label="Ir para a fase">{comLeads.map(grupo => <Button key={grupo.id} variant="secondary" size="sm" onClick={() => document.getElementById(`pipeline-fase-${grupo.id}`)?.closest("section").scrollIntoView({ inline:"start", block:"nearest" })}>{grupo.label} ({grupo.qtd})</Button>)}</nav>}
-    <div role="status" className={aviso ? undefined : "sr-only"}>{aviso && <Alert role="none">{aviso}</Alert>}</div><div className="pipeline-board" role="region" aria-label="Quadro do Pipeline por fase e etapa" tabIndex={0}>
+    <div role="status" className={aviso ? undefined : "sr-only"}>{aviso && <Alert role="none">{aviso}</Alert>}</div><div ref={quadro} className="pipeline-board mrc-scroll-edges" role="region" aria-label="Quadro do Pipeline por fase e etapa" tabIndex={0}>
     {grupos.map(grupo => <section key={grupo.id} className="pipeline-board__group" aria-labelledby={`pipeline-fase-${grupo.id}`}>
       <header className="pipeline-board__group-head">
         <h2 id={`pipeline-fase-${grupo.id}`}>{grupo.label}</h2>
         <p>{contar(grupo.etapas.length, "etapa", "etapas")} · {contar(grupo.qtd, "oportunidade", "oportunidades")}{grupo.valor > 0 ? ` · ${fmt(grupo.valor)}` : ""}</p>
       </header>
       <div className="pipeline-board__columns">
-        {grupo.etapas.map(etapa => <div key={etapa.id} className="pipeline-board__column" title={etapa.qtd ? undefined : `${etapa.label}: nenhuma oportunidade`} data-empty={!etapa.qtd || undefined} data-drop={alvo === etapa.id && alvo ? true : undefined}
-          onDragOver={event => { if (!etapa.id) return; event.preventDefault(); if (alvo !== etapa.id) setAlvo(etapa.id); }}
-          onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget)) setAlvo(""); }}
-          onDrop={event => { event.preventDefault(); setAlvo(""); if (etapa.id) mover(leadById(event.dataTransfer.getData("leadId")), etapa.id); }}>
-          <div className="pipeline-board__column-head">
-            <h3>{etapa.label}</h3>
-            {onStageSummary && etapa.qtd > 0
-              ? <RecordAction aria-label={`Resumo de ${etapa.label}: ${contar(etapa.qtd, "oportunidade", "oportunidades")}`} onClick={() => onStageSummary({ label:etapa.label, leads:etapa.leads })}>{etapa.qtd}</RecordAction>
-              : <span aria-label={contar(etapa.qtd, "oportunidade", "oportunidades")}>{etapa.qtd}</span>}
-          </div>
-          {etapa.valor > 0 && <p className="pipeline-board__column-sum">{fmt(etapa.valor)}</p>}
-          {etapa.qtd > 0 && <ul>{etapa.leads.map(lead => <PipelineCard key={`${lead.id}:${lead.etapa}`} lead={lead} owner={owner(lead.responsavelId)} onOpen={onOpen} onMove={mover} busy={busy} now={now} focusOnMount={moved?.id === lead.id && moved?.etapa === lead.etapa}/>)}</ul>}
-        </div>)}
+        {/* Etapas vazias seguidas ficam recolhidas numa faixa, com o nome na horizontal e na ordem da
+            jornada; cada uma continua recebendo o cartão solto. */}
+        {trechos(grupo.etapas).map(trecho => trecho.vazio
+          ? <div key={`vazias-${trecho.etapas[0].id}`} className="pipeline-board__empty" role="group" aria-label={`Etapas sem oportunidade: ${trecho.etapas.map(etapa => etapa.label).join(", ")}`}>{trecho.etapas.map(coluna)}</div>
+          : trecho.etapas.map(coluna))}
       </div>
     </section>)}
   </div></>;

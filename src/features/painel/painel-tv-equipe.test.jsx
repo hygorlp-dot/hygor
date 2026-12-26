@@ -1,0 +1,42 @@
+// Modo TV: "pessoas na equipe" e "sem ponto no último dia útil" saem da mesma lotação
+// (cadastro + transferências), como no Placar das obras (crítica de 26/12/2026).
+import {afterEach,beforeEach,expect,it,vi} from 'vitest';
+import {act} from 'react';
+import {createRoot} from 'react-dom/client';
+
+vi.mock('../../api',async original=>({
+  ...(await original()),
+  buscarResumoDiario:vi.fn(async()=>({ok:true,noticias:[]})),
+  consultarCustoAcumuladoObras:vi.fn(async()=>({ok:true,obras:{}})),
+}));
+
+const {PainelTV}=await import('./PainelTV.jsx');
+
+globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+let container,root;
+beforeEach(()=>{container=document.createElement('div');document.body.append(container);root=createRoot(container);});
+afterEach(()=>{act(()=>root.unmount());container.remove();});
+
+const admin={id:'qa-admin',nome:'Administrador QA',role:'admin',active:true};
+const dados=employees=>({
+  usuarios:[admin],obras:[{id:'obra-qa',name:'Residencial Alameda',status:'active'}],employees,
+  attendance:{},attendanceLocks:{},config:{},pedidos:[],medicoes:[],movEstoque:[],outrasDesp:[],despesasEmpresa:[],
+});
+const renderTV=async data=>{
+  await act(async()=>root.render(<PainelTV data={data} ultimaSync={null} onAtualizar={()=>{}} allowedTabs={['home','obras','ponto','ponto_geral','rdo','dre','dre_emp','tv','equipe']} currentUser={admin}/>));
+  await act(async()=>{await Promise.resolve();});
+};
+const cartao=()=>container.querySelector('.desktop-tv-work').textContent.replace(/\s+/g,' ');
+
+it('pessoa lotada pelo cadastro (obraId) conta na equipe e na falta de ponto do mesmo cartão',async()=>{
+  await renderTV(dados([{id:'e1',name:'Funcionário Exemplo',obraId:'obra-qa',status:'active'}]));
+  const texto=cartao();
+  expect(texto).toContain('1 pessoa sem ponto no último dia útil');
+  expect(texto).toContain('1 pessoa na equipe');
+  expect(texto).not.toContain('0 pessoas na equipe');
+});
+
+it('pessoa de outra obra não entra na equipe deste cartão',async()=>{
+  await renderTV(dados([{id:'e2',name:'Outro',obra:'outra-obra',status:'active'}]));
+  expect(cartao()).toContain('0 pessoas na equipe');
+});

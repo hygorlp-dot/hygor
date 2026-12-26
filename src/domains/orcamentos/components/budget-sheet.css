@@ -177,6 +177,12 @@ textarea.budget-cell { display: block; resize: none; overflow: hidden; white-spa
 .budget-cell.is-code, .budget-cell.is-unit { text-transform: uppercase; font-variant-numeric: tabular-nums lining-nums; }
 .budget-cell.is-inherited { color: var(--bs-ink-3); }
 .budget-cell::placeholder { color: var(--bs-ink-3); }
+.budget-cell.is-code::placeholder { text-transform: none; }
+/* Aviso de item sem código: texto por extenso abaixo da descrição, nunca cortado. */
+.budget-line-flag {
+  display: block; padding: 0 var(--arcd-space-1) var(--arcd-space-1);
+  font-size: var(--arcd-type-caption); line-height: 1.3; color: var(--bs-pending-ink); overflow-wrap: anywhere;
+}
 
 /* Estados: o texto continua legível sozinho (rótulo, ícone, tooltip); a cor só reforça. */
 .budget-cell.is-pending { --bs-cell-bg: var(--bs-pending-bg); --bs-cell-bg-hover: var(--bs-pending-bg); color: var(--bs-pending-ink); }

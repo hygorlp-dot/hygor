@@ -117,7 +117,7 @@ export function TerceirosNaMedicao({ data, obraId, tarefas, currentUser, dispatc
               </div>
             )}
             {c.etapas.length === 0 ? (
-              <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>Contrato ainda sem etapas. Abra Ver medições e divida-o em etapas para poder medir.</p>
+              <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>Contrato ainda sem etapas. Use Dividir em etapas para poder medir.</p>
             ) : (
               <div style={{ border: "var(--arcd-border-width) solid var(--arcd-border-default)", borderRadius: "var(--arcd-radius-control)", overflow: "hidden" }}>
                 {c.etapas.map((e, i) => {
@@ -159,8 +159,10 @@ export function TerceirosNaMedicao({ data, obraId, tarefas, currentUser, dispatc
             )}
             {onAbrirTerceiro && (
               <div style={{ display: "flex", gap: "var(--arcd-space-1)", justifyContent: "flex-end", flexWrap: "wrap" }}>
-                <Btn size="sm" v="secondary" onClick={() => onAbrirTerceiro(c.id, false)}>Ver medições</Btn>
-                <Btn size="sm" v="secondary" onClick={() => onAbrirTerceiro(c.id, true)} disabled={!c.etapas.length}><Ic n="plus" /> Nova medição</Btn>
+                {c.etapas.length ? <>
+                  <Btn size="sm" v="secondary" onClick={() => onAbrirTerceiro(c.id, false)}>Ver medições</Btn>
+                  <Btn size="sm" v="secondary" onClick={() => onAbrirTerceiro(c.id, true)}><Ic n="plus" /> Nova medição</Btn>
+                </> : <Btn size="sm" v="secondary" onClick={() => onAbrirTerceiro(c.id, false)}>Dividir em etapas</Btn>}
               </div>
             )}
           </div>
@@ -228,6 +230,13 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
     setEscolherTerceiro(false);
     if (onAbrirTerceiro) onAbrirTerceiro(contratoId, novaMedicao);
     else setTerceiroLocal({contratoId, novaMedicao});
+  };
+  // Só oferece medir quando há contrato com etapas; sem etapas, a ação é dividir o contrato.
+  const contratosComEtapas = contratosMedicao.filter(contrato => contrato.etapas.length > 0);
+  const contratosSemEtapas = contratosMedicao.length - contratosComEtapas.length;
+  const dividirEmEtapas = () => {
+    if (contratosMedicao.length === 1) abrirTerceiro(contratosMedicao[0].id, false);
+    else setEscolherTerceiro(true);
   };
   const iniciarMedicaoTerceiro = () => {
     if (contratosMedicao.length === 1) {
@@ -416,11 +425,17 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
         <Alert role="status" aria-label="Como iniciar a medição">
           <AlertDescription>
             <div className="flex flex-col gap-3">
-              <p id="medicao-sem-servicos"><strong>Esta obra ainda não tem serviços no Planejamento.</strong> O boletim de medição precisa deles. Cadastre os serviços no Planejamento e vincule as etapas dos contratos.</p>
-              <p>Enquanto isso, você já pode medir as etapas dos contratos de terceirizados.</p>
+              <p id="medicao-sem-servicos"><strong>Esta obra ainda não tem serviços no Planejamento.</strong> Confirmar medição fica bloqueado até lá, porque o boletim precisa deles. Cadastre os serviços no Planejamento e vincule as etapas dos contratos.</p>
+              <p>{contratosComEtapas.length
+                ? "Enquanto isso, você já pode medir as etapas dos contratos de terceirizados."
+                : contratosSemEtapas
+                  ? `${contratosSemEtapas === 1 ? "O contrato de terceirizado desta obra ainda não tem etapas" : `${contar(contratosSemEtapas,"contrato","contratos")} de terceirizados desta obra ainda não têm etapas`}. Divida o contrato em etapas para poder medir.`
+                  : "Para medir terceirizados, cadastre o contrato por medição e as etapas em RH → Terceiros."}</p>
               <div className="flex flex-wrap gap-2">
                 {onAbrirPlanejamento && <Btn size="sm" onClick={()=>onAbrirPlanejamento(obraId)}>Abrir Planejamento</Btn>}
-                <Btn size="sm" v="secondary" onClick={iniciarMedicaoTerceiro}>Medir terceirizados</Btn>
+                {contratosComEtapas.length || !contratosSemEtapas
+                  ? <Btn size="sm" v="secondary" onClick={iniciarMedicaoTerceiro}>Medir terceirizados</Btn>
+                  : <Btn size="sm" v="secondary" onClick={dividirEmEtapas}>Dividir em etapas</Btn>}
               </div>
             </div>
           </AlertDescription>

@@ -88,7 +88,7 @@ import {
 import { auditBudgetDimensions as conferenciaDimensional } from "../dimensional-audit";
 import {
   BDI_TCU, BDI_COMPONENTES_EDIF,
-  calculateBdi as calcBDI, classifyBdi as situacaoBDI, formatBdiPercent as f2p,
+  calculateBdi as calcBDI, classifyBdi as situacaoBDI, formatBdiPercent as f2p, formatBdiRate,
 } from "../bdi";
 import {
   consolidateReferenceBases as consolidarBasesReferencia,
@@ -3021,7 +3021,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
     if (orc.descricao) aoa.push(["DESCRIÇÃO:", orc.descricao]);
     aoa.push(["LOCAL:",    orc.local || "-",         "", "ÁREA (m²):", orc.areaM2 || "-"]);
     aoa.push(["BASE:",     `${orc.fonte} ${orc.uf}`, "", "DATA-BASE:", orc.dataBase || "-"]);
-    aoa.push(["ENCARGOS:", orc.desonerado ? "Desonerado" : "Não desonerado", "", "BDI:", `${orc.bdi}%`]);
+    aoa.push(["ENCARGOS:", orc.desonerado ? "Desonerado" : "Não desonerado", "", "BDI:", formatBdiRate(orc.bdi)]);
     aoa.push([]);
     aoa.push(["NÍVEL CORRIGIDO","ITEM","FONTE","CÓDIGO","DESCRIÇÃO","UNIDADE","QUANTIDADE","CUSTO UNITÁRIO (SEM BDI)","BDI (%)","PREÇO UNITÁRIO (COM BDI)","PREÇO TOTAL (R$)","ESCOPO"]);
 
@@ -3050,7 +3050,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
 
     aoa.push([]);
     aoa.push(["", "", "", "", "CUSTO DIRETO (SEM BDI)", "", "", "", "", "", calc.custoDireto]);
-    aoa.push(["", "", "", "", `BDI (${orc.bdi}%)`, "", "", "", "", "", calc.valorBDI]);
+    aoa.push(["", "", "", "", `BDI (${formatBdiRate(orc.bdi)})`, "", "", "", "", "", calc.valorBDI]);
     aoa.push(["", "", "", "", `${totalLabel} do orçamento`, "", "", "", "", "", calc.total]);
     if(completion.warning)aoa.push(["", "", "", "", completion.warning]);
     if (orc.areaM2 > 0) aoa.push(["", "", "", "", "CUSTO POR m²", "", "", "", "", "", calc.porM2]);
@@ -3314,7 +3314,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
     if (!abc) return;
     const aoa = [
       [`Curva ABC - ${orc.nome}`],
-      [`${orc.fonte} ${orc.uf} · ${orc.dataBase||"sem data-base"} · BDI ${orc.bdi}% · ${abcAgrupar?"itens agrupados por código":"itens sem agrupamento"}`],
+      [`${orc.fonte} ${orc.uf} · ${orc.dataBase||"sem data-base"} · BDI ${formatBdiRate(orc.bdi)} · ${abcAgrupar?"itens agrupados por código":"itens sem agrupamento"}`],
       [],
       ["CLASSE","QTD. ITENS","% DOS ITENS","CUSTO DIRETO","% DO VALOR"],
       ...abc.resumo.map(r => [r.classe, r.qtd, r.pctItens/100, r.custoDireto, r.pctValor/100]),
@@ -3726,7 +3726,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                     {[o.cliente,obraNome].filter(Boolean).join(" · ")}
                   </p>
                   <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
-                    {[`${o.fonte} ${o.uf}`,/^\d{4}-\d{2}/.test(o.dataBase||"")?fmtMesAno(`${o.dataBase.slice(0,7)}-01`):o.dataBase,`BDI ${fmtPct(o.bdi)}`].filter(Boolean).join(" · ")}
+                    {[`${o.fonte} ${o.uf}`,/^\d{4}-\d{2}/.test(o.dataBase||"")?fmtMesAno(`${o.dataBase.slice(0,7)}-01`):o.dataBase,`BDI ${formatBdiRate(o.bdi)}`].filter(Boolean).join(" · ")}
                   </p>
                   <div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap",marginTop:"var(--arcd-space-1)"}}>{ehBaseline&&<Badge>Orçamento de controle</Badge>}<Badge>V{o.versionNumber||1} · {bloqueado?"Aprovada":"Rascunho"}</Badge></div>
                   <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
@@ -4035,6 +4035,10 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                 //  Linha de ITEM: composição com valor
                 const tot = itemTotal(it, orc.bdi);
                 const codigoPendente = !!it.codigoNaoEncontrado || !String(it.codigo||"").trim();
+                // Sem código, a coluna estreita só mostrava "SEM CÓ…". O aviso vai
+                // por extenso na descrição, que tem largura para ser lido.
+                const avisoSemCodigo = String(it.codigo||"").trim() ? "" : `${String(it.fonte||"").trim()||"Item"} sem código`;
+                const avisoSemCodigoId = `budget-item-${it.id}-sem-codigo`;
                 const alterado = precoAlterado(it);
                 const bdiEfetivo = bdiDoItem(it, orc.bdi);
                 const arrastando = arrastandoItem === it.id;
@@ -4061,8 +4065,8 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                     {colsOrc.codigo && (
                     <div className="budget-c-code">
                         <CelulaTexto className={`budget-cell is-code ${codigoPendente?"is-pending":""}`} aria-label={`Código do ${rotuloItem}`} value={it.codigo||""}
-                          onCommit={valor=>updItemCampo(it.id,"codigo",valor)}
-                          placeholder="Sem código" title={codigoAtualizando===it.id?"Consultando código nas bases...":codigoPendente?"Código não localizado na base":"Código da composição"}/>
+                          onCommit={valor=>updItemCampo(it.id,"codigo",valor)} aria-describedby={avisoSemCodigo?avisoSemCodigoId:undefined}
+                          placeholder="Código" title={codigoAtualizando===it.id?"Consultando código nas bases...":codigoPendente?"Código não localizado na base":"Código da composição"}/>
                     </div>
                     )}
                     <div className="budget-c-desc">
@@ -4078,6 +4082,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                           return false;
                         }}
                         title="Pesquise e selecione uma composição. A pesquisa não altera a descrição; use Editar para alterações manuais."/>
+                      {avisoSemCodigo && <span className="budget-line-flag" id={avisoSemCodigoId}>{avisoSemCodigo}</span>}
                     </div>
                     {colsOrc.unidade && (
                     <div className="budget-c-unit">
@@ -4108,12 +4113,12 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                     </div>
                     )}
                     {verUnitBdi && (
-                    <div className="budget-total budget-c-unitbdi" title={`Unitário com BDI (${fmtPct(bdiEfetivo,2)})`}>
+                    <div className="budget-total budget-c-unitbdi" title={`Unitário com BDI (${formatBdiRate(bdiEfetivo)})`}>
                       {fmt(Number(it.precoUnit||0) * (1 + bdiEfetivo/100))}
                     </div>
                     )}
                     {colsOrc.total && (
-                    <div className={`budget-total budget-c-total ${alterado?"is-edited":""}`} title={`Preço total com BDI (${bdiEfetivo}%)${alterado?" · preço unitário editado":""}`}>
+                    <div className={`budget-total budget-c-total ${alterado?"is-edited":""}`} title={`Preço total com BDI (${formatBdiRate(bdiEfetivo)})${alterado?" · preço unitário editado":""}`}>
                       {alterado&&<IconeEditado/>}{fmt(tot)}
                     </div>
                     )}
@@ -4225,7 +4230,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                 {/* Totais como última linha da planilha */}
                 <div className="budget-foot">
                   <span>Custo direto <b>{fmt(calc.custoDireto)}</b></span>
-                  <span>BDI {fmtPct(orc.bdi)} <b>{fmt(calc.valorBDI)}</b></span>
+                  <span>BDI {formatBdiRate(orc.bdi)} <b>{fmt(calc.valorBDI)}</b></span>
                   <span>{totalLabel} <b className="is-total">{fmt(calc.total)}</b></span>
                   {orc.areaM2>0 && <span>{fmt(calc.porM2)}/m² · {orc.areaM2} m²</span>}
                 </div>
@@ -4238,7 +4243,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
         );
   };
 
-  const budgetMetadata = <span className="budget-bar__meta">{orc.fonte} {orc.uf} · {orc.dataBase||<span className="budget-bar__warn">Data-base não informada</span>} · {orc.desonerado?"Desonerado":"Não desonerado"} · BDI {fmtPct(orc.bdi)}</span>;
+  const budgetMetadata = <span className="budget-bar__meta">{orc.fonte} {orc.uf} · {orc.dataBase||<span className="budget-bar__warn">Data-base não informada</span>} · {orc.desonerado?"Desonerado":"Não desonerado"} · BDI {formatBdiRate(orc.bdi)}</span>;
   const compactWorkSheet = Boolean(obraIdFixo&&isMobile&&orcAba==='orcamento');
   return (
     <div className="anim budget-workspace" data-work-budget={obraIdFixo ? "" : undefined} style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
@@ -4303,7 +4308,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
             <div className="budget-kpis">
               <div className="budget-kpi"><span className="mrc-kpi__label">Custo direto</span><strong className="mrc-kpi__value">{fmt(calc.custoDireto)}</strong></div>
               <StandardButton variant="secondary" type="button" className="budget-kpi" onClick={abrirBDI} title={foraDaFaixa?`${detalheBDI}. ${sit.msg}`:`${detalheBDI}. Abrir cálculo do BDI`}>
-                <span className="mrc-kpi__label">BDI {fmtPct(orc.bdi)}</span>
+                <span className="mrc-kpi__label">BDI {formatBdiRate(orc.bdi)}</span>
                 <strong className="mrc-kpi__value">{fmt(calc.valorBDI)}</strong>
                 <small className="mrc-kpi__detail" data-tone={foraDaFaixa?"warning":undefined}>{foraDaFaixa?"Fora da faixa TCU":"Dentro da faixa TCU"}</small>
               </StandardButton>
@@ -5076,7 +5081,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                       <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{fmt(Number(qtd)*pu)}</p>
                     </div>
                     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-                      <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>Total c/ BDI {orc.bdi}%</p>
+                      <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>Total c/ BDI {formatBdiRate(orc.bdi)}</p>
                       <p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)"}}>
                         {fmt(Number(qtd)*pu*(1+Number(orc.bdi||0)/100))}
                       </p>
