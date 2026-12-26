@@ -52,6 +52,7 @@ test('RH sincroniza todas as obras do período, prioriza biometria e protege a g
  const row=page.getByRole('row').filter({has:page.getByRole('button',{name:'Funcionário e',exact:true})});
  const cell=row.getByRole('button',{name:'P',exact:true}).first();
  await cell.focus();await cell.press('Enter');
+ await page.getByRole('dialog',{name:/^Situação de Funcionário e/}).getByRole('button',{name:'Falta',exact:true}).click();
  await expect.poll(()=>fixture.denied.length).toBe(1);expect(fixture.denied[0]).toContain('conferido pelo RH');
  expect(JSON.stringify(fixture.getData().attendance)).toBe(before);fixture.checkPayments();
 });

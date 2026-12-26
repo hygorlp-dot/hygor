@@ -619,7 +619,7 @@ for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440
   expect((await new AxeBuilder({page}).include('.dre-company-expenses').analyze()).violations).toEqual([]);
   await center.scrollIntoViewIfNeeded();
   await page.screenshot({path:info.outputPath('classificacao-administrativa.png'),animations:'disabled'});
-  const edit=page.locator('.dre-company-expenses').getByRole('button',{name:'Editar',exact:true});
+  const edit=page.locator('.dre-company-expenses').getByRole('button',{name:/^Editar /});
   await edit.scrollIntoViewIfNeeded();
   await expect(edit).toBeInViewport();
   await edit.click();
