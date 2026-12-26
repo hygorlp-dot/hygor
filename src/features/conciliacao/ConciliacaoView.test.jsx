@@ -599,3 +599,38 @@ it("nova parcela: valida no campo e repete a mesma chave quando o servidor não 
  expect(enviados[1]).toEqual(enviados[0]);
  expect(enviados[2].idempotencyKey).not.toBe(enviados[0].idempotencyKey);
 });
+
+it("a conta escolhida vale para indicadores, contagens das abas e fila; a nota diz a conta e a Obra em foco não filtra",()=>{
+  const data={...base(),contasBancarias:[{id:"inter",nome:"Inter",ativa:true},{id:"caixa",nome:"Caixa",ativa:true}],
+    transacoes:[transaction({id:"i1",contaBancariaId:"inter",valor:-100,descricao:"PIX INTER"}),transaction({id:"c1",contaBancariaId:"caixa",valor:-300,descricao:"PIX CAIXA"}),transaction({id:"c2",contaBancariaId:"caixa",valor:-50,descricao:"TARIFA CAIXA",status:"conciliado"})]};
+  mount(data);
+  const kpis=()=>container.querySelector(".reconciliation-kpis");
+  const note=()=>container.querySelector("#conc-escopo");
+  expect(kpis().getAttribute("aria-describedby")).toBe("conc-escopo");
+  expect(note().textContent).toBe("Escopo: Todas as contas · A Obra em foco não filtra esta tela");
+  expect(kpis().textContent).toMatch(/A revisarR\$\s400,00/);
+  expect(kpis().textContent).toContain("1 conciliado ou ignorado de 3");
+  change(field("Conta"),"inter");
+  expect(note().textContent).toBe("Escopo: Conta Inter · A Obra em foco não filtra esta tela");
+  expect(kpis().textContent).toMatch(/A revisarR\$\s100,00/);
+  expect(kpis().textContent).toContain("0 conciliados ou ignorados de 1");
+  expect(button("Revisar · 1")).toBeTruthy();
+  expect(button("Conciliados · 0")).toBeTruthy();
+  const rows=[...container.querySelectorAll(".reconciliation-table tbody tr")];
+  expect(rows.map(row=>row.textContent.includes("PIX INTER"))).toEqual([true]);
+  // A conta não fica escondida no painel de filtros da fila: sai de lá.
+  expect([...container.querySelectorAll('[role="group"][aria-label="Comandos da conciliação"] label')].some(label=>label.textContent.startsWith("Conta"))).toBe(false);
+  change(field("Conta"),"");
+  expect(kpis().textContent).toMatch(/A revisarR\$\s400,00/);
+  expect(update).not.toHaveBeenCalled();expect(mocks.command).not.toHaveBeenCalled();
+});
+
+it("o topo diz que a conciliação é da empresa, sem escolha de obra",async()=>{
+  const {WorkContextStamp}=await import("../workflow/WorkContextStamp.jsx");
+  const topo=document.createElement("div");document.body.append(topo);const raiz=createRoot(topo);
+  mount(base());
+  act(()=>raiz.render(<WorkContextStamp obras={base().obras}/>));
+  expect(topo.textContent).toBe("EscopoEmpresa · todas as obras");
+  expect(topo.querySelector("select")).toBeNull();
+  act(()=>raiz.unmount());topo.remove();
+});

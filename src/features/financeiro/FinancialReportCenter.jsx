@@ -1,6 +1,7 @@
 import {PageHeader} from "../../design-system/patterns/PageHeader.jsx";
 import {FilterBar} from "../../design-system/patterns/FilterBar.jsx";
-import { contar } from "../../design-system/copy.js";
+import {WorkScopeNote} from "../../design-system/patterns/WorkScopeNote.jsx";
+import { UI_TEXT, contar } from "../../design-system/copy.js";
 import {openReportPreview} from '../../reports/report-preview.js';
 import {LoadingState} from '../../design-system/patterns/LoadingState.jsx';
 import {SelectControl} from '../../design-system/primitives/Select.jsx';
@@ -21,7 +22,7 @@ export default function FinancialReportCenter(props){
  const {view,onViewChange}=props;
  return <div className="financial-reports"><label>Visão dos relatórios<SelectControl aria-label="Visão dos relatórios" value={view.presentation||'standard'} onChange={e=>onViewChange(v=>({...v,presentation:e.target.value}))}><option value="standard">Central de relatórios</option><option value="work">Financeiro completo por obra</option></SelectControl></label>{view.presentation==='work'?<Suspense fallback={<LoadingState label="relatório da obra"/>}><WorkFinancialReport {...props}/></Suspense>:<StandardFinancialReportCenter {...props}/>}</div>;
 }
-function StandardFinancialReportCenter({data,calcPeriod,view,onViewChange,obraId,onObraChange,onOpen,loadSpreadsheet}) {
+function StandardFinancialReportCenter({data,calcPeriod,view,onViewChange,obraId,onOpen,loadSpreadsheet}) {
  const [exporting,setExporting]=useState(false),[exportError,setExportError]=useState('');
  const filters=useMemo(()=>({...view,obraId}),[view,obraId]);
  const bundle=useMemo(()=>createReportLedger(data,calcPeriod,filters),[data,calcPeriod,obraId,view.kind,view.start,view.end,view.asOf]);
@@ -68,9 +69,10 @@ function StandardFinancialReportCenter({data,calcPeriod,view,onViewChange,obraId
  ].filter(Boolean);
  return <section className="financial-reports" aria-labelledby="financial-reports-title">
   <PageHeader section titleId="financial-reports-title" title="Central de relatórios financeiros" description="Consulte a origem dos valores e exporte o mesmo recorte da tela."/>
+  {/* A obra do relatório é a Obra em foco, escolhida no topo. */}
+  <WorkScopeNote id="fin-relat-escopo" source="foco" kind={obraId==='all'?'recorte':'obra'} name={obraId==='all'?UI_TEXT.workScope.allWithCompany:(data.obras||[]).find(work=>work.id===obraId)?.name}/>
   <FilterBar layout="grid" legend="Consulta financeira" className="financial-reports__filters" disabled={exporting}>
    <label>Relatório<SelectControl aria-label="Relatório" value={view.kind} onChange={event=>chooseReport(event.target.value)}>{Object.entries(REPORT_TYPES).map(([id,item])=><option key={id} value={id}>{item.label}</option>)}</SelectControl></label>
-   <label>Obra<SelectControl aria-label="Obra" value={obraId} onChange={event=>{setPage(0);onObraChange(event.target.value);}}><option value="all">Todas as obras e empresa</option>{(data.obras||[]).map(work=><option key={work.id} value={work.id}>{work.name}</option>)}</SelectControl></label>
   </FilterBar>
   <details className="financial-reports__options"><summary>Filtros do relatório · {view.kind==='result'?`${view.start.slice(0,7)} a ${view.end.slice(0,7)}`:`${view.start} a ${view.end}`}</summary>
   <FilterBar layout="grid" legend="Refinar consulta" className="financial-reports__filters" disabled={exporting}>
@@ -85,7 +87,7 @@ function StandardFinancialReportCenter({data,calcPeriod,view,onViewChange,obraId
   </FilterBar></details>
   {activeFilters.length>0&&<div className="financial-reports__active" aria-label="Filtros adicionais ativos">{activeFilters.map(filter=><Button key={filter.key} variant="outline" size="sm" aria-label={`Remover filtro ${filter.label}`} onClick={()=>change(filter.key,filter.value)}>{filter.label} ×</Button>)}</div>}
   {report.error?<Alert variant="warning"><AlertDescription>{report.error}</AlertDescription></Alert>:<>
-   <dl className="financial-reports__totals">{[['incoming',definition.incoming],['outgoing',definition.outgoing],['net',definition.net]].map(([key,label])=><div key={key}><dt>{label}</dt><dd>{money(report.summary[key])}</dd></div>)}</dl>
+   <dl className="financial-reports__totals" aria-describedby="fin-relat-escopo">{[['incoming',definition.incoming],['outgoing',definition.outgoing],['net',definition.net]].map(([key,label])=><div key={key}><dt>{label}</dt><dd>{money(report.summary[key])}</dd></div>)}</dl>
    <div className="financial-reports__basis"><h3>{report.labels.report}</h3><p><strong>Base:</strong> {report.labels.basis}. {report.labels.formula}</p><p>{report.labels.work} · {report.labels.period} · Categoria: {report.labels.category} · Tipo: {report.labels.direction} · Situação: {report.labels.status} · Busca: {view.query||'Sem busca'}</p>{view.kind==='cash'&&<p>Conta vinculada: {report.labels.account}. Movimentos sem vínculo permanecem identificados.</p>}{view.kind==='due'&&<p>Posição em {view.asOf} · {contar(report.undated,"título","títulos")} sem vencimento {view.includeUndated?'incluído(s)':'fora da janela de vencimentos'}.</p>}<details><summary>Fonte e alcance da consulta</summary><p>{report.source} Competência é diferente de vencimento e pagamento. A base é gerencial e não substitui o demonstrativo fiscal completo. {view.kind==='result'?'Equipamentos da empresa seguem a composição do módulo de equipamentos.':''}</p></details></div>
    <div className="financial-reports__exports"><p>{contar(report.entries.length,"lançamento","lançamentos")} · {contar(report.groups.length,"grupo","grupos")} · Gerado nesta consulta: {new Date(report.generatedAt).toLocaleString('pt-BR')}</p><Button variant="outline" disabled={exporting} onClick={()=>exportReport('csv')}>Exportar CSV</Button><Button variant="outline" disabled={exporting} onClick={()=>exportReport('xlsx')}>Exportar Excel</Button><Button variant="outline" disabled={exporting} onClick={()=>exportReport('print')}>Imprimir / salvar PDF</Button></div>
    {exportError&&<Alert><AlertDescription>{exportError}</AlertDescription></Alert>}

@@ -1,5 +1,7 @@
 import {WorkspaceCommandBar} from '../../design-system/patterns/WorkspaceCommandBar.jsx';
 import {WorkspaceFilters} from '../../design-system/patterns/WorkspaceNavigation.jsx';
+import {WorkScopeNote} from '../../design-system/patterns/WorkScopeNote.jsx';
+import {useWorkContextScreen} from '../workflow/work-context.js';
 import {isDateInClosedPeriod} from "../../domains/financeiro/workflows.js";
 import {canReadMovementDocuments,movementDocumentTransaction} from '../../domains/conciliacao/movement-documents.js';
 import { contar, contarDecimal } from "../../design-system/copy.js";
@@ -278,9 +280,14 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
   const modoConciliacaoRh=currentUser?.role==="rh";
   const podeElevado=podeDesfazerConciliacao(currentUser?.role);
 
-  const calc = useMemo(() => calcConciliacao(data), [data.transacoes]);
+  // A tela é da empresa: a Obra em foco não a filtra. A conta escolhida vale
+  // para os indicadores, as contagens das abas e a fila (só apresentação).
+  useWorkContextScreen({mode:'company'});
+  const naConta=tr=>!accountFilter||String(tr.contaBancariaId||"unassigned")===accountFilter;
+  const daConta=useMemo(()=>(data.transacoes||[]).filter(naConta),[data.transacoes,accountFilter]);
+  const calc = useMemo(() => calcConciliacao({...data,transacoes:daConta}), [daConta]);
   // Mesma conta do resumo, só com as entradas, para não somar entrada e saída num número sem direção.
-  const entradasPendentes = useMemo(() => calcConciliacao({...data,transacoes:(data.transacoes||[]).filter(t=>Number(t.valor)>0)}).valorPendente, [data.transacoes]);
+  const entradasPendentes = useMemo(() => calcConciliacao({...data,transacoes:daConta.filter(t=>Number(t.valor)>0)}).valorPendente, [daConta]);
 
   // Índices do motor de candidatos - montados uma vez por mudança relevante
   // dos dados, nunca recalculados a cada linha da tabela.
@@ -303,10 +310,10 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
   ])),[data,indicesFinanceiros,registroIdentidades]);
   const filaAutomatica = useMemo(() => criarFilaAutomatica(data, analisesPorTransacao), [data, analisesPorTransacao]);
   const automacaoPorTransacao = useMemo(() => new Map(filaAutomatica.map(row => [row.tr.id, row])), [filaAutomatica]);
-  const identificados = filaAutomatica.filter(row => row.automatica && !falhasAutomaticas[row.tr.id]);
-  const revisar = filaAutomatica.filter(row => !row.automatica || falhasAutomaticas[row.tr.id]);
-  const parciais = (data.transacoes || []).filter(tr => tr.status === "parcial" && !(data.extratos || []).some(e => String(e.id) === String(tr.extratoId) && e.status === "arquivado"));
-  const automaticasConcluidas = (data.transacoes || []).filter(tr => tr.status === "conciliado" && tr.automacaoConciliacao && !(data.extratos || []).some(e => e.id === tr.extratoId && e.status === "arquivado"));
+  const identificados = filaAutomatica.filter(row => row.automatica && !falhasAutomaticas[row.tr.id] && naConta(row.tr));
+  const revisar = filaAutomatica.filter(row => (!row.automatica || falhasAutomaticas[row.tr.id]) && naConta(row.tr));
+  const parciais = daConta.filter(tr => tr.status === "parcial" && !(data.extratos || []).some(e => String(e.id) === String(tr.extratoId) && e.status === "arquivado"));
+  const automaticasConcluidas = daConta.filter(tr => tr.status === "conciliado" && tr.automacaoConciliacao && !(data.extratos || []).some(e => e.id === tr.extratoId && e.status === "arquivado"));
   // elegivelLote (calculado pelo motor, engine.js) cobre "pronta" e o
   // subconjunto de "revisar" sem ambiguidade real com uma segunda candidata
   // - ampliado em 25/08/2026 (pedido do usuário) além de só "pronta"
@@ -1244,6 +1251,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
       setInterSaving(false);
     }
   };
+  const escopoConta=<WorkScopeNote id="conc-escopo" kind="conta" name={accountFilter?accountsReview.find(account=>account.id===accountFilter)?.nome||"":""} source="empresa"/>;
   if(pilotOpen)return <Suspense fallback={<LoadingState label="piloto"/>}><OperationalPilot data={data} mode="conciliacao" scope={{accountId:accountFilter}} automationRows={filaAutomatica} notes={pilotNotes} onNotes={setPilotNotes} onClose={()=>setPilotOpen(false)}/></Suspense>;
 
   return (
@@ -1303,7 +1311,10 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
 
       {bankOrigin&&<section className="financial-bank-origin" aria-label="Origem da revisão bancária"><details><summary>Origem: {bankOrigin.label||"Registro financeiro"} · {automacaoAtiva?"Automação ativa":"Automação pausada"}</summary><p>{bankOrigin.start?"A fila mostra os movimentos da conta e do período do DRE, conforme a situação selecionada.":bankOrigin.unavailable?"Há referência bancária indisponível neste recorte. Confira o vínculo na origem antes de prosseguir.":bankOrigin.transactionIds?.length?"Movimentos vinculados por identidade. A situação selecionada continua sendo respeitada.":"Sem movimento bancário vinculado. Localize o extrato e compare com o pagamento já registrado antes de confirmar qualquer vínculo."}</p><p>A abertura desta consulta pausa a automação; nenhuma conciliação é confirmada pelo atalho.</p><Button variant="secondary" onClick={()=>setBankOrigin(null)}>Mostrar outros movimentos</Button></details>{bankOrigin.unavailable>0&&<p role="status">Movimento de origem indisponível no acesso atual. Confira o vínculo na origem ou use o botão de retorno no início da tela.</p>}</section>}
 
-      <dl className="mrc-kpi-strip mrc-kpi-strip--summary reconciliation-kpis" aria-label="Resumo da conciliação">
+      {modoConciliacaoRh||!accountsReview.length?escopoConta:<WorkspaceCommandBar label="Conta da conciliação" scope={escopoConta}>
+        <FilterSelect label="Conta" value={accountFilter} onChange={event=>setAccountFilter(event.target.value)} options={[{value:"",label:"Todas as contas"},...accountsReview.map(account=>({value:account.id,label:`${account.nome} · ${contar(account.pending,"pendente","pendentes")}`}))]}/>
+      </WorkspaceCommandBar>}
+      <dl className="mrc-kpi-strip mrc-kpi-strip--summary reconciliation-kpis" aria-label="Resumo da conciliação" aria-describedby="conc-escopo">
         {[
           ["A revisar",fmt(calc.valorPendente),calc.pendentes>0?"warning":undefined,`${contar(calc.pendentes,"movimento","movimentos")} · Entradas ${fmt(entradasPendentes)} · Saídas ${fmt(calc.valorPendente-entradasPendentes)}`],
           ["Revisado",!calc.total?"Sem movimentos":`${new Intl.NumberFormat("pt-BR",{maximumFractionDigits:0}).format(calc.pct||0)}%`,undefined,!calc.total?"Importe um extrato para começar":`${contar(calc.conciliadas+calc.ignoradas,"conciliado ou ignorado","conciliados ou ignorados")} de ${calc.total}`],
@@ -1324,7 +1335,6 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
       {!["extratos","regras","fechamentos"].includes(aba)&&<WorkspaceCommandBar label="Comandos da conciliação">
         <FilterInput fieldClassName="reconciliation-search" label="Buscar na conciliação" value={buscaConc} onChange={e=>setBuscaConc(e.target.value)} placeholder={aba==="historico"?"Buscar ação, operador ou transação...":"Obra, fornecedor ou valor"}/>
         <WorkspaceFilters>
-          {!modoConciliacaoRh&&accountsReview.length>0&&<FilterSelect label="Conta da fila" value={accountFilter} onChange={event=>setAccountFilter(event.target.value)} options={[{value:"",label:"Todas as contas"},...accountsReview.map(account=>({value:account.id,label:`${account.nome} · ${contar(account.pending,"pendente","pendentes")}`}))]}/>}
           {(filaPendente||historicReview)&&<FilterSelect label="Motivo da revisão" value={visibleDivergence} onChange={event=>{setDivergence(event.target.value);setLimiteVisivel(30);setSelecionadas([]);}} options={divergenceOptions.map(([value,label])=>({value,label:`${label} · ${transacoes.filter(tr=>hasDivergence(tr,value)).length}`}))}/>}
         {aba!=="historico"&&!modoConciliacaoRh&&<FilterSelect fieldClassName="reconciliation-type" label="Tipo de movimento" value={tipoMovimento} onChange={e=>{setTipoMovimento(e.target.value);setFiltroCategoria("");}} options={[{value:'todos',label:'Entradas e saídas'},{value:'entradas',label:'Somente entradas'},{value:'saidas',label:'Somente saídas'}]}/>}
         {["pendentes","identificados","conciliadas","ignoradas"].includes(aba)&&!modoConciliacaoRh&&<CategoryCombobox label="Filtrar categoria" options={categoriasFila} value={filtroCategoria} onChange={setFiltroCategoria} clearable/>}
@@ -1346,7 +1356,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
           : aba==="pendentes"&&!filtrando
             ? <EmptyState title="Nenhum movimento precisa de revisão" description="As correspondências seguras estão na aba Identificados."/>
             : <EmptyState title={filtrando?"Nenhuma transação neste filtro":"Nenhuma transação nesta situação"} action={filtrando&&<Button variant="secondary" onClick={()=>{setBuscaConc("");setFiltroCategoria("");setTipoMovimento("todos");setDivergence("all");setAccountFilter("");}}>Limpar filtros</Button>}/>
-        : <div className="scroll-x reconciliation-queue" role="region" aria-label="Movimentos da conciliação" tabIndex={0}>
+        : <div className="scroll-x reconciliation-queue" role="region" aria-label="Movimentos da conciliação" aria-describedby="conc-escopo" tabIndex={0}>
             <table className="arcd-data-table__table reconciliation-table">
               <thead><tr>
                 <th className="reconciliation-table__select">{!modoConciliacaoRh&&["pendentes","ignoradas"].includes(aba)&&<input aria-label="Selecionar todas as transações" type="checkbox" checked={todosSelecionados} onChange={alternarTodas}/>}</th>

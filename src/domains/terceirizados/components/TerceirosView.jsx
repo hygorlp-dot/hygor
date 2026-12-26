@@ -4,6 +4,7 @@ import {TaskDisclosure} from '../../../design-system/patterns/TaskDisclosure.jsx
 import {WorkspaceNavigation} from '../../../design-system/patterns/WorkspaceNavigation.jsx';
 import {useWorkspaceState} from '../../../navigation/workspace-session.jsx';
 import {EmptyState} from '../../../design-system/patterns/FeedbackState.jsx';
+import {WorkScopeNote} from '../../../design-system/patterns/WorkScopeNote.jsx';
 import {confirmar,pedirMotivo} from '../../../design-system/confirmacao.js';
 import {RecordAction} from '../../../design-system/primitives/RecordAction.jsx';
 import {useMeasurementDraft} from './useMeasurementDraft.js';
@@ -162,7 +163,9 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
   const friday     = getFridayOfWeek(weekOffset);
   const { start: weekStart, end: weekEnd } = getWeekRange(friday);
   const allTerc    = data.terceirizados || [];
-  const scopedTerc = obraIdFixo ? allTerc.filter(t => t.obraId === obraIdFixo) : allTerc;
+  // Indicadores, filas e lista seguem a mesma obra: a fixa (detalhe da obra) ou a Obra em foco.
+  const obraEscopo = obraIdFixo || (filterObra === "all" ? "" : filterObra);
+  const scopedTerc = obraEscopo ? allTerc.filter(t => t.obraId === obraEscopo) : allTerc;
   const activeTerc = scopedTerc.filter(isActiveThirdPartyContract);
   // Somente contratos recorrentes entram na fila semanal. Contratos por
   // medição/empreitada geram obrigação exclusivamente ao confirmar a medição.
@@ -1061,7 +1064,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
   const filtrando = Boolean(searchTerc.trim()) || filterSpec !== "all" || (!obraIdFixo && filterObra !== "all");
   const limparFiltros = <Btn v="secondary" onClick={()=>{setSearchTerc("");setFilterSpec("all");if(!obraIdFixo)setFilterObra("all");}}>Limpar filtros</Btn>;
   const resumoTerceiros = [
-    ["Contratos ativos", activeTerc.length, `De ${contar(kanbanTerc.length,"contrato","contratos")}${obraIdFixo ? " nesta obra" : ", todas as obras"}`],
+    ["Contratos ativos", activeTerc.length, `De ${contar(kanbanTerc.length,"contrato","contratos")}${obraEscopo ? " nesta obra" : ", todas as obras"}`],
     ...(totalWeekly > 0 ? [["Custo semanal", fmt(totalWeekly), "Previsão recorrente"]] : []),
     ["Contratado", fmt(totalContracts), "Ativos, paralisados e concluídos"],
     semPagamentos
@@ -1099,7 +1102,8 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
       />
 
       {/* Resumo operacional: uma faixa única evita quatro cartões concorrentes. */}
-      <section className="mrc-kpi-strip mrc-kpi-strip--summary" aria-label="Resumo dos terceirizados">
+      <WorkScopeNote id="terc-escopo" source={obraIdFixo?"fixa":"foco"} {...(obraEscopo?{kind:"obra",name:data.obras.find(o=>o.id===obraEscopo)?.name}:{})}/>
+      <section className="mrc-kpi-strip mrc-kpi-strip--summary" aria-label="Resumo dos terceirizados" aria-describedby="terc-escopo">
         {resumoTerceiros.map(([label,value,detail]) => (
           <div className="mrc-kpi-strip__item" key={label}>
             <span className="mrc-kpi__label">{label}</span>
@@ -1138,12 +1142,9 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
           <div className="terceiros-registry-filters">
           <Inp label="Buscar prestador ou documento" value={searchTerc} onChange={setSearchTerc} placeholder="Nome, razão social, CPF ou CNPJ"/>
           <Sel label="Especialidade" value={filterSpec} onChange={setFilterSpec} options={[{v:"all",l:"Todas as especialidades"},...SPECIALTIES.map(s=>({v:s.v,l:s.l}))]}/>
-          {obraIdFixo
-            ? <Inp label="Obra" value={data.obras.find(o=>o.id===obraIdFixo)?.name||"Obra atual"} onChange={()=>{}} disabled/>
-            : <Sel label="Obra" value={filterObra} onChange={setFilterObra} options={[{v:"all",l:"Todas as obras"},...data.obras.map(o=>({v:o.id,l:o.name}))]}/>}
           </div>
         </section>
-        {!filteredTerc.length&&(kanbanTerc.length
+        {!filteredTerc.length&&((obraEscopo?allTerc.filter(isVisibleThirdPartyContract):kanbanTerc).length
           ? <EmptyState title="Nenhum contrato com estes filtros" description="Confira a obra, a especialidade e a busca." action={limparFiltros}/>
           : <EmptyState title="Nenhum contrato de terceiro cadastrado" description="Cadastre o prestador e o contrato para acompanhar etapas, medições e pagamentos."
               action={podeGerenciarContratos&&<Btn v="secondary" onClick={abrirNovoContrato}>Novo contrato</Btn>}/>)}
@@ -1846,12 +1847,6 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
             Nenhum contrato semanal ou diário ativo. Contratos por medição são pagos na aba Medições.
           </div>
         )}
-
-        <div className="terceiros-payment-filter">
-          {obraIdFixo
-            ? <Inp value={data.obras.find(o=>o.id===obraIdFixo)?.name||"Obra atual"} onChange={()=>{}} disabled/>
-            : <Sel label="Obra" value={filterObra} onChange={setFilterObra} options={[{v:"all",l:"Todas as obras"},...data.obras.map(o=>({v:o.id,l:o.name}))]}/>}
-        </div>
 
         <div className="terceiros-payment-list">
         {recurringTerc

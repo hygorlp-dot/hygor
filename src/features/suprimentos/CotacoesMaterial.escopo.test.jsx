@@ -28,15 +28,15 @@ const duasObras={obras:[alfa.obra,beta.obra,{id:'o3',name:'Obra Gama'}],planos:[
 
 it('sem filtro, o escopo lista só as obras que entraram na curva e os indicadores somam as duas',async()=>{
   await abrir(duasObras);
-  expect(escopo().textContent).toBe('Obras em análise: Obra Alfa, Obra Beta');
+  expect(escopo().textContent).toBe('Escopo: Todas as obras · filtro desta tela; a Obra em foco não muda. Na curva: Obra Alfa, Obra Beta');
   expect(container.textContent).toContain('2 materiais do orçamento');
   expect(kpi('Compra atrasada')).toBe('1');
 });
 
 it('com o filtro Obra, aviso, contagem, indicadores e classe ABC valem só para a obra escolhida',async()=>{
   await abrir(duasObras);
-  await escolherObra('Obra Beta');
-  expect(escopo().textContent).toBe('Obra em análise: Obra Beta (filtro aplicado)');
+  await escolherObra('o2');
+  expect(escopo().textContent).toBe('Escopo: Obra Obra Beta · filtro desta tela; a Obra em foco não muda');
   expect(container.textContent).toContain('1 material do orçamento');
   // O cimento atrasado é da Obra Alfa: com a Beta filtrada, nada atrasado.
   expect(kpi('Compra atrasada')).toBe('0');
@@ -53,36 +53,83 @@ it('com o filtro Obra, a classe ABC é recalculada só com os materiais da obra'
   // Coluna Classe da linha da areia (Material, Classe, ...).
   const classeDaAreia=()=>[...container.querySelectorAll('tr')].find(tr=>tr.textContent.includes('Areia'))?.querySelectorAll('td')[1]?.textContent.trim();
   expect(classeDaAreia()).toBe('C');
-  await escolherObra('Obra Beta');
+  await escolherObra('o2');
   expect(classeDaAreia()).toBe('A');
 });
 
 it('com uma obra só, o cabeçalho mostra a obra em análise, como o Estoque',async()=>{
   await abrir({obras:[alfa.obra],planos:[alfa.plano],orcamentos:[alfa.orcamento],budgetBaselines:[alfa.baseline]});
-  expect(escopo().textContent).toBe('Obra em análise: Obra Alfa');
+  expect(escopo().textContent).toBe('Escopo: Todas as obras · filtro desta tela; a Obra em foco não muda. Na curva: Obra Alfa');
   expect(container.textContent).toContain('1 material do orçamento');
 });
 
 it('com várias obras na curva, o escopo lista todas, na ordem do cadastro',async()=>{
   const obras=['A','B','C','D','E'].map((n,i)=>obra(`x${i}`,`Obra ${n}`,`K${i}`,`Item ${n}`,1,10+i,'2099-01-10'));
   await abrir({obras:obras.map(o=>o.obra),planos:obras.map(o=>o.plano),orcamentos:obras.map(o=>o.orcamento),budgetBaselines:obras.map(o=>o.baseline)});
-  expect(escopo().textContent).toBe('Obras em análise: Obra A, Obra B, Obra C, Obra D, Obra E');
+  expect(escopo().textContent).toBe('Escopo: Todas as obras · filtro desta tela; a Obra em foco não muda. Na curva: Obra A, Obra B, Obra C, Obra D, Obra E');
 });
 
 it('abrir a lista por um indicador mantém o filtro de obra',async()=>{
   await abrir(duasObras);
-  await escolherObra('Obra Beta');
+  await escolherObra('o2');
   await act(async()=>[...container.querySelectorAll('.mrc-kpi__action')].find(b=>b.textContent.includes('Comprar em até 7 dias')).click());
-  expect(escopo().textContent).toBe('Obra em análise: Obra Beta (filtro aplicado)');
-  expect([...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.textContent==='Todas as obras')).value).toBe('Obra Beta');
+  expect(escopo().textContent).toBe('Escopo: Obra Obra Beta · filtro desta tela; a Obra em foco não muda');
+  expect([...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.textContent==='Todas as obras')).value).toBe('o2');
 });
 
 it('filtro de obra salvo que saiu da curva é ignorado e limpo da sessão',async()=>{
   const chave=JSON.stringify(['supr','','obra']);
   const views=new Map([[chave,'Obra Removida']]);
   await act(async()=>root.render(<WorkflowContext.Provider value={{views}}><CotacoesMaterial data={{fornecedores:[],pedidos:[],cotacoesMaterial:[],...duasObras}} update={()=>{}} showToast={()=>{}} onTab={()=>{}} currentUser={{id:'u1',role:'admin'}}/></WorkflowContext.Provider>));
-  expect(escopo().textContent).toBe('Obras em análise: Obra Alfa, Obra Beta');
+  expect(escopo().textContent).toBe('Escopo: Todas as obras · filtro desta tela; a Obra em foco não muda. Na curva: Obra Alfa, Obra Beta');
   expect(kpi('Compra atrasada')).toBe('1');
   expect(views.get(chave)).toBe('');
 });
 
+
+it('filtro salvo antigo pelo nome vira o id quando o nome é único; nome repetido é ignorado e limpo',async()=>{
+  const chave=JSON.stringify(['supr','','obra']);
+  const montar=(views,data)=>act(async()=>root.render(<WorkflowContext.Provider value={{views}}><CotacoesMaterial data={{fornecedores:[],pedidos:[],cotacoesMaterial:[],...data}} update={()=>{}} showToast={()=>{}} onTab={()=>{}} currentUser={{id:'u1',role:'admin'}}/></WorkflowContext.Provider>));
+  const views=new Map([[chave,'Obra Beta']]);
+  await montar(views,duasObras);
+  expect(views.get(chave)).toBe('o2');
+  expect(escopo().textContent).toBe('Escopo: Obra Obra Beta · filtro desta tela; a Obra em foco não muda');
+  expect(kpi('Compra atrasada')).toBe('0');
+  // Segunda leitura: nada mais muda.
+  await montar(views,duasObras);
+  expect(views.get(chave)).toBe('o2');
+  // Duas obras com o mesmo nome: não dá para saber qual; o filtro é ignorado e limpo.
+  const homonimas={...duasObras,obras:[alfa.obra,{...beta.obra,name:'Obra Alfa'}]};
+  const outra=new Map([[chave,'Obra Alfa']]);
+  act(()=>root.unmount());root=createRoot(container);
+  await montar(outra,homonimas);
+  expect(outra.get(chave)).toBe('');
+  expect(kpi('Compra atrasada')).toBe('1');
+});
+
+it('a nota de escopo aparece também com a curva vazia',async()=>{
+  await abrir({obras:[{id:'o1',name:'Obra Alfa'}]});
+  expect(container.textContent).toContain('Nenhum material na curva');
+  expect(escopo().textContent).toBe('Escopo: Todas as obras · filtro desta tela; a Obra em foco não muda');
+});
+
+it('as obras com o mesmo nome são filtradas pelo id, sem misturar as duas',async()=>{
+  const gemea=obra('o9','Obra Beta','Z9','Brita',5,2,'2020-01-10');
+  await abrir({...duasObras,obras:[...duasObras.obras,gemea.obra],planos:[...duasObras.planos,gemea.plano],orcamentos:[...duasObras.orcamentos,gemea.orcamento],budgetBaselines:[...duasObras.budgetBaselines,gemea.baseline]});
+  await escolherObra('o2');
+  expect(container.textContent).toContain('Areia');
+  expect(container.textContent).not.toContain('Brita');
+  expect(kpi('Compra atrasada')).toBe('0');
+});
+
+it('o topo diz que a curva é da empresa, e o filtro Obra não muda a Obra em foco',async()=>{
+  const {WorkContextStamp}=await import('../workflow/WorkContextStamp.jsx');
+  const {workContextObraId}=await import('../workflow/work-context.js');
+  const topo=document.createElement('div');document.body.append(topo);const raiz=createRoot(topo);
+  await abrir(duasObras);
+  await act(async()=>raiz.render(<WorkContextStamp obras={duasObras.obras}/>));
+  expect(topo.textContent).toBe('EscopoEmpresa · todas as obras');
+  await escolherObra('o2');
+  expect(workContextObraId()).toBe('');
+  await act(async()=>raiz.unmount());topo.remove();
+});

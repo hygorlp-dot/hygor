@@ -1,8 +1,8 @@
 import {PageHeader} from "../../design-system/patterns/PageHeader.jsx";
 import {FilterBar} from "../../design-system/patterns/FilterBar.jsx";
+import {WorkScopeNote} from "../../design-system/patterns/WorkScopeNote.jsx";
 import {openReportPreview} from '../../reports/report-preview.js';
 import {useHelpTopic} from '../help/HelpContext.jsx';
-import {SelectControl} from '../../design-system/primitives/Select.jsx';
 import {useMemo,useState} from 'react';
 import {Button} from '../../components/ui/button.jsx';
 import {Input} from '../../components/ui/input.jsx';
@@ -13,7 +13,7 @@ import './work-financial-report.css';
 import {contar} from '../../design-system/copy.js';
 
 const money=v=>(v/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-export default function WorkFinancialReport({data,calcPeriod,view,onViewChange,obraId,onObraChange,onOpen,loadSpreadsheet}){
+export default function WorkFinancialReport({data,calcPeriod,view,onViewChange,obraId,onOpen,loadSpreadsheet}){
  useHelpTopic('fin','fin_relatorios_obra',20);
  const range=view.workReport||{start:view.start.slice(0,7),end:view.end.slice(0,7)};
  const [draft,setDraft]=useState(range),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -29,8 +29,8 @@ export default function WorkFinancialReport({data,calcPeriod,view,onViewChange,o
  };
  return <section className="work-financial-report" aria-label="Relatório financeiro completo por obra">
   <PageHeader section title="Financeiro completo por obra" description="Custos e resultado por competência, mão de obra total e origem de cada lançamento. Consulta interna, sem alterar a empresa."/>
-  <FilterBar layout="grid" legend="Obra e período" className="financial-reports__filters" disabled={busy}>
-   <label>Obra do relatório<SelectControl aria-label="Obra do relatório" value={obraId} onChange={e=>onObraChange(e.target.value)}><option value="all">Selecione uma obra</option>{(data.obras||[]).map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</SelectControl></label>
+  <WorkScopeNote id="fin-obra-escopo" kind="obra" name={(data.obras||[]).find(w=>w.id===obraId)?.name} source="foco"/>
+  <FilterBar layout="grid" legend="Período" className="financial-reports__filters" disabled={busy}>
    <label>Competência inicial da obra<Input type="month" value={draft.start} onChange={e=>setDraft(v=>({...v,start:e.target.value}))}/></label>
    <label>Competência final da obra<Input type="month" value={draft.end} onChange={e=>setDraft(v=>({...v,end:e.target.value}))}/></label>
    <Button variant="outline" onClick={()=>onViewChange(v=>({...v,workReport:{...draft}}))}>Aplicar período da obra</Button>

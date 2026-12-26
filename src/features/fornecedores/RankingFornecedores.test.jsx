@@ -187,3 +187,20 @@ it('fornecedor novo: reenvio após resposta perdida não duplica, corrigido é r
   expect(total()).toBe(3);
   expect(dados.fornecedores.some(f=>f.nome==='Areial Sul')).toBe(false);
 });
+
+it('a nota acima dos indicadores diz o recorte local; o topo diz que a tela é da empresa e o filtro não muda a Obra em foco',async()=>{
+  const {WorkContextStamp}=await import('../workflow/WorkContextStamp.jsx');
+  const {workContextObraId}=await import('../workflow/work-context.js');
+  const topo=document.createElement('div');document.body.append(topo);const raizTopo=createRoot(topo);
+  await act(async()=>root.render(<RankingFornecedores data={data} showToast={()=>{}} currentUser={{id:'u1',role:'admin'}} dispatchCommand={async()=>({ok:true})}/>));
+  await act(async()=>raizTopo.render(<WorkContextStamp obras={data.obras}/>));
+  expect(topo.textContent).toBe('EscopoEmpresa · todas as obras');
+  const nota=container.querySelector('#fornecedores-escopo');
+  expect(nota.textContent).toBe('Escopo: Todas as obras · Últimos 12 meses · filtro desta tela; a Obra em foco não muda');
+  expect(container.querySelector('.supplier-kpis').getAttribute('aria-describedby')).toBe('fornecedores-escopo');
+  const obra=[...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='o1'));
+  await act(async()=>{Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(obra,'o1');obra.dispatchEvent(new Event('change',{bubbles:true}));});
+  expect(nota.textContent).toBe('Escopo: Obra Obra Alfa · Últimos 12 meses · filtro desta tela; a Obra em foco não muda');
+  expect(workContextObraId()).toBe('');
+  await act(async()=>raizTopo.unmount());topo.remove();
+});

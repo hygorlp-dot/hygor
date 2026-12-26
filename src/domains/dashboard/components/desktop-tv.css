@@ -74,6 +74,7 @@
 
   .arcd-tv .arcd-tv-header p:last-child,
   .arcd-tv .arcd-tv-footer { color: var(--arcd-tv-secondary); }
+  .arcd-tv .arcd-tv-header .mrc-scope-note > strong { color: var(--arcd-tv-text); }
 
 
   .arcd-tv .arcd-tv-content,

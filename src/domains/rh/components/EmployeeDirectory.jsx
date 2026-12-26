@@ -36,7 +36,7 @@ function Documentation({row}){
     :<span className="employee-directory__secondary">{documentation.recorded?'ASO e NR: nada vencido':'ASO e NR sem validade informada'}</span>;
 }
 
-export function EmployeeDirectory({directory,pagination,works,filters,onFilter,onClear,canManage,workLocked,pendingAction,onOpen,onDismiss,onDetails,onCreate=undefined,selectedId,headingLevel=2,sort=['name',1],onSort=undefined}){
+export function EmployeeDirectory({directory,pagination,works,filters,onFilter,onClear,canManage,workLocked,pendingAction,onOpen,onDismiss,onDetails,onCreate=undefined,selectedId,headingLevel=2,sort=['name',1],onSort=undefined,scope=undefined}){
   const [filtersExpanded,setFiltersExpanded]=useWorkspaceState('equipe','filtersExpanded',false,workLocked);
   const activeFilters=Number(filters.status!=='ativo')+Number(filters.work!==(workLocked||'all'))+Number(filters.mode!=='all')+Number(filters.pending!=='all');
   const filterSummary=[filters.status==='todos'?'Todas as situações':EMPLOYEE_STATUS_LABELS[filters.status],
@@ -56,7 +56,8 @@ export function EmployeeDirectory({directory,pagination,works,filters,onFilter,o
       :{label:'Sem lotação',value:directory.unassigned,detail:'Pessoal de obra ativo',selected:filters.work==='__sem_obra__',tone:directory.unassigned?'warning':'neutral',action:()=>{onFilter('work','__sem_obra__');onFilter('status','ativo');onFilter('pending','all');}},
   ];
   return <>
-    <div className="mrc-kpi-strip mrc-kpi-strip--summary" role="group" aria-label="Visão geral da equipe">
+    {scope}
+    <div className="mrc-kpi-strip mrc-kpi-strip--summary" role="group" aria-label="Visão geral da equipe" aria-describedby={scope?.props.id}>
       {stats.map(item=><Button key={item.label} variant="quiet" className="mrc-kpi__action" data-tone={item.tone} onClick={item.action} aria-pressed={Boolean(item.selected)}><span className="mrc-kpi__label">{item.label}</span><strong className="mrc-kpi__value">{item.value}</strong><span className="mrc-kpi__detail">{item.detail}</span></Button>)}
     </div>
     <WorkspaceCommandBar label="Pesquisar e filtrar equipe">

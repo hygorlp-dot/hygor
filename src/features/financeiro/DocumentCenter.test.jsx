@@ -1,7 +1,8 @@
 import React,{act} from 'react';
 import {createRoot} from 'react-dom/client';
-import {it,expect} from 'vitest';
+import {it,expect,vi} from 'vitest';
 import DocumentCenter from './DocumentCenter.jsx';
+import {queryStorageKey} from '../../domains/financeiro/saved-queries.js';
 
 it('busca cliente sem acentos e parcela na central, mantendo a identificação no memorial',()=>{
  const el=document.createElement('div');document.body.append(el);const root=createRoot(el);
@@ -39,4 +40,23 @@ it('a conferência distingue link indisponível de arquivo protegido com o mesmo
   await act(async()=>root.render(<DocumentCenter {...props} resolveFile={async()=>({ok:true,url:'https://example.test/original'})} data={{notasFiscais:[{...note,documentos:[{url,nome:'Original'}]}]}}/>));
   expect(el.querySelector('aside a').getAttribute('href')).toBe('https://example.test/original');expect(el.querySelector('aside').textContent).toContain('Referência cadastrada');
  }finally{act(()=>root.unmount());el.remove();}
+});
+
+it('aplicar uma consulta salva não muda a Obra em foco: busca, situação e mês voltam, a obra segue o topo',()=>{
+ const user={id:'u1',role:'admin'},config={companyId:'local-teste'};
+ const key=queryStorageKey(user,config);
+ localStorage.setItem(key,JSON.stringify([{id:'q1',name:'Notas da Obra B',value:{query:'V1',filter:'all',competence:'2026-10',obraId:'b'}}]));
+ const data={config,obras:[{id:'a',name:'Obra Alfa'},{id:'b',name:'Obra Beta'}],notasFiscais:[{id:'n1',numero:'V1',obraId:'a',emissao:'2026-10-01',status:'recebida',valorBruto:1}]};
+ const onObra=vi.fn(),onCompetence=vi.fn();let view={query:'',filter:'all',selected:null};
+ const el=document.createElement('div');document.body.append(el);const r=createRoot(el);
+ act(()=>r.render(<DocumentCenter data={data} obraId="a" competence="2026-10" currentUser={user} onObra={onObra} onCompetence={onCompetence} view={view} onViewChange={next=>{view=typeof next==='function'?next(view):next;}} onOpen={()=>{}}/>));
+ const sel=el.querySelector('select[aria-label="Consulta salva"]');
+ act(()=>{Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(sel,'q1');sel.dispatchEvent(new Event('change',{bubbles:true}));});
+ act(()=>[...el.querySelectorAll('button')].find(b=>b.textContent==='Aplicar consulta').click());
+ expect(onObra).not.toHaveBeenCalled();
+ expect(onCompetence).toHaveBeenCalledWith('2026-10');
+ expect(view.query).toBe('V1');
+ expect(el.querySelector('.saved-document-queries').textContent).toContain('Consulta aplicada. Nenhum registro foi alterado.');
+ expect(el.querySelector('.saved-document-queries').textContent).toContain('a obra segue a Obra em foco');
+ act(()=>r.unmount());el.remove();localStorage.removeItem(key);
 });

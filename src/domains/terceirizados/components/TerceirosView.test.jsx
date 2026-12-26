@@ -234,3 +234,28 @@ it('contrato sem valor não desenha barra e leva ao cadastro; quem não edita co
   await act(async()=>botao('Completar contrato',container).click());
   expect(container.querySelector('#terceiros-detalhes-t1')).toBeTruthy();
 });
+
+it('sem seletor de obra próprio: indicadores e lista seguem a Obra em foco do topo, com a nota acima dos indicadores',async()=>{
+  const {setWorkContextObra}=await import('../../../features/workflow/work-context.js');
+  setWorkContextObra('');
+  const dados={...data([
+    {id:'t1',name:'Elétrica Silva',obraId:'o1',situacao:'andamento',active:true,contractValue:1000,startDate:'2026-10-01',endDate:''},
+    {id:'t2',name:'Hidráulica Lima',obraId:'o2',situacao:'andamento',active:true,contractValue:500,startDate:'2026-10-01',endDate:''},
+  ]),obras:[{id:'o1',name:'Obra Aurora',status:'andamento'},{id:'o2',name:'Obra Brisa',status:'andamento'}]};
+  await montar({data:dados});
+  const resumo=()=>container.querySelector('[aria-label="Resumo dos terceirizados"]');
+  const nota=()=>container.querySelector('#terc-escopo');
+  expect([...container.querySelectorAll('label')].some(label=>label.textContent.trim().startsWith('Obra'))).toBe(false);
+  expect(resumo().getAttribute('aria-describedby')).toBe('terc-escopo');
+  expect(nota().textContent).toBe('Escopo: Todas as obras · segue a Obra em foco');
+  expect(resumo().textContent).toContain('De 2 contratos, todas as obras');
+  expect(resumo().textContent).toMatch(/Contratado.*1\.500,00/);
+  await act(async()=>setWorkContextObra('o2'));
+  expect(nota().textContent).toBe('Escopo: Obra Obra Brisa · segue a Obra em foco');
+  expect(resumo().textContent).toContain('De 1 contrato nesta obra');
+  expect(resumo().textContent).toMatch(/Contratado.*500,00/);
+  expect(resumo().textContent).not.toMatch(/1\.500,00/);
+  expect(container.textContent).toContain('Hidráulica Lima');
+  expect(container.textContent).not.toContain('Elétrica Silva');
+  await act(async()=>setWorkContextObra(''));
+});

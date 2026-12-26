@@ -8,6 +8,8 @@ import {useWorkspaceState,useWorkspaceScroll} from '../../../navigation/workspac
 import {useWorkflow} from '../../../features/workflow/WorkflowNavigation.jsx';
 import {podeAcessarAba} from '../../administracao/abas-acesso.js';
 import { PageHeader } from "../../../design-system/patterns/PageHeader";
+import { WorkScopeNote, companyScope } from "../../../design-system/patterns/WorkScopeNote.jsx";
+import { useWorkContextScreen } from "../../../features/workflow/work-context.js";
 import { Input } from "../../../design-system/primitives/Input.jsx";
 import { laborArea } from "../labor-area.js";
 import WorkScheduleFields from "./WorkScheduleFields.jsx";
@@ -112,6 +114,8 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
   const [form, setForm] = useState(emptyEmp);
   const [search, setSearch] = useWorkspaceState('equipe','search','',obraIdFixo);
   const [filterObra, setFilterObra] = useWorkspaceState('equipe','work',obraIdFixo||'all',obraIdFixo);
+  // A Obra em foco não filtra a equipe: "Filtrar por lotação" é desta tela.
+  useWorkContextScreen(obraIdFixo?{mode:'locked',obraId:obraIdFixo,allowAll:false}:{mode:'company'});
   const [statusFilter, setStatusFilter] = useWorkspaceState('equipe','status','ativo',obraIdFixo);
   const [pendingFilter,setPendingFilter]=useWorkspaceState('equipe','pending','all',obraIdFixo);
   const [modeFilter,setModeFilter]=useWorkspaceState('equipe','mode','all',obraIdFixo);
@@ -384,7 +388,9 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
         filters={{search,work:filterObra,status:statusFilter,pending:pendingFilter,mode:modeFilter}} onFilter={directoryFilter} onClear={clearFilters}
         canManage={podeGerenciarEquipe} workLocked={obraIdFixo} pendingAction={pendingAction} headingLevel={obraIdFixo?3:2}
         onOpen={employee=>podeGerenciarEquipe?openEmployee(employee):setExpandedId(employee.id)}
-        onDismiss={archiveEmp} onCreate={novoFuncionario} selectedId={expandedId} onDetails={setExpandedId}/>
+        onDismiss={archiveEmp} onCreate={novoFuncionario} selectedId={expandedId} onDetails={setExpandedId}
+        scope={<WorkScopeNote id="equipe-escopo" source={obraIdFixo?"fixa":"local"} {...(filterObra==="all"?(currentUser?.obraId?companyScope(currentUser,data.obras):{kind:"recorte",name:"Todas as lotações"})
+          :{kind:filterObra.startsWith("__")?"recorte":"obra",name:(data.obras||[]).find(o=>o.id===filterObra)?.name||{__administrativo__:"Administrativo",__sem_obra__:"Sem lotação"}[filterObra]})}/>}/>
       {expandedId&&<EmployeeDirectoryDetails row={directoryEmployee} data={data} advances={podeGerenciarEquipe?empAdvances(expandedId):[]} canManage={podeGerenciarEquipe} pendingAction={pendingAction}
         onBank={navigate&&podeAcessarAba(currentUser,'conc')?payment=>navigate('conc',{}, {action:'review-financial-origin',record:{transactionIds:[payment.transactionId],accountId:(data.transacoes||[]).find(item=>String(item.id)===String(payment.transactionId))?.contaBancariaId||'',label:`Pagamento de ${directoryEmployee?.employee.name||'funcionário'}`}}):undefined}
         onClose={()=>setExpandedId(null)} onOpen={openEmployee} onPdf={employee=>gerarFichaFuncionarioPDF(data,employee,showToast)} onDismiss={archiveEmp}
