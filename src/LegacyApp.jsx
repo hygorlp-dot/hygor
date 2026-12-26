@@ -438,7 +438,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
     irPara, navigateWorkflow, returnWorkflow, toggleGrupo, goGroup,
   } = useWorkspaceNavigation(currentUser,C);
   const [switchingCompany,setSwitchingCompany]=useState(false);
-  const {toast,showToast,dismiss:dismissToast,pause:pauseToast,resume:resumeToast} = useToast();
+  const {toast,showToast,dismiss:dismissToast,pause:pauseToast,resume:resumeToast,expire:expireToast} = useToast();
   const tabPresencaRef = useRef(tab);
   // Preenchido depois de useWorkspaceSaving: o sinal de presença traz a versão dos dados.
   const atualizarDeOutrosRef = useRef(/** @type {((versao?:string|null)=>Promise<void>)|null} */ (null));
@@ -1175,7 +1175,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
       </div>
       <ReportIdentityDialog pageId={tab} allowedTabs={allowedTabs}/>
       <ConfirmacaoHost/>
-      <Toast toast={toast} onDismiss={dismissToast} onPause={pauseToast} onResume={resumeToast}/>
+      <Toast toast={toast} onDismiss={dismissToast} onPause={pauseToast} onResume={resumeToast} onExpire={expireToast}/>
       {buscaAberta && currentUser && (
         <BuscaGlobal indice={indiceBusca} allowedTabs={allowedTabs} onIr={irPara} onFechar={()=>setBuscaAberta(false)}/>
       )}

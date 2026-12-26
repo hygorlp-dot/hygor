@@ -10,7 +10,7 @@ import "./styles.css";
 
 const digitavel = campo => campo.matches?.('textarea,input:not([type]),input[type="text"],input[type="number"],input[type="date"],input[type="month"],input[type="time"],input[type="email"],input[type="tel"],input[type="url"]') && !campo.matches('[readonly],[role="combobox"],[role="searchbox"]');
 
-// Esc, clique fora e o X perguntam antes de jogar fora o que foi digitado. Quem já
+// Esc, clique fora, o X e o Cancelar perguntam antes de jogar fora o que foi digitado. Quem já
 // protege a edição com useUnsavedChanges passa guardEdits={false}.
 export function DialogSurface({ id, open, onOpenChange, title, children, triggerRef, closeLabel = "Fechar", className = "", drawer = false, size, protectEdits = true, guardEdits = true, legacy = false, footer = null }) {
   const dialogRef = useRef(null);
@@ -21,10 +21,19 @@ export function DialogSurface({ id, open, onOpenChange, title, children, trigger
   const inicial = useRef(new Map());
   if (!open) inicial.current.clear();
   const guardar = event => { if (guardEdits && digitavel(event.target) && dialogRef.current?.contains(event.target) && !inicial.current.has(event.target)) inicial.current.set(event.target, event.target.value); };
+  const mudou = () => guardEdits && [...inicial.current].some(([campo, valor]) => campo.isConnected && campo.value !== valor);
   const fechar = async () => {
-    const mudou = guardEdits && [...inicial.current].some(([campo, valor]) => campo.isConnected && campo.value !== valor);
-    if (mudou && !await confirmar(UI_TEXT.discardEdits)) return;
+    if (mudou() && !await confirmar(UI_TEXT.discardEdits)) return;
     onOpenChange?.(false);
+  };
+  // O botão "Cancelar" de cada tela segue a mesma pergunta do X e do Esc.
+  const cancelar = async event => {
+    const botao = event.target.closest?.("button");
+    if (!botao || !/^cancelar$/i.test(botao.textContent.trim()) || !dialogRef.current?.contains(botao) || !mudou()) return;
+    event.preventDefault(); event.stopPropagation();
+    if (!await confirmar(UI_TEXT.discardEdits)) return;
+    inicial.current.clear();
+    if (botao.isConnected) botao.click();
   };
   useDialogLifecycle(open,dialogRef,fechar,triggerRef,overlayRef);
   if (!open) return null;
@@ -46,7 +55,7 @@ export function DialogSurface({ id, open, onOpenChange, title, children, trigger
     </div>}
   </>;
   return createPortal(<div ref={overlayRef} className={legacy?"no-print arcd-dialog-backdrop arcd-modal-overlay":"no-print arcd-dialog-backdrop"} role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) fechar(); }}>
-    <Surface id={id} ref={dialogRef} data-size={size} data-recovery-editor={protectEdits?editorId:undefined} className={`${panelClass}${legacy?' arcd-modal-panel':''} ${className}`.trim()} onFocusCapture={guardar} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
+    <Surface id={id} ref={dialogRef} data-size={size} data-recovery-editor={protectEdits?editorId:undefined} className={`${panelClass}${legacy?' arcd-modal-panel':''} ${className}`.trim()} onFocusCapture={guardar} onClickCapture={cancelar} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
       {drawer?<div className="arcd-drawer__content">{content}</div>:content}
     </Surface>
   </div>, document.body);
