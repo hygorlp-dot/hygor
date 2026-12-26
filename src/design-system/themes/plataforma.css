@@ -69,13 +69,9 @@
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   [data-theme="plataforma"] { --arcd-glass-surface: var(--arcd-surface-elevated) !important; }
 }
-/* Vindos de density.css e vidro-erp.css quando os temas saíram do pacote (26/12/2026). */
+/* Vindo de vidro-erp.css quando os temas saíram do pacote (26/12/2026). O Plataforma compacto também
+   reduzia --arcd-panel-padding e --arcd-layout-gap a --arcd-space-2, em density.css. */
 @media screen {
-  [data-theme="plataforma"][data-density="compact"] {
-    --arcd-panel-padding: var(--arcd-space-2);
-    --arcd-layout-gap: var(--arcd-space-2);
-  }
-
   /* Cabeçalho e menu lateral do tema claro também em vidro. */
   [data-theme="cristal"] :is(.arcd-topbar,.arcd-sidebar) {
     background: var(--arcd-chrome-glass) !important;
