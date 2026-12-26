@@ -81,6 +81,18 @@ export const materiaisAbaixoMinimo = (data) => {
   return out.sort((a, b) => a.obraNome.localeCompare(b.obraNome) || a.descricao.localeCompare(b.descricao));
 };
 
+// Compras ainda abertas para os materiais a repor: a solicitação sem pedido e o pedido que não
+// chegou inteiro. Só informa; o déficit não é descontado.
+export const comprasAbertasDaReposicao = (data, linhas) => {
+  const faltam = new Set(linhas.map(l => `${l.obraId}|${l.materialId}`));
+  const cobre = doc => (doc.itens || []).some(i => faltam.has(`${doc.obraId}|${i.materialId}`)
+    && !(Number(i.qtdRecebida || 0) > 0 && Number(i.qtdRecebida) >= Number(i.qtd || 0)));
+  return [
+    ...(data.solicitacoesCompra || []).filter(s => !s.deletedAt && !s.pedidoId && !["cancelada", "pedido_gerado"].includes(s.status)),
+    ...(data.pedidos || []).filter(p => !p.deletedAt && ["rascunho", "enviado", "parcial"].includes(p.status)),
+  ].filter(cobre).map(doc => doc.numero || "sem número");
+};
+
 // Curva ABC pelo VALOR consumido (80/95 é o corte clássico)
 export const calcCurvaABC = (movs, materiais) => {
   const val = {};
