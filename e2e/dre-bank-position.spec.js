@@ -120,7 +120,7 @@ for(const width of [390,1440])for(const theme of ['marcell','noite'])test.descri
 
     await bank.getByRole('button',{name:'Abrir Conciliação'}).click();
     await expect(page.getByRole('heading',{name:'Conciliação bancária'})).toBeVisible();
-    await expect(page.getByRole('combobox',{name:'Conta da fila'})).toHaveValue('a');
+    await expect(page.getByRole('combobox',{name:'Conta',exact:true})).toHaveValue('a');
     await expect(page.getByText('Origem: Conta corrente · 01/11/2026 a 19/11/2026 · Automação pausada')).toBeVisible();
     await expect(page.getByText('Aporte exemplo',{exact:true})).toBeVisible();
     await expect(page.getByText('Movimento fora do mês',{exact:true})).toHaveCount(0);

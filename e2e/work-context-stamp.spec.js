@@ -354,7 +354,8 @@ test('Estoque, Licenciamento, Marcos e Curva A e Terceirizados seguem o carimbo'
   // Começa em Compras: o Planejamento grava o plano ao trocar de obra, e a API
   // simulada deste teste não confirma gravações.
   const errors=await enter(page,'cmp');
-  const cadastroObra=page.locator('.terceiros-registry-filters').getByLabel('Obra',{exact:true});
+  // Terceirizados não tem seletor de obra próprio: a nota de escopo diz a obra do topo.
+  const tercEscopo=page.locator('#terc-escopo');
   async function open(label){
     await page.keyboard.press('Control+k');
     const search=page.getByPlaceholder('Buscar obra, lead, pedido, funcionário, tela...');
@@ -375,18 +376,23 @@ test('Estoque, Licenciamento, Marcos e Curva A e Terceirizados seguem o carimbo'
     await expect(stamp(page),label).toHaveValue('b');
     // Licenciamento e Marcos só mostram seletor próprio quando há obra concluída.
     if(['Licenciamento','Marcos e Curva A'].includes(label))await expect(screenObra(page),label).toHaveCount(0);
-    else await expect(label==='Terceirizados'?cadastroObra:screenObra(page),label).toHaveValue('b');
+    else if(label==='Terceirizados'){
+      await expect(screenObra(page),label).toHaveCount(0);
+      await expect(tercEscopo,label).toHaveText('Escopo: Obra Residencial Horizonte · segue a Obra em foco');
+    }
+    else await expect(screenObra(page),label).toHaveValue('b');
   }
-  // "Todas as obras" nos Terceirizados limpa o carimbo. Com o carimbo vazio o
+  // "Todas as obras" no topo, nos Terceirizados, limpa o carimbo. Com o carimbo vazio o
   // Estoque abre na primeira obra; trocar a obra nele grava o carimbo.
-  await cadastroObra.selectOption('all');
-  await expect(stamp(page)).toHaveValue('');
+  await stamp(page).selectOption('');
+  await expect(tercEscopo).toHaveText('Escopo: Todas as obras · segue a Obra em foco');
   await open('Estoque');
   await expect(screenObra(page)).toHaveValue('a');
   await screenObra(page).selectOption('b');
   await expect(stamp(page)).toHaveValue('b');
   await open('Terceirizados');
-  await expect(cadastroObra).toHaveValue('b');
+  await expect(stamp(page)).toHaveValue('b');
+  await expect(tercEscopo).toHaveText('Escopo: Obra Residencial Horizonte · segue a Obra em foco');
   expect(errors).toEqual([]);
 });
 
@@ -554,7 +560,8 @@ for(const theme of ['marcell','noite','vidro'])test(`Equipes conta situações d
   expect(errors).toEqual([]);
 });
 
-for(const theme of ['marcell','noite','vidro'])test(`Terceirizados distingue o filtro do cadastro do resumo e das filas · ${theme}`,async({page},info)=>{
+// Decisão do responsável (Etapa B): resumo, filas e cadastro seguem a mesma obra, a do topo.
+for(const theme of ['marcell','noite','vidro'])test(`Terceirizados: resumo, filas e cadastro seguem a Obra em foco · ${theme}`,async({page},info)=>{
   const state=structuredClone(data);
   state.terceirizados=[
     {id:'terc-a',obraId:'a',name:'Equipe Alfa',specialty:'outros',active:true,contractValue:1000,etapas:[]},
@@ -562,9 +569,14 @@ for(const theme of ['marcell','noite','vidro'])test(`Terceirizados distingue o f
   ];
   const errors=await enter(page,'terc',state,theme);
   const main=page.locator('main');
-  await main.locator('.terceiros-registry-filters').getByLabel('Obra',{exact:true}).selectOption('b');
   await expect(main.getByRole('region',{name:'Resumo dos terceirizados'})).toContainText('todas as obras');
   await expect(main.getByRole('region',{name:'Resumo dos terceirizados'})).toContainText('3.000,00');
+  await expect(main.locator('.terceiros-registry-filters').getByLabel('Obra',{exact:true})).toHaveCount(0);
+  await stamp(page).selectOption('b');
+  await expect(main.locator('#terc-escopo')).toHaveText('Escopo: Obra Residencial Horizonte · segue a Obra em foco');
+  await expect(main.getByRole('region',{name:'Resumo dos terceirizados'})).toContainText('nesta obra');
+  await expect(main.getByRole('region',{name:'Resumo dos terceirizados'})).toContainText('2.000,00');
+  await expect(main.getByRole('region',{name:'Resumo dos terceirizados'})).not.toContainText('3.000,00');
   await expect(main.getByText('1 contrato encontrado',{exact:true})).toBeVisible();
   await expect(main.getByText('Equipe Beta',{exact:true}).first()).toBeVisible();
   await expect(main.getByText('Equipe Alfa',{exact:true})).toHaveCount(0);
