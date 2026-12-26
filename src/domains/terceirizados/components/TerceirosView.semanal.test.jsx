@@ -23,5 +23,5 @@ it('sem contrato semanal, o cartão da obra não mostra R$ 0,00/semana',async()=
   expect(linha).not.toBeNull();
   expect(linha.textContent).toContain('sem pagamento semanal');
   expect(linha.textContent).not.toContain('/semana');
-  expect(container.textContent).toContain('Nenhum contrato pago por semana');
+  expect(container.textContent).toContain('Só contratos semanais ou por diária');
 });

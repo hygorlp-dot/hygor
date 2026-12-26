@@ -11,7 +11,7 @@ import { pedirMotivo } from '../../../design-system/confirmacao.js';
 import { formatProgress } from '../progress-presentation.js';
 import { EmptyState } from '../../../design-system/patterns/FeedbackState.jsx';
 import { SelectControl } from '../../../design-system/primitives/Select.jsx';
-import { Btn, Ic, LoadingState, Sel, Inp, Badge, Modal } from '../../../legacy/ui.jsx';
+import { Btn, Ic, LoadingState, Inp, Badge, Modal } from '../../../legacy/ui.jsx';
 import { useSyncedWorkObra } from '../../../features/workflow/work-context.js';
 import { orcamentoDaObra, aplicarRollup, montarTarefas, fundirEvolucao } from '../../planejamento/legacy-engine.js';
 import { resumoMedicao } from '../evolution-summary.js';
@@ -390,8 +390,6 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
   return (
     <div className="measurement-surface" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-box-gap)" }}>
       <PageHeader headingLevel={obraIdFixo?2:1} className="workspace-header" title="Avanço físico" />
-      {!obraIdFixo&&obras.some(o=>o.status==="done")&&<Sel label="Obra" value={obraId} onChange={setObraId}
-             options={obras.map(o => ({ v: o.id, l: o.name }))} />}
       <ScopeNote title="Orçamento de controle da medição">
         {orc ? `V${orc.versionNumber||1} · ${orc.nome||orc.codigo||"Orçamento sem nome"}. ` : "Sem orçamento de controle ativo. "}
         O avanço oficial da obra vem do boletim aprovado.

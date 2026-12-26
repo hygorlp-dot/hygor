@@ -320,8 +320,9 @@ for (const [area, selector] of [['equip_fin','.ro-kpis .arcd-summary-card'], ['r
       const heading = panel.locator('.mrc-box__header');
       await expect(heading).toHaveCSS('padding-inline-start', '21px');
       await expect(panel.locator('.recharts-wrapper')).toBeVisible();
-      const benefitsBar = panel.locator('.recharts-bar [fill="var(--arcd-chart-3)"]').first();
-      await expect(benefitsBar).toBeAttached();
+      // Sem VT/VR no mês, a série de benefícios sai: ela repetiria a mesma barra.
+      await expect(panel.locator('.recharts-bar [fill="var(--arcd-chart-1)"]').first()).toBeAttached();
+      await expect(panel.locator('.recharts-bar [fill="var(--arcd-chart-3)"]')).toHaveCount(0);
       await panel.getByRole('button',{name:'Ponto',exact:true}).click();
       await expect(heading.getByRole('heading',{name:'Presença e disciplina operacional'})).toBeVisible();
     } else {

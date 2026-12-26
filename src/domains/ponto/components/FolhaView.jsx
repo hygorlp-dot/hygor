@@ -886,7 +886,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
           {label:"Funcionários",value:rows.length,detail:filterObra==="all"?"Todas as obras":obraName(filterObra)},
           {label:"Pagamento",value:paymentDateLabel,detail:paymentObs,color:paymentInfo.adjusted?C.orange:undefined},
         ]}
-        actions={<>{/* O fechamento encerra a tela; com bloqueio, a principal passa a ser revisar o ponto, que resolve o bloqueio. */}{canManageClosing&&!closedTitles.length&&<Btn v={closingBlockers.length&&canOpenPoint&&pendenciasRelatorio.length?"secondary":"primary"} onClick={()=>document.getElementById('folha-fechamento')?.scrollIntoView({behavior:'smooth',block:'start'})}>Ir ao fechamento</Btn>}{canReview&&<Btn v="secondary" onClick={()=>changePayrollView('readiness')}>Organizar pendências do RH</Btn>}{canOpenPoint&&pendenciasRelatorio.length>0&&<Btn v={canManageClosing&&!closedTitles.length&&closingBlockers.length?"primary":"secondary"} onClick={openPointForPayroll}>Revisar ponto</Btn>}</>}
+        actions={<>{/* O fechamento encerra a tela; com bloqueio, a principal passa a ser revisar o ponto, que resolve o bloqueio. */}{canManageClosing&&!closedTitles.length&&<Btn v="secondary" onClick={()=>document.getElementById('folha-fechamento')?.scrollIntoView({behavior:'smooth',block:'start'})}>Ir ao fechamento</Btn>}{canReview&&<Btn v="secondary" onClick={()=>changePayrollView('readiness')}>Organizar pendências do RH</Btn>}{canOpenPoint&&pendenciasRelatorio.length>0&&<Btn v={canManageClosing&&!closedTitles.length&&closingBlockers.length?"primary":"secondary"} onClick={openPointForPayroll}>Revisar ponto</Btn>}</>}
       />
       <TaskDisclosure enabled={!isDesktop} summary={`Competência e escopo · ${periodLabel} · ${reportScope}`}>
       <section className="payroll-controls" aria-label="Competência e escopo da folha">
@@ -997,7 +997,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
             {(canManageClosing || (shouldCheckCertificates && certificateResult && certificateIssue)) && (
               <div className="payroll-actions">
                 {shouldCheckCertificates&&certificateResult&&certificateIssue&&<Btn v="secondary" onClick={()=>setCertificateRefresh(value=>value+1)}>Conferir anexos novamente</Btn>}
-                {canManageClosing&&<Btn v="primary" disabled={closingBlockers.length>0||!rows.some(r=>r.net>0)} onClick={()=>setClosingModal("close")}><Ic n="check"/> Fechar quinzena</Btn>}
+                {canManageClosing&&<Btn v={closingBlockers.length?"secondary":"primary"} disabled={closingBlockers.length>0||!rows.some(r=>r.net>0)} onClick={()=>setClosingModal("close")}><Ic n="check"/> Fechar quinzena</Btn>}
               </div>
             )}
           </>}

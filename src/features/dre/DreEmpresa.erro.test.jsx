@@ -55,8 +55,8 @@ it('mês sem demonstrativo é um vazio, não um erro, e aponta o que conferir',a
   api.consultarDreEmpresaCanonico.mockResolvedValueOnce({status:200,source:'sincronizacao_pendente'});
   await render(vi.fn());
   expect(container.querySelector('[data-state="error"]')).toBeNull();
-  expect(container.textContent).toMatch(/Sem demonstrativo em \S+ \d{4}/);
-  expect(container.textContent).toContain('Conciliação está em dia');
+  expect(container.textContent).toMatch(/O servidor não devolveu o demonstrativo de \S+ \d{4}/);
+  expect(container.textContent).toContain('confira na Conciliação');
   expect(botao('Tentar novamente')).toBeTruthy();
 });
 

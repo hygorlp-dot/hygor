@@ -1872,50 +1872,15 @@ canvas {
   --ic-color: var(--status-color);
 }
 
-.obra-attendance-card__status:focus-visible,
-.obra-attendance-card__more:focus-visible {
+.obra-attendance-card__status:focus-visible {
   outline: 2px solid var(--arcd-focus-ring);
   outline-offset: 2px;
 }
 
-.obra-attendance-card__more {
-  display: inline-flex;
-  min-height: 32px;
-  align-items: center;
-  gap: var(--arcd-space-1);
-  margin-top: var(--arcd-space-half);
-  padding: var(--arcd-space-1) 0;
-  border: 0;
-  background: transparent;
-  color: var(--arcd-text-secondary);
-  font-size:var(--arcd-type-caption);
-  font-weight: 500;
-  cursor: pointer;
-}
 
-.obra-attendance-card__more span {
-  font-size:var(--arcd-type-caption);
-}
 
-.obra-attendance-card__details {
-  display: flex;
-  flex-direction: column;
-  gap: var(--arcd-space-1);
-  padding-top: var(--arcd-space-1);
-  border-top: var(--arcd-border-width) solid var(--arcd-border-default);
-}
 
-.obra-attendance-card__secondary {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--arcd-space-1);
-}
 
-.obra-attendance-card__workforce {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--arcd-space-1);
-}
 
 @media (max-width: 767px) {
   .obra-attendance {
@@ -1986,13 +1951,7 @@ canvas {
     min-height: 48px;
   }
 
-  .obra-attendance-card__more {
-    min-height: 44px;
-  }
 
-  .obra-attendance-card__secondary {
-    grid-template-columns: 1fr;
-  }
 }
 
 @media (max-width: 430px) {
@@ -5748,6 +5707,9 @@ body.no-scroll .arcd-mobile-nav { visibility:hidden; pointer-events:none; }
 .record-more>div{position:absolute;inset-inline-end:0;top:calc(100% + var(--arcd-space-1));z-index:20;padding:var(--arcd-space-1);border:var(--arcd-border-width) solid var(--arcd-border-default);border-radius:var(--arcd-box-radius);background:var(--arcd-surface-elevated);box-shadow:var(--arcd-shadow-md);inline-size:max-content;max-inline-size:calc(100vw - 2 * var(--arcd-page-padding-mobile))}
 .record-more>div{display:grid;gap:var(--arcd-space-1)}
 .record-more--end{margin-inline-start:auto}
-@media(max-width:767px){.record-more>summary{min-inline-size:var(--arcd-touch-target);min-block-size:var(--arcd-touch-target)}}
+@media(max-width:767px){.record-more>summary{min-inline-size:var(--arcd-touch-target);min-block-size:var(--arcd-touch-target)}
+/* Menu aberto no fim da página: a rolagem passa da navegação inferior e o último item fica livre. */
+.record-more>div::after{content:"";position:absolute;inset-block-start:100%;inline-size:1px;block-size:calc(var(--arcd-mobile-nav-height) + var(--arcd-space-4) + env(safe-area-inset-bottom));pointer-events:none}
+.record-more>div>*{scroll-margin-block-end:calc(var(--arcd-mobile-nav-height) + var(--arcd-space-4) + env(safe-area-inset-bottom))}}
 
 .commercial-kpi-label{display:flex;justify-content:space-between;align-items:center;gap:var(--arcd-space-2);width:100%}

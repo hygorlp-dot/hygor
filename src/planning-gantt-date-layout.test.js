@@ -12,7 +12,8 @@ describe("enquadramento das datas do cronograma", () => {
     expect(app).toContain("planning-gantt-date-cell--start");
     expect(app).toContain("planning-gantt-date-cell--end");
     expect(app).toContain("planning-gantt-header-cell--date");
-    expect(app).toContain('const ALTURA_LINHA = isDesktop ? 40 : 48');
+    // No celular a linha precisa caber o campo de 44 px.
+    expect(Number(app.match(/ALTURA_LINHA = isDesktop \? 40 : (\d+)/)?.[1])).toBeGreaterThanOrEqual(48);
   });
 
   it("mantém os campos dentro da coluna com foco e toque acessíveis", () => {

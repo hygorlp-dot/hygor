@@ -291,9 +291,10 @@ test('a obra do carimbo vale para Planejamento e Avanço físico, nos dois senti
   await search.fill('Avanço físico');
   await search.locator('xpath=../..').getByRole('button').filter({hasText:'Avanço físico'}).first().click();
   await expect(page.getByRole('heading',{name:'Avanço físico',exact:true})).toBeVisible();
-  await expect(screenObra(page)).toHaveValue('b');
-  // Trocar a obra na tela muda o carimbo.
-  await screenObra(page).selectOption('a');
+  // Sem obra concluída, a tela não repete o seletor: a obra do topo vale ao chegar e ao trocar.
+  await expect(screenObra(page)).toHaveCount(0);
+  await expect(stamp(page)).toHaveValue('b');
+  await stamp(page).selectOption('a');
   await expect(stamp(page)).toHaveValue('a');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   expect(errors).toEqual([]);
@@ -367,7 +368,10 @@ test('Estoque, Licenciamento, Marcos e Curva A e Terceirizados seguem o carimbo'
   await stamp(page).selectOption('b');
   for(const label of ['Estoque','Licenciamento','Marcos e Curva A','Terceirizados']){
     await open(label);
-    await expect(label==='Terceirizados'?cadastroObra:screenObra(page),label).toHaveValue('b');
+    await expect(stamp(page),label).toHaveValue('b');
+    // Licenciamento e Marcos só mostram seletor próprio quando há obra concluída.
+    if(['Licenciamento','Marcos e Curva A'].includes(label))await expect(screenObra(page),label).toHaveCount(0);
+    else await expect(label==='Terceirizados'?cadastroObra:screenObra(page),label).toHaveValue('b');
   }
   // "Todas as obras" nos Terceirizados limpa o carimbo. Com o carimbo vazio o
   // Estoque abre na primeira obra; trocar a obra nele grava o carimbo.
@@ -385,9 +389,10 @@ test('Estoque, Licenciamento, Marcos e Curva A e Terceirizados seguem o carimbo'
 test('o nome da obra no topo aparece inteiro, também no celular',async({page})=>{
   const errors=await enter(page,'cmp');
   await stamp(page).selectOption('b');
-  // Largura natural = a de uma cópia sem limite de largura (cabe a maior obra da lista).
+  // Largura natural = a de uma cópia sem limite, só com a obra escolhida. Nome maior que a tela fica inteiro na dica.
+  await expect(stamp(page)).toHaveAttribute('title','Residencial Horizonte');
   const largura=await stamp(page).evaluate(el=>{
-    const copia=el.cloneNode(true);copia.style.cssText='position:absolute;visibility:hidden;width:auto;max-width:none;min-width:0;flex:none';
+    const copia=el.cloneNode(false);copia.append(el.selectedOptions[0].cloneNode(true));copia.style.cssText='position:absolute;visibility:hidden;width:auto;max-width:none;min-width:0;flex:none';
     el.parentNode.appendChild(copia);const natural=copia.getBoundingClientRect().width;copia.remove();
     return {natural:Math.ceil(natural),atual:Math.floor(el.getBoundingClientRect().width)};
   });

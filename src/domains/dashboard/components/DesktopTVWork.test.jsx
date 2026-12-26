@@ -16,7 +16,7 @@ it('sem cronograma e sem avanço, mostra "Sem cronograma" e não desenha a barra
   expect(container.querySelector('progress')).toBeNull();
   expect(container.textContent).not.toContain('0% executado');
   expect(container.textContent).toContain('Sem cronograma');
-  expect(container.querySelector('.desktop-tv-work__progress strong').textContent).toContain('—');
+  expect(container.querySelector('.desktop-tv-work__progress strong').textContent).toBe('Sem avanço lançado');
 });
 
 it('com cronograma, mantém o percentual e a barra',()=>{

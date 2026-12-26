@@ -171,7 +171,7 @@ describe("Devolução atrasada, vazios e legenda (25/12/2026)", () => {
 
   it("a legenda traz só as siglas do mês e some sem equipamento", () => {
     const itens = [...render({ contexto: "financeiro" }).querySelectorAll(".equipment-calendar-legend li")].map(li => norm(li.textContent));
-    expect(itens).toEqual(["LLocação", "—Livre", "Com várias unidades: L2 = 2 locadas; o número abaixo = unidades livres na frota"]);
+    expect(itens).toEqual(["LLocação", "—Livre", "Número após a sigla: unidades ocupadas (ex.: L1 = 1 unidade em locação). Número em vermelho abaixo: unidades livres, só quando a frota não basta."]);
     const vazia = render({ contexto: "financeiro", data: { ...data(), equipamentos: [], locacoesEquip: [] } });
     expect(vazia.querySelector(".equipment-calendar-legend")).toBeNull();
     expect(vazia.textContent).toContain("Nenhum equipamento cadastrado");

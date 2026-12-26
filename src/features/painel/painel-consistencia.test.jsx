@@ -91,12 +91,15 @@ it('o Dashboard tem um campo só para buscar obra e o indicador de pendências d
 });
 
 it('o Modo TV diz se a rotação está pausada ou ligada',async()=>{
+  // Com uma página só não há rotação, nem estado para mostrar.
   await renderTV(dados());
+  expect(container.querySelector('.arcd-tv-rotation-state')).toBeNull();
+  await renderTV({...dados(),obras:Array.from({length:6},(_,i)=>({id:`obra-${i}`,name:`Obra ${i}`,status:'active'}))});
   const estado=()=>container.querySelector('.arcd-tv-rotation-state');
   const inicial=estado().textContent;
   const botao=[...container.querySelectorAll('button')].find(b=>/rotação/.test(b.textContent));
   await act(async()=>botao.click());
   expect(estado().textContent).not.toBe(inicial);
-  expect([inicial,estado().textContent].sort()).toEqual(['Rotação ligada','Rotação pausada']);
+  expect([inicial,estado().textContent].sort()).toEqual(['Rotação ligada · troca de página a cada 12 s','Rotação pausada']);
   expect(botao.textContent).toBe(estado().textContent==='Rotação pausada'?'Retomar rotação':'Pausar rotação');
 });

@@ -492,6 +492,7 @@ test("engenheiro salva, recarrega e finaliza o ponto da própria obra no mobile"
   await expect(page.getByText("8h45")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Presente", exact: true }).click();
+  await page.getByLabel(/^Mais ações de /).click();
   await page.getByRole("button", { name: "Jornada" }).click();
   await page.getByLabel("Entrada").fill("07:15");
   await page.getByLabel("Saída para intervalo").fill("12:00");

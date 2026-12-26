@@ -23,7 +23,7 @@ it('a ação principal registra movimento; serviço executado e transferência f
   expect(servico.getAttribute('data-mrc-role')).not.toBe('primary');
   expect(botoes().some(b=>b.textContent.includes('Executei um serviço'))).toBe(false);
   await act(async()=>servico.click());
-  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Baixar materiais de um serviço executado');
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Baixar materiais de um serviço');
   expect(botoes().some(b=>b.textContent.includes('Movimento avulso'))).toBe(false);
 });
 
