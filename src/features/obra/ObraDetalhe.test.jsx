@@ -61,3 +61,24 @@ it('com orçamento que não é base de controle, o indicador não chama de rascu
   expect(faixa.textContent).not.toContain('rascunho');
   expect(faixa.textContent).toContain('Sem orçamento de controle aprovado');
 });
+
+it('o Estoque aberto pela obra registra movimento no servidor e não oferece transferência sem destino',async()=>{
+  const data={obras:[{id:'o1',name:'Obra Aurora',status:'active'},{id:'o2',name:'Obra Boreal',status:'active'}],employees:[],pedidos:[],medicoes:[],composicoes:[],attendance:{},config:{},
+    materiais:[{id:'m1',descricao:'Cimento',unidade:'sc',estoqueMin:10}],movEstoque:[{id:'mv1',obraId:'o1',materialId:'m1',tipo:'entrada',qtd:2,data:'2026-12-01'}]};
+  const dispatchCommand=vi.fn(async()=>({ok:true})),showToast=vi.fn();
+  await act(async()=>root.render(<ObraDetalhe data={data} obraId="o1" onVoltar={vi.fn()} onTab={vi.fn()} onEditarObra={vi.fn()} update={vi.fn()} showToast={showToast} currentUser={{id:'a',nome:'Admin',role:'admin'}} dispatchCommand={dispatchCommand} dispatchAttendanceCommand={vi.fn()}/>));
+  const botao=(texto,raiz=document)=>[...raiz.querySelectorAll('button')].find(b=>b.textContent.includes(texto));
+  await act(async()=>botao('Conferir estoque mínimo').click());
+  await vi.waitFor(()=>expect(botao('Registrar movimento')).toBeTruthy(),{timeout:10000});
+  expect(document.body.textContent).not.toContain('Transferir para outra obra');
+  await act(async()=>botao('Registrar movimento').click());
+  const janela=document.querySelector('[role="dialog"]');
+  const campo=[...janela.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='m1'));
+  await act(async()=>{campo.value='m1';campo.dispatchEvent(new Event('change',{bubbles:true}));});
+  const qtd=janela.querySelector('input[type="number"]');
+  await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(qtd,'3');qtd.dispatchEvent(new Event('input',{bubbles:true}));});
+  await act(async()=>botao('Registrar',janela).click());
+  expect(showToast).not.toHaveBeenCalledWith(expect.stringContaining('exige conexão'),'error');
+  expect(dispatchCommand).toHaveBeenCalledTimes(1);
+  expect(dispatchCommand.mock.calls[0][0].payload.movement).toMatchObject({obraId:'o1',materialId:'m1',qtd:3});
+},20000);

@@ -27,7 +27,7 @@ import { ModalComposicao, ModalMaterial } from "../LegacyEditors.jsx";
 import { fmt, fmtDate, maiusculoOrcamento, proximoCodigoArcd, today, uid } from "../../../legacy/format.js";
 import { historicoPreco } from "../../compras/calculations";
 import { OPERATIONAL_COMMAND } from "../../sync/operational-commands";
-import { TIPOS_MOV, TIPOS_MOV_AVULSO, SINAL_MOV, calcSaldos, custoMedioPonderado, saldoDe, baixarPorComposicao, calcCurvaABC, calcCurvaABCServicos, materiaisAbaixoMinimo, transferenciasEmTransito } from "../calculations";
+import { TIPOS_MOV, TIPOS_MOV_AVULSO, SINAL_MOV, calcSaldos, custoMedioPonderado, saldoDe, baixarPorComposicao, calcCurvaABC, calcCurvaABCServicos, materiaisAbaixoMinimo, comprasAbertasDaReposicao, transferenciasEmTransito } from "../calculations";
 import { STOCK_COMMAND } from "../commands";
 import { PageHeader } from "../../../design-system/patterns/PageHeader.jsx";
 import { ScopeNote } from "../../../design-system/patterns/ScopeNote.jsx";
@@ -260,6 +260,8 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
   const [enviando, enviar] = useEnvioUnico();
   // O id nasce ao abrir a janela: reenvio igual repete a chave; reenvio corrigido repete só o id e o servidor recusa.
   const tentativa = useRef(null);
+  // Uma tentativa por obra: repetir depois de uma falha reenvia a mesma solicitação.
+  const reposicoes = useRef({});
   const [matModal, setMatModal] = useState(null);
   const [movModal, setMovModal] = useState(null);
   const [srvModal, setSrvModal] = useState(false);     // executar serviço
@@ -278,6 +280,8 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
   // obra vira solicitacao de compra pre-preenchida com um toque.
   const abaixoMin = useMemo(() => materiaisAbaixoMinimo(data),
     [data.movEstoque, data.materiais, data.obras]);
+  const comprasAbertas = useMemo(() => comprasAbertasDaReposicao(data, abaixoMin), [data.solicitacoesCompra, data.pedidos, abaixoMin]);
+  const avisoAbertas = comprasAbertas.length ? `Já em compra para estes materiais: ${comprasAbertas.join(", ")}.` : "";
   // Onda 5 do raio-X (item 3/3, 26/08/2026): gerava as solicitações direto
   // via update(), fora do padrão de comando que o resto de Compras já usa
   // (PURCHASE_REQUEST_COMMAND.PURCHASE_REQUEST_SAVED). Agora despacha um
@@ -290,12 +294,13 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
     abaixoMin.forEach(l => { (porObra[l.obraId] = porObra[l.obraId] || []).push(l); });
     const nObras = Object.keys(porObra).length;
     if (!await confirmar({ title:`Gerar ${contar(nObras,"solicitação","solicitações")} de reposição?`, confirmLabel:"Gerar solicitações",
-      description:`${contar(abaixoMin.length,"material abaixo","materiais abaixo")} do mínimo em ${contar(nObras,"obra","obras")}. As quantidades já vêm com o que falta para o mínimo, e Compras recebe o aviso na hora.` })) return;
+      description:`${contar(abaixoMin.length,"material abaixo","materiais abaixo")} do mínimo em ${contar(nObras,"obra","obras")}. As quantidades já vêm com o que falta para o mínimo, e Compras recebe o aviso na hora.${avisoAbertas ? ` ${avisoAbertas} Uma nova solicitação pede tudo outra vez.` : ""}` })) return;
     const hoje = today();
     let geradas = 0;
+    const falhas = [];
     for (const [obraId, linhas] of Object.entries(porObra)) {
-      const id = uid();
-      const request = {
+      const texto = JSON.stringify([hoje, linhas]);
+      if (reposicoes.current[obraId]?.texto !== texto) { const id = uid(); reposicoes.current[obraId] = { texto, chave: `reposicao-${id}`, request: {
         id, obraId, solicitanteId: currentUser?.id || "", solicitanteNome: currentUser?.nome || "Estoque",
         necessidade: hoje, prioridade: "normal", status: "enviada",
         observacao: "Reposição automática: materiais abaixo do estoque mínimo.",
@@ -306,21 +311,24 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
           quantidade: l.deficit, precoRef: 0, dataBaseRef: "", ufRef: "",
           observacao: `Saldo ${l.saldo} / mínimo ${l.minimo}`,
         })),
-      };
-      const result = await dispatchCommand(atual => ({
+      } }; }
+      const { request, chave } = reposicoes.current[obraId];
+      const result = await dispatchCommand(() => ({
         type: OPERATIONAL_COMMAND.PURCHASE_REQUEST_SAVED,
-        idempotencyKey: `reposicao-${id}-${uid()}`, expectedVersion: 0,
+        idempotencyKey: chave, expectedVersion: 0,
         actorId: currentUser?.id || "", actorName: currentUser?.nome || "",
-        payload: { request: { ...request, numero: `SC-${String((atual.solicitacoesCompra || []).length + 1).padStart(4, "0")}` } },
+        // Sem número: o servidor numera com a linha travada.
+        payload: { request },
       }));
-      if (result?.ok) geradas++;
-      else showToast?.(result?.reason || `Não foi possível gerar a solicitação de reposição da obra selecionada.`, "error");
+      if (result?.ok) { geradas++; delete reposicoes.current[obraId]; }
+      else falhas.push(`${linhas[0].obraNome}: ${result?.reason || "não foi possível gerar a solicitação de reposição."}`);
     }
     if (geradas) {
       await update(atual => ({ ...atual, changeLog: [...(atual.changeLog || []), { id: uid(), date: today(), type: "reposicao_estoque",
         message: `Reposição automática: ${contar(geradas,"solicitação gerada","solicitações geradas")} com ${contar(abaixoMin.length,"material","materiais")} abaixo do mínimo` }] }));
       showToast(`${contar(geradas,"solicitação de reposição enviada","solicitações de reposição enviadas")} ao setor de Compras.`);
     }
+    if (falhas.length) showToast(falhas.join(" "), "error");
   };
 
   const matPorId = useCallback(
@@ -599,7 +607,8 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
   </p>)}</div>;
   const semFiltro = () => { setBusca(""); setSoCriticos(false); };
   const acoesSecundarias = <>
-    <Button variant="secondary" onClick={()=>setTransfModal({id:uid(),obraOrigemId:obraAtual,obraDestinoId:"",materialId:"",qtd:"",data:today(),descricao:""})}><ArrowLeftRight size={14} aria-hidden="true"/> Transferir para outra obra</Button>
+    {/* Dentro da obra não há outra obra para receber: a transferência sai do Estoque geral. */}
+    {!obraIdFixo&&<Button variant="secondary" onClick={()=>setTransfModal({id:uid(),obraOrigemId:obraAtual,obraDestinoId:"",materialId:"",qtd:"",data:today(),descricao:""})}><ArrowLeftRight size={14} aria-hidden="true"/> Transferir para outra obra</Button>}
     <Button variant="secondary" onClick={()=>setSrvModal(true)}>Baixar materiais de um serviço</Button>
   </>;
 
@@ -636,7 +645,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
             </Btn>
           </div>
           <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-muted)",marginTop:"var(--arcd-space-1)",lineHeight:1.4}}>
-            Compras recebe uma solicitação por obra.
+            Compras recebe uma solicitação por obra. {avisoAbertas}
           </p>
         </Alert>
       )}
