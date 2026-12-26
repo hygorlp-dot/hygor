@@ -34,7 +34,7 @@ export function buildEmployeeDirectory(data,{asOf,canReadPay=false,search='',wor
   const counts={ativo:0,desligamento_agendado:0,desligado:0,arquivado:0};
   for(const row of scope)counts[row.lifecycle]=(counts[row.lifecycle]||0)+1;
   const rows=scope.filter(row=>(status==='todos'||row.lifecycle===status)
-    &&(pending==='all'||(pending==='documents'&&row.documentation.expired.length>0)||(pending==='unassigned'&&row.unassigned)||(pending==='attention'&&row.needsAttention)))
+    &&(pending==='all'||(pending==='documents'&&row.documentation.expired.length>0)||(pending==='no_dates'&&row.documentation.recorded===0)||(pending==='unassigned'&&row.unassigned)||(pending==='attention'&&row.needsAttention)))
     .sort((a,b)=>a.employee.name.localeCompare(b.employee.name,'pt-BR'));
   return {all,rows,scope,counts,total:scope.length,attention:scope.filter(row=>row.needsAttention).length,
     unassigned:scope.filter(row=>row.unassigned&&row.lifecycle==='ativo').length};

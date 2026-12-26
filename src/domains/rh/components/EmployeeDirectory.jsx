@@ -39,7 +39,7 @@ export function EmployeeDirectory({directory,pagination,works,filters,onFilter,o
   const filterSummary=[filters.status==='todos'?'Todas as situações':EMPLOYEE_STATUS_LABELS[filters.status],
     filters.work!==(workLocked||'all')&&(works.find(work=>work.id===filters.work)?.name||({'__administrativo__':'Administrativo','__sem_obra__':'Sem lotação'}[filters.work])),
     filters.mode!=='all'&&({daily:'Diária',clt:'CLT mensal',mei:'Contrato MEI'}[filters.mode]),
-    filters.pending!=='all'&&({attention:'A conferir',documents:'Validade vencida',unassigned:'Sem lotação'}[filters.pending]),
+    filters.pending!=='all'&&({attention:'A conferir',documents:'Validade vencida',no_dates:'Sem validade cadastrada',unassigned:'Sem lotação'}[filters.pending]),
   ].filter(Boolean).join(' · ');
   const Heading=`h${headingLevel}`;
   const stats=[
@@ -59,7 +59,7 @@ export function EmployeeDirectory({directory,pagination,works,filters,onFilter,o
       <Select label="Situação da equipe" value={filters.status} onChange={event=>onFilter('status',event.target.value)} options={options([['ativo',`Ativos · ${directory.counts.ativo}`],['desligamento_agendado',`Saídas agendadas · ${directory.counts.desligamento_agendado}`],['desligado',`Desligados · ${directory.counts.desligado}`],['arquivado',`Arquivados · ${directory.counts.arquivado}`],['todos','Todas as situações']])}/>
       {!workLocked&&<Select label="Filtrar por lotação" value={filters.work} onChange={event=>onFilter('work',event.target.value)} options={options([['all','Todas as lotações'],['__administrativo__','Administrativo'],['__sem_obra__','Sem lotação'],...works.map(work=>[work.id,work.name])])}/>}
       <Select label="Regime da equipe" value={filters.mode} onChange={event=>onFilter('mode',event.target.value)} options={options([['all','Todos os regimes'],['daily','Diária'],['clt','CLT mensal'],['mei','Contrato MEI']])}/>
-      <Select label="Pendências da equipe" value={filters.pending} onChange={event=>onFilter('pending',event.target.value)} options={options([['all','Todas'],['attention','A conferir'],['documents','Validade vencida'],['unassigned','Sem lotação']])}/>
+      <Select label="Pendências da equipe" value={filters.pending} onChange={event=>onFilter('pending',event.target.value)} options={options([['all','Todas'],['attention','A conferir'],['documents','Validade vencida'],['no_dates','Sem validade cadastrada'],['unassigned','Sem lotação']])}/>
       </WorkspaceFilters>
     </WorkspaceCommandBar>
     <section className="employee-directory" aria-label="Lista de funcionários">

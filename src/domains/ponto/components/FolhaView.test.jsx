@@ -298,9 +298,16 @@ it("diz que a conferência conta os dias até hoje e o selo, a quinzena inteira,
   act(()=>root.render(<Folha data={data} showToast={()=>{}} currentUser={{id:"u",role:"admin"}}/>));
   const checklist=container.querySelector('[aria-label="Conferência da folha"]').textContent;
   expect(checklist).toContain("2 dias sem registro até hoje");
-  const selo=container.querySelector(".payroll-person__signals").textContent;
-  const naQuinzena=Number(selo.match(/(\d+) dias sem registro na quinzena/)?.[1]);
-  expect(naQuinzena).toBeGreaterThan(2);
+  // Crítica de 25/12/2026: o cartão mostra o mesmo "até hoje" do topo, diz que não soma valor,
+  // e o resto da quinzena aparece à parte, neutro, como dias por vir.
+  expect(checklist).toContain("Dia sem registro não soma valor ao pagamento");
+  const hoje=container.querySelector('[data-payroll-no-record="today"]');
+  expect(hoje.textContent).toBe("2 dias sem registro até hoje · sem valor");
+  expect(hoje.dataset.tone).toBe("danger");
+  const adiante=container.querySelector('[data-payroll-no-record="ahead"]');
+  expect(adiante.dataset.tone).toBe("neutral");
+  expect(Number(adiante.textContent.match(/^\+(\d+) dias na quinzena, inclui dias por vir$/)?.[1])).toBeGreaterThan(0);
+  expect(container.querySelector(".payroll-person__signals").textContent).not.toContain("sem registro na quinzena");
   // Uma diária e o feriado de 20/11 pago pela obra do último dia trabalhado: os rótulos não mudam o valor.
   expect(container.querySelector(".payroll-summary-strip__net strong").textContent).toMatch(/200,00/);
   // O desconto por atraso fica no fechamento, onde a escolha é registrada, com o alcance dito.

@@ -51,11 +51,55 @@ it('sem resposta do servidor, o aviso pede para conferir a internet e não inven
   expect(erro.textContent).toContain('Nenhuma leitura deste mês deu certo nesta sessão.');
 });
 
-it('resposta válida sem demonstrativo aponta lançamentos e Conciliação como o que conferir',async()=>{
-  api.consultarDreEmpresaCanonico.mockResolvedValueOnce({status:200,source:'sincronizacao_pendente'});
+// Crítica de 25/12/2026 (P1 números): mês sem demonstrativo calculado não é erro vermelho.
+it('resposta válida sem demonstrativo vira estado vazio neutro que explica a diferença para a DRE obras',async()=>{
+  const navigate=vi.fn();
+  api.consultarDreEmpresaCanonico.mockResolvedValueOnce({status:200,source:'canonical_ledger'});
+  await render(navigate);
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  const vazio=container.querySelector('[data-state="empty"]');
+  expect(vazio).not.toBeNull();
+  expect(vazio.textContent).toMatch(/O servidor não devolveu o demonstrativo de .+/);
+  expect(vazio.textContent).not.toContain('ainda não foi calculado');
+  expect(vazio.textContent).toContain('DRE obras e o Dashboard podem mostrar valores');
+  expect(vazio.textContent).not.toContain('O servidor respondeu, mas');
+  expect(vazio.textContent).not.toContain('Nenhuma leitura deste mês');
+  const acao=t=>[...vazio.querySelectorAll('button')].find(b=>b.textContent.trim()===t);
+  expect(acao('Tentar novamente')).toBeTruthy();
+  await act(async()=>acao('Abrir Conciliação').click());
+  expect(navigate).toHaveBeenCalledWith('conc',expect.any(Object));
+});
+
+it('recusa do servidor (4xx) continua erro e não é tratada como mês sem demonstrativo',async()=>{
+  api.consultarDreEmpresaCanonico.mockResolvedValueOnce({status:403,error:'Este perfil não tem acesso à DRE.'});
   await render(vi.fn());
   const erro=container.querySelector('[role="alert"][data-state="error"]');
-  expect(erro.textContent).toContain('não há demonstrativo para este mês');
-  expect(erro.textContent).toContain('Conciliação está em dia');
-  expect(erro.textContent).not.toContain('respondeu com erro');
+  expect(erro).not.toBeNull();
+  expect(erro.textContent).toContain('recusou a consulta');
+  expect(erro.textContent).toContain('Este perfil não tem acesso à DRE.');
+  expect(container.querySelector('[data-state="empty"]')).toBeNull();
+});
+
+// Revisão de 25/12/2026: só é vazio quando o demonstrativo não veio; demonstrativo quebrado é erro.
+for(const [caso,resposta] of [
+  ['current vazio',{status:200,source:'canonical_ledger',current:{}}],
+  ['ebitda nulo',{status:200,source:'canonical_ledger',current:{faturamentoTotal:1,receitaLiquida:1,ebitda:null,lucroLiquido:1}}],
+  ['origem inesperada',{status:200,source:'outra',current:{faturamentoTotal:1,receitaLiquida:1,ebitda:1,lucroLiquido:1},error:'Origem desconhecida'}],
+])it(`200 com ${caso} é erro do servidor, não vazio`,async()=>{
+  api.consultarDreEmpresaCanonico.mockResolvedValueOnce(resposta);
+  await render(vi.fn());
+  const erro=container.querySelector('[role="alert"][data-state="error"]');
+  expect(erro).not.toBeNull();
+  expect(erro.textContent).toContain('O servidor respondeu com erro');
+  if(resposta.error)expect(erro.textContent).toContain(resposta.error);
+  expect(container.querySelector('[data-state="empty"]')).toBeNull();
+});
+
+it('mês que já teve leitura válida e volta sem demonstrativo é erro, não vazio',async()=>{
+  api.consultarDreEmpresaCanonico.mockResolvedValueOnce({status:200,source:'canonical_ledger',current:{faturamentoTotal:1000,receitaLiquida:900,ebitda:100,lucroLiquido:50}});
+  await render(vi.fn());
+  api.consultarDreEmpresaCanonico.mockResolvedValueOnce({status:200,source:'canonical_ledger'});
+  await render(vi.fn(),{...data});
+  expect(container.querySelector('[role="alert"][data-state="error"]')).not.toBeNull();
+  expect(container.querySelector('[data-state="empty"]')).toBeNull();
 });

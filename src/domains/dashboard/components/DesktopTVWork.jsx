@@ -5,6 +5,7 @@ const STATUS = ["Operação regular", "Monitoramento", "Ação necessária", "At
 
 export function DesktopTVWork({ item, photo }) {
   const progress = Math.max(0, Math.min(100, item.progresso));
+  const semAvanco = !item.temPlanejamento && !(Number(item.progresso) > 0);
   const indicators = [
     ["Diário de obra", item.diarioHoje ? "Concluído" : "Pendente", !item.diarioHoje && item.equipe > 0],
     ["Atrasos", item.atrasadas, item.atrasadas > 0],
@@ -24,15 +25,24 @@ export function DesktopTVWork({ item, photo }) {
         </div>
         {photo && <img key={photo.url} src={photo.url} alt={photo.legenda} onError={event => { event.currentTarget.hidden = true; }} />}
       </header>
-      <div className="desktop-tv-work__progress">
-        <div>
-          <strong>{item.progresso}% <span>executado</span></strong>
-          <span data-tone={item.desvioFisico < 0 ? "warning" : undefined}>
-            {item.temPlanejamento ? `${item.planejado}% planejado` : "Sem cronograma"}
-          </span>
+      {/* Sem cronograma e sem avanço medido, "0% executado" com barra vazia parecia obra parada.
+          Mostra só o fato (crítica de 25/12/2026). */}
+      {semAvanco
+        ? <div className="desktop-tv-work__progress" data-empty="true">
+          <div>
+            <strong>— <span>sem avanço medido</span></strong>
+            <span>Sem cronograma</span>
+          </div>
         </div>
-        <progress max={100} value={progress} aria-label={`Avanço de ${item.obra.name}`} />
-      </div>
+        : <div className="desktop-tv-work__progress">
+          <div>
+            <strong>{item.progresso}% <span>executado</span></strong>
+            <span data-tone={item.desvioFisico < 0 ? "warning" : undefined}>
+              {item.temPlanejamento ? `${item.planejado}% planejado` : "Sem cronograma"}
+            </span>
+          </div>
+          <progress max={100} value={progress} aria-label={`Avanço de ${item.obra.name}`} />
+        </div>}
       <dl className="desktop-tv-work__stats">
         {indicators.map(([label, value, warning]) => (
           <div key={label}>

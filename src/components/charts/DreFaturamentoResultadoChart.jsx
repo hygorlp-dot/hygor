@@ -8,7 +8,7 @@ import { compactNumber, fmt } from "../../legacy/format.js";
 
 export default function DreFaturamentoResultadoChart({ hist }) {
   return (
-    <ChartPanel eyebrow="Desempenho financeiro" title="Evolução de faturamento e resultado" subtitle="Comparativo móvel dos últimos seis meses." height={220} legend={[{label:"Faturamento",color:"var(--arcd-chart-1)"},{label:"Recebido",color:"var(--arcd-chart-2)"},{label:"Lucro bruto",color:"var(--arcd-chart-3)"}]}>
+    <ChartPanel eyebrow="Desempenho financeiro" title="Evolução de faturamento e resultado" subtitle="Comparativo móvel dos últimos seis meses." height={220} legend={[{label:"Faturamento",color:"var(--arcd-chart-1)",shape:"bar"},{label:"Recebido",color:"var(--arcd-chart-2)",shape:"bar"},{label:"Lucro bruto",color:"var(--arcd-chart-3)",shape:"bar"}]}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={hist} barSize={15} barGap={3}>
           <CartesianGrid stroke={C.line} strokeDasharray="3 5" vertical={false}/>
