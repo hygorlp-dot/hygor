@@ -29,7 +29,13 @@ it('concilia o mês, distingue pagamentos e reservas, não trata EPI como reserv
  expect(report.cash).toMatchObject({opening:100,entries:0,exits:20,closing:80});
  expect(Math.round(report.passThrough*100)).toBe(Math.round(report.recognized*100)+Math.round(report.workforce.additionalCharges*100)+Math.round(report.workforce.additionalReserve*100));
  const pdf=await createClientStatementPdf(report);expect(pdf.subarray(0,5).toString()).toBe('%PDF-');expect(pdf.length).toBeGreaterThan(5000);
- const email=createStatementEmail(report,'cliente@example.test',pdf);expect(email).toContain('From: financeiro@marcelleng.com.br');expect(email).toContain('X-Unsent: 1');expect(email).toContain('Content-Type: application/pdf');
+ const email=createStatementEmail(report,'cliente@example.test',pdf);expect(email).toContain('From: financeiro@marcelleng.com.br');expect(email).toContain('X-Unsent: 1');
+ // O mês vai por extenso no assunto e no corpo; só o nome do arquivo guarda AAAA-MM.
+ const decoded=value=>Buffer.from(value,'base64').toString('utf8');
+ expect(decoded(email.match(/Subject: =\?UTF-8\?B\?([^?]+)\?=/)[1])).toBe(`Prestação de contas - ${report.projectName} - novembro de 2026`);
+ const body=decoded(email.split('Content-Transfer-Encoding: base64\r\n\r\n')[1].split('\r\n')[0]);
+ expect(body).toContain('prestação de contas de novembro de 2026');expect(body).not.toContain('2026-11');
+ expect(email).toContain('filename="prestacao-contas-2026-11.pdf"');expect(email).toContain('Content-Type: application/pdf');
  expect(()=>createStatementEmail(report,'cliente@example.test\r\nBcc: outra@example.test',pdf)).toThrow();
  expect(input.data).toEqual(before);
 });

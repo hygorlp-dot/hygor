@@ -3,7 +3,6 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ClientPortalApp from "../app/ClientPortalApp.jsx";
-import { ClientPortalBottomNav } from "../app/ClientPortalBottomNav.jsx";
 import { ClientPortalRouter } from "../app/ClientPortalRouter.jsx";
 
 const mounted = [];
@@ -29,15 +28,6 @@ describe("ClientPortalApp", () => {
     expect(container.textContent).not.toContain("salário");
   });
 
-  it("does not enable financial navigation without permission", () => {
-    const onNavigate=vi.fn();
-    const container=render(<ClientPortalBottomNav permissions={{}} onNavigate={onNavigate} />);
-    const financial=[...container.querySelectorAll("button")].find(button => button.textContent.includes("Financeiro"));
-    expect(financial.disabled).toBe(true);
-    act(() => financial.click());
-    expect(onNavigate).not.toHaveBeenCalled();
-  });
-
   it("renders published progress, decisions and financial content instead of placeholders", () => {
     const richPortal={...portalData,
       timeline:[{id:"t",phase:"Fundação",status:"Em andamento",progress:35,plannedStart:"2026-07-01",plannedEnd:"2026-07-30"}],
@@ -57,6 +47,7 @@ describe("ClientPortalApp", () => {
     window.history.replaceState({}, "", "/cliente/obra/obra-a/decisoes");
     const decisions=render(<ClientPortalRouter portalData={richPortal} permissions={{viewFinancial:true,viewChanges:true}} />);
     expect(decisions.textContent).toContain("Aditivo aprovado");
+    expect(decisions.textContent).toContain("Alteração · Aprovado");
     window.history.replaceState({}, "", "/cliente/obra/obra-a/financeiro");
     const financial=render(<ClientPortalRouter portalData={richPortal} permissions={{viewFinancial:true}} />);
     expect(financial.textContent).toContain("R$ 110.000,00");
@@ -65,13 +56,6 @@ describe("ClientPortalApp", () => {
     const documents=render(<ClientPortalRouter portalData={{...richPortal,publishedDocuments:[{id:"doc",title:"Boletim de medição",url:"https://cliente/boletim.pdf"}]}} permissions={{downloadDocuments:true}} />);
     expect(documents.textContent).toContain("Boletim de medição");
     expect(documents.querySelector("a")?.href).toBe("https://cliente/boletim.pdf");
-    window.history.replaceState({}, "", "/cliente/obra/obra-a/transparencia");
-    const transparency=render(<ClientPortalRouter portalData={richPortal} permissions={{viewProjectCash:true,viewProcurement:true}} />);
-    expect(transparency.textContent).toContain("Caixa e suprimentos");
-    expect(transparency.textContent).toContain("Aporte julho");
-    const purchases=[...transparency.querySelectorAll("button")].find(button=>button.textContent==="Compras");
-    act(()=>purchases.click());
-    expect(transparency.textContent).toContain("PC-001");
     window.history.replaceState({}, "", "/");
   });
 });

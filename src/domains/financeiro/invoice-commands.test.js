@@ -22,6 +22,29 @@ const invoice=(overrides={})=>({
 });
 
 describe("comandos de notas fiscais",()=>{
+  it("marca o anexo para o Portal do Cliente sem tocar em valor, status ou nos outros anexos",()=>{
+    const note={...invoice({documentos:[{id:"d-1",nome:"NF.pdf"},{nome:"Sem id.pdf"}]}),status:"paga",version:4,pagamentos:[{id:"pg",valor:95}]};
+    const data={...base(),notasFiscais:[note]};
+    const set=(payload,version=4)=>applyInvoiceCommand(data,command(INVOICE_COMMAND.INVOICE_DOCUMENT_PUBLICATION_SET,{invoiceId:"nf-1",...payload},version),"2026-12-26T12:00:00.000Z");
+    const marked=set({documentId:"d-1",publish:true});
+    expect(marked.ok).toBe(true);
+    expect(marked.data.notasFiscais[0]).toEqual({...note,documentos:[{id:"d-1",nome:"NF.pdf",publicarCliente:true},{nome:"Sem id.pdf"}],
+      version:5,atualizadoEm:"2026-12-26T12:00:00.000Z",updatedAt:"2026-12-26T12:00:00.000Z",updatedById:"u-1",updatedBy:"Financeiro"});
+    expect(set({documentId:"anexo-1",publish:true}).data.notasFiscais[0].documentos[1]).toEqual({nome:"Sem id.pdf",publicarCliente:true});
+    expect(applyInvoiceCommand(marked.data,command(INVOICE_COMMAND.INVOICE_DOCUMENT_PUBLICATION_SET,{invoiceId:"nf-1",documentId:"d-1",publish:false},5)).data.notasFiscais[0].documentos[0].publicarCliente).toBe(false);
+    expect(set({documentId:"outro",publish:true})).toMatchObject({ok:false,reason:"Anexo da nota fiscal não encontrado."});
+    expect(set({documentId:"d-1",publish:"sim"})).toMatchObject({ok:false});
+    expect(set({documentId:"d-1",publish:true},3)).toMatchObject({ok:false,reason:"A nota fiscal foi alterada por outra pessoa. Atualize a tela."});
+    expect(applyInvoiceCommand(data,command(INVOICE_COMMAND.INVOICE_DOCUMENT_PUBLICATION_SET,{invoiceId:"nao-existe",documentId:"d-1",publish:true},0))).toMatchObject({ok:false,reason:"Nota fiscal não encontrada."});
+  });
+
+  it("salvar a nota não libera nem recolhe anexo: a marca gravada vale, e anexo novo entra interno",()=>{
+    const stored={...invoice({rateios:[{id:"r",obraId:"o-1",valor:100}],documentos:[{id:"d-1",nome:"NF.pdf",publicarCliente:true},{id:"d-2",nome:"Comprovante.pdf"}]}),status:"recebida",version:1};
+    const sent={...stored,documentos:[{id:"d-1",nome:"NF.pdf",publicarCliente:false},{id:"d-2",nome:"Comprovante.pdf",publicarCliente:true},{id:"d-3",nome:"Novo.pdf",publicarCliente:true}]};
+    const saved=applyInvoiceCommand({...base(),notasFiscais:[stored]},command(INVOICE_COMMAND.INVOICE_SAVED,{invoice:sent},1));
+    expect(saved.ok).toBe(true);
+    expect(saved.data.notasFiscais[0].documentos).toEqual([{id:"d-1",nome:"NF.pdf",publicarCliente:true},{id:"d-2",nome:"Comprovante.pdf"},{id:"d-3",nome:"Novo.pdf"}]);
+  });
   it("recusa rateio de nota que difere um centavo na gravação, aprovação e conferência",()=>{
     const note=invoice({retencoes:{iss:5},rateios:[{id:"r",obraId:"o-1",valor:99.99}]});
     const saved=applyInvoiceCommand(base(),command(INVOICE_COMMAND.INVOICE_SAVED,{invoice:note}));

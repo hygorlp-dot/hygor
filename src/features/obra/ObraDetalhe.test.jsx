@@ -82,3 +82,32 @@ it('o Estoque aberto pela obra registra movimento no servidor e não oferece tra
   expect(dispatchCommand).toHaveBeenCalledTimes(1);
   expect(dispatchCommand.mock.calls[0][0].payload.movement).toMatchObject({obraId:'o1',materialId:'m1',qtd:3});
 },20000);
+
+it('o painel Portal do cliente lista os anexos das notas da obra e marca um a um pelo comando do servidor',async()=>{
+  vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify({accesses:[]}),{status:200,headers:{'Content-Type':'application/json'}})));
+  const data={obras:[{id:'o1',name:'Obra Aurora',status:'active',portalCliente:{ativo:true}},{id:'o2',name:'Obra Boreal',status:'active'}],employees:[],pedidos:[],medicoes:[],movEstoque:[],attendance:{},config:{},
+    fornecedores:[{id:'f1',nome:'Casa dos Materiais'}],
+    notasFiscais:[
+      {id:'nf1',obraId:'o1',numero:'1001',fornecedorId:'f1',status:'aprovada',version:3,documentos:[{id:'d1',nome:'Nota 1001.pdf'},{id:'d2',nome:'Comprovante.pdf',publicarCliente:true}]},
+      {id:'nf-rascunho',obraId:'o1',numero:'R-1',rascunho:true,documentos:[{id:'dr',nome:'Rascunho.pdf'}]},
+      {id:'nf-cancelada',obraId:'o1',numero:'C-1',status:'cancelada',documentos:[{id:'dc',nome:'Cancelada.pdf'}]},
+      {id:'nf-outra',obraId:'o2',numero:'2002',status:'aprovada',documentos:[{id:'do',nome:'Outra obra.pdf'}]},
+    ]};
+  const dispatchCommand=vi.fn(async factory=>{dispatchCommand.command=await factory(data);return {ok:true};}),update=vi.fn();
+  try{
+    await act(async()=>root.render(<ObraDetalhe data={data} obraId="o1" onVoltar={vi.fn()} onTab={vi.fn()} onEditarObra={vi.fn()} update={update} showToast={vi.fn()} currentUser={{id:'a',nome:'Admin',role:'admin'}} dispatchCommand={dispatchCommand} dispatchAttendanceCommand={vi.fn()}/>));
+    const telas=container.querySelector('select[aria-label="Telas da obra"]');
+    await act(async()=>{telas.value='portal';telas.dispatchEvent(new Event('change',{bubbles:true}));});
+    const nota=container.querySelector('[role="group"][aria-label="Nota 1001"]');
+    expect(nota.textContent).toContain('Nota 1001 · Casa dos Materiais');
+    const linhas=[...nota.querySelectorAll('label')];
+    expect(linhas.map(linha=>linha.textContent)).toEqual(['Nota 1001.pdfInterno','Comprovante.pdfPublicado']);
+    for(const fora of ['Rascunho.pdf','Cancelada.pdf','Outra obra.pdf'])expect(container.textContent).not.toContain(fora);
+    await act(async()=>linhas[0].querySelector('input[type="checkbox"]').click());
+    expect(dispatchCommand).toHaveBeenCalledTimes(1);
+    expect(dispatchCommand.command).toMatchObject({type:'NOTA_FISCAL_ANEXO_PUBLICACAO_DEFINIDA',expectedVersion:3,payload:{invoiceId:'nf1',documentId:'d1',publish:true}});
+    expect(dispatchCommand.command.idempotencyKey).toMatch(/^[a-zA-Z0-9_-]{16,200}$/);
+    // Nota fiscal é seção financeira: não pode ir pela gravação geral da tela.
+    expect(update).not.toHaveBeenCalled();
+  }finally{vi.unstubAllGlobals();}
+},20000);
