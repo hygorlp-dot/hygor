@@ -59,6 +59,19 @@ describe("comandos de rescisão trabalhista", () => {
     expect(result.reason).toMatch(/período financeiro/i);
   });
 
+  // Revisão de 26/12/2026: sem motivo válido não há 13º nem férias no cálculo, e o servidor recusa salvar.
+  it("recusa motivo vazio e motivo fora da lista, sem gravar", () => {
+    for (const tipo of ["", "motivo_legado"]) {
+      const result = applyRescissionCommand(base(), command(
+        RESCISSION_COMMAND.PAYROLL_RESCISSION_CREATED,
+        { rescission:raw({ tipo }) },
+      ));
+      expect(result.ok).toBe(false);
+      expect(result.reason).toMatch(/motivo da rescisão é inválido/i);
+      expect(result.data).toBeUndefined();
+    }
+  });
+
   it("cancela sem apagar e exige a versão vigente", () => {
     const created = applyRescissionCommand(base(), command(
       RESCISSION_COMMAND.PAYROLL_RESCISSION_CREATED,

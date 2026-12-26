@@ -85,9 +85,12 @@ export const calculateRescission = (form = {}) => {
     };
   }
 
+  // 13º e férias dependem do motivo (o acordo interno não os paga): sem motivo
+  // escolhido, nenhum dos dois entra no total, mesmo marcado no rascunho.
+  const motivoDefinido = RESCISSION_TYPES.some(item => item.v === tipo);
   const saldoSalario = incluirSaldo ? (vm / 30) * dd : 0;
-  const dec13 = incluir13 ? (vm / 12) * avos13 : 0;
-  const feriasBruto = incluirFerias ? (vm / 12) * avosFerias : 0;
+  const dec13 = incluir13 && motivoDefinido ? (vm / 12) * avos13 : 0;
+  const feriasBruto = incluirFerias && motivoDefinido ? (vm / 12) * avosFerias : 0;
   const feriasTotal = feriasBruto * (4 / 3);
   const aviso = incluirAviso && tipo === "sem_justa_causa" ? vm : 0;
   const avisoAcordo = incluirAviso && tipo === "acordo_mutuo" ? vm * 0.5 : 0;

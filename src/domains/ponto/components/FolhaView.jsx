@@ -68,6 +68,13 @@ import '../../../design-system/data/styles.css';
 
 // Consulta de Equipes sem recorte, igual à dos Indicadores: montar a Folha não pode mudar os filtros de lá.
 const EQUIPE = { search: "", work: "all", status: "ativo", pending: "all", mode: "all", selectedEmployee: null };
+// Só apresentação: o valor vem do motor (diária do cadastro). Feriado pago sem
+// valor diz por quê, para o líquido zerado não parecer erro de cálculo.
+const feriadosPagosTexto = (dias, valor, diaria) => {
+  const texto = contar(dias, "feriado pago", "feriados pagos");
+  if (Number(valor) > 0) return `${texto} (${fmt(valor)})`;
+  return `${texto} sem valor${Number(diaria) > 0 ? "" : ": diária não informada"}`;
+};
 const LABELS_COMPOSICAO = {
   trabalho: "Dias trabalhados", atestados: "Atestados", feriados: "Feriados pagos",
   afastamentos: "Férias e folgas", horas: "Horas extras", mei: "Contrato MEI",
@@ -1059,7 +1066,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
               <span className="payroll-person__chevron" aria-hidden="true"><Ic n="chevron" s={13}/></span>
               <div>
                 <p className="payroll-person__name">{r.name}</p>
-                <p className="payroll-person__work">{filterObra === "all" ? obraName(r.obra) : obraName(filterObra)} · {r.meiTotal>0&&!v.presentes&&!v.meiodia?`MEI · ${contar(r.meiDays,"dia","dias")} de contrato`:contarDecimal(v.presentes+v.meiodia*0.5,"dia trabalhado","dias trabalhados")}{v.feriadosPagos>0&&` · ${contar(v.feriadosPagos,"feriado pago","feriados pagos")}`}</p>
+                <p className="payroll-person__work">{filterObra === "all" ? obraName(r.obra) : obraName(filterObra)} · {r.meiTotal>0&&!v.presentes&&!v.meiodia?`MEI · ${contar(r.meiDays,"dia","dias")} de contrato`:contarDecimal(v.presentes+v.meiodia*0.5,"dia trabalhado","dias trabalhados")}{v.feriadosPagos>0&&` · ${feriadosPagosTexto(v.feriadosPagos,v.holidayPay,r.dailyRate)}`}</p>
               </div>
             </div>
             <div className="payroll-person__signals" aria-label="Resumo do ponto">
