@@ -210,7 +210,7 @@ it('estorno sem motivo marca o campo e não envia',async()=>{
   expect(document.querySelector('[role=dialog]').textContent).toContain('Informe o motivo do estorno.');
   expect(dispatch).not.toHaveBeenCalled();
 });
-it('gerar parcelas avisa quando usa 12 e pergunta antes de salvar respostas ao fechar',async()=>{
+it('gerar parcelas avisa quando usa 12 e fechar com respostas pergunta antes de descartar',async()=>{
   const obra={id:'o',name:'Obra A',billingType:'mensal_fixo',contractType:'fixed_labor',parcelaMensal:500,contractStart:'2020-01-01',diaVenc1:5};
   const dispatch=vi.fn(async()=>({ok:true})),perguntar=vi.spyOn(window,'confirm').mockReturnValue(false);
   montar(obra,[],dispatch);
@@ -220,9 +220,13 @@ it('gerar parcelas avisa quando usa 12 e pergunta antes de salvar respostas ao f
   const geradas=dispatch.mock.calls[0][0]().payload.measurements;
   act(()=>root.render(<MedicoesView data={{obras:[obra],medicoes:geradas,medicoesObra:[]}} currentUser={{id:'u',role:'admin'}} showToast={()=>{}} dispatchCommand={dispatch}/>));
   await clicar('Confirmar');
-  await clicar('Decidir depois');
-  expect(perguntar.mock.calls[0][0]).toContain('1 parcela será registrada como paga');
-  expect(dispatch).toHaveBeenCalledTimes(1);
+  // Esc ou X: recusar a pergunta mantém a janela e as respostas.
+  await act(async()=>document.querySelector('[role=dialog]').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})));
+  expect(perguntar.mock.calls[0][0]).toContain('1 parcela marcada como paga volta a ficar em aberto');
+  expect(document.querySelector('[role=dialog]')).not.toBeNull();
+  await clicar('Salvar respostas e parar');
+  expect(perguntar).toHaveBeenCalledTimes(1);
+  expect(dispatch).toHaveBeenCalledTimes(2);
   expect(document.querySelector('[role=dialog]')).toBeNull();
   perguntar.mockRestore();
 });

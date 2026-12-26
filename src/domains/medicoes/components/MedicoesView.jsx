@@ -116,14 +116,14 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
   const apontarErro = () => {setTentou(true);requestAnimationFrame(()=>document.querySelector('[role="dialog"] [aria-invalid="true"]')?.focus());};
   // Se a resposta se perder, tentar de novo com o mesmo conteúdo repete ids e chave: o servidor
   // reconhece o comando e não grava duas vezes. Corrigir na mesma janela troca só a chave, então o
-  // servidor recusa o segundo cadastro do mesmo id em vez de duplicar. Parcelas geradas trocam também
-  // os ids: a tentativa que se perdeu pode ter gravado as anteriores, que agora serão substituídas.
+  // servidor recusa o segundo cadastro do mesmo id em vez de duplicar. Ao substituir
+  // parcelas trocam também os ids: a tentativa perdida pode ter gravado as anteriores, agora canceladas.
   const tentativas = useRef({});
   const enviar = async (tipo, conteudo, comando, falha) => {
     if (!dispatchCommand || measurementCommandPending) return null;
     const texto = JSON.stringify(conteudo);
     const anterior = tentativas.current[tipo];
-    const ids = anterior?.texto === texto ? anterior.ids : anterior && !anterior.fechada && tipo!=="generate" ? {...anterior.ids,chave:""} : {};
+    const ids = anterior?.texto === texto ? anterior.ids : anterior && !anterior.fechada && !(tipo==="generate" && conteudo[1]) ? {...anterior.ids,chave:""} : {};
     tentativas.current[tipo] = {texto, ids};
     setMeasurementCommandPending(true);
     try {
@@ -444,13 +444,16 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
     await concluirVencidas(decisoes,`${contar(restantes.length,"parcela marcada como paga","parcelas marcadas como pagas")} no vencimento.`);
   };
 
+  const respostasPagas = Object.values(conciliar?.decisoes||{}).filter(decisao=>decisao.modo!=="aberto").length;
   const conciliarDecidirDepois = async() => {
     if (!conciliar || measurementCommandPending) return;
-    const pagas=Object.values(conciliar.decisoes||{}).filter(decisao=>decisao.modo!=="aberto").length;
-    if (pagas && await confirmar({title:"Salvar as respostas já dadas?",confirmLabel:"Salvar respostas",cancelLabel:"Fechar sem salvar",
-      description:`${contar(pagas,"parcela será registrada como paga","parcelas serão registradas como pagas")}. As demais continuam em aberto.`})) {
-      await concluirVencidas(conciliar.decisoes,"Respostas salvas.");
-    } else setConciliar(null);
+    if (respostasPagas) await concluirVencidas(conciliar.decisoes,"Respostas salvas.");
+    else setConciliar(null);
+  };
+  const conciliarFechar = async() => {
+    if (!conciliar || measurementCommandPending) return;
+    if (!respostasPagas || await confirmar({title:"Descartar as respostas já dadas?",confirmLabel:"Descartar",cancelLabel:"Continuar respondendo",tone:"danger",
+      description:`${contar(respostasPagas,"parcela marcada como paga volta","parcelas marcadas como pagas voltam")} a ficar em aberto. Para guardar, use Salvar respostas e parar.`})) setConciliar(null);
   };
 
   const deleteMedicao = async m => {
@@ -863,7 +866,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
           </label>
         );
         return (
-          <Modal title={`Parcela vencida ${conciliar.idx+1} de ${conciliar.fila.length}`} onClose={conciliarDecidirDepois}>
+          <Modal title={`Parcela vencida ${conciliar.idx+1} de ${conciliar.fila.length}`} onClose={conciliarFechar}>
             <div className="flex flex-col gap-3">
               <div style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderLeft:`var(--arcd-border-width) solid ${C.red}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-3) var(--arcd-space-3)"}}>
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:"var(--arcd-space-2)"}}>
@@ -889,7 +892,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
               {opcao("aberto","Ainda não foi paga","A parcela continua em aberto e aparece como vencida no painel.")}
 
               <div className="flex gap-2">
-                <Btn v="secondary" onClick={conciliarDecidirDepois} full>Decidir depois</Btn>
+                <Btn v="secondary" onClick={conciliarDecidirDepois} full>{respostasPagas?"Salvar respostas e parar":"Decidir depois"}</Btn>
                 <Btn onClick={()=>conciliarAplicar()} loading={measurementCommandPending&&"Registrando…"} full><Ic n="check"/> Confirmar</Btn>
               </div>
               {conciliar.fila.length - conciliar.idx > 1 && (

@@ -904,11 +904,14 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
       currentDate:today(),
     });
     const record=next.attendance?.[empId]?.[selDate];
-    return enviarSituacao(emp,{
+    const gravou=await enviarSituacao(emp,{
       action:"attendance-upsert",operationId:pointOperationId(),
       employeeId:empId,date:selDate,selectedObraId:obraDoDia,record,confirmDailyCheck:selDate===today(),
     },JSON.stringify(getAtt(vigente,empId,selDate)||null),
       record?.status?`Ponto de ${emp.name}: ${ATTENDANCE_STATUS_LABEL[status]}. Escolha ${ATTENDANCE_STATUS_LABEL[status]} de novo para desmarcar.`:`Ponto de ${emp.name}: sem marcação.`);
+    // Com o filtro Sem registro ligado, o cartão marcado sai da lista: o foco vai para quem falta.
+    if(gravou&&soFaltam)requestAnimationFrame(()=>{if(document.activeElement===document.body)document.querySelector(".obra-attendance-card__status")?.focus();});
+    return gravou;
   };
 
   const saveNote = async () => {

@@ -631,8 +631,9 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
     const valor=Number(String(entradaForm.novaParcelaValor||"").replace(",","."));
     if(!descricao||!(valor>0)){apontarFalta("novaParcela");return;}
     // Nova tentativa com o mesmo conteúdo repete a parcela e a chave: o servidor reconhece e não duplica.
+    // Corrigir a parcela do mesmo movimento troca só a chave, e o servidor recusa o segundo cadastro.
     const conteudo=JSON.stringify([tr?.id,entradaForm.obraId,descricao,valor,entradaForm.novaParcelaCompetencia]);
-    if(tentativaParcela.current.conteudo!==conteudo)tentativaParcela.current={conteudo,chave:uid(),medicao:{id:uid(),obraId:entradaForm.obraId,descricao,competencia:entradaForm.novaParcelaCompetencia||String(tr?.data||today()).slice(0,7),valorPrevisto:valor,valorRecebido:0,recebido:false,origem:"conciliacao_bancaria",criadoEm:new Date().toISOString(),criadoPorId:currentUser?.id||"",criadoPor:currentUser?.nome||currentUser?.email||"Operador"}};
+    if(tentativaParcela.current.conteudo!==conteudo)tentativaParcela.current={conteudo,chave:uid(),trId:tr?.id,medicao:{id:tentativaParcela.current.trId===tr?.id&&tentativaParcela.current.medicao?.id||uid(),obraId:entradaForm.obraId,descricao,competencia:entradaForm.novaParcelaCompetencia||String(tr?.data||today()).slice(0,7),valorPrevisto:valor,valorRecebido:0,recebido:false,origem:"conciliacao_bancaria",criadoEm:new Date().toISOString(),criadoPorId:currentUser?.id||"",criadoPor:currentUser?.nome||currentUser?.email||"Operador"}};
     const {medicao,chave}=tentativaParcela.current;
     setConciliando(true);
     try{
@@ -1440,7 +1441,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
                         <Btn size="sm" v="secondary" onClick={()=>abrirIgnorar([tr],"Ignorar transação")}>Ignorar</Btn>
                       </div>}
                     </>}
-                    {tr.status==="conciliado"&&hasPartialLinks&&<span>Gerencie os vínculos em Extratos, regras e histórico, abaixo.</span>}
+                    {tr.status==="conciliado"&&hasPartialLinks&&<span>{modoConciliacaoRh?"Peça ao Financeiro para ajustar os vínculos.":"Gerencie os vínculos em Extratos, regras e histórico, abaixo."}</span>}
                     {companyDuplicate?.generated&&companyDuplicate.candidates.length>0&&<Button variant="secondary" size="sm" disabled={reviewLocked} onClick={()=>openDuplicateReview(tr)}>Revisar duplicidade</Button>}
                     {tr.status==="conciliado"&&tr.vinculo?.tipo==="transferencia_caixa_obra"&&navigate&&podeAcessarAba(currentUser,"caixa")&&
                       (!currentUser.obraId||currentUser.obraId===tr.vinculo.obraId)&&<Button variant="secondary" onClick={()=>navigate("caixa",{obraId:tr.vinculo.obraId},{

@@ -141,7 +141,7 @@ it('Compromissos diz quantos existem e abre a lista toda; + Etapa ou + Marco é 
   expect(visiveis()).toBe(8);await clicar(botao('8 de 10 · Ver todos'));expect(visiveis()).toBe(10);
 });
 
-it('repetir o compromisso que falhou reenvia o mesmo comando; mudar o texto gera outro',async()=>{
+it('repetir o compromisso que falhou reenvia o mesmo comando; corrigir a meta troca só a chave',async()=>{
   const enviados=[],dispatchCommand=vi.fn(async criar=>{enviados.push(criar());return {ok:false,reason:'Sem conexão'};});
   await act(async()=>root.render(<Planejamento key="chave" data={inicial()} update={update} showToast={showToast} dispatchCommand={dispatchCommand} obraIdFixo="o1" currentUser={{id:'u1',nome:'Admin',role:'admin'}}/>));
   await clicar(botao('Compromissos e restrições'));await clicar(botao('Adicionar'));
@@ -153,4 +153,5 @@ it('repetir o compromisso que falhou reenvia o mesmo comando; mudar o texto gera
   expect(enviados[1]).toEqual(enviados[0]);
   await escrever('Meta','6');await salvar();
   expect(enviados[2].idempotencyKey).not.toBe(enviados[0].idempotencyKey);
+  expect(enviados[2].payload.commitment.id).toBe(enviados[0].payload.commitment.id);
 });
