@@ -133,7 +133,7 @@ function WorkCash({data,currentUser,dispatchCommand,showToast,categories,onRepor
           {work.name} · {fmt(calculateWorkCash(data,work.id).saldo)}
         </Button>)}
       </TaskDisclosure>}
-      {!obra ? <EmptyState title="A obra em foco não possui caixa ativado" description={`Escolha outra obra em ${topoSemOpcao?"Obra do caixa":"Obra em foco, no topo,"} ou edite esta em Obras e marque Esta obra possui caixa de obra.`}
+      {!obra ? <EmptyState title="A obra em foco não possui caixa ativado" description="Escolha outra obra ou edite esta em Obras e marque Esta obra possui caixa de obra."
         action={canOpenWorks&&<Button variant="secondary" onClick={()=>navigate("obras",{obraId:selected})}>Abrir Obras</Button>}/> : <>
         <WorkScopeNote id="caixa-escopo" kind="obra" name={obra.name} source={form?"fixa":"foco"}/>
         <dl className="mrc-kpi-strip mrc-kpi-strip--summary" aria-label={`Resumo do caixa de ${obra.name}`} aria-describedby="caixa-escopo">

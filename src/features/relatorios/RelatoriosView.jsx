@@ -99,7 +99,7 @@ function RelatorioCaixaObra({ data, showToast }) {
   }
 
   return (
-    <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
+    <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}} aria-describedby="relat-caixa-escopo">
       <Indicadores itens={[
         { label:"Total de entradas", value:fmt(totalAportes) },
         { label:"Total de gastos", value:fmt(totalDespesas) },
@@ -671,7 +671,7 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
 
       {/*  CAIXA DE OBRA  */}
       {view === "caixa" && <>
-        <WorkScopeNote id="relat-caixa-escopo" {...companyScope(currentUser?.obraId && obraName(currentUser.obraId))} source="empresa" extra="Saldo acumulado das obras com caixa ativo."/>
+        <WorkScopeNote id="relat-caixa-escopo" {...companyScope(currentUser, data.obras)} source="empresa" extra="Saldo acumulado das obras com caixa ativo."/>
         <RelatorioCaixaObra data={data} showToast={showToast}/>
       </>}
 

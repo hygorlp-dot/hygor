@@ -94,7 +94,7 @@ it('o topo só oferece as obras que a tela aceita e as concluídas que ela deixa
 it('usuário vinculado a uma obra escolhe entre ela e "Todas" onde a tela aceita, e vê só o nome onde não aceita',()=>{
   act(()=>root.render(<><WorkContextStamp obras={[obras[0]]} obraUsuario="a"/><Tela inicial="all" allValue="all"/></>));
   expect(select().value).toBe('');
-  expect(opcoes()).toEqual(['Todas as obras','Alameda']);
+  expect(opcoes()).toEqual(['Todo o seu acesso','Alameda']);
   // Escolher a obra e voltar a "Todas" pelo topo leva a tela junto.
   act(()=>{select().value='a';select().dispatchEvent(new Event('change',{bubbles:true}));});
   expect(container.querySelector('[data-testid="tela"]').textContent).toBe('a');

@@ -15,9 +15,13 @@ export const workScopeLabel=({kind='todas',name='',includesDone=false}={})=>
 /**
  * Telas da empresa: quem é vinculado a uma obra só recebe os dados dela do
  * servidor (projectDataForUser), então o escopo é o acesso dele, não a empresa.
- * @param {string} [obraName] nome da obra do usuário vinculado
+ * @param {{obraId?:string}|null|undefined} user
+ * @param {{id:string,name?:string}[]} [obras]
  */
-export const companyScope=obraName=>obraName?{kind:/** @type {const} */('acesso'),name:obraName}:{kind:/** @type {const} */('empresa')};
+export const companyScope=(user,obras=[])=>{
+  const name=user?.obraId&&obras.find(obra=>obra.id===user.obraId)?.name;
+  return name?{kind:/** @type {const} */('acesso'),name}:{kind:/** @type {const} */('empresa')};
+};
 
 /**
  * Diz o escopo de exibição da tela, acima dos indicadores. Os indicadores e a

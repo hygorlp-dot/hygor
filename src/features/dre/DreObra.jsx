@@ -729,7 +729,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
           {podeLancarDespesa&&<Btn disabled={carregandoObra} onClick={()=>{setErros({});tentativa.current=null;setDespForm({id:uid(),obraId:(view==="obra"&&obraFinanceiraId)||(data.obras.length===1?data.obras[0].id:""),competencia:`${year}-${String(month+1).padStart(2,"0")}`,categoria:"material",descricao:"",valor:""});setDespModal(true);}}><Ic n="plus"/> Lançar despesa</Btn>}
         </>}
       />
-      <WorkScopeNote id="dre-escopo" {...(view==='obra'?{kind:'obra',name:data.obras.find(o=>o.id===obraFinanceiraId)?.name||'não disponível',source:'local'}:{...companyScope(currentUser?.obraId&&data.obras.find(o=>o.id===currentUser.obraId)?.name),source:'empresa'})} period={view==='historico'?`Evolução mensal até ${fullMonth(month)} ${year}`:`${fullMonth(month)} ${year} · ${periodoDRE==='mes'?'mês completo':periodoDRE==='q1'?'1ª quinzena (06–20)':'2ª quinzena (21–05)'}`}/>
+      <WorkScopeNote id="dre-escopo" {...(view==='obra'?{kind:'obra',name:data.obras.find(o=>o.id===obraFinanceiraId)?.name||'não disponível',source:'local'}:{...companyScope(currentUser,data.obras),source:'empresa'})} period={view==='historico'?`Evolução mensal até ${fullMonth(month)} ${year}`:`${fullMonth(month)} ${year} · ${periodoDRE==='mes'?'mês completo':periodoDRE==='q1'?'1ª quinzena (06–20)':'2ª quinzena (21–05)'}`}/>
 
       <section ref={dreControls} className="dre-toolbar" aria-label="Filtros e visualização do DRE">
         {!isDesktop&&<Sel label="Visão do DRE" value={view} onChange={mudarVisaoDRE} options={dreViews}/>}

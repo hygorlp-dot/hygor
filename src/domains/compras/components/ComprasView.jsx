@@ -10,7 +10,6 @@ import PaymentDialog from '../../../features/financeiro/PaymentDialog.jsx';
 import {dispatchConfirmedAttempt} from '../../../features/workflow/command-attempt.js';
 import {chaveDaTentativa} from '../../../lib/tentativa.js';
 import {useQueuePreferences} from '../../../features/workflow/useQueuePreferences.js';
-import {FilePicker} from '../../../design-system/patterns/FilePicker.jsx';
 import MessageRequestImport,{MessageRequestSource} from './MessageRequestImport.jsx';
 import {findRepeatedMessageRequest,LOCAL_MESSAGE_MODE} from '../message-request.js';
 import {RecordAction} from '../../../design-system/primitives/RecordAction.jsx';
@@ -67,7 +66,7 @@ import { FornecedorEditorPilot, comandoFornecedor, ModalCotacaoWhatsApp, fornece
 import { LinksDocumentosAuditaveis, ModalLegendaDocumento, ModoIADocumento } from "../../../features/financeiro/LegacyDocumentTools.jsx";
 import { arquivoComoDataUrl } from "../../../legacy/files.js";
 import { calcOrcadoComprado, niveisUmOrcamento } from "../budget-tracking";
-import { compactNumber, fmt, fmtCompact, fmtDate, maiusculoOrcamento, pct1, proximoCodigoArcd, rotuloRamo, today, uid } from "../../../legacy/format.js";
+import { compactNumber, fmt, fmtDate, maiusculoOrcamento, pct1, proximoCodigoArcd, rotuloRamo, today, uid } from "../../../legacy/format.js";
 import { OPERATIONAL_COMMAND } from "../../sync/operational-commands";
 import { SAVE_QUEUE_STATE } from "../../sync/save-queue";
 import { getPlanningBudget } from "../../orcamentos/calculations";
@@ -76,7 +75,7 @@ import {
   STATUS_PEDIDO, statusPedido, totalPedido, recebidoPedido, pendentePedido,
   totalPagoPedido, saldoPagamentoPedido, statusPagamentoPedido,
   origemPagamentoLabel, situacaoCaixaObra,
-  historicoPrecoTodos, mapaGerencialCompras,
+  mapaGerencialCompras,
 } from "../calculations";
 import { canManagePurchases, canActOnPurchaseQueue } from "../permissions";
 import { buildPurchaseWorkspace, codigoDeCotacao, itensComCatalogo, matchesPurchaseSearch } from "../workspace";
@@ -100,9 +99,7 @@ import { Button } from "../../../design-system/primitives/Button";
 import { DialogSurface } from "../../../design-system/primitives/Dialog.jsx";
 import { Input } from "../../../design-system/primitives/Input";
 import { Select } from "../../../design-system/primitives/Select";
-import { PageHeader } from "../../../design-system/patterns/PageHeader.jsx";
 import { WorkspaceFilters } from "../../../design-system/patterns/WorkspaceNavigation.jsx";
-import { conferenciaPagamentoPedido } from "../payment-conference";
 import { movementOfOrder } from "../purchase-cancellation-command";
 import { alertasOrcamentoDoPedido, segmentosBarraOrcamento } from "../budget-tracking";
 import { contratoMaisBarato, contratosDisponiveis, saldoItemContrato } from "../supply-contracts";
@@ -2211,7 +2208,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
     itens:[itemVazioCotacao()],propostas:[propostaVaziaCotacao(),propostaVaziaCotacao()]});
 
   const comandosDaLista=["fila","aprovacoes","recebimentos"].includes(aba);
-  const escopoComandos=<div className="purchase-context-bar"><WorkScopeNote id="cmp-escopo" source={obraIdFixo?"fixa":"foco"} {...escopoNota}/></div>;
+  const escopoComandos=<WorkScopeNote id="cmp-escopo" source={obraIdFixo?"fixa":"foco"} {...escopoNota}/>;
   const acoesComandos=<div className="purchase-header-actions">
           {aba==="cotacoes"&&<Button variant="secondary" size="icon" aria-label="Voltar à fila" title="Voltar à fila" onClick={()=>irParaArea("fila")}><ArrowLeft aria-hidden="true" size={18}/></Button>}
           <Button onClick={aba==="cotacoes"?abrirNovaCotacao:aba==="pedidos"?abrirNovoPedido:abrirNovaSolicitacao}>{aba==="cotacoes"?"Adicionar cotação":aba==="pedidos"?"Novo pedido":"Nova solicitação"}</Button>
@@ -2455,7 +2452,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
         {aba!=="fila"&&aba!=="cotacoes"&&<Button variant="quiet" size="sm" onClick={()=>irParaArea("fila")}>Voltar à fila</Button>}
       </div>
       {["fila","aprovacoes","recebimentos"].includes(aba)&&<PurchaseWorkspace model={fluxoCompras} area={aba} scope={escopoFluxo} scopeKey={`${aba}:${obraIdsMapa.join("|")}`}
-        scopeControl={escopoComandos} scopeId="cmp-escopo" commandActions={acoesComandos} canAct={row=>canActOnPurchaseQueue(currentUser,row)} filters={filtrosFluxo} onFiltersChange={setFiltrosFluxo} onOpen={abrirRegistroFluxo}
+        scopeControl={escopoComandos} commandActions={acoesComandos} canAct={row=>canActOnPurchaseQueue(currentUser,row)} filters={filtrosFluxo} onFiltersChange={setFiltrosFluxo} onOpen={abrirRegistroFluxo}
         layout={filaLayout} onLayoutChange={setFilaLayout} onMove={podeProcessar?(key,stage)=>moverCardKanban(key,({solicitacoes:'demanda',cotacoes:'cotacao',aprovacoes:'aprovacoes',pedidos:'pedido',recebimentos:'entrega'})[stage]):undefined}
         supplierName={nomeForn} supplierChargeLink={linkCobrancaDoGrupo}
         exportButton={linhas=>botaoExportar(aba,[planilhaFila(linhas)],`Exportar para Excel os ${contar(linhas.length,"registro","registros")} da lista`)}

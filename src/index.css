@@ -3131,10 +3131,6 @@ canvas {
   .financial-overview-filters {
     grid-template-columns: 1fr 1fr !important;
   }
-
-  .financial-overview-filters > *:last-child {
-    grid-column: 1 / -1;
-  }
 }
 
 /* Tipografia funcional única. Títulos variam apenas por nível semântico;

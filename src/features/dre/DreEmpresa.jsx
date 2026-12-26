@@ -543,7 +543,7 @@ td.val{text-align:right;font-weight:700;min-width:110px}
 
       {visao}
 
-      <WorkScopeNote id="dre-emp-escopo" {...companyScope(currentUser?.obraId&&(data.obras||[]).find(o=>o.id===currentUser.obraId)?.name)} source="empresa" extra={<><Termo dica="Demonstração do Resultado: receitas menos custos e despesas do período.">DRE</Termo> com obras e locações separadas.</>}/>
+      <WorkScopeNote id="dre-emp-escopo" {...companyScope(currentUser,data.obras)} source="empresa" extra={<><Termo dica="Demonstração do Resultado: receitas menos custos e despesas do período.">DRE</Termo> com obras e locações separadas.</>}/>
 
       <div className="dre-company-toolbar" style={{flexDirection:"column",alignItems:"stretch"}}>
         <div className="dre-company-period" style={{gridTemplateColumns:isMobile?"1fr 1fr":"repeat(4,max-content)",alignItems:"end"}}>

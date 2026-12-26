@@ -25,6 +25,8 @@ export function WorkContextStamp({obras=[],todasObras=obras,obraUsuario=''}){
   const aceita=obra=>!tela.allowedIds||mesma(tela.allowedIds,obra);
   const ativas=obras.filter(aceita);
   const concluidas=todasObras.filter(obra=>mesma(tela.archivedIds,obra)&&aceita(obra)&&!ativas.includes(obra)&&(!obraUsuario||obra.id===obraUsuario));
+  // Para quem é vinculado a uma obra, "Todas" é o acesso dele.
+  const todasRotulo=obraUsuario?T.allAccess:T.allWorks;
   const opcoes=[...ativas,...concluidas];
   const tem=id=>opcoes.some(obra=>obra.id===id);
   if(!opcoes.length&&tela.mode!=='locked')return null;
@@ -39,8 +41,8 @@ export function WorkContextStamp({obras=[],todasObras=obras,obraUsuario=''}){
   const extra=value&&!tem(value)&&nome(value);
   return <label className="work-context-stamp" data-testid="work-context-stamp">
     <span>{T.focus}</span>
-    <SelectControl value={value} title={nome(value)||T.allWorks} disabled={tela.mode==='paused'} onChange={event=>setWorkContextObra(event.target.value)}>
-      {todas&&<option value="">{T.allWorks}</option>}
+    <SelectControl value={value} title={nome(value)||todasRotulo} disabled={tela.mode==='paused'} onChange={event=>setWorkContextObra(event.target.value)}>
+      {todas&&<option value="">{todasRotulo}</option>}
       {!todas&&!value&&<option value="" disabled>Escolha a obra</option>}
       {extra&&<option value={value}>{extra}</option>}
       {options(ativas)}

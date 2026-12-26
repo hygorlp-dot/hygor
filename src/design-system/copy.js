@@ -9,7 +9,7 @@ export const UI_TEXT = Object.freeze({
   discardEdits:Object.freeze({title:"Descartar o que foi digitado?",description:"As alterações desta janela ainda não foram salvas.",confirmLabel:"Descartar alterações",cancelLabel:"Continuar editando",tone:"danger"}),
   confirmation:Object.freeze({reason:"Motivo",reasonRequired:"Informe o motivo para continuar."}),
   // Escopo de exibição (WorkScopeNote, topo e vazios). Não são valores gravados.
-  workScope:Object.freeze({title:"Escopo",focus:"Obra em foco",work:name=>`Obra ${name}`,allWorks:"Todas as obras",allWorksWithDone:"Todas as obras, inclusive concluídas",company:"Empresa · todas as obras",access:name=>`Seu acesso · obra ${name}`,noWork:"Nenhuma obra escolhida",follows:"segue a Obra em foco",local:"filtro desta tela; a Obra em foco não muda",notFiltered:"A Obra em foco não filtra esta tela",done:"Concluídas"}),
+  workScope:Object.freeze({title:"Escopo",focus:"Obra em foco",work:name=>`Obra ${name}`,allWorks:"Todas as obras",allWorksWithDone:"Todas as obras, inclusive concluídas",company:"Empresa · todas as obras",access:name=>`Seu acesso · obra ${name}`,allAccess:"Todo o seu acesso",noWork:"Nenhuma obra escolhida",follows:"segue a Obra em foco",local:"filtro desta tela; a Obra em foco não muda",notFiltered:"A Obra em foco não filtra esta tela",done:"Concluídas"}),
   pagination:Object.freeze({label:"Paginação",page:(current,total)=>`Página ${current} de ${total}`,results:label=>`Resultados de ${label}`,range:(start,end,count,label,singular)=>`${start}–${end} de ${count} ${count===1&&singular?singular:label}`,empty:label=>`Nenhum resultado em ${label}`}),
 });
 

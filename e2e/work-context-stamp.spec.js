@@ -667,9 +667,9 @@ test('usuário vinculado a uma obra trabalha nela nas telas que seguem o carimbo
   await page.addInitScript(()=>{if(!sessionStorage.getItem('arcd_obra_contexto_teste')){sessionStorage.setItem('arcd_obra_contexto','b');sessionStorage.setItem('arcd_obra_contexto_teste','1');}});
   const errors=await enter(page,'cmp',data,'marcell',{...profile,id:'obra-a',role:'compras',obraId:'a'});
   await expect(page.getByRole('group',{name:'Comandos de Compras'}).locator('#cmp-escopo')).toContainText('Obra Residencial Alameda');
-  // Onde a tela aceita "Todas", o topo deixa escolher entre a obra dele e Todas; abre na obra dele.
+  // Onde a tela aceita "Todas", o topo deixa escolher entre a obra dele e "Todo o seu acesso"; abre na obra dele.
   await expect(stamp(page)).toHaveValue('a');
-  await expect(stamp(page).locator('option')).toHaveText(['Todas as obras','Residencial Alameda']);
+  await expect(stamp(page).locator('option')).toHaveText(['Todo o seu acesso','Residencial Alameda']);
   expect(await page.evaluate(()=>sessionStorage.getItem('arcd_obra_contexto'))).toBe('a');
   expect(errors).toEqual([]);
 });

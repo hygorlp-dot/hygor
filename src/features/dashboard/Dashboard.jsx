@@ -228,7 +228,7 @@ export function Dashboard({ data, update, showToast, onTab, onAbrirObra, ultimaS
         <Button type="button" variant="ghost" size="icon" aria-label="Mês anterior" onClick={()=>irMes(-1)}><ChevronLeft/></Button>
         <span>{fullMonth(month)} {year}</span><Button type="button" variant="ghost" size="icon" aria-label="Próximo mês" onClick={()=>irMes(1)} disabled={ehAtual}><ChevronRight/></Button>
       </div>
-      <WorkScopeNote id="dashboard-escopo" {...companyScope(currentUser?.obraId&&(data.obras||[]).find(o=>o.id===currentUser.obraId)?.name)} source="empresa" extra={<>O mês muda só os indicadores abaixo, por <Termo dica="Mês a que a receita ou o custo pertence, pela data do serviço, mesmo que o pagamento caia em outro mês.">competência</Termo>. O resto é de hoje.</>}/>
+      <WorkScopeNote id="dashboard-escopo" {...companyScope(currentUser,data.obras)} source="empresa" extra={<>O mês muda só os indicadores abaixo, por <Termo dica="Mês a que a receita ou o custo pertence, pela data do serviço, mesmo que o pagamento caia em outro mês.">competência</Termo>. O resto é de hoje.</>}/>
     </FilterBar>
     <section id="dashboard-indicators" className="dashboard-executive-grid" data-expanded={todosIndicadores} aria-describedby="dashboard-escopo">
       {[
