@@ -250,14 +250,14 @@ describe("resultados vazios, erro e carregamento", () => {
     click(segment(container, "Canceladas"));
     expect(rowIds(container)).toEqual(["L5"]);
     choose(container, "Cobrança", "pendente");
-    expect(container.textContent).toContain("Há 1 locação(ões) neste contexto em outras situações");
+    expect(container.textContent).toContain("Há 1 locação neste contexto em outras situações");
   });
 
-  it("erro informado pelo dono da tela: mensagem clara e 'Tentar novamente'", () => {
+  it("erro informado pelo dono da tela: mensagem clara e 'Tentar de novo'", () => {
     const { container, onRetry } = render({ error: "falha de rede" });
     expect(container.textContent).toContain("Não foi possível carregar as locações.");
     expect(container.querySelector("table")).toBeNull();
-    click(byRole(container, "button", "Tentar novamente"));
+    click(byRole(container, "button", "Tentar de novo"));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
@@ -265,7 +265,7 @@ describe("resultados vazios, erro e carregamento", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { container } = render({ data: { ...buildRentalData(), locacoesEquip: [null] } });
     expect(container.textContent).toContain("Não foi possível carregar as locações.");
-    expect(byRole(container, "button", "Tentar novamente")).toBeTruthy();
+    expect(byRole(container, "button", "Tentar de novo")).toBeTruthy();
   });
 
   it("carregando: reserva a área e não mostra tabela nem vazio", () => {
@@ -597,7 +597,7 @@ describe("aba padrão", () => {
     expect(norm(segment(container, "Todas").textContent)).toBe("Todas 1");
     expect(rowIds(container)).toEqual([]);
     expect(container.textContent).toContain("Nenhuma locação encontrada para estes filtros.");
-    expect(container.textContent).toContain("Há 1 locação(ões) neste contexto em outras situações");
+    expect(container.textContent).toContain("Há 1 locação neste contexto em outras situações");
     expect(segment(container, "Todas").getAttribute("aria-pressed")).toBe("false");
   });
 });

@@ -21,7 +21,7 @@ export async function confirmar(opcoes) {
 
 /**
  * Devolve o motivo sem espaços nas pontas, ou "" quando a pessoa desiste.
- * @param {{title:string,description?:import("react").ReactNode,confirmLabel?:string,cancelLabel?:string,tone?:"primary"|"danger",reasonLabel?:string}} opcoes
+ * @param {{title:string,description?:import("react").ReactNode,confirmLabel?:string,cancelLabel?:string,tone?:"primary"|"danger",reasonLabel?:string,minReason?:number}} opcoes
  * @returns {Promise<string>}
  */
 export async function pedirMotivo(opcoes) {

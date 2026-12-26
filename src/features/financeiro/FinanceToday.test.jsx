@@ -2,6 +2,7 @@ import React,{act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {it,expect,afterEach,beforeEach,vi} from 'vitest';
 import FinanceToday from './FinanceToday.jsx';
+import {WorkflowContext} from '../workflow/WorkflowNavigation.jsx';
 import {FinancialOverviewMetrics} from './FinancialOverviewMetrics.jsx';
 let root,container;
 beforeEach(()=>vi.stubGlobal("matchMedia",vi.fn(()=>({matches:false,addEventListener:vi.fn(),removeEventListener:vi.fn()}))));
@@ -57,7 +58,7 @@ it('mantém direção, prazo e IDs entre tabela e quadro sem executar operaçõe
 it('revalida a ficha na fila atual e não oferece ação para registro removido',()=>{
  const item={id:'gone',description:'NF removida',amountCents:100,obra:'Obra A'},onAction=vi.fn();
  const view=items=><FinanceToday today="2026-11-01" work="Obra A" queues={[{id:'payToday',label:'Hoje',items,amountCents:100}]} onAction={onAction} resolveAction={()=>null}/>;
- render(view([item]));act(()=>[...document.body.querySelectorAll('button')].find(b=>b.textContent==='NF removida').click());expect(document.body.textContent).toContain('Não há ação operacional disponível');
+ render(view([item]));act(()=>[...document.body.querySelectorAll('button')].find(b=>b.textContent==='NF removida').click());expect(document.body.textContent).toContain('Só a administração e o financeiro tratam este título');
  act(()=>root.render(view([])));expect(document.body.textContent).toContain('O título saiu deste recorte');expect(document.body.querySelector('.mrc-record-panel__actions')).toBeNull();expect(onAction).not.toHaveBeenCalled();
 });
 
@@ -116,4 +117,14 @@ it('fila futura vazia sai da faixa e a despesa sem data pede o vencimento na fic
  const acao=id=>container.querySelector(`tr[data-record="${id}"] .finance-today__actions button`).textContent;
  expect(acao('d')).toBe('Informar vencimento');expect(acao('n')).toBe('Ver ficha');
  expect([...container.querySelectorAll('.workspace-filters__fields select')].some(s=>s.labels[0].textContent.includes('Período de vencimento'))).toBe(true);
+});
+
+it('a busca da fila volta quando a pessoa retorna à tela',()=>{
+ const views=new Map(),tela=<WorkflowContext.Provider value={{views}}><FinanceToday unified today="2026-01-20" work="Obra A" queues={[{id:'payToday',label:'Pagar hoje',items:[],amountCents:0}]}/></WorkflowContext.Provider>;
+ const campo=()=>container.querySelector('input[type=search]');
+ render(tela);
+ act(()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(campo(),'cimento');campo().dispatchEvent(new Event('input',{bubbles:true}));});
+ act(()=>root.unmount());container.remove();
+ render(tela);
+ expect(campo().value).toBe('cimento');
 });

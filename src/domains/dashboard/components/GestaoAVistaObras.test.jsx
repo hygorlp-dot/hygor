@@ -132,3 +132,10 @@ it("obra pausada sem alerta aparece como Pausada, não como Em dia; com alerta, 
   // A contagem do placar não muda.
   expect(placar("Em dia").querySelector("b").textContent).toBe("1");
 });
+
+it('o selo Em dia diz quantas das obras contadas estão pausadas', async () => {
+  const linhas=[{...resumo.linhas[0],id:'x',nome:'Ativa',situacao:'ok'},{...resumo.linhas[0],id:'y',nome:'Parada',situacao:'ok'}];
+  await act(async () => root.render(<GestaoAVistaObras resumo={{...resumo,linhas,contagem:{ok:2,atencao:0,critico:0}}} hoje="2026-10-30" onAbrirObra={onAbrirObra}
+    works={[{id:'x',status:'active'},{id:'y',status:'paused'}]}/>));
+  expect(placar('Em dia').textContent).toBe('2Em dia (1 pausada)');
+});

@@ -14,7 +14,7 @@ describe("experiência operacional do Diário de Obra",()=>{
     expect(diary).toContain('"Alterações locais"');
     expect(diary).toContain('"Sincronizando"');
     expect(diary).toContain('"Falha ao salvar"');
-    expect(diary).toContain("Tentar novamente");
+    expect(diary).toContain("Tentar de novo");
   });
   it("não inventa clima em um relatório novo ou normalizado",()=>{
     expect(diary).toContain('clima: { manha: "", tarde: "", noite: "" }');

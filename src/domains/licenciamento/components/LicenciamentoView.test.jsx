@@ -5,6 +5,8 @@ import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import Licenciamento from './LicenciamentoView.jsx';
 import {licencaPorId} from '../legacy-checklists.js';
 
+const enviar=vi.hoisted(()=>vi.fn());
+vi.mock('../../../api',async original=>({...await original(),enviarArquivoOneDriveEmPartes:enviar}));
 let host,root;
 beforeEach(()=>{
   globalThis.IS_REACT_ACT_ENVIRONMENT=true;
@@ -180,4 +182,80 @@ it('a situação inicial é um seletor e a validade anterior à emissão avisa s
   expect(host.textContent).toContain('a validade é anterior à data de emissão');
   await escolher(campoDe('Situação inicial'),'ja_aprovada');
   expect(comandoDe(dispatchCommand).modoAprovacao).toBe('ja_aprovada');
+});
+
+it('falha ao salvar no detalhe avisa ali mesmo, guarda o texto e não grava o aviso junto',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:false,reason:'Sem conexão'}));
+  await montar(dispatchCommand);
+  await act(async()=>botaoPor('Começar pelo primeiro documento').click());
+  const obs=document.querySelector('[role="dialog"] textarea');
+  await act(async()=>{Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(obs,'Falta assinatura');obs.dispatchEvent(new Event('input',{bubbles:true}));});
+  await act(async()=>botaoPor('Salvar').click());
+  expect(document.querySelector('[role="dialog"] [role="alert"]').textContent).toContain('Não foi salvo.');
+  expect(obs.value).toBe('Falta assinatura');
+  await act(async()=>botaoPor('Salvar').click());
+  const [item]=Object.values(comandoDe(dispatchCommand).itens);
+  expect(item.obs).toBe('Falta assinatura');expect(item).not.toHaveProperty('falha');
+});
+
+const emDias=n=>{const d=new Date();d.setDate(d.getDate()+n);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
+it.each([[-1,'vencida em'],[0,'vence hoje'],[1,'vence em 1 dia'],[30,'vence em 30 dias'],[31,''],[null,'']])('validade a %s dias mostra "%s" no topo e no resumo do protocolo',async(dias,texto)=>{
+  await montar(vi.fn(),{...data,licencas:[{id:'l1',obraId:'o1',tipo:'simplificada',pre:{},itens:{},validade:dias===null?'':emDias(dias)}]});
+  const topo=host.querySelector('[aria-label="Situação dos documentos"]').textContent.toLowerCase();
+  const resumo=[...host.querySelectorAll('summary')].find(s=>s.textContent.includes('Protocolo e emissão')).textContent.toLowerCase();
+  if(texto){expect(topo).toContain(`licença: ${texto}`);expect(resumo).toContain(texto);}
+  else{expect(topo).not.toContain('licença:');expect(resumo).not.toContain('venc');}
+});
+
+it('responsável em lote oferece Desfazer, que só limpa quem continua com a pessoa aplicada',async()=>{
+  const dispatchCommand=vi.fn(async criar=>{criar(data);return {ok:true};});
+  await montar(dispatchCommand);
+  await escolher(host.querySelector('select[aria-label="Responsável dos documentos sem responsável"]'),'u2');
+  await act(async()=>botaoPor('Aplicar aos sem responsável').click());
+  const gravada=comandoDe(dispatchCommand),[primeiro,segundo]=Object.keys(gravada.itens);
+  await montar(dispatchCommand,{...data,licencas:[gravada]});
+  await act(async()=>botaoPor('Desfazer').click());
+  const atual={...data,licencas:[{...gravada,itens:{...gravada.itens,[primeiro]:{responsavelId:'u1'}}}]};
+  const {itens}=dispatchCommand.mock.calls.at(-1)[0](atual).payload.license;
+  expect(itens[primeiro].responsavelId).toBe('u1');expect(itens[segundo].responsavelId).toBe('');
+});
+
+it('anexo que falha avisa na linha; se só faltou registrar, repetir não envia o arquivo de novo',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true}));dispatchCommand.mockResolvedValueOnce({ok:false,reason:'Sem conexão'});
+  enviar.mockReset().mockRejectedValueOnce(new Error('OneDrive fora do ar')).mockResolvedValue({ok:true,url:'https://x/a.pdf',item:{id:'a1',name:'a.pdf'}});
+  await montar(dispatchCommand);
+  const campo=host.querySelector('input[type=file]');
+  Object.defineProperty(campo,'files',{value:[new File(['x'],'a.pdf',{type:'application/pdf'})]});
+  await act(async()=>campo.dispatchEvent(new Event('change',{bubbles:true})));
+  expect(host.querySelector('[role="alert"]').textContent).toContain('OneDrive fora do ar');
+  await act(async()=>botaoPor('Tentar de novo').click());
+  expect(host.querySelector('[role="alert"]').textContent).toContain('não ficou registrado');
+  await act(async()=>botaoPor('Tentar de novo').click());
+  expect(enviar).toHaveBeenCalledTimes(2);expect(dispatchCommand).toHaveBeenCalledTimes(2);
+  expect(comandoDe(dispatchCommand).itens.taxa.documentos.map(d=>d.id)).toEqual(['a1']);
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+});
+
+it('obra já aprovada mostra número e data também no procedimento municipal, e o atalho segue para o próximo pendente',async()=>{
+  const [doc1]=licencaPorId('simplificada').docs;
+  await montar(vi.fn(),{...data,licencas:[{id:'l1',obraId:'o1',tipo:'simplificada',modoAprovacao:'ja_aprovada',pre:{},itens:{[doc1.id]:{status:'aprovado'}}}]});
+  expect(campoDe('Nº da aprovação / licença')).toBeTruthy();expect(campoDe('Data da aprovação')).toBeTruthy();
+  await act(async()=>botaoPor('Continuar no próximo pendente').click());
+  expect(document.querySelector('[role="dialog"]').textContent).not.toContain(doc1.nome);
+});
+
+it('no filtro Sem responsável, o lote confirma e oferece Desfazer só do que trocou',async()=>{
+  const dispatchCommand=vi.fn(async criar=>{criar(data);return {ok:true};});
+  await montar(dispatchCommand);
+  await escolher(host.querySelector('select[aria-label="Responsável dos documentos sem responsável"]'),'u2');
+  await act(async()=>botaoPor('Aplicar aos sem responsável').click());
+  const gravada=comandoDe(dispatchCommand);
+  const filtro=[...host.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='sem_responsavel'));
+  await montar(dispatchCommand,data);await escolher(filtro,'sem_responsavel');
+  await escolher(host.querySelector('select[aria-label="Responsável dos documentos sem responsável"]'),'u2');
+  await act(async()=>botaoPor('Aplicar aos sem responsável').click());
+  await montar(dispatchCommand,{...data,licencas:[gravada]});
+  expect(host.textContent).toContain('Nenhum documento neste filtro');
+  expect(host.textContent).toContain('Responsável definido em');
+  expect(botaoPor('Desfazer')).toBeTruthy();
 });

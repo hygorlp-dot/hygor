@@ -280,7 +280,7 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
   return <div className="pe-page">
     <PageHeader className="pe-header" title="Ponto eletrônico (app)" description="Registros recebidos do app Ponto de Obra." secondaryActions={<span><Badge color={C.orange}>Em teste: só entra na folha depois de conferida</Badge></span>}>
       <details className="pe-context-help">
-        <summary>Para que servem estes registros (situação formal)</summary>
+        <summary>O que vale destes registros</summary>
         <div className="pe-help-copy">
           <p>Estes registros são separados da Gestão do ponto e da folha. O cadastro de obras, funcionários e usuários é compartilhado com o MARCELL.</p>
           {repP ? <p>{repP.rotulo}.{repP.pendencias?.length ? ` Pendências formais: ${repP.pendencias.join("; ")}.` : ""}</p>
@@ -426,7 +426,7 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
         {!pareamento.codigo ? <>
           <p className="pe-muted">O código vale 30 minutos e pode ser usado uma única vez.</p>
           <Inp label="Nome do aparelho" value={pareamento.nome} placeholder="Ex.: Portaria principal" disabled={ocupado} onChange={v => setPareamento(p => ({ ...p, nome: v }))} />
-          <Btn onClick={gerarCodigo} disabled={ocupado} loading={acaoEmCurso === "parear" ? "Gerando código…" : false}>Gerar código</Btn>
+          <div className="pe-actions"><Btn v="secondary" disabled={ocupado} onClick={() => setPareamento(null)}>Cancelar</Btn><Btn onClick={gerarCodigo} disabled={ocupado} loading={acaoEmCurso === "parear" ? "Gerando código…" : false}>Gerar código</Btn></div>
         </> : <>
           <p className="pe-muted">No celular da obra, abra o app Ponto de Obra e digite:</p>
           <p className={`pe-pairing-code${codigoExpirado ? " pe-pairing-code--expired" : ""}`}>{pareamento.codigo.replace(/(\d{4})(\d{4})/, "$1 $2")}</p>
@@ -446,7 +446,7 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
           <label className="pe-check"><ChoiceControl type="radio" name="pe-pin-scope" value="selecionadas" checked={pinModal.escopo === "selecionadas"} disabled={ocupado} onChange={() => setPinModal(p => ({ ...p, escopo: "selecionadas" }))} />Somente as obras selecionadas</label>
           {pinModal.escopo === "selecionadas" && <div className="pe-work-options">{obras.map(o => <label key={o.id} className="pe-check"><ChoiceControl type="checkbox" checked={pinModal.obras.includes(String(o.id))} disabled={ocupado} onChange={event => setPinModal(p => ({ ...p, obras: event.target.checked ? [...p.obras, String(o.id)] : p.obras.filter(id => id !== String(o.id)) }))} />{o.name}</label>)}{!pinModal.obras.length && <p className="pe-warning" role="status">Selecione pelo menos uma obra ou escolha “Todas as obras”.</p>}</div>}
         </fieldset>
-        <Btn type="submit" disabled={ocupado || !pinModal.userId || pinModal.pin.length < 4 || (pinModal.escopo === "selecionadas" && !pinModal.obras.length)} loading={acaoEmCurso === "pin" ? "Salvando PIN…" : false}>Salvar PIN</Btn>
+        <div className="pe-actions"><Btn v="secondary" disabled={ocupado} onClick={() => setPinModal(null)}>Cancelar</Btn><Btn type="submit" disabled={ocupado || !pinModal.userId || pinModal.pin.length < 4 || (pinModal.escopo === "selecionadas" && !pinModal.obras.length)} loading={acaoEmCurso === "pin" ? "Salvando PIN…" : false}>Salvar PIN</Btn></div>
       </form>
     </Modal>}
 
@@ -461,7 +461,7 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
         <Inp label="CAEPF (14 dígitos)" description="Cadastro de Atividade Econômica da Pessoa Física, para empregador com CPF." value={estabModal.caepf || ""} disabled={ocupado} onChange={v => setEstabModal(e => ({ ...e, caepf: v }))} />
         <Sel label="Fuso horário" value={fusoAtual} disabled={ocupado} onChange={v => setEstabModal(e => ({ ...e, timezone: v }))} options={Object.entries({ [fusoAtual]: fusoAtual, ...FUSOS }).map(([v, l]) => ({ v, l }))} />
         {!estabModal.id && <label className="pe-check"><ChoiceControl type="checkbox" checked={Boolean(estabModal.vincular)} disabled={ocupado} onChange={event => setEstabModal(e => ({ ...e, vincular: event.target.checked }))} />Vincular a obra {estabModal.obraNome} a este estabelecimento</label>}
-        <Btn type="submit" disabled={ocupado || !String(estabModal.nome || "").trim()} loading={acaoEmCurso === "estabelecimento" ? "Salvando…" : false}>Salvar estabelecimento</Btn>
+        <div className="pe-actions"><Btn v="secondary" disabled={ocupado} onClick={() => setEstabModal(null)}>Cancelar</Btn><Btn type="submit" disabled={ocupado || !String(estabModal.nome || "").trim()} loading={acaoEmCurso === "estabelecimento" ? "Salvando…" : false}>Salvar estabelecimento</Btn></div>
       </form>
     </Modal>}
 

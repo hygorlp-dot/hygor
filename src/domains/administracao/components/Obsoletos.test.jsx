@@ -95,3 +95,15 @@ it('lista longa é dividida em páginas',async()=>{
   await clicar(botao('Próxima')[0]);
   expect(botao('Reativar')).toHaveLength(3);
 });
+
+it('cada aba guarda a própria pesquisa',async()=>{
+  await montar();
+  const campo=()=>container.querySelector('input');
+  await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(campo(),'sol');campo().dispatchEvent(new Event('input',{bubbles:true}));});
+  await clicar(botao('Pessoas')[0]);
+  expect(campo().value).toBe('');
+  expect(container.textContent).toContain('José Lima');
+  await clicar(botao('Obras')[0]);
+  expect(campo().value).toBe('sol');
+  expect(container.textContent).not.toContain('Galpão Norte');
+});

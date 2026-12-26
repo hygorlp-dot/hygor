@@ -356,6 +356,28 @@ it('com mais de uma pessoa sem PIX, Equipes abre filtrada; só abrir a Folha nã
   expect(onTab).toHaveBeenLastCalledWith('equipe');
 });
 
+it("diz quem não tem nenhum dia lançado e o detalhe leva ao próximo com pendência",async()=>{
+  vi.useFakeTimers({toFake:["Date"]});vi.setSystemTime(new Date(2026,10,12,12));
+  const pessoa=(id,name)=>({id,name,obra:"a",active:true,dailyRate:100,pixKey:"pix"});
+  const completo=Object.fromEntries(["06","09","10","11","12"].map(d=>[`2026-11-${d}`,{status:"P",obraId:"a"}]));
+  const data={config:{},employees:[pessoa("e1","Ana Parcial"),pessoa("e2","Bia Completa"),pessoa("e3","Caio Vazio")],obras:[{id:"a",name:"Obra A"}],
+    attendance:{e1:{"2026-11-09":{status:"P",obraId:"a"}},e2:completo},advances:[],changeLog:[]};
+  container=document.createElement("div");document.body.append(container);root=createRoot(container);
+  act(()=>root.render(<Folha data={data} showToast={()=>{}} currentUser={{id:"u",role:"admin"}}/>));
+  const linha=nome=>[...container.querySelectorAll(".payroll-person")].find(l=>l.textContent.includes(nome));
+  const selo=nome=>linha(nome).querySelector("[data-payroll-no-record]");
+  expect(selo("Ana Parcial").textContent).toMatch(/^\d dias sem registro$/);expect(selo("Ana Parcial").dataset.tone).toBe("neutral");
+  expect(selo("Bia Completa")).toBeNull();
+  expect(selo("Caio Vazio").textContent).toBe("Nenhum dia lançado");expect(selo("Caio Vazio").dataset.tone).toBe("danger");
+  await act(async()=>linha("Ana Parcial").querySelector(".payroll-person__trigger").click());
+  const proximo=()=>[...container.querySelectorAll("button")].find(b=>b.textContent.startsWith("Próximo com pendência"));
+  expect(proximo().textContent).toBe("Próximo com pendência: Caio Vazio");
+  await act(async()=>{proximo().click();await new Promise(r=>setTimeout(r,50));});
+  expect(linha("Caio Vazio").dataset.expanded).toBe("true");expect(linha("Ana Parcial").dataset.expanded).toBe("false");
+  expect(document.activeElement).toBe(linha("Caio Vazio").querySelector(".payroll-person__trigger"));
+  expect(proximo()).toBeUndefined();
+});
+
 // Crítica de 26/12/2026: "2 feriados pagos" ao lado de líquido R$ 0,00 sem explicação.
 it('na linha da pessoa, o feriado pago mostra o valor e, sem valor, diz que falta a diária, sem mudar o líquido', () => {
   vi.useFakeTimers(); vi.setSystemTime(new Date(2026,9,20,12));

@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Fragment, Suspense, useEffect, useRef, useState } from "react";
 import { arquivarQuinzena, carregarQuinzenaArquivada, restaurarQuinzena } from "../../api";
 import { Button as StandardButton } from "../../components/ui/button.jsx";
 import { Alert } from "../../components/ui/alert.jsx";
@@ -41,6 +41,13 @@ import { sessionContext } from "../../lib/session-context.js";
 import { gerarFichaFuncionarioPDF } from "../../reports/legacy-standard.js";
 import { lazyWithCssRetry as lazy } from "../../lib/lazy-with-css-retry.js";
 
+// O dia como o servidor o guarda: falta e afins não têm horas; textos vêm aparados. Serve para saber se alguém mexeu depois.
+const retratoDoDia=registro=>{
+  if(!registro?.status)return "";
+  const horas=["P","M"].includes(registro.status)?["entrada","intervaloSaida","intervaloRetorno","saida"].map(campo=>registro[campo]||"").concat(["ot","workedMinutes","atrasoMin"].map(campo=>Number(registro[campo]||0))):[];
+  return JSON.stringify([registro.status,registro.obraId||"",String(registro.note||"").trim(),String(registro.role||"").trim(),...horas]);
+};
+
 const SincronizarBatidas = lazy(() => import("../../domains/ponto-eletronico/components/SyncBiometricAttendance.jsx").then(module => ({ default: module.SyncBiometricAttendance })));
 export const pointOperationId=()=>crypto.randomUUID();
 const focarErro=()=>requestAnimationFrame(()=>document.querySelector('[role="dialog"] [aria-invalid="true"]')?.focus());
@@ -56,13 +63,37 @@ function WorkerMovementModal({ data, showToast, employee, initialMode = "transfe
   const [reason, setReason] = useState("Demitido");
   const [saving, setSaving] = useState(false);
   const [erro, setErro] = useState("");
+  // Cadastro já gravado: daqui em diante só a conferência se repete, com o mesmo comando.
+  const [gravado, setGravado] = useState(null);
   const apontar = texto => { setErro(texto); focarErro(); };
+  const conferir = async etapa => {
+    setGravado(etapa); setErro("");
+    const checked = await dispatchAttendanceCommand(etapa.comando).catch(() => null);
+    if (!checked?.ok) { setErro(checked?.reason || "O servidor não confirmou a conferência."); return; }
+    showToast(etapa.mensagem);
+    onClose();
+  };
 
   const activeObras = data.obras.filter(o => o.status !== "done");
   const obraName = id => data.obras.find(o => o.id === id)?.name || "-";
 
+  const gravar = async (acao, mudar, falha, mensagem, opcoes=undefined) => {
+    const saved=await dispatchCommand(atual=>{
+      const vigente=(atual.employees||[]).find(item=>item.id===employee.id);
+      return {
+        type:OPERATIONAL_COMMAND.EMPLOYEE_SAVED,
+        idempotencyKey:`funcionario-${acao}-${employee.id}-${uid()}`,
+        expectedVersion:Number(employee.version||0),
+        payload:{employee:{...vigente,lastObra:vigente?.obra||vigente?.lastObra||"",...mudar(vigente)}},
+      };
+    },opcoes);
+    if(!saved?.ok){showToast(saved?.reason||falha,"error");return;}
+    await conferir({mensagem,comando:{action:"attendance-daily-check",operationId:pointOperationId(),date:today()}});
+  };
+
   const saveTransfer = async () => {
-    if (!newObra) {
+    const obraDestino = data.obras.find(o => o.id === newObra);
+    if (!obraDestino) {
       apontar("Selecione a nova obra.");
       return;
     }
@@ -70,39 +101,13 @@ function WorkerMovementModal({ data, showToast, employee, initialMode = "transfe
       showToast("Este trabalhador não tem obra atual definida. Edite o cadastro dele em Equipes.", "error");
       return;
     }
-    const obraDestino = data.obras.find(o => o.id === newObra);
-    if (!obraDestino) {
-      showToast("Obra de destino não encontrada. Atualize a página.", "error");
-      return;
-    }
-
-    const to = obraName(newObra);
-    const saved=await dispatchCommand(atual=>{
-      const vigente=(atual.employees||[]).find(item=>item.id===employee.id);
-      return {
-        type:OPERATIONAL_COMMAND.EMPLOYEE_SAVED,
-        idempotencyKey:`funcionario-transferir-${employee.id}-${uid()}`,
-        expectedVersion:Number(employee.version||0),
-        payload:{employee:{
-          ...vigente,
-          obra:newObra,
-          lastObra:vigente?.obra||vigente?.lastObra||"",
-          obraHistory:[...(vigente?.obraHistory||[]),{
-            date:today(),fromObraId:vigente?.obra||"",toObraId:newObra,
-          }],
-          active:true,
-          endDate:"",
-          terminationReason:"",
-        }},
-      };
-    });
-    if(!saved?.ok){showToast(saved?.reason||"A transferência não foi confirmada pelo servidor.","error");return;}
-    const checked=await dispatchAttendanceCommand({
-      action:"attendance-daily-check",operationId:pointOperationId(),date:today(),
-    });
-    if(!checked?.ok){showToast(checked?.reason||"A transferência foi salva, mas a conferência diária não foi confirmada.","error");return;}
-    showToast(`${employee.name} transferido para ${to}.`);
-    onClose();
+    await gravar("transferir",vigente=>({
+      obra:newObra,
+      obraHistory:[...(vigente?.obraHistory||[]),{date:today(),fromObraId:vigente?.obra||"",toObraId:newObra}],
+      active:true,
+      endDate:"",
+      terminationReason:"",
+    }),"A transferência não foi confirmada pelo servidor.",`${employee.name} transferido para ${obraDestino.name}.`);
   };
 
   const saveDismissal = async () => {
@@ -113,44 +118,29 @@ function WorkerMovementModal({ data, showToast, employee, initialMode = "transfe
 
     if(endDate<employee.startDate){apontar(`O último dia não pode ser antes da admissão, em ${fmtDateFull(employee.startDate)}.`);return;}
     const scheduled=endDate>today();
-    const saved=await dispatchCommand(atual=>{
-      const vigente=(atual.employees||[]).find(item=>item.id===employee.id);
-      return {
-        type:OPERATIONAL_COMMAND.EMPLOYEE_SAVED,
-        idempotencyKey:`funcionario-demitir-${employee.id}-${uid()}`,
-        expectedVersion:Number(employee.version||0),
-        payload:{employee:{
-          ...vigente,
-          active:scheduled,
-          status:scheduled?"desligamento_agendado":"desligado",
-          endDate,
-          terminationReason:reason||"Demitido",
-          lastObra:vigente?.obra||vigente?.lastObra||"",
-        }},
-      };
-    },{isolateEquipmentFailure:true});
-    if(!saved?.ok){showToast(saved?.reason||"A demissão não foi confirmada pelo servidor.","error");return;}
-    const checked=await dispatchAttendanceCommand({
-      action:"attendance-daily-check",operationId:pointOperationId(),date:today(),
-    });
-    if(!checked?.ok){showToast(checked?.reason||"A demissão foi salva, mas a conferência diária não foi confirmada.","error");return;}
-    showToast(scheduled?`Desligamento agendado. Último dia trabalhado: ${fmtDateFull(endDate)}.`:`${employee.name} desligado. Último dia trabalhado: ${fmtDateFull(endDate)}.`);
-    onClose();
+    await gravar("demitir",()=>({
+      active:scheduled,
+      status:scheduled?"desligamento_agendado":"desligado",
+      endDate,
+      terminationReason:reason||"Demitido",
+    }),"A demissão não foi confirmada pelo servidor.",
+    scheduled?`Desligamento agendado. Último dia trabalhado: ${fmtDateFull(endDate)}.`:`${employee.name} desligado. Último dia trabalhado: ${fmtDateFull(endDate)}.`,{isolateEquipmentFailure:true});
   };
 
   const enviar = async () => {
     if (saving) return;
     setSaving(true);
-    try { await (mode === "transfer" ? saveTransfer() : saveDismissal()); } finally { setSaving(false); }
+    try { await (gravado ? conferir(gravado) : mode === "transfer" ? saveTransfer() : saveDismissal()); } finally { setSaving(false); }
   };
 
   return (
-    <Modal title={mode === "transfer" ? "Transferir trabalhador" : "Registrar desligamento"} guardEdits={!saving} onClose={() => { if (!saving) onClose(); }}>
+    <Modal title={mode === "transfer" ? "Transferir trabalhador" : "Registrar desligamento"} guardEdits={!saving && !gravado} onClose={() => { if (!saving) onClose(); }}>
       <div className="flex flex-col gap-3">
         <div className="rounded-(--arcd-box-radius) border border-(--arcd-border-default) bg-(--arcd-surface-card) p-3">
           <p className="font-semibold">{employee.name}</p>
           <p className="text-sm text-muted-foreground">Obra atual: {obraName(employee.obra)}{employee.role ? `  ${employee.role}` : ""}</p>
         </div>
+        {gravado ? <Alert variant={erro ? "destructive" : undefined}>{gravado.mensagem} Falta a conferência da equipe de hoje. {erro}</Alert> : <>
         <div style={{ display: "grid", gridTemplateColumns:formGrid(2), gap: "var(--arcd-space-2)" }}>
           <Btn v={mode === "transfer" ? "warning" : "ghost"} disabled={saving} onClick={() => { setMode("transfer"); setErro(""); }} full>Transferir</Btn>
           <Btn v={mode === "dismiss" ? "danger" : "ghost"} disabled={saving} onClick={() => { setMode("dismiss"); setErro(""); }} full>Desligar</Btn>
@@ -163,10 +153,11 @@ function WorkerMovementModal({ data, showToast, employee, initialMode = "transfe
             <Inp label="Motivo" value={reason} onChange={setReason} />
           </>
         )}
+        </>}
         <div className="flex gap-2">
-          <Btn v="secondary" disabled={saving} onClick={onClose} full>Cancelar</Btn>
-          <Btn v={mode === "transfer" ? "warning" : "danger"} loading={saving && "Salvando…"} onClick={enviar} full>
-            <Ic n="check" /> {mode === "transfer" ? "Confirmar transferência" : "Confirmar desligamento"}
+          <Btn v="secondary" disabled={saving} onClick={onClose} full>{gravado ? "Fechar" : "Cancelar"}</Btn>
+          <Btn v={gravado ? "primary" : mode === "transfer" ? "warning" : "danger"} loading={saving && "Salvando…"} onClick={enviar} full>
+            <Ic n="check" /> {gravado ? "Tentar de novo" : mode === "transfer" ? "Confirmar transferência" : "Confirmar desligamento"}
           </Btn>
         </div>
       </div>
@@ -487,6 +478,9 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
     if(atual&&!["P","M","F"].includes(atual))abrirCelula(event.currentTarget,employee,date);
     else if(atual!==status&&!pendingCellsRef.current.has(cellKeyFor(employee.id,date)))void salvarCelula(employee,date,{status});
   };
+  // Volta o dia como estava, se ninguém mexeu depois. Atestado tem arquivo próprio e fica de fora.
+  const podeDesfazer=ultima&&diasCiclo.includes(ultima.date)&&![ultima.anterior?.status,ultima.registro.status].includes("AT")
+    &&retratoDoDia(attendanceFor(ultima.emp.id,ultima.date))===retratoDoDia(ultima.registro);
   const situacaoDoMenu=menu&&(attendanceFor(menu.employee.id,menu.date)?.status||null);
   const diasTexto=n=>n.toLocaleString("pt-BR",{maximumFractionDigits:1});
   const larguraNome=isMobile?128:220,larguraDias=isMobile?48:64;
@@ -553,16 +547,17 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
     </Alert>)}
 
     {employees.length ? <><div className="ponto-geral-legend flex-wrap">
-      {ATTENDANCE_STATUSES.map(st=><span className="ponto-legend-chip" key={st}>{isLeaveStatus(st)?<strong>{st}</strong>:<span aria-hidden="true" data-record-status-tone={tomStatus(st)}/>}{ATTENDANCE_STATUS_LABEL[st]}</span>)}
-      <span className="ponto-legend-chip"><span aria-hidden="true"/>Sem registro (·)</span>
+      {ATTENDANCE_STATUSES.map(st=><span className="ponto-legend-chip" key={st}><strong className="text-(--record-cell-status)" data-record-status-tone={tomStatus(st)}>{rotuloCurto(st)}</strong>{ATTENDANCE_STATUS_LABEL[st]}{st==="M"&&!isMobile&&" (tecla M)"}</span>)}
+      <span className="ponto-legend-chip"><strong>·</strong>Sem registro</span>
       {feriadosDoCiclo.map(date=><span key={date}>Feriado {diaLabel(date)}{prIsWeekdayIso(date)?"":` (${semana(date)})`} · {nomesFeriados.get(date)||"Feriado"}</span>)}
       {isMobile&&<span>Deslize a grade para o lado para ver os outros dias.</span>}
-      <span className="ponto-legend-help">Dias: Presente vale 1 e Meio dia vale 0,5. Só dias úteis. Teclado: setas mudam de célula; P, M e F marcam; Enter abre as opções.</span>
+      <span className="ponto-legend-help ml-0">Dias: Presente vale 1 e Meio dia vale 0,5. Só dias úteis. Teclado: setas mudam de célula; P, M e F marcam; Enter abre as opções.</span>
     </div>
 
     {!arqMeta&&<div className="flex min-h-(--arcd-control-height) flex-wrap items-center gap-2 text-sm">
       <span role="status">{pendingCellsRef.current.size?"Salvando…":ultima?`Salvo: ${ultima.emp.name}, ${diaLabel(ultima.date)}, ${ultima.registro.status===(ultima.anterior?.status||null)?"obra do dia trocada"
         :`de ${rotuloSituacao(ultima.anterior?.status)} para ${rotuloSituacao(ultima.registro.status)}`}.`:"Cada marcação é salva na hora."}</span>
+      {podeDesfazer&&<Btn v="secondary" size="sm" ariaLabel={`Desfazer a marcação de ${ultima.emp.name} em ${diaLabel(ultima.date)}`} onClick={()=>void salvarCelula(ultima.emp,ultima.date,ultima.anterior||{status:null})}>Desfazer</Btn>}
     </div>}
 
     <div className="ponto-geral-table-wrap" role="region" aria-label="Registros de ponto da quinzena" tabIndex={0} style={{overflow:"auto",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",background:"var(--arcd-surface-card)",maxHeight:"70vh"}}>
@@ -710,6 +705,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
     setLaborGroup(laborArea(employee));
     setSelDate(rhIntent.record.date);if(!obraIdFixo)setFilterObra(currentUser?.obraId||rhIntent.scope.obraId||'all');
   },[rhIntent?.sequence]);
+  const [soSemRegistro,setSoSemRegistro]=useState(false);
   const [noteModal, setNoteModal] = useState(null);
   const [certificate,setCertificate]=useState(null);
   const [noteText, setNoteText] = useState("");
@@ -809,7 +805,9 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
   const loteRef = useRef(null);
   loteRef.current = { data, list };
   const attendancePageSize=isMobile?6:12;
-  const attendancePage=useRecordPage('ponto',list.filter(e=>[e.name,e.role].join(' ').toLocaleLowerCase('pt-BR').includes(attendanceSearch.trim().toLocaleLowerCase('pt-BR'))),JSON.stringify([filterObra,selDate,laborGroup,attendanceSearch,attendancePageSize]),obraIdFixo,attendancePageSize);
+  const semRegistro=e=>!isValidAttendanceStatus(attStatus(data,e.id,selDate));
+  const soFaltam=soSemRegistro&&list.some(semRegistro);
+  const attendancePage=useRecordPage('ponto',list.filter(e=>(!soFaltam||semRegistro(e))&&[e.name,e.role].join(' ').toLocaleLowerCase('pt-BR').includes(attendanceSearch.trim().toLocaleLowerCase('pt-BR'))),JSON.stringify([filterObra,selDate,laborGroup,attendanceSearch,soFaltam,attendancePageSize]),obraIdFixo,attendancePageSize);
   const requireDailyCheck = () => {
     if (!dailyCheckPending) return false;
     showToast("Antes de lançar o ponto, confirme se a equipe permanece sem alterações ou movimente o trabalhador individualmente.", "warn");
@@ -861,9 +859,17 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
   const setAtt = async (empId, status, certificateWorkId) => {
     const emp = data.employees.find(e => e.id === empId);
     if (!emp||salvandoPonto[empId]||envioRef.current==="lote"||requireUnlocked(emp)) return false;
+    // Desmarcar ou trocar por situação sem jornada zera hora extra e horários (attendance-mutations.js).
+    const atual=getAtt(data,empId,selDate);
+    if(certificateWorkId===undefined&&(Number(atual?.ot)>0||atual?.entrada||atual?.saida)&&(status===atual.status||!["P","M"].includes(status))
+      &&!await confirmar({title:`Apagar a jornada de ${emp.name} em ${fmtDateFull(selDate)}?`,
+        description:"A hora extra e os horários deste dia são apagados.",confirmLabel:"Apagar jornada",tone:"danger"}))return false;
+    // A pergunta não para a tela: o dia pode ter mudado em outro aparelho enquanto ela estava aberta.
+    const vigente=loteRef.current.data;
+    if(JSON.stringify(getAtt(vigente,empId,selDate)||null)!==JSON.stringify(atual||null)){showToast(`O ponto de ${emp.name} mudou enquanto a pergunta estava aberta. Confira e marque de novo.`,"warn");return false;}
     if(status==="AT"&&certificateWorkId===undefined){
-      const original=getAtt(data,empId,selDate);
-      const obraId=resolveEmployeeAttendanceObraId({data,employee:emp,date:selDate,record:original});
+      const original=getAtt(vigente,empId,selDate);
+      const obraId=resolveEmployeeAttendanceObraId({data:vigente,employee:emp,date:selDate,record:original});
       setCertificate({employee:emp,date:selDate,obraId,alreadyMarked:original?.status==="AT"});
       return false;
     }
@@ -885,7 +891,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
     const obraDoDia = certificateWorkId ?? ((filterObra && filterObra !== "all") ? filterObra : (emp?.obra || ""));
 
     const next=applyAttendanceStatus({
-      data,
+      data:vigente,
       employeeId:empId,
       date:selDate,
       status,
@@ -893,11 +899,14 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
       currentDate:today(),
     });
     const record=next.attendance?.[empId]?.[selDate];
-    return enviarSituacao(emp,{
+    const gravou=await enviarSituacao(emp,{
       action:"attendance-upsert",operationId:pointOperationId(),
       employeeId:empId,date:selDate,selectedObraId:obraDoDia,record,confirmDailyCheck:selDate===today(),
-    },JSON.stringify(getAtt(data,empId,selDate)||null),
+    },JSON.stringify(getAtt(vigente,empId,selDate)||null),
       record?.status?`Ponto de ${emp.name}: ${ATTENDANCE_STATUS_LABEL[status]}. Escolha ${ATTENDANCE_STATUS_LABEL[status]} de novo para desmarcar.`:`Ponto de ${emp.name}: sem marcação.`);
+    // Com o filtro Sem registro ligado, o cartão marcado sai da lista: o foco vai para quem falta.
+    if(gravou&&soFaltam)requestAnimationFrame(()=>{if(document.activeElement===document.body)document.querySelector(".obra-attendance-card__status")?.focus();});
+    return gravou;
   };
 
   const saveNote = async () => {
@@ -1055,6 +1064,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
   // Em Todas as obras não há lote nem finalização: a obra completa abre direto daqui.
   const obrasParaFinalizar = filterObra === "all" ? attendanceCompletion.completedObras.filter(o => !isAttendanceLocked(data, o.obraId, selDate)) : [];
   const resumo = [["Presentes", counts.P], ["Sem registro", semReg, "warning"], ["Meio dia", counts.M], ["Faltas", counts.F, "danger"]];
+  const filtroFaltam = { "aria-pressed": soFaltam, title: soFaltam ? "Mostrar todos" : "Mostrar só quem está sem registro", onClick: () => setSoSemRegistro(!soFaltam) };
   const fecharLivre = fechar => () => { if (!envioRef.current) fechar(null); };
   const rodape = (fechar, salvar, rotulo = "Salvar", bloqueado = false) => <div className="mt-3 flex gap-2">
     <Btn v="secondary" disabled={Boolean(enviando)} onClick={() => fechar(null)} full>Cancelar</Btn>
@@ -1113,8 +1123,8 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
       {dailyCheckPending && <TaskDisclosure enabled={isMobile} summary={diaCompleto?"Conferência da equipe pendente":"Conferência da equipe de hoje"}>
         <div className="obra-attendance__daily-check" ref={conferenciaRef} tabIndex={-1}>
           <div>
-            <p className="obra-attendance__daily-check-title">{diaCompleto?"Ponto de hoje lançado":"Conferência rápida da equipe"}</p>
-            <p>{diaCompleto?"Confirme a equipe. Depois disso você lança horas e jornada."
+            <p className="obra-attendance__daily-check-title">{diaCompleto?"Tudo lançado. Falta confirmar a equipe.":"Conferência rápida da equipe"}</p>
+            <p>{diaCompleto?"Depois disso você lança horas e jornada."
               :"O primeiro ponto já confirma a equipe. Use o botão só se hoje não houver lançamentos."}</p>
           </div>
           {/* Grava só a conferência do dia (nenhum ponto): ninguém entrou, saiu ou mudou de obra. */}
@@ -1122,7 +1132,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
         </div>
       </TaskDisclosure>}
 
-      {filterObra === "all" && <TaskDisclosure enabled={isMobile} summary={obrasParaFinalizar.length ? `Finalizar o ponto (${contar(obrasParaFinalizar.length,"obra completa","obras completas")})` : "Marcar todos ou finalizar"}>
+      {filterObra === "all" && <TaskDisclosure summary={obrasParaFinalizar.length ? `Finalizar o ponto (${contar(obrasParaFinalizar.length,"obra completa","obras completas")})` : "Marcar todos ou finalizar"}>
         <p className="obra-attendance__helper">
           Aqui cada ponto vai para a obra de lotação. Para quem foi emprestado, marcar todos ou finalizar, selecione a obra.
         </p>
@@ -1149,14 +1159,15 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
       )}
 
       {/* Resumo do dia: uma linha no celular, para a lista começar logo; faixa no computador. */}
-      {isMobile ? <p role="group" aria-label="Resumo do ponto" className="text-sm">{resumo.map(([label, n]) => `${label} ${n}`).join(" · ")}</p> : <dl className="mrc-kpi-strip mrc-kpi-strip--summary" aria-label="Resumo do ponto">
-        {resumo.map(([label, n, tone]) => (
-          <div key={label} className="mrc-kpi-strip__item" data-tone={n ? tone : undefined}>
-            <dt className="mrc-kpi__label">{label}</dt>
-            <dd className="mrc-kpi__value">{n}</dd>
-          </div>
-        ))}
-      </dl>}
+      {isMobile ? <p role="group" aria-label="Resumo do ponto" className="text-sm">{resumo.map(([label, n], i) => <Fragment key={label}>{i > 0 && " · "}{i === 1 && n ? <RecordAction className="underline" {...filtroFaltam}>{label} {n}</RecordAction> : `${label} ${n}`}</Fragment>)}</p> : <div role="group" className="mrc-kpi-strip mrc-kpi-strip--summary" aria-label="Resumo do ponto">
+        {resumo.map(([label, n, tone], i) => {
+          const filtra = i === 1 && n > 0, Item = filtra ? StandardButton : "div";
+          return <Item key={label} className={filtra ? "mrc-kpi__action" : "mrc-kpi-strip__item"} data-tone={n ? tone : undefined} {...(filtra ? {...filtroFaltam, variant: "quiet"} : {})}>
+            <span className="mrc-kpi__label">{label}</span>
+            <strong className="mrc-kpi__value">{n}</strong>
+          </Item>;
+        })}
+      </div>}
 
       {filterObra !== "all" && list.length > 0 && <TaskDisclosure enabled={isMobile} summary="Ações em lote">
       <ScopeNote title={isMobile?"Alcance do lote":"Ações em lote"}>Valem para {contar(list.length,"funcionário","funcionários")} da obra e do grupo, mesmo com busca ou paginação.</ScopeNote>
@@ -1168,9 +1179,10 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
 
       {list.length === 0 ? <EmptyState title="Nenhum funcionário ativo nesta seleção" description="Confira a data, a obra e o grupo, ou a lotação em Equipes."
         action={podeMovimentarEquipe&&onTab&&<Btn v="secondary" onClick={()=>onTab("equipe")}>Abrir Equipes</Btn>}/>
-        : attendancePage.rows.length ? <RecordListPagination pagination={attendancePage} label="funcionários no ponto"/>
+        : attendancePage.rows.length ? (attendancePage.pageCount > 1 || attendanceSearch) && <RecordListPagination pagination={attendancePage} label="funcionários no ponto"/>
         : <EmptyState title="Nenhum funcionário com esta busca" action={<Btn v="secondary" onClick={()=>setAttendanceSearch("")}>Limpar busca</Btn>}/>}
 
+      {!isMobile&&list.length>0&&<p className="obra-attendance__helper">Teclado: com um cartão em foco, P, M e F marcam a situação.</p>}
       <div className="obra-attendance__employees">
       {attendancePage.rows.map(e => {
         const att = getAtt(data, e.id, selDate);
@@ -1194,8 +1206,20 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
         // Jornada e hora extra só existem em dia trabalhado.
         const semPresenca = !["P","M"].includes(status);
         const extraTempo = semPresenca ? {...extra,disabled:true,"aria-describedby":motivoId} : extra;
+        const botoesTempo = <>
+          <Btn {...extraTempo} onClick={() => openTimekeeping(e)}><Ic n="calendar" /> Jornada</Btn>
+          <Btn {...extraTempo} onClick={() => { if (requireUnlocked(e)) return; setOtModal(e.id); setOtHours(String(ot)); setOtErro(""); }}><Ic n="clock" /> Hora extra</Btn>
+        </>;
+        // Liberados, ficam à vista no cartão; bloqueados, no menu com o motivo.
+        const tempoNoCartao = !cardLocked && !semPresenca && !dailyCheckPending;
+        const marcarPorTecla = event => {
+          const st = event.key.toUpperCase();
+          if (event.repeat||event.ctrlKey||event.altKey||event.metaKey||!["P","M","F"].includes(st)||st===status||(status&&!["P","M","F"].includes(status))) return;
+          event.preventDefault();
+          void setAtt(e.id, st);
+        };
         const statusChoices=[["P","check","Presente"],["M","half","Meio dia"],["F","x","Falta"],["FE","calendar","Férias"],["AT","file","Atestado"],["FG","clock","Folga"]];
-        const statusButton=([st,icon,label])=><RecordAction key={st} type="button" disabled={salvandoPonto[e.id]||enviando==="lote"} onClick={()=>setAtt(e.id,st)} className="obra-attendance-card__status" data-tone={st} data-selected={status===st} aria-pressed={status===st}><Ic n={icon} s={14}/> {label}</RecordAction>;
+        const statusButton=([st,icon,label])=><RecordAction key={st} type="button" disabled={salvandoPonto[e.id]||enviando==="lote"} onClick={()=>setAtt(e.id,st)} className="obra-attendance-card__status" data-tone={st} data-selected={status===st} aria-pressed={status===st} title={st.length===1?`Tecla ${st}`:undefined}><Ic n={icon} s={14}/> {label}</RecordAction>;
 
         return (
           <article key={e.id} className="obra-attendance-card" data-status={status||"empty"} data-locked={cardLocked} aria-busy={salvandoPonto[e.id]||undefined}>
@@ -1206,9 +1230,6 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
               <div className="flex flex-wrap">
                 {cardLocked && <Badge color={C.red}><Ic n="lock" s={10} /> Bloqueado</Badge>}
                 {["FE","AT","FG"].includes(status)&&<Badge color={C.blue}>{ATTENDANCE_STATUS_LABEL[status]}</Badge>}
-                {timekeeping.valid&&!timekeeping.empty&&<Badge color={C.blue}>{formatMinutes(timekeeping.workedMinutes)}</Badge>}
-                {timekeeping.valid&&timekeeping.delayMinutes>0&&<Badge color={C.orange}>{timekeeping.delayMinutes} min atraso</Badge>}
-                {ot > 0 && <Badge color={C.purple}>{ot}h extra</Badge>}
               </div>
               </div>
               {/* Tudo o que é raro no dia a dia fica num menu só, na linha do nome, sem competir com a presença. */}
@@ -1219,8 +1240,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
                   <Btn v="quiet" size="sm" onClick={()=>{const recolhida=conferenciaRef.current?.closest("details");if(recolhida)recolhida.open=true;conferenciaRef.current?.scrollIntoView?.({block:"center"});conferenciaRef.current?.focus({preventScroll:true});}}>Ir para a conferência</Btn>
                 </>}
                 {semPresenca&&!dailyCheckPending&&<p id={motivoId} className="max-w-64 px-2 text-xs text-muted-foreground">Marque Presente ou Meio dia para liberar jornada e hora extra.</p>}
-                <Btn {...extraTempo} onClick={() => openTimekeeping(e)}><Ic n="calendar" /> Jornada</Btn>
-                <Btn {...extraTempo} onClick={() => { if (requireUnlocked(e)) return; setOtModal(e.id); setOtHours(String(ot)); setOtErro(""); }}><Ic n="clock" /> Hora extra</Btn>
+                {!tempoNoCartao && botoesTempo}
                 <Btn {...extra} onClick={() => { if (requireUnlocked(e)) return; setNoteModal(e.id); setNoteText(note); }}><Ic n="edit" /> Observação</Btn>
                 <Btn {...extra} onClick={() => { if (requireUnlocked(e)) return; setRoleModal(e.id); setRoleText(roleDoDia || e.role || ""); }}><Ic n="edit" /> Função do dia</Btn>
                 {podeMovimentarEquipe && <>
@@ -1229,6 +1249,12 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
                 </>}
               </RecordMore>}
             </header>
+            <div className="mb-2 flex flex-wrap items-center gap-2 empty:hidden">
+              {timekeeping.valid&&!timekeeping.empty&&<Badge color={C.blue}>{formatMinutes(timekeeping.workedMinutes)}</Badge>}
+              {timekeeping.valid&&timekeeping.delayMinutes>0&&<Badge color={C.orange}>{timekeeping.delayMinutes} min atraso</Badge>}
+              {ot > 0 && <Badge color={C.purple}>{String(ot).replace(".", ",")}h extra</Badge>}
+              {tempoNoCartao && botoesTempo}
+            </div>
 
             {falha && <Alert variant="destructive" className="mb-2 flex flex-wrap items-center gap-2 text-sm">
               <span>O ponto não foi salvo. {falha.motivo}</span>
@@ -1241,7 +1267,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
               <Btn v="secondary" size="sm" full onClick={() => setUnlockModal({ obraId: obraIdPonto, date: selDate, employee: e })}><Ic n="mail" /> Solicitar permissão</Btn>
             ) : (
               /* Ação principal: presença. Três botões grandes e claros. */
-              <div className="obra-attendance-card__statuses" role="group" aria-label={`Ponto de ${e.name}`}>
+              <div className="obra-attendance-card__statuses" role="group" aria-label={`Ponto de ${e.name}`} onKeyDown={marcarPorTecla}>
                 {statusChoices.slice(0,3).map(statusButton)}
               </div>
             )}

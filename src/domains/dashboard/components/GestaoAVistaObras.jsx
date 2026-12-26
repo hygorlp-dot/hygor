@@ -122,6 +122,8 @@ export default function GestaoAVistaObras({resumo,hoje,onAbrirObra,onAbrirDiario
   const acompanhamento=Boolean(resumo);
   const todas=resumo?.linhas||works.map(obra=>({id:obra.id,nome:obra.name||'Obra sem nome'}));
   const pausadas=new Set((works||[]).filter(obra=>!emOperacao(obra)).map(obra=>String(obra.id)));
+  // O selo mostra "Em dia" com as paradas dentro; as linhas delas dizem "Pausada".
+  const paradasEmDia=todas.filter(l=>l.situacao==='ok'&&pausadas.has(String(l.id))).length;
   const termo=normalizarBusca(busca);
   const linhas=todas.filter(l=>(!filtro||l.situacao===filtro)&&(!termo||normalizarBusca(l.nome).includes(termo)));
   const idsDiario=useMemo(()=>showDiaries?new Set(diaryWorks.map(obra=>String(obra.id))):null,[showDiaries,diaryWorks]);
@@ -136,7 +138,7 @@ export default function GestaoAVistaObras({resumo,hoje,onAbrirObra,onAbrirDiario
       </div>
       {acompanhamento&&<div className="gav-placar" role="group" aria-label="Filtrar obras por situação">
         {ORDEM.map(s=><button key={s} type="button" className={`gav-placar__item is-${s}`} data-zero={resumo.contagem[s]===0||undefined} aria-pressed={filtro===s} onClick={()=>setFiltro(f=>f===s?null:s)}>
-          <b>{resumo.contagem[s]}</b><span>{SITUACOES[s]}</span>
+          <b>{resumo.contagem[s]}</b><span>{SITUACOES[s]}{s==='ok'&&paradasEmDia>0&&` (${contar(paradasEmDia,'pausada','pausadas')})`}</span>
         </button>)}
       </div>}
     </header>

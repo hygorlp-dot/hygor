@@ -25,7 +25,7 @@ html[data-theme="noite"]{background:var(--arcd-surface-page);color-scheme:dark}
 [data-theme="noite"] .arcd-main :is(td,th){border-color:var(--arcd-border-subtle) !important}
 [data-theme="noite"] .arcd-main thead th{color:var(--arcd-text-secondary) !important}
 @media(hover:hover) and (pointer:fine){[data-theme="noite"] .arcd-main tbody tr:hover>td{background:var(--arcd-surface-muted)}}
-[data-theme="noite"] .arcd-main :is(.arcd-number,[class*="kpi"] strong,[class*="metric"] strong){font-weight:500;color:var(--arcd-text-emphasis)}
+[data-theme="noite"] .arcd-main :is(.arcd-number,[class*="kpi"] strong,[class*="metric"] strong):not([data-tone] *){font-weight:500;color:var(--arcd-text-emphasis)}
 /* Colunas de dinheiro e número: cabeçalho no mesmo eixo do valor. */
 [data-theme="noite"] .arcd-main thead th:is([data-align="right"],[data-numeric],.num,.is-numeric){text-align:right !important}
 

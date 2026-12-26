@@ -14,6 +14,6 @@ it('mantém o vínculo em caso de permissão negada e permite repetir a leitura'
  const resolve=vi.fn().mockResolvedValueOnce({ok:false,status:403}).mockResolvedValueOnce({ok:true,url:'https://example.test/receipt.png'});
  await render({documents:[{nome:'Comprovante.png',driveId:'drive',id:'item'}],resolveFile:resolve});
  expect(container.textContent).toContain('Referência cadastrada');expect(container.textContent).toContain('Seu acesso não permite');
- await act(async()=>[...container.querySelectorAll('button')].find(button=>button.textContent==='Tentar novamente').click());
+ await act(async()=>[...container.querySelectorAll('button')].find(button=>button.textContent==='Tentar de novo').click());
  expect(container.querySelector('img').src).toBe('https://example.test/receipt.png');expect(resolve).toHaveBeenCalledTimes(2);
 });

@@ -3,13 +3,14 @@
    A cor da categoria não pinta o número; cor só para desvio (definida em cada componente). */
 @media screen {
   [data-theme] .arcd-main .mrc-kpi-strip.mrc-kpi-strip--summary {
-    gap: 1px;
-    background: var(--arcd-border-default);
+    gap: 0;
     margin-inline: 0;
   }
 
   .mrc-kpi-strip__item {
     background: var(--arcd-surface-card);
+    /* Divisória à esquerda e no topo; a da borda da faixa fica recortada. Vale com os itens transparentes do vidro. */
+    box-shadow: -1px -1px 0 var(--arcd-border-default);
     min-width: 0;
     padding: var(--arcd-space-3) var(--arcd-box-padding);
   }
@@ -23,6 +24,7 @@
     align-items: flex-start;
     justify-content: start;
     gap: 0;
+    border: 0;
     width: 100%;
     height: 100%;
     padding: var(--arcd-space-3) var(--arcd-box-padding);

@@ -11,6 +11,7 @@
 [data-theme] .workspace-heading .workspace-navigation__desktop{border:0;align-items:center;}
 [data-theme] .workspace-heading .workspace-navigation__desktop>nav{padding:var(--arcd-space-1) 0;}
 [data-theme] .arcd-main .workspace-heading .purchase-navigation{padding:0;}
+[data-theme] .arcd-main .compras-view .workspace-heading{border-bottom:0;}
 [data-theme] .arcd-main .workspace-command-bar{display:flex;align-items:flex-end;flex-wrap:wrap;gap:var(--arcd-space-2);min-width:0;padding:var(--arcd-space-2) 0;}
 .workspace-command-bar__scope{flex:0 1 13rem;min-width:0;}
 .workspace-command-bar__scope :is(.purchase-context-bar,.compras-project-picker){width:100%;max-width:100%;}

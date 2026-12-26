@@ -24,7 +24,8 @@ it("zero vencido sem validade cadastrada vira alerta de falta de validade, com a
   expect(item.dataset.tone).toBe("warning");
   expect(item.textContent).not.toContain("Documentação vencida");
   expect(container.querySelectorAll(".mrc-kpi-strip__item")).toHaveLength(4);
-  expect(container.textContent).toContain("Sem a validade cadastrada em Equipes, o vencimento não é conferido.");
+  expect(item.textContent).toContain("Vencimento não conferido");
+  expect(container.querySelector('[role="status"]').textContent).toContain("vencimento desconhecido");
   act(() => item.querySelector("button").click());
   expect(navigate).toHaveBeenCalledWith("equipe", { obraId: "" });
   expect(views.get(JSON.stringify(["equipe", "", "pending"]))).toBe("no_dates");
@@ -77,6 +78,14 @@ it("Abrir DRE leva a obra escolhida e só aparece para quem tem acesso", () => {
   expect(dre()).toBeUndefined();
 });
 
+it("indicador zerado não abre lista vazia; a caixa de documentos aparece quando acrescenta algo", () => {
+  montar({ employees: [{ id: "e1", name: "Ana", active: true, examExpiresAt: "2020-01-01" }, { id: "e2", name: "Bia", active: true }], advances: [] }, vi.fn());
+  const item = rotulo => [...container.querySelectorAll(".mrc-kpi-strip__item")].find(i => i.textContent.startsWith(rotulo));
+  for (const rotulo of ["Saídas agendadas", "Adiantamentos"]) expect(item(rotulo).querySelector("button")).toBeNull();
+  expect(item("Funcionários ativos").querySelector("button")).not.toBeNull();
+  expect(container.textContent).toContain("1 ativo com ASO ou treinamento (NR) vencido. Sem a validade cadastrada em Equipes, o vencimento não é conferido.");
+});
+
 it("sem nenhum vencido, o atalho de validade aparece uma vez só, no indicador", () => {
   montar({ employees: [{ id: "e1", name: "Ana Souza", active: true }], advances: [] }, vi.fn());
   expect([...container.querySelectorAll("button")].filter(b => b.textContent.includes("sem validade"))).toHaveLength(1);
@@ -113,6 +122,6 @@ it("sem pendência de validade, o cartão não mostra alerta", () => {
 it("cada indicador diz qual lista abre, sem quatro Ver lista iguais", () => {
   montar({ employees: [{ id: "e1", name: "Ana", active: true }], advances: [{ id: "a1", empId: "e1", amount: 50 }] }, vi.fn(), "admin");
   const atalhos = [...container.querySelectorAll(".mrc-kpi__action .underline")].map(s => s.textContent);
-  expect(atalhos).toEqual(["Ver os ativos", "Ver as saídas", "Ver quem tem adiantamento", "Ver quem está sem validade"]);
+  expect(atalhos).toEqual(["Ver os ativos", "Ver quem tem adiantamento", "Ver quem está sem validade"]);
   expect(new Set(atalhos).size).toBe(atalhos.length);
 });

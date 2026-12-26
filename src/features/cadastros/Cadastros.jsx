@@ -279,7 +279,7 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
     const p = { id: f.id || uid(), codigo:f.id?(f.codigo||proximoCodigoArcd(data)):proximoCodigoArcd(data), nome: f.nome.trim(), unidade: f.unidade || "m2", itens };
     await persistirCadastro({ ...data, composicoes: f.id
       ? (data.composicoes||[]).map(c => c.id === f.id ? p : c)
-      : [...(data.composicoes||[]), p] },"Composição confirmada pelo servidor.",()=>setCompModal(null));
+      : [...(data.composicoes||[]), p] },"Composição salva.",()=>setCompModal(null));
   };
 
   // Composições próprias usadas pelo orçamento. Podem nascer de uma cópia
@@ -356,6 +356,11 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
   const pagina = useRecordPage("cad", achados, busca.trim(), sec, 30);
   const botaoNovo = lista && <Btn onClick={lista.abrir}><Ic n="plus"/> {lista.novo}</Btn>;
 
+  // No menu, a pesquisa procura nas quatro listas de uma vez.
+  const geral = sec === "menu" && busca.trim() ? Object.entries(LISTAS).map(([id, l]) => [id, l, filtra(l.itens, l.campos, busca)]).filter(([, , itens]) => itens.length) : null;
+  const semResultado = <EmptyState title="Nenhum resultado para esta pesquisa" action={<Btn v="secondary" onClick={()=>setBusca("")}>Limpar pesquisa</Btn>}/>;
+  const grade = {display:"grid",gridTemplateColumns:cols(1,2,2),gap:"var(--arcd-space-2)"};
+
   const Voltar = () => (
     <Btn v="quiet" size="sm" style={{alignSelf:"flex-start"}} onClick={()=>{setSec("menu");setBusca("");}}>← Cadastros</Btn>
   );
@@ -389,9 +394,15 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
         primaryAction={sec === "categorias" ? <Btn onClick={()=>setCatModal({ v:"", l:"" })}><Ic n="plus"/> Nova categoria</Btn> : lista?.itens.length ? botaoNovo : undefined}/>
 
       {/*  MENU  */}
-      {sec === "menu" && (<>
-
-        <div style={{display:"grid",gridTemplateColumns:cols(1,2,2),gap:"var(--arcd-space-2)"}}>
+      {sec === "menu" && <Inp label="Pesquisar unidades, insumos, fornecedores e terceirizados" value={busca} onChange={setBusca}/>}
+      {geral && (geral.length ? geral.map(([id, l, itens]) => <section key={id} className="grid gap-2">
+        <h2 className="arcd-heading-card">Em {l.nomes}</h2>
+        {itens.slice(0,5).map(item => <CadastroLinha key={item.id} {...l.linha(item)} onDel={undefined}/>)}
+        {itens.length > 5 && <Btn v="secondary" onClick={()=>setSec(id)}>Ver os {itens.length} {l.nomes}</Btn>}
+      </section>) : semResultado)}
+      {sec === "menu" && !geral && (<>
+        <h2 className="arcd-heading-card">Cadastros desta tela</h2>
+        <div style={grade}>
           <Card id="unidades" titulo="Unidades de medida"
                 qtd={conta(unidades.length,"unidade","unidades")}
                 sub="Sc, m, kg... a base de tudo que se mede"/>
@@ -413,9 +424,12 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
           <Card id="categorias" titulo="Categorias do DRE"
                 qtd={conta(categoriasDesp(data).length,"categoria","categorias")}
                 sub="Como as despesas se agrupam no resultado"/>
+        </div>
+        {["obras","equipe","admin_central"].some(tab=>podeAcessarAba(currentUser,tab))&&<h2 className="arcd-heading-card">Em outras telas</h2>}
+        <div style={grade}>
           {podeAcessarAba(currentUser,"obras")&&<Card titulo="Obras" qtd={conta((data.obras||[]).length,"obra","obras")}
                 sub="Contratos e quadro" atalho="obras" destino="Obras"/>}
-          {podeAcessarAba(currentUser,"equipe")&&<Card titulo="Equipes" qtd={contar((data.employees||[]).filter(e=>e.active!==false).length,"funcionário","funcionários")}
+          {podeAcessarAba(currentUser,"equipe")&&<Card titulo="Equipes" qtd={conta((data.employees||[]).filter(e=>e.active!==false).length,"funcionário","funcionários")}
                 sub="Equipe ativa" atalho="equipe" destino="Equipes"/>}
           {podeAcessarAba(currentUser,"admin_central")&&<Card titulo="Usuários" qtd={conta((data.usuarios||[]).length,"usuário","usuários")}
                 sub="Acesso e papéis" atalho="admin_central" destino="Central do administrador"/>}
@@ -429,7 +443,7 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
         {lista.itens.length === 0 ? <EmptyState title={`Ainda não há ${lista.nomes}`} action={botaoNovo}/> : <>
           {sec !== "unidades" && <p className="arcd-body-muted">Para corrigir, toque no nome. Não há exclusão: compras, estoque e obras antigas dependem destes registros.</p>}
           <Inp label={`Pesquisar ${lista.nomes}`} value={busca} onChange={setBusca}/>
-          {!achados.length && <EmptyState title="Nenhum resultado para esta pesquisa" action={<Btn v="secondary" onClick={()=>setBusca("")}>Limpar pesquisa</Btn>}/>}
+          {!achados.length && semResultado}
           {pagina.pageCount > 1 && <RecordListPagination pagination={pagina} label={lista.nomes}/>}
           {pagina.rows.map(item => <CadastroLinha key={item.id} {...lista.linha(item)}/>)}
         </>}
@@ -439,8 +453,7 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
       {sec === "composicoes" && (<>
         <Voltar/>
         <p className="arcd-body-muted">
-            As composições da empresa alimentam todos os orçamentos. Você pode copiar uma composição
-            SINAPI ou ORSE, alterar seus insumos e salvá-la com um código próprio, sem modificar a referência oficial.
+            Copie uma composição SINAPI ou ORSE e altere os insumos: ela ganha código próprio, e a referência oficial não muda.
           </p>
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"var(--arcd-space-2)",flexWrap:"wrap",marginTop:"var(--arcd-space-half)"}}>
           <div><h2 className="arcd-heading-card">Composições da empresa para orçamento</h2></div>

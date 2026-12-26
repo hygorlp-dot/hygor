@@ -91,7 +91,7 @@ try {
   if(width<768){await filters.getByRole('button',{name:'Filtros (1)',exact:true}).click();assert.equal(await filters.getByLabel('Data inicial',{exact:true}).isVisible(),false);}
   await capture('quotes-filtered',{top:true});
   await open('Gestão financeira');
-  await page.getByRole('heading',{name:'Financeiro',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Gestão financeira',exact:true}).waitFor();
   const nav=page.locator('.financial-navigation');
   assert.deepEqual(await nav.locator('select optgroup').evaluateAll(groups=>groups.map(group=>group.label)),['Rotina','Análises','Ferramentas']);
   await capture('finance-today',{top:true});

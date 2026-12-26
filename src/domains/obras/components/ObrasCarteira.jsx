@@ -113,7 +113,7 @@ const clienteContratualVazio = () => ({id:"",leadId:"",nome:"",tipoPessoa:"PF",d
  *   dispatchCommand:(command:PortfolioCommand|((current:PortfolioData)=>PortfolioCommand))=>Promise<SaveResult>
  * }} PortfolioProps */
 /** @typedef {{id:string,ok:boolean, workspace?:{driveId?:string,folderId?:string,folders?:Record<string,unknown>,webUrl?:string}, migracao?:{conflitos?:number,movidos?:number}}} FolderResult */
-/** @typedef {WorkRecord & {_fase?:WorkPhase,_equipe:WorkEmployee[],_diasPrazo:number|null,_alertas:string[],_planejamento:boolean,_execucao:boolean,_completude:number}} WorkSummary */
+/** @typedef {WorkRecord & {_fase?:WorkPhase,_equipe:WorkEmployee[],_diasPrazo:number|null,_alertas:string[],_planejamento:boolean,_execucao:boolean}} WorkSummary */
 
 /** @type {(keyof ContractClient)[]} */
 const CLIENTE_OBRIGATORIO = ["nome","documento","telefone","email","endereco","numero","cidade","uf"];
@@ -157,6 +157,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
   const [savingProject,setSavingProject]=useState(false);
   const [projectErrors,setProjectErrors]=useState(/** @type {Record<string,string>} */ ({}));
   const [reviewingProject,setReviewingProject]=useState(false);
+  const [movendo,setMovendo]=useState("");
   const [undoMove,setUndoMove]=useState(/** @type {{obraId:string,obraName:string,from:string,to:string}|null} */ (null));
   const [expandedAlerts,setExpandedAlerts]=useState(new Set(/** @type {string[]} */ ([])));
   const ehAdmin=currentUser?.role==="admin";
@@ -265,10 +266,11 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
   /** @param {string} obraId @param {string} faseId */
   const moverObra = async (obraId, faseId) => {
     const obra = (data.obras || []).find(o => o.id === obraId);
-    if (!obra || obra.faseId === faseId) return;
+    if (!obra || obra.faseId === faseId || movendo) return;
     const fase = fases.find(f => f.id === faseId);
     const anterior=obra.faseId||"";
-    const result=await dispatchCommand(atual=>{const vigente=(atual.obras||[]).find(o=>o.id===obraId);return {type:OPERATIONAL_COMMAND.PROJECT_SAVED,idempotencyKey:`obra-mover-${obraId}-${uid()}`,expectedVersion:Number(vigente?.version||0),payload:{project:{...vigente,faseId}}};});
+    setMovendo(obraId);
+    const result=await dispatchCommand(atual=>{const vigente=(atual.obras||[]).find(o=>o.id===obraId);return {type:OPERATIONAL_COMMAND.PROJECT_SAVED,idempotencyKey:`obra-mover-${obraId}-${uid()}`,expectedVersion:Number(vigente?.version||0),payload:{project:{...vigente,faseId}}};}).finally(()=>setMovendo(""));
     if(!result?.ok){showToast(result?.reason||"Não foi possível mover a obra.","error");return;}
     setUndoMove({obraId,obraName:obra.name,from:anterior,to:faseId});
     showToast(`"${obra.name}" movida para ${fase?.nome || "-"}.`);
@@ -368,7 +370,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
         errors.oneDriveUrl="Informe um link válido do OneDrive iniciado por https://";
       }
     }
-    if(Object.keys(errors).length){setProjectErrors(errors);setReviewingProject(false);showToast(`Revise ${contar(Object.keys(errors).length,"campo destacado","campos destacados")}.`,"error");return;}
+    if(Object.keys(errors).length){setProjectErrors(errors);setReviewingProject(false);showToast(`Revise ${contar(Object.keys(errors).length,"campo destacado","campos destacados")}.`,"error");requestAnimationFrame(()=>/** @type {HTMLElement|null} */ (document.querySelector('[role="dialog"] [aria-invalid="true"]'))?.focus());return;}
     if(!reviewingProject){setReviewingProject(true);return;}
     if(savingProject)return;
     setSavingProject(true);
@@ -485,9 +487,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
     const emExecucao = o.status === "active" && !emPlanejamento;
     const diasPrazo = projectDaysToDeadline(o, today());
     const alertas = projectRegistrationAlerts(o, diasPrazo);
-    const dadosChave = [o.name, o.clienteId || o.cliente, o.address, o.engineerId || o.engineer, o.contractStart || o.startDate, o.contractEnd, Number(o.contractValue) > 0];
-    const completude = Math.round((dadosChave.filter(Boolean).length / dadosChave.length) * 100);
-    return { ...o, _fase:fase, _equipe:equipe, _diasPrazo:diasPrazo, _alertas:alertas, _planejamento:emPlanejamento, _execucao:emExecucao, _completude:completude };
+    return { ...o, _fase:fase, _equipe:equipe, _diasPrazo:diasPrazo, _alertas:alertas, _planejamento:emPlanejamento, _execucao:emExecucao };
   }), [data.obras, data.employees, fases]);
   const totalCarteira = obrasComando.filter(o => o.status !== "done").reduce((s,o) => s + Number(o.contractValue || 0), 0);
   const semValorContrato = obrasComando.filter(o => o.status !== "done" && !(Number(o.contractValue) > 0)).length;
@@ -502,7 +502,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
   /** @type {[keyof typeof contagensObras,string][]} */
   const categoriasObras = [
     ["todas","Todas"], ["atencao","Cadastro com pendência"], ["planejamento","Planejamento"],
-    ["execucao","Em execução"], ["prazo","Prazo próximo"], ["concluidas","Concluídas"],
+    ["execucao","Em execução"], ["prazo","Prazo vencido ou até 30 dias"], ["concluidas","Concluídas"],
   ];
   /** @param {WorkSummary} o */
   const correspondeCategoria = o => categoria === "todas"
@@ -528,13 +528,13 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
   return (
     <div className="anim works-hub" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
       <PageHero
-        title="Central de obras"
+        title="Obras"
         description="Encontre a obra certa, entenda o que exige atenção e siga para a próxima ação."
         statsDisclosure={!isDesktop}
         stats={[
           {label:"Obras ativas",value:obrasComando.filter(o=>o.status==="active").length,detail:"Em operação"},
           {label:"Cadastro com pendência",value:contagensObras.atencao,detail:"Dados da obra a completar",color:contagensObras.atencao?C.orange:undefined},
-          {label:"Vencem em até 30 dias",value:contagensObras.prazo,detail:"Inclui prazo já vencido",color:contagensObras.prazo?C.orange:undefined},
+          {label:"Prazo vencido ou até 30 dias",value:contagensObras.prazo,detail:"Obras não concluídas",color:contagensObras.prazo?C.orange:undefined},
           {label:"Carteira em aberto",value:totalCarteira>0?fmt(totalCarteira):"Sem valor",detail:semValorContrato?contar(semValorContrato,"obra sem valor de contrato","obras sem valor de contrato"):`Contratos de ${contar(contagensObras.todas-contagensObras.concluidas,"obra não concluída","obras não concluídas")}`},
         ]}
         actions={<>
@@ -623,13 +623,13 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
                     const count = data.employees.filter(e => e.active!==false && e.obra===o.id).length;
                     return (
                       <div key={o.id}
-                        draggable={ehAdmin}
+                        draggable={ehAdmin&&!movendo} aria-busy={movendo===o.id||undefined}
                         onDragStart={() => setArrastando(o.id)}
                         onDragEnd={() => { setArrastando(null); setSobreFase(null); }}
                         style={{
                           ...KB.card(null),
                           border:"var(--arcd-border-width) solid var(--arcd-border-default)",
-                          opacity: arrastando===o.id ? .4 : 1,
+                          opacity: arrastando===o.id||movendo===o.id ? .4 : 1,
                           position:"relative",
                         }}>
                         <div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-1)"}}>
@@ -700,14 +700,14 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
       <div className="works-grid" style={{display:"grid",gridTemplateColumns:cols(1,2,3),gap:"var(--arcd-space-3)"}}>
         {worksPage.rows.map(o => {
           const st = statusMap[o.status] || statusMap.active;
-          const codigo = String(Math.max(0,(data.obras||[]).findIndex(x=>x.id===o.id))+1).padStart(4,"0");
           const prazo = prazoObra(o);
           const risco = o._alertas.length > 0;
+          // Mesmo limite do indicador de prazo.
+          const venceLogo = o.status !== "done" && prazo && prazo.restam >= 0 && prazo.restam <= 30;
           return <article data-risk={risco} key={o.id} className="lift-card works-card" style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid ${risco?"color-mix(in srgb, var(--arcd-danger-text) 40%, transparent)":"var(--arcd-border-default)"}`,borderRadius:"var(--arcd-box-radius)",overflow:"hidden",boxShadow:"var(--arcd-shadow-lg)",display:"flex",flexDirection:"column",minWidth:0}}>
             <CapaObra reference={o.capaUrl} onOpen={()=>onAbrirObra?.(o.id)}>
               <div style={{position:"absolute",inset:0,padding:"var(--arcd-space-3)",display:"flex",flexDirection:"column",justifyContent:"space-between"}}>
-                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)"}}>
-                  <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",letterSpacing:"var(--arcd-letter-spacing-body)",color:"var(--arcd-action-primary-subtle)"}}>MARCELL · #{codigo}</span>
+                <div style={{display:"flex",justifyContent:"flex-end"}}>
                   <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",color:st.c,background:"color-mix(in srgb, var(--arcd-text-inverse) 94%, transparent)",borderRadius:"var(--arcd-radius-pill)",padding:"var(--arcd-space-1) var(--arcd-space-2)"}}>{st.l}</span>
                 </div>
                 <div style={{position:"relative"}}>
@@ -726,15 +726,10 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
                 {[["Contrato",Number(o.contractValue)>0?fmt(o.contractValue):"—"],["Área",Number(o.areaM2)>0?`${Number(o.areaM2).toLocaleString("pt-BR")} m²`:"—"],["Equipe",`${o._equipe.length}`]].map(([l,v])=><div key={l} style={{background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-surface-muted)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-2) var(--arcd-space-2) var(--arcd-space-1)",minWidth:0}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",color:"var(--arcd-text-secondary)"}}>{l}</p><p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-half)"}}><span style={{whiteSpace:"nowrap"}}>{v}</span></p></div>)}
               </div>
 
-              {risco&&<div className="works-card-health">
-                <div style={{display:"flex",justifyContent:"space-between",fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",marginBottom:"var(--arcd-space-1)"}}><span>Dados essenciais preenchidos</span><span>{o._completude}%</span></div>
-                <div style={{height:4,borderRadius:"var(--arcd-radius-pill)",background:"var(--arcd-surface-muted)",overflow:"hidden"}}><i style={{display:"block",height:"100%",width:`${o._completude}%`,borderRadius:"var(--arcd-radius-pill)",background:o._completude>=80?"var(--arcd-success-text)":o._completude>=55?"var(--arcd-action-primary)":"var(--arcd-danger-text)"}}/></div>
-              </div>}
-
               {risco&&<div className="works-alerts"><StandardButton variant="quiet" type="button" aria-expanded={expandedAlerts.has(o.id)} onClick={()=>setExpandedAlerts(current=>{const next=new Set(current);next.has(o.id)?next.delete(o.id):next.add(o.id);return next;})}><Ic n="alert" s={14}/><span><strong>{contar(o._alertas.length,"pendência","pendências")}</strong><small>{expandedAlerts.has(o.id)?"Ocultar ações":"Ver como corrigir"}</small></span><Ic n="chevron" s={12}/></StandardButton>{expandedAlerts.has(o.id)&&<div className="works-alerts__list">{o._alertas.map(alert=>{const action=projectAlertAction(alert);return <div key={alert}><span>{alert}</span><StandardButton variant="secondary" type="button" onClick={()=>ehAdmin?abrirEditorObra(o):onAbrirObra?.(o.id)}>{ehAdmin?action.label:"Abrir obra"}</StandardButton></div>;})}</div>}</div>}
 
               <div className="works-card-deadline">
-                <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:prazo?.cor||"var(--arcd-text-secondary)"}}>{maiuscula(prazo?.rotulo||"Prazo não definido")}</span>
+                <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:venceLogo?"var(--arcd-warning-text)":prazo?.cor||"var(--arcd-text-secondary)"}}>{maiuscula(prazo?.rotulo||"Prazo não definido")}</span>
               </div>
 
               <div className="works-card-open" style={{display:"grid",gridTemplateColumns:ehAdmin&&o.oneDriveUrl?"1fr auto":"1fr",gap:"var(--arcd-space-1)",marginTop:"auto"}}>
@@ -876,7 +871,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
             {form.contractValue && form.totalParcelas && Number(form.totalParcelas)>0 && form.contractType !== "admin_only" && !form.parcelaMensal && (
               <div style={CAIXA_NEUTRA}>
                 <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Parcela MO sugerida: <strong style={{color:"var(--arcd-action-primary)"}}>{(((Number(form.contractValue)-Number(form.entrada||0))/Number(form.totalParcelas))).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</strong></p>
-                <Btn v="primary" size="sm" style={{marginTop:"var(--arcd-space-1)"}} onClick={()=>setField("parcelaMensal")(String(Math.round((Number(form.contractValue)-Number(form.entrada||0))/Number(form.totalParcelas))))}>
+                <Btn v="secondary" size="sm" style={{marginTop:"var(--arcd-space-1)"}} onClick={()=>setField("parcelaMensal")(String(Math.round((Number(form.contractValue)-Number(form.entrada||0))/Number(form.totalParcelas))))}>
                   Usar este valor →
                 </Btn>
               </div>

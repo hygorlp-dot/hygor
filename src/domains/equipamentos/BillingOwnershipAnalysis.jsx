@@ -97,7 +97,7 @@ export default function BillingOwnershipAnalysis({
           <table className="arcd-data-table__table bc-table bc-table--compact">
             <thead><tr><th scope="col">Proprietário</th><th scope="col" className="num">Equip.</th><th scope="col" className="num">Receita líquida</th><th scope="col" className="num">Repasse</th><th scope="col" className="num">Resultado</th><th scope="col" className="num">Margem</th></tr></thead>
             <tbody>{analysis.owners.map(owner => <tr key={owner.owner} data-negative={owner.finance.resultado < 0}>
-              <td><strong>{owner.owner}</strong><span className="bc-note">{owner.locacoes} locação(ões)</span></td>
+              <td><strong>{owner.owner}</strong><span className="bc-note">{contar(owner.locacoes,"locação","locações")}</span></td>
               <td className="num bc-mono">{owner.equipamentos}</td>
               <td className="num bc-mono">{formatMoney(owner.finance.receitaLiquida)}</td>
               <td className="num bc-mono">{formatMoney(owner.finance.repasses)}</td>

@@ -42,7 +42,7 @@ describe('fotos do Diário de obra',()=>{
     api.comprimir.mockRejectedValueOnce(new Error('Formato de foto não suportado. Use a câmera ou selecione JPG/PNG.'));
     await escolher('Escolher da galeria');
     expect(host.querySelector('[role="alert"]').textContent).toMatch(/Formato de foto não suportado/);
-    expect(botao('Tentar enviar foto novamente')).toBeUndefined();
+    expect(botao('Tentar de novo')).toBeUndefined();
     expect(botao('Escolher da galeria').disabled).toBe(false);
     expect(api.enviar).not.toHaveBeenCalled();
   });
@@ -52,6 +52,6 @@ describe('fotos do Diário de obra',()=>{
     api.enviar.mockResolvedValueOnce({ok:false});
     await escolher('Escolher da galeria');
     expect(api.enviar).toHaveBeenCalledTimes(1);
-    expect(botao('Tentar enviar foto novamente')).toBeTruthy();
+    expect(botao('Tentar de novo')).toBeTruthy();
   });
 });

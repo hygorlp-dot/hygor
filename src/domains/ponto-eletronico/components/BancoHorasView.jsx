@@ -223,7 +223,7 @@ export default function BancoHorasView({ data, obraId, currentUser, dia }) {
     {mudouRascunho && <p className="bh-nota" role="status">Período em edição. Os resultados abaixo continuam de {diaLegivel(periodo.de)} a {diaLegivel(periodo.ate)} até consultar.</p>}
     <AjudaCalculo />
     {recurso.error && <div className="bh-error" role="alert"><strong>{recurso.success ? "A atualização não foi concluída." : "Não foi possível consultar o banco de horas."}</strong><p>{recurso.error}</p>
-      {recurso.success && <p>Exibindo a última consulta concluída deste mesmo período.</p>}<Btn v="ghost" onClick={() => recurso.refresh()} loading={emConsulta ? "Tentando…" : false}>Tentar novamente</Btn>
+      {recurso.success && <p>Exibindo a última consulta concluída deste mesmo período.</p>}<Btn v="ghost" onClick={() => recurso.refresh()} loading={emConsulta ? "Tentando…" : false}>Tentar de novo</Btn>
     </div>}
     <div aria-busy={emConsulta} className="bh-resultados">
       {!recurso.success ? !recurso.error && <div className="bh-carregando" role="status"><p>Consultando registros e intervalos do período…</p><div /><div /><div /></div> : <>

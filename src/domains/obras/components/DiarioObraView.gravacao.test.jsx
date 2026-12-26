@@ -42,11 +42,13 @@ it('áudio enviado que não foi salvo fica na tela e a nova tentativa não envia
   Object.defineProperty(campo,'files',{configurable:true,value:[new File(['x'],'relato.webm',{type:'audio/webm'})]});
   await act(async()=>{campo.dispatchEvent(new Event('change',{bubbles:true}));await vi.waitFor(()=>expect(dispatchCommand).toHaveBeenCalledTimes(1));});
   expect(host.querySelector('a[download="relato.webm"]')).toBeTruthy();
-  await clicar('Tentar enviar áudio novamente');
+  // O estado do salvamento tem o seu próprio Tentar de novo: aqui vale o da linha do áudio.
+  await act(async()=>host.querySelector('a[download="relato.webm"]').parentElement.querySelector('button').click());
   expect(api.enviar).toHaveBeenCalledTimes(1);
   expect(dispatchCommand).toHaveBeenCalledTimes(2);
   expect(relatorio(1).report.audios).toMatchObject([{id:'a1'}]);
-  expect(botao('Tentar enviar áudio novamente')).toBeUndefined();
+  expect(host.querySelector('a[download="relato.webm"]')).toBeNull();
+  expect(botao('Tentar de novo')).toBeUndefined();
 });
 
 it('Cancelar diário fica no menu, exige motivo e só então grava',async()=>{
@@ -61,4 +63,37 @@ it('Cancelar diário fica no menu, exige motivo e só então grava',async()=>{
   await digitar(janela.querySelector('textarea'),'Lançado na obra errada');
   await act(async()=>confirmar.click());
   expect(relatorio(0)).toEqual({reportId:'r1',reason:'Lançado na obra errada'});
+});
+
+it('Concluir diário bloqueado diz o que falta',async()=>{
+  await clicar('Abrir e editar');
+  expect(host.querySelector('.rdo-document-status').textContent).toContain('Para concluir, falta: ');
+  expect(botao('Concluir diário').getAttribute('aria-disabled')).toBe('true');
+  await clicar('Concluir diário');
+  expect(dispatchCommand).not.toHaveBeenCalled();
+});
+
+const comEquipe=async(presencas,clima={})=>act(async()=>root.render(<><DiarioObra data={{obras:[{id:'o1',name:'Obra teste',status:'active'}],employees:[{id:'e1',name:'Ana',obra:'o1'},{id:'e2',name:'Bruno',obra:'o1'}],rdos:[{...rdo,presencas,clima}]}} dispatchCommand={dispatchCommand} showToast={vi.fn()} currentUser={{id:'u1',nome:'Eng',role:'engenheiro'}}/><ConfirmacaoHost/></>));
+const janela=()=>document.querySelector('[role="dialog"],[role="alertdialog"]');
+const naJanela=nome=>act(async()=>[...janela().querySelectorAll('button')].find(b=>b.textContent.trim()===nome).click());
+
+it('Marcar todos presentes pergunta antes de trocar falta e não toca na falta lançada durante a pergunta',async()=>{
+  await comEquipe([{empId:'e1',status:'falta'}]);await clicar('Abrir e editar');
+  await clicar('Marcar todos presentes');
+  expect(janela().textContent).toContain('1 pessoa já tem outra situação');expect(janela().textContent).toContain('Ana (Falta)');
+  await naJanela('Cancelar');expect(dispatchCommand).not.toHaveBeenCalled();
+  await clicar('Marcar todos presentes');await naJanela('Marcar presentes');
+  const {report}=dispatchCommand.mock.calls[0][0]({rdos:[{...rdo,presencas:[{empId:'e1',status:'falta'},{empId:'e2',status:'meio'}]}]}).payload;
+  expect(report.presencas).toEqual([{empId:'e1',status:'presente'},{empId:'e2',status:'meio'}]);
+});
+
+it('sem falta nem meio período, Marcar todos presentes grava direto; clima já informado pergunta',async()=>{
+  await comEquipe([],{manha:'sol'});await clicar('Abrir e editar');
+  await clicar('Marcar todos presentes');
+  expect(janela()).toBeNull();expect(relatorio(0).report.presencas.map(p=>p.status)).toEqual(['presente','presente']);
+  const todos=host.querySelector('[aria-label="Aplicar o mesmo clima aos três períodos"]'),outro=[...todos.options].find(o=>o.value&&o.value!=='sol').value;
+  await act(async()=>{todos.value=outro;todos.dispatchEvent(new Event('change',{bubbles:true}));});
+  expect(janela().textContent).toContain('Troca o clima já informado: manhã');expect(dispatchCommand).toHaveBeenCalledTimes(1);
+  await naJanela('Trocar clima');
+  expect(relatorio(1).report.clima).toEqual({manha:outro,tarde:outro,noite:outro});
 });

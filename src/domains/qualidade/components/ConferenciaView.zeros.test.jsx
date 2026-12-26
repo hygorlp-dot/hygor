@@ -26,7 +26,7 @@ it('sem vistorias, mostra só o vazio com a ação, sem ranking nem filtro de si
 it('com vistoria sem pendência, a faixa tem quatro indicadores e o zero fica neutro',async()=>{
   await montar([{id:'c1',codigo:1,obraId:'o1',data:new Date().toISOString().slice(0,10),status:'em_andamento',pendencias:[]}]);
   const itens=[...host.querySelectorAll('[aria-label="Indicadores da conferência"] .mrc-kpi-strip__item')];
-  expect(itens.map(i=>i.querySelector('dt').textContent)).toEqual(['Em aberto','Críticas','Atrasadas','Reincidentes']);
+  expect(itens.map(i=>i.querySelector('dt').textContent)).toEqual(['Em aberto','Críticas','Atrasadas','Repetidas']);
   expect(itens[1].querySelector('dd').textContent).toBe('0');
   expect(itens[1].querySelector('dd').getAttribute('style')).toBeNull();
 });
@@ -38,4 +38,14 @@ it('o nome da obra no ranking é um botão que filtra a lista de vistorias',asyn
   await act(async()=>host.querySelector('button[aria-label="Beta: ver vistorias"]').click());
   expect(host.textContent).toContain('CONF-002');
   expect(host.textContent).not.toContain('CONF-001');
+});
+
+it('a vistoria sem pendência não mostra filtros e recolhe os dados até alguém editar',async()=>{
+  await montar([{id:'c1',codigo:1,obraId:'o1',data:'2026-12-01',status:'em_andamento',pendencias:[]}]);
+  await act(async()=>host.querySelector('.conference-list-item').click());
+  expect(host.querySelector('[aria-label="Filtros das pendências técnicas"]')).toBeNull();
+  const dados=[...host.querySelectorAll('details')].find(d=>d.textContent.startsWith('Dados da vistoria'));
+  expect(dados.open).toBe(false);
+  await act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent.trim()==='Editar vistoria').click());
+  expect(dados.open).toBe(true);
 });

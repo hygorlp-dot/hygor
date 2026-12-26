@@ -316,7 +316,7 @@ test('prontuário privado: prévia de imagem e PDF no funcionário selecionado',
   const imagePreview=page.getByRole('region',{name:'Prévia de Atestado QA.png'});
   await expect(imagePreview.getByRole('status')).toHaveText('Prévia temporariamente indisponível.');
   allowImage=true;
-  await imagePreview.getByRole('button',{name:'Tentar novamente'}).click();
+  await imagePreview.getByRole('button',{name:'Tentar de novo'}).click();
   await expect(imagePreview.getByRole('img',{name:'Atestado QA.png'})).toHaveJSProperty('naturalWidth',500);
   await imagePreview.screenshot({path:info.outputPath('previa-imagem.png')});
   await imagePreview.getByRole('button',{name:'Fechar prévia'}).click();

@@ -102,3 +102,11 @@ it('sem preço diz isso no lugar de R$ 0,00 e lista só as decisões de hoje da 
  const bloco=[...container.querySelectorAll('details')].find(el=>el.querySelector('summary').textContent.includes('Decididos por você hoje'));
  expect([...bloco.querySelectorAll('li')].map(li=>li.textContent)).toEqual(['Reprovado · Solicitação SC-1 · Obra A · Sem preço informado · Sem verba']);
 });
+it('sem preço, o cartão diz o que fazer antes de aprovar; com preço, não diz nada',()=>{
+ const data=umPedido();render({data,currentUser:usuario,showToast:vi.fn(),dispatchCommand:vi.fn()});
+ expect(container.textContent).not.toContain('peça a cotação');
+ act(()=>root.unmount());container.remove();
+ data.solicitacoesCompra[0].itens[0].precoRef=0;
+ render({data,currentUser:usuario,showToast:vi.fn(),dispatchCommand:vi.fn()});
+ expect(container.textContent).toContain('Sem preço: peça a cotação em Compras antes de aprovar.');
+});

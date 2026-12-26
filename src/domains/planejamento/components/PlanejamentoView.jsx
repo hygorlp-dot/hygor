@@ -56,6 +56,7 @@ import { numeracaoEap } from "../export-hierarchy.js";
 import { dataCurtaComAno, faixasMensais } from "../export-timeline.js";
 import { chamarIA } from "../../../api";
 import {useSyncedWorkObra} from '../../../features/workflow/work-context.js';
+import {Termo} from '../../../design-system/patterns/Termo.jsx';
 import { ScopeNote } from "../../../design-system/patterns/ScopeNote.jsx";
 
 // Cores do cronograma impresso: verde/azul/vermelho
@@ -65,7 +66,7 @@ const COR_A2 = { concluida:"#24A148", andamento:"#0F62FE", aIniciar:"#8D8D8D", c
 const nomeCategoria = valor => ({mao_de_obra:"mão de obra",seguranca:"segurança"}[valor]||valor);
 
 const Faixa = ({ label, itens }) => <dl className="mrc-kpi-strip mrc-kpi-strip--summary" aria-label={label}>
-  {itens.map(([nome,valor,detalhe,tom]) => <div className="mrc-kpi-strip__item" data-tone={tom||undefined} key={nome}>
+  {itens.map(([nome,valor,detalhe,tom]) => <div className="mrc-kpi-strip__item" data-tone={tom||undefined} key={nome.key||nome}>
     <dt className="mrc-kpi__label">{nome}</dt><dd className="mrc-kpi__value">{valor}</dd><dd className="mrc-kpi__detail">{detalhe}</dd>
   </div>)}
 </dl>;
@@ -125,6 +126,8 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
   const boletim = selectApprovedTechnicalMeasurements(data, obraId).at(-1);
   const [anoDre,mesDre] = today().split("-").map(Number);
   const janela  = useMemo(() => janelaPlano(tarefas, plano.marcos), [tarefas, plano.marcos]);
+  const envioRef = useRef({});
+  const [todosCompromissos,setTodosCompromissos] = useState(false);
   const progresso = useMemo(() => progressoPlano(tarefas.filter(t=>!t.titulo)), [tarefas]);
 
   // Motores novos (todos testados isoladamente).
@@ -289,22 +292,30 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
     if(!result?.ok)showToast?.(result?.reason||"Não foi possível liberar o compromisso.","error");
     else showToast?.("Restrição resolvida e compromisso liberado.");
   };
+  // A mesma tentativa reenviada usa o mesmo id e a mesma chave; corrigir o conteúdo
+  // na mesma janela troca só a chave, e o servidor recusa o segundo cadastro do mesmo id.
+  const chaveDoEnvio = form => {
+    const conteudo=JSON.stringify({...form,erros:undefined});
+    if(envioRef.current.conteudo!==conteudo)envioRef.current={conteudo,id:form.id,chave:uid()};
+    return envioRef.current;
+  };
   const abrirNovoCompromisso = () => {
     const primeiraAtividade=tarefas.find(item=>!item.titulo);
     if(!primeiraAtividade){showToast?.("Inclua ao menos uma atividade no cronograma antes de criar um compromisso.","error");return;}
-    setNovoCompromisso({descricao:"",activityId:primeiraAtividade.id,quantidadePrometida:"",data:today(),criticalActivity:false,blockingReason:"",requiredTrainings:[]});
+    setNovoCompromisso({id:uid(),descricao:"",activityId:primeiraAtividade.id,quantidadePrometida:"",data:today(),criticalActivity:false,blockingReason:"",requiredTrainings:[]});
   };
   const alternarTreinamentoExigido = key => setNovoCompromisso(form=>({...form,requiredTrainings:(form.requiredTrainings||[]).includes(key)?form.requiredTrainings.filter(item=>item!==key):[...(form.requiredTrainings||[]),key]}));
   const criarCompromissoSemanal = async () => {
     const form=novoCompromisso||{};
     if(acusar(setNovoCompromisso,{activityId:form.activityId?"":"Escolha a atividade.",descricao:String(form.descricao||"").trim()?"":"Descreva o que será entregue.",quantidadePrometida:Number(form.quantidadePrometida)>0?"":"Informe uma meta maior que zero."}))return;
     if(!dispatchCommand){showToast?.("A criação segura de compromissos exige conexão com o servidor.","error");return;}
-    const result=await dispatchCommand(()=>({type:OPERATIONAL_COMMAND.WEEKLY_COMMITMENT_CREATED,idempotencyKey:`compromisso-semanal-novo-${uid()}`,
-      actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{commitment:{id:uid(),obraId,activityId:form.activityId,descricao:String(form.descricao).trim(),quantidadePrometida:Number(form.quantidadePrometida),data:form.data,criticalActivity:Boolean(form.criticalActivity),blockingReason:String(form.blockingReason||"").trim(),requiredTrainings:Boolean(form.criticalActivity)?(form.requiredTrainings||[]):[]}}}));
+    const envio=chaveDoEnvio(form);
+    const result=await dispatchCommand(()=>({type:OPERATIONAL_COMMAND.WEEKLY_COMMITMENT_CREATED,idempotencyKey:`compromisso-semanal-novo-${envio.chave}`,
+      actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{commitment:{id:envio.id,obraId,activityId:form.activityId,descricao:String(form.descricao).trim(),quantidadePrometida:Number(form.quantidadePrometida),data:form.data,criticalActivity:Boolean(form.criticalActivity),blockingReason:String(form.blockingReason||"").trim(),requiredTrainings:Boolean(form.criticalActivity)?(form.requiredTrainings||[]):[]}}}));
     if(!result?.ok){showToast?.(result?.reason||"Não foi possível criar o compromisso.","error");return;}
-    setNovoCompromisso(null);showToast?.("Compromisso semanal criado.");
+    envioRef.current={};setNovoCompromisso(null);showToast?.("Compromisso semanal criado.");
   };
-  const abrirNovoAvanco = compromisso => setNovoAvanco({commitmentId:compromisso.id,activityId:compromisso.activityId,descricao:compromisso.descricao||"",quantity:"",data:today(),workerIds:[],criticalActivity:Boolean(compromisso.criticalActivity||compromisso.atividadeCritica),requiredTrainings:compromisso.requiredTrainings||[]});
+  const abrirNovoAvanco = compromisso => setNovoAvanco({id:uid(),commitmentId:compromisso.id,activityId:compromisso.activityId,descricao:compromisso.descricao||"",quantity:"",data:today(),workerIds:[],criticalActivity:Boolean(compromisso.criticalActivity||compromisso.atividadeCritica),requiredTrainings:compromisso.requiredTrainings||[]});
   const alternarTrabalhadorAvanco = employeeId => setNovoAvanco(form=>({...form,erros:{...form.erros,workerIds:""},workerIds:(form.workerIds||[]).includes(employeeId)?form.workerIds.filter(id=>id!==employeeId):[...(form.workerIds||[]),employeeId]}));
   const registrarAvanco = async () => {
     const form=novoAvanco||{};
@@ -312,10 +323,11 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
     if(acusar(setNovoAvanco,{quantity:Number(form.quantity)>0?"":"Informe a quantidade executada.",data:/^\d{4}-\d{2}-\d{2}$/.test(String(form.data||""))?"":"Informe a data.",
       workerIds:(atividade?.criticalActivity||atividade?.atividadeCritica||form.criticalActivity)&&!(form.workerIds||[]).length?"Atividade crítica exige a equipe: marque quem trabalhou.":""}))return;
     if(!dispatchCommand){showToast?.("O registro de avanço exige conexão com o servidor.","error");return;}
-    const result=await dispatchCommand(()=>({type:OPERATIONAL_COMMAND.PROGRESS_RECORD_SAVED,idempotencyKey:`avanco-fisico-${uid()}`,
-      actorId:currentUser?.id||"",actorName:currentUser?.nome||"",expectedVersion:0,payload:{record:{id:uid(),obraId,activityId:form.activityId,commitmentId:form.commitmentId,quantity:Number(form.quantity),data:form.data,workerIds:form.workerIds||[],criticalActivity:Boolean(form.criticalActivity),requiredTrainings:form.requiredTrainings||[]}}}));
+    const envio=chaveDoEnvio(form);
+    const result=await dispatchCommand(()=>({type:OPERATIONAL_COMMAND.PROGRESS_RECORD_SAVED,idempotencyKey:`avanco-fisico-${envio.chave}`,
+      actorId:currentUser?.id||"",actorName:currentUser?.nome||"",expectedVersion:0,payload:{record:{id:envio.id,obraId,activityId:form.activityId,commitmentId:form.commitmentId,quantity:Number(form.quantity),data:form.data,workerIds:form.workerIds||[],criticalActivity:Boolean(form.criticalActivity),requiredTrainings:form.requiredTrainings||[]}}}));
     if(!result?.ok){showToast?.(result?.reason||"Não foi possível registrar o avanço.","error");return;}
-    setNovoAvanco(null);showToast?.("Avanço físico registrado.");
+    envioRef.current={};setNovoAvanco(null);showToast?.("Avanço físico registrado.");
   };
   const estornarAvanco = async avanco => {
     if(!dispatchCommand){showToast?.("O estorno de avanço exige conexão com o servidor.","error");return;}
@@ -339,8 +351,9 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
   };
   const adicionarRestricao=async()=>{
     const form=novaRestricao||{};if(acusar(setNovaRestricao,{pacoteId:form.pacoteId?"":"Escolha o pacote.",descricao:String(form.descricao||"").trim()?"":"Descreva a restrição."}))return;
-    const result=await dispatchCommand(atual=>{const vigente=(atual.lookaheadWindows||[]).find(item=>item.id===form.lookaheadId);return {type:OPERATIONAL_COMMAND.LOOKAHEAD_CONSTRAINT_ADDED,idempotencyKey:`restricao-lookahead-${uid()}`,expectedVersion:Number(vigente?.version||0),actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{lookaheadId:form.lookaheadId,constraint:{id:uid(),obraId,pacoteId:form.pacoteId,categoria:form.categoria||"outro",descricao:String(form.descricao).trim(),bloqueante:true,dataIdentificacao:today(),dataNecessidade:form.dataNecessidade||today()}}};});
-    if(!result?.ok)showToast?.(result?.reason||"Não foi possível registrar a restrição.","error");else{setNovaRestricao(null);showToast?.("Restrição registrada.");}
+    const envio=chaveDoEnvio(form);
+    const result=await dispatchCommand(atual=>{const vigente=(atual.lookaheadWindows||[]).find(item=>item.id===form.lookaheadId);return {type:OPERATIONAL_COMMAND.LOOKAHEAD_CONSTRAINT_ADDED,idempotencyKey:`restricao-lookahead-${envio.chave}`,expectedVersion:Number(vigente?.version||0),actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{lookaheadId:form.lookaheadId,constraint:{id:envio.id,obraId,pacoteId:form.pacoteId,categoria:form.categoria||"outro",descricao:String(form.descricao).trim(),bloqueante:true,dataIdentificacao:today(),dataNecessidade:form.dataNecessidade||today()}}};});
+    if(!result?.ok)showToast?.(result?.reason||"Não foi possível registrar a restrição.","error");else{envioRef.current={};setNovaRestricao(null);showToast?.("Restrição registrada.");}
   };
   const liberarRestricao=async(lookahead,restricao)=>{
     const evidencia=await pedirMotivo({title:`Liberar a restrição “${restricao.descricao}”?`,reasonLabel:"Evidência (documento, foto ou protocolo)",confirmLabel:"Liberar restrição",tone:"primary"});if(!evidencia)return;
@@ -650,7 +663,8 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
   // A linha reserva respiro próprio para os campos de data. No celular,
   // mantém o alvo de toque de 44 px sem invadir a atividade vizinha.
   const ALTURA_LINHA = isDesktop ? 40 : 60;
-  const ALTURA_REGUA = zoom === "dia" ? 50 : zoom === "semana" ? 40 : 30;
+  const FAIXA_HOJE = 18; // última faixa da régua: o rótulo não cobre mês nem dia
+  const ALTURA_REGUA = (zoom === "dia" ? 50 : zoom === "semana" ? 40 : 30) + FAIXA_HOJE;
   // Definicao das colunas da tabela de tarefas. "atividade" sempre presente;
   // as demais respeitam colsCrono. Larguras diferentes no desktop e no celular.
   const COLS_CRONO_DEF = [
@@ -863,7 +877,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
   useEffect(() => {
     const corpo = ganttScrollRef.current;
     if (corpo && isDesktop && today() >= GANTT_INI && today() < somaDias(GANTT_INI, totalDias))
-      corpo.scrollLeft = xDeData(today()) - (corpo.clientWidth - LARGURA_TAREFAS) / 3;
+      corpo.scrollLeft = Math.round((xDeData(today()) - (corpo.clientWidth - LARGURA_TAREFAS) / 3) / pxPorDia) * pxPorDia; // dia inteiro na borda
   }, [obraId, zoom, areaSalva, isDesktop, tarefas.length > 0]);
 
   const feriadoPorData = useMemo(() =>
@@ -883,6 +897,8 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
     if (t.progresso > 0) return C.blue;
     return C.yellow;
   };
+
+  const estaAtrasada = t => situacoes.get(t.id)==="atrasada" && !(t.progresso>=100);
 
   const TIPO_MARCO = {
     compra:    { l: "Compra",    c: C.purple },
@@ -920,16 +936,20 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
     ...(tarefas.some(t=>!t.titulo)?[{id:"desempenho",label:"Desempenho"}]:[])];
   const area=areas.some(item=>item.id===areaSalva)?areaSalva:"cronograma";
 
+  const atualizarPrimeiro=needsBudgetSync&&canSyncBudget;
+  const novaEtapa=<Btn v={atualizarPrimeiro?"secondary":"primary"} onClick={()=>setTarefaModal({modo:"addEtapa"})}>+ Etapa</Btn>;
+  const novoMarco=<Btn v={etapasLivres.length||atualizarPrimeiro?"secondary":"primary"} onClick={()=>setMarcoModal({modo:"novo",marco:{tipo:"compra",data:today()}})}>+ Marco</Btn>;
+
   return (
     <div className="anim planning-workspace" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
-      <PageHeader headingLevel={obraIdFixo?2:1} className="workspace-header" title="Planejamento" description="Cronograma e acompanhamento da execução por obra." secondaryActions={<Btn v="secondary" onClick={()=>{setArea("cronograma");setSupplyTaskId(current=>current||tarefas.find(t=>!t.titulo&&t.etapaId)?.id||"sem-etapa");requestAnimationFrame(()=>{const panel=document.querySelector(".planning-purchase-needs");panel?.scrollIntoView({block:"start"});panel?.focus({preventScroll:true});});}}>Materiais e compras</Btn>}/>
+      <PageHeader headingLevel={obraIdFixo?2:1} className="workspace-header" title="Planejamento" description="Cronograma e acompanhamento da execução por obra." primaryAction={area==="cronograma"&&tarefas.length>0&&(etapasLivres.length?novaEtapa:novoMarco)} secondaryActions={<Btn v="secondary" onClick={()=>{setArea("cronograma");setSupplyTaskId(current=>current||tarefas.find(t=>!t.titulo&&t.etapaId)?.id||"sem-etapa");requestAnimationFrame(()=>{const panel=document.querySelector(".planning-purchase-needs");panel?.scrollIntoView({block:"start"});panel?.focus({preventScroll:true});});}}>Materiais e compras</Btn>}/>
 
       {seletorObra&&<div className="planning-toolbar"><div>{seletorObra}</div></div>}
       {needsBudgetSync&&tarefas.length>0&&<Alert variant="warning">
         <AlertDescription>
           {etapasNovas?`${contar(etapasNovas,"etapa do orçamento ainda não está","etapas do orçamento ainda não estão")} no cronograma.`:"A ordem ou a versão das etapas mudou no orçamento."} As tarefas existentes, suas datas e o progresso serão preservados.
         </AlertDescription>
-        {canSyncBudget&&<Button variant="secondary" className="mt-2" onClick={syncBudget} disabled={!canSavePlan||syncingBudget}>
+        {canSyncBudget&&<Button className="mt-2" onClick={syncBudget} disabled={!canSavePlan||syncingBudget}>
           {syncingBudget?"Atualizando cronograma…":"Atualizar cronograma pelo orçamento"}
         </Button>}
       </Alert>}
@@ -937,11 +957,12 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
       {areas.length>1&&<WorkspaceNavigation label="Áreas do planejamento" active={area} onChange={setArea} items={areas}/>}
       {area==="cronograma"&&<>
       <Faixa label="Avanço e orçamento" itens={[
-          ["Evolução informada", `${Math.round(progresso)}%`, "Ponderada pela duração das tarefas"],
+          ["Evolução informada", pct1(progresso), "Lançada nas tarefas, pela duração. A medida em campo fica em Avanço físico."],
           ["Valor do avanço informado", fmt(resumo.executado), "Custo previsto × avanço de cada tarefa"],
           ["Medição aprovada", boletim ? `${formatProgress(boletim.avancoFisico)}%` : "Sem boletim aprovado",
-            boletim ? `Medição ${boletim.numero} · ${fmtDateFull(boletim.dataMedicao || boletim.data)}` : "Consulte Avanço físico"],
-          ["Planejado", fmt(resumo.planejado), orc ? `${planejamentoOrcamento.source==="baseline"?"Orçamento de controle":"Rascunho, valor preliminar"} · ${Math.round(resumo.coberto)}% de cobertura` : "Sem orçamento"],
+            boletim ? `Medição ${boletim.numero} · ${fmtDateFull(boletim.dataMedicao || boletim.data)}` : navigate&&podeAcessarAba(currentUser,"med")
+              ? <Button variant="link" size="sm" onClick={()=>navigate("med",{obraId})}>Abrir Avanço físico</Button> : "Consulte Avanço físico"],
+          ["Planejado", fmt(resumo.planejado), orc ? `${planejamentoOrcamento.source==="baseline"?"Orçamento de controle":"Rascunho, valor preliminar"} · ${Math.round(resumo.coberto)}% do orçamento no cronograma` : "Sem orçamento"],
         ]}/>
       {/* ==== GANTT ==== */}
       {supplyTaskId&&<PlanningPurchaseNeeds data={data} obraId={obraId} tasks={tarefas} taskId={supplyTaskId} onTask={setSupplyTaskId} onClose={()=>setSupplyTaskId("")}
@@ -995,14 +1016,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
             <Btn v="secondary" size="sm" onClick={() => setExportA2Modal(true)}>
               <Ic n="download" s={13}/> Exportar em folha A2
             </Btn>
-            <Btn v="secondary" size="sm" onClick={() => setMarcoModal({ modo: "novo", marco: { tipo: "compra", data: today() } })}>
-              + Marco
-            </Btn>
-            {etapasLivres.length > 0 && (
-              <Btn v="secondary" size="sm" onClick={() => setTarefaModal({ modo: "addEtapa" })}>
-                + Etapa
-              </Btn>
-            )}
+            {etapasLivres.length>0&&novoMarco}
           </RecordMore>
           </div>
         </div>
@@ -1047,7 +1061,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                 {colunasVisiveis.map((col,i)=>(
                   <span key={col.id}
                     className={`planning-gantt-header-cell${col.id==="inicio"||col.id==="fim"?" planning-gantt-header-cell--date":""}`}
-                    style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",
+                    style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",
                     padding:"var(--arcd-space-0) var(--arcd-space-2)",borderLeft:i?"var(--arcd-border-width) solid var(--arcd-border-default)":"none",height:"100%",
                     display:"flex",alignItems:"center"}}>{col.label}</span>
                 ))}
@@ -1074,7 +1088,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                       <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:t.orfa?"var(--arcd-danger-text)":conflitoVinculo?"var(--arcd-warning-text)":"var(--arcd-text-primary)",overflow:"hidden",
                                  textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{t.nome}</p>
                       <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>
-                        {selo&&<b style={{color:t.progresso>=100?"var(--arcd-text-secondary)":"var(--arcd-danger-text)",display:isDesktop?"inline":"block"}}>{selo}{isDesktop&&" · "}</b>}
+                        {selo&&<b style={{color:estaAtrasada(t)?"var(--arcd-danger-text)":"var(--arcd-text-secondary)",display:isDesktop?"inline":"block"}}>{selo}{isDesktop&&" · "}</b>}
                         {planMostrarReal && (t.inicioReal || t.fimReal || t.custoReal>0) ? (
                           <>
                             <span style={{color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>Real: </span>
@@ -1083,7 +1097,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                             {t.fim && t.fimReal && t.fimReal>t.fim ? " · atrasou" : ""}
                           </>
                         ) : (
-                          <>{conflitoVinculo?"Conflito de data · ":""}{colsCrono.inicio?(t.custo>0?fmt(t.custo):"Sem custo"):`${fmtDate(t.inicio)} a ${fmtDate(t.fim)} · ${Math.round(t.progresso||0)}%`}{ant.length>0&&` · depende de ${contar(ant.length,"tarefa","tarefas")}`}</>
+                          <>{conflitoVinculo?"Conflito de data · ":""}{colsCrono.inicio?`${t.custo>0?fmt(t.custo):"Sem custo"}${colsCrono.progresso?"":` · ${Math.round(t.progresso||0)}%`}`:`${fmtDate(t.inicio)} a ${fmtDate(t.fim)} · ${Math.round(t.progresso||0)}%`}{ant.length>0&&` · depende de ${contar(ant.length,"tarefa","tarefas")}`}</>
                         )}
                       </p>
                     </div>
@@ -1173,21 +1187,21 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                 ))}
                 {diasGrade.map(d => {
                   const nomes = ["DOM","SEG","TER","QUA","QUI","SEX","SÁB"];
-                  const bg = d.feriado ? `${C.orange}30` : d.naoTrabalhado ? `${C.red}12` : d.fimSemana ? `${C.blue}12` : "transparent";
+                  const bg = d.feriado ? `${C.orange}30` : d.naoTrabalhado ? "color-mix(in srgb, var(--arcd-text-secondary) 13%, transparent)" : d.fimSemana ? `${C.blue}12` : "transparent";
                   const mostrar = zoom === "dia" || (zoom === "semana" && (d.dow === 1 || d.feriado));
                   return <div key={d.data}
                     title={`${fmtDateFull(d.data)}${d.feriado ? ` - ${d.feriado.nome}` : d.naoTrabalhado ? " - não trabalhado" : " - dia de trabalho"}`}
-                    style={{position:"absolute",left:d.x,top:18,width:pxPorDia,height:ALTURA_REGUA-18,
+                    style={{position:"absolute",left:d.x,top:18,width:pxPorDia,height:ALTURA_REGUA-18-FAIXA_HOJE,
                       background:bg,borderRight:"var(--arcd-border-width) solid var(--arcd-border-default)",overflow:"hidden",textAlign:"center"}}>
                     {mostrar && <><span style={{display:"block",fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",
-                      color:d.feriado?"var(--arcd-warning-text)":d.naoTrabalhado?"var(--arcd-danger-text)":"var(--arcd-text-primary)",lineHeight:"var(--arcd-line-height-normal)"}}>{d.data.slice(8,10)}</span>
+                      color:d.feriado?"var(--arcd-warning-text)":d.naoTrabalhado?"var(--arcd-text-secondary)":"var(--arcd-text-primary)",lineHeight:"var(--arcd-line-height-normal)"}}>{d.data.slice(8,10)}</span>
                     {zoom === "dia" && <span style={{display:"block",fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)"}}>{nomes[d.dow]}</span>}</>}
                   </div>;
                 })}
                 {/* Linha do hoje */}
                 {today() >= GANTT_INI && today() <= somaDias(GANTT_INI,totalDias-1) &&
-                  <span style={{ position: "absolute", left: xDeData(today()), top: 0, zIndex: 1, padding: "var(--arcd-space-0) var(--arcd-space-1)",
-                                 fontSize:"var(--arcd-type-caption)", background: "var(--arcd-danger-text)", color: "var(--arcd-action-primary-text)" }}>Hoje</span>}
+                  <span style={{ position: "absolute", left: xDeData(today()), bottom: 0, zIndex: 1, padding: "var(--arcd-space-0) var(--arcd-space-1)", lineHeight: `${FAIXA_HOJE}px`,
+                                 fontSize:"var(--arcd-type-caption)", background: "var(--arcd-text-primary)", color: "var(--arcd-text-inverse)" }}>Hoje</span>}
               </div>
 
               {/* Fins de semana e feriados continuam visiveis em todas as linhas */}
@@ -1195,12 +1209,12 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                            height:tarefas.length*ALTURA_LINHA,pointerEvents:"none",zIndex:0}}>
                 {diasGrade.map(d => <div key={d.data} style={{
                   position:"absolute",left:d.x,top:0,width:pxPorDia,height:"100%",
-                  background:d.feriado?"color-mix(in srgb, var(--arcd-warning-text) 13%, transparent)":d.naoTrabalhado?"color-mix(in srgb, var(--arcd-danger-text) 4%, transparent)":d.fimSemana?"color-mix(in srgb, var(--arcd-action-primary) 4%, transparent)":"transparent",
+                  background:d.feriado?"color-mix(in srgb, var(--arcd-warning-text) 13%, transparent)":d.naoTrabalhado?"color-mix(in srgb, var(--arcd-text-secondary) 6%, transparent)":d.fimSemana?"color-mix(in srgb, var(--arcd-action-primary) 4%, transparent)":"transparent",
                   borderRight:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-border-default) 53%, transparent)"
                 }}/>) }
                 {today() >= GANTT_INI && today() <= somaDias(GANTT_INI,totalDias-1) &&
                   <div style={{position:"absolute",left:xDeData(today()),top:0,height:"100%",
-                               borderLeft:"2px solid var(--arcd-danger-text)",zIndex:1}}/>}
+                               borderLeft:"2px solid var(--arcd-text-primary)",zIndex:1}}/>}
               </div>
 
               {/* Linhas de fundo + barras */}
@@ -1230,13 +1244,11 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                         position: "absolute", left: x,
                         top: t.titulo ? 14 : 7,
                         width: w, height: t.titulo ? ALTURA_LINHA - 28 : ALTURA_LINHA - 14,
-                        background: t.titulo ? "var(--arcd-text-muted)" : (critico.criticas.includes(t.id) && !t.titulo ? "var(--arcd-danger-text)" : corTarefa(t)),
+                        background: t.titulo ? "var(--arcd-text-muted)" : estaAtrasada(t) ? "var(--arcd-danger-text)" : corTarefa(t),
                         borderRadius: t.titulo ? "var(--arcd-radius-control)" : "var(--arcd-radius-control)",
                         cursor: t.titulo ? "default" : "grab",
-                        // Caminho crítico: barra vermelha (a cor de progresso é
-                        // trocada pela criticidade; o preenchimento branco por
-                        // cima continua mostrando o avanço).
-                        outline: critico.criticas.includes(t.id) ? "1.5px solid var(--arcd-danger-text)" : "none",
+                        // Vermelho é só atraso; o caminho crítico leva contorno neutro.
+                        outline: critico.criticas.includes(t.id) ? "2px solid var(--arcd-text-primary)" : "none",
                         outlineOffset: 1,
                         boxShadow: emDrag ? `0 4px 14px ${corTarefa(t)}66` : "none",
                         display: "flex", alignItems: "center", overflow: "hidden",
@@ -1316,7 +1328,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                       </marker>
                       <marker id="setaDepC" markerWidth="8" markerHeight="8" refX="6" refY="3.2"
                               orient="auto" markerUnits="userSpaceOnUse">
-                        <path d="M0,0 L6.5,3.2 L0,6.4 Z" fill={C.red} />
+                        <path d="M0,0 L6.5,3.2 L0,6.4 Z" fill="var(--arcd-text-primary)" />
                       </marker>
                     </defs>
                     {linhas.map(l => {
@@ -1342,7 +1354,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                                 }} />
                           {/* Linha visível */}
                           <path d={d} fill="none"
-                                stroke={l.critica ? C.red : cInc}
+                                stroke={l.critica ? "var(--arcd-text-primary)" : cInc}
                                 strokeWidth={l.critica ? 2 : 1.3}
                                 strokeDasharray={l.critica ? "none" : "3 2"}
                                 markerEnd={l.critica ? "url(#setaDepC)" : "url(#setaDep)"}
@@ -1376,13 +1388,13 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
           </div>
           <div className="planning-legend" style={{display:"flex",flexWrap:"wrap",gap:"var(--arcd-space-1) var(--arcd-space-3)",padding:"var(--arcd-space-2) var(--arcd-space-3)",
                        fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>
-            {[...[["A iniciar",corTarefa({})],["Em andamento",corTarefa({progresso:1})],["Concluída",corTarefa({progresso:100})]].filter(([,cor])=>tarefas.some(t=>!t.titulo&&!critico.criticas.includes(t.id)&&corTarefa(t)===cor)),
-              critico.criticas.length&&["Crítica: atrasar esta tarefa atrasa a obra","var(--arcd-danger-text)"],
+            {[...[["A iniciar",corTarefa({})],["Em andamento",corTarefa({progresso:1})],["Concluída",corTarefa({progresso:100})]].filter(([,cor])=>tarefas.some(t=>!t.titulo&&!estaAtrasada(t)&&corTarefa(t)===cor)),
+              tarefas.some(estaAtrasada)&&["Atrasada: avanço abaixo do previsto para hoje","var(--arcd-danger-text)"],
+              critico.criticas.length&&["Crítica (contorno): atrasar esta tarefa atrasa a obra",""],
               cal.pularFeriados&&cal.feriados.length&&["Feriado","color-mix(in srgb, var(--arcd-warning-text) 27%, transparent)"],
-              cal.diasSemana.length<7&&["Não trabalhado","color-mix(in srgb, var(--arcd-danger-text) 13%, transparent)"]].filter(Boolean).map(([rotulo,cor])=>
-              <span key={rotulo}><i style={{display:"inline-block",width:12,height:8,background:cor,marginRight:"var(--arcd-space-1)"}}/>{rotulo}</span>)}
-            <span><i style={{display:"inline-block",height:10,borderLeft:"2px solid var(--arcd-danger-text)",marginRight:"var(--arcd-space-1)"}}/>Hoje</span>
-            {[...situacoes.values()].includes("atrasada")&&<span>Atrasada: medição abaixo do previsto para hoje</span>}
+              cal.diasSemana.length<7&&["Não trabalhado","color-mix(in srgb, var(--arcd-text-secondary) 13%, transparent)"]].filter(Boolean).map(([rotulo,cor])=>
+              <span key={rotulo}><i style={{display:"inline-block",width:12,height:8,...(cor?{background:cor}:{border:"2px solid var(--arcd-text-primary)"}),marginRight:"var(--arcd-space-1)"}}/>{rotulo}</span>)}
+            <span><i style={{display:"inline-block",height:10,borderLeft:"2px solid var(--arcd-text-primary)",marginRight:"var(--arcd-space-1)"}}/>Hoje</span>
           </div>
           </>
         )}
@@ -1442,19 +1454,19 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
           <div style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)"}}><span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{contar(ppcSemanal.completed,"concluído","concluídos")} de {ppcSemanal.total}{ppcSemanal.blocked?` · ${contar(ppcSemanal.blocked,"bloqueado","bloqueados")}`:""}</span>{podeConcluirCompromisso&&<Btn size="sm" v="secondary" onClick={abrirNovoCompromisso}>Adicionar</Btn>}</div>
         </div>
         {novoCompromisso&&<div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",background:"var(--arcd-surface-muted)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}><div style={{display:"grid",gridTemplateColumns:cols(1,2,4),gap:"var(--arcd-space-2)"}}><Sel label="Atividade" error={novoCompromisso.erros?.activityId} value={novoCompromisso.activityId} onChange={mudar(setNovoCompromisso,"activityId")} options={tarefas.filter(item=>!item.titulo).map(item=>({v:item.id,l:item.nome||"Atividade"}))}/><Inp label="Compromisso" error={novoCompromisso.erros?.descricao} value={novoCompromisso.descricao} onChange={mudar(setNovoCompromisso,"descricao")} placeholder="Ex.: Assentar alvenaria do pavimento"/><Inp label="Meta" error={novoCompromisso.erros?.quantidadePrometida} type="number" value={novoCompromisso.quantidadePrometida} onChange={mudar(setNovoCompromisso,"quantidadePrometida")}/><Inp label="Data" type="date" value={novoCompromisso.data} onChange={mudar(setNovoCompromisso,"data")}/></div><div style={{marginTop:"var(--arcd-space-2)"}}><Inp label="Restrição de início (opcional)" value={novoCompromisso.blockingReason||""} onChange={mudar(setNovoCompromisso,"blockingReason")} placeholder="Ex.: aguardando entrega de material — cria como bloqueado"/></div><label style={{display:"inline-flex",alignItems:"center",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",cursor:"pointer"}}><ChoiceControl type="checkbox" checked={Boolean(novoCompromisso.criticalActivity)} onChange={event=>setNovoCompromisso(form=>({...form,criticalActivity:event.target.checked}))} style={{accentColor:"var(--arcd-warning-text)"}}/>Atividade crítica <span style={{color:"var(--arcd-text-secondary)"}}>· exige APR, permissão e equipe no avanço</span></label>{novoCompromisso.criticalActivity&&<div style={{marginTop:"var(--arcd-space-2)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Treinamentos (NR) exigidos da equipe <span style={{fontWeight:"var(--arcd-font-weight-medium)",color:"var(--arcd-text-secondary)"}}>· bloqueia o avanço se algum trabalhador estiver com o treinamento vencido</span></p><div style={{display:"flex",flexWrap:"wrap",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-1)"}}>{WORKER_TRAINING_TYPES.map(item=>{const checked=(novoCompromisso.requiredTrainings||[]).includes(item.key);return <label key={item.key} style={{display:"inline-flex",gap:"var(--arcd-space-1)",alignItems:"center",padding:"var(--arcd-space-1) var(--arcd-space-2)",border:`var(--arcd-border-width) solid ${checked?"var(--arcd-warning-text)":"var(--arcd-border-default)"}`,borderRadius:"var(--arcd-radius-control)",background:checked?"color-mix(in srgb, var(--arcd-warning-text) 3%, transparent)":"var(--arcd-surface-card)",cursor:"pointer",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}><ChoiceControl type="checkbox" checked={checked} onChange={()=>alternarTreinamentoExigido(item.key)} style={{accentColor:"var(--arcd-warning-text)"}}/>{item.label}</label>;})}</div></div>}<div style={{display:"flex",justifyContent:"flex-end",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-2)"}}><Btn size="sm" v="secondary" onClick={()=>setNovoCompromisso(null)}>Cancelar</Btn><Btn size="sm" loading={enviando} onClick={()=>enviar(criarCompromissoSemanal)}>Criar compromisso</Btn></div></div>}
-        {novoAvanco&&<div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",background:"var(--arcd-surface-muted)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}><div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"baseline",marginBottom:"var(--arcd-space-2)"}}><div><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",color:"var(--arcd-action-primary)"}}>Registro de produção</p><b style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>{novoAvanco.descricao}</b></div><span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>O avanço entra na evidência do compromisso.</span></div><div style={{display:"grid",gridTemplateColumns:cols(1,2,2),gap:"var(--arcd-space-2)"}}><Inp label="Quantidade executada" type="number" error={novoAvanco.erros?.quantity} value={novoAvanco.quantity} onChange={mudar(setNovoAvanco,"quantity")}/><Inp label="Data" type="date" error={novoAvanco.erros?.data} value={novoAvanco.data} onChange={mudar(setNovoAvanco,"data")}/></div><div style={{marginTop:"var(--arcd-space-2)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Equipe vinculada <span style={{fontWeight:"var(--arcd-font-weight-medium)",color:"var(--arcd-text-secondary)"}}>· obrigatória em atividade crítica</span></p>{novoAvanco.erros?.workerIds&&<p role="alert" style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-danger-text)"}}>{novoAvanco.erros.workerIds}</p>}<div style={{display:"flex",flexWrap:"wrap",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-1)"}}>{trabalhadoresDaObra.map(worker=>{const checked=(novoAvanco.workerIds||[]).includes(worker.id);return <label key={worker.id} style={{display:"inline-flex",gap:"var(--arcd-space-1)",alignItems:"center",padding:"var(--arcd-space-1) var(--arcd-space-2)",border:`var(--arcd-border-width) solid ${checked?"var(--arcd-action-primary)":"var(--arcd-border-default)"}`,borderRadius:"var(--arcd-radius-control)",background:checked?"color-mix(in srgb, var(--arcd-action-primary) 3%, transparent)":"var(--arcd-surface-card)",cursor:"pointer",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}><ChoiceControl type="checkbox" checked={checked} onChange={()=>alternarTrabalhadorAvanco(worker.id)} style={{accentColor:"var(--arcd-action-primary)"}}/>{worker.name||worker.nome||"Colaborador"}</label>;})}{!trabalhadoresDaObra.length&&<span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-warning-text)"}}>Nenhum colaborador ativo disponível para vincular.</span>}</div></div>{(novoAvanco.requiredTrainings||[]).length>0&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-warning-text)",marginTop:"var(--arcd-space-2)"}}>Exige treinamento em dia: {novoAvanco.requiredTrainings.map(key=>WORKER_TRAINING_TYPES.find(item=>item.key===key)?.label||key).join(" · ")}</p>}<div style={{display:"flex",justifyContent:"flex-end",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-2)"}}><Btn size="sm" v="secondary" onClick={()=>setNovoAvanco(null)}>Cancelar</Btn><Btn size="sm" loading={enviando} onClick={()=>enviar(registrarAvanco)}>Registrar avanço</Btn></div></div>}
-        <div>{compromissosDaObra.slice(0,8).map(compromisso=>{
+        {novoAvanco&&<div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",background:"var(--arcd-surface-muted)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}><div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"baseline",marginBottom:"var(--arcd-space-2)"}}><div><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",letterSpacing:"var(--arcd-letter-spacing-body)",color:"var(--arcd-action-primary)"}}>Registro de produção</p><b style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>{novoAvanco.descricao}</b></div><span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>O avanço entra na evidência do compromisso.</span></div><div style={{display:"grid",gridTemplateColumns:cols(1,2,2),gap:"var(--arcd-space-2)"}}><Inp label="Quantidade executada" type="number" error={novoAvanco.erros?.quantity} value={novoAvanco.quantity} onChange={mudar(setNovoAvanco,"quantity")}/><Inp label="Data" type="date" error={novoAvanco.erros?.data} value={novoAvanco.data} onChange={mudar(setNovoAvanco,"data")}/></div><div style={{marginTop:"var(--arcd-space-2)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Equipe vinculada <span style={{fontWeight:"var(--arcd-font-weight-medium)",color:"var(--arcd-text-secondary)"}}>· obrigatória em atividade crítica</span></p>{novoAvanco.erros?.workerIds&&<p role="alert" style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-danger-text)"}}>{novoAvanco.erros.workerIds}</p>}<div style={{display:"flex",flexWrap:"wrap",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-1)"}}>{trabalhadoresDaObra.map(worker=>{const checked=(novoAvanco.workerIds||[]).includes(worker.id);return <label key={worker.id} style={{display:"inline-flex",gap:"var(--arcd-space-1)",alignItems:"center",padding:"var(--arcd-space-1) var(--arcd-space-2)",border:`var(--arcd-border-width) solid ${checked?"var(--arcd-action-primary)":"var(--arcd-border-default)"}`,borderRadius:"var(--arcd-radius-control)",background:checked?"color-mix(in srgb, var(--arcd-action-primary) 3%, transparent)":"var(--arcd-surface-card)",cursor:"pointer",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}><ChoiceControl type="checkbox" checked={checked} onChange={()=>alternarTrabalhadorAvanco(worker.id)} style={{accentColor:"var(--arcd-action-primary)"}}/>{worker.name||worker.nome||"Colaborador"}</label>;})}{!trabalhadoresDaObra.length&&<span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-warning-text)"}}>Nenhum colaborador ativo disponível para vincular.</span>}</div></div>{(novoAvanco.requiredTrainings||[]).length>0&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-warning-text)",marginTop:"var(--arcd-space-2)"}}>Exige treinamento em dia: {novoAvanco.requiredTrainings.map(key=>WORKER_TRAINING_TYPES.find(item=>item.key===key)?.label||key).join(" · ")}</p>}<div style={{display:"flex",justifyContent:"flex-end",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-2)"}}><Btn size="sm" v="secondary" onClick={()=>setNovoAvanco(null)}>Cancelar</Btn><Btn size="sm" loading={enviando} onClick={()=>enviar(registrarAvanco)}>Registrar avanço</Btn></div></div>}
+        <div>{(todosCompromissos?compromissosDaObra:compromissosDaObra.slice(0,8)).map(compromisso=>{
           const concluido=compromisso.status==="concluido",naoConcluido=compromisso.status==="nao_concluido",bloqueado=compromisso.status==="bloqueado",cor=concluido?C.green:(naoConcluido||bloqueado)?C.orange:C.blue;
           const meta=Math.max(0,Number(compromisso.quantidadePrometida||0)),feito=Math.max(0,Number(compromisso.quantidadeRealizada||0)),pct=meta?Math.min(100,feito/meta*100):0;
           const avancos=(avancosPorCompromisso.get(String(compromisso.id))||[]).slice().sort((a,b)=>String(b.data||"").localeCompare(String(a.data||"")));
           return <div key={compromisso.id} style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)"}}><div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto",gap:"var(--arcd-space-3)",alignItems:"center"}}>
-            <div style={{minWidth:0}}><div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"baseline"}}><b style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{compromisso.descricao||"Compromisso sem descrição"}</b><span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:cor,textTransform:"uppercase",whiteSpace:"nowrap"}}>{concluido?"concluído":naoConcluido?"não concluído":bloqueado?"bloqueado":"em aberto"}</span></div><p style={{fontSize:"var(--arcd-type-caption)",color:bloqueado?"var(--arcd-warning-text)":"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{bloqueado?`Restrição: ${compromisso.blockingReason||"não informada"}`:`${feito} entregue de ${meta||"—"} prometido${compromisso.motivoNaoCumprimento?` · ${compromisso.motivoNaoCumprimento}`:""}`}</p><div style={{height:3,background:"var(--arcd-surface-muted)",borderRadius:"var(--arcd-radius-pill)",overflow:"hidden",marginTop:"var(--arcd-space-1)"}}><i style={{display:"block",height:"100%",width:`${pct}%`,background:cor}}/></div></div>
+            <div style={{minWidth:0}}><div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"baseline"}}><b style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{compromisso.descricao||"Compromisso sem descrição"}</b><span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:cor,whiteSpace:"nowrap"}}>{concluido?"concluído":naoConcluido?"não concluído":bloqueado?"bloqueado":"em aberto"}</span></div><p style={{fontSize:"var(--arcd-type-caption)",color:bloqueado?"var(--arcd-warning-text)":"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{bloqueado?`Restrição: ${compromisso.blockingReason||"não informada"}`:`${feito} entregue de ${meta||"—"} prometido${compromisso.motivoNaoCumprimento?` · ${compromisso.motivoNaoCumprimento}`:""}`}</p><div style={{height:3,background:"var(--arcd-surface-muted)",borderRadius:"var(--arcd-radius-pill)",overflow:"hidden",marginTop:"var(--arcd-space-1)"}}><i style={{display:"block",height:"100%",width:`${pct}%`,background:cor}}/></div></div>
             {!concluido&&!naoConcluido&&podeConcluirCompromisso&&<div style={{display:"flex",gap:"var(--arcd-space-1)",alignItems:"center"}}>{bloqueado?<Btn size="sm" v="secondary" onClick={()=>liberarCompromissoSemanal(compromisso)}>Liberar</Btn>:<><Btn size="sm" v="secondary" onClick={()=>abrirNovoAvanco(compromisso)}>Registrar avanço</Btn><Btn size="sm" v="secondary" onClick={()=>concluirCompromissoSemanal(compromisso)}>Concluir</Btn></>}</div>}
           </div>{avancos.length>0&&<details style={{marginTop:"var(--arcd-space-2)"}}><summary style={{cursor:"pointer",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>Evidências de produção · {avancos.length}</summary><div style={{marginTop:"var(--arcd-space-1)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)"}}>{avancos.map(avanco=>{const cancelado=avanco.status==="cancelado";return <div key={avanco.id} style={{display:"grid",gridTemplateColumns:"1fr auto",alignItems:"center",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-1) var(--arcd-space-2)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",background:cancelado?"var(--arcd-surface-muted)":"var(--arcd-surface-card)"}}><span style={{fontSize:"var(--arcd-type-caption)",color:cancelado?"var(--arcd-text-secondary)":"var(--arcd-text-primary)"}}>{fmtDate(avanco.data)} · <b>{Number(avanco.quantity||0)}</b>{cancelado?` · estornado: ${avanco.motivoCancelamento||"sem motivo"}`:""}</span>{!cancelado&&podeConcluirCompromisso&&<Btn size="sm" v="secondary" onClick={()=>estornarAvanco(avanco)}>Estornar</Btn>}</div>;})}</div></details>}</div>;
-        })}{!compromissosDaObra.length&&!novoCompromisso&&<p style={{padding:"var(--arcd-space-3)",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Nenhum compromisso ativo. Adicione o que será entregue nesta semana para acompanhar quanto do combinado foi cumprido.</p>}</div>
+        })}{compromissosDaObra.length>8&&<div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)"}}><Btn size="sm" v="quiet" onClick={()=>setTodosCompromissos(v=>!v)}>{todosCompromissos?"Mostrar só os 8 primeiros":`8 de ${compromissosDaObra.length} · Ver todos`}</Btn></div>}{!compromissosDaObra.length&&!novoCompromisso&&<p style={{padding:"var(--arcd-space-3)",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Nenhum compromisso ativo. Adicione o que será entregue nesta semana para acompanhar quanto do combinado foi cumprido.</p>}</div>
       </div>}
 
-      <div style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",overflow:"hidden"}}><div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)",display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"center"}}><h2 style={{fontSize:"var(--arcd-type-card-title)"}}>Restrições das próximas semanas</h2><Btn size="sm" v="secondary" loading={enviando} onClick={()=>enviar(criarLookahead)} disabled={!!lookaheadsDaObra.length}>Criar 4 semanas</Btn></div>{lookaheadsDaObra.map(lookahead=><div key={lookahead.id} style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)"}}><div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)"}}><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>Janela de {lookahead.horizonteSemanas} semanas · {contar(lookahead.pacotes?.length||0,"pacote","pacotes")}</p><Btn size="sm" v="secondary" onClick={()=>setNovaRestricao({lookaheadId:lookahead.id,pacoteId:lookahead.pacotes?.[0]?.id||"",categoria:"outro",descricao:"",dataNecessidade:today()})}>Adicionar restrição</Btn></div>{novaRestricao?.lookaheadId===lookahead.id&&<div style={{marginTop:"var(--arcd-space-2)",display:"grid",gridTemplateColumns:cols(1,2,4),gap:"var(--arcd-space-2)"}}><Sel label="Pacote" error={novaRestricao.erros?.pacoteId} value={novaRestricao.pacoteId} onChange={mudar(setNovaRestricao,"pacoteId")} options={(lookahead.pacotes||[]).map(item=>({v:item.id,l:item.descricao||item.id}))}/><Sel label="Categoria" value={novaRestricao.categoria} onChange={mudar(setNovaRestricao,"categoria")} options={["material","mao_de_obra","equipamento","seguranca","qualidade","projeto","outro"].map(value=>({v:value,l:nomeCategoria(value)}))}/><Inp label="Necessária em" type="date" value={novaRestricao.dataNecessidade} onChange={mudar(setNovaRestricao,"dataNecessidade")}/><Inp label="Restrição" error={novaRestricao.erros?.descricao} value={novaRestricao.descricao} onChange={mudar(setNovaRestricao,"descricao")}/><div style={{display:"flex",gap:"var(--arcd-space-1)",alignItems:"end"}}><Btn size="sm" v="secondary" onClick={()=>setNovaRestricao(null)}>Cancelar</Btn><Btn size="sm" loading={enviando} onClick={()=>enviar(adicionarRestricao)}>Registrar</Btn></div></div>}<div style={{marginTop:"var(--arcd-space-2)"}}>{(lookahead.restricoes||[]).map(restricao=>{const liberada=restricao.status==="liberada";return <div key={restricao.id} style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-0)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)"}}><span style={{fontSize:"var(--arcd-type-label)",color:liberada?"var(--arcd-text-secondary)":"var(--arcd-text-primary)"}}>{restricao.descricao} · {nomeCategoria(restricao.categoria)}</span>{liberada?<Badge color={C.green}>Liberada</Badge>:<Btn size="sm" v="secondary" onClick={()=>liberarRestricao(lookahead,restricao)}>Liberar</Btn>}</div>;})}{!(lookahead.restricoes||[]).length&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Nenhuma restrição registrada.</p>}</div></div>)}{!lookaheadsDaObra.length&&<p style={{padding:"var(--arcd-space-3)",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Crie uma janela de 4 semanas para antecipar material, projetos, equipe, segurança e demais bloqueios.</p>}</div>
+      <div style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",overflow:"hidden"}}><div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)",display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"center"}}><h2 style={{fontSize:"var(--arcd-type-card-title)"}}>Restrições das próximas semanas</h2><Btn size="sm" v="secondary" loading={enviando} onClick={()=>enviar(criarLookahead)} disabled={!!lookaheadsDaObra.length}>Criar 4 semanas</Btn></div>{lookaheadsDaObra.map(lookahead=><div key={lookahead.id} style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)"}}><div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)"}}><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>Janela de {lookahead.horizonteSemanas} semanas · {contar(lookahead.pacotes?.length||0,"pacote","pacotes")}</p><Btn size="sm" v="secondary" onClick={()=>setNovaRestricao({id:uid(),lookaheadId:lookahead.id,pacoteId:lookahead.pacotes?.[0]?.id||"",categoria:"outro",descricao:"",dataNecessidade:today()})}>Adicionar restrição</Btn></div>{novaRestricao?.lookaheadId===lookahead.id&&<div style={{marginTop:"var(--arcd-space-2)",display:"grid",gridTemplateColumns:cols(1,2,4),gap:"var(--arcd-space-2)"}}><Sel label="Pacote" error={novaRestricao.erros?.pacoteId} value={novaRestricao.pacoteId} onChange={mudar(setNovaRestricao,"pacoteId")} options={(lookahead.pacotes||[]).map(item=>({v:item.id,l:item.descricao||item.id}))}/><Sel label="Categoria" value={novaRestricao.categoria} onChange={mudar(setNovaRestricao,"categoria")} options={["material","mao_de_obra","equipamento","seguranca","qualidade","projeto","outro"].map(value=>({v:value,l:nomeCategoria(value)}))}/><Inp label="Necessária em" type="date" value={novaRestricao.dataNecessidade} onChange={mudar(setNovaRestricao,"dataNecessidade")}/><Inp label="Restrição" error={novaRestricao.erros?.descricao} value={novaRestricao.descricao} onChange={mudar(setNovaRestricao,"descricao")}/><div style={{display:"flex",gap:"var(--arcd-space-1)",alignItems:"end"}}><Btn size="sm" v="secondary" onClick={()=>setNovaRestricao(null)}>Cancelar</Btn><Btn size="sm" loading={enviando} onClick={()=>enviar(adicionarRestricao)}>Registrar</Btn></div></div>}<div style={{marginTop:"var(--arcd-space-2)"}}>{(lookahead.restricoes||[]).map(restricao=>{const liberada=restricao.status==="liberada";return <div key={restricao.id} style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-0)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)"}}><span style={{fontSize:"var(--arcd-type-label)",color:liberada?"var(--arcd-text-secondary)":"var(--arcd-text-primary)"}}>{restricao.descricao} · {nomeCategoria(restricao.categoria)}</span>{liberada?<Badge color={C.green}>Liberada</Badge>:<Btn size="sm" v="secondary" onClick={()=>liberarRestricao(lookahead,restricao)}>Liberar</Btn>}</div>;})}{!(lookahead.restricoes||[]).length&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Nenhuma restrição registrada.</p>}</div></div>)}{!lookaheadsDaObra.length&&<p style={{padding:"var(--arcd-space-3)",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Crie uma janela de 4 semanas para antecipar material, projetos, equipe, segurança e demais bloqueios.</p>}</div>
       </>}
 
       {area==="desempenho"&&<>
@@ -1465,7 +1477,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
           ["Custo lançado nas tarefas",fmt(ff.total.realizado),ff.total.semCustoLancado?`${contar(ff.total.semCustoLancado,"tarefa","tarefas")} com avanço e sem custo lançado`:"lançado nas tarefas"],
           ...(totalMaterialAplicado(tarefasComCusto)>0?[["Material aplicado",fmt(totalMaterialAplicado(tarefasComCusto)),"consumido do estoque nas tarefas"]]:[]),
           ["Previsão de custo final",...(ff.total.previsaoFinal==null?["Sem custo lançado","lance o custo real para projetar"]:[fmt(ff.total.previsaoFinal),...(ff.total.previsaoFinal>ff.total.previsto?["acima do orçado","danger"]:["dentro do orçado"])])],
-          ["Eficiência de custo (CPI)",...(ff.total.cpi==null?["-","sem custo lançado para medir"]:[ff.total.cpi.toLocaleString("pt-BR",{maximumFractionDigits:2}),...(ff.total.cpi>=1?["no custo ou abaixo"]:["gastando mais que o avanço","danger"])])],
+          [<Termo key="cpi" dica="CPI: valor do que foi executado dividido pelo custo lançado. Abaixo de 1, a obra gastou mais que o previsto para o que já fez.">Eficiência de custo (CPI)</Termo>,...(ff.total.cpi==null?["-","sem custo lançado para medir"]:[ff.total.cpi.toLocaleString("pt-BR",{maximumFractionDigits:2}),...(ff.total.cpi>=1?["no custo ou abaixo"]:["gastando mais que o avanço","danger"])])],
         ]}/>
       )}
 
@@ -1514,7 +1526,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                 : (
                   <div>
                     <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", marginBottom: "var(--arcd-space-3)", lineHeight: "var(--arcd-line-height-normal)" }}>
-                      Custo acumulado por semana, em % do total. As barras mostram o peso de cada semana.{ffMensalReal.totalGeral>0?" O realizado considera só o custo lançado nas tarefas, em % do que já foi lançado.":" Ainda não há custo lançado nas tarefas: só o planejado aparece."}
+                      Custo acumulado por semana, em % do total: 40% na semana 8 quer dizer que, até ali, 40% do custo estava previsto. As barras mostram o peso de cada semana.{ffMensalReal.totalGeral>0?" O realizado considera só o custo lançado nas tarefas, em % do que já foi lançado.":" Ainda não há custo lançado nas tarefas: só o planejado aparece."}
                     </p>
                     <CurvaSGrafico dados={dadosS} real={ffMensalReal} />
                   </div>
@@ -1524,7 +1536,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
             {aba === "lob" && (
               linhaBalanco.lines.length===0
                 ? <div style={{padding:"var(--arcd-space-2) var(--arcd-space-0)"}}><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Ainda não há frentes repetitivas configuradas.</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)",lineHeight:"var(--arcd-line-height-normal)"}}>Abra uma tarefa, informe o mesmo grupo repetitivo e a frente ou pavimento. Esta aba mostrará o ritmo e avisará se a sequência for invertida.</p></div>
-                : <div><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginBottom:"var(--arcd-space-3)",lineHeight:"var(--arcd-line-height-normal)"}}>Cada faixa representa a passagem de uma equipe pelas frentes. O ritmo é a distância entre os inícios.</p><div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>{linhaBalanco.lines.map(line=>{const warning=line.reversed.length>0||!line.stable;const color=warning?C.orange:C.blue;return <div key={line.group} style={{border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderLeft:`var(--arcd-border-width) solid ${color}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)",background:"var(--arcd-surface-card)"}}><div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"baseline",flexWrap:"wrap"}}><b style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>{line.group}</b><span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:warning?"var(--arcd-warning-text)":"var(--arcd-text-secondary)"}}>{line.cadenceDays==null?"ritmo indisponível":`${contarDecimal(line.cadenceDays,"dia","dias")} por frente`}</span></div><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(105px,1fr))",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}>{line.entries.map(entry=><div key={entry.activityId} style={{padding:"var(--arcd-space-2)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",background:"var(--arcd-surface-muted)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase"}}>Frente {entry.front}</p><b style={{display:"block",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-half)"}}>{fmtDate(entry.start)} → {fmtDate(entry.finish)}</b><p style={{fontSize:"var(--arcd-type-caption)",color:entry.progress>=100?"var(--arcd-success-text)":"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{Math.round(Number(entry.progress||0))}% físico</p></div>)}</div>{warning&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-warning-text)",marginTop:"var(--arcd-space-2)"}}>{line.reversed.length?"Sequência invertida entre frentes: revise as datas antes de mobilizar a equipe.":"Ritmo irregular entre frentes: confira a continuidade da equipe."}</p>}</div>;})}</div></div>
+                : <div><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginBottom:"var(--arcd-space-3)",lineHeight:"var(--arcd-line-height-normal)"}}>Cada faixa representa a passagem de uma equipe pelas frentes. O ritmo é a distância entre os inícios: se a equipe começa um pavimento a cada 5 dias, o ritmo é de 5 dias.</p><div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>{linhaBalanco.lines.map(line=>{const warning=line.reversed.length>0||!line.stable;const color=warning?C.orange:C.blue;return <div key={line.group} style={{border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderLeft:`var(--arcd-border-width) solid ${color}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)",background:"var(--arcd-surface-card)"}}><div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"baseline",flexWrap:"wrap"}}><b style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>{line.group}</b><span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:warning?"var(--arcd-warning-text)":"var(--arcd-text-secondary)"}}>{line.cadenceDays==null?"ritmo indisponível":`${contarDecimal(line.cadenceDays,"dia","dias")} por frente`}</span></div><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(105px,1fr))",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}>{line.entries.map(entry=><div key={entry.activityId} style={{padding:"var(--arcd-space-2)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",background:"var(--arcd-surface-muted)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)"}}>Frente {entry.front}</p><b style={{display:"block",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-half)"}}>{fmtDate(entry.start)} → {fmtDate(entry.finish)}</b><p style={{fontSize:"var(--arcd-type-caption)",color:entry.progress>=100?"var(--arcd-success-text)":"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{Math.round(Number(entry.progress||0))}% físico</p></div>)}</div>{warning&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-warning-text)",marginTop:"var(--arcd-space-2)"}}>{line.reversed.length?"Sequência invertida entre frentes: revise as datas antes de mobilizar a equipe.":"Ritmo irregular entre frentes: confira a continuidade da equipe."}</p>}</div>;})}</div></div>
             )}
 
             {/* --- FISICO-FINANCEIRO --- */}
@@ -1579,10 +1591,10 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                       <table className="arcd-data-table__table" style={{ borderCollapse: "collapse", minWidth: 520, width:"100%" }}>
                         <thead>
                           <tr style={{ background:"var(--arcd-surface-muted)" }}>
-                            <th style={{ textAlign:"left", padding:"var(--arcd-space-2)", position:"sticky", left:0, background:"var(--arcd-surface-muted)", zIndex:2, minWidth:170, color:"var(--arcd-text-secondary)", fontSize:"var(--arcd-type-label)", fontWeight:"var(--arcd-font-weight-semibold)", textTransform:"uppercase", borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)" }}>Item</th>
-                            <th style={{ textAlign:"right", padding:"var(--arcd-space-2)", color:"var(--arcd-text-secondary)", fontSize:"var(--arcd-type-label)", fontWeight:"var(--arcd-font-weight-semibold)", textTransform:"uppercase", borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)", borderLeft:"var(--arcd-border-width) solid var(--arcd-border-default)", minWidth:90 }}>Total</th>
+                            <th style={{ textAlign:"left", padding:"var(--arcd-space-2)", position:"sticky", left:0, background:"var(--arcd-surface-muted)", zIndex:2, minWidth:170, color:"var(--arcd-text-secondary)", fontSize:"var(--arcd-type-label)", fontWeight:"var(--arcd-font-weight-semibold)",  borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)" }}>Item</th>
+                            <th style={{ textAlign:"right", padding:"var(--arcd-space-2)", color:"var(--arcd-text-secondary)", fontSize:"var(--arcd-type-label)", fontWeight:"var(--arcd-font-weight-semibold)",  borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)", borderLeft:"var(--arcd-border-width) solid var(--arcd-border-default)", minWidth:90 }}>Total</th>
                             {mesesVisiveis.map(m => (
-                              <th key={m} style={{ textAlign:"right", padding:"var(--arcd-space-2)", color:"var(--arcd-text-secondary)", fontSize:"var(--arcd-type-label)", fontWeight:"var(--arcd-font-weight-semibold)", textTransform:"uppercase", borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)", borderLeft:"var(--arcd-border-width) solid var(--arcd-border-default)", minWidth:92, whiteSpace:"nowrap" }}>{fmtMesCol(m)}</th>
+                              <th key={m} style={{ textAlign:"right", padding:"var(--arcd-space-2)", color:"var(--arcd-text-secondary)", fontSize:"var(--arcd-type-label)", fontWeight:"var(--arcd-font-weight-semibold)",  borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)", borderLeft:"var(--arcd-border-width) solid var(--arcd-border-default)", minWidth:92, whiteSpace:"nowrap" }}>{fmtMesCol(m)}</th>
                             ))}
                           </tr>
                         </thead>
@@ -1653,7 +1665,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                     Não depende de digitar datas reais nem de linha de base:
                     o desvio nasce do progresso medido (medição/diário). */}
                 <div style={{ marginBottom: "var(--arcd-space-4)" }}>
-                  <p style={{ fontSize: "var(--arcd-type-body)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-text-primary)", textTransform: "uppercase", letterSpacing: "var(--arcd-letter-spacing-body)", marginBottom: "var(--arcd-space-1)" }}>
+                  <p style={{ fontSize: "var(--arcd-type-body)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-text-primary)", letterSpacing: "var(--arcd-letter-spacing-body)", marginBottom: "var(--arcd-space-1)" }}>
                     Desvio automático · medição x cronograma
                   </p>
                   <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", marginBottom: "var(--arcd-space-2)", lineHeight: "var(--arcd-line-height-normal)" }}>
@@ -1698,7 +1710,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                               <td className="brk" style={{ padding: "var(--arcd-space-2)", color: "var(--arcd-text-primary)", maxWidth: 160, fontWeight: l.titulo ? 600 : 500 }}>
                                 {l.nome}
                                 {l.concluida && <span style={{ fontSize:"var(--arcd-type-caption)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-success-text)", marginLeft: "var(--arcd-space-1)" }}>100%</span>}
-                                {critico.criticas.includes(l.id) && <span style={{ fontSize:"var(--arcd-type-caption)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-danger-text)", marginLeft: "var(--arcd-space-1)" }}>CRÍTICA</span>}
+                                {critico.criticas.includes(l.id) && <span style={{ fontSize:"var(--arcd-type-caption)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-text-secondary)", marginLeft: "var(--arcd-space-1)" }}>Crítica</span>}
                               </td>
                               <td style={{ padding: "var(--arcd-space-2)", textAlign: "center", color: "var(--arcd-text-secondary)", fontSize:"var(--arcd-type-table)" }}>
                                 {l.inicio ? `${fmtDate(l.inicio)} → ${fmtDate(l.fim)}` : "—"}
@@ -1726,7 +1738,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                 </div>
 
                 <Divider />
-                <p style={{ fontSize: "var(--arcd-type-body)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-text-primary)", textTransform: "uppercase", letterSpacing: "var(--arcd-letter-spacing-body)", margin: "var(--arcd-space-3) var(--arcd-space-0) var(--arcd-space-2)" }}>
+                <p style={{ fontSize: "var(--arcd-type-body)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-text-primary)", letterSpacing: "var(--arcd-letter-spacing-body)", margin: "var(--arcd-space-3) var(--arcd-space-0) var(--arcd-space-2)" }}>
                   Fotografia de datas (não entra no SPI)
                 </p>
                 {!compBase.temBaseline ? (
@@ -1782,7 +1794,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                               <tr key={l.id} style={{ borderBottom: "var(--arcd-border-width) solid var(--arcd-border-default)" }}>
                                 <td className="brk" style={{ padding: "var(--arcd-space-2)", color: "var(--arcd-text-primary)", maxWidth: 150 }}>
                                   {l.nome}
-                                  {critico.criticas.includes(l.id) && <span style={{ fontSize:"var(--arcd-type-caption)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-danger-text)", marginLeft: "var(--arcd-space-1)" }}>CRÍTICA</span>}
+                                  {critico.criticas.includes(l.id) && <span style={{ fontSize:"var(--arcd-type-caption)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-text-secondary)", marginLeft: "var(--arcd-space-1)" }}>Crítica</span>}
                                 </td>
                                 <td style={{ padding: "var(--arcd-space-2)", textAlign: "center", color: "var(--arcd-text-secondary)", fontSize:"var(--arcd-type-table)" }}>
                                   {fmtDate(l.baseIni)} → {l.comparadoIni ? fmtDate(l.comparadoIni) : "—"}
@@ -1877,7 +1889,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
           </p>
           <div style={{display:"grid",gridTemplateColumns:cols(1,2,2),gap:"var(--arcd-space-3)"}}>
             <div style={{border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-3)"}}>
-              <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",marginBottom:"var(--arcd-space-2)"}}>Colunas da exportação</p>
+              <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",letterSpacing:"var(--arcd-letter-spacing-body)",marginBottom:"var(--arcd-space-2)"}}>Colunas da exportação</p>
               {COLS_CRONO_DEF.map(c=><label key={c.id} style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-1) var(--arcd-space-0)",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",cursor:c.fixa?"default":"pointer"}}>
                 <ChoiceControl type="checkbox" checked={c.fixa?true:!!exportA2Cols[c.id]} disabled={c.fixa}
                   onChange={()=>!c.fixa&&setExportA2Cols(v=>({...v,[c.id]:!v[c.id]}))}
@@ -1885,7 +1897,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
               </label>)}
             </div>
             <div style={{border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-3)"}}>
-              <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",marginBottom:"var(--arcd-space-2)"}}>Quantidade de folhas</p>
+              <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",letterSpacing:"var(--arcd-letter-spacing-body)",marginBottom:"var(--arcd-space-2)"}}>Quantidade de folhas</p>
               {[1,2].map(n=><label key={n} style={{display:"flex",gap:"var(--arcd-space-2)",alignItems:"flex-start",padding:"var(--arcd-space-2) var(--arcd-space-0)",cursor:"pointer",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>
                 <ChoiceControl type="radio" name="folhasA2" checked={exportA2Folhas===n} onChange={()=>setExportA2Folhas(n)} style={{marginTop:"var(--arcd-space-half)",accentColor:"var(--arcd-action-primary)"}}/>
                 <span><b>{contar(n,"folha","folhas")} A2 em paisagem</b><small style={{display:"block",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)",lineHeight:"var(--arcd-line-height-normal)"}}>{n===1?"Todo o período comprimido em uma folha.":"O período é dividido ao meio, com melhor legibilidade."}</small></span>
@@ -2197,7 +2209,7 @@ function CurvaSGrafico({ dados, real }) {
 function MiniFF({ label, v, c }) {
   return (
     <div style={{ flex: 1, minWidth: 100, background: "var(--arcd-surface-muted)", borderRadius: "var(--arcd-radius-control)", padding: "var(--arcd-space-2)" }}>
-      <p style={{ fontSize:"var(--arcd-type-caption)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-text-secondary)", textTransform: "uppercase", letterSpacing: "var(--arcd-letter-spacing-body)" }}>{label}</p>
+      <p style={{ fontSize:"var(--arcd-type-caption)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-text-secondary)", letterSpacing: "var(--arcd-letter-spacing-body)" }}>{label}</p>
       <p style={{ fontSize: "var(--arcd-type-body)", fontWeight:"var(--arcd-font-weight-semibold)", color: c, marginTop: "var(--arcd-space-half)" }}>{v}</p>
     </div>
   );
@@ -2258,14 +2270,14 @@ function ModalTarefa({ tarefa, cal, tarefas, onSalvar, onRemover, onClose, onMat
           <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-warning-text)" }}>Ao salvar, as datas serão ajustadas para os dias trabalhados mais próximos.</p>
         )}
         <div className="arcd-tint">
-          <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)"}}>Avanço físico confirmado</p>
+          <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",letterSpacing:"var(--arcd-letter-spacing-body)"}}>Avanço físico confirmado</p>
           <b style={{display:"block",fontSize:"var(--arcd-type-card-title)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-half)"}}>{Math.round(Number(tarefa.progresso||0))}%</b>
           <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Altere pelo boletim de medição para manter a trilha auditável.</p>
         </div>
-        {!tarefa.titulo&&<div style={{background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",marginBottom:"var(--arcd-space-2)"}}>Ritmo por frente</p><div style={{display:"grid",gridTemplateColumns:"1fr 110px",gap:"var(--arcd-space-2)"}}><Inp label="Grupo repetitivo" value={linhaBalancoGrupo} onChange={setLinhaBalancoGrupo} placeholder="Ex.: Alvenaria"/><Inp label="Frente / pavimento" type="number" value={linhaBalancoFrente} onChange={setLinhaBalancoFrente} placeholder="Ex.: 3"/></div><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>Preencha em tarefas repetidas para acompanhar o ritmo entre frentes.</p></div>}
+        {!tarefa.titulo&&<div style={{background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",letterSpacing:"var(--arcd-letter-spacing-body)",marginBottom:"var(--arcd-space-2)"}}>Ritmo por frente</p><div style={{display:"grid",gridTemplateColumns:"1fr 110px",gap:"var(--arcd-space-2)"}}><Inp label="Grupo repetitivo" value={linhaBalancoGrupo} onChange={setLinhaBalancoGrupo} placeholder="Ex.: Alvenaria"/><Inp label="Frente / pavimento" type="number" value={linhaBalancoFrente} onChange={setLinhaBalancoFrente} placeholder="Ex.: 3"/></div><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>Preencha em tarefas repetidas para acompanhar o ritmo entre frentes.</p></div>}
         {!tarefa.titulo && (
           <div className="arcd-tint" style={{display:"flex", flexDirection:"column", gap:"var(--arcd-space-2)"}}>
-            <p style={{ fontSize:"var(--arcd-type-label)", fontWeight:"var(--arcd-font-weight-semibold)", color:"var(--arcd-action-primary)", textTransform:"uppercase", letterSpacing:"var(--arcd-letter-spacing-body)" }}>Realizado (execução)</p>
+            <p style={{ fontSize:"var(--arcd-type-label)", fontWeight:"var(--arcd-font-weight-semibold)", color:"var(--arcd-action-primary)",  letterSpacing:"var(--arcd-letter-spacing-body)" }}>Realizado (execução)</p>
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"var(--arcd-space-2)" }}>
               <Inp label="Início real" type="date" value={iniReal} onChange={setIniReal} />
               <Inp label="Fim real" type="date" value={fimReal} onChange={setFimReal} />
@@ -2284,7 +2296,7 @@ function ModalTarefa({ tarefa, cal, tarefas, onSalvar, onRemover, onClose, onMat
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)"}}>
             {[["Depende de",candidatasPred,preds,setPreds],["Libera",candidatasSuc,sucs,setSucs]].map(([titulo,lista,selecionadas,setter])=>(
               <div key={titulo} style={{border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2)",minWidth:0}}>
-                <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",marginBottom:"var(--arcd-space-1)"}}>{titulo}</p>
+                <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",marginBottom:"var(--arcd-space-1)"}}>{titulo}</p>
                 <div style={{maxHeight:135,overflowY:"auto",display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)"}}>
                   {lista.length===0 && <span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Nenhuma atividade disponível</span>}
                   {lista.map(t=><label key={t.id} style={{display:"flex",gap:"var(--arcd-space-1)",alignItems:"flex-start",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",cursor:"pointer"}}>
@@ -2333,7 +2345,7 @@ function ModalCalendario({ cal, onSalvar, onClose }) {
     <Modal title="Calendário de trabalho" onClose={onClose}>
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
         <div>
-          <p style={{ fontSize:"var(--arcd-type-label)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-text-primary)", textTransform: "uppercase",
+          <p style={{ fontSize:"var(--arcd-type-label)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-text-primary)",
                       letterSpacing: "var(--arcd-letter-spacing-body)", marginBottom: "var(--arcd-space-2)" }}>Dias trabalhados</p>
           <div style={{ display: "flex", gap: "var(--arcd-space-1)", flexWrap: "wrap" }}>
             {DIAS.map(([lbl, d]) => (
@@ -2350,7 +2362,7 @@ function ModalCalendario({ cal, onSalvar, onClose }) {
 
         {pular && (
           <div>
-            <p style={{ fontSize:"var(--arcd-type-label)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-text-primary)", textTransform: "uppercase",
+            <p style={{ fontSize:"var(--arcd-type-label)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-text-primary)",
                         letterSpacing: "var(--arcd-letter-spacing-body)", marginBottom: "var(--arcd-space-2)" }}>Feriados</p>
             {fers.length > 0 && (
               <div style={{ marginBottom: "var(--arcd-space-2)" }}>

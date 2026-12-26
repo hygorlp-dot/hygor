@@ -41,6 +41,7 @@ it('aprovações vazias não oferecem criar solicitação',async()=>{
 it('o vazio dentro da caixa da fila usa o modificador inset da base',async()=>{
   await render({});
   expect(container.querySelector('.arcd-feedback-state').classList.contains('arcd-feedback-state--inset')).toBe(true);
+  expect(container.querySelector('.purchase-result-count').textContent).toBe('0 registros');
 });
 
 it('a fila ordena por prazo e registro e volta à prioridade; sem data fica no fim',async()=>{
@@ -56,6 +57,7 @@ it('a fila ordena por prazo e registro e volta à prioridade; sem data fica no f
   expect(exportButton.mock.calls.at(-1)[0].map(r=>r.code)).toEqual(codigos());
   await clicar('Prazo');expect(codigos()).toEqual(['SC-10','SC-2','SC-3']);
   await clicar('Registro');expect(codigos()).toEqual(['SC-2','SC-3','SC-10']);
-  expect(container.textContent).toContain('3 registros ainda sem preço');
+  expect(container.textContent).toContain('Valor ainda não informado');
+  expect(container.querySelector('.purchase-result-count').textContent).toBe('3 registros · ordem da coluna escolhida');
   expect(container.textContent).toContain('Nenhum vencido');
 });

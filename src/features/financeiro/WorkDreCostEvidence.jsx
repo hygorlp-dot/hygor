@@ -32,7 +32,7 @@ function CostEvidence({scope}){
  },[scope,attempt]);
 
  if(!result)return <LoadingState label="a conferência dos custos"/>;
- if(result.error)return <div role="status"><p>Conferência de custos indisponível.</p><Button variant="outline" onClick={()=>{setResult(null);setAttempt(value=>value+1);}}>Tentar novamente</Button></div>;
+ if(result.error)return <div role="status"><p>Conferência de custos indisponível.</p><Button variant="outline" onClick={()=>{setResult(null);setAttempt(value=>value+1);}}>Tentar de novo</Button></div>;
 
  const visibleColumns=result.hasFrozenEvidence?columns:columns.filter(column=>!['closedCents','difference'].includes(column.key));
  const differences=result.rows.filter(row=>row.closedCents!==row.currentCents).length;

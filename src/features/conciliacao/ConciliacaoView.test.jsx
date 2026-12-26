@@ -24,10 +24,10 @@ vi.mock("../../legacy/ui.jsx", async () => {
   return {
     Badge: ({ children }) => <span>{children}</span>,
     // Como o Btn real: ocupado (loading) é aria-disabled + aria-busy e bloqueia o clique; disabled é nativo.
-    Btn: ({ children, onClick, disabled, loading }) => <button type="button" onClick={loading ? undefined : onClick} disabled={disabled} aria-disabled={loading ? true : undefined} aria-busy={loading ? true : undefined}>{children}</button>,
+    Btn: ({ children, onClick, disabled, loading, ariaLabel }) => <button type="button" aria-label={ariaLabel} onClick={loading ? undefined : onClick} disabled={disabled} aria-disabled={loading ? true : undefined} aria-busy={loading ? true : undefined}>{children}</button>,
     C: new Proxy({}, { get: () => "#336699" }), Ic: () => null,
-    Inp: ({ label, value, onChange, type = "text", disabled, placeholder }) => <label>{label}<input type={type} value={value} disabled={disabled} placeholder={placeholder} onChange={event => onChange?.(event.target.value)}/></label>,
-    Sel: ({ label, value, onChange, options, description }) => <label>{label}<select value={value} onChange={event => onChange(event.target.value)}>{options.map(option => <option key={option.v} value={option.v}>{option.l}</option>)}</select>{description && <span>{description}</span>}</label>,
+    Inp: ({ label, value, onChange, type = "text", disabled, placeholder, error }) => <label>{label}{error && <em>{error}</em>}<input aria-invalid={error ? true : undefined} type={type} value={value} disabled={disabled} placeholder={placeholder} onChange={event => onChange?.(event.target.value)}/></label>,
+    Sel: ({ label, value, onChange, options, description, error }) => <label>{label}{error && <em>{error}</em>}<select aria-invalid={error ? true : undefined} value={value} onChange={event => onChange(event.target.value)}>{options.map(option => <option key={option.v} value={option.v}>{option.l}</option>)}</select>{description && <span>{description}</span>}</label>,
     Modal: ({ title, children }) => <section role="dialog" aria-label={title}><h2>{title}</h2>{children}</section>,
     PageHero: ({ title, actions }) => <><h1>{title}</h1>{actions}</>,
     TabRow: ({ tabs, onChange }) => <nav>{tabs.map(([id, label]) => <button key={id} onClick={() => onChange(id)}>{label}</button>)}</nav>,
@@ -172,7 +172,7 @@ it("mostra a medição como recebida e preserva a categoria da entrada ainda sem
 it("classifica receita com busca de entrada e envia competência independente da data do extrato", async () => {
   mount({ ...base(), transacoes: [transaction({ valor: 300 })] });
   act(() => button("Classificar entrada").click());
-  act(() => button("Classificar por categoria / ratear entrada").click());
+  act(() => button("Dividir ou criar lançamento").click());
   const dialog = container.querySelector('[role="dialog"]');
   change(field("Vai para", dialog), "empresa");
   const input = field("Categoria de entrada", dialog);
@@ -404,7 +404,7 @@ it("leva Ignorar fila ao menu da fila e mostra data com ano e saída com sinal",
  expect(mocks.bank).not.toHaveBeenCalled();
  const row=container.querySelector(".reconciliation-table tbody tr");
  expect(row.querySelector(".reconciliation-cell--date").textContent).toBe("15/10/2026");
- expect(row.querySelector(".reconciliation-cell--value").textContent).toMatch(/^\u2212 R\$\s?300,00$/);
+ expect(row.querySelector(".reconciliation-cell--value").textContent).toMatch(/^-R\$\s?300,00$/);
  const primary=row.querySelector(".reconciliation-actions__primary");
  expect([...primary.querySelectorAll("button")].map(b=>b.textContent)).not.toContain("Documentos do movimento");
 });
@@ -412,7 +412,7 @@ it("resume a fila na faixa única sem pintar zero e sem chamar ignorados de conc
  mount({...base(),transacoes:[transaction(),transaction({id:"ign",status:"ignorado"})]});
  const strip=container.querySelector('dl.mrc-kpi-strip[aria-label="Resumo da conciliação"]');
  const items=[...strip.querySelectorAll(".mrc-kpi-strip__item")];
- expect(items.map(item=>item.querySelector("dt").textContent)).toEqual(["A classificar","Revisado"]);
+ expect(items.map(item=>item.querySelector("dt").textContent)).toEqual(["A revisar","Revisado"]);
  expect(items[0].getAttribute("data-tone")).toBe("warning");
  expect(items[1].hasAttribute("data-tone")).toBe(false);
  expect(items[1].textContent).toContain("50%");
@@ -475,9 +475,11 @@ it("fechar o período não esconde pendências que chegaram durante a pergunta",
 it("sem extrato importado, o vazio leva à importação", () => {
   mount(base());
   expect(container.textContent).toContain("Nenhum extrato importado");
-  expect(button("Escolher arquivo do extrato")).toBeTruthy();
+  const importar=()=>[...container.querySelectorAll("button")].filter(b=>b.textContent.trim()==="Importar extrato");
+  expect(importar()).toHaveLength(2);
   mount({...base(),transacoes:[transaction({status:"conciliado"})]});
   expect(container.textContent).not.toContain("Nenhum extrato importado");
+  expect(importar()).toHaveLength(1);
 });
 it("pergunta antes de apropriar quando a obra já tem documento em aberto do mesmo valor", async () => {
   const confirm=vi.spyOn(window,"confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
@@ -518,4 +520,82 @@ it("o vazio do filtro oferece Limpar filtros e devolve a fila",()=>{
  act(()=>button("Limpar filtros").click());
  expect(container.querySelectorAll("tr.reconciliation-row")).toHaveLength(1);
  expect(field("Buscar na conciliação").value).toBe("");
+});
+
+const outrasAcoes=rotulo=>{
+ const linha=[...container.querySelectorAll("tr.reconciliation-row")].find(row=>row.textContent.includes("MOVIMENTO TESTE"));
+ act(()=>linha.querySelector('button[aria-label^="Mostrar outras ações"]').click());
+ act(()=>button(rotulo,linha).click());
+ return [...document.querySelectorAll('[role="dialog"]')].at(-1);
+};
+const opcao=(dialog,texto)=>[...dialog.querySelectorAll("label")].find(item=>item.textContent.includes(texto)).querySelector("input");
+const par=()=>({...base(),transacoes:[transaction(),transaction({id:"par",valor:300,descricao:"OUTRA PONTA"})]});
+
+it("transferência: escolher não grava; só Confirmar envia as duas pontas",async()=>{
+ mocks.command.mockResolvedValue({ok:true,data:par()});
+ mount(par());
+ const dialog=outrasAcoes("Transferência");
+ expect(button("Confirmar transferência",dialog).disabled).toBe(true);
+ await act(async()=>opcao(dialog,"OUTRA PONTA").click());
+ expect(mocks.command).not.toHaveBeenCalled();
+ expect(dialog.textContent).toMatch(/Saída de R\$\s300,00/);
+ expect(dialog.textContent).toMatch(/Entrada de R\$\s300,00/);
+ await act(async()=>button("Confirmar transferência",dialog).click());
+ expect(mocks.command).toHaveBeenCalledWith(expect.objectContaining({type:"CONFIRM_TRANSFER",payload:expect.objectContaining({transactionId:"bank",counterpartyTransactionId:"par"})}));
+});
+
+it("estorno sem origem é escolhido, confirmado e avisado como tal",async()=>{
+ mocks.command.mockResolvedValue({ok:true,data:par()});
+ mount(par());
+ const dialog=outrasAcoes("Estorno");
+ await act(async()=>opcao(dialog,"Sem origem localizada").click());
+ expect(mocks.command).not.toHaveBeenCalled();
+ await act(async()=>button("Confirmar estorno",dialog).click());
+ expect(mocks.command).toHaveBeenCalledWith(expect.objectContaining({type:"CONFIRM_REVERSAL",payload:expect.objectContaining({transactionId:"bank",originalTransactionId:""})}));
+ expect(toast).toHaveBeenLastCalledWith("Estorno registrado sem movimento de origem.");
+});
+
+it("a sugestão para as próximas vezes é uma caixa de seleção de verdade",()=>{
+ mount({...base(),transacoes:[transaction()]});
+ act(()=>button("Classificar saída").click());
+ const caixa=field("Sugerir esta classificação") || [...container.querySelectorAll('input[type="checkbox"]')].find(item=>item.closest("label")?.textContent.includes("Sugerir esta classificação"));
+ expect(caixa.type).toBe("checkbox");
+ act(()=>caixa.click());
+ expect(field("Quando a descrição contiver")).toBeTruthy();
+});
+
+it("conta sem nome e regra incompleta marcam o campo e não gravam",()=>{
+ mount(base());
+ act(()=>button("Extratos · 0").click());
+ act(()=>button("Nova conta").click());
+ act(()=>button("Salvar").click());
+ expect(field("Nome / apelido").getAttribute("aria-invalid")).toBe("true");
+ change(field("Nome / apelido"),"Inter");
+ expect(field("Nome / apelido").getAttribute("aria-invalid")).toBeNull();
+ act(()=>button("Regras").click());
+ act(()=>button("Nova regra").click());
+ act(()=>button("Salvar regra").click());
+ expect(field("Quando a descrição contiver").getAttribute("aria-invalid")).toBe("true");
+ expect(update).not.toHaveBeenCalled();
+});
+
+it("nova parcela: valida no campo e repete a mesma chave quando o servidor não responde",async()=>{
+ mocks.bank.mockResolvedValue({ok:false,reason:"Sem resposta"});
+ mount({...base(),transacoes:[transaction({valor:300})]});
+ act(()=>button("Classificar entrada").click());
+ act(()=>button("Confirmar entrada").click());
+ expect(field("Obra",container.querySelector('[role="dialog"]')).getAttribute("aria-invalid")).toBe("true");
+ change(field("Obra",container.querySelector('[role="dialog"]')),"obra");
+ act(()=>button("Cadastrar parcela desta obra").click());
+ await act(async()=>button("Cadastrar e selecionar").click());
+ expect(mocks.bank).not.toHaveBeenCalled();
+ expect(field("Identificação da parcela").getAttribute("aria-invalid")).toBe("true");
+ change(field("Identificação da parcela"),"H-02");
+ await act(async()=>button("Cadastrar e selecionar").click());
+ await act(async()=>button("Cadastrar e selecionar").click());
+ change(field("Identificação da parcela"),"H-03");
+ await act(async()=>button("Cadastrar e selecionar").click());
+ const enviados=mocks.bank.mock.calls.map(([fazer])=>fazer({}));
+ expect(enviados[1]).toEqual(enviados[0]);
+ expect(enviados[2].idempotencyKey).not.toBe(enviados[0].idempotencyKey);
 });

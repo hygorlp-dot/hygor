@@ -86,7 +86,7 @@ export default function EquipmentBillingReports({
       console.error("Falha ao montar a central de cobranças:", failure);
       return { failure: "Não foi possível calcular os indicadores desta competência." };
     }
-    // `attempt` força o recálculo em "Tentar novamente".
+    // `attempt` força o recálculo em "Tentar de novo".
   }, [data, period, today, filters, ownerName, attempt]);
 
   useEffect(() => { setWorkId(""); setOwnershipAnalysis(null); }, [period]);
@@ -95,7 +95,7 @@ export default function EquipmentBillingReports({
   const clearFilters = () => setFilters(DEFAULT_BILLING_FILTERS);
 
   if (computed.failure) {
-    return <section className="bc"><ErrorState title="Não foi possível calcular os indicadores desta competência." description="Nenhum valor foi exibido para não parecer resultado real. Nada foi alterado." action={<Button variant="secondary" onClick={() => setAttempt(value => value + 1)}><RefreshCw size={14} aria-hidden="true" /> Tentar novamente</Button>} /></section>;
+    return <section className="bc"><ErrorState title="Não foi possível calcular os indicadores desta competência." description="Nenhum valor foi exibido para não parecer resultado real. Nada foi alterado." action={<Button variant="secondary" onClick={() => setAttempt(value => value + 1)}><RefreshCw size={14} aria-hidden="true" /> Tentar de novo</Button>} /></section>;
   }
 
   const { model, options } = computed;
@@ -176,7 +176,7 @@ export default function EquipmentBillingReports({
       {dreIntegration}
       {tabs}
 
-      {filteredEmpty && <EmptyState title="Nenhum resultado para estes filtros." description={`Há ${model.allRows.length} locação(ões) em ${model.label} fora deste recorte.`} action={<Button variant="secondary" onClick={clearFilters}>Limpar filtros</Button>} />}
+      {filteredEmpty && <EmptyState title="Nenhum resultado para estes filtros." description={`Há ${contar(model.allRows.length,"locação","locações")} em ${model.label} fora deste recorte.`} action={<Button variant="secondary" onClick={clearFilters}>Limpar filtros</Button>} />}
 
       {!filteredEmpty && view === "geral" && <>
         {/* FECHAMENTO + ATENÇÃO */}
@@ -211,7 +211,7 @@ export default function EquipmentBillingReports({
           <dl className="bc-equation">
             <Term label="Receita contratual" value={formatMoney(finance.receitaContratual)} note="tarifas das locações no período" help="Soma das tarifas das locações nos dias da competência, antes dos descontos (mesma conta do DRE de equipamentos)." />
             <span className="bc-op" aria-hidden="true">−</span>
-            <Term label="Descontos" value={formatMoney(finance.descontos)} note={`${finance.descontosQtd} locação(ões) · ${pct(finance.descontosPct)} da contratual`} help="Descontos percentuais e fixos dos contratos, aplicados na competência." />
+            <Term label="Descontos" value={formatMoney(finance.descontos)} note={`${contar(finance.descontosQtd,"locação","locações")} · ${pct(finance.descontosPct)} da contratual`} help="Descontos percentuais e fixos dos contratos, aplicados na competência." />
             <span className="bc-op" aria-hidden="true">=</span>
             <Term label="Receita líquida" value={formatMoney(finance.receitaLiquida)} note="o que a locação gera de receita" help="Receita contratual menos descontos. É a receita de locação reconhecida hoje no DRE.">
               {previous && <Delta pctValue={previous.receitaLiquida.variacaoPct} label={previous.label.split(" ")[0]} />}
@@ -370,7 +370,7 @@ function WorkMemory({ memory, model, formatDate, formatComposition, onBack, onEd
       <p className="bc-eyebrow">Memória da obra · {model.label}</p>
       <h3 id="bc-memory-title">{work.nome} {work.codigo && <span className="bc-mono bc-note">{work.codigo}</span>}</h3>
       <dl className="bc-terms">
-        <Term label="Equipamentos" value={String(work.equipamentos)} note={`${work.locacoes} locação(ões) · ${work.unidadeDias} diárias-unidade`} />
+        <Term label="Equipamentos" value={String(work.equipamentos)} note={`${contar(work.locacoes,"locação","locações")} · ${work.unidadeDias} diárias-unidade`} />
         <Term label="Receita contratual" value={formatMoney(finance.receitaContratual)} />
         <Term label="Descontos" value={formatMoney(finance.descontos)} />
         <Term label="Receita líquida" value={formatMoney(finance.receitaLiquida)} />
@@ -489,7 +489,7 @@ function FleetMap({ works, work, onSelect, query, onQuery, ownerName, formatDate
             return <tr key={item.key}>
               <td><strong className="bc-strong">{item.row.equipamento.nome}</strong><span className="bc-note">{item.row.identity?.label} · {item.row.equipamento.categoria || "Sem categoria"}</span></td>
               <td className="bc-mono">{first && last ? `${formatDate(first)} — ${formatDate(last)}` : "Período não informado"}<span className="bc-note">{item.inProgress ? "Em andamento" : "Movimentação encerrada"}</span></td>
-              <td className="num bc-mono">{item.quantity}<span className="bc-note">{item.rentals} locação(ões)</span></td>
+              <td className="num bc-mono">{item.quantity}<span className="bc-note">{contar(item.rentals,"locação","locações")}</span></td>
               <td className="num bc-mono">{item.unitDays}</td>
               <td>{item.row.terceiro ? ownerName(item.row.equipamento.proprietarioId) : "MARCELL (próprio)"}</td>
             </tr>;

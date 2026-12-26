@@ -20,7 +20,7 @@ import { TIPOS_EVENTO_JORNADA } from "../evento";
 import "./equipe-obras.css";
 
 const GRUPOS = ["falta", "sem_registro", "conferir", "sem_obra", "aguardando", "encerrada"];
-const TITULOS = { falta: "Faltas confirmadas", sem_registro: "Sem registro / verificar ausência", conferir: "Registros pendentes de conferência", sem_obra: SITUACOES_EQUIPE.sem_obra, aguardando: SITUACOES_EQUIPE.aguardando, encerrada: SITUACOES_EQUIPE.encerrada };
+const TITULOS = { falta: "Faltas confirmadas", sem_registro: "Sem registro: verificar ausência", conferir: "Registros pendentes de conferência", sem_obra: SITUACOES_EQUIPE.sem_obra, aguardando: SITUACOES_EQUIPE.aguardando, encerrada: SITUACOES_EQUIPE.encerrada };
 const hora = (iso, fuso) => iso ? new Date(iso).toLocaleTimeString("pt-BR", { timeZone: fuso, hour: "2-digit", minute: "2-digit" }) : "";
 
 export function Avatar({ pessoa }) {
@@ -126,7 +126,7 @@ export default function EquipeObrasView({ onTab, allowedTabs = [] }) {
         {GRUPOS.map(grupo => {
           const pessoas = filtrado.pessoas.filter(p => p.situacao === grupo);
           if (!pessoas.length) return null;
-          return <details key={grupo} open={["falta", "sem_registro", "conferir", "sem_obra"].includes(grupo)}><summary>{TITULOS[grupo]} <span>· {pessoas.length}</span></summary><div className="equipe-obras__pessoas">{pessoas.map(p => <div key={p.id}><Pessoa pessoa={p} fuso={snapshot.fuso} onOpen={abrir} />{p.obraPrevistaId && <p className="equipe-obras__nota">Obra prevista: {nomeObra(p.obraPrevistaId)}</p>}</div>)}</div></details>;
+          return <details key={grupo} open={["falta", "sem_registro", "conferir", "sem_obra"].includes(grupo)}><summary>{TITULOS[grupo]} <span>· {pessoas.length}</span></summary><div className="equipe-obras__pessoas">{pessoas.map(p => <div key={p.id}><Pessoa pessoa={p} fuso={snapshot.fuso} onOpen={abrir} />{p.obraPrevistaId && <p className="equipe-obras__nota">Obra prevista: {nomeObra(p.obraPrevistaId)}</p>}{grupo === "sem_registro" && allowedTabs.includes("ponto_app") && <Button variant="secondary" size="sm" aria-label={`Abrir ponto de ${p.nome}`} onClick={() => consultarPonto(p)}>Abrir ponto</Button>}</div>)}</div></details>;
         })}
         {!filtrado.pessoas.some(p => !p.obraId) && <p>Nenhum funcionário fora das obras nos filtros atuais.</p>}
       </section>

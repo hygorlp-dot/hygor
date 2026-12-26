@@ -9,6 +9,8 @@ import {useWorkspaceState} from "../../../navigation/workspace-session.jsx";
 import {EmptyState} from "../../../design-system/patterns/FeedbackState.jsx";
 import {contar} from "../../../design-system/copy.js";
 import {useEffect,useMemo,useState} from "react";
+import {Input} from "../../../design-system/primitives/Input.jsx";
+import {FilePicker} from "../../../design-system/patterns/FilePicker.jsx";
 import { Badge, Btn, Ic, Inp, Modal, PageHero, Sel } from "../../../legacy/ui.jsx";
 import { C } from "../../../legacy/palette.js";
 import { today, uid } from "../../../legacy/format.js";
@@ -39,6 +41,10 @@ const durable=descricao=>{
   if(/CIMENTO|ARGAMASSA|AREIA|BRITA|TIJOLO|BLOCO|TUBO|CABO|FIO|TINTA|MASSA|PARAFUSO|PREGO|COMBUSTIVEL|DIESEL|GASOLINA/.test(t))return false;
   return /CELULAR|SMARTPHONE|NOTEBOOK|COMPUTADOR|MONITOR|TABLET|IMPRESSORA|ROTEADOR|CAMERA|FURADEIRA|PARAFUSADEIRA|MARTELETE|SERRA|LIXADEIRA|ESMERILHADEIRA|BETONEIRA|COMPRESSOR|GERADOR|BOMBA|MAQUINA|EQUIPAMENTO|FERRAMENTA|CADEIRA|MESA|ARMARIO|AR CONDICIONADO|GELADEIRA|MICROONDAS|VEICULO|CARRO|MOTO/.test(t);
 };
+// A guia nasce no clique, antes da resposta: aberta depois, o navegador a bloqueia.
+const abrirArquivo=async(path,showToast,oQue)=>{const tab=window.open("about:blank","_blank");const r=await obterDocumentoPatrimonio(path);if(r.ok&&r.url&&tab)tab.location.href=r.url;else{tab?.close();showToast(r.error||`Não foi possível abrir ${oQue}.`,"error");}};
+// Texto livre com sugestões do que já está cadastrado; nada é vinculado.
+const CampoSugerido=({onChange,...props})=><Input fieldClassName="arcd-legacy-field" className="arcd-field-control" autoComplete="off" onChange={e=>onChange(e.target.value)} {...props}/>;
 const vazio=()=>({id:uid(),assetTag:"",name:"",category:"Outros",description:"",manufacturer:"",model:"",serialNumber:"",imei:"",plate:"",
   acquisitionValue:0,acquisitionDate:today(),status:"ativo",
   location:{type:"empresa",label:"Sede",referenceId:""},custodian:{type:"",id:"",name:""},
@@ -66,19 +72,19 @@ function AssetForm({asset,setAsset,onSave,onClose,busy,erro,showToast}){
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:"var(--arcd-space-2)"}}><Inp label="Valor de aquisição" type="number" min={0} description="Em reais" value={asset.acquisitionValue||""} onChange={F("acquisitionValue")}/><Inp label="Data de aquisição" type="date" value={asset.acquisitionDate||""} onChange={F("acquisitionDate")}/></div>
     {!asset.version&&<>
       <Sel label="Localização inicial" value={asset.location?.type||"empresa"} onChange={v=>setAsset(s=>({...s,location:{...(s.location||{}),type:v}}))} options={LOCAIS}/>
-      <Inp label="Local inicial" value={asset.location?.label||""} onChange={v=>setAsset(s=>({...s,location:{...(s.location||{}),label:v}}))} placeholder="Sede, almoxarifado ou local atual"/>
-      <Inp label="Responsável inicial pelo bem" value={asset.custodian?.name||""} onChange={v=>setAsset(s=>({...s,custodian:{...(s.custodian||{}),name:v,type:v?"external":""}}))}/>
+      <CampoSugerido label="Local inicial" list="patrimonio-locais" value={asset.location?.label||""} onChange={v=>setAsset(s=>({...s,location:{...(s.location||{}),label:v}}))} placeholder="Sede, almoxarifado ou local atual"/>
+      <CampoSugerido label="Responsável inicial pelo bem" list="patrimonio-pessoas" value={asset.custodian?.name||""} onChange={v=>setAsset(s=>({...s,custodian:{...(s.custodian||{}),name:v,type:v?"external":""}}))}/>
     </>}
     {!!asset.version&&<div style={card}><b>Controle operacional</b><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>Situação: {STATUS.find(s=>s.v===asset.status)?.l||asset.status} · Local: {asset.location?.label||"Sede"}. Use Mover e Alterar situação, na lista, para manter o histórico.</p></div>}
     <div style={card}>
       <b>Foto do bem</b>
       <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>Tire uma foto ou escolha da galeria. JPG, PNG ou WEBP, até {PATRIMONY_DOCUMENT_MAX_MB} MB.</p>
       {asset._photoPreview&&<img src={asset._photoPreview} alt={"Prévia de "+(asset.name||"patrimônio")} style={{width:120,height:90,objectFit:"cover",borderRadius:"var(--arcd-radius-control)",border:"1px solid "+C.border,marginTop:"var(--arcd-space-2)"}}/>}
-      {!asset._photoPreview&&asset.photo?.path&&<button type="button" onClick={async()=>{const tab=window.open("about:blank","_blank");const r=await obterDocumentoPatrimonio(asset.photo.path);if(r.ok&&r.url&&tab){tab.location.href=r.url;}else{tab?.close();showToast(r.error||"Não foi possível abrir a foto.","error");}}} style={{display:"block",border:0,background:"transparent",padding:"var(--arcd-space-1) 0 0",color:C.blue,textAlign:"left",cursor:"pointer"}}>Abrir foto atual</button>}
-      <input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>selectPhoto(e.target.files?.[0]||null)} style={{marginTop:"var(--arcd-space-2)"}}/>
+      {!asset._photoPreview&&asset.photo?.path&&<RecordAction onClick={()=>abrirArquivo(asset.photo.path,showToast,"a foto")}>Abrir foto atual</RecordAction>}
+      <FilePicker inline style={{marginTop:"var(--arcd-space-2)"}} accept="image/jpeg,image/png,image/webp" buttonLabel={asset._photoUpload||asset.photo?.path?"Trocar foto":"Selecionar foto"} inputProps={{"aria-label":"Foto do bem"}} onChange={e=>selectPhoto(e.target.files?.[0]||null)}/>
       {asset._photoUpload&&<p style={{fontSize:"var(--arcd-type-caption)",color:C.green,marginTop:"var(--arcd-space-1)"}}>Nova foto pronta para salvar.</p>}
     </div>
-    <div style={card}><b>Nota fiscal</b><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>{asset.invoice?.number?"NF "+asset.invoice.number+" · "+(asset.invoice.supplierName||"Fornecedor"):"Sem nota vinculada"}</p>{asset.invoice?.document?.path&&<button type="button" onClick={async()=>{const tab=window.open("about:blank","_blank");const r=await obterDocumentoPatrimonio(asset.invoice.document.path);if(r.ok&&r.url&&tab){tab.location.href=r.url;}else{tab?.close();showToast(r.error||"Não foi possível abrir o documento.","error");}}} style={{border:0,background:"transparent",padding:0,color:C.blue,textAlign:"left",cursor:"pointer"}}>Abrir documento fiscal</button>}</div>
+    <div style={card}><b>Nota fiscal</b><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>{asset.invoice?.number?"NF "+asset.invoice.number+" · "+(asset.invoice.supplierName||"Fornecedor"):"Sem nota vinculada"}</p>{asset.invoice?.document?.path&&<RecordAction onClick={()=>abrirArquivo(asset.invoice.document.path,showToast,"o documento")}>Abrir documento fiscal</RecordAction>}</div>
     <Inp label="Observações" value={asset.notes||""} onChange={F("notes")}/>
     <Falha>{erro}</Falha>
     <div style={{display:"flex",justifyContent:"flex-end",alignItems:"center",flexWrap:"wrap",gap:"var(--arcd-space-2)"}}>{!String(asset.name||"").trim()&&<span className="arcd-body-muted">Informe o bem para salvar.</span>}<Btn v="secondary" onClick={onClose}>Cancelar</Btn><Btn onClick={onSave} loading={busy&&"Salvando…"} disabled={!String(asset.name||"").trim()} disabledReason="Informe o bem para salvar.">Salvar</Btn></div>
@@ -136,15 +142,16 @@ function ImportInvoice({data,dispatchCommand,showToast,onClose}){
       showToast(`${contar(assets.length,"bem incluído","bens incluídos")} no patrimônio da empresa.`);onClose();
     }catch(e){setErro(e.message||"Os bens não foram gravados. Tente de novo.");}finally{setBusy(false);}
   };
+  const unidades=(proposal?.items||[]).reduce((n,i)=>n+(i.patrimonial?Math.max(1,Math.trunc(Number(i.quantidade)||1)):0),0);
   return <Modal title="Importar nota fiscal para o patrimônio" onClose={onClose}><div style={{display:"grid",gap:"var(--arcd-space-2)"}}>
-    <div style={{...card,borderStyle:"dashed"}}><b>XML, PDF ou foto da nota fiscal</b><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>XML é lido diretamente. PDF/foto usa IA e exige revisão antes de salvar. Máx. {PATRIMONY_DOCUMENT_MAX_MB} MB por arquivo.</p><input type="file" accept=".xml,application/xml,text/xml,application/pdf,image/jpeg,image/png,image/webp" onChange={e=>prepare(e.target.files?.[0]||null)} style={{marginTop:"var(--arcd-space-2)"}}/></div>
+    <div style={{...card,borderStyle:"dashed"}}><b>XML, PDF ou foto da nota fiscal</b><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>XML é lido diretamente. PDF/foto usa IA e exige revisão antes de salvar. Máx. {PATRIMONY_DOCUMENT_MAX_MB} MB por arquivo.</p><FilePicker inline style={{marginTop:"var(--arcd-space-2)"}} accept=".xml,application/xml,text/xml,application/pdf,image/jpeg,image/png,image/webp" disabled={busy} buttonLabel={file?"Trocar arquivo":"Selecionar arquivo"} inputProps={{"aria-label":"Nota fiscal"}} onChange={e=>{const f=e.target.files?.[0];if(f)prepare(f);}}>{file?.name}</FilePicker></div>
     <Falha>{erro}</Falha>
     {busy&&!proposal&&<div style={card}>Lendo documento…</div>}
     {proposal&&<><div style={card}><b>{"NF "+(proposal.invoice?.numero||"—")}</b><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{(proposal.invoice?.fornecedorNome||"Fornecedor não identificado")+" · "+money(proposal.invoice?.valorBruto)}{fornecedor?" · fornecedor já cadastrado":""}</p>{proposal.source==="ai"&&<p style={{fontSize:"var(--arcd-type-caption)",color:C.orange}}>Leitura por IA: revise antes de gravar.</p>}</div>
     <div style={{display:"grid",gap:"var(--arcd-space-2)",maxHeight:"44vh",overflowY:"auto"}}>{(proposal.items||[]).map((i,index)=><div key={index} style={{...card,borderColor:i.patrimonial?C.green:"var(--arcd-border-default)"}}>
       <label style={{display:"flex",gap:"var(--arcd-space-2)"}}><input type="checkbox" checked={!!i.patrimonial} onChange={e=>patch(index,{patrimonial:e.target.checked})}/><span><b>{i.descricao||"Item"}</b><small style={{display:"block",color:"var(--arcd-text-secondary)"}}>{String(i.quantidade||1)+" un. · "+money(i.valorUnitario||i.valorTotal)}</small></span></label>
       {i.patrimonial&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}><Sel label="Categoria" value={i.categoria||"Outros"} onChange={v=>patch(index,{categoria:v})} options={CATEGORIAS.map(v=>({v,l:v}))}/><Inp label="Qtd. patrimonial" type="number" value={i.quantidade||1} onChange={v=>patch(index,{quantidade:v})}/><Inp label="Marca" value={i.marca||""} onChange={v=>patch(index,{marca:v})}/><Inp label="Modelo" value={i.modelo||""} onChange={v=>patch(index,{modelo:v})}/><Inp label="Série" value={i.numeroSerie||""} onChange={v=>patch(index,{numeroSerie:v})}/><Inp label="IMEI" description="Número do aparelho, em celulares" value={i.imei||""} onChange={v=>patch(index,{imei:v})}/></div>}
-    </div>)}</div><div style={{display:"flex",justifyContent:"flex-end",gap:"var(--arcd-space-2)"}}><Btn v="secondary" onClick={onClose}>Cancelar</Btn><Btn onClick={save} loading={busy&&"Salvando…"}>Cadastrar selecionados</Btn></div></>}
+    </div>)}</div><div style={{display:"flex",justifyContent:"flex-end",gap:"var(--arcd-space-2)"}}><Btn v="secondary" onClick={onClose}>Cancelar</Btn><Btn onClick={save} loading={busy&&"Salvando…"}>{unidades?`Cadastrar ${contar(unidades,"bem","bens")}`:"Cadastrar selecionados"}</Btn></div></>}
   </div></Modal>;
 }
 
@@ -203,15 +210,14 @@ export default function PatrimonioEmpresaView({data,showToast,dispatchCommand}){
         </TaskDisclosure>
         {!isMobile&&newAsset}
       </div>}/>
-    <FilterBar layout="grid" label="Filtros do patrimônio" className="patrimony-filters"><div><Inp label="Buscar" value={search} onChange={setSearch} placeholder="Código, bem, série, IMEI, NF ou fornecedor"/></div><div><Sel label="Situação" value={status} onChange={setStatus} options={[{v:"ativos",l:"Todos, menos baixados"},{v:"todos",l:"Todos, com baixados"}].concat(SEM_DOCUMENTO,STATUS)}/></div></FilterBar>
+    <FilterBar layout="grid" label="Filtros do patrimônio" className="patrimony-filters"><div><Inp label="Pesquisar" value={search} onChange={setSearch} placeholder="Código, bem, série, IMEI, NF ou fornecedor"/></div><div><Sel label="Situação" value={status} onChange={setStatus} options={[{v:"ativos",l:"Todos, menos baixados"},{v:"todos",l:"Todos, com baixados"}].concat(SEM_DOCUMENTO,STATUS)}/></div></FilterBar>
     {/* Nome abre o cadastro; movimentação fica junto ao registro. */}
     <section className="patrimonio-lista" aria-label="Bens patrimoniais">
-      <p className="patrimonio-lista__nota">O bem pertence à empresa. Uma obra pode aparecer apenas como localização temporária.</p>
       {!filtered.length?(assets.length
         ?(search.trim()||status!=="ativos"
           ?<EmptyState inset headingLevel={3} title="Nenhum bem com estes filtros" description="Mude a busca ou a situação para ver os demais bens." action={<Btn v="secondary" onClick={()=>{setSearch("");setStatus("ativos");}}>Limpar filtros</Btn>}/>
           :<EmptyState inset headingLevel={3} title="Nenhum bem ativo" description={`${contar(assets.length,"bem cadastrado","bens cadastrados")}, nenhum ativo: os bens baixados aparecem em Situação › Todos, com baixados.`} action={<Btn v="secondary" onClick={()=>setStatus("todos")}>Ver todos os bens</Btn>}/>)
-        :<EmptyState inset headingLevel={3} title="Nenhum bem cadastrado" description="Cadastre um bem por vez ou importe os itens de uma nota fiscal." action={<div className="flex flex-wrap gap-2 justify-center"><Btn v="secondary" onClick={()=>setEditor(vazio())}><Ic n="plus"/> Novo bem</Btn><Btn v="secondary" onClick={()=>setImporting(true)}><Ic n="receipt"/> Importar nota fiscal</Btn></div>}/>):<>
+        :<EmptyState inset headingLevel={3} title="Nenhum bem cadastrado" description="Use Novo bem para cadastrar um por vez, ou Importar nota fiscal para trazer os itens de uma nota." action={isMobile&&<Btn v="secondary" onClick={()=>setImporting(true)}><Ic n="receipt"/> Importar nota fiscal</Btn>}/>):<>
         {!isMobile&&<div className="patrimonio-lista__cabecalho" aria-hidden="true"><span>Bem</span><span>Situação</span><span>Local e nota fiscal</span><span className="patrimonio-lista__num">Valor de aquisição</span><span/></div>}
         {assetPage.pageCount>1&&<RecordListPagination pagination={assetPage} label="bens patrimoniais"/>}
         {assetPage.rows.map(a=><div key={a.id} className="patrimonio-lista__linha" data-mobile={isMobile||undefined}>
@@ -222,7 +228,7 @@ export default function PatrimonioEmpresaView({data,showToast,dispatchCommand}){
           <div className="patrimonio-lista__acoes">
             {a.active!==false&&<Btn size="sm" v="secondary" onClick={()=>setMove({...JSON.parse(JSON.stringify(a)),reason:""})}>Mover</Btn>}
             <RecordMore label={"Mais ações de "+a.name}>
-              {a.photo?.path&&<Btn size="sm" v="secondary" onClick={async()=>{const tab=window.open("about:blank","_blank");const r=await obterDocumentoPatrimonio(a.photo.path);if(r.ok&&r.url&&tab){tab.location.href=r.url;}else{tab?.close();showToast(r.error||"Não foi possível abrir a foto.","error");}}}>Foto</Btn>}
+              {a.photo?.path&&<Btn size="sm" v="secondary" onClick={()=>abrirArquivo(a.photo.path,showToast,"a foto")}>Foto</Btn>}
               <Btn size="sm" v="secondary" onClick={()=>setHistory(a)}>Histórico</Btn>
               {a.active!==false&&<Btn size="sm" v="secondary" onClick={()=>setStatusEdit({...a,nextStatus:a.status,reason:""})}>Alterar situação…</Btn>}
             </RecordMore>
@@ -230,13 +236,15 @@ export default function PatrimonioEmpresaView({data,showToast,dispatchCommand}){
         </div>)}
       </>}
     </section>
+    {Object.entries({locais:data?.obras,pessoas:(data?.employees||[]).filter(e=>e.active!==false)}).map(([id,itens])=><datalist key={id} id={"patrimonio-"+id}>{[...new Set((itens||[]).map(i=>i.name))].map(nome=><option key={nome} value={nome}/>)}</datalist>)}
     {editor&&<AssetForm asset={editor} setAsset={setEditor} onSave={save} onClose={()=>setEditor(null)} busy={busy} erro={erro} showToast={showToast}/>}
     {importing&&<ImportInvoice data={data} dispatchCommand={dispatchCommand} showToast={showToast} onClose={()=>setImporting(false)}/>}
     {move&&<Modal title="Movimentar patrimônio" onClose={()=>setMove(null)}><div style={{display:"grid",gap:"var(--arcd-space-2)"}}>
       <b>{move.name}</b>
+      <p className="arcd-body-muted">O bem continua da empresa: a obra é só a localização.</p>
       <Sel label="Tipo de localização" value={move.location?.type||"empresa"} onChange={v=>setMove(s=>({...s,location:{...(s.location||{}),type:v}}))} options={LOCAIS}/>
-      <Inp label="Local atual" value={move.location?.label||""} onChange={v=>setMove(s=>({...s,location:{...(s.location||{}),label:v}}))} placeholder="Ex.: Sede, almoxarifado, H2 04"/>
-      <Inp label="Responsável pelo bem" value={move.custodian?.name||""} onChange={v=>setMove(s=>({...s,custodian:{...(s.custodian||{}),name:v,type:v?"external":""}}))}/>
+      <CampoSugerido label="Local atual" list="patrimonio-locais" value={move.location?.label||""} onChange={v=>setMove(s=>({...s,location:{...(s.location||{}),label:v}}))} placeholder="Ex.: Sede, almoxarifado, H2 04"/>
+      <CampoSugerido label="Responsável pelo bem" list="patrimonio-pessoas" value={move.custodian?.name||""} onChange={v=>setMove(s=>({...s,custodian:{...(s.custodian||{}),name:v,type:v?"external":""}}))}/>
       <Inp label="Motivo / observação" value={move.reason||""} onChange={v=>setMove(s=>({...s,reason:v}))}/>
       <Falha>{erro}</Falha>
       <div style={{display:"flex",justifyContent:"flex-end",gap:"var(--arcd-space-2)"}}><Btn v="secondary" onClick={()=>setMove(null)}>Cancelar</Btn><Btn onClick={saveMove} loading={busy&&"Salvando…"}>Registrar movimentação</Btn></div>

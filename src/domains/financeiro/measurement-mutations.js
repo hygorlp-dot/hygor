@@ -113,6 +113,9 @@ export const saveGeneratedClientMeasurements = ({ data, obraId, measurements, ov
     if (!Number.isFinite(Number(item.valorPrevisto)) || Number(item.valorPrevisto) < 0) throw new Error("Uma parcela gerada possui valor inválido.");
   });
   const medicoes=Array.isArray(data?.medicoes) ? data.medicoes : [];
+  // Duas medições com o mesmo id prendem a ativa atrás da cancelada: receber e cancelar achariam a errada.
+  const ids=new Set(medicoes.map(item=>String(item.id)));
+  if (novas.some(item=>ids.size===ids.add(String(item.id)).size)) throw new Error("Uma parcela já existe com esta identificação. Atualize e gere de novo.");
   const chavesNovas=new Set(novas.map(item=>`${item.numeroParcela || ""}|${item.dataVencimento || ""}`));
   const substituiveis=overwrite ? medicoes.filter(item=>item.obraId===obraId&&!inactive(item)&&(
     item.origem==="geracao_contrato" || chavesNovas.has(`${item.numeroParcela || ""}|${item.dataVencimento || ""}`)

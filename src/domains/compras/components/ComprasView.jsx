@@ -7,6 +7,7 @@ import {openReportPreview} from '../../../reports/report-preview.js';
 import {WorkspaceCommandBar,WorkspaceHeading} from '../../../design-system/patterns/WorkspaceCommandBar.jsx';
 import PaymentDialog from '../../../features/financeiro/PaymentDialog.jsx';
 import {dispatchConfirmedAttempt} from '../../../features/workflow/command-attempt.js';
+import {chaveDaTentativa} from '../../../lib/tentativa.js';
 import {useQueuePreferences} from '../../../features/workflow/useQueuePreferences.js';
 import {FilePicker} from '../../../design-system/patterns/FilePicker.jsx';
 import MessageRequestImport,{MessageRequestSource} from './MessageRequestImport.jsx';
@@ -61,7 +62,7 @@ import {
 import { useBreakpoint } from "../../../hooks/useBreakpoint";
 import { LoadingState, ArcdChartTooltip, Badge, Btn, ChartPanel, Ic, Inp, Modal, Sel, TabRow } from "../../../legacy/ui.jsx";
 import { C, C_ARCD_SETOR } from "../../../legacy/palette.js";
-import { FornecedorEditorPilot, ModalCotacaoWhatsApp, fornecedoresParaMateriais, guardaPreco, linkWhatsApp, melhorPrecoHist, mensagemWhatsAppCobranca, mensagemWhatsAppCompra, pedidosEmAtraso, slaSolicitacao, UNIDADES_PADRAO, CATS_MATERIAL } from "../LegacySupport.jsx";
+import { FornecedorEditorPilot, comandoFornecedor, ModalCotacaoWhatsApp, fornecedoresParaMateriais, guardaPreco, linkWhatsApp, melhorPrecoHist, mensagemWhatsAppCobranca, mensagemWhatsAppCompra, pedidosEmAtraso, slaSolicitacao, UNIDADES_PADRAO, CATS_MATERIAL } from "../LegacySupport.jsx";
 import { LinksDocumentosAuditaveis, ModalLegendaDocumento, ModoIADocumento } from "../../../features/financeiro/LegacyDocumentTools.jsx";
 import { arquivoComoDataUrl } from "../../../legacy/files.js";
 import { calcOrcadoComprado, niveisUmOrcamento } from "../budget-tracking";
@@ -180,6 +181,7 @@ function ModalSolicitacaoCompra({form,setForm,onSave,onOpenExisting,basesReferen
       fatorConversao:1,quantidade:"",precoRef:Number(material.precoMedio||0),dataBaseRef:material.dataBaseRef||"",ufRef:material.ufRef||"",orcItemId:"",orcNivel1Id:"",observacao:""}]}));
   };
   const [salvando,setSalvando]=useState(false);
+  const [rascunhoId]=useState(uid);
   const [erros,setErros]=useState({fieldErrors:{},items:[]});
   const [confirmarSaida,setConfirmarSaida]=useState(false);
   const [removido,setRemovido]=useState(null);
@@ -218,7 +220,7 @@ function ModalSolicitacaoCompra({form,setForm,onSave,onOpenExisting,basesReferen
       showToast?.("Revise os campos destacados antes de formalizar a solicitação.","error");return;
     }
     setSalvando(true);
-    try{await onSave(form);}finally{setSalvando(false);}
+    try{await onSave({...form,rascunhoId});}finally{setSalvando(false);}
   };
   const setItem=(id,campo,valor)=>setForm(f=>({...f,itens:f.itens.map(item=>item.id===id?(campo==='unidadeRef'?withReferenceUnit(item,valor):{...item,[campo]:valor}):item)}));
   const setUnidadeCompra=(id,unidadeCompra)=>setForm(f=>({...f,itens:f.itens.map(item=>item.id===id?withPurchaseUnit(item,unidadeCompra):item)}));
@@ -383,6 +385,7 @@ const pedidoDoFormulario=f=>({...f,id:f.id||"__pedido_em_edicao",itens:(f.itens|
 function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc, data, basesReferencia=[],save }) {
   const { formGrid } = useBreakpoint();
   const [salvando,setSalvando]=useState(false);
+  const [rascunhoId]=useState(uid);
   const [confirmarSaida,setConfirmarSaida]=useState(false);
   const inicial=useRef(JSON.stringify(form));
   useUnsavedChanges(form,()=>setForm(null),{busy:salvando});
@@ -391,7 +394,7 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
   const [recusa,setRecusa]=useState(null);
   const erros=recusa?.form===form?recusa.erros:{};
   const enviar=async()=>{if(salvando)return;setSalvando(true);
-    try{const erros=await onSave(form);if(erros){setRecusa({form,erros});window.setTimeout(()=>document.querySelector('.purchase-form-panel [aria-invalid="true"]')?.focus(),0);}}
+    try{const erros=await onSave({...form,rascunhoId});if(erros){setRecusa({form,erros});window.setTimeout(()=>document.querySelector('.purchase-form-panel [aria-invalid="true"]')?.focus(),0);}}
     finally{setSalvando(false);}};
   // Pedido repetido: abre já nos itens, que são o que o operador precisa conferir.
   const itensRepetidosRef=useRef(null);
@@ -915,6 +918,8 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
   const [gerandoLinkAceite,setGerandoLinkAceite]=useState(false);
   const [fornModal, setFornModal] = useState(null);
   const [solModal,setSolModal]=useState(null);
+  // Reenviar o mesmo formulário repete id e chave; corrigido na mesma janela, repete só o id e o servidor recusa o segundo cadastro.
+  const tentativa=useRef(null);
   const budgetRequestAttempt=useRef(null);
   const assistedRequestAttempt=useRef({});
   const [recoveringBudgetRequest,setRecoveringBudgetRequest]=useState(false);
@@ -1248,11 +1253,8 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
   },[pedidosFornecedorAtual]);
   //  Fornecedor
   const salvarForn = async (f) => {
-    const p = { ...f, id: f.id || uid(), nome: f.nome.trim(),
-      categorias: Array.isArray(f.categorias) ? f.categorias : [], ativo: f.ativo !== false };
-    delete p.ramosSugeridos;
     if(!dispatchCommand){showToast("O cadastro seguro do fornecedor exige conexão com o servidor.","error");return;}
-    const result=await dispatchCommand(atual=>{const vigente=(atual.fornecedores||[]).find(x=>x.id===p.id);return {type:OPERATIONAL_COMMAND.SUPPLIER_SAVED,idempotencyKey:`fornecedor-${p.id}-${uid()}`,expectedVersion:Number(vigente?.version||0),actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{supplier:p}};});
+    const result=await dispatchCommand(comandoFornecedor(tentativa,f,currentUser));
     if(!result?.ok){showToast(result?.reason||"O fornecedor não foi confirmado pelo servidor.","error");return;}
     setFornModal(null);
     showToast(f.id ? "Fornecedor atualizado." : "Fornecedor cadastrado.");
@@ -1322,7 +1324,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
       showToast("Informe uma conversão válida para cada material comprado em unidade diferente da referência.","error");return false;
     }
 
-    const solicitacaoId=f.id||uid();
+    const solicitacaoId=f.id||f.rascunhoId;
     let origemMensagem=(f.id||f.origemMensagem?.analisadoEm)?f.origemMensagem||null:null;
     const localSource=origemMensagem?.modo===LOCAL_MESSAGE_MODE;
     if(localSource){
@@ -1358,7 +1360,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
         :localizarMaterialSolicitado(item,materiaisAtualizados);
       const pertenceSolicitacao=material?.solicitacaoOrigemId===solicitacaoId;
       if(!material){
-        const materialId=item.materialId||uid();
+        const materialId=item.materialId||item.id;
         const codigo=item.codigoRef||`SOL-${String(materialId).replace(/[^a-z0-9]/gi,"").slice(-6).toUpperCase()}`;
         material={id:materialId,codigo,descricao:item.descricaoRef,unidade:item.unidadeRef||"UN",
           categoria:"outros",estoqueMin:0,precoMedio:Number(item.precoRef||0),fonteRef:item.fonteRef||"PRÓPRIO",
@@ -1396,28 +1398,23 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
       ...(f.budgetOrigin||anterior?.budgetOrigin?{budgetOrigin:f.budgetOrigin||null}:{}),
       analisadoPor:anterior?.analisadoPor||"",pedidoId:anterior?.pedidoId||"",
       cotacaoIds:anterior?.cotacaoIds||[],aprovacaoInstanciaId:anterior?.aprovacaoInstanciaId||"",itens};
-    const solicitacoesCompraBase=f.id
-      ? (data.solicitacoesCompra||[]).map(s=>s.id===f.id?registro:s)
-      : [...(data.solicitacoesCompra||[]),registro];
-
     // A aprovação nasce no servidor (purchase-approval.js), com a alçada da
     // empresa: a tela não monta nem envia instância de aprovação.
-    const dataFinal={...data,materiais:materiaisAtualizados,solicitacoesCompra:solicitacoesCompraBase};
     if(!dispatchCommand){
       showToast("O salvamento seguro da solicitação exige conexão com o servidor.","error");
       return false;
     }
-    const solicitacaoFinal=(dataFinal.solicitacoesCompra||[]).find(s=>s.id===solicitacaoId)||registro;
-    const catalogMaterials=(dataFinal.materiais||[]).filter(material=>
+    const catalogMaterials=materiaisAtualizados.filter(material=>
       String(material.solicitacaoOrigemId||"")===String(solicitacaoId));
+    const idempotencyKey=chaveDaTentativa(tentativa,`solicitacao-compra-${solicitacaoId}`,{...registro,criadoEm:"",formalizadoEm:"",atualizadoEm:""});
     const buildCommand=atual=>{
       const vigente=(atual.solicitacoesCompra||[]).find(s=>String(s.id)===String(solicitacaoId));
       const command={
         type:OPERATIONAL_COMMAND.PURCHASE_REQUEST_SAVED,
-        idempotencyKey:`solicitacao-compra-${solicitacaoId}-${uid()}`,
-        expectedVersion:Number(vigente?.version||0),
+        idempotencyKey,
+        expectedVersion:f.id?Number(vigente?.version||0):0,
         actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
-        payload:{request:solicitacaoFinal,catalogMaterials},
+        payload:{request:registro,catalogMaterials},
       };
       if(!localSource&&(f.budgetOrigin||anterior?.budgetOrigin))budgetRequestAttempt.current=command;
       return command;
@@ -1565,7 +1562,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
     const itens = (f.itens||[])
       .filter(i => (i.materialId || i.codigoRef) && Number(i.qtd) > 0)
       .map(i => {
-        let materialId=i.materialId||uid();
+        let materialId=i.materialId||i.id||uid();
         if((i.codigoRef||i.descricaoRef)&&!(data.materiais||[]).some(m=>m.id===materialId)&&!novosMateriais.some(m=>m.id===materialId)){
           novosMateriais.push({id:materialId,codigo:maiusculoOrcamento(i.codigoRef||`INT-${String(materialId).slice(-6)}`),descricao:maiusculoOrcamento(i.descricaoRef),
             unidade:maiusculoOrcamento(i.unidadeRef||"UN"),categoria:"outros",estoqueMin:0,
@@ -1614,7 +1611,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
 
     const p = {
       ...Object.fromEntries(Object.keys(ORDER_TERM_FIELDS).map(key=>[key,f[key]||""])),
-      id: f.id || uid(),
+      id: f.id || f.rascunhoId,
       numero: f.numero?.trim() || "",
       ...(f.titulo!==undefined?{titulo:String(f.titulo??"").trim()}:{}),
       obraId: f.obraId || obraAtual,
@@ -1639,11 +1636,12 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
       obs: f.obs || "",
     };
     if(!dispatchCommand){showToast("O salvamento seguro do pedido exige conexão com o servidor.","error");return;}
+    const idempotencyKey=chaveDaTentativa(tentativa,`purchase-order-save-${p.id}`,f);
     const result=await dispatchCommand(atual=>{
       const vigente=(atual.pedidos||[]).find(item=>item.id===p.id);
       return {
         type:OPERATIONAL_COMMAND.PURCHASE_ORDER_SAVED,
-        idempotencyKey:`purchase-order-save-${p.id}-${uid()}`,
+        idempotencyKey,
         expectedVersion:vigente?Number(f.version||0):0,
         actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
         payload:{order:p,newMaterials:novosMateriais,adjustmentReason:String(f.motivoAjuste||"").trim()},
@@ -2381,11 +2379,11 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
                   </div>
                   <div style={{textAlign:"right",flexShrink:0}}>
                     <Badge tone={meta.tone} color={meta.c}>{meta.l}</Badge>
-                    <div style={{marginTop:"var(--arcd-space-half)"}}><Badge color={statusPagamentoPedido(p)==="pago"?C.green:C.orange}>{statusPagamentoPedido(p)==="pago"?`PAGO · ${origemPagamentoLabel(p.origemPagamento)}`:`PREVISTO · ${origemPagamentoLabel(p.origemPagamento)}`}</Badge></div>
-                    {atrasoDe[p.id]&&<div style={{marginTop:"var(--arcd-space-half)"}}><Badge color={C.red}>ATRASADO +{atrasoDe[p.id].diasAtraso}d</Badge></div>}
+                    <div style={{marginTop:"var(--arcd-space-half)"}}><Badge color={statusPagamentoPedido(p)==="pago"?C.green:C.orange}>{statusPagamentoPedido(p)==="pago"?`Pago · ${origemPagamentoLabel(p.origemPagamento)}`:`Previsto · ${origemPagamentoLabel(p.origemPagamento)}`}</Badge></div>
+                    {atrasoDe[p.id]&&<div style={{marginTop:"var(--arcd-space-half)"}}><Badge color={C.red}>Atrasado há {contar(atrasoDe[p.id].diasAtraso,"dia","dias")}</Badge></div>}
                     {p.aceiteFornecedor?.nome
-                      ?<div style={{marginTop:"var(--arcd-space-half)"}}><Badge color={C.green}>ACEITO · {p.aceiteFornecedor.nome} · {fmtDate(p.aceiteFornecedor.data)}</Badge></div>
-                      :(p.envios||[]).length>0&&<div style={{marginTop:"var(--arcd-space-half)"}}><Badge color={C.orange}>ENVIADO · AGUARDANDO ACEITE</Badge></div>}
+                      ?<div style={{marginTop:"var(--arcd-space-half)"}}><Badge color={C.green}>Aceito · {p.aceiteFornecedor.nome} · {fmtDate(p.aceiteFornecedor.data)}</Badge></div>
+                      :(p.envios||[]).length>0&&<div style={{marginTop:"var(--arcd-space-half)"}}><Badge color={C.orange}>Enviado, aguardando aceite</Badge></div>}
                     <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-1)",whiteSpace:"nowrap"}}>
                       {fmt(totalPedido(p))}
                     </p>
@@ -2417,7 +2415,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
                           {completo && " ok"}
                           {/* C2.2: atraso e próxima entrega do item */}
                           {!completo&&(st==="enviado"||st==="parcial")&&(()=>{const a=atrasoDoItem(i,p,today());
-                            if(a.atrasada)return <small style={{display:"block",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-danger-text)",fontWeight:"var(--arcd-font-weight-semibold)"}}>atrasado {a.diasAtraso}d · {a.atrasada.toLocaleString("pt-BR")} {purchaseUnitOf(i)}</small>;
+                            if(a.atrasada)return <small style={{display:"block",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-danger-text)",fontWeight:"var(--arcd-font-weight-semibold)"}}>atrasado há {contar(a.diasAtraso,"dia","dias")} · {a.atrasada.toLocaleString("pt-BR")} {purchaseUnitOf(i)}</small>;
                             return a.proximaData?<small style={{display:"block",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>entrega {fmtDate(a.proximaData)}</small>:null;})()}
                         </span>
                       </div>
@@ -2515,7 +2513,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
         </section>
         <section style={{display:"grid",gridTemplateColumns:isDesktop?"1fr 1fr":"1fr",gap:"var(--arcd-space-2)"}}>
           <div style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3) var(--arcd-space-3)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase"}}>Origem real dos pagamentos</p><div style={{display:"grid",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-2)"}}>{[["Empresa",mapaCompras.origens.empresa,C.blue],["Caixa das obras",mapaCompras.origens.caixa_obra,C.yellowD],["Cliente direto",mapaCompras.origens.cliente_direto,C.purple]].map(([l,v,c])=><div key={l} style={{display:"grid",gridTemplateColumns:"110px 1fr auto",gap:"var(--arcd-space-2)",alignItems:"center"}}><span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{l}</span><div style={{height:6,background:"var(--arcd-surface-muted)",borderRadius:"var(--arcd-radius-pill)",overflow:"hidden"}}><div style={{height:"100%",width:`${mapaCompras.totalPago?Math.min(100,v/mapaCompras.totalPago*100):0}%`,background:c}}/></div><b style={{fontSize:"var(--arcd-type-caption)",color:c}}>{fmt(v)}</b></div>)}</div></div>
-          <div style={{background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3) var(--arcd-space-3)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",textTransform:"uppercase"}}>Veredicto gerencial</p><h4 style={{fontSize:"var(--arcd-type-body)",marginTop:"var(--arcd-space-half)"}}>{mapaCompras.completude>=80&&mapaCompras.alertas.length<=2?"Controle suficiente, com boa rastreabilidade":mapaCompras.completude>=55?"Controle operacional útil, ainda não completo":"Controle insuficiente para uma carteira de obras"}</h4><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)",marginTop:"var(--arcd-space-1)"}}>Para o segmento de construção, o mapa precisa ligar necessidade da frente de serviço, orçamento SINAPI/ORSE, concorrência, frete, prazo prometido, qualidade recebida, pagamento, estoque e consumo. O sistema já cobre esse ciclo; os maiores ganhos agora vêm de preencher previsão, registrar ao menos três propostas e encerrar recebimentos com evidência.</p></div>
+          <div style={{background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3) var(--arcd-space-3)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",textTransform:"uppercase"}}>Veredicto gerencial</p><h4 style={{fontSize:"var(--arcd-type-body)",marginTop:"var(--arcd-space-half)"}}>{mapaCompras.completude>=80&&mapaCompras.alertas.length<=2?"Controle suficiente, com boa rastreabilidade":mapaCompras.completude>=55?"Controle operacional útil, ainda não completo":"Controle insuficiente para uma carteira de obras"}</h4></div>
         </section>
         <section style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",overflow:"hidden"}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",flexWrap:"wrap",padding:"var(--arcd-space-3) var(--arcd-space-3)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>
@@ -2957,7 +2955,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
       {aba === "contratos" && <PurchaseContractsWorkspace key={obraIdsMapa.join("|")} data={data} update={update} dispatchCommand={dispatchCommand} currentUser={currentUser} showToast={showToast} C={C} workIds={obraIdsMapa} onOpenOrder={pedidoId=>setFichaCompra({pedidoId})}/>}
 
       {aba === "forn" && (<>
-        <Btn onClick={()=>setFornModal({id:"",nome:"",nomeFantasia:"",razaoSocial:"",cnpj:"",contato:"",telefone:"",email:"",categorias:[],atividadeCnae:"",situacaoCadastral:"",dataAbertura:"",cep:"",endereco:"",numero:"",complemento:"",bairro:"",cidade:"",uf:"",obs:""})} full>
+        <Btn onClick={()=>setFornModal({id:"",rascunhoId:uid(),nome:"",nomeFantasia:"",razaoSocial:"",cnpj:"",contato:"",telefone:"",email:"",categorias:[],atividadeCnae:"",situacaoCadastral:"",dataAbertura:"",cep:"",endereco:"",numero:"",complemento:"",bairro:"",cidade:"",uf:"",obs:""})} full>
           <Ic n="plus"/> Novo fornecedor
         </Btn>
         {fornecedores.length === 0

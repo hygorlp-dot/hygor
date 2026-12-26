@@ -2,6 +2,7 @@ import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import Estoque from './EstoqueView.jsx';
+import {applyOperationalCommand} from '../../sync/operational-commands.js';
 import {ConfirmacaoHost} from '../../../design-system/patterns/ConfirmacaoHost.jsx';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
@@ -175,6 +176,16 @@ it('Abaixo do mínimo filtra o saldo e Mostrar todo o saldo desfaz',async()=>{
   expect(lista()).toEqual(['Cimento','Areia']);
 });
 
+it('Saldo mostra o valor de cada material, ordena por ele e escreve a unidade por extenso',async()=>{
+  await render({...comSaldo,materiais:[{...comSaldo.materiais[0],unidade:'SC'},comSaldo.materiais[1]]});
+  const linhas=()=>[...container.querySelectorAll('.stock-balance-row')].map(l=>l.textContent.replace(/\s/g,' '));
+  expect(linhas()[0]).toContain('Mínimo 10 sacos · R$ 30,00/saco');
+  expect(linhas()[0]).toContain('2 sacos · R$ 60,00');
+  const ordem=[...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='valor'));
+  await act(async()=>{Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(ordem,'valor');ordem.dispatchEvent(new Event('change',{bubbles:true}));});
+  expect(linhas()[0]).toContain('Areia');expect(linhas()[0]).toContain('R$ 123.450,00');
+});
+
 it('insumos aparecem em páginas de 30',async()=>{
   await abrir({...vazio,materiais:Array.from({length:31},(_,i)=>({id:`m${i}`,descricao:`Material ${i}`,unidade:'un'}))},vi.fn(),'Insumos');
   expect(container.querySelectorAll('button[aria-label^="Editar insumo"]')).toHaveLength(30);
@@ -194,4 +205,76 @@ it('consumo sem a tarefa aponta o campo e não grava; a lista de materiais mostr
   await digitar([...dialogo.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='t1')),'t1');
   await act(async()=>naPagina(dialogo,'Registrar').click());
   expect(dispatch.mock.calls[0][0].payload.movement.tarefaId).toBe('t1');
+});
+
+// Servidor de verdade por trás da tela; `perder` grava e devolve queda de conexão.
+const servidor=dados=>{
+  const s={dados,perder:false,comandos:[]};
+  s.dispatch=async pedido=>{
+    const comando=typeof pedido==='function'?await pedido(s.dados):pedido;s.comandos.push(comando);
+    const r=applyOperationalCommand(s.dados,comando);
+    if(r.ok)s.dados=r.data;
+    if(s.perder){s.perder=false;return {ok:false,status:0,reason:'Sem conexão.'};}
+    return {...r,status:r.ok?200:409};
+  };
+  return s;
+};
+const seletorCom=(raiz,valor)=>[...raiz.querySelectorAll('select')].filter(s=>[...s.options].some(o=>o.value===valor)).at(-1);
+const janela=()=>document.querySelector('[role="dialog"]');
+const casos=[
+  ['movimento','Registrar movimento','Registrar',async d=>{await digitar(seletorCom(d,'m1'),'m1');await digitar(d.querySelector('input[type="number"]'),'3');}],
+  ['transferência','Transferir para outra obra','Enviar',async d=>{await digitar(seletorCom(d,'o2'),'o2');await digitar(seletorCom(d,'m2'),'m2');await digitar(d.querySelector('input[type="number"]'),'3');}],
+  ['baixa por serviço','Baixar materiais de um serviço','Baixar do estoque',async d=>{await digitar(d.querySelector('input[type="number"]'),'1');}],
+];
+it.each(casos)('%s: reenvio após resposta perdida não duplica, corrigido é recusado e janela nova grava outro',async(nome,abre,grava,preencher)=>{
+  const novos=()=>s.dados.movEstoque.length-2;
+  const s=servidor({...comSaldo,obras:[...comSaldo.obras,{id:'o2',name:'Obra Beta',status:'active'}],
+    composicoes:[{id:'c1',codigo:'C-1',nome:'Alvenaria',unidade:'m2',itens:[{materialId:'m1',coef:.5},{materialId:'m2',coef:1}]}]});
+  const lote=nome==='baixa por serviço'?2:1;
+  await abrir(s.dados,s.dispatch);
+  const abrirJanela=async()=>{await act(async()=>botoes().find(b=>b.textContent.trim()===abre).click());await preencher(janela());};
+  const gravar=()=>act(async()=>naPagina(janela(),grava).click());
+  await abrirJanela();
+  s.perder=true;await gravar();
+  expect(novos()).toBe(lote);
+  await gravar();
+  expect(janela()).toBeNull();
+  expect(novos()).toBe(lote);
+  expect(s.comandos[1]).toEqual(s.comandos[0]);
+  // Dois lançamentos iguais e confirmados continuam sendo dois.
+  await abrirJanela();await gravar();
+  expect(janela()).toBeNull();
+  expect(novos()).toBe(2*lote);
+  // Corrigido depois da resposta perdida: chave nova, mesmo id, recusado.
+  await abrirJanela();
+  s.perder=true;await gravar();
+  await digitar(janela().querySelector('input[type="number"]'),'2');await gravar();
+  expect(s.comandos.at(-1).idempotencyKey).not.toBe(s.comandos.at(-2).idempotencyKey);
+  expect(janela()).not.toBeNull();
+  expect(novos()).toBe(3*lote);
+});
+
+it('saída que esgotou o saldo e perdeu a resposta ainda pode ser confirmada pelo reenvio',async()=>{
+  const s=servidor(comSaldo);
+  await abrir(s.dados,s.dispatch);
+  await act(async()=>container.querySelector('button[aria-label="Registrar saída de Cimento"]').click());
+  await digitar(janela().querySelector('input[type="number"]'),'2');
+  s.perder=true;await act(async()=>naPagina(janela(),'Registrar').click());
+  await abrir(s.dados,s.dispatch);
+  await act(async()=>naPagina(janela(),'Registrar').click());
+  expect(janela()).toBeNull();
+  expect(s.dados.movEstoque).toHaveLength(3);
+});
+
+it('o aviso de reposição mostra a obra escolhida e recolhe as demais',async()=>{
+  const materiais=[{id:'m1',descricao:'Cimento',unidade:'sc',estoqueMin:10}];
+  const mov=(id,obraId)=>({id,obraId,materialId:'m1',tipo:'entrada',qtd:2,data:'2026-12-01'});
+  await render({...vazio,obras:[...vazio.obras,{id:'o2',name:'Obra Beta',status:'active'}],materiais,movEstoque:[mov('a','o1'),mov('b','o2')]});
+  const aviso=container.querySelector('[role="status"]');
+  expect(aviso.textContent).toContain('2 materiais abaixo do mínimo em todas as obras');
+  const recolhido=aviso.querySelector('details');
+  expect(recolhido.open).toBe(false);
+  expect(recolhido.textContent).toContain('Ver 1 item de outras obras');
+  expect(recolhido.textContent).toContain('Obra Beta');
+  expect(recolhido.textContent).not.toContain('Obra Alfa');
 });

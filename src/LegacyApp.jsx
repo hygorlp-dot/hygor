@@ -1110,7 +1110,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
             {hasSubTabs&&!operationalWorkspace && (
               <div className="mobile-subnav" style={{
                 display:"flex", gap:"var(--arcd-space-1)", overflowX:"auto", padding:"var(--arcd-space-2) var(--arcd-space-3) var(--arcd-space-1)",
-                borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)55`,
+                borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,
                 scrollbarWidth:"none",
               }}>
                 {activeGroup?.tabs.map(tabId => {

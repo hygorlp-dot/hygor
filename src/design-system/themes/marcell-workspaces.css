@@ -42,16 +42,13 @@
   .planning-toolbar > div:last-child { flex-wrap: wrap; }
   .planning-gantt { min-width: 0; }
   .planning-gantt-header { flex-wrap: wrap; gap: var(--arcd-space-2); }
-  .arcd-main[data-workspace] :is(.budget-management,.budget-analysis) > summary {
+  .arcd-main[data-workspace] .budget-management > summary {
     cursor: pointer; min-height: var(--arcd-control-height); padding: var(--arcd-space-2) var(--arcd-space-2); border: var(--arcd-border-width) solid var(--arcd-border-default); border-radius: var(--arcd-radius-control); font-size: var(--arcd-type-control); color: var(--arcd-text-primary); background: var(--arcd-surface-card,white);
   }
   .budget-bar { gap: var(--arcd-space-2); align-items: center; }
   .arcd-main[data-workspace] .budget-bar__name { flex: 1 1 300px; white-space: normal; min-width: 0; margin: 0; }
   .budget-bar__meta { flex-basis: 100%; order: 2; }
   .budget-management__actions { display: flex; flex-wrap: wrap; gap: var(--arcd-space-1); padding: var(--arcd-space-2) 0; }
-  .budget-analysis { width: 100%; }
-  .budget-analysis .budget-tabs__chips { margin: 0; padding: var(--arcd-space-2) 0; flex-wrap: wrap; }
-  .arcd-main[data-workspace] .budget-tabs:has(.budget-analysis) { padding: var(--arcd-space-2) 0; border: 0; }
   .arcd-main[data-workspace] .budget-kpis { margin: var(--arcd-space-2) 0; }
 }
 @media screen and (min-width:1600px) {
@@ -102,7 +99,6 @@
   .arcd-main[data-workspace] .works-card-body { display: grid !important; grid-template-columns: minmax(120px,1fr) minmax(170px,1.2fr) minmax(120px,1fr); align-items: center; gap: var(--arcd-space-2) var(--arcd-space-3) !important; }
   .works-card-identity { grid-column: 1; }
   .works-card-metrics { grid-column: 2 / 4; }
-  .works-card-health { grid-column: 1; }
   .works-card-body > .works-alerts { grid-column: 2 / 4; }
   .works-card-deadline { grid-column: 1; flex-wrap: wrap; }
   .works-card-open { grid-column: 2; }

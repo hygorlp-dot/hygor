@@ -31,6 +31,18 @@ describe("perguntas de confirmação", () => {
     expect(resposta).toBe(false);
   });
 
+  it("com tamanho mínimo, o botão espera o motivo e o texto curto não se perde", async () => {
+    montar();
+    await act(async () => { pedirMotivo({ title: "Reabrir?", confirmLabel: "Reabrir", minReason: 8 }); });
+    const campo = dialogo().querySelector("textarea");
+    const escrever = texto => act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(campo, texto); campo.dispatchEvent(new Event("input", { bubbles: true })); });
+    await escrever("curto");
+    expect(botao("Reabrir").disabled).toBe(true);
+    expect(campo.value).toBe("curto");
+    await escrever("foto trocada");
+    expect(botao("Reabrir").disabled).toBe(false);
+  });
+
   it("só confirma com motivo, devolve o texto limpo e não reaproveita o motivo anterior", async () => {
     montar();
     let motivo;

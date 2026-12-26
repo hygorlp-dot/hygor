@@ -264,16 +264,31 @@ const agentPriorityActions = ctx => [
   ctx.incompleteEmployees.length && { label: "Abrir Equipes", tab: "equipe" },
 ].filter(Boolean);
 
+// Assunto, palavras que o indicam e a resposta. A ordem decide quando há mais de um.
+const AGENT_TOPICS = [
+  ["ponto", ["ponto", "falt", "pendente", "cadastrar"], agentFormatPendingPoints],
+  ["custo por obra", ["custo", "gasto", "gasta", "m2", "metro"], agentFormatCosts],
+  ["cadastros", ["cadastro", "incompleto", "diaria", "metragem"], agentFormatIncompletes],
+  ["folha", ["folha", "pagamento", "feriado", "salario"], agentFormatPayroll],
+  ["prioridades", ["prioridade", "risco", "alerta", "resumo"], agentFormatPriorities],
+];
+
 const generateLocalAgentAnswer = (data, question) => {
   const ctx = buildAgentContext(data);
   const q = agentNormalize(question);
 
   if (!q.trim()) return agentFormatPriorities(ctx);
-  if (q.includes("ponto") || q.includes("falt") || q.includes("pendente") || q.includes("cadastrar")) return agentFormatPendingPoints(ctx);
-  if (q.includes("custo") || q.includes("gasto") || q.includes("m2") || q.includes("metro") || q.includes("obra")) return agentFormatCosts(ctx);
-  if (q.includes("cadastro") || q.includes("incompleto") || q.includes("diaria") || q.includes("metragem")) return agentFormatIncompletes(ctx);
-  if (q.includes("folha") || q.includes("pagamento") || q.includes("feriado") || q.includes("salario")) return agentFormatPayroll(ctx);
-  if (q.includes("prioridade") || q.includes("risco") || q.includes("alerta") || q.includes("resumo")) return agentFormatPriorities(ctx);
+  const temas = AGENT_TOPICS.filter(([, palavras]) => palavras.some(palavra => q.includes(palavra)));
+  // "Obra" sozinha não diz o assunto: responde sobre custo e avisa o que foi entendido.
+  const vago = !temas.length && q.includes("obra");
+  const [nome, , responder] = vago ? AGENT_TOPICS[1] : temas[0] || [];
+  if (responder) {
+    // "Resumo" e "prioridade" acompanham qualquer assunto; não contam como outro tema.
+    const outros = temas.slice(1).map(([tema]) => tema).filter(tema => tema !== "prioridades");
+    const aviso = vago ? `Entendi que a pergunta é sobre ${nome}. Também respondo sobre ponto, cadastros, folha e prioridades.`
+      : outros.length ? `Entendi que a pergunta é sobre ${nome}. Para ${outros.join(" ou ")}, pergunte em separado.` : "";
+    return [aviso, responder(ctx)].filter(Boolean).join("\n\n");
+  }
 
   return [
     "Não encontrei uma resposta direta para isso. Posso responder sobre ponto, custo por obra, cadastros incompletos, folha e prioridades. Veja a situação geral:",
@@ -378,7 +393,7 @@ export function AgenteIA({ data, showToast, onTab, currentUser = null }) {
   return (
     <div className="anim" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
       <PageHero
-        title="IA"
+        title="Assistente de IA"
         description="Consulta ponto, folha, obras, pendências e custo de mão de obra por m² a partir dos dados cadastrados."
         statsDisclosure
         stats={[
@@ -395,7 +410,7 @@ export function AgenteIA({ data, showToast, onTab, currentUser = null }) {
       </div>}
 
       <FormSection title="Perguntas rápidas">
-        <div style={{ display: "flex", gap: "var(--arcd-space-2)", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: "var(--arcd-space-2)", flexWrap: "wrap", marginTop: "var(--arcd-space-3)" }}>
           {quickPrompts.slice(0, 3).map(atalho)}
           <TaskDisclosure enabled={isMobile} summary="Mais perguntas">{quickPrompts.slice(3).map(atalho)}</TaskDisclosure>
         </div>
@@ -415,7 +430,7 @@ export function AgenteIA({ data, showToast, onTab, currentUser = null }) {
               className={m.role === "user" ? undefined : "mrc-box mrc-box--padded"}
               style={m.role === "user"
                 ? { alignSelf: "flex-end", maxWidth: "86%", whiteSpace: "pre-wrap", padding: "var(--arcd-box-padding)", borderRadius: "var(--arcd-box-radius)", background: "var(--arcd-surface-muted)" }
-                : { whiteSpace: "pre-wrap" }}
+                : { whiteSpace: "pre-wrap", background: "var(--arcd-surface-subtle)" }}
             >
               {m.role === "user" && <strong>Você: </strong>}
               {m.text}
@@ -493,9 +508,9 @@ export function IntegracaoGemini({ showToast, standalone=false }) {
       <li>Crie uma chave de acesso e copie.</li>
       <li>Cole a chave abaixo e valide.</li>
     </ol>
-    <Alert variant="warning" role="note" data-ia-privacy-notice>
-      <AlertTitle>Antes de conectar: privacidade no nível gratuito</AlertTitle>
-      <AlertDescription>No nível gratuito do Gemini, o Google informa que entradas e respostas podem ser usadas para melhorar os produtos dele, e há limites de uso. Avalie isso antes de enviar documentos sigilosos ou dados pessoais pelas funções de IA.</AlertDescription>
+    <Alert role="note" data-ia-privacy-notice>
+      <AlertTitle>Privacidade no nível gratuito</AlertTitle>
+      <AlertDescription>O Google informa que entradas e respostas podem ser usadas para melhorar os produtos dele; avalie isso antes de enviar documentos sigilosos ou dados pessoais.</AlertDescription>
     </Alert>
       <TaskDisclosure summary="Onde a chave é usada e como fica guardada"><p className="arcd-body-muted" style={{maxWidth:"72ch"}}>A chave atende Compras, Financeiro, Diário de obra, Orçamento, Planejamento, auditoria e o agente. Ela fica guardada no servidor e não aparece de novo.</p></TaskDisclosure>
     <div style={{maxWidth:"72ch"}}><Inp label={aiStatus.configured?"Substituir chave de acesso":"Chave de acesso do Gemini"} type={mostrarChave?"text":"password"} autoComplete="off" value={geminiKey} onChange={setGeminiKey} error={erroChave} description="Não envie a chave por mensagem ou e-mail."/></div>

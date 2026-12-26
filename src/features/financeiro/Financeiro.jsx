@@ -7,6 +7,7 @@ import { Button as StandardButton } from "../../components/ui/button.jsx";
 import { contar, OBRA_EM_FOCO_DESCRICAO } from "../../design-system/copy.js";
 import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
 import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
+import { RecordMore } from "../../design-system/primitives/RecordMore.jsx";
 import { WorkspaceCommandBar, WorkspaceHeading } from "../../design-system/patterns/WorkspaceCommandBar.jsx";
 import { WorkspaceNavigation } from "../../design-system/patterns/WorkspaceNavigation.jsx";
 import { RecordAction } from "../../design-system/primitives/RecordAction.jsx";
@@ -58,6 +59,7 @@ import RecordRecoveryPanel from "./RecordRecoveryPanel.jsx";
 import { SessionRenewalFields } from "./RecordRecoveryPanel.jsx";
 import WorkStageCosts from "./WorkStageCosts.jsx";
 import { captureFinancePosition, restoreFinancePosition } from "./navigation-context.js";
+import { chaveDaTentativa } from "../../lib/tentativa.js";
 import { formatInvoiceEditor, invoiceRecoveryFields } from "./record-recovery.js";
 import { useRecordRecovery } from "./useRecordRecovery.js";
 import { useHelpTopic } from "../help/HelpContext.jsx";
@@ -727,6 +729,7 @@ export function Financeiro({ data, update, showToast, currentUser, onOpenWork, d
   },[intent?.sequence]);
   const [expanded, setExpanded] = useSessionState("expanded",null);
   const [payModal, setPayModal] = useState(false);
+  const recebimentoIdRef=useRef(null),recebimentoTentativaRef=useRef(null);
   const [paymentCommandPending,setPaymentCommandPending]=useState(false);
   const [payForm, setPayForm] = useState({ obraId:"", date:today(), amount:"", description:"" });
   const PF = k => v => setPayForm(f=>({...f,[k]:v}));
@@ -809,18 +812,20 @@ export function Financeiro({ data, update, showToast, currentUser, onOpenWork, d
   const savePayment = async() => {
     if(paymentCommandPending)return;
     setPaymentCommandPending(true);
-    const id=uid();
+    // Repetir após uma resposta perdida leva o mesmo id: o servidor não lança o recebimento duas vezes.
+    const id=recebimentoIdRef.current??=uid();
+    const idempotencyKey=chaveDaTentativa(recebimentoTentativaRef,`manual-receipt-create-${id}`,payForm);
     try {
       const result=await dispatchCommand(()=>({
         type:OPERATIONAL_COMMAND.MANUAL_RECEIPT_CREATED,
-        idempotencyKey:`manual-receipt-create-${id}-${uid()}`,
+        idempotencyKey,
         expectedVersion:0,
         actorId:currentUser?.id||"",
         actorName:currentUser?.nome||"",
         payload:{receipt:{...payForm,id}},
       }));
       if(!result?.ok)throw new Error(result?.reason||"O servidor não confirmou o recebimento.");
-      setPayModal(false);
+      recebimentoIdRef.current=null;setPayModal(false);
       setPayForm({obraId:"",date:today(),amount:"",description:""});
       showToast("Recebimento registrado.");
     } catch (error) {
@@ -890,7 +895,7 @@ export function Financeiro({ data, update, showToast, currentUser, onOpenWork, d
 
   const podeAcessarAdministrativoFinanceiro=["admin","financeiro"].includes(currentUser?.role);
   const abasFinanceiras=[["hoje","Hoje"],["caixa","Caixa por conta"],["visao","Visão financeira"],...(podeAcessarAdministrativoFinanceiro?[["etapas","Custos por etapa"],["previsoes","Previsões gerenciais"],["documentos","Documentos"],["relatorios","Relatórios financeiros"],["pagamentos","Pagamentos"],["administrativo","Administrativo"],["fiscal","Notas fiscais"]]:[]),...(currentUser?.role==="admin"?[["fechamento","Fechamento"],["homologacao","Conferência do sistema"]]:[]),["ia","Ler documento com IA"]];
-  const navegacaoFinanceira=<><WorkspaceHeading title="Financeiro" navigation={<WorkspaceNavigation className="financial-navigation" label="Áreas do financeiro" active={areaFinanceira} onChange={value=>{if(value==="previsoes")setForecastView(previous=>({...previous,compactCash:false}));setAreaFinanceira(value);}}
+  const navegacaoFinanceira=<><WorkspaceHeading title="Gestão financeira" navigation={<WorkspaceNavigation className="financial-navigation" label="Áreas do financeiro" active={areaFinanceira} onChange={value=>{if(value==="previsoes")setForecastView(previous=>({...previous,compactCash:false}));setAreaFinanceira(value);}}
     items={abasFinanceiras.filter(([id])=>["hoje","pagamentos","caixa","documentos"].includes(id)).map(([id,label])=>({id,label}))}
     toolsLabel="Mais áreas"
     tools={abasFinanceiras.filter(([id])=>!["hoje","pagamentos","caixa","documentos"].includes(id)).map(([id,label])=>({id,label}))}/>}/>
@@ -1081,7 +1086,7 @@ export function Financeiro({ data, update, showToast, currentUser, onOpenWork, d
       {/* Recebimentos */}
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginTop:"var(--arcd-space-1)"}}>
         <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase"}}>Recebimentos registrados</p>
-        <Btn onClick={()=>setPayModal(true)} size="sm"><Ic n="plus"/> Novo</Btn>
+        <Btn onClick={()=>{if((data.payments||[]).some(item=>item.id===recebimentoIdRef.current))recebimentoIdRef.current=null;setPayModal(true);}} size="sm"><Ic n="plus"/> Novo</Btn>
       </div>
 
       {allPayments.length===0&&<div style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",padding:"var(--arcd-space-5)",textAlign:"center",color:"var(--arcd-text-secondary)",borderRadius:"var(--arcd-box-radius)"}}>Nenhum recebimento registrado ainda.</div>}
@@ -1094,7 +1099,7 @@ export function Financeiro({ data, update, showToast, currentUser, onOpenWork, d
           <div style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)"}}>
             <p style={{fontWeight:"var(--arcd-font-weight-semibold)",fontSize:"var(--arcd-type-section-title)",color:"var(--arcd-success-text)"}}>{fmt(p.amount)}</p>
             <Btn v="secondary" size="sm" onClick={()=>setMemorial({title:p.description,items:[financialEntry(data,p)],context:"Recebimento · data do movimento"})}>Ver memorial</Btn>{p.removable
-              ? <Btn v="destructive" size="sm" disabled={paymentCommandPending} onClick={()=>removePayment(p.sourceId)}>Estornar</Btn>
+              ? <RecordMore className="record-more--end" label={`Mais ações de ${p.description||"recebimento sem descrição"}`}><Btn v="destructive" size="sm" disabled={paymentCommandPending} onClick={()=>removePayment(p.sourceId)}>Estornar recebimento</Btn></RecordMore>
               : <Badge color={C.muted}>Vinculado</Badge>}
           </div>
         </div>

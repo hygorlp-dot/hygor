@@ -181,11 +181,11 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
     ok:      {label:"No prazo", tone:"neutral"},
     sem_data:{label:"Sem data", tone:"neutral"},
   };
-  const novaCotacao = l => setCotModal({ ultima:l.ultimaCotacao, base:l.precoBase, codigo:l.codigo, descricao:l.descricao, unidade:l.unidade, fornecedorId:"", fornecedorNome:"", preco:"", data:today(), obs:"" });
+  const novaCotacao = l => setCotModal({ id:uid(), ultima:l.ultimaCotacao, base:l.precoBase, codigo:l.codigo, descricao:l.descricao, unidade:l.unidade, fornecedorId:"", fornecedorNome:"", preco:"", data:today(), obs:"" });
 
   const linhasFiltradas = curva.linhas
     .filter(l => filtroClasse==="todas" || l.classe===filtroClasse)
-    .filter(l => !situacao || l.statusCompra===situacao)
+    .filter(l => !situacao || (situacao==="economia" ? l.economiaVsBase>0 : l.statusCompra===situacao))
     .filter(l => !obraNome || l.obras.includes(obraNome))
     .filter(l => [l.codigo,l.descricao].join(" ").toLowerCase().includes(busca.trim().toLowerCase()));
   const pesquisasVencidas = linhasFiltradas.filter(l => l.pesquisaVencida);
@@ -207,11 +207,11 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
     const erros = { fornecedor:!f.fornecedorId && !f.fornecedorNome.trim() && "Escolha ou digite o fornecedor.", preco:!(Number(f.preco)>0) && "Informe um preço maior que zero." };
     if(erros.fornecedor||erros.preco){ setCotModal({...f,erros}); requestAnimationFrame(()=>document.querySelector('[role="dialog"] [aria-invalid="true"]')?.focus()); return; }
     const nova = {
-      id: uid(), codigo: f.codigo, descricao: f.descricao, unidade: f.unidade||"UN",
+      id: f.id, codigo: f.codigo, descricao: f.descricao, unidade: f.unidade||"UN",
       fornecedorId: f.fornecedorId||"", fornecedorNome: f.fornecedorId ? fornName(f.fornecedorId) : (f.fornecedorNome||""),
       preco: Number(f.preco), data: f.data||today(), obs: f.obs||"",
     };
-    const result = await update(atual => ({ ...atual, cotacoesMaterial: [...(atual.cotacoesMaterial||[]), nova] }));
+    const result = await update(atual => ({ ...atual, cotacoesMaterial: [...(atual.cotacoesMaterial||[]).filter(c=>c.id!==nova.id), nova] }));
     if(!result?.ok){ showToast(result?.reason||"A cotação não foi salva. Os dados continuam aqui; tente de novo.","error"); return; }
     setCotModal(null);
     showToast(`Cotação de ${f.descricao} registrada.`);
@@ -229,7 +229,7 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
 
   // Uma obra pendente e curva vazia: a causa sobe para o vazio, sem repetir a lista abaixo.
   const unicaPendencia=curva.linhas.length===0&&curva.pendencias.length===1?curva.pendencias[0]:null;
-  const causaPendencia=({orcamento,planejamento})=>[orcamento,planejamento].filter(Boolean).join(" e ");
+  const causaPendencia=({orcamento,planejamento,podePlanejar})=>`${[orcamento,planejamento].filter(Boolean).join(" e ")}.${planejamento&&!podePlanejar?" O planejamento abre depois do orçamento aprovado.":""}`;
   const acoesPendencia=({obra,orcamento,planejamento,podePlanejar})=>{
     const abrirOrc=orcamento&&navigate&&podeAcessarAba(currentUser,"orc"),abrirPlan=planejamento&&podePlanejar&&navigate&&podeAcessarAba(currentUser,"plan");
     if(!abrirOrc&&!abrirPlan)return null;
@@ -251,7 +251,7 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
     <div className="anim" style={{ display:"flex", flexDirection:"column", gap:"var(--arcd-space-3)" }}>
       <PageHero
         title="Curva e preços"
-        description={`Quando comprar cada material e quanto ele custa · ${contar(curva.linhas.length,"material do orçamento","materiais do orçamento")}`}
+        description={`Quando comprar cada material e quanto ele custa${curva.linhas.length?` · ${contar(curva.linhas.length,"material do orçamento","materiais do orçamento")}`:""}`}
         actions={itensUrgentes.length>0&&<Btn size="sm" v="secondary" onClick={()=>setCotWppS(true)}><Ic n="cart"/> Cotar {urgentes.length>20?`20 de ${urgentes.length} urgentes`:contar(urgentes.length,"urgente","urgentes")}</Btn>}
       />
       {cotWppS&&<ModalCotacaoWhatsApp titulo={`Cotação · ${contar(itensUrgentes.length,"item urgente","itens urgentes")}`}
@@ -260,7 +260,7 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
 
       {/* A causa vem no próprio vazio: com uma obra pendente, o vazio diz o que falta e leva à tela certa. */}
       {curva.linhas.length===0&&<EmptyState title="Nenhum material na curva"
-        description={unicaPendencia?`${unicaPendencia.obra.name||unicaPendencia.obra.id}: falta ${causaPendencia(unicaPendencia)}. A curva cruza o orçamento (o que comprar) com o planejamento (quando comprar).`
+        description={unicaPendencia?`${unicaPendencia.obra.name||unicaPendencia.obra.id}: falta ${causaPendencia(unicaPendencia)} A curva cruza o orçamento (o que comprar) com o planejamento (quando comprar).`
           :curva.pendencias.length?`${contar(new Set(curva.pendencias.map(p=>p.obra.id)).size,"obra precisa","obras precisam")} de orçamento ou planejamento. Veja o que falta abaixo.`
           :"Cadastre uma obra com orçamento e planejamento para montar a curva."}
         action={unicaPendencia&&acoesPendencia(unicaPendencia)}/>}
@@ -274,21 +274,21 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
 
       {curva.linhas.length>0&&<>
       {/* KPIs rápidos */}
-      <div className="mrc-kpi-strip mrc-kpi-strip--summary" role="group" aria-label="Resumo da curva">{[["Compra atrasada",totalAtrasado,"curva","atrasado"],["Comprar em até 7 dias",totalUrgente,"curva","urgente"],["Preço a pesquisar",curva.alertasPesquisa.length,"alertas",""],["Economia possível",fmtCompact(economiaPotencial),"precos",""]]
+      <div className="mrc-kpi-strip mrc-kpi-strip--summary" role="group" aria-label="Resumo da curva">{[["Compra atrasada",totalAtrasado,"curva","atrasado"],["Comprar em até 7 dias",totalUrgente,"curva","urgente"],["Preços a pesquisar",curva.alertasPesquisa.length,"alertas",""],["Economia possível",fmtCompact(economiaPotencial),"precos",economiaPotencial>0?"economia":""]]
         .map(([rotulo,valor,area,status])=><div key={rotulo} className="mrc-kpi-strip__item" data-tone={status==="atrasado"&&valor?"danger":undefined}><Button variant="quiet" className="mrc-kpi__action" onClick={()=>abrirLista(area,status)}><span className="mrc-kpi__label">{rotulo}</span><strong className="mrc-kpi__value">{valor}</strong><small className="mrc-kpi__detail">Ver lista</small></Button></div>)}</div>
 
       {/* Abas */}
-      <WorkspaceNavigation label="Áreas de Curva e preços" active={aba} onChange={setAba} items={[{id:"curva",label:"Curva de necessidade"},{id:"precos",label:"Comparação de preços"},{id:"alertas",label:"Pesquisa de preço"}]}/>
+      <WorkspaceNavigation label="Áreas de Curva e preços" active={aba} onChange={setAba} items={[{id:"curva",label:"Curva de necessidade"},{id:"precos",label:"Comparação de preços"},{id:"alertas",label:"Preços a pesquisar"}]}/>
 
       {/* filtros comuns */}
       <FilterBar label="Filtros dos materiais" layout="grid">
         <Inp label="Buscar material" value={busca} onChange={setBusca} placeholder="Nome ou código"/>
         <Sel label="Obra" value={obraNome} onChange={setObraNome} options={[{v:"",l:"Todas as obras"},...[...new Set([...curva.linhas.flatMap(l=>l.obras),...(obraNome?[obraNome]:[])])].map(o=>({v:o,l:o}))]}/>
         <Sel label="Classe" value={filtroClasse} onChange={setFiltroClasse} options={[{v:"todas",l:"Todas as classes"},{v:"A",l:"Classe A"},{v:"B",l:"Classe B"},{v:"C",l:"Classe C"}]}/>
-        <Sel label="Situação da compra" value={situacao} onChange={setSituacao} options={[{v:"",l:"Todas"},...Object.entries(STAT).map(([v,s])=>({v,l:s.label}))]}/>
+        <Sel label="Situação da compra" value={situacao} onChange={setSituacao} options={[{v:"",l:"Todas"},...Object.entries(STAT).map(([v,s])=>({v,l:s.label})),{v:"economia",l:"Abaixo da base"}]}/>
       </FilterBar>
-      <p style={legenda}>Classe A: materiais que somam 80% do valor. B: os 15% seguintes. C: os demais.{obraNome&&" As quantidades somam todas as obras que usam o material."}{urgentes.length>20&&" A mensagem de cotação leva 20 itens por vez; filtre por obra ou classe para cotar os demais."}</p>
-      {filtrado&&!linhasFiltradas.length&&aba!=="alertas"&&<EmptyState title="Nenhum material neste filtro" description="Procure por outro nome ou código, outra obra, classe ou situação." action={botaoLimpar}/>}
+      <p style={legenda}>Classe A: materiais que somam 80% do valor. B: os 15% seguintes. C: os demais.{urgentes.length>20&&" A mensagem de cotação leva 20 itens por vez; filtre por obra ou classe para cotar os demais."}</p>
+      {filtrado&&!linhasFiltradas.length&&aba!=="alertas"&&<EmptyState title="Nenhum material neste filtro" action={botaoLimpar}/>}
 
       </>}
 
@@ -297,7 +297,7 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
         columns={[
           {key:"descricao",header:"Material",hideable:false,render:l=><><b>{l.descricao}</b><div style={detalhe}>{l.fonte} {l.codigo}</div></>},
           {key:"classe",header:"Classe",hideable:false,render:l=><Badge>{l.classe}</Badge>},
-          {key:"quantidade",header:"Quantidade",align:"end",sortable:false,hideable:false,render:l=>`${l.quantidade.toLocaleString("pt-BR")} ${l.unidade}`},
+          {key:"quantidade",header:"Quantidade",align:"end",sortable:false,hideable:false,render:l=>`${l.quantidade.toLocaleString("pt-BR")} ${l.unidade}${obraNome&&l.obras.length>1?" em todas as obras":""}`},
           {key:"dataCompra",header:"Comprar até",hideable:false,render:l=>l.dataCompra?<><b>{fmtDateFull(l.dataCompra)}</b><div style={detalhe}>{l.diasAteComprar<0?`há ${contar(-l.diasAteComprar,"dia","dias")}`:l.diasAteComprar?`em ${contar(l.diasAteComprar,"dia","dias")}`:"hoje"}</div></>:"—"},
           {key:"statusCompra",header:"Situação",hideable:false,sortValue:l=>ordemStatus[l.statusCompra],render:l=><StatusBadge status={l.statusCompra} catalog={STAT}/>},
           {key:"obras",header:"Obras",hideable:false,render:l=>l.obras.join(", ")},
@@ -318,7 +318,7 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
               <div><p style={detalhe}>Base{l.fonte?` (${l.fonte})`:""}</p><p style={forte}>{fmt(l.precoBase)}</p></div>
               <div><p style={detalhe}>Menor cotação</p>{cot?<><p style={tom}>{fmt(cot.preco)}</p><p style={detalhe}>{cot.fornecedorNome} · {fmtDateFull(cot.data)}</p></>:<p style={legenda}>Sem cotação</p>}</div>
               <div><p style={detalhe}>Diferença</p>{cot?<><p style={tom}>{l.economiaVsBase?`${maisBarato?"−":"+"}${fmt(Math.abs(l.economiaVsBase))} (${Math.round(Math.abs(l.economiaPct))}%)`:"Mesmo preço"}</p>
-                {maisBarato&&<p style={detalhe}>Economia de {fmt(l.economiaVsBase*l.quantidade)} no total</p>}</>:<p style={legenda}>—</p>}</div>
+                {maisBarato&&<p style={detalhe}>Economia de {fmt(l.economiaVsBase*l.quantidade)} {obraNome?"em todas as obras":"no total"}</p>}</>:<p style={legenda}>—</p>}</div>
             </div>
             {historico(l)}
           </div>;

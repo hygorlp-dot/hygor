@@ -107,7 +107,7 @@ export default function RentalOperationsPanel({
       console.error("Falha ao montar a central de locações:", failure);
       return { failure: "Não foi possível carregar as locações." };
     }
-    // `attempt` força o recálculo quando o usuário pede "Tentar novamente".
+    // `attempt` força o recálculo quando o usuário pede "Tentar de novo".
   }, [data, view.periodState, view.filters, hoje, obraIdFixo, attempt]);
 
   // Toda mudança de recorte volta à primeira página; só a paginação a preserva.
@@ -123,7 +123,7 @@ export default function RentalOperationsPanel({
     return <div className="ro" aria-busy="true"><div className="ro-skeleton" role="status" aria-label="Carregando locações"><span /><span /><span /><span /><span /></div></div>;
   }
   if (error || computed.failure) {
-    return <div className="ro"><ErrorState title="Não foi possível carregar as locações." description={error || "Os dados das locações vieram incompletos. Nada foi alterado."} action={<Button variant="secondary" onClick={retry}><RefreshCw size={14} aria-hidden="true" /> Tentar novamente</Button>} /></div>;
+    return <div className="ro"><ErrorState title="Não foi possível carregar as locações." description={error || "Os dados das locações vieram incompletos. Nada foi alterado."} action={<Button variant="secondary" onClick={retry}><RefreshCw size={14} aria-hidden="true" /> Tentar de novo</Button>} /></div>;
   }
   const { periodo, all, context, options } = computed;
   const works = options.obras.filter(({ value }) => value !== "all" && value !== NO_WORK && (!obraIdFixo || value === obraIdFixo));
@@ -306,7 +306,7 @@ export default function RentalOperationsPanel({
       {results.sorted.length === 0
         ? <EmptyState
             title={hasRentals ? "Nenhuma locação encontrada para estes filtros." : "Nenhuma locação cadastrada."}
-            description={!hasRentals ? "Escolha um equipamento e uma obra para iniciar o controle de ocupação e cobrança." : nothingInContext ? "Ajuste o período ou limpe os filtros para ver outras locações." : `Há ${context.length} locação(ões) neste contexto em outras situações. Troque a aba acima ou limpe os filtros.`}
+            description={!hasRentals ? "Escolha um equipamento e uma obra para iniciar o controle de ocupação e cobrança." : nothingInContext ? "Ajuste o período ou limpe os filtros para ver outras locações." : `Há ${plural(context.length,"locação","locações")} neste contexto em outras situações. Troque a aba acima ou limpe os filtros.`}
             action={hasRentals ? <Button variant="secondary" onClick={clearAll}>Limpar filtros</Button> : <Button onClick={onNovaLocacao}><Plus size={14} aria-hidden="true" /> Nova locação</Button>} />
         : <>
           <div className="ro-table-wrap" role="region" aria-label="Tabela de locações de equipamentos" tabIndex={0}>

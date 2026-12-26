@@ -1,6 +1,7 @@
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {act} from 'react';
 import {createRoot} from 'react-dom/client';
+import {applyOperationalCommand} from '../../domains/sync/operational-commands.js';
 import {RankingFornecedores} from './RankingFornecedores.jsx';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
@@ -58,7 +59,7 @@ it('busca sem resultado oferece Limpar busca',async()=>{
   expect(container.textContent).toContain('Cimento Forte');
 });
 
-it('CNPJ já cadastrado em outro fornecedor pergunta antes de salvar',async()=>{
+it('CNPJ já cadastrado não oferece salvar: leva ao cadastro existente',async()=>{
   const dispatch=vi.fn(async()=>({ok:true}));
   const pergunta=vi.spyOn(window,'confirm').mockReturnValue(false);
   const host=document.createElement('div');document.body.append(host);const raiz=createRoot(host);
@@ -73,7 +74,8 @@ it('CNPJ já cadastrado em outro fornecedor pergunta antes de salvar',async()=>{
   expect(dispatch).not.toHaveBeenCalled();
   pergunta.mockReturnValue(true);
   await act(async()=>salvar().click());
-  expect(dispatch).toHaveBeenCalledOnce();
+  expect(dispatch).not.toHaveBeenCalled();
+  expect([...document.querySelectorAll('[role=dialog] input')].some(i=>i.value==='Beta')).toBe(true);
   await act(async()=>raiz.unmount());host.remove();pergunta.mockRestore();
 });
 
@@ -138,11 +140,50 @@ it('o segundo clique inverte a ordem, o título diz o critério e quem não tem 
   expect(container.querySelector('th[aria-sort]').getAttribute('aria-sort')).toBe('ascending');
 });
 
-it('com uma proposta só, a nota aparece sem posição e a linha diz o que foi usado',async()=>{
+it('com uma proposta só, a lista diz Poucos dados no lugar da nota e o detalhe mostra a nota',async()=>{
   const cotacoes=[{id:'q',data:hoje,status:'aberta',itens:[{id:'i',qtd:1}],propostas:[{id:'pa',fornecedorId:'a',precos:{i:10}}]}];
   await render({...data,pedidos:[],cotacoes,fornecedores:[{id:'a',nome:'Alfa'}]});
   const linha=container.querySelector('tbody tr');
   expect(linha.querySelector('td').textContent).toBe('—');
-  expect(linha.textContent).toContain('Poucos dados');
+  expect(linha.querySelector('[data-label="Nota geral"]').textContent).toBe('Poucos dados');
   expect(linha.textContent).toContain('1 proposta');
+  await act(async()=>linha.querySelector('button').click());
+  expect(document.querySelector('.supplier-detail-score').textContent).toContain('100nota geral');
+});
+
+it('Limpar filtros aparece só com recorte e volta tudo ao padrão',async()=>{
+  await render(data);
+  const limpar=()=>[...container.querySelectorAll('button')].find(b=>b.textContent==='Limpar filtros');
+  const lista=valor=>[...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value===valor));
+  const mudar=v=>act(async()=>{const s=lista(v);Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,v);s.dispatchEvent(new Event('change',{bubbles:true}));});
+  expect(limpar()).toBeUndefined();
+  await mudar('o1');await mudar('6');await mudar('1');
+  expect(container.textContent).toContain('Obra Alfa · Últimos 6 meses');
+  await act(async()=>limpar().click());
+  expect(container.textContent).toContain('Todas as obras · Últimos 12 meses');
+  expect(container.textContent).not.toContain('Fornecedor Inativo');
+  expect(limpar()).toBeUndefined();
+});
+
+it('fornecedor novo: reenvio após resposta perdida não duplica, corrigido é recusado e janela nova cadastra outro',async()=>{
+  let dados={...data},perder=false;const comandos=[];
+  const dispatch=async montar=>{const c=montar(dados);comandos.push(c);const r=applyOperationalCommand(dados,c);if(r.ok)dados=r.data;
+    if(perder){perder=false;return {ok:false,status:0};}return r;};
+  await render(dados,dispatch);
+  const janela=()=>document.querySelector('[role="dialog"]');
+  const nome=v=>act(async()=>{const i=janela().querySelector('input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,v);i.dispatchEvent(new Event('input',{bubbles:true}));});
+  const abrir=async()=>{await act(async()=>[...container.querySelectorAll('button')].find(b=>b.textContent.includes('Novo fornecedor')).click());await nome('Areial');};
+  const salvar=()=>act(async()=>[...janela().querySelectorAll('button')].find(b=>b.textContent.trim()==='Salvar').click());
+  const total=()=>dados.fornecedores.length-2;
+  await abrir();perder=true;await salvar();await salvar();
+  expect(janela()).toBeNull();
+  expect(total()).toBe(1);
+  expect(comandos[1]).toEqual(comandos[0]);
+  expect(dados.fornecedores.at(-1)).not.toHaveProperty('rascunhoId');
+  await abrir();await salvar();
+  expect(total()).toBe(2);
+  await abrir();perder=true;await salvar();await nome('Areial Sul');await salvar();
+  expect(janela()).not.toBeNull();
+  expect(total()).toBe(3);
+  expect(dados.fornecedores.some(f=>f.nome==='Areial Sul')).toBe(false);
 });

@@ -78,7 +78,7 @@ export function PurchaseWorkspace({ model, area, filters, onFiltersChange, onOpe
   const groups = agruparFilaCompras(rows, filters.group, supplierName);
   const totals = resumoDaFila(source);
   const moneyHint = value => value > 0 ? ` · ${money(value)}` : "";
-  const valorOu = (value,count,vazio="Nenhum em andamento") => value > 0 ? money(value) : count ? `${contar(count,"registro","registros")} ainda sem preço` : vazio;
+  const valorOu = (value,count,vazio="Nenhum em andamento") => value > 0 ? money(value) : count ? "Valor ainda não informado" : vazio;
   const renderRow = row => <tr key={`${row.type}-${row.id}`} data-record={`${row.type}:${row.id}`}>
           <td data-label="Registro / obra"><RecordAction aria-label={`Consultar ${row.code}`} onClick={()=>inspect(row)}>{row.code}</RecordAction><span>{row.obra}</span><small>{stageLabels[row.stage]}</small></td>
           <td data-label="Material e situação"><strong className="purchase-row-title">{row.title}</strong><span>{row.detail}</span>{row.total != null && <small className="purchase-money">{money(row.total)}</small>}</td>
@@ -111,7 +111,7 @@ export function PurchaseWorkspace({ model, area, filters, onFiltersChange, onOpe
     <div className="purchase-queue-panel">
 
       <div className="purchase-order-count-row">
-        <p className="purchase-result-count" role="status">{contar(rows.length,"registro","registros")}{filtered ? ` de ${source.length}${moneyHint(resumoDaFila(rows).valor)}` : ""} · {groups.length && layout==='table' ? `${contar(groups.length,"grupo","grupos")}, mais atrasados primeiro` : ordem ? "ordem da coluna escolhida" : "prioridades por prazo"}</p>
+        <p className="purchase-result-count" role="status">{contar(rows.length,"registro","registros")}{filtered ? ` de ${source.length}${moneyHint(resumoDaFila(rows).valor)}` : ""}{rows.length>0&&` · ${groups.length && layout==='table' ? `${contar(groups.length,"grupo","grupos")}, mais atrasados primeiro` : ordem ? "ordem da coluna escolhida" : "prioridades por prazo"}`}</p>
         <span className="purchase-clear-actions">
           {exportButton?.(rows)}
           {filters.query && <Button variant="quiet" size="sm" onClick={clearSearch}>Limpar busca</Button>}
@@ -141,7 +141,7 @@ export function PurchaseWorkspace({ model, area, filters, onFiltersChange, onOpe
           </tbody>;
         }) : <tbody>{rows.slice(currentPage * 20, currentPage * 20 + 20).map(renderRow)}</tbody>}
       </table></div> : <EmptyState inset headingLevel={3} title={filtered ? (filters.query && !otherFilters ? `Nada encontrado para “${filters.query.trim()}”` : "Nenhum resultado para estes filtros") : EMPTY_TITLE[area]}
-        description={filtered ? "Procure pelo código (SC-0002 ou SC0002), pelo título, por um material, fornecedor ou obra. Também é possível alterar o prazo ou limpar os filtros." : `${EMPTY_TEXT[area]}${scope ? ` Recorte: ${scope}.` : ""}`}
+        description={filtered ? "Procure pelo código (SC-0002 ou SC0002), título, material, fornecedor ou obra." : `${EMPTY_TEXT[area]}${scope ? ` Recorte: ${scope}.` : ""}`}
         action={filtered ? (filters.query && !otherFilters ? <Button variant="secondary" onClick={clearSearch}>Limpar busca</Button> : <Button variant="secondary" onClick={clear}>Mostrar todos os registros</Button>) : area === "fila" ? emptyAction : null}/>}
       {layout!=='kanban' && !groups.length && rows.length > 20 && <div className="purchase-pagination"><Button variant="secondary" size="sm" disabled={!currentPage} onClick={() => setPage(currentPage - 1)}>Anterior</Button><span>Página {currentPage + 1} de {Math.ceil(rows.length / 20)}</span><Button variant="secondary" size="sm" disabled={(currentPage + 1) * 20 >= rows.length} onClick={() => setPage(currentPage + 1)}>Próxima</Button></div>}
     </div>

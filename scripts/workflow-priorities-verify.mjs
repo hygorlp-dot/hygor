@@ -54,7 +54,7 @@ try{for(const width of (process.env.WORKFLOW_WIDTH?[Number(process.env.WORKFLOW_
  await page.getByRole('heading',{name:'Decisão do mapa de cotação',exact:true}).waitFor();assert.equal(commands.length,0);
  await page.locator('.arcd-modal-panel').getByRole('button',{name:'Cancelar',exact:true}).click();
  // Finance keeps its own area while receiving the current work scope.
- await open('Gestão financeira');await page.getByRole('heading',{name:'Financeiro',exact:true}).waitFor();await capture('finance-scope');
+ await open('Gestão financeira');await page.getByRole('heading',{name:'Gestão financeira',exact:true}).waitFor();await capture('finance-scope');
  assert.equal(await page.locator('.workspace-header__scope select').inputValue(),'a');
  await area('Áreas do financeiro','documentos','Documentos');await page.getByLabel('Pesquisar documento ou fornecedor').fill('Depósito');
  await open('Planejamento');await open('Gestão financeira');assert.equal(await page.getByLabel('Pesquisar documento ou fornecedor').inputValue(),'Depósito');await capture('finance-return');

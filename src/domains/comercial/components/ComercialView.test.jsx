@@ -162,3 +162,16 @@ it('clientes: a busca acha por documento com ou sem pontuação e oferece limpar
  act(()=>botao(el,'Limpar busca').click());
  expect(cartoes()).toHaveLength(2);
 });
+
+it('painel: a fase abre o Pipeline só com ela, e Limpar filtros traz as demais',()=>{
+ const onTab=vi.fn(),tela=sessao(onTab),el=render(tela('com_workspace'));
+ act(()=>el.querySelector('button[aria-label^="Abrir a fase Proposta no Pipeline"]').click());
+ expect(onTab).toHaveBeenCalledWith('com_funil');
+ act(()=>root.render(tela('com_pipeline')));
+ expect([...el.querySelectorAll('.pipeline-board h2')].map(h=>h.textContent)).toEqual(['Proposta']);
+ const fase=[...el.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.textContent==='Todas as fases'));
+ change(fase,'reuniao');
+ expect(el.textContent).toContain('Nenhuma oportunidade com estes filtros');
+ act(()=>botao(el,'Limpar filtros').click());
+ expect(el.querySelectorAll('.pipeline-board__card')).toHaveLength(3);
+});

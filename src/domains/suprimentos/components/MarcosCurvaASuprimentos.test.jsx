@@ -22,6 +22,8 @@ it('orçamento sem composição explica por que não há insumos e bloqueia a pr
   expect(gerar.disabled).toBe(true);
   expect(gerar.getAttribute('aria-describedby')).toBe('abc-sem-insumos');
   expect(host.textContent).toContain('Antes do passo 1');expect(host.textContent).not.toContain('Perfil de fornecimento');
+  expect(host.querySelectorAll('[aria-label="Passos da Curva A"] li')).toHaveLength(3);
+  expect(host.textContent).toContain('Faltam materiais nas composições');
   // Sem curva aprovada não há o que contar: a faixa de zeros não aparece.
   expect(host.querySelector('[aria-label="Indicadores da Curva A"]')).toBeNull();
 });

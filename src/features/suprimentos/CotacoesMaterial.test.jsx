@@ -15,7 +15,8 @@ it('obra sem orçamento e sem planejamento aparece como pendência e a curva fic
   expect(container.textContent).toContain('Curva e preços');
   expect(container.textContent).toContain('Nenhum material na curva');
   expect(container.textContent).toContain('Obra Alfa');
-  expect(container.textContent.toLowerCase()).toContain('falta orçamento aprovado e planejamento');
+  expect(container.textContent.toLowerCase()).toContain('falta orçamento aprovado e planejamento. o planejamento abre depois do orçamento aprovado.');
+  expect(container.textContent).not.toContain('0 materiais');
 });
 
 it('com uma obra pendente, a causa e o caminho ficam no próprio vazio, sem lista repetida abaixo',async()=>{
@@ -44,7 +45,7 @@ const achar=(raiz,texto)=>[...raiz.querySelectorAll('button')].find(b=>b.textCon
 it('cotação: erro no campo, falha do servidor mantém o formulário e grava sobre os dados vigentes',async()=>{
   const update=vi.fn().mockResolvedValueOnce({ok:false}).mockResolvedValueOnce({ok:true});
   await act(async()=>root.render(<CotacoesMaterial data={curvaData} update={update} showToast={vi.fn()} onTab={()=>{}} currentUser={{id:'u1',role:'admin'}}/>));
-  await act(async()=>(achar(container,'Pesquisa de preço')).click());
+  await act(async()=>(achar(container,'Preços a pesquisar')).click());
   await act(async()=>container.querySelector('button[aria-label="Registrar cotação de Cimento"]').click());
   const dialogo=()=>document.querySelector('[role="dialog"]');
   await act(async()=>achar(dialogo(),'Salvar cotação').click());
@@ -58,13 +59,17 @@ it('cotação: erro no campo, falha do servidor mantém o formulário e grava so
   expect(dialogo()).toBeNull();
   const gravado=update.mock.calls[1][0]({...curvaData,cotacoesMaterial:[{id:'outra'}]});
   expect(gravado.cotacoesMaterial).toHaveLength(2);
+  // Repetir depois da falha usa o mesmo registro: se a primeira tentativa chegou, não duplica.
+  const primeira=update.mock.calls[0][0](curvaData).cotacoesMaterial[0];
+  expect(gravado.cotacoesMaterial[1].id).toBe(primeira.id);
+  expect(update.mock.calls[1][0]({...curvaData,cotacoesMaterial:[primeira]}).cotacoesMaterial).toHaveLength(1);
   expect(gravado.cotacoesMaterial[1]).toMatchObject({codigo:'C1',fornecedorNome:'Depósito',preco:4});
   expect(gravado.cotacoesMaterial[1].erros).toBeUndefined();
 });
 
-it('a busca vale também em Pesquisa de preço',async()=>{
+it('a busca vale também em Preços a pesquisar',async()=>{
   await act(async()=>root.render(<CotacoesMaterial data={curvaData} update={vi.fn()} showToast={vi.fn()} onTab={()=>{}} currentUser={{id:'u1',role:'admin'}}/>));
-  await act(async()=>achar(container,'Pesquisa de preço').click());
+  await act(async()=>achar(container,'Preços a pesquisar').click());
   await escrever(container.querySelector('input'),'areia');
   expect(container.textContent).toContain('Nenhum material deste filtro passou do prazo');
 });
@@ -128,16 +133,27 @@ it('o indicador abre a lista filtrada e o vazio da pesquisa limpa os filtros',as
   expect(container.textContent).toContain('Nenhum material neste filtro');
   await act(async()=>indicador('Compra atrasada').click());
   expect(container.textContent).toContain('Cimento');
-  await act(async()=>achar(container,'Pesquisa de preço').click());
+  await act(async()=>achar(container,'Preços a pesquisar').click());
   await escrever(container.querySelector('input'),'areia');
   await act(async()=>achar(container,'Limpar filtros').click());
   expect(container.querySelector('button[aria-label="Registrar cotação de Cimento"]')).not.toBeNull();
 });
 
+it('Economia possível abre a comparação só com o que economiza',async()=>{
+  const itens=[...curvaData.orcamentos[0].itens,{...curvaData.orcamentos[0].itens[0],id:'i2',codigo:'C2',descricao:'Areia'}];
+  await abrirCurva({...curvaData,orcamentos:[{...curvaData.orcamentos[0],itens}],cotacoesMaterial:[{id:'a',codigo:'C1',preco:4,data:'2020-01-01'},{id:'b',codigo:'C2',preco:6,data:'2020-01-01'}]});
+  await act(async()=>[...container.querySelectorAll('.mrc-kpi__action')].find(b=>b.textContent.startsWith('Economia possível')).click());
+  const registrar=nome=>container.querySelector(`button[aria-label="Registrar cotação de ${nome}"]`);
+  expect(registrar('Cimento')).not.toBeNull();expect(registrar('Areia')).toBeNull();
+  await act(async()=>achar(container,'Comparação de preços').click());
+  await act(async()=>[...container.querySelectorAll('.mrc-kpi__action')].find(b=>b.textContent.startsWith('Preços a pesquisar')).click());
+  expect(registrar('Areia')).not.toBeNull();
+});
+
 it('a recusa ao salvar a cotação mostra o motivo do servidor',async()=>{
   const update=vi.fn(async()=>({ok:false,reason:'Outra pessoa alterou as cotações.'})),showToast=vi.fn();
   await act(async()=>root.render(<CotacoesMaterial data={curvaData} update={update} showToast={showToast} onTab={()=>{}} currentUser={{id:'u1',role:'admin'}}/>));
-  await act(async()=>achar(container,'Pesquisa de preço').click());
+  await act(async()=>achar(container,'Preços a pesquisar').click());
   await act(async()=>container.querySelector('button[aria-label="Registrar cotação de Cimento"]').click());
   const dialogo=document.querySelector('[role="dialog"]');
   await escrever(dialogo.querySelector('select'),'f1');
@@ -145,4 +161,15 @@ it('a recusa ao salvar a cotação mostra o motivo do servidor',async()=>{
   await act(async()=>achar(dialogo,'Salvar cotação').click());
   expect(update).toHaveBeenCalledOnce();
   expect(showToast).toHaveBeenCalledWith('Outra pessoa alterou as cotações.','error');
+});
+
+it('com uma obra filtrada, a quantidade diz que soma todas as obras quando o material está em mais de uma',async()=>{
+  const orc=id=>({...curvaData.orcamentos[0],id,obraId:id});
+  await abrirCurva({...curvaData,obras:[{id:'o1',name:'Obra Alfa'},{id:'o2',name:'Obra Beta'}],planos:['o1','o2'].map(obraId=>({...curvaData.planos[0],obraId})),
+    orcamentos:['o1','o2'].map(orc),budgetBaselines:['o1','o2'].map(id=>({id,obraId:id,tipo:'controle',ativo:true,budgetId:id}))});
+  await act(async()=>achar(container,'Curva de necessidade').click());
+  await escrever([...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='Obra Beta')),'');
+  expect(container.textContent).not.toContain('em todas as obras');
+  await escrever([...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='Obra Beta')),'Obra Beta');
+  expect(container.textContent).toContain('20 KG em todas as obras');
 });

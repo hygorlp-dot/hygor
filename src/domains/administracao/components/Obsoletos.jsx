@@ -3,12 +3,13 @@ import { useState } from "react";
 import { EmptyState } from "../../../design-system/patterns/FeedbackState.jsx";
 import { useRecordPage } from "../../../design-system/data/useRecordPage.js";
 import { RecordListPagination } from "../../../design-system/data/RecordListPagination.jsx";
+import { FilterBar as UiFilterBar } from "../../../design-system/patterns/FilterBar.jsx";
 import { PageHeader } from "../../../design-system/patterns/PageHeader.jsx";
 import { Badge } from "../../../design-system/primitives/Badge.jsx";
 import { confirmar } from "../../../design-system/confirmacao.js";
 import { Tabs as UiTabs, TabsList as UiTabsList, TabsTrigger as UiTabsTrigger } from "../../../components/ui/tabs.jsx";
 // Componentes de abas sem tipos declarados: mesma base usada no resto da Administração.
-const Tabs = /** @type {any} */ (UiTabs), TabsList = /** @type {any} */ (UiTabsList), TabsTrigger = /** @type {any} */ (UiTabsTrigger);
+const Tabs = /** @type {any} */ (UiTabs), TabsList = /** @type {any} */ (UiTabsList), TabsTrigger = /** @type {any} */ (UiTabsTrigger), FilterBar = /** @type {any} */ (UiFilterBar);
 import { useBreakpoint } from "../../../hooks/useBreakpoint.js";
 import { fmt, fmtDate, uid } from "../../../legacy/format.js";
 import { Btn, Inp, Sel } from "../../../legacy/ui.jsx";
@@ -29,7 +30,11 @@ const situacaoObra = obra => obra.status === "paused" ? "Pausada" : "Concluída"
 export function Obsoletos({ data, update, showToast, onTab, dispatchCommand }) {
   const { cols } = useBreakpoint();
   const [visao, setVisao] = useWorkspaceState("obsoletos", "visao", "obras");   // obras | equipe
-  const [busca, setBusca] = useWorkspaceState("obsoletos", "busca", "");
+  // Cada aba guarda a própria pesquisa.
+  const [buscas, setBuscas] = useWorkspaceState("obsoletos", "buscas", /** @type {Record<string, string>} */ ({}));
+  const busca = buscas[visao] || "";
+  /** @param {string} valor */
+  const setBusca = valor => setBuscas({ ...buscas, [visao]: valor });
   const [situacao, setSituacao] = useWorkspaceState("obsoletos", "situacao", "");   // done | paused
   const [ocupado, setOcupado] = useState("");
 
@@ -94,15 +99,17 @@ export function Obsoletos({ data, update, showToast, onTab, dispatchCommand }) {
   return (
     <div className="anim" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
       <PageHeader className="workspace-header" title="Arquivo de obras e pessoas" description="Obras concluídas ou pausadas e funcionários desligados, para consulta e reativação."/>
-      <Tabs value={visao} onValueChange={/** @param {string} id */ id => { setVisao(id === "equipe" ? "equipe" : "obras"); setBusca(""); }}>
+      <Tabs value={visao} onValueChange={/** @param {string} id */ id => setVisao(id === "equipe" ? "equipe" : "obras")}>
         <TabsList className="mrc-submenu" aria-label="Itens do arquivo">
           <TabsTrigger value="obras">Obras · {obrasInativas.length}</TabsTrigger>
           <TabsTrigger value="equipe">Pessoas · {equipeInativa.length}</TabsTrigger>
         </TabsList>
       </Tabs>
 
-      {total > 0 && <Inp label="Pesquisar" value={busca} onChange={setBusca} placeholder={visao === "obras" ? "Nome, endereço, engenheiro ou situação" : "Nome, função ou motivo"} />}
-      {visao === "obras" && total > 0 && <Sel label="Situação" value={situacao} onChange={setSituacao} options={[{ v: "", l: "Concluídas e pausadas" }, { v: "done", l: "Concluídas" }, { v: "paused", l: "Pausadas" }]} />}
+      {total > 0 && <FilterBar layout="grid" label="Filtros do arquivo">
+        <Inp label="Pesquisar" value={busca} onChange={setBusca} placeholder={visao === "obras" ? "Nome, endereço, engenheiro ou situação" : "Nome, função ou motivo"} />
+        {visao === "obras" && <Sel label="Situação" value={situacao} onChange={setSituacao} options={[{ v: "", l: "Concluídas e pausadas" }, { v: "done", l: "Concluídas" }, { v: "paused", l: "Pausadas" }]} />}
+      </FilterBar>}
 
       {total === 0
         ? <EmptyState title={visao === "obras" ? "Nenhuma obra no arquivo" : "Nenhuma pessoa no arquivo"}
