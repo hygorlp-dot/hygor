@@ -190,3 +190,22 @@ it('Adiantamentos avisa que o valor é o original e não abate parcelas; sem adi
   expect(campo('Adiantamentos').value).toBe('300');
   expect(container.textContent).toContain('Soma dos valores originais, sem abater as parcelas já descontadas na folha.');
 });
+
+it('cancelada no histórico a rescisão que ficou sem resposta, salvar o rascunho cria outra',async()=>{
+  vi.spyOn(window,'confirm').mockReturnValue(true);
+  const ids=[],dispatchCommand=vi.fn(async criar=>{const c=criar({rescisoes:[]});if(c.payload.rescission){ids.push(c.payload.rescission.id);return {ok:false,reason:'Sem resposta'};}return {ok:true};});
+  await montar({dispatchCommand});await escolherAna();
+  await escrever(campo('Motivo da rescisão'),'pedido_demissao');await escrever(campo('Dias trabalhados no mês'),'10');
+  await act(async()=>botao('Salvar no histórico').click());
+  const base=data();base.rescisoes=[{id:ids[0],empName:'Ana Souza',totalLiquido:10}];
+  await montar({data:base,dispatchCommand});
+  const aba=t=>[...container.querySelectorAll('.tab-row__tab')].find(b=>b.textContent.trim().startsWith(t));
+  const noDoc=t=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===t);
+  await act(async()=>aba('Histórico').click());
+  await act(async()=>noDoc('Cancelar rescisão').click());
+  await escrever(document.querySelector('[role="dialog"] textarea'),'Lançada em dobro');
+  await act(async()=>noDoc('Confirmar cancelamento').click());
+  await act(async()=>aba('Cálculo').click());
+  await act(async()=>botao('Salvar no histórico').click());
+  expect(ids).toHaveLength(2);expect(ids[1]).not.toBe(ids[0]);
+});

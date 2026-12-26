@@ -3739,7 +3739,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
 
         {/* Modal novo orçamento */}
         {novoModal && (
-          <Modal title="Novo orçamento" onClose={()=>setNovoModal(false)} footer={<>
+          <Modal title="Novo orçamento" onClose={()=>enviandoOrc||setNovoModal(false)} footer={<>
             <Btn v="ghost" disabled={!!enviandoOrc} onClick={()=>setNovoModal(false)}>Cancelar</Btn>
             <Btn loading={enviandoOrc?"Criando…":false} onClick={()=>enviarOrc("criar",criarOrc)}><Ic n="check"/> Criar</Btn>
           </>}>
@@ -4557,8 +4557,8 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
 
       {/* Modal: BDI - Acórdão 2622/2013-TCU */}
       {editMetaModal && (
-        <Modal title="Editar dados do orçamento" onClose={()=>setEditMetaModal(false)} wide footer={<>
-          <Btn v="ghost" onClick={()=>setEditMetaModal(false)}>Cancelar</Btn>
+        <Modal title="Editar dados do orçamento" onClose={()=>enviandoOrc||setEditMetaModal(false)} wide footer={<>
+          <Btn v="ghost" disabled={!!enviandoOrc} onClick={()=>setEditMetaModal(false)}>Cancelar</Btn>
           <Btn loading={enviandoOrc?"Salvando…":false} onClick={()=>enviarOrc("dados",salvarDadosOrc)}><Ic n="check"/> Salvar dados</Btn>
         </>}>
           <div className="mrc-dialog-fields">

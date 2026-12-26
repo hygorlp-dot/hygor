@@ -41,6 +41,13 @@ import { sessionContext } from "../../lib/session-context.js";
 import { gerarFichaFuncionarioPDF } from "../../reports/legacy-standard.js";
 import { lazyWithCssRetry as lazy } from "../../lib/lazy-with-css-retry.js";
 
+// O dia como o servidor o guarda: falta e afins não têm horas; textos vêm aparados. Serve para saber se alguém mexeu depois.
+const retratoDoDia=registro=>{
+  if(!registro?.status)return "";
+  const horas=["P","M"].includes(registro.status)?["entrada","intervaloSaida","intervaloRetorno","saida"].map(campo=>registro[campo]||"").concat(["ot","workedMinutes","atrasoMin"].map(campo=>Number(registro[campo]||0))):[];
+  return JSON.stringify([registro.status,registro.obraId||"",String(registro.note||"").trim(),String(registro.role||"").trim(),...horas]);
+};
+
 const SincronizarBatidas = lazy(() => import("../../domains/ponto-eletronico/components/SyncBiometricAttendance.jsx").then(module => ({ default: module.SyncBiometricAttendance })));
 export const pointOperationId=()=>crypto.randomUUID();
 const focarErro=()=>requestAnimationFrame(()=>document.querySelector('[role="dialog"] [aria-invalid="true"]')?.focus());
@@ -473,7 +480,7 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
   };
   // Volta o dia como estava, se ninguém mexeu depois. Atestado tem arquivo próprio e fica de fora.
   const podeDesfazer=ultima&&diasCiclo.includes(ultima.date)&&![ultima.anterior?.status,ultima.registro.status].includes("AT")
-    &&(attendanceFor(ultima.emp.id,ultima.date)?.status||null)===(ultima.registro.status||null);
+    &&retratoDoDia(attendanceFor(ultima.emp.id,ultima.date))===retratoDoDia(ultima.registro);
   const situacaoDoMenu=menu&&(attendanceFor(menu.employee.id,menu.date)?.status||null);
   const diasTexto=n=>n.toLocaleString("pt-BR",{maximumFractionDigits:1});
   const larguraNome=isMobile?128:220,larguraDias=isMobile?48:64;

@@ -451,6 +451,12 @@ it('na Gestão do ponto Desfazer regrava o dia como estava e some se o dia mudou
   const desfazer=()=>[...container.querySelectorAll('button')].find(b=>b.textContent.trim()==='Desfazer');
   await abrirGeral({dispatchAttendanceCommand:comando},comStatus('M'));
   expect(desfazer()).toBeUndefined();
+  // Outra pessoa manteve a falta, mas anotou algo ou trocou a obra: desfazer apagaria isso.
+  for(const mudanca of [{note:'Avisou antes'},{obraId:'o2'}]){
+    const novo=comStatus('F');Object.assign(novo.attendance.e1['2026-11-23'],mudanca);
+    await abrirGeral({dispatchAttendanceCommand:comando},novo);
+    expect(desfazer()).toBeUndefined();
+  }
   await abrirGeral({dispatchAttendanceCommand:comando},comStatus('F'));
   await act(async()=>desfazer().click());
   expect(comando.mock.calls[1][0]).toMatchObject({action:'attendance-upsert',date:'2026-11-23',record:{status:'P',entrada:'07:00',saida:'16:00',ot:1}});

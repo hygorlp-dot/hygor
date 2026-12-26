@@ -145,9 +145,9 @@ export default function Licenciamento({ data, showToast, obraIdFixo="", currentU
   // O documento com aviso continua à vista mesmo que a nova situação o tire do filtro.
   const docsVisiveis=g=>lic.docs.filter(d=>(d.grupo||"Outros")===g&&d.nome.toLocaleLowerCase("pt-BR").includes(termo)&&(filtro==="todos"||d.id===aviso?.id||(filtro==="pendentes"?(check.itens?.[d.id]?.status||"pendente")==="pendente":semResponsavel.includes(d))));
   // Só troca quem ainda está como a pessoa viu: Aplicar e Desfazer não passam por cima de mudança posterior.
-  const trocarResponsavel=(docs,de,para)=>salvar(base=>{const itens={...base.itens};docs.forEach(d=>{if((itens[d.id]?.responsavelId||"")===de)itens[d.id]={...itens[d.id],responsavelId:para};});return {itens};});
+  const trocarResponsavel=async(docs,de,para)=>{let trocados=[];const ok=await salvar(base=>{const itens={...base.itens};trocados=docs.filter(d=>(itens[d.id]?.responsavelId||"")===de);trocados.forEach(d=>{itens[d.id]={...itens[d.id],responsavelId:para};});return {itens};});return ok&&trocados;};
   // A escolha só é limpa depois que a gravação confirma; se falhar, fica para tentar de novo.
-  const aplicarResponsavelLote=async()=>{if(!responsavelLote||!semResponsavel.length||gravandoLote)return;setGravandoLote(true);setAviso(null);try{if(await trocarResponsavel(semResponsavel,"",responsavelLote)){setAviso({obraId,lote:semResponsavel,para:responsavelLote});setResponsavelLote("");}}finally{setGravandoLote(false);}};
+  const aplicarResponsavelLote=async()=>{if(!responsavelLote||!semResponsavel.length||gravandoLote)return;setGravandoLote(true);setAviso(null);try{const trocados=await trocarResponsavel(semResponsavel,"",responsavelLote);if(trocados){setAviso({obraId,lote:trocados,para:responsavelLote});setResponsavelLote("");}}finally{setGravandoLote(false);}};
 
   // A lista troca, mas nada é apagado: as marcações ficam guardadas no checklist da obra.
   const confirmarTroca=tipo=>tipo===check.tipo||!Object.keys(check.itens||{}).length||confirmar({title:`Trocar o procedimento para ${licencaPorId(tipo).nome}?`,description:"A lista de documentos muda. O que já foi preenchido na lista atual continua guardado e volta se você retornar a ela.",confirmLabel:"Trocar procedimento"});
@@ -252,11 +252,11 @@ export default function Licenciamento({ data, showToast, obraIdFixo="", currentU
       <Inp label="Buscar documento" value={busca} onChange={v=>{setAviso(null);setBusca(v);}} placeholder="Nome do documento"/>
       <Sel label="Mostrar documentos" value={filtro} onChange={v=>{setAviso(null);setFiltro(v);}} options={[{v:"todos",l:"Todos"},{v:"pendentes",l:"Pendentes"},{v:"sem_responsavel",l:"Sem responsável"}]}/>
     </FilterBar>
+    {aviso?.lote&&<p role="status" style={rotulo}>Responsável definido em {contar(aviso.lote.length,"documento","documentos")}. <StandardButton variant="secondary" size="sm" onClick={async()=>{if(await trocarResponsavel(aviso.lote,aviso.para,""))setAviso(null);}}>Desfazer</StandardButton></p>}
     {!grupos.some(g=>docsVisiveis(g).length)?<EmptyState title="Nenhum documento neste filtro" action={<Btn v="secondary" onClick={()=>{setFiltro("todos");setBusca("");}}>Limpar filtros</Btn>}/>:<div {...SECOES}>
     {semResponsavel.length>1&&(data.usuarios||[]).length>0&&<TaskDisclosure summary={`Falta responsável em ${contar(semResponsavel.length,"documento","documentos")} · Definir`}>
       <div role="group" aria-label="Responsável em lote" style={{display:"flex",flexWrap:"wrap",gap:"var(--arcd-space-2)"}}><div><SelectControl aria-label="Responsável dos documentos sem responsável" disabled={gravandoLote} value={responsavelLote} onChange={e=>setResponsavelLote(e.target.value)}><option value="">Escolha o responsável</option>{usuariosAtivos.map(u=><option key={u.id} value={u.id}>{u.nome}</option>)}</SelectControl></div><Btn v="secondary" disabled={!responsavelLote} disabledReason="Escolha a pessoa primeiro" loading={gravandoLote?"Aplicando…":false} onClick={aplicarResponsavelLote}>Aplicar aos sem responsável</Btn></div>
     </TaskDisclosure>}
-    {aviso?.lote&&<p role="status" style={rotulo}>Responsável definido em {contar(aviso.lote.length,"documento","documentos")}. <StandardButton variant="secondary" size="sm" onClick={async()=>{if(await trocarResponsavel(aviso.lote,aviso.para,""))setAviso(null);}}>Desfazer</StandardButton></p>}
     {grupos.map((g,indice)=>{
       const docsGrupo=lic.docs.filter(doc=>(doc.grupo||"Outros")===g),visiveis=docsVisiveis(g);
       if(!visiveis.length)return null;

@@ -208,7 +208,7 @@ it.each([[-1,'vencida em'],[0,'vence hoje'],[1,'vence em 1 dia'],[30,'vence em 3
 });
 
 it('responsável em lote oferece Desfazer, que só limpa quem continua com a pessoa aplicada',async()=>{
-  const dispatchCommand=vi.fn(async()=>({ok:true}));
+  const dispatchCommand=vi.fn(async criar=>{criar(data);return {ok:true};});
   await montar(dispatchCommand);
   await escolher(host.querySelector('select[aria-label="Responsável dos documentos sem responsável"]'),'u2');
   await act(async()=>botaoPor('Aplicar aos sem responsável').click());
@@ -242,4 +242,20 @@ it('obra já aprovada mostra número e data também no procedimento municipal, e
   expect(campoDe('Nº da aprovação / licença')).toBeTruthy();expect(campoDe('Data da aprovação')).toBeTruthy();
   await act(async()=>botaoPor('Continuar no próximo pendente').click());
   expect(document.querySelector('[role="dialog"]').textContent).not.toContain(doc1.nome);
+});
+
+it('no filtro Sem responsável, o lote confirma e oferece Desfazer só do que trocou',async()=>{
+  const dispatchCommand=vi.fn(async criar=>{criar(data);return {ok:true};});
+  await montar(dispatchCommand);
+  await escolher(host.querySelector('select[aria-label="Responsável dos documentos sem responsável"]'),'u2');
+  await act(async()=>botaoPor('Aplicar aos sem responsável').click());
+  const gravada=comandoDe(dispatchCommand);
+  const filtro=[...host.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='sem_responsavel'));
+  await montar(dispatchCommand,data);await escolher(filtro,'sem_responsavel');
+  await escolher(host.querySelector('select[aria-label="Responsável dos documentos sem responsável"]'),'u2');
+  await act(async()=>botaoPor('Aplicar aos sem responsável').click());
+  await montar(dispatchCommand,{...data,licencas:[gravada]});
+  expect(host.textContent).toContain('Nenhum documento neste filtro');
+  expect(host.textContent).toContain('Responsável definido em');
+  expect(botaoPor('Desfazer')).toBeTruthy();
 });

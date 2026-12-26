@@ -188,7 +188,7 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
       setSalvando(false);
     }
     if(!result.ok){showToast(result.reason||"Não foi possível cancelar a rescisão.","error");return;}
-    setRescCancelModal(null); setRescCancelReason("");
+    if(registro.id===envio.current)envio.current="";setRescCancelModal(null); setRescCancelReason("");
     showToast("Rescisão cancelada e preservada.");
   };
 
