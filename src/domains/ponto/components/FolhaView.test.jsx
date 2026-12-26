@@ -2,6 +2,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import Folha from './FolhaView';
+import { WorkflowContext } from '../../../features/workflow/WorkflowNavigation.jsx';
 import { setWorkContextObra, workContextObraId } from '../../../features/workflow/work-context.js';
 import { archivedCltScenario } from '../../../fixtures/archived-clt.js';
 import { rebuildArchivedLaborCosts } from '../../../../server/financial-archived-costs-source.js';
@@ -147,7 +148,7 @@ it('separa pessoal de obra e administrativo e impede fechamento parcial da empre
   act(()=>root.render(<Folha data={data} currentUser={{id:'rh',role:'rh'}} showToast={()=>{}}/>));
   act(()=>button('Administrativo').click());
   expect(container.textContent).not.toContain('O ponto mudou depois do fechamento');
-  expect(container.textContent).toContain('Fechamento da empresa (Todos)');
+  expect(container.textContent).toContain('Para reabrir, escolha Todos e Todas as obras.');
 });
 
 it('Folha mantém salário CLT de R$ 2.300 depois do arquivo sem voltar a pagar diária',()=>{
@@ -300,7 +301,7 @@ it("a conferência e o selo da linha contam os mesmos dias, até hoje, sem mudar
   expect(checklist).toContain("2 dias sem registro até hoje");
   expect(checklist).toContain("Dia sem registro não soma valor ao pagamento");
   const selo=container.querySelector(".payroll-person__signals").textContent;
-  expect(selo).toContain("2 dias sem registro até hoje · sem valor");
+  expect(selo).toContain("2 dias sem registro");
   expect(container.querySelector(".payroll-person__work").textContent).toContain("1 feriado pago");
   // Uma diária e o feriado de 20/11 pago pela obra do último dia trabalhado: os rótulos não mudam o valor.
   expect(container.querySelector(".payroll-summary-strip__net strong").textContent).toMatch(/200,00/);
@@ -334,4 +335,23 @@ it('cada motivo que impede o fechamento traz ao lado a ação que o resolve',()=
   expect(onTab).toHaveBeenLastCalledWith('equipe');
   act(()=>botao('Revisar ponto').click());
   expect(onTab.mock.calls.at(-1)[0]).toBe('ponto_geral');
+});
+
+it('com mais de uma pessoa sem PIX, Equipes abre filtrada; só abrir a Folha não mexe nos filtros de lá',()=>{
+  vi.useFakeTimers();vi.setSystemTime(new Date(2026,10,10,12));
+  const pessoa=(id,dailyRate,pixKey)=>({id,name:`Pessoa ${id}`,obra:'a',active:true,dailyRate,pixKey});
+  const ponto={'2026-11-06':{status:'P',obraId:'a'},'2026-11-09':{status:'P',obraId:'a'},'2026-11-10':{status:'P',obraId:'a'}};
+  const data={config:{},employees:[pessoa('a1',100),pessoa('b2',300),pessoa('c3',200,'pix')],obras:[{id:'a',name:'Obra A'}],
+    attendance:{a1:ponto,b2:ponto,c3:ponto},advances:[],changeLog:[]};
+  const views=new Map(),onTab=vi.fn(),filtro=chave=>views.get(JSON.stringify(['equipe','',chave]));
+  container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  act(()=>root.render(<WorkflowContext.Provider value={{views,scopes:{}}}><Folha data={data} showToast={vi.fn()} onTab={onTab} currentUser={{id:'u',role:'admin'}} dispatchCommand={vi.fn()}/></WorkflowContext.Provider>));
+  expect(filtro('pending')).toBe('all');
+  const nomes=()=>[...container.querySelectorAll('.payroll-person__name')].map(item=>item.textContent);
+  const mostrar=valor=>act(()=>{const campo=[...container.querySelectorAll('select')].find(item=>[...item.options].some(option=>option.value==='pendentes'));campo.value=valor;campo.dispatchEvent(new Event('change',{bubbles:true}));});
+  mostrar('liquido');expect(nomes()).toEqual(['Pessoa b2','Pessoa c3','Pessoa a1']);
+  mostrar('pendentes');expect(nomes()).toEqual(['Pessoa a1','Pessoa b2']);
+  act(()=>[...container.querySelectorAll('button')].find(item=>item.textContent.trim()==='Preencher PIX').click());
+  expect(filtro('pending')).toBe('no_pix');expect(filtro('status')).toBe('ativo');
+  expect(onTab).toHaveBeenLastCalledWith('equipe');
 });

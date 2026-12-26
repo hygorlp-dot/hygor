@@ -45,7 +45,7 @@ it("com vencido, o indicador continua sendo o de documentação vencida, em peri
 it("o indicador abre em Equipes a lista que o compõe", () => {
   const navigate = vi.fn(), views = new Map();
   container = document.createElement("div"); document.body.append(container); root = createRoot(container);
-  const data = { obras: [], employees: [{ id: "e1", name: "Ana Souza", active: true }], advances: [] };
+  const data = { obras: [], employees: [{ id: "e1", name: "Ana Souza", active: true }, { id: "e2", name: "Bia", active: true, examExpiresAt: "2020-01-01" }], advances: [] };
   act(() => root.render(<WorkflowContext.Provider value={{ navigate, views }}><Indicadores data={data} currentUser={{ id: "u", role: "rh" }} /></WorkflowContext.Provider>));
   act(() => [...container.querySelectorAll("button")].find(b => b.textContent.includes("Ver 1 ativo sem validade")).click());
   expect(navigate).toHaveBeenCalledWith("equipe", { obraId: "" });
@@ -75,4 +75,20 @@ it("Abrir DRE leva a obra escolhida e só aparece para quem tem acesso", () => {
   act(() => root.unmount()); container.remove();
   montar(data, navigate, "engenheiro_sem_acesso");
   expect(dre()).toBeUndefined();
+});
+
+it("sem nenhum vencido, o atalho de validade aparece uma vez só, no indicador", () => {
+  montar({ employees: [{ id: "e1", name: "Ana Souza", active: true }], advances: [] }, vi.fn());
+  expect([...container.querySelectorAll("button")].filter(b => b.textContent.includes("sem validade"))).toHaveLength(1);
+});
+
+it("compara com o mês anterior e diz quem entrou e quem saiu", () => {
+  const mes = new Date().toLocaleDateString("sv-SE").slice(0, 7), [ano, numero] = mes.split("-").map(Number);
+  const anterior = numero === 1 ? `${ano - 1}-12` : `${ano}-${String(numero - 1).padStart(2, "0")}`;
+  montar({ employees: [{ id: "e1", name: "Ana", active: true, startDate: `${mes}-01` }, { id: "e2", name: "Bia", active: true, startDate: `${anterior}-10` },
+    { id: "e3", name: "Caio", active: false, status: "desligado", startDate: "2020-01-01", endDate: `${mes}-01` }], advances: [] }, vi.fn());
+  expect(container.textContent).toContain("1 admissão e 1 desligamento. No mês anterior: 1 admissão e 0 desligamentos.");
+  const itens = [...container.querySelectorAll(".mrc-task-disclosure li")].map(li => li.textContent);
+  expect(itens).toHaveLength(2);
+  expect(itens[0]).toContain("Ana · Entrou em 01/");expect(itens[1]).toContain("Caio · Saiu em 01/");
 });

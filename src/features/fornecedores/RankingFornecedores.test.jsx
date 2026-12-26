@@ -137,3 +137,12 @@ it('o segundo clique inverte a ordem, o título diz o critério e quem não tem 
   expect(nomes()).toEqual(['Beta','Alfa','Sem amostra']);
   expect(container.querySelector('th[aria-sort]').getAttribute('aria-sort')).toBe('ascending');
 });
+
+it('com uma proposta só, a nota aparece sem posição e a linha diz o que foi usado',async()=>{
+  const cotacoes=[{id:'q',data:hoje,status:'aberta',itens:[{id:'i',qtd:1}],propostas:[{id:'pa',fornecedorId:'a',precos:{i:10}}]}];
+  await render({...data,pedidos:[],cotacoes,fornecedores:[{id:'a',nome:'Alfa'}]});
+  const linha=container.querySelector('tbody tr');
+  expect(linha.querySelector('td').textContent).toBe('—');
+  expect(linha.textContent).toContain('Poucos dados');
+  expect(linha.textContent).toContain('1 proposta');
+});

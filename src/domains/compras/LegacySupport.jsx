@@ -517,8 +517,7 @@ export function ModalFornecedor({ form, setForm, onSave, busy = false }) {
             O sistema usa isso para sugerir de quem comprar cada material.
           </p>
           {(form.ramosSugeridos||[]).length > 0 && (
-            <div style={{background:"color-mix(in srgb, var(--arcd-action-primary) 4%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 27%, transparent)",borderRadius:"var(--arcd-box-radius)",
-                         padding:"var(--arcd-space-2) var(--arcd-space-2)",marginBottom:"var(--arcd-space-2)"}}>
+            <div className="arcd-tint" style={{marginBottom:"var(--arcd-space-2)"}}>
               <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)",lineHeight:"var(--arcd-line-height-normal)"}}>
                 Marcado automaticamente pelo CNPJ: {(form.ramosSugeridos||[]).map(rotuloRamo).join(", ")}.
               </p>

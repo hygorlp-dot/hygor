@@ -333,6 +333,7 @@ for(const [width,theme] of [[390,'marcell'],[390,'noite'],[768,'noite'],[1440,'m
   expect(note).toMatchObject({obraId:'a',pedidoId:order.id,valorBruto:120});
   expect(dre()).toEqual([120,0,90,0]);
   await page.getByRole('button',{name:'Concluir conferência fiscal',exact:true}).click();
+  if(note.divergencias?.length)await page.getByRole('dialog').getByRole('button',{name:'Concluir conferência',exact:true}).click();
   await expect.poll(()=>app.state().notasFiscais.find(record=>record.id===note.id).status).toBe('aprovada');
   await page.clock.setFixedTime(new Date('2026-11-04T02:59:59Z'));
   await selectFinanceArea(page,'Pagamentos');
@@ -1315,6 +1316,7 @@ for (const width of [390, 1440]) for (const theme of ["marcell", "noite"]) test(
   expect(app.state().movEstoque).toEqual([]);
   await dialog.screenshot({ path: testInfo.outputPath("recebimento-conversao-invalida.png") });
   await dialog.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await page.getByRole("button", { name: "Descartar alterações", exact: true }).click();
   await expect(quickRecord).toBeVisible();
   expect(app.errors).toEqual([]);
 });
@@ -2021,7 +2023,7 @@ for(const theme of ['marcell','noite'])test(`Curva e preços explica vínculos a
   await expect(page.getByText('O que falta em cada obra',{exact:true})).toBeInViewport();
   const work=page.getByRole('listitem').filter({hasText:'Residencial Horizonte'});
   const withoutBudget=page.getByRole('listitem').filter({hasText:'Obra sem orçamento'});
-  await expect(work.getByText('Esta obra ainda não tem orçamento aprovado para cotar; sem planejamento da obra')).toBeVisible();
+  await expect(work.getByText('Falta: orçamento aprovado e planejamento')).toBeVisible();
   await expect(work.getByRole('button',{name:'Abrir Orçamento',exact:true})).toBeVisible();
   await expect(withoutBudget.getByRole('button',{name:'Abrir Planejamento',exact:true})).toHaveCount(0);
   await page.screenshot({path:info.outputPath('vinculos-curva.png')});

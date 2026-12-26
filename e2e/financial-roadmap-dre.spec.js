@@ -71,7 +71,7 @@ for(const [width,theme] of views){
    if(!await financial.isVisible())await page.getByRole('button',{name:/^Financeiro/}).click();
    await financial.click();
   }
-  await selectWorkspaceArea(page,'Áreas do financeiro','Homologação');
+  await selectWorkspaceArea(page,'Áreas do financeiro','Conferência do sistema');
   const results=page.getByRole('region',{name:'Resultado da homologação financeira'});
   await results.getByRole('combobox',{name:'Grupo da conferência'}).selectOption('dre');
   const diagnosis=results.getByRole('combobox',{name:'Diagnóstico da projeção'});

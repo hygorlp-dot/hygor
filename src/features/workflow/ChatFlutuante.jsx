@@ -1,5 +1,5 @@
 // @ts-check
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   apagarMensagemChat, dessilenciarUsuarioChat, enviarMensagemChat, listarMensagensChat,
@@ -10,11 +10,13 @@ import { Input } from "../../components/ui/input.jsx";
 import { confirmar } from "../../design-system/confirmacao.js";
 import { contar } from "../../design-system/copy.js";
 import { Button as DesignSystemButton } from "../../design-system/primitives/Button.jsx";
+import { RecordMore } from "../../design-system/primitives/RecordMore.jsx";
 import { resolveMentionsInText, splitMentionText } from "../../domains/chat/mentions.js";
 import { playChatMentionSound, playChatMessageSound } from "../../domains/chat/notification-sounds.js";
 import { criarPollingAdaptativo } from "../../domains/sync/polling.js";
 import { useBreakpoint } from "../../hooks/useBreakpoint.js";
 import { arquivoComoDataUrl, comprimirImagem } from "../../legacy/files.js";
+import { fmtDateFull } from "../../legacy/format.js";
 import { Btn, Ic } from "../../legacy/ui.jsx";
 import { ABRIR_CHAT_EVENT } from "./chat-events.js";
 
@@ -34,15 +36,19 @@ export const CHAT_TONES = Object.freeze({
   bubbleMine: "var(--arcd-action-primary-subtle)",
   bubbleTheirs: "var(--arcd-surface-elevated)",
   bg: "var(--arcd-surface-muted)",
-  send: "var(--arcd-action-primary-fill)",
-  sendText: "var(--arcd-action-primary-text)",
-  sendIdle: "var(--arcd-surface-elevated)",
-  sendIdleText: "var(--arcd-text-muted)",
   mentionBg: "color-mix(in srgb, var(--arcd-action-primary) 14%, transparent)",
   fileIcon: "var(--arcd-text-secondary)",
   downloadIcon: "var(--arcd-text-muted)",
 });
 const WA = CHAT_TONES;
+
+/** @param {string} data */
+const diaDaMensagem = data => {
+  const dia = new Date(data), ontem = new Date();
+  if (dia.toDateString() === ontem.toDateString()) return "Hoje";
+  ontem.setDate(ontem.getDate() - 1);
+  return dia.toDateString() === ontem.toDateString() ? "Ontem" : fmtDateFull(dia.toLocaleDateString("sv-SE"));
+};
 
 function IconeChat({ size = 26 }) {
   return (
@@ -62,6 +68,9 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
   const [gestaoAberta, setGestaoAberta] = useState(false);
   const [mensagens, setMensagens] = useState(/** @type {ChatMessage[]} */ ([]));
   const [mutados, setMutados] = useState(/** @type {ChatMute[]} */ ([]));
+  // Falha de leitura não pode parecer conversa vazia: "carregando" → "" ou "erro".
+  const [carga, setCarga] = useState(/** @type {"carregando" | "erro" | ""} */ ("carregando"));
+  const [erroEnvio, setErroEnvio] = useState("");
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [naoLidas, setNaoLidas] = useState(0);
@@ -87,7 +96,8 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
 
   const carregarChat = useCallback(async () => {
     /** @type {import("../../domains/chat/contracts").ChatListResult} */
-    const r = await listarMensagensChat();
+    const r = await Promise.resolve(listarMensagensChat()).catch(() => ({ ok: false }));
+    setCarga(r.ok ? "" : "erro");
     if (!r.ok) return;
     const lista = r.mensagens || [];
     setMensagens(lista);
@@ -124,9 +134,11 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
     return polling.parar;
   }, [carregarChat, currentUser]);
 
+  // Só desce quando chega mensagem nova: a consulta periódica não tira a pessoa do que está lendo.
+  const ultimaId = mensagens[mensagens.length - 1]?.id;
   useEffect(() => {
     if (aberto && scrollRef.current && !mencaoParaAbrirId) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-  }, [mensagens, aberto, mencaoParaAbrirId]);
+  }, [ultimaId, aberto, mencaoParaAbrirId]);
 
   // Ao abrir o painel com uma menção pendente, pula direto para ela em vez de
   // rolar para o fim - é o motivo de o usuário ter clicado no sino.
@@ -159,7 +171,7 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
 
   /** @param {string} valor */
   const aoDigitar = valor => {
-    setTexto(valor);
+    setTexto(valor); setErroEnvio("");
     const m = /@([^\s@]*)$/.exec(valor);
     setMencaoQuery(m ? m[1] : null);
   };
@@ -183,7 +195,7 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
     setSubindoAnexo(true);
     try {
       const ehImagem = String(file.type || "").startsWith("image/");
-      if (!ehImagem && file.size > 4 * 1024 * 1024) throw new Error("Arquivo muito grande (máx. 4MB).");
+      if (!ehImagem && file.size > 4 * 1024 * 1024) throw new Error("Arquivo muito grande (máx. 4 MB).");
       const dataUrl = ehImagem ? await comprimirImagem(file) : await arquivoComoDataUrl(file);
       const ext = (file.name.split(".").pop() || "").slice(0, 8);
       /** @type {import("../../domains/chat/contracts").ChatUploadResult} */
@@ -200,11 +212,11 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
   const enviar = async () => {
     const t = texto.trim();
     if (enviando || (!t && !anexoPendente)) return;
-    setEnviando(true);
+    setEnviando(true); setErroEnvio("");
     /** @type {import("../../domains/chat/contracts").ChatWriteResult} */
-    const r = await enviarMensagemChat(t, { mentions: mencoesNoTexto(t), attachment: anexoPendente });
+    const r = await Promise.resolve(enviarMensagemChat(t, { mentions: mencoesNoTexto(t), attachment: anexoPendente })).catch(() => ({ ok: false }));
     setEnviando(false);
-    if (!r.ok) { showToast?.(r.error || "Não foi possível enviar a mensagem.", "error"); return; }
+    if (!r.ok) { setErroEnvio(r.error || "Não foi possível confirmar o envio. Confira a conversa antes de tentar de novo."); return; }
     setTexto(""); setAnexoPendente(null); setMencaoQuery(null);
     carregarChat();
   };
@@ -227,6 +239,7 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
   };
 
   if (!currentUser) return null;
+  const tentarDeNovo = <DesignSystemButton variant="secondary" size="sm" onClick={() => { setCarga("carregando"); carregarChat(); }}>Tentar de novo</DesignSystemButton>;
   const launcher=(
       <DesignSystemButton variant="secondary" size="icon" onClick={() => (aberto ? setAberto(false) : abrirPainel())} title="Comunicação da equipe" aria-label={aberto?"Fechar chat da equipe":"Abrir chat da equipe"} aria-expanded={aberto}
         className={["arcd-chat-launcher",launcherTarget?"":"arcd-chat-launcher--floating",temMencaoNaoLida?"chat-mention-pulse":""].filter(Boolean).join(" ")}>
@@ -239,7 +252,11 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
   return (
     <div className="no-print arcd-team-chat" style={/** @type {import("react").CSSProperties & {"--chat-bottom": string}} */ ({ "--chat-bottom":typeof bottomOffset==="number"?`${bottomOffset}px`:bottomOffset,position: "fixed", right: 20, bottom: bottomOffset, zIndex: 1300, display: "flex", flexDirection: "column", alignItems: "flex-end", fontFamily: "var(--arcd-font-sans)" })}>
       {aberto && (
-        <div style={{
+        <div onKeyDown={e => {
+          if (e.key !== "Escape" || e.defaultPrevented) return;
+          setAberto(false);
+          /** @type {HTMLElement | null} */ (document.querySelector(".arcd-chat-launcher"))?.focus();
+        }} style={{
           width: "min(360px, calc(100vw - 32px))", height: "min(520px, calc(100dvh - var(--chat-bottom) - 88px))",
           background: WA.bg, borderRadius: "var(--arcd-box-radius)", overflow: "hidden", marginBottom: "var(--arcd-space-3)",
           boxShadow: "var(--arcd-shadow-hairline)", display: "flex", flexDirection: "column",
@@ -268,15 +285,15 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
 
           {gestaoAberta ? (
             <div style={{ flex: 1, overflowY: "auto", background: "var(--arcd-surface-elevated)", padding: "var(--arcd-space-3)" }}>
-              <button onClick={() => setGestaoAberta(false)} style={{ background: "transparent", border: 0, color: WA.accent, fontSize:"var(--arcd-type-control)", fontWeight:600, cursor: "pointer", marginBottom: "var(--arcd-space-2)" }}>← Voltar para a conversa</button>
-              <p style={{ fontSize:"var(--arcd-type-label)", fontWeight:600, color: "var(--arcd-text-secondary)", textTransform: "uppercase", letterSpacing: .6, marginBottom: "var(--arcd-space-2)" }}>Silenciar participantes</p>
+              <Btn size="sm" v="quiet" onClick={() => setGestaoAberta(false)}><Ic n="chevL" /> Voltar para a conversa</Btn>
+              <p style={{ fontSize:"var(--arcd-type-label)", fontWeight:600, color: "var(--arcd-text-secondary)", marginBottom: "var(--arcd-space-2)" }}>Silenciar participantes</p>
               <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-1)" }}>
                 {(usuarios || []).filter(u => u.active !== false && u.id !== currentUser?.id).map(u => {
                   const mutado = mutados.some(m => m.userId === u.id);
                   return (
                     <div key={u.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--arcd-space-2)", padding: "var(--arcd-space-2) 0", borderTop: "var(--arcd-border-width) solid var(--arcd-border-default)" }}>
                       <span style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-primary)" }}>{u.nome}</span>
-                      <Btn size="sm" v={mutado ? "danger" : "ghost"} onClick={() => alternarMudo(u.id, mutado)}>{mutado ? "Dessilenciar" : "Silenciar"}</Btn>
+                      <Btn size="sm" v={mutado ? "secondary" : "ghost"} onClick={() => alternarMudo(u.id, mutado)}>{mutado ? "Voltar a ouvir" : "Silenciar"}</Btn>
                     </div>
                   );
                 })}
@@ -284,14 +301,20 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
             </div>
           ) : (
             <>
+              {carga === "erro" && mensagens.length > 0 && <div role="alert" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--arcd-space-2)", padding: "var(--arcd-space-2)", background: "var(--arcd-surface-elevated)", color: "var(--arcd-text-primary)", fontSize: "var(--arcd-type-label)" }}>As mensagens pararam de atualizar.{tentarDeNovo}</div>}
               <div ref={scrollRef} style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: "var(--arcd-space-1)", padding: "var(--arcd-space-2) var(--arcd-space-2)" }}>
-                {!mensagens.length && <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", textAlign: "center", marginTop: "var(--arcd-space-5)" }}>Nenhuma mensagem ainda. Comece a conversa.</p>}
-                {mensagens.map(m => {
+                {!mensagens.length && <div role={carga === "erro" ? "alert" : "status"} style={{ display: "grid", justifyItems: "center", gap: "var(--arcd-space-2)", fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", textAlign: "center", marginTop: "var(--arcd-space-5)" }}>
+                  {carga === "carregando" ? "Carregando as mensagens…" : carga === "erro" ? <>Não foi possível carregar as mensagens. Confira a internet.{tentarDeNovo}</> : "Nenhuma mensagem ainda. Comece a conversa."}
+                </div>}
+                {mensagens.map((m, i) => {
+                  const dia = diaDaMensagem(m.createdAt);
                   const minha = m.userId === currentUser?.id;
                   const apagada = !!m.deletedAt;
                   const destacada = mencaoDestacadaId === m.id;
                   return (
-                    <div key={m.id} data-msg-id={m.id} style={{ alignSelf: minha ? "flex-end" : "flex-start", maxWidth: "82%", display: "flex", alignItems: "flex-end", gap: "var(--arcd-space-1)" }}>
+                    <Fragment key={m.id}>
+                    {(!i || dia !== diaDaMensagem(mensagens[i - 1].createdAt)) && <p style={{ alignSelf: "center", fontSize: "var(--arcd-type-caption)", color: "var(--arcd-text-secondary)" }}>{dia}</p>}
+                    <div data-msg-id={m.id} style={{ alignSelf: minha ? "flex-end" : "flex-start", maxWidth: "82%", display: "flex", alignItems: "flex-end", gap: "var(--arcd-space-1)" }}>
                       <div className={destacada ? "chat-msg-flash" : ""} style={{
                         padding: "var(--arcd-space-1) var(--arcd-space-2)", borderRadius: "var(--arcd-box-radius)", background: apagada ? "var(--arcd-surface-subtle)" : (minha ? WA.bubbleMine : WA.bubbleTheirs),
                         boxShadow: "var(--arcd-shadow-hairline)",
@@ -322,13 +345,11 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
                           {new Date(m.createdAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
                         </p>
                       </div>
-                      {ehAdmin && !apagada && (
-                        <button onClick={() => apagar(m.id, m.text || m.attachment?.name)} title="Apagar mensagem" aria-label="Apagar mensagem"
-                          style={{ background: "transparent", border: 0, color: "var(--arcd-danger-text)", cursor: "pointer", padding: "var(--arcd-space-half)", flexShrink: 0 }}>
-                          <Ic n="trash" s={10} />
-                        </button>
-                      )}
+                      {ehAdmin && !apagada && <RecordMore label={`Mais ações da mensagem de ${m.userName}`}>
+                        <Btn size="sm" v="destructive" onClick={() => apagar(m.id, m.text || m.attachment?.name)}>Apagar mensagem</Btn>
+                      </RecordMore>}
                     </div>
+                    </Fragment>
                   );
                 })}
               </div>
@@ -364,33 +385,20 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
                     </button>
                   </div>
                 )}
+                {erroEnvio && <p role="alert" style={{ fontSize: "var(--arcd-type-label)", color: "var(--arcd-danger-text)", marginBottom: "var(--arcd-space-1)" }}>{erroEnvio}</p>}
                 <div style={{ display: "flex", gap: "var(--arcd-space-2)" }}>
                   <input ref={fileInputRef} type="file" onChange={escolherArquivo} style={{ display: "none" }}
                     accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,audio/*" />
-                  <button onClick={() => fileInputRef.current?.click()} disabled={euEstouMutado || subindoAnexo}
-                    title="Anexar arquivo" aria-label="Anexar arquivo" style={{
-                      width: 36, height: 36, borderRadius: "var(--arcd-radius-pill)", border: 0, flexShrink: 0, background: "var(--arcd-surface-elevated)", color: "var(--arcd-text-secondary)",
-                      display: "grid", placeItems: "center", cursor: euEstouMutado ? "default" : "pointer", opacity: subindoAnexo ? .6 : 1,
-                    }}>
-                    {subindoAnexo
-                      ? <div style={{ width: 14, height: 14, border: "2px solid var(--arcd-border-default)", borderTopColor: WA.accent, borderRadius: "var(--arcd-radius-pill)", animation: "spin 1s linear infinite" }} />
-                      : <Ic n="attach" s={16} />}
-                  </button>
+                  <DesignSystemButton variant="quiet" size="icon" onClick={() => fileInputRef.current?.click()} disabled={euEstouMutado} loading={subindoAnexo}
+                    title="Anexar arquivo (até 4 MB; fotos são reduzidas)" aria-label="Anexar arquivo">{!subindoAnexo && <Ic n="attach" s={16} />}</DesignSystemButton>
                   <Input ref={inputRef} aria-label="Mensagem" value={texto} onChange={e => aoDigitar(e.target.value)} disabled={euEstouMutado || enviando}
                     onKeyDown={e => {
                       if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(); }
-                      if (e.key === "Escape") setMencaoQuery(null);
+                      if (e.key === "Escape" && mencaoQuery !== null) { e.preventDefault(); setMencaoQuery(null); }
                     }}
                     placeholder={euEstouMutado ? "Você foi silenciado" : "Mensagem · use @ para marcar alguém"}
                     style={{ flex:1 }} />
-                  <button onClick={enviar} disabled={euEstouMutado || enviando || (!texto.trim() && !anexoPendente)} title="Enviar" aria-label="Enviar"
-                    style={{
-                      width: 36, height: 36, borderRadius: "var(--arcd-radius-pill)", border: 0, flexShrink: 0,
-                      background: (euEstouMutado || (!texto.trim() && !anexoPendente)) ? WA.sendIdle : WA.send, color: (euEstouMutado || (!texto.trim() && !anexoPendente)) ? WA.sendIdleText : WA.sendText,
-                      display: "grid", placeItems: "center", cursor: (euEstouMutado || (!texto.trim() && !anexoPendente)) ? "default" : "pointer",
-                    }}>
-                    <Ic n="chevR" s={15} />
-                  </button>
+                  <DesignSystemButton size="icon" onClick={enviar} disabled={euEstouMutado || (!texto.trim() && !anexoPendente)} loading={enviando} title="Enviar" aria-label="Enviar">{!enviando && <Ic n="chevR" s={15} />}</DesignSystemButton>
                 </div>
               </div>
             </>

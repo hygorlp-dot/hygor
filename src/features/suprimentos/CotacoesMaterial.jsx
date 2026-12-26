@@ -53,8 +53,8 @@ const calcCurvaMateriais = (data, hojeIso) => {
     const itens = (orc?.itens||[]).filter(it=>it.tipo!=="titulo"&&it.codigo&&Number(it.quantidade||0)>0);
     if(!orc||!itens.length||!plano){
       const podePlanejar=Boolean(plano||getPlanningBudget(data,obra.id).budget);
-      pendencias.push({obra,orcamento:!orc?"Esta obra ainda não tem orçamento aprovado para cotar":!itens.length?"O orçamento não tem materiais com código e quantidade preenchidos":"",
-        planejamento:!plano?"Sem planejamento da obra":"",podePlanejar});
+      pendencias.push({obra,orcamento:!orc?"orçamento aprovado":!itens.length?"materiais com código e quantidade no orçamento":"",
+        planejamento:!plano?"planejamento":"",podePlanejar});
     }
     if (!plano || !orc) return;
     // data de início por etapa (a tarefa que cobre aquela etapa)
@@ -63,7 +63,7 @@ const calcCurvaMateriais = (data, hojeIso) => {
       if (!inicioEtapa[t.etapaId] || t.inicio < inicioEtapa[t.etapaId]) inicioEtapa[t.etapaId] = t.inicio;
     }});
     const semData=itens.filter(it=>!inicioEtapa[it.etapaId]).length;
-    if(semData)pendencias.push({obra,podePlanejar:true,planejamento:`${contar(semData,"item sem etapa com data no planejamento","itens sem etapa com data no planejamento")}`});
+    if(semData)pendencias.push({obra,podePlanejar:true,planejamento:`data no planejamento para a etapa de ${contar(semData,"item","itens")}`});
     itens.forEach(it => {
       const qtd = Number(it.quantidade||0);
       const valor = qtd * Number(it.precoUnit||0);
@@ -212,7 +212,7 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
       preco: Number(f.preco), data: f.data||today(), obs: f.obs||"",
     };
     const result = await update(atual => ({ ...atual, cotacoesMaterial: [...(atual.cotacoesMaterial||[]), nova] }));
-    if(!result?.ok){ showToast("A cotação não foi salva. Os dados continuam aqui; tente de novo.","error"); return; }
+    if(!result?.ok){ showToast(result?.reason||"A cotação não foi salva. Os dados continuam aqui; tente de novo.","error"); return; }
     setCotModal(null);
     showToast(`Cotação de ${f.descricao} registrada.`);
   };
@@ -229,9 +229,7 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
 
   // Uma obra pendente e curva vazia: a causa sobe para o vazio, sem repetir a lista abaixo.
   const unicaPendencia=curva.linhas.length===0&&curva.pendencias.length===1?curva.pendencias[0]:null;
-  // Frase única: a primeira parte em maiúscula, as seguintes em minúscula, separadas por ";".
-  const causaPendencia=({orcamento,planejamento,podePlanejar})=>[orcamento,planejamento,!podePlanejar&&"prepare o orçamento para começar o planejamento"].filter(Boolean)
-    .map((parte,i)=>i?parte.charAt(0).toLocaleLowerCase("pt-BR")+parte.slice(1):parte.charAt(0).toLocaleUpperCase("pt-BR")+parte.slice(1)).join("; ");
+  const causaPendencia=({orcamento,planejamento})=>[orcamento,planejamento].filter(Boolean).join(" e ");
   const acoesPendencia=({obra,orcamento,planejamento,podePlanejar})=>{
     const abrirOrc=orcamento&&navigate&&podeAcessarAba(currentUser,"orc"),abrirPlan=planejamento&&podePlanejar&&navigate&&podeAcessarAba(currentUser,"plan");
     if(!abrirOrc&&!abrirPlan)return null;
@@ -253,7 +251,7 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
     <div className="anim" style={{ display:"flex", flexDirection:"column", gap:"var(--arcd-space-3)" }}>
       <PageHero
         title="Curva e preços"
-        description={`Quando comprar cada material e quanto ele custa · ${contar(curva.linhas.length,"material","materiais")} nas obras`}
+        description={`Quando comprar cada material e quanto ele custa · ${contar(curva.linhas.length,"material do orçamento","materiais do orçamento")}`}
         actions={itensUrgentes.length>0&&<Btn size="sm" v="secondary" onClick={()=>setCotWppS(true)}><Ic n="cart"/> Cotar {urgentes.length>20?`20 de ${urgentes.length} urgentes`:contar(urgentes.length,"urgente","urgentes")}</Btn>}
       />
       {cotWppS&&<ModalCotacaoWhatsApp titulo={`Cotação · ${contar(itensUrgentes.length,"item urgente","itens urgentes")}`}
@@ -262,14 +260,14 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
 
       {/* A causa vem no próprio vazio: com uma obra pendente, o vazio diz o que falta e leva à tela certa. */}
       {curva.linhas.length===0&&<EmptyState title="Nenhum material na curva"
-        description={unicaPendencia?`${unicaPendencia.obra.name||unicaPendencia.obra.id}: ${causaPendencia(unicaPendencia)}. A curva cruza o orçamento (o que comprar) com o planejamento (quando comprar).`
+        description={unicaPendencia?`${unicaPendencia.obra.name||unicaPendencia.obra.id}: falta ${causaPendencia(unicaPendencia)}. A curva cruza o orçamento (o que comprar) com o planejamento (quando comprar).`
           :curva.pendencias.length?`${contar(new Set(curva.pendencias.map(p=>p.obra.id)).size,"obra precisa","obras precisam")} de orçamento ou planejamento. Veja o que falta abaixo.`
           :"Cadastre uma obra com orçamento e planejamento para montar a curva."}
         action={unicaPendencia&&acoesPendencia(unicaPendencia)}/>}
       {curva.pendencias.length>0&&!unicaPendencia&&<TaskDisclosure summary="O que falta em cada obra" defaultOpen={curva.linhas.length===0}>
         <ul className="grid gap-2">{curva.pendencias.map(pendencia=><li key={`${pendencia.obra.id}-${pendencia.planejamento}`} style={caixa}>
           <div><strong>{pendencia.obra.name||pendencia.obra.id}</strong>
-          <p>{causaPendencia(pendencia)}</p></div>
+          <p>Falta: {causaPendencia(pendencia)}</p></div>
           {acoesPendencia(pendencia)}
         </li>)}</ul>
       </TaskDisclosure>}

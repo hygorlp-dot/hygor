@@ -28,7 +28,7 @@ for(const width of [390,1440])for(const theme of ['marcell','noite'])test.descri
   await page.getByRole('button',{name:'Acessar central MARCELL'}).click();
   const bank=page.getByRole('region',{name:'Saldo em conta'});
   await expect(bank.getByRole('combobox',{name:'Conta ou extrato'})).toHaveValue('ofx:file');
-  await expect(bank.locator('dd')).toHaveText([/0,00/,/4\.999,19/,/4\.999,19/,/4\.509,00/,/490,19/]);
+  await expect(bank.locator('dd')).toHaveText([/0,00/,/4\.999,19/,/4\.509,00/,/490,19/]);
   await expect(bank).toContainText('01/11/2026 a 19/11/2026');
   await expect(bank).toContainText('Saldo final informado pelo banco no OFX');
   await bank.evaluate(section=>section.scrollIntoView({block:'center',behavior:'instant'}));

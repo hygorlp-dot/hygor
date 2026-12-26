@@ -102,6 +102,7 @@ import ReconciliationEditDialog from './ReconciliationEditDialog.jsx';
 import ReconciliationDuplicateDialog from './ReconciliationDuplicateDialog.jsx';
 import RentalReceiptDialog from './RentalReceiptDialog.jsx';
 import RentalCollectionDialog from './RentalCollectionDialog.jsx';
+import {MoreHorizontal} from 'lucide-react';
 import RentalBatchReversalDialog from './RentalBatchReversalDialog.jsx';
 import {existingRentalCredit} from '../../domains/conciliacao/rental-collection.js';
 import {reconciliationEditableEntries} from '../../domains/conciliacao/classification-edit.js';
@@ -383,6 +384,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
   const divergenceOptions=historicReview
     ? Object.entries(divergenceLabels).filter(([key])=>key==="all"||key==="duplicate")
     : Object.entries(divergenceLabels);
+  const filtrando=Boolean(buscaConc||filtroCategoria||accountFilter)||tipoMovimento!=="todos"||divergence!=="all";
   const visibleDivergence=historicReview&&divergence!=="duplicate"?"all":divergence;
   const recorte=filaPendente||historicReview?transacoes.filter(tr=>hasDivergence(tr,visibleDivergence)):transacoes;
   const filteredTransactions=ordem?[...recorte].sort((a,b)=>ordem.dir*(ordem.key==="Valor"?Math.abs(a.valor)-Math.abs(b.valor):String(a.data||"").localeCompare(String(b.data||"")))):recorte;
@@ -1081,7 +1083,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
     const autoRule=criarRegra&&padraoRegra.trim()?{pattern:padraoRegra.trim(),direction:movementDirection(apropModal)}:null;
     // D-E: avisa (sem bloquear) quando já há nota ou pedido de mesmo valor na obra.
     const duplicidades=possiveisDuplicidades(data,apropModal,rs);
-    if(duplicidades.length&&!await perguntar(confirmar,{title:"Apropriar mesmo com documento em aberto?",description:textoAvisoDuplicidade(duplicidades),confirmLabel:"Apropriar mesmo assim"}))return false;
+    if(duplicidades.length&&!await perguntar(confirmar,{title:"Classificar mesmo com documento em aberto?",description:textoAvisoDuplicidade(duplicidades),confirmLabel:"Classificar mesmo assim"}))return false;
     const ok=await executarConciliacaoNoServidor({type:"CONFIRM_ALLOCATION",payload:{transactionId:apropModal.id,allocations:rs,competence:competenciaApropriacao,measurementId:medAlvo?.m?.id||"",worker,autoRule,...(allocationDuplicateIds.length?{duplicateReviewIds:allocationDuplicateIds}:{})}},"O servidor não confirmou o rateio.");
     if(!ok)return false;
     const compraMaterial=Number(apropModal.valor)<0&&rs.some(item=>item.destination==="obra"&&item.category==="material");
@@ -1274,8 +1276,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
 
       <dl className="mrc-kpi-strip mrc-kpi-strip--summary reconciliation-kpis" aria-label="Resumo da conciliação">
         {[
-          ["Pendentes",contar(calc.pendentes,"movimento","movimentos"),calc.pendentes>0?"warning":undefined,calc.pendentes>0?"Aguardam revisão":"Nada para revisar"],
-          ["A classificar",fmt(calc.valorPendente),undefined,`Entradas ${fmt(entradasPendentes)} · Saídas ${fmt(calc.valorPendente-entradasPendentes)}`],
+          ["A classificar",fmt(calc.valorPendente),calc.pendentes>0?"warning":undefined,`${contar(calc.pendentes,"movimento","movimentos")} · Entradas ${fmt(entradasPendentes)} · Saídas ${fmt(calc.valorPendente-entradasPendentes)}`],
           ["Revisado",!calc.total?"Sem movimentos":`${new Intl.NumberFormat("pt-BR",{maximumFractionDigits:0}).format(calc.pct||0)}%`,undefined,!calc.total?"Importe um extrato para começar":`${contar(calc.conciliadas+calc.ignoradas,"conciliado ou ignorado","conciliados ou ignorados")} de ${calc.total}`],
         ].map(([label,value,tone,detail])=><div key={label} className="mrc-kpi-strip__item" data-tone={tone}>
           <dt className="mrc-kpi__label">{label}</dt>
@@ -1291,7 +1292,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
       <TabRow tabs={modoConciliacaoRh
         ?[["pendentes",`PIX a confirmar · ${calc.pendentes}`],["quinzena","Quinzena"],["conciliadas",`Confirmados · ${calc.conciliadas}`],["historico","Histórico"]]
         :[["pendentes",`Revisar · ${revisar.length + parciais.length}`],["identificados",`Identificados · ${identificados.length + automaticasConcluidas.length}`],["conciliadas",`Conciliados · ${calc.conciliadas}`]]} active={aba} onChange={setAba}/>
-      {!modoConciliacaoRh&&<details className="reconciliation-support mrc-task-disclosure"><summary><span>Mais opções · extratos, regras e histórico</span><span> · {conciliando?"Conferindo movimentos":automacaoAtiva?"Automação ativa":"Automação pausada"}{Object.keys(falhasAutomaticas).length>0?" · Há falhas para revisar":""}</span></summary><div className="mrc-task-disclosure__body">
+      {!modoConciliacaoRh&&<details className="reconciliation-support mrc-task-disclosure"><summary><span>Extratos, regras e histórico</span><span> · {conciliando?"Conferindo movimentos":automacaoAtiva?"Automação ativa":"Automação pausada"}{Object.keys(falhasAutomaticas).length>0?" · Há falhas para revisar":""}</span></summary><div className="mrc-task-disclosure__body">
       <TabRow tabs={[["quinzena","Quinzena"],["ignoradas",`Ignoradas · ${calc.ignoradas}`],["extratos",`Extratos · ${(data.extratos||[]).length}`],["regras","Regras"],["fechamentos","Fechamentos"],["historico","Histórico"]]} active={aba} onChange={setAba}/>
       <section className="reconciliation-automation" aria-label="Estado da automação">
         <p>O servidor cruza Pix, CPF/CNPJ, cadastros, valores e datas após importar o extrato, mesmo com a tela fechada. Pausar afeta só a conferência desta tela.</p>
@@ -1489,9 +1490,9 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
         ? !(data.transacoes||[]).length
           ? <EmptyState title="Nenhum extrato importado" description={modoConciliacaoRh?"Peça ao Financeiro para importar o extrato do banco.":"Importe o arquivo do banco para começar a conferência."}
               action={!modoConciliacaoRh&&<Button variant="secondary" disabled={importando||interSyncing} onClick={()=>importFileRef.current?.click()}>Escolher arquivo do extrato</Button>}/>
-          : aba==="pendentes"&&!buscaConc&&!filtroCategoria&&tipoMovimento==="todos"
+          : aba==="pendentes"&&!filtrando
             ? <EmptyState title="Nenhum movimento precisa de revisão" description="As correspondências seguras estão na aba Identificados."/>
-            : <EmptyState title="Nenhuma transação neste filtro" description="Ajuste a busca, a categoria ou o tipo de movimento."/>
+            : <EmptyState title={filtrando?"Nenhuma transação neste filtro":"Nenhuma transação nesta situação"} action={filtrando&&<Button variant="secondary" onClick={()=>{setBuscaConc("");setFiltroCategoria("");setTipoMovimento("todos");setDivergence("all");setAccountFilter("");}}>Limpar filtros</Button>}/>
         : <div className="scroll-x reconciliation-queue" role="region" aria-label="Movimentos da conciliação" tabIndex={0}>
             <table className="arcd-data-table__table reconciliation-table">
               <thead><tr>
@@ -1553,7 +1554,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
                             ? <span className="reconciliation-candidate__rule">{sug.origem==="aprendizado"?`Sugestão aprendida (${sug.confirmacoes} confirmações)`:"Sugestão de regra"}: {sug.destino==="obra"?nomeObra(sug.obraId):"Empresa"} · {sug.categoria}</span>
                             : pixFuncionario
                               ? <span className="reconciliation-candidate__pix">Nome ou chave PIX reconhecida · confirme o recebedor</span>
-                              : <span className="reconciliation-candidate__empty">Nenhum registro parecido · classifique o movimento</span>}
+                              : <span className="reconciliation-candidate__empty">Sem correspondência</span>}
                       </td>
                     : <td className="reconciliation-cell reconciliation-cell--classification">
                         {tr.status === "conciliado" && tr.automacaoConciliacao && <><Badge color={C.green}>Conciliada automaticamente</Badge><p>{tr.automacaoConciliacao.contraparte?.nome}</p><details><summary>Evidências da conciliação</summary><p>{tr.automacaoConciliacao.evidencias?.join(" · ")}</p></details></>}
@@ -1574,12 +1575,12 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
                       <div className="reconciliation-actions__primary">
                         <Btn size="sm" v="secondary" disabled={conciliando||reviewSaving} onClick={abrirAcaoPrincipal}>{rotuloPrincipal}</Btn>
                         {reviewTransaction&&comparar}
-                        {!modoConciliacaoRh&&<Button variant="secondary" size="icon" type="button" className="reconciliation-actions__toggle" aria-expanded={acoesAbertas} aria-label={`${acoesAbertas?"Ocultar":"Mostrar"} outras ações de ${tr.descricao}`} onClick={()=>setAcoesTransacaoAberta(atual=>atual===tr.id?"":tr.id)}>•••</Button>}
+                        {!modoConciliacaoRh&&<Button variant="secondary" size="icon" type="button" className="reconciliation-actions__toggle" aria-expanded={acoesAbertas} aria-label={`${acoesAbertas?"Ocultar":"Mostrar"} outras ações de ${tr.descricao}`} onClick={()=>setAcoesTransacaoAberta(atual=>atual===tr.id?"":tr.id)}><MoreHorizontal aria-hidden="true"/></Button>}
                       </div>
                       {acoesAbertas&&!modoConciliacaoRh&&<div className="reconciliation-actions__secondary">
                         {!reviewTransaction&&comparar}
                         {entrada&&melhor&&<Btn size="sm" v="secondary" onClick={()=>abrirValidarEntrada(tr)}>Classificar como outra entrada</Btn>}
-                        <Btn size="sm" v="secondary" onClick={()=>abrirApropriacao(tr)}>Rateio manual</Btn>
+                        <Btn size="sm" v="secondary" onClick={()=>abrirApropriacao(tr)}>Dividir entre obras</Btn>
                         <Btn size="sm" v="secondary" onClick={()=>setTransferModal({trId:tr.id})}>Transferência</Btn>
                         <Btn size="sm" v="secondary" onClick={()=>setEstornoModal({trId:tr.id})}>Estorno</Btn>
                         {movementDocsAllowed&&<Btn size="sm" v="secondary" onClick={()=>setMovementDocumentsId(tr.id)}>Documentos do movimento</Btn>}
@@ -1737,15 +1738,14 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
 
       {/*  Modal: apropriar  */}
       {apropModal && (
-        <Modal title="Apropriar transação" onClose={()=>{setApropModal(null);setRateios([]);setMedAlvo(null);setRecebedorMaoObraId("");}} wide>
+        <Modal title="Classificar movimento" onClose={()=>{setApropModal(null);setRateios([]);setMedAlvo(null);setRecebedorMaoObraId("");}} wide>
           <div className="flex flex-col gap-3">
 
             <div style={{background:"var(--arcd-surface-card)",border:`1.5px solid var(--arcd-border-default)`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
               <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)",fontWeight:600}}>{apropModal.descricao}</p>
               <div style={{display:"flex",justifyContent:"space-between",marginTop:"var(--arcd-space-1)"}}>
                 <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{fmtDateFull(apropModal.data)}</p>
-                <p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:600,
-                           color: Number(apropModal.valor)>0 ? "var(--arcd-success-text)" : "var(--arcd-danger-text)"}}>
+                <p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:600}}>
                   {Number(apropModal.valor)>0 ? "+" : ""} {fmt(alvo)}
                 </p>
               </div>
@@ -2068,7 +2068,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
                 {c && !modoConciliacaoRh&&<Btn v="secondary" onClick={()=>rejeitarCandidato(tr,c)}>Não corresponde</Btn>}
               </div>
               <div style={{display:"flex",gap:"var(--arcd-space-2)",flexWrap:"wrap",paddingTop:"var(--arcd-space-2)",borderTop:`var(--arcd-border-width) solid var(--arcd-border-subtle)`}}>
-                {!modoConciliacaoRh&&c?.tipo!=="maoObraPonto" && <Btn v="secondary" onClick={()=>{fecharCandidato();abrirApropriacao(tr);}}>Rateio manual / criar lançamento</Btn>}
+                {!modoConciliacaoRh&&c?.tipo!=="maoObraPonto" && <Btn v="secondary" onClick={()=>{fecharCandidato();abrirApropriacao(tr);}}>Dividir ou criar lançamento</Btn>}
                 {!modoConciliacaoRh&&<Btn v="secondary" onClick={()=>{fecharCandidato();setTransferModal({trId:tr.id});}}>Transferência interna</Btn>}
                 {!modoConciliacaoRh&&<Btn v="secondary" onClick={()=>{fecharCandidato();setEstornoModal({trId:tr.id});}}>Estorno</Btn>}
                 <Btn v="secondary" onClick={fecharCandidato}>Manter pendente</Btn>

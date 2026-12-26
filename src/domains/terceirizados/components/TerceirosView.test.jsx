@@ -139,3 +139,42 @@ it('o estorno do pagamento fica no menu do registro',async()=>{
   const estornar=botao('Estornar pagamento',container);
   expect(estornar.closest('details.record-more').querySelector('summary').getAttribute('aria-label')).toBe('Mais ações do pagamento de 01/12/2026');
 });
+
+it('o quadro mostra só as etapas com contrato e não anuncia custo semanal sem contrato semanal',async()=>{
+  await montar();
+  expect([...container.querySelectorAll('.terceiros-kanban__column h4')].map(h=>h.textContent)).toEqual(['Em andamento']);
+  expect(container.textContent).not.toContain('Custo semanal');
+});
+
+it('o pagamento aponta quem pagou no campo, mostra o andamento e ignora o segundo clique',async()=>{
+  const [ativo]=data().terceirizados;let responder;
+  const dispatchCommand=vi.fn(()=>new Promise(resolve=>{responder=resolve;})),showToast=vi.fn();
+  await montar({data:data([{...ativo,tipoContrato:'semanal',weeklyRate:500}]),dispatchCommand,showToast});
+  await act(async()=>aba('Pagamentos').click());
+  await act(async()=>botao('Pagar',container).click());
+  await act(async()=>botao('Confirmar pagamento').click());
+  expect(document.querySelector('[role="dialog"]').textContent).toContain('Escolha quem pagou.');
+  expect(dispatchCommand).not.toHaveBeenCalled();
+  const empresa=[...document.querySelectorAll('[role="dialog"] button')].find(b=>b.textContent.startsWith('Empresa'));
+  await act(async()=>empresa.click());
+  expect(empresa.getAttribute('aria-pressed')).toBe('true');
+  await act(async()=>botao('Confirmar pagamento').click());
+  const ocupado=botao('Registrando…');
+  expect(ocupado.getAttribute('aria-busy')).toBe('true');
+  await act(async()=>ocupado.click());
+  expect(dispatchCommand).toHaveBeenCalledOnce();
+  await act(async()=>responder({ok:false,reason:'Semana já paga.'}));
+  expect(showToast).toHaveBeenCalledWith('Semana já paga.','error');
+  expect(botao('Confirmar pagamento')).toBeTruthy();
+});
+
+it('cancelar o contrato sem motivo aponta o campo e não grava',async()=>{
+  const update=vi.fn();
+  await montar({update});
+  await act(async()=>aba('Cadastro').click());
+  await act(async()=>container.querySelector('.terceiros-registry-contract__summary').click());
+  await act(async()=>botao('Cancelar contrato',container).click());
+  await act(async()=>[...document.querySelectorAll('[role="dialog"] button')].find(b=>b.textContent.trim()==='Cancelar contrato').click());
+  expect(document.querySelector('[role="dialog"] [aria-invalid="true"]')).toBeTruthy();
+  expect(update).not.toHaveBeenCalled();
+});

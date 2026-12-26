@@ -7,7 +7,7 @@ import {readFileSync} from "node:fs";
 import {createHash} from "node:crypto";
 
 const require=createRequire(import.meta.url);
-const browserAdapterFiles=["spreadsheet-zip.js","zip-reader.js","exceljs-csv-stub.cjs","exceljs-encryptor.cjs"].map(name=>fileURLToPath(new URL(`../src/lib/${name}`,import.meta.url)));
+const browserAdapterFiles=["spreadsheet-zip.js","zip-reader.js","exceljs-csv-stub.cjs","exceljs-encryptor.cjs","exceljs-conditional-stub.cjs","exceljs-conditional-cf-stub.cjs","exceljs-conditional-ext-stub.cjs"].map(name=>fileURLToPath(new URL(`../src/lib/${name}`,import.meta.url)));
 const adapterRevision=createHash("sha256").update([fileURLToPath(import.meta.url),...browserAdapterFiles].map(path=>readFileSync(path,"utf8")).join("\n")).digest("hex").slice(0,16);
 const bufferInject={Buffer:[require.resolve("buffer/"),"Buffer"]};
 // Usar os módulos do ExcelJS permite compartilhar streams e utilitários.
@@ -55,6 +55,11 @@ const encryptorPlugin=()=>({
     // cifras e protocolos de crypto-browserify para proteger uma planilha.
     if(source==="../utils/encryptor"&&importer?.replaceAll("\\","/").endsWith("/exceljs/lib/doc/worksheet.js")){
       return fileURLToPath(new URL("../src/lib/exceljs-encryptor.cjs",import.meta.url));
+    }
+    // Formatação condicional: o ERP não cria e, na leitura, só usa valores e formatos.
+    if(importer?.replaceAll("\\","/").endsWith("/exceljs/lib/xlsx/xform/sheet/worksheet-xform.js")){
+      const stub={"./cf/conditional-formattings-xform":"cf","./ext-lst-xform":"ext"}[source];
+      if(stub)return fileURLToPath(new URL(`../src/lib/exceljs-conditional-${stub}-stub.cjs`,import.meta.url));
     }
     if(source==="../csv/csv"&&importer?.replaceAll("\\","/").endsWith("/exceljs/lib/doc/workbook.js")){
       return fileURLToPath(new URL("../src/lib/exceljs-csv-stub.cjs",import.meta.url));

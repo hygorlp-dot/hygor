@@ -80,9 +80,6 @@
   [data-theme] .workspace-navigation__tools[open]>summary { background:var(--arcd-action-primary-subtle);border-color:var(--arcd-action-primary); }
   [data-theme] .workspace-navigation__tools[open]>summary>svg { transform:rotate(180deg); }
   [data-theme] .workspace-navigation__tools>summary:hover { background:var(--arcd-surface-muted);border-color:var(--arcd-border-strong); }
-  [data-theme] .arcd-choice-button { min-height:var(--arcd-control-height);background:var(--arcd-surface-card) !important;color:var(--arcd-text-secondary) !important; }
-  [data-theme] .arcd-choice-button:hover { background:var(--arcd-surface-muted) !important; }
-  [data-theme] .arcd-choice-button[aria-pressed="true"] { background:var(--arcd-action-primary-subtle) !important;color:var(--arcd-action-primary) !important;box-shadow:inset 0 -2px var(--arcd-action-primary); }
   /* The same recipes consume either the incumbent themes or the operational
      theme's flat header / navigation bands. No per-page palette is introduced. */
   [data-theme] .arcd-topbar { background:var(--arcd-shell-toolbar-surface) !important; }
@@ -136,7 +133,6 @@
       gap: var(--arcd-box-gap) !important;
     }
     [data-theme] .app-header-actions .app-save-status { min-height:2.75rem; }
-    [data-theme] .arcd-choice-button { min-height:2.75rem; }
     [data-theme] .app-help-button { width:2.75rem;padding-inline:0;flex-shrink:0; }
     .app-help-button__label { display:none; }
     [data-theme] .app-help-button[data-label-visible=true] { width:auto;padding-inline:var(--arcd-space-3); }

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Toast, useToast } from "./Toast.jsx";
 
 let el, root, api;
-function Host({ children }) { api = useToast(); return <>{children}<Toast toast={api.toast} onDismiss={api.dismiss} onPause={api.pause} onResume={api.resume}/></>; }
+function Host({ children }) { api = useToast(); return <>{children}<Toast toast={api.toast} onDismiss={api.dismiss} onPause={api.pause} onResume={api.resume} onExpire={api.expire}/></>; }
 beforeEach(() => { vi.useFakeTimers(); el = document.createElement("div"); document.body.append(el); root = createRoot(el); });
 afterEach(() => { act(() => root.unmount()); el.remove(); vi.useRealTimers(); });
 const status = () => document.querySelector('.arcd-toast__message[aria-live="polite"]');
@@ -45,13 +45,21 @@ it("some sozinho, mas o tempo para com o ponteiro em cima e retoma ao sair", () 
   expect(status().textContent).toBe("");
 });
 
-it("erro fica mais tempo que sucesso", () => {
-  act(() => root.render(<Host/>));
+it("erro fica até ser substituído; ao fechar o diálogo em que apareceu, ainda dura o tempo de leitura", async () => {
+  act(() => root.render(<Host><div className="arcd-modal-notice"/></Host>));
   act(() => api.showToast("Falhou.", "error"));
-  wait(3300);
+  wait(60000);
   expect(alert().textContent).toBe("Falhou.");
-  wait(3200);
+  await act(async () => { root.render(<Host/>); });
+  wait(6000);
+  expect(alert().textContent).toBe("Falhou.");
+  wait(500);
   expect(alert().textContent).toBe("");
+  act(() => api.showToast("Falhou.", "error"));
+  act(() => api.showToast("Salvo."));
+  expect(alert().textContent).toBe("");
+  wait(3300);
+  expect(status().textContent).toBe("");
 });
 
 it("foco no aviso pausa; Fechar remove o aviso e devolve o foco a quem estava antes", () => {

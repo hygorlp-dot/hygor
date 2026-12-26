@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { allowedTabsForUser } from "../domains/administracao/abas-acesso.js";
+import { confirmar } from "../design-system/confirmacao.js";
+import { hasUnsavedScreen } from "../features/workflow/editing-scope.js";
 import { setWorkContextObra, workContextObraId } from "../features/workflow/work-context.js";
 import { normalizeWorkflowScope } from "../features/workflow/workflow-model.js";
 import { activeErpModule, moduleForTab, visibleErpModules } from "./erp-navigation.js";
@@ -10,6 +12,12 @@ import { nextNavigationIntent, rememberWorkflowOrigin } from "./workflow-navigat
 /** @typedef {import("./workflow-navigation-state.js").NavigationIntent} NavigationIntent */
 /** @typedef {import("./workflow-navigation-state.js").NavigationScope} NavigationScope */
 /** @typedef {import("./workflow-navigation-state.js").WorkflowTrailEntry} WorkflowTrailEntry */
+
+// Sai da tela na hora quando não há o que perder; com alterações não salvas, pergunta antes.
+const aoSair=(/** @type {() => void} */ sair)=>{
+  if(!hasUnsavedScreen()){sair();return;}
+  confirmar({title:"Sair sem salvar?",description:"As alterações desta tela serão descartadas.",confirmLabel:"Sair sem salvar",cancelLabel:"Continuar editando",tone:"danger"}).then(ok=>{if(ok)sair();});
+};
 
 export function useWorkspaceNavigation(currentUser, colors) {
   const allowedTabs = allowedTabsForUser(currentUser);
@@ -133,6 +141,10 @@ export function useWorkspaceNavigation(currentUser, colors) {
       // shortcut: com um diálogo aberto o voltar não navega (evita perder o que está sendo digitado);
       // trocar por confirmação de saída quando os formulários expuserem "há alteração não salva".
       if(document.querySelector('[role="dialog"]')){manter("pushState");return;}
+      if(hasUnsavedScreen()){
+        const destino=parseScreenAddress(window.location.hash);
+        manter("pushState");aoSair(()=>abrirEndereco(destino));return;
+      }
       // Âncora da própria página (#dashboard-missoes) ou tela sem permissão: o endereço da tela
       // substitui essa entrada, senão o voltar ficaria preso nela.
       if(!abrirEndereco(parseScreenAddress(window.location.hash)))manter("replaceState");
@@ -155,16 +167,21 @@ export function useWorkspaceNavigation(currentUser, colors) {
     setGruposAbertos(prev => ({ ...prev, [gid]: !prev[gid] }));
   }, []);
 
+  // Versões com a pergunta, para quem navega a partir da tela; as internas seguem diretas.
+  const irParaComAviso=useCallback((tabId,...resto)=>tabId===tab?irPara(tabId,...resto):aoSair(()=>irPara(tabId,...resto)),[irPara,tab]);
+  const navigateComAviso=useCallback((tabId,...resto)=>tabId===tab?navigateWorkflow(tabId,...resto):aoSair(()=>navigateWorkflow(tabId,...resto)),[navigateWorkflow,tab]);
+  const returnComAviso=()=>aoSair(returnWorkflow);
+
   const goGroup = (group) => {
     if (group.tabs.includes(tab)) return;
     const previous=workflowLastTabs.current.get(group.id);
-    irPara(group.tabs.includes(previous?.tabId)?previous.tabId:group.tabs[0],group.tabs.includes(previous?.tabId)?previous.obraId:"");
+    irParaComAviso(group.tabs.includes(previous?.tabId)?previous.tabId:group.tabs[0],group.tabs.includes(previous?.tabId)?previous.obraId:"");
   };
 
   return {
     tab, setTab, buscaAberta, setBuscaAberta, obraAberta, setObraAberta,
     workflowIntent, workflowScopes, workflowViews, workflowTrail, rememberWorkflowScope,
     allowedTabs, visibleGroups, activeGroup, gruposAbertos, setGruposAbertos, sidebarCompacta, setSidebarCompacta,
-    irPara, navigateWorkflow, returnWorkflow, toggleGrupo, goGroup,
+    irPara:irParaComAviso, navigateWorkflow:navigateComAviso, returnWorkflow:returnComAviso, toggleGrupo, goGroup,
   };
 }

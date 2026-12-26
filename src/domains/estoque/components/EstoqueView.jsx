@@ -53,14 +53,14 @@ const apontarErros = (setForm, erros) => {
 
 // Tarefa do cronograma onde o material foi aplicado: primeiro as em
 // andamento na semana. Obrigatória quando a obra tem cronograma.
-function CampoTarefa({ data, obraId, dataRef, value, onChange }) {
+function CampoTarefa({ data, obraId, dataRef, value, onChange, error }) {
   if (!obraId || !exigeTarefaNoConsumo(data, obraId)) return null;
   const tarefas = tarefasParaConsumo(data, obraId, dataRef);
-  return <Sel label="Tarefa onde foi usado *" value={value || ""} onChange={onChange}
+  return <Sel label="Tarefa onde foi usado *" value={value || ""} onChange={onChange} error={error}
     options={[{ v:"", l:"Selecione a tarefa..." }, ...tarefas.map(t => ({ v:t.id, l:`${t.emAndamento ? "" : "(fora da semana) "}${t.nome}` }))]}/>;
 }
 
-function ModalMovimento({ form, setForm, onSave, obras, materiais, data, busy }) {
+function ModalMovimento({ form, setForm, onSave, obras, materiais, saldos, data, busy }) {
   const { formGrid } = useBreakpoint();
   const F = k => v => setForm(f => ({ ...f, [k]: v, erros: undefined }));
   return (
@@ -68,16 +68,16 @@ function ModalMovimento({ form, setForm, onSave, obras, materiais, data, busy })
       <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-3)"}}>
         <Sel label="Tipo *" value={form.tipo} onChange={F("tipo")}
              options={TIPOS_MOV_AVULSO.map(t=>({v:t.v,l:t.l}))}/>
-        <Sel label="Obra *" value={form.obraId} onChange={F("obraId")} error={form.erros?.obraId}
+        <Sel label="Obra *" value={form.obraId} onChange={v=>setForm(f=>({...f,obraId:v,tarefaId:"",erros:undefined}))} error={form.erros?.obraId}
              options={[{v:"",l:"Selecione..."}, ...obras.map(o=>({v:o.id,l:o.name}))]}/>
         <Sel label="Material *" value={form.materialId} onChange={F("materialId")} error={form.erros?.materialId}
-             options={[{v:"",l:"Selecione..."}, ...materiais.map(m=>({v:m.id,l:`${m.descricao} (${m.unidade})`}))]}/>
+             options={[{v:"",l:"Selecione..."}, ...materiais.map(m=>({v:m.id,l:`${m.descricao} · ${form.obraId?`saldo ${num(saldoDe(saldos,form.obraId,m.id))} `:""}${m.unidade}`}))]}/>
         <Inp label="Quantidade *" type="number" value={form.qtd} onChange={F("qtd")} placeholder="0" error={form.erros?.qtd}/>
         <Inp label="Valor unitário (R$)" type="number" value={form.valorUnit} onChange={F("valorUnit")}
              placeholder="0,00"/>
         <Inp label="Data" type="date" value={form.data} onChange={F("data")}/>
         {form.tipo === "consumo" && <div style={{gridColumn:"1/-1"}}>
-          <CampoTarefa data={data} obraId={form.obraId} dataRef={form.data} value={form.tarefaId} onChange={F("tarefaId")}/>
+          <CampoTarefa data={data} obraId={form.obraId} dataRef={form.data} value={form.tarefaId} onChange={F("tarefaId")} error={form.erros?.tarefaId}/>
         </div>}
         <div style={{gridColumn:"1/-1"}}>
           <Inp label="Observação" value={form.descricao} onChange={F("descricao")}
@@ -170,7 +170,7 @@ function ModalExecutar({ onClose, onRun, onCriar, composicoes, obras, obraAtual,
             <Btn v="secondary" onClick={onClose} full>Cancelar</Btn>
             <Btn onClick={()=>onRun(compId, obraId, qtd, quando, etapa, tarefaId)} full loading={busy&&"Baixando…"}
                  disabled={temFalta || !Number(qtd) || faltaTarefa}
-                 disabledReason={temFalta ? "Falta saldo de um ou mais insumos." : faltaTarefa ? "Escolha a tarefa onde o serviço foi executado." : "Informe quanto executou."}>
+                 disabledReason={temFalta ? "Falta saldo de um ou mais materiais." : faltaTarefa ? "Escolha a tarefa onde o serviço foi executado." : "Informe quanto executou."}>
               <Ic n="check"/> Baixar do estoque
             </Btn>
           </div>
@@ -401,7 +401,8 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
   //  Movimento avulso
   const salvarMov = async (form) => {
     if (apontarErros(setMovModal, { obraId:!form.obraId && "Selecione a obra.", materialId:!form.materialId && "Selecione o material.",
-      qtd:!(Number(form.qtd) > 0) && "A quantidade precisa ser maior que zero." })) return;
+      qtd:!(Number(form.qtd) > 0) && "A quantidade precisa ser maior que zero.",
+      tarefaId:form.tipo === "consumo" && form.obraId && !form.tarefaId && exigeTarefaNoConsumo(data, form.obraId) && "Escolha a tarefa onde o material foi usado." })) return;
     if (!dispatchCommand)      { showToast("Registrar um movimento de estoque exige conexão com o servidor.", "error"); return; }
 
     // Saída não pode deixar saldo negativo - estoque negativo é sintoma de
@@ -575,7 +576,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
     });
     if (!result?.ok) { showToast(result?.reason || "Não foi possível executar o serviço.", "error"); return; }
     setSrvModal(false);
-    showToast(`${contar(entries.length,"insumo baixado","insumos baixados")} automaticamente.`);
+    showToast(`${contar(entries.length,"material baixado","materiais baixados")} automaticamente.`);
   };
 
   const nomeObra = (id) => obras.find(o => o.id === id)?.name || "-";
@@ -598,10 +599,10 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
       {obraIdFixo&&<ScopeNote title="Obra do estoque">{nomeObra(obraIdFixo)}</ScopeNote>}
       {(comBusca||!obraIdFixo)&&<FilterBar layout="grid" className="stock-overview" label="Filtros do estoque">
         {!obraIdFixo && <Sel label="Obra" value={obraAtual} onChange={setObraSel} options={obras.map(o=>({v:o.id,l:o.name}))}/>}
-        {comBusca&&<Inp label="Buscar insumo" value={busca} onChange={setBusca} placeholder="Nome ou código do insumo..."/>}
+        {comBusca&&<Inp label={aba==="materiais"?"Buscar insumo":"Buscar material"} value={busca} onChange={setBusca} placeholder="Nome ou código..."/>}
       </FilterBar>}
         <div className="stock-summary mrc-kpi-strip mrc-kpi-strip--summary" role="group" aria-label="Resumo do estoque">
-          <div className="mrc-kpi-strip__item"><span className="mrc-kpi__label">Itens em estoque</span><strong className="mrc-kpi__value">{linhasObra.filter(l=>l.saldo>0).length}</strong></div>
+          <div className="mrc-kpi-strip__item"><span className="mrc-kpi__label">Materiais em estoque</span><strong className="mrc-kpi__value">{linhasObra.filter(l=>l.saldo>0).length}</strong><small className="mrc-kpi__detail">com saldo</small></div>
           {/* Cor só para desvio: zero fica neutro; acima de zero, vermelho com a palavra "repor". */}
           <div className="mrc-kpi-strip__item" data-tone={criticos?"danger":undefined}><Button variant="quiet" className="mrc-kpi__action" aria-pressed={soCriticos} onClick={()=>{setBusca("");setSoCriticos(!soCriticos);setAba("saldo");}}><span className="mrc-kpi__label">Abaixo do mínimo</span><strong className="mrc-kpi__value">{criticos}</strong><small className="mrc-kpi__detail">{criticos?contar(criticos,"item a repor","itens a repor"):"Nada a repor"}</small></Button></div>
           <div className="mrc-kpi-strip__item"><span className="mrc-kpi__label">Valor na obra</span><strong className="mrc-kpi__value">{fmt(valorEmObra)}</strong><small className="mrc-kpi__detail">a preço médio</small></div>
@@ -656,7 +657,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
       {/*  SALDO  */}
       {aba === "saldo" && (
         linhasSaldo.length === 0
-          ? <EmptyState headingLevel={obraIdFixo?3:2} title={busca.trim()?`Nenhum insumo com saldo para “${busca.trim()}”`:soCriticos?"Nenhum material abaixo do mínimo nesta obra":"Nenhum material com saldo nesta obra"}
+          ? <EmptyState headingLevel={obraIdFixo?3:2} title={busca.trim()?`Nenhum material com saldo para “${busca.trim()}”`:soCriticos?"Nenhum material abaixo do mínimo nesta obra":"Nenhum material com saldo nesta obra"}
               description={busca.trim()||soCriticos?"Tire o filtro para ver todo o saldo da obra.":"O saldo nasce do recebimento de um pedido em Compras ou de um movimento do tipo Entrada."}
               action={busca.trim()||soCriticos?<Button variant="secondary" onClick={semFiltro}>Mostrar todo o saldo</Button>:<Button variant="secondary" onClick={novaEntrada}>Registrar entrada</Button>}/>
           : <>{soCriticos&&<div><Button variant="secondary" onClick={semFiltro}>Mostrar todo o saldo</Button></div>}{pagina.rows.map(({m, saldo, critico}) => (
@@ -746,10 +747,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
       {aba === "comp" && (<>
         <div style={caixa}>
           <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",lineHeight:1.55}}>
-            Cadastre <strong style={{color:"var(--arcd-text-primary)"}}>uma vez</strong> quanto cada serviço consome por unidade.
-            Depois é só informar quanto foi executado: o estoque baixa sozinho.
-            <br/><br/>
-            A base SINAPI importada traz preços, não o consumo de cada insumo. Por isso estes números vêm da empresa.
+            Informe uma vez quanto cada serviço consome por unidade. Ao baixar um serviço, o estoque desconta sozinho.
           </p>
         </div>
         {(data.composicoes||[]).length
@@ -794,14 +792,12 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
           <WorkspaceNavigation label="Visão da Curva ABC" active={abcModo} onChange={setAbcModo} items={[{id:"insumo",label:"Por insumo"},{id:"composicao",label:"Por composição"}]}/>
           <div style={caixa}>
             <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",lineHeight:1.5}}>
-              <strong style={{color:"var(--arcd-text-primary)"}}>A</strong> = os poucos que somam 80% do gasto: controle rigoroso.
-              <strong style={{color:"var(--arcd-text-primary)"}}> B</strong> = 15%. <strong style={{color:"var(--arcd-text-primary)"}}>C</strong> = os muitos que
-              somam 5%: basta conferir de vez em quando.
+              Classe A soma 80% do gasto e pede controle rigoroso. B soma os 15% seguintes. C, os 5% restantes.
             </p>
             <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-muted)",lineHeight:1.5,marginTop:"var(--arcd-space-1)"}}>
               {abcModo==="composicao"
-                ? "Serviços executados, com o material que cada um consumiu. Executar um serviço baixa os insumos da composição; aqui eles voltam a ser somados no serviço que os consumiu."
-                : "Insumos consumidos na obra. Um serviço não aparece aqui: ele se dissolve nos insumos que baixou. Para vê-lo inteiro, use Por composição."}
+                ? "Serviços executados, com o material que cada um consumiu."
+                : "Insumos consumidos na obra. Para ver o serviço inteiro, use Por composição."}
             </p>
           </div>
 
@@ -844,7 +840,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
       {matModal   && <ModalMaterial    form={matModal}  setForm={setMatModal}  onSave={f=>enviar("material",()=>salvarMaterial(f))} busy={enviando==="material"}
                                  unidades={data.unidades||[]}/>}
       {movModal   && <ModalMovimento   form={movModal}  setForm={setMovModal}  onSave={f=>enviar("movimento",()=>salvarMov(f))} busy={enviando==="movimento"}
-                                       obras={obras} materiais={materiais} data={data}/>}
+                                       obras={obras} materiais={materiais} saldos={saldos} data={data}/>}
       {transfModal && <ModalTransferencia form={transfModal} setForm={setTransfModal} onSave={f=>enviar("transferencia",()=>enviarTransferencia(f))} busy={enviando==="transferencia"}
                                        obras={obras} materiais={materiais} saldos={saldos} movEstoque={data.movEstoque}/>}
       {chegadaModal && <ModalChegadaTransferencia saida={chegadaModal} onClose={()=>setChegadaModal(null)}

@@ -53,8 +53,7 @@ export default function DreBankPosition({data,year,month,today,selectedAccount,o
     inter:`Saldos disponíveis confirmados pelo Banco Inter até ${date(position.asOf)}. Entradas e saídas mostram os movimentos registrados no ERP.`,
   }[position.state];
   const figures=hasPeriod?[
-    ['Saldo inicial',position.opening],['Entradas',position.incoming],['Aportes de sócios',position.contributions],
-    ['Saídas',position.outgoing],['Saldo final',position.ending],
+    ['Saldo inicial',position.opening],['Entradas',position.incoming],['Saídas',position.outgoing],['Saldo final',position.ending],
   ]:[];
   const reconciliationEnd=position?.outsideStatement?period.end:end;
   const title=account?`${account.nome} · ${date(period.start)} a ${date(reconciliationEnd)}`:'Saldo em conta';
@@ -66,7 +65,7 @@ export default function DreBankPosition({data,year,month,today,selectedAccount,o
         {hasPeriod&&<p>{date(period.start)} a {date(end)}</p>}
       </div>
       {hasPeriod&&<dl className="dre-bank-position__figures">
-        {figures.map(([label,value])=><div key={label}><dt>{label}{label==='Aportes de sócios'&&<small>Já incluídos nas entradas</small>}</dt><dd data-negative={value<0}>{amount(value)}</dd></div>)}
+        {figures.map(([label,value])=><div key={label}><dt>{label}{label==='Entradas'&&position.contributions>0&&<small>Inclui {amount(position.contributions)} de aportes de sócios</small>}</dt><dd data-negative={value<0}>{amount(value)}</dd></div>)}
       </dl>}
       <div className="dre-bank-position__note" role="status">
         <p>{note}</p>

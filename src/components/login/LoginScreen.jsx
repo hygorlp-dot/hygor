@@ -227,11 +227,7 @@ export default function LoginScreen({ onLogin, erroInicial="", precisaSetup=fals
                         placeholder="nome@empresa.com.br"/>
                     </div>
                     <div className="mrc-access__field">
-                      <div className="mrc-access__field-heading">
-                        <Label htmlFor="login-senha">Senha</Label>
-                        <Button ref={changePasswordTrigger} type="button" variant="link" size="sm" disabled={loading}
-                          aria-haspopup="dialog" onClick={()=>{setChangedPassword(false);setChangingPassword(true);}}>Alterar senha</Button>
-                      </div>
+                      <Label htmlFor="login-senha">Senha</Label>
                       <div className="mrc-access__password">
                         <Input id="login-senha" type={mostrarSenha ? "text" : "password"}
                           autoComplete="current-password" {...marcar(campoErro,"login-senha","login-erro","login-senha-esqueci")} value={senha} onChange={event=>{setSenha(event.target.value);setCampoErro("");}}/>
@@ -241,7 +237,11 @@ export default function LoginScreen({ onLogin, erroInicial="", precisaSetup=fals
                         </Button>
                       </div>
                     </div>
-                    <p id="login-senha-esqueci" className="mrc-access__hint">Esqueceu a senha? Peça ao administrador uma nova.</p>
+                    <div className="mrc-access__field-heading">
+                      <p id="login-senha-esqueci" className="mrc-access__hint">Esqueceu a senha? Peça ao administrador uma nova.</p>
+                      <Button ref={changePasswordTrigger} type="button" variant="link" size="sm" disabled={loading}
+                        aria-haspopup="dialog" onClick={()=>{setChangedPassword(false);setChangingPassword(true);}}>Alterar senha</Button>
+                    </div>
                     <Checkbox className="mrc-access__preferences" checked={rememberMe}
                       onChange={event=>setRememberMe(event.target.checked)} disabled={loading}
                       aria-labelledby="login-remember-label" aria-describedby="login-remember-note"
@@ -302,7 +302,11 @@ export default function LoginScreen({ onLogin, erroInicial="", precisaSetup=fals
                   )}
                 </TabsContent>
               </Tabs>
-              <p className="mrc-access__support">Ainda não tem acesso? O administrador da sua empresa cadastra você na Central do administrador e informa como entrar.</p>
+              <details className="mrc-access__support">
+                <summary>Ajuda para entrar</summary>
+                <p>Sem acesso: o administrador da sua empresa faz o cadastro e informa como entrar.</p>
+                <p>PIN: informe o e-mail ou o nome completo e digite de 4 a 6 números.</p>
+              </details>
             </>
           )}
         </div>

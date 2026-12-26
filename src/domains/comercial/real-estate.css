@@ -18,4 +18,4 @@
 .re-period-note,.re-chart-sentence{color:var(--arcd-text-secondary);font-size:var(--arcd-type-label)}
 .re-chart-sentence{padding:var(--arcd-space-3) 0}
 .re-commercial .mrc-kpi__label .mrc-termo-dica{margin-inline-start:var(--arcd-space-1);margin-block:calc(-1 * var(--arcd-space-1))}
-.re-section-title{color:var(--arcd-text-primary);font-size:var(--arcd-type-section-title);font-weight:600}
+.re-field>small{color:var(--arcd-text-secondary);font-size:var(--arcd-type-caption)}.re-field>.re-field__erro{color:var(--arcd-danger-text)}

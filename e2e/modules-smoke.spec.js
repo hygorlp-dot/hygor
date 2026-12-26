@@ -169,10 +169,10 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
       if(item==="Conciliação") {
         await expect(page.locator(".reconciliation-row")).toHaveCount(3);
         await expect(page.getByRole("button",{name:"Confirmar PIX"})).toBeVisible();
-        await expect(page.getByRole("button",{name:"Rateio manual"})).toHaveCount(0);
+        await expect(page.getByRole("button",{name:"Dividir entre obras"})).toHaveCount(0);
         const pixRow=page.locator(".reconciliation-row").filter({has:page.getByRole("button",{name:"Confirmar PIX"})});
         await pixRow.getByRole("button",{name:/Mostrar outras ações/}).click();
-        await expect(pixRow.getByRole("button",{name:"Rateio manual"})).toBeVisible();
+        await expect(pixRow.getByRole("button",{name:"Dividir entre obras"})).toBeVisible();
         await pixRow.getByRole("button",{name:/Ocultar outras ações/}).click();
       }
       if(item==="Locação de equipamentos") {
@@ -196,7 +196,7 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         await expect(legenda.getByRole("listitem").filter({hasText:/^RReserva$/})).toBeVisible();
         await expect(legenda.getByRole("listitem").filter({hasText:/^LLocação$/})).toHaveCount(0); // sem locação em julho
         // A legenda explica o número uma única vez.
-        await expect(page.getByText(/L1 = 1 unidade em locação/)).toBeVisible();
+        await expect(page.getByText(/L2 = 2 unidades em locação/)).toBeVisible();
         await expect(page.getByText("R1").first()).toBeVisible();
         await page.getByRole("button",{name:/Reservar ou bloquear/}).click();
         const reservationDialog=page.getByRole("dialog",{name:"Reservar ou bloquear equipamento"});
@@ -261,6 +261,7 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         await chargeDialog.getByLabel("Desconto (R$)").fill("5,50");
         await expect(chargeDialog.getByText("Líquido previsto: R$ 120,00")).toBeVisible();
         await chargeDialog.getByRole("button",{name:"Cancelar"}).click();
+        await page.getByRole("button",{name:"Descartar alterações",exact:true}).click();
         await rowMenu("rental-lifecycle-qa","Prorrogar / renovar");
         const amendmentDialog=page.getByRole("dialog",{name:/Prorrogar ou renovar · Betoneira QA/});
         await expect(amendmentDialog.getByText("ADITIVO DE PRAZO AUDITÁVEL")).toBeVisible();
@@ -339,7 +340,8 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         // do app (padrão de EquipamentosView.jsx) - ver
         // docs/AUDITORIA_COMERCIAL.md.
         await page.getByText("Cliente Duplicado QA").click();
-        await page.getByRole("button",{name:"EXCLUIR LEAD"}).click();
+        await page.getByLabel("Mais ações do lead",{exact:true}).click();
+        await page.getByRole("button",{name:"Excluir lead",exact:true}).click();
         const excluirLeadDialog=page.getByRole("dialog",{name:"Excluir o lead Cliente Duplicado QA?"});
         await expect(excluirLeadDialog).toBeVisible();
         await excluirLeadDialog.getByRole("button",{name:"Excluir lead"}).click();
@@ -362,7 +364,7 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         await page.getByRole("button",{name:"Contratos",exact:true}).click();
         await expect(page.getByRole("heading",{name:"Contratos",exact:true})).toBeVisible();
         await expect(page.getByRole("button",{name:"Novo contrato",exact:true}).first()).toBeEnabled();
-        await expect(page.getByText("Emissão de documentos indisponível",{exact:true})).toBeVisible();
+        await expect(page.getByText("O PDF é preparado fora do ERP e vinculado aqui.",{exact:true})).toBeVisible();
         await page.getByRole("button",{name:"Clientes",exact:true}).click();
         await expect(page.getByText("Qualificação completa para propostas, contratos e documentos")).toBeVisible();
       }

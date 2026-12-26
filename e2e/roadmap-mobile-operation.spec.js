@@ -134,7 +134,7 @@ for(const width of [390,1440])test.describe(`${width}px`,()=>{
    // Em Todas as obras o lote não aparece: a tela diz que é preciso escolher uma obra.
    await expect(page.locator('summary').filter({hasText:'Ações em lote'})).toHaveCount(0);
    await expect(page.getByRole('button',{name:'Todos presentes',exact:true})).toHaveCount(0);
-   await expect(page.locator('main')).toContainText('Para marcar todos de uma vez ou finalizar o ponto, selecione uma obra.');
+   await expect(page.locator('main')).toContainText('marcar todos ou finalizar, selecione a obra.');
   }
   const search=tab==='obras'?page.getByRole('textbox',{name:queryName,exact:true}):page.getByPlaceholder(queryName,{exact:true});
   await expect(results).toContainText(compactPoint?'1–6 de':'1–12 de');await results.getByRole('button',{name:'Próxima',exact:true}).click();await expect(results).toContainText(compactPoint?'7–':'13–');await search.fill(query);await expect(results).toContainText('1–1 de 1');await expect((tab==='obras'?page.locator('.works-card'):page.locator('main')).getByText(expected,{exact:false}).first()).toBeVisible();
@@ -171,7 +171,7 @@ for(const width of [390,1440])test.describe(`${width}px`,()=>{
  });
  test('Pipeline move por seletor e botão, sem arraste, em base fictícia',async({page})=>{
   const app=await enter(page,'com_funil',{allowCommercialSave:true});
-  const view=page.getByRole('combobox',{name:'Visualização do Pipeline',exact:true});
+  const view=page.getByRole('combobox',{name:'Visualização',exact:true});
   if(width<768){
    await expect(page.getByRole('button',{name:/^Contato 02 /})).toBeInViewport();
    await expect(view).toBeHidden();

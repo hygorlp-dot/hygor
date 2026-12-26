@@ -45,6 +45,18 @@ it('muitos diários vêm em páginas, com clima e serviços no cartão e Duplica
     rdos:Array.from({length:14},(_,i)=>({id:`r${i}`,obraId:'o1',codigo:i+1,data:`2026-12-${String(i+1).padStart(2,'0')}`,status:'concluido',clima:{manha:'bom',tarde:'bom'},servicos:[{id:'s1'}]}))});
   const cartoes=host.querySelectorAll('article');
   expect(cartoes).toHaveLength(12);
-  expect(cartoes[0].textContent).toMatch(/Bom.* · 1 serviço/i);
+  expect(cartoes[0].textContent).toMatch(/Clima: .*bom.* · 1 serviço/);
   expect(cartoes[0].querySelector('details button').textContent.trim()).toBe('Duplicar');
+});
+
+it('Ordenar por mais antigos inverte a lista, e a sigla RDO é explicada na tela',async()=>{
+  await render({obras:[{id:'o1',name:'Obra teste',status:'active'}],
+    rdos:[1,2,3].map(n=>({id:`r${n}`,obraId:'o1',codigo:n,data:`2026-12-0${n}`,status:'concluido'}))});
+  expect(host.textContent).toContain('Relatório diário de obra (RDO) · 3 diários registrados');
+  expect(host.querySelector('article').textContent).toContain('RDO-003');
+  // Sem clima gravado, o cartão não inventa a informação.
+  expect(host.querySelector('article').textContent).not.toContain('Clima');
+  const ordem=[...host.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='antigos'));
+  await act(async()=>{ordem.value='antigos';ordem.dispatchEvent(new Event('change',{bubbles:true}));});
+  expect(host.querySelector('article').textContent).toContain('RDO-001');
 });

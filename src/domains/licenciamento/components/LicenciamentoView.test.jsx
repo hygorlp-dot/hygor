@@ -14,7 +14,7 @@ beforeEach(()=>{
 afterEach(async()=>{await act(async()=>root.unmount());host.remove();});
 
 const data={obras:[{id:'o1',name:'Obra teste',status:'active'}],usuarios:[{id:'u1',nome:'Ana'},{id:'u2',nome:'Bruno'}],licencas:[]};
-const montar=async dispatchCommand=>act(async()=>root.render(<Licenciamento data={data} obraIdFixo="o1" showToast={vi.fn()} currentUser={{id:'u1',nome:'Ana',role:'admin'}} dispatchCommand={dispatchCommand}/>));
+const montar=async(dispatchCommand,dados=data)=>act(async()=>root.render(<Licenciamento data={dados} obraIdFixo="o1" showToast={vi.fn()} currentUser={{id:'u1',nome:'Ana',role:'admin'}} dispatchCommand={dispatchCommand}/>));
 const comandoDe=dispatchCommand=>dispatchCommand.mock.calls.at(-1)[0](data).payload.license;
 
 it('a situação de cada documento é um seletor com rótulo e grava o status escolhido',async()=>{
@@ -109,11 +109,75 @@ it('condomínio sem nome acusa no campo e não grava',async()=>{
   const dispatchCommand=vi.fn(async()=>({ok:true}));
   await montar(dispatchCommand);
   const botao=nome=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===nome);
-  await act(async()=>botao('Cadastrar').click());
+  await act(async()=>botao('Cadastrar ou editar condomínios').click());
   await act(async()=>botao('Salvar condomínio').click());
   const invalido=()=>document.querySelector('[role="dialog"] [aria-invalid="true"]');
   expect(invalido()).toBeTruthy();
   expect(dispatchCommand).not.toHaveBeenCalled();
   await digitar(invalido(),'Alameda');
   expect(invalido()).toBeNull();
+});
+
+const botaoPor=nome=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===nome);
+const situacaoDaTaxa=()=>host.querySelector('select[aria-label="Situação de Taxa administrativa"]');
+const escolher=async(campo,valor)=>act(async()=>{campo.value=valor;campo.dispatchEvent(new Event('change',{bubbles:true}));});
+const campoDe=rotulo=>[...host.querySelectorAll('label')].find(l=>l.textContent.startsWith(rotulo)).control;
+
+it('trocar a situação oferece Desfazer, que grava a situação anterior',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true}));
+  await montar(dispatchCommand);
+  await escolher(situacaoDaTaxa(),'entregue');
+  expect(host.textContent).toContain('Situação alterada.');
+  const gravado={...data,licencas:[comandoDe(dispatchCommand)]};
+  await montar(dispatchCommand,gravado);
+  await act(async()=>botaoPor('Desfazer').click());
+  expect(dispatchCommand).toHaveBeenCalledTimes(2);
+  expect(comandoDe(dispatchCommand).itens.taxa).toMatchObject({status:'pendente',data:''});
+  expect(botaoPor('Desfazer')).toBeUndefined();
+});
+it('Desfazer some quando outra pessoa muda o documento depois',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true}));
+  await montar(dispatchCommand);
+  await escolher(situacaoDaTaxa(),'entregue');
+  const gravada=comandoDe(dispatchCommand);
+  await montar(dispatchCommand,{...data,licencas:[gravada]});
+  expect(botaoPor('Desfazer')).toBeTruthy();
+  await montar(dispatchCommand,{...data,licencas:[{...gravada,itens:{...gravada.itens,taxa:{...gravada.itens.taxa,status:'aprovado'}}}]});
+  expect(botaoPor('Desfazer')).toBeUndefined();
+});
+
+it('se a troca de situação falhar, o aviso fica na linha e Tentar de novo repete a escolha',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true}));dispatchCommand.mockResolvedValueOnce({ok:false,reason:'Sem conexão'});
+  await montar(dispatchCommand);
+  await escolher(situacaoDaTaxa(),'aprovado');
+  expect(host.querySelector('[role="alert"]').textContent).toContain('Não foi salvo.');
+  await act(async()=>botaoPor('Tentar de novo').click());
+  expect(comandoDe(dispatchCommand).itens.taxa.status).toBe('aprovado');
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+});
+
+it('a busca acha o documento em qualquer grupo e Limpar filtros traz a lista de volta',async()=>{
+  await montar(vi.fn(async()=>({ok:true})));
+  await digitar(campoDe('Buscar documento'),'iptu');
+  expect(host.querySelectorAll('button[aria-label^="Editar exigência:"]')).toHaveLength(1);
+  await digitar(campoDe('Buscar documento'),'nada parecido');
+  expect(host.textContent).toContain('Nenhum documento neste filtro');
+  await act(async()=>botaoPor('Limpar filtros').click());
+  expect(host.querySelectorAll('button[aria-label^="Editar exigência:"]').length).toBeGreaterThan(5);
+});
+
+it('sem nada concluído, a ação principal abre o primeiro documento pendente',async()=>{
+  await montar(vi.fn(async()=>({ok:true})));
+  const comecar=botaoPor('Começar pelo primeiro documento');
+  expect(comecar.getAttribute('data-variant')).toBe('primary');
+  await act(async()=>comecar.click());
+  expect(document.querySelector('[role="dialog"]').textContent).toContain('Taxa administrativa');
+});
+
+it('a situação inicial é um seletor e a validade anterior à emissão avisa sem bloquear',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true}));
+  await act(async()=>root.render(<Licenciamento data={{...data,licencas:[{id:'l1',obraId:'o1',tipo:'simplificada',pre:{},itens:{},dataEmissao:'2026-12-10',validade:'2026-12-01'}]}} obraIdFixo="o1" showToast={vi.fn()} currentUser={{id:'u1',nome:'Ana',role:'admin'}} dispatchCommand={dispatchCommand}/>));
+  expect(host.textContent).toContain('a validade é anterior à data de emissão');
+  await escolher(campoDe('Situação inicial'),'ja_aprovada');
+  expect(comandoDe(dispatchCommand).modoAprovacao).toBe('ja_aprovada');
 });

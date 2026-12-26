@@ -45,5 +45,55 @@ it('chat da equipe usa as cores do tema, sem a paleta fixa do WhatsApp (F19)',as
   const mencao=[...container.querySelectorAll('b')].find(b=>b.textContent.includes('Bruno'));
   expect(mencao.getAttribute('style')).toContain('color: var(--arcd-action-primary)');
   const enviar=container.querySelector('[aria-label="Enviar"]');
-  expect(enviar.getAttribute('style')).toContain('var(--arcd-surface-elevated)');
+  // Enviar é o botão da base: a cor vem do contrato do tema, sem estilo próprio, e fica desabilitado sem texto.
+  expect(enviar.dataset.mrcRole).toBe('primary');
+  expect(enviar.getAttribute('style')).toBeNull();
+  expect(enviar.disabled).toBe(true);
+});
+
+// Rodada 5: falha de leitura não pode parecer conversa vazia.
+const api=await import('../../api.js');
+const abrirChat=async(role='user')=>{
+  await act(async()=>root.render(<ChatFlutuante currentUser={{id:'u1',nome:'Bruno',role}} usuarios={[{id:'u1',nome:'Bruno'},{id:'u2',nome:'Ana'}]} showToast={()=>{}}/>));
+  await act(async()=>container.querySelector('[aria-label="Abrir chat da equipe"]').click());
+};
+const botaoChat=texto=>[...container.querySelectorAll('button')].find(b=>b.textContent.trim()===texto);
+
+for(const [caso,falha] of [['o servidor recusa',()=>Promise.resolve({ok:false})],['a rede cai',()=>Promise.reject(new Error('rede'))]])
+it(`quando ${caso}, o chat diz que não carregou e Tentar de novo traz a conversa`,async()=>{
+  api.listarMensagensChat.mockImplementationOnce(falha);
+  await abrirChat();
+  expect(container.querySelector('[role="alert"]').textContent).toContain('Não foi possível carregar as mensagens');
+  expect(container.textContent).not.toContain('Nenhuma mensagem ainda');
+  await act(async()=>botaoChat('Tentar de novo').click());
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(container.textContent).toContain('Recebido');
+  expect(container.textContent).toContain('23/12/2026');
+});
+
+it('antes da primeira resposta o chat diz que está carregando, e só depois que está vazio',async()=>{
+  let responder;api.listarMensagensChat.mockImplementationOnce(()=>new Promise(resolve=>{responder=resolve;}));
+  await abrirChat();
+  expect(container.textContent).toContain('Carregando as mensagens');
+  await act(async()=>responder({ok:true,mensagens:[],mutados:[]}));
+  expect(container.textContent).toContain('Nenhuma mensagem ainda');
+});
+
+it('envio que cai libera o campo, mantém o texto e mostra o motivo ali mesmo',async()=>{
+  api.enviarMensagemChat.mockRejectedValueOnce(new Error('rede'));
+  await abrirChat();
+  const campo=container.querySelector('[aria-label="Mensagem"]');
+  await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(campo,'Olá');campo.dispatchEvent(new Event('input',{bubbles:true}));});
+  await act(async()=>container.querySelector('[aria-label="Enviar"]').click());
+  expect(container.querySelector('[role="alert"]').textContent).toContain('Não foi possível confirmar o envio');
+  expect(campo.value).toBe('Olá');
+  expect(campo.disabled).toBe(false);
+});
+
+it('Esc fecha o chat e devolve o foco ao botão que o abre',async()=>{
+  await abrirChat();
+  const campo=container.querySelector('[aria-label="Mensagem"]');campo.focus();
+  await act(async()=>campo.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})));
+  expect(container.querySelector('[aria-label="Mensagem"]')).toBeNull();
+  expect(document.activeElement).toBe(container.querySelector('[aria-label="Abrir chat da equipe"]'));
 });

@@ -378,7 +378,7 @@ textarea.budget-cell { display: block; resize: none; overflow: hidden; white-spa
   inset-block-end: 0;
   padding: var(--arcd-space-3);
   border-block-start: var(--arcd-border-width) solid var(--arcd-border-default);
-  background: var(--arcd-surface-card);
+  background: var(--arcd-surface-elevated);
 }
 .budget-revision-comparison, .budget-comparison-values {
   display: grid;

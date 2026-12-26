@@ -236,7 +236,7 @@ test("tipografia mantém hierarquia em páginas, campos e modais",async({page})=
   }
   await open("Obras");
   // Empty portfolio: this existing action emits a notice without saving a record.
-  await page.locator('.works-files > summary').click();
+  await page.locator('summary[aria-label="Arquivos e pastas"]').click();
   await page.getByRole("button",{name:"Preparar pastas",exact:true}).click();
   await expect(page.locator(".arcd-toast")).toContainText("Nenhuma obra disponível para preparar pastas.");
   await page.getByRole("button",{name:/Nova obra/}).first().click();
@@ -400,12 +400,12 @@ test("fluxos internos e atalho do DRE preservam competência e pagamentos",async
   else await expect(page.locator(".app-breadcrumb")).toContainText("DRE obras");
   await expect.poll(()=>requests.filter(body=>body.year===2026&&body.month===8).length).toBeGreaterThan(1);
   await open("Folha");
-  const scope=page.locator("summary").filter({hasText:/^Competência e escopo · /});
+  const scope=page.locator("summary").filter({hasText:/^Mês e equipe · /});
   if(page.viewportSize().width<1100){
     await scope.waitFor();
     if(!await scope.evaluate(summary=>summary.parentElement.open))await scope.click();
   }
-  const controls=page.getByRole("region",{name:"Competência e escopo da folha"});await expect(controls).toBeVisible();
+  const controls=page.getByRole("region",{name:"Mês e equipe da folha"});await expect(controls).toBeVisible();
   const order=await page.locator(".payroll-workspace").evaluate(element=>{
     const filters=element.querySelector(".payroll-controls"),report=element.querySelector(".payroll-actionbar"),check=element.querySelector(".payroll-checklist");
     return Boolean(filters.compareDocumentPosition(check)&Node.DOCUMENT_POSITION_FOLLOWING)&&Boolean(check.compareDocumentPosition(report)&Node.DOCUMENT_POSITION_FOLLOWING);

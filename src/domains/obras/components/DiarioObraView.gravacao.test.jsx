@@ -49,13 +49,13 @@ it('áudio enviado que não foi salvo fica na tela e a nova tentativa não envia
   expect(botao('Tentar enviar áudio novamente')).toBeUndefined();
 });
 
-it('Cancelar RDO fica no menu, exige motivo e só então grava',async()=>{
-  const menu=botao('Cancelar RDO').closest('details');
+it('Cancelar diário fica no menu, exige motivo e só então grava',async()=>{
+  const menu=botao('Cancelar diário').closest('details');
   expect(menu.open).toBe(false);
   await act(async()=>host.querySelector('[aria-label="Mais ações do RDO-007 de 01/12/2026"]').click());
-  await clicar('Cancelar RDO');
+  await clicar('Cancelar diário');
   const janela=document.querySelector('[role="dialog"],[role="alertdialog"]');
-  const confirmar=[...janela.querySelectorAll('button')].find(b=>b.textContent==='Cancelar RDO');
+  const confirmar=[...janela.querySelectorAll('button')].find(b=>b.textContent==='Cancelar diário');
   expect(confirmar.disabled).toBe(true);
   expect(dispatchCommand).not.toHaveBeenCalled();
   await digitar(janela.querySelector('textarea'),'Lançado na obra errada');

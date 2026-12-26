@@ -19,7 +19,7 @@ export const ERP_MODULES = [
   {id:"rh_grp",label:"Pessoas e terceiros",shortLabel:"Pessoas",icon:"users",colorKey:"green",
     description:"Equipes, ponto, folha, rescisões e contratos de terceirizados.",
     tabs:["equipe","equipe_obras","ponto","ponto_geral","ponto_app","folha","resc","terc","rh_indic"]},
-  {id:"com_grp",label:"Comercial",shortLabel:"Comercial",icon:"users",colorKey:"green",
+  {id:"com_grp",label:"Comercial",shortLabel:"Comercial",icon:"handshake",colorKey:"green",
     description:"Relacionamentos, oportunidades, propostas e contratos.",
     tabs:["com_workspace","com_real_estate","com_pipeline","com_relationships","com_deals","com_management"],
     aliases:["com_dash","com_indicacoes","com_leads","com_funil","com_jornada","com_agenda","com_reunioes","com_tarefas","com_propostas","com_negociacoes","com_contratos","com_clientes","com_parceiros","com_metas","com_perdas","com_relatorios"]},

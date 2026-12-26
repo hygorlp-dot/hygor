@@ -18,9 +18,9 @@ it('agrupa as colunas nas fases do painel, na ordem, com nomes completos e rótu
  expect(etapas).toContain('Aguardando pagamento da entrada');
  const card=el.querySelector('.pipeline-board__card').textContent;
  expect(card).toContain('Probabilidade10%');
- expect(card).toContain('Há 0 dias');
+ expect(card).toContain('Hoje');
  expect(card).toContain('Sem próxima ação');
- expect(el.querySelectorAll('.pipeline-board__empty').length).toBe(18);
+ expect(el.querySelectorAll('.pipeline-board__column[data-empty]').length).toBe(18);
  expect(el.textContent).not.toContain('Solte aqui');
 });
 
@@ -75,4 +75,19 @@ it('soltar na mesma etapa ou com gravação em andamento não chama a gravação
  act(()=>root.render(<PipelineBoard leads={[lead]} onOpen={vi.fn()} onMove={onMove}/>));
  drop(el,'Primeiro contato');
  expect(onMove).toHaveBeenCalledWith(lead,'primeiro_contato');
+});
+
+it('etapa vazia fica recolhida e ainda recebe o cartão solto; a faixa leva às fases com oportunidade',async()=>{
+ const onMove=vi.fn(async()=>true),outro={...lead,id:'outro',etapa:'negociacao'};
+ const el=render(<PipelineBoard leads={[lead,outro]} onOpen={vi.fn()} onMove={onMove}/>);
+ const vazia=[...el.querySelectorAll('.pipeline-board__column[data-empty]')].find(c=>c.querySelector('h3').textContent==='Em qualificação');
+ expect(vazia.querySelector('ul')).toBeNull();
+ const solto=new Event('drop',{bubbles:true,cancelable:true});solto.dataTransfer={getData:()=>lead.id};
+ await act(async()=>vazia.dispatchEvent(solto));
+ expect(onMove).toHaveBeenCalledWith(lead,'qualificacao');
+ const fases=[...el.querySelectorAll('nav[aria-label="Ir para a fase"] button')];
+ expect(fases).toHaveLength(2);
+ const rolar=Element.prototype.scrollIntoView,rolou=vi.fn();Element.prototype.scrollIntoView=function(){rolou(this.querySelector('h2').textContent);};
+ act(()=>fases[1].click());Element.prototype.scrollIntoView=rolar;
+ expect(fases[1].textContent).toBe(`${rolou.mock.calls[0][0]} (1)`);
 });

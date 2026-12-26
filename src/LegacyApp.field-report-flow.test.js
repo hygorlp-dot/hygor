@@ -55,7 +55,7 @@ describe("experiência operacional do Diário de Obra",()=>{
     expect(diary).toContain("Meio período");
   });
   it("nomeia cancelamento sem prometer exclusão destrutiva",()=>{
-    expect(diary).toContain("Cancelar RDO");
+    expect(diary).toContain("Cancelar diário");
     expect(diary).not.toContain('> Excluir</Btn>');
   });
   it("duplica apenas conteúdo e remove aprovação, auditoria e cancelamento anteriores",()=>{

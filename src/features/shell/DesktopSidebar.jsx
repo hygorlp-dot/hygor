@@ -79,8 +79,8 @@ export function DesktopSidebar({
           title={sidebarCompacta ? "Buscar (Ctrl + K)" : undefined}
           aria-label={sidebarCompacta?"Buscar no sistema":undefined}>
           <Ic n="search" s={14} color={C.muted}/>
-          {!sidebarCompacta && <span style={{ fontSize:"var(--arcd-type-body)", flex:1, textAlign:"left" }}>Buscar no sistema</span>}
-          {!sidebarCompacta && <span aria-hidden="true" style={{ fontSize:"var(--arcd-type-caption)", fontWeight:600, border:`var(--arcd-border-width) solid var(--arcd-border-default)`, borderRadius:"var(--arcd-radius-control)", padding:"1px var(--arcd-space-1)" }}>{/Mac/.test(navigator.platform)?"⌘K":"Ctrl K"}</span>}
+          {!sidebarCompacta && <span style={{ fontSize:"var(--arcd-type-label)", flex:1, textAlign:"left", whiteSpace:"nowrap" }}>Buscar no sistema</span>}
+          {!sidebarCompacta && <span aria-hidden="true" style={{ fontSize:"var(--arcd-type-caption)", fontWeight:600, whiteSpace:"nowrap", border:`var(--arcd-border-width) solid var(--arcd-border-default)`, borderRadius:"var(--arcd-radius-control)", padding:"1px var(--arcd-space-1)" }}>{/Mac/.test(navigator.platform)?"⌘K":"Ctrl K"}</span>}
         </button>
       </div>
       {/* Navegação: grupos colapsáveis. Clique no cabeçalho abre/fecha;

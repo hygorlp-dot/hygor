@@ -62,10 +62,10 @@ describe("Central de locação (EQ-1, EQ-2, EQ-3)", () => {
 });
 
 describe("Equipamentos (EQ-1, EQ-2, EQ-5)", () => {
-  it("o cartão mostra 'Parcial: 1 livre de 2' e 'Receita no mês', sem 'Lucro'", () => {
+  it("o cartão mostra '1 de 2 livres' e 'Receita no mês', sem 'Lucro'", () => {
     const root = render({ contexto: "engenharia" });
     const card = root.querySelector(".equipment-fleet-card");
-    expect(norm(card.querySelector(".arcd-badge").textContent)).toBe("Parcial: 1 livre de 2");
+    expect(norm(card.querySelector(".arcd-badge").textContent)).toBe("1 de 2 livres");
     expect(norm(card.textContent)).toMatch(/Receita no mês.*R\$ 3\.100,00/);
     expect(norm(card.textContent)).not.toMatch(/Lucro|PRÓPRIO|Resultado no mês/);
     expect(norm(card.textContent)).toMatch(/Próprio/);
@@ -134,7 +134,7 @@ describe("Revisão independente (EQ-R1 a EQ-R6)", () => {
   it("a legenda explica a sigla com número e o dia normal não repete as unidades livres", () => {
     const root = render({ contexto: "financeiro" });
     const legenda = root.querySelector('[data-calendar-legend="count"]');
-    expect(norm(legenda?.textContent)).toContain("L1 = 1 unidade em locação");
+    expect(norm(legenda?.textContent)).toContain("L2 = 2 unidades em locação");
     const celula = root.querySelector(".equipment-calendar tbody td.equipment-calendar__cell");
     expect(norm(celula.querySelector(".equipment-calendar__code").textContent)).toBe("L1");
     expect(celula.querySelector(".equipment-calendar__free")).toBeNull();
@@ -171,7 +171,7 @@ describe("Devolução atrasada, vazios e legenda (25/12/2026)", () => {
 
   it("a legenda traz só as siglas do mês e some sem equipamento", () => {
     const itens = [...render({ contexto: "financeiro" }).querySelectorAll(".equipment-calendar-legend li")].map(li => norm(li.textContent));
-    expect(itens).toEqual(["LLocação", "—Livre", "L1 = 1 unidade em locação. Número vermelho abaixo: unidades livres, só quando a frota não basta."]);
+    expect(itens).toEqual(["LLocação", "—Livre", "L2 = 2 unidades em locação. Sem número: item único. Em vermelho: unidades que faltam no dia."]);
     const vazia = render({ contexto: "financeiro", data: { ...data(), equipamentos: [], locacoesEquip: [] } });
     expect(vazia.querySelector(".equipment-calendar-legend")).toBeNull();
     // Sem frota nem locação, a faixa só de zeros não aparece.
@@ -209,6 +209,32 @@ describe("Erros no campo e devolução pelo cartão", () => {
     expect(dispatchCommand).not.toHaveBeenCalled();
     expect(showToast).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(document.activeElement).toBe(aberto().querySelector('[aria-invalid="true"]')));
+  });
+
+  it("o cartão deixa só a ação do momento à vista e guarda as outras no menu", () => {
+    const card = render({ contexto: "engenharia" }).querySelector(".equipment-fleet-card");
+    const visiveis = [...card.querySelectorAll(".equipment-card-actions button")].filter(botao => !botao.closest(".record-more"));
+    expect(visiveis.map(botao => norm(botao.textContent))).toEqual(["Locar"]);
+    expect([...card.querySelectorAll(".record-more button")].map(botao => norm(botao.textContent))).toEqual(["Transferir", "Manutenção"]);
+    clicar(card, "Transferir");
+    expect(norm(aberto().textContent)).toMatch(/Transferir equipamento/);
+  });
+
+  it("sem unidade hoje, avisa a próxima data livre e continua permitindo locar", () => {
+    const base = data();
+    Object.assign(base.locacoesEquip[0], { quantidade: 2, fim: "2026-12-28" });
+    const card = render({ contexto: "engenharia", data: base }).querySelector(".equipment-fleet-card");
+    expect(norm(card.textContent)).toMatch(/Sem unidade livre hoje\. Próxima data livre: 29\/12/);
+    clicar(card, "Locar em outra data");
+    expect(norm(aberto().textContent)).toMatch(/Nova locação/);
+  });
+
+  it("sem término previsto, não inventa data livre", () => {
+    const base = data();
+    base.locacoesEquip[0].quantidade = 2;
+    const card = render({ contexto: "engenharia", data: base }).querySelector(".equipment-fleet-card");
+    expect(norm(card.textContent)).toMatch(/Sem unidade livre hoje/);
+    expect(norm(card.textContent)).not.toMatch(/Próxima data livre/);
   });
 
   const atrasada = extra => { const base = data(); Object.assign(base.locacoesEquip[0], { quantidade: 2, plannedEndDate: "2026-12-20" }, extra); return base; };

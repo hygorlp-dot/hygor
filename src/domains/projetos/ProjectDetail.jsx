@@ -5,6 +5,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/ta
 import { Badge } from "../../design-system/primitives/Badge.jsx";
 import { Input } from "../../design-system/primitives/Input.jsx";
 import { Select } from "../../design-system/primitives/Select.jsx";
+import { useWorkspaceState } from "../../navigation/workspace-session.jsx";
 import TasksView from "./TasksView.jsx";
 import { RecordForm } from "./ProjectForms.jsx";
 import { ENGINEERING_COMMAND as CMD } from "./commands.js";
@@ -17,7 +18,7 @@ function ProjectLink({ url, children }) {
 }
 
 export default function ProjectDetail({ project, data, currentUser, now, active, busy, send, onEdit, onEdited, leaveForm }) {
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useWorkspaceState("projetos", "tab", "overview", project.id);
   const [editor, setEditor] = useState(null);
   const [note, setNote] = useState("");
   const [taskId, setTaskId] = useState("");
@@ -39,7 +40,7 @@ export default function ProjectDetail({ project, data, currentUser, now, active,
 
   return <section className="engineering-detail" aria-label={`Projeto ${project.name}`}>
     <header className="engineering-detail-heading"><div><h2>{project.name}</h2><p>{project.discipline} · {project.stage} · {users.get(project.responsibleId) || "Responsável indisponível"}</p></div><Button variant="outline" disabled={busy} onClick={onEdit}>Editar projeto</Button></header>
-    <dl className="engineering-summary"><div><dt>Situação</dt><dd><Badge>{PROJECT_STATUSES[project.status]}</Badge></dd></div><div><dt>Entrega</dt><dd {...deadlineProps(project.deadline,editable)}/></div><div><dt>Horas previstas</dt><dd>{Number(project.plannedHours).toLocaleString("pt-BR")} h</dd></div><div><dt>Horas realizadas</dt><dd className="engineering-duration">{formatDuration(projectSeconds(project, now))}</dd></div></dl>
+    <dl className="engineering-summary"><div><dt>Situação</dt><dd><Badge>{PROJECT_STATUSES[project.status]}</Badge></dd></div><div><dt>Entrega</dt><dd {...deadlineProps(project.deadline,editable)}/></div><div><dt>Horas previstas</dt><dd>{Number(project.plannedHours).toLocaleString("pt-BR")} horas</dd></div><div><dt>Horas realizadas</dt><dd className="engineering-duration">{formatDuration(projectSeconds(project, now))}</dd></div></dl>
     <div className="engineering-timer" aria-label="Cronômetro do projeto">
       <div><strong>{activeHere ? "Seu trabalho está sendo contado" : "Registrar tempo de trabalho"}</strong><p>O cronômetro continua até você pausar, mesmo ao sair da página ou fechar o navegador.</p></div>
       {activeHere ? <><output className="engineering-duration" aria-label="Tempo da sessão">{formatDuration(sessionSeconds(active.session, now))}</output><Button disabled={busy} onClick={() => send(CMD.ENG_TIMER_STOPPED, project.id, { sessionId: active.session.id })}><Pause data-icon="inline-start" size={16} />Pausar cronômetro</Button></> : <>
@@ -61,13 +62,13 @@ export default function ProjectDetail({ project, data, currentUser, now, active,
         <div className="engineering-section-heading"><h3>Links e entregas</h3><Button variant="outline" disabled={busy || !editable} disabledReason={editable ? undefined : INACTIVE_REASON} onClick={() => open("link")}><Plus size={16} data-icon="inline-start" />Adicionar link</Button></div>
         <p className="engineering-help">Centralize pastas, modelos e documentos. As permissões dos arquivos permanecem no serviço de origem.</p>
         {!(project.links || []).length && <p className="engineering-empty">Adicione o primeiro link para organizar os arquivos e registrar suas revisões.</p>}
-        {(project.links || []).map(link => { const latest=[...(project.revisions||[])].reverse().find(revision=>revision.linkId===link.id); return <div key={link.id} className="engineering-record"><div><strong>{link.title}</strong><p>{new URL(safeProjectUrl(link.url) || "https://invalid.local").hostname}{latest ? ` · R${String(latest.number).padStart(2,"0")} · ${REVISION_STATUSES[latest.status]}` : ""}</p></div><div className="engineering-actions"><ProjectLink url={link.url}>Abrir arquivo ou pasta</ProjectLink>{latest && <ProjectLink url={latest.url}>Abrir última revisão</ProjectLink>}</div></div>; })}
+        {(project.links || []).map(link => { const latest=[...(project.revisions||[])].reverse().find(revision=>revision.linkId===link.id); return <div key={link.id} className="engineering-record"><div><strong>{link.title}</strong><p>{new URL(safeProjectUrl(link.url) || "https://invalid.local").hostname}{latest ? ` · Revisão ${String(latest.number).padStart(2,"0")} · ${REVISION_STATUSES[latest.status]}` : ""}</p></div><div className="engineering-actions"><ProjectLink url={link.url}>Abrir arquivo ou pasta</ProjectLink>{latest && <ProjectLink url={latest.url}>Abrir última revisão</ProjectLink>}</div></div>; })}
       </TabsContent>
       <TabsContent value="hours">
         <h3>Horas por pessoa</h3><dl className="engineering-people">{Object.entries(hoursByUser).map(([userId, seconds]) => <div key={userId}><dt>{users.get(userId) || project.sessions.find(session => session.userId === userId)?.userName || "Usuário"}</dt><dd className="engineering-duration">{formatDuration(seconds)}</dd></div>)}</dl>
         <h3>Sessões de trabalho</h3>
         {!(project.sessions || []).length && <p className="engineering-empty">As sessões aparecerão aqui após iniciar o cronômetro.</p>}
-        {[...(project.sessions || [])].reverse().map(session => <div className="engineering-record" key={session.id}><div><strong>{session.userName || users.get(session.userId) || "Usuário"}</strong><p>{displayTimestamp(session.startedAt)} → {displayTimestamp(session.endedAt, "Em andamento")}{session.adjustedSeconds != null ? " · Duração ajustada" : ""}{sessionSeconds(session, now) > 43200 ? " · Conferir sessão acima de 12h" : ""}</p>{session.taskId && <p>Atividade: {project.tasks?.find(task => task.id === session.taskId)?.title || "Atividade indisponível"}</p>}{session.note && <p>{session.note}</p>}</div><div className="engineering-actions"><span className="engineering-duration">{formatDuration(sessionSeconds(session, now))}</span>{editable && session.endedAt && (session.userId === currentUser.id || currentUser.role === "admin") && <Button variant="ghost" disabled={busy} onClick={() => open("adjust", session)}>Ajustar horas</Button>}</div></div>)}
+        {[...(project.sessions || [])].reverse().map(session => <div className="engineering-record" key={session.id}><div><strong>{session.userName || users.get(session.userId) || "Usuário"}</strong><p>{displayTimestamp(session.startedAt)} → {displayTimestamp(session.endedAt, "Em andamento")}{session.adjustedSeconds != null ? " · Duração ajustada" : ""}{sessionSeconds(session, now) > 43200 ? " · Conferir sessão acima de 12 horas" : ""}</p>{session.taskId && <p>Atividade: {project.tasks?.find(task => task.id === session.taskId)?.title || "Atividade indisponível"}</p>}{session.note && <p>{session.note}</p>}</div><div className="engineering-actions"><span className="engineering-duration">{formatDuration(sessionSeconds(session, now))}</span>{editable && session.endedAt && (session.userId === currentUser.id || currentUser.role === "admin") && <Button variant="ghost" disabled={busy} onClick={() => open("adjust", session)}>Ajustar horas</Button>}</div></div>)}
       </TabsContent>
       <TabsContent value="revisions">
         <div className="engineering-section-heading"><h3>Histórico de revisões</h3><Button variant="outline" disabled={busy || !editable || !project.links?.length} disabledReason={!editable ? INACTIVE_REASON : project.links?.length ? undefined : "Adicione uma entrega em Links e entregas primeiro."} onClick={() => open("revision")}><Plus size={16} data-icon="inline-start" />Enviar revisão</Button></div>
@@ -75,7 +76,7 @@ export default function ProjectDetail({ project, data, currentUser, now, active,
         {!project.links?.length && <p className="engineering-empty">Adicione uma entrega em “Links e entregas” antes de enviar sua primeira revisão.</p>}
         {project.links?.length > 0 && !project.revisions?.length && <p className="engineering-empty">Nenhuma revisão enviada. Registre a primeira versão da entrega.</p>}
         {[...(project.revisions || [])].reverse().map(revision => <article className="engineering-revision" key={revision.id}>
-          <div className="engineering-section-heading"><h4>{project.links?.find(link => link.id === revision.linkId)?.title} · R{String(revision.number).padStart(2, "0")}</h4><Badge tone={revision.status === "aprovada" ? "success" : revision.status === "ajustes" ? "warning" : "neutral"}>{REVISION_STATUSES[revision.status]}</Badge></div>
+          <div className="engineering-section-heading"><h4>{project.links?.find(link => link.id === revision.linkId)?.title} · Revisão {String(revision.number).padStart(2, "0")}</h4><Badge tone={revision.status === "aprovada" ? "success" : revision.status === "ajustes" ? "warning" : "neutral"}>{REVISION_STATUSES[revision.status]}</Badge></div>
           <p>{revision.description}</p><p className="engineering-help">Enviada por {revision.createdBy || "Usuário"} em {displayTimestamp(revision.createdAt)}</p>
           <div className="engineering-actions"><ProjectLink url={revision.url}>Abrir esta versão</ProjectLink>{editable && revision.status === "pendente" && !project.revisions.some(item => item.linkId === revision.linkId && item.number > revision.number) && <Button variant="outline" disabled={busy} onClick={() => open("review", revision)}>Registrar parecer</Button>}</div>
           {revision.reviewedAt && <p className="engineering-review"><strong>{revision.reviewedBy} · {displayTimestamp(revision.reviewedAt)}</strong><br />{revision.comment}</p>}

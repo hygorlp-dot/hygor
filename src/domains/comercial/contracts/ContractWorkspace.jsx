@@ -29,7 +29,7 @@ import {contractsForLead} from './lead-contract-links.js';
 import {Plus} from 'lucide-react';
 import {useWorkspaceState} from '../../../navigation/workspace-session.jsx';
 import {ScopeNote} from '../../../design-system/patterns/ScopeNote.jsx';
-import {TaskDisclosure} from '../../../design-system/patterns/TaskDisclosure.jsx';
+import {confirmar} from '../../../design-system/confirmacao.js';
 
 const id=()=>crypto.randomUUID();
 const options=rows=>rows.map(([value,label])=>({value,label}));
@@ -37,6 +37,7 @@ const copied=value=>JSON.parse(JSON.stringify(value));
 const stateName=value=>RECORD_STATES.find(([key])=>key===value)?.[1]||value;
 const historyName=value=>({[RECORD_COMMANDS.SAVE]:'Cadastro salvo',[RECORD_COMMANDS.REVIEW]:'Enviado para revisão',[RECORD_COMMANDS.DECIDE]:'Revisão decidida',[RECORD_COMMANDS.REVISE]:'Nova revisão aberta',[RECORD_COMMANDS.LINK_WORK]:'Dados da obra aproveitados',[RECORD_COMMANDS.STATE]:'Situação alterada'}[value]||value);
 const documentName=value=>value==='para_assinatura'?'Documento para assinatura':value==='via_assinada'?'Via assinada':`Anexo ${String(value||'').replace('anexo_','')}`;
+const filesOf=row=>(row.anexos||[]).filter(a=>a.tipo!=='via_assinada').map(a=>({tipo:a.tipo,documentId:a.documentId,revisionId:a.revisionId,confirmado:a.confirmado}));
 const editable=row=>['rascunho','em_revisao'].includes(row.status);
 const COMPARISON={invalido:'valor inválido',ausente_na_obra:'não informado na obra',disponivel:'pode ser aproveitado',coincidente:'igual',divergente:'diferente'};
 const emissionNotice='Esta tela cadastra e acompanha contratos; não gera PDF nem DOCX. Para aprovação, vincule um documento preparado e conferido fora do ERP.';
@@ -104,17 +105,17 @@ function ContractList({data,currentUser,dispatchCommand,showToast,pageId='com_co
     <Select label="Obra" value={filters.work} onChange={e=>filter('work',e.target.value)} options={[{value:'',label:'Todas'},...(data.obras||[]).map(w=>({value:w.id,label:w.name}))]}/>
   </FilterBar>;
   return <div className="contract-record-workspace">
-    <PageHeader section={section} title="Contratos" description={leadContext?undefined:'Cadastro, conferência e acompanhamento por cliente e obra.'} primaryAction={area==='records'?<Button onClick={openNewContract}>{leadContext?'Novo contrato na central':newLabel}</Button>:undefined}
+    <PageHeader section={section} title="Contratos" description={leadContext?undefined:'Cadastro, conferência e acompanhamento por cliente e obra.'} primaryAction={area==='records'&&(leadContext||records.length)?<Button onClick={openNewContract}>{leadContext?'Novo contrato na central':newLabel}</Button>:undefined}
       secondaryActions={currentUser.role==='admin'&&!leadContext?<Button variant="secondary" onClick={()=>setArea(area==='records'?'models':'records')}>{area==='records'?'Modelos de contrato':'Voltar aos contratos'}</Button>:undefined}/>
     {onReturnLead&&<Button variant="secondary" onClick={onReturnLead}>Voltar à ficha do lead</Button>}
     {leadContext&&<ScopeNote title="Contratos do lead">{leadContext.nome}. <Button variant="ghost" onClick={onClearLead}>Consultar toda a central</Button></ScopeNote>}
-    <TaskDisclosure summary="Emissão de documentos indisponível"><p>{emissionNotice}</p></TaskDisclosure>
+    <p>O PDF é preparado fora do ERP e vinculado aqui.</p>
     {area==='models'?<>
-      <FormSection title={template.name} description={`Versão ${template.version} · Texto protegido, importado para revisão. Não há edição de cláusulas nem publicação de novos modelos no ERP.`}>
+      <FormSection title={template.name} description={`Versão ${template.version} · As cláusulas são só para consulta: o ERP não edita o texto nem publica novos modelos.`}>
         <p>Pessoa jurídica, múltiplos contratantes e obra sem loteamento exigem modelo próprio aprovado. A aprovação cadastral não publica um modelo.</p>
         <p>Cadastro central da contratada: versão {data.commercialContractCompany?.version||0}. Alterações não atualizam contratos existentes.</p>
         <Button variant="secondary" onClick={()=>setCompanyOpen(true)}>Editar cadastro da contratada</Button>
-        <details><summary>Consultar cláusulas e variáveis do modelo</summary><Suspense fallback={<LoadingState label="texto protegido"/>}><ProtectedClauses/></Suspense></details>
+        <details><summary>Consultar cláusulas e variáveis do modelo</summary><Suspense fallback={<LoadingState label="cláusulas"/>}><ProtectedClauses/></Suspense></details>
       </FormSection>
     </>:<>
       {records.length>0&&<>
@@ -130,7 +131,7 @@ function ContractList({data,currentUser,dispatchCommand,showToast,pageId='com_co
       {pagination.rows.map(row=>{
         const proposal=proposalsById.get(row.propostaId);
         return <section className="contract-record-row" key={row.id}>
-          <div><RecordAction onClick={()=>setSelected(copied(row))}>{row.number} · {row.titulo}</RecordAction>
+          <div><strong>{row.number} · {row.titulo}</strong>
             <p>{clientNames.get(row.clienteId)||'Cliente ainda não vinculado'} · {workNames.get(row.obraId)||'Obra ainda não vinculada'}</p>
             {row.propostaId&&<p>Proposta · {proposal?.numero||proposal?.objeto||'Indisponível neste acesso'}</p>}
             <p>Revisão {row.revision} · {row.modelo.name} · versão {row.modelo.version}</p>
@@ -138,7 +139,7 @@ function ContractList({data,currentUser,dispatchCommand,showToast,pageId='com_co
           <div><Badge tone={row.status==='assinado'?'success':'neutral'}>{stateName(row.status)}</Badge><Button variant="secondary" onClick={()=>setSelected(copied(row))}>Abrir contrato</Button></div>
         </section>;
       })}
-      {!rows.length&&<EmptyState title={records.length?'Nenhum contrato com estes filtros':leadContext?'Nenhum contrato atual vinculado a este lead':'Nenhum contrato cadastrado'} description={leadContext?'O vínculo dos contratos atuais usa a proposta deste lead. Consulte toda a central para ver os demais registros; nomes iguais não vinculam contratos.':records.length?'Limpe os filtros para ver todos os contratos.':'Use Novo contrato para iniciar. É possível salvar antes de cadastrar a obra.'} action={records.length?<Button variant="secondary" onClick={()=>setFilters(NO_FILTERS)}>Limpar filtros</Button>:leadContext?undefined:<Button variant="secondary" onClick={openNewContract}>{newLabel}</Button>}/>}
+      {!rows.length&&<EmptyState title={records.length?'Nenhum contrato com estes filtros':leadContext?'Nenhum contrato atual vinculado a este lead':'Nenhum contrato cadastrado'} description={leadContext?'O vínculo dos contratos atuais usa a proposta deste lead. Consulte toda a central para ver os demais registros; nomes iguais não vinculam contratos.':records.length?'Limpe os filtros para ver todos os contratos.':'Use Novo contrato para iniciar. É possível salvar antes de cadastrar a obra.'} action={records.length?<Button variant="secondary" onClick={()=>setFilters(NO_FILTERS)}>Limpar filtros</Button>:leadContext?undefined:<Button onClick={openNewContract}>{newLabel}</Button>}/>}
       {previousContracts.length>0&&<details><summary>Contratos anteriores ({previousContracts.length})</summary><p>Os registros anteriores conservam o fluxo existente. Não são convertidos em contratos deste modelo.</p>{previousContracts.map(row=><p key={row.id}><RecordAction onClick={()=>onLegacyOpen(row)}>{row.numero} · {row.contratante||row.objeto||'Contrato anterior'}</RecordAction></p>)}</details>}
     </>}
     {selected&&<ContractEditor key={selected.id} initial={selected} data={data} user={currentUser} dispatchCommand={dispatchCommand} onClose={()=>setSelected(null)} onFiles={onFiles} onDuplicate={value=>setSelected(value)} pageId={pageId}/>}
@@ -150,11 +151,11 @@ function CompanyEditor({initial,dispatchCommand,onClose,showToast}){
   const [form,setForm]=useState(copied(initial)),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const guard=useUnsavedChanges(form,onClose,{busy});
   const save=async()=>{setBusy(true);try{const result=await dispatchCommand(()=>({type:RECORD_COMMANDS.COMPANY,idempotencyKey:`contract-company-${id()}`,expectedVersion:initial.version,payload:{company:form}}));if(!result.ok){setError(result.reason);return;}showToast?.('Cadastro da contratada salvo. Contratos anteriores foram preservados.');onClose();}finally{setBusy(false);}};
-  return <><Modal title="Cadastro central da contratada" guardEdits={false} onClose={guard.requestClose}><fieldset disabled={busy} className="contract-record-fieldset"><ValuesFields rows={COMPANY_FIELDS} value={form} onChange={(key,value)=>setForm(old=>({...old,[key]:value}))}/></fieldset>{error&&<p role="alert">{error}</p>}<Button disabled={busy} onClick={save}>Salvar cadastro da contratada</Button></Modal><UnsavedChangesPrompt guard={guard}/></>;
+  return <><Modal title="Cadastro central da contratada" guardEdits={false} onClose={guard.requestClose}><fieldset disabled={busy} className="contract-record-fieldset"><ValuesFields rows={COMPANY_FIELDS} value={form} onChange={(key,value)=>setForm(old=>({...old,[key]:value}))}/></fieldset>{error&&<p role="alert">{error}</p>}<Button loading={busy} onClick={save}>Salvar cadastro da contratada</Button></Modal><UnsavedChangesPrompt guard={guard}/></>;
 }
 
 function ContractEditor({initial,data,user,dispatchCommand,onClose,onDuplicate,pageId,onFiles}){
-  const [form,setForm]=useState(copied(initial)),[files,setFiles]=useState((initial.anexos||[]).filter(a=>a.tipo!=='via_assinada').map(a=>({tipo:a.tipo,documentId:a.documentId,revisionId:a.revisionId,confirmado:a.confirmado}))),[step,setStep]=useState('0'),[busy,setBusy]=useState(false),[dirty,setDirty]=useState(false),[error,setError]=useState(''),[reason,setReason]=useState(''),[selectedWorkFields,setSelectedWorkFields]=useState([]),[signed,setSigned]=useState(''),[confirmSigned,setConfirmSigned]=useState(false),[reuse,setReuse]=useState(null);
+  const [form,setForm]=useState(copied(initial)),[files,setFiles]=useState(filesOf(initial)),[step,setStep]=useState('0'),[busy,setBusy]=useState(false),[dirty,setDirty]=useState(false),[error,setError]=useState(''),[reason,setReason]=useState(''),[selectedWorkFields,setSelectedWorkFields]=useState([]),[signed,setSigned]=useState(''),[confirmSigned,setConfirmSigned]=useState(false),[reuse,setReuse]=useState(null);
   const version=useRef(initial.version||0),pending=useRef(null),latest=useRef(null);
   latest.current={form,files};
   useHelpTopic(pageId,'com_contratos_editor',2);
@@ -162,6 +163,18 @@ function ContractEditor({initial,data,user,dispatchCommand,onClose,onDuplicate,p
   const change=fn=>{setForm(old=>fn(old));setDirty(true);setError('');};
   const field=(group,key,value)=>change(old=>({...old,dados:{...old.dados,[group]:{...old.dados[group],[key]:value}},confirmacoes:{...old.confirmacoes,[group==='obra'?'obra':'comercial']:false,documentoExterno:false}}));
   const canEdit=editable(form),admin=user.role==='admin';
+  const carregar=saved=>{version.current=saved.version;setForm(copied(saved));setFiles(filesOf(saved));setDirty(false);pending.current=null;};
+  // Outra pessoa salvou depois da abertura: a versão nova já chegou, mas só entra se a pessoa pedir.
+  const atual=(data.commercialContractRecords||[]).find(row=>row.id===form.id),conflito=(atual?.version||0)>version.current;
+  const [copia,setCopia]=useState('');
+  const copiarDados=async()=>{
+    const {obra,comercial,prazos}=form.dados,linhas=[['Título',form.titulo],...form.partes.flatMap((parte,i)=>PARTY_FIELDS.map(([key,label])=>[`Contratante ${i+1} · ${label}`,parte[key]])),...WORK_FIELDS.map(([key,label])=>[label,obra[key]]),...Object.entries({...comercial,...prazos}).map(([key,value])=>[TERM_FIELDS.find(([id])=>id===key)?.[1]||suggestionLabel(key),value])];
+    try{await navigator.clipboard.writeText(linhas.filter(([,value])=>String(value??'').trim()).map(([label,value])=>`${label}: ${value}`).join('\n'));setCopia('Dados copiados. Cole em um documento para comparar.');}catch{setCopia('O navegador não deixou copiar. Anote os dados antes de abrir a versão atual.');}
+  };
+  const abrirAtual=async()=>{
+    if(!await confirmar({title:'Abrir a versão atual do contrato?',description:'O que você digitou e não foi salvo sai da tela. Use antes Copiar meus dados.',confirmLabel:'Abrir versão atual',tone:'danger'}))return;
+    carregar(atual);setError('');setCopia('');
+  };
   const save=async()=>{
     if(busy)return false;
     setBusy(true);setError('');
@@ -180,7 +193,7 @@ function ContractEditor({initial,data,user,dispatchCommand,onClose,onDuplicate,p
     try{
       const result=await dispatchCommand(()=>({type,idempotencyKey:`contract-action-${id()}`,expectedVersion:version.current,payload:{id:form.id,reason,...payload}}));
       if(!result?.ok){setError(result?.reason||'A ação não foi confirmada.');return;}
-      const saved=result.data.commercialContractRecords.find(r=>r.id===form.id);version.current=saved.version;setForm(copied(saved));setFiles((saved.anexos||[]).filter(a=>a.tipo!=='via_assinada').map(a=>({tipo:a.tipo,documentId:a.documentId,revisionId:a.revisionId,confirmado:a.confirmado})));setDirty(false);setReason('');setSelectedWorkFields([]);
+      carregar(result.data.commercialContractRecords.find(r=>r.id===form.id));setReason('');setSelectedWorkFields([]);
     }catch(e){setError(e.message);}finally{setBusy(false);}
   };
   const work=(data.obras||[]).find(w=>w.id===form.obraId);
@@ -199,7 +212,7 @@ function ContractEditor({initial,data,user,dispatchCommand,onClose,onDuplicate,p
     <div className="contract-record-stack">
       <Alert variant="warning"><AlertDescription>{emissionNotice}</AlertDescription></Alert>
       <div className="contract-record-actions"><Badge>{stateName(form.status)}</Badge><span role="status">{busy?'Salvando ou processando…':dirty?'Alterações ainda não confirmadas':form.version?'Dados confirmados':'Rascunho ainda não salvo'}</span><Button disabled={!canEdit||busy||(!dirty&&form.version>0)} onClick={save}>Salvar rascunho</Button></div>
-      {error&&<Alert variant="destructive"><AlertDescription>{error} {dirty?'Se houver conflito, copie os dados editados antes de fechar e reabra a versão atual.':''}</AlertDescription></Alert>}
+      {error&&<Alert variant="destructive"><AlertDescription>{error}</AlertDescription>{dirty&&<div className="contract-record-actions"><Button variant="secondary" onClick={copiarDados}>Copiar meus dados</Button>{conflito&&<Button variant="secondary" onClick={abrirAtual}>Abrir versão atual</Button>}<span role="status">{copia}</span></div>}</Alert>}
       <WorkspaceNavigation label="Etapas do contrato" active={step} onChange={setStep} items={CONTRACT_STEPS.map((label,i)=>({id:String(i),label:`${String.fromCharCode(65+i)}. ${label}`}))}/>
       <fieldset disabled={busy||!canEdit} className="contract-record-fieldset">
         {step==='0'&&<FormSection title="Identificação" description="A numeração é reservada pelo servidor ao salvar. Você pode começar sem obra cadastrada.">
@@ -211,7 +224,7 @@ function ContractEditor({initial,data,user,dispatchCommand,onClose,onDuplicate,p
           <Select label="Obra vinculada" value={form.obraId||''} onChange={e=>change(old=>({...old,obraId:e.target.value,confirmacoes:{}}))} options={[{value:'',label:'Obra ainda não cadastrada'},...(data.obras||[]).map(w=>({value:w.id,label:w.name}))]}/>
           <Select label="Proposta vinculada" value={form.propostaId||''} onChange={e=>formChange('propostaId',e.target.value)} options={[{value:'',label:'Sem proposta'},...(data.comercial?.propostas||[]).filter(p=>p.leadId&&(data.comercial?.clientes||[]).find(c=>c.id===form.clienteId)?.leadId===p.leadId).map(p=>({value:p.id,label:p.numero||p.objeto}))]}/>
           <Select label="Responsável comercial" value={form.responsavelId||''} onChange={e=>formChange('responsavelId',e.target.value)} options={[{value:'',label:'Selecione'},...(data.usuarios||[]).filter(u=>u.active!==false).map(u=>({value:u.id,label:u.nome}))]}/></div>
-          <p>Modelo: {form.modelo.name}, versão {form.modelo.version}. Texto protegido.</p>
+          <p>Modelo: {form.modelo.name}, versão {form.modelo.version}. As cláusulas não são editadas no ERP.</p>
         </FormSection>}
         {step==='1'&&<FormSection title="Contratantes e signatários" description="O cadastro fornece uma cópia. Confira as declarações individualmente; nenhuma é presumida.">
           {form.partes.map((party,index)=><section key={index} className="contract-record-stack"><h3>Contratante {index+1}</h3><Select label={`Tipo de pessoa do contratante ${index+1}`} value={party.tipoPessoa} onChange={e=>change(old=>({...old,partes:old.partes.map((p,i)=>i===index?{...p,tipoPessoa:e.target.value,confirmado:false}:p),confirmacoes:{}}))} options={options([['PF','Pessoa física'],['PJ','Pessoa jurídica — exige modelo próprio aprovado']])}/>
@@ -227,12 +240,12 @@ function ContractEditor({initial,data,user,dispatchCommand,onClose,onDuplicate,p
         {step==='3'&&<FormSection title="Imóvel e obra" description="Use A emitir somente quando o documento externo e a revisão admitirem essa situação. Não declare aprovações inexistentes.">
           <ValuesFields rows={WORK_FIELDS} value={form.dados.obra} onChange={(key,value)=>field('obra',key,value)}/>
           <Checkbox label="Conferi os dados do imóvel e da obra" checked={!!form.confirmacoes.obra} onChange={e=>confirm('obra',e.target.checked)}/>
-          {comparison?.ok?<><h3>Cruzamento com a obra cadastrada</h3><p>Valor cadastrado na obra: {comparison.reference.registeredContractValue??'Não informado'}. Esse valor não define o CGR nem o teto.</p>
+          {comparison?.ok?<><h3>Cruzamento com a obra cadastrada</h3><p>Valor cadastrado na obra: {comparison.reference.registeredContractValue??'Não informado'}. Esse valor não define o CGR (Custo Gerencial de Referência) nem o teto.</p>
             {comparison.comparisons.map(row=><div key={row.key}><Checkbox label={`${row.label}: contrato ${row.contractValue??'não informado'} · obra ${row.workValue??'não informado'} · ${COMPARISON[row.status]||'situação não reconhecida'}`} disabled={['invalido','ausente_na_obra'].includes(row.status)} checked={selectedWorkFields.includes(row.key)} onChange={e=>setSelectedWorkFields(old=>e.target.checked?[...old,row.key]:old.filter(k=>k!==row.key))}/></div>)}
-            <Button variant="secondary" disabled={!form.version||!selectedWorkFields.length||dirty} onClick={()=>act(RECORD_COMMANDS.LINK_WORK,{fields:selectedWorkFields,workVersion:comparison.workVersion})}>Aproveitar dados selecionados da obra</Button><p>Salve o rascunho antes de aplicar. O comando confere a versão da obra novamente e exige nova confirmação.</p>
+            <Button variant="secondary" disabled={!form.version||!selectedWorkFields.length||dirty} onClick={()=>act(RECORD_COMMANDS.LINK_WORK,{fields:selectedWorkFields,workVersion:comparison.workVersion})}>Aproveitar dados selecionados da obra</Button><p>Salve o rascunho antes de aplicar. Se a obra mudar enquanto isso, o ERP avisa. Depois, confira os dados e marque a conferência de novo.</p>
           </>:<p>{comparison?.error||'Vincule uma obra em Identificação para comparar os dados.'}</p>}
         </FormSection>}
-        {step==='4'&&<FormSection title="Condições comerciais" description="Sugestões da minuta, sujeitas à confirmação. CGR, taxa e teto são independentes.">
+        {step==='4'&&<FormSection title="Condições comerciais" description="Sugestões da minuta, sujeitas à confirmação. CGR (Custo Gerencial de Referência), taxa e teto são independentes.">
           <div className="contract-record-grid">{Object.entries(template.suggestions).filter(([key])=>key.startsWith('comercial.')).map(([key,value])=>{const fieldKey=key.split('.')[1];return <Input key={key} label={suggestionLabel(fieldKey)} description={`Sugestão da minuta: ${value}`} type={typeof value==='number'?'number':'text'} min={typeof value==='number'?0:undefined} step={typeof value==='number'?'any':undefined} value={form.dados.comercial[fieldKey]??''} onChange={e=>field('comercial',fieldKey,e.target.value)}/>;})}</div>
           <Checkbox label="O CGR foi negociado manualmente" checked={!!form.cgrManual} onChange={e=>formChange('cgrManual',e.target.checked)}/>
           {form.cgrManual&&<Textarea label="Justificativa do CGR manual" value={form.dados.prazos.motivo_cgr_manual||''} onChange={e=>field('prazos','motivo_cgr_manual',e.target.value)}/>}

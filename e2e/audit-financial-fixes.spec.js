@@ -26,7 +26,7 @@ for(const width of [320,390,1440])test.describe(`${width}px`,()=>{
  test.use({viewport:{width,height:844},hasTouch:width<768,isMobile:width<768});
  test('homologação separa ativação, detalhes DRE, busca e paginação sem gravar',async({page})=>{
   const check=await enter(page,'fin');await expect(page.getByRole('heading',{name:'Financeiro',exact:true})).toBeVisible();
-  await selectWorkspaceArea(page,'Áreas do financeiro','Homologação');
+  await selectWorkspaceArea(page,'Áreas do financeiro','Conferência do sistema');
   await expect(page.getByRole('heading',{name:'Homologação financeira',exact:true})).toBeVisible();
   const report=page.getByRole('region',{name:'Resultado da homologação financeira',exact:true});
   await expect(report).toContainText('Motor financeiro ativo');await expect(report).toContainText('1–12 de 679');
@@ -64,7 +64,7 @@ for(const width of [320,390,1440])test.describe(`${width}px`,()=>{
   await page.screenshot({path:`artifacts/correcoes-auditoria-20261117/homologacao-${process.env.AUDIT_MODE||'dev'}-${width}.png`,fullPage:true});await fit(page);check();
  });
  test('zero diferenças não dispensa a verificação pendente',async({page})=>{
-  const check=await enter(page,'fin',{emptyReport:true});await selectWorkspaceArea(page,'Áreas do financeiro','Homologação');
+  const check=await enter(page,'fin',{emptyReport:true});await selectWorkspaceArea(page,'Áreas do financeiro','Conferência do sistema');
   const report=page.getByRole('region',{name:'Resultado da homologação financeira'});
   const checks=report.getByRole('region',{name:'Verificações da homologação'});
   if(width<768){

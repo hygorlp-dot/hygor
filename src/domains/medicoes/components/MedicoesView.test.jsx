@@ -20,7 +20,7 @@ it('sem valor de contrato mostra Contrato não informado e explica a modalidade'
   expect(kpi('Falta receber do contrato').textContent).toContain('Informe o valor no cadastro da obra');
   expect(['Faturado','Recebido','Pendente'].map(label=>kpi(label).getAttribute('data-tone'))).toEqual([null,null,null]);
   expect(container.textContent).toContain('Nenhuma medição registrada nesta obra.');
-  expect([...container.querySelectorAll('button')].some(b=>b.textContent==='Lançar a primeira medição')).toBe(true);
+  expect([...container.querySelectorAll('button')].filter(b=>b.textContent.includes('Nova medição a faturar'))).toHaveLength(1);
   expect(container.textContent).toContain('Valor do contrato não informado no cadastro da obra');
   expect(container.textContent).not.toContain('Histórico de conferência das duplicidades');
 });
@@ -70,7 +70,7 @@ it('vencida vem primeiro, com as ações no menu do cartão e a data do último 
     {id:'v',obraId:'o',competencia:'2020-02',tipo:'livre',valorPrevisto:100,descricao:'Atrasada',dataVencimento:'2020-02-10',recebimentos:[{id:'p',valor:40,data:'2020-02-08'}]}]);
   const cartoes=[...container.querySelectorAll('details.record-more')].map(menu=>menu.closest('.mrc-box'));
   expect(cartoes.map(c=>/Atrasada/.test(c.textContent))).toEqual([true,false]);
-  expect(cartoes[0].textContent).toContain('Último recebimento08/02/2020');
+  expect(cartoes[0].textContent).toMatch(/Saldo a receber R\$\s?60,00 de R\$\s?100,00 · Recebido R\$\s?40,00 em 08\/02\/2020/);
   expect(cartoes[0].querySelector('details.record-more').textContent).toContain('Estornar recebimentos');
   expect(container.textContent).toMatch(/1 cobrança, 1 vencida/);
 });
@@ -124,4 +124,41 @@ it('recebimento acima do saldo diz por que não confirma',()=>{
   const valor=document.querySelector('[role=dialog] input[type=number]');
   act(()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(valor,'150');valor.dispatchEvent(new Event('input',{bubbles:true}));});
   expect(document.querySelector('[role=dialog]').textContent).toContain('O valor passa do saldo da parcela.');
+});
+
+const digitar=(input,valor)=>act(()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,valor);input.dispatchEvent(new Event('input',{bubbles:true}));});
+const naTela=texto=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===texto);
+it('medição sem valor mostra o erro no campo com foco e só grava depois de corrigida',async()=>{
+  const obra={id:'o',name:'Obra A',billingType:'livre',contractValue:5000},dispatch=vi.fn(async()=>({ok:true}));
+  container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  act(()=>root.render(<MedicoesView data={{obras:[obra],medicoes:[],medicoesObra:[]}} currentUser={{id:'u',role:'admin'}} showToast={()=>{}} dispatchCommand={dispatch}/>));
+  act(()=>naTela('Nova medição a faturar').click());
+  const salvar=async()=>{await act(async()=>naTela('Salvar medição').click());await act(async()=>new Promise(r=>requestAnimationFrame(r)));};
+  await salvar();
+  const campo=document.querySelector('[role=dialog] input[type=number]');
+  expect(campo.getAttribute('aria-invalid')).toBe('true');
+  expect(document.activeElement).toBe(campo);
+  expect(document.querySelector('[role=dialog]').textContent).toContain('Informe um valor maior que zero.');
+  expect(dispatch).not.toHaveBeenCalled();
+  digitar(campo,'250');
+  await salvar();
+  expect(dispatch).toHaveBeenCalledTimes(1);
+  expect(dispatch.mock.calls[0][0]({medicoes:[]}).payload.measurement).toMatchObject({tipo:'livre',valorPrevisto:250,obraId:'o'});
+});
+it('percentual igual ao acumulado anterior é recusado no campo com o valor de referência',async()=>{
+  const obra={id:'o',name:'Obra A',billingType:'percentual',contractValue:1000},dispatch=vi.fn(async()=>({ok:true}));
+  const m={id:'m',obraId:'o',competencia:'2026-10',tipo:'percentual',percentualAcumulado:30,valorPrevisto:300,dataVencimento:'2099-01-01'};
+  container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  act(()=>root.render(<MedicoesView data={{obras:[obra],medicoes:[m],medicoesObra:[]}} currentUser={{id:'u',role:'admin'}} showToast={()=>{}} dispatchCommand={dispatch}/>));
+  act(()=>naTela('Nova medição a faturar').click());
+  digitar(document.querySelector('[role=dialog] input[type=number]'),'30');
+  await act(async()=>naTela('Salvar medição').click());
+  expect(document.querySelector('[role=dialog]').textContent).toMatch(/percentual acima de 30(,0)?%/);
+  expect(dispatch).not.toHaveBeenCalled();
+});
+it('sem custo no período, Fechar valor fica bloqueado com o motivo',()=>{
+  mount({id:'o',name:'Obra A',contractType:'admin_only',adminPercentage:10,status:'active'},[{id:'m',obraId:'o',competencia:'2020-01',tipo:'admin_pct',valorPrevisto:0,valorAdminPct:0}]);
+  const fechar=[...container.querySelectorAll('button')].find(b=>b.textContent.includes('Fechar valor'));
+  expect(fechar.disabled||fechar.getAttribute('aria-disabled')==='true').toBe(true);
+  expect(container.innerHTML).toContain('Ainda não há custos lançados neste período para calcular.');
 });

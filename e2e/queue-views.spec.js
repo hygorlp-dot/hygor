@@ -41,6 +41,7 @@ test('período de vencimento acompanha Movimentação e Obra na consulta de Supr
 test('período de vencimento filtra as duas carteiras pelo saldo em aberto',async({page},info)=>{
  const app=await enter(page,'fin');
  const queue=page.locator('.finance-today');
+ await queue.getByRole('button',{name:/^Filtros/}).click();
  const period=queue.getByRole('combobox',{name:'Período de vencimento'});
  const rows=queue.locator('tbody tr[data-record]');
  const total=queue.locator('.finance-today__total');
@@ -69,7 +70,7 @@ test('período de vencimento filtra as duas carteiras pelo saldo em aberto',asyn
   await page.keyboard.press('Escape');
   await expect(period).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
-  const a11y=await new AxeBuilder({page}).include('.finance-today .workspace-command-bar__controls > .arcd-field:has(select)').analyze();
+  const a11y=await new AxeBuilder({page}).include('.finance-today .workspace-filters__fields').analyze();
   expect(a11y.violations.map(issue=>issue.id)).toEqual([]);
   await page.screenshot({path:info.outputPath('vencimentos-'+theme+'.png')});
  }

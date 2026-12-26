@@ -1,5 +1,4 @@
-// Crítica de 25/12/2026: a faixa dizia "Custo semanal: Não se aplica" e o cartão da obra,
-// "R$ 0,00/semana". Sem contrato semanal, as duas falam a mesma coisa.
+// Sem contrato semanal, a faixa não mostra "Custo semanal" e o cartão da obra não mostra "R$ 0,00/semana".
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {act} from 'react';
 import {createRoot} from 'react-dom/client';
@@ -23,5 +22,5 @@ it('sem contrato semanal, o cartão da obra não mostra R$ 0,00/semana',async()=
   expect(linha).not.toBeNull();
   expect(linha.textContent).toContain('sem pagamento semanal');
   expect(linha.textContent).not.toContain('/semana');
-  expect(container.textContent).toContain('Só contratos semanais ou por diária');
+  expect(container.textContent).not.toContain('Custo semanal');
 });

@@ -126,7 +126,6 @@ test('o calendário indica dias trabalhados e distingue feriados por ano',async(
   const errors=await enter(page,'plan',state,theme);
   await stamp(page).selectOption('a');
   const days=page.getByRole('button',{name:'Calendário de trabalho',exact:true});
-  if(!await days.isVisible())await page.getByText('Escala, calendário e colunas',{exact:true}).click();
   await days.click();
   const dialog=page.getByRole('dialog',{name:'Calendário de trabalho',exact:true});
   const sunday=dialog.getByRole('button',{name:'Dom',exact:true});
@@ -180,7 +179,7 @@ for(const theme of ['marcell','noite','vidro'])test(`Obras mantém a versão de 
   if(mobile)await screen.selectOption('orc');
   else await main.getByRole('button',{name:'Obra',exact:true}).click();
   await expect(main.getByText('Controle ativo',{exact:true})).toBeVisible();
-  await expect(main.getByText('V3 · APROVADA',{exact:true})).toBeVisible();
+  await expect(main.getByText('V3 · Aprovada',{exact:true})).toBeVisible();
   if(mobile)await screen.selectOption('plan');
   else await main.getByRole('button',{name:'Planejamento',exact:true}).click();
   await page.getByText('Mais detalhes: orçamento em uso, linha de base e DRE',{exact:true}).click();
@@ -262,7 +261,7 @@ for(const theme of ['marcell','noite','vidro'])test(`Estoques e equipamentos pre
   await expect(main.getByRole('note').filter({hasText:'Obra do estoque'})).toContainText('Residencial Horizonte');
   if(mobile)await main.getByRole('combobox',{name:'Áreas do estoque'}).selectOption('movs');
   else await main.getByRole('button',{name:'Movimentos',exact:true}).click();
-  await main.getByLabel('Buscar insumo',{exact:true}).fill(material.descricao);
+  await main.getByLabel('Buscar material',{exact:true}).fill(material.descricao);
   const origin=main.getByRole('button',{name:`Abrir pedido ${order.numero}`,exact:true});
   await expect(origin).toBeVisible();
   await origin.screenshot({path:info.outputPath('pedido-de-origem.png')});
@@ -272,7 +271,7 @@ for(const theme of ['marcell','noite','vidro'])test(`Estoques e equipamentos pre
   await expect(dossier).toContainText('Obra do pedido: Residencial Horizonte');
   await dossier.getByRole('button',{name:'Fechar',exact:true}).click();
   await page.getByRole('button',{name:'Voltar a Residencial Horizonte',exact:true}).click();
-  await expect(main.getByLabel('Buscar insumo',{exact:true})).toHaveValue(material.descricao);
+  await expect(main.getByLabel('Buscar material',{exact:true})).toHaveValue(material.descricao);
   await expect(origin).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -404,6 +403,9 @@ test('o nome da obra no topo aparece inteiro, também no celular',async({page})=
   expect(errors).toEqual([]);
 });
 
+// No celular, período e obra ficam recolhidos em uma linha.
+const abrirPeriodo=async page=>{const linha=page.locator('main summary').filter({hasText:/^Período/});if(await linha.isVisible())await linha.click();};
+
 test('Relatórios mensais de mão de obra seguem o carimbo, inclusive em "Todas as obras"',async({page})=>{
   const errors=await enter(page,'relat');
   const escopo=page.locator('main').getByLabel('Escopo da análise',{exact:true});
@@ -411,6 +413,7 @@ test('Relatórios mensais de mão de obra seguem o carimbo, inclusive em "Todas 
   await stamp(page).selectOption('b');
   await expect(escopo).toHaveValue('b');
   // Trocar o escopo na tela atualiza o carimbo; "Todas as obras" limpa.
+  await abrirPeriodo(page);
   await escopo.selectOption('a');
   await expect(stamp(page)).toHaveValue('a');
   await escopo.selectOption('all');
@@ -428,6 +431,8 @@ for(const theme of ['marcell','noite','vidro'])test(`Relatórios exibem os filtr
     if(await view.isVisible())await view.selectOption(value);
     else await main.getByRole('button',{name,exact:true}).click();
   }
+  await expect(month).toBeAttached();
+  await abrirPeriodo(page);
   await month.selectOption('2026-9');
   await stamp(page).selectOption('b');
   await expect(main.getByLabel('Escopo da análise',{exact:true})).toHaveValue('b');
@@ -479,11 +484,11 @@ for(const theme of ['marcell','noite','vidro'])test(`Folha leva obra, quinzena e
   });
   const errors=await enter(page,'folha',state,theme);
   const payroll=page.locator('.payroll-workspace');
-  const payrollScope=payroll.getByRole('region',{name:'Competência e escopo da folha'});
+  const payrollScope=payroll.getByRole('region',{name:'Mês e equipe da folha'});
   const revealScope=async()=>{
-    if(!await payrollScope.isVisible())await payroll.locator('summary').filter({hasText:'Competência e escopo'}).click();
+    if(!await payrollScope.isVisible())await payroll.locator('summary').filter({hasText:'Mês e equipe'}).click();
   };
-  await payroll.getByRole('heading',{name:'Folha de pagamento'}).waitFor();
+  await payroll.getByRole('heading',{name:'Folha',exact:true}).waitFor();
   await revealScope();
   await payrollScope.getByLabel('Mês de referência',{exact:true}).selectOption('9');
   await payrollScope.getByLabel('Ciclo da folha',{exact:true}).selectOption('2');
@@ -504,7 +509,7 @@ for(const theme of ['marcell','noite','vidro'])test(`Folha leva obra, quinzena e
   expect(await employeeRow.getByTitle('Sem registro',{exact:true}).count()).toBeGreaterThan(0);
   await page.screenshot({path:info.outputPath('ponto-mesmo-recorte.png'),animations:'disabled'});
   await page.getByRole('button',{name:/^Voltar a Folha$/}).click();
-  await payroll.getByRole('heading',{name:'Folha de pagamento'}).waitFor();
+  await payroll.getByRole('heading',{name:'Folha',exact:true}).waitFor();
   await revealScope();
   await expect(payrollScope.getByLabel('Obra',{exact:true})).toHaveValue('a');
   await expect(payrollScope.getByLabel('Mês de referência',{exact:true})).toHaveValue('9');

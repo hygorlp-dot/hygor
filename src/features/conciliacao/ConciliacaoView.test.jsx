@@ -293,8 +293,8 @@ it("exige revisão explícita de valor e data coincidentes antes de classificar 
   });
   expect(button("Conferir pagamentos existentes")).toBeTruthy();
   act(() => container.querySelector('button[aria-label="Mostrar outras ações de MOVIMENTO TESTE"]').click());
-  act(() => button("Rateio manual").click());
-  const allocationDialog = () => container.querySelector('[role="dialog"][aria-label="Apropriar transação"]');
+  act(() => button("Dividir entre obras").click());
+  const allocationDialog = () => container.querySelector('[role="dialog"][aria-label="Classificar movimento"]');
   let dialog = allocationDialog();
   expect(button("Confirmar conciliação",dialog).disabled).toBe(true);
   expect(dialog.querySelector('input[type="checkbox"]').disabled).toBe(true);
@@ -315,7 +315,7 @@ it("prioriza a ação do movimento e reúne consultas auxiliares sem gravar",()=
  mount({...base(),transacoes:[transaction()]});
  const commands=container.querySelector('[aria-label="Comandos da conciliação"]');
  expect(commands.querySelector('button[aria-controls]')?.textContent).toContain('Filtros');
- const tools=[...container.querySelectorAll('details')].find(node=>node.querySelector('summary')?.textContent.startsWith('Mais opções'));
+ const tools=[...container.querySelectorAll('details')].find(node=>node.querySelector('summary')?.textContent.startsWith('Extratos, regras e histórico'));
  expect(tools.open).toBe(false);
  expect(tools.textContent).toContain('Abrir piloto de conferência');
  const actions=container.querySelector('.reconciliation-actions__primary');
@@ -412,12 +412,12 @@ it("resume a fila na faixa única sem pintar zero e sem chamar ignorados de conc
  mount({...base(),transacoes:[transaction(),transaction({id:"ign",status:"ignorado"})]});
  const strip=container.querySelector('dl.mrc-kpi-strip[aria-label="Resumo da conciliação"]');
  const items=[...strip.querySelectorAll(".mrc-kpi-strip__item")];
- expect(items.map(item=>item.querySelector("dt").textContent)).toEqual(["Pendentes","A classificar","Revisado"]);
+ expect(items.map(item=>item.querySelector("dt").textContent)).toEqual(["A classificar","Revisado"]);
  expect(items[0].getAttribute("data-tone")).toBe("warning");
- expect(items[2].hasAttribute("data-tone")).toBe(false);
- expect(items[2].textContent).toContain("50%");
- expect(items[2].textContent).toContain("1 conciliado ou ignorado de 2");
- expect(items[1].textContent).toMatch(/Entradas R\$\s[\d.,]+ · Saídas R\$\s[\d.,]+/);
+ expect(items[1].hasAttribute("data-tone")).toBe(false);
+ expect(items[1].textContent).toContain("50%");
+ expect(items[1].textContent).toContain("1 conciliado ou ignorado de 2");
+ expect(items[0].textContent).toMatch(/1 movimento · Entradas R\$\s[\d.,]+ · Saídas R\$\s[\d.,]+/);
 });
 
 // FI-R1: o botão do menu some quando o "⋯" fecha; Esc e Cancelar devolvem o foco ao resumo do menu.
@@ -507,4 +507,15 @@ it("ordena a fila por valor e por data e volta à ordem de prioridade",()=>{
  ordenar("Valor");expect(nomes()).toEqual(inicial);
  ordenar("Data");expect(nomes()).toEqual(["MENOR","MEDIO","MAIOR"]);
  expect(mocks.command).not.toHaveBeenCalled();
+});
+
+it("o vazio do filtro oferece Limpar filtros e devolve a fila",()=>{
+ mount({...base(),transacoes:[transaction()]});
+ const busca=field("Buscar na conciliação");
+ act(()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(busca,"inexistente");busca.dispatchEvent(new Event("input",{bubbles:true}));});
+ expect(container.querySelectorAll("tr.reconciliation-row")).toHaveLength(0);
+ expect(container.textContent).toContain("Nenhuma transação neste filtro");
+ act(()=>button("Limpar filtros").click());
+ expect(container.querySelectorAll("tr.reconciliation-row")).toHaveLength(1);
+ expect(field("Buscar na conciliação").value).toBe("");
 });

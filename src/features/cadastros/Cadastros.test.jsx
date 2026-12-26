@@ -26,7 +26,7 @@ it('unidade em uso não é excluída e o aviso diz quantos itens a usam',async()
   const menu=document.querySelector('summary[aria-label="Mais ações de sc"]').parentElement;
   menu.open=true;
   await act(async()=>[...menu.querySelectorAll('button')].find(b=>b.textContent.includes('Excluir cadastro')).click());
-  expect(showToast).toHaveBeenCalledWith('"sc" está em uso por 2 itens. Troque-os antes.','error');
+  expect(showToast).toHaveBeenCalledWith('"sc" está em uso por 2 itens: Cimento, Cal. Troque a unidade antes.','error');
   expect(confirmar).not.toHaveBeenCalled();
   expect(dispatchCommand).not.toHaveBeenCalled();
   expect(update).not.toHaveBeenCalled();
@@ -132,7 +132,7 @@ it('excluir pergunta pelo nome, só grava se confirmado e recalcula o uso na hor
   expect(p.update).not.toHaveBeenCalled();
   await excluirPeloMenu('m3');
   expect(p.update).toHaveBeenCalledTimes(1);
-  expect(p.showToast.mock.calls).toEqual([['"m3" está em uso por 1 item. Troque-os antes.','error']]);
+  expect(p.showToast.mock.calls).toEqual([['"m3" está em uso por 1 item. Troque a unidade antes.','error']]);
 });
 
 it('categoria é editada pelo nome e excluída pelo menu; Outros não oferece exclusão',async()=>{

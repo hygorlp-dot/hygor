@@ -30,3 +30,17 @@ it('os indicadores dizem o que contam',()=>{
   act(()=>root.render(<DesktopTVWork item={item({atrasadas:2})}/>));
   expect([...container.querySelectorAll('dt')].map(dt=>dt.textContent)).toEqual(['Diário de obra','Atividades atrasadas','Fichas de qualidade abertas','Compras pendentes']);
 });
+
+it('obra pausada sem alerta diz Pausada no lugar de Em dia',()=>{
+  act(()=>root.render(<DesktopTVWork item={item({pausada:true,situacaoRotulo:'Em dia',motivo:'Sem alerta nos critérios da obra'})}/>));
+  expect(container.querySelector('.desktop-tv-work__status').textContent).toBe('Pausada');
+  expect(container.textContent.match(/Pausada/g)).toHaveLength(1);
+  act(()=>root.render(<DesktopTVWork item={item({pausada:true,severidade:3,situacaoRotulo:'Crítico',motivo:'Prazo vencido'})}/>));
+  expect(container.querySelector('.desktop-tv-work__status').textContent).toBe('Crítico · Prazo vencido');
+  expect(container.textContent).toContain('Pausada · ');
+});
+
+it('o rodapé não repete o que os indicadores já contam',()=>{
+  act(()=>root.render(<DesktopTVWork item={item({compras:1,atrasadas:2,necessidades:['Definir engenheiro responsável','2 atividades atrasadas','1 ficha de qualidade em inspeção','1 solicitação de compra']})}/>));
+  expect(container.querySelector('footer').textContent).toBe('Definir engenheiro responsável');
+});

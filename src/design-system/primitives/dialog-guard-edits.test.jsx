@@ -33,6 +33,18 @@ it("Esc pergunta antes de perder o que foi digitado e mantém a edição", async
   expect(fechar).toHaveBeenCalledWith(false);
 });
 
+it("Cancelar da tela também pergunta quando há texto digitado e só então age", async () => {
+  const cancelar = vi.fn();
+  montar({ footer: <button onClick={cancelar}>CANCELAR</button> });
+  await act(async () => botao("CANCELAR").click());
+  expect(cancelar).toHaveBeenCalledTimes(1);
+  await digitar("Nome", "Martelete");
+  await act(async () => botao("CANCELAR").click());
+  expect(cancelar).toHaveBeenCalledTimes(1);
+  await act(async () => botao("Descartar alterações").click());
+  expect(cancelar).toHaveBeenCalledTimes(2);
+});
+
 it("fecha direto sem edição, com o valor de volta ao original ou só com busca", async () => {
   const fechar = montar();
   await esc();

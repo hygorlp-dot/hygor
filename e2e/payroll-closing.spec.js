@@ -53,7 +53,7 @@ async function enterPayroll(page,{missingCertificates=false,profile=defaultProfi
   const search=page.getByPlaceholder("Buscar obra, lead, pedido, funcionário, tela...");
   await search.fill("Folha");
   await search.locator("xpath=../..").getByRole("button").filter({hasText:"Folha"}).click();
-  await expect(page.getByRole("heading",{name:"Folha de pagamento",exact:true})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Folha",exact:true})).toBeVisible();
   const scope=page.locator(".payroll-controls");
   if(!await scope.isVisible())await scope.locator("xpath=ancestor::details[1]/summary").click();
   await page.getByRole("combobox",{name:"Ciclo da folha"}).selectOption("1");

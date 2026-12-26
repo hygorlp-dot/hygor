@@ -19,6 +19,7 @@ import {RecordAction} from '../../design-system/primitives/RecordAction.jsx';
 import {WorkQueueBoard} from '../../design-system/patterns/WorkQueueBoard.jsx';
 import {Suspense,useState} from 'react';
 import {lazyWithCssRetry} from '../../lib/lazy-with-css-retry.js';
+import {isUnpaidExpense} from '../../domains/financeiro/operating-positions.js';
 import {canUseCompanyReceivables} from '../../domains/financeiro/company-receivables.js';
 import {Button} from '../../components/ui/button.jsx';
 import {Select} from '../../design-system/primitives/Select.jsx';
@@ -82,8 +83,9 @@ export default function FinanceToday({queues,today,work,scope=work,scopeControl,
   const actions=item=>{
     if(item.sourceType==='company_receivable')return onReconcile?<Button variant="secondary" onClick={()=>onReconcile(item)}>Conferir na Conciliação</Button>:<p>Aguardar recebimento.</p>;
     if(item.rentalInvoices)return <Button variant="secondary" onClick={()=>setSelection(String(item.id))}>Ver cobrança</Button>;
-    const action=onAction&&resolveAction?.(item);return <div className="finance-today__actions">{action?<><Button variant="secondary" onClick={()=>onAction(item)}>{action.label}</Button><p>{action.reason}</p></>:<Button variant="secondary" onClick={()=>setSelection(String(item.id))}>Ver ficha</Button>}</div>;};
+    const action=onAction&&resolveAction?.(item);return <div className="finance-today__actions">{action?<><Button variant="secondary" onClick={()=>onAction(item)}>{action.label}</Button><p>{action.reason}</p></>:<Button variant="secondary" onClick={()=>setSelection(String(item.id))}>{!item.dueDate&&onSaveDue&&item.sourceType==='outra_despesa'&&item.record&&isUnpaidExpense(item.record)?'Informar vencimento':'Ver ficha'}</Button>}</div>;};
   const renderItem=item=><div className="finance-today__row">{identity(item)}{date(item)}<strong>{money(item.amountCents)}</strong>{actions(item)}</div>;
+  const period=onDuePeriodChange&&<Select label="Período de vencimento" value={duePeriod} onChange={event=>onDuePeriodChange(event.target.value)} options={duePeriods}/>;
   const presentation=<>
     <Select label="Visualização" value={prefs.layout} onChange={event=>change({layout:event.target.value})} options={[{value:'table',label:'Tabela'},{value:'kanban',label:'Kanban'}]}/>
     {prefs.layout==='table'&&<DataTableColumnMenu help={<FinancialColumnsHelp/>} columns={tableFields} visible={columns.visible} onChange={columns.toggle} onReset={columns.reset} sessionOnly={columns.sessionOnly}/>}
@@ -91,16 +93,16 @@ export default function FinanceToday({queues,today,work,scope=work,scopeControl,
   return <section ref={queueRef} data-unified={unified||undefined} className="finance-today mrc-command-workspace" aria-labelledby="finance-today-title">
     <WorkspaceCommandBar label="Comandos do Financeiro" scope={unified?undefined:scopeControl} actions={update&&prefs.direction==='A receber'&&canUseCompanyReceivables(user,'fin')&&<Button onClick={()=>setCreating(true)}>Novo valor a receber</Button>}>
       {!unified&&<Select label="Movimentação" value={prefs.direction} onChange={event=>change({direction:event.target.value})} options={['A pagar','A receber'].map(value=>({value,label:value}))}/>}
-      {onDuePeriodChange&&<Select label="Período de vencimento" value={duePeriod} onChange={event=>onDuePeriodChange(event.target.value)} options={duePeriods}/>}
+      {!unified&&period}
       {unified&&<Input type="search" label="Buscar compromisso" value={query} onChange={event=>setQueries({...queries,[prefs.direction]:event.target.value})} placeholder="Obra, fornecedor ou documento" />}
-      {unified?<WorkspaceFilters>{scopeControl}{presentation}</WorkspaceFilters>:presentation}
+      {unified?<WorkspaceFilters activeCount={Number(duePeriod!=='all')}>{scopeControl}{period}{presentation}</WorkspaceFilters>:presentation}
     <div className="finance-today__mobile"><Select label="Fila de vencimentos" value={queue.id} onChange={event=>setActive(event.target.value)}
       options={visible.map(q=>({value:q.id,label:`${q.label} (${q.items.length}) · ${money(q.amountCents)}`}))}/></div>
     </WorkspaceCommandBar>
     {creating&&<Suspense fallback={<p role="status">Abrindo cadastro…</p>}><CompanyReceivableDialog user={user} today={today} update={update} onClose={()=>setCreating(false)} onSaved={()=>{setCreating(false);setActive('all');setQueries({...queries,'A receber':''});onReceivableSaved?.();}}/></Suspense>}
     {remindersDue.length>0&&<details className="workspace-disclosure"><summary>Lembretes para conferir</summary><ul>{remindersDue.map(item=><li key={item.id}><RecordAction onClick={()=>setSelection(String(item.id))}>{titulo(item)} · {item.obra}</RecordAction></li>)}</ul></details>}
     {overdue?.items.length>0&&!['all','overdue'].includes(queue.id)&&<div className="finance-today__attention" role="status"><p><strong>{contar(overdue.items.length,"título vencido","títulos vencidos")} · {money(overdue.amountCents)}</strong> para conferir neste recorte.</p><Button variant="secondary" onClick={()=>setActive('overdue')}>Conferir vencidos</Button></div>}
-    <div className="finance-today__filters" role="group" aria-label="Filtrar fila de hoje">{visible.map(q=><Button key={q.id} variant={active===q.id?'default':'outline'} aria-pressed={active===q.id} data-tone={q.id==='overdue'&&q.items.length?'danger':undefined} data-empty={q.items.length?undefined:true} onClick={()=>setActive(q.id)}>
+    <div className="finance-today__filters" role="group" aria-label="Filtrar fila de hoje">{visible.filter(q=>q.items.length||q.id===active||!['nextWeek','later','undated'].includes(q.id)).map(q=><Button key={q.id} variant={active===q.id?'default':'outline'} aria-pressed={active===q.id} data-tone={q.id==='overdue'&&q.items.length?'danger':undefined} data-empty={q.items.length?undefined:true} onClick={()=>setActive(q.id)}>
       <span>{q.label} · {q.items.length}</span><strong>{money(q.amountCents)}</strong>
     </Button>)}</div>
     <div className="finance-today__results"><h2 id="finance-today-title">{queue.label}</h2><strong className="finance-today__total">{money(queue.amountCents)}</strong><p>{dueRange&&<>Vencimento{dueRange.start===dueRange.end?' em ':' de '}{financialDateLabel(dueRange.start)}{dueRange.start!==dueRange.end&&` a ${financialDateLabel(dueRange.end)}`}. </>}{contar(queue.items.length,"título","títulos")} · saldo em aberto, sem representar saldo de caixa. Posição em {financialDateLabel(today)} · {work}.{provisional>0&&` Inclui ${money(provisional)} de folha provisória.`}</p></div>

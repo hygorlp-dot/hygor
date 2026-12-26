@@ -68,3 +68,37 @@ it('cancelar a vistoria sem motivo acusa no campo, e o aviso some ao escrever',a
   await act(async()=>{Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(campo,'Aberta por engano');campo.dispatchEvent(new Event('input',{bubbles:true}));});
   expect(invalido()).toBeNull();
 });
+
+it('com pendência aberta, Concluir fica bloqueado e diz o motivo',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true}));
+  await montar([{...conferencia,pendencias:[{id:'p1',descricao:'Trinca',status:'aberta',impacto:'baixo',fotos:[]}]}],dispatchCommand);
+  await act(async()=>host.querySelector('.conference-list-item').click());
+  const concluir=[...host.querySelectorAll('button')].find(b=>b.textContent.trim()==='Concluir vistoria');
+  expect(concluir.getAttribute('aria-disabled')).toBe('true');
+  expect(document.getElementById(concluir.getAttribute('aria-describedby').split(' ')[0]).textContent).toBe('Valide 1 pendência aberta antes de concluir.');
+  await act(async()=>concluir.click());
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
+it('concluir sem confirmar o escopo ou sem declaração mostra o motivo no diálogo',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true}));
+  await montar([conferencia],dispatchCommand);
+  await act(async()=>host.querySelector('.conference-list-item').click());
+  await act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent.trim()==='Concluir vistoria').click());
+  const janela=document.querySelector('[role="dialog"]');
+  const enviar=()=>act(async()=>[...janela.querySelectorAll('.conference-confirm-actions button')].at(-1).click());
+  await enviar();
+  expect(janela.querySelector('[role="alert"]').textContent).toContain('Confirme que todo o escopo');
+  await act(async()=>janela.querySelector('.conference-scope-check').click());
+  await enviar();
+  expect(janela.querySelector('textarea').getAttribute('aria-invalid')).toBe('true');
+  expect(dispatchCommand).not.toHaveBeenCalled();
+});
+
+it('o ranking mostra quatro medidas e guarda o resto em Ver detalhes',async()=>{
+  await montar([conferencia],vi.fn());
+  const colunas=()=>host.querySelectorAll('[aria-label="Comparativo da conferência"] th').length;
+  expect(colunas()).toBe(6);
+  await clicar('Ver detalhes');
+  expect(colunas()).toBe(10);
+});

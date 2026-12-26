@@ -36,7 +36,7 @@ it('lista vazia oferece um único Novo orçamento',async()=>{
 });
 
 it('a linha da lista separa os dados e escreve a competência por extenso',async()=>{
-  await montar();expect(host.textContent).toContain('Obra Norte · SINAPI PE · ago/26 · BDI 10,0%');
+  await montar();expect([...host.querySelectorAll('p')].map(p=>p.textContent.trim())).toEqual(expect.arrayContaining(['Obra Norte','SINAPI PE · ago/26 · BDI 10,0%']));
 });
 
 it('aprovar o orçamento de controle pede confirmação e só anuncia depois do servidor',async()=>{
@@ -90,4 +90,25 @@ it('cria o insumo em um só diálogo, valida os campos e não grava duas vezes',
   await act(async()=>liberar.soltar());
   expect(latest.materiais).toHaveLength(1);expect(latest.materiais[0]).toMatchObject({descricao:'TINTA AZUL',unidade:'l',precoMedio:1250.5});
   expect(dialogo()).toBeNull();expect(prompt).not.toHaveBeenCalled();
+});
+
+it('o cartão aprovado cria a revisão, preserva a versão aprovada e só avança com a confirmação',async()=>{
+  const base=inicial();latest={...base,orcamentos:[{...base.orcamentos[0],versionStatus:'aprovado',versionNumber:1}]};
+  await montar();
+  const criar=async()=>{await clicar(host.querySelector('[aria-label="Mais ações do orçamento"]'));await clicar(botao('Criar revisão'));};
+  falhar=true;await criar();
+  expect(showToast).toHaveBeenLastCalledWith('Sem conexão','error');expect(latest.orcamentos).toHaveLength(1);expect(botao('Casa')).toBeTruthy();
+  falhar=false;await criar();
+  expect(latest.orcamentos.map(o=>[o.versionNumber,o.versionStatus])).toEqual([[1,'aprovado'],[2,'rascunho']]);
+  expect(showToast).toHaveBeenLastCalledWith(expect.stringContaining('Revisão V2 criada'));expect(host.textContent).toContain('V2 · Rascunho');
+});
+
+it('Ordenar por reorganiza a lista por nome e por valor',async()=>{
+  const base=inicial(),um=(id,nome,precoUnit)=>({...base.orcamentos[0],id,nome,itens:base.orcamentos[0].itens.map(item=>({...item,precoUnit}))});
+  latest={...base,orcamentos:[um('b1','Bloco',10),um('b2','Anexo',5),um('b3','Casa',90)]};await montar();
+  const nomes=()=>[...host.querySelectorAll('.budget-list-group button')].map(b=>b.textContent.trim()).filter(t=>['Bloco','Anexo','Casa'].includes(t));
+  const ordenar=valor=>act(async()=>{const campo=host.querySelector('select');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(campo,valor);campo.dispatchEvent(new Event('change',{bubbles:true}));});
+  expect(nomes()).toEqual(['Bloco','Anexo','Casa']);
+  await ordenar('nome');expect(nomes()).toEqual(['Anexo','Bloco','Casa']);
+  await ordenar('valor');expect(nomes()).toEqual(['Casa','Bloco','Anexo']);
 });

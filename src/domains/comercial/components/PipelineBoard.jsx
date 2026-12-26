@@ -5,7 +5,7 @@ import { SelectControl } from "../../../design-system/primitives/Select.jsx";
 import { TaskDisclosure } from "../../../design-system/patterns/TaskDisclosure.jsx";
 import { contar } from "../../../design-system/copy.js";
 import { COM_ETAPAS, comDias } from "../legacy-model.js";
-import { SEM_PROXIMA_ACAO, gruposDoPipeline } from "../commercial-overview.js";
+import { SEM_PROXIMA_ACAO, gruposDoPipeline, nomeDaEtapa } from "../commercial-overview.js";
 import { fmt, fmtDateFull } from "../../../legacy/format.js";
 import { Alert } from "../../../components/ui/alert.jsx";
 import "./pipeline-board.css";
@@ -35,7 +35,7 @@ function PipelineCard({ lead, owner, onOpen, onMove, busy, now, focusOnMount }) 
     <dl className="pipeline-board__facts">
       <div><dt>Responsável</dt><dd>{owner || "Não informado"}</dd></div>
       <div><dt>Probabilidade</dt><dd>{Number(lead.probabilidade) || 0}%{lead.temperatura && ` · ${TEMPERATURA[lead.temperatura] || lead.temperatura}`}</dd></div>
-      <div><dt>Tempo na etapa</dt><dd data-tone={dias >= 5 ? "warning" : undefined}>Há {contar(dias, "dia", "dias")}</dd></div>
+      <div><dt>Tempo na etapa</dt><dd data-tone={dias >= 5 ? "warning" : undefined}>{dias ? `Há ${contar(dias, "dia", "dias")}` : "Hoje"}</dd></div>
       <div className="pipeline-board__fact--wide"><dt>Próxima ação</dt><dd data-tone={atrasada ? "danger" : undefined}>
         {atrasada && "Atrasada: "}{lead.proximaAtividade || (lead.proximaAtividadeEm ? "sem descrição" : SEM_PROXIMA_ACAO)}{lead.proximaAtividadeEm ? ` · ${fmtDateFull(lead.proximaAtividadeEm.slice(0, 10))}` : ""}
       </dd></div>
@@ -59,7 +59,6 @@ function PipelineCard({ lead, owner, onOpen, onMove, busy, now, focusOnMount }) 
  */
 export function PipelineBoard({ leads, users = [], onOpen, onMove, busy = false, onStageSummary, now = Date.now() }) {
   const [alvo, setAlvo] = useState(""), [moved, setMoved] = useState(null), [aviso, setAviso] = useState(""), moving = useRef(false);
-  const rotulo = id => COM_ETAPAS.find(([value]) => value === id)?.[1] || id;
   // Mesma guarda para o botão e para arrastar: nada acontece com gravação em
   // andamento nem quando a etapa de destino é a atual (não grava histórico à toa).
   const mover = async (lead, etapa) => {
@@ -67,21 +66,23 @@ export function PipelineBoard({ leads, users = [], onOpen, onMove, busy = false,
     moving.current = true;
     try {
       const ok = await onMove(lead, etapa);
-      if (ok) { setMoved({ id: lead.id, etapa }); setAviso(`${lead.nome} movido para ${rotulo(etapa)}.`); }
+      if (ok) { setMoved({ id: lead.id, etapa }); setAviso(`${lead.nome} movido para ${nomeDaEtapa(etapa)}.`); }
       return ok;
     } finally { moving.current = false; }
   };
   const grupos = gruposDoPipeline(leads, { incluirEncerradas:true });
   const owner = id => users.find(user => user.id === id)?.nome;
   const leadById = id => leads.find(lead => lead.id === id);
-  return <><div role="status" className={aviso ? undefined : "sr-only"}>{aviso && <Alert role="none">{aviso}</Alert>}</div><div className="pipeline-board" role="region" aria-label="Quadro do Pipeline por fase e etapa" tabIndex={0}>
+  const comLeads = grupos.filter(grupo => grupo.qtd);
+  return <>{comLeads.length > 1 && <nav className="pipeline-board__jump" aria-label="Ir para a fase">{comLeads.map(grupo => <Button key={grupo.id} variant="secondary" size="sm" onClick={() => document.getElementById(`pipeline-fase-${grupo.id}`)?.closest("section").scrollIntoView({ inline:"start", block:"nearest" })}>{grupo.label} ({grupo.qtd})</Button>)}</nav>}
+    <div role="status" className={aviso ? undefined : "sr-only"}>{aviso && <Alert role="none">{aviso}</Alert>}</div><div className="pipeline-board" role="region" aria-label="Quadro do Pipeline por fase e etapa" tabIndex={0}>
     {grupos.map(grupo => <section key={grupo.id} className="pipeline-board__group" aria-labelledby={`pipeline-fase-${grupo.id}`}>
       <header className="pipeline-board__group-head">
         <h2 id={`pipeline-fase-${grupo.id}`}>{grupo.label}</h2>
         <p>{contar(grupo.etapas.length, "etapa", "etapas")} · {contar(grupo.qtd, "oportunidade", "oportunidades")}{grupo.valor > 0 ? ` · ${fmt(grupo.valor)}` : ""}</p>
       </header>
       <div className="pipeline-board__columns">
-        {grupo.etapas.map(etapa => <div key={etapa.id} className="pipeline-board__column" data-empty={!etapa.qtd || undefined} data-drop={alvo === etapa.id && alvo ? true : undefined}
+        {grupo.etapas.map(etapa => <div key={etapa.id} className="pipeline-board__column" title={etapa.qtd ? undefined : `${etapa.label}: nenhuma oportunidade`} data-empty={!etapa.qtd || undefined} data-drop={alvo === etapa.id && alvo ? true : undefined}
           onDragOver={event => { if (!etapa.id) return; event.preventDefault(); if (alvo !== etapa.id) setAlvo(etapa.id); }}
           onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget)) setAlvo(""); }}
           onDrop={event => { event.preventDefault(); setAlvo(""); if (etapa.id) mover(leadById(event.dataTransfer.getData("leadId")), etapa.id); }}>
@@ -92,9 +93,7 @@ export function PipelineBoard({ leads, users = [], onOpen, onMove, busy = false,
               : <span aria-label={contar(etapa.qtd, "oportunidade", "oportunidades")}>{etapa.qtd}</span>}
           </div>
           {etapa.valor > 0 && <p className="pipeline-board__column-sum">{fmt(etapa.valor)}</p>}
-          {etapa.qtd
-            ? <ul>{etapa.leads.map(lead => <PipelineCard key={`${lead.id}:${lead.etapa}`} lead={lead} owner={owner(lead.responsavelId)} onOpen={onOpen} onMove={mover} busy={busy} now={now} focusOnMount={moved?.id === lead.id && moved?.etapa === lead.etapa}/>)}</ul>
-            : <p className="pipeline-board__empty">Nenhuma oportunidade</p>}
+          {etapa.qtd > 0 && <ul>{etapa.leads.map(lead => <PipelineCard key={`${lead.id}:${lead.etapa}`} lead={lead} owner={owner(lead.responsavelId)} onOpen={onOpen} onMove={mover} busy={busy} now={now} focusOnMount={moved?.id === lead.id && moved?.etapa === lead.etapa}/>)}</ul>}
         </div>)}
       </div>
     </section>)}

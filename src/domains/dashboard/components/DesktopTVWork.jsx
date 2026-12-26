@@ -10,21 +10,22 @@ export function DesktopTVWork({ item, photo }) {
     ["Diário de obra", item.diarioHoje ? "Concluído" : item.equipe ? "Pendente" : "Sem equipe", !item.diarioHoje && item.equipe > 0],
     ["Atividades atrasadas", item.atrasadas, item.atrasadas > 0],
     ["Fichas de qualidade abertas", item.qualidade, item.qualidade > 0],
-    ["Compras pendentes", item.compras, item.compras > 0],
+    ["Compras pendentes", item.compras, false],
   ];
 
-  // O diário pendente já aparece nos indicadores acima; o rodapé mostra só o que falta dizer.
-  const pendencias = item.necessidades.filter(texto => texto !== "Diário de hoje pendente");
+  // Diário, atrasos, qualidade e compras já aparecem nos indicadores acima; o rodapé mostra só o que falta dizer.
+  const pendencias = item.necessidades.filter(texto => !/^Diário de hoje|atrasadas?$|de qualidade|de compra$/.test(texto));
+  const paradaSemAlerta = item.pausada && item.severidade < 2;
 
   return (
     <article className="desktop-tv-work">
       <header>
         <div>
           <p className="desktop-tv-work__status" data-tone={item.severidade === 3 ? "critical" : item.severidade === 2 ? "warning" : undefined}>
-            {item.situacaoRotulo ? `${item.situacaoRotulo}${item.motivo ? ` · ${item.motivo}` : ""}` : STATUS[item.severidade]}
+            {paradaSemAlerta ? "Pausada" : item.situacaoRotulo ? `${item.situacaoRotulo}${item.motivo ? ` · ${item.motivo}` : ""}` : STATUS[item.severidade]}
           </p>
           <h2>{item.obra.name}</h2>
-          <p>{item.pausada && "Pausada · "}{contar(item.equipe, "pessoa", "pessoas")} na equipe{item.obra.engineer && ` · Eng. ${item.obra.engineer}`}</p>
+          <p>{item.pausada && !paradaSemAlerta && "Pausada · "}{contar(item.equipe, "pessoa", "pessoas")} na equipe{item.obra.engineer && ` · Eng. ${item.obra.engineer}`}</p>
         </div>
         {photo && <img key={photo.url} src={photo.url} alt={photo.legenda} onError={event => { event.currentTarget.hidden = true; }} />}
       </header>

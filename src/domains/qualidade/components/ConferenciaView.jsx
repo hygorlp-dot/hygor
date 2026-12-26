@@ -139,7 +139,11 @@ function RankingQualidade({data,conferencias,obraIdFixo="",onSelecionarObra}){
   const [periodo,setPeriodo]=useWorkspaceState("conferencia","rankingPeriod","90");
   const ranking=useMemo(()=>calcularRankingQualidade(data,(conferencias||[]).filter(c=>!obraIdFixo||c.obraId===obraIdFixo),Number(periodo)||0),[data.obras,data.usuarios,conferencias,obraIdFixo,periodo]);
   const linhas=ranking[visao];
-  const corRisco=v=>`var(--arcd-${v>=60?"danger":v>=35?"warning":"success"}-text)`;
+  const [detalhes,setDetalhes]=useState(false);
+  // Cor só para desvio: valor bom ou zero fica neutro.
+  const perigo=v=>v?"var(--arcd-danger-text)":undefined,risco=v=>v>=60?perigo(1):v>=35?"var(--arcd-warning-text)":undefined;
+  const colunas=[["Qualidade (0 a 100)",r=>r.qualidade,r=>risco(r.atencao)],["Abertas",r=>r.abertas],["Atrasadas",r=>r.atrasadas,r=>perigo(r.atrasadas)],["Críticas",r=>r.criticas,r=>perigo(r.criticas)],
+    ...(detalhes?[["Atenção (maior é pior)",r=>r.atencao,r=>risco(r.atencao)],["Pendências",r=>r.total],["Reincidentes",r=>r.reincidentes],["Eficiência (resolução e prazo)",r=>`${r.eficiencia}%`,r=>risco(100-r.eficiencia)]]:[])];
   return <section style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",overflow:"hidden",boxShadow:C.shHair}}>
     <div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"flex-start",flexWrap:"wrap",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)",background:"var(--arcd-surface-muted)"}}>
       <div><p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{obraIdFixo?"Qualidade desta obra":"Ranking de todas as obras"}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{visao==="obras"?"As obras":"As pessoas"} com mais pendências graves e atrasadas aparecem primeiro.</p><ScopeNote title="Escopo do ranking">{obraIdFixo?`Obra ${(data.obras||[]).find(o=>o.id===obraIdFixo)?.name||obraIdFixo}.`:'Todas as obras disponíveis. A obra escolhida vale para a lista de vistorias; não filtra este ranking.'}</ScopeNote></div>
@@ -149,8 +153,9 @@ function RankingQualidade({data,conferencias,obraIdFixo="",onSelecionarObra}){
       </div>
     </div>
     <dl className="mrc-kpi-strip mrc-kpi-strip--summary" aria-label="Indicadores da conferência">{[["Em aberto",ranking.resumo.abertos,"warning",`De ${contar(ranking.resumo.achados,"pendência","pendências")} em ${contar(ranking.resumo.vistorias,"vistoria","vistorias")}`],["Críticas",ranking.resumo.criticos,"danger"],["Atrasadas",ranking.resumo.atrasados,"danger"],["Reincidentes",ranking.resumo.reincidentes,"warning"]].map(([l,v,tom,detalhe])=><div key={l} className="mrc-kpi-strip__item"><dt className="mrc-kpi__label">{l}</dt><dd className="mrc-kpi__value" style={v>0?{color:`var(--arcd-${tom}-text)`}:undefined}>{v}</dd>{detalhe&&<dd className="mrc-kpi__detail">{detalhe}</dd>}</div>)}</dl>
-    {linhas.length>0&&<div className="scroll-x" tabIndex={0} role="region" aria-label="Comparativo da conferência"><table className="arcd-data-table__table" style={{minWidth:760}}><thead><tr>{["#",visao==="obras"?"Obra":"Engenheiro de campo","Qualidade","Atenção","Pendências","Abertas","Atrasadas","Críticas","Reincidentes","Eficiência"].map(h=><th key={h} data-align={h==="#"||h.startsWith("Obra")||h.startsWith("Eng")?undefined:"end"}>{h}</th>)}</tr></thead><tbody>{linhas.map((r,i)=><tr key={r.id}><td style={{fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)"}}>{i+1}</td><td><p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{visao==="obras"&&!obraIdFixo?<RecordAction onClick={()=>onSelecionarObra?.(r.id)} aria-label={`${r.nome}: ver vistorias`} style={{textDecoration:"underline"}}>{r.nome}</RecordAction>:r.nome}</p>{r.codigo&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-0)"}}>{r.codigo}</p>}</td><td data-align="end" style={{fontWeight:"var(--arcd-font-weight-semibold)",color:corRisco(r.atencao)}}>{r.qualidade}/100</td><td data-align="end"><Badge color={corRisco(r.atencao)}>{r.atencao}</Badge></td>{[r.total,r.abertas,r.atrasadas,r.criticas,r.reincidentes].map((v,j)=><td key={j} data-align="end" style={{fontWeight:v?600:500,color:v&&(j===2||j===3)?"var(--arcd-danger-text)":"var(--arcd-text-primary)"}}>{v}</td>)}<td data-align="end" style={{fontWeight:"var(--arcd-font-weight-semibold)",color:r.eficiencia>=80?"var(--arcd-success-text)":r.eficiencia>=60?"var(--arcd-warning-text)":"var(--arcd-danger-text)"}}>{r.eficiencia}%</td></tr>)}</tbody></table></div>}
-    {!linhas.length&&<div style={{padding:"var(--arcd-space-4)",textAlign:"center",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Ainda não há vistorias no período selecionado.</div>}
+    {linhas.length>0&&<div className="scroll-x" tabIndex={0} role="region" aria-label="Comparativo da conferência"><table className="arcd-data-table__table" style={detalhes?{minWidth:760}:undefined}><thead><tr><th>#</th><th>{visao==="obras"?"Obra":"Engenheiro de campo"}</th>{colunas.map(([h])=><th key={h} data-align="end">{h}</th>)}</tr></thead><tbody>{linhas.map((r,i)=><tr key={r.id}><td>{i+1}</td><td><p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{visao==="obras"&&!obraIdFixo?<RecordAction onClick={()=>onSelecionarObra?.(r.id)} aria-label={`${r.nome}: ver vistorias`} style={{textDecoration:"underline"}}>{r.nome}</RecordAction>:r.nome}</p>{r.codigo&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{r.codigo}</p>}</td>{colunas.map(([h,valor,cor])=><td key={h} data-align="end" style={{color:cor?.(r)}}>{valor(r)}</td>)}</tr>)}</tbody></table></div>}
+    {linhas.length>0&&<StandardButton variant="quiet" aria-expanded={detalhes} onClick={()=>setDetalhes(v=>!v)}>{detalhes?"Ocultar detalhes":"Ver detalhes"}</StandardButton>}
+    {!linhas.length&&<EmptyState inset title="Nenhuma vistoria no período"/>}
     <details style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}><summary style={{cursor:"pointer",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Como o ranking é calculado</summary><div style={{marginTop:"var(--arcd-space-2)",lineHeight:"var(--arcd-line-height-normal)"}}>O <strong>índice de atenção</strong> (maior é pior) pondera críticas 25%, atrasos 20%, abertas 15%, reincidência 15%, idade 15% e volume 10%. A nota de qualidade é 100 menos esse índice. A <strong>eficiência</strong> considera resolução 35%, prazo 25%, aprovação na primeira tentativa 25% e velocidade 15%. Reincidência significa o mesmo tipo de pendência, na mesma etapa e com descrição equivalente, repetido em mais de uma vistoria.</div></details>
   </section>;
 }
@@ -246,7 +251,7 @@ export default function Conferencia({ data, showToast, currentUser, obraIdFixo="
   const [cancelModal,setCancelModal]=useState(null);
   const [cancelReason,setCancelReason]=useState("");
   const [textoErro,setTextoErro]=useState("");
-  const recusarVazio=mensagem=>{setTextoErro(mensagem);requestAnimationFrame(()=>document.querySelector('[role="dialog"] [aria-invalid="true"]')?.focus());};
+  const recusarVazio=mensagem=>{setTextoErro(mensagem);requestAnimationFrame(()=>(document.querySelector('[role="dialog"]')||document).querySelector('[aria-invalid="true"]')?.focus());};
   const [metadataEditing,setMetadataEditing]=useState(false);
   const [metadataDraft,setMetadataDraft]=useState(null);
   const [lastSaved,setLastSaved]=useState("");
@@ -303,22 +308,23 @@ export default function Conferencia({ data, showToast, currentUser, obraIdFixo="
     const candidatas=obrasCriaveis;
     const obraPreferida=candidatas.find(o=>o.id===(obraIdFixo||obraFiltro))||candidatas[0];
     const obraId=obraPreferida?.id||"";
+    setTextoErro("");
     // O id nasce com o formulário: tentar de novo não cria outra vistoria.
     setNovaForm({id:uid(),obraId,data:today(),responsavelId:ehAdmin?(auditores[0]?.id||currentUser?.id||""):(currentUser?.id||"")});
   };
   const novaConferencia=async()=>{
     const obraId=novaForm?.obraId;
-    if(!obraId){showToast?.("Cadastre uma obra antes de criar a conferência.","error");return;}
+    if(!obraId){showToast?.("Cadastre uma obra antes de criar a vistoria.","error");return;}
     if(!ehAdmin&&!ehAuditor){showToast?.("Somente o administrador ou o engenheiro auditor pode criar uma vistoria.","error");return;}
     if(ehAuditor&&!obrasCriaveis.some(o=>o.id===obraId)){showToast?.("Esta obra não está disponível no seu escopo.","error");return;}
     const responsavelId=ehAdmin?novaForm?.responsavelId:currentUser?.id;
-    if(!vistoriadores.some(u=>u.id===responsavelId)){showToast?.("Selecione o engenheiro auditor responsável ou o administrador.","error");return;}
+    if(!vistoriadores.some(u=>u.id===responsavelId)){recusarVazio("Selecione o engenheiro auditor responsável ou o administrador.");return;}
     const id=novaForm.id;
     const result=await dispatch(()=>({
       type:OPERATIONAL_COMMAND.CONFERENCE_CREATED,idempotencyKey:`conferencia-criacao-${id}`,expectedVersion:0,
       actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
       payload:{conference:{id,obraId,data:novaForm?.data||today(),responsavelId}},
-    }),"Não foi possível criar a conferência.");
+    }),"Não foi possível criar a vistoria.");
     if(!result)return;
     if(result.idempotent)showToast?.("Esta vistoria já tinha sido criada na tentativa anterior. Confira a obra e a data.","warn");
     setNovaForm(null);
@@ -346,10 +352,10 @@ export default function Conferencia({ data, showToast, currentUser, obraIdFixo="
       type:OPERATIONAL_COMMAND.CONFERENCE_CANCELLED,idempotencyKey:`conferencia-cancelamento-${conferencia.id}-${uid()}`,
       expectedVersion:Number(vigenteConferencia(atual)?.version||0),actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
       payload:{conferenceId:conferencia.id,reason},
-    }),"Não foi possível cancelar a conferência.");
+    }),"Não foi possível cancelar a vistoria.");
     if(!result)return;
     setCancelModal(null);setCancelReason("");
-    setSelecionadaId(""); showToast?.("Conferência cancelada e preservada no histórico.");
+    setSelecionadaId(""); showToast?.("Vistoria cancelada e preservada no histórico.");
   };
 
   const abrirPendencia=p=>{
@@ -394,13 +400,13 @@ export default function Conferencia({ data, showToast, currentUser, obraIdFixo="
     }),"Não foi possível registrar a validação.");
     if(!result)return;
     setValidacaoForm(null);
-    showToast?.(resultado==="conforme"?"Correção aprovada e pendência encerrada.":"Correção não conforme. A pendência voltou ao responsável pelo ajuste.",resultado==="conforme"?undefined:"error");
+    showToast?.(resultado==="conforme"?"Correção aprovada e pendência encerrada.":"Correção não conforme. A pendência voltou ao responsável pelo ajuste.");
   };
 
-  const iniciarEdicaoMetadados=()=>{setMetadataDraft({data:conferencia.data,responsavelId:conferencia.responsavelId||"",observacoesGerais:conferencia.observacoesGerais||""});setMetadataEditing(true);};
+  const iniciarEdicaoMetadados=()=>{setTextoErro("");setMetadataDraft({data:conferencia.data,responsavelId:conferencia.responsavelId||"",observacoesGerais:conferencia.observacoesGerais||""});setMetadataEditing(true);};
   const salvarMetadados=async()=>{
-    if(!metadataDraft?.data){showToast?.("Informe a data da vistoria.","error");return;}
-    if(ehAdmin&&!vistoriadores.some(u=>u.id===metadataDraft.responsavelId)){showToast?.("Selecione o responsável pela vistoria.","error");return;}
+    if(!metadataDraft?.data){recusarVazio("Informe a data da vistoria.");return;}
+    if(ehAdmin&&!vistoriadores.some(u=>u.id===metadataDraft.responsavelId)){recusarVazio("Selecione o responsável pela vistoria.");return;}
     const result=await dispatch(atual=>({
       type:OPERATIONAL_COMMAND.CONFERENCE_METADATA_UPDATED,idempotencyKey:`conferencia-metadados-${conferencia.id}-${uid()}`,
       expectedVersion:Number(vigenteConferencia(atual)?.version||0),actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
@@ -508,7 +514,6 @@ export default function Conferencia({ data, showToast, currentUser, obraIdFixo="
 
   if(!conferencia) return <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
     <PageHero
-      eyebrow="Engenharia de campo"
       title="Conferência técnica"
       description="Vistorias e pendências acompanhadas até a solução."
       actions={(ehAdmin||ehAuditor)&&(daObra.length>0||!podeCriarConferencia)&&<Btn onClick={abrirNovaConferencia} disabled={!podeCriarConferencia} title={!podeCriarConferencia?"Nenhuma obra ativa está disponível no seu escopo.":"Criar nova vistoria"}><Ic n="plus"/> Nova vistoria</Btn>}
@@ -528,10 +533,11 @@ export default function Conferencia({ data, showToast, currentUser, obraIdFixo="
       </StandardButton>;
     })}</div>}
     {(ehAdmin||ehAuditor)&&conferenciasVisiveis.some(c=>!obraIdFixo||c.obraId===obraIdFixo)&&<RankingQualidade data={data} conferencias={conferenciasVisiveis} obraIdFixo={obraIdFixo} onSelecionarObra={id=>setObraFiltro(id)}/>}
-    {novaForm&&<Modal title="Nova vistoria" onClose={()=>setNovaForm(null)}><div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}><Sel label="Obra *" value={novaForm.obraId} onChange={v=>setNovaForm(f=>({...f,obraId:v,responsavelId:ehAdmin?(f.responsavelId||auditores[0]?.id||currentUser?.id||""):(currentUser?.id||"")}))} options={obrasCriaveis.map(o=>({v:o.id,l:o.name}))}/>{ehAdmin?<Sel label="Responsável pela vistoria *" value={novaForm.responsavelId} onChange={v=>setNovaForm(f=>({...f,responsavelId:v}))} options={[{v:"",l:"Selecione..."},...vistoriadores.map(u=>({v:u.id,l:`${u.nome} · ${u.role==="admin"?"Administrador":"Engenheiro auditor"}`}))]}/>:<Inp label="Responsável pela vistoria" value={currentUser?.nome||""} onChange={()=>{}} disabled/>}<Inp label="Data da vistoria" type="date" value={novaForm.data} onChange={v=>setNovaForm(f=>({...f,data:v}))}/><div style={{display:"flex",gap:"var(--arcd-space-2)"}}><Btn v="secondary" onClick={()=>setNovaForm(null)} full>Cancelar</Btn><Btn onClick={novaConferencia} loading={salvando} full><Ic n="check"/> Criar vistoria</Btn></div></div></Modal>}
+    {novaForm&&<Modal title="Nova vistoria" onClose={()=>setNovaForm(null)}><div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}><Sel label="Obra *" value={novaForm.obraId} onChange={v=>setNovaForm(f=>({...f,obraId:v,responsavelId:ehAdmin?(f.responsavelId||auditores[0]?.id||currentUser?.id||""):(currentUser?.id||"")}))} options={obrasCriaveis.map(o=>({v:o.id,l:o.name}))}/>{ehAdmin?<Sel label="Responsável pela vistoria *" error={textoErro} value={novaForm.responsavelId} onChange={v=>{setTextoErro("");setNovaForm(f=>({...f,responsavelId:v}));}} options={[{v:"",l:"Selecione..."},...vistoriadores.map(u=>({v:u.id,l:`${u.nome} · ${u.role==="admin"?"Administrador":"Engenheiro auditor"}`}))]}/>:<Inp label="Responsável pela vistoria" value={currentUser?.nome||""} onChange={()=>{}} disabled/>}<Inp label="Data da vistoria" type="date" value={novaForm.data} onChange={v=>setNovaForm(f=>({...f,data:v}))}/><div style={{display:"flex",gap:"var(--arcd-space-2)"}}><Btn v="secondary" onClick={()=>setNovaForm(null)} full>Cancelar</Btn><Btn onClick={novaConferencia} loading={salvando} full><Ic n="check"/> Criar vistoria</Btn></div></div></Modal>}
   </div>;
 
   const abertas=(conferencia.pendencias||[]).filter(p=>!["resolvida","cancelada"].includes(p.status)).length;
+  const motivoBloqueio=conferencia.status!=="concluida"&&abertas?`Valide ${contar(abertas,"pendência aberta","pendências abertas")} antes de concluir.`:"";
   const alternarConclusao=async()=>{
     if(!podeGerirVistoria)return;
     if(conferencia.status==="concluida"){
@@ -544,12 +550,11 @@ export default function Conferencia({ data, showToast, currentUser, obraIdFixo="
       if(!result)return;
       showToast?.("Vistoria reaberta com histórico preservado.");return;
     }
-    if(abertas){showToast?.("Valide todas as correções antes de concluir a vistoria.","error");return;}
-    setCompletionForm({scopeReviewed:false,notes:conferencia.inspectionDeclaration?.notes||""});setCompletionModal(true);
+    setTextoErro("");setCompletionForm({scopeReviewed:false,notes:conferencia.inspectionDeclaration?.notes||""});setCompletionModal(true);
   };
   const confirmarConclusao=async()=>{
     const check=conferenceCompletionCheck(conferencia,completionForm);
-    if(!check.ok){showToast?.(check.reason,"error");return;}
+    if(!check.ok){recusarVazio(check.reason);return;}
     const result=await dispatch(atual=>({
       type:OPERATIONAL_COMMAND.CONFERENCE_COMPLETED,idempotencyKey:`conferencia-conclusao-${conferencia.id}-${uid()}`,
       expectedVersion:Number(vigenteConferencia(atual)?.version||0),actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
@@ -568,7 +573,7 @@ export default function Conferencia({ data, showToast, currentUser, obraIdFixo="
   return <div className="conference-field-view" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)",paddingBottom:!isDesktop&&podeGerirVistoria?78:0}}>
     <div className="conference-field-header" style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"center",flexWrap:"wrap"}}>
       <div><StandardButton variant="secondary" className="conference-back" onClick={()=>{setLinkedFinding('');setSelecionadaId("");}}>← Todas as vistorias</StandardButton><h2>CONF-{String(conferencia.codigo).padStart(3,"0")} · {obraAtual?.name}</h2><p className="conference-save-state">{lastSaved?`Salvo e auditado às ${new Date(lastSaved).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}`:conferencia.atualizadoPor?`Última alteração por ${conferencia.atualizadoPor} · ${new Date(conferencia.atualizadoEm).toLocaleString("pt-BR")}`:"Histórico técnico preservado"}</p></div>
-      <div className="conference-desktop-actions"><Btn size="sm" v="secondary" onClick={exportarRelatorioPendencias}><Ic n="fileText"/> Gerar relatório</Btn>{conferencia.status==="cancelada"?<Badge color={C.muted}>Cancelada</Badge>:podeGerirVistoria&&<>{!metadataEditing&&<Btn size="sm" v="secondary" onClick={iniciarEdicaoMetadados}><Ic n="edit"/> Editar vistoria</Btn>}{ehAdmin&&<Btn size="sm" v="secondary" onClick={excluirConferencia}><Ic n="trash"/> Cancelar vistoria</Btn>}<Btn size="sm" loading={salvando} onClick={alternarConclusao}>{conferencia.status==="concluida"?"Reabrir vistoria":"Concluir vistoria"}</Btn></>}</div>
+      <div className="conference-desktop-actions"><Btn size="sm" v="secondary" onClick={exportarRelatorioPendencias}><Ic n="fileText"/> Gerar relatório</Btn>{conferencia.status==="cancelada"?<Badge color={C.muted}>Cancelada</Badge>:podeGerirVistoria&&<>{!metadataEditing&&<Btn size="sm" v="secondary" onClick={iniciarEdicaoMetadados}><Ic n="edit"/> Editar vistoria</Btn>}{ehAdmin&&<Btn size="sm" v="secondary" onClick={excluirConferencia}><Ic n="trash"/> Cancelar vistoria</Btn>}<Btn size="sm" loading={salvando} disabled={!!motivoBloqueio} disabledReason={motivoBloqueio} onClick={alternarConclusao}>{conferencia.status==="concluida"?"Reabrir vistoria":"Concluir vistoria"}</Btn></>}</div>
     </div>
     <section className="conference-mobile-progress" style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3)"}}>
       <div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"baseline"}}><div><p className="conference-label">Andamento da vistoria</p><b>{conferencia.status==="nao_iniciada"?"Inspeção ainda não iniciada":abertas?`${contar(abertas,"ajuste","ajustes")} em aberto`:progresso===100?"Escopo verificado":"Aguardando declaração técnica"}</b></div><strong>{progresso}%</strong></div>
@@ -576,10 +581,10 @@ export default function Conferencia({ data, showToast, currentUser, obraIdFixo="
       <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}>{[["Pendências",totalPendencias,"var(--arcd-text-primary)"],["Abertas",abertas,"var(--arcd-warning-text)"],["Críticas",criticas,"var(--arcd-danger-text)"],["Vencidas",vencidas,"var(--arcd-danger-text)"]].map(([l,v,c])=><div key={l}><b style={{display:"block",fontSize:"var(--arcd-type-body)",color:Number(v)>0?c:"var(--arcd-text-primary)"}}>{v}</b><span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{l}</span></div>)}</div>
     </section>
     <div className="conference-meta-grid" style={{display:"grid",gridTemplateColumns:cols(1,2,4),gap:"var(--arcd-space-2)"}}>
-      <Inp label="Data da vistoria" type="date" value={metadataEditing?metadataDraft?.data:conferencia.data} onChange={v=>setMetadataDraft(f=>({...f,data:v}))} disabled={!metadataEditing}/>
-      {ehAdmin?<Sel label="Responsável pela vistoria" value={metadataEditing?metadataDraft?.responsavelId:(conferencia.responsavelId||"")} onChange={v=>setMetadataDraft(f=>({...f,responsavelId:v}))} disabled={!metadataEditing} options={[{v:"",l:"Selecione..."},...vistoriadores.map(u=>({v:u.id,l:`${u.nome} · ${u.role==="admin"?"Administrador":"Engenheiro auditor"}`}))]}/>:<Inp label="Responsável pela vistoria" value={conferencia.responsavel||responsavelAutomatico?.nome||""} onChange={()=>{}} disabled/>}
+      <Inp label="Data da vistoria" type="date" error={metadataEditing&&!metadataDraft?.data?textoErro:""} value={metadataEditing?metadataDraft?.data:conferencia.data} onChange={v=>setMetadataDraft(f=>({...f,data:v}))} disabled={!metadataEditing}/>
+      {ehAdmin?<Sel label="Responsável pela vistoria" error={metadataEditing&&metadataDraft?.data&&!metadataDraft.responsavelId?textoErro:""} value={metadataEditing?metadataDraft?.responsavelId:(conferencia.responsavelId||"")} onChange={v=>setMetadataDraft(f=>({...f,responsavelId:v}))} disabled={!metadataEditing} options={[{v:"",l:"Selecione..."},...vistoriadores.map(u=>({v:u.id,l:`${u.nome} · ${u.role==="admin"?"Administrador":"Engenheiro auditor"}`}))]}/>:<Inp label="Responsável pela vistoria" value={conferencia.responsavel||responsavelAutomatico?.nome||""} onChange={()=>{}} disabled/>}
       <Inp label="Nota técnica calculada" value={notaCalculada==null?"Aguardando inspeção":`${notaCalculada}/10`} onChange={()=>{}} disabled/>
-      <div><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",marginBottom:"var(--arcd-space-1)"}}>SITUAÇÃO DOS AJUSTES</p><div style={{height:38,border:`var(--arcd-border-width) solid ${abertas?"var(--arcd-warning-text)":"var(--arcd-success-text)"}`,borderRadius:"var(--arcd-radius-control)",display:"flex",alignItems:"center",padding:"var(--arcd-space-0) var(--arcd-space-2)",fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:abertas?"var(--arcd-warning-text)":"var(--arcd-success-text)"}}>{abertas?`${contar(abertas,"pendência aberta","pendências abertas")}`:"Tudo resolvido"}</div></div>
+      <Inp label="Situação dos ajustes" value={abertas?contar(abertas,"pendência aberta","pendências abertas"):totalPendencias?"Tudo resolvido":"Sem pendências"} onChange={()=>{}} disabled/>
     </div>
     <div className="conference-notes"><Inp label="Observações gerais" multiline value={metadataEditing?metadataDraft?.observacoesGerais:conferencia.observacoesGerais} onChange={v=>setMetadataDraft(f=>({...f,observacoesGerais:v}))} disabled={!metadataEditing} placeholder="Avaliação geral da qualidade, critérios verificados e orientações..."/>{metadataEditing&&<div className="conference-metadata-actions"><Btn v="secondary" onClick={()=>{setMetadataEditing(false);setMetadataDraft(null);}}>Descartar alterações</Btn><Btn loading={salvando} onClick={salvarMetadados}><Ic n="check"/> Salvar e registrar histórico</Btn></div>}</div>
     <details className="conference-audit"><summary>Histórico da vistoria · {contar((conferencia.auditTrail||[]).length,"evento","eventos")}</summary><ol>{[...(conferencia.auditTrail||[])].reverse().slice(0,12).map(event=><li key={event.id}><span>{event.action}</span><small>{event.actor||"Usuário autenticado"} · {new Date(event.at).toLocaleString("pt-BR")}</small>{event.details&&<p>{event.details}</p>}</li>)}</ol>{!(conferencia.auditTrail||[]).length&&<p>Esta vistoria foi criada antes da trilha detalhada. Novas alterações serão registradas aqui.</p>}</details>
@@ -607,8 +612,8 @@ export default function Conferencia({ data, showToast, currentUser, obraIdFixo="
         </article>;
       })}</div>
     </Bloco></div>
-    {!isDesktop&&podeGerirVistoria&&<div className="conference-mobile-actions"><StandardButton variant="secondary" onClick={exportarRelatorioPendencias} aria-label="Gerar relatório"><Ic n="fileText" s={17}/></StandardButton><StandardButton variant="primary" className="conference-mobile-primary" onClick={()=>abrirPendencia(null)}><Ic n="camera" s={17}/> Registrar pendência</StandardButton><StandardButton variant="secondary" onClick={alternarConclusao} aria-label={conferencia.status==="concluida"?"Reabrir vistoria":"Concluir vistoria"}><Ic n={conferencia.status==="concluida"?"refresh":"check"} s={17}/></StandardButton></div>}
-    {completionModal&&<Modal title="Concluir vistoria técnica" onClose={()=>setCompletionModal(false)}><div className="conference-confirm-flow"><div className="conference-completion-summary"><strong>{totalPendencias?`${resolvidas} de ${contar(totalPendencias,"pendência encerrada","pendências encerradas")}`:"Nenhuma pendência registrada"}</strong><p>A conclusão confirma que o escopo previsto foi efetivamente inspecionado. A nota {notaCalculada??10}/10 será calculada pela criticidade, resolução e reincidências.</p></div><StandardButton variant="secondary" type="button" className={`conference-scope-check${completionForm.scopeReviewed?" is-checked":""}`} aria-pressed={completionForm.scopeReviewed} onClick={()=>setCompletionForm(f=>({...f,scopeReviewed:!f.scopeReviewed}))}><span aria-hidden="true">{completionForm.scopeReviewed?"✓":""}</span><span><strong>Confirmei todo o escopo previsto</strong><small>Projetos, serviços executados, interfaces e critérios aplicáveis foram verificados.</small></span></StandardButton><Inp label={totalPendencias?"Parecer conclusivo":"Escopo verificado e declaração sem pendências *"} multiline value={completionForm.notes} onChange={notes=>setCompletionForm(f=>({...f,notes}))} placeholder={totalPendencias?"Registre a síntese técnica da vistoria.":"Ex.: estrutura, instalações e acabamentos inspecionados nos ambientes liberados."}/><div className="conference-confirm-actions"><Btn v="secondary" full onClick={()=>setCompletionModal(false)}>Voltar à vistoria</Btn><Btn full loading={salvando} onClick={confirmarConclusao}><Ic n="check"/> Confirmar conclusão auditável</Btn></div></div></Modal>}
+    {!isDesktop&&podeGerirVistoria&&<div className="conference-mobile-actions"><StandardButton variant="secondary" onClick={exportarRelatorioPendencias} aria-label="Gerar relatório"><Ic n="fileText" s={17}/></StandardButton><StandardButton variant="primary" className="conference-mobile-primary" onClick={()=>abrirPendencia(null)}><Ic n="camera" s={17}/> Registrar pendência</StandardButton><StandardButton variant="secondary" disabled={!!motivoBloqueio} disabledReason={motivoBloqueio} onClick={alternarConclusao} aria-label={conferencia.status==="concluida"?"Reabrir vistoria":"Concluir vistoria"}><Ic n={conferencia.status==="concluida"?"refresh":"check"} s={17}/></StandardButton></div>}
+    {completionModal&&<Modal title="Concluir vistoria técnica" onClose={()=>setCompletionModal(false)}><div className="conference-confirm-flow"><div className="conference-completion-summary"><strong>{totalPendencias?`${resolvidas} de ${contar(totalPendencias,"pendência encerrada","pendências encerradas")}`:"Nenhuma pendência registrada"}</strong><p>A conclusão confirma que o escopo previsto foi efetivamente inspecionado. A nota {notaCalculada??10}/10 será calculada pela criticidade, resolução e reincidências.</p></div><StandardButton variant="secondary" type="button" className={`conference-scope-check${completionForm.scopeReviewed?" is-checked":""}`} aria-pressed={completionForm.scopeReviewed} onClick={()=>{setTextoErro("");setCompletionForm(f=>({...f,scopeReviewed:!f.scopeReviewed}));}}><span aria-hidden="true">{completionForm.scopeReviewed?"✓":""}</span><span><strong>Confirmei todo o escopo previsto</strong><small>Projetos, serviços executados, interfaces e critérios aplicáveis foram verificados.</small></span></StandardButton>{textoErro&&!completionForm.scopeReviewed&&<p role="alert" style={{color:"var(--arcd-danger-text)"}}>{textoErro}</p>}<Inp label={totalPendencias?"Parecer conclusivo":"Escopo verificado e declaração sem pendências *"} multiline error={completionForm.scopeReviewed?textoErro:""} value={completionForm.notes} onChange={notes=>{setTextoErro("");setCompletionForm(f=>({...f,notes}));}} placeholder={totalPendencias?"Registre a síntese técnica da vistoria.":"Ex.: estrutura, instalações e acabamentos inspecionados nos ambientes liberados."}/><div className="conference-confirm-actions"><Btn v="secondary" full onClick={()=>setCompletionModal(false)}>Voltar à vistoria</Btn><Btn full loading={salvando} onClick={confirmarConclusao}><Ic n="check"/> Confirmar conclusão auditável</Btn></div></div></Modal>}
     {cancelModal&&<Modal title={cancelModal.type==="conference"?"Cancelar vistoria":"Cancelar pendência"} onClose={()=>setCancelModal(null)}><div className="conference-confirm-flow"><p>O registro não será apagado. Situação, motivo, responsável e horário permanecerão no histórico técnico.</p><Inp label="Motivo do cancelamento *" multiline value={cancelReason} onChange={v=>{setCancelReason(v);setTextoErro("");}} error={textoErro} placeholder="Explique por que este registro deve ser cancelado"/><div className="conference-confirm-actions"><Btn v="secondary" full onClick={()=>setCancelModal(null)}>Manter registro</Btn><Btn v="destructive" full loading={salvando} onClick={confirmarCancelamento}>Confirmar cancelamento</Btn></div></div></Modal>}
     {pendenciaForm&&(
       <ModalPendenciaConferencia form={pendenciaForm} setForm={setPendenciaForm} etapasNivel1={etapasNivel1} responsaveis={responsaveis} obra={obraAtual} conferencia={conferencia} currentUser={currentUser} existente={pendenciaExiste(pendenciaForm.id)} salvando={salvando} onSalvar={salvarPendencia} onClose={()=>setPendenciaForm(null)} showToast={showToast}/>

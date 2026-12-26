@@ -386,6 +386,7 @@ for (const theme of ["marcell", "noite"]) for (const width of [1440, 390]) {
     const grade = page.getByRole("region", { name:/^Mapa de ocupação de / });
     await expect(grade).toBeVisible();
 
+    if (width < 700) await page.locator("summary").filter({ hasText:/^Filtros:/ }).click();
     await page.getByRole("combobox", { name:"Obra" }).selectOption("ob-a");
     await expect(grade.getByRole("button", { name:/^Abrir equipamento BETONEIRA 400 L/ })).toBeVisible();
 

@@ -20,13 +20,15 @@ import {contar} from '../../../design-system/copy.js';
 import {confirmar} from '../../../design-system/confirmacao.js';
 import {Button} from '../../../design-system/primitives/Button.jsx';
 import {TaskDisclosure} from '../../../design-system/patterns/TaskDisclosure.jsx';
+import {useWorkspaceState} from '../../../navigation/workspace-session.jsx';
 
 const totalDe = sol => (sol.itens||[]).reduce((s,i)=>s+referenceTotalOf(i),0);
+const preco = valor => valor>0?fmt(valor):"Sem preço informado";
 
 // `comTotal`: só onde o título do quadro não traz o valor.
 const ResumoSolicitacao = ({sol,comTotal=false}) => {
   const dias = Math.round((Date.parse(today())-Date.parse(sol.necessidade))/864e5);
-  return <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{contar((sol.itens||[]).length,"item","itens")}{comTotal&&` · ${fmt(totalDe(sol))}`} · Solicitante: {sol.solicitanteNome||"Não informado"} · Necessário em: {sol.necessidade?fmtDateFull(sol.necessidade):"Prazo não definido"}{dias>0&&<strong style={{color:"var(--arcd-danger-text)"}}> · vencido há {contar(dias,"dia","dias")}</strong>}</p>;
+  return <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{contar((sol.itens||[]).length,"item","itens")}{comTotal&&` · ${preco(totalDe(sol))}`} · Solicitante: {sol.solicitanteNome||"Não informado"} · Necessário em: {sol.necessidade?fmtDateFull(sol.necessidade):"Prazo não definido"}{dias>0&&<strong style={{color:"var(--arcd-danger-text)"}}> · vencido há {contar(dias,"dia","dias")}</strong>}</p>;
 };
 
 // Rótulo legível da entidade por trás de uma instância de aprovação - hoje
@@ -37,7 +39,7 @@ const rotuloEntidadeAprovacao = (instancia, data) => {
     const sol = (data.solicitacoesCompra||[]).find(s => s.id === instancia.entidadeId);
     if (!sol) return "Solicitação de compra removida";
     const obraNome = (data.obras||[]).find(o => o.id === sol.obraId)?.name || "Obra";
-    return `Solicitação ${sol.numero} · ${obraNome} · ${fmt(totalDe(sol))}`;
+    return `Solicitação ${sol.numero} · ${obraNome} · ${preco(totalDe(sol))}`;
   }
   if (instancia.entidadeTipo === "pagamentoTerceiro") {
     const pag = (data.pagsTerceiros||[]).find(p => p.id === instancia.entidadeId);
@@ -56,8 +58,8 @@ function AprovacoesPendentes({ data, showToast, currentUser, dispatchCommand = n
   const {navigate}=useWorkflow();
   const [erros,setErros]=useState({});
   const [enviando,setEnviando]=useState("");
-  const [busca,setBusca]=useState("");
-  const [obraFiltro,setObraFiltro]=useState("");
+  const [busca,setBusca]=useWorkspaceState("aprov_pend","busca","");
+  const [obraFiltro,setObraFiltro]=useWorkspaceState("aprov_pend","obra","");
   const travado=useRef(false),campos=useRef({});
   const solicitacaoDe=instancia=>instancia.entidadeTipo==="solicitacaoCompra"&&(data.solicitacoesCompra||[]).find(s=>s.id===instancia.entidadeId&&(!currentUser?.obraId||s.obraId===currentUser.obraId))||null;
   // Quem tem prazo mais próximo aparece primeiro; sem prazo fica no fim.
@@ -69,6 +71,9 @@ function AprovacoesPendentes({ data, showToast, currentUser, dispatchCommand = n
   const obra=obras.some(o=>o.id===obraFiltro)?obraFiltro:"";
   const visiveis=pendentes.filter(item=>(!obra||obraDe(item)===obra)&&`${item.rotulo} ${item.sol?.solicitanteNome||""}`.toLocaleLowerCase("pt-BR").includes(termo));
   const admin=currentUser?.role==="admin"&&podeAcessarAba(currentUser,"admin_central");
+  const hoje=new Date().toDateString();
+  const decididas=(data.decisoesAprovacao||[]).filter(d=>d.aprovadorId===currentUser?.id&&new Date(d.data).toDateString()===hoje)
+    .map(d=>({...d,instancia:(data.instanciasAprovacao||[]).find(i=>i.id===d.instanciaId)})).filter(d=>d.instancia);
   const semFluxo=requestsWithoutApprovalFlow(data,currentUser);
   const abrirSolicitacao=sol=>navigate?.('cmp',{obraId:sol.obraId},{record:{type:'purchaseRequest',id:sol.id}});
 
@@ -81,12 +86,14 @@ function AprovacoesPendentes({ data, showToast, currentUser, dispatchCommand = n
     const justificativa = (justificativas[chave] || "").trim();
     if (!aprovar && !justificativa) { setErros(e=>({...e,[chave]:"Informe o motivo para reprovar."})); campos.current[chave]?.focus(); return; }
     if (!dispatchCommand) { showToast("Registrar a decisão exige conexão com o servidor.", "error"); return; }
+    // A falha fica no cartão, junto dos botões que servem de nova tentativa.
+    const falhar=texto=>setErros(e=>({...e,[`${chave}:envio`]:texto}));
     travado.current=true;
     try {
       if (!await confirmar({title:`${aprovar?"Aprovar":"Reprovar"} ${rotulo.split(" · ")[0].replace(/^./,c=>c.toLowerCase())}?`,
         description:`${rotulo}\n${etapa.nome||"Etapa de aprovação"}. A decisão fica registrada no seu nome e não pode ser desfeita.`,
         confirmLabel:aprovar?"Aprovar":"Reprovar",tone:aprovar?"primary":"danger"})) return;
-      setEnviando(`${chave}:${decisao}`);
+      falhar("");setEnviando(`${chave}:${decisao}`);
       const result = await dispatchCommand(() => ({
         type: OPERATIONAL_COMMAND.APPROVAL_DECISION_RECORDED,
         // Uma etapa decidida não reabre: a mesma pessoa repetindo a mesma decisão
@@ -95,10 +102,10 @@ function AprovacoesPendentes({ data, showToast, currentUser, dispatchCommand = n
         actorId: currentUser?.id||"", actorName: currentUser?.nome||"",
         payload: { instanciaId: instancia.id, etapaId: etapa.id, decisao, justificativa },
       }));
-      if (!result?.ok) { showToast(result?.reason||"O servidor não confirmou a decisão.", "error"); return; }
+      if (!result?.ok) { falhar(result?.reason||"O servidor não confirmou a decisão. Tente de novo."); return; }
       setJustificativas(j => ({ ...j, [chave]: "" }));
       showToast(aprovar ? "Aprovação registrada." : "Reprovação registrada.");
-    } catch { showToast("O servidor não confirmou a decisão. Tente de novo.", "error"); }
+    } catch { falhar("O servidor não confirmou a decisão. Tente de novo."); }
     finally { travado.current=false; setEnviando(""); }
   };
 
@@ -115,23 +122,25 @@ function AprovacoesPendentes({ data, showToast, currentUser, dispatchCommand = n
     {visiveis.map(({instancia,etapas,sol,rotulo})=><div key={instancia.id} className="mrc-box mrc-box--padded flex flex-col gap-[var(--arcd-space-3)]">
       <h2 style={{fontSize:"var(--arcd-type-card-title)"}}>{rotulo}</h2>
       {sol&&<ResumoSolicitacao sol={sol}/>}
-      {sol&&podeAcessarAba(currentUser,'cmp')&&navigate&&<span><Button variant="secondary" onClick={()=>abrirSolicitacao(sol)}>Consultar solicitação · {sol.numero}</Button></span>}
-      {sol?.itens?.length>0&&<TaskDisclosure summary="Ver itens"><ul>{sol.itens.map((item,i)=><li key={item.id||i}>{[item.descricao||item.nome||"Item sem descrição",`${Number(item.quantidade??item.qtd??0).toLocaleString("pt-BR")} ${purchaseUnitOf(item)}`.trim(),fmt(referenceTotalOf(item))].join(" · ")}</li>)}</ul></TaskDisclosure>}
+      {sol&&podeAcessarAba(currentUser,'cmp')&&navigate&&<span><Button variant="secondary" aria-label={`Abrir solicitação · ${sol.numero}`} onClick={()=>abrirSolicitacao(sol)}>Abrir solicitação</Button></span>}
+      {sol?.itens?.length>0&&<TaskDisclosure summary="Ver itens"><ul>{sol.itens.map((item,i)=><li key={item.id||i}>{[item.descricao||item.nome||"Item sem descrição",`${Number(item.quantidade??item.qtd??0).toLocaleString("pt-BR")} ${purchaseUnitOf(item)}`.trim(),preco(referenceTotalOf(item))].join(" · ")}</li>)}</ul></TaskDisclosure>}
       {etapas.map(({etapa,resultado})=>{const chave=`${instancia.id}:${etapa.id}`;return <div key={etapa.id} style={{borderTop:"var(--arcd-border-width) solid var(--arcd-border-subtle)",paddingTop:"var(--arcd-space-3)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
         <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-text-primary)"}}>{etapa.nome||"Etapa de aprovação"}</p>
         {(resultado.autoaprovacaoDestacada||resultado.semAprovadorEncontrado) && <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-warning-text)"}}>{resultado.autoaprovacaoDestacada?"Este pedido é seu, e a regra da empresa permite que você mesmo aprove.":"Ninguém podia aprovar esta etapa, então ela veio para o administrador."}</p>}
         <Inp label="Justificativa (obrigatória para reprovar)" value={justificativas[chave]||""} error={erros[chave]} inputRef={el=>{campos.current[chave]=el;}} onChange={v=>{setJustificativas(j=>({...j,[chave]:v}));setErros(e=>({...e,[chave]:""}));}} multiline/>
+        {erros[`${chave}:envio`]&&<p role="alert" className="arcd-field__error">{erros[`${chave}:envio`]}</p>}
         <div className="flex justify-between gap-2">
           {[["aprovado","secondary","check","Aprovar"],["reprovado","danger","x","Reprovar"]].map(([decisao,v,icone,texto])=><Btn key={decisao} v={v} disabled={!!enviando&&enviando!==`${chave}:${decisao}`} loading={enviando===`${chave}:${decisao}`&&"Registrando…"} onClick={()=>decidir(instancia,etapa,decisao,rotulo)}><Ic n={icone}/> {texto}</Btn>)}
         </div>
       </div>;})}
     </div>)}
+    {decididas.length>0&&<TaskDisclosure summary={`Decididos por você hoje (${decididas.length})`}><ul>{decididas.map(d=><li key={d.id}>{[d.decisao==="aprovado"?"Aprovado":"Reprovado",rotuloEntidadeAprovacao(d.instancia,data),d.justificativa].filter(Boolean).join(" · ")}</li>)}</ul></TaskDisclosure>}
     {semFluxo.length>0&&<TaskDisclosure defaultOpen={!pendentes.length} summary={`Solicitações sem regra de aprovação (${semFluxo.length})`}>
-     <p>Nenhuma regra de aprovação da empresa vale para estas solicitações, então não dá para decidir por aqui. {admin?"Confira a regra na Central do administrador, em Aprovações":"Abra a solicitação e peça ao administrador para conferir a regra em Aprovações"}; o sistema não cria aprovação sozinho.</p>
+     <p>Sem regra da empresa, não dá para decidir por aqui. {admin?"Confira a regra em Aprovações, na Central do administrador.":"Peça ao administrador para conferir a regra em Aprovações."}</p>
      {admin&&navigate&&<span><Button variant="secondary" onClick={()=>navigate("admin_central",{},{action:"open-approvals"})}>Abrir regras de aprovação</Button></span>}
      {semFluxo.map(sol=><FormSection key={sol.id} title={sol.numero} description={(data.obras||[]).find(o=>o.id===sol.obraId)?.name||'Obra não disponível'}>
       <ResumoSolicitacao sol={sol} comTotal/>
-      {navigate&&<Button variant="secondary" style={{marginTop:"var(--arcd-space-3)"}} onClick={()=>abrirSolicitacao(sol)}>Abrir solicitação · {sol.numero}</Button>}
+      {navigate&&<Button variant="secondary" style={{marginTop:"var(--arcd-space-3)"}} aria-label={`Abrir solicitação · ${sol.numero}`} onClick={()=>abrirSolicitacao(sol)}>Abrir solicitação</Button>}
      </FormSection>)}
     </TaskDisclosure>}
   </div>;

@@ -4,6 +4,7 @@ import { obterProjecaoMaoObra } from "../../api.js";
 import { contar } from "../../design-system/copy.js";
 import { EmptyState } from "../../design-system/patterns/FeedbackState.jsx";
 import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
+import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
 import { Termo } from "../../design-system/patterns/Termo.jsx";
 import { RecordAction } from "../../design-system/primitives/RecordAction.jsx";
 import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
@@ -17,12 +18,14 @@ import LaborProjectionReport from "../../domains/ponto/components/LaborProjectio
 import { calculateAttendanceDayCost } from "../../domains/ponto/payroll.js";
 import { resolveEmployeeAttendanceObraId, resolveHolidayObraId } from "../../domains/ponto/permissions.js";
 import { RESCISSION_TYPE_LABEL as rescissionLabels } from "../../domains/rh/rescission-calculations.js";
+import { useWorkspaceState } from "../../navigation/workspace-session.jsx";
 import { FlowTabs, useWorkflow } from "../workflow/WorkflowNavigation.jsx";
 import { useSyncedWorkObra } from "../workflow/work-context.js";
 import { carregarXLSX } from "../../legacy/files.js";
 import { escapeHtml, fmt, fmtDate, fmtDateFull, fullMonth, pct1, today } from "../../legacy/format.js";
 import { C, FONT_DISPLAY } from "../../legacy/palette.js";
 import { Badge, Btn, Ic, Inp, LoadingState, PageHero, Sel, TabRow } from "../../legacy/ui.jsx";
+import { useBreakpoint } from "../../hooks/useBreakpoint.js";
 import { lazyWithCssRetry as lazy } from "../../lib/lazy-with-css-retry.js";
 import { abrirRelatorioPadrao, montarRelatorioPadraoHtml } from "../../reports/legacy-standard.js";
 import { gerarRelatorioCaixaObraPDF } from "../../reports/work-cash-report.js";
@@ -399,7 +402,7 @@ function RelatorioAdministracao({ data, year, month, showToast }) {
 
 /** @param {ReportProps & {currentUser?:{role?:string}}} props */
 export default function Relatorios({ data, showToast, currentUser }) {
-  const [section,setSection]=useState("monthly");
+  const [section,setSection]=useWorkspaceState("relat","section","monthly");
   const canViewProjection=["admin","rh","financeiro"].includes(currentUser?.role ?? "");
   return <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
     <PageHero title="Relatórios" description="Consulte custos, presença, caixa e compras."/>
@@ -414,10 +417,11 @@ export default function Relatorios({ data, showToast, currentUser }) {
 /** @param {ReportProps & {currentUser?:{role?:string}}} props */
 function RelatoriosMensais({ data, showToast, currentUser }) {
   const { navigate } = /** @type {{navigate: null | ((tabId: string, scope: object) => void)}} */ (useWorkflow());
-  const [year, setYear] = useState(new Date().getFullYear());
-  const [month, setMonth] = useState(new Date().getMonth());
-  const [filterObra, setFilterObra] = useState("all");
-  const [view, setView] = useState("custos");
+  const { isMobile } = useBreakpoint();
+  const [year, setYear] = useWorkspaceState("relat", "year", () => new Date().getFullYear());
+  const [month, setMonth] = useWorkspaceState("relat", "month", () => new Date().getMonth());
+  const [filterObra, setFilterObra] = useWorkspaceState("relat", "obra", "all");
+  const [view, setView] = useWorkspaceState("relat", "view", "custos");
   const [exportando, setExportando] = useState(false);
   const usesMonthlyPeriod = view === "custos" || view === "relatorio" || view === "administracao";
 
@@ -634,7 +638,7 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
   /** @param {number} delta */
   const mudarMes = delta => { const d = new Date(year, month + delta, 1); setYear(d.getFullYear()); setMonth(d.getMonth()); };
 
-  const [chartMode, setChartMode] = useState("custos");
+  const [chartMode, setChartMode] = useWorkspaceState("relat", "chartMode", "custos");
   const [highlightObra, setHighlightObra] = useState("");
   // O escopo e o destaque andam juntos, tanto na escolha da tela quanto na vinda do carimbo.
   /** @param {string} v */
@@ -646,7 +650,7 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
   return (
     <div className="anim" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
       <TabRow tabs={[["custos","Painel analítico"],["relatorio","Relatório executivo"],["caixa","Caixa de obra"],["compras","Relatório de compras"],["administracao","Recebimento por administração"]]} active={view} onChange={setView}/>
-      {usesMonthlyPeriod && <div className="no-print" style={{display:"flex",flexWrap:"wrap",gap:"var(--arcd-space-2)",alignItems:"end"}}>
+      {usesMonthlyPeriod && <TaskDisclosure enabled={isMobile} summary={<>{view === "custos" ? "Período e obra" : "Período"} · {fullMonth(month)} {year}{view === "custos" && filterObra !== "all" && ` · ${obraName(filterObra)}`}</>}><div className="no-print" style={{display:"flex",flexWrap:"wrap",gap:"var(--arcd-space-2)",alignItems:"end"}}>
         {/* Mês e ano num seletor só (VG-9): no celular eram dois seletores a mais na pilha. */}
         <Sel label="Mês do relatório" value={`${year}-${month}`} onChange={v => { const [y, m] = v.split("-").map(Number); setYear(y); setMonth(m); }}
           options={Array.from({ length: 4 }, (_, i) => anoInicial + i).flatMap(y => Array.from({ length: 12 }, (_, m) => ({ v: `${y}-${m}`, l: `${fullMonth(m)} ${y}` })))} />
@@ -656,7 +660,8 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
           <Sel label="Escopo da análise" value={filterObra} onChange={escolherEscopoObra} options={[{ v: "all", l: "Todas as obras" }, ...data.obras.map(o => ({ v: o.id, l: o.name }))]}/>
           <Btn onClick={exportObraCosts} v="ghost" loading={exportando&&"Gerando…"}><Ic n="download" s={14}/> Exportar Excel</Btn>
         </>}
-      </div>}
+      </div></TaskDisclosure>}
+      {usesMonthlyPeriod && new Date(year, month, 1) > new Date() && <p role="status">Este mês ainda não começou: os números abaixo podem estar zerados ou incompletos.</p>}
 
       {/*  RELATÓRIO MENSAL COMPLETO  */}
       {view === "relatorio" && <RelatorioMensal data={data} year={year} month={month} showToast={showToast}/>}
@@ -678,7 +683,7 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
       <Indicadores itens={[
         { label:"Mão de obra com VT/VR", value:fmt(totals.totalCost), detail:totals.benefitCost ? <>{fmt(totals.laborCost)} sem VT/VR, com encargos e provisões, e {fmt(totals.benefitCost)} de <Termo dica="Vale-transporte e vale-refeição pagos à equipe no mês.">VT/VR</Termo></> : `Com encargos e provisões · ${contar(totals.trabalhadores,"profissional ativo","profissionais ativos")}` },
         { label:"Mão de obra por m²", value:totals.areaM2>0?fmt(totalLaborCostPerM2):"Sem área", detail:`${totals.areaM2.toLocaleString("pt-BR")} m² analisados, sem VT/VR` },
-        { label:"Faltas e dias sem ponto", value:totals.faltas+totals.semRegistro, detail:`${contar(totals.faltas,"falta","faltas")} · ${contar(totals.semRegistro,"dia sem ponto","dias sem ponto")}, contando os que ainda não chegaram` },
+        { label:"Faltas e dias sem ponto", value:`${totals.faltas} · ${totals.semRegistro}`, detail:`${contar(totals.faltas,"falta","faltas")} e ${contar(totals.semRegistro,"dia sem ponto","dias sem ponto")}, contando os dias que ainda não chegaram` },
       ]}/>
 
       <Suspense fallback={<LoadingState label="gráfico"/>}>

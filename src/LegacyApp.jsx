@@ -1,6 +1,6 @@
 
 
-import {hasWorkspaceEditor} from './features/workflow/editing-scope.js';
+import {hasUnsavedScreen,hasWorkspaceEditor} from './features/workflow/editing-scope.js';
 import {ChatFlutuante} from './features/workflow/ChatFlutuante.jsx';
 import {AgenteIA,ConfiguracaoIA} from './features/ia/AgenteIA.jsx';
 import {Cadastros} from './features/cadastros/Cadastros.jsx';
@@ -60,8 +60,8 @@ import { Toast, useToast } from "./design-system/primitives/Toast.jsx";
 export { C, C_ARCD_SETOR, TYPO, KB } from "./legacy/palette.js";
 import { uid, today, fmt, fmtCompact, fmtDate, fmtDateFull, monthName, MONTHS, fullMonth, fmtMesAno, escapeHtml, compactNumber, maiusculoOrcamento, proximoCodigoArcd, obraContextoSalvo, compLabel, rotuloRamo } from "./legacy/format.js";
 export { uid, today, fmt, fmtCompact, fmtDate, fmtDateFull, monthName, MONTHS, fullMonth, fmtMesAno, escapeHtml, compactNumber, maiusculoOrcamento, proximoCodigoArcd, obraContextoSalvo, compLabel, rotuloRamo } from "./legacy/format.js";
-import { LoadingState, Ic, Btn, Inp, Sel, SelBtn, Badge, ArcdChartTooltip, ChartPanel, PageHero, TabRow, Divider, Modal, MiniKpi, Bloco, CampoCNPJ } from "./legacy/ui.jsx";
-export { Ic, Btn, Inp, Sel, SelBtn, Badge, ArcdChartTooltip, ChartPanel, PageHero, TabRow, Divider, Modal, MiniKpi, Bloco, CampoCNPJ } from "./legacy/ui.jsx";
+import { LoadingState, Ic, Btn, Inp, Sel, Badge, ArcdChartTooltip, ChartPanel, PageHero, TabRow, Divider, Modal, MiniKpi, Bloco, CampoCNPJ } from "./legacy/ui.jsx";
+export { Ic, Btn, Inp, Sel, Badge, ArcdChartTooltip, ChartPanel, PageHero, TabRow, Divider, Modal, MiniKpi, Bloco, CampoCNPJ } from "./legacy/ui.jsx";
 import { XLSX, carregarXLSX, lerSinapiEmSegundoPlano, arquivoComoDataUrl, comprimirImagem } from "./legacy/files.js";
 export { XLSX, carregarXLSX, lerSinapiEmSegundoPlano, arquivoComoDataUrl, comprimirImagem } from "./legacy/files.js";
 import { COM_ETAPAS, COM_IMOBILIARIO_SECTIONS, COM_JORNADA, COM_PERDAS, COM_ROUTE_SECTION, COM_TEMPERATURA, cicloMedioVenda, comDateTime, comDias, comEtapaLabel, comFaseDaEtapa, conversaoPorFase, momentosIndicacao, npsResumo, rankingIndicadores, taxaIndicacao } from "./domains/comercial/legacy-model.js";
@@ -438,7 +438,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
     irPara, navigateWorkflow, returnWorkflow, toggleGrupo, goGroup,
   } = useWorkspaceNavigation(currentUser,C);
   const [switchingCompany,setSwitchingCompany]=useState(false);
-  const {toast,showToast,dismiss:dismissToast,pause:pauseToast,resume:resumeToast} = useToast();
+  const {toast,showToast,dismiss:dismissToast,pause:pauseToast,resume:resumeToast,expire:expireToast} = useToast();
   const tabPresencaRef = useRef(tab);
   // Preenchido depois de useWorkspaceSaving: o sinal de presença traz a versão dos dados.
   const atualizarDeOutrosRef = useRef(/** @type {((versao?:string|null)=>Promise<void>)|null} */ (null));
@@ -900,15 +900,16 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
     ()=>trocarPerfilOperacional(currentUser.role==="financeiro"?"compras":"financeiro"),onProfileChanged
   );
   const sairDoSistema = async () => {
-    if (!window.confirm("Sair do sistema?")) return;
+    if (!window.confirm(hasUnsavedScreen()?"Sair sem salvar? As alterações desta tela serão descartadas.":"Sair do sistema?")) return;
     if(!prepararTrocaDeConta())return;
     await encerrarPresenca();
     await encerrarSessao();
     onSessionEnded();
   };
 
-  // Tablet compartilhado na obra: troca quem opera, sem a pergunta de confirmação.
+  // Tablet compartilhado na obra: troca quem opera; só pergunta se a tela tem algo por salvar.
   const trocarDeUsuario = async () => {
+    if(hasUnsavedScreen()&&!window.confirm("Trocar de usuário sem salvar? As alterações desta tela serão descartadas."))return;
     if(!prepararTrocaDeConta())return;
     await encerrarPresenca();
     await encerrarSessao();
@@ -999,7 +1000,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
                   className="app-quick-point"
                   aria-label="Abrir Ponto"
                   aria-current={tab==="ponto"?"page":undefined}
-                  onClick={() => setTab("ponto")}
+                  onClick={() => irPara("ponto")}
                 >
                   <Ic n="clock" s={13}/> <span className="app-quick-label">Ponto</span>
                   {pontoPending && tab!=="ponto" && (
@@ -1031,7 +1032,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
             <AlertDescription><b>Alteração não salva e desfeita</b> às {edicaoRecusada.em.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}: {edicaoRecusada.motivo}{edicaoRecusada.secoes.length?` (${edicaoRecusada.secoes.slice(0,4).join(", ")}${edicaoRecusada.secoes.length>4?"…":""})`:""}. A tela voltou ao último estado confirmado.</AlertDescription>
             <Btn v="ghost" size="sm" onClick={()=>setEdicaoRecusada(null)}>Entendi</Btn>
           </Alert>}
-          {tab!=="projetos"&&allowedTabs.includes("projetos")&&(data.engineeringProjects||[]).some(project=>(project.sessions||[]).some(session=>session.userId===currentUser.id&&!session.endedAt))&&<Suspense fallback={null}><ProjectTimerStatus projects={data.engineeringProjects} currentUser={currentUser} dispatchCommand={dispatchOperationalCommand} onOpen={()=>setTab("projetos")} /></Suspense>}
+          {tab!=="projetos"&&allowedTabs.includes("projetos")&&(data.engineeringProjects||[]).some(project=>(project.sessions||[]).some(session=>session.userId===currentUser.id&&!session.endedAt))&&<Suspense fallback={null}><ProjectTimerStatus projects={data.engineeringProjects} currentUser={currentUser} dispatchCommand={dispatchOperationalCommand} onOpen={()=>irPara("projetos")} /></Suspense>}
           <WorkflowContext.Provider value={{navigate:navigateWorkflow,intent:workflowIntent,scopes:workflowScopes,rememberScope:rememberWorkflowScope,views:workflowViews.current,goBack:returnWorkflow,returnTo:workflowTrail.length?{label:`Voltar a ${workflowTrail.at(-1).obraId?(data.obras||[]).find(o=>o.id===workflowTrail.at(-1).obraId)?.name||"Obra":TAB_META[workflowTrail.at(-1).tabId]?.label||"tela anterior"}`}:null}}>
           <PendingOperations key={`pending-operations:${currentUser.id}`} user={currentUser} data={data} dispatch={dispatchOperationalCommand}/>
           <WorkflowReturn/>
@@ -1175,7 +1176,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
       </div>
       <ReportIdentityDialog pageId={tab} allowedTabs={allowedTabs}/>
       <ConfirmacaoHost/>
-      <Toast toast={toast} onDismiss={dismissToast} onPause={pauseToast} onResume={resumeToast}/>
+      <Toast toast={toast} onDismiss={dismissToast} onPause={pauseToast} onResume={resumeToast} onExpire={expireToast}/>
       {buscaAberta && currentUser && (
         <BuscaGlobal indice={indiceBusca} allowedTabs={allowedTabs} onIr={irPara} onFechar={()=>setBuscaAberta(false)}/>
       )}

@@ -1,6 +1,7 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { registerWorkspaceEditor } from "../features/workflow/editing-scope.js";
 import { useWorkspaceNavigation } from "./use-workspace-navigation.js";
 
 const admin = { id: "u1", role: "admin", nome: "Admin" };
@@ -39,6 +40,24 @@ describe("endereço da tela e histórico do navegador", () => {
     act(() => window.history.back());
     await waitFor(() => expect(result.current.tab).toBe("cmp"));
     expect(window.location.hash).toBe("#/cmp");
+  });
+
+  it("com alterações não salvas, pergunta antes de trocar de tela pelo menu ou pelo voltar", async () => {
+    const pergunta = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const { result } = open("#/cmp");
+    act(() => result.current.irPara("config"));
+    const liberar = registerWorkspaceEditor(true);
+    try {
+      await act(async () => result.current.irPara("est"));
+      expect(pergunta).toHaveBeenCalledOnce();
+      expect(result.current.tab).toBe("config");
+      await back();
+      expect(result.current.tab).toBe("config");
+      expect(window.location.hash).toBe("#/config");
+      pergunta.mockReturnValue(true);
+      await act(async () => result.current.irPara("est"));
+      expect(result.current.tab).toBe("est");
+    } finally { liberar(); pergunta.mockRestore(); }
   });
 
   it("ignora tela sem permissão e obra fora da restrição do usuário", () => {

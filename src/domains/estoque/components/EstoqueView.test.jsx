@@ -60,7 +60,7 @@ it('a faixa descreve a obra inteira, mesmo com a busca ativa',async()=>{
   await render(comSaldo);
   await buscar('areia');
   const item=rotulo=>[...container.querySelectorAll('.mrc-kpi-strip__item')].find(el=>el.textContent.includes(rotulo));
-  expect(item('Itens em estoque').querySelector('.mrc-kpi__value').textContent).toBe('2');
+  expect(item('Materiais em estoque').querySelector('.mrc-kpi__value').textContent).toBe('2');
   expect(item('Abaixo do mínimo').textContent).toContain('1 item a repor');
   expect(item('Valor na obra').textContent).toContain('123.510,00');
   expect(container.textContent).toContain('1.234,5');
@@ -179,4 +179,19 @@ it('insumos aparecem em páginas de 30',async()=>{
   await abrir({...vazio,materiais:Array.from({length:31},(_,i)=>({id:`m${i}`,descricao:`Material ${i}`,unidade:'un'}))},vi.fn(),'Insumos');
   expect(container.querySelectorAll('button[aria-label^="Editar insumo"]')).toHaveLength(30);
   expect(container.textContent).toContain('de 31 insumos');
+});
+
+it('consumo sem a tarefa aponta o campo e não grava; a lista de materiais mostra o saldo',async()=>{
+  const dispatch=vi.fn(async()=>({ok:true}));
+  await abrir({...comSaldo,planos:[{obraId:'o1',tarefas:[{id:'t1',nome:'Reboco',inicio:'2020-01-01',fim:'2020-02-01'}]}]},dispatch);
+  await act(async()=>container.querySelector('button[aria-label="Registrar saída de Cimento"]').click());
+  const dialogo=document.querySelector('[role="dialog"]');
+  expect(dialogo.textContent).toContain('Cimento · saldo 2 sc');
+  await digitar(dialogo.querySelector('input[type="number"]'),'1');
+  await act(async()=>naPagina(dialogo,'Registrar').click());
+  expect(dispatch).not.toHaveBeenCalled();
+  expect(dialogo.textContent).toContain('Escolha a tarefa onde o material foi usado.');
+  await digitar([...dialogo.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='t1')),'t1');
+  await act(async()=>naPagina(dialogo,'Registrar').click());
+  expect(dispatch.mock.calls[0][0].payload.movement.tarefaId).toBe('t1');
 });

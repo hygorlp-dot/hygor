@@ -83,8 +83,6 @@
 @media screen {
   [data-theme] .arcd-app-shell:not([data-tab="tv"]) :is(button,input,select,textarea) { font-family: var(--arcd-font-sans) !important; }
   [data-theme] .arcd-main[data-workspace] :is(button,summary) { font-weight: 500 !important; }
-  .works-files > summary { cursor: pointer; min-height: var(--arcd-control-height); padding: var(--arcd-space-2) var(--arcd-space-3); border: var(--arcd-border-width) solid var(--arcd-border-default); border-radius: var(--arcd-radius-control); background: white; }
-  .works-files > div { display: flex; gap: var(--arcd-space-1); flex-wrap: wrap; padding-top: var(--arcd-space-2); }
   .arcd-main[data-workspace] .works-card-cover { height: auto !important; min-height: 112px; }
   .arcd-main[data-workspace] .works-card-cover > div { position: relative !important; inset: auto; gap: var(--arcd-space-2); }
   .arcd-main[data-workspace] .works-card-metrics > div:first-child { grid-column: span 1; }

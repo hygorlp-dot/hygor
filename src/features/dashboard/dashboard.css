@@ -3,3 +3,5 @@
 /* As caixas do Dashboard dividem a mesma régua lateral, e "Em dia" é estado normal: neutro (REGRAS-UX-UI §1.3 e §8.6). */
 .dashboard-tech-motion .gav { padding: var(--arcd-box-padding); }
 .gav :is(.gav-chip, .gav-placar__item).is-ok { background: var(--arcd-surface-muted); color: var(--arcd-text-secondary); }
+/* Nome da obra abre a ficha: o sublinhado diz que é link antes do ponteiro passar por cima. */
+.dashboard-tech-motion .gav button.gav-obra__nome { text-decoration: underline; text-decoration-color: var(--arcd-border-strong); text-underline-offset: .2em; }

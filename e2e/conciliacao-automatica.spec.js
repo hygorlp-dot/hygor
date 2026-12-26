@@ -41,13 +41,13 @@ test("concilia casos únicos e mantém dúvidas visíveis, inclusive no mobile",
   await sidebar.locator(".nav-item").filter({ hasText: /^Conciliação$/ }).click();
   await expect(page.getByText("Pix sem identificação", { exact: true })).toBeVisible();
   await expect.poll(() => state.transacoes[0].status).toBe("conciliado");
-  await page.getByText("Mais opções · extratos, regras e histórico",{exact:true}).click();
+  await page.getByText("Extratos, regras e histórico",{exact:true}).click();
   await expect(page.getByRole("button", {name:"Tentar novamente as falhas"})).toBeVisible();
   expect(commands).toHaveLength(2);
   await page.getByRole("button", {name:"Tentar novamente as falhas"}).click();
   await expect.poll(() => state.transacoes[2].status).toBe("conciliado");
   expect(commands).toHaveLength(3);
-  await page.getByText("Mais opções · extratos, regras e histórico",{exact:true}).click();
+  await page.getByText("Extratos, regras e histórico",{exact:true}).click();
   expect(commands[0].type).toBe("AUTO_MATCH");
   expect(state.transacoes[1].status).toBe("pendente");
   await page.getByRole("button",{name:/Mostrar outras ações/}).click();
@@ -61,7 +61,7 @@ test("concilia casos únicos e mantém dúvidas visíveis, inclusive no mobile",
   await page.getByRole("button",{name:"Fechar comparação",exact:true}).click();
   await page.getByRole("button", { name: /^Identificados/ }).click();
   await expect(page.getByText("Conciliada automaticamente", { exact: true })).toHaveCount(2);
-  await page.getByText("Mais opções · extratos, regras e histórico",{exact:true}).click();
+  await page.getByText("Extratos, regras e histórico",{exact:true}).click();
   await page.getByRole("button", { name: "Pausar automação" }).click();
   await expect(page.getByText("Conciliação automática pausada", { exact: true })).toBeVisible();
   await page.screenshot({ path: "test-results/conciliacao-desktop.png", fullPage: true });

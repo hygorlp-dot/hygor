@@ -282,61 +282,6 @@ export function Sel({ label, value, onChange, options = [], disabled = false, er
 }
 
 
-// Botão que abre um menu de opções, para listas longas onde o <select> nativo
-// fica pouco legível (ex.: etapas do funil comercial).
-export function SelBtn({ label, value, onChange, options = [], disabled = false }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  useEffect(() => {
-    if (!open) return undefined;
-    const aoClicarFora = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-    document.addEventListener("mousedown", aoClicarFora);
-    return () => document.removeEventListener("mousedown", aoClicarFora);
-  }, [open]);
-  const atual = options.find(o => String(o.v) === String(value ?? ""));
-  return (
-    <div ref={ref} style={{ position: "relative", display: "flex", flexDirection: "column", gap: "var(--arcd-space-1)" }}>
-      {label && <span className="arcd-field__label" style={{
-        color: "var(--arcd-text-primary)", fontSize:"var(--arcd-type-label)", fontWeight:600, letterSpacing: 0.1,
-        fontFamily: "var(--arcd-font-sans)",
-      }}>{textoUi(label)}</span>}
-      <button type="button" disabled={disabled} onClick={() => setOpen(v => !v)}
-        style={{
-          width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--arcd-space-2)",
-          background: disabled ? "var(--arcd-surface-card)" : "var(--arcd-surface-page)", border: `1.5px solid var(--arcd-border-subtle)`, color: "var(--arcd-text-primary)",
-          padding: "var(--arcd-space-2) var(--arcd-space-2)", borderRadius: "var(--arcd-radius-control)", fontSize: "var(--arcd-type-control)", cursor: disabled ? "default" : "pointer",
-          fontFamily: "var(--arcd-font-sans)", textAlign: "left",
-        }}>
-        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{atual?.l || "Selecione"}</span>
-        <Ic n="chevron" s={12} color={C.muted}/>
-      </button>
-      {open && (
-        <div style={{
-          position: "absolute", top: "100%", left: 0, right: 0, marginTop: "var(--arcd-space-1)", zIndex: 20,
-          background: "var(--arcd-surface-card)", border: `var(--arcd-border-width) solid var(--arcd-border-default)`, borderRadius: "var(--arcd-box-radius)",
-          boxShadow: "var(--arcd-shadow-hairline)", maxHeight: 260, overflowY: "auto", padding: "var(--arcd-space-1)",
-        }}>
-          {options.map(o => {
-            const selecionada = String(o.v) === String(value ?? "");
-            return (
-              <button key={String(o.v)} type="button" onClick={() => { onChange(o.v); setOpen(false); }}
-                style={{
-                  width: "100%", textAlign: "left", padding: "var(--arcd-space-2) var(--arcd-space-2)", borderRadius: "var(--arcd-radius-control)", border: 0,
-                  background: selecionada ? `${C.blue}14` : "transparent",
-                  color: selecionada ? C.blue : "var(--arcd-text-primary)", fontWeight: selecionada ? 600 : 500,
-                  fontSize: "var(--arcd-type-control)", cursor: "pointer", fontFamily: "var(--arcd-font-sans)",
-                }}>
-                {o.l}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-
 // tone (neutral, info, success, warning, danger) usa os tokens de estado do tema, com
 // superfície própria em cada tema. Sem tone, a cor recebida segue como antes; uma cor
 // por variável CSS ganha fundo por color-mix, já que var(...) não aceita sufixo de opacidade.

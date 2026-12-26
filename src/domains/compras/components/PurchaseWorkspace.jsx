@@ -78,7 +78,7 @@ export function PurchaseWorkspace({ model, area, filters, onFiltersChange, onOpe
   const groups = agruparFilaCompras(rows, filters.group, supplierName);
   const totals = resumoDaFila(source);
   const moneyHint = value => value > 0 ? ` · ${money(value)}` : "";
-  const valorOu = (value,count,vazio="Nenhum em andamento") => value > 0 ? money(value) : count ? "Sem valor informado" : vazio;
+  const valorOu = (value,count,vazio="Nenhum em andamento") => value > 0 ? money(value) : count ? `${contar(count,"registro","registros")} ainda sem preço` : vazio;
   const renderRow = row => <tr key={`${row.type}-${row.id}`} data-record={`${row.type}:${row.id}`}>
           <td data-label="Registro / obra"><RecordAction aria-label={`Consultar ${row.code}`} onClick={()=>inspect(row)}>{row.code}</RecordAction><span>{row.obra}</span><small>{stageLabels[row.stage]}</small></td>
           <td data-label="Material e situação"><strong className="purchase-row-title">{row.title}</strong><span>{row.detail}</span>{row.total != null && <small className="purchase-money">{money(row.total)}</small>}</td>

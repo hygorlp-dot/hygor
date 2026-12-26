@@ -56,6 +56,8 @@ test('pagamento disponível com nota em conferência mantém pendência fiscal',
  await page.getByRole('button',{name:'Em conferência',exact:true}).click();
  await expect(page.getByText(/NF-AVISO/).first()).toBeVisible();
  await page.getByRole('button',{name:'Concluir conferência fiscal',exact:true}).click();
+ const aceite=page.getByRole('dialog').filter({hasText:'Nota anterior à entrega física.'});
+ await aceite.getByRole('button',{name:'Concluir conferência',exact:true}).click();
  await expect.poll(()=>app.state().notasFiscais[0].conferenciaFiscalPendente).toBe(false);
  expect(app.state().notasFiscais[0].status).toBe('paga');expect(app.commands).toHaveLength(2);expect(app.errors).toEqual([]);
 });

@@ -15,7 +15,7 @@ it('obra sem orçamento e sem planejamento aparece como pendência e a curva fic
   expect(container.textContent).toContain('Curva e preços');
   expect(container.textContent).toContain('Nenhum material na curva');
   expect(container.textContent).toContain('Obra Alfa');
-  expect(container.textContent.toLowerCase()).toContain('sem planejamento da obra');
+  expect(container.textContent.toLowerCase()).toContain('falta orçamento aprovado e planejamento');
 });
 
 it('com uma obra pendente, a causa e o caminho ficam no próprio vazio, sem lista repetida abaixo',async()=>{
@@ -23,7 +23,7 @@ it('com uma obra pendente, a causa e o caminho ficam no próprio vazio, sem list
   const data={obras:[{id:'o1',name:'Obra Alfa'}],planos:[],orcamentos:[],cotacoesPreco:[],fornecedores:[],pedidos:[]};
   await act(async()=>root.render(<WorkflowContext.Provider value={{navigate}}><CotacoesMaterial data={data} update={()=>{}} showToast={()=>{}} onTab={()=>{}} currentUser={{id:'u1',role:'admin'}}/></WorkflowContext.Provider>));
   const estado=container.querySelector('.arcd-feedback-state[data-state="empty"]');
-  expect(estado.textContent).toContain('Obra Alfa: Esta obra ainda não tem orçamento aprovado para cotar');
+  expect(estado.textContent).toContain('Obra Alfa: falta orçamento aprovado e planejamento');
   expect(container.textContent).not.toContain('O que falta em cada obra');
   await act(async()=>[...estado.querySelectorAll('button')].find(b=>b.textContent==='Abrir Orçamento').click());
   expect(navigate).toHaveBeenCalledWith('orc',{obraId:'o1'},{action:'review-supply-origin'});
@@ -132,4 +132,17 @@ it('o indicador abre a lista filtrada e o vazio da pesquisa limpa os filtros',as
   await escrever(container.querySelector('input'),'areia');
   await act(async()=>achar(container,'Limpar filtros').click());
   expect(container.querySelector('button[aria-label="Registrar cotação de Cimento"]')).not.toBeNull();
+});
+
+it('a recusa ao salvar a cotação mostra o motivo do servidor',async()=>{
+  const update=vi.fn(async()=>({ok:false,reason:'Outra pessoa alterou as cotações.'})),showToast=vi.fn();
+  await act(async()=>root.render(<CotacoesMaterial data={curvaData} update={update} showToast={showToast} onTab={()=>{}} currentUser={{id:'u1',role:'admin'}}/>));
+  await act(async()=>achar(container,'Pesquisa de preço').click());
+  await act(async()=>container.querySelector('button[aria-label="Registrar cotação de Cimento"]').click());
+  const dialogo=document.querySelector('[role="dialog"]');
+  await escrever(dialogo.querySelector('select'),'f1');
+  await escrever(dialogo.querySelector('input[type="number"]'),'50');
+  await act(async()=>achar(dialogo,'Salvar cotação').click());
+  expect(update).toHaveBeenCalledOnce();
+  expect(showToast).toHaveBeenCalledWith('Outra pessoa alterou as cotações.','error');
 });

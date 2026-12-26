@@ -118,4 +118,5 @@ export type ThirdPartyMeasurementProps = Pick<MeasurementEvolutionProps,
 > & {
   obraId: string;
   tarefas: Pick<MeasurementTask, "id" | "nome">[];
+  nivel?: 2 | 3;
 };

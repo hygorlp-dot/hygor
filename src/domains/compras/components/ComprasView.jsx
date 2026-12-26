@@ -310,7 +310,7 @@ function ModalSolicitacaoCompra({form,setForm,onSave,onOpenExisting,basesReferen
     </div>
     </details>
     <div className="purchase-request-material-head"><h4>Materiais da solicitação</h4><div><Btn size="sm" v="secondary" onClick={addProprio}><Ic n="plus"/> Adicionar somente a esta solicitação</Btn>{data&&<Btn size="sm" v="secondary" onClick={abrirNovoInsumo}><Ic n="plus"/> Cadastrar no catálogo e adicionar</Btn>}</div></div>
-    {novoInsumo&&<div style={{background:"color-mix(in srgb, var(--arcd-warning-text) 4%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-warning-text) 33%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
+    {novoInsumo&&<div className="arcd-tint is-warning" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
       <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-warning-text)"}}>NOVO INSUMO NO CATÁLOGO</p>
       <div style={{display:"grid",gridTemplateColumns:formGrid(3),gap:"var(--arcd-space-2)"}}>
         <Inp label="Descrição *" value={novoInsumo.descricao} onChange={v=>setNovoInsumo(f=>({...f,descricao:v}))} placeholder="Ex.: Cimento CP-II 50kg"/>
@@ -387,7 +387,12 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
   const inicial=useRef(JSON.stringify(form));
   useUnsavedChanges(form,()=>setForm(null),{busy:salvando});
   const fechar=()=>{if(salvando)return;if(inicial.current!==JSON.stringify(form)){setConfirmarSaida(true);return;}setForm(null);};
-  const enviar=async()=>{if(salvando)return;setSalvando(true);try{await onSave(form);}finally{setSalvando(false);}};
+  // O erro vale para o formulário recusado: qualquer edição o apaga.
+  const [recusa,setRecusa]=useState(null);
+  const erros=recusa?.form===form?recusa.erros:{};
+  const enviar=async()=>{if(salvando)return;setSalvando(true);
+    try{const erros=await onSave(form);if(erros){setRecusa({form,erros});window.setTimeout(()=>document.querySelector('.purchase-form-panel [aria-invalid="true"]')?.focus(),0);}}
+    finally{setSalvando(false);}};
   // Pedido repetido: abre já nos itens, que são o que o operador precisa conferir.
   const itensRepetidosRef=useRef(null);
   useEffect(()=>{itensRepetidosRef.current?.scrollIntoView({block:"start"});},[]);
@@ -477,7 +482,7 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
             ?`Sugerido pela solicitação. Pode ser alterado; mudar o título do pedido não muda o da solicitação. Até ${TITULO_DOCUMENTO_MAX} caracteres.`
             :`Opcional. Aparece na lista e na busca, com até ${TITULO_DOCUMENTO_MAX} caracteres.`}/>
         <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-3)"}}>
-          <Sel label="Fornecedor *" value={form.fornecedorId} onChange={F("fornecedorId")}
+          <Sel label="Fornecedor *" value={form.fornecedorId} onChange={F("fornecedorId")} error={erros.fornecedorId}
                options={[{v:"",l:"Selecione..."}, ...fornecedores.map(f=>({v:f.id,l:f.nome}))]}/>
           <Inp label="Data" type="date" value={form.data} onChange={F("data")}/>
           <Inp label="Previsão de entrega" type="date" value={form.previsao} onChange={F("previsao")}/>
@@ -488,18 +493,13 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
         </div>
 
         <OrderTermsFields value={form} onChange={(key,value)=>F(key)(value)}/>
-        <div style={{background:form.origemPagamento==="cliente_direto"?"color-mix(in srgb, var(--arcd-action-primary) 5%, transparent)":"color-mix(in srgb, var(--arcd-success-text) 5%, transparent)",border:`var(--arcd-border-width) solid ${form.origemPagamento==="cliente_direto"?"var(--arcd-action-primary)":"var(--arcd-success-text)"}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-2)"}}>
-          <p style={{fontSize:"var(--arcd-type-label)",color:form.origemPagamento==="cliente_direto"?"var(--arcd-action-primary)":"var(--arcd-success-text)",fontWeight:"var(--arcd-font-weight-semibold)"}}>
-            {form.origemPagamento==="cliente_direto"
-              ? "PAGAMENTO DIRETO DO CLIENTE — a compra será controlada e recebida normalmente, mas não será considerada saída do caixa da empresa."
-              : form.origemPagamento==="caixa_obra"?"CAIXA DA OBRA — a entrega só será liberada após o financeiro registrar o pagamento e o comprovante.":"CONTA DA EMPRESA — a entrega só será liberada após o financeiro registrar o pagamento; a conciliação bancária fica rastreada."}
-          </p>
-        </div>
+        <p className="arcd-field__description">{form.origemPagamento==="cliente_direto"
+          ? "A compra é controlada e recebida normalmente, mas não sai do caixa da empresa."
+          : `A entrega só é liberada depois que o Financeiro registrar o pagamento${form.origemPagamento==="caixa_obra"?" e o comprovante":", conferido na conciliação bancária"}.`}</p>
 
         {/* Sugestao de fornecedores para os materiais deste pedido */}
         {sugFornecedores.length > 0 && !form.fornecedorId && (
-          <div style={{background:"color-mix(in srgb, var(--arcd-action-primary) 4%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 27%, transparent)",
-                       borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
+          <div className="arcd-tint">
             <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",marginBottom:"var(--arcd-space-1)"}}>
               Fornecedores que servem estes materiais:
             </p>
@@ -516,8 +516,8 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
           </div>
         )}
 
-        <div style={{background:"color-mix(in srgb, var(--arcd-action-primary) 3%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 25%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
-          <div><p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)"}}>SELECIONAR INSUMO SINAPI / ORSE</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Escolha a competência usada na comparação e pesquise por código ou descrição. Você pode trocar a base e incluir itens de fontes diferentes no mesmo pedido.</p></div>
+        <div className="arcd-tint" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
+          <p className="arcd-field__description">Pesquise por código ou descrição. O mesmo pedido aceita itens de bases diferentes.</p>
           <Sel label="Base de referência para a pesquisa" value={form.referenciaId||""} onChange={v=>{F("referenciaId")(v);setBuscaRef("");setResultadosRef([]);}}
             options={[{v:"",l:basesReferencia.length?"Selecione a fonte, competência e UF":"Nenhuma base pronta no Supabase"},...basesReferencia.map(base=>({v:base.id,l:`${base.fonte} · ${base.dataBase}${base.uf?` · ${base.uf}`:""}${base.fonte==="SINAPI"?` · ${base.desonerado===false?"NÃO DESONERADA":"DESONERADA"}`:""}`}))]}/>
           <Inp label="Pesquisar insumo" value={buscaRef} onChange={setBuscaRef} placeholder="Ex.: cimento, areia, aço ou código..."/>
@@ -537,7 +537,7 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
         {data&&form.fornecedorId&&(()=>{const contratos=contratosDisponiveis(data,{fornecedorId:form.fornecedorId,obraId:form.obraId,dataPedido:form.data});
           if(!contratos.length)return null;
           const nomeInsumo=id=>materiais.find(m=>m.id===id)?.descricao||"Insumo";
-          return <div style={{background:"color-mix(in srgb, var(--arcd-success-text) 3%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-success-text) 33%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-2)"}}>
+          return <div className="arcd-tint is-success">
             <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-success-text)"}}>Contrato de fornecimento vigente · dispensa cotação</p>
             {contratos.flatMap(c=>(c.itens||[]).map(ci=>{const saldo=saldoItemContrato(data,c,ci.id,{excetoPedidoId:form.id});const usado=(form.itens||[]).some(x=>x.contratoId===c.id&&x.contratoItemId===ci.id);
               return <div key={`${c.id}-${ci.id}`} style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"center",marginTop:"var(--arcd-space-1)",flexWrap:"wrap"}}>
@@ -552,10 +552,10 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
                                borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
             {it.contratoId&&(()=>{const c=(data?.contratosFornecimento||[]).find(x=>x.id===it.contratoId);return <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-success-text)",marginBottom:"var(--arcd-space-1)"}}>Pelo contrato {c?.numero||""} · preço acordado{data&&c?` · saldo ${saldoItemContrato(data,c,it.contratoItemId,{excetoPedidoId:form.id}).toLocaleString("pt-BR")} ${purchaseUnitOf(it)}`:""} <StandardButton variant="secondary" type="button" onClick={()=>setForm(f=>({...f,itens:f.itens.map((x,k)=>k===i?{...x,contratoId:"",contratoItemId:""}:x)}))} style={{}}>Desvincular do contrato</StandardButton></p>;})()}
             <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
-              <Sel label="Material" value={it.materialId} onChange={v=>setForm(f=>({...f,itens:f.itens.map((x,k)=>k===i?{...x,materialId:v,referenciaId:"",fonteRef:"",codigoRef:"",descricaoRef:"",unidadeRef:"",unidadeCompra:"",fatorConversao:1,precoRef:0,dataBaseRef:"",ufRef:""}:x)}))}
+              <Sel label="Material" error={erros.item===i&&erros.material||""} value={it.materialId} onChange={v=>setForm(f=>({...f,itens:f.itens.map((x,k)=>k===i?{...x,materialId:v,referenciaId:"",fonteRef:"",codigoRef:"",descricaoRef:"",unidadeRef:"",unidadeCompra:"",fatorConversao:1,precoRef:0,dataBaseRef:"",ufRef:""}:x)}))}
                    options={[{v:"",l:"Selecione..."},...(it.codigoRef&&!materiais.some(m=>m.id===it.materialId)?[{v:it.materialId,l:`${it.descricaoRef} (${it.unidadeRef})`}]:[]), ...materiais.map(m=>({v:m.id,l:`${m.descricao} (${m.unidade})`}))]}/>
               <Inp label={`Quantidade (${purchaseUnitOf(it)})`} type="number" value={it.qtd} onChange={v=>setItem(i,"qtd",v)}
-                   placeholder="0"/>
+                   placeholder="0" error={erros.item===i&&erros.qtd||""}/>
               <div>
                 <Inp label={it.contratoId?"Preço acordado (R$)":"Preço unitário (R$)"} type="number" value={it.precoUnit}
                      disabled={!!it.contratoId} onChange={v=>setItem(i,"precoUnit",v)} placeholder="0,00"/>
@@ -648,7 +648,7 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
             )}
             {Number(it.qtdRecebida) > 0 && (
               <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-success-text)",marginTop:"var(--arcd-space-1)",fontWeight:"var(--arcd-font-weight-semibold)"}}>
-                ok {it.qtdRecebida} já recebido - não dá para reduzir abaixo disso
+                {it.qtdRecebida} já recebido: a quantidade não pode ficar abaixo disso
               </p>
             )}
             <div style={{display:"flex",gap:"var(--arcd-space-3)",marginTop:"var(--arcd-space-1)"}}>
@@ -662,14 +662,13 @@ function ModalPedido({ form, setForm, onSave, fornecedores, materiais, linhasOrc
 
         <Btn v="secondary" onClick={addItem} full><Ic n="plus"/> Adicionar item</Btn>
 
-        <div style={{background:"var(--arcd-surface-muted)",border:"1.5px solid var(--arcd-action-primary)",borderRadius:"var(--arcd-radius-control)",
-                     padding:"var(--arcd-space-2) var(--arcd-space-3)",display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:"var(--arcd-space-2)"}}>
-          <div><span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>TOTAL DO PEDIDO</span><p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",fontFamily:"var(--arcd-font-sans)",marginTop:"var(--arcd-space-half)"}}>{fmt(total)}</p></div>
-          <div><span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>TOTAL NA REFERÊNCIA</span><p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",fontFamily:"var(--arcd-font-sans)",marginTop:"var(--arcd-space-half)"}}>{totalReferencia>0?fmt(totalReferencia):"-"}</p></div>
-          {totalReferencia>0&&total>0&&(()=>{const dif=total-totalReferencia;const pct=dif/totalReferencia*100;const cor=dif<=0?C.green:C.red;return <div><span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>COMPARAÇÃO</span><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:cor,marginTop:"var(--arcd-space-half)"}}>{dif<=0?"ABAIXO":"ACIMA"} {fmt(Math.abs(dif))} · {Math.abs(pct).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}%</p></div>;})()}
+        <div className="mrc-kpi-strip mrc-kpi-strip--summary">
+          <div className="mrc-kpi-strip__item"><span className="mrc-kpi__label">Total do pedido</span><strong className="mrc-kpi__value">{fmt(total)}</strong></div>
+          <div className="mrc-kpi-strip__item" data-tone={totalReferencia>0&&total>totalReferencia?"danger":undefined}><span className="mrc-kpi__label">Total na referência</span><strong className="mrc-kpi__value">{totalReferencia>0?fmt(totalReferencia):"—"}</strong>
+            {totalReferencia>0&&total>0&&<small className="mrc-kpi__detail">Pedido {fmt(Math.abs(total-totalReferencia))} ({(Math.abs(total/totalReferencia-1)*100).toLocaleString("pt-BR",{maximumFractionDigits:2})}%) {total>totalReferencia?"acima":"abaixo"}</small>}</div>
         </div>
 
-        {form.id&&<Inp label="Motivo do ajuste *" value={form.motivoAjuste||""} onChange={F("motivoAjuste")} multiline placeholder="Explique o que foi corrigido e por quê. Esta justificativa ficará no histórico do pedido."/>}
+        {form.id&&<Inp label="Motivo do ajuste *" error={erros.motivoAjuste} value={form.motivoAjuste||""} onChange={F("motivoAjuste")} multiline placeholder="Explique o que foi corrigido e por quê. Esta justificativa ficará no histórico do pedido."/>}
         {/* C3.2: o pedido leva alguma etapa a 90% ou além do orçado? */}
         {data&&(()=>{const alertas=alertasOrcamentoDoPedido(data,pedidoDoFormulario(form));if(!alertas.length)return null;
           return <div style={{background:`color-mix(in srgb, ${alertas.some(a=>a.alerta==="estourou")?"var(--arcd-danger-text)":"var(--arcd-warning-text)"} 5%, transparent)`,border:`1.5px solid ${alertas.some(a=>a.alerta==="estourou")?"var(--arcd-danger-text)":"var(--arcd-warning-text)"}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-2)"}}>
@@ -1561,7 +1560,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
 
   //  Pedido
   const salvarPedido = async(f) => {
-    if (!f.fornecedorId) { showToast("Selecione o fornecedor.", "error"); return; }
+    if (!f.fornecedorId) return {fornecedorId:"Selecione o fornecedor."};
     const novosMateriais=[];
     const itens = (f.itens||[])
       .filter(i => (i.materialId || i.codigoRef) && Number(i.qtd) > 0)
@@ -1589,11 +1588,15 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
                    // Sempre enviado (mesmo vazio): o servidor só herda a divisão da solicitação sem ele.
                    rateioEtapas:(i.rateioEtapas||[]).filter(r=>r.orcNivel1Id||r.qtd).map(r=>({orcNivel1Id:r.orcNivel1Id||"",qtd:Number(r.qtd||0)})) };
       });
-    if (!itens.length) { showToast("Adicione ao menos um item.", "error"); return; }
+    if (!itens.length) {
+      if(!f.itens?.length){showToast("Adicione ao menos um item.","error");return;}
+      const item=Math.max(0,f.itens.findIndex(i=>i.materialId||i.codigoRef));
+      return f.itens[item].materialId||f.itens[item].codigoRef?{item,qtd:"Informe uma quantidade maior que zero."}:{item,material:"Selecione o material."};
+    }
     const erroDivisao=itens.map(i=>validarRateioEtapas(i)).find(Boolean);
     if(erroDivisao){showToast(erroDivisao,"error");return;}
     if(f.id&&itens.some(i=>Number(i.qtd)<Number(i.qtdRecebida||0))){
-      showToast("A quantidade comprada não pode ficar abaixo do que já foi recebido.","error");return;
+      return {item:f.itens.findIndex(i=>(i.materialId||i.codigoRef)&&Number(i.qtd)>0&&Number(i.qtd)<Number(i.qtdRecebida||0)),qtd:"Não pode ficar abaixo do que já foi recebido."};
     }
     const pedidoAnterior=f.id?(data.pedidos||[]).find(p=>p.id===f.id):null;
     const totalNovo=itens.reduce((s,i)=>s+Number(i.qtd||0)*Number(i.precoUnit||0),0);
@@ -1602,7 +1605,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
       showToast(`O novo total não pode ser menor que o valor já pago (${fmt(totalPago)}).`,"error");return;
     }
     if(f.id&&!String(f.motivoAjuste||"").trim()){
-      showToast("Informe o motivo do ajuste para preservar a rastreabilidade.","error");return;
+      return {motivoAjuste:"Informe o motivo do ajuste."};
     }
     // C3.2: pedido que estoura o orçamento só segue com confirmação explícita.
     const estouros=alertasOrcamentoDoPedido(data,pedidoDoFormulario({...f,itens}))
@@ -2422,7 +2425,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
                   })}
 	                </div>
                 <PurchaseRecordFlow data={data} type="order" record={p} onOpen={abrirVinculoCompra}/>
-                {p.analiseIA&&<div style={{marginTop:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-2)",background:"color-mix(in srgb, var(--arcd-action-primary) 3%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 18%, transparent)",borderRadius:"var(--arcd-radius-control)",display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"center",flexWrap:"wrap"}}><span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}><Ic n="brain" s={11}/> Sugestão da IA revisada por {p.analiseIA.revisadoPor||"operador"} · confiança {Number(p.analiseIA.confianca||0)}%</span><span>{(p.documentos||[]).map(a=><a key={a.id} href={a.url} target="_blank" rel="noreferrer" style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-action-primary)",marginLeft:"var(--arcd-space-2)"}}>{a.nome} ↗</a>)}</span></div>}
+                {p.analiseIA&&<div className="arcd-tint" style={{marginTop:"var(--arcd-space-2)",display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"center",flexWrap:"wrap"}}><span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}><Ic n="brain" s={11}/> Sugestão da IA revisada por {p.analiseIA.revisadoPor||"operador"} · confiança {Number(p.analiseIA.confianca||0)}%</span><span>{(p.documentos||[]).map(a=><a key={a.id} href={a.url} target="_blank" rel="noreferrer" style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-action-primary)",marginLeft:"var(--arcd-space-2)"}}>{a.nome} ↗</a>)}</span></div>}
 
                 <div className="purchase-order-actions">
                   {acoes.principal && <Btn className="purchase-order-primary" onClick={()=>executarAcaoPedido(p, acoes.principal.id)}>
@@ -2993,7 +2996,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
       {/*  HISTÓRICO POR FORNECEDOR  */}
       {aba === "hist_fornecedor" && (<>
         <div style={{background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3) var(--arcd-space-3)"}}>
-          <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)"}}><strong style={{color:"var(--arcd-text-primary)"}}>Memória comercial auditável.</strong> Consulte tudo o que foi pedido, recebido, em quais obras e quais insumos cada fornecedor entregou. Pedidos cancelados não entram nos indicadores.</p>
+          <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)"}}>O que cada fornecedor entregou, em quais obras. Pedidos cancelados não entram nos indicadores.</p>
         </div>
         <div style={{display:"grid",gridTemplateColumns:pick("1fr","1fr 180px","1fr 190px 210px"),gap:"var(--arcd-space-2)",alignItems:"end"}}>
           <Inp label="Buscar fornecedor" value={buscaFornecedorHistorico} onChange={setBuscaFornecedorHistorico} placeholder="Nome ou CNPJ..."/>
@@ -3115,7 +3118,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
         onClose={()=>setApprovalRequestId(null)} onDecide={decidirAprovacao}/>}
       {pagModal&&<PaymentDialog data={data} user={currentUser} type="pedido" id={pagModal.id} pageId="cmp" dispatch={dispatchCommand} onClose={()=>setPagModal(null)} onSaved={()=>showToast('Pagamento registrado e confirmado pelo servidor.')}/>}
       {excluirCompraModal&&<Modal title={`Excluir compra · ${excluirCompraModal.pedido.numero}`} onClose={()=>setExcluirCompraModal(null)}><div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
-        <div style={{padding:"var(--arcd-space-3) var(--arcd-space-3)",border:"var(--arcd-border-width) solid var(--arcd-danger-text)",borderRadius:"var(--arcd-box-radius)",background:"color-mix(in srgb, var(--arcd-danger-text) 4%, transparent)"}}>
+        <div className="arcd-tint is-danger">
           <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-danger-text)"}}>Esta exclusão remove a compra dos controles operacionais.</p>
           <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)",marginTop:"var(--arcd-space-1)"}}>Entradas no estoque e pagamentos criados diretamente pelo pedido serão retirados. Notas fiscais permanecem no Financeiro, são desvinculadas e recebem um alerta. A ação ficará registrada na auditoria.</p>
         </div>

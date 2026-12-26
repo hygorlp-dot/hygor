@@ -107,3 +107,13 @@ it('ordena por saldo e pagina sem mudar o total da fila',()=>{
  expect(container.querySelector('.finance-today__total').textContent).toMatch(/105,00/);
  expect([...container.querySelectorAll('.finance-today__mobile option')][0].textContent).toMatch(/\(14\) · R\$\s?105,00/);
 });
+it('fila futura vazia sai da faixa e a despesa sem data pede o vencimento na ficha',()=>{
+ const base={obra:'Obra A',direction:'A pagar',amountCents:100,dueDate:''};
+ const despesa={...base,id:'d',description:'Despesa sem data',sourceType:'outra_despesa',record:{id:'d',valor:1}},nota={...base,id:'n',description:'Nota sem data',sourceType:'nota_fiscal',record:{id:'n'}};
+ render(<FinanceToday unified today="2026-01-20" work="Obra A" onSaveDue={vi.fn()} duePeriod="all" onDuePeriodChange={vi.fn()} onOpen={()=>{}}
+  queues={[{id:'overdue',label:'Vencidos',items:[],amountCents:0},{id:'payToday',label:'Pagar hoje',items:[],amountCents:0},{id:'nextWeek',label:'Próximos 7 dias',items:[],amountCents:0},{id:'later',label:'Depois',items:[],amountCents:0},{id:'undated',label:'Sem vencimento',items:[despesa,nota],amountCents:200}]}/>);
+ expect([...container.querySelectorAll('.finance-today__filters > button > span')].map(s=>s.textContent)).toEqual(['Todos os prazos · 2','Vencidos · 0','Hoje · 0','Sem vencimento · 2']);
+ const acao=id=>container.querySelector(`tr[data-record="${id}"] .finance-today__actions button`).textContent;
+ expect(acao('d')).toBe('Informar vencimento');expect(acao('n')).toBe('Ver ficha');
+ expect([...container.querySelectorAll('.workspace-filters__fields select')].some(s=>s.labels[0].textContent.includes('Período de vencimento'))).toBe(true);
+});

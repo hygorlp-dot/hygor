@@ -1,6 +1,7 @@
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {act} from 'react';
 import {createRoot} from 'react-dom/client';
+import {ConfirmacaoHost} from '../../../design-system/patterns/ConfirmacaoHost.jsx';
 import ContractWorkspacePadrao,{ContractWorkspace as Nomeado} from './ContractWorkspace.jsx';
 
 const ContractWorkspace=Nomeado||ContractWorkspacePadrao;
@@ -41,4 +42,32 @@ it('o editor não oferece botões de emissão que nunca funcionam',async()=>{
   expect(textos).toContain('Salvar rascunho');
   expect(textos).not.toContain('Gerar PDF');
   expect(textos).not.toContain('Exportar DOCX');
+});
+
+it('sem contrato há um só Novo contrato, e o caminho do PDF fica à vista',async()=>{
+  await montar({commercialContractRecords:[]});
+  expect([...host.querySelectorAll('button')].filter(b=>b.textContent.trim()==='Novo contrato')).toHaveLength(1);
+  expect(host.textContent).toContain('O PDF é preparado fora do ERP e vinculado aqui.');
+});
+
+it('em conflito, copia o que foi digitado e abre a versão atual só depois de confirmar',async()=>{
+  const linha={...contrato(1),version:1,dados:{obra:{},comercial:{},prazos:{}},confirmacoes:{},contratada:{},anexos:[]};
+  const dispatch=vi.fn(async()=>({ok:false,reason:'O contrato mudou desde a abertura.'})),writeText=vi.fn(async()=>{});
+  Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText}});
+  const mostrar=row=>act(async()=>root.render(<><ContractWorkspace data={{obras:[],usuarios:[admin],comercial:{},commercialContractRecords:[row]}} currentUser={admin} dispatchCommand={dispatch} showToast={vi.fn()}/><ConfirmacaoHost/></>));
+  await mostrar(linha);
+  await act(async()=>botao('Abrir contrato').click());
+  const dialogo=()=>document.querySelector('[role=dialog]'),no=(raiz,nome)=>[...raiz.querySelectorAll('button')].find(b=>b.textContent.trim()===nome);
+  const titulo=()=>[...dialogo().querySelectorAll('input')].find(i=>/^(Contrato 1|Meu título|Título da colega)$/.test(i.value));
+  await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(titulo(),'Meu título');titulo().dispatchEvent(new Event('input',{bubbles:true}));});
+  await act(async()=>no(dialogo(),'Salvar rascunho').click());
+  expect(no(dialogo(),'Abrir versão atual')).toBeUndefined();
+  await mostrar({...linha,version:2,titulo:'Título da colega'});
+  await act(async()=>no(dialogo(),'Copiar meus dados').click());
+  expect(writeText.mock.calls[0][0]).toContain('Título: Meu título');
+  await act(async()=>no(dialogo(),'Abrir versão atual').click());
+  const pergunta=[...document.querySelectorAll('[role=dialog],[role=alertdialog]')].find(d=>d.textContent.includes('Abrir a versão atual do contrato?'));
+  expect(titulo().value).toBe('Meu título');
+  await act(async()=>no(pergunta,'Abrir versão atual').click());
+  expect(titulo().value).toBe('Título da colega');
 });

@@ -16,6 +16,10 @@ export const GRUPO_ENCERRADAS = Object.freeze({ id:"encerradas", label:"Encerrad
 
 const rotuloEtapa = new Map(COM_ETAPAS);
 
+/** Rótulo único de etapa que saiu da lista atual, em todas as telas. */
+export const ETAPA_ANTIGA = "Etapa antiga";
+export const nomeDaEtapa = id => rotuloEtapa.get(id) || ETAPA_ANTIGA;
+
 /** Etapas que o painel não conta como oportunidade ativa (leadAtivos do painel). */
 export const ETAPAS_FORA_DO_PAINEL = Object.freeze(["transferido", "perdido", "arquivado"]);
 
@@ -29,7 +33,7 @@ export const ETAPAS_FORA_DO_PAINEL = Object.freeze(["transferido", "perdido", "a
 export function gruposDoPipeline(leads = [], { incluirEncerradas = false } = {}) {
   const grupos = incluirEncerradas ? [...COM_JORNADA, GRUPO_ENCERRADAS] : COM_JORNADA;
   const soltos = leads.filter(lead => lead.etapa !== "arquivado" && !rotuloEtapa.has(lead.etapa));
-  const semEtapa = { id: "sem-etapa", label: "Etapa não reconhecida", desc: "Escolha uma etapa para cada oportunidade", etapas: [{ id: "", label: "Escolha uma etapa", leads: soltos, qtd: soltos.length, valor: somaOrcamento(soltos) }], qtd: soltos.length, valor: somaOrcamento(soltos) };
+  const semEtapa = { id: "sem-etapa", label: ETAPA_ANTIGA, desc: "", etapas: [{ id: "", label: "Escolha a atual", leads: soltos, qtd: soltos.length, valor: somaOrcamento(soltos) }], qtd: soltos.length, valor: somaOrcamento(soltos) };
   return [...(soltos.length ? [semEtapa] : []), ...grupos.map(grupo => {
     const etapas = grupo.etapas.map(id => {
       const lista = leads.filter(lead => lead.etapa === id);
@@ -140,6 +144,13 @@ export function filtrarLeads(leads = [], { busca = "", etapa = "", responsavelId
     && (!origem || origemDoLead(lead) === origem)
     && (!acao || situacaoDaAcao(lead, agora) === acao))
     .sort((a, b) => (situacaoDaAcao(b, agora) === "atrasada") - (situacaoDaAcao(a, agora) === "atrasada"));
+}
+
+/** Ordem de Relacionamentos. Por ação, a data mais antiga vem primeiro; sem data ou encerrado, no fim. */
+export function ordenarLeads(leads, ordem) {
+  const quando = lead => ETAPAS_FORA_DO_PAINEL.includes(lead.etapa) || lead.status === "arquivado" ? "9" : lead.proximaAtividadeEm || "9";
+  return [...leads].sort((a, b) => ordem === "valor" ? (Number(b.orcamentoEstimado) || 0) - (Number(a.orcamentoEstimado) || 0)
+    : ordem === "nome" ? String(a.nome).localeCompare(String(b.nome), "pt-BR") : quando(a).localeCompare(quando(b)));
 }
 
 // ---------------------------------------------------------------- termos
