@@ -6,7 +6,7 @@ import {Button} from "../../design-system/primitives/Button.jsx";
 import {Dialog} from "../../design-system/primitives/Dialog.jsx";
 import {EmptyState} from "../../design-system/patterns/FeedbackState.jsx";
 import {contar} from "../../design-system/copy.js";
-import {portalDate} from "../format.js";
+import {portalDate,portalNumber,portalPercent} from "../format.js";
 const climate=value=>({sol:"Sol",ensolarado:"Ensolarado",nublado:"Nublado",chuva:"Chuva",chuvoso:"Chuvoso",chuva_forte:"Chuva forte",chuva_fraca:"Chuva fraca"}[value]||value);
 // O resumo do cartão mostra o que aconteceu no dia; o código do diário fica
 // como referência ao lado da contagem, para quem conversa com a equipe.
@@ -34,7 +34,7 @@ export function ClientPhotosPage({data}){
       <summary><div><strong>{reportTitle(report)}</strong><span>{[report.code&&`Diário ${report.code}`,report.services?.length?contar(report.services.length,"serviço","serviços"):null,report.photos.length?contar(report.photos.length,"foto","fotos"):"Sem fotos"].filter(Boolean).join(" · ")}</span></div><span className="arcd-client-disclosure__action"><span className="arcd-client-disclosure__show">Abrir diário</span><span className="arcd-client-disclosure__hide">Recolher diário</span><ChevronDown aria-hidden="true"/></span></summary>
       <div className="arcd-client-disclosure__body">{!String(report.summary||"").trim()?<p>Sem relato compartilhado neste diário.</p>:reportTitle(report).endsWith("…")&&<p>{report.summary}</p>}
         {Object.values(report.weather||{}).some(Boolean)&&<p>Clima: {[report.weather.morning&&`manhã — ${climate(report.weather.morning)}`,report.weather.afternoon&&`tarde — ${climate(report.weather.afternoon)}`,report.weather.night&&`noite — ${climate(report.weather.night)}`].filter(Boolean).join("; ")}</p>}
-        <h4>Serviços executados</h4>{report.services?.length?<ul>{report.services.map((service,serviceIndex)=><li key={serviceIndex}>{service.description}{service.quantity!==null?` · ${service.quantity} ${service.unit}`:""} · avanço acumulado informado: {service.progress}%</li>)}</ul>:<p>Nenhum serviço detalhado neste registro.</p>}
+        <h4>Serviços executados</h4>{report.services?.length?<ul>{report.services.map((service,serviceIndex)=><li key={serviceIndex}>{service.description}{service.quantity!==null?` · ${portalNumber(service.quantity)} ${service.unit}`:""} · avanço acumulado informado: {portalPercent(service.progress)}</li>)}</ul>:<p>Nenhum serviço detalhado neste registro.</p>}
         <h4>Fotos deste diário</h4>{report.photos.length?<div className="arcd-client-media-grid">{report.photos.map(photo=><figure key={photo.id}><Button variant="quiet" onClick={()=>setSelected(photo)} aria-label={`Ampliar foto: ${photo.caption||"registro da obra"}`}><img src={photo.url||photo.thumbnailUrl} alt={photo.caption||"Registro da obra"} loading="lazy"/></Button><figcaption>{photo.caption||"Registro da obra"}</figcaption></figure>)}</div>:<p>Nenhuma foto liberada neste diário.</p>}
       </div></details>)}</section>)}
     {groups.length>limit&&<Button variant="secondary" onClick={()=>setLimit(value=>value+7)}>Mostrar mais dias</Button>}

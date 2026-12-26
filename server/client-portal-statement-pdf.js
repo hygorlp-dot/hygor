@@ -43,16 +43,16 @@ export async function createClientStatementPdf(report){
   table(['Data','Lançamento / nota fiscal','Entrada / saída','Saldo'],[...report.cash.movements].reverse().map(row=>[portalDate(row.date),`${row.description||'Movimento da obra'}${row.invoiceNumber?` | NF ${row.invoiceNumber}`:''}`,`${String(row.type).toLowerCase()==='aporte'?'+':'-'} ${amount(row.amount)}`,amount(row.balance)]),[width*.17,width*.4,width*.22,width*.21]);
  }else paragraph('Extrato não liberado para este acesso.');
  heading('Notas fiscais e anexos');table(['Nota / fornecedor','Valor líquido','Anexos liberados'],report.invoices.map(row=>[`${row.number||'Sem número'} | ${row.supplierName||'Fornecedor'}`,amount(row.netAmount??row.grossAmount),row.documents?.map(doc=>doc.title).join('\n')||'Sem anexo liberado']),[width*.42,width*.23,width*.35]);
- paragraph('Os anexos originais são consultados em Notas fiscais no portal autenticado. Este PDF lista os documentos e não comprova pagamento ou autenticidade fiscal.');
+ paragraph('Os anexos liberados pela equipe são consultados em Notas fiscais no portal autenticado. Este PDF lista os documentos e não comprova pagamento ou autenticidade fiscal.');
  if(report.limitations.length){heading('Pontos para conferência');report.limitations.forEach(paragraph);}
  heading('Contato do financeiro');paragraph(`${report.channels.email} | WhatsApp (81) 98975-1300. Entrega automática não ativada nesta revisão local.`);
- const pages=doc.bufferedPageRange();for(let i=0;i<pages.count;i++){doc.switchToPage(i);const bottom=doc.page.margins.bottom;doc.page.margins.bottom=0;doc.font('Helvetica').fontSize(8).fillColor(muted).text(`MARCELL | ${report.month} | Página ${i+1} de ${pages.count}`,42,doc.page.height-36,{width,align:'right',lineBreak:false});doc.page.margins.bottom=bottom;}
+ const pages=doc.bufferedPageRange();for(let i=0;i<pages.count;i++){doc.switchToPage(i);const bottom=doc.page.margins.bottom;doc.page.margins.bottom=0;doc.font('Helvetica').fontSize(8).fillColor(muted).text(`MARCELL | ${portalPeriod(report.month)} | Página ${i+1} de ${pages.count}`,42,doc.page.height-36,{width,align:'right',lineBreak:false});doc.page.margins.bottom=bottom;}
  doc.end();return result;
 }
 
 export function createStatementEmail(report,recipient,pdf){
  if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(recipient))throw new Error('Destinatário inválido.');
- const boundary='marcell_statement_boundary',subject=Buffer.from(`Prestação de contas - ${report.projectName} - ${report.month}`).toString('base64');
- const body=`Olá! Segue a prestação de contas de ${report.month}. Confira o PDF e o extrato. Este arquivo é um rascunho local; nenhuma mensagem foi enviada. Financeiro MARCELL: ${report.channels.email}.`;
+ const boundary='marcell_statement_boundary',subject=Buffer.from(`Prestação de contas - ${report.projectName} - ${portalPeriod(report.month)}`).toString('base64');
+ const body=`Olá! Segue a prestação de contas de ${portalPeriod(report.month)}. Confira o PDF e o extrato. Este arquivo é um rascunho local; nenhuma mensagem foi enviada. Financeiro MARCELL: ${report.channels.email}.`;
  return [`From: ${report.channels.email}`,`To: ${recipient}`,`Subject: =?UTF-8?B?${subject}?=`,'X-Unsent: 1','MIME-Version: 1.0',`Content-Type: multipart/mixed; boundary="${boundary}"`,'',`--${boundary}`,'Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',Buffer.from(body).toString('base64'),`--${boundary}`,'Content-Type: application/pdf',`Content-Disposition: attachment; filename="prestacao-contas-${report.month}.pdf"`,'Content-Transfer-Encoding: base64','',pdf.toString('base64').match(/.{1,76}/g).join('\r\n'),`--${boundary}--`,''].join('\r\n');
 }

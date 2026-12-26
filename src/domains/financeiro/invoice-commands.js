@@ -9,6 +9,7 @@ export const INVOICE_COMMAND=Object.freeze({
   INVOICE_SAVED:"NOTA_FISCAL_SALVA",
   INVOICE_APPROVED:"NOTA_FISCAL_APROVADA",
   INVOICE_REJECTED:"NOTA_FISCAL_REJEITADA",
+  INVOICE_DOCUMENT_PUBLICATION_SET:"NOTA_FISCAL_ANEXO_PUBLICACAO_DEFINIDA",
 });
 
 export const INVOICE_COMMAND_TYPES=new Set(Object.values(INVOICE_COMMAND));
@@ -134,7 +135,12 @@ const normalizeInvoice=(data,raw,current)=>{
         pedidoItemId:String(item.pedidoItemId||""),
       }))}:{}),
       pagamentos:(current?.pagamentos||[]).map(item=>({...item})),
-      documentos:(raw.documentos||current?.documentos||[]).map(item=>({...item})),
+      // A liberação ao cliente só muda pelo comando próprio: salvar a nota mantém a marca gravada.
+      documentos:(raw.documentos||current?.documentos||[]).map((item,index)=>{
+        const stored=(current?.documentos||[]).find((doc,position)=>String(doc?.id||`anexo-${position}`)===String(item?.id||`anexo-${index}`));
+        const next={...item};delete next.publicarCliente;
+        return stored?.publicarCliente===true?{...next,publicarCliente:true}:next;
+      }),
     },
   };
 };
@@ -261,6 +267,24 @@ const rejectInvoice=(data,command,now)=>{
   };
 };
 
+// Só a visibilidade do anexo no Portal do Cliente: valor, status e competência da nota não mudam.
+const publishInvoiceDocument=(data,command,now)=>{
+  const {invoiceId,documentId,publish}=command.payload||{};
+  const invoice=invoiceById(data,invoiceId);
+  if(!invoice)return fail("Nota fiscal não encontrada.");
+  if(!sameVersion(invoice,command.expectedVersion)){
+    return fail("A nota fiscal foi alterada por outra pessoa. Atualize a tela.");
+  }
+  const same=(item,index)=>String(item?.id||`anexo-${index}`)===String(documentId);
+  if(typeof publish!=="boolean"||!(invoice.documentos||[]).some(same))return fail("Anexo da nota fiscal não encontrado.");
+  const actor=actorOf(command);
+  const saved={
+    ...invoice,documentos:invoice.documentos.map((item,index)=>same(item,index)?{...item,publicarCliente:publish}:item),
+    atualizadoEm:now,updatedAt:now,updatedById:actor.id,updatedBy:actor.nome,version:versionOf(invoice)+1,
+  };
+  return {ok:true,entityId:saved.id,data:{...data,notasFiscais:data.notasFiscais.map(item=>item.id===saved.id?saved:item)}};
+};
+
 export const invoiceCommandObraId=(data={},command={})=>{
   if(command.type===INVOICE_COMMAND.INVOICE_SAVED){
     const raw=command.payload?.invoice||{};
@@ -274,5 +298,6 @@ export const applyInvoiceCommand=(data={},command={},now=new Date().toISOString(
   if(!command.actorId)return fail("Sessão do usuário indisponível para alterar notas fiscais.");
   if(command.type===INVOICE_COMMAND.INVOICE_SAVED)return saveInvoice(data,command,now);
   if(command.type===INVOICE_COMMAND.INVOICE_REJECTED)return rejectInvoice(data,command,now);
+  if(command.type===INVOICE_COMMAND.INVOICE_DOCUMENT_PUBLICATION_SET)return publishInvoiceDocument(data,command,now);
   return approveInvoice(data,command,now);
 };

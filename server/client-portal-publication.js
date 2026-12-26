@@ -21,14 +21,17 @@ const sharedInvoice=item=>active(item)&&!item.rascunho;
 const byNewest = (a, b) => String(b?.data || b?.date || "").localeCompare(String(a?.data || a?.date || ""));
 
 const safeUrl=value=>{try{const url=new URL(value);return url.protocol==="https:"&&!url.username&&!url.password?url.href:"";}catch{return "";}};
+// Decisão do responsável (26/12/2026): o anexo da nota só vai ao cliente quando marcado no painel
+// Portal do cliente da obra, como os documentos da obra. O índice é o da lista original.
 function invoiceDocuments(invoice,obra){
-  return list(invoice.documentos).filter(doc=>doc?.publicarCliente!==false).map((doc,index)=>{
+  return list(invoice.documentos).map((doc,index)=>{
+    if(doc?.publicarCliente!==true)return null;
     const id=text(doc.id)||`anexo-${index}`;
     const info=documentEvidenceInfo(doc,obra.oneDriveDriveId);
     const reference=info.reference;
     const url=reference?`/api/client/projects/${encodeURIComponent(obra.id)}/files/${encodeURIComponent(invoice.id)}/${encodeURIComponent(id)}`:safeUrl(doc.clientUrl||doc.url||doc.webUrl);
     return {id,title:text(doc.nome||doc.name||doc.legenda)||`Nota fiscal ${invoice.numero||""}`,url,...(reference?{reference}: {})};
-  });
+  }).filter(Boolean);
 }
 
 // Mesma regra do painel de gestão do ERP (gestao-a-vista.js, decisão do dono

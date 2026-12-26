@@ -38,6 +38,12 @@ describe("projectClientPortalData", () => {
     expect(JSON.stringify(result)).not.toContain("não publicar");
   });
 
+  it("mostra a situação escrita para o cliente no aditivo, não o estado da publicação", () => {
+    const changeOrders=[{ id:"aditivo-1", obraId:"obra-a", status:"published", clientStatus:"Aprovado", title:"Aditivo 1", financialImpact:4850 }];
+    const result = projectClientPortalData({ user, project, sourceData:{...sourceData,changeOrders} });
+    expect(result.approvedChanges).toEqual([expect.objectContaining({ id:"aditivo-1", status:"Aprovado", financialImpact:4850 })]);
+  });
+
   it("never exposes workforce, payroll, payment keys or internal fields", () => {
     const result = projectClientPortalData({ user, project, sourceData });
     const serialized = JSON.stringify(result).toLowerCase();
