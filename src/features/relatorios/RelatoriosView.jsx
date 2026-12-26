@@ -545,8 +545,10 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
   // Mesmo cálculo da folha e do DRE (com encargos e provisões, sem VT/VR):
   // as linhas somam o valor do indicador no mesmo recorte.
   const topCost = useMemo(() => {
-    const porPessoa = calcLaborCostByEmployee(data, days, filterObra === "all" ? "" : filterObra);
-    const todos = data.employees.map(e => ({ name: e.name, obra: obraName(e.obra), total: porPessoa.get(e.id) || 0 }))
+    // Em todas as obras, soma obra a obra como o indicador: custo sem obra fica fora dos dois.
+    const obrasDoRecorte = filterObra === "all" ? data.obras.map(o => o.id) : [filterObra];
+    const mapas = obrasDoRecorte.map(id => calcLaborCostByEmployee(data, days, id));
+    const todos = data.employees.map(e => ({ name: e.name, obra: obraName(e.obra), total: mapas.reduce((t, mapa) => t + (mapa.get(e.id) || 0), 0) }))
       .filter(i => i.total > 0).sort((a, b) => b.total - a.total);
     /** @param {{total:number}[]} lista */
     const soma = lista => lista.reduce((t, i) => t + i.total, 0);

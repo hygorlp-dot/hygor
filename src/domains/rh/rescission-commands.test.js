@@ -151,5 +151,7 @@ describe("comandos de rescisão trabalhista", () => {
     expect(editado).toMatchObject({ avisoDias:45, avisoSugerido:39 });
     expect(editado.totalLiquido).toBeCloseTo(4500, 6);
     expect(criar({ avisoDias:-1 }).reason).toMatch(/não podem ser negativos/i);
+    expect(criar({ avisoDias:91 }).reason).toBe("O aviso prévio tem no máximo 90 dias.");
+    expect(criar({ avisoDias:90 }).ok).toBe(true);
   });
 });

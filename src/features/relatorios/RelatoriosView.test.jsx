@@ -118,3 +118,20 @@ it('a lista por profissional inclui encargos e feriado e soma o indicador, no to
     expect(linhas().reduce((t,[,v])=>t+v,0)).toBeCloseTo(indicador(),2);
   }finally{vi.useRealTimers();}
 });
+
+it('profissional sem obra fica fora da lista e do indicador em todas as obras, e a soma continua fechando',async()=>{
+  const {laborByEmployeeScenario}=await import('../../fixtures/labor-by-employee.js');
+  const data=laborByEmployeeScenario();
+  data.employees.push({id:'e3',name:'Caio Sem Obra',active:true,startDate:'2026-01-01',obra:'',dailyRate:200});
+  data.attendance.e3={'2026-11-05':{status:'P'},'2026-11-06':{status:'P'}};
+  vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(new Date(2026,10,25,12));
+  try{
+    await act(async()=>root.render(<RelatoriosView data={data} showToast={vi.fn()} currentUser={{id:'a',role:'admin'}}/>));
+    const reais=texto=>Number(texto.replace(/[^\d,-]/g,'').replace(',','.'));
+    const indicador=reais([...container.querySelectorAll('.mrc-kpi-strip__item')].find(k=>k.textContent.includes('Mão de obra com VT/VR')).querySelector('.mrc-kpi__value').textContent);
+    const linhas=[...[...container.querySelectorAll('h3')].find(h=>h.textContent.includes('por profissional')).parentElement.querySelectorAll(':scope > div')]
+      .map(l=>[l.querySelector('p').textContent,reais(l.lastElementChild.textContent)]);
+    expect(linhas.map(([nome])=>nome)).not.toContain('Caio Sem Obra');
+    expect(linhas.reduce((t,[,v])=>t+v,0)).toBeCloseTo(indicador,2);
+  }finally{vi.useRealTimers();}
+});

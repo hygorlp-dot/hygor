@@ -450,7 +450,7 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
               )}
           </div>
         ))}
-        {calc && avisoAplica && form.incluirAviso && <Inp label="Dias de aviso prévio" type="number" min={1} value={form.avisoDias ?? ""} onChange={F("avisoDias")} placeholder={String(calc.avisoSugerido)}
+        {calc && avisoAplica && form.incluirAviso && <Inp label="Dias de aviso prévio" type="number" min={1} max={90} value={form.avisoDias ?? ""} onChange={F("avisoDias")} placeholder={String(calc.avisoSugerido)}
           description={`Aviso prévio: ${contar(calc.avisoSugerido,"dia","dias")} (30 + 3 por ano, ${contar(calc.anos,"ano completo","anos completos")}; limite de 90). Em branco, vale a sugestão.`}/>}
       </div>
       )} {/* fim {form.tipo !== "acordo_interno"} */}
