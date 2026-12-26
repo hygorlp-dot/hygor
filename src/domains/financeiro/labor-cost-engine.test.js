@@ -6,6 +6,7 @@ import { unlinkedPayrollScenario } from "../../fixtures/payroll-unlinked-work.js
 import { rebuildArchivedLaborCosts } from "../../../server/financial-archived-costs-source.js";
 import { getQ,getPayrollHolidays,getHolidayPayRule,getAtt,isEmployeeEmployedOnDate,prIsWeekdayIso } from "../ponto/attendance-engine.js";
 import { cltPayrollExpected,cltPayrollTitleScenario } from "../../fixtures/clt-payroll-title.js";
+import { laborByEmployeeScenario } from "../../fixtures/labor-by-employee.js";
 
 const dependencies = overrides => ({
   getPayrollHolidays:() => [],
@@ -17,6 +18,18 @@ const dependencies = overrides => ({
 });
 
 describe("motor financeiro de mão de obra", () => {
+  it("abre por pessoa o mesmo custo com encargos e feriado, e a soma bate com o custo por obra",()=>{
+    const data=laborByEmployeeScenario();
+    const engine=createLaborCostEngine({getPayrollHolidays,getHolidayPayRule,getAttendance:getAtt,
+      isEmployeeEmployedOnDate,isWeekdayIso:prIsWeekdayIso});
+    const days=Array.from({length:30},(_,index)=>`2026-11-${String(index+1).padStart(2,"0")}`);
+    const total=obraId=>[...engine.calculateLaborCostByEmployee(data,days,obraId).values()].reduce((a,b)=>a+b,0);
+    expect(engine.calculateLaborCostByEmployee(data,days).get("e1")).toBeCloseTo(480,2);
+    expect(engine.calculateLaborCostByEmployee(data,days,"o2").get("e1")).toBeCloseTo(240,2);
+    expect(engine.calculateLaborCostByEmployee(data,days).get("e2")).toBeCloseTo(3366.18,2);
+    for(const obraId of ["o1","o2"])expect(total(obraId)).toBeCloseTo(engine.calculateWorkLaborCost(data,obraId,days).laborCost,6);
+    expect(total()).toBeCloseTo(3846.18,2);
+  });
   it("usa bruto e encargos por competência no mesmo CLT de R$ 5.500 líquidos",()=>{
     const data=cltPayrollTitleScenario();
     const engine=createLaborCostEngine({getPayrollHolidays,getHolidayPayRule,getAttendance:getAtt,

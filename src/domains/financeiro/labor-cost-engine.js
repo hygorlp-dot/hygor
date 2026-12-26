@@ -92,7 +92,7 @@ export const createLaborCostEngine = ({
     const byWork = new Map();
     const bucket = obraId => {
       let item = byWork.get(obraId);
-      if (!item) { item = { laborCost:0, benefitCost:0, chargesCost:0, roles:new Map() }; byWork.set(obraId, item); }
+      if (!item) { item = { laborCost:0, benefitCost:0, chargesCost:0, roles:new Map(), people:new Map() }; byWork.set(obraId, item); }
       return item;
     };
     const roleBucket=(item,employee,date)=>{
@@ -110,6 +110,7 @@ export const createLaborCostEngine = ({
       const charges = amount * (factorByMode[remunerationModeOnDate(employee, date)] || 0);
       item.laborCost += amount + charges;
       item.chargesCost += charges;
+      item.people.set(employee.id, (item.people.get(employee.id) || 0) + amount + charges);
       roleBucket(item,employee,date).laborCost+=amount+charges;
     };
     // CLT com salário mensal no cadastro (decisão do dono, 28/10/2026): o
@@ -228,5 +229,15 @@ export const createLaborCostEngine = ({
     calculateCurrentCostsByWork:(data,days=[])=>[...costsByWorkForPeriod(data,days)].map(([obraId,item])=>({obraId,laborCost:item.laborCost,benefitCost:item.benefitCost,chargesCost:item.chargesCost,totalCost:item.laborCost+item.benefitCost})),
     calculateCurrentCost,
     calculateWorkLaborCost,
+    // Mesmo custo (com encargos e provisões, sem VT/VR) aberto por pessoa.
+    // Não inclui custo arquivado, que não guarda o nome de quem trabalhou.
+    calculateLaborCostByEmployee:(data,days=[],obraId="")=>{
+      const total=new Map();
+      for(const [id,item] of costsByWorkForPeriod(data,days)){
+        if(obraId&&id!==String(obraId))continue;
+        for(const [employeeId,cost] of item.people)total.set(employeeId,(total.get(employeeId)||0)+cost);
+      }
+      return total;
+    },
   };
 };

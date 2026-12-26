@@ -773,7 +773,7 @@ Confirme a obra e o orçamento usado no planejamento.
 3. Defina datas e duração. Em Calendário de trabalho, os botões marcados mostram a semana de trabalho. Confira o ano dos feriados e use Salvar calendario para aplicar. Dia, Semana, Mês e Colunas, acima do cronograma, ajustam a visualização. Em Áreas do planejamento, escolha Cronograma, Compromissos e restrições ou Desempenho.
 4. Se aparecer Vínculos do cronograma exigem conferência, confira com o administrador os planos, as tarefas e as versões. Não apague uma tarefa nem escolha um orçamento só pela semelhança do nome. Enquanto houver ambiguidade, o cronograma não pode ser editado.
 5. Se aparecer Resolver salvamento, confira a edição protegida antes de continuar. Após falha de armazenamento, use Verificar armazenamento; após conflito, consulte a versão atual e faça a escolha indicada.
-6. Compare Evolução informada e Valor do avanço informado com Medição aprovada. Consulte o boletim em Avanço físico e confira os vínculos por item, mesmo com 100% por valor. Em Resultado no DRE, consulte o custo do mês, se tiver acesso. O avanço oficial depende de boletins técnicos aprovados.
+6. Compare Evolução informada e Valor do avanço informado com Medição aprovada. Consulte o boletim em Avanço físico e confira os vínculos por item, mesmo com 100% por valor. Em Resultado no DRE, consulte o custo do mês, se tiver acesso; em mês fechado, aparece o valor do fechamento. O avanço oficial depende de boletins técnicos aprovados.
 7. Em Materiais e compras, escolha a etapa e confira necessidade, insumos e estoque livre. Em Pedidos da etapa, veja previsão e recebimento dos pedidos vinculados à solicitação. Use Abrir pedido para conferir as remessas em Compras. Estoque e pedidos por material abrangem a obra inteira.
 8. Para aprovação e versões preservadas, abra Mais detalhes e depois Linha de base aprovada e índice de prazo (SPI). Prepare uma proposta e solicite aprovação ao administrador ou à diretoria. Essa área tem uma ajuda própria.
 
@@ -1666,7 +1666,7 @@ Ao salvar, o Histórico abre no registro novo, com Gerar PDF.
 
 ### O que merece atenção
 
-Confirme os valores com o RH. Aviso prévio indenizado usa 30 dias fixos: um valor mensal, ou metade no acordo. Os 3 dias por ano de casa da Lei 12.506/2011 não entram no cálculo.
+Confirme os valores com o RH. Valor mensal, Adiantamentos e Dias de aviso prévio vêm sugeridos, com a origem abaixo do campo, e podem ser alterados. CLT usa o salário do cadastro; sem ele, diária × 26. Adiantamentos traz o saldo, sem as parcelas de folhas fechadas. O aviso prévio soma 3 dias por ano completo aos 30, até 90 (Lei 12.506/2011); metade no acordo.
 
 <a id="guia-rh_indic"></a>
 
@@ -1742,7 +1742,7 @@ Selecione a obra e a competência desejada.
 4. Compare com as medições e demais registros da mesma obra e período. Em Compras, Abrir DRE desta competência e Conferir medição no DRE levam ao detalhe do custo de origem.
 5. DRE PDF e Excel completo ficam no cabeçalho. Para cancelar uma despesa, abra o menu ⋯ e informe o motivo.
 6. No detalhamento de custos de uma obra e mês, use Conferir notas e medições com o fechamento. A coluna Diferença mostra razão atual menos fechamento. Abra as pendências de origem ou rateio e confira a etapa no orçamento de controle. A consulta preserva o fechamento.
-7. Se aparecer Cálculo local da obra, os valores foram calculados com os dados disponíveis no app. Use Tentar de novo; DRE PDF fica indisponível até o servidor retornar o demonstrativo.
+7. Se aparecer Cálculo local da obra, os valores foram calculados com os dados disponíveis no app. Use Tentar de novo; DRE PDF fica indisponível até o servidor retornar o demonstrativo. Se aparecer Mês fechado, os números daqui são recalculados com o cadastro de hoje; o valor oficial do fechamento está no DRE da empresa.
 8. Na visão Obra, abra Conciliação integrada ao DRE. Administradores e Financeiro sem restrição por obra podem consultar a Chave da NF-e e o ID do Pix. Use Filtrar registros da nota ou Selecionar esse movimento e confira Movimento bancário, Registro existente no DRE e Valor a vincular antes de Confirmar vínculo. A consulta não cria pagamentos, notas ou entradas de estoque.
 9. Locação de equipamentos: o custo entra na obra que usou o equipamento, pelos dias de uso, na linha (-) Locação de equipamentos, mesmo quando o equipamento é da própria empresa. A receita só entra quando é recebida: fatura com baixa confirmada no extrato ou crédito classificado como receita de locação. No consolidado, ela aparece em Locação de equipamentos recebida. Por isso, uma locação para obra própria ainda não recebida deixa o consolidado negativo nesse valor.
 10. Na DRE de locações da MRC (consolidado e empresa), receita e repasse recebidos de faturas anteriores a novembro de 2026 ficam fora; manutenção, lançamentos e recebimentos registrados permanecem. Antes de 11/2026, o custo segue na obra da ARCD.
@@ -2227,7 +2227,7 @@ Tenha o boletim aprovado, o número da nota ou fatura, o vencimento e o valor ef
 ### Como fazer
 
 1. Escolha a Obra das medições. Abaixo do nome aparecem a modalidade do contrato (por exemplo, Somente mão de obra (MO)) e a forma de cobrança. Os indicadores mostram Faturado (cobranças lançadas), Recebido (baixas confirmadas), Pendente (faturado ainda não recebido) e Falta receber do contrato (contrato vigente menos o recebido). Use Situação da cobrança para ver só vencidas, a vencer ou recebidas. Em parcela sem data, use Definir vencimento. Sem valor de contrato no cadastro da obra, o saldo aparece como Contrato não informado: ajuste o cadastro em Obras.
-2. Sem medições, use Nova medição a faturar para lançar a primeira cobrança; Gerar parcelas cria as parcelas fixas do contrato. Se houver boletins aprovados sem faturamento, use Abrir medições da obra para conferir o boletim de origem. Ver cobrança abre a parcela. Voltar a Avanço físico retoma a obra.
+2. Sem medições, use Nova medição a faturar para lançar a primeira cobrança; Gerar parcelas cria as parcelas fixas do contrato e mostra o Total a gerar e quantas já existem e serão mantidas. Se houver boletins aprovados sem faturamento, use Abrir medições da obra para conferir o boletim de origem. Ver cobrança abre a parcela. Voltar a Avanço físico retoma a obra.
 3. Na parcela, abra Origem, documento e recebimentos. Use Editar dados da cobrança para informar documento, emissão, vencimento e retenção conforme a nota ou fatura.
 4. Consultar, registrar e estornar são permissões distintas: se faltar uma opção, peça ao administrador que confira seu acesso. Use Registrar recebimento e confirme somente o valor que entrou e a data real. Confira Saldo após a baixa antes de confirmar.
 5. Use Ver na Conciliação para consultar os movimentos já vinculados. Para desfazer uma baixa manual, abra o menu ⋯ da medição, use Estornar recebimentos e informe o motivo.
@@ -2287,7 +2287,7 @@ Defina a pergunta e escolha qual relatório responde a ela.
 4. Em Caixa de obra, confira o saldo acumulado das obras com caixa ativo.
 5. Em Relatório de compras, use De e Até para filtrar pela data do pedido. Use Obra e Quem pagou para refinar a consulta.
 6. Quando houver impressão ou exportação, confira a prévia antes de compartilhar.
-7. Em Painel analítico, Mão de obra com VT/VR soma a mão de obra própria, com encargos e provisões, e os benefícios VT/VR (vale-transporte e vale-refeição) do período. Não inclui materiais, terceirizados nem equipamentos: para o custo completo da obra, use o DRE obras.
+7. Em Painel analítico, Mão de obra com VT/VR soma a mão de obra própria, com encargos e provisões, e os benefícios VT/VR (vale-transporte e vale-refeição) do período. Não inclui materiais, terceirizados nem equipamentos: para o custo completo da obra, use o DRE obras. A lista por profissional usa o mesmo cálculo, sem VT/VR, e soma esse valor: depois dos dez maiores vêm Outros profissionais e Histórico arquivado.
 
 ### Como conferir se deu certo
 

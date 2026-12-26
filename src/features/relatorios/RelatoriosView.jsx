@@ -10,13 +10,12 @@ import { Termo } from "../../design-system/patterns/Termo.jsx";
 import { RecordAction } from "../../design-system/primitives/RecordAction.jsx";
 import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
 import { origemPagamentoLabel, statusPagamentoPedido } from "../../domains/compras/calculations.js";
-import { calcObraLaborCost, calcProjecaoContratoObra, calcRelatorioMensal } from "../../domains/financeiro/legacy-calculations.js";
+import { calcLaborCostByEmployee, calcObraLaborCost, calcProjecaoContratoObra, calcRelatorioMensal } from "../../domains/financeiro/legacy-calculations.js";
 import { calculateWorkCash as calcCaixaObra } from "../../domains/financeiro/work-cash.js";
 import { CONTRACT_LABELS as contractLabels } from "../../domains/licenciamento/legacy-checklists.js";
 import { getAtt, getDays, getHolidayPayRule, getPayrollHolidays, isEmployeeEmployedOnDate, prIsWeekdayIso } from "../../domains/ponto/attendance-engine.js";
 import { isLeaveStatus } from "../../domains/ponto/attendance-status.js";
 import LaborProjectionReport from "../../domains/ponto/components/LaborProjectionReport.jsx";
-import { calculateAttendanceDayCost } from "../../domains/ponto/payroll.js";
 import { resolveEmployeeAttendanceObraId, resolveHolidayObraId } from "../../domains/ponto/permissions.js";
 import { RESCISSION_TYPE_LABEL as rescissionLabels } from "../../domains/rh/rescission-calculations.js";
 import { useWorkspaceState } from "../../navigation/workspace-session.jsx";
@@ -543,33 +542,20 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
     custoTotal: r.totalCost,
   }));
 
-  const topCost = useMemo(() => data.employees.map(e => {
-    let total = 0;
-
-    days.forEach(d => {
-      if (!isEmployeeEmployedOnDate(e, d)) return;
-      if (holidaysInMonth.includes(d)) return;
-      const record = getAtt(data, e.id, d);
-      const obraDoDia = resolveEmployeeAttendanceObraId({
-        data,
-        employee:e,
-        date:d,
-        record,
-      });
-      if (filterObra !== "all" && obraDoDia !== filterObra) return;
-      total += calculateAttendanceDayCost({ employee:e, record, config:data.config }).laborCost;
-    });
-
-    holidaysInMonth.forEach(h => {
-      if (!isEmployeeEmployedOnDate(e, h)) return;
-      const obraDoDia = resolveHolidayObraId({ data, employee:e, holidayIso:h });
-      if (filterObra !== "all" && obraDoDia !== filterObra) return;
-      total += Number(getHolidayPayRule(data, e, h, payrollHolidays).amount || 0);
-    });
-
-    return { name: e.name, obra: obraName(e.obra), total };
-  }).filter(i => i && i.total > 0).sort((a, b) => b.total - a.total).slice(0, 10),
-    [data, filterObra, days, holidaysInMonth, payrollHolidays, obraPorIdRel]);
+  // Mesmo cálculo da folha e do DRE (com encargos e provisões, sem VT/VR):
+  // as linhas somam o valor do indicador no mesmo recorte.
+  const topCost = useMemo(() => {
+    const porPessoa = calcLaborCostByEmployee(data, days, filterObra === "all" ? "" : filterObra);
+    const todos = data.employees.map(e => ({ name: e.name, obra: obraName(e.obra), total: porPessoa.get(e.id) || 0 }))
+      .filter(i => i.total > 0).sort((a, b) => b.total - a.total);
+    /** @param {{total:number}[]} lista */
+    const soma = lista => lista.reduce((t, i) => t + i.total, 0);
+    const outros = todos.slice(10), arquivado = totals.laborCost - soma(todos);
+    return [...todos.slice(0, 10),
+      { name: `Outros ${contar(outros.length, "profissional", "profissionais")}`, obra: "", total: soma(outros) },
+      { name: "Histórico arquivado", obra: "Sem nome na origem", total: arquivado },
+    ].filter(i => i.total >= 0.005);
+  }, [data, filterObra, days, totals.laborCost, obraPorIdRel]);
 
   const exportObraCosts = async () => {
     if (exportando) return;

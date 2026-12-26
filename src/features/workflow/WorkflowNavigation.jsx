@@ -63,7 +63,7 @@ export function DreIntegration({kind,currentUser,obraId="",year,month,period="me
     const query=canReadWork?consultarDreCanonico:consultarDreEmpresaCanonico;
     query(scope).then(result=>{
       if(token!==request.current)return;
-      setState(result?.status===200&&result.source==="canonical_ledger"?{loading:false,current:result.current,error:result.current?"":"Projeção ainda indisponível para este recorte."}:{loading:false,current:null,error:result?.error||"Não foi possível consultar o DRE."});
+      setState(result?.status===200&&["canonical_ledger","closed_snapshot"].includes(result.source)?{loading:false,current:result.current,closed:!!result.closed,error:result.current?"":"Projeção ainda indisponível para este recorte."}:{loading:false,current:null,error:result?.error||"Não foi possível consultar o DRE."});
     }).catch(()=>{if(token===request.current)setState({loading:false,current:null,error:"Não foi possível consultar o DRE."});});
     return()=>{request.current+=1;};
   },[open,allowed,canReadWork,validPeriod,key]);
@@ -79,6 +79,7 @@ export function DreIntegration({kind,currentUser,obraId="",year,month,period="me
     </div>}
     {open&&allowed&&validPeriod&&<div id={id} className="dre-integration__values" aria-live="polite">
       {state.loading?<p>Consultando o razão…</p>:state.error?<p role="alert">{state.error}</p>:metrics?.map(metric=><div key={metric.label}><span>{metric.label}</span><strong>{metric.value==null?"Não disponível neste recorte":metric.value.toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</strong></div>)}
+      {state.closed&&<p>Mês fechado: valores do fechamento.</p>}
       {!!scope.obraId&&kind==="rentals"&&<p>Receita externa e manutenção da frota são consultadas no DRE consolidado da empresa.</p>}
     </div>}
     </details>

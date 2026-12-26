@@ -1,6 +1,6 @@
 import { describe,expect,it } from "vitest";
 import {
-  ADVANCE_COMMAND,advanceDeductionForPeriod,applyAdvanceCommand,buildAdvanceInstallments,
+  ADVANCE_COMMAND,advanceBalance,advanceDeductionForPeriod,applyAdvanceCommand,buildAdvanceInstallments,
 } from "./advance-commands.js";
 import { isDateInClosedPeriod } from "../financeiro/workflows.js";
 
@@ -107,5 +107,41 @@ describe("D01: adiantamento e descontos em períodos fechados",()=>{
   it("não ignora parcela fechada posterior em parcelamento",()=>{
     const created=create(base(),{installmentCount:3});
     expect(cancel({...created.data,titulosFolha:[{...title,periodoInicio:"2026-08-01",periodoFim:"2026-08-05"}]}).ok).toBe(false);
+  });
+});
+
+// Decisão do responsável em 26/12/2026: a rescisão sugere o saldo do adiantamento.
+describe("advanceBalance: saldo do adiantamento depois das folhas fechadas",()=>{
+  const parcelas=buildAdvanceInstallments({advanceId:"a1",amount:900,installmentCount:3,firstDueDate:"2026-08-05",frequency:"quinzenal"});
+  const adiantamento={id:"a1",empId:"e1",date:"2026-07-28",amount:900,status:"ativo",installments:parcelas};
+  const folha=(periodoInicio,periodoFim,extra)=>({id:`t-${periodoInicio}`,employeeId:"e1",periodoInicio,periodoFim,status:"em_aberto",...extra});
+  const saldo=data=>advanceBalance({advances:[adiantamento],...data},"e1");
+  it("sem folha fechada, o saldo é o valor original",()=>{
+    expect(saldo({})).toEqual({original:900,descontado:0,saldo:900});
+  });
+  it("abate só as parcelas vencidas em folha fechada da própria pessoa",()=>{
+    const titulosFolha=[folha("2026-07-21","2026-08-05"),folha("2026-08-06","2026-08-20",{employeeId:"outro"})];
+    expect(saldo({titulosFolha})).toEqual({original:900,descontado:300,saldo:600});
+  });
+  it("quitado: todas as parcelas em folhas fechadas zeram o saldo",()=>{
+    const titulosFolha=[folha("2026-07-21","2026-08-05"),folha("2026-08-06","2026-08-20"),folha("2026-08-21","2026-09-05")];
+    expect(saldo({titulosFolha})).toEqual({original:900,descontado:900,saldo:0});
+  });
+  it("folha cancelada ou reaberta não conta como desconto",()=>{
+    expect(saldo({titulosFolha:[folha("2026-07-21","2026-08-05",{status:"cancelado"})]}).saldo).toBe(900);
+  });
+  it("adiantamento legado sem parcelas vence na própria data",()=>{
+    const legado={id:"a2",empId:"e1",date:"2026-07-05",amount:300,status:"ativo"};
+    expect(advanceBalance({advances:[legado]},"e1").saldo).toBe(300);
+    expect(advanceBalance({advances:[legado],titulosFolha:[folha("2026-06-21","2026-07-05")]},"e1")).toEqual({original:300,descontado:300,saldo:0});
+  });
+  it("ignora adiantamento cancelado e o de outra pessoa",()=>{
+    const advances=[{...adiantamento,status:"cancelado"},{...adiantamento,id:"a3",empId:"outro"}];
+    expect(advanceBalance({advances},"e1")).toEqual({original:0,descontado:0,saldo:0});
+  });
+  it("no holerite CLT só abate o adiantamento incluído no título",()=>{
+    const clt=ids=>[folha("2026-08-01","2026-08-31",{origem:"holerite_clt",adiantamentoIds:ids})];
+    expect(saldo({titulosFolha:clt([])}).descontado).toBe(0);
+    expect(saldo({titulosFolha:clt(["a1"])}).descontado).toBe(600);
   });
 });

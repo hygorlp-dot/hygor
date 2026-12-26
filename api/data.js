@@ -2377,7 +2377,10 @@ async function handler(req, res, {readOnlyReview=false,interOverlapProof}={}) {
         current:currentPayload,
         history,
         ...(bankTraces&&{bankTraces}),
-        ...(companyStatement?{closedHistory:historyIds.filter(id=>frozenById.has(id)).map(id=>id.slice(0,7))}:{}),
+        // DRE obras recalcula com o cadastro atual: só avisa que a competência tem
+        // fechamento na empresa, sem entregar nenhum valor do fechamento.
+        ...(companyStatement?{closedHistory:historyIds.filter(id=>frozenById.has(id)).map(id=>id.slice(0,7))}
+          :closedCompanyDreFor(atual,year,month)?{companyClosed:true}:{}),
       });
     }
 

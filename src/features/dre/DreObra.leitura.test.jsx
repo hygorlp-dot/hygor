@@ -8,6 +8,8 @@ import {createRoot} from 'react-dom/client';
 vi.mock('../../api',async importOriginal=>({...await importOriginal(),consultarDreCanonico:vi.fn(async()=>({ok:true}))}));
 vi.mock('../../hooks/useBreakpoint',()=>({useBreakpoint:()=>({isDesktop:true,isMobile:false,cols:4,formGrid:'1fr 1fr'})}));
 const {DRE}=await import('./DreObra.jsx');
+const {consultarDreCanonico}=await import('../../api');
+const {WorkflowContext}=await import('../workflow/WorkflowNavigation.jsx');
 const {ChartLegend}=await import('../../legacy/ui.jsx');
 
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
@@ -51,4 +53,26 @@ it('composição com transferência líquida negativa mostra valores em reais, s
   expect(texto).toMatch(/-R\$\s?300,00|R\$\s?-300,00/);
   expect(texto).toContain('inclui transferência líquida negativa');
   expect(composicaoCustos({laborCost:600,equipCost:400,totalCustos:1000})).toBe('Custo do período: MO própria 60,0% · Equipamentos 40,0%');
+});
+
+// L1 (26/12/2026): mês fechado na empresa é avisado no DRE obras; o valor oficial fica no DRE da empresa.
+it('mês fechado avisa que os números são recalculados e leva ao DRE da empresa só quem tem acesso',async()=>{
+  const navigate=vi.fn(),abrir=usuario=>act(async()=>root.render(<WorkflowContext.Provider value={{navigate,scopes:{},intent:null}}>
+    <DRE data={data} update={vi.fn()} showToast={vi.fn()} currentUser={usuario} dispatchCommand={vi.fn()}/></WorkflowContext.Provider>));
+  const botao=()=>[...container.querySelectorAll('button')].find(b=>b.textContent==='Abrir DRE da empresa');
+  await abrir(user);
+  expect(container.textContent).not.toContain('Mês fechado');
+  consultarDreCanonico.mockResolvedValue({ok:true,status:200,source:'canonical_ledger',companyClosed:true,current:null});
+  try{
+    act(()=>root.unmount());root=createRoot(container);await abrir(user);
+    const aviso=[...container.querySelectorAll('[role=status]')].find(a=>a.textContent.includes('Mês fechado'));
+    expect(aviso.textContent).toContain('Esta tela recalcula os números com o cadastro de hoje. O valor oficial do fechamento está no DRE da empresa.');
+    await act(async()=>botao().click());
+    const agora=new Date();
+    expect(navigate).toHaveBeenCalledWith('dre_emp',{year:agora.getFullYear(),month:agora.getMonth()});
+    act(()=>root.unmount());root=createRoot(container);
+    await abrir({id:'e',nome:'Eng',role:'engenheiro',accessTabs:['dre']});
+    expect(container.textContent).toContain('Mês fechado');
+    expect(botao()).toBeUndefined();
+  }finally{consultarDreCanonico.mockResolvedValue({ok:true});}
 });

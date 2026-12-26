@@ -95,3 +95,26 @@ it('ao sair e voltar, mês e visão continuam os escolhidos, e mês futuro é av
   expect(mes().value).toBe(escolhido);
   expect(container.textContent).toContain('Visão consolidada de receita, custo e resultado por obra.');
 });
+
+// L2 (26/12/2026): a lista por profissional usa o custo da folha e do DRE e soma o indicador.
+it('a lista por profissional inclui encargos e feriado e soma o indicador, no total e por obra',async()=>{
+  const {laborByEmployeeScenario}=await import('../../fixtures/labor-by-employee.js');
+  vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(new Date(2026,10,25,12));
+  try{
+    await act(async()=>root.render(<RelatoriosView data={laborByEmployeeScenario()} showToast={vi.fn()} currentUser={{id:'a',role:'admin'}}/>));
+    const reais=texto=>Number(texto.replace(/[^\d,-]/g,'').replace(',','.'));
+    const indicador=()=>reais([...container.querySelectorAll('.mrc-kpi-strip__item')].find(k=>k.textContent.includes('Mão de obra com VT/VR')).querySelector('.mrc-kpi__value').textContent);
+    const linhas=()=>[...[...container.querySelectorAll('h3')].find(h=>h.textContent.includes('por profissional')).parentElement.querySelectorAll(':scope > div')]
+      .map(l=>[l.querySelector('p').textContent,reais(l.lastElementChild.textContent)]);
+    // Ana: (2 dias + 2 feriados) × R$ 100 × 1,20 = R$ 480 (antes, R$ 400 sem encargo).
+    // Bruno: salário de R$ 2.100 × 1,6029 = R$ 3.366,18 (antes, fora da lista por não ter diária).
+    expect(linhas()).toEqual([['Bruno Mensalista',3366.18],['Ana Diarista',480]]);
+    expect(indicador()).toBe(3846.18);
+    expect(linhas().reduce((t,[,v])=>t+v,0)).toBeCloseTo(indicador(),2);
+    const obra=[...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='o2'));
+    await act(async()=>{Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(obra,'o2');obra.dispatchEvent(new Event('change',{bubbles:true}));});
+    // Na Horizonte, Ana tem um dia e o feriado de 20/11, pago pela obra do último dia trabalhado.
+    expect(linhas()).toEqual([['Bruno Mensalista',3366.18],['Ana Diarista',240]]);
+    expect(linhas().reduce((t,[,v])=>t+v,0)).toBeCloseTo(indicador(),2);
+  }finally{vi.useRealTimers();}
+});

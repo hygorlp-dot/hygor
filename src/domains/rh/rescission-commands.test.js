@@ -136,4 +136,20 @@ describe("comandos de rescisão trabalhista", () => {
     ));
     expect(result.reason).toMatch(/desfaça a conciliação/i);
   });
+
+  // Decisão do responsável em 26/12/2026: aviso de 30 dias + 3 por ano completo, editável.
+  it("grava o aviso prévio proporcional calculado no servidor e aceita os dias editados", () => {
+    const criar = overrides => applyRescissionCommand(base(), command(
+      RESCISSION_COMMAND.PAYROLL_RESCISSION_CREATED,
+      { rescission:raw({ incluirAviso:true, incluirSaldo:false, incluir13:false, incluirFerias:false, demissao:"2029-07-28", ...overrides }) },
+    ));
+    const sugerido = criar().data.rescisoes[0];
+    expect(sugerido).toMatchObject({ anos:3, avisoDias:39, avisoSugerido:39 });
+    expect(sugerido.avisoPrevio).toBeCloseTo(3900, 6);
+    expect(sugerido.totalLiquido).toBeCloseTo(3900, 6);
+    const editado = criar({ avisoDias:45 }).data.rescisoes[0];
+    expect(editado).toMatchObject({ avisoDias:45, avisoSugerido:39 });
+    expect(editado.totalLiquido).toBeCloseTo(4500, 6);
+    expect(criar({ avisoDias:-1 }).reason).toMatch(/não podem ser negativos/i);
+  });
 });

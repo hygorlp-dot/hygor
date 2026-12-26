@@ -17,7 +17,7 @@ export const createFinancialCalculationEngine = ({
   getAttendanceStatus,
   ...laborDependencies
 } = {}) => {
-  const { calculateWorkLaborCost } = createLaborCostEngine(laborDependencies);
+  const { calculateWorkLaborCost, calculateLaborCostByEmployee } = createLaborCostEngine(laborDependencies);
   const dre = createDreCalculations({
     getDays,
     getQ,
@@ -38,6 +38,7 @@ export const createFinancialCalculationEngine = ({
 
   return {
     calcObraLaborCost:calculateWorkLaborCost,
+    calcLaborCostByEmployee:calculateLaborCostByEmployee,
     calcEquipCustoObra,
     calcEquipFaturamentoEmpresa,
     ...dre,
