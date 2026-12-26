@@ -12,7 +12,8 @@ const botao=texto=>[...container.querySelectorAll('button')].find(item=>item.tex
 const INTERNOS=['conversa do cliente','WhatsApp do financeiro'];
 
 it('ao compartilhar sem suporte do aparelho, o cliente recebe o PDF com mensagem que não fala com a equipe interna',async()=>{
-  const fetchMock=vi.fn(async()=>new Response(new Blob(['%PDF-']),{status:200,headers:{'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="prestacao-contas-2026-11.pdf"'}}));
+  const fetchMock=// Resposta montada à mão: no Node 22 o Response nativo não lê o Blob do jsdom.
+  vi.fn(async()=>({ok:true,headers:new Headers({'Content-Disposition':'attachment; filename="prestacao-contas-2026-11.pdf"'}),blob:async()=>new Blob(['%PDF-'],{type:'application/pdf'})}));
   vi.stubGlobal('fetch',fetchMock);
   URL.createObjectURL=vi.fn(()=>'blob:teste');URL.revokeObjectURL=vi.fn();
   vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(()=>{});
