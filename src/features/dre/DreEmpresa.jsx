@@ -585,7 +585,7 @@ td.val{text-align:right;font-weight:700;min-width:110px}
       <section className="dre-company-panel dre-company-intelligence">
         <div className="dre-ai-command">
           <div className="dre-ai-score">
-            <span>Saúde financeira</span>
+            <span><Termo dica="Começa em 100 e perde 18 por obra crítica, 8 por obra em atenção, 20 se o EBITDA for negativo e 12 se menos de 70% do faturado das obras foi recebido.">Saúde financeira</Termo></span>
             <strong>{diagnosticoGerencial.score}</strong>
             <small>de 100 · {contar(diagnosticoGerencial.criticos,"crítica","críticas")}, {diagnosticoGerencial.atencao} atenção</small>
           </div>

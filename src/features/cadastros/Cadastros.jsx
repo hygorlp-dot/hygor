@@ -17,6 +17,7 @@ import { ModalComposicao, ModalMaterial } from "../../domains/estoque/LegacyEdit
 import { DEFAULT_WORK_EXPENSE_CATEGORIES as OUTRAS_CATEGORIAS, workExpenseCategories as categoriasDesp } from "../../domains/dre/work-expense-categories.js";
 import { OPERATIONAL_COMMAND } from "../../domains/sync/operational-commands";
 import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
+import { useWorkspaceState } from "../../navigation/workspace-session.jsx";
 import { useWorkflow } from "../workflow/WorkflowNavigation.jsx";
 
 const normal = valor => String(valor || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -110,7 +111,7 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
   // Usuários moram na Central do administrador; o atalho abre direto essa área.
   const abrirAtalho = tab => tab === "admin_central" && navigate ? navigate(tab, {}, { action: "open-users" }) : onTab?.(tab);
   const { cols, formGrid } = useBreakpoint();
-  const [sec,   setSec]   = useState("menu");
+  const [sec,   setSec]   = useWorkspaceState("cad", "secao", "menu");
   const [busca, setBusca] = useState("");
 
   const [uniModal,  setUniModal]  = useState(null);
@@ -389,40 +390,38 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
         <div style={{display:"grid",gridTemplateColumns:cols(1,2,2),gap:"var(--arcd-space-2)"}}>
           <Card id="unidades" titulo="Unidades de medida"
                 qtd={unidades.length}
-                sub="sc, m, kg... a base de tudo que se mede"/>
+                sub="Sc, m, kg... a base de tudo que se mede"/>
           <Card id="materiais" titulo="Insumos"
                 qtd={materiais.length}
-                sub="cimento, tijolo, aço e demais itens do orçamento"/>
+                sub="Cimento, tijolo, aço e demais itens do orçamento"/>
           <Card id="fornecedores" titulo="Fornecedores"
                 qtd={fornec.length}
-                sub="quem vende para a empresa, em cotações e pedidos"/>
+                sub="Quem vende para a empresa, em cotações e pedidos"/>
           <Card id="terceirizados" titulo="Terceirizados"
                 qtd={(data.terceirizados||[]).length}
-                sub="empreiteiras e equipes contratadas"/>
+                sub="Empreiteiras e equipes contratadas"/>
           <Card id="composicoes" titulo="Composições"
                 qtd={(data.composicoes||[]).length + compsEmpresa.length}
-                sub="composições da empresa e de baixa automática do estoque"/>
+                sub="Composições da empresa e de baixa automática do estoque"/>
           <Card id="fases" titulo="Fases do quadro"
                 qtd={(data.fases||[]).length}
-                sub="as colunas do Kanban de obras"/>
+                sub="As colunas do quadro de obras"/>
           <Card id="categorias" titulo="Categorias do DRE"
                 qtd={categoriasDesp(data).length}
-                sub="como as despesas se agrupam no resultado"/>
+                sub="Como as despesas se agrupam no resultado"/>
         </div>
 
         <p className="arcd-body-muted">
-          Obras, Equipes e Usuários têm cadastro próprio, com regras de contrato,
-          CLT e permissão. Para não haver duas versões do mesmo dado, edite-os
-          nas telas deles.
+          Obras, Equipes e Usuários são editados nas telas deles.
         </p>
 
         <div style={{display:"grid",gridTemplateColumns:cols(1,3,3),gap:"var(--arcd-space-2)"}}>
           {podeAcessarAba(currentUser,"obras")&&<Card titulo="Obras" qtd={(data.obras||[]).length}
-                sub="contratos, Kanban" atalho="obras" destino="Obras"/>}
+                sub="Contratos e quadro" atalho="obras" destino="Obras"/>}
           {podeAcessarAba(currentUser,"equipe")&&<Card titulo="Equipes" qtd={contar((data.employees||[]).filter(e=>e.active!==false).length,"funcionário","funcionários")}
-                sub="equipe ativa" atalho="equipe" destino="Equipes"/>}
+                sub="Equipe ativa" atalho="equipe" destino="Equipes"/>}
           {podeAcessarAba(currentUser,"admin_central")&&<Card titulo="Usuários" qtd={(data.usuarios||[]).length}
-                sub="acesso e papéis" atalho="admin_central" destino="Central do administrador"/>}
+                sub="Acesso e papéis" atalho="admin_central" destino="Central do administrador"/>}
         </div>
       </>)}
 
@@ -478,7 +477,7 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
       {sec === "fases" && (<>
         <Voltar/>
         <p className="arcd-body-muted">
-          As colunas do quadro Kanban. Editar cor, ordem e nome é mais natural
+          As colunas do quadro de obras. Editar cor, ordem e nome é mais natural
           no próprio quadro, onde você vê o efeito.
         </p>
         {[...(data.fases||[])].sort((a,b)=>a.ordem-b.ordem).map(f => (

@@ -2,7 +2,7 @@ import { ChevronDown } from "lucide-react";
 import {Button as StandardButton} from '../../components/ui/button.jsx';
 import {Input as StandardInput} from '../../components/ui/input.jsx';
 import {SelectControl} from '../../design-system/primitives/Select.jsx';
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react";
 import { consultarGestaoDre, executarComandoConciliacao } from "../../api.js";
 import { findReconciliationCategory, normalizeCategorySearch } from "../../domains/conciliacao/categories.js";
 import CategoryCombobox from "../conciliacao/CategoryCombobox.jsx";
@@ -10,6 +10,7 @@ import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
 import { D4_ACTION, isD4Restricted } from "../../domains/administracao/d4-action-restrictions.js";
 import AnnualDre from "./AnnualDre.jsx";
 import DreIdentityLookup from "./DreIdentityLookup.jsx";
+import { fmtDateFull, fullMonth } from "../../legacy/format.js";
 import "./dre-reconciliation-manager.css";
 
 const money = cents => (Number(cents || 0) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -76,11 +77,11 @@ export default function DreReconciliationManager({ data, currentUser, update, ob
     &&(!direction||item.effect===(direction==="in"?"cash_in":"cash_out"))
     &&(!category||(item.category||"outros")===category)
     &&(!note||["nota_fiscal","pagamento_nota"].includes(item.sourceType)&&String(item.sourceId)===String(note.id))
-    &&matches(`${item.date} ${item.description} ${workName(item.obraId)} ${item.sourceId} ${item.category} ${categoryInfo(item).label} ${categoryInfo(item).groupLabel}`,search));
+    &&matches(`${item.date} ${fmtDateFull(item.date)} ${item.description} ${workName(item.obraId)} ${item.sourceId} ${item.category} ${categoryInfo(item).label} ${categoryInfo(item).groupLabel}`,search));
   const eligibleBanks=banks.filter(item=>["pendente","parcial"].includes(item.status)&&item.remainingCents>0&&!item.hold&&!item.canonicalSettlementLinked);
   const available=eligibleBanks.filter(item=>
     (!direction||item.direction===direction)
-    &&matches(`${item.date} ${item.description} ${workName(item.obraId)}`,bankSearch));
+    &&matches(`${item.date} ${fmtDateFull(item.date)} ${item.description} ${workName(item.obraId)}`,bankSearch));
   const allocations=(report?.allocations||[]).filter(item=>item.status==="active"&&matchesWork(item));
   const held=banks.filter(item=>item.hold);
   const save = async (type,payload) => {
@@ -128,20 +129,20 @@ export default function DreReconciliationManager({ data, currentUser, update, ob
         {note&&<div className="dre-reconciliation__actions"><p>Registros da NF-e {note.numero||note.id}</p><StandardButton type="button" variant="quiet" onClick={()=>{setNote(null);setEventId("");setAmount("");}}>Remover filtro da NF-e</StandardButton></div>}
         <form ref={linkForm} onSubmit={event=>{event.preventDefault();save("LINK_PARTIAL_CASH",{transactionId:bankId,eventId,amount:Number(amount)});}}>
           <div className="dre-reconciliation__grid">
-            <label className="dre-reconciliation__field">1. Movimento bancário<SelectControl required disabled={busy||loading} value={bankId} onChange={event=>{setBankId(event.target.value);setEventId("");setAmount("");}}><option value="">Selecione uma entrada ou saída</option>{available.map(item=><option key={item.id} value={item.id}>{item.date} · {item.direction==="in"?"Entrada":"Saída"} · {item.description} · saldo {money(item.remainingCents)}</option>)}</SelectControl></label>
-            <label className="dre-reconciliation__field">2. Registro existente no DRE<SelectControl required disabled={!bank||busy||loading} value={eventId} onChange={event=>{setEventId(event.target.value);setAmount("");}}><option value="">Selecione um registro já lançado</option>{candidates.map(item=><option key={item.id} value={item.id}>{workName(item.obraId)} · {item.date} · {item.description} · {categoryInfo(item).label} · {item.funding?"Aporte · ":""}saldo {money(item.remainingCents)}</option>)}</SelectControl></label>
+            <label className="dre-reconciliation__field">1. Movimento bancário<SelectControl required disabled={busy||loading} value={bankId} onChange={event=>{setBankId(event.target.value);setEventId("");setAmount("");}}><option value="">Selecione uma entrada ou saída</option>{available.map(item=><option key={item.id} value={item.id}>{fmtDateFull(item.date)} · {item.direction==="in"?"Entrada":"Saída"} · {item.description} · saldo {money(item.remainingCents)}</option>)}</SelectControl></label>
+            <label className="dre-reconciliation__field">2. Registro existente no DRE<SelectControl required disabled={!bank||busy||loading} value={eventId} onChange={event=>{setEventId(event.target.value);setAmount("");}}><option value="">Selecione um registro já lançado</option>{candidates.map(item=><option key={item.id} value={item.id}>{workName(item.obraId)} · {fmtDateFull(item.date)} · {item.description} · {categoryInfo(item).label} · {item.funding?"Aporte · ":""}saldo {money(item.remainingCents)}</option>)}</SelectControl></label>
             <label className="dre-reconciliation__field">3. Valor a vincular (R$)<StandardInput required type="number" min="0.01" step="0.01" max={bank&&entry?Math.min(bank.remainingCents,entry.remainingCents)/100:undefined} disabled={!entry||busy||loading} value={amount} onChange={event=>setAmount(event.target.value)}/></label>
           </div>
-          {bank&&entry&&<p className="dre-reconciliation__preview">{workName(entry.obraId)} → {entry.description}<br/>{categoryInfo(entry).label} · competência {entry.competence||"do lançamento original"}<br/>Disponível no banco: <strong>{money(bank.remainingCents)}</strong> · disponível no registro: <strong>{money(entry.remainingCents)}</strong><br/>O vínculo preserva a categoria, a competência e os valores já registrados.</p>}
+          {bank&&entry&&<p className="dre-reconciliation__preview">{workName(entry.obraId)} → {entry.description}<br/>{categoryInfo(entry).label} · competência {entry.competence?`${fullMonth(Number(entry.competence.slice(5,7))-1)} ${entry.competence.slice(0,4)}`:"do lançamento original"}<br/>Disponível no banco: <strong>{money(bank.remainingCents)}</strong> · disponível no registro: <strong>{money(entry.remainingCents)}</strong><br/>O vínculo preserva a categoria, a competência e os valores já registrados.</p>}
           {bank&&!candidates.length&&<p className="dre-reconciliation__preview">Nenhum registro disponível neste filtro. Ajuste a categoria ou a busca para localizar o pagamento existente.</p>}
-          <StandardButton variant="secondary" className="arcd-btn" data-size="sm" type="submit" disabled={!entry||!bank||busy||loading}>{busy?"Salvando…":"Confirmar vínculo"}</StandardButton>
+          <StandardButton variant="secondary" className="arcd-btn" data-size="sm" type="submit" disabled={!entry||!bank||busy||loading} disabledReason={busy||loading?"":"Escolha o movimento bancário e o registro do DRE."}>{busy?"Salvando…":"Confirmar vínculo"}</StandardButton>
         </form>
         {allocations.length>0&&<div className="dre-reconciliation__history"><h3>Vínculos confirmados</h3>{allocations.map(link=>{
           const target=entries.find(item=>item.id===link.eventId),movement=allBanks.find(item=>item.id===link.transactionId);
           const action=link.sourceType==="medicao"?D4_ACTION.UNLINK_RECEIPT:link.sourceType==="nota_fiscal"?D4_ACTION.UNLINK_PAYMENT:undefined;
-          return <div key={link.id} className="dre-reconciliation__link"><div><strong>{money(link.amountCents)} · {workName(link.obraId)}</strong><p>{movement?.date} · {movement?.description}</p><small>→ {target?.description||link.eventId}</small></div>{!isD4Restricted(currentUser,action)&&<StandardButton variant="secondary" type="button" className="arcd-btn" data-size="sm" disabled={busy} onClick={()=>{setReverseId(link.id);setReason("");}}>Desfazer vínculo</StandardButton>}</div>;
+          return <Fragment key={link.id}><div className="dre-reconciliation__link"><div><strong>{money(link.amountCents)} · {workName(link.obraId)}</strong><p>{movement?`${fmtDateFull(movement.date)} · ${movement.description||"Movimento sem descrição"}`:"Movimento não disponível"}</p><small>→ {target?.description||"Registro sem descrição"}</small></div>{!isD4Restricted(currentUser,action)&&<StandardButton variant="secondary" type="button" className="arcd-btn" data-size="sm" disabled={busy} onClick={()=>{setReverseId(link.id);setReason("");}}>Desfazer vínculo</StandardButton>}</div>
+        {reverseId===link.id&&<form className="dre-reconciliation__reverse" onSubmit={event=>{event.preventDefault();save("REVERSE_PARTIAL_CASH",{transactionId:link.transactionId,allocationId:link.id,reason});}}><label className="dre-reconciliation__field">Motivo para desfazer<StandardInput required autoFocus value={reason} onChange={event=>setReason(event.target.value)} maxLength={500}/></label><p>O pagamento original será preservado.</p><StandardButton variant="secondary" type="submit" className="arcd-btn" data-size="sm" disabled={busy}>Confirmar remoção do vínculo</StandardButton><StandardButton variant="secondary" type="button" className="arcd-btn" data-size="sm" disabled={busy} onClick={()=>setReverseId("")}>Cancelar</StandardButton></form>}</Fragment>;
         })}</div>}
-        {reverseId&&<form className="dre-reconciliation__reverse" onSubmit={event=>{event.preventDefault();const link=allocations.find(item=>item.id===reverseId);if(link)save("REVERSE_PARTIAL_CASH",{transactionId:link.transactionId,allocationId:link.id,reason});}}><label className="dre-reconciliation__field">Motivo para desfazer<StandardInput required value={reason} onChange={event=>setReason(event.target.value)} maxLength={500}/></label><p>O pagamento original será preservado.</p><StandardButton variant="secondary" type="submit" className="arcd-btn" data-size="sm" disabled={busy}>Confirmar remoção do vínculo</StandardButton><StandardButton variant="secondary" type="button" className="arcd-btn" data-size="sm" disabled={busy} onClick={()=>setReverseId("")}>Cancelar</StandardButton></form>}
         {(report.issues||[]).filter(item=>item.code==="NATIVE_TITLE_WITHOUT_DRE_CLASSIFICATION"&&matchesWork(item)).map(item=><p key={item.sourceId} className="dre-reconciliation__hold">{item.description} Referência: {item.sourceId}</p>)}
       </>}
     </div>}

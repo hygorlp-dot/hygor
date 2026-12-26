@@ -12,7 +12,7 @@ for(const width of [1440,390])test(`arrastar, confirmar e recuperar documento em
  await page.reload();await expect(page.getByRole('button',{name,exact:true})).toBeVisible();expect(errors).toEqual([]);
 });
 test('modelo completa subpastas sem duplicar e preserva documentos',async({page})=>{
- await enter(page);const complete=page.getByRole('button',{name:'Criar pastas padrão',exact:true});if(await complete.isVisible()){await complete.click();await expect(page.getByRole('status').filter({hasText:'Alteração salva.'})).toBeVisible();}
+ await enter(page);await page.locator('summary[aria-label="Mais ações dos arquivos"]').click();const complete=page.getByRole('button',{name:'Criar pastas padrão',exact:true});if(await complete.isVisible()){await complete.click();await expect(page.getByRole('status').filter({hasText:'Alteração salva.'})).toBeVisible();}else await page.keyboard.press('Escape');
  const sidebar=page.locator('.work-files-sidebar');await expect(sidebar.getByRole('button',{name:'Projetos de Arquitetura',exact:true})).toHaveCount(1);await expect(sidebar.getByRole('button',{name:'Projetos de Engenharia',exact:true})).toHaveCount(1);
  await page.reload();await expect(sidebar.getByRole('button',{name:'Projetos de Arquitetura',exact:true})).toHaveCount(1);await expect(page.getByRole('button',{name:'contrato-arrastado-1440.txt',exact:true})).toBeVisible();await page.screenshot({path:'artifacts/files-drop-default-folders.png',fullPage:true});
 });

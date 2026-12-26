@@ -164,3 +164,19 @@ it('sem composição, o serviço leva a criar uma; sem insumo, o erro fica no ca
   expect(dialogo.querySelectorAll('[aria-invalid="true"]')).toHaveLength(2);
   expect(dispatch).not.toHaveBeenCalled();
 });
+
+it('Abaixo do mínimo filtra o saldo e Mostrar todo o saldo desfaz',async()=>{
+  await render(comSaldo);
+  const lista=()=>[...container.querySelectorAll('.stock-balance-row')].map(l=>l.querySelector('button').textContent);
+  expect(lista()).toEqual(['Cimento','Areia']);
+  await act(async()=>container.querySelector('.mrc-kpi__action').click());
+  expect(lista()).toEqual(['Cimento']);
+  await act(async()=>naPagina(container,'Mostrar todo o saldo').click());
+  expect(lista()).toEqual(['Cimento','Areia']);
+});
+
+it('insumos aparecem em páginas de 30',async()=>{
+  await abrir({...vazio,materiais:Array.from({length:31},(_,i)=>({id:`m${i}`,descricao:`Material ${i}`,unidade:'un'}))},vi.fn(),'Insumos');
+  expect(container.querySelectorAll('button[aria-label^="Editar insumo"]')).toHaveLength(30);
+  expect(container.textContent).toContain('de 31 insumos');
+});

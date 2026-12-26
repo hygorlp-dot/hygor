@@ -155,7 +155,7 @@
 }
 
 /* Patrimônio da empresa: tabela alinhada com uma ação direta e menu. */
-.patrimonio-lista { border: var(--arcd-border-width) solid var(--arcd-border-default); background: var(--arcd-surface-card); border-radius: var(--arcd-box-radius); padding: var(--arcd-space-2) var(--arcd-space-5) var(--arcd-space-1); }
+.patrimonio-lista { border: var(--arcd-border-width) solid var(--arcd-border-default); background: var(--arcd-surface-card); border-radius: var(--arcd-box-radius); padding: var(--arcd-space-2) var(--arcd-box-padding) var(--arcd-space-1); }
 .patrimonio-lista__nota { margin: var(--arcd-space-2) 0 var(--arcd-space-1); font-size: .8125rem; color: var(--arcd-text-secondary); }
 
 .patrimonio-lista__cabecalho,
@@ -177,19 +177,7 @@
 .patrimonio-lista__local > span:first-child { font-size: .875rem; }
 .patrimonio-lista__num { text-align: right; font-variant-numeric: tabular-nums; font-size: .875rem; }
 .patrimonio-lista__acoes { display: flex; justify-content: flex-end; gap: var(--arcd-space-1); }
-.patrimonio-lista__menu { position: relative; }
-.patrimonio-lista__popover {
-  position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 168px;
-  display: flex; flex-direction: column; padding: var(--arcd-space-1);
-  background: var(--arcd-surface-card); border: var(--arcd-border-width) solid var(--arcd-border-default); border-radius: var(--arcd-box-radius);
-  box-shadow: var(--arcd-shadow-hairline);
-}
-.patrimonio-lista__popover > button {
-  min-height: 40px; padding: 0 var(--arcd-space-3); border: 0; border-radius: var(--arcd-radius-control); background: transparent;
-  color: var(--arcd-text-primary); font: inherit; font-size: .875rem; text-align: left; cursor: pointer;
-}
-.patrimonio-lista__popover > button:hover,
-.patrimonio-lista__popover > button:focus-visible { background: var(--arcd-surface-page); }
+.patrimonio-lista__cabecalho .patrimonio-lista__num { font-size: inherit; }
 
 /* Abas de fluxo (FlowTabs: Folha, Compras e outros) no mesmo padrão sublinhado. */
 @media screen {

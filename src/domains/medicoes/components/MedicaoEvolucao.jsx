@@ -4,11 +4,12 @@ import { useBreakpoint } from '../../../hooks/useBreakpoint';
 import { thirdPartyMeasurementsForProject, linkStageToTask, thirdPartyProgressByTask } from '../../terceirizados/obra-measurements';
 import { thirdPartySpecialty as specInfo } from '../../terceirizados/catalog';
 import { OPERATIONAL_COMMAND } from '../../sync/operational-commands';
-import { uid, fmt, pct1, obraContextoSalvo, today, fmtDateFull } from '../../../legacy/format.js';
+import { uid, fmt, obraContextoSalvo, today, fmtDateFull } from '../../../legacy/format.js';
 import { C } from '../../../legacy/palette.js';
 import { contar, UI_TEXT } from '../../../design-system/copy.js';
 import { pedirMotivo } from '../../../design-system/confirmacao.js';
 import { formatProgress } from '../progress-presentation.js';
+import { RecordMore } from '../../../design-system/primitives/RecordMore.jsx';
 import { EmptyState } from '../../../design-system/patterns/FeedbackState.jsx';
 import { SelectControl } from '../../../design-system/primitives/Select.jsx';
 import { Btn, Ic, LoadingState, Inp, Badge, Modal } from '../../../legacy/ui.jsx';
@@ -29,6 +30,8 @@ import { RecordListPagination } from '../../../design-system/data/RecordListPagi
 import { Button as StandardButton } from '../../../components/ui/button.jsx';
 import { ProgressPercentageField } from './ProgressPercentageField.jsx';
 
+/** @param {number | string | undefined} v */
+const pct = v => `${formatProgress(v || 0)}%`;
 const Terceiros = lazy(() => import('../../terceirizados/components/TerceirosView'));
 
 // Contratos de terceirizados por medição desta obra, dentro da aba Medição.
@@ -97,9 +100,9 @@ export function TerceirosNaMedicao({ data, obraId, tarefas, currentUser, dispatc
                 </p>
               </div>
               <div style={{ textAlign: isMobile ? "left" : "right" }}>
-                <p style={{ fontSize: "var(--arcd-type-card-title)", fontWeight:"var(--arcd-font-weight-semibold)" }}>{pct1(c.avancoAprovado)}</p>
+                <p style={{ fontSize: "var(--arcd-type-card-title)", fontWeight:"var(--arcd-font-weight-semibold)" }}>{pct(c.avancoAprovado)}</p>
                 <p style={{ fontSize:"var(--arcd-type-caption)", color: "var(--arcd-text-secondary)" }}>
-                  físico aprovado{c.avancoEnviado > c.avancoAprovado + 0.001 ? ` · ${pct1(c.avancoEnviado)} com os pendentes` : ""}
+                  físico aprovado{c.avancoEnviado > c.avancoAprovado + 0.001 ? ` · ${pct(c.avancoEnviado)} com os pendentes` : ""}
                 </p>
               </div>
             </div>
@@ -125,7 +128,7 @@ export function TerceirosNaMedicao({ data, obraId, tarefas, currentUser, dispatc
                         <p style={{ fontSize:"var(--arcd-type-label)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-text-primary)" }}>{e.nome} <span style={{ fontWeight: "var(--arcd-font-weight-regular)", color: "var(--arcd-text-secondary)" }}>· {fmt(e.valor)}</span></p>
                         <div style={{ marginTop: "var(--arcd-space-1)", height: 5, background: "var(--arcd-border-default)", borderRadius: "var(--arcd-radius-pill)", overflow: "hidden", position: "relative" }}>
                           <div style={{ position: "absolute", inset: 0, width: `${e.pctEnviado}%`, background: "color-mix(in srgb, var(--arcd-warning-text) 40%, transparent)" }} />
-                          <div style={{ position: "absolute", inset: 0, width: `${e.pctAprovado}%`, background: e.pctAprovado >= 100 ? "var(--arcd-success-text)" : "var(--arcd-action-primary)" }} />
+                          <div style={{ position: "absolute", inset: 0, width: `${e.pctAprovado}%`, background: "var(--arcd-text-secondary)" }} />
                         </div>
                       </div>
                       {tarefas.length > 0 ? (
@@ -294,7 +297,7 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
       update(atual => rebuildTechnicalMeasurementProjection({ ...atual, medicoesObra: [...(atual.medicoesObra || []), medicao] }, obraId, new Date().toISOString()));
     }
     setConfModal("");
-    showToast?.(`Medição ${medicao.numero} confirmada: ${pct1(avancoFisico)} físico.`);
+    showToast?.(`Medição ${medicao.numero} confirmada: ${pct(avancoFisico)} físico.`);
   };
 
   /** @param {{status?:string}} m */
@@ -305,7 +308,7 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
       showToast?.("A medição já possui faturamento. Cancele o documento financeiro antes.","error");return;
     }
     const motivo=await pedirMotivo({title:`Cancelar o boletim ${m.numero}?`,confirmLabel:"Cancelar boletim",
-      description:`${obras.find(o=>o.id===obraId)?.name||"Obra"} · ${fmtDateFull(m.data)} · ${pct1(m.avancoFisico)} de avanço físico. ${medicoesObra.filter(ativo).length>1?"O avanço oficial volta ao boletim anterior":"Sem outro boletim, o avanço oficial volta a zero"}, e este fica no histórico.`});
+      description:`${obras.find(o=>o.id===obraId)?.name||"Obra"} · ${fmtDateFull(m.data)} · ${pct(m.avancoFisico)} de avanço físico. ${medicoesObra.filter(ativo).length>1?"O avanço oficial volta ao boletim anterior":"Sem outro boletim, o avanço oficial volta a zero"}, e este fica no histórico.`});
     if(!motivo)return;
     const agora=new Date().toISOString();
     if(dispatchCommand){
@@ -369,7 +372,7 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
   const ultimoBoletimAtivo = medicoesObra.filter(ativo).at(-1);
   /** @type {[string, string | number, string][]} */
   const indicadores = [
-    ["Evolução por valor", resumo.temBaseValor ? pct1(resumo.avancoFisico) : "Sem base de valor", "Ponderada pelo custo dos serviços"],
+    ["Evolução por valor", resumo.temBaseValor ? pct(resumo.avancoFisico) : "Sem base de valor", "Ponderada pelo custo dos serviços"],
     ["Serviços", resumo.total, "Cadastrados no Planejamento"],
     ["Medidos pelo diário", resumo.peloDiario, `${contar(resumo.total - resumo.peloDiario,"serviço","serviços")} por outra origem`],
     ["Dias trabalhados", resumo.diasTotais, "Somados nos diários de obra"],
@@ -389,10 +392,14 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
 
   return (
     <div className="measurement-surface" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-box-gap)" }}>
-      <PageHeader headingLevel={obraIdFixo?2:1} className="workspace-header" title="Avanço físico" />
+      <PageHeader headingLevel={obraIdFixo?2:1} className="workspace-header" title="Avanço físico"
+        secondaryActions={tarefas.length>0&&onAbrirPlanejamento && <Btn v="secondary" onClick={()=>onAbrirPlanejamento(obraId)}>Abrir Planejamento</Btn>}
+        primaryAction={<Btn v={tarefas.length?"primary":"secondary"} onClick={abrirConfirmacao} disabled={!tarefas.length} aria-describedby={tarefas.length?undefined:"medicao-sem-servicos"}>
+          <Ic n="check" /> Confirmar medição
+        </Btn>} />
       <ScopeNote title="Orçamento de controle da medição">
         {orc ? `V${orc.versionNumber||1} · ${orc.nome||orc.codigo||"Orçamento sem nome"}. ` : "Sem orçamento de controle ativo. "}
-        O avanço oficial da obra vem do boletim aprovado.
+        O diário e os terceirizados sugerem o avanço; o oficial é o do boletim confirmado. Para corrigir, confirme um novo boletim.
       </ScopeNote>
 
       {/* Resumo */}
@@ -406,7 +413,7 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
         <Alert role="status" aria-label="Como iniciar a medição">
           <AlertDescription>
             <div className="flex flex-col gap-3">
-              <p><strong>Esta obra ainda não tem serviços no Planejamento.</strong> O boletim de medição precisa deles. Cadastre os serviços no Planejamento e vincule as etapas dos contratos.</p>
+              <p id="medicao-sem-servicos"><strong>Esta obra ainda não tem serviços no Planejamento.</strong> O boletim de medição precisa deles. Cadastre os serviços no Planejamento e vincule as etapas dos contratos.</p>
               <p>Enquanto isso, você já pode medir as etapas dos contratos de terceirizados.</p>
               <div className="flex flex-wrap gap-2">
                 {onAbrirPlanejamento && <Btn size="sm" onClick={()=>onAbrirPlanejamento(obraId)}>Abrir Planejamento</Btn>}
@@ -418,12 +425,11 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
       )}
 
       {/* Tabela de evolucao */}
-      {tarefas.length>0&&<RecordListPagination pagination={servicesPage} label="serviços"/>}
       <div style={{ background: "var(--arcd-surface-card)", border: "var(--arcd-border-width) solid var(--arcd-border-default)", borderRadius: "var(--arcd-box-radius)", overflow: "hidden" }}>
         <div style={{ padding: "var(--arcd-space-3)", borderBottom: "var(--arcd-border-width) solid var(--arcd-border-default)" }}>
           {obraIdFixo?<h3 className="arcd-heading-section">Evolução por serviço</h3>:<h2 className="arcd-heading-section">Evolução por serviço</h2>}
           <p className="arcd-body-muted">A evolução por valor pondera o custo dos serviços vinculados. O Planejamento acompanha o avanço pela duração das tarefas.</p>
-          {tarefas.length>0&&<div style={{marginTop:"var(--arcd-space-3)"}}><Inp label="Buscar serviço da medição" value={serviceSearch} onChange={setServiceSearch} placeholder="Nome do serviço"/></div>}
+          {tarefas.length>0&&<div style={{marginTop:"var(--arcd-space-3)"}}><Inp label="Buscar serviço da medição" value={serviceSearch} onChange={setServiceSearch} placeholder="Nome do serviço"/><RecordListPagination pagination={servicesPage} label="serviços"/></div>}
         </div>
         {visibleServices.length === 0 ? (
           <p style={{ padding: "var(--arcd-space-5)", fontSize: "var(--arcd-type-body)", color: "var(--arcd-text-secondary)", textAlign: "center" }}>
@@ -438,18 +444,18 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
                 <div style={{ display: "flex", gap: "var(--arcd-space-2)", marginTop: "var(--arcd-space-half)", flexWrap: "wrap" }}>
                   <span style={{ fontSize:"var(--arcd-type-label)", fontWeight:"var(--arcd-font-weight-semibold)",
                                  color: "var(--arcd-text-secondary)" }}>
-                    {t.origemProgresso === "diario" ? "pelo diário de obra"
-                      : t.origemProgresso === "medicao_oficial" ? "medição oficial"
-                      : t.origemProgresso === "medicao" ? "ajustado na medição"
-                      : "informado no Planejamento"}
+                    Origem: {t.origemProgresso === "diario" ? "diário de obra"
+                      : t.origemProgresso === "medicao_oficial" ? "boletim confirmado"
+                      : t.origemProgresso === "medicao" ? "ajuste na medição"
+                      : "Planejamento"}
                   </span>
                   {t.diasTrabalhados > 0 && (
                     <span style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>{contar(t.diasTrabalhados,"dia trabalhado","dias trabalhados")}</span>
                   )}
                   {t.custo > 0 && <span style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>{fmt(t.custo)}</span>}
                   {terceiro && (
-                    <span style={{ fontSize:"var(--arcd-type-label)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-action-primary)" }}
-                      title={terceiro.fontes.map(f => `${f.contrato} · ${f.etapa}: ${f.pct}%`).join("\n")}>
+                    <span style={{ fontSize:"var(--arcd-type-label)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-text-secondary)" }}
+                      title={terceiro.fontes.map(f => `${f.contrato} · ${f.etapa}: ${formatProgress(f.pct)}%`).join("\n")}>
                       terceirizado: {formatProgress(terceiro.pct)}% aprovado
                     </span>
                   )}
@@ -459,16 +465,11 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
             </div>
             <div style={{ marginTop: "var(--arcd-space-2)", height: 6, background: "var(--arcd-border-default)", borderRadius: "var(--arcd-radius-pill)", overflow: "hidden" }}>
               <div style={{ height: "100%", width: `${t.progresso}%`,
-                            background: "var(--arcd-action-primary)", borderRadius: "var(--arcd-radius-pill)" }} />
+                            background: "var(--arcd-text-secondary)", borderRadius: "var(--arcd-radius-pill)" }} />
             </div>
           </div>;
         })}
       </div>
-
-      <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", lineHeight: "var(--arcd-line-height-normal)", padding: "var(--arcd-space-0) var(--arcd-space-1)" }}>
-        O diário e as medições dos terceirizados sugerem o avanço. O número oficial é o do boletim confirmado;
-        para corrigir, confirme um novo boletim.
-      </p>
 
       {/* Boletim de medição: confirma o avanço contra o diário */}
       <div style={{ background: "var(--arcd-surface-card)", border: "var(--arcd-border-width) solid var(--arcd-border-default)", borderRadius: "var(--arcd-box-radius)", overflow: "hidden" }}>
@@ -481,13 +482,6 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
             <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", marginTop: "var(--arcd-space-half)" }}>
               Registram o avanço físico oficial da obra em cada data
             </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {!tarefas.length&&<p id="medicao-sem-servicos" className="arcd-body-muted">Bloqueado: o boletim precisa dos serviços do Planejamento.</p>}
-            {tarefas.length>0&&onAbrirPlanejamento && <Btn size="sm" v="secondary" onClick={()=>onAbrirPlanejamento(obraId)}>Abrir Planejamento</Btn>}
-            <Btn size="sm" v={tarefas.length?"primary":"secondary"} onClick={abrirConfirmacao} disabled={!tarefas.length} aria-describedby={tarefas.length?undefined:"medicao-sem-servicos"}>
-              <Ic n="check" /> Confirmar medição
-            </Btn>
           </div>
         </div>
         {medicoesObra.length === 0 ? (
@@ -512,8 +506,7 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
                     </p>
                   </div>
                   <div style={{ textAlign: "right" }}>
-                    <p style={{ fontSize: "var(--arcd-type-card-title)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-action-primary)",
-                                fontFamily: "var(--arcd-font-sans)" }}>{pct1(m.avancoFisico)}</p>
+                    <p style={{ fontSize: "var(--arcd-type-card-title)", fontWeight:"var(--arcd-font-weight-semibold)" }}>{pct(m.avancoFisico)}</p>
                     <p style={{ fontSize:"var(--arcd-type-caption)", color: "var(--arcd-text-secondary)" }}>{cancelada?"não vale para o avanço":"físico confirmado"}</p>
                   </div>
                 </div>
@@ -526,7 +519,7 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
                     <StandardButton variant="secondary" onClick={()=>navigate("medicoes",{obraId},{
                       action:"open-client-billing",record:{measurementId:faturamento.id},
                     })}>Ver cobrança</StandardButton>}
-                  {ultimoBoletimAtivo?.id===m.id&&!faturamento&&<Btn size="sm" v="destructive" onClick={() => removerMedicaoObra(m)}>Cancelar boletim</Btn>}
+                  {ultimoBoletimAtivo?.id===m.id&&!faturamento&&<RecordMore label={`Mais ações da medição ${m.numero}`}><Btn size="sm" v="destructive" onClick={() => removerMedicaoObra(m)}>Cancelar boletim</Btn></RecordMore>}
                 </div>
               </div>
             );
@@ -543,7 +536,7 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
         <div className="measurement-contract-choices">
           <p>Escolha o contrato para registrar o percentual executado de cada etapa.</p>
           {contratosMedicao.map(contrato=><Btn key={contrato.id} v="secondary" full onClick={()=>abrirTerceiro(contrato.id, contrato.etapas.length > 0)}>
-            <span>{contrato.nome}<small style={{display:"block"}}>{contrato.etapas.length ? `${pct1(contrato.avancoAprovado)} aprovado · ${contar(contrato.etapas.length,"etapa","etapas")}` : "Cadastrar etapas antes de medir"}</small></span>
+            <span>{contrato.nome}<small style={{display:"block"}}>{contrato.etapas.length ? `${pct(contrato.avancoAprovado)} aprovado · ${contar(contrato.etapas.length,"etapa","etapas")}` : "Cadastrar etapas antes de medir"}</small></span>
             <Ic n="chevR" />
           </Btn>)}
           {!contratosMedicao.length && <p>Nenhum contrato de terceirizado por medição nesta obra. Cadastre o contrato e suas etapas em RH → Terceiros.</p>}
@@ -567,23 +560,23 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
             <Inp label="Data efetiva da medição" type="date" value={confData} onChange={setConfData}/>
             <div style={{ border: "var(--arcd-border-width) solid var(--arcd-border-default)", borderRadius: "var(--arcd-box-radius)", overflow: "hidden" }}>
               {tarefas.map(t => {
-                const conf = Number(confPct[t.id]) || 0;
+                const conf = Number(confPct[t.id]) || 0, vazio = String(confPct[t.id] ?? "").trim() === "";
                 const terc = avancoTerceiros.get(t.id);
                 const div = Math.round((conf - propostaBoletim(t)) * 100) / 100;
                 return (
                   <div key={t.id} className="measurement-entry-row">
                     <div style={{ minWidth: 0 }}>
-                      <p style={{ fontSize: "var(--arcd-type-body)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.nome}</p>
+                      <p className="brk" style={{ fontSize: "var(--arcd-type-body)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-text-primary)" }}>{t.nome}</p>
                       <p style={{ fontSize:"var(--arcd-type-caption)", color: "var(--arcd-text-secondary)" }}>
                         {t.origemProgresso === "diario" ? "diário" : "avanço atual"}: {formatProgress(t.progresso || 0)}%
-                        {terc && <span style={{ color: "var(--arcd-action-primary)", fontWeight:"var(--arcd-font-weight-semibold)" }}> · terceirizado aprovado: {formatProgress(terc.pct)}%</span>}
+                        {terc && ` · terceirizado aprovado: ${formatProgress(terc.pct)}%`}
                       </p>
                     </div>
                     <ProgressPercentageField label={`Percentual de ${t.nome}`} value={confPct[t.id] ?? ""} previous={propostaBoletim(t)}
                       onChange={(/** @type {string} */ value)=>setConfPct(p=>({...p,[t.id]:value}))} />
                     <span style={{ fontSize:"var(--arcd-type-label)", textAlign: "right", fontWeight:"var(--arcd-font-weight-semibold)",
-                                   color: div > 0 ? "var(--arcd-action-primary)" : div < 0 ? "var(--arcd-danger-text)" : "var(--arcd-text-secondary)" }}>
-                      {div === 0 ? "confere" : `${div > 0 ? "+" : ""}${div}%`}
+                                   color: vazio ? "var(--arcd-warning-text)" : div < 0 ? "var(--arcd-danger-text)" : "var(--arcd-text-secondary)" }}>
+                      {vazio ? "Em branco: grava 0%" : div === 0 ? "confere" : `${div > 0 ? "+" : ""}${formatProgress(div)}%`}
                     </span>
                   </div>
                 );
@@ -598,7 +591,7 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
       )}
       {fatModal&&<Modal title={`Faturar medição técnica ${fatModal.numero}`} onClose={()=>setFatModal(null)}>
         <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
-          <ScopeNote title="Avanço físico confirmado">{pct1(fatModal.avancoFisico)}</ScopeNote>
+          <ScopeNote title="Avanço físico confirmado">{pct(fatModal.avancoFisico)}</ScopeNote>
           {faturamentoPreview?.ok&&"measurement" in faturamentoPreview&&faturamentoPreview.measurement
             ? <ScopeNote title="Valor a faturar">{fmt(faturamentoPreview.measurement.valorPrevisto)} · conforme o contrato e o avanço ainda não faturado</ScopeNote>
             : <p role="alert">{faturamentoPreview?.error}</p>}

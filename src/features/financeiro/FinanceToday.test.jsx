@@ -64,7 +64,7 @@ it('revalida a ficha na fila atual e não oferece ação para registro removido'
 // FI-1/FI-2/FI-9: o vazio fala do recorte real, ocupa o lugar da tabela e oferece o próximo passo.
 it('vazio de Todas as obras não diz "esta obra", sem cabeçalho solto e com a ação recebida',()=>{
  render(<FinanceToday today="2026-01-20" work="Todas as obras" emptyAction={<button type="button">Receber documento fiscal</button>} queues={[{id:'payToday',label:'Pagar hoje',items:[],amountCents:0}]} onOpen={()=>{}}/>);
- const empty=container.querySelector('.finance-today__empty');
+ const empty=container.querySelector('.arcd-feedback-state');
  expect(empty.textContent).toContain('Nenhum título em aberto · Todas as obras.');
  expect(empty.textContent).not.toContain('esta obra');
  expect(empty.textContent).toContain('Notas fiscais, pedidos e folha lançados aparecem aqui.');
@@ -75,7 +75,7 @@ it('vazio de uma obra indica como ampliar para Todas as obras e zeros ficam marc
  const item={id:'x',description:'NF futura',obra:'Obra A',amountCents:500,dueDate:'2026-03-01'};
  render(<FinanceToday today="2026-01-20" work="Obra A" queues={[{id:'payToday',label:'Pagar hoje',items:[],amountCents:0},{id:'later',label:'Depois',items:[item],amountCents:500}]} onOpen={()=>{}}/>);
  act(()=>[...document.body.querySelectorAll('button')].find(b=>b.textContent.startsWith('Hoje ·')).click());
- const empty=container.querySelector('.finance-today__empty');
+ const empty=container.querySelector('.arcd-feedback-state');
  expect(empty.textContent).toContain('Nenhum título para hoje · Obra A.');
  expect(empty.textContent).toContain('escolha Todas as obras em Filtros');
  const chips=[...container.querySelectorAll('.finance-today__filters > button')];
@@ -92,4 +92,18 @@ it('busca sem resultado oferece limpar e a quinzena da folha aparece por extenso
  expect(container.textContent).not.toContain('2ª quinzena');
  act(()=>[...container.querySelectorAll('button')].find(b=>b.textContent==='Limpar busca').click());
  expect(container.textContent).toContain('2ª quinzena de 10/2026');
+});
+
+it('ordena por saldo e pagina sem mudar o total da fila',()=>{
+ const items=Array.from({length:14},(_,i)=>({id:`n${i}`,description:`NF ${i}`,obra:'Obra A',amountCents:(i+1)*100,dueDate:`2026-03-${String(i+1).padStart(2,'0')}`,direction:'A pagar'}));
+ render(<FinanceToday today="2026-01-20" work="Obra A" queues={[{id:'later',label:'Depois',items,amountCents:10500}]} onOpen={()=>{}}/>);
+ const ids=()=>[...container.querySelectorAll('tbody tr')].map(row=>row.dataset.record);
+ const clicar=texto=>act(()=>[...container.querySelectorAll('button')].find(b=>b.textContent.startsWith(texto)).click());
+ expect(ids()).toHaveLength(12);expect(ids()[0]).toBe('n0');
+ expect(container.textContent).toContain('1–12 de 14 títulos');
+ clicar('Próxima');expect(ids()).toEqual(['n12','n13']);
+ clicar('Saldo em aberto');expect(ids()[0]).toBe('n13');expect(ids()).toHaveLength(12);
+ expect(container.querySelector('th[aria-sort]').getAttribute('aria-sort')).toBe('descending');
+ expect(container.querySelector('.finance-today__total').textContent).toMatch(/105,00/);
+ expect([...container.querySelectorAll('.finance-today__mobile option')][0].textContent).toMatch(/\(14\) · R\$\s?105,00/);
 });

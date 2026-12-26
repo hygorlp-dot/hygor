@@ -116,6 +116,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
   const [statusFilter, setStatusFilter] = useWorkspaceState('equipe','status','ativo',obraIdFixo);
   const [pendingFilter,setPendingFilter]=useWorkspaceState('equipe','pending','all',obraIdFixo);
   const [modeFilter,setModeFilter]=useWorkspaceState('equipe','mode','all',obraIdFixo);
+  const [ordem,setOrdem]=useWorkspaceState('equipe','sort',['name',1],obraIdFixo);
   const [expandedId, setExpandedId] = useWorkspaceState('equipe','selectedEmployee',null,obraIdFixo);
   const [dismissalModal, setDismissalModal] = useState(null);
   const [dismissalForm, setDismissalForm] = useState({ endDate:today(), reason:"demissao_sem_justa_causa", notes:"" });
@@ -214,7 +215,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
       return;
     }
     setModal(false); setFormErrors({});
-    showToast(form.id ? "Funcionário atualizado." : "Funcionário cadastrado.");
+    showToast(`Cadastro de ${form.name.trim()} ${form.id?"atualizado":"criado"}.`);
     }catch(error){const message=error?.message||'Falha ao salvar. Seus dados continuam no formulário.';setEmployeeSaveError(message);}
     finally{setSavingEmployee(false);}
   };
@@ -387,7 +388,9 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
   };
 
   const directory=buildEmployeeDirectory(data,{asOf:today(),canReadPay:podeGerenciarEquipe,search,work:filterObra,status:statusFilter,pending:pendingFilter,mode:modeFilter});
-  const teamPage=useRecordPage('equipe',directory.rows,JSON.stringify([search,filterObra,statusFilter,pendingFilter,modeFilter]),obraIdFixo);
+  const chaveOrdem=row=>String({work:row.workLabel,start:row.employee.startDate}[ordem[0]]??row.employee.name??'');
+  const ordenados=[...directory.rows].sort((a,b)=>chaveOrdem(a).localeCompare(chaveOrdem(b),'pt-BR')*ordem[1]);
+  const teamPage=useRecordPage('equipe',ordenados,JSON.stringify([search,filterObra,statusFilter,pendingFilter,modeFilter,ordem]),obraIdFixo);
   const clearFilters=()=>{setSearch("");setFilterObra(obraIdFixo||"all");setStatusFilter("ativo");setPendingFilter('all');setModeFilter('all');};
   const directoryFilter=(key,value)=>({search:setSearch,work:setFilterObra,status:setStatusFilter,pending:setPendingFilter,mode:setModeFilter}[key]?.(value));
   const directoryEmployee=directory.all.find(row=>row.employee.id===expandedId);
@@ -401,10 +404,10 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
         primaryAction={podeGerenciarEquipe?<Btn onClick={novoFuncionario}><Ic n="plus" /> Cadastrar funcionário</Btn>:null}
       />
 
-      <EmployeeDirectory directory={directory} pagination={teamPage} works={data.obras||[]}
+      <EmployeeDirectory directory={directory} pagination={teamPage} sort={ordem} onSort={setOrdem} works={data.obras||[]}
         filters={{search,work:filterObra,status:statusFilter,pending:pendingFilter,mode:modeFilter}} onFilter={directoryFilter} onClear={clearFilters}
         canManage={podeGerenciarEquipe} workLocked={obraIdFixo} pendingAction={pendingAction} headingLevel={obraIdFixo?3:2}
-        onOpen={employee=>podeGerenciarEquipe?openEmployee(employee):gerarFichaFuncionarioPDF(data,employee,showToast)}
+        onOpen={employee=>podeGerenciarEquipe?openEmployee(employee):setExpandedId(employee.id)}
         onDismiss={archiveEmp} onCreate={novoFuncionario} selectedId={expandedId} onDetails={setExpandedId}/>
       {expandedId&&<EmployeeDirectoryDetails row={directoryEmployee} data={data} advances={podeGerenciarEquipe?empAdvances(expandedId):[]} canManage={podeGerenciarEquipe} pendingAction={pendingAction}
         onBank={navigate&&podeAcessarAba(currentUser,'conc')?payment=>navigate('conc',{}, {action:'review-financial-origin',record:{transactionIds:[payment.transactionId],accountId:(data.transacoes||[]).find(item=>String(item.id)===String(payment.transactionId))?.contaBancariaId||'',label:`Pagamento de ${directoryEmployee?.employee.name||'funcionário'}`}}):undefined}
@@ -412,7 +415,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
         onArchive={employee=>{setErro({});setArchiveModal(employee);setArchiveReason("");}} onReactivate={reactivateEmp} onUnlink={setUnlinkModal} onAdvance={id=>{setErro({});setAdvModal(id);}} onCancelAdvance={removeAdv}/>}
 
       {modal && (
-        <Modal title={form.id ? "Editar funcionário" : "Novo funcionário"} onClose={() => {if(!savingEmployee)setModal(false);}} wide panelClass="employee-edit-modal" footer={<><p className="employee-edit-feedback" role={employeeSaveError?'alert':'status'}>{employeeSaveError||(savingEmployee?'Salvando funcionário…':'')}</p><div className="employee-edit-actions"><Btn v="ghost" disabled={savingEmployee} onClick={()=>setModal(false)}>Cancelar</Btn><Btn disabled={savingEmployee} onClick={saveEmp}><Ic n="check"/> {savingEmployee?'Salvando…':'Salvar'}</Btn></div></>}>
+        <Modal title={form.id ? "Editar funcionário" : "Cadastrar funcionário"} onClose={() => {if(!savingEmployee)setModal(false);}} wide panelClass="employee-edit-modal" footer={<><p className="employee-edit-feedback" role={employeeSaveError?'alert':'status'}>{employeeSaveError||(savingEmployee?'Salvando funcionário…':'')}</p><div className="employee-edit-actions"><Btn v="ghost" disabled={savingEmployee} onClick={()=>setModal(false)}>Cancelar</Btn><Btn disabled={savingEmployee} onClick={saveEmp}><Ic n="check"/> {savingEmployee?'Salvando…':'Salvar'}</Btn></div></>}>
           {savedEmployee&&<section className="employee-employment" aria-label="Vínculo e desligamento">
             <header><h3>Vínculo e desligamento</h3><StatusBadge tone={savedLifecycle==='ativo'?'success':savedLifecycle==='desligamento_agendado'?'warning':'neutral'}>{lifecycleLabel[savedLifecycle]}</StatusBadge></header>
             <dl><div><dt>Último dia trabalhado</dt><dd>{savedEmployee.endDate?fmtDateFull(savedEmployee.endDate):'Sem desligamento registrado'}</dd></div><div><dt>Motivo do desligamento</dt><dd>{savedEmployee.terminationReason||'Não informado'}</dd></div></dl>
@@ -524,7 +527,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
       {advCancelModal&&<Modal title="Cancelar adiantamento" onClose={()=>setAdvCancelModal(null)}><div className="team-confirm"><p>Cancele o adiantamento de <strong>{fmt(Number(advCancelModal.amount||0))}</strong>{advCancelModal.description?` (${advCancelModal.description})`:""}. O lançamento é preservado para auditoria.</p><Inp label="Motivo do cancelamento *" value={advCancelReason} error={advCancelReason.trim()?"":erro.advCancel} onChange={setAdvCancelReason} multiline placeholder="Explique por que este adiantamento está sendo cancelado"/><div><Btn v="ghost" full onClick={()=>setAdvCancelModal(null)}>Cancelar</Btn><Btn v="danger" full loading={pendingAction==="advCancel"} onClick={confirmRemoveAdv}>Confirmar cancelamento</Btn></div></div></Modal>}
 
       {advModal && (
-        <Modal title="Solicitar ou registrar adiantamento" guardEdits={!savingAdv} onClose={() => { if (!savingAdv) setAdvModal(null); }}>
+        <Modal title="Registrar adiantamento" guardEdits={!savingAdv} onClose={() => { if (!savingAdv) setAdvModal(null); }}>
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
             <Inp label="Valor *" type="number" value={advForm.amount} error={erro.amount} onChange={v => { setErro({}); setAdvForm(f => ({ ...f, amount: v })); }} />
             <Inp label="Descrição" value={advForm.description} onChange={v => setAdvForm(f => ({ ...f, description: v }))} />
@@ -543,7 +546,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
             </div>}
             <div style={{ display: "flex", gap: "var(--arcd-space-2)" }}>
               <Btn v="ghost" disabled={savingAdv} onClick={() => setAdvModal(null)} full>Cancelar</Btn>
-              <Btn v="warning" loading={savingAdv} onClick={saveAdv} full><Ic n="check" /> Confirmar parcelamento</Btn>
+              <Btn v="warning" loading={savingAdv} onClick={saveAdv} full><Ic n="check" /> Registrar adiantamento</Btn>
             </div>
           </div>
         </Modal>

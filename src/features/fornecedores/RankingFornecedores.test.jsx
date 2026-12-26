@@ -112,3 +112,28 @@ it('ordena por critério sem mudar a posição no ranking geral',async()=>{
     for(const t of linhas())expect(t.slice(0,2)).toBe(antes[t.includes('Alfa')?'Alfa':'Beta']);
   }
 });
+
+it('Situação mostra e esconde inativos, sem posição nem efeito nos indicadores',async()=>{
+  await render(data);
+  const situacao=[...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.textContent==='Ativos e inativos'));
+  const mudar=v=>act(async()=>{Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(situacao,v);situacao.dispatchEvent(new Event('change',{bubbles:true}));});
+  await mudar('1');
+  const linha=[...container.querySelectorAll('tbody tr')].find(tr=>tr.textContent.includes('Fornecedor Inativo'));
+  expect(linha.querySelector('td').textContent).toBe('Inativo');
+  expect(container.textContent).toContain('0 de 1');
+  await mudar('');
+  expect(container.textContent).not.toContain('Fornecedor Inativo');
+});
+
+it('o segundo clique inverte a ordem, o título diz o critério e quem não tem dados fica no fim',async()=>{
+  const cotacoes=[{id:'q',data:hoje,status:'aberta',itens:[{id:'i',qtd:1}],propostas:[{id:'pa',fornecedorId:'a',precos:{i:10}},{id:'pb',fornecedorId:'b',precos:{i:12}}]}];
+  await render({...data,pedidos:[],cotacoes,fornecedores:[{id:'c',nome:'Sem amostra'},{id:'a',nome:'Alfa'},{id:'b',nome:'Beta'}]});
+  const nomes=()=>[...container.querySelectorAll('.supplier-name button')].map(b=>b.textContent);
+  const preco=()=>[...container.querySelectorAll('th button')].find(b=>b.textContent.startsWith('Preço'));
+  await act(async()=>preco().click());
+  expect(nomes()).toEqual(['Alfa','Beta','Sem amostra']);
+  expect(container.querySelector('h2').textContent).toBe('Ranking por preço');
+  await act(async()=>preco().click());
+  expect(nomes()).toEqual(['Beta','Alfa','Sem amostra']);
+  expect(container.querySelector('th[aria-sort]').getAttribute('aria-sort')).toBe('ascending');
+});

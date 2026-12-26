@@ -177,3 +177,16 @@ it('WhatsApp fora do formato fica marcado, recebe o foco e não é enviado; com 
   await act(async()=>button('Salvar dados da empresa').click());
   expect(dispatchCommand).toHaveBeenCalledTimes(1);
 });
+
+it('Descartar alterações volta ao que está salvo, inclusive as alíquotas',async()=>{
+  await render(base({companyName:'MRC',hrEmail:'rh@mrc.test',aliquotaPIS:0.65}),{dispatchCommand:vi.fn()});
+  await open('Tributação');
+  await act(async()=>type(input('PIS (%)'),'9'));
+  await open('Dados da empresa');
+  await act(async()=>type(input('E-mail RH'),'outro@mrc.test'));
+  await act(async()=>button('Descartar alterações').click());
+  expect(input('E-mail RH').value).toBe('rh@mrc.test');
+  expect(container.textContent).not.toContain('Há alterações não salvas');
+  await open('Tributação');
+  expect(input('PIS (%)').value).toBe('0,65');
+});

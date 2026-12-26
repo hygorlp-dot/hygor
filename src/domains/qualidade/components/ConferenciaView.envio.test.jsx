@@ -54,3 +54,17 @@ it('vistoria encerrada escondida pelo filtro oferece Ver todas',async()=>{
   await clicar('Ver todas');
   expect(host.textContent).toContain('CONF-001');
 });
+
+it('cancelar a vistoria sem motivo acusa no campo, e o aviso some ao escrever',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true}));
+  await montar([conferencia],dispatchCommand);
+  await act(async()=>host.querySelector('.conference-list-item').click());
+  await clicar('Cancelar vistoria');
+  await clicar('Confirmar cancelamento');
+  const invalido=()=>document.querySelector('[role="dialog"] textarea[aria-invalid="true"]');
+  const campo=invalido();
+  expect(campo).toBeTruthy();
+  expect(dispatchCommand).not.toHaveBeenCalled();
+  await act(async()=>{Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(campo,'Aberta por engano');campo.dispatchEvent(new Event('input',{bubbles:true}));});
+  expect(invalido()).toBeNull();
+});

@@ -52,3 +52,22 @@ it('filtro sem resultado oferece Limpar filtros',async()=>{
   expect(host.textContent).not.toContain('Nenhum projeto com estes filtros');
   expect(host.textContent).toContain('1 projeto ·');
 });
+
+it('prazo vencido só acusa atraso no projeto em andamento',async()=>{
+  const base={sessions:[],links:[],deadline:'2020-01-10'};
+  await montar({obras:[],engineeringProjects:[{...base,id:'p1',name:'Ponte',status:'ativo',stage:'Levantamento',plannedHours:1200.5},{...base,id:'p2',name:'Muro',status:'concluido',stage:'Concluído'}]});
+  const atrasos=[...host.querySelectorAll('.engineering-blocked')].map(e=>e.textContent);
+  expect(atrasos).toEqual(['Atrasado · 10/01/2020']);
+  expect(host.textContent).toContain('/ 1.200,5 h');
+});
+
+it('projeto concluído explica por que não aceita nova atividade',async()=>{
+  await montar({obras:[],usuarios:[],engineeringProjects:[{id:'p1',version:1,name:'Ponte',status:'concluido',sessions:[],links:[],tasks:[],revisions:[],history:[]}]});
+  await act(async()=>botao('Ponte').click());
+  const nova=botao('Nova atividade');
+  expect(nova.getAttribute('aria-disabled')).toBe('true');
+  expect(nova.disabled).toBe(false);
+  await act(async()=>nova.click());
+  expect(document.body.textContent).toContain('Mude a situação em Editar projeto');
+  expect(host.querySelector('form[aria-label="Nova atividade"]')).toBeNull();
+});

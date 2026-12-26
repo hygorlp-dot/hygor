@@ -1,6 +1,7 @@
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {act} from 'react';
 import {createRoot} from 'react-dom/client';
+import {registrarConfirmacao} from '../../design-system/confirmacao.js';
 import {Ponto,PontoGeral} from './Ponto.jsx';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
@@ -31,7 +32,7 @@ it('o ponto geral abre para o administrador sem gravar nada',async()=>{
 
 it('no ponto da obra, Todos com falta fica no ⋯ do lote e só grava depois da confirmação; Desligar sai do cartão',async()=>{
   const dispatchAttendanceCommand=vi.fn(async()=>({ok:true}));
-  vi.spyOn(window,'confirm').mockReturnValue(true);
+  const confirm=vi.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
   await act(async()=>root.render(<Ponto data={data()} update={vi.fn()} showToast={vi.fn()} obraIdFixo="o1" currentUser={admin} dispatchAttendanceCommand={dispatchAttendanceCommand} dispatchCommand={vi.fn()}/>));
   expect(container.querySelector('h1').textContent).toBe('Ponto por obra');
   const bulk=container.querySelector('.obra-attendance__bulk');
@@ -39,11 +40,10 @@ it('no ponto da obra, Todos com falta fica no ⋯ do lote e só grava depois da 
   const menu=bulk.querySelector('details.record-more');
   const falta=[...menu.querySelectorAll('button')].find(b=>b.textContent.includes('Todos com falta'));
   await act(async()=>falta.click());
-  expect(window.confirm).not.toHaveBeenCalled();
+  expect(confirm.mock.calls[0][0]).toContain('Marcar Falta para todos?');
+  expect(confirm.mock.calls[0][0]).toContain('1 funcionário de Obra Aurora');
   expect(dispatchAttendanceCommand).not.toHaveBeenCalled();
-  const dialog=document.querySelector('[role="dialog"]');
-  expect(dialog.textContent).toContain('1 funcionário de Obra Aurora');
-  await act(async()=>[...dialog.querySelectorAll('button')].find(b=>b.textContent.trim()==='Marcar falta').click());
+  await act(async()=>falta.click());
   expect(dispatchAttendanceCommand).toHaveBeenCalledOnce();
   expect(dispatchAttendanceCommand.mock.calls[0][0].patches[0].record.status).toBe('F');
   const card=container.querySelector('.obra-attendance-card');
@@ -53,6 +53,62 @@ it('no ponto da obra, Todos com falta fica no ⋯ do lote e só grava depois da 
 
 const comPresenca=()=>{const base=data();base.employees[0].obra='o1';base.attendance={e1:{'2026-11-23':{status:'P',obraId:'o1'}}};return base;};
 const naTela=nome=>[...document.querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')||b.textContent).trim()===nome);
+
+const equipeMista=(situacoes)=>{
+  const base=data();
+  base.employees=Object.keys(situacoes).map((nome,i)=>({...base.employees[0],id:`e${i}`,name:nome,obra:'o1'}));
+  base.attendance=Object.fromEntries(Object.values(situacoes).map((status,i)=>[`e${i}`,status?{'2026-11-23':{status,obraId:'o1'}}:{}]));
+  return base;
+};
+const abrirObra=(base,props={})=>act(async()=>root.render(<Ponto data={base} update={vi.fn()} showToast={vi.fn()} obraIdFixo="o1" currentUser={admin} dispatchAttendanceCommand={vi.fn(async()=>({ok:true}))} dispatchCommand={vi.fn()} {...props}/>));
+
+it('Todos presentes só pergunta quando troca situação já lançada, com quantidade e nomes; recusar não grava',()=>noDia(async()=>{
+  const confirm=vi.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  const dispatchAttendanceCommand=vi.fn(async()=>({ok:true}));
+  await abrirObra(equipeMista({Ana:'P',Bia:'F',Caio:'FE',Davi:'AT',Edu:null}),{dispatchAttendanceCommand});
+  await act(async()=>naTela('Todos presentes').click());
+  const texto=confirm.mock.calls[0][0];
+  expect(texto).toContain('3 já têm outra situação');
+  expect(texto).toContain('Bia (Falta), Caio (Férias), Davi (Atestado)');
+  expect(texto).not.toContain('Ana');expect(texto).not.toContain('Edu');
+  expect(dispatchAttendanceCommand).not.toHaveBeenCalled();
+  await act(async()=>naTela('Todos presentes').click());
+  expect(dispatchAttendanceCommand).toHaveBeenCalledOnce();
+  expect(dispatchAttendanceCommand.mock.calls[0][0].patches.map(p=>p.record.status)).toEqual(['P','P','P','P','P']);
+}));
+
+it('Todos presentes grava direto quando ninguém perde situação',()=>noDia(async()=>{
+  const confirm=vi.spyOn(window,'confirm').mockReturnValue(false);
+  const dispatchAttendanceCommand=vi.fn(async()=>({ok:true}));
+  await abrirObra(equipeMista({Ana:'P',Edu:null}),{dispatchAttendanceCommand});
+  await act(async()=>naTela('Todos presentes').click());
+  expect(confirm).not.toHaveBeenCalled();expect(dispatchAttendanceCommand).toHaveBeenCalledOnce();
+}));
+
+it('situação que chega durante a pergunta entra numa nova pergunta antes de gravar',()=>noDia(async()=>{
+  const dispatchAttendanceCommand=vi.fn(async()=>({ok:true}));
+  const respostas=[],abertas=[];
+  const encerrar=registrarConfirmacao(pedido=>{abertas.push(pedido.description);respostas.push(pedido.resolver);});
+  try{
+    await abrirObra(equipeMista({Ana:'F',Edu:null}),{dispatchAttendanceCommand});
+    await act(async()=>naTela('Todos presentes').click());
+    await abrirObra(equipeMista({Ana:'F',Edu:'AT'}),{dispatchAttendanceCommand});
+    await act(async()=>respostas[0](true));
+    expect(dispatchAttendanceCommand).not.toHaveBeenCalled();
+    expect(abertas[1]).toContain('Edu (Atestado)');
+    await act(async()=>respostas[1](null));
+    expect(dispatchAttendanceCommand).not.toHaveBeenCalled();
+  }finally{encerrar();}
+}));
+
+it('sem Presente ou Meio dia, jornada e hora extra ficam bloqueadas com o motivo',()=>noDia(async()=>{
+  await abrirObra({...equipeMista({Ana:'F'}),dailyCheckDate:'2026-11-23'});
+  for(const nome of ['Jornada','Hora extra']){
+    expect(naTela(nome).disabled).toBe(true);
+    expect(document.getElementById(naTela(nome).getAttribute('aria-describedby')).textContent).toContain('Marque Presente ou Meio dia');
+  }
+  expect(naTela('Observação').disabled).toBe(false);
+}));
 
 it('na Gestão do ponto o toque abre o menu e só a situação escolhida é gravada',async()=>{
   vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(new Date('2026-11-23T12:00:00-03:00'));

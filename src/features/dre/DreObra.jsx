@@ -42,7 +42,7 @@ import { openReportPreview } from "../../reports/report-preview.js";
 import { printPaletteCss } from "../../design-system/themes/print-palette.js";
 import { lazyWithCssRetry as lazy } from "../../lib/lazy-with-css-retry.js";
 import { composicaoCustos, rotuloContrato } from "./dre-labels.js";
-import { dreMargin } from "./dre-margin.js";
+import { dreMargin, textoMargem } from "./dre-margin.js";
 
 const LazyDreFaturamentoResultadoChart = lazy(() => import("../../components/charts/DreFaturamentoResultadoChart.jsx"));
 const LazyDreMargemChart = lazy(() => import("../../components/charts/DreMargemChart.jsx"));
@@ -440,7 +440,7 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
   //  Linha DRE reutilizável
   // Valores em coluna única: o recuo da direita é fixo (antes era indent*12 e ficava zero nas linhas de total).
   // Cor só para desvio: negativo em vermelho; o resto neutro. A cor da categoria não pinta mais o número.
-  const DRERow = ({label,value,bold=false,indent=0,pct=null,marginBase=null}) => { const tom=Number(value)<0?C.red:C.text; return (
+  const DRERow = ({label,value,bold=false,indent=0,pct=null,marginBase=null,falta}) => { const tom=Number(value)<0?C.red:C.text; return (
     <div style={{
       display:"flex",justifyContent:"space-between",alignItems:"center",
       padding:`${bold?"8px":"5px"} 12px 5px ${12+indent*12}px`,
@@ -450,7 +450,7 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
       <p style={{fontSize:"var(--arcd-type-body)",color:bold?"var(--arcd-text-primary)":"var(--arcd-text-secondary)",fontWeight:bold?600:400}}>{label}</p>
       <div style={{textAlign:"right",flexShrink:0,fontVariantNumeric:"tabular-nums"}}>
         <p style={{fontSize:bold?"var(--arcd-type-card-title)":"var(--arcd-type-body)",color:tom,fontWeight:600}}>{fmt(value)}</p>
-        {(pct!==null||marginBase!==null)&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:1}}>{marginBase===null?pct1(pct):`Margem ${dreMargin(marginBase,pct).toLowerCase()}`}</p>}
+        {(pct!==null||marginBase!==null)&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:1}}>{marginBase===null?pct1(pct):textoMargem(marginBase,pct,falta)}</p>}
       </div>
     </div>
   ); };
@@ -491,7 +491,7 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
           <div style={{textAlign:"right",flexShrink:0}}>
             <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:600}}>Lucro bruto</p>
             <p style={{fontFamily:"var(--arcd-font-sans)",fontWeight:600,fontSize:"var(--arcd-type-section-title)",color:d.lucroBruto<0?C.red:C.text}}>{fmt(d.lucroBruto)}</p>
-            <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Margem {dreMargin(d.faturamento,d.margemBruta).toLowerCase()}</p>
+            <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{textoMargem(d.faturamento,d.margemBruta)}</p>
           </div>
         </div>
 
@@ -512,7 +512,7 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
           <DRESection title="Caixa do período"/>
           <DRERow label="Recebido em caixa" value={d.recebido}/>
           <DRERow label="A receber (saldo até a data)" value={d.aReceber}/>
-          <DRERow label="Saldo de caixa" value={d.saldoCaixa} bold pct={d.margemCaixa} marginBase={d.recebido}/>
+          <DRERow label="Saldo de caixa" value={d.saldoCaixa} bold pct={d.margemCaixa} marginBase={d.recebido} falta="entradas"/>
 
           {d.obra.contractValue>0&&(<>
             <DRESection title="Posição do contrato (acumulado)"/>
@@ -700,9 +700,9 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
     if (proximaVisao === "historico") setPeriodoDRE("mes");
   };
   const dreViews=[
-    ["consolidado","Consolidado","Visão geral de todas as obras"],
-    ["obra","Por obra","Detalhamento individual"],
-    ["historico","Evolução mensal","Comparativo dos últimos meses"],
+    {v:"consolidado",l:"Consolidado"},
+    {v:"obra",l:"Por obra"},
+    {v:"historico",l:"Evolução mensal"},
   ];
   const dreWorkSelector=<Sel label="Obra em análise" value={selObra} onChange={setSelObra} options={data.obras.map(o=>({v:o.id,l:o.name}))}/>;
   const despesasVisiveis=(data.outrasDesp||[]).filter(d=>
@@ -714,7 +714,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
 
       <PageHero
         eyebrow="Demonstrativo gerencial"
-        title="DRE por obra"
+        title="DRE obras"
         description="Faturamento, custos, resultado, caixa e posição dos contratos."
         actions={<>
           <Btn onClick={gerarPDF} disabled={bloquearPdfObra} v="secondary"><Ic n="file"/> DRE PDF</Btn>
@@ -724,7 +724,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
       <ScopeNote title="Recorte deste DRE">{view==='obra'?`Obra ${data.obras.find(o=>o.id===obraFinanceiraId)?.name||'não disponível'}`:'Consolidado do seu acesso'} · {view==='historico'?`Evolução mensal até ${fullMonth(month)} ${year}`:`${fullMonth(month)} ${year} · ${periodoDRE==='mes'?'mês completo':periodoDRE==='q1'?'1ª quinzena (06–20)':'2ª quinzena (21–05)'}`}.</ScopeNote>
 
       <section ref={dreControls} className="dre-toolbar" aria-label="Filtros e visualização do DRE">
-        {!isDesktop&&<Sel label="Visão do DRE" value={view} onChange={mudarVisaoDRE} options={dreViews.map(([v,l])=>({v,l}))}/>}
+        {!isDesktop&&<Sel label="Visão do DRE" value={view} onChange={mudarVisaoDRE} options={dreViews}/>}
         {!isDesktop&&view==="obra"&&dreWorkSelector}
         <TaskDisclosure enabled={!isDesktop} summary={`Período de análise · ${period}`}>
         <div className="dre-toolbar-heading">
@@ -732,7 +732,6 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
             <p>Período de análise</p>
             <span>Para comparar com a folha, escolha a mesma quinzena dela. Exemplo: 1ª quinzena vai do dia 06 ao 20.</span>
           </div>
-          <span className="dre-toolbar-period">{period}</span>
         </div>
 
         <div className="dre-period-controls">
@@ -752,7 +751,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
             :`mesmos dias da Folha de Pagamento: ${fmtDate(dreObra.per0||dre.per0)} a ${fmtDate(dreObra.perF||dre.perF)}.`}</p>
         </div>
         </TaskDisclosure>
-        {isDesktop&&<TabRow equal tabs={dreViews} active={view} onChange={mudarVisaoDRE}/>}
+        {isDesktop&&<TabRow tabs={dreViews} active={view} onChange={mudarVisaoDRE}/>}
         {isDesktop&&view==="obra"&&<div className="dre-work-selector">{dreWorkSelector}</div>}
       </section>
 
@@ -770,7 +769,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
           ["faturamento","Faturamento",  dreResumo.faturamento,  `${period}`],
           ["recebido","Recebido",     dreResumo.recebido,     `A receber: ${fmt(dreResumo.aReceber)}`],
           ["custos","Total de custos", dreResumo.totalCustos,  composicaoCustos(dreResumo)],
-          ["lucro","Lucro bruto",  dreResumo.lucroBruto,   `Margem ${dreMargin(dreResumo.faturamento,dreResumo.margemBruta).toLowerCase()}`],
+          ["lucro","Lucro bruto",  dreResumo.lucroBruto,   textoMargem(dreResumo.faturamento,dreResumo.margemBruta)],
         ].map(([k,l,v,s])=>(
           <button type="button" className="dre-kpi-card" key={l} onClick={()=>{setDetalheKpi(k);setFiltroDetalhe({busca:"",categoria:"todos",obra:"todas",ordem:"data_desc"});}}>
             <p>{l}</p>
@@ -799,7 +798,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
             <DRESection title="Caixa do período"/>
             <DRERow label="Recebido em caixa" value={dre.recebido}/>
             <DRERow label="A receber (saldo até a data)" value={dre.aReceber}/>
-            <DRERow label="Saldo de caixa" value={dre.saldoCaixa} bold pct={dre.margemCaixa} marginBase={dre.entradasCaixa}/>
+            <DRERow label="Saldo de caixa" value={dre.saldoCaixa} bold pct={dre.margemCaixa} marginBase={dre.entradasCaixa} falta="entradas"/>
             <DRESection title="Posição acumulada (todas as obras)"/>
             <DRERow label="Faturado acumulado" value={dre.faturadoAcum}/>
             <DRERow label="Recebido acumulado" value={dre.recebidoAcum}/>
@@ -829,7 +828,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
             }}>
               <span style={{display:"flex",flexWrap:"wrap",justifyContent:"space-between",gap:"var(--arcd-space-2)",width:"100%",textAlign:"start"}}>
                 <strong><span className="sr-only">Abrir DRE de </span>{o.obra.name}</strong>
-                <span>Lucro bruto <strong style={{color:o.lucroBruto<0?C.red:undefined}}>{fmt(o.lucroBruto)}</strong> · Margem {dreMargin(o.faturamento,o.margemBruta).toLowerCase()} <span aria-hidden="true">→</span></span>
+                <span>Lucro bruto <strong style={{color:o.lucroBruto<0?C.red:undefined}}>{fmt(o.lucroBruto)}</strong> · {textoMargem(o.faturamento,o.margemBruta)} <span aria-hidden="true">→</span></span>
               </span>
             </RecordAction></div>)}
         </div>

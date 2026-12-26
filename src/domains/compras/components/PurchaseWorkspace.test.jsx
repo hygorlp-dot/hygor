@@ -42,3 +42,20 @@ it('o vazio dentro da caixa da fila usa o modificador inset da base',async()=>{
   await render({});
   expect(container.querySelector('.arcd-feedback-state').classList.contains('arcd-feedback-state--inset')).toBe(true);
 });
+
+it('a fila ordena por prazo e registro e volta à prioridade; sem data fica no fim',async()=>{
+  const linha=(code,date)=>({type:'request',id:code,code,date,obra:'Alfa',title:code,detail:'',responsible:'',stage:'solicitacoes',action:'Analisar',searchText:'',deadline:{label:'No prazo',tone:'success'}});
+  const comLinhas={...model,rows:[linha('SC-10','2026-02-01'),linha('SC-2',''),linha('SC-3','2026-01-01')]};
+  const exportButton=vi.fn(()=>null);
+  await render({model:comLinhas,exportButton});
+  const codigos=()=>[...container.querySelectorAll('tbody tr')].map(tr=>tr.querySelector('button').textContent);
+  const clicar=texto=>act(async()=>[...container.querySelectorAll('th button')].find(b=>b.textContent.startsWith(texto)).click());
+  expect(codigos()).toEqual(['SC-10','SC-2','SC-3']);
+  await clicar('Prazo');expect(codigos()).toEqual(['SC-3','SC-10','SC-2']);
+  await clicar('Prazo');expect(codigos()).toEqual(['SC-10','SC-3','SC-2']);
+  expect(exportButton.mock.calls.at(-1)[0].map(r=>r.code)).toEqual(codigos());
+  await clicar('Prazo');expect(codigos()).toEqual(['SC-10','SC-2','SC-3']);
+  await clicar('Registro');expect(codigos()).toEqual(['SC-2','SC-3','SC-10']);
+  expect(container.textContent).toContain('Sem valor informado');
+  expect(container.textContent).toContain('Nenhum vencido');
+});

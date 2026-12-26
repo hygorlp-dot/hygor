@@ -95,3 +95,17 @@ it('período invertido mostra o erro no campo Até',async()=>{
   expect(campo('Até').getAttribute('aria-invalid')).toBe('true');
   expect(container.textContent).toContain('A data final vem antes da inicial.');
 });
+
+it('a auditoria exportada traz o tipo e o perfil com o nome da tela, não o código',async()=>{
+  const criar=vi.fn(()=>'blob:x');let csv='';
+  vi.stubGlobal('Blob',class{constructor(partes){csv=partes.join('');}});
+  const original=[URL.createObjectURL,URL.revokeObjectURL];URL.createObjectURL=criar;URL.revokeObjectURL=()=>{};
+  const clique=vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(()=>{});
+  try{
+    await render(data([{id:'e',type:'salary_change',message:'Salário alterado',operadorId:'a',at:'2026-12-01T10:00:00'}]));
+    await act(async()=>button('Exportar auditoria').click());
+  }finally{vi.unstubAllGlobals();clique.mockRestore();[URL.createObjectURL,URL.revokeObjectURL]=original;}
+  expect(csv).toContain('"Mudança de salário"');
+  expect(csv).toContain('"Administrador');
+  expect(csv).not.toContain('salary_change');
+});

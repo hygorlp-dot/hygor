@@ -887,7 +887,7 @@ for(const [width,theme] of [[390,"marcell"],[390,"noite"],[1440,"marcell"],[1440
       state.fornecedores.push({id:"empty",nome:"Fornecedor sem amostra",ativo:true});
     }});
     await openSuppliers(page);
-    if(width<1100)await page.getByText("Obra e período",{exact:true}).click();
+    if(width<1100)await page.getByText("Obra, período e situação",{exact:true}).click();
     const work=page.getByLabel("Obra",{exact:true}).last();
     if(scoped) await expect(work).toBeDisabled();
     else await work.selectOption("a");

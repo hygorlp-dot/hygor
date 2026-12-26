@@ -74,7 +74,7 @@ it("filtra entradas/saídas e categorias do DRE e vincula mantendo a competênci
   expect(field("2. Registro existente").textContent).toContain("Folha mensal");
   expect(field("2. Registro existente").textContent).not.toContain("Conta de energia");
   change(field("2. Registro existente"), "salary");
-  expect(container.querySelector(".dre-reconciliation__preview").textContent).toContain("competência 2026-09");
+  expect(container.querySelector(".dre-reconciliation__preview").textContent).toContain("competência Setembro 2026");
   change(field("3. Valor a vincular"), "500");
   await act(async () => container.querySelector("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   expect(mocks.command).toHaveBeenCalledWith(expect.objectContaining({ type: "LINK_PARTIAL_CASH", payload: { transactionId: "outgoing", eventId: "salary", amount: 500 } }));
@@ -131,8 +131,34 @@ it.runIf(Boolean(process.env.ARCD_PURCHASE_DOSSIER_SNAPSHOT))("consulta o Pix re
   change(field("ID do Pix"),order.pagamentos[0].e2eId);
   expect(container.textContent).toContain("Pagamento direto do cliente já registrado nesta obra");
   expect(button("Selecionar esse movimento")).toBeUndefined();
-  expect(button("Confirmar vínculo").disabled).toBe(true);
+  expect(button("Confirmar vínculo").getAttribute("aria-disabled")).toBe("true");
   expect(mocks.command).not.toHaveBeenCalled();
   expect(update).not.toHaveBeenCalled();
   expect(JSON.stringify(data)===original).toBe(true);
+});
+
+it("mostra datas em dd/mm/aaaa, não expõe o código interno e desfaz o vínculo na própria linha, com foco no motivo",async()=>{
+  mocks.command.mockReset().mockResolvedValue({ok:true,data:{}});
+  const link=(id,transactionId)=>({id,transactionId,eventId:`evento-interno-${id}`,status:"active",amountCents:1000});
+  mocks.load.mockResolvedValue({ok:true,banks:[
+    {id:"b1",direction:"out",status:"pendente",remainingCents:5000,amountCents:5000,description:"PIX da equipe",date:"2026-10-15"},
+  ],entries:[],allocations:[link("v1","b1"),link("v2","b1")]});
+  container=document.createElement("div");document.body.append(container);root=createRoot(container);
+  act(()=>root.render(<DreReconciliationManager data={{obras:[]}} currentUser={{role:"financeiro"}} update={vi.fn().mockResolvedValue({ok:true})}/>));
+  await act(async()=>button("Conciliação integrada ao DRE").click());
+  expect(field("1. Movimento bancário").textContent).toContain("15/10/2026");
+  expect(container.textContent).not.toMatch(/2026-10-15|evento-interno/);
+  expect(container.textContent).toContain("Registro sem descrição");
+  change(field("Buscar movimento bancário"),"15/10/2026");
+  expect(field("1. Movimento bancário").textContent).toContain("PIX da equipe");
+  await act(async()=>button("Confirmar vínculo").click());
+  expect(mocks.command).not.toHaveBeenCalled();
+  const desfazer=()=>[...container.querySelectorAll("button")].filter(item=>item.textContent==="Desfazer vínculo");
+  act(()=>desfazer()[0].click());
+  expect(document.activeElement).toBe(field("Motivo para desfazer"));
+  act(()=>desfazer()[1].click());
+  expect(document.activeElement).toBe(field("Motivo para desfazer"));
+  change(field("Motivo para desfazer"),"Lançado errado");
+  await act(async()=>field("Motivo para desfazer").form.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true})));
+  expect(mocks.command).toHaveBeenCalledWith(expect.objectContaining({type:"REVERSE_PARTIAL_CASH",payload:{transactionId:"b1",allocationId:"v2",reason:"Lançado errado"}}));
 });

@@ -8,9 +8,9 @@ export function DesktopTVWork({ item, photo }) {
   const semAvanco = !item.temPlanejamento && !(Number(item.progresso) > 0);
   const indicators = [
     ["Diário de obra", item.diarioHoje ? "Concluído" : item.equipe ? "Pendente" : "Sem equipe", !item.diarioHoje && item.equipe > 0],
-    ["Atrasos", item.atrasadas, item.atrasadas > 0],
-    ["Qualidade", item.qualidade, item.qualidade > 0],
-    ["Compras", item.compras, item.compras > 0],
+    ["Atividades atrasadas", item.atrasadas, item.atrasadas > 0],
+    ["Fichas de qualidade abertas", item.qualidade, item.qualidade > 0],
+    ["Compras pendentes", item.compras, item.compras > 0],
   ];
 
   // O diário pendente já aparece nos indicadores acima; o rodapé mostra só o que falta dizer.

@@ -179,7 +179,7 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         if(!await page.getByRole("button",{name:/Cadastro físico/}).isVisible())await page.locator(".workflow-tools summary").filter({hasText:"Frota, cadastros e manutenção"}).click();
         await page.getByRole("button",{name:/Cadastro físico/}).click();
         await expect(page.getByText("Identidade e localização física")).toBeVisible();
-        await expect(page.getByText("Prévia compatível calculada a partir da frota atual.")).toBeVisible();
+        await expect(page.getByText("Prévia calculada a partir da frota atual.")).toBeVisible();
         await expect(page.getByText("Betoneira QA").first()).toBeVisible();
         await expect(page.getByText("Registro com várias unidades e um único patrimônio")).toBeVisible();
         // Submissão real do fluxo "exemplar" citado na auditoria - confirma
@@ -361,7 +361,7 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         // "Propostas e contratos".
         await page.getByRole("button",{name:"Contratos",exact:true}).click();
         await expect(page.getByRole("heading",{name:"Contratos",exact:true})).toBeVisible();
-        await expect(page.getByRole("button",{name:"Novo contrato",exact:true})).toBeEnabled();
+        await expect(page.getByRole("button",{name:"Novo contrato",exact:true}).first()).toBeEnabled();
         await expect(page.getByText("Emissão de documentos indisponível",{exact:true})).toBeVisible();
         await page.getByRole("button",{name:"Clientes",exact:true}).click();
         await expect(page.getByText("Qualificação completa para propostas, contratos e documentos")).toBeVisible();
@@ -437,7 +437,7 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         await tabsTerceiros.getByRole("button",{name:/^Pagamentos/}).click();
         await expect(page.getByRole("button",{name:"Semana anterior"})).toBeVisible();
         await expect(page.getByRole("button",{name:"Próxima semana"})).toBeVisible();
-        await expect(page.getByText("Filtrar por obra")).toBeVisible();
+        await expect(page.locator(".terceiros-payment-filter").getByLabel("Obra",{exact:true})).toBeVisible();
         await tabsTerceiros.getByRole("button",{name:/^Medições/}).click();
         await page.getByRole('combobox',{name:'Contrato',exact:true}).selectOption("third-party-2");
         await expect(page.getByText("Medição 1 · 20/07/2026")).toBeVisible();

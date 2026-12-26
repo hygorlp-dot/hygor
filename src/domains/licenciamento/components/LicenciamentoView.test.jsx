@@ -104,3 +104,16 @@ it('se a gravação falhar, o texto continua no campo com aviso',async()=>{
   expect(protocolo().value).toBe('456');
   expect(host.textContent).toContain('Não foi salvo.');
 });
+
+it('condomínio sem nome acusa no campo e não grava',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true}));
+  await montar(dispatchCommand);
+  const botao=nome=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===nome);
+  await act(async()=>botao('Cadastrar').click());
+  await act(async()=>botao('Salvar condomínio').click());
+  const invalido=()=>document.querySelector('[role="dialog"] [aria-invalid="true"]');
+  expect(invalido()).toBeTruthy();
+  expect(dispatchCommand).not.toHaveBeenCalled();
+  await digitar(invalido(),'Alameda');
+  expect(invalido()).toBeNull();
+});

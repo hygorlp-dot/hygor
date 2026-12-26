@@ -32,6 +32,7 @@ import { PageHeader } from "../../../design-system/patterns/PageHeader.jsx";
 import { ScopeNote } from "../../../design-system/patterns/ScopeNote.jsx";
 import { Badge } from "../../../design-system/primitives/Badge.jsx";
 import { Button } from "../../../design-system/primitives/Button.jsx";
+import { FilterBar } from "../../../design-system/patterns/FilterBar.jsx";
 import { RecordAction } from "../../../design-system/primitives/RecordAction.jsx";
 import { RecordMore } from "../../../design-system/primitives/RecordMore.jsx";
 import { RecordListPagination } from "../../../design-system/data/RecordListPagination.jsx";
@@ -40,7 +41,7 @@ import { WorkspaceNavigation } from "../../../design-system/patterns/WorkspaceNa
 import { Alert } from "../../../components/ui/alert.jsx";
 
 const num = v => Number(v || 0).toLocaleString("pt-BR", { maximumFractionDigits:4 });
-const caixa = { background:"var(--arcd-surface-card)", border:"var(--arcd-border-width) solid var(--arcd-border-default)", borderRadius:"var(--arcd-radius-control)", padding:"var(--arcd-space-2) var(--arcd-space-3)" };
+const caixa = { background:"var(--arcd-surface-card)", border:"var(--arcd-border-width) solid var(--arcd-border-default)", borderRadius:"var(--arcd-box-radius)", padding:"var(--arcd-space-2) var(--arcd-space-3)" };
 const dadosInsumo = m => [m.codigo, `Mínimo ${num(m.estoqueMin)} ${m.unidade}`, Number(m.precoMedio)>0 && `${fmt(m.precoMedio)}/${m.unidade}`].filter(Boolean).join(" · ");
 // Mostra os erros nos campos do formulário aberto e leva o foco ao primeiro.
 const apontarErros = (setForm, erros) => {
@@ -245,9 +246,9 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
   const [aba, setAba] = useWorkspaceState("est","area","saldo",obraIdFixo);
   const [obraSel,  setObraSel]  = useState(obraIdFixo);
   const [busca, setBusca] = useWorkspaceState("est","search","",obraIdFixo);
+  const [soCriticos, setSoCriticos] = useWorkspaceState("est","critical",false,obraIdFixo);
   const podeAbrirPedido=!!navigate&&podeAcessarAba(currentUser,"cmp");
 
-  const { isMobile } = useBreakpoint();
   const [enviando, enviar] = useEnvioUnico();
   const [matModal, setMatModal] = useState(null);
   const [movModal, setMovModal] = useState(null);
@@ -330,12 +331,13 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
   const linhasSaldo = useMemo(() => {
     const termo = busca.trim().toLowerCase();
     return linhasObra
+      .filter(l => !soCriticos || l.critico)
       .filter(l => !termo ||
         l.m.descricao.toLowerCase().includes(termo) ||
         String(l.m.codigo).toLowerCase().includes(termo))
       .sort((a, b) => (b.critico ? 1 : 0) - (a.critico ? 1 : 0) ||
                       a.m.descricao.localeCompare(b.m.descricao));
-  }, [linhasObra, busca]);
+  }, [linhasObra, busca, soCriticos]);
 
   const criticos = useMemo(
     () => linhasObra.filter(l => l.critico).length,
@@ -367,7 +369,10 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
       .filter(x => !termo || (matPorId(x.materialId)?.descricao || "").toLowerCase().includes(termo))
       .sort((a,b) => (b.data||"").localeCompare(a.data||""));
   }, [data.movEstoque, obraAtual, busca, matPorId]);
-  const paginaMovs = useRecordPage("est", movs, JSON.stringify([obraAtual, busca]), obraIdFixo, 30);
+  const termoInsumo = busca.trim().toLowerCase();
+  const insumos = materiais.filter(m => `${m.descricao} ${m.codigo || ""}`.toLowerCase().includes(termoInsumo));
+  const comBusca = ["saldo","movs","materiais"].includes(aba);
+  const pagina = useRecordPage("est", aba === "saldo" ? linhasSaldo : aba === "materiais" ? insumos : movs, JSON.stringify([aba, obraAtual, busca, soCriticos]), obraIdFixo, 30);
 
   //  Material
   const salvarMaterial = async (form) => {
@@ -574,12 +579,11 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
   };
 
   const nomeObra = (id) => obras.find(o => o.id === id)?.name || "-";
-  const termoInsumo = busca.trim().toLowerCase();
-  const insumos = materiais.filter(m => `${m.descricao} ${m.codigo || ""}`.toLowerCase().includes(termoInsumo));
   // Entrada é o movimento mais comum (e o único que cria saldo fora de Compras): o formulário abre nela.
   const novaComposicao = () => setCompModal({id:"",codigo:proximoCodigoArcd(data),nome:"",unidade:"m2",itens:[{materialId:"",coef:""}]});
   const novaEntrada = () => setMovModal({tipo:"entrada",obraId:obraAtual,materialId:"",qtd:"",valorUnit:"",data:today(),descricao:"",etapa:""});
 
+  const semFiltro = () => { setBusca(""); setSoCriticos(false); };
   const acoesSecundarias = <>
     <Button variant="secondary" onClick={()=>setTransfModal({obraOrigemId:obraAtual,obraDestinoId:"",materialId:"",qtd:"",data:today(),descricao:""})}><ArrowLeftRight size={14} aria-hidden="true"/> Transferir para outra obra</Button>
     <Button variant="secondary" onClick={()=>setSrvModal(true)}>Baixar materiais de um serviço</Button>
@@ -589,25 +593,25 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
     <div className="stock-workspace" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-box-gap)"}}>
       <PageHeader className="workspace-header" headingLevel={obraIdFixo?2:1} title="Estoque" description="Controle físico dos materiais por obra, com alerta de reposição abaixo do mínimo."
         primaryAction={<Button onClick={novaEntrada}><Plus size={14} aria-hidden="true"/> Registrar movimento</Button>}
-        secondaryActions={isMobile?<RecordMore label="Mais ações do estoque" text="Mais ações">{acoesSecundarias}</RecordMore>:acoesSecundarias}/>
-
+        secondaryActions={<RecordMore label="Mais ações do estoque" text="Mais ações">{acoesSecundarias}</RecordMore>}/>
 
       {obraIdFixo&&<ScopeNote title="Obra do estoque">{nomeObra(obraIdFixo)}</ScopeNote>}
-      <div className="stock-overview">
+      {(comBusca||!obraIdFixo)&&<FilterBar layout="grid" className="stock-overview" label="Filtros do estoque">
         {!obraIdFixo && <Sel label="Obra" value={obraAtual} onChange={setObraSel} options={obras.map(o=>({v:o.id,l:o.name}))}/>}
-      </div>
-        <dl className="stock-summary mrc-kpi-strip mrc-kpi-strip--summary" aria-label="Resumo do estoque">
-          <div className="mrc-kpi-strip__item"><dt className="mrc-kpi__label">Itens em estoque</dt><dd className="mrc-kpi__value">{linhasObra.filter(l=>l.saldo>0).length}</dd></div>
+        {comBusca&&<Inp label="Buscar insumo" value={busca} onChange={setBusca} placeholder="Nome ou código do insumo..."/>}
+      </FilterBar>}
+        <div className="stock-summary mrc-kpi-strip mrc-kpi-strip--summary" role="group" aria-label="Resumo do estoque">
+          <div className="mrc-kpi-strip__item"><span className="mrc-kpi__label">Itens em estoque</span><strong className="mrc-kpi__value">{linhasObra.filter(l=>l.saldo>0).length}</strong></div>
           {/* Cor só para desvio: zero fica neutro; acima de zero, vermelho com a palavra "repor". */}
-          <div className="mrc-kpi-strip__item" data-tone={criticos?"danger":undefined}><dt className="mrc-kpi__label">Abaixo do mínimo</dt><dd className="mrc-kpi__value">{criticos}</dd><dd className="mrc-kpi__detail">{criticos?contar(criticos,"item a repor","itens a repor"):"Nada a repor"}</dd></div>
-          <div className="mrc-kpi-strip__item"><dt className="mrc-kpi__label">Valor na obra</dt><dd className="mrc-kpi__value">{fmt(valorEmObra)}</dd><dd className="mrc-kpi__detail">a preço médio</dd></div>
-        </dl>
+          <div className="mrc-kpi-strip__item" data-tone={criticos?"danger":undefined}><Button variant="quiet" className="mrc-kpi__action" aria-pressed={soCriticos} onClick={()=>{setBusca("");setSoCriticos(!soCriticos);setAba("saldo");}}><span className="mrc-kpi__label">Abaixo do mínimo</span><strong className="mrc-kpi__value">{criticos}</strong><small className="mrc-kpi__detail">{criticos?contar(criticos,"item a repor","itens a repor"):"Nada a repor"}</small></Button></div>
+          <div className="mrc-kpi-strip__item"><span className="mrc-kpi__label">Valor na obra</span><strong className="mrc-kpi__value">{fmt(valorEmObra)}</strong><small className="mrc-kpi__detail">a preço médio</small></div>
+        </div>
 
       {/* Reposicao automatica: o minimo deixou de ser cosmetico */}
       {abaixoMin.length>0&&(
         <Alert variant="warning" role="status">
           <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600}}>
-            {contar(abaixoMin.length,"material abaixo do estoque mínimo","materiais abaixo do estoque mínimo")}
+            {contar(abaixoMin.length,"material abaixo do mínimo","materiais abaixo do mínimo")} {obraIdFixo?"nesta obra":"em todas as obras"}
           </p>
           <div style={{marginTop:"var(--arcd-space-1)",maxHeight:96,overflow:"auto"}}>
             {abaixoMin.slice(0,8).map((l,ix)=>(
@@ -624,7 +628,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
             </Btn>
           </div>
           <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-muted)",marginTop:"var(--arcd-space-1)",lineHeight:1.4}}>
-            {obraIdFixo ? "A solicitação é desta obra." : "A reposição inclui todas as obras da lista acima."} Compras recebe uma solicitação por obra.
+            Compras recebe uma solicitação por obra.
           </p>
         </Alert>
       )}
@@ -648,19 +652,15 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
       <WorkspaceNavigation label="Áreas do estoque" active={aba} onChange={setAba}
         items={[{id:"saldo",label:"Saldo"},{id:"movs",label:"Movimentos"}]}
         tools={[{id:"materiais",label:"Insumos"},{id:"comp",label:"Composições"},{id:"abc",label:"Curva ABC"}]} toolsLabel="Cadastros e análises"/>
-      <Inp label="Buscar insumo" value={busca} onChange={setBusca} placeholder="Nome ou código do insumo..."/>
 
       {/*  SALDO  */}
       {aba === "saldo" && (
         linhasSaldo.length === 0
-          ? <EmptyState headingLevel={obraIdFixo?3:2} title={busca.trim()?`Nenhum insumo com saldo para “${busca.trim()}”`:"Nenhum material com saldo nesta obra"}
-              description={busca.trim()?"Apague a busca para ver todo o saldo da obra.":"O saldo nasce do recebimento de um pedido em Compras ou de um movimento do tipo Entrada."}
-              action={busca.trim()?<Button variant="secondary" onClick={()=>setBusca("")}>Limpar busca</Button>:<Button variant="secondary" onClick={novaEntrada}>Registrar entrada</Button>}/>
-          : linhasSaldo.map(({m, saldo, critico}) => (
-            <div key={m.id} className="stock-balance-row" style={{
-              background:"var(--arcd-surface-card)", border:`var(--arcd-border-width) solid ${critico ? "var(--arcd-danger-border)" : "var(--arcd-border-default)"}`,
-              borderRadius:"var(--arcd-radius-control)", padding:"var(--arcd-space-2) var(--arcd-space-3)",
-            }}>
+          ? <EmptyState headingLevel={obraIdFixo?3:2} title={busca.trim()?`Nenhum insumo com saldo para “${busca.trim()}”`:soCriticos?"Nenhum material abaixo do mínimo nesta obra":"Nenhum material com saldo nesta obra"}
+              description={busca.trim()||soCriticos?"Tire o filtro para ver todo o saldo da obra.":"O saldo nasce do recebimento de um pedido em Compras ou de um movimento do tipo Entrada."}
+              action={busca.trim()||soCriticos?<Button variant="secondary" onClick={semFiltro}>Mostrar todo o saldo</Button>:<Button variant="secondary" onClick={novaEntrada}>Registrar entrada</Button>}/>
+          : <>{soCriticos&&<div><Button variant="secondary" onClick={semFiltro}>Mostrar todo o saldo</Button></div>}{pagina.rows.map(({m, saldo, critico}) => (
+            <div key={m.id} className="stock-balance-row" style={critico ? {...caixa, border:"var(--arcd-border-width) solid var(--arcd-danger-border)"} : caixa}>
               <div className="fluid-grid" style={{display:"grid",gridTemplateColumns:"1fr auto",gap:"var(--arcd-space-2)",alignItems:"center"}}>
                 <div style={{minWidth:0}}>
                   <RecordAction aria-label={`Ver movimentos de ${m.descricao}`} onClick={()=>{setBusca(m.descricao);setAba("movs");}}>{m.descricao}</RecordAction>
@@ -676,12 +676,12 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
                   {critico && (
                     <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:"var(--arcd-danger-text)",marginTop:"var(--arcd-space-half)"}}>Repor</p>
                   )}
-                  {saldo > 0 && <Button size="sm" variant="quiet" aria-label={`Registrar saída de ${m.descricao}`}
+                  {saldo > 0 && <Button size="sm" variant="secondary" aria-label={`Registrar saída de ${m.descricao}`}
                     onClick={()=>setMovModal({tipo:"consumo",obraId:obraAtual,materialId:m.id,qtd:"",valorUnit:"",data:today(),descricao:"",etapa:""})}>Registrar saída</Button>}
                 </div>
               </div>
             </div>
-          ))
+          ))}<RecordListPagination pagination={pagina} label="materiais" singular="material"/></>
       )}
 
       {/*  MOVIMENTOS  */}
@@ -690,7 +690,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
           ? <EmptyState headingLevel={obraIdFixo?3:2} title={busca.trim()?`Nenhum movimento para “${busca.trim()}”`:"Nenhum movimento nesta obra"}
               description={busca.trim()?"Apague a busca para ver todos os movimentos da obra.":"Entradas, consumos, perdas e transferências aparecem aqui, do mais recente para o mais antigo."}
               action={busca.trim()&&<Button variant="secondary" onClick={()=>setBusca("")}>Limpar busca</Button>}/>
-          : <><RecordListPagination pagination={paginaMovs} label="movimentos" singular="movimento"/>{paginaMovs.rows.map(x => {
+          : <>{pagina.rows.map(x => {
             const t = TIPOS_MOV.find(t => t.v === x.tipo) || TIPOS_MOV[0];
             const m = matPorId(x.materialId);
             const pedido=podeAbrirPedido&&x.pedidoId&&(data.pedidos||[]).find(item=>item.id===x.pedidoId&&item.obraId===x.obraId&&!item.deletedAt);
@@ -721,7 +721,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
                 </div>
               </div>
             );
-          })}</>
+          })}<RecordListPagination pagination={pagina} label="movimentos" singular="movimento"/></>
       )}
 
       {/*  INSUMOS  */}
@@ -733,12 +733,13 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
         {!insumos.length&&<EmptyState headingLevel={obraIdFixo?3:2} title={busca.trim()?`Nenhum insumo para “${busca.trim()}”`:"Nenhum insumo cadastrado"}
           description={busca.trim()?"Procure por outro nome ou código, ou apague a busca.":"Cadastre os materiais que a obra controla, com a unidade e o estoque mínimo."}
           action={busca.trim()&&<Button variant="secondary" onClick={()=>setBusca("")}>Limpar busca</Button>}/>}
-        {insumos.map(m => (
+        {pagina.rows.map(m => (
           <div key={m.id} style={caixa}>
             <RecordAction aria-label={`Editar insumo ${m.descricao}`} onClick={()=>setMatModal({...m, estoqueMin:String(m.estoqueMin), precoMedio:String(m.precoMedio)})}>{m.descricao}</RecordAction>
             <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{dadosInsumo(m)}</p>
           </div>
         ))}
+        {insumos.length>0&&<RecordListPagination pagination={pagina} label="insumos" singular="insumo"/>}
       </>)}
 
       {/*  COMPOSIÇÕES  */}

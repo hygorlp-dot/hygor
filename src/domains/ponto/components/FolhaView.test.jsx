@@ -328,7 +328,7 @@ it('cada motivo que impede o fechamento traz ao lado a ação que o resolve',()=
   container=document.createElement('div');document.body.append(container);root=createRoot(container);
   act(()=>root.render(<Folha data={data} showToast={vi.fn()} onTab={onTab} currentUser={{id:'u',role:'admin'}} dispatchCommand={vi.fn()}/>));
   const fechamento=container.querySelector('[aria-label="Fechamento da quinzena"]');
-  expect(fechamento.textContent).toContain('1 pessoa a conferir; 2 motivos impedem fechar');
+  expect(fechamento.textContent).toContain('2 motivos impedem fechar:');
   const botao=nome=>[...fechamento.querySelectorAll('button')].find(item=>item.textContent.trim()===nome);
   act(()=>botao('Preencher PIX').click());
   expect(onTab).toHaveBeenLastCalledWith('equipe');

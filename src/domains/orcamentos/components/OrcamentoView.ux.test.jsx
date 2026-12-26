@@ -39,16 +39,33 @@ it('a linha da lista separa os dados e escreve a competência por extenso',async
   await montar();expect(host.textContent).toContain('Obra Norte · SINAPI PE · ago/26 · BDI 10,0%');
 });
 
-it('aprovar a baseline pede confirmação e só anuncia depois do servidor',async()=>{
+it('aprovar o orçamento de controle pede confirmação e só anuncia depois do servidor',async()=>{
   await montar();
-  const pedir=async()=>{await clicar(host.querySelector('[aria-label="Mais ações do orçamento"]'));await clicar(botao('Aprovar baseline…'));};
+  const pedir=async()=>{await clicar(host.querySelector('[aria-label="Mais ações do orçamento"]'));await clicar(botao('Aprovar para controle…'));};
   await pedir();
   expect(document.body.querySelector('[role=dialog]').textContent).toContain('Obra Norte');
   await clicar(botao('Cancelar',document.body.querySelector('[role=dialog]')));expect(update).not.toHaveBeenCalled();
-  falhar=true;await pedir();await clicar(botao('Aprovar baseline'));
+  falhar=true;await pedir();await clicar(botao('Aprovar orçamento'));
   expect(showToast).toHaveBeenLastCalledWith('Sem conexão','error');expect(latest.budgetBaselines).toHaveLength(0);
-  falhar=false;await pedir();await clicar(botao('Aprovar baseline'));
-  expect(latest.budgetBaselines).toHaveLength(1);expect(showToast).toHaveBeenLastCalledWith(expect.stringContaining('adotada como baseline'));
+  falhar=false;await pedir();await clicar(botao('Aprovar orçamento'));
+  expect(latest.budgetBaselines).toHaveLength(1);expect(showToast).toHaveBeenLastCalledWith(expect.stringContaining('orçamento de controle'));
+});
+
+it('nome vazio marca o campo, e o nome na lista abre o orçamento',async()=>{
+  await montar();await clicar(botao('Novo orçamento'));await clicar(botao('Criar'));
+  const campo=document.body.querySelector('[role=dialog] input');
+  expect(campo.getAttribute('aria-invalid')).toBe('true');expect(document.activeElement).toBe(campo);
+  expect(document.body.querySelector('[role=dialog]').textContent).toContain('Informe o nome do orçamento.');expect(update).not.toHaveBeenCalled();
+  await clicar(botao('Cancelar',document.body.querySelector('[role=dialog]')));
+  await clicar(botao('Casa'));expect(host.textContent).toContain('Pintura');
+});
+
+it('a busca aparece com mais de oito orçamentos e ignora acentos',async()=>{
+  const base=inicial();latest={...base,orcamentos:Array.from({length:9},(_,i)=>({...base.orcamentos[0],id:'b'+i,nome:i?'Casa '+i:'Galpão'}))};
+  await montar();const busca=host.querySelector('input[placeholder="Nome, obra ou cliente"]');
+  await escrever(busca,'galpao');
+  expect(botao('Galpão')).toBeTruthy();expect(botao('Casa 1')).toBeUndefined();
+  await escrever(busca,'zzz');expect(host.textContent).toContain('Nenhum orçamento corresponde à busca.');
 });
 
 it('cria o insumo em um só diálogo, valida os campos e não grava duas vezes',async()=>{

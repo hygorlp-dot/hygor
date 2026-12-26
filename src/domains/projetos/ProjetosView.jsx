@@ -12,7 +12,7 @@ import {FilterBar} from "../../design-system/patterns/FilterBar.jsx";
 import { PageHeader } from "../../design-system/patterns/PageHeader.jsx";
 import { EmptyState } from "../../design-system/patterns/FeedbackState.jsx";
 import ProjectDetail from "./ProjectDetail.jsx";
-import { displayDate } from "./date-labels.js";
+import { deadlineProps } from "./date-labels.js";
 import { ProjectForm } from "./ProjectForms.jsx";
 import { ENGINEERING_COMMAND as CMD } from "./commands.js";
 import KanbanBoard from "./KanbanBoard.jsx";
@@ -100,7 +100,7 @@ export default function ProjetosView({ data, currentUser, dispatchCommand, showT
   return <div className="engineering-workspace">
     <PageHeader title="Projetos" description="Engenharia e arquitetura: entregas, revisões e horas em um só lugar." primaryAction={projects.length>0&&createButton} secondaryActions={projects.length>0&&<Button variant="secondary" disabled={busy} onClick={refresh}><RefreshCw data-icon="inline-start" size={16} />Atualizar dados</Button>} />
     {error && <Alert ref={errorAlert} variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-    {active && (!selected || active.project.id !== selected.id || editing) && <div className="engineering-active"><div><strong>Cronômetro ativo em {active.project.name}</strong><p>Pause antes de iniciar trabalho em outro projeto.</p></div><Button variant="secondary" disabled={busy} onClick={() => leaveForm(() => { setSelectedId(active.project.id); setEditing(null); })}>Abrir projeto ativo</Button><Button disabled={busy} onClick={() => send(CMD.ENG_TIMER_STOPPED, active.project.id, { sessionId: active.session.id })}><Pause data-icon="inline-start" size={16} />Pausar cronômetro</Button></div>}
+    {active && (!selected || active.project.id !== selected.id || editing) && <div className="engineering-active"><div><strong>Cronômetro ativo em {active.project.name}</strong><p>Pause antes de iniciar trabalho em outro projeto.</p></div><Button variant="secondary" disabled={busy} onClick={() => leaveForm(() => { setSelectedId(active.project.id); setEditing(null); })}>Abrir projeto ativo</Button><Button variant="secondary" disabled={busy} onClick={() => send(CMD.ENG_TIMER_STOPPED, active.project.id, { sessionId: active.session.id })}><Pause data-icon="inline-start" size={16} />Pausar cronômetro</Button></div>}
     {editing ? <ProjectForm key={`${editing.id}-${editing.project?.version || 0}`} project={editing.project} data={data} currentUser={currentUser} busy={busy} onEdited={onEdited} onSave={saveProject} onCancel={() => leaveForm(() => setEditing(null), true)} /> : selected ? <>
       <Button variant="quiet" onClick={() => leaveForm(() => setSelectedId(""))} disabled={busy}><ArrowLeft data-icon="inline-start" size={16} />Todos os projetos</Button>
       <ProjectDetail key={selected.id} project={selected} data={data} currentUser={currentUser} now={now} active={active} busy={busy} send={send} onEdited={onEdited} leaveForm={leaveForm} onEdit={() => leaveForm(() => setEditing({ id: selected.id, project: selected }))} />
@@ -112,13 +112,13 @@ export default function ProjetosView({ data, currentUser, dispatchCommand, showT
       {!visible.length ? <EmptyState title={projects.length ? "Nenhum projeto com estes filtros" : "Seu primeiro projeto começa aqui"} description={projects.length ? "Ajuste a busca ou os filtros para encontrar o projeto." : "Cadastre o projeto, organize os links e inicie o cronômetro quando começar a trabalhar."} action={projects.length ? <Button variant="secondary" onClick={clearFilters}>Limpar filtros</Button> : createButton} /> : portfolioView === "board" ? <KanbanBoard label="Kanban dos projetos" columns={PROJECT_STAGES.map(stage=>({id:stage,label:stage}))} items={orderedProjects(projects).filter(project=>visible.includes(project))} columnOf={projectColumn} titleOf={project=>project.name} busy={busy} canMove={project=>project.status!=="arquivado"} onMove={(project,stage,beforeId)=>send(CMD.ENG_PROJECT_MOVED,project.id,{stage,beforeId},project.version)} renderCard={project=><>
         <Button variant="link" className="engineering-card-title" onClick={()=>setSelectedId(project.id)}>{project.name}</Button>
         <p>{project.client||"Cliente não informado"} · {project.discipline}</p>
-        <p>{userNames.get(project.responsibleId)||"Responsável indisponível"} · {displayDate(project.deadline)}</p>
-        <p className="engineering-duration">{formatDuration(projectSeconds(project,now))} / {project.plannedHours} h</p>
+        <p>{userNames.get(project.responsibleId)||"Responsável indisponível"} · <span {...deadlineProps(project.deadline,project.status==="ativo")}/></p>
+        <p className="engineering-duration">{formatDuration(projectSeconds(project,now))} / {Number(project.plannedHours||0).toLocaleString("pt-BR")} h</p>
         <div className="engineering-card-badges"><Badge>{PROJECT_STATUSES[project.status]}</Badge><Badge>{(project.tasks||[]).filter(task=>task.status==="concluida").length}/{project.tasks?.length||0} atividades</Badge></div>
         <p>{contar(project.links?.length||0,"link","links")} · {contar(project.revisions?.length||0,"revisão","revisões")}</p>
       </>} /> : <div className="engineering-portfolio">{visible.map(project => <article key={project.id} className="engineering-project-row">
         <div className="engineering-project-name"><Button variant="link" onClick={() => setSelectedId(project.id)}>{project.name}</Button><p>{project.client || "Cliente não informado"} · {(data.obras || []).find(obra => obra.id === project.obraId)?.name || "Escritório"}</p></div>
-        <div><span className="engineering-label">Disciplina / etapa</span><strong>{project.discipline}</strong><p>{project.stage}</p></div><div><span className="engineering-label">Responsável / prazo</span><strong>{userNames.get(project.responsibleId) || "Indisponível"}</strong><p>{displayDate(project.deadline)}</p></div><div><span className="engineering-label">Horas / situação</span><strong className="engineering-duration">{formatDuration(projectSeconds(project, now))} / {project.plannedHours} h</strong><Badge>{PROJECT_STATUSES[project.status]}</Badge></div>
+        <div><span className="engineering-label">Disciplina / etapa</span><strong>{project.discipline}</strong><p>{project.stage}</p></div><div><span className="engineering-label">Responsável / prazo</span><strong>{userNames.get(project.responsibleId) || "Indisponível"}</strong><p {...deadlineProps(project.deadline,project.status==="ativo")}/></div><div><span className="engineering-label">Horas / situação</span><strong className="engineering-duration">{formatDuration(projectSeconds(project, now))} / {Number(project.plannedHours||0).toLocaleString("pt-BR")} h</strong><Badge>{PROJECT_STATUSES[project.status]}</Badge></div>
       </article>)}</div>}
     </>}
   </div>;

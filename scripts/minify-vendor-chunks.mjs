@@ -85,7 +85,7 @@ export function minifyVendorChunks() {
     apply: "build",
     // A formatação final depende do conteúdo do chunk. Versione a etapa para
     // invalidar os URLs anteriores mesmo quando só o formato do JS mudar.
-    augmentChunkHash: () => "gzip-format-v6-literals",
+    augmentChunkHash: () => "gzip-format-v7-literals",
     renderChunk: {
       order: "post",
       async handler(code, chunk, output) {
@@ -105,7 +105,8 @@ export function minifyVendorChunks() {
         };
         const variants = [{passes:3}];
         // Selecione pelo gzip, que pode crescer quando o JS puro encolhe.
-        if (largeApplicationChunk) variants.push({passes:1},{passes:2},{passes:4});
+        // Sem reduce_vars, constantes citadas em várias telas não são repetidas em cada uso.
+        if (largeApplicationChunk) variants.push({passes:1},{passes:2},{passes:4},{passes:2,reduce_vars:false});
         if (chunk.name === "LegacyApp") variants.push({passes:2,hoist_funs:true});
         let result;
         let smallest = Infinity;

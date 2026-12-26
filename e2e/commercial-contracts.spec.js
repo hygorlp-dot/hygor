@@ -74,28 +74,30 @@ for(const theme of ['marcell','noite','vidro'])test(`Contratos pesquisa pela pro
   await page.getByRole('button',{name:'Abrir contrato',exact:true}).click();
   await expect(page.getByLabel('Proposta vinculada',{exact:true})).toHaveValue('linked');
   await expect(page.getByLabel('Obra vinculada',{exact:true})).toHaveValue('w1');
-  await expect(page.getByRole('button',{name:'Gerar PDF',exact:true})).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Gerar PDF',exact:true})).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
 
 test('Contratos respeita o acesso limitado a outra obra',async({page})=>{
   await setup(page,{...seller,obraId:'w2'},{seed:true,linkedProposal:true,theme:'noite'});
-  const search=page.getByLabel('Pesquisar contrato',{exact:true});
-  await search.fill('PROP-0081');
-  await expect(page.getByRole('heading',{name:/^Nenhum contrato/})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Nenhum contrato cadastrado',exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Abrir contrato',exact:true})).toHaveCount(0);
-  const work=page.getByRole('region',{name:'Filtros dos contratos'}).getByLabel('Obra',{exact:true});
+  await expect(page.getByText('PROP-0081',{exact:false})).toHaveCount(0);
+  // Sem contrato visível não há filtros, e o cadastro não oferece a obra de outra pessoa.
+  await expect(page.getByRole('region',{name:'Filtros dos contratos'})).toHaveCount(0);
+  await page.getByRole('button',{name:'Novo contrato',exact:true}).first().click();
+  const work=page.getByRole('dialog').first().getByLabel('Obra vinculada',{exact:true});
   await expect(work.locator('option[value="w1"]')).toHaveCount(0);
   await expect(work.locator('option[value="w2"]')).toHaveCount(1);
 });
 
 test('comercial cria, salva, reabre, cruza a obra, envia e conserva emissão desativada',async({page},testInfo)=>{
   const state=await setup(page,seller);
-  await page.getByRole('button',{name:'Novo contrato',exact:true}).click();
+  await page.getByRole('button',{name:'Novo contrato',exact:true}).first().click();
   const dialog=page.getByRole('dialog').first();
   await dialog.getByLabel('Título do contrato').fill('Contrato de teste do navegador');await dialog.getByLabel('Cliente cadastrado',{exact:true}).selectOption('c1');await dialog.getByLabel('Obra vinculada',{exact:true}).selectOption('w1');
   await dialog.getByRole('button',{name:'Salvar rascunho',exact:true}).click();await expect.poll(()=>state.getData().commercialContractRecords.length).toBe(1);
-  await expect(dialog.getByRole('button',{name:'Gerar PDF',exact:true})).toBeDisabled();await expect(dialog.getByRole('button',{name:'Exportar DOCX',exact:true})).toBeDisabled();
+  await expect(dialog.getByRole('button',{name:/^(Gerar PDF|Exportar DOCX)$/})).toHaveCount(0);
   await step(page,3);await expect(dialog.getByText('Cruzamento com a obra cadastrada',{exact:true})).toBeVisible();
   await dialog.getByRole('checkbox',{name:/Área construída: contrato/}).locator('..').click();await dialog.getByRole('button',{name:'Aproveitar dados selecionados da obra',exact:true}).click();await expect(dialog.getByLabel('Área construída estimada (m²)',{exact:true})).toHaveValue('120');
   await page.screenshot({path:testInfo.outputPath('editor-work-link.png'),fullPage:false});
@@ -126,7 +128,7 @@ test('administrador aprova revisão externa, registra via assinada e abre revis�
 test('autosalva sem obra, preserva edição após falha e duplica somente as condições escolhidas',async({page},testInfo)=>{
   const state=await setup(page,seller);
   await expect(page.getByRole('button',{name:'Modelos de contrato',exact:true})).toHaveCount(0);
-  await page.getByRole('button',{name:'Novo contrato',exact:true}).click();
+  await page.getByRole('button',{name:'Novo contrato',exact:true}).first().click();
   await page.getByLabel('Título do contrato',{exact:true}).fill('Rascunho sem obra');
   await expect.poll(()=>state.getData().commercialContractRecords.length).toBe(1);
   await expect(page.getByRole('button',{name:'Salvar rascunho',exact:true})).toBeDisabled();

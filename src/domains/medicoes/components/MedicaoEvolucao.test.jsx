@@ -30,6 +30,15 @@ it('clique duplo em Confirmar boletim envia uma vez, e repetir depois da falha u
   await act(async()=>responder({ok:true}));
   expect(botoes('Confirmar boletim')).toHaveLength(0);
 });
+it('percentual apagado avisa que grava 0% e a ação principal fica no cabeçalho',async()=>{
+  mount(base(),vi.fn());
+  expect(botoes('Confirmar medição')).toHaveLength(1);expect(botoes('Confirmar medição')[0].closest('header')).not.toBeNull();
+  expect(container.textContent).toContain('Origem: Planejamento');
+  act(()=>botoes('Confirmar medição')[0].click());
+  const campo=document.body.querySelector('[role=dialog] input[inputmode=decimal]');
+  act(()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(campo,'');campo.dispatchEvent(new Event('input',{bubbles:true}));});
+  expect(document.body.querySelector('[role=dialog]').textContent).toContain('Em branco: grava 0%');
+});
 it('só o último boletim válido pode ser cancelado, e o cancelado aparece como tal',async()=>{
   const data=base([boletim(1),boletim(2),boletim(3,{status:'cancelada'})]);
   const dispatch=vi.fn(async()=>({ok:true}));

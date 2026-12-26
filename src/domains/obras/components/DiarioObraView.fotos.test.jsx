@@ -18,7 +18,7 @@ describe('fotos do Diário de obra',()=>{
     host=document.body.appendChild(document.createElement('div'));
     root=createRoot(host);
     await act(async()=>root.render(<DiarioObra data={{obras:[{id:'o1',name:'Obra teste',status:'active'}]}} showToast={vi.fn()} currentUser={{id:'u1',nome:'Eng',role:'engenheiro'}}/>));
-    await act(async()=>botao('Novo relatório').click());
+    await act(async()=>botao('Novo diário').click());
   });
   afterEach(async()=>{await act(async()=>root.unmount());host.remove();});
 

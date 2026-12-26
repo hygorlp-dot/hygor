@@ -94,7 +94,7 @@ it('o consolidado mostra uma linha por obra, os custos com nome e percentual, e 
   expect(container.textContent).toContain('Nenhum faturamento, recebimento ou custo nos últimos seis meses.');
   expect(container.textContent).toContain('Nenhum custo lançado no período.');
   const linha=botaoComTexto('Residencial Alameda');
-  expect(linha.textContent).toContain('Margem não aplicável');
+  expect(linha.textContent).toContain('Sem faturamento para calcular a margem');
   await act(async()=>linha.click());
   expect(container.textContent).toContain('Obra Residencial Alameda');
 });

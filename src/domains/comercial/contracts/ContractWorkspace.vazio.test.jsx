@@ -16,7 +16,9 @@ const botao=nome=>[...host.querySelectorAll('button')].find(b=>b.textContent.tri
 it('sem contrato, o vazio leva ao cadastro; os modelos abrem e voltam por botão, só para o administrador',async()=>{
   await montar({commercialContractRecords:[]});
   expect(host.textContent).toContain('Nenhum contrato cadastrado');
-  expect(botao('Cadastrar primeiro contrato')).toBeTruthy();
+  expect(host.querySelector('section[data-state=empty] button').textContent.trim()).toBe('Novo contrato');
+  // Sem contrato não há o que pesquisar nem filtrar.
+  expect(host.textContent).not.toContain('Pesquisar contrato');
   await act(async()=>botao('Modelos de contrato').click());
   expect(botao('Editar cadastro da contratada')).toBeTruthy();
   await act(async()=>botao('Voltar aos contratos').click());
@@ -30,4 +32,13 @@ it('a lista mostra os contratos mais recentes primeiro e divide em páginas',asy
   expect(linhas()[0].textContent).toContain('CT-13');
   await act(async()=>[...host.querySelectorAll('button')].find(b=>/Próxima/.test(b.textContent+b.getAttribute('aria-label'))).click());
   expect(linhas()).toHaveLength(2);
+});
+
+it('o editor não oferece botões de emissão que nunca funcionam',async()=>{
+  await montar({commercialContractRecords:[]});
+  await act(async()=>botao('Novo contrato').click());
+  const textos=[...document.querySelectorAll('[role=dialog] button')].map(b=>b.textContent.trim());
+  expect(textos).toContain('Salvar rascunho');
+  expect(textos).not.toContain('Gerar PDF');
+  expect(textos).not.toContain('Exportar DOCX');
 });

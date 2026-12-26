@@ -42,13 +42,9 @@
   .planning-toolbar > div:last-child { flex-wrap: wrap; }
   .planning-gantt { min-width: 0; }
   .planning-gantt-header { flex-wrap: wrap; gap: var(--arcd-space-2); }
-  .planning-tools { min-width: 0; }
-  .arcd-main[data-workspace] :is(.planning-tools,.planning-legend,.budget-management,.budget-analysis) > summary {
+  .arcd-main[data-workspace] :is(.budget-management,.budget-analysis) > summary {
     cursor: pointer; min-height: var(--arcd-control-height); padding: var(--arcd-space-2) var(--arcd-space-2); border: var(--arcd-border-width) solid var(--arcd-border-default); border-radius: var(--arcd-radius-control); font-size: var(--arcd-type-control); color: var(--arcd-text-primary); background: var(--arcd-surface-card,white);
   }
-  .planning-tools__actions { padding: var(--arcd-space-2) 0 0; }
-  .arcd-main[data-workspace] .planning-legend > summary { border: 0; border-radius: 0; border-bottom: var(--arcd-border-width) solid var(--arcd-border-default); color: var(--arcd-text-secondary); background: var(--arcd-surface-muted); }
-  .planning-followup__content { display: flex; flex-direction: column; gap: var(--arcd-space-3); padding-top: var(--arcd-space-3); }
   .budget-bar { gap: var(--arcd-space-2); align-items: center; }
   .arcd-main[data-workspace] .budget-bar__name { flex: 1 1 300px; white-space: normal; min-width: 0; margin: 0; }
   .budget-bar__meta { flex-basis: 100%; order: 2; }
@@ -79,8 +75,6 @@
   .planning-toolbar > div:last-child { gap: var(--arcd-space-1); }
   .planning-toolbar button { min-height: 44px; }
   .planning-gantt-header { align-items: flex-start !important; }
-  .planning-tools { width: 100%; }
-  .planning-tools__actions { justify-content: flex-start !important; }
   .arcd-main[data-workspace] .budget-bar__name { flex-basis: 100%; }
   .budget-bar__spacer { display: none; }
   .budget-kpis { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }

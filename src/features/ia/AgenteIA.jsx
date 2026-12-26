@@ -248,7 +248,7 @@ const agentFormatPriorities = ctx => {
   if (ctx.pendingUnlocks.length) priorities.push(`Analisar ${contar(ctx.pendingUnlocks.length,"pedido","pedidos")} de liberação do ponto em Ajustes.`);
   if (ctx.noAreaObras.length) priorities.push(`Cadastrar a área (m²) de ${contar(ctx.noAreaObras.length,"obra","obras")} para calcular o custo por m²: ${nomesResumo(ctx.noAreaObras)}.`);
   if (ctx.incompleteEmployees.length) priorities.push(`Completar o cadastro de ${contar(ctx.incompleteEmployees.length,"funcionário ativo","funcionários ativos")} em Equipes: ${nomesResumo(ctx.incompleteEmployees.map(e => `${e.name} (falta ${e.missing.join(", ")})`))}.`);
-  if (!priorities.length) priorities.push("Sem pendência de ponto, liberação ou cadastro. Compras e Comercial não entram nesta checagem.");
+  if (!priorities.length) return "Sem pendência de ponto, liberação ou cadastro. Compras e Comercial não entram nesta checagem.";
 
   return [
     "Prioridades sugeridas:",
@@ -400,7 +400,7 @@ export function AgenteIA({ data, showToast, onTab, currentUser = null }) {
         </div>
       </FormSection></TaskDisclosure>
 
-      <section className="arcd-form-section" aria-labelledby="agente-conversa-titulo" style={{ minHeight: 300 }}>
+      <section className="arcd-form-section" aria-labelledby="agente-conversa-titulo">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--arcd-space-2)", marginBottom: "var(--arcd-space-2)" }}>
           <h2 id="agente-conversa-titulo" className="arcd-form-section__title">Conversa</h2>
           {asked && <Btn v="quiet" size="sm" onClick={copyLastAnswer}><Ic n="copy" /> Copiar última resposta</Btn>}
@@ -439,7 +439,7 @@ export function AgenteIA({ data, showToast, onTab, currentUser = null }) {
       <form onSubmit={event => { event.preventDefault(); if (!thinking) sendQuestion(); }} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: "var(--arcd-space-2)", alignItems: "end" }}>
         <Inp label="Sua pergunta" value={input} onChange={setInput} placeholder="Ex.: ponto pendente hoje" />
         <Btn type="submit" v="primary" disabled={thinking || !input.trim()} disabledReason={thinking ? "Aguarde a resposta anterior." : "Escreva a pergunta antes de enviar."}>
-          <Ic n="brain" /> Enviar
+          Enviar
         </Btn>
       </form>
     </div>
@@ -497,7 +497,7 @@ export function IntegracaoGemini({ showToast, standalone=false }) {
       <AlertTitle>Antes de conectar: privacidade no nível gratuito</AlertTitle>
       <AlertDescription>No nível gratuito do Gemini, o Google informa que entradas e respostas podem ser usadas para melhorar os produtos dele, e há limites de uso. Avalie isso antes de enviar documentos sigilosos ou dados pessoais pelas funções de IA.</AlertDescription>
     </Alert>
-      <TaskDisclosure summary="Saiba mais"><p className="arcd-body-muted" style={{maxWidth:"72ch"}}>A chave atende Compras, Financeiro, Diário de obra, Orçamento, Planejamento, auditoria e o agente. Ela fica guardada no servidor e não aparece de novo. O nível gratuito tem limites de uso.</p></TaskDisclosure>
+      <TaskDisclosure summary="Onde a chave é usada e como fica guardada"><p className="arcd-body-muted" style={{maxWidth:"72ch"}}>A chave atende Compras, Financeiro, Diário de obra, Orçamento, Planejamento, auditoria e o agente. Ela fica guardada no servidor e não aparece de novo. O nível gratuito tem limites de uso.</p></TaskDisclosure>
     <div style={{maxWidth:"72ch"}}><Inp label={aiStatus.configured?"Substituir chave de acesso":"Chave de acesso do Gemini"} type="password" autoComplete="off" value={geminiKey} onChange={setGeminiKey} error={erroChave} description="Cole a chave criada no Google AI Studio. Não envie a chave por mensagem ou e-mail."/></div>
     <div className="flex flex-wrap gap-2"><Btn v="primary" onClick={salvarIntegracaoIA} loading={salvandoIA&&"Validando…"} disabled={!geminiKey.trim()||Boolean(erroChave)} disabledReason={erroChave||"Cole a chave para validar."}><Ic n="check"/> {aiStatus.configured?"Validar e substituir":"Validar e conectar"}</Btn>{aiStatus.source==="admin"&&<Btn v="destructive" onClick={desconectarIntegracaoIA} disabled={salvandoIA}>Desconectar</Btn>}</div>
   </div>;

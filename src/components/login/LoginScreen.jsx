@@ -241,7 +241,7 @@ export default function LoginScreen({ onLogin, erroInicial="", precisaSetup=fals
                         </Button>
                       </div>
                     </div>
-                    <p id="login-senha-esqueci" className="mrc-access__hint">Esqueceu a senha? Peça ao administrador da sua empresa: ele redefine na Central do administrador. Alterar senha é para quem sabe a senha atual.</p>
+                    <p id="login-senha-esqueci" className="mrc-access__hint">Esqueceu a senha? Peça ao administrador uma nova.</p>
                     <Checkbox className="mrc-access__preferences" checked={rememberMe}
                       onChange={event=>setRememberMe(event.target.checked)} disabled={loading}
                       aria-labelledby="login-remember-label" aria-describedby="login-remember-note"
@@ -265,6 +265,7 @@ export default function LoginScreen({ onLogin, erroInicial="", precisaSetup=fals
                         <Input id="login-identificador" ref={identifierField} autoComplete="username" autoCapitalize="none" spellCheck={false}
                           {...marcar(campoErro,"login-identificador","login-erro")}
                           value={identificador} onChange={event=>{setIdentificador(event.target.value);setErro("");setCampoErro("");}}/>
+                        <p className="mrc-access__hint">Use o PIN que o administrador cadastrou para você.</p>
                       </div>
                       <AccessError id="login-erro" message={erro}/>
                       <Button type="submit" size="lg">Continuar com PIN</Button>

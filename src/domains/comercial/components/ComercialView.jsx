@@ -48,12 +48,12 @@ import {StatusBadge} from '../../../design-system/patterns/StatusBadge.jsx';
 import {confirmar} from '../../../design-system/confirmacao.js';
 import {FilterBar} from '../../../design-system/patterns/FilterBar.jsx';
 import {EmptyState} from '../../../design-system/patterns/FeedbackState.jsx';
-import {DEFINICOES,ETAPAS_FORA_DO_PAINEL,SEM_PROXIMA_ACAO,TEMPERATURAS,filtrarLeads,gruposDoPipeline,situacaoDaAcao,percentualComercial,periodosRelatorio,relatorioComercial,rotuloMes} from '../commercial-overview.js';
+import {DEFINICOES,ETAPAS_FORA_DO_PAINEL,SEM_PROXIMA_ACAO,TEMPERATURAS,contemBusca,filtrarLeads,gruposDoPipeline,situacaoDaAcao,origemDoLead,percentualComercial,periodosRelatorio,relatorioComercial,rotuloMes} from '../commercial-overview.js';
 
 const PROPOSTA_STATUS={rascunho:{label:"Rascunho",tone:"neutral"},enviada:{label:"Enviada",tone:"info"},visualizada:{label:"Visualizada",tone:"info"},negociacao:{label:"Em negociação",tone:"warning"},aceita:{label:"Aceita",tone:"success"},rejeitada:{label:"Recusada",tone:"danger"}};
 const propostaAberta=p=>!["aceita","rejeitada"].includes(p.status);
 const TIPOS_PARCEIRO=[{v:"indicador",l:"Indicador"},{v:"arquiteto",l:"Arquiteto"},{v:"corretor",l:"Corretor"},{v:"outro",l:"Outro"}];
-const SEM_FILTRO_LEAD={busca:"",etapa:"",responsavelId:"",temperatura:"",acao:""};
+const SEM_FILTRO_LEAD={busca:"",etapa:"",responsavelId:"",temperatura:"",acao:"",origem:""};
 const ContractWorkspace=lazy(()=>import('../contracts/ContractWorkspace.jsx'));
 // Keep the header mounted while an editor opens, so its action can regain focus.
 // Dentro de Propostas e contratos e de Gestão comercial o título da página (h1)
@@ -84,6 +84,7 @@ export default function Comercial({data,update,dispatchCommand,showToast,current
   const [leadFiltros,setLeadFiltros]=useWorkspaceState('com_leads','filtros',SEM_FILTRO_LEAD);
   const verLeads=filtro=>{setLeadFiltros({...SEM_FILTRO_LEAD,...filtro});onTab("com_leads");};
   const [periodoRelatorio,setPeriodoRelatorio]=useWorkspaceState('com_relatorios','periodo',"tudo");
+  const [buscaCadastro,setBuscaCadastro]=useWorkspaceState('com_clientes','busca',"");
   const usuarioAtual=(data.usuarios||[]).find(u=>u.id===currentUser?.id)||currentUser||{};
   const limiteDesconto=currentUser?.role==="admin"?100:Number(usuarioAtual.maxDesconto??10);
   const [leadForm,setLeadForm]=useState(null);const [leadAba,setLeadAba]=useState("geral");
@@ -345,7 +346,7 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
     }finally{setSalvandoComercial("");}
   };
   const pdfProposta=p=>{const l=leadBy(p.leadId),html=`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(p.numero)}</title><style>body{font-family:Arial;margin:38px;color:#151515}h1{font-size:22px}h2{font-size:14px;margin-top:22px;border-bottom:1px solid #ccc;padding-bottom:5px}.head{display:flex;justify-content:space-between}.value{font-size:22px;font-weight:bold}.box{background:#f5f5f5;padding:12px;margin:10px 0;white-space:pre-wrap}footer{margin-top:40px;font-size:10px;color:#666}@media print{button{display:none}}</style></head><body><button onclick="print()">Imprimir / salvar PDF</button><div class="head"><div><h1>${escapeHtml(data.config.companyName||"MARCELL OBRAS")}</h1><p>${escapeHtml(data.config.cnpj||"")}</p></div><div><b>${escapeHtml(p.numero)} · V${p.versao}</b><p>Validade: ${escapeHtml(fmtDate(p.validade))}</p></div></div><h2>CLIENTE</h2><p>${escapeHtml(l?.nome||"")} · ${escapeHtml(l?.email||"")} · ${escapeHtml(l?.whatsapp||"")}</p><h2>OBJETO</h2><div class="box">${escapeHtml(p.objeto)}</div><h2>ESCOPO</h2><div class="box">${escapeHtml(p.escopo)}</div><h2>INCLUSOS / NÃO INCLUSOS</h2><div class="box">${escapeHtml(p.inclusos)}\n\nNão inclusos:\n${escapeHtml(p.exclusos)}</div><h2>ENTREGÁVEIS E PRAZO</h2><div class="box">${escapeHtml(p.entregaveis)}\nPrazo: ${escapeHtml(p.prazo)}</div><h2>INVESTIMENTO</h2><p class="value">${fmt(p.valor)}</p><div class="box">${escapeHtml(p.formaPagamento)}</div><h2>RESPONSABILIDADES E PREMISSAS</h2><div class="box">${escapeHtml(p.responsabilidades)}\n\n${escapeHtml(p.premissas)}</div><footer>Gerado pelo MARCELL OBRAS em ${new Date().toLocaleString("pt-BR")}</footer></body></html>`;openReportPreview(html);};
-  const compartilharProposta=p=>{const l=leadBy(p.leadId),texto=`Olá ${l?.nome||""}, segue a proposta ${p.numero} (versão ${p.versao}) para ${p.objeto}, no valor de ${fmt(p.valor)}. Validade: ${fmtDate(p.validade)}.`;navigator.clipboard.writeText(texto).then(()=>showToast("Mensagem copiada para WhatsApp."));};
+  const compartilharProposta=p=>{const l=leadBy(p.leadId),texto=`Olá ${l?.nome||""}, segue a proposta ${p.numero} (versão ${p.versao}) para ${p.objeto}, no valor de ${fmt(p.valor)}. Validade: ${fmtDate(p.validade)}.`;navigator.clipboard.writeText(texto).then(()=>showToast("Mensagem copiada para WhatsApp.")).catch(()=>showToast("Não foi possível copiar a mensagem.","error"));};
   const salvarNegociacao=async f=>{
     const p=propostas.find(x=>x.id===f.propostaId);if(!p)return;
     if(recusar(f,{aprovadorId:Number(f.desconto||0)>limiteDesconto&&!f.aprovadorId&&`Desconto acima de ${limiteDesconto}% exige quem aprovou.`}))return;
@@ -412,7 +413,7 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
       await persistirComercial({metas:f.id?metas.map(x=>x.id===f.id?m:x):[...metas,m]},{mensagem:f.id?"Meta atualizada.":"Meta cadastrada.",aoConfirmar:()=>setMetaForm(null)});
     }finally{setSalvandoComercial("");}
   };
-  const exportarRelatorio=async(rel)=>{await carregarXLSX();const rows=(rel?.vendedores||vendedores).map(v=>({Período:rel?.rotulo||"todo o histórico",Vendedor:v.nome,Leads:v.leads,Vendas:v.vendas,Receita:v.receita,"Conversão %":Number(v.conversao.toFixed(1))}));const ws=XLSX.utils.json_to_sheet(rows);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Comercial");await XLSX.writeFile(wb,`MARCELL_Comercial_${today()}.xlsx`);};
+  const exportarRelatorio=async(rel)=>{await carregarXLSX();const rows=rel.vendedores.map(v=>({Período:rel.rotulo,Vendedor:v.nome,Leads:v.leads,Vendas:v.vendas,Receita:v.receita,"Conversão %":Number(v.conversao.toFixed(1))}));const wb=XLSX.utils.book_new();const aba=(nome,linhas)=>linhas.length&&XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(linhas),nome);aba("Comercial",rows);aba("Origens",rel.origens.map(o=>({Período:rel.rotulo,Origem:o.origem,Leads:o.leads,Vendas:o.vendas,Receita:o.receita})));aba("Fases do funil",rel.fases.map(f=>({Período:rel.rotulo,Fase:f.label,Leads:f.qtd,"Orçamento estimado":f.valor})));await XLSX.writeFile(wb,`MARCELL_Comercial_${today()}.xlsx`);};
 
   const anexarDocumentoComercial=async(tipo,registro,setRegistro,file)=>{
     if(!file)return;
@@ -473,6 +474,9 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
     </div>
   );
 
+  // Busca comum de Clientes e Parceiros; sem resultado, oferece a saída.
+  const campoBusca = (label, placeholder, encontrados) => <><FilterBar label={label} layout="grid"><FieldInput label={label} value={buscaCadastro} onChange={e=>setBuscaCadastro(e.target.value)} placeholder={placeholder}/></FilterBar>
+    {!encontrados&&<EmptyState title="Nenhum cadastro com esta busca" description="Confira o texto ou limpe a busca." action={<Btn v="secondary" onClick={()=>setBuscaCadastro("")}>Limpar busca</Btn>}/>}</>;
   const vazio = (t, action, inset) => <EmptyState inset={inset} description={t} action={action}/>;
   const kpi = (l, v) => <div key={l} className="mrc-kpi-strip__item"><span className="mrc-kpi__label">{l}</span><strong className="mrc-kpi__value">{v}</strong></div>;
   const KpiCard = ({ label, value, sub, icon, tab, definicao }) => {
@@ -564,7 +568,7 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
         <ScopeNote title="Escopo">Carteira comercial disponível no seu acesso. Funil ativo e valor provável usam as oportunidades ativas; o valor provável pondera o orçamento estimado pela probabilidade cadastrada.</ScopeNote>
         <ScopeNote title="Vendas e conversão">Vendas no mês usa a data de fechamento. Conversão geral divide todas as vendas por todos os leads, inclusive encerrados. Não é a conversão do mês nem a quantidade de contratos da central.</ScopeNote>
         <ScopeNote title="Resultado financeiro">Valor contratado e valor provável não são recebimento nem receita reconhecida no DRE. A receita e o caixa seguem os documentos financeiros de origem.</ScopeNote>
-        <ScopeNote title="Sem assinatura">Este contador consulta contratos anteriores enviados ou aguardando assinatura. Os contratos atuais são acompanhados na central; os dois cadastros não são somados automaticamente.</ScopeNote>
+        <ScopeNote title="Contratos anteriores sem assinatura">Este contador consulta contratos anteriores enviados ou aguardando assinatura. Os contratos atuais são acompanhados na central; os dois cadastros não são somados automaticamente.</ScopeNote>
       </TaskDisclosure>
       <section className="commercial-panel">
         <div className="commercial-panel-head"><div><h3>Distribuição das oportunidades</h3><p className="commercial-panel-note">Hoje · conta só as oportunidades ativas; Transferido para engenharia, Perdido e Arquivado ficam de fora. Cada fase mostra as etapas com oportunidade.</p></div><Btn size="sm" v="secondary" onClick={()=>onTab("com_funil")}>Abrir Pipeline →</Btn></div>
@@ -584,14 +588,14 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
 
         <section className="commercial-panel">
           <div className="commercial-panel-head"><div><h3>Desempenho por vendedor</h3></div><Btn size="sm" v="secondary" onClick={()=>onTab("com_relatorios")}>Relatório →</Btn></div>
-          {!topVendedores.length?vazio("Ninguém tem lead nem venda ainda. Cadastre um lead com responsável.",botaoLead,true):<div className="commercial-ranking">{topVendedores.slice(0,6).map((v,i)=><div key={v.id}><span className="commercial-rank">{i+1}</span><span><b>{v.nome}</b><small>{contar(v.leads,"lead","leads")} · {percentualComercial(v.conversao)} de conversão</small></span><strong>{fmtCompact(v.receita)}</strong></div>)}</div>}
+          {!topVendedores.length?vazio("Ninguém tem lead nem venda ainda. Cadastre um lead com responsável.",botaoLead,true):<div className="commercial-ranking">{topVendedores.slice(0,6).map((v,i)=><div key={v.id}>{topVendedores.length>1&&<span className="commercial-rank">{i+1}</span>}<span><b>{v.nome}</b><small>{contar(v.leads,"lead","leads")} · {percentualComercial(v.conversao)} de conversão</small></span><strong>{fmtCompact(v.receita)}</strong></div>)}</div>}
         </section>
       </div>
 
       <div className="commercial-dashboard-columns">
         <section className="commercial-panel">
           <div className="commercial-panel-head"><div><h3>Origens que geram negócio</h3></div><Btn size="sm" v="secondary" onClick={()=>onTab("com_indicacoes")}>Indicações →</Btn></div>
-          {!topOrigens.length?vazio("A origem é preenchida no cadastro do lead.",botaoLead,true):<div className="commercial-ranking">{topOrigens.slice(0,5).map((o,i)=><div key={o.origem}><span className="commercial-rank">{i+1}</span><span><b>{o.origem}</b><small>{contar(o.leads,"lead","leads")} · {contar(o.vendas,"venda","vendas")}</small></span><strong>{fmtCompact(o.receita)}</strong></div>)}</div>}
+          {!topOrigens.length?vazio("A origem é preenchida no cadastro do lead.",botaoLead,true):<div className="commercial-ranking">{topOrigens.slice(0,5).map((o,i)=><div key={o.origem}>{topOrigens.length>1&&<span className="commercial-rank">{i+1}</span>}<span><b>{o.origem}</b><small>{contar(o.leads,"lead","leads")} · {contar(o.vendas,"venda","vendas")}</small></span><strong>{fmtCompact(o.receita)}</strong></div>)}</div>}
         </section>
         <section className="commercial-panel">
           <div className="commercial-panel-head"><div><h3>Situação da operação</h3></div></div>
@@ -599,7 +603,7 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
             <button onClick={()=>verLeads({acao:"sem"})}><b style={{color:semAt?"var(--arcd-danger-text)":"var(--arcd-text-primary)"}}>{semAt}</b><span>Sem próxima ação</span></button>
             <button onClick={()=>onTab("com_reunioes")}><b>{reu}</b><span>Reuniões agendadas</span></button>
             <button onClick={()=>onTab("com_propostas")}><b>{prop}</b><span>Propostas enviadas</span></button>
-            <button onClick={()=>onTab("com_contratos")}><b style={{color:cont?"var(--arcd-danger-text)":"var(--arcd-text-primary)"}}>{cont}</b><span>Sem assinatura</span></button>
+            <button onClick={()=>onTab("com_contratos")}><b style={{color:cont?"var(--arcd-danger-text)":"var(--arcd-text-primary)"}}>{cont}</b><span>Contratos anteriores sem assinatura</span></button>
           </div>
           {!!Object.keys(perdas).length&&<p className="commercial-loss-note">Principal perda: <b>{Object.entries(perdas).sort((a,b)=>b[1]-a[1])[0]?.[0]}</b></p>}
         </section>
@@ -608,6 +612,7 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
   } else if(commercialView==="com_leads"){
     const visiveis=leads.filter(isVisibleLead);const lista=filtrarLeads(visiveis,leadFiltros,agora);
     const filtrosAtivos=Object.values(leadFiltros).some(Boolean);
+    const origensDosLeads=[...new Set([...visiveis.map(origemDoLead),leadFiltros.origem].filter(Boolean))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
     const limparFiltros=()=>setLeadFiltros(SEM_FILTRO_LEAD);
     const novoLead=()=>{setLeadForm(leadVazio());setLeadAba("geral");};
     conteudo=<><Titulo titulo="Relacionamentos" sub="Leads e contatos comerciais. Ação atrasada aparece primeiro." acao={<Btn onClick={novoLead}><Ic n="plus"/> Novo lead</Btn>}/>
@@ -618,14 +623,15 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
         <FieldSelect label="Etapa" value={leadFiltros.etapa} onChange={e=>setLeadFiltros({...leadFiltros,etapa:e.target.value})} options={[{value:"",label:"Todas as etapas"},...COM_ETAPAS.map(([value,label])=>({value,label}))]}/>
         <FieldSelect label="Responsável" value={leadFiltros.responsavelId} onChange={e=>setLeadFiltros({...leadFiltros,responsavelId:e.target.value})} options={[{value:"",label:"Todos os responsáveis"},{value:"sem",label:"Sem responsável"},...usuarios.map(u=>({value:u.id,label:u.nome}))]}/>
         <FieldSelect label="Temperatura" value={leadFiltros.temperatura} onChange={e=>setLeadFiltros({...leadFiltros,temperatura:e.target.value})} options={[{value:"",label:"Todas as temperaturas"},...TEMPERATURAS]}/>
+        <FieldSelect label="Origem" value={leadFiltros.origem||""} onChange={e=>setLeadFiltros({...leadFiltros,origem:e.target.value})} options={[{value:"",label:"Todas as origens"},...origensDosLeads.map(value=>({value,label:value}))]}/>
         </TaskDisclosure>
       </FilterBar>
-      <p className="commercial-result-count" role="status">{filtrosAtivos?`${contar(lista.length,"lead encontrado","leads encontrados")} de ${visiveis.length}`:contar(lista.length,"lead","leads")}</p>
+      <div className="flex flex-wrap items-center gap-2"><p className="commercial-result-count" role="status">{filtrosAtivos?`${contar(lista.length,"lead encontrado","leads encontrados")} de ${visiveis.length}`:contar(lista.length,"lead","leads")}</p>{filtrosAtivos&&lista.length>0&&<Btn size="sm" v="quiet" onClick={limparFiltros}>Limpar filtros</Btn>}</div>
       <ul className="commercial-lead-list">{lista.map(l=>{const acao=situacaoDaAcao(l,agora);return <li key={l.id}><button type="button" className="commercial-lead-row" onClick={()=>{setLeadForm({...l});setLeadAba("geral");}}>
         <span className="commercial-lead-row__main"><b>{l.nome}</b>
           <span>{[l.servico,l.cidade,l.origem&&`Origem: ${l.origem}`].filter(Boolean).join(" · ")||"Serviço e cidade não informados"}</span>
           <span>Etapa: {comEtapaLabel(l.etapa)} · Responsável: {l.responsavelId?nomeUsuario(l.responsavelId):"não definido"}</span>
-          <span data-tone={acao?"danger":undefined}>{l.proximaAtividade?`${acao==="atrasada"?"Atrasada":"Próxima ação"}: ${l.proximaAtividade} · ${l.proximaAtividadeEm?comDateTime(l.proximaAtividadeEm):"sem data"}`:SEM_PROXIMA_ACAO}</span>
+          <span data-tone={acao==="atrasada"?"danger":undefined}>{l.proximaAtividade?`${acao==="atrasada"?"Atrasada":"Próxima ação"}: ${l.proximaAtividade} · ${l.proximaAtividadeEm?comDateTime(l.proximaAtividadeEm):"sem data"}`:SEM_PROXIMA_ACAO}</span>
         </span>
         <span className="commercial-lead-row__side"><b>{fmt(l.orcamentoEstimado)}</b><span>Probabilidade {Number(l.probabilidade)||0}%</span><span>Temperatura: {TEMPERATURAS.find(t=>t.value===l.temperatura)?.label||"não informada"}</span></span>
       </button></li>;})}</ul>
@@ -635,7 +641,7 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
     </>;
   } else if(commercialView==="com_funil"){
     const pipelineViewControl=<Sel label="Visualização do Pipeline" value={pipelineView} onChange={setPipelineView} options={[{v:"list",l:"Lista · pesquisa e prioridade"},{v:"board",l:"Quadro por fase e etapa"}]}/>;
-    const subPipeline=pipelineView==="list"?"Lista: pesquise, filtre por prioridade e mova a etapa pelo botão Mover lead. Toda mudança conserva o histórico.":"Quadro: role para o lado para ver todas as fases. Mova por Mover etapa em cada cartão ou arrastando. Toda mudança conserva o histórico.";
+    const subPipeline=pipelineView==="list"?"Mude a etapa pelo botão Mover.":"Mude a etapa por Mover etapa ou arrastando o cartão.";
     conteudo=<><Titulo titulo="Pipeline" sub={isMobile?undefined:subPipeline} acao={<Btn onClick={()=>{setLeadForm(leadVazio());setLeadAba("geral");}}><Ic n="plus"/> Novo lead</Btn>}/><PipelineList viewControl={pipelineViewControl} leads={leads.filter(isVisibleLead)} users={usuarios} onOpen={lead=>{setLeadForm({...lead});setLeadAba("geral");}} onMove={moverLead} busy={!!salvandoComercial} Board={pipelineView==="board"?PipelineBoard:undefined} onStageSummary={setColunaResumo} now={agora}/></>;
   } else if(commercialView==="com_jornada"){
     // KANBAN DA JORNADA DO CLIENTE
@@ -770,7 +776,7 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
     const cartao=p=>{
       const l=leadBy(p.leadId),status=p.status||"rascunho",gravando=salvandoComercial===`proposta-status-${p.id}`;
       const aberta=propostaAberta(p),vencida=aberta&&p.validade&&p.validade<today();
-      const aceitar=aberta&&<Btn size="sm" v={status==="rascunho"?"secondary":"primary"} disabled={!!salvandoComercial} loading={gravando} onClick={()=>statusProposta(p,"aceita")}>Aceitar</Btn>;
+      const aceitar=aberta&&<Btn size="sm" v="secondary" disabled={!!salvandoComercial} loading={gravando} onClick={()=>statusProposta(p,"aceita")}>Aceitar</Btn>;
       return <div key={p.id} className="commercial-proposal">
         <div className="commercial-proposal__head">
           <div><b>{p.numero} · Versão {p.versao} · {l?.nome||"Sem lead vinculado"}</b><p>{p.objeto||"Objeto não informado"} · <span data-tone={vencida?"danger":undefined}>{p.validade?`${vencida?"vencida em":"validade"} ${fmtDate(p.validade)}`:"sem validade"}</span></p></div>
@@ -804,7 +810,8 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
     conteudo=<Suspense fallback={<LoadingState label="contratos"/>}><TituloNivel.Consumer>{nivel=><ContractWorkspace section={nivel>1} data={data} currentUser={currentUser} dispatchCommand={dispatchCommand} showToast={showToast} pageId={view} leadContext={contractLead} onClearLead={()=>setContractLead(null)} onReturnLead={leadReturn?returnLead:null} legacyContracts={contratos} onLegacyOpen={row=>setContratoForm({...row})} onFiles={obraId=>onTab("arquivos",obraId)}/>}</TituloNivel.Consumer></Suspense>;
   } else if(commercialView==="com_clientes"){
     const novoCliente=()=>setClienteForm(clienteVazio());
-    conteudo=<><Titulo titulo="Clientes" sub="Qualificação completa para propostas, contratos e documentos" acao={<Btn onClick={novoCliente}><Ic n="plus"/> Novo cliente</Btn>}/><div style={{display:"grid",gridTemplateColumns:cols(1,2,3),gap:"var(--arcd-space-2)"}}>{clientes.map(c=>{const pend=pendenciasCliente(c),nome=c.tipoPessoa==="PJ"?(c.razaoSocial||c.nome):c.nome,vendasCliente=vendasPorCliente.get(c.id)||[];return <div key={c.id} className="commercial-proposal">
+    const lista=clientes.filter(c=>contemBusca([c.nome,c.razaoSocial,c.nomeFantasia,c.documento,maskDoc(c.documento,c.tipoPessoa)],buscaCadastro));
+    conteudo=<><Titulo titulo="Clientes" sub="Qualificação completa para propostas, contratos e documentos" acao={<Btn onClick={novoCliente}><Ic n="plus"/> Novo cliente</Btn>}/>{clientes.length>0&&campoBusca("Pesquisar clientes","Nome, CPF ou CNPJ",lista.length)}<div style={{display:"grid",gridTemplateColumns:cols(1,2,3),gap:"var(--arcd-space-2)"}}>{lista.map(c=>{const pend=pendenciasCliente(c),nome=c.tipoPessoa==="PJ"?(c.razaoSocial||c.nome):c.nome,vendasCliente=vendasPorCliente.get(c.id)||[];return <div key={c.id} className="commercial-proposal">
       <div className="commercial-proposal__head"><div><b>{nome}</b>{c.tipoPessoa==="PJ"&&c.nomeFantasia&&<p>{c.nomeFantasia}</p>}</div><Btn size="sm" v="secondary" ariaLabel={`Editar cliente ${nome}`} onClick={()=>setClienteForm({...clienteVazio(),...c})}>Editar</Btn></div>
       <p>{c.tipoPessoa} · {c.documento?maskDoc(c.documento,c.tipoPessoa):"sem documento"} · {c.cidade||"-"}/{c.uf||"-"}</p>
       <p>{c.whatsapp||c.telefone||"Sem telefone"} · {c.email||"sem e-mail"}</p>
@@ -813,16 +820,24 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
     </div>;})}</div>{!clientes.length&&vazio("Nenhum cliente cadastrado.",<Btn v="secondary" onClick={novoCliente}>Cadastrar cliente</Btn>)}</>;
   } else if(commercialView==="com_parceiros"){
     const novoParceiro=()=>setParceiroForm({id:"",nome:"",tipo:"indicador",telefone:"",email:"",comissaoPct:"",observacoes:""});
-    conteudo=<><Titulo titulo="Parceiros e indicações" sub="Origem, percentual de comissão e resultados" acao={<Btn onClick={novoParceiro}><Ic n="plus"/> Novo parceiro</Btn>}/>{parceiros.map(p=><div key={p.id} className="commercial-proposal"><div className="commercial-proposal__head"><div><b>{p.nome}</b><p>{TIPOS_PARCEIRO.find(t=>t.v===p.tipo)?.l||p.tipo} · {p.telefone||p.email||"sem contato"}</p></div><div><span>Comissão {Number(p.comissaoPct||0).toLocaleString("pt-BR")}%</span><Btn size="sm" v="secondary" ariaLabel={`Editar parceiro ${p.nome}`} onClick={()=>setParceiroForm({...p})}>Editar</Btn></div></div></div>)}{!parceiros.length&&vazio("Nenhum parceiro cadastrado.",<Btn v="secondary" onClick={novoParceiro}>Cadastrar parceiro</Btn>)}</>;
+    const lista=parceiros.filter(p=>contemBusca([p.nome,p.telefone,p.email],buscaCadastro));
+    conteudo=<><Titulo titulo="Parceiros e indicações" sub="Origem, percentual de comissão e resultados" acao={<Btn onClick={novoParceiro}><Ic n="plus"/> Novo parceiro</Btn>}/>{parceiros.length>0&&campoBusca("Pesquisar parceiros","Nome, telefone ou e-mail",lista.length)}{lista.map(p=><div key={p.id} className="commercial-proposal"><div className="commercial-proposal__head"><div><b>{p.nome}</b><p>{TIPOS_PARCEIRO.find(t=>t.v===p.tipo)?.l||p.tipo} · {p.telefone||p.email||"sem contato"}</p></div><div><span>Comissão {Number(p.comissaoPct||0).toLocaleString("pt-BR")}%</span><Btn size="sm" v="secondary" ariaLabel={`Editar parceiro ${p.nome}`} onClick={()=>setParceiroForm({...p})}>Editar</Btn></div></div></div>)}{!parceiros.length&&vazio("Nenhum parceiro cadastrado.",<Btn v="secondary" onClick={novoParceiro}>Cadastrar parceiro</Btn>)}</>;
   } else if(commercialView==="com_metas"){
-    conteudo=<><Titulo titulo="Metas e comissões" sub="Metas por vendedor/equipe e comissões das vendas" acao={<Btn onClick={()=>setMetaForm({id:"",responsavelId:"",equipe:"",periodo:mesAtual,receita:"",contratos:"",ticketMedio:"",conversao:""})}><Ic n="plus"/> Nova meta</Btn>}/><div style={{display:"grid",gridTemplateColumns:cols("1fr","1fr","1fr 1fr"),gap:"var(--arcd-space-2)"}}><div><p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,marginBottom:"var(--arcd-space-1)"}}>METAS</p>{metas.map(m=>{const realizado=vendas.filter(v=>v.fechadaEm?.slice(0,7)===m.periodo&&(!m.responsavelId||v.responsavelId===m.responsavelId)).reduce((s,v)=>s+v.valor,0),pct=m.receita?Math.min(100,realizado/m.receita*100):0;return <div key={m.id} style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-2)",marginBottom:"var(--arcd-space-1)"}}><div style={{display:"flex",justifyContent:"space-between"}}><b style={{fontSize:"var(--arcd-type-label)"}}>{m.periodo} · {nomeUsuario(m.responsavelId)}</b><button onClick={()=>setMetaForm({...m})} style={{border:0,background:"transparent",color:C.blue,cursor:"pointer"}}>editar</button></div><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Meta {fmt(m.receita)} · realizado {fmt(realizado)}</p><div style={{height:6,background:"var(--arcd-surface-card)",borderRadius:"var(--arcd-radius-control)",marginTop:"var(--arcd-space-1)"}}><div style={{height:"100%",width:`${pct}%`,background:pct>=100?C.green:C.blue,borderRadius:"var(--arcd-radius-control)"}}/></div></div>})}{!metas.length&&vazio("Nenhuma meta cadastrada.")}</div><div><p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,marginBottom:"var(--arcd-space-1)"}}>COMISSÕES</p>{comissoes.map(c=><div key={c.id} style={{display:"grid",gridTemplateColumns:"1fr auto",gap:"var(--arcd-space-2)",background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-2)",marginBottom:"var(--arcd-space-1)"}}><div><b style={{fontSize:"var(--arcd-type-label)"}}>{nomeUsuario(c.responsavelId)}</b><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>Base {fmt(c.base)} · {c.percentual}% · {c.status}</p></div><b style={{color:C.green}}>{fmt(c.valor)}</b></div>)}{!comissoes.length&&vazio("Nenhuma comissão calculada.")}</div></div></>;
+    const novaMeta=()=>setMetaForm({id:"",responsavelId:"",equipe:"",periodo:mesAtual,receita:"",contratos:"",ticketMedio:"",conversao:""});
+    const deQuem=id=>id?nomeUsuario(id):"Equipe";
+    conteudo=<><Titulo titulo="Metas e comissões" sub="Metas por vendedor/equipe e comissões das vendas" acao={<Btn onClick={novaMeta}><Ic n="plus"/> Nova meta</Btn>}/><div style={{display:"grid",gridTemplateColumns:cols("1fr","1fr","1fr 1fr"),gap:"var(--arcd-space-3)",alignItems:"start"}}>
+      <section className="commercial-report-section"><h3>Metas</h3>{metas.map(m=>{const realizado=vendas.filter(v=>v.fechadaEm?.slice(0,7)===m.periodo&&(!m.responsavelId||v.responsavelId===m.responsavelId)).reduce((s,v)=>s+v.valor,0),pct=m.receita?realizado/m.receita*100:0,titulo=`${rotuloMes(m.periodo)} · ${deQuem(m.responsavelId)}`;return <div key={m.id} className="commercial-proposal"><div className="commercial-proposal__head"><b>{titulo}</b><Btn size="sm" v="secondary" ariaLabel={`Editar meta de ${titulo}`} onClick={()=>setMetaForm({...m})}>Editar</Btn></div><p>Meta {fmt(m.receita)} · realizado {fmt(realizado)}{m.receita>0&&` · ${percentualComercial(pct)}`}</p>{m.receita>0&&<div aria-hidden="true" className="commercial-goal-track"><i style={{transform:`scaleX(${Math.min(1,pct/100)})`}}/></div>}</div>;})}{!metas.length&&vazio("Nenhuma meta cadastrada.",<Btn v="secondary" onClick={novaMeta}>Nova meta</Btn>,true)}</section>
+      <section className="commercial-report-section"><h3>Comissões</h3>{comissoes.map(c=><div key={c.id} className="commercial-proposal"><div className="commercial-proposal__head"><b>{nomeUsuario(c.responsavelId)}</b><b>{fmt(c.valor)}</b></div><p>Base {fmt(c.base)} · {Number(c.percentual||0).toLocaleString("pt-BR")}% · {{prevista:"Prevista"}[c.status]||"Situação não reconhecida"}</p></div>)}{!comissoes.length&&vazio("As comissões aparecem quando uma venda é ativada.",undefined,true)}</section></div></>;
   } else if(commercialView==="com_perdas"){
     const perdidos=leads.filter(l=>l.etapa==="perdido");conteudo=<><Titulo titulo="Motivos de perda" sub="Análise, concorrentes e reativação futura"/>{perdidos.length>0&&<div className="mrc-kpi-strip mrc-kpi-strip--summary">{COM_PERDAS.map(m=>[m,perdidos.filter(l=>l.motivoPerda===m).length]).filter(([,n])=>n).map(([m,n])=>kpi(m,n))}</div>}{perdidos.map(l=><div key={l.id} style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-2)",marginTop:"var(--arcd-space-1)"}}><div style={{display:"flex",justifyContent:"space-between"}}><div><b style={{fontSize:"var(--arcd-type-label)"}}>{l.nome} · {l.motivoPerda}</b><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Concorrente: {l.concorrente||"-"} · {fmt(l.valorConcorrente)} · reativação {fmtDate(l.reativacaoEm)}</p></div>{l.reativacaoEm&&l.reativacaoEm<=today()&&<Btn size="sm" v="primary" onClick={()=>moverLead(l,"novo")}>REATIVAR</Btn>}</div></div>)}{!perdidos.length&&vazio("Nenhuma perda registrada.")}</>;
   } else if(commercialView==="com_relatorios"){
     const rel=relatorioComercial({leads:leads.filter(isVisibleLead),todosLeads:leads,vendas,usuarios,periodo:periodoRelatorio});
     rel.vendedores.sort((a,b)=>b.receita-a.receita||b.leads-a.leads);rel.origens.sort((a,b)=>b.receita-a.receita||b.leads-a.leads);
     const conversaoAcima=rel.vendedores.some(v=>v.conversao>100);
-    const linhaMovel=(titulo,itens)=><dl className="commercial-report-card" aria-label={titulo}>{itens.map(([rotulo,valor])=><div key={rotulo}><dt>{rotulo}</dt><dd>{valor}</dd></div>)}</dl>;
+    const dicaReceita=<>Receita <TermoDica termo="receita" dica={DEFINICOES.receita}/></>,dicaConversao=<>Conversão <TermoDica termo="conversão" dica={DEFINICOES.conversao}/></>;
+    const sairDoVazio=periodoRelatorio==="tudo"?<Btn v="secondary" onClick={()=>{setLeadForm(leadVazio());setLeadAba("geral");}}><Ic n="plus"/> Novo lead</Btn>:<Btn v="secondary" onClick={()=>setPeriodoRelatorio("tudo")}>Ver todo o histórico</Btn>;
+    const nomeOrigem=o=><RecordAction aria-label={`Ver leads da origem ${o.origem}`} onClick={()=>verLeads({origem:o.origem})}>{o.origem}</RecordAction>,nomeVendedor=v=><RecordAction aria-label={`Ver leads de ${v.nome}`} onClick={()=>verLeads({responsavelId:v.id})}>{v.nome}</RecordAction>;
+    const linhaMovel=(titulo,itens)=><dl className="commercial-report-card" aria-label={titulo}>{itens.map(([rotulo,valor],i)=><div key={i}><dt>{rotulo}</dt><dd>{valor}</dd></div>)}</dl>;
     conteudo=<>
       <Titulo titulo="Relatórios comerciais" sub={`Desempenho por vendedor, origem e fase do funil · ${rel.rotulo}`} acao={<Btn v="secondary" disabled={!rel.vendedores.length} disabledReason="Não há leads nem vendas no período escolhido." onClick={()=>exportarRelatorio(rel)}>Exportar Excel</Btn>}/>
       <FilterBar label="Período dos relatórios" layout="grid">
@@ -831,41 +846,41 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
       {conversaoAcima&&<p className="commercial-result-count" role="note">Conversão acima de 100% acontece quando o vendedor fechou no período vendas de leads cadastrados antes dele: a conversão divide as vendas do período pelos leads cadastrados no mesmo período.</p>}
       {rel.leadsSemData>0&&<p className="commercial-result-count">{contar(rel.leadsSemData,"lead sem data de cadastro aparece","leads sem data de cadastro aparecem")} só em Todo o histórico.</p>}
       <section className="commercial-report-section" aria-labelledby="rel-vendedor"><h3 id="rel-vendedor">Por vendedor</h3>
-      {!rel.vendedores.length?<EmptyState headingLevel={3} title="Sem leads nem vendas no período" description="Escolha outro período ou cadastre leads com responsável."/>:isMobile
-        ?rel.vendedores.map(v=><div key={v.id}>{linhaMovel(v.nome,[["Vendedor",v.nome],["Leads",v.leads],["Vendas",v.vendas],["Receita",fmt(v.receita)],["Conversão",percentualComercial(v.conversao)]])}</div>)
+      {!rel.vendedores.length?<EmptyState headingLevel={3} title="Sem leads nem vendas no período" description="Escolha outro período ou cadastre leads com responsável." action={sairDoVazio}/>:isMobile
+        ?rel.vendedores.map(v=><div key={v.id}>{linhaMovel(v.nome,[["Vendedor",nomeVendedor(v)],["Leads",v.leads],["Vendas",v.vendas],[dicaReceita,fmt(v.receita)],[dicaConversao,percentualComercial(v.conversao)]])}</div>)
         :<div className="arcd-data-table arcd-data-table--scroll">
         <table className="arcd-data-table__table" aria-label={`Desempenho por vendedor · ${rel.rotulo}`}>
           <thead><tr>
             <th scope="col">Vendedor</th><th scope="col" data-align="end">Leads</th><th scope="col" data-align="end">Vendas</th>
-            <th scope="col" data-align="end">Receita <TermoDica termo="receita" dica={DEFINICOES.receita}/></th>
-            <th scope="col" data-align="end">Conversão <TermoDica termo="conversão" dica={DEFINICOES.conversao}/></th>
+            <th scope="col" data-align="end">{dicaReceita}</th>
+            <th scope="col" data-align="end">{dicaConversao}</th>
           </tr></thead>
           <tbody>{rel.vendedores.map(v=><tr key={v.id}>
-            <th scope="row"><RecordAction aria-label={`Ver leads de ${v.nome}`} onClick={()=>verLeads({responsavelId:v.id})}>{v.nome}</RecordAction></th><td data-align="end">{v.leads}</td><td data-align="end">{v.vendas}</td>
+            <th scope="row">{nomeVendedor(v)}</th><td data-align="end">{v.leads}</td><td data-align="end">{v.vendas}</td>
             <td data-align="end">{fmt(v.receita)}</td><td data-align="end">{percentualComercial(v.conversao)}</td>
           </tr>)}</tbody>
         </table>
       </div>}</section>
       <section className="commercial-report-section" aria-labelledby="rel-origem"><h3 id="rel-origem">Por origem</h3>
       {!rel.origens.length?<EmptyState headingLevel={3} title="Sem origem registrada no período" description="A origem é preenchida no cadastro do lead."/>:isMobile
-        ?rel.origens.map(o=><div key={o.origem}>{linhaMovel(o.origem,[["Origem",o.origem],["Leads",o.leads],["Vendas",o.vendas],["Receita",fmt(o.receita)]])}</div>)
+        ?rel.origens.map(o=><div key={o.origem}>{linhaMovel(o.origem,[["Origem",nomeOrigem(o)],["Leads",o.leads],["Vendas",o.vendas],["Receita",fmt(o.receita)]])}</div>)
         :<div className="arcd-data-table arcd-data-table--scroll">
         <table className="arcd-data-table__table" aria-label={`Desempenho por origem · ${rel.rotulo}`}>
           <thead><tr><th scope="col">Origem</th>{["Leads","Vendas","Receita"].map(label=><th scope="col" data-align="end" key={label}>{label}</th>)}</tr></thead>
           <tbody>{rel.origens.map(o=><tr key={o.origem}>
-            <th scope="row">{o.origem}</th><td data-align="end">{o.leads}</td><td data-align="end">{o.vendas}</td><td data-align="end">{fmt(o.receita)}</td>
+            <th scope="row">{nomeOrigem(o)}</th><td data-align="end">{o.leads}</td><td data-align="end">{o.vendas}</td><td data-align="end">{fmt(o.receita)}</td>
           </tr>)}</tbody>
         </table>
       </div>}</section>
       <section className="commercial-report-section" aria-labelledby="rel-funil"><h3 id="rel-funil">Funil por fase</h3>
-        <p className="commercial-result-count">Leads cadastrados no período, pela etapa em que estão hoje. As fases são as mesmas do painel e do Pipeline.</p>
+        {!rel.fases.some(f=>f.qtd)?<EmptyState headingLevel={3} title="Nenhum lead cadastrado no período"/>:<><p className="commercial-result-count">Leads cadastrados no período, pela etapa em que estão hoje.</p>
         {isMobile?linhaMovel("Funil por fase",rel.fases.map(f=>[f.label,f.qtd?`${contar(f.qtd,"lead","leads")} · ${fmt(f.valor)}`:"Nenhum lead"]))
         :<div className="arcd-data-table arcd-data-table--scroll"><table className="arcd-data-table__table" aria-label={`Funil por fase · ${rel.rotulo}`}>
           <thead><tr><th scope="col">Fase</th><th scope="col" data-align="end">Leads</th><th scope="col" data-align="end">Orçamento estimado</th></tr></thead>
           <tbody>{rel.fases.map(f=><tr key={f.id}><th scope="row">{f.label}</th><td data-align="end">{f.qtd}</td><td data-align="end">{fmt(f.valor)}</td></tr>)}</tbody>
-        </table></div>}
+        </table></div>}</>}
       </section>
-      {podeAcessarAba(currentUser,"com_real_estate")&&<p className="commercial-result-count">Inventário, VGV e vendas por empreendimento ficam em <Btn size="sm" v="link" onClick={()=>onTab("com_real_estate")}>Venda de imóveis › Relatórios dos imóveis</Btn></p>}
+      {podeAcessarAba(currentUser,"com_real_estate")&&<p className="commercial-result-count">Inventário, VGV <TermoDica termo="VGV" dica={DEFINICOES.vgv}/> e vendas por empreendimento ficam em <Btn size="sm" v="link" onClick={()=>{setRealEstateSection("reports");onTab("com_real_estate");}}>Venda de imóveis › Relatórios dos imóveis</Btn></p>}
     </>;
   }
 
@@ -993,6 +1008,7 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
         <Btn disabled={!!salvandoComercial} loading={salvandoComercial==="cliente"} onClick={()=>salvarCliente(clienteForm)}>Salvar cliente</Btn>
       </>}>
     <div className="grid min-w-0 gap-[var(--arcd-space-3)]">
+      <p className="arcd-body-muted">Nome e documento bastam para salvar. Os demais dados completam a qualificação para o contrato.</p>
       <div style={{display:"grid",gridTemplateColumns:formGrid(3),gap:"var(--arcd-space-2)"}}>
         <Sel label="Tipo de pessoa *" value={clienteForm.tipoPessoa} onChange={v=>setClienteForm(f=>({...f,tipoPessoa:v,documento:""}))} options={[{v:"PF",l:"Pessoa física"},{v:"PJ",l:"Pessoa jurídica"}]}/>
         <Inp label={clienteForm.tipoPessoa==="PJ"?"Nome para identificação *":"Nome completo *"} error={erroEm(clienteForm,"nome")} value={clienteForm.nome} onChange={v=>setClienteForm(f=>({...f,nome:v}))}/>
@@ -1014,18 +1030,18 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
       </>:<>
         <h3 className="arcd-heading-card">Qualificação da empresa</h3>
         <div style={{display:"grid",gridTemplateColumns:formGrid(3),gap:"var(--arcd-space-2)"}}>
-          <Inp label="Razão social *" value={clienteForm.razaoSocial} onChange={v=>setClienteForm(f=>({...f,razaoSocial:v}))}/>
+          <Inp label="Razão social" value={clienteForm.razaoSocial} onChange={v=>setClienteForm(f=>({...f,razaoSocial:v}))}/>
           <Inp label="Nome fantasia" value={clienteForm.nomeFantasia} onChange={v=>setClienteForm(f=>({...f,nomeFantasia:v}))}/>
           <Inp label="Inscrição estadual" value={clienteForm.inscricaoEstadual} onChange={v=>setClienteForm(f=>({...f,inscricaoEstadual:v}))} placeholder="Isento, se aplicável"/>
           <Inp label="Inscrição municipal" value={clienteForm.inscricaoMunicipal} onChange={v=>setClienteForm(f=>({...f,inscricaoMunicipal:v}))}/>
         </div>
         <h3 className="arcd-heading-card">Representante legal</h3>
         <div style={{display:"grid",gridTemplateColumns:formGrid(3),gap:"var(--arcd-space-2)"}}>
-          <Inp label="Nome completo *" value={clienteForm.representanteNome} onChange={v=>setClienteForm(f=>({...f,representanteNome:v}))}/>
-          <Inp label="CPF *" error={erroEm(clienteForm,"representanteCpf")} value={maskDoc(clienteForm.representanteCpf,"PF")} onChange={v=>setClienteForm(f=>({...f,representanteCpf:soDigitos(v)}))}/>
+          <Inp label="Nome completo" value={clienteForm.representanteNome} onChange={v=>setClienteForm(f=>({...f,representanteNome:v}))}/>
+          <Inp label="CPF" error={erroEm(clienteForm,"representanteCpf")} value={maskDoc(clienteForm.representanteCpf,"PF")} onChange={v=>setClienteForm(f=>({...f,representanteCpf:soDigitos(v)}))}/>
           <Inp label="RG" value={clienteForm.representanteRg} onChange={v=>setClienteForm(f=>({...f,representanteRg:v}))}/>
           <Inp label="Órgão expedidor / UF" value={clienteForm.representanteOrgaoExpedidor} onChange={v=>setClienteForm(f=>({...f,representanteOrgaoExpedidor:v}))}/>
-          <Inp label="Cargo / poderes de representação *" value={clienteForm.representanteCargo} onChange={v=>setClienteForm(f=>({...f,representanteCargo:v}))} placeholder="Ex.: sócio-administrador"/>
+          <Inp label="Cargo / poderes de representação" value={clienteForm.representanteCargo} onChange={v=>setClienteForm(f=>({...f,representanteCargo:v}))} placeholder="Ex.: sócio-administrador"/>
           <Inp label="Nacionalidade" value={clienteForm.representanteNacionalidade} onChange={v=>setClienteForm(f=>({...f,representanteNacionalidade:v}))}/>
           <Sel label="Estado civil" value={clienteForm.representanteEstadoCivil} onChange={v=>setClienteForm(f=>({...f,representanteEstadoCivil:v}))} options={[{v:"",l:"Selecione"},...['Solteiro(a)','Casado(a)','União estável','Divorciado(a)','Separado(a)','Viúvo(a)'].map(v=>({v,l:v}))]}/>
           <Inp label="Profissão" value={clienteForm.representanteProfissao} onChange={v=>setClienteForm(f=>({...f,representanteProfissao:v}))}/>
@@ -1034,20 +1050,20 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
 
       <h3 className="arcd-heading-card">Contato</h3>
       <div style={{display:"grid",gridTemplateColumns:formGrid(3),gap:"var(--arcd-space-2)"}}>
-        <Inp label="Telefone para contato *" value={clienteForm.telefone} onChange={v=>setClienteForm(f=>({...f,telefone:v}))}/>
+        <Inp label="Telefone para contato" value={clienteForm.telefone} onChange={v=>setClienteForm(f=>({...f,telefone:v}))}/>
         <Inp label="WhatsApp" value={clienteForm.whatsapp} onChange={v=>setClienteForm(f=>({...f,whatsapp:v}))}/>
-        <Inp label="E-mail *" type="email" value={clienteForm.email} onChange={v=>setClienteForm(f=>({...f,email:v}))}/>
+        <Inp label="E-mail" type="email" value={clienteForm.email} onChange={v=>setClienteForm(f=>({...f,email:v}))}/>
       </div>
 
       <h3 className="arcd-heading-card">{clienteForm.tipoPessoa==="PJ"?"Sede / domicílio contratual":"Endereço onde reside"}</h3>
       <div style={{display:"grid",gridTemplateColumns:formGrid(4),gap:"var(--arcd-space-2)"}}>
-        <CampoCEP label="CEP *" value={clienteForm.cep} onChange={v=>setClienteForm(f=>({...f,cep:v}))} onEncontrado={d=>setClienteForm(f=>({...f,endereco:d.endereco||f.endereco,bairro:d.bairro||f.bairro,cidade:d.cidade||f.cidade,uf:d.uf||f.uf}))}/>
-        <Inp label="Logradouro *" value={clienteForm.endereco} onChange={v=>setClienteForm(f=>({...f,endereco:v}))} placeholder="Rua, avenida..."/>
-        <Inp label="Número *" value={clienteForm.numero} onChange={v=>setClienteForm(f=>({...f,numero:v}))}/>
+        <CampoCEP label="CEP" value={clienteForm.cep} onChange={v=>setClienteForm(f=>({...f,cep:v}))} onEncontrado={d=>setClienteForm(f=>({...f,endereco:d.endereco||f.endereco,bairro:d.bairro||f.bairro,cidade:d.cidade||f.cidade,uf:d.uf||f.uf}))}/>
+        <Inp label="Logradouro" value={clienteForm.endereco} onChange={v=>setClienteForm(f=>({...f,endereco:v}))} placeholder="Rua, avenida..."/>
+        <Inp label="Número" value={clienteForm.numero} onChange={v=>setClienteForm(f=>({...f,numero:v}))}/>
         <Inp label="Complemento" value={clienteForm.complemento} onChange={v=>setClienteForm(f=>({...f,complemento:v}))}/>
-        <Inp label="Bairro *" value={clienteForm.bairro} onChange={v=>setClienteForm(f=>({...f,bairro:v}))}/>
-        <Inp label="Cidade *" value={clienteForm.cidade} onChange={v=>setClienteForm(f=>({...f,cidade:v}))}/>
-        <Inp label="UF *" value={clienteForm.uf} onChange={v=>setClienteForm(f=>({...f,uf:v.toUpperCase().slice(0,2)}))}/>
+        <Inp label="Bairro" value={clienteForm.bairro} onChange={v=>setClienteForm(f=>({...f,bairro:v}))}/>
+        <Inp label="Cidade" value={clienteForm.cidade} onChange={v=>setClienteForm(f=>({...f,cidade:v}))}/>
+        <Inp label="UF" value={clienteForm.uf} onChange={v=>setClienteForm(f=>({...f,uf:v.toUpperCase().slice(0,2)}))}/>
       </div>
       <Inp label="Observações contratuais" value={clienteForm.observacoes} onChange={v=>setClienteForm(f=>({...f,observacoes:v}))} multiline placeholder="Procurador, segundo contratante, dados do cônjuge, condições especiais..."/>
       {pendenciasCliente(clienteForm).length>0&&<Alert variant="warning" role="note">

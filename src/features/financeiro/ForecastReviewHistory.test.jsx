@@ -24,6 +24,6 @@ it('filtra e pagina somente a consulta sem modificar o histórico',()=>{
  act(()=>[...container.querySelectorAll('button')].find(b=>b.textContent==='Próximas conferências').click());expect(container.querySelectorAll('ol>li')).toHaveLength(3);
  const select=container.querySelector('select');act(()=>{select.value='b';select.dispatchEvent(new Event('change',{bubbles:true}));});expect(container.querySelectorAll('ol>li')).toHaveLength(2);expect(work).toEqual(before);
 });
-it('orienta a registrar uma conferência quando o histórico está vazio',()=>{
- mount({id:'empty'});expect(container.textContent).toContain('Nenhuma conferência salva');expect(container.querySelectorAll('button')).toHaveLength(0);
+it('não ocupa a tela quando não há conferência salva',()=>{
+ mount({id:'empty'});expect(container.childElementCount).toBe(0);
 });

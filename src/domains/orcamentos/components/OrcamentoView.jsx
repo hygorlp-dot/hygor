@@ -296,6 +296,7 @@ const SCROLL_MARGIN = 84;
 // (nível 2), mais forte que o rótulo de um campo (nível 4).
 const LABEL_GRUPO = { fontSize:"var(--arcd-type-body)", fontWeight:600, color:C.subtle, marginBottom:6 };
 const fmtNum = (n,casas=2) => Number(n||0).toLocaleString("pt-BR",{maximumFractionDigits:casas});
+const semAcentoLista = v => String(v).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const fmtPct = (n,casas=1) => `${Number(n||0).toLocaleString("pt-BR",{minimumFractionDigits:casas,maximumFractionDigits:casas})}%`;
 
 const FloorSection = ({ id, sectionRef, title, resumo, children }) => (
@@ -626,6 +627,9 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
     fonte:"SINAPI", dataBase:"", uf:"PE", referencias:[], desonerado:true, bdi:"23.25",
   };
   const [form, setForm] = useState(emptyOrc);
+  const [erroNome, setErroNome] = useState("");
+  const nomeRef = useRef(null);
+  const [buscaLista, setBuscaLista] = useSessionState("buscaLista","");
   const F = k => v => setForm(f=>({...f,[k]:v}));
   const selectWork = obraId => setForm(f=>budgetWorkDefaults(f,obraId,data.obras||[]));
 
@@ -971,7 +975,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
 
   //  CRUD orçamento
   const criarOrc = () => {
-    if (!form.nome.trim()) { showToast("Informe o nome do orçamento.","error"); return; }
+    if (!form.nome.trim()) { setErroNome("Informe o nome do orçamento."); nomeRef.current?.focus(); return; }
     const id=uid(), agora=new Date().toISOString();
     const novo = {
       id, versionId:id, versionNumber:1, revisionOf:"", versionStatus:"rascunho",
@@ -1306,7 +1310,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
         ))}
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-2)"}}>
           <StandardButton variant="secondary" onClick={adicionarLinha}>+ Adicionar bitola</StandardButton>
-          {lista.length>0&&<span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>{totalLabel}: <b style={{color:"var(--arcd-action-primary)",fontSize:"var(--arcd-type-body)"}}>{somaAcoPorBitola(lista).toFixed(1)} kg</b></span>}
+          {lista.length>0&&<span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>{totalLabel}: <b style={{color:"var(--arcd-action-primary)",fontSize:"var(--arcd-type-body)"}}>{fmtNum(somaAcoPorBitola(lista),1)} kg</b></span>}
         </div>
       </div>
     );
@@ -1466,8 +1470,8 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
                 </label>
                 <EditableField label="PESO/M²" unit="kg" ariaLabel="Peso por m² da malha da vigota" value={laje.pesoMalhaVigotaKgM2} onChange={v=>salvarLajeDoPavimento(pav,{pesoMalhaVigotaKgM2:v})}/>
               </div>
-              <ResultValue label="Peso calculado" value={acoVigota.toFixed(1)} unit="kg"/>
-              <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{Number(laje.areaVigotaM2||0).toFixed(2)} m² × {Number(laje.pesoMalhaVigotaKgM2||0).toFixed(2)} kg/m² = {acoVigota.toFixed(1)} kg</p>
+              <ResultValue label="Peso calculado" value={fmtNum(acoVigota,1)} unit="kg"/>
+              <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{fmtNum(laje.areaVigotaM2)} m² × {fmtNum(laje.pesoMalhaVigotaKgM2)} kg/m² = {fmtNum(acoVigota,1)} kg</p>
             </div>
           </div>
         </div>
@@ -2021,20 +2025,20 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
   // onClick, e o evento do clique chegava como budgetId (o valor padrão só vale para
   // undefined) - a aprovação sempre dizia "Orçamento não encontrado".
   const aprovarEAdotarBaseline = async (budgetId) => {
-    if (!ehAdmin) { showToast("Somente o administrador pode aprovar e trocar a baseline.","error"); return; }
+    if (!ehAdmin) { showToast("Somente o administrador pode aprovar e trocar o orçamento de controle.","error"); return; }
     const alvoId=typeof budgetId==="string"&&budgetId?budgetId:selOrc;
     const adotar=atual=>adoptBudgetBaseline(atual,alvoId,{id:uid(),now:new Date().toISOString(),actorId:currentUser?.id||"",actorName:currentUser?.nome||currentUser?.email||"",purpose:"controle"});
     const previa=adotar(data);
     if (!previa.ok) { showToast(previa.reason||"Não foi possível aprovar o orçamento.","error"); return; }
     const alvo=todosOrcamentos.find(o=>o.id===alvoId),aprovada=budgetIsImmutable(alvo),total=calcOrcamento(alvo).total;
-    if (!await confirmar({title:`${aprovada?"Adotar":"Aprovar"} “${alvo?.nome||"este orçamento"}” como baseline?`,confirmLabel:aprovada?"Adotar baseline":"Aprovar baseline",tone:"primary",
+    if (!await confirmar({title:`${aprovada?"Adotar":"Aprovar"} “${alvo?.nome||"este orçamento"}” como orçamento de controle?`,confirmLabel:aprovada?"Adotar orçamento":"Aprovar orçamento",tone:"primary",
       description:`${(data.obras||[]).find(o=>o.id===alvo?.obraId)?.name||"Obra"}, ${fmt(total)}. Planejamento, medições e comparativos passam a usar esta versão${aprovada?"":", que não poderá mais ser editada. Para mudar valores depois, crie uma revisão"}.`})) return;
     if (await gravar(atual=>{
       if (calcOrcamento((atual.orcamentos||[]).find(o=>o.id===alvoId)||{}).total!==total) throw new Error("O valor do orçamento mudou enquanto você confirmava. Confira e aprove de novo.");
       const resultado=adotar(atual);
       if (!resultado.ok) throw new Error(resultado.reason);
       return resultado.data;
-    })) showToast("Versão aprovada e adotada como baseline da obra. Ela agora é imutável.");
+    })) showToast("Versão aprovada como orçamento de controle da obra. Para mudar valores, crie uma revisão.");
   };
 
   const recalcularFonteOrc = (ids, bases=basesRemotas) => {
@@ -2490,7 +2494,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
 
   const delOrc = (id) => {
     const alvo=todosOrcamentos.find(item=>item.id===id);
-    if (budgetIsImmutable(alvo)||(data.budgetBaselines||[]).some(b=>b.budgetId===id&&b.ativo!==false)) { showToast("Versão aprovada ou baseline não pode ser excluída. Crie uma revisão ou adote outra baseline.","error"); return; }
+    if (budgetIsImmutable(alvo)||(data.budgetBaselines||[]).some(b=>b.budgetId===id&&b.ativo!==false)) { showToast("Versão aprovada ou em controle não pode ser excluída. Crie uma revisão ou adote outra versão.","error"); return; }
     setConfirmDelOrc({ id, nome: alvo?.nome || "" });
   };
   const executarDelOrc = async (id) => {
@@ -3619,7 +3623,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
 
   //  VIEW: LISTA
   if (view === "lista" || !orc || !calc) {
-    const novoOrcamento=<Btn onClick={()=>{setForm(budgetWorkDefaults({...emptyOrc,obraId:""},obraIdFixo,data.obras||[]));setNovoModal(true);}}><Ic n="plus"/> Novo orçamento</Btn>;
+    const novoOrcamento=<Btn onClick={()=>{setForm(budgetWorkDefaults({...emptyOrc,obraId:""},obraIdFixo,data.obras||[]));setErroNome("");setNovoModal(true);}}><Ic n="plus"/> Novo orçamento</Btn>;
     const copiarDeObra=obrasParaCopia.some(o=>o.id!==obraIdFixo)&&<Btn v="ghost" onClick={()=>{setForm({...emptyOrc,obraId:obraIdFixo});setCopiarModal({obraOrigemId:"",orcOrigemId:"",repetirQuantidades:true});}}><Ic n="copy"/> Copiar de outra obra</Btn>;
     const vazio=orcamentos.length===0;
     return (
@@ -3640,54 +3644,57 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
 
         {obraIdFixo&&!getActiveBudgetBaseline(data,obraIdFixo,"controle").budget&&orcamentos.length>0&&(
           <div style={{background:"color-mix(in srgb, var(--arcd-warning-text) 5%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-warning-text) 40%, transparent)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-2) var(--arcd-space-3)",fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)",lineHeight:"var(--arcd-line-height-normal)"}}>
-            <b style={{color:"var(--arcd-warning-text)"}}>Baseline ainda não definida.</b> Abra a versão correta e use <b>“Aprovar e adotar baseline”</b>. Enquanto isso, planejamento, medições, qualidade e comparativos não usarão nenhum orçamento desta obra.
+            <b style={{color:"var(--arcd-warning-text)"}}>Orçamento de controle ainda não definido.</b> Abra a versão correta e use <b>“Aprovar para controle”</b>. Enquanto isso, planejamento, medições, qualidade e comparativos não usarão nenhum orçamento desta obra.
           </div>
         )}
 
         {vazio && <EmptyState title="Nenhum orçamento criado" description="Comece um orçamento com as bases SINAPI ou ORSE, ou aproveite a planilha de outra obra."
           action={<div style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:"var(--arcd-space-2)"}}>{novoOrcamento}{copiarDeObra}</div>}/>}
 
-        {gruposOrcamento.map(grupo => <section key={grupo.id} className="budget-list-group" aria-label={grupo.titulo||"Orçamentos"}>
+        {orcamentos.length>8&&<Inp label="Buscar orçamento" value={buscaLista} onChange={setBuscaLista} placeholder="Nome, obra ou cliente"/>}
+        {gruposOrcamento.map(grupo => {
+          const termo=orcamentos.length>8?semAcentoLista(buscaLista.trim()):"";
+          const itens=termo?grupo.itens.filter(o=>semAcentoLista([o.nome,o.cliente,data.obras.find(x=>x.id===o.obraId)?.name].join(" ")).includes(termo)):grupo.itens;
+          return <section key={grupo.id} className="budget-list-group" aria-label={grupo.titulo||"Orçamentos"}>
           {grupo.titulo&&<h2 className="budget-list-group__title">{grupo.titulo}</h2>}
-          {grupo.vazio&&!grupo.itens.length&&<p className="budget-list-group__empty">{grupo.vazio}</p>}
-          {grupo.itens.map(o => {
+          {!itens.length&&<p className="budget-list-group__empty">{termo?"Nenhum orçamento corresponde à busca.":grupo.vazio}</p>}
+          {itens.map(o => {
           const c = calcOrcamento(o);
           const obraNome = data.obras.find(x=>x.id===o.obraId)?.name;
           const ehBaseline=(data.budgetBaselines||[]).some(b=>b.ativo!==false&&b.tipo==="controle"&&b.budgetId===o.id);
           const bloqueado=budgetIsImmutable(o);
+          const abrir=()=>{setSelOrc(o.id);setView("editor");};
           return (
             <div key={o.id} style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3)"}}>
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)"}}>
                 <div style={{flex:1,minWidth:0}}>
-                  <p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{o.nome}</p>
+                  <RecordAction onClick={abrir}><span style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{o.nome||"Orçamento sem nome"}</span></RecordAction>
                   {o.descricao && <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-muted)",marginTop:"var(--arcd-space-half)",lineHeight:"var(--arcd-line-height-normal)"}}>{o.descricao}</p>}
                   <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
                     {[o.cliente,obraNome,`${o.fonte} ${o.uf}`,/^\d{4}-\d{2}/.test(o.dataBase||"")?fmtMesAno(`${o.dataBase.slice(0,7)}-01`):o.dataBase,`BDI ${fmtPct(o.bdi)}`].filter(Boolean).join(" · ")}
                   </p>
-                  <div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap",marginTop:"var(--arcd-space-1)"}}>{ehBaseline&&<Badge>Baseline ativa</Badge>}<Badge>V{o.versionNumber||1} · {bloqueado?"Aprovada":"Rascunho"}</Badge></div>
+                  <div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap",marginTop:"var(--arcd-space-1)"}}>{ehBaseline&&<Badge>Orçamento de controle</Badge>}<Badge>V{o.versionNumber||1} · {bloqueado?"Aprovada":"Rascunho"}</Badge></div>
                   <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
-                    {contar(c.qtdItens,"item","itens")}{o.areaM2>0 && ` · ${o.areaM2} m² · ${fmt(c.porM2)}/m²`}
+                    {contar(c.qtdItens,"item","itens")}{o.areaM2>0 && ` · ${fmtNum(o.areaM2)} m² · ${fmt(c.porM2)}/m²`}{bloqueado && " · Para mudar valores, crie uma revisão."}
                   </p>
                 </div>
                 <div style={{textAlign:"right",flexShrink:0}}>
                   <p style={{fontFamily:"var(--arcd-font-sans)",fontVariantNumeric:"tabular-nums",fontSize:"var(--arcd-type-section-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{fmt(c.total)}</p>
                   <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>com BDI</p>
+                  {/* Aprovar (fica imutável) e excluir moram no menu "⋯": decisões raras e de risco, longe de Abrir. */}
+                  <div style={{display:"flex",justifyContent:"flex-end",alignItems:"center",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-2)"}}>
+                    <Btn size="sm" v="secondary" onClick={abrir}>Abrir</Btn>
+                    {((ehAdmin && o.obraId && !ehBaseline) || !bloqueado) && <RecordMore label="Mais ações do orçamento">
+                      {ehAdmin && o.obraId && !ehBaseline && <Btn size="sm" v="secondary" onClick={()=>aprovarEAdotarBaseline(o.id)}><Ic n="lock"/> {bloqueado ? "Adotar para controle…" : "Aprovar para controle…"}</Btn>}
+                      {!bloqueado&&<Btn size="sm" v="danger" onClick={()=>delOrc(o.id)}><Ic n="trash"/> Excluir orçamento</Btn>}
+                    </RecordMore>}
+                  </div>
                 </div>
-              </div>
-              {/* Uma ação principal (Abrir). Aprovar baseline é irreversível: botão secundário e confirmação.
-                  Excluir fica afastado, na ponta, para não ser clicado no lugar de Abrir. */}
-              <div style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-2)",flexWrap:"wrap"}}>
-                <Btn size="sm" v="secondary" onClick={()=>{setSelOrc(o.id);setView("editor");}}>Abrir</Btn>
-                {/* Aprovar baseline (fica imutável) e excluir moram no menu "⋯": decisões raras e de risco, longe de Abrir. */}
-                {((ehAdmin && o.obraId && !ehBaseline) || !bloqueado) && <RecordMore label="Mais ações do orçamento" className="record-more--end">
-                  {ehAdmin && o.obraId && !ehBaseline && <Btn size="sm" v="secondary" onClick={()=>aprovarEAdotarBaseline(o.id)}><Ic n="lock"/> {bloqueado ? "Adotar como baseline…" : "Aprovar baseline…"}</Btn>}
-                  {!bloqueado&&<Btn size="sm" v="danger" title="Excluir orçamento" ariaLabel="Excluir orçamento" onClick={()=>delOrc(o.id)}><Ic n="trash"/> Excluir orçamento</Btn>}
-                </RecordMore>}
               </div>
             </div>
           );
           })}
-        </section>)}
+        </section>;})}
 
         {/* Modal novo orçamento */}
         {novoModal && (
@@ -3696,7 +3703,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
             <Btn onClick={criarOrc}><Ic n="check"/> Criar</Btn>
           </>}>
             <div className="mrc-dialog-fields">
-              <Inp label="Nome do orçamento *" value={form.nome} onChange={F("nome")} placeholder="Ex.: Residência Terras Alpha - CA1-13"/>
+              <Inp label="Nome do orçamento *" value={form.nome} inputRef={nomeRef} error={erroNome} onChange={v=>{setErroNome("");F("nome")(v);}} placeholder="Ex.: Residência Terras Alpha - CA1-13"/>
               <Inp label="Descrição" value={form.descricao} onChange={F("descricao")} placeholder="Resumo, escopo ou observações do orçamento"/>
               {obraIdFixo
                 ? <Inp label="Obra" value={data.obras.find(o=>o.id===obraIdFixo)?.name||"Obra atual"} onChange={()=>{}} disabled/>
@@ -4224,7 +4231,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
           {!budgetIsImmutable(orc)&&<StandardButton variant="secondary" type="button" className="budget-tool" onClick={abrirEdicaoOrc}>Dados</StandardButton>}
           {budgetIsImmutable(orc)&&<StandardButton variant="secondary" type="button" className="budget-tool" onClick={criarRevisaoOrc}>Criar revisão</StandardButton>}
           <StandardButton variant="secondary" type="button" className="budget-tool" onClick={()=>setComparisonBudgetId(orc.id)}>Comparar revisões</StandardButton>
-          {ehAdmin&&orc.obraId&&baselineAtiva.budget?.id!==orc.id&&<StandardButton variant="primary" type="button" className="budget-tool budget-tool--primary" onClick={()=>aprovarEAdotarBaseline(orc.id)}>{budgetIsImmutable(orc)?"Adotar como baseline":"Aprovar e adotar baseline"}</StandardButton>}
+          {ehAdmin&&orc.obraId&&baselineAtiva.budget?.id!==orc.id&&<StandardButton variant="primary" type="button" className="budget-tool budget-tool--primary" onClick={()=>aprovarEAdotarBaseline(orc.id)}>{budgetIsImmutable(orc)?"Adotar para controle":"Aprovar para controle"}</StandardButton>}
           </div></details>
           {orc.descricao && <span className="budget-bar__meta" title={orc.descricao} style={{flexBasis:"100%",minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{orc.descricao}</span>}
         </div>
@@ -4334,13 +4341,13 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
               </p>
             ) : confResultado.linhas.length === 0 ? (
               <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)",marginTop:"var(--arcd-space-2)"}}>
-                Nenhum item medido em m2 reconhecido (forro, piso, paredes, pintura...).
+                Nenhum item medido em m² reconhecido (forro, piso, paredes, pintura...).
                 A conferência atua sobre itens de área.
               </p>
             ) : (
               <>
                 <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-2)",marginBottom:"var(--arcd-space-2)"}}>
-                  Base: <strong>{areaRef.toFixed(0)} m2</strong> de area construida
+                  Base: <strong>{fmtNum(areaRef,0)} m²</strong> de área construída
                 </p>
                 <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)"}}>
                   {confResultado.linhas.map(l => {
@@ -4434,7 +4441,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
           <div style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)"}}>
             {abc && abc.itens.length>0 && (
               <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",textAlign:"right"}}>
-                <b style={{color:CLASSE_ABC.A.cor}}>{abc.resumo[0].qtd} itens</b> = {abc.resumo[0].pctValor.toFixed(1)}% do custo
+                <b style={{color:CLASSE_ABC.A.cor}}>{contar(abc.resumo[0].qtd,"item","itens")}</b> = {fmtPct(abc.resumo[0].pctValor)} do custo
               </p>
             )}
             <span style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)"}}>{abcAberta ? "-" : "+"}</span>
@@ -4467,9 +4474,9 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                           className="justify-start">
                     <div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:"var(--arcd-space-1)"}}>
                       <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:r.cor}}>Classe {r.classe}</p>
-                      <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{r.qtd} item(ns)  {r.pctItens.toFixed(0)}%</p>
+                      <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{contar(r.qtd,"item","itens")} · {fmtPct(r.pctItens,0)}</p>
                     </div>
-                    <p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-half)"}}>{r.pctValor.toFixed(1)}%</p>
+                    <p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-half)"}}>{fmtPct(r.pctValor)}</p>
                     <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-0)"}}>{fmt(r.custoDireto)} de custo direto</p>
                   </StandardButton>
                 ))}
@@ -4553,8 +4560,8 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                             {i.quantidade.toLocaleString("pt-BR",{maximumFractionDigits:2})}
                           </td>
                           <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",whiteSpace:"nowrap"}}>{fmt(i.custoDireto)}</td>
-                          <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",color:"var(--arcd-text-secondary)"}}>{i.pct.toFixed(2)}%</td>
-                          <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",fontWeight:"var(--arcd-font-weight-semibold)",color:CLASSE_ABC[i.classe].cor}}>{i.pctAcum.toFixed(1)}%</td>
+                          <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",color:"var(--arcd-text-secondary)"}}>{fmtPct(i.pct,2)}</td>
+                          <td style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"right",fontWeight:"var(--arcd-font-weight-semibold)",color:CLASSE_ABC[i.classe].cor}}>{fmtPct(i.pctAcum)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -5231,7 +5238,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
             <div style={{display:"grid",gridTemplateColumns:cols(2,4,4),gap:"var(--arcd-space-2)"}}>
               <div style={{background:"var(--arcd-surface-page)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderTop:"3px solid var(--arcd-action-primary)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}><p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)"}}>{abc?.itens?.length||0}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-half)"}}>COMPOSIÇÕES CONSOLIDADAS</p></div>
               <div style={{background:"var(--arcd-surface-page)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderTop:"3px solid var(--arcd-action-primary)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}><p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)"}}>{fmt(abc?.totalCD||0)}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-half)"}}>CUSTO DIRETO DAS COMPOSIÇÕES</p></div>
-              {(abc?.resumo||[]).map(r=><div key={r.classe} style={{background:"var(--arcd-surface-page)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderTop:`3px solid ${r.cor}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}><p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:r.cor}}>{r.qtd}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-half)"}}>CLASSE {r.classe} · {r.pctValor.toFixed(1)}%</p></div>)}
+              {(abc?.resumo||[]).map(r=><div key={r.classe} style={{background:"var(--arcd-surface-page)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderTop:`3px solid ${r.cor}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}><p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:r.cor}}>{r.qtd}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-half)"}}>CLASSE {r.classe} · {fmtPct(r.pctValor)}</p></div>)}
             </div>
             <div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap"}}>
               {["todas","A","B","C"].map(classe=><StandardButton variant="secondary" key={classe} onClick={()=>setAbcFiltro(classe)}>{classe==="todas"?"TODAS":`CLASSE ${classe}`}</StandardButton>)}

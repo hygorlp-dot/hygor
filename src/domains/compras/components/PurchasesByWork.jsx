@@ -9,9 +9,9 @@ const percentual = pct => `${pct >= 1000 ? "+999" : Math.round(pct)}%`;
 
 const SEM_CONTROLE = {
   sem_orcamento: { label: "Sem orçamento", dica: "A obra ainda não tem orçamento. Crie um em Orçamento para comparar o que foi comprado." },
-  baseline_ausente: { label: "Sem baseline aprovada", dica: "Há orçamento, mas nenhuma versão foi aprovada como baseline de controle. Em Orçamento, use “Aprovar baseline” (somente administrador)." },
-  baseline_ambigua: { label: "Baseline duplicada", dica: "Há mais de uma baseline de controle ativa nesta obra. Mantenha apenas uma em Orçamento." },
-  versao_ausente: { label: "Baseline sem versão", dica: "A baseline aponta para uma versão de orçamento que não existe mais. Adote outra em Orçamento." },
+  baseline_ausente: { label: "Sem orçamento de controle", dica: "Há orçamento, mas nenhuma versão foi aprovada para controle. Em Orçamento, use “Aprovar para controle” (somente administrador)." },
+  baseline_ambigua: { label: "Controle duplicado", dica: "Há mais de um orçamento de controle ativo nesta obra. Mantenha apenas um em Orçamento." },
+  versao_ausente: { label: "Controle sem versão", dica: "O orçamento de controle aponta para uma versão de orçamento que não existe mais. Adote outra em Orçamento." },
 };
 
 // Por que a obra não tem orçamento de controle: "não tem orçamento" e "falta

@@ -12,6 +12,7 @@ const Tabs = /** @type {any} */ (UiTabs), TabsList = /** @type {any} */ (UiTabsL
 import { useBreakpoint } from "../../../hooks/useBreakpoint.js";
 import { fmt, fmtDate, uid } from "../../../legacy/format.js";
 import { Btn, Ic, Inp } from "../../../legacy/ui.jsx";
+import { useWorkspaceState } from "../../../navigation/workspace-session.jsx";
 import { sessionContext } from "../../../lib/session-context.js";
 import { OPERATIONAL_COMMAND } from "../../sync/operational-commands.js";
 
@@ -27,8 +28,8 @@ const situacaoObra = obra => obra.status === "paused" ? "Pausada" : "Concluída"
 /** @param {ArchivedRecordsProps} props */
 export function Obsoletos({ data, update, showToast, onTab, dispatchCommand }) {
   const { cols } = useBreakpoint();
-  const [visao, setVisao] = useState(/** @type {"obras" | "equipe"} */ ("obras"));   // obras | equipe
-  const [busca, setBusca] = useState("");
+  const [visao, setVisao] = useWorkspaceState("obsoletos", "visao", "obras");   // obras | equipe
+  const [busca, setBusca] = useWorkspaceState("obsoletos", "busca", "");
   const [ocupado, setOcupado] = useState("");
 
   const obrasInativas = (data.obras || []).filter(o => o.status === "done" || o.status === "paused");
@@ -91,7 +92,7 @@ export function Obsoletos({ data, update, showToast, onTab, dispatchCommand }) {
 
   return (
     <div className="anim" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
-      <PageHeader className="workspace-header" title="Arquivo de obras e pessoas" description="Obras concluídas ou pausadas e funcionários desligados, para consulta e reativação. Nada aqui foi apagado: ponto, DRE e contratos continuam preservados."/>
+      <PageHeader className="workspace-header" title="Arquivo de obras e pessoas" description="Obras concluídas ou pausadas e funcionários desligados, para consulta e reativação."/>
       <Tabs value={visao} onValueChange={/** @param {string} id */ id => { setVisao(id === "equipe" ? "equipe" : "obras"); setBusca(""); }}>
         <TabsList className="mrc-submenu" aria-label="Itens do arquivo">
           <TabsTrigger value="obras">Obras · {obrasInativas.length}</TabsTrigger>
@@ -105,6 +106,8 @@ export function Obsoletos({ data, update, showToast, onTab, dispatchCommand }) {
         ? <EmptyState title={visao === "obras" ? "Nenhuma obra no arquivo" : "Nenhuma pessoa no arquivo"}
             description={visao === "obras" ? "Obras marcadas como concluídas ou pausadas aparecem aqui." : "Funcionários desligados em Equipes aparecem aqui."} />
         : achados === 0 && <EmptyState title="Nenhum resultado para esta pesquisa" action={<Btn v="secondary" onClick={() => setBusca("")}>Limpar pesquisa</Btn>} />}
+
+      <p className="arcd-body-muted">Nada aqui foi apagado: ponto, DRE e contratos continuam preservados.</p>
 
       {pagina.pageCount > 1 && <RecordListPagination pagination={pagina} label={visao === "obras" ? "obras" : "pessoas"} />}
 

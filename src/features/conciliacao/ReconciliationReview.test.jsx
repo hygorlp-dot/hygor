@@ -77,3 +77,11 @@ it('apresenta a restrição do período fechado já existente no motor',()=>{
  expect(container.textContent).toContain('Período financeiro fechado');
  expect([...container.querySelectorAll('button')].find(button=>button.textContent==='Confirmar vínculos selecionados').disabled).toBe(true);
 });
+
+it("lista os registros com data brasileira, plural correto e sem separador vazio",()=>{
+  mount(vi.fn());
+  expect(container.textContent).toContain("2 de 2 registros disponíveis");
+  const linha=container.querySelector('label:has(input[type="checkbox"])').textContent;
+  expect(linha).toContain("20/10/2026 · disponível");
+  expect(linha).not.toMatch(/· +·|2026-10-20/);
+});

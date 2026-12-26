@@ -171,9 +171,11 @@ describe("Devolução atrasada, vazios e legenda (25/12/2026)", () => {
 
   it("a legenda traz só as siglas do mês e some sem equipamento", () => {
     const itens = [...render({ contexto: "financeiro" }).querySelectorAll(".equipment-calendar-legend li")].map(li => norm(li.textContent));
-    expect(itens).toEqual(["LLocação", "—Livre", "Número após a sigla: unidades ocupadas (ex.: L1 = 1 unidade em locação). Número em vermelho abaixo: unidades livres, só quando a frota não basta."]);
+    expect(itens).toEqual(["LLocação", "—Livre", "L1 = 1 unidade em locação. Número vermelho abaixo: unidades livres, só quando a frota não basta."]);
     const vazia = render({ contexto: "financeiro", data: { ...data(), equipamentos: [], locacoesEquip: [] } });
     expect(vazia.querySelector(".equipment-calendar-legend")).toBeNull();
+    // Sem frota nem locação, a faixa só de zeros não aparece.
+    expect(vazia.querySelector(".equipment-kpis")).toBeNull();
     expect(vazia.textContent).toContain("Nenhum equipamento cadastrado");
     expect(vazia.textContent).not.toContain("com estes filtros");
     // Motivo do bloqueio escrito na tela, não só na dica.

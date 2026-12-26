@@ -61,6 +61,12 @@ import { ScopeNote } from "../../../design-system/patterns/ScopeNote.jsx";
 // só como estado; "a iniciar" neutro (aço), não o ouro da marca.
 const COR_A2 = { concluida:"#24A148", andamento:"#0F62FE", aIniciar:"#8D8D8D", critica:"#DA1E28", etapa:"#393939" };
 
+const Faixa = ({ label, itens }) => <dl className="mrc-kpi-strip mrc-kpi-strip--summary" aria-label={label}>
+  {itens.map(([nome,valor,detalhe,tom]) => <div className="mrc-kpi-strip__item" data-tone={tom||undefined} key={nome}>
+    <dt className="mrc-kpi__label">{nome}</dt><dd className="mrc-kpi__value">{valor}</dd><dd className="mrc-kpi__detail">{detalhe}</dd>
+  </div>)}
+</dl>;
+
 export default function Planejamento({ data, update, showToast, obraIdFixo="", currentUser=null, dispatchCommand=null }) {
   const canSavePlan=useAutomaticSaveReady();
   const [syncingBudget,setSyncingBudget]=useState(false);
@@ -311,16 +317,16 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
   };
   const lookaheadsDaObra=(data.lookaheadWindows||[]).filter(item=>String(item.obraId)===String(obraId));
   const criarLookahead=async()=>{
-    if(!dispatchCommand){showToast?.("O Lookahead exige conexão com o servidor.","error");return;}
+    if(!dispatchCommand){showToast?.("O plano das próximas semanas exige conexão com o servidor.","error");return;}
     const pacotes=tarefas.filter(item=>!item.titulo).slice(0,80).map(item=>({id:item.id,descricao:item.nome||"Atividade"}));
-    if(!pacotes.length){showToast?.("Inclua atividades no cronograma antes de criar o Lookahead.","error");return;}
+    if(!pacotes.length){showToast?.("Inclua atividades no cronograma antes de planejar as próximas semanas.","error");return;}
     const result=await dispatchCommand(()=>({type:OPERATIONAL_COMMAND.LOOKAHEAD_CREATED,idempotencyKey:`lookahead-${uid()}`,expectedVersion:0,actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{lookahead:{id:uid(),obraId,semanaInicio:today(),semanaFim:today(),horizonteSemanas:4,pacotes}}}));
-    if(!result?.ok)showToast?.(result?.reason||"Não foi possível criar o Lookahead.","error");else showToast?.("Lookahead criado a partir das atividades do cronograma.");
+    if(!result?.ok)showToast?.(result?.reason||"Não foi possível criar o plano das próximas semanas.","error");else showToast?.("Próximas 4 semanas criadas a partir das atividades do cronograma.");
   };
   const adicionarRestricao=async()=>{
     const form=novaRestricao||{};if(!form.lookaheadId||!form.pacoteId||!String(form.descricao||"").trim()){showToast?.("Selecione pacote e descreva a restrição.","error");return;}
     const result=await dispatchCommand(atual=>{const vigente=(atual.lookaheadWindows||[]).find(item=>item.id===form.lookaheadId);return {type:OPERATIONAL_COMMAND.LOOKAHEAD_CONSTRAINT_ADDED,idempotencyKey:`restricao-lookahead-${uid()}`,expectedVersion:Number(vigente?.version||0),actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{lookaheadId:form.lookaheadId,constraint:{id:uid(),obraId,pacoteId:form.pacoteId,categoria:form.categoria||"outro",descricao:String(form.descricao).trim(),bloqueante:true,dataIdentificacao:today(),dataNecessidade:form.dataNecessidade||today()}}};});
-    if(!result?.ok)showToast?.(result?.reason||"Não foi possível registrar a restrição.","error");else{setNovaRestricao(null);showToast?.("Restrição registrada no Lookahead.");}
+    if(!result?.ok)showToast?.(result?.reason||"Não foi possível registrar a restrição.","error");else{setNovaRestricao(null);showToast?.("Restrição registrada.");}
   };
   const liberarRestricao=async(lookahead,restricao)=>{
     const evidencia=await pedirMotivo({title:`Liberar a restrição “${restricao.descricao}”?`,reasonLabel:"Evidência (documento, foto ou protocolo)",confirmLabel:"Liberar restrição",tone:"primary"});if(!evidencia)return;
@@ -578,7 +584,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
     });
     if (!salvo?.ok) return;
     setVincPreview(null);
-    showToast?.("Antecessoras e sucessoras cadastradas. Os vínculos continuam editáveis.");
+    showToast?.("Vínculos gravados. Eles continuam editáveis em cada tarefa.");
   };
 
   // Pede um parecer da IA sobre a proposta (opcional). Local sempre; IA extra.
@@ -640,8 +646,8 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
     { id:"dias",        label:"Dias trab.",        w:isDesktop?76:70 },
     { id:"custo",       label:"Custo",             w:isDesktop?100:92 },
     { id:"progresso",   label:"Progresso",         w:isDesktop?92:84 },
-    { id:"antecessora", label:"Antecessora",       w:isDesktop?140:130 },
-    { id:"sucessora",   label:"Sucessora",         w:isDesktop?140:130 },
+    { id:"antecessora", label:"Depende de",        w:isDesktop?140:130 },
+    { id:"sucessora",   label:"Libera",            w:isDesktop?140:130 },
   ];
   const colunasVisiveis = COLS_CRONO_DEF.filter(c => c.fixa || colsCrono[c.id]);
   const COLUNAS_TAREFA = colunasVisiveis.map(c => `${c.w}px`).join(" ");
@@ -902,19 +908,13 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
         </Button>}
       </Alert>}
 
-      <div className="page-hero__stats" role="group" aria-label="Avanço e orçamento">
-        {[
+      <Faixa label="Avanço e orçamento" itens={[
           ["Evolução informada", `${Math.round(progresso)}%`, "Ponderada pela duração das tarefas"],
           ["Valor do avanço informado", fmt(resumo.executado), "Custo previsto × avanço de cada tarefa"],
           ["Medição aprovada", boletim ? `${formatProgress(boletim.avancoFisico)}%` : "Sem boletim aprovado",
             boletim ? `Medição ${boletim.numero} · ${fmtDateFull(boletim.dataMedicao || boletim.data)}` : "Consulte Avanço físico"],
           ["Planejado", fmt(resumo.planejado), orc ? `${planejamentoOrcamento.source==="baseline"?"Orçamento de controle":"Rascunho, valor preliminar"} · ${Math.round(resumo.coberto)}% de cobertura` : "Sem orçamento"],
-        ].map(([label,value,detail])=><div className="page-hero__stat" key={label}>
-          <p className="page-hero__stat-label">{label}</p>
-          <p className="page-hero__stat-value">{value}</p>
-          <p className="page-hero__stat-detail">{detail}</p>
-        </div>)}
-      </div>
+        ]}/>
       {/* ==== GANTT ==== */}
       {supplyTaskId&&<PlanningPurchaseNeeds data={data} obraId={obraId} tasks={tarefas} taskId={supplyTaskId} onTask={setSupplyTaskId} onClose={()=>setSupplyTaskId("")}
         canRequest={podeAcessarAba(currentUser,"cmp")&&Boolean(navigate)}
@@ -926,17 +926,18 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
         <div className="planning-gantt-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
                       padding: "var(--arcd-space-3)", borderBottom: "var(--arcd-border-width) solid var(--arcd-border-default)" }}>
           <h2 style={{ fontSize: "var(--arcd-type-card-title)", fontWeight:"var(--arcd-font-weight-semibold)" }}>Cronograma</h2>
+          <div style={{display:"flex",flexWrap:"wrap",justifyContent:"flex-end",gap:"var(--arcd-space-1) var(--arcd-space-4)",marginLeft:"auto",minWidth:0}}>
           <TaskDisclosure summary="Escala, calendário e colunas"><div role="group" aria-label="Escala e opções do cronograma" style={{ display: "flex", gap: "var(--arcd-space-1)", alignItems: "center", flexWrap:"wrap" }}>
           <div className="mrc-submenu" role="group" aria-label="Escala do cronograma">
             {["dia", "semana", "mes"].map(z => (
               <Button key={z} variant="secondary" aria-pressed={zoom===z} onClick={() => setZoom(z)}>{{dia:"Dia",semana:"Semana",mes:"Mês"}[z]}</Button>
             ))}
           </div>
-          <Button variant="secondary" onClick={() => setCalModal(true)} title="Calendário de trabalho"><Ic n="calendar" s={14}/> Dias</Button>
+          <Button variant="secondary" onClick={() => setCalModal(true)} title={`${contar((cal.diasSemana||[]).length,"dia","dias")} por semana · ${contar((cal.feriados||[]).length,"feriado","feriados")}`}><Ic n="calendar" s={14}/> Calendário de trabalho</Button>
             <Button variant="secondary" onClick={() => setColsCronoAberto(a=>!a)} title="Colunas da tabela" aria-expanded={colsCronoAberto}>Colunas</Button>
           {colsCronoAberto && <div style={{display:"flex",flexWrap:"wrap",gap:"var(--arcd-space-1) var(--arcd-space-3)",width:"100%"}}>
                 <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",width:"100%"}}>Colunas do cronograma</p>
-                {[["inicio","Data início"],["fim","Data fim"],["dias","Dias trabalhados"],["custo","Custo"],["progresso","Progresso"],["antecessora","Antecessora"],["sucessora","Sucessora"]].map(([k,l])=>(
+                {COLS_CRONO_DEF.filter(c=>!c.fixa).map(({id:k,label:l})=>(
                   <label key={k} style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-1) var(--arcd-space-0)",cursor:"pointer",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>
                     <ChoiceControl type="checkbox" checked={!!colsCrono[k]}
                       onChange={()=>setColsCrono(c=>({...c,[k]:!c[k]}))}
@@ -953,21 +954,18 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
           </div>}
         </div>
           </TaskDisclosure>
-          <details className="planning-tools"><summary>Ferramentas do cronograma</summary><div className="planning-tools__actions" style={{ display: "flex", gap: "var(--arcd-space-1)", flexWrap:"wrap", justifyContent:"flex-end" }}>
+          <TaskDisclosure summary="Ferramentas do cronograma"><div style={{ display: "flex", gap: "var(--arcd-space-1)", flexWrap:"wrap" }}>
             <Btn v="secondary" size="sm" onClick={() => { setQuestIA(null); setQuestModal(true); }}>
-              <Ic n="brain" s={13}/> Planejar IA
+              <Ic n="brain" s={13}/> Planejar com IA
             </Btn>
             <Btn v="secondary" size="sm" onClick={pedirOrientacaoIA} disabled={iaCarregando}>
-              {iaCarregando ? "Consultando…" : <><Ic n="brain" s={13}/> Revisar datas IA</>}
+              {iaCarregando ? "Consultando…" : <><Ic n="brain" s={13}/> Revisar datas com IA</>}
             </Btn>
             <Btn v="secondary" size="sm" onClick={analisarVinculosIA}>
-              <Ic n="brain" s={13}/> Vínculos IA
+              <Ic n="brain" s={13}/> Sugerir vínculos com IA
             </Btn>
             <Btn v="secondary" size="sm" onClick={() => setExportA2Modal(true)}>
-              <Ic n="download" s={13}/> Exportar A2
-            </Btn>
-            <Btn v="secondary" size="sm" onClick={() => setColsCrono(atual => ({...atual,inicio:!(atual.inicio&&atual.fim),fim:!(atual.inicio&&atual.fim)}))}>
-              {colsCrono.inicio&&colsCrono.fim ? "Ocultar datas" : "Editar datas"}
+              <Ic n="download" s={13}/> Exportar em folha A2
             </Btn>
             <Btn v="secondary" size="sm" onClick={() => setMarcoModal({ modo: "novo", marco: { tipo: "compra", data: today() } })}>
               + Marco
@@ -977,7 +975,8 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                 + Etapa
               </Btn>
             )}
-          </div></details>
+          </div></TaskDisclosure>
+          </div>
         </div>
 
         {podeDesfazerDatas && <div role="status" style={{display:"flex",alignItems:"center",flexWrap:"wrap",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-3)",fontSize:"var(--arcd-type-label)"}}>
@@ -1042,7 +1041,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                   atividade: (
                     <div key="atividade" role="button" tabIndex={0} onClick={abrirTarefa}
                          onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();abrirTarefa();}}}
-                         title={`${t.nome}\nAntecessoras: ${ant.join(", ")||"nenhuma"}\nSucessoras: ${suc.join(", ")||"nenhuma"}`}
+                         title={`${t.nome}\nDepende de: ${ant.join(", ")||"nenhuma"}\nLibera: ${suc.join(", ")||"nenhuma"}`}
                          style={{padding:"var(--arcd-space-0) var(--arcd-space-2)",display:"flex",flexDirection:"column",justifyContent:"center",cursor:"pointer",minWidth:0}}>
                       <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:t.orfa?"var(--arcd-danger-text)":conflitoVinculo?"var(--arcd-warning-text)":"var(--arcd-text-primary)",overflow:"hidden",
                                  textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{t.nome}</p>
@@ -1056,7 +1055,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                             {t.fim && t.fimReal && t.fimReal>t.fim ? " · atrasou" : ""}
                           </>
                         ) : (
-                          <>{conflitoVinculo?"Conflito de data · ":""}{colsCrono.inicio?(t.custo>0?fmt(t.custo):"Avulsa"):`${fmtDate(t.inicio)} a ${fmtDate(t.fim)} · ${Math.round(t.progresso||0)}%`} · {ant.length?contar(ant.length,"antecessora","antecessoras"):"Sem antecessora"}</>
+                          <>{conflitoVinculo?"Conflito de data · ":""}{colsCrono.inicio?(t.custo>0?fmt(t.custo):"Sem custo no orçamento"):`${fmtDate(t.inicio)} a ${fmtDate(t.fim)} · ${Math.round(t.progresso||0)}%`}{ant.length>0&&` · depende de ${contar(ant.length,"tarefa","tarefas")}`}</>
                         )}
                       </p>
                     </div>
@@ -1098,7 +1097,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                     </div>
                   ),
                   antecessora: (
-                    <div key="antecessora" onClick={abrirTarefa} title={ant.join("\n")||"Sem antecessora"}
+                    <div key="antecessora" onClick={abrirTarefa} title={ant.join("\n")||"Não depende de outra"}
                          style={{padding:"var(--arcd-space-0) var(--arcd-space-1)",display:"flex",alignItems:"center",cursor:"pointer",minWidth:0}}>
                       <span style={{fontSize:"var(--arcd-type-caption)",color:ant.length?"var(--arcd-action-primary)":"var(--arcd-text-secondary)",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>
                         {ant.join(", ")||"-"}
@@ -1106,7 +1105,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                     </div>
                   ),
                   sucessora: (
-                    <div key="sucessora" onClick={abrirTarefa} title={suc.join("\n")||"Sem sucessora"}
+                    <div key="sucessora" onClick={abrirTarefa} title={suc.join("\n")||"Não libera outra"}
                          style={{padding:"var(--arcd-space-0) var(--arcd-space-1)",display:"flex",alignItems:"center",cursor:"pointer",minWidth:0}}>
                       <span style={{fontSize:"var(--arcd-type-caption)",color:suc.length?"var(--arcd-success-text)":"var(--arcd-text-secondary)",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>
                         {suc.join(", ")||"-"}
@@ -1342,33 +1341,30 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                 const x = xDeData(m.data);
                 const tp = TIPO_MARCO[m.tipo] || TIPO_MARCO.geral;
                 return (
-                  <div key={m.id} onClick={() => setMarcoModal({ modo: "editar", marco: m })}
-                       title={m.nome}
-                       style={{ position: "absolute", left: x - 7,
-                                top: ALTURA_REGUA, height: tarefas.length * ALTURA_LINHA,
-                                cursor: "pointer", zIndex: 1 }}>
-                    <div style={{ width: 14, height: 14, background: tp.c, transform: "rotate(45deg)",
-                                  marginTop: "var(--arcd-space-half)", border: "2px solid var(--arcd-surface-card)",
+                  <RecordAction key={m.id} onClick={() => setMarcoModal({ modo: "editar", marco: m })}
+                       title={m.nome} aria-label={`Marco ${m.nome||"sem nome"}, ${fmtDate(m.data)}`}
+                       style={{ position: "absolute", left: x - 7, width: 14,
+                                top: ALTURA_REGUA, zIndex: 1 }}>
+                    <span style={{ position: "absolute", left: 0, top: "var(--arcd-space-half)", width: 14, height: 14, background: tp.c, transform: "rotate(45deg)", border: "2px solid var(--arcd-surface-card)",
                                   boxShadow: `0 1px 4px ${tp.c}88`,
                                   opacity: m.feito ? .5 : 1 }} />
-                    <div style={{ position: "absolute", top: 0, bottom: 0, left: 6,
+                    <span style={{ position: "absolute", top: 0, height: tarefas.length * ALTURA_LINHA, left: 6,
                                   borderLeft: `2px dashed ${tp.c}55` }} />
-                  </div>
+                  </RecordAction>
                 );
               })}
             </div>
           </div>
           <div className="planning-legend" style={{display:"flex",flexWrap:"wrap",gap:"var(--arcd-space-1) var(--arcd-space-3)",padding:"var(--arcd-space-2) var(--arcd-space-3)",
                        fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>
-            {[["A iniciar",corTarefa({})],["Em andamento",corTarefa({progresso:1})],["Concluída",corTarefa({progresso:100})],
-              ["Crítica: atrasar esta tarefa atrasa a obra","var(--arcd-danger-text)"],
-              ["Feriado","color-mix(in srgb, var(--arcd-warning-text) 27%, transparent)"],
-              ["Não trabalhado","color-mix(in srgb, var(--arcd-danger-text) 13%, transparent)"]].map(([rotulo,cor])=>
+            {[...[["A iniciar",corTarefa({})],["Em andamento",corTarefa({progresso:1})],["Concluída",corTarefa({progresso:100})]].filter(([,cor])=>tarefas.some(t=>!t.titulo&&!critico.criticas.includes(t.id)&&corTarefa(t)===cor)),
+              critico.criticas.length&&["Crítica: atrasar esta tarefa atrasa a obra","var(--arcd-danger-text)"],
+              cal.pularFeriados&&cal.feriados.length&&["Feriado","color-mix(in srgb, var(--arcd-warning-text) 27%, transparent)"],
+              cal.diasSemana.length<7&&["Não trabalhado","color-mix(in srgb, var(--arcd-danger-text) 13%, transparent)"]].filter(Boolean).map(([rotulo,cor])=>
               <span key={rotulo}><i style={{display:"inline-block",width:12,height:8,background:cor,marginRight:"var(--arcd-space-1)"}}/>{rotulo}</span>)}
             <span><i style={{display:"inline-block",height:10,borderLeft:"2px solid var(--arcd-danger-text)",marginRight:"var(--arcd-space-1)"}}/>Hoje</span>
-            <span>Atrasada: medição abaixo do previsto para hoje</span>
+            {[...situacoes.values()].includes("atrasada")&&<span>Atrasada: medição abaixo do previsto para hoje</span>}
             <span>Arraste a barra para mover; puxe as bordas para mudar início e fim</span>
-            <span>{contar((cal.diasSemana||[]).length,"dia","dias")} por semana · {contar((cal.feriados||[]).length,"feriado","feriados")} no calendário</span>
           </div>
           </>
         )}
@@ -1392,11 +1388,11 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
         </div>}
       </details>
 
-      <details className="workspace-disclosure planning-followup"><summary>Compromissos, restrições e desempenho</summary><div className="planning-followup__content">
-      <div style={{display:"grid",gridTemplateColumns:cols(2,2,2),gap:"var(--arcd-space-2)"}}>
-        <MiniKpi label="Caminho crítico" value={cpmCanonico.criticalPath.length?`${contar(cpmCanonico.criticalPath.length,"atividade","atividades")}`:"—"} cor={cpmCanonico.criticalPath.length?C.orange:C.muted} sub={cpmCanonico.projectDuration?`${contar(cpmCanonico.projectDuration,"dia","dias")} de duração lógica`:"Sem atividades encadeadas"}/>
-        <MiniKpi label="PPC semanal" value={ppcSemanal.total?`${Math.round(ppcSemanal.ppc*100)}%`:"—"} cor={ppcSemanal.total&&ppcSemanal.ppc<.8?C.orange:C.green} sub={ppcSemanal.total?`${ppcSemanal.completed} de ${ppcSemanal.total} compromissos concluídos${ppcSemanal.blocked?` · ${contar(ppcSemanal.blocked,"bloqueado","bloqueados")}`:""}`:"Sem compromisso registrado"}/>
-      </div>
+      <TaskDisclosure summary="Compromissos, restrições e desempenho">
+      <Faixa label="Prazo e compromissos" itens={[
+        ["Tarefas críticas para o prazo",cpmCanonico.criticalPath.length||"—",cpmCanonico.projectDuration?`${contar(cpmCanonico.projectDuration,"dia","dias")} de duração lógica`:"Sem atividades encadeadas"],
+        ["Compromissos cumpridos na semana",ppcSemanal.total?`${Math.round(ppcSemanal.ppc*100)}%`:"—",ppcSemanal.total?`${ppcSemanal.completed} de ${ppcSemanal.total}${ppcSemanal.blocked?` · ${contar(ppcSemanal.blocked,"bloqueado","bloqueados")}`:""}`:"Sem compromisso registrado",ppcSemanal.total&&ppcSemanal.ppc<.8&&"warning"],
+      ]}/>
 
       {(compromissosDaObra.length>0||podeConcluirCompromisso)&&<div style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",overflow:"hidden"}}>
         <div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)",display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"center"}}>
@@ -1413,39 +1409,30 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
             <div style={{minWidth:0}}><div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"baseline"}}><b style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{compromisso.descricao||"Compromisso sem descrição"}</b><span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:cor,textTransform:"uppercase",whiteSpace:"nowrap"}}>{concluido?"concluído":naoConcluido?"não concluído":bloqueado?"bloqueado":"em aberto"}</span></div><p style={{fontSize:"var(--arcd-type-caption)",color:bloqueado?"var(--arcd-warning-text)":"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{bloqueado?`Restrição: ${compromisso.blockingReason||"não informada"}`:`${feito} entregue de ${meta||"—"} prometido${compromisso.motivoNaoCumprimento?` · ${compromisso.motivoNaoCumprimento}`:""}`}</p><div style={{height:3,background:"var(--arcd-surface-muted)",borderRadius:"var(--arcd-radius-pill)",overflow:"hidden",marginTop:"var(--arcd-space-1)"}}><i style={{display:"block",height:"100%",width:`${pct}%`,background:cor}}/></div></div>
             {!concluido&&!naoConcluido&&podeConcluirCompromisso&&<div style={{display:"flex",gap:"var(--arcd-space-1)",alignItems:"center"}}>{bloqueado?<Btn size="sm" v="secondary" onClick={()=>liberarCompromissoSemanal(compromisso)}>Liberar</Btn>:<><Btn size="sm" v="secondary" onClick={()=>abrirNovoAvanco(compromisso)}>Registrar avanço</Btn><Btn size="sm" v="secondary" onClick={()=>concluirCompromissoSemanal(compromisso)}>Concluir</Btn></>}</div>}
           </div>{avancos.length>0&&<details style={{marginTop:"var(--arcd-space-2)"}}><summary style={{cursor:"pointer",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>Evidências de produção · {avancos.length}</summary><div style={{marginTop:"var(--arcd-space-1)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)"}}>{avancos.map(avanco=>{const cancelado=avanco.status==="cancelado";return <div key={avanco.id} style={{display:"grid",gridTemplateColumns:"1fr auto",alignItems:"center",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-1) var(--arcd-space-2)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",background:cancelado?"var(--arcd-surface-muted)":"var(--arcd-surface-card)"}}><span style={{fontSize:"var(--arcd-type-caption)",color:cancelado?"var(--arcd-text-secondary)":"var(--arcd-text-primary)"}}>{fmtDate(avanco.data)} · <b>{Number(avanco.quantity||0)}</b>{cancelado?` · estornado: ${avanco.motivoCancelamento||"sem motivo"}`:""}</span>{!cancelado&&podeConcluirCompromisso&&<Btn size="sm" v="secondary" onClick={()=>estornarAvanco(avanco)}>Estornar</Btn>}</div>;})}</div></details>}</div>;
-        })}{!compromissosDaObra.length&&!novoCompromisso&&<p style={{padding:"var(--arcd-space-3)",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Nenhum compromisso ativo. Adicione o que será entregue nesta semana para acompanhar o PPC, a parte dos compromissos da semana que foi concluída.</p>}</div>
+        })}{!compromissosDaObra.length&&!novoCompromisso&&<p style={{padding:"var(--arcd-space-3)",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Nenhum compromisso ativo. Adicione o que será entregue nesta semana para acompanhar quanto do combinado foi cumprido.</p>}</div>
       </div>}
 
-      <div style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",overflow:"hidden"}}><div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)",display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"center"}}><div><p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",letterSpacing:"var(--arcd-letter-spacing-body)",color:"var(--arcd-text-secondary)",textTransform:"uppercase"}}>Lookahead</p><b style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)"}}>Restrições antes da execução</b></div><Btn size="sm" v="secondary" onClick={criarLookahead} disabled={!!lookaheadsDaObra.length}>Criar 4 semanas</Btn></div>{lookaheadsDaObra.map(lookahead=><div key={lookahead.id} style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)"}}><div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)"}}><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>Janela de {lookahead.horizonteSemanas} semanas · {lookahead.pacotes?.length||0} pacotes</p><Btn size="sm" v="secondary" onClick={()=>setNovaRestricao({lookaheadId:lookahead.id,pacoteId:lookahead.pacotes?.[0]?.id||"",categoria:"outro",descricao:"",dataNecessidade:today()})}>Adicionar restrição</Btn></div>{novaRestricao?.lookaheadId===lookahead.id&&<div style={{marginTop:"var(--arcd-space-2)",display:"grid",gridTemplateColumns:cols(1,2,4),gap:"var(--arcd-space-2)"}}><Sel label="Pacote" value={novaRestricao.pacoteId} onChange={value=>setNovaRestricao(form=>({...form,pacoteId:value}))} options={(lookahead.pacotes||[]).map(item=>({v:item.id,l:item.descricao||item.id}))}/><Sel label="Categoria" value={novaRestricao.categoria} onChange={value=>setNovaRestricao(form=>({...form,categoria:value}))} options={["material","mao_de_obra","equipamento","seguranca","qualidade","projeto","outro"].map(value=>({v:value,l:value.replaceAll("_"," ")}))}/><Inp label="Necessária em" type="date" value={novaRestricao.dataNecessidade} onChange={value=>setNovaRestricao(form=>({...form,dataNecessidade:value}))}/><Inp label="Restrição" value={novaRestricao.descricao} onChange={value=>setNovaRestricao(form=>({...form,descricao:value}))}/><div style={{display:"flex",gap:"var(--arcd-space-1)",alignItems:"end"}}><Btn size="sm" v="secondary" onClick={()=>setNovaRestricao(null)}>Cancelar</Btn><Btn size="sm" onClick={adicionarRestricao}>Registrar</Btn></div></div>}<div style={{marginTop:"var(--arcd-space-2)"}}>{(lookahead.restricoes||[]).map(restricao=>{const liberada=restricao.status==="liberada";return <div key={restricao.id} style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-0)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)"}}><span style={{fontSize:"var(--arcd-type-label)",color:liberada?"var(--arcd-text-secondary)":"var(--arcd-text-primary)"}}>{restricao.descricao} · {restricao.categoria}</span>{liberada?<Badge color={C.green}>LIBERADA</Badge>:<Btn size="sm" v="secondary" onClick={()=>liberarRestricao(lookahead,restricao)}>Liberar</Btn>}</div>;})}{!(lookahead.restricoes||[]).length&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Nenhuma restrição registrada.</p>}</div></div>)}{!lookaheadsDaObra.length&&<p style={{padding:"var(--arcd-space-3)",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Crie uma janela de 4 semanas para antecipar material, projetos, equipe, segurança e demais bloqueios.</p>}</div>
+      <div style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",overflow:"hidden"}}><div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)",display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"center"}}><div><p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",letterSpacing:"var(--arcd-letter-spacing-body)",color:"var(--arcd-text-secondary)",textTransform:"uppercase"}}>Próximas semanas</p><b style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)"}}>Restrições antes da execução</b></div><Btn size="sm" v="secondary" onClick={criarLookahead} disabled={!!lookaheadsDaObra.length}>Criar 4 semanas</Btn></div>{lookaheadsDaObra.map(lookahead=><div key={lookahead.id} style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)"}}><div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)"}}><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>Janela de {lookahead.horizonteSemanas} semanas · {contar(lookahead.pacotes?.length||0,"pacote","pacotes")}</p><Btn size="sm" v="secondary" onClick={()=>setNovaRestricao({lookaheadId:lookahead.id,pacoteId:lookahead.pacotes?.[0]?.id||"",categoria:"outro",descricao:"",dataNecessidade:today()})}>Adicionar restrição</Btn></div>{novaRestricao?.lookaheadId===lookahead.id&&<div style={{marginTop:"var(--arcd-space-2)",display:"grid",gridTemplateColumns:cols(1,2,4),gap:"var(--arcd-space-2)"}}><Sel label="Pacote" value={novaRestricao.pacoteId} onChange={value=>setNovaRestricao(form=>({...form,pacoteId:value}))} options={(lookahead.pacotes||[]).map(item=>({v:item.id,l:item.descricao||item.id}))}/><Sel label="Categoria" value={novaRestricao.categoria} onChange={value=>setNovaRestricao(form=>({...form,categoria:value}))} options={["material","mao_de_obra","equipamento","seguranca","qualidade","projeto","outro"].map(value=>({v:value,l:value.replaceAll("_"," ")}))}/><Inp label="Necessária em" type="date" value={novaRestricao.dataNecessidade} onChange={value=>setNovaRestricao(form=>({...form,dataNecessidade:value}))}/><Inp label="Restrição" value={novaRestricao.descricao} onChange={value=>setNovaRestricao(form=>({...form,descricao:value}))}/><div style={{display:"flex",gap:"var(--arcd-space-1)",alignItems:"end"}}><Btn size="sm" v="secondary" onClick={()=>setNovaRestricao(null)}>Cancelar</Btn><Btn size="sm" onClick={adicionarRestricao}>Registrar</Btn></div></div>}<div style={{marginTop:"var(--arcd-space-2)"}}>{(lookahead.restricoes||[]).map(restricao=>{const liberada=restricao.status==="liberada";return <div key={restricao.id} style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-0)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)"}}><span style={{fontSize:"var(--arcd-type-label)",color:liberada?"var(--arcd-text-secondary)":"var(--arcd-text-primary)"}}>{restricao.descricao} · {restricao.categoria}</span>{liberada?<Badge color={C.green}>Liberada</Badge>:<Btn size="sm" v="secondary" onClick={()=>liberarRestricao(lookahead,restricao)}>Liberar</Btn>}</div>;})}{!(lookahead.restricoes||[]).length&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Nenhuma restrição registrada.</p>}</div></div>)}{!lookaheadsDaObra.length&&<p style={{padding:"var(--arcd-space-3)",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Crie uma janela de 4 semanas para antecipar material, projetos, equipe, segurança e demais bloqueios.</p>}</div>
 
       {/* Fisico-financeiro em destaque: previsao de custo final e eficiencia */}
       {ff.linhas.length > 0 && (
-        <div style={{ display: "grid", gridTemplateColumns: cols(2, 4, 4), gap: "var(--arcd-space-2)" }}>
-          <MiniKpi label="Avanço por valor das tarefas" value={`${Math.round(ff.total.pctFisico)}%`} cor={C.blue}
-                   sub="valor agregado / previsto" />
-          <MiniKpi label="Custo lançado nas tarefas" value={fmt(ff.total.realizado)} cor={C.purple}
-                   sub={ff.total.semCustoLancado ? `${contar(ff.total.semCustoLancado,"tarefa","tarefas")} com avanço e sem custo lançado` : "lançado nas tarefas"} />
-          {totalMaterialAplicado(tarefasComCusto) > 0 && <MiniKpi label="Material aplicado" value={fmt(totalMaterialAplicado(tarefasComCusto))} cor={C.blue}
-                   sub="consumido do estoque nas tarefas" />}
-          <MiniKpi label="Previsão de custo final"
-                   value={ff.total.previsaoFinal == null ? "Sem custo lançado" : fmt(ff.total.previsaoFinal)}
-                   cor={ff.total.previsaoFinal == null ? C.muted : ff.total.previsaoFinal > ff.total.previsto ? C.red : C.green}
-                   sub={ff.total.previsaoFinal == null ? "lance o custo real para projetar" : ff.total.previsaoFinal > ff.total.previsto ? "acima do orçado" : "dentro do orçado"} />
-          <MiniKpi label="Eficiência de custo (CPI)"
-                   value={ff.total.cpi == null ? "-" : ff.total.cpi.toLocaleString("pt-BR",{maximumFractionDigits:2})}
-                   cor={ff.total.cpi == null ? C.muted : ff.total.cpi >= 1 ? C.green : C.red}
-                   sub={ff.total.cpi == null ? "sem custo lançado para medir" : ff.total.cpi >= 1 ? "no custo ou abaixo" : "gastando mais que o avanço"} />
-        </div>
+        <Faixa label="Custo das tarefas" itens={[
+          ["Avanço por valor das tarefas",`${Math.round(ff.total.pctFisico)}%`,"valor agregado / previsto"],
+          ["Custo lançado nas tarefas",fmt(ff.total.realizado),ff.total.semCustoLancado?`${contar(ff.total.semCustoLancado,"tarefa","tarefas")} com avanço e sem custo lançado`:"lançado nas tarefas"],
+          ...(totalMaterialAplicado(tarefasComCusto)>0?[["Material aplicado",fmt(totalMaterialAplicado(tarefasComCusto)),"consumido do estoque nas tarefas"]]:[]),
+          ["Previsão de custo final",...(ff.total.previsaoFinal==null?["Sem custo lançado","lance o custo real para projetar"]:[fmt(ff.total.previsaoFinal),...(ff.total.previsaoFinal>ff.total.previsto?["acima do orçado","danger"]:["dentro do orçado"])])],
+          ["Eficiência de custo (CPI)",...(ff.total.cpi==null?["-","sem custo lançado para medir"]:[ff.total.cpi.toLocaleString("pt-BR",{maximumFractionDigits:2}),...(ff.total.cpi>=1?["no custo ou abaixo"]:["gastando mais que o avanço","danger"])])],
+        ]}/>
       )}
 
-      </div></details>
+      </TaskDisclosure>
 
       {/* ==== FERRAMENTAS AUXILIARES ==== */}
       {tarefas.filter(t=>!t.titulo).length > 0 && (
         <div style={{ background: "var(--arcd-surface-card)", border: "var(--arcd-border-width) solid var(--arcd-border-default)", borderRadius: "var(--arcd-box-radius)", overflow: "hidden" }}>
           {/* Abas */}
           <div style={{ padding: "var(--arcd-space-2) var(--arcd-space-2) var(--arcd-space-0)" }}>
-            <TabRow tabs={[["mensal","Financeiro mensal"],["curvaS","Curva S"],["ff","Físico-financeiro"],["lob","Linha de balanço"],["base","Planejado × Realizado"]]} active={aba} onChange={setAba}/>
+            <TabRow tabs={[["mensal","Financeiro mensal"],["curvaS","Curva S"],["ff","Físico-financeiro"],["lob","Ritmo por frente"],["base","Planejado × Realizado"]]} active={aba} onChange={setAba}/>
           </div>
 
           <div style={{ padding: "var(--arcd-space-3)" }}>
@@ -1485,7 +1472,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                 : (
                   <div>
                     <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", marginBottom: "var(--arcd-space-3)", lineHeight: "var(--arcd-line-height-normal)" }}>
-                      Custo acumulado por semana, em % do total. As barras mostram o peso de cada semana.{ffMensalReal.totalGeral>0&&" O realizado considera só o custo lançado nas tarefas, em % do que já foi lançado."}
+                      Custo acumulado por semana, em % do total. As barras mostram o peso de cada semana.{ffMensalReal.totalGeral>0?" O realizado considera só o custo lançado nas tarefas, em % do que já foi lançado.":" Ainda não há custo lançado nas tarefas: só o planejado aparece."}
                     </p>
                     <CurvaSGrafico dados={dadosS} real={ffMensalReal} />
                   </div>
@@ -1494,8 +1481,8 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
 
             {aba === "lob" && (
               linhaBalanco.lines.length===0
-                ? <div style={{padding:"var(--arcd-space-2) var(--arcd-space-0)"}}><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Ainda não há frentes repetitivas configuradas.</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)",lineHeight:"var(--arcd-line-height-normal)"}}>Abra uma tarefa, informe o mesmo grupo repetitivo e a frente ou pavimento. A Linha de Balanço mostrará a cadência e avisará se a sequência for invertida.</p></div>
-                : <div><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginBottom:"var(--arcd-space-3)",lineHeight:"var(--arcd-line-height-normal)"}}>Cada faixa representa a passagem de uma equipe pelas frentes. A cadência compara a distância entre inícios; âmbar só indica sequência invertida ou irregular.</p><div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>{linhaBalanco.lines.map(line=>{const warning=line.reversed.length>0||!line.stable;const color=warning?C.orange:C.blue;return <div key={line.group} style={{border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderLeft:`var(--arcd-border-width) solid ${color}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)",background:"var(--arcd-surface-card)"}}><div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"baseline",flexWrap:"wrap"}}><b style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>{line.group}</b><span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:warning?"var(--arcd-warning-text)":"var(--arcd-text-secondary)"}}>{line.cadenceDays==null?"cadência indisponível":`${contarDecimal(line.cadenceDays,"dia","dias")} por frente`}</span></div><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(105px,1fr))",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}>{line.entries.map(entry=><div key={entry.activityId} style={{padding:"var(--arcd-space-2)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",background:"var(--arcd-surface-muted)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase"}}>Frente {entry.front}</p><b style={{display:"block",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-half)"}}>{fmtDate(entry.start)} → {fmtDate(entry.finish)}</b><p style={{fontSize:"var(--arcd-type-caption)",color:entry.progress>=100?"var(--arcd-success-text)":"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{Math.round(Number(entry.progress||0))}% físico</p></div>)}</div>{warning&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-warning-text)",marginTop:"var(--arcd-space-2)"}}>{line.reversed.length?"Sequência invertida entre frentes: revise as datas antes de mobilizar a equipe.":"Cadência irregular entre frentes: confira a continuidade da equipe."}</p>}</div>;})}</div></div>
+                ? <div style={{padding:"var(--arcd-space-2) var(--arcd-space-0)"}}><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Ainda não há frentes repetitivas configuradas.</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)",lineHeight:"var(--arcd-line-height-normal)"}}>Abra uma tarefa, informe o mesmo grupo repetitivo e a frente ou pavimento. Esta aba mostrará o ritmo e avisará se a sequência for invertida.</p></div>
+                : <div><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginBottom:"var(--arcd-space-3)",lineHeight:"var(--arcd-line-height-normal)"}}>Cada faixa representa a passagem de uma equipe pelas frentes. O ritmo é a distância entre os inícios.</p><div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>{linhaBalanco.lines.map(line=>{const warning=line.reversed.length>0||!line.stable;const color=warning?C.orange:C.blue;return <div key={line.group} style={{border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderLeft:`var(--arcd-border-width) solid ${color}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)",background:"var(--arcd-surface-card)"}}><div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"baseline",flexWrap:"wrap"}}><b style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>{line.group}</b><span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:warning?"var(--arcd-warning-text)":"var(--arcd-text-secondary)"}}>{line.cadenceDays==null?"ritmo indisponível":`${contarDecimal(line.cadenceDays,"dia","dias")} por frente`}</span></div><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(105px,1fr))",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}>{line.entries.map(entry=><div key={entry.activityId} style={{padding:"var(--arcd-space-2)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",background:"var(--arcd-surface-muted)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase"}}>Frente {entry.front}</p><b style={{display:"block",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-half)"}}>{fmtDate(entry.start)} → {fmtDate(entry.finish)}</b><p style={{fontSize:"var(--arcd-type-caption)",color:entry.progress>=100?"var(--arcd-success-text)":"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{Math.round(Number(entry.progress||0))}% físico</p></div>)}</div>{warning&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-warning-text)",marginTop:"var(--arcd-space-2)"}}>{line.reversed.length?"Sequência invertida entre frentes: revise as datas antes de mobilizar a equipe.":"Ritmo irregular entre frentes: confira a continuidade da equipe."}</p>}</div>;})}</div></div>
             )}
 
             {/* --- FISICO-FINANCEIRO --- */}
@@ -1797,19 +1784,18 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
           {[...(plano.marcos || [])].sort((a, b) => (a.data || "").localeCompare(b.data || "")).map(m => {
             const tp = TIPO_MARCO[m.tipo] || TIPO_MARCO.geral;
             return (
-              <div key={m.id} onClick={() => setMarcoModal({ modo: "editar", marco: m })}
-                   style={{ display: "flex", alignItems: "center", gap: "var(--arcd-space-2)", padding: "var(--arcd-space-2) var(--arcd-space-0)",
-                            borderTop: "var(--arcd-border-width) solid var(--arcd-border-default)", cursor: "pointer" }}>
-                <div style={{ width: 11, height: 11, background: tp.c, transform: "rotate(45deg)",
+              <RecordAction layout="row" key={m.id} onClick={() => setMarcoModal({ modo: "editar", marco: m })}
+                   style={{ "--record-columns": "auto minmax(0,1fr) auto" }}>
+                <span style={{ width: 11, height: 11, background: tp.c, transform: "rotate(45deg)",
                               flexShrink: 0, opacity: m.feito ? .4 : 1 }} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <p className="brk" style={{ fontSize: "var(--arcd-type-body)", fontWeight:"var(--arcd-font-weight-semibold)",
+                <span>
+                  <span className="brk" style={{ display: "block", fontSize: "var(--arcd-type-body)", fontWeight:"var(--arcd-font-weight-semibold)",
                              color: m.feito ? "var(--arcd-text-secondary)" : "var(--arcd-text-primary)",
-                             textDecoration: m.feito ? "line-through" : "none" }}>{m.nome}</p>
-                  <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>{tp.l} - {fmtDate(m.data)}</p>
-                </div>
+                             textDecoration: m.feito ? "line-through" : "none" }}>{m.nome||"Marco sem nome"}</span>
+                  <span style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>{tp.l} · {fmtDate(m.data)}</span>
+                </span>
                 {m.feito && <Badge color={C.green}>Feito</Badge>}
-              </div>
+              </RecordAction>
             );
           })}
         </div>
@@ -1907,7 +1893,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
       {vincPreview && (
         <Modal title="Vínculos propostos pela IA" onClose={()=>setVincPreview(null)} wide>
           <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)",marginBottom:"var(--arcd-space-2)"}}>
-            A ordem do orçamento não será alterada. A sucessora é calculada a partir das antecessoras para manter um único vínculo consistente.
+            A ordem do orçamento não muda. Confira do que cada tarefa depende e o que ela libera.
           </p>
           <div style={{border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",overflow:"hidden",maxHeight:420,overflowY:"auto"}}>
             {vincPreview.linhas.map((l,i)=><div key={l.id} style={{padding:"var(--arcd-space-2)",borderBottom:i<vincPreview.linhas.length-1?"var(--arcd-border-width) solid var(--arcd-border-default)":"none"}}>
@@ -1918,10 +1904,10 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                 </span>
               </div>
               <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
-                Antecessoras: <b style={{color:"var(--arcd-action-primary)"}}>{l.antecessoras.join(", ")||"nenhuma"}</b>
+                Depende de: <b style={{color:"var(--arcd-action-primary)"}}>{l.antecessoras.join(", ")||"nenhuma"}</b>
               </p>
               <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>
-                Sucessoras: <b style={{color:"var(--arcd-success-text)"}}>{l.sucessoras.join(", ")||"nenhuma"}</b>
+                Libera: <b style={{color:"var(--arcd-success-text)"}}>{l.sucessoras.join(", ")||"nenhuma"}</b>
               </p>
             </div>)}
           </div>
@@ -2214,12 +2200,13 @@ function ModalTarefa({ tarefa, cal, tarefas, onSalvar, onRemover, onClose, onMat
   const alternar = (setter, id) => setter(lista =>
     lista.includes(id) ? lista.filter(x=>x!==id) : [...lista,id]);
 
+  const fimRef = useRef(null);
+  const inicioFinal = ajustarParaDiaUtil(ini, cal, 1), fimFinal = ajustarParaDiaUtil(fim, cal, -1);
+  const erroFim = !ini || !fim ? "" : fim < ini ? "O fim não pode ser anterior ao início."
+    : fimFinal < inicioFinal ? "Não há dia trabalhado entre essas datas." : "";
+
   const salvar = () => {
-    // Nao salva datas invertidas.
-    if (ini && fim && fim < ini) return;
-    const inicioFinal = ini ? ajustarParaDiaUtil(ini, cal, 1) : ini;
-    const fimFinal = fim ? ajustarParaDiaUtil(fim, cal, -1) : fim;
-    if (inicioFinal && fimFinal && fimFinal < inicioFinal) return;
+    if (erroFim) { fimRef.current?.focus(); return; }
     onSalvar({ id: tarefa.id, inicio: inicioFinal, fim: fimFinal,
                inicioReal: iniReal || "", fimReal: fimReal || "",
                custoReal: Number(custoReal) || 0,
@@ -2249,11 +2236,8 @@ function ModalTarefa({ tarefa, cal, tarefas, onSalvar, onRemover, onClose, onMat
           </div>
         )}
         <Inp label="Início" type="date" value={ini} onChange={setIni} />
-        <Inp label="Fim" type="date" value={fim} onChange={setFim} />
-        {ini && fim && fim < ini && (
-          <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-danger-text)" }}>O fim não pode ser anterior ao início.</p>
-        )}
-        {((ini && !ehDiaUtil(ini,cal)) || (fim && !ehDiaUtil(fim,cal))) && (
+        <Inp label="Fim" type="date" value={fim} onChange={setFim} inputRef={fimRef} error={erroFim} />
+        {!erroFim && ((ini && !ehDiaUtil(ini,cal)) || (fim && !ehDiaUtil(fim,cal))) && (
           <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-warning-text)" }}>Ao salvar, as datas serão ajustadas para os dias trabalhados mais próximos.</p>
         )}
         <div style={{background:"color-mix(in srgb, var(--arcd-action-primary) 4%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 20%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
@@ -2261,7 +2245,7 @@ function ModalTarefa({ tarefa, cal, tarefas, onSalvar, onRemover, onClose, onMat
           <b style={{display:"block",fontSize:"var(--arcd-type-card-title)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-half)"}}>{Math.round(Number(tarefa.progresso||0))}%</b>
           <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Altere pelo boletim de medição para manter a trilha auditável.</p>
         </div>
-        {!tarefa.titulo&&<div style={{background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",marginBottom:"var(--arcd-space-2)"}}>Linha de balanço</p><div style={{display:"grid",gridTemplateColumns:"1fr 110px",gap:"var(--arcd-space-2)"}}><Inp label="Grupo repetitivo" value={linhaBalancoGrupo} onChange={setLinhaBalancoGrupo} placeholder="Ex.: Alvenaria"/><Inp label="Frente / pavimento" type="number" value={linhaBalancoFrente} onChange={setLinhaBalancoFrente} placeholder="Ex.: 3"/></div><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>Preencha em tarefas repetidas para acompanhar a cadência entre frentes.</p></div>}
+        {!tarefa.titulo&&<div style={{background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",marginBottom:"var(--arcd-space-2)"}}>Ritmo por frente</p><div style={{display:"grid",gridTemplateColumns:"1fr 110px",gap:"var(--arcd-space-2)"}}><Inp label="Grupo repetitivo" value={linhaBalancoGrupo} onChange={setLinhaBalancoGrupo} placeholder="Ex.: Alvenaria"/><Inp label="Frente / pavimento" type="number" value={linhaBalancoFrente} onChange={setLinhaBalancoFrente} placeholder="Ex.: 3"/></div><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>Preencha em tarefas repetidas para acompanhar o ritmo entre frentes.</p></div>}
         {!tarefa.titulo && (
           <div style={{ background:"color-mix(in srgb, var(--arcd-action-primary) 4%, transparent)", border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 20%, transparent)", borderRadius:"var(--arcd-box-radius)", padding:"var(--arcd-space-2) var(--arcd-space-3)", display:"flex", flexDirection:"column", gap:"var(--arcd-space-2)" }}>
             <p style={{ fontSize:"var(--arcd-type-label)", fontWeight:"var(--arcd-font-weight-semibold)", color:"var(--arcd-action-primary)", textTransform:"uppercase", letterSpacing:"var(--arcd-letter-spacing-body)" }}>Realizado (execução)</p>
@@ -2281,7 +2265,7 @@ function ModalTarefa({ tarefa, cal, tarefas, onSalvar, onRemover, onClose, onMat
         )}
         {!tarefa.titulo && (
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)"}}>
-            {[["Antecessoras",candidatasPred,preds,setPreds],["Sucessoras",candidatasSuc,sucs,setSucs]].map(([titulo,lista,selecionadas,setter])=>(
+            {[["Depende de",candidatasPred,preds,setPreds],["Libera",candidatasSuc,sucs,setSucs]].map(([titulo,lista,selecionadas,setter])=>(
               <div key={titulo} style={{border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2)",minWidth:0}}>
                 <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",marginBottom:"var(--arcd-space-1)"}}>{titulo}</p>
                 <div style={{maxHeight:135,overflowY:"auto",display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)"}}>
@@ -2297,7 +2281,7 @@ function ModalTarefa({ tarefa, cal, tarefas, onSalvar, onRemover, onClose, onMat
           </div>
         )}
         <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)"}}>
-          Os vínculos manuais respeitam a ordem do orçamento: antecessoras anteriores e sucessoras posteriores, evitando ciclos.
+          Os vínculos seguem a ordem do orçamento: a tarefa depende das anteriores e libera as seguintes.
         </p>
         <div style={{ display: "flex", gap: "var(--arcd-space-2)", marginTop: "var(--arcd-space-1)" }}>
           <Btn full onClick={salvar}>Salvar</Btn>

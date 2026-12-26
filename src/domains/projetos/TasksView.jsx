@@ -10,7 +10,7 @@ import KanbanBoard from "./KanbanBoard.jsx";
 import { ENGINEERING_COMMAND as CMD } from "./commands.js";
 import { formatDuration, safeProjectUrl, REVISION_STATUSES } from "./model.js";
 import { TASK_STATUSES, TASK_PRIORITIES, taskSecondsById, taskDependencyError, checklistProgress, latestDeliveryRevision } from "./kanban-model.js";
-import { displayDate, displayTimestamp } from "./date-labels.js";
+import { INACTIVE_REASON, deadlineProps, displayTimestamp } from "./date-labels.js";
 
 function TaskCard({ task, project, users, currentUser, seconds, active, busy, editable, send, onEdit }) {
   const [comment, setComment] = useState("");
@@ -22,10 +22,11 @@ function TaskCard({ task, project, users, currentUser, seconds, active, busy, ed
   const blocked = task.blockedReason || taskDependencyError(project, task);
   const running = active?.project.id === project.id && active?.session.taskId === task.id;
   const priority = task.priority || "normal";
+  const startReason = !editable ? INACTIVE_REASON : running ? "" : active ? `Pause antes o cronômetro de ${active.project.name}.` : blocked || (task.status === "concluida" ? "Atividade concluída. Mude a situação em Editar." : "");
   return <div className="engineering-task-content">
     <h5>{task.title}</h5>
     <div className="engineering-card-badges"><Badge tone={priority === "urgente" ? "danger" : priority === "alta" ? "warning" : "neutral"}>{TASK_PRIORITIES[priority]}</Badge>{blocked && <Badge tone="warning">Bloqueada</Badge>}{running && <Badge tone="success">Seu cronômetro ativo</Badge>}</div>
-    <p>{users.get(task.responsibleId) || "Responsável indisponível"} · {displayDate(task.deadline)}</p>
+    <p>{users.get(task.responsibleId) || "Responsável indisponível"} · <span {...deadlineProps(task.deadline, editable && task.status !== "concluida")}/></p>
     <p className="engineering-duration">{formatDuration(seconds)} / {Number(task.plannedHours || 0).toLocaleString("pt-BR")} h previstas</p>
     {blocked && <p className="engineering-blocked">{blocked}</p>}
     {task.description && <p>{task.description}</p>}
@@ -33,10 +34,10 @@ function TaskCard({ task, project, users, currentUser, seconds, active, busy, ed
     {task.dependencies?.length > 0 && <p className="engineering-task-dependencies">Depende de: {task.dependencies.map(id => project.tasks.find(item => item.id === id)?.title || "Atividade indisponível").join("; ")}</p>}
     {link && <div className="engineering-task-delivery"><p>{link.title} · {revision ? `R${String(revision.number).padStart(2, "0")} · ${REVISION_STATUSES[revision.status]}` : "Sem revisão enviada"}</p>{task.requireReview && <Badge>Exige aprovação</Badge>}{url && <a href={url} target="_blank" rel="noopener noreferrer">Abrir entrega<ExternalLink size={14} aria-hidden="true" /></a>}</div>}
     <div className="engineering-actions">
-      <Button type="button" variant="outline" disabled={busy || !editable || (!running && (Boolean(active) || Boolean(blocked) || task.status === "concluida"))} aria-label={`${running ? "Pausar" : "Iniciar"} atividade ${task.title}`} onClick={() => running ? send(CMD.ENG_TIMER_STOPPED, project.id, { sessionId: active.session.id }) : send(CMD.ENG_TIMER_STARTED, project.id, { taskId: task.id, note: `Atividade: ${task.title}` })}>{running ? <Pause size={16} data-icon="inline-start" /> : <Play size={16} data-icon="inline-start" />}{running ? "Pausar" : "Iniciar"}</Button>
-      <Button type="button" variant="ghost" disabled={busy || !editable} onClick={() => onEdit(task)} aria-label={`Editar atividade ${task.title}`}>Editar</Button>
+      <Button type="button" variant="outline" disabled={busy || Boolean(startReason)} disabledReason={startReason} aria-label={`${running ? "Pausar" : "Iniciar"} atividade ${task.title}`} onClick={() => running ? send(CMD.ENG_TIMER_STOPPED, project.id, { sessionId: active.session.id }) : send(CMD.ENG_TIMER_STARTED, project.id, { taskId: task.id, note: `Atividade: ${task.title}` })}>{running ? <Pause size={16} data-icon="inline-start" /> : <Play size={16} data-icon="inline-start" />}{running ? "Pausar" : "Iniciar"}</Button>
+      <Button type="button" variant="ghost" disabled={busy || !editable} disabledReason={editable ? undefined : INACTIVE_REASON} onClick={() => onEdit(task)} aria-label={`Editar atividade ${task.title}`}>Editar</Button>
     </div>
-    <details className="engineering-task-comments"><summary>Comentários ({task.comments?.length || 0})</summary>{(task.comments || []).map(entry => <div key={entry.id}><strong>{entry.by}</strong><time dateTime={entry.at}>{displayTimestamp(entry.at)}</time><p>{entry.text}</p></div>)}{editable && <form onSubmit={async event => { event.preventDefault(); if (await send(CMD.ENG_TASK_COMMENT_ADDED, project.id, { taskId: task.id, comment }, project.version)) setComment(""); }}><Input label={`Comentário em ${task.title}`} required maxLength={4000} value={comment} onChange={event => setComment(event.target.value)} disabled={busy} /><Button type="submit" variant="outline" disabled={busy || !comment.trim()}>Comentar</Button></form>}</details>
+    <details className="engineering-task-comments"><summary>Comentários ({task.comments?.length || 0})</summary>{(task.comments || []).map(entry => <div key={entry.id}><strong>{entry.by}</strong><time dateTime={entry.at}>{displayTimestamp(entry.at)}</time><p>{entry.text}</p></div>)}{editable && <form onSubmit={async event => { event.preventDefault(); if (await send(CMD.ENG_TASK_COMMENT_ADDED, project.id, { taskId: task.id, comment }, project.version)) setComment(""); }}><Input label={`Comentário em ${task.title}`} required maxLength={4000} value={comment} onChange={event => setComment(event.target.value)} disabled={busy} /><Button type="submit" variant="outline" disabled={busy || !comment.trim()} disabledReason={busy ? undefined : "Escreva o comentário primeiro."}>Comentar</Button></form>}</details>
   </div>;
 }
 

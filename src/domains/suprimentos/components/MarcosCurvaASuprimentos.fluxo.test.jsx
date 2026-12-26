@@ -28,8 +28,8 @@ afterEach(async()=>{await act(async()=>root.unmount());host.remove();});
 
 it('conduz Gerar, Aprovar e Planejar com um só botão principal e abre o detalhe pelo nome',async()=>{
   await montar('admin');
-  expect(principais()).toEqual(['Gerar proposta ABC']);
-  await clicar(botao('Gerar proposta ABC'));
+  expect(principais()).toEqual(['Gerar proposta da Curva A']);
+  await clicar(botao('Gerar proposta da Curva A'));
   expect(latest.curvaAbcSnapshots).toHaveLength(1);expect(principais()).toEqual(['Aprovar proposta']);
   await clicar(botao('Aprovar proposta'));
   const dialogo=document.body.querySelector('[role=dialog]');
@@ -42,17 +42,19 @@ it('conduz Gerar, Aprovar e Planejar com um só botão principal e abre o detalh
   await clicar(botao('Gerar planos dos itens A'));
   expect(latest.planosSuprimento).toHaveLength(1);expect(latest.marcosSuprimento.length).toBeGreaterThan(0);
   expect(principais()).toEqual([]);
-  await clicar(botao('Insumos A'));await clicar(botao('Cimento'));
+  await clicar(botao('Materiais A'));await clicar(botao('Cimento'));
   expect(host.textContent).toContain('De onde vem a data de necessidade');expect(host.textContent).toContain('Fundações');
 });
 
 it('falha ao gravar aparece na tela e não anuncia sucesso',async()=>{
-  falhar=true;await montar('admin');await clicar(botao('Gerar proposta ABC'));
-  expect(host.querySelector('[role=alert]').textContent).toBe('Sem conexão');expect(showToast).not.toHaveBeenCalled();
+  falhar=true;await montar('admin');await clicar(botao('Gerar proposta da Curva A'));
+  expect(host.querySelector('[role=alert]').textContent).toContain('Sem conexão');expect(showToast).not.toHaveBeenCalled();
+  falhar=false;await clicar(botao('Tentar de novo'));
+  expect(latest.curvaAbcSnapshots).toHaveLength(1);expect(host.querySelector('[role=alert]')).toBeNull();
 });
 
 it('quem não aprova vê quem precisa aprovar, sem botão de aprovação',async()=>{
-  await montar('engenheiro');await clicar(botao('Gerar proposta ABC'));
+  await montar('engenheiro');await clicar(botao('Gerar proposta da Curva A'));
   expect(botao('Aprovar proposta')).toBeUndefined();expect(host.textContent).toContain('espera a aprovação do administrador');
 });
 
@@ -60,7 +62,7 @@ it('os limites só são gravados em Salvar parâmetros',async()=>{
   await montar('admin');await clicar(botao('Configuração'));
   const campo=[...host.querySelectorAll('input[type=number]')][0];
   await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(campo,'70');campo.dispatchEvent(new Event('input',{bubbles:true}));});
-  expect(update).not.toHaveBeenCalled();
+  expect(update).not.toHaveBeenCalled();expect(host.textContent).toContain('Alterações não salvas');
   await clicar(botao('Salvar parâmetros'));
   expect(latest.suprimentosConfig.abc).toMatchObject({limiteA:70,limiteB:95});
 });
@@ -70,8 +72,8 @@ it('repetir a geração depois de uma resposta perdida não cria duas propostas'
   let perdida=true;const gravar=update.getMockImplementation();
   const ids=[];
   update.mockImplementation(async fn=>{const novo=fn(latest);ids.push(novo.curvaAbcSnapshots.at(-1).id);if(perdida){perdida=false;return {ok:false};}return gravar(fn);});
-  await clicar(botao('Gerar proposta ABC'));
+  await clicar(botao('Gerar proposta da Curva A'));
   expect(document.body.textContent).toContain('Ainda sem confirmação do servidor');
-  await clicar(botao('Gerar proposta ABC'));
+  await clicar(botao('Gerar proposta da Curva A'));
   expect(new Set(ids).size).toBe(1);
 });

@@ -87,10 +87,49 @@ it('filtra por obra e avisa quando a cotação leva só 20 itens',async()=>{
     orcamentos:[orc('o1',Array.from({length:22},(_,i)=>item(i))),orc('o2',[item(99)])],budgetBaselines:['o1','o2'].map(id=>({id,obraId:id,tipo:'controle',ativo:true,budgetId:id}))};
   await act(async()=>root.render(<CotacoesMaterial data={data} update={vi.fn()} showToast={vi.fn()} onTab={()=>{}} currentUser={{id:'u1',role:'admin'}}/>));
   await act(async()=>achar(container,'Curva de necessidade').click());
-  expect(container.textContent).toContain('Cotar urgentes (20 de 23)');
+  expect(container.textContent).toContain('Cotar 20 de 23 urgentes');
   const obra=[...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='Obra Beta'));
   await escrever(obra,'Obra Beta');
-  expect(container.textContent).toContain('Cotar urgentes (1)');
+  expect(container.textContent).toContain('Cotar 1 urgente');
   expect(container.textContent).toContain('Material 99');
   expect(container.textContent).not.toContain('Material 21');
+});
+
+const abrirCurva=(data,update=vi.fn())=>act(async()=>root.render(<CotacoesMaterial data={data} update={update} showToast={vi.fn()} onTab={()=>{}} currentUser={{id:'u1',role:'admin'}}/>));
+
+it('o histórico mostra todas as cotações do material, da mais recente para a mais antiga',async()=>{
+  await abrirCurva({...curvaData,cotacoesMaterial:[{id:'a',codigo:'C1',preco:4,data:'2020-01-01',fornecedorNome:'Depósito',obs:'Entrega em 5 dias'},{id:'b',codigo:'C1',preco:6,data:'2020-03-01',fornecedorNome:'Outra loja'}]});
+  await act(async()=>achar(container,'Comparação de preços').click());
+  const historico=[...container.querySelectorAll('details')].find(d=>d.textContent.includes('Ver 2 cotações registradas'));
+  const linhas=[...historico.querySelectorAll('li')].map(li=>li.textContent);
+  expect(linhas[0]).toContain('Outra loja · 01/03/2020');
+  expect(linhas[1]).toContain('Depósito · 01/01/2020');
+  expect(linhas[1]).toContain('Entrega em 5 dias');
+});
+
+it('sem fornecedor mostra erro no campo e não grava; Cancelar fecha',async()=>{
+  const update=vi.fn(async()=>({ok:true}));
+  await abrirCurva(curvaData,update);
+  await act(async()=>achar(container,'Comparação de preços').click());
+  await act(async()=>container.querySelector('button[aria-label="Registrar cotação de Cimento"]').click());
+  const dialogo=document.querySelector('[role="dialog"]');
+  await escrever(dialogo.querySelector('input[type="number"]'),'4');
+  await act(async()=>achar(dialogo,'Salvar cotação').click());
+  expect(dialogo.textContent).toContain('Escolha ou digite o fornecedor.');
+  expect(update).not.toHaveBeenCalled();
+  await act(async()=>achar(dialogo,'Cancelar').click());
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
+it('o indicador abre a lista filtrada e o vazio da pesquisa limpa os filtros',async()=>{
+  await abrirCurva(curvaData);
+  const indicador=texto=>[...container.querySelectorAll('.mrc-kpi__action')].find(b=>b.textContent.startsWith(texto));
+  await act(async()=>indicador('Comprar em até 7 dias').click());
+  expect(container.textContent).toContain('Nenhum material neste filtro');
+  await act(async()=>indicador('Compra atrasada').click());
+  expect(container.textContent).toContain('Cimento');
+  await act(async()=>achar(container,'Pesquisa de preço').click());
+  await escrever(container.querySelector('input'),'areia');
+  await act(async()=>achar(container,'Limpar filtros').click());
+  expect(container.querySelector('button[aria-label="Registrar cotação de Cimento"]')).not.toBeNull();
 });

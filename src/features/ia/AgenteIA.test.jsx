@@ -138,6 +138,8 @@ it('sem pendência, a abertura diz o que foi conferido e o que ficou de fora',as
   await act(async()=>root.render(<AgenteIA data={data} showToast={()=>{}} onTab={()=>{}}/>));
   expect(container.textContent).toContain('Sem pendência de ponto, liberação ou cadastro. Compras e Comercial não entram nesta checagem.');
   expect(container.textContent).not.toContain('alertas críticos');
+  await act(async()=>button('Quais são as prioridades de hoje?').click());
+  expect(container.textContent).not.toContain('Prioridades sugeridas');
 });
 
 // Crítica de 25/12/2026: o aviso de privacidade do nível gratuito vem em destaque, antes do campo da chave.

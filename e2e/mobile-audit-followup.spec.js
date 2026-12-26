@@ -173,7 +173,7 @@ for (const width of [390, 1440]) test.describe(`${width}px`, () => {
       await expect(last).toBeVisible();
       await page.locator('summary').filter({ hasText: /^Relatório e importação$/ }).click();
     }
-    await expect(page.getByRole('button', { name: 'Importar NF' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Importar nota fiscal' })).toBeVisible();
     await page.getByRole('textbox', { name: 'Buscar', exact: true }).fill('Bem QA 15');
     await expect(last).toBeVisible();
     await expect(page.getByRole('button', { name: 'Mover', exact: true })).toBeVisible();

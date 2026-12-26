@@ -21,7 +21,7 @@ import { useBreakpoint } from "../../../hooks/useBreakpoint";
 import {TaskDisclosure} from "../../../design-system/patterns/TaskDisclosure.jsx";
 import {ScopeNote} from "../../../design-system/patterns/ScopeNote.jsx";
 import {EmptyState} from "../../../design-system/patterns/FeedbackState.jsx";
-import { LoadingState, Badge, Btn, CampoCNPJ, Ic, Inp, MiniKpi, Modal, PageHero, Sel } from "../../../legacy/ui.jsx";
+import { LoadingState, Badge, Btn, CampoCNPJ, Ic, Inp, Modal, PageHero, Sel } from "../../../legacy/ui.jsx";
 import { C } from "../../../legacy/palette.js";
 import { escapeHtml, MONTHS, fmt, fmtDate, fmtDateFull, maiusculoOrcamento, today, uid } from "../../../legacy/format.js";
 import { abrirRelatorioPadrao, montarRelatorioPadraoHtml } from "../../../reports/legacy-standard.js";
@@ -1071,24 +1071,19 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
         <div className="equipment-section-heading">
           <div>
             <p>Identidade e localização física</p>
-            <small>Posição derivada das alocações em {fmtDate(today())}; o cadastro original continua guardado.</small>
+            <small>Posição em {fmtDate(today())}. O cadastro original continua guardado.</small>
           </div>
           {!physicalMigration&&currentUser?.role==="admin"&&<Btn size="sm" disabled={salvandoEquipamento==="cadastro-fisico"} onClick={materializarCadastroFisico}>
             <Ic n="layers"/> {salvandoEquipamento==="cadastro-fisico"?"Criando...":"Criar cadastro físico"}
           </Btn>}
         </div>
 
-        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))",gap:"var(--arcd-space-2)"}}>
-          <MiniKpi label="Modelos" value={String(physicalRegistry.models.length)} cor={C.text} sub="produto ou classe"/>
-          <MiniKpi label="Lotes" value={String(physicalRegistry.lots.length)} cor={C.blue} sub="controle por quantidade"/>
-          <MiniKpi label="Unidades físicas" value={String(physicalRegistry.units.length)} cor={C.green} sub="ativos individualizados"/>
-          <MiniKpi label="Revisão manual" value={String(physicalRegistry.report.ambiguous.length)} cor={physicalRegistry.report.ambiguous.length?C.orange:C.green} sub="classificação ambígua"/>
-        </div>
+        <dl className="mrc-kpi-strip mrc-kpi-strip--summary" aria-label="Indicadores do cadastro físico">
+          {[["Modelos",physicalRegistry.models.length,"produto ou classe"],["Lotes",physicalRegistry.lots.length,"controle por quantidade"],["Unidades físicas",physicalRegistry.units.length,"controladas uma a uma"],["Revisão manual",physicalRegistry.report.ambiguous.length,"cadastros a conferir",physicalRegistry.report.ambiguous.length?"warning":undefined]].map(([label,value,detail,tone])=>
+            <div key={label} className="mrc-kpi-strip__item" data-tone={tone}><dt className="mrc-kpi__label">{label}</dt><dd className="mrc-kpi__value">{value}</dd><dd className="mrc-kpi__detail">{detail}</dd></div>)}
+        </dl>
 
-        <div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",border:`var(--arcd-border-width) solid ${physicalMigration?C.green:C.blue}55`,borderRadius:"var(--arcd-box-radius)",background:`${physicalMigration?C.green:C.blue}09`}}>
-          <p style={{fontSize:"var(--arcd-type-label)",color:physicalMigration?C.green:C.blue,fontWeight:600}}>{physicalMigration?"Cadastro físico criado.":"Prévia compatível calculada a partir da frota atual."}</p>
-          <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>A localização abaixo não usa o campo antigo de obra atual; ela vem das locações, reservas, manutenções e bloqueios ativos.</p>
-        </div>
+        <p className="arcd-body-muted">{physicalMigration?"Cadastro físico criado.":"Prévia calculada a partir da frota atual."} Local calculado pelas locações, reservas e manutenções ativas.</p>
 
         {physicalRegistry.report.manualReview.length>0&&<div style={{border:`var(--arcd-border-width) solid ${C.orange}66`,borderRadius:"var(--arcd-box-radius)",background:`${C.orange}0B`,padding:"var(--arcd-space-3) var(--arcd-space-3)"}}>
           <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:C.orange}}>Registros que exigem revisão</p>
@@ -1107,14 +1102,13 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
             return <article key={model.id} style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3) var(--arcd-space-3)"}}>
               <div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"start"}}>
                 <div style={{minWidth:0}}><p style={{fontSize:"var(--arcd-type-body)",fontWeight:600,color:"var(--arcd-text-primary)"}}>{model.name}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{model.category||"Sem categoria"}{model.manufacturer?` · ${model.manufacturer}`:""}</p></div>
-                <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:units.length?C.green:C.blue,background:`${units.length?C.green:C.blue}12`,borderRadius:"var(--arcd-radius-pill)",padding:"var(--arcd-space-half) var(--arcd-space-2)",whiteSpace:"nowrap"}}>{units.length?`${contar(units.length,"unidade","unidades")}`:`${lots.reduce((sum,lot)=>sum+Number(lot.quantity||0),0)} em lote`}</span>
+                <StatusPill tone="neutral">{units.length?contar(units.length,"unidade","unidades"):`${lots.reduce((sum,lot)=>sum+Number(lot.quantity||0),0)} em lote`}</StatusPill>
               </div>
               <div style={{display:"grid",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}>{allocations.map(allocation=>{
                 const label=allocation.type==="work"?obraName(allocation.locationId):allocation.type==="depot"?"Depósito":allocation.type==="maintenance"?"Manutenção":allocation.type==="transport"?"Em transporte":allocation.type==="exceeded"?"Conflito de quantidade":"Bloqueado";
-                const color=allocation.type==="work"?C.blue:allocation.type==="depot"?C.green:allocation.type==="exceeded"?C.red:C.orange;
                 const unit=allocation.unitId?units.find(item=>item.id===allocation.unitId):null;
-                return <div key={allocation.key} style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-1) var(--arcd-space-2)",borderRadius:"var(--arcd-radius-control)",background:`${color}0B`,border:`var(--arcd-border-width) solid ${color}28`}}>
-                  <span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}><b style={{color}}>{label}</b>{unit?.assetTag?` · ${unit.assetTag}`:""}</span><b style={{fontSize:"var(--arcd-type-label)",color}}>{allocation.quantity} un.</b>
+                return <div key={allocation.key} style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-1) var(--arcd-space-2)",borderRadius:"var(--arcd-radius-control)",background:"var(--arcd-surface-subtle)",color:allocation.type==="exceeded"?"var(--arcd-danger-text)":"var(--arcd-text-secondary)"}}>
+                  <span style={{fontSize:"var(--arcd-type-caption)"}}><b>{label}</b>{unit?.assetTag?` · ${unit.assetTag}`:""}</span><b style={{fontSize:"var(--arcd-type-label)"}}>{allocation.quantity} un.</b>
                 </div>;
               })}</div>
               {!allocations.length&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-2)"}}>Sem posição física disponível.</p>}
@@ -1180,7 +1174,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
             <Inp label="Pesquisar equipamento" value={busca} onChange={setBusca} placeholder="Nome ou patrimônio"/>
           </div>
 
-          <TaskDisclosure enabled={isMobile} summary="Indicadores do mês">
+          {(equipamentosAtivos.length>0||nLocacoes>0)&&<TaskDisclosure enabled={isMobile} summary="Indicadores do mês">
           <dl className="mrc-kpi-strip mrc-kpi-strip--summary equipment-kpis" aria-label={`Indicadores de ${mesLabel}`}>
             <div className="mrc-kpi-strip__item">
               <dt className="mrc-kpi__label"><TermHelp label="Ocupação no mês" help={OCCUPANCY_HELP}/></dt>
@@ -1203,7 +1197,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
               <dd className="mrc-kpi__detail">{resumo.repasse>0?`Após repasse: ${fmt(resumo.resultadoAposRepasse)}`:"Sem equipamento de terceiro locado"}</dd>
             </div>
           </dl>
-          </TaskDisclosure>
+          </TaskDisclosure>}
 
           {atrasadas.length>0&&<div role="status" className="flex flex-wrap items-center gap-2">
             <StatusPill tone="danger">{contar(atrasadas.length,"devolução atrasada","devoluções atrasadas")}</StatusPill>
@@ -1215,7 +1209,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
             {Object.entries(siglaTipo).filter(([type])=>siglasEmUso.has(type)).map(([type,sigla])=><li key={type}><span className="equipment-calendar-swatch" data-state={type} aria-hidden="true">{sigla}</span>{EQUIPMENT_UNAVAILABILITY_LABEL[type]}</li>)}
             <li><span className="equipment-calendar-swatch" aria-hidden="true">—</span>Livre</li>
             {siglasEmUso.has("conflict")&&<li><span className="equipment-calendar-swatch" data-state="conflict" aria-hidden="true">!</span>Alocado além da frota</li>}
-            {linhas.some(({eq})=>Number(eq.quantidadeTotal||1)>1)&&<li data-calendar-legend="count">Número após a sigla: unidades ocupadas (ex.: L1 = 1 unidade em locação). Número em vermelho abaixo: unidades livres, só quando a frota não basta.</li>}
+            {linhas.some(({eq})=>Number(eq.quantidadeTotal||1)>1)&&<li data-calendar-legend="count">L1 = 1 unidade em locação. Número vermelho abaixo: unidades livres, só quando a frota não basta.</li>}
           </ul>}
 
           {!equipamentosAtivos.length?semFrota:linhas.length===0

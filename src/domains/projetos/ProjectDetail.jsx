@@ -9,7 +9,7 @@ import TasksView from "./TasksView.jsx";
 import { RecordForm } from "./ProjectForms.jsx";
 import { ENGINEERING_COMMAND as CMD } from "./commands.js";
 import { formatDuration, projectSeconds, sessionSeconds, safeProjectUrl, REVISION_STATUSES, PROJECT_STATUSES } from "./model.js";
-import { displayDate, displayTimestamp } from "./date-labels.js";
+import { INACTIVE_REASON, deadlineProps, displayTimestamp } from "./date-labels.js";
 
 function ProjectLink({ url, children }) {
   const safe = safeProjectUrl(url);
@@ -39,13 +39,13 @@ export default function ProjectDetail({ project, data, currentUser, now, active,
 
   return <section className="engineering-detail" aria-label={`Projeto ${project.name}`}>
     <header className="engineering-detail-heading"><div><h2>{project.name}</h2><p>{project.discipline} · {project.stage} · {users.get(project.responsibleId) || "Responsável indisponível"}</p></div><Button variant="outline" disabled={busy} onClick={onEdit}>Editar projeto</Button></header>
-    <dl className="engineering-summary"><div><dt>Situação</dt><dd><Badge>{PROJECT_STATUSES[project.status]}</Badge></dd></div><div><dt>Entrega</dt><dd>{displayDate(project.deadline)}</dd></div><div><dt>Horas previstas</dt><dd>{Number(project.plannedHours).toLocaleString("pt-BR")} h</dd></div><div><dt>Horas realizadas</dt><dd className="engineering-duration">{formatDuration(projectSeconds(project, now))}</dd></div></dl>
+    <dl className="engineering-summary"><div><dt>Situação</dt><dd><Badge>{PROJECT_STATUSES[project.status]}</Badge></dd></div><div><dt>Entrega</dt><dd {...deadlineProps(project.deadline,editable)}/></div><div><dt>Horas previstas</dt><dd>{Number(project.plannedHours).toLocaleString("pt-BR")} h</dd></div><div><dt>Horas realizadas</dt><dd className="engineering-duration">{formatDuration(projectSeconds(project, now))}</dd></div></dl>
     <div className="engineering-timer" aria-label="Cronômetro do projeto">
       <div><strong>{activeHere ? "Seu trabalho está sendo contado" : "Registrar tempo de trabalho"}</strong><p>O cronômetro continua até você pausar, mesmo ao sair da página ou fechar o navegador.</p></div>
       {activeHere ? <><output className="engineering-duration" aria-label="Tempo da sessão">{formatDuration(sessionSeconds(active.session, now))}</output><Button disabled={busy} onClick={() => send(CMD.ENG_TIMER_STOPPED, project.id, { sessionId: active.session.id })}><Pause data-icon="inline-start" size={16} />Pausar cronômetro</Button></> : <>
         <Select label="Atividade do cronômetro" value={taskId} onChange={event => setTaskId(event.target.value)}><option value="">Trabalho geral do projeto</option>{(project.tasks || []).map(task => <option key={task.id} value={task.id}>{task.title}</option>)}</Select>
         <Input label="Nota da sessão" value={note} maxLength={1000} onChange={event => setNote(event.target.value)} />
-        <Button disabled={busy || Boolean(active) || !editable} disabledReason={busy ? undefined : active ? `Pause antes o cronômetro de ${active.project.name}.` : "Só projetos em andamento registram tempo. Mude a situação em Editar projeto."} onClick={() => send(CMD.ENG_TIMER_STARTED, project.id, { taskId, note })}><Play data-icon="inline-start" size={16} />Iniciar cronômetro</Button>
+        <Button disabled={busy || Boolean(active) || !editable} disabledReason={busy ? undefined : active ? `Pause antes o cronômetro de ${active.project.name}.` : INACTIVE_REASON} onClick={() => send(CMD.ENG_TIMER_STARTED, project.id, { taskId, note })}><Play data-icon="inline-start" size={16} />Iniciar cronômetro</Button>
       </>}
     </div>
     <Tabs value={tab} onValueChange={changeTab}>
@@ -53,12 +53,12 @@ export default function ProjectDetail({ project, data, currentUser, now, active,
       <TabsList aria-label="Áreas do projeto" className="engineering-tabs"><TabsTrigger value="overview">Visão geral</TabsTrigger><TabsTrigger value="links">Links e entregas</TabsTrigger><TabsTrigger value="hours">Horas</TabsTrigger><TabsTrigger value="revisions">Revisões</TabsTrigger></TabsList>
       <TabsContent value="overview">
         {project.description && <p className="engineering-description">{project.description}</p>}
-        <div className="engineering-section-heading"><h3>Atividades</h3><Button variant="outline" disabled={busy || !editable} onClick={() => open("task")}><Plus size={16} data-icon="inline-start" />Nova atividade</Button></div>
+        <div className="engineering-section-heading"><h3>Atividades</h3><Button variant="outline" disabled={busy || !editable} disabledReason={editable ? undefined : INACTIVE_REASON} onClick={() => open("task")}><Plus size={16} data-icon="inline-start" />Nova atividade</Button></div>
         <TasksView project={project} data={data} currentUser={currentUser} now={now} active={active} busy={busy} send={send} onEdit={task => open("task", task)} />
         <details className="engineering-audit"><summary>Histórico de alterações ({(project.history || []).length})</summary><ol>{[...(project.history || [])].reverse().map(event => <li key={event.id}><strong>{event.detail}</strong><p>{event.by || "Usuário"} · {displayTimestamp(event.at)}</p></li>)}</ol></details>
       </TabsContent>
       <TabsContent value="links">
-        <div className="engineering-section-heading"><h3>Links e entregas</h3><Button variant="outline" disabled={busy || !editable} onClick={() => open("link")}><Plus size={16} data-icon="inline-start" />Adicionar link</Button></div>
+        <div className="engineering-section-heading"><h3>Links e entregas</h3><Button variant="outline" disabled={busy || !editable} disabledReason={editable ? undefined : INACTIVE_REASON} onClick={() => open("link")}><Plus size={16} data-icon="inline-start" />Adicionar link</Button></div>
         <p className="engineering-help">Centralize pastas, modelos e documentos. As permissões dos arquivos permanecem no serviço de origem.</p>
         {!(project.links || []).length && <p className="engineering-empty">Adicione o primeiro link para organizar os arquivos e registrar suas revisões.</p>}
         {(project.links || []).map(link => { const latest=[...(project.revisions||[])].reverse().find(revision=>revision.linkId===link.id); return <div key={link.id} className="engineering-record"><div><strong>{link.title}</strong><p>{new URL(safeProjectUrl(link.url) || "https://invalid.local").hostname}{latest ? ` · R${String(latest.number).padStart(2,"0")} · ${REVISION_STATUSES[latest.status]}` : ""}</p></div><div className="engineering-actions"><ProjectLink url={link.url}>Abrir arquivo ou pasta</ProjectLink>{latest && <ProjectLink url={latest.url}>Abrir última revisão</ProjectLink>}</div></div>; })}
@@ -70,7 +70,7 @@ export default function ProjectDetail({ project, data, currentUser, now, active,
         {[...(project.sessions || [])].reverse().map(session => <div className="engineering-record" key={session.id}><div><strong>{session.userName || users.get(session.userId) || "Usuário"}</strong><p>{displayTimestamp(session.startedAt)} → {displayTimestamp(session.endedAt, "Em andamento")}{session.adjustedSeconds != null ? " · Duração ajustada" : ""}{sessionSeconds(session, now) > 43200 ? " · Conferir sessão acima de 12h" : ""}</p>{session.taskId && <p>Atividade: {project.tasks?.find(task => task.id === session.taskId)?.title || "Atividade indisponível"}</p>}{session.note && <p>{session.note}</p>}</div><div className="engineering-actions"><span className="engineering-duration">{formatDuration(sessionSeconds(session, now))}</span>{editable && session.endedAt && (session.userId === currentUser.id || currentUser.role === "admin") && <Button variant="ghost" disabled={busy} onClick={() => open("adjust", session)}>Ajustar horas</Button>}</div></div>)}
       </TabsContent>
       <TabsContent value="revisions">
-        <div className="engineering-section-heading"><h3>Histórico de revisões</h3><Button variant="outline" disabled={busy || !editable || !project.links?.length} onClick={() => open("revision")}><Plus size={16} data-icon="inline-start" />Enviar revisão</Button></div>
+        <div className="engineering-section-heading"><h3>Histórico de revisões</h3><Button variant="outline" disabled={busy || !editable || !project.links?.length} disabledReason={!editable ? INACTIVE_REASON : project.links?.length ? undefined : "Adicione uma entrega em Links e entregas primeiro."} onClick={() => open("revision")}><Plus size={16} data-icon="inline-start" />Enviar revisão</Button></div>
         <p className="engineering-help">Registre cada versão e o parecer da equipe. Os desenhos são conferidos no arquivo de origem.</p>
         {!project.links?.length && <p className="engineering-empty">Adicione uma entrega em “Links e entregas” antes de enviar sua primeira revisão.</p>}
         {project.links?.length > 0 && !project.revisions?.length && <p className="engineering-empty">Nenhuma revisão enviada. Registre a primeira versão da entrega.</p>}

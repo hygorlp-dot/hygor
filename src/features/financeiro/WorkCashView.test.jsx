@@ -59,3 +59,27 @@ it('o extrato filtra por mês sem mudar o saldo, e o cancelamento fica no menu d
   expect(titulos()).toEqual(['Pregos']);
   expect(saldo()).toBe(antes);
 });
+
+const abrir=(role,caixaObra)=>{
+  container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  act(()=>root.render(<WorkflowContext.Provider value={{navigate:vi.fn(),intent:null,scopes:{}}}><WorkCashView data={{obras:[{id:'o',name:'Obra A',hasCaixa:true}],caixaObra}} currentUser={{id:'u',role}} categories={[{v:'material',l:'Material'}]} showToast={()=>{}}/></WorkflowContext.Provider>));
+};
+it('o extrato busca pela descrição e pagina, e a busca vazia permite voltar',()=>{
+  abrir('admin',Array.from({length:14},(_,i)=>({id:`m${i}`,obraId:'o',tipo:'aporte',valor:10,data:'2026-10-01',descricao:`Envio ${i}`})));
+  const linhas=()=>container.querySelectorAll('.work-cash__movement h3').length;
+  const buscar=texto=>act(()=>{const campo=container.querySelector('input[type=search]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(campo,texto);campo.dispatchEvent(new Event('input',{bubbles:true}));});
+  expect(linhas()).toBe(12);expect(container.textContent).toContain('1–12 de 14 lançamentos');
+  buscar('envio 13');expect(linhas()).toBe(1);
+  buscar('nada');expect(container.textContent).toContain('Nenhum lançamento nesta busca');
+  act(()=>[...container.querySelectorAll('button')].find(b=>b.textContent==='Ver todos').click());
+  expect(linhas()).toBe(12);
+});
+it('quem só consulta lê o motivo de não haver botões; quem lança vê o verbo do título',()=>{
+  abrir('engenheiro',[]);
+  expect(container.textContent).toContain('Só consulta');
+  act(()=>root.unmount());container.remove();
+  abrir('admin',[]);
+  expect(container.textContent).not.toContain('Só consulta');
+  act(()=>[...container.querySelectorAll('button')].find(b=>b.textContent==='Registrar despesa').click());
+  expect(document.querySelector('[role=dialog] button[type=submit]').textContent).toBe('Registrar despesa');
+});

@@ -7,6 +7,9 @@ import FinancialColumnsHelp from './FinancialColumnsHelp.jsx';
 import {useTableColumns,tableColumnsKey} from '../../design-system/data/useTableColumns.js';
 import {DataTableColumnMenu} from '../../design-system/data/DataTableColumnMenu.jsx';
 import {contar} from '../../design-system/copy.js';
+import {EmptyState} from '../../design-system/patterns/FeedbackState.jsx';
+import {RecordListPagination} from '../../design-system/data/RecordListPagination.jsx';
+import {useRecordPage} from '../../design-system/data/useRecordPage.js';
 import {WorkspaceCommandBar} from '../../design-system/patterns/WorkspaceCommandBar.jsx';
 import {Alert,AlertDescription} from '../../components/ui/alert.jsx';
 import {UNALLOCATED_ORDER_PAYMENT} from '../../domains/financeiro/workspace.js';
@@ -50,6 +53,7 @@ export default function FinanceToday({queues,today,work,scope=work,scopeControl,
   const prefs={...localPreferences,...preferences};
   const change=patch=>{if(patch.direction&&['payToday','receiveToday'].includes(active))setActive(patch.direction==='A pagar'?'payToday':'receiveToday');const next={...prefs,...patch};setLocalPreferences(next);onPreferencesChange?.(next);};
   const [queries,setQueries]=useState({});
+  const [ordem,setOrdem]=useState({key:'date',dir:1});
   const query=queries[prefs.direction]||'';
   const needle=financialSearchText(query).trim();
   const matches=item=>!needle||financialSearchText([titulo(item),item.obra,item.counterparty,item.documentNumber,...(item.rentalInvoices||[]).map(invoice=>invoice.documentNumber)].join(' ')).includes(needle);
@@ -63,6 +67,8 @@ export default function FinanceToday({queues,today,work,scope=work,scopeControl,
     return {...group,items,amountCents:items.reduce((sum,item)=>sum+item.amountCents,0)};
   });
   const queue=visible.find(q=>q.id===active)||visible[0];
+  const linhas=[...queue.items].sort((a,b)=>ordem.dir*(ordem.key==='amount'?a.amountCents-b.amountCents:String(a.dueDate||'9999').localeCompare(String(b.dueDate||'9999'))));
+  const pagina=useRecordPage('fin',linhas,JSON.stringify([prefs.direction,queue.id,needle,dueRange,ordem]),`hoje:${scope}`);
   const overdue=visible.find(q=>q.id==='overdue');
   const provisional=queue.items.filter(item=>item.metadata?.provisional).reduce((sum,item)=>sum+item.amountCents,0);
   const reminders=useFinanceReminders(user?.id);
@@ -89,7 +95,7 @@ export default function FinanceToday({queues,today,work,scope=work,scopeControl,
       {unified&&<Input type="search" label="Buscar compromisso" value={query} onChange={event=>setQueries({...queries,[prefs.direction]:event.target.value})} placeholder="Obra, fornecedor ou documento" />}
       {unified?<WorkspaceFilters>{scopeControl}{presentation}</WorkspaceFilters>:presentation}
     <div className="finance-today__mobile"><Select label="Fila de vencimentos" value={queue.id} onChange={event=>setActive(event.target.value)}
-      options={visible.map(q=>({value:q.id,label:`${q.label} (${q.items.length})`}))}/></div>
+      options={visible.map(q=>({value:q.id,label:`${q.label} (${q.items.length}) · ${money(q.amountCents)}`}))}/></div>
     </WorkspaceCommandBar>
     {creating&&<Suspense fallback={<p role="status">Abrindo cadastro…</p>}><CompanyReceivableDialog user={user} today={today} update={update} onClose={()=>setCreating(false)} onSaved={()=>{setCreating(false);setActive('all');setQueries({...queries,'A receber':''});onReceivableSaved?.();}}/></Suspense>}
     {remindersDue.length>0&&<details className="workspace-disclosure"><summary>Lembretes para conferir</summary><ul>{remindersDue.map(item=><li key={item.id}><RecordAction onClick={()=>setSelection(String(item.id))}>{titulo(item)} · {item.obra}</RecordAction></li>)}</ul></details>}
@@ -97,11 +103,12 @@ export default function FinanceToday({queues,today,work,scope=work,scopeControl,
     <div className="finance-today__filters" role="group" aria-label="Filtrar fila de hoje">{visible.map(q=><Button key={q.id} variant={active===q.id?'default':'outline'} aria-pressed={active===q.id} data-tone={q.id==='overdue'&&q.items.length?'danger':undefined} data-empty={q.items.length?undefined:true} onClick={()=>setActive(q.id)}>
       <span>{q.label} · {q.items.length}</span><strong>{money(q.amountCents)}</strong>
     </Button>)}</div>
-    <div className="finance-today__results"><h2 id="finance-today-title">{queue.label}</h2><strong className="finance-today__total">{money(queue.amountCents)}</strong><p>{dueRange&&<>Vencimento{dueRange.start===dueRange.end?' em ':' de '}{financialDateLabel(dueRange.start)}{dueRange.start!==dueRange.end&&` a ${financialDateLabel(dueRange.end)}`}. </>}{contar(queue.items.length,"título","títulos")} · saldo em aberto, sem representar saldo de caixa. Posição em {today.split('-').reverse().join('/')} · {work}.</p>{provisional>0&&<p>Inclui {money(provisional)} de folha provisória.</p>}</div>
+    <div className="finance-today__results"><h2 id="finance-today-title">{queue.label}</h2><strong className="finance-today__total">{money(queue.amountCents)}</strong><p>{dueRange&&<>Vencimento{dueRange.start===dueRange.end?' em ':' de '}{financialDateLabel(dueRange.start)}{dueRange.start!==dueRange.end&&` a ${financialDateLabel(dueRange.end)}`}. </>}{contar(queue.items.length,"título","títulos")} · saldo em aberto, sem representar saldo de caixa. Posição em {financialDateLabel(today)} · {work}.{provisional>0&&` Inclui ${money(provisional)} de folha provisória.`}</p></div>
     {prefs.layout==='kanban'?<>
       <p className="mrc-queue-note">Quadro por vencimento. Use a ação do registro para continuar.</p>
       <WorkQueueBoard label="Compromissos por vencimento" groups={visible.filter(q=>q.id!=='all').filter(q=>queue.id==='all'||q.id===queue.id).map(q=>({...q,summary:money(q.amountCents)}))} itemKey={item=>String(item.id)} renderItem={renderItem}/>
-    </>:queue.items.length>0&&<div className="finance-today__table-scroll" role="region" aria-label="Compromissos da tabela" tabIndex={0}><table className="arcd-data-table__table finance-today__table" data-column-layout="queue"><caption className="sr-only">{prefs.direction} · {queue.label} · {work}</caption><colgroup>{tableFields.filter(c=>columns.visible.includes(c.key)).map(c=><col key={c.key} data-column={c.key}/>)}</colgroup><thead><tr>{tableFields.filter(c=>columns.visible.includes(c.key)).map(c=><th key={c.key} scope="col" data-align={c.key==='amount'?'end':undefined}>{c.header}</th>)}</tr></thead><tbody>{queue.items.map(item=><tr key={item.id} data-record={String(item.id)}>{columns.visible.includes('record')&&<td data-label="Registro / obra">{identity(item)}</td>}{columns.visible.includes('date')&&<td data-label="Vencimento">{date(item)}</td>}{columns.visible.includes('amount')&&<td data-label="Saldo em aberto" data-align="end"><strong>{money(item.amountCents)}</strong></td>}{columns.visible.includes('actions')&&<td data-label="Próxima ação">{actions(item)}</td>}</tr>)}</tbody></table></div>}
+    </>:queue.items.length>0&&<div className="finance-today__table-scroll" role="region" aria-label="Compromissos da tabela" tabIndex={0}><table className="arcd-data-table__table finance-today__table" data-column-layout="queue"><caption className="sr-only">{prefs.direction} · {queue.label} · {work}</caption><colgroup>{tableFields.filter(c=>columns.visible.includes(c.key)).map(c=><col key={c.key} data-column={c.key}/>)}</colgroup><thead><tr>{tableFields.filter(c=>columns.visible.includes(c.key)).map(c=><th key={c.key} scope="col" data-align={c.key==='amount'?'end':undefined} aria-sort={ordem.key===c.key?ordem.dir>0?'ascending':'descending':undefined}>{['date','amount'].includes(c.key)?<Button type="button" variant="quiet" size="sm" className="arcd-data-table__sort" onClick={()=>setOrdem({key:c.key,dir:ordem.key===c.key?-ordem.dir:c.key==='amount'?-1:1})}>{c.header}{ordem.key===c.key&&<span aria-hidden="true">{ordem.dir>0?'↑':'↓'}</span>}</Button>:c.header}</th>)}</tr></thead><tbody>{pagina.rows.map(item=><tr key={item.id} data-record={String(item.id)}>{columns.visible.includes('record')&&<td data-label="Registro / obra">{identity(item)}</td>}{columns.visible.includes('date')&&<td data-label="Vencimento">{date(item)}</td>}{columns.visible.includes('amount')&&<td data-label="Saldo em aberto" data-align="end"><strong>{money(item.amountCents)}</strong></td>}{columns.visible.includes('actions')&&<td data-label="Próxima ação">{actions(item)}</td>}</tr>)}</tbody></table></div>}
+    {prefs.layout!=='kanban'&&pagina.pageCount>1&&<RecordListPagination pagination={pagina} label="títulos"/>}
     {selection&&<RecordPanel key={`${scope}:${selection}`} recordKey={selection} title={selected?'Ficha financeira':'Título indisponível'} pageId="fin" onClose={()=>setSelection(null)}>
       {selected?<>
         <h4>{titulo(selected)}</h4>
@@ -117,9 +124,10 @@ export default function FinanceToday({queues,today,work,scope=work,scopeControl,
             {resolveAction?.(invoice)&&<Button variant="quiet" onClick={()=>onAction?.(invoice)}>Conferir fatura na Conciliação</Button>}
           </li>)}</ul>
         </section>:<section><h4>Próxima ação</h4>{selected.sourceType==='company_receivable'||(onAction&&resolveAction?.(selected))?actions(selected):<p>Não há ação operacional disponível para este título e perfil. Consulte o detalhamento para conferir a origem.</p>}</section>}
-        <div className="mrc-record-panel__actions"><Button variant="secondary" onClick={()=>onOpen({title:selected.description,items:selected.rentalInvoices||[selected],context:`Posição em ${today} · ${selected.direction}`})}>Consultar detalhamento</Button><Button variant="secondary" onClick={()=>setSelection(null)}>Voltar à fila</Button></div>
+        <div className="mrc-record-panel__actions"><Button variant="secondary" onClick={()=>onOpen({title:selected.description,items:selected.rentalInvoices||[selected],context:`Posição em ${financialDateLabel(today)} · ${selected.direction}`})}>Consultar detalhamento</Button><Button variant="secondary" onClick={()=>setSelection(null)}>Voltar à fila</Button></div>
       </>:<p role="status">O título saiu deste recorte ou não está mais disponível. Volte à fila para conferir os saldos atuais.</p>}
     </RecordPanel>}
-    {prefs.layout!=='kanban'&&!queue.items.length&&<div className="finance-today__empty" role="status"><strong>{todayEmptyTitle({id:queue.id,label:queue.label,work,filtered:Boolean(needle||dueRange)})}</strong><p>{todayEmptyHint({needle,dueRange,work,direction:prefs.direction})}</p>{needle?<Button variant="secondary" onClick={()=>setQueries({...queries,[prefs.direction]:''})}>Limpar busca</Button>:!dueRange&&emptyAction}</div>}
+    {prefs.layout!=='kanban'&&!queue.items.length&&<div role="status"><EmptyState title={todayEmptyTitle({id:queue.id,label:queue.label,work,filtered:Boolean(needle||dueRange)})} description={todayEmptyHint({needle,dueRange,work,direction:prefs.direction})}
+      action={needle?<Button variant="secondary" onClick={()=>setQueries({...queries,[prefs.direction]:''})}>Limpar busca</Button>:!dueRange&&emptyAction}/></div>}
   </section>;
 }

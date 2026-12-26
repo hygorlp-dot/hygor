@@ -11,6 +11,7 @@ import { Input } from "../../../design-system/primitives/Input.jsx";
 import { Select } from "../../../design-system/primitives/Select.jsx";
 import { Dialog } from "../../../design-system/primitives/Dialog.jsx";
 import { PageHeader } from "../../../design-system/patterns";
+import { FilterBar } from "../../../design-system/patterns/FilterBar.jsx";
 import { EmptyState, ErrorState } from "../../../design-system/patterns/FeedbackState.jsx";
 import { UI_TEXT, contar as plural } from "../../../design-system/copy.js";
 import { useWorkspaceState } from "../../../navigation/workspace-session.jsx";
@@ -20,6 +21,8 @@ import "./equipe-obras.css";
 
 const GRUPOS = ["falta", "sem_registro", "conferir", "sem_obra", "aguardando", "encerrada"];
 const TITULOS = { falta: "Faltas confirmadas", sem_registro: "Sem registro / verificar ausência", conferir: "Registros pendentes de conferência", sem_obra: SITUACOES_EQUIPE.sem_obra, aguardando: SITUACOES_EQUIPE.aguardando, encerrada: SITUACOES_EQUIPE.encerrada };
+// Atividade, intervalo, sem registro e falta já filtram pelos indicadores.
+const OUTRAS = ["aguardando", "encerrada", "conferir", "sem_obra"];
 const hora = (iso, fuso) => iso ? new Date(iso).toLocaleTimeString("pt-BR", { timeZone: fuso, hour: "2-digit", minute: "2-digit" }) : "";
 
 export function Avatar({ pessoa }) {
@@ -76,21 +79,23 @@ export default function EquipeObrasView({ onTab, allowedTabs = [] }) {
   const vazias = filtrado.obras.filter(o => obraId !== o.id && !porObra.has(o.id));
   const abrirCadastro = allowedTabs.includes("equipe") && <Button variant="secondary" onClick={() => onTab?.("equipe")}>Abrir Equipes</Button>;
   const abrir = id => setSelecionado(id);
+  const limpar = (busca || obraId || situacao) && <Button variant="secondary" onClick={() => { setBusca(""); setObraId(""); setSituacao(""); }}>Limpar filtros</Button>;
   const mudarDetalhe = useCallback(aberto => { if (!aberto) setSelecionado(null); }, []);
-  const data = snapshot ? new Date(`${snapshot.dia}T12:00:00Z`).toLocaleDateString("pt-BR", { timeZone: snapshot.fuso, weekday: "long", day: "2-digit", month: "long", year: "numeric" }) : erro ? "Consulta não concluída" : "Carregando data do servidor";
+  const data = snapshot ? new Date(`${snapshot.dia}T12:00:00Z`).toLocaleDateString("pt-BR", { timeZone: snapshot.fuso, weekday: "long", day: "2-digit", month: "long", year: "numeric" }) : erro ? "Quem está em cada obra, pelos registros de ponto" : "Carregando data do servidor";
   return <div className="equipe-obras">
     <PageHeader title="Equipe nas obras" description={data} primaryAction={!snapshot && erro ? undefined : <Button variant="secondary" onClick={carregar} loading={carregando} disabled={!online}><RefreshCw size={16} /> Atualizar</Button>} />
     {/* Sem consulta válida, o erro é o único estado da tela: sem indicadores "—" nem avisos repetidos. */}
-    {!snapshot && erro ? <ErrorState title="Não foi possível consultar a equipe nas obras" description={online ? "Tente de novo em instantes. Se continuar, avise o administrador." : "Sem conexão. Conecte-se e tente de novo."}
+    {!snapshot && erro ? <ErrorState title="Não foi possível consultar a equipe nas obras" description={online ? "As batidas continuam guardadas; só a consulta falhou. Se continuar, avise o administrador." : "Sem conexão. As batidas continuam guardadas; conecte-se e tente de novo."}
       action={<Button variant="secondary" onClick={carregar} loading={carregando} disabled={!online}>{UI_TEXT.actions.retry}</Button>} /> : <>
     {erro ? <div role="alert" className="equipe-obras__erro"><WifiOff size={16} aria-hidden="true" /><span>{erro} Mostrando a consulta das {hora(snapshot.servidorMs, snapshot.fuso)}.</span><Button variant="secondary" onClick={carregar} loading={carregando} disabled={!online}>{UI_TEXT.actions.retry}</Button></div>
       : <div className="equipe-obras__conexao" role="status">{online ? <Wifi size={16} /> : <WifiOff size={16} />}<span>{!online ? "Sem conexão — os dados podem estar desatualizados" : "Consulta automática a cada 20 segundos"}{snapshot && ` · Atualizado às ${hora(snapshot.servidorMs, snapshot.fuso)}`}</span></div>}
     <p className="equipe-obras__nota">Posição baseada na obra dos registros de ponto recebidos. Batidas offline aparecem após a sincronização.</p>
-    <div className="equipe-obras__filtros">
+    <FilterBar layout="grid" label="Filtros da equipe nas obras">
       <Input label="Buscar funcionário ou obra" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Nome do funcionário ou da obra" type="search" />
       <Select label="Obra" value={obraId} onChange={e => setObraId(e.target.value)} options={[{ value: "", label: "Todas as obras" }, ...(snapshot?.obras || []).map(o => ({ value: o.id, label: o.name }))]} />
-      <Select label="Situação" value={situacao} onChange={e => setSituacao(e.target.value)} options={[{ value: "", label: "Todas as situações" }, ...Object.entries(SITUACOES_EQUIPE).map(([value, label]) => ({ value, label }))]} />
-    </div>
+      <Select label="Outras situações" value={OUTRAS.includes(situacao) ? situacao : ""} onChange={e => setSituacao(e.target.value)} options={[{ value: "", label: "Escolha para filtrar" }, ...OUTRAS.map(value => ({ value, label: SITUACOES_EQUIPE[value] }))]} />
+      {!!filtrado.pessoas.length && limpar}
+    </FilterBar>
     {snapshot && <div className="mrc-kpi-strip mrc-kpi-strip--summary" role="group" aria-label="Filtrar por situação">
       {[["atividade", "Em atividade", `Em ${plural(new Set(recorte.filter(p => p.situacao === "atividade").map(p => p.obraId)).size, "obra", "obras")}`],
         ["intervalo", "Em intervalo", "Fora da equipe em atividade"],
@@ -103,7 +108,7 @@ export default function EquipeObrasView({ onTab, allowedTabs = [] }) {
       {(!snapshot.obras.length || !snapshot.pessoas.length) && <EmptyState title={snapshot.obras.length ? "Nenhum funcionário disponível" : "Nenhuma obra disponível"}
         description="Seu acesso mostra só as obras e pessoas liberadas. Confira o cadastro ou peça acesso ao administrador." action={abrirCadastro} />}
       {!!snapshot.pessoas.length && !filtrado.pessoas.length && <EmptyState title="Nenhum funcionário com estes filtros" description="Confira a busca, a obra e a situação."
-        action={<Button variant="secondary" onClick={() => { setBusca(""); setObraId(""); setSituacao(""); }}>Limpar filtros</Button>} />}
+        action={limpar} />}
       <div className="equipe-obras__grade">{filtrado.obras.filter(o => !vazias.includes(o)).map(o => {
         const equipe = porObra.get(o.id) || [];
         return <Card key={o.id} className="equipe-obras__obra">
@@ -116,7 +121,7 @@ export default function EquipeObrasView({ onTab, allowedTabs = [] }) {
         {GRUPOS.map(grupo => {
           const pessoas = filtrado.pessoas.filter(p => p.situacao === grupo);
           if (!pessoas.length) return null;
-          return <details key={grupo} open={["falta", "sem_registro", "conferir", "sem_obra"].includes(grupo)}><summary>{TITULOS[grupo]} <span>({pessoas.length})</span></summary><div className="equipe-obras__pessoas">{pessoas.map(p => <div key={p.id}><Pessoa pessoa={p} fuso={snapshot.fuso} onOpen={abrir} />{p.obraPrevistaId && <p className="equipe-obras__nota">Obra prevista: {nomeObra(p.obraPrevistaId)}</p>}</div>)}</div></details>;
+          return <details key={grupo} open={["falta", "sem_registro", "conferir", "sem_obra"].includes(grupo)}><summary>{TITULOS[grupo]} <span>· {pessoas.length}</span></summary><div className="equipe-obras__pessoas">{pessoas.map(p => <div key={p.id}><Pessoa pessoa={p} fuso={snapshot.fuso} onOpen={abrir} />{p.obraPrevistaId && <p className="equipe-obras__nota">Obra prevista: {nomeObra(p.obraPrevistaId)}</p>}</div>)}</div></details>;
         })}
         {!filtrado.pessoas.some(p => !p.obraId) && <p>Nenhum funcionário fora das obras nos filtros atuais.</p>}
       </section>

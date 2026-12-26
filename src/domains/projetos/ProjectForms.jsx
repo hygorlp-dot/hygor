@@ -2,6 +2,7 @@ import {ChoiceControl} from '../../design-system/primitives/ChoiceControl.jsx';
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/button.jsx";
 import { Input } from "../../design-system/primitives/Input.jsx";
+import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
 import { Select } from "../../design-system/primitives/Select.jsx";
 import { Textarea } from "../../design-system/primitives/Textarea.jsx";
 import { PROJECT_STAGES, PROJECT_DISCIPLINES, PROJECT_STATUSES } from "./model.js";
@@ -26,8 +27,10 @@ export function ProjectForm({ project, data, currentUser, busy, onSave, onCancel
       <Input label="Prazo de entrega" type="date" {...field("deadline")} />
       <Input label="Horas previstas" type="number" min="0" max="1000000" step="0.25" {...field("plannedHours")} />
       <Select label="Situação" {...field("status")} options={Object.entries(PROJECT_STATUSES).map(([value, label]) => ({ value, label }))} />
-      <Input label="Limite em produção" description="Zero significa sem limite de atividades." type="number" min="0" max="1000" step="1" value={form.kanbanLimits?.em_andamento || 0} onChange={event => setForm(previous => ({ ...previous, kanbanLimits: { ...previous.kanbanLimits, em_andamento: event.target.value } }))} />
-      <Input label="Limite em revisão técnica" description="A capacidade é verificada ao mover ou criar cartões." type="number" min="0" max="1000" step="1" value={form.kanbanLimits?.em_revisao || 0} onChange={event => setForm(previous => ({ ...previous, kanbanLimits: { ...previous.kanbanLimits, em_revisao: event.target.value } }))} />
+      <div className="engineering-wide"><TaskDisclosure summary="Limites do quadro"><div className="engineering-fields">
+      <Input label="Máximo de atividades em produção ao mesmo tempo" description="Zero significa sem limite." type="number" min="0" max="1000" step="1" value={form.kanbanLimits?.em_andamento || 0} onChange={event => setForm(previous => ({ ...previous, kanbanLimits: { ...previous.kanbanLimits, em_andamento: event.target.value } }))} />
+      <Input label="Máximo de atividades em revisão técnica ao mesmo tempo" description="Zero significa sem limite." type="number" min="0" max="1000" step="1" value={form.kanbanLimits?.em_revisao || 0} onChange={event => setForm(previous => ({ ...previous, kanbanLimits: { ...previous.kanbanLimits, em_revisao: event.target.value } }))} />
+      </div></TaskDisclosure></div>
       <label className="engineering-checkbox engineering-wide"><ChoiceControl type="checkbox" checked={Boolean(form.requireApprovedDeliveries)} onChange={event => setForm(previous => ({ ...previous, requireApprovedDeliveries: event.target.checked }))} /><span>Exigir aprovação da última revisão das entregas submetidas para concluir o projeto</span></label>
       <div className="engineering-wide"><Textarea label="Descrição e escopo" maxLength={4000} {...field("description")} /></div>
     </fieldset>

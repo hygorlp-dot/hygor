@@ -39,14 +39,13 @@ const renderTV=async data=>{
   await act(async()=>{await Promise.resolve();});
 };
 const texto=el=>el.textContent.replace(/\s+/g,' ').trim();
-const kpi=rotulo=>{const card=[...container.querySelectorAll('.dashboard-kpi')].find(el=>el.querySelector('.dashboard-kpi__label')?.textContent===rotulo);return {valor:Number(card.querySelector('.dashboard-kpi__value').textContent),detalhe:texto(card.querySelector('.dashboard-kpi__detail'))};};
 
 it('o Modo TV mostra as mesmas obras em atenção e as mesmas pendências do Dashboard',async()=>{
   const data=dados();
   await renderDashboard(data);
   const placar=Object.fromEntries([...container.querySelectorAll('.gav-placar__item')].map(b=>[b.className.match(/is-(\w+)/)[1],Number(b.querySelector('b').textContent)]));
   const linhasPendencia=container.querySelectorAll('.dashboard-pendencias__item').length;
-  const criticasDashboard=kpi('Pendências críticas hoje').valor;
+  const criticasDashboard=container.querySelectorAll('.dashboard-pendencias__item[data-critical="true"]').length;
   expect(placar.atencao+placar.critico).toBeGreaterThan(0);
 
   await renderTV(data);
@@ -60,7 +59,7 @@ it('o Modo TV mostra as mesmas obras em atenção e as mesmas pendências do Das
   expect(texto(container.querySelector('.arcd-tv-summary'))).not.toMatch(/\b1 ações\b/);
 });
 
-it('o Dashboard lista cada pendência uma vez e o indicador de críticas conta a mesma lista',async()=>{
+it('o Dashboard lista cada pendência uma vez e o resumo conta a mesma lista',async()=>{
   await renderDashboard(dados());
   const pagina=texto(container);
   // Antes, cada uma aparecia em "Atenção agora", "Principais pendências" e "Minhas tarefas".
@@ -73,21 +72,18 @@ it('o Dashboard lista cada pendência uma vez e o indicador de críticas conta a
   // O alerta executivo do lead repetia a linha da fila; agora fica só a da fila.
   expect(pagina).not.toMatch(/lead\(s\)|sem proxima atividade/);
   const criticasNaLista=container.querySelectorAll('.dashboard-pendencias__item[data-critical="true"]').length;
-  const {valor,detalhe}=kpi('Pendências críticas hoje');
-  expect(valor).toBe(criticasNaLista);
-  expect(detalhe).toContain(`de ${titulos.length} pendências`);
-  // Crítica de 25/12/2026: dentro da faixa do mês, o indicador diz que é de hoje.
-  expect(detalhe).toContain('Não muda com o mês');
   expect(texto(container.querySelector('[data-testid="pendencias-resumo"]'))).toBe(`${titulos.length} pendências no seu acesso hoje · ${criticasNaLista===1?'1 crítica':`${criticasNaLista} críticas`}`);
 });
 
-// Crítica de 25/12/2026: uma entrada só para buscar obra no Placar; a pendência de hoje diz que é de hoje.
-it('o Dashboard tem um campo só para buscar obra e o indicador de pendências diz que é de hoje',async()=>{
+// Uma entrada só para buscar obra no Placar; a pendência de hoje fica fora da faixa do mês.
+it('o Dashboard tem um campo só para buscar obra e não repete a pendência de hoje na faixa do mês',async()=>{
   await renderDashboard(dados());
   expect([...container.querySelectorAll('button')].some(b=>b.textContent.includes('Buscar obra no placar'))).toBe(false);
   const campos=[...container.querySelectorAll('input[type="search"]')].filter(i=>i.id==='buscar-obra-no-placar');
   expect(campos).toHaveLength(1);
-  expect(container.querySelector('.dashboard-kpi__label')&&[...container.querySelectorAll('.dashboard-kpi__label')].map(el=>el.textContent)).toContain('Pendências críticas hoje');
+  const rotulos=[...container.querySelectorAll('.dashboard-kpi__label')].map(el=>el.textContent);
+  expect(rotulos).toContain('Resultado por competência');
+  expect(rotulos.join()).not.toContain('Pendências');
 });
 
 it('o Modo TV diz se a rotação está pausada ou ligada',async()=>{

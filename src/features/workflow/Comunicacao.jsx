@@ -6,10 +6,11 @@ import { contar } from "../../design-system/copy.js";
 import { EmptyState, ErrorState } from "../../design-system/patterns/FeedbackState.jsx";
 import { FormSection } from "../../design-system/patterns/FormSection.jsx";
 import { Button } from "../../design-system/primitives/Button.jsx";
+import { RecordMore } from "../../design-system/primitives/RecordMore.jsx";
 import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
 import { getObraAttendanceSummary } from "../../domains/ponto/attendance-engine.js";
 import { fmtDateFull, today } from "../../legacy/format.js";
-import { Btn, Ic, Inp, Modal, PageHero, TabRow } from "../../legacy/ui.jsx";
+import { Btn, Ic, Inp, LoadingState, Modal, PageHero, TabRow } from "../../legacy/ui.jsx";
 import { SectorTasks } from "./SectorTasks.jsx";
 import { useWorkflow } from "./WorkflowNavigation.jsx";
 import { ABRIR_CHAT_EVENT } from "./chat-events.js";
@@ -48,7 +49,7 @@ export function Comunicacao({ data, currentUser, showToast }) {
   }), [engenheiros, data.obras, data.rdos, data.conferencias, resumoAtendimento, hoje]);
 
   //  Ranking
-  const [ajustes, setAjustes] = useState(/** @type {RankingAdjustment[]} */ ([]));
+  const [ajustes, setAjustes] = useState(/** @type {RankingAdjustment[] | null} */ (null));
   const [ajusteModal, setAjusteModal] = useState(/** @type {{usuario: CommunicationUser} | null} */ (null));
   const [pontosForm, setPontosForm] = useState("");
   const [motivoForm, setMotivoForm] = useState("");
@@ -68,7 +69,7 @@ export function Comunicacao({ data, currentUser, showToast }) {
   useEffect(() => { if (aba === "ranking") carregarRanking(); }, [aba, carregarRanking]);
 
   const ranking = useMemo(() => checklistPorUsuario.map(c => {
-    const meusAjustes = ajustes.filter(a => a.userId === c.usuario.id);
+    const meusAjustes = (ajustes || []).filter(a => a.userId === c.usuario.id);
     const pontosManual = meusAjustes.reduce((s, a) => s + Number(a.pontos || 0), 0);
     const pontosAutomaticos = (c.pontoOk ? 10 : 0) + (c.diarioOk ? 10 : 0) + (c.conferenciasOk ? 10 : 0);
     return { ...c, pontosManual, pontosAutomaticos, total: pontosAutomaticos + pontosManual };
@@ -84,7 +85,7 @@ export function Comunicacao({ data, currentUser, showToast }) {
     /** @type {import("./communication-contract").RankingWriteResult} */
     const r = await adicionarAjusteRanking(ajusteModal.usuario.id, pts, motivoForm.trim()).finally(() => { enviando.current = false; setSalvando(false); });
     if (!r.ok) { showToast(r.error || "Não foi possível salvar.", "error"); return; }
-    setAjusteModal(null); setPontosForm(""); setMotivoForm("");
+    setAjusteModal(null);
     carregarRanking();
     showToast("Ajuste registrado.");
   };
@@ -108,7 +109,7 @@ export function Comunicacao({ data, currentUser, showToast }) {
         title="Comunicação"
         description="Conversa da equipe, prioridades do dia e tarefas de conferência."
       />
-      <TabRow equal tabs={[["notificacoes", "Conversa e prioridades"], ["ranking", "Ranking"]]} active={aba} onChange={setAba}/>
+      <TabRow tabs={[["notificacoes", "Conversa e prioridades"], ["ranking", "Ranking"]]} active={aba} onChange={setAba}/>
 
       {aba === "notificacoes" && (
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-2)" }}>
@@ -144,7 +145,7 @@ export function Comunicacao({ data, currentUser, showToast }) {
           <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>Cada item em dia hoje (ponto, diário de obra e conferências) vale 10 pontos. O administrador pode somar ou descontar pontos, sempre com justificativa.</p>
           {erroRanking && <ErrorState headingLevel={2} title="Os ajustes do ranking não carregaram" description="Os totais abaixo podem estar sem os pontos dados ou descontados pelo administrador." action={<Button variant="secondary" onClick={carregarRanking}>Tentar de novo</Button>}/>}
           {!ranking.length && <EmptyState headingLevel={2} title="Ninguém no ranking ainda" description="O ranking reúne os engenheiros de campo ativos. Quando houver um cadastrado, os pontos do dia aparecem aqui."/>}
-          {ranking.map((r, idx) => (
+          {!ajustes && !erroRanking && ranking.length > 0 ? <LoadingState label="o ranking"/> : ranking.map((r, idx) => (
             <div key={r.usuario.id} className="mrc-box mrc-box--padded flex items-center justify-between gap-2">
               <div style={{ display: "flex", alignItems: "center", gap: "var(--arcd-space-2)", minWidth: 0 }}>
                 <span style={{ fontSize: "var(--arcd-type-body)", fontWeight:600, color: "var(--arcd-text-secondary)", width: 20 }}>{idx + 1}º</span>
@@ -155,11 +156,11 @@ export function Comunicacao({ data, currentUser, showToast }) {
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: "var(--arcd-space-2)", flexShrink: 0 }}>
                 <b style={{ fontSize: "var(--arcd-type-card-title)", color: "var(--arcd-text-primary)" }}>{r.total}</b>
-                {ehAdmin && <Btn size="sm" v="ghost" onClick={() => { setErros({}); setAjusteModal({ usuario: r.usuario }); }}><Ic n="edit" s={11} /> Ajustar</Btn>}
+                {ehAdmin && <Btn size="sm" v="ghost" onClick={() => { setErros({}); setPontosForm(""); setMotivoForm(""); setAjusteModal({ usuario: r.usuario }); }}><Ic n="edit" s={11} /> Ajustar</Btn>}
               </div>
             </div>
           ))}
-          {ehAdmin && !!ajustes.length && (
+          {ehAdmin && !!ajustes?.length && (
             <div style={{ marginTop: "var(--arcd-space-2)" }}>
               <h2 style={{ fontSize:"var(--arcd-type-card-title)", marginBottom: "var(--arcd-space-1)" }}>Histórico de ajustes</h2>
               {ajustes.map(a => {
@@ -170,7 +171,7 @@ export function Comunicacao({ data, currentUser, showToast }) {
                       <p style={{ fontSize:"var(--arcd-type-label)" }}><b>{nome}</b> {comSinal(Number(a.pontos))} · {a.motivo}</p>
                       <p style={{ fontSize:"var(--arcd-type-caption)", color: "var(--arcd-text-secondary)", marginTop: "var(--arcd-space-half)" }}>{a.criadoPor} · {fmtDateFull(String(a.criadoEm || "").slice(0, 10))}</p>
                     </div>
-                    <Btn size="sm" v="ghost" iconOnly title="Remover ajuste" ariaLabel={`Remover ajuste de ${nome}`} onClick={() => removerAjuste(a, nome)}><Ic n="trash" s={11} /></Btn>
+                    <RecordMore label={`Mais ações do ajuste de ${nome}`}><Btn size="sm" v="danger" onClick={() => removerAjuste(a, nome)}>Remover ajuste</Btn></RecordMore>
                   </div>
                 );
               })}

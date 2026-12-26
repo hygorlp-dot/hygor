@@ -17,6 +17,7 @@
 .finance-today{padding-block-end:var(--arcd-space-5);display:flex;flex-direction:column;gap:var(--arcd-space-4);min-width:0}
 .finance-today h2{font-size:var(--arcd-type-section-title);color:var(--arcd-text-primary)}
 .finance-today p,.financial-memorial>p{color:var(--arcd-text-secondary);font-size:var(--arcd-type-label);line-height:1.5}
+.finance-today__results>p{flex-basis:100%}
 .finance-today__row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:var(--arcd-space-4);align-items:center;padding:var(--arcd-space-4) 0;border-bottom:var(--arcd-border-width) solid var(--arcd-border-default);font-variant-numeric:tabular-nums}
 .finance-today__row>div{min-width:0;overflow-wrap:anywhere}
 .financial-search{display:flex;flex-direction:column;gap:var(--arcd-space-2);margin:var(--arcd-space-5) 0;color:var(--arcd-text-primary)}

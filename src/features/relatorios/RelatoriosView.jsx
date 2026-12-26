@@ -110,7 +110,7 @@ function RelatorioCaixaObra({ data, showToast }) {
               <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{contar(l.movimentos.length,"lançamento","lançamentos")} · entradas {fmt(l.totalAportes)} · despesas {fmt(l.totalDespesas)} · devoluções {fmt(l.totalDevolucoes)}</p>
             </div>
             <div style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)"}}>
-              <b style={{fontSize:"var(--arcd-type-card-title)",color:(l.saldo>0?C.green:l.saldo<0?C.red:C.muted)}}>{fmt(l.saldo)}</b>
+              <b style={{fontSize:"var(--arcd-type-card-title)",color:l.saldo<0?C.red:undefined}}>{fmt(l.saldo)}</b>
               <Btn size="sm" v="ghost" onClick={()=>gerarRelatorioCaixaObraPDF(data,l.obra,l,showToast)}><Ic n="download" s={12}/> PDF</Btn>
             </div>
           </div>
@@ -536,7 +536,6 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
     faltas: r.faltas,
     custo: r.laborCost,
     custoTotal: r.totalCost,
-    custoM2: r.laborCostPerM2,
   }));
 
   const topCost = useMemo(() => data.employees.map(e => {
@@ -631,6 +630,10 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
     finally { setExportando(false); }
   };
 
+  const anoInicial = new Date().getFullYear() - 1;
+  /** @param {number} delta */
+  const mudarMes = delta => { const d = new Date(year, month + delta, 1); setYear(d.getFullYear()); setMonth(d.getMonth()); };
+
   const [chartMode, setChartMode] = useState("custos");
   const [highlightObra, setHighlightObra] = useState("");
   // O escopo e o destaque andam juntos, tanto na escolha da tela quanto na vinda do carimbo.
@@ -646,7 +649,9 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
       {usesMonthlyPeriod && <div className="no-print" style={{display:"flex",flexWrap:"wrap",gap:"var(--arcd-space-2)",alignItems:"end"}}>
         {/* Mês e ano num seletor só (VG-9): no celular eram dois seletores a mais na pilha. */}
         <Sel label="Mês do relatório" value={`${year}-${month}`} onChange={v => { const [y, m] = v.split("-").map(Number); setYear(y); setMonth(m); }}
-          options={Array.from({ length: 4 }, (_, i) => new Date().getFullYear() - 1 + i).flatMap(y => Array.from({ length: 12 }, (_, m) => ({ v: `${y}-${m}`, l: `${fullMonth(m)} ${y}` })))} />
+          options={Array.from({ length: 4 }, (_, i) => anoInicial + i).flatMap(y => Array.from({ length: 12 }, (_, m) => ({ v: `${y}-${m}`, l: `${fullMonth(m)} ${y}` })))} />
+        <Btn v="quiet" disabled={year===anoInicial&&month===0} onClick={()=>mudarMes(-1)}><Ic n="chevL"/> Mês anterior</Btn>
+        <Btn v="quiet" disabled={year===anoInicial+3&&month===11} onClick={()=>mudarMes(1)}>Próximo mês <Ic n="chevR"/></Btn>
         {view === "custos" && <>
           <Sel label="Escopo da análise" value={filterObra} onChange={escolherEscopoObra} options={[{ v: "all", l: "Todas as obras" }, ...data.obras.map(o => ({ v: o.id, l: o.name }))]}/>
           <Btn onClick={exportObraCosts} v="ghost" loading={exportando&&"Gerando…"}><Ic n="download" s={14}/> Exportar Excel</Btn>
@@ -722,6 +727,12 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
 //
 // RELATÓRIO MENSAL COMPLETO POR OBRA
 //
+
+/** @param {SummaryRow} linha */
+const linhaValor = ([l,v]) => <div key={l} style={{display:"flex",justifyContent:"space-between",padding:"var(--arcd-space-half) 0",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-subtle)"}}>
+  <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)"}}>{l}</p>
+  <p style={{fontSize:"var(--arcd-type-body)",color:v<0?C.red:undefined,fontWeight:600}}>{fmt(v)}</p>
+</div>;
 
 /** @param {PeriodReportProps} props */
 function RelatorioMensal({ data, year, month, showToast }) {
@@ -881,7 +892,6 @@ function RelatorioMensal({ data, year, month, showToast }) {
       <PageHero
         title="Relatório executivo"
         description="Visão consolidada de receita, custo e resultado por obra."
-        actions={<span style={{display:"inline-flex",padding:"var(--arcd-space-1) var(--arcd-space-2)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-radius-control)",background:"var(--arcd-surface-card)",color:C.yellowD,fontSize:"var(--arcd-type-caption)",fontWeight:600,letterSpacing:.3}}>{fullMonth(month)} · {year}</span>}
       />
 
       <Indicadores itens={[
@@ -898,26 +908,16 @@ function RelatorioMensal({ data, year, month, showToast }) {
       </div>
 
       {/* Cards por obra */}
-      {rows.map(r => {
-        const margemColor = r.margem >= 0 ? C.green : C.red;
-        return (
-          <div key={r.obra.id} style={{
-            background:"var(--arcd-surface-card)", border:`var(--arcd-border-width) solid var(--arcd-border-default)`,
-            borderTop:`2px solid ${margemColor}`, borderRadius:"var(--arcd-box-radius)", overflow:"hidden",
-          }}>
+      {rows.map(r => (
+          <div key={r.obra.id} className="mrc-box">
             {/* Header da obra */}
             <div style={{padding:"var(--arcd-space-3) var(--arcd-space-4)",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)"}}>
               <div>
                 <p style={{fontFamily:FONT_DISPLAY,fontWeight:600,fontSize:"var(--arcd-type-section-title)",letterSpacing:.3}}>{r.obra.name}</p>
-                <div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap",marginTop:"var(--arcd-space-1)"}}>
-                  <Badge color={C.yellow}>{CONTRACT_LABELS[r.obra.contractType]||"Contrato"}</Badge>
-                  <Badge color={C.blue}>{contar(r.activeEmps,"funcionário","funcionários")}</Badge>
-                  {r.activeTercs>0&&<Badge color={C.orange}>{contar(r.activeTercs,"terceiro","terceiros")}</Badge>}
-                  <Badge color={C.muted}>{contar(r.presencaDias,"presença","presenças")}</Badge>
-                </div>
+                <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>{[CONTRACT_LABELS[r.obra.contractType]||"Contrato",contar(r.activeEmps,"funcionário","funcionários"),r.activeTercs>0&&contar(r.activeTercs,"terceiro","terceiros"),contar(r.presencaDias,"presença","presenças")].filter(Boolean).join(" · ")}</p>
               </div>
               <div style={{textAlign:"right",flexShrink:0}}>
-                <p style={{fontFamily:FONT_DISPLAY,fontWeight:600,fontSize:"var(--arcd-type-section-title)",color:margemColor,letterSpacing:.5,lineHeight:1}}>{fmt(r.margem)}</p>
+                <p style={{fontFamily:FONT_DISPLAY,fontWeight:600,fontSize:"var(--arcd-type-section-title)",color:r.margem<0?C.red:undefined,letterSpacing:.5,lineHeight:1}}>{fmt(r.margem)}</p>
                 <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>margem {pct1(r.margemPct)}</p>
               </div>
             </div>
@@ -929,12 +929,7 @@ function RelatorioMensal({ data, year, month, showToast }) {
               {/** @type {SummaryRow[]} */ ([
                 ["Recebido no mês",  r.received],
                 ["Esperado (contrato)", r.revenueEsperada],
-              ]).map(([l,v])=>(
-                <div key={l} style={{display:"flex",justifyContent:"space-between",padding:"var(--arcd-space-half) 0",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)44`}}>
-                  <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)"}}>{l}</p>
-                  <p style={{fontSize:"var(--arcd-type-body)",fontWeight:600}}>{fmt(v)}</p>
-                </div>
-              ))}
+              ]).map(linhaValor)}
 
               {/* Despesas */}
               <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-2)",marginBottom:"var(--arcd-space-1)"}}>Despesas</p>
@@ -944,23 +939,14 @@ function RelatorioMensal({ data, year, month, showToast }) {
                 ["(-) Terceirizados",    r.tercCost, r.tercCost===0],
                 ["(-) Rescisões",        r.rescTotal, r.rescTotal===0],
                 ["(-) Adiantamentos",    r.adiantTotal, r.adiantTotal===0],
-              ]).filter(([,, skip])=>!skip).map(([l,v])=>(
-                <div key={l} style={{display:"flex",justifyContent:"space-between",padding:"var(--arcd-space-half) 0",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)44`}}>
-                  <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)"}}>{l}</p>
-                  <p style={{fontSize:"var(--arcd-type-body)",fontWeight:600}}>{fmt(v)}</p>
-                </div>
-              ))}
+              ]).filter(([,, skip])=>!skip).map(linhaValor)}
 
               {/* Totais */}
               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}>
-                <div style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,padding:"var(--arcd-space-2) var(--arcd-space-2)",borderRadius:"var(--arcd-box-radius)"}}>
-                  <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:600}}>Total despesas</p>
-                  <p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:600,marginTop:"var(--arcd-space-half)"}}>{fmt(r.totalDespesas)}</p>
-                </div>
-                <div style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid ${margemColor}44`,padding:"var(--arcd-space-2) var(--arcd-space-2)",borderRadius:"var(--arcd-box-radius)"}}>
-                  <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:600}}>Margem esperada</p>
-                  <p style={{fontSize:"var(--arcd-type-card-title)",color:(r.margemEsperada>0?C.green:r.margemEsperada<0?C.red:C.muted),fontWeight:600,marginTop:"var(--arcd-space-half)"}}>{fmt(r.margemEsperada)}</p>
-                </div>
+                {/** @type {SummaryRow[]} */ ([["Total de despesas",r.totalDespesas],["Margem esperada",r.margemEsperada]]).map(([l,v])=><div key={l} className="mrc-box mrc-box--padded">
+                  <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:600}}>{l}</p>
+                  <p style={{fontSize:"var(--arcd-type-card-title)",color:v<0?C.red:undefined,fontWeight:600,marginTop:"var(--arcd-space-half)"}}>{fmt(v)}</p>
+                </div>)}
               </div>
 
               {/* Detalhe terceiros/rescisões se houver */}
@@ -988,8 +974,7 @@ function RelatorioMensal({ data, year, month, showToast }) {
               )}
             </div>
           </div>
-        );
-      })}
+      ))}
 
       {/* Totais finais */}
       <div className="mrc-box mrc-box--padded">
@@ -1004,12 +989,7 @@ function RelatorioMensal({ data, year, month, showToast }) {
           ["Adiantamentos",     tot.adiantTotal],
           ["Total despesas",    tot.totalDespesas],
           ["Margem global",     tot.margem],
-        ]).map(([l,v])=>(
-          <div key={l} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"var(--arcd-space-1) 0",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)44`}}>
-            <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)"}}>{l}</p>
-            <p style={{fontSize:"var(--arcd-type-body)",color:v<0?C.red:undefined,fontWeight:600}}>{fmt(v)}</p>
-          </div>
-        ))}
+        ]).map(linhaValor)}
       </div>
 
     </div>

@@ -1,3 +1,4 @@
+import {isAdvanceActive} from './advance-commands.js';
 import {employeeComplianceStatus} from './compliance.js';
 import {employeeLifecycleStatus} from './employee-commands.js';
 import {laborArea} from './labor-area.js';
@@ -28,13 +29,14 @@ export function employeeDirectoryRow(employee,works,{asOf,canReadPay=false}={}){
 export function buildEmployeeDirectory(data,{asOf,canReadPay=false,search='',work='all',status='ativo',pending='all',mode='all'}={}){
   const all=(data.employees||[]).map(employee=>employeeDirectoryRow(employee,data.obras||[],{asOf,canReadPay}));
   const query=normalized(search).trim();
+  const comAdiantamento=new Set((data.advances||[]).filter(isAdvanceActive).map(item=>item.empId));
   const scope=all.filter(row=>(work==='all'||(work==='__administrativo__'&&row.area==='central')||(work==='__sem_obra__'&&row.unassigned)||row.employee.obra===work||row.employee.lastObra===work)
     &&normalized([row.employee.name,row.employee.role,row.employee.cpf,row.employee.phone].join(' ')).includes(query)
     &&(mode==='all'||row.mode===mode));
   const counts={ativo:0,desligamento_agendado:0,desligado:0,arquivado:0};
   for(const row of scope)counts[row.lifecycle]=(counts[row.lifecycle]||0)+1;
   const rows=scope.filter(row=>(status==='todos'||row.lifecycle===status)
-    &&(pending==='all'||(pending==='documents'&&row.documentation.expired.length>0)||(pending==='expiring'&&row.documentation.expiring.length>0)||(pending==='no_dates'&&!row.documentation.recorded)||(pending==='unassigned'&&row.unassigned)||(pending==='attention'&&row.needsAttention)))
+    &&(pending==='all'||(pending==='documents'&&row.documentation.expired.length>0)||(pending==='expiring'&&row.documentation.expiring.length>0)||(pending==='no_dates'&&!row.documentation.recorded)||(pending==='advances'&&comAdiantamento.has(row.employee.id))||(pending==='unassigned'&&row.unassigned)||(pending==='attention'&&row.needsAttention)))
     .sort((a,b)=>a.employee.name.localeCompare(b.employee.name,'pt-BR'));
   return {all,rows,scope,counts,total:scope.length,attention:scope.filter(row=>row.needsAttention).length,undated:scope.filter(row=>row.lifecycle==='ativo'&&!row.documentation.recorded).length,
     unassigned:scope.filter(row=>row.unassigned&&row.lifecycle==='ativo').length};

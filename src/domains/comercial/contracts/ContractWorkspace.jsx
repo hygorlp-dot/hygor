@@ -26,6 +26,8 @@ import {useUnsavedChanges} from '../../../features/workflow/useUnsavedChanges.js
 import UnsavedChangesPrompt from '../../../features/workflow/UnsavedChangesPrompt.jsx';
 import './records.css';
 import {contractsForLead} from './lead-contract-links.js';
+import {Plus} from 'lucide-react';
+import {useWorkspaceState} from '../../../navigation/workspace-session.jsx';
 import {ScopeNote} from '../../../design-system/patterns/ScopeNote.jsx';
 import {TaskDisclosure} from '../../../design-system/patterns/TaskDisclosure.jsx';
 
@@ -36,7 +38,8 @@ const stateName=value=>RECORD_STATES.find(([key])=>key===value)?.[1]||value;
 const historyName=value=>({[RECORD_COMMANDS.SAVE]:'Cadastro salvo',[RECORD_COMMANDS.REVIEW]:'Enviado para revisão',[RECORD_COMMANDS.DECIDE]:'Revisão decidida',[RECORD_COMMANDS.REVISE]:'Nova revisão aberta',[RECORD_COMMANDS.LINK_WORK]:'Dados da obra aproveitados',[RECORD_COMMANDS.STATE]:'Situação alterada'}[value]||value);
 const documentName=value=>value==='para_assinatura'?'Documento para assinatura':value==='via_assinada'?'Via assinada':`Anexo ${String(value||'').replace('anexo_','')}`;
 const editable=row=>['rascunho','em_revisao'].includes(row.status);
-const emissionNotice='Emissão de PDF/DOCX indisponível. Este módulo cadastra e acompanha contratos; não gera documentos. Para aprovação, vincule um documento preparado e conferido fora do ERP.';
+const COMPARISON={invalido:'valor inválido',ausente_na_obra:'não informado na obra',disponivel:'pode ser aproveitado',coincidente:'igual',divergente:'diferente'};
+const emissionNotice='Esta tela cadastra e acompanha contratos; não gera PDF nem DOCX. Para aprovação, vincule um documento preparado e conferido fora do ERP.';
 function initialRecord(user,data){
   const dados={obra:{},comercial:{},prazos:{}};
   for(const [key,value] of Object.entries(template.suggestions)){const [group,field]=key.split('.');if(dados[group])dados[group][field]=value;}
@@ -67,7 +70,9 @@ export default function ContractWorkspace(props){
 }
 
 function ContractList({data,currentUser,dispatchCommand,showToast,pageId='com_contratos',legacyContracts=[],onLegacyOpen,onFiles,leadContext=null,onClearLead,onReturnLead,section=false}){
-  const [area,setArea]=useState('records'),[selected,setSelected]=useState(null),[filters,setFilters]=useState(NO_FILTERS),[companyOpen,setCompanyOpen]=useState(false);
+  const [area,setArea]=useState('records'),[selected,setSelected]=useState(null),[companyOpen,setCompanyOpen]=useState(false);
+  // O recorte de um lead guarda os próprios filtros: os da central não escondem os contratos dele.
+  const [filters,setFilters]=useWorkspaceState('com_contratos','filtros',NO_FILTERS,leadContext?.id||'');
   useHelpTopic(pageId,area==='models'?'com_contratos_modelos':'com_contratos');
   const linked=leadContext?contractsForLead(data,leadContext.id,currentUser):null;
   const records=linked?.records||(data.commercialContractRecords||[]).filter(row=>mayReadContract(row,currentUser));
@@ -92,25 +97,27 @@ function ContractList({data,currentUser,dispatchCommand,showToast,pageId='com_co
     if(leadContext)onClearLead?.();
     setSelected(initialRecord(currentUser,data));
   };
+  const newLabel=<><Plus aria-hidden="true"/> Novo contrato</>;
   const mainFilters=<FilterBar layout="grid" align="start" label="Filtros dos contratos" className="contract-record-filters">
     <Input label="Pesquisar contrato" value={filters.search} onChange={e=>filter('search',e.target.value)} description="Número, título, cliente, obra, proposta ou modelo"/>
     <Select label="Situação" value={filters.status} onChange={e=>filter('status',e.target.value)} options={[{value:'',label:'Todas'},...options(RECORD_STATES)]}/>
     <Select label="Obra" value={filters.work} onChange={e=>filter('work',e.target.value)} options={[{value:'',label:'Todas'},...(data.obras||[]).map(w=>({value:w.id,label:w.name}))]}/>
   </FilterBar>;
   return <div className="contract-record-workspace">
-    <PageHeader section={section} title="Contratos" description={leadContext?undefined:'Cadastro, conferência e acompanhamento por cliente e obra.'} primaryAction={area==='records'?<Button onClick={openNewContract}>{leadContext?'Novo contrato na central':'Novo contrato'}</Button>:undefined}
+    <PageHeader section={section} title="Contratos" description={leadContext?undefined:'Cadastro, conferência e acompanhamento por cliente e obra.'} primaryAction={area==='records'?<Button onClick={openNewContract}>{leadContext?'Novo contrato na central':newLabel}</Button>:undefined}
       secondaryActions={currentUser.role==='admin'&&!leadContext?<Button variant="secondary" onClick={()=>setArea(area==='records'?'models':'records')}>{area==='records'?'Modelos de contrato':'Voltar aos contratos'}</Button>:undefined}/>
     {onReturnLead&&<Button variant="secondary" onClick={onReturnLead}>Voltar à ficha do lead</Button>}
     {leadContext&&<ScopeNote title="Contratos do lead">{leadContext.nome}. <Button variant="ghost" onClick={onClearLead}>Consultar toda a central</Button></ScopeNote>}
     <TaskDisclosure summary="Emissão de documentos indisponível"><p>{emissionNotice}</p></TaskDisclosure>
     {area==='models'?<>
-      <FormSection title={template.name} description={`Versão ${template.version} · Texto protegido, importado para revisão. Não há edição de cláusulas nem publicação de variantes nesta entrega.`}>
-        <p>Pessoa jurídica, múltiplos contratantes e obra sem loteamento exigem variante aprovada. A aprovação cadastral não publica um modelo.</p>
+      <FormSection title={template.name} description={`Versão ${template.version} · Texto protegido, importado para revisão. Não há edição de cláusulas nem publicação de novos modelos no ERP.`}>
+        <p>Pessoa jurídica, múltiplos contratantes e obra sem loteamento exigem modelo próprio aprovado. A aprovação cadastral não publica um modelo.</p>
         <p>Cadastro central da contratada: versão {data.commercialContractCompany?.version||0}. Alterações não atualizam contratos existentes.</p>
         <Button variant="secondary" onClick={()=>setCompanyOpen(true)}>Editar cadastro da contratada</Button>
         <details><summary>Consultar cláusulas e variáveis do modelo</summary><Suspense fallback={<LoadingState label="texto protegido"/>}><ProtectedClauses/></Suspense></details>
       </FormSection>
     </>:<>
+      {records.length>0&&<>
       {!leadContext&&mainFilters}
       <WorkspaceFilters activeCount={[filters.owner,filters.from,filters.to,...(leadContext?[filters.search,filters.status,filters.work]:[])].filter(Boolean).length}>
        {leadContext&&mainFilters}
@@ -119,7 +126,7 @@ function ContractList({data,currentUser,dispatchCommand,showToast,pageId='com_co
         <Input label="Criado desde" type="date" value={filters.from} onChange={e=>filter('from',e.target.value)}/><Input label="Criado até" type="date" value={filters.to} onChange={e=>filter('to',e.target.value)}/>
        </FilterBar>
       </WorkspaceFilters>
-      <RecordListPagination pagination={pagination} label="contratos" singular="contrato"/>
+      <RecordListPagination pagination={pagination} label="contratos" singular="contrato"/></>}
       {pagination.rows.map(row=>{
         const proposal=proposalsById.get(row.propostaId);
         return <section className="contract-record-row" key={row.id}>
@@ -131,8 +138,8 @@ function ContractList({data,currentUser,dispatchCommand,showToast,pageId='com_co
           <div><Badge tone={row.status==='assinado'?'success':'neutral'}>{stateName(row.status)}</Badge><Button variant="secondary" onClick={()=>setSelected(copied(row))}>Abrir contrato</Button></div>
         </section>;
       })}
-      {!rows.length&&<EmptyState title={records.length?'Nenhum contrato com estes filtros':leadContext?'Nenhum contrato atual vinculado a este lead':'Nenhum contrato cadastrado'} description={leadContext?'O vínculo dos contratos atuais usa a proposta deste lead. Consulte toda a central para ver os demais registros; nomes iguais não vinculam contratos.':records.length?'Limpe os filtros para ver todos os contratos.':'Use Novo contrato para iniciar. É possível salvar antes de cadastrar a obra.'} action={records.length?<Button variant="secondary" onClick={()=>setFilters(NO_FILTERS)}>Limpar filtros</Button>:leadContext?undefined:<Button variant="secondary" onClick={openNewContract}>Cadastrar primeiro contrato</Button>}/>}
-      {previousContracts.length>0&&<details><summary>Contratos anteriores ({previousContracts.length})</summary><p>Os registros anteriores conservam o fluxo existente. Não são convertidos em instrumentos deste modelo.</p>{previousContracts.map(row=><p key={row.id}><RecordAction onClick={()=>onLegacyOpen(row)}>{row.numero} · {row.contratante||row.objeto||'Contrato anterior'}</RecordAction></p>)}</details>}
+      {!rows.length&&<EmptyState title={records.length?'Nenhum contrato com estes filtros':leadContext?'Nenhum contrato atual vinculado a este lead':'Nenhum contrato cadastrado'} description={leadContext?'O vínculo dos contratos atuais usa a proposta deste lead. Consulte toda a central para ver os demais registros; nomes iguais não vinculam contratos.':records.length?'Limpe os filtros para ver todos os contratos.':'Use Novo contrato para iniciar. É possível salvar antes de cadastrar a obra.'} action={records.length?<Button variant="secondary" onClick={()=>setFilters(NO_FILTERS)}>Limpar filtros</Button>:leadContext?undefined:<Button variant="secondary" onClick={openNewContract}>{newLabel}</Button>}/>}
+      {previousContracts.length>0&&<details><summary>Contratos anteriores ({previousContracts.length})</summary><p>Os registros anteriores conservam o fluxo existente. Não são convertidos em contratos deste modelo.</p>{previousContracts.map(row=><p key={row.id}><RecordAction onClick={()=>onLegacyOpen(row)}>{row.numero} · {row.contratante||row.objeto||'Contrato anterior'}</RecordAction></p>)}</details>}
     </>}
     {selected&&<ContractEditor key={selected.id} initial={selected} data={data} user={currentUser} dispatchCommand={dispatchCommand} onClose={()=>setSelected(null)} onFiles={onFiles} onDuplicate={value=>setSelected(value)} pageId={pageId}/>}
     {companyOpen&&<CompanyEditor initial={data.commercialContractCompany||{version:0}} dispatchCommand={dispatchCommand} onClose={()=>setCompanyOpen(false)} showToast={showToast}/>}
@@ -191,8 +198,7 @@ function ContractEditor({initial,data,user,dispatchCommand,onClose,onDuplicate,p
   return <><Modal wide title={`${form.number||'Novo contrato'} · revisão ${form.revision}`} guardEdits={false} onClose={guard.requestClose} panelClass="contract-record-editor">
     <div className="contract-record-stack">
       <Alert variant="warning"><AlertDescription>{emissionNotice}</AlertDescription></Alert>
-      <div className="contract-record-actions"><Badge>{stateName(form.status)}</Badge><span role="status">{busy?'Salvando ou processando…':dirty?'Alterações ainda não confirmadas':form.version?'Dados confirmados':'Rascunho ainda não salvo'}</span><Button disabled={!canEdit||busy||(!dirty&&form.version>0)} onClick={save}>Salvar rascunho</Button><Button disabled aria-describedby="contract-emission-disabled">Gerar PDF</Button><Button disabled aria-describedby="contract-emission-disabled">Exportar DOCX</Button></div>
-      <p id="contract-emission-disabled">A emissão está desativada nesta entrega.</p>
+      <div className="contract-record-actions"><Badge>{stateName(form.status)}</Badge><span role="status">{busy?'Salvando ou processando…':dirty?'Alterações ainda não confirmadas':form.version?'Dados confirmados':'Rascunho ainda não salvo'}</span><Button disabled={!canEdit||busy||(!dirty&&form.version>0)} onClick={save}>Salvar rascunho</Button></div>
       {error&&<Alert variant="destructive"><AlertDescription>{error} {dirty?'Se houver conflito, copie os dados editados antes de fechar e reabra a versão atual.':''}</AlertDescription></Alert>}
       <WorkspaceNavigation label="Etapas do contrato" active={step} onChange={setStep} items={CONTRACT_STEPS.map((label,i)=>({id:String(i),label:`${String.fromCharCode(65+i)}. ${label}`}))}/>
       <fieldset disabled={busy||!canEdit} className="contract-record-fieldset">
@@ -208,21 +214,21 @@ function ContractEditor({initial,data,user,dispatchCommand,onClose,onDuplicate,p
           <p>Modelo: {form.modelo.name}, versão {form.modelo.version}. Texto protegido.</p>
         </FormSection>}
         {step==='1'&&<FormSection title="Contratantes e signatários" description="O cadastro fornece uma cópia. Confira as declarações individualmente; nenhuma é presumida.">
-          {form.partes.map((party,index)=><section key={index} className="contract-record-stack"><h3>Contratante {index+1}</h3><Select label={`Tipo de pessoa do contratante ${index+1}`} value={party.tipoPessoa} onChange={e=>change(old=>({...old,partes:old.partes.map((p,i)=>i===index?{...p,tipoPessoa:e.target.value,confirmado:false}:p),confirmacoes:{}}))} options={options([['PF','Pessoa física'],['PJ','Pessoa jurídica — exige variante aprovada']])}/>
+          {form.partes.map((party,index)=><section key={index} className="contract-record-stack"><h3>Contratante {index+1}</h3><Select label={`Tipo de pessoa do contratante ${index+1}`} value={party.tipoPessoa} onChange={e=>change(old=>({...old,partes:old.partes.map((p,i)=>i===index?{...p,tipoPessoa:e.target.value,confirmado:false}:p),confirmacoes:{}}))} options={options([['PF','Pessoa física'],['PJ','Pessoa jurídica — exige modelo próprio aprovado']])}/>
             <ValuesFields rows={PARTY_FIELDS} value={party} onChange={(key,value)=>change(old=>({...old,partes:old.partes.map((p,i)=>i===index?{...p,[key]:value,confirmado:false}:p),confirmacoes:{...old.confirmacoes,declaracoes:false,documentoExterno:false}}))}/>
             <Checkbox label={`Conferi os dados e as declarações do contratante ${index+1}`} checked={!!party.confirmado} onChange={e=>change(old=>({...old,partes:old.partes.map((p,i)=>i===index?{...p,confirmado:e.target.checked}:p)}))}/>
             {index>0&&<Button variant="secondary" onClick={()=>change(old=>({...old,partes:old.partes.filter((_,i)=>i!==index),confirmacoes:{}}))}>Remover contratante {index+1}</Button>}
           </section>)}
           <Button variant="secondary" onClick={()=>change(old=>({...old,partes:[...old.partes,{tipoPessoa:'PF'}],confirmacoes:{}}))}>Adicionar contratante</Button>
           <Checkbox label="Confirmei especificamente as declarações pessoais, de uso próprio e de não exploração de atividade de construção civil aplicáveis ao documento externo" checked={!!form.confirmacoes.declaracoes} onChange={e=>confirm('declaracoes',e.target.checked)}/>
-          <p>Pessoa jurídica ou mais de um contratante permanece em revisão até existir variante aprovada. Não reaproveite a declaração de ausência de união estável sem confirmação específica no documento externo.</p>
+          <p>Pessoa jurídica ou mais de um contratante permanece em revisão até existir modelo próprio aprovado. Não reaproveite a declaração de ausência de união estável sem confirmação específica no documento externo.</p>
         </FormSection>}
         {step==='2'&&<FormSection title="Cópia da contratada" description={`Versão central preservada: ${form.companyVersion||data.commercialContractCompany?.version||0}. Para mudar uma cópia antiga, duplique o cadastro do contrato.`}><ValuesFields rows={COMPANY_FIELDS} value={form.contratada} readOnly onChange={()=>{}}/><p>O administrador mantém os dados em Modelos de contrato → Editar cadastro da contratada.</p></FormSection>}
         {step==='3'&&<FormSection title="Imóvel e obra" description="Use A emitir somente quando o documento externo e a revisão admitirem essa situação. Não declare aprovações inexistentes.">
           <ValuesFields rows={WORK_FIELDS} value={form.dados.obra} onChange={(key,value)=>field('obra',key,value)}/>
           <Checkbox label="Conferi os dados do imóvel e da obra" checked={!!form.confirmacoes.obra} onChange={e=>confirm('obra',e.target.checked)}/>
           {comparison?.ok?<><h3>Cruzamento com a obra cadastrada</h3><p>Valor cadastrado na obra: {comparison.reference.registeredContractValue??'Não informado'}. Esse valor não define o CGR nem o teto.</p>
-            {comparison.comparisons.map(row=><div key={row.key}><Checkbox label={`${row.label}: contrato ${row.contractValue??'não informado'} · obra ${row.workValue??'não informado'} · ${row.status.replaceAll('_',' ')}`} disabled={['invalido','ausente_na_obra'].includes(row.status)} checked={selectedWorkFields.includes(row.key)} onChange={e=>setSelectedWorkFields(old=>e.target.checked?[...old,row.key]:old.filter(k=>k!==row.key))}/></div>)}
+            {comparison.comparisons.map(row=><div key={row.key}><Checkbox label={`${row.label}: contrato ${row.contractValue??'não informado'} · obra ${row.workValue??'não informado'} · ${COMPARISON[row.status]||'situação não reconhecida'}`} disabled={['invalido','ausente_na_obra'].includes(row.status)} checked={selectedWorkFields.includes(row.key)} onChange={e=>setSelectedWorkFields(old=>e.target.checked?[...old,row.key]:old.filter(k=>k!==row.key))}/></div>)}
             <Button variant="secondary" disabled={!form.version||!selectedWorkFields.length||dirty} onClick={()=>act(RECORD_COMMANDS.LINK_WORK,{fields:selectedWorkFields,workVersion:comparison.workVersion})}>Aproveitar dados selecionados da obra</Button><p>Salve o rascunho antes de aplicar. O comando confere a versão da obra novamente e exige nova confirmação.</p>
           </>:<p>{comparison?.error||'Vincule uma obra em Identificação para comparar os dados.'}</p>}
         </FormSection>}

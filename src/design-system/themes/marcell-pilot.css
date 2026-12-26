@@ -87,9 +87,6 @@
   .arcd-main[data-workspace] .finance-today__row { display: grid; grid-template-columns: minmax(0, 1fr) 7rem auto auto; gap: var(--arcd-space-4); padding: var(--arcd-space-3) var(--arcd-space-4); margin: 0; }
   .finance-today__row:last-child { border-bottom: 0; }
   .finance-today__row > time { font-size: var(--arcd-type-label); color: var(--arcd-text-secondary); }
-  .finance-today__empty { padding: var(--arcd-space-6); border: var(--arcd-border-width) solid var(--arcd-border-default); border-radius: var(--arcd-radius-lg); background: var(--arcd-surface-card); }
-  .finance-today__empty p { margin: var(--arcd-space-1) 0 0; }
-
   .dashboard-context { display: flex; flex-wrap: wrap; gap: var(--arcd-space-1) var(--arcd-space-4); margin-top: var(--arcd-space-1); color: var(--arcd-text-secondary); font-size: var(--arcd-type-caption); }
   /* Quatro indicadores de decisão à vista; os demais abrem em "Mais indicadores", em qualquer largura. */
   .dashboard-indicators-toggle { display: inline-flex; align-self: flex-start; margin-top: -.25rem; min-height: var(--arcd-button-height-sm); color: var(--arcd-action-primary); }

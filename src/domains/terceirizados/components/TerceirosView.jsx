@@ -1,7 +1,8 @@
 import {useHelpTopic} from '../../../features/help/HelpContext.jsx';
 import { contar } from "../../../design-system/copy.js";
 import {TaskDisclosure} from '../../../design-system/patterns/TaskDisclosure.jsx';
-import {ScopeNote} from '../../../design-system/patterns/ScopeNote.jsx';
+import {WorkspaceNavigation} from '../../../design-system/patterns/WorkspaceNavigation.jsx';
+import {useWorkspaceState} from '../../../navigation/workspace-session.jsx';
 import {EmptyState} from '../../../design-system/patterns/FeedbackState.jsx';
 import {confirmar,pedirMotivo} from '../../../design-system/confirmacao.js';
 import {RecordAction} from '../../../design-system/primitives/RecordAction.jsx';
@@ -27,7 +28,7 @@ import {
   CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "../../../components/charts/LazyRecharts";
 import { useBreakpoint } from "../../../hooks/useBreakpoint";
-import { Badge, Btn, CampoCNPJ, Ic, Inp, Modal, PageHero, Sel, TabRow } from "../../../legacy/ui.jsx";
+import { Badge, Btn, CampoCNPJ, Ic, Inp, Modal, PageHero, Sel } from "../../../legacy/ui.jsx";
 import { RecordMore } from "../../../design-system/primitives/RecordMore.jsx";
 import { ConfirmDialog } from "../../../design-system/patterns/ConfirmDialog.jsx";
 import { CampoCEP } from "../../compras/LegacySupport.jsx";
@@ -88,7 +89,9 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
     situacao:"andamento", endDate:"", tipoPessoa:"PJ", documento:"", razaoSocial:"", inscEstadual:"", inscMunicipal:"",
     email:"", responsavel:"", cep:"", endereco:"", cidade:"", ufEnd:"", tipoContrato:"medicao",
     banco:"", agencia:"", conta:"", retISS:"", retINSS:"", retISSQuem:"fonte", retINSSQuem:"fonte" };
-  const [view,        setView]        = useState(contratoInicial?.contratoId ? "medicoes" : isMobile?"cadastro":"kanban");
+  const [view,        setView]        = useWorkspaceState("terc","view",isMobile?"cadastro":"kanban",obraIdFixo);
+  // Vindo de um contrato da obra, Medições vale mais que a visão lembrada.
+  useEffect(() => { if (contratoInicial?.contratoId) setView("medicoes"); }, [contratoInicial?.contratoId,setView]);
   const [weekOffset,  setWeekOffset]  = useState(0);
   const [modal,       setModal]       = useState(false);
   const [form,        setForm]        = useState(emptyT);
@@ -101,9 +104,10 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
   const [notaTercId,setNotaTercId]=useState("");
   const [filterObra,  setFilterObra]  = useState(obraIdFixo||"all");
   useSyncedWorkObra(filterObra,setFilterObra,{allowedIds:(data.obras||[]).map(o=>o.id),fixed:obraIdFixo,allValue:"all"});
-  const [filterSpec,  setFilterSpec]  = useState("all");
-  const [searchTerc,  setSearchTerc]  = useState("");
+  const [filterSpec,  setFilterSpec]  = useWorkspaceState("terc","spec","all",obraIdFixo);
+  const [searchTerc,  setSearchTerc]  = useWorkspaceState("terc","search","",obraIdFixo);
   const [expanded,    setExpanded]    = useState(null);
+  const [todosDocs,   setTodosDocs]   = useState(false);
   const [cancelContract,setCancelContract]=useState(null);
   const [inactivateContract,setInactivateContract]=useState(null);
   const [cancelReason,setCancelReason]=useState("");
@@ -350,13 +354,13 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
     showToast("Contrato cancelado e preservado no histórico.");
   };
 
-  const toggleActive = async id => {
-    const terceirizados = allTerc.map(t => t.id === id ? { ...t, active: !t.active } : t);
-    const result=await update({ ...data, terceirizados });
+  const toggleActive = async ({ id, name, active }) => {
+    const reativar = active === false;
+    const result=await update(atual => ({ ...atual, terceirizados: (atual.terceirizados || []).map(t => t.id === id ? { ...t, active: reativar } : t) }));
     if(result&&result.ok===false){
       showToast(result.reason||"O servidor não confirmou a alteração. Tente novamente.","error");return;
     }
-    showToast("Status atualizado.");
+    showToast(`Contrato de ${name} ${reativar ? "reativado" : "inativado"}.`);
   };
 
   const savePay = async terc => {
@@ -1018,24 +1022,33 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
     return etapas.reduce((s, e) => s + Number(e.valor || 0) * (acum[e.id] || 0) / 100, 0) / base * 100;
   };
 
+  // O contrato pode estar fora dos filtros atuais: abrir o cadastro os limpa.
+  const abrirCadastro = id => {
+    if (!filteredTerc.some(t => t.id === id)) { setSearchTerc(""); setFilterSpec("all"); if (!obraIdFixo) setFilterObra("all"); }
+    setExpanded(id);
+    setView("cadastro");
+    window.setTimeout(() => document.getElementById(`terceiros-detalhes-${id}`)?.scrollIntoView?.({ block: "center" }), 0);
+  };
   const abrirContrato = t => {
     if (podeGerenciarMedicoes) {
       setTercSel(t.id);
       setView("medicoes");
       return;
     }
-    setExpanded(t.id);
-    setView("cadastro");
+    abrirCadastro(t.id);
   };
+  const abrirNovoContrato = () => { setForm(contractDraft||novoContratoVazio()); setModal(true); };
   const abrirMedicoesDe = id => { setTercSel(id); setView("medicoes"); };
   const tabsTerceiros = [
     ["kanban","Quadro",filteredTerc.length],
     ["cadastro","Cadastro",filteredTerc.length],
     ...(podeGerenciarMedicoes ? [["medicoes","Medições",medicoesAPagar.length+medicoesAguardandoAprovacao.length]] : []),
     ...(podeGerenciarPagamentos ? [["pagamentos","Pagamentos",pendingCount]] : []),
-  ];
+  ].map(([id,label,count]) => ({ id, label, count: count || null }));
+  const filtrando = Boolean(searchTerc.trim()) || filterSpec !== "all" || (!obraIdFixo && filterObra !== "all");
+  const limparFiltros = <Btn v="secondary" onClick={()=>{setSearchTerc("");setFilterSpec("all");if(!obraIdFixo)setFilterObra("all");}}>Limpar filtros</Btn>;
   const resumoTerceiros = [
-    ["Ativos", activeTerc.length, "Sem concluídos e paralisados"],
+    ["Ativos", activeTerc.length, `${obraIdFixo ? "Nesta obra" : "Todas as obras"}, sem concluídos e paralisados`],
     totalWeekly > 0 ? ["Custo semanal", fmt(totalWeekly), "Previsão recorrente"] : ["Custo semanal", "Não se aplica", "Só contratos semanais ou por diária"],
     ["Contratado", fmt(totalContracts), `${contar(kanbanTerc.length,"contrato","contratos")}, com os encerrados`],
     semPagamentos
@@ -1057,12 +1070,10 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
         description={semPagamentos
           ? "Cadastros, contratos, documentos e alocação da equipe subcontratada."
           : "Contratos, medições, documentos e pagamentos da equipe subcontratada."}
-        actions={podeGerenciarContratos && <Btn onClick={() => { setForm(contractDraft||novoContratoVazio()); setModal(true); }}>
+        actions={podeGerenciarContratos && <Btn onClick={abrirNovoContrato}>
           <Ic n="plus"/> {contractDraft?"Continuar cadastro":"Novo contrato"}
         </Btn>}
       />
-
-      <ScopeNote title="Resumo e filas">{obraIdFixo ? obraName(obraIdFixo) : "Todas as obras disponíveis"}</ScopeNote>
 
       {/* Resumo operacional: uma faixa única evita quatro cartões concorrentes. */}
       <section className="terceiros-summary" aria-label="Resumo dos terceirizados">
@@ -1089,7 +1100,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
 
       {/* Sub-nav */}
       <div className="terceiros-tabs">
-        <TabRow equal tabs={tabsTerceiros} active={view} onChange={setView}/>
+        <WorkspaceNavigation label="Selecionar visão" items={tabsTerceiros} active={view} onChange={setView}/>
       </div>
 
       {["kanban","cadastro"].includes(view)&&<>
@@ -1099,20 +1110,20 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
               <h3>Prestadores e contratos</h3>
               <p>{contar(filteredTerc.length,"contrato encontrado","contratos encontrados")}</p>
             </div>
+            {filtrando && filteredTerc.length>0 && limparFiltros}
           </div>
           <div className="terceiros-registry-filters">
           <Inp label="Buscar prestador ou documento" value={searchTerc} onChange={setSearchTerc} placeholder="Nome, razão social, CPF ou CNPJ"/>
           <Sel label="Especialidade" value={filterSpec} onChange={setFilterSpec} options={[{v:"all",l:"Todas as especialidades"},...SPECIALTIES.map(s=>({v:s.v,l:s.l}))]}/>
           {obraIdFixo
             ? <Inp label="Obra" value={data.obras.find(o=>o.id===obraIdFixo)?.name||"Obra atual"} onChange={()=>{}} disabled/>
-            : <Sel label="Obra do cadastro" value={filterObra} onChange={setFilterObra} options={[{v:"all",l:"Todas as obras"},...data.obras.map(o=>({v:o.id,l:o.name}))]}/>}
+            : <Sel label="Obra" value={filterObra} onChange={setFilterObra} options={[{v:"all",l:"Todas as obras"},...data.obras.map(o=>({v:o.id,l:o.name}))]}/>}
           </div>
         </section>
         {!filteredTerc.length&&(kanbanTerc.length
-          ? <EmptyState title="Nenhum contrato com estes filtros" description="Confira a obra, a especialidade e a busca."
-              action={<Btn v="secondary" onClick={()=>{setSearchTerc("");setFilterSpec("all");if(!obraIdFixo)setFilterObra("all");}}>Limpar filtros</Btn>}/>
+          ? <EmptyState title="Nenhum contrato com estes filtros" description="Confira a obra, a especialidade e a busca." action={limparFiltros}/>
           : <EmptyState title="Nenhum contrato de terceiro cadastrado" description="Cadastre o prestador e o contrato para acompanhar etapas, medições e pagamentos."
-              action={podeGerenciarContratos&&<Btn v="secondary" onClick={()=>{setForm(contractDraft||novoContratoVazio());setModal(true);}}>Cadastrar contrato</Btn>}/>)}
+              action={podeGerenciarContratos&&<Btn v="secondary" onClick={abrirNovoContrato}>Novo contrato</Btn>}/>)}
       </>}
       {/*  VIEW: KANBAN  */}
       {view === "kanban" && (<>
@@ -1130,16 +1141,17 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
               </div>
             </div>
             <div className="terceiros-doc-alert__list">
-              {documentosPendentes.slice(0, 6).map(doc => (
+              {documentosPendentes.slice(0, todosDocs ? undefined : 6).map(doc => (
                 <div className="terceiros-doc-alert__item" key={doc.id}>
                   <span>
-                    <b>{doc.tercName}</b> · {docTercInfo(doc.tipo).l}
+                    <RecordAction aria-label={`Abrir cadastro de ${doc.tercName}`} onClick={()=>abrirCadastro(doc.tercId)}>{doc.tercName}</RecordAction> · {docTercInfo(doc.tipo).l}
                   </span>
                   <strong data-critical={doc.dias <= 7}>
                     {doc.dias < 0 ? `vencido há ${contar(-doc.dias,"dia","dias")}` : doc.dias === 0 ? "vence hoje" : `vence em ${contar(doc.dias,"dia","dias")}`}
                   </strong>
                 </div>
               ))}
+              {!todosDocs && documentosPendentes.length > 6 && <div><Btn size="sm" v="secondary" onClick={()=>setTodosDocs(true)}>Mais {contar(documentosPendentes.length-6,"documento","documentos")}</Btn></div>}
             </div>
           </section>
         )}
@@ -1173,7 +1185,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                   const alvoKey = `${bloco.obraId}::${col.v}`;
                   const ativa = colunaAlvo === alvoKey;
                   return (
-                    <section key={col.v} className="terceiros-kanban__column" data-dragover={ativa}
+                    <section key={col.v} className="terceiros-kanban__column" data-dragover={ativa} data-empty={!cards.length||undefined}
                       onDragOver={e => { e.preventDefault(); setColunaAlvo(alvoKey); }}
                       onDragLeave={() => setColunaAlvo(c => c === alvoKey ? null : c)}
                       onDrop={() => soltarNaColuna(col.v)}>
@@ -1362,7 +1374,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                               </div>
                               <div>
                                 <strong>{fmt(p.amount)}</strong>
-                                <Btn v="destructive" size="sm" onClick={()=>removePay(p.id)}><Ic n="x"/> Estornar</Btn>
+                                <RecordMore label={`Mais ações do pagamento de ${fmtDateFull(p.date)}`}><Btn v="destructive" size="sm" onClick={()=>removePay(p.id)}>Estornar pagamento</Btn></RecordMore>
                               </div>
                             </div>;
                           })}
@@ -1378,7 +1390,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                             </Btn>}
                             {podeGerenciarContratos && <Btn size="sm" v="secondary" onClick={()=>editarTerc(t)}><Ic n="edit"/> Editar</Btn>}
                             {podeGerenciarContratos && <Btn size="sm" v="secondary" onClick={()=>novoContratoDoPrestador(t)}><Ic n="plus"/> Outra obra</Btn>}
-                            {podeGerenciarContratos && t.active===false && <Btn size="sm" v="secondary" onClick={()=>toggleActive(t.id)}>Reativar</Btn>}
+                            {podeGerenciarContratos && t.active===false && <Btn size="sm" v="secondary" onClick={()=>toggleActive(t)}>Reativar</Btn>}
                             {podeGerenciarContratos && <RecordMore label={`Mais ações do contrato de ${t.name}`}>
                               {t.active!==false && <Btn size="sm" v="destructive" onClick={()=>setInactivateContract(t)}>Inativar</Btn>}
                               <Btn size="sm" v="destructive" onClick={()=>removeTerc(t.id)}><Ic n="x"/> Cancelar contrato</Btn>
@@ -1816,7 +1828,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
         <div className="terceiros-payment-filter">
           {obraIdFixo
             ? <Inp value={data.obras.find(o=>o.id===obraIdFixo)?.name||"Obra atual"} onChange={()=>{}} disabled/>
-            : <Sel label="Filtrar por obra" value={filterObra} onChange={setFilterObra} options={[{v:"all",l:"Todas as obras"},...data.obras.map(o=>({v:o.id,l:o.name}))]}/>}
+            : <Sel label="Obra" value={filterObra} onChange={setFilterObra} options={[{v:"all",l:"Todas as obras"},...data.obras.map(o=>({v:o.id,l:o.name}))]}/>}
         </div>
 
         <div className="terceiros-payment-list">
@@ -2249,7 +2261,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
       <ConfirmDialog open={Boolean(inactivateContract)} onOpenChange={open=>{if(!open)setInactivateContract(null);}} tone="danger"
         title={`Inativar o contrato de ${inactivateContract?.name||""}?`}
         description="O contrato sai do quadro de ativos. Medições, documentos e pagamentos ficam guardados, e Reativar o traz de volta."
-        confirmLabel="Inativar" onConfirm={async()=>{const id=inactivateContract?.id;setInactivateContract(null);if(id)await toggleActive(id);}}/>
+        confirmLabel="Inativar" onConfirm={async()=>{setInactivateContract(null);if(inactivateContract)await toggleActive(inactivateContract);}}/>
       {cancelContract && (()=>{
         const meds=(data.medicoesTerc||[]).filter(m=>registroTerceiroAtivo(m)&&m.tercId===cancelContract.id);
         const pags=(data.pagsTerceiros||[]).filter(p=>registroTerceiroAtivo(p)&&p.tercId===cancelContract.id);

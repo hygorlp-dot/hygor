@@ -52,7 +52,7 @@
     border-radius: var(--arcd-box-radius);
     background:
       linear-gradient(to left, var(--arcd-surface-card) 40%, transparent) right center / var(--arcd-space-6) 100% no-repeat local,
-      linear-gradient(to left, var(--arcd-border-strong), transparent) right center / var(--arcd-space-3) 100% no-repeat scroll,
+      linear-gradient(to left, var(--arcd-border-default), transparent) right center / var(--arcd-space-3) 100% no-repeat scroll,
       var(--arcd-surface-card);
   }
   .equipment-calendar-scroll:focus-visible { outline: 2px solid var(--arcd-focus-ring); outline-offset: 2px; }

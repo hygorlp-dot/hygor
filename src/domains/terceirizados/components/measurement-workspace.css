@@ -16,3 +16,9 @@
 @media (max-width:767px) {
   .third-measurement-finance > summary { font-size:var(--arcd-type-control-touch); }
 }
+/* Quadro: etapa sem contrato fica estreita, mas continua recebendo o cartão. */
+.terceiros-workspace .terceiros-kanban { display:flex; }
+.terceiros-workspace .terceiros-kanban__column { flex:1 0 248px; }
+.terceiros-workspace .terceiros-kanban__column[data-empty] { flex:0 1 160px; min-width:160px; }
+.terceiros-kanban-card__actions summary { padding:var(--arcd-space-1) var(--arcd-space-3); border:var(--arcd-border-width) solid var(--arcd-border-default); border-radius:var(--arcd-radius-control); background:var(--arcd-surface-card); font-size:var(--arcd-type-control); }
+.terceiros-kanban-card__actions summary:hover { background:var(--arcd-surface-muted); }

@@ -25,3 +25,8 @@ it('com cronograma, mantém o percentual e a barra',()=>{
   expect(container.textContent).toContain('40% executado');
   expect(container.textContent).toContain('50% planejado');
 });
+
+it('os indicadores dizem o que contam',()=>{
+  act(()=>root.render(<DesktopTVWork item={item({atrasadas:2})}/>));
+  expect([...container.querySelectorAll('dt')].map(dt=>dt.textContent)).toEqual(['Diário de obra','Atividades atrasadas','Fichas de qualidade abertas','Compras pendentes']);
+});

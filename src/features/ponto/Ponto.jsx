@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { arquivarQuinzena, carregarQuinzenaArquivada, restaurarQuinzena } from "../../api";
 import { Button as StandardButton } from "../../components/ui/button.jsx";
+import { Alert } from "../../components/ui/alert.jsx";
 import { Popover, PopoverAnchor, PopoverContent } from "../../components/ui/popover.jsx";
 import { confirmar } from "../../design-system/confirmacao.js";
 import { contar } from "../../design-system/copy.js";
@@ -11,7 +12,6 @@ import { FilterBar } from "../../design-system/patterns/FilterBar.jsx";
 import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
 import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
 import { Dialog as DesignSystemDialog } from "../../design-system/primitives/Dialog.jsx";
-import { ConfirmDialog } from "../../design-system/patterns/ConfirmDialog.jsx";
 import { RecordMore } from "../../design-system/primitives/RecordMore.jsx";
 import { RecordAction } from "../../design-system/primitives/RecordAction.jsx";
 import { Select as DesignSystemSelect, SelectControl } from "../../design-system/primitives/Select.jsx";
@@ -530,15 +530,16 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
       </div>}
     </div>}
 
-    {falhas.map(falha=><div key={falha.chave} className="flex flex-wrap items-center gap-2 text-sm">
+    {falhas.map(falha=><Alert key={falha.chave} variant="destructive" className="flex flex-wrap items-center gap-2 text-sm">
       <span>O ponto de {falha.emp.name} em {fmtDateFull(falha.date)} não foi salvo. {falha.motivo}</span>
       <Btn v="secondary" size="sm" ariaLabel={`Tentar de novo o ponto de ${falha.emp.name} em ${fmtDateFull(falha.date)}`} onClick={()=>repetirCelula(falha)}>Tentar de novo</Btn>
-    </div>)}
+    </Alert>)}
 
     {employees.length ? <><div className="ponto-geral-legend flex-wrap">
-      {ATTENDANCE_STATUSES.map(st=><span className="ponto-legend-chip" key={st}><span aria-hidden="true" data-record-status-tone={tomStatus(st)}/>{isLeaveStatus(st)?`${st} · `:""}{ATTENDANCE_STATUS_LABEL[st]}</span>)}
+      {ATTENDANCE_STATUSES.map(st=><span className="ponto-legend-chip" key={st}>{isLeaveStatus(st)?<strong>{st}</strong>:<span aria-hidden="true" data-record-status-tone={tomStatus(st)}/>}{ATTENDANCE_STATUS_LABEL[st]}</span>)}
       <span className="ponto-legend-chip"><span aria-hidden="true"/>Sem registro (·)</span>
       {feriadosDoCiclo.map(date=><span key={date}>Feriado {diaLabel(date)}{prIsWeekdayIso(date)?"":` (${semana(date)})`} · {nomesFeriados.get(date)||"Feriado"}</span>)}
+      {isMobile&&<span>Deslize a grade para o lado para ver os outros dias.</span>}
       <span className="ponto-legend-help">Só dias úteis. Teclado: setas mudam de célula; P, M e F marcam; Enter abre as opções.</span>
     </div>
 
@@ -549,18 +550,18 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
           <th className="ponto-col-total" style={{width:larguraDias,minWidth:larguraDias,background:"var(--arcd-surface-muted)",color:"var(--arcd-text-primary)",padding:"var(--arcd-space-2) var(--arcd-space-1)",fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>Dias</th>
           {days.map(date=>{const feriado=feriados.includes(date);return <th className={`ponto-col-dia${feriado?" ponto-feriado":""}`} key={date} title={feriado?(nomesFeriados.get(date)||"Feriado"):""} style={{minWidth:64,background:"var(--arcd-surface-muted)",color:"var(--arcd-text-primary)",padding:"var(--arcd-space-1)",borderLeft:"var(--arcd-border-width) solid var(--arcd-border-default)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}><div style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{diaLabel(date)}</div><div style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{semana(date)}</div>{feriado&&<span className="ponto-feriado-label">Feriado</span>}</th>;})}
         </tr></thead>
-        <tbody>{employees.map(emp=>{const equivalentes=days.reduce((s,d)=>{const st=attendanceFor(emp.id,d)?.status;return s+(st==="P"?1:st==="M"?.5:0);},0);return <tr key={emp.id} style={{borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>
-          <td className="ponto-col-funcionario" style={{position:"sticky",left:0,zIndex:2,background:"var(--arcd-surface-card)",padding:isMobile?"var(--arcd-space-2)":"var(--arcd-space-2) var(--arcd-space-3)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)",minWidth:larguraNome}}>
+        <tbody>{employees.map(emp=>{const equivalentes=days.reduce((s,d)=>{const st=attendanceFor(emp.id,d)?.status;return s+(st==="P"?1:st==="M"?.5:0);},0);return <tr key={emp.id} style={{borderTop:"var(--arcd-border-width) solid var(--arcd-border-subtle)"}}>
+          <td className="ponto-col-funcionario" style={{position:"sticky",left:0,zIndex:2,background:"var(--arcd-surface-card)",padding:isMobile?"var(--arcd-space-2)":"var(--arcd-space-2) var(--arcd-space-3)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-subtle)",minWidth:larguraNome}}>
             <RecordAction className="ponto-employee-name" type="button" onClick={()=>{if(!['admin','rh'].includes(currentUser?.role)){gerarFichaFuncionarioPDF(data,emp,showToast);return;}sessionContext.setItem("arcd_editar_funcionario",emp.id);if(navigateEmployee)navigateEmployee('equipe',{year,month,obraId:filterObra==='all'?'':filterObra});else onTab?.("equipe");}} title="Abrir ficha do funcionário">{emp.name}</RecordAction>
             <div className="ponto-employee-role">{emp.active===false&&'Desligado · '}{emp.role||'Funcionário'} · {obraName(emp.obra)}</div>
           </td>
-          <td className="ponto-col-total" style={{textAlign:"center",fontWeight:"var(--arcd-font-weight-semibold)",fontSize:"var(--arcd-type-table)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>{diasTexto(equivalentes)}</td>
+          <td className="ponto-col-total" style={{textAlign:"center",fontWeight:"var(--arcd-font-weight-semibold)",fontSize:"var(--arcd-type-table)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-subtle)"}}>{diasTexto(equivalentes)}</td>
           {days.map(date=>{
             const cellKey=cellKeyFor(emp.id,date),pending=pendingCellsRef.current.has(cellKey);
             const att=attendanceFor(emp.id,date),st=att?.status,obraId=obraDoRegistro(emp,date,att),fora=!employeeRelevantOnDate(data,emp,date),feriado=feriados.includes(date);
             const foraDeLotacao=st&&obraId&&obraId!==emp.obra;   // trabalhou em obra diferente da lotação
             const aberto=obraCell===cellKey;
-            return <td className={`ponto-dia-cell${feriado?" ponto-feriado":""}`} key={date} style={{padding:"var(--arcd-space-1)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)",borderLeft:"var(--arcd-border-width) solid var(--arcd-border-default)",background:feriado||fora?"var(--arcd-surface-muted)":"var(--arcd-surface-card)",verticalAlign:"top"}}>
+            return <td className={`ponto-dia-cell${feriado?" ponto-feriado":""}`} key={date} style={{padding:"var(--arcd-space-1)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-subtle)",borderLeft:"var(--arcd-border-width) solid var(--arcd-border-subtle)",background:feriado||fora?"var(--arcd-surface-muted)":"var(--arcd-surface-card)",verticalAlign:"middle"}}>
               {fora?<div style={{textAlign:"center",color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-label)"}}>—</div>:<>
                 {/* O toque só abre o menu; nada é gravado antes da escolha. O atestado já
                     confirmado mantém a correção própria, em diálogo. */}
@@ -597,7 +598,7 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
         </tr>;})}</tbody>
       </table>
     </div></> : <EmptyState title="Nenhum funcionário neste recorte" description={`Mostrando ${filterObra==="all"?"todas as obras":obraName(filterObra)}, de ${periodo}. Confira o grupo, o período, a obra e a busca.`}
-      action={busca?<Btn v="secondary" onClick={()=>setBusca("")}>Limpar busca</Btn>:onTab&&["admin","rh"].includes(currentUser?.role)&&<Btn v="secondary" onClick={()=>onTab("equipe")}>Abrir Equipes</Btn>}/>}
+      action={busca?<Btn v="secondary" onClick={()=>setBusca("")}>Limpar busca</Btn>:filterObra!=="all"?<Btn v="secondary" onClick={()=>setFilterObra("all")}>Mostrar todas as obras</Btn>:onTab&&["admin","rh"].includes(currentUser?.role)&&<Btn v="secondary" onClick={()=>onTab("equipe")}>Abrir Equipes</Btn>}/>}
 
     {menu&&<Popover open onOpenChange={aberto=>{if(!aberto)setMenu(null);}}>
       <PopoverAnchor virtualRef={celulaRef}/>
@@ -699,7 +700,6 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
     entrada:"", intervaloSaida:"", intervaloRetorno:"", saida:"",
   });
   const [movementModal, setMovementModal] = useState(null);
-  const [faltaLote, setFaltaLote] = useState(false);
   const [unlockModal, setUnlockModal] = useState(null);
   const [salvandoPonto, setSalvandoPonto] = useState({});   // funcionários com a situação em gravação
   const [attendanceSearch,setAttendanceSearch]=useWorkspaceState('ponto','search','',obraIdFixo);
@@ -746,6 +746,8 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 
+  const loteRef = useRef(null);
+  loteRef.current = { data, list };
   const attendancePageSize=isMobile?6:12;
   const attendancePage=useRecordPage('ponto',list.filter(e=>[e.name,e.role].join(' ').toLocaleLowerCase('pt-BR').includes(attendanceSearch.trim().toLocaleLowerCase('pt-BR'))),JSON.stringify([filterObra,selDate,laborGroup,attendanceSearch,attendancePageSize]),obraIdFixo,attendancePageSize);
   const requireDailyCheck = () => {
@@ -938,7 +940,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
     if(ok)setTimeModal(null);
   };
 
-  const markAll = async (status, confirmado = false) => {
+  const markAll = async status => {
     if (filterObra === "all") {
       showToast("Selecione uma obra específica para marcar todos.", "error");
       return;
@@ -948,8 +950,21 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
       showToast("Este ponto já foi finalizado. Solicite permissão para alterar.", "warn");
       return;
     }
-    if (status === "F" && !confirmado) { setFaltaLote(true); return; }
+    // Só pergunta quando alguém perde uma situação já lançada (ou na falta geral).
+    // O ponto pode chegar de outro aparelho durante a pergunta: se a lista de
+    // trocas mudou, pergunta de novo com os nomes atuais.
+    const trocas=()=>loteRef.current.list.flatMap(e=>{
+      const atual=attStatus(loteRef.current.data,e.id,selDate);
+      return isValidAttendanceStatus(atual)&&atual!==status?[`${e.name} (${ATTENDANCE_STATUS_LABEL[atual]})`]:[];
+    });
+    const rotulo=ATTENDANCE_STATUS_LABEL[status];
+    for(let nomes=trocas(),visto=status==="F"?null:"";nomes.join()!==visto;nomes=trocas()){
+      visto=nomes.join();
+      if(!await confirmar({title:`Marcar ${rotulo} para todos?`,confirmLabel:`Marcar ${rotulo}`,tone:"danger",
+        description:`${contar(loteRef.current.list.length,"funcionário","funcionários")} de ${selectedObra?.name||"esta obra"} em ${fmtDateFull(selDate)}.${nomes.length?`\n\n${contar(nomes.length,"já tem outra situação, que será trocada","já têm outra situação, que será trocada")}: ${nomes.join(", ")}.${status==="F"?" A falta apaga a jornada e a hora extra lançadas.":""}\n\nNão há como desfazer de uma vez.`:""}`}))return;
+    }
 
+    const { data, list }=loteRef.current;
     const next=applyAttendanceStatusBatch({
       data,
       employees:list,
@@ -986,14 +1001,17 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
       <PageHero
         title="Ponto por obra"
         description={`${selectedObra?.name || "Todas as obras"} · ${fmtDateFull(selDate)} · ${registeredCount} de ${list.length} lançados`}
+        actions={["admin","rh"].includes(currentUser?.role)&&<RecordMore label="Mais ações do ponto por obra" text="Mais ações">
+          <AttendancePayMode data={data} currentUser={currentUser} dispatchCommand={dispatchCommand} showToast={showToast} onTab={onTab}/>
+        </RecordMore>}
       />
       <LaborAreaTabs value={laborGroup} onChange={setLaborGroup}/>
 
-      {/* Data e obra lado a lado: a primeira decisão de quem vai lançar. */}
-      <div className="obra-attendance__toolbar">
+      <FilterBar layout="grid" label="Filtros do ponto por obra">
         <Inp label="Data" type="date" value={selDate} onChange={setSelDate} max={today()} />
         {obraIdFixo?<Inp label="Obra" value={data.obras.find(o=>o.id===obraIdFixo)?.name||"Obra atual"} onChange={()=>{}} disabled/>:<Sel label="Obra" value={filterObra} onChange={setFilterObra} options={[{ v: "all", l: "Todas as obras" }, ...data.obras.map(o => ({ v: o.id, l: o.name }))]} />}
-      </div>
+        <Inp label="Pesquisar no ponto" value={attendanceSearch} onChange={setAttendanceSearch} placeholder="Nome ou função"/>
+      </FilterBar>
 
       {/* Feriado: o ponto do dia não muda o pagamento - a folha paga o
           feriado pela obra do último dia trabalhado antes dele. */}
@@ -1033,7 +1051,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
             <p>{diaCompleto?"Falta só confirmar a equipe para liberar jornada, hora extra, observação e função do dia."
               :"O primeiro ponto confirma a equipe automaticamente. Use esta ação somente quando não houver lançamentos hoje."}</p>
           </div>
-          <Btn v="quiet" size="sm" onClick={confirmTeamWithoutChanges}>Confirmar equipe sem alterações</Btn>
+          <Btn v="secondary" size="sm" onClick={confirmTeamWithoutChanges}>Confirmar equipe sem alterações</Btn>
         </div>
       )}
 
@@ -1043,8 +1061,8 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
         </p>
       )}
       {obrasParaFinalizar.length > 0 && <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span>Ponto completo, falta finalizar:</span>
-        {obrasParaFinalizar.map(o => <Btn key={o.obraId} v="secondary" size="sm" ariaLabel={`Abrir ${o.obraName} para finalizar`} onClick={() => setFilterObra(o.obraId)}>{o.obraName}</Btn>)}
+        <span>Ponto completo:</span>
+        {obrasParaFinalizar.map(o => <Btn key={o.obraId} v="secondary" size="sm" onClick={() => setFilterObra(o.obraId)}>Abrir {o.obraName} para finalizar</Btn>)}
       </div>}
 
       {selectedObra && (
@@ -1085,16 +1103,11 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
         <RecordMore label="Mais ações do lote"><Btn v="destructive" size="sm" onClick={()=>markAll("F")} disabled={!selectedObraCanEdit}><Ic n="x" /> Todos com falta</Btn></RecordMore>
       </div>
       </TaskDisclosure>}
-      <ConfirmDialog open={faltaLote} onOpenChange={setFaltaLote} tone="danger" title="Marcar falta para todos?"
-        description={`${contar(list.length,"funcionário","funcionários")} de ${selectedObra?.name || "esta obra"} ficam com falta em ${fmtDateFull(selDate)}.`}
-        confirmLabel="Marcar falta" onConfirm={() => { setFaltaLote(false); markAll("F", true); }}/>
 
       {list.length === 0 ? <EmptyState title="Nenhum funcionário ativo nesta seleção" description="Confira a data, a obra e o grupo, ou a lotação em Equipes."
-        action={podeMovimentarEquipe&&onTab&&<Btn v="secondary" onClick={()=>onTab("equipe")}>Abrir Equipes</Btn>}/> : <>
-        <Inp label="Pesquisar no ponto" value={attendanceSearch} onChange={setAttendanceSearch} placeholder="Nome ou função"/>
-        {attendancePage.rows.length ? <RecordListPagination pagination={attendancePage} label="funcionários no ponto"/>
-          : <EmptyState title="Nenhum funcionário com esta busca" action={<Btn v="secondary" onClick={()=>setAttendanceSearch("")}>Limpar busca</Btn>}/>}
-      </>}
+        action={podeMovimentarEquipe&&onTab&&<Btn v="secondary" onClick={()=>onTab("equipe")}>Abrir Equipes</Btn>}/>
+        : attendancePage.rows.length ? <RecordListPagination pagination={attendancePage} label="funcionários no ponto"/>
+        : <EmptyState title="Nenhum funcionário com esta busca" action={<Btn v="secondary" onClick={()=>setAttendanceSearch("")}>Limpar busca</Btn>}/>}
 
       <div className="obra-attendance__employees">
       {attendancePage.rows.map(e => {
@@ -1115,6 +1128,9 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
         const cardLocked = isAttendanceLocked(data, obraIdPonto, selDate) && !canEditAttendance(data, obraIdPonto, selDate, currentUser?.id);
         const motivoId = `ponto-conferir-${e.id}`;
         const extra = {v:"secondary",size:"sm",disabled:dailyCheckPending,"aria-describedby":dailyCheckPending?motivoId:undefined};
+        // Jornada e hora extra só existem em dia trabalhado.
+        const semPresenca = !["P","M"].includes(status);
+        const extraTempo = semPresenca ? {...extra,disabled:true,"aria-describedby":motivoId} : extra;
         const statusChoices=[["P","check","Presente"],["M","half","Meio dia"],["F","x","Falta"],["FE","calendar","Férias"],["AT","file","Atestado"],["FG","clock","Folga"]];
         const statusButton=([st,icon,label])=><RecordAction key={st} type="button" disabled={salvandoPonto[e.id]} onClick={()=>setAtt(e.id,st)} className="obra-attendance-card__status" data-tone={st} data-selected={status===st} aria-pressed={status===st}><Ic n={icon} s={14}/> {label}</RecordAction>;
 
@@ -1147,14 +1163,15 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
                 </div>
 
                 {/* Tudo o que é raro no dia a dia fica num menu só, sem competir com a presença. */}
-                <RecordMore label={`Mais ações de ${e.name}`} text="Mais ações" className="record-more--end">
+                <RecordMore label={`Mais ações de ${e.name}`} text="Mais ações" className="record-more--end mt-2">
                   <div className="obra-attendance-card__statuses" role="group" aria-label={`Outras situações de ${e.name}`}>{statusChoices.slice(3).map(statusButton)}</div>
                   {dailyCheckPending&&<>
                     <p id={motivoId} className="max-w-64 px-2 text-xs text-muted-foreground">Confirme a equipe de hoje para liberar jornada, hora extra, observação e função do dia.</p>
                     <Btn v="quiet" size="sm" onClick={()=>{conferenciaRef.current?.scrollIntoView?.({block:"center"});conferenciaRef.current?.focus({preventScroll:true});}}>Ir para a conferência</Btn>
                   </>}
-                  <Btn {...extra} onClick={() => openTimekeeping(e)}><Ic n="calendar" /> Jornada</Btn>
-                  <Btn {...extra} onClick={() => { if (requireUnlocked(e)) return; setOtModal(e.id); setOtHours(String(ot)); }}><Ic n="clock" /> Hora extra</Btn>
+                  {semPresenca&&!dailyCheckPending&&<p id={motivoId} className="max-w-64 px-2 text-xs text-muted-foreground">Marque Presente ou Meio dia para liberar jornada e hora extra.</p>}
+                  <Btn {...extraTempo} onClick={() => openTimekeeping(e)}><Ic n="calendar" /> Jornada</Btn>
+                  <Btn {...extraTempo} onClick={() => { if (requireUnlocked(e)) return; setOtModal(e.id); setOtHours(String(ot)); }}><Ic n="clock" /> Hora extra</Btn>
                   <Btn {...extra} onClick={() => { if (requireUnlocked(e)) return; setNoteModal(e.id); setNoteText(note); }}><Ic n="edit" /> Observação</Btn>
                   <Btn {...extra} onClick={() => { if (requireUnlocked(e)) return; setRoleModal(e.id); setRoleText(roleDoDia || e.role || ""); }}><Ic n="edit" /> Função do dia</Btn>
                   {podeMovimentarEquipe && <>
@@ -1168,7 +1185,6 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
         );
       })}
       </div>
-      <AttendancePayMode data={data} currentUser={currentUser} dispatchCommand={dispatchCommand} showToast={showToast} onTab={onTab}/>
 
       {movementModal && <WorkerMovementModal data={data} showToast={showToast} employee={movementModal.emp} initialMode={movementModal.mode} onClose={() => setMovementModal(null)} dispatchAttendanceCommand={dispatchAttendanceCommand} dispatchCommand={dispatchCommand} />}
       {unlockModal && <UnlockRequestModal currentUser={currentUser} onTab={onTab} data={data} dispatchAttendanceCommand={dispatchAttendanceCommand} showToast={showToast} obraId={unlockModal.obraId} date={unlockModal.date} employee={unlockModal.employee} onClose={() => setUnlockModal(null)} />}

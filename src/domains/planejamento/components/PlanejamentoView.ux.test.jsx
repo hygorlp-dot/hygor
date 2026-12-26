@@ -42,10 +42,11 @@ it('põe o cronograma logo após os indicadores e o contexto em um só Mais deta
 it('escreve Atrasada na linha, mostra a legenda e abre a tarefa pelo teclado',async()=>{
   const linha=host.querySelector('.planning-gantt [role=button][tabindex="0"]');
   expect(linha.textContent).toMatch(/Atrasada/);
-  expect(linha.textContent).toContain('Sem antecessora');
+  expect(linha.textContent).not.toMatch(/Avulsa|antecessora/);
   const legenda=host.querySelector('.planning-legend');
   expect(legenda.closest('details')).toBeNull();
-  for(const item of ['A iniciar','Em andamento','Concluída','Crítica','Feriado','Hoje'])expect(legenda.textContent).toContain(item);
+  for(const item of ['Crítica','Atrasada','Não trabalhado','Hoje'])expect(legenda.textContent).toContain(item);
+  for(const item of ['A iniciar','Concluída','Feriado'])expect(legenda.textContent).not.toContain(item);
   await act(async()=>linha.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true})));
   expect(document.body.querySelector('[role=dialog]')).not.toBeNull();
 });
@@ -65,6 +66,28 @@ it('desfaz a última alteração de datas',async()=>{
 it('não oferece desfazer quando a data não foi gravada',async()=>{
   falhar=true;await mudarFim('2025-01-22');
   expect(tarefa().fim).toBe('2025-01-17');expect(botao('Desfazer')).toBeUndefined();
+});
+
+it('datas sem dia trabalhado mostram o erro no campo Fim e não gravam',async()=>{
+  await clicar(host.querySelector('.planning-gantt [role=button][tabindex="0"]'));
+  const dialogo=document.body.querySelector('[role=dialog]'),[ini,fim]=dialogo.querySelectorAll('input[type=date]');
+  for(const [campo,valor] of [[ini,'2025-01-19'],[fim,'2025-01-19']])await act(async()=>{
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(campo,valor);campo.dispatchEvent(new Event('input',{bubbles:true}));});
+  await clicar(botao('Salvar',dialogo));
+  expect(dialogo.textContent).toContain('Não há dia trabalhado entre essas datas.');
+  expect(document.activeElement).toBe(fim);expect(update).not.toHaveBeenCalled();
+});
+
+it('os marcos abrem por botão, na lista e na régua',async()=>{
+  latest={...inicial(),planos:[{...inicial().planos[0],marcos:[{id:'m1',nome:'Vistoria',tipo:'vistoria',data:'2025-01-10'}]}]};
+  await act(async()=>root.render(<App key="marcos"/>));
+  expect(host.querySelector('button[aria-label^="Marco Vistoria"]')).toBeTruthy();
+  await clicar([...host.querySelectorAll('button')].find(b=>b.textContent.startsWith('Vistoria')));
+  expect(document.body.querySelector('[role=dialog]').textContent).toContain('Já concluído');
+});
+
+it('sem custo lançado, a Curva S avisa que só o planejado aparece',async()=>{
+  await clicar(botao('Curva S'));expect(host.textContent).toContain('Ainda não há custo lançado nas tarefas');
 });
 
 it('só remove a tarefa depois de confirmar',async()=>{
