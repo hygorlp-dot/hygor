@@ -13,10 +13,6 @@
 .account-cash__totals{display:flex;flex-wrap:wrap;gap:var(--arcd-space-4) var(--arcd-space-8);margin-block:var(--arcd-space-4);font-variant-numeric:tabular-nums}
 .account-cash__totals dt{color:var(--arcd-text-secondary)}
 .account-cash__totals dd{margin:var(--arcd-space-1) 0 0;font-weight:var(--arcd-font-weight-semibold)}
-.local-account-preview{margin-block:var(--arcd-space-5);padding-block:var(--arcd-space-4);border-block:var(--arcd-border-width) solid var(--arcd-border-default)}
-.local-account-preview p{max-width:75ch;color:var(--arcd-text-secondary)}
-.local-account-preview ul{padding-inline-start:var(--arcd-space-5);overflow-wrap:anywhere}
-.local-account-preview .account-cash{scroll-margin-block-start:80px}
 .planning-cash-timeline{padding-block:var(--arcd-space-3);border-block:var(--arcd-border-width) solid var(--arcd-border-default);margin-block:var(--arcd-space-4)}
 .planning-cash-timeline summary{min-height:44px;align-content:center;cursor:pointer;font-weight:var(--arcd-font-weight-semibold)}
 .planning-cash-timeline h3{font-size:var(--arcd-type-section-title);margin-block:var(--arcd-space-3)}

@@ -13,6 +13,9 @@
 @source '../index.html';
 @source not './**/*.test.*';
 @source not './**/*.stories.*';
+/* Falsos candidatos lidos do código (`value.filter!==x`, tipo JSDoc `[key:string]`):
+   nenhum elemento usa essas classes. */
+@source not inline('filter! [key:string]');
 
 @custom-variant dark (&:is(.dark *));
 
@@ -191,46 +194,9 @@ canvas {
   max-width: 100%;
 }
 
-.login-tech-shell {
-  /* O vídeo ocupa toda a tela: a caixa de acesso é a única interface sobre a
-     imagem, sem painel lateral cinza. */
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  min-height: 100vh;
-  min-height: 100svh;
-  overflow: hidden;
-  background: var(--arcd-login-canvas);
-  isolation: isolate;
-}
-
 /* Feedback de erro: leve shake no Alert de credencial/PIN inválido. */
 
 /* Dot do PIN faz um pop de escala ao ser preenchido, em vez de só trocar de cor. */
-
-@media (max-width: 900px) {
-  .login-tech-shell {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 13rem auto;
-    align-content: start;
-    min-height: 100svh;
-    min-height: 100dvh;
-    overflow: auto;
-    padding: env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom));
-  }
-}
-
-@media (max-width: 900px) and (max-height: 560px) and (orientation: landscape) {
-  .login-tech-shell { grid-template-rows: 8.5rem auto; }
-}
-
-@media (max-width: 480px) {
-  .login-tech-shell {
-    padding-right: var(--arcd-space-3);
-    padding-left: var(--arcd-space-3);
-  }
-}
 
 /* Camada estrutural da aplicação autenticada. */
 .arcd-app-shell {
@@ -451,15 +417,6 @@ canvas {
   border-radius: var(--arcd-radius-control) !important;
   background: var(--arcd-surface-card) !important;
   cursor: text;
-}
-
-/* Preserva a aparência exata do antigo LINK_BTN_STYLE (Dashboard) ao migrar
-   para o Button do design-system (variant="link"): esse variant vem com
-   sublinhado e tamanho de fonte padrão, que o Dashboard nunca teve. */
-.dashboard-link-btn.arcd-button--link {
-  font-size:var(--arcd-type-caption);
-  font-weight: var(--arcd-font-weight-semibold);
-  text-decoration: none;
 }
 
 /* A classe "animUp" já era aplicada a todo painel de modal (ver Modal em
