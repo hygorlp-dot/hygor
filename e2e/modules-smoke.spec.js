@@ -261,6 +261,7 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         await chargeDialog.getByLabel("Desconto (R$)").fill("5,50");
         await expect(chargeDialog.getByText("Líquido previsto: R$ 120,00")).toBeVisible();
         await chargeDialog.getByRole("button",{name:"Cancelar"}).click();
+        await page.getByRole("button",{name:"Descartar alterações",exact:true}).click();
         await rowMenu("rental-lifecycle-qa","Prorrogar / renovar");
         const amendmentDialog=page.getByRole("dialog",{name:/Prorrogar ou renovar · Betoneira QA/});
         await expect(amendmentDialog.getByText("ADITIVO DE PRAZO AUDITÁVEL")).toBeVisible();

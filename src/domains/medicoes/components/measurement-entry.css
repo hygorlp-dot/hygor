@@ -14,7 +14,7 @@
 .measurement-entry-row + .measurement-entry-row { border-top:var(--arcd-border-width) solid var(--arcd-border-default); }
 .measurement-entry-summary { display:flex; align-items:center; justify-content:space-between; gap:var(--arcd-space-3); flex-wrap:wrap; }
 .measurement-entry-actions { display:flex; gap:var(--arcd-space-2); }
-.measurement-entry-modal .arcd-modal-footer { position:sticky; bottom:0; flex:0 0 auto; padding:var(--arcd-space-3); background:var(--arcd-surface-card); border-top:var(--arcd-border-width) solid var(--arcd-border-default); }
+.measurement-entry-modal .arcd-modal-footer { position:sticky; bottom:0; flex:0 0 auto; padding:var(--arcd-space-3); background:var(--arcd-surface-elevated); border-top:var(--arcd-border-width) solid var(--arcd-border-default); }
 .measurement-contract-choices { display:flex; flex-direction:column; gap:var(--arcd-space-3); }
 .measurement-contract-choices button { min-height:56px; white-space:normal; text-align:left; justify-content:space-between; }
 @media (max-width:767px) {

@@ -164,6 +164,7 @@ async function failCalendarSave(page,status,options={}){
  await modal.getByRole('button',{name:'Salvar',exact:true}).click();
  await expect(page.getByTestId('save-status')).toHaveAttribute('data-state',status===403?'idle':status===409?'conflict':'failed',{timeout:20000});
  await modal.getByRole('button',{name:'Cancelar',exact:true}).click();
+ await page.getByRole('button',{name:'Descartar alterações',exact:true}).click();
  return app;
 }
 async function reviewGeneral(page){

@@ -6,6 +6,6 @@
 .biometric-sync__list ul{padding-left:var(--arcd-space-5)}
 .biometric-sync__list li{margin-bottom:var(--arcd-space-3);overflow-wrap:anywhere}
 .biometric-sync__actions{display:flex;flex-wrap:wrap;gap:var(--arcd-space-2)}
-.biometric-sync-modal .arcd-modal-footer{position:sticky;bottom:0;background:var(--arcd-surface-card);border-top:var(--arcd-border-width) solid var(--arcd-border-default);padding:var(--arcd-space-4);z-index:1}
+.biometric-sync-modal .arcd-modal-footer{position:sticky;bottom:0;background:var(--arcd-surface-elevated);border-top:var(--arcd-border-width) solid var(--arcd-border-default);padding:var(--arcd-space-4);z-index:1}
 .biometric-sync [role=alert]{color:var(--arcd-danger-text)}
 @media(max-width:600px){.biometric-sync__actions{display:grid}.biometric-sync__actions button{height:auto;min-height:2.75rem;white-space:normal}}

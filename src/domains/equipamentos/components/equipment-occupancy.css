@@ -76,7 +76,7 @@
     min-inline-size: 168px;
     max-inline-size: 168px;
     padding: var(--arcd-space-1) var(--arcd-space-2);
-    background: var(--arcd-surface-card);
+    background: var(--arcd-surface-elevated);
     border-inline-end: var(--arcd-border-width) solid var(--arcd-border-default);
     text-align: start;
     font-weight: var(--arcd-font-weight-regular);

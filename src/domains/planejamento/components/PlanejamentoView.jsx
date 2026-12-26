@@ -1040,7 +1040,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
 
             {/* Colunas tecnicas fixas: edicao direta sem abrir popup */}
             <div style={{ flexShrink: 0, borderRight: "var(--arcd-border-width) solid var(--arcd-border-default)",
-                          position: isDesktop ? "sticky" : "relative", left: 0, background: "var(--arcd-surface-card)", zIndex: 5,
+                          position: isDesktop ? "sticky" : "relative", left: 0, background: "var(--arcd-surface-elevated)", zIndex: 5,
                           width:LARGURA_TAREFAS }}>
               <div style={{ height: ALTURA_REGUA, borderBottom: "var(--arcd-border-width) solid var(--arcd-border-default)",
                             display:"grid", gridTemplateColumns:COLUNAS_TAREFA, alignItems:"center" }}>
@@ -1589,7 +1589,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                         <tbody>
                           {ffM.linhas.map((l, i) => (
                             <tr key={l.id} style={{ borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)", background: i%2 ? "transparent" : "color-mix(in srgb, var(--arcd-surface-muted) 33%, transparent)" }}>
-                              <td className="brk" style={{ padding:"var(--arcd-space-2)", position:"sticky", left:0, zIndex:1, background: i%2 ? "var(--arcd-surface-card)" : "var(--arcd-surface-muted)", fontWeight:"var(--arcd-font-weight-semibold)", color:"var(--arcd-text-primary)", minWidth:170 }}>{l.nome}</td>
+                              <td className="brk" style={{ padding:"var(--arcd-space-2)", position:"sticky", left:0, zIndex:1, background: i%2 ? "var(--arcd-surface-elevated)" : "var(--arcd-surface-muted)", fontWeight:"var(--arcd-font-weight-semibold)", color:"var(--arcd-text-primary)", minWidth:170 }}>{l.nome}</td>
                               <td style={{ padding:"var(--arcd-space-2)", textAlign:"right", borderLeft:"var(--arcd-border-width) solid var(--arcd-border-default)" }}>
                                 <div style={{ fontWeight:"var(--arcd-font-weight-semibold)", color:"var(--arcd-text-primary)" }}>{fmtCompact(l.total)}</div>
                                 <div style={{ fontSize:"var(--arcd-type-caption)", color:"var(--arcd-text-secondary)" }}>100%</div>

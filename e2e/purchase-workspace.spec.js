@@ -1316,6 +1316,7 @@ for (const width of [390, 1440]) for (const theme of ["marcell", "noite"]) test(
   expect(app.state().movEstoque).toEqual([]);
   await dialog.screenshot({ path: testInfo.outputPath("recebimento-conversao-invalida.png") });
   await dialog.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await page.getByRole("button", { name: "Descartar alterações", exact: true }).click();
   await expect(quickRecord).toBeVisible();
   expect(app.errors).toEqual([]);
 });
