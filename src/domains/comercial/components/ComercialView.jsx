@@ -335,7 +335,8 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
         if(["aceita","rejeitada"].includes(status)&&(!vigente||vigente.valor!==p.valor||vigente.status!==p.status)){mudou=true;return {};}
         return {
         propostas:(atual.propostas||[]).map(x=>x.id===p.id?{...x,status,...(campo?{[campo]:now}:{}),historico:[...(x.historico||[]),{id:uid(),data:now,tipo:"status",texto:`Status: ${status}`}]}:x),
-        leads:(atual.leads||[]).map(x=>x.id===p.leadId?{...x,etapa:status==="enviada"?"proposta_enviada":status==="aceita"?"contrato_elaboracao":status==="negociacao"?"negociacao":x.etapa,etapaDesde:now}:x),
+        leads:(atual.leads||[]).map(x=>{const etapa=status==="enviada"?"proposta_enviada":status==="aceita"?"contrato_elaboracao":status==="negociacao"?"negociacao":x.etapa;
+          return x.id===p.leadId&&etapa!==x.etapa?{...x,etapa,etapaDesde:now}:x;}),
         ...(contratoAuto&&semContrato(atual.contratos)?{contratos:[...(atual.contratos||[]),{...contratoAuto,numero:`CONT-${String((atual.contratos||[]).length+1).padStart(4,"0")}`}]}:{}),
       };},{
         aoConfirmar:()=>{if(mudou)showToast("A proposta mudou enquanto você confirmava. Confira os dados e tente de novo.","error");},
@@ -380,9 +381,9 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
   };
   const salvarCliente=async f=>{
     const documento=soDigitos(f.documento),representanteCpf=soDigitos(f.representanteCpf),conjugeCpf=soDigitos(f.conjugeCpf);
-    const pj=f.tipoPessoa==="PJ",tipoDoc=pj?"CNPJ":"CPF",cpfErrado=cpf=>cpf&&!validarDocumento(cpf,"PF")&&"CPF inválido. Confira os dígitos.";
-    if(recusar(f,{nome:!f.nome?.trim()&&"Informe o nome do cliente.",documento:!documento?`Informe o ${tipoDoc}.`:!validarDocumento(documento,f.tipoPessoa)&&`${tipoDoc} inválido. Confira os dígitos.`,representanteCpf:pj&&cpfErrado(representanteCpf),conjugeCpf:!pj&&["Casado(a)","União estável"].includes(f.estadoCivil)&&cpfErrado(conjugeCpf)}))return;
-    const cliente={...f,id:f.id||uid(),nome:f.nome.trim(),documento,representanteCpf,conjugeCpf,createdAt:f.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
+    const pj=f.tipoPessoa==="PJ",temConjuge=!pj&&["Casado(a)","União estável"].includes(f.estadoCivil),tipoDoc=pj?"CNPJ":"CPF",cpfErrado=cpf=>cpf&&!validarDocumento(cpf,"PF")&&"CPF inválido. Confira os dígitos.";
+    if(recusar(f,{nome:!f.nome?.trim()&&"Informe o nome do cliente.",documento:!documento?`Informe o ${tipoDoc}.`:!validarDocumento(documento,f.tipoPessoa)&&`${tipoDoc} inválido. Confira os dígitos.`,representanteCpf:pj&&cpfErrado(representanteCpf),conjugeCpf:temConjuge&&cpfErrado(conjugeCpf)}))return;
+    const cliente={...f,id:f.id||uid(),nome:f.nome.trim(),documento,representanteCpf,conjugeCpf:!temConjuge&&cpfErrado(conjugeCpf)?"":conjugeCpf,createdAt:f.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
     const lista=f.id?clientes.map(c=>c.id===f.id?cliente:c):[...clientes,cliente];
     setSalvandoComercial("cliente");
     try{

@@ -1,5 +1,4 @@
-// CSS global legado do ERP, injetado por <style>. Saiu de LegacyApp.jsx em 14/12/2026.
-export const LEGACY_GLOBAL_CSS = `
+/* CSS global legado do ERP. LegacyApp o injeta por <style>, depois da folha principal: importe com ?inline. */
 @keyframes chatMentionPulse{0%,100%{box-shadow:var(--arcd-shadow-md)}50%{box-shadow:0 0 0 8px color-mix(in srgb, var(--arcd-focus-ring) 28%, transparent), var(--arcd-shadow-md)}}
 @keyframes chatMessageFlash{0%,100%{outline-color:transparent}35%{outline-color:var(--arcd-focus-ring)}}
 .chat-mention-pulse{animation:chatMentionPulse 1.4s ease-in-out infinite}
@@ -347,4 +346,3 @@ div::-webkit-scrollbar{height:0;width:0}
 @media(max-width:767px){
     .ponto-legend-help{margin-left:0;width:100%}
 }
-`;

@@ -13,7 +13,7 @@ import "./pipeline-board.css";
 const TEMPERATURA = { frio:"Frio", morno:"Morno", quente:"Quente" };
 
 function PipelineCard({ lead, owner, onOpen, onMove, busy, now, focusOnMount }) {
-  const [target, setTarget] = useState(lead.etapa);
+  const [target, setTarget] = useState(COM_ETAPAS.some(([etapa]) => etapa === lead.etapa) ? lead.etapa : "");
   const [moving, setMoving] = useState(false), [error, setError] = useState(""), inFlight = useRef(false);
   const nameRef = useRef(null);
   // Depois de "Mover", o cartão nasce na coluna de destino: o foco volta para ele.
@@ -43,9 +43,10 @@ function PipelineCard({ lead, owner, onOpen, onMove, busy, now, focusOnMount }) 
     </dl>
     <TaskDisclosure summary="Mover etapa"><div className="pipeline-board__move">
       <SelectControl aria-label={`Nova etapa de ${lead.nome}`} value={target} disabled={busy || moving} onChange={event => setTarget(event.target.value)}>
+        {!target && <option value="" disabled>Escolha uma etapa</option>}
         {COM_ETAPAS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </SelectControl>
-      <Button variant="secondary" size="sm" disabled={busy || moving || target === lead.etapa} onClick={move}>{moving ? "Movendo…" : "Mover"}</Button>
+      <Button variant="secondary" size="sm" disabled={busy || moving || !target || target === lead.etapa} onClick={move}>{moving ? "Movendo…" : "Mover"}</Button>
     </div></TaskDisclosure>
     {error && <p role="alert" className="pipeline-board__error">{error}</p>}
   </li>;

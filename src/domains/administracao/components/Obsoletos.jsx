@@ -3,6 +3,7 @@ import { useState } from "react";
 import { EmptyState } from "../../../design-system/patterns/FeedbackState.jsx";
 import { useRecordPage } from "../../../design-system/data/useRecordPage.js";
 import { RecordListPagination } from "../../../design-system/data/RecordListPagination.jsx";
+import { PageHeader } from "../../../design-system/patterns/PageHeader.jsx";
 import { Badge } from "../../../design-system/primitives/Badge.jsx";
 import { confirmar } from "../../../design-system/confirmacao.js";
 import { Tabs as UiTabs, TabsList as UiTabsList, TabsTrigger as UiTabsTrigger } from "../../../components/ui/tabs.jsx";

@@ -506,7 +506,7 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
           <DRERow label="Lucro bruto" value={d.lucroBruto} bold pct={d.margemBruta} marginBase={d.faturamento}/>
           <DRESection title="Caixa do período"/>
           <DRERow label="Recebido em caixa" value={d.recebido}/>
-          <DRERow label="A receber" value={d.aReceber}/>
+          <DRERow label="A receber (saldo até a data)" value={d.aReceber}/>
           <DRERow label="Saldo de caixa" value={d.saldoCaixa} bold pct={d.margemCaixa} marginBase={d.recebido}/>
 
           {d.obra.contractValue>0&&(<>
@@ -793,7 +793,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
             <DRERow label="Lucro bruto" value={dre.lucroBruto} bold pct={dre.margemBruta} marginBase={dre.faturamento}/>
             <DRESection title="Caixa do período"/>
             <DRERow label="Recebido em caixa" value={dre.recebido}/>
-            <DRERow label="A receber" value={dre.aReceber}/>
+            <DRERow label="A receber (saldo até a data)" value={dre.aReceber}/>
             <DRERow label="Saldo de caixa" value={dre.saldoCaixa} bold pct={dre.margemCaixa} marginBase={dre.entradasCaixa}/>
             <DRESection title="Posição acumulada (todas as obras)"/>
             <DRERow label="Faturado acumulado" value={dre.faturadoAcum}/>

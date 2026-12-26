@@ -108,7 +108,7 @@ export default function WorkCashView({data,currentUser,dispatchCommand,showToast
         </div>}
         <section className="work-cash__panel" aria-label="Extrato do caixa">
           <header className="work-cash__row"><h2>Extrato do caixa</h2>
-            {rows.length>0&&<Button variant="quiet" onClick={()=>onReport(obra,cash)}>PDF do extrato</Button>}
+            {rows.length>0&&<Button variant="quiet" onClick={()=>onReport(obra,cash)}>{meses.includes(mes)?"PDF de todos os meses":"PDF do extrato"}</Button>}
           </header>
           {meses.length>1&&<div className="work-cash__movement"><Select label="Mês do extrato" value={meses.includes(mes)?mes:""} onChange={event=>setMes(event.target.value)}>
             <option value="">Todos os meses</option>{meses.map(item=><option key={item} value={item}>{item.split("-").reverse().join("/")}</option>)}

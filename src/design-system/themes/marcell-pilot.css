@@ -95,8 +95,6 @@
   .dashboard-indicators-toggle { display: inline-flex; align-self: flex-start; margin-top: -.25rem; min-height: var(--arcd-button-height-sm); color: var(--arcd-action-primary); }
   .dashboard-tech-hero time { margin-left: var(--arcd-space-2); }
 
-  .arcd-main[data-workspace] .dashboard-quick-action { min-height: var(--arcd-control-height) !important; display: flex; flex-direction: row !important; align-items: center !important; justify-content: flex-start !important; gap: var(--arcd-space-2); padding: var(--arcd-space-2) var(--arcd-space-3) !important; }
-  .arcd-main[data-workspace] .dashboard-quick-action > span { width: 1.25rem !important; height: 1.25rem !important; background: transparent !important; }
   .workspace-disclosure { min-width: 0; border: var(--arcd-border-width) solid var(--arcd-border-default); background: var(--arcd-surface-card); border-radius: var(--arcd-radius-lg); padding: var(--arcd-space-1) var(--arcd-space-4); }
   .workspace-disclosure > summary { min-height: var(--arcd-control-height); align-content: center; cursor: pointer; font-size: var(--arcd-type-body); color: var(--arcd-text-primary); }
   .workspace-disclosure[open] > summary { margin-bottom: var(--arcd-space-3); }

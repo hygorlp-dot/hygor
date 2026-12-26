@@ -189,7 +189,7 @@ export function realEstateKpis(metrics){
       {id:"vgvAvailable",label:"VGV disponível",value:brl(m.vgvAvailable),detail:`Valor geral de vendas · ${m.availableUnits||0} ${m.availableUnits===1?"unidade disponível":"unidades disponíveis"} hoje`,term:"vgv"},
       {id:"vgvSold",label:"VGV vendido",value:brl(m.vgvSold),detail:`${m.salesCount||0} ${m.salesCount===1?"venda":"vendas"} · todo o histórico`},
       {id:"receivable",label:"Saldo a receber",value:brl(m.receivable),detail:`Recebido ${brl(m.received)} · todo o histórico`},
-      {id:"conversionRate",label:"Conversão",value:m.conversionRate?pct(m.conversionRate):"Sem vendas",detail:`${m.activeLeads||0} ${m.activeLeads===1?"lead ativo":"leads ativos"} · todo o histórico`,term:"conversao"},
+      {id:"conversionRate",label:"Conversão",value:m.conversionRate?pct(m.conversionRate):m.salesCount?"Sem leads":"Sem vendas",detail:`${m.activeLeads||0} ${m.activeLeads===1?"lead ativo":"leads ativos"} · todo o histórico`,term:"conversao"},
     ],
     more:[
       {id:"vgvReserved",label:"VGV reservado",value:brl(m.vgvReserved)},

@@ -111,7 +111,7 @@
   .works-card-identity { grid-column: 1; }
   .works-card-metrics { grid-column: 2 / 4; }
   .works-card-health { grid-column: 1; }
-  .works-card-body > :is(.works-alerts,.works-regular) { grid-column: 2 / 4; }
+  .works-card-body > .works-alerts { grid-column: 2 / 4; }
   .works-card-deadline { grid-column: 1; flex-wrap: wrap; }
   .works-card-open { grid-column: 2; }
   .arcd-main[data-workspace] .works-card-footer { grid-column: 3; padding-top: 0 !important; border-top: 0 !important; gap: var(--arcd-space-1); }

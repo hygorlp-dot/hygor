@@ -21,5 +21,5 @@ it('sem vistorias, os zeros ficam neutros e o ranking vazio não mostra a tabela
   expect(host.querySelector('[aria-label="Comparativo da conferência"]')).toBeNull();
   expect(host.textContent).toContain('Ainda não há vistorias no período');
   // Padrão único de vazio (EmptyState da base): ícone, texto e ação no mesmo cartão.
-  expect([...host.querySelectorAll('.arcd-feedback-state[data-state="empty"]')].some(el=>el.textContent.includes('Nenhuma conferência nesta obra'))).toBe(true);
+  expect([...host.querySelectorAll('.arcd-feedback-state[data-state="empty"]')].some(el=>el.textContent.includes('Nenhuma vistoria nesta obra'))).toBe(true);
 });

@@ -398,9 +398,10 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
     }
     return Boolean(result?.ok);
   };
-  // Repete o comando original (o servidor reconhece o mesmo operationId), desde
-  // que o dia continue como estava quando a gravação falhou.
+  // Repete o comando original, desde que o dia continue como estava nesta tela quando
+  // a gravação falhou e a quinzena dele esteja aberta. Vale como marcar de novo.
   const repetirCelula=({chave,emp,date,comando,anterior})=>{
+    if(!diasCiclo.includes(date)){showToast(`Abra a quinzena de ${fmtDateFull(date)} para tentar de novo.`,"error");return;}
     if(bloqueadoPorArquivo()||pendingCellsRef.current.has(chave))return;
     if(JSON.stringify(attendanceFor(emp.id,date)||null)!==anterior){
       setFalhas(lista=>lista.filter(f=>f.chave!==chave));
@@ -469,7 +470,8 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
     if(event.repeat||!["P","M","F"].includes(status))return;
     event.preventDefault();
     const atual=attendanceFor(employee.id,date)?.status;
-    if(atual==="AT")abrirCelula(event.currentTarget,employee,date);
+    // Férias, atestado e outras situações não são trocadas por uma tecla só.
+    if(atual&&!["P","M","F"].includes(atual))abrirCelula(event.currentTarget,employee,date);
     else if(atual!==status&&!pendingCellsRef.current.has(cellKeyFor(employee.id,date)))void salvarCelula(employee,date,{status});
   };
   const situacaoDoMenu=menu&&(attendanceFor(menu.employee.id,menu.date)?.status||null);

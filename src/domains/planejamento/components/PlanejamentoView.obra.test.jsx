@@ -24,7 +24,7 @@ const seletor=()=>[...host.querySelectorAll('label')].find(l=>l.textContent.trim
 it('só repete a escolha da obra quando há obra fora da lista do topo',async()=>{
   await montar();
   expect(seletor()).toBeUndefined();
-  await montar('paused');
+  await montar('done');
   expect(seletor()).toBeTruthy();
 });
 

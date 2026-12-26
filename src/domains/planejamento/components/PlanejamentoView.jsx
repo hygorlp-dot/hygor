@@ -868,7 +868,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
   // A obra vem da Obra em foco, no topo. O campo só aparece quando há obra fora da
   // lista do topo (que mostra as ativas), para ela não ficar inacessível.
   const seletorObra=!obraIdFixo&&obrasComOrc.some(obra=>obra.status==="done")
-    &&<Sel label="Obra" value={obraId} onChange={setObraId} options={obrasComOrc.map(obra=>({v:obra.id,l:obra.name}))}/>;
+    &&<Sel label="Obra" value={obraId} onChange={setObraId} options={(data.obras||[]).filter(obra=>obra.id===obraId||obrasComOrc.includes(obra)).map(obra=>({v:obra.id,l:obra.name}))}/>;
   // Sem obra planejável: orienta o usuário.
   if(syncIssue){
     return <div className="planning-workspace">

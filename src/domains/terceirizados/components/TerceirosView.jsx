@@ -452,7 +452,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
 
   // Sem etapas, o avanço vem do pago: o rótulo diz qual conta é, ou que falta o valor.
   const rotuloAvanco = (t, av) => (t.etapas || []).some(e => Number(e.valor) > 0) ? `${av.toFixed(0)}% medido`
-    : !t.etapas?.length && Number(t.contractValue) > 0 ? `${av.toFixed(0)}% pago` : "Contrato sem valor";
+    : !t.etapas?.length && Number(t.contractValue) > 0 ? `${av.toFixed(0)}% pago` : Number(t.contractValue) > 0 ? "Etapas sem valor" : "Contrato sem valor";
 
   // Kanban POR OBRA. Cada obra com pelo menos um terceirizado vira um quadro
   // próprio; obra sem terceiro não aparece. Ordem: primeiro as obras com MAIS

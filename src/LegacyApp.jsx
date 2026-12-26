@@ -16,7 +16,7 @@ import { Ponto, PontoGeral, pointOperationId } from './features/ponto/Ponto.jsx'
 import { ObraDetalhe } from './features/obra/ObraDetalhe.jsx';
 import { Dashboard, DashboardEngenheiro } from './features/dashboard/Dashboard.jsx';
 import { DEFAULT, normalizeData } from './domains/data/normalize-data.js';
-import { LEGACY_GLOBAL_CSS as G } from './features/shell/global-styles.js';
+import G from './features/shell/legacy-global.css?inline';
 import { BrandMark } from './features/shell/BrandMark.jsx';
 import { DesktopSidebar } from './features/shell/DesktopSidebar.jsx';
 import {DREEmpresa} from './features/dre/DreEmpresa.jsx';

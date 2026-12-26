@@ -100,7 +100,9 @@ export function Config({ data, showToast, currentUser, dispatchAttendanceCommand
   const erroHrEmail = erroEmail(form.hrEmail), erroApproverEmail = erroEmail(form.approverEmail);
   const erroHrPhone = erroWhatsapp(form.hrPhone), erroCompras = erroWhatsapp(form.whatsappCompras);
   const saveCompany = () => {
-    if (erroHrEmail || erroApproverEmail || erroHrPhone || erroCompras) { document.querySelector('main [aria-invalid="true"], [aria-invalid="true"]')?.focus(); showToast("Confira os campos destacados antes de salvar.", "error"); return; }
+    // Valor antigo fora do formato só avisa: quem não mexeu nele consegue salvar o resto.
+    const barra = (erro, campo) => erro && form[campo] !== salvo[campo];
+    if (barra(erroHrEmail,"hrEmail") || barra(erroApproverEmail,"approverEmail") || barra(erroHrPhone,"hrPhone") || barra(erroCompras,"whatsappCompras")) { document.querySelector('main [aria-invalid="true"], [aria-invalid="true"]')?.focus(); showToast("Confira os campos destacados antes de salvar.", "error"); return; }
     executar("empresa", () => saveConfig({}, "Dados da empresa salvos."));
   };
   const saveAliquotas = () => {
