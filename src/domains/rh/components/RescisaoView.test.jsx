@@ -276,3 +276,24 @@ it('Limpar cálculo depois de um envio sem resposta começa outra rescisão, com
   await act(async()=>botao('Salvar no histórico').click());
   expect(ids).toHaveLength(2);expect(ids[1]).not.toBe(ids[0]);
 });
+
+it('na justa causa, 13º e férias vêm desmarcados mas podem ser marcados; ao trocar de motivo voltam marcados',async()=>{
+  await montar();await escolherAna();
+  await escrever(campo('Motivo da rescisão'),'justa_causa');
+  for(const nome of ['13º salário proporcional','Férias proporcionais + 1/3']){
+    expect(campo(nome).checked).toBe(false);expect(campo(nome).disabled).toBe(false);
+  }
+  await act(async()=>campo('13º salário proporcional').click());
+  expect(campo('13º salário proporcional').checked).toBe(true);
+  await escrever(campo('Motivo da rescisão'),'pedido_demissao');
+  expect(campo('13º salário proporcional').checked).toBe(true);
+  expect(campo('Férias proporcionais + 1/3').checked).toBe(true);
+});
+
+it('motivo justa causa herdado do cadastro já vem com 13º e férias desmarcados',async()=>{
+  const d=data();d.employees[0].terminationType='justa_causa';
+  await montar({data:d});await escolherAna();
+  expect(campo('Motivo da rescisão').value).toBe('justa_causa');
+  expect(campo('13º salário proporcional').checked).toBe(false);
+  expect(campo('Férias proporcionais + 1/3').checked).toBe(false);
+});
