@@ -17,9 +17,13 @@ it('a ação principal registra movimento; serviço executado e transferência f
   await render(vazio);
   const principal=botoes().filter(b=>b.getAttribute('data-mrc-role')==='primary'||b.dataset.variant==='primary');
   expect(principal.map(b=>b.textContent.trim())).toEqual(['Registrar movimento']);
-  const servico=botoes().find(b=>b.textContent.includes('Executei um serviço'));
+  // O rótulo diz o efeito no estoque (crítica de 25/12/2026), não só o fato "executei".
+  const servico=botoes().find(b=>b.textContent.includes('Baixar insumos de um serviço'));
   expect(servico).toBeTruthy();
   expect(servico.getAttribute('data-mrc-role')).not.toBe('primary');
+  expect(botoes().some(b=>b.textContent.includes('Executei um serviço'))).toBe(false);
+  await act(async()=>servico.click());
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Baixar insumos de um serviço executado');
   expect(botoes().some(b=>b.textContent.includes('Movimento avulso'))).toBe(false);
 });
 

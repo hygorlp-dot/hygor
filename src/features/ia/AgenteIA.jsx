@@ -5,6 +5,7 @@ import { fmt, fmtDateFull, today } from "../../legacy/format.js";
 import { Badge, Btn, Ic, Inp, PageHero } from "../../legacy/ui.jsx";
 import { FormSection } from "../../design-system/patterns/FormSection.jsx";
 import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
+import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
 import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
 import { calcObraLaborCost } from "../../domains/financeiro/legacy-calculations.js";
 import { contar } from "../../design-system/copy.js";
@@ -459,8 +460,13 @@ export function IntegracaoGemini({ showToast, standalone=false }) {
     {aiStatus.error&&<p style={{fontSize:"var(--arcd-type-label)",color:C.red,marginTop:"var(--arcd-space-2)"}}>{aiStatus.error}</p>}
     {resultadoConfiguracao.mensagem&&<div role="status" style={{marginTop:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-2)",borderRadius:"var(--arcd-box-radius)",background:resultadoConfiguracao.tipo==="sucesso"?`${C.green}0D`:`${resultadoConfiguracao.tipo==="aviso"?C.orange:C.red}0D`,border:`var(--arcd-border-width) solid ${resultadoConfiguracao.tipo==="sucesso"?C.green:resultadoConfiguracao.tipo==="aviso"?C.orange:C.red}55`,fontSize:"var(--arcd-type-label)",fontWeight:600,color:resultadoConfiguracao.tipo==="sucesso"?C.green:resultadoConfiguracao.tipo==="aviso"?C.orange:C.red}}>{resultadoConfiguracao.mensagem}</div>}
     {aiStatus.validationMessage&&<div style={{marginTop:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-2)",borderRadius:"var(--arcd-box-radius)",background:`${C.orange}0D`,border:`var(--arcd-border-width) solid ${C.orange}44`,fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>{aiStatus.validationMessage} <a href="https://aistudio.google.com/app/usage" target="_blank" rel="noreferrer" style={{color:C.blue,fontWeight:600}}>Ver uso e limites ↗</a></div>}
+    {/* Aviso de privacidade antes do campo da chave, em destaque (crítica de 25/12/2026): no fim, em cinza, passava despercebido. */}
+    <Alert variant="warning" role="note" style={{marginTop:"var(--arcd-space-3)"}} data-ia-privacy-notice>
+      <AlertTitle>Antes de conectar: privacidade no nível gratuito</AlertTitle>
+      <AlertDescription>No nível gratuito do Gemini, o Google informa que entradas e respostas podem ser usadas para melhorar os produtos dele, e há limites de uso. Avalie isso antes de enviar documentos sigilosos ou dados pessoais pelas funções de IA.</AlertDescription>
+    </Alert>
     <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-3)",alignItems:"end"}}><Inp label={aiStatus.configured?"Substituir chave de API":"Chave da API Gemini"} type="password" autoComplete="off" value={geminiKey} onChange={setGeminiKey} description="Cole a chave criada no Google AI Studio. Não envie a chave por mensagem ou e-mail."/><div style={{display:"flex",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}><Btn v="primary" onClick={salvarIntegracaoIA} disabled={salvandoIA||!geminiKey.trim()} disabledReason={salvandoIA?"Validando a chave.":"Cole a chave para validar."}><Ic n="check"/> {salvandoIA?"Validando...":aiStatus.configured?"Validar e substituir":"Validar e conectar"}</Btn>{aiStatus.source==="admin"&&<Btn v="destructive" onClick={desconectarIntegracaoIA} disabled={salvandoIA}>Desconectar</Btn>}</div></div>
-    <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-2)"}}>Crie e copie a chave em <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" style={{color:C.blue,fontWeight:600}}>Google AI Studio · Chaves de API ↗</a>. O nível gratuito tem limites de uso e o Google informa que entradas e respostas podem ser usadas para melhorar seus produtos; avalie isso antes de enviar documentos sigilosos ou dados pessoais.</p>
+    <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-2)"}}>Crie e copie a chave em <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" style={{color:C.blue,fontWeight:600}}>Google AI Studio · Chaves de API ↗</a>.</p>
   </div>;
 }
 

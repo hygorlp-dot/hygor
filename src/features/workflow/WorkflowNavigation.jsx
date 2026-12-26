@@ -17,11 +17,31 @@ export function useRememberWorkflowScope(screen,scope){
   useEffect(()=>{rememberScope?.(screen,scope);},[screen,serialized,rememberScope]);
 }
 
+// Marca a faixa de abas quando há abas escondidas à esquerda ou à direita, para a borda
+// esmaecida avisar que dá para rolar (crítica de 25/12/2026: "Prontu…" cortado sem sinal).
+export function useScrollEdges(ref,deps=[]){
+  useEffect(()=>{
+    const faixa=ref.current;
+    if(!faixa)return undefined;
+    const marcar=()=>{
+      faixa.toggleAttribute("data-more-start",faixa.scrollLeft>1);
+      faixa.toggleAttribute("data-more-end",faixa.scrollLeft+faixa.clientWidth<faixa.scrollWidth-1);
+    };
+    marcar();
+    faixa.addEventListener("scroll",marcar,{passive:true});
+    const observador=typeof ResizeObserver==="undefined"?null:new ResizeObserver(marcar);
+    observador?.observe(faixa);
+    return()=>{faixa.removeEventListener("scroll",marcar);observador?.disconnect();};
+  },deps);
+}
+
 export function FlowTabs({label,steps,tools=[],active,onChange,toolsLabel="Consultas e configurações"}){
   const selected=[...steps,...tools].find(item=>item.id===active);
+  const faixa=useRef(null);
+  useScrollEdges(faixa,[steps.length,active]);
   return <section className="workflow-tabs" aria-label={label}>
     <div className="workflow-tabs__mobile"><Select label={label} value={active} onChange={event=>onChange(event.target.value)}><optgroup label="Áreas de trabalho">{steps.map(item=><option key={item.id} value={item.id}>{item.label}{item.count!=null?` · ${item.count}`:""}</option>)}</optgroup>{tools.length>0&&<optgroup label={toolsLabel}>{tools.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</optgroup>}</Select></div>
-    <nav aria-label={label}>{steps.map(item=><Button variant="quiet" key={item.id} type="button" aria-current={active===item.id?"page":undefined} onClick={()=>onChange(item.id)} aria-label={item.count!=null?`${item.label} ${item.count}`:item.label}>
+    <nav ref={faixa} aria-label={label}>{steps.map(item=><Button variant="quiet" key={item.id} type="button" aria-current={active===item.id?"page":undefined} onClick={()=>onChange(item.id)} aria-label={item.count!=null?`${item.label} ${item.count}`:item.label}>
       <span>{item.label}</span>{item.count!=null&&<small>{' '}{item.count}</small>}
     </Button>)}</nav>
     {tools.length>0&&<details className="workflow-tools" key={active} open={tools.some(item=>item.id===active)}>

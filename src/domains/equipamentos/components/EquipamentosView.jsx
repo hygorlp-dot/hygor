@@ -1148,6 +1148,8 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
             {Object.entries(siglaTipo).map(([type,sigla])=><li key={type}><span className="equipment-calendar-swatch" data-state={type} aria-hidden="true">{sigla}</span>{EQUIPMENT_UNAVAILABILITY_LABEL[type]}</li>)}
             <li><span className="equipment-calendar-swatch" aria-hidden="true">—</span>Livre</li>
             <li><span className="equipment-calendar-swatch" data-state="conflict" aria-hidden="true">!</span>Alocado além da frota</li>
+            {/* Legenda fixa do número ao lado da sigla (crítica de 25/12/2026: "L1" com "1" embaixo era críptico). */}
+            {linhas.some(({eq})=>Number(eq.quantidadeTotal||1)>1)&&<li data-calendar-legend="count">Número após a sigla: unidades ocupadas (ex.: L1 = 1 unidade em locação). Número em vermelho abaixo: unidades livres, só quando a frota não basta.</li>}
           </ul>
 
           {linhas.length===0
@@ -1204,7 +1206,8 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                         const contents = <>
                           {open&&<span className="sr-only">Abrir registro de {eq.nome} · </span>}
                           <span className="equipment-calendar__code" aria-hidden={open?undefined:"true"}>{resumoTipos.join(" ")||"—"}</span>
-                          {varias&&<span className="equipment-calendar__free" aria-hidden={open?undefined:"true"}>{disponibilidade.livre}</span>}
+                          {/* Livres só aparecem quando há conflito: no dia normal o número repetido só confundia. */}
+                          {varias&&estourou&&<span className="equipment-calendar__free" data-tone="danger" aria-hidden={open?undefined:"true"}>{disponibilidade.livre}</span>}
                           <span className="sr-only">{open?` · ${titulo}`:titulo}</span>
                         </>;
                         return (
@@ -1227,7 +1230,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
               </table>
             </div>}
           <p id={calendarHelpId} className="equipment-calendar-help">
-            A sigla mostra o que ocupa o dia e quantas unidades; o número abaixo, as unidades livres na frota toda. Valores seguem a obra filtrada. Role a grade para o lado para ver todos os dias; setas navegam e Enter abre o registro.
+            A sigla mostra o que ocupa o dia; o número junto dela, quantas unidades. Quando a frota não basta, o número de unidades livres aparece abaixo, em vermelho. Passe o mouse sobre o dia para ver o detalhe. Valores seguem a obra filtrada. Role a grade para o lado para ver todos os dias; setas navegam e Enter abre o registro.
           </p>
         </>);
       })()}

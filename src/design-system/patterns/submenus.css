@@ -159,3 +159,12 @@
   }
 
 }
+
+/* Faixa de abas de fluxo com abas escondidas: a borda esmaecida avisa que dá para rolar.
+   FlowTabs marca data-more-start/data-more-end conforme a rolagem (crítica de 25/12/2026). */
+@media screen {
+  :root[data-theme] .arcd-main .workflow-tabs > nav[data-more-end] { mask-image: linear-gradient(to right, black calc(100% - var(--arcd-space-8)), transparent); }
+  :root[data-theme] .arcd-main .workflow-tabs > nav[data-more-start] { mask-image: linear-gradient(to right, transparent, black var(--arcd-space-8)); }
+  :root[data-theme] .arcd-main .workflow-tabs > nav[data-more-start][data-more-end] { mask-image: linear-gradient(to right, transparent, black var(--arcd-space-8), black calc(100% - var(--arcd-space-8)), transparent); }
+}
+

@@ -382,7 +382,10 @@ export function ArcdChartTooltip({ active, payload, label, formatter }) {
 
 
 export function ChartLegend({ items=[] }) {
-  return <div style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-3)",flexWrap:"wrap"}}>{items.map(i=><span key={i.label} style={{display:"inline-flex",alignItems:"center",gap:"var(--arcd-space-1)",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:600}}><i style={{width:14,height:3,borderRadius:"var(--arcd-radius-pill)",background:i.color,display:"block"}}/>{i.label}</span>)}</div>;
+  return <div style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-3)",flexWrap:"wrap"}}>{items.map(i=><span key={i.label} style={{display:"inline-flex",alignItems:"center",gap:"var(--arcd-space-1)",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:600}}><i data-shape={i.shape==="bar"?"bar":"line"} style={i.shape==="bar"
+    // Gráfico de barras: a legenda é um quadrado, como a barra; linha fica para gráfico de linhas.
+    ?{width:"var(--arcd-space-2)",height:"var(--arcd-space-3)",borderRadius:"calc(var(--arcd-radius-control) / 3) calc(var(--arcd-radius-control) / 3) 0 0",background:i.color,display:"block"}
+    :{width:14,height:3,borderRadius:"var(--arcd-radius-pill)",background:i.color,display:"block"}}/>{i.label}</span>)}</div>;
 }
 
 

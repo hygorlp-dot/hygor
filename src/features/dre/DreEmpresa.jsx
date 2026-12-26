@@ -3,7 +3,7 @@ import { chamarIA, consultarDreEmpresaCanonico } from "../../api";
 import { Button } from "../../components/ui/button";
 import { contar } from "../../design-system/copy.js";
 import { FilterBar } from "../../design-system/patterns/FilterBar.jsx";
-import { ErrorState } from "../../design-system/patterns/FeedbackState.jsx";
+import { EmptyState, ErrorState } from "../../design-system/patterns/FeedbackState.jsx";
 import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
 import { Termo } from "../../design-system/patterns/Termo.jsx";
 import { Input as DesignSystemInput } from "../../design-system/primitives/Input.jsx";
@@ -144,7 +144,9 @@ function DREEmpresaMensal({ data, showToast, currentUser=null, dispatchCommand=n
         &&["faturamentoTotal","receitaLiquida","ebitda","lucroLiquido"].every(field=>Number.isFinite(report.current?.[field]));
       if(valido)setUltimasLeituras(lidas=>({...lidas,[`${consulta.year}-${consulta.month}`]:new Date()}));
       // Causa só quando se sabe: servidor com erro (status 5xx ou sem status) ≠ resposta válida sem demonstrativo.
-      const causa=Number(report?.status)>=500||!report?.status?"servidor":"sem_demonstrativo";
+      // 4xx é recusa (perfil, período) e também é erro; 200 sem demonstrativo é ausência, não erro.
+      const status=Number(report?.status);
+      const causa=status>=500||!status?"servidor":status>=400?"recusado":"sem_demonstrativo";
       setRespostaRazao(valido?{consulta,report}:{consulta,erro:report?.error||"",causa});
     }).catch(()=>{
       if(ativo)setRespostaRazao({consulta,erro:"",causa:"rede"});
@@ -413,7 +415,7 @@ td.val{text-align:right;font-weight:700;min-width:110px}
 </div>
 <div class="kpis">
   <div class="kpi gold"><p class="kpi-l">Faturamento Bruto</p><p class="kpi-v">R$ ${fmt2(d.faturamentoTotal)}</p></div>
-  <div class="kpi blue"><p class="kpi-l">Lucro Bruto</p><p class="kpi-v ${d.lucroBruto<0?'neg':'pos'}">R$ ${fmt2(d.lucroBruto)}</p></div>
+  <div class="kpi blue"><p class="kpi-l">Lucro bruto</p><p class="kpi-v ${d.lucroBruto<0?'neg':'pos'}">R$ ${fmt2(d.lucroBruto)}</p></div>
   <div class="kpi green"><p class="kpi-l">EBITDA</p><p class="kpi-v ${d.ebitda<0?'neg':'pos'}">R$ ${fmt2(d.ebitda)}</p></div>
   <div class="kpi ${d.lucroLiquido>=0?'green':'red'}"><p class="kpi-l">Lucro Líquido</p><p class="kpi-v ${d.lucroLiquido<0?'neg':'pos'}">R$ ${fmt2(d.lucroLiquido)}</p></div>
 </div>
@@ -437,7 +439,7 @@ td.val{text-align:right;font-weight:700;min-width:110px}
   ${d.outrasDiretas>0?row("(-) Outras despesas diretas de obra",-d.outrasDiretas,"sub"):""}
   ${d.repasseEquipamentosTerceiros>0?row("(-) Repasse dos equipamentos de terceiros",-d.repasseEquipamentosTerceiros,"sub"):""}
   ${d.manutencaoLocacoes>0?row("(-) Manutenção das locações paga pela empresa",-d.manutencaoLocacoes,"sub"):""}
-  <tr class="result"><td>= LUCRO BRUTO</td><td class="val ${d.lucroBruto<0?'neg':'pos'}">R$ ${fmt2(d.lucroBruto)} (${dreMargin(d.receitaLiquida,d.margemBruta)})</td></tr>
+  <tr class="result"><td>= Lucro bruto</td><td class="val ${d.lucroBruto<0?'neg':'pos'}">R$ ${fmt2(d.lucroBruto)} (${dreMargin(d.receitaLiquida,d.margemBruta)})</td></tr>
 
   <tr class="sec"><td>(-) DESPESAS OPERACIONAIS</td><td class="val neg">(R$ ${fmt2(d.totalDespOp)})</td></tr>
   ${GRUPOS_DESP.filter(group=>expenseGroupTotals[group.v]>0).map(group=>`
@@ -523,12 +525,25 @@ td.val{text-align:right;font-weight:700;min-width:110px}
       {seeBankPosition&&<DreBankPosition data={data} year={year} month={month} today={today()} selectedAccount={bankAccount} onAccountChange={setBankAccount}
         onReconcile={record=>navigate?.('conc',{year,month},{action:'review-financial-origin',record:record||{label:'Saldo em conta'}})}/>}
 
-      {razaoCarregando?<LoadingState label="o DRE mensal"/>:!razaoEmpresa?<ErrorState headingLevel={2}
+      {razaoCarregando?<LoadingState label="o DRE mensal"/>:!razaoEmpresa?(respostaAtual.causa==="sem_demonstrativo"
+        // Mês sem demonstrativo calculado pelo servidor: estado vazio neutro, em linguagem simples.
+        // A DRE da empresa não recalcula no navegador; a DRE obras e o Dashboard podem mostrar
+        // uma estimativa local dos lançamentos enquanto o servidor não devolve o demonstrativo.
+        ?<EmptyState headingLevel={2}
+          title={`O DRE de ${period} ainda não foi calculado`}
+          description={<>Este demonstrativo só mostra números calculados e conferidos pelo servidor, e ele ainda não devolveu o resultado deste mês.
+            {" "}Por isso a DRE obras e o Dashboard podem já mostrar valores deste mês: eles usam uma estimativa feita na tela com os lançamentos.
+            {" "}O que fazer: use Tentar novamente. Se continuar sem resultado, confira na Conciliação se os movimentos do mês têm obra e categoria.</>}
+          action={<span className="dre-company-error-actions">
+            <Button variant="secondary" onClick={()=>setNovaConsulta(n=>n+1)}>Tentar novamente</Button>
+            {podeAcessarAba(currentUser,"conc")&&navigate&&<Button variant="quiet" onClick={()=>navigate("conc",{year,month})}>Abrir Conciliação</Button>}
+          </span>}/>
+        :<ErrorState headingLevel={2}
         title={`Não foi possível montar o DRE de ${period}`}
         description={<>{({
           rede:"O servidor não respondeu. Confira a internet e use Tentar novamente.",
           servidor:"O servidor respondeu com erro ao montar o demonstrativo. Use Tentar novamente em alguns minutos; se continuar, avise o administrador.",
-          sem_demonstrativo:"O servidor respondeu, mas não há demonstrativo para este mês. Confira se o mês tem lançamentos e se a Conciliação está em dia, e use Tentar novamente.",
+          recusado:"O servidor recusou a consulta deste demonstrativo. Confira o período e o seu acesso; se o motivo abaixo não ajudar, avise o administrador.",
         })[respostaAtual.causa]||"Use Tentar novamente."}
           {" "}Os números do Dashboard e dos relatórios não mudam por causa deste aviso.
           {respostaAtual.erro?<><br/>Motivo informado pelo servidor: {respostaAtual.erro}</>:null}
@@ -536,7 +551,7 @@ td.val{text-align:right;font-weight:700;min-width:110px}
         action={<span className="dre-company-error-actions">
           <Button variant="secondary" onClick={()=>setNovaConsulta(n=>n+1)}>Tentar novamente</Button>
           {podeAcessarAba(currentUser,"conc")&&navigate&&<Button variant="quiet" onClick={()=>navigate("conc",{year,month})}>Abrir Conciliação</Button>}
-        </span>}/>:<>
+        </span>}/>):<>
       {/* KPI bar */}
       <div className="dre-company-kpis mrc-kpi-strip mrc-kpi-strip--summary">
         {[
@@ -666,7 +681,7 @@ td.val{text-align:right;font-weight:700;min-width:110px}
           {dre.outrasDiretas>0  && <DRow label="(-) Outras despesas diretas de obra" sources={["outrasDiretas"]} value={-dre.outrasDiretas} indent={1}/>}
           {dre.repasseEquipamentosTerceiros>0&&<DRow label="(-) Repasse dos equipamentos de terceiros" sources={["repasseEquipamentosTerceiros"]} value={-dre.repasseEquipamentosTerceiros} indent={1}/>}
           {dre.manutencaoLocacoes>0&&<DRow label="(-) Manutenção das locações paga pela empresa" sources={["manutencaoLocacoes"]} value={-dre.manutencaoLocacoes} indent={1}/>}
-          <DResult label="= Lucro Bruto" value={dre.lucroBruto} pct={dre.margemBruta} size={1}/>
+          <DResult label="= Lucro bruto" value={dre.lucroBruto} pct={dre.margemBruta} size={1}/>
 
           <DSec title="(-) Despesas Operacionais" color={C.orange} value={-dre.totalDespOp}/>
           {GRUPOS_DESP.filter(group=>expenseGroupTotals[group.v]>0).map(group=><div key={group.v}>

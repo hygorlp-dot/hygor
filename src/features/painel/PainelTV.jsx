@@ -111,6 +111,8 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
     <Tabs className="arcd-tv-content" value={visaoAtual} onValueChange={setVisao}><TabsList className="arcd-tv-visoes" aria-label="Visão do Modo TV"><TabsTrigger value="panorama">Panorama executivo</TabsTrigger>{podeVerEquipe&&<TabsTrigger value="equipe">Equipe nas Obras</TabsTrigger>}</TabsList>
     <TabsContent value="panorama" className="arcd-tv-panel-content" hidden={visaoAtual!=="panorama"}>
     <div className="arcd-tv-pagination" role="group" aria-label="Navegação do panorama">
+      {/* Estado visível antes do botão: o rótulo "Retomar rotação" sozinho não dizia que estava pausada. */}
+      <span className="arcd-tv-rotation-state" role="status" data-paused={rotacaoPausada||undefined}>{rotacaoPausada?"Rotação pausada":totalPaginas>1?"Rotação ligada · troca de página a cada 12 s":"Rotação ligada"}</span>
       <Btn v="secondary" size="sm" onClick={()=>setRotacaoPausada(value=>!value)}>{rotacaoPausada?"Retomar rotação":"Pausar rotação"}</Btn>
       {totalPaginas>1&&<>
         <Btn v="secondary" size="sm" iconOnly ariaLabel="Página anterior" onClick={()=>setPagina(p=>(p-1+totalPaginas)%totalPaginas)}><Ic n="chevL"/></Btn>

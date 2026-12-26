@@ -45,3 +45,13 @@ describe('consulta operacional de Equipes',()=>{
   expect(result.unassigned).toBe(1);expect(result.rows.map(row=>row.employee.id)).toEqual(['missing']);
  });
 });
+
+// Atalho de Indicadores (crítica de 25/12/2026): ativos sem nenhuma validade de ASO ou NR cadastrada.
+it('o filtro Sem validade cadastrada mostra só quem não tem nenhuma data de ASO ou NR',()=>{
+  const data={obras:[],employees:[
+    {id:'a',name:'Sem data',active:true},
+    {id:'b',name:'Com ASO',active:true,examExpiresAt:'2030-01-01'},
+  ]};
+  const result=buildEmployeeDirectory(data,{asOf:'2026-12-25',pending:'no_dates'});
+  expect(result.rows.map(row=>row.employee.id)).toEqual(['a']);
+});

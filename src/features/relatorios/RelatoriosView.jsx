@@ -672,9 +672,9 @@ function RelatoriosMensais({ data, showToast }) {
       <ScopeNote title="Indicadores e exportação">{filterObra === "all" ? "Todas as obras" : obraName(filterObra)} · {fullMonth(month)} {year}.</ScopeNote>
 
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(165px,1fr))",gap:"var(--arcd-space-2)"}}>
-        <ReportMetric label="Mão de obra" value={fmt(totals.laborCost)} detail={`${totals.trabalhadores} profissionais ativos`} color={C.yellow} icon="users"/>
+        <ReportMetric label="Mão de obra sem VT/VR" value={fmt(totals.laborCost)} detail={contar(totals.trabalhadores,"profissional ativo","profissionais ativos")} color={C.yellow} icon="users"/>
         <ReportMetric label="Custo por m²" value={totals.areaM2>0?fmt(totalLaborCostPerM2):"Sem área"} detail={`${totals.areaM2.toLocaleString("pt-BR")} m² analisados`} color={totals.areaM2>0?C.green:C.muted} icon="ruler"/>
-        <ReportMetric label="Custo total de mão de obra" value={fmt(totals.totalCost)} detail={`Inclui ${fmt(totals.benefitCost)} em VT/VR`} color={C.blue} icon="wallet"/>
+        <ReportMetric label="Mão de obra com VT/VR" value={fmt(totals.totalCost)} detail={`Sem VT/VR + ${fmt(totals.benefitCost)} em VT/VR`} color={C.blue} icon="wallet"/>
         <ReportMetric label="Registros críticos" value={totals.faltas+totals.semRegistro} detail={`${totals.faltas} faltas · ${totals.semRegistro} sem registro`} color={(totals.faltas+totals.semRegistro)>0?C.red:C.green} icon="alert"/>
       </div>
 
@@ -721,8 +721,8 @@ function RelatoriosMensais({ data, showToast }) {
       </div>
 
       <div style={{ background: "var(--arcd-surface-card)", border: `var(--arcd-border-width) solid var(--arcd-border-default)`, padding: "var(--arcd-space-3)" }}>
-        <h3 style={{ fontFamily:FONT_DISPLAY, color: "var(--arcd-text-primary)", marginBottom: "var(--arcd-space-2)" }}>Maiores custos do mês</h3>
-        {topCost.length === 0 && <p style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)" }}>Nenhum custo lançado no período.</p>}
+        <h3 style={{ fontFamily:FONT_DISPLAY, color: "var(--arcd-text-primary)", marginBottom: "var(--arcd-space-2)" }}>Maiores custos de mão de obra do mês, por profissional</h3>
+        {topCost.length === 0 && <p style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)" }}>Nenhum custo de mão de obra lançado no período. Materiais, terceirizados e equipamentos não entram aqui: confira o custo completo no DRE obras.</p>}
         {topCost.map(i => (
           <div key={`${i.name}-${i.obra}`} style={{ borderTop: `var(--arcd-border-width) solid var(--arcd-border-default)`, padding: "var(--arcd-space-2) 0", display: "flex", justifyContent: "space-between" }}>
             <div><p style={{ fontWeight:600 }}>{i.name}</p><p style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)" }}>{i.obra}</p></div>

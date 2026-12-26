@@ -81,7 +81,7 @@ const RESCISSION_TYPE_TO_DISMISSAL = {
 };
 
 function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, currentUser=null, onTab=null }) {
-  const {navigate}=useWorkflow();
+  const {navigate,intent}=useWorkflow();
   useWorkspaceScroll('equipe',obraIdFixo);
   const { formGrid } = useBreakpoint();
   const podeGerenciarEquipe=["admin","rh"].includes(currentUser?.role);
@@ -123,6 +123,11 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
   const [statusFilter, setStatusFilter] = useWorkspaceState('equipe','status','ativo',obraIdFixo);
   const [pendingFilter,setPendingFilter]=useWorkspaceState('equipe','pending','all',obraIdFixo);
   const [modeFilter,setModeFilter]=useWorkspaceState('equipe','mode','all',obraIdFixo);
+  // Vindo de Indicadores: abre os ativos sem nenhuma validade (ASO ou NR) cadastrada.
+  useEffect(()=>{
+    if(intent?.tabId!=='equipe'||intent.action!=='review-missing-document-dates')return;
+    setStatusFilter('ativo');setPendingFilter('no_dates');
+  },[intent?.sequence]);
   const [expandedId, setExpandedId] = useWorkspaceState('equipe','selectedEmployee',null,obraIdFixo);
   const [dismissalModal, setDismissalModal] = useState(null);
   const [dismissalForm, setDismissalForm] = useState({ endDate:today(), reason:"demissao_sem_justa_causa", notes:"" });

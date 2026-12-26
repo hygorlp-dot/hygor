@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 25/12/2026.
+Revisão do conteúdo: 26/12/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -537,11 +537,11 @@ O painel mostra as informações liberadas para o seu perfil. Obra em foco não 
 
 1. Comece por Pendências de hoje. A linha de resumo diz quantas pendências existem no seu acesso hoje e quantas são críticas. Cada pendência aparece uma vez, da mais grave para a menos grave, com a obra ou área, o motivo e a data. Selecione Abrir para entrar na tela responsável. Quando houver Ver registros, abra para ir direto a cada registro da pendência. Use Todas, RH, Engenharia e as outras áreas para filtrar a lista.
 2. Em Operação em campo, compare presenças, faltas e diários de Hoje e Ontem.
-3. Use Buscar obra no placar no cabeçalho para ir direto ao campo Buscar obra. Digite parte do nome para localizar a obra. A busca funciona junto com o filtro de situação. Selecione Hoje ou Ontem para mudar o dia do ponto e do diário. Leia o motivo em Situação da obra e confira presenças e faltas na coluna do Ponto.
+3. No Placar das obras, use o campo Buscar obra: digite parte do nome para localizar a obra. A busca funciona junto com o filtro de situação. Selecione Hoje ou Ontem para mudar o dia do ponto e do diário. Leia o motivo em Situação da obra e confira presenças e faltas na coluna do Ponto.
 4. No celular, use Ver indicadores na obra para consultar etapa, avanço, custo e prazo. Use Ocultar indicadores para recolher. Em qualquer tela, selecione o nome da obra para abri-la, se o seu perfil puder.
 5. No Desafio dos diários, veja quantos dias faltam para o próximo marco de 1, 3 ou 5. O placar conta um dia por data com diário concluído, nos últimos sete dias.
 6. Na linha da obra, use Abrir rascunho ou Preparar diário para abrir o Diário de obra na data selecionada. Consultar cancelamento abre o diário cancelado somente para leitura. Use Voltar a Dashboard para retomar a data, a busca e o filtro do placar.
-7. Em Mês dos indicadores, use as setas para escolher o mês. Ele muda só os indicadores e a leitura financeira abaixo dele; as pendências e o Placar das obras são sempre os de hoje, e a Obra em foco não filtra o painel. Obras ativas não conta as obras pausadas, que continuam no Placar. Abra Como ler os indicadores para entender cada número. O indicador Pendências críticas conta as pendências marcadas como Crítica na lista.
+7. Em Mês dos indicadores, use as setas para escolher o mês. Ele muda só os indicadores e a leitura financeira abaixo dele; as pendências e o Placar das obras são sempre os de hoje, e a Obra em foco não filtra o painel. Obras ativas não conta as obras pausadas, que continuam no Placar. Abra Como ler os indicadores para entender cada número. O indicador Pendências críticas hoje conta as pendências marcadas como Crítica na lista de hoje; ele não muda quando você troca o mês.
 8. O Calendário da empresa fica recolhido quando não há evento futuro e abre sozinho quando um evento futuro é cadastrado. Use Ver o mês para abrir a grade, Recolher o mês para fechar e Novo evento para cadastrar.
 9. Se Atualizar falhar, a consulta mantém os dados exibidos. Sem conexão, reconecte-se antes de tentar novamente. A mensagem só menciona edição protegida quando houver edição pendente; atualizar não reenvia uma confirmação operacional.
 
@@ -572,6 +572,7 @@ Confirme a hora de Última sincronização, no rodapé. O painel se atualiza soz
 5. Com várias obras, as páginas passam sozinhas. Use Pausar rotação para parar numa página e Retomar rotação para voltar a girar; as setas trocam de página.
 6. No Panorama executivo, use Pausar rotação para manter a página e as fotos atuais. Use Página anterior e Próxima página para navegar. Retomar rotação volta a alternar as obras e as fotos. As atualizações de dados continuam durante a pausa.
 7. No computador, leia os totais na faixa superior. Em cada obra, compare o avanço executado com o planejado e confira o diário, os atrasos, a qualidade e as compras. A primeira pendência e o prazo aparecem no rodapé do quadro da obra.
+8. Acima dos indicadores aparece se a rotação está ligada ou pausada. Obra sem cronograma mostra Sem cronograma, sem barra.
 
 ### Como conferir se deu certo
 
@@ -956,7 +957,7 @@ Confira a obra, o material e a unidade de medida.
 4. Em Movimentos, use Abrir pedido seguido do número para consultar a compra de origem. A ação aparece quando a entrada tem um pedido vinculado e seu perfil pode abrir Compras. Na tela geral, confira todas as obras listadas antes de gerar reposição.
 5. Em Cadastros e análises, abra Insumos ou Composições. Ao cadastrar ou editar, use Salvar ou Cancelar no rodapé.
 6. Para lançar uma entrada, perda, devolução ou ajuste, use Registrar movimento no alto da tela. O formulário abre com o tipo Entrada; troque o Tipo se for outro movimento. Material comprado pela empresa entra pelo recebimento do pedido em Compras: não registre de novo aqui.
-7. Executei um serviço baixa de uma vez os insumos de uma composição. Transferir para outra obra envia o material; o saldo muda na obra de destino quando ela confirmar a chegada.
+7. Baixar insumos de um serviço tira do estoque da obra os materiais da composição do serviço executado; confira a prévia antes de confirmar. Transferir para outra obra envia o material; o saldo muda na obra de destino quando ela confirmar a chegada.
 8. Abaixo do mínimo fica em vermelho só quando há itens a repor.
 
 ### Como conferir se deu certo
@@ -1471,6 +1472,7 @@ Confira a empresa e a obra em foco. Para remuneração, pagamentos e gestão de 
 5. Desligar fica no menu ⋯ da linha, sem abrir a consulta. Informe Último dia trabalhado e Tipo de desligamento e use Confirmar desligamento. Cancelar não grava. Rever saída altera agendamentos; Ver saída consulta uma saída registrada.
 6. Se o ERP já protegeu uma alteração pendente que afeta somente Equipamentos, confirme o desligamento na mesma sessão. A pendência pode ser consultada em Resolver salvamento. Se a pendência também afetar o cadastro ou o ponto, resolva-a antes de confirmar.
 7. Na lista, confira o intervalo de resultados. Anterior e Próxima mostram até 12 registros por página; a busca considera toda a lista disponível, não só a página atual. Alterar o recorte volta à primeira página. Totais e relatórios continuam usando o conjunto completo.
+8. Em Pendências da equipe, Sem validade cadastrada lista quem não tem validade de ASO nem de NR.
 
 ### Como conferir se deu certo
 
@@ -1556,6 +1558,7 @@ Confira a obra, o prestador e o contrato.
 5. No celular, a consulta começa pela lista de contratos. Use os filtros de contratos também no Kanban. Abra Aprovações pendentes para revisar a fila. Saldo das etapas usa os valores das etapas cadastradas; se houver divergência com o contrato, confira a origem antes de corrigir o cadastro.
 6. Os perfis Administração, Engenharia, RH, Financeiro e Suprimentos podem lançar contratos. Use Novo contrato, escolha a obra, preencha o prestador, o tipo de contrato e os valores e salve. Para o mesmo prestador em outra obra, use Outra obra no cartão do contrato. Suprimentos não lança medições nem pagamentos: as medições ficam com a Engenharia, e a aprovação e o pagamento, com o Financeiro.
 7. Os percentuais mostram até duas casas decimais, com vírgula, para facilitar a leitura. Ao entrar no campo, a precisão completa é apresentada. Sair sem editar não arredonda o valor usado no cálculo. Digite com ponto ou vírgula, ou ajuste a barra deslizante. O valor anterior e a diferença continuam baseados na medição original.
+8. Sem contrato pago por semana, a obra mostra sem pagamento semanal.
 
 ### Como conferir se deu certo
 
@@ -1631,7 +1634,7 @@ Escolha Pessoal de obra, Administrativo ou Todos e selecione a competência, ist
 2. Em Projeção da quinzena, confira as diárias em Memória de cálculo. Sem equipe no corte, dias em branco ficam pendentes com reserva zero. Para datas futuras, vale a equipe do dia. Pontos confirmados e salários fixos mantêm seu valor.
 3. Abra o cartão do funcionário. Em Composição do valor bruto, confira dias e valores de trabalho, atestados e feriados pagos. A data abaixo de Atestados é a do dia lançado no ponto.
 4. No celular, abra Competência e escopo para trocar o período ou a obra. Use Buscar funcionário na folha e Próxima para localizar pessoas sem alterar os totais.
-5. Com bloqueio no fechamento, Revisar ponto é a ação principal. Em Pendências para conferir, dias sem registro até hoje conta só dias já passados; o selo do funcionário, dias sem registro na quinzena, inclui os dias que ainda não chegaram.
+5. Com bloqueio no fechamento, Revisar ponto é a ação principal. Em Pendências para conferir, dias sem registro até hoje conta só dias já passados. O cartão do funcionário repete esse número com sem valor: dia sem registro não soma ao pagamento. Em cinza, os demais dias da quinzena, que incluem os que ainda não chegaram. Borda esmaecida nas abas indica que há mais abas ao lado.
 6. Em Fechamento da quinzena, Desconto por atraso: se o RH decidir dispensar os descontos de entrada, marque Não descontar atrasos nesta quinzena. A prévia recalcula a folha dos diaristas de todas as obras, mesmo se houver filtro. A opção já vem desmarcada.
 7. Use Gerar PDF para consultar a seção Composição do valor bruto ou Exportar Excel para abrir a aba Composição do bruto. Os dois mostram as datas dos atestados e os valores no recorte escolhido.
 8. Abra Composição do pagamento para conferir o líquido. Selecione Todos e Todas as obras, abra Fechamento da quinzena, use Fechar quinzena e revise os valores em Confirmar fechamento.
@@ -1695,6 +1698,7 @@ Confirme período, obra e demais filtros.
 3. Confira os totais e a lista que explica o resultado, quando disponível.
 4. Abra o cadastro ou registro de origem para esclarecer divergências.
 5. Este painel mostra quadro, movimentação, adiantamentos e documentação. Para valores de folha, use Consultar Folha quando disponível e escolha obra e período. Custos reconhecidos por competência são consultados no DRE conforme seu perfil; pagamento não deve duplicar custo.
+6. Sem vencidos, mas com ativos sem nenhuma validade cadastrada, Documentação mostra quantos estão sem validade. Ver em Equipes abre essa lista.
 
 ### Como conferir se deu certo
 
@@ -1712,7 +1716,7 @@ Entender o resultado da empresa por mês de referência. Se a receita líquida n
 
 ### Antes de começar
 
-Escolha o período e confira a abrangência da análise. Se aparecer Não foi possível montar o DRE, leia o motivo: confira a Conciliação (movimentos do banco sem obra ou categoria) e use Tentar novamente ou Abrir Conciliação. O aviso diz se o servidor não respondeu, se respondeu com erro ou se o mês não tem demonstrativo, e mostra a hora da última leitura do mês que deu certo nesta sessão. Os resultados, parecer e exportação ficam disponíveis após uma consulta válida.
+Escolha o período e confira a abrangência da análise. O DRE ainda não foi calculado não é erro: o servidor ainda não devolveu o mês, e a DRE obras e o Dashboard podem já mostrar uma estimativa feita na tela. Use Tentar novamente ou Abrir Conciliação. Não foi possível montar o DRE, em vermelho, é erro: o aviso diz a causa e a hora da última leitura que deu certo. Os resultados, parecer e exportação ficam disponíveis após uma consulta válida.
 
 ### Como fazer
 
@@ -1761,6 +1765,7 @@ Selecione a obra e a competência desejada.
 10. No celular, abra Demonstrativo consolidado completo para consultar todas as linhas do resultado. Os indicadores permanecem disponíveis; recolher o demonstrativo apenas organiza a leitura.
 11. Na visão Obra, selecione a obra e abra Conciliação integrada ao DRE. Administradores e usuários do Financeiro sem restrição por obra podem consultar a Chave da NF-e e o ID do Pix. Se houver saldo disponível, use Filtrar registros da nota ou Selecionar esse movimento. Confira Movimento bancário, Registro existente no DRE e Valor a vincular antes de Confirmar vínculo. Para pagamentos diretos do cliente, consulte a baixa registrada. A consulta usa os registros do ERP e não cria pagamentos, notas ou entradas de estoque.
 12. Locação de equipamentos no DRE: o custo entra na obra que usou o equipamento, pelos dias de uso no período, na linha (-) Locação de equipamentos — também quando o equipamento é da própria empresa. A receita da frota só entra quando a locação é recebida, isto é, quando a fatura de locação da competência tem a baixa confirmada no extrato bancário, ou quando um crédito é classificado como receita de locação. No consolidado, ela aparece na linha Locação de equipamentos recebida. Por isso, uma locação para obra própria ainda não recebida deixa o consolidado negativo nesse valor; depois do recebimento, receita e custo se compensam. O PDF e o Excel trazem as mesmas linhas, e elas somam o faturamento total e o total de custos. Despesa paga pelo caixa da obra sem nota, pedido ou medição aparece em (-) Despesas do caixa da obra sem nota. Se aparecer (-) Outros custos sem linha própria (confira as origens), há custo no razão sem linha específica: abra o indicador Total de custos para ver os movimentos.
+13. No cartão da obra, Contrato é a modalidade do contrato, não o custo; Custo do período mostra os grupos do custo. Saldo do contrato a faturar é o que falta faturar. Com uma obra só, o demonstrativo dela fica recolhido, pois repete o consolidado.
 
 ### Como conferir se deu certo
 
@@ -2314,7 +2319,7 @@ Defina a pergunta e escolha qual relatório responde a ela.
 4. Em Caixa de obra, confira o saldo acumulado das obras com caixa ativo.
 5. Em Relatório de compras, use De e Até para filtrar pela data do pedido. Use Obra e Quem pagou para refinar a consulta.
 6. Quando houver impressão ou exportação, confira a prévia antes de compartilhar.
-7. Em Painel analítico, Custo total de mão de obra soma a mão de obra própria e os benefícios VT/VR (vale-transporte e vale-refeição) do período. Não inclui materiais, terceirizados nem equipamentos: para o custo completo da obra, use o DRE obras.
+7. Em Painel analítico, Mão de obra com VT/VR soma a Mão de obra sem VT/VR os benefícios VT/VR (vale-transporte e vale-refeição). Não inclui materiais, terceirizados nem equipamentos: para o custo completo da obra, use o DRE obras.
 
 ### Como conferir se deu certo
 
@@ -2369,6 +2374,7 @@ Tenha o equipamento, fornecedor, obra e período da locação.
 6. Em Detalhes da locação, consulte Faturas para ver valor original, saldo revisado, autor, data e motivo. A revisão atualiza o saldo a receber na Conciliação. A fatura emitida, o que já foi recebido e o cálculo do DRE são preservados.
 7. Em Mapa de ocupação, escolha Mês, Obra e, se quiser, Pesquisar equipamento na mesma barra. A faixa logo abaixo mostra quatro indicadores: Ocupação no mês, por unidade (uma de duas unidades locadas o mês todo dá 50%); Em uso no pico, com as unidades livres no dia de maior uso; Receita de locação (pelo uso); e Repasse a proprietários, com o valor que sobra após o repasse. A legenda fica junto da grade: L Locação, R Reserva, M Manutenção, I Inspeção, T Transporte, A Avaria, B Bloqueio administrativo, Q Quarentena e — Livre; cada estado tem cor e marca próprias, e a Locação tem fundo próprio com uma faixa na base da célula. O dia de hoje fica sublinhado no cabeçalho. Em equipamento com mais de uma unidade, o número junto da sigla é a quantidade ocupada e o número abaixo é a quantidade livre na frota toda. O cabeçalho mostra o dia e o dia da semana, e os fins de semana livres ficam sombreados. Role a grade para o lado para ver todos os dias do mês. Os valores e eventos seguem a Obra escolhida, inclusive obras de clientes; as unidades livres contam a frota toda. Use as setas para andar na grade e Enter para abrir o registro.
 8. Na ARCD, em Locação de equipamentos, abra Histórico de locações até outubro para consultar contratos arquivados por obra ou cliente, equipamento ou código usando Buscar no histórico. Use Anterior e Próxima para percorrer as páginas. O arquivo é somente leitura.
+9. No Mapa de ocupação, o número junto da sigla é a quantidade de unidades (L1: uma em locação). Unidades livres só aparecem, em vermelho, quando a frota não basta.
 
 ### Como conferir se deu certo
 
@@ -2470,6 +2476,7 @@ Use perfil de administrador e crie a chave no Google AI Studio.
 2. Cole a chave em Chave da API Gemini. O botão Validar e conectar só fica ativo com a chave colada.
 3. Use Validar e conectar e confira o selo de situação e o modelo informado.
 4. Para trocar, cole a nova chave e use Validar e substituir. Desconectar remove a chave configurada pelo administrador.
+5. Leia o aviso de privacidade antes do campo da chave.
 
 ### Como conferir se deu certo
 

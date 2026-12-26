@@ -101,7 +101,7 @@ function ModalExecutar({ onClose, onRun, composicoes, obras, obraAtual, materiai
   const temFalta = previa.some(p => p.falta);
 
   return (
-    <Modal title="Executei um serviço" onClose={onClose} wide>
+    <Modal title="Baixar insumos de um serviço executado" onClose={onClose} wide>
       <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
         {composicoes.length === 0 ? (
           <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)",lineHeight:1.55,padding:"var(--arcd-space-2) 0"}}>
@@ -564,7 +564,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
     <div className="stock-workspace" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-box-gap)"}}>
       <PageHeader className="workspace-header" headingLevel={obraIdFixo?2:1} title="Estoque" description="Controle físico dos materiais por obra, com alerta de reposição abaixo do mínimo."
         primaryAction={<Button onClick={novaEntrada}><Plus size={14} aria-hidden="true"/> Registrar movimento</Button>}
-        secondaryActions={<><Button variant="secondary" onClick={()=>setTransfModal({obraOrigemId:obraAtual,obraDestinoId:"",materialId:"",qtd:"",data:today(),descricao:""})}><ArrowLeftRight size={14} aria-hidden="true"/> Transferir para outra obra</Button><Button variant="secondary" onClick={()=>setSrvModal(true)}>Executei um serviço</Button></>}/>
+        secondaryActions={<><Button variant="secondary" onClick={()=>setTransfModal({obraOrigemId:obraAtual,obraDestinoId:"",materialId:"",qtd:"",data:today(),descricao:""})}><ArrowLeftRight size={14} aria-hidden="true"/> Transferir para outra obra</Button><Button variant="secondary" onClick={()=>setSrvModal(true)} title="Informe o serviço e a quantidade executada: os materiais da composição saem do estoque da obra.">Baixar insumos de um serviço</Button></>}/>
 
 
       {obraIdFixo&&<ScopeNote title="Obra do estoque">{nomeObra(obraIdFixo)}</ScopeNote>}

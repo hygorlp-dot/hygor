@@ -51,11 +51,30 @@ it('sem resposta do servidor, o aviso pede para conferir a internet e não inven
   expect(erro.textContent).toContain('Nenhuma leitura deste mês deu certo nesta sessão.');
 });
 
-it('resposta válida sem demonstrativo aponta lançamentos e Conciliação como o que conferir',async()=>{
+// Crítica de 25/12/2026 (P1 números): mês sem demonstrativo calculado não é erro vermelho.
+it('resposta válida sem demonstrativo vira estado vazio neutro que explica a diferença para a DRE obras',async()=>{
+  const navigate=vi.fn();
   api.consultarDreEmpresaCanonico.mockResolvedValueOnce({status:200,source:'sincronizacao_pendente'});
+  await render(navigate);
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  const vazio=container.querySelector('[data-state="empty"]');
+  expect(vazio).not.toBeNull();
+  expect(vazio.textContent).toMatch(/O DRE de .+ ainda não foi calculado/);
+  expect(vazio.textContent).toContain('DRE obras e o Dashboard podem já mostrar valores');
+  expect(vazio.textContent).not.toContain('O servidor respondeu, mas');
+  expect(vazio.textContent).not.toContain('Nenhuma leitura deste mês');
+  const acao=t=>[...vazio.querySelectorAll('button')].find(b=>b.textContent.trim()===t);
+  expect(acao('Tentar novamente')).toBeTruthy();
+  await act(async()=>acao('Abrir Conciliação').click());
+  expect(navigate).toHaveBeenCalledWith('conc',expect.any(Object));
+});
+
+it('recusa do servidor (4xx) continua erro e não é tratada como mês sem demonstrativo',async()=>{
+  api.consultarDreEmpresaCanonico.mockResolvedValueOnce({status:403,error:'Este perfil não tem acesso à DRE.'});
   await render(vi.fn());
   const erro=container.querySelector('[role="alert"][data-state="error"]');
-  expect(erro.textContent).toContain('não há demonstrativo para este mês');
-  expect(erro.textContent).toContain('Conciliação está em dia');
-  expect(erro.textContent).not.toContain('respondeu com erro');
+  expect(erro).not.toBeNull();
+  expect(erro.textContent).toContain('recusou a consulta');
+  expect(erro.textContent).toContain('Este perfil não tem acesso à DRE.');
+  expect(container.querySelector('[data-state="empty"]')).toBeNull();
 });

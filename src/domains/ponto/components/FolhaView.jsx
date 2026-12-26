@@ -321,6 +321,8 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
     [funcionariosParaConferencia, data.attendance, data.changeLog, data.obras, days, holidaysInPeriod, filterObra, hojeConferencia]);
 
   const totalDiasSemRegistro = pendenciasRelatorio.reduce((s, p) => s + p.semRegistro.length, 0);
+  // Mesma conta do topo (até hoje), por funcionário, para o cartão mostrar o número que vale agora.
+  const semRegistroAteHojePorId = useMemo(() => new Map(pendenciasRelatorio.map(p => [p.id, p.semRegistro.length])), [pendenciasRelatorio]);
   const totalSemPix = pendenciasRelatorio.filter(p => p.campos.includes("PIX")).length;
 
   const T = {
@@ -1007,6 +1009,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
       <section className="payroll-checklist" aria-label="Conferência da folha">
         <h3>{pendenciasRelatorio.length?"Pendências para conferir":"Conferência da quinzena"}</h3>
         <p>{contar(pendenciasRelatorio.length,"funcionário com pendência","funcionários com pendência")} · {contar(totalDiasSemRegistro,"dia sem registro até hoje","dias sem registro até hoje")} · {contar(totalSemPix,"PIX ausente","PIX ausentes")}.</p>
+        {totalDiasSemRegistro>0&&<p data-payroll-no-record-note>Dia sem registro não soma valor ao pagamento: lance o ponto para que o dia seja pago.</p>}
         <p>Abra cada funcionário abaixo para conferir a composição. Gerar o relatório não registra um pagamento.</p>
         {canOpenPoint&&pendenciasRelatorio.length>0&&<Btn v="secondary" onClick={openPointForPayroll}>Abrir gestão do ponto</Btn>}
       </section>
@@ -1046,7 +1049,9 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
               {(v.presentes>0||!r.meiTotal)&&<span data-tone={v.presentes>0?"success":"neutral"}>{contar(v.presentes,"presente","presentes")}</span>}
               {v.meiodia>0&&<span data-tone="warning">{contar(v.meiodia,"meio","meios")}</span>}
               {v.faltas>0&&<span data-tone="danger">{contar(v.faltas,"falta","faltas")}</span>}
-              {v.semRegistro>0&&<span data-tone="danger" title="Inclui os dias da quinzena que ainda não chegaram">{contar(v.semRegistro,"dia sem registro na quinzena","dias sem registro na quinzena")}</span>}
+              {/* Até hoje é o que pede ação e não soma valor; o resto da quinzena é só previsão, em tom neutro. */}
+              {(semRegistroAteHojePorId.get(r.id)||0)>0&&<span data-tone="danger" data-payroll-no-record="today">{contar(semRegistroAteHojePorId.get(r.id),"dia sem registro até hoje","dias sem registro até hoje")} · sem valor</span>}
+              {v.semRegistro>(semRegistroAteHojePorId.get(r.id)||0)&&<span data-tone="neutral" data-payroll-no-record="ahead">+{contar(v.semRegistro-(semRegistroAteHojePorId.get(r.id)||0),"dia na quinzena, inclui dias por vir","dias na quinzena, inclui dias por vir")}</span>}
               {!hasIssue&&!r.meiTotal&&<span data-tone="neutral">Ponto conferido</span>}
             </div>
             <div className="payroll-person__amount">

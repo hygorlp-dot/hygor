@@ -34,6 +34,10 @@ function Indicadores({ data,currentUser }) {
   const advances = rhOpenAdvancesSummary(data.advances || []);
   const compliance = rhComplianceSummary(employees, asOf);
 
+  const semValidadeEmDestaque = compliance.withExpiredCount === 0 && compliance.withoutDatesCount > 0;
+  const abrirSemValidade = navigate && podeAcessarAba(currentUser, "equipe")
+    ? () => navigate("equipe", {}, { action: "review-missing-document-dates" }) : null;
+
   const pendentes = employees
     .filter(e => employeeLifecycleStatus(e, asOf) === "ativo")
     .map(e => ({ employee: e, expired: employeeComplianceStatus(e, asOf).expired }))
@@ -53,11 +57,15 @@ function Indicadores({ data,currentUser }) {
           ["Funcionários ativos", headcount.ativo, contar(headcount.total, "cadastro no total", "cadastros no total")],
           ["Saídas agendadas", headcount.desligamento_agendado, "Último dia já informado", headcount.desligamento_agendado ? "warning" : undefined],
           ["Adiantamentos em aberto", fmt(advances.total), contar(advances.count, "lançamento", "lançamentos"), advances.total ? "warning" : undefined],
-          ["Documentação vencida", compliance.withExpiredCount, compliance.withoutDatesCount
-            ? contar(compliance.withoutDatesCount, "ativo sem validade informada", "ativos sem validade informada")
-            : `de ${contar(compliance.activeCount, "ativo", "ativos")}`, compliance.withExpiredCount ? "danger" : undefined],
-        ].map(([label, value, detail, tone]) => <div key={label} className="mrc-kpi-strip__item" data-tone={tone}>
+          // Zero vencido sem nenhuma validade cadastrada não é "em dia": o alerta é a falta da data (crítica de 25/12/2026).
+          semValidadeEmDestaque
+            ? ["Documentação", contar(compliance.withoutDatesCount, "sem validade", "sem validade"), "Vencimento não conferido: cadastre a validade em Equipes", "warning", "documentacao"]
+            : ["Documentação vencida", compliance.withExpiredCount, compliance.withoutDatesCount
+              ? `${contar(compliance.withoutDatesCount, "ativo sem validade informada", "ativos sem validade informada")}`
+              : `de ${contar(compliance.activeCount, "ativo", "ativos")}`, compliance.withExpiredCount ? "danger" : undefined, "documentacao"],
+        ].map(([label, value, detail, tone, key]) => <div key={key||label} className="mrc-kpi-strip__item" data-tone={tone} data-kpi={key}>
           <span className="mrc-kpi__label">{label}</span><strong className="mrc-kpi__value">{value}</strong><small className="mrc-kpi__detail">{detail}</small>
+          {key==="documentacao"&&compliance.withoutDatesCount>0&&abrirSemValidade&&<Button variant="link" size="sm" onClick={abrirSemValidade}>Ver em Equipes</Button>}
         </div>)}
       </div>
       <p style={{ fontSize: "var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>No mês: {contar(turnover.admissions, "admissão", "admissões")} e {contar(turnover.terminations, "desligamento", "desligamentos")}.</p>
