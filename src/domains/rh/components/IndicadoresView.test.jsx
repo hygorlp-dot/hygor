@@ -25,7 +25,7 @@ it("zero vencido sem validade cadastrada vira alerta de falta de validade, com a
   expect(item.textContent).not.toContain("Documentação vencida");
   expect(container.querySelectorAll(".mrc-kpi-strip__item")).toHaveLength(4);
   expect(item.textContent).toContain("Vencimento não conferido");
-  expect(container.textContent).not.toContain("Documentos e certificações");
+  expect(container.querySelector('[role="status"]').textContent).toContain("vencimento desconhecido");
   act(() => item.querySelector("button").click());
   expect(navigate).toHaveBeenCalledWith("equipe", { obraId: "" });
   expect(views.get(JSON.stringify(["equipe", "", "pending"]))).toBe("no_dates");
@@ -83,7 +83,7 @@ it("indicador zerado não abre lista vazia; a caixa de documentos aparece quando
   const item = rotulo => [...container.querySelectorAll(".mrc-kpi-strip__item")].find(i => i.textContent.startsWith(rotulo));
   for (const rotulo of ["Saídas agendadas", "Adiantamentos"]) expect(item(rotulo).querySelector("button")).toBeNull();
   expect(item("Funcionários ativos").querySelector("button")).not.toBeNull();
-  expect(container.textContent).toContain("Documentos e certificações1 ativo com ASO ou treinamento (NR) vencido. Sem a validade cadastrada em Equipes, o vencimento não é conferido.");
+  expect(container.textContent).toContain("1 ativo com ASO ou treinamento (NR) vencido. Sem a validade cadastrada em Equipes, o vencimento não é conferido.");
 });
 
 it("sem nenhum vencido, o atalho de validade aparece uma vez só, no indicador", () => {
@@ -100,4 +100,28 @@ it("compara com o mês anterior e diz quem entrou e quem saiu", () => {
   const itens = [...container.querySelectorAll(".mrc-task-disclosure li")].map(li => li.textContent);
   expect(itens).toHaveLength(2);
   expect(itens[0]).toContain("Ana · Entrou em 01/");expect(itens[1]).toContain("Caio · Saiu em 01/");
+});
+
+// Crítica de 26/12/2026: "Nenhum funcionário ativo com ASO ou NR vencido" com ninguém tendo validade cadastrada.
+it("o cartão de documentos abre com quantos estão sem validade, em tom de alerta, e não afirma que ninguém venceu", () => {
+  montar({ employees: [{ id: "e1", name: "Ana", active: true }, { id: "e2", name: "Bia", active: true }], advances: [] }, vi.fn());
+  const cartao = [...container.querySelectorAll("h2")].find(h => h.textContent === "Documentos e certificações").parentElement;
+  const alerta = cartao.querySelector("h2 + [data-tone]");
+  expect(alerta.textContent).toBe("2 sem validade de ASO/NR — vencimento desconhecido");
+  expect(alerta.dataset.tone).toBe("warning");
+  expect(alerta.className).toContain("text-(--arcd-warning-text)");
+  expect(alerta.querySelector("[data-alert-icon]")).toBeTruthy();
+  expect(cartao.textContent).not.toContain("Nenhum funcionário ativo com ASO");
+});
+
+it("sem pendência de validade, o cartão não mostra alerta", () => {
+  montar({ employees: [{ id: "e1", name: "Ana", active: true, examExpiresAt: "2099-01-01" }], advances: [] }, vi.fn());
+  expect(container.querySelector('[data-tone="warning"]')?.textContent || "").not.toContain("sem validade de ASO/NR");
+});
+
+it("cada indicador diz qual lista abre, sem quatro Ver lista iguais", () => {
+  montar({ employees: [{ id: "e1", name: "Ana", active: true }], advances: [{ id: "a1", empId: "e1", amount: 50 }] }, vi.fn(), "admin");
+  const atalhos = [...container.querySelectorAll(".mrc-kpi__action .underline")].map(s => s.textContent);
+  expect(atalhos).toEqual(["Ver os ativos", "Ver quem tem adiantamento", "Ver quem está sem validade"]);
+  expect(new Set(atalhos).size).toBe(atalhos.length);
 });

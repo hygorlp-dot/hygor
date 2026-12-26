@@ -394,7 +394,7 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
         primaryAction={sec === "categorias" ? <Btn onClick={()=>setCatModal({ v:"", l:"" })}><Ic n="plus"/> Nova categoria</Btn> : lista?.itens.length ? botaoNovo : undefined}/>
 
       {/*  MENU  */}
-      {sec === "menu" && <Inp label="Pesquisar em todos os cadastros" value={busca} onChange={setBusca}/>}
+      {sec === "menu" && <Inp label="Pesquisar unidades, insumos, fornecedores e terceirizados" value={busca} onChange={setBusca}/>}
       {geral && (geral.length ? geral.map(([id, l, itens]) => <section key={id} className="grid gap-2">
         <h2 className="arcd-heading-card">Em {l.nomes}</h2>
         {itens.slice(0,5).map(item => <CadastroLinha key={item.id} {...l.linha(item)} onDel={undefined}/>)}

@@ -1119,16 +1119,18 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
         </TaskDisclosure>
       )}
 
-      {dailyCheckPending && (
+      {/* No celular a conferência fica recolhida, para Presente, Meio dia e Falta subirem. */}
+      {dailyCheckPending && <TaskDisclosure enabled={isMobile} summary={diaCompleto?"Conferência da equipe pendente":"Conferência da equipe de hoje"}>
         <div className="obra-attendance__daily-check" ref={conferenciaRef} tabIndex={-1}>
           <div>
             <p className="obra-attendance__daily-check-title">{diaCompleto?"Tudo lançado. Falta confirmar a equipe.":"Conferência rápida da equipe"}</p>
             <p>{diaCompleto?"Depois disso você lança horas e jornada."
               :"O primeiro ponto já confirma a equipe. Use o botão só se hoje não houver lançamentos."}</p>
           </div>
-          <Btn v="secondary" size="sm" {...envio("equipe")} onClick={confirmTeamWithoutChanges}>A equipe está certa</Btn>
+          {/* Grava só a conferência do dia (nenhum ponto): ninguém entrou, saiu ou mudou de obra. */}
+          <Btn v="secondary" size="sm" {...envio("equipe")} onClick={confirmTeamWithoutChanges}>Confirmar equipe sem mudanças</Btn>
         </div>
-      )}
+      </TaskDisclosure>}
 
       {filterObra === "all" && <TaskDisclosure summary={obrasParaFinalizar.length ? `Finalizar o ponto (${contar(obrasParaFinalizar.length,"obra completa","obras completas")})` : "Marcar todos ou finalizar"}>
         <p className="obra-attendance__helper">
@@ -1235,7 +1237,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
                 <div className="obra-attendance-card__statuses" role="group" aria-label={`Outras situações de ${e.name}`}>{statusChoices.slice(3).map(statusButton)}</div>
                 {dailyCheckPending&&<>
                   <p id={motivoId} className="max-w-64 px-2 text-xs text-muted-foreground">Confirme a equipe de hoje para liberar jornada, hora extra, observação e função do dia.</p>
-                  <Btn v="quiet" size="sm" onClick={()=>{conferenciaRef.current?.scrollIntoView?.({block:"center"});conferenciaRef.current?.focus({preventScroll:true});}}>Ir para a conferência</Btn>
+                  <Btn v="quiet" size="sm" onClick={()=>{const recolhida=conferenciaRef.current?.closest("details");if(recolhida)recolhida.open=true;conferenciaRef.current?.scrollIntoView?.({block:"center"});conferenciaRef.current?.focus({preventScroll:true});}}>Ir para a conferência</Btn>
                 </>}
                 {semPresenca&&!dailyCheckPending&&<p id={motivoId} className="max-w-64 px-2 text-xs text-muted-foreground">Marque Presente ou Meio dia para liberar jornada e hora extra.</p>}
                 {!tempoNoCartao && botoesTempo}

@@ -377,3 +377,21 @@ it("diz quem não tem nenhum dia lançado e o detalhe leva ao próximo com pend�
   expect(document.activeElement).toBe(linha("Caio Vazio").querySelector(".payroll-person__trigger"));
   expect(proximo()).toBeUndefined();
 });
+
+// Crítica de 26/12/2026: "2 feriados pagos" ao lado de líquido R$ 0,00 sem explicação.
+it('na linha da pessoa, o feriado pago mostra o valor e, sem valor, diz que falta a diária, sem mudar o líquido', () => {
+  vi.useFakeTimers(); vi.setSystemTime(new Date(2026,9,20,12));
+  const attendance = {};
+  for(const day of [6,7,8,9,13,14,15,16,19,20]) attendance[`2026-10-${day.toString().padStart(2,'0')}`]={status:'P',obraId:'adm'};
+  const cenario=dailyRate=>({config:{},employees:[{id:'e',name:'Funcionário global',active:true,obra:'adm',dailyRate}],
+    obras:[{id:'adm',name:'Obra por administração'}],attendance:{e:attendance},changeLog:[],advances:[]});
+  container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  const linha=()=>container.querySelector('.payroll-person__work').textContent;
+  const total=()=>container.querySelector('.payroll-summary-strip__net strong').textContent;
+  act(()=>root.render(<Folha data={cenario(100)} showToast={()=>{}}/>));
+  expect(linha()).toMatch(/1 feriado pago \(R\$\s*100,00\)/);
+  expect(total()).toMatch(/1\.100,00/);
+  act(()=>root.render(<Folha data={cenario(0)} showToast={()=>{}}/>));
+  expect(linha()).toContain('1 feriado pago sem valor: diária não informada');
+  expect(total()).toMatch(/R\$\s*0,00/);
+});

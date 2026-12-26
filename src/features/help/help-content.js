@@ -787,7 +787,7 @@ export const HELP_GUIDES = [
   steps:[
    'Confira a data. O nome abre a ficha conforme seu acesso.',
    'Marque Presente, Meio dia ou Falta. Férias e mais, no cartão, reúne outras situações e observações. Jornada e Hora extra aparecem no cartão depois de Presente ou Meio dia, com a equipe conferida; antes disso, ficam em Férias e mais com o motivo do bloqueio. Observação e função também exigem a equipe conferida. No resumo, Sem registro mostra só quem falta. Com o foco nos botões do cartão, as teclas P, M e F marcam. Para atestado, abra Férias e mais e escolha Atestado. Confira funcionário e data, use Selecionar imagem do atestado e depois Confirmar e anexar. Se a imagem ainda não estiver disponível, use Registrar AT e anexar depois. Para completar um atestado já marcado, abra Anexar atestado.',
-   'Com uma obra selecionada, Todos presentes marca a equipe toda; se alguém já tiver falta, férias, atestado ou outra situação, a tela mostra os nomes e pede confirmação antes de trocar. Todos com falta fica no menu ⋯ do lote e sempre pede confirmação. Use A equipe está certa só quando não houver lançamentos no dia.',
+   'Com uma obra selecionada, Todos presentes marca a equipe toda; se alguém já tiver falta, férias, atestado ou outra situação, a tela mostra os nomes e pede confirmação antes de trocar. Todos com falta fica no menu ⋯ do lote e sempre pede confirmação. Confirmar equipe sem mudanças grava só a conferência do dia, sem ponto; use-o só sem lançamentos no dia. No celular, a conferência fica recolhida acima da lista.',
    'Transferir e Desligar ficam em Férias e mais, no cartão, quando permitido. Confira e confirme; Cancelar não grava.',
    'Em dia já finalizado, use Solicitar permissão, escreva o motivo e use Enviar solicitação. O pedido sempre fica registrado e o administrador o vê em Ajustes, Liberações do ponto. Quando há e-mail aprovador para o seu perfil, a tela também prepara um e-mail.',
    obrasPasso9,
@@ -930,7 +930,7 @@ export const HELP_GUIDES = [
   steps:[
    'Para RH e administradores, Pendências do RH, em Áreas da folha, reúne cadastro, ponto, holerite e provisões.',
    'Em Projeção da quinzena, confira as diárias em Memória de cálculo. Sem equipe no corte, dias em branco ficam pendentes com reserva zero. Para datas futuras, vale a equipe do dia. Pontos confirmados e salários fixos mantêm seu valor.',
-   'Abra o cartão do funcionário. Em Composição do valor bruto, confira dias e valores de trabalho, atestados e feriados pagos. A data abaixo de Atestados é a do dia lançado no ponto.',
+   'Abra o cartão do funcionário. Em Composição do valor bruto, confira dias e valores de trabalho, atestados e feriados pagos. A data abaixo de Atestados é a do dia lançado no ponto. Feriado pago sem valor: diária não informada pede a diária em Equipes.',
    folhaObrasPasso5,
    'Com bloqueio no fechamento, Revisar ponto é a ação principal. Revisar ponto abre Gestão do ponto com a mesma obra, mês, ciclo e grupo. Use Voltar a Folha para retomar a consulta. Os dias sem registro contam só até hoje e não somam valor: lance o ponto para que o dia seja pago. Cada motivo que impede fechar traz ao lado a ação que o resolve.',
    'Em Fechamento da quinzena, Desconto por atraso: se o RH decidir dispensar os descontos de entrada, marque Não descontar atrasos nesta quinzena. A prévia recalcula a folha dos diaristas de todas as obras, mesmo se houver filtro. A opção já vem desmarcada.',
@@ -951,8 +951,8 @@ export const HELP_GUIDES = [
   purpose:'Conferir parcelas e descontos da rescisão.',
   before:'Tenha a pessoa, a data e o motivo do desligamento.',
   steps:[
-   'Escolha o motivo da rescisão; sem ele não é possível salvar nem gerar o PDF. Confira funcionário, parcelas e descontos.',
-   'Limpar cálculo pede confirmação. Continuar editando mantém o rascunho; o histórico é preservado.',
+   'Escolha o motivo da rescisão; sem ele não é possível salvar nem gerar o PDF. Até lá, 13º, férias e aviso ficam bloqueados e fora do total. Confira funcionário, parcelas e descontos.',
+   'Limpar cálculo fica abaixo das ações e pede confirmação. Continuar editando mantém o rascunho; o histórico é preservado.',
    'Revise com o RH antes de Salvar no histórico, a ação principal. Gerar PDF e Salvar no histórico dizem o que falta preencher. Se houver último dia em Equipes, use Usar esta data.',
   ],
   result:'Ao salvar, o Histórico abre no registro novo, com Gerar PDF.',
@@ -964,8 +964,8 @@ export const HELP_GUIDES = [
   purpose:'Consultar os indicadores da equipe e do período.',
   before:'Escolha a obra ou Todas as obras. Os números são de hoje; o mês escolhido vale para admissões e desligamentos.',
   steps:[
-   'A faixa mostra ativos, saídas agendadas, adiantamentos em aberto e documentação vencida; admissões e desligamentos ficam ao lado do mês escolhido. Ver lista abre em Equipes quem compõe o número.',
-   'Sem nenhum vencido, mas com ativos sem validade cadastrada, o indicador mostra quantos estão sem validade. Selecione-o para abrir a lista em Equipes.',
+   'A faixa mostra ativos, saídas agendadas, adiantamentos em aberto e documentação vencida; admissões e desligamentos ficam ao lado do mês escolhido. Cada atalho diz qual lista abre em Equipes.',
+   'Sem nenhum vencido, mas com ativos sem validade cadastrada, o indicador mostra quantos estão sem validade. Selecione-o para abrir a lista em Equipes. Em Documentos e certificações, a primeira linha diz quantos estão sem validade de ASO (exame ocupacional) ou NR (treinamento): vencimento desconhecido.',
    'Confira os totais e a lista que explica o resultado, quando disponível.',
    'Abra o cadastro ou registro de origem para esclarecer divergências.',
    'Este painel mostra quadro, movimentação, adiantamentos e documentação. Para valores de folha, use Consultar Folha quando disponível e escolha obra e período. Custos reconhecidos por competência são consultados no DRE conforme seu perfil; pagamento não deve duplicar custo.',
@@ -1364,7 +1364,7 @@ export const HELP_GUIDES = [
   purpose:'Manter as tabelas de referência usadas pelos outros módulos.',
   before:'Escolha o tipo de cadastro e pesquise se o registro já existe.',
   steps:[
-   'Escolha um cartão, como Unidades de medida ou Insumos. Cada cartão mostra a quantidade e Abrir. Pesquisar em todos os cadastros procura em unidades, insumos, fornecedores e terceirizados. Dentro de cada cadastro, use Pesquisar para localizar por nome, documento ou outro dado.',
+   'Escolha um cartão, como Unidades de medida ou Insumos. Cada cartão mostra a quantidade e Abrir. O campo Pesquisar unidades, insumos, fornecedores e terceirizados procura nessas quatro listas de uma vez. Dentro de cada cadastro, use Pesquisar para localizar por nome, documento ou outro dado.',
    'Inclua ou edite os dados permitidos, conferindo documentos, nomes e unidades.',
    'Em Composições, selecione a composição da empresa para abrir o editor. Confira a origem e o custo unitário.',
    'Use Adicionar item manual para incluir um insumo. Em telas estreitas, role a tabela para acessar os demais campos.',

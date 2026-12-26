@@ -254,6 +254,8 @@ function DRELegado({ data, showToast, currentUser=null, dispatchCommand=null, up
   const razaoObraDisponivel=["canonical_ledger","closed_snapshot"].includes(relatorioObra?.source)
     &&["faturamento","recebido","totalCustos","lucroBruto"].every(campo=>Number.isFinite(relatorioObra.current?.[campo]));
   const exibirAvisoCalculoLocal=view==="obra"&&Boolean(obraFinanceiraId)&&Boolean(respostaAtual)&&!razaoObraDisponivel;
+  // O consolidado calculado aqui também se identifica: sem o servidor, não é o demonstrativo do razão.
+  const consolidadoLocal=view!=="obra"&&Boolean(respostaAtual)&&!(razaoDRE.consolidado?.source==="canonical_ledger"&&razaoDRE.consolidado.current);
   const bloquearPdfObra=view==="obra"&&!razaoObraDisponivel;
   const dreLegado = useMemo(()=>calcDREConsolidado(data,year,month,periodoDRE), [data,year,month,periodoDRE]);
   const dreObraLegado = useMemo(()=>calcDREObra(data,obraFinanceiraId,year,month,periodoDRE), [data,obraFinanceiraId,year,month,periodoDRE]);
@@ -723,7 +725,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
         actions={<>
           <Btn onClick={gerarPDF} disabled={bloquearPdfObra} disabledReason="O PDF espera o DRE desta obra carregar." v="secondary"><Ic n="file"/> DRE PDF</Btn>
           <Btn onClick={exportXLS} disabled={carregandoObra} loading={gerandoXLS&&"Gerando…"} v="secondary"><Ic n="download"/> Excel completo</Btn>
-          {podeLancarDespesa&&<Btn disabled={carregandoObra} onClick={()=>{setErros({});tentativa.current=null;setDespForm({id:uid(),obraId:obraFinanceiraId||data.obras[0]?.id||"",competencia:`${year}-${String(month+1).padStart(2,"0")}`,categoria:"material",descricao:"",valor:""});setDespModal(true);}}><Ic n="plus"/> Lançar despesa</Btn>}
+          {podeLancarDespesa&&<Btn disabled={carregandoObra} onClick={()=>{setErros({});tentativa.current=null;setDespForm({id:uid(),obraId:(view==="obra"&&obraFinanceiraId)||(data.obras.length===1?data.obras[0].id:""),competencia:`${year}-${String(month+1).padStart(2,"0")}`,categoria:"material",descricao:"",valor:""});setDespModal(true);}}><Ic n="plus"/> Lançar despesa</Btn>}
         </>}
       />
       <ScopeNote title="Recorte deste DRE">{view==='obra'?`Obra ${data.obras.find(o=>o.id===obraFinanceiraId)?.name||'não disponível'}`:'Consolidado do seu acesso, sem filtrar pela obra em foco'} · {view==='historico'?`Evolução mensal até ${fullMonth(month)} ${year}`:`${fullMonth(month)} ${year} · ${periodoDRE==='mes'?'mês completo':periodoDRE==='q1'?'1ª quinzena (06–20)':'2ª quinzena (21–05)'}`}.</ScopeNote>
@@ -759,6 +761,13 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
         <AlertDescription>
           <p>O servidor não devolveu os valores desta obra no período. Os números abaixo foram calculados nesta tela com os lançamentos carregados. O PDF é liberado quando o servidor devolver o demonstrativo.</p>
           <Btn v="ghost" onClick={()=>setTentativaDRE(tentativa=>tentativa+1)}>Tentar de novo</Btn>
+        </AlertDescription>
+      </Alert>}
+      {consolidadoLocal&&<Alert variant="warning" role="status">
+        <AlertTitle>Cálculo local do consolidado</AlertTitle>
+        <AlertDescription>
+          <p>Os números abaixo foram calculados nesta tela com os lançamentos carregados, sem o demonstrativo do servidor. O DRE PDF sai com estes mesmos números.</p>
+          <Btn v="quiet" onClick={()=>setTentativaDRE(tentativa=>tentativa+1)}>Tentar de novo</Btn>
         </AlertDescription>
       </Alert>}
       {carregandoObra?<LoadingState label="o DRE da obra"/>:<>

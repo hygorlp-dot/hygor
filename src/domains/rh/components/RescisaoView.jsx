@@ -2,7 +2,6 @@ import { valorPorExtenso } from '../valor-por-extenso.js';
 import { contar } from "../../../design-system/copy.js";
 import {openReportPreview} from '../../../reports/report-preview.js';
 import {useUnsavedChanges} from '../../../features/workflow/useUnsavedChanges.js';
-import UnsavedChangesPrompt from '../../../features/workflow/UnsavedChangesPrompt.jsx';
 // ===================================================================
 // RescisaoView — tela "Cálculo de Rescisão", extraída de
 // src/LegacyApp.jsx em 2026-08-20, mesma técnica já usada para os
@@ -37,6 +36,9 @@ const AVISO = {display:"flex",flexWrap:"wrap",alignItems:"center",gap:"var(--arc
 const TITULO = {fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"};
 const NOTA = {fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"};
 const cancelada = registro => String(registro.status||"").toLowerCase()==="cancelada";
+// Verbas que só se definem com o motivo: ficam desmarcadas e bloqueadas até ele ser escolhido.
+const VERBAS_DO_MOTIVO = ["incluir13", "incluirFerias", "incluirAviso"];
+const ESCOLHA_O_MOTIVO = "Escolha o motivo da rescisão para liberar.";
 
 function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
   const { formGrid, isDesktop } = useBreakpoint();
@@ -67,7 +69,8 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
   const [salvando, setSalvando] = useState(false);
   const [rescCancelModal, setRescCancelModal] = useState(null);
   const [rescCancelReason, setRescCancelReason] = useState("");
-  const resetDraft=useUnsavedChanges(form,()=>{envio.current="";setForm(emptyForm);},{identity:"rescission-calculation",busy:salvando,naTela:true});
+  // Protege a saída da tela com rascunho; Limpar cálculo pergunta pela confirmação da base.
+  useUnsavedChanges(form,()=>{envio.current="";setForm(emptyForm);},{identity:"rescission-calculation",busy:salvando,naTela:true});
   const F = k => v => setForm(f => ({ ...f, [k]: v }));
   // Depois de salvar, o foco vai para o registro no histórico, onde está Gerar PDF.
   useEffect(() => { if (history && salva) { campos.current[salva]?.focus(); setSalva(""); } }, [history, salva]);
@@ -110,6 +113,8 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
   const salarioCadastro = cadastro?.remunerationMode === "clt" ? Number(cadastro.monthlySalary) || 0 : 0;
   const erroRescisao = form.admissao && form.demissao && form.demissao < form.admissao ? "A rescisão não pode ser anterior à admissão." : "";
   const erroDias = form.diasNoMes !== "" && !(Number(form.diasNoMes) >= 0 && Number(form.diasNoMes) <= 31) ? "Informe de 0 a 31 dias." : "";
+  // Mesmo teste do cálculo e do servidor: só um motivo da lista libera as verbas (tipo legado fica bloqueado).
+  const motivoValido = RESCISSION_TYPES.some(item => item.v === form.tipo);
   const usaSaldo = form.tipo !== "acordo_interno" && form.incluirSaldo;
   // Sem trabalhador, só o primeiro passo: os outros campos quase todos vêm do cadastro.
   const pendencias = !form.empName.trim() ? [["empId", "Escolha o funcionário ou informe o nome."]] : [
@@ -117,11 +122,19 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
     !form.demissao && ["demissao", "Informe a data de rescisão."],
     erroRescisao && ["demissao", erroRescisao],
     !(Number(form.valorMensal) > 0 || Number(form.valorFixoAcordo) > 0) && ["valorMensal", "Informe o valor mensal."],
-    !form.tipo && ["tipo", "Escolha o motivo da rescisão."],
+    !motivoValido && ["tipo", "Escolha o motivo da rescisão."],
     usaSaldo && String(form.diasNoMes) === "" && ["diasNoMes", "Informe os dias trabalhados no mês ou desmarque Saldo de salário."],
     usaSaldo && erroDias && ["diasNoMes", `Dias trabalhados no mês: ${erroDias.toLowerCase()}`],
   ].filter(Boolean);
   const avisoAplica = ["sem_justa_causa", "acordo_mutuo"].includes(form.tipo);
+  const verbaLiberada = key => key === "incluirAviso" ? avisoAplica : !VERBAS_DO_MOTIVO.includes(key) || motivoValido;
+  const temDados = JSON.stringify(form) !== JSON.stringify(emptyForm);
+  const limparCalculo = async () => {
+    if (salvando) return;
+    if (temDados && !await confirmar({ title: "Limpar cálculo?", description: "Limpa só o rascunho. Rescisões do histórico são preservadas.",
+      confirmLabel: "Limpar cálculo", cancelLabel: "Continuar editando", tone: "danger" })) return;
+    envio.current = ""; setForm(emptyForm);
+  };
   const motivoBloqueio = pendencias.map(([, texto]) => texto).join(" ");
   const reabrir = async registro => {
     if ((form.empName || form.valorMensal) && !await confirmar({ title: `Reabrir a rescisão de ${registro.empName}?`,
@@ -358,7 +371,7 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
         <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
           <Inp label="Data de admissão *" inputRef={campo("admissao")} type="date" value={form.admissao}    onChange={F("admissao")}/>
           <Inp label="Data de rescisão *" inputRef={campo("demissao")} type="date" value={form.demissao}    onChange={F("demissao")} error={erroRescisao}/>
-          <Inp label="Valor mensal (R$) *" inputRef={campo("valorMensal")} type="number" value={form.valorMensal} onChange={F("valorMensal")} placeholder="0,00"
+          <Inp label="Valor mensal (R$) *" inputRef={campo("valorMensal")} type="number" value={form.valorMensal} onChange={F("valorMensal")}
             description={cadastro ? "Sugerido pela diária × 26. Confira antes de salvar." : "Salário mensal ou diária × 26."}/>
           <Inp label={usaSaldo ? "Dias trabalhados no mês *" : "Dias trabalhados no mês"} inputRef={campo("diasNoMes")} type="number" min={0} max={31} error={erroDias} value={form.diasNoMes} onChange={F("diasNoMes")} placeholder="Ex.: 12"
             description="Usado no saldo de salário. Se não houver, informe 0."/>
@@ -418,8 +431,8 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
           ["incluirAviso",  "Aviso prévio indenizado (30 dias)"],
         ].map(([key, label]) => (
           <div key={key} style={{padding:"var(--arcd-space-2)",borderRadius:"var(--arcd-box-radius)",border:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>
-              <Checkbox className="w-full" label={label} checked={form[key]&&(key!=="incluirAviso"||avisoAplica)} disabled={key==="incluirAviso"&&!avisoAplica} onChange={event=>F(key)(event.target.checked)} aria-describedby={(calc&&form[key])||(key==="incluirAviso"&&!avisoAplica)?`rescisao-${key}`:undefined}/>
-              {key==="incluirAviso" && !avisoAplica ? <p id="rescisao-incluirAviso" style={NOTA}>{form.tipo?"Não se aplica a este motivo.":"Escolha o motivo da rescisão para liberar."}</p>
+              <Checkbox className="w-full" label={label} checked={form[key]&&verbaLiberada(key)} disabled={!verbaLiberada(key)} onChange={event=>F(key)(event.target.checked)} aria-describedby={(calc&&form[key])||!verbaLiberada(key)?`rescisao-${key}`:undefined}/>
+              {!verbaLiberada(key) ? <p id={`rescisao-${key}`} style={NOTA}>{motivoValido?"Não se aplica a este motivo.":ESCOLHA_O_MOTIVO}</p>
               : calc && form[key] && (
                 <p id={`rescisao-${key}`} style={NOTA}>
                   {key==="incluirSaldo"  && `${contar(Number(form.diasNoMes)||0,"dia","dias")} x ${fmt(Number(form.valorMensal||0)/30)} = ${fmt(calc.saldoSalario)}`}
@@ -438,9 +451,9 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
       <div style={CAIXA}>
         <h2 style={TITULO}>Descontos</h2>
         <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
-          <Inp label="Adiantamentos (R$)" type="number" value={form.descAdiantamento} onChange={F("descAdiantamento")} placeholder="0,00"
+          <Inp label="Adiantamentos (R$)" type="number" value={form.descAdiantamento} onChange={F("descAdiantamento")}
             description={Number(form.descAdiantamento) > 0 ? "Soma dos valores originais, sem abater as parcelas já descontadas na folha. Confira na Folha e corrija." : undefined}/>
-          <Inp label="Outros descontos (R$)" type="number" value={form.descOutros} onChange={F("descOutros")} placeholder="0,00"/>
+          <Inp label="Outros descontos (R$)" type="number" value={form.descOutros} onChange={F("descOutros")}/>
         </div>
         {Number(form.descOutros||0)>0 && <Inp label="Descrição dos outros descontos" value={form.obsDesc} onChange={F("obsDesc")} placeholder="Ex.: materiais, equipamentos..."/>}
       </div>
@@ -467,9 +480,12 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
       </div>}
 
       <div className="mrc-dialog-actions">
-        <Btn v="quiet" onClick={resetDraft.requestClose} disabled={salvando}><Ic n="x"/> Limpar cálculo</Btn>
         <Btn v="secondary" onClick={()=>gerarPDF()} disabled={Boolean(motivoBloqueio)} disabledReason={motivoBloqueio}><Ic n="file"/> Gerar PDF</Btn>
         <Btn v="primary" onClick={salvar} disabled={Boolean(motivoBloqueio)} disabledReason={motivoBloqueio} loading={salvando&&"Salvando…"}><Ic n="check"/> Salvar no histórico</Btn>
+      </div>
+      {/* Longe de Gerar PDF e Salvar: limpar apaga o rascunho inteiro. */}
+      <div style={{borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)",paddingTop:"var(--arcd-space-2)"}}>
+        <Btn v="quiet" size="sm" onClick={limparCalculo} disabled={salvando}><Ic n="x"/> Limpar cálculo</Btn>
       </div>
       </aside>
       </div>}
@@ -520,7 +536,6 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
         </div>
       ))}
 
-      <UnsavedChangesPrompt guard={resetDraft} title="Limpar cálculo?" description="Limpa só o rascunho. Rescisões do histórico são preservadas." confirmLabel="Limpar cálculo"/>
       {rescCancelModal&&<Modal title="Cancelar rescisão" onClose={()=>setRescCancelModal(null)}><div className="team-confirm"><p>Cancele a rescisão de <strong>{rescCancelModal.empName}</strong>. O registro é preservado no histórico para auditoria.</p><Inp label="Motivo do cancelamento *" inputRef={campo("motivo")} error={rescCancelReason.trim()?"":erroMotivo} value={rescCancelReason} onChange={setRescCancelReason} multiline placeholder="Explique por que esta rescisão está sendo cancelada"/><div><Btn v="secondary" full onClick={()=>setRescCancelModal(null)}>Manter rescisão</Btn><Btn v="destructive" full loading={salvando} onClick={confirmCancelarRescisao}>Confirmar cancelamento</Btn></div></div></Modal>}
     </div>
   );

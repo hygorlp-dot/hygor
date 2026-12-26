@@ -1916,7 +1916,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
             <Sel label="Obra (opcional)" value={indispModal.workId||""} onChange={v=>setIndispModal(f=>({...f,workId:v}))} options={obraOpts}/>
             <div style={{gridColumn:"1/-1"}}><Inp label="Motivo *" value={indispModal.reason} error={erroDe("reserva",indispModal,"reason")} onChange={v=>setIndispModal(f=>({...f,reason:v}))} multiline/></div>
             <div style={{gridColumn:"1/-1",display:"flex",gap:"var(--arcd-space-2)",justifyContent:"flex-end"}}>
-              {indispModal.id&&isActiveUnavailability(indispModal)&&<Btn v="destructive" disabled={!!salvandoEquipamento} onClick={()=>cancelarIndisponibilidade(indispModal)}><Ic n="trash"/> Cancelar</Btn>}
+              {indispModal.id&&isActiveUnavailability(indispModal)&&<Btn v="destructive" disabled={!!salvandoEquipamento} onClick={()=>cancelarIndisponibilidade(indispModal)}><Ic n="trash"/> {indispModal.type==="reservation"?"Cancelar reserva":"Cancelar bloqueio"}</Btn>}
               <Btn disabled={!!salvandoEquipamento} onClick={()=>salvarIndisponibilidade(indispModal)}><Ic n="check"/> {salvandoEquipamento==="indisponibilidade"?"Salvando...":"Salvar"}</Btn>
             </div>
           </div>

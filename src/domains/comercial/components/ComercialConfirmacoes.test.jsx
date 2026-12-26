@@ -454,3 +454,11 @@ it('perda pelo quadro sem observação não apaga as observações do lead',asyn
  await clicar(perda,'Confirmar perda');
  expect(update.mock.calls[0][0](dados).comercial.leads[0]).toMatchObject({etapa:'perdido',observacoes:'Prefere contato à tarde'});
 });
+
+it('o motivo gravado na perda aparece em Motivos de perda, e o cadastro antigo também',()=>{
+ const perdido={...lead,etapa:'perdido',status:'perdido'};
+ const dados={...base,comercial:{...base.comercial,leads:[{...perdido,motivo:'Preço'},{...perdido,id:'l2',nome:'João',motivoPerda:'Prazo'}]}};
+ const el=render(<Comercial data={dados} update={vi.fn()} showToast={vi.fn()} currentUser={admin} view="com_perdas" onTab={vi.fn()}/>);
+ expect(el.textContent).toContain('Maria · Preço');expect(el.textContent).toContain('João · Prazo');
+ expect(el.textContent).not.toContain('Motivo não informado');
+});

@@ -165,11 +165,11 @@ it('composição da empresa: item removido volta com Desfazer e o erro de itens 
 
 it('no menu, a pesquisa acha em qualquer lista, abre o registro e pode ser limpa',async()=>{
   await montar({},{...data,fornecedores:[{id:'f1',nome:'Casa do Cimento'}]});
-  await digitar(campoPorRotulo('Pesquisar em todos'),'cimento');
+  await digitar(campoPorRotulo('Pesquisar unidades'),'cimento');
   expect([...container.querySelectorAll('h2')].map(h=>h.textContent)).toEqual(['Em insumos','Em fornecedores']);
   await act(async()=>document.querySelector('button[aria-label="Editar Casa do Cimento"]').click());
   expect(document.querySelector('[role="dialog"]').textContent).toContain('Editar fornecedor');
-  await digitar(campoPorRotulo('Pesquisar em todos'),'zzz');
+  await digitar(campoPorRotulo('Pesquisar unidades'),'zzz');
   await clicar('Limpar pesquisa');
   expect(container.textContent).toContain('Em outras telas');
 });

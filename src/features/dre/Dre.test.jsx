@@ -221,3 +221,23 @@ it('cancelar a despesa da empresa fica no menu da linha',async()=>{
   const menu=container.querySelector('summary[aria-label="Mais ações da despesa Internet do escritório"]').closest('details');
   expect([...menu.querySelectorAll('button')].map(b=>b.textContent.trim())).toEqual(['Cancelar despesa']);
 });
+
+it('o consolidado sem resposta do servidor avisa que o cálculo é local; com o razão, não avisa',async()=>{
+  const api=await import('../../api');
+  await act(async()=>root.render(<DRE key="sem" data={comObra} update={vi.fn()} showToast={vi.fn()} currentUser={user} dispatchCommand={vi.fn()}/>));
+  expect(container.textContent).toContain('Cálculo local do consolidado');
+  api.consultarDreCanonico.mockResolvedValue({status:200,source:'canonical_ledger',current:{faturamento:1000,recebido:0,totalCustos:0,lucroBruto:1000},history:[]});
+  await act(async()=>root.render(<DRE key="com" data={comObra} update={vi.fn()} showToast={vi.fn()} currentUser={user} dispatchCommand={vi.fn()}/>));
+  expect(container.textContent).not.toContain('Cálculo local do consolidado');
+  api.consultarDreCanonico.mockResolvedValue({ok:true,rows:[]});
+});
+
+it('no consolidado com várias obras, Lançar despesa não escolhe obra por conta própria',async()=>{
+  const duas={...comObra,obras:[...comObra.obras,{id:'o2',name:'Residencial Horizonte',status:'active'}]},dispatchCommand=vi.fn();
+  await act(async()=>root.render(<DRE data={duas} update={vi.fn()} showToast={vi.fn()} currentUser={user} dispatchCommand={dispatchCommand}/>));
+  await act(async()=>botaoComTexto('Lançar despesa').click());
+  const dialogo=document.querySelector('[role="dialog"]');
+  expect([...dialogo.querySelectorAll('select')][0].value).toBe('');
+  await act(async()=>[...dialogo.querySelectorAll('button')].find(b=>b.textContent.trim()==='Lançar').click());
+  expect(dialogo.textContent).toContain('Escolha a obra.');expect(dispatchCommand).not.toHaveBeenCalled();
+});

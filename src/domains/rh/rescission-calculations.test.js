@@ -80,3 +80,17 @@ describe("calculateRescission - avos de 13º e férias", () => {
     expect(result.totalMeses).toBe(18);
   });
 });
+
+// Crítica de 26/12/2026: sem motivo, 13º e férias entravam no total do rascunho.
+describe("calculateRescission - verbas que dependem do motivo", () => {
+  it("sem motivo escolhido, 13º e férias ficam fora do total; o saldo continua", () => {
+    const semMotivo = calculateRescission(form({ tipo:"" }));
+    expect(semMotivo.dec13).toBe(0);
+    expect(semMotivo.feriasTotal).toBe(0);
+    expect(semMotivo.saldoSalario).toBe(1500);
+    expect(semMotivo.totalBruto).toBe(1500);
+    const comMotivo = calculateRescission(form({ tipo:"pedido_demissao" }));
+    expect(comMotivo.dec13).toBeGreaterThan(0);
+    expect(comMotivo.feriasTotal).toBeGreaterThan(0);
+  });
+});
