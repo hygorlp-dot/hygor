@@ -27,7 +27,7 @@ it('agente abre com resposta local marcada como tal, sem chamar a IA remota e se
   await flush();
   expect(container.textContent).toContain('Sou o agente de IA do MARCELL');
   expect(container.textContent).not.toMatch(/ArcD|\/api\/ai-agent/);
-  expect(engines()).toEqual(['Respondido por: Análise local automática']);
+  expect(engines()).toEqual(['Resposta do próprio sistema']);
   expect(button('Copiar')).toBeUndefined();
   expect(api.chamarIA).not.toHaveBeenCalled();
 });
@@ -38,8 +38,8 @@ it('a resposta da IA generativa mostra o motor e libera Copiar',async()=>{
   await act(async()=>button('Resumo da folha e pagamento').click());
   await flush();
   expect(container.textContent).toContain('Tudo em dia.');
-  expect(engines().at(-1)).toBe('Respondido por: IA generativa (Gemini)');
-  expect(button('Copiar última resposta')).toBeTruthy();
+  expect(engines().at(-1)).toBe('Resposta da IA do Google');
+  expect(button('Copiar')).toBeTruthy();
 });
 
 it('sem resposta da IA, usa a análise local e diz o motivo',async()=>{
@@ -47,7 +47,7 @@ it('sem resposta da IA, usa a análise local e diz o motivo',async()=>{
   await act(async()=>root.render(<AgenteIA data={data} showToast={()=>{}} onTab={()=>{}}/>));
   await act(async()=>button('Resumo da folha e pagamento').click());
   await flush();
-  expect(engines().at(-1)).toBe('Respondido por: Análise local automática · a IA generativa não respondeu: Cota atingida.');
+  expect(engines().at(-1)).toBe('Resposta do próprio sistema · a IA do Google não respondeu: Cota atingida.');
 });
 
 it('IA não configurada: avisa e leva para a Integração de IA',async()=>{
@@ -55,7 +55,7 @@ it('IA não configurada: avisa e leva para a Integração de IA',async()=>{
   const onTab=vi.fn();
   await act(async()=>root.render(<AgenteIA data={data} showToast={()=>{}} onTab={onTab} currentUser={{id:'a',role:'admin'}}/>));
   await flush();
-  expect(container.textContent).toContain('IA generativa não configurada');
+  expect(container.textContent).toContain('IA do Google não conectada');
   await act(async()=>button('Abrir Integração de IA').click());
   expect(onTab).toHaveBeenCalledWith('ia_config');
 });
@@ -86,7 +86,7 @@ it('falha sem motivo também é dita, com Tentar de novo; Limpar conversa volta 
   await flush();
   await act(async()=>button('Resumo da folha e pagamento').click());
   await flush();
-  expect(engines().at(-1)).toBe('Respondido por: Análise local automática · a IA generativa não respondeu');
+  expect(engines().at(-1)).toBe('Resposta do próprio sistema · a IA do Google não respondeu');
   api.chamarIA.mockResolvedValueOnce({ok:true,answer:'Agora sim.'});
   await act(async()=>button('Tentar de novo com IA').click());
   await flush();
@@ -140,6 +140,17 @@ it('sem pendência, a abertura diz o que foi conferido e o que ficou de fora',as
   expect(container.textContent).not.toContain('alertas críticos');
   await act(async()=>button('Quais são as prioridades de hoje?').click());
   expect(container.textContent).not.toContain('Prioridades sugeridas');
+});
+
+it('a chave colada pode ser conferida, e sem chave o motivo do bloqueio fica escrito',async()=>{
+  await act(async()=>root.render(<ConfiguracaoIA showToast={()=>{}}/>));
+  await flush();
+  expect(container.textContent).toContain('Cole a chave para validar.');
+  const campo=container.querySelector('input');
+  await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(campo,'chave-de-teste');campo.dispatchEvent(new Event('input',{bubbles:true}));});
+  expect(campo.type).toBe('password');
+  await act(async()=>button('Mostrar chave').click());
+  expect(container.querySelector('input').type).toBe('text');
 });
 
 // Crítica de 25/12/2026: o aviso de privacidade do nível gratuito vem em destaque, antes do campo da chave.

@@ -16,7 +16,7 @@ vi.mock("../../../legacy/ui.jsx", async () => ({
   Ic: () => <svg aria-hidden="true" />,
   Badge: ({ children }) => <span>{children}</span>,
   // Como o Btn real: ocupado (loading) é aria-disabled + aria-busy e bloqueia o clique; disabled é nativo.
-  Btn: ({ children, onClick, disabled, loading, ariaLabel, type = "button" }) => <button type={type} aria-label={ariaLabel} disabled={disabled} aria-disabled={loading ? true : undefined} aria-busy={loading ? true : undefined} onClick={event => { if (loading) { event.preventDefault(); return; } onClick?.(event); }}>{loading || children}</button>,
+  Btn: ({ children, onClick, disabled, loading, title, ariaLabel, type = "button" }) => <button type={type} aria-label={ariaLabel || title} disabled={disabled} aria-disabled={loading ? true : undefined} aria-busy={loading ? true : undefined} onClick={event => { if (loading) { event.preventDefault(); return; } onClick?.(event); }}>{loading || children}</button>,
   Inp: ({ label, value, onChange, type = "text", disabled, placeholder }) => <label><span>{label}</span><input type={type} value={value || ""} onChange={event => onChange(event.target.value)} disabled={disabled} placeholder={placeholder} /></label>,
   Sel: ({ label, value, onChange, options, disabled }) => <label><span>{label}</span><select value={value || ""} onChange={event => onChange(event.target.value)} disabled={disabled}>{options.map(option => <option key={option.v} value={option.v}>{option.l}</option>)}</select></label>,
   Modal: ({ title, children, onClose }) => <div role="dialog" aria-label={title}><button type="button" onClick={onClose}>Fechar</button>{children}</div>,
@@ -90,6 +90,16 @@ afterEach(() => {
 });
 
 describe("consulta de batidas", () => {
+  it("Dia anterior e Próximo dia mudam a consulta sem passar de hoje", async () => {
+    renderizar();
+    const data = () => container.querySelector('input[type="date"]').value, hoje = data();
+    expect(botao("Próximo dia").disabled).toBe(true);
+    await clicar(botao("Dia anterior"));
+    expect(data() < hoje).toBe(true);
+    await clicar(botao("Próximo dia"));
+    expect(data()).toBe(hoje);
+  });
+
   it("não transforma carga inicial nem falha de consulta em zero ou ausência de batida", async () => {
     snapshot = dadosDoHook({ marcacoes: recurso(null, { success: false, loading: true, lastUpdated: null }) });
     renderizar();

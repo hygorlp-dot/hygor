@@ -128,3 +128,57 @@ it('o caixa fica em seção própria, fora do faturamento, e a busca só aparece
   await act(async()=>root.render(<DRE key="muitas" data={{...comObra,obras:muitas}} update={vi.fn()} showToast={vi.fn()} currentUser={user} dispatchCommand={vi.fn()}/>));
   expect(busca()).toBe(true);
 });
+
+const digitar=(el,valor)=>act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,valor);el.dispatchEvent(new Event('input',{bubbles:true}));});
+const dreEmpresa=async(props={})=>{
+  const api=await import('../../api');
+  api.consultarDreEmpresaCanonico.mockResolvedValue({status:200,source:'canonical_ledger',current:{faturamentoTotal:1000,receitaLiquida:900,ebitda:100,lucroLiquido:50,
+    totalDespOp:350,despEmp:[{id:'e1',descricao:'Internet do escritório',categoria:'aluguel',centroCusto:'escritorio',valor:350}]}});
+  await act(async()=>root.render(<DREEmpresa data={data} showToast={vi.fn()} currentUser={user} dispatchCommand={vi.fn()} {...props}/>));
+};
+
+it('a despesa da empresa sem descrição nem valor avisa no campo, põe o foco nele e não envia nada',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true}));
+  await dreEmpresa({dispatchCommand});
+  await act(async()=>botaoComTexto('Nova despesa').click());
+  const dialogo=document.querySelector('[role="dialog"]');
+  const campo=nome=>[...dialogo.querySelectorAll('input')].find(i=>i.labels[0]?.textContent.includes(nome));
+  const salvar=async()=>{await act(async()=>[...dialogo.querySelectorAll('button')].find(b=>b.textContent.trim()==='Salvar').click());await act(()=>new Promise(r=>setTimeout(r,40)));};
+  await salvar();
+  expect(dispatchCommand).not.toHaveBeenCalled();
+  expect(campo('Valor').getAttribute('aria-invalid')).toBe('true');
+  expect(document.activeElement).toBe(campo('Descrição'));
+  await digitar(campo('Descrição'),'Internet');await digitar(campo('Valor'),'480,50');
+  await salvar();
+  expect(dispatchCommand).toHaveBeenCalledTimes(1);
+  expect(dispatchCommand.mock.calls[0][0]({despesasEmpresa:[]}).payload.expense).toMatchObject({descricao:'Internet',valor:'480,50'});
+});
+
+it('despesa que não aparece por causa do filtro volta com Limpar filtros',async()=>{
+  await dreEmpresa();
+  expect(container.textContent).toContain('Internet do escritório');
+  await digitar(container.querySelector('input[type="search"]'),'inexistente');
+  expect(container.textContent).not.toContain('Internet do escritório');
+  await act(async()=>botaoComTexto('Limpar filtros').click());
+  expect(container.textContent).toContain('Internet do escritório');
+});
+
+it('o resultado financeiro diz que não é apurado, em vez de mostrar R$ 0,00',async()=>{
+  await dreEmpresa();
+  expect(container.textContent).toContain('Receitas e encargos financeiros não são apurados neste demonstrativo.');
+});
+
+it('o DRE obras anda de mês pelos botões e o detalhe filtrado oferece Limpar filtros',async()=>{
+  await act(async()=>root.render(<DRE data={comObra} update={vi.fn()} showToast={vi.fn()} currentUser={user} dispatchCommand={vi.fn()}/>));
+  const seletor=nome=>[...container.querySelectorAll('select')].find(s=>s.getAttribute('aria-label')===nome||s.labels?.[0]?.textContent===nome);
+  const hoje=new Date(),anterior=new Date(hoje.getFullYear(),hoje.getMonth()-1,1);
+  await act(async()=>botaoComTexto('Mês anterior').click());
+  expect(seletor('Mês').value).toBe(String(anterior.getMonth()));
+  await act(async()=>[...container.querySelectorAll('.dre-kpi-card')].find(b=>b.textContent.includes('Total de custos')).click());
+  const dialogo=document.querySelector('[role="dialog"]');
+  expect(dialogo.textContent).toContain('Nenhum movimento neste período.');
+  await digitar(dialogo.querySelector('input'),'concreto');
+  expect(dialogo.textContent).toContain('Nenhum movimento encontrado com estes filtros.');
+  await act(async()=>[...dialogo.querySelectorAll('button')].find(b=>b.textContent.includes('Limpar filtros')).click());
+  expect(dialogo.querySelector('input').value).toBe('');
+});

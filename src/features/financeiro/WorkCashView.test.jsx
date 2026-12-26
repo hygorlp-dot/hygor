@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {afterEach,expect,it,vi} from 'vitest';
 import WorkCashView from './WorkCashView.jsx';
 import {WorkflowContext} from '../workflow/WorkflowNavigation.jsx';
+import {setWorkContextObra} from '../workflow/work-context.js';
 
 let root,container;
 afterEach(()=>{act(()=>root?.unmount());container?.remove();root=null;});
@@ -82,4 +83,23 @@ it('quem só consulta lê o motivo de não haver botões; quem lança vê o verb
   expect(container.textContent).not.toContain('Só consulta');
   act(()=>[...container.querySelectorAll('button')].find(b=>b.textContent==='Registrar despesa').click());
   expect(document.querySelector('[role=dialog] button[type=submit]').textContent).toBe('Registrar despesa');
+});
+it('a entrada usa o mesmo nome do indicador e grava o tipo de sempre',async()=>{
+  const dispatch=vi.fn(async()=>({ok:true})),showToast=vi.fn();
+  container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  act(()=>root.render(<WorkflowContext.Provider value={{navigate:vi.fn(),intent:null,scopes:{}}}><WorkCashView data={{obras:[{id:'o',name:'Obra A',hasCaixa:true}],caixaObra:[]}} currentUser={{id:'u',role:'admin'}} categories={[]} showToast={showToast} dispatchCommand={dispatch}/></WorkflowContext.Provider>));
+  act(()=>[...container.querySelectorAll('button')].find(b=>b.textContent==='Registrar entrada').click());
+  const valor=document.querySelector('[role=dialog] input[type=number]');
+  act(()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(valor,'80');valor.dispatchEvent(new Event('input',{bubbles:true}));});
+  await act(async()=>document.querySelector('[role=dialog] button[type=submit]').click());
+  expect(dispatch.mock.calls[0][0].payload.movement).toMatchObject({tipo:'aporte',valor:80,obraId:'o'});
+  expect(showToast).toHaveBeenCalledWith('Entrada registrada.',undefined);
+});
+it('com obra em foco sem caixa, Abrir Obras leva a obra junto',()=>{
+  const navigate=vi.fn();setWorkContextObra('o');
+  try{
+    mount({id:'u',role:'admin'},navigate);
+    act(()=>[...container.querySelectorAll('button')].find(b=>b.textContent==='Abrir Obras').click());
+    expect(navigate).toHaveBeenCalledWith('obras',{obraId:'o'});
+  }finally{act(()=>setWorkContextObra(''));}
 });

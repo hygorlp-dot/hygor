@@ -6,7 +6,7 @@ import { FilterBar } from "../../../design-system/patterns/FilterBar.jsx";
 import { Input } from "../../../design-system/primitives/Input.jsx";
 import { useWorkspaceState } from "../../../navigation/workspace-session.jsx";
 import { fmt, fmtCompact } from "../../../legacy/format.js";
-import {SITUACAO_REGRA as R,SITUACOES} from "../gestao-a-vista.js";
+import {SITUACAO_REGRA as R,SITUACOES,emOperacao} from "../gestao-a-vista.js";
 import { DIARY_GOAL, DIARY_MILESTONES, previousOperationDay, summarizeDiaryChallenge, summarizeOperationDay } from "../daily-operation.js";
 
 // "Suas obras hoje": uma linha por obra ativa, lida da esquerda para a direita
@@ -85,20 +85,22 @@ function DiarioDaObra({report,diariosDaSemana,obra,dia,onAbrirDiario}) {
   </div>;
 }
 
-function WorkScoreRow({linha, onAbrirObra, onAbrirDiario, acompanhamento, mostrarPonto, showDiaries, registro, desafio, dia, custoStatus}) {
+function WorkScoreRow({linha, pausada, onAbrirObra, onAbrirDiario, acompanhamento, mostrarPonto, showDiaries, registro, desafio, dia, custoStatus}) {
   const [expanded, setExpanded] = useState(false);
   const prefix = useId();
   const ids = ['etapa','custo','prazo'].map(key => `${prefix}-${key}`);
   const workId = String(linha.id);
   const ponto = registro?.attendanceByWork && (registro.attendanceByWork.get(workId) || {present:0,absent:0});
+  // "Em dia" numa obra parada dava a entender que ela está andando. O critério não muda, só o selo.
+  const paradaSemAlerta = pausada && linha.situacao==='ok';
   const rotulo = expanded ? 'Ocultar indicadores' : 'Ver indicadores';
   return <div className="gav-linha" role="row" data-details-open={expanded}>
     <span role="cell" className="gav-obra">
       {onAbrirObra?<button type="button" className="gav-obra__nome" onClick={()=>onAbrirObra(linha.id)}>{linha.nome}</button>:<strong className="gav-obra__nome-estatico">{linha.nome}</strong>}
     </span>
     {acompanhamento&&<div role="cell" className="gav-situacao">
-      <span className={`gav-chip is-${linha.situacao}`}><Ic n={ICONE[linha.situacao]} s={12}/>{SITUACOES[linha.situacao]}</span>
-      <span className="gav-obra__motivo">{linha.motivo}</span>
+      <span className={`gav-chip is-${linha.situacao}`}><Ic n={paradaSemAlerta?"clock":ICONE[linha.situacao]} s={12}/>{paradaSemAlerta?"Pausada":SITUACOES[linha.situacao]}</span>
+      <span className="gav-obra__motivo">{linha.motivo}{pausada&&!paradaSemAlerta&&" · obra pausada"}</span>
     </div>}
     {mostrarPonto&&<div role="cell" className="gav-ponto-celula"><span className="gav-mobile-label">Ponto</span>{registro?<PontoDaObra ponto={ponto}/>:linha.equipeHoje}</div>}
     {showDiaries&&<div role="cell"><span className="gav-mobile-label">Diário</span>{desafio?<DiarioDaObra report={registro.diaryByWork?.get(workId)} diariosDaSemana={desafio.get(workId)} obra={linha} dia={dia} onAbrirDiario={onAbrirDiario}/>:<span className="gav-vazio">Diário indisponível</span>}</div>}
@@ -119,6 +121,7 @@ export default function GestaoAVistaObras({resumo,hoje,onAbrirObra,onAbrirDiario
   const mostrarPonto=showAttendance||!data;
   const acompanhamento=Boolean(resumo);
   const todas=resumo?.linhas||works.map(obra=>({id:obra.id,nome:obra.name||'Obra sem nome'}));
+  const pausadas=new Set((works||[]).filter(obra=>!emOperacao(obra)).map(obra=>String(obra.id)));
   const termo=normalizarBusca(busca);
   const linhas=todas.filter(l=>(!filtro||l.situacao===filtro)&&(!termo||normalizarBusca(l.nome).includes(termo)));
   const idsDiario=useMemo(()=>showDiaries?new Set(diaryWorks.map(obra=>String(obra.id))):null,[showDiaries,diaryWorks]);
@@ -129,7 +132,7 @@ export default function GestaoAVistaObras({resumo,hoje,onAbrirObra,onAbrirDiario
     <header className="gav__topo">
       <div>
         <h2 id="gav-titulo" className="gav__titulo">Placar das obras</h2>
-        <p className="gav__sub">{data?contar(todas.length,'obra em acompanhamento','obras em acompanhamento'):`${dataBr(hoje)} · ${contar(resumo.equipeHoje,'pessoa','pessoas')} em campo`}{custoStatus==="ok"&&resumo?.custoAte?` · custo até ${resumo.custoAte.split("-").reverse().join("/")}`:""}</p>
+        <p className="gav__sub">{data?contar(todas.length,'obra em acompanhamento','obras em acompanhamento')+(pausadas.size?` · ${contar(pausadas.size,'pausada','pausadas')}`:''):`${dataBr(hoje)} · ${contar(resumo.equipeHoje,'pessoa','pessoas')} em campo`}{custoStatus==="ok"&&resumo?.custoAte?` · custo até ${resumo.custoAte.split("-").reverse().join("/")}`:""}</p>
       </div>
       {acompanhamento&&<div className="gav-placar" role="group" aria-label="Filtrar obras por situação">
         {ORDEM.map(s=><button key={s} type="button" className={`gav-placar__item is-${s}`} data-zero={resumo.contagem[s]===0||undefined} aria-pressed={filtro===s} onClick={()=>setFiltro(f=>f===s?null:s)}>
@@ -147,10 +150,6 @@ export default function GestaoAVistaObras({resumo,hoje,onAbrirObra,onAbrirDiario
         <time dateTime={dia}>{dataBr(dia)}</time>
       </div>}
     </FilterBar>}
-    {desafio?.size>0&&<div className="gav-desafio">
-      <div><h3>Desafio dos diários</h3><p>Meta por obra de {DIARY_GOAL} dias com diário concluído nos últimos 7 dias, com marcos em 1, 3 e 5.</p></div>
-      <p><strong>{conquistas} de {desafio.size}</strong> {desafio.size===1?'obra conquistou':'obras conquistaram'} a meta</p>
-    </div>}
     {termo&&linhas.length>0&&<p className="gav-resultado gav-vazio" role="status">{linhas.length} de {contar(todas.length,'obra no placar','obras no placar')}</p>}
     {!todas.length?<p className="gav-vazio gav__nada">Nenhuma obra ativa.</p>:<div className="gav-lista" role="table" aria-label="Situação das obras ativas" data-management={acompanhamento} data-attendance={mostrarPonto} data-diaries={showDiaries}>
       <div className="gav-linha gav-linha--cabecalho" role="row">
@@ -160,12 +159,15 @@ export default function GestaoAVistaObras({resumo,hoje,onAbrirObra,onAbrirDiario
         {showDiaries&&<span role="columnheader">Diário e desafio</span>}
         {acompanhamento&&<><span role="columnheader">Etapa e avanço</span><span role="columnheader">Custo vs. avanço físico</span><span role="columnheader">Entrega</span></>}
       </div>
-      {linhas.map(linha=><WorkScoreRow key={linha.id} linha={linha} onAbrirObra={onAbrirObra} onAbrirDiario={onAbrirDiario} acompanhamento={acompanhamento}
+      {linhas.map(linha=><WorkScoreRow key={linha.id} linha={linha} pausada={pausadas.has(String(linha.id))} onAbrirObra={onAbrirObra} onAbrirDiario={onAbrirDiario} acompanhamento={acompanhamento}
         mostrarPonto={mostrarPonto} showDiaries={showDiaries} registro={registro} desafio={desafio} dia={dia} custoStatus={custoStatus}/>)}
     </div>}
     {todas.length>0&&!linhas.length&&<p className="gav-vazio gav__nada" role="status">{termo?'Nenhuma obra encontrada com os filtros atuais.':`Nenhuma obra em “${SITUACOES[filtro]}”.`} <Button type="button" size="sm" variant="link" onClick={()=>{setFiltro(null);setBusca('');}}>Limpar filtros</Button></p>}
     {acompanhamento&&<details className="gav__legenda"><summary>Como é calculada a situação da obra</summary>
       <p>Crítico por custo mais de {R.criticoDesvio} pontos à frente do avanço ou prazo vencido. Atenção por diferença de {R.atencaoDesvio} a {R.criticoDesvio} pontos, entrega em menos de {R.atencaoDiasEntrega} dias{mostrarPonto?" ou ponto sem registro no último dia útil":""}.{custoStatus!=="ok"?(mostrarPonto?" Sem o custo, a situação considera só prazo e ponto.":" Neste acesso, a situação indica os alertas de prazo."):""}{mostrarPonto?" Faltas registradas aparecem no Ponto e não mudam a classificação.":""}</p>
+    </details>}
+    {desafio?.size>0&&<details className="gav__legenda"><summary>Desafio dos diários: {conquistas} de {desafio.size} {desafio.size===1?'obra conquistou':'obras conquistaram'} a meta</summary>
+      <p>Meta por obra de {DIARY_GOAL} dias com diário concluído nos últimos 7 dias, com marcos em 1, 3 e 5.</p>
     </details>}
   </section>;
 }

@@ -252,3 +252,124 @@ it('em Todas as obras, a obra completa abre direto para finalizar',()=>noDia(asy
   await act(async()=>naTela('Abrir Obra Aurora para finalizar').click());
   expect(naTela('Finalizar ponto')).toBeTruthy();
 }));
+
+const espera=()=>{let concluir;const comando=vi.fn(()=>new Promise(resolve=>{concluir=resolve;}));return {comando,concluir:r=>act(async()=>concluir(r))};};
+const digitar=(campo,valor)=>act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(campo,valor);campo.dispatchEvent(new Event('input',{bubbles:true}));});
+const quadro=()=>act(async()=>new Promise(resolve=>requestAnimationFrame(resolve)));
+
+it('Todos presentes, Finalizar ponto e A equipe está certa mostram Salvando… e gravam uma vez só',()=>noDia(async()=>{
+  vi.spyOn(window,'confirm').mockReturnValue(true);
+  for(const [nome,acao] of [['Todos presentes','attendance-batch-upsert'],['Finalizar ponto','attendance-lock'],['A equipe está certa','attendance-daily-check']]){
+    const {comando,concluir}=espera();
+    await abrirObra(equipeMista({Ana:null}),{dispatchAttendanceCommand:comando});
+    const botao=naTela(nome);
+    await act(async()=>{botao.click();botao.click();});
+    expect(botao.textContent).toContain('Salvando…');
+    await act(async()=>botao.click());
+    expect(comando).toHaveBeenCalledOnce();expect(comando.mock.calls[0][0].action).toBe(acao);
+    await concluir({ok:false,reason:'Sem conexão.'});
+    expect(botao.textContent).toContain(nome);
+  }
+}));
+
+it('durante o lote, a situação de cada pessoa espera',()=>noDia(async()=>{
+  const {comando,concluir}=espera();
+  await abrirObra(equipeMista({Ana:null}),{dispatchAttendanceCommand:comando});
+  await act(async()=>naTela('Todos presentes').click());
+  const presente=container.querySelector('.obra-attendance-card__status');
+  expect(presente.disabled).toBe(true);
+  await concluir({ok:true});
+  expect(presente.disabled).toBe(false);
+}));
+
+it('hora extra valida no campo, mostra Salvando… e não fecha antes da resposta',()=>noDia(async()=>{
+  const {comando,concluir}=espera();
+  await abrirObra({...equipeMista({Ana:'P'}),dailyCheckDate:'2026-11-23'},{dispatchAttendanceCommand:comando});
+  await act(async()=>naTela('Hora extra').click());
+  const campo=()=>document.querySelector('[role="dialog"] input');
+  await digitar(campo(),'30');
+  await act(async()=>naTela('Registrar').click());await quadro();
+  expect(campo().getAttribute('aria-invalid')).toBe('true');expect(document.activeElement).toBe(campo());
+  expect(comando).not.toHaveBeenCalled();
+  await digitar(campo(),'2');
+  const registrar=naTela('Registrar');
+  await act(async()=>{registrar.click();registrar.click();});
+  expect(registrar.textContent).toContain('Salvando…');expect(naTela('Cancelar').disabled).toBe(true);
+  await act(async()=>naTela('Fechar').click());
+  expect(campo()).toBeTruthy();expect(comando).toHaveBeenCalledOnce();
+  expect(comando.mock.calls[0][0].record.ot).toBe(2);
+  await concluir({ok:true});
+  expect(campo()).toBeNull();
+}));
+
+it('transferir sem escolher a obra aponta o campo e não grava',()=>noDia(async()=>{
+  const dispatchCommand=vi.fn();
+  await abrirObra(equipeMista({Ana:'P'}),{dispatchCommand});
+  await act(async()=>naTela('Transferir').click());
+  await act(async()=>naTela('Confirmar transferência').click());await quadro();
+  const campo=document.querySelector('[role="dialog"] select');
+  expect(campo.getAttribute('aria-invalid')).toBe('true');expect(document.activeElement).toBe(campo);
+  expect(dispatchCommand).not.toHaveBeenCalled();
+}));
+
+it('presença que falhou fica no cartão e repete o mesmo comando, mas não se o dia mudou',()=>noDia(async()=>{
+  const comando=vi.fn(async()=>({ok:false,reason:'Sem conexão.'}));
+  await abrirObra(equipeMista({Ana:null}),{dispatchAttendanceCommand:comando});
+  await act(async()=>container.querySelector('.obra-attendance-card__status').click());
+  expect(container.querySelector('.obra-attendance-card').textContent).toContain('O ponto não foi salvo. Sem conexão.');
+  const repetir=()=>naTela('Tentar de novo o ponto de Ana');
+  await act(async()=>repetir().click());
+  expect(comando).toHaveBeenCalledTimes(2);expect(comando.mock.calls[1][0]).toEqual(comando.mock.calls[0][0]);
+  await abrirObra(equipeMista({Ana:'F'}),{dispatchAttendanceCommand:comando});
+  await act(async()=>repetir().click());
+  expect(comando).toHaveBeenCalledTimes(2);expect(repetir()).toBeUndefined();
+}));
+
+it('Dia anterior e Próximo dia mudam a data e não passam de hoje',()=>noDia(async()=>{
+  await abrirObra(equipeMista({Ana:null}));
+  const data=()=>container.querySelector('input[type="date"]').value;
+  expect(naTela('Próximo dia').disabled).toBe(true);
+  await act(async()=>naTela('Dia anterior').click());
+  expect(data()).toBe('2026-11-22');
+  await act(async()=>naTela('Próximo dia').click());
+  expect(data()).toBe('2026-11-23');
+}));
+
+it('no celular o resumo é uma linha, a busca espera uma lista longa e o menu fica na linha do nome',()=>noDia(async()=>{
+  const largura=window.innerWidth;window.innerWidth=390;
+  try{
+    await abrirObra(equipeMista({Ana:'P',Bia:null}));
+    expect(container.querySelector('.mrc-kpi-strip')).toBeNull();
+    expect(container.querySelector('[aria-label="Resumo do ponto"]').textContent).toBe('Presentes 1 · Sem registro 1 · Meio dia 0 · Faltas 0');
+    expect(container.querySelector('input[placeholder="Nome ou função"]')).toBeNull();
+    expect(container.querySelector('.obra-attendance-card__header details.record-more')).toBeTruthy();
+    await abrirObra(equipeMista(Object.fromEntries(Array.from({length:7},(_,i)=>[`Pessoa ${i}`,null]))));
+    expect(container.querySelector('input[placeholder="Nome ou função"]')).toBeTruthy();
+  }finally{window.innerWidth=largura;}
+}));
+
+it('na Gestão do ponto a troca é dita acima da grade e Desfazer regrava o que havia',()=>noDia(async()=>{
+  const base=comPresenca();Object.assign(base.attendance.e1['2026-11-23'],{entrada:'07:00',saida:'16:00',ot:1});
+  const comando=vi.fn(async()=>({ok:true}));
+  await abrirGeral({dispatchAttendanceCommand:comando},base);
+  await tecla(container.querySelector('.ponto-dia-cell button[title="Presente"]'),'f');
+  expect(container.textContent).toContain('Salvo: Joana Pedreira, 23/11, de Presente para Falta.');
+  const depois=comPresenca();depois.attendance.e1['2026-11-23'].status='F';
+  await abrirGeral({dispatchAttendanceCommand:comando},depois);
+  await act(async()=>naTela('Desfazer').click());
+  expect(comando).toHaveBeenCalledTimes(2);
+  expect(comando.mock.calls[1][0]).toMatchObject({action:'attendance-upsert',date:'2026-11-23',record:{status:'P',entrada:'07:00',saida:'16:00',ot:1}});
+}));
+
+it('Desfazer não grava por cima de quem mudou o dia depois, nem aparece ao apagar o dia',()=>noDia(async()=>{
+  const comando=vi.fn(async()=>({ok:true})),showToast=vi.fn();
+  await abrirGeral({dispatchAttendanceCommand:comando,showToast});
+  await tecla(container.querySelector('.ponto-dia-cell button[title="Presente"]'),'f');
+  const outro=comPresenca();outro.attendance.e1['2026-11-23'].status='M';
+  await abrirGeral({dispatchAttendanceCommand:comando,showToast},outro);
+  await act(async()=>naTela('Desfazer').click());
+  expect(comando).toHaveBeenCalledOnce();expect(showToast.mock.calls.at(-1)[0]).toContain('mudou depois');
+  await act(async()=>container.querySelector('.ponto-dia-cell button[title="Meio dia"]').click());
+  await act(async()=>[...document.querySelectorAll('[role="dialog"] button')].find(b=>b.textContent.includes('Sem marcação')).click());
+  expect(comando).toHaveBeenCalledTimes(2);expect(naTela('Desfazer')).toBeUndefined();
+}));

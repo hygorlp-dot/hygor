@@ -71,10 +71,22 @@ it('Ver dados abre a própria obra, a busca aceita situação e o vazio explica'
   expect(container.textContent).toContain('Galpão Norte');
   expect(container.textContent).not.toContain('Residencial Sol');
   await digitar('zzz');
-  await clicar(botao('Limpar pesquisa')[0]);
+  await clicar(botao('Limpar filtros')[0]);
   expect(container.textContent).toContain('Residencial Sol');
   await montar({data:{obras:[],employees:[]}});
   expect(container.textContent).toContain('Nenhuma obra no arquivo');
+});
+
+it('situação filtra as obras, o engenheiro vem identificado e o vazio leva para Obras',async()=>{
+  await montar({data:{obras:[{id:'a',status:'done',name:'Obra pronta',engineer:'Ana QA'},{id:'b',status:'paused',name:'Obra parada'}],employees:[]}});
+  expect(container.textContent).toContain('Engenheiro: Ana QA');
+  const filtro=container.querySelector('select');
+  await act(async()=>{filtro.value='paused';filtro.dispatchEvent(new Event('change',{bubbles:true}));});
+  expect(container.textContent).toContain('Obra parada');
+  expect(container.textContent).not.toContain('Obra pronta');
+  const p=await montar({data:{obras:[],employees:[]}});
+  await clicar(botao('Abrir Obras')[0]);
+  expect(p.onTab).toHaveBeenCalledWith('obras');
 });
 
 it('lista longa é dividida em páginas',async()=>{

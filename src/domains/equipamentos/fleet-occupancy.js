@@ -1,5 +1,3 @@
-import { contar } from "../../design-system/copy.js";
-
 // Apresentação da ocupação da frota. Não calcula receita nem custo: soma o que
 // rentalCalendarRow já devolve (a mesma receita da Cobrança e da DRE) e conta
 // unidades, para que "ocupação" e "livres" falem da mesma frota.
@@ -23,7 +21,7 @@ export function fleetAvailabilityBadge(equipment = {}, availability) {
   const total = Math.max(1, Number(availability?.total || 1));
   const livre = Math.max(0, Math.min(total, Number(availability?.livre ?? total)));
   if (livre === total) return { label: "Disponível", tone: "neutral", state: "free" };
-  if (livre > 0) return { label: `Parcial: ${contar(livre, "livre", "livres")} de ${total}`, tone: "info", state: "partial" };
+  if (livre > 0) return { label: `${livre} de ${total} livres`, tone: "neutral", state: "partial" };
   const reason = availability?.locado ? "Locado" : availability?.reservado ? "Reservado"
     : availability?.manutencao ? "Em manutenção" : "Bloqueado";
   return { label: total > 1 ? `${reason}: nenhuma livre` : reason, tone: reason === "Bloqueado" ? "danger" : reason === "Em manutenção" ? "warning" : "neutral", state: "busy" };

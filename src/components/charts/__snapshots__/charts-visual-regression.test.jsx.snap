@@ -68,7 +68,7 @@ exports[`regressão visual leve (estrutura DOM) das telas de gráfico > Relatori
   "paths": 6,
   "rects": 1,
   "svgCount": 1,
-  "texts": 4,
+  "texts": 10,
 }
 `;
 
@@ -80,6 +80,6 @@ exports[`regressão visual leve (estrutura DOM) das telas de gráfico > Relatori
   "paths": 6,
   "rects": 1,
   "svgCount": 1,
-  "texts": 4,
+  "texts": 10,
 }
 `;

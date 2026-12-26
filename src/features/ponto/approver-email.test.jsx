@@ -66,3 +66,20 @@ it('a normalização dos dados não injeta nenhum e-mail fixo',()=>{
   expect(normalizeData({config:{}}).config.approverEmail).toBe('');
   expect(normalizeData({config:{approverEmail:'aprova@empresa.test'}}).config.approverEmail).toBe('aprova@empresa.test');
 });
+
+it('motivo curto aponta o campo e não envia; durante o envio o diálogo não fecha nem repete',async()=>{
+  let concluir;const dispatch=vi.fn(()=>new Promise(resolve=>{concluir=resolve;})),onClose=vi.fn();
+  await render(base(),{dispatch,onClose});
+  await typeReason('ok');
+  await act(async()=>button('Enviar solicitação').click());
+  expect(document.body.querySelector('textarea').getAttribute('aria-invalid')).toBe('true');
+  expect(dispatch).not.toHaveBeenCalled();
+  await typeReason('Ponto na obra errada');
+  const enviar=button('Enviar solicitação');
+  await act(async()=>{enviar.click();enviar.click();});
+  expect(enviar.textContent).toContain('Enviando…');expect(dispatch).toHaveBeenCalledOnce();
+  await act(async()=>button('Cancelar').click());
+  expect(onClose).not.toHaveBeenCalled();
+  await act(async()=>concluir({ok:true}));
+  expect(onClose).toHaveBeenCalledOnce();
+});

@@ -82,3 +82,23 @@ it('a solicitação sem regra mostra a quantidade de itens e o total',()=>{
  render({data:{obras:[{id:'a',name:'Obra A'}],solicitacoesCompra:[{id:'s',numero:'SC-5',status:'enviada',obraId:'a',itens:[{descricao:'Cimento',qtd:2,precoRef:50}]}]},currentUser:usuario,showToast:vi.fn()});
  expect(container.textContent).toMatch(/1 item · R\$\s100,00 · Solicitante/);
 });
+it('a recusa do servidor fica no cartão até a nova tentativa dar certo',async()=>{
+ const dispatchCommand=vi.fn(async()=>({ok:true})).mockResolvedValueOnce({ok:false,reason:'Sem resposta do servidor.'}),showToast=vi.fn();
+ render({data:umPedido(),currentUser:usuario,showToast,dispatchCommand});
+ await clicar('Aprovar');
+ expect(container.querySelector('.mrc-box [role="alert"]').textContent).toBe('Sem resposta do servidor.');
+ expect(showToast).not.toHaveBeenCalled();
+ await clicar('Aprovar');
+ expect(container.querySelector('.mrc-box [role="alert"]')).toBeNull();
+ expect(showToast).toHaveBeenCalledWith('Aprovação registrada.');
+});
+it('sem preço diz isso no lugar de R$ 0,00 e lista só as decisões de hoje da própria pessoa',()=>{
+ const data=umPedido();data.solicitacoesCompra[0].itens[0].precoRef=0;
+ const d=(id,extra)=>({id,instanciaId:'i1',aprovadorId:'admin',decisao:'reprovado',justificativa:id,data:new Date().toISOString(),...extra});
+ data.decisoesAprovacao=[d('Sem verba'),d('De outra pessoa',{aprovadorId:'x'}),d('Antiga',{data:'2020-01-01T12:00:00Z'})];
+ render({data,currentUser:usuario,showToast:vi.fn(),dispatchCommand:vi.fn()});
+ expect(container.querySelector('h2').textContent).toContain('Sem preço informado');
+ expect(container.textContent).not.toMatch(/R\$\s0,00/);
+ const bloco=[...container.querySelectorAll('details')].find(el=>el.querySelector('summary').textContent.includes('Decididos por você hoje'));
+ expect([...bloco.querySelectorAll('li')].map(li=>li.textContent)).toEqual(['Reprovado · Solicitação SC-1 · Obra A · Sem preço informado · Sem verba']);
+});

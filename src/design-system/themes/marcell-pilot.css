@@ -50,7 +50,7 @@
 
   .workspace-navigation { min-width: 0; }
   .workspace-navigation__mobile { display: none; }
-  .workspace-navigation__desktop { display: flex; align-items: flex-start; gap: .5rem; border-bottom: 1px solid var(--arcd-border-default); }
+  .workspace-navigation__desktop { display: flex; align-items: flex-start; gap: .5rem; }
   .workspace-navigation__desktop > nav { display: flex; flex: 1; gap: .25rem; min-width: 0; overflow-x: auto; padding: .125rem .125rem .5rem; }
   .workspace-navigation__desktop > nav > button { flex: 0 0 auto; gap: .5rem; padding: .5rem .75rem; border: 1px solid transparent; font-size: var(--arcd-type-label); color: var(--arcd-text-secondary); }
   .workspace-navigation__desktop > nav > button:hover { background: var(--arcd-surface-muted); color: var(--arcd-text-primary); }

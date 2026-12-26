@@ -3,6 +3,7 @@ import {act,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {ConfirmacaoHost} from '../../../design-system/patterns/ConfirmacaoHost.jsx';
+import {WorkflowContext} from '../../../features/workflow/WorkflowNavigation.jsx';
 import MarcosCurvaASuprimentos from './MarcosCurvaASuprimentos.jsx';
 
 let host,root,latest,falhar,showToast,update;
@@ -76,4 +77,37 @@ it('repetir a geração depois de uma resposta perdida não cria duas propostas'
   expect(document.body.textContent).toContain('Ainda sem confirmação do servidor');
   await clicar(botao('Gerar proposta da Curva A'));
   expect(new Set(ids).size).toBe(1);
+});
+
+const digitar=(campo,valor)=>act(async()=>{const tipo=campo.tagName==='SELECT'?HTMLSelectElement:HTMLInputElement;
+  Object.getOwnPropertyDescriptor(tipo.prototype,'value').set.call(campo,valor);campo.dispatchEvent(new Event(campo.tagName==='SELECT'?'change':'input',{bubbles:true}));});
+
+const seletor=valor=>[...host.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value===valor));
+
+it('Materiais A busca, ordena e filtra atrasados; a escolha volta ao reabrir a tela',async()=>{
+  const plano=(id,descricao,inicio,extra)=>({id,obraId:'o1',snapshotId:'s1',materialId:id,descricao,dataInicioSugerido:inicio,etapas:[],risco:'baixo',vinculo:'confirmado',...extra});
+  latest={...inicial(),curvaAbcSnapshots:[{id:'s1',obraId:'o1',status:'aprovado',itens:[{materialId:'a',custoTotal:10},{materialId:'b',custoTotal:900},{materialId:'c',custoTotal:50}]}],
+    planosSuprimento:[plano('a','Aço','2099-01-01'),plano('b','Brita','2020-02-01'),plano('c','Cimento','2020-01-01',{pedidoIds:['p1']})]};
+  const views=new Map(),tela=()=>act(async()=>root.render(<WorkflowContext.Provider value={{views}}><App role="admin"/></WorkflowContext.Provider>));
+  const nomes=()=>[...host.querySelectorAll('tbody tr')].map(linha=>linha.querySelector('button').textContent);
+  await tela();await clicar(botao('Materiais A'));
+  expect(nomes()).toEqual(['Cimento','Brita','Aço']);
+  await digitar(seletor('valor'),'valor');expect(nomes()).toEqual(['Brita','Cimento','Aço']);
+  await clicar(host.querySelector('input[type=checkbox]'));expect(nomes()).toEqual(['Brita']);
+  await act(async()=>root.render(null));await tela();
+  expect(nomes()).toEqual(['Brita']);
+  await digitar(host.querySelector('input[type=search]'),'aco');
+  expect(host.textContent).toContain('Nenhum material neste filtro');
+  await clicar(botao('Limpar filtros'));expect(nomes()).toHaveLength(3);
+  // No Detalhe dá para trocar de material sem voltar à lista.
+  await clicar(botao('Detalhe'));await digitar(seletor('c'),'c');
+  expect([...host.querySelectorAll('h2')].map(h=>h.textContent).join()).toContain('Cimento');
+});
+
+it('limite inválido aparece no próprio campo e não grava',async()=>{
+  await montar('admin');await clicar(botao('Configuração'));
+  const campo=host.querySelector('input[type=number]');
+  await digitar(campo,'99');await clicar(botao('Salvar parâmetros'));
+  expect(campo.getAttribute('aria-invalid')).toBe('true');expect(host.textContent).toContain('menor que o da classe B');expect(update).not.toHaveBeenCalled();
+  await digitar(campo,'70');expect(campo.getAttribute('aria-invalid')).not.toBe('true');
 });

@@ -340,3 +340,22 @@ describe("identificação e contexto", () => {
     expect(dialogos()).toHaveLength(0);
   });
 });
+
+describe("pedido", () => {
+  it("o que falta no pedido aparece no próprio campo, com foco, e nada é gravado", async () => {
+    await abrirTela(baseSc0002());
+    await irPara("Pedidos");
+    await clicar(botao("Novo pedido"));
+    const form = dialogo("Novo pedido");
+    const salvarPedido = () => clicar(botao("Salvar pedido", form));
+    await salvarPedido();
+    expect(texto(form)).toContain("Selecione o fornecedor.");
+    await esperar(() => document.activeElement?.getAttribute("aria-invalid") === "true");
+    const seletor = [...form.querySelectorAll("select")].find(s => [...s.options].some(o => o.value === fornecedorId(0)));
+    await preencher(seletor, fornecedorId(0));
+    expect(texto(form)).not.toContain("Selecione o fornecedor.");
+    await salvarPedido();
+    expect(texto(form)).toContain("Selecione o material.");
+    expect(comandos).toHaveLength(0);
+  });
+});

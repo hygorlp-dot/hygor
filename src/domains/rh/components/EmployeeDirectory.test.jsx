@@ -42,7 +42,7 @@ it("diz de que são as validades e não chama de recorte a contagem total", () =
   expect(labels).not.toContain("No recorte");
 });
 
-it("os cabeçalhos ordenam e anunciam a ordem, e o filtro de adiantamento é só de quem gerencia", () => {
+it("os cabeçalhos ordenam e anunciam a ordem, e os filtros de adiantamento e PIX são só de quem gerencia", () => {
   const onSort = vi.fn();
   render(() => {}, { onSort });
   const cabecalho = texto => [...container.querySelectorAll("thead th")].find(th => th.textContent.startsWith(texto));
@@ -52,8 +52,32 @@ it("os cabeçalhos ordenam e anunciam a ordem, e o filtro de adiantamento é só
   act(() => cabecalho("Funcionário").querySelector("button").click());
   expect(onSort).toHaveBeenLastCalledWith(["name", -1]);
   const opcoes = () => [...container.querySelectorAll("option")].map(o => o.value);
-  expect(opcoes()).toContain("advances");
+  expect(opcoes()).toContain("advances");expect(opcoes()).toContain("no_pix");
   act(() => root.unmount()); container.remove();
   render(() => {}, { canManage: false });
-  expect(opcoes()).not.toContain("advances");
+  expect(opcoes()).not.toContain("advances");expect(opcoes()).not.toContain("no_pix");
+});
+
+it("sem nada a conferir, o indicador diz quantos estão sem validade e abre essa lista", () => {
+  const onFilter = vi.fn();
+  render(() => {}, { onFilter });
+  const item = [...container.querySelectorAll(".mrc-kpi__action")].find(b => b.textContent.startsWith("A conferir"));
+  expect(item.querySelector(".mrc-kpi__value").textContent).toBe("1");
+  act(() => item.click());
+  expect(onFilter).toHaveBeenLastCalledWith("pending", "attention");
+  act(() => root.unmount()); container.remove();
+  const directory = buildEmployeeDirectory({ obras: [{ id: "a", name: "Obra A" }], employees: [{ id: "e1", name: "Ana", role: "Pedreira", obra: "a", active: true, startDate: "2026-01-05", dailyRate: 100 }] }, { asOf: "2026-12-25", canReadPay: true });
+  render(() => {}, { onFilter, directory });
+  const semValidade = [...container.querySelectorAll(".mrc-kpi__action")].find(b => b.textContent.startsWith("A conferir"));
+  expect(semValidade.querySelector(".mrc-kpi__detail").textContent).toBe("1 ativo sem validade informada");
+  act(() => semValidade.click());
+  expect(onFilter).toHaveBeenCalledWith("status", "ativo");
+  expect(onFilter).toHaveBeenLastCalledWith("pending", "no_dates");
+});
+
+it("só a situação diferente de Ativo ganha selo", () => {
+  render(() => {});
+  const celula = container.querySelector('[data-label="Situação"]');
+  expect(celula.textContent).toBe("Ativo");
+  expect(celula.querySelector("[data-tone]")).toBeNull();
 });

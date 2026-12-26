@@ -112,7 +112,7 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
   const abrirAtalho = tab => tab === "admin_central" && navigate ? navigate(tab, {}, { action: "open-users" }) : onTab?.(tab);
   const { cols, formGrid } = useBreakpoint();
   const [sec,   setSec]   = useWorkspaceState("cad", "secao", "menu");
-  const [busca, setBusca] = useState("");
+  const [busca, setBusca] = useWorkspaceState("cad", "busca", "");
 
   const [uniModal,  setUniModal]  = useState(null);
   const [matModal,  setMatModal]  = useState(null);
@@ -183,8 +183,9 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
 
   const excluirUnidade = u => excluir({
     uso: atual => {
-      const emUso = [...(atual.materiais||[]), ...(atual.composicoes||[])].filter(x => x.unidade === u.sigla).length;
-      return emUso ? `"${u.sigla}" está em uso por ${contar(emUso,"item","itens")}. Troque-os antes.` : "";
+      const emUso = [...(atual.materiais||[]), ...(atual.composicoes||[])].filter(x => x.unidade === u.sigla).map(x => x.descricao || x.nome || x.codigo);
+      const nomes = emUso.filter(Boolean).slice(0, 3).join(", ");
+      return emUso.length ? `"${u.sigla}" está em uso por ${contar(emUso.length,"item","itens")}${nomes ? `: ${nomes}${emUso.length > 3 ? " e outros" : ""}` : ""}. Troque a unidade antes.` : "";
     },
     pergunta: { title: `Excluir a unidade ${u.sigla}?`, description: "Ela deixa de aparecer na escolha de unidades." },
     aplicar: atual => ({ unidades: (atual.unidades||[]).filter(x => x.id !== u.id) }),
@@ -270,7 +271,11 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
     if (!f.nome.trim()) { comErro(setCompModal, { nome: "Dê um nome ao serviço." }); return; }
     const itens = (f.itens||[]).filter(i => i.materialId && Number(i.coef) > 0)
       .map(i => ({ materialId: i.materialId, coef: Number(i.coef) }));
-    if (!itens.length) { showToast("Adicione ao menos um insumo.", "error"); return; }
+    if (!itens.length) {
+      if ((f.itens||[]).length) comErro(setCompModal, { itens: "Escolha ao menos um insumo." });
+      else showToast("Adicione ao menos um insumo.", "error");
+      return;
+    }
     const p = { id: f.id || uid(), codigo:f.id?(f.codigo||proximoCodigoArcd(data)):proximoCodigoArcd(data), nome: f.nome.trim(), unidade: f.unidade || "m2", itens };
     await persistirCadastro({ ...data, composicoes: f.id
       ? (data.composicoes||[]).map(c => c.id === f.id ? p : c)
@@ -288,7 +293,7 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
       return;
     }
     if (compsEmpresa.some(c => maiusculoOrcamento(c.codigo).trim() === codigo && c.id !== f.id)) {
-      showToast(`O código ${codigo} já pertence a outra composição da empresa.`, "error"); return;
+      comErro(setCompEmpresaModal, { codigo: `O código ${codigo} já pertence a outra composição da empresa.` }); return;
     }
     const itens = (f.itens || []).filter(i => i.codigo || i.descricao).map(i => ({
       ...i, id:i.id || uid(), fonte:maiusculoOrcamento(i.fonte || "SINAPI"),
@@ -355,6 +360,7 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
     <Btn v="quiet" size="sm" style={{alignSelf:"flex-start"}} onClick={()=>{setSec("menu");setBusca("");}}>← Cadastros</Btn>
   );
 
+  const conta = (n, um, varios) => n ? contar(n, um, varios) : "Nenhum cadastro";
   const Card = ({ id, titulo, qtd, sub, atalho, destino }) => (
     <button
       type="button"
@@ -366,14 +372,12 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
       }}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)"}}>
         <div style={{minWidth:0}}>
-          <p style={{fontFamily:"var(--arcd-font-sans)",fontWeight:600,
-                     fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)"}}>{titulo}</p>
-          <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)",lineHeight:1.4}}>{sub}</p>
+          <p className="arcd-heading-card">{titulo}</p>
+          <p className="arcd-body-muted">{sub}</p>
         </div>
         <div style={{textAlign:"right",flexShrink:0}}>
-          <p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:600,color:"var(--arcd-text-primary)",
-                     fontFamily:"var(--arcd-font-sans)",fontVariantNumeric:"tabular-nums"}}>{qtd}</p>
-          <p aria-hidden="true" style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)",whiteSpace:"nowrap"}}>{atalho ? `Abrir em ${destino} →` : "Abrir →"}</p>
+          <p className="arcd-heading-card tabular-nums whitespace-nowrap">{qtd}</p>
+          <p aria-hidden="true" className="arcd-body-muted">{atalho ? `Abrir em ${destino} →` : "Abrir →"}</p>
         </div>
       </div>
     </button>
@@ -389,38 +393,31 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
 
         <div style={{display:"grid",gridTemplateColumns:cols(1,2,2),gap:"var(--arcd-space-2)"}}>
           <Card id="unidades" titulo="Unidades de medida"
-                qtd={unidades.length}
+                qtd={conta(unidades.length,"unidade","unidades")}
                 sub="Sc, m, kg... a base de tudo que se mede"/>
           <Card id="materiais" titulo="Insumos"
-                qtd={materiais.length}
+                qtd={conta(materiais.length,"insumo","insumos")}
                 sub="Cimento, tijolo, aço e demais itens do orçamento"/>
           <Card id="fornecedores" titulo="Fornecedores"
-                qtd={fornec.length}
+                qtd={conta(fornec.length,"fornecedor","fornecedores")}
                 sub="Quem vende para a empresa, em cotações e pedidos"/>
           <Card id="terceirizados" titulo="Terceirizados"
-                qtd={(data.terceirizados||[]).length}
+                qtd={conta((data.terceirizados||[]).length,"terceirizado","terceirizados")}
                 sub="Empreiteiras e equipes contratadas"/>
           <Card id="composicoes" titulo="Composições"
-                qtd={(data.composicoes||[]).length + compsEmpresa.length}
+                qtd={conta((data.composicoes||[]).length + compsEmpresa.length,"composição","composições")}
                 sub="Composições da empresa e de baixa automática do estoque"/>
           <Card id="fases" titulo="Fases do quadro"
-                qtd={(data.fases||[]).length}
+                qtd={conta((data.fases||[]).length,"fase","fases")}
                 sub="As colunas do quadro de obras"/>
           <Card id="categorias" titulo="Categorias do DRE"
-                qtd={categoriasDesp(data).length}
+                qtd={conta(categoriasDesp(data).length,"categoria","categorias")}
                 sub="Como as despesas se agrupam no resultado"/>
-        </div>
-
-        <p className="arcd-body-muted">
-          Obras, Equipes e Usuários são editados nas telas deles.
-        </p>
-
-        <div style={{display:"grid",gridTemplateColumns:cols(1,3,3),gap:"var(--arcd-space-2)"}}>
-          {podeAcessarAba(currentUser,"obras")&&<Card titulo="Obras" qtd={(data.obras||[]).length}
+          {podeAcessarAba(currentUser,"obras")&&<Card titulo="Obras" qtd={conta((data.obras||[]).length,"obra","obras")}
                 sub="Contratos e quadro" atalho="obras" destino="Obras"/>}
           {podeAcessarAba(currentUser,"equipe")&&<Card titulo="Equipes" qtd={contar((data.employees||[]).filter(e=>e.active!==false).length,"funcionário","funcionários")}
                 sub="Equipe ativa" atalho="equipe" destino="Equipes"/>}
-          {podeAcessarAba(currentUser,"admin_central")&&<Card titulo="Usuários" qtd={(data.usuarios||[]).length}
+          {podeAcessarAba(currentUser,"admin_central")&&<Card titulo="Usuários" qtd={conta((data.usuarios||[]).length,"usuário","usuários")}
                 sub="Acesso e papéis" atalho="admin_central" destino="Central do administrador"/>}
         </div>
       </>)}
@@ -446,7 +443,7 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
             SINAPI ou ORSE, alterar seus insumos e salvá-la com um código próprio, sem modificar a referência oficial.
           </p>
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"var(--arcd-space-2)",flexWrap:"wrap",marginTop:"var(--arcd-space-half)"}}>
-          <div><h2 className="arcd-heading-card">Composições da empresa para orçamento</h2><p className="arcd-body-muted">Catálogo comum a todas as obras e orçamentos.</p></div>
+          <div><h2 className="arcd-heading-card">Composições da empresa para orçamento</h2></div>
           <Btn size="sm" v="secondary" onClick={()=>onTab("orc")}>Pesquisar e copiar do SINAPI ou ORSE →</Btn>
         </div>
         {compsEmpresa.map(c => {
@@ -477,15 +474,14 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
       {sec === "fases" && (<>
         <Voltar/>
         <p className="arcd-body-muted">
-          As colunas do quadro de obras. Editar cor, ordem e nome é mais natural
-          no próprio quadro, onde você vê o efeito.
+          As colunas do quadro de obras. Para mudar nome, cor ou ordem, abra o quadro.
         </p>
         {[...(data.fases||[])].sort((a,b)=>a.ordem-b.ordem).map(f => (
           <div key={f.id} style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-radius-control)",
                                   padding:"var(--arcd-space-2) var(--arcd-space-3)",display:"flex",alignItems:"center",gap:"var(--arcd-space-2)"}}>
             <span style={{width:11,height:11,borderRadius:"var(--arcd-radius-control)",background:f.cor,flexShrink:0}}/>
-            <p style={{fontSize:"var(--arcd-type-body)",fontWeight:600,color:"var(--arcd-text-primary)",flex:1,minWidth:0}}>{f.nome}</p>
-            <span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",flexShrink:0}}>
+            <p className="arcd-heading-card min-w-0 flex-1">{f.nome}</p>
+            <span className="arcd-body-muted shrink-0">
               {contar((data.obras||[]).filter(o=>o.faseId===f.id).length,"obra","obras")}
             </span>
           </div>
@@ -553,7 +549,7 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
             <p className="brk arcd-heading-card">{compEmpresaModal.origemFonte} {compEmpresaModal.origemCodigo}{compEmpresaModal.origemDataBase ? ` · ${compEmpresaModal.origemDataBase}` : ""}{compEmpresaModal.origemUf ? ` · ${compEmpresaModal.origemUf}` : ""}</p>
           </div>}
           <div style={{ display: "grid", gridTemplateColumns: formGrid(3), gap: "var(--arcd-space-2)" }}>
-            <Inp label="Código automático" value={compEmpresaModal.codigo} onChange={() => {}} disabled />
+            <Inp label="Código automático" value={compEmpresaModal.codigo} onChange={() => {}} disabled error={compEmpresaModal.erros?.codigo} />
             <Inp label="Unidade *" value={compEmpresaModal.unidade} onChange={mudar(setCompEmpresaModal, "unidade")} error={compEmpresaModal.erros?.unidade} />
             <div className="arcd-data-table p-[var(--arcd-space-2)]">
               <p className="arcd-body-muted">Custo unitário</p>

@@ -7,11 +7,11 @@ import { Select } from "../../design-system/primitives/Select.jsx";
 
 // A pointer handle supports mouse, pen and touch. Native select/order controls
 // expose the same operations to keyboards and assistive technology.
-export default function KanbanBoard({ label, columns, items, columnOf, titleOf, renderCard, onMove, busy, canMove = () => true, limits = {}, counts = {} }) {
+export default function KanbanBoard({ label, columns, items, columnOf, titleOf, renderCard, onMove, busy, heading: Heading = "h4", canMove = () => true, limits = {}, counts = {} }) {
   const board = useRef(null), pointer = useRef(null);
   const positioned = useRef(false);
   const [drag, setDrag] = useState(null);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(null);
   function reveal(column, itemId) {
     requestAnimationFrame(() => {
       const lane = [...(board.current?.children || [])].find(element => element.dataset.kanbanColumn === column);
@@ -26,8 +26,15 @@ export default function KanbanBoard({ label, columns, items, columnOf, titleOf, 
     const first = columns.find(column => items.some(item => columnOf(item) === column.id));
     if (first) reveal(first.id);
   }, [items.length]);
-  const move = async (item, column, beforeId) => {
-    if (await onMove(item, column, beforeId || "")) { setNotice(`${titleOf(item)} movido para ${columns.find(entry => entry.id === column)?.label}.`); reveal(column, item.id); }
+  const move = async (item, column, beforeId, commit = onMove, focus = true) => {
+    const from = columnOf(item), lane = items.filter(entry => columnOf(entry) === from), next = lane[lane.indexOf(item) + 1]?.id;
+    if (!await commit(item, column, beforeId || "")) return;
+    setNotice({ text: `${titleOf(item)} movido para ${columns.find(entry => entry.id === column)?.label}.`, id: item.id, from, next, undo: from !== column });
+    reveal(column, focus && item.id);
+  };
+  const undo = async () => {
+    const item = items.find(entry => entry.id === notice.id);
+    if (item && await onMove(item, notice.from, items.some(entry => entry.id === notice.next && columnOf(entry) === notice.from) ? notice.next : "")) setNotice(null);
   };
   function targetAt(x, y) {
     const hit = document.elementFromPoint(x, y);
@@ -55,13 +62,13 @@ export default function KanbanBoard({ label, columns, items, columnOf, titleOf, 
     current.moved = true;
     setDrag({ id: current.item.id, x: current.x, y: current.y, target: targetAt(current.x, current.y) });
   }
-  async function pointerUp(event) {
+  function pointerUp(event) {
     const current = pointer.current;
     pointer.current = null; setDrag(null);
     if (!current?.moved) return;
     const target = targetAt(event.clientX, event.clientY);
     if (!target || target.beforeId === current.item.id) return;
-    if (await current.commit(current.item, target.column, target.beforeId)) { setNotice(`${titleOf(current.item)} movido para ${columns.find(entry => entry.id === target.column)?.label}.`); reveal(target.column); }
+    move(current.item, target.column, target.beforeId, current.commit, false);
   }
   useEffect(() => {
     if (!drag) return;
@@ -82,14 +89,14 @@ export default function KanbanBoard({ label, columns, items, columnOf, titleOf, 
   }, [Boolean(drag)]);
   return <>
     <p className="engineering-help">Arraste pelo puxador. Você também pode usar “Mover para” e os botões de ordem em cada cartão.</p>
-    <p className="engineering-sr-only" role="status" aria-live="polite">{notice}</p>
+    <div className="engineering-actions" role="status">{notice && <><span>{notice.text}</span>{notice.undo && <Button variant="secondary" size="sm" disabled={busy} onClick={undo}>Desfazer</Button>}</>}</div>
     <div ref={board} className="engineering-kanban" role="region" aria-label={label} tabIndex={0} aria-busy={busy}>
       {columns.map(column => {
         const cards = items.filter(item => columnOf(item) === column.id);
         const total = counts[column.id] ?? cards.length;
         const limit = Number(limits[column.id] || 0);
         return <section key={column.id} className="engineering-lane" data-kanban-column={column.id} data-over={drag?.target?.column === column.id || undefined} aria-label={`${column.label} · ${contar(cards.length,"cartão","cartões")}`}>
-          <header className="engineering-lane-heading"><h4>{column.label}</h4><span>{cards.length !== total ? `${cards.length} de ${total}` : total}{limit ? ` · limite ${limit}` : ""}</span></header>
+          <header className="engineering-lane-heading"><Heading>{column.label}</Heading><span>{cards.length !== total ? `${cards.length} de ${total}` : total}{limit ? ` · limite ${limit}` : ""}</span></header>
           {limit > 0 && total >= limit && <p className="engineering-capacity" role="status">{total > limit ? "Acima do limite" : "Limite atingido"}</p>}
           {!cards.length && <p className="engineering-drop-empty">Solte um cartão aqui</p>}
           {cards.map((item, index) => <article key={item.id} className="engineering-kanban-card" data-kanban-card={item.id} data-dragging={drag?.id === item.id || undefined} data-before={drag?.target?.beforeId === item.id || undefined} aria-label={titleOf(item)}>

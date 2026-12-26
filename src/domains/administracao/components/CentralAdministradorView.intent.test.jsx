@@ -17,15 +17,15 @@ const ctx=intent=>({navigate:vi.fn(),intent,scopes:{},rememberScope:null,views:n
 const ativa=()=>[...container.querySelectorAll('[aria-current="page"]')].map(el=>el.textContent).join('|');
 const montar=intent=>act(async()=>root.render(<WorkflowContext.Provider value={ctx(intent)}><CentralAdministrador data={data} update={vi.fn()} showToast={vi.fn()} currentUser={admin}/></WorkflowContext.Provider>));
 
-it('sem intent abre em Auditoria; com open-users abre em Usuários e permissões',async()=>{
+it('sem intent abre em Histórico de alterações; com open-users abre em Usuários e permissões',async()=>{
   await montar(null);
-  expect(ativa()).toContain('Auditoria');
+  expect(ativa()).toContain('Histórico de alterações');
   await montar({tabId:'admin_central',action:'open-users',sequence:2,scope:{}});
   expect(ativa()).toContain('Usuários e permissões');
-  expect(ativa()).not.toContain('Auditoria');
+  expect(ativa()).not.toContain('Histórico de alterações');
 });
 
 it('intent de outra tela não muda a área',async()=>{
   await montar({tabId:'cmp',action:'open-users',sequence:3,scope:{}});
-  expect(ativa()).toContain('Auditoria');
+  expect(ativa()).toContain('Histórico de alterações');
 });

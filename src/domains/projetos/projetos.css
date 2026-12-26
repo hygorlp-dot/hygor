@@ -59,7 +59,7 @@
 .engineering-lane { flex:0 0 272px; min-width:0; min-height:180px; padding:var(--arcd-space-3); background:var(--arcd-surface-muted); border:var(--arcd-border-width) solid var(--arcd-border-default); border-radius:var(--arcd-radius-lg); }
 .engineering-lane[data-over="true"] { outline:2px solid var(--arcd-focus-ring); outline-offset:-2px; }
 .engineering-lane-heading { display:flex; align-items:start; justify-content:space-between; gap:var(--arcd-space-2); margin:0 0 var(--arcd-space-4); }
-.engineering-lane-heading h4 { font-size:14px; line-height:1.4; }
+.engineering-lane-heading :is(h2,h4) { font-size:14px; line-height:1.4; }
 .engineering-lane-heading span { color:var(--arcd-text-secondary); font-size:12px; white-space:nowrap; }
 .engineering-drop-empty { color:var(--arcd-text-secondary); font-size:13px; padding:var(--arcd-space-6) 0; }
 .engineering-kanban-card { background:var(--arcd-surface-card); border:var(--arcd-border-width) solid var(--arcd-border-default); border-radius:var(--arcd-radius-control); padding:var(--arcd-space-3); margin-bottom:var(--arcd-space-3); min-width:0; overflow-wrap:anywhere; }
@@ -97,7 +97,6 @@
 .engineering-task-list .engineering-record { display:block; }
 .engineering-task-list .engineering-task-content { margin-top:var(--arcd-space-3); max-width:75ch; }
 .engineering-drag-preview { position:fixed; pointer-events:none; z-index:1000; max-width:250px; background:var(--arcd-surface-elevated); color:var(--arcd-text-primary); border:var(--arcd-border-width) solid var(--arcd-border-strong); padding:var(--arcd-space-2) var(--arcd-space-3); border-radius:var(--arcd-radius-control); font-size:13px; overflow-wrap:anywhere; }
-.engineering-sr-only { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 @media(max-width:600px) {
   .engineering-task-comments summary { min-height:44px; padding-block:var(--arcd-space-3); }
   .engineering-checklist label,.engineering-predecessors label,.engineering-checkbox { min-height:44px; align-items:center; }

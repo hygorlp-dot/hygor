@@ -506,7 +506,7 @@ export function GestaoAprovacoes({ data, update, showToast, currentUser }) {
       <div style={{maxWidth:340}}><Sel label="Comportamento sem política aplicável" value={data.configAprovacao?.comportamentoSemPolitica||"auto_aprovar"} onChange={mudarComportamentoSemPolitica} options={[{v:"auto_aprovar",l:"Aprovar automaticamente"},{v:"fila_administrativa",l:"Enviar à fila do administrador"},{v:"bloquear",l:"Bloquear até intervenção manual"}]}/></div>
     </div>
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:"var(--arcd-space-2)"}}>
-      <b style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)"}}>{contar(politicas.length,"política","políticas")} de aprovação cadastrada(s)</b>
+      <b style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)"}}>{contar(politicas.length,"política de aprovação cadastrada","políticas de aprovação cadastradas")}</b>
       <div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap"}}>
         <Btn v="ghost" onClick={()=>setModal(MODELOS_PORTE_APROVACAO.enxuto())}>Modelo enxuto</Btn>
         <Btn v="ghost" onClick={()=>setModal(MODELOS_PORTE_APROVACAO.intermediario())}>Modelo intermediário</Btn>
@@ -668,7 +668,7 @@ export const TAB_META_BASE = {
   com_perdas:{label:"Perdas",icon:"alert"},
   com_relatorios:{label:"Relatórios",icon:"trending"},
   plan:   { label: "Planejamento", icon: "calendar"},
-  projetos: { label:"Projetos", icon:"building" },
+  projetos: { label:"Projetos", icon:"target" },
   arquivos: { label:"Arquivos", icon:"folder" },
   plan_suprimentos: { label:"Marcos e Curva A", icon:"trending" },
   rdo:    { label: "Diário de obra", icon: "clipboard"},

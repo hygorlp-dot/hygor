@@ -8,6 +8,7 @@ import {useWorkspaceState,useWorkspaceScroll} from '../../../navigation/workspac
 import {useWorkflow} from '../../../features/workflow/WorkflowNavigation.jsx';
 import {podeAcessarAba} from '../../administracao/abas-acesso.js';
 import { PageHeader } from "../../../design-system/patterns/PageHeader";
+import { Input } from "../../../design-system/primitives/Input.jsx";
 import { laborArea } from "../labor-area.js";
 import WorkScheduleFields from "./WorkScheduleFields.jsx";
 import "../../ponto-eletronico/components/conferencia-batidas.css";
@@ -428,7 +429,8 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
               <p style={TYPO.eyebrow}>Identificação</p>
               <div style={{ display: "grid", gridTemplateColumns:formGrid(2), gap: "var(--arcd-space-3)" }}>
                 <div style={{ gridColumn: "1/-1" }}><Inp label="Nome completo *" value={form.name} onChange={F("name")} inputRef={nameInputRef} error={formErrors.name}/></div>
-                <Inp label="Função" value={form.role} onChange={F("role")} />
+                <Input fieldClassName="arcd-legacy-field" className="arcd-field-control" label="Função" list="funcoes-em-uso" value={form.role} onChange={event => F("role")(event.target.value)} />
+                <datalist id="funcoes-em-uso">{[...new Set((data.employees||[]).map(e => e.role?.trim()).filter(Boolean))].sort().map(funcao => <option key={funcao} value={funcao}/>)}</datalist>
                 <Inp label="CPF" value={form.cpf} onChange={v => F("cpf")(formatBrazilianDocument(v,"PF"))} description={avisoCPF(form.cpf,data.employees,form.id)} />
                 <Inp label="Telefone" value={form.phone} onChange={v => F("phone")(fmtPhone(v))} />
               </div>
@@ -496,7 +498,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
         const openAdvanceTotal=openAdvances.reduce((sum,item)=>sum+Number(item.amount||0),0);
         return <Modal title={dismissalModal.status==="desligamento_agendado"?"Corrigir desligamento":"Registrar desligamento"} onClose={()=>setDismissalModal(null)}>
           <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
-            <div style={{border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-danger-text) 33%, transparent)",background:"color-mix(in srgb, var(--arcd-danger-text) 4%, transparent)",padding:"var(--arcd-space-3)",borderRadius:"var(--arcd-box-radius)"}}>
+            <div className="arcd-tint is-danger">
               <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{dismissalModal.name}</p>
               <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{dismissalModal.role||"Função não informada"} · {dismissalModal.workArea==="administrativo"?"Administração Central":obraName(dismissalModal.obra)}</p>
             </div>
@@ -510,7 +512,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
               {v:"outro",l:"Outro motivo"},
             ]}/>
             <Inp label={dismissalForm.reason==="outro"?"Observações *":"Observações"} value={dismissalForm.notes} error={erro.notes} onChange={value=>{setErro({});setDismissalForm(form=>({...form,notes:value}));}} multiline placeholder="Aviso-prévio, documentos pendentes ou referência interna"/>
-            {openAdvanceTotal>0&&<div style={{border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-warning-text) 40%, transparent)",background:"color-mix(in srgb, var(--arcd-warning-text) 4%, transparent)",padding:"var(--arcd-space-2)",borderRadius:"var(--arcd-radius-control)"}}>
+            {openAdvanceTotal>0&&<div className="arcd-tint is-warning">
               <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-warning-text)"}}>Atenção: existem {contar(openAdvances.length,"adiantamento","adiantamentos")}, totalizando {fmt(openAdvanceTotal)}.</p>
               <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Os lançamentos serão preservados para conferência no acerto da rescisão.</p>{onTab&&<Btn v="ghost" size="sm" onClick={()=>{setDismissalModal(null);onTab("resc");}}>Ir para Rescisões</Btn>}
             </div>}
@@ -522,7 +524,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
 
       {unlinkModal&&<Modal title="Desvincular da obra" onClose={()=>setUnlinkModal(null)}><div className="team-confirm"><p><strong>{unlinkModal.name}</strong> será removido da obra {obraName(unlinkModal.obra)}, mas continuará ativo e disponível para nova lotação.</p><div><Btn v="ghost" full onClick={()=>setUnlinkModal(null)}>Cancelar</Btn><Btn v="warning" full loading={pendingAction==="unlink"} onClick={desvincularObra}>Confirmar desvinculação</Btn></div></div></Modal>}
 
-      {archiveModal&&<Modal title="Arquivar cadastro" onClose={()=>setArchiveModal(null)}><div className="team-confirm"><p>Arquive <strong>{archiveModal.name}</strong> somente em caso de cadastro duplicado ou indevido. Frequência, pagamentos e auditoria serão preservados.</p><Inp label="Motivo do arquivamento *" value={archiveReason} error={archiveReason.trim()?"":erro.archive} onChange={setArchiveReason} multiline placeholder="Explique por que este cadastro não deve permanecer nas listas"/><div><Btn v="ghost" full onClick={()=>setArchiveModal(null)}>Cancelar</Btn><Btn v="danger" full loading={pendingAction==="archive"} onClick={deleteEmp}>Arquivar cadastro</Btn></div></div></Modal>}
+      {archiveModal&&<Modal title="Arquivar cadastro" onClose={()=>setArchiveModal(null)}><div className="team-confirm"><p>Arquive <strong>{archiveModal.name}</strong> somente em caso de cadastro duplicado ou indevido. Frequência, pagamentos e auditoria serão preservados. Esta tela não reativa cadastro arquivado; para quem saiu da empresa, use Desligar.</p><Inp label="Motivo do arquivamento *" value={archiveReason} error={archiveReason.trim()?"":erro.archive} onChange={setArchiveReason} multiline placeholder="Explique por que este cadastro não deve permanecer nas listas"/><div><Btn v="ghost" full onClick={()=>setArchiveModal(null)}>Cancelar</Btn><Btn v="danger" full loading={pendingAction==="archive"} onClick={deleteEmp}>Arquivar cadastro</Btn></div></div></Modal>}
 
       {advCancelModal&&<Modal title="Cancelar adiantamento" onClose={()=>setAdvCancelModal(null)}><div className="team-confirm"><p>Cancele o adiantamento de <strong>{fmt(Number(advCancelModal.amount||0))}</strong>{advCancelModal.description?` (${advCancelModal.description})`:""}. O lançamento é preservado para auditoria.</p><Inp label="Motivo do cancelamento *" value={advCancelReason} error={advCancelReason.trim()?"":erro.advCancel} onChange={setAdvCancelReason} multiline placeholder="Explique por que este adiantamento está sendo cancelado"/><div><Btn v="ghost" full onClick={()=>setAdvCancelModal(null)}>Cancelar</Btn><Btn v="danger" full loading={pendingAction==="advCancel"} onClick={confirmRemoveAdv}>Confirmar cancelamento</Btn></div></div></Modal>}
 

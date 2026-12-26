@@ -12,9 +12,9 @@ import {FilterBar} from '../../../design-system/patterns/FilterBar.jsx';
 import {TaskDisclosure} from '../../../design-system/patterns/TaskDisclosure.jsx';
 import {EmptyState} from '../../../design-system/patterns/FeedbackState.jsx';
 import {useBreakpoint} from '../../../hooks/useBreakpoint.js';
-import {COM_ETAPAS,comEtapaLabel} from '../legacy-model.js';
+import {COM_ETAPAS} from '../legacy-model.js';
 import {fmt,fmtDateFull} from '../../../legacy/format.js';
-import {SEM_PROXIMA_ACAO} from '../commercial-overview.js';
+import {SEM_PROXIMA_ACAO,nomeDaEtapa} from '../commercial-overview.js';
 import './commercial.css';
 
 const priorities=[
@@ -37,7 +37,7 @@ function LeadRow({lead,owner,onOpen,onMove,busy,isMobile,focusOnMount}){
  const [target,setTarget]=useState(COM_ETAPAS.some(([id])=>id===lead.etapa)?lead.etapa:'');
  const [moving,setMoving]=useState(false),[error,setError]=useState(''),inFlight=useRef(false);
  const move=async()=>{if(inFlight.current)return;inFlight.current=true;setMoving(true);setError('');try{await onMove(lead,target);}catch{setError('Não foi possível confirmar a mudança. Confira a conexão e tente novamente.');}finally{inFlight.current=false;setMoving(false);}};
- return <FormSection title={<RecordAction ref={nameRef} onClick={()=>onOpen(lead)}>{lead.nome}</RecordAction>} description={`${COM_ETAPAS.some(([id])=>id===lead.etapa)?comEtapaLabel(lead.etapa):'Etapa não reconhecida'} · ${fmt(lead.orcamentoEstimado)}`}>
+ return <FormSection title={<RecordAction ref={nameRef} onClick={()=>onOpen(lead)}>{lead.nome}</RecordAction>} description={`${nomeDaEtapa(lead.etapa)} · ${fmt(lead.orcamentoEstimado)}`}>
   <p>Responsável: {owner||'Não informado'}</p>
   <p className="pipeline-list__next" data-tone={atrasada?'danger':undefined}>{lead.proximaAtividade||lead.proximaAtividadeEm?`${atrasada?'Atrasada':'Próxima ação'}: ${lead.proximaAtividade||'sem descrição'} · ${lead.proximaAtividadeEm?fmtDateFull(lead.proximaAtividadeEm.slice(0,10)):'sem data'}`:SEM_PROXIMA_ACAO}</p>
   <TaskDisclosure enabled={isMobile} summary="Mover etapa">
@@ -48,27 +48,29 @@ function LeadRow({lead,owner,onOpen,onMove,busy,isMobile,focusOnMount}){
  </FormSection>;
 }
 /** Lista do Pipeline. Com `Board`, a mesma busca e a mesma prioridade alimentam o quadro. */
-export function PipelineList({leads,users,onOpen,onMove,busy=false,viewControl,Board,onStageSummary,now}){
+export function PipelineList({leads,users,onOpen,onMove,busy=false,viewControl,Board,onStageSummary,now,newLead}){
  const {isMobile}=useBreakpoint();
  const [movido,setMovido]=useState(null);
- const mover=async(lead,etapa)=>{const ok=await onMove(lead,etapa);if(ok)setMovido({id:lead.id,etapa,texto:`${lead.nome} movido para ${comEtapaLabel(etapa)}.`});return ok;};
+ const mover=async(lead,etapa)=>{const ok=await onMove(lead,etapa);if(ok)setMovido({id:lead.id,etapa,texto:`${lead.nome} movido para ${nomeDaEtapa(etapa)}.`});return ok;};
  const [query,setQuery]=useWorkspaceState('com_funil','mobileQuery','');
  const [priority,setPriority]=useWorkspaceState('com_funil','mobilePriority','all');
- const rows=pipelineRows(leads,query,priority),pagination=useRecordPage('com_funil',rows,JSON.stringify([query,priority]));
- const priorityControl=<Select label="Prioridade no Pipeline" value={priority} onChange={e=>setPriority(e.target.value)} options={priorities}/>;
- const activePriority=priorities.find(option=>option.value===priority&&option.value!=='all');
+ const [owner,setOwner]=useWorkspaceState('com_funil','responsavel','');
+ const rows=pipelineRows(owner?leads.filter(l=>owner==='sem'?!l.responsavelId:l.responsavelId===owner):leads,query,priority),pagination=useRecordPage('com_funil',rows,JSON.stringify([query,priority,owner]));
+ const priorityControl=<><Select label="Prioridade" value={priority} onChange={e=>setPriority(e.target.value)} options={priorities}/>
+  <Select label="Responsável" value={owner} onChange={e=>setOwner(e.target.value)} options={[{value:'',label:'Todos os responsáveis'},{value:'sem',label:'Sem responsável'},...users.map(u=>({value:u.id,label:u.nome}))]}/></>;
+ const active=[priorities.find(option=>option.value===priority&&option.value!=='all')?.label,owner&&(users.find(u=>u.id===owner)?.nome||'Sem responsável')].filter(Boolean);
  return <>
   <FilterBar label="Busca e prioridades do Pipeline" layout="grid">
    <Input label="Pesquisar no Pipeline" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nome, serviço, telefone ou e-mail"/>
    {!isMobile&&<>{priorityControl}{viewControl}</>}
   </FilterBar>
-  {isMobile&&<TaskDisclosure summary={activePriority?`Visualização e prioridade · ${activePriority.label}`:'Visualização e prioridade'}>
+  {isMobile&&<TaskDisclosure summary={['Visualização e prioridade',...active].join(' · ')}>
    {viewControl}
    {priorityControl}
   </TaskDisclosure>}
   {!Board&&<div role="status" className={movido?undefined:'sr-only'}>{movido&&<Alert role="none">{movido.texto}</Alert>}</div>}
   {!Board&&<RecordListPagination pagination={pagination} label="oportunidades" singular="oportunidade"/>}
-  {!rows.length&&(!leads.length?<EmptyState title="Nenhum lead no Pipeline" description="Use Novo lead para cadastrar o primeiro contato. Ele entra na etapa Novo lead."/>:<EmptyState title="Nenhuma oportunidade com estes filtros" description="Ajuste a prioridade ou limpe a busca para consultar as demais oportunidades." action={<Button variant="secondary" onClick={()=>{setQuery('');setPriority('all');}}>Limpar filtros do Pipeline</Button>}/>)}
+  {!rows.length&&(!leads.length?<EmptyState title="Nenhum lead no Pipeline" description="Cadastre o primeiro contato. Ele entra na etapa Novo lead." action={newLead}/>:<EmptyState title="Nenhuma oportunidade com estes filtros" description="Ajuste a prioridade ou limpe a busca para consultar as demais oportunidades." action={<Button variant="secondary" onClick={()=>{setQuery('');setPriority('all');setOwner('');}}>Limpar filtros</Button>}/>)}
   {Board?rows.length>0&&<Board leads={rows} users={users} onOpen={onOpen} onMove={onMove} busy={busy} onStageSummary={onStageSummary} now={now}/>:pagination.rows.map(lead=><LeadRow key={`${lead.id}:${lead.etapa}`} lead={lead} owner={users.find(u=>u.id===lead.responsavelId)?.nome} onOpen={onOpen} onMove={mover} busy={busy} isMobile={isMobile} focusOnMount={movido?.id===lead.id&&movido?.etapa===lead.etapa}/>)}
  </>;
 }

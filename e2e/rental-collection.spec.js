@@ -4,7 +4,7 @@ import {stat} from 'node:fs/promises';
 import {extname,resolve,sep} from 'node:path';
 import {applyReconciliationCommand} from '../server/reconciliation-command.js';
 
-for(const pending of [false,true])test(`vincula Pix ${pending?'pendente por Apropriar transação':'já conciliado'} às faturas da obra e mantém uma entrada`,async({page})=>{
+for(const pending of [false,true])test(`vincula Pix ${pending?'pendente por Classificar movimento':'já conciliado'} às faturas da obra e mantém uma entrada`,async({page})=>{
   const user={id:'fin-local',nome:'Financeiro de teste',email:'fin@local.test',role:'admin',active:true};
   let data={usuarios:[user],config:{},obras:[{id:'a',name:'Obra Alfa',status:'active'}],
     transacoes:[{id:'pix',data:'2026-12-02',descricao:'Pix já conciliado',status:'conciliado',valor:1180,gerados:[{tipo:'payments',id:'p'}]}],
@@ -70,7 +70,7 @@ for(const pending of [false,true])test(`vincula Pix ${pending?'pendente por Apro
   const opener=page.getByRole('button',{name:'Vincular cobrança recebida'});
   if(pending){
     await page.getByRole('button',{name:/Mostrar outras ações de Pix recebido/}).click();
-    await page.getByRole('button',{name:'Rateio manual',exact:true}).click();
+    await page.getByRole('button',{name:'Dividir entre obras',exact:true}).click();
     await page.getByRole('button',{name:'Vincular fatura de locação',exact:true}).click();
     await page.getByRole('button',{name:'Vincular cobrança por obra',exact:true}).click();
   }else{
@@ -112,6 +112,7 @@ for(const pending of [false,true])test(`vincula Pix ${pending?'pendente por Apro
     await page.getByRole('button',{name:'Fechar ajuda'}).click();
     await page.evaluate(userId=>sessionStorage.setItem(`marcell:mrc:arcd-section:${userId}`,'fin'),user.id);
     await page.reload();
+    await page.getByRole('button',{name:/^Filtros/}).first().click();
     const period=page.getByRole('combobox',{name:'Período de vencimento'});
     await expect(period).toBeVisible();
     for(const value of ['day','week','month','quarter','semester','year']){

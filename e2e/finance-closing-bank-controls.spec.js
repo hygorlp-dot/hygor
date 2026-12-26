@@ -52,7 +52,7 @@ for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440
   await page.getByRole('button',{name:'Acessar central MARCELL'}).click();
   const bank=page.getByRole('region',{name:'Saldo em conta'});
   await bank.getByRole('button',{name:'Abrir Conciliação'}).click();
-  await page.getByText('Mais opções · extratos, regras e histórico',{exact:true}).click();
+  await page.getByText('Extratos, regras e histórico',{exact:true}).click();
   if(width===390)await page.locator('details.reconciliation-support').getByRole('combobox',{name:'Selecionar visão'}).selectOption({label:'Extratos · 1'});
   else await page.locator('details.reconciliation-support').getByRole('button',{name:'Extratos · 1'}).click();
   await page.getByRole('button',{name:'Vincular à conta',exact:true}).click();

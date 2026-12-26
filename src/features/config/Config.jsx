@@ -61,7 +61,7 @@ export function Config({ data, showToast, currentUser, dispatchAttendanceCommand
   const naoSalvo = aliquotasEditadas.size > 0 || JSON.stringify(form) !== JSON.stringify(salvo);
   useEffect(() => {
     if (!naoSalvo) return;
-    const liberar = registerWorkspaceEditor();
+    const liberar = registerWorkspaceEditor(true);
     const avisar = event => { event.preventDefault(); event.returnValue = ""; };
     window.addEventListener("beforeunload", avisar);
     return () => { liberar(); window.removeEventListener("beforeunload", avisar); };

@@ -207,6 +207,7 @@ for (const width of [390, 1440]) test.describe(`${width}px`, () => {
     });
     const card = page.locator('.equipment-fleet-card');
     await expect(card.getByRole('button', { name: 'Abrir cadastro de Betoneira QA' })).toBeVisible();
+    await card.getByLabel('Mais ações de Betoneira QA').click();
     await expect(card.getByRole('button', { name: 'Transferir', exact: true })).toBeVisible();
     const value = card.getByText('Lucro no mês', { exact: false }).first();
     const period = page.getByRole('combobox', { name: 'Período de referência' });

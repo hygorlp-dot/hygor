@@ -87,7 +87,7 @@
   .equipment-calendar__owner [data-tone="danger"] { color: var(--arcd-danger-text); }
 
   [data-theme] .arcd-main .equipment-calendar .equipment-calendar__day {
-    min-inline-size: 44px;
+    min-inline-size: 32px;
     padding: var(--arcd-space-1) 0;
     text-align: center;
     line-height: 1.2;
@@ -124,6 +124,7 @@
   [data-theme] .arcd-main .equipment-calendar td[data-state] .equipment-calendar__free { color: inherit; }
 
   /* Cartão da frota */
+  .equipment-card-actions > span { align-self: center; grid-column: 1 / -1; }
   .equipment-fleet-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--arcd-space-2); margin-block-end: var(--arcd-space-1); }
   .equipment-fleet-card__head > .arcd-badge { flex-shrink: 0; }
   .equipment-fleet-card__identity { min-inline-size: 0; }
@@ -148,5 +149,6 @@
     [data-theme] .arcd-main .equipment-scope-bar,
     [data-theme] .arcd-main .equipment-scope-bar--map { grid-template-columns: minmax(0, 1fr); }
     [data-theme] .arcd-main .equipment-calendar .equipment-calendar__equipment { min-inline-size: 128px; max-inline-size: 128px; }
+    [data-theme] .arcd-main .equipment-calendar .equipment-calendar__day { min-inline-size: 44px; }
   }
 }

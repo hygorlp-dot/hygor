@@ -23,7 +23,7 @@ for(const width of [390,1440])for(const theme of ['marcell','noite'])test.descri
   await page.locator('#login-email').fill(profile.email);
   await page.locator('#login-senha').fill('somente-teste');
   await page.getByRole('button',{name:'Acessar central MARCELL'}).click();
-  await page.getByText('Mais opções · extratos, regras e histórico',{exact:true}).click();
+  await page.getByText('Extratos, regras e histórico',{exact:true}).click();
   const support=page.locator('details.reconciliation-support');
   if(width===390)await support.getByRole('combobox',{name:'Selecionar visão'}).selectOption({label:'Histórico'});
   else await support.getByRole('button',{name:'Histórico',exact:true}).click();

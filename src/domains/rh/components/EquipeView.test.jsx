@@ -2,6 +2,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import Equipe from "./EquipeView.jsx";
+import { WorkflowContext } from "../../../features/workflow/WorkflowNavigation.jsx";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, container;
@@ -33,4 +34,23 @@ it("para quem não gerencia, o nome abre a consulta em vez de baixar um PDF", as
   const painel = document.querySelector("#employee-directory-detail");
   expect(painel.textContent).toContain("Ana Souza");
   expect(painel.textContent).not.toContain("Editar cadastro");
+});
+
+it('abre filtrada em "Sem chave PIX" pelo estado lembrado que a Folha deixa', async () => {
+  const comPix = { ...data, employees: [{ ...data.employees[0], pixKey: "  " }, { ...data.employees[1], pixKey: "bia@pix.test" }] };
+  container = document.createElement("div"); document.body.append(container); root = createRoot(container);
+  const views = new Map([[JSON.stringify(["equipe", "", "pending"]), "no_pix"]]);
+  await act(async () => root.render(<WorkflowContext.Provider value={{ views, navigate: vi.fn(), intent: null, scopes: {} }}>
+    <Equipe data={comPix} update={vi.fn()} showToast={vi.fn()} currentUser={{ id: "u", role: "rh" }} dispatchCommand={vi.fn()} /></WorkflowContext.Provider>));
+  expect(nomes()).toEqual(["Ana Souza"]);
+  const campo = [...container.querySelectorAll("select")].find(s => [...s.options].some(o => o.value === "no_pix"));
+  expect(campo.selectedOptions[0].textContent).toBe("Sem chave PIX");
+});
+
+it("a função sugere as que já estão em uso", async () => {
+  await montar("admin");
+  await act(async () => container.querySelector('[aria-label="Abrir ficha de Ana Souza"]').click());
+  const funcao = document.querySelector('input[list="funcoes-em-uso"]');
+  expect(funcao.value).toBe("Pedreira");
+  expect([...document.querySelectorAll("#funcoes-em-uso option")].map(o => o.value)).toEqual(["Pedreira", "Pintora"]);
 });

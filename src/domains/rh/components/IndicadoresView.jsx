@@ -9,6 +9,7 @@ import { contar } from "../../../design-system/copy.js";
 // ===================================================================
 
 import { Badge, Inp, PageHero, Sel } from "../../../legacy/ui.jsx";
+import { TaskDisclosure } from "../../../design-system/patterns/TaskDisclosure.jsx";
 import { FilterBar } from "../../../design-system/patterns/FilterBar.jsx";
 import { EmptyState } from "../../../design-system/patterns/FeedbackState.jsx";
 import { useWorkspaceState } from "../../../navigation/workspace-session.jsx";
@@ -44,6 +45,12 @@ function Indicadores({ data,currentUser }) {
 
   const headcount = rhHeadcountSummary(employees, asOf);
   const turnover = rhTurnoverForMonth(employees, monthStr);
+  const mesAnterior = new Date(Date.UTC(Number(monthStr.slice(0, 4)), Number(monthStr.slice(5, 7)) - 2, 1)).toISOString().slice(0, 7);
+  const anterior = rhTurnoverForMonth(employees, mesAnterior);
+  const movimentos = [["startDate", "Entrou"], ["endDate", "Saiu"]].flatMap(([campo, rotulo]) => employees
+    .filter(e => String(e[campo] || "").startsWith(monthStr)).map(employee => ({ employee, campo, rotulo })))
+    .sort((a, b) => a.employee[a.campo].localeCompare(b.employee[b.campo]));
+  const movimento = ({ admissions, terminations }) => `${contar(admissions, "admissão", "admissões")} e ${contar(terminations, "desligamento", "desligamentos")}`;
   const advances = rhOpenAdvancesSummary((data.advances || []).filter(a => obraId === "all" || ids.has(a.empId)));
   const compliance = rhComplianceSummary(employees, asOf);
 
@@ -61,6 +68,8 @@ function Indicadores({ data,currentUser }) {
     navigate("equipe", { obraId: employee.obra || "" });
   } : null;
 
+  const nomeComFicha = employee => abrirFicha ? <RecordAction aria-label={`Abrir ficha de ${employee.name}`} onClick={() => abrirFicha(employee)}>{employee.name}</RecordAction> : employee.name;
+
   // Cada número abre em Equipes a lista que o compõe. CONSULTA é fixa: a ordem dos hooks não muda.
   const filtros = Object.entries(CONSULTA).map(([chave, inicial]) => [chave, useWorkspaceState("equipe", chave, inicial)[1]]);
   const abrirEquipe = abreEquipe ? (status, pending = "all") => {
@@ -72,7 +81,7 @@ function Indicadores({ data,currentUser }) {
   return (
     <div className="anim" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)", maxWidth: 1280, margin: "var(--arcd-space-0) auto" }}>
       <PageHero
-        title="Indicadores"
+        title="Indicadores da equipe"
         description="Visão consolidada de quadro, movimentação, adiantamentos e documentação da equipe."
       />
 
@@ -81,8 +90,11 @@ function Indicadores({ data,currentUser }) {
       <FilterBar label="Obra e mês dos indicadores" layout="grid">
         <Sel label="Obra" value={obraId} onChange={setObraId} options={[{ v: "all", l: "Todas as obras" }, ...obras.map(o => ({ v: o.id, l: o.name }))]}/>
         <Inp label="Mês das admissões e saídas" type="month" value={mes} onChange={setMes}/>
-        <p style={{ fontSize: "var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>{fullMonth(Number(monthStr.slice(5, 7)) - 1)} de {monthStr.slice(0, 4)}: {contar(turnover.admissions, "admissão", "admissões")} e {contar(turnover.terminations, "desligamento", "desligamentos")}.</p>
+        <p style={{ fontSize: "var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>{fullMonth(Number(monthStr.slice(5, 7)) - 1)} de {monthStr.slice(0, 4)}: {movimento(turnover)}. No mês anterior: {movimento(anterior)}.</p>
       </FilterBar>
+      {movimentos.length > 0 && <TaskDisclosure summary="Ver quem entrou e quem saiu no mês">
+        <ul>{movimentos.map(({ employee, campo, rotulo }) => <li key={campo + employee.id}>{nomeComFicha(employee)} · {rotulo} em {fmtDateFull(employee[campo])}</li>)}</ul>
+      </TaskDisclosure>}
       <div className="mrc-kpi-strip mrc-kpi-strip--summary" role="group" aria-label="Indicadores da equipe">
         {[
           ["Funcionários ativos", headcount.ativo, contar(headcount.total, "cadastro no total", "cadastros no total"), undefined, ["ativo"]],
@@ -105,13 +117,14 @@ function Indicadores({ data,currentUser }) {
         <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", marginTop: "var(--arcd-space-2)" }}>{pendentes.length ? contar(pendentes.length, "ativo", "ativos") : "Nenhum funcionário ativo"} com ASO ou treinamento (NR) vencido.{compliance.withoutDatesCount ? " Sem a validade cadastrada em Equipes, o vencimento não é conferido." : ""}</p>
         {abrirEquipe && <div className="flex flex-wrap gap-2 mt-2">
           {aVencer > 0 && <Button variant="secondary" onClick={() => abrirEquipe("ativo", "expiring")}>Ver {contar(aVencer, "ativo", "ativos")} com validade a vencer em 30 dias</Button>}
-          {compliance.withoutDatesCount > 0 && <Button variant="secondary" onClick={() => abrirEquipe("ativo", "no_dates")}>Ver {contar(compliance.withoutDatesCount, "ativo", "ativos")} sem validade informada</Button>}
+          {/* Em destaque no indicador, o atalho já está lá. */}
+          {compliance.withoutDatesCount > 0 && !semValidadeEmDestaque && <Button variant="secondary" onClick={() => abrirEquipe("ativo", "no_dates")}>Ver {contar(compliance.withoutDatesCount, "ativo", "ativos")} sem validade informada</Button>}
         </div>}
         {pendentes.length > 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-1)", marginTop: "var(--arcd-space-2)" }}>
             {pendentes.map(({ employee, expired }) => (
               <div key={employee.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--arcd-space-2)", padding: "var(--arcd-space-2) var(--arcd-space-0)", borderBottom: "var(--arcd-border-width) solid var(--arcd-border-default)" }}>
-                <span style={{ fontSize: "var(--arcd-type-body)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-text-primary)" }}>{abrirFicha ? <RecordAction aria-label={`Abrir ficha de ${employee.name}`} onClick={() => abrirFicha(employee)}>{employee.name}</RecordAction> : employee.name}</span>
+                <span style={{ fontSize: "var(--arcd-type-body)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-text-primary)" }}>{nomeComFicha(employee)}</span>
                 <div style={{ display: "flex", gap: "var(--arcd-space-1)", flexWrap: "wrap", justifyContent: "flex-end" }}>
                   {expired.map(label => <Badge key={label} color={C.red}>{label}</Badge>)}
                 </div>

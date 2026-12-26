@@ -9,6 +9,7 @@ import { Button } from "../../design-system/primitives/Button.jsx";
 import { RecordMore } from "../../design-system/primitives/RecordMore.jsx";
 import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
 import { getObraAttendanceSummary } from "../../domains/ponto/attendance-engine.js";
+import { useWorkspaceState } from "../../navigation/workspace-session.jsx";
 import { fmtDateFull, today } from "../../legacy/format.js";
 import { Btn, Ic, Inp, LoadingState, Modal, PageHero, TabRow } from "../../legacy/ui.jsx";
 import { SectorTasks } from "./SectorTasks.jsx";
@@ -25,7 +26,7 @@ const ehAdminDe = user => user?.role === "admin";
 export function Comunicacao({ data, currentUser, showToast }) {
 
   const {navigate}=/** @type {{navigate: null | ((tabId: string, scope: object, options?: object) => void)}} */ (useWorkflow());
-  const [aba, setAba] = useState("notificacoes");
+  const [aba, setAba] = useWorkspaceState("chat", "aba", "notificacoes");
   const podeCadastrarUsuario = ehAdminDe(currentUser) && podeAcessarAba(currentUser, "admin_central");
   const ehAdmin = currentUser?.role === "admin";
 
@@ -122,7 +123,7 @@ export function Comunicacao({ data, currentUser, showToast }) {
             description={podeCadastrarUsuario?"Cadastre o usuário com o perfil Engenheiro e escolha as obras dele para acompanhar o ponto, o diário e as conferências aqui.":"Peça ao administrador para cadastrar os engenheiros de campo na Central do administrador."}
             action={podeCadastrarUsuario&&navigate?<Button variant="secondary" onClick={() => navigate("admin_central", {}, { action: "open-users" })}>Cadastrar engenheiro</Button>:null}/>}
           {checklistPorUsuario.map(c => (
-            <div key={c.usuario.id} className="mrc-box mrc-box--padded">
+            <div key={c.usuario.id} style={{ padding: "var(--arcd-space-2) 0", borderBlockStart: "var(--arcd-border-width) solid var(--arcd-border-subtle)" }}>
               <p style={{ fontSize:"var(--arcd-type-label)", fontWeight:600, color: "var(--arcd-text-primary)" }}>{c.usuario.nome}</p>
               {c.semObra && <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", marginTop: "var(--arcd-space-1)" }}>Sem obra vinculada: não há ponto nem diário para conferir.</p>}
               <div style={{ display: "flex", alignItems: "center", gap: "var(--arcd-space-3)", marginTop: "var(--arcd-space-1)", flexWrap: "wrap" }}>

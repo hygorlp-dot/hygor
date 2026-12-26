@@ -129,8 +129,6 @@ test('Compras: alinhamento, seleção, foco, menus e ação principal',async({pa
 
 test('Planejamento: escala selecionada e opções respondem pelo padrão comum',async({page})=>{
   const errors=await enter(page,'plan');
-  const disclosure=page.locator('details:not([open]) > summary').getByText('Escala, calendário e colunas',{exact:true});
-  if(await disclosure.isVisible())await disclosure.click();
   const controls=page.getByRole('group',{name:'Escala e opções do cronograma',exact:true});
   const month=controls.getByRole('button',{name:'Mês',exact:true});await month.click();await expect(month).toHaveAttribute('aria-pressed','true');
   await expect(controls.getByRole('button',{name:'Semana',exact:true})).toHaveAttribute('aria-pressed','false');

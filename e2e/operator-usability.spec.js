@@ -101,7 +101,7 @@ for(const width of [390,1440])test.describe(`${width}px`,()=>{
   await page.getByRole('textbox',{name:'Buscar serviço da medição',exact:true}).fill('');
   await page.screenshot({path:`artifacts/operator-measurement-${width}.png`});
   await navigate('plan','Obra','Planejamento');
-  await expect(page.locator('summary').filter({hasText:'Escala, calendário e colunas'})).toBeVisible();
+  await expect(page.getByRole('group',{name:'Escala e opções do cronograma',exact:true})).toBeVisible();
   await page.screenshot({path:`artifacts/operator-planning-${width}.png`});
   await navigate('dre','Financeiro');
   await expect(page.getByRole('textbox',{name:'Buscar serviço da medição',exact:true})).toHaveCount(0);

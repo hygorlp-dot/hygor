@@ -7,6 +7,7 @@ import { C } from "../../legacy/palette.js";
 import { today } from "../../legacy/format.js";
 import { contar } from "../../design-system/copy.js";
 import { DISTANCE_VIEW_COLORS } from "../../design-system/themes/themeRegistry.js";
+import { useWorkspaceState } from "../../navigation/workspace-session.jsx";
 import { useBreakpoint } from "../../hooks/useBreakpoint";
 import { DesktopTVWork } from "../../domains/dashboard/components/DesktopTVWork.jsx";
 import { openConferenceFindings } from "../../domains/qualidade/conference-workflow.js";
@@ -23,7 +24,7 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
   const tvColors={...C,...DISTANCE_VIEW_COLORS};
   // Transparências do Modo TV saem dos tokens --arcd-tv-* e do dourado da marca (F19).
   const tvMix=(token,percent)=>`color-mix(in srgb, var(${token}) ${percent}%, transparent)`;
-  const [visao,setVisao]=useState("panorama");
+  const [visao,setVisao]=useWorkspaceState("tv","visao","panorama");
   const podeVerEquipe=allowedTabs.includes("equipe_obras");
   const visaoAtual=podeVerEquipe?visao:"panorama";
   const raizRef=useRef(null);
@@ -113,7 +114,7 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
 
   const resumo=[
     {rotulo:"Obras em operação",valor:emOperacaoTotal,detalhe:pausadasTotal?`carteira ativa · ${contar(pausadasTotal,"pausada fora da conta","pausadas fora da conta")}`:"carteira ativa"},
-    {rotulo:"Planejado × executado",valor:linhasPlanejadas.length?`${planejadoGeral}% · ${progressoGeral}%`:"—",detalhe:linhasPlanejadas.length?`${progressoGeral-planejadoGeral>=0?"+":"-"}${contar(Math.abs(progressoGeral-planejadoGeral),"ponto","pontos")} do previsto`:"sem cronograma",tom:linhasPlanejadas.length>0&&progressoGeral<planejadoGeral?"warning":undefined},
+    {rotulo:"Avanço executado",valor:linhasPlanejadas.length?`${progressoGeral}%`:"—",detalhe:linhasPlanejadas.length?`previsto ${planejadoGeral}% · ${progressoGeral===planejadoGeral?"no previsto":`${contar(Math.abs(progressoGeral-planejadoGeral),"ponto","pontos")} ${progressoGeral>planejadoGeral?"acima":"abaixo"}`}`:"sem cronograma",tom:linhasPlanejadas.length>0&&progressoGeral<planejadoGeral?"warning":undefined},
     {rotulo:"Pendências de hoje",valor:pendenciasPainel.total,detalhe:pendenciasPainel.total?contar(pendenciasPainel.criticas,"crítica","críticas"):"nada pendente no seu acesso",tomDetalhe:pendenciasPainel.criticas?"critical":undefined},
     {rotulo:"Obras em atenção",valor:obrasAtencao,detalhe:obrasCriticas?contar(obrasCriticas,"crítica","críticas"):"critério do Placar das obras",tom:obrasAtencao?"warning":undefined,tomDetalhe:obrasCriticas?"critical":undefined},
   ];
@@ -146,7 +147,7 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
 
     <footer className="arcd-tv-footer">
       <span role="status" data-tone={minutosParado>=5?"warning":undefined}>{minutosParado>=5&&`Sem atualizar há ${contar(minutosParado,"minuto","minutos")}: confira a internet desta tela. `}{falhaTela&&"Este navegador não abriu a tela cheia; tente a tecla F11. "}</span>
-      Última sincronização · {ultimaSync?ultimaSync.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"aguardando"}. Atenção e Crítico seguem o Placar das obras; planejado × executado é a média simples das atividades do cronograma e pode diferir do avanço do Placar.
+      Última sincronização · {ultimaSync?ultimaSync.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"aguardando"}. O avanço é a média simples das atividades do cronograma e pode diferir do Placar das obras.
     </footer>
     </TabsContent>
     {podeVerEquipe&&<TabsContent value="equipe" className="arcd-tv-panel-content"><Suspense fallback={<LoadingState label="equipe"/>}><EquipeObrasTV /></Suspense></TabsContent>}

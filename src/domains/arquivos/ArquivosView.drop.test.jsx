@@ -64,11 +64,12 @@ it('trocar de pasta com arquivo escolhido pergunta antes de descartar',async()=>
  pergunta.mockRestore();
 });
 
-it('sem documentos, o vazio oferece escolher arquivos e as ações raras ficam no menu',()=>{
+it('sem documentos, o vazio oferece adicionar arquivos, sem filtro nem contador zerado, e as ações raras ficam no menu',()=>{
  mount();
  const menu=el.querySelector('summary[aria-label="Mais ações dos arquivos"]').closest('details');
  expect([...menu.querySelectorAll('button')].map(b=>b.textContent)).toEqual(['Adicionar link ou documento','Criar pastas padrão','Atualizar']);
- act(()=>find('Escolher arquivos').click());
+ expect(el.querySelector('input[type="search"]')).toBeNull();expect(el.textContent).not.toContain('0 documentos');
+ act(()=>[...el.querySelectorAll('button')].filter(b=>b.textContent==='Adicionar arquivos').at(-1).click());
  expect(el.textContent).toContain('Adicionar arquivos em lote');
 });
 
@@ -82,4 +83,33 @@ it('Dossiê é uma aba só para quem acessa Licenciamento',()=>{
  expect(find('Dossiê de licenciamento').getAttribute('aria-current')).toBe('page');
  mount({id:'m',role:'mestre',obraId:'w'});
  expect(find('Dossiê de licenciamento')).toBeUndefined();
+});
+
+const planta={id:'d1',name:'Planta',folderId:'',revisions:[{id:'r1',label:'R01',kind:'link',url:'https://example.org/p'}]};
+async function mover(destino){
+ data.workFileCabinets[0].documents=[planta];mount();act(()=>find('Planta').click());
+ const campo=[...el.querySelectorAll('.work-files-detail select')].at(-1);
+ await act(async()=>{campo.value=destino;campo.dispatchEvent(new Event('change',{bubbles:true}));});
+}
+it('mover um documento oferece Desfazer, que devolve à pasta anterior',async()=>{
+ await mover('contrato');
+ expect(el.querySelector('.work-files-status').textContent).toContain('Movido para CONTRATO.');
+ await act(async()=>find('Desfazer').click());
+ expect(dispatch.mock.calls[1][0]).toMatchObject({type:dispatch.mock.calls[0][0].type,payload:{id:'d1',folderId:''}});
+ expect(find('Desfazer')).toBeUndefined();
+});
+it('falha ao gravar oferece Tentar de novo com o mesmo comando',async()=>{
+ dispatch.mockResolvedValueOnce({ok:false,reason:'Sem conexão'});
+ await mover('contrato');
+ expect(el.querySelector('[role="alert"]').textContent).toContain('Sem conexão');
+ await act(async()=>find('Tentar de novo').click());
+ expect(dispatch.mock.calls[1][0].payload).toEqual(dispatch.mock.calls[0][0].payload);
+ expect(dispatch.mock.calls[1][0].idempotencyKey).toBe(dispatch.mock.calls[0][0].idempotencyKey);
+ expect(el.querySelector('[role="alert"]')).toBeNull();
+});
+it('arquivo acima do limite oferece adicionar o link ali mesmo',()=>{
+ mount();drop([new File([new Uint8Array(3*1024*1024+1)],'a.pdf')]);
+ expect(find('Tentar de novo')).toBeUndefined();
+ act(()=>find('Adicionar link').click());
+ expect(el.querySelector('form').textContent).toContain('Endereço do link');
 });

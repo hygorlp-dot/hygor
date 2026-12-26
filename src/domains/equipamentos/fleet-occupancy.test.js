@@ -10,7 +10,7 @@ describe("selo da frota por unidade (EQ-2)", () => {
     const data = { equipamentos: [betoneira], locacoesEquip: [rental] };
     const events = indexEquipmentUnavailability(data).get("b");
     const badge = fleetAvailabilityBadge(betoneira, availabilityOnDate(data, betoneira, "2026-12-24", events));
-    expect(badge).toMatchObject({ state: "partial", label: "Parcial: 1 livre de 2" });
+    expect(badge).toMatchObject({ state: "partial", label: "1 de 2 livres" });
   });
 
   it("todas livres: Disponível, em tom neutro; nenhuma livre: diz o motivo", () => {

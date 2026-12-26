@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COM_ETAPAS, COM_JORNADA } from "./legacy-model.js";
-import { dataNoPeriodo, fatiasDoGrafico, filtrarLeads, gruposDoPipeline, percentualComercial, periodosRelatorio, relatorioComercial, rotuloMes, rotuloPeriodo } from "./commercial-overview.js";
+import { dataNoPeriodo, fatiasDoGrafico, filtrarLeads, gruposDoPipeline, percentualComercial, periodosRelatorio, relatorioComercial, rotuloMes, rotuloPeriodo, ordenarLeads } from "./commercial-overview.js";
 
 describe("agrupamento das etapas (CO-1)", () => {
   it("cada fase do painel lista suas etapas do Pipeline, na ordem, e conta os leads de cada uma", () => {
@@ -13,7 +13,7 @@ describe("agrupamento das etapas (CO-1)", () => {
   });
   it("etapa desconhecida abre um grupo próprio e entra no total", () => {
     const grupos = gruposDoPipeline([{ id:"a", etapa:"etapa_antiga" }, { id:"b", etapa:"novo" }, { id:"c", etapa:"arquivado" }]);
-    expect(grupos[0]).toMatchObject({ label:"Etapa não reconhecida", qtd:1 });
+    expect(grupos[0]).toMatchObject({ label:"Etapa antiga", qtd:1 });
     expect(grupos.reduce((s, g) => s + g.qtd, 0)).toBe(2);
   });
   it("com as encerradas, toda etapa visível no Pipeline (menos Arquivado) pertence a exatamente uma fase", () => {
@@ -86,5 +86,22 @@ describe("revisão de 24/12/2026", () => {
     expect(new Set(fatias.map(f => f.indice)).size).toBe(8);
     expect(fatias.at(-1)).toMatchObject({ name:"Outras", value:3 + 2 + 1, inclui:["O8", "O9", "O10"] });
     expect(fatias[0].pct).toBeCloseTo(10 / 55 * 100);
+  });
+});
+
+describe("ordem de Relacionamentos", () => {
+  const leads = [
+    { id:"sem", nome:"Caio", etapa:"novo", orcamentoEstimado:5 },
+    { id:"perdido", nome:"Bia", etapa:"perdido", proximaAtividadeEm:"2020-01-01", orcamentoEstimado:9 },
+    { id:"tarde", nome:"Ana", etapa:"novo", proximaAtividadeEm:"2027-02-01" },
+    { id:"cedo", nome:"Édna", etapa:"novo", proximaAtividadeEm:"2026-02-01", orcamentoEstimado:"7" },
+  ];
+  const ids = ordem => ordenarLeads(leads, ordem).map(lead => lead.id);
+  it("ordena por ação, nome e valor sem alterar a lista", () => {
+    const antes = JSON.stringify(leads);
+    expect(ids("acao")).toEqual(["cedo", "tarde", "sem", "perdido"]);
+    expect(ids("nome")).toEqual(["tarde", "perdido", "sem", "cedo"]);
+    expect(ids("valor")).toEqual(["perdido", "cedo", "sem", "tarde"]);
+    expect(JSON.stringify(leads)).toBe(antes);
   });
 });

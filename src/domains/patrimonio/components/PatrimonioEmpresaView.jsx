@@ -139,12 +139,12 @@ function ImportInvoice({data,dispatchCommand,showToast,onClose}){
   return <Modal title="Importar nota fiscal para o patrimônio" onClose={onClose}><div style={{display:"grid",gap:"var(--arcd-space-2)"}}>
     <div style={{...card,borderStyle:"dashed"}}><b>XML, PDF ou foto da nota fiscal</b><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>XML é lido diretamente. PDF/foto usa IA e exige revisão antes de salvar. Máx. {PATRIMONY_DOCUMENT_MAX_MB} MB por arquivo.</p><input type="file" accept=".xml,application/xml,text/xml,application/pdf,image/jpeg,image/png,image/webp" onChange={e=>prepare(e.target.files?.[0]||null)} style={{marginTop:"var(--arcd-space-2)"}}/></div>
     <Falha>{erro}</Falha>
-    {busy&&!proposal&&<div style={card}>Lendo documento...</div>}
+    {busy&&!proposal&&<div style={card}>Lendo documento…</div>}
     {proposal&&<><div style={card}><b>{"NF "+(proposal.invoice?.numero||"—")}</b><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{(proposal.invoice?.fornecedorNome||"Fornecedor não identificado")+" · "+money(proposal.invoice?.valorBruto)}{fornecedor?" · fornecedor já cadastrado":""}</p>{proposal.source==="ai"&&<p style={{fontSize:"var(--arcd-type-caption)",color:C.orange}}>Leitura por IA: revise antes de gravar.</p>}</div>
     <div style={{display:"grid",gap:"var(--arcd-space-2)",maxHeight:"44vh",overflowY:"auto"}}>{(proposal.items||[]).map((i,index)=><div key={index} style={{...card,borderColor:i.patrimonial?C.green:"var(--arcd-border-default)"}}>
       <label style={{display:"flex",gap:"var(--arcd-space-2)"}}><input type="checkbox" checked={!!i.patrimonial} onChange={e=>patch(index,{patrimonial:e.target.checked})}/><span><b>{i.descricao||"Item"}</b><small style={{display:"block",color:"var(--arcd-text-secondary)"}}>{String(i.quantidade||1)+" un. · "+money(i.valorUnitario||i.valorTotal)}</small></span></label>
       {i.patrimonial&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}><Sel label="Categoria" value={i.categoria||"Outros"} onChange={v=>patch(index,{categoria:v})} options={CATEGORIAS.map(v=>({v,l:v}))}/><Inp label="Qtd. patrimonial" type="number" value={i.quantidade||1} onChange={v=>patch(index,{quantidade:v})}/><Inp label="Marca" value={i.marca||""} onChange={v=>patch(index,{marca:v})}/><Inp label="Modelo" value={i.modelo||""} onChange={v=>patch(index,{modelo:v})}/><Inp label="Série" value={i.numeroSerie||""} onChange={v=>patch(index,{numeroSerie:v})}/><Inp label="IMEI" description="Número do aparelho, em celulares" value={i.imei||""} onChange={v=>patch(index,{imei:v})}/></div>}
-    </div>)}</div><div style={{display:"flex",justifyContent:"flex-end",gap:"var(--arcd-space-2)"}}><Btn v="secondary" onClick={onClose}>Cancelar</Btn><Btn onClick={save} disabled={busy}>{busy?"Salvando...":"Cadastrar selecionados"}</Btn></div></>}
+    </div>)}</div><div style={{display:"flex",justifyContent:"flex-end",gap:"var(--arcd-space-2)"}}><Btn v="secondary" onClick={onClose}>Cancelar</Btn><Btn onClick={save} loading={busy&&"Salvando…"}>Cadastrar selecionados</Btn></div></>}
   </div></Modal>;
 }
 
@@ -157,7 +157,7 @@ export default function PatrimonioEmpresaView({data,showToast,dispatchCommand}){
   useEffect(()=>setErro(""),[editor?.id,move?.id,statusEdit?.id]);
   const assets=Array.isArray(data?.companyAssets)?data.companyAssets:[];
   const filtered=useMemo(()=>assets.filter(a=>(status==="todos"||status==="ativos"&&a.active!==false||status===SEM_DOCUMENTO.v&&a.active!==false&&!temDocumento(a)||a.status===status)&&(!search.trim()||[a.assetTag,a.name,a.category,a.serialNumber,a.imei,a.invoice?.number,a.invoice?.supplierName].some(v=>String(v||"").toLowerCase().includes(search.toLowerCase())))),[assets,search,status]);
-  const assetPage=useRecordPage("patrimonio",filtered,JSON.stringify([search,status]));
+  const assetPage=useRecordPage("patrimonio",filtered,JSON.stringify([search,status]),"",isMobile?12:30);
   const active=assets.filter(a=>a.active!==false),total=active.reduce((s,a)=>s+Number(a.acquisitionValue||0),0),docs=active.filter(temDocumento).length;
   const save=async()=>{setBusy(true);setErro("");try{
     const {_photoUpload,_photoPreview,...assetBase}=editor||{};
@@ -203,18 +203,18 @@ export default function PatrimonioEmpresaView({data,showToast,dispatchCommand}){
         </TaskDisclosure>
         {!isMobile&&newAsset}
       </div>}/>
-    <FilterBar layout="grid" label="Filtros do patrimônio" className="patrimony-filters"><div><Inp label="Buscar" value={search} onChange={setSearch} placeholder="Código, bem, série, IMEI, NF ou fornecedor"/></div><div><Sel label="Situação" value={status} onChange={setStatus} options={[{v:"ativos",l:"Ativos"},{v:"todos",l:"Todos"}].concat(SEM_DOCUMENTO,STATUS)}/></div></FilterBar>
+    <FilterBar layout="grid" label="Filtros do patrimônio" className="patrimony-filters"><div><Inp label="Buscar" value={search} onChange={setSearch} placeholder="Código, bem, série, IMEI, NF ou fornecedor"/></div><div><Sel label="Situação" value={status} onChange={setStatus} options={[{v:"ativos",l:"Todos, menos baixados"},{v:"todos",l:"Todos, com baixados"}].concat(SEM_DOCUMENTO,STATUS)}/></div></FilterBar>
     {/* Nome abre o cadastro; movimentação fica junto ao registro. */}
     <section className="patrimonio-lista" aria-label="Bens patrimoniais">
       <p className="patrimonio-lista__nota">O bem pertence à empresa. Uma obra pode aparecer apenas como localização temporária.</p>
       {!filtered.length?(assets.length
         ?(search.trim()||status!=="ativos"
           ?<EmptyState inset headingLevel={3} title="Nenhum bem com estes filtros" description="Mude a busca ou a situação para ver os demais bens." action={<Btn v="secondary" onClick={()=>{setSearch("");setStatus("ativos");}}>Limpar filtros</Btn>}/>
-          :<EmptyState inset headingLevel={3} title="Nenhum bem ativo" description={`${contar(assets.length,"bem cadastrado","bens cadastrados")}, nenhum ativo: os bens baixados aparecem em Situação › Todos.`} action={<Btn v="secondary" onClick={()=>setStatus("todos")}>Ver todos os bens</Btn>}/>)
+          :<EmptyState inset headingLevel={3} title="Nenhum bem ativo" description={`${contar(assets.length,"bem cadastrado","bens cadastrados")}, nenhum ativo: os bens baixados aparecem em Situação › Todos, com baixados.`} action={<Btn v="secondary" onClick={()=>setStatus("todos")}>Ver todos os bens</Btn>}/>)
         :<EmptyState inset headingLevel={3} title="Nenhum bem cadastrado" description="Cadastre um bem por vez ou importe os itens de uma nota fiscal." action={<div className="flex flex-wrap gap-2 justify-center"><Btn v="secondary" onClick={()=>setEditor(vazio())}><Ic n="plus"/> Novo bem</Btn><Btn v="secondary" onClick={()=>setImporting(true)}><Ic n="receipt"/> Importar nota fiscal</Btn></div>}/>):<>
         {!isMobile&&<div className="patrimonio-lista__cabecalho" aria-hidden="true"><span>Bem</span><span>Situação</span><span>Local e nota fiscal</span><span className="patrimonio-lista__num">Valor de aquisição</span><span/></div>}
-        {isMobile&&<RecordListPagination pagination={assetPage} label="bens patrimoniais"/>}
-        {(isMobile?assetPage.rows:filtered).map(a=><div key={a.id} className="patrimonio-lista__linha" data-mobile={isMobile||undefined}>
+        {assetPage.pageCount>1&&<RecordListPagination pagination={assetPage} label="bens patrimoniais"/>}
+        {assetPage.rows.map(a=><div key={a.id} className="patrimonio-lista__linha" data-mobile={isMobile||undefined}>
           <div className="patrimonio-lista__bem"><RecordAction className="patrimonio-lista__nome" aria-label={`Abrir cadastro de ${a.name}`} onClick={()=>setEditor(JSON.parse(JSON.stringify(a)))}>{a.name}</RecordAction><span className="patrimonio-lista__meta">{a.assetTag||"Sem código"}{a.serialNumber?", série "+a.serialNumber:""}{a.imei?", IMEI "+a.imei:""}</span></div>
           <div><Badge color={a.status==="baixado"?C.muted:a.status==="extraviado"?C.red:a.status==="manutencao"?C.orange:C.muted}>{STATUS.find(s=>s.v===a.status)?.l||a.status}</Badge></div>
           <div className="patrimonio-lista__local"><span>{a.location?.label||"Sede"}</span><span className="patrimonio-lista__meta">{a.custodian?.name?`Com ${a.custodian.name} · `:""}{a.invoice?.number?"NF "+a.invoice.number:"Sem NF"}</span></div>

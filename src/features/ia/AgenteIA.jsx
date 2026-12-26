@@ -298,8 +298,8 @@ async function askRemoteAgent(data, question) {
 }
 
 export const AGENT_ENGINE_LABEL = Object.freeze({
-  remote: "IA generativa (Gemini)",
-  local: "Análise local automática",
+  remote: "Resposta da IA do Google",
+  local: "Resposta do próprio sistema",
 });
 
 export function AgenteIA({ data, showToast, onTab, currentUser = null }) {
@@ -341,6 +341,8 @@ export function AgenteIA({ data, showToast, onTab, currentUser = null }) {
     "Quais são as prioridades de hoje?",
   ];
 
+  const atalho = p => <Btn key={p} v="secondary" size="sm" disabled={thinking} onClick={() => sendQuestion(p)}>{p}</Btn>;
+
   const sendQuestion = async (question = input) => {
     const q = String(question || "").trim();
     if (!q) return;
@@ -367,10 +369,8 @@ export function AgenteIA({ data, showToast, onTab, currentUser = null }) {
   };
 
   const asked = conversado.length > 0;
-  const copyLastAnswer = () => {
-    const last = [...messages].reverse().find(m => m.role === "assistant")?.text || "";
-    if (!last) return;
-    navigator.clipboard.writeText(last).then(() => showToast("Resposta copiada.")).catch(() => showToast("Não foi possível copiar a resposta.", "error"));
+  const copiar = texto => {
+    navigator.clipboard.writeText(texto).then(() => showToast("Resposta copiada.")).catch(() => showToast("Não foi possível copiar a resposta.", "error"));
   };
 
   const pendingPoint = ctx.pendingPointObras.length;
@@ -378,7 +378,7 @@ export function AgenteIA({ data, showToast, onTab, currentUser = null }) {
   return (
     <div className="anim" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
       <PageHero
-        title="Agente de IA"
+        title="IA"
         description="Consulta ponto, folha, obras, pendências e custo de mão de obra por m² a partir dos dados cadastrados."
         statsDisclosure
         stats={[
@@ -390,20 +390,20 @@ export function AgenteIA({ data, showToast, onTab, currentUser = null }) {
       />
 
       {aiConfigured === false && <div role="status" style={{ display: "flex", gap: "var(--arcd-space-2)", alignItems: "center", flexWrap: "wrap" }}>
-        <ScopeNote title="IA generativa não configurada">as respostas vêm da análise local automática, feita por regras do próprio sistema sobre os dados cadastrados.</ScopeNote>
+        <ScopeNote title="IA do Google não conectada">as respostas são montadas pelo próprio sistema, com os dados cadastrados.</ScopeNote>
         {canOpenIntegration && <Btn v="secondary" size="sm" onClick={() => onTab("ia_config")}><Ic n="key" /> Abrir Integração de IA</Btn>}
       </div>}
 
-      <TaskDisclosure enabled={isMobile} summary="Perguntas rápidas"><FormSection title={isMobile ? undefined : "Perguntas rápidas"}>
+      <FormSection title="Perguntas rápidas">
         <div style={{ display: "flex", gap: "var(--arcd-space-2)", flexWrap: "wrap" }}>
-          {quickPrompts.map(p => <Btn key={p} v="secondary" size="sm" disabled={thinking} onClick={() => sendQuestion(p)}>{p}</Btn>)}
+          {quickPrompts.slice(0, 3).map(atalho)}
+          <TaskDisclosure enabled={isMobile} summary="Mais perguntas">{quickPrompts.slice(3).map(atalho)}</TaskDisclosure>
         </div>
-      </FormSection></TaskDisclosure>
+      </FormSection>
 
       <section className="arcd-form-section" aria-labelledby="agente-conversa-titulo">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--arcd-space-2)", marginBottom: "var(--arcd-space-2)" }}>
           <h2 id="agente-conversa-titulo" className="arcd-form-section__title">Conversa</h2>
-          {asked && <Btn v="quiet" size="sm" onClick={copyLastAnswer}><Ic n="copy" /> Copiar última resposta</Btn>}
           {asked && !thinking && <Btn v="quiet" size="sm" onClick={() => { setApagada(conversado); setConversado([]); }}>Limpar conversa</Btn>}
         </div>
 
@@ -412,18 +412,17 @@ export function AgenteIA({ data, showToast, onTab, currentUser = null }) {
           {messages.map((m, idx) => (
             <div
               key={`${m.role}-${idx}`}
-              className="mrc-box mrc-box--padded"
-              style={{
-                alignSelf: m.role === "user" ? "flex-end" : "stretch",
-                maxWidth: m.role === "user" ? "86%" : "100%",
-                whiteSpace: "pre-wrap",
-              }}
+              className={m.role === "user" ? undefined : "mrc-box mrc-box--padded"}
+              style={m.role === "user"
+                ? { alignSelf: "flex-end", maxWidth: "86%", whiteSpace: "pre-wrap", padding: "var(--arcd-box-padding)", borderRadius: "var(--arcd-box-radius)", background: "var(--arcd-surface-muted)" }
+                : { whiteSpace: "pre-wrap" }}
             >
               {m.role === "user" && <strong>Você: </strong>}
               {m.text}
               {m.engine && <p data-agent-engine={m.engine} style={{ marginTop: "var(--arcd-space-2)", fontSize: "var(--arcd-type-caption)", color: "var(--arcd-text-secondary)", whiteSpace: "normal" }}>
-                Respondido por: <strong>{AGENT_ENGINE_LABEL[m.engine]}</strong>{m.failed ? ` · a IA generativa não respondeu${m.reason ? `: ${m.reason}` : ""}` : ""}
+                {AGENT_ENGINE_LABEL[m.engine]}{m.failed ? ` · a IA do Google não respondeu${m.reason ? `: ${m.reason}` : ""}` : ""}
               </p>}
+              {m.engine && idx > 1 && <Btn v="quiet" size="sm" onClick={() => copiar(m.text)}><Ic n="copy" /> Copiar</Btn>}
               {m.failed && aiConfigured && idx === messages.length - 1 && <Btn v="secondary" size="sm" disabled={thinking} onClick={() => sendQuestion(m.question)}>Tentar de novo com IA</Btn>}
               {m.actions?.some(action => canOpen(action.tab)) && <div style={{ display: "flex", gap: "var(--arcd-space-2)", flexWrap: "wrap", marginTop: "var(--arcd-space-2)", whiteSpace: "normal" }}>
                 {m.actions.filter(action => canOpen(action.tab)).map(action => <Btn key={action.tab} v="secondary" size="sm" onClick={() => onTab(action.tab)}>{action.label}</Btn>)}
@@ -449,6 +448,7 @@ export function AgenteIA({ data, showToast, onTab, currentUser = null }) {
 
 export function IntegracaoGemini({ showToast, standalone=false }) {
   const [geminiKey,setGeminiKey]=useState("");
+  const [mostrarChave,setMostrarChave]=useState(false);
   const [aiStatus,setAIStatus]=useState({carregando:true,configured:false,provider:"gemini",model:""});
   const [salvandoIA,setSalvandoIA]=useState(false);
   const [resultadoConfiguracao,setResultadoConfiguracao]=useState({tipo:"",mensagem:""});
@@ -465,14 +465,14 @@ export function IntegracaoGemini({ showToast, standalone=false }) {
       const result=await configurarGemini(geminiKey.trim());
       if(!result.ok){const mensagem=result.error||"Não foi possível validar a chave.";setResultadoConfiguracao({tipo:"erro",mensagem});showToast(mensagem,"error");return;}
       const mensagem=result.warning||"Gemini conectado a todas as funções de IA do MARCELL.";
-      setGeminiKey("");setResultadoConfiguracao({tipo:result.warning?"aviso":"sucesso",mensagem});await carregarStatusIA();if(!result.warning)showToast(mensagem);
+      setGeminiKey("");setMostrarChave(false);setResultadoConfiguracao({tipo:result.warning?"aviso":"sucesso",mensagem});await carregarStatusIA();if(!result.warning)showToast(mensagem);
     }catch{
       const mensagem="Não foi possível alcançar o servidor de configuração. Tente novamente.";
       setResultadoConfiguracao({tipo:"erro",mensagem});showToast(mensagem,"error");
     }finally{setSalvandoIA(false);}
   };
   const desconectarIntegracaoIA=async()=>{
-    if(!await confirmar({title:"Desconectar o Gemini?",description:"As funções de IA passam a usar só a análise local. Para voltar, será preciso colar a chave de novo.",confirmLabel:"Desconectar",tone:"danger"}))return;
+    if(!await confirmar({title:"Desconectar o Gemini?",description:"As funções de IA passam a usar só as respostas do próprio sistema. Para voltar, será preciso colar a chave de novo.",confirmLabel:"Desconectar",tone:"danger"}))return;
     setSalvandoIA(true);const result=await removerConfiguracaoIA();setSalvandoIA(false);
     if(!result.ok){showToast(result.error||"Não foi possível desconectar.","error");return;}
     await carregarStatusIA();showToast(result.configured?"Configuração do administrador removida; a chave guardada no servidor continua ativa.":"Gemini desconectado.");
@@ -483,7 +483,7 @@ export function IntegracaoGemini({ showToast, standalone=false }) {
   const tom=tipo=>({...aviso,background:`var(--arcd-${tipo}-surface)`,borderColor:`var(--arcd-${tipo}-border)`,color:`var(--arcd-${tipo}-text)`});
   const externo={color:"var(--arcd-info-text)",fontWeight:600};
   return <div className={`mrc-box mrc-box--padded grid gap-[var(--arcd-space-3)]${standalone?" anim":""}`}>
-    <div className="flex flex-wrap items-start justify-between gap-2"><div className="grid gap-[var(--arcd-space-2)]"><h2 className="arcd-heading-card">Google Gemini</h2><p className="arcd-body-muted" style={{maxWidth:"72ch"}}>Com a chave, a IA passa a escrever as respostas do sistema. Sem ela, vale a análise local.</p></div><StatusPill tone={aiStatus.error||limite?"warning":"neutral"}>{situacao}</StatusPill></div>
+    <div className="flex flex-wrap items-start justify-between gap-2"><div className="grid gap-[var(--arcd-space-2)]"><h2 className="arcd-heading-card">Google Gemini</h2><p className="arcd-body-muted" style={{maxWidth:"72ch"}}>Com a chave, a IA passa a escrever as respostas do sistema. Sem ela, as respostas são montadas pelo próprio sistema.</p></div><StatusPill tone={aiStatus.error||limite?"warning":"neutral"}>{situacao}</StatusPill></div>
     {aiStatus.configured&&<p style={aviso}>Modelo: <strong>{aiStatus.model||"Gemini"}</strong> · {aiStatus.source==="admin"?"chave cadastrada pelo administrador":"chave guardada no servidor"}{aiStatus.updatedBy?` · por ${aiStatus.updatedBy}`:""}</p>}
     {aiStatus.error&&<div role="alert" className="flex flex-wrap items-center gap-2" style={tom("warning")}><span>{aiStatus.error}</span><Btn size="sm" v="secondary" onClick={carregarStatusIA}>Tentar de novo</Btn></div>}
     {resultadoConfiguracao.mensagem&&<div role="status" style={tom({sucesso:"success",aviso:"warning"}[resultadoConfiguracao.tipo]||"danger")}>{resultadoConfiguracao.mensagem}</div>}
@@ -497,9 +497,9 @@ export function IntegracaoGemini({ showToast, standalone=false }) {
       <AlertTitle>Antes de conectar: privacidade no nível gratuito</AlertTitle>
       <AlertDescription>No nível gratuito do Gemini, o Google informa que entradas e respostas podem ser usadas para melhorar os produtos dele, e há limites de uso. Avalie isso antes de enviar documentos sigilosos ou dados pessoais pelas funções de IA.</AlertDescription>
     </Alert>
-      <TaskDisclosure summary="Onde a chave é usada e como fica guardada"><p className="arcd-body-muted" style={{maxWidth:"72ch"}}>A chave atende Compras, Financeiro, Diário de obra, Orçamento, Planejamento, auditoria e o agente. Ela fica guardada no servidor e não aparece de novo. O nível gratuito tem limites de uso.</p></TaskDisclosure>
-    <div style={{maxWidth:"72ch"}}><Inp label={aiStatus.configured?"Substituir chave de acesso":"Chave de acesso do Gemini"} type="password" autoComplete="off" value={geminiKey} onChange={setGeminiKey} error={erroChave} description="Cole a chave criada no Google AI Studio. Não envie a chave por mensagem ou e-mail."/></div>
-    <div className="flex flex-wrap gap-2"><Btn v="primary" onClick={salvarIntegracaoIA} loading={salvandoIA&&"Validando…"} disabled={!geminiKey.trim()||Boolean(erroChave)} disabledReason={erroChave||"Cole a chave para validar."}><Ic n="check"/> {aiStatus.configured?"Validar e substituir":"Validar e conectar"}</Btn>{aiStatus.source==="admin"&&<Btn v="destructive" onClick={desconectarIntegracaoIA} disabled={salvandoIA}>Desconectar</Btn>}</div>
+      <TaskDisclosure summary="Onde a chave é usada e como fica guardada"><p className="arcd-body-muted" style={{maxWidth:"72ch"}}>A chave atende Compras, Financeiro, Diário de obra, Orçamento, Planejamento, auditoria e o agente. Ela fica guardada no servidor e não aparece de novo.</p></TaskDisclosure>
+    <div style={{maxWidth:"72ch"}}><Inp label={aiStatus.configured?"Substituir chave de acesso":"Chave de acesso do Gemini"} type={mostrarChave?"text":"password"} autoComplete="off" value={geminiKey} onChange={setGeminiKey} error={erroChave} description="Não envie a chave por mensagem ou e-mail."/></div>
+    <div className="flex flex-wrap gap-2"><Btn v="primary" onClick={salvarIntegracaoIA} loading={salvandoIA&&"Validando…"} disabled={!geminiKey.trim()||Boolean(erroChave)} disabledReason={erroChave||"Cole a chave para validar."}><Ic n="check"/> {aiStatus.configured?"Validar e substituir":"Validar e conectar"}</Btn>{geminiKey?<Btn v="quiet" onClick={()=>setMostrarChave(v=>!v)}>{mostrarChave?"Ocultar chave":"Mostrar chave"}</Btn>:<span className="arcd-body-muted" style={{alignSelf:"center"}}>Cole a chave para validar.</span>}{aiStatus.source==="admin"&&<Btn v="destructive" onClick={desconectarIntegracaoIA} disabled={salvandoIA}>Desconectar</Btn>}</div>
   </div>;
 }
 

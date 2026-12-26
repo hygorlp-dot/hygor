@@ -150,7 +150,8 @@ export function RankingFornecedores({data,showToast,currentUser,dispatchCommand}
   const editar=f=>{setSelecionadoId("");setFornModal({...f,categorias:f.categorias||[]});};
   const poucosDados=r=>r.geral!==null&&r.confianca<50&&<small>Poucos dados</small>;
   const nota=valor=>valor===null?<small>Sem dados</small>:<DesignSystemBadge>{valor}</DesignSystemBadge>;
-  const situacao=r=>r.posicao?r.geral===null?"—":`${r.posicao}º`:<DesignSystemBadge>Inativo</DesignSystemBadge>;
+  // Com poucos dados a nota não sustenta uma posição; a ordem da lista não muda.
+  const situacao=r=>r.posicao?r.geral===null||r.confianca<50?"—":`${r.posicao}º`:<DesignSystemBadge>Inativo</DesignSystemBadge>;
   const botaoEditar=r=><Btn size="sm" v="secondary" ariaLabel={`Editar cadastro de ${r.fornecedor.nome}`} onClick={e=>{e?.stopPropagation?.();editar(r.fornecedor);}}>Editar</Btn>;
   const filtrosRanking=<>
     <Sel label="Obra" value={obraId} onChange={setObraId} disabled={!!currentUser?.obraId} options={[{v:"",l:"Todas as obras"},...obras.map(o=>({v:o.id,l:o.name}))]}/>
@@ -187,7 +188,7 @@ export function RankingFornecedores({data,showToast,currentUser,dispatchCommand}
         columns={[...criterios.map(([key,header])=>({key,header,render:row=>key==="geral"?<>{nota(row.geral)} {poucosDados(row)}</>:nota(row[key])})),{key:"editar",header:"Cadastro",render:botaoEditar}]}
         config={{
           title:row=><RecordAction aria-label={`Ver detalhes de ${row.fornecedor.nome}`} onClick={()=>setSelecionadoId(row.id)}>{row.fornecedor.nome}</RecordAction>,
-          subtitle:row=><>{situacao(row)} · {supplierOrdersLabel(row.pedidos.length)} · {contar(row.evidencias,"registro","registros")}</>,
+          subtitle:row=><>{situacao(row)} · {supplierOrdersLabel(row.pedidos.length)} · {contar(row.propostas.length,"proposta","propostas")}</>,
           primaryFields:[...new Set(["geral",ordem,"editar"])],
         }}
       />:<div className="supplier-table-wrap"><table className="arcd-data-table__table supplier-table">
@@ -196,14 +197,14 @@ export function RankingFornecedores({data,showToast,currentUser,dispatchCommand}
           <td data-label="Posição">{r.posicao?<b className="supplier-rank">{situacao(r)}</b>:situacao(r)}</td>
           <td data-label="Fornecedor"><div className="supplier-name"><RecordAction className="min-h-(--arcd-touch-target-min)!" aria-label={`Ver detalhes de ${r.fornecedor.nome}`} onClick={e=>{e.stopPropagation();setSelecionadoId(r.fornecedor.id);}}>{r.fornecedor.nome}</RecordAction><span>{(r.fornecedor.categorias||[]).slice(0,2).map(rotuloRamo).join(" · ")||r.fornecedor.cidade||"Ramo não informado"}</span></div></td>
           {criterios.map(([k,l])=><td key={k} data-label={l} data-align="end">{k==="geral"&&poucosDados(r)} {nota(r[k])}</td>)}
-          <td data-label="Dados usados"><div className="supplier-confidence"><b>{supplierOrdersLabel(r.pedidos.length)}</b><span>{contar(r.evidencias,"registro","registros")}</span></div></td>
+          <td data-label="Dados usados"><div className="supplier-confidence"><b>{supplierOrdersLabel(r.pedidos.length)}</b><span>{contar(r.propostas.length,"proposta","propostas")}</span></div></td>
           <td data-align="end">{botaoEditar(r)}</td>
         </tr>)}</tbody>
       </table></div>}
     </section>
     {lista.length>0&&<RecordListPagination pagination={suppliersPage} label="fornecedores" singular="fornecedor"/>}
-    <TaskDisclosure enabled={isMobile} summary="Como a nota é calculada">
-      <section className="supplier-method"><div>{!isMobile&&<b>Como a nota é calculada</b>}<p>Preço 35% · Frete 15% · Prazo 25% · Qualidade 25%</p><p>Preço compara propostas do mesmo item. Prazo combina o prazo informado na proposta e as remessas recebidas. Qualidade considera quantidade atendida e divergências. Frete usa valores, condições de transporte e CT-e. A nota usa os critérios com dados disponíveis.</p></div></section>
+    <TaskDisclosure summary="Como a nota é calculada">
+      <section className="supplier-method"><div><p>Preço 35% · Frete 15% · Prazo 25% · Qualidade 25%</p><p>Preço compara propostas do mesmo item. Prazo combina o prazo informado na proposta e as remessas recebidas. Qualidade considera quantidade atendida e divergências. Frete usa valores, condições de transporte e CT-e. A nota usa os critérios com dados disponíveis; com poucos dados, a posição fica em —.</p></div></section>
     </TaskDisclosure>
     {selecionado&&<DesignSystemDialog open drawer protectEdits={false} onOpenChange={()=>setSelecionadoId("")} title={selecionado.fornecedor.nome}>
       <p>{selecionado.fornecedor.cnpj||"CNPJ não informado"} · {nomeObra(obraId)||(obraId?"Obra selecionada":"Todas as obras")} · {periodoLabel}</p>

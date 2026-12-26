@@ -36,7 +36,7 @@ it('obra sem orçamento escolhida no topo explica o que falta',async()=>{
 
 it('no celular, a Curva S usa cores do tema e texto que não encolhe',async()=>{
   await montar();
-  await act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent.trim()==='Curva S').click());
+  for(const nome of ['Desempenho','Curva S'])await act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent.trim()===nome).click());
   const grafico=host.querySelector('svg[aria-label^="Curva S"]');
   expect(Number(grafico.getAttribute('viewBox').split(' ')[2])).toBeLessThanOrEqual(340);
   for(const texto of grafico.querySelectorAll('text'))expect(Number(texto.getAttribute('font-size'))).toBeGreaterThanOrEqual(12);

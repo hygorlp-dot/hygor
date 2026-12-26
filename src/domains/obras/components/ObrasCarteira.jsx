@@ -30,6 +30,8 @@ import { canEditProject } from "../project-commands.js";
 
 /** @type {Record<string,string|undefined>} */
 const CONTRACT_LABELS = contractLabels;
+/** @param {string} texto */
+const maiuscula = texto => texto[0].toUpperCase()+texto.slice(1);
 
 /** @param {{reference?: string, onOpen: () => void, children: import('react').ReactNode}} props */
 function CapaObra({ reference, onOpen, children }) {
@@ -412,7 +414,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
     }
 
       if(!dispatchCommand){
-        showToast("O comando transacional de obras não está disponível.","error");
+        showToast("Sem ligação com o servidor. Recarregue a página e tente de novo.","error");
         return;
       }
       const result=await dispatchCommand(atual=>{
@@ -450,7 +452,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
     const obra=(data.obras||[]).find(item=>item.id===id);
     if (!await confirmar({title:`Excluir a obra ${obra?.name||""}?`,description:"A exclusão é definitiva e só é concluída se não houver histórico operacional ou financeiro vinculado.",confirmLabel:"Excluir obra",tone:"danger"})) return;
     if(!dispatchCommand){
-      showToast("O comando transacional de obras não está disponível.","error");
+      showToast("Sem ligação com o servidor. Recarregue a página e tente de novo.","error");
       return;
     }
     const result=await dispatchCommand(atual=>{
@@ -536,11 +538,11 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
           {label:"Carteira em aberto",value:totalCarteira>0?fmt(totalCarteira):"Sem valor",detail:semValorContrato?contar(semValorContrato,"obra sem valor de contrato","obras sem valor de contrato"):`Contratos de ${contar(contagensObras.todas-contagensObras.concluidas,"obra não concluída","obras não concluídas")}`},
         ]}
         actions={<>
-          {ehAdmin&&<details className="works-files"><summary>Arquivos e pastas</summary><div>
+          {ehAdmin&&<RecordMore label="Arquivos e pastas" text="Arquivos e pastas">
           {ehAdmin&&<Btn v="secondary" onClick={()=>abrirOneDrive(data.config?.oneDriveRootUrl)}><Ic n="folder" s={14}/> Arquivos gerais</Btn>}
           {ehAdmin&&oneDriveStatus==="connected"&&<Btn v="secondary" disabled={sincronizandoPastas} onClick={sincronizarPastas}><Ic n="folder" s={14}/> {sincronizandoPastas?"Preparando pastas...":"Preparar pastas"}</Btn>}
           {ehAdmin&&oneDriveStatus!=="connected"&&<Btn v="secondary" onClick={conectarOneDrive}>Conectar OneDrive</Btn>}
-          </div></details>}
+          </RecordMore>}
           {ehAdmin&&<Btn onClick={()=>abrirEditorObra()}><Ic n="plus" s={14}/> Nova obra</Btn>}
         </>}
       />
@@ -596,10 +598,10 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
                       overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap",
                     }}>{fase.nome}</p>
                     {ehAdmin&&<div style={{display:"flex",gap:"var(--arcd-space-0)",flexShrink:0}}>
-                      <Btn v="secondary" size="sm" iconOnly onClick={()=>moverFase(fase.id,-1)} disabled={fi===0} title="Mover coluna p/ esquerda" ariaLabel="Mover coluna para a esquerda">
+                      <Btn v="secondary" size="sm" iconOnly onClick={()=>moverFase(fase.id,-1)} disabled={fi===0} title="Mover coluna para a esquerda" ariaLabel="Mover coluna para a esquerda">
                         <Ic n="chevL" s={11}/>
                       </Btn>
-                      <Btn v="secondary" size="sm" iconOnly onClick={()=>moverFase(fase.id,+1)} disabled={fi===fases.length-1} title="Mover coluna p/ direita" ariaLabel="Mover coluna para a direita">
+                      <Btn v="secondary" size="sm" iconOnly onClick={()=>moverFase(fase.id,+1)} disabled={fi===fases.length-1} title="Mover coluna para a direita" ariaLabel="Mover coluna para a direita">
                         <Ic n="chevR" s={11}/>
                       </Btn>
                       <RecordMore label="Mais ações da fase">
@@ -661,14 +663,14 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
                         </div>
 
                         {Number(o.contractValue)>0 && (
-                          <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",marginTop:"var(--arcd-space-1)"}}>
+                          <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-1)"}}>
                             {fmt(o.contractValue)}
                           </p>
                         )}
 
                         {(o.contractStart||o.contractEnd)&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>
                           {o.contractStart?fmtDate(o.contractStart):"?"} a {o.contractEnd?fmtDate(o.contractEnd):"?"}
-                          {prazo&&<><br/><strong style={{color:prazo.cor}}>{prazo.rotulo}</strong></>}
+                          {prazo&&<><br/><strong style={{color:prazo.cor}}>{maiuscula(prazo.rotulo)}</strong></>}
                         </p>}
 
                       </div>
@@ -715,9 +717,9 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
               </div>
             </CapaObra>
             <div className="works-card-body" style={{padding:"var(--arcd-space-3)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)",flex:1}}>
-              <div className="works-card-identity" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"var(--arcd-space-2)"}}>
-                <div style={{minWidth:0}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",color:"var(--arcd-text-secondary)"}}>Cliente</p><p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:o.cliente?"var(--arcd-text-primary)":"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{o.cliente||"Não vinculado"}</p></div>
-                <div style={{minWidth:0,textAlign:"right"}}><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>Responsável</p><p className="brk" style={{fontSize:"var(--arcd-type-label)",marginTop:"var(--arcd-space-half)"}}>{o.engineer||"Não definido"}</p></div>
+              <div className="works-card-identity" style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:"var(--arcd-space-2)"}}>
+                <div style={{minWidth:0}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",color:"var(--arcd-text-secondary)"}}>Cliente</p><p className="brk" style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:o.cliente?"var(--arcd-text-primary)":"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{o.cliente||"Não vinculado"}</p></div>
+                <div style={{minWidth:0}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",color:"var(--arcd-text-secondary)"}}>Responsável</p><p className="brk" style={{fontSize:"var(--arcd-type-label)",marginTop:"var(--arcd-space-half)"}}>{o.engineer||"Não definido"}</p></div>
               </div>
 
               <div className="works-card-metrics" style={{display:"grid",gridTemplateColumns:"minmax(0,1.6fr) repeat(2,minmax(0,1fr))",gap:"var(--arcd-space-1)"}}>
@@ -729,10 +731,10 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
                 <div style={{height:4,borderRadius:"var(--arcd-radius-pill)",background:"var(--arcd-surface-muted)",overflow:"hidden"}}><i style={{display:"block",height:"100%",width:`${o._completude}%`,borderRadius:"var(--arcd-radius-pill)",background:o._completude>=80?"var(--arcd-success-text)":o._completude>=55?"var(--arcd-action-primary)":"var(--arcd-danger-text)"}}/></div>
               </div>}
 
-              {risco&&<div className="works-alerts"><StandardButton variant="secondary" type="button" style={{justifyContent:"flex-start"}} aria-expanded={expandedAlerts.has(o.id)} onClick={()=>setExpandedAlerts(current=>{const next=new Set(current);next.has(o.id)?next.delete(o.id):next.add(o.id);return next;})}><Ic n="alert" s={14}/><span><strong>{contar(o._alertas.length,"pendência","pendências")}</strong><small>{expandedAlerts.has(o.id)?"Ocultar ações":"Ver como corrigir"}</small></span><Ic n="chevron" s={12}/></StandardButton>{expandedAlerts.has(o.id)&&<div className="works-alerts__list">{o._alertas.map(alert=>{const action=projectAlertAction(alert);return <div key={alert}><span>{alert}</span><StandardButton variant="secondary" type="button" onClick={()=>ehAdmin?abrirEditorObra(o):onAbrirObra?.(o.id)}>{ehAdmin?action.label:"Abrir obra"}</StandardButton></div>;})}</div>}</div>}
+              {risco&&<div className="works-alerts"><StandardButton variant="quiet" type="button" aria-expanded={expandedAlerts.has(o.id)} onClick={()=>setExpandedAlerts(current=>{const next=new Set(current);next.has(o.id)?next.delete(o.id):next.add(o.id);return next;})}><Ic n="alert" s={14}/><span><strong>{contar(o._alertas.length,"pendência","pendências")}</strong><small>{expandedAlerts.has(o.id)?"Ocultar ações":"Ver como corrigir"}</small></span><Ic n="chevron" s={12}/></StandardButton>{expandedAlerts.has(o.id)&&<div className="works-alerts__list">{o._alertas.map(alert=>{const action=projectAlertAction(alert);return <div key={alert}><span>{alert}</span><StandardButton variant="secondary" type="button" onClick={()=>ehAdmin?abrirEditorObra(o):onAbrirObra?.(o.id)}>{ehAdmin?action.label:"Abrir obra"}</StandardButton></div>;})}</div>}</div>}
 
               <div className="works-card-deadline">
-                <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:prazo?.cor||"var(--arcd-text-secondary)"}}>{prazo?.rotulo||"Prazo não definido"}</span>
+                <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:prazo?.cor||"var(--arcd-text-secondary)"}}>{maiuscula(prazo?.rotulo||"Prazo não definido")}</span>
               </div>
 
               <div className="works-card-open" style={{display:"grid",gridTemplateColumns:ehAdmin&&o.oneDriveUrl?"1fr auto":"1fr",gap:"var(--arcd-space-1)",marginTop:"auto"}}>
@@ -740,7 +742,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
                 {ehAdmin&&o.oneDriveUrl&&<Btn v="secondary" iconOnly onClick={()=>abrirOneDrive(o.oneDriveUrl)} title="Abrir arquivos" ariaLabel="Abrir arquivos"><Ic n="folder" s={14}/></Btn>}
               </div>
               <div className="works-card-footer" style={{display:"flex",justifyContent:"space-between",alignItems:"center",paddingTop:"var(--arcd-space-2)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>
-                <span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{CONTRACT_LABELS[o.contractType]||"Contrato"}</span>
+                <span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>Contrato: {(CONTRACT_LABELS[o.contractType]||"tipo não informado").replace(/^\p{Lu}(?=\p{Ll})/u,letra=>letra.toLowerCase())}</span>
                 {canEditProject(currentUser,o.id)&&<div style={{display:"flex",gap:"var(--arcd-space-half)"}}><Btn v="secondary" size="sm" iconOnly onClick={()=>abrirEditorObra(o)} title="Editar obra" ariaLabel="Editar obra"><Ic n="edit" s={12}/></Btn>{ehAdmin&&<RecordMore label="Mais ações da obra"><Btn v="destructive" size="sm" onClick={()=>remove(o.id)} title="Excluir obra" ariaLabel="Excluir obra"><Ic n="trash" s={12}/> Excluir obra</Btn></RecordMore>}</div>}
               </div>
             </div>
@@ -748,7 +750,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
         })}
         {!list.length&&(obrasComando.length
           ?<EmptyState span title="Nenhuma obra com este filtro" description="Limpe a busca e a situação para ver toda a carteira." action={<Btn v="secondary" onClick={()=>{setSearch("");setCategoria("todas");}}>Limpar filtros</Btn>}/>
-          :<EmptyState span title="Nenhuma obra cadastrada" description={ehAdmin?"Use Nova obra para cadastrar a primeira.":"Peça ao administrador para cadastrar a obra ou liberar seu acesso."}/>)}
+          :<EmptyState span title="Nenhuma obra cadastrada" description={ehAdmin?"Cadastre a primeira para liberar orçamento, planejamento e diário.":"Peça ao administrador para cadastrar a obra ou liberar seu acesso."} action={ehAdmin&&<Btn onClick={()=>abrirEditorObra()}><Ic n="plus" s={14}/> Nova obra</Btn>}/>)}
       </div>
       </>}
 

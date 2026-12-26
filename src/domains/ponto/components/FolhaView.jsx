@@ -49,6 +49,7 @@ import {
 } from "../union-dues";
 import { CltPayslips } from "./CltPayslips.jsx";
 import { remunerationModeOnDate } from "../../rh/remuneration-mode.js";
+import { employeeLifecycleStatus } from "../../rh/employee-commands";
 import { LaborProvisions } from "./LaborProvisions.jsx";
 import { LaborChargesSettings } from "./LaborChargesSettings.jsx";
 import { PayModeSimulation } from "./PayModeSimulation.jsx";
@@ -65,6 +66,8 @@ import {useSyncedWorkObra} from '../../../features/workflow/work-context.js';
 import {useHelpTopic} from '../../../features/help/HelpContext.jsx';
 import '../../../design-system/data/styles.css';
 
+// Consulta de Equipes sem recorte, igual à dos Indicadores: montar a Folha não pode mudar os filtros de lá.
+const EQUIPE = { search: "", work: "all", status: "ativo", pending: "all", mode: "all", selectedEmployee: null };
 const LABELS_COMPOSICAO = {
   trabalho: "Dias trabalhados", atestados: "Atestados", feriados: "Feriados pagos",
   afastamentos: "Férias e folgas", horas: "Horas extras", mei: "Contrato MEI",
@@ -123,6 +126,8 @@ function ComposicaoBruto({partes, bruto, headingId}) {
 function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
   const {isDesktop,isMobile}=useBreakpoint();
   const [payrollSearch,setPayrollSearch]=useWorkspaceState('folha','peopleSearch','');
+  const [payrollList,setPayrollList]=useWorkspaceState('folha','peopleList','nome');
+  const filtrosEquipe=Object.entries(EQUIPE).map(([chave,valor])=>[chave,useWorkspaceState('equipe',chave,valor)[1]]);
   const {scopes,navigate}=useWorkflow();
   const savedScope=scopes.folha;
   const [entryScope]=useState(()=>readPayrollHandoff());
@@ -253,12 +258,6 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
     .filter(r => r.presentes > 0 || r.meiodia > 0 || r.faltas > 0 || r.feriadosPagos > 0 || r.feriadosPerdidos > 0 || r.advances > 0 || r.gross > 0)
     .sort((a, b) => a.name.localeCompare(b.name)),
     [data.employees, data.attendance, data.changeLog, data.obras, data.advances, data.config, days, holidaysInPeriod, filterObra, q,laborGroup,waiveDelayDeduction]);
-  const payrollQuery=payrollSearch.trim().toLocaleLowerCase('pt-BR');
-  const payrollPageSize=isMobile?6:12;
-  const payrollRows=rows.filter(row=>row.name.toLocaleLowerCase('pt-BR').includes(payrollQuery));
-  const payrollPage=useRecordPage('folha',payrollRows,
-    JSON.stringify([year,month,q,filterObra,laborGroup,payrollQuery,payrollPageSize]),'',payrollPageSize);
-
   // Valores EFETIVOS de uma linha conforme o filtro de obra. Com "all", usa os
   // totais do funcionario. Com uma obra selecionada, usa apenas a parcela
   // daquela obra (bruto, VT, VR, adiantamento rateado e liquido por obra) - e
@@ -323,8 +322,15 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
   }).filter(p => p.semRegistro.length > 0 || p.campos.length > 0),
     [funcionariosParaConferencia, data.attendance, data.changeLog, data.obras, days, holidaysInPeriod, filterObra, hojeConferencia]);
 
+  const payrollQuery=payrollSearch.trim().toLocaleLowerCase('pt-BR');
+  const payrollPageSize=isMobile?6:12;
+  const payrollRows=rows.filter(row=>row.name.toLocaleLowerCase('pt-BR').includes(payrollQuery)
+    &&(payrollList!=="pendentes"||pendenciasRelatorio.some(p=>p.id===row.id)));
+  if(payrollList==="liquido")payrollRows.sort((a,b)=>valEfetivos(b).net-valEfetivos(a).net);
+  const payrollPage=useRecordPage('folha',payrollRows,
+    JSON.stringify([year,month,q,filterObra,laborGroup,payrollQuery,payrollList,payrollPageSize]),'',payrollPageSize);
+
   const totalDiasSemRegistro = pendenciasRelatorio.reduce((s, p) => s + p.semRegistro.length, 0);
-  // Mesma conta do topo (até hoje), por funcionário, para o cartão mostrar o número que vale agora.
   const totalSemPix = pendenciasRelatorio.filter(p => p.campos.includes("PIX")).length;
 
   const T = {
@@ -411,12 +417,22 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
   const motivosTexto=totalMotivos?contar(totalMotivos,"motivo impede fechar","motivos impedem fechar"):conferindoAnexos?"Conferindo os atestados":"Nada impede o fechamento";
   const semPix=rows.filter(r=>r.net>0&&!String(r.pixKey||"").trim());
   const canOpenEmployees=Boolean(onTab)&&podeAcessarAba(currentUser,"equipe");
-  // Com uma pessoa só, Equipes já abre no cadastro dela.
-  const preencherPix=()=>{if(semPix.length===1)sessionContext.setItem("arcd_editar_funcionario",semPix[0].id);onTab("equipe");};
+  // Com uma pessoa só, Equipes já abre no cadastro dela; com mais, a lista chega filtrada em quem está sem PIX.
+  const preencherPix=()=>{
+    if(semPix.length===1)sessionContext.setItem("arcd_editar_funcionario",semPix[0].id);
+    else if(totalSemPix){
+      const status=semPix.every(r=>employeeLifecycleStatus(r,hojeConferencia)==="ativo")?"ativo":"todos";
+      const consulta={...EQUIPE,status,work:filterObra,pending:"no_pix"};
+      filtrosEquipe.forEach(([chave,definir])=>definir(consulta[chave]));
+    }
+    onTab?.("equipe");
+  };
+  // Revisar ponto aparece uma vez: no motivo, quando ele está à vista (no celular fica recolhido), ou no topo.
+  const revisarNoMotivo=isDesktop&&!closedTitles.length&&closingBlockers.some(motivo=>motivo.includes("sem registro de ponto"));
   // A ação que resolve cada motivo do fechamento fica na linha do motivo.
   const acaoDoMotivo=motivo=>motivo===certificateIssue?certificateResult&&<Btn v="secondary" size="sm" onClick={()=>setCertificateRefresh(value=>value+1)}>Conferir anexos novamente</Btn>
     :motivo.includes("chave PIX")?canOpenEmployees&&<Btn v="secondary" size="sm" onClick={preencherPix}>Preencher PIX</Btn>
-    :motivo.includes("sem registro de ponto")?canOpenPoint&&<Btn v="secondary" size="sm" ariaLabel="Revisar ponto dos dias sem registro" onClick={openPointForPayroll}>Revisar ponto</Btn>
+    :motivo.includes("sem registro de ponto")?canOpenPoint&&<Btn v="primary" size="sm" onClick={openPointForPayroll}>Revisar ponto</Btn>
     :motivo.startsWith("Selecione Todos")&&!currentUser?.obraId&&<Btn v="secondary" size="sm" onClick={()=>{changeLaborGroup("all");setFilterObra("all");}}>Mostrar a empresa inteira</Btn>;
   // Quem fecha a quinzena por ação liberada não recebe os valores dos títulos.
   const closedAmountsVisible=closedTitles.every(title=>title.liquido!=null);
@@ -874,7 +890,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
     <div className="anim payroll-workspace">
       {payrollView==='clt'&&<LaborAreaTabs value={laborGroup} onChange={changeLaborGroup}/>}
       {(payrollView==="payroll"||payrollView==="union")&&<>      <PageHero
-        title="Folha de pagamento"
+        title="Folha"
         description={!rows.length?"Nenhum funcionário com movimento nesta quinzena.":isMobile?undefined:"Conferência quinzenal da equipe, dos apontamentos e do valor líquido por obra."}
         statsDisclosure={isMobile}
         alert={rows.length&&!pendenciasRelatorio.length&&!closingBlockers.length?{
@@ -882,18 +898,18 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
           text:"Folha pronta para conferência e exportação",
         }:undefined}
         stats={[
-          {label:"Pessoas a conferir",value:pendenciasRelatorio.length,detail:motivosTexto,color:pendenciasRelatorio.length?C.red:undefined},
+          {label:"Pessoas a conferir",value:pendenciasRelatorio.length,detail:"Ponto, PIX, obra ou diária",color:pendenciasRelatorio.length?C.red:undefined},
           {label:"Valor bruto",value:fmt(T.gross),detail:`VT + VR: ${fmt(T.vt+T.vr)}`},
           {label:"Funcionários",value:rows.length,detail:filterObra==="all"?"Todas as obras":obraName(filterObra)},
           {label:"Pagamento",value:paymentDateLabel,detail:paymentObs,color:paymentInfo.adjusted?C.orange:undefined},
         ]}
-        actions={<>{/* O fechamento encerra a tela; com bloqueio, a principal passa a ser revisar o ponto, que resolve o bloqueio. */}{canManageClosing&&!closedTitles.length&&<Btn v="secondary" onClick={()=>document.getElementById('folha-fechamento')?.scrollIntoView({behavior:'smooth',block:'start'})}>Ir ao fechamento</Btn>}{canReview&&<Btn v="secondary" onClick={()=>changePayrollView('readiness')}>Organizar pendências do RH</Btn>}{canOpenPoint&&pendenciasRelatorio.length>0&&<Btn v={canManageClosing&&!closedTitles.length&&closingBlockers.length?"primary":"secondary"} onClick={openPointForPayroll}>Revisar ponto</Btn>}</>}
+        actions={<>{canManageClosing&&!closedTitles.length&&<Btn v="secondary" onClick={()=>{const area=document.getElementById('folha-fechamento');area?.querySelector('details')?.setAttribute('open','');area?.scrollIntoView({behavior:'smooth',block:'start'});}}>Ir ao fechamento</Btn>}{canReview&&<Btn v="secondary" onClick={()=>changePayrollView('readiness')}>Organizar pendências do RH</Btn>}{canOpenPoint&&pendenciasRelatorio.length>0&&!revisarNoMotivo&&<Btn v="secondary" onClick={openPointForPayroll}>Revisar ponto</Btn>}</>}
       />
-      <TaskDisclosure enabled={!isDesktop} summary={`Competência e escopo · ${periodLabel} · ${reportScope}`}>
-      <section className="payroll-controls" aria-label="Competência e escopo da folha">
+      <TaskDisclosure enabled={!isDesktop} summary={`Mês e equipe · ${periodLabel} · ${reportScope}`}>
+      <section className="payroll-controls" aria-label="Mês e equipe da folha">
         <div className="payroll-section-heading">
           <div>
-            <h2>Competência e escopo</h2>
+            <h2>Mês e equipe</h2>
             <p>{fmtDateFull(days[0])} a {fmtDateFull(days[days.length-1])}</p>
           </div>
         </div>
@@ -957,17 +973,17 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
               </label>;
             })}
         </div>
-        <footer className="payroll-union__footer"><div><span>Prévia desta quinzena</span><strong>{fmt(unionSummary.total)}</strong><small>{contar(unionSummary.professionals,"profissional","profissionais")} · {contar(unionSummary.helpers,"ajudante","ajudantes")}</small></div><Btn v="primary" disabled={savingUnion} onClick={saveUnionConfig}><Ic n="check"/>{savingUnion?" Salvando…":" Salvar regra sindical"}</Btn></footer>
+        <footer className="payroll-union__footer"><div><span>Prévia desta quinzena</span><strong>{fmt(unionSummary.total)}</strong><small>{contar(unionSummary.professionals,"profissional","profissionais")} · {contar(unionSummary.helpers,"ajudante","ajudantes")}</small></div><Btn v="primary" loading={savingUnion&&"Salvando…"} onClick={saveUnionConfig}><Ic n="check"/> Salvar regra sindical</Btn></footer>
       </section>}
 
       {payrollView==="payroll"&&<>
 
       <div id="folha-fechamento">
-      <TaskDisclosure enabled={!isDesktop} summary={closedTitles.length?"Quinzena fechada":"Fechamento da quinzena"}>
+      <TaskDisclosure enabled={!isDesktop} summary={closedTitles.length?"Quinzena fechada":`Fechamento da quinzena · ${motivosTexto}`}>
           <section className="payroll-checklist payroll-closing" aria-label="Fechamento da quinzena">
           {closedTitles.length?<>
             <h3>Quinzena fechada</h3>
-            <p>Fechamento da empresa (Todos). Inclui os dois grupos; exige Todos e Todas as obras.</p>
+            {canManageClosing&&!isCompanyScope&&<p>Para reabrir, escolha Todos e Todas as obras.</p>}
             <p>{contar(closedTitles.length,"pagamento","pagamentos")} · {closedAmountsVisible?fmt(closedTotal):"valores restritos ao RH e ao Financeiro"} · vencimento {fmtDateFull(closedTitles[0].vencimento)} · fechada por {closedTitles[0].fechadoFolhaPor||"—"} em {fmtDate(String(closedTitles[0].fechadoFolhaEm||"").slice(0,10))}.</p>
             <p>Os pagamentos estão em contas a pagar e são baixados pela conciliação do extrato.</p>
             {waiveDelayDeduction&&<p>Quinzena fechada sem desconto por atraso para diaristas.</p>}
@@ -976,8 +992,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
             {canManageClosing&&<Btn v="secondary" disabled={!isCompanyScope||(waiveDelayDeduction&&Boolean(delayWaiverUnavailable))} onClick={()=>setClosingModal("reopen")}>Reabrir quinzena</Btn>}
           </>:<>
             <h3>Fechamento da quinzena</h3>
-            <p>Fechamento da empresa (Todos). Inclui os dois grupos; exige Todos e Todas as obras.</p>
-            <p>Fechar transforma o líquido de cada funcionário em um pagamento a fazer, dividido por obra, com vencimento em {paymentDateLabel}.</p>
+            <p>Vale para a empresa inteira. Fechar transforma o líquido de cada funcionário em um pagamento a fazer, dividido por obra, com vencimento em {paymentDateLabel}.</p>
             {closingBlockers.length>0&&<p><strong>{motivosTexto}:</strong></p>}
             {closingBlockers.map(reason=><div key={reason} className="flex flex-wrap items-center gap-2"><span style={{color:"var(--arcd-danger-text)"}}><Ic n="alert"/> {reason}</span>{acaoDoMotivo(reason)}</div>)}
             {canManageClosing&&<fieldset className="payroll-delay-waiver"><legend>Desconto por atraso</legend>
@@ -1008,10 +1023,9 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
         <div className="payroll-summary-strip__net"><span>Líquido a pagar</span><strong>{fmt(T.net)}</strong><small>Valor final dos pagamentos aos funcionários</small></div>
       </section>
       <section className="payroll-checklist" aria-label="Conferência da folha">
-        <p>{contar(totalDiasSemRegistro,"dia sem registro até hoje","dias sem registro até hoje")} · {contar(totalSemPix,"PIX ausente","PIX ausentes")}.</p>
+        <p>{contar(totalDiasSemRegistro,"dia sem registro até hoje","dias sem registro até hoje")}.</p>
         {totalDiasSemRegistro>0&&<p data-payroll-no-record-note>Dia sem registro não soma valor ao pagamento: lance o ponto para que o dia seja pago.</p>}
         <p>Abra cada funcionário abaixo para conferir a composição. Gerar o relatório não registra um pagamento.</p>
-        {totalSemPix>0&&canOpenEmployees&&<Btn v="secondary" onClick={()=>onTab("equipe")}>Abrir Equipes</Btn>}
       </section>
       </TaskDisclosure>
       <div className="payroll-list-heading">
@@ -1019,11 +1033,14 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
         <span>{contar(rows.length,"registro","registros")}</span>
       </div>
 
-      {rows.length === 0 && <EmptyState title="Nenhuma movimentação nesta quinzena" description="Confira a competência, o grupo e a obra." action={canOpenPoint&&<Btn v="secondary" onClick={openPointForPayroll}>Revisar ponto</Btn>}/>}
+      {rows.length === 0 && <EmptyState title="Nenhuma movimentação nesta quinzena" description="Confira o mês, o grupo e a obra." action={canOpenPoint&&<Btn v="secondary" onClick={openPointForPayroll}>Revisar ponto</Btn>}/>}
 
       {rows.length>0&&<div className="grid gap-2">
-        <Inp label="Buscar funcionário na folha" value={payrollSearch} onChange={setPayrollSearch}/>
-        {!payrollRows.length?<EmptyState title="Nenhum funcionário com esta busca" action={<Btn v="secondary" onClick={()=>setPayrollSearch("")}>Limpar busca</Btn>}/>
+        <div className="grid gap-2 md:grid-cols-2">
+          <Inp label="Buscar funcionário na folha" value={payrollSearch} onChange={setPayrollSearch}/>
+          <Sel label="Mostrar" value={payrollList} onChange={setPayrollList} options={[{v:"nome",l:"Todos, por nome"},{v:"liquido",l:"Todos, do maior líquido ao menor"},{v:"pendentes",l:"Só com pendência"}]}/>
+        </div>
+        {!payrollRows.length?<EmptyState title="Nenhum funcionário com estes filtros" action={<Btn v="secondary" onClick={()=>{setPayrollSearch("");setPayrollList("nome");}}>Limpar filtros</Btn>}/>
           :!isDesktop&&<RecordListPagination pagination={payrollPage} label="funcionários da folha"/>}
       </div>}
       {(isDesktop?payrollRows:payrollPage.rows).map(r => {
@@ -1042,15 +1059,15 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
               <span className="payroll-person__chevron" aria-hidden="true"><Ic n="chevron" s={13}/></span>
               <div>
                 <p className="payroll-person__name">{r.name}</p>
-                <p className="payroll-person__work">{filterObra === "all" ? obraName(r.obra) : obraName(filterObra)} · {r.meiTotal>0&&!v.presentes&&!v.meiodia?`MEI · ${contar(r.meiDays,"dia","dias")} de contrato`:`${contarDecimal(v.presentes+v.meiodia*0.5,"dia equivalente","dias equivalentes")}`}{v.feriadosPagos>0&&` · ${contar(v.feriadosPagos,"feriado pago","feriados pagos")}`}</p>
+                <p className="payroll-person__work">{filterObra === "all" ? obraName(r.obra) : obraName(filterObra)} · {r.meiTotal>0&&!v.presentes&&!v.meiodia?`MEI · ${contar(r.meiDays,"dia","dias")} de contrato`:contarDecimal(v.presentes+v.meiodia*0.5,"dia trabalhado","dias trabalhados")}{v.feriadosPagos>0&&` · ${contar(v.feriadosPagos,"feriado pago","feriados pagos")}`}</p>
               </div>
             </div>
             <div className="payroll-person__signals" aria-label="Resumo do ponto">
               {r.meiTotal>0&&<span data-tone="neutral">MEI · valor fixo</span>}
-              {(v.presentes>0||!r.meiTotal)&&<span data-tone="neutral">{contar(v.presentes,"presença","presenças")}</span>}
               {v.meiodia>0&&<span data-tone="neutral">{contar(v.meiodia,"meio dia","meios dias")}</span>}
               {v.faltas>0&&<span data-tone="danger">{contar(v.faltas,"falta","faltas")}</span>}
-              {semPonto.length>0&&<span data-tone="danger" data-payroll-no-record="today">{contar(semPonto.length,"dia sem registro até hoje","dias sem registro até hoje")} · sem valor</span>}
+              {/* Vermelho só para quem não tem nenhum dia lançado; o total de pendências fica no fechamento. */}
+              {semPonto.length>0&&<span data-tone={v.presentes+v.meiodia>0?"neutral":"danger"} data-payroll-no-record="today">{contar(semPonto.length,"dia sem registro","dias sem registro")}</span>}
               {!v.semRegistro&&!v.faltas&&!r.meiTotal&&<span data-tone="neutral">Ponto conferido</span>}
             </div>
             <div className="payroll-person__amount">
@@ -1161,7 +1178,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
             <p className="payroll-review__help">Corrija as informações agora ou gere o arquivo mantendo as pendências claramente identificadas.</p>
             <div className="payroll-review__actions">
               {canOpenPoint&&<Btn v="primary" onClick={() => { setRelatorioPendente(""); openPointForPayroll(); }}>Corrigir ponto</Btn>}
-              <Btn v="secondary" onClick={() => { setRelatorioPendente(""); onTab?.("equipe"); }}>Preencher PIX / cadastro</Btn>
+              <Btn v="secondary" onClick={() => { setRelatorioPendente(""); preencherPix(); }}>Preencher PIX / cadastro</Btn>
               <Btn v="secondary" onClick={continuarComPendencias}>Gerar com pendências</Btn>
             </div>
           </div>
@@ -1175,7 +1192,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
             <p>{waiveDelayDeduction?"Os atrasos dos diaristas não serão descontados nesta quinzena.":"Os descontos por atraso dos diaristas serão aplicados nesta quinzena."}</p>
             <p className="payroll-review__help">Depois de fechada, a quinzena só muda reabrindo, com motivo, e só enquanto nenhum pagamento tiver sido conciliado.</p>
             <div className="payroll-review__actions">
-              <Btn v="primary" disabled={savingClosing||Boolean(certificateIssue)} onClick={closeFortnight}><Ic n="check"/>{savingClosing?" Fechando…":" Confirmar fechamento"}</Btn>
+              <Btn v="primary" loading={savingClosing&&"Fechando…"} disabled={Boolean(certificateIssue)} onClick={closeFortnight}><Ic n="check"/> Confirmar fechamento</Btn>
               <Btn v="secondary" onClick={()=>setClosingModal("")}>Cancelar</Btn>
             </div>
           </div>
@@ -1187,7 +1204,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
             <p>Pagamentos em aberto desta quinzena que serão cancelados: {closedTitles.length}. Feche de novo depois de corrigir o ponto.</p>
             <Inp label="Motivo da reabertura" value={reopenReason} onChange={setReopenReason}/>
             <div className="payroll-review__actions">
-              <Btn v="destructive" disabled={savingClosing||!reopenReason.trim()} onClick={reopenFortnight}>{savingClosing?"Reabrindo…":"Reabrir quinzena"}</Btn>
+              <Btn v="destructive" loading={savingClosing&&"Reabrindo…"} disabled={!reopenReason.trim()} onClick={reopenFortnight}>Reabrir quinzena</Btn>
               <Btn v="secondary" onClick={()=>setClosingModal("")}>Cancelar</Btn>
             </div>
           </div>
@@ -1196,7 +1213,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
       <section className="payroll-actionbar" aria-label="Ações da folha">
         <div>
           <h3>Relatórios e compartilhamento</h3>
-          <p>Os arquivos respeitam o grupo, a competência e a obra selecionados acima.</p>
+          <p>Os arquivos seguem o mês, o grupo e a obra escolhidos acima.</p>
         </div>
         <div className="payroll-actions">
           <Btn v="secondary" disabled={!rows.length} disabledReason={motivoSemFolha} onClick={() => solicitarRelatorio("excel")}><Ic n="download" /> Exportar Excel</Btn>

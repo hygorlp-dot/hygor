@@ -108,5 +108,5 @@
 /* "⋯" da fila: mesma altura dos botões da barra; no celular, abrir o menu rola acima da barra fixa de navegação. */
 .record-more.reconciliation-queue-more>summary{min-block-size:var(--arcd-control-height);min-inline-size:var(--arcd-control-height)}
 .record-more.reconciliation-queue-more>:is(summary,div){scroll-margin-block-end:calc(var(--arcd-mobile-nav-height) + var(--arcd-space-4) + env(safe-area-inset-bottom))}
-@media(max-width:767px){.record-more.reconciliation-queue-more>div{inset-inline-end:auto;inset-inline-start:0}}
+@media(max-width:767px){.reconciliation-workspace .workspace-command-bar__controls:has(>.reconciliation-queue-more){grid-template-columns:repeat(2,minmax(0,1fr)) auto}.reconciliation-queue-more{grid-area:2/3}}
 @media(min-width:1200px) { .reconciliation-desk:not([data-review-open="true"]) .reconciliation-table th:nth-child(2) { width: 100px; } }

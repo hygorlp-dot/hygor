@@ -103,16 +103,19 @@ export const attachRealEstateDocument=(commercial,{collection,recordId,document}
   })};
 };
 
+// A recusa leva o campo do formulário, para a tela marcar onde corrigir.
+const recusa=(campo,texto)=>Object.assign(new Error(texto),{campo});
+
 export const createReservation=({commercial,reservation,id,actor={},now=new Date().toISOString()})=>{
   const data=releaseExpiredReservations(commercial,toLocalISODate(new Date(now)));
   const unit=data.unidadesImobiliarias.find(item=>item.id===reservation.unidadeId);
   const property=data.imoveisAvulsos.find(item=>item.id===reservation.imovelId);
-  if(!unit&&!property)throw new Error("Selecione uma unidade ou imóvel para reservar.");
-  if(unit&&["vendida","bloqueada","permutada","indisponivel"].includes(unit.status))throw new Error("Esta unidade não está disponível para reserva.");
-  if(unit&&data.reservasImobiliarias.some(item=>item.unidadeId===unit.id&&item.status==="ativa"))throw new Error("Esta unidade já possui uma reserva ativa.");
+  if(!unit&&!property)throw recusa("unidadeId","Selecione uma unidade ou imóvel para reservar.");
+  if(unit&&["vendida","bloqueada","permutada","indisponivel"].includes(unit.status))throw recusa("unidadeId","Esta unidade não está disponível para reserva.");
+  if(unit&&data.reservasImobiliarias.some(item=>item.unidadeId===unit.id&&item.status==="ativa"))throw recusa("unidadeId","Esta unidade já possui uma reserva ativa.");
   if(property&&["vendido","bloqueado","indisponivel"].includes(property.status))throw new Error("Este imóvel não está disponível para reserva.");
-  if(!(number(reservation.valor)>0))throw new Error("Informe o valor da reserva.");
-  if(!reservation.validade)throw new Error("Informe a validade da reserva.");
+  if(!(number(reservation.valor)>0))throw recusa("valor","Informe o valor da reserva.");
+  if(!reservation.validade)throw recusa("validade","Informe a validade da reserva.");
   const record={...reservation,id,status:"ativa",createdAt:now,createdById:actor.id||"",historico:[{status:"ativa",em:now,autorId:actor.id||"",motivo:"Reserva criada"}]};
   return {...data,reservasImobiliarias:[...data.reservasImobiliarias,record],unidadesImobiliarias:data.unidadesImobiliarias.map(item=>item.id===unit?.id?updateUnitWithAudit({unit:{...item,status:"reservada",motivoStatus:"Reserva ativa"},previous:item,actor,now}):item),imoveisAvulsos:data.imoveisAvulsos.map(item=>item.id===property?.id?{...item,status:"reservado",historicoStatus:[...list(item.historicoStatus),{de:item.status,para:"reservado",em:now,autorId:actor.id||"",motivo:"Reserva ativa"}]}:item)};
 };
@@ -121,13 +124,13 @@ export const createPropertySale=({commercial,sale,id,actor={},now=new Date().toI
   const data=releaseExpiredReservations(commercial,toLocalISODate(new Date(now)));
   const unit=data.unidadesImobiliarias.find(item=>item.id===sale.unidadeId);
   const property=data.imoveisAvulsos.find(item=>item.id===sale.imovelId);
-  if(!unit&&!property)throw new Error("Selecione a unidade ou imóvel vendido.");
-  if(unit?.status==="vendida"||property?.status==="vendido")throw new Error("O imóvel selecionado já foi vendido.");
+  if(!unit&&!property)throw recusa("asset","Selecione a unidade ou imóvel vendido.");
+  if(unit?.status==="vendida"||property?.status==="vendido")throw recusa("asset","O imóvel selecionado já foi vendido.");
   const price=number(sale.valor);
-  if(!(price>0))throw new Error("Informe o valor da venda.");
+  if(!(price>0))throw recusa("valor","Informe o valor da venda.");
   const minimum=number(unit?.valorMinimo||property?.valorMinimo);
-  if(minimum&&price<minimum&&!sale.aprovadoAbaixoMinimo)throw new Error("Venda abaixo do mínimo exige aprovação administrativa.");
-  if(minimum&&price<minimum&&sale.aprovadoAbaixoMinimo&&actor.role!=="admin")throw new Error("Somente um administrador pode aprovar venda abaixo do mínimo.");
+  if(minimum&&price<minimum&&!sale.aprovadoAbaixoMinimo)throw recusa("valor","Venda abaixo do mínimo exige aprovação administrativa.");
+  if(minimum&&price<minimum&&sale.aprovadoAbaixoMinimo&&actor.role!=="admin")throw recusa("valor","Somente um administrador pode aprovar venda abaixo do mínimo.");
   const commissionPct=number(sale.comissaoPct||unit?.comissaoPct||property?.comissaoPct);
   const record={...sale,id,valor:price,comissaoPct:commissionPct,comissaoPrevista:price*commissionPct/100,status:"ativa",fechadaEm:sale.fechadaEm||now.slice(0,10),createdAt:now,createdById:actor.id||""};
   return {...data,vendasImobiliarias:[...data.vendasImobiliarias,record],unidadesImobiliarias:data.unidadesImobiliarias.map(item=>item.id===unit?.id?updateUnitWithAudit({unit:{...item,status:"vendida",motivoStatus:"Venda concluída"},previous:item,actor,now}):item),imoveisAvulsos:data.imoveisAvulsos.map(item=>item.id===property?.id?{...item,status:"vendido",historicoStatus:[...list(item.historicoStatus),{de:item.status,para:"vendido",em:now,autorId:actor.id||"",motivo:"Venda concluída"}]}:item),reservasImobiliarias:data.reservasImobiliarias.map(item=>item.id===sale.reservaId?{...item,status:"convertida",convertidaEm:now}:item)};

@@ -107,7 +107,7 @@ for(const width of [320,390,1440])test.describe(width+'px',()=>{
     if(width<768){
       await expect(filter).toBeHidden();
       await page.locator('summary').getByText('Filtros',{exact:true}).click();
-    }
+    }else await page.locator('summary').getByText('Mais filtros',{exact:true}).click();
     await expect(filter).toBeVisible();
     await page.getByRole('textbox',{name:'Pesquisar',exact:true}).fill('Consulta registrada 01');
     await expect(results).toContainText('1–1 de 1');

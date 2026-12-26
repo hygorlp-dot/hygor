@@ -46,7 +46,7 @@ test("a aba Medição da obra mostra os terceirizados, vincula etapa a serviço 
   expect(text).toContain("JOSÉ HENRIQUE");
   expect(text).toContain("43,9%");
   expect(text).toContain("1 aguardando aprovação");
-  expect(text).toContain("50% enviado");
+  expect(text).toContain("50,0% enviado");
 
   const select = container.querySelector('select[aria-label="Serviço do planejamento para a etapa CABEAMENTO"]');
   await act(async () => { select.value = "t-elet"; select.dispatchEvent(new Event("change", { bubbles: true })); });

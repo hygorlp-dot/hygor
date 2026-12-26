@@ -1,0 +1,2 @@
+/* Seções recolhíveis na mesma caixa, separadas só pela divisória. */
+.licensing-box>*+* { border-top:var(--arcd-border-width) solid var(--arcd-border-default); }

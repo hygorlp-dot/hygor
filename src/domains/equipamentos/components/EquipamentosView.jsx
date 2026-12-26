@@ -4,6 +4,7 @@ import { TermoDica } from "../../../design-system/patterns/Termo.jsx";
 import {useRecordPage} from '../../../design-system/data/useRecordPage.js';
 import { contar } from "../../../design-system/copy.js";
 import { FlowTabs, useWorkflow } from "../../../features/workflow/WorkflowNavigation.jsx";
+import { useWorkspaceState } from "../../../navigation/workspace-session.jsx";
 // ===================================================================
 // EquipamentosView — tela de Equipamentos extraída de LegacyApp.jsx
 //
@@ -36,7 +37,7 @@ import {
   picoUsoNoPeriodo, tarifasDaLocacao, textoComposicao,
 } from "../calculations";
 import {
-  availabilityOnDate, EQUIPMENT_UNAVAILABILITY_LABEL,
+  availabilityOnDate, nextFreeDate, EQUIPMENT_UNAVAILABILITY_LABEL,
   indexEquipmentUnavailability, isActiveUnavailability, rentalAvailability,
 } from "../availability";
 import { EQUIPMENT_IMAGE_OPTIONS, equipmentImageFor } from "../images";
@@ -69,7 +70,7 @@ const LazyRentalHistoryConsultation = lazy(() => import("./RentalHistoryConsulta
 function EquipmentImage({equipment,preview=false}) {
   const visual=equipmentImageFor(equipment);
   // No cartão, só o tipo curto (foto real ou ilustração); a origem detalhada fica no cadastro.
-  const caption=preview?visual.label:visual.source==="original"?"Foto":"Ilustração";
+  const caption=preview?visual.label:visual.source==="original"?"Foto":"Ilustrativa";
   return <figure className={`equipment-photo${preview?" equipment-photo--preview":""}`} data-source={visual.source}>
     <div className="equipment-photo__placeholder" aria-hidden="true">
       <Ic n="wrench" s={preview?24:20}/>
@@ -130,7 +131,9 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
   const savedScope=scopes.equip_fin;
   const { formGrid, isDesktop, isMobile } = useBreakpoint();
   const now = new Date();
-  const [aba, setAba] = useState(contexto==="financeiro"?"gestao":"frota");   // frota | gestao | locacoes | manutencao | relatorio
+  // Aba e filtros continuam onde estavam ao voltar para a tela.
+  const lembrado = `${contexto}:${obraIdFixo}`;
+  const [aba, setAba] = useWorkspaceState("equip","aba",contexto==="financeiro"?"gestao":"frota",lembrado);   // frota | gestao | locacoes | manutencao | relatorio
   const [ym, setYm]   = useState(savedScope?.year!=null&&savedScope?.month!=null?`${savedScope.year}-${String(savedScope.month+1).padStart(2,"0")}`:`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`);
 
   const [equipModal, setEquipModal] = useState(null);
@@ -157,11 +160,11 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
   const [confirmModal,setConfirmModal]=useState(null);
   // Data de término da locação - substitui window.prompt nativo (mesmo achado).
   const [encerrarLocModal,setEncerrarLocModal]=useState(null);
-  const [busca, setBusca] = useState("");
-  const [situacaoFrota, setSituacaoFrota] = useState("");
+  const [busca, setBusca] = useWorkspaceState("equip","busca","",lembrado);
+  const [situacaoFrota, setSituacaoFrota] = useWorkspaceState("equip","situacao","",lembrado);
   const calendarHelpId = useId();
   const [calendarFocus, setCalendarFocus] = useState("");
-  const [filtroObraGestao, setFiltroObraGestao] = useState(obraIdFixo||"all");   // filtro da grade de gestao
+  const [filtroObraGestao, setFiltroObraGestao] = useWorkspaceState("equip","obra",obraIdFixo||"all",lembrado);   // filtro da grade de gestao
   const [basesSinapiEquip,setBasesSinapiEquip]=useState([]);
   const [baseSinapiEquipId,setBaseSinapiEquipId]=useState("");
   const [buscaSinapiEquip,setBuscaSinapiEquip]=useState("");
@@ -934,6 +937,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
   const donoOpts  = [{v:"",l:"Empresa (própria)"}, ...(data.proprietariosEquip||[]).filter(p=>p.ativo!==false).map(p=>({v:p.id,l:p.nome}))];
 
   const mesLabel = (() => { const [y,m]=ym.split("-"); return `${MONTHS[Number(m)-1]} ${y}`; })();
+  const mesTexto = mesLabel.toLowerCase().replace(" "," de ");
   const mesesOpts = Array.from({length:12},(_,i)=>{ const d=new Date(now.getFullYear(),now.getMonth()-i,1); const v=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`; return {v,l:`${MONTHS[d.getMonth()]} ${d.getFullYear()}`}; });
 
   return (
@@ -956,13 +960,13 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
               <Ic n="plus"/> Nova locação
             </Btn>
             :<Btn size="sm" disabled={fleetTransferred} onClick={()=>setEquipModal(equipVazio)}><Ic n="plus"/> Novo equipamento</Btn>}
-          {contexto==="financeiro"&&<Btn size="sm" v="secondary" disabled={!equipamentosAtivos.length} disabledReason={motivoSemLocacao} onClick={()=>setIndispModal(indispVazio)}><Ic n="calendar"/> Reservar ou bloquear</Btn>}
+          {contexto==="financeiro"&&<Btn size="sm" v="secondary" disabled={!equipamentosAtivos.length} disabledReason={motivoSemLocacao} onClick={()=>setIndispModal(indispVazio)}>Reservar ou bloquear</Btn>}
           <RecordMore label="Cadastros da frota e da locadora" text="Cadastros" className="equipment-registry-menu">
             {rentalFirst&&<Button variant="quiet" disabled={fleetTransferred} onClick={()=>setEquipModal(equipVazio)}>Novo equipamento</Button>}
             {(contexto==="financeiro"||aba==="locacoes")&&<Button variant="quiet" disabled={fleetTransferred} onClick={novoCliente}>Novo cliente da locadora</Button>}
             <Button variant="quiet" disabled={fleetTransferred} onClick={()=>setDonoModal(donoVazio)}>Proprietários de equipamentos</Button>
           </RecordMore>
-          {rentalFirst&&motivoSemLocacao&&<p className="arcd-body-muted">{motivoSemLocacao}</p>}
+          {rentalFirst&&motivoSemLocacao&&<p className="arcd-body-muted" style={{flexBasis:"100%"}}>{motivoSemLocacao}</p>}
         </>}
       />;
       })()}
@@ -991,9 +995,11 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
       {/* ---------- FROTA ---------- */}
       {aba==="frota" && <>
         <div className="equipment-scope-bar equipment-scope-bar--map" role="group" aria-label="Mês, situação e pesquisa da frota">
+          <TaskDisclosure enabled={isMobile} summary={`Filtros: ${mesTexto}${situacaoFrota?" e situação":""}`}>
           <Sel label="Mês" value={ym} onChange={setYm} options={mesesOpts}/>
           <Sel label="Situação hoje" value={situacaoFrota} onChange={setSituacaoFrota}
             options={[{v:"",l:"Todas"},{v:"livre",l:"Com unidade livre"},{v:"locado",l:"Locado"},{v:"manutencao",l:"Em manutenção"}]}/>
+          </TaskDisclosure>
           <Inp label="Pesquisar na frota" value={busca} onChange={setBusca} placeholder="Nome, patrimônio ou dono"/>
         </div>
         {!isDesktop&&<RecordListPagination pagination={fleetPage} label="equipamentos na frota"/>}
@@ -1013,6 +1019,9 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
               const tf = e.tarifas || {};
               const tarifas = PACOTES_TARIFA.filter(p=>Number(tf[p.id]||0)>0).map(p=>`${fmt(tf[p.id])} por ${p.label}`).join(" · ");
               const temCusto=fin.custo>0;
+              const livreEm=hojeNaFrota.livre<=0&&nextFreeDate(data,e,today(),eventosEquip);
+              // Sem unidade hoje, só avisa: a locação para outra data continua permitida.
+              const locar=<Btn size="sm" v="secondary" onClick={()=>setLocModal({...locVazio, equipamentoId:e.id, valorDiaria:e.valorDiaria, custoDiaria:e.custoDiaria, obraId:e.obraAtualId})}>{hojeNaFrota.livre>0?"Locar":"Locar em outra data"}</Btn>;
               return (
                 <article key={e.id} className="equipment-fleet-card" data-status={e.status||"disponivel"} data-compact={isMobile||undefined}>
                   {(!isMobile||equipmentImageFor(e).src)&&<EquipmentImage equipment={e}/>}
@@ -1038,17 +1047,18 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                     {temCusto&&<div><dt><TermHelp label="Resultado no mês" help={RESULT_HELP}/></dt><dd data-tone={fin.lucro<0?"danger":undefined}>{fmt(fin.lucro)}</dd></div>}
                   </dl>
                   {e.sinapiCodigo&&<TaskDisclosure enabled={isMobile} summary="Referência SINAPI">
-                  {e.sinapiCodigo&&<p className="equipment-fleet-card__meta">Referência SINAPI {e.sinapiCodigo}</p>}
-                  {e.sinapiCodigo&&Number(e.valorAquisicao||0)>0&&Number(e.sinapiPreco||0)>0&&(()=>{
+                  <p className="equipment-fleet-card__meta">Referência SINAPI {e.sinapiCodigo}</p>
+                  {Number(e.valorAquisicao||0)>0&&Number(e.sinapiPreco||0)>0&&(()=>{
                     const variacao=(Number(e.valorAquisicao)-Number(e.sinapiPreco))/Number(e.sinapiPreco)*100;
                     return <p className="equipment-fleet-card__meta">Compra <b data-tone={variacao>0?"danger":undefined}>{new Intl.NumberFormat("pt-BR",{maximumFractionDigits:1,minimumFractionDigits:1}).format(Math.abs(variacao))}% {variacao>0?"acima":"abaixo"}</b> da referência SINAPI.</p>;
                   })()}
                   </TaskDisclosure>}
                   <div className="equipment-card-actions">
-                    {atrasos.length>0&&(devolucao
+                    {!atrasos.length?locar:devolucao
                       ?<Btn size="sm" v="secondary" onClick={devolucao}>Registrar devolução</Btn>
-                      :<Btn size="sm" v="secondary" onClick={()=>setLocModal(atrasos[0].rental)}>Ver locação</Btn>)}
-                    <Btn size="sm" v="secondary" onClick={()=>setLocModal({...locVazio, equipamentoId:e.id, valorDiaria:e.valorDiaria, custoDiaria:e.custoDiaria, obraId:e.obraAtualId})}>Locar</Btn>
+                      :<Btn size="sm" v="secondary" onClick={()=>setLocModal(atrasos[0].rental)}>Ver locação</Btn>}
+                    <RecordMore label={`Mais ações de ${e.nome}`}>
+                    {atrasos.length>0&&locar}
                     <Btn size="sm" v="secondary" onClick={()=>{
                       const lot=physicalRegistry.lots.find(item=>String(item.legacySourceId||item.sourceEquipmentId||"")===String(e.id));
                       const unit=physicalRegistry.units.find(item=>String(item.legacySourceId||item.sourceEquipmentId||"")===String(e.id));
@@ -1057,7 +1067,8 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                       setTransfModal({...transfVazio,equipamentoId:e.id,equipmentLotId:lot?.id||"",equipmentUnitIds:unit?[unit.id]:[],deLocationId:position?.locationId||"depot"});
                     }}>Transferir</Btn>
                     <Btn size="sm" v="secondary" onClick={()=>setManutModal({...manutVazio, equipamentoId:e.id})}>Manutenção</Btn>
-                    {hojeNaFrota.livre<=0&&<span className="equipment-fleet-card__meta">Sem unidade livre hoje</span>}
+                    </RecordMore>
+                    {hojeNaFrota.livre<=0&&<span className="equipment-fleet-card__meta">Sem unidade livre hoje{livreEm&&`. Próxima data livre: ${fmtDate(livreEm)}`}</span>}
                   </div>
                   </div>
                 </article>
@@ -1099,9 +1110,9 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
             const units=physicalRegistry.units.filter(item=>item.modelId===model.id);
             const assetIds=new Set([...lots.map(item=>item.id),...units.map(item=>item.id)]);
             const allocations=physicalRegistry.allocations.filter(item=>assetIds.has(item.lotId||item.unitId));
-            return <article key={model.id} style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3) var(--arcd-space-3)"}}>
+            return <article key={model.id} className="mrc-box mrc-box--padded">
               <div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"start"}}>
-                <div style={{minWidth:0}}><p style={{fontSize:"var(--arcd-type-body)",fontWeight:600,color:"var(--arcd-text-primary)"}}>{model.name}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{model.category||"Sem categoria"}{model.manufacturer?` · ${model.manufacturer}`:""}</p></div>
+                <div style={{minWidth:0}}><p className="arcd-heading-card">{model.name}</p><p className="equipment-fleet-card__meta">{model.category||"Sem categoria"}{model.manufacturer?` · ${model.manufacturer}`:""}</p></div>
                 <StatusPill tone="neutral">{units.length?contar(units.length,"unidade","unidades"):`${lots.reduce((sum,lot)=>sum+Number(lot.quantity||0),0)} em lote`}</StatusPill>
               </div>
               <div style={{display:"grid",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}>{allocations.map(allocation=>{
@@ -1111,7 +1122,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                   <span style={{fontSize:"var(--arcd-type-caption)"}}><b>{label}</b>{unit?.assetTag?` · ${unit.assetTag}`:""}</span><b style={{fontSize:"var(--arcd-type-label)"}}>{allocation.quantity} un.</b>
                 </div>;
               })}</div>
-              {!allocations.length&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-2)"}}>Sem posição física disponível.</p>}
+              {!allocations.length&&<p className="equipment-fleet-card__meta">Sem posição física disponível.</p>}
             </article>;
           })}
         </div>
@@ -1150,10 +1161,10 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
         const siglasEmUso = new Set();
         for (const linha of linhas) linha.dias = linha.r.grade.map(g => {
           const disponibilidade=availabilityOnDate(data,linha.eq,g.data,eventsByEquipment.get(String(linha.eq.id))||[]);
-          const estourou=disponibilidade.livre===0&&disponibilidade.conflicts.reduce((sum,event)=>sum+Number(event.quantity||0),0)>disponibilidade.total;
+          const faltam=disponibilidade.conflicts.reduce((sum,event)=>sum+Number(event.quantity||0),0)-disponibilidade.total;
           g.eventos.forEach(event=>siglasEmUso.add(event.type));
-          if(estourou)siglasEmUso.add("conflict");
-          return {disponibilidade,estourou};
+          if(faltam>0)siglasEmUso.add("conflict");
+          return {disponibilidade,faltam};
         });
         const atrasadas = devolucoesAtrasadas.filter(({rental}) => filtroObraEfetivo==="all" || String(rentalWorkId(rental))===filtroObraEfetivo);
         const activeCalendarCell = calendarActions.has(calendarFocus) ? calendarFocus : calendarActions.keys().next().value;
@@ -1165,17 +1176,19 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
 
         return (<>
           <div className="equipment-scope-bar equipment-scope-bar--map" role="group" aria-label="Mês, obra e pesquisa do mapa">
+            <TaskDisclosure enabled={isMobile} summary={`Filtros: ${mesTexto}${filtroObraEfetivo!=="all"?" e obra":""}`}>
             <Sel label="Mês" value={ym} onChange={setYm} options={mesesOpts}/>
             {obraIdFixo
               ? <Inp label="Obra" value={rentalProjectOptions(data).find(o=>o.id===obraIdFixo)?.name||"Obra atual"} onChange={()=>{}} disabled/>
               : <Sel label="Obra" value={filtroObraGestao} onChange={setFiltroObraGestao}
                    options={[{v:"all",l:"Todas as obras e clientes"},...rentalProjectOptions(data).map(o=>({v:o.id,l:o.name}))]}/>
             }
+            </TaskDisclosure>
             <Inp label="Pesquisar equipamento" value={busca} onChange={setBusca} placeholder="Nome ou patrimônio"/>
           </div>
 
           {(equipamentosAtivos.length>0||nLocacoes>0)&&<TaskDisclosure enabled={isMobile} summary="Indicadores do mês">
-          <dl className="mrc-kpi-strip mrc-kpi-strip--summary equipment-kpis" aria-label={`Indicadores de ${mesLabel}`}>
+          <dl className="mrc-kpi-strip mrc-kpi-strip--summary equipment-kpis" aria-label={`Indicadores de ${mesTexto}`}>
             <div className="mrc-kpi-strip__item">
               <dt className="mrc-kpi__label"><TermHelp label="Ocupação no mês" help={OCCUPANCY_HELP}/></dt>
               <dd className="mrc-kpi__value">{resumo.unidadeDiasPossiveis?ocupacaoTexto:"—"}</dd>
@@ -1189,7 +1202,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
             <div className="mrc-kpi-strip__item">
               <dt className="mrc-kpi__label"><TermHelp label="Receita de locação (pelo uso)" help={REVENUE_HELP}/></dt>
               <dd className="mrc-kpi__value">{fmt(resumo.receita)}</dd>
-              <dd className="mrc-kpi__detail">{nLocacoes?`${contar(nLocacoes,"locação","locações")} em ${mesLabel}`:`Sem locação em ${mesLabel}`}</dd>
+              <dd className="mrc-kpi__detail">{nLocacoes?`${contar(nLocacoes,"locação","locações")} em ${mesTexto}`:`Sem locação em ${mesTexto}`}</dd>
             </div>
             <div className="mrc-kpi-strip__item">
               <dt className="mrc-kpi__label"><TermHelp label="Repasse a proprietários" help={PASSTHROUGH_HELP}/></dt>
@@ -1209,13 +1222,13 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
             {Object.entries(siglaTipo).filter(([type])=>siglasEmUso.has(type)).map(([type,sigla])=><li key={type}><span className="equipment-calendar-swatch" data-state={type} aria-hidden="true">{sigla}</span>{EQUIPMENT_UNAVAILABILITY_LABEL[type]}</li>)}
             <li><span className="equipment-calendar-swatch" aria-hidden="true">—</span>Livre</li>
             {siglasEmUso.has("conflict")&&<li><span className="equipment-calendar-swatch" data-state="conflict" aria-hidden="true">!</span>Alocado além da frota</li>}
-            {linhas.some(({eq})=>Number(eq.quantidadeTotal||1)>1)&&<li data-calendar-legend="count">L1 = 1 unidade em locação. Número vermelho abaixo: unidades livres, só quando a frota não basta.</li>}
+            {linhas.some(({eq})=>Number(eq.quantidadeTotal||1)>1)&&<li data-calendar-legend="count">L2 = 2 unidades em locação. Sem número: item único. Em vermelho: unidades que faltam no dia.</li>}
           </ul>}
 
           {!equipamentosAtivos.length?semFrota:linhas.length===0
             ? <EmptyState headingLevel={3} title="Nenhum equipamento com estes filtros" description="Troque a obra ou limpe a pesquisa para ver o mapa."
                 action={(busca||filtroObraEfetivo!==(obraIdFixo||"all"))&&<Btn v="secondary" onClick={()=>{setBusca("");setFiltroObraGestao(obraIdFixo||"all");}}>Limpar filtros</Btn>}/>
-            : <div ref={abrirNoDiaDeHoje} tabIndex={0} role="region" aria-label={`Mapa de ocupação de ${mesLabel}, com rolagem lateral`} className="equipment-calendar-scroll">
+            : <div ref={abrirNoDiaDeHoje} tabIndex={0} role="region" aria-label={`Mapa de ocupação de ${mesTexto}, com rolagem lateral`} className="equipment-calendar-scroll">
               <table className="arcd-data-table__table equipment-calendar" data-table-layout="matrix" onKeyDown={navigateRentalCalendar}>
                 <thead className="arcd-sticky-table-header-cells">
                   <tr>
@@ -1254,11 +1267,11 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                       </th>
                       {r.grade.map((g,dayIndex)=>{
                         const eventos=g.eventos;
-                        const {disponibilidade,estourou}=dias[dayIndex];
+                        const {disponibilidade,faltam}=dias[dayIndex];
                         const varias=disponibilidade.total>1;
                         const resumoTipos=["rental","reservation","maintenance","inspection","transport","damage","administrative_block","quarantine"]
                           .map(type=>{const qtd=eventos.filter(event=>event.type===type).reduce((sum,event)=>sum+Number(event.quantity||0),0);return qtd?`${siglaTipo[type]}${varias?qtd:""}`:"";}).filter(Boolean);
-                        const titulo=`${fmtDateFull(g.data)} · ${eventos.length?eventos.map(event=>`${EQUIPMENT_UNAVAILABILITY_LABEL[event.type]||event.type}: ${event.reason}`).join(" · ") :"Livre"} · ${disponibilidade.livre} de ${disponibilidade.total} ${disponibilidade.livre===1?"livre":"livres"} na frota${estourou?" · alocado além da frota":""}`;
+                        const titulo=`${fmtDateFull(g.data)} · ${eventos.length?eventos.map(event=>`${EQUIPMENT_UNAVAILABILITY_LABEL[event.type]||event.type}: ${event.reason}`).join(" · ") :"Livre"} · ${disponibilidade.livre} de ${disponibilidade.total} ${disponibilidade.livre===1?"livre":"livres"} na frota${faltam>0?` · ${faltam===1?"falta":"faltam"} ${contar(faltam,"unidade","unidades")}`:""}`;
                         const principal=eventos.find(event=>event.affectsCapacity!==false)||eventos[0];
                         const cellKey = `${eq.id}/${g.data}`;
                         const open = calendarActions.get(cellKey);
@@ -1266,13 +1279,13 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                         const contents = <>
                           {open&&<span className="sr-only">Abrir registro de {eq.nome} · </span>}
                           <span className="equipment-calendar__code" aria-hidden={open?undefined:"true"}>{resumoTipos.join(" ")||"—"}</span>
-                          {/* Livres só aparecem quando há conflito: no dia normal o número repetido só confundia. */}
-                          {varias&&estourou&&<span className="equipment-calendar__free" data-tone="danger" aria-hidden={open?undefined:"true"}>{disponibilidade.livre}</span>}
+                          {/* Só no conflito: quantas unidades faltam naquele dia. */}
+                          {varias&&faltam>0&&<span className="equipment-calendar__free" data-tone="danger" aria-hidden={open?undefined:"true"}>{faltam}</span>}
                           <span className="sr-only">{open?` · ${titulo}`:titulo}</span>
                         </>;
                         return (
                           <td key={g.data} title={titulo} className="equipment-calendar__cell"
-                              data-state={estourou?"conflict":principal?principal.type:undefined}
+                              data-state={faltam>0?"conflict":principal?principal.type:undefined}
                               data-weekend={isWeekend(g.data)||undefined} data-today={g.data===hojeIso||undefined}>
                             {open ? <RecordAction className="w-full" data-rental-calendar-cell="" data-calendar-row={rowIndex} data-calendar-day={dayIndex}
                               tabIndex={cellKey===activeCalendarCell?0:-1}
@@ -1320,7 +1333,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                       <p style={{fontSize:"var(--arcd-type-caption)",color:cancelada?C.red:"var(--arcd-text-secondary)"}}>
                         {fmtDate(m.inicio||m.data)} {cancelada?"→ excluída":m.fim?`→ ${fmtDate(m.fim)}`:"→ prazo indeterminado"} · {m.tipo}{m.descricao?` · ${m.descricao}`:""}
                       </p>
-                      <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:1}}>Pago por {m.pagoPor==="proprietario"?"proprietário":"empresa"}{m.fornecedor?` · ${m.fornecedor}`:""}</p>
+                      <p className="equipment-fleet-card__meta">Pago por {m.pagoPor==="proprietario"?"proprietário":"empresa"}{m.fornecedor?` · ${m.fornecedor}`:""}</p>
                     </div>
                     <div style={{textAlign:"right"}}>
                       <p style={{fontSize:"var(--arcd-type-body)",fontWeight:600,color:cancelada?"var(--arcd-text-secondary)":C.red}}>{fmt(m.custo)}</p>
@@ -1381,7 +1394,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)",flexWrap:"wrap",marginBottom:"var(--arcd-space-2)"}}>
                 <div>
                   <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-text-primary)"}}>Referência de compra SINAPI</p>
-                  <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Consulte somente equipamentos, vincule o código oficial e compare o preço de aquisição.</p>
+                  <p className="equipment-fleet-card__meta">Consulte somente equipamentos, vincule o código oficial e compare o preço de aquisição.</p>
                 </div>
                 {equipModal.sinapiCodigo&&<Badge color={C.blue}>SINAPI {equipModal.sinapiCodigo}</Badge>}
               </div>
@@ -1404,13 +1417,13 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                 })}
               </div>}
               {equipModal.sinapiCodigo&&<div style={{marginTop:"var(--arcd-space-2)",display:"grid",gridTemplateColumns:formGrid(3),gap:"var(--arcd-space-2)"}}>
-                <div style={{padding:"var(--arcd-space-2) var(--arcd-space-2)",background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-radius-control)"}}><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",fontWeight:600}}>Referência SINAPI</p><b style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)"}}>{fmt(Number(equipModal.sinapiPreco||0))}</b><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{equipModal.sinapiUnidade||"UN"} · {equipModal.sinapiDataBase||"sem data"}{equipModal.sinapiUf?` · ${equipModal.sinapiUf}`:""}</p></div>
-                <div style={{padding:"var(--arcd-space-2) var(--arcd-space-2)",background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-radius-control)"}}><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",fontWeight:600}}>Valor de compra</p><b style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)"}}>{Number(equipModal.valorAquisicao||0)>0?fmt(Number(equipModal.valorAquisicao)):"A informar"}</b><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>valor efetivamente negociado</p></div>
+                <div style={{padding:"var(--arcd-space-2) var(--arcd-space-2)",background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-radius-control)"}}><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",fontWeight:600}}>Referência SINAPI</p><b style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)"}}>{fmt(Number(equipModal.sinapiPreco||0))}</b><p className="equipment-fleet-card__meta">{equipModal.sinapiUnidade||"UN"} · {equipModal.sinapiDataBase||"sem data"}{equipModal.sinapiUf?` · ${equipModal.sinapiUf}`:""}</p></div>
+                <div style={{padding:"var(--arcd-space-2) var(--arcd-space-2)",background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-radius-control)"}}><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",fontWeight:600}}>Valor de compra</p><b style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)"}}>{Number(equipModal.valorAquisicao||0)>0?fmt(Number(equipModal.valorAquisicao)):"A informar"}</b><p className="equipment-fleet-card__meta">valor efetivamente negociado</p></div>
                 {(()=>{
                   const ref=Number(equipModal.sinapiPreco||0),compra=Number(equipModal.valorAquisicao||0);
                   const diferenca=compra-ref,pct=ref>0&&compra>0?diferenca/ref*100:0;
                   const cor=diferenca>0?C.red:C.green;
-                  return <div style={{padding:"var(--arcd-space-2) var(--arcd-space-2)",background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-radius-control)"}}><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",fontWeight:600}}>Comparação</p>{ref>0&&compra>0?<><b style={{fontSize:"var(--arcd-type-body)",color:cor}}>{diferenca>0?"+":""}{fmt(diferenca)} · {pct>0?"+":""}{pct.toFixed(1)}%</b><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{diferenca>0?"acima da referência":"abaixo da referência"}</p></>:<><b style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Aguardando valor</b><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>preencha a aquisição</p></>}</div>;
+                  return <div style={{padding:"var(--arcd-space-2) var(--arcd-space-2)",background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-radius-control)"}}><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",fontWeight:600}}>Comparação</p>{ref>0&&compra>0?<><b style={{fontSize:"var(--arcd-type-body)",color:cor}}>{diferenca>0?"+":""}{fmt(diferenca)} · {pct>0?"+":""}{pct.toFixed(1)}%</b><p className="equipment-fleet-card__meta">{diferenca>0?"acima da referência":"abaixo da referência"}</p></>:<><b style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Aguardando valor</b><p className="equipment-fleet-card__meta">preencha a aquisição</p></>}</div>;
                 })()}
                 <p style={{gridColumn:"1/-1",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",lineHeight:1.4}}>Referência gerencial. Confirme unidade, especificação, data-base, frete e condições comerciais antes de decidir a compra.</p>
               </div>}
@@ -1533,14 +1546,14 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
       {physicalReview&&(()=>{const source=(data.equipamentos||[]).find(item=>String(item.id)===String(physicalReview.equipmentId));const expected=Math.max(1,Number(source?.quantidadeTotal||1));return <Modal title={`Revisar cadastro físico · ${source?.nome||"Equipamento"}`} onClose={()=>setPhysicalReview(null)}>
         <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
           <Sel label="Classificação *" value={physicalReview.kind} onChange={v=>setPhysicalReview(form=>({...form,kind:v}))} options={[{v:"lot",l:"Lote controlado por quantidade"},{v:"unit",l:"Unidades físicas individualizadas"}]}/>
-          {physicalReview.kind==="lot"?<><Inp label="Identificação do lote *" value={physicalReview.lotCode} onChange={v=>setPhysicalReview(form=>({...form,lotCode:v}))}/><Inp label="Unidade de controle" value={physicalReview.unit} onChange={v=>setPhysicalReview(form=>({...form,unit:v}))}/><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>Quantidade preservada do cadastro: <b>{expected}</b>.</p></>:<><Inp label={`Patrimônios / séries (${expected}) *`} value={physicalReview.assetTags} onChange={v=>setPhysicalReview(form=>({...form,assetTags:v}))} multiline placeholder="Separe por vírgula ou uma linha por unidade"/><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>Informe exatamente {contar(Number(expected)||0,"identificação única","identificações únicas")}.</p></>}
+          {physicalReview.kind==="lot"?<><Inp label="Identificação do lote *" value={physicalReview.lotCode} onChange={v=>setPhysicalReview(form=>({...form,lotCode:v}))}/><Inp label="Unidade de controle" value={physicalReview.unit} onChange={v=>setPhysicalReview(form=>({...form,unit:v}))}/><p className="equipment-fleet-card__meta">Quantidade preservada do cadastro: <b>{expected}</b>.</p></>:<><Inp label={`Patrimônios / séries (${expected}) *`} value={physicalReview.assetTags} onChange={v=>setPhysicalReview(form=>({...form,assetTags:v}))} multiline placeholder="Separe por vírgula ou uma linha por unidade"/><p className="equipment-fleet-card__meta">Informe exatamente {contar(Number(expected)||0,"identificação única","identificações únicas")}.</p></>}
           <Btn full disabled={!!salvandoEquipamento} onClick={()=>salvarRevisaoFisica(physicalReview)}>{salvandoEquipamento===`revisao-fisica-${physicalReview.equipmentId}`?"Salvando...":"Salvar classificação física"}</Btn>
         </div>
       </Modal>;})()}
 
       {rentalInvoiceModal&&(()=>{const rental=(data.locacoesEquip||[]).find(item=>item.id===rentalInvoiceModal.rentalId);const eligible=(data.rentalChargeItems||[]).filter(item=>item.rentalId===rentalInvoiceModal.rentalId&&item.competence===rentalInvoiceModal.competence&&["open","measured"].includes(item.status));const selected=eligible.filter(item=>(rentalInvoiceModal.chargeItemIds||[]).includes(item.id)),total=selected.reduce((sum,item)=>sum+Number(item.netAmountCents||0),0);return <Modal title={`Emitir fatura · ${equipName(rental?.equipamentoId)}`} onClose={()=>setRentalInvoiceModal(null)} wide>
         <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
-          <div style={{gridColumn:"1/-1",padding:"var(--arcd-space-2) var(--arcd-space-3)",border:`var(--arcd-border-width) solid var(--arcd-warning-border)`,borderRadius:"var(--arcd-box-radius)",background:"var(--arcd-warning-surface)"}}><p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-warning-text)"}}>EMISSÃO · AINDA NÃO RECEBIDA</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>A emissão congela as linhas selecionadas e cria saldo em aberto, sem movimentar banco.</p></div>
+          <div style={{gridColumn:"1/-1",padding:"var(--arcd-space-2) var(--arcd-space-3)",border:`var(--arcd-border-width) solid var(--arcd-warning-border)`,borderRadius:"var(--arcd-box-radius)",background:"var(--arcd-warning-surface)"}}><p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-warning-text)"}}>EMISSÃO · AINDA NÃO RECEBIDA</p><p className="equipment-fleet-card__meta">A emissão congela as linhas selecionadas e cria saldo em aberto, sem movimentar banco.</p></div>
           <Inp label="Número da fatura *" value={rentalInvoiceModal.number} onChange={v=>setRentalInvoiceModal(form=>({...form,number:v}))}/>
           <Inp label="Competência *" type="month" disabled value={rentalInvoiceModal.competence} onChange={()=>{}}/>
           <Inp label="Data de emissão *" type="date" value={rentalInvoiceModal.issueDate} onChange={v=>setRentalInvoiceModal(form=>({...form,issueDate:v}))}/>
@@ -1565,7 +1578,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
         }}/>}
       {rentalReceiptModal&&(()=>{const invoice=(data.rentalInvoices||[]).find(item=>item.id===rentalReceiptModal.invoiceId);const rental=(data.locacoesEquip||[]).find(item=>item.id===rentalReceiptModal.rentalId);const candidates=(data.transacoes||[]).filter(t=>Number(t.valor)>0).slice().sort((a,b)=>(b.data||"").localeCompare(a.data||"")).slice(0,80);return <Modal title={`Vincular recebimento · ${invoice?.number||""}`} onClose={()=>setRentalReceiptModal(null)}>
         <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
-          <div style={{gridColumn:"1/-1",padding:"var(--arcd-space-2) var(--arcd-space-3)",border:`var(--arcd-border-width) solid var(--arcd-success-border)`,borderRadius:"var(--arcd-box-radius)",background:"var(--arcd-success-surface)"}}><p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-success-text)"}}>RECEBIMENTO · CONCILIAÇÃO BANCÁRIA</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{equipName(rental?.equipamentoId)} · saldo em aberto {fmt(rentalInvoiceOpenCents(invoice)/100)}</p></div>
+          <div style={{gridColumn:"1/-1",padding:"var(--arcd-space-2) var(--arcd-space-3)",border:`var(--arcd-border-width) solid var(--arcd-success-border)`,borderRadius:"var(--arcd-box-radius)",background:"var(--arcd-success-surface)"}}><p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-success-text)"}}>RECEBIMENTO · CONCILIAÇÃO BANCÁRIA</p><p className="equipment-fleet-card__meta">{equipName(rental?.equipamentoId)} · saldo em aberto {fmt(rentalInvoiceOpenCents(invoice)/100)}</p></div>
           <div style={{gridColumn:"1/-1"}}><Sel label="Transação bancária recebida *" value={rentalReceiptModal.transactionId} error={erroDe("recebimento",rentalReceiptModal,"transactionId")} onChange={v=>setRentalReceiptModal(form=>({...form,transactionId:v}))}
             options={[{v:"",l:"Selecione..."},...candidates.map(t=>({v:t.id,l:`${fmtDate(t.data)} · ${fmt(Number(t.valor||0))} · ${t.descricao||"Entrada bancária"}`}))]}/></div>
           <Inp label="Valor recebido (R$) *" value={rentalReceiptModal.amount} error={erroDe("recebimento",rentalReceiptModal,"amount")} onChange={v=>setRentalReceiptModal(form=>({...form,amount:v}))}/>
@@ -1577,19 +1590,19 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
 
       {rentalMeasurementModal&&(()=>{const rental=(data.locacoesEquip||[]).find(item=>item.id===rentalMeasurementModal.rentalId),equipment=(data.equipamentos||[]).find(item=>item.id===rental?.equipamentoId);const preview=buildRentalPeriodicCharge({rental,equipment,utilizationStart:rentalMeasurementModal.utilizationStart,utilizationEnd:rentalMeasurementModal.utilizationEnd,competence:rentalMeasurementModal.competence,fixedDiscountCents:Math.round((Number(String(rentalMeasurementModal.fixedDiscount||0).replace(",","."))||0)*100)});return <Modal title={`Medir competência · ${equipName(rental?.equipamentoId)}`} onClose={()=>setRentalMeasurementModal(null)}>
         <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
-          <div style={{gridColumn:"1/-1",padding:"var(--arcd-space-2) var(--arcd-space-3)",border:`var(--arcd-border-width) solid var(--arcd-info-border)`,borderRadius:"var(--arcd-box-radius)",background:"var(--arcd-info-surface)"}}><p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-info-text)"}}>MEDIÇÃO CONTRATUAL · NÃO FATURADA</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Utilização, competência, emissão e pagamento permanecem etapas separadas.</p></div>
+          <div style={{gridColumn:"1/-1",padding:"var(--arcd-space-2) var(--arcd-space-3)",border:`var(--arcd-border-width) solid var(--arcd-info-border)`,borderRadius:"var(--arcd-box-radius)",background:"var(--arcd-info-surface)"}}><p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-info-text)"}}>MEDIÇÃO CONTRATUAL · NÃO FATURADA</p><p className="equipment-fleet-card__meta">Utilização, competência, emissão e pagamento permanecem etapas separadas.</p></div>
           <Inp label="Competência *" type="month" value={rentalMeasurementModal.competence} onChange={v=>setRentalMeasurementModal(form=>({...form,competence:v}))}/>
           <Inp label="Desconto fixo desta medição (R$)" value={rentalMeasurementModal.fixedDiscount} onChange={v=>setRentalMeasurementModal(form=>({...form,fixedDiscount:v}))}/>
           <Inp label="Início da utilização *" type="date" value={rentalMeasurementModal.utilizationStart} onChange={v=>setRentalMeasurementModal(form=>({...form,utilizationStart:v}))}/>
           <Inp label="Fim da utilização *" type="date" value={rentalMeasurementModal.utilizationEnd} onChange={v=>setRentalMeasurementModal(form=>({...form,utilizationEnd:v}))}/>
-          <div style={{gridColumn:"1/-1",padding:"var(--arcd-space-2) var(--arcd-space-3)",border:`var(--arcd-border-width) solid ${preview.ok?"var(--arcd-success-border)":"var(--arcd-danger-border)"}`,borderRadius:"var(--arcd-box-radius)"}}>{preview.ok?<><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>Regra: {preview.record.billingRule} · bruto {fmt(preview.record.grossAmountCents/100)} · descontos {fmt(preview.record.discountAmountCents/100)}</p><p style={{fontSize:"var(--arcd-type-body)",fontWeight:600,color:"var(--arcd-success-text)",marginTop:"var(--arcd-space-half)"}}>Líquido medido: {fmt(preview.record.netAmountCents/100)}</p></>:<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-danger-text)"}}>{preview.reason}</p>}</div>
+          <div style={{gridColumn:"1/-1",padding:"var(--arcd-space-2) var(--arcd-space-3)",border:`var(--arcd-border-width) solid ${preview.ok?"var(--arcd-success-border)":"var(--arcd-danger-border)"}`,borderRadius:"var(--arcd-box-radius)"}}>{preview.ok?<><p className="equipment-fleet-card__meta">Regra: {preview.record.billingRule} · bruto {fmt(preview.record.grossAmountCents/100)} · descontos {fmt(preview.record.discountAmountCents/100)}</p><p style={{fontSize:"var(--arcd-type-body)",fontWeight:600,color:"var(--arcd-success-text)",marginTop:"var(--arcd-space-half)"}}>Líquido medido: {fmt(preview.record.netAmountCents/100)}</p></>:<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-danger-text)"}}>{preview.reason}</p>}</div>
           <div style={{gridColumn:"1/-1",display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)"}}><Btn v="secondary" full onClick={()=>setRentalMeasurementModal(null)}>Cancelar</Btn><Btn full disabled={!!salvandoEquipamento||!preview.ok} loading={salvandoEquipamento===`medicao-${rentalMeasurementModal.rentalId}`} onClick={()=>salvarMedicaoLocacao(rentalMeasurementModal)}>Confirmar medição</Btn></div>
         </div>
       </Modal>;})()}
 
       {rentalChargeModal&&(()=>{const rental=(data.locacoesEquip||[]).find(item=>item.id===rentalChargeModal.rentalId);const quantity=Number(String(rentalChargeModal.quantity||0).replace(",","."))||0,price=Number(String(rentalChargeModal.unitPrice||0).replace(",","."))||0,discount=Number(String(rentalChargeModal.discountAmount||0).replace(",","."))||0,tax=Number(String(rentalChargeModal.taxAmount||0).replace(",","."))||0;const preview=Math.round((quantity*price-discount+tax)*100)/100;return <Modal title={`Adicionar cobrança · ${equipName(rental?.equipamentoId)}`} onClose={()=>setRentalChargeModal(null)} wide>
         <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
-          <div style={{gridColumn:"1/-1",padding:"var(--arcd-space-2) var(--arcd-space-3)",border:`var(--arcd-border-width) solid var(--arcd-warning-border)`,borderRadius:"var(--arcd-box-radius)",background:"var(--arcd-warning-surface)"}}><p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-warning-text)"}}>LINHA PREPARADA · NÃO FATURADA</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{obraName(rental?.obraId)} · esta inclusão não gera título nem lançamento bancário.</p></div>
+          <div style={{gridColumn:"1/-1",padding:"var(--arcd-space-2) var(--arcd-space-3)",border:`var(--arcd-border-width) solid var(--arcd-warning-border)`,borderRadius:"var(--arcd-box-radius)",background:"var(--arcd-warning-surface)"}}><p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-warning-text)"}}>LINHA PREPARADA · NÃO FATURADA</p><p className="equipment-fleet-card__meta">{obraName(rental?.obraId)} · esta inclusão não gera título nem lançamento bancário.</p></div>
           <Sel label="Tipo *" value={rentalChargeModal.type} onChange={v=>setRentalChargeModal(form=>({...form,type:v}))} options={[{v:"rental",l:"Locação"},{v:"mobilization",l:"Mobilização"},{v:"demobilization",l:"Desmobilização"},{v:"freight",l:"Frete"},{v:"operator",l:"Operador"},{v:"fuel",l:"Combustível"},{v:"cleaning",l:"Limpeza"},{v:"insurance",l:"Seguro"},{v:"accessory",l:"Acessório"},{v:"overtime",l:"Hora excedente"},{v:"late_fee",l:"Atraso"},{v:"damage",l:"Avaria"},{v:"lost_item",l:"Item perdido"},{v:"adjustment",l:"Ajuste"},{v:"discount",l:"Desconto"},{v:"reversal",l:"Estorno"}]}/>
           <Inp label="Competência *" type="month" value={rentalChargeModal.competence} onChange={v=>setRentalChargeModal(form=>({...form,competence:v}))}/>
           <div style={{gridColumn:"1/-1"}}><Inp label="Descrição *" value={rentalChargeModal.description} error={erroDe("cobranca",rentalChargeModal,"description")} onChange={v=>setRentalChargeModal(form=>({...form,description:v}))}/></div>
@@ -1608,8 +1621,8 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
         <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
           <div style={{gridColumn:"1/-1",padding:"var(--arcd-space-2) var(--arcd-space-3)",border:`var(--arcd-border-width) solid var(--arcd-info-border)`,borderRadius:"var(--arcd-box-radius)",background:"var(--arcd-info-surface)"}}>
             <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-info-text)"}}>ADITIVO DE PRAZO AUDITÁVEL</p>
-            <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{obraName(rental?.obraId)} · término planejado atual: {fmtDate(rentalAmendmentModal.currentEnd)}</p>
-            <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>As tarifas e os descontos negociados permanecem congelados. O encerramento real não será alterado.</p>
+            <p className="equipment-fleet-card__meta">{obraName(rental?.obraId)} · término planejado atual: {fmtDate(rentalAmendmentModal.currentEnd)}</p>
+            <p className="equipment-fleet-card__meta">As tarifas e os descontos negociados permanecem congelados. O encerramento real não será alterado.</p>
           </div>
           <Sel label="Tipo de aditivo *" value={rentalAmendmentModal.type} onChange={v=>setRentalAmendmentModal(form=>({...form,type:v}))} options={[{v:"extension",l:"Prorrogação"},{v:"renewal",l:"Renovação"}]}/>
           {rentalAmendmentModal.type==="extension"
@@ -1636,7 +1649,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
         <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
           <div style={{gridColumn:"1/-1",padding:"var(--arcd-space-2) var(--arcd-space-3)",border:`var(--arcd-border-width) solid var(--arcd-info-border)`,borderRadius:"var(--arcd-box-radius)",background:"var(--arcd-info-surface)"}}>
             <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-info-text)"}}>EVIDÊNCIA OPERACIONAL OBRIGATÓRIA</p>
-            <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{obraName(rental?.obraId)} · {rentalStateLabel(rental?.lifecycleState||rental?.status)} → {rentalStateLabel(rentalCheckpointModal.nextState)}</p>
+            <p className="equipment-fleet-card__meta">{obraName(rental?.obraId)} · {rentalStateLabel(rental?.lifecycleState||rental?.status)} → {rentalStateLabel(rentalCheckpointModal.nextState)}</p>
           </div>
           <Inp label="Data *" type="date" value={rentalCheckpointModal.date} onChange={v=>setRentalCheckpointModal(form=>({...form,date:v}))}/>
           <Inp label="Quantidade *" type="number" min="1" disabled={(rentalCheckpointModal.equipmentUnitIds||[]).length>0} value={rentalCheckpointModal.quantity} onChange={v=>setRentalCheckpointModal(form=>({...form,quantity:v}))}/>
@@ -1722,7 +1735,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                       })} style={{accentColor:C.blue}}/>{unit.assetTag||unit.serialNumber||unit.id}
                     </label>;
                   })}</div>
-                  <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>A quantidade acompanha o número de unidades marcadas.</p>
+                  <p className="equipment-fleet-card__meta">A quantidade acompanha o número de unidades marcadas.</p>
                 </div>}
               </div>;
             })()}
@@ -1801,7 +1814,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                           <span style={{fontWeight:600}}>{fmt(cob.bruto)}</span>
                         </div>
                         {cob.quantidade>1 && (
-                          <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
+                          <p className="equipment-fleet-card__meta">
                             {fmt(cob.brutoUnitario)} por unidade
                           </p>
                         )}

@@ -3,6 +3,8 @@ import {createRoot} from 'react-dom/client';
 import {afterEach,beforeAll,expect,it,vi} from 'vitest';
 
 vi.mock('../../../hooks/useBreakpoint',()=>({useBreakpoint:()=>({isMobile:false,cols:()=>'1fr',formGrid:()=>'1fr'})}));
+vi.mock('../../../api',async original=>({...(await original()),enviarArquivoOneDrive:vi.fn(async()=>({ok:true,item:{id:'x',name:'planta.pdf',webUrl:'https://exemplo.test/planta'},path:'p'}))}));
+import {enviarArquivoOneDrive} from '../../../api';
 import Comercial from './ComercialView.jsx';
 import {PipelineBoard} from './PipelineBoard.jsx';
 import {PipelineList} from './PipelineList.jsx';
@@ -156,7 +158,7 @@ it('lista do Pipeline escreve Atrasada e mostra o aviso depois de mover',async()
 
 it('lead com etapa desconhecida continua visível no quadro',()=>{
  const el=render(<PipelineBoard leads={[{...lead,etapa:'etapa_antiga'}]} onOpen={vi.fn()} onMove={vi.fn()}/>);
- expect([...el.querySelectorAll('h2')].at(0).textContent).toBe('Etapa não reconhecida');
+ expect([...el.querySelectorAll('h2')].at(0).textContent).toBe('Etapa antiga');
  expect(el.querySelector('.pipeline-board__card').textContent).toContain('Maria');
 });
 
@@ -168,7 +170,9 @@ it('venda de imóveis: a recusa da regra fica escrita no diálogo da reserva',as
  await clicar(el,'Registrar reserva');
  await act(async()=>enviarForm(dialogo().querySelector('form')));
  expect(onSave).not.toHaveBeenCalled();
- expect(dialogo().querySelector('[role=alert]').textContent.length).toBeGreaterThan(5);
+ const unidade=dialogo().querySelector('[data-campo=unidadeId]');
+ expect(unidade.querySelector('[role=alert]').textContent).toContain('Selecione uma unidade');
+ expect(document.activeElement).toBe(unidade.querySelector('select'));
 });
 
 it('venda de imóveis: dois envios gravam uma vez',async()=>{
@@ -227,4 +231,131 @@ it('indicações: resumo na faixa comum, pesquisa com nota marcada e sem percent
  expect(dialogo().textContent).not.toContain('Informe a nota');
  expect(dialogo().querySelector('[aria-pressed="true"]').textContent).toBe('10');
  expect(dialogo().textContent).toContain('Promotor: peça indicação');
+});
+
+const comercial=(view,dados={},props={})=>render(<Comercial data={{...base,comercial:{...base.comercial,...dados}}} update={vi.fn()} showToast={vi.fn()} currentUser={admin} view={view} onTab={vi.fn()} {...props}/>);
+const campoPor=(raiz,texto)=>{const rotulo=[...raiz.querySelectorAll('label')].find(l=>l.textContent.replace(/\s*\*$/,'').trim()===texto);return document.getElementById(rotulo.htmlFor);};
+const digitar=(campo,valor)=>act(()=>{Object.getOwnPropertyDescriptor((campo.tagName==='TEXTAREA'?HTMLTextAreaElement:HTMLInputElement).prototype,'value').set.call(campo,valor);campo.dispatchEvent(new Event('input',{bubbles:true}));});
+
+it('Nova proposta não escolhe o cliente entre vários e traz os dados do lead sem apagar o que foi digitado',async()=>{
+ const leads=[{...lead,servico:'Reforma',orcamentoEstimado:500},{...lead,id:'l2',nome:'João',servico:'Casa',orcamentoEstimado:900}];
+ const el=comercial('com_propostas',{leads});
+ await clicar(el,'Nova proposta');
+ const campoLead=campoPor(dialogo(),'Lead');
+ expect(campoLead.value).toBe('');
+ escolher(campoLead,'l1');
+ expect(campoPor(dialogo(),'Objeto').value).toBe('Reforma');
+ digitar(campoPor(dialogo(),'Objeto'),'Reforma da cozinha');
+ escolher(campoLead,'l2');
+ expect(campoPor(dialogo(),'Objeto').value).toBe('Reforma da cozinha');
+ expect(Number(campoPor(dialogo(),'Valor').value)).toBe(900);
+});
+
+it('Nova proposta com um único lead ativo já vem com ele, e o vazio tem uma só ação',async()=>{
+ const el=comercial('com_propostas',{propostas:[]});
+ expect([...el.querySelectorAll('button')].filter(b=>b.textContent.trim()==='Nova proposta')).toHaveLength(1);
+ await clicar(el,'Nova proposta');
+ expect(campoPor(dialogo(),'Lead').value).toBe('l1');
+});
+
+it('ficha do lead: excluir fica no menu, a situação sai com nome e documento sem link avisa no campo',async()=>{
+ const el=comercial('com_relationships',{atividades:[{id:'a1',leadId:'l1',titulo:'Ligar',status:'pendente',dataHora:'2026-12-01T09:00'}]});
+ await act(async()=>el.querySelector('.commercial-lead-row').click());
+ const excluir=[...dialogo().querySelectorAll('button')].find(b=>b.textContent.trim()==='Excluir lead');
+ expect(excluir.closest('details').querySelector('summary').getAttribute('aria-label')).toBe('Mais ações do lead');
+ await clicar(dialogo(),'Atividades');
+ expect(dialogo().textContent).toContain('Pendente');
+ await clicar(dialogo(),'Propostas');
+ expect(dialogo().textContent).toContain('PROP-0001 · Versão 1');
+ expect(dialogo().textContent).toContain('Enviada');
+ await clicar(dialogo(),'Documentos');
+ await clicar(dialogo(),'Adicionar');
+ expect(dialogo().textContent).toContain('Informe o nome do documento.');
+ expect(dialogo().textContent).toContain('Cole o link do arquivo.');
+});
+
+it('Relacionamentos divide em páginas, ordena por nome, dá nome à etapa antiga e agenda ação pela linha',async()=>{
+ const leads=Array.from({length:14},(_,i)=>({...lead,id:`l${i}`,nome:`Lead ${String.fromCharCode(78-i)}`,etapa:i?'novo':'proposta'}));
+ const el=comercial('com_relationships',{leads});
+ const linhas=()=>[...el.querySelectorAll('.commercial-lead-row')];
+ expect(linhas()).toHaveLength(12);
+ expect(linhas()[0].textContent).toContain('Etapa antiga');
+ escolher(campoPor(el,'Ordenar por'),'nome');
+ expect(linhas()[0].textContent).toContain('Lead A');
+ await act(async()=>el.querySelector('[aria-label="Agendar ação com Lead A"]').click());
+ expect(dialogo().querySelector('input,textarea')).toBeTruthy();
+});
+
+it('sem vendas, o relatório diz Sem vendas, como o painel',()=>{
+ const texto=comercial('com_relatorios').textContent;
+ expect(texto).toContain('Sem vendas');
+ expect(texto).not.toContain('0,0%');
+});
+
+it('falha ao gravar mostra o motivo do servidor',async()=>{
+ const showToast=vi.fn();
+ const el=comercial('com_relationships',{},{showToast,update:vi.fn(async()=>({ok:false,reason:'Sua sessão expirou.'}))});
+ await act(async()=>el.querySelector('.commercial-lead-row').click());
+ await clicar(dialogo(),'Salvar lead');
+ expect(showToast.mock.calls.at(-1)[0]).toContain('Sua sessão expirou.');
+});
+
+it('reserva: mostra o mínimo, confirma com resumo e grava sobre os dados vigentes',async()=>{
+ const onSave=vi.fn(async()=>true),comercialImoveis={...imoveis,unidadesImobiliarias:[{...imoveis.unidadesImobiliarias[0],valorMinimo:800}]};
+ const el=render(<RealEstateCommercial commercial={comercialImoveis} appData={{obras:[],usuarios:[admin]}} currentUser={admin} section="reservations" onSave={onSave} onSection={vi.fn()} onLegacyNavigate={vi.fn()}/>);
+ await clicar(el,'Registrar reserva');
+ const form=dialogo().querySelector('form'),campo=nome=>form.querySelector(`[data-campo=${nome}] :is(input,select)`);
+ escolher(campo('unidadeId'),'un');
+ expect(form.querySelector('[data-campo=valor]').textContent).toContain('Mínimo: R$');
+ digitar(campo('valor'),'900');digitar(campo('validade'),'2099-01-10');
+ await act(async()=>enviarForm(form));
+ const pergunta=[...document.querySelectorAll('[role=dialog],[role=alertdialog]')].find(d=>d.textContent.includes('Reservar Vista Mar · 101?'));
+ expect(pergunta.textContent).toContain('até 10/01/2099');
+ expect(onSave).not.toHaveBeenCalled();
+ await clicar(pergunta,'Reservar');
+ expect(onSave.mock.calls[0][0](comercialImoveis).reservasImobiliarias).toHaveLength(1);
+});
+
+it('vendas de imóveis: busca por cliente e Limpar filtros',async()=>{
+ const el=render(<RealEstateCommercial commercial={{...imoveis,vendasImobiliarias:[{id:'v',unidadeId:'un',leadId:'l1',valor:1000,status:'ativa'}]}} appData={{obras:[],usuarios:[admin]}} currentUser={admin} section="sales" onSave={vi.fn()} onSection={vi.fn()} onLegacyNavigate={vi.fn()}/>);
+ const busca=el.querySelector('[aria-label="Buscar por imóvel ou cliente"]');
+ digitar(busca,'maria');expect(el.querySelectorAll('tbody tr')).toHaveLength(1);
+ digitar(busca,'xyz');expect(el.textContent).toContain('Nenhuma venda com estes filtros');
+ await clicar(el,'Limpar filtros');
+ expect(el.querySelectorAll('tbody tr')).toHaveLength(1);
+});
+
+it('painel: Ver todas abre as demais pendências, e sem dados Cadastrar lead abre a ficha',async()=>{
+ const el=comercial('com_workspace',{leads:Array.from({length:8},(_,i)=>({...lead,id:`l${i}`,nome:`Lead ${i}`,proximaAtividadeEm:'',etapaDesde:new Date().toISOString()})),propostas:[]});
+ expect(el.querySelectorAll('.commercial-action-list button')).toHaveLength(6);
+ await clicar(el,'Ver todas (8)');
+ expect(el.querySelectorAll('.commercial-action-list button')).toHaveLength(8);
+ act(()=>root.unmount());host.remove();
+ const vazio=comercial('com_workspace',{leads:[],propostas:[]});
+ await clicar(vazio,'Cadastrar lead');
+ expect(botao(dialogo(),'Salvar lead')).toBeTruthy();
+});
+
+it('agenda e jornada: situação com nome, conclusão grava só a atividade e o quadro é o do Pipeline',async()=>{
+ const update=vi.fn(async()=>({ok:true})),atividades=[{id:'a1',leadId:'l1',titulo:'Ligar',status:'pendente',dataHora:'2020-01-05T09:00'},{id:'a2',leadId:'l1',titulo:'Enviar',status:'concluida',dataHora:'2020-01-06T09:00'}];
+ const el=comercial('com_agenda',{atividades,reunioes:[{id:'r1',leadId:'l1',status:'cancelada',tipo:'visita',dataHora:'2020-01-07T09:00'}]},{update});
+ expect(el.textContent).toContain('Atividade · Pendente · Atrasada');
+ expect(el.textContent).toContain('Reunião · Cancelada');
+ await clicar(el,'Concluir');
+ expect(update.mock.calls[0][0].comercial.atividades.map(a=>a.status)).toEqual(['concluida','concluida']);
+ act(()=>root.unmount());host.remove();
+ expect(comercial('com_jornada').querySelector('.pipeline-board__card').textContent).toContain('Maria');
+});
+
+it('anexo da proposta vai para a pasta da proposta e entra no formulário; arquivo grande é recusado',async()=>{
+ const showToast=vi.fn(),el=comercial('com_propostas',{},{showToast});
+ await clicar(el,'Nova proposta');
+ const anexar=async(arquivo,pronto)=>{const campo=dialogo().querySelector('input[type=file]');Object.defineProperty(campo,'files',{configurable:true,value:[arquivo]});await act(async()=>{campo.dispatchEvent(new Event('change',{bubbles:true}));await vi.waitFor(()=>expect(pronto()).toBe(true));});};
+ const grande=new File(['x'],'grande.pdf');Object.defineProperty(grande,'size',{value:6*1024*1024});
+ await anexar(grande,()=>showToast.mock.calls.length===1);
+ expect(showToast.mock.calls[0]).toEqual(['O arquivo deve ter no máximo 5,5 MB.','error']);
+ expect(enviarArquivoOneDrive).not.toHaveBeenCalled();
+ await anexar(new File(['x'],'planta.pdf'),()=>showToast.mock.calls.length===2);
+ expect(enviarArquivoOneDrive.mock.calls[0][0]).toMatchObject({obraName:'Comercial',category:'comercial',subfolder:'Propostas comerciais/PROP-0002',fileName:'planta.pdf'});
+ expect(dialogo().querySelector('a[href="https://exemplo.test/planta"]').textContent).toContain('planta');
 });

@@ -73,7 +73,6 @@ html[data-theme="noite"]{background:var(--arcd-surface-page);color-scheme:dark}
 [data-theme="noite"] .arcd-main[data-workspace] .works-card-cover:is([data-has-image="false"],:not([data-has-image])){background:var(--arcd-works-cover-surface) !important}
 [data-theme="noite"] .arcd-main[data-workspace] .works-card-cover [style*="color: var(--arcd-text-inverse)"]{color:var(--arcd-works-cover-text) !important}
 [data-theme="noite"] .arcd-main[data-workspace] .works-card-cover [style*="color: var(--arcd-action-primary-subtle)"]{color:var(--arcd-text-secondary) !important}
-[data-theme="noite"] .works-files>summary{background:transparent;color:var(--arcd-text-primary);border:var(--arcd-border-width) solid var(--arcd-secondary-button-border)}
 [data-theme="noite"] .gav-etapas__passo.is-feita{background:var(--arcd-info-text)}
 [data-theme="noite"] .gav{border-color:var(--arcd-border-default)}
 /* Líquido a pagar: destaque em dourado discreto, não um bloco claro sobre o escuro. */

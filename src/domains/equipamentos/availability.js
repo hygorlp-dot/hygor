@@ -195,3 +195,8 @@ export const rentalAvailability=({data={},equipment={},rental={},exceptRentalId=
 
 export const availabilityOnDate=(data,equipment,iso,equipmentEvents)=>
   fleetAvailability({data,equipment,startDate:iso,endDate:iso,requested:0,equipmentEvents});
+
+// Primeiro dia com unidade livre depois de `iso`; vazio quando nada em uso tem término informado.
+export const nextFreeDate=(data,equipment,iso,equipmentEvents=[])=>
+  equipmentEvents.filter(event=>event.endDate>=iso).map(event=>nextIso(event.endDate)).sort()
+    .find(date=>availabilityOnDate(data,equipment,date,equipmentEvents).livre>0)||"";

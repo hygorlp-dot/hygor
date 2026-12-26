@@ -74,7 +74,7 @@ import { XLSX, carregarXLSX } from "../../../legacy/files.js";
 import { budgetOwnCompositionPrintHtml, budgetOwnCompositionRows, budgetOwnCompositionWorkbook, loadBudgetOwnCompositionRows } from "../budget-own-compositions-export.js";
 import { jsonDaRespostaIA } from "../../../features/financeiro/LegacyDocumentTools.jsx";
 import { obraContextoSalvo, maiusculoOrcamento, proximoCodigoArcd, escapeHtml, fmt, fmtMesAno, today, uid } from "../../../legacy/format.js";
-import { ETAPAS_PADRAO, MAX_NIVEL, CLASSE_ABC, calcControleCustosOrcamento } from "../legacy-reference.js";
+import { ETAPAS_PADRAO, MAX_NIVEL, CLASSE_ABC, SINAPI_UFS, calcControleCustosOrcamento } from "../legacy-reference.js";
 import {
   calculateBudget as calcularOrcamentoCanonico,
   projectBudgetABC,
@@ -240,6 +240,24 @@ const Metric = ({ label, value, unit }) => (
     <span style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",fontVariantNumeric:"tabular-nums"}}>{value}{unit&&<span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",marginLeft:"var(--arcd-space-half)"}}>{unit}</span>}</span>
   </div>
 );
+
+const FaixaDesfazer = ({ texto, onDesfazer }) => (
+  <div className="arcd-tint" style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)"}}>
+    <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)"}}>{texto}</p>
+    <Btn size="sm" v="ghost" onClick={onDesfazer}><Ic n="refresh" s={13}/> Desfazer</Btn>
+  </div>
+);
+
+const AreaTexto = ({ label, value, onChange, placeholder }) => (
+  <label style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)"}}>
+    <span style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{label}</span>
+    <TextareaControl value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} rows={5}
+      style={{background:"var(--arcd-surface-page)",border:"1.5px solid var(--arcd-border-default)",color:"var(--arcd-text-primary)",padding:"var(--arcd-space-2) var(--arcd-space-3)",borderRadius:"var(--arcd-radius-control)",fontSize:"var(--arcd-type-control)",outline:"none",resize:"vertical",fontFamily:"var(--arcd-font-sans)"}}/>
+  </label>
+);
+
+const CAIXA_CONFERENCIA = {border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-success-text) 33%, transparent)",background:"color-mix(in srgb, var(--arcd-success-text) 4%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"};
+const CAIXA_REIMPORTAR = {border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-warning-text) 33%, transparent)",background:"color-mix(in srgb, var(--arcd-warning-text) 7%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2)"};
 
 const EditableField = ({ label, value, onChange, unit, ariaLabel, width }) => (
   <label style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-half)",width}}>
@@ -630,6 +648,8 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
   const [erroNome, setErroNome] = useState("");
   const nomeRef = useRef(null);
   const [buscaLista, setBuscaLista] = useSessionState("buscaLista","");
+  const [ordemLista, setOrdemLista] = useSessionState("ordemLista","");
+  const opcoesUf = [...new Set([form.uf||"",...SINAPI_UFS])].map(v=>({v,l:v||"- Selecione -"}));
   const F = k => v => setForm(f=>({...f,[k]:v}));
   const selectWork = obraId => setForm(f=>budgetWorkDefaults(f,obraId,data.obras||[]));
 
@@ -2013,12 +2033,41 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
 
   const salvarOrcAssincrono = patch => salvarOrc(patch);
 
-  const criarRevisaoOrc = () => {
-    if (!orc) return;
-    const agora=new Date().toISOString(), id=uid();
-    const revisao=createBudgetRevision(orc,{id,versionId:id,now:agora,actorId:currentUser?.id||"",actorName:currentUser?.nome||currentUser?.email||""});
-    update({...data,orcamentos:[...todosOrcamentos,revisao]});
-    setSelOrc(id); setView("editor");
+  // Trechos usados em mais de um ponto da tela.
+  const campoDesonerado = detalhe => (
+    <label style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",cursor:"pointer",padding:"var(--arcd-space-2) var(--arcd-space-3)",background:"var(--arcd-surface-muted)",borderRadius:"var(--arcd-radius-control)",border:"1.5px solid var(--arcd-border-default)"}}>
+      <ChoiceControl type="checkbox" checked={form.desonerado!==false} onChange={e=>F("desonerado")(e.target.checked)}/>
+      <span>
+        <span style={{display:"block",fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Encargos desonerados</span>
+        {detalhe&&<span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{detalhe}</span>}
+      </span>
+    </label>
+  );
+  const tiposDaBusca = <div style={{display:"flex",gap:"var(--arcd-space-1)"}}>{[["TODOS","TODOS"],["INSUMO","INSUMOS"],["COMPOSICAO","COMPOSIÇÕES"]].map(([valor,label])=><StandardButton variant="secondary" aria-pressed={compTipoBusca===valor} key={valor} onClick={()=>setCompTipoBusca(valor)}>{label}</StandardButton>)}</div>;
+  const dadosDoItem = item => <><span><b style={{display:"block",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-action-primary)"}}>{item.fonte} {item.codigo}</b><small style={{fontSize:"var(--arcd-type-caption)",color:item.tipoItem==="COMPOSICAO"?"var(--arcd-success-text)":"var(--arcd-warning-text)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{item.tipoItem==="COMPOSICAO"?"COMPOSIÇÃO":"INSUMO"}</small></span><span title={item.descricao} style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{item.descricao}</span><span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",textAlign:"right"}}>{fmt(precoDoItem(item,orc))}/{item.unidade}</span></>;
+  const seletorPdf = disciplina => <><FilePicker buttonLabel="Selecionar PDF" accept=".pdf" disabled={pdfProcessando} onChange={e=>{const arquivo=e.target.files?.[0];e.target.value="";if(arquivo)processarPdfProjeto(arquivo,disciplina);}} onDragOver={e=>{e.preventDefault();setPdfArrastando(true);}} onDragLeave={()=>setPdfArrastando(false)}
+              onDrop={e=>{e.preventDefault();setPdfArrastando(false);const arquivo=e.dataTransfer.files?.[0];if(arquivo)processarPdfProjeto(arquivo,disciplina);}}
+              style={{display:"flex",flexDirection:"column",alignItems:"center",gap:"var(--arcd-space-1)",border:`1.5px dashed ${pdfArrastando?"var(--arcd-action-primary)":"var(--arcd-border-default)"}`,background:pdfArrastando?"color-mix(in srgb, var(--arcd-action-primary) 4%, transparent)":"transparent",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-3) var(--arcd-space-2)",cursor:pdfProcessando?"wait":"pointer"}}>
+
+              <Ic n="download" s={16} color={C.muted}/>
+              <span style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)"}}>{pdfProcessando?"Lendo PDF...":"Selecionar PDF"}</span>
+              <span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>ou arraste o arquivo aqui</span>
+            </FilePicker>
+            {pdfAviso&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-warning-text)",lineHeight:"var(--arcd-line-height-normal)"}}>{pdfAviso}</p>}</>;
+
+  // Vem do cartão (com o id) ou do editor. Repetir depois de uma resposta perdida
+  // reaproveita a mesma revisão, sem criar duas.
+  const revisaoRef = useRef({});
+  const criarRevisaoOrc = async budgetId => {
+    const alvo=todosOrcamentos.find(o=>o.id===(typeof budgetId==="string"?budgetId:selOrc));
+    if (!alvo||revisaoRef.current.gravando) return;
+    const agora=new Date().toISOString(), novoId=uid();
+    const revisao=revisaoRef.current.de===alvo.id?revisaoRef.current.revisao:createBudgetRevision(alvo,{id:novoId,versionId:novoId,now:agora,actorId:currentUser?.id||"",actorName:currentUser?.nome||currentUser?.email||""});
+    revisaoRef.current={de:alvo.id,revisao,gravando:true};
+    const salvo=await gravar(atual=>(atual.orcamentos||[]).some(o=>o.id===revisao.id)?atual:{...atual,orcamentos:[...(atual.orcamentos||[]),revisao]});
+    revisaoRef.current=salvo?{}:{de:alvo.id,revisao};
+    if(!salvo)return;
+    setSelOrc(revisao.id); setView("editor");
     showToast(`Revisão V${revisao.versionNumber} criada. A versão aprovada foi preservada.`);
   };
   // Bug real (29/09/2026): o botão do editor passava esta função direto ao
@@ -2504,7 +2553,7 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
     setUndoOrc({ orc: alvo });
     window.clearTimeout(undoOrcTimeoutRef.current);
     undoOrcTimeoutRef.current = window.setTimeout(()=>setUndoOrc(null), 8000);
-    showToast("Orçamento removido.");
+    showToast("Orçamento excluído.");
   };
   const desfazerDelOrc = async () => {
     if (!undoOrc) return;
@@ -3630,20 +3679,17 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
       <div className="anim budget-workspace" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
         <PageHeader headingLevel={obraIdFixo?2:1} className="workspace-header"
           title="Orçamentos"
-          description="Planilha orçamentária com BDI e exportação."
+          description="Monte, revise e aprove o orçamento de cada obra."
           primaryAction={vazio?undefined:novoOrcamento}
           secondaryActions={!vazio&&copiarDeObra}
         />
 
         {undoOrc && (
-          <div style={{background:"color-mix(in srgb, var(--arcd-action-primary) 5%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 33%, transparent)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-2) var(--arcd-space-3)",display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)"}}>
-            <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)"}}>Orçamento "{undoOrc.orc?.nome}" removido.</p>
-            <Btn size="sm" v="ghost" onClick={desfazerDelOrc}><Ic n="refresh" s={13}/> Desfazer</Btn>
-          </div>
+          <FaixaDesfazer texto={`Orçamento "${undoOrc.orc?.nome}" excluído.`} onDesfazer={desfazerDelOrc}/>
         )}
 
         {obraIdFixo&&!getActiveBudgetBaseline(data,obraIdFixo,"controle").budget&&orcamentos.length>0&&(
-          <div style={{background:"color-mix(in srgb, var(--arcd-warning-text) 5%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-warning-text) 40%, transparent)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-2) var(--arcd-space-3)",fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)",lineHeight:"var(--arcd-line-height-normal)"}}>
+          <div className="arcd-tint is-warning" style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)",lineHeight:"var(--arcd-line-height-normal)"}}>
             <b style={{color:"var(--arcd-warning-text)"}}>Orçamento de controle ainda não definido.</b> Abra a versão correta e use <b>“Aprovar para controle”</b>. Enquanto isso, planejamento, medições, qualidade e comparativos não usarão nenhum orçamento desta obra.
           </div>
         )}
@@ -3651,10 +3697,16 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
         {vazio && <EmptyState title="Nenhum orçamento criado" description="Comece um orçamento com as bases SINAPI ou ORSE, ou aproveite a planilha de outra obra."
           action={<div style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:"var(--arcd-space-2)"}}>{novoOrcamento}{copiarDeObra}</div>}/>}
 
-        {orcamentos.length>8&&<Inp label="Buscar orçamento" value={buscaLista} onChange={setBuscaLista} placeholder="Nome, obra ou cliente"/>}
+        {orcamentos.length>1&&<div className="mrc-dialog-fields__row">
+          {orcamentos.length>8&&<Inp label="Buscar orçamento" value={buscaLista} onChange={setBuscaLista} placeholder="Nome, obra ou cliente"/>}
+          <Sel label="Ordenar por" value={ordemLista} onChange={setOrdemLista} options={[{v:"",l:"Ordem de cadastro"},{v:"data",l:"Alterados há menos tempo"},{v:"valor",l:"Maior valor"},{v:"nome",l:"Nome"}]}/>
+        </div>}
         {gruposOrcamento.map(grupo => {
           const termo=orcamentos.length>8?semAcentoLista(buscaLista.trim()):"";
-          const itens=termo?grupo.itens.filter(o=>semAcentoLista([o.nome,o.cliente,data.obras.find(x=>x.id===o.obraId)?.name].join(" ")).includes(termo)):grupo.itens;
+          const itens=termo?grupo.itens.filter(o=>semAcentoLista([o.nome,o.cliente,data.obras.find(x=>x.id===o.obraId)?.name].join(" ")).includes(termo)):[...grupo.itens];
+          const alterado=o=>String(o.updatedAt||o.createdAt||"");
+          if(ordemLista==="valor"){const totais=new Map(itens.map(o=>[o.id,calcOrcamento(o).total]));itens.sort((a,b)=>totais.get(b.id)-totais.get(a.id));}
+          else if(ordemLista)itens.sort((a,b)=>ordemLista==="nome"?String(a.nome||"").localeCompare(String(b.nome||""),"pt-BR"):alterado(b).localeCompare(alterado(a)));
           return <section key={grupo.id} className="budget-list-group" aria-label={grupo.titulo||"Orçamentos"}>
           {grupo.titulo&&<h2 className="budget-list-group__title">{grupo.titulo}</h2>}
           {!itens.length&&<p className="budget-list-group__empty">{termo?"Nenhum orçamento corresponde à busca.":grupo.vazio}</p>}
@@ -3671,11 +3723,14 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                   <RecordAction onClick={abrir}><span style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{o.nome||"Orçamento sem nome"}</span></RecordAction>
                   {o.descricao && <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-muted)",marginTop:"var(--arcd-space-half)",lineHeight:"var(--arcd-line-height-normal)"}}>{o.descricao}</p>}
                   <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
-                    {[o.cliente,obraNome,`${o.fonte} ${o.uf}`,/^\d{4}-\d{2}/.test(o.dataBase||"")?fmtMesAno(`${o.dataBase.slice(0,7)}-01`):o.dataBase,`BDI ${fmtPct(o.bdi)}`].filter(Boolean).join(" · ")}
+                    {[o.cliente,obraNome].filter(Boolean).join(" · ")}
+                  </p>
+                  <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
+                    {[`${o.fonte} ${o.uf}`,/^\d{4}-\d{2}/.test(o.dataBase||"")?fmtMesAno(`${o.dataBase.slice(0,7)}-01`):o.dataBase,`BDI ${fmtPct(o.bdi)}`].filter(Boolean).join(" · ")}
                   </p>
                   <div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap",marginTop:"var(--arcd-space-1)"}}>{ehBaseline&&<Badge>Orçamento de controle</Badge>}<Badge>V{o.versionNumber||1} · {bloqueado?"Aprovada":"Rascunho"}</Badge></div>
                   <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
-                    {contar(c.qtdItens,"item","itens")}{o.areaM2>0 && ` · ${fmtNum(o.areaM2)} m² · ${fmt(c.porM2)}/m²`}{bloqueado && " · Para mudar valores, crie uma revisão."}
+                    {contar(c.qtdItens,"item","itens")}{o.areaM2>0 && ` · ${fmtNum(o.areaM2)} m² · ${fmt(c.porM2)}/m²`}{bloqueado && " · Valores bloqueados: use Criar revisão."}
                   </p>
                 </div>
                 <div style={{textAlign:"right",flexShrink:0}}>
@@ -3684,10 +3739,11 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                   {/* Aprovar (fica imutável) e excluir moram no menu "⋯": decisões raras e de risco, longe de Abrir. */}
                   <div style={{display:"flex",justifyContent:"flex-end",alignItems:"center",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-2)"}}>
                     <Btn size="sm" v="secondary" onClick={abrir}>Abrir</Btn>
-                    {((ehAdmin && o.obraId && !ehBaseline) || !bloqueado) && <RecordMore label="Mais ações do orçamento">
+                    <RecordMore label="Mais ações do orçamento">
+                      {bloqueado&&<Btn size="sm" v="secondary" onClick={()=>criarRevisaoOrc(o.id)}><Ic n="copy"/> Criar revisão</Btn>}
                       {ehAdmin && o.obraId && !ehBaseline && <Btn size="sm" v="secondary" onClick={()=>aprovarEAdotarBaseline(o.id)}><Ic n="lock"/> {bloqueado ? "Adotar para controle…" : "Aprovar para controle…"}</Btn>}
                       {!bloqueado&&<Btn size="sm" v="danger" onClick={()=>delOrc(o.id)}><Ic n="trash"/> Excluir orçamento</Btn>}
-                    </RecordMore>}
+                    </RecordMore>
                   </div>
                 </div>
               </div>
@@ -3717,21 +3773,16 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
               <Inp label="Local / Endereço" value={form.local} onChange={F("local")} placeholder="Ex.: Caruaru/PE"/>
               <div style={{height:1,background:"var(--arcd-border-default)",margin:"var(--arcd-space-half) var(--arcd-space-0)"}}/>
               <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)"}}>Base de preços</p>
+              <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>SINAPI e ORSE são tabelas públicas de custo. O BDI soma despesas indiretas, impostos e lucro.</p>
               <div className="mrc-dialog-fields__row">
                 <Sel label="Fonte" value={form.fonte} onChange={F("fonte")} options={[
                   {v:"SINAPI",l:"SINAPI"},{v:"ORSE",l:"ORSE"},{v:"MISTO",l:"Misto (SINAPI + ORSE)"},
                 ]}/>
-                <Inp label="UF" value={form.uf} onChange={F("uf")} placeholder="PE"/>
+                <Sel label="UF" value={form.uf} onChange={F("uf")} options={opcoesUf}/>
                 <Inp label="Data-base" value={form.dataBase} onChange={F("dataBase")} placeholder="Ex.: mai/2026"/>
                 <Inp label="BDI (%)" type="number" value={form.bdi} onChange={F("bdi")} placeholder="23.25"/>
               </div>
-              <label style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",cursor:"pointer",padding:"var(--arcd-space-2) var(--arcd-space-3)",background:form.desonerado?"color-mix(in srgb, var(--arcd-success-text) 3%, transparent)":"var(--arcd-surface-muted)",borderRadius:"var(--arcd-radius-control)",border:`1.5px solid ${form.desonerado?"var(--arcd-success-text)"+"55":"var(--arcd-border-default)"}`}}>
-                <ChoiceControl type="checkbox" checked={form.desonerado!==false} onChange={e=>F("desonerado")(e.target.checked)}/>
-                <div>
-                  <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:form.desonerado?"var(--arcd-success-text)":"var(--arcd-text-primary)"}}>Encargos desonerados</p>
-                  <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Desmarque para usar a tabela não desonerada</p>
-                </div>
-              </label>
+              {campoDesonerado("Desmarque para usar a tabela não desonerada")}
             </div>
           </Modal>
         )}
@@ -3740,11 +3791,13 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
         {copiarModal && (() => {
           const obraDestinoId = obraIdFixo || form.obraId;
           const orcsDaOrigem = orcamentosParaCopia.filter(o => o.obraId === copiarModal.obraOrigemId);
+          const falta = !obraDestinoId ? "a obra de destino" : !copiarModal.obraOrigemId ? "a obra de origem" : !copiarModal.orcOrigemId ? "o orçamento de origem" : "";
           const planoOrigemTemTarefas = !!planosParaCopia.find(p => p.obraId === copiarModal.obraOrigemId)?.tarefas?.length;
           return (
             <Modal title="Copiar de outra obra" onClose={()=>setCopiarModal(null)} wide footer={<>
               <Btn v="ghost" onClick={()=>setCopiarModal(null)}>Cancelar</Btn>
-              <Btn onClick={confirmarCopiaDeObra} disabled={!copiarModal.orcOrigemId||!obraDestinoId}><Ic n="copy"/> Copiar</Btn>
+              {falta&&<span>Falta escolher {falta}.</span>}
+              <Btn onClick={confirmarCopiaDeObra} loading={copiando} disabled={!!falta}><Ic n="copy"/> Copiar</Btn>
             </>}>
               <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
                 <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)"}}>
@@ -3791,8 +3844,8 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
         })()}
 
         <ConfirmDialog open={!!confirmDelOrc} onOpenChange={aberto=>!aberto&&setConfirmDelOrc(null)}
-          title="Remover orçamento" tone="danger" confirmLabel="Remover"
-          description={`Remover "${confirmDelOrc?.nome}"? Você pode desfazer logo em seguida, mas a opção some depois de alguns segundos.`}
+          title="Excluir orçamento" tone="danger" confirmLabel="Excluir"
+          description={`Excluir "${confirmDelOrc?.nome}"? Você pode desfazer logo em seguida, mas a opção some depois de alguns segundos.`}
           onConfirm={()=>executarDelOrc(confirmDelOrc.id)}/>
       </div>
     );
@@ -4218,7 +4271,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
           {obraIdFixo?<h2 className="budget-bar__name" title={orc.nome}>{orc.nome}</h2>:<h1 className="budget-bar__name" title={orc.nome}>{orc.nome}</h1>}
           {!compactWorkSheet&&budgetMetadata}
           {baselineAtiva.budget?.id===orc.id&&<span className="budget-badge" style={{background:"var(--arcd-surface-muted)",color:"var(--arcd-text-primary)"}}>Controle ativo</span>}
-          <span className="budget-badge" title={budgetIsImmutable(orc)?"Versão aprovada e bloqueada para edição":"Rascunho editável"} style={{background:budgetIsImmutable(orc)?"color-mix(in srgb, var(--arcd-success-text) 12%, transparent)":"var(--arcd-surface-muted)",color:budgetIsImmutable(orc)?"var(--arcd-success-text)":"var(--arcd-text-secondary)"}}>V{orc.versionNumber||1} · {budgetIsImmutable(orc)?"APROVADA":"RASCUNHO"}</span>
+          <span className="budget-badge" title={budgetIsImmutable(orc)?"Versão aprovada e bloqueada para edição":"Rascunho editável"} style={{background:budgetIsImmutable(orc)?"color-mix(in srgb, var(--arcd-success-text) 12%, transparent)":"var(--arcd-surface-muted)",color:budgetIsImmutable(orc)?"var(--arcd-success-text)":"var(--arcd-text-secondary)"}}>V{orc.versionNumber||1} · {budgetIsImmutable(orc)?"Aprovada":"Rascunho"}</span>
           {baselineAtiva.budget&&baselineAtiva.budget.id!==orc.id&&<span className="budget-bar__status">Controle ativo: V{baselineAtiva.budget.versionNumber||1} · {baselineAtiva.budget.nome||baselineAtiva.budget.codigo||"Orçamento sem nome"}</span>}
           {obraIdFixo && !baselineAtiva.budget && <span className="budget-bar__warn">Sem orçamento de controle aprovado</span>}
           <span className="budget-bar__spacer"/>
@@ -4329,7 +4382,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
               <Btn v="ghost" size="sm" full onClick={analisarDimensionalIA} disabled={confIALoad||!(orc.itens||[]).some(item=>item.tipo!=="titulo")}>
                 {confIALoad ? "Auditando orçamento..." : (<><Ic n="brain" s={14}/> Pedir segunda análise da IA</>)}
               </Btn>
-              {confIA && <div style={{marginTop:"var(--arcd-space-2)",background:"color-mix(in srgb, var(--arcd-action-primary) 3%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 20%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-muted)",lineHeight:"var(--arcd-line-height-normal)"}}>{confIA.resumo}</p>{confIA.achados?.length>0&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-1)"}}>{contar(confIA.achados.length,"item novo incluído","itens novos incluídos")} no checklist acima.</p>}{confIA.perguntas?.map((pergunta,i)=><p key={i} style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>• {pergunta}</p>)}</div>}
+              {confIA && <div className="arcd-tint" style={{marginTop:"var(--arcd-space-2)"}}><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-muted)",lineHeight:"var(--arcd-line-height-normal)"}}>{confIA.resumo}</p>{confIA.achados?.length>0&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-1)"}}>{contar(confIA.achados.length,"item novo incluído","itens novos incluídos")} no checklist acima.</p>}{confIA.perguntas?.map((pergunta,i)=><p key={i} style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>• {pergunta}</p>)}</div>}
             </div>
 
             <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-3)",marginBottom:"var(--arcd-space-1)",textTransform:"uppercase"}}>Conferência dimensional</p>
@@ -4713,7 +4766,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
               <Inp label="Cliente" value={form.cliente} onChange={F("cliente")}/>
               <Inp label="Área construída (m²)" type="number" value={form.areaM2} onChange={F("areaM2")}/>
               <Inp label="Local / Endereço" value={form.local} onChange={F("local")}/>
-              <Inp label="UF" value={form.uf} onChange={F("uf")}/>
+              <Sel label="UF" value={form.uf||""} onChange={F("uf")} options={opcoesUf}/>
               <Sel label="Fonte" value={form.fonte} onChange={F("fonte")} options={[
                 {v:"SINAPI",l:"SINAPI"},{v:"ORSE",l:"ORSE"},{v:"MISTO",l:"Misto (SINAPI + ORSE)"},{v:"EXTERNO",l:"Externo / Cotações"},
               ]}/>
@@ -4723,10 +4776,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                 {v:"rascunho",l:"Rascunho"},{v:"revisao",l:"Em revisão"},{v:"enviado",l:"Enviado"},
               ]}/>
             </div>
-            <label style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",cursor:"pointer",padding:"var(--arcd-space-2) var(--arcd-space-3)",background:form.desonerado?"color-mix(in srgb, var(--arcd-success-text) 3%, transparent)":"var(--arcd-surface-muted)",borderRadius:"var(--arcd-radius-control)",border:`1.5px solid ${form.desonerado?"var(--arcd-success-text)"+"55":"var(--arcd-border-default)"}`}}>
-              <ChoiceControl type="checkbox" checked={form.desonerado!==false} onChange={e=>F("desonerado")(e.target.checked)}/>
-              <span style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Encargos desonerados</span>
-            </label>
+            {campoDesonerado()}
           </div>
         </Modal>
       )}
@@ -4855,25 +4905,16 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                 {(() => {
                   const usaDes = orc.desonerado !== false;
                   const temCprb = Number(bdiP.cprb || 0) > 0;
-                  if (usaDes && !temCprb) return (
-                    <div style={{background:"color-mix(in srgb, var(--arcd-warning-text) 6%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-warning-text) 27%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
-                      <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-warning-text)",fontWeight:"var(--arcd-font-weight-semibold)"}}>! Orçamento desonerado sem CPRB</p>
+                  return usaDes !== temCprb && (
+                    <div className="arcd-tint is-warning">
+                      <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-warning-text)",fontWeight:"var(--arcd-font-weight-semibold)"}}>! Orçamento {usaDes?"desonerado sem":"não desonerado com"} CPRB</p>
                       <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)",lineHeight:"var(--arcd-line-height-normal)"}}>
-                        Você escolheu a tabela <strong>desonerada</strong>, então a empresa recolhe CPRB (4,5% sobre a
-                        receita) - e isso precisa estar nos tributos do BDI. Deixar em zero subestima o BDI.
+                        {usaDes
+                          ? <>Você escolheu a tabela <strong>desonerada</strong>, então a empresa recolhe CPRB (4,5% sobre a receita) - e isso precisa estar nos tributos do BDI. Deixar em zero subestima o BDI.</>
+                          : <>A tabela é <strong>não desonerada</strong> (encargos já na folha), logo não há CPRB. Mantê-la infla o BDI indevidamente.</>}
                       </p>
                     </div>
                   );
-                  if (!usaDes && temCprb) return (
-                    <div style={{background:"color-mix(in srgb, var(--arcd-warning-text) 6%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-warning-text) 27%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
-                      <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-warning-text)",fontWeight:"var(--arcd-font-weight-semibold)"}}>! Orçamento não desonerado com CPRB</p>
-                      <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)",lineHeight:"var(--arcd-line-height-normal)"}}>
-                        A tabela é <strong>não desonerada</strong> (encargos já na folha), logo não há CPRB.
-                        Mantê-la infla o BDI indevidamente.
-                      </p>
-                    </div>
-                  );
-                  return null;
                 })()}
 
                 {/* Resultado */}
@@ -4974,7 +5015,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
               </div>
             )}
             {buscaRemotaLoading && <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>Pesquisando nas bases vinculadas...</p>}
-            {buscaRemotaAviso && <div style={{background:"color-mix(in srgb, var(--arcd-warning-text) 4%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-warning-text) 27%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2)"}}><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-warning-text)"}}>{buscaRemotaAviso}</p></div>}
+            {buscaRemotaAviso && <div className="arcd-tint is-warning"><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-warning-text)"}}>{buscaRemotaAviso}</p></div>}
 
             {!busca && baseBusca.some(i=>i._fav) && (
               <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",display:"flex",alignItems:"center",gap:"var(--arcd-space-1)"}}><Ic n="star" s={11} color={C.yellow}/> Seus favoritos</p>
@@ -5029,7 +5070,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                 </div>
                 <Inp label={`Quantidade (${qtdModal.unidade}) *`} type="number" value={qtd} onChange={setQtd} placeholder="0,00"/>
                 {qtd && Number(qtd)>0 && (
-                  <div style={{background:"color-mix(in srgb, var(--arcd-action-primary) 7%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 27%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
+                  <div className="arcd-tint">
                     <div style={{display:"flex",justifyContent:"space-between",marginBottom:"var(--arcd-space-half)"}}>
                       <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Custo direto</p>
                       <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{fmt(Number(qtd)*pu)}</p>
@@ -5070,12 +5111,8 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
               <Inp label="Quantidade" type="number" value={editItem.quantidade} onChange={v=>setEditItem(x=>({...x,quantidade:v}))}/>
               <Inp label="Preço unitário sem BDI" type="number" value={editItem.precoUnit} onChange={v=>setEditItem(x=>({...x,precoUnit:v}))}/>
             </div>
-            <label style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)"}}>
-              <span style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Composição / memória de preços</span>
-              <TextareaControl value={editItem.composicao||""} onChange={e=>setEditItem(x=>({...x,composicao:e.target.value}))}
-                placeholder="Material, mão de obra, equipamentos, coeficientes e valores..." rows={5}
-                style={{background:"var(--arcd-surface-page)",border:"1.5px solid var(--arcd-border-default)",color:"var(--arcd-text-primary)",padding:"var(--arcd-space-2) var(--arcd-space-3)",borderRadius:"var(--arcd-radius-control)",fontSize:"var(--arcd-type-control)",outline:"none",resize:"vertical",fontFamily:"var(--arcd-font-sans)"}}/>
-            </label>
+            <AreaTexto label="Composição / memória de preços" value={editItem.composicao||""} onChange={v=>setEditItem(x=>({...x,composicao:v}))}
+              placeholder="Material, mão de obra, equipamentos, coeficientes e valores..."/>
             <div style={{display:"flex",gap:"var(--arcd-space-2)"}}>
               <Btn v="ghost" onClick={()=>setEditItem(null)} full>Cancelar</Btn>
               <Btn onClick={salvarItemCompleto} full><Ic n="check"/> Salvar alterações</Btn>
@@ -5098,12 +5135,8 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
               <Inp label="Quantidade *" type="number" value={externoForm.quantidade} onChange={v=>setExternoForm(f=>({...f,quantidade:v}))}/>
               <Inp label="Custo unitário sem BDI *" type="number" value={externoForm.precoUnit} onChange={v=>setExternoForm(f=>({...f,precoUnit:v}))}/>
             </div>
-            <label style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)"}}>
-              <span style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Composição / detalhes da cotação</span>
-              <TextareaControl value={externoForm.composicao} onChange={e=>setExternoForm(f=>({...f,composicao:e.target.value}))}
-                rows={5} placeholder="Materiais, mão de obra, fornecedor, validade, coeficientes..."
-                style={{background:"var(--arcd-surface-page)",border:"1.5px solid var(--arcd-border-default)",color:"var(--arcd-text-primary)",padding:"var(--arcd-space-2) var(--arcd-space-3)",borderRadius:"var(--arcd-radius-control)",fontSize:"var(--arcd-type-control)",outline:"none",resize:"vertical",fontFamily:"var(--arcd-font-sans)"}}/>
-            </label>
+            <AreaTexto label="Composição / detalhes da cotação" value={externoForm.composicao} onChange={v=>setExternoForm(f=>({...f,composicao:v}))}
+              placeholder="Materiais, mão de obra, fornecedor, validade, coeficientes..."/>
             <div style={{display:"flex",gap:"var(--arcd-space-2)"}}>
               <Btn v="ghost" onClick={()=>setExternoModal(false)} full>Cancelar</Btn>
               <Btn onClick={salvarExterno} full><Ic n="check"/> Adicionar ao orçamento</Btn>
@@ -5118,16 +5151,14 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
           <div style={{background:"var(--arcd-surface-page)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderLeft:"var(--arcd-border-width) solid var(--arcd-action-primary)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2)"}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",flexWrap:"wrap",marginBottom:"var(--arcd-space-2)"}}>
               <div><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>CONSULTA ANALÍTICA DAS BASES</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Pesquise e abra separadamente os insumos ou as composições SINAPI/ORSE vinculadas.</p></div>
-              <div style={{display:"flex",gap:"var(--arcd-space-1)"}}>{[["TODOS","TODOS"],["INSUMO","INSUMOS"],["COMPOSICAO","COMPOSIÇÕES"]].map(([valor,label])=><StandardButton variant="secondary" key={valor} onClick={()=>setCompTipoBusca(valor)}>{label}</StandardButton>)}</div>
+              {tiposDaBusca}
             </div>
             <Inp value={compBusca} onChange={setCompBusca} placeholder={compTipoBusca==="INSUMO"?"Pesquisar insumo por código ou descrição...":compTipoBusca==="COMPOSICAO"?"Pesquisar composição por código ou descrição...":"Pesquisar insumo ou composição por código ou descrição..."}/>
             {(compBusca.trim().length>=2||compBuscaLoading)&&<div style={{marginTop:"var(--arcd-space-1)",maxHeight:250,overflowY:"auto",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)"}}>
               {compBuscaLoading&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",padding:"var(--arcd-space-2)",fontWeight:"var(--arcd-font-weight-semibold)"}}>PESQUISANDO...</p>}
               {compBuscaAviso&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-warning-text)",padding:"var(--arcd-space-2)"}}>{compBuscaAviso}</p>}
               {compResultados.map((item,index)=><div key={`${item.fonte}-${item.codigo}-${index}`} style={{display:"grid",gridTemplateColumns:"115px minmax(0,1fr) 95px auto",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2)",borderTop:index?"var(--arcd-border-width) solid var(--arcd-border-default)":"none",alignItems:"center"}}>
-                <span><b style={{display:"block",fontSize:"var(--arcd-type-caption)",color:item.fonte==="ORSE"?"var(--arcd-action-primary)":"var(--arcd-action-primary)"}}>{item.fonte} {item.codigo}</b><small style={{fontSize:"var(--arcd-type-caption)",color:item.tipoItem==="COMPOSICAO"?"var(--arcd-success-text)":"var(--arcd-warning-text)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{item.tipoItem==="COMPOSICAO"?"COMPOSIÇÃO":"INSUMO"}</small></span>
-                <span title={item.descricao} style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{item.descricao}</span>
-                <span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",textAlign:"right"}}>{fmt(precoDoItem(item,orc))}/{item.unidade}</span>
+                {dadosDoItem(item)}
                 <StandardButton variant="secondary" onClick={()=>analisarItemReferencia(item)}>Analisar</StandardButton>
               </div>)}
               {!compBuscaLoading&&!compResultados.length&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",textAlign:"center",padding:"var(--arcd-space-2)"}}>Nenhum resultado.</p>}
@@ -5149,13 +5180,13 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
               <Btn size="sm" v="success" onClick={exportarABCInsumos}>EXCEL</Btn>
             </div>
           </div>
-          {detalhesAviso&&<div style={{background:"color-mix(in srgb, var(--arcd-warning-text) 6%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-warning-text) 33%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2)",fontSize:"var(--arcd-type-label)",color:"var(--arcd-warning-text)"}}>{detalhesAviso}</div>}
+          {detalhesAviso&&<div className="arcd-tint is-warning" style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-warning-text)"}}>{detalhesAviso}</div>}
 
           {/* Alerta acionavel: nao basta dizer "faltam N composicoes da fonte X" -
               sem o codigo e a descricao, o administrador nao sabe qual composicao
               especifica precisa ir buscar/importar na base analitica. Ordenada por
               custo para a mais cara (mais urgente) aparecer primeiro. */}
-          {composicoesNaoDocumentadas.length>0&&<div style={{background:"color-mix(in srgb, var(--arcd-warning-text) 6%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-warning-text) 40%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
+          {composicoesNaoDocumentadas.length>0&&<div className="arcd-tint is-warning">
             <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-warning-text)"}}>⚠ COMPOSIÇÕES SEM DOCUMENTAÇÃO ANALÍTICA - BUSQUE A COMPOSIÇÃO CORRESPONDENTE</p>
             <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)",marginTop:"var(--arcd-space-half)"}}>
               Estas composições entraram inteiras na curva (marcadas como COMPOSIÇÃO) porque a base vinculada não tem a relação delas com insumos.
@@ -5301,14 +5332,14 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
             <div style={{display:"grid",gridTemplateColumns:formGrid(3),gap:"var(--arcd-space-2)"}}>
               <Inp label="Código automático" value={compForm.codigo} onChange={()=>{}} disabled/>
               <Inp label="Unidade *" value={compForm.unidade} onChange={valor=>setCompForm(form=>({...form,unidade:valor}))} placeholder="M2"/>
-              <div style={{background:"color-mix(in srgb, var(--arcd-action-primary) 6%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 27%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2)"}}><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>CUSTO UNITÁRIO</p><p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",marginTop:"var(--arcd-space-half)"}}>{fmt(custoCompForm)}</p></div>
+              <div className="arcd-tint"><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>CUSTO UNITÁRIO</p><p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",marginTop:"var(--arcd-space-half)"}}>{fmt(custoCompForm)}</p></div>
             </div>
             <Inp label="Descrição *" value={compForm.descricao} onChange={valor=>setCompForm(form=>({...form,descricao:valor}))} placeholder="DESCRIÇÃO DA COMPOSIÇÃO"/>
-            {compForm.origemCodigo&&<div style={{background:"color-mix(in srgb, var(--arcd-action-primary) 3%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 21%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2)"}}><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>COMPOSIÇÃO COPIADA DE</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-half)"}}>{compForm.origemFonte} {compForm.origemCodigo}{compForm.origemDataBase?` · ${compForm.origemDataBase}`:""}{compForm.origemUf?` · ${compForm.origemUf}`:""}</p></div>}
+            {compForm.origemCodigo&&<div className="arcd-tint"><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>COMPOSIÇÃO COPIADA DE</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)",marginTop:"var(--arcd-space-half)"}}>{compForm.origemFonte} {compForm.origemCodigo}{compForm.origemDataBase?` · ${compForm.origemDataBase}`:""}{compForm.origemUf?` · ${compForm.origemUf}`:""}</p></div>}
             <div style={{position:"relative"}}>
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"end",gap:"var(--arcd-space-2)",flexWrap:"wrap",marginBottom:"var(--arcd-space-1)"}}>
                 <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase"}}>Pesquisar nas bases vinculadas</p>
-                <div style={{display:"flex",gap:"var(--arcd-space-1)"}}>{[["TODOS","TODOS"],["INSUMO","INSUMOS"],["COMPOSICAO","COMPOSIÇÕES"]].map(([valor,label])=><StandardButton variant="secondary" key={valor} onClick={()=>setCompTipoBusca(valor)}>{label}</StandardButton>)}</div>
+                {tiposDaBusca}
               </div>
               <Inp inputRef={buscaCompRef} value={compBusca} onChange={setCompBusca} placeholder={compTipoBusca==="INSUMO"?"Pesquisar insumo por código ou descrição...":compTipoBusca==="COMPOSICAO"?"Pesquisar composição pronta para importar...":"Pesquisar insumo ou composição..."}/>
               {compItemSubstituirId&&<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-1)",padding:"var(--arcd-space-1) var(--arcd-space-2)",borderRadius:"var(--arcd-radius-control)",background:"color-mix(in srgb, var(--arcd-warning-text) 6%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-warning-text) 27%, transparent)",fontSize:"var(--arcd-type-label)",color:"var(--arcd-warning-text)"}}><span>Selecione abaixo o insumo que substituirá a linha escolhida.</span><StandardButton variant="secondary" onClick={()=>{setCompItemSubstituirId("");setCompBusca("");}}>Cancelar</StandardButton></div>}
@@ -5316,7 +5347,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                 {compBuscaLoading&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",padding:"var(--arcd-space-1)"}}>PESQUISANDO...</p>}
                 {compBuscaAviso&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-warning-text)",padding:"var(--arcd-space-1)"}}>{compBuscaAviso}</p>}
                 {compResultados.map((item,index)=><div key={`${item.fonte}-${item.codigo}-${index}`} style={{display:"grid",gridTemplateColumns:"105px minmax(0,1fr) 82px auto",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-1) var(--arcd-space-2)",borderTop:index?"var(--arcd-border-width) solid var(--arcd-border-default)":"none",alignItems:"center"}}>
-                  <span><b style={{display:"block",fontSize:"var(--arcd-type-caption)",color:item.fonte==="ORSE"?"var(--arcd-action-primary)":"var(--arcd-action-primary)"}}>{item.fonte} {item.codigo}</b><small style={{fontSize:"var(--arcd-type-caption)",color:item.tipoItem==="COMPOSICAO"?"var(--arcd-success-text)":"var(--arcd-warning-text)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{item.tipoItem==="COMPOSICAO"?"COMPOSIÇÃO":"INSUMO"}</small></span><span title={item.descricao} style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{item.descricao}</span><span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",textAlign:"right"}}>{fmt(precoDoItem(item,orc))}/{item.unidade}</span>
+                  {dadosDoItem(item)}
                   <span style={{display:"flex",gap:"var(--arcd-space-1)"}}>
                     <StandardButton variant="secondary" onClick={()=>analisarItemReferencia(item)}>Analisar</StandardButton>
                     <StandardButton variant="secondary" onClick={()=>adicionarItemComposicao(item)} title={item.tipoItem==="COMPOSICAO"?"Usar como composição auxiliar":"Adicionar insumo"}>+</StandardButton>
@@ -5382,7 +5413,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
             }}>{issue.label} — {issue.message}</StandardButton>)}
           </details>}
 
-          <div style={{background:"color-mix(in srgb, var(--arcd-action-primary) 4%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 20%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
+          <div className="arcd-tint">
             <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)"}}>
               Os quantitativos vinculados atualizam automaticamente o orçamento ao salvar as medidas. Os totais são recalculados. Dados ausentes ou incompatíveis preservam a quantidade anterior e aparecem na conferência abaixo.
             </p>
@@ -5462,15 +5493,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
               <option value="estrutural-completo">Projeto estrutural completo - Fundação, Pilares, Vigas e Laje</option>
               <option value="quantitativos">Quantitativos de superfícies e volumes - concreto/fôrma de vigas e laje</option>
             </SelectControl>
-            <FilePicker buttonLabel="Selecionar PDF" accept=".pdf" disabled={pdfProcessando} onChange={e=>{const arquivo=e.target.files?.[0];e.target.value="";if(arquivo)processarPdfProjeto(arquivo);}} onDragOver={e=>{e.preventDefault();setPdfArrastando(true);}} onDragLeave={()=>setPdfArrastando(false)}
-              onDrop={e=>{e.preventDefault();setPdfArrastando(false);const arquivo=e.dataTransfer.files?.[0];if(arquivo)processarPdfProjeto(arquivo);}}
-              style={{display:"flex",flexDirection:"column",alignItems:"center",gap:"var(--arcd-space-1)",border:`1.5px dashed ${pdfArrastando?"var(--arcd-action-primary)":"var(--arcd-border-default)"}`,background:pdfArrastando?"color-mix(in srgb, var(--arcd-action-primary) 4%, transparent)":"transparent",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-3) var(--arcd-space-2)",cursor:pdfProcessando?"wait":"pointer"}}>
-
-              <Ic n="download" s={16} color={C.muted}/>
-              <span style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)"}}>{pdfProcessando?"Lendo PDF...":"Selecionar PDF"}</span>
-              <span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>ou arraste o arquivo aqui</span>
-            </FilePicker>
-            {pdfAviso&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-warning-text)",lineHeight:"var(--arcd-line-height-normal)"}}>{pdfAviso}</p>}
+            {seletorPdf()}
             {(pdfPreviewCompleto || pdfPreviewQuantitativos) && <div className="floor-create-form">
               <strong>Destino de cada pavimento do projeto</strong>
               <p>Escolha onde aplicar os dados. Os vínculos do destino serão preservados e suas quantidades atualizadas.</p>
@@ -5480,10 +5503,10 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                 </SelectControl>
               </label>)}
             </div>}
-            {pdfPreviewCompleto&&<div style={{border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-success-text) 33%, transparent)",background:"color-mix(in srgb, var(--arcd-success-text) 4%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
+            {pdfPreviewCompleto&&<div style={CAIXA_CONFERENCIA}>
               <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-success-text)"}}>Encontrado - confira antes de aplicar.</p>
               {pdfPreviewCompleto.avisos?.map((aviso,i)=><Warning key={i}>{aviso}</Warning>)}
-              <div style={{border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-warning-text) 33%, transparent)",background:"color-mix(in srgb, var(--arcd-warning-text) 7%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2)"}}>
+              <div style={CAIXA_REIMPORTAR}>
                 <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-warning-text)"}}>⚠ Reimportar substitui a versão anterior de cada pavimento - nunca soma/duplica. É possível desfazer a última alteração após salvar.</p>
               </div>
 
@@ -5527,7 +5550,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
               <div style={{display:"flex",gap:"var(--arcd-space-2)"}}><Btn size="sm" v="ghost" onClick={()=>setPdfPreviewCompleto(null)}>DESCARTAR</Btn><Btn size="sm" onClick={()=>setConfirmarAplicarPdf(true)}><Ic n="check"/> APLICAR (SUBSTITUI A VERSÃO ANTERIOR)</Btn></div>
             </div>}
 
-            {pdfPreviewQuantitativos&&<div style={{border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-success-text) 33%, transparent)",background:"color-mix(in srgb, var(--arcd-success-text) 4%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
+            {pdfPreviewQuantitativos&&<div style={CAIXA_CONFERENCIA}>
               <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-success-text)"}}>Pavimentos encontrados - confira antes de aplicar:</p>
               <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-half)"}}>
                 {pdfPreviewQuantitativos.map(grupo=><p key={grupo.pavimento} style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-primary)"}}>
@@ -5623,13 +5646,10 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
               </div>
 
               {undoSapata && (
-                <div style={{background:"color-mix(in srgb, var(--arcd-action-primary) 5%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 33%, transparent)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-2) var(--arcd-space-3)",display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)"}}>
-                  <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>Tipo "{undoSapata.tipo?.tipo||"sem nome"}" removido.</p>
-                  <Btn size="sm" v="ghost" onClick={desfazerRemocaoSapata}><Ic n="refresh" s={13}/> Desfazer</Btn>
-                </div>
+                <FaixaDesfazer texto={`Tipo "${undoSapata.tipo?.tipo||"sem nome"}" removido.`} onDesfazer={desfazerRemocaoSapata}/>
               )}
 
-              <div style={{background:"color-mix(in srgb, var(--arcd-action-primary) 4%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 20%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
+              <div className="arcd-tint" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
                 <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>Vai usar o padrão de folga (20cm) e profundidade (1,5m) de escavação em todas as sapatas, ou tipos diferentes precisam de valores próprios?</p>
                 <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)"}}>Ajuste os dois valores abaixo e aplique de uma vez a todos os tipos - depois, se algum tipo específico precisar de um valor diferente (ex.: um pilar mais profundo), edite só a linha dele na tabela.</p>
                 <div style={{display:"flex",gap:"var(--arcd-space-2)",flexWrap:"wrap",alignItems:"flex-end"}}>
@@ -5858,18 +5878,10 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
               <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
                 <div style={{background:"var(--arcd-surface-page)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-3)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
                   <div><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>IMPORTAR PROJETO HIDROSSANITÁRIO (PDF)</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Lê a folha "Tabelas e Detalhes" do projeto (a que consolida o quantitativo da obra inteira) e preenche as 8 tabelas abaixo - você sempre confere antes de aplicar.</p></div>
-                  <FilePicker buttonLabel="Selecionar PDF" accept=".pdf" disabled={pdfProcessando} onChange={e=>{const arquivo=e.target.files?.[0];e.target.value="";if(arquivo)processarPdfProjeto(arquivo,"hidrossanitario");}} onDragOver={e=>{e.preventDefault();setPdfArrastando(true);}} onDragLeave={()=>setPdfArrastando(false)}
-                    onDrop={e=>{e.preventDefault();setPdfArrastando(false);const arquivo=e.dataTransfer.files?.[0];if(arquivo)processarPdfProjeto(arquivo,"hidrossanitario");}}
-                    style={{display:"flex",flexDirection:"column",alignItems:"center",gap:"var(--arcd-space-1)",border:`1.5px dashed ${pdfArrastando?"var(--arcd-action-primary)":"var(--arcd-border-default)"}`,background:pdfArrastando?"color-mix(in srgb, var(--arcd-action-primary) 4%, transparent)":"transparent",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-3) var(--arcd-space-2)",cursor:pdfProcessando?"wait":"pointer"}}>
-
-                    <Ic n="download" s={16} color={C.muted}/>
-                    <span style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)"}}>{pdfProcessando?"Lendo PDF...":"Selecionar PDF"}</span>
-                    <span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>ou arraste o arquivo aqui</span>
-                  </FilePicker>
-                  {pdfAviso&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-warning-text)",lineHeight:"var(--arcd-line-height-normal)"}}>{pdfAviso}</p>}
-                  {pdfPreviewHidrossanitario&&<div style={{border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-success-text) 33%, transparent)",background:"color-mix(in srgb, var(--arcd-success-text) 4%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
+                  {seletorPdf("hidrossanitario")}
+                  {pdfPreviewHidrossanitario&&<div style={CAIXA_CONFERENCIA}>
                     <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-success-text)"}}>Encontrado - confira antes de aplicar.</p>
-                    <div style={{border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-warning-text) 33%, transparent)",background:"color-mix(in srgb, var(--arcd-warning-text) 7%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2)"}}>
+                    <div style={CAIXA_REIMPORTAR}>
                       <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-warning-text)"}}>⚠ Reimportar substitui cada tabela inteira - nunca soma/duplica. É possível desfazer a última alteração após salvar.</p>
                     </div>
                     <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-half)"}}>
@@ -6006,7 +6018,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
           </div>
 
           {analiseReferenciaLoading&&<p style={{padding:"var(--arcd-space-4)",textAlign:"center",fontSize:"var(--arcd-type-label)",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>CARREGANDO ANÁLISE...</p>}
-          {analiseReferenciaAviso&&<div style={{background:"color-mix(in srgb, var(--arcd-warning-text) 6%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-warning-text) 33%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2)",fontSize:"var(--arcd-type-label)",color:"var(--arcd-warning-text)"}}>{analiseReferenciaAviso}</div>}
+          {analiseReferenciaAviso&&<div className="arcd-tint is-warning" style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-warning-text)"}}>{analiseReferenciaAviso}</div>}
 
           {analiseReferencia.memoriaTexto&&<div style={{background:"var(--arcd-surface-page)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
             <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginBottom:"var(--arcd-space-1)"}}>MEMÓRIA DE PREÇOS DO ITEM</p>

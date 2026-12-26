@@ -71,6 +71,10 @@ const recusarDespesa = (form,setErros) => {
   return recusada;
 };
 
+const EntraNaTaxa = ({valor,onChange}) => <div style={{display:"flex",gap:"var(--arcd-space-2)"}}>
+  {[[true,"Sim, entra"],[false,"Não entra"]].map(([v,l])=><DesignSystemButton key={l} size="sm" aria-pressed={valor===v} variant={valor===v?"secondary":"quiet"} onClick={()=>onChange(v)} style={{flex:1}}>{l}</DesignSystemButton>)}
+</div>;
+
 // Cada grupo com nome, valor e percentual lidos na tela, sem depender de cor nem de passar o mouse.
 // Grupo negativo (material enviado a outra obra) aparece na lista e fica sem barra.
 function DistribuicaoCustos({dre}){
@@ -166,13 +170,10 @@ function FinanceiroObraPainel({data,showToast,currentUser=null,obraId,dispatchCo
       {despForm.categoria==="material" && ["admin_only","fixed_labor_admin"].includes(obra?.contractType) && (
         <div>
           <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-muted)",marginBottom:"var(--arcd-space-1)"}}>Este material entra na taxa de administração?</p>
-          <div style={{display:"flex",gap:"var(--arcd-space-2)"}}>
-            <DesignSystemButton size="sm" variant={despForm.contaAdmin!==false?"success":"ghost"} onClick={()=>setDespForm(f=>({...f,contaAdmin:true}))} style={{flex:1}}>Sim, entra</DesignSystemButton>
-            <DesignSystemButton size="sm" variant={despForm.contaAdmin===false?"danger":"ghost"} onClick={()=>setDespForm(f=>({...f,contaAdmin:false}))} style={{flex:1}}>Não entra</DesignSystemButton>
-          </div>
+          <EntraNaTaxa valor={despForm.contaAdmin!==false} onChange={v=>setDespForm(f=>({...f,contaAdmin:v}))}/>
         </div>
       )}
-      <div style={{display:"flex",gap:"var(--arcd-space-2)"}}><DesignSystemButton variant="ghost" onClick={()=>setDespModal(false)} style={{flex:1}}>Cancelar</DesignSystemButton><DesignSystemButton disabled={expenseCommandPending} onClick={salvarDespesa} style={{flex:1}}>{expenseCommandPending?"Salvando…":"Salvar despesa"}</DesignSystemButton></div></div></DesignSystemDialog>
+      <div style={{display:"flex",gap:"var(--arcd-space-2)"}}><DesignSystemButton variant="ghost" onClick={()=>setDespModal(false)} style={{flex:1}}>Cancelar</DesignSystemButton><DesignSystemButton loading={expenseCommandPending} loadingLabel="Salvando…" onClick={salvarDespesa} style={{flex:1}}>Salvar despesa</DesignSystemButton></div></div></DesignSystemDialog>
   </div>;
 }
 
@@ -311,6 +312,7 @@ function DRELegado({ data, showToast, currentUser=null, dispatchCommand=null, up
   },[data,dreObra.days,obraFinanceiraId]);
 
   const years = Array.from({length:4},(_,i)=>now.getFullYear()-2+i).map(y=>({v:String(y),l:String(y)}));
+  const mudarMes=passo=>{const d=new Date(year,month+passo,1);setYear(d.getFullYear());setMonth(d.getMonth());};
   const period = `${periodoDRE==="q1"?"1ª quinzena (06–20) · ":periodoDRE==="q2"?"2ª quinzena (21–05) · ":""}${fullMonth(month)} ${year}`;
   const fmt2 = n=>Number(n||0).toFixed(2).replace(".",",");
 
@@ -705,6 +707,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
     {v:"historico",l:"Evolução mensal"},
   ];
   const dreWorkSelector=<Sel label="Obra em análise" value={selObra} onChange={setSelObra} options={data.obras.map(o=>({v:o.id,l:o.name}))}/>;
+  const filtrandoDetalhe=!custoDaOrigem&&Boolean(filtroDetalhe.busca.trim()||filtroDetalhe.categoria!=="todos"||filtroDetalhe.obra!=="todas");
   const despesasVisiveis=(data.outrasDesp||[]).filter(d=>
     d.competencia===`${year}-${String(month+1).padStart(2,"0")}`&&
     (view!=="obra"||d.obraId===obraFinanceiraId));
@@ -715,7 +718,6 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
       <PageHero
         eyebrow="Demonstrativo gerencial"
         title="DRE obras"
-        description="Faturamento, custos, resultado, caixa e posição dos contratos."
         actions={<>
           <Btn onClick={gerarPDF} disabled={bloquearPdfObra} v="secondary"><Ic n="file"/> DRE PDF</Btn>
           <Btn onClick={exportXLS} disabled={carregandoObra} loading={gerandoXLS&&"Gerando…"} v="secondary"><Ic n="download"/> Excel completo</Btn>
@@ -727,13 +729,6 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
         {!isDesktop&&<Sel label="Visão do DRE" value={view} onChange={mudarVisaoDRE} options={dreViews}/>}
         {!isDesktop&&view==="obra"&&dreWorkSelector}
         <TaskDisclosure enabled={!isDesktop} summary={`Período de análise · ${period}`}>
-        <div className="dre-toolbar-heading">
-          <div>
-            <p>Período de análise</p>
-            <span>Para comparar com a folha, escolha a mesma quinzena dela. Exemplo: 1ª quinzena vai do dia 06 ao 20.</span>
-          </div>
-        </div>
-
         <div className="dre-period-controls">
           <Sel label="Ano" value={String(year)} onChange={v=>setYear(Number(v))} options={years}/>
           <Sel label="Mês" value={String(month)} onChange={v=>setMonth(Number(v))} options={Array.from({length:12},(_,i)=>({v:String(i),l:fullMonth(i)}))}/>
@@ -742,12 +737,14 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
             {v:"q1",l:"1ª quinzena da folha (06–20)"},
             {v:"q2",l:"2ª quinzena da folha (21–05)"},
           ]}/>
+          <Btn v="quiet" size="sm" disabled={month===0&&String(year)===years[0].v} onClick={()=>mudarMes(-1)}><Ic n="chevL"/> Mês anterior</Btn>
+          <Btn v="quiet" size="sm" disabled={month===11&&String(year)===years.at(-1).v} onClick={()=>mudarMes(1)}>Próximo mês <Ic n="chevR"/></Btn>
         </div>
 
         <div className="dre-period-note">
           <Ic n="info" s={14}/>
           <p><b>Base da mão de obra:</b> {periodoDRE==="mes"
-            ?"mês civil. Inclui partes de três ciclos de folha; não deve ser comparado diretamente com uma única quinzena."
+            ?"mês civil. Para comparar com a folha, escolha a mesma quinzena dela em Apuração."
             :`mesmos dias da Folha de Pagamento: ${fmtDate(dreObra.per0||dre.per0)} a ${fmtDate(dreObra.perF||dre.perF)}.`}</p>
         </div>
         </TaskDisclosure>
@@ -758,7 +755,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
       {exibirAvisoCalculoLocal&&<Alert variant="warning" role="status">
         <AlertTitle>Cálculo local da obra</AlertTitle>
         <AlertDescription>
-          <p>O razão financeiro não retornou os valores desta obra no período. Os valores abaixo foram calculados com os dados disponíveis no app. O PDF será liberado quando o razão retornar o demonstrativo.</p>
+          <p>O servidor não devolveu os valores desta obra no período. Os números abaixo foram calculados nesta tela com os lançamentos carregados. O PDF é liberado quando o servidor devolver o demonstrativo.</p>
           <Btn v="ghost" onClick={()=>setTentativaDRE(tentativa=>tentativa+1)}>Tentar novamente</Btn>
         </AlertDescription>
       </Alert>}
@@ -820,7 +817,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
           <h2 style={{fontSize:"var(--arcd-type-section-title)"}}>Resumo por obra</h2>
           {/* Com poucas obras a lista cabe na tela: a busca só aparece quando ajuda. */}
           {(data.obras.length>8||dreWorkSearch)&&<Inp label="Pesquisar obra no resumo do DRE" description="A busca não altera os totais nem o relatório." value={dreWorkSearch} onChange={setDreWorkSearch}/>}
-          <RecordListPagination pagination={dreWorksPage} label="obras no DRE" singular="obra no DRE"/>
+          {(dreWorksPage.pageCount>1||dreWorkSearch)&&<RecordListPagination pagination={dreWorksPage} label="obras no DRE" singular="obra no DRE"/>}
           {dreWorksPage.rows.map(o=>o.obra&&
             <div key={o.obra.id} className="mrc-box mrc-box--padded"><RecordAction className="w-full" onClick={()=>{
               setSelObra(o.obra.id);mudarVisaoDRE("obra");
@@ -905,6 +902,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
             {podeLancarDespesa&&<Btn v="secondary" onClick={()=>{setErros({});setDespForm({obraId:obraFinanceiraId||data.obras[0]?.id||"",competencia:`${year}-${String(month+1).padStart(2,"0")}`,categoria:"material",descricao:"",valor:""});setDespModal(true);}}><Ic n="plus"/> Lançar despesa</Btn>}
           </div>
           {!despesasVisiveis.length&&<p style={{padding:"var(--arcd-space-3)",color:"var(--arcd-text-secondary)"}}>Nenhuma despesa lançada neste período.</p>}
+          <TaskDisclosure enabled={despesasVisiveis.length>3} summary={`Ver ${contar(despesasVisiveis.length,"despesa","despesas")}`}>
           {despesasVisiveis.map(d=>(
             <div key={d.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"var(--arcd-space-2) var(--arcd-space-3)",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)22`}}>
               <div>
@@ -917,6 +915,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
               </div>
             </div>
           ))}
+          </TaskDisclosure>
         </div>
       )}
 
@@ -960,9 +959,9 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
                   <span data-label="Movimento"><b>{x.descricao}</b>{x.documento&&<small>{x.documento}</small>}</span>
                   <span data-label="Obra">{x.obra}</span>
                   <span data-label="Categoria"><em>{x.categoria}</em></span>
-                  <span data-label="Valor" className={x.valorExibido<0?"is-negative":"is-positive"}>{fmt(x.valorExibido)}</span>
+                  <span data-label="Valor" className={x.valorExibido<0?"is-negative":undefined}>{fmt(x.valorExibido)}</span>
                 </div>
-              )):<div className="dre-detail-empty"><Ic n="search" s={20}/><p>Nenhum movimento encontrado com estes filtros.</p></div>}
+              )):<div className="dre-detail-empty"><Ic n="search" s={20}/><p>{filtrandoDetalhe?"Nenhum movimento encontrado com estes filtros.":"Nenhum movimento neste período."}</p>{filtrandoDetalhe&&<Btn v="quiet" size="sm" onClick={()=>setFiltroDetalhe(f=>({...f,busca:"",categoria:"todos",obra:"todas"}))}>Limpar filtros</Btn>}</div>}
             </div>
           </div>
         </Modal>
@@ -984,16 +983,13 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
           ) && (
             <div>
               <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-text-muted)",marginBottom:"var(--arcd-space-1)"}}>Este material entra na taxa de administração?</p>
-              <div style={{display:"flex",gap:"var(--arcd-space-2)"}}>
-                <DesignSystemButton size="sm" variant={despForm.contaAdmin!==false?"success":"ghost"} onClick={()=>DF("contaAdmin")(true)} style={{flex:1}}>Sim, entra</DesignSystemButton>
-                <DesignSystemButton size="sm" variant={despForm.contaAdmin===false?"danger":"ghost"} onClick={()=>DF("contaAdmin")(false)} style={{flex:1}}>Não entra</DesignSystemButton>
-              </div>
+              <EntraNaTaxa valor={despForm.contaAdmin!==false} onChange={DF("contaAdmin")}/>
               <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)",lineHeight:1.4}}>Material comprado direto pelo cliente ou já embutido no contrato, por exemplo, não deve entrar na base do percentual de administração.</p>
             </div>
           )}
           <div style={{display:"flex",gap:"var(--arcd-space-2)"}}>
             <DesignSystemButton variant="ghost" onClick={()=>setDespModal(false)} style={{flex:1}}>Cancelar</DesignSystemButton>
-            <DesignSystemButton disabled={expenseCommandPending} onClick={saveDesp} style={{flex:1}}><Ic n="check"/> {expenseCommandPending?"Salvando…":"Lançar"}</DesignSystemButton>
+            <DesignSystemButton loading={expenseCommandPending} loadingLabel="Salvando…" onClick={saveDesp} style={{flex:1}}><Ic n="check"/> Lançar</DesignSystemButton>
           </div>
         </div>
       </DesignSystemDialog>

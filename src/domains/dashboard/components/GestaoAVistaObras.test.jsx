@@ -123,3 +123,12 @@ it("troca o ponto e o diário por obra sem mudar o progresso do desafio", async 
   await act(async ()=>first.querySelector('.gav-diario button').click());
   expect(abrirDiario).toHaveBeenLastCalledWith('o1','2026-10-29',undefined);
 });
+
+it("obra pausada sem alerta aparece como Pausada, não como Em dia; com alerta, mantém o alerta", async () => {
+  const works = [{ id: "o1", status: "paused" }, { id: "o2", status: "paused" }];
+  await act(async () => root.render(<GestaoAVistaObras resumo={resumo} works={works} hoje="2026-10-30" onAbrirObra={onAbrirObra} />));
+  expect([...container.querySelectorAll(".gav-chip")].map(c => c.textContent)).toEqual(["Crítico", "Pausada"]);
+  expect(container.textContent).toContain("à frente do avanço · obra pausada");
+  // A contagem do placar não muda.
+  expect(placar("Em dia").querySelector("b").textContent).toBe("1");
+});

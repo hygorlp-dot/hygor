@@ -23,7 +23,7 @@
 }
 .dre-bank-position__figures {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-block: var(--arcd-space-3);
   border-block: var(--arcd-border-width) solid var(--arcd-border-default);
   font-variant-numeric: tabular-nums;

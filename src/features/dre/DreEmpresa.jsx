@@ -11,6 +11,7 @@ import { Checkbox } from "../../design-system/primitives/Checkbox.jsx";
 import { Input as DesignSystemInput } from "../../design-system/primitives/Input.jsx";
 import { Select as DesignSystemSelect } from "../../design-system/primitives/Select.jsx";
 import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
+import { expenseAmount } from "../../domains/dre/mutations.js";
 import { companyDreHistory } from "../../domains/dre/company-dre-history.js";
 import { COMPANY_COST_CENTERS, COMPANY_EXPENSE_CATEGORIES, COMPANY_EXPENSE_GROUPS, COMPANY_PAYMENT_METHODS, companyCostCenterLabel, companyExpenseCategory, companyExpenseCategoryOptions, companyExpenseGroup, emptyCompanyExpenseGroupTotals } from "../../domains/dre/expense-taxonomy";
 import { previewCompanyRecurrences } from "../../domains/financeiro/recurrence-preview.js";
@@ -95,9 +96,10 @@ function DREEmpresaMensal({ data, showToast, currentUser=null, dispatchCommand=n
   const [editDesp,  setEditDesp]  = useState(null);
   const [despForm,  setDespForm]  = useState(emptyCompanyExpenseForm(""));
   const [recurrencePreview,setRecurrencePreview]=useState(null);
-  const [expenseGroupFilter,setExpenseGroupFilter]=useState("all");
+  const [expenseGroupFilter,setExpenseGroupFilter]=useSessionState("expenseGroupFilter","all");
   const [expenseCenterFilter,setExpenseCenterFilter]=useSessionState("expenseCenterFilter","all");
-  const [expenseSearch,setExpenseSearch]=useState("");
+  const [expenseSearch,setExpenseSearch]=useSessionState("expenseSearch","");
+  const [erros,setErros]=useState({});
   const [novaConsulta,setNovaConsulta]=useState(0);
   const consulta=useMemo(()=>({year,month,includeBankAudit:seeBankPosition}),[data,year,month,novaConsulta,seeBankPosition]);
   const [respostaRazao,setRespostaRazao]=useState(null);
@@ -112,11 +114,13 @@ function DREEmpresaMensal({ data, showToast, currentUser=null, dispatchCommand=n
 
   const ym      = `${year}-${String(month+1).padStart(2,"0")}`;
   const openNewCompanyExpense=()=>{
+    setErros({});
     setDespForm(emptyCompanyExpenseForm(ym));
     setEditDesp(null);
     setDespModal(true);
   };
   const openEditCompanyExpense=expense=>{
+    setErros({});
     const persisted=(data.despesasEmpresa||[]).find(item=>item.id===expense.id)||{};
     setDespForm({
       ...emptyCompanyExpenseForm(expense.competencia||ym),
@@ -333,6 +337,15 @@ ${printPaletteCss()}*{box-sizing:border-box}body{color:var(--arcd-print-text-pri
 
   const saveDesp = async() => {
     if(!dispatchCommand||expenseCommandPending)return;
+    // As mesmas exigências do comando, ditas no campo antes de enviar.
+    const faltas={
+      ...(!despForm.competencia&&{competencia:"Informe o mês da despesa."}),
+      ...(!despForm.descricao.trim()&&{descricao:"Informe a descrição."}),
+      ...(!(expenseAmount(despForm.valor)>0)&&{valor:"Informe um valor, como 480,50."}),
+      ...(despForm.pago&&!despForm.dataPagamento&&{dataPagamento:"Informe a data em que a despesa foi paga."}),
+    };
+    setErros(faltas);
+    if(Object.keys(faltas).length){requestAnimationFrame(()=>document.querySelector('[role="dialog"] [aria-invalid="true"]')?.focus());return;}
     const id=editDesp||uid();
     setExpenseCommandPending(true);
     try{
@@ -484,9 +497,9 @@ td.val{text-align:right;font-weight:700;min-width:110px}
     const c = color||(value>=0?C.text:C.red);
     return (
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:`${bold?"8px":"5px"} 0 5px ${indent*14}px`,borderBottom:noBorder?"none":`var(--arcd-border-width) solid var(--arcd-border-subtle)22`,background:bold?`${c}05`:"transparent"}}>
-        <p style={{fontSize:bold?"var(--arcd-type-body)":"var(--arcd-type-body)",color:bold?c:"var(--arcd-text-secondary)",fontWeight:bold?600:400}}>{label}</p>
+        <p style={{fontSize:"var(--arcd-type-body)",color:bold?c:"var(--arcd-text-secondary)",fontWeight:bold?600:400}}>{label}</p>
         <div style={{textAlign:"right",flexShrink:0}}>
-          <p style={{fontSize:bold?"var(--arcd-type-card-title)":"var(--arcd-type-body)",color:c,fontWeight:600}}>{sources?<Button variant="ghost" className="dre-monthly-memorial-trigger" disabled={razaoCarregando||!razaoEmpresa?.current} aria-label={`Consultar memorial: ${label}`} onClick={()=>setMemorialDetail({row:{label,sources},month:dre,period,value})}>{fmt(value)}</Button>:fmt(value)}</p>
+          <p style={{fontSize:bold?"var(--arcd-type-card-title)":"var(--arcd-type-body)",color:c,fontWeight:600}}>{sources?<Button variant="ghost" className="dre-monthly-memorial-trigger" disabled={!razaoEmpresa?.current} aria-label={`Consultar memorial: ${label}`} onClick={()=>setMemorialDetail({row:{label,sources},month:dre,period,value})}>{fmt(value)}</Button>:fmt(value)}</p>
           {pct!==null&&<p style={{fontSize:"var(--arcd-type-caption)",color:c,marginTop:1}}>{pct1(pct)}</p>}
         </div>
       </div>
@@ -495,15 +508,16 @@ td.val{text-align:right;font-weight:700;min-width:110px}
   const DSec=({title,color=C.yellow,value=null})=>(
     <div style={{background:color==="separator"?"var(--arcd-border-subtle)":"var(--arcd-surface-card)",borderLeft:`var(--arcd-border-width) solid ${color==="separator"?C.line:color}`,padding:"var(--arcd-space-1) var(--arcd-space-2)",marginTop:"var(--arcd-space-2)",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
       <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:color==="separator"?"var(--arcd-text-secondary)":color,}}>{title}</p>
-      {value!==null&&<p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:value<0?C.red:C.green}}>{fmt(value)}</p>}
+      {value!==null&&<p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:value<0?C.red:C.text}}>{fmt(value)}</p>}
     </div>
   );
+  // Resultado positivo é o normal: só o negativo ganha cor.
   const DResult=({label,value,pct,size=1})=>(
-    <div style={{background:value>=0?`${C.green}08`:`${C.red}08`,border:`var(--arcd-border-width) solid ${(value>0?C.green:value<0?C.red:C.muted)}55`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)",marginTop:"var(--arcd-space-1)",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-      <p style={{fontSize:size>1?"var(--arcd-type-card-title)":"var(--arcd-type-body)",fontWeight:600,color:(value>0?C.green:value<0?C.red:C.muted)}}>{label}</p>
+    <div style={{background:"var(--arcd-surface-subtle)",border:`var(--arcd-border-width) solid ${value<0?C.red:"var(--arcd-border-default)"}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)",marginTop:"var(--arcd-space-1)",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+      <p style={{fontSize:size>1?"var(--arcd-type-card-title)":"var(--arcd-type-body)",fontWeight:600}}>{label}</p>
       <div style={{textAlign:"right"}}>
-        <p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:600,color:(value>0?C.green:value<0?C.red:C.muted)}}>{fmt(value)}</p>
-        {pct!==undefined&&<p style={{fontSize:"var(--arcd-type-label)",color:((value>0?C.green:value<0?C.red:C.muted))}}>{dreMargin(dre.receitaLiquida,pct)}</p>}
+        <p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:600,color:value<0?C.red:C.text}}>{fmt(value)}</p>
+        {pct!==undefined&&<p style={{fontSize:"var(--arcd-type-label)",color:value<0?C.red:C.muted}}>{dreMargin(dre.receitaLiquida,pct)}</p>}
       </div>
     </div>
   );
@@ -515,7 +529,6 @@ td.val{text-align:right;font-weight:700;min-width:110px}
       <PageHero
         eyebrow="Controladoria · Resultado da empresa"
         title="DRE empresa"
-        description={<>Resultado da empresa no mês, pelo <Termo dica="Demonstração do Resultado: receitas menos custos e despesas do período.">DRE</Termo>, com obras e locações separadas.</>}
         actions={razaoEmpresa&&<>
           <Btn v="ghost" size="sm" onClick={copiarParecer}><Ic n="copy" s={13}/> Copiar parecer</Btn>
           {analiseIA&&<Btn v="ghost" size="sm" onClick={imprimirRelatorioIA}><Ic n="file" s={13}/> PDF da análise</Btn>}
@@ -525,7 +538,7 @@ td.val{text-align:right;font-weight:700;min-width:110px}
 
       {visao}
 
-      <ScopeNote title="Escopo do demonstrativo">Consolidado da empresa no seu acesso · {fullMonth(month)} {year}. Obra em foco não filtra este demonstrativo.</ScopeNote>
+      <ScopeNote title="Escopo do demonstrativo"><Termo dica="Demonstração do Resultado: receitas menos custos e despesas do período.">DRE</Termo> de toda a empresa, com obras e locações separadas. Obra em foco não filtra este demonstrativo.</ScopeNote>
 
       <div className="dre-company-toolbar">
         <TabRow tabs={[
@@ -576,7 +589,7 @@ td.val{text-align:right;font-weight:700;min-width:110px}
         ].map(([l,v,s],i)=>(
           <div className="mrc-kpi-strip__item" key={i} data-negative={v<0} data-tone={v<0?"danger":undefined}>
             <span className="mrc-kpi__label">{l}</span>
-            <strong className={razaoCarregando?"mrc-kpi__value dre-kpi-loading":"mrc-kpi__value"}>{razaoCarregando?"":fmt(v)}</strong>
+            <strong className="mrc-kpi__value">{fmt(v)}</strong>
             <span className="mrc-kpi__detail">{s}</span>
           </div>
         ))}
@@ -671,12 +684,12 @@ td.val{text-align:right;font-weight:700;min-width:110px}
           <p style={{fontWeight:600,fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)",}}>DRE · {period}</p>
         </div>
         <div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
-          <p className="annual-dre__note">Clique nos valores dos lançamentos para consultar obras, datas e notas fiscais.</p>
+          <p className="annual-dre__note">Clique nos valores dos lançamentos para consultar obras, datas e notas fiscais. O sinal (-) marca o que é subtraído; VT/VR são vale-transporte e vale-refeição.</p>
 
-          <DSec title="Receita bruta da empresa" color={C.green} value={dre.faturamentoTotal}/>
+          <DSec title="Receita bruta da empresa" color={C.text} value={dre.faturamentoTotal}/>
           <DRow label="Faturamento de obras (medições emitidas)" sources={["faturamentoObras"]} value={dre.faturamentoObras} indent={1}/>
-          <DRow label={dre.rentalRevenueBasis?"Receitas de locação após recebimento":"Locação de equipamentos da empresa"} sources={["receitaLocacoes"]} value={dre.receitaLocacoes} color={C.green} indent={1}/>
-          {dre.receitaCorporativa>0&&<DRow label="Outras receitas reconhecidas" sources={["receitaCorporativa"]} value={dre.receitaCorporativa} color={C.green} indent={1}/>}
+          <DRow label={dre.rentalRevenueBasis?"Receitas de locação após recebimento":"Locação de equipamentos da empresa"} sources={["receitaLocacoes"]} value={dre.receitaLocacoes} indent={1}/>
+          {dre.receitaCorporativa>0&&<DRow label="Outras receitas reconhecidas" sources={["receitaCorporativa"]} value={dre.receitaCorporativa} indent={1}/>}
           <DRow label="Recebido em caixa (referência)" value={dre.recebidoObras} color={C.muted} indent={1}/>
 
           <DSec title="(-) Deduções da receita" color={C.red} value={-dre.totalDeducoes}/>
@@ -707,8 +720,8 @@ td.val{text-align:right;font-weight:700;min-width:110px}
           {dre.totalDespOp===0&&<DRow label="Nenhuma despesa lançada neste mês" value={0} color={C.muted} indent={1}/>}
           <DResult label="= EBITDA (resultado operacional)" value={dre.ebitda} pct={dre.margemEbitda} size={1}/>
 
-          <DSec title="(+/-) Resultado financeiro" color={C.blue} value={0}/>
-          <DRow label="Receitas e encargos financeiros" value={0} color={C.muted} indent={1}/>
+          <DSec title="(+/-) Resultado financeiro" color={C.blue}/>
+          <p className="annual-dre__note">Receitas e encargos financeiros não são apurados neste demonstrativo.</p>
           <DResult label="= Lucro antes do imposto de renda (LAIR)" value={dre.lair}/>
 
           {dre.totalImpostoLucro>0&&(<>
@@ -755,8 +768,8 @@ td.val{text-align:right;font-weight:700;min-width:110px}
                       <details><summary aria-label={`Composição da despesa de ${o.name}: ${fmt(o.despesa)}`} style={{cursor:"pointer"}}>{fmt(o.despesa)}</summary>
                         <small>Mão de obra {fmt(o.laborCost)}<br/>Benefícios {fmt(o.benefitCost)}<br/>Terceirizados {fmt(o.terc)}<br/>Outras {fmt(o.outras)}</small></details>
                     </td>
-                    <td style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",textAlign:"right",fontWeight:600,color:(o.resultado>0?C.green:o.resultado<0?C.red:C.muted)}}>{fmt(o.resultado)}</td>
-                    <td style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",textAlign:"right",color:o.margemPct==null?"var(--arcd-text-secondary)":(o.margemPct>0?C.green:o.margemPct<0?C.red:C.muted)}}>
+                    <td style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",textAlign:"right",fontWeight:600,color:o.resultado<0?C.red:C.text}}>{fmt(o.resultado)}</td>
+                    <td style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",textAlign:"right",color:o.margemPct==null?"var(--arcd-text-secondary)":o.margemPct<0?C.red:C.text}}>
                       {o.margemPct==null?"—":pct1(o.margemPct)}
                     </td>
                   </tr>
@@ -765,9 +778,9 @@ td.val{text-align:right;font-weight:700;min-width:110px}
               <tfoot>
                 <tr style={{borderTop:`2px solid var(--arcd-border-default)`,background:"var(--arcd-surface-card)",fontWeight:600}}>
                   <td style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",color:"var(--arcd-text-primary)"}}>Total</td>
-                  <td style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",textAlign:"right",color:C.green}}>{fmt(dre.porObra.reduce((s,o)=>s+o.receita,0))}</td>
-                  <td style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",textAlign:"right",color:C.orange}}>{fmt(dre.porObra.reduce((s,o)=>s+o.despesa,0))}</td>
-                  <td style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",textAlign:"right",color:dre.porObra.reduce((s,o)=>s+o.resultado,0)>=0?C.green:C.red}}>{fmt(dre.porObra.reduce((s,o)=>s+o.resultado,0))}</td>
+                  <td style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",textAlign:"right"}}>{fmt(dre.porObra.reduce((s,o)=>s+o.receita,0))}</td>
+                  <td style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",textAlign:"right"}}>{fmt(dre.porObra.reduce((s,o)=>s+o.despesa,0))}</td>
+                  <td style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",textAlign:"right",color:dre.porObra.reduce((s,o)=>s+o.resultado,0)<0?C.red:C.text}}>{fmt(dre.porObra.reduce((s,o)=>s+o.resultado,0))}</td>
                   <td style={{padding:"var(--arcd-space-2) var(--arcd-space-3)"}}></td>
                 </tr>
               </tfoot>
@@ -787,24 +800,17 @@ td.val{text-align:right;font-weight:700;min-width:110px}
             <p style={{fontWeight:600,fontSize:"var(--arcd-type-card-title)",color:"var(--arcd-text-primary)"}}>Central de despesas operacionais</p>
             <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Competência, pagamento e classificação do DRE em uma única página · {period}</p>
           </div>
-          <div style={{display:"flex",gap:"var(--arcd-space-1)"}}>
-            <Btn size="sm" v="ghost" disabled={expenseCommandPending} onClick={replicarRecorrentes}><Ic n="copy"/> Replicar</Btn>
+          <div style={{display:"flex",flexWrap:"wrap",gap:"var(--arcd-space-1)"}}>
+            <Btn size="sm" v="ghost" disabled={expenseCommandPending} onClick={replicarRecorrentes}><Ic n="copy"/> Replicar do mês anterior</Btn>
             <Btn size="sm" onClick={openNewCompanyExpense}>
               <Ic n="plus"/> Nova despesa
             </Btn>
           </div>
         </div>
 
-        <div style={{display:"grid",gridTemplateColumns:cols(2,4,4),borderBottom:`var(--arcd-border-width) solid var(--arcd-border-default)`,background:"var(--arcd-surface-page)"}}>
-          {[
-            ["Despesas do mês",dre.totalDespOp,C.text],
-            ["Pagas",expenseControl.paid,C.text],
-            ["Em aberto",expenseControl.open,C.text],
-            ["Vencidas",expenseControl.overdue,expenseControl.overdue?C.red:C.text],
-          ].map(([label,value,color],index)=><div key={label} style={{padding:"var(--arcd-space-3) var(--arcd-space-3)",borderRight:index<3?`var(--arcd-border-width) solid var(--arcd-border-subtle)`:"none"}}>
-            <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:"var(--arcd-text-secondary)"}}>{label}</p>
-            <p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:600,color,marginTop:"var(--arcd-space-half)"}}>{fmt(value)}</p>
-          </div>)}
+        <div className="mrc-kpi-strip mrc-kpi-strip--summary" style={{margin:"var(--arcd-space-3)"}}>
+          {[["Despesas do mês",dre.totalDespOp],["Pagas",expenseControl.paid],["Em aberto",expenseControl.open],["Vencidas",expenseControl.overdue]].map(([label,value])=>
+            <div key={label} className="mrc-kpi-strip__item" data-tone={label==="Vencidas"&&value?"danger":undefined}><span className="mrc-kpi__label">{label}</span><strong className="mrc-kpi__value">{fmt(value)}</strong></div>)}
         </div>
 
         <div style={{display:"grid",gridTemplateColumns:cols(2,4,4),gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-3)",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-default)`,background:"var(--arcd-surface-card)"}}>
@@ -832,7 +838,7 @@ td.val{text-align:right;font-weight:700;min-width:110px}
           </div>
         )}
 
-        {dre.despEmp.length>0&&visibleCompanyExpenses.length===0&&<div style={{padding:"var(--arcd-space-4)",textAlign:"center",color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-label)"}}>Nenhuma despesa corresponde aos filtros.</div>}
+        {dre.despEmp.length>0&&visibleCompanyExpenses.length===0&&<div style={{padding:"var(--arcd-space-4)",textAlign:"center",color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-label)"}}>Nenhuma despesa corresponde aos filtros. <Button variant="link" size="sm" onClick={()=>{setExpenseGroupFilter("all");setExpenseCenterFilter("all");setExpenseSearch("");}}>Limpar filtros</Button></div>}
 
         {visibleCompanyExpenses.map(d=>{
           const category=companyExpenseCategory(d.categoria);
@@ -844,7 +850,7 @@ td.val{text-align:right;font-weight:700;min-width:110px}
               <div style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-1)"}}>
                 <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-text-primary)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{d.descricao||category.label}</p>
                 {d.recorrente&&<span style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,background:`${C.blue}12`,color:C.blue,padding:"var(--arcd-space-half) var(--arcd-space-1)",borderRadius:"var(--arcd-radius-control)"}}>Recorrente</span>}
-                <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,background:d.pago?`${C.green}12`:`${overdue?C.red:C.orange}12`,color:d.pago?C.green:overdue?C.red:C.orange,padding:"var(--arcd-space-half) var(--arcd-space-1)",borderRadius:"var(--arcd-radius-control)"}}>{d.pago?"Paga":overdue?"Vencida":"Em aberto"}</span>
+                <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,background:d.pago?"var(--arcd-surface-muted)":`${overdue?C.red:C.orange}12`,color:d.pago?C.muted:overdue?C.red:C.orange,padding:"var(--arcd-space-half) var(--arcd-space-1)",borderRadius:"var(--arcd-radius-control)"}}>{d.pago?"Paga":overdue?"Vencida":"Em aberto"}</span>
               </div>
               <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{group.shortLabel} · {category.label}{d.fornecedor?` · ${d.fornecedor}`:""}</p>
               <p>{companyCostCenterLabel(d.centroCusto)}</p>
@@ -872,9 +878,6 @@ td.val{text-align:right;font-weight:700;min-width:110px}
         </div>
       </div>
 
-      {/* Exportar PDF */}
-      <div className="dre-company-panel dre-company-pdf"><Btn onClick={gerarPDF} v="secondary" full><Ic n="file"/> Gerar DRE PDF · {period}</Btn></div>
-
       {/* Modal despesa */}
       {recurrencePreview&&<Modal title="Prévia de despesas recorrentes" wide onClose={()=>!expenseCommandPending&&setRecurrencePreview(null)}>
         <FinancialPreview description={`Origem: ${recurrencePreview.fromCompetence} · Destino: ${recurrencePreview.toCompetence}. Novas obrigações em aberto, sem copiar pagamentos ou documentos do mês anterior.`}
@@ -889,11 +892,11 @@ td.val{text-align:right;font-weight:700;min-width:110px}
       {despModal&&(
         <Modal title={editDesp?"Editar despesa":"Nova despesa operacional"} onClose={()=>{setDespModal(false);setEditDesp(null);}} wide>
           <div style={{display:"grid",gridTemplateColumns:formGrid(),gap:"var(--arcd-space-3)"}}>
-            <DesignSystemInput label="Competência (mês/ano) *" type="month" value={despForm.competencia} onChange={e=>DF("competencia")(e.target.value)}/>
+            <DesignSystemInput label="Competência (mês/ano) *" error={erros.competencia} type="month" value={despForm.competencia} onChange={e=>DF("competencia")(e.target.value)}/>
             <Sel label="Categoria *" value={despForm.categoria} onChange={DF("categoria")}
               options={companyExpenseCategoryOptions()}/>
-            <div style={{gridColumn:"1/-1"}}><Inp label="Descrição *" value={despForm.descricao} onChange={DF("descricao")} placeholder="Ex.: Internet do escritório, passagem Recife–São Paulo..."/></div>
-            <Inp label="Valor (R$) *" inputMode="decimal" value={despForm.valor} onChange={DF("valor")} placeholder="0,00"/>
+            <div style={{gridColumn:"1/-1"}}><Inp label="Descrição *" error={erros.descricao} value={despForm.descricao} onChange={DF("descricao")} placeholder="Ex.: Internet do escritório, passagem Recife–São Paulo..."/></div>
+            <Inp label="Valor (R$) *" error={erros.valor} inputMode="decimal" value={despForm.valor} onChange={DF("valor")} placeholder="0,00"/>
             <Inp label="Fornecedor / favorecido" value={despForm.fornecedor} onChange={DF("fornecedor")} placeholder="Nome ou razão social"/>
             <Sel label="Centro de custo" value={despForm.centroCusto} onChange={DF("centroCusto")} options={COMPANY_COST_CENTERS.map(center=>({v:center.id,l:center.label}))}/>
             <Inp label="Documento / NF / fatura" value={despForm.documento} onChange={DF("documento")} placeholder="Número ou referência"/>
@@ -905,13 +908,13 @@ td.val{text-align:right;font-weight:700;min-width:110px}
             <Inp label="Quantidade de parcelas" type="number" min="1" max="120" value={despForm.parcelas} onChange={DF("parcelas")}/>
             <div style={{gridColumn:"1/-1"}}><Inp label="Observações" value={despForm.observacao} onChange={DF("observacao")} placeholder="Informações complementares para conferência"/></div>
 
-            <Checkbox label={<span>Despesa recorrente<br/><small>Aparece no botão Replicar do próximo mês.</small></span>} checked={despForm.recorrente===true} onChange={event=>DF("recorrente")(event.target.checked)}/>
+            <Checkbox label={<span>Despesa recorrente<br/><small>No mês que vem, entra em Replicar do mês anterior.</small></span>} checked={despForm.recorrente===true} onChange={event=>DF("recorrente")(event.target.checked)}/>
             <Checkbox label={<span>Despesa já paga<br/><small>Se não estiver paga, permanece como conta a pagar.</small></span>} checked={despForm.pago===true} onChange={event=>DF("pago")(event.target.checked)}/>
-            {despForm.pago&&<Inp label="Data do pagamento *" type="date" value={despForm.dataPagamento} onChange={DF("dataPagamento")}/>}
+            {despForm.pago&&<Inp label="Data do pagamento *" error={erros.dataPagamento} type="date" value={despForm.dataPagamento} onChange={DF("dataPagamento")}/>}
 
             <div style={{display:"flex",gap:"var(--arcd-space-2)",gridColumn:"1/-1"}}>
-              <Btn v="ghost" onClick={()=>{setDespModal(false);setEditDesp(null);}} full>Cancelar</Btn>
-              <Btn disabled={expenseCommandPending} onClick={saveDesp} full><Ic n="check"/> {expenseCommandPending?"Salvando...":"Salvar"}</Btn>
+              <Btn v="ghost" disabled={expenseCommandPending} onClick={()=>{setDespModal(false);setEditDesp(null);}} full>Cancelar</Btn>
+              <Btn loading={expenseCommandPending&&"Salvando…"} onClick={saveDesp} full><Ic n="check"/> Salvar</Btn>
             </div>
           </div>
         </Modal>

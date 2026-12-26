@@ -78,3 +78,20 @@ it('Mês anterior e Próximo mês mudam o mês do relatório, inclusive na virad
   while(!botao('Mês anterior').disabled)await act(async()=>botao('Mês anterior').click());
   expect(mes.value).toBe(`${agora.getFullYear()-1}-0`);
 });
+
+it('ao sair e voltar, mês e visão continuam os escolhidos, e mês futuro é avisado',async()=>{
+  const views=new Map();
+  const abrir=()=>act(async()=>root.render(<WorkflowContext.Provider value={{navigate:vi.fn(),scopes:{},intent:null,views}}>
+    <RelatoriosView data={data} showToast={vi.fn()} currentUser={{id:'e',role:'engenheiro'}}/></WorkflowContext.Provider>));
+  const mes=()=>[...container.querySelectorAll('select')].find(s=>s.labels[0]?.textContent.includes('Mês do relatório'));
+  await abrir();
+  expect(container.textContent).not.toContain('Este mês ainda não começou');
+  await act(async()=>botao('Próximo mês').click());
+  expect(container.textContent).toContain('Este mês ainda não começou');
+  const escolhido=mes().value;
+  await act(async()=>botao('Relatório executivo').click());
+  await act(async()=>root.render(null));
+  await abrir();
+  expect(mes().value).toBe(escolhido);
+  expect(container.textContent).toContain('Visão consolidada de receita, custo e resultado por obra.');
+});

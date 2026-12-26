@@ -74,7 +74,7 @@ it('o histórico fica numa aba com busca, conserva o rascunho e marca só a canc
   await montar({data:base});await escrever(campo('Nome completo'),'Rascunho');
   const aba=t=>[...container.querySelectorAll('.tab-row__tab')].find(b=>b.textContent.trim().startsWith(t));
   await act(async()=>aba('Histórico').click());
-  expect(container.textContent.match(/Cancelada/g)).toHaveLength(1);
+  expect(container.textContent.match(/Cancelada(?!s)/g)).toHaveLength(1);
   await escrever(campo('Buscar no histórico'),'carla');
   expect(container.textContent).toContain('Carla Dias');expect(container.textContent).not.toContain('Bruno Lima');
   await act(async()=>aba('Cálculo').click());
@@ -122,4 +122,29 @@ it('depois de salvar abre o histórico com o foco no registro novo',async()=>{
   expect(showToast).toHaveBeenCalledWith('Rescisão de Ana Souza salva no histórico.');
   expect(botao('Gerar PDF')).toBeTruthy();
   expect(document.activeElement.textContent).toContain('Ana Souza');
+});
+
+it('dias do mês fora de 0 a 31 são apontados no campo e não deixam salvar',async()=>{
+  const dispatchCommand=vi.fn();await montar({dispatchCommand});await escolherAna();
+  await escrever(campo('Motivo da rescisão'),'sem_justa_causa');await escrever(campo('Dias trabalhados no mês'),'45');
+  expect(campo('Dias trabalhados no mês').getAttribute('aria-invalid')).toBe('true');
+  await act(async()=>botao('Salvar no histórico').click());
+  expect(dispatchCommand).not.toHaveBeenCalled();
+  expect(container.textContent).toContain('caberiam 33 dias');
+});
+
+it('o salário CLT do cadastro só entra no valor mensal quando pedem',async()=>{
+  const base=data();Object.assign(base.employees[0],{remunerationMode:'clt',monthlySalary:3100});
+  await montar({data:base});await escolherAna();
+  expect(campo('Valor mensal').value).toBe('2600');
+  await act(async()=>botao('Usar este salário').click());
+  expect(campo('Valor mensal').value).toBe('3100');expect(botao('Usar este salário')).toBeUndefined();
+});
+
+it('o histórico filtra pela situação',async()=>{
+  const base=data();base.rescisoes=[{id:'r1',empName:'Bruno Lima',status:'cancelada',totalLiquido:10},{id:'r2',empName:'Carla Dias',totalLiquido:20}];
+  await montar({data:base});
+  await act(async()=>[...container.querySelectorAll('.tab-row__tab')].find(b=>b.textContent.trim().startsWith('Histórico')).click());
+  await escrever(campo('Situação'),'canceladas');
+  expect(container.textContent).toContain('Bruno Lima');expect(container.textContent).not.toContain('Carla Dias');
 });

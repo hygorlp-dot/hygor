@@ -87,7 +87,7 @@ it('os marcos abrem por botão, na lista e na régua',async()=>{
 });
 
 it('sem custo lançado, a Curva S avisa que só o planejado aparece',async()=>{
-  await clicar(botao('Curva S'));expect(host.textContent).toContain('Ainda não há custo lançado nas tarefas');
+  await clicar(botao('Desempenho'));await clicar(botao('Curva S'));expect(host.textContent).toContain('Ainda não há custo lançado nas tarefas');
 });
 
 it('só remove a tarefa depois de confirmar',async()=>{
@@ -102,10 +102,21 @@ it('só remove a tarefa depois de confirmar',async()=>{
 });
 
 it('a fotografia de datas só é anunciada quando o servidor confirma',async()=>{
-  await clicar([...host.querySelectorAll('button')].find(b=>b.textContent.trim()==='Planejado × Realizado'));
+  await clicar(botao('Desempenho'));await clicar(botao('Planejado × Realizado'));
   const salvar=()=>[...host.querySelectorAll('button')].find(b=>/fotografia|linha de base/i.test(b.textContent));
   falhar=true;await clicar(salvar());expect(showToast).not.toHaveBeenCalled();
   falhar=false;await clicar(salvar());
   expect(latest.planos[0].baseline).toHaveLength(1);expect(latest.planos[0].baselineData).toBe(today());
   expect(showToast).toHaveBeenCalledWith(expect.stringContaining('1 tarefa'));
+});
+
+it('as áreas separam cronograma, compromissos e desempenho, e a restrição sem texto acusa no campo',async()=>{
+  latest={...inicial(),lookaheadWindows:[{id:'l1',obraId:'o1',horizonteSemanas:4,pacotes:[{id:'pc',descricao:'Fundações'}],restricoes:[]}]};
+  await act(async()=>root.render(<App key="areas"/>));
+  expect(host.querySelector('.planning-gantt')).toBeTruthy();expect(host.textContent).not.toContain('Restrições das próximas semanas');
+  await clicar(botao('Compromissos e restrições'));
+  expect(host.querySelector('.planning-gantt')).toBeNull();
+  await clicar(botao('Adicionar restrição'));update.mockClear();await clicar(botao('Registrar'));
+  const invalido=host.querySelector('[aria-invalid="true"]');
+  expect(invalido).toBeTruthy();expect(host.textContent).toContain('Descreva a restrição.');expect(update).not.toHaveBeenCalled();
 });

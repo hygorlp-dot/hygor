@@ -38,16 +38,30 @@ it('percentual apagado avisa que grava 0% e a ação principal fica no cabeçalh
   const campo=document.body.querySelector('[role=dialog] input[inputmode=decimal]');
   act(()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(campo,'');campo.dispatchEvent(new Event('input',{bubbles:true}));});
   expect(document.body.querySelector('[role=dialog]').textContent).toContain('Em branco: grava 0%');
+  expect(document.body.querySelector('[role=dialog] [role=status]').textContent).toBe('1 serviço em branco será gravado com 0%.');
 });
 it('só o último boletim válido pode ser cancelado, e o cancelado aparece como tal',async()=>{
   const data=base([boletim(1),boletim(2),boletim(3,{status:'cancelada'})]);
   const dispatch=vi.fn(async()=>({ok:true}));
   const prompt=vi.spyOn(window,'prompt').mockReturnValueOnce(null).mockReturnValueOnce('Percentual errado');
   mount(data,dispatch);
-  expect(container.textContent).toContain('Cancelada');
+  expect(container.textContent).toContain('Cancelado');
   expect(botoes('Cancelar boletim')).toHaveLength(1);expect(botoes('Gerar faturamento')).toHaveLength(2);
   await act(async()=>botoes('Cancelar boletim')[0].click());
   expect(prompt.mock.calls[0][0]).toContain('Cancelar o boletim 2?');expect(dispatch).not.toHaveBeenCalled();
   await act(async()=>botoes('Cancelar boletim')[0].click());
   expect(dispatch.mock.calls[0][0]({medicoesObra:[boletim(2,{version:7})]})).toMatchObject({expectedVersion:7,payload:{measurementId:'b2',reason:'Percentual errado'}});
+});
+it('as três seções têm título de mesmo nível, o percentual tem uma casa e o vazio leva ao primeiro boletim',()=>{
+  mount(base(),vi.fn());
+  expect([...container.querySelectorAll('h3.arcd-heading-section')].map(h=>h.textContent)).toEqual(['Evolução por serviço','Boletins de medição','Terceirizados desta obra']);
+  expect(container.textContent).toContain('25,0%');
+  act(()=>botoes('Registrar o primeiro boletim')[0].click());
+  expect(botoes('Confirmar boletim')).toHaveLength(1);
+});
+it('sem serviços, some o que ficaria zerado e fica o aviso de como começar',()=>{
+  mount({...base(),planos:[]},vi.fn());
+  expect(container.querySelector('[aria-label="Resumo da medição"]')).toBeNull();
+  expect(container.textContent).not.toContain('Boletins de medição');
+  expect(container.querySelector('[aria-label="Como iniciar a medição"]')).not.toBeNull();
 });

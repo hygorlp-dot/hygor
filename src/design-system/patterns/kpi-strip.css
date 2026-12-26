@@ -183,7 +183,6 @@
 }
 /* Rótulos de seção em caixa normal, como os demais títulos de cartão. Nome da obra no celular com alvo de 44 px. */
 @media screen {
-  [data-theme] .arcd-main .dre-toolbar-heading > div > p:first-child { text-transform: none; letter-spacing: 0; font-size: var(--arcd-type-card-title); font-weight: 600; color: var(--arcd-text-primary); }
   @media (max-width: 690px) { [data-theme] .arcd-main .gav-obra .gav-obra__nome { min-height: 44px; display: flex; align-items: center; } }
 }
 

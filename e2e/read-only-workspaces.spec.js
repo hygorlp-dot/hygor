@@ -63,7 +63,7 @@ for (const width of [390, 1440]) test.describe(`${width}px`, () => {
     const { data, operations, pageErrors } = await openWorkspace(page, 'obras', data => {
       data.obras[0].oneDriveStructureVersion = 1;
     });
-    await page.locator('summary').filter({ hasText: /^Arquivos e pastas$/ }).click();
+    await page.locator('summary[aria-label="Arquivos e pastas"]').click();
     const prepare = page.getByRole('button', { name: 'Preparar pastas' });
     await expect(prepare).toBeVisible();
     expect(operations).toEqual([]);
@@ -162,10 +162,10 @@ for (const width of [390, 1440]) test.describe(`${width}px`, () => {
       data.attendance = Object.fromEntries(data.employees.map(person => [person.id, { '2026-11-16': { status: 'P', obraId: 'a' } }]));
     });
     const cycle = page.getByRole('combobox', { name: 'Ciclo da folha' });
-    if (width < 600) await page.locator('summary').filter({ hasText: /^Competência e escopo/ }).click();
+    if (width < 600) await page.locator('summary').filter({ hasText: /^Mês e equipe/ }).click();
     await cycle.selectOption('1');
     if (width < 600) {
-      await page.locator('summary').filter({ hasText: /^Competência e escopo/ }).click();
+      await page.locator('summary').filter({ hasText: /^Mês e equipe/ }).click();
       await expect(cycle).toBeHidden();
       await page.evaluate(() => window.scrollTo(0, 0));
       const search=page.getByRole('textbox',{name:'Buscar funcionário na folha'});

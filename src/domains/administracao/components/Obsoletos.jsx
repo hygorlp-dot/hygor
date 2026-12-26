@@ -11,7 +11,7 @@ import { Tabs as UiTabs, TabsList as UiTabsList, TabsTrigger as UiTabsTrigger } 
 const Tabs = /** @type {any} */ (UiTabs), TabsList = /** @type {any} */ (UiTabsList), TabsTrigger = /** @type {any} */ (UiTabsTrigger);
 import { useBreakpoint } from "../../../hooks/useBreakpoint.js";
 import { fmt, fmtDate, uid } from "../../../legacy/format.js";
-import { Btn, Ic, Inp } from "../../../legacy/ui.jsx";
+import { Btn, Inp, Sel } from "../../../legacy/ui.jsx";
 import { useWorkspaceState } from "../../../navigation/workspace-session.jsx";
 import { sessionContext } from "../../../lib/session-context.js";
 import { OPERATIONAL_COMMAND } from "../../sync/operational-commands.js";
@@ -30,16 +30,17 @@ export function Obsoletos({ data, update, showToast, onTab, dispatchCommand }) {
   const { cols } = useBreakpoint();
   const [visao, setVisao] = useWorkspaceState("obsoletos", "visao", "obras");   // obras | equipe
   const [busca, setBusca] = useWorkspaceState("obsoletos", "busca", "");
+  const [situacao, setSituacao] = useWorkspaceState("obsoletos", "situacao", "");   // done | paused
   const [ocupado, setOcupado] = useState("");
 
   const obrasInativas = (data.obras || []).filter(o => o.status === "done" || o.status === "paused");
   const equipeInativa = (data.employees || []).filter(e => e.active === false);
   /** @param {unknown[]} campos */
   const encontra = campos => normal(campos.join(" ")).includes(normal(busca.trim()));
-  const obras = obrasInativas.filter(o => encontra([o.name, o.address, o.engineer, situacaoObra(o)]));
+  const obras = obrasInativas.filter(o => (!situacao || o.status === situacao) && encontra([o.name, o.address, o.engineer, situacaoObra(o)]));
   const pessoas = equipeInativa.filter(e => encontra([e.name, e.role, e.terminationReason]));
 
-  const paginaObras = useRecordPage("obsoletos", obras, busca.trim(), "obras");
+  const paginaObras = useRecordPage("obsoletos", obras, `${situacao}|${busca.trim()}`, "obras");
   const paginaPessoas = useRecordPage("obsoletos", pessoas, busca.trim(), "equipe");
   const pagina = visao === "obras" ? paginaObras : paginaPessoas;
 
@@ -101,11 +102,13 @@ export function Obsoletos({ data, update, showToast, onTab, dispatchCommand }) {
       </Tabs>
 
       {total > 0 && <Inp label="Pesquisar" value={busca} onChange={setBusca} placeholder={visao === "obras" ? "Nome, endereço, engenheiro ou situação" : "Nome, função ou motivo"} />}
+      {visao === "obras" && total > 0 && <Sel label="Situação" value={situacao} onChange={setSituacao} options={[{ v: "", l: "Concluídas e pausadas" }, { v: "done", l: "Concluídas" }, { v: "paused", l: "Pausadas" }]} />}
 
       {total === 0
         ? <EmptyState title={visao === "obras" ? "Nenhuma obra no arquivo" : "Nenhuma pessoa no arquivo"}
-            description={visao === "obras" ? "Obras marcadas como concluídas ou pausadas aparecem aqui." : "Funcionários desligados em Equipes aparecem aqui."} />
-        : achados === 0 && <EmptyState title="Nenhum resultado para esta pesquisa" action={<Btn v="secondary" onClick={() => setBusca("")}>Limpar pesquisa</Btn>} />}
+            description={visao === "obras" ? "Obras marcadas como concluídas ou pausadas aparecem aqui." : "Funcionários desligados em Equipes aparecem aqui."}
+            action={onTab && <Btn v="secondary" onClick={() => onTab(visao === "obras" ? "obras" : "equipe")}>{visao === "obras" ? "Abrir Obras" : "Abrir Equipes"}</Btn>} />
+        : achados === 0 && <EmptyState title="Nenhum resultado com estes filtros" action={<Btn v="secondary" onClick={() => { setBusca(""); setSituacao(""); }}>Limpar filtros</Btn>} />}
 
       <p className="arcd-body-muted">Nada aqui foi apagado: ponto, DRE e contratos continuam preservados.</p>
 
@@ -125,7 +128,7 @@ export function Obsoletos({ data, update, showToast, onTab, dispatchCommand }) {
                     </div>
                     <div className="arcd-body-muted" style={{ display: "flex", gap: "var(--arcd-space-2)", marginTop: "var(--arcd-space-2)", flexWrap: "wrap" }}>
                       {Number(o.contractValue) > 0 && <span>Contrato {fmt(o.contractValue)}</span>}
-                      {o.engineer && <span>{o.engineer}</span>}
+                      {o.engineer && <span>Engenheiro: {o.engineer}</span>}
                     </div>
                     <div style={{ display: "flex", gap: "var(--arcd-space-1)", marginTop: "var(--arcd-space-3)" }}>
                       <Btn v="secondary" size="sm" onClick={() => onTab?.("obras", o.id)}>Ver dados</Btn>
@@ -138,7 +141,7 @@ export function Obsoletos({ data, update, showToast, onTab, dispatchCommand }) {
 
       {/* EQUIPE INATIVA */}
       {visao === "equipe" && pessoas.length > 0 && (
-            <div className="mrc-box" style={{ overflow: "hidden" }}>
+            <div className="mrc-box">
               {paginaPessoas.rows.map(e => (
                 <div key={e.id} style={{ padding: "var(--arcd-space-3)", borderBottom: `var(--arcd-border-width) solid var(--arcd-border-subtle)`,
                      display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--arcd-space-2)" }}>
@@ -154,7 +157,7 @@ export function Obsoletos({ data, update, showToast, onTab, dispatchCommand }) {
                     <Btn v="secondary" size="sm" onClick={()=>{
                       sessionContext.setItem("arcd_editar_funcionario",e.id);
                       onTab?.("equipe");
-                    }}><Ic n="edit"/> Editar</Btn>
+                    }}>Ver dados</Btn>
                     <Btn v="secondary" size="sm" loading={ocupado === e.id} disabled={Boolean(ocupado) && ocupado !== e.id} onClick={() => readmitir(e)}>Readmitir</Btn>
                   </div>
                 </div>

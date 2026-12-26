@@ -56,6 +56,6 @@ it('a fila ordena por prazo e registro e volta à prioridade; sem data fica no f
   expect(exportButton.mock.calls.at(-1)[0].map(r=>r.code)).toEqual(codigos());
   await clicar('Prazo');expect(codigos()).toEqual(['SC-10','SC-2','SC-3']);
   await clicar('Registro');expect(codigos()).toEqual(['SC-2','SC-3','SC-10']);
-  expect(container.textContent).toContain('Sem valor informado');
+  expect(container.textContent).toContain('3 registros ainda sem preço');
   expect(container.textContent).toContain('Nenhum vencido');
 });

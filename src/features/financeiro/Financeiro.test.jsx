@@ -16,3 +16,46 @@ it('a tela Financeiro extraída abre para o administrador com a base vazia',asyn
   expect(container.textContent).toMatch(/Financeiro|Contas a pagar|Pagamentos/);
   expect(dispatchCommand).not.toHaveBeenCalled();
 });
+
+const abrirFiscal=async({notasFiscais=[],dispatchCommand})=>{
+  const data={obras:[{id:'o',name:'Obra A',status:'active'}],employees:[],funcionarios:[],notasFiscais,pedidos:[],medicoes:[],payments:[],outrasDesp:[],despesasEmpresa:[],fechamentosFinanceiros:[],config:{}};
+  await act(async()=>root.render(<Financeiro data={data} update={vi.fn()} showToast={vi.fn()} currentUser={{id:'a',nome:'Admin',role:'admin'}} onOpenWork={vi.fn()} dispatchCommand={dispatchCommand}/>));
+  const ferramenta=[...container.querySelectorAll('button,option')].find(el=>el.textContent==='Notas fiscais');
+  await act(async()=>{if(ferramenta.tagName==='OPTION'){const s=ferramenta.closest('select');s.value=ferramenta.value;s.dispatchEvent(new Event('change',{bubbles:true}));}else ferramenta.click();});
+  return data;
+};
+const botao=texto=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===texto);
+it('nota com divergência só tem a conferência concluída depois da confirmação',async()=>{
+  const nota={id:'n',tipo:'nfe',numero:'77',obraId:'o',status:'recebida',fornecedorNome:'Cimentos Silva',valorBruto:300,valorLiquido:300,documentos:[],pagamentos:[],divergencias:['Nota acima do pedido.'],version:3};
+  const dispatchCommand=vi.fn(async()=>({ok:true})),perguntar=vi.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  await abrirFiscal({notasFiscais:[nota],dispatchCommand});
+  await act(async()=>botao('Concluir conferência fiscal').click());
+  expect(perguntar.mock.calls[0][0]).toMatch(/nota 77 com divergência[\s\S]*Cimentos Silva · R\$\s?300,00[\s\S]*Nota acima do pedido\./);
+  expect(dispatchCommand).not.toHaveBeenCalled();
+  await act(async()=>botao('Concluir conferência fiscal').click());
+  expect(dispatchCommand).toHaveBeenCalledTimes(1);
+  // A nota mudou enquanto a pergunta estava aberta: vale a versão lida, e o servidor recusa.
+  expect(dispatchCommand.mock.calls[0][0]({notasFiscais:[{...nota,version:4}]})).toMatchObject({expectedVersion:3,payload:{invoiceId:'n',riskAccepted:true}});
+  perguntar.mockRestore();
+});
+it('nota sem divergência conclui sem pergunta',async()=>{
+  const nota={id:'n',tipo:'nfe',numero:'78',obraId:'o',status:'recebida',valorBruto:300,valorLiquido:300,documentos:[],pagamentos:[],divergencias:[],version:3};
+  const dispatchCommand=vi.fn(async()=>({ok:true})),perguntar=vi.spyOn(window,'confirm');
+  await abrirFiscal({notasFiscais:[nota],dispatchCommand});
+  await act(async()=>botao('Concluir conferência fiscal').click());
+  expect(perguntar).not.toHaveBeenCalled();
+  expect(dispatchCommand.mock.calls[0][0]({notasFiscais:[{...nota,version:4}]})).toMatchObject({expectedVersion:4,payload:{riskAccepted:false}});
+  perguntar.mockRestore();
+});
+it('nota sem obra, número e valor marca os três campos, foca o primeiro e não grava',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true}));
+  await abrirFiscal({dispatchCommand});
+  await act(async()=>botao('Receber nota').click());
+  await act(async()=>botao('Salvar e conferir').click());
+  await act(async()=>new Promise(r=>requestAnimationFrame(r)));
+  const invalidos=[...document.querySelectorAll('.invoice-conference-modal [aria-invalid="true"]')];
+  expect(invalidos).toHaveLength(3);
+  expect(document.activeElement).toBe(invalidos[0]);
+  expect(document.querySelector('.invoice-conference-modal').textContent).toContain('Escolha a obra.');
+  expect(dispatchCommand).not.toHaveBeenCalled();
+});

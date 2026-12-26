@@ -15,6 +15,7 @@ import { avisoAoDesativar, filaDoAparelho, resumoDaFila } from "../aparelhos.js"
 import { confirmar } from "../../../design-system/confirmacao.js";
 import { LoadingState,Badge, Btn, Ic, Inp, Modal, Sel} from "../../../legacy/ui.jsx";
 import {C} from "../../../legacy/palette.js";
+import { DayStep } from "../../ponto/components/DayStep.jsx";
 import { funcionariosDaObra } from "../funcionarios.js";
 import { FUSO_OBRA, dataLocal, horaLocal, situacaoAparelho } from "../painel.js";
 import { usePontoEletronico } from "../usePontoEletronico.js";
@@ -75,6 +76,7 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
   const [hoje] = useState(() => dataLocal(new Date().toISOString()));
   const [diaEscolhido, setDiaEscolhido] = useWorkspaceState("ponto_app", "dia", "");
   const dia = diaEscolhido || hoje;
+  const escolherDia = v => setDiaEscolhido(v === hoje ? "" : v);
   const [aba, setAba] = useWorkspaceState("ponto_app", "aba", "batidas");
   const [somenteBioPendente, setSomenteBioPendente] = useState(true);
   const [pareamento, setPareamento] = useState(null);
@@ -278,7 +280,7 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
   return <div className="pe-page">
     <PageHeader className="pe-header" title="Ponto eletrônico (app)" description="Registros recebidos do app Ponto de Obra." secondaryActions={<span><Badge color={C.orange}>Em teste: só entra na folha depois de conferida</Badge></span>}>
       <details className="pe-context-help">
-        <summary>Uso dos registros e situação formal</summary>
+        <summary>Para que servem estes registros (situação formal)</summary>
         <div className="pe-help-copy">
           <p>Estes registros são separados da Gestão do ponto e da folha. O cadastro de obras, funcionários e usuários é compartilhado com o MARCELL.</p>
           {repP ? <p>{repP.rotulo}.{repP.pendencias?.length ? ` Pendências formais: ${repP.pendencias.join("; ")}.` : ""}</p>
@@ -292,7 +294,7 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
     {aba !== 'relatorios' && <FilterBar layout="grid" label="Filtros do ponto eletrônico">
       <div className="pe-work-selector"><Sel label="Obra" value={obraId} onChange={setObraId} disabled={ocupado} options={obras.map(o => ({ v: String(o.id), l: o.name }))} /></div>
       {aba === "batidas" && <>
-        <div><Inp label="Dia" type="date" value={dia} onChange={v => v && setDiaEscolhido(v === hoje ? "" : v)} disabled={ocupado} /></div>
+        <DayStep value={dia} max={hoje} onChange={escolherDia} disabled={ocupado}><Inp label="Dia" type="date" value={dia} onChange={v => v && escolherDia(v)} disabled={ocupado} /></DayStep>
         <div className="pe-update" hidden={falhaGeral}>
           <p role="status">{recursos.marcacoes.lastUpdated ? `Última consulta: ${instanteLegivel(recursos.marcacoes.lastUpdated)}` : recursos.marcacoes.error ? "Consulta ainda não concluída" : "Consultando as batidas…"}</p>
           <span>Horários de {FUSOS[FUSO_OBRA] || FUSO_OBRA}</span>
@@ -321,9 +323,9 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
               <p>{ultimoContato ? `Último contato de um aparelho: ${instanteLegivel(ultimoContato)}.` : "Nenhum contato de aparelho ativo informado."} {ativos.length > online ? "Confira a internet dos aparelhos sem contato." : ""}</p>
             </>}
           <p>Batidas guardadas no aparelho aparecem aqui após a sincronização.{recursos.dispositivos.error && recursos.dispositivos.success ? " A consulta de aparelhos precisa ser atualizada." : ""}</p>
-          {recursos.estabelecimentos.success && !estabDaObra && <p className="pe-warning">Vínculo fiscal pendente. As batidas ficam no aparelho até o estabelecimento ser vinculado.</p>}
+          {recursos.estabelecimentos.success && !estabDaObra && <p className="pe-warning">Falta ligar esta obra à empresa (estabelecimento fiscal). Até lá, as batidas ficam no aparelho.</p>}
         </div>
-        <div className="pe-actions"><Btn v="secondary" onClick={() => abrirConfiguracao(aparelhosRef)}>Ver aparelhos</Btn>{recursos.estabelecimentos.success && !estabDaObra && <Btn v="secondary" onClick={() => abrirConfiguracao(fiscalRef)}>Ver vínculo fiscal</Btn>}</div>
+        <div className="pe-actions"><Btn v="secondary" onClick={() => abrirConfiguracao(aparelhosRef)}>Ver aparelhos</Btn>{recursos.estabelecimentos.success && !estabDaObra && <Btn v="secondary" onClick={() => abrirConfiguracao(fiscalRef)}>Ver empresa da obra</Btn>}</div>
       </section>
 
       <EstadoRecurso recurso={recursos.marcacoes} nome="as batidas deste dia" />
@@ -353,7 +355,7 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
                 const fila = d.status === "ativo" ? resumoDaFila(d) : null, filaEm = filaDoAparelho(d)?.em;
                 return <div key={d.id} className="pe-record">
                   <div className="pe-record-main"><strong>{d.nome}</strong><p>Último contato: {instanteLegivel(d.ultimoContatoEm)} · App {d.appVersao || "não informado"}</p>
-                    <p>{d.aparelho?.modelo ? `${[d.aparelho.marca, d.aparelho.modelo].filter(Boolean).join(" ")} · ` : ""}{d.aparelho?.android ? `Android ${d.aparelho.android} · ` : ""}Sequência local {d.ultimaSequenciaLocal ?? "não informada"}{d.estabelecimentoId ? ` · ${nomeEstab.get(String(d.estabelecimentoId)) || "estabelecimento vinculado"}` : ""}{d.ultimoGps ? <> · <a href={`https://maps.google.com/?q=${d.ultimoGps.lat},${d.ultimoGps.lng}`} target="_blank" rel="noreferrer">Ver localização de {d.nome}</a></> : null}</p>
+                    <p>{d.aparelho?.modelo ? `${[d.aparelho.marca, d.aparelho.modelo].filter(Boolean).join(" ")} · ` : ""}{d.aparelho?.android ? `Android ${d.aparelho.android} · ` : ""}Último registro do aparelho: {d.ultimaSequenciaLocal ?? "não informado"}{d.estabelecimentoId ? ` · ${nomeEstab.get(String(d.estabelecimentoId)) || "estabelecimento vinculado"}` : ""}{d.ultimoGps ? <> · <a href={`https://maps.google.com/?q=${d.ultimoGps.lat},${d.ultimoGps.lng}`} target="_blank" rel="noreferrer">Ver localização de {d.nome}</a></> : null}</p>
                     {fila && <p className={fila.alerta ? "pe-warning" : "pe-muted"}>{fila.texto}{filaEm ? ` Informado em ${instanteLegivel(filaEm)}.` : ""}</p>}
                     {!!fila?.arquivadas && <p className="pe-warning">{fila.arquivadas}</p>}
                   </div><Badge color={corDoTom[s.tom]}>{s.rotulo}</Badge>
@@ -361,7 +363,7 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
                   {podeGerir && d.status === "ativo" && <RecordMore label={`Mais ações de ${d.nome}`}><Btn v="destructive" size="sm" ariaLabel={`Desativar aparelho ${d.nome}`} disabled={ocupado} onClick={() => desativar(d)}>Desativar</Btn></RecordMore>}
                 </div>;
               })}</div>)}
-            {podeGerir && <Btn onClick={abrirPareamento} disabled={ocupado || recursos.dispositivos.loading}><Ic n="plus" />Parear aparelho</Btn>}
+            {podeGerir && <Btn v="secondary" onClick={abrirPareamento} disabled={ocupado || recursos.dispositivos.loading}><Ic n="plus" />Parear aparelho</Btn>}
           </div>
         </details>
 
@@ -390,10 +392,10 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
           <div className="pe-disclosure-body">
             <EstadoRecurso recurso={recursos.estabelecimentos} nome="os estabelecimentos fiscais" />
             {recursos.estabelecimentos.success && <>
-              {estabDaObra ? <div className="pe-fiscal-details"><p><strong>{estabDaObra.nome}</strong> · {estabDaObra.tipoInscricao ? `${estabDaObra.tipoInscricao.toUpperCase()} ${estabDaObra.numeroInscricao || "não informado"}` : "Inscrição não cadastrada"}{estabDaObra.cno ? ` · CNO ${estabDaObra.cno}` : ""} · Último NSR {estabDaObra.ultimoNsr}</p>
+              {estabDaObra ? <div className="pe-fiscal-details"><p><strong>{estabDaObra.nome}</strong> · {estabDaObra.tipoInscricao ? `${estabDaObra.tipoInscricao.toUpperCase()} ${estabDaObra.numeroInscricao || "não informado"}` : "Inscrição não cadastrada"}{estabDaObra.cno ? ` · CNO ${estabDaObra.cno}` : ""} · Última batida numerada (NSR): {estabDaObra.ultimoNsr}</p>
                 <p>Obras neste estabelecimento: {(estabDaObra.obras || []).map(id => nomeObra.get(String(id)) || id).join(", ")}</p>
                 {!!estabDaObra.pendencias?.length && <p className="pe-warning">Pendências: {estabDaObra.pendencias.join("; ")}.</p>}
-              </div> : <div className="pe-notice"><strong>Obra sem estabelecimento fiscal.</strong><p>O NSR é contado por estabelecimento (CNPJ/CPF). Enquanto não houver vínculo, as batidas ficam guardadas nos aparelhos e não recebem NSR. {podeFiscal ? "Selecione ou cadastre um estabelecimento para esta obra." : "Peça ao RH ou ao administrador para fazer o vínculo."}</p></div>}
+              </div> : <div className="pe-notice"><strong>Obra sem estabelecimento fiscal.</strong><p>Cada batida recebe um número de sequência (NSR), contado por estabelecimento (CNPJ/CPF). Enquanto não houver vínculo, as batidas ficam guardadas nos aparelhos, sem esse número. {podeFiscal ? "Selecione ou cadastre um estabelecimento para esta obra." : "Peça ao RH ou ao administrador para fazer o vínculo."}</p></div>}
               {podeFiscal && <>
                 <div className="pe-fiscal-form"><Sel label="Estabelecimento desta obra" value={vinculoSelecionado} onChange={setVinculoSelecionado} disabled={ocupado} options={[{ v: "", l: "Nenhum estabelecimento" }, ...estabelecimentos.map(e => ({ v: e.id, l: e.nome }))]} />
                   <Btn onClick={vincularObra} disabled={ocupado || vinculoSelecionado === (estabDaObra?.id || "")} loading={acaoEmCurso === "vinculo" ? "Salvando…" : false}>Salvar vínculo</Btn>

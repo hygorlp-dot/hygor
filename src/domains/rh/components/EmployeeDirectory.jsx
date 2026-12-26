@@ -23,7 +23,9 @@ import '../../../design-system/data/styles.css';
 const money=row=>row.amount===null?'Não informada':`${fmt(row.amount)} / ${row.unit}`;
 const options=(values)=>values.map(([value,label])=>({value,label}));
 const date=value=>value?fmtDateFull(value):'Não informada';
-const PENDENCIAS={attention:'A conferir',documents:'Validade vencida',expiring:'Validade a vencer em 30 dias',no_dates:'Sem validade cadastrada',unassigned:'Sem lotação',advances:'Com adiantamento em aberto'};
+const PENDENCIAS={attention:'A conferir',documents:'Validade vencida',expiring:'Validade a vencer em 30 dias',no_dates:'Sem validade cadastrada',unassigned:'Sem lotação',advances:'Com adiantamento em aberto',no_pix:'Sem chave PIX'};
+// Dependem de dados que só RH e administrador recebem.
+const PENDENCIAS_RH=['advances','no_pix'];
 const statusTone=status=>status==='desligamento_agendado'?'warning':'neutral';
 const privateDocument=value=>String(value||'').replace(/\D/g,'').length===11?`***.***.***-${String(value).replace(/\D/g,'').slice(-2)}`:'Não informado';
 
@@ -44,10 +46,12 @@ export function EmployeeDirectory({directory,pagination,works,filters,onFilter,o
   ].filter(Boolean).join(' · ');
   const Heading=`h${headingLevel}`;
   const ordenavel=(key,label)=><th aria-sort={sort[0]!==key?undefined:sort[1]>0?'ascending':'descending'}><Button variant="quiet" className="arcd-data-table__sort" onClick={()=>onSort?.([key,sort[0]===key?-sort[1]:1])}>{label}{sort[0]===key&&<span aria-hidden="true">{sort[1]>0?'↑':'↓'}</span>}</Button></th>;
+  // Sem nada a conferir, o indicador leva a quem está sem validade, que é o que o detalhe conta.
+  const soSemValidade=!directory.attention&&directory.undated>0;
   const stats=[
     {label:'Todas as situações',value:directory.total,detail:'Com a busca, a lotação e o regime',selected:filters.status==='todos'&&filters.pending==='all',action:()=>{onFilter('status','todos');onFilter('pending','all');}},
     {label:'Ativos',value:directory.counts.ativo,detail:'Sem saída agendada',selected:filters.status==='ativo'&&filters.pending==='all',action:()=>{onFilter('status','ativo');onFilter('pending','all');}},
-    {label:'A conferir',value:directory.attention,detail:directory.undated?`Fora ${contar(directory.undated,'ativo','ativos')} sem validade informada`:'Cadastro, lotação ou validade',tone:directory.attention?'warning':'neutral',selected:filters.pending==='attention',action:()=>{onFilter('status','todos');onFilter('pending','attention');}},
+    {label:'A conferir',value:directory.attention,detail:directory.undated?`${contar(directory.undated,'ativo','ativos')} sem validade informada`:'Cadastro, lotação ou validade',tone:directory.attention?'warning':'neutral',selected:filters.pending===(soSemValidade?'no_dates':'attention'),action:()=>{onFilter('status',soSemValidade?'ativo':'todos');onFilter('pending',soSemValidade?'no_dates':'attention');}},
     workLocked?{label:'Saídas agendadas',value:directory.counts.desligamento_agendado,detail:'Último dia informado',action:()=>onFilter('status','desligamento_agendado')}
       :{label:'Sem lotação',value:directory.unassigned,detail:'Pessoal de obra ativo',selected:filters.work==='__sem_obra__',tone:directory.unassigned?'warning':'neutral',action:()=>{onFilter('work','__sem_obra__');onFilter('status','ativo');onFilter('pending','all');}},
   ];
@@ -61,7 +65,7 @@ export function EmployeeDirectory({directory,pagination,works,filters,onFilter,o
       <Select label="Situação da equipe" value={filters.status} onChange={event=>onFilter('status',event.target.value)} options={options([['ativo',`Ativos · ${directory.counts.ativo}`],['desligamento_agendado',`Saídas agendadas · ${directory.counts.desligamento_agendado}`],['desligado',`Desligados · ${directory.counts.desligado}`],['arquivado',`Arquivados · ${directory.counts.arquivado}`],['todos','Todas as situações']])}/>
       {!workLocked&&<Select label="Filtrar por lotação" value={filters.work} onChange={event=>onFilter('work',event.target.value)} options={options([['all','Todas as lotações'],['__administrativo__','Administrativo'],['__sem_obra__','Sem lotação'],...works.map(work=>[work.id,work.name])])}/>}
       <Select label="Regime da equipe" value={filters.mode} onChange={event=>onFilter('mode',event.target.value)} options={options([['all','Todos os regimes'],['daily','Diária'],['clt','CLT mensal'],['mei','Contrato MEI']])}/>
-      <Select label="Pendências da equipe" value={filters.pending} onChange={event=>onFilter('pending',event.target.value)} options={options([['all','Todas'],...Object.entries(PENDENCIAS).filter(([key])=>canManage||key!=='advances')])}/>
+      <Select label="Pendências da equipe" value={filters.pending} onChange={event=>onFilter('pending',event.target.value)} options={options([['all','Todas'],...Object.entries(PENDENCIAS).filter(([key])=>canManage||!PENDENCIAS_RH.includes(key))])}/>
       </WorkspaceFilters>
     </WorkspaceCommandBar>
     <section className="employee-directory" aria-label="Lista de funcionários">
@@ -78,7 +82,7 @@ export function EmployeeDirectory({directory,pagination,works,filters,onFilter,o
           <td data-label="Lotação"><span>{row.workLabel}</span><small className="employee-directory__secondary">{row.area==='central'?'Administrativo':'Pessoal de obra'}</small></td>
           <td data-label="Admissão"><span>{date(employee.startDate)}</span></td>
           <td data-label="Pendências"><Documentation row={row}/>{row.incomplete.length>0&&<small className="employee-directory__warning">Cadastro a conferir</small>}{row.unassigned&&<small className="employee-directory__warning">Sem lotação</small>}</td>
-          <td data-label="Situação"><Badge tone={statusTone(row.lifecycle)}>{EMPLOYEE_STATUS_LABELS[row.lifecycle]}</Badge>{employee.endDate&&<small className="employee-directory__secondary">Saída: {date(employee.endDate)}</small>}</td>
+          <td data-label="Situação">{row.lifecycle==='ativo'?<span>{EMPLOYEE_STATUS_LABELS.ativo}</span>:<Badge tone={statusTone(row.lifecycle)}>{EMPLOYEE_STATUS_LABELS[row.lifecycle]}</Badge>}{employee.endDate&&<small className="employee-directory__secondary">Saída: {date(employee.endDate)}</small>}</td>
           <td data-label="Ações"><div className="employee-directory__actions">
             <Button variant="secondary" aria-label={`Consultar ${employee.name}`} aria-expanded={selectedId===employee.id} aria-controls={selectedId===employee.id?'employee-directory-detail':undefined} onClick={()=>onDetails(employee.id)}>Consultar</Button>
             {canManage&&row.lifecycle==='desligamento_agendado'&&<Button variant="secondary" disabled={Boolean(pendingAction)} onClick={()=>onDismiss(employee.id)}>Rever saída</Button>}
