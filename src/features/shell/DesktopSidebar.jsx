@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { contar } from "../../design-system/copy.js";
 import { SidebarResize } from "../../design-system/patterns/SidebarResize.jsx";
 import { ROLES, TAB_META } from "../../domains/administracao/LegacySettings.jsx";
@@ -5,12 +6,30 @@ import { BrandMark } from "./BrandMark.jsx";
 import { C } from "../../legacy/palette.js";
 import { Btn, Ic } from "../../legacy/ui.jsx";
 
+/**
+ * Rola só a lista do menu até deixar o item atual à vista. Não usa
+ * scrollIntoView, que também rolaria a página. Sem item atual, nada muda.
+ * @param {HTMLElement|null} lista
+ */
+export function revelarItemAtual(lista) {
+  const item = lista?.querySelector('[aria-current="page"]');
+  if (!lista || !item) return;
+  const caixa = lista.getBoundingClientRect(), alvo = item.getBoundingClientRect();
+  if (alvo.top < caixa.top) lista.scrollTop -= caixa.top - alvo.top;
+  else if (alvo.bottom > caixa.bottom) lista.scrollTop += alvo.bottom - caixa.bottom;
+}
+
 export function DesktopSidebar({
   SIDEBAR_W, sidebarResizing, sidebarCompacta, setSidebarCompacta, setBuscaAberta,
   visibleGroups, gruposAbertos, groupBadge, activeGroup, setGruposAbertos, toggleGrupo,
   tab, tabBadge, irPara, obrasMenuEngenharia, obraAberta, currentUser, trocarDeUsuario,
   sairDoSistema, sidebarWidth, setSidebarWidth, setSidebarResizing,
 }) {
+  // Ao trocar de tela (clique, busca, endereço ou voltar do navegador), o item
+  // atual fica à vista, em vez de a lista continuar rolada onde estava.
+  const lista = useRef(null);
+  const abertos = visibleGroups.filter(group => gruposAbertos[group.id]).map(group => group.id).join("|");
+  useLayoutEffect(() => { revelarItemAtual(lista.current); }, [tab, obraAberta, abertos, sidebarCompacta]);
   return (
     <aside id="menu-lateral" className="no-print arcd-sidebar" data-resizing={sidebarResizing || undefined} style={{
       position:"fixed", top:0, left:0, bottom:0, width:SIDEBAR_W, zIndex:90,
@@ -58,7 +77,7 @@ export function DesktopSidebar({
       {/* Navegação: grupos colapsáveis. Clique no cabeçalho abre/fecha;
           o grupo da aba atual já começa aberto. O trilho na cor do grupo
           dá o senso de nível - filho pende do pai. */}
-      <nav style={{ flex:1, overflowY:"auto", padding:"var(--arcd-space-2) var(--arcd-space-2)" }}>
+      <nav ref={lista} aria-label="Menu principal" style={{ flex:1, overflowY:"auto", padding:"var(--arcd-space-2) var(--arcd-space-2)" }}>
         {visibleGroups.map(group => {
           const aberto = !!gruposAbertos[group.id];
           const badge = groupBadge[group.id];

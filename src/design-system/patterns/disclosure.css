@@ -1,0 +1,35 @@
+/* Seção recolhível: um único indicador para todo details/summary de conteúdo.
+   Antes havia o triângulo nativo, chevrons próprios e seções sem indicador
+   (summary com display:flex perde o triângulo). Aqui o marcador nativo sai e
+   entra o chevron da base: aponta para a direita fechado e para baixo aberto.
+   Ficam fora os details que são menus ou já têm marcador próprio (classe listada ou ícone
+   direto no summary, como o ChevronDown das ferramentas de navegação). */
+/* Só na tela: impressão e PDF mantêm o marcador nativo. */
+@media screen {
+  .arcd-main details:not(.record-more,.pe-disclosure,.dre-memorial__entry,.employee-directory-detail__receipt)>summary:not(:has(>svg)) {
+    list-style:none;
+    cursor:pointer;
+  }
+  .arcd-main details:not(.record-more,.pe-disclosure,.dre-memorial__entry,.employee-directory-detail__receipt)>summary:not(:has(>svg))::-webkit-details-marker {
+    display:none;
+  }
+  .arcd-main details:not(.record-more,.pe-disclosure,.dre-memorial__entry,.employee-directory-detail__receipt)>summary:not(:has(>svg))::before {
+    content:"";
+    display:inline-block;
+    flex:none;
+    inline-size:var(--arcd-disclosure-chevron-size);
+    block-size:var(--arcd-disclosure-chevron-size);
+    margin-inline:var(--arcd-space-half) var(--arcd-space-2);
+    border-inline-end:var(--arcd-disclosure-chevron-weight) solid currentColor;
+    border-block-end:var(--arcd-disclosure-chevron-weight) solid currentColor;
+    transform:translateY(-15%) rotate(-45deg);
+    vertical-align:middle;
+    opacity:.8;
+  }
+  .arcd-main details[open]:not(.record-more,.pe-disclosure,.dre-memorial__entry,.employee-directory-detail__receipt)>summary:not(:has(>svg))::before {
+    transform:translateY(-35%) rotate(45deg);
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    .arcd-main details:not(.record-more,.pe-disclosure,.dre-memorial__entry,.employee-directory-detail__receipt)>summary:not(:has(>svg))::before { transition:transform var(--arcd-motion-fast) ease; }
+  }
+}

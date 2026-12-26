@@ -1,4 +1,5 @@
 import { contar } from "../../../design-system/copy.js";
+import { EmptyState } from "../../../design-system/patterns/FeedbackState.jsx";
 import {TaskDisclosure} from '../../../design-system/patterns/TaskDisclosure.jsx';
 import {openReportPreview} from '../../../reports/report-preview.js';
 import {useAutomaticSaveReady} from '../../../features/workflow/SaveRecoveryContext.jsx';
@@ -1017,16 +1018,13 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
         </details>
 
         {tarefas.length === 0 ? (
-          <div style={{ padding: "var(--arcd-space-6)", textAlign: "center", display: "grid", gap: "var(--arcd-space-3)", justifyItems: "center" }}>
-            <p style={{ fontSize: "var(--arcd-type-body)", color: "var(--arcd-text-secondary)", lineHeight: "var(--arcd-line-height-normal)" }}>
-              {!orc ? "Esta obra ainda não tem orçamento com etapas. Monte o orçamento para planejar o cronograma."
+          <EmptyState inset
+            description={!orc ? "Esta obra ainda não tem orçamento com etapas. Monte o orçamento para planejar o cronograma."
                 : !canSyncBudget ? "O cronograma ainda está vazio. Quem planeja a obra traz as etapas do orçamento."
                 : "O cronograma ainda está vazio. Traga as etapas do orçamento e depois ajuste as datas de cada tarefa."}
-            </p>
-            {orc&&canSyncBudget&&(needsBudgetSync
+            action={orc&&canSyncBudget&&(needsBudgetSync
               ? <Button onClick={syncBudget} disabled={!canSavePlan||syncingBudget}>{syncingBudget?"Atualizando cronograma…":"Atualizar cronograma pelo orçamento"}</Button>
-              : etapasLivres.length>0&&<Button onClick={() => setTarefaModal({ modo: "addEtapa" })}>Adicionar etapa do orçamento</Button>)}
-          </div>
+              : etapasLivres.length>0&&<Button onClick={() => setTarefaModal({ modo: "addEtapa" })}>Adicionar etapa do orçamento</Button>)}/>
         ) : (
           <>
             {/* Barra horizontal superior: fica sempre acessivel mesmo em cronogramas longos.

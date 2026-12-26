@@ -15,6 +15,21 @@
     background-attachment: fixed !important;
   }
   :is([data-theme="noite"],[data-theme="cristal"],[data-theme="marcell"],[data-theme="plataforma"]) .arcd-main { background: transparent !important; }
+  /* Marca d'água discreta: o emblema fica no fim da área de trabalho, depois do conteúdo, alinhado à direita.
+     Nunca passa por trás de tabelas, indicadores ou cartões; não recebe clique. Tamanho e opacidade: tokens
+     --arcd-app-watermark, --arcd-watermark-opacity e --arcd-watermark-height (themeRegistry.js). No celular não cabe na margem e sai. */
+  html:is([data-theme="noite"],[data-theme="marcell"]) .arcd-app-shell:not([data-tab="tv"]) .arcd-main::after {
+    content: "";
+    display: block;
+    block-size: var(--arcd-watermark-height);
+    margin-block-start: var(--arcd-space-8);
+    background: var(--arcd-app-watermark) no-repeat right bottom / contain;
+    opacity: var(--arcd-watermark-opacity);
+    pointer-events: none;
+  }
+  @media (max-width: 767px) {
+    html:is([data-theme="noite"],[data-theme="marcell"]) .arcd-app-shell:not([data-tab="tv"]) .arcd-main::after { content: none; display: none; }
+  }
 
   /* ---------- Caixas de vidro ---------- */
   :is([data-theme="noite"],[data-theme="cristal"],[data-theme="marcell"],[data-theme="plataforma"]) .arcd-main :is(
@@ -36,14 +51,14 @@
   }
 
   /* Material do vidro por tema: tokens --arcd-glass-* no themeRegistry.js (F13). */
-  /* Preciso: menu lateral azul-marinho sólido (leitura) com item ativo marcado em dourado; cabeçalho em vidro claro. */
+  /* Preciso: menu lateral azul-marinho sólido (leitura); cabeçalho em vidro claro. */
   :is([data-theme="marcell"],[data-theme="plataforma"]) .arcd-topbar {
     background: var(--arcd-chrome-glass) !important;
     border-color: var(--arcd-chrome-border) !important;
     -webkit-backdrop-filter: blur(20px) saturate(140%);
     backdrop-filter: blur(20px) saturate(140%);
   }
-  :is([data-theme="marcell"],[data-theme="plataforma"]) .arcd-sidebar [aria-current="page"] { box-shadow: inset 2px 0 0 var(--mrc-gold); }
+  /* O filete do item atual do menu vem da base (marcell.css), igual em todos os temas. */
   /* Barra inferior do celular: opaca. O cartão é translúcido nestes temas e o operating-contract.css proíbe desfoque nela;
      sem isto, o texto da lista aparece por baixo dos destinos. */
   html:is(:is([data-theme="marcell"],[data-theme="plataforma"]),[data-theme="noite"]) .arcd-mobile-nav { background: var(--arcd-surface-elevated) !important; }
@@ -69,4 +84,5 @@
 /* Impressão e PDF: sem marca d'água nem vidro. */
 @media print {
   html:is([data-theme="noite"],[data-theme="marcell"],[data-theme="plataforma"]) .arcd-app-shell:not([data-tab="tv"]) { background: var(--arcd-print-surface) !important; }
+  html:is([data-theme="noite"],[data-theme="marcell"]) .arcd-app-shell:not([data-tab="tv"]) .arcd-main::after { content: none; display: none; }
 }

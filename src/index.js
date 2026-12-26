@@ -19,6 +19,7 @@ import "./design-system/themes/module-standard.css";
 import "./design-system/themes/material.css";
 import "./design-system/data/styles.css";
 import "./design-system/patterns/submenus.css";
+import "./design-system/patterns/disclosure.css";
 
 // Erros fora da renderização (clique, exportação, promessa sem catch) - o
 // ErrorBoundary não os vê. Vão para o mesmo relatório ARCD-XXXX.

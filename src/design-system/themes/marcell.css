@@ -15,6 +15,9 @@
 [data-theme] .arcd-sidebar :is(.nav-grp-hd,.nav-item,.nav-count) {color:var(--arcd-nav-text) !important;}
 [data-theme] .arcd-sidebar :is(.nav-grp-hd,.nav-item):hover {background:var(--arcd-nav-hover-surface) !important;color:var(--arcd-nav-hover-text) !important;}
 [data-theme] .arcd-sidebar .nav-item[data-active="true"] {background:var(--arcd-nav-active-surface) !important;color:var(--arcd-nav-active-text) !important;border-color:var(--arcd-nav-active-text);}
+/* Item atual: filete à esquerda e peso, em todos os temas. Passar o ponteiro só troca o fundo;
+   sem o filete, o item sob o ponteiro (ex.: depois de um clique) parecia ser a tela atual no Preciso. */
+[data-theme] .arcd-sidebar [aria-current="page"] {box-shadow:inset var(--arcd-nav-active-marker-width) 0 0 var(--arcd-nav-active-text);color:var(--arcd-nav-active-text) !important;font-weight:var(--arcd-font-weight-semibold) !important;}
 [data-theme] .arcd-sidebar > :is(div:first-child,div:last-of-type) {background:var(--arcd-nav-surface) !important;border-color:var(--arcd-nav-border) !important;}
 [data-theme] .arcd-sidebar > div:last-of-type :is(p,span) {color:var(--arcd-nav-text) !important;}
 [data-theme] .arcd-sidebar .arcd-brand-word p:first-child {color:var(--arcd-nav-brand-text) !important;}

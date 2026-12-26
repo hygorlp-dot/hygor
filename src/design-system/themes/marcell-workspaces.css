@@ -416,6 +416,18 @@
 .app-save-status-dot{width:.5rem;height:.5rem;border-radius:50%;flex-shrink:0;background:var(--save-status-color)}
 .app-save-status[data-state="saving"] .app-save-status-dot{box-shadow:0 0 0 .25rem color-mix(in srgb,var(--save-status-color) 15%,transparent)}
 .app-save-status-label{font-size:var(--arcd-type-label)}
+/* Rótulo curto dos botões de ícone do topo e texto curto do salvamento: só aparecem no celular. */
+.app-header-action__label,.app-save-status-short{display:none}
+@media screen and (max-width:560px){
+ /* Botões do topo com ícone e rótulo curto embaixo (Aparência, Ajuda, Chat, Ponto), alvo de 44 px. */
+ [data-theme] .arcd-topbar .app-header-actions :is(.app-theme-button,.app-help-button,.arcd-chat-launcher,.app-quick-point){flex-direction:column;justify-content:center;gap:var(--arcd-space-half);width:auto;min-width:var(--arcd-touch-target-min);height:var(--arcd-touch-target-min);min-height:var(--arcd-touch-target-min);padding-inline:var(--arcd-space-1)}
+ [data-theme] .arcd-topbar .app-header-actions :is(.app-header-action__label,.app-help-button__label,.app-quick-label){display:block;font-size:var(--arcd-type-caption);font-weight:var(--arcd-button-weight);line-height:1}
+ [data-theme] .arcd-topbar .app-header-actions :is(.app-theme-button,.app-help-button,.arcd-chat-launcher,.app-quick-point) svg{width:var(--arcd-space-4);height:var(--arcd-space-4)}
+ /* Salvamento escrito em texto curto ("Salvo 21:16"); o texto completo continua para o leitor de tela. */
+ [data-theme] .arcd-topbar .app-save-status{position:relative;width:auto;min-width:0;height:var(--arcd-touch-target-min);min-height:var(--arcd-touch-target-min);gap:var(--arcd-space-1);padding-inline:var(--arcd-space-1)}
+ [data-theme] .arcd-topbar .app-save-status-short{display:inline;font-size:var(--arcd-type-caption);color:var(--arcd-text-secondary);font-variant-numeric:tabular-nums}
+ [data-theme] .arcd-topbar .app-save-status-label{display:inline;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
 .workspace-mobile-navigation{flex:1 0 100%;min-width:0}
 .workspace-mobile-navigation>.workspace-module-select{width:100%;min-height:var(--arcd-touch-target-min)}
 body.no-scroll .app-header-chat-slot{display:none}

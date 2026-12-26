@@ -16,6 +16,8 @@ const render=data=>act(async()=>root.render(<DiarioObra data={data} showToast={v
 it('sem nenhum diário, o vazio orienta o primeiro registro e não culpa os filtros',async()=>{
   await render({obras:[{id:'o1',name:'Obra teste',status:'active'}],rdos:[]});
   expect(host.textContent).toContain('Nenhum diário registrado ainda');
+  // Padrão único de vazio (EmptyState da base): ícone, texto e ação no mesmo cartão.
+  expect([...host.querySelectorAll('.arcd-feedback-state[data-state="empty"]')].some(el=>el.textContent.includes('Nenhum diário registrado ainda'))).toBe(true);
   expect(host.textContent).not.toContain('Ajuste os filtros');
   expect([...host.querySelectorAll('button')].some(b=>b.textContent.trim()==='Limpar filtros')).toBe(false);
 });
@@ -26,6 +28,9 @@ it('com diários de outra obra, o vazio da obra oferece ver todas as obras',asyn
   const obra=[...host.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='o1'));
   await act(async()=>{obra.value='o1';obra.dispatchEvent(new Event('change',{bubbles:true}));});
   expect(host.textContent).toContain('Nenhum diário desta obra ainda');
+  // Padrão único de vazio (EmptyState da base): ícone, texto e ação no mesmo cartão.
+  expect([...host.querySelectorAll('.arcd-feedback-state[data-state="empty"]')].some(el=>el.textContent.includes('Nenhum diário desta obra ainda'))).toBe(true);
+  expect(host.querySelector('.arcd-feedback-state[data-state="empty"] button')?.textContent).toContain('Ver diários de todas as obras');
   await act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent.includes('Ver diários de todas as obras')).click());
   expect(host.textContent).toContain('Concretagem');
 });

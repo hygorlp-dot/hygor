@@ -18,6 +18,9 @@ it('cronograma vazio oferece um único caminho visível, sem mandar tocar num bo
   await act(async()=>root.render(<Planejamento data={data} update={vi.fn()} showToast={vi.fn()} obraIdFixo="o1" currentUser={{id:'u1',nome:'Admin',role:'admin'}}/>));
   expect(host.textContent).not.toContain('Toque em');
   expect(host.textContent).toContain('O cronograma ainda está vazio.');
+  // Padrão único de vazio (EmptyState da base): ícone, texto e ação no mesmo cartão.
+  expect([...host.querySelectorAll('.arcd-feedback-state[data-state="empty"]')].some(el=>el.textContent.includes('O cronograma ainda está vazio.'))).toBe(true);
+  expect(host.querySelector('.arcd-feedback-state[data-state="empty"] button')?.textContent).toMatch(/Atualizar cronograma pelo orçamento|Adicionar etapa do orçamento/);
   const caminhos=[...host.querySelectorAll('button')].filter(b=>/Atualizar cronograma pelo orçamento|Adicionar etapa do orçamento/.test(b.textContent));
   expect(caminhos).toHaveLength(1);
   expect(host.textContent).not.toContain('As etapas do orçamento ainda precisam ser alinhadas');

@@ -230,6 +230,7 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
       <DesignSystemButton variant="secondary" size="icon" onClick={() => (aberto ? setAberto(false) : abrirPainel())} title="Comunicação da equipe" aria-label={aberto?"Fechar chat da equipe":"Abrir chat da equipe"} aria-expanded={aberto}
         className={["arcd-chat-launcher",launcherTarget?"":"arcd-chat-launcher--floating",temMencaoNaoLida?"chat-mention-pulse":""].filter(Boolean).join(" ")}>
         <IconeChat size={20} />
+        <span className="app-header-action__label">Chat</span>
         {naoLidas > 0 && <span className="arcd-chat-launcher__count">{naoLidas > 99 ? "99+" : naoLidas}</span>}
       </DesignSystemButton>
   );
