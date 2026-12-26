@@ -4037,7 +4037,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                 const codigoPendente = !!it.codigoNaoEncontrado || !String(it.codigo||"").trim();
                 // Sem código, a coluna estreita só mostrava "SEM CÓ…". O aviso vai
                 // por extenso na descrição, que tem largura para ser lido.
-                const avisoSemCodigo = String(it.codigo||"").trim() ? "" : `${String(it.fonte||"").trim()||"Item"} sem código`;
+                const avisoSemCodigo = String(it.codigo||"").trim() ? "" : `${it.fonte||"Item"} sem código`;
                 const avisoSemCodigoId = `budget-item-${it.id}-sem-codigo`;
                 const alterado = precoAlterado(it);
                 const bdiEfetivo = bdiDoItem(it, orc.bdi);

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "../../design-system/primitives/Button.jsx";
 import { Btn, Ic, Inp, Modal, PageHero, Sel } from "../../legacy/ui.jsx";
 import { Badge } from "../../design-system/primitives/Badge.jsx";
@@ -175,10 +175,12 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
   // indicadores e contagem do cabeçalho passam a valer para ela. Filtro de uma obra que
   // saiu da curva é ignorado, para os filtros não sumirem com a lista vazia.
   const obraFiltro = obraNome && curvaTodas.linhas.some(l => l.obras.includes(obraNome)) ? obraNome : "";
+  // Filtro salvo de uma obra que saiu da curva: limpa da sessão (com a curva carregada).
+  useEffect(() => { if (obraNome && !obraFiltro && curvaTodas.linhas.length) setObraNome(""); }, [obraNome, obraFiltro, curvaTodas, setObraNome]);
   const curva = useMemo(() => obraFiltro
     ? calcCurvaMateriais({ ...data, obras:(data.obras||[]).filter(obra => (obra.name || obra.id) === obraFiltro) }, today())
     : curvaTodas,
-  [curvaTodas, obraFiltro, data.obras, data.planos, data.orcamentos, data.cotacoesMaterial]);
+  [curvaTodas, obraFiltro]); // curvaTodas já muda com obras, planos, orçamentos e cotações
 
   // O cabeçalho diz quais obras entraram de fato na curva, como o Estoque mostra a obra,
   // para o total não parecer geral.
@@ -267,7 +269,7 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
     <div className="anim" style={{ display:"flex", flexDirection:"column", gap:"var(--arcd-space-3)" }}>
       <PageHero
         title="Curva e preços"
-        description={`Quando comprar cada material e quanto ele custa · ${contar(curva.linhas.length,"material do orçamento","materiais do orçamento")}${obrasAnalise.length===1?" desta obra":obrasAnalise.length?" das obras em análise":""}`}
+        description={`Quando comprar cada material e quanto ele custa · ${contar(curva.linhas.length,"material do orçamento","materiais do orçamento")}`}
         actions={itensUrgentes.length>0&&<Btn size="sm" v="secondary" onClick={()=>setCotWppS(true)}><Ic n="cart"/> Cotar {urgentes.length>20?`20 de ${urgentes.length} urgentes`:contar(urgentes.length,"urgente","urgentes")}</Btn>}
       />
       {obrasAnalise.length>0&&<ScopeNote title={obrasAnalise.length===1||obraFiltro?"Obra em análise":"Obras em análise"}>{escopoCurva}</ScopeNote>}
@@ -304,7 +306,7 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
         <Sel label="Classe" value={filtroClasse} onChange={setFiltroClasse} options={[{v:"todas",l:"Todas as classes"},{v:"A",l:"Classe A"},{v:"B",l:"Classe B"},{v:"C",l:"Classe C"}]}/>
         <Sel label="Situação da compra" value={situacao} onChange={setSituacao} options={[{v:"",l:"Todas"},...Object.entries(STAT).map(([v,s])=>({v,l:s.label}))]}/>
       </FilterBar>
-      <p style={legenda}>Classe A: materiais que somam 80% do valor. B: os 15% seguintes. C: os demais.{obraFiltro&&" Valores só da obra filtrada."}{urgentes.length>20&&" A mensagem de cotação leva 20 itens por vez; filtre por obra ou classe para cotar os demais."}</p>
+      <p style={legenda}>Classe A: materiais que somam 80% do valor. B: os 15% seguintes. C: os demais.{urgentes.length>20&&" A mensagem de cotação leva 20 itens por vez; filtre por obra ou classe para cotar os demais."}</p>
       {filtrado&&!linhasFiltradas.length&&aba!=="alertas"&&<EmptyState title="Nenhum material neste filtro" description="Procure por outro nome ou código, outra obra, classe ou situação." action={botaoLimpar}/>}
 
       </>}

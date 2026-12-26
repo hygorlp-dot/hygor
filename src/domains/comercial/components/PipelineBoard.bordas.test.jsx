@@ -16,7 +16,7 @@ it('etapas vazias vizinhas ficam numa faixa própria, na ordem da jornada e com 
  // A etapa com o lead fica fora da faixa; as vazias entram, todas como destino de soltar.
  expect(faixa.querySelector('h3').textContent).toBe('Primeiro contato');
  expect([...faixa.children].every(c=>c.matches('.pipeline-board__column[data-empty]'))).toBe(true);
- expect(faixa.getAttribute('aria-label')).toContain('Primeiro contato');
+ expect(faixa.getAttribute('aria-label')).toBe('Etapas sem oportunidade');
  // Ordem da jornada preservada em toda a fase.
  const ordem=[...captura.querySelectorAll('h3')].map(h=>h.textContent);
  expect(ordem[0]).toBe('Novo lead');

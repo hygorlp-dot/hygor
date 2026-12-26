@@ -58,3 +58,11 @@ it('MEI e admissão futura ficam fora da equipe, como no Placar',async()=>{
   expect(texto).toContain('1 pessoa na equipe');
   expect(texto).toContain('1 pessoa sem ponto no último dia útil');
 });
+
+it('obra só com MEI e sem diário continua cobrando o diário, com 0 pessoas na equipe',async()=>{
+  await renderTV(dados([{id:'e7',name:'Prestador MEI',obra:'obra-qa',status:'active',remunerationMode:'mei',startDate:'2020-01-01'}]));
+  const texto=cartao();
+  expect(texto).toContain('0 pessoas na equipe');
+  expect(texto).toMatch(/Diário de obra\s*Pendente/);
+});
+

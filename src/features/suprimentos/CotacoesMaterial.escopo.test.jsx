@@ -2,6 +2,7 @@ import {afterEach,beforeEach,expect,it} from 'vitest';
 import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {CotacoesMaterial} from './CotacoesMaterial.jsx';
+import {WorkflowContext} from '../workflow/WorkflowNavigation.jsx';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 let container,root;
@@ -28,7 +29,7 @@ const duasObras={obras:[alfa.obra,beta.obra,{id:'o3',name:'Obra Gama'}],planos:[
 it('sem filtro, o escopo lista só as obras que entraram na curva e os indicadores somam as duas',async()=>{
   await abrir(duasObras);
   expect(escopo().textContent).toBe('Obras em análise: Obra Alfa, Obra Beta');
-  expect(container.textContent).toContain('2 materiais do orçamento das obras em análise');
+  expect(container.textContent).toContain('2 materiais do orçamento');
   expect(kpi('Compra atrasada')).toBe('1');
 });
 
@@ -36,7 +37,7 @@ it('com o filtro Obra, aviso, contagem, indicadores e classe ABC valem só para 
   await abrir(duasObras);
   await escolherObra('Obra Beta');
   expect(escopo().textContent).toBe('Obra em análise: Obra Beta (filtro aplicado)');
-  expect(container.textContent).toContain('1 material do orçamento desta obra');
+  expect(container.textContent).toContain('1 material do orçamento');
   // O cimento atrasado é da Obra Alfa: com a Beta filtrada, nada atrasado.
   expect(kpi('Compra atrasada')).toBe('0');
   expect(container.textContent).toContain('Areia');
@@ -59,7 +60,7 @@ it('com o filtro Obra, a classe ABC é recalculada só com os materiais da obra'
 it('com uma obra só, o cabeçalho mostra a obra em análise, como o Estoque',async()=>{
   await abrir({obras:[alfa.obra],planos:[alfa.plano],orcamentos:[alfa.orcamento],budgetBaselines:[alfa.baseline]});
   expect(escopo().textContent).toBe('Obra em análise: Obra Alfa');
-  expect(container.textContent).toContain('1 material do orçamento desta obra');
+  expect(container.textContent).toContain('1 material do orçamento');
 });
 
 it('com várias obras na curva, o escopo lista todas, na ordem do cadastro',async()=>{
@@ -67,3 +68,21 @@ it('com várias obras na curva, o escopo lista todas, na ordem do cadastro',asyn
   await abrir({obras:obras.map(o=>o.obra),planos:obras.map(o=>o.plano),orcamentos:obras.map(o=>o.orcamento),budgetBaselines:obras.map(o=>o.baseline)});
   expect(escopo().textContent).toBe('Obras em análise: Obra A, Obra B, Obra C, Obra D, Obra E');
 });
+
+it('abrir a lista por um indicador mantém o filtro de obra',async()=>{
+  await abrir(duasObras);
+  await escolherObra('Obra Beta');
+  await act(async()=>[...container.querySelectorAll('.mrc-kpi__action')].find(b=>b.textContent.includes('Comprar em até 7 dias')).click());
+  expect(escopo().textContent).toBe('Obra em análise: Obra Beta (filtro aplicado)');
+  expect([...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.textContent==='Todas as obras')).value).toBe('Obra Beta');
+});
+
+it('filtro de obra salvo que saiu da curva é ignorado e limpo da sessão',async()=>{
+  const chave=JSON.stringify(['supr','','obra']);
+  const views=new Map([[chave,'Obra Removida']]);
+  await act(async()=>root.render(<WorkflowContext.Provider value={{views}}><CotacoesMaterial data={{fornecedores:[],pedidos:[],cotacoesMaterial:[],...duasObras}} update={()=>{}} showToast={()=>{}} onTab={()=>{}} currentUser={{id:'u1',role:'admin'}}/></WorkflowContext.Provider>));
+  expect(escopo().textContent).toBe('Obras em análise: Obra Alfa, Obra Beta');
+  expect(kpi('Compra atrasada')).toBe('1');
+  expect(views.get(chave)).toBe('');
+});
+

@@ -18,8 +18,7 @@ export function useRememberWorkflowScope(screen,scope){
   useEffect(()=>{rememberScope?.(screen,scope);},[screen,serialized,rememberScope]);
 }
 
-// A marcação das bordas da faixa saiu para src/hooks/useScrollEdges.js (compartilhada com o Pipeline).
-export { useScrollEdges };
+// A marcação das bordas da faixa fica em src/hooks/useScrollEdges.js (compartilhada com o Pipeline).
 
 export function FlowTabs({label,steps,tools=[],active,onChange,toolsLabel="Consultas e configurações"}){
   const selected=[...steps,...tools].find(item=>item.id===active);

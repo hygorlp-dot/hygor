@@ -5,9 +5,11 @@ const STATUS = ["Operação regular", "Monitoramento", "Ação necessária", "At
 
 export function DesktopTVWork({ item, photo }) {
   const progress = Math.max(0, Math.min(100, item.progresso));
+  // O diário é cobrado de todos os lotados na obra hoje (inclusive MEI); a equipe exibida segue o Placar.
+  const lotados = item.lotados ?? item.equipe;
   const semAvanco = !item.temPlanejamento && !(Number(item.progresso) > 0);
   const indicators = [
-    ["Diário de obra", item.diarioHoje ? "Concluído" : item.equipe ? "Pendente" : "Sem equipe", !item.diarioHoje && item.equipe > 0],
+    ["Diário de obra", item.diarioHoje ? "Concluído" : lotados ? "Pendente" : "Sem equipe", !item.diarioHoje && lotados > 0],
     ["Atividades atrasadas", item.atrasadas, item.atrasadas > 0],
     ["Fichas de qualidade abertas", item.qualidade, item.qualidade > 0],
     ["Compras pendentes", item.compras, false],

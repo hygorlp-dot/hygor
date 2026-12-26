@@ -110,7 +110,7 @@ export function PipelineBoard({ leads, users = [], onOpen, onMove, busy = false,
         {/* Etapas vazias seguidas ficam recolhidas numa faixa, com o nome na horizontal e na ordem da
             jornada; cada uma continua recebendo o cartão solto. */}
         {trechos(grupo.etapas).map(trecho => trecho.vazio
-          ? <div key={`vazias-${trecho.etapas[0].id}`} className="pipeline-board__empty" role="group" aria-label={`Etapas sem oportunidade: ${trecho.etapas.map(etapa => etapa.label).join(", ")}`}>{trecho.etapas.map(coluna)}</div>
+          ? <div key={`vazias-${trecho.etapas[0].id}`} className="pipeline-board__empty" role="group" aria-label="Etapas sem oportunidade">{trecho.etapas.map(coluna)}</div>
           : trecho.etapas.map(coluna))}
       </div>
     </section>)}

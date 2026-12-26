@@ -181,7 +181,7 @@ textarea.budget-cell { display: block; resize: none; overflow: hidden; white-spa
 /* Aviso de item sem código: texto por extenso abaixo da descrição, nunca cortado. */
 .budget-line-flag {
   display: block; padding: 0 var(--arcd-space-1) var(--arcd-space-1);
-  font-size: var(--arcd-type-caption); line-height: 1.3; color: var(--bs-pending-ink); overflow-wrap: anywhere;
+  font-size: var(--arcd-type-caption); color: var(--bs-pending-ink); overflow-wrap: anywhere;
 }
 
 /* Estados: o texto continua legível sozinho (rótulo, ícone, tooltip); a cor só reforça. */

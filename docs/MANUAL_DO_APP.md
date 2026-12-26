@@ -737,7 +737,7 @@ Selecione a obra e confira a versão do orçamento.
 3. Cadastre até seis níveis de etapas.
 4. Para incluir um serviço, use + Adicionar item na barra da planilha e escolha a Etapa que recebe o item, ou use Mais ações da etapa → Adicionar item, que já traz a etapa escolhida.
 5. Revise unidade, quantidade, composição e preço. Unit. sem BDI é o custo que você digita; Unit. com BDI e Total com BDI são calculados com o BDI (Benefícios e Despesas Indiretas) da linha. Use Ver composição, junto ao total, para conferir custo direto, BDI e valor por metro quadrado.
-6. Use Buscar itens por código ou descrição para localizar um item; os totais continuam sendo do orçamento completo. No celular, esses comandos ficam em Opções da planilha. Item sem código mostra o aviso da fonte sem código.
+6. Use Buscar itens por código ou descrição para localizar um item; os totais continuam sendo do orçamento completo. No celular, esses comandos ficam em Opções da planilha.
 7. Em Análises e ferramentas, abra Conferência do orçamento inteiro. Use Tipo de ocorrência para ver A medir, A cotar ou Fora do escopo e selecione a ocorrência para revisar a linha.
 8. Em uma versão editável, use Excluir do escopo somente depois de confirmar que o serviço não faz parte da obra. Informe o Motivo da exclusão. Fora do escopo mostra o responsável e permite Reincluir no escopo. Enquanto houver serviços a medir ou a cotar, o valor aparece como Total parcial na tela, no PDF e no Excel.
 9. Para comprar um item da planilha da obra, abra Mais ações do item e escolha Preparar solicitação em Compras. Confira os materiais vinculados, informe a data em que a obra precisa receber, a quantidade e a unidade de compra e formalize. Se a versão da obra mudou, repita na versão atual.
@@ -921,7 +921,7 @@ Confira a obra, o período e os serviços do orçamento. Se aparecer Nenhuma obr
 4. Revise os totais e salve a medição na competência correta.
 5. Use Buscar serviço da medição para localizar um serviço sem alterar os demais. Evolução por valor pondera o valor dos serviços; sem valores vinculados, mostra Sem base de valor. No Planejamento, a média pondera a duração. O avanço oficial depende dos boletins técnicos aprovados; informar percentuais não substitui essa aprovação.
 6. Na lista, Anterior e Próxima mostram até 12 registros por página. A busca, os totais e os relatórios consideram a lista completa.
-7. Sem serviços no Planejamento, Confirmar medição fica bloqueado e o aviso mostra o motivo; use Abrir Planejamento. Com etapas no contrato, use Medir terceirizados; sem etapas, Dividir em etapas.
+7. Sem serviços no Planejamento, Confirmar medição fica bloqueado e o aviso mostra o motivo; use Abrir Planejamento, Medir terceirizados (contrato com etapas) ou Dividir em etapas.
 8. Para corrigir o avanço, confirme um novo boletim. Cancelar boletim fica no menu ⋯ do último boletim válido.
 
 ### Como conferir se deu certo
@@ -1347,9 +1347,10 @@ Selecione a obra e os materiais que quer analisar.
 
 ### Como fazer
 
-1. Confira Obra em análise, as obras somadas na curva. Escolha a consulta de curva, preços ou alertas.
-2. Se a curva estiver vazia por causa de uma só obra, o aviso Nenhum material na curva diz o que falta nela. Com várias obras, abra O que falta em cada obra e confira cada uma. Use Abrir Orçamento ou Abrir Planejamento para consultar a obra, se seu perfil permitir.
-3. Localize o material e confira unidade, período e fornecedor. Compare registros equivalentes e consulte a origem quando houver diferença.
+1. Com o filtro Obra, classe ABC, prazos, indicadores e economia são só dessa obra.
+2. Escolha a consulta de curva, preços ou alertas.
+3. Se a curva estiver vazia por causa de uma só obra, o aviso Nenhum material na curva diz o que falta nela. Com várias obras, abra O que falta em cada obra e confira cada uma. Use Abrir Orçamento ou Abrir Planejamento para consultar a obra, se seu perfil permitir.
+4. Localize o material e confira unidade, período e fornecedor. Compare registros equivalentes e consulte a origem quando houver diferença.
 
 ### Como conferir se deu certo
 
@@ -3594,7 +3595,7 @@ Selecione a obra e confira o tipo de licença, os órgãos e o condomínio envol
 1. Confira a obra e a Situação dos documentos no início da tela. No celular, abra Condomínio e procedimento para revisar os dados e as exigências.
 2. Escolha a obra em Obra em foco, no topo, e confira o progresso. Abra Condomínio e procedimento para ver os dados do processo e Condições de entrada para conferir os pré-requisitos.
 3. Abra o grupo de documentos desejado. O resumo do grupo mostra quantos itens aplicáveis foram concluídos. Use Editar exigência para abrir o item e atualizar a situação conforme a evidência.
-4. Use Anexar documento na exigência correta. Abra Protocolo e emissão para consultar ou preencher seus campos. Quando o modelo exigir, abra Verificação e liberação. Condomínio começa recolhido. Um aviso mostra quantas condições de entrada foram confirmadas. No computador, Condições de entrada abre enquanto faltar alguma, e Protocolo e emissão abre quando já tem número ou os documentos estão completos.
+4. Use Anexar documento na exigência correta. Abra Protocolo e emissão para consultar ou preencher seus campos. Quando o modelo exigir, abra Verificação e liberação. Condomínio começa recolhido. No computador, Condições de entrada abre enquanto faltar alguma, e Protocolo e emissão abre quando já tem número ou os documentos estão completos.
 5. Em Arquivos, escolha Dossiê de licenciamento para cadastrar responsável, validade e aplicabilidade, revisar anexos e consultar a documentação faltante.
 6. Prepare o ZIP final quando estiver completo ou um ZIP parcial INCOMPLETO com a relação de pendências; confira o pacote antes de encaminhar ao órgão.
 7. Escolha a situação de cada documento no seletor abaixo do nome. Para vários documentos sem responsável, abra documentos sem responsável, no fim da lista, escolha a pessoa e use Aplicar aos sem responsável. Protocolo, datas e observações são gravados ao sair do campo; Salvo às mostra o horário.

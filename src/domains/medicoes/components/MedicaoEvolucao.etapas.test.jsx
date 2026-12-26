@@ -19,7 +19,7 @@ const aviso=()=>container.querySelector('[aria-label="Como iniciar a medição"]
 it('contrato sem etapas não promete medir: oferece Dividir em etapas, que abre o contrato sem nova medição',async()=>{
   const abrir=await montar(dados([contrato()]));
   expect(aviso().textContent).not.toContain('já pode medir');
-  expect(aviso().textContent).toContain('ainda não tem etapas');
+  expect(aviso().textContent).toContain('1 contrato de terceirizado sem etapas: divida em etapas');
   expect(botoes('Medir terceirizados')).toHaveLength(0);
   // O cartão do contrato também troca o Nova medição desabilitado pela ação possível.
   expect(botoes('Nova medição')).toHaveLength(0);
@@ -48,6 +48,7 @@ it('com vários contratos sem etapas, Dividir em etapas abre a escolha com o tex
   const abrir=await montar(dados([contrato(),contrato({id:'t2',name:'Hidráulica'})]));
   await act(async()=>botoes('Dividir em etapas')[0].click());
   const dialogo=document.body.querySelector('[role="dialog"]');
+  expect(aviso().textContent).toContain('2 contratos de terceirizado sem etapas');
   expect(dialogo.textContent).toContain('Dividir contrato em etapas');
   expect(dialogo.textContent).not.toContain('registrar o percentual');
   await act(async()=>[...dialogo.querySelectorAll('button')].find(b=>b.textContent.includes('Hidráulica')).click());
