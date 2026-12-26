@@ -69,7 +69,7 @@ it("sem nada a conferir, o indicador diz quantos estão sem validade e abre essa
   const directory = buildEmployeeDirectory({ obras: [{ id: "a", name: "Obra A" }], employees: [{ id: "e1", name: "Ana", role: "Pedreira", obra: "a", active: true, startDate: "2026-01-05", dailyRate: 100 }] }, { asOf: "2026-12-25", canReadPay: true });
   render(() => {}, { onFilter, directory });
   const semValidade = [...container.querySelectorAll(".mrc-kpi__action")].find(b => b.textContent.startsWith("A conferir"));
-  expect(semValidade.querySelector(".mrc-kpi__detail").textContent).toBe("1 ativo sem validade informada");
+  expect(semValidade.querySelector(".mrc-kpi__detail").textContent).toBe("Sem validade informada não entra: 1 ativo");
   act(() => semValidade.click());
   expect(onFilter).toHaveBeenCalledWith("status", "ativo");
   expect(onFilter).toHaveBeenLastCalledWith("pending", "no_dates");

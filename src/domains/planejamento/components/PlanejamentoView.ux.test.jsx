@@ -120,3 +120,37 @@ it('as áreas separam cronograma, compromissos e desempenho, e a restrição sem
   const invalido=host.querySelector('[aria-invalid="true"]');
   expect(invalido).toBeTruthy();expect(host.textContent).toContain('Descreva a restrição.');expect(update).not.toHaveBeenCalled();
 });
+
+const corDaBarra=nome=>[...host.querySelectorAll('.planning-gantt [style*="outline"]')].find(b=>b.textContent.includes(nome)||b.title?.includes(nome));
+it('o vermelho da barra é só atraso: tarefa crítica no prazo fica com contorno neutro',async()=>{
+  const plano=inicial().planos[0];
+  latest={...inicial(),planos:[{...plano,inicio:'2098-12-29',tarefas:[{...plano.tarefas[0],inicio:'2099-01-05',fim:'2099-01-16',progresso:0}]}]};
+  await act(async()=>root.render(<App key="futuro"/>));
+  const barra=corDaBarra('Fundações');
+  expect(barra.style.outline).toContain('--arcd-text-primary');expect(barra.outerHTML).not.toContain('danger');
+  const legenda=host.querySelector('.planning-legend').textContent;
+  expect(legenda).toContain('Crítica');expect(legenda).not.toContain('Atrasada');
+});
+
+it('Compromissos diz quantos existem e abre a lista toda; + Etapa ou + Marco é a ação principal',async()=>{
+  latest={...inicial(),weeklyCommitments:Array.from({length:10},(_,i)=>({id:'c'+i,obraId:'o1',activityId:'t1',descricao:'Entrega '+i,quantidadePrometida:1,data:'2025-01-10',version:1}))};
+  await act(async()=>root.render(<App key="compromissos"/>));
+  expect([...host.querySelectorAll('.arcd-page-header button')].filter(b=>b.dataset.mrcRole==='primary').map(b=>b.textContent.trim())).toEqual(['+ Marco']);
+  await clicar(botao('Compromissos e restrições'));
+  const visiveis=()=>latest.weeklyCommitments.filter(c=>host.textContent.includes(c.descricao)).length;
+  expect(visiveis()).toBe(8);await clicar(botao('8 de 10 · Ver todos'));expect(visiveis()).toBe(10);
+});
+
+it('repetir o compromisso que falhou reenvia o mesmo comando; mudar o texto gera outro',async()=>{
+  const enviados=[],dispatchCommand=vi.fn(async criar=>{enviados.push(criar());return {ok:false,reason:'Sem conexão'};});
+  await act(async()=>root.render(<Planejamento key="chave" data={inicial()} update={update} showToast={showToast} dispatchCommand={dispatchCommand} obraIdFixo="o1" currentUser={{id:'u1',nome:'Admin',role:'admin'}}/>));
+  await clicar(botao('Compromissos e restrições'));await clicar(botao('Adicionar'));
+  const campo=rotulo=>document.getElementById([...host.querySelectorAll('label')].find(l=>l.textContent.replace('*','').trim()===rotulo).htmlFor);
+  const escrever=(rotulo,valor)=>act(async()=>{const el=campo(rotulo);Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value').set.call(el,valor);el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}));});
+  await escrever('Atividade','t1');await escrever('Compromisso','Concretar');await escrever('Meta','5');
+  const salvar=()=>clicar([...host.querySelectorAll('button')].find(b=>/^(Criar|Salvar|Registrar) compromisso/.test(b.textContent.trim())));
+  await salvar();await salvar();
+  expect(enviados[1]).toEqual(enviados[0]);
+  await escrever('Meta','6');await salvar();
+  expect(enviados[2].idempotencyKey).not.toBe(enviados[0].idempotencyKey);
+});

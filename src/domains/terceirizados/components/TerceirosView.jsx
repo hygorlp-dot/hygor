@@ -462,7 +462,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
 
   // Sem etapas, o avanço vem do pago: o rótulo diz qual conta é, ou que falta o valor.
   const rotuloAvanco = (t, av) => (t.etapas || []).some(e => Number(e.valor) > 0) ? `${av.toFixed(0)}% medido`
-    : !t.etapas?.length && Number(t.contractValue) > 0 ? `${av.toFixed(0)}% pago` : Number(t.contractValue) > 0 ? "Etapas sem valor" : "Contrato sem valor";
+    : !t.etapas?.length && Number(t.contractValue) > 0 ? `${av.toFixed(0)}% pago (sem etapas cadastradas)` : Number(t.contractValue) > 0 ? "Etapas sem valor" : "Contrato sem valor";
 
   // Kanban POR OBRA. Cada obra com pelo menos um terceirizado vira um quadro
   // próprio; obra sem terceiro não aparece. Ordem: primeiro as obras com MAIS
@@ -1028,6 +1028,9 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
     return etapas.reduce((s, e) => s + Number(e.valor || 0) * (acum[e.id] || 0) / 100, 0) / base * 100;
   };
 
+  // Mesmo valor no Quadro e no Cadastro.
+  const devidoDe = t => (data.medicoesTerc||[]).filter(m=>registroTerceiroAtivo(m)&&m.tercId===t.id&&!m.pagamentoId).reduce((s,m)=>s+Number(m.total||0),0);
+
   // O contrato pode estar fora dos filtros atuais: abrir o cadastro os limpa.
   const abrirCadastro = id => {
     if (!filteredTerc.some(t => t.id === id)) { setSearchTerc(""); setFilterSpec("all"); if (!obraIdFixo) setFilterObra("all"); }
@@ -1054,9 +1057,9 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
   const filtrando = Boolean(searchTerc.trim()) || filterSpec !== "all" || (!obraIdFixo && filterObra !== "all");
   const limparFiltros = <Btn v="secondary" onClick={()=>{setSearchTerc("");setFilterSpec("all");if(!obraIdFixo)setFilterObra("all");}}>Limpar filtros</Btn>;
   const resumoTerceiros = [
-    ["Ativos", activeTerc.length, `${obraIdFixo ? "Nesta obra" : "Todas as obras"}, sem concluídos e paralisados`],
+    ["Contratos ativos", activeTerc.length, `De ${contar(kanbanTerc.length,"contrato","contratos")}${obraIdFixo ? " nesta obra" : ""}`],
     ...(totalWeekly > 0 ? [["Custo semanal", fmt(totalWeekly), "Previsão recorrente"]] : []),
-    ["Contratado", fmt(totalContracts), `${contar(kanbanTerc.length,"contrato","contratos")}, com os encerrados`],
+    ["Contratado", fmt(totalContracts), "Ativos, paralisados e concluídos"],
     semPagamentos
       ? ["Documentos críticos", documentosPendentes.length, "Vencidos ou a vencer"]
       : ["Pago", fmt(totalPaidAll), "Histórico acumulado"],
@@ -1103,7 +1106,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
       </section>
 
       {podeGerenciarPagamentos && medicoesAPagar.length > 0 && (
-        <RecordAction className="terceiros-pending" onClick={() => setView("medicoes")}>
+        <RecordAction className="terceiros-pending" onClick={() => abrirMedicoesDe(medicoesAPagar[0].tercId)}>
           <span><Ic n="alert" s={15}/></span>
           <span className="terceiros-pending__copy">
             <b>{contar(medicoesAPagar.length,"medição","medições")} aguardando pagamento</b>
@@ -1143,7 +1146,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
       </>}
       {/*  VIEW: KANBAN  */}
       {view === "kanban" && (<>
-        {kanbansPorObra.length>0&&<p className="terceiros-kanban-help">
+        {kanbansPorObra.length>0&&<p className="terceiros-kanban-help mx-0 text-left">
           Só aparecem as etapas com contrato. Arraste o cartão ou use Mover para. O nome abre {podeGerenciarMedicoes ? "as medições" : "o cadastro"}.
         </p>}
         {/* Painel de documentos vencendo - so aparece quando ha pendencia */}
@@ -1177,7 +1180,6 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
             terceiros primeiro; no empate, a obra mais no início da execução. */}
         {kanbansPorObra.map(bloco => {
           const colunas = distribuirColunas(bloco.lista);
-          const valorObra = bloco.lista.reduce((s,t)=>s+Number(t.contractValue||0),0);
           return (
             <section key={bloco.obraId} className="terceiros-board">
               {/* Cabeçalho da obra */}
@@ -1185,12 +1187,9 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                 <div>
                   <h3>{bloco.nome}</h3>
                   <p>
-                    {contar(bloco.qtd,"terceirizado","terceirizados")}{!bloco.especial && ` · ${bloco.avanco.toFixed(0)}% de avanço médio`}
+                    {contar(bloco.qtd,"contrato","contratos")}{!bloco.especial && ` · ${bloco.avanco.toFixed(0)}% de avanço médio`}
                   </p>
                 </div>
-                {valorObra > 0 && (
-                  <strong>{fmt(valorObra)} <span>contratados</span></strong>
-                )}
               </header>
 
               {/* Colunas de situação desta obra */}
@@ -1224,6 +1223,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                         const expiredDocs=(t.documentos||[]).filter(d=>{const dd=diasAte(d.validade);return dd!==null&&dd<=0;});
                         const docBad = expiredDocs.length>0;
                         const docWarn = (t.documentos || []).some(d => { const dd = diasAte(d.validade); return dd !== null && dd > 0 && dd <= 30; });
+                        const devido = devidoDe(t);
                         const docInvalido = t.documento && !validarDocumento(t.documento, t.tipoPessoa);
                         return (
                           <article key={t.id} draggable
@@ -1249,8 +1249,19 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                               </p>
                             )}
 
-                            {/* Barra de avanco */}
-                            <div className="terceiros-kanban-card__progress">
+                            {/* Selos de alerta */}
+                            {(docBad || docWarn || docInvalido || devido > 0) && (
+                              <div className="terceiros-kanban-card__alerts">
+                                {devido > 0 && <span data-warning="true">{fmt(devido)} devido por medições{!(Number(t.contractValue) > 0) && ". Contrato sem valor: complete antes de pagar."}</span>}
+                                {docInvalido && <span>Documento inválido</span>}
+                                {docBad && <span>{expiredDocs.length===1?`${docTercInfo(expiredDocs[0].tipo).l} vencido`:`${expiredDocs.length} documentos vencidos`}</span>}
+                                {!docBad && docWarn && <span data-warning="true">Documento a vencer</span>}
+                              </div>
+                            )}
+
+                            {/* Barra de avanco, com o Mover para na mesma linha */}
+                            <div className="flex flex-wrap items-center gap-3">
+                            <div className="terceiros-kanban-card__progress min-w-40 flex-1">
                               <div className="terceiros-progress-track" role="progressbar" aria-label={`Avanço de ${t.name}`} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(av)}>
                                 <span style={{width:`${av}%`}} data-complete={av>=100}/>
                               </div>
@@ -1259,22 +1270,13 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                                 {(t.etapas?.length > 0) && <span>{contar(t.etapas.length,"etapa","etapas")}</span>}
                               </div>
                             </div>
-
-                            {/* Selos de alerta */}
-                            {(docBad || docWarn || docInvalido) && (
-                              <div className="terceiros-kanban-card__alerts">
-                                {docInvalido && <span>Documento inválido</span>}
-                                {docBad && <span>{expiredDocs.length===1?`${docTercInfo(expiredDocs[0].tipo).l} vencido`:`${expiredDocs.length} documentos vencidos`}</span>}
-                                {!docBad && docWarn && <span data-warning="true">Documento a vencer</span>}
-                              </div>
-                            )}
-
                             {/* Mover sem arrastar (toque e teclado): as mesmas etapas que o arraste alcança. */}
                             <div className="terceiros-kanban-card__actions" onClick={e => e.stopPropagation()}>
                               <TaskDisclosure summary="Mover para">
                                 {COLS_KANBAN.filter(c => c.v !== col.v).map(c => <StandardButton key={c.v} variant="secondary" type="button"
                                   disabled={Boolean(movendo)} onClick={() => moverSituacao(t, c.v)}>{c.l}</StandardButton>)}
                               </TaskDisclosure>
+                            </div>
                             </div>
                           </article>
                         );
@@ -1319,7 +1321,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                   const medicoesContrato=(data.medicoesTerc||[]).filter(m=>registroTerceiroAtivo(m)&&m.tercId===t.id);
                   const pago = pagamentosContrato.reduce((s,p)=>s+Number(p.amount||0),0);
                   const medido=medicoesContrato.reduce((s,m)=>s+Number(m.total||0),0);
-                  const devido=medicoesContrato.filter(m=>!m.pagamentoId).reduce((s,m)=>s+Number(m.total||0),0);
+                  const devido=devidoDe(t);
                   const saldoExecutar=Math.max(0,Number(t.contractValue||0)-medido);
                   const pct = t.contractValue>0 ? Math.min((medido/t.contractValue)*100, 100) : 0;
                   const exp = expanded === t.id;
@@ -1349,7 +1351,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                           <Ic n="chevron" s={14}/>
                         </span>
                         {t.contractValue>0 && (
-                          <div className="terceiros-progress-track terceiros-registry-contract__progress"
+                          <div className="terceiros-progress-track terceiros-registry-contract__progress bottom-2"
                             role="progressbar" aria-label={`Percentual medido do contrato de ${t.name}`}
                             aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(pct)}>
                             <span style={{width:`${pct}%`}} data-critical={pct>90}/>
@@ -1480,7 +1482,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
 </TaskDisclosure>
         )}
         <Sel label="Contrato" value={tercSel} onChange={setTercSel}
-          options={[{v:"",l:"Selecione o terceirizado..."},
+          options={[{v:"",l:"Selecione o contrato…"},
             ...kanbanTerc.map(t => ({ v:t.id, l:`${t.name} · ${specInfo(t.specialty).l}${t.obraId?` · ${obraName(t.obraId)}`:""}` }))]}/>
 
         {!tercSel && (

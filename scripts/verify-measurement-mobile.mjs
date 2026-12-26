@@ -136,7 +136,7 @@ try{
   await page.getByRole('dialog',{name:'Medir terceirizado',exact:true}).getByRole('button',{name:/Pintura e acabamento/}).click();
   await expect(page.getByRole('dialog',{name:/Medição.*Pintura e acabamento/})).toBeVisible();
   await page.goto(url+'?planned');
-  await page.getByRole('button',{name:'Confirmar medição',exact:true}).click();
+  await page.getByRole('button',{name:'Confirmar boletim',exact:true}).first().click();
   await expect(page.getByRole('slider',{name:'Ajustar Percentual de Instalações elétricas',exact:true})).toBeVisible();
   await page.screenshot({path:resolve(output,`technical-${width}.png`),animations:'disabled'});
   expect(errors).toEqual([]);

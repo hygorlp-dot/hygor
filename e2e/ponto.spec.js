@@ -443,7 +443,6 @@ test("engenheiro salva, recarrega e finaliza o ponto da própria obra no mobile"
   await expect(page.getByText("1 de 1 lançados")).toBeVisible();
   await expect(page.getByRole("button", { name: "A equipe está certa" })).toHaveCount(0);
 
-  await page.getByLabel(/^Férias e mais ações de /).click();
   await page.getByRole("button", { name: "Jornada" }).click();
   await page.getByLabel("Entrada").fill("07:15");
   await page.getByLabel("Saída para intervalo").fill("12:00");
@@ -457,7 +456,6 @@ test("engenheiro salva, recarrega e finaliza o ponto da própria obra no mobile"
   await expect(page.getByText("8h45")).toBeVisible();
   await expect(page.getByText("15 min atraso")).toBeVisible();
 
-  await page.getByLabel(/^Férias e mais ações de /).click();
   await page.getByRole("button", { name: "Hora extra" }).click();
   await page.getByLabel("Quantidade de horas").fill("2");
   await page.getByRole("button", { name: "Registrar" }).click();
@@ -481,6 +479,7 @@ test("engenheiro salva, recarrega e finaliza o ponto da própria obra no mobile"
     .toBe(2);
 
   await page.getByRole("button", { name: "Falta", exact: true }).click();
+  await page.getByRole("button", { name: "Apagar jornada" }).click();
   await expect.poll(() =>
     backend.getState().attendance["emp-qa"][new Date().toLocaleDateString("sv-SE")].status
   ).toBe("F");
@@ -492,7 +491,6 @@ test("engenheiro salva, recarrega e finaliza o ponto da própria obra no mobile"
   await expect(page.getByText("8h45")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Presente", exact: true }).click();
-  await page.getByLabel(/^Férias e mais ações de /).click();
   await page.getByRole("button", { name: "Jornada" }).click();
   await page.getByLabel("Entrada").fill("07:15");
   await page.getByLabel("Saída para intervalo").fill("12:00");

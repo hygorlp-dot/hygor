@@ -29,6 +29,8 @@ import {useWorkflow} from '../../../features/workflow/WorkflowNavigation.jsx';
 import {podeAcessarAba} from '../../administracao/abas-acesso.js';
 import {Button} from '../../../design-system/primitives/Button.jsx';
 
+const CAIXA = { background: "var(--arcd-surface-card)", border: "var(--arcd-border-width) solid var(--arcd-border-default)", borderRadius: "var(--arcd-box-radius)", padding: "var(--arcd-space-3)" };
+const TITULO = { fontSize: "var(--arcd-type-section-title)", fontWeight: "var(--arcd-font-weight-semibold)" };
 // Consulta de Equipes sem recorte; cada indicador troca só o que o compõe.
 const CONSULTA = { search: "", work: "all", status: "ativo", pending: "all", mode: "all", selectedEmployee: null };
 
@@ -82,39 +84,45 @@ function Indicadores({ data,currentUser }) {
     <div className="anim" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)", maxWidth: 1280, margin: "var(--arcd-space-0) auto" }}>
       <PageHero
         title="Indicadores da equipe"
-        description="Visão consolidada de quadro, movimentação, adiantamentos e documentação da equipe."
+        description={`Calculado em ${fmtDateFull(asOf)}.`}
       />
 
       {!(data.employees || []).length ? <EmptyState title="Nenhum funcionário cadastrado" description="Os indicadores aparecem com o primeiro cadastro da equipe."
         action={abrirEquipe && <Button variant="secondary" onClick={() => abrirEquipe("ativo")}>Cadastrar em Equipes</Button>}/> : <>
-      <FilterBar label="Obra e mês dos indicadores" layout="grid">
+      <FilterBar label="Obra" layout="grid">
         <Sel label="Obra" value={obraId} onChange={setObraId} options={[{ v: "all", l: "Todas as obras" }, ...obras.map(o => ({ v: o.id, l: o.name }))]}/>
-        <Inp label="Mês das admissões e saídas" type="month" value={mes} onChange={setMes}/>
-        <p style={{ fontSize: "var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>{fullMonth(Number(monthStr.slice(5, 7)) - 1)} de {monthStr.slice(0, 4)}: {movimento(turnover)}. No mês anterior: {movimento(anterior)}.</p>
       </FilterBar>
-      {movimentos.length > 0 && <TaskDisclosure summary="Ver quem entrou e quem saiu no mês">
-        <ul>{movimentos.map(({ employee, campo, rotulo }) => <li key={campo + employee.id}>{nomeComFicha(employee)} · {rotulo} em {fmtDateFull(employee[campo])}</li>)}</ul>
-      </TaskDisclosure>}
       <div className="mrc-kpi-strip mrc-kpi-strip--summary" role="group" aria-label="Indicadores da equipe">
         {[
-          ["Funcionários ativos", headcount.ativo, contar(headcount.total, "cadastro no total", "cadastros no total"), undefined, ["ativo"]],
-          ["Saídas agendadas", headcount.desligamento_agendado, "Último dia já informado", undefined, ["desligamento_agendado"]],
-          ["Adiantamentos em aberto", fmt(advances.total), contar(advances.count, "lançamento", "lançamentos"), advances.total ? "warning" : undefined, ["admin", "rh"].includes(currentUser?.role) && ["todos", "advances"]],
+          ["Funcionários ativos", headcount.ativo, contar(headcount.total, "cadastro no total", "cadastros no total"), undefined, headcount.ativo > 0 && ["ativo"]],
+          ["Saídas agendadas", headcount.desligamento_agendado, "Último dia já informado", undefined, headcount.desligamento_agendado > 0 && ["desligamento_agendado"]],
+          ["Adiantamentos em aberto", fmt(advances.total), contar(advances.count, "lançamento", "lançamentos"), advances.total ? "warning" : undefined, advances.count > 0 && ["admin", "rh"].includes(currentUser?.role) && ["todos", "advances"]],
           // Zero vencido sem nenhuma validade cadastrada não é "em dia": o alerta é a falta da data.
           semValidadeEmDestaque
             ? ["Documentação", contar(compliance.withoutDatesCount, "sem validade", "sem validade"), "Vencimento não conferido", "warning", ["ativo", "no_dates"]]
             : ["Documentação vencida", compliance.withExpiredCount, compliance.withoutDatesCount
             ? contar(compliance.withoutDatesCount, "ativo sem validade informada", "ativos sem validade informada")
-            : `de ${contar(compliance.activeCount, "ativo", "ativos")}`, compliance.withExpiredCount ? "danger" : undefined, ["ativo", "documents"]],
+            : `de ${contar(compliance.activeCount, "ativo", "ativos")}`, compliance.withExpiredCount ? "danger" : undefined, compliance.withExpiredCount > 0 && ["ativo", "documents"]],
         ].map(([label, value, detail, tone, lista]) => {
           const conteudo = <><span className="mrc-kpi__label">{label}</span><strong className="mrc-kpi__value">{value}</strong><small className="mrc-kpi__detail">{detail}</small>{lista && abrirEquipe && <span className="mrc-kpi__detail underline">Ver lista</span>}</>;
           return <div key={label} className="mrc-kpi-strip__item" data-tone={tone}>{lista && abrirEquipe
             ? <Button variant="quiet" className="mrc-kpi__action" onClick={() => abrirEquipe(...lista)}>{conteudo}</Button> : conteudo}</div>;
         })}
       </div>
-      <div style={{ background: "var(--arcd-surface-card)", border: "var(--arcd-border-width) solid var(--arcd-border-default)", borderRadius: "var(--arcd-box-radius)", padding: "var(--arcd-space-3)" }}>
-        <h2 style={{ fontSize: "var(--arcd-type-section-title)", fontWeight: "var(--arcd-font-weight-semibold)" }}>Documentos e certificações</h2>
-        <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", marginTop: "var(--arcd-space-2)" }}>{pendentes.length ? contar(pendentes.length, "ativo", "ativos") : "Nenhum funcionário ativo"} com ASO ou treinamento (NR) vencido.{compliance.withoutDatesCount ? " Sem a validade cadastrada em Equipes, o vencimento não é conferido." : ""}</p>
+      <section style={CAIXA}>
+        <h2 style={TITULO}>Admissões e saídas</h2>
+        <div className="flex flex-wrap items-end gap-3 mt-2">
+          <Inp label="Mês" type="month" value={mes} onChange={setMes}/>
+          <p className="arcd-field__description">{fullMonth(Number(monthStr.slice(5, 7)) - 1)} de {monthStr.slice(0, 4)}: {movimento(turnover)}. No mês anterior: {movimento(anterior)}.</p>
+        </div>
+        {movimentos.length > 0 && <TaskDisclosure summary="Ver quem entrou e quem saiu no mês">
+          <ul>{movimentos.map(({ employee, campo, rotulo }) => <li key={campo + employee.id}>{nomeComFicha(employee)} · {rotulo} em {fmtDateFull(employee[campo])}</li>)}</ul>
+        </TaskDisclosure>}
+      </section>
+      {/* Só aparece quando diz mais do que o indicador de documentação. */}
+      {(pendentes.length > 0 || aVencer > 0 || (compliance.withoutDatesCount > 0 && !semValidadeEmDestaque)) && <section style={CAIXA}>
+        <h2 style={TITULO}>Documentos e certificações</h2>
+        <p className="arcd-field__description mt-2">{pendentes.length ? contar(pendentes.length, "ativo", "ativos") : "Nenhum funcionário ativo"} com ASO ou treinamento (NR) vencido.{compliance.withoutDatesCount ? " Sem a validade cadastrada em Equipes, o vencimento não é conferido." : ""}</p>
         {abrirEquipe && <div className="flex flex-wrap gap-2 mt-2">
           {aVencer > 0 && <Button variant="secondary" onClick={() => abrirEquipe("ativo", "expiring")}>Ver {contar(aVencer, "ativo", "ativos")} com validade a vencer em 30 dias</Button>}
           {/* Em destaque no indicador, o atalho já está lá. */}
@@ -132,10 +140,10 @@ function Indicadores({ data,currentUser }) {
             ))}
           </div>
         )}
-      </div>
+      </section>}
 
-      <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>Calculado em {fmtDateFull(asOf)}. O custo da equipe por competência fica no DRE.</p>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+      <p className="arcd-field__description">O custo da equipe por competência fica no DRE.</p>
       {navigate&&podeAcessarAba(currentUser,'dre')&&<Button variant="secondary" onClick={()=>navigate('dre',{obraId:obraId==='all'?'':obraId})}>Abrir DRE</Button>}
       {navigate&&podeAcessarAba(currentUser,'folha')&&<Button variant="secondary" onClick={()=>navigate('folha',{obraId:currentUser.obraId||'',year:Number(asOf.slice(0,4)),month:Number(asOf.slice(5,7))-1})}>Consultar Folha</Button>}
       </div>

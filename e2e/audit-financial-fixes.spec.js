@@ -25,7 +25,7 @@ const fit=async page=>expect(await page.evaluate(()=>document.documentElement.sc
 for(const width of [320,390,1440])test.describe(`${width}px`,()=>{
  test.use({viewport:{width,height:844},hasTouch:width<768,isMobile:width<768});
  test('homologação separa ativação, detalhes DRE, busca e paginação sem gravar',async({page})=>{
-  const check=await enter(page,'fin');await expect(page.getByRole('heading',{name:'Financeiro',exact:true})).toBeVisible();
+  const check=await enter(page,'fin');await expect(page.getByRole('heading',{name:'Gestão financeira',exact:true})).toBeVisible();
   await selectWorkspaceArea(page,'Áreas do financeiro','Conferência do sistema');
   await expect(page.getByRole('heading',{name:'Homologação financeira',exact:true})).toBeVisible();
   const report=page.getByRole('region',{name:'Resultado da homologação financeira',exact:true});

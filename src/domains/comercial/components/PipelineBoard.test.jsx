@@ -10,16 +10,16 @@ afterEach(()=>{act(()=>root?.unmount());host?.remove();root=null;});
 const render=ui=>{host=document.createElement('div');document.body.append(host);root=createRoot(host);act(()=>root.render(ui));return host;};
 const lead={id:'a',nome:'Cliente Exemplo',etapa:'novo',probabilidade:10,temperatura:'morno',responsavelId:'u',etapaDesde:new Date().toISOString()};
 
-it('agrupa as colunas nas fases do painel, na ordem, com nomes completos e rótulos no cartão (CO-1, CO-4)',()=>{
+it('agrupa as colunas nas fases do painel, na ordem, com nomes completos e o cartão só com o essencial (CO-1, CO-4)',()=>{
  const el=render(<PipelineBoard leads={[lead]} users={[{id:'u',nome:'Ana'}]} onOpen={vi.fn()} onMove={vi.fn()}/>);
  expect([...el.querySelectorAll('h2')].map(h=>h.textContent)).toEqual(['Captura','Qualificação','Reunião','Proposta','Contrato','Cliente','Encerradas']);
  const etapas=[...el.querySelectorAll('h3')].map(h=>h.textContent);
  expect(etapas.slice(0,2)).toEqual(['Novo lead','Primeiro contato']);
  expect(etapas).toContain('Aguardando pagamento da entrada');
  const card=el.querySelector('.pipeline-board__card').textContent;
- expect(card).toContain('Probabilidade10%');
- expect(card).toContain('Hoje');
+ expect(card).toContain('Ana');
  expect(card).toContain('Sem próxima ação');
+ expect(card).not.toContain('nesta etapa');
  expect(el.querySelectorAll('.pipeline-board__column[data-empty]').length).toBe(18);
  expect(el.textContent).not.toContain('Solte aqui');
 });
@@ -90,4 +90,22 @@ it('etapa vazia fica recolhida e ainda recebe o cartão solto; a faixa leva às 
  const rolar=Element.prototype.scrollIntoView,rolou=vi.fn();Element.prototype.scrollIntoView=function(){rolou(this.querySelector('h2').textContent);};
  act(()=>fases[1].click());Element.prototype.scrollIntoView=rolar;
  expect(fases[1].textContent).toBe(`${rolou.mock.calls[0][0]} (1)`);
+});
+
+it('Desfazer volta o lead à etapa anterior e some quando ele muda depois; as fases sem lead ficam juntas',async()=>{
+ let leads=[{...lead,etapaDesde:'2020-01-01'}];const onMove=vi.fn(async(l,etapa)=>{leads=leads.map(x=>({...x,etapa}));return true;});
+ const el=render(<PipelineBoard leads={leads} onOpen={vi.fn()} onMove={onMove}/>),montar=()=>act(()=>root.render(<PipelineBoard leads={leads} onOpen={vi.fn()} onMove={onMove}/>));
+ const desfazer=()=>[...el.querySelectorAll('button')].find(b=>b.textContent==='Desfazer');
+ const mover=async etapa=>{const select=el.querySelector('select');act(()=>{select.value=etapa;select.dispatchEvent(new Event('change',{bubbles:true}));});await act(async()=>[...el.querySelectorAll('button')].find(b=>b.textContent==='Mover').click());montar();};
+ expect(el.querySelector('.pipeline-board__card').textContent).toContain('nesta etapa');
+ expect(el.querySelectorAll('.pipeline-board__idle section')).toHaveLength(6);
+ await mover('qualificacao');
+ await act(async()=>desfazer().click());montar();
+ expect(onMove).toHaveBeenLastCalledWith(expect.objectContaining({id:'a',etapa:'qualificacao'}),'novo');
+ expect(desfazer()).toBeUndefined();
+ await mover('qualificacao');
+ leads=leads.map(x=>({...x,etapa:'escopo'}));montar();
+ expect(desfazer()).toBeUndefined();
+ await mover('perdido');
+ expect(desfazer()).toBeUndefined();
 });

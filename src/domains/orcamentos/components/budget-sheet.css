@@ -92,15 +92,10 @@
 .budget-kpis > .budget-kpi:last-child { border-inline-end: 0; }
 button.budget-kpi { cursor: pointer; }
 button.budget-kpi:hover { background: var(--arcd-surface-muted); }
-.budget-tabs {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--arcd-space-half); padding-right: var(--arcd-space-1);
-  background: var(--arcd-surface-card); border: var(--arcd-border-width) solid var(--arcd-border-subtle); border-top: 0;
-}
-
-
-
-.budget-tabs__chips { margin-left: auto; display: flex; flex-wrap: wrap; gap: var(--arcd-space-1); padding: var(--arcd-space-1) 0; }
 .budget-panel { background: var(--arcd-surface-card); border: var(--arcd-border-width) solid var(--arcd-border-subtle); border-top: 0; padding: var(--arcd-space-2) var(--arcd-space-3); }
+/* A faixa de desfazer acompanha a rolagem: a linha removida pode estar longe do topo. */
+.budget-undo { position: sticky; z-index: 5; bottom: var(--arcd-space-2); border-radius: var(--arcd-radius-control); background: var(--arcd-surface-elevated); }
+@media (max-width: 767px) { .budget-undo { bottom: calc(64px + env(safe-area-inset-bottom)); } }
 
 /* ── Grade ─────────────────────────────────────────────────────────────── */
 .budget-sheet { background: var(--bs-edit); border: var(--arcd-border-width) solid var(--bs-line); font-family: var(--bs-font); color: var(--bs-ink); }

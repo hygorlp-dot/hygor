@@ -214,7 +214,6 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
   const periodPeak=useMemo(()=>aba==="gestao"?fleetPeakUsage(fleetPeriodDays,iso=>equipamentosAtivos.map(equipamento=>
     availabilityOnDate(data,equipamento,iso,eventsByEquipment.get(String(equipamento.id))||[]))):null,
   [aba,fleetPeriodDays,equipamentosAtivos,eventsByEquipment]);
-  const locacoesAtivas=(data.locacoesEquip||[]).filter(locacao=>locacao.status!=="cancelada"&&!locacao.fim);
   const devolucoesAtrasadas=(data.locacoesEquip||[]).map(rental=>({rental,prazo:rentalDueStatus(rental,today())}))
     .filter(({prazo})=>prazo?.tipo==="vencida").sort((a,b)=>b.prazo.dias-a.prazo.dias);
   // Motivo único para o que não pode ser criado agora; aparece escrito ao lado dos botões.
@@ -966,10 +965,10 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
             {(contexto==="financeiro"||aba==="locacoes")&&<Button variant="quiet" disabled={fleetTransferred} onClick={novoCliente}>Novo cliente da locadora</Button>}
             <Button variant="quiet" disabled={fleetTransferred} onClick={()=>setDonoModal(donoVazio)}>Proprietários de equipamentos</Button>
           </RecordMore>
-          {rentalFirst&&motivoSemLocacao&&<p className="arcd-body-muted" style={{flexBasis:"100%"}}>{motivoSemLocacao}</p>}
         </>}
       />;
       })()}
+      {!fleetTransferred&&motivoSemLocacao&&(contexto==="financeiro"||aba==="locacoes"||aba==="gestao")&&<p className="arcd-body-muted">{motivoSemLocacao}</p>}
       {fleetTransferred&&<ScopeNote title="Locações na MRC">A frota e as locações ficam na empresa MRC. Selecione MRC no cabeçalho para administrar equipamentos e cobranças; sem acesso à MRC, peça a liberação ao administrador. O custo das locações continua no DRE de cada obra da ARCD.</ScopeNote>}
       {fleetTransferred&&contexto==="financeiro"&&!currentUser?.obraId&&data.rentalHistoryConsultation?.length>0&&<Suspense fallback={<LoadingState label="histórico de locações"/>}>
         <LazyRentalHistoryConsultation records={data.rentalHistoryConsultation}/>
@@ -979,7 +978,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
 
       {/* Abas internas: na central, o fluxo da locação; em Equipamentos, a frota vem primeiro. */}
       {(()=>{
-        const mapa={id:"gestao",label:"Mapa de ocupação",count:locacoesAtivas.length,description:"Confira a disponibilidade antes de reservar ou contratar."};
+        const mapa={id:"gestao",label:"Mapa de ocupação",description:"Confira a disponibilidade antes de reservar ou contratar."};
         const locacoes={id:"locacoes",label:"Locações",count:(data.locacoesEquip||[]).length,description:"Acompanhe contratos, equipamentos em obra e devoluções."};
         const cobranca={id:"relatorio",label:"Cobrança por obra",description:"Selecione competência e obra, confira a cobrança e exporte o documento para o cliente."};
         const frota={id:"frota",label:"Frota",count:equipamentosAtivos.length,description:"Consulte situação, tarifas e receita de cada equipamento no mês."};
@@ -1200,7 +1199,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
               <dd className="mrc-kpi__detail">{periodPeak?`${contar(periodPeak.freeAtPeak,"unidade livre","unidades livres")} no dia de maior uso (frota toda)`:""}</dd>
             </div>
             <div className="mrc-kpi-strip__item">
-              <dt className="mrc-kpi__label"><TermHelp label="Receita de locação (pelo uso)" help={REVENUE_HELP}/></dt>
+              <dt className="mrc-kpi__label"><TermHelp label="Receita no mês" help={REVENUE_HELP}/></dt>
               <dd className="mrc-kpi__value">{fmt(resumo.receita)}</dd>
               <dd className="mrc-kpi__detail">{nLocacoes?`${contar(nLocacoes,"locação","locações")} em ${mesTexto}`:`Sem locação em ${mesTexto}`}</dd>
             </div>
@@ -1222,13 +1221,14 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
             {Object.entries(siglaTipo).filter(([type])=>siglasEmUso.has(type)).map(([type,sigla])=><li key={type}><span className="equipment-calendar-swatch" data-state={type} aria-hidden="true">{sigla}</span>{EQUIPMENT_UNAVAILABILITY_LABEL[type]}</li>)}
             <li><span className="equipment-calendar-swatch" aria-hidden="true">—</span>Livre</li>
             {siglasEmUso.has("conflict")&&<li><span className="equipment-calendar-swatch" data-state="conflict" aria-hidden="true">!</span>Alocado além da frota</li>}
-            {linhas.some(({eq})=>Number(eq.quantidadeTotal||1)>1)&&<li data-calendar-legend="count">L2 = 2 unidades em locação. Sem número: item único. Em vermelho: unidades que faltam no dia.</li>}
+            {linhas.some(({eq})=>Number(eq.quantidadeTotal||1)>1)&&<li data-calendar-legend="count">O número ao lado da letra é a quantidade: L2 = 2 unidades em locação. Em vermelho, quantas faltam no dia.</li>}
           </ul>}
 
           {!equipamentosAtivos.length?semFrota:linhas.length===0
             ? <EmptyState headingLevel={3} title="Nenhum equipamento com estes filtros" description="Troque a obra ou limpe a pesquisa para ver o mapa."
                 action={(busca||filtroObraEfetivo!==(obraIdFixo||"all"))&&<Btn v="secondary" onClick={()=>{setBusca("");setFiltroObraGestao(obraIdFixo||"all");}}>Limpar filtros</Btn>}/>
-            : <div ref={abrirNoDiaDeHoje} tabIndex={0} role="region" aria-label={`Mapa de ocupação de ${mesTexto}, com rolagem lateral`} className="equipment-calendar-scroll">
+            : <><p id={calendarHelpId} className="equipment-calendar-help">Role a grade para ver todos os dias; setas navegam e Enter abre o registro. Os valores seguem a obra filtrada.</p>
+            <div ref={abrirNoDiaDeHoje} tabIndex={0} role="region" aria-label={`Mapa de ocupação de ${mesTexto}, com rolagem lateral`} className="equipment-calendar-scroll">
               <table className="arcd-data-table__table equipment-calendar" data-table-layout="matrix" onKeyDown={navigateRentalCalendar}>
                 <thead className="arcd-sticky-table-header-cells">
                   <tr>
@@ -1238,7 +1238,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                         <span>{diaCurto(d)}</span><small>{weekdayShort(d)}</small>
                       </th>
                     ))}
-                    {[["Dias","Dias com locação"],["Ocup.","Ocupação por unidade"],["Receita","Receita pelo uso"],["Repasse","Repasse ao proprietário"]].map(([h,t])=>(
+                    {[["Dias","Dias com locação"],["Ocup.","Ocupação por unidade"],["Repasse","Repasse ao proprietário"],["Receita","Receita no mês"]].map(([h,t])=>(
                       <th key={h} scope="col" className="equipment-calendar__total" data-align={h==="Dias"||h==="Ocup."?undefined:"end"} title={t}>{h}</th>
                     ))}
                   </tr>
@@ -1295,16 +1295,13 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                       })}
                       <td className="equipment-calendar__total">{r.diasLocado}</td>
                       <td className="equipment-calendar__total">{formatCalendarPercent.format(r.ocupacaoPct / 100)}</td>
-                      <td className="equipment-calendar__total" data-align="end">{fmt(r.receita)}</td>
                       <td className="equipment-calendar__total" data-align="end">{r.custo>0?fmt(r.custo):"—"}</td>
+                      <td className="equipment-calendar__total" data-align="end">{fmt(r.receita)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-            </div>}
-          {linhas.length>0&&<p id={calendarHelpId} className="equipment-calendar-help">
-            Valores seguem a obra filtrada. Role a grade para o lado para ver todos os dias; setas navegam e Enter abre o registro.
-          </p>}
+            </div></>}
         </>);
       })()}
 

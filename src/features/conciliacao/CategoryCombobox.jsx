@@ -12,7 +12,7 @@ import "./category-combobox.css";
 export default function CategoryCombobox({
   label = "Categoria", options = [], value = "", onChange, disabled = false,
   placeholder = "Digite nome, código ou grupo", clearable = false,
-  emptyLabel = "Todas as categorias", required = false,
+  emptyLabel = "Todas as categorias", required = false, error = "",
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -64,13 +64,14 @@ export default function CategoryCombobox({
     <PopoverAnchor asChild><div ref={anchorRef} className="reconciliation-category__control">
       <Input className="reconciliation-category__input" id={`${id}-input`} role="combobox" aria-autocomplete="list" aria-expanded={open}
         aria-controls={`${id}-options`} aria-activedescendant={open && filtered.length ? `${id}-option-${activeIndex}` : undefined}
-        aria-required={required} disabled={disabled} autoComplete="off"
+        aria-required={required} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} disabled={disabled} autoComplete="off"
         value={open ? query : (selected?.label || "")} placeholder={value ? placeholder : (clearable ? emptyLabel : placeholder)}
         onFocus={showOptions} onClick={() => { if (!open) showOptions(); }}
         onChange={event => { setQuery(event.target.value); setActive(0); setOpen(true); }} onKeyDown={onKeyDown}/>
       {clearable && value && <Button className="reconciliation-category__clear" type="button" variant="ghost" size="icon" disabled={disabled} aria-label={`Limpar ${label.toLowerCase()}`}
         onClick={() => { onChange(""); setOpen(false); setQuery(""); }}><X size={16} aria-hidden="true"/></Button>}
     </div></PopoverAnchor>
+    {error && <p id={`${id}-error`} role="alert" className="arcd-field__error">{error}</p>}
     <PopoverContent className="reconciliation-category__popup" role="presentation" align="start"
       container={dialog || rootRef.current} collisionBoundary={dialog || undefined} collisionPadding={8}
       onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()}

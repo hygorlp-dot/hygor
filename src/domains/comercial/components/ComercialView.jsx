@@ -90,6 +90,8 @@ export default function Comercial({data,update,dispatchCommand,showToast,current
   const verLeads=filtro=>{setLeadFiltros({...SEM_FILTRO_LEAD,...filtro});onTab("com_leads");};
   const [ordemLeads,setOrdemLeads]=useWorkspaceState('com_leads','ordem',"acao");
   const [ordemRelatorio,setOrdemRelatorio]=useWorkspaceState('com_relatorios','ordem',"receita");
+  const [,setFasePipeline]=useWorkspaceState('com_funil','fase',"");
+  const verPipeline=(fase="")=>{setFasePipeline(fase);onTab("com_funil");};
   const [todasAcoes,setTodasAcoes]=useState(false);
   const [periodoRelatorio,setPeriodoRelatorio]=useWorkspaceState('com_relatorios','periodo',"tudo");
   const [buscaCadastro,setBuscaCadastro]=useWorkspaceState('com_clientes','busca',"");
@@ -491,14 +493,14 @@ export default function Comercial({data,update,dispatchCommand,showToast,current
   const kpi = (l, v) => <div key={l} className="mrc-kpi-strip__item"><span className="mrc-kpi__label">{l}</span><strong className="mrc-kpi__value">{v}</strong></div>;
   const KpiCard = ({ label, value, sub, tab, definicao }) => {
     const conteudoKpi=<>
-        <span className="mrc-kpi__label">{label}</span>
+        <span className={definicao?"sr-only":"mrc-kpi__label"}>{label}</span>
         <strong className="mrc-kpi__value">{value}</strong>
         {sub && <small className="mrc-kpi__detail">{sub}</small>}
       </>;
     // Indicador sem tela de destino é só leitura: não vira botão.
     const action=tab?<Button type="button" variant="quiet" className="mrc-kpi__action" onClick={() => onTab(tab)}>{conteudoKpi}</Button>:conteudoKpi;
     // A definição fica num botão próprio, fora do que navega: no toque, abrir a dica não troca de tela.
-    return <div className="mrc-kpi-strip__item commercial-kpi-item">{action}{definicao&&<span className="commercial-kpi-hint"><TermoDica termo={definicao.termo} dica={definicao.texto}/></span>}</div>;
+    return <div className="mrc-kpi-strip__item">{definicao&&<span className="mrc-kpi__label commercial-kpi-label">{label} <TermoDica termo={definicao.termo} dica={definicao.texto}/></span>}{action}</div>;
   };
 
   let conteudo = null;
@@ -570,19 +572,19 @@ export default function Comercial({data,update,dispatchCommand,showToast,current
         <KpiCard label="Funil ativo" value={fmtCompact(funil)} sub={`${contar(leadAtivos.length,"oportunidade","oportunidades")} · situação de hoje`} tab="com_funil"/>
         <KpiCard label="Valor provável de venda" value={fmtCompact(ponderada)} sub="Orçamento ponderado pela probabilidade · hoje" tab="com_funil"/>
         <KpiCard label="Vendas no mês" value={vendasMes.length} sub={`${mesRotulo} · ${fmtCompact(receitaMes)} de receita`} tab="com_contratos" definicao={{termo:"receita",texto:DEFINICOES.receita}}/>
-        <KpiCard label="Conversão geral" value={vendas.length?percentualComercial(conv):"Sem vendas"} sub={ticket?`Todo o histórico · ticket médio de ${mesRotulo} ${fmtCompact(ticket)}`:`Todo o histórico · sem venda em ${mesRotulo}`} tab="com_relatorios" definicao={{termo:"conversão e ticket médio",texto:`${DEFINICOES.conversao} Aqui, todas as vendas sobre todos os leads. ${DEFINICOES.ticket}`}}/>
+        <KpiCard label="Conversão geral" value={vendas.length?percentualComercial(conv):"Sem vendas"} sub={`Todo o histórico${ticket?` · ticket médio de ${mesRotulo} ${fmtCompact(ticket)}`:""}`} tab="com_relatorios" definicao={{termo:"conversão e ticket médio",texto:`${DEFINICOES.conversao} Aqui, todas as vendas sobre todos os leads. ${DEFINICOES.ticket}`}}/>
       </div>
 
       <TaskDisclosure summary="Como são contados os indicadores comerciais">
         <ScopeNote title="Escopo">Carteira comercial disponível no seu acesso. Funil ativo e valor provável usam as oportunidades ativas; o valor provável pondera o orçamento estimado pela probabilidade cadastrada. Transferido para engenharia, Perdido e Arquivado ficam de fora.</ScopeNote>
         <ScopeNote title="Vendas e conversão">Vendas no mês usa a data de fechamento. Conversão geral divide todas as vendas por todos os leads, inclusive encerrados. Não é a conversão do mês nem a quantidade de contratos da central.</ScopeNote>
         <ScopeNote title="Resultado financeiro">Valor contratado e valor provável não são recebimento nem receita reconhecida no DRE. A receita e o caixa seguem os documentos financeiros de origem.</ScopeNote>
-        <ScopeNote title="Contratos anteriores sem assinatura">Este contador consulta contratos anteriores enviados ou aguardando assinatura. Os contratos atuais são acompanhados na central; os dois cadastros não são somados automaticamente.</ScopeNote>
+        <ScopeNote title="Contratos antigos sem assinatura registrada">Este contador consulta os contratos do cadastro antigo enviados ou aguardando assinatura. Os contratos atuais são acompanhados na central; os dois cadastros não são somados automaticamente.</ScopeNote>
       </TaskDisclosure>
       <section className="commercial-panel">
-        <div className="commercial-panel-head"><div><h3>Distribuição das oportunidades</h3><p className="commercial-panel-note">Só oportunidades ativas, pela etapa de hoje.</p></div><Btn size="sm" v="secondary" onClick={()=>onTab("com_funil")}>Abrir Pipeline →</Btn></div>
-        <div className="commercial-pipeline">{fases.map(f=><button key={f.id} onClick={()=>onTab("com_funil")} aria-label={`${f.label}: ${contar(f.qtd,"oportunidade","oportunidades")}, ${fmtCompact(f.valor)}`}>
-          <span>{f.label}</span><strong>{f.qtd}</strong><small>{fmtCompact(f.valor)}</small>{f.qtd>0&&<i aria-hidden="true"><em style={{width:`${f.qtd/leadAtivos.length*100}%`}}/></i>}
+        <div className="commercial-panel-head"><div><h3>Distribuição das oportunidades</h3><p className="commercial-panel-note">Só oportunidades ativas, pela etapa de hoje.</p></div><Btn size="sm" v="secondary" onClick={()=>verPipeline()}>Abrir Pipeline →</Btn></div>
+        <div className="commercial-pipeline">{fases.map(f=><button key={f.id} data-empty={(leadAtivos.length>0&&!f.qtd)||undefined} onClick={()=>verPipeline(f.id)} aria-label={`Abrir a fase ${f.label} no Pipeline: ${contar(f.qtd,"oportunidade","oportunidades")}, ${fmtCompact(f.valor)}`}>
+          <span>{f.label}</span><strong>{f.qtd}</strong>{f.qtd>0&&<small>{fmtCompact(f.valor)}</small>}{f.qtd>0&&<i aria-hidden="true"><em style={{width:`${f.qtd/leadAtivos.length*100}%`}}/></i>}
           <small className="commercial-pipeline__stages">{f.etapas.filter(e=>e.qtd).map(e=>`${e.label} (${e.qtd})`).join(" · ")}</small>
         </button>)}</div>
       </section>
@@ -598,7 +600,7 @@ export default function Comercial({data,update,dispatchCommand,showToast,current
 
         <section className="commercial-panel">
           <div className="commercial-panel-head"><div><h3>Desempenho por vendedor</h3></div><Btn size="sm" v="secondary" onClick={()=>onTab("com_relatorios")}>Relatório →</Btn></div>
-          {!topVendedores.length?vazio("Ninguém tem lead nem venda ainda. Cadastre um lead com responsável.",botaoLead,true):<div className="commercial-ranking">{topVendedores.slice(0,6).map((v,i)=><div key={v.id}>{topVendedores.length>1&&<span className="commercial-rank">{i+1}</span>}<span><b title={v.nome}>{v.nome}</b><small>{contar(v.leads,"lead","leads")} · {v.vendas?`${percentualComercial(v.conversao)} de conversão`:"sem vendas"}</small></span><strong>{fmtCompact(v.receita)}</strong></div>)}</div>}
+          {!topVendedores.length?vazio("Ninguém tem lead nem venda ainda. Cadastre um lead com responsável.",botaoLead,true):<div className="commercial-ranking">{topVendedores.slice(0,6).map((v,i)=><div key={v.id}>{topVendedores.length>1&&<span className="commercial-rank">{i+1}</span>}<span><b title={v.nome}>{v.nome}</b><small>{contar(v.leads,"lead","leads")}{v.vendas>0&&` · ${percentualComercial(v.conversao)} de conversão`}</small></span><strong>{fmtCompact(v.receita)}</strong></div>)}</div>}
         </section>
       </div>
 
@@ -613,7 +615,7 @@ export default function Comercial({data,update,dispatchCommand,showToast,current
             <button onClick={()=>verLeads({acao:"sem"})}><b style={{color:semAt?"var(--arcd-danger-text)":"var(--arcd-text-primary)"}}>{semAt}</b><span>Sem próxima ação</span></button>
             <button onClick={()=>onTab("com_reunioes")}><b>{reu}</b><span>Reuniões agendadas</span></button>
             <button onClick={()=>onTab("com_propostas")}><b>{prop}</b><span>Propostas enviadas</span></button>
-            <button onClick={()=>onTab("com_contratos")}><b style={{color:cont?"var(--arcd-danger-text)":"var(--arcd-text-primary)"}}>{cont}</b><span>Contratos anteriores sem assinatura</span></button>
+            <button onClick={()=>onTab("com_contratos")}><b style={{color:cont?"var(--arcd-danger-text)":"var(--arcd-text-primary)"}}>{cont}</b><span>Contratos antigos sem assinatura registrada</span></button>
           </div>
           {!!Object.keys(perdas).length&&<p className="commercial-loss-note">Principal perda: <b>{Object.entries(perdas).sort((a,b)=>b[1]-a[1])[0]?.[0]}</b></p>}
         </section>
@@ -642,13 +644,13 @@ export default function Comercial({data,update,dispatchCommand,showToast,current
         {filtro("Origem","origem",[{value:"",label:"Todas as origens"},...origensDosLeads.map(value=>({value,label:value}))])}
       </FilterBar></TaskDisclosure></>}
       {listaLeads.length>0&&<><RecordListPagination pagination={paginaLeads} label="leads" singular="lead"/>{filtrosAtivos&&<div><Btn size="sm" v="quiet" onClick={limparFiltros}>Limpar filtros</Btn></div>}</>}
-      <ul className="commercial-lead-list">{paginaLeads.rows.map(l=>{const acao=situacaoDaAcao(l,agora);return <li key={l.id}><button type="button" className="commercial-lead-row" onClick={()=>abrirLead(l)}>
+      <ul className="commercial-lead-list">{paginaLeads.rows.map(l=>{const acao=situacaoDaAcao(l,agora),agendar=<Btn size="sm" v="secondary" ariaLabel={`Agendar ação com ${l.nome}`} onClick={()=>novaAtividade(l)}>Agendar ação</Btn>;return <li key={l.id}><button type="button" className="commercial-lead-row" onClick={()=>abrirLead(l)}>
         <span className="commercial-lead-row__main"><b>{l.nome}</b>
           <span>{[nomeDaEtapa(l.etapa),l.servico,l.cidade].filter(Boolean).join(" · ")}</span>
           <span data-tone={acao==="atrasada"?"danger":undefined}>{l.proximaAtividade?`${acao==="atrasada"?"Atrasada":"Próxima ação"}: ${l.proximaAtividade} · ${l.proximaAtividadeEm?comDateTime(l.proximaAtividadeEm):"sem data"}`:SEM_PROXIMA_ACAO}</span>
         </span>
         <span className="commercial-lead-row__side"><b>{fmt(l.orcamentoEstimado)}</b><span>Probabilidade {Number(l.probabilidade)||0}%{l.temperatura&&` · ${TEMPERATURAS.find(t=>t.value===l.temperatura)?.label||l.temperatura}`}</span><span>{l.responsavelId?nomeUsuario(l.responsavelId):"Sem responsável"}</span></span>
-      </button>{!isMobile&&!ETAPAS_FORA_DO_PAINEL.includes(l.etapa)&&<Btn size="sm" v="secondary" ariaLabel={`Agendar ação com ${l.nome}`} onClick={()=>novaAtividade(l)}>Agendar ação</Btn>}</li>;})}</ul>
+      </button>{!ETAPAS_FORA_DO_PAINEL.includes(l.etapa)&&(isMobile?<RecordMore label={`Mais ações de ${l.nome}`}>{agendar}</RecordMore>:agendar)}</li>;})}</ul>
       {!listaLeads.length&&(visiveis.length
         ?<EmptyState title="Nenhum lead neste filtro" description="Limpe a busca ou os filtros para ver todos os leads." action={<Btn v="secondary" onClick={limparFiltros}>Limpar filtros</Btn>}/>
         :<EmptyState title="Nenhum lead cadastrado" description="Cadastre o primeiro contato para acompanhar a negociação até o contrato." action={botaoNovoLead}/>)}
@@ -760,7 +762,7 @@ export default function Comercial({data,update,dispatchCommand,showToast,current
   } else if(commercialView==="com_relatorios"){
     const rel=relatorioComercial({leads:leads.filter(isVisibleLead),todosLeads:leads,vendas,usuarios,periodo:periodoRelatorio});
     const emOrdem=(a,b)=>(b[ordemRelatorio]||0)-(a[ordemRelatorio]||0)||b.receita-a.receita||b.leads-a.leads;rel.vendedores.sort(emOrdem);rel.origens.sort(emOrdem);
-    const conversao=v=>v.vendas?percentualComercial(v.conversao):"Sem vendas";
+    const fasesComLead=rel.fases.filter(f=>f.qtd),conversao=v=>v.vendas?percentualComercial(v.conversao):"Sem vendas";
     const conversaoAcima=rel.vendedores.some(v=>v.conversao>100);
     const dicaReceita=<>Receita <TermoDica termo="receita" dica={DEFINICOES.receita}/></>,dicaConversao=<>Conversão <TermoDica termo="conversão" dica={DEFINICOES.conversao}/></>;
     const sairDoVazio=periodoRelatorio==="tudo"?<Btn v="secondary" onClick={novoLead}><Ic n="plus"/> Novo lead</Btn>:<Btn v="secondary" onClick={()=>setPeriodoRelatorio("tudo")}>Ver todo o histórico</Btn>;
@@ -768,7 +770,7 @@ export default function Comercial({data,update,dispatchCommand,showToast,current
     const linhaMovel=(titulo,itens)=><dl className="commercial-report-card" aria-label={titulo}>{itens.map(([rotulo,valor],i)=><div key={i}><dt>{rotulo}</dt><dd>{valor}</dd></div>)}</dl>;
     conteudo=<>
       <Titulo titulo="Relatórios comerciais" sub={`Desempenho por vendedor, origem e fase do funil · ${rel.rotulo}`} acao={<Btn v="secondary" disabled={!rel.vendedores.length} disabledReason="Não há leads nem vendas no período escolhido." onClick={()=>exportarRelatorio(rel)}>Exportar Excel</Btn>}/>
-      <FilterBar label="Período dos relatórios" layout="grid">
+      <FilterBar label="Período dos relatórios" layout="grid" align="start">
         <FieldSelect label="Período" description="Leads pela data de cadastro; vendas pela data de fechamento." value={periodoRelatorio} onChange={e=>setPeriodoRelatorio(e.target.value)} options={periodosRelatorio(today())}/>
         <FieldSelect label="Ordenar por" value={ordemRelatorio} onChange={e=>setOrdemRelatorio(e.target.value)} options={[{value:"receita",label:"Maior receita"},{value:"leads",label:"Mais leads"},{value:"vendas",label:"Mais vendas"},{value:"conversao",label:"Maior conversão"}]}/>
       </FilterBar>
@@ -802,11 +804,11 @@ export default function Comercial({data,update,dispatchCommand,showToast,current
         </table>
       </div>}</section>
       <section className="commercial-report-section" aria-labelledby="rel-funil"><h3 id="rel-funil">Funil por fase</h3>
-        {!rel.fases.some(f=>f.qtd)?<EmptyState headingLevel={3} title="Nenhum lead cadastrado no período"/>:<><p className="commercial-result-count">Leads cadastrados no período, pela etapa em que estão hoje.</p>
-        {isMobile?linhaMovel("Funil por fase",rel.fases.map(f=>[f.label,f.qtd?`${contar(f.qtd,"lead","leads")} · ${fmt(f.valor)}`:"Nenhum lead"]))
+        {!fasesComLead.length?<EmptyState headingLevel={3} title="Nenhum lead cadastrado no período"/>:<><p className="commercial-result-count">Leads cadastrados no período, pela etapa em que estão hoje.{rel.fases.some(f=>!f.qtd)&&" Fases sem lead não aparecem."}</p>
+        {isMobile?linhaMovel("Funil por fase",fasesComLead.map(f=>[f.label,`${contar(f.qtd,"lead","leads")} · ${fmt(f.valor)}`]))
         :<div className="arcd-data-table arcd-data-table--scroll"><table className="arcd-data-table__table" aria-label={`Funil por fase · ${rel.rotulo}`}>
           <thead><tr><th scope="col">Fase</th><th scope="col" data-align="end">Leads</th><th scope="col" data-align="end">Orçamento estimado</th></tr></thead>
-          <tbody>{rel.fases.map(f=><tr key={f.id}><th scope="row">{f.label}</th><td data-align="end">{f.qtd}</td><td data-align="end">{fmt(f.valor)}</td></tr>)}</tbody>
+          <tbody>{fasesComLead.map(f=><tr key={f.id}><th scope="row">{f.label}</th><td data-align="end">{f.qtd}</td><td data-align="end">{fmt(f.valor)}</td></tr>)}</tbody>
         </table></div>}</>}
       </section>
       {podeAcessarAba(currentUser,"com_real_estate")&&<p className="commercial-result-count">Inventário, VGV <TermoDica termo="VGV" dica={DEFINICOES.vgv}/> e vendas por empreendimento ficam em <Btn size="sm" v="link" onClick={()=>{setRealEstateSection("reports");onTab("com_real_estate");}}>Venda de imóveis › Relatórios dos imóveis</Btn></p>}

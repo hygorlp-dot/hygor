@@ -181,3 +181,17 @@ it('a situação inicial é um seletor e a validade anterior à emissão avisa s
   await escolher(campoDe('Situação inicial'),'ja_aprovada');
   expect(comandoDe(dispatchCommand).modoAprovacao).toBe('ja_aprovada');
 });
+
+it('falha ao salvar no detalhe avisa ali mesmo, guarda o texto e não grava o aviso junto',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:false,reason:'Sem conexão'}));
+  await montar(dispatchCommand);
+  await act(async()=>botaoPor('Começar pelo primeiro documento').click());
+  const obs=document.querySelector('[role="dialog"] textarea');
+  await act(async()=>{Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(obs,'Falta assinatura');obs.dispatchEvent(new Event('input',{bubbles:true}));});
+  await act(async()=>botaoPor('Salvar').click());
+  expect(document.querySelector('[role="dialog"] [role="alert"]').textContent).toContain('Não foi salvo.');
+  expect(obs.value).toBe('Falta assinatura');
+  await act(async()=>botaoPor('Salvar').click());
+  const [item]=Object.values(comandoDe(dispatchCommand).itens);
+  expect(item.obs).toBe('Falta assinatura');expect(item).not.toHaveProperty('falha');
+});

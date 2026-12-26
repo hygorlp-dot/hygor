@@ -140,7 +140,9 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
     frequency:"quinzenal",firstDueDate:today(),
   });
 
-  const openEmployee=employee=>{setForm({...employeeEditDraft(employee),trainings:{...EMPTY_TRAININGS,...(employee.trainings||{})}});setFormErrors({});setEmployeeSaveError('');setModal(true);};
+  // Repetir o mesmo cadastro (resposta perdida) reenvia o mesmo id e a mesma chave: não cria outra pessoa.
+  const tentativa=useRef(/** @type {{id?:string,texto?:string,chave?:string}} */ ({}));
+  const openEmployee=employee=>{tentativa.current={};setForm({...employeeEditDraft(employee),trainings:{...EMPTY_TRAININGS,...(employee.trainings||{})}});setFormErrors({});setEmployeeSaveError('');setModal(true);};
   useEffect(() => {
     const empId = sessionContext.getItem("arcd_editar_funcionario");
     if (!empId) return;
@@ -153,7 +155,10 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
 
   const savedEmployee=data.employees.find(e=>e.id===form.id);
   const savedLifecycle=savedEmployee?employeeLifecycleStatus(savedEmployee,today()):'ativo';
-  const F = key => value => setForm(f => ({ ...f, [key]: value }));
+  const F = key => value => {
+    setForm(f => ({ ...f, [key]: value }));
+    if(formErrors[key]){setFormErrors(e=>({...e,[key]:""}));setEmployeeSaveError('');}
+  };
   const obraName = id => data.obras.find(o => o.id === id)?.name || "-";
   const empAdvances = id => (data.advances||[]).filter(a => a.empId === id)
     .sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
@@ -171,7 +176,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
     if (form.workArea!=="administrativo"&&form.obra===null&&!form.id) errors.obra="Escolha a obra ou “Sem obra”.";
     setFormErrors(errors);
     if (Object.keys(errors).length) {
-      setEmployeeSaveError(Object.values(errors).join(' '));
+      setEmployeeSaveError('Confira os campos marcados.');
       window.setTimeout(()=>(document.querySelector('[role="dialog"] [aria-invalid="true"]')||nameInputRef.current)?.focus(),0);
       return;
     }
@@ -179,7 +184,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
     const before = data.employees.find(e => e.id === form.id);
     const payload = {
       ...form,
-      id: form.id || uid(),
+      id: form.id || (tentativa.current.id||=uid()),
       dailyRate: Number(form.dailyRate || 0),
       remunerationMode: ["clt","mei"].includes(form.remunerationMode)?form.remunerationMode:"daily",
       meiMonthlyValue: Number(form.meiMonthlyValue || 0),
@@ -200,13 +205,16 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
       lastObra: form.lastObra || before?.lastObra || "",
     };
 
+    const texto=JSON.stringify(payload);
+    if(tentativa.current.texto!==texto)Object.assign(tentativa.current,{texto,chave:`funcionario-salvar-${payload.id}-${uid()}`});
+    const {chave}=tentativa.current;
     setSavingEmployee(true);
     try{
     const result=await dispatchCommand(atual=>{
       const vigente=(atual.employees||[]).find(item=>item.id===payload.id);
       return {
         type:OPERATIONAL_COMMAND.EMPLOYEE_SAVED,
-        idempotencyKey:`funcionario-salvar-${payload.id}-${uid()}`,
+        idempotencyKey:chave,
         expectedVersion:Number(form.version??before?.version??0),
         payload:{employee:{...(vigente||{}),...payload}},
       };
@@ -397,7 +405,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
   const directoryFilter=(key,value)=>({search:setSearch,work:setFilterObra,status:setStatusFilter,pending:setPendingFilter,mode:setModeFilter}[key]?.(value));
   const directoryEmployee=directory.all.find(row=>row.employee.id===expandedId);
 
-  const novoFuncionario=()=>{setForm({...emptyEmp,obra:obraIdFixo||null});setFormErrors({});setEmployeeSaveError('');setModal(true);};
+  const novoFuncionario=()=>{tentativa.current={};setForm({...emptyEmp,obra:obraIdFixo||null});setFormErrors({});setEmployeeSaveError('');setModal(true);};
   return (
     <div className="anim people-workspace" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
       <PageHeader headingLevel={obraIdFixo?2:1} className="workspace-header"
@@ -457,8 +465,8 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
                 </>:<>
                 <Inp label={form.remunerationMode==="clt"?"Salário contratual mensal *":"Salário mensal para opção CLT"} type="number" value={String(form.monthlySalary||"")} onChange={F("monthlySalary")} error={formErrors.monthlySalary}/>
                 <Inp label="Matrícula do funcionário" value={form.cltPayroll?.profile?.registration||""} onChange={v=>setForm(f=>({...f,cltPayroll:{...f.cltPayroll,profile:{...f.cltPayroll?.profile,registration:v}}}))}/>
-                <Inp label="CBO do funcionário" value={form.cltPayroll?.profile?.cbo||""} onChange={v=>setForm(f=>({...f,cltPayroll:{...f.cltPayroll,profile:{...f.cltPayroll?.profile,cbo:v}}}))}/>
-                <Sel label="Categoria contratual na CCT" value={form.cltPayroll?.profile?.category||""} onChange={v=>setForm(f=>({...f,cltPayroll:{...f.cltPayroll,profile:{...f.cltPayroll?.profile,category:v}}}))} options={[{v:"",l:"Selecione"},{v:"professional",l:"Profissional"},{v:"helper",l:"Servente / ajudante"}]}/>
+                <Inp label="CBO do funcionário" description="Código da profissão no Ministério do Trabalho." value={form.cltPayroll?.profile?.cbo||""} onChange={v=>setForm(f=>({...f,cltPayroll:{...f.cltPayroll,profile:{...f.cltPayroll?.profile,cbo:v}}}))}/>
+                <Sel label="Categoria contratual na CCT" description="CCT é a convenção coletiva da categoria." value={form.cltPayroll?.profile?.category||""} onChange={v=>setForm(f=>({...f,cltPayroll:{...f.cltPayroll,profile:{...f.cltPayroll?.profile,category:v}}}))} options={[{v:"",l:"Selecione"},{v:"professional",l:"Profissional"},{v:"helper",l:"Servente / ajudante"}]}/>
                 <Inp label={form.remunerationMode==="clt"?"Diária de referência para custeio do ponto *":"Diária *"} type="number" value={form.dailyRate} onChange={F("dailyRate")} error={formErrors.dailyRate}/>
                 <Inp label="VT diário" type="number" value={form.vtDaily} onChange={F("vtDaily")} />
                 <Inp label="VR diário" type="number" value={form.vrDaily} onChange={F("vrDaily")} />

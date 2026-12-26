@@ -105,7 +105,7 @@ it('imóveis: sem portfólio a visão geral mostra só o próximo passo; unidade
  expect(el.querySelector('select')).toBeNull();
  const duas={...imoveis,unidadesImobiliarias:[...imoveis.unidadesImobiliarias,{id:'u2',empreendimentoId:'e',codigo:'202',status:'vendida',valorTabela:1}]};
  act(()=>root.render(<RealEstateCommercial {...props} section="units" commercial={duas}/>));
- escolher(el.querySelector('select[aria-label="Situação"]'),'vendida');
+ escolher([...el.querySelectorAll('label')].find(l=>l.textContent==='Situação').control,'vendida');
  expect(el.querySelectorAll('.re-unit')).toHaveLength(1);
  expect(el.querySelector('.re-unit').textContent).toContain('202');
 });
@@ -318,7 +318,7 @@ it('reserva: mostra o mínimo, confirma com resumo e grava sobre os dados vigent
 
 it('vendas de imóveis: busca por cliente e Limpar filtros',async()=>{
  const el=render(<RealEstateCommercial commercial={{...imoveis,vendasImobiliarias:[{id:'v',unidadeId:'un',leadId:'l1',valor:1000,status:'ativa'}]}} appData={{obras:[],usuarios:[admin]}} currentUser={admin} section="sales" onSave={vi.fn()} onSection={vi.fn()} onLegacyNavigate={vi.fn()}/>);
- const busca=el.querySelector('[aria-label="Buscar por imóvel ou cliente"]');
+ const busca=[...el.querySelectorAll('label')].find(l=>l.textContent==='Pesquisar por imóvel ou cliente').control;
  digitar(busca,'maria');expect(el.querySelectorAll('tbody tr')).toHaveLength(1);
  digitar(busca,'xyz');expect(el.textContent).toContain('Nenhuma venda com estes filtros');
  await clicar(el,'Limpar filtros');

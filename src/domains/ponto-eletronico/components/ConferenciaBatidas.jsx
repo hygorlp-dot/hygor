@@ -26,6 +26,12 @@ function Review({ person, date, data, obraId, dispatchAttendanceCommand, onClose
   const calculation=scheduledBreak?calculateScheduledBreak(clocks.entrada,clocks.saida,day.schedule):calculateTimekeeping({...clocks,...(parcial&&decisao!=='usufruido'?{intervaloSaida:'',intervaloRetorno:''}:{}),jornadaInicio:day.schedule?.entrada});
   const ordered=fields.every((k,i)=>clocks[k] && (!i || clocks[k]>clocks[fields[i-1]]));
   const needsReason=parcial || !!current || day.warnings.length>0 || CLOCK_FIELDS.some(k=>clocks[k]!==day.clocks[k]);
+  const motivo=!day.schedule?.working?"Defina a escala deste dia no RH."
+    :parcial&&!decisao?"Informe o intervalo usufruído."
+    :!ordered||!calculation.valid?"Preencha os horários em ordem."
+    :!selectedObraId?"Escolha a obra do lançamento."
+    :needsReason&&reason.trim().length<5?"Escreva a justificativa, com 5 letras ou mais."
+    :parcial&&reason.trim().length>150?"Reduza a justificativa para 150 letras.":"";
   const save=async()=>{
     setBusy(true);setError("");
     try {
@@ -34,7 +40,7 @@ function Review({ person, date, data, obraId, dispatchAttendanceCommand, onClose
         sourceSignature:sourceSignature(day.batidas),scheduleSignature:JSON.stringify(day.schedule)});
       if(!result?.ok){setError(result?.reason || "Não foi possível integrar. Tente novamente.");return;}
       showToast?.("Conferência salva e integrada à Gestão do ponto.");onClose();
-    } catch {setError("Integração não confirmada. Atualize e tente novamente.");}
+    } catch {setError("Não conseguimos confirmar o envio. Atualize e confira antes de tentar de novo.");}
     finally {setBusy(false);}
   };
   return <Modal wide title={`Conferir ponto de ${person.name}`} onClose={()=>!busy&&onClose()}>
@@ -53,7 +59,8 @@ function Review({ person, date, data, obraId, dispatchAttendanceCommand, onClose
       <Inp label={parcial?"Justificativa do intervalo (5 a 150 caracteres)":needsReason?"Justificativa obrigatória":"Observação da conferência"} value={reason} onChange={setReason}/>
       {ordered && calculation.valid && <p>Trabalhado: <strong>{formatMinutes(calculation.workedMinutes)}</strong> · Previsto: {formatMinutes(day.schedule?.minutes)} · Excedente: {formatMinutes(Math.max(0,calculation.workedMinutes-(day.schedule?.minutes||0)))} · Atraso de entrada: {formatMinutes(calculation.delayMinutes)}</p>}
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-      <Btn onClick={save} loading={busy} disabled={busy || (parcial && (!decisao || reason.trim().length>150)) || !day.schedule?.working || !ordered || !calculation.valid || !selectedObraId || (needsReason&&reason.trim().length<5)}>Confirmar e integrar à Gestão do ponto</Btn>
+      {motivo&&<p className="punch-caption">Para confirmar: {motivo}</p>}
+      <div className="flex flex-wrap gap-2"><Btn v="secondary" disabled={busy} onClick={onClose}>Cancelar</Btn><Btn onClick={save} loading={busy} disabled={busy || !!motivo}>Confirmar e integrar à Gestão do ponto</Btn></div>
     </div>
   </Modal>;
 }
@@ -83,7 +90,7 @@ export default function ConferenciaBatidas({ data, events, date, obraId, current
     <p className="pe-day-totals">Batidas recebidas: {people.reduce((n,p)=>n+p.day.batidas.length,0)}</p>
     <p>Integração automática conforme a escala. Pendências exigem RH.</p>
     <div className="punch-conference__filters"><Inp label="Buscar funcionário" value={search} onChange={setSearch} placeholder="Nome ou função"/><Sel label="Situação da conferência" value={filter} onChange={setFilter} options={[{v:"",l:`Todos (${people.length})`},...Object.entries(labels).map(([v,l])=>({v,l:`${l} (${people.filter(p=>p.state===v).length})`}))]}/></div>
-    {filtered.length===0?<p role="status">Nenhum funcionário encontrado.</p>:<div className="punch-conference__table"><table className="arcd-data-table__table">
+    {filtered.length===0?<p role="status">Nenhum funcionário encontrado.{(search||filter)&&<> <Btn v="secondary" size="sm" onClick={()=>{setSearch("");setFilter("");}}>Limpar filtros</Btn></>}</p>:<div className="punch-conference__table"><table className="arcd-data-table__table">
       <caption className="pe-sr-only">Batidas na obra {(data.obras||[]).find(o=>String(o.id)===String(obraId))?.name} em {date.split("-").reverse().join("/")}</caption>
       <thead><tr><th scope="col">Funcionário e escala</th><th scope="col">Batidas recebidas</th><th scope="col">Conferência e integração</th></tr></thead>
       <tbody>{filtered.map(p=><tr key={p.id}>

@@ -36,12 +36,6 @@ const encryptorPlugin=()=>({
     }else if(path.endsWith("/exceljs/lib/xlsx/xform/sheet/cf-ext/cf-rule-ext-xform.js")){
       const uuid=resolve(dirname(require.resolve("uuid/package.json")),"dist/esm-browser/v4.js");
       before="const {v4: uuidv4} = require('uuid');";after=`const {default: uuidv4} = require(${JSON.stringify(uuid)});`;
-    }else if(path.endsWith("/sha.js/hash.js")){
-      // O único consumidor deste hash no browser é exceljs-encryptor.cjs:
-      // update recebe exclusivamente o Buffer produzido por Buffer.concat.
-      // A normalização genérica/legada não participa desse contrato fechado.
-      before="var toBuffer = require('to-buffer');";
-      after='var toBuffer = function(data) { if (!Buffer.isBuffer(data)) throw new TypeError("A proteção da planilha exige Buffer."); return data; };';
     }
     if(before){
       const start=source.indexOf(before);
@@ -51,8 +45,7 @@ const encryptorPlugin=()=>({
     }
   },
   resolveId(source,importer){
-    // Worksheet usa somente SHA-512. Não enviar os outros algoritmos,
-    // cifras e protocolos de crypto-browserify para proteger uma planilha.
+    // Nenhuma tela protege planilha com senha: não enviar SHA-512 nem crypto-browserify.
     if(source==="../utils/encryptor"&&importer?.replaceAll("\\","/").endsWith("/exceljs/lib/doc/worksheet.js")){
       return fileURLToPath(new URL("../src/lib/exceljs-encryptor.cjs",import.meta.url));
     }

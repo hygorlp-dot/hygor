@@ -280,7 +280,7 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
   return <div className="pe-page">
     <PageHeader className="pe-header" title="Ponto eletrônico (app)" description="Registros recebidos do app Ponto de Obra." secondaryActions={<span><Badge color={C.orange}>Em teste: só entra na folha depois de conferida</Badge></span>}>
       <details className="pe-context-help">
-        <summary>Para que servem estes registros (situação formal)</summary>
+        <summary>O que vale destes registros</summary>
         <div className="pe-help-copy">
           <p>Estes registros são separados da Gestão do ponto e da folha. O cadastro de obras, funcionários e usuários é compartilhado com o MARCELL.</p>
           {repP ? <p>{repP.rotulo}.{repP.pendencias?.length ? ` Pendências formais: ${repP.pendencias.join("; ")}.` : ""}</p>

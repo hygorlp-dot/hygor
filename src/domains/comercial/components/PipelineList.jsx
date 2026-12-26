@@ -1,5 +1,4 @@
 import {useEffect,useState,useRef} from 'react';
-import {Alert} from '../../../components/ui/alert.jsx';
 import {useWorkspaceState} from '../../../navigation/workspace-session.jsx';
 import {useRecordPage} from '../../../design-system/data/useRecordPage.js';
 import {RecordListPagination} from '../../../design-system/data/RecordListPagination.jsx';
@@ -14,7 +13,8 @@ import {EmptyState} from '../../../design-system/patterns/FeedbackState.jsx';
 import {useBreakpoint} from '../../../hooks/useBreakpoint.js';
 import {COM_ETAPAS} from '../legacy-model.js';
 import {fmt,fmtDateFull} from '../../../legacy/format.js';
-import {SEM_PROXIMA_ACAO,nomeDaEtapa} from '../commercial-overview.js';
+import {SEM_PROXIMA_ACAO,gruposDoPipeline,nomeDaEtapa} from '../commercial-overview.js';
+import {useMoverLead} from './PipelineBoard.jsx';
 import './commercial.css';
 
 const priorities=[
@@ -50,15 +50,17 @@ function LeadRow({lead,owner,onOpen,onMove,busy,isMobile,focusOnMount}){
 /** Lista do Pipeline. Com `Board`, a mesma busca e a mesma prioridade alimentam o quadro. */
 export function PipelineList({leads,users,onOpen,onMove,busy=false,viewControl,Board,onStageSummary,now,newLead}){
  const {isMobile}=useBreakpoint();
- const [movido,setMovido]=useState(null);
- const mover=async(lead,etapa)=>{const ok=await onMove(lead,etapa);if(ok)setMovido({id:lead.id,etapa,texto:`${lead.nome} movido para ${nomeDaEtapa(etapa)}.`});return ok;};
+ const {mover,moved:movido,aviso}=useMoverLead(leads,onMove,busy);
  const [query,setQuery]=useWorkspaceState('com_funil','mobileQuery','');
  const [priority,setPriority]=useWorkspaceState('com_funil','mobilePriority','all');
  const [owner,setOwner]=useWorkspaceState('com_funil','responsavel','');
- const rows=pipelineRows(owner?leads.filter(l=>owner==='sem'?!l.responsavelId:l.responsavelId===owner):leads,query,priority),pagination=useRecordPage('com_funil',rows,JSON.stringify([query,priority,owner]));
- const priorityControl=<><Select label="Prioridade" value={priority} onChange={e=>setPriority(e.target.value)} options={priorities}/>
+ const [faseEscolhida,setFase]=useWorkspaceState('com_funil','fase','');
+ const fases=gruposDoPipeline(leads,{incluirEncerradas:true}),fase=fases.some(f=>f.id===faseEscolhida)?faseEscolhida:'';
+ const doQuadro=pipelineRows(owner?leads.filter(l=>owner==='sem'?!l.responsavelId:l.responsavelId===owner):leads,query,priority),daFase=new Set(fases.find(f=>f.id===fase)?.etapas.flatMap(e=>e.leads)),rows=fase?doQuadro.filter(l=>daFase.has(l)):doQuadro,pagination=useRecordPage('com_funil',rows,JSON.stringify([query,priority,owner,fase]));
+ const priorityControl=<><Select label="Fase" value={fase} onChange={e=>setFase(e.target.value)} options={[{value:'',label:'Todas as fases'},...fases.map(f=>({value:f.id,label:f.label}))]}/>
+  <Select label="Prioridade" value={priority} onChange={e=>setPriority(e.target.value)} options={priorities}/>
   <Select label="Responsável" value={owner} onChange={e=>setOwner(e.target.value)} options={[{value:'',label:'Todos os responsáveis'},{value:'sem',label:'Sem responsável'},...users.map(u=>({value:u.id,label:u.nome}))]}/></>;
- const active=[priorities.find(option=>option.value===priority&&option.value!=='all')?.label,owner&&(users.find(u=>u.id===owner)?.nome||'Sem responsável')].filter(Boolean);
+ const active=[fases.find(f=>f.id===fase)?.label,priorities.find(option=>option.value===priority&&option.value!=='all')?.label,owner&&(users.find(u=>u.id===owner)?.nome||'Sem responsável')].filter(Boolean);
  return <>
   <FilterBar label="Busca e prioridades do Pipeline" layout="grid">
    <Input label="Pesquisar no Pipeline" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nome, serviço, telefone ou e-mail"/>
@@ -68,9 +70,9 @@ export function PipelineList({leads,users,onOpen,onMove,busy=false,viewControl,B
    {viewControl}
    {priorityControl}
   </TaskDisclosure>}
-  {!Board&&<div role="status" className={movido?undefined:'sr-only'}>{movido&&<Alert role="none">{movido.texto}</Alert>}</div>}
+  {!Board&&aviso}
   {!Board&&<RecordListPagination pagination={pagination} label="oportunidades" singular="oportunidade"/>}
-  {!rows.length&&(!leads.length?<EmptyState title="Nenhum lead no Pipeline" description="Cadastre o primeiro contato. Ele entra na etapa Novo lead." action={newLead}/>:<EmptyState title="Nenhuma oportunidade com estes filtros" description="Ajuste a prioridade ou limpe a busca para consultar as demais oportunidades." action={<Button variant="secondary" onClick={()=>{setQuery('');setPriority('all');setOwner('');}}>Limpar filtros</Button>}/>)}
-  {Board?rows.length>0&&<Board leads={rows} users={users} onOpen={onOpen} onMove={onMove} busy={busy} onStageSummary={onStageSummary} now={now}/>:pagination.rows.map(lead=><LeadRow key={`${lead.id}:${lead.etapa}`} lead={lead} owner={users.find(u=>u.id===lead.responsavelId)?.nome} onOpen={onOpen} onMove={mover} busy={busy} isMobile={isMobile} focusOnMount={movido?.id===lead.id&&movido?.etapa===lead.etapa}/>)}
+  {!rows.length&&(!leads.length?<EmptyState title="Nenhum lead no Pipeline" description="Cadastre o primeiro contato. Ele entra na etapa Novo lead." action={newLead}/>:<EmptyState title="Nenhuma oportunidade com estes filtros" description="Ajuste a prioridade ou limpe a busca para consultar as demais oportunidades." action={<Button variant="secondary" onClick={()=>{setQuery('');setPriority('all');setOwner('');setFase('');}}>Limpar filtros</Button>}/>)}
+  {Board?doQuadro.length>0&&<Board fase={fase} leads={doQuadro} users={users} onOpen={onOpen} onMove={onMove} busy={busy} onStageSummary={onStageSummary} now={now}/>:pagination.rows.map(lead=><LeadRow key={`${lead.id}:${lead.etapa}`} lead={lead} owner={users.find(u=>u.id===lead.responsavelId)?.nome} onOpen={onOpen} onMove={mover} busy={busy} isMobile={isMobile} focusOnMount={movido?.id===lead.id&&movido?.etapa===lead.etapa}/>)}
  </>;
 }

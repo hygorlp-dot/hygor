@@ -1,4 +1,5 @@
-import {useMemo,useState} from "react";
+import {useMemo,useRef,useState} from "react";
+import {chaveDaTentativa} from "../dre/tentativa-despesa.js";
 import {Button} from "../../design-system/primitives/Button.jsx";
 import {Dialog} from "../../design-system/primitives/Dialog.jsx";
 import {Input} from "../../design-system/primitives/Input.jsx";
@@ -28,13 +29,29 @@ import "./work-cash.css";
 
 const newMovement = type=>({id:uid(),data:today(),tipo:type,categoria:type==="aporte"?"aporte":"material",descricao:"",valor:"",comprovante:""});
 
-export default function WorkCashView({data,currentUser,dispatchCommand,showToast,categories,onReport}){
+const cabecalho=<PageHeader className="workspace-header" title="Caixa da obra" description="Saldo, movimentações e comprovantes por obra."/>;
+
+/** Sem obra com caixa a tela não se liga à obra em foco: o topo não pede uma escolha que não muda nada. */
+export default function WorkCashView(props){
+  const {navigate}=useWorkflow();
+  if((props.data.obras||[]).some(work=>work.hasCaixa&&active(work)))return <WorkCash {...props}/>;
+  const selected=workContextObraId();
+  const canOpenWorks=Boolean(navigate)&&podeAcessarAba(props.currentUser,"obras");
+  return <div className="work-cash">{cabecalho}
+    <EmptyState title="Nenhuma obra com caixa ativado" description={`O caixa da obra guarda o dinheiro entregue ao mestre ou ao encarregado para pequenas despesas. ${canOpenWorks?"Para usar, abra Obras, edite a obra e marque Esta obra possui caixa de obra.":"Peça a quem cadastra obras para marcar Esta obra possui caixa de obra."}`} action={canOpenWorks&&<Button variant="secondary" onClick={()=>navigate("obras",...(selected?[{obraId:selected}]:[]))}>Abrir Obras</Button>}/>
+  </div>;
+}
+
+function WorkCash({data,currentUser,dispatchCommand,showToast,categories,onReport}){
   const {intent,navigate}=useWorkflow();
   const works=data.obras || [];
   const enabled=works.filter(work=>work.hasCaixa && active(work));
   const [selected,setSelected]=useState(()=>workContextObraId() || enabled[0]?.id || "");
   const [form,setForm]=useState(null);
   const [pending,setPending]=useState(false);
+  const [tentou,setTentou]=useState(false);
+  const formRef=useRef(null);
+  const tentativaRef=useRef(null);
   const [mes,setMes]=useWorkspaceState("caixa","mes","",selected);
   const [busca,setBusca]=useWorkspaceState("caixa","busca","",selected);
   useSyncedWorkObra(selected,setSelected,{allowedIds:works.map(work=>work.id),fixed:form?selected:""});
@@ -54,16 +71,24 @@ export default function WorkCashView({data,currentUser,dispatchCommand,showToast
   const pagina=useRecordPage("caixa",filtradas,JSON.stringify([mesAtivo,termo,opening]),selected);
   const amount=toCents(form?.valor);
   const nextBalance=cash.saldo+(form?.tipo==="aporte"?amount:-amount)/100;
-  const canSave=amount>0 && isFinancialDate(form?.data) && (form.tipo==="aporte" || toCents(nextBalance)>=0);
+  const passaDoSaldo=amount>0 && form?.tipo!=="aporte" && toCents(nextBalance)<0;
+  const erroData=!isFinancialDate(form?.data)&&"Informe a data.";
+  const erroValor=passaDoSaldo?"A despesa supera o saldo do caixa.":!(amount>0)&&"Informe um valor maior que zero.";
+  const abrir=type=>{setTentou(false);setForm(newMovement(type));};
   const setField=(key,value)=>setForm(current=>({...current,[key]:value}));
 
   const save=async event=>{
     event.preventDefault();
-    if(!canManage||!obra||!canSave||!dispatchCommand||pending)return;
+    if(!canManage||!obra||!dispatchCommand||pending)return;
+    if(erroData||erroValor){
+      setTentou(true);
+      requestAnimationFrame(()=>formRef.current?.querySelector('[aria-invalid="true"]')?.focus());
+      return;
+    }
     setPending(true);
     try{
       const result=await dispatchCommand({
-        type:WORK_CASH_COMMAND.WORK_CASH_MOVEMENT_CREATED,idempotencyKey:`work-cash-create-${form.id}`,expectedVersion:0,
+        type:WORK_CASH_COMMAND.WORK_CASH_MOVEMENT_CREATED,idempotencyKey:chaveDaTentativa(tentativaRef,`work-cash-create-${form.id}`,{...form,obraId:obra.id}),expectedVersion:0,
         payload:{movement:{...form,obraId:obra.id,valor:amount/100}},
       });
       if(!result?.ok)throw new Error(result?.reason || "Não foi possível registrar o movimento.");
@@ -94,8 +119,7 @@ export default function WorkCashView({data,currentUser,dispatchCommand,showToast
 
   const history=(data.caixaObra||[]).filter(item=>item.obraId===obra?.id&&!active(item));
   return <div className="work-cash">
-    <PageHeader className="workspace-header" title="Caixa da obra" description="Saldo, movimentações e comprovantes por obra."/>
-    {!enabled.length ? <EmptyState title="Nenhuma obra com caixa ativado" description={canOpenWorks?"O caixa da obra guarda o dinheiro entregue ao mestre ou ao encarregado para pequenas despesas. Para usar, abra Obras, edite a obra e marque Esta obra possui caixa de obra.":"O caixa da obra guarda o dinheiro entregue ao mestre ou ao encarregado para pequenas despesas. Peça a quem cadastra obras para marcar Esta obra possui caixa de obra."} action={canOpenWorks&&<Button variant="secondary" onClick={()=>navigate("obras",...(selected?[{obraId:selected}]:[]))}>Abrir Obras</Button>}/> : <>
+    {cabecalho}
       <Select label="Obra do caixa" value={selected} disabled={Boolean(form)} onChange={event=>setSelected(event.target.value)}>
         {!obra&&<option value={selected} disabled>{works.find(work=>work.id===selected)?.name || "Obra não disponível"} · Caixa não ativado</option>}
         {enabled.map(work=><option key={work.id} value={work.id}>{work.name}</option>)}
@@ -112,8 +136,8 @@ export default function WorkCashView({data,currentUser,dispatchCommand,showToast
             <div className="mrc-kpi-strip__item" data-tone={value<0?"danger":undefined} key={label}><dt className="mrc-kpi__label">{label}</dt><dd className="mrc-kpi__value">{fmt(value)}</dd><dd className="mrc-kpi__detail">{detail}</dd></div>)}
         </dl>
         {canManage&&<div className="work-cash__actions">
-          <Button disabled={pending} onClick={()=>setForm(newMovement("despesa"))}>Registrar despesa</Button>
-          <Button variant="secondary" disabled={pending} onClick={()=>setForm(newMovement("aporte"))}>Registrar entrada</Button>
+          <Button disabled={pending} onClick={()=>abrir("despesa")}>Registrar despesa</Button>
+          <Button variant="secondary" disabled={pending} onClick={()=>abrir("aporte")}>Registrar entrada</Button>
         </div>}
         {!canManage&&<ScopeNote title="Só consulta">Seu perfil vê o caixa, mas não registra nem cancela lançamentos.</ScopeNote>}
         <section className="work-cash__panel" aria-label="Extrato do caixa">
@@ -124,7 +148,7 @@ export default function WorkCashView({data,currentUser,dispatchCommand,showToast
             <option value="">Todos os meses</option>{meses.map(item=><option key={item} value={item}>{item.split("-").reverse().join("/")}</option>)}
           </Select>}</div>}
           {opening&&!focused&&<p role="status">O movimento de origem não está disponível neste caixa.</p>}
-          {!rows.length&&<EmptyState inset title="Nenhum movimento no caixa" description="Para recursos que passaram pelo banco, comece na Conciliação. A transferência aparece aqui com o vínculo bancário."/>}
+          {!rows.length&&<EmptyState inset title="Nenhum movimento no caixa" description={`${canManage?"Use Registrar entrada para o dinheiro entregue à obra. ":""}Se o valor passou pelo banco, comece na Conciliação: a transferência aparece aqui com o vínculo bancário.`}/>}
           {rows.length>0&&!filtradas.length&&<EmptyState inset title="Nenhum lançamento nesta busca" action={<Button variant="secondary" onClick={()=>{setBusca("");setMes("");}}>Ver todos</Button>}/>}
           {pagina.rows.map(movement=>{
             const transaction=(data.transacoes||[]).find(item=>movement.transacaoId && item.id===movement.transacaoId && active(item));
@@ -163,22 +187,21 @@ export default function WorkCashView({data,currentUser,dispatchCommand,showToast
           <ul>{history.map(item=><li key={item.id}>{item.descricao || workCashNature(item)} · {fmt(item.valor)}{item.motivoCancelamento ? ` · ${item.motivoCancelamento}` : ""}</li>)}</ul>
         </TaskDisclosure>}
       </>}
-    </>}
     {form&&obra&&<Dialog open title={form.tipo==="aporte"?"Registrar entrada":"Registrar despesa"} onOpenChange={()=>!pending&&setForm(null)}>
-      <form className="work-cash" onSubmit={save}>
+      <form ref={formRef} noValidate className="work-cash" onSubmit={save}>
         <p>Obra do lançamento <strong>{obra.name}</strong></p>
-        <Input label="Data" type="date" required value={form.data} onChange={event=>setField("data",event.target.value)}/>
+        <Input label="Data" type="date" required error={tentou&&erroData||undefined} value={form.data} onChange={event=>setField("data",event.target.value)}/>
         {form.tipo==="despesa"&&<Select label="Categoria" value={form.categoria} onChange={event=>setField("categoria",event.target.value)}
           options={categories.map(item=>({value:item.v,label:item.l}))}/>}
         <Input label="Descrição" description="Identifica o lançamento no extrato. Em branco, aparece só o tipo." value={form.descricao} onChange={event=>setField("descricao",event.target.value)}/>
-        <Input label="Valor (R$)" type="number" inputMode="decimal" required min=".01" step=".01" error={amount>0&&form.tipo!=="aporte"&&toCents(nextBalance)<0?"A despesa supera o saldo do caixa.":undefined}
+        <Input label="Valor (R$)" type="number" inputMode="decimal" required min=".01" step=".01" error={(tentou||passaDoSaldo)&&erroValor||undefined}
           value={form.valor} onChange={event=>setField("valor",event.target.value)}/>
         <Input label="Referência da nota ou comprovante" value={form.comprovante} onChange={event=>setField("comprovante",event.target.value)}/>
         {amount>0&&<p role="status">Saldo após o lançamento <strong>{fmt(nextBalance)}</strong></p>}
         <p>{form.tipo==="aporte"?"Se o valor veio do banco, registre o vínculo pela Conciliação.":"Se a despesa já veio de Compras ou da Conciliação, consulte o registro de origem antes de lançar."}</p>
         <div className="work-cash__actions">
           <Button variant="quiet" disabled={pending} onClick={()=>setForm(null)}>Cancelar</Button>
-          <Button type="submit" loading={pending} loadingLabel="Registrando…" disabled={!canSave} disabledReason={amount>0&&isFinancialDate(form.data)?"A despesa supera o saldo do caixa.":"Informe o valor e a data."}>{form.tipo==="aporte"?"Registrar entrada":"Registrar despesa"}</Button>
+          <Button type="submit" loading={pending} loadingLabel="Registrando…">{form.tipo==="aporte"?"Registrar entrada":"Registrar despesa"}</Button>
         </div>
       </form>
     </Dialog>}

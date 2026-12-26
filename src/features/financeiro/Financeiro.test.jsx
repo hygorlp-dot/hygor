@@ -61,3 +61,16 @@ it('nota sem obra, número e valor marca os três campos, foca o primeiro e não
   expect(document.querySelector('.invoice-conference-modal').textContent).toContain('Escolha a obra.');
   expect(dispatchCommand).not.toHaveBeenCalled();
 });
+
+it('repetir o recebimento que falhou leva o mesmo id e a mesma chave, mesmo depois de reabrir a janela',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:false,reason:'Sem conexão'}));
+  const data={obras:[{id:'o',name:'Obra A',status:'active'}],employees:[],funcionarios:[],notasFiscais:[],pedidos:[],medicoes:[],payments:[],outrasDesp:[],despesasEmpresa:[],fechamentosFinanceiros:[],config:{}};
+  await act(async()=>root.render(<Financeiro data={data} update={vi.fn()} showToast={vi.fn()} currentUser={{id:'a',nome:'Admin',role:'admin'}} onOpenWork={vi.fn()} dispatchCommand={dispatchCommand}/>));
+  const visao=[...container.querySelectorAll('button,option')].find(el=>el.textContent==='Visão financeira');
+  await act(async()=>{if(visao.tagName==='OPTION'){const s=visao.closest('select');s.value=visao.value;s.dispatchEvent(new Event('change',{bubbles:true}));}else visao.click();});
+  await act(async()=>botao('Novo').click());
+  await act(async()=>botao('Salvar').click());await act(async()=>botao('Salvar').click());
+  await act(async()=>botao('Cancelar').click());await act(async()=>botao('Novo').click());await act(async()=>botao('Salvar').click());
+  const [a,b,c]=dispatchCommand.mock.calls.map(([criar])=>criar());
+  expect(b).toEqual(a);expect(c).toEqual(a);
+});

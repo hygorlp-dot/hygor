@@ -55,7 +55,7 @@ const Dado=({label,children})=><div><p style={{fontSize:"var(--arcd-type-caption
 const Barra=({label,value})=><div className="grid gap-1">
   <p style={{display:"flex",justifyContent:"space-between",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}><span>{label}</span><strong>{pct1(value)}</strong></p>
   <div aria-hidden="true" style={{height:5,background:"var(--arcd-border-default)",borderRadius:"var(--arcd-radius-pill)",overflow:"hidden"}}>
-    <div style={{height:"100%",width:`${Math.min(value,100)}%`,background:"var(--arcd-action-primary)"}}/>
+    <div style={{height:"100%",width:`${Math.min(value,100)}%`,background:"var(--arcd-text-secondary)"}}/>
   </div>
 </div>;
 
@@ -109,7 +109,38 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
   };
   const [form, setForm] = useState(emptyM);
   const [tentou, setTentou] = useState(false);
-  useEffect(()=>setTentou(false),[modal]);
+  useEffect(()=>{
+    setTentou(false);
+    Object.values(tentativas.current).forEach(tentativa=>{tentativa.fechada=true;});
+  },[modal,gerarModal,Boolean(pagarModal),Boolean(billingModal)]);
+  const apontarErro = () => {setTentou(true);requestAnimationFrame(()=>document.querySelector('[role="dialog"] [aria-invalid="true"]')?.focus());};
+  // Se a resposta se perder, tentar de novo com o mesmo conteúdo repete ids e chave: o servidor
+  // reconhece o comando e não grava duas vezes. Corrigir na mesma janela troca só a chave, então o
+  // servidor recusa o segundo cadastro do mesmo id em vez de duplicar.
+  const tentativas = useRef({});
+  const enviar = async (tipo, conteudo, comando, falha) => {
+    if (!dispatchCommand || measurementCommandPending) return null;
+    const texto = JSON.stringify(conteudo);
+    const anterior = tentativas.current[tipo];
+    const ids = anterior?.texto === texto ? anterior.ids : anterior && !anterior.fechada ? {...anterior.ids,chave:""} : {};
+    tentativas.current[tipo] = {texto, ids};
+    setMeasurementCommandPending(true);
+    try {
+      const montado = comando(nome=>ids[nome]||=uid());
+      const completar = base => ({...base,idempotencyKey:`client-measurement-${tipo}-${ids.chave||=uid()}`,
+        actorId:currentUser?.id||"",actorName:currentUser?.nome||""});
+      const result = await dispatchCommand(typeof montado==="function"?atual=>completar(montado(atual)):completar(montado));
+      if (!result?.ok) throw new Error(result?.reason||falha);
+      delete tentativas.current[tipo];
+      return result;
+    } catch (error) {
+      showToast(error.message||falha,"error");
+      return null;
+    } finally {
+      setMeasurementCommandPending(false);
+    }
+  };
+  const versaoAtual = (atual, id) => Number((atual.medicoes||[]).find(item=>item.id===id)?.version||0);
   const F = k => v => setForm(f => ({ ...f, [k]: v }));
 
   const obra = useMemo(() => data.obras.find(o => o.id === selObra), [data.obras, selObra]);
@@ -197,36 +228,26 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
   const saveMedicao = async() => {
     if(!dispatchCommand||measurementCommandPending)return;
     if(Object.values(errosForm).some(Boolean)){
-      setTentou(true);requestAnimationFrame(()=>document.querySelector('[role="dialog"] [aria-invalid="true"]')?.focus());return;
+      apontarErro();return;
     }
-    setMeasurementCommandPending(true);
-    try {
-      const previsto = calcPrevisto(form, obra);
-      const periodo  = form.tipo==="percentual"
-        ? Math.max(0, Number(form.percentualAcumulado||0) - prevAcumulado(form.competencia, editId||undefined)) : 0;
-      const id=editId||uid();
-      const receiptId=form.recebido&&!editId?uid():"";
-      const result=await dispatchCommand(atual=>{
-        const vigente=(atual.medicoes||[]).find(item=>item.id===id);
-        return {
-          type:OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_SAVED,
-          idempotencyKey:`client-measurement-save-${id}-${uid()}`,
-          expectedVersion:Number(vigente?.version||0),
-          actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
-          payload:{
-            measurement:{...form,id,obraId:selObra,valorPrevisto:previsto,percentualPeriodo:periodo},
-            receiptId,
-          },
-        };
+    const previsto = calcPrevisto(form, obra);
+    const periodo  = form.tipo==="percentual"
+      ? Math.max(0, Number(form.percentualAcumulado||0) - prevAcumulado(form.competencia, editId||undefined)) : 0;
+    const result = await enviar("save",[selObra,editId,form],novo=>{
+      const id=editId||novo("medicao");
+      const receiptId=form.recebido&&!editId?novo("recebimento"):"";
+      return atual=>({
+        type:OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_SAVED,
+        expectedVersion:versaoAtual(atual,id),
+        payload:{
+          measurement:{...form,id,obraId:selObra,valorPrevisto:previsto,percentualPeriodo:periodo},
+          receiptId,
+        },
       });
-      if(!result?.ok)throw new Error(result?.reason||"O servidor não confirmou a medição.");
-      setModal(false);
-      showToast(editId ? "Medição atualizada." : "Medição registrada.");
-    } catch (error) {
-      showToast(error.message||"Não foi possível salvar a medição.","error");
-    } finally {
-      setMeasurementCommandPending(false);
-    }
+    },"Não foi possível salvar a medição.");
+    if(!result)return;
+    setModal(false);
+    showToast(editId ? "Medição atualizada." : "Medição registrada.");
   };
 
   //  Geração automática de parcelas fixas
@@ -274,7 +295,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
       const existeEntrada = (data.medicoes||[]).some(x=>x.obraId===selObra && x.numeroParcela==="E" && active(x));
       if (!existeEntrada || gerarOpts.sobreescrever) {
         novas.push({
-          id: uid(), obraId: selObra,
+          obraId: selObra,
           competencia: obra.contractStart.slice(0,7),
           dataVencimento: obra.entradaDate,
           numeroParcela: "E",
@@ -312,7 +333,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
       if (existe && !gerarOpts.sobreescrever) continue;
 
       novas.push({
-        id: uid(), obraId: selObra, competencia: comp,
+        obraId: selObra, competencia: comp,
         dataVencimento: dataVenc,
         numeroParcela: numParcela,
         tipo: tipo==="admin_only" ? "admin_pct" : "mensal_fixo",
@@ -336,30 +357,21 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
         description:`${fmt(trocadas.reduce((s,m)=>s+Number(m.valorPrevisto||0),0))} em cobranças lançadas serão cancelados e ficam no histórico. ${contar(novas.length,"parcela nova entra","parcelas novas entram")} no lugar.`})) return;
     }
 
-    setMeasurementCommandPending(true);
-    try {
-      const result=await dispatchCommand(()=>({
-        type:OPERATIONAL_COMMAND.CLIENT_MEASUREMENTS_GENERATED,
-        idempotencyKey:`client-measurements-generate-${selObra}-${uid()}`,
-        actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
-        payload:{obraId:selObra,measurements:novas,overwrite:gerarOpts.sobreescrever},
-      }));
-      if(!result?.ok)throw new Error(result?.reason||"O servidor não confirmou as parcelas.");
-      setGerarModal(false);
-      showToast(`${novas.length} parcelas geradas!${tipo==="admin_only"||tipo==="fixed_labor_admin"?" Calcule o valor Admin % mês a mês conforme executado.":""}`);
-    } catch (error) {
-      showToast(error.message||"Não foi possível gerar as parcelas.","error");
-      return;
-    } finally {
-      setMeasurementCommandPending(false);
-    }
+    let geradas=[];
+    const result=await enviar("generate",[novas,gerarOpts.sobreescrever],novo=>{
+      geradas=novas.map((n,i)=>({id:novo(`parcela${i}`),...n}));
+      return ()=>({type:OPERATIONAL_COMMAND.CLIENT_MEASUREMENTS_GENERATED,payload:{obraId:selObra,measurements:geradas,overwrite:gerarOpts.sobreescrever}});
+    },"Não foi possível gerar as parcelas.");
+    if(!result)return;
+    setGerarModal(false);
+    showToast(`${contar(novas.length,"parcela gerada","parcelas geradas")}.${tipo==="admin_only"||tipo==="fixed_labor_admin"?" Calcule o valor Admin % mês a mês conforme executado.":""}`);
 
     // Parcelas que ja nasceram vencidas (contrato retroativo): em vez de
     // deixa-las todas em aberto, perguntamos uma a uma se o pagamento saiu
     // na data do contrato. Quem gera parcela de um contrato que comecou em
     // marco normalmente ja recebeu as primeiras.
     const hoje = today();
-    const vencidas = novas
+    const vencidas = geradas
       .filter(n => n.numeroParcela!=="E" && n.dataVencimento && n.dataVencimento <= hoje && Number(n.valorPrevisto||0) > 0)
       .sort((a,b) => a.dataVencimento.localeCompare(b.dataVencimento));
     if (vencidas.length) {
@@ -376,45 +388,32 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
 
   //  Conciliacao das parcelas vencidas recem-geradas
   const aplicarDecisoesParcelas = async decisoes => {
-    if(!dispatchCommand||measurementCommandPending)return {ok:false};
-    if(!Object.values(decisoes||{}).some(decisao=>decisao&&decisao.modo!=="aberto")){
-      return {ok:true};
-    }
-    setMeasurementCommandPending(true);
-    try{
-      const result=await dispatchCommand(atual=>{
-        const changes=Object.entries(decisoes||{}).flatMap(([id,decisao])=>{
-          if(!decisao||decisao.modo==="aberto")return [];
-          const measurement=(atual.medicoes||[]).find(item=>item.id===id);
-          if(!measurement)return [];
-          const balance=Number(measurement.valorPrevisto||0)-totalRecebidoMedicao(measurement);
-          if(balance<=0.01)return [];
-          return [{
-            measurementId:id,expectedVersion:Number(measurement.version||0),action:"receive",
-            receipt:{
-              id:uid(),valor:balance,
-              data:decisao.modo==="vencimento"
-                ?measurement.dataVencimento
-                :(decisao.dataOutra||measurement.dataVencimento),
-              origem:"revisao_vencidas",
-            },
-          }];
-        });
-        return {
-          type:OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_RECEIPTS_CHANGED,
-          idempotencyKey:`client-measurement-overdue-${uid()}`,
-          actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
-          payload:{changes},
-        };
-      });
-      if(!result?.ok)throw new Error(result?.reason||"O servidor não confirmou os recebimentos.");
-      return result;
-    }catch(error){
-      showToast(error.message||"Não foi possível revisar as parcelas vencidas.","error");
-      return {ok:false};
-    }finally{
-      setMeasurementCommandPending(false);
-    }
+    if(!Object.values(decisoes).some(decisao=>decisao.modo!=="aberto"))return true;
+    return enviar("overdue",decisoes,novo=>atual=>({
+      type:OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_RECEIPTS_CHANGED,
+      payload:{changes:Object.entries(decisoes).flatMap(([id,decisao])=>{
+        if(decisao.modo==="aberto")return [];
+        const measurement=(atual.medicoes||[]).find(item=>item.id===id);
+        if(!measurement)return [];
+        const balance=Number(measurement.valorPrevisto||0)-totalRecebidoMedicao(measurement);
+        if(balance<=0.01)return [];
+        return [{
+          measurementId:id,expectedVersion:Number(measurement.version||0),action:"receive",
+          receipt:{
+            id:novo(id),valor:balance,
+            data:decisao.modo==="vencimento"
+              ?measurement.dataVencimento
+              :(decisao.dataOutra||measurement.dataVencimento),
+            origem:"revisao_vencidas",
+          },
+        }];
+      })},
+    }),"Não foi possível revisar as parcelas vencidas.");
+  };
+  const concluirVencidas = async(decisoes,mensagem)=>{
+    if(!await aplicarDecisoesParcelas(decisoes))return;
+    setConciliar(null);
+    showToast(mensagem);
   };
 
   // Guarda a resposta atual e avanca. O banco de dados recebe uma unica
@@ -425,10 +424,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
     const decisoes={...(conciliar.decisoes||{}),[id]:{modo:conciliar.modo,dataOutra:conciliar.dataOutra}};
     const prox = conciliar.idx + 1;
     if (prox >= conciliar.fila.length) {
-      const result=await aplicarDecisoesParcelas(decisoes);
-      if(!result.ok)return;
-      setConciliar(null);
-      showToast(`${contar(conciliar.fila.length,"parcela vencida revisada","parcelas vencidas revisadas")}.`);
+      await concluirVencidas(decisoes,`${contar(conciliar.fila.length,"parcela vencida revisada","parcelas vencidas revisadas")}.`);
     } else {
       setConciliar(c => ({ ...c, decisoes, idx: prox, modo:"vencimento", dataOutra: today() }));
     }
@@ -440,19 +436,16 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
     const restantes = conciliar.fila.slice(conciliar.idx);
     const decisoes={...(conciliar.decisoes||{})};
     restantes.forEach(id=>{decisoes[id]={modo:"vencimento",dataOutra:""};});
-    const result=await aplicarDecisoesParcelas(decisoes);
-    if(!result.ok)return;
-    setConciliar(null);
-    showToast(`${contar(restantes.length,"parcela marcada como paga","parcelas marcadas como pagas")} no vencimento.`);
+    await concluirVencidas(decisoes,`${contar(restantes.length,"parcela marcada como paga","parcelas marcadas como pagas")} no vencimento.`);
   };
 
   const conciliarDecidirDepois = async() => {
-    if (!conciliar) return;
-    if (Object.keys(conciliar.decisoes||{}).length) {
-      const result=await aplicarDecisoesParcelas(conciliar.decisoes);
-      if(!result.ok)return;
-    }
-    setConciliar(null);
+    if (!conciliar || measurementCommandPending) return;
+    const pagas=Object.values(conciliar.decisoes||{}).filter(decisao=>decisao.modo!=="aberto").length;
+    if (pagas && await confirmar({title:"Salvar as respostas já dadas?",confirmLabel:"Salvar respostas",cancelLabel:"Fechar sem salvar",
+      description:`${contar(pagas,"parcela será registrada como paga","parcelas serão registradas como pagas")}. As demais continuam em aberto.`})) {
+      await concluirVencidas(conciliar.decisoes,"Respostas salvas.");
+    } else setConciliar(null);
   };
 
   const deleteMedicao = async m => {
@@ -461,107 +454,61 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
     const motivo=await pedirMotivo({title:`Cancelar a medição de ${compLabel(m.competencia)}?`,confirmLabel:"Cancelar medição",
       description:`${m.descricao?`${m.descricao} · `:""}${fmt(m.valorPrevisto)} · ${obra?.name||""}. A cobrança sai de A receber e fica no histórico.`});
     if(!motivo)return;
-    setMeasurementCommandPending(true);
-    try {
-      const result=await dispatchCommand(atual=>{
-        const vigente=(atual.medicoes||[]).find(item=>item.id===id);
-        return {
-          type:OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_CANCELLED,
-          idempotencyKey:`client-measurement-cancel-${id}-${uid()}`,
-          expectedVersion:Number(vigente?.version||0),
-          actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
-          payload:{measurementId:id,reason:motivo},
-        };
-      });
-      if(!result?.ok)throw new Error(result?.reason||"O servidor não confirmou o cancelamento.");
-      showToast("Medição cancelada e preservada para auditoria.");
-    } catch (error) {
-      showToast(error.message||"Não foi possível cancelar a medição.","error");
-    } finally {
-      setMeasurementCommandPending(false);
-    }
+    if(await enviar("cancel",[id,motivo],()=>atual=>({
+      type:OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_CANCELLED,expectedVersion:versaoAtual(atual,id),payload:{measurementId:id,reason:motivo},
+    }),"Não foi possível cancelar a medição."))showToast("Medição cancelada e preservada para auditoria.");
   };
 
   const fecharAdministracao=async(m,adminAmount)=>{
     if(!dispatchCommand||measurementCommandPending)return;
     if(!await confirmar({title:`Fechar a administração de ${compLabel(m.competencia)}?`,confirmLabel:"Fechar valor",
       description:`${fmt(adminAmount)} entram na cobrança de ${obra?.name||""}. Custos lançados depois não mudam este valor.`}))return;
-    setMeasurementCommandPending(true);
-    try{
-      const result=await dispatchCommand(atual=>{
-        const vigente=(atual.medicoes||[]).find(item=>item.id===m.id);
-        return {
-          type:OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_ADMIN_CLOSED,
-          idempotencyKey:`client-measurement-admin-${m.id}-${uid()}`,
-          expectedVersion:Number(vigente?.version||0),
-          actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
-          payload:{measurementId:m.id,adminAmount},
-        };
-      });
-      if(!result?.ok)throw new Error(result?.reason||"O servidor não confirmou o fechamento.");
-      showToast(`Fechado: administração de ${fmt(adminAmount)} aplicada à medição.`);
-    }catch(error){
-      showToast(error.message||"Não foi possível fechar a administração.","error");
-    }finally{
-      setMeasurementCommandPending(false);
-    }
+    if(await enviar("admin",[m.id,adminAmount],()=>atual=>({
+      type:OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_ADMIN_CLOSED,expectedVersion:versaoAtual(atual,m.id),payload:{measurementId:m.id,adminAmount},
+    }),"Não foi possível fechar a administração."))showToast(`Fechado: administração de ${fmt(adminAmount)} aplicada à medição.`);
   };
 
   const receiptCents = toCents(pagarModal?.valor);
   const receiptBalanceCents = pagarModal ? toCents(saldoReceber(pagarModal.m)) : 0;
-  const canSubmitReceipt = pagarModal?.reverse ? pagarModal.reason.trim().length > 0
-    : isFinancialDate(pagarModal?.data) && receiptCents > 0 && receiptCents <= receiptBalanceCents;
-  const canSubmitBilling = billingModal && (!billingModal.emissao || isFinancialDate(billingModal.emissao))
-    && (!billingModal.vencimento || isFinancialDate(billingModal.vencimento))
-    && Number(billingModal.retencao) >= 0 && toCents(billingModal.retencao) <= toCents(billingModal.m.valorPrevisto);
+  // Recusas do recebimento e da cobrança, ditas no campo ao confirmar.
+  const errosRecebimento = !pagarModal ? {} : pagarModal.reverse
+    ? {motivo:pagarModal.reason.trim() ? "" : "Informe o motivo do estorno."}
+    : {valor:receiptCents>receiptBalanceCents ? "O valor passa do saldo da parcela." : receiptCents>0 ? "" : "Informe um valor maior que zero.",
+      data:isFinancialDate(pagarModal.data) ? "" : "Informe a data do recebimento."};
+  const canSubmitReceipt = !Object.values(errosRecebimento).some(Boolean);
+  const dataCobranca = valor => !valor || isFinancialDate(valor) ? "" : "Informe uma data válida.";
+  const errosCobranca = !billingModal ? {} : {emissao:dataCobranca(billingModal.emissao),vencimento:dataCobranca(billingModal.vencimento),
+    retencao:Number(billingModal.retencao)>=0 && toCents(billingModal.retencao)<=toCents(billingModal.m.valorPrevisto) ? "" : "Informe de zero ao valor da parcela."};
+  const erroEm = (erros,campo) => tentou && erros[campo] || undefined;
 
   const confirmarRecebimento = async event => {
     event.preventDefault();
-    if (!canSubmitReceipt || !dispatchCommand || measurementCommandPending ||
-      (pagarModal?.reverse?!mayReverseReceipt:!mayRegisterReceipt)) return;
+    if (pagarModal?.reverse?!mayReverseReceipt:!mayRegisterReceipt) return;
+    if (!canSubmitReceipt) { apontarErro(); return; }
     const {m, data:paymentDate, reverse, reason} = pagarModal;
-    const change = reverse
-      ? {action:"reverse_all", reason}
-      : {action:"receive", receipt:{id:uid(), valor:receiptCents/100, data:paymentDate, origem:"manual"}};
-    setMeasurementCommandPending(true);
-    try {
-      const result = await dispatchCommand({
-        type:OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_RECEIPTS_CHANGED,
-        idempotencyKey:`client-measurement-receipt-${m.id}-${uid()}`,
-        actorId:currentUser?.id||"", actorName:currentUser?.nome||"",
-        payload:{changes:[{measurementId:m.id,expectedVersion:Number(m.version||0),...change}]},
-      });
-      if (!result?.ok) throw new Error(result?.reason || "O servidor não confirmou a operação.");
-      showToast(reverse ? "Recebimentos estornados. Consulte o histórico da parcela." : "Recebimento registrado.");
-      setPagarModal(null);
-    } catch (error) {
-      showToast(error.message || "Não foi possível registrar a operação.","error");
-    } finally {
-      setMeasurementCommandPending(false);
-    }
+    const result = await enviar("receipt",[m.id,reverse,reason,receiptCents,paymentDate],novo=>({
+      type:OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_RECEIPTS_CHANGED,
+      payload:{changes:[{measurementId:m.id,expectedVersion:Number(m.version||0),...(reverse
+        ? {action:"reverse_all", reason}
+        : {action:"receive", receipt:{id:novo("recebimento"), valor:receiptCents/100, data:paymentDate, origem:"manual"}})}]},
+    }),"Não foi possível registrar a operação.");
+    if (!result) return;
+    showToast(reverse ? "Recebimentos estornados. Consulte o histórico da parcela." : "Recebimento registrado.");
+    setPagarModal(null);
   };
 
   const salvarCobranca = async event => {
     event.preventDefault();
-    if (!canSubmitBilling || !dispatchCommand || measurementCommandPending) return;
+    if (Object.values(errosCobranca).some(Boolean)) { apontarErro(); return; }
     const {m, ...billingDetails} = billingModal;
-    setMeasurementCommandPending(true);
-    try {
-      const result = await dispatchCommand({
-        type:OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_SAVED,
-        idempotencyKey:`client-measurement-billing-${m.id}-${uid()}`,
-        expectedVersion:Number(m.version||0),
-        actorId:currentUser?.id||"", actorName:currentUser?.nome||"",
-        payload:{measurement:{id:m.id,obraId:m.obraId,billingDetails}},
-      });
-      if (!result?.ok) throw new Error(result?.reason || "O servidor não confirmou os dados da cobrança.");
-      showToast("Dados da cobrança salvos.");
-      setBillingModal(null);
-    } catch (error) {
-      showToast(error.message || "Não foi possível salvar os dados da cobrança.","error");
-    } finally {
-      setMeasurementCommandPending(false);
-    }
+    const result = await enviar("billing",[m.id,billingDetails],()=>({
+      type:OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_SAVED,
+      expectedVersion:Number(m.version||0),
+      payload:{measurement:{id:m.id,obraId:m.obraId,billingDetails}},
+    }),"Não foi possível salvar os dados da cobrança.");
+    if (!result) return;
+    showToast("Dados da cobrança salvos.");
+    setBillingModal(null);
   };
 
   const formPrevisto = calcPrevisto(form, obra);
@@ -623,13 +570,14 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
         if (proximasAll.length===0) return null;
         const totalPendente = proximasAll.reduce((s,m)=>s+saldoReceber(m),0);
         const vencidas = proximasAll.filter(m=>m.diff<0);
+        const semVencimento = (data.medicoes||[]).filter(m=>cobrancaAtiva(m)&&statusRecebimentoMedicao(m)!=='recebida'&&!isFinancialDate(m.dataVencimento)).reduce((s,m)=>s+saldoReceber(m),0);
 
         return (
-<TaskDisclosure summary={`Cobranças próximas e vencidas · Todas as obras disponíveis · ${contar(proximasAll.length,"cobrança","cobranças")}${vencidas.length?`, ${contar(vencidas.length,"vencida","vencidas")}`:""} · Saldo ${fmt(totalPendente)}`}>
+<TaskDisclosure summary={`Cobranças próximas e vencidas · Todas as obras disponíveis · ${contar(proximasAll.length,"cobrança","cobranças")}${vencidas.length?`, ${contar(vencidas.length,"vencida","vencidas")}`:""} · Saldo ${fmt(totalPendente)}${semVencimento>0?` · ${fmt(semVencimento)} sem vencimento`:""}`}>
           <ScopeNote title="Escopo da fila">Vencidas ou a vencer em até 7 dias, em todas as obras. O saldo já desconta o que foi recebido.</ScopeNote>
           <div className="mrc-box">
             {proximasAll.map(m=>(
-              <div key={m.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",overflowWrap:"anywhere",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-3)",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)33`}}>
+              <div key={m.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",overflowWrap:"anywhere",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-3)",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`}}>
                 <div>
                   <p style={{fontSize:"var(--arcd-type-body)",fontWeight:600,color:"var(--arcd-text-primary)"}}>{m.obraName}</p>
                   <p style={{fontSize:"var(--arcd-type-label)",color:m.diff<0?C.red:m.diff<=3?C.orange:"var(--arcd-text-secondary)"}}>
@@ -915,7 +863,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
               <div style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderLeft:`var(--arcd-border-width) solid ${C.red}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-3) var(--arcd-space-3)"}}>
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:"var(--arcd-space-2)"}}>
                   <p style={{fontSize:"var(--arcd-type-body)",fontWeight:600,color:"var(--arcd-text-primary)"}}>{obra?.name}</p>
-                  <p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:600,color:C.yellow}}>{fmt(m.valorPrevisto)}</p>
+                  <p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:600}}>{fmt(m.valorPrevisto)}</p>
                 </div>
                 <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)",lineHeight:1.5}}>
                   {m.descricao || "Parcela"}<br/>
@@ -937,7 +885,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
 
               <div className="flex gap-2">
                 <Btn v="secondary" onClick={conciliarDecidirDepois} full>Decidir depois</Btn>
-                <Btn onClick={()=>conciliarAplicar()} full><Ic n="check"/> Confirmar</Btn>
+                <Btn onClick={()=>conciliarAplicar()} loading={measurementCommandPending&&"Registrando…"} full><Ic n="check"/> Confirmar</Btn>
               </div>
               {conciliar.fila.length - conciliar.idx > 1 && (
                 <Button variant="quiet" disabled={measurementCommandPending} onClick={conciliarTodasNoVencimento}>Todas as {conciliar.fila.length - conciliar.idx} restantes foram pagas no vencimento</Button>
@@ -950,26 +898,25 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
       {/* Modal: gerar parcelas automáticas */}
       {pagarModal && (
         <Dialog open title={pagarModal.reverse ? "Estornar recebimentos" : "Registrar recebimento"} onOpenChange={()=>!measurementCommandPending&&setPagarModal(null)}>
-          <form onSubmit={confirmarRecebimento} style={{display:"grid",gap:"var(--arcd-space-3)"}}>
+          <form noValidate onSubmit={confirmarRecebimento} style={{display:"grid",gap:"var(--arcd-space-3)"}}>
             <p><strong>{pagarModal.m.obraName}</strong>{pagarModal.m.descricao && ` · ${pagarModal.m.descricao}`}</p>
             {pagarModal.reverse ? <>
               <p>O estorno reabre o saldo de {fmt(totalRecebidoMedicao(pagarModal.m))} e mantém as baixas no histórico. Se houver vínculo bancário, desfaça-o na Conciliação primeiro.</p>
-              <Input label="Motivo do estorno" required value={pagarModal.reason}
+              <Input label="Motivo do estorno" error={erroEm(errosRecebimento,"motivo")} required value={pagarModal.reason}
                 onChange={event=>setPagarModal(value=>({...value,reason:event.target.value}))}/>
             </> : <>
               <p>Saldo atual <strong>{fmt(receiptBalanceCents/100)}</strong></p>
-              <Input label="Valor recebido (R$)" type="number" inputMode="decimal" required min="0.01" step="0.01"
+              <Input label="Valor recebido (R$)" error={receiptCents>receiptBalanceCents?errosRecebimento.valor:erroEm(errosRecebimento,"valor")} type="number" inputMode="decimal" required min="0.01" step="0.01"
                 max={receiptBalanceCents/100} value={pagarModal.valor}
                 onChange={event=>setPagarModal(value=>({...value,valor:event.target.value}))}/>
-              <Input label="Data em que o pagamento entrou" type="date" required value={pagarModal.data}
+              <Input label="Data em que o pagamento entrou" error={erroEm(errosRecebimento,"data")} type="date" required value={pagarModal.data}
                 onChange={event=>setPagarModal(value=>({...value,data:event.target.value}))}/>
               {canSubmitReceipt && <p role="status">Saldo após a baixa <strong>{fmt((receiptBalanceCents-receiptCents)/100)}</strong></p>}
               <p>Se a entrada já estiver no extrato, vincule-a pela Conciliação para evitar uma baixa duplicada.</p>
             </>}
             <div className="client-billing-actions">
               <Button variant="quiet" disabled={measurementCommandPending} onClick={()=>setPagarModal(null)}>Cancelar</Button>
-              <Button type="submit" loading={measurementCommandPending} loadingLabel="Registrando…" disabled={!canSubmitReceipt}
-                disabledReason={pagarModal.reverse?"Informe o motivo do estorno.":receiptCents>receiptBalanceCents?"O valor passa do saldo da parcela.":"Informe o valor e a data do recebimento."}>
+              <Button type="submit" loading={measurementCommandPending} loadingLabel="Registrando…">
                 {pagarModal.reverse ? "Confirmar estorno" : "Confirmar recebimento"}
               </Button>
             </div>
@@ -977,20 +924,19 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
         </Dialog>
       )}
       {billingModal && <Dialog open title="Dados da cobrança" onOpenChange={()=>!measurementCommandPending&&setBillingModal(null)}>
-        <form onSubmit={salvarCobranca} style={{display:"grid",gap:"var(--arcd-space-3)"}}>
+        <form noValidate onSubmit={salvarCobranca} style={{display:"grid",gap:"var(--arcd-space-3)"}}>
           <Input label="Referência do documento emitido" placeholder="Número da nota ou fatura" maxLength={120} value={billingModal.documento}
             onChange={event=>setBillingModal(value=>({...value,documento:event.target.value}))}/>
-          <Input label="Data de emissão do documento" type="date" value={billingModal.emissao}
+          <Input label="Data de emissão do documento" error={erroEm(errosCobranca,"emissao")} type="date" value={billingModal.emissao}
             onChange={event=>setBillingModal(value=>({...value,emissao:event.target.value}))}/>
-          <Input label="Vencimento da parcela" type="date" value={billingModal.vencimento}
+          <Input label="Vencimento da parcela" error={erroEm(errosCobranca,"vencimento")} type="date" value={billingModal.vencimento}
             onChange={event=>setBillingModal(value=>({...value,vencimento:event.target.value}))}/>
-          <Input label="Retenção informada (R$)" type="number" inputMode="decimal" min="0" step="0.01" max={billingModal.m.valorPrevisto}
+          <Input label="Retenção informada (R$)" error={erroEm(errosCobranca,"retencao")} type="number" inputMode="decimal" min="0" step="0.01" max={billingModal.m.valorPrevisto}
             value={billingModal.retencao} description="Informe o valor retido que consta no documento. A retenção fica registrada para conferência e segue no saldo até a baixa."
             onChange={event=>setBillingModal(value=>({...value,retencao:event.target.value}))}/>
           <div className="client-billing-actions">
             <Button variant="quiet" disabled={measurementCommandPending} onClick={()=>setBillingModal(null)}>Cancelar</Button>
-            <Button type="submit" loading={measurementCommandPending} loadingLabel="Salvando…" disabled={!canSubmitBilling}
-              disabledReason="Confira as datas e a retenção, que vai de zero ao valor da parcela.">Salvar dados da cobrança</Button>
+            <Button type="submit" loading={measurementCommandPending} loadingLabel="Salvando…">Salvar dados da cobrança</Button>
           </div>
         </form>
       </Dialog>}
@@ -1003,7 +949,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-1)"}}>
                 {[
                   ["Parcela mensal",  fmt(obra.parcelaMensal)],
-                  ["Total de parcelas",  `${obra.totalParcelas||"-"}`],
+                  ["Total de parcelas",  obra.totalParcelas||"Quantidade não cadastrada: usando 12"],
                   ["Início",          fmtDateFull(obra.contractStart)],
                   ["Fim previsto",    obra.contractEnd?fmtDateFull(obra.contractEnd):"-"],
                 ].map(([l,v])=>(

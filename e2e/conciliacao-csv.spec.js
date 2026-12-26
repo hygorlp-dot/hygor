@@ -34,7 +34,7 @@ for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440
   await page.locator('#login-senha').fill('somente-teste');
   await page.getByRole('button',{name:'Acessar central MARCELL'}).click();
   const input=page.locator('input[type="file"][accept=".ofx,.qfx,.csv,.xlsx"]');
-  await expect(page.getByRole('button',{name:'Importar extrato'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Importar extrato'}).first()).toBeVisible();
 
   await input.setInputFiles({name:'antigo.xls',mimeType:'application/vnd.ms-excel',buffer:Buffer.from([0xD0,0xCF,0x11,0xE0])});
   await expect(page.getByText(/O formato \.xls antigo não é lido/)).toBeVisible();

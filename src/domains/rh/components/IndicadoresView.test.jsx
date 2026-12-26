@@ -24,7 +24,8 @@ it("zero vencido sem validade cadastrada vira alerta de falta de validade, com a
   expect(item.dataset.tone).toBe("warning");
   expect(item.textContent).not.toContain("Documentação vencida");
   expect(container.querySelectorAll(".mrc-kpi-strip__item")).toHaveLength(4);
-  expect(container.textContent).toContain("Sem a validade cadastrada em Equipes, o vencimento não é conferido.");
+  expect(item.textContent).toContain("Vencimento não conferido");
+  expect(container.textContent).not.toContain("Documentos e certificações");
   act(() => item.querySelector("button").click());
   expect(navigate).toHaveBeenCalledWith("equipe", { obraId: "" });
   expect(views.get(JSON.stringify(["equipe", "", "pending"]))).toBe("no_dates");
@@ -75,6 +76,14 @@ it("Abrir DRE leva a obra escolhida e só aparece para quem tem acesso", () => {
   act(() => root.unmount()); container.remove();
   montar(data, navigate, "engenheiro_sem_acesso");
   expect(dre()).toBeUndefined();
+});
+
+it("indicador zerado não abre lista vazia; a caixa de documentos aparece quando acrescenta algo", () => {
+  montar({ employees: [{ id: "e1", name: "Ana", active: true, examExpiresAt: "2020-01-01" }, { id: "e2", name: "Bia", active: true }], advances: [] }, vi.fn());
+  const item = rotulo => [...container.querySelectorAll(".mrc-kpi-strip__item")].find(i => i.textContent.startsWith(rotulo));
+  for (const rotulo of ["Saídas agendadas", "Adiantamentos"]) expect(item(rotulo).querySelector("button")).toBeNull();
+  expect(item("Funcionários ativos").querySelector("button")).not.toBeNull();
+  expect(container.textContent).toContain("Documentos e certificações1 ativo com ASO ou treinamento (NR) vencido. Sem a validade cadastrada em Equipes, o vencimento não é conferido.");
 });
 
 it("sem nenhum vencido, o atalho de validade aparece uma vez só, no indicador", () => {

@@ -232,7 +232,7 @@ for(const theme of ['marcell','noite','vidro'])test(`Obras mantém o contexto em
   }
   const measurement=main.getByRole('note').filter({hasText:'Orçamento de controle da medição'});
   await expect(measurement).toContainText(`V3 · ${budget.nome}`);
-  await expect(main.getByRole('button',{name:'Confirmar medição'})).toBeVisible();
+  await expect(main.getByRole('button',{name:'Confirmar boletim'}).first()).toBeVisible();
   await measurement.screenshot({path:info.outputPath('medicao.png')});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   expect(errors).toEqual([]);

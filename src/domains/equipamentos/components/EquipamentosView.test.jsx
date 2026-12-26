@@ -46,10 +46,10 @@ describe("Central de locação (EQ-1, EQ-2, EQ-3)", () => {
     const text = norm(root.textContent);
     expect(text).not.toMatch(/Lucro/);
     expect(text).not.toMatch(/\(ões\)|\(s\)/);
-    expect(norm(kpi(root, "Receita de locação (pelo uso)").querySelector(".mrc-kpi__value").textContent)).toBe("R$ 3.100,00");
+    expect(norm(kpi(root, "Receita no mês").querySelector(".mrc-kpi__value").textContent)).toBe("R$ 3.100,00");
     const labelsWith3100 = [...root.querySelectorAll(".mrc-kpi-strip__item")].filter(item => norm(item.querySelector(".mrc-kpi__value").textContent) === "R$ 3.100,00");
     expect(labelsWith3100).toHaveLength(1);
-    expect(root.querySelector('[aria-label="O que é Receita de locação (pelo uso)?"]')).not.toBeNull();
+    expect(root.querySelector('[aria-label="O que é Receita no mês?"]')).not.toBeNull();
   });
 
   it("uma ação principal no cabeçalho; cadastros no menu", () => {
@@ -123,7 +123,10 @@ describe("Revisão independente (EQ-R1 a EQ-R6)", () => {
 
   it("EQ-R6 e hoje: o indicador conta as locações da grade e o dia de hoje tem aria-current", () => {
     const root = render({ contexto: "financeiro" });
-    expect(norm(kpi(root, "Receita de locação (pelo uso)").querySelector(".mrc-kpi__detail").textContent)).toMatch(/^1 locação em /);
+    expect(norm(kpi(root, "Receita no mês").querySelector(".mrc-kpi__detail").textContent)).toMatch(/^1 locação em /);
+    // A receita é a última coluna, a que fica fixa ao rolar os dias.
+    expect(norm(root.querySelector(".equipment-calendar thead th:last-child").textContent)).toBe("Receita");
+    expect(norm(root.querySelector(".equipment-calendar tbody td:last-child").textContent)).toBe("R$ 3.100,00");
     const today = root.querySelectorAll('.equipment-calendar thead [aria-current="date"]');
     expect(today).toHaveLength(1);
     expect(norm(today[0].textContent)).toMatch(/^24/);
@@ -171,7 +174,7 @@ describe("Devolução atrasada, vazios e legenda (25/12/2026)", () => {
 
   it("a legenda traz só as siglas do mês e some sem equipamento", () => {
     const itens = [...render({ contexto: "financeiro" }).querySelectorAll(".equipment-calendar-legend li")].map(li => norm(li.textContent));
-    expect(itens).toEqual(["LLocação", "—Livre", "L2 = 2 unidades em locação. Sem número: item único. Em vermelho: unidades que faltam no dia."]);
+    expect(itens).toEqual(["LLocação", "—Livre", "O número ao lado da letra é a quantidade: L2 = 2 unidades em locação. Em vermelho, quantas faltam no dia."]);
     const vazia = render({ contexto: "financeiro", data: { ...data(), equipamentos: [], locacoesEquip: [] } });
     expect(vazia.querySelector(".equipment-calendar-legend")).toBeNull();
     // Sem frota nem locação, a faixa só de zeros não aparece.

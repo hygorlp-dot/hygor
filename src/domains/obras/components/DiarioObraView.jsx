@@ -235,7 +235,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
   const menuCancelar=(item,depois,antes)=><RecordMore label={`Mais ações do ${nomeRdo(item)}`}>{antes}{item.status!=="cancelado"&&<Btn size="sm" v="destructive" onClick={async()=>{if(await excluirRdo(item))depois?.();}}><Ic n="x"/> Cancelar diário</Btn>}</RecordMore>;
   const reabrirRdo=async()=>{
     if(currentUser?.role!=="admin"||!rdo.id||!dispatchCommand)return;
-    const motivo=await pedirMotivo({title:`Reabrir o ${nomeRdo(rdo)}?`,description:"O diário volta para edição e a revisão técnica atual perde a validade. Escreva pelo menos 8 caracteres.",reasonLabel:"Justificativa administrativa",confirmLabel:"Reabrir diário",tone:"primary"});
+    const motivo=await pedirMotivo({minReason:8,title:`Reabrir o ${nomeRdo(rdo)}?`,description:"O diário volta para edição e a revisão técnica atual perde a validade. Escreva pelo menos 8 caracteres.",reasonLabel:"Justificativa administrativa",confirmLabel:"Reabrir diário",tone:"primary"});
     if(motivo.length<8){if(motivo)showToast?.("Informe uma justificativa com pelo menos 8 caracteres.","error");return;}
     setSalvamentoRdo({status:"saving",at:"",message:"Reabrindo diário..."});
     const result=await dispatchCommand(atual=>{const vigente=(atual.rdos||[]).find(item=>item.id===rdo.id);return {type:OPERATIONAL_COMMAND.FIELD_REPORT_REOPENED,idempotencyKey:`rdo-reabertura-${rdo.id}-${uid()}`,expectedVersion:Number(vigente?.version||0),actorId:currentUser?.id||"",actorName:currentUser?.nome||"",actorRole:currentUser?.role||"",payload:{reportId:rdo.id,reason:motivo}};});
@@ -548,6 +548,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
   const meios = (rdo.presencas || []).filter(p => p.status === "meio").length;
   const completionRdo=fieldReportCompletion({...rdo,...camposRdoLocais});
   const requisitosAntesRevisaoOk=completionRdo.checks.filter(item=>item.id!=="revisao").every(item=>item.complete);
+  const faltaRdo=completionRdo.complete?"":`Para concluir, falta: ${completionRdo.pending.map(item=>item.label).join(", ")}.`;
   const somenteLeituraRdo=fieldReportIsReadOnly(rdo);
   const salvarNovamenteRdo=()=>ultimoSalvamentoFalhoRdoRef.current&&salvarRDO(ultimoSalvamentoFalhoRdoRef.current);
   const contagem=(n,texto)=>n?` (${n} ${texto})`:"";
@@ -589,7 +590,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
         <Sel value={filtroClimaRdo} onChange={setFiltroClimaRdo} label="Clima" options={[{v:"all",l:"Todos"},...CLIMA_OPC.map(o=>({v:o.v,l:o.l}))]}/>
       </div>
       </TaskDisclosure></div></FilterBar>}
-      {(activeFilters>0||buscaRdo)&&rdosFiltrados.length>0&&<div>{limpar}</div>}
+      {(activeFilters>0||buscaRdo)&&rdosFiltrados.length>0&&<div className="flex flex-wrap items-center gap-3"><span role="status">{contar(rdosFiltrados.length,"diário encontrado","diários encontrados")}</span>{limpar}</div>}
       {paginaRdos.pageCount>1&&<RecordListPagination pagination={paginaRdos} label="diários" singular={/** @type {any} */ ("diário")}/>}
       <div style={{display:"grid",gridTemplateColumns:cols(1,2,3),gap:"var(--arcd-space-2)"}}>
         {paginaRdos.rows.map(item=>{const obra=obraPorIdRdo.get(item.obraId);const statusLabel=item.status==="concluido"?"Concluído":item.status==="cancelado"?"Cancelado":"Em preparação";const statusColor=item.status==="concluido"?C.muted:item.status==="cancelado"?C.red:C.orange;return <article key={item.id} className="rdo-history-card" data-status={item.status||"preparacao"}>
@@ -617,12 +618,12 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
         <div style={{display:"flex",gap:"var(--arcd-space-1)"}}>
           {rdo.id&&<Btn size="sm" v="secondary" onClick={()=>imprimirRdo(rdo)}><Ic n="fileText"/> PDF</Btn>}
           {rdo.status==="concluido"&&currentUser?.role==="admin"&&<Btn size="sm" v="secondary" onClick={reabrirRdo}><Ic n="edit"/> Reabrir como administrador</Btn>}
-          {!somenteLeituraRdo&&<Btn size="sm" v="primary" onClick={concluirRdo} disabled={!completionRdo.complete} title={!completionRdo.complete?`Pendente: ${completionRdo.pending.map(item=>item.label).join(", ")}`:"Concluir e bloquear o diário"}><Ic n="check"/> Concluir diário</Btn>}
+          {!somenteLeituraRdo&&<Btn size="sm" v="primary" onClick={concluirRdo} disabled={!completionRdo.complete} disabledReason={faltaRdo} title={faltaRdo?undefined:"Concluir e bloquear o diário"}><Ic n="check"/> Concluir diário</Btn>}
           {rdo.id&&!somenteLeituraRdo&&menuCancelar(rdo,()=>setModoRdo("lista"))}
         </div>
       </div>
       <div className="rdo-document-status" data-status={rdo.status||"preparacao"}>
-        <div><b>RDO-{String(rdo.codigo||0).padStart(3,"0")}</b><p>{somenteLeituraRdo?rdo.status==="cancelado"?"Documento cancelado e preservado no histórico.":"Documento concluído e bloqueado para edição.":`${contar(completionRdo.pending.length,'requisito pendente','requisitos pendentes')} para concluir.`}</p></div><Badge color={rdo.status==="concluido"?C.green:rdo.status==="cancelado"?C.red:C.orange}>{rdo.status==="concluido"?"Concluído":rdo.status==="cancelado"?"Cancelado":"Em preparação"}</Badge>
+        <div><b>RDO-{String(rdo.codigo||0).padStart(3,"0")}</b><p>{somenteLeituraRdo?rdo.status==="cancelado"?"Documento cancelado e preservado no histórico.":"Documento concluído e bloqueado para edição.":faltaRdo||"Tudo pronto para concluir."}</p></div><Badge color={rdo.status==="concluido"?C.green:rdo.status==="cancelado"?C.red:C.orange}>{rdo.status==="concluido"?"Concluído":rdo.status==="cancelado"?"Cancelado":"Em preparação"}</Badge>
       </div>
       <div className="rdo-save-state" data-state={salvamentoRdo.status} role={salvamentoRdo.status==="error"?"alert":"status"} aria-live="polite"><span>{salvamentoRdo.status==="local"?"Alterações locais":salvamentoRdo.status==="saving"?"Sincronizando":salvamentoRdo.status==="error"?"Falha ao salvar":salvamentoRdo.status==="saved"?`Salvo às ${new Date(salvamentoRdo.at).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}`:"Pronto para registrar"}</span><p>{salvamentoRdo.message||"As alterações serão confirmadas pelo servidor."}</p>{salvamentoRdo.status==="error"&&ultimoSalvamentoFalhoRdoRef.current&&<StandardButton variant="secondary" onClick={salvarNovamenteRdo}>Tentar novamente</StandardButton>}</div>
 

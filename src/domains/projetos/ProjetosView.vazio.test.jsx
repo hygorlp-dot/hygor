@@ -110,3 +110,17 @@ it('a lista ordena por prazo e por nome',async()=>{
   await trocar(campo('Ordenar por'),'deadline');expect(nomes()).toEqual(['Ponte','Muro','Casa']);
   await trocar(campo('Ordenar por'),'name');expect(nomes()).toEqual(['Casa','Muro','Ponte']);
 });
+
+it('falha ao salvar o formulário oferece Tentar de novo com a mesma chave e o texto da tela',async()=>{
+  let ok=false;const comandos=[];
+  const enviar=async comando=>{comandos.push(comando);return ok?{ok:true}:{ok:false,reason:'Sem conexão'};};
+  await act(async()=>root.render(<ProjetosView data={{obras:[],usuarios:[{id:'u1',nome:'Admin'}],engineeringProjects:[]}} currentUser={{id:'u1',nome:'Admin',role:'admin'}} dispatchCommand={enviar} showToast={vi.fn()} onRefresh={vi.fn()}/>));
+  await act(async()=>botao('Novo projeto').click());
+  const nome=host.querySelector('form input');
+  await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(nome,'Reforma');nome.dispatchEvent(new Event('input',{bubbles:true}));});
+  await act(async()=>host.querySelector('form').requestSubmit());
+  expect(host.querySelector('[role=alert]').textContent).toContain('Sem conexão');
+  ok=true;await act(async()=>botao('Tentar de novo').click());
+  expect(comandos).toHaveLength(2);expect(comandos[1].idempotencyKey).toBe(comandos[0].idempotencyKey);
+  expect(comandos[1].payload.project.name).toBe('Reforma');expect(host.querySelector('form')).toBeNull();
+});

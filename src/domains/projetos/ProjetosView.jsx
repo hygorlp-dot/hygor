@@ -9,6 +9,7 @@ import { Input } from "../../design-system/primitives/Input.jsx";
 import { Select } from "../../design-system/primitives/Select.jsx";
 import { Badge } from "../../design-system/primitives/Badge.jsx";
 import {FilterBar} from "../../design-system/patterns/FilterBar.jsx";
+import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
 import { PageHeader } from "../../design-system/patterns/PageHeader.jsx";
 import { EmptyState } from "../../design-system/patterns/FeedbackState.jsx";
 import ProjectDetail from "./ProjectDetail.jsx";
@@ -22,6 +23,8 @@ import "./projetos.css";
 
 // Gestos sem formulário: repetir pelo aviso não deixa texto preenchido para trás.
 const RETRYABLE = new Set([CMD.ENG_PROJECT_MOVED, CMD.ENG_TASK_MOVED, CMD.ENG_TIMER_STARTED, CMD.ENG_TIMER_STOPPED, CMD.ENG_CHECKLIST_TOGGLED]);
+// Formulário aberto: reenvia o que está na tela agora; sem mudança, segue com a mesma chave.
+const resubmit = () => document.querySelector(".engineering-form")?.requestSubmit();
 const SAVED_MESSAGES = {
   [CMD.ENG_PROJECT_SAVED]: "Projeto salvo.", [CMD.ENG_PROJECT_MOVED]: "Etapa do projeto atualizada.",
   [CMD.ENG_TIMER_STARTED]: "Cronômetro iniciado.", [CMD.ENG_TIMER_STOPPED]: "Cronômetro pausado.",
@@ -38,6 +41,8 @@ export default function ProjetosView({ data, currentUser, dispatchCommand, showT
   const [status, setStatus] = useWorkspaceState("projetos", "status", "");
   const [obraId, setObraId] = useWorkspaceState("projetos", "obra", "");
   const [responsibleId, setResponsibleId] = useWorkspaceState("projetos", "responsible", "");
+  const extra = [obraId, responsibleId].filter(Boolean).length;
+  const [moreOpen] = useState(extra > 0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [now, setNow] = useState(Date.now());
@@ -81,7 +86,7 @@ export default function ProjetosView({ data, currentUser, dispatchCommand, showT
       return true;
     } catch (cause) {
       setError(cause.message || "Não foi possível salvar. Verifique a conexão e tente novamente.");
-      again.current = RETRYABLE.has(type) ? () => send(type, projectId, payload, expectedVersion) : null;
+      again.current = RETRYABLE.has(type) ? () => send(type, projectId, payload, expectedVersion) : type === CMD.ENG_TASK_COMMENT_ADDED ? null : resubmit;
       return false;
     } finally { pending.current = false; setBusy(false); }
   }
@@ -110,7 +115,7 @@ export default function ProjetosView({ data, currentUser, dispatchCommand, showT
       <Button variant="quiet" onClick={() => leaveForm(() => setSelectedId(""))} disabled={busy}><ArrowLeft data-icon="inline-start" size={16} />Todos os projetos</Button>
       <ProjectDetail key={selected.id} project={selected} data={data} currentUser={currentUser} now={now} active={active} busy={busy} send={send} onEdited={onEdited} leaveForm={leaveForm} onEdit={() => leaveForm(() => setEditing({ id: selected.id, project: selected }))} />
     </> : <>
-      {projects.length>0&&<FilterBar layout="grid" label="Filtros dos projetos" className="engineering-filters"><Input label="Buscar projetos" placeholder="Nome, cliente ou disciplina" value={search} onChange={event => setSearch(event.target.value)} /><Select label="Situação dos projetos" value={status} onChange={event => setStatus(event.target.value)}><option value="">Todas as situações</option>{Object.entries(PROJECT_STATUSES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select><Select label="Obra dos projetos" value={obraId} onChange={event => setObraId(event.target.value)}><option value="">Todas as obras e escritório</option>{(data.obras || []).map(obra => <option key={obra.id} value={obra.id}>{obra.name}</option>)}</Select><Select label="Responsável dos projetos" value={responsibleId} onChange={event => setResponsibleId(event.target.value)}><option value="">Todos os responsáveis</option>{(data.usuarios || []).map(user => <option key={user.id} value={user.id}>{user.nome}</option>)}</Select>
+      {projects.length>0&&<FilterBar layout="grid" label="Filtros dos projetos" className="engineering-filters"><Input label="Buscar projetos" placeholder="Nome, cliente ou disciplina" value={search} onChange={event => setSearch(event.target.value)} /><Select label="Situação dos projetos" value={status} onChange={event => setStatus(event.target.value)}><option value="">Todas as situações</option>{Object.entries(PROJECT_STATUSES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select><div className="engineering-wide"><TaskDisclosure defaultOpen={moreOpen} summary={`Mais filtros${extra ? ` · ${contar(extra,"ativo","ativos")}` : ""}`}><div className="engineering-fields"><Select label="Obra dos projetos" value={obraId} onChange={event => setObraId(event.target.value)}><option value="">Todas as obras e escritório</option>{(data.obras || []).map(obra => <option key={obra.id} value={obra.id}>{obra.name}</option>)}</Select><Select label="Responsável dos projetos" value={responsibleId} onChange={event => setResponsibleId(event.target.value)}><option value="">Todos os responsáveis</option>{(data.usuarios || []).map(user => <option key={user.id} value={user.id}>{user.nome}</option>)}</Select></div></TaskDisclosure></div>
       <Select label="Visualização da carteira" value={portfolioView} onChange={event=>setPortfolioView(event.target.value)} options={[{value:"board",label:"Quadro por etapa"},{value:"list",label:"Lista"}]} />
       {portfolioView==="list"&&<Select label="Ordenar por" value={order} onChange={event=>setOrder(event.target.value)} options={[{value:"",label:"Ordem de cadastro"},{value:"deadline",label:"Prazo"},{value:"name",label:"Nome"},{value:"status",label:"Situação"}]} />}
       </FilterBar>}

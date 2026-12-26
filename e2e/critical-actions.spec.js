@@ -129,6 +129,8 @@ async function conteudoDaJanela(page, disparar) {
   return janela;
 }
 
+async function abrirFerramentas(page){if(page.viewportSize().width<1100)await page.getByRole('combobox',{name:'Áreas do orçamento',exact:true}).selectOption('ferramentas');else{await page.locator('summary').filter({hasText:'Análises e ferramentas'}).click();await page.getByRole('button',{name:'Ferramentas do orçamento',exact:true}).click();}}
+
 test.describe("ações críticas", () => {
   test.setTimeout(90_000);
   let erros;
@@ -144,8 +146,7 @@ test.describe("ações críticas", () => {
 
   test("PDF do orçamento sai completo: m², resumo por etapa, paginação e assinaturas", async ({ page }, testInfo) => {
     await abrirOrcamento(page);
-    await page.locator('.budget-analysis > summary').click();
-    await page.getByRole("button", { name:/Ferramentas do orçamento/ }).click();
+    await abrirFerramentas(page);
     const janela = await conteudoDaJanela(page, () => page.getByRole("button", { name:"PDF", exact:true }).click());
     const html = await janela.content();
     expect(html).toContain("Resumo por etapa");

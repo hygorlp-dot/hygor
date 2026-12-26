@@ -62,3 +62,11 @@ it('Cancelar diário fica no menu, exige motivo e só então grava',async()=>{
   await act(async()=>confirmar.click());
   expect(relatorio(0)).toEqual({reportId:'r1',reason:'Lançado na obra errada'});
 });
+
+it('Concluir diário bloqueado diz o que falta',async()=>{
+  await clicar('Abrir e editar');
+  expect(host.querySelector('.rdo-document-status').textContent).toContain('Para concluir, falta: ');
+  expect(botao('Concluir diário').getAttribute('aria-disabled')).toBe('true');
+  await clicar('Concluir diário');
+  expect(dispatchCommand).not.toHaveBeenCalled();
+});

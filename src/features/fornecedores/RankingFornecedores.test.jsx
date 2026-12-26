@@ -138,11 +138,27 @@ it('o segundo clique inverte a ordem, o título diz o critério e quem não tem 
   expect(container.querySelector('th[aria-sort]').getAttribute('aria-sort')).toBe('ascending');
 });
 
-it('com uma proposta só, a nota aparece sem posição e a linha diz o que foi usado',async()=>{
+it('com uma proposta só, a lista diz Poucos dados no lugar da nota e o detalhe mostra a nota',async()=>{
   const cotacoes=[{id:'q',data:hoje,status:'aberta',itens:[{id:'i',qtd:1}],propostas:[{id:'pa',fornecedorId:'a',precos:{i:10}}]}];
   await render({...data,pedidos:[],cotacoes,fornecedores:[{id:'a',nome:'Alfa'}]});
   const linha=container.querySelector('tbody tr');
   expect(linha.querySelector('td').textContent).toBe('—');
-  expect(linha.textContent).toContain('Poucos dados');
+  expect(linha.querySelector('[data-label="Nota geral"]').textContent).toBe('Poucos dados');
   expect(linha.textContent).toContain('1 proposta');
+  await act(async()=>linha.querySelector('button').click());
+  expect(document.querySelector('.supplier-detail-score').textContent).toContain('100nota geral');
+});
+
+it('Limpar filtros aparece só com recorte e volta tudo ao padrão',async()=>{
+  await render(data);
+  const limpar=()=>[...container.querySelectorAll('button')].find(b=>b.textContent==='Limpar filtros');
+  const lista=valor=>[...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value===valor));
+  const mudar=v=>act(async()=>{const s=lista(v);Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,v);s.dispatchEvent(new Event('change',{bubbles:true}));});
+  expect(limpar()).toBeUndefined();
+  await mudar('o1');await mudar('6');await mudar('1');
+  expect(container.textContent).toContain('Obra Alfa · Últimos 6 meses');
+  await act(async()=>limpar().click());
+  expect(container.textContent).toContain('Todas as obras · Últimos 12 meses');
+  expect(container.textContent).not.toContain('Fornecedor Inativo');
+  expect(limpar()).toBeUndefined();
 });

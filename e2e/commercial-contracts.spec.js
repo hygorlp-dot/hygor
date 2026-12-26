@@ -52,7 +52,7 @@ async function setup(page,actor,{seed=false,linkedProposal=false,theme='marcell'
   await expect(page.getByRole('heading',{name:'Contratos',exact:true})).toBeVisible();
   return {getData:()=>data,failOnce:()=>{failNext=true;}};
 }
-async function step(page,value){const nav=page.getByRole('navigation',{name:'Etapas do contrato'});if(page.viewportSize().width>=768)await nav.getByRole('button').filter({hasText:new RegExp(`^${String.fromCharCode(65+value)}\\.`)}).click();else await page.getByRole('combobox',{name:'Etapas do contrato',exact:true}).selectOption(String(value));}
+async function step(page,value){const nav=page.getByRole('navigation',{name:'Etapas do contrato'});if(page.viewportSize().width>=768)await nav.getByRole('button').filter({hasText:new RegExp(`^${value+1}\\.`)}).click();else await page.getByRole('combobox',{name:'Etapas do contrato',exact:true}).selectOption(String(value));}
 
 for(const theme of ['marcell','noite','vidro'])test(`Contratos pesquisa pela proposta vinculada · ${theme}`,async({page},info)=>{
   await setup(page,seller,{seed:true,linkedProposal:true,theme});

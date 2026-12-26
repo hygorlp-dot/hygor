@@ -94,7 +94,7 @@ it('o consolidado mostra uma linha por obra, os custos com nome e percentual, e 
   expect(container.textContent).toContain('Nenhum faturamento, recebimento ou custo nos últimos seis meses.');
   expect(container.textContent).toContain('Nenhum custo lançado no período.');
   const linha=botaoComTexto('Residencial Alameda');
-  expect(linha.textContent).toContain('Sem faturamento para calcular a margem');
+  expect(linha.textContent).toContain('Margem —');
   await act(async()=>linha.click());
   expect(container.textContent).toContain('Obra Residencial Alameda');
 });
@@ -181,4 +181,43 @@ it('o DRE obras anda de mês pelos botões e o detalhe filtrado oferece Limpar f
   expect(dialogo.textContent).toContain('Nenhum movimento encontrado com estes filtros.');
   await act(async()=>[...dialogo.querySelectorAll('button')].find(b=>b.textContent.includes('Limpar filtros')).click());
   expect(dialogo.querySelector('input').value).toBe('');
+});
+
+// Resposta perdida: repetir Salvar sem mudar nada reenvia o mesmo comando; campo mudado é outra chave, mesmo id.
+const comandosAoRepetir=async({abrir,salvar,render})=>{
+  const comandos=[];
+  const dispatchCommand=vi.fn(async montar=>{comandos.push(montar({despesasEmpresa:[]}));return comandos.length<4?{ok:false,reason:'Sem resposta do servidor.'}:{ok:true};});
+  await render(dispatchCommand);
+  const dialogo=()=>document.querySelector('[role="dialog"]');
+  const campo=nome=>[...dialogo().querySelectorAll('input')].find(i=>i.labels[0]?.textContent.includes(nome));
+  const enviar=()=>act(async()=>[...dialogo().querySelectorAll('button')].find(b=>b.textContent.trim()===salvar).click());
+  const preencher=async()=>{await act(async()=>botaoComTexto(abrir).click());await digitar(campo('Descrição'),'Andaime');await digitar(campo('Valor'),'480,50');};
+  await preencher();
+  await enviar();await enviar();
+  await digitar(campo('Valor'),'500,00');
+  await enviar();await enviar();
+  expect(dialogo()).toBeNull();
+  await preencher();await enviar();
+  const [a,b,c,d,nova]=comandos;
+  expect(b).toEqual(a);
+  expect(c.idempotencyKey).not.toBe(a.idempotencyKey);
+  expect(c.payload.expense.id).toBe(a.payload.expense.id);
+  expect(d).toEqual(c);
+  expect(nova.payload.expense.id).not.toBe(a.payload.expense.id);
+  expect(nova.idempotencyKey).not.toBe(a.idempotencyKey);
+  for(const comando of comandos){expect(comando.idempotencyKey).toMatch(/^[a-zA-Z0-9_-]{16,200}$/);expect(comando.payload.expense.id).toBeTruthy();}
+};
+
+it('repetir Salvar na despesa da empresa reenvia o mesmo id e a mesma chave',()=>comandosAoRepetir({abrir:'Nova despesa',salvar:'Salvar',render:dispatchCommand=>dreEmpresa({dispatchCommand})}));
+
+it('repetir Lançar no DRE obras reenvia o mesmo id e a mesma chave',()=>comandosAoRepetir({abrir:'Lançar despesa',salvar:'Lançar',
+  render:dispatchCommand=>act(async()=>root.render(<DRE data={comObra} update={vi.fn()} showToast={vi.fn()} currentUser={user} dispatchCommand={dispatchCommand}/>))}));
+
+it('repetir Salvar no financeiro da obra reenvia o mesmo id e a mesma chave',()=>comandosAoRepetir({abrir:'Nova despesa',salvar:'Salvar despesa',
+  render:dispatchCommand=>act(async()=>root.render(<DRE obraIdFixo="o1" data={comObra} update={vi.fn()} showToast={vi.fn()} currentUser={user} dispatchCommand={dispatchCommand}/>))}));
+
+it('cancelar a despesa da empresa fica no menu da linha',async()=>{
+  await dreEmpresa();
+  const menu=container.querySelector('summary[aria-label="Mais ações da despesa Internet do escritório"]').closest('details');
+  expect([...menu.querySelectorAll('button')].map(b=>b.textContent.trim())).toEqual(['Cancelar despesa']);
 });

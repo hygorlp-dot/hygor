@@ -45,7 +45,7 @@ for(const width of [390,1440])test.describe(`${width}px`,()=>{
   const app=await enter(page,'com_real_estate');
   if(width<768)await page.getByRole('combobox',{name:'Áreas dos imóveis'}).selectOption('properties');
   else await page.getByRole('button',{name:'Imóveis avulsos',exact:true}).click();
-  const search=page.getByRole('textbox',{name:'Buscar imóveis ou unidades'});
+  const search=page.getByRole('textbox',{name:'Pesquisar imóveis ou unidades'});
   await search.pressSequentially('Residencial');
   await expect(search).toBeFocused();
   await expect(search).toHaveValue('Residencial');

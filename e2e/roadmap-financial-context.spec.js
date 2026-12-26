@@ -46,7 +46,7 @@ for(const width of [390,1440])test.describe(`${width}px`,()=>{
   await expect(page.getByRole('button',{name:/Registrar aporte|Registrar gasto/})).toHaveCount(0);
   await page.screenshot({path:`artifacts/roadmap-usabilidade-etapa2/caixa-sem-ativacao-${process.env.ROADMAP_MODE||'dev'}-${width}.png`,animations:'disabled'});
   await cash.selectOption('b');await expect(stamp(page)).toHaveValue('b');
-  await openScreen(page,'Gestão financeira');await expect(page.getByRole('heading',{name:'Financeiro',exact:true})).toBeVisible();
+  await openScreen(page,'Gestão financeira');await expect(page.getByRole('heading',{name:'Gestão financeira',exact:true})).toBeVisible();
   await expect(page.locator('main').getByRole('combobox',{name:'Obra',exact:true})).toHaveValue('b');
   await page.locator('main').getByRole('combobox',{name:'Obra',exact:true}).selectOption('a');await expect(stamp(page)).toHaveValue('a');
   await page.getByRole('combobox',{name:'Movimentação',exact:true}).selectOption({label:'A receber'});

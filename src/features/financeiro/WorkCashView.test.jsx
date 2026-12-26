@@ -3,7 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {afterEach,expect,it,vi} from 'vitest';
 import WorkCashView from './WorkCashView.jsx';
 import {WorkflowContext} from '../workflow/WorkflowNavigation.jsx';
-import {setWorkContextObra} from '../workflow/work-context.js';
+import {setWorkContextObra,useActiveWorkContextScreen} from '../workflow/work-context.js';
 
 let root,container;
 afterEach(()=>{act(()=>root?.unmount());container?.remove();root=null;});
@@ -102,4 +102,34 @@ it('com obra em foco sem caixa, Abrir Obras leva a obra junto',()=>{
     act(()=>[...container.querySelectorAll('button')].find(b=>b.textContent==='Abrir Obras').click());
     expect(navigate).toHaveBeenCalledWith('obras',{obraId:'o'});
   }finally{act(()=>setWorkContextObra(''));}
+});
+
+it('valor em branco marca o campo e não envia; sem obra com caixa o topo não pede obra',async()=>{
+  const dispatch=vi.fn(async()=>({ok:true}));
+  const tela=hasCaixa=><WorkflowContext.Provider value={{navigate:vi.fn(),intent:null,scopes:{}}}><Topo/><WorkCashView data={{obras:[{id:'o',name:'Obra A',hasCaixa}],caixaObra:[]}} currentUser={{id:'u',role:'admin'}} categories={[]} showToast={()=>{}} dispatchCommand={dispatch}/></WorkflowContext.Provider>;
+  const Topo=()=><output>{useActiveWorkContextScreen()?'pede obra':'sem seletor'}</output>;
+  container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  act(()=>root.render(tela(true)));
+  expect(container.querySelector('output').textContent).toBe('pede obra');
+  expect(container.textContent).toContain('Use Registrar entrada para o dinheiro entregue à obra.');
+  act(()=>[...container.querySelectorAll('button')].find(b=>b.textContent==='Registrar entrada').click());
+  await act(async()=>document.querySelector('[role=dialog] button[type=submit]').click());
+  expect(document.querySelector('[role=dialog]').textContent).toContain('Informe um valor maior que zero.');
+  expect(document.querySelector('[role=dialog] input[type=number]').getAttribute('aria-invalid')).toBe('true');
+  expect(dispatch).not.toHaveBeenCalled();
+  act(()=>root.render(tela(false)));
+  expect(container.querySelector('output').textContent).toBe('sem seletor');
+});
+
+it('repetir a entrada que falhou reenvia a mesma chave; corrigir o valor troca só a chave',async()=>{
+  const dispatch=vi.fn(async()=>({ok:false,reason:'Sem conexão'}));
+  container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  act(()=>root.render(<WorkflowContext.Provider value={{navigate:vi.fn(),intent:null,scopes:{}}}><WorkCashView data={{obras:[{id:'o',name:'Obra A',hasCaixa:true}],caixaObra:[]}} currentUser={{id:'u',role:'admin'}} categories={[]} showToast={()=>{}} dispatchCommand={dispatch}/></WorkflowContext.Provider>));
+  act(()=>[...container.querySelectorAll('button')].find(b=>b.textContent==='Registrar entrada').click());
+  const escrever=v=>act(()=>{const el=document.querySelector('[role=dialog] input[type=number]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}));});
+  const enviar=()=>act(async()=>document.querySelector('[role=dialog] button[type=submit]').click());
+  escrever('80');await enviar();await enviar();escrever('90');await enviar();
+  const [a,b,c]=dispatch.mock.calls.map(([comando])=>comando);
+  expect(b).toEqual(a);
+  expect(c.payload.movement.id).toBe(a.payload.movement.id);expect(c.idempotencyKey).not.toBe(a.idempotencyKey);
 });

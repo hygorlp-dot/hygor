@@ -175,6 +175,16 @@ it('Abaixo do mínimo filtra o saldo e Mostrar todo o saldo desfaz',async()=>{
   expect(lista()).toEqual(['Cimento','Areia']);
 });
 
+it('Saldo mostra o valor de cada material, ordena por ele e escreve a unidade por extenso',async()=>{
+  await render({...comSaldo,materiais:[{...comSaldo.materiais[0],unidade:'SC'},comSaldo.materiais[1]]});
+  const linhas=()=>[...container.querySelectorAll('.stock-balance-row')].map(l=>l.textContent.replace(/\s/g,' '));
+  expect(linhas()[0]).toContain('Mínimo 10 sacos · R$ 30,00/saco');
+  expect(linhas()[0]).toContain('2 sacos · R$ 60,00');
+  const ordem=[...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='valor'));
+  await act(async()=>{Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(ordem,'valor');ordem.dispatchEvent(new Event('change',{bubbles:true}));});
+  expect(linhas()[0]).toContain('Areia');expect(linhas()[0]).toContain('R$ 123.450,00');
+});
+
 it('insumos aparecem em páginas de 30',async()=>{
   await abrir({...vazio,materiais:Array.from({length:31},(_,i)=>({id:`m${i}`,descricao:`Material ${i}`,unidade:'un'}))},vi.fn(),'Insumos');
   expect(container.querySelectorAll('button[aria-label^="Editar insumo"]')).toHaveLength(30);

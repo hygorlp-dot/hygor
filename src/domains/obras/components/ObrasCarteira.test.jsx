@@ -75,3 +75,11 @@ it('fase sem nome acusa no próprio campo',async()=>{
   expect(document.querySelector('[role="dialog"] [aria-invalid="true"]')).toBeTruthy();
   expect(dispatchCommand).not.toHaveBeenCalled();
 });
+
+it('cadastro inválido leva ao primeiro campo com erro',async()=>{
+  await act(async()=>botao('Nova obra').click());
+  const dialogo=document.querySelector('[role=dialog]');
+  await act(async()=>{[...dialogo.querySelectorAll('button')].filter(b=>b.dataset.mrcRole==='primary').at(-1).click();});await act(()=>new Promise(r=>setTimeout(r,40)));
+  expect(document.activeElement).toBe(dialogo.querySelector('[aria-invalid="true"]'));
+  expect(document.activeElement.tagName).not.toBe('BODY');
+});

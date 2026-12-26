@@ -113,7 +113,7 @@ const clienteContratualVazio = () => ({id:"",leadId:"",nome:"",tipoPessoa:"PF",d
  *   dispatchCommand:(command:PortfolioCommand|((current:PortfolioData)=>PortfolioCommand))=>Promise<SaveResult>
  * }} PortfolioProps */
 /** @typedef {{id:string,ok:boolean, workspace?:{driveId?:string,folderId?:string,folders?:Record<string,unknown>,webUrl?:string}, migracao?:{conflitos?:number,movidos?:number}}} FolderResult */
-/** @typedef {WorkRecord & {_fase?:WorkPhase,_equipe:WorkEmployee[],_diasPrazo:number|null,_alertas:string[],_planejamento:boolean,_execucao:boolean,_completude:number}} WorkSummary */
+/** @typedef {WorkRecord & {_fase?:WorkPhase,_equipe:WorkEmployee[],_diasPrazo:number|null,_alertas:string[],_planejamento:boolean,_execucao:boolean}} WorkSummary */
 
 /** @type {(keyof ContractClient)[]} */
 const CLIENTE_OBRIGATORIO = ["nome","documento","telefone","email","endereco","numero","cidade","uf"];
@@ -368,7 +368,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
         errors.oneDriveUrl="Informe um link válido do OneDrive iniciado por https://";
       }
     }
-    if(Object.keys(errors).length){setProjectErrors(errors);setReviewingProject(false);showToast(`Revise ${contar(Object.keys(errors).length,"campo destacado","campos destacados")}.`,"error");return;}
+    if(Object.keys(errors).length){setProjectErrors(errors);setReviewingProject(false);showToast(`Revise ${contar(Object.keys(errors).length,"campo destacado","campos destacados")}.`,"error");requestAnimationFrame(()=>/** @type {HTMLElement|null} */ (document.querySelector('[role="dialog"] [aria-invalid="true"]'))?.focus());return;}
     if(!reviewingProject){setReviewingProject(true);return;}
     if(savingProject)return;
     setSavingProject(true);
@@ -485,9 +485,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
     const emExecucao = o.status === "active" && !emPlanejamento;
     const diasPrazo = projectDaysToDeadline(o, today());
     const alertas = projectRegistrationAlerts(o, diasPrazo);
-    const dadosChave = [o.name, o.clienteId || o.cliente, o.address, o.engineerId || o.engineer, o.contractStart || o.startDate, o.contractEnd, Number(o.contractValue) > 0];
-    const completude = Math.round((dadosChave.filter(Boolean).length / dadosChave.length) * 100);
-    return { ...o, _fase:fase, _equipe:equipe, _diasPrazo:diasPrazo, _alertas:alertas, _planejamento:emPlanejamento, _execucao:emExecucao, _completude:completude };
+    return { ...o, _fase:fase, _equipe:equipe, _diasPrazo:diasPrazo, _alertas:alertas, _planejamento:emPlanejamento, _execucao:emExecucao };
   }), [data.obras, data.employees, fases]);
   const totalCarteira = obrasComando.filter(o => o.status !== "done").reduce((s,o) => s + Number(o.contractValue || 0), 0);
   const semValorContrato = obrasComando.filter(o => o.status !== "done" && !(Number(o.contractValue) > 0)).length;
@@ -528,7 +526,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
   return (
     <div className="anim works-hub" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
       <PageHero
-        title="Central de obras"
+        title="Obras"
         description="Encontre a obra certa, entenda o que exige atenção e siga para a próxima ação."
         statsDisclosure={!isDesktop}
         stats={[
@@ -700,14 +698,15 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
       <div className="works-grid" style={{display:"grid",gridTemplateColumns:cols(1,2,3),gap:"var(--arcd-space-3)"}}>
         {worksPage.rows.map(o => {
           const st = statusMap[o.status] || statusMap.active;
-          const codigo = String(Math.max(0,(data.obras||[]).findIndex(x=>x.id===o.id))+1).padStart(4,"0");
           const prazo = prazoObra(o);
           const risco = o._alertas.length > 0;
+          // Mesmo recorte do indicador "Vencem em até 30 dias".
+          const venceLogo = o.status !== "done" && prazo && prazo.restam >= 0 && prazo.restam <= 30;
           return <article data-risk={risco} key={o.id} className="lift-card works-card" style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid ${risco?"color-mix(in srgb, var(--arcd-danger-text) 40%, transparent)":"var(--arcd-border-default)"}`,borderRadius:"var(--arcd-box-radius)",overflow:"hidden",boxShadow:"var(--arcd-shadow-lg)",display:"flex",flexDirection:"column",minWidth:0}}>
             <CapaObra reference={o.capaUrl} onOpen={()=>onAbrirObra?.(o.id)}>
               <div style={{position:"absolute",inset:0,padding:"var(--arcd-space-3)",display:"flex",flexDirection:"column",justifyContent:"space-between"}}>
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)"}}>
-                  <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",letterSpacing:"var(--arcd-letter-spacing-body)",color:"var(--arcd-action-primary-subtle)"}}>MARCELL · #{codigo}</span>
+                  <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",letterSpacing:"var(--arcd-letter-spacing-body)",color:"var(--arcd-action-primary-subtle)"}}>MARCELL</span>
                   <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",color:st.c,background:"color-mix(in srgb, var(--arcd-text-inverse) 94%, transparent)",borderRadius:"var(--arcd-radius-pill)",padding:"var(--arcd-space-1) var(--arcd-space-2)"}}>{st.l}</span>
                 </div>
                 <div style={{position:"relative"}}>
@@ -726,15 +725,10 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
                 {[["Contrato",Number(o.contractValue)>0?fmt(o.contractValue):"—"],["Área",Number(o.areaM2)>0?`${Number(o.areaM2).toLocaleString("pt-BR")} m²`:"—"],["Equipe",`${o._equipe.length}`]].map(([l,v])=><div key={l} style={{background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-surface-muted)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-2) var(--arcd-space-2) var(--arcd-space-1)",minWidth:0}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",color:"var(--arcd-text-secondary)"}}>{l}</p><p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-half)"}}><span style={{whiteSpace:"nowrap"}}>{v}</span></p></div>)}
               </div>
 
-              {risco&&<div className="works-card-health">
-                <div style={{display:"flex",justifyContent:"space-between",fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",marginBottom:"var(--arcd-space-1)"}}><span>Dados essenciais preenchidos</span><span>{o._completude}%</span></div>
-                <div style={{height:4,borderRadius:"var(--arcd-radius-pill)",background:"var(--arcd-surface-muted)",overflow:"hidden"}}><i style={{display:"block",height:"100%",width:`${o._completude}%`,borderRadius:"var(--arcd-radius-pill)",background:o._completude>=80?"var(--arcd-success-text)":o._completude>=55?"var(--arcd-action-primary)":"var(--arcd-danger-text)"}}/></div>
-              </div>}
-
               {risco&&<div className="works-alerts"><StandardButton variant="quiet" type="button" aria-expanded={expandedAlerts.has(o.id)} onClick={()=>setExpandedAlerts(current=>{const next=new Set(current);next.has(o.id)?next.delete(o.id):next.add(o.id);return next;})}><Ic n="alert" s={14}/><span><strong>{contar(o._alertas.length,"pendência","pendências")}</strong><small>{expandedAlerts.has(o.id)?"Ocultar ações":"Ver como corrigir"}</small></span><Ic n="chevron" s={12}/></StandardButton>{expandedAlerts.has(o.id)&&<div className="works-alerts__list">{o._alertas.map(alert=>{const action=projectAlertAction(alert);return <div key={alert}><span>{alert}</span><StandardButton variant="secondary" type="button" onClick={()=>ehAdmin?abrirEditorObra(o):onAbrirObra?.(o.id)}>{ehAdmin?action.label:"Abrir obra"}</StandardButton></div>;})}</div>}</div>}
 
               <div className="works-card-deadline">
-                <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:prazo?.cor||"var(--arcd-text-secondary)"}}>{maiuscula(prazo?.rotulo||"Prazo não definido")}</span>
+                <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:venceLogo?"var(--arcd-warning-text)":prazo?.cor||"var(--arcd-text-secondary)"}}>{maiuscula(prazo?.rotulo||"Prazo não definido")}</span>
               </div>
 
               <div className="works-card-open" style={{display:"grid",gridTemplateColumns:ehAdmin&&o.oneDriveUrl?"1fr auto":"1fr",gap:"var(--arcd-space-1)",marginTop:"auto"}}>
@@ -876,7 +870,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
             {form.contractValue && form.totalParcelas && Number(form.totalParcelas)>0 && form.contractType !== "admin_only" && !form.parcelaMensal && (
               <div style={CAIXA_NEUTRA}>
                 <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Parcela MO sugerida: <strong style={{color:"var(--arcd-action-primary)"}}>{(((Number(form.contractValue)-Number(form.entrada||0))/Number(form.totalParcelas))).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</strong></p>
-                <Btn v="primary" size="sm" style={{marginTop:"var(--arcd-space-1)"}} onClick={()=>setField("parcelaMensal")(String(Math.round((Number(form.contractValue)-Number(form.entrada||0))/Number(form.totalParcelas))))}>
+                <Btn v="secondary" size="sm" style={{marginTop:"var(--arcd-space-1)"}} onClick={()=>setField("parcelaMensal")(String(Math.round((Number(form.contractValue)-Number(form.entrada||0))/Number(form.totalParcelas))))}>
                   Usar este valor →
                 </Btn>
               </div>

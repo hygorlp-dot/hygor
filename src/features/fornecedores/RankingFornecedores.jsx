@@ -149,7 +149,9 @@ export function RankingFornecedores({data,showToast,currentUser,dispatchCommand}
   };
   const editar=f=>{setSelecionadoId("");setFornModal({...f,categorias:f.categorias||[]});};
   const poucosDados=r=>r.geral!==null&&r.confianca<50&&<small>Poucos dados</small>;
+  const notaNaLista=(r,k)=>k==="geral"&&poucosDados(r)||nota(r[k]);
   const nota=valor=>valor===null?<small>Sem dados</small>:<DesignSystemBadge>{valor}</DesignSystemBadge>;
+  const filtrado=busca||periodo!=="12"||inativos||(!currentUser?.obraId&&obraFiltro);
   // Com poucos dados a nota não sustenta uma posição; a ordem da lista não muda.
   const situacao=r=>r.posicao?r.geral===null||r.confianca<50?"—":`${r.posicao}º`:<DesignSystemBadge>Inativo</DesignSystemBadge>;
   const botaoEditar=r=><Btn size="sm" v="secondary" ariaLabel={`Editar cadastro de ${r.fornecedor.nome}`} onClick={e=>{e?.stopPropagation?.();editar(r.fornecedor);}}>Editar</Btn>;
@@ -163,7 +165,7 @@ export function RankingFornecedores({data,showToast,currentUser,dispatchCommand}
   return <div className="supplier-page">
     <PageHero
       title="Fornecedores"
-      description="Compare preço, frete, prazo e qualidade e confira os pedidos usados no ranking."
+      description="Compare preço, frete, prazo e qualidade."
       actions={<Btn onClick={()=>setFornModal(novoFornecedor())}><Ic n="plus"/> Novo fornecedor</Btn>}
     />
     <FilterBar layout="grid" className={isMobile?"":"supplier-toolbar"} label="Filtros do ranking">
@@ -174,38 +176,40 @@ export function RankingFornecedores({data,showToast,currentUser,dispatchCommand}
       <div className="mrc-kpi-strip__item"><span className="mrc-kpi__label">Fornecedores avaliados</span><strong className="mrc-kpi__value">{avaliados.length}<small> de {ranking.length}</small></strong></div>
       <div className="mrc-kpi-strip__item"><span className="mrc-kpi__label">Propostas analisadas</span><strong className="mrc-kpi__value">{ranking.reduce((s,r)=>s+r.propostas.length,0)}</strong></div>
       <div className="mrc-kpi-strip__item"><span className="mrc-kpi__label">Pedidos considerados</span><strong className="mrc-kpi__value">{ranking.reduce((s,r)=>s+r.pedidos.length,0)}</strong></div>
-      <div className="mrc-kpi-strip__item"><span className="mrc-kpi__label">Entregas no prazo</span><strong className="mrc-kpi__value">{entregasTotal?`${Math.round(noPrazoTotal/entregasTotal*100)}%`:"—"}<small>{entregasTotal?` ${noPrazoTotal}/${entregasTotal}`:" sem histórico"}</small></strong></div>
+      <div className="mrc-kpi-strip__item"><span className="mrc-kpi__label">Entregas no prazo</span><strong className="mrc-kpi__value">{entregasTotal?<>{Math.round(noPrazoTotal/entregasTotal*100)}%<small> {noPrazoTotal}/{entregasTotal}</small></>:<small>Sem histórico</small>}</strong></div>
     </section>
     </TaskDisclosure>
     <section className="supplier-ranking-card">
-      <div className="supplier-card-title"><h2>Ranking {ordem==="geral"?"geral":`por ${criterios.find(([k])=>k===ordem)?.[1].toLowerCase()}`}</h2><span>{nomeObra(obraId)||(obraId?"Obra selecionada":"Todas as obras")} · {periodoLabel}</span></div>
+      <div className="supplier-card-title"><h2 className="mr-auto!">Ranking {ordem==="geral"?"geral":`por ${criterios.find(([k])=>k===ordem)?.[1].toLowerCase()}`}</h2><span>{nomeObra(obraId)||(obraId?"Obra selecionada":"Todas as obras")} · {periodoLabel}</span>
+        {filtrado&&lista.length>0&&<Btn size="sm" v="quiet" onClick={()=>{setBusca("");setObraId("");setPeriodo("12");setInativos("");}}>Limpar filtros</Btn>}</div>
+      <div className="px-3"><TaskDisclosure summary="Como a nota é calculada">
+        <p>Preço 35% · Frete 15% · Prazo 25% · Qualidade 25%</p><p>Preço compara propostas do mesmo item. Prazo usa o prazo da proposta e as remessas recebidas. Qualidade usa quantidade atendida e divergências. Frete usa valores, condições e CT-e. Só entram critérios com dados. Com poucos dados, a nota aparece só no detalhe.</p>
+      </TaskDisclosure></div>
       {!lista.length?<EmptyState inset headingLevel={3}
         title={termo?`Nenhum fornecedor para “${busca.trim()}”`:fornecedores.length?"Nenhum fornecedor ativo":"Nenhum fornecedor cadastrado"}
-        description={termo?"Procure pelo nome, CNPJ ou ramo, ou apague a busca para ver todos.":fornecedores.length?`${contar(fornecedores.length,"fornecedor está inativo","fornecedores estão inativos")} e fora do ranking.`:"O ranking aparece aqui com as propostas e os pedidos dele."}
+        description={termo?"Procure pelo nome, CNPJ ou ramo.":fornecedores.length?`${contar(fornecedores.length,"fornecedor está inativo","fornecedores estão inativos")} e fora do ranking.`:"O ranking aparece aqui com as propostas e os pedidos dele."}
         action={termo?<DesignSystemButton variant="secondary" onClick={()=>setBusca("")}>Limpar busca</DesignSystemButton>:fornecedores.length?<DesignSystemButton variant="secondary" onClick={()=>setInativos("1")}>Mostrar inativos</DesignSystemButton>:<DesignSystemButton variant="secondary" onClick={()=>setFornModal(novoFornecedor())}>Cadastrar fornecedor</DesignSystemButton>}/>
       :isMobile?<MobileRecordList
         rows={suppliersPage.rows.map(row=>({...row,id:row.fornecedor.id}))}
-        columns={[...criterios.map(([key,header])=>({key,header,render:row=>key==="geral"?<>{nota(row.geral)} {poucosDados(row)}</>:nota(row[key])})),{key:"editar",header:"Cadastro",render:botaoEditar}]}
+        columns={[...criterios.map(([key,header])=>({key,header,render:row=>notaNaLista(row,key)})),{key:"editar",header:"Ações",render:botaoEditar}]}
         config={{
+          layout:"rows",
           title:row=><RecordAction aria-label={`Ver detalhes de ${row.fornecedor.nome}`} onClick={()=>setSelecionadoId(row.id)}>{row.fornecedor.nome}</RecordAction>,
-          subtitle:row=><>{situacao(row)} · {supplierOrdersLabel(row.pedidos.length)} · {contar(row.propostas.length,"proposta","propostas")}</>,
+          subtitle:row=><>{situacao(row)!=="—"&&<>{situacao(row)} · </>}{[row.pedidos.length&&supplierOrdersLabel(row.pedidos.length),row.propostas.length&&contar(row.propostas.length,"proposta","propostas")].filter(Boolean).join(" · ")||"Sem dados"}</>,
           primaryFields:[...new Set(["geral",ordem,"editar"])],
         }}
       />:<div className="supplier-table-wrap"><table className="arcd-data-table__table supplier-table">
         <thead><tr><th>#</th><th>Fornecedor</th>{criterios.map(([k,l])=><th key={k} data-align="end" aria-sort={ordem!==k?undefined:crescente?"ascending":"descending"}><button type="button" className="arcd-data-table__sort" onClick={()=>ordenar(k)}>{l}{ordem===k&&(crescente?" ↑":" ↓")}</button></th>)}<th>Dados usados</th><th><span className="sr-only">Ações</span></th></tr></thead>
         <tbody className="[&_td]:align-middle!">{suppliersPage.rows.map(r=><tr key={r.fornecedor.id} onClick={()=>setSelecionadoId(r.fornecedor.id)} className={selecionadoId===r.fornecedor.id?"is-selected":""}>
           <td data-label="Posição">{r.posicao?<b className="supplier-rank">{situacao(r)}</b>:situacao(r)}</td>
-          <td data-label="Fornecedor"><div className="supplier-name"><RecordAction className="min-h-(--arcd-touch-target-min)!" aria-label={`Ver detalhes de ${r.fornecedor.nome}`} onClick={e=>{e.stopPropagation();setSelecionadoId(r.fornecedor.id);}}>{r.fornecedor.nome}</RecordAction><span>{(r.fornecedor.categorias||[]).slice(0,2).map(rotuloRamo).join(" · ")||r.fornecedor.cidade||"Ramo não informado"}</span></div></td>
-          {criterios.map(([k,l])=><td key={k} data-label={l} data-align="end">{k==="geral"&&poucosDados(r)} {nota(r[k])}</td>)}
+          <td data-label="Fornecedor"><div className="supplier-name"><RecordAction className="min-h-(--arcd-touch-target-min)! -mb-(--arcd-space-2)!" aria-label={`Ver detalhes de ${r.fornecedor.nome}`} onClick={e=>{e.stopPropagation();setSelecionadoId(r.fornecedor.id);}}>{r.fornecedor.nome}</RecordAction><span>{(r.fornecedor.categorias||[]).slice(0,2).map(rotuloRamo).join(" · ")||r.fornecedor.cidade||"Ramo não informado"}</span></div></td>
+          {criterios.map(([k,l])=><td key={k} data-label={l} data-align="end">{notaNaLista(r,k)}</td>)}
           <td data-label="Dados usados"><div className="supplier-confidence"><b>{supplierOrdersLabel(r.pedidos.length)}</b><span>{contar(r.propostas.length,"proposta","propostas")}</span></div></td>
           <td data-align="end">{botaoEditar(r)}</td>
         </tr>)}</tbody>
       </table></div>}
     </section>
     {lista.length>0&&<RecordListPagination pagination={suppliersPage} label="fornecedores" singular="fornecedor"/>}
-    <TaskDisclosure summary="Como a nota é calculada">
-      <section className="supplier-method"><div><p>Preço 35% · Frete 15% · Prazo 25% · Qualidade 25%</p><p>Preço compara propostas do mesmo item. Prazo combina o prazo informado na proposta e as remessas recebidas. Qualidade considera quantidade atendida e divergências. Frete usa valores, condições de transporte e CT-e. A nota usa os critérios com dados disponíveis; com poucos dados, a posição fica em —.</p></div></section>
-    </TaskDisclosure>
     {selecionado&&<DesignSystemDialog open drawer protectEdits={false} onOpenChange={()=>setSelecionadoId("")} title={selecionado.fornecedor.nome}>
       <p>{selecionado.fornecedor.cnpj||"CNPJ não informado"} · {nomeObra(obraId)||(obraId?"Obra selecionada":"Todas as obras")} · {periodoLabel}</p>
       <p>{[selecionado.fornecedor.contato,selecionado.fornecedor.telefone,selecionado.fornecedor.email].filter(Boolean).join(" · ")||"Contato não informado"}</p>

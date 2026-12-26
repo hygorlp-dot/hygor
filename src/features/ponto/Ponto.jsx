@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Fragment, Suspense, useEffect, useRef, useState } from "react";
 import { arquivarQuinzena, carregarQuinzenaArquivada, restaurarQuinzena } from "../../api";
 import { Button as StandardButton } from "../../components/ui/button.jsx";
 import { Alert } from "../../components/ui/alert.jsx";
@@ -553,11 +553,11 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
     </Alert>)}
 
     {employees.length ? <><div className="ponto-geral-legend flex-wrap">
-      {ATTENDANCE_STATUSES.map(st=><span className="ponto-legend-chip" key={st}>{isLeaveStatus(st)?<strong>{st}</strong>:<span aria-hidden="true" data-record-status-tone={tomStatus(st)}/>}{ATTENDANCE_STATUS_LABEL[st]}</span>)}
-      <span className="ponto-legend-chip"><span aria-hidden="true"/>Sem registro (·)</span>
+      {ATTENDANCE_STATUSES.map(st=><span className="ponto-legend-chip" key={st}><strong className="text-(--record-cell-status)" data-record-status-tone={tomStatus(st)}>{rotuloCurto(st)}</strong>{ATTENDANCE_STATUS_LABEL[st]}{st==="M"&&!isMobile&&" (tecla M)"}</span>)}
+      <span className="ponto-legend-chip"><strong>·</strong>Sem registro</span>
       {feriadosDoCiclo.map(date=><span key={date}>Feriado {diaLabel(date)}{prIsWeekdayIso(date)?"":` (${semana(date)})`} · {nomesFeriados.get(date)||"Feriado"}</span>)}
       {isMobile&&<span>Deslize a grade para o lado para ver os outros dias.</span>}
-      <span className="ponto-legend-help">Dias: Presente vale 1 e Meio dia vale 0,5. Só dias úteis. Teclado: setas mudam de célula; P, M e F marcam; Enter abre as opções.</span>
+      <span className="ponto-legend-help ml-0">Dias: Presente vale 1 e Meio dia vale 0,5. Só dias úteis. Teclado: setas mudam de célula; P, M e F marcam; Enter abre as opções.</span>
     </div>
 
     {!arqMeta&&<div className="flex min-h-(--arcd-control-height) flex-wrap items-center gap-2 text-sm">
@@ -583,7 +583,7 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
             const att=attendanceFor(emp.id,date),st=att?.status,obraId=obraDoRegistro(emp,date,att),fora=!employeeRelevantOnDate(data,emp,date),feriado=feriados.includes(date);
             const foraDeLotacao=st&&obraId&&obraId!==emp.obra;   // trabalhou em obra diferente da lotação
             const aberto=obraCell===cellKey;
-            return <td className={`ponto-dia-cell${feriado?" ponto-feriado":""}`} key={date} style={{padding:"var(--arcd-space-1)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-subtle)",borderLeft:"var(--arcd-border-width) solid var(--arcd-border-subtle)",background:feriado||fora?"var(--arcd-surface-muted)":"var(--arcd-surface-card)",verticalAlign:"top"}}>
+            return <td className={`ponto-dia-cell${feriado?" ponto-feriado":""}`} key={date} style={{padding:"var(--arcd-space-1)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-subtle)",borderLeft:"var(--arcd-border-width) solid var(--arcd-border-subtle)",background:feriado||fora?"var(--arcd-surface-muted)":"var(--arcd-surface-card)",verticalAlign:"middle"}}>
               {fora?<div style={{textAlign:"center",color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-label)"}}>—</div>:<>
                 {/* O toque só abre o menu; nada é gravado antes da escolha. O atestado já
                     confirmado mantém a correção própria, em diálogo. */}
@@ -710,6 +710,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
     setLaborGroup(laborArea(employee));
     setSelDate(rhIntent.record.date);if(!obraIdFixo)setFilterObra(currentUser?.obraId||rhIntent.scope.obraId||'all');
   },[rhIntent?.sequence]);
+  const [soSemRegistro,setSoSemRegistro]=useState(false);
   const [noteModal, setNoteModal] = useState(null);
   const [certificate,setCertificate]=useState(null);
   const [noteText, setNoteText] = useState("");
@@ -809,7 +810,9 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
   const loteRef = useRef(null);
   loteRef.current = { data, list };
   const attendancePageSize=isMobile?6:12;
-  const attendancePage=useRecordPage('ponto',list.filter(e=>[e.name,e.role].join(' ').toLocaleLowerCase('pt-BR').includes(attendanceSearch.trim().toLocaleLowerCase('pt-BR'))),JSON.stringify([filterObra,selDate,laborGroup,attendanceSearch,attendancePageSize]),obraIdFixo,attendancePageSize);
+  const semRegistro=e=>!isValidAttendanceStatus(attStatus(data,e.id,selDate));
+  const soFaltam=soSemRegistro&&list.some(semRegistro);
+  const attendancePage=useRecordPage('ponto',list.filter(e=>(!soFaltam||semRegistro(e))&&[e.name,e.role].join(' ').toLocaleLowerCase('pt-BR').includes(attendanceSearch.trim().toLocaleLowerCase('pt-BR'))),JSON.stringify([filterObra,selDate,laborGroup,attendanceSearch,soFaltam,attendancePageSize]),obraIdFixo,attendancePageSize);
   const requireDailyCheck = () => {
     if (!dailyCheckPending) return false;
     showToast("Antes de lançar o ponto, confirme se a equipe permanece sem alterações ou movimente o trabalhador individualmente.", "warn");
@@ -1060,6 +1063,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
   // Em Todas as obras não há lote nem finalização: a obra completa abre direto daqui.
   const obrasParaFinalizar = filterObra === "all" ? attendanceCompletion.completedObras.filter(o => !isAttendanceLocked(data, o.obraId, selDate)) : [];
   const resumo = [["Presentes", counts.P], ["Sem registro", semReg, "warning"], ["Meio dia", counts.M], ["Faltas", counts.F, "danger"]];
+  const filtroFaltam = { "aria-pressed": soFaltam, title: soFaltam ? "Mostrar todos" : "Mostrar só quem está sem registro", onClick: () => setSoSemRegistro(!soFaltam) };
   const fecharLivre = fechar => () => { if (!envioRef.current) fechar(null); };
   const rodape = (fechar, salvar, rotulo = "Salvar", bloqueado = false) => <div className="mt-3 flex gap-2">
     <Btn v="secondary" disabled={Boolean(enviando)} onClick={() => fechar(null)} full>Cancelar</Btn>
@@ -1117,15 +1121,15 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
       {dailyCheckPending && (
         <div className="obra-attendance__daily-check" ref={conferenciaRef} tabIndex={-1}>
           <div>
-            <p className="obra-attendance__daily-check-title">{diaCompleto?"Ponto de hoje lançado":"Conferência rápida da equipe"}</p>
-            <p>{diaCompleto?"Confirme a equipe. Depois disso você lança horas e jornada."
+            <p className="obra-attendance__daily-check-title">{diaCompleto?"Tudo lançado. Falta confirmar a equipe.":"Conferência rápida da equipe"}</p>
+            <p>{diaCompleto?"Depois disso você lança horas e jornada."
               :"O primeiro ponto já confirma a equipe. Use o botão só se hoje não houver lançamentos."}</p>
           </div>
           <Btn v="secondary" size="sm" {...envio("equipe")} onClick={confirmTeamWithoutChanges}>A equipe está certa</Btn>
         </div>
       )}
 
-      {filterObra === "all" && <TaskDisclosure enabled={isMobile} summary={obrasParaFinalizar.length ? `Finalizar o ponto (${contar(obrasParaFinalizar.length,"obra completa","obras completas")})` : "Marcar todos ou finalizar"}>
+      {filterObra === "all" && <TaskDisclosure summary={obrasParaFinalizar.length ? `Finalizar o ponto (${contar(obrasParaFinalizar.length,"obra completa","obras completas")})` : "Marcar todos ou finalizar"}>
         <p className="obra-attendance__helper">
           Aqui cada ponto vai para a obra de lotação. Para quem foi emprestado, marcar todos ou finalizar, selecione a obra.
         </p>
@@ -1152,14 +1156,15 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
       )}
 
       {/* Resumo do dia: uma linha no celular, para a lista começar logo; faixa no computador. */}
-      {isMobile ? <p role="group" aria-label="Resumo do ponto" className="text-sm">{resumo.map(([label, n]) => `${label} ${n}`).join(" · ")}</p> : <dl className="mrc-kpi-strip mrc-kpi-strip--summary" aria-label="Resumo do ponto">
-        {resumo.map(([label, n, tone]) => (
-          <div key={label} className="mrc-kpi-strip__item" data-tone={n ? tone : undefined}>
-            <dt className="mrc-kpi__label">{label}</dt>
-            <dd className="mrc-kpi__value">{n}</dd>
-          </div>
-        ))}
-      </dl>}
+      {isMobile ? <p role="group" aria-label="Resumo do ponto" className="text-sm">{resumo.map(([label, n], i) => <Fragment key={label}>{i > 0 && " · "}{i === 1 && n ? <RecordAction className="underline" {...filtroFaltam}>{label} {n}</RecordAction> : `${label} ${n}`}</Fragment>)}</p> : <div role="group" className="mrc-kpi-strip mrc-kpi-strip--summary" aria-label="Resumo do ponto">
+        {resumo.map(([label, n, tone], i) => {
+          const filtra = i === 1 && n > 0, Item = filtra ? StandardButton : "div";
+          return <Item key={label} className={filtra ? "mrc-kpi__action" : "mrc-kpi-strip__item"} data-tone={n ? tone : undefined} {...(filtra ? {...filtroFaltam, variant: "quiet"} : {})}>
+            <span className="mrc-kpi__label">{label}</span>
+            <strong className="mrc-kpi__value">{n}</strong>
+          </Item>;
+        })}
+      </div>}
 
       {filterObra !== "all" && list.length > 0 && <TaskDisclosure enabled={isMobile} summary="Ações em lote">
       <ScopeNote title={isMobile?"Alcance do lote":"Ações em lote"}>Valem para {contar(list.length,"funcionário","funcionários")} da obra e do grupo, mesmo com busca ou paginação.</ScopeNote>
@@ -1171,7 +1176,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
 
       {list.length === 0 ? <EmptyState title="Nenhum funcionário ativo nesta seleção" description="Confira a data, a obra e o grupo, ou a lotação em Equipes."
         action={podeMovimentarEquipe&&onTab&&<Btn v="secondary" onClick={()=>onTab("equipe")}>Abrir Equipes</Btn>}/>
-        : attendancePage.rows.length ? <RecordListPagination pagination={attendancePage} label="funcionários no ponto"/>
+        : attendancePage.rows.length ? (attendancePage.pageCount > 1 || attendanceSearch) && <RecordListPagination pagination={attendancePage} label="funcionários no ponto"/>
         : <EmptyState title="Nenhum funcionário com esta busca" action={<Btn v="secondary" onClick={()=>setAttendanceSearch("")}>Limpar busca</Btn>}/>}
 
       <div className="obra-attendance__employees">
@@ -1197,8 +1202,20 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
         // Jornada e hora extra só existem em dia trabalhado.
         const semPresenca = !["P","M"].includes(status);
         const extraTempo = semPresenca ? {...extra,disabled:true,"aria-describedby":motivoId} : extra;
+        const botoesTempo = <>
+          <Btn {...extraTempo} onClick={() => openTimekeeping(e)}><Ic n="calendar" /> Jornada</Btn>
+          <Btn {...extraTempo} onClick={() => { if (requireUnlocked(e)) return; setOtModal(e.id); setOtHours(String(ot)); setOtErro(""); }}><Ic n="clock" /> Hora extra</Btn>
+        </>;
+        // Liberados, ficam à vista no cartão; bloqueados, no menu com o motivo.
+        const tempoNoCartao = !cardLocked && !semPresenca && !dailyCheckPending;
+        const marcarPorTecla = event => {
+          const st = event.key.toUpperCase();
+          if (event.repeat||event.ctrlKey||event.altKey||event.metaKey||!["P","M","F"].includes(st)||st===status||(status&&!["P","M","F"].includes(status))) return;
+          event.preventDefault();
+          void setAtt(e.id, st);
+        };
         const statusChoices=[["P","check","Presente"],["M","half","Meio dia"],["F","x","Falta"],["FE","calendar","Férias"],["AT","file","Atestado"],["FG","clock","Folga"]];
-        const statusButton=([st,icon,label])=><RecordAction key={st} type="button" disabled={salvandoPonto[e.id]||enviando==="lote"} onClick={()=>setAtt(e.id,st)} className="obra-attendance-card__status" data-tone={st} data-selected={status===st} aria-pressed={status===st}><Ic n={icon} s={14}/> {label}</RecordAction>;
+        const statusButton=([st,icon,label])=><RecordAction key={st} type="button" disabled={salvandoPonto[e.id]||enviando==="lote"} onClick={()=>setAtt(e.id,st)} className="obra-attendance-card__status" data-tone={st} data-selected={status===st} aria-pressed={status===st} title={st.length===1?`Tecla ${st}`:undefined}><Ic n={icon} s={14}/> {label}</RecordAction>;
 
         return (
           <article key={e.id} className="obra-attendance-card" data-status={status||"empty"} data-locked={cardLocked} aria-busy={salvandoPonto[e.id]||undefined}>
@@ -1209,9 +1226,6 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
               <div className="flex flex-wrap">
                 {cardLocked && <Badge color={C.red}><Ic n="lock" s={10} /> Bloqueado</Badge>}
                 {["FE","AT","FG"].includes(status)&&<Badge color={C.blue}>{ATTENDANCE_STATUS_LABEL[status]}</Badge>}
-                {timekeeping.valid&&!timekeeping.empty&&<Badge color={C.blue}>{formatMinutes(timekeeping.workedMinutes)}</Badge>}
-                {timekeeping.valid&&timekeeping.delayMinutes>0&&<Badge color={C.orange}>{timekeeping.delayMinutes} min atraso</Badge>}
-                {ot > 0 && <Badge color={C.purple}>{ot}h extra</Badge>}
               </div>
               </div>
               {/* Tudo o que é raro no dia a dia fica num menu só, na linha do nome, sem competir com a presença. */}
@@ -1222,8 +1236,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
                   <Btn v="quiet" size="sm" onClick={()=>{conferenciaRef.current?.scrollIntoView?.({block:"center"});conferenciaRef.current?.focus({preventScroll:true});}}>Ir para a conferência</Btn>
                 </>}
                 {semPresenca&&!dailyCheckPending&&<p id={motivoId} className="max-w-64 px-2 text-xs text-muted-foreground">Marque Presente ou Meio dia para liberar jornada e hora extra.</p>}
-                <Btn {...extraTempo} onClick={() => openTimekeeping(e)}><Ic n="calendar" /> Jornada</Btn>
-                <Btn {...extraTempo} onClick={() => { if (requireUnlocked(e)) return; setOtModal(e.id); setOtHours(String(ot)); setOtErro(""); }}><Ic n="clock" /> Hora extra</Btn>
+                {!tempoNoCartao && botoesTempo}
                 <Btn {...extra} onClick={() => { if (requireUnlocked(e)) return; setNoteModal(e.id); setNoteText(note); }}><Ic n="edit" /> Observação</Btn>
                 <Btn {...extra} onClick={() => { if (requireUnlocked(e)) return; setRoleModal(e.id); setRoleText(roleDoDia || e.role || ""); }}><Ic n="edit" /> Função do dia</Btn>
                 {podeMovimentarEquipe && <>
@@ -1232,6 +1245,12 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
                 </>}
               </RecordMore>}
             </header>
+            <div className="mb-2 flex flex-wrap items-center gap-2 empty:hidden">
+              {timekeeping.valid&&!timekeeping.empty&&<Badge color={C.blue}>{formatMinutes(timekeeping.workedMinutes)}</Badge>}
+              {timekeeping.valid&&timekeeping.delayMinutes>0&&<Badge color={C.orange}>{timekeeping.delayMinutes} min atraso</Badge>}
+              {ot > 0 && <Badge color={C.purple}>{ot}h extra</Badge>}
+              {tempoNoCartao && botoesTempo}
+            </div>
 
             {falha && <Alert variant="destructive" className="mb-2 flex flex-wrap items-center gap-2 text-sm">
               <span>O ponto não foi salvo. {falha.motivo}</span>
@@ -1244,7 +1263,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
               <Btn v="secondary" size="sm" full onClick={() => setUnlockModal({ obraId: obraIdPonto, date: selDate, employee: e })}><Ic n="mail" /> Solicitar permissão</Btn>
             ) : (
               /* Ação principal: presença. Três botões grandes e claros. */
-              <div className="obra-attendance-card__statuses" role="group" aria-label={`Ponto de ${e.name}`}>
+              <div className="obra-attendance-card__statuses" role="group" aria-label={`Ponto de ${e.name}`} onKeyDown={marcarPorTecla}>
                 {statusChoices.slice(0,3).map(statusButton)}
               </div>
             )}

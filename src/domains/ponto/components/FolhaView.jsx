@@ -903,7 +903,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
           {label:"Funcionários",value:rows.length,detail:filterObra==="all"?"Todas as obras":obraName(filterObra)},
           {label:"Pagamento",value:paymentDateLabel,detail:paymentObs,color:paymentInfo.adjusted?C.orange:undefined},
         ]}
-        actions={<>{canManageClosing&&!closedTitles.length&&<Btn v="secondary" onClick={()=>{const area=document.getElementById('folha-fechamento');area?.querySelector('details')?.setAttribute('open','');area?.scrollIntoView({behavior:'smooth',block:'start'});}}>Ir ao fechamento</Btn>}{canReview&&<Btn v="secondary" onClick={()=>changePayrollView('readiness')}>Organizar pendências do RH</Btn>}{canOpenPoint&&pendenciasRelatorio.length>0&&!revisarNoMotivo&&<Btn v="secondary" onClick={openPointForPayroll}>Revisar ponto</Btn>}</>}
+        actions={canOpenPoint&&pendenciasRelatorio.length>0&&!revisarNoMotivo&&<Btn v="secondary" onClick={openPointForPayroll}>Revisar ponto</Btn>}
       />
       <TaskDisclosure enabled={!isDesktop} summary={`Mês e equipe · ${periodLabel} · ${reportScope}`}>
       <section className="payroll-controls" aria-label="Mês e equipe da folha">
@@ -978,7 +978,6 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
 
       {payrollView==="payroll"&&<>
 
-      <div id="folha-fechamento">
       <TaskDisclosure enabled={!isDesktop} summary={closedTitles.length?"Quinzena fechada":`Fechamento da quinzena · ${motivosTexto}`}>
           <section className="payroll-checklist payroll-closing" aria-label="Fechamento da quinzena">
           {closedTitles.length?<>
@@ -994,7 +993,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
             <h3>Fechamento da quinzena</h3>
             <p>Vale para a empresa inteira. Fechar transforma o líquido de cada funcionário em um pagamento a fazer, dividido por obra, com vencimento em {paymentDateLabel}.</p>
             {closingBlockers.length>0&&<p><strong>{motivosTexto}:</strong></p>}
-            {closingBlockers.map(reason=><div key={reason} className="flex flex-wrap items-center gap-2"><span style={{color:"var(--arcd-danger-text)"}}><Ic n="alert"/> {reason}</span>{acaoDoMotivo(reason)}</div>)}
+            {closingBlockers.length>0&&<div className="grid gap-2">{closingBlockers.map(reason=><div key={reason} className="flex flex-wrap items-center gap-2"><span style={{color:"var(--arcd-danger-text)"}}><Ic n="alert"/> {reason}</span>{acaoDoMotivo(reason)}</div>)}</div>}
             {canManageClosing&&<fieldset className="payroll-delay-waiver"><legend>Desconto por atraso</legend>
               <Checkbox label="Não descontar atrasos nesta quinzena" checked={waiveDelayDeduction}
                 disabled={Boolean(delayWaiverUnavailable)||savingClosing} aria-describedby="folha-desconto-atraso-ajuda"
@@ -1012,24 +1011,8 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
           </>}
         </section>
       </TaskDisclosure>
-      </div>
-      <TaskDisclosure summary={`Composição do pagamento e conferência · líquido ${fmt(T.net)}`}>
-      <section className="payroll-summary-strip" aria-label="Composição do pagamento">
-        <div><span>Dias + horas extras</span><strong>{fmt(T.gross-T.holidayPay)}</strong></div>
-        <div><span>Feriados</span><strong>{fmt(T.holidayPay)}</strong><small>{contar(T.feriadosPagos,"pago","pagos")} · {contar(T.feriadosPerdidos,"perdido","perdidos")}</small></div>
-        <div><span>Benefícios</span><strong>{fmt(T.vt+T.vr)}</strong><small>VT {fmt(T.vt)} · VR {fmt(T.vr)}</small></div>
-        <div><span>Adiantamentos</span><strong data-tone={T.advances>0?"danger":"neutral"}>{T.advances>0?`− ${fmt(T.advances)}`:fmt(0)}</strong></div>
-        <div><span>Sindicato</span><strong data-tone={T.unionDue>0?"danger":"neutral"}>{T.unionDue>0?`− ${fmt(T.unionDue)}`:fmt(0)}</strong><small>{filterObra==="all"?"A recolher pela construtora":"Desconto rateado nesta obra"}</small></div>
-        <div className="payroll-summary-strip__net"><span>Líquido a pagar</span><strong>{fmt(T.net)}</strong><small>Valor final dos pagamentos aos funcionários</small></div>
-      </section>
-      <section className="payroll-checklist" aria-label="Conferência da folha">
-        <p>{contar(totalDiasSemRegistro,"dia sem registro até hoje","dias sem registro até hoje")}.</p>
-        {totalDiasSemRegistro>0&&<p data-payroll-no-record-note>Dia sem registro não soma valor ao pagamento: lance o ponto para que o dia seja pago.</p>}
-        <p>Abra cada funcionário abaixo para conferir a composição. Gerar o relatório não registra um pagamento.</p>
-      </section>
-      </TaskDisclosure>
       <div className="payroll-list-heading">
-        <div><h3>Funcionários da quinzena</h3><p>Abra uma linha para conferir composição, obras e espelho diário.</p></div>
+        <h3>Funcionários da quinzena</h3>
         <span>{contar(rows.length,"registro","registros")}</span>
       </div>
 
@@ -1037,15 +1020,16 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
 
       {rows.length>0&&<div className="grid gap-2">
         <div className="grid gap-2 md:grid-cols-2">
-          <Inp label="Buscar funcionário na folha" value={payrollSearch} onChange={setPayrollSearch}/>
+          <Inp label="Buscar funcionário na folha" value={payrollSearch} onChange={setPayrollSearch} placeholder="Nome do funcionário"/>
           <Sel label="Mostrar" value={payrollList} onChange={setPayrollList} options={[{v:"nome",l:"Todos, por nome"},{v:"liquido",l:"Todos, do maior líquido ao menor"},{v:"pendentes",l:"Só com pendência"}]}/>
         </div>
         {!payrollRows.length?<EmptyState title="Nenhum funcionário com estes filtros" action={<Btn v="secondary" onClick={()=>{setPayrollSearch("");setPayrollList("nome");}}>Limpar filtros</Btn>}/>
           :!isDesktop&&<RecordListPagination pagination={payrollPage} label="funcionários da folha"/>}
       </div>}
-      {(isDesktop?payrollRows:payrollPage.rows).map(r => {
+      {(isDesktop?payrollRows:payrollPage.rows).map((r,indice,visiveis) => {
         const v = valEfetivos(r);
-        const semPonto=pendenciasRelatorio.find(p=>p.id===r.id)?.semRegistro||[];
+        const {semRegistro:semPonto=[],nenhumRegistro}=pendenciasRelatorio.find(p=>p.id===r.id)||{};
+        const proximo=expandedId===r.id&&visiveis.slice(indice+1).find(outro=>pendenciasRelatorio.some(p=>p.id===outro.id));
         return (
         <article key={r.id} className="payroll-person" data-expanded={expandedId===r.id}>
           <RecordAction
@@ -1067,7 +1051,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
               {v.meiodia>0&&<span data-tone="neutral">{contar(v.meiodia,"meio dia","meios dias")}</span>}
               {v.faltas>0&&<span data-tone="danger">{contar(v.faltas,"falta","faltas")}</span>}
               {/* Vermelho só para quem não tem nenhum dia lançado; o total de pendências fica no fechamento. */}
-              {semPonto.length>0&&<span data-tone={v.presentes+v.meiodia>0?"neutral":"danger"} data-payroll-no-record="today">{contar(semPonto.length,"dia sem registro","dias sem registro")}</span>}
+              {semPonto.length>0&&<span data-tone={nenhumRegistro?"danger":"neutral"} data-payroll-no-record="today">{nenhumRegistro?"Nenhum dia lançado":contar(semPonto.length,"dia sem registro","dias sem registro")}</span>}
               {!v.semRegistro&&!v.faltas&&!r.meiTotal&&<span data-tone="neutral">Ponto conferido</span>}
             </div>
             <div className="payroll-person__amount">
@@ -1141,6 +1125,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
                 })}
                 </div>
               </section>
+              {proximo&&<Btn v="secondary" size="sm" onClick={()=>{setExpandedId(proximo.id);requestAnimationFrame(()=>document.querySelector(`[aria-controls="payroll-detail-${proximo.id}"]`)?.focus());}}>Próximo com pendência: {proximo.name}</Btn>}
               </div>
           )}
         </article>
@@ -1210,11 +1195,23 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
           </div>
         </Modal>
       )}
+      <TaskDisclosure summary={`Composição do pagamento e conferência · líquido ${fmt(T.net)}`}>
+      <section className="payroll-summary-strip" aria-label="Composição do pagamento">
+        <div><span>Dias + horas extras</span><strong>{fmt(T.gross-T.holidayPay)}</strong></div>
+        <div><span>Feriados</span><strong>{fmt(T.holidayPay)}</strong><small>{contar(T.feriadosPagos,"pago","pagos")} · {contar(T.feriadosPerdidos,"perdido","perdidos")}</small></div>
+        <div><span>Benefícios</span><strong>{fmt(T.vt+T.vr)}</strong><small>VT {fmt(T.vt)} · VR {fmt(T.vr)}</small></div>
+        <div><span>Adiantamentos</span><strong data-tone={T.advances>0?"danger":"neutral"}>{T.advances>0?`− ${fmt(T.advances)}`:fmt(0)}</strong></div>
+        <div><span>Sindicato</span><strong data-tone={T.unionDue>0?"danger":"neutral"}>{T.unionDue>0?`− ${fmt(T.unionDue)}`:fmt(0)}</strong><small>{filterObra==="all"?"A recolher pela construtora":"Desconto rateado nesta obra"}</small></div>
+        <div className="payroll-summary-strip__net"><span>Líquido a pagar</span><strong>{fmt(T.net)}</strong><small>Valor final dos pagamentos aos funcionários</small></div>
+      </section>
+      <section className="payroll-checklist" aria-label="Conferência da folha">
+        <p>{contar(totalDiasSemRegistro,"dia sem registro até hoje","dias sem registro até hoje")}.</p>
+        {totalDiasSemRegistro>0&&<p data-payroll-no-record-note>Dia sem registro não soma valor ao pagamento: lance o ponto para que o dia seja pago.</p>}
+        <p>Gerar o relatório não registra um pagamento.</p>
+      </section>
+      </TaskDisclosure>
       <section className="payroll-actionbar" aria-label="Ações da folha">
-        <div>
-          <h3>Relatórios e compartilhamento</h3>
-          <p>Os arquivos seguem o mês, o grupo e a obra escolhidos acima.</p>
-        </div>
+        <h3>Relatórios e compartilhamento</h3>
         <div className="payroll-actions">
           <Btn v="secondary" disabled={!rows.length} disabledReason={motivoSemFolha} onClick={() => solicitarRelatorio("excel")}><Ic n="download" /> Exportar Excel</Btn>
           <Btn v="secondary" disabled={!rows.length} disabledReason={motivoSemFolha} onClick={() => solicitarRelatorio("pdf")}><Ic n="file" /> Gerar PDF</Btn>

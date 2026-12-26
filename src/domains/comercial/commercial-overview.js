@@ -33,7 +33,7 @@ export const ETAPAS_FORA_DO_PAINEL = Object.freeze(["transferido", "perdido", "a
 export function gruposDoPipeline(leads = [], { incluirEncerradas = false } = {}) {
   const grupos = incluirEncerradas ? [...COM_JORNADA, GRUPO_ENCERRADAS] : COM_JORNADA;
   const soltos = leads.filter(lead => lead.etapa !== "arquivado" && !rotuloEtapa.has(lead.etapa));
-  const semEtapa = { id: "sem-etapa", label: ETAPA_ANTIGA, desc: "", etapas: [{ id: "", label: "Escolha a atual", leads: soltos, qtd: soltos.length, valor: somaOrcamento(soltos) }], qtd: soltos.length, valor: somaOrcamento(soltos) };
+  const semEtapa = { id: "sem-etapa", label: ETAPA_ANTIGA, desc: "", etapas: [{ id: "", label: "Não existe mais: escolha a atual", leads: soltos, qtd: soltos.length, valor: somaOrcamento(soltos) }], qtd: soltos.length, valor: somaOrcamento(soltos) };
   return [...(soltos.length ? [semEtapa] : []), ...grupos.map(grupo => {
     const etapas = grupo.etapas.map(id => {
       const lista = leads.filter(lead => lead.etapa === id);

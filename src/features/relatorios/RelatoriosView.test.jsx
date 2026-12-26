@@ -22,7 +22,7 @@ it('a obra é destacada por um botão que também desfaz o destaque', async () =
   expect(botao('Alameda').getAttribute('aria-pressed')).toBe('true');
   await act(async () => botao('Alameda').click());
   expect(botao('Alameda').getAttribute('aria-pressed')).toBe('false');
-  expect(container.textContent).toContain('Faltas e dias sem ponto');
+  expect([...container.querySelectorAll('.mrc-kpi__label')].map(l=>l.textContent)).toEqual(expect.arrayContaining(['Faltas','Dias sem ponto']));
   expect(container.textContent).not.toContain('Registros críticos');
 });
 

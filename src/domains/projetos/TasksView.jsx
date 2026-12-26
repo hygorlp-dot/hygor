@@ -44,9 +44,9 @@ function TaskCard({ task, project, users, currentUser, seconds, active, busy, ed
 
 export default function TasksView({ project, data, currentUser, now, active, busy, send, onEdit }) {
   const [view, setView] = useWorkspaceState("projetos", "taskView", "board");
-  const [search, setSearch] = useState("");
-  const [responsibleId, setResponsibleId] = useState("");
-  const [priority, setPriority] = useState("");
+  const [search, setSearch] = useWorkspaceState("projetos", "taskSearch", "", project.id);
+  const [responsibleId, setResponsibleId] = useWorkspaceState("projetos", "taskResponsible", "", project.id);
+  const [priority, setPriority] = useWorkspaceState("projetos", "taskPriority", "", project.id);
   const users = new Map((data.usuarios || []).map(user => [user.id, user.nome]));
   const editable = project.status === "ativo";
   const tasks = project.tasks || [];

@@ -172,3 +172,57 @@ it('medição cancelada não entra no acumulado: refazer 30% volta a cobrar 30%'
   await act(async()=>naTela('Salvar medição').click());
   expect(dispatch.mock.calls[0][0]({medicoes:[]}).payload.measurement).toMatchObject({percentualAcumulado:'30',percentualPeriodo:30,valorPrevisto:300});
 });
+
+const montar=(obra,medicoes,dispatch)=>{
+  container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  act(()=>root.render(<MedicoesView data={{obras:[obra],medicoes,medicoesObra:[]}} currentUser={{id:'u',role:'admin'}} showToast={()=>{}} dispatchCommand={dispatch}/>));
+};
+const clicar=texto=>act(async()=>naTela(texto).click());
+const comando=call=>typeof call[0]==='function'?call[0]({medicoes:[]}):call[0];
+it('resposta perdida: tentar de novo repete ids e chave; valor corrigido troca só a chave',async()=>{
+  const dispatch=vi.fn(async()=>({ok:false,reason:'Sem resposta'}));
+  montar({id:'o',name:'Obra A',billingType:'livre',contractValue:5000},[{id:'m',obraId:'o',competencia:'2099-10',tipo:'livre',valorPrevisto:100,dataVencimento:'2099-10-10'}],dispatch);
+  await clicar('Registrar recebimento');
+  await clicar('Confirmar recebimento');await clicar('Confirmar recebimento');
+  digitar(document.querySelector('[role=dialog] input[type=number]'),'40');
+  await clicar('Confirmar recebimento');
+  const [a,b,c]=dispatch.mock.calls.map(comando);
+  expect(b).toEqual(a);
+  expect(c.idempotencyKey).not.toBe(a.idempotencyKey);
+  expect(c.payload.changes[0].receipt.id).toBe(a.payload.changes[0].receipt.id);
+});
+it('gravação confirmada encerra a tentativa: outra medição igual recebe id e chave novos',async()=>{
+  const dispatch=vi.fn(async()=>({ok:true}));
+  montar({id:'o',name:'Obra A',billingType:'livre',contractValue:5000},[],dispatch);
+  for(let i=0;i<2;i++){
+    await clicar('Nova medição a faturar');
+    digitar(document.querySelector('[role=dialog] input[type=number]'),'250');
+    await clicar('Salvar medição');
+  }
+  const [a,b]=dispatch.mock.calls.map(comando);
+  expect(b.payload.measurement.id).not.toBe(a.payload.measurement.id);
+  expect(b.idempotencyKey).not.toBe(a.idempotencyKey);
+});
+it('estorno sem motivo marca o campo e não envia',async()=>{
+  const dispatch=vi.fn(async()=>({ok:true}));
+  montar({id:'o',name:'Obra A',billingType:'livre',contractValue:5000},[{id:'m',obraId:'o',competencia:'2099-10',tipo:'livre',valorPrevisto:100,dataVencimento:'2099-10-10',recebimentos:[{id:'r',valor:40,data:'2026-01-01'}]}],dispatch);
+  await clicar('Estornar recebimentos');await clicar('Confirmar estorno');
+  expect(document.querySelector('[role=dialog]').textContent).toContain('Informe o motivo do estorno.');
+  expect(dispatch).not.toHaveBeenCalled();
+});
+it('gerar parcelas avisa quando usa 12 e pergunta antes de salvar respostas ao fechar',async()=>{
+  const obra={id:'o',name:'Obra A',billingType:'mensal_fixo',contractType:'fixed_labor',parcelaMensal:500,contractStart:'2020-01-01',diaVenc1:5};
+  const dispatch=vi.fn(async()=>({ok:true})),perguntar=vi.spyOn(window,'confirm').mockReturnValue(false);
+  montar(obra,[],dispatch);
+  await clicar('Gerar parcelas');
+  expect(document.querySelector('[role=dialog]').textContent).toContain('Quantidade não cadastrada: usando 12');
+  await clicar('Gerar 12 parcelas');
+  const geradas=dispatch.mock.calls[0][0]().payload.measurements;
+  act(()=>root.render(<MedicoesView data={{obras:[obra],medicoes:geradas,medicoesObra:[]}} currentUser={{id:'u',role:'admin'}} showToast={()=>{}} dispatchCommand={dispatch}/>));
+  await clicar('Confirmar');
+  await clicar('Decidir depois');
+  expect(perguntar.mock.calls[0][0]).toContain('1 parcela será registrada como paga');
+  expect(dispatch).toHaveBeenCalledTimes(1);
+  expect(document.querySelector('[role=dialog]')).toBeNull();
+  perguntar.mockRestore();
+});

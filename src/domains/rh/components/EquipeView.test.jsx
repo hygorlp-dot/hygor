@@ -63,3 +63,27 @@ it("funcionário novo de campo exige escolher a obra em vez de cair na primeira 
   await act(async () => [...document.querySelectorAll('[role="dialog"] button')].find(b => /^(Salvar|Cadastrar)/.test(b.textContent.trim())).click());
   expect(obra.getAttribute("aria-invalid")).toBe("true");
 });
+
+it("repetir o cadastro que falhou reenvia o mesmo id e a mesma chave; corrigir o campo apaga o aviso e muda a chave", async () => {
+  const dispatchCommand = vi.fn(async () => ({ ok: false, reason: "Sem conexão." }));
+  container = document.createElement("div"); document.body.append(container); root = createRoot(container);
+  await act(async () => root.render(<Equipe data={data} update={vi.fn()} showToast={vi.fn()} currentUser={{ id: "u", role: "admin" }} dispatchCommand={dispatchCommand} />));
+  const botao = texto => [...document.querySelectorAll("button")].filter(b => b.textContent.trim() === texto).at(-1);
+  const campo = rotulo => [...document.querySelectorAll('[role="dialog"] label')].find(l => l.textContent.startsWith(rotulo)).control;
+  const digitar = (alvo, valor) => act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(alvo, valor); alvo.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(async () => botao("Cadastrar funcionário").click());
+  await act(async () => botao("Salvar").click());
+  expect(document.querySelector(".employee-edit-feedback").textContent).toBe("Confira os campos marcados.");
+  expect(campo("Nome completo").getAttribute("aria-invalid")).toBe("true");
+  await digitar(campo("Nome completo"), "Carla Dias");
+  expect(campo("Nome completo").getAttribute("aria-invalid")).not.toBe("true");
+  await digitar(campo("Diária"), "200"); await digitar(campo("Admissão"), "2026-12-01");
+  const obra = campo("Obra");
+  await act(async () => { obra.value = "a"; obra.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(async () => botao("Salvar").click()); await act(async () => botao("Salvar").click());
+  await digitar(campo("Diária"), "210"); await act(async () => botao("Salvar").click());
+  const [um, dois, tres] = dispatchCommand.mock.calls.map(([fabrica]) => fabrica(data));
+  expect(dois).toEqual(um);
+  expect(tres.payload.employee.id).toBe(um.payload.employee.id);
+  expect(tres.idempotencyKey).not.toBe(um.idempotencyKey);
+});

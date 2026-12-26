@@ -237,13 +237,47 @@ it('arquivar fica em Mais ações, com o motivo do bloqueio escrito',()=>noDia(a
 it('sem a equipe conferida, jornada e hora extra ficam bloqueadas com o motivo no menu',()=>noDia(async()=>{
   const base=comPresenca();
   await act(async()=>root.render(<Ponto data={base} update={vi.fn()} showToast={vi.fn()} obraIdFixo="o1" currentUser={admin} dispatchAttendanceCommand={vi.fn()} dispatchCommand={vi.fn()}/>));
-  expect(container.textContent).toContain('Ponto de hoje lançado');
+  expect(container.textContent).toContain('Tudo lançado. Falta confirmar a equipe.');
   expect(naTela('Jornada').disabled).toBe(true);
   expect(document.getElementById(naTela('Jornada').getAttribute('aria-describedby')).textContent).toContain('Confirme a equipe de hoje');
   await act(async()=>naTela('Ir para a conferência').click());
   expect(document.activeElement).toBe(container.querySelector('.obra-attendance__daily-check'));
   await act(async()=>root.render(<Ponto data={{...base,dailyCheckDate:'2026-11-23'}} update={vi.fn()} showToast={vi.fn()} obraIdFixo="o1" currentUser={admin} dispatchAttendanceCommand={vi.fn()} dispatchCommand={vi.fn()}/>));
   expect(naTela('Jornada').disabled).toBe(false);
+}));
+
+it('com a equipe conferida e presença, Jornada e Hora extra ficam à vista; sem presença, no menu',()=>noDia(async()=>{
+  await abrirObra({...equipeMista({Ana:'P'}),dailyCheckDate:'2026-11-23'});
+  for(const nome of ['Jornada','Hora extra'])expect(naTela(nome).closest('details.record-more')).toBeNull();
+  await abrirObra({...equipeMista({Ana:'F'}),dailyCheckDate:'2026-11-23'});
+  for(const nome of ['Jornada','Hora extra']){expect(naTela(nome).closest('details.record-more')).toBeTruthy();expect(naTela(nome).disabled).toBe(true);}
+}));
+
+it('Sem registro mostra só quem falta lançar e volta a mostrar todos; com zero não é botão',()=>noDia(async()=>{
+  const cartoes=()=>container.querySelectorAll('.obra-attendance-card').length;
+  const filtro=()=>[...container.querySelectorAll('[aria-label="Resumo do ponto"] button')];
+  await abrirObra(equipeMista({Ana:'P',Bia:null,Caio:'F'}));
+  expect(cartoes()).toBe(3);expect(filtro()).toHaveLength(1);
+  await act(async()=>filtro()[0].click());
+  expect(cartoes()).toBe(1);expect(container.querySelector('.obra-attendance-card').textContent).toContain('Bia');
+  expect(filtro()[0].getAttribute('aria-pressed')).toBe('true');
+  await act(async()=>filtro()[0].click());
+  expect(cartoes()).toBe(3);
+  await act(async()=>filtro()[0].click());
+  await abrirObra(equipeMista({Ana:'P',Bia:'P',Caio:'F'}));
+  expect(cartoes()).toBe(3);expect(filtro()).toHaveLength(0);
+}));
+
+it('no cartão, P, M e F marcam; a mesma situação e Atestado não gravam pela tecla',()=>noDia(async()=>{
+  const dispatchAttendanceCommand=vi.fn(async()=>({ok:true}));
+  const teclar=key=>act(async()=>container.querySelector('[aria-label="Ponto de Ana"] button').dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true})));
+  await abrirObra(equipeMista({Ana:'P'}),{dispatchAttendanceCommand});
+  await teclar('p');expect(dispatchAttendanceCommand).not.toHaveBeenCalled();
+  await teclar('m');expect(dispatchAttendanceCommand).toHaveBeenCalledOnce();
+  expect(JSON.stringify(dispatchAttendanceCommand.mock.calls[0][0])).toContain('"status":"M"');
+  dispatchAttendanceCommand.mockClear();
+  await abrirObra(equipeMista({Ana:'AT'}),{dispatchAttendanceCommand});
+  await teclar('f');expect(dispatchAttendanceCommand).not.toHaveBeenCalled();
 }));
 
 it('em Todas as obras, a obra completa abre direto para finalizar',()=>noDia(async()=>{

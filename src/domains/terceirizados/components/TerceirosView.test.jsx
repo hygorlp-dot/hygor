@@ -178,3 +178,16 @@ it('cancelar o contrato sem motivo aponta o campo e não grava',async()=>{
   expect(document.querySelector('[role="dialog"] [aria-invalid="true"]')).toBeTruthy();
   expect(update).not.toHaveBeenCalled();
 });
+
+it('medição a pagar aparece no cartão com o valor devido e abre Medições; sem valor de contrato, avisa antes de pagar',async()=>{
+  const [base]=data().terceirizados;
+  const dados=data([{...base,contractValue:0}]);
+  dados.medicoesTerc=[{id:'m1',tercId:'t1',obraId:'o1',status:'aprovada',total:500,itens:[],data:'2026-11-10'}];
+  await montar({data:dados});
+  const cartao=container.querySelector('.terceiros-kanban-card').textContent.replace(/\s/g,' ');
+  expect(cartao).toContain('500,00 devido por medições');
+  expect(cartao).toContain('Contrato sem valor: complete antes de pagar.');
+  await act(async()=>container.querySelector('.terceiros-pending').click());
+  expect(aba('Medições').getAttribute('aria-current')||aba('Medições').getAttribute('aria-selected')).toBeTruthy();
+  expect([...container.querySelectorAll('select')].some(campo=>campo.value==='t1')).toBe(true);
+});
