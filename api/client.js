@@ -16,13 +16,16 @@ const routeParts = req => {
   return String(route || "").split("/").filter(Boolean);
 };
 let discardHash="";
+const tooManyAttempts=res=>noStore(res).status(429).json({error:"Muitas tentativas. Aguarde alguns minutos e tente de novo."});
 async function login(req, res, db) {
   if (req.method !== "POST") return noStore(res).status(405).json({ error:"Método não permitido." });
   const email=normalizePortalEmail(req.body?.email);
   const password=String(req.body?.password || "");
   const key=hashIdentifier(`${requestIp(req)}:${email}`);
-  if (!email || !password || await portalAttemptsBlocked(db,key)) { await registerPortalFailure(db,key); return genericAuthFailure(res); }
   try {
+    // A chave é IP + e-mail e não depende de haver cadastro: avisar do bloqueio não revela quem tem conta.
+    if (await portalAttemptsBlocked(db,key)) return tooManyAttempts(res);
+    if (!email || !password) { await registerPortalFailure(db,key); return genericAuthFailure(res); }
     const { data:user, error } = await db.from("client_portal_users").select("id,email,password_hash,status").eq("company_id",currentCompany()).eq("email",email).maybeSingle();
     if (error) throw error;
     // Sem cadastro, confere contra um hash de descarte: o tempo de resposta não revela quem tem conta.
@@ -225,7 +228,7 @@ async function changePassword(req,res,db){
     const active=await readPortalSession(req,db);
     if(!active)return res.status(401).json({error:"Sua sessão terminou. Entre novamente."});
     const key=hashIdentifier(`password:${active.user.id}:${requestIp(req)}`);
-    if(await portalAttemptsBlocked(db,key))return genericAuthFailure(res);
+    if(await portalAttemptsBlocked(db,key))return tooManyAttempts(res);
     const password=String(req.body?.password||""),currentPassword=String(req.body?.currentPassword||"");
     if(!validPortalPassword(password))return res.status(400).json({error:"Use ao menos 12 caracteres, com letras e números."});
     const {data:user,error}=await db.from("client_portal_users").select("password_hash").eq("company_id",currentCompany()).eq("id",active.user.id).maybeSingle();
@@ -233,6 +236,7 @@ async function changePassword(req,res,db){
     if(!user||!verifyPortalPassword(currentPassword,user.password_hash)){
       await registerPortalFailure(db,key);return res.status(401).json({error:"A senha atual não confere."});
     }
+    if(password===currentPassword)return res.status(400).json({error:"A nova senha precisa ser diferente da atual."});
     const {data:changed,error:changeError}=await db.rpc("client_portal_change_password",{p_company_id:currentCompany(),p_user_id:active.user.id,p_expected_hash:user.password_hash,p_password_hash:hashPortalPassword(password)});
     if(changeError)throw changeError;
     if(changed!==true)return res.status(409).json({error:"O acesso foi alterado. Entre novamente e confira sua senha."});

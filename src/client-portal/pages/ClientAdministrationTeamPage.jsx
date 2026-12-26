@@ -30,16 +30,20 @@ function MemberDetails({member,view}){
 export function ClientAdministrationTeamPage({data,permissions={}}){
  const initial=data.administrationTeam?.[0],projectId=data.project.id;
  const loadDashboard=usePortalPreview()?.loadDashboard||readClientPortalDashboard;
- const [month,setMonth]=useState(initial?.month||''),[view,setView]=useState('payroll'),[query,setQuery]=useState(''),[report,setReport]=useState(initial),[error,setError]=useState(''),[retry,setRetry]=useState(0);
+ const initialMonth=initial?.month||'';
+ const [month,setMonth]=useState(initialMonth),[view,setView]=useState('payroll'),[query,setQuery]=useState(''),[report,setReport]=useState(null),[error,setError]=useState(''),[retry,setRetry]=useState(0);
+ // O mês publicado vem direto do painel; só os outros meses são buscados, e
+ // o efeito segue o mês, não o objeto, para não recarregar a cada consulta.
  useEffect(()=>{
-  if(!initial||!month)return;
-  const controller=new AbortController();setError('');
-  if(month===initial.month){setReport(initial);return()=>controller.abort();}
+  if(!initialMonth||!month)return;
+  setError('');
+  if(month===initialMonth)return;
+  const controller=new AbortController();
   setReport(null);
   loadDashboard(projectId,{month,signal:controller.signal}).then(response=>{if(!controller.signal.aborted){const next=response.portal.administrationTeam?.[0];if(!next)throw new Error('Esta consulta não está mais liberada. Atualize o portal ou fale com a equipe.');setReport(next);}}).catch(failure=>{if(!controller.signal.aborted)setError(failure.message);});
   return()=>controller.abort();
- },[projectId,month,initial,retry,loadDashboard]);
- const current=report?.id===`administracao-${projectId}-${month}`?report:null;
+ },[projectId,month,initialMonth,retry,loadDashboard]);
+ const current=[initial,report].find(item=>item?.id===`administracao-${projectId}-${month}`)||null;
  const members=(current?.members||[]).filter(member=>`${member.name} ${member.role}`.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR')));
  const administration=current?.administration,workforce=current?.workforce;
  return <section className="arcd-client-page"><PageHeader headingLevel={2} title="Administração e equipe" description="Confira a administração do contrato e o repasse completo dos custos da equipe."/>

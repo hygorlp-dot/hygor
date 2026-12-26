@@ -77,6 +77,12 @@ describe("escopo servidor de comandos operacionais",()=>{
     expect(validateOperationalCommandScope({user:{...finance,accessTabs:["fin","dre"]},data,command})).toMatchObject({ok:false,error:"Seu perfil não tem acesso a Medições a faturar."});
     expect(validateOperationalCommandScope({user:{...finance,accessTabs:["medicoes"]},data,command})).toMatchObject({ok:true,obraId:"obra-a"});
   });
+  it("liberar anexo de nota ao cliente fica na obra de quem administra; o administrador geral libera em qualquer uma",()=>{
+    const command={type:OPERATIONAL_COMMAND.INVOICE_DOCUMENT_PUBLICATION_SET,payload:{invoiceId:"nf-a",documentId:"d-1",publish:true}};
+    expect(validateOperationalCommandScope({user:{role:"admin"},data,command})).toMatchObject({ok:true,obraId:"obra-a"});
+    expect(validateOperationalCommandScope({user:{role:"admin",obraId:"obra-a"},data,command})).toMatchObject({ok:true});
+    expect(validateOperationalCommandScope({user:{role:"admin",obraId:"obra-b"},data,command})).toMatchObject({ok:false});
+  });
   it("protege o estorno da nota com o mesmo acesso da baixa e mantém o estorno de pedido em Compras",()=>{
     const note={type:OPERATIONAL_COMMAND.PAYABLE_PAYMENT_REVERSED,payload:{targetType:"nota",targetId:"nf-a"}};
     const order={...note,payload:{targetType:"pedido",targetId:"p-a"}};

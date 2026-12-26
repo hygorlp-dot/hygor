@@ -4,7 +4,7 @@ import {it,expect,afterEach} from 'vitest';
 import {portalDaysLate} from '../format.js';
 import {ClientContractSummary} from '../components/ClientContractSummary.jsx';
 import {ClientFinancialPage} from '../pages/ClientFinancialPage.jsx';
-import {ClientCashPage} from '../pages/ClientTransparencyPage.jsx';
+import {ClientCashPage} from '../pages/ClientCashPage.jsx';
 const mounted=[];
 function render(ui){const host=document.createElement('div');document.body.append(host);const root=createRoot(host);act(()=>root.render(ui));mounted.push([root,host]);return host;}
 afterEach(()=>{for(const [root,host]of mounted.splice(0)){act(()=>root.unmount());host.remove();}});

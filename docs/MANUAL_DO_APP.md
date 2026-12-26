@@ -174,8 +174,7 @@ Conteúdo gerado de `src/features/help/help-content.js`, a mesma fonte da ajuda 
 - [Cliente · Administração e equipe](#guia-cliente_administracao_equipe)
 - [Cliente · Contrato e recebimentos](#guia-cliente_financeiro)
 - [Cliente · Documentos da obra](#guia-cliente_documentos)
-- [Cliente · Decisões e alterações](#guia-cliente_decisoes)
-- [Cliente · Consulta de transparência](#guia-cliente_transparencia)
+- [Cliente · Alterações aprovadas do contrato](#guia-cliente_decisoes)
 - [Cliente · Alterar senha e sair](#guia-cliente_conta)
 - [Administrador · Login e senha dos clientes](#guia-cliente_acessos)
 - [Conciliação · Vincular extrato à conta](#guia-conc_vincular_ofx)
@@ -2816,11 +2815,12 @@ Entre como administrador, confira a obra e aguarde a confirmação de salvamento
 ### Como fazer
 
 1. Abra Portal do cliente na obra e ative o portal.
-2. Escolha Diários e fotos, Cronograma, Medições, Caixa da obra, Gastos por categoria, Administração e equipe, Previsto e realizado por etapa, Notas fiscais, Compras e demais conteúdos desejados. Administração e equipe libera nomes, composição dos custos, reservas e ponto somente para perfis autorizados. Marque os documentos liberados individualmente.
-3. Aguarde o salvamento das opções. Use Atualizar dados publicados, confira as quantidades e use Confirmar publicação. Essa liberação permite consultar os dados financeiros atuais nas áreas habilitadas.
-4. Cadastre login e senha em Central do Administrador → Acessos de clientes. Copiar link de login e Abrir login do cliente usam o acesso individual.
-5. Para conferir sem criar acesso, use Ver como o cliente. A prévia abre na própria tela, com os dados já publicados. Em Ver como, escolha o perfil (Proprietário, Financeiro, Observador e outros) para ver o que cada um enxerga. Use Voltar à configuração para sair.
-6. Para suspender o conteúdo, use Desativar acesso. Os vínculos são mantidos; a retomada exige ativar e publicar novamente.
+2. Escolha Diários e fotos, Cronograma, Medições, Caixa da obra, Gastos por categoria, Administração e equipe, Previsto e realizado por etapa, Notas fiscais, Compras e demais conteúdos desejados. Administração e equipe libera nomes, composição dos custos, reservas e ponto somente para perfis autorizados.
+3. Em Documentos liberados ao cliente, marque um a um os documentos da obra e, em Anexos de notas fiscais, os anexos de cada nota que o cliente pode abrir. Sem a marca, o anexo fica Interno: o cliente vê a nota, mas não o arquivo.
+4. Aguarde o salvamento das opções. Use Atualizar dados publicados, confira as quantidades e use Confirmar publicação. Essa liberação permite consultar os dados financeiros atuais nas áreas habilitadas.
+5. Cadastre login e senha em Central do Administrador → Acessos de clientes. Copiar link de login e Abrir login do cliente usam o acesso individual.
+6. Para conferir sem criar acesso, use Ver como o cliente. A prévia abre na própria tela, com os dados já publicados. Em Ver como, escolha o perfil (Proprietário, Financeiro, Observador e outros) para ver o que cada um enxerga. Use Voltar à configuração para sair.
+7. Para suspender o conteúdo, use Desativar acesso. Os vínculos são mantidos; a retomada exige ativar e publicar novamente.
 
 ### Como conferir se deu certo
 
@@ -2828,7 +2828,7 @@ O cliente consulta somente a obra e as áreas liberadas, após entrar com o pró
 
 ### O que merece atenção
 
-Resumo e documentos avulsos dependem da publicação da equipe; as demais áreas liberadas mostram os registros atuais. As fotos vêm de diários concluídos; os anexos fiscais, das notas vinculadas ao pedido. Publicar não cria custo, pagamento ou lançamento no DRE. A prévia de Ver como o cliente é somente consulta: fotos, anexos e a prestação de contas em PDF abrem apenas no acesso do cliente, e ela só mostra dados depois de Atualizar dados publicados. O link compartilhado antigo foi desativado: quem o abrir é levado ao login individual.
+Resumo e documentos avulsos dependem da publicação da equipe; as demais áreas liberadas mostram os registros atuais. As fotos vêm de diários concluídos; os anexos fiscais, das notas desta obra, e só os marcados como Publicado. Anexo de nota que já estava visível antes dessa regra volta a Interno até ser marcado. Publicar não cria custo, pagamento ou lançamento no DRE. A prévia de Ver como o cliente é somente consulta: fotos, anexos e a prestação de contas em PDF abrem apenas no acesso do cliente, e ela só mostra dados depois de Atualizar dados publicados. O link compartilhado antigo foi desativado: quem o abrir é levado ao login individual.
 
 <a id="guia-com_dash"></a>
 
@@ -4329,7 +4329,8 @@ Confira a obra e seu perfil de acesso. Para anexos, é necessária a permissão 
 1. Abra Pedidos.
 2. Use Pesquisar pedido ou fornecedor e Ver itens e notas no pedido desejado. Use Recolher pedido para fechar os detalhes.
 3. Confira itens, unidades, quantidades recebidas e Notas fiscais do pedido. Use Mostrar mais pedidos para continuar.
-4. Para notas sem pedido vinculado, use Abrir Notas fiscais.
+4. Em Cotações, quando a equipe liberar alguma, use Ver propostas para comparar fornecedores, valores, prazos e a proposta escolhida.
+5. Para notas sem pedido vinculado, use Abrir Notas fiscais.
 
 ### Como conferir se deu certo
 
@@ -4471,9 +4472,9 @@ Um arquivo pode exigir acesso ao provedor ou ter endereço expirado. Peça à eq
 
 <a id="guia-cliente_decisoes"></a>
 
-## Cliente · Decisões e alterações
+## Cliente · Alterações aprovadas do contrato
 
-Acompanhar decisões e alterações contratuais publicadas.
+Consultar os aditivos aprovados, com valor e prazo. A aba aparece para quem consulta o financeiro do contrato.
 
 ### Antes de começar
 
@@ -4482,7 +4483,7 @@ Confira a obra e os documentos do contrato.
 ### Como fazer
 
 1. Em Documentos, contrato e conta, escolha Decisões.
-2. Leia a situação, os prazos e os impactos informados.
+2. Leia a situação, o valor e o prazo informados em cada alteração.
 3. Combine a aprovação formal com a equipe pelo canal previsto no contrato.
 
 ### Como conferir se deu certo
@@ -4492,30 +4493,6 @@ O conteúdo disponível foi compartilhado para seu acompanhamento.
 ### O que merece atenção
 
 O portal não confirma decisões nem grava aditivos. Consultar não equivale a aprovar, medir ou pagar.
-
-<a id="guia-cliente_transparencia"></a>
-
-## Cliente · Consulta de transparência
-
-Consultar a rota anterior de caixa e suprimentos.
-
-### Antes de começar
-
-Confira a obra e as áreas liberadas.
-
-### Como fazer
-
-1. Abra a consulta de transparência quando receber um endereço dessa área.
-2. Escolha Caixa da obra, Compras, Cotações ou Notas fiscais.
-3. Confira os registros e use as novas abas do portal para o acompanhamento diário.
-
-### Como conferir se deu certo
-
-Somente os dados permitidos ao seu perfil aparecem.
-
-### O que merece atenção
-
-Acesso à consulta não concede autorização para operar. Compras, custos e pagamentos são fatos distintos.
 
 <a id="guia-cliente_conta"></a>
 

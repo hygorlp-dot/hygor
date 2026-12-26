@@ -26,7 +26,7 @@ export function ClientStatementActions({projectId,month,enabled=true}){
     setMessage('Arquivo entregue ao compartilhamento do aparelho. Confira o destinatário e conclua o envio no aplicativo escolhido.');
    }else{
     const url=URL.createObjectURL(blob),anchor=document.createElement('a');anchor.href=url;anchor.download=name;anchor.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
-    setMessage(format==='email'?'Rascunho de e-mail baixado com o PDF anexado. Nenhuma mensagem foi enviada.':share?'PDF baixado. Anexe o arquivo à conversa do cliente no WhatsApp do financeiro.':'PDF preparado para download.');
+    setMessage(format==='email'?'Rascunho de e-mail baixado com o PDF anexado. Nenhuma mensagem foi enviada.':share?'Este aparelho não compartilha arquivos. O PDF foi baixado.':'PDF baixado.');
    }
   }catch(failure){if(failure.name!=='AbortError')setError(failure.message);}finally{setBusy(false);}
  };

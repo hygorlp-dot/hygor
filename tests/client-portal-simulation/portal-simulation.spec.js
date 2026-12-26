@@ -1,5 +1,30 @@
 import {test,expect} from "@playwright/test";
 import {readFile} from "node:fs/promises";
+import {getPayrollHolidays} from "../../src/domains/ponto/attendance-engine.js";
+
+// O servidor de simulação usa a data real como corte. O esperado é calculado aqui
+// pela regra da folha, sem chamar o motor do portal: duas pessoas (diárias de
+// R$ 100 e R$ 200, vale-transporte de R$ 10 e R$ 20) trabalharam em 12, 13 e
+// 18/11/2026. Cada feriado em dia útil até o corte paga a diária, sem benefício,
+// e fica nesta obra (último dia trabalhado ou, depois de 31 dias, a lotação).
+const WORKED_DAYS=["2026-11-12","2026-11-13","2026-11-18"];
+const isWeekday=iso=>{const day=new Date(`${iso}T12:00:00Z`).getUTCDay();return day>0&&day<6;};
+function expectedCostCut(asOf){
+  const worked=WORKED_DAYS.filter(date=>date<=asOf).length,years=[];
+  for(let year=2026;year<=Number(asOf.slice(0,4));year++)years.push(year);
+  const holidays=years.flatMap(year=>getPayrollHolidays({},year)).filter(date=>date>=WORKED_DAYS[0]&&date<=asOf&&isWeekday(date)&&!WORKED_DAYS.includes(date)).length;
+  const laborToDate=300*(worked+holidays),laborBenefitsToDate=30*worked;
+  return {recognized:4300+laborToDate+laborBenefitsToDate,paid:2400,laborToDate,laborBenefitsToDate};
+}
+test("o corte esperado da simulação mantém os valores conferidos em datas fixas",()=>{
+  expect(expectedCostCut("2026-11-14")).toEqual({recognized:4960,paid:2400,laborToDate:600,laborBenefitsToDate:60});
+  expect(expectedCostCut("2026-11-19")).toEqual({recognized:5290,paid:2400,laborToDate:900,laborBenefitsToDate:90});
+  // 20/11 (sexta) é o primeiro feriado em dia útil depois da admissão; 25/12 e 01/01 vêm em seguida.
+  expect(expectedCostCut("2026-11-20")).toEqual({recognized:5590,paid:2400,laborToDate:1200,laborBenefitsToDate:90});
+  expect(expectedCostCut("2026-12-24")).toEqual({recognized:5590,paid:2400,laborToDate:1200,laborBenefitsToDate:90});
+  expect(expectedCostCut("2026-12-25")).toEqual({recognized:5890,paid:2400,laborToDate:1500,laborBenefitsToDate:90});
+  expect(expectedCostCut("2027-01-01")).toEqual({recognized:6190,paid:2400,laborToDate:1800,laborBenefitsToDate:90});
+});
 
 for(const width of [1440,390])test(`prestação de contas leva o mês no arquivo baixado em ${width}px`,async({page},info)=>{
   await page.setViewportSize({width,height:900});
@@ -31,7 +56,9 @@ for(const width of [1440,390])test(`confere a obra simulada por todas as abas em
   const response=await page.request.get("/api/client/projects/obra-local/dashboard"),{portal}=await response.json();
   expect(response.status()).toBe(200);
   const afterThirdDay=portal.costSummaries[0].asOf>='2026-11-18';
-  const cut=afterThirdDay?{recognized:5590,paid:2400,laborToDate:1200,laborBenefitsToDate:90}:{recognized:4960,paid:2400,laborToDate:600,laborBenefitsToDate:60};
+  const asOf=portal.costSummaries[0].asOf;
+  expect(asOf).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  const cut=expectedCostCut(asOf);
   const brl=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
   expect(portal.costSummaries[0]).toMatchObject(cut);
   expect(portal.dailyReports).toHaveLength(14);expect(portal.publishedMedia).toHaveLength(13);
@@ -68,12 +95,18 @@ for(const width of [1440,390])test(`confere a obra simulada por todas as abas em
   const filtersToggle=page.getByRole("button",{name:/^Filtros/});if(await filtersToggle.getAttribute("aria-expanded")==="true")await filtersToggle.click();
   await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:`artifacts/portal-priorities-statement-${width}.png`,fullPage:false});await page.screenshot({path:`artifacts/portal-simulation-statement-${width}.png`,fullPage:true});
   await visit("budget","Previsto e realizado");await expect(page.getByText("R$ 3.300,00",{exact:true}).first()).toBeVisible();await expect(page.getByText("Etapa ainda não informada",{exact:true}).first()).toBeVisible();
-  await visit("purchases","Compras e notas fiscais");await page.locator("summary").filter({hasText:"PC-SIM-002"}).click();await expect(page.getByRole("link",{name:"Nota fiscal ilustrativa 2002.pdf",exact:true})).toBeVisible();
+  await visit("purchases","Pedidos");await expect(page.getByRole("heading",{name:"Pedidos",exact:true})).toBeVisible();await expect(page.locator("details.arcd-client-disclosure")).toHaveCount(2);
+  const simulatedOrder=page.locator("details").filter({hasText:"PC-SIM-002"});await expect(simulatedOrder.getByText("R$ 2.500,00",{exact:true})).toBeVisible();await simulatedOrder.locator("summary").click();
+  await expect(simulatedOrder.getByRole("link",{name:"Nota fiscal ilustrativa 2002.pdf",exact:true})).toHaveAttribute("href","https://files.example.test/nota-2002.pdf");
   await page.screenshot({path:`artifacts/portal-simulation-purchases-${width}.png`,fullPage:true});
+  await visit("invoices","Notas fiscais");await expect(page.getByRole("heading",{name:"Notas fiscais",exact:true})).toBeVisible();await expect(page.locator("article.arcd-client-record")).toHaveCount(2);
+  await expect(page.getByText("10 de nov. de 2026 · R$ 2.500,00 · Pedido PC-SIM-002",{exact:true})).toBeVisible();await expect(page.getByText("5 de nov. de 2026 · R$ 1.000,00 · Pedido PC-001",{exact:true})).toBeVisible();
+  await expect(page.getByRole("link",{name:"Nota fiscal ilustrativa 2002.pdf",exact:true})).toHaveAttribute("href","https://files.example.test/nota-2002.pdf");
+  await page.screenshot({path:`artifacts/portal-simulation-invoices-${width}.png`,fullPage:true});
   await visit("financial","Financeiro");await expect(page.getByRole("heading",{name:"Contrato e recebimentos",exact:true})).toBeVisible();await expect(page.getByText(brl.format(afterThirdDay?48400:47500),{exact:true})).toBeVisible();await expect(page.getByText(brl.format(afterThirdDay?6600:7500),{exact:true}).first()).toBeVisible();
   await page.screenshot({path:`artifacts/portal-simulation-contract-${width}.png`,fullPage:true});
   await visit("documents","Documentos");await expect(page.getByRole("heading",{name:"Cronograma ilustrativo.pdf",exact:true})).toBeVisible();
-  await visit("decisions","Decisões");await expect(page.getByText("Ampliação de escopo ilustrativa",{exact:true})).toBeVisible();
+  await visit("decisions","Decisões");await expect(page.getByText("Ampliação de escopo ilustrativa",{exact:true})).toBeVisible();await expect(page.getByRole("heading",{name:"Alterações aprovadas do contrato",exact:true})).toBeVisible();await expect(page.getByText("Alteração · Aprovado",{exact:true})).toBeVisible();await expect(page.getByText("Decisões em acompanhamento",{exact:true})).toHaveCount(0);
   await visit("account","Minha conta");await expect(page.getByRole("button",{name:"Alterar senha",exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Ajuda",exact:true}).click();await expect(page.getByRole("heading",{name:"Cliente · Alterar senha e sair",exact:true})).toBeVisible();await page.getByRole("button",{name:"Fechar ajuda",exact:true}).click();
 });

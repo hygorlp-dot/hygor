@@ -131,6 +131,8 @@ export const OPERATIONAL_COMMAND_ROLES = {
   [OPERATIONAL_COMMAND.INVOICE_SAVED]:["admin","financeiro"],
   [OPERATIONAL_COMMAND.INVOICE_APPROVED]:["admin","financeiro"],
   [OPERATIONAL_COMMAND.INVOICE_REJECTED]:["admin","financeiro"],
+  // Quem libera o conteúdo do Portal do Cliente é o administrador (painel da obra).
+  [OPERATIONAL_COMMAND.INVOICE_DOCUMENT_PUBLICATION_SET]:["admin"],
   [OPERATIONAL_COMMAND.PURCHASE_ORDER_SAVED]:["admin","compras"],
   [OPERATIONAL_COMMAND.COMPLETED_PURCHASE_RECORDED]:["admin","compras"],
   // Qualquer perfil que possa ser aprovador; quem decide é o motor, que só

@@ -1,5 +1,7 @@
 export const portalMoney=value=>value===null||value===undefined||!Number.isFinite(Number(value))?"Não disponível":new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(value));
-export const portalPercent=value=>value===null||value===undefined||!Number.isFinite(Number(value))?"Não disponível":`${new Intl.NumberFormat("pt-BR",{maximumFractionDigits:2}).format(Number(value))}%`;
+// Número no padrão brasileiro (12,5); o que não é número volta como veio.
+export const portalNumber=(value,digits=3)=>value===null||value===undefined||value===""||!Number.isFinite(Number(value))?String(value??""):new Intl.NumberFormat("pt-BR",{maximumFractionDigits:digits}).format(Number(value));
+export const portalPercent=value=>value===null||value===undefined||!Number.isFinite(Number(value))?"Não disponível":`${portalNumber(value,2)}%`;
 export function portalPeriod(value){
   const match=/^(\d{4})-(0[1-9]|1[0-2])$/.exec(String(value||""));
   return match?new Intl.DateTimeFormat("pt-BR",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(`${match[1]}-${match[2]}-01T12:00:00Z`)):value||"Período não informado";

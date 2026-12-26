@@ -7,9 +7,11 @@ import {portalFixture,seedPortalSource} from "../server/client-portal.fixture.js
 import {portalSimulationFixture} from "../server/client-portal-simulation.fixture.js";
 import {portalAccountabilityFixture} from '../server/client-portal-accountability.fixture.js';
 import {attendanceObraKey} from "../server/attendance-obra-routing.js";
+import {applyOperationalCommand,OPERATIONAL_COMMAND} from "../src/domains/sync/operational-commands.js";
 import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
-const state=vi.hoisted(()=>({db:null}));
+const state=vi.hoisted(()=>({db:null,sourceError:null}));
 vi.mock("../server/client-portal-runtime.js",async original=>({...await original(),portalDb:()=>state.db}));
+vi.mock("../server/client-portal-source.js",async original=>{const real=await original();return {...real,readClientPortalSource:(...args)=>{if(state.sourceError)throw state.sourceError;return real.readClientPortalSource(...args);}};});
 vi.mock("../server/microsoft/graph.js",()=>({refresh:vi.fn(async()=>({accessToken:"token-exclusivo-servidor"})),graph:vi.fn(async()=>({json:async()=>({"@microsoft.graph.downloadUrl":"https://files.example.test/temporario.pdf"})}))}));
 import {graph} from "../server/microsoft/graph.js";
 import handler from "./client.js";
@@ -54,7 +56,8 @@ it('baixa PDF e e-mail com anexo e aplica sessão, vínculo, mês e revogação 
  const cookie=await login();
  const json=await request('projects/obra-local/statement',{cookie,query:{month:'2026-11',format:'json'}});expect(json.code).toBe(200);expect(json.body.statement.asOf).toBe('2026-11-17');expect(json.body.statement.cash.closing).toBe(8620);
  const pdf=await request('projects/obra-local/statement',{cookie,query:{month:'2026-11'}});expect(pdf.code).toBe(200);expect(pdf.headers['Content-Type']).toBe('application/pdf');expect(pdf.body.subarray(0,5).toString()).toBe('%PDF-');
- expect(await pdfText(pdf.body)).toContain('Saldo final: R$ 8.620,00');
+ const texto=await pdfText(pdf.body);expect(texto).toContain('Saldo final: R$ 8.620,00');
+ expect(texto).toContain('MARCELL | novembro de 2026 | Página 1 de');expect(texto).not.toContain('| 2026-11 |');expect(pdf.headers['Content-Disposition']).toContain('prestacao-contas-2026-11.pdf');
  const email=await request('projects/obra-local/statement',{cookie,query:{month:'2026-11',format:'email'}});expect(email.code).toBe(200);expect(email.body).toContain('To: cliente@example.com');expect(email.body).toContain('Content-Type: application/pdf');
  expect((await request('projects/other/statement',{cookie})).code).toBe(403);
  expect((await request('projects/obra-local/statement',{cookie,query:{month:'2099-01'}})).code).toBe(400);
@@ -162,6 +165,38 @@ it("altera a senha e encerra todas as sessões sem expor o hash",async()=>{
   expect((await request("auth/session",{cookie})).code).toBe(401);
   const user=(await db.pg.query("select password_hash from client_portal_users")).rows[0];expect(verifyPortalPassword("SenhaNova123456",user.password_hash)).toBe(true);
 });
+it("recusa a nova senha igual à atual e mantém a sessão",async()=>{
+  const cookie=await login();
+  const igual=await request("auth/password",{cookie,method:"POST",body:{currentPassword:"SenhaInicial1234",password:"SenhaInicial1234"}});
+  expect(igual.code).toBe(400);expect(igual.body).toEqual({error:"A nova senha precisa ser diferente da atual."});
+  expect((await request("auth/session",{cookie})).code).toBe(200);
+  // Senha atual errada continua sendo a resposta, mesmo repetida na nova: não confirma a senha por este caminho.
+  expect((await request("auth/password",{cookie,method:"POST",body:{currentPassword:"SenhaErrada123456",password:"SenhaErrada123456"}})).code).toBe(401);
+});
+it("falha interna ao montar a prestação de contas devolve a mensagem genérica, sem o texto do erro",async()=>{
+  const source=portalAccountabilityFixture();await seedPortalSource(db,source);
+  for(const operation of ["provision","publish"])await executeClientPortalAdmin({db,companyId:"arcd",data:source,actor,body:{operation,obraId:"obra-local",email:"cliente@example.com",password:"SenhaInicial1234",profile:"owner"}});
+  const cookie=await login(),silence=vi.spyOn(console,"error").mockImplementation(()=>{});
+  state.sourceError=Object.assign(new Error('relation "company_app_data" indisponível em db-interno:5432'),{status:503});
+  try{
+    const falha=await request("projects/obra-local/statement",{cookie,query:{month:"2026-11"}});
+    expect(falha.code).toBe(503);expect(falha.body).toEqual({error:"Não foi possível preparar a prestação de contas. Tente novamente."});
+  }finally{state.sourceError=null;silence.mockRestore();}
+});
+it("anexo de nota só chega ao cliente depois de marcado, e a marca sobrevive a gravar e reler a base",async()=>{
+  const source=portalFixture();
+  source.notasFiscais[0]={...source.notasFiscais[0],version:1,documentos:[{id:"doc-a",nome:"Nota.pdf",url:"https://files.example.test/a.pdf"},{id:"doc-b",nome:"Comprovante.pdf",url:"https://files.example.test/b.pdf"}]};
+  const publish=async data=>{await seedPortalSource(db,data);for(const operation of ["provision","publish"])await executeClientPortalAdmin({db,companyId:"arcd",data,actor,body:{operation,obraId:"obra-local",email:"cliente@example.com",password:"SenhaInicial1234",profile:"owner"}});};
+  await publish(source);
+  const documents=async()=>(await request("projects/obra-local/dashboard",{cookie:await login()})).body.portal.invoices[0].documents.map(item=>item.id);
+  expect(await documents()).toEqual([]);
+  const marked=applyOperationalCommand(source,{type:OPERATIONAL_COMMAND.INVOICE_DOCUMENT_PUBLICATION_SET,idempotencyKey:"nf-anexo-portal-teste-0001",expectedVersion:1,actorId:"admin-1",actorName:"Admin",payload:{invoiceId:"nf-local",documentId:"doc-b",publish:true}});
+  expect(marked.ok).toBe(true);
+  await publish(marked.data);
+  const stored=(await db.pg.query("select value from company_app_data where key='arced_ponto_v1'")).rows[0].value;
+  expect(stored.notasFiscais[0].documentos.map(item=>item.publicarCliente)).toEqual([undefined,true]);
+  expect(await documents()).toEqual(["doc-b"]);
+});
 it("bloqueia origem externa e ignora sessão expirada ou cookie malformado",async()=>{
   expect((await request("auth/login",{method:"POST",headers:{origin:"https://outro.test"}})).code).toBe(403);
   expect((await request("auth/session",{cookie:"arcd_client_session=%E0%A4%A"})).code).toBe(401);
@@ -197,7 +232,7 @@ it("consulta caixa atual e gastos/etapas pela origem, sem duplicar custo por com
   for(const key of ["password_hash","salary","employees","pix","bankAccount","reference","ledger"])expect(serialized).not.toContain(key);
 });
 it("autoriza originais protegidos por obra, nota e anexo sem entregar referências internas",async()=>{
-  const source=portalFixture();source.notasFiscais[0].documentos=[{id:"doc-local",nome:"Nota original.pdf",url:"/api/microsoft/onedrive?action=file&driveId=drive-privado&itemId=item-privado"}];
+  const source=portalFixture();source.notasFiscais[0].documentos=[{id:"doc-local",nome:"Nota original.pdf",publicarCliente:true,url:"/api/microsoft/onedrive?action=file&driveId=drive-privado&itemId=item-privado"}];
   source.rdos[0].fotos[0].url="/api/microsoft/onedrive?action=file&driveId=drive-privado&itemId=foto-privada";
   source.obras[0].documentosOneDrive=[{id:"doc-obra",nome:"Documento da obra.pdf",publicarCliente:true,url:"/api/microsoft/onedrive?action=file&driveId=drive-privado&itemId=documento-privado"}];
   await seedPortalSource(db,source);
@@ -282,11 +317,14 @@ it("bloqueio de tentativas guardado no banco recusa a senha certa e as falhas fi
     expect(calls.map(([name])=>name)).toEqual(["auth_rate_limit_status","auth_rate_limit_failure"]);expect(calls[0][1]).toBe("arcd");
     blocked=true;
     const recusado=await request("auth/login",{method:"POST",body:{email:"cliente@example.com",password:"SenhaInicial1234"}});
-    expect(recusado.code).toBe(401);expect(recusado.headers["Set-Cookie"]).toBeUndefined();
+    expect(recusado.code).toBe(429);expect(recusado.body).toEqual({error:"Muitas tentativas. Aguarde alguns minutos e tente de novo."});expect(recusado.headers["Set-Cookie"]).toBeUndefined();
+    // O aviso não depende de o e-mail existir: quem não tem cadastro recebe a mesma resposta.
+    expect((await request("auth/login",{method:"POST",body:{email:"ninguem@example.com",password:"QualquerSenha1234"}})).body).toEqual(recusado.body);
     blocked=false;calls.length=0;
     const cookie=await login();expect(calls.map(([name])=>name)).toEqual(["auth_rate_limit_status","auth_rate_limit_success"]);
     blocked=true;
-    expect((await request("auth/password",{cookie,method:"POST",body:{currentPassword:"SenhaInicial1234",password:"SenhaNova123456"}})).code).toBe(401);
+    const troca=await request("auth/password",{cookie,method:"POST",body:{currentPassword:"SenhaInicial1234",password:"SenhaNova123456"}});
+    expect(troca.code).toBe(429);expect(troca.body).toEqual(recusado.body);
     expect((await request("auth/session",{cookie})).code).toBe(200);
   }finally{db.rpc=original;}
 });

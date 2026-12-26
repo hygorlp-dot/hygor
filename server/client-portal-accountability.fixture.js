@@ -13,7 +13,7 @@ export function portalAccountabilityFixture(){
  data.outrasDesp.push({id:'engineering-sim',obraId:work.id,categoria:'engenharia_campo',descricao:'Engenharia de campo · simulação',data:'2026-11-13',competencia:'2026-11',valor:1200,pago:false});
  data.caixaObra.push({id:'cash-epi-sim',obraId:work.id,data:'2026-11-12',tipo:'despesa',categoria:'material',descricao:'EPI comprado · simulação',valor:180,notaFiscalId:'epi-sim',pagamentoId:'pg-epi-sim'},
  {id:'cash-rental-sim',obraId:work.id,data:'2026-11-12',tipo:'despesa',categoria:'equipamento',descricao:'Locação de betoneira · simulação',valor:800,notaFiscalId:'rental-sim',pagamentoId:'pg-rental-sim'});
- for(const note of data.notasFiscais)note.documentos=[{id:`doc-${note.id}`,driveId:'simulation-only',nome:`Nota fictícia ${note.numero}.pdf`}];
+ for(const note of data.notasFiscais)note.documentos=[{id:`doc-${note.id}`,driveId:'simulation-only',nome:`Nota fictícia ${note.numero}.pdf`,publicarCliente:true}];
  data.medicoes.push({id:'admin-charge-sim',obraId:work.id,competencia:'2026-11',descricao:'Administração emitida · simulação',tipo:'valor',status:'emitida',dataEmissao:'2026-11-13',dataVencimento:'2026-11-20',valorPrevisto:500,valorAdminPct:500,recebimentos:[]});
  return data;
 }
