@@ -18,46 +18,55 @@ function PortalSession({session, portalData}) {
   const [remoteSession,setRemoteSession]=useState(session || null);
   const [checking,setChecking]=useState(!session);
   const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
   const [result,setResult]=useState(null);
   const [revision,setRevision]=useState(0);
   const [logoutBusy,setLogoutBusy]=useState(false);
   const requestVersion=useRef(0);
+  const current=useRef(remoteSession);
+  current.current=remoteSession;
   const selectedProject=route.projectId || remoteSession?.projects?.[0]?.projectId || "";
   const membership=remoteSession?.projects?.find(item=>item.projectId===selectedProject);
+  const hasMembership=Boolean(membership),hasSession=Boolean(remoteSession);
   const expire=useCallback(()=>{
     requestVersion.current++;
-    setRemoteSession(null);setResult(null);setChecking(false);
+    setRemoteSession(null);setResult(null);setChecking(false);setNotice("");
     setError("Sua sessão terminou. Entre novamente para continuar.");
   },[]);
-  const refresh=useCallback(async()=>{
+  // reload=false é a checagem periódica: só valida a sessão, sem refazer o painel.
+  const refresh=useCallback(async({reload=true}={})=>{
     const version=++requestVersion.current;
-    setChecking(true);setError("");
+    if(reload){setChecking(true);setError("");setNotice("");}
     try {
-      const current=await readClientPortalSession();
+      const next=await readClientPortalSession();
       if(version!==requestVersion.current)return;
-      setRemoteSession(current);setRevision(value=>value+1);
+      const changed=JSON.stringify(next)!==JSON.stringify(current.current);
+      setNotice("");
+      if(changed)setRemoteSession(next);
+      if(reload||changed)setRevision(value=>value+1);
     } catch(failure) {
       if(version!==requestVersion.current)return;
-      setRemoteSession(null);setResult(null);
-      setError(failure.status===401?"":failure.message);
+      if(failure.status!==401)setNotice(failure.message);
+      else if(current.current)expire();
+      else {setRemoteSession(null);setResult(null);}
     } finally {if(version===requestVersion.current)setChecking(false);}
-  },[]);
+  },[expire]);
   useEffect(()=>{
     if(!session)void refresh();
     return ()=>{requestVersion.current++;};
   },[session,refresh]);
   useEffect(()=>{
-    if(session||!remoteSession)return;
-    const check=()=>{if(document.visibilityState==="visible")void refresh();};
+    if(session||!hasSession)return;
+    const check=()=>{if(document.visibilityState==="visible")void refresh({reload:false});};
     window.addEventListener("focus",check);
     const timer=setInterval(check,60000);
     return ()=>{window.removeEventListener("focus",check);clearInterval(timer);};
-  },[session,remoteSession,refresh]);
+  },[session,hasSession,refresh]);
   useEffect(()=>{
     if(remoteSession && !route.projectId && selectedProject && route.page==="home")navigatePortal(portalProjectPath(selectedProject),{replace:true});
   },[remoteSession,route.projectId,route.page,selectedProject]);
   useEffect(()=>{
-    if(portalData||!membership)return;
+    if(portalData||!hasMembership)return;
     let active=true;
     setError("");
     readClientPortalDashboard(selectedProject).then(response=>{
@@ -68,7 +77,7 @@ function PortalSession({session, portalData}) {
       else setError(failure.message);
     });
     return ()=>{active=false;};
-  },[selectedProject,membership,portalData,revision,expire]);
+  },[selectedProject,hasMembership,portalData,revision,expire]);
   const logout=async()=>{
     if(logoutBusy)return;
     setLogoutBusy(true);setError("");
@@ -81,11 +90,14 @@ function PortalSession({session, portalData}) {
     finally {setLogoutBusy(false);}
   };
   if(checking&&!remoteSession)return <ClientPortalLoading/>;
-  if(!remoteSession)return <ClientPortalLogin onAuthenticated={refresh} initialError={error}/>;
-  const common={projects:remoteSession.projects||[],selectedProject,onSelectProject:id=>{setResult(null);setError("");navigatePortal(portalProjectPath(id));},onLogout:logout,logoutBusy,onRefresh:()=>setRevision(value=>value+1)};
-  if(!portalData && (!selectedProject||!membership||route.page==="unknown"))return <main className="arcd-client-loading"><div className="arcd-material-panel"><EmptyState title={!selectedProject?"Nenhuma obra disponível":"Obra indisponível"} description="Peça à equipe responsável para conferir seu vínculo e a publicação da obra." action={<div className="arcd-client-actions">{remoteSession.projects?.map(project=><Button key={project.projectId} onClick={()=>common.onSelectProject(project.projectId)}>Abrir {project.name||project.projectId}</Button>)}<Button variant="secondary" onClick={logout} disabled={logoutBusy}>Sair do portal</Button></div>}/></div></main>;
+  const panel=(Feedback,title,description,actions)=><main className="arcd-client-loading"><div className="arcd-material-panel"><Feedback title={title} description={description} action={<div className="arcd-client-actions">{actions}{remoteSession&&<Button variant="secondary" onClick={logout} disabled={logoutBusy}>Sair do portal</Button>}</div>}/></div></main>;
+  if(!remoteSession)return notice?panel(ErrorState,"Não foi possível abrir o portal",notice,<Button onClick={()=>refresh()}>Tentar novamente</Button>):<ClientPortalLogin onAuthenticated={()=>refresh()} initialError={error}/>;
+  const reload=()=>setRevision(value=>value+1);
+  const common={projects:remoteSession.projects||[],selectedProject,onSelectProject:id=>{setResult(null);setError("");navigatePortal(portalProjectPath(id));},onLogout:logout,logoutBusy,onRefresh:reload};
+  const others=skip=>common.projects.filter(project=>project.projectId!==skip).map(project=><Button key={project.projectId} variant={skip?"secondary":undefined} onClick={()=>common.onSelectProject(project.projectId)}>Abrir {project.name||project.projectId}</Button>);
+  if(!portalData && (!selectedProject||!membership||route.page==="unknown"))return panel(EmptyState,!selectedProject?"Nenhuma obra disponível":"Obra indisponível","Peça à equipe responsável para conferir seu vínculo e a publicação da obra.",others());
   const data=portalData || (result?.projectId===selectedProject ? result.portal : null);
-  if(error&&!data)return <main className="arcd-client-loading"><div className="arcd-material-panel"><ErrorState title="Não foi possível abrir sua obra" description={error} action={<div className="arcd-client-actions"><Button onClick={()=>setRevision(value=>value+1)}>Tentar novamente</Button><Button variant="secondary" onClick={logout} disabled={logoutBusy}>Sair do portal</Button></div>}/></div></main>;
+  if(error&&!data)return panel(ErrorState,"Não foi possível abrir sua obra",error,<><Button onClick={reload}>Tentar novamente</Button>{others(selectedProject)}</>);
   if(!data)return <ClientPortalLoading/>;
-  return <ClientPortalRouter key={selectedProject} portalData={data} permissions={membership?.permissions || session?.permissions || {}} {...common} error={error}/>;
+  return <ClientPortalRouter key={selectedProject} portalData={data} permissions={membership?.permissions || session?.permissions || {}} {...common} error={error||notice}/>;
 }

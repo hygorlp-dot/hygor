@@ -37,6 +37,7 @@ import { canEditProject } from "../../domains/obras/project-commands.js";
 import { aplicarRollup, desvioAutomatico, fundirEvolucao, janelaPlano, montarTarefas, orcamentoDaObra, somaDias } from "../../domains/planejamento/legacy-engine.js";
 import { resolveEmployeeAttendanceObraId } from "../../domains/ponto/permissions";
 import { OPERATIONAL_COMMAND } from "../../domains/sync/operational-commands";
+import { active } from "../../domains/financeiro/facts.js";
 import { DRE } from "../dre/DreObra.jsx";
 import { useHelpTopic } from "../help/HelpContext.jsx";
 import { WORK_HELP } from "../help/help-topics.js";
@@ -103,6 +104,7 @@ const calcCompras = (data, obraIds) => {
 // Junta o que hoje está espalhado por 8 abas: contrato, financeiro, equipe,
 // orçamento, compras, estoque, medições e o que aconteceu ultimamente.
 //
+const PortalDocRow=({name,checked,...control})=><label style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-0)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}><ChoiceControl type="checkbox" checked={checked} {...control}/><Ic n="file"/><span style={{flex:1}}>{name}</span><span style={{color:checked?"var(--arcd-success-text)":"var(--arcd-text-secondary)"}}>{checked?"Publicado":"Interno"}</span></label>;
 export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, update, showToast, currentUser, dispatchCommand=null, dispatchAttendanceCommand=null }) {
   const { cols } = useBreakpoint();
   const ehAdmin=currentUser?.role==="admin";
@@ -400,6 +402,16 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
     }
   };
 
+  // Mesma regra da publicação no servidor: nota ativa, fora de rascunho, desta obra.
+  const notasComAnexo=(data.notasFiscais||[]).filter(nota=>String(nota.obraId)===String(obraId)&&active(nota)&&!nota.rascunho&&nota.documentos?.length);
+  const publicarAnexoNota=async(nota,documentId,publish)=>{
+    const result=await dispatchCommand(atual=>({
+      type:OPERATIONAL_COMMAND.INVOICE_DOCUMENT_PUBLICATION_SET,idempotencyKey:`nf-anexo-portal-${uid()}`,
+      expectedVersion:Number((atual.notasFiscais||[]).find(item=>item.id===nota.id)?.version||0),
+      payload:{invoiceId:nota.id,documentId,publish},
+    }));
+    if(!result?.ok)showToast?.(result?.reason||"Não foi possível alterar o anexo da nota.","error");
+  };
   const removerCapa = async () => {
     if (!ehAdmin || !dispatchCommand || capaParaRemover?.obraId !== obraId || enviandoCapa || removendoCapa) return;
     const { url } = capaParaRemover;
@@ -1199,7 +1211,7 @@ export function ObraDetalhe({ data, obraId, onVoltar, onTab, onEditarObra, updat
             <div style={{display:"flex",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-3)",flexWrap:"wrap"}}><Btn onClick={cadastrarAcessoPortal} disabled={portalBusy||!portalForm.email||!portalForm.password}><Ic n="user"/> {portalBusy?"Salvando...":"Criar ou atualizar acesso"}</Btn>{portalForm.password&&<Btn v="secondary" onClick={()=>navigator.clipboard.writeText(`Portal MARCELL: ${linkNovoPortal}\nE-mail: ${portalForm.email}\nSenha inicial: ${portalForm.password}`)}><Ic n="copy"/> Copiar convite</Btn>}</div>
             <div style={{marginTop:"var(--arcd-space-3)"}}>{!acessosPortal.length?<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Nenhum cliente com acesso individual nesta obra.</p>:acessosPortal.map(acesso=><div key={acesso.id} style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-0)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)",fontSize:"var(--arcd-type-label)"}}><div style={{flex:1}}><strong style={{color:"var(--arcd-text-primary)"}}>{acesso.email}</strong><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{acesso.profile} · {acesso.active?"Ativo":"Revogado"}{acesso.lastLoginAt?` · último acesso ${new Date(acesso.lastLoginAt).toLocaleString("pt-BR")}`:""}</p></div>{acesso.active&&<Btn size="sm" v="destructive" onClick={()=>revogarAcessoPortal(acesso.id)} disabled={portalBusy}><Ic n="x"/> Revogar</Btn>}</div>)}</div>
           </div>
-          <div style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-4)"}}><h3 style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)"}}>Documentos liberados ao cliente</h3><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",margin:"var(--arcd-space-half) var(--arcd-space-0) var(--arcd-space-2)"}}>O documento só aparece no portal quando marcado individualmente.</p>{!(obra.documentosOneDrive||[]).length?<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Nenhum documento enviado.</p>:(obra.documentosOneDrive||[]).map(doc=><label key={doc.id} style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-0)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}><ChoiceControl type="checkbox" checked={doc.publicarCliente===true} onChange={e=>update({...data,obras:(data.obras||[]).map(o=>o.id===obraId?{...o,documentosOneDrive:(o.documentosOneDrive||[]).map(d=>d.id===doc.id?{...d,publicarCliente:e.target.checked}:d)}:o)})}/><Ic n="file"/><span style={{flex:1}}>{doc.nome}</span><span style={{color:doc.publicarCliente?"var(--arcd-success-text)":"var(--arcd-text-secondary)"}}>{doc.publicarCliente?"Publicado":"Interno"}</span></label>)}</div>
+          <div style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-4)"}}><h3 style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)"}}>Documentos liberados ao cliente</h3><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",margin:"var(--arcd-space-half) var(--arcd-space-0) var(--arcd-space-2)"}}>Documentos e anexos de notas fiscais só aparecem no portal quando marcados um a um.</p>{!(obra.documentosOneDrive||[]).length?<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Nenhum documento enviado.</p>:(obra.documentosOneDrive||[]).map(doc=><PortalDocRow key={doc.id} name={doc.nome} checked={doc.publicarCliente===true} onChange={e=>update({...data,obras:(data.obras||[]).map(o=>o.id===obraId?{...o,documentosOneDrive:(o.documentosOneDrive||[]).map(d=>d.id===doc.id?{...d,publicarCliente:e.target.checked}:d)}:o)})}/>)}{notasComAnexo.length>0&&<h4 className="mt-[var(--arcd-space-3)] text-[length:var(--arcd-type-label)]">Anexos de notas fiscais</h4>}{notasComAnexo.map(nota=><div key={nota.id} role="group" aria-label={`Nota ${nota.numero||"sem número"}`}><p className="my-[var(--arcd-space-2)] text-[length:var(--arcd-type-caption)] text-[var(--arcd-text-secondary)]">Nota {nota.numero||"sem número"} · {(data.fornecedores||[]).find(f=>f.id===nota.fornecedorId)?.nome||"Fornecedor não informado"}</p>{nota.documentos.map((doc,index)=><PortalDocRow key={doc.id||index} name={doc.nome||doc.name||`Anexo ${index+1}`} checked={doc.publicarCliente===true} disabled={!dispatchCommand} onChange={e=>publicarAnexoNota(nota,doc.id||`anexo-${index}`,e.target.checked)}/>)}</div>)}</div>
         </div>}
         {abaConteudo==="arquivos"&&<div style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-panel-padding)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)",minWidth:0}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)",flexWrap:"wrap",minWidth:0}}>

@@ -2,8 +2,6 @@
   "cor-fixa-em-css-de-tela": {},
   "plural-com-parenteses": {
     "src/design-system/copy.js": 1,
-    "src/domains/administracao/components/BasesPrecoAdmin.jsx": 3,
-    "src/domains/administracao/components/NucleoRelacionalAdmin.jsx": 2,
     "src/domains/aprovacoes/engine.js": 2,
     "src/domains/compras/calculations.js": 6,
     "src/domains/compras/components/OrderConditions.jsx": 1,
@@ -14,8 +12,6 @@
     "src/domains/conciliacao/pix-card.js": 1,
     "src/domains/conciliacao/transaction-commands.js": 3,
     "src/domains/controladoria/financial-ranking.js": 5,
-    "src/domains/equipamentos/billing-dashboard.js": 4,
-    "src/domains/equipamentos/commands.js": 7,
     "src/domains/obras/components/DiarioObraView.jsx": 2,
     "src/domains/orcamentos/budget-floors.js": 2,
     "src/domains/orcamentos/components/OrcamentoView.jsx": 2,

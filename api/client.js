@@ -2,7 +2,7 @@ import {currentCompany, withCompanyContext, isolationEnabled} from '../server/co
 import crypto from "node:crypto";
 import { clearPortalSessionCookie, createPortalSessionCookie, createPortalSessionToken, hashPortalPassword, validPortalPassword, hashPortalSessionToken, normalizePortalEmail, parseCookies, PORTAL_SESSION_COOKIE, verifyPortalPassword } from "../server/client-portal-auth.js";
 import { projectClientPortalData } from "../server/client-portal-projection.js";
-import { auditPortalEvent, clearLoginFailures, genericAuthFailure, hashIdentifier, loginBlocked, noStore, portalDb, portalUnavailable, readPortalSession, registerLoginFailure, requestIp, secureCookie } from "../server/client-portal-runtime.js";
+import { auditPortalEvent, clearPortalFailures, genericAuthFailure, hashIdentifier, portalAttemptsBlocked, noStore, portalDb, portalUnavailable, readPortalSession, registerPortalFailure, requestIp, secureCookie } from "../server/client-portal-runtime.js";
 import {readClientPortalSource} from "../server/client-portal-source.js";
 import {PORTAL_DOMAINS as DOMAINS,recordFromPublication,publishedPortalRows,readPortalDashboard} from "../server/client-portal-dashboard.js";
 import {buildClientStatement} from '../server/client-portal-statement.js';
@@ -15,16 +15,22 @@ const routeParts = req => {
   if(Array.isArray(route))return route.map(part=>String(part)).filter(Boolean);
   return String(route || "").split("/").filter(Boolean);
 };
+let discardHash="";
+const tooManyAttempts=res=>noStore(res).status(429).json({error:"Muitas tentativas. Aguarde alguns minutos e tente de novo."});
 async function login(req, res, db) {
   if (req.method !== "POST") return noStore(res).status(405).json({ error:"Método não permitido." });
   const email=normalizePortalEmail(req.body?.email);
   const password=String(req.body?.password || "");
   const key=hashIdentifier(`${requestIp(req)}:${email}`);
-  if (!email || !password || loginBlocked(key)) { registerLoginFailure(key); return genericAuthFailure(res); }
   try {
+    // A chave é IP + e-mail e não depende de haver cadastro: avisar do bloqueio não revela quem tem conta.
+    if (await portalAttemptsBlocked(db,key)) return tooManyAttempts(res);
+    if (!email || !password) { await registerPortalFailure(db,key); return genericAuthFailure(res); }
     const { data:user, error } = await db.from("client_portal_users").select("id,email,password_hash,status").eq("company_id",currentCompany()).eq("email",email).maybeSingle();
     if (error) throw error;
-    if (!user || user.status!=="active" || !verifyPortalPassword(password,user.password_hash)) { registerLoginFailure(key); return genericAuthFailure(res); }
+    // Sem cadastro, confere contra um hash de descarte: o tempo de resposta não revela quem tem conta.
+    const passwordMatches=verifyPortalPassword(password,user?.password_hash||(discardHash||=hashPortalPassword("Descarte-Portal-0000")));
+    if (!user || user.status!=="active" || !passwordMatches) { await registerPortalFailure(db,key); return genericAuthFailure(res); }
     const token=createPortalSessionToken(), tokenHash=hashPortalSessionToken(token), now=new Date(), expiresAt=new Date(now.getTime()+12*60*60*1000).toISOString(), correlationId=crypto.randomUUID();
     const { data:session, error:sessionError } = await db.from("client_portal_sessions").insert({company_id:currentCompany(),portal_user_id:user.id,token_hash:tokenHash,ip_hash:hashIdentifier(requestIp(req)),expires_at:expiresAt}).select("id").single();
     if (sessionError) throw sessionError;
@@ -36,7 +42,7 @@ async function login(req, res, db) {
       await db.from("client_portal_sessions").update({revoked_at:new Date().toISOString()}).eq("id",session.id);
       throw auditError;
     }
-    clearLoginFailures(key);
+    await clearPortalFailures(db,key);
     res.setHeader("Set-Cookie",createPortalSessionCookie(token,{secure:secureCookie()}));
     return noStore(res).status(200).json({ok:true,reference:correlationId});
   } catch (error) {
@@ -161,7 +167,10 @@ async function statement(req,res,db,projectId){
   const email=req.query?.format==='email';res.setHeader('Content-Type',email?'message/rfc822':'application/pdf');
   res.setHeader('Content-Disposition',`attachment; filename="prestacao-contas-${report.month}.${email?'eml':'pdf'}"`);
   res.setHeader('X-Content-Type-Options','nosniff');return res.end(email?createStatementEmail(report,active.user.email,pdf):pdf);
- }catch(error){console.error('client statement failed',error.status||'unavailable');return res.status(error.status||503).json({error:error.status?error.message:'Não foi possível preparar a prestação de contas. Tente novamente.'});}
+ }catch(error){console.error('client statement failed',error.status||'unavailable');
+  // Só as recusas escritas para o cliente saem com o próprio texto; falha interna (503) leva a mensagem genérica.
+  const forClient=[400,403,404].includes(error.status);
+  return res.status(forClient?error.status:503).json({error:forClient?error.message:'Não foi possível preparar a prestação de contas. Tente novamente.'});}
 }
 
 async function invoiceFile(req,res,db,projectId,invoiceId,documentId){
@@ -219,18 +228,19 @@ async function changePassword(req,res,db){
     const active=await readPortalSession(req,db);
     if(!active)return res.status(401).json({error:"Sua sessão terminou. Entre novamente."});
     const key=hashIdentifier(`password:${active.user.id}:${requestIp(req)}`);
-    if(loginBlocked(key))return genericAuthFailure(res);
+    if(await portalAttemptsBlocked(db,key))return tooManyAttempts(res);
     const password=String(req.body?.password||""),currentPassword=String(req.body?.currentPassword||"");
     if(!validPortalPassword(password))return res.status(400).json({error:"Use ao menos 12 caracteres, com letras e números."});
     const {data:user,error}=await db.from("client_portal_users").select("password_hash").eq("company_id",currentCompany()).eq("id",active.user.id).maybeSingle();
     if(error)throw error;
     if(!user||!verifyPortalPassword(currentPassword,user.password_hash)){
-      registerLoginFailure(key);return res.status(401).json({error:"A senha atual não confere."});
+      await registerPortalFailure(db,key);return res.status(401).json({error:"A senha atual não confere."});
     }
+    if(password===currentPassword)return res.status(400).json({error:"A nova senha precisa ser diferente da atual."});
     const {data:changed,error:changeError}=await db.rpc("client_portal_change_password",{p_company_id:currentCompany(),p_user_id:active.user.id,p_expected_hash:user.password_hash,p_password_hash:hashPortalPassword(password)});
     if(changeError)throw changeError;
     if(changed!==true)return res.status(409).json({error:"O acesso foi alterado. Entre novamente e confira sua senha."});
-    clearLoginFailures(key);
+    await clearPortalFailures(db,key);
     res.setHeader("Set-Cookie",clearPortalSessionCookie({secure:secureCookie()}));
     return res.status(200).json({ok:true});
   }catch(error){console.error("client portal password failed",error?.message);return res.status(503).json({error:"Não foi possível alterar a senha. Tente novamente."});}

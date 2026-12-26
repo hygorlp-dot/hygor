@@ -44,6 +44,17 @@ export async function executeClientPortalAdmin({db,companyId,data,actor,body={}}
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return {status:400,error:"Informe um e-mail válido."};
     if(!validPortalPassword(password))return {status:400,error:"A senha inicial deve ter ao menos 12 caracteres, letras e números."};
     if(!PROFILES.has(profile))return {status:400,error:"Perfil de cliente inválido."};
+    // Cadastrar de novo redefine a senha da pessoa em todas as obras. Quem administra uma obra só
+    // não pode fazer isso com quem também acessa outra: passaria a entrar no portal como esse cliente.
+    if(actor.obraId){
+      const {data:existing,error:lookupError}=await db.from("client_portal_users").select("id").eq("company_id",companyId).eq("email",email).maybeSingle();
+      if(lookupError)throw lookupError;
+      if(existing){
+        const {data:others,error:othersError}=await db.from("client_portal_project_memberships").select("project_id").eq("company_id",companyId).eq("portal_user_id",existing.id);
+        if(othersError)throw othersError;
+        if((others||[]).some(item=>String(item.project_id)!==projectId))return {status:403,error:"Este e-mail já acessa o portal de outra obra. Peça a um administrador geral para incluir esta obra."};
+      }
+    }
     values={email,password_hash:hashPortalPassword(password),profile,phone:String(body.phone||"").trim()};
   }
   if(operation==="revoke"){

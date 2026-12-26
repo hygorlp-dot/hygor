@@ -36,7 +36,7 @@ export default function ClientPortalAccess({data,currentUser}){
     try{
       const result=await gerenciarAcessoPortalCliente({operation:"provision",obraId:workId,...form});
       if(result.status!==200)throw new Error(result.error||"Não foi possível salvar o acesso.");
-      setInvitation(`Portal MARCELL: ${CLIENT_PORTAL_ORIGIN}/\nE-mail: ${form.email.trim()}\nSenha inicial: ${form.password}`);
+      setInvitation(`Portal MARCELL: ${portalLoginUrl(window.location)}\nE-mail: ${form.email.trim()}\nSenha inicial: ${form.password}`);
       setForm(previous=>({...previous,password:""}));
       setMessage("Acesso salvo. Copie o convite e compartilhe somente com o destinatário. Libere o conteúdo em Portal do cliente, na obra.");
       const list=await gerenciarAcessoPortalCliente({operation:"list",obraId:workId});

@@ -10,7 +10,7 @@ for(const width of [1440,390])test(`portal em ${width}px: resumo, diários, gast
   await expect(page.getByRole("button",{name:"Ver diário e fotos",exact:true})).toBeVisible();
   await expect(page.getByText("R$ 7.500,00",{exact:true})).toBeVisible();
   await expect(page.getByText("40%",{exact:true})).toBeVisible();
-  const visit=async(id,label)=>width===390?page.getByRole("combobox",{name:"Abas do portal do cliente",exact:true}).selectOption(id):page.getByRole("button",{name:label,exact:true}).click();
+  const visit=async(id,label)=>width===390?page.getByRole("combobox",{name:"Páginas do portal",exact:true}).selectOption(id):page.getByRole("button",{name:label,exact:true}).click();
   await page.screenshot({path:`artifacts/client-portal-overview-${width}.png`,fullPage:true});
   await visit("photos","Diário da obra");await expect(page.getByText("12 de nov. de 2026 · 1 diário",{exact:true})).toBeVisible();
   const thumbnail=page.getByRole("button",{name:"Ampliar foto: Imagem de teste · alvenaria"});
@@ -28,11 +28,29 @@ for(const width of [1440,390])test(`portal em ${width}px: resumo, diários, gast
   await visit("costs","Gastos por categoria");await expect(page.getByText("R$ 1.200,00",{exact:true}).first()).toBeVisible();
   await visit("cash","Caixa da obra");await expect(page.getByRole("region",{name:"Resumo do caixa da obra",exact:true}).getByText("R$ 9.400,00",{exact:true})).toBeVisible();
   await visit("budget","Previsto e realizado");await expect(page.getByText("Fundação",{exact:true}).first()).toBeVisible();
-  await visit("purchases","Compras e notas fiscais");await page.locator("summary").filter({hasText:"PC-001"}).click();await expect(page.getByRole("link",{name:"Nota fiscal 1001.pdf"})).toHaveAttribute("href","https://files.example.test/nota-1001.pdf");
-  await expect(page.getByRole("heading",{name:"Notas sem pedido vinculado",exact:true})).toHaveCount(0);
-  await page.getByRole("button",{name:"Ajuda",exact:true}).click();await expect(page.getByRole("heading",{name:"Cliente · Compras e notas fiscais"})).toBeVisible();await page.getByRole("button",{name:"Fechar ajuda",exact:true}).click();
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  // A antiga aba "Compras e notas fiscais" foi dividida em Pedidos e Notas fiscais (9573eeaf).
+  const help=async title=>{await page.getByRole("button",{name:"Ajuda",exact:true}).click();await expect(page.getByRole("heading",{name:title,exact:true})).toBeVisible();await page.getByRole("button",{name:"Fechar ajuda",exact:true}).click();};
+  const fits=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await visit("purchases","Pedidos");await expect(page).toHaveURL(/\/pedidos$/);await expect(page.getByRole("heading",{name:"Pedidos",exact:true})).toBeVisible();
+  const order=page.locator("details").filter({hasText:"PC-001"});await expect(order.getByText("R$ 1.000,00",{exact:true})).toBeVisible();
+  await order.locator("summary").click();await expect(order.getByRole("heading",{name:"Notas fiscais do pedido",exact:true})).toBeVisible();
+  await expect(order.getByRole("link",{name:"Nota fiscal 1001.pdf"})).toHaveAttribute("href","https://files.example.test/nota-1001.pdf");
+  // A única nota da obra está vinculada ao pedido: não há aviso nem atalho de notas sem pedido.
+  await expect(page.getByText("sem pedido vinculado",{exact:false})).toHaveCount(0);await expect(page.getByRole("button",{name:"Abrir Notas fiscais",exact:true})).toHaveCount(0);
+  await page.getByLabel("Pesquisar pedido ou fornecedor",{exact:true}).fill("inexistente");await expect(page.getByText("Nenhum pedido neste recorte",{exact:true})).toBeVisible();await page.getByLabel("Pesquisar pedido ou fornecedor",{exact:true}).fill("");await expect(order).toBeVisible();
+  await help("Cliente · Pedidos");await fits();
   await page.screenshot({path:`artifacts/client-portal-purchases-${width}.png`,fullPage:true});
+  await visit("invoices","Notas fiscais");await expect(page).toHaveURL(/\/notas-fiscais$/);await expect(page.getByRole("heading",{name:"Notas fiscais",exact:true})).toBeVisible();
+  const invoice=page.locator("article").filter({has:page.getByRole("heading",{name:"Nota fiscal 1001 · Fornecedor de teste",exact:true})});
+  await expect(invoice.getByText("5 de nov. de 2026 · R$ 1.000,00 · Pedido PC-001",{exact:true})).toBeVisible();
+  await expect(invoice.getByRole("link",{name:"Nota fiscal 1001.pdf"})).toHaveAttribute("href","https://files.example.test/nota-1001.pdf");
+  await page.getByLabel("Pesquisar nota ou fornecedor",{exact:true}).fill("inexistente");await expect(page.getByText("Nenhuma nota fiscal neste recorte",{exact:true})).toBeVisible();await page.getByLabel("Pesquisar nota ou fornecedor",{exact:true}).fill("1001");await expect(invoice).toBeVisible();
+  await help("Cliente · Notas fiscais");await fits();
+  await page.screenshot({path:`artifacts/client-portal-invoices-${width}.png`,fullPage:true});
+  // Endereço antigo de "Caixa e suprimentos" abre o Caixa; endereço inexistente não se confunde com falta de permissão.
+  await page.goto("/cliente/obra/obra-local/transparencia");await expect(page.getByRole("heading",{name:"Caixa da obra",exact:true})).toBeVisible();
+  await page.goto("/cliente/obra/obra-local/nao-existe");await expect(page.getByRole("heading",{name:"Página não encontrada",exact:true})).toBeVisible();await expect(page.getByText("Área indisponível",{exact:true})).toHaveCount(0);
+  await page.getByRole("button",{name:"Voltar ao início",exact:true}).click();await expect(page).toHaveURL(/\/cliente\/obra\/obra-local$/);await expect(page.getByRole("heading",{name:"Acompanhamento da obra",exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Sair do portal",exact:true}).click();await expect(page.getByRole("button",{name:"Entrar no portal",exact:true})).toBeVisible();
 });
 test("administrador cadastra credenciais e revoga somente o vínculo escolhido",async({page})=>{
@@ -45,7 +63,7 @@ test("administrador cadastra credenciais e revoga somente o vínculo escolhido",
 test("cliente altera a senha e entra novamente com a nova credencial",async({page})=>{
   await page.request.post("/api/data",{data:{action:"client-portal-admin",operation:"provision",obraId:"obra-local",email:"senha-browser@example.test",password:"SenhaAnterior1234",profile:"owner"}});
   await page.setViewportSize({width:390,height:844});await login(page,"senha-browser@example.test","SenhaAnterior1234");
-  await page.getByRole("combobox",{name:"Abas do portal do cliente",exact:true}).selectOption("account");
+  await page.getByRole("combobox",{name:"Páginas do portal",exact:true}).selectOption("account");
   await page.getByLabel(/^Senha atual/).fill("SenhaAnterior1234");await page.getByLabel(/^Nova senha/).fill("SenhaAlterada1234");await page.getByLabel(/^Confirmar nova senha/).fill("SenhaAlterada1234");
   await page.getByRole("button",{name:"Alterar senha",exact:true}).click();await expect(page.getByText("Senha alterada.",{exact:false})).toBeVisible();await page.getByRole("button",{name:"Entrar novamente",exact:true}).click();
   await expect(page.getByRole("button",{name:"Entrar no portal",exact:true})).toBeVisible();await login(page,"senha-browser@example.test","SenhaAlterada1234");

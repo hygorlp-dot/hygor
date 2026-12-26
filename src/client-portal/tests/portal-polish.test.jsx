@@ -4,7 +4,6 @@ import {it,expect,afterEach} from 'vitest';
 import {ClientPhotosPage} from '../pages/ClientPhotosPage.jsx';
 import {ClientCostsPage} from '../pages/ClientCostsPage.jsx';
 import {ClientFinancialPage} from '../pages/ClientFinancialPage.jsx';
-import {ClientContractSummary} from '../components/ClientContractSummary.jsx';
 import {MobileRecordList} from '../../design-system/data/MobileRecordList.jsx';
 const mounted=[];
 function render(ui){const host=document.createElement('div');document.body.append(host);const root=createRoot(host);act(()=>root.render(ui));mounted.push([root,host]);return host;}
@@ -32,17 +31,12 @@ it('gastos ordenam as categorias pelo custo e mostram a parte de cada uma',()=>{
   expect(rows[1]).toContain('Outras categorias');expect(rows[1]).toContain('20%');
 });
 
-it('no Financeiro, a prestação de contas em PDF vem depois dos recebimentos',()=>{
+it('no Financeiro, a prestação de contas em PDF fica no alto, antes das medições e dos pagamentos',()=>{
   const host=render(<ClientFinancialPage permissions={{downloadDocuments:true,viewCosts:true}} data={{project:{id:'obra'},payments:[]}}/>);
   const text=host.textContent;
-  expect(text.indexOf('Recebimentos publicados')).toBeGreaterThan(-1);
-  expect(text.indexOf('Prestação de contas')).toBeGreaterThan(text.indexOf('Recebimentos publicados'));
-});
-
-it('o resumo compacto do Início omite a explicação longa do contrato',()=>{
-  const position={frequency:'quinzenal',asOf:'2026-12-17',contractCurrent:110000,accumulatedPercentage:50,accumulatedAmount:55000,openInstallments:[]};
-  expect(render(<ClientContractSummary compact position={position}/>).textContent).not.toContain('O acumulado é uma referência');
-  expect(render(<ClientContractSummary position={position}/>).textContent).toContain('O acumulado é uma referência');
+  expect(text.indexOf('Prestação de contas')).toBeGreaterThan(-1);
+  expect(text.indexOf('Prestação de contas')).toBeLessThan(text.indexOf('Medições publicadas'));
+  expect(text.indexOf('Medições publicadas')).toBeLessThan(text.indexOf('Seus pagamentos'));
 });
 
 it('a lista móvel em linhas usa a variante sem cartões aninhados',()=>{

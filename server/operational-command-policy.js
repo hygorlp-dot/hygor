@@ -416,6 +416,8 @@ export const validateOperationalCommandScope=({user={},data={},command={}}={})=>
   const isMeasurement=[OPERATIONAL_COMMAND.TECHNICAL_MEASUREMENT_CREATED,OPERATIONAL_COMMAND.TECHNICAL_MEASUREMENT_CANCELLED].includes(command.type);
   const allowed=isMeasurement
     ? canOperateTechnicalMeasurement(user,obraId,granted)
+    // Liberar anexo ao cliente segue o cadastro de acessos: quem administra uma obra só não libera o de outra.
+    : command.type===OPERATIONAL_COMMAND.INVOICE_DOCUMENT_PUBLICATION_SET?!user?.obraId||String(user.obraId)===obraId
     : user?.role==="admin"||!user?.obraId||String(user.obraId)===obraId;
   return allowed?{ok:true,obraId}:{ok:false,error:"Esta obra não está disponível no seu escopo operacional."};
 };

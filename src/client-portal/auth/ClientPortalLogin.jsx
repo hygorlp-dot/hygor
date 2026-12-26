@@ -5,6 +5,7 @@ import {PageHeader} from "../../design-system/patterns/PageHeader.jsx";
 import {Alert, AlertDescription} from "../../components/ui/alert.jsx";
 import {HelpButton} from "../../features/help/HelpButton.jsx";
 import {loginClientPortal} from "../services/clientPortalApi.js";
+import {PORTAL_FINANCE_CONTACT} from "../format.js";
 import "../styles/portal.css";
 
 export function ClientPortalLogin({onAuthenticated, initialError = ""}) {
@@ -32,6 +33,6 @@ export function ClientPortalLogin({onAuthenticated, initialError = ""}) {
       {(state.error||initialError)&&<Alert variant="destructive"><AlertDescription>{state.error||initialError}</AlertDescription></Alert>}
       <Button type="submit" loading={state.loading} disabled={state.loading}>{state.loading?"Verificando acesso…":"Entrar no portal"}</Button>
     </form>
-    <p className="arcd-client-login__help">Se não recebeu o acesso ou esqueceu a senha, fale com a equipe responsável pela sua obra.</p>
+    <p className="arcd-client-login__help">Se não recebeu o acesso ou esqueceu a senha, fale com a MARCELL: {PORTAL_FINANCE_CONTACT}.</p>
   </section></main>;
 }

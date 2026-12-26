@@ -81,8 +81,8 @@ for (const width of [390, 1440]) {
       const path = portalProjectPath('obra-local', entry.path);
       await page.goto(path, { waitUntil: 'domcontentloaded' });
       const navigation = width === 390
-        ? page.getByRole('combobox', { name: 'Abas do portal do cliente' })
-        : page.getByRole('navigation', { name: 'Abas do portal do cliente' });
+        ? page.getByRole('combobox', { name: 'Páginas do portal' })
+        : page.getByRole('navigation', { name: 'Páginas do portal' });
       await expect(navigation).toBeVisible();
       const content = page.getByRole('main');
       await expect(content).toBeVisible();
