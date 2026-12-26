@@ -190,8 +190,9 @@ export const themeRegistry = Object.freeze({
     "--arcd-nav-active-surface":"#edf3fc", "--arcd-nav-hover-surface":"#f0f2f5", "--arcd-nav-hover-text":"#202c3d",
     "--arcd-nav-border":"#e4e8ee", "--arcd-nav-brand-text":"#0d1b2e",
   },desligado),
-  // 19/11/2026 (direção Plataforma): caixas de vidro sobre o emblema claro (vidro-erp.css), ação principal em azul-marinho.
-  marcell:theme("marcell","MARCELL Preciso","Menu azul-marinho, caixas de vidro sobre o emblema e ações em azul-marinho.",preciseTokens),
+  // 19/11/2026 (direção Plataforma): caixas de vidro sobre o fundo da marca (vidro-erp.css), ação principal em azul-marinho.
+  // Desde 25/12/2026 o emblema é uma marca d'água discreta, só na área livre da tela (--arcd-app-watermark).
+  marcell:theme("marcell","MARCELL Preciso","Menu azul-marinho, caixas de vidro sobre o fundo da marca e ações em azul-marinho.",preciseTokens),
   plataforma:theme("plataforma","MARCELL Plataforma","Menu azul-ardósia, malha de projeto e caixas de vidro claro sobre a marca MARCELL.",{
     "--arcd-app-canvas":"url('/brand/marcell/emblem-marca-dagua-clara.svg') no-repeat right -6vw top 14vh / min(64vw, 1100px) auto, radial-gradient(70vmax 50vmax at 88% 12%, rgb(185 152 91 / 12%), transparent 60%), radial-gradient(60vmax 50vmax at 8% 92%, rgb(58 90 133 / 14%), transparent 60%), #e9edf1",
     "--arcd-glass-surface":"linear-gradient(135deg, rgb(255 255 255 / 66%), rgb(255 255 255 / 50%) 55%, rgb(255 255 255 / 60%))", "--arcd-glass-border":"rgb(255 255 255 / 78%)",

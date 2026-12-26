@@ -19,6 +19,8 @@ it('sem nenhum diário, o vazio orienta o primeiro registro e não culpa os filt
   // Padrão único de vazio (EmptyState da base): ícone, texto e ação no mesmo cartão.
   expect([...host.querySelectorAll('.arcd-feedback-state[data-state="empty"]')].some(el=>el.textContent.includes('Nenhum diário registrado ainda'))).toBe(true);
   expect(host.textContent).not.toContain('Ajuste os filtros');
+  // Na grade do histórico, o vazio ocupa a linha toda.
+  expect(host.querySelector('.arcd-feedback-state').classList.contains('arcd-feedback-state--span')).toBe(true);
   expect([...host.querySelectorAll('button')].some(b=>b.textContent.trim()==='Limpar filtros')).toBe(false);
 });
 

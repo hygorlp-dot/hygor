@@ -8,14 +8,20 @@ import { Btn, Ic } from "../../legacy/ui.jsx";
 
 /**
  * Rola só a lista do menu até deixar o item atual à vista. Não usa
- * scrollIntoView, que também rolaria a página. Sem item atual, nada muda.
+ * scrollIntoView, que também rolaria a página. Com obra aberta, "Obras" e a
+ * obra em "Obras ativas" ficam marcados: vale o último, o mais específico.
+ * Subindo, mostra também o cabeçalho do grupo acima do item, quando cabe.
+ * Sem item atual, nada muda.
  * @param {HTMLElement|null} lista
  */
 export function revelarItemAtual(lista) {
-  const item = lista?.querySelector('[aria-current="page"]');
+  const item = lista ? [...lista.querySelectorAll('[aria-current="page"]')].at(-1) : null;
   if (!lista || !item) return;
   const caixa = lista.getBoundingClientRect(), alvo = item.getBoundingClientRect();
-  if (alvo.top < caixa.top) lista.scrollTop -= caixa.top - alvo.top;
+  const cabecalho = item.closest(".nav-body")?.previousElementSibling;
+  const topoCabecalho = cabecalho?.getBoundingClientRect().top;
+  const topo = topoCabecalho != null && alvo.bottom - topoCabecalho <= caixa.bottom - caixa.top ? topoCabecalho : alvo.top;
+  if (topo < caixa.top) lista.scrollTop -= caixa.top - topo;
   else if (alvo.bottom > caixa.bottom) lista.scrollTop += alvo.bottom - caixa.bottom;
 }
 
@@ -25,11 +31,13 @@ export function DesktopSidebar({
   tab, tabBadge, irPara, obrasMenuEngenharia, obraAberta, currentUser, trocarDeUsuario,
   sairDoSistema, sidebarWidth, setSidebarWidth, setSidebarResizing,
 }) {
-  // Ao trocar de tela (clique, busca, endereço ou voltar do navegador), o item
-  // atual fica à vista, em vez de a lista continuar rolada onde estava.
+  // Ao trocar de tela (clique, busca, endereço ou voltar do navegador), ao
+  // compactar/expandir o menu ou ao reabrir o grupo da tela atual, o item atual
+  // fica à vista. Abrir ou fechar outro grupo não mexe na rolagem: o grupo
+  // recém-aberto continua onde a pessoa o abriu.
   const lista = useRef(null);
-  const abertos = visibleGroups.filter(group => gruposAbertos[group.id]).map(group => group.id).join("|");
-  useLayoutEffect(() => { revelarItemAtual(lista.current); }, [tab, obraAberta, abertos, sidebarCompacta]);
+  const grupoAtualAberto = !!(activeGroup?.id && gruposAbertos[activeGroup.id]);
+  useLayoutEffect(() => { revelarItemAtual(lista.current); }, [tab, obraAberta, sidebarCompacta, grupoAtualAberto]);
   return (
     <aside id="menu-lateral" className="no-print arcd-sidebar" data-resizing={sidebarResizing || undefined} style={{
       position:"fixed", top:0, left:0, bottom:0, width:SIDEBAR_W, zIndex:90,

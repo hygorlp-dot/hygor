@@ -2,18 +2,19 @@
    Antes havia o triângulo nativo, chevrons próprios e seções sem indicador
    (summary com display:flex perde o triângulo). Aqui o marcador nativo sai e
    entra o chevron da base: aponta para a direita fechado e para baixo aberto.
-   Ficam fora os details que são menus ou já têm marcador próprio (classe listada ou ícone
-   direto no summary, como o ChevronDown das ferramentas de navegação). */
+   Vale na área de trabalho e nos diálogos e gavetas (que abrem fora dela, em portal).
+   Ficam fora os details com marcador próprio: as classes listadas e o summary marcado com
+   data-disclosure-marker="own" (ferramentas de navegação, que têm o próprio ChevronDown). */
 /* Só na tela: impressão e PDF mantêm o marcador nativo. */
 @media screen {
-  .arcd-main details:not(.record-more,.pe-disclosure,.dre-memorial__entry,.employee-directory-detail__receipt)>summary:not(:has(>svg)) {
+  :is(.arcd-main,[role="dialog"]) details:not(.record-more,.pe-disclosure,.dre-memorial__entry,.employee-directory-detail__receipt)>summary:not([data-disclosure-marker="own"]) {
     list-style:none;
     cursor:pointer;
   }
-  .arcd-main details:not(.record-more,.pe-disclosure,.dre-memorial__entry,.employee-directory-detail__receipt)>summary:not(:has(>svg))::-webkit-details-marker {
+  :is(.arcd-main,[role="dialog"]) details:not(.record-more,.pe-disclosure,.dre-memorial__entry,.employee-directory-detail__receipt)>summary:not([data-disclosure-marker="own"])::-webkit-details-marker {
     display:none;
   }
-  .arcd-main details:not(.record-more,.pe-disclosure,.dre-memorial__entry,.employee-directory-detail__receipt)>summary:not(:has(>svg))::before {
+  :is(.arcd-main,[role="dialog"]) details:not(.record-more,.pe-disclosure,.dre-memorial__entry,.employee-directory-detail__receipt)>summary:not([data-disclosure-marker="own"])::before {
     content:"";
     display:inline-block;
     flex:none;
@@ -26,10 +27,10 @@
     vertical-align:middle;
     opacity:.8;
   }
-  .arcd-main details[open]:not(.record-more,.pe-disclosure,.dre-memorial__entry,.employee-directory-detail__receipt)>summary:not(:has(>svg))::before {
+  :is(.arcd-main,[role="dialog"]) details[open]:not(.record-more,.pe-disclosure,.dre-memorial__entry,.employee-directory-detail__receipt)>summary:not([data-disclosure-marker="own"])::before {
     transform:translateY(-35%) rotate(45deg);
   }
   @media (prefers-reduced-motion:no-preference) {
-    .arcd-main details:not(.record-more,.pe-disclosure,.dre-memorial__entry,.employee-directory-detail__receipt)>summary:not(:has(>svg))::before { transition:transform var(--arcd-motion-fast) ease; }
+    :is(.arcd-main,[role="dialog"]) details:not(.record-more,.pe-disclosure,.dre-memorial__entry,.employee-directory-detail__receipt)>summary:not([data-disclosure-marker="own"])::before { transition:transform var(--arcd-motion-fast) ease; }
   }
 }

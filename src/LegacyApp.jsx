@@ -179,6 +179,7 @@ import { reconciliationCategories } from "./domains/conciliacao/categories.js";
 import { gerarRelatorioCaixaObraPDF } from "./reports/work-cash-report.js";
 import { SAVE_QUEUE_STATE } from "./domains/sync/save-queue";
 import { SaveStatus } from "./features/shell/SaveStatus.jsx";
+import { useWatermarkSpace } from "./features/shell/use-watermark-space.js";
 import { useWorkspaceSaving } from "./features/workflow/use-workspace-saving.js";
 import { OPERATIONAL_COMMAND } from "./domains/sync/operational-commands";
 import { createOfflineOperationStore } from "./domains/campo-offline/local-store";
@@ -773,6 +774,8 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
 
   // Layout responsivo
   const { isDesktop, pick } = useBreakpoint();
+  // Marca d'água só na área livre da tela (medida a cada troca de tela e de tamanho).
+  useWatermarkSpace("arcd-main-content", `${tab}:${obraAberta}:${currentUser?.id||""}`);
   const operationalWorkspace=tab!=="tv";
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth();
   const [sidebarResizing, setSidebarResizing] = useState(false);

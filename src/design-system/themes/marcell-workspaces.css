@@ -428,6 +428,14 @@
  [data-theme] .arcd-topbar .app-save-status-short{display:inline;font-size:var(--arcd-type-caption);color:var(--arcd-text-secondary);font-variant-numeric:tabular-nums}
  [data-theme] .arcd-topbar .app-save-status-label{display:inline;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 }
+/* Até 379 px os botões do topo encostam mais; até 359 px a marca sai do topo (continua no acesso),
+   para marca e botões caberem numa linha só. A marca tem estilo inline, por isso !important. */
+@media screen and (max-width:379px){
+ [data-theme] .arcd-topbar .app-header-actions{gap:var(--arcd-space-half) !important}
+}
+@media screen and (max-width:359px){
+ [data-theme] .arcd-topbar .app-header-context>.arcd-brand-mark{display:none !important}
+}
 .workspace-mobile-navigation{flex:1 0 100%;min-width:0}
 .workspace-mobile-navigation>.workspace-module-select{width:100%;min-height:var(--arcd-touch-target-min)}
 body.no-scroll .app-header-chat-slot{display:none}
