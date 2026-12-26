@@ -343,7 +343,7 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         // docs/AUDITORIA_COMERCIAL.md.
         await page.getByText("Cliente Duplicado QA").click();
         await page.getByRole("button",{name:"EXCLUIR LEAD"}).click();
-        const excluirLeadDialog=page.getByRole("dialog",{name:"Excluir lead?"});
+        const excluirLeadDialog=page.getByRole("dialog",{name:"Excluir o lead Cliente Duplicado QA?"});
         await expect(excluirLeadDialog).toBeVisible();
         await excluirLeadDialog.getByRole("button",{name:"Excluir lead"}).click();
         await expect(page.getByText("Lead excluído. O histórico e os vínculos foram preservados.")).toBeVisible();
