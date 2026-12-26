@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { resumoGestaoAVista, situacaoDaObra } from "./gestao-a-vista.js";
+import { membroDaEquipe, resumoGestaoAVista, situacaoDaObra } from "./gestao-a-vista.js";
+import { resolveEmployeeAttendanceObraId } from "../ponto/permissions.js";
 
 describe("regra de situação (aprovada em 30/10/2026)", () => {
   const base = { desvio: null, diasEntrega: null, pendenciasPonto: 0 };
@@ -74,3 +75,24 @@ describe("resumo das obras ativas", () => {
     expect(linhas[0].avanco).toBeGreaterThan(0);
   });
 });
+
+describe("equipe do Placar (membroDaEquipe)", () => {
+  const dados = employees => ({ obras: [{ id: "o2", name: "CA1-06", status: "active" }], employees, attendance: {} });
+  const resumo = data => resumoGestaoAVista(data, { hoje: "2026-10-30", custoAcumulado: () => null,
+    obraDoDia: (employee, date, record) => resolveEmployeeAttendanceObraId({ data, employee, date, record }) }).linhas[0];
+
+  it("desvinculado legado (só a última obra guardada) não conta como sem ponto; lotado por obraId conta", () => {
+    expect(resumo(dados([{ id: "d", obra: "", lastObra: "o2", active: true }])).pendenciasPonto).toBe(0);
+    expect(resumo(dados([{ id: "e", obraId: "o2", active: true }])).pendenciasPonto).toBe(1);
+  });
+
+  it("fica fora quem é MEI, ainda não foi admitido ou está inativo", () => {
+    const lotacao = employee => employee.obra || employee.obraId || employee.lastObra || "";
+    expect(membroDaEquipe({ obra: "o2" }, "o2", "2026-10-29", lotacao)).toBe(true);
+    expect(membroDaEquipe({ obra: "", lastObra: "o2" }, "o2", "2026-10-29", lotacao)).toBe(false);
+    expect(membroDaEquipe({ obra: "o2", remunerationMode: "mei", startDate: "2026-01-01" }, "o2", "2026-10-29", lotacao)).toBe(false);
+    expect(membroDaEquipe({ obra: "o2", startDate: "2026-11-01" }, "o2", "2026-10-29", lotacao)).toBe(false);
+    expect(membroDaEquipe({ obra: "o2", active: false }, "o2", "2026-10-29", lotacao)).toBe(false);
+  });
+});
+

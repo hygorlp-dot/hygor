@@ -923,7 +923,7 @@ Confira a obra, o período e os serviços do orçamento. Se aparecer Nenhuma obr
 4. Revise os totais e salve a medição na competência correta. Serviço em branco vale 0%; o app mostra os nomes e pede confirmação.
 5. Use Buscar serviço da medição para localizar um serviço sem alterar os demais. Avanço por valor pondera o valor dos serviços; sem valores vinculados, mostra Sem base de valor. No Planejamento, a média pondera a duração. O avanço oficial depende dos boletins técnicos aprovados; informar percentuais não substitui essa aprovação.
 6. Na lista, Anterior e Próxima mostram até 12 registros por página. A busca, os totais e os relatórios consideram a lista completa.
-7. Sem serviços no Planejamento, Confirmar boletim fica bloqueado e o aviso mostra o motivo; use Abrir Planejamento ou, se a obra tiver contrato de terceirizado por medição, Medir terceirizados.
+7. Sem serviços no Planejamento, Confirmar boletim fica bloqueado e o aviso mostra o motivo; use Abrir Planejamento ou, se a obra tiver contrato de terceirizado por medição, Medir terceirizados (com etapas) ou Dividir em etapas.
 8. Para corrigir o avanço, confirme um novo boletim. Cancelar boletim fica no menu ⋯ do último boletim válido.
 
 ### Como conferir se deu certo
@@ -1349,9 +1349,10 @@ Selecione a obra e os materiais que quer analisar.
 
 ### Como fazer
 
-1. Escolha a consulta de curva, preços ou alertas.
-2. Se a curva estiver vazia por causa de uma só obra, o aviso Nenhum material na curva diz o que falta nela. Com várias obras, abra O que falta em cada obra e confira cada uma. Use Abrir Orçamento ou Abrir Planejamento para consultar a obra, se seu perfil permitir.
-3. Localize o material e confira unidade, período e fornecedor. Compare registros equivalentes e consulte a origem quando houver diferença.
+1. Com o filtro Obra, classe ABC, prazos, indicadores e economia são só dessa obra; a quantidade de todas as obras aparece ao lado.
+2. Escolha a consulta de curva, preços ou alertas.
+3. Se a curva estiver vazia por causa de uma só obra, o aviso Nenhum material na curva diz o que falta nela. Com várias obras, abra O que falta em cada obra e confira cada uma. Use Abrir Orçamento ou Abrir Planejamento para consultar a obra, se seu perfil permitir.
+4. Localize o material e confira unidade, período e fornecedor. Compare registros equivalentes e consulte a origem quando houver diferença.
 
 ### Como conferir se deu certo
 
@@ -3596,7 +3597,7 @@ Selecione a obra e confira o tipo de licença, os órgãos e o condomínio envol
 1. Confira a obra e a Situação dos documentos no início da tela. No celular, abra Condomínio e procedimento para revisar os dados e as exigências.
 2. Escolha a obra em Obra em foco, no topo, e confira o progresso. Abra Condomínio e procedimento para ver os dados do processo e Condições de entrada para conferir os pré-requisitos.
 3. Abra o grupo de documentos desejado. O resumo do grupo mostra quantos itens aplicáveis foram concluídos. Use Editar exigência para abrir o item e atualizar a situação conforme a evidência.
-4. Use Anexar documento na exigência correta. Abra Protocolo e emissão para consultar ou preencher seus campos. Quando o modelo exigir, abra Verificação e liberação. Condomínio começa recolhido. No computador, Condições de entrada abre enquanto faltar alguma, e Protocolo e emissão abre quando já tem número ou os documentos estão completos.
+4. Use Anexar documento na exigência correta. Abra Protocolo e emissão para consultar ou preencher seus campos. Quando o modelo exigir, abra Verificação e liberação. Condomínio começa recolhido; no celular, o resumo dele mostra as condições confirmadas. No computador, Condições de entrada abre enquanto faltar alguma, e Protocolo e emissão abre quando já tem número ou os documentos estão completos.
 5. Em Arquivos, escolha Dossiê de licenciamento para cadastrar responsável, validade e aplicabilidade, revisar anexos e consultar a documentação faltante.
 6. Prepare o ZIP final quando estiver completo ou um ZIP parcial INCOMPLETO com a relação de pendências; confira o pacote antes de encaminhar ao órgão.
 7. Escolha a situação de cada documento no seletor abaixo do nome. Para vários documentos sem responsável, abra Falta responsável em N documentos, no início da lista, escolha a pessoa e use Aplicar aos sem responsável. Protocolo, datas e observações são gravados ao sair do campo; Salvo às mostra o horário.

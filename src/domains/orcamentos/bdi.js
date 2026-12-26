@@ -25,6 +25,11 @@ export function calculateBdi(parameters = {}) {
 }
 
 export const formatBdiPercent = value => `${Number(value || 0).toFixed(2).replace(".", ",")}%`;
+// Exibição do BDI na tela e nas planilhas. O valor digitado pode ter mais de duas casas
+// (o campo aceita qualquer decimal) e o cálculo usa o valor inteiro: mostra até quatro
+// casas, sem zeros sobrando (23,25 → "23,25%"; 23,255 → "23,255%"; 10 → "10,0%").
+const bdiDisplay = new Intl.NumberFormat("pt-BR", { minimumFractionDigits:1, maximumFractionDigits:4 });
+export const formatBdiRate = value => `${bdiDisplay.format(Number.isFinite(Number(value)) ? Number(value) : 0)}%`;
 
 export function classifyBdi(bdi, type) {
   const range = BDI_TCU.find(item => item.v === type) || BDI_TCU[0];

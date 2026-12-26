@@ -243,21 +243,26 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
   const [fatModal,setFatModal]=useState(/** @type {import("../evolution-contract").TechnicalMeasurement | null} */ (null));
   const [fatForm,setFatForm]=useState({competencia:today().slice(0,7),dataVencimento:""});
   const [billingPending,setBillingPending]=useState(false);
-  const [escolherTerceiro, setEscolherTerceiro] = useState(false);
+  // Escolha do contrato: "medir" (registrar o percentual) ou "dividir" (cadastrar as etapas).
+  const [escolherTerceiro, setEscolherTerceiro] = useState(/** @type {"" | "medir" | "dividir"} */ (""));
   const [terceiroLocal, setTerceiroLocal] = useState(/** @type {{contratoId: string, novaMedicao: boolean} | null} */ (null));
   /** @type {import("../evolution-contract").ContractOverview[]} */
   const contratosMedicao = thirdPartyMeasurementsForProject(data, obraId);
   /** @param {string} contratoId @param {boolean} novaMedicao */
   const abrirTerceiro = (contratoId, novaMedicao) => {
-    setEscolherTerceiro(false);
+    setEscolherTerceiro("");
     if (onAbrirTerceiro) onAbrirTerceiro(contratoId, novaMedicao);
     else setTerceiroLocal({contratoId, novaMedicao});
   };
-  const iniciarMedicaoTerceiro = () => {
-    if (contratosMedicao.length === 1) {
-      const contrato = contratosMedicao[0];
-      abrirTerceiro(contrato.id, contrato.etapas.length > 0);
-    } else setEscolherTerceiro(true);
+  // Só oferece medir quando há contrato com etapas; sem etapas, a ação é dividir o contrato.
+  const contratosComEtapas = contratosMedicao.filter(contrato => contrato.etapas.length > 0);
+  const contratosSemEtapas = contratosMedicao.length - contratosComEtapas.length;
+  // Um contrato só abre direto (nova medição se tiver etapas); vários pedem a escolha.
+  /** @param {"medir" | "dividir"} modo */
+  const escolherContrato = modo => {
+    const [unico] = contratosMedicao;
+    if (contratosMedicao.length === 1) abrirTerceiro(unico.id, unico.etapas.length > 0);
+    else setEscolherTerceiro(modo);
   };
 
   // Medições de obra já confirmadas desta obra, em ordem.
@@ -437,11 +442,15 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
         <Alert role="status" aria-label="Como iniciar a medição">
           <AlertDescription>
             <div className="flex flex-col gap-3">
-              <p id="medicao-sem-servicos"><strong>Esta obra ainda não tem serviços no Planejamento.</strong> O boletim de medição precisa deles. Cadastre os serviços no Planejamento e vincule as etapas dos contratos.</p>
-              {contratosMedicao.length>0&&<p>Enquanto isso, você já pode medir as etapas dos contratos de terceirizados.</p>}
+              <p id="medicao-sem-servicos"><strong>Esta obra ainda não tem serviços no Planejamento.</strong> Confirmar boletim fica bloqueado: o boletim precisa deles. Cadastre os serviços no Planejamento e vincule as etapas dos contratos.</p>
+              {contratosMedicao.length>0&&<p>{contratosComEtapas.length
+                ? "Enquanto isso, você já pode medir as etapas dos contratos de terceirizados."
+                : `${contar(contratosSemEtapas,"contrato","contratos")} de terceirizado sem etapas: divida em etapas para medir.`}</p>}
               <div className="flex flex-wrap gap-2">
                 {onAbrirPlanejamento && <Btn size="sm" onClick={()=>onAbrirPlanejamento(obraId)}>Abrir Planejamento</Btn>}
-                {contratosMedicao.length>0&&<Btn size="sm" v="secondary" onClick={iniciarMedicaoTerceiro}>Medir terceirizados</Btn>}
+                {contratosMedicao.length>0&&(contratosComEtapas.length
+                  ? <Btn size="sm" v="secondary" onClick={()=>escolherContrato("medir")}>Medir terceirizados</Btn>
+                  : <Btn size="sm" v="secondary" onClick={()=>escolherContrato("dividir")}>Dividir em etapas</Btn>)}
               </div>
             </div>
           </AlertDescription>
@@ -535,9 +544,9 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
       {obraId && <TerceirosNaMedicao nivel={nivel} data={data} obraId={obraId} tarefas={tarefas} currentUser={currentUser}
           dispatchCommand={dispatchCommand} showToast={showToast} onAbrirTerceiro={abrirTerceiro} />}
 
-      {escolherTerceiro && <Modal title="Medir terceirizado" panelClass="measurement-entry-modal" onClose={()=>setEscolherTerceiro(false)}>
+      {escolherTerceiro && <Modal title={escolherTerceiro === "dividir" ? "Dividir contrato em etapas" : "Medir terceirizado"} panelClass="measurement-entry-modal" onClose={()=>setEscolherTerceiro("")}>
         <div className="measurement-contract-choices">
-          <p>Escolha o contrato para registrar o percentual executado de cada etapa.</p>
+          {escolherTerceiro === "medir" && <p>Escolha o contrato para registrar o percentual executado de cada etapa.</p>}
           {contratosMedicao.map(contrato=><Btn key={contrato.id} v="secondary" full onClick={()=>abrirTerceiro(contrato.id, contrato.etapas.length > 0)}>
             <span>{contrato.nome}<small style={{display:"block"}}>{contrato.etapas.length ? `${pct1(contrato.avancoAprovado)} aprovado · ${contar(contrato.etapas.length,"etapa","etapas")}` : "Cadastrar etapas antes de medir"}</small></span>
             <Ic n="chevR" />
