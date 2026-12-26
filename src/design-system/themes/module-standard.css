@@ -24,7 +24,7 @@
   [data-theme] .mrc-screen-header :is(.arcd-page-header__actions,.page-hero-actions) {
     display:flex;gap:var(--arcd-layout-gap);align-items:flex-end;flex-wrap:wrap;min-width:0;
   }
-  [data-theme] .arcd-main .mrc-screen-header.purchase-header .arcd-page-header__actions { display:contents; }
+
   [data-theme] .arcd-main .arcd-filter-bar[data-layout=grid] {
     display:grid;grid-template-columns:var(--arcd-filter-columns,repeat(auto-fit,minmax(min(100%,12rem),1fr)));
     align-items:var(--arcd-filter-align,end);gap:var(--arcd-layout-gap);min-width:0;

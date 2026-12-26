@@ -121,10 +121,8 @@
   .reconciliation-category__input {
     font-size: var(--arcd-type-control-touch, 16px);
   }
-}
-
-.reconciliation-toolbar>.reconciliation-category{flex:1 1 230px;max-width:350px}.reconciliation-toolbar{align-items:flex-end}
+}.reconciliation-toolbar{align-items:flex-end}
 .reconciliation-dre-effect{padding:var(--arcd-space-2) var(--arcd-space-3);border:var(--arcd-border-width) solid var(--arcd-border-default);border-radius:var(--arcd-radius-control);background:var(--arcd-surface-card);font-size:var(--arcd-type-caption,12px);line-height:1.5;overflow-wrap:anywhere}
 .reconciliation-dre-effect strong{display:block;margin-bottom:var(--arcd-space-1)}.reconciliation-dre-effect p{margin:0}.reconciliation-dre-effect[data-effect="revenue"]{border-color:var(--arcd-success-border)}.reconciliation-dre-effect[data-effect="funding"],.reconciliation-dre-effect[data-effect="loan"],.reconciliation-dre-effect[data-effect="unallocated"]{border-color:var(--arcd-warning-border)}
 .reconciliation-existing-first{padding:var(--arcd-space-3);border:var(--arcd-border-width) solid var(--arcd-info-border);border-radius:var(--arcd-radius-control);background:var(--arcd-surface-card);font-size:var(--arcd-type-label,13px);line-height:1.5}.reconciliation-existing-first p{margin:var(--arcd-space-1) 0 var(--arcd-space-2)}.reconciliation-existing-first>div{display:flex;gap:var(--arcd-space-2);flex-wrap:wrap}
-@media(max-width:600px){.reconciliation-toolbar>.reconciliation-category{max-width:none;flex-basis:100%}}
+@media(max-width:600px){}

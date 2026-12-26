@@ -200,7 +200,7 @@ function EditorFotoTecnica({src,legendaInicial="",podeAnotar=true,titulo="Evidê
   const salvar=async()=>{if(!canvasRef.current||!imagemRef.current||erro||salvando)return;setErroSalvar("");setSalvando(true);try{const dataUrl=canvasRef.current.toDataURL("image/jpeg",.86);await onSave?.({dataUrl,legenda:legenda.trim()||legendaInicial||"Evidência técnica anotada",temAnotacoes:acoes.length>0});}catch(e){setErroSalvar(e.message||"Não foi possível salvar a anotação.");}finally{setSalvando(false);}};
 
   return <>
-    <Modal title={titulo} onClose={exit.requestClose} wide panelClass="photo-editor" footer={<div className="photo-editor__footer"><Inp label="Legenda da evidência" value={legenda} onChange={setLegenda} disabled={!podeAnotar||salvando} />{podeAnotar&&<Btn onClick={salvar} loading={salvando} disabled={!!erro||!imagemRef.current}>{acaoSalvar}</Btn>}</div>}>
+    <Modal title={titulo} guardEdits={false} onClose={exit.requestClose} wide panelClass="photo-editor" footer={<div className="photo-editor__footer"><Inp label="Legenda da evidência" value={legenda} onChange={setLegenda} disabled={!podeAnotar||salvando} />{podeAnotar&&<Btn onClick={salvar} loading={salvando} disabled={!!erro||!imagemRef.current}>{acaoSalvar}</Btn>}</div>}>
       <p>{podeAnotar?"Salve uma cópia para preservar o original.":"Visualização ampliada da evidência."}</p>
       <details className="photo-editor__tools" open={toolsOpen} onToggle={e=>setToolsOpen(e.currentTarget.open)}><summary>Ferramentas e zoom</summary><fieldset disabled={salvando} className="photo-editor__toolbar" aria-label="Ferramentas da foto">
         {podeAnotar&&<>

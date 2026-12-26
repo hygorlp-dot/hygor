@@ -126,6 +126,11 @@ export function Ic({ n, s = 16, color }) {
     ia:       "M12 2a3 3 0 0 0-3 3 3 3 0 0 0-3 3v1a3 3 0 0 0 0 6v1a3 3 0 0 0 3 3 3 3 0 0 0 6 0 3 3 0 0 0 3-3v-1a3 3 0 0 0 0-6V8a3 3 0 0 0-3-3 3 3 0 0 0-3-3z M12 2v20", // cérebro (IA)
     briefcase:"M4 7h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2 M2 13h20", // maleta (rescisão/comercial)
     wrench:   "M14.7 6.3a4 4 0 0 1-5.4 5.4l-6 6a2 2 0 1 0 3 3l6-6a4 4 0 0 1 5.4-5.4l-2.7 2.7 1.4 1.4 2.7-2.7", // chave (equipamentos)
+    eye:      "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+    layers:   "M12 2L2 7l10 5 10-5-10-5z M2 12l10 5 10-5 M2 17l10 5 10-5",
+    camera:   "M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z M12 9a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
+    upload:   "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M17 8l-5-5-5 5 M12 3v12",
+    link:     "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.8 1.7 M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
     chevL:    "M15 18l-6-6 6-6",
     chevR:    "M9 18l6-6-6-6",
     chevron:  "M6 9l6 6 6-6",
@@ -143,7 +148,7 @@ export function Ic({ n, s = 16, color }) {
   // usos espalhados. money/pay = cifrão; brain = ia; terc = users; week = agenda;
   // medicoes = régua (medição de obra).
   P.money = P.dollar; P.pay = P.dollar; P.brain = P.ia; P.robot = P.ia;
-  P.terc = P.users; P.week = P.calendar; P.medicoes = P.ruler;
+  P.terc = P.users; P.week = P.calendar; P.medicoes = P.ruler; P.chevronRight = P.chevR;
   const d = P[n];
   if (!d) {
     // fallback discreto: um ponto, nao um traco solto
@@ -471,10 +476,10 @@ export function Divider() {
 }
 
 
-/** @param {{title:ReactNode,children:ReactNode,onClose:()=>void,wide?:boolean,panelClass?:string,footer?:ReactNode}} props */
-export function Modal({ title, children, onClose, wide = false, panelClass = "", footer = null }) {
+/** @param {{title:ReactNode,children:ReactNode,onClose:()=>void,wide?:boolean,panelClass?:string,footer?:ReactNode,guardEdits?:boolean}} props */
+export function Modal({ title, children, onClose, wide = false, panelClass = "", footer = null, guardEdits = true }) {
   return <DialogSurface open legacy size={wide?"wide":"compact"} title={textoUi(title)}
-    onOpenChange={()=>onClose?.()} className={panelClass} footer={footer}>
+    onOpenChange={()=>onClose?.()} className={panelClass} footer={footer} guardEdits={guardEdits}>
     {children}
   </DialogSurface>;
 }

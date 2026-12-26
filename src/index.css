@@ -2161,17 +2161,6 @@ canvas {
 
 }
 
-.reconciliation-toolbar {
-  display: flex;
-  min-height: 48px;
-  align-items: center;
-  gap: var(--arcd-space-2);
-  flex-wrap: wrap;
-  padding: var(--arcd-space-2);
-  border: var(--arcd-border-width) solid var(--arcd-border-default);
-  border-radius: var(--arcd-radius-control);
-  background: var(--arcd-surface-card);
-}
 
 .reconciliation-search{flex:1 1 240px;min-width:0}
 .reconciliation-type{flex:0 1 12rem;min-width:0}
@@ -2479,12 +2468,6 @@ canvas {
     width: 100%;
   }
 
-  .reconciliation-toolbar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--arcd-space-2);
-    padding: var(--arcd-space-2);
-  }
 
   .reconciliation-search {
     grid-column: 1 / -1;
@@ -2498,10 +2481,6 @@ canvas {
     min-height: 44px;
   }
 
-  .reconciliation-toolbar > .arcd-btn {
-    grid-column: 1 / -1;
-    width: 100% !important;
-  }
 
   .reconciliation-queue {
     overflow: visible;
@@ -3069,16 +3048,6 @@ canvas {
   color:var(--arcd-text-inverse);
 }
 
-.equipment-toolbar{
-  display:grid;
-  grid-template-columns:minmax(0,1fr) minmax(220px,.36fr);
-  gap:var(--arcd-space-3);
-  align-items:end;
-  padding:var(--arcd-space-3);
-  border:var(--arcd-border-width) solid var(--arcd-border-default);
-  border-radius:var(--arcd-radius-control);
-  background:var(--arcd-surface-card);
-}
 .equipment-fleet-grid{
   display:grid;
   gap:var(--arcd-space-2);
@@ -3254,7 +3223,7 @@ canvas {
   .equipment-center.is-financial>.page-hero .page-hero-actions>:first-child{grid-column:1/-1}
   .equipment-center.is-financial>.tab-row{overflow-x:auto;flex-wrap:nowrap!important}
   .equipment-center.is-financial>.tab-row>.tab-row__tab{flex:0 0 158px;min-height:44px}
-  .equipment-toolbar{grid-template-columns:1fr;padding:var(--arcd-space-3)}
+
   .equipment-fleet-grid{grid-template-columns:1fr!important}
   .equipment-fleet-card{grid-template-columns:92px minmax(0,1fr);gap:var(--arcd-space-3);padding:var(--arcd-space-3)}
   .equipment-fleet-card>.equipment-photo{width:92px}

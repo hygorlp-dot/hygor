@@ -139,7 +139,7 @@ function CompanyEditor({initial,dispatchCommand,onClose,showToast}){
   const [form,setForm]=useState(copied(initial)),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const guard=useUnsavedChanges(form,onClose,{busy});
   const save=async()=>{setBusy(true);try{const result=await dispatchCommand(()=>({type:RECORD_COMMANDS.COMPANY,idempotencyKey:`contract-company-${id()}`,expectedVersion:initial.version,payload:{company:form}}));if(!result.ok){setError(result.reason);return;}showToast?.('Cadastro da contratada salvo. Contratos anteriores foram preservados.');onClose();}finally{setBusy(false);}};
-  return <><Modal title="Cadastro central da contratada" onClose={guard.requestClose}><fieldset disabled={busy} className="contract-record-fieldset"><ValuesFields rows={COMPANY_FIELDS} value={form} onChange={(key,value)=>setForm(old=>({...old,[key]:value}))}/></fieldset>{error&&<p role="alert">{error}</p>}<Button disabled={busy} onClick={save}>Salvar cadastro da contratada</Button></Modal><UnsavedChangesPrompt guard={guard}/></>;
+  return <><Modal title="Cadastro central da contratada" guardEdits={false} onClose={guard.requestClose}><fieldset disabled={busy} className="contract-record-fieldset"><ValuesFields rows={COMPANY_FIELDS} value={form} onChange={(key,value)=>setForm(old=>({...old,[key]:value}))}/></fieldset>{error&&<p role="alert">{error}</p>}<Button disabled={busy} onClick={save}>Salvar cadastro da contratada</Button></Modal><UnsavedChangesPrompt guard={guard}/></>;
 }
 
 function ContractEditor({initial,data,user,dispatchCommand,onClose,onDuplicate,pageId,onFiles}){
@@ -184,7 +184,7 @@ function ContractEditor({initial,data,user,dispatchCommand,onClose,onDuplicate,p
     for(const key of reuse){const [group,field]=key.split('.');fresh.dados[group][field]=form.dados[group]?.[field];}
     onDuplicate(fresh);
   };
-  return <><Modal wide title={`${form.number||'Novo contrato'} · revisão ${form.revision}`} onClose={guard.requestClose} panelClass="contract-record-editor">
+  return <><Modal wide title={`${form.number||'Novo contrato'} · revisão ${form.revision}`} guardEdits={false} onClose={guard.requestClose} panelClass="contract-record-editor">
     <div className="contract-record-stack">
       <Alert variant="warning"><AlertDescription>{emissionNotice}</AlertDescription></Alert>
       <div className="contract-record-actions"><Badge>{stateName(form.status)}</Badge><span role="status">{busy?'Salvando ou processando…':dirty?'Alterações ainda não confirmadas':form.version?'Dados confirmados':'Rascunho ainda não salvo'}</span><Button disabled={!canEdit||busy||(!dirty&&form.version>0)} onClick={save}>Salvar rascunho</Button><Button disabled aria-describedby="contract-emission-disabled">Gerar PDF</Button><Button disabled aria-describedby="contract-emission-disabled">Exportar DOCX</Button></div>

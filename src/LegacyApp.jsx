@@ -29,6 +29,7 @@ import {PublicationReview} from "./client-portal/components/PublicationReview.js
 import {ReportIdentityDialog} from './reports/ReportIdentityDialog.jsx';
 import { WorkspaceCommandBar } from './design-system/patterns/WorkspaceCommandBar.jsx';
 import {WorkContextStamp} from './features/workflow/WorkContextStamp.jsx';
+import {ConfirmacaoHost} from './design-system/patterns/ConfirmacaoHost.jsx';
 import {ScopeNote} from './design-system/patterns/ScopeNote.jsx';
 import {DashboardFinancialReading} from './domains/dashboard/components/DashboardFinancialReading.jsx';
 import {DashboardDailyOperation} from './domains/dashboard/components/DashboardDailyOperation.jsx';
@@ -1183,6 +1184,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
         )}
       </div>
       <ReportIdentityDialog pageId={tab} allowedTabs={allowedTabs}/>
+      <ConfirmacaoHost/>
       <Toast toast={toast} onDismiss={dismissToast} onPause={pauseToast} onResume={resumeToast}/>
       {buscaAberta && currentUser && (
         <BuscaGlobal indice={indiceBusca} allowedTabs={allowedTabs} onIr={irPara} onFechar={()=>setBuscaAberta(false)}/>

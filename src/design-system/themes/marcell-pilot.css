@@ -65,13 +65,12 @@
   .workspace-filters { display: contents; }
   .workspace-filters > .workspace-filters__toggle.mrc-button { display: none; }
 
-  .arcd-main[data-workspace] .purchase-header { align-items: center; }
-  .purchase-header .purchase-context-bar { flex: 0 1 15rem; }
-  .purchase-header .arcd-page-header__actions { flex-wrap: nowrap; flex: 0 1 auto; }
-  .purchase-header .purchase-header-actions { flex-wrap: nowrap; }
-  .purchase-header .purchase-header-actions > button { flex: none; white-space: nowrap; }
-  .purchase-header .compras-project-picker { width: 15rem; max-width: 100%; }
-  .purchase-header .purchase-save-state { margin-top: var(--arcd-space-1); }
+
+
+
+
+
+
   .arcd-main[data-workspace] .purchase-navigation { background: transparent; border: 0; border-radius: 0; }
   .arcd-main[data-workspace] .purchase-workspace { display: flex; flex-direction: column; gap: var(--arcd-space-3); }
   .arcd-main[data-workspace] .purchase-queue-intro { margin: 0; padding: 0; }
@@ -116,7 +115,7 @@
     .dashboard-tech-hero .arcd-page-header__description { display: block; }
     .workspace-header .arcd-page-header__actions { width: 100%; flex-basis: 100%; justify-content: flex-start; }
     .workspace-header .arcd-page-header__actions > * { flex: none; }
-    .workspace-header.purchase-header .arcd-page-header__actions { flex-wrap: wrap; flex: 1 1 100%; }
+
     .workspace-header .purchase-context-bar { flex: 1 1 100%; width: 100%; }
     .workspace-header .compras-project-picker { width: 100%; }
     .workspace-header .purchase-header-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--arcd-space-2); }

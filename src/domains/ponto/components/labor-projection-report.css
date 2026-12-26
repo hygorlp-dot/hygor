@@ -41,7 +41,7 @@
 .lp-loading-message{color:var(--arcd-text-secondary)}
 .lp-loading{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--arcd-space-3);margin:0}
 .lp-loading>div{height:138px;border:var(--arcd-border-width) solid var(--arcd-border-default);border-radius:var(--arcd-radius-lg);background:var(--arcd-surface-muted)}
-.lp-kpi{padding:var(--arcd-space-4);box-shadow:none}
+
 
 .lp-kpi-warning{display:block;color:var(--arcd-warning-text)}
 

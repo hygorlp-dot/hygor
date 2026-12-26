@@ -73,7 +73,7 @@ export default function PaymentDialog({data,user,type,id,pageId='fin',dispatch,o
    done.current=true;onSaved?.(result);onClose();
   }catch(error){setMessage(attempt.current.command?UNCONFIRMED_COMMAND:error.message||UNCONFIRMED_COMMAND);}finally{lock.current=false;setBusy(false);}
  };
- return <><Modal title={`Pagamento · ${record.numero||id}`} onClose={close.requestClose} panelClass="mrc-payment-dialog" footer={<>
+ return <><Modal title={`Pagamento · ${record.numero||id}`} guardEdits={false} onClose={close.requestClose} panelClass="mrc-payment-dialog" footer={<>
   {message&&<p className="arcd-dialog__error" role="alert">{message}</p>}
   <Button variant="outline" disabled={busy} onClick={close.requestClose}>Cancelar</Button>
   <Button disabled={busy||!ready||paymentBlocked||!canPay} onClick={save}>{busy?'Registrando pagamento…':'Registrar pagamento'}</Button>

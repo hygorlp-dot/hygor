@@ -72,7 +72,7 @@
 }
 .budget-tool:hover:not(:disabled) { background: var(--arcd-surface-subtle); }
 .budget-tool:disabled { color: var(--arcd-text-muted); background: var(--arcd-surface-subtle); cursor: not-allowed; }
-.budget-tool:focus-visible, .budget-tab:focus-visible, .budget-more:focus-visible, .budget-stage__fold:focus-visible {
+.budget-tool:focus-visible, .budget-more:focus-visible, .budget-stage__fold:focus-visible {
   outline: 2px solid var(--arcd-focus-ring); outline-offset: 1px;
 }
 .budget-tool--primary { border-color: var(--arcd-action-primary); background: var(--arcd-action-primary); color: var(--arcd-action-primary-text); font-weight: var(--arcd-font-weight-semibold); }
@@ -96,13 +96,9 @@ button.budget-kpi:hover { background: var(--arcd-surface-muted); }
   display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--arcd-space-half); padding-right: var(--arcd-space-1);
   background: var(--arcd-surface-card); border: var(--arcd-border-width) solid var(--arcd-border-subtle); border-top: 0;
 }
-.budget-tab {
-  height: 32px; padding: 0 var(--arcd-space-3); border: 0; border-bottom: 2px solid transparent; background: transparent;
-  color: var(--arcd-text-secondary);
-  font: 400 var(--arcd-type-control, .8125rem)/1 var(--arcd-font-sans, "Nimbus Sans", Arial, sans-serif); cursor: pointer; white-space: nowrap;
-}
-.budget-tab:hover { color: var(--arcd-text-primary); background: var(--arcd-surface-subtle); }
-.budget-tab[aria-selected="true"] { color: var(--arcd-text-primary); font-weight: var(--arcd-font-weight-semibold); border-bottom-color: var(--arcd-gold-400); }
+
+
+
 .budget-tabs__chips { margin-left: auto; display: flex; flex-wrap: wrap; gap: var(--arcd-space-1); padding: var(--arcd-space-1) 0; }
 .budget-panel { background: var(--arcd-surface-card); border: var(--arcd-border-width) solid var(--arcd-border-subtle); border-top: 0; padding: var(--arcd-space-2) var(--arcd-space-3); }
 
@@ -257,7 +253,7 @@ textarea.budget-cell { display: block; resize: none; overflow: hidden; white-spa
 
 @media (max-width: 767px) {
   .budget-more { width: 44px; height: 44px; }
-  .budget-tab { height: 44px; }
+
   .budget-tool { height: 36px; }
 }
 
