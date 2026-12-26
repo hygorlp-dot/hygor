@@ -226,3 +226,12 @@ it('gerar parcelas avisa quando usa 12 e pergunta antes de salvar respostas ao f
   expect(document.querySelector('[role=dialog]')).toBeNull();
   perguntar.mockRestore();
 });
+it('corrigir só a descrição mantém o valor já emitido, mesmo com a medição anterior cancelada depois',async()=>{
+  const dispatch=vi.fn(async()=>({ok:true}));
+  const obra={id:'o',name:'Obra A',billingType:'percentual',contractValue:1000};
+  montar(obra,[{id:'m1',obraId:'o',competencia:'2099-01',tipo:'percentual',percentualAcumulado:30,percentualPeriodo:30,valorPrevisto:300,status:'cancelada'},
+    {id:'m2',obraId:'o',competencia:'2099-02',tipo:'percentual',percentualAcumulado:50,percentualPeriodo:20,valorPrevisto:200,status:'emitida',version:1}],dispatch);
+  await clicar('Editar medição');await clicar('Salvar medição');
+  const enviado=dispatch.mock.calls[0][0];
+  expect((typeof enviado==='function'?enviado({medicoes:[{id:'m2',version:1}]}):enviado).payload.measurement).toMatchObject({id:'m2',valorPrevisto:200,percentualPeriodo:20});
+});

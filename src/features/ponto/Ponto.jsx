@@ -864,17 +864,20 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
   const setAtt = async (empId, status, certificateWorkId) => {
     const emp = data.employees.find(e => e.id === empId);
     if (!emp||salvandoPonto[empId]||envioRef.current==="lote"||requireUnlocked(emp)) return false;
-    if(status==="AT"&&certificateWorkId===undefined){
-      const original=getAtt(data,empId,selDate);
-      const obraId=resolveEmployeeAttendanceObraId({data,employee:emp,date:selDate,record:original});
-      setCertificate({employee:emp,date:selDate,obraId,alreadyMarked:original?.status==="AT"});
-      return false;
-    }
     // Desmarcar ou trocar por situação sem jornada zera hora extra e horários (attendance-mutations.js).
     const atual=getAtt(data,empId,selDate);
     if(certificateWorkId===undefined&&(Number(atual?.ot)>0||atual?.entrada||atual?.saida)&&(status===atual.status||!["P","M"].includes(status))
       &&!await confirmar({title:`Apagar a jornada de ${emp.name} em ${fmtDateFull(selDate)}?`,
         description:"A hora extra e os horários deste dia são apagados.",confirmLabel:"Apagar jornada",tone:"danger"}))return false;
+    // A pergunta não para a tela: o dia pode ter mudado em outro aparelho enquanto ela estava aberta.
+    const vigente=loteRef.current.data;
+    if(JSON.stringify(getAtt(vigente,empId,selDate)||null)!==JSON.stringify(atual||null)){showToast(`O ponto de ${emp.name} mudou enquanto a pergunta estava aberta. Confira e marque de novo.`,"warn");return false;}
+    if(status==="AT"&&certificateWorkId===undefined){
+      const original=getAtt(vigente,empId,selDate);
+      const obraId=resolveEmployeeAttendanceObraId({data:vigente,employee:emp,date:selDate,record:original});
+      setCertificate({employee:emp,date:selDate,obraId,alreadyMarked:original?.status==="AT"});
+      return false;
+    }
 
     // Grava EM QUAL OBRA o dia foi trabalhado.
     //
@@ -893,7 +896,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
     const obraDoDia = certificateWorkId ?? ((filterObra && filterObra !== "all") ? filterObra : (emp?.obra || ""));
 
     const next=applyAttendanceStatus({
-      data,
+      data:vigente,
       employeeId:empId,
       date:selDate,
       status,
@@ -904,7 +907,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
     return enviarSituacao(emp,{
       action:"attendance-upsert",operationId:pointOperationId(),
       employeeId:empId,date:selDate,selectedObraId:obraDoDia,record,confirmDailyCheck:selDate===today(),
-    },JSON.stringify(getAtt(data,empId,selDate)||null),
+    },JSON.stringify(getAtt(vigente,empId,selDate)||null),
       record?.status?`Ponto de ${emp.name}: ${ATTENDANCE_STATUS_LABEL[status]}. Escolha ${ATTENDANCE_STATUS_LABEL[status]} de novo para desmarcar.`:`Ponto de ${emp.name}: sem marcação.`);
   };
 

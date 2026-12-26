@@ -37,6 +37,13 @@ describe("mutações auditáveis de medições financeiras", () => {
     expect(selectDRE(buildFinancialLedger(data),{obraId:"obra-1",competence:"2026-07"}).revenueCents).toBe(120000);
   });
 
+  it("recusa parcela gerada com id já existente ou repetido, que prenderia a cobrança ativa", () => {
+    const parcela={id:"p0",obraId:"obra-1",competencia:"2026-07",dataVencimento:"2026-07-10",numeroParcela:1,valorPrevisto:1000,status:"emitida",origem:"geracao_contrato"};
+    const gerar=(medicoes,measurements)=>()=>saveGeneratedClientMeasurements({data:{medicoes},obraId:"obra-1",overwrite:true,actor,measurements});
+    expect(gerar([parcela],[parcela])).toThrow("já existe com esta identificação");
+    expect(gerar([],[parcela,{...parcela,numeroParcela:2}])).toThrow("já existe com esta identificação");
+  });
+
   it("bloqueia regeneração quando uma parcela a substituir já foi recebida", () => {
     const existing={id:"old-1",obraId:"obra-1",competencia:"2026-07",dataVencimento:"2026-07-10",numeroParcela:1,tipo:"mensal_fixo",valorPrevisto:1000,status:"emitida",recebimentos:[{id:"r-1",valor:1000,data:"2026-07-10"}]};
     expect(()=>saveGeneratedClientMeasurements({data:{medicoes:[existing]},obraId:"obra-1",overwrite:true,actor,measurements:[{id:"new-1",competencia:"2026-07",dataVencimento:"2026-07-10",numeroParcela:1,valorPrevisto:1000}]})).toThrow("já possuem recebimento");

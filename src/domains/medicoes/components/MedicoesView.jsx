@@ -116,13 +116,14 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
   const apontarErro = () => {setTentou(true);requestAnimationFrame(()=>document.querySelector('[role="dialog"] [aria-invalid="true"]')?.focus());};
   // Se a resposta se perder, tentar de novo com o mesmo conteúdo repete ids e chave: o servidor
   // reconhece o comando e não grava duas vezes. Corrigir na mesma janela troca só a chave, então o
-  // servidor recusa o segundo cadastro do mesmo id em vez de duplicar.
+  // servidor recusa o segundo cadastro do mesmo id em vez de duplicar. Parcelas geradas trocam também
+  // os ids: a tentativa que se perdeu pode ter gravado as anteriores, que agora serão substituídas.
   const tentativas = useRef({});
   const enviar = async (tipo, conteudo, comando, falha) => {
     if (!dispatchCommand || measurementCommandPending) return null;
     const texto = JSON.stringify(conteudo);
     const anterior = tentativas.current[tipo];
-    const ids = anterior?.texto === texto ? anterior.ids : anterior && !anterior.fechada ? {...anterior.ids,chave:""} : {};
+    const ids = anterior?.texto === texto ? anterior.ids : anterior && !anterior.fechada && tipo!=="generate" ? {...anterior.ids,chave:""} : {};
     tentativas.current[tipo] = {texto, ids};
     setMeasurementCommandPending(true);
     try {
@@ -172,6 +173,9 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
     if (!o) return 0;
     if (f.tipo === "mensal_fixo") return Number(o.parcelaMensal || f.valorPrevisto || 0);
     if (f.tipo === "percentual") {
+      // Corrigir só a descrição não refaz o valor já emitido: a medição anterior pode ter sido cancelada depois.
+      const salva = editId && medicoes.find(m => m.id === editId);
+      if (salva?.tipo === "percentual" && salva.competencia === f.competencia && Number(salva.percentualAcumulado||0) === Number(f.percentualAcumulado||0)) return Number(salva.valorPrevisto||0);
       const prev = prevAcumulado(f.competencia, editId || undefined);
       const periodo = Math.max(0, Number(f.percentualAcumulado||0) - prev);
       return (periodo / 100) * valorContratoVigente(o);
@@ -231,14 +235,15 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
       apontarErro();return;
     }
     const previsto = calcPrevisto(form, obra);
-    const periodo  = form.tipo==="percentual"
+    const salva = medicoes.find(m => m.id === editId);
+    const periodo  = salva && previsto === Number(salva.valorPrevisto) && salva.percentualPeriodo != null ? Number(salva.percentualPeriodo) : form.tipo==="percentual"
       ? Math.max(0, Number(form.percentualAcumulado||0) - prevAcumulado(form.competencia, editId||undefined)) : 0;
     const result = await enviar("save",[selObra,editId,form],novo=>{
       const id=editId||novo("medicao");
       const receiptId=form.recebido&&!editId?novo("recebimento"):"";
       return atual=>({
         type:OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_SAVED,
-        expectedVersion:versaoAtual(atual,id),
+        expectedVersion:editId?versaoAtual(atual,id):0,
         payload:{
           measurement:{...form,id,obraId:selObra,valorPrevisto:previsto,percentualPeriodo:periodo},
           receiptId,
@@ -486,7 +491,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
     if (pagarModal?.reverse?!mayReverseReceipt:!mayRegisterReceipt) return;
     if (!canSubmitReceipt) { apontarErro(); return; }
     const {m, data:paymentDate, reverse, reason} = pagarModal;
-    const result = await enviar("receipt",[m.id,reverse,reason,receiptCents,paymentDate],novo=>({
+    const result = await enviar("receipt",[m.id,m.version,reverse,reason,receiptCents,paymentDate],novo=>({
       type:OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_RECEIPTS_CHANGED,
       payload:{changes:[{measurementId:m.id,expectedVersion:Number(m.version||0),...(reverse
         ? {action:"reverse_all", reason}

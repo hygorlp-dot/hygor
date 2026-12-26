@@ -404,3 +404,16 @@ it('desmarcar ou trocar para Falta só apaga jornada e hora extra depois da conf
   await act(async()=>situacao('Falta').click());
   expect(dispatchAttendanceCommand.mock.calls[0][0].record).toMatchObject({status:'F',ot:0,entrada:''});
 }));
+
+it('se o dia mudou em outro aparelho enquanto a pergunta estava aberta, avisa e não grava',()=>noDia(async()=>{
+  const dispatchAttendanceCommand=vi.fn(async()=>({ok:true}));
+  const base=equipeMista({Ana:'P'});Object.assign(base.attendance.e0['2026-11-23'],{entrada:'07:00',saida:'17:00',ot:1});
+  await abrirObra(base,{dispatchAttendanceCommand});
+  const outra=structuredClone(base);Object.assign(outra.attendance.e0['2026-11-23'],{ot:3});
+  let pergunta;const soltar=registrarConfirmacao(pedido=>{pergunta=pedido;});
+  await act(async()=>[...container.querySelectorAll('button')].find(b=>b.textContent.trim()==='Falta'&&b.hasAttribute('aria-pressed')).click());
+  expect(pergunta.title).toContain('Apagar a jornada de Ana');
+  await abrirObra(outra,{dispatchAttendanceCommand});
+  await act(async()=>pergunta.resolver(''));soltar();
+  expect(dispatchAttendanceCommand).not.toHaveBeenCalled();
+}));
