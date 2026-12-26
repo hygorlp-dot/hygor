@@ -1,5 +1,6 @@
 import {purchasePriceBasisKey,purchaseHistoryByBasis} from '../price-comparison.js';
-import { contar, OBRA_EM_FOCO_DESCRICAO } from "../../../design-system/copy.js";
+import { contar } from "../../../design-system/copy.js";
+import { WorkScopeNote, workScopeLabel } from "../../../design-system/patterns/WorkScopeNote.jsx";
 import { confirmar, pedirMotivo } from "../../../design-system/confirmacao.js";
 import { EmptyState } from "../../../design-system/patterns/FeedbackState.jsx";
 import {activeCompany,companyIsolationActive} from '../../../lib/company-scope.js';
@@ -977,7 +978,8 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
   const todasObras = escopoMapa==="empresa"&&!obraIdFixo;
   const escopoCarimbo=todasObras?"all":obraAtual;
   const definirEscopoCarimbo=useCallback(v=>{if(v==="all"){setEscopoMapa("empresa");return;}setEscopoMapa("obra");setObraSel(v);},[setEscopoMapa,setObraSel]);
-  useSyncedWorkObra(escopoCarimbo,definirEscopoCarimbo,{allowedIds:obras.map(o=>o.id),fixed:obraIdFixo,allValue:"all"});
+  // O topo é o único seletor de obra de Compras; as concluídas seguem escolhíveis nele.
+  useSyncedWorkObra(escopoCarimbo,definirEscopoCarimbo,{allowedIds:obras.map(o=>o.id),archivedIds:obras.filter(o=>o.status==="done").map(o=>o.id),fixed:obraIdFixo,allValue:"all"});
   const materiais   = useMemo(() => (data.materiais||[]).filter(m => m.ativo !== false), [data.materiais]);
   const fornecedores= useMemo(() => (data.fornecedores||[]).filter(f => f.ativo !== false), [data.fornecedores]);
 
@@ -2192,7 +2194,9 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
   const [competenciaDre,setCompetenciaDre]=useSessionState("competenciaDre",()=>savedScope?.year!=null&&savedScope?.month!=null?`${savedScope.year}-${String(savedScope.month+1).padStart(2,"0")}`:today().slice(0,7));
   const escopoDre={obraId:todasObras?"":obraAtual,year:Number(competenciaDre.slice(0,4)),month:Number(competenciaDre.slice(5,7))-1,period:"mes"};
   useRememberWorkflowScope("cmp",escopoDre);
-  const escopoFluxo=todasObras?"Todas as obras":obraPorId.get(obraAtual)?.name||"Selecione uma obra";
+  // Obra em Compras vem do topo (Obra em foco) ou da obra fixa; a nota diz qual.
+  const escopoNota=todasObras?{kind:"todas"}:{kind:"obra",name:obraPorId.get(obraIdFixo||obraAtual)?.name||"Obra atual"};
+  const escopoFluxo=workScopeLabel(escopoNota);
   const abrirNovoPedido=()=>setPedModal({id:"",numero:"",titulo:"",obraId:obraAtual,fornecedorId:"",
           data:today(),previsao:"",status:"enviado",
           origemPagamento:"empresa",pagamentos:[],referenciaId:basesCompra[0]?.id||"",itens:[{id:uid(),materialId:"",qtd:"",precoUnit:"",qtdRecebida:0,orcItemId:"",orcNivel1Id:"",referenciaId:"",fonteRef:"",codigoRef:"",descricaoRef:"",unidadeRef:"",unidadeCompra:"",fatorConversao:1,precoRef:0,dataBaseRef:"",ufRef:""}],obs:""});
@@ -2200,15 +2204,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
     itens:[itemVazioCotacao()],propostas:[propostaVaziaCotacao(),propostaVaziaCotacao()]});
 
   const comandosDaLista=["fila","aprovacoes","recebimentos"].includes(aba);
-  const escopoComandos=<div className="purchase-context-bar">
-          <div className="compras-project-picker">{obraIdFixo
-            ? <Inp label="Obra" value={obras.find(o=>o.id===obraIdFixo)?.name||"Obra atual"} onChange={()=>{}} disabled/>
-            : <Select label="Obra" description={OBRA_EM_FOCO_DESCRICAO} value={todasObras?"all":obraAtual} onChange={event=>{const v=event.target.value;
-                setRegistroFoco("");setRetornosCompra([]);
-                if(v==="all"){setEscopoMapa("empresa");return;}
-                setEscopoMapa("obra");setObraSel(v);
-              }} options={[{value:"all",label:"Todas as obras"},...obras.map(o=>({value:o.id,label:o.name}))]}/>}</div>
-        </div>;
+  const escopoComandos=<div className="purchase-context-bar"><WorkScopeNote id="cmp-escopo" source={obraIdFixo?"fixa":"foco"} {...escopoNota}/></div>;
   const acoesComandos=<div className="purchase-header-actions">
           {aba==="cotacoes"&&<Button variant="secondary" size="icon" aria-label="Voltar à fila" title="Voltar à fila" onClick={()=>irParaArea("fila")}><ArrowLeft aria-hidden="true" size={18}/></Button>}
           <Button onClick={aba==="cotacoes"?abrirNovaCotacao:aba==="pedidos"?abrirNovoPedido:abrirNovaSolicitacao}>{aba==="cotacoes"?"Adicionar cotação":aba==="pedidos"?"Novo pedido":"Nova solicitação"}</Button>
@@ -2452,7 +2448,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
         {aba!=="fila"&&aba!=="cotacoes"&&<Button variant="quiet" size="sm" onClick={()=>irParaArea("fila")}>Voltar à fila</Button>}
       </div>
       {["fila","aprovacoes","recebimentos"].includes(aba)&&<PurchaseWorkspace model={fluxoCompras} area={aba} scope={escopoFluxo} scopeKey={`${aba}:${obraIdsMapa.join("|")}`}
-        scopeControl={escopoComandos} commandActions={acoesComandos} canAct={row=>canActOnPurchaseQueue(currentUser,row)} filters={filtrosFluxo} onFiltersChange={setFiltrosFluxo} onOpen={abrirRegistroFluxo}
+        scopeControl={escopoComandos} scopeId="cmp-escopo" commandActions={acoesComandos} canAct={row=>canActOnPurchaseQueue(currentUser,row)} filters={filtrosFluxo} onFiltersChange={setFiltrosFluxo} onOpen={abrirRegistroFluxo}
         layout={filaLayout} onLayoutChange={setFilaLayout} onMove={podeProcessar?(key,stage)=>moverCardKanban(key,({solicitacoes:'demanda',cotacoes:'cotacao',aprovacoes:'aprovacoes',pedidos:'pedido',recebimentos:'entrega'})[stage]):undefined}
         supplierName={nomeForn} supplierChargeLink={linkCobrancaDoGrupo}
         exportButton={linhas=>botaoExportar(aba,[planilhaFila(linhas)],`Exportar para Excel os ${contar(linhas.length,"registro","registros")} da lista`)}

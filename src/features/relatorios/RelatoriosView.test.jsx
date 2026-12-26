@@ -95,3 +95,21 @@ it('ao sair e voltar, mês e visão continuam os escolhidos, e mês futuro é av
   expect(mes().value).toBe(escolhido);
   expect(container.textContent).toContain('Visão consolidada de receita, custo e resultado por obra.');
 });
+
+it('o Painel analítico segue o topo, sem "Escopo da análise", e a aba Caixa de obra deixa o topo em "Empresa"', async () => {
+  const { WorkContextStamp } = await import('../workflow/WorkContextStamp.jsx');
+  const { setWorkContextObra } = await import('../workflow/work-context.js');
+  act(() => setWorkContextObra(''));
+  try {
+    await act(async () => root.render(<><WorkContextStamp obras={data.obras}/><RelatoriosView data={data} showToast={vi.fn()} currentUser={{ id: 'a', role: 'admin' }}/></>));
+    const topo = () => container.querySelector('[data-testid="work-context-stamp"]');
+    expect([...container.querySelectorAll('select')].some(s => s.labels?.[0]?.textContent.includes('Escopo da análise'))).toBe(false);
+    const select = topo().querySelector('select');
+    await act(async () => { select.value = 'o2'; select.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(container.querySelector('#relat-escopo').textContent).toMatch(/^Escopo: Obra Horizonte · .+ · segue a Obra em foco$/);
+    await act(async () => botao('Caixa de obra').click());
+    expect(topo().querySelector('select')).toBeNull();
+    expect(topo().textContent).toBe('EscopoEmpresa · todas as obras');
+    expect(container.textContent).toContain('A Obra em foco não filtra esta tela');
+  } finally { act(() => setWorkContextObra('')); }
+});

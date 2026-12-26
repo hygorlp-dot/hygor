@@ -7,6 +7,7 @@ import {Select} from "../../design-system/primitives/Select.jsx";
 import {PageHeader} from "../../design-system/patterns/PageHeader.jsx";
 import {EmptyState} from "../../design-system/patterns/FeedbackState.jsx";
 import {ScopeNote} from "../../design-system/patterns/ScopeNote.jsx";
+import {WorkScopeNote} from "../../design-system/patterns/WorkScopeNote.jsx";
 import {RecordListPagination} from "../../design-system/data/RecordListPagination.jsx";
 import {useRecordPage} from "../../design-system/data/useRecordPage.js";
 import {TaskDisclosure} from "../../design-system/patterns/TaskDisclosure.jsx";
@@ -54,7 +55,10 @@ function WorkCash({data,currentUser,dispatchCommand,showToast,categories,onRepor
   const tentativaRef=useRef(null);
   const [mes,setMes]=useWorkspaceState("caixa","mes","",selected);
   const [busca,setBusca]=useWorkspaceState("caixa","busca","",selected);
-  useSyncedWorkObra(selected,setSelected,{allowedIds:works.map(work=>work.id),fixed:form?selected:""});
+  // O topo só oferece obras com caixa (inclusive concluídas) e é o seletor desta tela.
+  useSyncedWorkObra(selected,setSelected,{allowedIds:enabled.map(work=>work.id),archivedIds:enabled.filter(work=>work.status==="done").map(work=>work.id),fixed:form?selected:""});
+  // Usuário vinculado a uma obra sem caixa não tem o topo com opções: o seletor local continua.
+  const topoSemOpcao=Boolean(currentUser?.obraId)&&!enabled.some(work=>work.id===currentUser.obraId);
   const obra=enabled.find(work=>work.id===selected);
   const cash=useMemo(()=>calculateWorkCash(data,selected),[data.caixaObra,selected]);
   const scoped=!currentUser?.obraId || currentUser.obraId===selected;
@@ -120,18 +124,19 @@ function WorkCash({data,currentUser,dispatchCommand,showToast,categories,onRepor
   const history=(data.caixaObra||[]).filter(item=>item.obraId===obra?.id&&!active(item));
   return <div className="work-cash">
     {cabecalho}
-      <Select label="Obra do caixa" value={selected} disabled={Boolean(form)} onChange={event=>setSelected(event.target.value)}>
+      {topoSemOpcao&&<Select label="Obra do caixa" value={selected} disabled={Boolean(form)} onChange={event=>setSelected(event.target.value)}>
         {!obra&&<option value={selected} disabled>{works.find(work=>work.id===selected)?.name || "Obra não disponível"} · Caixa não ativado</option>}
         {enabled.map(work=><option key={work.id} value={work.id}>{work.name}</option>)}
-      </Select>
+      </Select>}
       {enabled.length>1&&<TaskDisclosure summary="Saldos das obras">
         {enabled.map(work=><Button key={work.id} variant="quiet" aria-pressed={work.id===selected} disabled={Boolean(form)} onClick={()=>setSelected(work.id)}>
           {work.name} · {fmt(calculateWorkCash(data,work.id).saldo)}
         </Button>)}
       </TaskDisclosure>}
-      {!obra ? <EmptyState title="A obra em foco não possui caixa ativado" description="Escolha outra obra em Obra do caixa ou edite esta em Obras e marque Esta obra possui caixa de obra."
+      {!obra ? <EmptyState title="A obra em foco não possui caixa ativado" description={`Escolha outra obra em ${topoSemOpcao?"Obra do caixa":"Obra em foco, no topo,"} ou edite esta em Obras e marque Esta obra possui caixa de obra.`}
         action={canOpenWorks&&<Button variant="secondary" onClick={()=>navigate("obras",{obraId:selected})}>Abrir Obras</Button>}/> : <>
-        <dl className="mrc-kpi-strip mrc-kpi-strip--summary" aria-label={`Resumo do caixa de ${obra.name}`}>
+        <WorkScopeNote id="caixa-escopo" kind="obra" name={obra.name} source={form?"fixa":"foco"}/>
+        <dl className="mrc-kpi-strip mrc-kpi-strip--summary" aria-label={`Resumo do caixa de ${obra.name}`} aria-describedby="caixa-escopo">
           {[["Saldo em caixa",cash.saldo,"Dinheiro na obra"],["Entradas",cash.totalAportes,"Dinheiro entregue à obra"],["Despesas",cash.totalDespesas,"Pagas pelo caixa"],["Devoluções",cash.totalDevolucoes,"Dinheiro devolvido à empresa"]].map(([label,value,detail])=>
             <div className="mrc-kpi-strip__item" data-tone={value<0?"danger":undefined} key={label}><dt className="mrc-kpi__label">{label}</dt><dd className="mrc-kpi__value">{fmt(value)}</dd><dd className="mrc-kpi__detail">{detail}</dd></div>)}
         </dl>

@@ -85,3 +85,23 @@ it('dois recebimentos iguais e confirmados são dois lançamentos: id e chave no
   expect(b.payload.receipt.id).not.toBe(a.payload.receipt.id);
   expect(b.idempotencyKey).not.toBe(a.idempotencyKey);
 });
+
+it('com a Obra em foco vazia e uma única obra ativa, topo, nota e vazio dizem "Todas as obras"',async()=>{
+  const {WorkContextStamp}=await import('../workflow/WorkContextStamp.jsx');
+  const {setWorkContextObra}=await import('../workflow/work-context.js');
+  act(()=>setWorkContextObra(''));
+  const obras=[{id:'o',name:'Obra A',status:'active'}];
+  const data={obras,employees:[],funcionarios:[],notasFiscais:[],pedidos:[],medicoes:[],payments:[],outrasDesp:[],despesasEmpresa:[],fechamentosFinanceiros:[],config:{}};
+  await act(async()=>root.render(<><WorkContextStamp obras={obras}/><Financeiro data={data} update={vi.fn()} showToast={vi.fn()} currentUser={{id:'a',nome:'Admin',role:'admin'}} onOpenWork={vi.fn()} dispatchCommand={vi.fn(async()=>({ok:true}))}/></>));
+  const topo=container.querySelector('[data-testid="work-context-stamp"] select');
+  expect(topo.value).toBe('');
+  expect(topo.selectedOptions[0].textContent).toBe('Todas as obras');
+  const nota=container.querySelector('#fin-escopo');
+  expect(nota.textContent).toBe('Escopo: Todas as obras · segue a Obra em foco');
+  expect(container.querySelector('[aria-describedby="fin-escopo"]')).not.toBeNull();
+  const vazio=container.querySelector('.arcd-feedback-state');
+  expect(vazio.textContent).toContain('Todas as obras');
+  expect(vazio.textContent).not.toContain('Obra A');
+  // Sem seletor local de obra: o topo é o único que muda a Obra em foco.
+  expect([...container.querySelectorAll('main select, .financial-overview select')].some(s=>s.labels?.[0]?.textContent.trim().startsWith('Obra'))).toBe(false);
+});
