@@ -278,3 +278,37 @@ it('o aviso de reposição mostra a obra escolhida e recolhe as demais',async()=
   expect(recolhido.textContent).toContain('Obra Beta');
   expect(recolhido.textContent).not.toContain('Obra Alfa');
 });
+
+const aRepor={...vazio,solicitacoesCompra:[],materiais:[{id:'m1',descricao:'Cimento',unidade:'sc',estoqueMin:10}],
+  movEstoque:[{id:'a',obraId:'o1',materialId:'m1',tipo:'entrada',qtd:2,data:'2026-12-01'}]};
+const telaReposicao=async(s,avisos=[])=>act(async()=>root.render(<><Estoque data={s.dados} update={async()=>{}} showToast={(...a)=>avisos.push(a)} currentUser={admin} dispatchCommand={s.dispatch}/><ConfirmacaoHost/></>));
+const gerar=async()=>{
+  await act(async()=>botoes().find(b=>b.textContent.includes('Gerar solicitação de reposição')).click());
+  const texto=document.querySelector('[role="alertdialog"],[role="dialog"]').textContent;
+  await act(async()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Gerar solicitações').click());
+  return texto;
+};
+
+it('reposição que perdeu a resposta reenvia a mesma solicitação e não pede em dobro',async()=>{
+  const s=servidor(aRepor),avisos=[];
+  await telaReposicao(s,avisos);
+  s.perder=true;await gerar();
+  expect(avisos.at(-1)).toEqual(['Obra Alfa: Sem conexão.','error']);
+  await gerar();
+  expect(s.comandos).toHaveLength(2);
+  expect(s.comandos[1]).toEqual(s.comandos[0]);
+  expect(s.dados.solicitacoesCompra).toHaveLength(1);
+  expect(s.dados.solicitacoesCompra[0].numero).toBeTruthy();
+});
+
+it('reposição avisa o que já está em compra e ignora o que foi cancelado ou recebido',async()=>{
+  const doc=(id,numero,status)=>({id,numero,status,obraId:'o1',itens:[{id:'i'+id,materialId:'m1'}]});
+  const s=servidor({...aRepor,solicitacoesCompra:[doc('s1','SC-0001','enviada'),doc('s2','SC-0002','cancelada'),{...doc('s3','SC-0003','enviada'),obraId:'o9'}],
+    pedidos:[doc('p1','PC-0001','enviado'),doc('p2','PC-0002','recebido'),
+      {...doc('p3','PC-0003','parcial'),itens:[{id:'x',materialId:'m1',qtd:8,qtdRecebida:8},{id:'y',materialId:'m9',qtd:5,qtdRecebida:0}]},
+      {...doc('p4','PC-0004','parcial'),itens:[{id:'z',materialId:'m1',qtd:8,qtdRecebida:3}]}]});
+  await telaReposicao(s);
+  const esperado='Já em compra para estes materiais: SC-0001, PC-0001, PC-0004.';
+  expect(container.querySelector('[role="status"]').textContent).toContain(esperado);
+  expect(await gerar()).toContain(esperado+' Uma nova solicitação pede tudo outra vez.');
+});
