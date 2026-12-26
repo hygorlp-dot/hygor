@@ -133,7 +133,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
 
   // % acumulado anterior (para calcular período)
   const prevAcumulado = (competencia, excludeId) => {
-    const sorted = medicoes.filter(m => m.tipo==="percentual" && m.competencia < competencia && m.id !== excludeId);
+    const sorted = medicoes.filter(m => active(m) && m.tipo==="percentual" && m.competencia < competencia && m.id !== excludeId);
     return sorted.length ? sorted[sorted.length-1].percentualAcumulado : 0;
   };
 
@@ -714,7 +714,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
           const detalhe = (m.descricao||"").replace(` · ${mes}`,"") || (isFinancialDate(m.dataVencimento)?`vencimento ${financialDateLabel(m.dataVencimento)}`:"");
           const titulo = [mes,detalhe].filter(Boolean).join(" · ");
           const linked = Boolean(linkedBillingId)&&m.id===linkedBillingId&&active(m);
-          const prevMeds = medicoes.slice(0,medicoes.indexOf(m)).filter(x=>x.tipo==="percentual");
+          const prevMeds = medicoes.slice(0,medicoes.indexOf(m)).filter(x=>active(x)&&x.tipo==="percentual");
           const prevPct  = prevMeds.length ? prevMeds[prevMeds.length-1].percentualAcumulado : 0;
           // Status de vencimento
           const diffDias = isFinancialDate(m.dataVencimento) ? (Date.parse(m.dataVencimento)-Date.parse(today()))/86400000 : null;

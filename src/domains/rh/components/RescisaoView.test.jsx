@@ -148,3 +148,12 @@ it('o histórico filtra pela situação',async()=>{
   await escrever(campo('Situação'),'canceladas');
   expect(container.textContent).toContain('Bruno Lima');expect(container.textContent).not.toContain('Carla Dias');
 });
+
+it('trocar de funcionário não leva dias e descontos de uma pessoa para a outra',async()=>{
+  const base=data();base.employees.push({id:'e2',name:'Bia Reis',role:'Pintora',obra:'o1',active:true,startDate:'2025-03-10',dailyRate:120,remunerationMode:'daily'});
+  await montar({data:base});await escolherAna();
+  await escrever(campo('Dias trabalhados no mês'),'17');
+  await escrever([...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='e2')),'e2');
+  expect(campo('Nome completo').value).toBe('Bia Reis');
+  expect(campo('Dias trabalhados no mês').value).toBe('');
+});

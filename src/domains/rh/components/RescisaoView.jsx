@@ -86,8 +86,9 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
     // mudança têm o campo - registros antigos ficam sem herança, sem
     // migração retroativa.
     const tipoHerdado = RESCISSION_TYPES.some(item => item.v === emp.terminationType) ? emp.terminationType : "";
+    // Trocar de pessoa recomeça o cálculo: dias, descontos e observações são de quem estava antes.
     setForm(f => ({
-      ...f,
+      ...(f.empId && f.empId !== empId ? { ...emptyForm, demissao: f.demissao } : f),
       empId, empName: emp.name, empCPF: emp.cpf||"",
       empFuncao: emp.role||"", obraId: obra?.id||"", obraName: obra?.name||"",
       admissao: emp.startDate||"",
@@ -197,7 +198,7 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
           `${fmt(c.valorFixoAcordo)} x ${formatarMeses(c.mesesAtivos)} meses`,
           c.totalBruto]]
       : [
-          fonte.incluirSaldo  && ["Saldo de salário",   `${fonte.diasNoMes} dias em ${fmtDateFull(fonte.demissao)}`, c.saldoSalario],
+          fonte.incluirSaldo  && ["Saldo de salário",   `${contar(Number(fonte.diasNoMes)||0,"dia","dias")} em ${fmtDateFull(fonte.demissao)}`, c.saldoSalario],
           fonte.incluir13     && [`13º salário proporcional`, `${c.avos13}/12 avos`, c.dec13],
           fonte.incluirFerias && [`Férias proporcionais + 1/3`, `${c.avosFerias}/12 avos x 4/3`, c.feriasTotal],
           fonte.incluirAviso  && c.avisoPrevio > 0 && ["Aviso prévio", "30 dias", c.avisoPrevio],
@@ -386,7 +387,7 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
                   {fmt(Number(form.valorFixoAcordo||form.valorMensal||0))} x {formatarMeses(calc.mesesAtivos)} meses = {fmt(calc.totalBruto)}
                 </p>
                 <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-muted)",marginTop:"var(--arcd-space-half)"}}>
-                  ({calc.totalMeses} meses completos + {calc.diasResto} dias = {formatarMeses(calc.mesesAtivos,4)} meses)
+                  ({contar(calc.totalMeses,"mês completo","meses completos")} + {contar(calc.diasResto,"dia","dias")} = {formatarMeses(calc.mesesAtivos,4)} meses)
                 </p>
               </div>
             )}
@@ -416,7 +417,7 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
               {key==="incluirAviso" && !avisoAplica ? <p id="rescisao-incluirAviso" style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{form.tipo?"Não se aplica a este motivo.":"Escolha o motivo da rescisão para liberar."}</p>
               : calc && form[key] && (
                 <p id={`rescisao-${key}`} style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>
-                  {key==="incluirSaldo"  && `${form.diasNoMes||0} dias x ${fmt(Number(form.valorMensal||0)/30)} = ${fmt(calc.saldoSalario)}`}
+                  {key==="incluirSaldo"  && `${contar(Number(form.diasNoMes)||0,"dia","dias")} x ${fmt(Number(form.valorMensal||0)/30)} = ${fmt(calc.saldoSalario)}`}
                   {key==="incluir13"     && `${calc.avos13}/12 x ${fmt(Number(form.valorMensal||0))} = ${fmt(calc.dec13)}`}
                   {key==="incluirFerias" && `${calc.avosFerias}/12 x ${fmt(Number(form.valorMensal||0))} x 4/3 = ${fmt(calc.feriasTotal)}`}
                   {key==="incluirAviso"  && `${form.tipo==="acordo_mutuo"?"Metade do valor mensal":"Um valor mensal"} = ${fmt(calc.avisoPrevio)}`}

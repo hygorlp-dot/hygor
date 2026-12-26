@@ -867,6 +867,11 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
       setCertificate({employee:emp,date:selDate,obraId,alreadyMarked:original?.status==="AT"});
       return false;
     }
+    // Desmarcar ou trocar por situação sem jornada zera hora extra e horários (attendance-mutations.js).
+    const atual=getAtt(data,empId,selDate);
+    if(certificateWorkId===undefined&&(Number(atual?.ot)>0||atual?.entrada||atual?.saida)&&(status===atual.status||!["P","M"].includes(status))
+      &&!await confirmar({title:`Apagar a jornada de ${emp.name} em ${fmtDateFull(selDate)}?`,
+        description:"A hora extra e os horários deste dia são apagados.",confirmLabel:"Apagar jornada",tone:"danger"}))return false;
 
     // Grava EM QUAL OBRA o dia foi trabalhado.
     //

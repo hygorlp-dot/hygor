@@ -54,3 +54,12 @@ it("a função sugere as que já estão em uso", async () => {
   expect(funcao.value).toBe("Pedreira");
   expect([...document.querySelectorAll("#funcoes-em-uso option")].map(o => o.value)).toEqual(["Pedreira", "Pintora"]);
 });
+
+it("funcionário novo de campo exige escolher a obra em vez de cair na primeira da lista", async () => {
+  await montar("admin");
+  await act(async () => [...container.querySelectorAll("button")].find(b => b.textContent.includes("Cadastrar funcionário")).click());
+  const obra = [...document.querySelectorAll('[role="dialog"] select')].find(s => [...s.options].some(o => o.value === "a"));
+  expect(obra.selectedOptions[0].textContent).toBe("Selecione a obra");
+  await act(async () => [...document.querySelectorAll('[role="dialog"] button')].find(b => /^(Salvar|Cadastrar)/.test(b.textContent.trim())).click());
+  expect(obra.getAttribute("aria-invalid")).toBe("true");
+});

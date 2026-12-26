@@ -355,3 +355,18 @@ it('na Gestão do ponto a troca gravada é dita acima da grade',()=>noDia(async(
   await tecla(container.querySelector('.ponto-dia-cell button[title="Presente"]'),'f');
   expect(container.textContent).toContain('Salvo: Joana Pedreira, 23/11, de Presente para Falta.');
 }));
+
+it('desmarcar ou trocar para Falta só apaga jornada e hora extra depois da confirmação',()=>noDia(async()=>{
+  const confirm=vi.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValueOnce(false).mockReturnValueOnce(true);
+  const dispatchAttendanceCommand=vi.fn(async()=>({ok:true}));
+  const base=equipeMista({Ana:'P'});Object.assign(base.attendance.e0['2026-11-23'],{entrada:'07:00',saida:'17:00',ot:1});
+  await abrirObra(base,{dispatchAttendanceCommand});
+  const situacao=nome=>[...container.querySelectorAll('button')].find(b=>b.textContent.trim()===nome&&b.hasAttribute('aria-pressed'));
+  await act(async()=>situacao('Presente').click());
+  await act(async()=>situacao('Falta').click());
+  expect(confirm).toHaveBeenCalledTimes(2);
+  expect(confirm.mock.calls[0][0]).toContain('Apagar a jornada de Ana');
+  expect(dispatchAttendanceCommand).not.toHaveBeenCalled();
+  await act(async()=>situacao('Falta').click());
+  expect(dispatchAttendanceCommand.mock.calls[0][0].record).toMatchObject({status:'F',ot:0,entrada:''});
+}));

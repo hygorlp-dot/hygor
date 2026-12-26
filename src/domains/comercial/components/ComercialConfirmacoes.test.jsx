@@ -342,7 +342,7 @@ it('agenda e jornada: situação com nome, conclusão grava só a atividade e o 
  expect(el.textContent).toContain('Atividade · Pendente · Atrasada');
  expect(el.textContent).toContain('Reunião · Cancelada');
  await clicar(el,'Concluir');
- expect(update.mock.calls[0][0].comercial.atividades.map(a=>a.status)).toEqual(['concluida','concluida']);
+ expect(update.mock.calls[0][0]({...base,comercial:{...base.comercial,atividades}}).comercial.atividades.map(a=>a.status)).toEqual(['concluida','concluida']);
  act(()=>root.unmount());host.remove();
  expect(comercial('com_jornada').querySelector('.pipeline-board__card').textContent).toContain('Maria');
 });
@@ -358,4 +358,12 @@ it('anexo da proposta vai para a pasta da proposta e entra no formulário; arqui
  await anexar(new File(['x'],'planta.pdf'),()=>showToast.mock.calls.length===2);
  expect(enviarArquivoOneDrive.mock.calls[0][0]).toMatchObject({obraName:'Comercial',category:'comercial',subfolder:'Propostas comerciais/PROP-0002',fileName:'planta.pdf'});
  expect(dialogo().querySelector('a[href="https://exemplo.test/planta"]').textContent).toContain('planta');
+});
+
+it('agenda: Concluir avisa quando o servidor recusa',async()=>{
+ const showToast=vi.fn(),update=vi.fn(async()=>({ok:false,reason:'Sem conexão.'}));
+ const dados={...base,comercial:{...base.comercial,atividades:[{id:'a1',leadId:'l1',titulo:'Ligar',status:'pendente',dataHora:'2020-01-05T09:00'}]}};
+ const el=render(<Comercial data={dados} update={update} showToast={showToast} currentUser={admin} view="com_agenda" onTab={vi.fn()}/>);
+ await clicar(el,'Concluir');
+ expect(showToast).toHaveBeenCalledWith(expect.stringContaining('Sem conexão.'),'error');
 });

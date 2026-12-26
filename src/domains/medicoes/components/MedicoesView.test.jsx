@@ -162,3 +162,13 @@ it('sem custo no período, Fechar valor fica bloqueado com o motivo',()=>{
   expect(fechar.disabled||fechar.getAttribute('aria-disabled')==='true').toBe(true);
   expect(container.innerHTML).toContain('Ainda não há custos lançados neste período para calcular.');
 });
+it('medição cancelada não entra no acumulado: refazer 30% volta a cobrar 30%',async()=>{
+  const obra={id:'o',name:'Obra A',billingType:'percentual',contractValue:1000},dispatch=vi.fn(async()=>({ok:true}));
+  const m={id:'m',obraId:'o',competencia:'2020-10',tipo:'percentual',percentualAcumulado:30,valorPrevisto:300,dataVencimento:'2099-01-01',status:'cancelada'};
+  container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  act(()=>root.render(<MedicoesView data={{obras:[obra],medicoes:[m],medicoesObra:[]}} currentUser={{id:'u',role:'admin'}} showToast={()=>{}} dispatchCommand={dispatch}/>));
+  act(()=>naTela('Nova medição a faturar').click());
+  digitar(document.querySelector('[role=dialog] input[type=number]'),'30');
+  await act(async()=>naTela('Salvar medição').click());
+  expect(dispatch.mock.calls[0][0]({medicoes:[]}).payload.measurement).toMatchObject({percentualAcumulado:'30',percentualPeriodo:30,valorPrevisto:300});
+});

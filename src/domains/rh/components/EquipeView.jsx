@@ -168,6 +168,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
     if (form.remunerationMode==="mei"&&form.meiCnpj&&String(form.meiCnpj).replace(/\D/g,"").length!==14) errors.meiCnpj="O CNPJ precisa ter 14 dígitos.";
     if (form.remunerationMode==="clt"&&!(Number(form.monthlySalary)>0)) errors.monthlySalary="Informe o salário contratual mensal.";
     if (!form.startDate) errors.startDate="Informe a admissão.";
+    if (form.workArea!=="administrativo"&&form.obra===null&&!form.id) errors.obra="Escolha a obra ou “Sem obra”.";
     setFormErrors(errors);
     if (Object.keys(errors).length) {
       setEmployeeSaveError(Object.values(errors).join(' '));
@@ -396,7 +397,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
   const directoryFilter=(key,value)=>({search:setSearch,work:setFilterObra,status:setStatusFilter,pending:setPendingFilter,mode:setModeFilter}[key]?.(value));
   const directoryEmployee=directory.all.find(row=>row.employee.id===expandedId);
 
-  const novoFuncionario=()=>{setForm({...emptyEmp,obra:obraIdFixo||data.obras[0]?.id||""});setFormErrors({});setEmployeeSaveError('');setModal(true);};
+  const novoFuncionario=()=>{setForm({...emptyEmp,obra:obraIdFixo||null});setFormErrors({});setEmployeeSaveError('');setModal(true);};
   return (
     <div className="anim people-workspace" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
       <PageHeader headingLevel={obraIdFixo?2:1} className="workspace-header"
@@ -441,7 +442,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
                 <Sel label="Área de atuação" value={form.workArea||"campo"} onChange={value=>setForm(current=>({...current,workArea:value,...(value==="administrativo"?{obra:""}:{})}))} options={[{v:"campo",l:"Campo / obra"},{v:"administrativo",l:"Administração Central"}]}/>
                 <Inp label="Admissão *" type="date" value={form.startDate} onChange={F("startDate")} error={formErrors.startDate}/>
                 {form.workArea!=="administrativo"
-                  ?<Sel label="Obra" value={form.obra} onChange={F("obra")} options={[{ v: "", l: "Sem obra (desvinculado)" }, ...data.obras.map(o => ({ v: o.id, l: o.name }))]} />
+                  ?<Sel label="Obra" value={form.obra??(form.id?"":"escolher")} error={formErrors.obra} onChange={F("obra")} options={[...(form.obra===null&&!form.id?[{ v: "escolher", l: "Selecione a obra" }]:[]), { v: "", l: "Sem obra (desvinculado)" }, ...data.obras.map(o => ({ v: o.id, l: o.name }))]} />
                   :<Inp label="Lotação" value="Administração Central" onChange={()=>{}} disabled/>}
               </div>
             </div>
